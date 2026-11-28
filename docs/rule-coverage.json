@@ -2,6 +2,13 @@
   "schema": "rule-coverage-v1",
   "groups": [
     {
+      "status": "graph",
+      "ids": ["forest.tend", "industry.recipe", "industry.contract"],
+      "editor": "A Szabályok lapon szerkeszthető az ápolás időzítése és hatása, az üzemi anyagszükséglet, a kihozatal, az ellátás és az értékesítés.",
+      "remaining": "A motor az egyedekhez rendeli a beavatkozást, megkeresi a megengedett útvonalat, és könyveli az anyag- és pénzmozgást.",
+      "tests": ["ForesTycoon.Tests/ForestIndustryTests.cs"]
+    },
+    {
       "status": "engine",
       "ids": [
         "time.ecology",

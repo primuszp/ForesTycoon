@@ -25,6 +25,12 @@ namespace ForesTycoon
         void ExecuteStackSite(int tileId, bool remove) => throw new System.NotSupportedException();
         void ExecuteSendHome(int vehicleId, bool truck) => throw new System.NotSupportedException();
         void ExecuteSpawnVehicle();
+        void ExecuteSupplyIndustry(int tile, IndustrySupply cargo) => throw new System.NotSupportedException();
+        void ExecuteTendPlantation(int from, int to) => throw new System.NotSupportedException();
+        void ExecutePlaceSawmill(int tileId, ForestIndustry kind) {
+            if (kind != ForestIndustry.EstateSawmill) throw new System.NotSupportedException();
+            ExecutePlaceSawmill(tileId);
+        }
         void ExecutePlaceSawmill(int tileId) => throw new System.NotSupportedException();
         void ExecuteWeather(WeatherPreset preset,int intensity,int duration) => throw new System.NotSupportedException();
         void ExecutePlantForest(int tileId, ForestSpecies species);

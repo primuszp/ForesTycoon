@@ -1,0 +1,155 @@
+using System;
+using System.Collections.Generic;
+
+namespace ForesTycoon;
+
+internal enum IndustrySupply { Labour, Kaolin, Chemicals, Coal, Export, Food }
+
+internal sealed partial class Sawmill
+{
+    internal ForestIndustry Kind;
+    internal int Labour, Kaolin, Chemicals, Coal;
+    internal double Progress, Output;
+    internal long Shipped;
+    internal IndustryRecipe Recipe;
+    internal bool AcceptsWood => Kind == ForestIndustry.EstateSawmill || Recipe.Wood > 0;
+    internal bool Accepts(IndustrySupply cargo) => Kind != ForestIndustry.EstateSawmill && cargo switch {
+        IndustrySupply.Labour => Recipe.Labour > 0,
+        IndustrySupply.Kaolin => Recipe.Kaolin > 0,
+        IndustrySupply.Chemicals => Recipe.Chemicals > 0,
+        IndustrySupply.Coal => Recipe.Coal > 0,
+        IndustrySupply.Export => Recipe.Exportable,
+        _ => false
+    };
+
+    internal int SupplyLevel(IndustrySupply cargo) => cargo switch {
+        IndustrySupply.Labour => Labour, IndustrySupply.Kaolin => Kaolin,
+        IndustrySupply.Chemicals => Chemicals, IndustrySupply.Coal => Coal,
+        _ => throw new ArgumentOutOfRangeException(nameof(cargo))
+    };
+
+    internal void Restock(IndustrySupply cargo, int units)
+    {
+        switch (cargo) {
+            case IndustrySupply.Labour: Labour += units; break;
+            case IndustrySupply.Kaolin: Kaolin += units; break;
+            case IndustrySupply.Chemicals: Chemicals += units; break;
+            case IndustrySupply.Coal: Coal += units; break;
+        }
+    }
+
+    // The editable mill throughput is measured in input units per step. Reserve no
+    // machine time while an input is missing. Recipes consume complete batches.
+    internal void Process(double capacity)
+    {
+        if (Kind == ForestIndustry.EstateSawmill) {
+            double cut = Math.Min(Stock, capacity);
+            Stock -= cut;
+            Processed += cut;
+            Output += cut;
+            return;
+        }
+        var recipe = Recipe;
+        int input = recipe.Wood + recipe.Coal;
+        if (input == 0 || capacity <= 0) return;
+        double available = recipe.Wood > 0 ? Math.Floor(Stock / recipe.Wood) : double.PositiveInfinity;
+        if (recipe.Coal > 0) available = Math.Min(available, Coal / recipe.Coal);
+        if (recipe.Labour > 0) available = Math.Min(available, Labour / recipe.Labour);
+        if (available < 1) return;
+        // Store a fraction of a batch so a live recipe edit also preserves in-flight work.
+        double work = Math.Min(available, Progress + capacity / input);
+        int batches = (int)Math.Floor(work);
+        Progress = work - batches;
+        int wood = batches * recipe.Wood;
+        Stock -= wood;
+        Processed += wood;
+        Coal -= batches * recipe.Coal;
+        Labour -= batches * recipe.Labour;
+        int withKaolin = recipe.Kaolin > 0 ? Math.Min(batches, Kaolin / recipe.Kaolin) : 0;
+        int withChemicals = recipe.Chemicals > 0 ? Math.Min(batches, Chemicals / recipe.Chemicals) : 0;
+        Kaolin -= withKaolin * recipe.Kaolin;
+        Chemicals -= withChemicals * recipe.Chemicals;
+        int both = Math.Min(withKaolin, withChemicals);
+        Output += both * recipe.Both + (withKaolin - both) * recipe.WithKaolin + (withChemicals - both) * recipe.WithChemicals
+            + (batches - Math.Max(withKaolin, withChemicals)) * recipe.Basic;
+    }
+}
+
+// Only measured plant type and additive availability enter these graphs. Compile the four yields once per project.
+internal readonly record struct IndustryRecipe(int Wood, int Coal, int Labour, int Kaolin, int Chemicals, bool Exportable,
+    double Basic, double WithKaolin, double WithChemicals, double Both)
+{
+    internal static IndustryRecipe Read(GameplayProgram rules, ForestIndustry kind)
+    {
+        int paper = kind == ForestIndustry.PaperMill ? 1 : 0, power = kind == ForestIndustry.PowerPlant ? 1 : 0;
+        double Yield(int kaolin, int chemicals) => rules.Evaluate("industry.yield", paper, power, kaolin, chemicals);
+        return new((int)rules.Evaluate("industry.batchInput", paper, power), (int)rules.Evaluate("industry.coalInput", power), (int)rules.Evaluate("industry.labour", paper, power),
+            (int)rules.Evaluate("industry.kaolin", paper), (int)rules.Evaluate("industry.chemicals", paper), rules.Evaluate("industry.exportable", power) >= .5,
+            Yield(0, 0), Yield(1, 0), Yield(0, 1), Yield(1, 1));
+    }
+}
+
+internal sealed partial class ForestryLogistics
+{
+    private readonly IndustryRecipe[] recipes = new IndustryRecipe[Enum.GetValues<ForestIndustry>().Length];
+    private GameplayProgram gameplay;
+    internal GameplayProgram Gameplay {
+        get => gameplay;
+        set {
+            gameplay = value;
+            foreach (var kind in Enum.GetValues<ForestIndustry>()) recipes[(int)kind] = IndustryRecipe.Read(value, kind);
+            foreach (var plant in Mills) plant.Recipe = recipes[(int)plant.Kind];
+        }
+    }
+    internal int ContractSize => (int)Gameplay.Evaluate("industry.loadSize");
+    private double Payout(Sawmill plant, double amount) => Gameplay.Evaluate("industry.payout", amount,
+        plant.Kind == ForestIndustry.PaperMill ? 1 : 0, plant.Kind == ForestIndustry.PowerPlant ? 1 : 0);
+
+    internal const string WoodRejected = "Az üzem aktuális receptje nem fogad rönköt.";
+    internal IEnumerable<int> SupplyIndustryWork(int tile, IndustrySupply cargo, WorkResult<double> expense)
+    {
+        var camp = cargo == IndustrySupply.Food ? SiteAt(tile) : null;
+        var plant = MillAt(tile);
+        if (camp == null && (plant == null || !plant.Accepts(cargo))) { Status = "Az üzem nem fogadja ezt a szállítmányt."; yield break; }
+        int units = ContractSize;
+        if (units == 0) { Status = "A projektben nincs szerződéses szállítmány."; yield break; }
+        bool export = cargo == IndustrySupply.Export;
+        if (export && plant.Output - plant.Shipped < units) { Status = $"Még nincs {units} egység feladható késztermék."; yield break; }
+        if (!export && (camp?.Food ?? plant.SupplyLevel(cargo)) > (int)Gameplay.Evaluate("industry.storageLimit") - units) { Status = "A fogadókészlet megtelt."; yield break; }
+        bool roads = Gameplay.Evaluate("industry.contractSurface", 1, camp == null ? 0 : 1) >= .5;
+        bool trails = Gameplay.Evaluate("industry.contractSurface", 0, camp == null ? 0 : 1) >= .5;
+        bool Allowed(int id) => terrain.IsRoadTile(id) ? roads : trails;
+        var docks = new HashSet<int>();
+        int[] neighbours = new int[4];
+        foreach (int tileId in camp?.Tiles ?? plant.Footprint) {
+            if (terrain.IsNetworkTile(tileId) && Allowed(tileId)) docks.Add(tileId);
+            int count = terrain.GetTileNeighbours(tileId, neighbours);
+            for (int i = 0; i < count; i++)
+                if (terrain.IsNetworkTile(neighbours[i]) && Allowed(neighbours[i])) docks.Add(neighbours[i]);
+            yield return 1;
+        }
+        var starts = new HashSet<int>();
+        foreach (var depot in Depots) {
+            foreach (int start in terrain.FindRoadDocks(depot.Footprint))
+                if (Allowed(start)) starts.Add(start);
+            yield return 1;
+        }
+        var route = new WorkResult<(int[] Path, float Cost)>();
+        // The product leaves the plant. Directed road policies may price or forbid the return direction.
+        foreach (int unit in terrain.FindNetworkPathWork(export ? docks : starts, export ? starts : docks, route,
+            (a, b, cost) => Allowed(b) ? RouteCost("truck", -1, units, units, a, b, cost) : float.PositiveInfinity))
+            yield return unit;
+        float best = route.Value.Cost;
+        if (!float.IsFinite(best)) { Status = "A telephelytől a célhoz nincs a projekt szabályai szerint járható útvonal."; yield break; }
+        expense.Value = Gameplay.Evaluate("industry.freightCost", best);
+        if (export) {
+            plant.Shipped += units;
+            Income += Payout(plant, units);
+        } else {
+            if (camp != null) camp.Food += units;
+            else plant.Restock(cargo, units);
+            expense.Value += Gameplay.Evaluate("industry.purchaseCost", units, (int)cargo);
+        }
+        Status = $"Szerződéses ellátás teljesítve · {expense.Value:F1} eFt.";
+    }
+}

@@ -186,9 +186,9 @@ namespace ForesTycoon
                 "Koronafelület és egészség összegéből lombborítás, interceptiós kapacitás és LAI. A kivágás megváltoztatja a következő vízlépés igényét és esőfelfogását.", "borítás = 1 - exp(-koronafelület / cellaterület); LAI legfeljebb 6", execution: GameRuleExecution.EditableGraph);
             Add("forest.plant", "Telepítés és ültetvény-nyilvántartás", "Erdészeti beavatkozás", "Kijelölt cellák", "Játékosparancs", forest, "PlantInArea",
                 "commands|terrain.height|terrain.water|road.network|buildings.footprint|forest.species|forest.fitness", "forest.trees|forest.plantations",
-                "Érvényes termőhelyen választott fajból csemeték; területazonosító, telepítési év és kezdő egyedszám. A jelenlegi telepítés nem számol pénzügyi költséget.");
+                "Érvényes termőhelyen választott fajból csemeték; területazonosító, telepítési év és kezdő egyedszám. Idényrendben a telepítés március–májusban és szeptember–novemberben engedélyezett. Öt évnél fiatalabb telepítés májustól augusztusig évente egyszer ápolható.");
             Add("forest.designate", "Kitermelés kijelölése", "Erdészeti beavatkozás", "Kijelölt cellák", "Játékosparancs", logistics, "Designate",
-                "commands|forest.volume", "harvest.sites", "Véghasználatnál a teljes csempe, alsó gyérítésnél a körlapösszeg megadott hányadáig a vékonyabb fák azonosítója kerül a megbízásba. A processzor termeli ki a kijelölt fákat.");
+                "commands|forest.volume", "harvest.sites", "Véghasználatnál a teljes csempe, alsó gyérítésnél a körlapösszeg megadott hányadáig a vékonyabb fák azonosítója kerül a megbízásba. Idényrendben a processzor decembertől márciusig dönthet. A már földön fekvő rönk egész évben elszállítható.");
             Add("forest.fell", "Egész fák kivágása és helyi depó", "Erdészeti beavatkozás", "Faegyed / cella", "Processzor-munka vagy kitermelési művelet", individuals, "FellIndividual",
                 "harvest.sites|forest.trees|machine.work", "forest.trees|forest.stumps|timber.localDepot",
                 "Egész fák kerülnek a helyi rönkdepóba. Részrakodás nem zsugorítja a megmaradt fákat; a fák térfogata és a tönk mérete megmarad.", "V = π × átmérő² / 4 × magasság × 0,45");
@@ -274,8 +274,17 @@ namespace ForesTycoon
                 "vehicle.cargo|timber.cargoValue|buildings.footprint", "timber.stacks|mill.stock|economy.income", "Sarangra értékkel együtt kerül a fa; malomba érkezéskor azonnal hozzáadódik a bevétel, a piaci árszorzóval. Nem a feldolgozás pillanatában történik az eladás.", "bevétel += rakományérték × piaci árszorzó");
             Add("mill.place", "Fűrészmalom elhelyezése", "Faanyag és logisztika", "2×2 cella", "Játékosparancs", logistics, "PlaceMill",
                 "commands|terrain.height|terrain.water|forest.trees|harvest.sites|buildings.footprint", "buildings.footprint|mill.stock", "Sík, száraz, üres, erdő és kitermelés nélküli telek; út és erdő később nem építhető a lábnyomára. Jelenleg nincs malomépítési költség.");
+            Add("forest.tend", "Fiatal telepítés ápolása", "Erdészeti beavatkozás", "Telepítés", "Játékosparancs",
+                "ForesTycoon.Ecology/Forest/ForestPlantations.cs", "TendPlantationWork", "forest.plantations|calendar.time", "forest.health",
+                "A hónap, a telepítés kora és az idei ápolás alapján az egyedek egészségét és stresszét frissíti.");
+            Add("industry.recipe", "Üzemi receptek és kihozatal", "Faanyag és logisztika", "Üzem", "Termelési adag",
+                "ForesTycoon.Simulation/World/Cargo/ForestIndustryProduction.cs", "Process", "mill.stock|vehicle.time", "mill.processed",
+                "A projekt adja az adagonkénti alapanyag- és munkaerőigényt, a javítóanyagok mennyiségét és a késztermék kihozatalát.");
+            Add("industry.contract", "Üzemi ellátás és értékesítés", "Faanyag és logisztika", "Úthálózat és üzem", "Szerződés teljesítése",
+                "ForesTycoon.Simulation/World/Cargo/ForestIndustryProduction.cs", "SupplyIndustryWork", "road.network|mill.processed", "economy.income|economy.expenses",
+                "A gráfok szabják meg a rakományméretet, a tárolási határt, a beszerzési árat, a fuvardíjat és a bevételt.");
             Add("mill.process", "Fűrészmalom feldolgozása", "Faanyag és logisztika", "Malom", "Járműidő", logistics, "Processed",
-                "mill.stock|vehicle.time", "mill.stock|mill.processed", "A készletből korlátozott ütemben feldolgozott mennyiség lesz; jelenleg nincs új terméklánc vagy feldolgozási bevétel.", "feldolgozás = min(készlet, 0,25 × jármű-s) m³", execution: GameRuleExecution.EditableGraph);
+                "mill.stock|vehicle.time", "mill.stock|mill.processed", "Az átviteli ráta a műszak feldolgozási kerete. Az ipari recept a készleten lévő alapanyagból termel.", "feldolgozás = min(készlet, 0,25 × jármű-s) m³", execution: GameRuleExecution.EditableGraph);
             var diesel = Add("economy.fuel", "Üzemanyag-költség", "Gazdaság", "Flottajármű / vállalat", "Gépmunka vagy teherautó elszámolás", stacks, "Burn",
                 "vehicle.fuel|machine.fuel|economy.fuelFactor", "economy.runningCosts", "A tényleges fogyasztás és a kopási szorzó alapján költséget számol; a modellnek jelenleg nincs külön üzemanyagkészlete.", "költség += liter × dízelár");
             Add("economy.balance", "Bevétel, kiadás és eredmény", "Gazdaság", "Vállalat", "Műveleti elszámolás",
@@ -366,8 +375,8 @@ namespace ForesTycoon
                 "A talaj-, klíma- és fafajparaméterek a projekt szerkeszthető típusadatai; a rájuk épülő állapotváltozások a szabályokban adhatók meg.",
                 "Talajtömörödés, erózió és útkialakítás miatti részletes vízelvezető műtárgyak nincsenek külön folyamatként megvalósítva.",
                 "A vadak nem rágják a csemetéket; kártevő-, fertőzés- és tűzterjedési rendszer még nincs.",
-                "A gyérítés gépi költségeit a szokásos kitermelési lánc számolja. Külön ápolási megbízás és cellán belüli elegyes újulat még nincs.",
-                "A hitelkeret csak az út- és nyomépítést, valamint az útjavítást korlátozza; alapértéke korlátlan. Járművásárlás, kamat és beépített piaci kereslet–kínálat modell még nincs: a piaci árszorzó képlettel vagy saját készlettel modellezhető.",
+                "A gyérítés gépi költségeit a szokásos kitermelési lánc számolja. A fiatal ültetvény ápolása az egyedek egészségét és stresszét módosítja.",
+                "A hitelkeret az út- és nyomépítést, az útjavítást és az üzemi ellátást korlátozza; alapértéke korlátlan. Járművásárlás, kamat és beépített piaci kereslet–kínálat modell még nincs: a piaci árszorzó képlettel vagy saját készlettel modellezhető.",
                 "A fa térfogatának pénzbeli értékét a logisztikai TimberPrice adja; a teherautó fasűrűsége minden fajra azonos.",
                 "A natív folyamatok több írója és visszacsatolása a meglévő futtatási sorrend szerint működik; a katalógus élei nem új végrehajtási sorrendet jelentenek." });
             catalog.Validate(); return catalog;

@@ -91,7 +91,9 @@ namespace ForesTycoon
         internal IEnumerable<int> CheckDestinationWork(int source, int tile, bool truck, ForestMachine machine, FleetTruck unit, WorkResult<string> result)
         {
             if (tile == source) { result.Value = "A cél nem lehet maga a forrás."; yield break; }
-            bool mill = MillAt(tile) != null;
+            var industry = MillAt(tile);
+            if (industry is { AcceptsWood: false }) { result.Value = WoodRejected; yield break; }
+            bool mill = industry != null;
             if (!mill && StackAt(tile) == null && !CanPlaceStack(tile)) { result.Value = "Ide nem rakható le fa: sarang csak nyom vagy út mellé, szabad talajra kerülhet."; yield break; }
             var path = new WorkResult<int[]>();
             if (truck) {

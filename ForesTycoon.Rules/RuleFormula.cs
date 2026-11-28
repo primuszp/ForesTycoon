@@ -666,7 +666,9 @@ public sealed class WorldScenario
     public List<SpeciesDefinition> Species { get; set; } = new();
     /// <summary>Roads built with the scene, in order, at no cost: each runs from one tile to another along the game's road path.</summary>
     public List<RoadSegment> Roads { get; set; } = new();
-    /// <summary>Sawmills by top-left tile of their 2×2 footprint.</summary>
+    /// <summary>Specialized plants indexed by footprint origin. An omitted type denotes the original estate mill.</summary>
+    public Dictionary<int, ForestIndustry> IndustryKinds { get; set; } = new();
+    /// <summary>Plant origins, retaining the original scene-file field name.</summary>
     public List<int> Sawmills { get; set; } = new();
     /// <summary>Depots by top-left tile; the first one receives the starting fleet (processor, forwarder, log truck).</summary>
     public List<int> Depots { get; set; } = new();
@@ -800,6 +802,9 @@ public sealed class WorldScenario
                 throw new InvalidDataException($"{z.Name}: a szín #RRGGBB legyen.");
         }
         Roads ??= new(); Sawmills ??= new(); Depots ??= new();
+        IndustryKinds ??= new();
+        if (IndustryKinds.Any(entry => !Sawmills.Contains(entry.Key) || !Enum.IsDefined(entry.Value)))
+            throw new InvalidDataException("Ismeretlen üzem vagy érvénytelen üzemtípus a pályán.");
         if (Roads.Count > 512 || Sawmills.Count > 32 || Depots.Count > 32) throw new InvalidDataException("Túl sok út, malom vagy telephely a pályán.");
         foreach (var r in Roads)
             if (r == null || r.From < 0 || r.To < 0 || r.From >= Size * Size || r.To >= Size * Size || Array.IndexOf(RoadSegment.Surfaces, r.Surface) < 0)

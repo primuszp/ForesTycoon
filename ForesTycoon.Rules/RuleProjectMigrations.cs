@@ -17,7 +17,7 @@ public static class RuleProjectMigrations
         }
         UpgradeGeometry(project);
         UpgradeModelBinding(project);
-        if (project.Version >= 6) { UpgradePresentation(project); return; }
+        if (project.Version >= 6) { UpgradePresentationAndForestry(project); return; }
         var defaults = RuleProject.CreateDefault();
         string[] keys = { "DirtBuild", "DirtWeather", "DirtRainWeather", "AsphaltBufferMetres", "MacadamBufferMetres", "DirtBufferMetres", "TrailBufferMetres" };
         foreach (string key in keys) {
@@ -37,13 +37,21 @@ public static class RuleProjectMigrations
         project.Version = 6;
         UpgradeGeometry(project);
         UpgradeModelBinding(project);
-        UpgradePresentation(project);
+        UpgradePresentationAndForestry(project);
     }
-    private static void UpgradePresentation(RuleProject project)
+    private static void UpgradePresentationAndForestry(RuleProject project)
     {
         if (project.Version is 8 or 9) {
             project.Presentation ??= new();
             project.Version = 10;
+        }
+        if (project.Version == 10) {
+            var defaults = RuleProject.CreateDefault();
+            project.Tuning.TryAdd("SeasonalForestry", defaults.Tuning["SeasonalForestry"]);
+            foreach (var graph in defaults.Behaviors.Graphs.Where(g => g.Hook.StartsWith("industry.", StringComparison.Ordinal) ||
+                g.Hook.StartsWith("forest.camp", StringComparison.Ordinal) || g.Hook.StartsWith("forest.care", StringComparison.Ordinal) || g.Hook is "forest.plantSeason" or "forest.fellSeason" or "tuning.SeasonalForestry"))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue)) project.Behaviors.Graphs.Add(graph);
+            project.Version = 11;
         }
     }
     private static void UpgradeGeometry(RuleProject project)

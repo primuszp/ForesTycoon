@@ -2,6 +2,8 @@ namespace ForesTycoon
 {
     interface IWorldInteractionTarget
     {
+        void QueuePlaceIndustry(int tile, ForestIndustry kind) => throw new System.NotSupportedException();
+        void QueueTendPlantation(int from, int to) => throw new System.NotSupportedException();
         void QueuePlaceSawmill(int tileId) => throw new System.NotSupportedException();
         void QueuePlaceDepot(int tileId) => throw new System.NotSupportedException();
         void QueueStackSite(int tileId, bool remove) => throw new System.NotSupportedException();

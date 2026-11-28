@@ -44,6 +44,7 @@ internal sealed class SceneView
     public EditorReadDictionary<int, double> Springs { get; }
     public EditorReadList<SpeciesView> Species { get; }
     public EditorReadList<RoadView> Roads { get; }
+    public EditorReadDictionary<int, ForestIndustry> IndustryKinds { get; }
     public EditorReadList<int> Sawmills { get; }
     public EditorReadList<int> Depots { get; }
     public EditorReadList<MissionView> Missions { get; }
@@ -61,6 +62,7 @@ internal sealed class SceneView
         Springs = EditorReadDictionary<int, double>.From(() => model.Springs);
         Species = new(() => model.Species.Count, index => session.View(model.Species[index])!);
         Roads = new(() => model.Roads.Count, index => session.View(model.Roads[index])!);
+        IndustryKinds = EditorReadDictionary<int, ForestIndustry>.From(() => model.IndustryKinds);
         Sawmills = new(() => model.Sawmills.Count, index => model.Sawmills[index]);
         Depots = new(() => model.Depots.Count, index => model.Depots[index]);
         Missions = new(() => model.Missions.Count, index => session.View(model.Missions[index])!);

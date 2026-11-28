@@ -24,14 +24,36 @@ partial class SimulationWorld
     private IEnumerable<int> ExecuteCommandWork(IWorldCommand command)
     {
         var record = command.ToRecord(worldTick);
-        switch (record.Kind)
+        if (record.Kind is WorldCommandKind.PlantForest or WorldCommandKind.PlantForestArea &&
+            Tuning[Tune.SeasonalForestry] >= .5 && !new ForestWorkCalendar(forest.ForestYear).Allows(forest.Gameplay, "forest.plantSeason")) {
+            lastForestryAction = ForestryActionResult.OutOfSeason;
+            lastForestryArea = new(record.Kind == WorldCommandKind.PlantForest ? 1 : AreaTiles(record.A, record.B).Length, 0, 0);
+            Logistics.Status = "A projekt idényrendje ebben a hónapban nem enged telepítést.";
+        } else switch (record.Kind)
         {
             case WorldCommandKind.SetBehaviors:
                 foreach (int unit in ApplyBehaviorsWork(record.RuleJson)) yield return unit;
                 break;
             case WorldCommandKind.PlaceSawmill:
-                if (Logistics != null) foreach (int unit in Logistics.PlaceMillWork(record.A, new WorkResult<bool>())) yield return unit;
+                if (Logistics != null) foreach (int unit in Logistics.PlaceMillWork(record.A, new WorkResult<bool>(), (ForestIndustry)record.B)) yield return unit;
                 break;
+            case WorldCommandKind.SupplyIndustry:
+                if (Fundable()) {
+                    var expense = new WorkResult<double>();
+                    foreach (int unit in Logistics.SupplyIndustryWork(record.A, (IndustrySupply)record.B, expense)) yield return unit;
+                    Expenses += expense.Value;
+                }
+                break;
+            case WorldCommandKind.TendPlantation:
+                {
+                    int[] tiles = AreaTiles(record.A, record.B);
+                    var tended = new WorkResult<int>();
+                    foreach (int unit in forest.TendPlantationWork(tiles, tended)) yield return unit;
+                    lastForestryArea = new(tiles.Length, tended.Value, 0);
+                    lastForestryAction = tended.Value > 0 ? ForestryActionResult.Tended :
+                        new ForestWorkCalendar(forest.ForestYear).Allows(forest.Gameplay, "forest.careSeason") ? ForestryActionResult.NoEligiblePlantation : ForestryActionResult.OutOfSeason;
+                    break;
+                }
             case WorldCommandKind.PlaceDepot:
                 if (Logistics != null) foreach (int unit in Logistics.PlaceDepotWork(record.A, new WorkResult<bool>())) yield return unit;
                 break;

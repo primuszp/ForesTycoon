@@ -638,6 +638,27 @@ namespace ForesTycoon
             }
         }
 
+        internal static void DrawIndustrialBuilding(Sawmill plant, float tile)
+        {
+            bool power = plant.Kind == ForestIndustry.PowerPlant;
+            var frame = Matrix4.CreateScale(tile) * Matrix4.CreateTranslation(plant.Position);
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
+                Box(frame, new(-.91f, -.88f, 0), new(.91f, .88f, .03f), Color.FromArgb(155, 144, 122));
+                Box(frame, new(-.8f, -.42f, .03f), new(.68f, .58f, .48f),
+                    power ? Color.FromArgb(154, 94, 71) : Color.FromArgb(207, 195, 159));
+                Box(frame, new(-.84f, -.46f, .48f), new(.72f, .62f, .55f), Color.FromArgb(80, 94, 89));
+                if (power) {
+                    Box(frame, new(.31f, .19f, .55f), new(.50f, .38f, 1.4f), Color.FromArgb(165, 90, 69));
+                    Box(frame, new(.31f, .19f, 1.12f), new(.50f, .38f, 1.22f), Color.FromArgb(216, 200, 172));
+                } else {
+                    for (int i = 0; i < 3; i++) {
+                        float x = -.69f + .41f * i;
+                        Box(frame, new(x, -.23f, .55f), new(x + .22f, .48f, .69f), Color.FromArgb(131, 165, 160));
+                    }
+                }
+            });
+        }
+
         // An axis-aligned box in the machine frame: top lit, sides shaded, end faces showing the light cut wood.
         private static void Box(Matrix4 frame, Vector3 min, Vector3 max, Color colour)
         {

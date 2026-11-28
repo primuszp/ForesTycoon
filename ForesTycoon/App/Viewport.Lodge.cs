@@ -40,15 +40,13 @@ namespace ForesTycoon
             new(0.498f, 0.616f, 0.690f, 1)  // winter #7F9DB0
         };
         private static readonly string[] SeasonNames = { "tavasz", "nyár", "ősz", "tél" };
-        private static readonly string[] MonthNames = { "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec.", "jan.", "febr." };
+        private static readonly string[] MonthNames = { "jan.", "febr.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec." };
 
         /// <summary>The calendar date: the forest year starts with spring (March); twelve 30-day months.</summary>
         private string DateText()
         {
-            var (year, _, _, fraction) = Calendar();
-            float months = fraction * 12;
-            int month = Math.Clamp((int)months, 0, 11), day = 1 + Math.Clamp((int)((months - month) * 30), 0, 29);
-            return $"{year}. év {MonthNames[month]} {day}.";
+            var date = new ForestWorkCalendar(world.Forest.ForestYear);
+            return $"{date.YearNumber}. év {MonthNames[date.Month - 1]} {date.DayOfMonth}.";
         }
         private static readonly string[] SeasonArrived = { "a tavasz", "a nyár", "az ősz", "a tél" };
         private static readonly string[] SeasonAdverb = { "Tavasszal", "Nyáron", "Ősszel", "Télen" };
@@ -313,7 +311,7 @@ namespace ForesTycoon
             var tool = interaction.ActiveTool;
             verb = tool switch
             {
-                TerrainEditTool.PlantForest or TerrainEditTool.ThinForest => Verb.Tend,
+                TerrainEditTool.PlantForest or TerrainEditTool.ThinForest or TerrainEditTool.TendPlantation => Verb.Tend,
                 TerrainEditTool.HarvestForest or TerrainEditTool.SkidTrail or TerrainEditTool.SkidTrailRemove
                     or TerrainEditTool.PlaceStack or TerrainEditTool.RemoveStack => Verb.Produce,
                 TerrainEditTool.Road or TerrainEditTool.RoadRemove or TerrainEditTool.RoadRepair or TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot
@@ -402,6 +400,8 @@ namespace ForesTycoon
                 case Verb.Tend:
                     ToolIcon(GameIcon.Plant, TerrainEditTool.PlantForest, Size, "Ültetés", "6", "Csemeték ültetése húzással.");
                     ImGui.SameLine();
+                    ToolIcon(GameIcon.Plant, TerrainEditTool.TendPlantation, Size, "Ápolás", "", "Ápolási terület kijelölése az aktív szabályprojekt szerint.");
+                    ImGui.SameLine();
                     ToolIcon(GameIcon.Harvest, TerrainEditTool.ThinForest, Size, "Gyérítés", "", "Alsó gyérítés a kijelölt területen.");
                     break;
                 case Verb.Produce:
@@ -426,7 +426,7 @@ namespace ForesTycoon
                     ToolIcon(GameIcon.RoadRepair, TerrainEditTool.RoadRepair, Size, "Útjavítás", "9",
                         "Húzással jelöld ki a kopott szakaszt: a hibás csempék újjá válnak. A makadám gyorsabban romlik.");
                     ImGui.SameLine();
-                    ToolIcon(GameIcon.Sawmill, TerrainEditTool.PlaceSawmill, Size, "Fűrészmalom", "8", "2×2 sík, száraz csempére, út mellé.");
+                    ToolIcon(GameIcon.Sawmill, TerrainEditTool.PlaceSawmill, Size, "Ipari üzem", "8", "Válassz üzemtípust, majd kattints 2×2 sík, száraz csempére.");
                     ImGui.SameLine();
                     ToolIcon(GameIcon.Depot, TerrainEditTool.PlaceDepot, Size, "Telephely", "",
                         "Gépudvar 2×2 csempén, út mellett. Innen indulnak a járművek, és ide térnek haza.");
