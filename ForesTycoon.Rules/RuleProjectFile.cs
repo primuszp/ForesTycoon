@@ -9,7 +9,11 @@ namespace ForesTycoon.Rules;
 /// <summary>Revision-checked storage shared by the editor, CLI and game host.</summary>
 internal static class RuleProjectFile
 {
-    internal static string? Revision(string path) => RevisionOf(ReadBytes(path));
+    internal static string? Revision(string path)
+    {
+        using var source = OpenRead(path);
+        return source == null ? null : Convert.ToHexString(SHA256.HashData(source));
+    }
 
     internal static (string? Text, string? Revision) Read(string path)
     {
@@ -62,12 +66,16 @@ internal static class RuleProjectFile
 
     private static byte[]? ReadBytes(string path)
     {
-        try {
-            using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var bytes = new MemoryStream();
-            source.CopyTo(bytes);
-            return bytes.ToArray();
-        }
+        using var source = OpenRead(path);
+        if (source == null) return null;
+        using var bytes = new MemoryStream();
+        source.CopyTo(bytes);
+        return bytes.ToArray();
+    }
+
+    private static FileStream? OpenRead(string path)
+    {
+        try { return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); }
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
     }

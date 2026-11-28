@@ -17,6 +17,7 @@ namespace ForesTycoon.Editor;
 internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesView currentRules, PresentationSession presentation) : IDisposable
 {
     private readonly PresentationEditorView presentationEditor = new(presentation, context);
+    internal void StopAudition() => presentationEditor.StopAudio();
     internal void Poll() => presentationEditor.Poll();
     public void Dispose() => presentationEditor.Dispose();
     private bool Try(Action action) => context.Try(action);

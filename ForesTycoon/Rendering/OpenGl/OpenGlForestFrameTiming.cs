@@ -89,7 +89,9 @@ namespace ForesTycoon.OpenGl
                 read = (read + 1) % slots.Length;
                 count--;
                 if (slot.Epoch != epoch || !slot.ForestMarked) continue;
-                sample = new(slot.Time, Duration(slot.Start, slot.End), Duration(slot.ForestStart, slot.ForestEnd),
+                double frameMs = Duration(slot.Start, slot.End), forestMs = Duration(slot.ForestStart, slot.ForestEnd);
+                if (frameMs <= 0 || forestMs <= 0 || forestMs > frameMs) continue;
+                sample = new(slot.Time, frameMs, forestMs,
                     slot.Workload.Lod, slot.Workload.Ready, slot.Workload.NearFits);
                 return true;
             }

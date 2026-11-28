@@ -6,7 +6,7 @@ namespace ForesTycoon
 {
     internal interface IRenderWindowPlatform
     {
-        NativeWindowSettings CreateSettings(string title, Vector2i size, bool visible);
+        NativeWindowSettings CreateSettings(string title, Vector2i size, bool visible, int drawableSamples = 4);
         void MakeCurrent(GameWindow window);
         void SetSwapInterval(GameWindow window, int interval);
         void Present(GameWindow window);

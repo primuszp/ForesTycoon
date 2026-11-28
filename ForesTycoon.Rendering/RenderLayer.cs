@@ -4,6 +4,7 @@ namespace ForesTycoon.Rendering
     {
         TerrainBase = 100,
         TerrainSkirts = 110,
+        CloudBackdrop = 120,
         Fish = 190,
         WaterSurface = 200,
         WaterWalls = 210,

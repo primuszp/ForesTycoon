@@ -15,6 +15,9 @@ internal sealed partial class PresentationEditorView
     private SpatialMachineAudio spatialAudition;
     private readonly List<ActorSoundSample> auditionEmitters = new(1);
     private string auditionEvent;
+    private long auditionStarted;
+    private double previewDuration, previewGrip, previewRelease;
+    private double PreviewPhase => Math.Clamp(Stopwatch.GetElapsedTime(auditionStarted).TotalSeconds / previewDuration, 0, 1);
     private float auditionDistance = 10, auditionAngle;
     internal bool IsSpatialAuditioning => spatialAudition != null;
     private void PollSpatial()
@@ -22,20 +25,51 @@ internal sealed partial class PresentationEditorView
         if (spatialAudition == null) return;
         if (Stopwatch.GetTimestamp() >= auditionEnd) { StopAudio(); return; }
         auditionEmitters.Clear();
-        auditionEmitters.Add(new(1, auditionEvent, new Vector3(MathF.Sin(auditionAngle), 0, -MathF.Cos(auditionAngle)) * auditionDistance * Engine.WorldScale.MetresToWorld));
+        auditionEmitters.Add(new(1, auditionEvent, new Vector3(MathF.Sin(auditionAngle), 0, -MathF.Cos(auditionAngle)) * auditionDistance * Engine.WorldScale.MetresToWorld,
+            PreviewPhase >= previewRelease ? 1 : 0));
         try { spatialAudition.Update(auditionEmitters, Vector3.Zero, Matrix4.Identity, .7f, true); }
         catch (InvalidOperationException e) { error = e.Message; StopAudio(); }
     }
-    private void AuditionSpatial(string id)
+    private void AuditionSpatial(string id, GameWorld world)
     {
         StopAudio(); error = null;
         var data = session.Read().Capture();
         foreach (string key in new List<string>(data.MachineSounds.Keys)) if (key != id) data.MachineSounds[key] = data.MachineSounds[key] with { Enabled = false };
         spatialAudition = OpenAlAudioOutput.TryCreateSpatial(AudioRoot, text => error = text, new(data));
         if (spatialAudition == null) { error ??= "Nincs betölthető géphang vagy hangeszköz."; return; }
-        auditionEvent = id; auditionEnd = Stopwatch.GetTimestamp() + 5 * Stopwatch.Frequency; PollSpatial();
+        var forwarder = world?.Logistics.Machines.Find(m => m.Kind == ForestMachineKind.Forwarder);
+        bool transfer = ActorBindingDefaults.Synchronized(id);
+        previewDuration = transfer ? forwarder?.Rule("loading.cycleSeconds") ?? 8 : 5;
+        previewGrip = forwarder?.Rule("loading.gripPhase") ?? ForwarderLoading.Grip;
+        previewRelease = Math.Max(previewGrip + .01, forwarder?.Rule("loading.releasePhase") ?? ForwarderLoading.Release);
+        auditionEvent = id;
+        auditionStarted = Stopwatch.GetTimestamp();
+        auditionEnd = auditionStarted + (long)(Math.Max(.1, previewDuration) * Stopwatch.Frequency);
+        PollSpatial();
     }
-    private void DrawActors()
+    private void DrawTransferPreview(bool unloading)
+    {
+        // Project the runtime grapple target and the same log slots into a small side view.
+        var ground = ForwarderLoading.Slot(0, false);
+        var bunk = ForwarderLoading.Slot(0, true);
+        var pick = unloading ? bunk : ground;
+        var drop = unloading ? ground : bunk;
+        double phase = PreviewPhase;
+        var head = ForwarderLoading.Target(pick, drop, ForwarderLoading.AnimationPhase(phase, previewGrip, previewRelease), out float jaw);
+        var corner = ImGui.GetCursorScreenPos();
+        ImGui.Dummy(new System.Numerics.Vector2(166, 72));
+        System.Numerics.Vector2 Screen(Vector3 p) => corner + new System.Numerics.Vector2(139 + p.X * 18, 66 - p.Z * 11);
+        var draw = ImGui.GetWindowDrawList();
+        var log = Screen(phase < previewGrip ? pick : phase < previewRelease ? head : drop);
+        draw.AddLine(Screen(new(-4, 0, 3)), Screen(head), 0xff82adb1, 3);
+        var clamp = Screen(head);
+        float opening = 2 + 3 * Math.Abs(jaw);
+        draw.AddLine(clamp - new System.Numerics.Vector2(opening, 0), clamp + new System.Numerics.Vector2(opening, 0), 0xffd6dfeb, 3);
+        draw.AddLine(log - new System.Numerics.Vector2(13, 0), log + new System.Numerics.Vector2(13, 0), 0xff5e90bc, 5);
+        ImGui.TextDisabled(phase < previewGrip ? "Megközelítés" : phase < previewRelease ? "Rönk átemelése" : "Elengedés és visszatérés");
+    }
+
+    private void DrawActors(GameWorld world)
     {
         bool actorsOpen = ImGui.CollapsingHeader("Gépek animációeseményei"); Observe("actors.header");
         if (actorsOpen) {
@@ -68,13 +102,22 @@ internal sealed partial class PresentationEditorView
                     bool commit = ImGui.InputText("WAV-fájl (Enter: rögzítés)", ref file, 1024, ImGuiInputTextFlags.EnterReturnsTrue);
                     machineDrafts[id] = file; Observe("spatial." + id + ".file");
                     if (commit) Edit(p => p.MachineSounds[id] = b with { File = file });
+                    if (ActorBindingDefaults.Synchronized(id)) {
+                        string key = id + ".contact";
+                        string contact = machineDrafts.GetValueOrDefault(key, b.ContactFile ?? "");
+                        bool saveContact = ImGui.InputText("Rönk lerakásának hangja (WAV)", ref contact, 1024, ImGuiInputTextFlags.EnterReturnsTrue);
+                        machineDrafts[key] = contact;
+                        if (saveContact) Edit(p => p.MachineSounds[id] = b with { ContactFile = string.IsNullOrWhiteSpace(contact) ? null : contact });
+                    }
                     float gain = (float)b.Gain, reference = (float)b.ReferenceDistance, maximum = (float)b.MaxDistance;
                     if (ImGui.SliderFloat("Hangerő", ref gain, 0, 1)) Edit(p => p.MachineSounds[id] = b with { Gain = gain });
                     if (ImGui.SliderFloat("Referencia-távolság (m)", ref reference, .1f, Math.Min(1000, maximum - .1f))) Edit(p => p.MachineSounds[id] = b with { ReferenceDistance = reference });
                     if (ImGui.SliderFloat("Hallhatósági határ (m)", ref maximum, reference + .1f, 5000)) Edit(p => p.MachineSounds[id] = b with { MaxDistance = maximum });
-                    if (ImGui.Button("Térhangpróba (5 s)")) AuditionSpatial(id);
+                    bool transfer = ActorBindingDefaults.Synchronized(id);
+                    if (ImGui.Button(transfer ? "Rakodási ciklus lejátszása" : "Térhangpróba (5 s)")) AuditionSpatial(id, world);
                     Observe("spatial." + id + ".audition");
                     ImGui.SameLine(); if (ImGui.Button("Leállítás")) StopAudio();
+                    if (transfer && IsSpatialAuditioning && auditionEvent == id) DrawTransferPreview(id == "forwarder.unloading");
                     ImGui.TreePop();
                 }
                 ImGui.PopID();

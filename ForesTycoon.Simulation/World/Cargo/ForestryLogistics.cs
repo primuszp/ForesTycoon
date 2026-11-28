@@ -46,13 +46,29 @@ namespace ForesTycoon
         /// <summary>Timber not yet at a mill: standing in the sites, in stacks and on the machines, m³.</summary>
         internal float Remaining {get {float sum=0;foreach(var site in Sites)sum+=Volume(site);foreach(var s in Stacks)sum+=s.Volume;foreach(var m in Machines)sum+=m.Cargo+m.LogTransferVolume;foreach(var t in Trucks)sum+=t.Vehicle?.CargoAmount??0;return sum;}}
         /// <summary>Last complete inventory publication. Presentation reads this without traversing the world.</summary>
-        internal float PublishedRemaining { get; private set; }
-        internal IEnumerable<int> PublishInventoryWork()
+        private TimberInventory staging = new();
+        internal TimberInventory Inventory { get; private set; } = new();
+        internal float PublishedRemaining => Inventory.Remaining;
+
+        internal IEnumerable<int> PrepareInventoryWork()
         {
+            staging.Clear();
             var result = new WorkResult<float>();
-            foreach (int unit in RemainingWork(result)) yield return unit;
-            PublishedRemaining = result.Value;
+            foreach (int unit in RemainingWork(result, staging)) yield return unit;
+            staging.Remaining = result.Value;
+            if (Vehicles != null)
+                foreach (var truck in Vehicles.Vehicles) {
+                    staging.Trucks.Add(truck.Id, new(truck.CargoAmount, truck.VisualCargoFill));
+                    yield return 1;
+                }
+            foreach (var mill in Mills) {
+                staging.Mills.Add(mill.TileId, new(mill.Received, mill.Stock, mill.Processed));
+                yield return 1;
+            }
         }
+
+        internal void CommitInventory() => (Inventory, staging) = (staging, Inventory);
+
         internal bool ContainsTile(int id){foreach(var site in Sites)if(Array.IndexOf(site.Tiles,id)>=0)return true;return false;}
         internal int Designate(ReadOnlySpan<int> ids)
         {
@@ -112,7 +128,7 @@ namespace ForesTycoon
             if (site.MarkedTrees == null) yield break;
             foreach (int tile in site.Tiles) {
                 yield return 1;
-                if (forest.AvailableTimber(tile, site.MarkedTrees) > .001f) yield break;
+                if (forest.AvailableTimber(tile, site.MarkedTrees) > 0) yield break;
             }
             result.Value = !Machines.Exists(m => m.Site == site || m.Path is { Length: > 0 } && Array.IndexOf(site.Tiles, m.Tile) >= 0);
         }
@@ -163,15 +179,20 @@ namespace ForesTycoon
                 prior.StandingBasalArea + sum * (Math.PI / 4), prior.MarkedBasalArea + markedArea * (Math.PI / 4));
         }
 
-        internal IEnumerable<int> RemainingWork(WorkResult<float> result)
+        internal IEnumerable<int> RemainingWork(WorkResult<float> result, TimberInventory inventory = null)
         {
             float sum = 0;
             foreach (var site in Sites) {
                 float volume = 0;
                 foreach (int id in site.Tiles) { volume += forest.AvailableTimber(id, site.MarkedTrees); yield return 1; }
                 sum += volume;
+                inventory?.Sites.Add(site, volume);
             }
-            foreach (var stack in Stacks) { sum += stack.Volume; yield return 1; }
+            foreach (var stack in Stacks) {
+                sum += stack.Volume;
+                inventory?.Stacks.Add(stack.Tile, stack.Volume);
+                yield return 1;
+            }
             foreach (var machine in Machines) { sum += machine.Cargo + machine.LogTransferVolume; yield return 1; }
             foreach (var truck in Trucks) { sum += truck.Vehicle?.CargoAmount ?? 0; yield return 1; }
             result.Value = sum;

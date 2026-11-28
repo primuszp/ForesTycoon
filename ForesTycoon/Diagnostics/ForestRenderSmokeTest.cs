@@ -11,7 +11,7 @@ namespace ForesTycoon
     {
         private const float CloseScale = 20;
 
-        internal static void Run(bool lodOnly = false)
+        internal static void Run(bool lodOnly = false, bool strokesOnly = false)
         {
             using var window = new NativeWindow(new NativeWindowSettings
             {
@@ -27,6 +27,7 @@ namespace ForesTycoon
             Terrain terrain = null;
             try
             {
+                if (strokesOnly) { CheckScreenLineWidth(); return; }
                 CheckZoomTransitions();
                 CheckResidentForestCoverage();
                 CheckResidentCrownSilhouettes();
@@ -135,12 +136,22 @@ namespace ForesTycoon
 
             using var timing = SceneRenderBackends.Current.CreateForestFrameTiming();
             graphics.ForestTiming = timing;
+            int clockStart = GL.GenQuery(), clockEnd = GL.GenQuery();
+            GL.QueryCounter(clockStart, QueryCounterTarget.Timestamp);
             timing.BeginFrame(0);
             DrawScene(1);
             timing.EndFrame(1, terrain.GetForestFrameWorkload(graphics));
+            GL.QueryCounter(clockEnd, QueryCounterTarget.Timestamp);
             GL.Finish();
-            Require(timing.TryRead(out var sample) && sample.Lod == ForestLod.Medium && sample.ForestMs > 0 &&
-                sample.FrameMs >= sample.ForestMs, "Runtime timing failed to distinguish the forest from the whole frame.");
+            GL.GetQueryObject(clockStart, GetQueryObjectParam.QueryResult, out long start);
+            GL.GetQueryObject(clockEnd, GetQueryObjectParam.QueryResult, out long end);
+            GL.DeleteQuery(clockStart); GL.DeleteQuery(clockEnd);
+            bool valid = timing.TryRead(out var sample);
+            if (end > start)
+                Require(valid && sample.Lod == ForestLod.Medium && sample.ForestMs > 0 &&
+                    sample.FrameMs >= sample.ForestMs, "Runtime timing failed to distinguish the forest from the whole frame.");
+            else
+                Require(!valid, "An unavailable GPU clock produced an adaptive quality sample.");
             graphics.ForestTiming = null;
             foreach (float scale in new[] { 1f, 4f, CloseScale, 1f }) {
                 DrawScene(scale);
@@ -154,7 +165,7 @@ namespace ForesTycoon
             DrawScene(CloseScale);
             Require(terrain.ForestNearMemoryLimited && terrain.CurrentForestLod == ForestLod.Medium,
                 "Fixed High bypassed the GPU memory guard.");
-            Console.WriteLine("Adaptive forest: completed GPU samples, stable geometry across zoom, fixed high and memory guard passed.");
+            Console.WriteLine($"Adaptive forest: GPU clock {(valid ? "measured" : "unavailable")}, stable geometry across zoom, fixed high and memory guard passed.");
 
             void DrawScene(float scale, bool timed = true)
             {
@@ -883,8 +894,85 @@ namespace ForesTycoon
             GL.ReadPixels(0, 128, 256, 1, PixelFormat.Rgba, PixelType.UnsignedByte, winterPixels);
             Require(winterPixels[127 * 4] < winterPixels[127 * 4 + 1]
                 && winterPixels[127 * 4 + 1] < winterPixels[127 * 4 + 2], "Winter grid did not use the cool grey palette.");
+            RenderDevice.SetCamera(Matrix4.Identity);
+            using (var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false))
+            {
+                foreach (float dpi in new[] { 1f, 2f })
+                {
+                    new SceneFrameOutput(null, 256, 256, dpi, default).Begin(null);
+                    foreach (float points in new[] { .5f, 1f, 1.5f, 3f })
+                    {
+                        using (RenderDevice.CreateStateScope().StrokeWidthPoints(points))
+                        {
+                            float expected = dpi * points;
+                            RenderDevice.Clear(Vector4.One);
+                            line.DrawArray();
+                            double retained = RowCoverage(128);
+                            RenderDevice.Clear(Vector4.One);
+                            Segment(new(0, -1, 0), new(0, 1, 0));
+                            double streamed = RowCoverage(128);
+                            Require(Math.Abs(retained - expected) < .025 && Math.Abs(streamed - retained) < .015,
+                                $"Stroke width mismatch at {dpi}x, {points}pt: retained {retained:F3}, streamed {streamed:F3}.");
+                            RenderDevice.Clear(Vector4.One);
+                            Segment(new(-.75f, -.75f, 0), new(.75f, .75f, 0));
+                            double diagonal = RowCoverage(128) / Math.Sqrt(2);
+                            Require(Math.Abs(diagonal - expected) < .025, $"Diagonal stroke coverage {diagonal:F3}, expected {expected}.");
+                            Console.WriteLine($"Stroke {dpi}x {points}pt: {retained:F3} retained, {streamed:F3} streamed, {diagonal:F3} diagonal px.");
+                        }
+                    }
+                }
+                RenderDevice.Clear(Vector4.One);
+                Segment(new(0, -.75f, -2), new(0, .75f, 0));
+                Require(RowCoverage(100) == 0 && Math.Abs(RowCoverage(155) - 1) < .02,
+                    "Near-plane clipping or scoped stroke width restoration failed.");
+                RenderDevice.SetCamera(Matrix4.CreatePerspectiveFieldOfView(MathF.PI / 2, 1, 1, 10));
+                RenderDevice.Clear(Vector4.One);
+                Segment(new(0, -.75f, 1), new(0, .75f, -3));
+                Require(RowCoverage(115) == 0 && Math.Abs(RowCoverage(143) - 1) < .02,
+                    "The visible end of a stroke crossing the eye plane disappeared.");
+            }
+            RenderDevice.Environment.PixelScale = 1;
+            using (var terrain = new Terrain(TerrainSettings.Default.WithNodeSize(5, 42), (_, _) => 4))
+            {
+                Tile tile = terrain.Map.Tiles[5];
+                RenderDevice.SetCamera(Matrix4.CreateOrthographicOffCenter(tile.W.xPos - 1, tile.E.xPos + 1,
+                    tile.W.yPos - 1, tile.E.yPos + 1, -1000, 1000));
+                terrain.SetForestryPreview(5, 5, true);
+                CheckRemovalOutline(terrain.DrawForestryPreview);
+                terrain.SetRoadPreview(5, 6, true);
+                CheckRemovalOutline(terrain.DrawRoads);
+            }
+
             Require(GL.GetError() == ErrorCode.NoError, "Screen line GL error.");
             Console.WriteLine($"Grid pixel coverage: {widths[0]:F2}/{widths[1]:F2}/{widths[2]:F2} at 0.5/1/4 zoom; stable antialiased width passed.");
+
+            static void CheckRemovalOutline(Action draw)
+            {
+                RenderDevice.Clear(new Vector4(0, 0, 0, 1));
+                RenderMetrics.BeginFrame();
+                draw();
+                Require(RenderMetrics.DrawCalls == 2, "The preview should submit one fill and one outline batch.");
+                var rgba = new byte[256 * 256 * 4];
+                GL.ReadPixels(0, 0, 256, 256, PixelFormat.Rgba, PixelType.UnsignedByte, rgba);
+                int red = 0;
+                for (int k = 0; k < rgba.Length; k += 4)
+                    if (rgba[k] > 170 && rgba[k + 1] < 110 && rgba[k + 2] < 110) red++;
+                Require(red > 64, "Removal outline lost its signal colour.");
+            }
+
+            static void Segment(Vector3 a, Vector3 b) => DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () => {
+                DynamicPrimitiveBatch.ColorPacked(0xff000000);
+                DynamicPrimitiveBatch.Vertex3(a);
+                DynamicPrimitiveBatch.Vertex3(b);
+            });
+            static double RowCoverage(int y)
+            {
+                var row = new byte[256 * 4];
+                GL.ReadPixels(0, y, 256, 1, PixelFormat.Rgba, PixelType.UnsignedByte, row);
+                double sum = 0;
+                for (int x = 0; x < 256; x++) sum += 1 - row[4 * x] / 255.0;
+                return sum;
+            }
         }
 
         private static void CheckLocalRoadEdit()
@@ -951,7 +1039,7 @@ namespace ForesTycoon
             }
         }
 
-        private static void CheckPagedForestUpload()
+        internal static void CheckPagedForestUpload()
         {
             foreach (int count in new[] { 0, 3, 16389, 32769 })
             {
@@ -959,7 +1047,7 @@ namespace ForesTycoon
                 var growth = new System.Collections.Generic.List<ForestVertexGrowth>();
                 for (int i = 0; i < count; i++)
                 {
-                    int triangle = i / 3;
+                    int triangle = count == 32769 ? i / 12 : i / 3;
                     var origin = new Vector3((triangle % 32) / 16f - 1, (triangle / 32 % 32) / 16f - 1, 0);
                     var corner = i % 3 == 0 ? Vector3.Zero : i % 3 == 1 ? new Vector3(.05f, 0, 0) : new Vector3(0, .05f, 0);
                     vertices.Add(new Vertex(origin + corner, Vector3.UnitZ, 0xff0077aau + (uint)(triangle % 64)));
@@ -968,7 +1056,11 @@ namespace ForesTycoon
                 using var direct = new VertexBuffer(PrimitiveTopology.Triangles);
                 using var paged = new VertexBuffer(PrimitiveTopology.Triangles);
                 direct.SetData(vertices.ToArray(), false); direct.SetForestGrowth(growth.ToArray());
-                using var work = paged.UploadForestPages(vertices, growth).GetEnumerator();
+                var vertexPages = new MeshPages<Vertex>();
+                var growthPages = new ForestGrowthRuns();
+                vertexPages.AddRange(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(vertices));
+                foreach (var item in growth) growthPages.Repeat(item, 1);
+                using var work = paged.UploadForestPages(vertexPages, growthPages).GetEnumerator();
                 int steps = 0;
                 while (work.MoveNext())
                 {
@@ -977,6 +1069,7 @@ namespace ForesTycoon
                     Require(RenderMetrics.DrawCalls == 0, "Incomplete upload exposed a partial mesh.");
                 }
                 if (count > 16384) Require(steps >= 6, "Large mesh upload did not yield between pages.");
+                if (count == 32769) Require(paged.GpuPayloadBytes < direct.GpuPayloadBytes / 2, "Repeated triangles were not compacted.");
                 var readback = new Vertex[count];
                 paged.ReadVertices(readback);
                 Require(System.Runtime.InteropServices.MemoryMarshal.AsBytes(vertices.ToArray().AsSpan()).SequenceEqual(

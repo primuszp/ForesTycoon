@@ -419,6 +419,28 @@ namespace ForesTycoon.Map
             return roads.Has(roadTile.Id);
         }
 
+        // The processor and both render hosts use the same butt end of a felled stem.
+        internal Vector3 GroundLogButt(Tile tile, in ForestTree tree, out Vector2 direction, out float radius)
+        {
+            SurfacePoint(tile, tree.U, tree.V, out float x, out float y, out float z);
+            float angle = ForestTreeStore.Unit(ForestTreeStore.Random(tree.Seed + 11)) * MathF.Tau;
+            direction = new(MathF.Cos(angle), MathF.Sin(angle));
+            radius = tree.Dimensions.Diameter * WorldScale.MetresToWorld * .5f;
+            var butt = new Vector2(x, y) + direction * (radius * 3);
+            if (TryGetSurfaceZ(butt.X, butt.Y, out float ground)) z = ground;
+            return new(butt.X, butt.Y, z + radius);
+        }
+
+        internal (Vector3 Butt, Vector3 Tip, float Radius) GroundLogPlacement(Tile tile, in GroundTimber log)
+        {
+            var butt = GroundLogButt(tile, log.Tree, out var direction, out float radius);
+            float diameter = log.Tree.Dimensions.Diameter;
+            float section = MathF.PI * diameter * diameter * .25f;
+            var tip = butt.Xy + direction * (log.Volume / section * WorldScale.MetresToWorld);
+            float z = TryGetSurfaceZ(tip.X, tip.Y, out float ground) ? ground + radius : butt.Z;
+            return (butt, new(tip.X, tip.Y, z), radius);
+        }
+
         /// <summary>Point on the actual terrain triangles (forest tiles do not have road diagonal overrides).</summary>
         internal static void SurfacePoint(Tile tile, float u, float v,
             out float x, out float y, out float z)

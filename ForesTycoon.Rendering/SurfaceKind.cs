@@ -43,6 +43,7 @@ namespace ForesTycoon.Rendering
         bool Enhanced { get; }
         bool Diorama { get; }
         bool StudioBackdrop { get; }
+        OpenTK.Mathematics.Vector2 FocusUv => new(.5f, .46f);
         bool AmbientOcclusion { get; }
         float AmbientOcclusionStrength { get; }
         int OcclusionPairs { get; }

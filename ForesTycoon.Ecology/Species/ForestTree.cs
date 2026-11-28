@@ -23,6 +23,8 @@ namespace ForesTycoon.Ecology
             MathF.PI * size.Diameter * size.Diameter * 0.25f * size.Height * 0.45f;
     }
 
+    internal readonly record struct GroundTimber(ForestTree Tree, float Volume);
+
     internal readonly record struct ForestTreeStump(ForestTree Felled, double FelledYear)
     {
         public double DecayProgress { get; init; }

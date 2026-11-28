@@ -5,8 +5,8 @@ namespace ForesTycoon
     internal sealed class GraphicsSettings : IPostProcessSettings, IShadingSettings, IWeatherSettings
     {
         internal GraphicsQuality Quality = GraphicsQuality.High;
-        internal readonly ForestQualityController ForestQuality = new();
-        internal IForestFrameTiming ForestTiming;
+        [System.NonSerialized] internal readonly ForestQualityController ForestQuality = new();
+        [System.NonSerialized] internal IForestFrameTiming ForestTiming;
         internal double EffectCpuBudgetMilliseconds => Quality == GraphicsQuality.Low ? .5 : Quality == GraphicsQuality.Medium ? 1 : 2;
         double IWeatherSettings.EffectCpuBudgetMilliseconds => EffectCpuBudgetMilliseconds;
         internal int ShadowResolution => Quality == GraphicsQuality.Low ? 512 : Quality == GraphicsQuality.Medium ? 1024 : 2048;
@@ -28,6 +28,7 @@ namespace ForesTycoon
         // Transient map view of the management lenses: trees hidden (their floor patch stays), so the tinted tiles show.
         internal bool HideTrees;
         internal bool ShowGrid = true;
+        [System.NonSerialized] internal bool InspectGrid;
         internal bool Weather = true;
         internal bool AutomaticWeather;
         internal bool Clouds = true;
@@ -51,6 +52,8 @@ namespace ForesTycoon
         internal bool ColorGrading = true;
         internal bool Vignette = true;
         internal bool StudioBackdrop = true;
+        [System.NonSerialized] internal OpenTK.Mathematics.Vector2 FocusUv = new(.5f, .46f);
+        OpenTK.Mathematics.Vector2 IPostProcessSettings.FocusUv => FocusUv;
         internal int TiltShiftTaps => Quality == GraphicsQuality.Low ? 8 : Quality == GraphicsQuality.Medium ? 12 : 20;
         internal int OcclusionPairs => Quality == GraphicsQuality.Low ? 0 : Quality == GraphicsQuality.Medium ? 4 : 8;
 

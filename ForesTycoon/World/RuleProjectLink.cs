@@ -17,6 +17,9 @@ internal sealed class RuleProjectLink
     private ulong? appliedTick;
     private double statusRefresh;
     private string installed;
+    private (string Text, string Revision) lastRead;
+    private readonly bool backgroundFileReads;
+    private Task<(string Text, string Revision)> reading;
     private TerrainMap lastMap;
     private double poll, publish;
     private Task<(AlgorithmBuildResult Runtime, string Project)> building;
@@ -41,9 +44,10 @@ internal sealed class RuleProjectLink
     internal string Path => path;
     internal RuleProjectLink(string path = null, Action closeOldRuntime = null,
         Func<AlgorithmBuildResult, string, string, string, string, Process> launchRuntime = null, bool bootstrapAlgorithms = true, bool adoptRunning = false,
-        TimeSpan? handoffTimeout = null) {
+        TimeSpan? handoffTimeout = null, bool backgroundFileReads = false) {
         // adoptRunning: the world already runs its scene's rules; only projects published after it started replace them.
         this.adoptRunning = adoptRunning;
+        this.backgroundFileReads = backgroundFileReads;
         this.path = System.IO.Path.GetFullPath(path ?? RuleProject.DefaultPath); this.closeOldRuntime = closeOldRuntime;
         this.launchRuntime = launchRuntime ?? ((runtime, save, ready, snapshot, project) =>
             AlgorithmBuild.StartRuntime(runtime, new[] { "--algorithm-handoff", save, ready, snapshot }, project));
@@ -54,16 +58,61 @@ internal sealed class RuleProjectLink
     internal void Poll(GameWorld world, double elapsed, bool allowAutomaticWorldExport = true)
     {
         if (transferred) return;
-        if (lastMap != world.Map) {
-            installed = null; poll = publish = statusRefresh = 0; lastMap = world.Map;
-            pendingApplication = default;
-            appliedRevision = appliedAlgorithmRevision = attemptedRevision = applicationError = null;
-            appliedTick = null;
-        }
+        if (lastMap != world.Map) BeginMap(world.Map, null);
         ObserveApplication(world);
         PollProject(world, elapsed, allowAutomaticWorldExport);
         if (replacement == null && !transferred) PublishStatus(elapsed);
     }
+
+    private void BeginMap(TerrainMap map, string observedPublication)
+    {
+        // An outstanding sample belongs to the previous map's publication epoch.
+        if (reading != null) {
+            _ = reading.ContinueWith(task => { _ = task.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+            reading = null;
+        }
+        lastMap = map;
+        installed = observedPublication;
+        poll = publish = statusRefresh = 0;
+        pendingApplication = default;
+        appliedRevision = appliedAlgorithmRevision = attemptedRevision = applicationError = null;
+        appliedTick = null;
+    }
+
+    internal void ResumeCheckpoint(GameWorld world)
+    {
+        // The file seen before loading belongs to the previous session. A later editor publication
+        // still has to pass the ordinary revision, validation and journal checks.
+        BeginMap(world.Map, lastRead.Text ?? installed);
+        if (building != null) {
+            _ = building.ContinueWith(task => { _ = task.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+            building = null;
+        }
+        rejectedJson = null;
+        Error = null;
+    }
+
+    private bool TryReadPublication()
+    {
+        if (!backgroundFileReads || lastRead.Text == null) {
+            lastRead = ReadIfChanged(lastRead);
+            return true;
+        }
+        if (reading == null) {
+            var previous = lastRead;
+            reading = Task.Run(() => ReadIfChanged(previous));
+        }
+        if (!reading.IsCompleted) return false;
+        var completed = reading;
+        reading = null;
+        lastRead = completed.GetAwaiter().GetResult();
+        return true;
+    }
+
+    // Each worker observes only the file. The host thread alone validates and applies
+    // published commands. Content hashing also detects equal-length, equal-timestamp edits.
+    private (string Text, string Revision) ReadIfChanged((string Text, string Revision) previous) =>
+        previous.Text != null && RuleProjectFile.Revision(path) == previous.Revision ? previous : RuleProjectFile.Read(path);
 
     private void PollProject(GameWorld world, double elapsed, bool allowAutomaticWorldExport)
     {
@@ -121,65 +170,13 @@ internal sealed class RuleProjectLink
             if (replacement != null) return;
         }
         poll -= Math.Max(0, elapsed); publish -= Math.Max(0, elapsed);
-        if (poll <= 0) {
+        if (poll <= 0 || reading?.IsCompleted == true) {
             poll = .5;
             try {
                 if (File.Exists(path + ".world.request")) {
                     File.Delete(path + ".world.request"); exportRequested = true;
                 }
-                // No published project yet: publish the running one, which is installed by definition.
-                var (json, fileRevision) = RuleProjectFile.Read(path);
-                if (json == null) {
-                    var runningProject = world.RuleProjectDocument;
-                    json = runningProject.ToJson();
-                    fileRevision = RuleProjectFile.Write(path, json, expected: null);
-                    installed = json;
-                    RecordApplied(runningProject.ContentRevision(), runningProject.Algorithms?.Revision, world.SimulationTick);
-                }
-                if (installed == null && adoptRunning && building == null && replacement == null) installed = json;
-                if (json == installed && building == null && replacement == null) {
-                    if (applicationError != null) statusRefresh = 0;
-                    Error = applicationError = null;
-                }
-                if (json != installed && json != rejectedJson && building == null && replacement == null) {
-                    attemptedRevision = applicationError = null;
-                    RuleProject project;
-                    // A project the game cannot run is reported once and kept out; the running rules continue.
-                    try {
-                        project = RuleProject.FromJson(json);
-                        attemptedRevision = project.ContentRevision();
-                        GameWorld.ValidateRuleProject(project);
-                    }
-                    catch (Exception e) when (e is InvalidDataException or InvalidOperationException or ArgumentException or System.Text.Json.JsonException) { rejectedJson = json; throw; }
-                    string stale = AlgorithmBuild.StaleReason(project.Algorithms);
-                    // Do not install only part of a project whose algorithm snapshot cannot run.
-                    if (stale != null) { rejectedJson = json; throw new InvalidDataException("A projekt algoritmusmásolata elavult (" + stale + "); a projekt nem lett alkalmazva."); }
-                    if (project.Algorithms == null && AlgorithmBuild.CurrentReference is AlgorithmGraphReference current) {
-                        project.Algorithms = current; json = project.ToJson();
-                        fileRevision = RuleProjectFile.Write(path, json, fileRevision);
-                    }
-                    if (project.Algorithms == null && bootstrapAlgorithms && closeOldRuntime != null) {
-                        string workspace = AlgorithmBuild.FindWorkspace() ?? throw new InvalidDataException("A teljes algoritmusgráfok első létrehozásához hiányzik a munkaterület.");
-                        buildingJson = json; buildingFileRevision = fileRevision;
-                        building = Task.Run(async () => {
-                            project.Algorithms = AlgorithmBuild.Store(AlgorithmBundle.ImportWorkspace(workspace), workspace, path);
-                            var runtime = await AlgorithmBuild.CompileAsync(project.Algorithms);
-                            return (runtime, project.ToJson());
-                        });
-                        Error = "A teljes játék alap-algoritmusgráfjai készülnek; a jelenlegi szimuláció folytatódik.";
-                    }
-                    else if (project.Algorithms != null && project.Algorithms.Revision != AlgorithmBuild.CurrentRevision) {
-                        if (closeOldRuntime == null) throw new InvalidDataException("Ez a host nem támogat algoritmusfuttató-cserét.");
-                        buildingJson = json; buildingFileRevision = fileRevision;
-                        building = Task.Run(async () => (await AlgorithmBuild.CompileAsync(project.Algorithms), project.ToJson()));
-                        Error = "Az új algoritmusgráfok fordítása folyamatban; a játék a jelenlegi szabályokkal fut.";
-                    } else {
-                        var command = world.QueueRuleProject(project);
-                        pendingApplication = (command, attemptedRevision, project.Algorithms?.Revision ?? AlgorithmBuild.CurrentRevision);
-                        installed = json; rejectedJson = null;
-                        Error = null;
-                    }
-                }
+                if (TryReadPublication()) ProcessPublication(world);
             } catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException) {
                 Error = applicationError = e.Message;
                 statusRefresh = 0;
@@ -192,6 +189,62 @@ internal sealed class RuleProjectLink
             exportRequested = false;
             exportCapturing = true; exportMap = world.Map;
             world.RequestRuleWorldExport("Futó játék", Error, task => { exportCapturing = false; exportSerialization = task; });
+        }
+    }
+
+    private void ProcessPublication(GameWorld world)
+    {
+        var (json, fileRevision) = lastRead;
+        if (json == null) {
+            var runningProject = world.RuleProjectDocument;
+            json = runningProject.ToJson();
+            fileRevision = RuleProjectFile.Write(path, json, expected: null);
+            installed = json;
+            RecordApplied(runningProject.ContentRevision(), runningProject.Algorithms?.Revision, world.SimulationTick);
+        }
+        if (installed == null && adoptRunning && building == null && replacement == null) installed = json;
+        if (json == installed && building == null && replacement == null) {
+            if (applicationError != null) statusRefresh = 0;
+            Error = applicationError = null;
+        }
+        if (json != installed && json != rejectedJson && building == null && replacement == null) {
+            attemptedRevision = applicationError = null;
+            RuleProject project;
+            // A project the game cannot run is reported once and kept out; the running rules continue.
+            try {
+                project = RuleProject.FromJson(json);
+                attemptedRevision = project.ContentRevision();
+                GameWorld.ValidateRuleProject(project);
+            }
+            catch (Exception e) when (e is InvalidDataException or InvalidOperationException or ArgumentException or System.Text.Json.JsonException) { rejectedJson = json; throw; }
+            string stale = AlgorithmBuild.StaleReason(project.Algorithms);
+            // Do not install only part of a project whose algorithm snapshot cannot run.
+            if (stale != null) { rejectedJson = json; throw new InvalidDataException("A projekt algoritmusmásolata elavult (" + stale + "); a projekt nem lett alkalmazva."); }
+            if (project.Algorithms == null && AlgorithmBuild.CurrentReference is AlgorithmGraphReference current) {
+                project.Algorithms = current; json = project.ToJson();
+                fileRevision = RuleProjectFile.Write(path, json, fileRevision);
+            }
+            if (project.Algorithms == null && bootstrapAlgorithms && closeOldRuntime != null) {
+                string workspace = AlgorithmBuild.FindWorkspace() ?? throw new InvalidDataException("A teljes algoritmusgráfok első létrehozásához hiányzik a munkaterület.");
+                buildingJson = json; buildingFileRevision = fileRevision;
+                building = Task.Run(async () => {
+                    project.Algorithms = AlgorithmBuild.Store(AlgorithmBundle.ImportWorkspace(workspace), workspace, path);
+                    var runtime = await AlgorithmBuild.CompileAsync(project.Algorithms);
+                    return (runtime, project.ToJson());
+                });
+                Error = "A teljes játék alap-algoritmusgráfjai készülnek; a jelenlegi szimuláció folytatódik.";
+            }
+            else if (project.Algorithms != null && project.Algorithms.Revision != AlgorithmBuild.CurrentRevision) {
+                if (closeOldRuntime == null) throw new InvalidDataException("Ez a host nem támogat algoritmusfuttató-cserét.");
+                buildingJson = json; buildingFileRevision = fileRevision;
+                building = Task.Run(async () => (await AlgorithmBuild.CompileAsync(project.Algorithms), project.ToJson()));
+                Error = "Az új algoritmusgráfok fordítása folyamatban; a játék a jelenlegi szabályokkal fut.";
+            } else {
+                var command = world.QueueRuleProject(project);
+                pendingApplication = (command, attemptedRevision, project.Algorithms?.Revision ?? AlgorithmBuild.CurrentRevision);
+                installed = json; rejectedJson = null;
+                Error = null;
+            }
         }
     }
 

@@ -57,7 +57,11 @@ namespace ForesTycoon
         UpkeepCheckpoint Upkeep = null, bool HasWork = false, float LogTransferVolume = 0, double LogTransferValue = 0, double LogCycleDuration = 0,
         double LogGripPhase = ForwarderLoading.Grip, double LogReleasePhase = ForwarderLoading.Release,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        RigState Rig = null);
+        RigState Rig = null,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        ProcessorStem? ProcessorStem = null,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        PlanPoint? WorkDeparture = null);
     internal sealed record UpkeepCheckpoint(float Wear, bool Broken, float RepairLeft, uint Seed, int Breakdowns);
     internal sealed record DepotCheckpoint(int TileId, int[] Footprint, CheckpointPosition Position);
     internal sealed record TruckCheckpoint(int Id, int Home, TruckPhase Phase, int Vehicle, int Source, int Destination, bool HomeRequested,

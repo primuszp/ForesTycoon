@@ -69,7 +69,7 @@ namespace ForesTycoon
                 GL.BlendFunc(BlendingFactor.One,BlendingFactor.Zero);
                 renderer.Draw(pose,Matrix4.Identity,settings,sourceMaterial:true);
                 byte[] pixel=Pixel(48);
-                Require(pixel[0]>=120&&pixel[0]<=135&&pixel[1]>=120&&pixel[1]<=135,"BLEND must mix foreground and background");
+                Require(pixel[0]>=120&&pixel[0]<=135&&pixel[1]>=120&&pixel[1]<=135,$"BLEND must mix foreground and background, pixel = {string.Join(",",pixel)}");
                 GL.GetBoolean(GetPName.DepthWritemask,out bool writes);
                 GL.GetInteger(GetPName.BlendSrcRgb,out int source);
                 Require(!writes&&!GL.IsEnabled(EnableCap.Blend)&&source==(int)BlendingFactor.One,"GL blend/depth state must be restored");

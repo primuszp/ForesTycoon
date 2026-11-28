@@ -15,9 +15,38 @@ namespace ForesTycoon.Ecology
             internal int Count;
             internal List<ForestTreeStump> Stumps;
             internal List<ForestDeadTree> DeadTrees;
-            internal float Depot;
+            internal List<GroundTimber> Logs;
+            // Only old snapshots can contain wood without a surviving source record.
+            internal float UnattributedTimber;
+            internal float Depot {
+                get {
+                    float total = UnattributedTimber;
+                    if (Logs != null) foreach (var log in Logs) total += log.Volume;
+                    return total;
+                }
+            }
+            internal void AddLog(ForestTree tree)
+            {
+                float volume = ForestTree.Volume(tree.Dimensions);
+                if (volume > 0) (Logs ??= new()).Add(new(tree, volume));
+            }
+            internal float TakeLog(int index, float requested)
+            {
+                var log = Logs[index];
+                float taken = Math.Min(requested, log.Volume);
+                if (taken == log.Volume) Logs.RemoveAt(index);
+                else Logs[index] = log with { Volume = log.Volume - taken };
+                return taken;
+            }
             internal ulong Revision;
             internal ulong TopologyRevision;
+            internal Patch Copy()
+            {
+                var copy = new Patch(Count) { Count = Count, UnattributedTimber = UnattributedTimber, Logs = Logs == null ? null : new(Logs), Revision = Revision, TopologyRevision = TopologyRevision,
+                    Stumps = Stumps == null ? null : new(Stumps), DeadTrees = DeadTrees == null ? null : new(DeadTrees) };
+                Array.Copy(Trees, copy.Trees, Count);
+                return copy;
+            }
             internal Patch(int capacity) => Trees = new ForestTree[capacity];
         }
 

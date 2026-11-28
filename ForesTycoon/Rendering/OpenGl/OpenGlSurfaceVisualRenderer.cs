@@ -12,7 +12,9 @@ namespace ForesTycoon.OpenGl
         private bool disposed, initialized;
         private IEnumerator<int> initialization, environmentUpload;
         private int program, depthProgram, textures, shadowTexture, shadowFramebuffer;
-        private int lodRangeLocation;
+        private readonly Dictionary<SurfaceKind, int> materialPrograms = new();
+        private readonly HashSet<int> globalsUploaded = new();
+        private readonly Dictionary<int, Matrix4> uploadedCameras = new();
         private int environmentTexture;
         private float[] environmentPixels;
         // The per-tile ground map (pattern, steep pattern, steep blend) and the terrain ground revision it was built from.
@@ -32,8 +34,6 @@ namespace ForesTycoon.OpenGl
         private Vector3 sun;
         private bool shadowsReady;
         private int shadowSize;
-        private bool globalsUploaded, mainCameraUploaded, shadowCameraUploaded;
-        private Matrix4 mainCamera, shadowCamera;
 
         internal OpenGlSurfaceVisualRenderer(GraphicsSettings settings, WeatherVisualState weather, EnvironmentSystem environment = null, Terrain terrain = null)
         { this.settings = settings; this.weather = weather; this.environment = environment; environmentTerrain = terrain; }
@@ -71,7 +71,8 @@ namespace ForesTycoon.OpenGl
             float az = MathHelper.DegreesToRadians(settings.SunAzimuth), el = MathHelper.DegreesToRadians(settings.SunElevation);
             sun = new Vector3(MathF.Cos(az) * MathF.Cos(el), MathF.Sin(az) * MathF.Cos(el), MathF.Sin(el));
             shadowsReady = false;
-            globalsUploaded = mainCameraUploaded = shadowCameraUploaded = false;
+            globalsUploaded.Clear();
+            uploadedCameras.Clear();
             if (settings.Enhanced && !PrepareOneUnit()) return;
             if (settings.Enhanced && environment != null)
             {
@@ -128,22 +129,22 @@ namespace ForesTycoon.OpenGl
         public void Use(float outlineWidth = 0)
         {
             ObjectDisposedException.ThrowIf(disposed, this); owner.Check();
-            int shader = ShadowPass ? depthProgram : program;
+            int shader = ShadowPass ? depthProgram :
+                RenderDevice.LodRange == Vector2.UnitY && materialPrograms.TryGetValue(Kind, out int material) ? material : program;
             GL.UseProgram(shader);
-            if (!ShadowPass) GL.Uniform2(lodRangeLocation, RenderDevice.LodRange);
+            if (shader == program) GL.Uniform2(GlProgram.Uniform(shader, "lod_range"), RenderDevice.LodRange);
             Matrix4 model = RenderDevice.Model;
             Matrix4 camera = ShadowPass ? lightMatrix : RenderDevice.ViewProjection;
             GL.UniformMatrix4(GlProgram.Uniform(shader, "model"), false, ref model);
-            if (ShadowPass ? !shadowCameraUploaded || shadowCamera != camera : !mainCameraUploaded || mainCamera != camera)
+            if (!uploadedCameras.TryGetValue(shader, out Matrix4 uploadedCamera) || uploadedCamera != camera)
             {
                 GL.UniformMatrix4(GlProgram.Uniform(shader, "camera"), false, ref camera);
-                if (ShadowPass) { shadowCamera = camera; shadowCameraUploaded = true; }
-                else { mainCamera = camera; mainCameraUploaded = true; }
+                uploadedCameras[shader] = camera;
             }
             GL.Uniform1(GlProgram.Uniform(shader, "kind"), (int)Kind);
             if (ShadowPass) return;
             GL.Uniform1(GlProgram.Uniform(shader, "outline_width"), outlineWidth);
-            if (!globalsUploaded)
+            if (globalsUploaded.Add(shader))
             {
                 GL.UniformMatrix4(GlProgram.Uniform(shader, "light_matrix"), false, ref lightMatrix);
                 GL.Uniform1(GlProgram.Uniform(shader, "textured"), settings.Textures ? 1 : 0);
@@ -170,7 +171,6 @@ namespace ForesTycoon.OpenGl
                     GL.Uniform4(GlProgram.Uniform(shader, "environment_bounds"), min.X, min.Y, max.X - min.X, max.Y - min.Y);
                 }
                 GL.Uniform1(GlProgram.Uniform(shader, "shadow_map"), 1);
-                globalsUploaded = true;
             }
             GL.ActiveTexture(TextureUnit.Texture5); GL.BindTexture(TextureTarget.Texture2D, environmentTexture);
             GL.ActiveTexture(TextureUnit.Texture6); GL.BindTexture(TextureTarget.Texture2D, groundTexture);
@@ -185,7 +185,8 @@ namespace ForesTycoon.OpenGl
             if (environmentTerrain == null || groundRevision == environmentTerrain.GroundRevision) return;
             int columns = environmentTerrain.Settings.TileColumns, rows = environmentTerrain.Settings.TileRows;
             if (groundPixels?.Length != columns * rows * 4) groundPixels = new byte[columns * rows * 4];
-            environmentTerrain.FillGroundMap(groundPixels);
+            var region = environmentTerrain.ChangedGround(groundRevision);
+            environmentTerrain.FillGroundMap(groundPixels, region);
             GL.ActiveTexture(TextureUnit.Texture6);
             if (groundTexture == 0)
             {
@@ -196,7 +197,11 @@ namespace ForesTycoon.OpenGl
                 GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
             }
             GL.BindTexture(TextureTarget.Texture2D, groundTexture);
-            GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.Rgba8, columns, rows, 0, PixelFormat.Rgba, PixelType.UnsignedByte, groundPixels);
+            if (groundRevision == 0)
+                GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.Rgba8, columns, rows, 0, PixelFormat.Rgba, PixelType.UnsignedByte, groundPixels);
+            else
+                GL.TexSubImage2D(TextureTarget.Texture2D, 0, region.X, region.Y, region.Width, region.Height, PixelFormat.Rgba, PixelType.UnsignedByte, groundPixels);
+            environmentTerrain.GroundUploaded();
             GL.ActiveTexture(TextureUnit.Texture0);
             groundRevision = environmentTerrain.GroundRevision;
         }
@@ -237,7 +242,7 @@ namespace ForesTycoon.OpenGl
 
         private IEnumerable<int> InitializeWork()
         {
-            string vertex = @"#version 330 core
+            string vertex = @"
 layout(location=0) in vec3 position;
 layout(location=1) in vec4 color;
 layout(location=2) in vec3 normal;
@@ -247,13 +252,24 @@ out vec3 world, smooth_normal;
 out vec4 tint, light_position;
 " + OpenGlForestGrowthShader.Shader + @"
 void main() {
+#if SURFACE_KIND == 1 || SURFACE_KIND == 2 || SURFACE_KIND == 8
+    vec4 p = model * vec4(position, 1);
+    smooth_normal = vec3(0); forest_foliage = 1.0; tint = color;
+#else
     vec3 n = forestNormal(normal);
     vec4 p = model * vec4(forestPoint(position) + n * outline_width, 1);
-    world = p.xyz; smooth_normal = mat3(transpose(inverse(model))) * n;
-    tint = forestTint(color); light_position = light_matrix * p;
+    smooth_normal = mat3(transpose(inverse(model))) * n;
+    tint = forestTint(color);
+#endif
+    world = p.xyz; light_position = light_matrix * p;
     gl_Position = camera * p;
+#if SURFACE_KIND == 6
+    // Every crown triangle belongs to one individual. Reject a bare crown
+    // before rasterization, allowing early depth tests on the remaining crowns.
+    if (forest_foliage <= 0.0) gl_Position = vec4(2,2,2,1);
+#endif
 }";
-            string fragment = @"#version 330 core
+            string fragment = @"
 " + OpenGlForestGrowthShader.FragmentShader + OpenGlForestGrowthShader.LodMaskShader + @"
 in vec3 world, smooth_normal;
 in vec4 tint, light_position;
@@ -265,7 +281,12 @@ uniform vec4 environment_bounds;
 uniform int environment_active;
 uniform sampler2D ground_map;
 uniform int ground_active;
-uniform int kind, textured, lit, shadowed;
+#ifdef SURFACE_KIND
+const int kind = SURFACE_KIND;
+#else
+uniform int kind;
+#endif
+uniform int textured, lit, shadowed;
 uniform float outline_width, time, flash, storm;
 uniform int clouds;
 uniform vec3 sun, sun_tint, sky_tint, ground_tint;
@@ -276,10 +297,19 @@ float shadow(vec3 n) {
     vec3 p = light_position.xyz / light_position.w * 0.5 + 0.5;
     if(p.z <= 0 || p.z >= 1 || any(lessThan(p.xy, vec2(0))) || any(greaterThan(p.xy, vec2(1)))) return 1.0;
     float bias = max(0.00025, 0.0012 * (1 - max(dot(n, sun), 0)));
-    float s = 0;
-    for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++)
-        s += texture(shadow_map, vec3(p.xy + vec2(x,y)/vec2(textureSize(shadow_map,0)), p.z-bias));
-    return s/9;
+    // The 3x3 grid of bilinear comparisons covers four texels per axis.
+    // Combine adjacent pairs with their original weights and sample four times.
+    vec2 size = vec2(textureSize(shadow_map,0));
+    vec2 texel = p.xy * size - 0.5, f = fract(texel);
+    vec2 left = 2.0 - f, right = 1.0 + f;
+    vec2 centre = floor(texel) + 0.5;
+    vec2 a = (centre - 1.0 + 1.0 / left) / size;
+    vec2 b = (centre + 1.0 + f / right) / size;
+    float z = p.z - bias;
+    return (left.x * left.y * texture(shadow_map, vec3(a, z))
+        + right.x * left.y * texture(shadow_map, vec3(b.x, a.y, z))
+        + left.x * right.y * texture(shadow_map, vec3(a.x, b.y, z))
+        + right.x * right.y * texture(shadow_map, vec3(b, z))) / 9.0;
 }
 " + OpenGlBarkShader.Noise + OpenGlBarkShader.Pattern + @"
 vec3 foliagePattern(int code, vec3 c, vec3 w, vec3 n){
@@ -313,8 +343,12 @@ float cloudDensity(vec2 p){
     return smoothstep(0.28,0.72,surfaceNoise2(p)*0.65+surfaceNoise2(p*2.03)*0.25+surfaceNoise2(p*4.1)*0.1);
 }
 void main() {
+#ifndef SURFACE_KIND
     forestLodMask();
+#endif
+#if !defined(SURFACE_KIND) || SURFACE_KIND == 0
     forestLeafMask();
+#endif
 
     if(kind == 0) { output_color = tint; return; }
     if(outline_width > 0 && (kind == 4 || kind == 9 || kind == 10)) { output_color = vec4(0.07,0.085,0.09,1); return; }
@@ -363,9 +397,9 @@ void main() {
     bool roadMaterial = kind == 3 || kind == 11 || kind == 12;
     float puddle = roadMaterial ? wetness * smoothstep(0.54,0.76,surfaceNoise2(world.xy*0.65)) * smoothstep(0.75,0.98,n.z) : 0;
     float snow = 0;
-    if(kind != 2 && kind != 5 && kind != 7) {
+    float depth=environment_active!=0?local_environment.a:climate.z;
+    if(depth > 0.08 && kind != 2 && kind != 5 && kind != 7) {
         float up = smoothstep(0.25,0.8,n.z);
-        float depth=environment_active!=0?local_environment.a:climate.z;
         float cover=clamp(depth,0,1);
         // World-space wind-shaped ripples keep neighbouring tile depths visually distinct.
         float drift=surfaceNoise2(vec2(dot(world.xy,vec2(1,0.35))*0.16,dot(world.xy,vec2(-0.35,1))*0.55));
@@ -389,8 +423,11 @@ void main() {
         vec3 ambient = mix(vec3(0.62,0.70,0.79),vec3(0.76,0.81,0.88),climate.x);
         vec3 sunlight = mix(vec3(0.62,0.55,0.43),vec3(0.13,0.14,0.15),climate.x);
         // Beer-Lambert transmittance of a moving, layered coverage field.
-        float transmission = clouds != 0 ? exp(-cloudDensity(world.xy + sun.xy*18)*climate.x*(1.2+storm)) : 1;
-        base *= ambient * sky_tint * (1-storm*0.16) + sunlight * sun_tint * direct * shadow(n) * transmission;
+        if (direct > 0) {
+            float transmission = clouds != 0 && climate.x > 0 ? exp(-cloudDensity(world.xy + sun.xy*18)*climate.x*(1.2+storm)) : 1;
+            direct *= shadow(n) * transmission;
+        }
+        base *= ambient * sky_tint * (1-storm*0.16) + sunlight * sun_tint * direct;
         base += vec3(0.65,0.75,1) * flash * (0.35+max(n.z,0)*0.65);
     }
     if(lit != 0 && (kind == 4 || kind == 9 || kind == 10)) {
@@ -404,19 +441,21 @@ void main() {
         base *= 0.93 + waves*0.07;
         base += vec3(0.04,0.065,0.08) * pow(max(waves,0),8) * (1-climate.x*0.7);
         // Seeded impacts: each cell has an independent birth time and centre.
-        vec2 cell=floor(world.xy/2.5);
-        float rings=0;
-        for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
-            vec2 c=cell+vec2(x,y);
-            float seed=hash2(c);
-            float cycle=floor(time*1.7+seed*7);
-            float age=fract(time*1.7+seed*7);
-            vec2 centre=(c+vec2(hash2(c+cycle),hash2(c+cycle+13)))*2.5;
-            float distance=length(world.xy-centre);
-            float ring=exp(-pow((distance-age*1.6)/0.055,2));
-            rings+=ring*(1-age)*smoothstep(0,0.08,age);
+        if (climate.w > 0) {
+            vec2 cell=floor(world.xy/2.5);
+            float rings=0;
+            for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+                vec2 c=cell+vec2(x,y);
+                float seed=hash2(c);
+                float cycle=floor(time*1.7+seed*7);
+                float age=fract(time*1.7+seed*7);
+                vec2 centre=(c+vec2(hash2(c+cycle),hash2(c+cycle+13)))*2.5;
+                float distance=length(world.xy-centre);
+                float ring=exp(-pow((distance-age*1.6)/0.055,2));
+                rings+=ring*(1-age)*smoothstep(0,0.08,age);
+            }
+            base += climate.w * vec3(0.045,0.065,0.08) * rings;
         }
-        base += climate.w * vec3(0.045,0.065,0.08) * rings;
     }
     if(roadMaterial || kind == 1 || kind == 13) {
         float wet=wetness*smoothstep(0.7,0.98,materialPatch)*smoothstep(0.75,0.98,n.z);
@@ -430,9 +469,17 @@ void main() {
     base = mix(base,base*vec3(0.91,0.97,1.07),climate.x*0.35);
     output_color = vec4(pow(max(base,vec3(0)),vec3(1.0/2.2)),species_code > 0 || crown_species > 0 ? 1.0 : tint.a);
 }";
-            program = GlProgram.Create(vertex, fragment);
-            lodRangeLocation = GlProgram.Uniform(program, "lod_range");
+            const string version = "#version 330 core\n";
+            string noise = $"#define SURFACE_NOISE_LAYER {ProceduralSurfaceTextures.Layers}\n";
+            program = GlProgram.Create(version + "#define SURFACE_KIND -1\n" + vertex, version + noise + fragment);
             yield return 64;
+            // Compile the dominant materials separately. Geometry, sampling and
+            // lighting equations remain shared with the screen-door LOD transition path.
+            foreach (var kind in new[] { SurfaceKind.Ground, SurfaceKind.Wood, SurfaceKind.Foliage, SurfaceKind.ForestFloor, SurfaceKind.Skirt, SurfaceKind.Plain }) {
+                var header = version + $"#define SURFACE_KIND {(int)kind}\n";
+                materialPrograms.Add(kind, GlProgram.Create(header + vertex, header + noise + fragment));
+                yield return 64;
+            }
             depthProgram = GlProgram.Create(@"#version 330 core
 layout(location=0) in vec3 position;
 layout(location=1) in vec4 color;
@@ -473,6 +520,8 @@ void main(){gl_Position=camera*model*vec4(forestPoint(position),1); tint=forestT
             initialization?.Dispose(); environmentUpload?.Dispose(); initialization = environmentUpload = null;
             if (program != 0) GlProgram.Delete(program);
             if (depthProgram != 0) GlProgram.Delete(depthProgram);
+            foreach (var material in materialPrograms.Values) GlProgram.Delete(material);
+            materialPrograms.Clear();
             if (textures != 0) GL.DeleteTexture(textures);
             if (shadowTexture != 0) GL.DeleteTexture(shadowTexture);
             if (shadowFramebuffer != 0) GL.DeleteFramebuffer(shadowFramebuffer);

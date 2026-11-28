@@ -73,6 +73,27 @@ internal static partial class WorldLoader
         } finally { if (!transferred) world.Dispose(); }
     }
 
+    internal static IEnumerable<int> CreateSavedWork(WorkResult<GameWorld> result, string path, SaveRuntimePolicy runtime,
+        bool enableRendering, Action<string> reportStage = null)
+    {
+        var world = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
+        bool transferred = false;
+        try {
+            var loaded = world.RequestLoad(path, runtime);
+            while (world.GenerationPending) {
+                world.ContinueGeneration(16);
+                reportStage?.Invoke(world.GenerationStage);
+                yield return 16;
+            }
+            if (loaded.GetAwaiter().GetResult() != world.Map)
+                throw new System.IO.InvalidDataException(world.GenerationError ?? "A betöltés megszakadt.");
+            if (enableRendering)
+                foreach (int unit in world.PrepareScenePresentation()) yield return unit;
+            result.Value = world;
+            transferred = true;
+        } finally { if (!transferred) world.Dispose(); }
+    }
+
     internal static GameWorld CreateProject(RuleProject project, bool enableRendering = false)
     {
         var world = SimulationLoader.CreateProject(project, settings => new GameWorld(settings, enableRendering: false));

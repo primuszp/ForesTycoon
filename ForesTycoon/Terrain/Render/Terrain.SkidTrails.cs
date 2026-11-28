@@ -19,12 +19,14 @@ namespace ForesTycoon
             using var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
-                foreach (Tile tile in visibleTiles)
+                foreach (Tile tile in VisibleNetwork.Trails)
                 {
-                    if (!map.IsSkidTrail(tile.Id)) continue;
                     float wear = map.GetSkidTrailWear(tile.Id);
-                    var colour = Color.FromArgb((int)(90 + 150 * wear), 92 - (int)(30 * wear), 70 - (int)(24 * wear), 46 - (int)(14 * wear));
-                    DrawRuts(tile, map.GetNetworkEdges(tile.Id), colour, 0.07f + 0.07f * wear);
+                    var edges = map.GetNetworkEdges(tile.Id);
+                    float width = .055f + .065f * wear;
+                    DrawRuts(tile, edges, Color.FromArgb((int)(44 + 45 * wear), 135, 112, 75), width * 1.45f);
+                    var colour = Color.FromArgb((int)(86 + 131 * wear), 104 - (int)(27 * wear), 83 - (int)(21 * wear), 57 - (int)(14 * wear));
+                    DrawRuts(tile, edges, colour, width);
                 }
             });
         }
@@ -52,7 +54,7 @@ namespace ForesTycoon
             TrailCorners(tile, out Vector3 W, out Vector3 S, out Vector3 E, out Vector3 N);
             if (edges == RoadEdge.None) edges = RoadEdge.WS | RoadEdge.EN;
             DynamicPrimitiveBatch.Color4(colour);
-            void Arm(float eu, float ev)
+            void Arm(float eu, float ev, bool through = false)
             {
                 // (eu, ev) is the edge midpoint in tile (u, v) coordinates; ruts run parallel to centre → edge.
                 float du = eu - 0.5f, dv = ev - 0.5f;
@@ -63,8 +65,8 @@ namespace ForesTycoon
                     float w = widthFraction * 0.5f;
                     float a0u = 0.5f + pu * (side - w), a0v = 0.5f + pv * (side - w);
                     float a1u = 0.5f + pu * (side + w), a1v = 0.5f + pv * (side + w);
-                    // Run slightly past the centre so straight and bending trails close without gaps.
-                    float back = gauge + w;
+                    // A straight track is a single quad so its translucent centre is never drawn twice.
+                    float back = through ? .5f : gauge + w;
                     Quad(TileUV(W, S, E, N, a0u - du * 2 * back, a0v - dv * 2 * back), TileUV(W, S, E, N, a1u - du * 2 * back, a1v - dv * 2 * back),
                         TileUV(W, S, E, N, a1u + du, a1v + dv), TileUV(W, S, E, N, a0u + du, a0v + dv));
                 }
@@ -100,8 +102,8 @@ namespace ForesTycoon
                 return;
             }
             // Straight through where two opposite edges meet …
-            if (ws && en) { Arm(0.5f, 0f); Arm(0.5f, 1f); }
-            if (se && nw) { Arm(1f, 0.5f); Arm(0f, 0.5f); }
+            if (ws && en) Arm(.5f, 0f, through: true);
+            if (se && nw) Arm(1f, .5f, through: true);
             // … and an arc for every turn a vehicle can take: a bend, or each branch of a junction off the through line.
             bool Turn(bool a, bool b, bool aOpposite, bool bOpposite) => a && b && (count == 2 || count == 4 || !aOpposite || !bOpposite);
             if (Turn(nw, ws, se, en)) Arc(0f);    // W corner

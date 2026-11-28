@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace ForesTycoon
 {
@@ -21,6 +22,17 @@ namespace ForesTycoon
             if (args.Length == 5 && args[0] == "--simulation-soak") {
                 SimulationSoak.Run(int.Parse(args[1]), int.Parse(args[2]), int.Parse(args[3]), args[4]); return;
             }
+            if (args.Length == 1 && args[0] == "--skirt-smoke-test") { SkirtRenderSmokeTest.Run(); return; }
+            if (args.Length == 2 && args[0] == "--export-oak-haul") { OakHaulScenario.Export(args[1]); return; }
+            if (args.Length == 2 && args[0] == "--export-large-haul") { OakHaulScenario.Export(args[1], largeHaul: true); return; }
+            var haulCycle = args.Length == 2 && args[0] == "--verify-oak-cycle" ? new OakHaulCycleProbe(args[1]) : null;
+            if (haulCycle != null) args = new[] { "--oak-haul" };
+            var pickup = args.Length == 2 && args[0] == "--verify-stem-pickup" ? new ProcessorPickupProbe(args[1]) : null;
+            if (pickup != null) args = new[] { "--scene-project", ProcessorPickupProbe.CreateScene(args[1]) };
+            bool oakTour = args.Length == 2 && args[0] == "--capture-oak-tour";
+            if (oakTour) args = new[] { "--oak-haul", "--capture-frame", args[1] };
+            if (args.Length > 0 && args[0] == "--oak-haul")
+                args = new[] { "--scene-project", OakHaulScenario.ScenePath }.Concat(args.Skip(1)).ToArray();
             if (args.Length == 1 && args[0] == "--audio-smoke-test") { AudioSmokeTest.Run(); return; }
             if (args.Length == 1 && args[0] == "--startup-smoke-test") { StartupSmokeTest.Run(); return; }
             if (args.Length == 1 && args[0] == "--orders-rule-benchmark") { OrderRuleBenchmark.Run(); return; }
@@ -53,6 +65,11 @@ namespace ForesTycoon
             if (args.Length == 0 && profileScene == null && GraphRuntimeHost.DispatchProjectRuntime(args)) return;
             RenderBackendSelection.UseOpenGl();
             if (args.Length == 2 && args[0] == "--render-throughput-benchmark") { RenderThroughputBenchmark.Run(args[1]); return; }
+            if (args.Length == 1 && args[0] == "--stroke-smoke-test") { ForestRenderSmokeTest.Run(strokesOnly: true); return; }
+            if (args.Length == 4 && args[0] == "--capture-pan-surface") {
+                PanSurfaceCapture.Run(args[1], args[2], int.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture));
+                return;
+            }
             int forwarderExport = Array.IndexOf(args, "--export-forwarder-animation");
             if (forwarderExport >= 0) { ForwarderAnimationExport.Run(args.Length > forwarderExport + 1 ? args[forwarderExport + 1] : "artifacts/forwarder-ik.glb"); return; }
             int loadingPreview = Array.IndexOf(args, "--forwarder-loading-preview");
@@ -147,11 +164,20 @@ namespace ForesTycoon
             if (profileFrames >= 0 && (profileFrames + 1 >= args.Length || args[profileFrames + 1].StartsWith("--", StringComparison.Ordinal)))
                 throw new ArgumentException("--profile-frames requires an output JSON file.");
             ulong profileFrameCount = 120;
+            bool haulPan = Array.IndexOf(args, "--profile-haul-pan") >= 0;
+            if (haulPan && profileFrames < 0) throw new ArgumentException("--profile-haul-pan requires --profile-frames.");
             int frameCountOption = Array.IndexOf(args, "--profile-frame-count");
             if (frameCountOption >= 0 && (profileFrames < 0 || frameCountOption + 1 >= args.Length ||
                 !ulong.TryParse(args[frameCountOption + 1], out profileFrameCount) || profileFrameCount == 0))
                 throw new ArgumentException("--profile-frame-count requires --profile-frames and a positive frame count.");
             int detailOption = Array.IndexOf(args, "--forest-detail");
+            int? profileSpeed = null;
+            int speedOption = Array.IndexOf(args, "--profile-speed");
+            if (speedOption >= 0) {
+                if (profileFrames < 0 || speedOption + 1 >= args.Length || !int.TryParse(args[speedOption + 1], out int speed) || speed < 0 || speed > 256)
+                    throw new ArgumentException("--profile-speed requires --profile-frames and a speed from 0 (paused) to 256.");
+                profileSpeed = speed;
+            }
             ForestDetailMode? forestDetail = detailOption < 0 ? null :
                 detailOption + 1 < args.Length ? args[detailOption + 1] switch {
                     "adaptive" => ForestDetailMode.Adaptive,
@@ -161,22 +187,35 @@ namespace ForesTycoon
                     _ => throw new ArgumentException("--forest-detail requires adaptive, medium, high or zoom.")
                 } : throw new ArgumentException("--forest-detail requires a mode.");
             int handoff = Array.IndexOf(args, "--algorithm-handoff");
+            int savedWorld = Array.IndexOf(args, "--world");
             int sceneProject = Array.IndexOf(args, "--scene-project");
+            if (savedWorld >= 0 && (savedWorld + 1 >= args.Length || args[savedWorld + 1].StartsWith("--") || handoff >= 0 || sceneProject >= 0))
+                throw new ArgumentException("--world mentés.json önálló kezdővilágot ad meg.");
             if (sceneProject >= 0 && (sceneProject + 1 >= args.Length || handoff >= 0))
                 throw new ArgumentException("--scene-project jelenetprojekt.json szükséges; algoritmusátadással együtt nem használható.");
             if (handoff >= 0 && handoff + 3 >= args.Length) throw new ArgumentException("Az algoritmusátadás mentést, nyugtázási útvonalat és rögzített projektet kér.");
             if (captureSeasons >= 0 && captureSeasons + 1 >= args.Length) throw new ArgumentException("--capture-seasons requires an output directory.");
             string requestedScene = sceneProject >= 0 ? args[sceneProject + 1] : profileScene;
-            string scenePath = handoff >= 0 ? null : WorldLoader.ResolveSceneProjectPath(requestedScene);
-            using Viewport game = new Viewport(profileFrames >= 0 ? profileFrameCount : smokeTest ? 120UL : null,
-                captureSeasons >= 0 ? args[captureSeasons + 1] : captureFrame >= 0 ? args[captureFrame + 1] : null,
-                captureSeasons: captureSeasons >= 0, resumeWorld: handoff >= 0 ? args[handoff + 1] : null,
-                runtimeAcknowledgement: handoff >= 0 ? args[handoff + 2] : null,
-                sceneProject: scenePath,
-                handoffProjectPath: handoff >= 0 ? args[handoff + 3] : null,
-                frameProfilePath: profileFrames >= 0 ? args[profileFrames + 1] : null,
-                forestDetailMode: forestDetail);
-            game.Run();
+            string scenePath = handoff >= 0 || savedWorld >= 0 ? null : WorldLoader.ResolveSceneProjectPath(requestedScene);
+            do
+            {
+                using var game = new Viewport(profileFrames >= 0 ? profileFrameCount : smokeTest ? 120UL : null,
+                    captureSeasons >= 0 ? args[captureSeasons + 1] : captureFrame >= 0 ? args[captureFrame + 1] : null,
+                    captureSeasons: captureSeasons >= 0, resumeWorld: handoff >= 0 ? args[handoff + 1] : savedWorld >= 0 ? args[savedWorld + 1] : null,
+                    runtimeAcknowledgement: handoff >= 0 ? args[handoff + 2] : null,
+                    sceneProject: scenePath,
+                    handoffProjectPath: handoff >= 0 ? args[handoff + 3] : null,
+                    frameProfilePath: profileFrames >= 0 ? args[profileFrames + 1] : null,
+                    forestDetailMode: forestDetail, profilePan: Array.IndexOf(args, "--profile-pan") >= 0, profileHaulPan: haulPan, captureOakTour: oakTour,
+                    profileFrameOnly: Array.IndexOf(args, "--profile-frame-only") >= 0, profileSpeed: profileSpeed,
+                    profilePipelined: Array.IndexOf(args, "--profile-pipelined") >= 0,
+                    profileCpuPasses: Array.IndexOf(args, "--profile-cpu-passes") >= 0);
+                game.HaulCycle = haulCycle;
+                game.PickupProbe = pickup;
+                game.Run();
+                scenePath = game.NextSceneProject;
+                handoff = savedWorld = -1;
+            } while (scenePath != null);
         }
     }
 }

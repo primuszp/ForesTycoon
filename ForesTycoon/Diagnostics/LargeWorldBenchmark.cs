@@ -67,14 +67,10 @@ namespace ForesTycoon
                 long drawStarted = Stopwatch.GetTimestamp();
                 profiler.BeginFrame();
                 RenderMetrics.BeginFrame();
-                bool diorama = postProcess.Begin(world.Graphics, 1280, 720);
-                RenderDevice.Clear(new Vector4(.55f, .65f, .8f, 1));
-                if (diorama) postProcess.DrawBackdrop(world.Graphics, new Vector3(.55f, .65f, .8f));
                 RenderDevice.SetCamera(Matrix4.CreateTranslation(-target) * Matrix4.CreateRotationZ(-MathF.PI / 4)
                     * Matrix4.CreateRotationX(-MathF.PI / 3)
                     * Matrix4.CreateOrthographicOffCenter(-128, 128, -72, 72, -1000, 1000));
-                world.Draw(context);
-                if (diorama) postProcess.End(world.Graphics, 5, 1, (float)seconds);
+                world.Draw(context, new SceneFrameOutput(postProcess, 1280, 720, 1, new Vector4(.55f, .65f, .8f, 1)));
                 GL.Finish();
                 double elapsed = Stopwatch.GetElapsedTime(drawStarted).TotalMilliseconds;
                 if (GL.GetError() != ErrorCode.NoError) throw new InvalidOperationException("Large world benchmark GL error.");

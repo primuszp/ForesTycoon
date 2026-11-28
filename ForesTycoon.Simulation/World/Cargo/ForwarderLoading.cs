@@ -9,6 +9,8 @@ namespace ForesTycoon
         internal const float LogVolume = MathF.PI * .2f * .2f * 5;
         internal const double Grip = .32, Release = .77;
         internal static int Count(float volume) => volume <= .0001f ? 0 : (int)Math.Ceiling((volume - .00001f) / LogVolume);
+        internal static float LogFraction(float volume, int index) =>
+            Math.Clamp(volume / LogVolume - index, 0, 1);
         internal static Vector3 Slot(int index, bool cargo)
         {
             index = Math.Max(0, index);
@@ -21,9 +23,11 @@ namespace ForesTycoon
         }
         internal static double Duration(ForestMachine m) => m.LogCycleDuration > 0 ? m.LogCycleDuration : m.Rule("loading.cycleSeconds");
         internal static double Phase(ForestMachine m, double? workTime = null) => Math.Clamp((workTime ?? m.WorkTime) / Duration(m), 0, 1);
-        internal static float AnimationPhase(ForestMachine m, double? workTime = null)
+        internal static float AnimationPhase(ForestMachine m, double? workTime = null) =>
+            AnimationPhase(Phase(m, workTime), m.LogGripPhase, m.LogReleasePhase);
+
+        internal static float AnimationPhase(double phase, double grip, double release)
         {
-            double phase = Phase(m, workTime), grip = m.LogGripPhase, release = m.LogReleasePhase;
             return (float)(phase <= grip ? phase / grip * Grip : phase <= release ? Grip + (phase - grip) / (release - grip) * (Release - Grip)
                 : Release + (phase - release) / (1 - release) * (1 - Release));
         }
@@ -55,6 +59,7 @@ namespace ForesTycoon
             }
             if (before < m.LogReleasePhase && after >= m.LogReleasePhase)
             {
+                if (m.LogTransferVolume > 0) m.LogContacts++;
                 if (unloading) receive(m.LogTransferVolume, m.LogTransferValue);
                 else { m.Cargo += m.LogTransferVolume; m.CargoValue += m.LogTransferValue; }
                 m.LogTransferVolume = 0; m.LogTransferValue = 0;

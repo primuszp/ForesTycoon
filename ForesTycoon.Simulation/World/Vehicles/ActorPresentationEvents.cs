@@ -1,6 +1,6 @@
 using OpenTK.Mathematics;
 namespace ForesTycoon;
-internal readonly record struct ActorSoundSample(long Id, string Event, Vector3 Position);
+internal readonly record struct ActorSoundSample(long Id, string Event, Vector3 Position, long Contacts = 0);
 internal static class ActorPresentationEvents
 {
     internal static string Machine(ForestMachineKind kind, ForestMachineState state, bool broken)
@@ -15,16 +15,17 @@ internal static class ActorPresentationEvents
             (ForestMachineKind.Forwarder, ForestMachineState.Unloading) => "forwarder.unloading", _ => null
         };
     }
+    internal static long TruckId(Vehicle vehicle) => (1L << 32) + vehicle.Id;
     internal static string Truck(Vehicle v) => v.Broken || v.TransitArrived ? null : v.TransportState switch {
         VehicleTransportState.Loading => "truck.loading", VehicleTransportState.Unloading => "truck.unloading",
         _ => v.CurrentSpeed > .001 ? "truck.driving" : null
     };
     internal static ActorSoundSample? Sample(ForestMachine m, TerrainMap map)
     {
-        string key = Machine(m.Kind, m.State, m.Upkeep.Broken);
+        string key = Machine(m.Kind, m.ApproachingStem ? ForestMachineState.Driving : m.State, m.Upkeep.Broken);
         if (key == null || !map.TryGetTileCenter(m.Tile, out var point)) return null;
         if (m.Kinematics != null) { var axle = m.Kinematics.Units[0].Axle; point.X = (float)axle.X * Engine.WorldScale.MetresToWorld; point.Y = (float)axle.Y * Engine.WorldScale.MetresToWorld; }
-        return new(m.Id, key, point);
+        return new(m.Id, key, point, m.LogContacts);
     }
     internal static ActorSoundSample? Sample(Vehicle v, TerrainMap map)
     {
@@ -33,6 +34,6 @@ internal static class ActorPresentationEvents
         if (!map.TryGetTileCenter(from, out var a) || !map.TryGetTileCenter(to, out var b)) return null;
         var point = Vector3.Lerp(a, b, amount);
         if (v.Kinematics != null) { var axle = v.Kinematics.Units[0].Axle; point.X = (float)axle.X * Engine.WorldScale.MetresToWorld; point.Y = (float)axle.Y * Engine.WorldScale.MetresToWorld; }
-        return new((1L << 32) + v.Id, key, point);
+        return new(TruckId(v), key, point);
     }
 }

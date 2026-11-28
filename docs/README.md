@@ -7,6 +7,7 @@
 | Topic / Téma | Document / Dokumentum |
 | --- | --- |
 | Project structure / Projektfelépítés | [Architecture](architecture.md) |
+| Erdőgazdasági motor és mentett birtokok | [Képességek, üzemi ellenőrzés és nyitott kiadási feltételek](motor-allapot-2026-11-28.hu.md) |
 | Engine systems / Motorrendszerek | [Engine architecture](engine-architecture.md) |
 | World editor / Világszerkesztő | [Editor guide](rule-editor.md) |
 | Editor architecture / Editor architektúra | [Komponensek, szerkesztési parancsok és ellenőrzés](editor-architecture.md) |
@@ -22,6 +23,8 @@
 | Licensing / Licenc | [Current status](../LICENSING.md), [deferred generator replacement](own-tree-generator-plan.md) |
 
 ## Reviews and plans / Review-k és tervek
+
+[Az erdődioráma motor- és látványterve, két jelenet natív méréseivel és művészeti célképekkel (2026-11-27)](forest-diorama-architecture.hu.md)
 
 [Editor–játék–motor felülvizsgálat és javítások (2026-11-13)](editor-game-review-2026-11-13.md)
 

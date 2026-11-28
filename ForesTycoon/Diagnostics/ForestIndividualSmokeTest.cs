@@ -36,6 +36,9 @@ namespace ForesTycoon
                 forest.Update(ForestSystem.DefaultSecondsPerYear * 0.25);
                 var graphics = new GraphicsSettings { Weather = false, Fog = false, Wildlife = false };
                 using var scene = new TerrainRenderer(terrain, new VehicleSystem(), new WorldEffectSystem(), forest, graphics);
+                // First draw admits the coverage mesh, then the camera requests its detail mesh.
+                // Compare stable geometry only after both are resident.
+                Settle();
                 Capture("01-young");
                 var mist = new System.Collections.Generic.List<FogSource>();
                 var crowns = new System.Collections.Generic.List<Vector3>();
@@ -58,7 +61,7 @@ namespace ForesTycoon
                 growthPatch.Revision++;
                 // An intentionally exaggerated rate verifies real GPU deformation, not just CPU state.
                 forest.NotifyIndividualVisualEdit();
-                Draw(); byte[] beforePixels = Pixels();
+                Settle(); byte[] beforePixels = Pixels();
                 forest.Update(1);
                 Draw(); byte[] afterPixels = Pixels();
                 Require(terrain.ForestChunkRebuilds == 0, "GPU growth test rebuilt the mesh.");
@@ -81,14 +84,26 @@ namespace ForesTycoon
                 Require(terrain.TotalForestChunkRebuilds > phaseBuilds, "Life-stage boundary did not replace cached geometry.");
                 Require(fixedSize == phasePatch.Trees[0].At(forest.ForestYear), "Stage fixture changed physical size.");
                 Require(!seedlingPixels.AsSpan().SequenceEqual(Pixels()), "Life-stage model changed only its scale.");
+                Settle();
                 Draw(); Require(terrain.ForestChunkRebuilds == 0, "Life-stage cache kept rebuilding.");
                 phasePatch.Trees[0] = savedPhaseTree;
                 phasePatch.Revision++; forest.NotifyIndividualVisualEdit();
                 forest.IndividualTrees.TryGet(102, out var patch);
                 Require(patch.Count > 0 && patch.Trees[0].At(forest.ForestYear).Diameter > 0.1f, "Individual did not grow.");
+                Settle();
+                byte[] standing = Pixels();
+                terrain.SynchronousForestBuilds = false;
+                long buildsAtCut = terrain.TotalForestChunkRebuilds;
                 forest.ExtractTimber(102, forest.AvailableTimber(102) * 0.15f);
-                Capture("03-individual-cut");
                 Require(patch.Stumps?.Count > 0, "Cut tree did not leave its own stump.");
+                Draw();
+                Require(terrain.TotalForestChunkRebuilds == buildsAtCut && terrain.IsFelledTreeMasked(patch.Stumps[0].Felled.Id),
+                    "First frame after harvest kept drawing the felled individual.");
+                Require(!standing.AsSpan().SequenceEqual(Pixels()), "Harvest did not change pixels before the mesh rebuild.");
+                terrain.SynchronousForestBuilds = true;
+                Settle();
+                Require(!terrain.IsFelledTreeMasked(patch.Stumps[0].Felled.Id), "Fresh mesh retained a provisional stump.");
+                Capture("03-individual-cut");
                 graphics.Enhanced = false;
                 Draw(); Require(GL.GetError() == ErrorCode.NoError, "Legacy growth shader GL error.");
 
@@ -169,6 +184,14 @@ namespace ForesTycoon
                 world.Regenerate(TerrainSettings.Default.WithNodeSize(17, 42));
                 Console.WriteLine("Individual forest smoke passed: continuous cached growth, real cut stems, both shaders, monthly save/replay and regeneration.");
 
+                void Settle()
+                {
+                    for (int i = 0; i < 8; i++) {
+                        Draw();
+                        if (terrain.ForestChunkRebuilds == 0 && i > 0) return;
+                    }
+                    throw new InvalidOperationException("Forest detail did not settle within eight fixed frames.");
+                }
                 void Draw()
                 {
                     RenderDevice.SetCamera(Matrix4.CreateRotationZ(-MathF.PI / 4) * Matrix4.CreateRotationX(-MathF.PI / 4)

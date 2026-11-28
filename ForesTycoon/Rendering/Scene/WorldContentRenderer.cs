@@ -7,6 +7,11 @@ namespace ForesTycoon
     internal sealed class WorldContentRenderer : IDisposable
     {
         private ImportedSceneAsset mill,fish;
+        // Detached stock props in the supplied mill model (two rows of logs and loose lumber).
+        // The actual wood in the yard is drawn from the mill's published inventory.
+        private static readonly HashSet<string> millStockProps = new(StringComparer.Ordinal) {
+            "Cylinder.030_low", "Cylinder.042_low", "Cube.019_low", "Cube.060_low"
+        };
         private readonly List<FishHabitat> habitats=new();
         private ulong fishRevision=ulong.MaxValue;
         internal int FishCount=>habitats.Count;
@@ -32,10 +37,10 @@ namespace ForesTycoon
         {
             if(logistics==null||logistics.Mills.Count==0)return;
             mill??=new ImportedSceneAsset("Assets/Buildings/sawmill.glb",DioramaScale.SawmillWidth(terrain.TileWidth,terrain.TileHeight),
-                footprint:DioramaScale.SawmillFootprint(terrain.TileWidth,terrain.TileHeight));
+                footprint:DioramaScale.SawmillFootprint(terrain.TileWidth,terrain.TileHeight), omitNodes:millStockProps);
             using var state=mill.BeginBatch();
             foreach(var building in logistics.Mills){
-                  mill.Draw(Matrix4.CreateTranslation(building.Position),settings,state);
+                  mill.DrawStatic(building.Position,settings,state);
             }
         }
         /// <summary>Green or red 2×2 outline under the cursor while placing a sawmill or a depot.</summary>
@@ -44,7 +49,7 @@ namespace ForesTycoon
             if(!enabled||terrain.Map.HoveredTile==null)return;
             bool valid=terrain.Map.TryGetSawmillFootprint(terrain.Map.HoveredTile.Id,out int[] footprint,out _);
             foreach(int id in footprint)if(forest.HasPhysicalObjects(id)||logistics?.StackAt(id)!=null)valid=false;
-            using var state=RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false);
+            using var state=RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false).StrokeWidthPoints(DioramaScale.ToolOutlinePoints);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.LineLoop,()=>{
                 DynamicPrimitiveBatch.Color4(valid?Color.FromArgb(120,245,120):Color.FromArgb(245,90,70));
                 var tile=terrain.Map.HoveredTile;float width=terrain.TileWidth*2,height=terrain.TileHeight*2;

@@ -22,7 +22,12 @@ namespace ForesTycoon
                 Presentation.Revision == PresentationProfile.Default.Revision ? null : Presentation.Capture());
         }
 
-        private void RestoreCheckpoint(WorldCheckpointData s) => WithSpecies(() => { SimulationWork.Complete(RestoreCheckpointWork(s)); return 0; });
+        private void RestoreCheckpoint(WorldCheckpointData s, System.Threading.CancellationToken cancellation)
+        {
+            SimulationWork.RequireSynchronousContext();
+            using var context = ForestSpeciesBook.EnterContext(worldSpecies);
+            foreach (int unit in RestoreCheckpointWork(s)) cancellation.ThrowIfCancellationRequested();
+        }
 
         private IEnumerable<int> RestoreCheckpointWork(WorldCheckpointData s)
         {
@@ -78,7 +83,7 @@ namespace ForesTycoon
             BindBehaviors();
             ApplyTuning(GameTuning.FromOverrides(s.Tuning));
             if (s.Vehicles.Physics != null) { Tuning.RestoreTruck(s.Vehicles.Physics.Restore()); vehicles.Spec = Tuning.Truck; }
-            foreach (int unit in Logistics.PublishInventoryWork()) yield return unit;
+            foreach (int unit in PublishPresentationWork()) yield return unit;
         }
 
         /// <summary>The rule book and behaviors a checkpoint carries, brought to the current project version.</summary>
@@ -106,7 +111,7 @@ namespace ForesTycoon
             return (runtime, engine, policy);
         }
 
-        private void ReplayTail(WorldSaveData save)
+        private void ReplayTail(WorldSaveData save, System.Threading.CancellationToken cancellation)
         {
             var s = save.Checkpoint;
             // Older checkpoints omitted scene content. Recover the last applied scene from the journal,
@@ -133,6 +138,7 @@ namespace ForesTycoon
             double dt = 1.0 / save.TickRate;
             for (ulong tick = s.Tick; ; tick++)
             {
+                cancellation.ThrowIfCancellationRequested();
                 while (index < save.Commands.Count && save.Commands[index].Tick == tick)
                     commands.Enqueue(WorldCommandFactory.Create(save.Commands[index++]));
                 CheckpointGuard.Require(index == save.Commands.Count || save.Commands[index].Tick > tick, "command predates checkpoint");

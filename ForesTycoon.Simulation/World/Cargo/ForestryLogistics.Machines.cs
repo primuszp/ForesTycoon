@@ -31,6 +31,7 @@ namespace ForesTycoon
         internal int[] Path;
         internal double PathPosition, PreviousPathPosition;
         internal RigPathFollower SteeringDriver;
+        internal PlanPoint? WorkDeparture;
         internal VehicleKinematics Kinematics => SteeringDriver?.Rig;
         internal RigState PreviousRigPose;
         internal readonly RigPresentation Presentation = new();
@@ -40,10 +41,15 @@ namespace ForesTycoon
         internal ForestMachineState State;
         /// <summary>What the machine does on reaching the end of its path.</summary>
         internal ForestMachineState Goal;
+        internal ProcessorStem? ProcessorStem;
+        internal bool ApproachingStem => State == ForestMachineState.Felling && ProcessorStem is { } target &&
+            Kinematics != null && (target.Metres - Kinematics.Units[0].Axle).Length > ForestryLogistics.ProcessorReach;
         internal float Cargo;
         internal double CargoValue;
         /// <summary>Seconds spent in the present work state; drives crane and saw animation.</summary>
         internal double WorkTime;
+        // Presentation-only counter. A restored machine begins a new sound history.
+        internal long LogContacts;
         internal float LogTransferVolume;
         internal double LogTransferValue, LogCycleDuration;
         internal double LogGripPhase = ForwarderLoading.Grip, LogReleasePhase = ForwarderLoading.Release;
@@ -196,7 +202,7 @@ namespace ForesTycoon
             var path = new WorkResult<int[]>();
             foreach (int unit in FindPathWork(null, OrderOrigin(machine), t => t == stack.Tile, path, agent: machine)) yield return unit;
             if (path.Value == null) { Status = "A processzor nem jut el ehhez a saranghoz."; yield break; }
-            foreach (int unit in FindPathWork(null, stack.Tile, t => DesignatedTimber(t) > .001f, path, agent: machine)) yield return unit;
+            foreach (int unit in FindPathWork(null, stack.Tile, t => DesignatedTimber(t) > 0, path, agent: machine)) yield return unit;
             bool hasTimber = path.Value != null;
             string rejection = MachineOrderRejection(machine, stack, hasTimber: hasTimber);
             yield return 1;
@@ -210,7 +216,7 @@ namespace ForesTycoon
 
         /// <summary>Path to the nearest designated tile with standing timber, over network, trails, stacks and fellings.</summary>
         private int[] NearestTimber(ForestMachine machine, int from) =>
-            FindPath(null, from, t => DesignatedTimber(t) > 0.001f, agent: machine);
+            FindPath(null, from, t => DesignatedTimber(t) > 0, agent: machine);
         private bool IsDepotTile(int tile) => Depots.Exists(d => Array.IndexOf(d.Footprint, tile) >= 0);
 
         /// <summary>The forwarder's work: carry <paramref name="source"/> to <paramref name="destination"/> until it is empty.</summary>
@@ -241,6 +247,7 @@ namespace ForesTycoon
         {
             machine.Cargo += machine.LogTransferVolume; machine.CargoValue += machine.LogTransferValue;
             machine.LogTransferVolume = 0; machine.LogTransferValue = 0; machine.LogCycleDuration = 0; machine.WorkTime = 0;
+            machine.ProcessorStem = null;
             machine.Site = null; machine.Source = null; machine.Target = null; machine.Destination = -1; machine.HomeRequested = false;
         }
 
@@ -383,7 +390,10 @@ namespace ForesTycoon
 
         private void Drive(ForestMachine machine, int[] path, ForestMachineState goal)
         {
+            machine.WorkDeparture = path.Length > 1 && machine.State == ForestMachineState.Felling && machine.Kinematics != null
+                ? machine.Kinematics.Units[0].Axle : null;
             machine.Path = path; machine.PathPosition = machine.PreviousPathPosition = 0;
+            machine.ProcessorStem = null;
             machine.Goal = goal; machine.WorkTime = 0;
             machine.State = path.Length > 1 ? ForestMachineState.Driving : goal;
         }
@@ -420,9 +430,15 @@ namespace ForesTycoon
                     if (machine.SteeringPath != machine.Path) machine.SteeringDriver?.NewLeg();
                     machine.SteeringPath = machine.Path;
                 }
+                PlanPoint departureOffset = default;
+                if (segment == 0 && machine.WorkDeparture is { } origin) {
+                    var first = machine.SteeringRoad.Sample(0);
+                    departureOffset = origin - new PlanPoint(first.X / Engine.WorldScale.MetresToWorld, first.Y / Engine.WorldScale.MetresToWorld);
+                }
                 PlanPoint Guide(double at) {
                     var p = machine.SteeringRoad.Sample(at);
-                    return new(p.X / Engine.WorldScale.MetresToWorld, p.Y / Engine.WorldScale.MetresToWorld);
+                    var point = new PlanPoint(p.X / Engine.WorldScale.MetresToWorld, p.Y / Engine.WorldScale.MetresToWorld);
+                    return at < 1 ? point + departureOffset * (1 - at) : point;
                 }
                 if (machine.SteeringDriver == null) {
                     var a = Guide(machine.PathPosition); var b = Guide(machine.PathPosition + .001);
@@ -476,16 +492,25 @@ namespace ForesTycoon
             {
                 machine.WorkTime += dt;
                 int tile = machine.Tile;
-                if (forest.TryGetStand(tile, out var stand)) machine.UnitPrice = TimberPrice(stand.Species);
-                double price = machine.UnitPrice > 0 ? machine.UnitPrice : TimberPrice(ForestSpecies.None);
-                var extracted = new WorkResult<float>();
-                if (SiteAt(tile) is { } site) {
+                if (!machine.HomeRequested && SiteAt(tile) is { } site) {
                     float available = forest.AvailableTimber(tile, site.MarkedTrees);
                     float request = Math.Min((float)machine.Rule("machine.felling", dt, available), Math.Max(0, machine.Capacity - machine.Cargo));
-                    foreach (int unit in forest.ExtractTimberWork(tile, request, extracted, site.MarkedTrees)) yield return unit;
+                    if (request > 0) {
+                        var choice = new WorkResult<ProcessorStem?>();
+                        foreach (int unit in FindProcessorStemWork(machine, site, choice)) yield return unit;
+                        if (choice.Value is { } target) {
+                            bool reached = ReachProcessorStem(machine, target, dt);
+                            machine.ProcessorStem = target;
+                            if (!reached) { Fuel(machine, machine.Rule("machine.fuel", dt)); yield break; }
+                            var extracted = new WorkResult<float>();
+                            foreach (int unit in forest.ExtractTimberWork(tile, request, extracted, site.MarkedTrees, target.Id)) yield return unit;
+                            if (target.Species != ForestSpecies.None) machine.UnitPrice = TimberPrice(target.Species);
+                            double price = machine.UnitPrice > 0 ? machine.UnitPrice : TimberPrice(ForestSpecies.None);
+                            machine.Cargo += extracted.Value;
+                            machine.CargoValue += extracted.Value * price;
+                        } else machine.ProcessorStem = null;
+                    }
                 }
-                float cut = extracted.Value;
-                machine.Cargo += cut; machine.CargoValue += cut * price;
                 Fuel(machine, machine.Rule("machine.fuel", dt));
             }
             else if (machine.State == ForestMachineState.Unloading)
@@ -496,7 +521,7 @@ namespace ForesTycoon
             var operation = machine.Workflow(MachineWorkflowStage.BeforeWorkSearch, dt, DesignatedTimber(machine.Tile));
             if (operation == MachineWorkflowOperation.Continue) yield break;
             var timberResult = new WorkResult<int[]>();
-            if (operation is MachineWorkflowOperation.GoToWork or MachineWorkflowOperation.SearchForWork) foreach (int unit in FindPathWork(null, machine.Tile, t => DesignatedTimber(t) > .001f, timberResult, agent: machine)) yield return unit;
+            if (operation is MachineWorkflowOperation.GoToWork or MachineWorkflowOperation.SearchForWork) foreach (int unit in FindPathWork(null, machine.Tile, t => DesignatedTimber(t) > 0, timberResult, agent: machine)) yield return unit;
             int[] timber = timberResult.Value;
             machine.HasWork = timber != null;
             if (operation == MachineWorkflowOperation.SearchForWork) operation = machine.Workflow(MachineWorkflowStage.AfterWorkSearch, dt, reachable: timber != null);

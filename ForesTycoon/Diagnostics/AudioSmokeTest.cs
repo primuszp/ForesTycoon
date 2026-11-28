@@ -54,9 +54,32 @@ internal static class AudioSmokeTest
                 spatial.Update(emitters, OpenTK.Mathematics.Vector3.Zero, OpenTK.Mathematics.Matrix4.Identity, .1f, false);
                 if (backend.ActiveSpatialVoices != 0) throw new InvalidOperationException("Spatial pause failed.");
                 spatial.Update(emitters, OpenTK.Mathematics.Vector3.Zero, OpenTK.Mathematics.Matrix4.Identity, .1f, true);
+                var delays = new List<double>();
+                for (int i = 0; i < 20; i++) {
+                    if (backend.DeviceLatencyMilliseconds() is not double delay) break;
+                    delays.Add(delay); Thread.Sleep(5);
+                }
+                delays.Sort();
+                Console.WriteLine(delays.Count == 0 ? "OpenAL output latency unavailable on this device." :
+                    $"OpenAL reported output latency ({delays.Count} samples): median {delays[delays.Count / 2]:F2} ms, range {delays[0]:F2}–{delays[^1]:F2} ms.");
                 if (backend.SpatialStarts != 4) throw new InvalidOperationException("Spatial resume failed.");
             }
             first.Update(new(5, 0, false, .75, true), .1);
+            var previousContext = OpenTK.Audio.OpenAL.ALC.GetCurrentContext();
+            using (var playback = new OpenAlPlayback(keepCurrent: true))
+            using (var ambient = OpenAlAudioOutput.TryCreate(root, Console.Error.WriteLine, playback: playback)
+                ?? throw new InvalidOperationException("Shared ambient output failed.")) {
+                using (var vehicles = OpenAlAudioOutput.TryCreateSpatial(root, Console.Error.WriteLine, new(data), playback)
+                    ?? throw new InvalidOperationException("Shared machine output failed.")) {
+                    vehicles.Update(new[] { new ActorSoundSample(1, "truck.driving", default) }, default, OpenTK.Mathematics.Matrix4.Identity, 1, true);
+                    first.Update(new(5, 0, false, .75, true), .1);
+                    if (((OpenAlAudioOutput)vehicles.Output).ActiveSpatialVoices != 1)
+                        throw new InvalidOperationException("Interleaved audio interrupted the shared mixer.");
+                }
+                ambient.Update(new(5, 0, false, .75, true), .1);
+            }
+            if (OpenTK.Audio.OpenAL.ALC.GetCurrentContext() != previousContext)
+                throw new InvalidOperationException("Closing the shared mixer changed the previous context.");
             Thread.Sleep(150);
             Console.WriteLine("Audio smoke passed: eight ambient cues, spatial pool, stable loops, pause/resume, interleaved contexts and cleanup.");
         }

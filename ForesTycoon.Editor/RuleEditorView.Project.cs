@@ -9,6 +9,7 @@ internal sealed partial class RuleEditorView
 {
     private RuleProject pendingProject;
     private string pendingScenePath;
+    internal string InitialScenePath => pendingProject?.World?.InitialState != null ? pendingScenePath : null;
     private System.Collections.Generic.Dictionary<string, double> pendingTuning;
     private bool projectInitialized, useLiveObjects = true;
     private string projectPath { get => workflow.ProjectPath; set => workflow.ProjectPath = value; }
@@ -132,6 +133,7 @@ internal sealed partial class RuleEditorView
     private void RefreshProjectOperations(GameWorld world)
     {
         RefreshPreviewBuild(world);
+        RefreshSavedPreview(world);
         if (trials.HasSource) trials.ValidateSource(AuthoringRevision(world));
         trials.Poll(); tuningEditor.Poll();
         foreach (var operation in workflow.Poll()) ApplyWorkflowResult(operation);
@@ -177,5 +179,15 @@ internal sealed partial class RuleEditorView
         var flow = dynamicsEditor.Flows.FirstOrDefault(); var stock = dynamicsEditor.Stocks.FirstOrDefault();
         ShowCommonRule(flow != null ? "flow:" + flow.Id : stock != null ? "stock:" + stock.Id : "library");
     }
-    internal void UseWorldFile(string file) { worldPath = Path.GetFullPath(file); useLiveObjects = false; }
+    internal void UseWorldFile(GameWorld world, string file)
+    {
+        worldPath = Path.GetFullPath(file);
+        useLiveObjects = false;
+        EnsureProject(world);
+        // The checkpoint already contains the working estate, including edits made since scenario startup.
+        scenarioBuilt = true;
+        appliedScenario = null;
+        appliedScenarioMap = null;
+        mapEditor.ResetMapSelection();
+    }
 }

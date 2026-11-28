@@ -103,14 +103,10 @@ namespace ForesTycoon
                 {
                     var context = new RenderContext(environment.Time, 0, ++frame, environment.Time,
                         (ulong)(environment.Time * 30), 0, false, false, 1, -45, -45, -100, -100, 100, 100, closeUp ? 16 : 8);
-                    bool diorama = postProcess.Begin(settings, 1100, 800);
-                    RenderDevice.Clear(new Vector4(.55f, .65f, .8f, 1));
-                    if (diorama) postProcess.DrawBackdrop(settings, new Vector3(.55f, .65f, .8f));
                     RenderDevice.SetCamera(Matrix4.CreateRotationZ(-MathF.PI / 4) * Matrix4.CreateRotationX(-MathF.PI / 4)
                         * (closeUp ? Matrix4.CreateOrthographicOffCenter(-35, 35, -22, 38, -1000, 1000)
                             : Matrix4.CreateOrthographicOffCenter(-65, 65, -43, 51, -1000, 1000)));
-                    renderer.Draw(context);
-                    if (diorama) postProcess.End(settings, closeUp ? 16 : 8, 1, (float)environment.Time);
+                    renderer.Draw(context, new SceneFrameOutput(postProcess, 1100, 800, 1, new Vector4(.55f, .65f, .8f, 1)));
                     GL.Finish(); Require(GL.GetError() == ErrorCode.NoError, "Seasonal weather OpenGL error.");
                     var pixels = new byte[1100 * 800 * 4];
                     GL.ReadPixels(0, 0, 1100, 800, PixelFormat.Rgba, PixelType.UnsignedByte, pixels);

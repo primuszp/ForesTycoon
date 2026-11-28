@@ -141,7 +141,7 @@ namespace ForesTycoon.Rendering
             yield return 64;
             GL.ActiveTexture(TextureUnit.Texture0);
             GL.BindTexture(TextureTarget.Texture2DArray, texture);
-            GL.TexImage3D(TextureTarget.Texture2DArray, 0, PixelInternalFormat.Rgba8, Size, Size, Layers, 0,
+            GL.TexImage3D(TextureTarget.Texture2DArray, 0, PixelInternalFormat.Rgba8, Size, Size, Layers + 1, 0,
                 PixelFormat.Rgba, PixelType.UnsignedByte, IntPtr.Zero);
             GL.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.LinearMipmapLinear);
             GL.TexParameter(TextureTarget.Texture2DArray, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
@@ -157,8 +157,50 @@ namespace ForesTycoon.Rendering
                 yield return 64;
             }
             GL.ActiveTexture(TextureUnit.Texture0); GL.BindTexture(TextureTarget.Texture2DArray, texture);
+            BakeNoiseLattice(texture);
             GL.GenerateMipmap(GenerateMipmapTarget.Texture2DArray);
             yield return 64;
+        }
+
+        private static void BakeNoiseLattice(int texture)
+        {
+            // Four corner hashes per texel. Compute them with the driver's own sine
+            // implementation so bark and moving cloud shadows retain their pattern.
+            GL.GetInteger(GetPName.DrawFramebufferBinding, out int previousTarget);
+            GL.GetInteger(GetPName.CurrentProgram, out int previousProgram);
+            GL.GetInteger(GetPName.VertexArrayBinding, out int previousVao);
+            int[] viewport = new int[4]; GL.GetInteger(GetPName.Viewport, viewport);
+            bool scissor = GL.IsEnabled(EnableCap.ScissorTest), dither = GL.IsEnabled(EnableCap.Dither);
+            var mask = new bool[4]; GL.GetBoolean(GetPName.ColorWritemask, mask);
+            int target = GL.GenFramebuffer(), vao = GL.GenVertexArray(), program = 0;
+            try {
+                GL.BindFramebuffer(FramebufferTarget.DrawFramebuffer, target);
+                GL.FramebufferTextureLayer(FramebufferTarget.DrawFramebuffer, FramebufferAttachment.ColorAttachment0, texture, 0, Layers);
+                if (GL.CheckFramebufferStatus(FramebufferTarget.DrawFramebuffer) != FramebufferErrorCode.FramebufferComplete)
+                    throw new InvalidOperationException("Could not attach the material noise layer.");
+                program = GlProgram.Create(@"#version 330 core
+void main() { vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2-1,0,1); }",
+                    "#version 330 core\n" + OpenGlBarkShader.Hash + @"out vec4 corners;
+uniform int side;
+void main() {
+    vec2 i = floor(gl_FragCoord.xy) - float(side/2);
+    corners = vec4(hash2(i),hash2(i+vec2(1,0)),hash2(i+vec2(0,1)),hash2(i+vec2(1)));
+}");
+                using var state = new OpenGl.OpenGlRenderStateScope().Disable(RenderCapability.DepthTest)
+                    .Disable(RenderCapability.Blend).Disable(RenderCapability.CullFace);
+                GL.Disable(EnableCap.ScissorTest); GL.Disable(EnableCap.Dither); GL.ColorMask(true,true,true,true);
+                GL.UseProgram(program); GL.Uniform1(GlProgram.Uniform(program,"side"),Size);
+                GL.Viewport(0,0,Size,Size); GL.BindVertexArray(vao);
+                GL.DrawArrays(PrimitiveType.Triangles,0,3);
+            } finally {
+                GL.BindFramebuffer(FramebufferTarget.DrawFramebuffer,previousTarget);
+                GL.Viewport(viewport[0],viewport[1],viewport[2],viewport[3]); GL.UseProgram(previousProgram);
+                GL.BindVertexArray(previousVao); GL.ColorMask(mask[0],mask[1],mask[2],mask[3]);
+                if (scissor) GL.Enable(EnableCap.ScissorTest);
+                if (dither) GL.Enable(EnableCap.Dither);
+                if (program != 0) GlProgram.Delete(program);
+                GL.DeleteFramebuffer(target); GL.DeleteVertexArray(vao);
+            }
         }
     }
 }

@@ -11,6 +11,7 @@ internal sealed partial class RuleEditorView
 {
     private string scenePath { get => workflow.ScenePath; set => workflow.ScenePath = value; }
     private string scenePathEdit;
+    private (System.Threading.Tasks.Task<TerrainMap> Completion, string Path) savedPreview;
 
     private bool EditingGameScene => WorldLoader.OpeningScenePath() is string game && Path.GetFullPath(scenePath) == Path.GetFullPath(game);
 
@@ -40,6 +41,16 @@ internal sealed partial class RuleEditorView
             ImGui.CloseCurrentPopup();
         }
 
+        EditorStyle.Section("Játékmentés a tesztvilágban");
+        ImGui.SetNextItemWidth(520);
+        ImGui.InputText("##save-path", ref worldPath, 1024);
+        ImGui.BeginDisabled(world.GenerationPending || savedPreview.Completion != null);
+        if (ImGui.Button("Mentett birtok megnyitása")) {
+            Try(() => OpenSavedPreview(world, worldPath));
+            ImGui.CloseCurrentPopup();
+        }
+        ImGui.EndDisabled();
+
         EditorStyle.Section("Kiindulás");
         if (ImGui.Button("Új generált pálya", new Vec2(220, 0))) {
             Try(() => BeginNewScene(world, GameWorld.DefaultScenario()));
@@ -53,6 +64,24 @@ internal sealed partial class RuleEditorView
         }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("A beépített generátor kezdővilága, ahogy a szerkesztés előtt volt.");
         ImGui.EndDisabled(); ImGui.EndPopup();
+    }
+
+    internal void OpenSavedPreview(GameWorld world, string path)
+    {
+        string file = Path.GetFullPath(path);
+        savedPreview = (world.RequestLoad(file, SaveRuntimePolicy.MigrateForeign), file);
+        message = "A mentett birtok betöltése folyamatban.";
+    }
+
+    private void RefreshSavedPreview(GameWorld world)
+    {
+        if (savedPreview.Completion?.IsCompleted != true) return;
+        if (savedPreview.Completion.GetAwaiter().GetResult() == world.Map) {
+            UseWorldFile(world, savedPreview.Path);
+            message = $"Mentett tesztvilág megnyitva a(z) {world.SimulationTick}. lépésnél.";
+        } else message = world.GenerationError ?? "A mentés betöltése megszakadt.";
+        savedPreview = default;
+        statusFrame = -1000;
     }
 
     private void BeginNewScene(GameWorld world, WorldScenario scenario)

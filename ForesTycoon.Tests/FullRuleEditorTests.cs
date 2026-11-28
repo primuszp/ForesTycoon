@@ -111,9 +111,17 @@ public sealed class FullRuleEditorTests
             var json = System.Text.Json.Nodes.JsonNode.Parse(memory.ToArray())!;
             json["checkpoint"]!["algorithms"] = System.Text.Json.JsonSerializer.SerializeToNode(new AlgorithmGraphReference { Revision = new string('a', 64), BundlePath = Path.Combine(folder, "graphs.json"), WorkspaceRoot = folder });
             string file = Path.Combine(folder, "world.json"), saved = json.ToJsonString(); File.WriteAllText(file, saved);
-            using var target = new GameWorld(TerrainSettings.Default.WithNodeSize(9, 42), enableRendering: false);
-            if (pending) { Assert.Throws<InvalidOperationException>(() => EditorWorldLoader.Load(target, file)); Assert.Equal(0UL, target.SimulationTick); }
-            else { Assert.Contains("editor", EditorWorldLoader.Load(target, file)); Assert.Equal(source.SimulationTick, target.SimulationTick); Assert.Null(target.RuleProjectDocument.Algorithms); }
+            var result = new WorkResult<GameWorld>();
+            var work = WorldLoader.CreateSavedWork(result, file, SaveRuntimePolicy.MigrateForeign, enableRendering: false);
+            if (pending) {
+                Assert.Throws<InvalidDataException>(() => SimulationWork.Complete(work));
+                Assert.Null(result.Value);
+            } else {
+                SimulationWork.Complete(work);
+                using var restored = result.Value;
+                Assert.Equal(source.SimulationTick, restored.SimulationTick);
+                Assert.Null(restored.RuleProjectDocument.Algorithms);
+            }
             Assert.Equal(saved, File.ReadAllText(file));
         } finally { Directory.Delete(folder, true); }
     }

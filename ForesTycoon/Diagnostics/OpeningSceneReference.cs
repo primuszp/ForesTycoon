@@ -22,6 +22,7 @@ internal static class OpeningSceneReference
         }
         result["Graphics"] = Hash(JsonSerializer.Serialize(typeof(GraphicsSettings)
             .GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+            .Where(f => !f.IsDefined(typeof(NonSerializedAttribute), false))
             .OrderBy(f => f.Name, StringComparer.Ordinal).ToDictionary(f => f.Name, f => f.GetValue(world.Graphics))));
         return result;
     }

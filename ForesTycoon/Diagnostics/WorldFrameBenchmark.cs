@@ -92,7 +92,11 @@ namespace ForesTycoon
             Console.WriteLine($"  Month update phases: environment/forest {profile.EnvironmentForestMs:0.00}, logistics {profile.LogisticsMs:0.00}, wildlife {profile.WildlifeMs:0.00}, other {profile.OtherSystemsMs:0.00} ms.");
             foreach (var pass in samples.SelectMany(s => s.RenderPasses).GroupBy(p => p.Name)
                 .OrderByDescending(p => p.Average(t => t.GpuMs)).Take(6))
-                Console.WriteLine($"  {pass.Key}: CPU mean/max {pass.Average(p => p.CpuMs):0.00}/{pass.Max(p => p.CpuMs):0.00} ms; GPU mean/max {pass.Average(p => p.GpuMs):0.00}/{pass.Max(p => p.GpuMs):0.00} ms.");
+            {
+                string gpu = pass.Any(t => t.GpuMs.HasValue)
+                    ? $"{pass.Average(t => t.GpuMs):0.00}/{pass.Max(t => t.GpuMs):0.00} ms" : "unavailable";
+                Console.WriteLine($"  {pass.Key}: CPU mean/max {pass.Average(p => p.CpuMs):0.00}/{pass.Max(p => p.CpuMs):0.00} ms; GPU mean/max {gpu}.");
+            }
         }
     }
 }

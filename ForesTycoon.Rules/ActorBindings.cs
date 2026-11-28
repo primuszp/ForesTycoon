@@ -14,6 +14,8 @@ public sealed record SpatialSoundBinding
     public string File { get; init; } = "";
     public bool Enabled { get; init; } = true;
     public double Gain { get; init; } = .5;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string ContactFile { get; init; }
     public double ReferenceDistance { get; init; } = 5;
     public double MaxDistance { get; init; } = 150;
 }
@@ -46,6 +48,10 @@ public static class ActorBindingDefaults
                 || !double.IsFinite(b.ReferenceDistance) || b.ReferenceDistance < .1 || b.ReferenceDistance > 1000
                 || !double.IsFinite(b.MaxDistance) || b.MaxDistance <= b.ReferenceDistance || b.MaxDistance > 5000)
                 throw new InvalidDataException("Hibás térhangkötés: " + id);
+            if (b.ContactFile != null) {
+                if (!Synchronized(id)) throw new InvalidDataException("Rönkérintkezési hang csak rakodási ciklushoz adható.");
+                PresentationBindings.ValidateAssetPath(b.ContactFile, ".wav");
+            }
             if (b.File.Length > 0) PresentationBindings.ValidateAssetPath(b.File, ".wav");
         }
     }

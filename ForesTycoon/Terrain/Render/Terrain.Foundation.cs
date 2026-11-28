@@ -16,9 +16,8 @@ namespace ForesTycoon
             {
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
                 {
-                    foreach (Tile t in visibleTiles)
+                    foreach (Tile t in VisibleNetwork.Roads)
                     {
-                        if (!roads.Has(t.Id)) continue;
                         int u = t.Id / tpc, v = t.Id % tpc;
                         RoadFootprintCorners(t, out Vector3 iW, out Vector3 iS, out Vector3 iE, out Vector3 iN);
 
@@ -37,9 +36,8 @@ namespace ForesTycoon
             if (roads.Count == 0) return;
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
-                foreach (Tile tile in visibleTiles)
+                foreach (Tile tile in VisibleNetwork.Foundations)
                 {
-                    if (roads.Has(tile.Id)) continue;
                     TileSurface visual = GetTileSurface(tile);
                     if (visual.SurfaceMaterial != TileSurfaceMaterial.Foundation) continue;
 
@@ -50,11 +48,9 @@ namespace ForesTycoon
 
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Triangles, () =>
             {
-                foreach (Tile tile in visibleTiles)
+                foreach (Tile tile in VisibleNetwork.Foundations)
                 {
-                    if (roads.Has(tile.Id)) continue;
                     TileSurface visual = GetTileSurface(tile);
-                    if (visual.SurfaceMaterial == TileSurfaceMaterial.Grass) continue;
                     if (visual.SurfaceMaterial == TileSurfaceMaterial.Foundation && tile.Shape.IsPlanar) continue;
 
                     DrawMixedFoundationTileSurface(tile, visual);

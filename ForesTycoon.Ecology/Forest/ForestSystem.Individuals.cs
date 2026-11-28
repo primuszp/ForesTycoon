@@ -259,7 +259,7 @@ namespace ForesTycoon.Ecology
         private void FellIndividual(ForestTreeStore.Patch patch, int index)
         {
             ForestTree tree = SettleIndividual(patch.Trees[index], ForestYear) with { AnnualGrowth = default };
-            patch.Depot += ForestTree.Volume(tree.Dimensions);
+            patch.AddLog(tree);
             (patch.Stumps ??= new List<ForestTreeStump>()).Add(new(tree, ForestYear));
             IndividualTrees.RemoveLiving(patch, index);
         }
@@ -270,28 +270,71 @@ namespace ForesTycoon.Ecology
             SimulationWork.Complete(ExtractTimberWork(id, requested, result));
             return result.Value;
         }
-        internal IEnumerable<int> ExtractTimberWork(int id, float requested, WorkResult<float> result, IReadOnlySet<ulong> marked = null)
+        // Keep only cells touched by a cut or pickup. Terrain draws the completed harvest until the
+        // world publishes its machine loads, stacks and mill stock in the same non-yielding step.
+        private Dictionary<int, ForestTreeStore.Patch> harvestBefore;
+        private bool stagingHarvest;
+        private ulong beforeRevision, beforeEditRevision;
+        internal ulong PresentedForestRevision => stagingHarvest ? beforeRevision : Revision;
+        internal ulong PresentedEditRevision => stagingHarvest ? beforeEditRevision : EditRevision;
+        internal void BeginHarvestPresentation()
         {
-            if (requested == 0 || !IndividualTrees.TryGet(id, out var patch)) yield break;
-            // Fell whole trees into a depot; a partial truck load never shrinks surviving trees.
+            beforeRevision = Revision; beforeEditRevision = EditRevision; stagingHarvest = true;
+        }
+        internal void EndHarvestPresentation() { harvestBefore?.Clear(); stagingHarvest = false; }
+        internal bool TryGetPresentedPatch(int tile, out ForestTreeStore.Patch patch)
+        {
+            if (harvestBefore != null && harvestBefore.TryGetValue(tile, out patch)) return true;
+            return IndividualTrees.TryGet(tile, out patch);
+        }
+        private void PreserveHarvestPatch(int tile, ForestTreeStore.Patch patch)
+        {
+            if (!stagingHarvest) return;
+            harvestBefore ??= new();
+            if (!harvestBefore.ContainsKey(tile)) harvestBefore.Add(tile, patch.Copy());
+        }
+
+        internal bool CanFell(ForestTree tree)
+        {
+            var size = tree.At(ForestYear);
+            return Gameplay.Evaluate("forest.fellAllow", tree.Age(ForestYear), size.Height, size.Diameter, (int)tree.Species) >= .5;
+        }
+
+        internal IEnumerable<int> ExtractTimberWork(int id, float requested, WorkResult<float> result, IReadOnlySet<ulong> marked = null, ulong? target = null)
+        {
+            if (requested <= 0 || !IndividualTrees.TryGet(id, out var patch)) yield break;
+            // Bulk harvest callers drain logs in felling order. A processor works one named stem per stroke.
             bool felled = false;
-            while (patch.Depot < requested && patch.Count > 0)
-            {
+            float loaded = 0;
+            while (loaded < requested) {
+                int logIndex = patch.Logs?.FindIndex(log => !target.HasValue || log.Tree.Id == target) ?? -1;
+                if (logIndex >= 0) {
+                    PreserveHarvestPatch(id, patch);
+                    loaded += patch.TakeLog(logIndex, requested - loaded);
+                    if (target.HasValue) break;
+                    continue;
+                }
+                if (patch.UnattributedTimber > 0 && (!target.HasValue || target == 0)) {
+                    PreserveHarvestPatch(id, patch);
+                    float taken = Math.Min(requested - loaded, patch.UnattributedTimber);
+                    patch.UnattributedTimber -= taken;
+                    loaded += taken;
+                    if (target.HasValue) break;
+                    continue;
+                }
                 int candidate = -1;
                 for (int i = 0; i < patch.Count; i++) {
                     yield return 1;
                     var tree = patch.Trees[i];
-                    if (marked != null && !marked.Contains(tree.Id)) continue;
-                    var size = tree.At(ForestYear);
-                    if (Gameplay.Evaluate("forest.fellAllow", tree.Age(ForestYear), size.Height, size.Diameter, (int)tree.Species) >= .5) { candidate = i; break; }
+                    if (target.HasValue && tree.Id != target || marked != null && !marked.Contains(tree.Id)) continue;
+                    if (CanFell(tree)) { candidate = i; break; }
                 }
                 if (candidate < 0) break;
+                PreserveHarvestPatch(id, patch);
                 FellIndividual(patch, candidate);
-                yield return 1;
                 felled = true;
+                yield return 1;
             }
-            float loaded = Math.Min(requested, patch.Depot);
-            patch.Depot = Math.Max(0, patch.Depot - loaded);
             if (felled)
             {
                 stands[id] = IndividualStand(id, ForestYear);
@@ -315,7 +358,8 @@ namespace ForesTycoon.Ecology
             float volume = AvailableTimber(id);
             while (patch.Count > 0) FellIndividual(patch, 0);
             // Immediate harvest transfers the depot directly to its caller.
-            patch.Depot = 0;
+            patch.Logs?.Clear();
+            patch.UnattributedTimber = 0;
             harvest = new(stand.Species, stand.AgeYears, volume);
             stands[id] = default;
             MarkResourceArea(id); RefreshChangedResourceRates(ForestYear, currentConditions: true);

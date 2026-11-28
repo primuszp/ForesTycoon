@@ -31,6 +31,7 @@ namespace ForesTycoon.Map
 
         /// <summary>Raised after the heights of these nodes changed (derived data is already updated).</summary>
         internal event Action<IReadOnlyList<Node>> NodesChanged;
+        internal event Action<int> GroundMoistureChanged;
         /// <summary>Raised when a batch of height edits is complete and a renderer should upload.</summary>
         internal event Action EditsFlushed;
         /// <summary>Raised after the set of road-flipped diagonal tiles was recomputed.</summary>
@@ -146,6 +147,7 @@ namespace ForesTycoon.Map
 
         private IEnumerable<int> RebuildHydrologyWork()
         {
+            var previousMoisture = hydro.TileMoisture;
             var previousWater = new bool[tiles.Length];
             for (int id = 0; id < tiles.Length; id++)
             { previousWater[id] = ShouldDrawStandingWater(tiles[id]); yield return 1; }
@@ -157,7 +159,14 @@ namespace ForesTycoon.Map
 
             foreach (int unit in hydro.RebuildWork()) yield return unit;
             for (int id = 0; id < tiles.Length; id++)
-            { if (previousWater[id] != ShouldDrawStandingWater(tiles[id])) chunkIndex.MarkTileDirty(id, ChunkDirtyFlags.Water); yield return 1; }
+            {
+                if (previousWater[id] != ShouldDrawStandingWater(tiles[id])) chunkIndex.MarkTileDirty(id, ChunkDirtyFlags.Water);
+                if (previousMoisture[id] != hydro.TileMoisture[id]) {
+                    chunkIndex.MarkTileAndNeighboursDirty(id, ChunkDirtyFlags.GroundMaterial);
+                    GroundMoistureChanged?.Invoke(id);
+                }
+                yield return 1;
+            }
             InvalidateSurface();
         }
 

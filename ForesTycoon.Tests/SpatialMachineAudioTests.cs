@@ -9,6 +9,8 @@ public sealed class SpatialMachineAudioTests
     {
         internal SpatialVoice[] Voices = new SpatialVoice[32]; internal int Count;
         public void Apply(ReadOnlySpan<SpatialVoice> voices) { Count = voices.Length; voices.CopyTo(Voices); }
+        internal int Contacts;
+        public void Contact(SpatialVoice? voice, bool active) { if (active && voice.HasValue) Contacts++; }
         public void Dispose() { }
     }
     private static PresentationBindings Bindings() {
@@ -30,6 +32,20 @@ public sealed class SpatialMachineAudioTests
         mixer.Update(emitters,Vector3.Zero,Matrix4.Identity,0,true); Assert.Equal(0,output.Count);
         mixer.Update(emitters,new(1000,0,0),Matrix4.Identity,1,true); Assert.Equal(0,output.Count);
     }
+    [Fact] public void RepeatedFramesPauseZoomAndReloadDoNotReplayLogContacts()
+    {
+        var settings = Bindings();
+        settings.MachineSounds["forwarder.loading"] = new() { File = "loop.wav", ContactFile = "log.wav" };
+        var output = new Output();
+        using var mixer = new SpatialMachineAudio(output, new(settings));
+        void Sample(long serial, bool active = true, float distance = 0) =>
+            mixer.Update([new(1, "forwarder.loading", new(distance, 0, 0), serial)], Vector3.Zero, Matrix4.Identity, 1, active);
+        Sample(3); Sample(4); Sample(4);
+        Sample(5, false); Sample(5); Sample(6, distance: 10000); Sample(6);
+        mixer.Reset(); Sample(7); Sample(8);
+        Assert.Equal(2, output.Contacts);
+    }
+
     [Fact] public void MixerHasNoPerFrameManagedAllocation()
     {
         var output = new Output(); using var mixer = new SpatialMachineAudio(output,new(Bindings()));

@@ -80,7 +80,10 @@ namespace ForesTycoon
             catch { Dispose(); throw; }
         }
 
-        public void Draw(RenderContext context)
+        private WorldPresentationFrame activeFrame;
+        private double yearFraction;
+
+        public void Draw(RenderContext context, SceneFrameOutput output = default, WorldPresentationFrame frame = null)
         {
             VerifyAccess();
             precipitation.BeginFrame(); clouds.BeginFrame(); forestWeather.BeginFrame(graphics); MarkerRenderedCount = 0;
@@ -88,8 +91,14 @@ namespace ForesTycoon
             try
             {
                 terrain.UpdateVisibleTiles(context);
-                if (environment != null && graphics.AutomaticWeather) weather.Update(environment, graphics, context.SimulationTimeSeconds);
+                var sample = frame?.Environment ?? (environment == null ? default : EnvironmentSample.From(environment));
+                yearFraction = sample.YearFraction;
+                if (environment != null && graphics.AutomaticWeather) weather.Update(sample, graphics, context.SimulationTimeSeconds);
                 else weather.Update(context.SimulationTimeSeconds, graphics);
+                // A restored or newly attached view samples the same canopy pose at the same game time.
+                double gustPhase = context.SimulationTimeSeconds * 1.7 % Math.Tau;
+                var bend = graphics.Weather ? weather.Wind * (.034f / (2 + weather.Wind.Length)) : default;
+                owner.ForestWind = new(bend.X, bend.Y, (float)gustPhase);
                 // Time of day and season: the light follows the calendar.
                 if (Daylight.Override is { } fixedLight)
                 {
@@ -98,7 +107,7 @@ namespace ForesTycoon
                 }
                 else if (graphics.TimeOfDay && environment != null)
                 {
-                    var light = Daylight.At(environment.Time / environment.ForestYearSeconds);
+                    var light = Daylight.At(yearFraction);
                     // The shadow map follows the sun in whole-degree steps: a light that turns a little every frame makes
                     // shadow edges crawl. Colours change smoothly; only the direction is stepped.
                     light = light with { Azimuth = MathF.Round(light.Azimuth), Elevation = MathF.Round(light.Elevation) };
@@ -133,26 +142,37 @@ namespace ForesTycoon
                         terrain.DrawTrees(forest, shadowContext, graphics);
                         content.DrawMills(terrain, logistics, graphics);
                         wildlife.Draw(terrain, forest, graphics, context);
-                        VehicleRenderer.Draw(vehicles, terrain, context.MotionInterpolationAlpha, Presentation?.Invoke());
+                        VehicleRenderer.Draw(vehicles, terrain, context.MotionInterpolationAlpha, Presentation?.Invoke(), frame);
                     });
                 }
                 finally { RenderPipeline.PassProbe?.Invoke("shadow-map", false); }
                 if (shadowDrawn) terrain.UpdateVisibleTiles(context);
-                RenderPipeline.PassProbe?.Invoke("clouds", true);
-                try
-                {
-                    if (graphics.Enhanced && graphics.Weather && graphics.Clouds) clouds.Draw(weatherSurface, weather, graphics);
-                }
-                finally { RenderPipeline.PassProbe?.Invoke("clouds", false); }
-                pipeline.Render(context);
+                var depth = output.Begin(graphics);
+                activeFrame = frame;
+                pipeline.Render(context with { SceneDepth = depth });
             }
-            finally { EndDecals(); RenderDevice.Visuals = previous; }
+            catch { output.Abort(); throw; }
+            finally { activeFrame = null; EndDecals(); RenderDevice.Visuals = previous; owner.ForestWind = default; }
+
+            try { output.Compose(graphics, context); }
+            catch { output.Abort(); throw; }
+            // Submit the complete world image before CPU-side streaming, sound, UI and simulation.
+            RenderPipeline.PassProbe?.Invoke("world-submit", true);
+            try { RenderDevice.Backend.SubmitPendingDraws(); }
+            finally { RenderPipeline.PassProbe?.Invoke("world-submit", false); }
+            RenderPipeline.PassProbe?.Invoke("forest-maintenance", true);
+            try { terrain.FinishForestFrame(forest, graphics); }
+            finally { RenderPipeline.PassProbe?.Invoke("forest-maintenance", false); }
         }
 
         private void RegisterPasses()
         {
             pipeline.Add(RenderLayer.TerrainBase, "terrain-base", _ => DrawSurface(SurfaceKind.Ground, terrain.DrawTerrainBase));
             pipeline.Add(RenderLayer.TerrainSkirts, "terrain-skirts", _ => DrawSurface(SurfaceKind.Skirt, terrain.DrawSkirts));
+            pipeline.Add(RenderLayer.CloudBackdrop, "clouds", _ => {
+                if (graphics.Enhanced && graphics.Weather && graphics.Clouds)
+                    clouds.Draw(weatherSurface, weather, graphics);
+            });
             pipeline.Add(RenderLayer.Fish, "fish", context => content.DrawFish(terrain, graphics, context));
             pipeline.Add(RenderLayer.WaterSurface, "water-surface", context => DrawSurface(SurfaceKind.Water, () => terrain.DrawWater(context)));
             pipeline.Add(RenderLayer.WaterWalls, "water-walls", context => DrawSurface(SurfaceKind.Water, () => terrain.DrawWaterWalls(context)));
@@ -162,9 +182,9 @@ namespace ForesTycoon
             pipeline.Add(RenderLayer.DecalBegin, "decal-state-begin", _ => BeginDecals());
             pipeline.Add(RenderLayer.Grid, "terrain-grid", context =>
             {
-                bool winter = environment != null && (int)Math.Floor(environment.Time / environment.ForestYearSeconds * 4 + 1e-9) % 4 == 3;
+                bool winter = environment != null && (int)Math.Floor(yearFraction * 4 + 1e-9) % 4 == 3;
                 if (!graphics.Enhanced || graphics.ShowGrid)
-                    DrawSurface(SurfaceKind.Plain, () => terrain.DrawTerrainDecals(context, winter || weather.SnowCover > .05f));
+                    DrawSurface(SurfaceKind.Plain, () => terrain.DrawTerrainDecals(context, winter || weather.SnowCover > .05f, graphics.InspectGrid));
             });
             pipeline.Add(RenderLayer.Roads, "roads", _ => DrawSurface(SurfaceKind.Road, terrain.DrawRoads));
             pipeline.Add(RenderLayer.Roads, "skid-trails", _ => DrawSurface(SurfaceKind.SkidTrail, terrain.DrawSkidTrails));
@@ -177,22 +197,26 @@ namespace ForesTycoon
             {
                 terrain.DrawManagementOverlay();
                 terrain.DrawPlantations(forest, graphics);
-                terrain.DrawHarvestSites(logistics); terrain.DrawStackSites(logistics); terrain.DrawForestryPreview();
+                terrain.DrawHarvestSites(logistics, activeFrame?.Timber);
+                surfaces.Kind = SurfaceKind.Macadam;
+                terrain.DrawStackSites(logistics, activeFrame?.Timber);
+                surfaces.Kind = SurfaceKind.Plain;
+                terrain.DrawForestryPreview();
                 content.DrawBuildingPreview(terrain, forest, logistics, graphics.SawmillPreview);
             }));
             pipeline.Add(RenderLayer.DecalEnd, "decal-state-end", _ => EndDecals());
             pipeline.Add(RenderLayer.Props, "props", context => {
                 var timing = graphics.HideTrees ? null : graphics.ForestTiming;
                 timing?.MarkForest(true);
-                terrain.DrawTrees(forest, context, graphics);
+                terrain.DrawTrees(forest, context, graphics, deferMaintenance: true);
                 timing?.MarkForest(false);
             });
             pipeline.Add(RenderLayer.Buildings, "buildings", _ => content.DrawMills(terrain, logistics, graphics));
             pipeline.Add(RenderLayer.Wildlife, "wildlife", context => wildlife.Draw(terrain, forest, graphics, context));
             pipeline.Add(RenderLayer.Vehicles, "vehicles", context =>
-                DrawSurface(SurfaceKind.Vehicle, () => VehicleRenderer.Draw(vehicles, terrain, context.MotionInterpolationAlpha, Presentation?.Invoke())));
+                DrawSurface(SurfaceKind.Vehicle, () => VehicleRenderer.Draw(vehicles, terrain, context.MotionInterpolationAlpha, activeFrame?.Profile ?? Presentation?.Invoke(), activeFrame)));
             pipeline.Add(RenderLayer.Vehicles, "forest-machines", context =>
-                DrawSurface(SurfaceKind.Vehicle, () => machines.Draw(terrain, logistics, graphics, context.MotionInterpolationAlpha, Presentation?.Invoke())));
+                DrawSurface(SurfaceKind.Vehicle, () => machines.Draw(terrain, logistics, graphics, context.MotionInterpolationAlpha, activeFrame?.Profile ?? Presentation?.Invoke(), activeFrame)));
             pipeline.Add(RenderLayer.Effects, "order-overlay", context =>
                 DrawSurface(SurfaceKind.Plain, () => terrain.DrawOrderOverlay(context.SimulationTimeSeconds)));
             pipeline.Add(RenderLayer.Effects, "world-effects", context =>
@@ -204,12 +228,12 @@ namespace ForesTycoon
                     forestWeather.Draw(terrain, forest, weather, graphics, context, environment);
                     precipitation.Draw(weatherSurface, weather, context, graphics);
                 }
-            });
+            }, writesDepth: false);
             pipeline.Add(RenderLayer.DebugOverlay, "debug-overlay", context =>
             {
                 surfaces.Kind = SurfaceKind.Plain;
-                if (context.ShowNodeMarker) terrain.DrawNodeMarker(context.NodeMarkerRadius);
-            });
+                terrain.DrawNodeMarker(context.NodeMarkerRadius);
+            }, writesDepth: true, enabled: context => context.ShowNodeMarker);
         }
 
         private void BeginDecals()

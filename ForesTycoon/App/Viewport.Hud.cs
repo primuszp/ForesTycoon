@@ -41,7 +41,7 @@ namespace ForesTycoon
 
             float scale = DpiScale;
             imgui.Update(Width, Height, FramebufferWidth, FramebufferHeight, new NVec2(scale, scale), frameClock.DeltaTimeSeconds);
-            ImGui.BeginDisabled(ruleProjectLink.HandoffPending);
+            ImGui.BeginDisabled(ruleProjectLink.HandoffPending || quickLoad != null);
 
             TrackForestryResult();
             TrackSeason();
@@ -66,6 +66,13 @@ namespace ForesTycoon
             DrawHelpWindow();
             DrawSeasonCard();
             ImGui.EndDisabled();
+            if (quickLoad != null) {
+                ImGui.SetNextWindowPos(new NVec2(Width * .5f, Height * .5f), ImGuiCond.Always, new NVec2(.5f));
+                ImGui.Begin("Birtok betöltése", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse);
+                ImGui.TextUnformatted(world.GenerationPending ? world.GenerationStage : "Az aktuális szimulációs lépés befejezése");
+                if (world.GenerationCanCancel) ImGui.TextUnformatted("Esc · megszakítás");
+                ImGui.End();
+            }
             if (ruleProjectLink.HandoffPending) {
                 ImGui.SetNextWindowPos(new NVec2(Width * .5f, Height * .5f), ImGuiCond.Always, new NVec2(.5f));
                 ImGui.Begin("Algoritmusok átadása", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse);
@@ -76,10 +83,16 @@ namespace ForesTycoon
         }
 
 
+        internal string NextSceneProject { get; private set; }
+
         private void DrawGameMenuPopup()
         {
             if (!ImGui.BeginPopup("game-menu")) return;
             ImGui.SeparatorText("Új térkép");
+            if (MenuIconItem(GameIcon.NewMap, "Tölgyes-fuvar – új birtok")) {
+                NextSceneProject = WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath);
+                Close();
+            }
             if (MenuIconItem(GameIcon.NewMap, "Új terep (véletlen seed)")) RegenerateTerrain();
             if (ImGui.BeginMenu("Új nagy erdős térkép"))
             {
@@ -125,7 +138,7 @@ namespace ForesTycoon
         private void DrawFastSpeedButton(float size)
         {
             NVec2 menuPosition = ImGui.GetCursorScreenPos() + new NVec2(0, size + 6);
-            if (captureDirectory != null && frameIndex == 284) ImGui.OpenPopup("simulation-speed");
+            if (captureDirectory != null && !captureSeasons && !captureOakTour && frameIndex == 284) ImGui.OpenPopup("simulation-speed");
             bool active = !simulationClock.IsPaused && GameSpeed >= 4;
             if (HudTheme.IconButton("fast-forward", GameIcon.Faster, size, active,
                 $"Időgyorsítás ({GameSpeed:0}×)", null,
@@ -481,7 +494,10 @@ namespace ForesTycoon
             ImGui.EndDisabled();
             ImGui.SameLine();
             ImGui.BeginDisabled(position == null);
-            if (ImGui.SmallButton("Mutasd") && position != null) FocusOn(position.Value, Math.Max(zoom, 35));
+            if (ImGui.SmallButton("Mutasd") && position != null) {
+                FocusOn(position.Value, Math.Max(zoom, 35));
+                focusedActor = (id, truck);
+            }
             ImGui.EndDisabled();
             ImGui.PopID();
             return true;
@@ -1070,10 +1086,33 @@ namespace ForesTycoon
         }
 
         private Vector3 cameraFocus;
+        private (int id, bool isTruck)? focusedActor;
+        private Vector2 focusUv = new(.5f, .46f);
+
+        private void UpdateDioramaFocus()
+        {
+            var target = new Vector2(.5f, .46f);
+            if (focusedActor is { } selected) {
+                long? actorId = selected.id;
+                if (selected.isTruck) {
+                    var truck = world.Logistics.Trucks.Find(t => t.Id == selected.id);
+                    actorId = truck?.Vehicle is { } vehicle ? ActorPresentationEvents.TruckId(vehicle) : null;
+                    if (actorId == null && truck != null) cameraFocus = truck.Home.Position;
+                }
+                foreach (var actor in presenter.Frame.Emitters)
+                    if (actor.Id == actorId) { cameraFocus = actor.Position; break; }
+                Vector3 view = WorldToView(cameraFocus, rotx, roty);
+                var uv = new Vector2((float)(view.X - screenX) * zoom / Width, (float)(view.Y - screenY) * zoom / Height);
+                if (uv.X > .04f && uv.X < .96f && uv.Y > .05f && uv.Y < .95f) target = uv;
+            }
+            focusUv = Vector2.Lerp(focusUv, target, 1 - MathF.Exp(-9 * frameClock.DeltaTimeSeconds));
+            world.Graphics.FocusUv = focusUv;
+        }
 
         /// <summary>Centres the view on a world point at the given zoom.</summary>
         private void FocusOn(Vector3 point, float newZoom)
         {
+            focusedActor = null;
             cameraFocus = point;
             rotationPivotActive = false;
             targetRotY = roty;
