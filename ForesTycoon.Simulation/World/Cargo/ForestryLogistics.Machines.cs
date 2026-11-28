@@ -225,7 +225,9 @@ namespace ForesTycoon
         internal IEnumerable<int> AssignForwarderWork(ForestMachine machine, TimberStack source, int destination, WorkResult<bool> result)
         {
             if (destination == source.Tile) { Status = "A cél nem lehet maga a forrás sarang."; yield break; }
-            bool mill = MillAt(destination) != null;
+            var industry = MillAt(destination);
+            if (industry is { AcceptsWood: false }) { Status = WoodRejected; yield break; }
+            bool mill = industry != null;
             if (!mill && StackAt(destination) == null && !CanPlaceStack(destination)) { Status = "Ide nem rakható sarang."; yield break; }
             var path = new WorkResult<int[]>();
             foreach (int unit in ForwarderPathWork(machine, OrderOrigin(machine), source.Tile, path)) yield return unit;
@@ -504,6 +506,7 @@ namespace ForesTycoon
                             if (!reached) { Fuel(machine, machine.Rule("machine.fuel", dt)); yield break; }
                             var extracted = new WorkResult<float>();
                             foreach (int unit in forest.ExtractTimberWork(tile, request, extracted, site.MarkedTrees, target.Id)) yield return unit;
+                            if (target.Standing && extracted.Value > 0 && Tuning[Tune.SeasonalForestry] >= .5) ConsumeCampRation(site);
                             if (target.Species != ForestSpecies.None) machine.UnitPrice = TimberPrice(target.Species);
                             double price = machine.UnitPrice > 0 ? machine.UnitPrice : TimberPrice(ForestSpecies.None);
                             machine.Cargo += extracted.Value;
@@ -546,7 +549,8 @@ namespace ForesTycoon
             if (machine.State is ForestMachineState.Loading or ForestMachineState.Unloading)
             {
                 int transferTile = machine.State == ForestMachineState.Loading ? source.Tile : machine.Destination;
-                if (!terrain.IsNetworkTile(machine.Tile) || !DestinationDocks(transferTile).Contains(machine.Tile)) {
+                if (machine.State == ForestMachineState.Unloading && MillAt(transferTile) is { AcceptsWood: false } ||
+                    !terrain.IsNetworkTile(machine.Tile) || !DestinationDocks(transferTile).Contains(machine.Tile)) {
                     Status = "A forwarder rakodóhelye nem elérhető; a faanyag a gépnél marad."; yield break;
                 }
                 bool done = ForwarderLoading.Step(machine, dt, (amount, value) => Receive(machine.Destination, amount, value));

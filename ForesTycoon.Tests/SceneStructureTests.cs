@@ -94,6 +94,22 @@ public sealed class SceneStructureTests
     }
 
     [Fact]
+    public void EditedPlantTypeSurvivesSceneExportAndIsBuiltByTheGame()
+    {
+        var project = Scene(out _, out int tile);
+        var document = new ForesTycoon.Editor.Core.EditorDocument();
+        document.Load(EditorProjectLoader.Prepare(project));
+        document.Scene.EditWorld(scene => scene.IndustryKinds[tile] = ForestIndustry.PowerPlant);
+        var exported = RuleProject.FromJson(document.Capture().ToJson());
+        using var world = WorldLoader.CreateProject(exported);
+        Assert.Empty(world.SceneProblems);
+        var station = Assert.Single(world.Logistics.Mills);
+        Assert.Equal(ForestIndustry.PowerPlant, station.Kind);
+        Assert.True(station.Accepts(IndustrySupply.Coal));
+        Assert.False(station.AcceptsWood);
+    }
+
+    [Fact]
     public void SceneBuildsRoadsMillAndDepotWithStartingFleetForFree()
     {
         var project = Scene(out int depot, out int mill);

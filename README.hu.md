@@ -29,6 +29,16 @@ Az alap 1× időben a szarvasok és járművek természetes mozgási ütemet kap
 
 Közeli nézetben a háttérben készülő geometria mellett is megmaradnak a részletes famodellek. Az évszakos lombszín és lombtalanság a GPU-n követi a naptárat. A `0caaa28` revízió rögzített próbája két év és 1633 képkocka alatt minden látható chunkot Near részletességen tartott 256× mellett, de nem történt közben háló-újraépítés. A tényleges modellváltások próbája szerepel a [generátorkiváltási tervben](docs/own-tree-generator-plan.md).
 
+### Erdészeti idényrend és ipari ellátás
+
+Az **Épít → Ipari üzem** eszközzel fűrészmalmot, papírüzemet és hőerőművet helyezhetsz el. Az **Erdészet** ablakban látod a készletet, megrendelheted a munkaerőt és a segédanyagokat, illetve eladhatod a készterméket. A rönköt a saját gépeid és rönkszállítóid mozgatják. A szerződéses ellátás és az értékesítés a telephely és az üzem közötti járható út ellenőrzése után azonnal elszámolódik. A régi pályák uradalmi malma saját személyzettel dolgozik.
+
+Az alapprojektben a fűrészmalom egy egység rönkből egy munkaegységgel egy egység fűrészárut termel. A papírüzem nyolc egység rönköt és négy munkaegységet használ fel. A kihozatal kettő, négy egység kaolinnal vagy vegyszerrel négy, mindkét adalékkal nyolc egység papír. A hőerőmű szenet használ és az elvégzett szolgáltatásért kap bevételt. A receptek és a téli vágási idény mintáját az OpenTTD **Lumberjack Industries** adta. [Eredeti termelési szabályok](https://github.com/2TallTyler/lumberjack_industries/tree/47ec4ff408bab0d9ff2cf18413c16a3a476cdec9/src)
+
+Az **Erdészet → Idényhez kötött telepítés és fakitermelés** kapcsolóval aktiválható az idényrend. Az alapbeállítás március–májusban és szeptember–novemberben enged telepíteni, decembertől márciusig dönteni. Élelem nélkül minden második üzemi napon indulhat döntés. Három egység élelem az aznapi műszakot fedezi az első döntéstől. A már ledöntött fa egész évben felvehető. A **Gondoz → Ápolás** eszköz az öt évnél fiatalabb telepítések egészségét javítja és stresszét csökkenti, alapesetben májustól augusztusig, évente egyszer. A telepítési és ápolási hónapok a ForesTycoon saját játékszabályai.
+
+A szerkesztő **Szabályok** lapján az **Üzemi receptek és kihozatal**, **Üzemi ellátás és értékesítés**, **Fiatal telepítés ápolása**, valamint a telepítés és fakivágás szabályainál módosíthatod ezeket. A szerkesztő előnézete és a játék ugyanazt a projektgráfot futtatja. A motor feladata a csempe, a faegyed, a jármű és a készlet nyilvántartása, az útkeresés és a megengedett művelet végrehajtása.
+
 ## Fejlesztői indítás
 
 Szükséges: **.NET 8 SDK**, OpenGL 3.3 core megjelenítés és Windows, Linux vagy macOS. Linuxon a használt ImGui.NET natív könyvtárhoz glibc 2.38 vagy újabb kell, például Ubuntu 24.04. A jelenlegi automatizált platformellenőrzések Windowsra és Linuxra készülnek.
@@ -93,7 +103,7 @@ C# és .NET 8, OpenTK 4.9.4, OpenGL 3.3 core, GLSL és ImGui.NET. A fix lépése
 dotnet run --project ForesTycoon.Editor -c Release
 ```
 
-Az editor [alap-szabályprojektjét](ForesTycoon.Editor/GameRules/default.project.json) a játék is futtatja. A 29 objektumszabály és 203 számítási gráf szerkeszthető: többek között az erdő, víz, szállítás, építési költségek, faeladás, vadállomány és küldetések döntései. A 4-es projektverzióból törölt szabály nem tér vissza betöltéskor; a mentés a teljes szabálykönyvet és mind az 51 hangolási értéket megőrzi. Új állatosztály mezői, megjelenítési neve és állományvezérlése automatikusan felismerhetők. A játékban **F12 → Szabálymodell → Szabálymodell alkalmazása** tölti be a projektet. [Editor használata és a kódból felismert objektummodell](docs/rule-editor.md).
+Az editor [alap-szabályprojektjét](ForesTycoon.Editor/GameRules/default.project.json) a játék is futtatja. A 29 objektumszabály és 281 számítási gráf szerkeszthető: többek között az erdő, víz, szállítás, építési költségek, faeladás, vadállomány és küldetések döntései. A 4-es projektverzióból törölt szabály nem tér vissza betöltéskor; a mentés a teljes szabálykönyvet és mind a 114 hangolási értéket megőrzi. Új állatosztály mezői, megjelenítési neve és állományvezérlése automatikusan felismerhetők. A játékban **F12 → Szabálymodell → Szabálymodell alkalmazása** tölti be a projektet. [Editor használata és a kódból felismert objektummodell](docs/rule-editor.md).
 
 ## Ellenőrzés és dokumentáció
 

@@ -141,7 +141,9 @@ namespace ForesTycoon
         {
             if (destination == source.Tile) { Status = "A cél nem lehet maga a forrás sarang."; yield break; }
             if (truck.Phase != TruckPhase.Parked) { Status = "A rönkszállító épp úton van: előbb hívd haza."; yield break; }
-            bool mill = MillAt(destination) != null;
+            var industry = MillAt(destination);
+            if (industry is { AcceptsWood: false }) { Status = WoodRejected; yield break; }
+            bool mill = industry != null;
             if (!mill && StackAt(destination) == null && !CanPlaceStack(destination)) { Status = "Ide nem rakható le a fa."; yield break; }
             var plan = new WorkResult<TruckJourney>();
             foreach (int unit in TruckJourneyWork(truck, source.Tile, destination, plan)) yield return unit;

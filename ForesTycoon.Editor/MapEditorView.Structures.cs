@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using System.Collections.Generic;
 using ForesTycoon.Rules;
 using ImGuiNET;
 using Vec2 = System.Numerics.Vector2;
@@ -12,6 +13,7 @@ namespace ForesTycoon.Editor;
 /// </summary>
 internal sealed partial class MapEditorView
 {
+    private ForestIndustry industry = ForestIndustry.Sawmill;
     private ref StructureTool structureTool => ref context.Ui.Map.StructureTool;
     private ref int roadStart => ref context.Ui.Map.RoadStart;
     private ref string highlighted => ref context.Ui.Map.HighlightedStructure; // "road:i", "mill:i" or "depot:i" while its list row is hovered
@@ -71,7 +73,7 @@ internal sealed partial class MapEditorView
         if (!road) {
             fits = BuildingFits(world, hovered, structureTool == StructureTool.Depot);
             FootprintOutline(draw, hovered, EditorStyle.U(fits ? HudTheme.Good : HudTheme.Bad), 3);
-            ImGui.SetTooltip(fits ? (structureTool == StructureTool.Depot ? "Telephely ide: kattints." : "Fűrészmalom ide: kattints.")
+            ImGui.SetTooltip(fits ? (structureTool == StructureTool.Depot ? "Telephely ide: kattints." : $"{industry.Label()} ide: kattints.")
                 : structureTool == StructureTool.Depot ? "A telephelyhez 2×2 sík, száraz, szabad hely kell út mellett." : "A malomhoz 2×2 sík, száraz, szabad hely kell.");
         }
         else ImGui.SetTooltip(roadStart < 0 ? "Kattints az út kezdőcsempéjére."
@@ -87,8 +89,11 @@ internal sealed partial class MapEditorView
             ApplyScenario(world, $"Út: #{from} → #{hovered}. Kattints tovább a folytatáshoz; jobb gomb vagy Esc: befejezés.");
         }
         else if (fits) {
-            scene.EditWorld(scene => (structureTool == StructureTool.Depot ? scene.Depots : scene.Sawmills).Add(hovered));
-            ApplyScenario(world, structureTool == StructureTool.Sawmill ? "Fűrészmalom elhelyezve."
+            scene.EditWorld(scene => {
+                if (structureTool == StructureTool.Depot) scene.Depots.Add(hovered);
+                else { scene.Sawmills.Add(hovered); scene.IndustryKinds[hovered] = industry; }
+            });
+            ApplyScenario(world, structureTool == StructureTool.Sawmill ? $"{industry.Label()} elhelyezve."
                 : scene.World.Depots.Count == 1 ? "Telephely a kezdő járműparkkal (processzor, forwarder, rönkszállító)." : "Újabb telephely.");
         }
     }
@@ -120,10 +125,15 @@ internal sealed partial class MapEditorView
             (StructureTool.Macadam, "Makadámút", "Olcsóbb, gyorsabban kopik."), (StructureTool.Asphalt, "Aszfaltút", "Drágább, tartósabb."),
             (StructureTool.Dirt, "Földút", "Olcsó épített út; esőben a talaj korlátozza."),
             (StructureTool.SkidTrail, "Közelítőnyom", "Az úthálózatból az erdőbe vezető nyom."),
-            (StructureTool.Sawmill, "Fűrészmalom", "Ide szállítják a fát; 2×2 hely."),
+            (StructureTool.Sawmill, "Ipari üzem", "2×2 sík, száraz csempére építhető."),
             (StructureTool.Depot, "Telephely", "A gépek otthona; az első a kezdő járműparkot adja. 2×2 hely út mellett.") }) {
             if (ImGui.Selectable(label, structureTool == tool)) { structureTool = tool; roadStart = -1; }
             if (ImGui.IsItemHovered()) ImGui.SetTooltip(help);
+        }
+        if (structureTool == StructureTool.Sawmill && ImGui.BeginCombo("Üzemtípus", industry.Label())) {
+            foreach (var kind in Enum.GetValues<ForestIndustry>())
+                if (ImGui.Selectable(kind.Label(), kind == industry)) industry = kind;
+            ImGui.EndCombo();
         }
         ImGui.PushTextWrapPos(0);
         EditorStyle.Text(HudTheme.Muted, structureTool is StructureTool.Macadam or StructureTool.Asphalt or StructureTool.Dirt or StructureTool.SkidTrail
@@ -144,7 +154,7 @@ internal sealed partial class MapEditorView
             if (ImGui.IsItemHovered()) highlighted = kind + ":" + i;
         }
         for (int i = 0; i < scene.World.Depots.Count; i++) Row("depot", i, $"Telephely #{scene.World.Depots[i]}" + (i == 0 ? " · járműpark" : ""));
-        for (int i = 0; i < scene.World.Sawmills.Count; i++) Row("mill", i, $"Fűrészmalom #{scene.World.Sawmills[i]}");
+        for (int i = 0; i < scene.World.Sawmills.Count; i++) Row("mill", i, $"{scene.World.IndustryKinds.GetValueOrDefault(scene.World.Sawmills[i]).Label()} #{scene.World.Sawmills[i]}");
         for (int i = 0; i < scene.World.Roads.Count; i++)
             Row("road", i, $"{(scene.World.Roads[i].Surface switch { "Asphalt" => "Aszfalt", "Macadam" => "Makadám", "Dirt" => "Földút", _ => "Közelítőnyom" })} #{scene.World.Roads[i].From} → #{scene.World.Roads[i].To}");
         if (scene.World.Roads.Count + scene.World.Sawmills.Count + scene.World.Depots.Count == 0) {
@@ -155,7 +165,8 @@ internal sealed partial class MapEditorView
         if (removeKind != null) {
             scene.EditWorld(scene => {
                 if (removeKind == "road") scene.Roads.RemoveAt(remove);
-                else (removeKind == "mill" ? scene.Sawmills : scene.Depots).RemoveAt(remove);
+                else if (removeKind == "mill") { scene.IndustryKinds.Remove(scene.Sawmills[remove]); scene.Sawmills.RemoveAt(remove); }
+                else scene.Depots.RemoveAt(remove);
             });
             highlighted = null;
             ApplyScenario(world, "Építmény eltávolítva.");

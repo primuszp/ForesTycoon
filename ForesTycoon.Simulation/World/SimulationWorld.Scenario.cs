@@ -188,8 +188,8 @@ namespace ForesTycoon
             }
             foreach (int tile in scenario.Sawmills) {
                 var placed = new WorkResult<bool>();
-                if (Logistics != null) foreach (int unit in Logistics.PlaceMillWork(tile, placed)) yield return unit;
-                if (!placed.Value) SceneProblems.Add($"Fűrészmalom #{tile}: {Logistics?.Status ?? "nincs logisztika."}");
+                if (Logistics != null) foreach (int unit in Logistics.PlaceMillWork(tile, placed, scenario.IndustryKinds.GetValueOrDefault(tile))) yield return unit;
+                if (!placed.Value) SceneProblems.Add($"{scenario.IndustryKinds.GetValueOrDefault(tile).Label()} #{tile}: {Logistics?.Status ?? "nincs logisztika."}");
             }
             foreach (int tile in scenario.Depots) {
                 var placed = new WorkResult<bool>();

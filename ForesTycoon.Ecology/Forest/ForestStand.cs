@@ -60,6 +60,9 @@ namespace ForesTycoon.Ecology
         UnsuitableTerrain,
         NoForest,
         Designated,
-        ThinningDesignated
+        ThinningDesignated,
+        Tended,
+        NoEligiblePlantation,
+        OutOfSeason
     }
 }

@@ -257,7 +257,14 @@ namespace ForesTycoon
                     ImGui.TextDisabled(SendHint + " Esc: mégse.");
                     break;
                 case TerrainEditTool.PlaceSawmill:
-                    ImGui.TextDisabled("Zöld keret: építhető. 2×2 sík, üres, száraz csempe; mellé út kell.");
+                    if (ImGui.BeginCombo("Üzem", interaction.Industry.Label())) {
+                        foreach (var kind in Enum.GetValues<ForestIndustry>())
+                            if (ImGui.Selectable(kind.Label(), interaction.Industry == kind)) interaction.Industry = kind;
+                        ImGui.EndCombo();
+                    }
+                    break;
+                case TerrainEditTool.TendPlantation:
+                    ImGui.TextWrapped("Húzással jelöld ki az ápolandó telepítést. Az aktív szabályprojekt határozza meg az idényt és az ápolható kort.");
                     break;
             }
         }
@@ -662,9 +669,42 @@ namespace ForesTycoon
             if (world.Logistics != null)
             {
                 HudTheme.KeyValue("Kitermelési ter.", $"{world.Logistics.Sites.Count} db · {remaining:F1} m³ hátra");
-                if (world.Logistics.Mills.Count > 0) ImGui.SeparatorText("Fűrészmalmok");
-                foreach (var mill in world.Logistics.Mills)
-                    HudTheme.IconText(GameIcon.Sawmill, $"#{mill.TileId}: átvett {mill.Received:F1} m³ · feldolgozott {mill.Processed:F1} m³");
+                bool seasonal = world.Tuning.BaseValue(Tune.SeasonalForestry) >= .5;
+                if (ImGui.Checkbox("Idényhez kötött telepítés és fakitermelés", ref seasonal)) {
+                    var values = world.Tuning.ToOverrides();
+                    values[nameof(Tune.SeasonalForestry)] = seasonal ? 1 : 0;
+                    world.QueueTuning(values);
+                }
+                var calendar = new ForestWorkCalendar(world.Forest.ForestYear);
+                string State(string hook) => calendar.Allows(world.Forest.Gameplay, hook) ? "nyitva" : "zárva";
+                ImGui.TextWrapped($"{calendar.Month}. hónap · Ápolás {State("forest.careSeason")}" +
+                    (seasonal ? $" · Telepítés {State("forest.plantSeason")} · Döntés {State("forest.fellSeason")}" : ""));
+                if (seasonal) foreach (var site in world.Logistics.Sites) {
+                    int tile = site.Tiles[0];
+                    ImGui.TextUnformatted($"Vágásterület #{tile} · {(world.Logistics.CampOpen(site) ? "döntés engedélyezve" : "döntés szünetel")}");
+                    if (ImGui.SmallButton($"Élelem +{world.Logistics.ContractSize} (készlet {site.Food})##camp{tile}"))
+                        world.QueueIndustrySupply(tile, IndustrySupply.Food);
+                }
+                if (world.Logistics.Mills.Count > 0) ImGui.SeparatorText("Ipari üzemek");
+                foreach (var mill in world.Logistics.Mills) {
+                    ImGui.PushID(mill.TileId);
+                    HudTheme.IconText(GameIcon.Sawmill, $"{mill.Kind.Label()} #{mill.TileId}");
+                    if (mill.AcceptsWood) ImGui.TextUnformatted($"Rönk {mill.Stock:F1} m³ · feldolgozva {mill.Processed:F1} m³");
+                    string product = mill.Kind switch { ForestIndustry.PaperMill => "Papír", ForestIndustry.PowerPlant => "Erőművi teljesítés", _ => "Fűrészáru" };
+                    ImGui.TextUnformatted($"{product} · {mill.Output:F1} egység");
+                    foreach (var cargo in Enum.GetValues<IndustrySupply>()) {
+                        if (!mill.Accepts(cargo)) continue;
+                        if (cargo == IndustrySupply.Export) {
+                            if (ImGui.SmallButton($"Eladás · {world.Logistics.ContractSize} egység (készlet {mill.Output - mill.Shipped:F0})")) world.QueueIndustrySupply(mill.TileId, cargo);
+                            continue;
+                        }
+                        string label = cargo switch { IndustrySupply.Labour => "Munkaerő", IndustrySupply.Kaolin => "Kaolin", IndustrySupply.Chemicals => "Vegyszer", _ => "Szén" };
+                        if (ImGui.SmallButton($"{label} +{world.Logistics.ContractSize} ({mill.SupplyLevel(cargo)})")) world.QueueIndustrySupply(mill.TileId, cargo);
+                        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Szerződéses közúti ellátás a telephelyről. A beszerzési árat és a fuvardíjat a szabályprojekt számolja.");
+                    }
+                    ImGui.PopID();
+                }
+                ImGui.TextWrapped(world.Logistics.Status);
             }
 
             if (world.TryGetForestStand(world.HoveredTileId, out ForestStand stand))
@@ -1133,10 +1173,13 @@ namespace ForesTycoon
             species == ForestSpecies.None ? "nincs" : ForestSpeciesTraits.For(species).Name.ToLowerInvariant();
 
         private static bool ForestryActionSucceeded(ForestryActionResult result) =>
-            result is ForestryActionResult.Designated or ForestryActionResult.ThinningDesignated or ForestryActionResult.Planted or ForestryActionResult.Harvested;
+            result is ForestryActionResult.Tended or ForestryActionResult.Designated or ForestryActionResult.ThinningDesignated or ForestryActionResult.Planted or ForestryActionResult.Harvested;
 
         private static string ForestryActionText(ForestryActionResult result) => result switch
         {
+            ForestryActionResult.Tended => "Az ültetvény ápolása elkészült.",
+            ForestryActionResult.OutOfSeason => "A művelet a jelenlegi hónapban szünetel.",
+            ForestryActionResult.NoEligiblePlantation => "Nincs idén ápolható fiatal telepítés a területen.",
             ForestryActionResult.Planted => "Ültetés sikeres – a facsemete már látható.",
             ForestryActionResult.ThinningDesignated => "Gyérítés kijelölve. A megjelölt fákat a processzor termeli ki.",
             ForestryActionResult.Designated => "Kitermelési terület kijelölve – a fák rakodáskor fogynak.",

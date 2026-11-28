@@ -153,7 +153,7 @@ namespace ForesTycoon.Ecology
                 CheckpointGuard.Require(p != null && (uint)p.TileId < (uint)stands.Length && p.Plantation.AreaId > 0 &&
                     p.Plantation.AreaId < s.NextPlantationId && Enum.IsDefined(p.Plantation.Species) && p.Plantation.Species != ForestSpecies.None &&
                     double.IsFinite(p.Plantation.PlantedYear) && p.Plantation.PlantedYear >= 0 && p.Plantation.PlantedYear <= year &&
-                    p.Plantation.InitialTrees > 0 && planted.TryAdd(p.TileId, p.Plantation), "plantation");
+                    p.Plantation.LastCareYear >= 0 && p.Plantation.LastCareYear <= 1 + Math.Floor(year) && p.Plantation.InitialTrees > 0 && planted.TryAdd(p.TileId, p.Plantation), "plantation");
             }
             foreach (int unit in IndividualTrees.RestoreWork(s.Trees, stands.Length, year)) yield return unit;
             s.Stands.CopyTo(stands, 0); month = s.Month; accumulatedSeconds = s.AccumulatedSeconds;

@@ -96,24 +96,45 @@ namespace ForesTycoon.Map
         internal IEnumerable<int> FindNetworkPathWork(int start, int end, WorkResult<(int[] Path, float Cost)> result,
             Func<int, int, float, float> edgeCost = null)
         {
-            result.Value = (Array.Empty<int>(), float.PositiveInfinity);
-            if (!IsNetworkTile(start) || !IsNetworkTile(end)) yield break;
+            if (!IsNetworkTile(start) || !IsNetworkTile(end)) {
+                result.Value = (Array.Empty<int>(), float.PositiveInfinity);
+                yield break;
+            }
             if (start == end) { result.Value = (new[] { start }, 0); yield break; }
-            var cost = new Dictionary<int, float> { [start] = 0 };
-            var previous = new Dictionary<int, int> { [start] = -1 };
+            foreach (int unit in SearchNetworkWork(start, null, end, null, result, edgeCost)) yield return unit;
+        }
+
+        // One search from all dispatch docks to the nearest admissible receiving dock.
+        internal IEnumerable<int> FindNetworkPathWork(HashSet<int> starts, HashSet<int> ends,
+            WorkResult<(int[] Path, float Cost)> result, Func<int, int, float, float> edgeCost) =>
+            SearchNetworkWork(-1, starts, -1, ends, result, edgeCost);
+
+        private IEnumerable<int> SearchNetworkWork(int start, HashSet<int> starts, int end, HashSet<int> ends,
+            WorkResult<(int[] Path, float Cost)> result, Func<int, int, float, float> edgeCost)
+        {
+            result.Value = (Array.Empty<int>(), float.PositiveInfinity);
+            if (ends?.Count == 0) yield break;
+            var cost = new Dictionary<int, float>();
+            var previous = new Dictionary<int, int>();
             // Tile id breaks equal-cost ties independently of heap implementation details.
             var open = new PriorityQueue<int, (float Cost, int Tile)>();
-            open.Enqueue(start, (0, start));
+            void Seed(int tile) {
+                cost[tile] = 0;
+                previous[tile] = -1;
+                open.Enqueue(tile, (0, tile));
+            }
+            if (starts == null) Seed(start);
+            else foreach (int tile in starts) { if (IsNetworkTile(tile)) Seed(tile); yield return 1; }
             int[] next = new int[4];
             while (open.TryDequeue(out int tile, out var priority))
             {
                 yield return 1;
                 float c = priority.Cost;
                 if (c > cost[tile]) continue;
-                if (tile == end)
+                if (ends?.Contains(tile) ?? (tile == end))
                 {
                     var path = new List<int>();
-                    for (int t = end; t >= 0; t = previous[t]) { path.Add(t); yield return 1; }
+                    for (int t = tile; t >= 0; t = previous[t]) { path.Add(t); yield return 1; }
                     var ordered = new int[path.Count];
                     for (int i = 0; i < ordered.Length; i++) { yield return 1; ordered[i] = path[path.Count - 1 - i]; }
                     result.Value = (ordered, c); yield break;

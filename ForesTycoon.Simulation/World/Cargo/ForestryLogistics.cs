@@ -10,8 +10,10 @@ namespace ForesTycoon
         // Null designates the whole stand. A thinning mark follows the tree ID through growth and regeneration.
         internal HashSet<ulong> MarkedTrees;
         internal float InitialVolume;
+        internal int Food;
+        internal long LastFedDay = -1;
     }
-    internal sealed class Sawmill
+    internal sealed partial class Sawmill
     {
         internal int TileId;
         internal int[] Footprint;
@@ -24,7 +26,6 @@ namespace ForesTycoon
         private readonly LogisticsRuleEvaluator rules = new();
         internal Action<TrafficPassage> Passage;
         internal IBehaviorPolicy Behaviors { get; set; }
-        internal GameplayProgram Gameplay { get; set; } = GameplayProgram.Default;
         internal CompiledBehaviorControllers Controllers { get; set; }
         private readonly TerrainMap terrain;
         private readonly ForestSystem forest;
@@ -33,6 +34,7 @@ namespace ForesTycoon
         internal ForestSystem Forest => forest;
         internal string Status="Jelölj ki kitermelési területet, és helyezz el egy fűrészmalmot.";
         internal ForestryLogistics(TerrainMap terrain,ForestSystem forest){
+            Gameplay = GameplayProgram.Default;
             this.terrain=terrain;this.forest=forest;
             terrain.GroundReserved = id => StackAt(id) != null;
             terrain.VegetationOccupied = forest.HasPhysicalObjects;
@@ -202,7 +204,7 @@ namespace ForesTycoon
         {
             var result = new WorkResult<bool>(); SimulationWork.Complete(PlaceMillWork(id, result)); return result.Value;
         }
-        internal IEnumerable<int> PlaceMillWork(int id, WorkResult<bool> result)
+        internal IEnumerable<int> PlaceMillWork(int id, WorkResult<bool> result, ForestIndustry kind = ForestIndustry.EstateSawmill)
         {
             result.Value = false;
             if (Gameplay.Evaluate("mill.placeAllow", Mills.Count) < .5) { Status = "A projekt szabálya nem engedélyezi a malom építését."; yield break; }
@@ -218,9 +220,9 @@ namespace ForesTycoon
                     if (Array.IndexOf(mill.Footprint, tile) >= 0) { Status = "Itt már áll egy malom."; yield break; }
                 }
             }
-            Mills.Add(new Sawmill { TileId = id, Footprint = footprint, Position = position });
+            Mills.Add(new Sawmill { Kind = kind, Recipe = recipes[(int)kind], TileId = id, Footprint = footprint, Position = position });
             terrain.SetBuildingFootprint(footprint);
-            Status = "Fűrészmalom elhelyezve. Kösd úttal a kijelölt erdő mellé, majd indíts teherautót.";
+            Status = $"{kind.Label()} elhelyezve. Kösd az úthálózathoz.";
             result.Value = true;
         }
         internal float Load(Vehicle vehicle,float requested)
@@ -236,7 +238,7 @@ namespace ForesTycoon
         {
             var truck=TruckOf(vehicle);
             if(truck!=null){
-                if (!AtDock(vehicle, DestinationDocks(truck.Destination))) {
+                if (MillAt(truck.Destination) is { AcceptsWood: false } || !AtDock(vehicle, DestinationDocks(truck.Destination))) {
                     vehicle.Load(amount); vehicle.RouteBlocked = true; return;
                 }
                 // The share of the value goes with the share of the load (the vehicle already handed this amount over).
@@ -245,15 +247,22 @@ namespace ForesTycoon
                 truck.CargoValue-=value;if(vehicle.CargoAmount<=1e-6f)truck.CargoValue=0;
                 Receive(truck.Destination,amount,value);return;
             }
-            foreach(var mill in Mills)if(mill.TileId==vehicle.SawmillTileId){mill.Received+=amount;mill.Stock+=amount;Vehicles?.ReceiveAtMill(amount);return;}
-            throw new InvalidOperationException("Missing sawmill destination.");
+            var destination = Mills.Find(mill => mill.TileId == vehicle.SawmillTileId)
+                ?? throw new InvalidOperationException("Missing sawmill destination.");
+            if (!destination.AcceptsWood) { vehicle.Load(amount); vehicle.RouteBlocked = true; return; }
+            destination.Received += amount;
+            destination.Stock += amount;
+            Vehicles?.ReceiveAtMill(amount);
         }
         internal void Update(double seconds) => SimulationWork.Complete(UpdateWork(seconds));
         internal IEnumerable<int> UpdateWork(double seconds){
             foreach(var mill in Mills){yield return 1;
-                double cut = Math.Min(mill.Stock, rules.Evaluate(Behaviors, "mill.process", "mill", (ulong)mill.TileId,
-                    new(StepSeconds: seconds, MillStock: mill.Stock, MillProcessed: mill.Processed)));
-                mill.Stock-=cut;mill.Processed+=cut;}
+                double input = mill.Stock + mill.Coal;
+                double cut = rules.Evaluate(Behaviors, "mill.process", "mill", (ulong)mill.TileId,
+                    new(StepSeconds: seconds, MillStock: input, MillProcessed: mill.Processed));
+                double previousOutput = mill.Output;
+                mill.Process(cut);
+                if (mill.Kind == ForestIndustry.PowerPlant && !mill.Recipe.Exportable && mill.Output > previousOutput) Income += Payout(mill, mill.Output - previousOutput);}
             var supply = new Dictionary<int, List<SupplyEdge>>();
             foreach (int unit in BuildSupplyIndexWork(supply)) yield return unit;
             foreach(int unit in UpdateMachinesWork(seconds, supply)) yield return unit;

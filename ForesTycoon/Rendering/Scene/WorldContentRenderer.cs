@@ -36,11 +36,19 @@ namespace ForesTycoon
         internal void DrawMills(Terrain terrain,ForestryLogistics logistics,GraphicsSettings settings)
         {
             if(logistics==null||logistics.Mills.Count==0)return;
+            bool sawmills = false;
+            foreach (var building in logistics.Mills) {
+                if (building.Kind is ForestIndustry.PaperMill or ForestIndustry.PowerPlant)
+                    ForestMachineRenderer.DrawIndustrialBuilding(building, terrain.TileWidth);
+                else sawmills = true;
+            }
+            if (!sawmills) return;
             mill??=new ImportedSceneAsset("Assets/Buildings/sawmill.glb",DioramaScale.SawmillWidth(terrain.TileWidth,terrain.TileHeight),
                 footprint:DioramaScale.SawmillFootprint(terrain.TileWidth,terrain.TileHeight), omitNodes:millStockProps);
             using var state=mill.BeginBatch();
             foreach(var building in logistics.Mills){
-                  mill.DrawStatic(building.Position,settings,state);
+                if (building.Kind is ForestIndustry.Sawmill or ForestIndustry.EstateSawmill)
+                    mill.DrawStatic(building.Position,settings,state);
             }
         }
         /// <summary>Green or red 2×2 outline under the cursor while placing a sawmill or a depot.</summary>

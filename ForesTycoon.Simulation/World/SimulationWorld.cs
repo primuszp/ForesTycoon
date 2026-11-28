@@ -351,6 +351,12 @@ namespace ForesTycoon
                 cost += RoadCosts.Repair(map.GetRoadPaving(tile), damage, Tuning);
             return cost;
         }
+        public void QueuePlaceIndustry(int tile, ForestIndustry kind) => Enqueue(new PlaceSawmillCommand(tile, kind));
+        internal void QueueIndustrySupply(int tile, IndustrySupply cargo) => Enqueue(new SupplyIndustryCommand(tile, cargo));
+        public void QueueTendPlantation(int from, int to) => Enqueue(new TendPlantationCommand(from, to));
+        void IWorldCommandTarget.ExecuteSupplyIndustry(int tile, IndustrySupply cargo) => ExecuteCommandSynchronously(new SupplyIndustryCommand(tile, cargo));
+        void IWorldCommandTarget.ExecuteTendPlantation(int from, int to) => ExecuteCommandSynchronously(new TendPlantationCommand(from, to));
+        void IWorldCommandTarget.ExecutePlaceSawmill(int tile, ForestIndustry kind) => ExecuteCommandSynchronously(new PlaceSawmillCommand(tile, kind));
         public void QueuePlaceSawmill(int tileId) => Enqueue(new PlaceSawmillCommand(tileId));
         public void QueuePlaceDepot(int tileId) => Enqueue(new PlaceDepotCommand(tileId));
         internal void QueueSendVehicle(int vehicleId, int tileId, int destination, bool truck) =>

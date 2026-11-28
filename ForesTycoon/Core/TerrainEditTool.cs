@@ -18,6 +18,7 @@ namespace ForesTycoon
         SendVehicle,
         PlaceStack,
         RemoveStack,
-        ThinForest
+        ThinForest,
+        TendPlantation
     }
 }

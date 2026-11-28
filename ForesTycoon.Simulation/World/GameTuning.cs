@@ -26,7 +26,7 @@ namespace ForesTycoon
         ForwarderModelFrontLength, ForwarderModelRearLength, ForwarderModelTrack, ForwarderModelWheelRadius,
         ProcessorModelFrontLength, ProcessorModelRearLength, ProcessorModelTrack, ProcessorModelWheelRadius,
         AudioFadeSeconds, AudioWindReference, AudioRainReference, AudioWindGain, AudioRainGain,
-        AudioSeasonGain, AudioThunderGain, AudioDeerGain,
+        AudioSeasonGain, AudioThunderGain, AudioDeerGain, SeasonalForestry,
     }
 
     /// <summary>One tunable: which rule it belongs to, how it is shown and the range the game accepts.</summary>
@@ -167,6 +167,7 @@ namespace ForesTycoon
             new(Tune.AudioSeasonGain, "audio.ambience", "Évszak hangjának szintje", "arány", 0.3, 0, 1, true),
             new(Tune.AudioThunderGain, "audio.ambience", "Mennydörgés szintje", "arány", 0.65, 0, 1, true),
             new(Tune.AudioDeerGain, "audio.ambience", "Szarvashang szintje", "arány", 0.35, 0, 1, true),
+            new(Tune.SeasonalForestry, "forest.plant", "Idényhez kötött telepítés és fakitermelés", "0/1", 0, 0, 1),
         };
 
         private static readonly Dictionary<string, TuningSpec> byId = Specs.ToDictionary(s => s.Id, StringComparer.Ordinal);
@@ -231,7 +232,7 @@ namespace ForesTycoon
                 var spec = Spec(id) ?? throw new ArgumentException($"Ismeretlen hangolási paraméter: {id}.");
                 if (!double.IsFinite(value) || value < spec.Min || value > spec.Max)
                     throw new ArgumentException($"{spec.Name} ({id}) a {spec.Min:G6}–{spec.Max:G6} tartományon kívül esik: {value:G6}.");
-                if ((spec.Unit == "db" || spec.Key is Tune.TruckTrailerLayout or Tune.ProcessorSteeringModel) && value != Math.Round(value))
+                if ((spec.Unit is "db" or "0/1" || spec.Key is Tune.TruckTrailerLayout or Tune.ProcessorSteeringModel) && value != Math.Round(value))
                     throw new ArgumentException($"{spec.Name} ({id}) csak egész szám lehet.");
                 next[(int)spec.Key] = value;
             }

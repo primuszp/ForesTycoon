@@ -35,6 +35,7 @@ namespace ForesTycoon
         public int RoadDragStartTileId => roadDragStartTileId;
         public bool IsForestryDragging => forestryDragStartTileId >= 0;
         public bool IsRoadRemoval { get; private set; }
+        public ForestIndustry Industry { get; set; } = ForestIndustry.Sawmill;
         public int ThinningPercent { get; set; } = 30;
         public ForestSpecies PlantingSpecies { get; set; } = ForestSpecies.Spruce;
         /// <summary>The tile clicked while the send tool is active (the viewport turns it into a work order).</summary>
@@ -50,7 +51,7 @@ namespace ForesTycoon
             tool == TerrainEditTool.SkidTrail || tool == TerrainEditTool.SkidTrailRemove;
 
         public static bool IsForestryTool(TerrainEditTool tool) =>
-            tool is TerrainEditTool.PlantForest or TerrainEditTool.HarvestForest or TerrainEditTool.ThinForest;
+            tool is TerrainEditTool.PlantForest or TerrainEditTool.HarvestForest or TerrainEditTool.ThinForest or TerrainEditTool.TendPlantation;
 
         public void SelectTool(TerrainEditTool tool)
         {
@@ -66,7 +67,7 @@ namespace ForesTycoon
             {
                 forestryDragStartTileId = world.HoveredTileId;
                 world.SetForestryPreview(forestryDragStartTileId, forestryDragStartTileId,
-                    ActiveTool != TerrainEditTool.PlantForest);
+                    ActiveTool is TerrainEditTool.HarvestForest or TerrainEditTool.ThinForest);
                 return;
             }
 
@@ -80,7 +81,7 @@ namespace ForesTycoon
             if (IsForestryDragging && world.HoveredTileId >= 0)
             {
                 world.SetForestryPreview(forestryDragStartTileId, world.HoveredTileId,
-                    ActiveTool != TerrainEditTool.PlantForest);
+                    ActiveTool is TerrainEditTool.HarvestForest or TerrainEditTool.ThinForest);
                 return;
             }
 
@@ -94,7 +95,7 @@ namespace ForesTycoon
         /// <returns>True when the active world-edit tool consumed the release.</returns>
         public bool EndPrimaryGesture(bool hasHoveredNode)
         {
-            if(ActiveTool==TerrainEditTool.PlaceSawmill){if(world.HoveredTileId>=0)world.QueuePlaceSawmill(world.HoveredTileId);return true;}
+            if(ActiveTool==TerrainEditTool.PlaceSawmill){if(world.HoveredTileId>=0)world.QueuePlaceIndustry(world.HoveredTileId, Industry);return true;}
             if(ActiveTool==TerrainEditTool.PlaceDepot){if(world.HoveredTileId>=0)world.QueuePlaceDepot(world.HoveredTileId);return true;}
             if(ActiveTool==TerrainEditTool.SendVehicle){if(world.HoveredTileId>=0)TargetPicked?.Invoke(world.HoveredTileId);return true;}
             if(ActiveTool is TerrainEditTool.PlaceStack or TerrainEditTool.RemoveStack){if(world.HoveredTileId>=0)world.QueueStackSite(world.HoveredTileId,ActiveTool==TerrainEditTool.RemoveStack);return true;}
@@ -138,6 +139,8 @@ namespace ForesTycoon
                         if (startTileId == endTileId) world.QueuePlantForest(endTileId, PlantingSpecies);
                         else world.QueuePlantForestArea(startTileId, endTileId, PlantingSpecies);
                     }
+                    else if (ActiveTool == TerrainEditTool.TendPlantation)
+                        world.QueueTendPlantation(startTileId, endTileId);
                     else if (ActiveTool == TerrainEditTool.ThinForest)
                         world.QueueThinForestArea(startTileId, endTileId, ThinningPercent);
                     else

@@ -99,7 +99,7 @@ public sealed class SpatialMachineAudioTests
         using var save=new MemoryStream();world.Save(save);save.Position=0;world.Load(save);
         Assert.Equal("engine.wav",world.Presentation.MachineSounds["truck.driving"].File);
         Assert.Equal(2,world.Presentation.ActorAnimations["truck.wheels"].Speed);Assert.Equal(3,world.Presentation.SpatialVoiceLimit);
-        var old=SimulationWorld.DefaultRuleProject();old.Version=9;Assert.Equal(10,SimulationWorld.NormalizeRuleProject(old).Version);
+        var old=SimulationWorld.DefaultRuleProject();old.Version=9;Assert.Equal(RuleProject.CurrentVersion,SimulationWorld.NormalizeRuleProject(old).Version);
         var invalid=world.RuleProjectDocument;invalid.Presentation.MachineSounds["truck.driving"]=new(){ReferenceDistance=100,MaxDistance=5};
         Assert.Throws<InvalidDataException>(()=>world.QueueRuleProject(invalid));
         Assert.Equal("engine.wav",world.Presentation.MachineSounds["truck.driving"].File);

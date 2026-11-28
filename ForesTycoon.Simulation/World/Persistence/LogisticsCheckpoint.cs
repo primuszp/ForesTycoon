@@ -7,8 +7,8 @@ namespace ForesTycoon
     internal sealed partial class ForestryLogistics
     {
         internal LogisticsCheckpoint Capture() => new(
-            Sites.Select(s => new HarvestCheckpoint((int[])s.Tiles.Clone(), s.InitialVolume, MarkedTrees: s.MarkedTrees?.OrderBy(id => id).ToArray())).ToArray(),
-            Mills.Select(m => new MillCheckpoint(m.TileId, (int[])m.Footprint.Clone(), new(m.Position), m.Received, m.Stock, m.Processed)).ToArray(), Status,
+            Sites.Select(s => new HarvestCheckpoint((int[])s.Tiles.Clone(), s.InitialVolume, MarkedTrees: s.MarkedTrees?.OrderBy(id => id).ToArray(), Food: s.Food, LastFedDay: s.LastFedDay)).ToArray(),
+            Mills.Select(m => new MillCheckpoint(m.TileId, (int[])m.Footprint.Clone(), new(m.Position), m.Received, m.Stock, m.Processed, m.Kind, m.Labour, m.Kaolin, m.Chemicals, m.Coal, m.Progress, m.Output, m.Shipped)).ToArray(), Status,
             Machines.Select(m => new ForestMachineCheckpoint(m.Id, m.Kind, m.Site == null ? -1 : Sites.IndexOf(m.Site), (int[])m.Path.Clone(), m.PathPosition,
                 m.PreviousPathPosition, m.State, m.Goal, m.Cargo, m.WorkTime, m.Home == null ? -1 : Depots.IndexOf(m.Home), m.HomeRequested,
                 m.Source?.Id ?? -1, m.Target?.Id ?? -1, m.Destination, m.CargoValue, m.FuelUsed, m.UnitPrice, Capture(m.Upkeep), m.HasWork, m.LogTransferVolume, m.LogTransferValue, m.LogCycleDuration, m.LogGripPhase, m.LogReleasePhase, m.SteeringDriver?.Capture(), m.ProcessorStem, m.WorkDeparture)).ToArray(), nextMachineId,
@@ -49,7 +49,9 @@ namespace ForesTycoon
                         CheckpointGuard.Require(id > 0 && id < (ulong)forest.IndividualTrees.StateSize && marks.Add(id), "marked tree identity");
                     }
                 }
-                sites.Add(new HarvestSite { Tiles = (int[])site.Tiles.Clone(), InitialVolume = site.InitialVolume, MarkedTrees = marks });
+                CheckpointGuard.Require(site.Food is >= 0 and <= 1000000 && site.LastFedDay >= -1 &&
+                    site.LastFedDay <= new ForestWorkCalendar(forest.ForestYear).Day, "harvest camp supply");
+                sites.Add(new HarvestSite { Food = site.Food, LastFedDay = site.LastFedDay, Tiles = (int[])site.Tiles.Clone(), InitialVolume = site.InitialVolume, MarkedTrees = marks });
                 // Older saves kept felled wood as piles and a landing stock: they become stacks.
                 foreach (var pile in site.Piles ?? Array.Empty<PileCheckpoint>())
                     { yield return 1; if (pile != null && pile.Volume > 0 && !stackTiles.Contains(pile.Tile))
@@ -66,10 +68,15 @@ namespace ForesTycoon
                 foreach (int id in m.Footprint) { yield return 1; CheckpointGuard.Require(terrain.IsValidTileId(id) && terrain.IsBuildingTile(id) &&
                     footprints.Add(id) && !used.Contains(id), "sawmill tile"); }
                 m.Position.Validate(); CheckpointGuard.NonNegative(m.Received, "mill received");
+                CheckpointGuard.Require(Enum.IsDefined(m.Kind) && m.Labour is >= 0 and <= 1000000 && m.Kaolin is >= 0 and <= 1000000 &&
+                    m.Chemicals is >= 0 and <= 1000000 && m.Coal is >= 0 and <= 1000000 && m.Shipped >= 0 && m.Shipped <= (m.Output ?? m.Processed) && m.Progress >= 0 &&
+                    m.Progress < 1, "industry inventory");
+                CheckpointGuard.NonNegative(m.Output ?? m.Processed, "industry output");
                 CheckpointGuard.NonNegative(m.Stock, "mill stock"); CheckpointGuard.NonNegative(m.Processed, "mill processed");
                 CheckpointGuard.Require(Math.Abs(m.Received - m.Stock - m.Processed) <= Math.Max(1, m.Received) * 1e-5, "mill mass balance");
                 mills.Add(new Sawmill { TileId = m.TileId, Footprint = (int[])m.Footprint.Clone(), Position = m.Position.Vector,
-                    Received = m.Received, Stock = m.Stock, Processed = m.Processed });
+                    Received = m.Received, Stock = m.Stock, Processed = m.Processed, Kind = m.Kind, Recipe = recipes[(int)m.Kind], Labour = m.Labour,
+                    Kaolin = m.Kaolin, Chemicals = m.Chemicals, Coal = m.Coal, Progress = m.Progress, Output = m.Output ?? m.Processed, Shipped = m.Shipped });
             }
             var depots = new List<Depot>();
             foreach (var d in s.Depots ?? Array.Empty<DepotCheckpoint>())

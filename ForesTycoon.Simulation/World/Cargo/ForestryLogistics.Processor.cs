@@ -4,7 +4,7 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon;
 
-internal readonly record struct ProcessorStem(ulong Id, float X, float Y, float Z, ForestSpecies Species)
+internal readonly record struct ProcessorStem(ulong Id, float X, float Y, float Z, ForestSpecies Species, bool Standing = false)
 {
     internal Vector3 Point => new(X, Y, Z);
     internal PlanPoint Metres => new(X / WorldScale.MetresToWorld, Y / WorldScale.MetresToWorld);
@@ -22,9 +22,9 @@ partial class ForestryLogistics
         terrain.TryGetTileCenter(machine.Tile, out var centre);
         var origin = machine.Kinematics?.Units[0].Axle ?? new PlanPoint(centre.X / WorldScale.MetresToWorld, centre.Y / WorldScale.MetresToWorld);
         double best = double.PositiveInfinity;
-        bool Consider(ulong id, Vector3 point, ForestSpecies species)
+        bool Consider(ulong id, Vector3 point, ForestSpecies species, bool standing = false)
         {
-            var target = new ProcessorStem(id, point.X, point.Y, point.Z, species);
+            var target = new ProcessorStem(id, point.X, point.Y, point.Z, species, standing);
             if (machine.ProcessorStem?.Id == id) { result.Value = target; return true; }
             var delta = new PlanPoint(point.X / WorldScale.MetresToWorld, point.Y / WorldScale.MetresToWorld) - origin;
             double distance = delta.Dot(delta);
@@ -42,14 +42,31 @@ partial class ForestryLogistics
             if (Consider(log.Tree.Id, butt, log.Tree.Species)) yield break;
         }
         if (patch.UnattributedTimber > 0) Consider(0, centre, ForestSpecies.None);
-        if (result.Value.HasValue) yield break;
+        if (result.Value.HasValue || Tuning[Tune.SeasonalForestry] >= .5 && !CampOpen(site)) yield break;
         for (int i = 0; i < patch.Count; i++) {
             yield return 1;
             var tree = patch.Trees[i];
             if (site.MarkedTrees != null && !site.MarkedTrees.Contains(tree.Id) || !forest.CanFell(tree)) continue;
             var butt = terrain.GroundLogButt(tile, tree.Settle(forest.ForestYear), out _, out _);
-            if (Consider(tree.Id, butt, tree.Species)) yield break;
+            if (Consider(tree.Id, butt, tree.Species, standing: true)) yield break;
         }
+    }
+
+    internal bool CampOpen(HarvestSite site)
+    {
+        var calendar = new ForestWorkCalendar(forest.ForestYear);
+        bool fed = site.LastFedDay == calendar.Day || site.Food >= (int)Gameplay.Evaluate("forest.campRation");
+        return calendar.Allows(Gameplay, "forest.fellSeason") &&
+            Gameplay.Evaluate("forest.campShift", calendar.EvenShift ? 1 : 0, fed ? 1 : 0) >= .5;
+    }
+
+    private void ConsumeCampRation(HarvestSite site)
+    {
+        long day = new ForestWorkCalendar(forest.ForestYear).Day;
+        int ration = (int)Gameplay.Evaluate("forest.campRation");
+        if (site.LastFedDay == day || site.Food < ration) return;
+        site.Food -= ration;
+        site.LastFedDay = day;
     }
 
     private bool ReachProcessorStem(ForestMachine machine, ProcessorStem target, double dt)

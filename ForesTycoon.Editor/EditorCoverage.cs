@@ -25,7 +25,7 @@ internal static class EditorCoverage
             ["InitialState"] = "Jelenet… · rögzített nyitójelenet", ["SoilTypes"] = "Talajtípusok", ["SoilPaint"] = "Térkép · Talaj réteg",
             ["ElevationZones"] = "Térkép · Magassági övek réteg", ["ProfileScale"] = "Talajtípusok · Rétegrend (nagyítás)", ["Biomes"] = "Biomok", ["GroundMaterials"] = "Biomok · Felszínanyagok", ["HeightPaint"] = "Térkép · Domborzat és Víz réteg",
             ["ForestPaint"] = "Térkép · Erdő réteg", ["ForestFelling"] = "Térkép · Erdő réteg · Fakivágás", ["Springs"] = "Térkép · Víz réteg (forrás)", ["Species"] = "Fafajok",
-            ["Roads"] = "Térkép · Utak és épületek", ["Sawmills"] = "Térkép · Utak és épületek", ["Depots"] = "Térkép · Utak és épületek",
+            ["Roads"] = "Térkép · Utak és épületek", ["IndustryKinds"] = "Térkép · Utak és épületek", ["Sawmills"] = "Térkép · Utak és épületek", ["Depots"] = "Térkép · Utak és épületek",
             ["Missions"] = "Küldetések" },
         [typeof(ElevationZoneDefinition)] = new Dictionary<string, string> {
             ["Id"] = "Magassági övek (létrehozáskor)", ["Name"] = "Magassági övek", ["Color"] = "Magassági övek", ["MaxLevel"] = "Magassági övek" },
