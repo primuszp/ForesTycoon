@@ -33,7 +33,7 @@ internal static partial class SimulationLoader
         scenario.InitialState = SnapshotPrefix + Convert.ToBase64String(packed.ToArray());
         // Paint and construction are already represented by the captured state, not startup operations to repeat.
         scenario.SoilPaint.Clear(); scenario.HeightPaint.Clear(); scenario.ForestPaint.Clear(); scenario.ForestFelling.Clear();
-        scenario.Roads.Clear(); scenario.Sawmills.Clear(); scenario.IndustryKinds.Clear(); scenario.Depots.Clear();
+        scenario.Compartments.Clear(); scenario.Roads.Clear(); scenario.Sawmills.Clear(); scenario.IndustryKinds.Clear(); scenario.Depots.Clear();
         var soilTypes = SimulationWorld.EditableSoils(world.Soils.Definition.Catalog);
         foreach (var soil in soilTypes) {
             var authored = scenario.SoilTypes.Find(s => s.Id == soil.Id);

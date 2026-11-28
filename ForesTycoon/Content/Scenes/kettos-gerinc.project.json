@@ -292,6 +292,74 @@
     "version": 3,
     "graphs": [
       {
+        "id": "default.gameplay.forest.fenceUnitCost",
+        "name": "Vadkerítés építési egységára",
+        "hook": "forest.fenceUnitCost",
+        "kind": "gameplay",
+        "output": "n0",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "2",
+            "operation": "Constant",
+            "value": 2,
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.fenceWear",
+        "name": "Vadkerítés éves állapotvesztése",
+        "hook": "forest.fenceWear",
+        "kind": "gameplay",
+        "output": "n0",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "0.2",
+            "operation": "Constant",
+            "value": 0.2,
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.fenceRepairCost",
+        "name": "Vadkerítés javítási egységára",
+        "hook": "forest.fenceRepairCost",
+        "kind": "gameplay",
+        "output": "n0",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "1.0",
+            "operation": "Constant",
+            "value": 1.0,
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.fenceProtection",
+        "name": "Vadkerítés visszatartó hatása",
+        "hook": "forest.fenceProtection",
+        "kind": "gameplay",
+        "output": "n0",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "1",
+            "operation": "Constant",
+            "value": 1,
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
         "id": "default.gameplay.wildlife.timeScale",
         "name": "Állatok szimulációs időszorzója",
         "hook": "wildlife.timeScale",
@@ -37191,6 +37259,27 @@
       ]
     },
     {
+      "id": "forest.browsing",
+      "template": "forest.browsing",
+      "name": "Vadkár · vezérhajtás rágása",
+      "description": "A helyi gímszarvaslétszám és a legelésből fennmaradó táplálékfogyás alapján rövidül az elérhető vezérhajtás. Az egyedenkénti összes veszteség méterben követhető.",
+      "scope": "tree",
+      "schedule": "month",
+      "condition": "(height < 2) * (height > 0.15) * (max(tile.forageDepletion; tile.deerCount) > 0)",
+      "effects": [
+        {
+          "target": "browsedHeight",
+          "mode": "add",
+          "formula": "min(height - 0.15; 0.6 * min(1; max(tile.forageDepletion; 0.35 * tile.deerCount)) * deltaYears)"
+        },
+        {
+          "target": "height",
+          "mode": "add",
+          "formula": "-(min(height - 0.15; 0.6 * min(1; max(tile.forageDepletion; 0.35 * tile.deerCount)) * deltaYears))"
+        }
+      ]
+    },
+    {
       "id": "forest.health",
       "name": "Fák egészsége",
       "description": "Az egészség a termőhely és az elérhető erőforrások adta célhoz közelít. A kapcsolatok, a görbék és a közelítés sebessége szerkeszthető.",
@@ -37461,6 +37550,43 @@
                     "value": 1,
                     "valueField": "maximumAge",
                     "valueCurve": null
+                  }
+                ]
+              },
+              {
+                "name": "Sűrű telepítés önritkulása a faj fejlődésével",
+                "enabled": true,
+                "decrease": false,
+                "amount": 1,
+                "amountField": "",
+                "amountScale": 1,
+                "factors": [],
+                "conditions": [
+                  {
+                    "field": "plantingRank",
+                    "comparison": "greater",
+                    "value": 1,
+                    "valueField": "",
+                    "valueCurve": {
+                      "source": "relativeAge",
+                      "shape": "points",
+                      "inputLow": 0,
+                      "inputHigh": 3,
+                      "outputLow": 0,
+                      "outputHigh": 1,
+                      "breakpoints": [
+                        0,
+                        1,
+                        0.25,
+                        1,
+                        0.75,
+                        0.65,
+                        1.5,
+                        0.35,
+                        3,
+                        0.2
+                      ]
+                    }
                   }
                 ]
               }

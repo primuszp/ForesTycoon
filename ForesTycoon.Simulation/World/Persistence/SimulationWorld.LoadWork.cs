@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using ForesTycoon.RuleCompiler;
 
 namespace ForesTycoon;
 
@@ -14,7 +13,10 @@ partial class SimulationWorld
     // After the worker transfers ownership, graphics preparation and retirement belong to the host thread.
     private SimulationWorld loadCandidate;
 
-    internal Task<TerrainMap> RequestLoad(string path, SaveRuntimePolicy runtime = SaveRuntimePolicy.RequireCurrent)
+    internal Task<TerrainMap> RequestLoad(string path, SaveRuntimePolicy runtime = SaveRuntimePolicy.RequireCurrent) =>
+        BeginLoad(path, runtime).Completion;
+
+    internal WorldReplacement BeginLoad(string path, SaveRuntimePolicy runtime = SaveRuntimePolicy.RequireCurrent)
     {
         EnsureAvailable(allowFaulted: true);
         return RequestReplacement(LoadFileWork(Path.GetFullPath(path), runtime));
@@ -31,7 +33,7 @@ partial class SimulationWorld
             using (var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
                 save = WorldSaveSerializer.Read(input);
             bool migrate = runtime == SaveRuntimePolicy.Handoff || runtime == SaveRuntimePolicy.MigrateForeign && save.Checkpoint?.Algorithms is { } reference
-                && reference.Revision != AlgorithmBuild.CurrentRevision;
+                && reference.Revision != AlgorithmRuntimeManifest.CurrentRevision;
             return RestoreCandidate(save, migrate, cancellation.Token);
         });
         try {
@@ -53,7 +55,7 @@ partial class SimulationWorld
         ForestSpeciesBook.RestoreContext(candidate.worldSpecies);
         GenerationStage = "A mentett birtok megjelenítésének előkészítése";
         if (HasPresentation)
-            foreach (int unit in candidate.PreparePresentationWork()) yield return unit;
+            foreach (int unit in candidate.SceneResources.PrepareWork()) yield return unit;
         // Reuse the command and publication boundary of a generated map.
         foreach (var command in generationInputs) candidate.Enqueue(command);
         generationInputs.Clear();

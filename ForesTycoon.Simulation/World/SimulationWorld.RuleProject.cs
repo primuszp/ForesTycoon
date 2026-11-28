@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using ForesTycoon.RuleCompiler;
 using ForesTycoon.Rules;
 
 namespace ForesTycoon;
@@ -43,7 +42,7 @@ partial class SimulationWorld
     internal static RuleProject DefaultRuleProject()
     {
         var project = RuleProject.CreateDefault();
-        project.Algorithms = AlgorithmBuild.CurrentReference;
+        project.Algorithms = AlgorithmRuntimeManifest.CurrentReference;
         return project;
     }
     internal static void ValidateRuleProject(RuleProject project)
@@ -125,7 +124,7 @@ partial class SimulationWorld
         ruleProjectWorld = next.Document.World ?? ruleProjectWorld;
         if (next.Document.World != null) worldSpeciesDefinitions = next.Document.World.Species?.ToArray();
         // Biomes and ground materials may have changed: the terrain recolours (the scene geometry is unchanged).
-        InvalidatePresentationGround();
+        SceneResources?.InvalidateGround();
         // Species numbers are world content the rules read; a project change installs them for the whole process.
         var previousSpecies = ForestSpeciesBook.CaptureContext();
         ForestSpeciesBook.Apply(SpeciesEdits(ruleProjectWorld ?? (worldSpeciesDefinitions == null ? null : new WorldScenario { Species = worldSpeciesDefinitions.ToList() })));
@@ -133,7 +132,7 @@ partial class SimulationWorld
         refresh |= !ReferenceEquals(previousSpecies, ForestSpeciesBook.CaptureContext());
         // Springs are part of the hydrology the rules run: a project change moves, adds or stops them at once.
         Environment.Springs = ruleProjectWorld?.Springs;
-        algorithmGraphs = next.Document.Algorithms ?? AlgorithmBuild.CurrentReference;
+        algorithmGraphs = next.Document.Algorithms ?? AlgorithmRuntimeManifest.CurrentReference;
         BindBehaviors(); ApplyTuning(next.Tuning);
         if (refresh) { pendingForestRateRefresh = true; Environment.InvalidateVegetation(); }
         LastRuleSample = "Szabályprojekt alkalmazva; a következő események ezt futtatják.";
@@ -163,7 +162,7 @@ partial class SimulationWorld
     }
     private static void RequireAlgorithmRuntime(AlgorithmGraphReference reference)
     {
-        if (reference != null && reference.Revision != AlgorithmBuild.CurrentRevision)
+        if (reference != null && reference.Revision != AlgorithmRuntimeManifest.CurrentRevision)
             throw new InvalidDataException("Az algoritmusgráf revíziója másik futtatót igényel; a projektkapcsolat előbb lefordítja és elindítja azt.");
     }
 }

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Diagnostics;
 using System.Linq;
 using OpenTK.Mathematics;
 
@@ -16,12 +15,12 @@ namespace ForesTycoon
         /// <summary>The ground model, independent of its presentation.</summary>
         private TerrainMap map;
         private WildlifeSystem wildlife = new WildlifeSystem();
-        internal ForestryLogistics Logistics { get; private set; }
+        private ForestTransport transport;
+        internal ForestryLogistics Logistics => transport?.Logistics;
         private WorldCommandQueue commands = new WorldCommandQueue();
         private WorldSystemCollection systems = new WorldSystemCollection();
-        private BackgroundJobScheduler backgroundJobs = new BackgroundJobScheduler();
         private List<WorldCommandRecord> commandJournal = new List<WorldCommandRecord>();
-        private VehicleSystem vehicles;
+        private VehicleSystem vehicles => transport.Vehicles;
         private WorldEffectSystem effects;
         private Ecosystem ecosystem;
         // Immutable species snapshot used by this world's update and presentation.
@@ -29,7 +28,7 @@ namespace ForesTycoon
         private ForesTycoon.Rules.SpeciesDefinition[] worldSpeciesDefinitions;
         internal T WithSpecies<T>(Func<T> action) => ForestSpeciesBook.WithContext(worldSpecies, action);
         private ForestSystem forest => ecosystem.Forest;
-        private TimberCargoSystem timberCargo;
+        private TimberCargoSystem timberCargo => transport.Cargo;
         private ulong worldTick;
         internal EnvironmentSystem Environment => ecosystem.Environment;
         internal SoilLandscape Soils => ecosystem.Soils;
@@ -47,7 +46,7 @@ namespace ForesTycoon
         internal const double VehicleTimeScale = 4;
         private ForestryAreaSummary lastForestryArea;
         internal TerrainMap Map => map;
-        internal virtual bool HasPresentation => false;
+        internal bool HasPresentation => SceneResources?.Attached == true;
         private bool disposed, faulted;
         internal bool IsFaulted => faulted;
 
@@ -90,11 +89,10 @@ namespace ForesTycoon
             {
                 ecosystem = preparedEcosystem ?? ForestSpeciesBook.WithContext(worldSpecies,
                     () => new Ecosystem(map, forestYearSeconds, soilModel, climate, initialResponses ?? behaviorPolicy.Responses));
-                timberCargo = systems.Add(new TimberCargoSystem());
-                vehicles = systems.Add(new VehicleSystem(timberCargo) { TimeScale = VehicleTimeScale });
-                BindVehicleRoutes();
+                transport = new ForestTransport(map, forest, systems);
                 effects = systems.Add(new WorldEffectSystem());
-                InitializeLogistics();
+                BindRoadRules();
+                ApplyTuning(Tuning);
                 if (!deferRules) WithSpecies(() => { InitializeRuleProject(); return 0; });
             }
             catch { Dispose(); throw; }
@@ -103,7 +101,7 @@ namespace ForesTycoon
         private void BindWorldQueries()
         {
             map.LandscapeClass = id => Landscape(ruleProjectWorld ?? BuiltinZones, map, id);
-            BindPresentationQueries();
+            SceneResources?.BindQueries();
         }
 
         public Tile HoveredTile => map.HoveredTile;
@@ -168,155 +166,6 @@ namespace ForesTycoon
         public ForestPattern InitialForestPattern => map.Settings.ForestPattern;
         public ulong SimulationTick => worldTick;
         internal ulong LastLoadReplayedTicks { get; private set; }
-        internal bool ProfileUpdates { get; set; }
-        internal Dictionary<string, double> EcologyWorkProfile { get => ecosystem.WorkProfile; set => ecosystem.WorkProfile = value; }
-        internal WorldUpdateProfile LastUpdateProfile { get; private set; }
-        /// <summary>With <see cref="ProfileUpdates"/>: what the rule step of the last update cost (null when none ran).</summary>
-        internal double? LastRuleStepMilliseconds { get; private set; }
-
-        // Synchronous simulation adapter for headless replay/tests. Interactive hosts use ContinueUpdate.
-        public void Update(double fixedDeltaSeconds)
-        {
-            SimulationWork.RequireSynchronousContext(); EnsureAvailable();
-            if (generationWork != null || commands.WorkPending || RuleExportPending)
-                throw new InvalidOperationException("Finish foreground work before using synchronous Update; interactive hosts must use ContinueUpdate.");
-            using var context = ForestSpeciesBook.EnterContext(worldSpecies);
-            while (!ContinueUpdate(fixedDeltaSeconds, 256)) { }
-        }
-
-        private IEnumerator<int> updateWork;
-        private EnvironmentSample tickStartEnvironment;
-        private bool tickStartDeer;
-        internal EnvironmentSample PresentationEnvironment => UpdatePending ? tickStartEnvironment : EnvironmentSample.From(Environment);
-        internal bool PresentationDeer => UpdatePending ? tickStartDeer : wildlife.Animals.Exists(a => a is WildlifeSystem.Deer && !a.Removed);
-        private double updateDelta;
-        private enum TickPhase { Dynamics, Ecology, Logistics, Rules, Wildlife, Systems, Count }
-        private TickPhase workPhase;
-        private bool pendingForestRateRefresh;
-        private readonly double[] workCpu = new double[(int)TickPhase.Count];
-        private static readonly string[] WorkPhaseNames = Array.ConvertAll(Enum.GetNames<TickPhase>(), name => name.ToLowerInvariant());
-        internal string ActiveWorkProcess => WorkPhaseNames[(int)workPhase];
-        internal bool UpdatePending => updateWork != null;
-        private readonly Queue<Action> tickBoundaryActions = new();
-        internal int LastUpdateWorkUnits { get; private set; }
-
-        /// <summary>Runs at most budget deterministic work units. The logical tick commits only on completion.</summary>
-        internal bool ContinueUpdate(double fixedDeltaSeconds, int budget = 64)
-        {
-            using var context = ForestSpeciesBook.EnterContext(worldSpecies);
-            return ContinueUpdateCore(fixedDeltaSeconds, budget);
-        }
-
-        private bool ContinueUpdateCore(double fixedDeltaSeconds, int budget)
-        {
-            EnsureAvailable(); VerifyPresentationAccess();
-            if (!double.IsFinite(fixedDeltaSeconds) || fixedDeltaSeconds < 0 || budget <= 0)
-                throw new ArgumentOutOfRangeException(nameof(fixedDeltaSeconds));
-            if (updateWork != null && fixedDeltaSeconds != updateDelta)
-                throw new InvalidOperationException("A pending tick must retain its time step.");
-            if (generationWork != null || commands.WorkPending || RuleExportPending) return false;
-            updateDelta = fixedDeltaSeconds;
-            if (updateWork == null) {
-                forest.BeginHarvestPresentation();
-                tickStartEnvironment = PresentationEnvironment;
-                tickStartDeer = PresentationDeer;
-                Array.Clear(workCpu);
-                workPhase = TickPhase.Dynamics;
-                updateWork = UpdateWork(fixedDeltaSeconds).GetEnumerator();
-            }
-            LastUpdateWorkUnits = 0;
-            TickPhase measuredPhase = workPhase;
-            long phaseStarted = ProfileUpdates ? Stopwatch.GetTimestamp() : 0;
-            try {
-                while (LastUpdateWorkUnits < budget) {
-                    bool more = SimulationWork.MoveNext(updateWork, budget - LastUpdateWorkUnits);
-                    if (ProfileUpdates && measuredPhase != workPhase) {
-                        workCpu[(int)measuredPhase] += Stopwatch.GetElapsedTime(phaseStarted).TotalMilliseconds;
-                        measuredPhase = workPhase; phaseStarted = Stopwatch.GetTimestamp();
-                    }
-                    if (!more) {
-                        updateWork.Dispose(); updateWork = null;
-                        if (ProfileUpdates) {
-                            workCpu[(int)measuredPhase] += Stopwatch.GetElapsedTime(phaseStarted).TotalMilliseconds;
-                            double rulesMs = workCpu[(int)TickPhase.Rules];
-                            LastUpdateProfile = new(workCpu[(int)TickPhase.Dynamics] + workCpu[(int)TickPhase.Ecology],
-                                workCpu[(int)TickPhase.Logistics] + rulesMs, workCpu[(int)TickPhase.Wildlife], workCpu[(int)TickPhase.Systems]);
-                            LastRuleStepMilliseconds = rulesMs > 0 ? rulesMs : null;
-                        }
-                        PublishBoundaryActions();
-                        return true;
-                    }
-                    LastUpdateWorkUnits += Math.Max(1, updateWork.Current);
-                }
-                if (ProfileUpdates) workCpu[(int)measuredPhase] += Stopwatch.GetElapsedTime(phaseStarted).TotalMilliseconds;
-                return false;
-            }
-            catch when (updateWork != null) { updateWork.Dispose(); updateWork = null; faulted = true; throw; }
-        }
-
-        /// <summary>Requests a snapshot/operation at a complete tick, without draining unfinished work.</summary>
-        internal void AtTickBoundary(Action action)
-        {
-            ArgumentNullException.ThrowIfNull(action);
-            if (BoundaryPending) tickBoundaryActions.Enqueue(action); else action();
-        }
-
-        private IEnumerable<int> UpdateWork(double fixedDeltaSeconds)
-        {
-            LastRuleStepMilliseconds = null;
-            if (pendingForestRateRefresh) {
-                foreach (int unit in forest.RefreshEnvironmentRatesWork()) yield return unit;
-                pendingForestRateRefresh = false;
-            }
-            foreach (int unit in dynamics.StepWork(fixedDeltaSeconds, forest.ForestYear * ecosystem.ForestYearSeconds)) yield return unit;
-            workPhase = TickPhase.Ecology;
-            foreach (int unit in ecosystem.UpdateWork(fixedDeltaSeconds)) yield return unit;
-            workPhase = TickPhase.Logistics;
-            // Both fleets use the same sampled clock for this logical tick, including dynamic formula hooks.
-            vehicles.TimeScale = Tuning[Tune.VehicleTimeScale];
-            vehicles.Spec = Tuning.SampleTruck();
-            foreach (int unit in Logistics.UpdateWork(fixedDeltaSeconds * vehicles.TimeScale)) yield return unit;
-            workPhase = TickPhase.Rules;
-            // Machinery moves in logistics. Its passages affect the road before the timed rules read it.
-            foreach (int unit in TrafficWork()) yield return unit;
-            foreach (int unit in Environment.RefreshVegetationWork()) yield return unit;
-            foreach (int unit in WeatherRoadsWork(fixedDeltaSeconds)) yield return unit;
-            workPhase = TickPhase.Wildlife;
-            double wildlifeTimeScale = behaviorPolicy.Gameplay.Evaluate("wildlife.timeScale", forest.ForestYear, wildlife.Animals.Count);
-            foreach (int unit in wildlife.UpdateWork(fixedDeltaSeconds * wildlifeTimeScale, map, forest, Environment)) yield return unit;
-            workPhase = TickPhase.Systems;
-            foreach (int unit in systems.UpdateWork(fixedDeltaSeconds)) yield return unit;
-            // VehicleSystem moves trucks here. Drain their passages before publishing the completed tick.
-            foreach (int unit in TrafficWork()) yield return unit;
-            foreach (int unit in PublishPresentationWork()) yield return unit;
-            forest.EndHarvestPresentation();
-            worldTick++;
-        }
-
-        private IEnumerable<int> PublishPresentationWork()
-        {
-            foreach (int unit in Logistics.PrepareInventoryWork()) yield return unit;
-            System.Collections.Generic.List<ActorSoundSample> machineSounds = null;
-            var motion = new System.Collections.Generic.List<(RigPresentation Target, RigPresentationSample Sample)>();
-            var workAnimations = new System.Collections.Generic.List<(WorkAnimationPresentation Target, WorkAnimationSample Sample)>();
-            foreach (var v in vehicles.Vehicles) {
-                if (ActorPresentationEvents.Sample(v, map) is { } sound) (machineSounds ??= new()).Add(sound);
-                if (v.Kinematics != null) motion.Add((v.Presentation, new(v.Kinematics.CapturePresentation(), v.CurrentSpeed > .0001 && !v.RouteBlocked && !v.Broken)));
-                yield return 1;
-            }
-            foreach (var m in Logistics.Machines) {
-                if (ActorPresentationEvents.Sample(m, map) is { } sound) (machineSounds ??= new()).Add(sound);
-                workAnimations.Add((m.WorkPresentation, WorkAnimationSample.Capture(m, Logistics)));
-                if (m.Kinematics != null) motion.Add((m.Presentation, new(m.Kinematics.CapturePresentation(), (m.State == ForestMachineState.Driving || m.ApproachingStem) && !m.Upkeep.Broken)));
-                yield return 1;
-            }
-            // The entire set is committed without a yield, before the host advances its logical tick.
-            Logistics.CommitInventory();
-            foreach (var item in motion) item.Target.Publish(item.Sample);
-            foreach (var item in workAnimations) item.Target.Publish(item.Sample);
-            MachineSoundSnapshot = machineSounds ?? (System.Collections.Generic.IReadOnlyList<ActorSoundSample>)System.Array.Empty<ActorSoundSample>();
-        }
-
         public int ExecutePendingCommands()
         {
             SimulationWork.RequireSynchronousContext();
@@ -504,7 +353,7 @@ namespace ForesTycoon
             using var candidate = CreateCandidate(CreateMap(settings, EcologyTime.DefaultGameSecondsPerYear), EcologyTime.DefaultGameSecondsPerYear,
                 soils ?? SoilLandscapeDefinition.Default, ClimateDefinition.Default, initialResponses: responseRules, scene: scene);
             candidate.ApplyTuning(Tuning);
-            if (HasPresentation) candidate.AttachPresentation();
+            if (HasPresentation) candidate.SceneResources.Attach();
             Adopt(candidate);
             LastRuleSample = "Még nem történt közúti áthaladás.";
             LastLoadReplayedTicks = 0;
@@ -536,7 +385,7 @@ namespace ForesTycoon
             VerifyPresentationAccess();
             var save = WorldSaveSerializer.Read(source);
             using var candidate = RestoreCandidate(save, allowAlgorithmMigration, default);
-            if (HasPresentation) candidate.AttachPresentation();
+            if (HasPresentation) candidate.SceneResources.Attach();
             AdoptRestored(candidate, preserveBoundaryActions: false);
         }
 
@@ -556,7 +405,7 @@ namespace ForesTycoon
                     candidate.RestoreCheckpoint(save.ReplayCheckpoint, cancellation);
                     candidate.ReplayTail(save, cancellation);
                 }
-                if (migrate) candidate.algorithmGraphs = ForesTycoon.RuleCompiler.AlgorithmBuild.CurrentReference;
+                if (migrate) candidate.algorithmGraphs = AlgorithmRuntimeManifest.CurrentReference;
                 foreach (var record in save.Commands) candidate.commandJournal.Add(save.ReplayCommand(record));
                 candidate.LastLoadReplayedTicks = candidate.worldTick - (save.Checkpoint?.Tick ?? 0);
                 return candidate;
@@ -581,23 +430,19 @@ namespace ForesTycoon
                 GenerationError = null;
                 tickBoundaryActions.Clear();
                 CancelQueuedGenerationRequests();
-                activeGenerationRequest?.TrySetResult(null);
+                activeGenerationRequest?.Complete(null);
             }
             (map, candidate.map) = (candidate.map, map);
-            SwapPresentation(candidate);
+            SceneResources?.ExchangeResources(candidate.SceneResources);
             (ecosystem, candidate.ecosystem) = (candidate.ecosystem, ecosystem);
             (wildlife, candidate.wildlife) = (candidate.wildlife, wildlife);
-            (Logistics, candidate.Logistics) = (candidate.Logistics, Logistics);
-            (vehicles, candidate.vehicles) = (candidate.vehicles, vehicles);
+            (transport, candidate.transport) = (candidate.transport, transport);
             (effects, candidate.effects) = (candidate.effects, effects);
-            (timberCargo, candidate.timberCargo) = (candidate.timberCargo, timberCargo);
             (systems, candidate.systems) = (candidate.systems, systems);
-            (backgroundJobs, candidate.backgroundJobs) = (candidate.backgroundJobs, backgroundJobs);
             (commands, candidate.commands) = (candidate.commands, commands);
             (commandJournal, candidate.commandJournal) = (candidate.commandJournal, commandJournal);
             (trafficPassages, candidate.trafficPassages) = (candidate.trafficPassages, trafficPassages);
             (activePassage, candidate.activePassage) = (candidate.activePassage, activePassage);
-            BindVehicleRoutes();
             BindWorldQueries();
             ruleProjectName = candidate.ruleProjectName; ruleProjectWorld = candidate.ruleProjectWorld;
             SceneProblems.Clear(); SceneProblems.AddRange(candidate.SceneProblems);
@@ -640,25 +485,6 @@ namespace ForesTycoon
             }
         }
 
-        private void BindVehicleRoutes()
-        {
-            // Bind to this world again after adopting a candidate whose map has been swapped out.
-            vehicles.RoadRouteFactory = route => VehicleRoadRoute.Create(map, route);
-            vehicles.RoadRouteWorkFactory = (route, result) => VehicleRoadRoute.CreateWork(map, route, result);
-        }
-
-        private void InitializeLogistics()
-        {
-            Logistics=new ForestryLogistics(map,forest);
-            vehicles.SourceLoader = Logistics.Load;
-            vehicles.DestinationReceiver = Logistics.Deliver;
-            vehicles.RouteValidator = Logistics.RouteConnected;
-            Logistics.Vehicles = vehicles;
-            // A skid trail is bare, rutted ground: trucks crawl and pitch on it, the deeper the ruts the worse.
-            BindRoadRules();
-            ApplyTuning(Tuning);
-        }
-
         public void Dispose()
         {
             if (disposed) return;
@@ -673,12 +499,12 @@ namespace ForesTycoon
             updateWork?.Dispose(); updateWork = null; tickBoundaryActions.Clear();
             DisposeGenerationWork(); commands.Clear();
             CancelQueuedGenerationRequests();
-            activeGenerationRequest?.TrySetResult(null);
-            backgroundJobs.Dispose();
-            if (forest != null) foreach (int unit in forest.FinishBackgroundWork()) yield return unit;
+            activeGenerationRequest?.Complete(null);
+            if (ecosystem?.Forest != null) foreach (int unit in forest.FinishBackgroundWork()) yield return unit;
             if (ecosystem != null) foreach (int unit in Environment.FinishQueryWork()) yield return unit;
             if (ruleEngine != null) foreach (int unit in ruleEngine.FinishQueryWork()) yield return unit;
-            foreach (int unit in DisposePresentationWork()) yield return unit;
+            if (SceneResources != null)
+                foreach (int unit in SceneResources.DisposeWork()) yield return unit;
             ClearRuleViews(); yield return 1;
             disposed = true;
         }

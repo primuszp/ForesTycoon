@@ -1,0 +1,1 @@
+Application window lifecycle: game/preview/editor interleaved load, frames, input, resize, UI/context restoration, independent close and failed-load cleanup passed.

@@ -23,7 +23,7 @@ namespace ForesTycoon
                 smokeSavedTick = WorldSaveSerializer.Read(stream).Tick;
                 simulationClock.IsPaused = true;
                 QuickLoad(resumeWorld);
-            } else if (quickLoad == null) {
+            } else if (!worldLoad.Pending) {
                 if (world.Map == smokeOriginalMap || presenter.Frame.Map != world.Map || world.SimulationTick != smokeSavedTick)
                     throw new InvalidOperationException("A gyorsbetöltött birtok, az óra és a kirajzolt világ eltér.");
                 Console.WriteLine($"Saved estate restored in the game window at tick {world.SimulationTick}.");
@@ -102,6 +102,17 @@ namespace ForesTycoon
                 string path = Path.GetTempFileName();
                 try {
                     File.WriteAllBytes(path, tailFile.ToArray());
+                    var previousMap = restored.Map;
+                    var cancelled = restored.BeginLoad(path);
+                    var cancellationTimer = Stopwatch.StartNew();
+                    while (restored.GenerationPending && restored.GenerationStage != "A mentett birtok megjelenítésének előkészítése") {
+                        restored.ContinueGeneration(1);
+                        Require(cancellationTimer.Elapsed < TimeSpan.FromMinutes(2), restored.GenerationStage);
+                    }
+                    Require(restored.GenerationCanCancel, "Candidate scene published before the cancellation probe.");
+                    restored.CancelGeneration();
+                    Require(cancelled.Completion.IsCompleted && !cancelled.AppliedTo(restored) && restored.Map == previousMap,
+                        "Cancelling graphics preparation replaced the active estate.");
                     var loading = restored.RequestLoad(path);
                     int slices = 0;
                     var timeout = Stopwatch.StartNew();

@@ -57,7 +57,7 @@ namespace ForesTycoon
             if (RoadRouteWorkFactory != null) {
                 foreach (int unit in RoadRouteWorkFactory(route, geometry)) yield return unit;
             } else geometry.Value = RoadRouteFactory?.Invoke(route);
-            var vehicle = new Vehicle(nextId++, route, 1.5, roadRoute: geometry.Value, roadPhysics: UseRoadPhysics, stationary: !transit) { Transit = transit, SpecSource = this };
+            var vehicle = new Vehicle(nextId++, route, 1.5, roadRoute: geometry.Value, roadPhysics: UseRoadPhysics, stationary: true) { Transit = transit, SpecSource = this };
             if (!transit) {
                 vehicle.SourceTiles = (int[])sources.Clone(); vehicle.SawmillTileId = mill; vehicle.CargoStopsEnabled = true;
                 vehicle.TransportState = VehicleTransportState.Loading; vehicle.Hold();
@@ -112,8 +112,14 @@ namespace ForesTycoon
             {
                 vehicle.RoadState = RoadState; vehicle.Passage = Passage;
                 if(vehicle.RouteBlocked||vehicle.Broken||BehaviorPause?.Invoke(vehicle)==true){vehicle.Hold();return;}
+                if (vehicle.Freight != null && vehicle.RoutePosition == 0 && !vehicle.TransitArrived &&
+                    vehicles.Exists(other => other.Id < vehicle.Id && other.Freight != null && other.Route[0] == vehicle.Route[0]
+                        && other.RoutePosition < 1 && !other.TransitArrived)) {
+                    vehicle.Hold();
+                    return;
+                }
                 if(vehicle.Transit){
-                    if(!vehicle.TransitArrived){vehicle.Update(deltaSeconds);if(vehicle.RoutePosition>=vehicle.Route.Length-1-1e-6){vehicle.TransitArrived=true;vehicle.Hold();}}
+                    if(!vehicle.TransitArrived){if (vehicle.Route.Length > 1) vehicle.Update(deltaSeconds);if(vehicle.RoutePosition>=vehicle.Route.Length-1-1e-6){vehicle.TransitArrived=true;vehicle.Hold();}}
                     else vehicle.Hold();
                     return;
                 }

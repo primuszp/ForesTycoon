@@ -3,16 +3,18 @@
 ```mermaid
 flowchart TD
     Editor["Editor: ablak és oldalnézetek"] --> EditorCore["Editor.Core: dokumentum és szerkesztési szolgáltatások"]
-    Editor --> Game
+    Editor --> Desktop
+    Game["Játék belépési pont"] --> Desktop
     EditorCore --> Simulation
     EditorCore --> Rules
     EditorCore --> Engine
-    Game["ForesTycoon: UI, GameWorld adapter, jelenet"] --> Simulation["ForesTycoon.Simulation: SimulationWorld"]
-    Game --> Visual["Rendering / Models / Effects"]
+    Desktop["ForesTycoon.Desktop · ablak, jelenet, GPU és hang"] --> Simulation["ForesTycoon.Simulation: SimulationWorld"]
+    Desktop --> Visual["Rendering / Models / Effects"]
     Simulation --> Map["Map"]
     Simulation --> Trees["TreeModels: CPU alakvalidálás"]
     Simulation --> Ecology["Ecology"]
-    Simulation --> Rules["Rules / RuleCompiler"]
+    Simulation --> Rules["Rules"]
+    Desktop --> Compiler["RuleCompiler"]
     Simulation --> Engine["Engine"]
     Map --> Ecology
     Trees --> Ecology
@@ -38,7 +40,8 @@ ImGui-t. A komponensek és parancsok részletes szerződése:
 | `ForesTycoon.Models` | `ForesTycoon.Models` | modellbetöltés és -rajzolás: `AnimatedGlbModel` (glTF/GLB), `AnimatedModelRenderer`, `ImportedSceneAsset` | járművek, erdő, terep |
 | `ForesTycoon.Effects` | `ForesTycoon.Effects` | vizuális effektek: `WeatherRenderer`, `CloudRenderer`, `FogHabitat`, `WeatherVisualState` | terep, erdő (csak `IWeatherSurface`-en át látja a talajt) |
 | `ForesTycoon.Simulation` | `ForesTycoon` (a meglévő belső típusnevek megőrzésével) | `SimulationWorld`, parancsok, logisztika, gazdaság, vadak, szabályfuttatás, mentés és akciójelző-állapot | render, ablak, UI, játékhost |
-| `ForesTycoon` | `ForesTycoon` | `GameWorld` megjelenítési adapter, a terep jelenete (`Terrain`), jelenet-ragasztó, felület, diagnosztika | – |
+| `ForesTycoon.Desktop` | `ForesTycoon` | A játék és az editor közös jelenete, `DesktopWorldScene`, grafikus erőforrások, géphang, interakció és ablakok | játék vagy editor belépési pontja |
+| `ForesTycoon` | `ForesTycoon` | A játék indítása, parancssori módok és futtatható diagnosztika | editor |
 | `ForesTycoon.Editor.Core` | `ForesTycoon.Editor.Core` | dokumentum, szerkesztési parancsok, tranzakciók, előzmények, mentés és projektfolyamat | játékhost, render, ablak, ImGui |
 | `ForesTycoon.Editor` | `ForesTycoon.Editor` | oldalnézetek, UI-állapot, natív előnézetek és hostadapterek | a Core nem függhet tőle |
 

@@ -7,10 +7,10 @@ namespace ForesTycoon;
 /// <summary>Game host adapter: presentation resources surround the independent simulation world.</summary>
 sealed partial class GameWorld : SimulationWorld, IWorldInteractionTarget
 {
-    private Terrain terrain;
-    private TerrainRenderer terrainRenderer;
+    private DesktopWorldScene Scene => (DesktopWorldScene)SceneResources;
+    private Terrain terrain => Scene.Terrain;
+    private TerrainRenderer terrainRenderer => Scene.Renderer;
     internal GraphicsSettings Graphics { get; }
-    internal override bool HasPresentation => terrainRenderer != null;
 
     internal GameWorld(TerrainSettings settings, double forestYearSeconds = EcologyTime.DefaultGameSecondsPerYear,
         SoilLandscapeDefinition soils = null, ClimateDefinition climate = null, bool enableRendering = true,
@@ -18,65 +18,42 @@ sealed partial class GameWorld : SimulationWorld, IWorldInteractionTarget
         : base(settings, forestYearSeconds, soils, climate, responseRules, scene)
     {
         Graphics = new GraphicsSettings { AutomaticWeather = true };
+        SceneResources = new DesktopWorldScene(this);
         try { if (enableRendering) AttachRendering(); } catch { Dispose(); throw; }
     }
 
     internal GameWorld(TerrainMap map, double forestYearSeconds = EcologyTime.DefaultGameSecondsPerYear)
-        : base(map, forestYearSeconds) => Graphics = new GraphicsSettings { AutomaticWeather = true };
+        : base(map, forestYearSeconds)
+    {
+        Graphics = new GraphicsSettings { AutomaticWeather = true };
+        SceneResources = new DesktopWorldScene(this);
+    }
 
     private GameWorld(TerrainMap map, GraphicsSettings graphics, double yearSeconds, SoilLandscapeDefinition soils,
         ClimateDefinition climate, Ecosystem ecosystem, bool deferRules, EcologyResponseProgram responses, WorldScenario scene)
-        : base(map, yearSeconds, soils, climate, ecosystem, deferRules, responses, scene) => Graphics = graphics;
+        : base(map, yearSeconds, soils, climate, ecosystem, deferRules, responses, scene)
+    {
+        Graphics = graphics;
+        SceneResources = new DesktopWorldScene(this);
+    }
 
     protected override SimulationWorld CreateCandidate(TerrainMap map, double yearSeconds, SoilLandscapeDefinition soils,
         ClimateDefinition climate, Ecosystem preparedEcosystem = null, bool deferRules = false,
         EcologyResponseProgram initialResponses = null, WorldScenario scene = null)
         => new GameWorld(map, Graphics, yearSeconds, soils, climate, preparedEcosystem, deferRules, initialResponses, scene);
 
-    protected override void VerifyPresentationAccess() => terrainRenderer?.VerifyAccess();
-    protected override void InvalidatePresentationGround() => terrain?.InvalidateGround();
-    protected override void BindPresentationQueries()
-    {
-        if (terrainRenderer == null) return;
-        terrainRenderer.Presentation = () => Presentation;
-        terrainRenderer.FloodDepth = id => Environment?.SurfaceDepth(id) ?? 0;
-        terrain.SideProfile = SideProfile;
-        terrain.GroundOf = TileGround;
-        terrain.InvalidateGround();
-    }
-    internal void AttachRendering() => WithSpecies(() => { SimulationWork.Complete(AttachRenderingWork()); return 0; });
-    protected override void AttachPresentation() => AttachRendering();
-    private IEnumerable<int> AttachRenderingWork()
+    internal void AttachRendering()
     {
         EnsureAvailable();
-        if (terrainRenderer != null) { terrainRenderer.VerifyAccess(); yield break; }
-        var scene = new Terrain(Map, deferGeometry: true);
-        bool attached = false;
-        try {
-            foreach (int unit in scene.PrepareBaseGeometryWork()) yield return unit;
-            var renderer = new TerrainRenderer(scene, VehicleState, EffectState, Forest, Graphics, Environment, Wildlife, Logistics);
-            terrain = scene; terrainRenderer = renderer; attached = true;
-            BindPresentationQueries();
-        } finally { if (!attached) scene.Dispose(); }
+        Scene.Attach();
     }
-    protected override IEnumerable<int> PreparePresentationWork() => PrepareScenePresentation();
+
     internal IEnumerable<int> PrepareScenePresentation(RenderContext? initialView = null)
     {
-        foreach (int unit in AttachRenderingWork()) yield return unit;
-        foreach (float progress in PrepareMapGeometry(initialView)) yield return 64;
+        EnsureAvailable();
+        return Scene.PrepareWork(initialView);
     }
-    protected override void SwapPresentation(SimulationWorld candidate)
-    {
-        var host = (GameWorld)candidate;
-        (terrain, host.terrain) = (host.terrain, terrain);
-        (terrainRenderer, host.terrainRenderer) = (host.terrainRenderer, terrainRenderer);
-    }
-    protected override IEnumerable<int> DisposePresentationWork()
-    {
-        terrainRenderer?.Dispose(); terrainRenderer = null;
-        if (terrain != null) foreach (int unit in terrain.DisposeWork()) yield return unit;
-        terrain = null;
-    }
+
     internal int ReadyVisibleForestChunks(ForestLod lod) => terrain?.ReadyVisibleForestChunks(lod) ?? 0;
     internal ForestLod CurrentForestLod => terrain?.CurrentForestLod ?? ForestLod.Medium;
     internal bool ForestNearMemoryLimited => terrain?.ForestNearMemoryLimited == true;
@@ -123,8 +100,21 @@ sealed partial class GameWorld : SimulationWorld, IWorldInteractionTarget
     internal OrderOverlay Orders => terrain?.Orders ?? throw new InvalidOperationException("Attach rendering before using visual overlays.");
     public void SetRoadRepairPreview(int startTileId, int endTileId) => terrain?.SetRoadRepairPreview(startTileId, endTileId);
 
+    public bool TryQueueCompartment(int tile, TerrainEditTool tool, ForestSpecies species, int percent)
+    {
+        if (Logistics.CompartmentAt(tile) == null) return false;
+        switch (tool) {
+            case TerrainEditTool.PlantForest: QueueCompartmentOrder(tile, CompartmentWork.Plant, (int)species); break;
+            case TerrainEditTool.ThinForest: QueueCompartmentOrder(tile, CompartmentWork.Thin, percent); break;
+            case TerrainEditTool.TendPlantation: QueueCompartmentOrder(tile, CompartmentWork.Tend); break;
+            case TerrainEditTool.HarvestForest: QueueCompartmentOrder(tile, CompartmentWork.Harvest); break;
+            default: return false;
+        }
+        return true;
+    }
+
     public void SetForestryPreview(int startTileId, int endTileId, bool removal) =>
-        terrain?.SetForestryPreview(startTileId, endTileId, removal);
+        terrain?.SetForestryPreview(startTileId, endTileId, removal, startTileId == endTileId ? Logistics.CompartmentAt(startTileId)?.Tiles : null);
     public void ClearForestryPreview() => terrain?.ClearForestryPreview();
     public int ForestryPreviewCount => terrain?.ForestryPreviewCount ?? 0;
 

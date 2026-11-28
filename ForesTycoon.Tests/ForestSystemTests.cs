@@ -298,7 +298,7 @@ public class ForestSystemTests
 
         foreach (ForestSpecies value in species)
         {
-            Terrain.TreeModel model = Terrain.TreeModel.For(value);
+            TreeModel model = TreeModel.For(value);
             Assert.True(model.TrunkHeight > 0f && model.TrunkRadius > 0f);
             Assert.True(model.CrownRadius > model.TrunkRadius);
             Assert.True(model.CrownHeight > 0f);
@@ -306,10 +306,10 @@ public class ForestSystemTests
 
         }
 
-        Terrain.TreeModel spruce = Terrain.TreeModel.For(ForestSpecies.Spruce);
-        Terrain.TreeModel birch = Terrain.TreeModel.For(ForestSpecies.Birch);
-        Terrain.TreeModel oak = Terrain.TreeModel.For(ForestSpecies.Oak);
-        Terrain.TreeModel beech = Terrain.TreeModel.For(ForestSpecies.Beech);
+        TreeModel spruce = TreeModel.For(ForestSpecies.Spruce);
+        TreeModel birch = TreeModel.For(ForestSpecies.Birch);
+        TreeModel oak = TreeModel.For(ForestSpecies.Oak);
+        TreeModel beech = TreeModel.For(ForestSpecies.Beech);
 
         // The silhouettes each species is supposed to read as, from across the map.
         Assert.True(spruce.TotalHeight > oak.TotalHeight, "Spruce must tower over oak.");

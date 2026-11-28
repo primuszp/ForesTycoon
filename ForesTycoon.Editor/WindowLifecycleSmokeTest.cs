@@ -1,5 +1,6 @@
 using System;
 using ImGuiNET;
+using OpenTK.Windowing.GraphicsLibraryFramework;
 using OpenTK.Graphics.OpenGL;
 using OpenTK.Mathematics;
 using OpenTK.Windowing.Common;
@@ -35,6 +36,15 @@ namespace ForesTycoon.Editor
             Require(!ReferenceEquals(game.OwnedEnvironment, preview.OwnedEnvironment) && !ReferenceEquals(game.OwnedEnvironment, editor.OwnedEnvironment), "Application windows share a render environment.");
             for (int i = 0; i < 10; i++) {
                 game.FrameForSmoke(); Restored(); preview.FrameForSmoke(); Restored(); editor.FrameForSmoke(); Restored();
+            }
+            foreach (var (target, other) in new (RenderGameWindow, RenderGameWindow)[] { (game, editor), (editor, game) }) {
+                target.KeyForSmoke(Keys.A, true); Restored();
+                target.FrameForSmoke(); other.FrameForSmoke();
+                target.InspectForSmoke(() => Require(ImGui.IsKeyDown(ImGuiKey.A), "Key down did not reach the target window."));
+                other.InspectForSmoke(() => Require(!ImGui.IsKeyDown(ImGuiKey.A), "Key leaked to the other window."));
+                target.KeyForSmoke(Keys.A, false); target.FrameForSmoke();
+                target.InspectForSmoke(() => Require(!ImGui.IsKeyDown(ImGuiKey.A), "Key remained down after release."));
+                Restored();
             }
             foreach (var window in new RenderGameWindow[] { game, preview, editor }) { window.InputForSmoke(); Restored(); }
             int gameProgram = 0; IntPtr gameUi = IntPtr.Zero, editorUi = IntPtr.Zero;

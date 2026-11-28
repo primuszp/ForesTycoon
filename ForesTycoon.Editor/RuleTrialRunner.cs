@@ -45,7 +45,7 @@ internal static class RuleTrialRunner
         int ticks, CancellationToken cancellation)
     {
         var runtime = project.Algorithms != null ? await AlgorithmBuild.CompileAsync(project.Algorithms, cancellation)
-            : new AlgorithmBuildResult(AlgorithmBuild.CurrentRevision, typeof(GameWorld).Assembly.Location, "");
+            : new AlgorithmBuildResult(AlgorithmBuild.CurrentRevision, typeof(Program).Assembly.Location, "");
         string output = Path.Combine(folder, name + ".trace.json");
         using var process = AlgorithmBuild.StartRuntime(runtime, new[] { "--run-rule-project", projectFile,
             ticks.ToString(System.Globalization.CultureInfo.InvariantCulture), output, "--world", save, "--migrate" }, projectFile);

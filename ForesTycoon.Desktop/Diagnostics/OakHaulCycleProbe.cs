@@ -8,7 +8,7 @@ using OpenTK.Mathematics;
 namespace ForesTycoon;
 
 /// <summary>Trace the shipped prescription using only the inventory and tree patches available to the renderer.</summary>
-internal sealed class OakHaulCycleProbe(string directory)
+internal sealed class OakHaulCycleProbe(string directory, bool inspectStand = false)
 {
     private readonly HashSet<string> seen = new();
     private readonly Stopwatch timer = Stopwatch.StartNew();
@@ -17,9 +17,13 @@ internal sealed class OakHaulCycleProbe(string directory)
     private const double Epsilon = .0001;
 
     private ulong? requestedAt;
+    internal const float InspectionScale = 36;
+    internal bool InspectStand => inspectStand;
+    private int inspectionFrames;
 
-    internal bool Check(GameWorld world, WorldPresentationFrame frame, int width, int height, FixedStepClock clock = null)
+    internal bool Check(GameWorld world, WorldPresentationFrame frame, int width, int height, FixedStepClock clock = null, Action<Vector3> focus = null)
     {
+        if (inspectStand) return CaptureStand(world, frame, width, height, clock, focus);
         var logistics = world.Logistics;
         var site = logistics.Sites.Single();
         var inventory = frame.Timber;
@@ -109,5 +113,32 @@ internal sealed class OakHaulCycleProbe(string directory)
             }
             Console.WriteLine(FormattableString.Invariant($"{name} tick={frame.View.SimulationTick} cut={cut} volume={felled:F5} ground={ground:F5} processor={processor.Cargo:F5} forestStack={source:F5} grapple={forwarder.HeldVolume:F5} forwarder={forwarder.Cargo:F5} roadStack={road:F5} truck={onTruck:F5} mill={mill.Received:F5} millStock={mill.Stock:F5} processed={mill.Processed:F5}"));
         }
+    }
+
+    private bool CaptureStand(GameWorld world, WorldPresentationFrame frame, int width, int height, FixedStepClock clock, Action<Vector3> focus)
+    {
+        if (timer.Elapsed.TotalMinutes > 2) throw new TimeoutException("Oak inspection did not settle.");
+        clock.IsPaused = true;
+        world.Map.TryGetTileCenter(world.Logistics.Sites.Single().Tiles[0], out var center);
+        center.Z += 2;
+        if (inspectionFrames++ == 0) {
+            world.Graphics.ForestQuality.Mode = ForestDetailMode.FixedMedium;
+            focus(center);
+            return false;
+        }
+        if (inspectionFrames < 3 || world.CurrentForestLod != ForestLod.Medium || !world.GetForestFrameWorkload().Ready) return false;
+        var view = frame.View;
+        var target = Vector3.TransformPosition(center, frame.Orientation);
+        double dx = (view.ViewMinX + view.ViewMaxX) * .5 - target.X;
+        double dy = (view.ViewMinY + view.ViewMaxY) * .5 - target.Y;
+        if (Math.Abs(dx) + Math.Abs(dy) > .01 || Math.Abs(view.PixelsPerWorldUnit - InspectionScale) > .01
+            || view.CameraYaw != 0 || view.CameraTilt != -30)
+            throw new InvalidDataException($"Incorrect oak inspection camera: offset=({dx}, {dy}), zoom={view.PixelsPerWorldUnit}, angles=({view.CameraYaw}, {view.CameraTilt}).");
+        const int w = 960, h = 640;
+        if (width < w || height < h) throw new InvalidDataException("The oak inspection requires a 960 × 640 framebuffer.");
+        Directory.CreateDirectory(directory);
+        FramebufferCapture.SavePng(Path.Combine(directory, "oak-inspection.png"), w, h, (width - w) / 2, (height - h) / 2);
+        Console.WriteLine($"Oak inspection tick={view.SimulationTick} center={center} yaw={view.CameraYaw} tilt={view.CameraTilt} px/unit={view.PixelsPerWorldUnit}.");
+        return true;
     }
 }

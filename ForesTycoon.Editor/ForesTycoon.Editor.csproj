@@ -16,9 +16,9 @@
     <InternalsVisibleTo Include="ForesTycoon.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The editor hosts the game runtime for previews; the game never references the editor. -->
+    <!-- The editor and the game consume the same desktop presentation runtime. -->
     <ProjectReference Include="../ForesTycoon.Simulation/ForesTycoon.Simulation.csproj" />
-    <ProjectReference Include="../ForesTycoon/ForesTycoon.csproj" />
+    <ProjectReference Include="../ForesTycoon.Desktop/ForesTycoon.Desktop.csproj" />
     <ProjectReference Include="../ForesTycoon.Rules/ForesTycoon.Rules.csproj" />
     <Using Include="ForesTycoon.Engine" />
     <Using Include="ForesTycoon.Ecology" />

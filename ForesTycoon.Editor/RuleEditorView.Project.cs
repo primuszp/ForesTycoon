@@ -132,6 +132,7 @@ internal sealed partial class RuleEditorView
     }
     private void RefreshProjectOperations(GameWorld world)
     {
+        if (savedPreview.MapChanged(world)) mapEditor.CancelMapGesture();
         RefreshPreviewBuild(world);
         RefreshSavedPreview(world);
         if (trials.HasSource) trials.ValidateSource(AuthoringRevision(world));

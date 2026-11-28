@@ -169,6 +169,10 @@ namespace ForesTycoon
         private IEnumerable<int> BuildSceneStructuresWork(WorldScenario scenario)
         {
             SceneProblems.Clear();
+            foreach (var corners in scenario.Compartments) {
+                yield return 1;
+                if (!Logistics.DefineCompartment(corners)) SceneProblems.Add(Logistics.Status);
+            }
             if (scenario.Roads.Count + scenario.Sawmills.Count + scenario.Depots.Count == 0) yield break;
             string status = Logistics?.Status;
             foreach (var road in scenario.Roads.Where(r => r.Surface != "SkidTrail")) {

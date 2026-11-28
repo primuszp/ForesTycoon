@@ -1,0 +1,21 @@
+  ForesTycoon.Engine -> /Users/primuszpeter/Developer/Repos/ForesTycoon/ForesTycoon.Engine/bin/Release/net8.0/ForesTycoon.Engine.dll
+  ForesTycoon.Rules -> /Users/primuszpeter/Developer/Repos/ForesTycoon/ForesTycoon.Rules/bin/Release/net8.0/ForesTycoon.Rules.dll
+  ForesTycoon.Ecology -> /Users/primuszpeter/Developer/Repos/ForesTycoon/ForesTycoon.Ecology/bin/Release/net8.0/ForesTycoon.Ecology.dll
+  ForesTycoon.TreeModels -> /Users/primuszpeter/Developer/Repos/ForesTycoon/ForesTycoon.TreeModels/bin/Release/net8.0/ForesTycoon.TreeModels.dll
+  ForesTycoon.Map -> /Users/primuszpeter/Developer/Repos/ForesTycoon/ForesTycoon.Map/bin/Release/net8.0/ForesTycoon.Map.dll
+  ForesTycoon.Simulation -> /Users/primuszpeter/Developer/Repos/ForesTycoon/ForesTycoon.Simulation/bin/Release/net8.0/ForesTycoon.Simulation.dll
+  ForesTycoon.RuleCompiler -> /Users/primuszpeter/Developer/Repos/ForesTycoon/ForesTycoon.RuleCompiler/bin/Release/net8.0/ForesTycoon.RuleCompiler.dll
+  ForesTycoon.Rendering -> /Users/primuszpeter/Developer/Repos/ForesTycoon/ForesTycoon.Rendering/bin/Release/net8.0/ForesTycoon.Rendering.dll
+  ForesTycoon.Models -> /Users/primuszpeter/Developer/Repos/ForesTycoon/ForesTycoon.Models/bin/Release/net8.0/ForesTycoon.Models.dll
+  ForesTycoon.Effects -> /Users/primuszpeter/Developer/Repos/ForesTycoon/ForesTycoon.Effects/bin/Release/net8.0/ForesTycoon.Effects.dll
+  ForesTycoon.Desktop -> /Users/primuszpeter/Developer/Repos/ForesTycoon/ForesTycoon.Desktop/bin/Release/net8.0/ForesTycoon.Desktop.dll
+  ForesTycoon -> /Users/primuszpeter/Developer/Repos/ForesTycoon/ForesTycoon/bin/Release/net8.0/ForesTycoon.dll
+  ForesTycoon.Editor.Core -> /Users/primuszpeter/Developer/Repos/ForesTycoon/ForesTycoon.Editor.Core/bin/Release/net8.0/ForesTycoon.Editor.Core.dll
+  ForesTycoon.Editor -> /Users/primuszpeter/Developer/Repos/ForesTycoon/ForesTycoon.Editor/bin/Release/net8.0/ForesTycoon.Editor.dll
+  ForesTycoon.Tests -> /Users/primuszpeter/Developer/Repos/ForesTycoon/ForesTycoon.Tests/bin/Release/net8.0/ForesTycoon.Tests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:08.56

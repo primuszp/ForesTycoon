@@ -10,6 +10,8 @@ namespace ForesTycoon.Editor;
 
 internal sealed partial class MapEditorView(EditorPageContext context)
 {
+    private bool inspectParcels;
+    private readonly CompartmentPanel compartments = new();
     private SceneSession scene => context.Scene;
     private void ApplyScenario(GameWorld world, string text) => context.ApplyScenario(world, text);
     private void ApplyProject(GameWorld world, bool publish) => context.ApplyProject(world, publish);
@@ -112,7 +114,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
 
         EditorStyle.BeginPanel("map-canvas", new Vec2(-right - 8, 0), ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
         bool current = context.WorldCurrent() && !world.GenerationPending;
-        int hovered = DrawTiles(world, "pálya", TileColour(world), painting: current && (mapLayer is MapLayer.Soil or MapLayer.Elevation or MapLayer.Water || mapLayer == MapLayer.Forest && !context.Ui.Map.ThinningTrial && !inspectTrees));
+        int hovered = DrawTiles(world, "pálya", TileColour(world), painting: current && (mapLayer is MapLayer.Soil or MapLayer.Elevation or MapLayer.Water || mapLayer == MapLayer.Forest && !inspectParcels && !context.Ui.Map.ThinningTrial && !inspectTrees));
         if (mapLayer == MapLayer.Tracks && current) StructureCanvas(world, hovered);
         MapLegend(world);
         ImGui.EndChild(); ImGui.SameLine();
@@ -154,9 +156,14 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         }
         else if (mapLayer == MapLayer.Forest)
         {
-            ImGui.Checkbox("Egyes fák vizsgálata", ref inspectTrees);
-            if (inspectTrees) DrawTreeHistory(world);
-            else {
+            ImGui.Checkbox("Erdőrészletek kezelése", ref inspectParcels);
+            if (inspectParcels) compartments.Draw(world, selectedTile, corners => {
+                scene.EditWorld(model => model.Compartments.Add(corners));
+                ApplyScenario(world, "Erdőrészlet rögzítve.");
+            });
+            else ImGui.Checkbox("Egyes fák vizsgálata", ref inspectTrees);
+            if (!inspectParcels && inspectTrees) DrawTreeHistory(world);
+            if (!inspectParcels && !inspectTrees) {
                 ImGui.Checkbox("Gyérítési próba a tesztvilágban", ref context.Ui.Map.ThinningTrial);
                 if (context.Ui.Map.ThinningTrial) {
                     DrawThinningTrial(world);
@@ -246,6 +253,8 @@ internal sealed partial class MapEditorView(EditorPageContext context)
             }
         }
         else if (painting) context.Ui.Map.LastBrushTile = -1;
+        if (id == "pálya" && mapLayer == MapLayer.Forest && inspectParcels)
+            compartments.MapOverlay(world, at, cell, rows, over);
         if (id == "pálya") mapGeometry = (at, cell, rows);
         if (mapLayer == MapLayer.Water && id == "pálya")
             foreach (int spring in scene.World.Springs.Keys.Where(t => t < columns * rows))
@@ -296,9 +305,11 @@ internal sealed partial class MapEditorView(EditorPageContext context)
     /// <summary>A finished brush stroke becomes map paint, and the test world is rebuilt from the map.</summary>
     internal void CancelStroke() { stroke.Clear(); strokeCancelled = true; context.Ui.Map.LastBrushTile = -1; }
 
+    internal void CancelMapGesture() { CancelStroke(); roadStart = -1; }
+
     internal void ResetMapSelection()
     {
-        CancelStroke(); roadStart = selectedTile = -1; highlighted = null;
+        CancelMapGesture(); selectedTile = -1; highlighted = null;
         context.Ui.Map.ReliefDraft = null;
         ResetTreeSelection();
     }

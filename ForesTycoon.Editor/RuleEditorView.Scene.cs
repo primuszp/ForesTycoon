@@ -11,7 +11,7 @@ internal sealed partial class RuleEditorView
 {
     private string scenePath { get => workflow.ScenePath; set => workflow.ScenePath = value; }
     private string scenePathEdit;
-    private (System.Threading.Tasks.Task<TerrainMap> Completion, string Path) savedPreview;
+    private readonly WorldLoadSession savedPreview = new();
 
     private bool EditingGameScene => WorldLoader.OpeningScenePath() is string game && Path.GetFullPath(scenePath) == Path.GetFullPath(game);
 
@@ -44,7 +44,7 @@ internal sealed partial class RuleEditorView
         EditorStyle.Section("Játékmentés a tesztvilágban");
         ImGui.SetNextItemWidth(520);
         ImGui.InputText("##save-path", ref worldPath, 1024);
-        ImGui.BeginDisabled(world.GenerationPending || savedPreview.Completion != null);
+        ImGui.BeginDisabled(world.GenerationPending || savedPreview.Pending);
         if (ImGui.Button("Mentett birtok megnyitása")) {
             Try(() => OpenSavedPreview(world, worldPath));
             ImGui.CloseCurrentPopup();
@@ -68,19 +68,18 @@ internal sealed partial class RuleEditorView
 
     internal void OpenSavedPreview(GameWorld world, string path)
     {
-        string file = Path.GetFullPath(path);
-        savedPreview = (world.RequestLoad(file, SaveRuntimePolicy.MigrateForeign), file);
+        if (!savedPreview.Start(world, path, SaveRuntimePolicy.MigrateForeign)) return;
+        mapEditor.CancelMapGesture();
         message = "A mentett birtok betöltése folyamatban.";
     }
 
     private void RefreshSavedPreview(GameWorld world)
     {
-        if (savedPreview.Completion?.IsCompleted != true) return;
-        if (savedPreview.Completion.GetAwaiter().GetResult() == world.Map) {
-            UseWorldFile(world, savedPreview.Path);
+        if (!savedPreview.TryFinish(world, out var load)) return;
+        if (load.Applied) {
+            UseWorldFile(world, load.Path);
             message = $"Mentett tesztvilág megnyitva a(z) {world.SimulationTick}. lépésnél.";
-        } else message = world.GenerationError ?? "A mentés betöltése megszakadt.";
-        savedPreview = default;
+        } else message = load.Error ?? "A mentés betöltése megszakadt.";
         statusFrame = -1000;
     }
 

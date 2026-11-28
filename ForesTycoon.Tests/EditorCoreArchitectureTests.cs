@@ -16,7 +16,7 @@ public sealed class EditorCoreArchitectureTests
         {
             if (!visited.Add(assembly.GetName().Name!)) return;
             foreach (var reference in assembly.GetReferencedAssemblies()) {
-                Assert.DoesNotContain(reference.Name, new[] { "ForesTycoon", "ForesTycoon.Editor", "ImGui.NET", "ForesTycoon.Rendering", "ForesTycoon.Models", "ForesTycoon.Effects", "OpenTK.Graphics", "OpenTK.Windowing.Common", "OpenTK.Windowing.Desktop", "OpenTK.Audio.OpenAL" });
+                Assert.DoesNotContain(reference.Name, new[] { "ForesTycoon", "ForesTycoon.Desktop", "ForesTycoon.Editor", "ImGui.NET", "ForesTycoon.Rendering", "ForesTycoon.Models", "ForesTycoon.Effects", "OpenTK.Graphics", "OpenTK.Windowing.Common", "OpenTK.Windowing.Desktop", "OpenTK.Audio.OpenAL" });
                 if (reference.Name!.StartsWith("ForesTycoon.")) Visit(Assembly.Load(reference));
             }
         }

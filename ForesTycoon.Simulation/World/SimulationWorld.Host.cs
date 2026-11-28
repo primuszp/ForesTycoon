@@ -2,6 +2,19 @@ using System.Collections.Generic;
 
 namespace ForesTycoon;
 
+/// <summary>Owner-thread lifetime of an optional view over one world. Both hosts use the same implementation.</summary>
+internal interface IWorldScene
+{
+    bool Attached { get; }
+    void VerifyAccess();
+    void BindQueries();
+    void InvalidateGround();
+    void Attach();
+    IEnumerable<int> PrepareWork();
+    void ExchangeResources(IWorldScene candidate);
+    IEnumerable<int> DisposeWork();
+}
+
 partial class SimulationWorld : ISimulationFrameTarget
 {
     int ISimulationFrameTarget.ContinueFrameCommands() => ContinueCommands();
@@ -13,13 +26,8 @@ partial class SimulationWorld : ISimulationFrameTarget
         EcologyResponseProgram initialResponses = null, WorldScenario scene = null)
         => new(map, yearSeconds, soils, climate, preparedEcosystem, deferRules, initialResponses, scene);
 
-    protected virtual void VerifyPresentationAccess() { }
-    protected virtual void BindPresentationQueries() { }
-    protected virtual void InvalidatePresentationGround() { }
-    protected virtual void AttachPresentation() { }
-    protected virtual IEnumerable<int> PreparePresentationWork() { yield break; }
-    protected virtual void SwapPresentation(SimulationWorld candidate) { }
-    protected virtual IEnumerable<int> DisposePresentationWork() { yield break; }
+    protected IWorldScene SceneResources { get; init; }
+    private void VerifyPresentationAccess() => SceneResources?.VerifyAccess();
 
     internal VehicleSystem VehicleState => vehicles;
     internal WorldEffectSystem EffectState => effects;

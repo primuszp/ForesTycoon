@@ -122,7 +122,8 @@ namespace ForesTycoon
 
         // Where machines may drive: the network, their felling, stack sites, depot and mill yards.
         private bool Passable(HarvestSite site, int tile) =>
-            terrain.IsNetworkTile(tile) || ContainsTile(tile) || StackAt(tile) != null
+            terrain.IsNetworkTile(tile) || ContainsTile(tile) ||
+            CompartmentAt(tile) is { } parcel && Sites.Exists(s => s.CompartmentNumber == parcel.Number) && terrain.IsDryForestFloor(tile) || StackAt(tile) != null
             || Depots.Exists(d => Array.IndexOf(d.Footprint, tile) >= 0) || Mills.Exists(m => Array.IndexOf(m.Footprint, tile) >= 0);
 
         // Network-to-network travel follows its actual arms. Worksites and yards still allow manoeuvring.

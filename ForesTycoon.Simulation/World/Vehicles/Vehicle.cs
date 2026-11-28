@@ -6,7 +6,11 @@ namespace ForesTycoon
 
     sealed partial class Vehicle
     {
-        public Vehicle(int id, int[] route, double speedTilesPerSecond, float cargoCapacity = 25f,
+        internal const int StandardCapacity = 25;
+        internal IndustryFreight Freight;
+        internal ulong? FreightNavigationVersion;
+        internal GameplayProgram FreightRules;
+        public Vehicle(int id, int[] route, double speedTilesPerSecond, float cargoCapacity = StandardCapacity,
             VehicleRoadRoute roadRoute = null, bool roadPhysics = true, bool stationary = false)
         {
             if (route == null || route.Length < (stationary ? 1 : 2)) throw new ArgumentException("A vehicle route needs at least two tiles.", nameof(route));
@@ -80,7 +84,7 @@ namespace ForesTycoon
 
         internal void ReplaceRoute(int[] route, VehicleRoadRoute geometry, double position)
         {
-            if (route == null || route.Length < (LocalCargo ? 1 : 2) || geometry != null && geometry.Last != route.Length - 1)
+            if (route == null || route.Length < (LocalCargo || Transit ? 1 : 2) || geometry != null && geometry.Last != route.Length - 1)
                 throw new ArgumentException("Replacement route geometry does not match.");
             Route = route; RoadRoute = geometry;
             SteeringDriver?.NewLeg((long)Math.Floor(position / Math.Max(1, route.Length - 1)));

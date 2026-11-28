@@ -87,7 +87,8 @@ C# és .NET 8, OpenTK 4.9.4, OpenGL 3.3 core, GLSL és ImGui.NET. A fix lépése
 
 | Projekt | Feladat |
 | --- | --- |
-| [ForesTycoon](ForesTycoon) | Játékablak, HUD, interakciók, világ, mentés, erdészet és szállítás |
+| [ForesTycoon](ForesTycoon) | A játék indítása és futtatható diagnosztikája |
+| [ForesTycoon.Desktop](ForesTycoon.Desktop) | A játék és az editor közös jelenete, grafikus erőforrásai, bemenete és hangja |
 | [ForesTycoon.Engine](ForesTycoon.Engine) | Órák, fix lépések, rendszerek, feladatütemezés és animációs időzítés |
 | [ForesTycoon.Ecology](ForesTycoon.Ecology) | Erdő, fajok, növekedés, talaj, víz, regionális klíma és időjárás |
 | [ForesTycoon.Map](ForesTycoon.Map) | Terepadatok, generálás, hidrológia, utak és szerkesztési szabályok |

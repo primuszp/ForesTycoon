@@ -15,7 +15,7 @@ public class SimulationModuleTests
             foreach (var reference in assembly.GetReferencedAssemblies())
             {
                 string name = reference.Name!;
-                Assert.DoesNotContain(name, new[] { "ForesTycoon", "ForesTycoon.Editor", "ForesTycoon.Rendering",
+                Assert.DoesNotContain(name, new[] { "ForesTycoon", "ForesTycoon.Desktop", "ForesTycoon.Editor", "ForesTycoon.Rendering",
                     "ForesTycoon.Effects", "ForesTycoon.Models", "ImGui.NET", "OpenTK.Graphics", "OpenTK.Windowing.Desktop", "OpenTK.Windowing.Common" });
                 if (name.StartsWith("ForesTycoon.")) Visit(Assembly.Load(reference));
             }

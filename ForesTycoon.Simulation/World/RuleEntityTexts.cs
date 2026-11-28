@@ -96,6 +96,8 @@ internal static class RuleEntityTexts
             ["tree.heightGrowth"] = new("Éves magasságnövekedés"),
             ["tree.crownGrowth"] = new("Éves koronanövekedés"),
             ["tree.crownRadius"] = new("Koronasugár"),
+            ["tree.plantingRank"] = new("Rangsor a telepítésben", "Az élő, erősebb telepített fák és a vizsgált fa darabszáma az induló tőszámhoz viszonyítva. A rangsort az átmérő, majd a magasság adja. Természetes újulatnál nulla."),
+            ["tree.relativeAge"] = new("Kor az érettségi korhoz viszonyítva"),
             ["tree.relativeHeight"] = new("Magasság a faj határához képest"),
             ["tree.radialRate"] = new("Faj sugárnövekedési alaptempója"),
             ["tree.heightRate"] = new("Faj magassági alaptempója"),

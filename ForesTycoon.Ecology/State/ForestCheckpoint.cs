@@ -115,7 +115,7 @@ namespace ForesTycoon.Ecology
             CheckpointGuard.Require(double.IsFinite(t.BirthYear) && double.IsFinite(t.AnchorYear) && t.BirthYear <= year &&
                 t.AnchorYear >= 0 && t.AnchorYear <= year + 1e-10, "tree calendar");
             foreach (double v in new[] { t.Dimensions.Diameter, t.Dimensions.Height, t.Dimensions.CrownRadius,
-                t.AnnualGrowth.Diameter, t.AnnualGrowth.Height, t.AnnualGrowth.CrownRadius, t.StressYears })
+                t.AnnualGrowth.Diameter, t.AnnualGrowth.Height, t.AnnualGrowth.CrownRadius, t.StressYears, t.BrowsedHeight })
                 CheckpointGuard.NonNegative(v, "tree dimension/growth/stress");
             CheckpointGuard.Unit(t.Resources.Light, "tree light"); CheckpointGuard.Unit(t.Resources.Water, "tree water");
             CheckpointGuard.Unit(t.Resources.Space, "tree space");

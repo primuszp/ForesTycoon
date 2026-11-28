@@ -46,7 +46,7 @@ namespace ForesTycoon
                 Require(crowns.Count == forest.IndividualTreeCount, "Weather omitted actual individual crowns.");
                 forest.IndividualTrees.TryGet(102, out var weatherPatch);
                 terrain.Map.TryGetTileCenter(102, out var root);
-                float expectedHeight = root.Z + weatherPatch.Trees[0].At(forest.ForestYear).Height * Terrain.TreeMetresToWorld;
+                float expectedHeight = root.Z + weatherPatch.Trees[0].At(forest.ForestYear).Height * TreeScale.MetresToWorld;
                 Require(crowns.Exists(point => Math.Abs(point.Z - expectedHeight) < 0.00001f),
                     "Lightning crown height does not match the drawn individual.");
                 Draw(); Require(terrain.ForestChunkRebuilds == 0, "Stable individual frame rebuilt geometry.");

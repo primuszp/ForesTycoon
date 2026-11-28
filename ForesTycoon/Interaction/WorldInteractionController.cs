@@ -4,7 +4,7 @@ namespace ForesTycoon
 {
     /// <summary>
     /// Testable translation from user intent to world commands. Window-system input,
-    /// camera gestures and ImGui capture stay in the platform-facing viewport.
+    /// camera gestures and UI capture are handled by the desktop input layer.
     /// </summary>
     sealed class WorldInteractionController
     {
@@ -127,13 +127,15 @@ namespace ForesTycoon
 
             if (IsForestryTool(ActiveTool))
             {
-                // The drag start is the anchor; a click that never moved is simply a
-                // one-tile rectangle, so both gestures go through the same path.
+                // A click targets the registered compartment, a drag stays an explicit rectangle.
                 int startTileId = IsForestryDragging ? forestryDragStartTileId : world.HoveredTileId;
                 int endTileId = world.HoveredTileId;
 
                 if (startTileId >= 0 && endTileId >= 0)
                 {
+                    if (startTileId == endTileId && world.TryQueueCompartment(endTileId, ActiveTool, PlantingSpecies, ThinningPercent)) {
+                        CancelGesture(); return true;
+                    }
                     if (ActiveTool == TerrainEditTool.PlantForest)
                     {
                         if (startTileId == endTileId) world.QueuePlantForest(endTileId, PlantingSpecies);

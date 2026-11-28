@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="ForesTycoon" />
+    <InternalsVisibleTo Include="ForesTycoon.Desktop" />
     <InternalsVisibleTo Include="ForesTycoon.Editor" />
     <InternalsVisibleTo Include="ForesTycoon.Models" />
     <InternalsVisibleTo Include="ForesTycoon.Effects" />

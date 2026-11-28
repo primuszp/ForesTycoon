@@ -2,15 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.CompilerServices;
-using System.Threading.Tasks;
 using OpenTK.Mathematics;
 
 namespace ForesTycoon
 {
     partial class Terrain
     {
-        // A physical metre is intentionally compressed for the existing diorama proportions.
-        internal const float TreeMetresToWorld = TreeScale.MetresToWorld;
+        private readonly ForestIndividualGenerator forestGenerator;
         private readonly record struct ForestGpuTree(int TileId, int Index, ulong Id, ForestTreeDimensions Size, long ShapeKey, TreeSite Site,
             Vector4 SeasonTint, Vector4 SeasonBounds);
         private readonly record struct ForestTileRange(int TileId, int WoodStart, int WoodCount, int CrownStart, int CrownCount,
@@ -420,7 +418,7 @@ namespace ForesTycoon
                 geometry.LightShapeDirty = false;
                 foreach (var cached in geometry.Trees)
                     if (forest.TryGetPresentedPatch(cached.TileId, out var patch) && cached.Index < patch.Count)
-                        geometry.LightShapeDirty |= ShapeKeyOf(patch.Trees[cached.Index], forest.ForestYear, cached.Site) != cached.ShapeKey;
+                        geometry.LightShapeDirty |= ForestIndividualGenerator.ShapeKeyOf(patch.Trees[cached.Index], forest.ForestYear, cached.Site) != cached.ShapeKey;
             }
             changed |= geometry.LightShapeDirty;
             if (changed)
@@ -643,7 +641,7 @@ namespace ForesTycoon
                 if (!forest.TryGetPresentedPatch(slot.TileId, out var patch) || patch.Trees[slot.Index].Id != slot.Id)
                     throw new InvalidOperationException("Forest topology changed without invalidating geometry.");
                 var tree = patch.Trees[slot.Index];
-                geometry.LightShapeDirty |= ShapeKeyOf(tree, forest.ForestYear, slot.Site) != slot.ShapeKey;
+                geometry.LightShapeDirty |= ForestIndividualGenerator.ShapeKeyOf(tree, forest.ForestYear, slot.Site) != slot.ShapeKey;
                 var state = ForestTreeRenderState.Create(tree, slot.Size, forest.ForestYear);
                 geometry.ScaleDeviation = Math.Max(geometry.ScaleDeviation, MaxAbs(state.Scale.Xyz - Vector3.One));
                 geometry.MaxRate = Math.Max(geometry.MaxRate, MaxAbs(state.Rate.Xyz));
@@ -660,72 +658,6 @@ namespace ForesTycoon
         }
 
         private static float MaxAbs(Vector3 v) => Math.Max(Math.Abs(v.X), Math.Max(Math.Abs(v.Y), Math.Abs(v.Z)));
-
-        private static long ShapeKeyOf(in ForestTree tree, double year, in TreeSite site) =>
-            (TreeShapeSpec.From(tree, year, site, 0) with { Leaves = LeafState.Full }).ShapeKey;
-
-        private static int CollectIndividualStems(ForestSystem forest, Tile tile, Span<TreeInstance> output)
-        {
-            if (!forest.TryGetPresentedPatch(tile.Id, out var patch)) return 0;
-            int count = Math.Min(patch.Count, output.Length);
-            for (int i = 0; i < count; i++) output[i] = IndividualStem(tile, patch.Trees[i], forest.ForestYear);
-            return count;
-        }
-
-        private readonly List<(OpenTK.Mathematics.Vector2, float, float)> crownNeighbours = new();
-
-        /// <summary>
-        /// Room for one crown among the crowns on its own and the eight surrounding tiles (frozen chunk
-        /// snapshot where available, so every LOD shapes the same way). World units.
-        /// </summary>
-        private CrownSpace CrownSpaceOf(Tile tile, in ForestTree tree, ForestSystem forest,
-            Dictionary<int, ForestTreeStore.Patch> snapshots, double year)
-        {
-            crownNeighbours.Clear();
-            var size = tree.At(year);
-            SurfacePoint(tile, tree.U, tree.V, out float x, out float y, out _);
-            int column = Math.Clamp((int)MathF.Floor((x + offsetX) / tileSizeH), 0, settings.TileColumns - 1);
-            int row = Math.Clamp((int)MathF.Floor((y + offsetY) / tileSizeV), 0, settings.TileRows - 1);
-            for (int du = -1; du <= 1; du++)
-                for (int dv = -1; dv <= 1; dv++)
-                {
-                    int u = column + du, v = row + dv;
-                    if (u < 0 || v < 0 || u >= settings.TileColumns || v >= settings.TileRows) continue;
-                    Tile other = getTileByCoords(u, v);
-                    if (!snapshots.TryGetValue(other.Id, out var patch) && !forest.TryGetPresentedPatch(other.Id, out patch)) continue;
-                    for (int j = 0; j < patch.Count; j++)
-                    {
-                        var neighbour = patch.Trees[j];
-                        if (neighbour.Id == tree.Id) continue;
-                        var dimensions = neighbour.At(year);
-                        SurfacePoint(other, neighbour.U, neighbour.V, out float nx, out float ny, out _);
-                        crownNeighbours.Add((new(nx, ny), dimensions.CrownRadius * TreeMetresToWorld, dimensions.Height));
-                    }
-                }
-            return CrownSpace.Measure(new(x, y), size.CrownRadius * TreeMetresToWorld, size.Height,
-                System.Runtime.InteropServices.CollectionsMarshal.AsSpan(crownNeighbours));
-        }
-
-        internal static TreeInstance IndividualStem(Tile tile, in ForestTree tree, double year)
-        {
-            ForestTreeDimensions size = tree.At(year);
-            TreeModel model = TreeModel.For(tree.Species);
-            float scale = size.Height * TreeMetresToWorld / model.TotalHeight;
-            float width = size.CrownRadius * TreeMetresToWorld / (model.CrownRadius * scale);
-            float crownFraction = TreeLifeStages.CrownFraction(tree.Species,
-                TreeLifeStages.Of(tree.Species, tree.Age(year)));
-            float crownHeight = size.Height * crownFraction * TreeMetresToWorld;
-            float rise = crownHeight / (model.CrownHeight * scale);
-            float boleHeight = size.Height * TreeMetresToWorld - crownHeight * (1 - model.CrownDrop);
-            // Diorama trunks remain legible; this mapping never changes physical timber volume.
-            float trunkScale = size.Diameter * TreeMetresToWorld * 0.85f / model.TrunkRadius;
-            SurfacePoint(tile, tree.U, tree.V, out float x, out float y, out float z);
-            var stand = new ForestStand(tree.Species, tree.Age(year), ForestTree.Volume(size) / 100, tree.Health);
-            return new(stand, unchecked((int)tree.Seed), x, y, z, scale,
-                ForestTreeStore.Unit(ForestTreeStore.Random(tree.Seed + 11)) * MathF.Tau,
-                ForestTreeStore.Unit(ForestTreeStore.Random(tree.Seed + 17)) - 0.5f,
-                width, rise, DetailLevel(size.CrownRadius * TreeMetresToWorld), trunkScale, boleHeight / model.TrunkHeight);
-        }
 
         private IEnumerable<bool> BuildIndividualForestChunk(TerrainChunk chunk, IndividualForestChunk geometry, ForestSystem forest, GraphicsSettings graphics, ForestLod lod)
         {
@@ -780,27 +712,11 @@ namespace ForesTycoon
                     int id = chunk.TileIds[end++];
                     if (!TryGetPatch(id, out var patch)) continue;
                     Tile tile = tiles[id];
-                    if (!coverage) {
-                        for (int i = 0; i < patch.Count; i++) {
-                            ForestTree tree = patch.Trees[i];
-                            var stem = IndividualStem(tile, tree with { Health = 1 }, geometry.AnchorYear);
-                            var site = ForestTreeSites.Gap(patch.Trees, patch.Count, i, tileSizeH / TreeMetresToWorld,
-                                tileSizeV / TreeMetresToWorld, geometry.AnchorYear, ((IForestHabitat)map).GetNormalizedElevation(id))
-                                with { Space = CrownSpaceOf(tile, tree, forest, snapshots, geometry.AnchorYear) };
-                            var spec = TreeShapeSpec.From(tree, geometry.AnchorYear, site, stem.Yaw) with { Leaves = LeafState.Full };
-                            requests.Add(new(spec, site, stem, lod));
-                        }
-                    }
-                    if (patch.DeadTrees != null)
-                        foreach (var dead in patch.DeadTrees) {
-                            var stem = IndividualStem(tile, dead.Tree, dead.DeathYear);
-                            var spec = TreeShapeSpec.From(dead.Tree, dead.DeathYear, TreeSite.Open, stem.Yaw, dead: true);
-                            requests.Add(new(spec, TreeSite.Open, stem, ForestLod.Near));
-                        }
+                    forestGenerator.AppendMeshRequests(tile, patch, forest, snapshots, geometry.AnchorYear, lod, !coverage, requests);
                     yield return true;
                 }
                 var meshes = new DendroTreeGenerator.Mesh[requests.Count];
-                foreach (bool unit in GenerateTreeMeshBatch(requests, meshes)) yield return unit;
+                foreach (bool unit in TreeMeshBatch.Generate(requests, meshes, SynchronousForestBuilds)) yield return unit;
 
                 int nextMesh = 0;
                 for (int tileIndex = begin; tileIndex < end; tileIndex++) {
@@ -820,7 +736,7 @@ namespace ForesTycoon
                         geometry.NextStageYear = Math.Min(geometry.NextStageYear,
                             tree.BirthYear + Math.Min(TreeLifePhases.NextAge(tree.Species, phase), TreeLifeStages.NextAge(tree.Species, stage)));
                         if (coverage) {
-                            var instance = CoverageOf(tile, tree, geometry.AnchorYear, phase, out bool whorled);
+                            var instance = ForestIndividualGenerator.CoverageOf(tile, tree, geometry.AnchorYear, phase, out bool whorled);
                             var group = whorled ? whorledInstances : instances;
                             geometry.LivingSpans.Add(new(tree.Id, id, 0, 0, 0, 0, 0, 0, group.Count, whorled));
                             group.Add(instance);
@@ -866,12 +782,12 @@ namespace ForesTycoon
                             AppendAt(individualWood, mesh.Trunk, root);
                             AppendAt(individualWood, mesh.Branches, root);
                             individualWoodGrowth.Repeat(ForestVertexGrowth.DeadWood(
-                                root, dead.DeathYear, dead.Tree.Dimensions.Diameter * TreeMetresToWorld, stem.Yaw), mesh.Trunk.Length + mesh.Branches.Length);
+                                root, dead.DeathYear, dead.Tree.Dimensions.Diameter * TreeScale.MetresToWorld, stem.Yaw), mesh.Trunk.Length + mesh.Branches.Length);
                             yield return true;
                         }
                     if (patch.Stumps != null) foreach (var stump in patch.Stumps) {
                         geometry.NextStageYear = Math.Min(geometry.NextStageYear, geometry.AnchorYear + 1.0 / 12);
-                        TreeInstance stem = IndividualStem(tile, stump.Felled, stump.FelledYear);
+                        TreeInstance stem = ForestIndividualGenerator.IndividualStem(tile, stump.Felled, stump.FelledYear);
                         var wood = DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () => DrawStump(stem, (float)stump.DecayProgress));
                         individualWood.AddRange(wood);
                         individualWoodGrowth.Repeat(new(Vector3.Zero, Vector3.Zero), wood.Length);
@@ -937,42 +853,6 @@ namespace ForesTycoon
             }
         }
 
-        private readonly record struct ForestMeshInput(TreeShapeSpec Spec, TreeSite Site, TreeInstance Stem, ForestLod Lod);
-
-        private IEnumerable<bool> GenerateTreeMeshBatch(List<ForestMeshInput> requests, DendroTreeGenerator.Mesh[] meshes)
-        {
-            if (requests.Count == 0) yield break;
-            if (SynchronousForestBuilds) {
-                for (int i = 0; i < requests.Count; i++) meshes[i] = Generate(requests[i]);
-                yield break;
-            }
-            object species = ForestSpeciesBook.CaptureContext();
-            var cancellation = new System.Threading.CancellationTokenSource();
-            var options = new ParallelOptions {
-                MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount - 2, 1, 4),
-                CancellationToken = cancellation.Token
-            };
-            var worker = Task.Run(() => Parallel.For(0, requests.Count, options, i =>
-                meshes[i] = ForestSpeciesBook.WithContext(species, () => Generate(requests[i]))), cancellation.Token);
-            try {
-                while (SimulationWork.TaskPending(worker)) yield return false;
-                worker.GetAwaiter().GetResult();
-            }
-            finally {
-                if (worker.IsCompleted) cancellation.Dispose();
-                else {
-                    cancellation.Cancel();
-                    _ = worker.ContinueWith(completed => {
-                        _ = completed.Exception;
-                        cancellation.Dispose();
-                    }, System.Threading.CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-                }
-            }
-
-            static DendroTreeGenerator.Mesh Generate(ForestMeshInput input) => input.Spec.Dead
-                ? DendroTreeGenerator.Generate(input.Spec, input.Lod)
-                : DendroTreeGenerator.GenerateSeasonal(input.Spec, input.Lod);
-        }
 
         private void DrawIndividualTrees(ForestSystem forest, RenderContext context, GraphicsSettings graphics, bool deferMaintenance)
         {
@@ -1177,7 +1057,7 @@ namespace ForesTycoon
                     foreach (var cut in geometry.Cuts) {
                         if (geometry.HiddenTiles.Contains(cut.Span.Tile)) continue;
                         var stump = cut.Stump;
-                        DrawStump(IndividualStem(tiles[cut.Span.Tile], stump.Felled, stump.FelledYear), (float)stump.DecayProgress);
+                        DrawStump(ForestIndividualGenerator.IndividualStem(tiles[cut.Span.Tile], stump.Felled, stump.FelledYear), (float)stump.DecayProgress);
                     }
                 });
             var bounds = visibleRegion.View;

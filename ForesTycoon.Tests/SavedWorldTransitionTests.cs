@@ -7,6 +7,46 @@ namespace ForesTycoon.Tests;
 public class SavedWorldTransitionTests
 {
     [Fact]
+    public void CancellingASessionBeforeTheTickBoundaryLeavesOtherRequestsIntact()
+    {
+        using var world = new SimulationWorld(TerrainSettings.Default.WithNodeSize(9, 17));
+        var original = world.Map;
+        Assert.False(world.ContinueUpdate(1d / 30, 1));
+        var session = new WorldLoadSession();
+        Assert.True(session.Start(world, "cancel-before-read.save", SaveRuntimePolicy.RequireCurrent));
+        var next = world.RequestScenario(SimulationWorld.DefaultScenario(seed: 42, size: 16));
+        session.Cancel();
+        Assert.True(session.TryFinish(world, out var outcome));
+        Assert.False(outcome.Applied);
+        Assert.Null(outcome.Error);
+        while (!world.ContinueUpdate(1d / 30, 64)) { }
+        Assert.True(world.GenerationPending);
+        Assert.Same(original, world.Map);
+        world.CancelGeneration();
+        Assert.True(next.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public void FleetRouteQueriesRemainBoundToTheirOwnTerrainAcrossReplacement()
+    {
+        using var source = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        source.Map.BuildRoadTilePath(34, 50, RoadPaving.Macadam);
+        using var save = new MemoryStream();
+        source.Save(save);
+        using var live = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 17), (_, _) => 2));
+        var retiredFleet = live.VehicleState;
+        save.Position = 0;
+        live.Load(save);
+        int[] road = [34, 50];
+        Assert.Throws<ArgumentException>(() => retiredFleet.RoadRouteFactory(road));
+        var expected = source.VehicleState.RoadRouteFactory(road).Sample(0);
+        Assert.Equal(expected, live.VehicleState.RoadRouteFactory(road).Sample(0));
+        var route = new WorkResult<VehicleRoadRoute>();
+        SimulationWork.Complete(live.VehicleState.RoadRouteWorkFactory(road, route));
+        Assert.Equal(expected, route.Value.Sample(0));
+    }
+
+    [Fact]
     public async Task WorkingHarvesterRestoresAtABoundaryAndContinuesTheSameHaul()
     {
         using var source = WorldLoader.CreateStart(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath), false);
@@ -54,17 +94,23 @@ public class SavedWorldTransitionTests
             Assert.Same(original, live.Map);
             live.Update(1d / 30);
             SaveGameFile.Write(path, stream => stream.WriteByte((byte)'{'));
-            var failed = live.RequestLoad(path);
+            var failed = live.BeginLoad(path);
             Finish(live);
-            Assert.Null(await failed);
+            Assert.Null(await failed.Completion);
             Assert.NotEmpty(live.GenerationError);
             Assert.Same(original, live.Map);
             live.Update(1d / 30);
             Assert.Equal(2UL, live.SimulationTick);
             SaveGameFile.Write(path, stream => live.Save(stream));
-            var retried = live.RequestLoad(path);
+            string failureMessage = failed.Error;
+            Assert.False(string.IsNullOrWhiteSpace(failureMessage));
+            var retried = live.BeginLoad(path);
             Finish(live);
-            Assert.Same(live.Map, await retried);
+            Assert.Same(live.Map, await retried.Completion);
+            Assert.True(retried.AppliedTo(live));
+            Assert.Null(retried.Error);
+            Assert.False(failed.AppliedTo(live));
+            Assert.Equal(failureMessage, failed.Error);
             Assert.NotSame(original, live.Map);
             Assert.Equal(2UL, live.SimulationTick);
         } finally { File.Delete(path); }

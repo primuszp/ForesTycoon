@@ -113,7 +113,7 @@ public class ForestSpeciesCatalogTests
                 });
             if (leafy && mesh.Crown.Length > 0)
             {
-                float height = spec.Size.Height * Terrain.TreeMetresToWorld;
+                float height = spec.Size.Height * TreeScale.MetresToWorld;
                 Assert.Equal(height, mesh.Crown.Max(v => v.Position.Z), 3);
             }
             Assert.InRange((mesh.Trunk.Length + mesh.Branches.Length + mesh.Crown.Length) / 3, 1, leafy ? species == ForestSpecies.Pine && phase >= TreeLifePhase.Mature ? 5200 : 1800 : 2300);
@@ -149,7 +149,7 @@ public class ForestSpeciesCatalogTests
         var size = ForestTreeGrowth.Initial(species, ForestSpeciesProfile.For(species).MatureAgeYears * 1.5f, 1);
         var mesh = DendroTreeGenerator.Generate(new TreeShapeSpec(species, 3, TreeLifePhase.Mature, size, 1, new TreeSite(0.85f), LeafState.Full, 0.2f), ForestLod.Near);
         Assert.True(mesh.StemCount > 10);
-        Assert.True(mesh.Crown.Min(v => v.Position.Z) < size.Height * Terrain.TreeMetresToWorld * 0.2f);
+        Assert.True(mesh.Crown.Min(v => v.Position.Z) < size.Height * TreeScale.MetresToWorld * 0.2f);
         // No root flare or buttress roots on a bush.
         var spec = new TreeShapeSpec(species, 3, TreeLifePhase.Mature, size, 1, new TreeSite(0.85f), LeafState.Full, 0.2f);
         Assert.Equal(0, new TreeForm(spec).FlareStrength);

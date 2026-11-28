@@ -53,6 +53,18 @@ public static class RuleProjectMigrations
                 if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue)) project.Behaviors.Graphs.Add(graph);
             project.Version = 11;
         }
+        if (project.Version == 11) {
+            foreach (var graph in RuleProject.CreateDefault().Behaviors.Graphs.Where(g => g.Hook is "forest.fenceUnitCost" or "forest.fenceProtection"))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(graph);
+            project.Version = 12;
+        }
+        if (project.Version == 12) {
+            foreach (var graph in RuleProject.CreateDefault().Behaviors.Graphs.Where(g => g.Hook is "forest.fenceWear" or "forest.fenceRepairCost"))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(graph);
+            project.Version = 13;
+        }
     }
     private static void UpgradeGeometry(RuleProject project)
     {

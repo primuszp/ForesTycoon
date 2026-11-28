@@ -1,0 +1,2 @@
+Saved estate restored in the game window at tick 480.
+Game smoke: smoothed full frame=17,72ms, render=17,64ms, simulation=0,02ms

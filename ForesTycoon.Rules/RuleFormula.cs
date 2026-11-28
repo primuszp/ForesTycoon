@@ -666,6 +666,8 @@ public sealed class WorldScenario
     public List<SpeciesDefinition> Species { get; set; } = new();
     /// <summary>Roads built with the scene, in order, at no cost: each runs from one tile to another along the game's road path.</summary>
     public List<RoadSegment> Roads { get; set; } = new();
+    /// <summary>Ordered tile-centre polygons of permanent forest compartments.</summary>
+    public List<int[]> Compartments { get; set; } = new();
     /// <summary>Specialized plants indexed by footprint origin. An omitted type denotes the original estate mill.</summary>
     public Dictionary<int, ForestIndustry> IndustryKinds { get; set; } = new();
     /// <summary>Plant origins, retaining the original scene-file field name.</summary>
@@ -802,6 +804,12 @@ public sealed class WorldScenario
                 throw new InvalidDataException($"{z.Name}: a szín #RRGGBB legyen.");
         }
         Roads ??= new(); Sawmills ??= new(); Depots ??= new();
+        Compartments ??= new();
+        var managedTiles = new HashSet<int>();
+        foreach (var corners in Compartments) {
+            if (!ForestBoundary.TryFill(corners, Size, Size, out var tiles) || tiles.Any(tile => !managedTiles.Add(tile)))
+                throw new InvalidDataException("Érvénytelen vagy átfedő erdőrészlethatár.");
+        }
         IndustryKinds ??= new();
         if (IndustryKinds.Any(entry => !Sawmills.Contains(entry.Key) || !Enum.IsDefined(entry.Value)))
             throw new InvalidDataException("Ismeretlen üzem vagy érvénytelen üzemtípus a pályán.");

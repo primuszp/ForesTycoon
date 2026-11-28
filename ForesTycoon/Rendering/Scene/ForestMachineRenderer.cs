@@ -1,4 +1,5 @@
 ﻿using System;
+using static ForesTycoon.VehicleCargoGeometry;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -657,23 +658,6 @@ namespace ForesTycoon
                     }
                 }
             });
-        }
-
-        // An axis-aligned box in the machine frame: top lit, sides shaded, end faces showing the light cut wood.
-        private static void Box(Matrix4 frame, Vector3 min, Vector3 max, Color colour)
-        {
-            Vector3 P(float x, float y, float z) => Vector3.TransformPosition(new Vector3(x, y, z), frame);
-            Color Shade(float f) => Color.FromArgb(colour.A, (int)(colour.R * f), (int)(colour.G * f), (int)(colour.B * f));
-            void Face(Color c, Vector3 a, Vector3 b, Vector3 d, Vector3 e)
-            {
-                DynamicPrimitiveBatch.Color4(c);
-                DynamicPrimitiveBatch.Vertex3(a); DynamicPrimitiveBatch.Vertex3(b); DynamicPrimitiveBatch.Vertex3(d); DynamicPrimitiveBatch.Vertex3(e);
-            }
-            Face(Shade(1.05f), P(min.X, min.Y, max.Z), P(max.X, min.Y, max.Z), P(max.X, max.Y, max.Z), P(min.X, max.Y, max.Z));
-            Face(Shade(0.8f), P(min.X, min.Y, min.Z), P(max.X, min.Y, min.Z), P(max.X, min.Y, max.Z), P(min.X, min.Y, max.Z));
-            Face(Shade(0.7f), P(min.X, max.Y, min.Z), P(max.X, max.Y, min.Z), P(max.X, max.Y, max.Z), P(min.X, max.Y, max.Z));
-            Face(Shade(0.9f), P(max.X, min.Y, min.Z), P(max.X, max.Y, min.Z), P(max.X, max.Y, max.Z), P(max.X, min.Y, max.Z));
-            Face(Shade(0.9f), P(min.X, min.Y, min.Z), P(min.X, max.Y, min.Z), P(min.X, max.Y, max.Z), P(min.X, min.Y, max.Z));
         }
 
         public void Dispose()

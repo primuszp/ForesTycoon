@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using ImGuiNET;
 using OpenTK.Mathematics;
@@ -9,12 +8,8 @@ namespace ForesTycoon
 {
     sealed partial class Viewport
     {
-        private IEnumerator<float> mapPreparation;
-        private IEnumerator<int> worldCreation;
-        private readonly WorkResult<GameWorld> createdWorld = new();
+        private StartupWorldLoad startup;
         private bool loadingPresented;
-        private float loadingProgress;
-        private string loadingStage = "A táj létrehozása…";
         private readonly string sceneProject;
         private RuleProject handoffProject;
         private SetRuleProjectCommand handoffCommand;
@@ -28,23 +23,17 @@ namespace ForesTycoon
             {
                 if (world == null)
                 {
-                    void Stage(string stage) { if (!string.IsNullOrEmpty(stage)) loadingStage = stage; }
-                    worldCreation ??= (resumeWorld == null
-                        ? WorldLoader.CreateStartWork(createdWorld, sceneProject, reportStage: Stage)
-                        : WorldLoader.CreateSavedWork(createdWorld, resumeWorld, handoffProjectPath == null ? SaveRuntimePolicy.RequireCurrent : SaveRuntimePolicy.Handoff, true, Stage)).GetEnumerator();
-                    long creationStarted = Stopwatch.GetTimestamp();
-                    int slices = 0;
-                    while (slices++ < 4096 && Stopwatch.GetElapsedTime(creationStarted).TotalMilliseconds < 4) {
-                        if (worldCreation.MoveNext()) continue;
-                        worldCreation.Dispose(); worldCreation = null; world = createdWorld.Value; break;
-                    }
-                    if (world == null) { DrawLoadingScreen(); return; }
+                    startup ??= new StartupWorldLoad(sceneProject, resumeWorld,
+                        handoffProjectPath == null ? SaveRuntimePolicy.RequireCurrent : SaveRuntimePolicy.Handoff, rendering: true);
+                    if (!startup.TryTake(out world)) { DrawLoadingScreen(); return; }
+                    worldLoad.MapChanged(world);
                     world.Graphics.ForestQuality.Mode = captureDirectory == null ? ForestDetailMode.Adaptive : ForestDetailMode.Camera;
                     if (handoffProjectPath != null) {
                         handoffProject = RuleProject.FromJson(System.IO.File.ReadAllText(handoffProjectPath));
                         handoffCommand = world.QueueRuleProject(handoffProject);
                     }
                     simulationClock.Reset(world.SimulationTick);
+                    if (FenceProbe != null || WildlifeProbe != null) simulationClock.IsPaused = true;
                     currentMapTiles = world.MapTileColumns;
                     FrameCompactEstate();
                     if (profileHaulPan) {
@@ -58,39 +47,18 @@ namespace ForesTycoon
                     world.Graphics.InspectGrid = true;
                     interaction = new WorldInteractionController(world) { TargetPicked = SendTargetPicked };
                 }
-                if (world.ForegroundPending) {
-                    long commandsStarted = Stopwatch.GetTimestamp();
-                    do { world.ContinueCommands(); }
-                    while (world.ForegroundPending && Stopwatch.GetElapsedTime(commandsStarted).TotalMilliseconds < 4);
-                    if (world.ForegroundPending) { DrawLoadingScreen(); return; }
+                if (startup.PrepareView(world, CreateWorldRenderContext)) {
+                    loadingPresented = false;
+                    isLoaded = true;
+                    if (startupForestDetailMode is ForestDetailMode mode)
+                        world.Graphics.ForestQuality.Mode = mode;
+                    else if (RememberForestDetail)
+                        world.Graphics.ForestQuality.Mode = ForestDetailPreference.Read();
+                    frameClock.Reset();
+                    SetupViewport();
                 }
-                mapPreparation ??= world.PrepareMapGeometry(CreateWorldRenderContext()).GetEnumerator();
-                long started = Stopwatch.GetTimestamp();
-                do
-                {
-                    if (!mapPreparation.MoveNext())
-                    {
-                        mapPreparation.Dispose(); mapPreparation = null;
-                        loadingProgress = 1;
-                        loadingPresented = false;
-                        isLoaded = true;
-                        if (startupForestDetailMode is ForestDetailMode mode)
-                            world.Graphics.ForestQuality.Mode = mode;
-                        else if (RememberForestDetail)
-                            world.Graphics.ForestQuality.Mode = ForestDetailPreference.Read();
-                        frameClock.Reset();
-                        SetupViewport();
-                        break;
-                    }
-                    loadingProgress = mapPreparation.Current;
-                }
-                while (Stopwatch.GetElapsedTime(started).TotalMilliseconds < 4);
             }
-            else
-            {
-                loadingProgress = 0;
-                loadingPresented = true;
-            }
+            else loadingPresented = true;
 
             DrawLoadingScreen();
             if (isLoaded && handoffCommand != null) {
@@ -115,7 +83,7 @@ namespace ForesTycoon
                 ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.AlwaysAutoResize);
             ImGui.TextUnformatted("ForesTycoon");
             ImGui.Spacing();
-            ImGui.TextUnformatted(world == null ? loadingStage : "Erdők és pályaelemek előkészítése…");
+            ImGui.TextUnformatted(world == null ? startup?.Stage ?? "A táj létrehozása…" : "Erdők és pályaelemek előkészítése…");
             if (world == null) {
                 // Generation has no meaningful total yet: show activity, not a fabricated percentage.
                 var start = ImGui.GetCursorScreenPos();
@@ -127,7 +95,7 @@ namespace ForesTycoon
                 float x = (float)(.5 - .5 * Math.Cos(ImGui.GetTime() * 3)) * (size.X - block);
                 draw.AddRectFilled(start + new NVec2(x, 0), start + new NVec2(x + block, size.Y), ImGui.GetColorU32(ImGuiCol.PlotHistogram), 3);
             }
-            else ImGui.ProgressBar(loadingProgress, new NVec2(-1, 0));
+            else ImGui.ProgressBar(startup.GeometryProgress, new NVec2(-1, 0));
             ImGui.TextWrapped("A terep és a kezdő nézet fái betöltődnek.");
             ImGui.End();
             imgui.Render();

@@ -293,7 +293,7 @@ namespace ForesTycoon
 
             Add("wildlife.habitat", "Vadállomány élőhelye", "Vadak", "Térképcella / állat", "Erdő- vagy tereprevízió változás",
                 "ForesTycoon.Simulation/World/WildlifeSystem.cs", "CollectWildlifeSpots", "forest.trees|terrain.height|terrain.water|road.network", "wildlife.state",
-                "Járható élőhelyből induló állatok; élőhely nélkül eltűnnek. Nincs demográfiai vagy erdei vadkármodell.");
+                "Járható élőhelyből induló állatok; élőhely nélkül eltűnnek. A helyi legelési terhelésből a projekt havi vadkárszabálya vezérhajtásveszteséget számít.");
             Add("wildlife.forage", "Éhség és helyi táplálékfogyás", "Vadak", "Állat / cella", "Világlépés",
                 "ForesTycoon.Simulation/World/WildlifeSystem.cs", "Hunger", "wildlife.state|terrain.moisture|wildlife.time", "wildlife.state|wildlife.forage",
                 "Éhség nő, állva táplálkozva csökken; helyi táplálék fogy és idővel regenerálódik. Ez nem írja a faegyedek egészségét.");

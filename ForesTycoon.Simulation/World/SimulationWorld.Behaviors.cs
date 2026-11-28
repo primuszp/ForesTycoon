@@ -103,6 +103,7 @@ namespace ForesTycoon
             forest.GrowthRules = TreeGrowthWork;
             Logistics.Behaviors = active;
             Logistics.Gameplay = wildlife.Gameplay = map.Gameplay = behaviorPolicy.Gameplay;
+            wildlife.FenceBlocks = (target, origin, seed) => Logistics?.FenceBlocks(target, origin, seed) == true;
             wildlife.RuleStep = WildlifeRuleWork;
             wildlife.PopulationRuleStep = PopulationRuleWork;
             wildlife.BirthRuleStep = ids => CreatedObjectsWork("animal", ids);

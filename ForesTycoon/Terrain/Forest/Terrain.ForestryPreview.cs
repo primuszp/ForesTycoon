@@ -13,6 +13,7 @@ namespace ForesTycoon
         private int forestryPreviewStart = -1;
         private int forestryPreviewEnd = -1;
         private bool forestryPreviewRemoval;
+        private int[] compartmentPreview;
         // Reused between frames: the preview is rebuilt every frame, and a Span cannot cross
         // into the batch callbacks the primitive batch is driven by.
         private readonly int[] forestryPreviewTiles = new int[TerrainMap.MaximumAreaTiles];
@@ -22,12 +23,13 @@ namespace ForesTycoon
             get
             {
                 if (forestryPreviewStart < 0 || forestryPreviewEnd < 0) return 0;
-                return map.GetTileRectangle(forestryPreviewStart, forestryPreviewEnd, forestryPreviewTiles);
+                return compartmentPreview?.Length ?? map.GetTileRectangle(forestryPreviewStart, forestryPreviewEnd, forestryPreviewTiles);
             }
         }
 
-        public void SetForestryPreview(int startTileId, int endTileId, bool removal)
+        public void SetForestryPreview(int startTileId, int endTileId, bool removal, int[] parcel = null)
         {
+            compartmentPreview = parcel;
             forestryPreviewStart = startTileId;
             forestryPreviewEnd = endTileId;
             forestryPreviewRemoval = removal;
@@ -35,6 +37,7 @@ namespace ForesTycoon
 
         public void ClearForestryPreview()
         {
+            compartmentPreview = null;
             forestryPreviewStart = -1;
             forestryPreviewEnd = -1;
             forestryPreviewRemoval = false;
@@ -44,8 +47,8 @@ namespace ForesTycoon
         {
             if (forestryPreviewStart < 0 || forestryPreviewEnd < 0) return;
 
-            int[] tileIds = forestryPreviewTiles;
-            int count = map.GetTileRectangle(forestryPreviewStart, forestryPreviewEnd, tileIds);
+            int[] tileIds = compartmentPreview ?? forestryPreviewTiles;
+            int count = ForestryPreviewCount;
             if (count == 0) return;
 
             // Same palette as the road preview: white places, red removes.

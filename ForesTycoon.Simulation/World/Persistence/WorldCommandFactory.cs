@@ -23,6 +23,8 @@ namespace ForesTycoon
             WorldCommandKind.SendHome => new SendHomeCommand(record.A, record.Flag),
             WorldCommandKind.PlaceSawmill => new PlaceSawmillCommand(record.A, (ForestIndustry)record.B),
             WorldCommandKind.SupplyIndustry => new SupplyIndustryCommand(record.A, (IndustrySupply)record.B),
+            WorldCommandKind.DefineCompartment => new DefineCompartmentCommand(System.Text.Json.JsonSerializer.Deserialize<int[]>(record.RuleJson)),
+            WorldCommandKind.CompartmentOrder => new CompartmentOrderCommand(record.A, (CompartmentWork)record.B, record.C),
             WorldCommandKind.TendPlantation => new TendPlantationCommand(record.A, record.B),
             WorldCommandKind.SpawnVehicle => new SpawnVehicleCommand(),
             WorldCommandKind.SetWeather => new SetWeatherCommand((WeatherPreset)record.A,record.B,record.C),
