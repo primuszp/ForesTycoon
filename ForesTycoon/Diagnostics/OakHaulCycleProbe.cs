@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using OpenTK.Mathematics;
+
+namespace ForesTycoon;
+
+/// <summary>Trace the shipped prescription using only the inventory and tree patches available to the renderer.</summary>
+internal sealed class OakHaulCycleProbe(string directory)
+{
+    private readonly HashSet<string> seen = new();
+    private readonly Stopwatch timer = Stopwatch.StartNew();
+    private readonly HashSet<ulong> retained = new();
+    private bool initialized;
+    private const double Epsilon = .0001;
+
+    private ulong? requestedAt;
+
+    internal bool Check(GameWorld world, WorldPresentationFrame frame, int width, int height, FixedStepClock clock = null)
+    {
+        var logistics = world.Logistics;
+        var site = logistics.Sites.Single();
+        var inventory = frame.Timber;
+        var harvester = logistics.Machines.Single(m => m.Kind == ForestMachineKind.Harvester);
+        var hauler = logistics.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder);
+        var processor = harvester.WorkPresentation.Current.GetValueOrDefault();
+        var forwarder = hauler.WorkPresentation.Current.GetValueOrDefault();
+        var mill = inventory.Mills[logistics.Mills.Single().TileId];
+        double onTruck = inventory.Trucks.Values.Sum(t => t.Volume);
+        foreach (var vehicle in world.VehicleState.Vehicles)
+            if (vehicle.LocalCargo && inventory.Trucks.TryGetValue(vehicle.Id, out var load) &&
+                Math.Abs(load.Fill * vehicle.CargoCapacity - load.Volume) > Epsilon)
+                throw new InvalidDataException("Truck load geometry disagrees with its published volume.");
+        double ground = 0, felled = 0;
+        var living = new HashSet<ulong>();
+        int cut = 0;
+        int groundTile = -1;
+        foreach (int tile in site.Tiles) {
+            if (!world.Forest.TryGetPresentedPatch(tile, out var patch)) throw new InvalidDataException("Lost oak patch.");
+            ground += patch.Depot;
+            if (patch.Depot > 0) groundTile = tile;
+            for (int i = 0; i < patch.Count; i++) living.Add(patch.Trees[i].Id);
+            if (patch.Stumps == null) continue;
+            foreach (var stump in patch.Stumps) {
+                if (!site.MarkedTrees.Contains(stump.Felled.Id)) continue;
+                cut++;
+                felled += ForestTree.Volume(stump.Felled.Dimensions);
+            }
+        }
+        if (!initialized) {
+            retained.UnionWith(living.Except(site.MarkedTrees));
+            initialized = true;
+        }
+        if (!retained.IsSubsetOf(living) || site.MarkedTrees.Count(id => living.Contains(id)) + cut != site.MarkedTrees.Count)
+            throw new InvalidDataException("Thinning changed a retained tree or lost a marked stem.");
+        double source = inventory.Stacks[logistics.Stacks[0].Tile], road = inventory.Stacks[logistics.Stacks[1].Tile];
+        double inTransit = ground + processor.Cargo + source + forwarder.HeldVolume + forwarder.Cargo + road + onTruck;
+        if (Math.Abs(felled - inTransit - mill.Received) > Epsilon || Math.Abs(mill.Received - mill.Processed - mill.Stock) > Epsilon)
+            throw new InvalidDataException($"Unbalanced timber at tick {world.SimulationTick}: cut={felled:R}, in transit={inTransit:R}, mill={mill.Received:R}.");
+        bool done = cut == site.MarkedTrees.Count && inTransit < Epsilon && mill.Received > 0;
+        if (directory != null) {
+            Stage("01-standing", cut == 0);
+            Stage("02-stump-and-ground", cut > 0 && ground > 0, tile: groundTile);
+            Stage("03-processor", processor.Cargo > 0, actor: harvester.Id);
+            Stage("04-forest-stack", source > 0, tile: logistics.Stacks[0].Tile);
+            Stage("05-grapple", forwarder.Held, actor: hauler.Id);
+            Stage("06-forwarder", forwarder.Cargo > 0 && !forwarder.Held, actor: hauler.Id);
+            Stage("07-road-stack", road > 0, tile: logistics.Stacks[1].Tile);
+            if (logistics.Trucks[0].Vehicle is { } truck)
+                Stage("08-truck", seen.Contains("07-road-stack") && onTruck >= 1, actor: ActorPresentationEvents.TruckId(truck));
+            Stage("09-mill", done, tile: logistics.Mills[0].TileId);
+            if (timer.Elapsed.TotalMinutes > 4) throw new TimeoutException("Oak haul did not finish within four minutes.");
+            if (done && seen.Count != 9) throw new InvalidDataException("Incomplete visual trace: " + string.Join(", ", seen));
+        }
+        if (!done && clock != null && requestedAt != clock.Tick) {
+            // Sample each published tick once in both windows, including brief crane and truck transfers.
+            // Manual ticks drive the probe while unpaused presentation keeps the machine audio active.
+            clock.Speed = 0;
+            clock.IsPaused = false;
+            requestedAt = clock.Tick;
+            clock.RequestTick();
+        }
+        return done;
+
+        void Stage(string name, bool reached, int tile = -1, long? actor = null)
+        {
+            if (!reached || seen.Contains(name)) return;
+            Vector3 point = default;
+            if (actor is long id) {
+                var source = frame.Emitters.FirstOrDefault(e => e.Id == id);
+                if (source.Event == null) return;
+                point = source.Position;
+            }
+            else if (tile >= 0) world.Map.TryGetTileCenter(tile, out point);
+            seen.Add(name);
+            Directory.CreateDirectory(directory);
+            string path = Path.Combine(directory, name + ".png");
+            if (tile < 0 && actor == null) FramebufferCapture.SavePng(path, width, height);
+            else {
+                // Crop the pixels just presented by this host, retaining the camera, lens and detail.
+                var view = frame.View;
+                var p = Vector3.TransformPosition(point, frame.Orientation);
+                int w = Math.Min(width, 600), h = Math.Min(height, 400);
+                int x = (int)((p.X - view.ViewMinX) * width / (view.ViewMaxX - view.ViewMinX));
+                int y = (int)((p.Y - view.ViewMinY) * height / (view.ViewMaxY - view.ViewMinY));
+                FramebufferCapture.SavePng(path, w, h, Math.Clamp(x - w / 2, 0, width - w), Math.Clamp(y - h / 2, 0, height - h));
+            }
+            Console.WriteLine(FormattableString.Invariant($"{name} tick={frame.View.SimulationTick} cut={cut} volume={felled:F5} ground={ground:F5} processor={processor.Cargo:F5} forestStack={source:F5} grapple={forwarder.HeldVolume:F5} forwarder={forwarder.Cargo:F5} roadStack={road:F5} truck={onTruck:F5} mill={mill.Received:F5} millStock={mill.Stock:F5} processed={mill.Processed:F5}"));
+        }
+    }
+}

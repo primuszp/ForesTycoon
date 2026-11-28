@@ -32,10 +32,14 @@ namespace ForesTycoon.Rendering
         IForestStateBuffer ForestState { get; set; }
         void SetData(Vertex[] data, bool retainCpuCopy);
         void SetElements(uint[] data);
+        long? ForestUploadBytes => null;
         void SetForestGrowth(ForestVertexGrowth[] data);
-        IEnumerable<bool> UploadForestPages(List<Vertex> data, List<ForestVertexGrowth> growth);
+        IEnumerable<bool> UploadForestPages(MeshPages<Vertex> data, ForestGrowthRuns growth);
         void DrawArray(bool useGeometryShader);
         void DrawRange(int first, int count, bool useGeometryShader);
+        void DrawRanges(int[] starts, int[] lengths, int ranges, bool useGeometryShader) {
+            for (int i = 0; i < ranges; i++) DrawRange(starts[i], lengths[i], useGeometryShader);
+        }
         void DrawElements();
         void ReadVertices(Vertex[] destination);
     }
@@ -54,6 +58,7 @@ namespace ForesTycoon.Rendering
         // Borrowed vertices must be consumed or copied before this call returns.
         void DrawPrimitives(PrimitiveTopology topology, ReadOnlySpan<ColoredVertex> vertices);
         void InitializeFrameState();
+        void SubmitPendingDraws() { }
         void SetViewport(int width, int height);
         void Clear(Vector4 color);
         // Packed RGBA8, rows starting at the framebuffer's bottom left. Backends adapt native conventions.
@@ -61,11 +66,21 @@ namespace ForesTycoon.Rendering
         void CheckErrors(string operation);
     }
 
+    // A borrowed backend resource, valid only inside the colour pass that resolved it.
+    internal interface ISceneDepthTexture { }
+    internal interface ISceneDepthSource
+    {
+        ISceneDepthTexture Resolve(int x, int y, int width, int height);
+        void Invalidate();
+    }
+
     internal interface IPostProcessBackend : IDisposable
     {
         bool Active { get; }
-        bool Begin(IPostProcessSettings settings, int width, int height);
+        ISceneDepthSource DepthSource { get; }
+        bool Begin(IPostProcessSettings settings, int width, int height, bool multisampleScene);
         void DrawBackdrop(IPostProcessSettings settings, Vector3 clearColor);
         void End(IPostProcessSettings settings, float pixelsPerWorldUnit, float dpiScale, float time);
+        void Abort();
     }
 }

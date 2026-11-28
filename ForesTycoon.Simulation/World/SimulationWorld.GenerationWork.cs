@@ -74,7 +74,7 @@ partial class SimulationWorld
 
     private void BeginGeneration(IEnumerable<int> work, TaskCompletionSource<TerrainMap> request)
     {
-        generationWork?.Dispose();
+        DisposeGenerationWork();
         activeGenerationRequest?.TrySetResult(null);
         activeGenerationRequest = request;
         generationInputs.Clear(); generationCommitted = false;
@@ -87,7 +87,7 @@ partial class SimulationWorld
     {
         VerifyPresentationAccess();
         if (generationCommitted && generationWork != null) return; // Only resource retirement remains after publication.
-        generationWork?.Dispose(); generationWork = null; GenerationStage = ""; generationInputs.Clear();
+        DisposeGenerationWork(); GenerationStage = ""; generationInputs.Clear();
         activeGenerationRequest?.TrySetResult(null); activeGenerationRequest = null;
         PublishBoundaryActions();
     }
@@ -111,7 +111,7 @@ partial class SimulationWorld
             {
                 if (!SimulationWork.MoveNext(generationWork, budget - LastForegroundWorkUnits))
                 {
-                    generationWork.Dispose(); generationWork = null;
+                    DisposeGenerationWork();
                     GenerationStage = ""; published = true;
                     activeGenerationRequest?.TrySetResult(generationCommitted ? map : null); activeGenerationRequest = null;
                     return true;
@@ -123,7 +123,7 @@ partial class SimulationWorld
         }
         catch (Exception error)
         {
-            generationWork.Dispose(); generationWork = null;
+            DisposeGenerationWork();
             generationFailure = error; GenerationError = error.Message; GenerationStage = ""; generationInputs.Clear();
             activeGenerationRequest?.TrySetResult(null); activeGenerationRequest = null;
             return true;

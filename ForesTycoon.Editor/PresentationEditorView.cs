@@ -33,7 +33,7 @@ internal sealed partial class PresentationEditorView(PresentationSession session
         PollSpatial();
         if (audition != null && Stopwatch.GetTimestamp() >= auditionEnd) StopAudio();
     }
-    private void StopAudio() { audition?.Dispose(); audition = null; spatialAudition?.Dispose(); spatialAudition = null; }
+    internal void StopAudio() { audition?.Dispose(); audition = null; spatialAudition?.Dispose(); spatialAudition = null; }
     private void Edit(Action<PresentationBindings> change)
     {
         context.Try(() => session.Edit(change)); revision = null;
@@ -44,7 +44,10 @@ internal sealed partial class PresentationEditorView(PresentationSession session
         if (current != revision) {
             snapshot = session.Read(); revision = current; modelPath = snapshot.WildlifeModel; rootName = snapshot.MotionRoot;
             foreach (var p in snapshot.Animations) clipDrafts[p.Key] = p.Value.Clip;
-            foreach (var p in snapshot.MachineSounds) machineDrafts[p.Key] = p.Value.File;
+            foreach (var p in snapshot.MachineSounds) {
+                machineDrafts[p.Key] = p.Value.File;
+                machineDrafts[p.Key + ".contact"] = p.Value.ContactFile ?? "";
+            }
             foreach (var p in snapshot.Sounds) soundDrafts[p.Key] = p.Value.File;
         }
         ImGui.TextWrapped("Az események a játék állapotát követik. A kötések a projektben és a játékmentésben is megmaradnak; az előnézet nem lépteti a szimulációt.");
@@ -119,7 +122,7 @@ internal sealed partial class PresentationEditorView(PresentationSession session
                 ImGui.PopID();
             }
         }
-        DrawActors();
+        DrawActors(world);
         if (error != null) ImGui.TextWrapped("Előnézet: " + error);
     }
     internal void LoadPreview()
@@ -148,6 +151,7 @@ internal sealed partial class PresentationEditorView(PresentationSession session
         _ = new WildlifeAnimationPlayer(profile);
         foreach (var binding in profile.MachineSounds.Values.Where(b => b.Enabled && b.File.Length > 0)) {
             _ = AudioContent.Read(AudioRoot, binding.File);
+            if (!string.IsNullOrEmpty(binding.ContactFile)) _ = AudioContent.Read(AudioRoot, binding.ContactFile);
         }
         foreach (var binding in profile.Sounds.Values.Where(b => b.Enabled && b.File.Length > 0)) {
             _ = AudioContent.Read(AudioRoot, binding.File);

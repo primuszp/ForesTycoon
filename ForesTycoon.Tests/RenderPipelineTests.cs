@@ -3,6 +3,33 @@ namespace ForesTycoon.Tests;
 public class RenderPipelineTests
 {
     [Fact]
+    public void OnlyEnabledDepthWritersInvalidateTheCurrentResolve()
+    {
+        var trace = new List<string>();
+        var pipeline = new RenderPipeline();
+        bool markerEnabled = false;
+        pipeline.Add(RenderLayer.Props, "forest", _ => trace.Add("forest"));
+        pipeline.Add(RenderLayer.Weather, "fog", _ => trace.Add("fog"), writesDepth: false);
+        pipeline.Add(RenderLayer.DebugOverlay, "marker", _ => trace.Add("marker"),
+            writesDepth: true, enabled: _ => markerEnabled);
+        var view = default(RenderContext) with { SceneDepth = new TracedDepth(trace) };
+
+        pipeline.Render(view);
+        Assert.Equal(new[] { "invalidate", "forest", "fog" }, trace);
+
+        trace.Clear();
+        markerEnabled = true;
+        pipeline.Render(view);
+        Assert.Equal(new[] { "invalidate", "forest", "fog", "invalidate", "marker" }, trace);
+    }
+
+    private sealed class TracedDepth(List<string> trace) : ISceneDepthSource
+    {
+        public ISceneDepthTexture Resolve(int x, int y, int width, int height) => throw new NotSupportedException();
+        public void Invalidate() => trace.Add("invalidate");
+    }
+
+    [Fact]
     public void EqualLayersKeepRegistrationOrderAcrossRepeatedSorts()
     {
         var pipeline = new RenderPipeline();

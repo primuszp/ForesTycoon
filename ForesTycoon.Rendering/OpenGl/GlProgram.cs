@@ -29,7 +29,7 @@ namespace ForesTycoon.Rendering
             GL.GetInteger(GetPName.CurrentProgram, out int current);
             var states = Cache.Forests;
             if (!states.TryGetValue(current, out var state)) states.Add(current, state = new OpenGlForestUniforms(current));
-            state.Apply(elapsed, year, texture, OpenGlVertexBuffer.ForestSpringTints, coveragePart);
+            state.Apply(elapsed, year, texture, RenderDevice.Environment.ForestSpringTints, coveragePart);
         }
         internal static void Delete(int program)
         {

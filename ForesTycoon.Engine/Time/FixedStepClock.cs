@@ -47,6 +47,9 @@ namespace ForesTycoon.Engine
         public float InterpolationAlpha => (float)Math.Clamp(accumulatorSeconds / StepSeconds, 0, 1);
         /// <summary>Vehicle presentation may predict at most one tick while cooperative work finishes.</summary>
         public float MotionInterpolationAlpha => (float)Math.Clamp(accumulatorSeconds / StepSeconds, 0, 2);
+        internal bool HasTickWork(double elapsedSeconds) =>
+            workInProgress || requestedTicks > 0 ||
+            !IsPaused && Speed > 0 && accumulatorSeconds + elapsedSeconds * Speed >= StepSeconds;
         /// <summary>Simulated time discarded by the catch-up cap or host work budget.</summary>
         public double DroppedSimulationSeconds { get; private set; }
         public double LastDroppedSimulationSeconds { get; private set; }
@@ -104,7 +107,7 @@ namespace ForesTycoon.Engine
         {
             int ticks = 0, slices = 0;
             // Bound even an accidental host without a wall-clock budget. Decisions within a tick never depend on time.
-            while ((workInProgress || requestedTicks > 0 || !IsPaused && Speed > 0 && accumulatorSeconds >= StepSeconds) && ticks < MaxTicksPerFrame && slices < maximumSlices) {
+            while (HasTickWork(0) && ticks < MaxTicksPerFrame && slices < maximumSlices) {
                 if (slices > 0 && canContinue != null && !canContinue()) break;
                 if (Tick == ulong.MaxValue) throw new InvalidOperationException("Simulation tick counter exhausted.");
                 if (!workInProgress) workConsumesRequest = requestedTicks > 0;

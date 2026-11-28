@@ -73,17 +73,16 @@ namespace ForesTycoon.Rendering.OpenGl
             return this;
         }
 
-        public override RenderStateScope ThinLines()
+        public override RenderStateScope StrokeWidthPoints(float points)
         {
             VerifyAccess();
-            // Apple core profiles commonly expose only 1px hardware lines.
-            // Wide outlines must be represented as geometry, not driver state.
+            if (!float.IsFinite(points) || points <= 0) throw new ArgumentOutOfRangeException(nameof(points));
             if (!lineWidthCaptured)
             {
-                GL.GetFloat(GetPName.LineWidth, out lineWidth);
+                lineWidth = RenderDevice.Environment.StrokeWidthPixels;
                 lineWidthCaptured = true;
             }
-            GL.LineWidth(1.0f);
+            RenderDevice.Environment.StrokeWidthPixels = points * RenderDevice.Environment.PixelScale;
             return this;
         }
 
@@ -127,7 +126,7 @@ namespace ForesTycoon.Rendering.OpenGl
                     (BlendingFactorSrc)blendSourceAlpha,(BlendingFactorDest)blendDestinationAlpha);
                 GL.BlendEquationSeparate((BlendEquationMode)blendEquationRgb,(BlendEquationMode)blendEquationAlpha);
             }
-            if (lineWidthCaptured) GL.LineWidth(lineWidth);
+            if (lineWidthCaptured) RenderDevice.Environment.StrokeWidthPixels = lineWidth;
             if (polygonOffsetCaptured) GL.PolygonOffset(polygonOffsetFactor, polygonOffsetUnits);
         }
 

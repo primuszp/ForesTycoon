@@ -10,18 +10,26 @@ namespace ForesTycoon
         {
             if (riverNodeIds.Count == 0) return;
 
+            if (!visibleRegion.RiversReady || visibleRegion.RiverVersion != map.SurfaceVersion) {
+                visibleRegion.Rivers.Clear();
+                foreach (Tile tile in visibleTiles)
+                    if (!HasDynamicWater(tile) && CanRenderFallbackRiver(tile)) visibleRegion.Rivers.Add(tile);
+                visibleRegion.RiverVersion = map.SurfaceVersion;
+                visibleRegion.RiversReady = true;
+            }
+            if (visibleRegion.Rivers.Count == 0) return;
+
             Color riverDeep = Color.FromArgb(195, 38, 118, 188);
             Color riverShallow = Color.FromArgb(130, 68, 155, 218);
             Color riverGrid = Color.FromArgb(160, 105, 185, 238);
-            float t = (float)(context.TotalTimeSeconds % 628.318);
+            float t = (float)(context.SimulationTimeSeconds % 628.318);
 
             using (RenderDevice.CreateStateScope().AlphaBlend())
             {
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
                 {
-                    foreach (Tile tile in visibleTiles)
+                    foreach (Tile tile in visibleRegion.Rivers)
                     {
-                            if (HasDynamicWater(tile) || !CanRenderFallbackRiver(tile)) continue;
 
                             int rc = CountRiverCorners(tile);
                             float baseZ = tile.Low * tileSizeM + RiverWaterHeight;
@@ -39,9 +47,8 @@ namespace ForesTycoon
 
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () =>
                 {
-                    foreach (Tile tile in visibleTiles)
+                    foreach (Tile tile in visibleRegion.Rivers)
                     {
-                            if (HasDynamicWater(tile) || !CanRenderFallbackRiver(tile)) continue;
 
                             int rc = CountRiverCorners(tile);
                             if (rc < 4) continue;
@@ -176,7 +183,7 @@ namespace ForesTycoon
             Color waterDeep = Color.FromArgb(200, 38, 110, 180);
             Color waterShallow = Color.FromArgb(130, 70, 155, 215);
             Color waterGrid = Color.FromArgb(150, 110, 180, 235);
-            float t = (float)(context.TotalTimeSeconds % 628.318);
+            float t = (float)(context.SimulationTimeSeconds % 628.318);
 
             using (RenderDevice.CreateStateScope().AlphaBlend())
             {
@@ -235,7 +242,7 @@ namespace ForesTycoon
         {
             if (nodeWaterDepth == null) return;
 
-            float t = (float)(context.TotalTimeSeconds % 628.318);
+            float t = (float)(context.SimulationTimeSeconds % 628.318);
 
             using (RenderDevice.CreateStateScope().AlphaBlend())
             {

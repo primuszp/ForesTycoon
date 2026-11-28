@@ -42,7 +42,7 @@ namespace ForesTycoon.TreeModels
         internal static Profile? For(CrownForm form) => form switch
         {
             // Open-grown oaks: few, large, irregular masses, flat cloud base, rough outline.
-            CrownForm.Oak => new(5, 7, 8, 0.26f, 0.42f, 0.56f, 0.80f, 0.75f, 0.24f, 0.88f, 0.52f, 0.12f, Roundness: .45f),
+            CrownForm.Oak => new(5, 7, 8, 0.26f, 0.42f, 0.56f, 0.80f, 0.75f, 0.24f, 0.88f, 0.56f, 0.14f, Roundness: .32f, BranchFollow: .80f),
             // Beech: flat, layered sprays filling a smooth dome.
             CrownForm.Beech => new(5, 7, 8, 0.32f, 0.44f, 0.56f, 0.68f, 0.70f, 0.20f, 0.90f, 0.48f, 0.07f, 3, Roundness: .72f),
             // Birch: narrow, loose crown; lower masses hang (weeping fringe).

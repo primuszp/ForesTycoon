@@ -63,8 +63,12 @@ public class TerrainChunkIndexTests
         Assert.True(owner.PropVersion > original);
         Assert.All(index.Chunks.Where(c => c != owner), c => Assert.Equal(0UL, c.PropVersion));
         ulong edited = owner.PropVersion;
-        index.MarkTileDirty(id, ChunkDirtyFlags.Water);
-        Assert.Equal(edited, owner.PropVersion);
+        foreach (var visual in new[] { ChunkDirtyFlags.Water, ChunkDirtyFlags.GroundMaterial }) {
+            ulong surface = owner.SurfaceVersion;
+            index.MarkTileDirty(id, visual);
+            Assert.True(owner.SurfaceVersion > surface);
+            Assert.Equal(edited, owner.PropVersion);
+        }
     }
 
     [Fact]

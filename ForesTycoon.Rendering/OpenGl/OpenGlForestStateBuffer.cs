@@ -16,21 +16,27 @@ namespace ForesTycoon.Rendering.OpenGl
             ObjectDisposedException.ThrowIf(disposed, this);
             owner.Check();
             if (count < 0 || count > data.Length) throw new ArgumentOutOfRangeException(nameof(count));
+            if (count == 0) { ReleaseStorage(); return; }
             if (buffer == 0) buffer = GL.GenBuffer();
             if (Texture == 0) Texture = GL.GenTexture();
             GL.BindBuffer(BufferTarget.TextureBuffer, buffer);
             GL.BufferData(BufferTarget.TextureBuffer, count * 4 * sizeof(float), data, BufferUsageHint.DynamicDraw);
-            GL.ActiveTexture(TextureUnit.Texture7);
-            GL.BindTexture(TextureTarget.TextureBuffer, Texture);
-            GL.TexBuffer(TextureBufferTarget.TextureBuffer, SizedInternalFormat.Rgba32f, buffer);
-            GL.ActiveTexture(TextureUnit.Texture0);
+            OpenGlForestStateBinding.Current.Attach(Texture, buffer);
         }
         public void Dispose()
         {
             if (disposed) return;
             owner.CheckIfBound();
             disposed = true;
-            if (Texture != 0) GL.DeleteTexture(Texture);
+            ReleaseStorage();
+        }
+
+        private void ReleaseStorage()
+        {
+            if (Texture != 0) {
+                OpenGlForestStateBinding.Current.Deleted(Texture);
+                GL.DeleteTexture(Texture);
+            }
             if (buffer != 0) GL.DeleteBuffer(buffer);
             Texture = buffer = 0;
         }

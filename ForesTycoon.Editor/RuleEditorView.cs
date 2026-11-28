@@ -31,6 +31,12 @@ namespace ForesTycoon.Editor
         private readonly CurrentRulesView currentRules;
         private readonly BehaviorEditorView behaviors;
         private readonly SandboxSession sandbox = new();
+        internal SandboxSession Simulation => sandbox;
+        internal bool ShowWorldPreview { get; set; }
+        internal void RunSandboxAt(int speed) {
+            sandbox.Speed = speed;
+            if (sandbox.IsPaused) sandbox.TogglePause();
+        }
         internal void AdvanceSandbox(GameWorld world, double elapsed)
         { RefreshProjectOperations(world); sandbox.Advance(world, elapsed); }
 

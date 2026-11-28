@@ -5,27 +5,34 @@ using OpenTK.Graphics.OpenGL;
 
 namespace ForesTycoon
 {
-    // Diagnostic only. Timestamp results are read after the benchmark's GL.Finish;
-    // the production renderer never waits for a query or creates these objects.
+    // GPU timestamps require completed work. CPU-only probes retain the normal submission/swap order.
     internal sealed class RenderPassProfiler : IDisposable
     {
         private readonly RenderEnvironment owner = RenderDevice.Environment;
         private bool disposed;
-        internal readonly record struct Timing(string Name, double CpuMs, double GpuMs);
+        private readonly bool gpuTimestamps;
+        internal readonly record struct Timing(string Name, double CpuMs, double? GpuMs, int Draws, int Vertices, long AllocatedBytes);
         private sealed class Pass
         {
             internal string Name;
-            internal int StartQuery = GL.GenQuery(), EndQuery = GL.GenQuery();
-            internal long Started;
+            internal int StartQuery, EndQuery;
+            internal long Started, AllocatedBytes;
             internal double CpuMs;
+            internal int Draws, Vertices;
         }
         private readonly Dictionary<string, Pass> passes = new();
         private readonly List<Pass> frame = new();
         private readonly Action<string, bool> previous = RenderPipeline.PassProbe;
-        internal RenderPassProfiler() { owner.VerifyAccess(); RenderPipeline.PassProbe = Probe; }
+        internal RenderPassProfiler(bool gpuTimestamps = true)
+        {
+            owner.VerifyAccess();
+            this.gpuTimestamps = gpuTimestamps;
+            RenderPipeline.PassProbe = Probe;
+        }
         internal void BeginFrame() { VerifyAccess(); frame.Clear(); }
         internal void Mark(string name, bool begin) => Probe(name, begin);
         internal int[] CaptureQueries() {
+            if (!gpuTimestamps) return Array.Empty<int>();
             var result = new int[passes.Count * 2]; int i = 0;
             foreach (var pass in passes.Values) { result[i++] = pass.StartQuery; result[i++] = pass.EndQuery; }
             return result;
@@ -36,16 +43,25 @@ namespace ForesTycoon
             VerifyAccess();
             previous?.Invoke(name, begin);
             if (!passes.TryGetValue(name, out var pass))
-                passes.Add(name, pass = new Pass { Name = name });
+            {
+                pass = new Pass { Name = name };
+                if (gpuTimestamps) { pass.StartQuery = GL.GenQuery(); pass.EndQuery = GL.GenQuery(); }
+                passes.Add(name, pass);
+            }
             if (begin)
             {
                 frame.Add(pass);
+                pass.Draws = RenderMetrics.DrawCalls; pass.Vertices = RenderMetrics.SubmittedVertices;
+                pass.AllocatedBytes = GC.GetAllocatedBytesForCurrentThread();
                 pass.Started = Stopwatch.GetTimestamp();
-                GL.QueryCounter(pass.StartQuery, QueryCounterTarget.Timestamp);
+                if (gpuTimestamps) GL.QueryCounter(pass.StartQuery, QueryCounterTarget.Timestamp);
             }
             else
             {
-                GL.QueryCounter(pass.EndQuery, QueryCounterTarget.Timestamp);
+                if (gpuTimestamps) GL.QueryCounter(pass.EndQuery, QueryCounterTarget.Timestamp);
+                pass.Draws = RenderMetrics.DrawCalls - pass.Draws;
+                pass.Vertices = RenderMetrics.SubmittedVertices - pass.Vertices;
+                pass.AllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - pass.AllocatedBytes;
                 pass.CpuMs = Stopwatch.GetElapsedTime(pass.Started).TotalMilliseconds;
             }
         }
@@ -56,9 +72,12 @@ namespace ForesTycoon
             for (int i = 0; i < frame.Count; i++)
             {
                 var pass = frame[i];
-                GL.GetQueryObject(pass.StartQuery, GetQueryObjectParam.QueryResult, out long start);
-                GL.GetQueryObject(pass.EndQuery, GetQueryObjectParam.QueryResult, out long end);
-                result[i] = new(pass.Name, pass.CpuMs, (end - start) / 1_000_000.0);
+                long start = 0, end = 0;
+                if (gpuTimestamps) {
+                    GL.GetQueryObject(pass.StartQuery, GetQueryObjectParam.QueryResult, out start);
+                    GL.GetQueryObject(pass.EndQuery, GetQueryObjectParam.QueryResult, out end);
+                }
+                result[i] = new(pass.Name, pass.CpuMs, end > start ? (end - start) / 1_000_000.0 : null, pass.Draws, pass.Vertices, pass.AllocatedBytes);
             }
             return result;
         }
@@ -69,7 +88,7 @@ namespace ForesTycoon
             RenderPipeline.PassProbe = previous;
             foreach (var pass in passes.Values)
             {
-                GL.DeleteQuery(pass.StartQuery); GL.DeleteQuery(pass.EndQuery);
+                if (gpuTimestamps) { GL.DeleteQuery(pass.StartQuery); GL.DeleteQuery(pass.EndQuery); }
             }
             passes.Clear(); frame.Clear(); disposed = true;
         }

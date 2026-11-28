@@ -64,21 +64,28 @@ namespace ForesTycoon
                     for (int i = 0; i < count; i++) TileQuad(tiles[tileIds[i]]);
                 });
 
-                using (RenderDevice.CreateStateScope().ThinLines())
+                using (RenderDevice.CreateStateScope().StrokeWidthPoints(DioramaScale.ToolOutlinePoints))
                 {
-                    DynamicPrimitiveBatch.Color4(line);
-                    for (int i = 0; i < count; i++)
+                    DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () =>
                     {
-                        Tile tile = tiles[tileIds[i]];
-                        DynamicPrimitiveBatch.Draw(PrimitiveTopology.LineLoop, () =>
-                        {
-                            DynamicPrimitiveBatch.Vertex3(tile.W.xPos, tile.W.yPos, tile.W.zPos);
-                            DynamicPrimitiveBatch.Vertex3(tile.S.xPos, tile.S.yPos, tile.S.zPos);
-                            DynamicPrimitiveBatch.Vertex3(tile.E.xPos, tile.E.yPos, tile.E.zPos);
-                            DynamicPrimitiveBatch.Vertex3(tile.N.xPos, tile.N.yPos, tile.N.zPos);
-                        });
-                    }
+                        DynamicPrimitiveBatch.Color4(line);
+                        for (int i = 0; i < count; i++) EmitTileOutline(tiles[tileIds[i]]);
+                    });
                 }
+            }
+        }
+
+        private static void EmitTileOutline(Tile tile)
+        {
+            Edge(tile.W, tile.S);
+            Edge(tile.S, tile.E);
+            Edge(tile.E, tile.N);
+            Edge(tile.N, tile.W);
+
+            static void Edge(Node a, Node b)
+            {
+                DynamicPrimitiveBatch.Vertex3(a.xPos, a.yPos, a.zPos);
+                DynamicPrimitiveBatch.Vertex3(b.xPos, b.yPos, b.zPos);
             }
         }
 

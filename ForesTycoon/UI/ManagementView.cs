@@ -38,6 +38,7 @@ namespace ForesTycoon
         private int layer;
         private int selected = -1;
         private ForestTileSurvey[] survey;
+        private TerrainMap surveyMap;
         private ulong surveyRevision = ulong.MaxValue;
         private readonly Stopwatch age = new();
         private uint[] overlay;
@@ -58,7 +59,7 @@ namespace ForesTycoon
             var request = default(ManagementRequest);
             var soils = world.Soils;
             if (soils == null) { ImGui.TextDisabled("Nincs talajmodell ezen a térképen."); return request; }
-            Refresh(world);
+            EnsureSurvey(world);
             var grid = soils.Grid;
 
             for (int i = 0; i < LensNames.Length; i++)
@@ -97,7 +98,20 @@ namespace ForesTycoon
         /// <summary>Keeps the survey current for views outside this window (the estate minimap).</summary>
         internal void EnsureSurvey(GameWorld world)
         {
-            if (world.Soils != null) Refresh(world);
+            if (!ReferenceEquals(surveyMap, world.Map)) {
+                if (surveyMap != null) selected = -1;
+                surveyMap = world.Map;
+                survey = null;
+                overlay = null;
+                overlayKey = default;
+            }
+
+            if (world.Soils == null) return;
+            // Forest edits invalidate immediately. Between edits, refresh the changing water state at most once a second.
+            if (survey != null && surveyRevision == world.ForestRevision && age.ElapsedMilliseconds < 1000) return;
+            survey = world.BuildManagementSurvey();
+            surveyRevision = world.ForestRevision;
+            age.Restart();
         }
 
         /// <summary>Minimap colour of one tile: the to-do lens, muted so the issues stand out.</summary>
@@ -109,20 +123,11 @@ namespace ForesTycoon
             return NVec4.Lerp(new NVec4(.30f, .45f, .25f, 1), new NVec4(.18f, .30f, .17f, 1), Math.Clamp(s.Maturity, 0, 1));
         }
 
-        private void Refresh(GameWorld world)
-        {
-            // Monthly forest state drives the survey; water changes continuously, so refresh it at
-            // most once a second while the window is open.
-            if (survey != null && surveyRevision == world.ForestRevision && age.IsRunning && age.ElapsedMilliseconds < 1000) return;
-            survey = world.BuildManagementSurvey();
-            surveyRevision = world.ForestRevision;
-            age.Restart();
-        }
-
         /// <summary>Per-tile RGBA of the active lens for the terrain overlay. Open land stays untinted on the forest lenses.</summary>
         internal uint[] OverlayColours(GameWorld world)
         {
-            if (survey == null || world.Soils == null) return null;
+            EnsureSurvey(world);
+            if (survey == null) return null;
             var key = (lens, layer, survey);
             if (overlay != null && overlayKey == key) return overlay;
             overlay = new uint[survey.Length];

@@ -1,0 +1,60 @@
+# A ForesTycoon szimulációjának és kódbázisának értékelése
+
+**Vizsgált állapot:** `main`, `0a33f01`, 2026. november 21. A vizsgálat induláskor tiszta munkafán történt. A 14 projekt szerkezetét és függéseit, a közös időléptetést, a víz–erdő kapcsolatot, a gazdálkodási döntések adatait, a logisztika és a bevétel útját, az editor előnézetét, a mentést és a kiadás ellenőrzéseit tekintettem át. A célzott kódolvasást futtatott próbákkal egészítettem ki.
+
+## Milyen rendszer épült?
+
+A ForesTycoon térben explicit, több időléptékű, egyed- és készletalapú szimuláció. A terepcella vízkészletet, a fa saját méretet és állapotot, a gép rakományt és végrehajtási állapotot hordoz. A gyérítés megváltoztatja a meghagyott fák versenyhelyzetét és a lombkoronát, a lombkorona az intercepciót és a vízigényt, a vízellátás pedig a következő havi növekedést és stresszt. Ugyanebből a beavatkozásból faanyag keletkezik, amely a gépen, a sarangon és a fuvaron át jut el a malomba. E két folyamat tényleges összekapcsolása adja a projekt legnagyobb értékét.
+
+| Terület | Érettség és bizonyíték | Lényeges korlát |
+|---|---|---|
+| Időkezelés és világállapot | A fix tick és a folytatható részfeladatok közös végrehajtást használnak. A parancsok, a mentés és a visszatöltés határai tesztelhetők. | A helyes végállapot és az egyenletes képkockaidő külön igazolandó. |
+| Termőhely és víz | A hó, lombkorona, felszín, talaj és mélyebb tározó külön állapot. A havi erdőlépés a lezárt környezeti időszak adatait kapja meg. | A futó világ csempénként egy talajvízkészletet és egy aggregált hidraulikai paraméterkészletet ad a gyökérzónához. Az editor szelvényhorizontjai önmagukban nem képeznek rétegenkénti vízforgalmi modellt. |
+| Erdődinamika | Egyedi faazonosító, átmérő, magasság, korona, térbeli verseny, stressz, mortalitás, lék és újulat. A gyérítés kezeletlen kontrollal és azonos egyedekkel összevethető. | A lékben a modell az ott álló első törzs fajával azonos magforrást engedi tovább. A különféle fajok egymás alatti felújulását ez a szabály korlátozza. A mortalitás külső kalibrációja nyitott. |
+| Gépek, utak, szállítás, gazdaság | A gépkapacitás, rakodás, üzemanyag, útkopás, malmi készlet és pénz közös szimulációban hat a döntésekre. | A beépített gazdasági alapérték igen nagy hitelkeretet és 1-es árszorzót ad. Egy forgatókönyv hosszú távú gazdasági egyensúlya külön játéktesztet igényel. |
+| Vad és küldetések | Az élőhely és a táplálék befolyásolja az állatok helyválasztását. A küldetések a futó világ mérőszámait olvassák. | A vadállomány célértéke szabállyal vezérelt. A megfigyelhető állatmozgásból a vadlétszám terepi előrejelző képességére nem lehet következtetni. |
+| Editor, szabályok, megjelenítés | A játék és az editor közös szimulációt futtat, a dokumentumkezelés saját projektben van. A fagenerátor faj, életszakasz és távolsági részletesség szerint épít modellt. | A natív megjelenítő, a szabálymódosítás utáni folyamatátadás és a nagy térkép költsége külön hardveres vizsgálatot igényel. |
+
+A mechanizmusok forrásai: [havi folyamatok](../ForesTycoon.Ecology/Water/ForestEnvironmentCoordinator.cs), [talajmodell építése](../ForesTycoon.Simulation/World/SimulationWorld.Scenario.cs#L96), [lékfelújulás](../ForesTycoon.Ecology/Forest/ForestRegeneration.cs#L66), [gép rakományértéke](../ForesTycoon.Simulation/World/Cargo/ForestryLogistics.Machines.cs#L473), [vadállomány](../ForesTycoon.Simulation/World/WildlifePopulation.cs), [küldetések](../ForesTycoon.Simulation/World/SimulationWorld.Missions.cs).
+
+## Kódszerkezet és változtathatóság
+
+A 14 ForesTycoon-projektben 797 Gitben követett C#-fájl és 94 522 fizikai sor van, az üres sorokkal és megjegyzésekkel együtt. Ebből a tesztprojekt 203 fájl és 23 236 sor. Az alapértelmezett editorprojekt 259 viselkedési gráfot és 29 szabálybejegyzést tartalmaz. Ezek karbantartási nagyságrendek. A tesztelt kód aránya ebből nem számítható ki.
+
+A réteghatárok hasznosak. Az ökológia a motorra és a szabályokra támaszkodik, és saját grafikus környezet nélkül fut. Az editor előnézete a játékot használja, a játékból nincs visszafüggés az editor felé. A fordított assemblyk függéseit tesztek ellenőrzik. A mentéseknek verziójuk van, az írás átmeneti fájlon keresztül történik. Az editor külön kezeli a dokumentumot, az előnézetet és a közzétett projektet. Ezekre az alapokra lehet további funkciókat építeni. [Architektúratesztek](../ForesTycoon.Tests/ArchitectureTests.cs), [editorprojekt](../ForesTycoon.Editor/ForesTycoon.Editor.csproj), [mentés](../ForesTycoon.Simulation/World/Persistence/SaveGameFile.cs), [dokumentum](../ForesTycoon.Editor.Core/EditorDocument.cs).
+
+A karbantartás fő költsége néhány erősen összefüggő osztályban jelentkezik. A `SimulationWorld` 16 részfájlban osztozik állapoton, a `Terrain` 25-ben, a `Viewport.Hud.cs` önmagában 1092 soros. A részfájlok száma önmagában nem bizonyít hibát. Fontosabb jel, hogy az állomány fajának ugyanazt a feltételezését több útvonal külön alkalmazza. A következő gazdálkodási funkcióhoz ezért közös állomány-összetételi lekérdezést érdemes létrehozni, és a nézetet, az érettségi mutatót és az értékelést azon keresztül bekötni. [Állomány-összesítés](../ForesTycoon.Ecology/Forest/ForestSystem.Individuals.cs#L93), [gazdálkodási felmérés](../ForesTycoon.Ecology/Management/ForestManagementSurvey.cs#L67), [havi előkészítés](../ForesTycoon.Ecology/Forest/ForestMonthlyPreparation.cs#L153).
+
+## Megállapítások a javítás sorrendjében
+
+1. **Pályacsere után a gazdálkodási térkép hibás adatot mutathat vagy kivétellel leállhat.** A felmérés újrahasználatáról az erdő revíziója és az utolsó frissítés óta eltelt egy másodperc dönt. A pálya azonossága és mérete kimarad a feltételből. A 17-es és 83-as kezdőértékű, 16×16-os pálya induló erdőrevíziója egyaránt 2 volt. A két előre elkészített világot ugyanazzal a nézettel egymás után lekérdezve 232 csempe tért el az új világ saját felmérésétől. A 16×16 → 32×32 váltáskor a gazdálkodási ablak ImGui-rajzolása az előző 256 elemű tömböt használta, és a `ManagementView.Colour` metódusban `IndexOutOfRangeException` keletkezett. **Elfogadási feltétel:** egy nézet mindkét méretváltási irányban és azonos méretű, eltérő világok között is az első képkockától az új felmérést mutatja. [Gyorsítótár](../ForesTycoon/UI/ManagementView.cs#L112), [rajzolás](../ForesTycoon/UI/ManagementView.cs#L231).
+
+2. **A hosszú távú biológiai hitelesség fő kérdése az elhalás időzítése.** A három korábban vizsgált kezeletlen pályán 113 kiinduló nyírből 57 pontosan a 49. hónapban pusztult el. A megfigyelt csoportból tíz év után egy sem élt. Az alapértelmezett mortalitási szabály egyik ága négy stresszévet és a faj árnyéktűrésétől függő egészségi küszöb átlépését vizsgálja. Ez konkrét magyarázatot ad az időbeli torlódás lehetőségére. A túlélés terepi megfelelése nyitott. **Elfogadási feltétel:** a modell ugyanarról az induló kor-, átmérő- és termőhelyeloszlásról adjon összevethető túlélési és átmérőnövekedési görbét egy ismételten felmért állományra, majd egy külön ellenőrző állományra is. [Korábbi párosított kísérlet](thinning-trial.md), [mortalitási szabály](../ForesTycoon.Editor/GameRules/default.project.json#L32099).
+
+3. **Az elegyesség támogatásához módosítani kell a csempe adatmodelljét.** A természetes lékfelújulás tudatosan megőrzi a csempe fafaját. Mesterségesen összeállított, hét törzses mintán ugyanazt az egy nyírt és hat tölgyet két külön tárolási sorrendben mértem fel. Nyírről tölgyre váltott a kijelzett fafaj, a relatív sűrűségi mutató 0,58-ról 1,50-re, az érettség 2,00-ról 1,89-re változott. Ez az elegyes bemenet korlátját mutatja. A mai generált elegyetlen csempék eredményeit a próba nem cáfolja. A processzor a rakomány értékét is az állományként visszaadott fafaj egységárával növeli. **Elfogadási feltétel:** azonos törzslista minden permutációján ugyanaz az állománykép és érettség, ugyanazon kivágott törzsekre pedig azonos bevétel adódjon. A főfafajhoz a körlapösszeg, az árazáshoz a tényleges kitermelt térfogat szerint indokolt súlyozni. [Lék fajszűrője](../ForesTycoon.Ecology/Forest/ForestRegeneration.cs#L66), [állományadatok](../ForesTycoon.Ecology/Management/ForestManagementSurvey.cs#L67), [értékszámítás](../ForesTycoon.Simulation/World/Cargo/ForestryLogistics.Machines.cs#L479).
+
+4. **Az editor faelőzményeinek számottevő állandó memóriaára van nagy erdőben.** A nyitott editor minden fa havi mintájára feliratkozik. A tároló 24 lezárt hónapot és az éppen írt havi keretet tartja. A 128×128-as, 42-es kezdőértékű sűrű térképen 25 hónap után 66 755 élő fa volt. A feliratkozás megszüntetése és a keretek elengedése után, ugyanazt a világot életben tartva, teljes szemétgyűjtéssel 143 304 120 bájttal (136,7 MiB) kisebb kezelt heapet mértem. A mérés a visszanyerhető memóriát jellemzi. **Elfogadási feltétel:** a felhasználó számára szükséges visszamenőleges megfigyelés maradjon elérhető egy előre megadott memóriakeretben. Ehhez két megoldás összevethető: tömör havi tárolás minden fára, illetve választható részletes felvétel mintaterületekre. [Feliratkozás](../ForesTycoon.Editor/RuleEditorView.cs#L67), [havi adattár](../ForesTycoon.Ecology/Forest/ForestTreeHistory.cs#L27).
+
+5. **A hardveres kiadási próba nyitott.** A repo Windowsra és Linuxra automatikus headless ellenőrzést ír elő, a Windows GPU-mérés kézzel indítható referencia-gépen. A mostani macOS natív indítási próba az 55 másodperces vizsgálati időablakban nem fejeződött be, a napló macOS szolgáltatáskapcsolati hibát mutatott. Ebből a natív játék működésére és sebességére nem vonható le biztos következtetés. **Elfogadási feltétel:** ugyanazon revízióval sikeres natív indítás, editor–játék átadás, mentés utáni újranyitás és a meglévő 64×64/128×128-as képkockaidő-kapuk teljesítése a választott célgépen. [Automatikus teszt](../.github/workflows/engine-validation.yml), [hardveres ellenőrzés](../.github/workflows/engine-hardware-validation.yml), [referenciaprofil](performance-profiles/rtx5060-i78700.json).
+
+## Futtatott ellenőrzések
+
+| Próba | Eredmény |
+|---|---|
+| Teljes solution, Release, már helyreállított függőségekkel | 0 fordítási hiba és 0 figyelmeztetés. A projektek célja .NET 8, a helyi futtatókörnyezet .NET 10.0.15. |
+| Célzott xUnit-futás folyamaton belül | 271 sikeres, 0 hibás, 0 kihagyott eset. Réteghatárok, környezet–erdő kapcsolat, felújulás és vitalitás, erdőleltár, flotta és útfizika, készletáramlás, mentés, editorműveletek, renderelési folyamat és világ-életciklus. A korábbi teljes futás 2047 esete külön mérés. |
+| Szabálykatalógus | Az auditjelentés összhangban van a katalógussal: 89 bejegyzés és két további terület. Ez a nyilvántartás egyezését vizsgálja. |
+| Hat hónap teljes világ, 16×16 csempe, 83-as kezdőérték | 13 500 tick. Minden hónaphatáron egyezett a folyamatos, a részletekben léptetett és a mentésből visszaállított állapot. A malomhoz 86,04 m³ fa jutott. |
+| Esős fuvar három üzemi döntéssel | 240 szimulált másodpercnél mindhárom változat 47,9999 m³-t adott át. Az előzetes útjavítás után 0,9104 volt az átlagos útállapot és 1963,05 eFt az egyenleg. Az azonnali fuvarozásnál 0,5604 és 2634,98 eFt. A konkrét úton a javítás rövid távú költsége és állapotnyeresége egyaránt látszik. |
+| Natív grafika, játékélmény | A gazdálkodási nézet hibája grafikus felület nélküli ImGui-rajzolással reprodukálható volt. A GPU-s képkockaidő és a játékegyensúly megítéléséhez hiányzik a jelen revízió célhardveres mérése, illetve a játékosokkal végzett próba. |
+
+A beépített ellenőrzések megismétléséhez a projekt gyökeréből:
+
+```sh
+dotnet build ForesTycoon.sln -c Release
+python3 tools/update-rule-audit.py --check
+dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --simulation-soak 6 16 83 artifacts/system-review-soak
+dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --rain-haulage-scenario
+```
+
+**Fejlesztési döntés.** A motor és az editor közös alapja megtartandó. Játékkiadáshoz a pályacsere javítása és a natív stabilitás igazolása az első. Erdőgazdálkodási oktatáshoz a következő érdemi beruházás az elegyes lékfelújulás, a fafajonként követhető állományadat és a terepi túlélési ellenőrzés.

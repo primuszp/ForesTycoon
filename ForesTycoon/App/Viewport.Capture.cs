@@ -10,13 +10,19 @@ namespace ForesTycoon
     sealed partial class Viewport
     {
         private readonly string captureDirectory;
-        private readonly bool captureSeasons;
+        private readonly bool captureSeasons, captureOakTour;
+        private int oakWorkShot;
+        private ulong oakHoldUntil;
+        private double oakWorkStarted;
+        private ulong? oakCycleStart, oakLastSample;
+        private long oakContact;
         private bool seasonalCaptureStarted;
         private int seasonalCaptureSample;
         private ulong seasonalCaptureFrames;
 
         private void RunCaptureScript()
         {
+            if (captureOakTour) { RunOakTour(); return; }
             if (captureSeasons) { RunSeasonalCapture(); return; }
             void Save(string name)
             {
@@ -85,6 +91,80 @@ namespace ForesTycoon
                 }
                 case 470: Save("14-diorama-sides"); break;
                 case 471: Close(); break;
+            }
+        }
+
+        private void RunOakTour()
+        {
+            Directory.CreateDirectory(captureDirectory);
+            if (frameIndex == 1) simulationClock.IsPaused = true;
+            var site = world.Logistics.Sites[0];
+            world.TryGetTileCenter(site.Tiles[0], out var stand);
+            world.TryGetTileCenter(world.Logistics.Stacks[1].Tile, out var landing);
+            void Save(string name) => FramebufferCapture.SavePng(Path.Combine(captureDirectory, name + ".png"), FramebufferWidth, FramebufferHeight);
+            if (frameIndex == 30) { Save("estate"); FocusOn(stand, 20); }
+            if (frameIndex == 75) { Save("stand"); FocusOn(stand, 42); }
+            if (frameIndex == 130) Save("oak");
+            if (frameIndex >= 131 && frameIndex <= 220) {
+                Save($"pan-{frameIndex - 131:D3}");
+                float t = (frameIndex - 130) / 90f;
+                t = t * t * (3 - 2 * t);
+                FocusOn(Vector3.Lerp(stand, landing, t), 42 - 15 * t);
+            }
+            if (frameIndex == 221) {
+                Save("landing");
+                GameSpeed = 256;
+                simulationClock.IsPaused = false;
+                oakWorkStarted = frameClock.TotalTimeSeconds;
+            }
+            if (frameIndex <= 221) return;
+            if (frameClock.TotalTimeSeconds - oakWorkStarted > 180)
+                throw new System.InvalidOperationException($"Oak haul did not complete work shot {oakWorkShot}.");
+            if (oakHoldUntil != 0) {
+                if (frameIndex < oakHoldUntil) return;
+                Save(oakWorkShot == 0 ? "grapple" : "truck");
+                if (oakWorkShot == 0) {
+                    oakCycleStart = world.SimulationTick;
+                    GameSpeed = 1;
+                }
+                oakWorkShot++;
+                oakHoldUntil = 0;
+                simulationClock.IsPaused = oakCycleStart.HasValue;
+            }
+            var fleet = world.Logistics;
+            var machine = fleet.Machines.Find(m => m.Kind == ForestMachineKind.Forwarder);
+            var truck = fleet.Trucks[0].Vehicle;
+            if (oakCycleStart is ulong start) {
+                ulong elapsed = world.SimulationTick - start;
+                if (world.SimulationTick != oakLastSample) {
+                    Save($"work-{elapsed:D4}");
+                    if (oakLastSample.HasValue && machine.LogContacts > oakContact)
+                        System.Console.WriteLine($"Oak haul work clip: timber contact at tick {elapsed}.");
+                    oakContact = machine.LogContacts;
+                    oakLastSample = world.SimulationTick;
+                    if (elapsed < 300 && machine.State == ForestMachineState.Unloading)
+                        simulationClock.RequestTime(simulationClock.StepSeconds * 2);
+                }
+                if (elapsed < 300 && machine.State == ForestMachineState.Unloading) return;
+                oakCycleStart = null;
+                simulationClock.IsPaused = false;
+                GameSpeed = 256;
+            }
+            long actor = oakWorkShot switch {
+                0 when machine.State == ForestMachineState.Unloading && machine.LogTransferVolume > 0 => machine.Id,
+                1 when truck != null && truck.CargoAmount > 0 && truck.CurrentSpeed > .001 => ActorPresentationEvents.TruckId(truck),
+                _ => -1
+            };
+            foreach (var sample in presenter.Frame.Emitters) {
+                if (actor != sample.Id) continue;
+                simulationClock.IsPaused = true;
+                FocusOn(sample.Position + Vector3.UnitZ * .6f, 65);
+                oakHoldUntil = frameIndex + 8;
+                break;
+            }
+            if (oakWorkShot == 2 && fleet.Mills[0].Received >= 1) {
+                System.Console.WriteLine($"Oak haul reached the mill at tick {world.SimulationTick}, delivered {fleet.Mills[0].Received:F2} m³, income {fleet.Income:F2} eFt.");
+                Close();
             }
         }
 

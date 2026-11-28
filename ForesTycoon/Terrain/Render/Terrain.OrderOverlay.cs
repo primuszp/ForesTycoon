@@ -22,26 +22,22 @@ namespace ForesTycoon
     {
         internal OrderOverlay Orders { get; } = new();
 
-        internal void DrawGroundTimber(ForestSystem forest, Action<int, float> draw)
+        /// <summary>A compacted gravel apron with a softer shoulder. The stakes and timber show its working state.</summary>
+        internal void DrawStackSites(ForestryLogistics logistics, TimberInventory inventory = null)
         {
-            foreach (var tile in visibleTiles)
-                if (forest.IndividualTrees.TryGet(tile.Id, out var patch) && patch.Depot > .05f) draw(tile.Id, patch.Depot);
-        }
-
-        /// <summary>Stack sites: a levelled, gravelled yard with a timber-coloured frame, so the receiving tile reads at once.</summary>
-        internal void DrawStackSites(ForestryLogistics logistics)
-        {
-            if (logistics == null || logistics.Stacks.Count == 0) return;
+            if (logistics == null || (inventory?.Stacks.Count ?? logistics.Stacks.Count) == 0) return;
             using var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
-                DynamicPrimitiveBatch.Color4(Color.FromArgb(120, 196, 170, 120));
-                foreach (var stack in logistics.Stacks) InsetQuad(tiles[stack.Tile], 0.08f, 0.03f);
-            });
-            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
-            {
-                DynamicPrimitiveBatch.Color4(Color.FromArgb(230, 150, 96, 40));
-                foreach (var stack in logistics.Stacks) Frame(tiles[stack.Tile], 0.06f, 0.1f);
+                if (inventory != null) foreach (int tile in inventory.Stacks.Keys) Apron(tile);
+                else foreach (var stack in logistics.Stacks) Apron(stack.Tile);
+                void Apron(int id) {
+                    Tile tile = tiles[id];
+                    DynamicPrimitiveBatch.Color4(Color.FromArgb(90, 141, 123, 91));
+                    Frame(tile, .045f, .045f);
+                    DynamicPrimitiveBatch.Color4(Color.FromArgb(205, 170, 153, 120));
+                    InsetQuad(tile, .09f, .04f);
+                }
             });
         }
 

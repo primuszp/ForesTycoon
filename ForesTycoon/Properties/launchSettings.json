@@ -3,6 +3,10 @@
     "ForesTycoon": {
       "commandName": "Project"
     },
+    "ForesTycoon – Tölgyes-fuvar": {
+      "commandName": "Project",
+      "commandLineArgs": "--oak-haul"
+    },
     "ForesTycoon – Kettős-gerinc": {
       "commandName": "Project",
       "environmentVariables": {

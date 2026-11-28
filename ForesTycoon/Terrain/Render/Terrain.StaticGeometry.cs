@@ -129,11 +129,13 @@ namespace ForesTycoon
         /// Screen-space ribbons keep a 1.6-pixel core at every zoom and camera angle.
         /// The shader supplies a soft coverage fringe and a small depth bias.
         /// </summary>
-        private void DrawCachedGrid(bool winter)
+        private void DrawCachedGrid(bool winter, bool inspect)
         {
             using var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false);
             // Recolour cached endpoints without rebuilding terrain on a season boundary.
-            RenderDevice.UseScreenLineShader(1.6f, winter ? new Vector4(.27f, .30f, .33f, 115f / 255) : default);
+            var tint = winter ? new Vector4(.27f, .30f, .33f, .45f) : new Vector4(.13f, .20f, .07f, .45f);
+            if (inspect) tint.W = .14f;
+            RenderDevice.UseScreenLineShader(inspect ? DioramaScale.InspectionGridPixels : DioramaScale.TerrainGridPixels, winter || inspect ? tint : default);
             foreach (TerrainChunk chunk in visibleChunks) staticTerrain[chunk].Grid.DrawArray(useGeometryShader: false);
         }
         internal bool CachedGridHasAllTileBoundaries()

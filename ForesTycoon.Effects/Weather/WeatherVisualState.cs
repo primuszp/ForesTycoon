@@ -28,9 +28,12 @@ namespace ForesTycoon.Effects
         private bool started;
 
         internal void Update(EnvironmentSystem environment,IWeatherSettings settings,double? visualTime=null)
+            => Update(EnvironmentSample.From(environment), settings, visualTime ?? environment.Time);
+
+        internal void Update(EnvironmentSample environment, IWeatherSettings settings, double visualTime)
         {
             // Existing lightning/particle clocks remain driven by simulation time.
-            Update(visualTime??environment.Time,settings);
+            Update(visualTime,settings);
             Cloud=(float)environment.Cloud;
             Rain=(float)Math.Clamp(environment.LiquidRainRate/25,0,1);
             Storm=environment.Preset==WeatherPreset.Storm?(float)Math.Clamp(environment.RainRate/25,0,1):0;

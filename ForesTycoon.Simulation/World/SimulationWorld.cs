@@ -185,6 +185,10 @@ namespace ForesTycoon
         }
 
         private IEnumerator<int> updateWork;
+        private EnvironmentSample tickStartEnvironment;
+        private bool tickStartDeer;
+        internal EnvironmentSample PresentationEnvironment => UpdatePending ? tickStartEnvironment : EnvironmentSample.From(Environment);
+        internal bool PresentationDeer => UpdatePending ? tickStartDeer : wildlife.Animals.Exists(a => a is WildlifeSystem.Deer && !a.Removed);
         private double updateDelta;
         private enum TickPhase { Dynamics, Ecology, Logistics, Rules, Wildlife, Systems, Count }
         private TickPhase workPhase;
@@ -212,7 +216,14 @@ namespace ForesTycoon
                 throw new InvalidOperationException("A pending tick must retain its time step.");
             if (generationWork != null || commands.WorkPending || RuleExportPending) return false;
             updateDelta = fixedDeltaSeconds;
-            if (updateWork == null) { Array.Clear(workCpu); workPhase = TickPhase.Dynamics; updateWork = UpdateWork(fixedDeltaSeconds).GetEnumerator(); }
+            if (updateWork == null) {
+                forest.BeginHarvestPresentation();
+                tickStartEnvironment = PresentationEnvironment;
+                tickStartDeer = PresentationDeer;
+                Array.Clear(workCpu);
+                workPhase = TickPhase.Dynamics;
+                updateWork = UpdateWork(fixedDeltaSeconds).GetEnumerator();
+            }
             LastUpdateWorkUnits = 0;
             TickPhase measuredPhase = workPhase;
             long phaseStarted = ProfileUpdates ? Stopwatch.GetTimestamp() : 0;
@@ -277,7 +288,14 @@ namespace ForesTycoon
             foreach (int unit in systems.UpdateWork(fixedDeltaSeconds)) yield return unit;
             // VehicleSystem moves trucks here. Drain their passages before publishing the completed tick.
             foreach (int unit in TrafficWork()) yield return unit;
-            foreach (int unit in Logistics.PublishInventoryWork()) yield return unit;
+            foreach (int unit in PublishPresentationWork()) yield return unit;
+            forest.EndHarvestPresentation();
+            worldTick++;
+        }
+
+        private IEnumerable<int> PublishPresentationWork()
+        {
+            foreach (int unit in Logistics.PrepareInventoryWork()) yield return unit;
             System.Collections.Generic.List<ActorSoundSample> machineSounds = null;
             var motion = new System.Collections.Generic.List<(RigPresentation Target, RigPresentationSample Sample)>();
             var workAnimations = new System.Collections.Generic.List<(WorkAnimationPresentation Target, WorkAnimationSample Sample)>();
@@ -288,15 +306,15 @@ namespace ForesTycoon
             }
             foreach (var m in Logistics.Machines) {
                 if (ActorPresentationEvents.Sample(m, map) is { } sound) (machineSounds ??= new()).Add(sound);
-                workAnimations.Add((m.WorkPresentation, new(m.WorkTime, m.State)));
-                if (m.Kinematics != null) motion.Add((m.Presentation, new(m.Kinematics.CapturePresentation(), m.State == ForestMachineState.Driving && !m.Upkeep.Broken)));
+                workAnimations.Add((m.WorkPresentation, WorkAnimationSample.Capture(m, Logistics)));
+                if (m.Kinematics != null) motion.Add((m.Presentation, new(m.Kinematics.CapturePresentation(), (m.State == ForestMachineState.Driving || m.ApproachingStem) && !m.Upkeep.Broken)));
                 yield return 1;
             }
             // The entire set is committed without a yield, before the host advances its logical tick.
+            Logistics.CommitInventory();
             foreach (var item in motion) item.Target.Publish(item.Sample);
             foreach (var item in workAnimations) item.Target.Publish(item.Sample);
             MachineSoundSnapshot = machineSounds ?? (System.Collections.Generic.IReadOnlyList<ActorSoundSample>)System.Array.Empty<ActorSoundSample>();
-            worldTick++;
         }
 
         public int ExecutePendingCommands()
@@ -510,25 +528,40 @@ namespace ForesTycoon
         {
             EnsureAvailable(allowFaulted: true);
             VerifyPresentationAccess();
-            WorldSaveData save = WorldSaveSerializer.Read(source);
+            var save = WorldSaveSerializer.Read(source);
+            using var candidate = RestoreCandidate(save, allowAlgorithmMigration, default);
+            if (HasPresentation) candidate.AttachPresentation();
+            AdoptRestored(candidate, preserveBoundaryActions: false);
+        }
+
+        private SimulationWorld RestoreCandidate(WorldSaveData save, bool migrate, System.Threading.CancellationToken cancellation)
+        {
             save.ValidateReplay();
-            if (!allowAlgorithmMigration) RequireAlgorithmRuntime(save.Checkpoint?.Algorithms);
+            if (!migrate) RequireAlgorithmRuntime(save.Checkpoint?.Algorithms);
             else if (save.Checkpoint == null || save.Checkpoint.Tick != save.Tick || save.Checkpoint.PendingCommands != 0)
                 throw new InvalidOperationException("Algoritmusváltáshoz aktuális, függő parancs nélküli állapotmentés szükséges.");
-            var settings = save.Terrain.ToSettings();
-            // Replay into an isolated world. Failure leaves the live world and queued commands intact.
-            using var candidate = CreateCandidate(CreateMap(settings, save.ReplayForestYearSeconds), save.ReplayForestYearSeconds, save.ReplaySoilModel, save.ReplayClimate);
-            ulong startTick = save.Checkpoint?.Tick ?? 0;
-            if (save.Checkpoint == null) candidate.Replay(save);
-            else { candidate.RestoreCheckpoint(save.ReplayCheckpoint); candidate.ReplayTail(save); }
-            if (allowAlgorithmMigration) candidate.algorithmGraphs = ForesTycoon.RuleCompiler.AlgorithmBuild.CurrentReference;
+            cancellation.ThrowIfCancellationRequested();
+            var candidate = CreateCandidate(CreateMap(save.Terrain.ToSettings(), save.ReplayForestYearSeconds),
+                save.ReplayForestYearSeconds, save.ReplaySoilModel, save.ReplayClimate);
+            try {
+                cancellation.ThrowIfCancellationRequested();
+                if (save.Checkpoint == null) candidate.Replay(save, cancellation);
+                else {
+                    candidate.RestoreCheckpoint(save.ReplayCheckpoint, cancellation);
+                    candidate.ReplayTail(save, cancellation);
+                }
+                if (migrate) candidate.algorithmGraphs = ForesTycoon.RuleCompiler.AlgorithmBuild.CurrentReference;
+                foreach (var record in save.Commands) candidate.commandJournal.Add(save.ReplayCommand(record));
+                candidate.LastLoadReplayedTicks = candidate.worldTick - (save.Checkpoint?.Tick ?? 0);
+                return candidate;
+            } catch { candidate.Dispose(); throw; }
+        }
 
-            foreach (var record in save.Commands) candidate.commandJournal.Add(save.ReplayCommand(record));
-            if (HasPresentation) candidate.AttachPresentation();
-            ulong replayedTicks = candidate.worldTick - startTick;
-            Adopt(candidate);
+        private void AdoptRestored(SimulationWorld candidate, bool preserveBoundaryActions)
+        {
+            Adopt(candidate, preserveBoundaryActions);
             LastRuleSample = "Betöltött szabálymodell; várakozás a következő áthaladásra.";
-            LastLoadReplayedTicks = replayedTicks;
+            LastLoadReplayedTicks = candidate.LastLoadReplayedTicks;
         }
 
         private void Adopt(SimulationWorld candidate, bool preserveBoundaryActions = false)
@@ -536,6 +569,10 @@ namespace ForesTycoon
             CancelRuleExport();
             updateWork?.Dispose(); updateWork = null;
             if (!preserveBoundaryActions) {
+                DisposeGenerationWork();
+                generationInputs.Clear();
+                GenerationStage = "";
+                GenerationError = null;
                 tickBoundaryActions.Clear();
                 CancelQueuedGenerationRequests();
                 activeGenerationRequest?.TrySetResult(null);
@@ -582,12 +619,13 @@ namespace ForesTycoon
             faulted = candidate.faulted;
         }
 
-        private void Replay(WorldSaveData save)
+        private void Replay(WorldSaveData save, System.Threading.CancellationToken cancellation)
         {
             int commandIndex = 0;
             double fixedDelta = 1.0 / save.TickRate;
             for (ulong tick = 0; ; tick++)
             {
+                cancellation.ThrowIfCancellationRequested();
                 while (commandIndex < save.Commands.Count && save.Commands[commandIndex].Tick == tick)
                     commands.Enqueue(WorldCommandFactory.Create(save.ReplayCommand(save.Commands[commandIndex++])));
                 ExecutePendingCommands();
@@ -627,7 +665,7 @@ namespace ForesTycoon
             VerifyPresentationAccess();
             CancelRuleExport();
             updateWork?.Dispose(); updateWork = null; tickBoundaryActions.Clear();
-            generationWork?.Dispose(); generationWork = null; commands.Clear();
+            DisposeGenerationWork(); commands.Clear();
             CancelQueuedGenerationRequests();
             activeGenerationRequest?.TrySetResult(null);
             backgroundJobs.Dispose();

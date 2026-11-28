@@ -16,7 +16,10 @@ internal static class AudioContent
     internal static PcmWave Read(string root, string relative)
     {
         PresentationBindings.ValidateAssetPath(relative, ".wav");
-        using var stream = File.OpenRead(Path.Combine(root, relative));
+        string path = Path.Combine(root, relative);
+        if (!File.Exists(path) && relative.StartsWith("estate/", StringComparison.Ordinal))
+            path = Path.Combine(AppContext.BaseDirectory, "Assets", "Audio", relative);
+        using var stream = File.OpenRead(path);
         return PcmWave.Read(stream);
     }
     internal static PcmWave TryRead(string root, string relative, string eventId, Action<string> log)

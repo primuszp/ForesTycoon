@@ -44,5 +44,6 @@ namespace ForesTycoon.Rendering
         public double ViewMaxX { get; }
         public double ViewMaxY { get; }
         public float PixelsPerWorldUnit { get; }
+        internal ISceneDepthSource SceneDepth { get; init; }
     }
 }

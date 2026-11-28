@@ -23,7 +23,7 @@ namespace ForesTycoon
         {
             PlantationMeshRebuilds = 0;
             if (!graphics.ShowPlantations) return;
-            using var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false).PolygonOffset(-2, -2).ThinLines();
+            using var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false).PolygonOffset(-2, -2).StrokeWidthPoints(DioramaScale.ParcelBoundaryPoints);
             foreach (var chunk in visibleChunks)
             {
                 if (!plantationGeometry.TryGetValue(chunk, out var mesh))

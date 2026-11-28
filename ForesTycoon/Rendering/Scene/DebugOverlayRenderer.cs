@@ -55,7 +55,7 @@ namespace ForesTycoon
                     }
                 });
 
-                using (RenderDevice.CreateStateScope().ThinLines())
+                using (RenderDevice.CreateStateScope().StrokeWidthPoints(DioramaScale.ToolOutlinePoints))
                 {
                     DynamicPrimitiveBatch.Draw(PrimitiveTopology.LineLoop, () =>
                     {

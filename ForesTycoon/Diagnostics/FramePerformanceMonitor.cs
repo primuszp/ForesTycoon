@@ -40,9 +40,9 @@ namespace ForesTycoon
 
         public void BeginRender() => renderStart = Stopwatch.GetTimestamp();
 
-        public void EndRender()
+        public void EndRender(long nonRenderTicks = 0)
         {
-            RenderMilliseconds = Smooth(RenderMilliseconds, ElapsedMilliseconds(renderStart));
+            RenderMilliseconds = Smooth(RenderMilliseconds, ElapsedMilliseconds(renderStart + nonRenderTicks));
             AllocatedBytes = Math.Max(0, GC.GetAllocatedBytesForCurrentThread() - allocatedAtFrameStart);
             FrameMilliseconds = Smooth(FrameMilliseconds, ElapsedMilliseconds(frameStart));
         }

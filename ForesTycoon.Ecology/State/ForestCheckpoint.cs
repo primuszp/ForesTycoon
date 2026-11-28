@@ -9,7 +9,8 @@ namespace ForesTycoon.Ecology
         internal TreeStoreCheckpoint Capture() => new(patches.Select(p => new TreePatchCheckpoint(p.Key,
             p.Value.Trees.Take(p.Value.Count).ToArray(), p.Value.Stumps?.ToArray() ?? Array.Empty<ForestTreeStump>(),
             p.Value.DeadTrees?.ToArray() ?? Array.Empty<ForestDeadTree>(), p.Value.Depot, p.Value.Revision,
-            p.Value.TopologyRevision)).ToArray(), nextId, topologyRevision, Generation, slots.ToArray(), freeSlots.ToArray());
+            p.Value.TopologyRevision, p.Value.Depot > 0 ? p.Value.Logs?.ToArray() ?? Array.Empty<GroundTimber>() : null,
+            p.Value.UnattributedTimber)).ToArray(), nextId, topologyRevision, Generation, slots.ToArray(), freeSlots.ToArray());
 
         internal void Restore(TreeStoreCheckpoint s, int tileCount, double year) => SimulationWork.Complete(RestoreWork(s, tileCount, year));
 
@@ -42,12 +43,42 @@ namespace ForesTycoon.Ecology
                 replacement.Add(p.TileId, new Patch(Math.Max(16, p.Trees.Length))
                 {
                     Count = p.Trees.Length,
-                    Depot = p.Depot,
                     Revision = p.Revision,
                     TopologyRevision = p.TopologyRevision,
                     Stumps = new List<ForestTreeStump>(p.Stumps),
                     DeadTrees = new List<ForestDeadTree>(p.DeadTrees)
                 });
+                var patch = replacement[p.TileId];
+                if (p.Logs == null) {
+                    CheckpointGuard.Require(p.UnattributedTimber == 0, "legacy timber balance");
+                    // Old saves know only a cell total. Reconstruct the last visible assignment once.
+                    float remaining = p.Depot;
+                    for (int i = p.Stumps.Length - 1; i >= 0 && remaining > 0; i--) {
+                        var tree = p.Stumps[i].Felled;
+                        float volume = Math.Min(remaining, ForestTree.Volume(tree.Dimensions));
+                        if (volume > 0) (patch.Logs ??= new()).Add(new(tree, volume));
+                        remaining -= volume;
+                        yield return 1;
+                    }
+                    patch.Logs?.Reverse();
+                    patch.UnattributedTimber = remaining;
+                } else {
+                    CheckpointGuard.NonNegative(p.UnattributedTimber, "unattributed timber");
+                    patch.UnattributedTimber = p.UnattributedTimber;
+                    var stumps = p.Stumps.ToDictionary(stump => stump.Felled.Id);
+                    var logIds = new HashSet<ulong>();
+                    foreach (var log in p.Logs) {
+                        yield return 1;
+                        var tree = log.Tree;
+                        CheckpointGuard.Require(logIds.Add(tree.Id) && log.Volume > 0 &&
+                            log.Volume <= ForestTree.Volume(tree.Dimensions), "ground log volume or identity");
+                        if (stumps.TryGetValue(tree.Id, out var stump))
+                            CheckpointGuard.Require(stump.Felled == tree, "ground log source");
+                        else ValidateTree(tree, p.TileId, year, s.NextId, ids);
+                        (patch.Logs ??= new()).Add(log);
+                    }
+                    CheckpointGuard.Require(patch.Depot == p.Depot, "ground timber balance");
+                }
                 p.Trees.CopyTo(replacement[p.TileId].Trees, 0);
             }
             var live = new HashSet<int>(); var holes = new HashSet<int>();

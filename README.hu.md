@@ -40,6 +40,16 @@ dotnet run --project ForesTycoon -c Release
 
 A solution Visual Studióban is megnyitható. A zöld indítógomb **ForesTycoon** profilja a nyitópályát nyitja meg. A gomb melletti listában a **ForesTycoon – Kettős-gerinc** profil a hegyvidéki pályát indítja.
 
+### Az első tölgyfuvar
+
+```sh
+dotnet run --project ForesTycoon -c Release -- --oak-haul
+```
+
+A játék bal felső menüjében a **Tölgyes-fuvar – új birtok** menüpont, illetve a **ForesTycoon – Tölgyes-fuvar** indítási profil ugyanezt a 16 × 16 csempés birtokot nyitja meg. A 30%-os gyérítésre három tölgyet jelöltek ki. A processzor az erdei sarangot tölti, a kihordó a közelítőnyomon az út menti rakodóhoz viszi a rönköket, a teherautó a makadámúton a fűrészmalomhoz fuvaroz. Mindkét sarang üresen indul. Az első köbméter átvételét az Erdőnapló jelzi. A **Szállít** panelen követheted a két készletet, megkeresheted a gépeket a **Mutasd** gombbal, és új fuvarfeladatot adhatsz nekik. A tempóvezérlővel gyorsíthatsz a hosszabb menetszakaszokon.
+
+Az editorban a `--project ForesTycoon/Content/Scenes/tolgyes-fuvar.project.json` kapcsoló nyitja meg ugyanezt a birtokot. Az alsó állapotsávban a tesztvilág óráját 1× és 256× között állíthatod.
+
 A Grafika ablakban a **Famodell** külön beállítás. Az Adaptív mód terhelés alapján választ, a Rögzített magas kérését a videomemória-keret korlátozhatja. A panel mutatja a célszintet, a betöltés állását és az aktív GPU-t. A játék megjegyzi a menüben választott famodellmódot.
 
 A megvásárolt, helyileg telepített modellek opcionálisak. A játék a repóban szereplő modellekkel és helyettesítő geometriával is fut. A helyi modellek kezelését a projekt külön dokumentálja. [Helyi assetek](docs/logging-facility-assets.md)

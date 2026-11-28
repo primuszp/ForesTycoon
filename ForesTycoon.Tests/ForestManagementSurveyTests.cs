@@ -99,6 +99,38 @@ public class ForestManagementSurveyTests
         Assert.Equal(ManagementIssue.Regenerate, felled.Issue);
     }
 
+    [Theory]
+    [InlineData(16)]
+    [InlineData(32)]
+    public void ManagementViewRefreshesAfterLoadAtTheSameForestRevision(int nextSide)
+    {
+        using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 17), enableRendering: false);
+        using var next = new GameWorld(TerrainSettings.Default.WithNodeSize(nextSide + 1, 83), enableRendering: false);
+        var view = new ManagementView();
+        view.EnsureSurvey(world);
+        var previous = view.Survey;
+        var previousOverlay = view.OverlayColours(world);
+        ulong previousRevision = world.ForestRevision;
+
+        using var save = new System.IO.MemoryStream();
+        next.Save(save);
+        save.Position = 0;
+        world.Load(save);
+        Assert.Equal(previousRevision, world.ForestRevision);
+
+        var overlay = view.OverlayColours(world);
+        Assert.Equal(nextSide * nextSide, overlay.Length);
+        Assert.NotSame(previousOverlay, overlay);
+        Assert.NotSame(previous, view.Survey);
+        Assert.Equal(world.BuildManagementSurvey(), view.Survey);
+
+        world.Regenerate(TerrainSettings.Default.WithNodeSize(17, 17));
+        view.EnsureSurvey(world);
+        Assert.Equal(256, view.Survey.Length);
+        Assert.NotSame(overlay, view.OverlayColours(world));
+        Assert.Equal(world.BuildManagementSurvey(), view.Survey);
+    }
+
     [Fact]
     public void RecommendationsAreRankedPlayableTrees()
     {

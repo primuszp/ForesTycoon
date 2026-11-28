@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 
 namespace ForesTycoon
@@ -10,6 +11,7 @@ namespace ForesTycoon
         /// <summary>Height of the flood sheet above the ground it covers (m), so it does not flicker into the terrain.</summary>
         private const float FloodLift = 0.03f;
         internal int FloodTilesDrawn { get; private set; }
+        private readonly List<(Tile tile, double depth)> floodSurfaces = new();
 
         /// <summary>
         /// Water surface heights at the four corners of a flooded tile. The level is the tile's mean ground height plus the
@@ -42,17 +44,22 @@ namespace ForesTycoon
         {
             FloodTilesDrawn = 0;
             if (depthMillimetres == null) return;
-            float t = (float)(context.TotalTimeSeconds % 628.318);
+            floodSurfaces.Clear();
+            foreach (Tile tile in visibleTiles)
+            {
+                double depth = depthMillimetres(tile.Id);
+                if (depth >= MinimumFloodDepth && !HasDynamicWater(tile) && !CanRenderFallbackRiver(tile))
+                    floodSurfaces.Add((tile, depth));
+            }
+            if (floodSurfaces.Count == 0) return;
+            float t = (float)(context.SimulationTimeSeconds % 628.318);
             using (RenderDevice.CreateStateScope().AlphaBlend())
             {
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
                 {
                     Span<float> g = stackalloc float[4], s = stackalloc float[4];
-                    foreach (Tile tile in visibleTiles)
+                    foreach (var (tile, depth) in floodSurfaces)
                     {
-                        if (HasDynamicWater(tile) || CanRenderFallbackRiver(tile)) continue;
-                        double depth = depthMillimetres(tile.Id);
-                        if (!(depth >= MinimumFloodDepth)) continue;
                         g[0] = tile.W.zPos; g[1] = tile.S.zPos; g[2] = tile.E.zPos; g[3] = tile.N.zPos;
                         FloodCorners(g, depth, s);
                         Color color = FloodColor(depth);

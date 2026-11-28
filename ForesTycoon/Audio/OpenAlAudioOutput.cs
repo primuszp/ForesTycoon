@@ -12,17 +12,23 @@ internal sealed partial class OpenAlAudioOutput : IAmbientOutput, ISpatialOutput
 {
     private readonly Dictionary<AmbientCue, (int Source, int Buffer)> voices = new();
     private readonly int thread = Environment.CurrentManagedThreadId;
-    private ALDevice device;
-    private ALContext context;
+    private readonly OpenAlPlayback playback;
+    private readonly bool ownsPlayback;
+    private OpenAlAudioOutput(OpenAlPlayback playback = null) {
+        this.playback = playback ?? new OpenAlPlayback();
+        ownsPlayback = playback == null;
+    }
+    private ALDevice device => playback.Device;
+    private ALContext context => playback.Context;
     private bool disposed;
 
-    internal static AmbientSoundscape TryCreate(string root, Action<string> log, PresentationProfile profile = null)
+    internal static AmbientSoundscape TryCreate(string root, Action<string> log, PresentationProfile profile = null, OpenAlPlayback playback = null)
     {
         OpenAlAudioOutput output = null;
         try {
             var clips = AudioManifest.Load(root, log, profile);
             if (clips.Count == 0) return null;
-            output = new OpenAlAudioOutput();
+            output = new OpenAlAudioOutput(playback);
             output.Initialize(clips);
             return new AmbientSoundscape(output, profile);
         }
@@ -36,10 +42,7 @@ internal sealed partial class OpenAlAudioOutput : IAmbientOutput, ISpatialOutput
 
     private void Initialize(Dictionary<AmbientCue, PcmWave> clips)
     {
-        device = ALC.OpenDevice(null);
-        if (device == ALDevice.Null) throw new InvalidOperationException("No OpenAL playback device.");
-        context = ALC.CreateContext(device, new int[] { 0 });
-        if (context == ALContext.Null) throw new InvalidOperationException("Cannot create OpenAL context.");
+        playback.Open();
         using var lease = Activate();
         {
             foreach (var (cue, wave) in clips) {
@@ -114,24 +117,23 @@ internal sealed partial class OpenAlAudioOutput : IAmbientOutput, ISpatialOutput
         if (disposed) return;
         if (Environment.CurrentManagedThreadId != thread) throw new InvalidOperationException("Audio belongs to the window thread.");
         disposed = true;
-        if (context != ALContext.Null) {
-            // A disconnected device may no longer activate. Still destroy its context and close it.
-            var previous = ALC.GetCurrentContext();
-            try {
-                if (ALC.MakeContextCurrent(context)) {
-                    DisposeSpatialResources();
-                    foreach (var voice in voices.Values) {
-                        if (voice.Source != 0) { AL.SourceStop(voice.Source); AL.DeleteSource(voice.Source); }
-                        if (voice.Buffer != 0) AL.DeleteBuffer(voice.Buffer);
+        try {
+            if (context != ALContext.Null) {
+                var previous = ALC.GetCurrentContext();
+                bool changed = previous != context;
+                if (!changed || ALC.MakeContextCurrent(context)) {
+                    try {
+                        DisposeSpatialResources();
+                        foreach (var voice in voices.Values) {
+                            if (voice.Source != 0) { AL.SourceStop(voice.Source); AL.DeleteSource(voice.Source); }
+                            if (voice.Buffer != 0) AL.DeleteBuffer(voice.Buffer);
+                        }
                     }
+                    finally { if (changed) ALC.MakeContextCurrent(previous); }
                 }
             }
-            finally {
-                ALC.MakeContextCurrent(previous == context ? ALContext.Null : previous);
-                ALC.DestroyContext(context); context = ALContext.Null;
-            }
         }
-        if (device != ALDevice.Null) { ALC.CloseDevice(device); device = ALDevice.Null; }
+        finally { if (ownsPlayback) playback.Dispose(); }
         voices.Clear();
     }
 }

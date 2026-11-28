@@ -59,10 +59,11 @@ sealed partial class GameWorld : SimulationWorld, IWorldInteractionTarget
             BindPresentationQueries();
         } finally { if (!attached) scene.Dispose(); }
     }
-    protected override IEnumerable<int> PreparePresentationWork()
+    protected override IEnumerable<int> PreparePresentationWork() => PrepareScenePresentation();
+    internal IEnumerable<int> PrepareScenePresentation(RenderContext? initialView = null)
     {
         foreach (int unit in AttachRenderingWork()) yield return unit;
-        foreach (float progress in PrepareMapGeometry()) yield return 64;
+        foreach (float progress in PrepareMapGeometry(initialView)) yield return 64;
     }
     protected override void SwapPresentation(SimulationWorld candidate)
     {
@@ -128,11 +129,13 @@ sealed partial class GameWorld : SimulationWorld, IWorldInteractionTarget
     public int ForestryPreviewCount => terrain?.ForestryPreviewCount ?? 0;
 
 
-    public void Draw(RenderContext context)
+    public void Draw(RenderContext context) => Draw(context, default);
+
+    internal void Draw(RenderContext context, SceneFrameOutput output, WorldPresentationFrame frame = null)
     {
         EnsureAvailable();
         if (terrainRenderer == null) throw new InvalidOperationException("Attach rendering before drawing a headless world.");
-        ForestSpeciesBook.WithContext(SpeciesContext, () => { terrainRenderer.Draw(context); return 0; });
+        ForestSpeciesBook.WithContext(SpeciesContext, () => { terrainRenderer.Draw(context, output, frame); return 0; });
     }
     internal bool MapGeometryPrepared => terrainRenderer?.MapGeometryPrepared == true;
     internal System.Collections.Generic.IEnumerable<float> PrepareMapGeometry(RenderContext? initialView = null)

@@ -3,6 +3,25 @@ namespace ForesTycoon.Tests;
 public class FixedStepClockTests
 {
     [Fact]
+    public void TickWorkPredictionIncludesPausedRequestsAndCooperativeTicks()
+    {
+        var clock = new FixedStepClock(30) { IsPaused = true };
+        Assert.False(clock.HasTickWork(1));
+
+        clock.RequestTime(clock.StepSeconds);
+        Assert.True(clock.HasTickWork(0));
+        Assert.Equal(0, clock.AdvanceWork(0, _ => false, () => false));
+        Assert.True(clock.WorkInProgress);
+        Assert.True(clock.HasTickWork(0));
+        Assert.Equal(1, clock.AdvanceWork(0, _ => true));
+        Assert.False(clock.HasTickWork(1));
+
+        clock.IsPaused = false;
+        Assert.False(clock.HasTickWork(clock.StepSeconds / 2));
+        Assert.True(clock.HasTickWork(clock.StepSeconds));
+    }
+
+    [Fact]
     public void PresentationTimeAdvancesEveryRenderFrameAtTheSlowGameplayPaceAndFreezesWhenPaused()
     {
         var clock = new FixedStepClock(30) { Speed = .25 };

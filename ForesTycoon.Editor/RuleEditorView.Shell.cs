@@ -235,6 +235,35 @@ internal sealed partial class RuleEditorView
         }
     }
 
+    internal void DrawPreviewControls(EditorWorldPreview preview, bool ready)
+    {
+        ImGui.SetNextWindowPos(new Vec2(12, 12), ImGuiCond.Always);
+        ImGui.Begin("Élő dioráma", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse);
+        if (ImGui.Button("Vissza a szerkesztőbe")) ShowWorldPreview = false;
+        if (ready) {
+            ImGui.SameLine();
+            DrawSandboxClock();
+            ImGui.SameLine();
+            bool muted = preview.Muted;
+            if (ImGui.Checkbox("Némítás", ref muted)) preview.Muted = muted;
+        } else ImGui.TextUnformatted("A dioráma előkészítése…");
+        ImGui.End();
+    }
+
+    private void DrawSandboxClock()
+    {
+        if (ImGui.Button(sandbox.IsPaused ? "Indítás##sim" : "Szünet##sim")) sandbox.TogglePause();
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("A tesztvilág szimulációjának indítása vagy megállítása.");
+        ImGui.SameLine(0, 4);
+        ImGui.SetNextItemWidth(72);
+        if (ImGui.BeginCombo("##sandbox-speed", $"{sandbox.Speed}×")) {
+            for (int speed = 1; speed <= 256; speed *= 2)
+                if (ImGui.Selectable($"{speed}×", sandbox.Speed == speed)) sandbox.Speed = speed;
+            ImGui.EndCombo();
+        }
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("A tesztvilág órájának sebességszorzója.");
+    }
+
     // ── Status bar: the test world's clock, the latest message, where the work stands ──
     private void StatusBar(GameWorld world)
     {
@@ -246,11 +275,13 @@ internal sealed partial class RuleEditorView
         Vec2 origin = ImGui.GetWindowPos();
         draw.AddLine(origin, origin + new Vec2(ImGui.GetWindowWidth(), 0), EditorStyle.U(EditorStyle.Hairline));
 
+        if (ImGui.Button("Élő dioráma")) { tuningEditor.StopAudition(); ShowWorldPreview = true; }
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Nagyítás a görgővel, pásztázás a középső gombbal.");
+        ImGui.SameLine(0, 8);
         // Test world clock.
         bool ready = !world.BoundaryPending;
         ImGui.BeginDisabled(!ready);
-        if (ImGui.Button(sandbox.IsPaused ? "Indítás##sim" : "Szünet##sim")) sandbox.TogglePause();
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("A tesztvilág szimulációjának indítása vagy megállítása.");
+        DrawSandboxClock();
         void Advance(double hours) => sandbox.RequestTime(hours * world.SecondsPerEnvironmentHour);
         ImGui.SameLine(0, 4); if (ImGui.Button("+1 óra")) Advance(1);
         ImGui.SameLine(0, 4); if (ImGui.Button("+1 nap")) Advance(24);

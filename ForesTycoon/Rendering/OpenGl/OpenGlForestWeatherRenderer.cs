@@ -16,7 +16,7 @@ namespace ForesTycoon.OpenGl
         private long eventId = long.MinValue;
         private int fogProgram, vao, buffer, depthTexture, depthFramebuffer, depthWidth, depthHeight;
         private readonly List<(Vector4 Position, Vector4 Life)> particles = new();
-        private bool disposed, depthFallback;
+        private bool disposed, depthFallback, flushAfterFog;
         private int submittedParticles, submittedSegments;
         private long bufferPayload;
         public void BeginFrame(GraphicsSettings settings)
@@ -70,16 +70,25 @@ namespace ForesTycoon.OpenGl
                     for(int layer=0;layer<settings.FogLayers;layer++)
                     {
                         var sample=FogParticleMotion.Sample(anchor,layer,weather.Time);
+                        Vector4 life=sample.Life; life.X*=density;
+                        if (life.X * settings.FogDensity * .38f < .003f) continue;
                         Vector4 position=sample.Position;
                         if(!terrain.Map.TryGetSurfaceZ(position.X,position.Y,out float ground)) continue;
                         position.Z=Math.Max(ground,source.Water>0?source.Position.Z-1.4f:ground)+2.2f+layer*0.8f;
-                        Vector4 life=sample.Life; life.X*=density;
-                        particles.Add((position,life));
+                        float halfHeight = 3.2f + life.Y;
+                        if (RenderDevice.Visibility.SphereVisible(position.Xyz, MathF.Sqrt(position.W * position.W + halfHeight * halfHeight)))
+                            particles.Add((position,life));
                     }
                 }
                 if (particles.Count > 0)
                 {
-                depthFallback = !CaptureDepth(settings.FogDepthBudgetBytes);
+                GL.GetInteger(GetPName.Viewport, viewport);
+                int sharedDepth = 0;
+                if ((long)viewport[2] * viewport[3] * 4 <= settings.FogDepthBudgetBytes &&
+                    context.SceneDepth?.Resolve(viewport[0], viewport[1], viewport[2], viewport[3]) is Rendering.OpenGl.OpenGlPostProcess.SceneDepth resolved)
+                    sharedDepth = resolved.Texture;
+                if (sharedDepth != 0 && depthTexture != 0) ReleaseDepth();
+                depthFallback = sharedDepth == 0 && !CaptureDepth(settings.FogDepthBudgetBytes);
                 // Back-to-front ordering avoids view-dependent alpha seams.
                 Vector3 forward=Vector3.Cross(right,up);
                 particles.Sort((a,b)=>Vector3.Dot(a.Position.Xyz,forward).CompareTo(Vector3.Dot(b.Position.Xyz,forward)));
@@ -88,7 +97,7 @@ namespace ForesTycoon.OpenGl
                 Matrix4 inverse=camera.Inverted();
                 GL.UniformMatrix4(GlProgram.Uniform(fogProgram,"inverse_camera"),false,ref inverse);
                 GL.Uniform4(GlProgram.Uniform(fogProgram,"viewport"),(float)viewport[0],(float)viewport[1],(float)viewport[2],(float)viewport[3]);
-                GL.ActiveTexture(TextureUnit.Texture3); GL.BindTexture(TextureTarget.Texture2D,depthTexture);
+                GL.ActiveTexture(TextureUnit.Texture3); GL.BindTexture(TextureTarget.Texture2D, sharedDepth != 0 ? sharedDepth : depthTexture);
                 GL.Uniform1(GlProgram.Uniform(fogProgram,"scene_depth"),3);
                 GL.Uniform1(GlProgram.Uniform(fogProgram,"soft_depth"), depthFallback ? 0 : 1);
                 GL.UniformMatrix4(GlProgram.Uniform(fogProgram,"camera"),false,ref camera);
@@ -114,7 +123,7 @@ namespace ForesTycoon.OpenGl
                     // Submit the fog now. Without it the NVIDIA driver (threaded optimisation, seen on a Quadro P1000 /
                     // 581.42) rendered every later frame's scene grey and unlit once fog appeared; synchronous debug
                     // output or a flush here both prevent it. One flush per frame, only while fog is drawn.
-                    GL.Flush();
+                    if (flushAfterFog) GL.Flush();
                     RenderMetrics.RecordDraw(particles.Count*6);
                     submittedParticles = particles.Count;
                 }
@@ -179,6 +188,7 @@ namespace ForesTycoon.OpenGl
         }
         private void InitializeFogCore()
         {
+            flushAfterFog = GL.GetString(StringName.Vendor)?.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) == true;
             fogProgram=GlProgram.Create(@"#version 330 core
 layout(location=0) in vec4 anchor;
 layout(location=1) in vec4 life;
@@ -208,6 +218,8 @@ float noise(vec2 p){
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);
 }
 void main(){
+    float edge=(1-smoothstep(0.5,1,length(uv)));
+    if (edge*particle.x*climate.y*0.38 < 0.003) { output_color=vec4(0); return; }
     vec2 screen=(gl_FragCoord.xy-viewport.xy)/viewport.zw;
     float intersection=1;
     if(soft_depth){
@@ -215,11 +227,10 @@ void main(){
         vec4 scene=inverse_camera*vec4(screen*2-1,depth*2-1,1);
         intersection=clamp(length(scene.xyz/scene.w-world)/1.8,0,1);
     }
-    float edge=(1-smoothstep(0.5,1,length(uv)));
     vec2 q=uv*3.2+vec2(particle.z,particle.w)+vec2(climate.x*0.018,-climate.x*0.012);
     float density=noise(q)*0.65+noise(q*2.03)*0.25+noise(q*4.1)*0.1;
     float alpha=edge*smoothstep(0.1,0.6,density)*particle.x*climate.y*0.38*intersection;
-    if(alpha<0.003) discard;
+    if(alpha<0.003) alpha=0.0;
     output_color=vec4(vec3(0.74,0.79,0.81)+vec3(0.5,0.6,0.8)*climate.z,alpha);
 }");
             vao=GL.GenVertexArray(); buffer=GL.GenBuffer();

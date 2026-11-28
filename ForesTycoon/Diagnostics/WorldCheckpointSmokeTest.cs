@@ -8,6 +8,30 @@ using OpenTK.Windowing.Desktop;
 
 namespace ForesTycoon
 {
+    sealed partial class Viewport
+    {
+        private TerrainMap smokeOriginalMap;
+        private ulong smokeSavedTick;
+        private bool smokeReloaded;
+
+        private void CheckSavedWorldSmoke()
+        {
+            if (resumeWorld == null || handoffProjectPath != null || frameProfilePath != null || smokeReloaded) return;
+            if (smokeOriginalMap == null) {
+                smokeOriginalMap = world.Map;
+                using var stream = File.OpenRead(resumeWorld);
+                smokeSavedTick = WorldSaveSerializer.Read(stream).Tick;
+                simulationClock.IsPaused = true;
+                QuickLoad(resumeWorld);
+            } else if (quickLoad == null) {
+                if (world.Map == smokeOriginalMap || presenter.Frame.Map != world.Map || world.SimulationTick != smokeSavedTick)
+                    throw new InvalidOperationException("A gyorsbetöltött birtok, az óra és a kirajzolt világ eltér.");
+                Console.WriteLine($"Saved estate restored in the game window at tick {world.SimulationTick}.");
+                smokeReloaded = true;
+            }
+        }
+    }
+
     internal static class WorldCheckpointSmokeTest
     {
         internal static void Run()
@@ -75,7 +99,20 @@ namespace ForesTycoon
                     Tick = tail.Tick, TickRate = tail.TickRate, Terrain = tail.Terrain, ForestYearSeconds = tail.ForestYearSeconds,
                     SoilModel = tail.SoilModel, Climate = tail.Climate, Commands = tail.Commands, Checkpoint = data.Checkpoint
                 });
-                tailFile.Position = 0; restored.Load(tailFile);
+                string path = Path.GetTempFileName();
+                try {
+                    File.WriteAllBytes(path, tailFile.ToArray());
+                    var loading = restored.RequestLoad(path);
+                    int slices = 0;
+                    var timeout = Stopwatch.StartNew();
+                    while (restored.GenerationPending) {
+                        restored.ContinueGeneration(64);
+                        slices++;
+                        Require(timeout.Elapsed < TimeSpan.FromMinutes(2), restored.GenerationStage);
+                    }
+                    Require(loading.GetAwaiter().GetResult() == restored.Map && slices > 1 && restored.MapGeometryPrepared,
+                        restored.GenerationError ?? "Restored map did not publish its graphics.");
+                } finally { File.Delete(path); }
                 Require(restored.LastLoadReplayedTicks == 31, "Checkpoint tail replayed the wrong tick count.");
                 Equal(original, restored, "tail replay");
                 // Persist pending input as pending, never apply it during terminal restoration.

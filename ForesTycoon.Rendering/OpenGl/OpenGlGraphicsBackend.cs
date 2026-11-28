@@ -9,8 +9,7 @@ namespace ForesTycoon.Rendering.OpenGl
         private readonly RenderResourceOwner owner = new();
         private readonly OpenGlGeometryProgram geometry = new();
         private readonly OpenGlScreenLineProgram screenLines = new();
-        private ColoredVertex[] upload = Array.Empty<ColoredVertex>();
-        private int vao, buffer;
+        private int vao, buffer, capacity, nextVertex;
 
         public string RendererName { get { owner.Check(); return GL.GetString(StringName.Renderer); } }
         public void Initialize() { owner.Check(); geometry.Initialize(); }
@@ -21,10 +20,11 @@ namespace ForesTycoon.Rendering.OpenGl
         public IForestStateBuffer CreateForestStateBuffer() { owner.Check(); return new OpenGlForestStateBuffer(); }
         public RenderStateScope CreateStateScope() { owner.Check(); return new OpenGlRenderStateScope(); }
         public IPostProcessBackend CreatePostProcess() { owner.Check(); return new OpenGlPostProcess(); }
+        public void SubmitPendingDraws() { owner.Check(); GL.Flush(); }
         public void InitializeFrameState()
         {
             owner.Check();
-            GL.Enable(EnableCap.DepthTest); GL.Disable(EnableCap.CullFace); GL.LineWidth(1);
+            GL.Enable(EnableCap.DepthTest); GL.Disable(EnableCap.CullFace);
         }
         public void SetViewport(int width, int height) { owner.Check(); GL.Viewport(0, 0, width, height); }
         public void Clear(Vector4 color)
@@ -41,7 +41,7 @@ namespace ForesTycoon.Rendering.OpenGl
             ErrorCode error = GL.GetError();
             if (error != ErrorCode.NoError) throw new InvalidOperationException($"{operation}: {error}");
         }
-        public void DrawPrimitives(PrimitiveTopology topology, ReadOnlySpan<ColoredVertex> vertices)
+        public unsafe void DrawPrimitives(PrimitiveTopology topology, ReadOnlySpan<ColoredVertex> vertices)
         {
             owner.Check();
             if (vertices.IsEmpty) return;
@@ -54,13 +54,35 @@ namespace ForesTycoon.Rendering.OpenGl
                 GL.EnableVertexAttribArray(1);
                 GL.VertexAttribPointer(1, 4, VertexAttribPointerType.UnsignedByte, true, ColoredVertex.Stride, 3 * sizeof(float));
             }
-            geometry.Use();
-            GlProgram.ApplyForestState();
-            if (upload.Length < vertices.Length) upload = new ColoredVertex[Math.Max(vertices.Length, Math.Max(256, upload.Length * 2))];
-            vertices.CopyTo(upload);
+            if (topology is PrimitiveTopology.Lines or PrimitiveTopology.LineLoop)
+                screenLines.Use(RenderDevice.Environment.StrokeWidthPixels, default);
+            else {
+                geometry.Use();
+                GlProgram.ApplyForestState();
+            }
             GL.BindVertexArray(vao); GL.BindBuffer(BufferTarget.ArrayBuffer, buffer);
-            GL.BufferData(BufferTarget.ArrayBuffer, vertices.Length * ColoredVertex.Stride, upload, BufferUsageHint.StreamDraw);
-            GL.DrawArrays(OpenGlConversions.Topology(topology), 0, vertices.Length);
+            if (vertices.Length > capacity - nextVertex) {
+                // Reuse disjoint slices between wraps. Orphan on wrap so submitted
+                // batches keep their backing storage until the GPU has consumed it.
+                capacity = Math.Max(Math.Max(16384, capacity), vertices.Length);
+                GL.BufferData(BufferTarget.ArrayBuffer, capacity * ColoredVertex.Stride, IntPtr.Zero, BufferUsageHint.StreamDraw);
+                nextVertex = 0;
+            }
+            int bytes = checked(vertices.Length * ColoredVertex.Stride);
+            var mapped = GL.MapBufferRange(BufferTarget.ArrayBuffer, (IntPtr)(nextVertex * ColoredVertex.Stride), bytes,
+                MapBufferAccessMask.MapWriteBit | MapBufferAccessMask.MapInvalidateRangeBit | MapBufferAccessMask.MapUnsynchronizedBit);
+            if (mapped == IntPtr.Zero) throw new InvalidOperationException("Could not map the primitive stream.");
+            vertices.CopyTo(new Span<ColoredVertex>((void*)mapped, vertices.Length));
+            if (!GL.UnmapBuffer(BufferTarget.ArrayBuffer)) {
+                // The driver reported lost contents. Upload the complete current draw
+                // into new storage, then orphan it before the following submission.
+                fixed (ColoredVertex* source = vertices)
+                    GL.BufferData(BufferTarget.ArrayBuffer, bytes, (IntPtr)source, BufferUsageHint.StreamDraw);
+                capacity = vertices.Length;
+                nextVertex = 0;
+            }
+            GL.DrawArrays(OpenGlConversions.Topology(topology), nextVertex, vertices.Length);
+            nextVertex += vertices.Length;
             RenderMetrics.RecordDraw(vertices.Length);
             GL.BindVertexArray(0);
         }
@@ -69,7 +91,7 @@ namespace ForesTycoon.Rendering.OpenGl
             owner.CheckIfBound();
             if (buffer != 0) GL.DeleteBuffer(buffer);
             if (vao != 0) GL.DeleteVertexArray(vao);
-            vao = buffer = 0; upload = Array.Empty<ColoredVertex>();
+            vao = buffer = capacity = nextVertex = 0;
             screenLines.Dispose();
             geometry.Dispose();
         }

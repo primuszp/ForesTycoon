@@ -43,6 +43,29 @@ namespace ForesTycoon.Editor
             }
             RenderBackendSelection.UseOpenGl();
             if (Array.Exists(args, a => a == "--window-lifecycle-smoke-test")) { WindowLifecycleSmokeTest.Run(); return; }
+            if (args.Length == 2 && args[0] == "--verify-stem-pickup") {
+                using var pickupWindow = new EditorWindow(ProcessorPickupProbe.CreateScene(args[1]), smoke: true, explicitProject: true) {
+                    PickupProbe = new(args[1])
+                };
+                pickupWindow.Run(); return;
+            }
+            if (args.Length == 2 && args[0] == "--verify-oak-cycle") {
+                using var cycle = new EditorWindow(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath),
+                    smoke: true, explicitProject: true) { HaulCycle = new(args[1]) };
+                cycle.Run(); return;
+            }
+            if (args.Length == 2 && args[0] == "--world-smoke-test") {
+                using var saved = new EditorWindow(null, smoke: true, worldFile: args[1], previewSmoke: true);
+                saved.Run();
+                return;
+            }
+            if (args.Length >= 2 && args[0] == "--project-smoke-test") {
+                bool accelerate = args.Length == 3 && args[2] == "--fast-forward";
+                bool preview = args.Length == 3 && args[2] == "--live-preview";
+                if (args.Length != 2 && !accelerate && !preview) throw new ArgumentException("--project-smoke-test project.json [--fast-forward|--live-preview]");
+                using var projectWindow = new EditorWindow(args[1], smoke: true, explicitProject: true, accelerateSmoke: accelerate, previewSmoke: preview);
+                projectWindow.Run(); return;
+            }
             if (Array.Exists(args, a => a == "--smoke-test"))
             {
                 RuleEditorSmokeTest.Run();
@@ -67,15 +90,24 @@ namespace ForesTycoon.Editor
         private ImGuiController ui;
         protected override ImGuiController UiController => ui;
         private GameWorld sandbox;
+        private EditorWorldPreview preview;
         private System.Collections.Generic.IEnumerator<int> startupWork;
         private readonly WorkResult<GameWorld> startupResult = new();
         private readonly RuleEditorView editor;
         private bool open = true;
         private readonly bool smoke;
+        private readonly bool accelerateSmoke;
+        private readonly EditorWorldPreviewProbe previewProbe;
+        internal ProcessorPickupProbe PickupProbe { get; init; }
+        internal OakHaulCycleProbe HaulCycle { get; init; }
+        private double? smokeTargetYear;
+        private readonly System.Diagnostics.Stopwatch smokeTimer = new();
         private int frames;
         private readonly string worldFile;
+        private TerrainMap savedSmokeMap;
+        private readonly string initialScenePath;
         private System.Collections.Generic.SortedDictionary<string, string> openingReference;
-        internal EditorWindow(string file, bool smoke = false, bool visible = true, string worldFile = null, bool explicitProject = false) : base(GameWindowSettings.Default, new NativeWindowSettings
+        internal EditorWindow(string file, bool smoke = false, bool visible = true, string worldFile = null, bool explicitProject = false, bool accelerateSmoke = false, bool previewSmoke = false) : base(GameWindowSettings.Default, new NativeWindowSettings
         {
             Title = "ForesTycoon – Világszerkesztő",
             ClientSize = new(1600, 960),
@@ -84,7 +116,7 @@ namespace ForesTycoon.Editor
             Profile = ContextProfile.Core,
             StartVisible = !smoke && visible
         })
-        { editor = new RuleEditorView(file, explicitProject); this.smoke = smoke; this.worldFile = worldFile; if (!smoke) FitToScreen(); }
+        { editor = new RuleEditorView(file, explicitProject); initialScenePath = editor.InitialScenePath; this.smoke = smoke; this.accelerateSmoke = accelerateSmoke; previewProbe = previewSmoke ? new() : null; this.worldFile = worldFile; if (!smoke) FitToScreen(); }
 
         // A laptop screen (e.g. a 1512×982 pt MacBook) cannot hold the 1600×960 window: open inside the work area, and
         // shrink text and spacing a little so the panels and previews keep their room.
@@ -104,7 +136,9 @@ namespace ForesTycoon.Editor
         {
             VSync = VSyncMode.On;
             // The editor opens the scene the game starts from, missions and rules included.
-            startupWork = WorldLoader.CreateStartWork(startupResult, enableRendering: false).GetEnumerator();
+            startupWork = (worldFile == null
+                ? WorldLoader.CreateStartWork(startupResult, initialScenePath, enableRendering: false)
+                : WorldLoader.CreateSavedWork(startupResult, worldFile, SaveRuntimePolicy.MigrateForeign, enableRendering: false)).GetEnumerator();
             float pixelsPerPoint = (float)FramebufferSize.X / Math.Max(1, ClientSize.X);
             ui = new ImGuiController(ImGuiController.Authoring.Scaled(uiScale), rasterScale: MathF.Round(pixelsPerPoint));
             EditorStyle.Apply(); if (uiScale < 1) ImGui.GetStyle().ScaleAllSizes(uiScale);
@@ -118,7 +152,7 @@ namespace ForesTycoon.Editor
                 {
                     if (startupWork.MoveNext()) continue;
                     startupWork.Dispose(); startupWork = null; sandbox = startupResult.Value;
-                    if (worldFile != null) { EditorWorldLoader.Load(sandbox, worldFile); editor.UseWorldFile(worldFile); }
+                    if (worldFile != null) editor.UseWorldFile(sandbox, worldFile);
                     if (smoke) openingReference = OpeningSceneReference.Fingerprints(sandbox);
                     break;
                 }
@@ -132,28 +166,79 @@ namespace ForesTycoon.Editor
             sandbox.WithSpecies(() => { editor.AdvanceSandbox(sandbox, args.Time); return 0; });
             Vec2 scale = new((float)FramebufferSize.X / Math.Max(1, ClientSize.X), (float)FramebufferSize.Y / Math.Max(1, ClientSize.Y));
             ui.Update(ClientSize.X, ClientSize.Y, FramebufferSize.X, FramebufferSize.Y, scale, (float)Math.Max(0.001, args.Time));
-            ImGui.SetNextWindowPos(Vec2.Zero);
-            ImGui.SetNextWindowSize(new Vec2(ClientSize.X, ClientSize.Y));
-            sandbox.WithSpecies(() => { editor.Draw(sandbox, ref open, true); return 0; });
-            GL.Viewport(0, 0, FramebufferSize.X, FramebufferSize.Y);
-            GL.ClearColor(.08f, .1f, .12f, 1); GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
+            if (editor.ShowWorldPreview) {
+                preview ??= new EditorWorldPreview();
+                bool ready = sandbox.WithSpecies(() => preview.Draw(sandbox, editor.Simulation.Clock, FramebufferSize, scale.X, args.Time, IsFocused || previewProbe != null));
+                if (ready && previewProbe?.Check(preview, sandbox, editor.Simulation, FramebufferSize) == true) Close();
+                if (ready && PickupProbe != null) {
+                    if (PickupProbe.Check(sandbox, preview.Frame, FramebufferSize.X, FramebufferSize.Y, editor.Simulation.Clock, p => preview.FocusOnPickup(p, 75 * scale.X))) Close();
+                }
+                if (ready && HaulCycle != null) {
+                    if (HaulCycle.Check(sandbox, preview.Frame, FramebufferSize.X, FramebufferSize.Y, editor.Simulation.Clock)) Close();
+                }
+                if (!ready) ClearEditorFrame();
+                editor.DrawPreviewControls(preview, ready);
+            } else {
+                preview?.Dispose(); preview = null;
+                ImGui.SetNextWindowPos(Vec2.Zero);
+                ImGui.SetNextWindowSize(new Vec2(ClientSize.X, ClientSize.Y));
+                sandbox.WithSpecies(() => { editor.Draw(sandbox, ref open, true); return 0; });
+                ClearEditorFrame();
+            }
             ui.Render();
             if (smoke && !sandbox.BoundaryPending && ++frames == 3)
             {
                 var actual = OpeningSceneReference.Fingerprints(sandbox);
                 foreach (string field in new[] { "Terrain", "Ecology", "Graphics" })
                     if (openingReference[field] != actual[field]) throw new InvalidOperationException("Editor changed opening scene: " + field);
-                if (sandbox.RuleProjectDocument.World?.InitialState == null)
+                if (worldFile == null && sandbox.RuleProjectDocument.World?.InitialState == null)
                     throw new InvalidOperationException("Editor did not retain the opening scene snapshot.");
+                if (initialScenePath != null) {
+                    var authored = RuleProject.FromJson(System.IO.File.ReadAllText(initialScenePath));
+                    if (authored.World.Name != sandbox.RuleProjectDocument.World.Name
+                        || authored.World.InitialState != sandbox.RuleProjectDocument.World.InitialState)
+                        throw new InvalidOperationException("Editor sandbox differs from the requested scene.");
+                    Console.WriteLine($"Editor sandbox opened {authored.World.Name}.");
+                }
                 GL.Finish();
                 if (GL.GetError() != OpenTK.Graphics.OpenGL.ErrorCode.NoError) throw new InvalidOperationException("Standalone editor OpenGL error.");
                 string capture = System.IO.Path.GetFullPath("artifacts/rule-editor/standalone.png");
                 System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(capture));
                 FramebufferCapture.SavePng(capture, FramebufferSize.X, FramebufferSize.Y);
                 Console.WriteLine("Standalone editor window smoke passed: " + capture);
-                Close();
+                if (accelerateSmoke) {
+                    smokeTargetYear = sandbox.Forest.ForestYear + 2;
+                    smokeTimer.Start();
+                    editor.RunSandboxAt(256);
+                } else if (worldFile != null) {
+                    savedSmokeMap = sandbox.Map;
+                    editor.OpenSavedPreview(sandbox, worldFile);
+                } else if (previewProbe != null || HaulCycle != null || PickupProbe != null) editor.ShowWorldPreview = true;
+                else Close();
+            }
+            if (savedSmokeMap != null && !sandbox.GenerationPending) {
+                if (savedSmokeMap == sandbox.Map || sandbox.GenerationError != null)
+                    throw new InvalidOperationException(sandbox.GenerationError ?? "A szerkesztő nem váltott a mentett világra.");
+                var restored = OpeningSceneReference.Fingerprints(sandbox);
+                foreach (var field in openingReference)
+                    if (field.Value != restored[field.Key]) throw new InvalidOperationException("A mentés újranyitásakor eltért: " + field.Key);
+                savedSmokeMap = null;
+                editor.ShowWorldPreview = true;
+                Console.WriteLine($"Saved estate reopened in the editor at tick {sandbox.SimulationTick}.");
+            }
+            if (smokeTargetYear is double target) {
+                if (smokeTimer.Elapsed.TotalMinutes > 4) throw new InvalidOperationException("Editor fast-forward timed out.");
+                if (sandbox.Forest.ForestYear >= target) {
+                    Console.WriteLine($"Editor at 256× advanced two forest years to tick {sandbox.SimulationTick}.");
+                    Close();
+                }
             }
             SwapBuffers(); if (!open) Close();
+        }
+        private void ClearEditorFrame()
+        {
+            GL.Viewport(0, 0, FramebufferSize.X, FramebufferSize.Y);
+            GL.ClearColor(.08f, .1f, .12f, 1); GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
         }
         protected override void MouseMoveScene(MouseMoveEventArgs e) { ui?.MouseMove((int)e.X, (int)e.Y); }
         protected override void MouseDownScene(MouseButtonEventArgs e) { if ((int)e.Button < 5) ui?.MouseButton((int)e.Button, true); }
@@ -198,6 +283,7 @@ namespace ForesTycoon.Editor
         {
             editor?.StopBackgroundOperations(sandbox);
             startupWork?.Dispose(); startupWork = null;
+            preview?.Dispose(); preview = null;
             ui?.Dispose(); sandbox?.Dispose(); ui = null; sandbox = null;
         }
     }

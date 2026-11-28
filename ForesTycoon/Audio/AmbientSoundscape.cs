@@ -5,7 +5,7 @@ namespace ForesTycoon.Audio;
 
 internal enum AmbientCue { Wind, Rain, Spring, Summer, Autumn, Winter, Thunder, Deer }
 internal readonly record struct AmbientState(double WindMetresPerSecond, double RainMillimetresPerHour,
-    bool Storm, double YearFraction, bool DeerPresent, bool Paused = false);
+    bool Storm, double YearFraction, bool DeerPresent, bool Paused = false, float Canopy = 1);
 
 // Device-independent presentation: never advances or consumes randomness from the simulation.
 internal interface IAmbientOutput : IDisposable
@@ -62,7 +62,7 @@ internal sealed class AmbientSoundscape : IDisposable
         result.Clear();
         float wind = Unit(state.WindMetresPerSecond / tuning.BaseValue(Tune.AudioWindReference));
         float rain = Unit(state.RainMillimetresPerHour / tuning.BaseValue(Tune.AudioRainReference));
-        result[0] = (float)tuning.BaseValue(Tune.AudioWindGain) * wind;
+        result[0] = (float)tuning.BaseValue(Tune.AudioWindGain) * wind * (.6f + .4f * Unit(state.Canopy));
         result[1] = (float)tuning.BaseValue(Tune.AudioRainGain) * rain;
         // The game's year starts in spring. Equal-power overlap across each season boundary.
         double year = double.IsFinite(state.YearFraction) ? state.YearFraction - Math.Floor(state.YearFraction) : 0;

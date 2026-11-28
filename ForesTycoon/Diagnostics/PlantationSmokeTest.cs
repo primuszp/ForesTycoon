@@ -19,7 +19,10 @@ namespace ForesTycoon
             try
             {
                 using var terrain = new Terrain(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
-                var forest = new ForestSystem(new Habitat(terrain), secondsPerYear: 12); forest.Clear();
+                // The simulation world installs the project's monthly growth and mortality rules.
+                using var simulation = new SimulationWorld(terrain.Map);
+                var forest = simulation.Forest;
+                forest.Clear();
                 int area = forest.AllocatePlantationId();
                 for (int x = 6; x <= 9; x++) for (int y = 6; y <= 9; y++)
                     Require(forest.PlantInArea(x * 16 + y, ForestSpecies.Birch, area) == ForestryActionResult.Planted, "Planting failed.");
@@ -31,19 +34,29 @@ namespace ForesTycoon
                 byte[] marked = Pixels(); graphics.ShowPlantations = false; Draw();
                 Require(!marked.AsSpan().SequenceEqual(Pixels()), "Persistent markers were invisible after releasing selection.");
                 graphics.ShowPlantations = true;
-                forest.Update(12 * 15); Capture("02-young-plantation"); Report();
+                AdvanceForestYears(15); Capture("02-young-plantation"); Report();
                 Require(terrain.PlantationMeshRebuilds == 0, "Growth rebuilt static plantation markers.");
-                forest.Update(12 * 35); Capture("03-competing-plantation"); Report();
-                forest.Update(12 * 30); Capture("04-old-plantation"); Report();
+                AdvanceForestYears(35); Capture("03-competing-plantation"); Report();
+                AdvanceForestYears(30); Capture("04-old-plantation"); Report();
                 forest.Harvest(119, out _); Capture("05-harvested-tile-marked");
                 Require(forest.TryGetPlantationStatus(119, out var status) && status.Living == 0, "Harvest erased the designation.");
                 Draw(); Require(terrain.PlantationMeshRebuilds == 0, "Harvest rebuilt unchanged markers.");
-                terrain.Map.EditElevationAtNode(7 * 17 + 7, 1, 0, 1); Draw();
+                // Release the four occupied cells before grading their common corner.
+                // Draw once to consume the designation change separately from the height edit.
+                forest.ClearTerrainTiles(new[] { 6 * 16 + 6, 6 * 16 + 7, 7 * 16 + 6, 7 * 16 + 7 });
+                Draw();
+                Require(terrain.Map.EditElevationAtNode(7 * 17 + 7, 1, 0, 1).Length == 4, "Plantation test grade was rejected.");
+                Draw();
                 Require(terrain.PlantationMeshRebuilds > 0, "Terrain edit left stale marker elevations.");
                 Draw(); Require(terrain.PlantationMeshRebuilds == 0, "Edited marker cache did not settle.");
                 CheckReplay();
                 Console.WriteLine("Plantation GL smoke passed: rows, persistent boundaries, cache, terrain edit and command replay.");
 
+                void AdvanceForestYears(int years)
+                {
+                    for (int month = 0; month < years * 12; month++)
+                        forest.Update(forest.SecondsUntilMonth);
+                }
                 void Draw()
                 {
                     RenderDevice.SetCamera(Matrix4.CreateRotationZ(-MathF.PI / 4) * Matrix4.CreateRotationX(-MathF.PI / 4)
@@ -54,6 +67,7 @@ namespace ForesTycoon
                 }
                 void Capture(string name)
                 {
+                    terrain.WarmIndividualForest(forest, graphics);
                     Draw(); GL.Finish(); string output = Path.GetFullPath("artifacts/plantations"); Directory.CreateDirectory(output);
                     FramebufferCapture.SavePng(Path.Combine(output, name + ".png"), 1100, 800);
                 }
@@ -95,16 +109,5 @@ namespace ForesTycoon
         }
 
         private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
-        private sealed class Habitat(Terrain terrain) : IForestHabitat
-        {
-            private readonly IForestHabitat source = terrain.Map;
-            public int TileCount => source.TileCount;
-            public int Seed => source.Seed;
-            public bool CanSupportForest(int id) => source.CanSupportForest(id);
-            public float GetMoisture(int id) => .64f;
-            public float GetNormalizedElevation(int id) => .45f;
-            public ForestTileGeometry GetForestTileGeometry(int id) => source.GetForestTileGeometry(id);
-            public int GetAdjacentTileIds(int id, Span<int> target) => source.GetAdjacentTileIds(id, target);
-        }
     }
 }

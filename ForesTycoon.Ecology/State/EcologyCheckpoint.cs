@@ -20,7 +20,11 @@ namespace ForesTycoon.Ecology
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         double[] SupplyIntegral = null);
     internal sealed record TreePatchCheckpoint(int TileId, ForestTree[] Trees, ForestTreeStump[] Stumps,
-        ForestDeadTree[] DeadTrees, float Depot, ulong Revision, ulong TopologyRevision);
+        ForestDeadTree[] DeadTrees, float Depot, ulong Revision, ulong TopologyRevision,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        GroundTimber[] Logs = null,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        float UnattributedTimber = 0);
     internal sealed record TreeStoreCheckpoint(TreePatchCheckpoint[] Patches, ulong NextId, ulong TopologyRevision,
         ulong Generation, int[] Slots, int[] FreeSlots);
     internal sealed record PlantationCheckpoint(int TileId, ForestPlantation Plantation);

@@ -23,9 +23,8 @@ namespace ForesTycoon
                 if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = SurfaceKind.RoadShoulder;
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
                 {
-                    foreach (Tile tile in visibleTiles)
+                    foreach (Tile tile in VisibleNetwork.Roads)
                     {
-                        if (!roads.Has(tile.Id)) continue;
                         RoadSurface(tile, map.GetNetworkEdges(tile.Id), RoadShoulderWidthFactor, RoadShoulder);
                         DrawRoadTrailAprons(tile, RoadShoulderWidthFactor, RoadShoulder);
                     }
@@ -33,8 +32,7 @@ namespace ForesTycoon
 
                 // A continuous border follows bends and junctions without tile seams.
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
-                    foreach(Tile tile in visibleTiles) {
-                        if(!roads.Has(tile.Id))continue;
+                    foreach(Tile tile in VisibleNetwork.Roads) {
                         RoadSurface(tile,map.GetNetworkEdges(tile.Id),RoadSurfaceWidthFactor*1.04f,Color.FromArgb(91,87,76));
                         DrawRoadTrailAprons(tile, RoadSurfaceWidthFactor * 1.04f, Color.FromArgb(91,87,76));
                     }
@@ -45,9 +43,9 @@ namespace ForesTycoon
                     if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = paving == RoadPaving.Asphalt ? SurfaceKind.Road : paving == RoadPaving.Macadam ? SurfaceKind.Macadam : SurfaceKind.SkidTrail;
                     DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
                     {
-                        foreach (Tile tile in visibleTiles)
+                        foreach (Tile tile in VisibleNetwork.Roads)
                         {
-                            if (!roads.Has(tile.Id) || roads.GetPaving(tile.Id) != paving) continue;
+                            if (roads.GetPaving(tile.Id) != paving) continue;
                             RoadSurface(tile, map.GetNetworkEdges(tile.Id), RoadSurfaceWidthFactor, RoadColor(tile.Id));
                             DrawRoadTrailAprons(tile, RoadSurfaceWidthFactor, RoadColor(tile.Id));
                         }
@@ -58,9 +56,8 @@ namespace ForesTycoon
                 if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = SurfaceKind.SkidTrail;
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
                 {
-                    foreach (Tile tile in visibleTiles)
+                    foreach (Tile tile in VisibleNetwork.Roads)
                     {
-                        if (!roads.Has(tile.Id)) continue;
                         float damage = 1 - roads.GetCondition(tile.Id);
                         if (damage > 0.2f) DrawRoadPotholes(tile, damage, roads.GetPaving(tile.Id));
                     }
@@ -105,23 +102,20 @@ namespace ForesTycoon
                         }
                     });
 
-                    using (RenderDevice.CreateStateScope().ThinLines())
+                    using (RenderDevice.CreateStateScope().StrokeWidthPoints(DioramaScale.ToolOutlinePoints))
                     {
-                        foreach (TerrainMap.RoadPlanStep step in previewTiles)
+                        DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () =>
                         {
-                            Tile t = tiles[step.TileId];
-                            RoadPlacement placement = map.AnalyzeRoadPlacement(t, step.Edges);
-                            bool bad = previewRemove || !placement.IsValid;
-                            bool foundation = !bad && placement.Kind == RoadPlacementKind.FoundationSurface;
-                            DynamicPrimitiveBatch.Color4(bad ? badLine : (foundation ? foundationLine : okLine));
-                            DynamicPrimitiveBatch.Draw(PrimitiveTopology.LineLoop, () =>
+                            foreach (var step in previewTiles)
                             {
-                                DynamicPrimitiveBatch.Vertex3(t.W.xPos, t.W.yPos, t.W.zPos);
-                                DynamicPrimitiveBatch.Vertex3(t.S.xPos, t.S.yPos, t.S.zPos);
-                                DynamicPrimitiveBatch.Vertex3(t.E.xPos, t.E.yPos, t.E.zPos);
-                                DynamicPrimitiveBatch.Vertex3(t.N.xPos, t.N.yPos, t.N.zPos);
-                            });
-                        }
+                                Tile tile = tiles[step.TileId];
+                                var placement = map.AnalyzeRoadPlacement(tile, step.Edges);
+                                bool bad = previewRemove || !placement.IsValid;
+                                bool foundation = placement.Kind == RoadPlacementKind.FoundationSurface;
+                                DynamicPrimitiveBatch.Color4(bad ? badLine : foundation ? foundationLine : okLine);
+                                EmitTileOutline(tile);
+                            }
+                        });
                     }
                 }
             }

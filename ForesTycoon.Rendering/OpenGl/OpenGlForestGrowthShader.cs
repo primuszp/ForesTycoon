@@ -16,6 +16,7 @@ layout(location=11) in vec4 coverage_season_tint;
 layout(location=12) in vec4 coverage_season_bounds;
 uniform int forest_coverage; // 0: explicit mesh, 1: resident crown, 2: resident bole, 3: whorled crown
 uniform float forest_elapsed;
+uniform vec3 forest_wind;
 uniform float forest_year;
 uniform samplerBuffer forest_state;
 uniform int forest_dynamic;
@@ -88,6 +89,12 @@ vec4 forestTint(vec4 c){
     vec2 season=forestSeason(c);
     forest_foliage=season.x;
     if(forestCrown(c)) {
+        int species=int(c.a*255.0+0.5)-224;
+        if(species==4 || species==11 || species==12) {
+            vec2 root=forest_coverage!=0 ? coverage_root_radius.xy : forest_origin.xy;
+            float individual=fract(dot(root,vec2(.173,.297)));
+            c.rgb*=mix(vec3(.84,.89,.95),vec3(1.02,.98,.81),individual);
+        }
         c.rgb*=mix(vec3(1),forestSeasonTint().rgb,season.y);
         c.rgb*=mix(vec3(1),forest_spring[clamp(int(c.a*255.0+0.5)-224,0,17)],forestSpring(c));
     }
@@ -140,10 +147,16 @@ vec3 coveragePoint(){
     return coverage_root_radius.xyz + vec3(coverageRadial() * (reach * ringRadius), z);
 }
 vec3 forestPoint(vec3 p){
-    if(forest_coverage != 0) return coveragePoint();
-    return forestFallen()
-        ? forest_origin + forestDeadVector(p-forest_origin) + vec3(0,0,forest_rate.z)
-        : forest_origin + (p - forest_origin) * forestScale();
+    if(forestFallen() && forest_coverage == 0)
+        return forest_origin + forestDeadVector(p-forest_origin) + vec3(0,0,forest_rate.z);
+    vec3 point = forest_coverage != 0 ? coveragePoint() : forest_origin + (p - forest_origin) * forestScale();
+    if(forest_coverage != 0 || (forest_dynamic != 0 && forest_tree >= 0 && forest_rate.x > -1.5)) {
+        vec3 root = forest_coverage != 0 ? coverage_root_radius.xyz : forest_origin;
+        float height = max(0.0, point.z - root.z);
+        float wave = sin(forest_wind.z + dot(root.xy, vec2(.047,.023)));
+        point.xy += forest_wind.xy * (height * smoothstep(0.0, 2.5, height) * wave);
+    }
+    return point;
 }
 vec3 forestNormal(vec3 n){
     if(forest_coverage != 0) {

@@ -28,7 +28,10 @@ namespace ForesTycoon
             {
                 if (world == null)
                 {
-                    worldCreation ??= WorldLoader.CreateStartWork(createdWorld, sceneProject, reportStage: stage => { if (!string.IsNullOrEmpty(stage)) loadingStage = stage; }).GetEnumerator();
+                    void Stage(string stage) { if (!string.IsNullOrEmpty(stage)) loadingStage = stage; }
+                    worldCreation ??= (resumeWorld == null
+                        ? WorldLoader.CreateStartWork(createdWorld, sceneProject, reportStage: Stage)
+                        : WorldLoader.CreateSavedWork(createdWorld, resumeWorld, handoffProjectPath == null ? SaveRuntimePolicy.RequireCurrent : SaveRuntimePolicy.Handoff, true, Stage)).GetEnumerator();
                     long creationStarted = Stopwatch.GetTimestamp();
                     int slices = 0;
                     while (slices++ < 4096 && Stopwatch.GetElapsedTime(creationStarted).TotalMilliseconds < 4) {
@@ -37,12 +40,22 @@ namespace ForesTycoon
                     }
                     if (world == null) { DrawLoadingScreen(); return; }
                     world.Graphics.ForestQuality.Mode = captureDirectory == null ? ForestDetailMode.Adaptive : ForestDetailMode.Camera;
-                    if (resumeWorld != null) {
-                        using var input = System.IO.File.OpenRead(resumeWorld); world.Load(input, allowAlgorithmMigration: true);
+                    if (handoffProjectPath != null) {
                         handoffProject = RuleProject.FromJson(System.IO.File.ReadAllText(handoffProjectPath));
                         handoffCommand = world.QueueRuleProject(handoffProject);
-                        simulationClock.Reset(world.SimulationTick);
                     }
+                    simulationClock.Reset(world.SimulationTick);
+                    currentMapTiles = world.MapTileColumns;
+                    FrameCompactEstate();
+                    if (profileHaulPan) {
+                        var sites = world.Logistics.Sites;
+                        if (sites.Count == 0 || !world.Map.TryGetTileCenter(sites[0].Tiles[0], out var focus))
+                            throw new InvalidOperationException("Haul profiling requires a designated forest site.");
+                        FocusOn(focus, 10);
+                        profileOrigin = screenX;
+                        haulOriginY = screenY;
+                    }
+                    world.Graphics.InspectGrid = true;
                     interaction = new WorldInteractionController(world) { TargetPicked = SendTargetPicked };
                 }
                 if (world.ForegroundPending) {

@@ -8,10 +8,10 @@ namespace ForesTycoon
 {
     internal static class FramebufferCapture
     {
-        internal static void SavePng(string path, int width, int height)
+        internal static void SavePng(string path, int width, int height, int x = 0, int bottom = 0)
         {
             var pixels = new byte[checked(width * height * 4)];
-            RenderDevice.ReadPixels(0, 0, width, height, pixels);
+            RenderDevice.ReadPixels(x, bottom, width, height, pixels);
             // The review image is opaque, even where scene effects blended into framebuffer alpha.
             for (int i = 3; i < pixels.Length; i += 4) pixels[i] = 255;
             using var output = File.Create(path);

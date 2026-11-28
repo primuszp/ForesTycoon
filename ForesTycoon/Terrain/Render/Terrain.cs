@@ -82,6 +82,7 @@ namespace ForesTycoon
             {
                 if (!deferGeometry) SimulationWork.Complete(PrepareBaseGeometryWork());
                 map.NodesChanged += OnNodesChanged;
+                map.GroundMoistureChanged += InvalidateGroundTile;
                 map.RoadDiagonalPrepared += OnRoadDiagonalPrepared;
             }
             catch { Dispose(); throw; }
@@ -99,9 +100,11 @@ namespace ForesTycoon
         {
             if (disposed) yield break; renderOwner.VerifyAccess();
             map.NodesChanged -= OnNodesChanged;
+            map.GroundMoistureChanged -= InvalidateGroundTile;
             map.RoadDiagonalPrepared -= OnRoadDiagonalPrepared;
             foreach (VertexBuffer vbo in vbos.Values) { vbo.Dispose(); yield return 1; }
             vbos.Clear();
+            skirtBuffer?.Dispose();
             foreach (int unit in DisposeForestGeometryWork()) yield return unit;
             foreach (int unit in DisposeStaticTerrainWork()) yield return unit;
             fogSources.Clear(); fogSourceOrder.Clear();

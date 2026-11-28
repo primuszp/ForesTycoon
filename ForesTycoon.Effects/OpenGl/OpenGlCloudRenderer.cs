@@ -30,12 +30,20 @@ namespace ForesTycoon.Effects.OpenGl
             GL.UniformMatrix4(GlProgram.Uniform(program, "inverse_camera"), false, ref inverse);
             GL.Uniform4(GlProgram.Uniform(program, "climate"), weather.Cloud, weather.Storm, weather.Flash, (float)(weather.Time % 4096));
             GL.Uniform1(GlProgram.Uniform(program, "height"), max.Z + 18);
-            using(RenderDevice.CreateStateScope().Disable(RenderCapability.DepthTest).Disable(RenderCapability.CullFace).AlphaBlend().DepthWrite(false))
+            using(RenderDevice.CreateStateScope().Enable(RenderCapability.DepthTest).Disable(RenderCapability.CullFace).AlphaBlend().DepthWrite(false))
             {
-                GL.BindVertexArray(vao);
-                GL.DrawArrays(PrimitiveType.Triangles, 0, 3);
-                RenderMetrics.RecordDraw(3);
-                GL.BindVertexArray(0);
+                // Opaque terrain already populated the depth buffer. Only uncovered
+                // backdrop samples need the full cloud integration, including at MSAA edges.
+                GL.GetInteger(GetPName.DepthFunc, out int previousDepth);
+                GL.DepthFunc(DepthFunction.Equal);
+                try {
+                    GL.BindVertexArray(vao);
+                    GL.DrawArrays(PrimitiveType.Triangles, 0, 3);
+                    RenderMetrics.RecordDraw(3);
+                } finally {
+                    GL.BindVertexArray(0);
+                    GL.DepthFunc((DepthFunction)previousDepth);
+                }
             }
         }
         private void Initialize()
@@ -49,7 +57,7 @@ namespace ForesTycoon.Effects.OpenGl
 out vec2 uv;
 void main(){
     vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
-    uv=p; gl_Position=vec4(p*2-1,0,1);
+    uv=p; gl_Position=vec4(p*2-1,1,1);
 }", @"#version 330 core
 in vec2 uv;
 out vec4 output_color;

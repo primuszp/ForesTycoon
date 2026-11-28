@@ -145,7 +145,7 @@ partial class SimulationWorld
                 break;
             default: command.Execute(this); yield return 1; break;
         }
-        foreach (int unit in Logistics.PublishInventoryWork()) yield return unit;
+        foreach (int unit in PublishPresentationWork()) yield return unit;
         Logistics.InvalidateOrderPreviews();
         if (command is SetRuleProjectCommand projectCommand) projectCommand.AppliedTick = worldTick;
     }
