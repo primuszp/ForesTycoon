@@ -1,0 +1,724 @@
+{
+  "DraftRevision": "aec519047c696212628362e85c93b9950921eb39d00d9c00e63b18888a03bb5a",
+  "Source": "/Users/primuszpeter/Developer/Repos/ForesTycoon/artifacts/engine-assessment/fuvar-480.save.json",
+  "OutputPath": "/Users/primuszpeter/Developer/Repos/ForesTycoon/artifacts/desktop-runtime/comparison/comparison.json",
+  "Ticks": 30,
+  "StartTick": 480,
+  "EndTick": 510,
+  "StartYear": 0.017777777777777778,
+  "EndYear": 0.01888888888888889,
+  "BaselineEndYear": 0.01888888888888889,
+  "EditedStartYear": 0.017777777777777778,
+  "Measures": [
+    {
+      "Key": "world.deliveredTimber",
+      "Before": 0,
+      "After": 0
+    },
+    {
+      "Key": "world.wildlifeNeedsRefresh",
+      "Before": 0,
+      "After": 0
+    },
+    {
+      "Key": "world.time",
+      "Before": 0.01888888888888889,
+      "After": 0.01888888888888889
+    },
+    {
+      "Key": "world.treeCount",
+      "Before": 385,
+      "After": 385
+    },
+    {
+      "Key": "world.roadCount",
+      "Before": 12,
+      "After": 12
+    },
+    {
+      "Key": "world.rain",
+      "Before": 0,
+      "After": 0
+    },
+    {
+      "Key": "world.temperature",
+      "Before": 0.7238740696366861,
+      "After": 0.7238740696366861
+    },
+    {
+      "Key": "world.snow",
+      "Before": 0,
+      "After": 0
+    },
+    {
+      "Key": "world.water",
+      "Before": 16620.100663801706,
+      "After": 16620.100663801706
+    },
+    {
+      "Key": "world.income",
+      "Before": 0,
+      "After": 0
+    },
+    {
+      "Key": "world.expenses",
+      "Before": 0,
+      "After": 0
+    },
+    {
+      "Key": "world.runningCosts",
+      "Before": 24.371289411947195,
+      "After": 24.371289411947195
+    },
+    {
+      "Key": "world.balance",
+      "Before": -24.371289411947195,
+      "After": -24.371289411947195
+    },
+    {
+      "Key": "world.hoursPerYear",
+      "Before": 20,
+      "After": 20
+    },
+    {
+      "Key": "world.animals.count",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.animals.avg.id",
+      "Before": 8.5,
+      "After": 8.5
+    },
+    {
+      "Key": "world.animals.min.id",
+      "Before": 1,
+      "After": 1
+    },
+    {
+      "Key": "world.animals.max.id",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.animals.sum.id",
+      "Before": 136,
+      "After": 136
+    },
+    {
+      "Key": "world.animals.avg.age",
+      "Before": 67.86666666666667,
+      "After": 67.86666666666667
+    },
+    {
+      "Key": "world.animals.min.age",
+      "Before": 67.86666666666667,
+      "After": 67.86666666666667
+    },
+    {
+      "Key": "world.animals.max.age",
+      "Before": 67.86666666666667,
+      "After": 67.86666666666667
+    },
+    {
+      "Key": "world.animals.sum.age",
+      "Before": 1085.8666666666668,
+      "After": 1085.8666666666668
+    },
+    {
+      "Key": "world.animals.avg.hunger",
+      "Before": 0.9997083283960819,
+      "After": 0.9997083283960819
+    },
+    {
+      "Key": "world.animals.min.hunger",
+      "Before": 0.9967333078384399,
+      "After": 0.9967333078384399
+    },
+    {
+      "Key": "world.animals.max.hunger",
+      "Before": 1,
+      "After": 1
+    },
+    {
+      "Key": "world.animals.sum.hunger",
+      "Before": 15.99533325433731,
+      "After": 15.99533325433731
+    },
+    {
+      "Key": "world.animals.avg.wanderNeed",
+      "Before": 0.0003410256322240457,
+      "After": 0.0003410256322240457
+    },
+    {
+      "Key": "world.animals.min.wanderNeed",
+      "Before": 0,
+      "After": 0
+    },
+    {
+      "Key": "world.animals.max.wanderNeed",
+      "Before": 0.0033743588719516993,
+      "After": 0.0033743588719516993
+    },
+    {
+      "Key": "world.animals.sum.wanderNeed",
+      "Before": 0.005456410115584731,
+      "After": 0.005456410115584731
+    },
+    {
+      "Key": "world.animals.avg.initialized",
+      "Before": 1,
+      "After": 1
+    },
+    {
+      "Key": "world.animals.min.initialized",
+      "Before": 1,
+      "After": 1
+    },
+    {
+      "Key": "world.animals.max.initialized",
+      "Before": 1,
+      "After": 1
+    },
+    {
+      "Key": "world.animals.sum.initialized",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.animals.avg.seedFraction",
+      "Before": 0.43055728752774064,
+      "After": 0.43055728752774064
+    },
+    {
+      "Key": "world.animals.min.seedFraction",
+      "Before": 0.010065654763051149,
+      "After": 0.010065654763051149
+    },
+    {
+      "Key": "world.animals.max.seedFraction",
+      "Before": 0.8271018498703381,
+      "After": 0.8271018498703381
+    },
+    {
+      "Key": "world.animals.sum.seedFraction",
+      "Before": 6.88891660044385,
+      "After": 6.88891660044385
+    },
+    {
+      "Key": "world.animals.avg.heading",
+      "Before": 2.909815045868072,
+      "After": 2.909815045868072
+    },
+    {
+      "Key": "world.animals.min.heading",
+      "Before": -5.955262184143066,
+      "After": -5.955262184143066
+    },
+    {
+      "Key": "world.animals.max.heading",
+      "Before": 9.424779891967773,
+      "After": 9.424779891967773
+    },
+    {
+      "Key": "world.animals.sum.heading",
+      "Before": 46.55704073388915,
+      "After": 46.55704073388915
+    },
+    {
+      "Key": "world.animals.avg.noiseTimeScale",
+      "Before": 0.07000000000000003,
+      "After": 0.07000000000000003
+    },
+    {
+      "Key": "world.animals.min.noiseTimeScale",
+      "Before": 0.07,
+      "After": 0.07
+    },
+    {
+      "Key": "world.animals.max.noiseTimeScale",
+      "Before": 0.07,
+      "After": 0.07
+    },
+    {
+      "Key": "world.animals.sum.noiseTimeScale",
+      "Before": 1.1200000000000006,
+      "After": 1.1200000000000006
+    },
+    {
+      "Key": "world.animals.avg.noiseTileScale",
+      "Before": 1.6999999999999995,
+      "After": 1.6999999999999995
+    },
+    {
+      "Key": "world.animals.min.noiseTileScale",
+      "Before": 1.7,
+      "After": 1.7
+    },
+    {
+      "Key": "world.animals.max.noiseTileScale",
+      "Before": 1.7,
+      "After": 1.7
+    },
+    {
+      "Key": "world.animals.sum.noiseTileScale",
+      "Before": 27.199999999999992,
+      "After": 27.199999999999992
+    },
+    {
+      "Key": "world.animals.avg.rainScale",
+      "Before": 25,
+      "After": 25
+    },
+    {
+      "Key": "world.animals.min.rainScale",
+      "Before": 25,
+      "After": 25
+    },
+    {
+      "Key": "world.animals.max.rainScale",
+      "Before": 25,
+      "After": 25
+    },
+    {
+      "Key": "world.animals.sum.rainScale",
+      "Before": 400,
+      "After": 400
+    },
+    {
+      "Key": "world.animals.avg.movementSpeed",
+      "Before": 0.807692289352417,
+      "After": 0.807692289352417
+    },
+    {
+      "Key": "world.animals.min.movementSpeed",
+      "Before": 0.807692289352417,
+      "After": 0.807692289352417
+    },
+    {
+      "Key": "world.animals.max.movementSpeed",
+      "Before": 0.807692289352417,
+      "After": 0.807692289352417
+    },
+    {
+      "Key": "world.animals.sum.movementSpeed",
+      "Before": 12.923076629638672,
+      "After": 12.923076629638672
+    },
+    {
+      "Key": "world.animals.avg.turnRadius",
+      "Before": 1.7230769395828247,
+      "After": 1.7230769395828247
+    },
+    {
+      "Key": "world.animals.min.turnRadius",
+      "Before": 1.7230769395828247,
+      "After": 1.7230769395828247
+    },
+    {
+      "Key": "world.animals.max.turnRadius",
+      "Before": 1.7230769395828247,
+      "After": 1.7230769395828247
+    },
+    {
+      "Key": "world.animals.sum.turnRadius",
+      "Before": 27.569231033325195,
+      "After": 27.569231033325195
+    },
+    {
+      "Key": "world.animals.avg.arrivalRadius",
+      "Before": 0.800000011920929,
+      "After": 0.800000011920929
+    },
+    {
+      "Key": "world.animals.min.arrivalRadius",
+      "Before": 0.800000011920929,
+      "After": 0.800000011920929
+    },
+    {
+      "Key": "world.animals.max.arrivalRadius",
+      "Before": 0.800000011920929,
+      "After": 0.800000011920929
+    },
+    {
+      "Key": "world.animals.sum.arrivalRadius",
+      "Before": 12.800000190734863,
+      "After": 12.800000190734863
+    },
+    {
+      "Key": "world.animals.avg.gaitResponse",
+      "Before": 3,
+      "After": 3
+    },
+    {
+      "Key": "world.animals.min.gaitResponse",
+      "Before": 3,
+      "After": 3
+    },
+    {
+      "Key": "world.animals.max.gaitResponse",
+      "Before": 3,
+      "After": 3
+    },
+    {
+      "Key": "world.animals.sum.gaitResponse",
+      "Before": 48,
+      "After": 48
+    },
+    {
+      "Key": "world.animals.avg.blockedTurnSpeed",
+      "Before": 0.30000001192092896,
+      "After": 0.30000001192092896
+    },
+    {
+      "Key": "world.animals.min.blockedTurnSpeed",
+      "Before": 0.30000001192092896,
+      "After": 0.30000001192092896
+    },
+    {
+      "Key": "world.animals.max.blockedTurnSpeed",
+      "Before": 0.30000001192092896,
+      "After": 0.30000001192092896
+    },
+    {
+      "Key": "world.animals.sum.blockedTurnSpeed",
+      "Before": 4.800000190734863,
+      "After": 4.800000190734863
+    },
+    {
+      "Key": "world.animals.avg.distanceMoved",
+      "Before": 0.10769230127334595,
+      "After": 0.10769230127334595
+    },
+    {
+      "Key": "world.animals.min.distanceMoved",
+      "Before": 0.10769230127334595,
+      "After": 0.10769230127334595
+    },
+    {
+      "Key": "world.animals.max.distanceMoved",
+      "Before": 0.10769230127334595,
+      "After": 0.10769230127334595
+    },
+    {
+      "Key": "world.animals.sum.distanceMoved",
+      "Before": 1.7230768203735352,
+      "After": 1.7230768203735352
+    },
+    {
+      "Key": "world.animals.avg.arrived",
+      "Before": 0,
+      "After": 0
+    },
+    {
+      "Key": "world.animals.min.arrived",
+      "Before": 0,
+      "After": 0
+    },
+    {
+      "Key": "world.animals.max.arrived",
+      "Before": 0,
+      "After": 0
+    },
+    {
+      "Key": "world.animals.sum.arrived",
+      "Before": 0,
+      "After": 0
+    },
+    {
+      "Key": "world.animals.avg.bodyWalkingSpeed",
+      "Before": 0.807692289352417,
+      "After": 0.807692289352417
+    },
+    {
+      "Key": "world.animals.min.bodyWalkingSpeed",
+      "Before": 0.807692289352417,
+      "After": 0.807692289352417
+    },
+    {
+      "Key": "world.animals.max.bodyWalkingSpeed",
+      "Before": 0.807692289352417,
+      "After": 0.807692289352417
+    },
+    {
+      "Key": "world.animals.sum.bodyWalkingSpeed",
+      "Before": 12.923076629638672,
+      "After": 12.923076629638672
+    },
+    {
+      "Key": "world.animals.avg.bodyTurningRadius",
+      "Before": 1.7230769395828247,
+      "After": 1.7230769395828247
+    },
+    {
+      "Key": "world.animals.min.bodyTurningRadius",
+      "Before": 1.7230769395828247,
+      "After": 1.7230769395828247
+    },
+    {
+      "Key": "world.animals.max.bodyTurningRadius",
+      "Before": 1.7230769395828247,
+      "After": 1.7230769395828247
+    },
+    {
+      "Key": "world.animals.sum.bodyTurningRadius",
+      "Before": 27.569231033325195,
+      "After": 27.569231033325195
+    },
+    {
+      "Key": "world.animals.avg.food",
+      "Before": 0.3498687499988591,
+      "After": 0.3498687499988591
+    },
+    {
+      "Key": "world.animals.min.food",
+      "Before": 0.3488333333050832,
+      "After": 0.3488333333050832
+    },
+    {
+      "Key": "world.animals.max.food",
+      "Before": 0.35,
+      "After": 0.35
+    },
+    {
+      "Key": "world.animals.sum.food",
+      "Before": 5.597899999981745,
+      "After": 5.597899999981745
+    },
+    {
+      "Key": "world.animalTypes.count",
+      "Before": 1,
+      "After": 1
+    },
+    {
+      "Key": "world.animalTypes.avg.population",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.animalTypes.min.population",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.animalTypes.max.population",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.animalTypes.sum.population",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.animalTypes.avg.habitatCount",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.animalTypes.min.habitatCount",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.animalTypes.max.habitatCount",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.animalTypes.sum.habitatCount",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.animalTypes.avg.habitatReady",
+      "Before": 1,
+      "After": 1
+    },
+    {
+      "Key": "world.animalTypes.min.habitatReady",
+      "Before": 1,
+      "After": 1
+    },
+    {
+      "Key": "world.animalTypes.max.habitatReady",
+      "Before": 1,
+      "After": 1
+    },
+    {
+      "Key": "world.animalTypes.sum.habitatReady",
+      "Before": 1,
+      "After": 1
+    },
+    {
+      "Key": "world.animalTypes.avg.populationLimit",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.animalTypes.min.populationLimit",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.animalTypes.max.populationLimit",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.animalTypes.sum.populationLimit",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.animalTypes.avg.desiredPopulation",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.animalTypes.min.desiredPopulation",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.animalTypes.max.desiredPopulation",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.animalTypes.sum.desiredPopulation",
+      "Before": 16,
+      "After": 16
+    },
+    {
+      "Key": "world.machines.count",
+      "Before": 2,
+      "After": 2
+    },
+    {
+      "Key": "world.machines.avg.cargo",
+      "Before": 0.19822007417678833,
+      "After": 0.19822007417678833
+    },
+    {
+      "Key": "world.machines.min.cargo",
+      "Before": 0,
+      "After": 0
+    },
+    {
+      "Key": "world.machines.max.cargo",
+      "Before": 0.39644014835357666,
+      "After": 0.39644014835357666
+    },
+    {
+      "Key": "world.machines.sum.cargo",
+      "Before": 0.39644014835357666,
+      "After": 0.39644014835357666
+    },
+    {
+      "Key": "world.machines.avg.capacity",
+      "Before": 8.5,
+      "After": 8.5
+    },
+    {
+      "Key": "world.machines.min.capacity",
+      "Before": 3,
+      "After": 3
+    },
+    {
+      "Key": "world.machines.max.capacity",
+      "Before": 14,
+      "After": 14
+    },
+    {
+      "Key": "world.machines.sum.capacity",
+      "Before": 17,
+      "After": 17
+    },
+    {
+      "Key": "world.machines.avg.fill",
+      "Before": 0.06607335805892944,
+      "After": 0.06607335805892944
+    },
+    {
+      "Key": "world.machines.min.fill",
+      "Before": 0,
+      "After": 0
+    },
+    {
+      "Key": "world.machines.max.fill",
+      "Before": 0.1321467161178589,
+      "After": 0.1321467161178589
+    },
+    {
+      "Key": "world.machines.sum.fill",
+      "Before": 0.1321467161178589,
+      "After": 0.1321467161178589
+    },
+    {
+      "Key": "world.machines.avg.fuel",
+      "Before": 19.585339442582935,
+      "After": 19.585339442582935
+    },
+    {
+      "Key": "world.machines.min.fuel",
+      "Before": 0,
+      "After": 0
+    },
+    {
+      "Key": "world.machines.max.fuel",
+      "Before": 39.17067888516587,
+      "After": 39.17067888516587
+    },
+    {
+      "Key": "world.machines.sum.fuel",
+      "Before": 39.17067888516587,
+      "After": 39.17067888516587
+    },
+    {
+      "Key": "world.machines.avg.wear",
+      "Before": 0.018837622366845608,
+      "After": 0.018837622366845608
+    },
+    {
+      "Key": "world.machines.min.wear",
+      "Before": 0.01700020395219326,
+      "After": 0.01700020395219326
+    },
+    {
+      "Key": "world.machines.max.wear",
+      "Before": 0.020675040781497955,
+      "After": 0.020675040781497955
+    },
+    {
+      "Key": "world.machines.sum.wear",
+      "Before": 0.037675244733691216,
+      "After": 0.037675244733691216
+    },
+    {
+      "Key": "forest.totalVolume",
+      "Before": 930.6556431502104,
+      "After": 930.6556431502104
+    },
+    {
+      "Key": "forest.meanHeight",
+      "Before": 25.03294914419001,
+      "After": 25.03294914419001
+    },
+    {
+      "Key": "forest.meanDiameter",
+      "Before": 0.4844452540982853,
+      "After": 0.4844452540982853
+    },
+    {
+      "Key": "forest.meanHealth",
+      "Before": 0.8580261221179715,
+      "After": 0.8580261221179715
+    },
+    {
+      "Key": "road.meanCondition",
+      "Before": 0.9979411164919535,
+      "After": 0.9979411164919535
+    }
+  ]
+}

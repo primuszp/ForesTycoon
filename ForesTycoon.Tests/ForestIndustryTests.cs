@@ -53,6 +53,11 @@ public class ForestIndustryTests
         world.QueueRuleProject(document.Capture());
         world.QueueIndustrySupply(195, IndustrySupply.Labour);
         world.ExecutePendingCommands();
+        Assert.Equal(0, plant.Labour);
+        var carrier = Assert.Single(world.VehicleState.Vehicles);
+        Assert.Equal(8, carrier.CargoAmount);
+        Assert.Equal(IndustrySupply.Labour, carrier.Freight.Cargo);
+        Drive(world);
         Assert.Equal(8, plant.Labour);
 
         double spent = world.Expenses;
@@ -74,6 +79,23 @@ public class ForestIndustryTests
         world.QueueRoadPath(98, 130, false);
         world.QueueIndustrySupply(195, IndustrySupply.Export);
         world.ExecutePendingCommands();
+        Assert.Equal(0, plant.Shipped);
+        var shipment = Assert.Single(world.VehicleState.Vehicles);
+        double invoice = shipment.Freight.Sale, fee = shipment.Freight.Fee;
+        world.QueueIndustrySupply(195, IndustrySupply.Export);
+        world.ExecutePendingCommands();
+        Assert.Single(world.VehicleState.Vehicles);
+        using var inFlight = new MemoryStream();
+        world.Save(inFlight);
+        using var resumed = FlatEstate();
+        inFlight.Position = 0;
+        resumed.Load(inFlight);
+        double costs = resumed.Logistics.RunningCosts;
+        Drive(resumed);
+        Assert.Equal(8, resumed.Logistics.Mills[0].Shipped);
+        Assert.Equal(invoice, resumed.Logistics.Income);
+        Assert.Equal(costs + fee, resumed.Logistics.RunningCosts);
+        Drive(world);
         Assert.True(plant.Shipped == 8, world.Logistics.Status);
         Assert.True(world.Logistics.Income > 0);
         using var save = new MemoryStream();
@@ -85,6 +107,16 @@ public class ForestIndustryTests
         Assert.Equal((plant.Kind, plant.Stock, plant.Labour, plant.Shipped, plant.Output),
             (actual.Kind, actual.Stock, actual.Labour, actual.Shipped, actual.Output));
         Assert.Equal(12, restored.Forest.Gameplay.Evaluate("industry.yield", 1, 0, 0, 0));
+    }
+
+    private static void Drive(SimulationWorld world)
+    {
+        for (int i = 0; i < 20000 && world.VehicleState.Count > 0; i++) {
+            world.VehicleState.Update(1d / 30);
+            world.Logistics.Update(1d / 30);
+        }
+        Assert.Empty(world.VehicleState.Vehicles);
+        world.Update(1d / 30);
     }
 
     [Fact]

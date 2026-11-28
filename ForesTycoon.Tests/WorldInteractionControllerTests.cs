@@ -1,7 +1,26 @@
+using OpenTK.Windowing.GraphicsLibraryFramework;
+
 namespace ForesTycoon.Tests;
 
 public class WorldInteractionControllerTests
 {
+    [Fact]
+    public void ReleaseAfterMapReplacementCannotApplyThePreviousClick()
+    {
+        var target = new RecordingWorld { HoveredTileId = 10 };
+        var interaction = new WorldInteractionController(target);
+        interaction.SelectTool(TerrainEditTool.PlaceDepot);
+        var input = new GameSceneInput(new(), (_, _) => { }, (_, _) => { }, () => { }, () => { }, (_, _, _) => { });
+        input.Down(interaction, MouseButton.Left, 8, 9, 100, false);
+        input.Reset(interaction);
+        target.HoveredTileId = 32;
+        input.Up(interaction, MouseButton.Left, 8, 9, false, false);
+        Assert.DoesNotContain(target.Events, e => e.StartsWith("depot:"));
+        input.Down(interaction, MouseButton.Left, 8, 9, 100, false);
+        input.Up(interaction, MouseButton.Left, 8, 9, false, false);
+        Assert.Contains("depot:32", target.Events);
+    }
+
     [Fact]
     public void TerrainTool_QueuesValidatedBrushCommand()
     {
@@ -118,6 +137,7 @@ public class WorldInteractionControllerTests
             Events.Add($"elevation:{nodeId}:{delta}:{radius}:{strength}");
         public void QueueRoadPath(int startTileId, int endTileId, bool remove) =>
             Events.Add($"road:{startTileId}:{endTileId}:{remove}");
+        public void QueuePlaceDepot(int tileId) => Events.Add($"depot:{tileId}");
         public void QueuePlantForest(int tileId, ForestSpecies species) =>
             Events.Add($"plant:{tileId}:{species}");
         public void QueueHarvestForest(int tileId) => Events.Add($"harvest:{tileId}");

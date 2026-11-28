@@ -7,15 +7,18 @@ namespace ForesTycoon
     internal sealed partial class ForestryLogistics
     {
         internal LogisticsCheckpoint Capture() => new(
-            Sites.Select(s => new HarvestCheckpoint((int[])s.Tiles.Clone(), s.InitialVolume, MarkedTrees: s.MarkedTrees?.OrderBy(id => id).ToArray(), Food: s.Food, LastFedDay: s.LastFedDay)).ToArray(),
-            Mills.Select(m => new MillCheckpoint(m.TileId, (int[])m.Footprint.Clone(), new(m.Position), m.Received, m.Stock, m.Processed, m.Kind, m.Labour, m.Kaolin, m.Chemicals, m.Coal, m.Progress, m.Output, m.Shipped)).ToArray(), Status,
+            Sites.Select(s => new HarvestCheckpoint((int[])s.Tiles.Clone(), s.InitialVolume, MarkedTrees: s.MarkedTrees?.OrderBy(id => id).ToArray(), Food: s.Food, LastFedDay: s.LastFedDay, CompartmentNumber: s.CompartmentNumber)).ToArray(),
+            Mills.Select(m => new MillCheckpoint(m.TileId, (int[])m.Footprint.Clone(), new(m.Position), m.Received, m.Stock, m.Processed, m.Kind, m.Labour, m.Kaolin, m.Chemicals, m.Coal, m.Progress, m.Output, m.Shipped, m.Kind == ForestIndustry.PaperMill ? m.Accounts : null)).ToArray(), Status,
             Machines.Select(m => new ForestMachineCheckpoint(m.Id, m.Kind, m.Site == null ? -1 : Sites.IndexOf(m.Site), (int[])m.Path.Clone(), m.PathPosition,
                 m.PreviousPathPosition, m.State, m.Goal, m.Cargo, m.WorkTime, m.Home == null ? -1 : Depots.IndexOf(m.Home), m.HomeRequested,
                 m.Source?.Id ?? -1, m.Target?.Id ?? -1, m.Destination, m.CargoValue, m.FuelUsed, m.UnitPrice, Capture(m.Upkeep), m.HasWork, m.LogTransferVolume, m.LogTransferValue, m.LogCycleDuration, m.LogGripPhase, m.LogReleasePhase, m.SteeringDriver?.Capture(), m.ProcessorStem, m.WorkDeparture)).ToArray(), nextMachineId,
             Depots.Select(d => new DepotCheckpoint(d.TileId, (int[])d.Footprint.Clone(), new(d.Position))).ToArray(),
             Trucks.Select(t => new TruckCheckpoint(t.Id, Depots.IndexOf(t.Home), t.Phase, t.Vehicle?.Id ?? -1, t.Source?.Id ?? -1, t.Destination,
                 t.HomeRequested, t.Target?.Id ?? -1, t.CargoValue, t.FuelCharged, Capture(t.Upkeep))).ToArray(), nextTruckId,
-            Stacks.Select(s => new StackCheckpoint(s.Id, s.Tile, s.Volume, s.Value)).ToArray(), nextStackId, Income, RunningCosts);
+            Stacks.Select(s => new StackCheckpoint(s.Id, s.Tile, s.Volume, s.Value)).ToArray(), nextStackId, Income, RunningCosts, Compartments.Count == 0 ? null : Compartments.Select(p => (int[])p.Corners.Clone()).ToArray(),
+            FencedCompartments.Count == 0 ? null : FencedCompartments.Order().ToArray(), FenceWearClock,
+            fenceServicedAt.Count == 0 ? null : new Dictionary<int, double>(fenceServicedAt),
+            MaintainedFences.Count == 0 ? null : MaintainedFences.ToArray());
 
         internal void Restore(LogisticsCheckpoint s) => SimulationWork.Complete(RestoreWork(s));
 
@@ -51,7 +54,7 @@ namespace ForesTycoon
                 }
                 CheckpointGuard.Require(site.Food is >= 0 and <= 1000000 && site.LastFedDay >= -1 &&
                     site.LastFedDay <= new ForestWorkCalendar(forest.ForestYear).Day, "harvest camp supply");
-                sites.Add(new HarvestSite { Food = site.Food, LastFedDay = site.LastFedDay, Tiles = (int[])site.Tiles.Clone(), InitialVolume = site.InitialVolume, MarkedTrees = marks });
+                sites.Add(new HarvestSite { CompartmentNumber = site.CompartmentNumber, Food = site.Food, LastFedDay = site.LastFedDay, Tiles = (int[])site.Tiles.Clone(), InitialVolume = site.InitialVolume, MarkedTrees = marks });
                 // Older saves kept felled wood as piles and a landing stock: they become stacks.
                 foreach (var pile in site.Piles ?? Array.Empty<PileCheckpoint>())
                     { yield return 1; if (pile != null && pile.Volume > 0 && !stackTiles.Contains(pile.Tile))
@@ -76,7 +79,12 @@ namespace ForesTycoon
                 CheckpointGuard.Require(Math.Abs(m.Received - m.Stock - m.Processed) <= Math.Max(1, m.Received) * 1e-5, "mill mass balance");
                 mills.Add(new Sawmill { TileId = m.TileId, Footprint = (int[])m.Footprint.Clone(), Position = m.Position.Vector,
                     Received = m.Received, Stock = m.Stock, Processed = m.Processed, Kind = m.Kind, Recipe = recipes[(int)m.Kind], Labour = m.Labour,
-                    Kaolin = m.Kaolin, Chemicals = m.Chemicals, Coal = m.Coal, Progress = m.Progress, Output = m.Output ?? m.Processed, Shipped = m.Shipped });
+                    Kaolin = m.Kaolin, Chemicals = m.Chemicals, Coal = m.Coal, Progress = m.Progress, Output = m.Output ?? m.Processed, Shipped = m.Shipped, Accounts = m.Accounts ?? new() });
+                if (m.Accounts != null) {
+                    CheckpointGuard.NonNegative(m.Accounts.Purchases, "industry purchases");
+                    CheckpointGuard.NonNegative(m.Accounts.Freight, "industry freight");
+                    CheckpointGuard.NonNegative(m.Accounts.Sales, "industry sales");
+                }
             }
             var depots = new List<Depot>();
             foreach (var d in s.Depots ?? Array.Empty<DepotCheckpoint>())
@@ -134,6 +142,27 @@ namespace ForesTycoon
                 machines[^1].SteeringPath = machines[^1].Path;
             }
             CheckpointGuard.NonNegative(s.Income, "income"); CheckpointGuard.NonNegative(s.RunningCosts, "running costs");
+            fenceServicedAt.Clear();
+            CheckpointGuard.NonNegative(s.FenceWearClock, "fence wear clock");
+            FenceWearClock = s.FenceWearClock;
+            FenceRevision++;
+            Compartments.Clear(); compartmentAt.Clear(); outlines.Clear();
+            foreach (var corners in s.Compartments ?? Array.Empty<int[]>()) {
+                yield return 1;
+                CheckpointGuard.Require(DefineCompartment(corners), "forest compartment boundary");
+            }
+            foreach (int number in s.Fences ?? Array.Empty<int>()) {
+                double serviced = s.FenceServicedAt?.GetValueOrDefault(number) ?? 0;
+                CheckpointGuard.Require(number > 0 && number <= Compartments.Count && serviced >= 0 && serviced <= FenceWearClock &&
+                    fenceServicedAt.TryAdd(number, serviced), "compartment fence");
+            }
+            MaintainedFences.Clear();
+            foreach (int number in s.MaintainedFences ?? Array.Empty<int>())
+                CheckpointGuard.Require(fenceServicedAt.ContainsKey(number) && MaintainedFences.Add(number), "maintained fence");
+            CheckpointGuard.Require(s.FenceServicedAt == null || s.FenceServicedAt.Count == fenceServicedAt.Count &&
+                s.FenceServicedAt.Keys.All(fenceServicedAt.ContainsKey), "fence service history");
+            foreach (var site in sites)
+                CheckpointGuard.Require(site.CompartmentNumber == 0 || site.Tiles.All(id => CompartmentAt(id)?.Number == site.CompartmentNumber), "harvest compartment");
             Sites.Clear(); Sites.AddRange(sites); Mills.Clear(); Mills.AddRange(mills); Status = s.Status;
             Machines.Clear(); Machines.AddRange(machines); nextMachineId = s.NextMachineId;
             Depots.Clear(); Depots.AddRange(depots); Trucks.Clear(); Trucks.AddRange(trucks); nextTruckId = s.NextTruckId;
@@ -167,6 +196,11 @@ namespace ForesTycoon
                 CheckpointGuard.Require(assigned.Add(id), "duplicate fleet vehicle");
                 truck.Vehicle = vehicles.Find(id);
                 CheckpointGuard.Require(truck.Vehicle != null && truck.Vehicle.Transit == (truck.Phase != TruckPhase.Working), "fleet truck vehicle");
+            }
+            foreach (var carrier in vehicles.Vehicles) {
+                if (carrier.Freight is { } order)
+                    CheckpointGuard.Require(MillAt(order.Mill)?.Kind == ForestIndustry.PaperMill && Depots.Exists(d => d.TileId == order.Depot) && !assigned.Contains(carrier.Id), "freight destination");
+                yield return 1;
             }
             pendingTruckVehicles.Clear();
         }

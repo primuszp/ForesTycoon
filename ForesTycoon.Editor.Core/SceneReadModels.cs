@@ -40,6 +40,7 @@ internal sealed class SceneView
     public EditorReadDictionary<int, string> SoilPaint { get; }
     public EditorReadDictionary<int, int> HeightPaint { get; }
     public EditorReadDictionary<int, string> ForestPaint { get; }
+    public EditorReadList<IReadOnlyList<int>> Compartments { get; }
     public EditorReadList<int> ForestFelling { get; }
     public EditorReadDictionary<int, double> Springs { get; }
     public EditorReadList<SpeciesView> Species { get; }
@@ -58,6 +59,7 @@ internal sealed class SceneView
         SoilPaint = EditorReadDictionary<int, string>.From(() => model.SoilPaint);
         HeightPaint = EditorReadDictionary<int, int>.From(() => model.HeightPaint);
         ForestPaint = EditorReadDictionary<int, string>.From(() => model.ForestPaint);
+        Compartments = new(() => model.Compartments.Count, index => Array.AsReadOnly(model.Compartments[index]));
         ForestFelling = new(() => model.ForestFelling.Count, index => model.ForestFelling[index]);
         Springs = EditorReadDictionary<int, double>.From(() => model.Springs);
         Species = new(() => model.Species.Count, index => session.View(model.Species[index])!);

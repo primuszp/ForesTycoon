@@ -36,17 +36,12 @@ namespace ForesTycoon
         private double mouseX  = 0;
         private double mouseY  = 0;
 
-        private int lastMouseX = 0;
-        private int lastMouseY = 0;
+        private readonly GameSceneInput sceneInput;
         private bool rotationPivotActive;
         private bool rotationPivotKeepsScreenPoint;
         private Vector3 rotationPivotWorld;
         private int rotationPivotScreenX;
         private int rotationPivotScreenY;
-
-        // Pan kezdőpont (jobb gomb lenyomásakor rögzítve)
-        private double panStartX = 0;
-        private double panStartY = 0;
 
         // ── OpenGL mátrixok (koordináta-visszaszámításhoz) ───────────────────
         private double[] projMatrix  = new double[16];
@@ -61,9 +56,6 @@ namespace ForesTycoon
         private Vector3  worldPos    = new Vector3();
 
         // ── Játékállapot ─────────────────────────────────────────────────────
-        private enum PointerButton { None, Left, Right, Middle }
-        private PointerButton activeButton = PointerButton.None;
-        private bool mouseDownCapturedByImGui;
         private bool         nodeHovered  = false;
         private GameWorld    world        = null;
         private readonly RuleProjectLink ruleProjectLink;
@@ -106,26 +98,6 @@ namespace ForesTycoon
         private float DpiScale => Width > 0 ? Math.Max(1f, FramebufferSize.X / (float)Width) : 1f;
         private int FramebufferWidth => Math.Max(1, FramebufferSize.X);
         private int FramebufferHeight => Math.Max(1, FramebufferSize.Y);
-
-        private static int MapMouseButton(MouseButton b)
-        {
-            if (b == MouseButton.Right) return 1;
-            if (b == MouseButton.Middle) return 2;
-            return 0; // Left / egyéb
-        }
-
-        private static PointerButton MapPointerButton(MouseButton button) => button switch
-        {
-            MouseButton.Left => PointerButton.Left,
-            MouseButton.Right => PointerButton.Right,
-            MouseButton.Middle => PointerButton.Middle,
-            _ => PointerButton.None
-        };
-
-        private static float SnapRotation(float angle)
-        {
-            return (float)(Math.Round((angle - 45.0) / 90.0) * 90.0 + 45.0);
-        }
 
         private static Vector3 WorldToView(Vector3 point, float tiltDegrees, float yawDegrees)
             => new IsometricView(tiltDegrees, yawDegrees).Transform(point);
@@ -177,7 +149,7 @@ namespace ForesTycoon
 
         private void EndRotationPivotIfSettled()
         {
-            if (activeButton == PointerButton.Left) return;
+            if (sceneInput.Button == MouseButton.Left) return;
             if (Math.Abs(targetRotY - roty) <= 0.01f)
             {
                 rotationPivotActive = false;
@@ -204,6 +176,8 @@ namespace ForesTycoon
             },
             RenderBackendSelection.Window.CreateSettings("ForesTycoon", new Vector2i(1280,720), visible, drawableSamples: 0))
         {
+            sceneInput = new(camera, UpdateHover, (x, y) => BeginRotationPivot(x, y, worldPos),
+                ClearRotationPivot, () => world.ClearHover(), (yaw, x, y) => SetRotationTargetAroundPivot(yaw, x, y, worldPos));
             this.smokeTestFrameLimit = smokeTestFrameLimit;
             this.captureDirectory = captureDirectory;
             this.captureSeasons = captureSeasons;
@@ -289,14 +263,29 @@ namespace ForesTycoon
             var output = new SceneFrameOutput(postProcess, FramebufferWidth, FramebufferHeight, DpiScale,
                 new Vector4(backdrop, BG_COLOR.A / 255f), UpdateDioramaFocus);
             presenter.Present(world, renderContext, modelView, output, simulationClock.IsPaused, IsFocused, elapsedSeconds);
+            if (WildlifeProbe?.Check(world, simulationClock, FramebufferWidth, FramebufferHeight, p => {
+                ProcessorPickupProbe.SetInspectionAngle(camera);
+                FocusOn(p, 60 / DpiScale);
+                SetupViewport();
+            }) == true) Close();
+            if (FenceProbe != null && FenceProbe.Check(world, FramebufferWidth, FramebufferHeight, p => {
+                ProcessorPickupProbe.SetInspectionAngle(camera);
+                FocusOn(p, FencePassageProbe.PixelsPerWorldUnit / DpiScale);
+                SetupViewport();
+            })) Close();
             if (PickupProbe != null) {
                 if (PickupProbe.Check(world, presenter.Frame, FramebufferWidth, FramebufferHeight, simulationClock, p => {
                     ProcessorPickupProbe.SetInspectionAngle(camera);
                     FocusOn(p, 75);
                 })) Close();
             }
+            if (PaperProbe?.Check(world, presenter.Frame, FramebufferWidth, FramebufferHeight, simulationClock) == true) Close();
             if (HaulCycle != null) {
-                if (HaulCycle.Check(world, presenter.Frame, FramebufferWidth, FramebufferHeight, simulationClock)) Close();
+                if (HaulCycle.Check(world, presenter.Frame, FramebufferWidth, FramebufferHeight, simulationClock, p => {
+                    ProcessorPickupProbe.SetInspectionAngle(camera);
+                    FocusOn(p, OakHaulCycleProbe.InspectionScale / DpiScale);
+                    SetupViewport();
+                })) Close();
             }
             DrawFrameInterface(renderContext);
 
@@ -306,6 +295,9 @@ namespace ForesTycoon
                 RunCaptureScript();
         }
 
+        internal PaperFreightProbe PaperProbe { get; set; }
+        internal IWildlifeObservation WildlifeProbe { get; init; }
+        internal FencePassageProbe FenceProbe { get; init; }
         internal ProcessorPickupProbe PickupProbe { get; set; }
         internal OakHaulCycleProbe HaulCycle { get; set; }
 
@@ -314,7 +306,7 @@ namespace ForesTycoon
             var forestTiming = world.Graphics.ForestTiming;
             if (forestTiming?.Recording == true) {
                 var workload = world.GetForestFrameWorkload();
-                bool settled = activeButton == PointerButton.None && Math.Abs(zoom - targetZoom) <= .01f &&
+                bool settled = sceneInput.Button == null && Math.Abs(zoom - targetZoom) <= .01f &&
                     Math.Abs(roty - targetRotY) <= .01f;
                 forestTiming.EndFrame(context.TotalTimeSeconds, workload with { Ready = workload.Ready && settled });
             }
@@ -328,8 +320,8 @@ namespace ForesTycoon
         private RenderContext CreateWorldRenderContext()
         {
             bool isTerrainEditTool = interaction.ActiveTool == TerrainEditTool.Raise || interaction.ActiveTool == TerrainEditTool.Lower;
-            bool isRotating = interaction.ActiveTool == TerrainEditTool.Inspect && activeButton == PointerButton.Left;
-            bool showTileHighlight = !isTerrainEditTool && !isRotating && !(captureOakTour && frameIndex > 220);
+            bool isRotating = interaction.ActiveTool == TerrainEditTool.Inspect && sceneInput.Button == MouseButton.Left;
+            bool showTileHighlight = WildlifeProbe == null && FenceProbe == null && HaulCycle?.InspectStand != true && !isTerrainEditTool && !isRotating && !(captureOakTour && frameIndex > 220);
             float markerPixelRadius = Math.Max(4.0f, Math.Min(zoom * 0.55f, 9.0f));
             float nodeMarkerRadius = markerPixelRadius / Math.Max(zoom, 0.001f);
 
@@ -441,24 +433,20 @@ namespace ForesTycoon
         {
             frameProfile?.Mark("viewport.simulation", true);
             performance.BeginSimulation();
-            TerrainMap frameMap = world.Map;
             SimulationFrameResult result = default;
-            if (quickLoad != null && world.GenerationPending) {
-                long start = System.Diagnostics.Stopwatch.GetTimestamp();
-                do { world.ContinueGeneration(); }
-                while (world.GenerationPending && System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds < 4);
-            } else if (!ruleProjectLink.HandoffPending) {
+            if (!worldLoad.AdvancePreparation() && !ruleProjectLink.HandoffPending) {
                 result = simulation.AdvanceWork(frameClock.SimulationDeltaSeconds, world);
             }
-            if (quickLoad?.IsCompleted == true) {
-                bool loaded = ReferenceEquals(quickLoad.GetAwaiter().GetResult(), world.Map);
+            if (worldLoad.TryFinish(world, out var load)) {
+                bool loaded = load.Applied;
                 if (loaded) ruleProjectLink.ResumeCheckpoint(world);
-                ShowToast(loaded ? "Birtok betöltve." : world.GenerationError ?? "Betöltés megszakítva.",
+                ShowToast(loaded ? "Birtok betöltve." : load.Error ?? "Betöltés megszakítva.",
                     loaded ? HudTheme.Good : HudTheme.Info);
-                quickLoad = null;
                 frameClock.Reset();
             }
-            if (!ReferenceEquals(frameMap, world.Map)) {
+            if (worldLoad.MapChanged(world)) {
+                sceneInput.Reset(interaction);
+                nodeHovered = false;
                 currentMapTiles = world.MapTileColumns;
                 focusedActor = null;
                 FrameCompactEstate();
@@ -502,7 +490,7 @@ namespace ForesTycoon
 
         private void RefreshPointerHover()
         {
-            if (world == null || mouseDownCapturedByImGui || (imgui != null && imgui.WantCaptureMouse)) return;
+            if (world == null || sceneInput.Captured || (imgui != null && imgui.WantCaptureMouse)) return;
 
             int x = (int)Math.Round(MousePosition.X);
             int y = (int)Math.Round(MousePosition.Y);
@@ -674,7 +662,7 @@ namespace ForesTycoon
             } finally { quickSaveWrite = null; }
         }
 
-        private System.Threading.Tasks.Task<TerrainMap> quickLoad;
+        private readonly WorldLoadSession worldLoad = new();
 
         private void QuickLoad(string file = null)
         {
@@ -685,10 +673,8 @@ namespace ForesTycoon
             }
             try
             {
-                if (quickLoad != null || world.GenerationPending) return;
-                interaction.CancelGesture();
-                activeButton = PointerButton.None;
-                quickLoad = world.RequestLoad(file ?? SaveGamePath.Default);
+                if (worldLoad.Start(world, file ?? SaveGamePath.Default, SaveRuntimePolicy.RequireCurrent))
+                    sceneInput.Reset(interaction);
             }
             catch (Exception ex)
             {
@@ -756,7 +742,7 @@ namespace ForesTycoon
             bool presented = world.WithSpecies(() =>
             {
                 frameProfile?.BeginProjectPoll();
-                if (quickLoad == null) ruleProjectLink.Poll(world, e.Time, allowAutomaticWorldExport: simulationClock.IsPaused);
+                if (!worldLoad.Pending) ruleProjectLink.Poll(world, e.Time, allowAutomaticWorldExport: simulationClock.IsPaused);
                 frameProfile?.EndProjectPoll();
                 return RunFrame(e.Time);
             });
@@ -768,7 +754,7 @@ namespace ForesTycoon
             {
                 RenderDevice.CheckErrors($"Game smoke test at frame {frameIndex}");
                 CheckSavedWorldSmoke();
-                if (frameIndex >= smokeTestFrameLimit.Value && quickLoad == null)
+                if (frameIndex >= smokeTestFrameLimit.Value && !worldLoad.Pending)
                 {
                     Console.WriteLine($"Game smoke: smoothed full frame={performance.FrameMilliseconds:F2}ms, render={performance.RenderMilliseconds:F2}ms, simulation={performance.SimulationMilliseconds:F2}ms");
                     Close();
@@ -786,8 +772,7 @@ namespace ForesTycoon
             if (glResourcesDisposed) return;
             CompleteQuickSave(wait: true);
             presenter.Dispose();
-            worldCreation?.Dispose(); worldCreation = null;
-            mapPreparation?.Dispose(); mapPreparation = null;
+            startup?.Dispose(); startup = null;
             frameProfile?.Dispose(); frameProfile = null;
             forestFrameTiming?.Dispose(); forestFrameTiming = null;
             roadSurveys.Dispose(); orderPreviews.Dispose(); imgui?.Dispose(); postProcess?.Dispose(); world?.Dispose();
@@ -801,147 +786,42 @@ namespace ForesTycoon
             RequestFrame();
         }
 
+        private bool SceneInputEnabled => isLoaded && !ruleProjectLink.HandoffPending && !worldLoad.Pending;
+        private bool UiCapturesPointer => imgui?.WantCaptureMouse == true;
+
         protected override void MouseMoveScene(MouseMoveEventArgs e)
         {
-            if (ruleProjectLink.HandoffPending || quickLoad != null) return;
-            if (!isLoaded) return;
+            if (!SceneInputEnabled) return;
+            sceneInput.Move(interaction, (int)Math.Round(e.X), (int)Math.Round(e.Y), Height, UiCapturesPointer);
+            RequestFrame();
+        }
 
-            int x = (int)Math.Round(e.Position.X);
-            int y = (int)Math.Round(e.Position.Y);
-            imgui?.MouseMove(x, y);
-
-            int dx = x - lastMouseX;
-            int dy = y - lastMouseY;
-            lastMouseX = x;
-            lastMouseY = y;
-
-            if (imgui != null && imgui.WantCaptureMouse)
-            {
-                world.ClearHover();
-                RequestFrame();
-                return;
-            }
-
-            UpdateHover(x, y);
-
-            interaction.UpdateGesture();
-
-            switch (activeButton)
-            {
-                case PointerButton.None:
-                    break;
-
-                case PointerButton.Left:
-                    if (interaction.ActiveTool == TerrainEditTool.Inspect)
-                    {
-                        SetRotationTargetAroundPivot(targetRotY + 0.5f * dx, x, y, worldPos);
-                    }
-                    break;
-
-                case PointerButton.Right:
-                    screenX = panStartX - x / zoom;
-                    screenY = panStartY - (Height - y) / zoom;
-                    break;
-            }
-
+        protected override void MouseDownScene(MouseButtonEventArgs e)
+        {
+            if (!SceneInputEnabled) return;
+            sceneInput.Down(interaction, e.Button, (int)Math.Round(MousePosition.X), (int)Math.Round(MousePosition.Y), Height, UiCapturesPointer);
             RequestFrame();
         }
 
         protected override void MouseUpScene(MouseButtonEventArgs e)
         {
-            if (ruleProjectLink.HandoffPending || quickLoad != null) return;
-            if (isLoaded) imgui?.MouseButton(MapMouseButton(e.Button), false);
-            PointerButton released = MapPointerButton(e.Button);
-            if (activeButton == released) activeButton = PointerButton.None;
-            if (!isLoaded || e.Button != MouseButton.Left) return;
+            if (!SceneInputEnabled) return;
+            sceneInput.Up(interaction, e.Button, (int)Math.Round(MousePosition.X), (int)Math.Round(MousePosition.Y), nodeHovered, UiCapturesPointer);
+            RequestFrame();
+        }
 
-            if (mouseDownCapturedByImGui)
-            {
-                mouseDownCapturedByImGui = false;
-                RequestFrame();
-                return;
-            }
-
-            if (interaction.EndPrimaryGesture(nodeHovered))
-            {
-                RequestFrame();
-                return;
-            }
-
-            // Snap a legközelebbi 90°-ra
-            int x = (int)Math.Round(MousePosition.X);
-            int y = (int)Math.Round(MousePosition.Y);
-            SetRotationTargetAroundPivot(SnapRotation(targetRotY), x, y, worldPos);
+        protected override void MouseWheelScene(MouseWheelEventArgs e)
+        {
+            if (!SceneInputEnabled) return;
+            if (!UiCapturesPointer) sceneInput.Wheel(e.OffsetY);
             RequestFrame();
         }
 
         protected override void KeyDownScene(KeyboardKeyEventArgs e)
         {
-            if (quickLoad != null && e.Key == Keys.Escape && world.GenerationCanCancel) world.CancelGeneration();
-            if (ruleProjectLink.HandoffPending || quickLoad != null) return;
-            if (!isLoaded) return;
-
-            if (HandleHotkey(e)) { RequestFrame(); return; }
-
-            // Bal/Jobb: kamera forgatás 90°-os lépésekkel
-            if (e.Key == Keys.Left)
-                { SetRotationTargetAroundPivot(SnapRotation(targetRotY) - 90f, lastMouseX, lastMouseY, worldPos); RequestFrame(); }
-            if (e.Key == Keys.Right)
-                { SetRotationTargetAroundPivot(SnapRotation(targetRotY) + 90f, lastMouseX, lastMouseY, worldPos); RequestFrame(); }
-
-            // Fel/Le: dőlésszög váltás (30° → 45° → 60°)
-            if (e.Key == Keys.Up)
-            {
-                camera.StepTilt(-1);
-                RequestFrame();
-            }
-            if (e.Key == Keys.Down)
-            {
-                camera.StepTilt(1);
-                RequestFrame();
-            }
+            if (e.Key == Keys.Escape && worldLoad.Pending) { worldLoad.Cancel(); return; }
+            if (!SceneInputEnabled || imgui != null && ImGui.GetIO().WantTextInput) return;
+            if (HandleShortcut(GameShortcuts.Resolve(e.Key, e.Modifiers)) || sceneInput.CameraKey(e.Key)) RequestFrame();
         }
-
-        protected override void MouseDownScene(MouseButtonEventArgs e)
-        {
-            if (ruleProjectLink.HandoffPending || quickLoad != null) return;
-            if (!isLoaded) return;
-
-            imgui?.MouseButton(MapMouseButton(e.Button), true);
-            mouseDownCapturedByImGui = imgui != null && imgui.WantCaptureMouse;
-            if (mouseDownCapturedByImGui) { RequestFrame(); return; }
-
-            int x = (int)Math.Round(MousePosition.X);
-            int y = (int)Math.Round(MousePosition.Y);
-            UpdateHover(x, y);
-            activeButton = MapPointerButton(e.Button);
-            if (e.Button == MouseButton.Right)
-                ClearRotationPivot();
-
-            panStartX = mouseX;
-            panStartY = mouseY;
-
-            if (interaction.ActiveTool == TerrainEditTool.Inspect && e.Button == MouseButton.Left)
-                BeginRotationPivot(x, y, worldPos);
-
-            if (e.Button == MouseButton.Left)
-                interaction.BeginPrimaryGesture();
-        }
-
-        protected override void MouseWheelScene(MouseWheelEventArgs e)
-        {
-            if (!isLoaded) return;
-
-            imgui?.MouseScroll(e.OffsetY);
-            if (imgui != null && imgui.WantCaptureMouse) { RequestFrame(); return; }
-
-            if (e.OffsetY > 0)
-                camera.ZoomBy(1.25f);
-            else
-                camera.ZoomBy(0.8f);
-
-            RequestFrame();
-        }
-
     }
 }

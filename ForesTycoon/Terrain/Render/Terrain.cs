@@ -78,6 +78,7 @@ namespace ForesTycoon
         public Terrain(TerrainMap map, bool deferGeometry = false)
         {
             this.map = map ?? throw new ArgumentNullException(nameof(map));
+            forestGenerator = new ForestIndividualGenerator(map);
             try
             {
                 if (!deferGeometry) SimulationWork.Complete(PrepareBaseGeometryWork());

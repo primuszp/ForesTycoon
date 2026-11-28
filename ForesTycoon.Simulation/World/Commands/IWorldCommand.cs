@@ -8,6 +8,8 @@ namespace ForesTycoon
 
     interface IWorldCommandTarget
     {
+        void ExecuteDefineCompartment(int[] corners) => throw new System.NotSupportedException();
+        void ExecuteCompartmentOrder(int tile, CompartmentWork work, int option) => throw new System.NotSupportedException();
         void ExecuteRuleProject(string json) => throw new System.NotSupportedException();
         void ExecuteBehaviors(string json) => throw new System.NotSupportedException();
         void ExecuteTrafficPassage(string json) => throw new System.NotSupportedException();

@@ -7,7 +7,8 @@ namespace ForesTycoon.Ecology
     internal readonly record struct ForestTree(
         ulong Id, int TileId, ForestSpecies Species, float U, float V, uint Seed,
         double BirthYear, double AnchorYear, ForestTreeDimensions Dimensions,
-        ForestTreeDimensions AnnualGrowth, float Health, ForestResources Resources = default, float StressYears = 0)
+        ForestTreeDimensions AnnualGrowth, float Health, ForestResources Resources = default, float StressYears = 0,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] float BrowsedHeight = 0)
     {
         internal ForestTreeDimensions At(double year)
         {

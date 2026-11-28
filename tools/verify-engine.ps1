@@ -31,6 +31,7 @@ try {
         }
         Invoke-DotNet @('ForesTycoon.Editor/bin/Release/net8.0/ForesTycoon.Editor.dll', '--smoke-test')
         Invoke-DotNet @('ForesTycoon.Editor/bin/Release/net8.0/ForesTycoon.Editor.dll', '--window-lifecycle-smoke-test')
+        & (Join-Path $PSScriptRoot 'verify-oak-cycle.ps1')
     }
 }
 finally { Pop-Location }

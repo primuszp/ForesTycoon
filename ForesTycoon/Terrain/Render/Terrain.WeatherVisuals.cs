@@ -69,7 +69,7 @@ namespace ForesTycoon
                         mist.Add(source);
                     }
                     for(int j=0;collectCrowns && j<count && crowns.Count<crownLimit;j++){
-                        TreeInstance tree=IndividualStem(tile,patch.Trees[j],forest.ForestYear); TreeModel model=TreeModel.For(tree.Stand.Species);
+                        TreeInstance tree=ForestIndividualGenerator.IndividualStem(tile,patch.Trees[j],forest.ForestYear); TreeModel model=TreeModel.For(tree.Stand.Species);
                         float h=model.CrownHeight*tree.Scale*tree.CrownRise;
                         crowns.Add(new Vector3(tree.X,tree.Y,tree.TrunkTop(model)+h*(1-model.CrownDrop)));
                     }

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Linq.Expressions;
+using static ForesTycoon.RuleFieldAccessors;
 using System.Runtime.CompilerServices;
 using ForesTycoon.Rules;
 
@@ -26,6 +26,7 @@ internal interface IPlace : IWorldObject { }
 internal interface ITile : IPlace
 {
     [RuleCollection("Az ezen a csempén tartózkodó élő állatok.", Display = "Állatok a csempén", Addressable = true)] IEnumerable<WildlifeSystem.Animal> Animals { get; }
+    [RuleField("A csempén tartózkodó élő gímszarvasok száma.", Display = "Helyi gímszarvaslétszám", Min = 0)] double DeerCount { get; }
     [RuleField("A legelő elfogyasztott hányada.", Display = "Táplálékfogyás", Min = 0, Max = 1)] double ForageDepletion { get; set; }
     [RuleField("Hydrological map moisture used by road weathering (not root-zone water).", Unit = "0–1", Min = 0, Max = 1)]
     double Moisture { get; }
@@ -161,12 +162,16 @@ internal interface ITree : IPlant
     double Water { get; }
     [RuleField("Consecutive years short of resources; above 4 a weak tree dies.", Unit = "forest years", Min = 0)]
     double StressYears { get; set; }
+    [RuleField("A vezérhajtásból eddig lerágott teljes hossz.", Display = "Összes rágáskár", Unit = "m", Min = 0)] double BrowsedHeight { get; set; }
     [RuleField("Space remaining among neighbours.", Display = "Available space", Min = 0, Max = 1)] double Space { get; }
     [RuleField("Light available relative to the species' light response.", Display = "Light response", Min = 0, Max = 1)] double LightResponse { get; }
     [RuleField("Smallest of water, space and light response. A resource query, not an imposed health change.", Display = "Resource limit", Min = 0, Max = 1)] double ResourceLimit { get; }
     [RuleField("Suitability of this tile for this species.", Display = "Site fitness", Min = 0, Max = 1)] double Fitness { get; }
     [RuleField("Maximum age from the species catalogue.", Display = "Maximum age", Unit = "forest years", Min = 0)] double MaximumAge { get; }
     [RuleAction("The living tree becomes deadwood. Its identity and physical size are preserved; no harvested timber is credited.", Display = "Die")] bool Die();
+    [RuleField("Age relative to the species maturity age.", Min = 0)] double RelativeAge { get; }
+    [RuleField("Fraction of the original planting occupied by stronger surviving cohort members, including this stem. Zero for natural recruits.", Min = 0, Max = 1)]
+    double PlantingRank { get; }
     [RuleField("Annual diameter growth.", Unit = "m/year", Min = 0, Max = 100)] double DiameterGrowth { get; set; }
     [RuleField("Annual height growth.", Unit = "m/year", Min = 0, Max = 100)] double HeightGrowth { get; set; }
     [RuleField("Annual crown radius growth.", Unit = "m/year", Min = 0, Max = 100)] double CrownGrowth { get; set; }
@@ -266,6 +271,7 @@ partial class SimulationWorld
     private sealed class TileView : RuleView, ITile
     {
         public IEnumerable<WildlifeSystem.Animal> Animals => World.RuleAnimals.Where(a => a.TileId == Id);
+        public double DeerCount => World.DeerOnTile(Id);
         public double ForageDepletion { get => World.wildlife.Forage(Id); set => World.wildlife.SetForage(Id, value); }
         // The soil of one tile is looked up once for all the fields read from it (trees of a tile are visited together).
         // Water stores are read directly; trafficability is computed only when a rule reads it.
@@ -604,11 +610,40 @@ partial class SimulationWorld
         }
         public double Light => Tree.Resources.Light;
         public double Water => Tree.Resources.Water;
+        public double BrowsedHeight { get => Tree.BrowsedHeight; set => Tree = Tree with { BrowsedHeight = (float)Math.Max(0, value) }; }
         public double StressYears { get => Tree.StressYears; set => Tree = Tree with { StressYears = (float)Math.Max(0, value) }; }
         public double Space => Tree.Resources.Space;
         public double LightResponse => Tree.Resources.LightResponse(Tree.Species, World.forest.ResponseRules);
         public double ResourceLimit => Tree.Resources.Limitation(Tree.Species, World.forest.ResponseRules);
         public double Fitness => World.forest.SiteFitness(Tree.Species, Trees[Id].Tile);
+        private readonly List<(float Diameter, float Height, uint Seed, ulong Id)> cohort = new();
+        private readonly Dictionary<ulong, double> ranks = new();
+        private ForestTreeStore.Patch rankedPatch;
+        private double rankedYear;
+        private ulong rankedRevision;
+        public double RelativeAge => Age / ForestSpeciesProfile.For(Tree.Species).MatureAgeYears;
+        public double PlantingRank {
+            get {
+                int id = Trees[Id].Tile;
+                var forest = World.forest;
+                if (!forest.TryGetPlantation(id, out var planting) || !planting.Contains(Tree)) return 0;
+                forest.IndividualTrees.TryGet(id, out var patch);
+                double year = World.RuleEvaluationYear;
+                if (rankedPatch != patch || rankedYear != year || rankedRevision != patch.Revision) {
+                    cohort.Clear(); ranks.Clear();
+                    for (int i = 0; i < patch.Count; i++) {
+                        var t = patch.Trees[i];
+                        if (!planting.Contains(t)) continue;
+                        var size = t.At(year);
+                        cohort.Add((size.Diameter, size.Height, t.Seed, t.Id));
+                    }
+                    cohort.Sort(static (a, b) => b.CompareTo(a));
+                    for (int i = 0; i < cohort.Count; i++) ranks.Add(cohort[i].Id, (i + 1d) / planting.InitialTrees);
+                    rankedPatch = patch; rankedYear = year; rankedRevision = patch.Revision;
+                }
+                return ranks.GetValueOrDefault(Tree.Id);
+            }
+        }
         public double MaximumAge => ForestSpeciesProfile.For(Tree.Species).MaximumAgeYears;
         public bool Die() { var (tile, index) = Trees[Id]; World.forest.KillIndividual(tile, index, World.RuleEvaluationYear); return false; }
         public double DiameterGrowth { get => Tree.AnnualGrowth.Diameter; set => SetRate(d => d with { Diameter = (float)Math.Clamp(value, 0, 100) }); }
@@ -913,34 +948,6 @@ partial class SimulationWorld
             return s.Aggregate switch {
                 "count" => n, "sum" => sum, "avg" => n > 0 ? sum / n : 0, "min" => n > 0 ? min : 0, _ => n > 0 ? max : 0 };
         };
-    }
-
-    private static Func<object, double> Getter(System.Reflection.PropertyInfo p)
-    {
-        var o = Expression.Parameter(typeof(object));
-        System.Linq.Expressions.Expression value = Expression.Property(Expression.Convert(o, p.DeclaringType), p);
-        if (p.PropertyType == typeof(bool)) value = Expression.Condition(value, Expression.Constant(1d), Expression.Constant(0d));
-        else if (p.PropertyType.IsEnum) value = Expression.Convert(value, Enum.GetUnderlyingType(p.PropertyType));
-        return Expression.Lambda<Func<object, double>>(Expression.Convert(value, typeof(double)), o).Compile();
-    }
-
-    private static Func<object, object> ObjectGetter(System.Reflection.PropertyInfo property)
-    {
-        var source = Expression.Parameter(typeof(object));
-        return Expression.Lambda<Func<object, object>>(Expression.Convert(
-            Expression.Property(Expression.Convert(source, property.DeclaringType), property), typeof(object)), source).Compile();
-    }
-
-    private static Action<object, double> Setter(System.Reflection.PropertyInfo p)
-    {
-        var o = Expression.Parameter(typeof(object)); var v = Expression.Parameter(typeof(double));
-        System.Linq.Expressions.Expression value;
-        if (p.PropertyType == typeof(bool)) value = Expression.NotEqual(v, Expression.Constant(0d));
-        else if (p.PropertyType.IsEnum) value = Expression.Convert(Expression.Convert(
-            Expression.Call(typeof(Math).GetMethod(nameof(Math.Round), new[] { typeof(double) }), v), Enum.GetUnderlyingType(p.PropertyType)), p.PropertyType);
-        else value = Expression.Convert(v, p.PropertyType);
-        var body = Expression.Assign(Expression.Property(Expression.Convert(o, p.DeclaringType), p), value);
-        return Expression.Lambda<Action<object, double>>(body, o, v).Compile();
     }
 
     /// <summary>The world values every formula reads as named values (<c>world.time</c>, <c>world.rain</c>…): the world entity's own fields.</summary>

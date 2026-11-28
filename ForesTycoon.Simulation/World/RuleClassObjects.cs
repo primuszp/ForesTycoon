@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using static ForesTycoon.RuleFieldAccessors;
 using ForesTycoon.Rules;
 
 namespace ForesTycoon;

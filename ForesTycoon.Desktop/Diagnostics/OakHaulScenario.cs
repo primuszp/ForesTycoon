@@ -36,8 +36,10 @@ internal static class OakHaulScenario
         var logistics = world.Logistics;
         Require(logistics.PlaceMill(Tile(Mill)));
         Require(logistics.PlaceDepot(Tile(67)));
+        int[] boundary = { Tile(72), Tile(200), Tile(203), Tile(174), Tile(110), Tile(76) };
+        Require(logistics.DefineCompartment(boundary));
         int[] stand = { Tile(136), Tile(137), Tile(152), Tile(153) };
-        SimulationWork.Complete(logistics.DesignateWork(stand, new WorkResult<int>(), thinningPercent: 30));
+        SimulationWork.Complete(logistics.DesignateWork(stand, new WorkResult<int>(), thinningPercent: 30, compartmentNumber: logistics.Compartments[0].Number));
         var site = logistics.Sites.Single();
         Require(logistics.PlaceStack(Tile(ForestLanding)));
         Require(logistics.PlaceStack(Tile(RoadLanding)));

@@ -36,6 +36,7 @@ namespace ForesTycoon
 
         private Lens lens = Lens.Todo;
         private int layer;
+        private readonly CompartmentPanel compartments = new();
         private int selected = -1;
         private ForestTileSurvey[] survey;
         private TerrainMap surveyMap;
@@ -89,6 +90,7 @@ namespace ForesTycoon
             ImGui.SameLine();
             ImGui.BeginGroup();
             ImGui.PushItemWidth(230);
+            if (lens == Lens.Stand) compartments.Draw(world, selected, world.QueueCompartment);
             DrawPanel(world, soils, ref request);
             ImGui.PopItemWidth();
             ImGui.EndGroup();
@@ -191,6 +193,14 @@ namespace ForesTycoon
                 if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) selected = id;
                 if (ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) request = new(ManagementRequestKind.Focus, id);
                 Tooltip(world, id, column, row);
+            }
+            if (lens == Lens.Stand) {
+                int over = -1;
+                if (hovered) {
+                    var mouse = ImGui.GetMousePos() - start;
+                    over = grid.TileId(Math.Clamp((int)(mouse.X / scale), 0, grid.Columns - 1), Math.Clamp((int)(mouse.Y / scale), 0, grid.Rows - 1));
+                }
+                compartments.MapOverlay(world, start, scale, grid.Rows, over);
             }
             if ((uint)selected < (uint)grid.Count)
             {
@@ -346,7 +356,7 @@ namespace ForesTycoon
             }
             var s = survey[selected];
             int column = selected / soils.Grid.Rows, row = selected % soils.Grid.Rows;
-            ImGui.SeparatorText($"Erdőrészlet {column}/{row}");
+            ImGui.SeparatorText($"Csempe {column}/{row}");
             if (s.IsForest)
             {
                 ImGui.TextColored(HudTheme.AmberAccent, $"{ForestSpeciesTraits.For(s.Species).Name} · {s.AgeYears:0} év");

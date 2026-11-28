@@ -8,6 +8,7 @@
 | --- | --- |
 | Project structure / Projektfelépítés | [Architecture](architecture.md) |
 | Erdőgazdasági motor és mentett birtokok | [Képességek, üzemi ellenőrzés és nyitott kiadási feltételek](motor-allapot-2026-11-28.hu.md) |
+| Műszaki motorfelülvizsgálat | [Réteghatárok, tick, világcsere és ellenőrzés](motor-keretrendszer.hu.md) |
 | Engine systems / Motorrendszerek | [Engine architecture](engine-architecture.md) |
 | World editor / Világszerkesztő | [Editor guide](rule-editor.md) |
 | Editor architecture / Editor architektúra | [Komponensek, szerkesztési parancsok és ellenőrzés](editor-architecture.md) |

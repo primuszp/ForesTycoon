@@ -17,7 +17,7 @@ public sealed class RuleObjectModelTests
         Assert.False(tree.Abstract); Assert.True(schema.Find("plant").Abstract);
         // Inherited first, own last: health and stress, and the tree.s size (state), are writable; light and water are computed.
         Assert.Equal("plant", tree.Fields.Single(f => f.Name == "health").DeclaredBy);
-        Assert.Equal(new[] { "health", "height", "diameter", "stressYears", "diameterGrowth", "heightGrowth", "crownGrowth", "crownRadius" }, tree.Fields.Where(f => f.Writable).Select(f => f.Name));
+        Assert.Equal(new[] { "health", "height", "diameter", "stressYears", "browsedHeight", "diameterGrowth", "heightGrowth", "crownGrowth", "crownRadius" }, tree.Fields.Where(f => f.Writable).Select(f => f.Name));
         Assert.Equal("tile", Assert.Single(tree.Relations).Target);
         // Concrete kinds become scopes; relation fields are readable as "relation.field".
         var scope = RuleEngine.Scope("tree");

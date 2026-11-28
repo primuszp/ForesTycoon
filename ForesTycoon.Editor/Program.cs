@@ -13,8 +13,14 @@ namespace ForesTycoon.Editor
     {
         private static void Main(string[] args)
         {
+            try { Run(args); }
+            catch (DisplayUnavailableException error) { Console.Error.WriteLine(error.Message); Environment.ExitCode = 1; }
+        }
+
+        private static void Run(string[] args)
+        {
             try {
-                if (RuleProjectCli.Run(args)) return;
+                if (GraphRuntimeHost.RunHeadless(args) || RuleProjectCli.Run(args)) return;
             }
             catch (System.IO.IOException error) {
                 Console.Error.WriteLine(error.Message);
@@ -42,6 +48,23 @@ namespace ForesTycoon.Editor
                 Console.WriteLine($"Exported {rules.Rules.Count} current rules and {rules.Connections().Length} dependencies: {destination}"); return;
             }
             RenderBackendSelection.UseOpenGl();
+            if (args.Length == 4 && args[0] == "--observe-fence-exit" && args[2] is "prepare" or "open" or "repair") {
+                using var observation = new EditorWindow(null, worldFile: args[1]) {
+                    WildlifeProbe = args[2] == "prepare" ? new FreeWildlifeProbe(args[3], true) : new FenceExitProbe(args[3], args[2] == "repair")
+                };
+                observation.Run();
+                return;
+            }
+            if (args.Length == 3 && args[0] == "--observe-free-wildlife") {
+                using var observation = new EditorWindow(null, worldFile: args[1]) { WildlifeProbe = new FreeWildlifeProbe(args[2]) };
+                observation.Run();
+                return;
+            }
+            if (args.Length == 4 && args[0] == "--verify-fence-passage" && args[2] is "open" or "closed") {
+                using var inspection = new EditorWindow(null, worldFile: args[1]) { FenceProbe = new(args[3], args[2] == "open") };
+                inspection.Run();
+                return;
+            }
             if (Array.Exists(args, a => a == "--window-lifecycle-smoke-test")) { WindowLifecycleSmokeTest.Run(); return; }
             if (args.Length == 2 && args[0] == "--verify-stem-pickup") {
                 using var pickupWindow = new EditorWindow(ProcessorPickupProbe.CreateScene(args[1]), smoke: true, explicitProject: true) {
@@ -49,9 +72,13 @@ namespace ForesTycoon.Editor
                 };
                 pickupWindow.Run(); return;
             }
-            if (args.Length == 2 && args[0] == "--verify-oak-cycle") {
+            if (args.Length == 2 && args[0] == "--verify-paper-freight") {
+                using var freightWindow = new EditorWindow(PaperFreightProbe.CreateScene(args[1]), smoke: true, explicitProject: true) { PaperProbe = new(args[1]) };
+                freightWindow.Run(); return;
+            }
+            if (args.Length == 2 && args[0] is ("--verify-oak-cycle" or "--inspect-oak-stand")) {
                 using var cycle = new EditorWindow(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath),
-                    smoke: true, explicitProject: true) { HaulCycle = new(args[1]) };
+                    smoke: true, explicitProject: true) { HaulCycle = new(args[1], args[0] == "--inspect-oak-stand") };
                 cycle.Run(); return;
             }
             if (args.Length == 2 && args[0] == "--world-smoke-test") {
@@ -91,14 +118,16 @@ namespace ForesTycoon.Editor
         protected override ImGuiController UiController => ui;
         private GameWorld sandbox;
         private EditorWorldPreview preview;
-        private System.Collections.Generic.IEnumerator<int> startupWork;
-        private readonly WorkResult<GameWorld> startupResult = new();
+        private StartupWorldLoad startup;
         private readonly RuleEditorView editor;
         private bool open = true;
         private readonly bool smoke;
         private readonly bool accelerateSmoke;
         private readonly EditorWorldPreviewProbe previewProbe;
+        internal IWildlifeObservation WildlifeProbe { get; init; }
+        internal FencePassageProbe FenceProbe { get; init; }
         internal ProcessorPickupProbe PickupProbe { get; init; }
+        internal PaperFreightProbe PaperProbe { get; init; }
         internal OakHaulCycleProbe HaulCycle { get; init; }
         private double? smokeTargetYear;
         private readonly System.Diagnostics.Stopwatch smokeTimer = new();
@@ -123,22 +152,19 @@ namespace ForesTycoon.Editor
         private float uiScale = 1;
         private void FitToScreen()
         {
-            var work = Monitors.GetPrimaryMonitor().ClientArea;
-            int width = work.Size.X, height = work.Size.Y;
-            if (width <= 0 || height <= 0) return;
+            if (!WindowDisplay.TryGetWorkArea(out int x, out int y, out int width, out int height)) return;
+            if (width <= 40 || height <= 110) return;
             uiScale = Math.Clamp(Math.Min(width / 1800f, height / 1100f), .78f, 1);
             // Placed inside the work area below the menu bar, leaving the title bar and the Dock clear.
             ClientSize = new(Math.Min(1600, width - 40), Math.Min(960, height - 110));
-            ClientLocation = new(work.Min.X + (width - ClientSize.X) / 2, work.Min.Y + 32);
+            ClientLocation = new(x + (width - ClientSize.X) / 2, y + 32);
         }
 
         protected override void LoadScene()
         {
             VSync = VSyncMode.On;
             // The editor opens the scene the game starts from, missions and rules included.
-            startupWork = (worldFile == null
-                ? WorldLoader.CreateStartWork(startupResult, initialScenePath, enableRendering: false)
-                : WorldLoader.CreateSavedWork(startupResult, worldFile, SaveRuntimePolicy.MigrateForeign, enableRendering: false)).GetEnumerator();
+            startup = new(initialScenePath, worldFile, SaveRuntimePolicy.MigrateForeign, rendering: false);
             float pixelsPerPoint = (float)FramebufferSize.X / Math.Max(1, ClientSize.X);
             ui = new ImGuiController(ImGuiController.Authoring.Scaled(uiScale), rasterScale: MathF.Round(pixelsPerPoint));
             EditorStyle.Apply(); if (uiScale < 1) ImGui.GetStyle().ScaleAllSizes(uiScale);
@@ -147,16 +173,12 @@ namespace ForesTycoon.Editor
         {
             if (sandbox == null)
             {
-                long started = System.Diagnostics.Stopwatch.GetTimestamp(); int slices = 0;
-                while (slices++ < 4096 && System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds < 4)
-                {
-                    if (startupWork.MoveNext()) continue;
-                    startupWork.Dispose(); startupWork = null; sandbox = startupResult.Value;
+                if (startup.TryTake(out sandbox)) {
                     if (worldFile != null) editor.UseWorldFile(sandbox, worldFile);
+                    if (FenceProbe != null || WildlifeProbe != null) { editor.ShowWorldPreview = true; editor.Simulation.Clock.IsPaused = true; }
                     if (smoke) openingReference = OpeningSceneReference.Fingerprints(sandbox);
-                    break;
                 }
-                if (sandbox == null)
+                else
                 {
                     ui.Update(ClientSize.X, ClientSize.Y, FramebufferSize.X, FramebufferSize.Y, Vec2.One, (float)Math.Max(.001, args.Time));
                     ImGui.Begin("Pálya előkészítése"); ImGui.TextUnformatted("A tesztvilág szakaszosan épül fel…"); ImGui.End();
@@ -170,14 +192,20 @@ namespace ForesTycoon.Editor
                 preview ??= new EditorWorldPreview();
                 bool ready = sandbox.WithSpecies(() => preview.Draw(sandbox, editor.Simulation.Clock, FramebufferSize, scale.X, args.Time, IsFocused || previewProbe != null));
                 if (ready && previewProbe?.Check(preview, sandbox, editor.Simulation, FramebufferSize) == true) Close();
+                if (ready && WildlifeProbe?.Check(sandbox, editor.Simulation.Clock, FramebufferSize.X, FramebufferSize.Y,
+                    p => preview.FocusOnPickup(p, 60)) == true) Close();
+                if (ready && FenceProbe != null && FenceProbe.Check(sandbox, FramebufferSize.X, FramebufferSize.Y,
+                    p => preview.FocusOnPickup(p, FencePassageProbe.PixelsPerWorldUnit))) Close();
                 if (ready && PickupProbe != null) {
                     if (PickupProbe.Check(sandbox, preview.Frame, FramebufferSize.X, FramebufferSize.Y, editor.Simulation.Clock, p => preview.FocusOnPickup(p, 75 * scale.X))) Close();
                 }
+                if (ready && PaperProbe?.Check(sandbox, preview.Frame, FramebufferSize.X, FramebufferSize.Y, editor.Simulation.Clock) == true) Close();
                 if (ready && HaulCycle != null) {
-                    if (HaulCycle.Check(sandbox, preview.Frame, FramebufferSize.X, FramebufferSize.Y, editor.Simulation.Clock)) Close();
+                    if (HaulCycle.Check(sandbox, preview.Frame, FramebufferSize.X, FramebufferSize.Y, editor.Simulation.Clock,
+                        p => preview.FocusOnPickup(p, OakHaulCycleProbe.InspectionScale))) Close();
                 }
                 if (!ready) ClearEditorFrame();
-                editor.DrawPreviewControls(preview, ready);
+                editor.DrawPreviewControls(sandbox, preview, ready);
             } else {
                 preview?.Dispose(); preview = null;
                 ImGui.SetNextWindowPos(Vec2.Zero);
@@ -213,7 +241,7 @@ namespace ForesTycoon.Editor
                 } else if (worldFile != null) {
                     savedSmokeMap = sandbox.Map;
                     editor.OpenSavedPreview(sandbox, worldFile);
-                } else if (previewProbe != null || HaulCycle != null || PickupProbe != null) editor.ShowWorldPreview = true;
+                } else if (previewProbe != null || HaulCycle != null || PaperProbe != null || PickupProbe != null) editor.ShowWorldPreview = true;
                 else Close();
             }
             if (savedSmokeMap != null && !sandbox.GenerationPending) {
@@ -240,49 +268,10 @@ namespace ForesTycoon.Editor
             GL.Viewport(0, 0, FramebufferSize.X, FramebufferSize.Y);
             GL.ClearColor(.08f, .1f, .12f, 1); GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
         }
-        protected override void MouseMoveScene(MouseMoveEventArgs e) { ui?.MouseMove((int)e.X, (int)e.Y); }
-        protected override void MouseDownScene(MouseButtonEventArgs e) { if ((int)e.Button < 5) ui?.MouseButton((int)e.Button, true); }
-        protected override void MouseUpScene(MouseButtonEventArgs e) { if ((int)e.Button < 5) ui?.MouseButton((int)e.Button, false); }
-        protected override void MouseWheelScene(MouseWheelEventArgs e) { ui?.MouseScroll(e.OffsetY); }
-        protected override void TextInputScene(TextInputEventArgs e) { if (ui != null) ImGui.GetIO().AddInputCharacter((uint)e.Unicode); }
-        protected override void KeyDownScene(KeyboardKeyEventArgs e) { Key(e.Key, true); }
-        protected override void KeyUpScene(KeyboardKeyEventArgs e) { Key(e.Key, false); }
-        private void Key(Keys key, bool down)
-        {
-            if (ui == null) return;
-            var io = ImGui.GetIO();
-            var mapped = key switch
-            {
-                >= Keys.A and <= Keys.Z => (ImGuiKey)((int)ImGuiKey.A + (int)key - (int)Keys.A),
-                >= Keys.D0 and <= Keys.D9 => (ImGuiKey)((int)ImGuiKey._0 + (int)key - (int)Keys.D0),
-                Keys.Tab => ImGuiKey.Tab,
-                Keys.Left => ImGuiKey.LeftArrow,
-                Keys.Right => ImGuiKey.RightArrow,
-                Keys.Up => ImGuiKey.UpArrow,
-                Keys.Down => ImGuiKey.DownArrow,
-                Keys.Home => ImGuiKey.Home,
-                Keys.End => ImGuiKey.End,
-                Keys.PageUp => ImGuiKey.PageUp,
-                Keys.PageDown => ImGuiKey.PageDown,
-                Keys.Backspace => ImGuiKey.Backspace,
-                Keys.Delete => ImGuiKey.Delete,
-                Keys.Insert => ImGuiKey.Insert,
-                Keys.Enter => ImGuiKey.Enter,
-                Keys.KeyPadEnter => ImGuiKey.KeypadEnter,
-                Keys.Escape => ImGuiKey.Escape,
-                Keys.Space => ImGuiKey.Space,
-                _ => ImGuiKey.None
-            };
-            if (mapped != ImGuiKey.None) io.AddKeyEvent(mapped, down);
-            io.AddKeyEvent(ImGuiKey.ModCtrl, KeyboardState.IsKeyDown(Keys.LeftControl) || KeyboardState.IsKeyDown(Keys.RightControl));
-            io.AddKeyEvent(ImGuiKey.ModShift, KeyboardState.IsKeyDown(Keys.LeftShift) || KeyboardState.IsKeyDown(Keys.RightShift));
-            io.AddKeyEvent(ImGuiKey.ModAlt, KeyboardState.IsKeyDown(Keys.LeftAlt) || KeyboardState.IsKeyDown(Keys.RightAlt));
-            io.AddKeyEvent(ImGuiKey.ModSuper, KeyboardState.IsKeyDown(Keys.LeftSuper) || KeyboardState.IsKeyDown(Keys.RightSuper));
-        }
         protected override void UnloadScene()
         {
             editor?.StopBackgroundOperations(sandbox);
-            startupWork?.Dispose(); startupWork = null;
+            startup?.Dispose(); startup = null;
             preview?.Dispose(); preview = null;
             ui?.Dispose(); sandbox?.Dispose(); ui = null; sandbox = null;
         }

@@ -93,7 +93,11 @@ namespace ForesTycoon
             foreach (var mill in Mills)
                 if (Array.IndexOf(mill.Footprint, tile) >= 0 || mill.TileId == tile)
                 {
-                    mill.Received += volume; mill.Stock += volume; Income += Gameplay.Evaluate("economy.sale", value, Tuning[Tune.TimberPriceFactor], volume);
+                    mill.Received += volume;
+                    mill.Stock += volume;
+                    // Pulpwood transferred into our own production earns revenue when the paper is delivered.
+                    if (mill.Kind != ForestIndustry.PaperMill)
+                        Income += Gameplay.Evaluate("economy.sale", value, Tuning[Tune.TimberPriceFactor], volume);
                     Vehicles?.ReceiveAtMill(volume);
                     return;
                 }

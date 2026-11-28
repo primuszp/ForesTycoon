@@ -4041,7 +4041,7 @@
       "scope": "T\u00E9rk\u00E9pcella / \u00E1llat",
       "schedule": "Erd\u0151- vagy tereprev\u00EDzi\u00F3 v\u00E1ltoz\u00E1s",
       "execution": "EditableGraph",
-      "description": "J\u00E1rhat\u00F3 \u00E9l\u0151helyb\u0151l indul\u00F3 \u00E1llatok; \u00E9l\u0151hely n\u00E9lk\u00FCl elt\u0171nnek. Nincs demogr\u00E1fiai vagy erdei vadk\u00E1rmodell.",
+      "description": "J\u00E1rhat\u00F3 \u00E9l\u0151helyb\u0151l indul\u00F3 \u00E1llatok; \u00E9l\u0151hely n\u00E9lk\u00FCl elt\u0171nnek. A helyi legelési terhelésből a projekt havi vadkárszabálya vezérhajtásveszteséget számít.",
       "formula": "",
       "notes": "",
       "reads": [

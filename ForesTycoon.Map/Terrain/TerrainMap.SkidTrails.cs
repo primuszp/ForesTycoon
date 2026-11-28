@@ -45,6 +45,11 @@ namespace ForesTycoon.Map
         public bool CanCarrySkidTrail(int tileId)
         {
             if (!IsValidTileId(tileId) || roads.Has(tileId) || IsBuildingTile(tileId) || HasGroundReservation(tileId) || HasMobileObject(tileId)) return false;
+            return IsDryForestFloor(tileId);
+        }
+
+        internal bool IsDryForestFloor(int tileId)
+        {
             Tile tile = tiles[tileId];
             return !ShouldDrawStandingWater(tile) && CountRiverCorners(tile) == 0;
         }

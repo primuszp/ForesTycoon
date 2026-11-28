@@ -99,7 +99,7 @@ public class TreeShapeTests
             var spec = Spec(species, phase);
             var form = new TreeForm(spec);
             float radius = form.Skeleton.MainStemUnitRadiusAt(form.BreastHeight / form.ZScale) * form.TwigRadius * form.Flare(form.BreastHeight);
-            Assert.Equal(spec.Size.Diameter * 0.5f * Terrain.TreeMetresToWorld, radius, 4);
+            Assert.Equal(spec.Size.Diameter * 0.5f * TreeScale.MetresToWorld, radius, 4);
             // The generated trunk really is that thick around breast height.
             var mesh = DendroTreeGenerator.Generate(spec, ForestLod.Near);
             var ring = mesh.Trunk.Where(v => v.Position.Z > form.BreastHeight * 0.4f && v.Position.Z < form.BreastHeight * 1.8f)
@@ -122,7 +122,7 @@ public class TreeShapeTests
             Assert.Equal(leafed.StemCount, bare.StemCount);
             // The whole system is shown without leaves: far more limb triangles, reaching the crown top.
             Assert.True(bare.Branches.Length > 3 * Math.Max(1, leafed.Branches.Length), $"{species} {phase}");
-            float height = Spec(species, phase).Size.Height * Terrain.TreeMetresToWorld;
+            float height = Spec(species, phase).Size.Height * TreeScale.MetresToWorld;
             Assert.True(bare.Trunk.Concat(bare.Branches).Max(v => v.Position.Z) > 0.8f * height);
             Assert.InRange((bare.Trunk.Length + bare.Branches.Length) / 3, 20, 2200);
             // The trunk of the bare tree is the same tube as the leafed one up to the clip height.

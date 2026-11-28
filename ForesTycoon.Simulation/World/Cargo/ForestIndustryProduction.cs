@@ -5,12 +5,15 @@ namespace ForesTycoon;
 
 internal enum IndustrySupply { Labour, Kaolin, Chemicals, Coal, Export, Food }
 
+internal sealed record IndustryAccounts(double Purchases = 0, double Freight = 0, double Sales = 0);
+
 internal sealed partial class Sawmill
 {
     internal ForestIndustry Kind;
     internal int Labour, Kaolin, Chemicals, Coal;
     internal double Progress, Output;
     internal long Shipped;
+    internal IndustryAccounts Accounts = new();
     internal IndustryRecipe Recipe;
     internal bool AcceptsWood => Kind == ForestIndustry.EstateSawmill || Recipe.Wood > 0;
     internal bool Accepts(IndustrySupply cargo) => Kind != ForestIndustry.EstateSawmill && cargo switch {
@@ -114,8 +117,9 @@ internal sealed partial class ForestryLogistics
         int units = ContractSize;
         if (units == 0) { Status = "A projektben nincs szerződéses szállítmány."; yield break; }
         bool export = cargo == IndustrySupply.Export;
-        if (export && plant.Output - plant.Shipped < units) { Status = $"Még nincs {units} egység feladható késztermék."; yield break; }
-        if (!export && (camp?.Food ?? plant.SupplyLevel(cargo)) > (int)Gameplay.Evaluate("industry.storageLimit") - units) { Status = "A fogadókészlet megtelt."; yield break; }
+        int travelling = plant == null ? 0 : InTransit(plant.TileId, cargo);
+        if (export && plant.Output - plant.Shipped - travelling < units) { Status = $"Még nincs {units} egység feladható késztermék."; yield break; }
+        if (!export && (camp?.Food ?? plant.SupplyLevel(cargo)) + travelling > (int)Gameplay.Evaluate("industry.storageLimit") - units) { Status = "A fogadókészlet megtelt."; yield break; }
         bool roads = Gameplay.Evaluate("industry.contractSurface", 1, camp == null ? 0 : 1) >= .5;
         bool trails = Gameplay.Evaluate("industry.contractSurface", 0, camp == null ? 0 : 1) >= .5;
         bool Allowed(int id) => terrain.IsRoadTile(id) ? roads : trails;
@@ -134,6 +138,10 @@ internal sealed partial class ForestryLogistics
                 if (Allowed(start)) starts.Add(start);
             yield return 1;
         }
+        if (plant?.Kind == ForestIndustry.PaperMill) {
+            foreach (int unit in DispatchPaperWork(plant, cargo, units, export ? docks : starts, export ? starts : docks, Allowed, expense)) yield return unit;
+            yield break;
+        }
         var route = new WorkResult<(int[] Path, float Cost)>();
         // The product leaves the plant. Directed road policies may price or forbid the return direction.
         foreach (int unit in terrain.FindNetworkPathWork(export ? docks : starts, export ? starts : docks, route,
@@ -141,7 +149,8 @@ internal sealed partial class ForestryLogistics
             yield return unit;
         float best = route.Value.Cost;
         if (!float.IsFinite(best)) { Status = "A telephelytől a célhoz nincs a projekt szabályai szerint járható útvonal."; yield break; }
-        expense.Value = Gameplay.Evaluate("industry.freightCost", best);
+        double fee = Gameplay.Evaluate("industry.freightCost", best);
+        expense.Value = fee;
         if (export) {
             plant.Shipped += units;
             Income += Payout(plant, units);

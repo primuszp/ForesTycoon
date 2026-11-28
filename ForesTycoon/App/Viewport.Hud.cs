@@ -41,7 +41,7 @@ namespace ForesTycoon
 
             float scale = DpiScale;
             imgui.Update(Width, Height, FramebufferWidth, FramebufferHeight, new NVec2(scale, scale), frameClock.DeltaTimeSeconds);
-            ImGui.BeginDisabled(ruleProjectLink.HandoffPending || quickLoad != null);
+            ImGui.BeginDisabled(ruleProjectLink.HandoffPending || worldLoad.Pending);
 
             TrackForestryResult();
             TrackSeason();
@@ -66,7 +66,7 @@ namespace ForesTycoon
             DrawHelpWindow();
             DrawSeasonCard();
             ImGui.EndDisabled();
-            if (quickLoad != null) {
+            if (worldLoad.Pending) {
                 ImGui.SetNextWindowPos(new NVec2(Width * .5f, Height * .5f), ImGuiCond.Always, new NVec2(.5f));
                 ImGui.Begin("Birtok betöltése", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse);
                 ImGui.TextUnformatted(world.GenerationPending ? world.GenerationStage : "Az aktuális szimulációs lépés befejezése");
@@ -347,7 +347,7 @@ namespace ForesTycoon
         // ── Hover inspector ──────────────────────────────────────────────────
         private void DrawHoverInspector()
         {
-            if (interaction.ActiveTool != TerrainEditTool.Inspect || activeButton != PointerButton.None) return;
+            if (interaction.ActiveTool != TerrainEditTool.Inspect || sceneInput.Button != null) return;
             if (imgui.WantCaptureMouse) return;
             bool hasStand = world.TryGetForestStand(world.HoveredTileId, out ForestStand stand);
             bool planted = world.TryGetPlantationStatus(world.HoveredTileId, out var plot);
@@ -687,22 +687,7 @@ namespace ForesTycoon
                 }
                 if (world.Logistics.Mills.Count > 0) ImGui.SeparatorText("Ipari üzemek");
                 foreach (var mill in world.Logistics.Mills) {
-                    ImGui.PushID(mill.TileId);
-                    HudTheme.IconText(GameIcon.Sawmill, $"{mill.Kind.Label()} #{mill.TileId}");
-                    if (mill.AcceptsWood) ImGui.TextUnformatted($"Rönk {mill.Stock:F1} m³ · feldolgozva {mill.Processed:F1} m³");
-                    string product = mill.Kind switch { ForestIndustry.PaperMill => "Papír", ForestIndustry.PowerPlant => "Erőművi teljesítés", _ => "Fűrészáru" };
-                    ImGui.TextUnformatted($"{product} · {mill.Output:F1} egység");
-                    foreach (var cargo in Enum.GetValues<IndustrySupply>()) {
-                        if (!mill.Accepts(cargo)) continue;
-                        if (cargo == IndustrySupply.Export) {
-                            if (ImGui.SmallButton($"Eladás · {world.Logistics.ContractSize} egység (készlet {mill.Output - mill.Shipped:F0})")) world.QueueIndustrySupply(mill.TileId, cargo);
-                            continue;
-                        }
-                        string label = cargo switch { IndustrySupply.Labour => "Munkaerő", IndustrySupply.Kaolin => "Kaolin", IndustrySupply.Chemicals => "Vegyszer", _ => "Szén" };
-                        if (ImGui.SmallButton($"{label} +{world.Logistics.ContractSize} ({mill.SupplyLevel(cargo)})")) world.QueueIndustrySupply(mill.TileId, cargo);
-                        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Szerződéses közúti ellátás a telephelyről. A beszerzési árat és a fuvardíjat a szabályprojekt számolja.");
-                    }
-                    ImGui.PopID();
+                    IndustryPanel.Draw(world, mill);
                 }
                 ImGui.TextWrapped(world.Logistics.Status);
             }
@@ -888,7 +873,7 @@ namespace ForesTycoon
             ImGui.Checkbox("Textúrák", ref g.Textures);
             ImGui.SameLine(170);
             ImGui.Checkbox("Csemperács", ref g.ShowGrid);
-            ImGui.Checkbox("Erdőtelepítések jelölése", ref g.ShowPlantations);
+            ImGui.Checkbox("Telepítések és erdőrészlethatárok", ref g.ShowPlantations);
             ImGui.Checkbox("Járműkontúrok", ref g.VehicleOutlines);
             ImGui.SameLine(170);
             ImGui.Checkbox("Szarvaskontúrok", ref g.WildlifeOutlines);
@@ -1073,44 +1058,37 @@ namespace ForesTycoon
         }
 
         // ── Hotkeys ──────────────────────────────────────────────────────────
-        private bool HandleHotkey(KeyboardKeyEventArgs e)
+        private bool HandleShortcut(GameShortcut shortcut)
         {
-            if (imgui != null && ImGui.GetIO().WantTextInput) return false;
-            bool command = e.Modifiers.HasFlag(KeyModifiers.Control) || e.Modifiers.HasFlag(KeyModifiers.Super);
-            if (command)
+            switch (shortcut)
             {
-                if (e.Key == Keys.S) { QuickSave(); return true; }
-                if (e.Key == Keys.L) { QuickLoad(); return true; }
-                return false;
-            }
-
-            switch (e.Key)
-            {
-                case Keys.Space: simulationClock.IsPaused = !simulationClock.IsPaused; return true;
-                case Keys.Escape: verb = Verb.None; SelectTool(TerrainEditTool.Inspect); return true;
-                case Keys.Q: ChooseVerb(Verb.Observe); return true;
-                case Keys.W: ChooseVerb(Verb.Tend); return true;
-                case Keys.R: ChooseVerb(Verb.Build); return true;
-                case Keys.D1: SelectTool(TerrainEditTool.Inspect); return true;
-                case Keys.D2: SelectTool(TerrainEditTool.Raise); return true;
-                case Keys.D3: SelectTool(TerrainEditTool.Lower); return true;
-                case Keys.D4: SelectTool(TerrainEditTool.Road); return true;
-                case Keys.D5: SelectTool(TerrainEditTool.RoadRemove); return true;
-                case Keys.D6: SelectTool(TerrainEditTool.PlantForest); return true;
-                case Keys.D7: SelectTool(TerrainEditTool.HarvestForest); return true;
-                case Keys.D8: SelectTool(TerrainEditTool.PlaceSawmill); return true;
-                case Keys.D9: SelectTool(TerrainEditTool.RoadRepair); return true;
-                case Keys.D0: SelectTool(TerrainEditTool.SkidTrail); return true;
-                case Keys.T: ChooseVerb(Verb.Transport); return true;
-                case Keys.V: showVehicles = !showVehicles; return true;
-                case Keys.F: showForestry = !showForestry; return true;
-                case Keys.E: ChooseVerb(Verb.Produce); return true;
-                case Keys.K: showEnvironment = !showEnvironment; return true;
-                case Keys.M: showManagement = !showManagement; return true;
-                case Keys.G: showGraphics = !showGraphics; return true;
-                case Keys.F12: showDeveloper = !showDeveloper; return true;
-                case Keys.F1: showHelp = !showHelp; return true;
-                case Keys.Home: ResetCamera(); return true;
+                case GameShortcut.Save: QuickSave(); return true;
+                case GameShortcut.Load: QuickLoad(); return true;
+                case GameShortcut.Pause: simulationClock.IsPaused = !simulationClock.IsPaused; return true;
+                case GameShortcut.Inspect: verb = Verb.None; SelectTool(TerrainEditTool.Inspect); return true;
+                case GameShortcut.Observe: ChooseVerb(Verb.Observe); return true;
+                case GameShortcut.Tend: ChooseVerb(Verb.Tend); return true;
+                case GameShortcut.Build: ChooseVerb(Verb.Build); return true;
+                case GameShortcut.InspectTool: SelectTool(TerrainEditTool.Inspect); return true;
+                case GameShortcut.Raise: SelectTool(TerrainEditTool.Raise); return true;
+                case GameShortcut.Lower: SelectTool(TerrainEditTool.Lower); return true;
+                case GameShortcut.Road: SelectTool(TerrainEditTool.Road); return true;
+                case GameShortcut.RemoveRoad: SelectTool(TerrainEditTool.RoadRemove); return true;
+                case GameShortcut.Plant: SelectTool(TerrainEditTool.PlantForest); return true;
+                case GameShortcut.Harvest: SelectTool(TerrainEditTool.HarvestForest); return true;
+                case GameShortcut.Mill: SelectTool(TerrainEditTool.PlaceSawmill); return true;
+                case GameShortcut.RepairRoad: SelectTool(TerrainEditTool.RoadRepair); return true;
+                case GameShortcut.SkidTrail: SelectTool(TerrainEditTool.SkidTrail); return true;
+                case GameShortcut.Transport: ChooseVerb(Verb.Transport); return true;
+                case GameShortcut.Vehicles: showVehicles = !showVehicles; return true;
+                case GameShortcut.Forestry: showForestry = !showForestry; return true;
+                case GameShortcut.Produce: ChooseVerb(Verb.Produce); return true;
+                case GameShortcut.Environment: showEnvironment = !showEnvironment; return true;
+                case GameShortcut.Management: showManagement = !showManagement; return true;
+                case GameShortcut.Graphics: showGraphics = !showGraphics; return true;
+                case GameShortcut.Developer: showDeveloper = !showDeveloper; return true;
+                case GameShortcut.Help: showHelp = !showHelp; return true;
+                case GameShortcut.ResetCamera: ResetCamera(); return true;
             }
             return false;
         }

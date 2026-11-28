@@ -12,6 +12,7 @@ namespace ForesTycoon.Ecology
         internal ForesTycoon.Rules.GameplayProgram Gameplay => Responses.Gameplay;
         internal const double DefaultSecondsPerYear = 30.0;
         private const int MonthsPerYear = 12;
+        internal const float PlantingAge = YearsPerStep;
         private const float YearsPerStep = 1f / MonthsPerYear;
         private const int MaximumNeighbours = 4;
 
@@ -140,7 +141,8 @@ namespace ForesTycoon.Ecology
             stands[tileId] = planted;
             foreach (int unit in IndividualTrees.CreateWork(tileId, planted, ForestYear, habitat.Seed, planted: true, responses: Responses)) yield return unit;
             if (areaId == 0) areaId = AllocatePlantationId();
-            plantations[tileId] = new(areaId, species, ForestYear, ForestTreeStore.PlantedTreesPerTile);
+            IndividualTrees.TryGet(tileId, out var cohort);
+            plantations[tileId] = new(areaId, species, ForestYear, cohort.Count, FirstTreeId: cohort.Trees[0].Id);
             PlantationRevision++;
             stands[tileId] = IndividualStand(tileId, ForestYear);
             if (!deferStatistics) foreach (int unit in FinishPlantingAreaWork(areaId)) yield return unit;

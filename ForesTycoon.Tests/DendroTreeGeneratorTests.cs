@@ -4,6 +4,27 @@ namespace ForesTycoon.Tests;
 
 public class DendroTreeGeneratorTests
 {
+    private readonly record struct MeshRequest(TreeShapeSpec Spec, ForestLod Lod) : ITreeMeshRequest;
+
+    [Fact]
+    public void BackgroundAndInlineBatchesPreserveTreeOrderAndGeometry()
+    {
+        var oak = new TreeShapeSpec(ForestSpecies.Oak, 42, TreeLifePhase.Sapling, new(.012f, .8f, .24f),
+            1, TreeSite.Open, LeafState.Full, .4f);
+        MeshRequest[] input = [new(oak, ForestLod.Medium), new(oak with { Dead = true }, ForestLod.Near)];
+        var inline = new DendroTreeGenerator.Mesh[input.Length];
+        var scheduled = new DendroTreeGenerator.Mesh[input.Length];
+        foreach (bool _ in TreeMeshBatch.Generate(input, inline, synchronous: true)) { }
+        foreach (bool _ in TreeMeshBatch.Generate(input, scheduled, synchronous: false)) Thread.Yield();
+        Assert.NotEmpty(inline[0].Crown);
+        Assert.Empty(inline[1].Crown);
+        for (int i = 0; i < inline.Length; i++) {
+            Assert.Equal(inline[i].Trunk, scheduled[i].Trunk);
+            Assert.Equal(inline[i].Branches, scheduled[i].Branches);
+            Assert.Equal(inline[i].Crown, scheduled[i].Crown);
+        }
+    }
+
     public static IEnumerable<object[]> JuvenileSpecies => Enum.GetValues<ForestSpecies>()
         .Where(species => species != ForestSpecies.None).Select(species => new object[] { species });
 
@@ -85,7 +106,7 @@ public class DendroTreeGeneratorTests
             AssertOverlappingMasses(mesh.Crown);
         else
             Assert.Equal(neighbours.Count, reached.Count);
-        Assert.Equal(size.Height * Terrain.TreeMetresToWorld, mesh.Crown.Max(v => v.Position.Z), 5);
+        Assert.Equal(size.Height * TreeScale.MetresToWorld, mesh.Crown.Max(v => v.Position.Z), 5);
         foreach (var vertices in new[] { mesh.Trunk, mesh.Branches, mesh.Crown })
         {
             Assert.All(vertices, v => {
@@ -247,7 +268,7 @@ public class DendroTreeGeneratorTests
         Assert.True(mesh.LeafCount > 0);
         Assert.True(mesh.StemCount > 3);
         Assert.NotEmpty(mesh.Trunk);
-        Assert.True(mesh.Crown.Min(v => v.Position.Z) < size.Height * Terrain.TreeMetresToWorld * 0.15f);
+        Assert.True(mesh.Crown.Min(v => v.Position.Z) < size.Height * TreeScale.MetresToWorld * 0.15f);
         Assert.True(mesh.Crown.Max(v => v.Position.Xy.Length) * 2 > mesh.Crown.Max(v => v.Position.Z));
         Assert.InRange((mesh.Trunk.Length + mesh.Branches.Length + mesh.Crown.Length) / 3, 1, 640);
         Assert.Equal(mesh.Crown, DendroTreeGenerator.GenerateShrub(42, TreeLifeStage.Mature, 1, size, 0, ForestLod.Near).Crown);

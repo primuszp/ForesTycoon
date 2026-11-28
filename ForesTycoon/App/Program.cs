@@ -7,6 +7,12 @@ namespace ForesTycoon
     {
         static void Main(string[] args)
         {
+            try { Run(args); }
+            catch (DisplayUnavailableException error) { Console.Error.WriteLine(error.Message); Environment.ExitCode = 1; }
+        }
+
+        private static void Run(string[] args)
+        {
             if (args.Length is 2 or 3 && args[0] == "--memory-performance-probe") { MemoryPerformanceProbe.Run(args[1], args.Length == 3 ? int.Parse(args[2]) : 40); return; }
             if (args.Length == 2 && args[0] == "--background-wait-stress") { BackgroundWaitStress.Run(int.Parse(args[1])); return; }
             if (args.Length == 3 && args[0] == "--thinning-trial") {
@@ -23,10 +29,16 @@ namespace ForesTycoon
                 SimulationSoak.Run(int.Parse(args[1]), int.Parse(args[2]), int.Parse(args[3]), args[4]); return;
             }
             if (args.Length == 1 && args[0] == "--skirt-smoke-test") { SkirtRenderSmokeTest.Run(); return; }
+            if ((args.Length == 2 || args.Length == 3 && args[2] is ("--fenced" or "--maintained")) && args[0] == "--verify-wildlife-browsing") { CompartmentRotationProbe.SaveBrowsedEstate(args[1], args.Length == 3, args.Length == 3 && args[2] == "--maintained"); return; }
             if (args.Length == 2 && args[0] == "--export-oak-haul") { OakHaulScenario.Export(args[1]); return; }
             if (args.Length == 2 && args[0] == "--export-large-haul") { OakHaulScenario.Export(args[1], largeHaul: true); return; }
-            var haulCycle = args.Length == 2 && args[0] == "--verify-oak-cycle" ? new OakHaulCycleProbe(args[1]) : null;
+            if ((args.Length == 2 || args.Length == 3 && args[2] is "--control" or "--snapshots" or "--fertile-thinned" or "--fertile-control") && args[0] == "--verify-compartment-rotation") {
+                CompartmentRotationProbe.Run(args[1], Array.IndexOf(args, "--control") >= 0, Array.IndexOf(args, "--snapshots") >= 0, args.Contains("--fertile-thinned") || args.Contains("--fertile-control"), args.Contains("--fertile-thinned")); return;
+            }
+            var haulCycle = args.Length == 2 && args[0] is ("--verify-oak-cycle" or "--inspect-oak-stand") ? new OakHaulCycleProbe(args[1], args[0] == "--inspect-oak-stand") : null;
             if (haulCycle != null) args = new[] { "--oak-haul" };
+            var paper = args.Length == 2 && args[0] == "--verify-paper-freight" ? new PaperFreightProbe(args[1]) : null;
+            if (paper != null) args = new[] { "--scene-project", PaperFreightProbe.CreateScene(args[1]) };
             var pickup = args.Length == 2 && args[0] == "--verify-stem-pickup" ? new ProcessorPickupProbe(args[1]) : null;
             if (pickup != null) args = new[] { "--scene-project", ProcessorPickupProbe.CreateScene(args[1]) };
             bool oakTour = args.Length == 2 && args[0] == "--capture-oak-tour";
@@ -64,6 +76,23 @@ namespace ForesTycoon
             if (string.IsNullOrWhiteSpace(profileScene)) profileScene = null;
             if (args.Length == 0 && profileScene == null && GraphRuntimeHost.DispatchProjectRuntime(args)) return;
             RenderBackendSelection.UseOpenGl();
+            if (args.Length == 4 && args[0] == "--observe-fence-exit" && args[2] is "prepare" or "open" or "repair") {
+                using var observation = new Viewport(resumeWorld: args[1]) {
+                    WildlifeProbe = args[2] == "prepare" ? new FreeWildlifeProbe(args[3], true) : new FenceExitProbe(args[3], args[2] == "repair")
+                };
+                observation.Run();
+                return;
+            }
+            if (args.Length == 3 && args[0] == "--observe-free-wildlife") {
+                using var observation = new Viewport(resumeWorld: args[1]) { WildlifeProbe = new FreeWildlifeProbe(args[2]) };
+                observation.Run();
+                return;
+            }
+            if (args.Length == 4 && args[0] == "--verify-fence-passage" && args[2] is "open" or "closed") {
+                using var window = new Viewport(resumeWorld: args[1]) { FenceProbe = new(args[3], args[2] == "open") };
+                window.Run();
+                return;
+            }
             if (args.Length == 2 && args[0] == "--render-throughput-benchmark") { RenderThroughputBenchmark.Run(args[1]); return; }
             if (args.Length == 1 && args[0] == "--stroke-smoke-test") { ForestRenderSmokeTest.Run(strokesOnly: true); return; }
             if (args.Length == 4 && args[0] == "--capture-pan-surface") {
@@ -212,6 +241,7 @@ namespace ForesTycoon
                     profileCpuPasses: Array.IndexOf(args, "--profile-cpu-passes") >= 0);
                 game.HaulCycle = haulCycle;
                 game.PickupProbe = pickup;
+                game.PaperProbe = paper;
                 game.Run();
                 scenePath = game.NextSceneProject;
                 handoff = savedWorld = -1;

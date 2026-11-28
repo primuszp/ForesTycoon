@@ -196,7 +196,7 @@ namespace ForesTycoon
             pipeline.Add(RenderLayer.ForestryPreview, "forestry-preview", _ => DrawSurface(SurfaceKind.Plain, () =>
             {
                 terrain.DrawManagementOverlay();
-                terrain.DrawPlantations(forest, graphics);
+                terrain.DrawPlantations(forest, graphics, logistics);
                 terrain.DrawHarvestSites(logistics, activeFrame?.Timber);
                 surfaces.Kind = SurfaceKind.Macadam;
                 terrain.DrawStackSites(logistics, activeFrame?.Timber);

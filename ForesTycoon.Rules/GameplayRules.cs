@@ -13,7 +13,7 @@ public static class GameplayRules
         ["vehicle.resistance"] = new[] { "trail.drivingCondition" },
         ["forest.initial"] = new[] { "forest.initialAllow", "forest.initialSpecies", "forest.initialAge", "forest.initialHealth", "forest.initialBiomass" },
         ["forest.plant"] = new[] { "forest.plantAllow", "forest.plantHealth", "forest.plantSeason" },
-        ["forest.tend"] = new[] { "forest.careSeason", "forest.careAllow", "forest.careHealth", "forest.careStress" },
+        ["forest.tend"] = new[] { "forest.careSeason", "forest.careAllow", "forest.careHealth", "forest.careStress", "forest.fenceUnitCost", "forest.fenceProtection", "forest.fenceWear", "forest.fenceRepairCost" },
         ["industry.recipe"] = new[] { "industry.batchInput", "industry.labour", "industry.kaolin", "industry.chemicals", "industry.yield", "industry.coalInput", "industry.exportable" },
         ["industry.contract"] = new[] { "industry.loadSize", "industry.storageLimit", "industry.freightCost", "industry.purchaseCost", "industry.payout", "industry.contractSurface" },
         ["forest.designate"] = new[] { "forest.designateAllow" }, ["forest.fell"] = new[] { "forest.fellAllow", "forest.fellSeason", "forest.campShift", "forest.campRation" },
@@ -29,6 +29,10 @@ public static class GameplayRules
         new(id, name, "gameplay", unit, min, max, "", "", "A művelet végrehajtásakor, a mért bemenetekből", false, inputs);
 
     public static readonly BehaviorHook[] Hooks = {
+        H("forest.fenceUnitCost", "Vadkerítés építési egységára", "eFt/m", 0, 10000),
+        H("forest.fenceProtection", "Vadkerítés visszatartó hatása", "arány", 0, 1),
+        H("forest.fenceWear", "Vadkerítés éves állapotvesztése", "arány/év", 0, 1),
+        H("forest.fenceRepairCost", "Vadkerítés javítási egységára", "eFt/károsodott m", 0, 10000),
         H("forest.plantSeason", "Telepítési hónapok", "0–1", 0, 1, "calendar.month"),
         H("forest.fellSeason", "Döntési hónapok", "0–1", 0, 1, "calendar.month"),
         H("forest.careSeason", "Ápolási hónapok", "0–1", 0, 1, "calendar.month"),

@@ -10,6 +10,7 @@ namespace ForesTycoon
         // Null designates the whole stand. A thinning mark follows the tree ID through growth and regeneration.
         internal HashSet<ulong> MarkedTrees;
         internal float InitialVolume;
+        internal int CompartmentNumber;
         internal int Food;
         internal long LastFedDay = -1;
     }
@@ -60,11 +61,11 @@ namespace ForesTycoon
             staging.Remaining = result.Value;
             if (Vehicles != null)
                 foreach (var truck in Vehicles.Vehicles) {
-                    staging.Trucks.Add(truck.Id, new(truck.CargoAmount, truck.VisualCargoFill));
+                    staging.Trucks.Add(truck.Id, new(truck.CargoAmount, truck.VisualCargoFill, truck.Freight, truck.RouteBlocked));
                     yield return 1;
                 }
             foreach (var mill in Mills) {
-                staging.Mills.Add(mill.TileId, new(mill.Received, mill.Stock, mill.Processed));
+                staging.Mills.Add(mill.TileId, new(mill.Received, mill.Stock, mill.Processed, mill.Output, mill.Shipped, mill.Labour, mill.Kaolin, mill.Chemicals, mill.Coal, mill.Accounts));
                 yield return 1;
             }
         }
@@ -76,7 +77,7 @@ namespace ForesTycoon
         {
             var result = new WorkResult<int>(); SimulationWork.Complete(DesignateWork(ids.ToArray(), result)); return result.Value;
         }
-        internal IEnumerable<int> DesignateWork(int[] ids, WorkResult<int> result, int thinningPercent = 0, WorkResult<ThinningPrescription> prescription = null)
+        internal IEnumerable<int> DesignateWork(int[] ids, WorkResult<int> result, int thinningPercent = 0, WorkResult<ThinningPrescription> prescription = null, int compartmentNumber = 0)
         {
             var occupied = new HashSet<int>();
             // A completed thinning can be prescribed again. Keep worksite access until the fleet has left.
@@ -94,22 +95,31 @@ namespace ForesTycoon
                 prescription ??= new();
                 prescription.Value = new(thinningPercent, 0, 0, 0, 0);
             }
-            var marked = thinningPercent == 0 ? null : new HashSet<ulong>();
+            var marked = thinningPercent == 0 && compartmentNumber == 0 ? null : new HashSet<ulong>();
             var selected = new List<int>(); float volume = 0;
             foreach (int id in ids) {
                 yield return 1;
                 if (!occupied.Add(id)) continue;
                 if (!CanDesignate(id, out float timber)) continue;
-                if (marked != null) {
+                if (thinningPercent != 0) {
                     int previous = marked.Count;
                     foreach (int unit in MarkThinningWork(id, thinningPercent, marked, prescription)) yield return unit;
                     if (marked.Count == previous) continue;
                     timber = forest.AvailableTimber(id, marked);
                 }
+                else if (marked != null && forest.IndividualTrees.TryGet(id, out var patch)) {
+                    // Freeze the prescription so later regeneration belongs to the next rotation.
+                    for (int i = 0; i < patch.Count; i++) {
+                        if (forest.CanFell(patch.Trees[i])) marked.Add(patch.Trees[i].Id);
+                        yield return 1;
+                    }
+                    timber = forest.AvailableTimber(id, marked);
+                    if (timber <= 0) continue;
+                }
                 selected.Add(id); volume += timber;
             }
-            if (selected.Count > 0) Sites.Add(new HarvestSite { Tiles = selected.ToArray(), InitialVolume = volume, MarkedTrees = marked });
-            Status = selected.Count > 0 ? $"{(marked == null ? "Kitermelés" : "Gyérítés")} kijelölve: {selected.Count} csempe, {volume:F1} m³." : "Nincs új kitermelhető erdő a kijelölésben.";
+            if (selected.Count > 0) Sites.Add(new HarvestSite { Tiles = selected.ToArray(), InitialVolume = volume, MarkedTrees = marked, CompartmentNumber = compartmentNumber });
+            Status = selected.Count > 0 ? $"{(thinningPercent == 0 ? "Kitermelés" : "Gyérítés")} kijelölve: {selected.Count} csempe, {volume:F1} m³." : "Nincs új kitermelhető erdő a kijelölésben.";
             if (prescription != null && prescription.Value.SurveyedTrees > 0)
                 Status = selected.Count == 0
                     ? $"A megadott keretbe egy vágható törzs sem fért bele. {prescription.Value.Description}"
@@ -127,7 +137,8 @@ namespace ForesTycoon
         private IEnumerable<int> CanReleaseSiteWork(HarvestSite site, WorkResult<bool> result)
         {
             result.Value = false;
-            if (site.MarkedTrees == null) yield break;
+
+            if (site.MarkedTrees == null && site.CompartmentNumber == 0) yield break;
             foreach (int tile in site.Tiles) {
                 yield return 1;
                 if (forest.AvailableTimber(tile, site.MarkedTrees) > 0) yield break;
@@ -256,6 +267,7 @@ namespace ForesTycoon
         }
         internal void Update(double seconds) => SimulationWork.Complete(UpdateWork(seconds));
         internal IEnumerable<int> UpdateWork(double seconds){
+            if (Vehicles != null) foreach (int unit in UpdateIndustryFreightWork()) yield return unit;
             foreach(var mill in Mills){yield return 1;
                 double input = mill.Stock + mill.Coal;
                 double cut = rules.Evaluate(Behaviors, "mill.process", "mill", (ulong)mill.TileId,

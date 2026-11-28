@@ -149,7 +149,7 @@ namespace ForesTycoon
             ImGui.SameLine(0, 22);
             Chip(GameIcon.Timber, "Egyenleg", $"{world.Balance:N0} eFt");
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip($"Bevétel a malmokból: {world.Income:N0} eFt\nÉpítés: {world.Expenses:N0} eFt\nÜzemanyag, javítás: {world.Logistics?.RunningCosts ?? 0:N0} eFt");
+                ImGui.SetTooltip($"Bevétel a malmokból: {world.Income:N0} eFt\nÉpítés és beszerzés: {world.Expenses:N0} eFt\nÜzemanyag, javítás, szerződéses fuvardíj: {world.Logistics?.RunningCosts ?? 0:N0} eFt");
             ImGui.SameLine(0, 22);
             HealthRing(forest.StandCount > 0 ? forest.AverageHealth : 0);
             ImGui.Spacing();
@@ -398,14 +398,14 @@ namespace ForesTycoon
                             "Egérrel mutatott csempe adatai.")) SelectTool(TerrainEditTool.Inspect);
                     break;
                 case Verb.Tend:
-                    ToolIcon(GameIcon.Plant, TerrainEditTool.PlantForest, Size, "Ültetés", "6", "Csemeték ültetése húzással.");
+                    ToolIcon(GameIcon.Plant, TerrainEditTool.PlantForest, Size, "Ültetés", "6", "Kattintással a határolt részletre, húzással téglalapra telepítesz.");
                     ImGui.SameLine();
                     ToolIcon(GameIcon.Plant, TerrainEditTool.TendPlantation, Size, "Ápolás", "", "Ápolási terület kijelölése az aktív szabályprojekt szerint.");
                     ImGui.SameLine();
                     ToolIcon(GameIcon.Harvest, TerrainEditTool.ThinForest, Size, "Gyérítés", "", "Alsó gyérítés a kijelölt területen.");
                     break;
                 case Verb.Produce:
-                    ToolIcon(GameIcon.Harvest, TerrainEditTool.HarvestForest, Size, "Kitermelés", "7", "Húzással jelöld ki a vágásterületet.");
+                    ToolIcon(GameIcon.Harvest, TerrainEditTool.HarvestForest, Size, "Kitermelés", "7", "Kattintással a teljes erdőrészletet, húzással téglalapot jelölsz ki.");
                     ImGui.SameLine();
                     ToolIcon(GameIcon.SkidTrail, TerrainEditTool.SkidTrail, Size, "Közelítő nyom", "0",
                         "Húzással jelöld ki a nyomot az úttól a vágásig: ezen jár a processzor és a forwarder. Csak keréknyom: használat nélkül benő.");

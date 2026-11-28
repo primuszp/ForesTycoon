@@ -17,5 +17,15 @@ internal sealed class TimberInventory
     }
 }
 
-internal readonly record struct TruckLoad(float Volume, float Fill);
-internal readonly record struct MillTimber(double Received, double Stock, double Processed);
+internal readonly record struct TruckLoad(float Amount, float Fill, IndustryFreight Freight = null, bool Blocked = false)
+{
+    internal float Volume => Freight == null ? Amount : 0;
+}
+internal readonly record struct MillTimber(double Received, double Stock, double Processed, double Output = 0, long Shipped = 0,
+    int Labour = 0, int Kaolin = 0, int Chemicals = 0, int Coal = 0, IndustryAccounts Accounts = null)
+{
+    internal int SupplyLevel(IndustrySupply cargo) => cargo switch {
+        IndustrySupply.Labour => Labour, IndustrySupply.Kaolin => Kaolin, IndustrySupply.Chemicals => Chemicals, IndustrySupply.Coal => Coal,
+        _ => throw new System.ArgumentOutOfRangeException(nameof(cargo))
+    };
+}

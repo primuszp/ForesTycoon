@@ -3,7 +3,13 @@ using System.Collections.Generic;
 
 namespace ForesTycoon.Ecology
 {
-    internal readonly record struct ForestPlantation(int AreaId, ForestSpecies Species, double PlantedYear, int InitialTrees, int LastCareYear = 0);
+    internal readonly record struct ForestPlantation(int AreaId, ForestSpecies Species, double PlantedYear, int InitialTrees, int LastCareYear = 0,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] ulong? FirstTreeId = null)
+    {
+        internal bool Contains(ForestTree tree) => tree.Species == Species && (FirstTreeId is { } first
+            ? tree.Id >= first && tree.Id - first < (ulong)InitialTrees
+            : Math.Abs(tree.BirthYear - (PlantedYear - ForestSystem.PlantingAge)) < 1e-6);
+    }
     internal readonly record struct PlantationStatus(ForestPlantation Plantation, int Living, int Dead, ForestResources Resources);
     sealed partial class ForestSystem
     {
@@ -34,7 +40,7 @@ namespace ForesTycoon.Ecology
                 for (int i = 0; i < patch.Count; i++) {
                     yield return 1;
                     var tree = patch.Trees[i];
-                    if (tree.Species != planting.Species) continue;
+                    if (!planting.Contains(tree)) continue;
                     living = true;
                     var settled = SettleIndividual(tree, year);
                     patch.Trees[i] = settled with { Health = (float)Gameplay.Evaluate("forest.careHealth", settled.Health),

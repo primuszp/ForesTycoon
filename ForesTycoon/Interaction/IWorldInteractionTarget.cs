@@ -2,6 +2,7 @@ namespace ForesTycoon
 {
     interface IWorldInteractionTarget
     {
+        bool TryQueueCompartment(int tile, TerrainEditTool tool, ForestSpecies species, int percent) => false;
         void QueuePlaceIndustry(int tile, ForestIndustry kind) => throw new System.NotSupportedException();
         void QueueTendPlantation(int from, int to) => throw new System.NotSupportedException();
         void QueuePlaceSawmill(int tileId) => throw new System.NotSupportedException();

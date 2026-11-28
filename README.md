@@ -63,7 +63,8 @@ C# and .NET 8, OpenTK 4.9.4, OpenGL 3.3 core, GLSL, and ImGui.NET. The fixed-ste
 
 | Project | Responsibility |
 | --- | --- |
-| [ForesTycoon](ForesTycoon) | Game window, HUD, interactions, world, saves, forestry, and transport |
+| [ForesTycoon](ForesTycoon) | Game entry point and executable diagnostics |
+| [ForesTycoon.Desktop](ForesTycoon.Desktop) | Shared desktop scene, graphics resources, input and sound |
 | [ForesTycoon.Engine](ForesTycoon.Engine) | Clocks, fixed steps, systems, job scheduling, and animation timing |
 | [ForesTycoon.Ecology](ForesTycoon.Ecology) | Forest, species, growth, soil, water, regional climate, and weather |
 | [ForesTycoon.Map](ForesTycoon.Map) | Terrain data, generation, hydrology, roads, and editing rules |

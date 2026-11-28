@@ -171,6 +171,8 @@ internal sealed partial class MapEditorView
             highlighted = null;
             ApplyScenario(world, "Építmény eltávolítva.");
         }
+        foreach (var mill in world.Logistics.Mills)
+            if (mill.Kind == ForestIndustry.PaperMill) IndustryPanel.Draw(world, mill);
         if (world.SceneProblems.Count > 0) {
             EditorStyle.Section("Nem épült meg");
             ImGui.PushTextWrapPos(0);

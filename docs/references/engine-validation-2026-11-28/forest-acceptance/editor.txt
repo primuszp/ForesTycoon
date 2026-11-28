@@ -1,0 +1,11 @@
+Editor sandbox opened Tölgyes-fuvar.
+Standalone editor window smoke passed: /Users/primuszpeter/Developer/Repos/ForesTycoon/artifacts/rule-editor/standalone.png
+01-standing tick=0 cut=0 volume=0.00000 ground=0.00000 processor=0.00000 forestStack=0.00000 grapple=0.00000 forwarder=0.00000 roadStack=0.00000 truck=0.00000 mill=0.00000 millStock=0.00000 processed=0.00000
+02-stump-and-ground tick=262 cut=1 volume=3.69898 ground=3.57935 processor=0.11963 forestStack=0.00000 grapple=0.00000 forwarder=0.00000 roadStack=0.00000 truck=0.00000 mill=0.00000 millStock=0.00000 processed=0.00000
+03-processor tick=262 cut=1 volume=3.69898 ground=3.57935 processor=0.11963 forestStack=0.00000 grapple=0.00000 forwarder=0.00000 roadStack=0.00000 truck=0.00000 mill=0.00000 millStock=0.00000 processed=0.00000
+04-forest-stack tick=299 cut=1 volume=3.69898 ground=0.69898 processor=2.86716 forestStack=0.13284 grapple=0.00000 forwarder=0.00000 roadStack=0.00000 truck=0.00000 mill=0.00000 millStock=0.00000 processed=0.00000
+05-grapple tick=1336 cut=3 volume=8.24120 ground=0.00000 processor=0.00000 forestStack=7.61289 grapple=0.62832 forwarder=0.00000 roadStack=0.00000 truck=0.00000 mill=0.00000 millStock=0.00000 processed=0.00000
+06-forwarder tick=1363 cut=3 volume=8.24120 ground=0.00000 processor=0.00000 forestStack=7.61289 grapple=0.00000 forwarder=0.62832 roadStack=0.00000 truck=0.00000 mill=0.00000 millStock=0.00000 processed=0.00000
+07-road-stack tick=2362 cut=3 volume=8.24120 ground=0.00000 processor=0.00000 forestStack=0.00000 grapple=0.00000 forwarder=7.53982 roadStack=0.62832 truck=0.00000 mill=0.07306 millStock=0.00000 processed=0.07306
+08-truck tick=2518 cut=3 volume=8.24120 ground=0.00000 processor=0.00000 forestStack=0.00000 grapple=0.00000 forwarder=6.28319 roadStack=0.00000 truck=1.25664 mill=0.70138 millStock=0.00000 processed=0.70138
+09-mill tick=3235 cut=3 volume=8.24120 ground=0.00000 processor=0.00000 forestStack=0.00000 grapple=0.00000 forwarder=0.00000 roadStack=0.00000 truck=0.00000 mill=8.24121 millStock=0.62832 processed=7.61289
