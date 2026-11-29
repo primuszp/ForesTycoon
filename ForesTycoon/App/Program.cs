@@ -143,9 +143,12 @@ namespace ForesTycoon
             if (gallery >= 0)
             {
                 string name = gallery + 1 < args.Length && !args[gallery + 1].StartsWith("--") ? args[gallery + 1] : "current";
-                foreach (var lod in Enum.GetValues<ForestLod>()) TreeGalleryPreview.Run(name, lod);
+                ForestSpecies? only = gallery + 2 < args.Length && Enum.TryParse<ForestSpecies>(args[gallery + 2], true, out var pick) ? pick : null;
+                foreach (var lod in Enum.GetValues<ForestLod>()) TreeGalleryPreview.Run(name, lod, only);
                 return;
             }
+            int industryGallery = Array.FindIndex(args, a => a == "--industry-gallery");
+            if (industryGallery >= 0) { IndustryGalleryPreview.Run(industryGallery + 1 < args.Length && !args[industryGallery + 1].StartsWith("--") ? args[industryGallery + 1] : "current"); return; }
             if (Array.Exists(args, a => a == "--ui-font-smoke-test")) { UiFontSmokeTest.Run(); return; }
             if (Array.Exists(args, a => a == "--ui-render-smoke-test")) { UiRenderSmokeTest.Run(); return; }
             if (Array.Exists(args, a => a == "--forest-icon-smoke-test")) { ForestIconSmokeTest.Run(); return; }

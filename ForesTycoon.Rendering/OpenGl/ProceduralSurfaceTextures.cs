@@ -31,7 +31,7 @@ namespace ForesTycoon.Rendering
                             1 => 0.72f + 0.3f * coarse + 0.18f * fine,
                             2 => 0.65f + 0.25f * coarse + 0.35f * Smooth(x / 4f, y / 4f, layer, 64),
                             3 => 0.65f + 0.45f * Smooth(x / 4f, y / 32f, layer, 64, 8) + 0.1f * fine,
-                            5 => 0.84f + 0.035f * coarse + 0.075f * fine,
+                            5 => 0.80f + 0.04f * coarse + 0.09f * fine + (fine > 0.9f ? 0.10f : 0) - (fine < 0.06f ? 0.08f : 0),
                             _ => 0.90f + 0.08f * coarse + 0.02f * fine
                         };
                         int at = ((layer * Size + y) * Size + x) * 4;

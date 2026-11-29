@@ -19,9 +19,7 @@ namespace ForesTycoon
             }
             if (visibleRegion.Rivers.Count == 0) return;
 
-            Color riverDeep = Color.FromArgb(195, 38, 118, 188);
-            Color riverShallow = Color.FromArgb(130, 68, 155, 218);
-            Color riverGrid = Color.FromArgb(160, 105, 185, 238);
+            Color riverDeep = WaterDeep, riverShallow = WaterShallow, riverGrid = WaterGrid;
             float t = (float)(context.SimulationTimeSeconds % 628.318);
 
             using (RenderDevice.CreateStateScope().AlphaBlend())
@@ -176,13 +174,17 @@ namespace ForesTycoon
         internal float NodeWaterZ(Node node, float t)
             => SampleWaterNode(node, t).SurfaceZ;
 
+        // One calm, slightly green-teal palette for rivers and standing water, so both read as the
+        // same water body and sit with the muted meadow and foliage tones of the diorama.
+        private static readonly Color WaterDeep = Color.FromArgb(200, 40, 104, 140);
+        private static readonly Color WaterShallow = Color.FromArgb(135, 84, 148, 168);
+        private static readonly Color WaterGrid = Color.FromArgb(140, 128, 180, 196);
+
         internal void DrawWater(RenderContext context)
         {
             if (nodeWaterDepth == null) return;
 
-            Color waterDeep = Color.FromArgb(200, 38, 110, 180);
-            Color waterShallow = Color.FromArgb(130, 70, 155, 215);
-            Color waterGrid = Color.FromArgb(150, 110, 180, 235);
+            Color waterDeep = WaterDeep, waterShallow = WaterShallow, waterGrid = WaterGrid;
             float t = (float)(context.SimulationTimeSeconds % 628.318);
 
             using (RenderDevice.CreateStateScope().AlphaBlend())

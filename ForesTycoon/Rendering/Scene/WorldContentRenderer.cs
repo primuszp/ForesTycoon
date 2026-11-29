@@ -39,7 +39,7 @@ namespace ForesTycoon
             bool sawmills = false;
             foreach (var building in logistics.Mills) {
                 if (building.Works is { Operational: false } works) {
-                    ForestMachineRenderer.DrawWorks(building.Position, terrain.TileWidth, works.MaterialNeeded == 0);
+                    ForestMachineRenderer.DrawWorks(building.Position, terrain.TileWidth, works.MaterialNeeded == 0, BuildProgress(logistics, works));
                     if (works.Condition >= 1) continue;
                 }
                 if (building.Kind is ForestIndustry.PaperMill or ForestIndustry.PowerPlant)
@@ -54,6 +54,12 @@ namespace ForesTycoon
                 if (building.Kind is (ForestIndustry.Sawmill or ForestIndustry.EstateSawmill) && building.Works is not { Operational: false, Condition: >= 1 })
                     mill.DrawStatic(building.Position,settings,state);
             }
+        }
+        // Construction (or repair) progress for the site model: the share of the build time already worked.
+        private static float BuildProgress(ForestryLogistics logistics, IndustrialWorks works)
+        {
+            double total = logistics.Gameplay.Evaluate("industry.buildSeconds");
+            return total > 0 ? (float)Math.Clamp(1 - works.WorkRemaining / total, 0, 1) : 1;
         }
         /// <summary>Green or red 2×2 outline under the cursor while placing a sawmill or a depot.</summary>
         internal void DrawBuildingPreview(Terrain terrain,ForestSystem forest,ForestryLogistics logistics,bool enabled)

@@ -28,6 +28,7 @@ namespace ForesTycoon.OpenGl
         public bool ShadowPass { get; private set; }
         public Matrix4 ShadowCamera => lightMatrix;
         public Vector4 Atmosphere => settings.Weather ? new Vector4(weather.Cloud, weather.Storm, weather.Flash, weather.Wetness) : Vector4.Zero;
+        public Vector4 WeatherMotion => settings.Weather ? new Vector4(weather.Blizzard, weather.CloudOffset.X, weather.CloudOffset.Y, settings.Clouds ? 1 : 0) : Vector4.Zero;
         public bool ShadowsReady => shadowsReady;
         public bool Active => settings.Enhanced && initialized || ShadowPass;
         private Matrix4 lightMatrix;
@@ -160,6 +161,7 @@ namespace ForesTycoon.OpenGl
                 GL.Uniform1(GlProgram.Uniform(shader, "flash"), settings.Weather ? weather.Flash : 0);
                 GL.Uniform1(GlProgram.Uniform(shader, "storm"), settings.Weather ? weather.Storm : 0);
                 GL.Uniform1(GlProgram.Uniform(shader, "time"), (float)(weather.Time % 4096));
+                GL.Uniform4(GlProgram.Uniform(shader, "weather_motion"), WeatherMotion);
                 GL.Uniform1(GlProgram.Uniform(shader, "materials"), 0);
                 GL.Uniform1(GlProgram.Uniform(shader, "environment_map"), 5);
                 GL.Uniform1(GlProgram.Uniform(shader, "ground_map"), 6);
@@ -311,7 +313,7 @@ float shadow(vec3 n) {
         + left.x * right.y * texture(shadow_map, vec3(a.x, b.y, z))
         + right.x * right.y * texture(shadow_map, vec3(b, z))) / 9.0;
 }
-" + OpenGlBarkShader.Noise + OpenGlBarkShader.Pattern + @"
+" + OpenGlBarkShader.Noise + OpenGlWeatherShading.Functions + OpenGlBarkShader.Pattern + @"
 vec3 foliagePattern(int code, vec3 c, vec3 w, vec3 n){
     // Species-specific, mipmapped leaf/needle clusters. Triplanar sampling follows the
     // whole rounded crown without UV seams; geometry keeps its original silhouette.
@@ -322,8 +324,15 @@ vec3 foliagePattern(int code, vec3 c, vec3 w, vec3 n){
     vec3 p = w * scale;
     float leaves = dot(weights, vec3(texture(materials, vec3(p.yz, layer)).r,
         texture(materials, vec3(p.xz, layer)).r, texture(materials, vec3(p.xy, layer)).r));
+    // A second, coarser and rotated sampling breaks the visible repeat of the cluster cells.
+    vec3 q = vec3(p.x*0.8 - p.y*0.6, p.x*0.6 + p.y*0.8, p.z) * 0.43 + 0.37;
+    float coarse = dot(weights, vec3(texture(materials, vec3(q.yz, layer)).r,
+        texture(materials, vec3(q.xz, layer)).r, texture(materials, vec3(q.xy, layer)).r));
+    leaves = mix(leaves, coarse, 0.4);
+    // Broad light and shade masses, like sunlit and shaded leaf clumps of a real crown.
+    float clumps = 0.93 + 0.14 * surfaceNoise2(w.xy * 0.55 + w.z * 0.35);
     float under = 0.82 + 0.20*smoothstep(-0.5, 0.7, n.z);
-    return c * under * mix(0.86, 1.14, clamp((leaves - 0.53) / 0.30, 0.0, 1.0));
+    return c * under * clumps * mix(0.9, 1.1, clamp((leaves - 0.53) / 0.30, 0.0, 1.0));
 }
 // The ground's detail from the per-tile ground map: each tile blends its ground and steep patterns, and the four tiles
 // around the point blend bilinearly, so patterns fade across tile edges like the vertex colours do. The map holds the
@@ -337,10 +346,6 @@ float groundDetail(vec2 uv){
     ivec2 i = ivec2(floor(t)); vec2 f = fract(t);
     return mix(mix(groundTile(i, uv), groundTile(i + ivec2(1, 0), uv), f.x),
                mix(groundTile(i + ivec2(0, 1), uv), groundTile(i + ivec2(1, 1), uv), f.x), f.y);
-}
-float cloudDensity(vec2 p){
-    p=p/42.0-vec2(time*0.012,time*0.004);
-    return smoothstep(0.28,0.72,surfaceNoise2(p)*0.65+surfaceNoise2(p*2.03)*0.25+surfaceNoise2(p*4.1)*0.1);
 }
 void main() {
 #ifndef SURFACE_KIND
@@ -366,7 +371,7 @@ void main() {
     float detail = 1;
     float materialPatch = texture(materials, vec3(world.xy/24.0,1)).r;
     if(textured != 0) {
-        float layer = kind == 3 ? 5 : (kind == 11 ? 2 : (kind == 5 ? 3 : (kind == 8 || kind == 2 || kind == 12 || kind == 13 ? 1 : 0)));
+        float layer = kind == 3 ? 5 : (kind == 11 ? 25 : (kind == 5 ? 3 : (kind == 8 || kind == 2 || kind == 12 || kind == 13 ? 1 : 0)));
         vec2 uv = kind == 5 || kind == 2 ? vec2(world.x+world.y,world.z)/4.0 : world.xy/5.0;
         detail = texture(materials,vec3(uv,layer)).r / 0.84;
         if(kind == 1 && ground_active != 0) detail = groundDetail(uv) / 0.84;
@@ -375,6 +380,12 @@ void main() {
         if(kind == 4 || kind == 9) detail = 1;
         if(kind == 10) detail = 0.88 + 0.16*surfaceNoise2(vec2(world.x+world.y,world.z)*12);
         if(kind == 2) detail *= 0.92 + 0.08*sin(world.z*1.8 + materialPatch*2);
+        // Gravel pebbles read at road scale: a finer repeat than the generic ground patterns.
+        if(kind == 11) detail = mix(detail, texture(materials,vec3(world.xy/2.2,25)).r / 0.84, 0.6);
+        // Skid-trail ruts: churned, streaky mud with darker water-holding pockets.
+        if(kind == 12) detail *= 0.80 + 0.26*surfaceNoise2(world.xy*5.0) - 0.12*smoothstep(0.62,0.85,surfaceNoise2(world.xy*1.3));
+        // Asphalt ages unevenly: lighter oxidised patches and darker repair seals.
+        if(kind == 3) detail *= 0.93 + 0.1*smoothstep(0.3,0.8,surfaceNoise2(world.xy*0.35)) - 0.08*step(0.78,surfaceNoise2(world.xy*0.9+7.0));
         if(crown_species > 0) {
             detail = 1;
             base = foliagePattern(crown_species, base, world, n);
@@ -393,6 +404,15 @@ void main() {
     vec4 local_environment=environment_active!=0?texture(environment_map,(world.xy-environment_bounds.xy)/environment_bounds.zw):vec4(0);
     float wetness=environment_active!=0?local_environment.r:climate.y;
     if(environment_active!=0&&kind==6)base=mix(base,base*vec3(1.22,0.83,0.52),local_environment.b*0.65);
+    // Drought browns the sward the way an NDVI anomaly reads: green turns to straw in patches, exposed ground first,
+    // while moist soil (green channel) holds its colour longer.
+    if(environment_active!=0&&(kind==1||kind==8)){
+        float green=clamp((base.g-max(base.r,base.b))*9.0,0.0,1.0);
+        float patchy=0.7+0.6*surfaceNoise2(world.xy*0.09);
+        float dry=smoothstep(0.12,0.75,local_environment.b*patchy)*(1.0-0.5*local_environment.g);
+        float luma=dot(base,vec3(0.2126,0.7152,0.0722));
+        base=mix(base,vec3(1.45,1.12,0.55)*luma,green*dry*0.8);
+    }
     if(kind != 2 && kind != 7) base *= 1 - wetness * (kind == 6 ? 0.08 : (kind == 12 ? 0.42 : kind == 11 ? 0.32 : 0.24));
     bool roadMaterial = kind == 3 || kind == 11 || kind == 12;
     float puddle = roadMaterial ? wetness * smoothstep(0.54,0.76,surfaceNoise2(world.xy*0.65)) * smoothstep(0.75,0.98,n.z) : 0;
@@ -424,10 +444,10 @@ void main() {
         vec3 sunlight = mix(vec3(0.62,0.55,0.43),vec3(0.13,0.14,0.15),climate.x);
         // Beer-Lambert transmittance of a moving, layered coverage field.
         if (direct > 0) {
-            float transmission = clouds != 0 && climate.x > 0 ? exp(-cloudDensity(world.xy + sun.xy*18)*climate.x*(1.2+storm)) : 1;
+            float transmission = weatherCloudTransmission(world, sun, climate.x, storm);
             direct *= shadow(n) * transmission;
         }
-        base *= ambient * sky_tint * (1-storm*0.16) + sunlight * sun_tint * direct;
+        base *= ambient * sky_tint * weatherStormAmbient(storm) + sunlight * sun_tint * direct;
         base += vec3(0.65,0.75,1) * flash * (0.35+max(n.z,0)*0.65);
     }
     if(lit != 0 && (kind == 4 || kind == 9 || kind == 10)) {
@@ -467,6 +487,9 @@ void main() {
         base += puddle * climate.w * ripple * vec3(0.012,0.019,0.023);
     }
     base = mix(base,base*vec3(0.91,0.97,1.07),climate.x*0.35);
+    // Blowing snow veils the table in a cold whiteout. Gust bands race downwind with the cloud field, so the
+    // visibility visibly pulses; the ground and low objects stay faintly legible even at full blizzard.
+    if(kind != 2) base = weatherBlizzardVeil(base, world, climate.x);
     output_color = vec4(pow(max(base,vec3(0)),vec3(1.0/2.2)),species_code > 0 || crown_species > 0 ? 1.0 : tint.a);
 }";
             const string version = "#version 330 core\n";

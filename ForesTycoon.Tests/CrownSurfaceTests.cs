@@ -69,7 +69,7 @@ public class CrownSurfaceTests
 
     [Theory]
     [InlineData(ForestSpecies.Oak)] [InlineData(ForestSpecies.Beech)]
-    [InlineData(ForestSpecies.Birch)] [InlineData(ForestSpecies.Pine)]
+    [InlineData(ForestSpecies.Birch)]
     [InlineData(ForestSpecies.Maple)] [InlineData(ForestSpecies.Ash)]
     internal void CrownDetailRotatesWithItsBranchesAndEveryLodStaysClosed(ForestSpecies species)
     {

@@ -11,11 +11,12 @@ namespace ForesTycoon
         {
             internal readonly VertexBuffer Land = new VertexBuffer(PrimitiveTopology.Triangles);
             internal readonly VertexBuffer Grid = new VertexBuffer(PrimitiveTopology.Lines);
+            internal readonly VertexBuffer Rocks = new VertexBuffer(PrimitiveTopology.Triangles);
             internal ulong Version;
             internal long LastUsed;
-            internal long GpuBytes => Land.GpuPayloadBytes + Grid.GpuPayloadBytes;
-            internal long CpuBytes => Land.CpuPayloadBytes + Grid.CpuPayloadBytes;
-            public void Dispose() { Land.Dispose(); Grid.Dispose(); }
+            internal long GpuBytes => Land.GpuPayloadBytes + Grid.GpuPayloadBytes + Rocks.GpuPayloadBytes;
+            internal long CpuBytes => Land.CpuPayloadBytes + Grid.CpuPayloadBytes + Rocks.CpuPayloadBytes;
+            public void Dispose() { Land.Dispose(); Grid.Dispose(); Rocks.Dispose(); }
         }
         private readonly Dictionary<TerrainChunk, StaticTerrainGeometry> staticTerrain = new();
         private readonly List<Vertex> staticTerrainScratch = new();
@@ -79,6 +80,9 @@ namespace ForesTycoon
                         }
                     }
                     geometry.Land.SetData(staticTerrainScratch.ToArray(), retainCpuCopy: false);
+                    staticTerrainScratch.Clear();
+                    AppendChunkRocks(chunk, staticTerrainScratch);
+                    geometry.Rocks.SetData(staticTerrainScratch.ToArray(), retainCpuCopy: false);
                     geometry.Grid.SetData(DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Lines, () => {
                         foreach (int id in chunk.TileIds)
                             if (!roads.Has(id) && !ShouldDrawStandingWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) DrawTileGrid(tiles[id], GridLineColor);
@@ -89,7 +93,17 @@ namespace ForesTycoon
                 geometry.LastUsed = ++staticUseSequence;
                 if (draw) geometry.Land.DrawArray();
             }
-            if (draw) TrimStaticCache();
+            if (draw)
+            {
+                // Stones are bare rock, not ground: no grass pattern or seasonal tint, but the same light, shadow and snow.
+                var visuals = RenderDevice.Visuals;
+                var kind = visuals?.Kind ?? SurfaceKind.Plain;
+                if (visuals != null) visuals.Kind = SurfaceKind.Plain;
+                foreach (TerrainChunk chunk in chunks ?? visibleChunks)
+                    if (staticTerrain.TryGetValue(chunk, out var geometry) && geometry.Rocks.VertexCount > 0) geometry.Rocks.DrawArray();
+                if (visuals != null) visuals.Kind = kind;
+                TrimStaticCache();
+            }
         }
 
         private void TrimStaticCache()
@@ -123,19 +137,22 @@ namespace ForesTycoon
             }
         }
         // Dark moss line at partial opacity: it reads on both flat colour and textured grass.
-        private static readonly Color GridLineColor = Color.FromArgb(115, 34, 52, 18);
+        private static readonly Color GridLineColor = Color.FromArgb(118, 32, 48, 16);
 
         /// <summary>
-        /// Screen-space ribbons keep a 1.6-pixel core at every zoom and camera angle.
-        /// The shader supplies a soft coverage fringe and a small depth bias.
+        /// Screen-space ribbons of one fixed pixel width at every zoom and camera angle.
+        /// The shader supplies a soft coverage fringe and a depth bias.
         /// </summary>
         private void DrawCachedGrid(bool winter, bool inspect)
         {
             using var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false);
             // Recolour cached endpoints without rebuilding terrain on a season boundary.
-            var tint = winter ? new Vector4(.27f, .30f, .33f, .45f) : new Vector4(.13f, .20f, .07f, .45f);
+            var tint = winter ? new Vector4(.27f, .30f, .33f, .45f) : new Vector4(.13f, .19f, .06f, .46f);
             if (inspect) tint.W = .14f;
-            RenderDevice.UseScreenLineShader(inspect ? DioramaScale.InspectionGridPixels : DioramaScale.TerrainGridPixels, winter || inspect ? tint : default);
+            // The grid lies on the terrain it was traced from; a stronger lift than other strokes keeps it on the surface over
+            // the game camera's deep depth range, while anything drawn later (roads, trees, machines) still covers it.
+            float width = inspect ? DioramaScale.InspectionGridPixels : DioramaScale.TerrainGridPixels;
+            RenderDevice.UseScreenLineShader(width, winter || inspect ? tint : default, 0.0004f);
             foreach (TerrainChunk chunk in visibleChunks) staticTerrain[chunk].Grid.DrawArray(useGeometryShader: false);
         }
         internal bool CachedGridHasAllTileBoundaries()

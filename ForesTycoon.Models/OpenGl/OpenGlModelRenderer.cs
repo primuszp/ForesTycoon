@@ -70,6 +70,7 @@ namespace ForesTycoon.Models.OpenGl
                 GL.Uniform1(GlProgram.Uniform(shader,"shadow_map"),1);
                 GL.Uniform1(GlProgram.Uniform(shader,"albedo"),4);
                 GL.Uniform4(GlProgram.Uniform(shader,"climate"),scene.Climate);
+                GL.Uniform4(GlProgram.Uniform(shader,"weather_motion"),scene.WeatherMotion);
                 sceneUniforms = scene;
             }
             GL.BindBufferBase(BufferRangeTarget.UniformBuffer,2,boneBuffer);

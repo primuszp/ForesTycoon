@@ -1,4 +1,5 @@
-﻿using System;
+﻿using System.Linq;
+using System;
 using System.IO;
 using OpenTK.Graphics.OpenGL;
 using OpenTK.Mathematics;
@@ -46,6 +47,12 @@ namespace ForesTycoon
                 string output = Path.GetFullPath("artifacts/road-network"); Directory.CreateDirectory(output);
                 double time = 0;
                 byte[] dry = Frame("dry");
+                // Wear stages: every road tile steps from new to failed along its network, for every paving.
+                var roadTiles = map.Tiles.Select(t => t.Id).Where(map.IsRoadTile).ToArray();
+                for (int i = 0; i < roadTiles.Length; i++) map.SetRoadCondition(roadTiles[i], 1 - (i % 6) / 5f);
+                byte[] worn = Frame("worn");
+                Require(!dry.AsSpan().SequenceEqual(worn), "Road wear is not visible.");
+                foreach (int id in roadTiles) map.SetRoadCondition(id, 1);
                 graphics.Preset = WeatherPreset.Rain;
                 for (int i = 0; i < 30; i++) { time++; Frame(); }
                 byte[] rain = Frame("rain");

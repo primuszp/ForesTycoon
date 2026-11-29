@@ -107,7 +107,7 @@ namespace ForesTycoon.TreeModels
             CrownBase = Height * (1 - CrownFraction);
             if (spec.Species == ForestSpecies.Pine && spec.Phase >= TreeLifePhase.Mature)
             {
-                pineCrownLift = spec.Phase switch { TreeLifePhase.Mature => .18f, TreeLifePhase.Old => .58f,
+                pineCrownLift = spec.Phase switch { TreeLifePhase.Mature => .18f, TreeLifePhase.Old => .3f,
                     TreeLifePhase.Senescent => .79f, _ => 0 };
                 float angle = spec.Yaw + MathF.Tau * ForestTreeVariation.Unit(spec.Seed, 18291);
                 pineCrownOffset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (CrownRadius * .72f * pineCrownLift);

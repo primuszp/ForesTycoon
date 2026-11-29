@@ -639,41 +639,105 @@ namespace ForesTycoon
             }
         }
 
-        internal static void DrawWorks(Vector3 position, float tile, bool supplied)
+        // Shared, muted diorama palette for the industrial buildings and their construction sites.
+        private static readonly Color Apron = Color.FromArgb(150, 141, 120), Concrete = Color.FromArgb(176, 170, 156),
+            Plaster = Color.FromArgb(212, 200, 168), Brick = Color.FromArgb(150, 92, 72), Slate = Color.FromArgb(78, 88, 86),
+            Lumber = Color.FromArgb(166, 120, 76), Steel = Color.FromArgb(132, 138, 136), SafetyOrange = Color.FromArgb(222, 132, 52);
+
+        /// <summary>
+        /// A construction site on the 2x2 plot: fenced apron and foundation; without materials an empty, marked delivery bay;
+        /// once supplied the walls rise inside scaffolding with <paramref name="progress"/> (0-1) and the roof trusses close last.
+        /// </summary>
+        internal static void DrawWorks(Vector3 position, float tile, bool supplied, float progress = 0)
         {
             var frame = Matrix4.CreateScale(tile) * Matrix4.CreateTranslation(position);
-            var lumber = Color.FromArgb(161, 113, 68);
+            progress = supplied ? Math.Clamp(progress, 0, 1) : 0;
+            const float Wall = .48f;
+            Vector3 lo = new(-.8f, -.42f, .045f), hi = new(.68f, .58f, .045f);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
-                Box(frame, new(-.88f, -.82f, .01f), new(.88f, .82f, .045f), Color.FromArgb(159, 143, 115));
-                for (int side = -1; side <= 1; side += 2) {
-                    float y = .72f * side;
-                    for (int i = 0; i < 3; i++) {
-                        float x = -.78f + .75f * i;
-                        Box(frame, new(x, y, .04f), new(x + .05f, y + .05f, supplied ? .54f : .20f), lumber);
+                Box(frame, new(-.9f, -.86f, .01f), new(.9f, .86f, .045f), Apron);
+                Box(frame, new(lo.X - .03f, lo.Y - .03f, .045f), new(hi.X + .03f, hi.Y + .03f, .07f), Concrete);
+                // Site fence: posts with an orange rail, open toward the access side (-Y).
+                for (float x = -.86f; x <= .87f; x += .215f) {
+                    Box(frame, new(x, .82f, .04f), new(x + .02f, .84f, .16f), Lumber);
+                    if (x < -.4f || x > .3f) Box(frame, new(x, -.84f, .04f), new(x + .02f, -.82f, .16f), Lumber);
+                }
+                for (float y = -.84f; y <= .83f; y += .21f)
+                    foreach (float x in new[] { -.88f, .86f }) Box(frame, new(x, y, .04f), new(x + .02f, y + .02f, .16f), Lumber);
+                Box(frame, new(-.88f, .82f, .12f), new(.88f, .835f, .135f), SafetyOrange);
+                foreach (float x in new[] { -.88f, .86f }) Box(frame, new(x, -.84f, .12f), new(x + .015f, .84f, .135f), SafetyOrange);
+                if (!supplied) {
+                    Box(frame, new(-.3f, -.78f, .045f), new(.2f, -.52f, .05f), Color.FromArgb(196, 182, 140));
+                    foreach (float x in new[] { -.3f, .18f }) foreach (float y in new[] { -.78f, -.54f })
+                        Box(frame, new(x, y, .05f), new(x + .02f, y + .02f, .14f), SafetyOrange);
+                    return;
+                }
+                // Remaining material: a lumber stack and a brick pallet that shrink as the walls rise.
+                float left = 1 - progress;
+                if (left > .02f) {
+                    Box(frame, new(-.82f, -.8f, .045f), new(-.42f, -.58f, .045f + .14f * left), Lumber);
+                    Box(frame, new(.32f, -.8f, .045f), new(.5f, -.62f, .07f), Color.FromArgb(120, 100, 76));
+                    Box(frame, new(.33f, -.79f, .07f), new(.49f, -.63f, .07f + .1f * left), Brick);
+                }
+                float h = .07f + Wall * Math.Min(1, progress / .8f);
+                Box(frame, new(lo.X, lo.Y, .07f), new(hi.X, lo.Y + .04f, h), Plaster);
+                Box(frame, new(lo.X, hi.Y - .04f, .07f), new(hi.X, hi.Y, h), Plaster);
+                Box(frame, new(lo.X, lo.Y, .07f), new(lo.X + .04f, hi.Y, h), Plaster);
+                Box(frame, new(hi.X - .04f, lo.Y, .07f), new(hi.X, hi.Y, h), Plaster);
+                // Scaffolding one lift above the wall crown.
+                float sh = Math.Min(.62f, h + .08f);
+                for (float x = lo.X - .06f; x <= hi.X + .07f; x += .245f)
+                    foreach (float y in new[] { lo.Y - .07f, hi.Y + .05f }) Box(frame, new(x, y, .07f), new(x + .015f, y + .015f, sh), Steel);
+                for (float z = .2f; z < sh; z += .16f)
+                    foreach (float y in new[] { lo.Y - .07f, hi.Y + .05f }) {
+                        Box(frame, new(lo.X - .06f, y, z), new(hi.X + .08f, y + .015f, z + .012f), Steel);
+                        Box(frame, new(lo.X - .06f, y - .04f, z), new(hi.X + .08f, y + .055f, z + .008f), Lumber);
                     }
-                    Box(frame, new(-.78f, y, .14f), new(.77f, y + .04f, .18f), Color.FromArgb(208, 168, 95));
-                    if (supplied) Box(frame, new(-.78f, y, .48f), new(.77f, y + .06f, .54f), lumber);
+                // Roof trusses over the last fifth of the work.
+                if (progress > .8f) {
+                    float roof = (progress - .8f) / .2f;
+                    for (float x = lo.X; x <= lo.X + (hi.X - lo.X) * roof; x += .185f)
+                        Gable(frame, new(x, lo.Y - .03f, h), new(x + .025f, hi.Y + .03f, h + .2f), Lumber);
                 }
             });
         }
 
+        /// <summary>Paper mill (plaster halls, pulp silos) or biomass power plant (brick boiler house, stack, chip heap).</summary>
         internal static void DrawIndustrialBuilding(Sawmill plant, float tile)
         {
             bool power = plant.Kind == ForestIndustry.PowerPlant;
             var frame = Matrix4.CreateScale(tile) * Matrix4.CreateTranslation(plant.Position);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
-                Box(frame, new(-.91f, -.88f, 0), new(.91f, .88f, .03f), Color.FromArgb(155, 144, 122));
-                Box(frame, new(-.8f, -.42f, .03f), new(.68f, .58f, .48f),
-                    power ? Color.FromArgb(154, 94, 71) : Color.FromArgb(207, 195, 159));
-                Box(frame, new(-.84f, -.46f, .48f), new(.72f, .62f, .55f), Color.FromArgb(80, 94, 89));
+                Box(frame, new(-.91f, -.88f, 0), new(.91f, .88f, .03f), Apron);
                 if (power) {
-                    Box(frame, new(.31f, .19f, .55f), new(.50f, .38f, 1.4f), Color.FromArgb(165, 90, 69));
-                    Box(frame, new(.31f, .19f, 1.12f), new(.50f, .38f, 1.22f), Color.FromArgb(216, 200, 172));
+                    // Boiler house with a turbine hall annex.
+                    Box(frame, new(-.78f, -.2f, .03f), new(.05f, .58f, .62f), Brick);
+                    Gable(frame, new(-.82f, -.24f, .62f), new(.09f, .62f, .78f), Slate);
+                    Box(frame, new(.05f, -.05f, .03f), new(.62f, .5f, .36f), Color.FromArgb(188, 176, 150));
+                    Gable(frame, new(.03f, -.09f, .36f), new(.66f, .54f, .46f), Slate);
+                    for (int i = 0; i < 3; i++) Box(frame, new(-.66f + .26f * i, -.205f, .3f), new(-.56f + .26f * i, -.2f, .48f), Color.FromArgb(70, 76, 80));
+                    // Tall stack with a light band and a soot cap.
+                    Cylinder(frame, new(.42f, .7f, .03f), .09f, 1.55f, Color.FromArgb(166, 104, 80), .065f);
+                    Cylinder(frame, new(.42f, .7f, 1.3f), .074f, .12f, Color.FromArgb(226, 216, 196), .07f);
+                    Cylinder(frame, new(.42f, .7f, 1.56f), .066f, .04f, Color.FromArgb(62, 60, 58), .066f);
+                    // Wood-chip heap fed by a conveyor.
+                    Cylinder(frame, new(-.4f, -.58f, .03f), .32f, .26f, Color.FromArgb(168, 128, 78), .02f, 12);
+                    Box(frame, new(-.16f, -.48f, .22f), new(.04f, -.42f, .25f), Steel);
+                    Box(frame, new(.0f, -.46f, .03f), new(.02f, -.44f, .24f), Steel);
                 } else {
-                    for (int i = 0; i < 3; i++) {
-                        float x = -.69f + .41f * i;
-                        Box(frame, new(x, -.23f, .55f), new(x + .22f, .48f, .69f), Color.FromArgb(131, 165, 160));
+                    // Paper machine hall, a lower finishing hall and the pulp silos.
+                    Box(frame, new(-.82f, -.1f, .03f), new(.38f, .6f, .46f), Plaster);
+                    Gable(frame, new(-.86f, -.14f, .46f), new(.42f, .64f, .62f), Slate);
+                    for (int i = 0; i < 4; i++) Box(frame, new(-.72f + .28f * i, -.105f, .2f), new(-.6f + .28f * i, -.1f, .36f), Color.FromArgb(96, 120, 124));
+                    Box(frame, new(-.82f, -.62f, .03f), new(-.1f, -.1f, .28f), Color.FromArgb(198, 186, 156));
+                    Gable(frame, new(-.85f, -.65f, .28f), new(-.07f, -.07f, .38f), Slate);
+                    Box(frame, new(-.6f, -.625f, .03f), new(-.36f, -.62f, .22f), Color.FromArgb(82, 84, 82));
+                    for (int i = 0; i < 2; i++) {
+                        Cylinder(frame, new(.2f + .26f * i, -.42f, .03f), .11f, .72f, Color.FromArgb(196, 198, 192), .11f);
+                        Cylinder(frame, new(.2f + .26f * i, -.42f, .75f), .11f, .06f, Color.FromArgb(150, 156, 152), .02f);
                     }
+                    Cylinder(frame, new(.62f, .52f, .03f), .06f, 1.05f, Color.FromArgb(176, 170, 160), .05f);
+                    Cylinder(frame, new(.62f, .52f, .9f), .055f, .08f, SafetyOrange, .052f);
                 }
             });
         }

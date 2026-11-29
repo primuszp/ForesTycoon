@@ -51,6 +51,9 @@ namespace ForesTycoon.Rendering
         void Initialize();
         void UseGeometryShader();
         void UseScreenLineShader(float widthPixels, Vector4 colorOverride = default);
+        /// <summary>As above, lifting the stroke toward the camera by <paramref name="depthBias"/> (NDC) so it stays on the
+        /// surface it was traced on (the terrain grid over a deep orthographic depth range).</summary>
+        void UseScreenLineShader(float widthPixels, Vector4 colorOverride, float depthBias) => UseScreenLineShader(widthPixels, colorOverride);
         IGeometryBufferBackend CreateGeometryBuffer(PrimitiveTopology topology, GeometryBufferUsage usage);
         IForestStateBuffer CreateForestStateBuffer();
         RenderStateScope CreateStateScope();

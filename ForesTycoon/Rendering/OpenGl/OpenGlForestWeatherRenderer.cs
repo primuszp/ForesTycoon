@@ -146,13 +146,14 @@ namespace ForesTycoon.OpenGl
                 {
                     float t=i/(float)steps;
                     Vector3 point=Vector3.Lerp(start,target,t);
-                    if(i<steps) point+=new Vector3((random.NextSingle()-0.5f)*3,(random.NextSingle()-0.5f)*3,0);
+                    // A stepped leader: sharp sideways kinks, wider high up and settling onto the struck crown.
+                    if(i<steps) point+=new Vector3((random.NextSingle()-0.5f)*5.5f,(random.NextSingle()-0.5f)*5.5f,0)*(1.15f-t*0.6f);
                     segments.Add((previous,point,1));
                     if(i%5==0 && i<steps-3)
                     {
                         Vector3 branch=point;
-                        for(int j=0;j<4;j++){
-                            Vector3 end=branch+new Vector3((random.NextSingle()-0.5f)*4,(random.NextSingle()-0.5f)*4,-1.4f);
+                        for(int j=0;j<6;j++){
+                            Vector3 end=branch+new Vector3((random.NextSingle()-0.5f)*5,(random.NextSingle()-0.5f)*5,-2.2f);
                             segments.Add((branch,end,0.45f)); branch=end;
                         }
                     }
@@ -167,8 +168,10 @@ namespace ForesTycoon.OpenGl
                     float power=Math.Clamp(weather.Flash/0.22f,0,1);
                     foreach(var segment in segments)
                     {
-                        Ribbon(segment.A,segment.B,right,0.24f*segment.Width,Color.FromArgb((int)(75*power),135,175,255));
-                        Ribbon(segment.A,segment.B,right,0.055f*segment.Width,Color.FromArgb((int)(255*power),235,244,255));
+                        // Wide violet-blue corona, a bright halo and a white-hot core: legible at diorama scale.
+                        Ribbon(segment.A,segment.B,right,0.7f*segment.Width,Color.FromArgb((int)(55*power),150,170,255));
+                        Ribbon(segment.A,segment.B,right,0.26f*segment.Width,Color.FromArgb((int)(150*power),190,215,255));
+                        Ribbon(segment.A,segment.B,right,0.11f*segment.Width,Color.FromArgb((int)(255*power),250,252,255));
                     }
                 });
                 submittedSegments = segments.Count;

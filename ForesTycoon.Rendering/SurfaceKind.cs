@@ -17,6 +17,8 @@ namespace ForesTycoon.Rendering
         bool ShadowsReady { get; }
         /// <summary>Cloud, storm, lightning flash and wetness, as the surface shader's climate input.</summary>
         Vector4 Atmosphere { get; }
+        /// <summary>Blizzard strength, the cloud field's drift (x, y) and whether clouds cast shadows: the shared weather shading's input.</summary>
+        Vector4 WeatherMotion => Vector4.Zero;
         /// <summary>True when the enhanced surface shader replaces the plain geometry shader.</summary>
         bool Active { get; }
         /// <summary>Binds the surface shader and its camera and model uniforms.</summary>

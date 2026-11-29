@@ -30,6 +30,8 @@ namespace ForesTycoon.TreeModels
             bool lobed = leafed && !form.Shrub && LobeCrownMesh.Applies(spec.Species, spec.Phase);
             bool open = lobed && TreeCrownParameters.Resolve(spec.Species, spec.Phase, spec.Dead)?.Gaps > 0;
             int budget = Budget(lod, !leafed, lobed);
+            // An adult Scots pine's long, clear bole is its silhouette: keep it at every distance under the whorled crown.
+            if (leafed && pineHeight > 0 && spec.Phase >= TreeLifePhase.Mature) budget = Math.Max(budget, lod == ForestLod.Far ? 60 : budget);
             if (open) budget = lod == ForestLod.Near ? 1000 : lod == ForestLod.Medium ? 320 : 100;
             if (open && spec.Species == ForestSpecies.Pine && spec.Phase == TreeLifePhase.Old)
                 budget = lod == ForestLod.Near ? 910 : lod == ForestLod.Medium ? 230 : 100;

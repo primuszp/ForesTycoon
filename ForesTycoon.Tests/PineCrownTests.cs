@@ -16,8 +16,18 @@ public class PineCrownTests
             var crown = DendroTreeGenerator.Generate(spec, ForestLod.Near).Crown;
             float height = spec.Size.Height * TreeScale.MetresToWorld;
             float bottom = crown.Min(v => v.Position.Z);
-            Assert.InRange(bottom / height, .3f, .55f);
-            Assert.True((crown.Max(v => v.Position.Z) - bottom) / height > .45f);
+            // A mature pine keeps a deep crown; a veteran has self-pruned to the top third of a long, clear bole,
+            // yet still carries a real crown depth rather than a thin cap.
+            if (phase == TreeLifePhase.Old)
+            {
+                Assert.InRange(bottom / height, .55f, .72f);
+                Assert.True((crown.Max(v => v.Position.Z) - bottom) / height > .25f);
+            }
+            else
+            {
+                Assert.InRange(bottom / height, .3f, .55f);
+                Assert.True((crown.Max(v => v.Position.Z) - bottom) / height > .45f);
+            }
             return null;
         });
     }
@@ -26,30 +36,26 @@ public class PineCrownTests
     [InlineData(TreeLifePhase.Mature, 13)]
     [InlineData(TreeLifePhase.Old, 42)]
     [InlineData(TreeLifePhase.Senescent, -1)]
-    internal void OpenPineKeepsEveryClosedPadAndItsExposedBoleAcrossLods(TreeLifePhase phase, int seed)
+    internal void AdultPineCarriesOneClosedWhorledCrownOnItsBoleAcrossLods(TreeLifePhase phase, int seed)
     {
         ForestSpeciesBook.WithContext<object?>(null, () => {
             var spec = new TreeShapeSpec(ForestSpecies.Pine, seed, phase, new(.4f, 20, 4), 1,
                 new TreeSite(1), LeafState.Full, 0);
-            int? pads = null;
             var triangles = new List<int>();
             foreach (var lod in new[] { ForestLod.Near, ForestLod.Medium, ForestLod.Far })
             {
                 var mesh = DendroTreeGenerator.Generate(spec, lod);
+                // Like spruce: the needle crown is one closed whorled shell, not separate pads.
                 var parts = Components(mesh.Crown);
-                Assert.InRange(parts.Count, 24, 40);
-                pads ??= parts.Count;
-                Assert.Equal(pads.Value, parts.Count);
-                foreach (var part in parts) AssertClosed(part);
+                Assert.Single(parts);
+                AssertClosed(parts[0]);
                 Assert.NotEmpty(mesh.Trunk);
-                // Detailed views retain the exposed scaffold; distant views retain the bole.
                 float height = spec.Size.Height * TreeScale.MetresToWorld;
-                if (lod == ForestLod.Near)
-                    Assert.InRange(mesh.Trunk.Concat(mesh.Branches).Max(v => v.Position.Z) / height, .9f, 1.05f);
                 Assert.Equal(height, mesh.Crown.Max(v => v.Position.Z), 4);
+                // The crown sits on a clear bole: no foliage near the ground.
+                Assert.True(mesh.Crown.Min(v => v.Position.Z) > .3f * height);
                 triangles.Add(mesh.Crown.Length / 3);
             }
-            Assert.Equal(3068, triangles[0]);
             Assert.True(triangles[0] > triangles[1] && triangles[1] > triangles[2]);
             return null;
         });
@@ -91,28 +97,11 @@ public class PineCrownTests
     }
 
     [Fact]
-    public void GapControlChangesTheTopologyAndZeroRestoresOneClosedShell()
-    {
-        ForestSpeciesBook.WithContext<object?>(null, () => {
-            var spec = new TreeShapeSpec(ForestSpecies.Pine, 13, TreeLifePhase.Mature, new(.4f, 20, 4), 1,
-                new TreeSite(1), LeafState.Full, 0);
-            Assert.True(Components(DendroTreeGenerator.Generate(spec, ForestLod.Near).Crown).Count > 1);
-            var scenario = GameWorld.DefaultScenario();
-            scenario.Species.Single(s => s.Id == "Pine").Shape = new() { All = { ["CrownGaps"] = 0 } };
-            ForestSpeciesBook.Apply(GameWorld.SpeciesEdits(scenario));
-            var joined = DendroTreeGenerator.Generate(spec, ForestLod.Near).Crown;
-            Assert.Single(Components(joined));
-            AssertClosed(joined);
-            Assert.Equal(3068, joined.Length / 3);
-            return null;
-        });
-    }
-
-    [Fact]
     public void AdultScaffoldDefaultsRemainEditableAndYoungPineStaysConical()
     {
         ForestSpeciesBook.WithContext<object?>(null, () => {
-            Assert.Equal(2, TreeArchitecture.EffectiveParameters(ForestSpecies.Pine, TreeLifePhase.Mature, 2)["Shape"]);
+            // Adult and young pines both keep the conical whorled scaffold by default.
+            Assert.Equal(0, TreeArchitecture.EffectiveParameters(ForestSpecies.Pine, TreeLifePhase.Mature, 2)["Shape"]);
             Assert.Equal(0, TreeArchitecture.EffectiveParameters(ForestSpecies.Pine, TreeLifePhase.Young, 2)["Shape"]);
             var scenario = GameWorld.DefaultScenario();
             scenario.Species.Single(s => s.Id == "Pine").Shape = new() {

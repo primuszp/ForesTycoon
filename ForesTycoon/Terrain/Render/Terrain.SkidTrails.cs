@@ -52,6 +52,12 @@ namespace ForesTycoon
         private void DrawRuts(Tile tile, RoadEdge edges, Color colour, float widthFraction)
         {
             TrailCorners(tile, out Vector3 W, out Vector3 S, out Vector3 E, out Vector3 N);
+            DrawRuts(edges, colour, widthFraction, SkidTrailTrackWidthWorld, W, S, E, N);
+        }
+
+        /// <summary>Wheel ruts over any surface quad: skid trails on the ground, worn unbound roads on their footprint.</summary>
+        private void DrawRuts(RoadEdge edges, Color colour, float widthFraction, float trackWidthWorld, Vector3 W, Vector3 S, Vector3 E, Vector3 N)
+        {
             if (edges == RoadEdge.None) edges = RoadEdge.WS | RoadEdge.EN;
             DynamicPrimitiveBatch.Color4(colour);
             void Arm(float eu, float ev, bool through = false)
@@ -59,7 +65,7 @@ namespace ForesTycoon
                 // (eu, ev) is the edge midpoint in tile (u, v) coordinates; ruts run parallel to centre → edge.
                 float du = eu - 0.5f, dv = ev - 0.5f;
                 float pu = -dv * 2, pv = du * 2;      // unit perpendicular in tile coordinates
-                float gauge = RutGaugeFraction(SkidTrailTrackWidthWorld, pu != 0 ? DistXY(W, S) : DistXY(W, N));
+                float gauge = RutGaugeFraction(trackWidthWorld, pu != 0 ? DistXY(W, S) : DistXY(W, N));
                 foreach (float side in new[] { -gauge, gauge })
                 {
                     float w = widthFraction * 0.5f;
@@ -77,7 +83,7 @@ namespace ForesTycoon
                 float cu = startDeg < 90f ? 0f : startDeg < 270f ? 1f : 0f;
                 float cv = startDeg < 180f ? 0f : 1f;
                 float w = widthFraction * 0.5f;
-                float gauge = RutGaugeFraction(SkidTrailTrackWidthWorld, Math.Min(DistXY(W, S), DistXY(W, N)));
+                float gauge = RutGaugeFraction(trackWidthWorld, Math.Min(DistXY(W, S), DistXY(W, N)));
                 const int Segments = 8;
                 foreach (float side in new[] { -gauge, gauge })
                 {
