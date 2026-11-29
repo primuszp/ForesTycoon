@@ -12,7 +12,7 @@ internal static class OakTrailChoice
     private static readonly int[] Direct = [135, 134, 133, 132, 131];
     private static readonly int[] Detour = [135, 119, 118, 117, 116, 115, 131];
     private enum Access { Both, DirectOnly, DetourOnly }
-    private sealed record Trip(string Route, double Seconds, double Litres, float Volume);
+    private sealed record Trip(string Route, double Seconds, double Litres, float Volume, ForwarderRouteDecision Decision);
     private const double Step = 1d / 60;
 
     internal static void Run(string input, string output)
@@ -91,6 +91,7 @@ internal static class OakTrailChoice
             bool loading = false;
             int departureTick = 0;
             Trip alternate = null;
+            ForwarderRouteDecision previousDecision = null;
             for (int tick = 0; landing.Volume < loads * volume - .001; tick++) {
                 if (tick > 180000) throw new InvalidDataException($"Rain trial stalled: {logistics.Status}.");
                 if (tick % 18000 == 0) {
@@ -101,6 +102,7 @@ internal static class OakTrailChoice
                     beforeLoading.Position = 0;
                     beforeLoading.SetLength(0);
                     world.Save(beforeLoading);
+                    previousDecision = vehicle.LastLoadedRoute;
                     departureTick = tick;
                 }
                 loading = vehicle.State == ForestMachineState.Loading;
@@ -111,7 +113,7 @@ internal static class OakTrailChoice
                     if (route == "direct") usedShort = true;
                     else if (usedShort) {
                         switched = true;
-                        alternate = ReplayDirect(beforeLoading, departureTick);
+                        alternate = ReplayDirect(beforeLoading, departureTick, previousDecision);
                     }
                 }
                 double fuel = vehicle.FuelUsed;
@@ -136,13 +138,15 @@ internal static class OakTrailChoice
             return trips;
         }
 
-        Trip ReplayDirect(MemoryStream snapshot, int startTick)
+        Trip ReplayDirect(MemoryStream snapshot, int startTick, ForwarderRouteDecision previousDecision)
         {
             using var replay = WorldLoader.CreateStart(Path.GetFullPath(Path.Combine(input, "plot.project.json")), enableRendering: false);
             snapshot.Position = 0;
             replay.Load(snapshot);
             replay.Map.RemoveSkidTrail(117);
             var vehicle = replay.Logistics.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder);
+            if (previousDecision == null || previousDecision != vehicle.LastLoadedRoute)
+                throw new InvalidDataException("Loaded route decision was lost across save and reload.");
             double seconds = 0, litres = 0;
             for (int tick = startTick; tick < startTick + 18000; tick++) {
                 // A renewal on startTick is already recorded in the loading snapshot.
@@ -157,7 +161,7 @@ internal static class OakTrailChoice
                 if (driving) {
                     seconds += 1d / 30;
                     litres += vehicle.FuelUsed - fuel;
-                    if (vehicle.State == ForestMachineState.Unloading) return new("direct", seconds, litres, vehicle.Cargo);
+                    if (vehicle.State == ForestMachineState.Unloading) return new("direct", seconds, litres, vehicle.Cargo, vehicle.LastLoadedRoute);
                 }
             }
             throw new InvalidDataException("Direct replay stalled.");
@@ -199,7 +203,15 @@ internal static class OakTrailChoice
             }
             if (route == null || access == Access.DirectOnly && route != "direct" || access == Access.DetourOnly && route != "detour")
                 throw new InvalidDataException("Unexpected loaded route.");
-            return new(route, seconds, litres, landing.Volume);
+            var decision = vehicle.LastLoadedRoute;
+            bool compared = access == Access.Both && route == "detour";
+            if (decision == null || decision.From != Direct[0] || decision.To != Direct[^1] ||
+                decision.Via != (route == "direct" ? Direct[1] : Detour[1]) || decision.Selected.Seconds is not > 0 ||
+                decision.Selected.Segments != (route == "direct" ? Direct.Length : Detour.Length) - 1 ||
+                (decision.Shorter != null) != compared || compared && (decision.Shorter.Segments != Direct.Length - 1 ||
+                decision.Shorter.Score < decision.Selected.Score))
+                throw new InvalidDataException("Displayed route decision disagrees with the loaded haul.");
+            return new(route, seconds, litres, landing.Volume, decision);
         }
     }
     private static string RouteName(int[] path) => path.SequenceEqual(Direct) ? "direct"

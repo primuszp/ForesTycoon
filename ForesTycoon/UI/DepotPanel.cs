@@ -14,6 +14,15 @@ internal static class DepotPanel
             foreach (var m in world.Logistics.Machines)
                 if (m.Home == depot) {
                     Service(m.Id, false, m.Kind == ForestMachineKind.Harvester ? "Processzor" : "Kihordó", m.Upkeep);
+                    if (m.LastLoadedRoute is { } route && ImGui.TreeNode($"Legutóbbi rakott út · #{m.Id}")) {
+                        ImGui.TextWrapped($"Indulás #{route.From}, érkezés #{route.To} · {route.Cargo:F1} m³");
+                        ImGui.TextWrapped($"Választott ág · köztes csempe #{route.Via} · {Estimate(route.Selected)}");
+                        if (route.Shorter is { } shorter) {
+                            ImGui.TextWrapped($"Rövidebb ág · {Estimate(shorter)}");
+                            ImGui.TextWrapped("A gép a kisebb összesített útválasztási költségű ágat követi.");
+                        }
+                        ImGui.TreePop();
+                    }
                     if (editOrders) Order(m.Id, false, m.Kind == ForestMachineKind.Harvester, m.Working);
                 }
             foreach (var t in world.Logistics.Trucks)
@@ -65,6 +74,12 @@ internal static class DepotPanel
                 ImGui.TreePop();
             }
             ImGui.PopID();
+        }
+
+        static string Estimate(HaulRouteEstimate route)
+        {
+            string time = route.Seconds is double seconds ? $" · becsült menetidő {seconds:F2} s" : "";
+            return $"{route.Segments} szakasz{time} · útválasztási költség {route.Score:F2} pont";
         }
 
         void Service(int id, bool truck, string name, VehicleUpkeep upkeep)

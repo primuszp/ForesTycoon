@@ -21,18 +21,24 @@ public sealed class RuleBookTests
     private static void Run(GameWorld world, double seconds) { for (int i = 0; i < seconds * 30; i++) world.Update(1d / 30); }
 
     [Fact]
-    public void TrailAgeingIsAStarterDataRuleThatMatchesTheFormerCode()
+    public void TrailAgeingUsesTheLocalWetnessOnEachRuleStep()
     {
         using var world = World();
         var rule = Assert.Single(world.RuleProjectDocument.Rules, r => r.Id == "trail.age");
         Assert.Equal("trail.age", rule.Template); Assert.Equal("trail", rule.Scope);
         int tile = MarkTrail(world)[0];
         world.Map.SetSkidTrailState(tile, 0.8f, 0);
-        Run(world, 10);
-        // Former code: wear − 0,4 × years and idle + years, per step. Idle holds exactly the years that passed.
-        double years = world.Map.GetSkidTrailIdle(tile);
+        double expectedWear = .8;
+        double years = 0;
+        for (int tick = 0; tick < 300; tick++) {
+            world.Update(1d / 30);
+            double idle = world.Map.GetSkidTrailIdle(tile);
+            double wetness = world.Environment.Trafficability(tile).Wetness;
+            expectedWear -= .4 * (1 - .92 * wetness) * (idle - years);
+            years = idle;
+        }
         Assert.InRange(years, 8 / EcologyTime.DefaultGameSecondsPerYear, 10.5 / EcologyTime.DefaultGameSecondsPerYear);
-        Assert.InRange(world.Map.GetSkidTrailWear(tile), 0.8 - 0.4 * years - 1e-5, 0.8 - 0.4 * years + 1e-5);
+        Assert.InRange(world.Map.GetSkidTrailWear(tile), expectedWear - 1e-5, expectedWear + 1e-5);
     }
 
     [Fact]

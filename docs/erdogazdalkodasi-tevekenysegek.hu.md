@@ -198,3 +198,11 @@ A mérés Release build után a repó gyökeréből ismételhető meg.
 ```sh
 dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --oak-trail-choice artifacts/oak-transport/8x6 artifacts/oak-trail-choice
 ```
+
+### Az útválasztás ellenőrzése a játékban és az editorban
+
+A **Járművek** ablakban nyisd le a kihordó telephelyét, majd a **Legutóbbi rakott út** sort. Az editorban ugyanez a panel a térképszerkesztő **Utak és épületek** rétegén érhető el. A bejegyzés rakodás után készül, és a következő rakott indulásig megmarad, mentés és visszatöltés után is. A két végpont a be- és kirakodási csempe melletti dokk. A köztes csempe eltérő ágak esetén az első olyan csempe, ahol a választott út elválik a rövidebbtől.
+
+A becsült menetidő az induláskori rakományt, géptempót és terepállapotot használja. Az útválasztási pontszám a szerkeszthető útvonal-preferenciákat is tartalmazza. Ha a gép kerül, a panel mellé teszi a legkevesebb szakaszból álló engedélyezett út becslését. A két adatot csak induláskor számítja ki a szimuláció.
+
+A fenti kontrollmérés 0,70-es nyommélységénél a 14 m³-rel induló kihordó a 135-ös dokktól a 119-es csempén át érte el a 131-es dokkot. A hat szakaszos út becslése 3,85 s és 6,00 pont, a négy szakaszosé 5,35 s és 8,33 pont volt. A külön lefuttatott menetek 3,87 és 5,37 másodpercig tartottak.
