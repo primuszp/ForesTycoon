@@ -17,6 +17,11 @@ internal static class DepotPanel
                     if (m.LastLoadedRoute is { } route && ImGui.TreeNode($"Legutóbbi rakott út · #{m.Id}")) {
                         ImGui.TextWrapped($"Indulás #{route.From}, érkezés #{route.To} · {route.Cargo:F1} m³");
                         ImGui.TextWrapped($"Választott ág · köztes csempe #{route.Via} · {Estimate(route.Selected)}");
+                        if (m.LastHaulActual is { } actual) {
+                            string phase = actual.Arrived ? "Megérkezett" :
+                                m.State == ForestMachineState.Driving && m.Goal == ForestMachineState.Unloading ? "Úton" : "Megszakítva";
+                            ImGui.TextWrapped($"{phase} · tényleges menetidő {actual.Seconds:F2} s · fogyasztás {actual.Litres:F2} l");
+                        } else ImGui.TextDisabled("Ehhez a fuvarhoz nincs mért adat.");
                         if (route.Shorter is { } shorter) {
                             ImGui.TextWrapped($"Rövidebb ág · {Estimate(shorter)}");
                             ImGui.TextWrapped("A gép a kisebb összesített útválasztási költségű ágat követi.");

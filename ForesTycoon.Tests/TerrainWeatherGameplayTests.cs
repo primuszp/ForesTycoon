@@ -8,6 +8,38 @@ public sealed class TerrainWeatherGameplayTests(ITestOutputHelper output)
 {
     private sealed record Trip(double Drive, double Cycle, double Fuel, double Grade, double Ground, double Wear);
 
+    [Fact]
+    public void LoadedTripCountersResumeAcrossSaveAndFreezeAtArrival()
+    {
+        static SimulationWorld FlatWorld() => new(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        using var world = FlatWorld();
+        world.Forest.Clear();
+        world.Map.BuildRoadTilePath(34, 210, RoadPaving.Dirt);
+        world.QueuePlaceDepot(67);
+        world.QueueStackSite(99, false);
+        world.QueueStackSite(195, false);
+        world.ExecutePendingCommands();
+        var machine = world.Logistics.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder);
+        world.Logistics.StackAt(99).Add(3, 165);
+        world.QueueSendVehicle(machine.Id, 99, 195, false);
+        world.ExecutePendingCommands();
+        for (int tick = 0; tick < 6000 && machine.LastHaulActual is not { Litres: > 0 }; tick++) world.Update(1d / 30);
+        Assert.True(machine.LastHaulActual is { Arrived: false, Seconds: > 0, Litres: > 0 });
+        using var stream = new MemoryStream(); world.Save(stream); stream.Position = 0;
+        using var restored = FlatWorld(); restored.Load(stream);
+        var copy = restored.Logistics.Machines.Single(m => m.Id == machine.Id);
+        Assert.Equal(machine.LastHaulActual, copy.LastHaulActual);
+        for (int tick = 0; tick < 2000 && machine.LastHaulActual is not { Arrived: true }; tick++) {
+            world.Update(1d / 30); restored.Update(1d / 30);
+        }
+        var finished = machine.LastHaulActual;
+        Assert.True(finished is { Arrived: true });
+        Assert.Equal(finished, copy.LastHaulActual);
+        for (int tick = 0; tick < 6000 && restored.Logistics.StackAt(195).Volume < 2.999f; tick++) restored.Update(1d / 30);
+        Assert.Equal(3, restored.Logistics.StackAt(195).Volume, 4);
+        Assert.Equal(finished, copy.LastHaulActual);
+    }
+
     private Trip Haul(bool hill, bool saturated, bool rain, bool asphalt = false, bool disable = false, bool snow = false)
     {
         using var world = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42),
@@ -39,16 +71,19 @@ public sealed class TerrainWeatherGameplayTests(ITestOutputHelper output)
         world.QueueSendVehicle(machine.Id, 99, 195, false);
         world.ExecutePendingCommands();
         Assert.True(machine.Working, fleet.Status);
-        double drive = 0, cycle = 0, peakGrade = 0;
+        double drive = 0, loadedLitres = 0, cycle = 0, peakGrade = 0;
         int[]? loadedPath = null;
         // Freeze the prescribed weather and soil state through the trip to isolate each factor.
         const double dt = 1d / 30;
         for (int i = 0; i < 30000 && landing.Volume < 2.999f; i++) {
-            if (machine.Cargo > 0 && machine.State == ForestMachineState.Driving) {
+            bool hauling = machine.Cargo > 0 && machine.State == ForestMachineState.Driving;
+            double openingFuel = machine.FuelUsed;
+            if (hauling) {
                 drive += dt;
                 loadedPath ??= machine.Path;
             }
             fleet.Update(dt);
+            if (hauling) loadedLitres += machine.FuelUsed - openingFuel;
             cycle = Math.Max(cycle, machine.LogCycleDuration);
         }
         Assert.Equal(3, landing.Volume, 4);
@@ -66,6 +101,10 @@ public sealed class TerrainWeatherGameplayTests(ITestOutputHelper output)
         Assert.Equal(3, decision.Cargo, 4);
         Assert.True(decision.Selected.Seconds > 0);
         Assert.Null(decision.Shorter);
+        var actual = Assert.IsType<LoadedHaulActual>(machine.LastHaulActual);
+        Assert.True(actual.Arrived);
+        Assert.Equal(drive / world.Tuning[Tune.VehicleTimeScale], actual.Seconds, 8);
+        Assert.Equal(loadedLitres, actual.Litres, 8);
         var trip = new Trip(drive, cycle, machine.FuelUsed, peakGrade, world.Trafficability(146), machine.Upkeep.Wear);
         output.WriteLine($"hill={hill}, wet={saturated}, rain={rain}, asphalt={asphalt}, snow={snow}, disabled={disable}: {trip}");
         return trip;

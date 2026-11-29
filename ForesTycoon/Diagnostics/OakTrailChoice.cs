@@ -12,7 +12,7 @@ internal static class OakTrailChoice
     private static readonly int[] Direct = [135, 134, 133, 132, 131];
     private static readonly int[] Detour = [135, 119, 118, 117, 116, 115, 131];
     private enum Access { Both, DirectOnly, DetourOnly }
-    private sealed record Trip(string Route, double Seconds, double Litres, float Volume, ForwarderRouteDecision Decision);
+    private sealed record Trip(string Route, double Seconds, double Litres, float Volume, ForwarderRouteDecision Decision, LoadedHaulActual Actual);
     private const double Step = 1d / 60;
 
     internal static void Run(string input, string output)
@@ -122,7 +122,7 @@ internal static class OakTrailChoice
                     seconds += 1d / 30;
                     litres += vehicle.FuelUsed - fuel;
                     if (vehicle.State == ForestMachineState.Unloading) {
-                        trips.Add(new { load = trips.Count + 1, route, depth, seconds, litres, alternate });
+                        trips.Add(new { load = trips.Count + 1, route, depth, seconds, litres, actual = Finished(vehicle), alternate });
                         if (alternate != null) {
                             if (seconds > alternate.Seconds + 1d / 30)
                                 throw new InvalidDataException($"Live detour was slower than its direct replay: {seconds} vs {alternate.Seconds}.");
@@ -161,7 +161,7 @@ internal static class OakTrailChoice
                 if (driving) {
                     seconds += 1d / 30;
                     litres += vehicle.FuelUsed - fuel;
-                    if (vehicle.State == ForestMachineState.Unloading) return new("direct", seconds, litres, vehicle.Cargo, vehicle.LastLoadedRoute);
+                    if (vehicle.State == ForestMachineState.Unloading) return new("direct", seconds, litres, vehicle.Cargo, vehicle.LastLoadedRoute, Finished(vehicle));
                 }
             }
             throw new InvalidDataException("Direct replay stalled.");
@@ -211,9 +211,21 @@ internal static class OakTrailChoice
                 (decision.Shorter != null) != compared || compared && (decision.Shorter.Segments != Direct.Length - 1 ||
                 decision.Shorter.Score < decision.Selected.Score))
                 throw new InvalidDataException("Displayed route decision disagrees with the loaded haul.");
-            return new(route, seconds, litres, landing.Volume, decision);
+            var actual = Finished(vehicle);
+            if (Math.Abs(actual.Seconds - seconds) > Step + 1e-8)
+                throw new InvalidDataException("Displayed duration differs from the independent tick count.");
+            if (rain && rut == .7 && access == Access.Both) {
+                Directory.CreateDirectory(output);
+                using var save = File.Create(Path.Combine(output, "completed-detour.world.json"));
+                world.Save(save);
+            }
+            return new(route, seconds, litres, landing.Volume, decision, actual);
         }
     }
+    private static LoadedHaulActual Finished(ForestMachine machine) =>
+        machine.LastHaulActual is { Arrived: true } actual && actual.Seconds > 0 && actual.Litres > 0
+            ? actual : throw new InvalidDataException("Missing completed loaded haul measurement.");
+
     private static string RouteName(int[] path) => path.SequenceEqual(Direct) ? "direct"
         : path.SequenceEqual(Detour) ? "detour" : throw new InvalidDataException(string.Join(",", path));
 
