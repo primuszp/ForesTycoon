@@ -100,6 +100,7 @@ namespace ForesTycoon
                 double gustPhase = context.SimulationTimeSeconds * 1.7 % Math.Tau;
                 var bend = graphics.Weather ? weather.Wind * (.05f / (2 + weather.Wind.Length)) : default;
                 owner.ForestWind = new(bend.X, bend.Y, (float)gustPhase);
+                terrain.GroundDecor = graphics.GroundDecor;
                 // Time of day and season: the light follows the calendar.
                 if (Daylight.Override is { } fixedLight)
                 {
@@ -168,6 +169,8 @@ namespace ForesTycoon
 
         /// <summary>Diagnostics: a fixed environmental weather sample (for example a blizzard) instead of the world's.</summary>
         internal EnvironmentSample? WeatherSampleOverride { get; set; }
+        /// <summary>Diagnostics: a uniform drought stress (0-1) on the ground; negative uses the environment.</summary>
+        internal float DroughtOverride { get => surfaces?.DroughtOverride ?? -1; set { if (surfaces != null) surfaces.DroughtOverride = value; } }
 
         private void RegisterPasses()
         {

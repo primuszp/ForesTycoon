@@ -890,6 +890,7 @@ namespace ForesTycoon
             ImGui.Checkbox("Textúrák", ref g.Textures);
             ImGui.SameLine(170);
             ImGui.Checkbox("Csemperács", ref g.ShowGrid);
+            ImGui.Checkbox("Kövek és vadvirágok", ref g.GroundDecor);
             ImGui.Checkbox("Telepítések és erdőrészlethatárok", ref g.ShowPlantations);
             ImGui.Checkbox("Járműkontúrok", ref g.VehicleOutlines);
             ImGui.SameLine(170);

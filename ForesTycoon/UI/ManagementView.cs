@@ -439,12 +439,13 @@ namespace ForesTycoon
 
         internal static NVec4 IssueColor(ManagementIssue issue) => issue switch
         {
-            ManagementIssue.Dieback => new(.64f, .18f, .18f, 1),
-            ManagementIssue.Waterlogging => new(.22f, .54f, .87f, 1),
-            ManagementIssue.Drought => new(.73f, .46f, .09f, 1),
-            ManagementIssue.Overstocked => new(.33f, .29f, .72f, 1),
-            ManagementIssue.Harvestable => new(.62f, .58f, .50f, 1),
-            ManagementIssue.Regenerate => new(.11f, .62f, .46f, 1),
+            // Earthy, diorama-matched hues: still distinct from each other and from forest green, never neon.
+            ManagementIssue.Dieback => new(.66f, .30f, .25f, 1),
+            ManagementIssue.Waterlogging => new(.32f, .52f, .70f, 1),
+            ManagementIssue.Drought => new(.78f, .58f, .26f, 1),
+            ManagementIssue.Overstocked => new(.48f, .42f, .60f, 1),
+            ManagementIssue.Harvestable => new(.64f, .60f, .50f, 1),
+            ManagementIssue.Regenerate => new(.30f, .58f, .48f, 1),
             _ => HudTheme.Muted
         };
 
