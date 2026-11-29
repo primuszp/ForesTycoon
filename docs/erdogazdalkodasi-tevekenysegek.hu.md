@@ -58,3 +58,143 @@ Saját üzembe mozgatáskor belső készletátadás történik. Külső vevőné
 | 5 | Ismételt szálalás, átalakítás, természetes felújulás és hosszú távú birtokgazdálkodás. | Azonos termőhelyen, időjárási sorral és árakkal követjük a két kezelési tervet a 80. évig. Együtt mérjük a kivett faanyagot, maradó élőfakészletet, átmérőeloszlást, újulat túlélését, talajkárt és pénzügyi eredményt. Az örökerdő ezen az összehasonlítási időponton is tovább kezelhető. |
 
 **A motor és az editor kapcsolata.** A részletkezelés célértékei, munkák jogosultsági feltételei, gépárak, teljesítmények, szervizidők, építési igények, üzemreceptek és piaci árak a szabályprojektben szerkeszthetők. A szimuláció a pénzt, időt, készletet, eredetet, géphelyzetet és a foglalt kapacitást tartja nyilván. A játék és az editor ugyanazon parancsokat adja ki, ugyanazt az előnézetet olvassa és ugyanazokból a könyvelt eseményekből mutat eredményt. Minden átadás próbája tartalmazzon futó művelet közbeni mentést, visszatöltést, valamint egy szerkesztett szabállyal megismételt mérési ágat.
+
+## Első játszható beavatkozás
+
+Az **M → Állomány → Részlet kezelési terve** panelen válassz üzemmódot és körlapkivételt, majd mentsd a tervet. A törzstérkép a kiválasztott csempe pillanatfelvétele. Az utána kiadott kijelölés az egész részlet aktuális állományára vonatkozik. A kezelési terv mentése önmagában megőrzi a fákat. A kijelölés a meglévő processzornak készít munkaterületet.
+
+A vágásos gyérítés a vékonyabb vágható fákkal kezd. Az örökerdő szálankénti kivételénél a projekt alapértéke 14 cm feletti törzsátmérő, a csempénkénti felső korlát a körlapösszeg 25%-a. A két szabály a szabályműhelyben a kitermelés kijelölésénél szerkeszthető. Az editor **Erdőrészletek kezelése** nézetében a mentett terv külön rögzíthető a pályaprojektben. Korábbi terv nélküli részlet vágásos üzemmódban indul.
+
+A 8×6-os, 45 éves tölgyesen azonos 25%-os kerettel a gyérítési kijelölés 192 törzs és 21,26 m³, a szálalási kijelölés 192 törzs és 22,58 m³ volt. A két futás a kijelölés időpontjáig tartott. A törzstérkép újragenerálható a Release build után.
+
+```sh
+dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --compare-stand-treatments artifacts/oak-transport/8x6 tolgyes.svg
+```
+
+![A két munkautasítás törzstérképe azonos tölgyesen](../images/preview/tolgyes-kezelesi-terv.png)
+
+## Az öt játszható lépés ellenőrzése
+
+1. A részletpanel a kezelési tervet, a törzstérképet, a munkaterület kitermelési becslését és a processzor által már felvett mennyiséget mutatja. Az átmeneti üzemmód a vágható törzsek közül a kisebbekkel, az örökerdő a nagyobbakkal kezd. Mindkettő korlátozza a körlapkivételt. Az alapértelmezett visszatérési idő nyolc erdőév, és a szabályműhelyben állítható.
+2. A járműpark telephelyenként kínál processzort, kihordót és rönkszállítót. A vételárat a projekt adja. A szervizelőjegyzés a gép hazatéréséig és a javítás befejezéséig foglalja a telephely műhelyhelyét. A mentés az aktív fuvart, a rakományt és az előjegyzést is tartalmazza.
+3. A rakodó üzemi kapacitása köbméterben állítható. A nulla korlátlan befogadást jelent. Az állandó járat a két beszállítás közti üres időszakban is megmarad. Az elfogadási pályán két tölgyes közös, 1 m³-es rakodót használ. A rakott teherautó meghibásodik, az út egy csempéjét elbontjuk, majd visszatöltés után helyreállítjuk. A 13,917 m³ kitermelt tölgy útját a malmi átvételig és a bevételig ellenőrizzük.
+4. A saját üzem beruházásként épül. A kijelölt helyre először az építőanyagot kell megrendelni. A szerződéses teherautó érkezése után indul az építési idő. Üzem közben az állapot befolyásolja a teljesítményt, a felújítás idejére az üzem leáll. A törzsátmérő két szerkeszthető határa az alapbeállításban 10 és 22 cm. Az energetikai fa, a papírfa és a fűrészrönk térfogata és értéke külön követhető. A régi mentések osztályozatlan készlete továbbra is szállítható. A vegyes rakodó próbájában a saját fűrészmalom a 21 m³ készletből 16 m³ fűrészrönköt kap. A fennmaradó 3 m³ papírfa és 2 m³ energetikai fa értéke 80 eFt. A fa átrakásakor nulla az árbevétel, a fűrészáru átadásakor a szerződés értéke íródik jóvá.
+5. A hosszú futás azonos, 45 éves 8×6-os tölgyes mentéséből indul. A vágásos részleten 45 éves korban gyérítünk, 80 évesen megkezdjük a véghasználatot. Az örökerdőben 45 és 63 éves korban van szálankénti kivétel. A véghasználat és az utolsó fuvar zárásáig mindkét ágon ugyanannyi idő telik el.
+
+| Mutató | Vágásos | Örökerdő |
+|---|---:|---:|
+| Első beavatkozás, malomba érkezett fa | 21,43 m³ | 23,18 m³ |
+| Malomba érkezett összes fa a 80. évben, a véghasználati parancs előtt | 21,43 m³ | 51,68 m³ |
+| Élő törzsek és élőfakészlet a 80. évben | 444 db · 186,98 m³ | 355 db · 148,05 m³ |
+| 20–25 / 25–30 cm-es átmérőosztály a 80. évben | 201 / 243 db | 170 / 185 db |
+| A 45. évtől megtelepedett / a 80. évben élő újulat | 0 / 0 db | 1 / 0 db |
+| Közlekedés a közelítőnyomon a 80. évig | 30 áthaladás | 70 áthaladás |
+| Legnagyobb észlelt nyomkopás a 80. évig | 12,06% | 10,87% |
+| Pénzegyenleg a 80. évben | −8 597,93 eFt | −7 898,16 eFt |
+| Malomba érkezett összes fa a közös záráskor, a 92,91. évben | 207,36 m³ | 51,68 m³ |
+| Élőfakészlet a közös záráskor | 0 m³ | 175,39 m³ |
+| Pénzegyenleg a közös záráskor | −6 072,56 eFt | −9 004,45 eFt |
+
+A pénzegyenleg a könyvelt pénzmozgásokat tartalmazza. Az örökerdőben állva maradt fa értéke külön élőfakészletként szerepel. Az újulat eredménye egyetlen időjárási és állománypályára vonatkozik. A nyomkopás a gépek áthaladásakor mért felszíni igénybevétel mutatója.
+
+Az azonos 8×6-os útvonal külön fuvarpróbájában nyolc fuvar összköltsége szárazon automatikus fenntartással 2 416,11 eFt, javítás nélkül 2 430,44 eFt volt. Esőben 2 421,85 és 2 430,51 eFt adódott. Két ritka, esős fuvarnál az automatikus fenntartás 3,25 eFt-tal többe került.
+
+A két projektbetöltési út, a vásárlás, a szerviz, a rakodó, a beruházások és az elszámolás próbái a `ManagementInvestmentTests` osztályban futnak. A számszerű jegyzőkönyv és a fűrészmalom három azonos nézetű építési képe újragenerálható.
+
+```sh
+dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --stand-management-cycle artifacts/oak-transport/8x6 artifacts/stand-treatments/management-cycle.json
+dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --plant-construction-smoke-test
+```
+
+## Terep és időjárás a munkavégzésben
+
+| Tevékenység | A szimulációban figyelembe vett körülmény |
+|---|---|
+| Állománynövekedés és felújulás | A termőhely, a gyökérzóna vízkészlete, a helyi klíma, az állomány versengése és a fafaj tulajdonságai. |
+| Közúti fuvar | A teherautó menetdinamikája a rakomány tömegével, az előjeles lejtéssel és a gördülési ellenállással számol. A hótakaró a tényleges járófelület állapotát is rontja. |
+| Közelítés és gépmozgatás | A processzor és a kihordó szakaszonként lassul emelkedőn és rossz felületen. A költségtöbblet az útkereséskor is számít. A talajnedvesség és a felszíni víz a földúton és a közelítőnyomon befolyásolja a járhatóságot. A gép a megkezdett úton is az aktuális állapottal halad. |
+| Döntés, daruzás és kültéri kivitelezés | A helyi folyékony csapadék csökkenti a processzor teljesítményét, meghosszabbítja a kihordó következő daruciklusát és lassítja a kivitelezést. A már megkezdett daruciklus megőrzi a felvétel és lerakás időzítését. |
+| Útromlás és fenntartás | A forgalom, a talaj és a burkolat mellett a helyi esőintenzitás számít. A havazás idején az esőeróziós tag nulla. Az olvadékvíz a talaj-vízmérlegen keresztül hat. |
+| Fedett termelés | Az üzemi állapot, a tárolt készletek és a recept határozzák meg a kapacitást. Az időjárás a beszállításon és a készáru fuvarján keresztül hat az ellátásra. |
+
+A 17-es szabályprojektben négy új paraméter szerkeszthető. Az emelkedő időköltségének szorzója 2, a járófelület teljes állapotvesztésének szorzója 0,65, a teljes hótakaró tapadásvesztése 0,4. A kültéri munka alapidejét a motor az `1 + 0,018 × helyi esőintenzitás` tényezővel szorozza. Ezek játékmeneti alapértékek.
+
+A kontrollált mérésben ugyanaz a kihordó 3 m³, 165 eFt értékű tölgyet vitt ugyanazon a hét csempén. A talajt és a csapadékot külön állítottuk be, majd a fuvar alatt rögzítettük őket. Az üzemanyag a telephelyi indulástól a teljes lerakásig elfogyasztott szimulált dízel. A menetidő csak a rakott haladást tartalmazza.
+
+| Körülmény | Rakott menetidő | Leghosszabb daruciklus | Üzemanyag |
+|---|---:|---:|---:|
+| Sík, száraz földút | 15,07 s | 8,00 s | 42,44 l |
+| Száraz földút, emelkedővel, legfeljebb 40% lejtésű tesztszakasszal | 19,10 s | 8,00 s | 45,84 l |
+| Sík, átázott földút | 20,03 s | 8,00 s | 46,87 l |
+| Sík földút, eső, szárazon tartott talaj | 15,10 s | 11,18 s | 53,08 l |
+| Sík, száraz aszfalt | 15,07 s | 8,00 s | 42,38 l |
+| Azonos aszfalt összefüggő hótakaróval | 19,00 s | 8,00 s | 46,23 l |
+
+A `TerrainWeatherGameplayTests` az útvonalat, az átadott mennyiséget és az értéket is ellenőrzi. Két választható úton a kihordó szárazon a rövidebb földutat, annak átázásakor a hosszabb aszfaltos ágat választotta. A fedett malom öt másodperc alatti termelése esőben és szárazon azonos volt.
+
+A 8×6-os tölgyesben nyolc egymást követő fuvarral, azonos 2400 szimulációs másodperces elszámolási időszakban is megmértük a hatást. Mind a négy esetben 200,00 m³ fa érkezett a malomba. A költség a flotta üzemeltetését, a közelítőnyom és a fuvarút fenntartását tartalmazza.
+
+| Időjárás | Útfenntartás | Eltelt idő a nyolcadik fuvar végéig | Teljes fuvarozási és fenntartási költség |
+|---|---|---:|---:|
+| Száraz | Automatikus | 1653,93 s | 2654,96 eFt |
+| Száraz | Kikapcsolt | 1663,87 s | 2669,26 eFt |
+| Esős | Automatikus | 2238,30 s | 3787,17 eFt |
+| Esős | Kikapcsolt | 2241,07 s | 3793,76 eFt |
+
+A mérés a játék `--oak-road-traffic-density` parancsával ismételhető meg. A bemenet az `artifacts/oak-transport/8x6` tölgyes, ezt követi a kimeneti könyvtár és a `dry` vagy `rain` időjárás. A napló fuvaronként tartalmazza a gépek útvonalait, az útállapotot, a javításokat és a költségeket.
+
+## A kihordó keréknyoma a 8×6-os tölgyesen
+
+A 18-as szabályprojektben a **Forgalmi út- és nyomkopás** gráf a rakomány okozta nyommélyülést a helyi talaj átnedvesedésével szorozza. A szorzó száraz talajon 1, telített talajon 4. A **Nyom regenerációja és benövése** gráfban a telített talajon érvényes regeneráció a száraz ütem 8%-a. Mindkét görbe szerkeszthető. A kihordó menetidejét a terepi gépek járófelületi időtöbblete szabályozza. Az átázás és a korábbi áthaladások után megmaradó vályú együttesen rontja a járhatóságot.
+
+A mérés ugyanabból a gyérítés előtti mentésből indult. A kihordó minden feladatban 25 m³ fát mozgatott ugyanazon az öt közelítőnyom-csempén, majd a teherautó a malomba szállította a fát. Mind a négy futásban 200,00 m³ érkezett meg. A kontrollban csak a vályúképződést kapcsoltuk ki. Mind a négy változatban letiltottuk a nyomvonal teljes benövését, hogy ugyanaz a pálya maradjon rendelkezésre. A talaj vízmérlege és a vályú regenerációja végig működött. A száraz idő a mentésből örökölt talaj fokozatos száradását jelenti.
+
+A vályú az öt csempe átlagos nyommélysége a kihordó visszaérkezésekor, a motor 0–1-es skáláján. Az idő az adott feladat rakott haladással töltött szimulációs másodperceinek összege 30 Hz-en. A daruzás, a várakozás és az üresmenet külön esik ettől.
+
+| Fuvar | Száraz vályú | Száraz menetidő | Száraz sima kontroll | Esős vályú | Esős menetidő | Esős sima kontroll |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 0,248 | 7,23 s | 6,67 s | 0,346 | 7,67 s | 7,20 s |
+| 2 | 0,227 | 7,03 s | 6,30 s | 0,523 | 7,90 s | 6,97 s |
+| 3 | 0,210 | 6,90 s | 6,20 s | 0,612 | 8,03 s | 6,97 s |
+| 4 | 0,181 | 6,80 s | 6,17 s | 0,661 | 8,20 s | 6,83 s |
+| 5 | 0,132 | 6,67 s | 6,10 s | 0,686 | 8,70 s | 7,20 s |
+| 6 | 0,094 | 6,47 s | 6,07 s | 0,700 | 8,70 s | 7,20 s |
+| 7 | 0,061 | 6,27 s | 6,03 s | 0,707 | 8,73 s | 7,20 s |
+| 8 | 0,037 | 6,17 s | 6,00 s | 0,711 | 8,73 s | 7,20 s |
+
+Ismétlés Release build után a repó gyökeréből. A JSON-ban a rakott várakozás külön mezőben szerepel.
+
+```sh
+dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --oak-trail-ruts artifacts/oak-transport/8x6 artifacts/oak-rut-comparison
+```
+
+## Mikor választ kerülőt a rakott kihordó?
+
+A 8×6-os tölgyes sarangja és rakodója között a rövid közelítőnyom négy szakasz, a párhuzamos kerülő hat. A kihordó rakodás után az aktuális töltöttségével és terepállapottal újratervez. A mozgás és az útkeresés ugyanazzal a szakaszonkénti menetidővel számol. A rakomány többlethatása a 19-es szabályprojektben a **Lejtés és menetellenállás** alatt állítható. A most belépő gép még a kerekei előtti vályúmélységgel halad át a szakaszon. A mögötte kialakult mélyebb vályút a következő áthaladás már érzékeli. Szakasz közbeni mentéskor mindkét érték megmarad.
+
+**Folyamatos esős fuvar.** Nyolc teljes, egyenként 14 m³-es rakomány ugyanarról a sarangról ugyanarra a rakodóra került. A terep nedvessége, a nyomvályú, a gép állapota és az időjárás menet közben is változott. A két nyomvonal teljes benövését a méréshez kikapcsoltuk. A kihordó az első három fuvaron a rövid utat, a negyediken a kerülőt, az ötödiktől a hetedikig a rövidet, a nyolcadikon újra a kerülőt választotta. Mindkét kerülőt visszamértük az adott fuvar rakodásának kezdetén mentett állapotból, csak a kerülő egyik középső csempéjét lezárva.
+
+| Fuvar | Rövid ág átlagos nyommélysége induláskor | Rövid út ideje | Kerülő ideje | Rövid út fogyasztása | Kerülő fogyasztása |
+|---|---:|---:|---:|---:|---:|
+| 4. | 0,587 | 6,93 s | 6,93 s | 30,25 l | 30,30 l |
+| 8. | 0,770 | 7,27 s | 6,90 s | 27,50 l | 26,20 l |
+
+Az idő a rakott indulástól a lerakás kezdetéig eltelt szimulációs idő. A fogyasztás ugyanebben az időszakban a gép által elszámolt dízel. A folyamatos próba felbontása 1/30 s. A negyedik fuvaron a két ág ideje ezzel a felbontással azonos, a nyolcadikon a kerülő előnye 0,37 s és 1,30 l.
+
+**Váltási pont rögzített terepen.** Ugyanabból a mentésből minden beállítást háromszor futtattunk, automatikus útválasztással, majd külön a két ágon. A terhelés végig 14 m³ volt. A rövid ág három belső csempéjén azonos nyommélységet állítottunk be. Az esős kontrollban ezeket a csempéket telítetten, a kerülőt szilárd és vályúmentes állapotban tartottuk a helyi járhatóság különbségének elkülönítéséhez. A mérés 1/60 s felbontású.
+
+| Időjárás és rövid ági nyommélység | Választás | Rövid út ideje / fogyasztása | Kerülő ideje / fogyasztása |
+|---|---|---:|---:|
+| Száraz, 0,00 | Rövid | 2,57 s / 8,58 l | 3,83 s / 12,86 l |
+| Eső, 0,26 | Rövid | 3,85 s / 12,98 l | 3,87 s / 13,09 l |
+| Eső, 0,27 | Kerülő | 3,87 s / 13,06 l | 3,87 s / 13,09 l |
+| Eső, 0,30 | Kerülő | 3,97 s / 13,37 l | 3,87 s / 13,09 l |
+| Eső, 0,70 | Kerülő | 5,37 s / 18,10 l | 3,87 s / 13,09 l |
+
+A 0,26–0,27 közti váltás erre a két ágállapotra és terhelésre vonatkozik. Az útkereső a várható menetidőt rangsorolja. A határ közvetlen közelében a felbontás miatt a mért idők egybeeshetnek, és a gyorsabbnak becsült út fogyasztása is lehet kissé magasabb.
+
+A mérés Release build után a repó gyökeréből ismételhető meg.
+
+```sh
+dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --oak-trail-choice artifacts/oak-transport/8x6 artifacts/oak-trail-choice
+```

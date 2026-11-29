@@ -12,20 +12,38 @@ namespace ForesTycoon
         internal int Id;
         internal int Tile;
         internal float Volume;
+        // Zero denotes an unrestricted legacy landing. The operating limit controls incoming vehicle deliveries.
+        internal int Capacity;
+        internal TimberGrades Grades;
+        internal float FreeSpace => Capacity == 0 ? float.PositiveInfinity : Math.Max(0, Capacity - Volume);
         /// <summary>Sawmill value of the wood in the stack, thousand forints.</summary>
         internal double Value;
         internal double UnitValue => Volume > 1e-6f ? Value / Volume : 0;
 
-        internal void Add(float volume, double value) { Volume += volume; Value += value; }
+        internal void Add(float volume, double value, TimberGrades grades = default) { Volume += volume; Value += value; Grades += grades; }
 
         /// <summary>Takes up to <paramref name="request"/> m³ with its share of the value.</summary>
         internal (float Volume, double Value) Take(float request)
         {
-            float take = Math.Min(request, Volume);
-            if (take <= 0) return (0, 0);
-            double value = take >= Volume - 1e-6f ? Value : Value * take / Volume;
-            Volume -= take; Value -= value;
-            if (Volume <= 1e-6f) { Volume = 0; Value = 0; }
+            return Take(request, null, out _);
+        }
+
+        internal float Available(ForestIndustry? kind) => kind == null ? Volume :
+            Math.Clamp((float)(Volume - Grades.Total.Volume + Grades.Select(kind).Total.Volume), 0, Volume);
+
+        internal (float Volume, double Value) Take(float request, ForestIndustry? kind, out TimberGrades moved)
+        {
+            var eligible = Grades.Select(kind);
+            float available = Available(kind);
+            float take = Math.Clamp(request, 0, available);
+            moved = eligible.Share(take, available);
+            if (take == 0) return (0, 0);
+            double availableValue = Math.Clamp(Value - Grades.Total.Value + eligible.Total.Value, 0, Value);
+            double value = take >= available ? availableValue : availableValue * take / available;
+            Grades -= moved;
+            Volume -= take;
+            Value -= value;
+            if (Volume <= 0) { Grades = default; Value = 0; }
             return (take, value);
         }
     }
@@ -87,7 +105,7 @@ namespace ForesTycoon
         }
 
         /// <summary>Wood arriving at a destination tile: at a sawmill it is sold, elsewhere it goes on (or starts) the stack there.</summary>
-        private void Receive(int tile, float volume, double value)
+        private void Receive(int tile, float volume, double value, TimberGrades grades = default)
         {
             if (volume <= 0) return;
             foreach (var mill in Mills)
@@ -96,14 +114,14 @@ namespace ForesTycoon
                     mill.Received += volume;
                     mill.Stock += volume;
                     // Pulpwood transferred into our own production earns revenue when the paper is delivered.
-                    if (mill.Kind != ForestIndustry.PaperMill)
+                    if (mill.Kind != ForestIndustry.PaperMill && mill.Works == null)
                         Income += Gameplay.Evaluate("economy.sale", value, Tuning[Tune.TimberPriceFactor], volume);
                     Vehicles?.ReceiveAtMill(volume);
                     return;
                 }
             var stack = StackAt(tile);
             if (stack == null) { stack = new TimberStack { Id = nextStackId++, Tile = tile }; Stacks.Add(stack); InvalidateOrderPreviews(); }
-            stack.Add(volume, value);
+            stack.Add(volume, value, grades);
         }
 
         internal Sawmill MillAt(int tile) => Mills.Find(m => Array.IndexOf(m.Footprint, tile) >= 0);

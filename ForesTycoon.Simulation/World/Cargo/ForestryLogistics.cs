@@ -10,6 +10,7 @@ namespace ForesTycoon
         // Null designates the whole stand. A thinning mark follows the tree ID through growth and regeneration.
         internal HashSet<ulong> MarkedTrees;
         internal float InitialVolume;
+        internal double ExtractedVolume;
         internal int CompartmentNumber;
         internal int Food;
         internal long LastFedDay = -1;
@@ -100,6 +101,7 @@ namespace ForesTycoon
             foreach (int id in ids) {
                 yield return 1;
                 if (!occupied.Add(id)) continue;
+                if (thinningPercent == 0 && TreatmentAt(id).ContinuousCover) continue;
                 if (!CanDesignate(id, out float timber)) continue;
                 if (thinningPercent != 0) {
                     int previous = marked.Count;
@@ -118,6 +120,11 @@ namespace ForesTycoon
                 }
                 selected.Add(id); volume += timber;
             }
+            foreach (int tile in selected) {
+                if (TreatmentAt(tile).ContinuousCover && CompartmentAt(tile) is { } parcel)
+                    LastSelection[parcel.Number] = forest.ForestYear;
+                yield return 1;
+            }
             if (selected.Count > 0) Sites.Add(new HarvestSite { Tiles = selected.ToArray(), InitialVolume = volume, MarkedTrees = marked, CompartmentNumber = compartmentNumber });
             Status = selected.Count > 0 ? $"{(thinningPercent == 0 ? "Kitermelés" : "Gyérítés")} kijelölve: {selected.Count} csempe, {volume:F1} m³." : "Nincs új kitermelhető erdő a kijelölésben.";
             if (prescription != null && prescription.Value.SurveyedTrees > 0)
@@ -134,7 +141,7 @@ namespace ForesTycoon
             return timber > 0 && Gameplay.Evaluate("forest.designateAllow", timber, stand.AgeYears, stand.Maturity) >= .5;
         }
 
-        private IEnumerable<int> CanReleaseSiteWork(HarvestSite site, WorkResult<bool> result)
+        internal IEnumerable<int> CanReleaseSiteWork(HarvestSite site, WorkResult<bool> result)
         {
             result.Value = false;
 
@@ -164,6 +171,9 @@ namespace ForesTycoon
         {
             if (!forest.IndividualTrees.TryGet(tile, out var patch) || patch.Count == 0) yield break;
             // pi/4 cancels when comparing a fraction of basal area. Rank at designation time.
+            var plan = TreatmentAt(tile);
+            if (plan.ContinuousCover && forest.ForestYear < NextSelection(CompartmentAt(tile))) yield break;
+            bool selection = plan.ContinuousCover;
             double sum = 0;
             var candidates = new List<(double Area, ulong Id)>(patch.Count);
             for (int i = 0; i < patch.Count; i++) {
@@ -172,16 +182,24 @@ namespace ForesTycoon
                 var size = tree.At(forest.ForestYear);
                 double area = (double)size.Diameter * size.Diameter;
                 sum += area;
-                if (patch.Count >= 2 && area > 0 && Gameplay.Evaluate("forest.fellAllow", tree.Age(forest.ForestYear),
+                if (patch.Count >= 2 && area > 0 &&
+                    (!selection || Gameplay.Evaluate("forest.selectionAllow", size.Diameter, tree.Age(forest.ForestYear), (int)tree.Species) >= .5) &&
+                    Gameplay.Evaluate("forest.fellAllow", tree.Age(forest.ForestYear),
                     size.Height, size.Diameter, (int)tree.Species) >= .5) candidates.Add((area, tree.Id));
             }
             candidates.Sort();
-            double remaining = sum * percent / 100;
+            // Conversion releases selected larger stems by taking eligible smaller competitors first.
+            if (selection && !plan.Conversion) candidates.Reverse();
+            double allowed = selection ? Math.Min(percent, Gameplay.Evaluate("forest.selectionLimit")) : percent;
+            double remaining = sum * allowed / 100;
             double markedArea = 0;
             int markedCount = 0;
             foreach (var tree in candidates) {
                 yield return 1;
-                if (tree.Area > remaining) break;
+                if (tree.Area > remaining) {
+                    if (selection) continue;
+                    break;
+                }
                 remaining -= tree.Area;
                 marked.Add(tree.Id);
                 markedArea += tree.Area;
@@ -236,12 +254,16 @@ namespace ForesTycoon
             Status = $"{kind.Label()} elhelyezve. Kösd az úthálózathoz.";
             result.Value = true;
         }
+        private ForestIndustry? DestinationGrade(int tile) => MillAt(tile) is { Works: not null } mill ? mill.Kind : null;
+        private float AvailableFor(FleetTruck truck) => truck?.Source?.Available(DestinationGrade(truck.Destination)) ?? 0;
+
         internal float Load(Vehicle vehicle,float requested)
         {
             var truck=TruckOf(vehicle);
             if(truck!=null){
                 if (!AtDock(vehicle, terrain.FindNetworkDocks(new[] { truck.Source.Tile }))) return 0;
-                var (taken,value)=truck.Source.Take(requested);truck.CargoValue+=value;return taken;
+                var (taken,value)=truck.Source.Take(requested, DestinationGrade(truck.Destination), out var moved);
+                truck.Grades += moved; truck.CargoValue+=value;return taken;
             }
             return 0;
         }
@@ -253,10 +275,19 @@ namespace ForesTycoon
                     vehicle.Load(amount); vehicle.RouteBlocked = true; return;
                 }
                 // The share of the value goes with the share of the load (the vehicle already handed this amount over).
+                float accepted = Math.Min(amount, truck.Target?.FreeSpace ?? float.PositiveInfinity);
+                if (accepted < amount) {
+                    vehicle.Load(amount - accepted);
+                    Status = $"A #{truck.Destination} rakodó megtelt, a rönkszállító ürítésre vár.";
+                    amount = accepted;
+                }
+                if (amount <= 0) return;
                 float carried=vehicle.CargoAmount+amount;
                 double value=carried>1e-6f?truck.CargoValue*amount/carried:truck.CargoValue;
                 truck.CargoValue-=value;if(vehicle.CargoAmount<=1e-6f)truck.CargoValue=0;
-                Receive(truck.Destination,amount,value);return;
+                var moved = truck.Grades.Share(amount, carried);
+                truck.Grades -= moved;
+                Receive(truck.Destination,amount,value,moved);return;
             }
             var destination = Mills.Find(mill => mill.TileId == vehicle.SawmillTileId)
                 ?? throw new InvalidOperationException("Missing sawmill destination.");
@@ -273,6 +304,18 @@ namespace ForesTycoon
                 double cut = rules.Evaluate(Behaviors, "mill.process", "mill", (ulong)mill.TileId,
                     new(StepSeconds: seconds, MillStock: input, MillProcessed: mill.Processed));
                 double previousOutput = mill.Output;
+                if (mill.Works is { } works) {
+                    if (!works.Operational) {
+                        if (works.MaterialNeeded == 0) {
+                            works.WorkRemaining = Math.Max(0, works.WorkRemaining - seconds / OutdoorWorkTimeFactor(mill.TileId));
+                            if (works.Operational) works.Condition = 1;
+                        }
+                        continue;
+                    }
+                    RunningCosts += seconds * Gameplay.Evaluate("industry.upkeepRate");
+                    works.Condition = Math.Max(0, works.Condition - seconds * Gameplay.Evaluate("industry.deteriorationRate"));
+                    cut *= works.Condition;
+                }
                 mill.Process(cut);
                 if (mill.Kind == ForestIndustry.PowerPlant && !mill.Recipe.Exportable && mill.Output > previousOutput) Income += Payout(mill, mill.Output - previousOutput);}
             var supply = new Dictionary<int, List<SupplyEdge>>();

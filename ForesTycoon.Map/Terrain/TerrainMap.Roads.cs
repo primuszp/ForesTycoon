@@ -450,6 +450,15 @@ namespace ForesTycoon.Map
             if (du == 0 && dv == 0)
             {
                 RoadEdge existing = roads.GetEdges(a.Id);
+                if (existing == RoadEdge.None) {
+                    var neighbours = new int[4];
+                    int count = GetTileNeighbours(a.Id, neighbours);
+                    for (int i = 0; i < count; i++) {
+                        int tile = neighbours[i];
+                        var direction = EdgeToNeighbor(startU, startV, tile / tpc, tile % tpc);
+                        if ((roads.GetEdges(tile) & Opposite(direction)) != 0) existing |= direction;
+                    }
+                }
                 yield return new RoadPlanStep(a.Id, existing != RoadEdge.None ? existing : RoadEdge.WS | RoadEdge.EN);
                 yield break;
             }

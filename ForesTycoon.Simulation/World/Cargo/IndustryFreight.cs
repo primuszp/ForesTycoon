@@ -20,7 +20,7 @@ internal sealed partial class ForestryLogistics
     private float ContractEdgeCost(int load, int from, int to, Func<int, bool> allowed) => allowed(to)
         ? RouteCost("truck", -1, load, Vehicle.StandardCapacity, from, to, 1) : float.PositiveInfinity;
 
-    private IEnumerable<int> DispatchPaperWork(Sawmill mill, IndustrySupply cargo, int units, HashSet<int> starts,
+    private IEnumerable<int> DispatchIndustrialFreightWork(Sawmill mill, IndustrySupply cargo, int units, HashSet<int> starts,
         HashSet<int> ends, Func<int, bool> allowed, WorkResult<double> expense)
     {
         if (Vehicles == null) { Status = "A járműrendszer nem elérhető."; yield break; }

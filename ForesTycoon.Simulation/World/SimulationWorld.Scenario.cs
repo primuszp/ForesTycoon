@@ -173,6 +173,15 @@ namespace ForesTycoon
                 yield return 1;
                 if (!Logistics.DefineCompartment(corners)) SceneProblems.Add(Logistics.Status);
             }
+            if (scenario.StandTreatments != null) foreach (var (anchor, plan) in scenario.StandTreatments) {
+                if (Logistics.CompartmentAt(anchor) is not { } parcel || parcel.Corners[0] != anchor)
+                    SceneProblems.Add($"Hiányzó erdőrészlet a kezelési tervhez: #{anchor}.");
+                else {
+                    var command = new CompartmentOrderCommand(anchor, plan.Conversion ? CompartmentWork.PlanConversion : plan.ContinuousCover ? CompartmentWork.PlanContinuousCover : CompartmentWork.PlanRotation, plan.Percent);
+                    foreach (int unit in ExecuteCommandWork(command)) yield return unit;
+                    if (Logistics.TreatmentAt(anchor) != plan) SceneProblems.Add(Logistics.Status);
+                }
+            }
             if (scenario.Roads.Count + scenario.Sawmills.Count + scenario.Depots.Count == 0) yield break;
             string status = Logistics?.Status;
             foreach (var road in scenario.Roads.Where(r => r.Surface != "SkidTrail")) {

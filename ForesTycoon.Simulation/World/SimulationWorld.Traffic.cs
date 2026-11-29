@@ -21,6 +21,7 @@ partial class SimulationWorld
     internal int MaintainedRoadCount => roadMaintenance.Count;
     internal bool IsMaintainedRoad(int tile) => roadMaintenance.ContainsKey(tile);
     internal event Action<int, double> RoadMaintained;
+    internal event Action<int, double, double> TrailTraversed;
     public void QueueRoadMaintenance(int start, int end, bool enabled) => Enqueue(new RoadMaintenanceCommand(start, end, enabled));
     void IWorldCommandTarget.ExecuteRoadMaintenance(int start, int end, bool enabled) =>
         ExecuteCommandSynchronously(new RoadMaintenanceCommand(start, end, enabled));
@@ -34,7 +35,7 @@ partial class SimulationWorld
         double traffic = policy.Evaluate("road.recentTraffic", state.Traffic, Math.Max(0, year - state.Year), passage.Fill);
         roadMaintenance[tile] = new(traffic, year);
         float damage = 1 - map.GetRoadCondition(tile);
-        if (damage < TerrainMap.MinimumRepairDamage || policy.Evaluate("road.maintain", damage, traffic, Environment.LiquidRainRate) < .5 || !Fundable()) return;
+        if (damage < TerrainMap.MinimumRepairDamage || policy.Evaluate("road.maintain", damage, traffic, Environment.LiquidRainAt(tile)) < .5 || !Fundable()) return;
         double cost = RoadTileRepairCost(tile, damage);
         map.SetRoadCondition(tile, 1);
         Expenses += cost;
@@ -74,6 +75,7 @@ partial class SimulationWorld
             foreach (int unit in ruleEngine.ContinueWork(this)) yield return unit;
             double after = map.IsRoadTile(passage.TileId) ? map.GetRoadCondition(passage.TileId) : map.GetSkidTrailWear(passage.TileId);
             LastRuleSample = $"Áthaladás: {passage.Kind} #{passage.VehicleId}, csempe {passage.TileId}; állapot {before:F4} → {after:F4}.";
+            if (map.IsSkidTrail(passage.TileId)) TrailTraversed?.Invoke(passage.TileId, before, after);
             MaintainRoadAfterPassage(passage);
             trafficPassages.Dequeue(); activePassage = null;
             yield return 1;

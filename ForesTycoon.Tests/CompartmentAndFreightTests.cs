@@ -4,6 +4,36 @@ namespace ForesTycoon.Tests;
 public sealed class CompartmentAndFreightTests
 {
     [Fact]
+    public void EditableSelectionPlanSurvivesSceneAndSaveAndProtectsTheStand()
+    {
+        using var seed = FoundationPersistenceTests.FlatWorld();
+        var project = seed.RuleProjectDocument;
+        project.World = SimulationLoader.CaptureScenario(seed);
+        project.World.Compartments.Add([34, 66, 68, 36]);
+        project.World.StandTreatments = new() { [34] = new(true, 40) };
+        var limit = project.Behaviors.Graphs.Single(g => g.Hook == "forest.selectionLimit");
+        limit.Nodes.Single().Value = 15;
+        project = RuleProject.FromJson(project.ToJson());
+        using var world = SimulationLoader.CreateProject(project);
+        Assert.Equal(new StandTreatment(true, 40), world.Logistics.TreatmentAt(51));
+        world.Forest.Clear();
+        world.Forest.IndividualTrees.Create(51, new ForestStand(ForestSpecies.Oak, 75, .7f, 1), world.Forest.ForestYear, 42, authoredCount: 24);
+        var preview = world.Logistics.PreviewThinning(51, 40);
+        Assert.NotEmpty(preview.Marks);
+        Assert.InRange(preview.Survey.MarkedPercent, .001, 15);
+        world.QueueCompartmentOrder(51, CompartmentWork.Harvest);
+        world.QueueCompartmentOrder(51, CompartmentWork.ApplyTreatment);
+        using var stream = new MemoryStream();
+        world.Save(stream);
+        stream.Position = 0;
+        using var loaded = FoundationPersistenceTests.FlatWorld();
+        loaded.Load(stream);
+        loaded.ExecutePendingCommands();
+        Assert.Equal(new StandTreatment(true, 40), loaded.Logistics.TreatmentAt(51));
+        Assert.True(preview.Marks.SetEquals(Assert.Single(loaded.Logistics.Sites).MarkedTrees));
+    }
+
+    [Fact]
     public void ConcaveBoundaryOwnsOnlyItsTilesAcrossPlantingCareAndEditorCapture()
     {
         using var world = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));

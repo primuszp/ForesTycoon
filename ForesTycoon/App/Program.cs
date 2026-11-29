@@ -15,6 +15,12 @@ namespace ForesTycoon
         {
             if (args.Length is 2 or 3 && args[0] == "--memory-performance-probe") { MemoryPerformanceProbe.Run(args[1], args.Length == 3 ? int.Parse(args[2]) : 40); return; }
             if (args.Length == 2 && args[0] == "--background-wait-stress") { BackgroundWaitStress.Run(int.Parse(args[1])); return; }
+            if (args.Length == 3 && args[0] == "--stand-management-cycle") {
+                StandManagementCycle.Run(args[1], args[2]); return;
+            }
+            if (args.Length == 3 && args[0] == "--compare-stand-treatments") {
+                StandTreatmentComparison.Run(args[1], args[2]); return;
+            }
             if (args.Length == 3 && args[0] == "--thinning-trial") {
                 ThinningTrial.Run(int.Parse(args[1]), int.Parse(args[2]), Console.Out); return;
             }
@@ -31,6 +37,10 @@ namespace ForesTycoon
             if (args.Length == 1 && args[0] == "--skirt-smoke-test") { SkirtRenderSmokeTest.Run(); return; }
             if ((args.Length == 2 || args.Length == 3 && args[2] is ("--fenced" or "--maintained")) && args[0] == "--verify-wildlife-browsing") { CompartmentRotationProbe.SaveBrowsedEstate(args[1], args.Length == 3, args.Length == 3 && args[2] == "--maintained"); return; }
             if (args.Length == 2 && args[0] == "--export-oak-planting") { OakHaulScenario.Export(args[1], planting: true); return; }
+            if (args.Length == 3 && args[0] == "--oak-trail-choice") { OakTrailChoice.Run(args[1], args[2]); return; }
+            if (args.Length == 3 && args[0] == "--oak-trail-ruts") {
+                OakRoadMaintenance.CompareRuts(args[1], args[2]); return;
+            }
             if (args.Length == 4 && args[0] == "--oak-road-traffic-density") {
                 OakRoadMaintenance.CompareDensity(args[1], args[2], args[3]);
                 return;
@@ -173,6 +183,7 @@ namespace ForesTycoon
             AppDomain.CurrentDomain.UnhandledException += (_, args) =>
                 Console.Error.WriteLine(args.ExceptionObject?.ToString() ?? "Unknown fatal error");
 
+            if (args.Length == 1 && args[0] == "--plant-construction-smoke-test") { ForestMachineSmokeTest.Run(investment: true); return; }
             if (Array.Exists(args, argument => argument == "--logistics-smoke-test")) { ForestMachineSmokeTest.Run(); return; }
             if (Array.Exists(args, argument => argument == "--environment-smoke-test")) { EnvironmentSmokeTest.Run(); return; }
             if (Array.Exists(args, argument => argument == "--flood-render-smoke-test")) { FloodRenderSmokeTest.Run(); return; }

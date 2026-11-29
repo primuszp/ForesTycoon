@@ -71,6 +71,44 @@ public static class RuleProjectMigrations
                     project.Behaviors.Graphs.Add(graph);
             project.Version = 14;
         }
+        if (project.Version == 14) {
+            foreach (var graph in RuleProject.CreateDefault().Behaviors.Graphs.Where(g => g.Hook is "forest.selectionAllow" or "forest.selectionLimit"))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(graph);
+            project.Version = 15;
+        }
+        if (project.Version == 15) {
+            foreach (var graph in RuleProject.CreateDefault().Behaviors.Graphs.Where(g => g.Hook is "fleet.processorPrice" or "fleet.forwarderPrice" or "fleet.truckPrice" or "forest.selectionInterval" or "industry.sawDiameter" or "industry.pulpDiameter" or "industry.buildPrice" or "industry.buildMaterials" or "industry.buildSeconds" or "industry.upkeepRate" or "industry.deteriorationRate" or "industry.renovationCost"))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(graph);
+            project.Version = 16;
+        }
+        if (project.Version == 16) {
+            foreach (var graph in RuleProject.CreateDefault().Behaviors.Graphs.Where(g => g.Hook is "field.uphillDelay" or "field.surfaceDelay" or "field.rainDelay" or "field.snowGripLoss"))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(graph);
+            project.Version = 17;
+        }
+        if (project.Version == 17) {
+            var defaults = RuleProject.CreateDefault();
+            foreach (var (ruleId, target, name) in new[] {
+                ("traffic.wear", "trail.wear", "A rakomány tovább mélyíti a nyomot"),
+                ("trail.age", "wear", "Vályú regenerációja")
+            }) {
+                var term = project.Rules.FirstOrDefault(r => r.Id == ruleId)?.Effects.FirstOrDefault(e => e.Target == target)
+                    ?.Influence?.Terms.FirstOrDefault(t => t.Name == name);
+                if (term == null || term.Factors.Any(f => f.Source == "tile.wetness")) continue;
+                var template = defaults.Rules.Single(r => r.Id == ruleId).Effects.Single(e => e.Target == target)
+                    .Influence.Terms.Single(t => t.Name == name);
+                term.Factors.Add(template.Factors.Single(f => f.Source == "tile.wetness"));
+            }
+            project.Version = 18;
+        }
+        if (project.Version == 18) {
+            if (!project.Behaviors.Graphs.Any(g => g.Hook == "field.loadedRutDelay" && !g.ObjectId.HasValue))
+                project.Behaviors.Graphs.Add(RuleProject.CreateDefault().Behaviors.Graphs.Single(g => g.Hook == "field.loadedRutDelay"));
+            project.Version = 19;
+        }
     }
     private static void UpgradeGeometry(RuleProject project)
     {

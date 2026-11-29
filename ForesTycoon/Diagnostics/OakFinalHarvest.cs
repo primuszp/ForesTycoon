@@ -9,7 +9,7 @@ namespace ForesTycoon;
 internal static class OakFinalHarvest
 {
     private const double Step = 1d / 30;
-    private sealed record Harvest(ulong OrderTick, int Standing, int Marked, int Felled, int DiedBeforeFelling, double FelledM3, double DeliveryDifferenceM3, double ThinningM3, double FinalM3);
+    internal sealed record Harvest(ulong OrderTick, int Standing, int Marked, int Felled, int DiedBeforeFelling, double FelledM3, double DeliveryDifferenceM3, double ThinningM3, double FinalM3);
 
     internal static void Compare(string directory, int age, string project, bool areaTrial = false)
     {
@@ -55,7 +55,7 @@ internal static class OakFinalHarvest
         while (world.SimulationTick < tick) world.Update(Step);
     }
 
-    private static Harvest Finish(GameWorld world, ulong tick, bool thin = false)
+    internal static Harvest Finish(GameWorld world, ulong tick, bool thin = false, bool applyPlan = false)
     {
         Advance(world, tick);
         var fleet = world.Logistics;
@@ -70,7 +70,7 @@ internal static class OakFinalHarvest
         int standing = 0;
         foreach (int tile in parcel.Tiles)
             if (world.Forest.TryGetPresentedPatch(tile, out var patch)) standing += patch.Count;
-        world.QueueCompartmentOrder(parcel.Tiles[0], thin ? CompartmentWork.Thin : CompartmentWork.Harvest, thin ? 30 : 0);
+        world.QueueCompartmentOrder(parcel.Tiles[0], applyPlan ? CompartmentWork.ApplyTreatment : thin ? CompartmentWork.Thin : CompartmentWork.Harvest, thin ? 30 : 0);
         world.ExecutePendingCommands();
         if (world.LastForestryArea.Applied == 0) throw new InvalidDataException(fleet.Status);
         var site = fleet.Sites.Last();

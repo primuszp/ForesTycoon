@@ -3,20 +3,29 @@ using System.Collections.Generic;
 
 namespace ForesTycoon;
 
-internal enum IndustrySupply { Labour, Kaolin, Chemicals, Coal, Export, Food }
+internal enum IndustrySupply { Labour, Kaolin, Chemicals, Coal, Export, Food, ConstructionMaterials }
 
 internal sealed record IndustryAccounts(double Purchases = 0, double Freight = 0, double Sales = 0);
+
+internal sealed record IndustrialWorks
+{
+    public int MaterialNeeded { get; set; }
+    public double WorkRemaining { get; set; }
+    public double Condition { get; set; } = 1;
+    internal bool Operational => MaterialNeeded == 0 && WorkRemaining <= 0;
+}
 
 internal sealed partial class Sawmill
 {
     internal ForestIndustry Kind;
+    internal IndustrialWorks Works;
     internal int Labour, Kaolin, Chemicals, Coal;
     internal double Progress, Output;
     internal long Shipped;
     internal IndustryAccounts Accounts = new();
     internal IndustryRecipe Recipe;
-    internal bool AcceptsWood => Kind == ForestIndustry.EstateSawmill || Recipe.Wood > 0;
-    internal bool Accepts(IndustrySupply cargo) => Kind != ForestIndustry.EstateSawmill && cargo switch {
+    internal bool AcceptsWood => (Works?.Operational ?? true) && (Kind == ForestIndustry.EstateSawmill || Recipe.Wood > 0 || Works != null && Kind == ForestIndustry.PowerPlant && Recipe.Coal > 0);
+    internal bool Accepts(IndustrySupply cargo) => Works is { Operational: false } ? cargo == IndustrySupply.ConstructionMaterials && Works.MaterialNeeded > 0 : Kind != ForestIndustry.EstateSawmill && cargo switch {
         IndustrySupply.Labour => Recipe.Labour > 0,
         IndustrySupply.Kaolin => Recipe.Kaolin > 0,
         IndustrySupply.Chemicals => Recipe.Chemicals > 0,
@@ -27,13 +36,14 @@ internal sealed partial class Sawmill
 
     internal int SupplyLevel(IndustrySupply cargo) => cargo switch {
         IndustrySupply.Labour => Labour, IndustrySupply.Kaolin => Kaolin,
-        IndustrySupply.Chemicals => Chemicals, IndustrySupply.Coal => Coal,
+        IndustrySupply.Chemicals => Chemicals, IndustrySupply.Coal => Coal, IndustrySupply.ConstructionMaterials => 0,
         _ => throw new ArgumentOutOfRangeException(nameof(cargo))
     };
 
     internal void Restock(IndustrySupply cargo, int units)
     {
         switch (cargo) {
+            case IndustrySupply.ConstructionMaterials: Works.MaterialNeeded = Math.Max(0, Works.MaterialNeeded - units); break;
             case IndustrySupply.Labour: Labour += units; break;
             case IndustrySupply.Kaolin: Kaolin += units; break;
             case IndustrySupply.Chemicals: Chemicals += units; break;
@@ -56,17 +66,20 @@ internal sealed partial class Sawmill
         int input = recipe.Wood + recipe.Coal;
         if (input == 0 || capacity <= 0) return;
         double available = recipe.Wood > 0 ? Math.Floor(Stock / recipe.Wood) : double.PositiveInfinity;
-        if (recipe.Coal > 0) available = Math.Min(available, Coal / recipe.Coal);
+        bool biomass = Works != null && Kind == ForestIndustry.PowerPlant && recipe.Wood == 0;
+        int fuelwood = biomass ? (int)Math.Floor(Stock) : 0;
+        if (recipe.Coal > 0) available = Math.Min(available, (Coal + fuelwood) / recipe.Coal);
         if (recipe.Labour > 0) available = Math.Min(available, Labour / recipe.Labour);
         if (available < 1) return;
         // Store a fraction of a batch so a live recipe edit also preserves in-flight work.
         double work = Math.Min(available, Progress + capacity / input);
         int batches = (int)Math.Floor(work);
         Progress = work - batches;
-        int wood = batches * recipe.Wood;
+        int burnt = Math.Min(batches * recipe.Coal, fuelwood);
+        int wood = batches * recipe.Wood + burnt;
         Stock -= wood;
         Processed += wood;
-        Coal -= batches * recipe.Coal;
+        Coal -= batches * recipe.Coal - burnt;
         Labour -= batches * recipe.Labour;
         int withKaolin = recipe.Kaolin > 0 ? Math.Min(batches, Kaolin / recipe.Kaolin) : 0;
         int withChemicals = recipe.Chemicals > 0 ? Math.Min(batches, Chemicals / recipe.Chemicals) : 0;
@@ -100,6 +113,11 @@ internal sealed partial class ForestryLogistics
         get => gameplay;
         set {
             gameplay = value;
+            uphillDelay = value.Evaluate("field.uphillDelay");
+            surfaceDelay = value.Evaluate("field.surfaceDelay");
+            loadedRutDelay = value.Evaluate("field.loadedRutDelay");
+            rainDelay = value.Evaluate("field.rainDelay");
+            snowGripLoss = value.Evaluate("field.snowGripLoss");
             foreach (var kind in Enum.GetValues<ForestIndustry>()) recipes[(int)kind] = IndustryRecipe.Read(value, kind);
             foreach (var plant in Mills) plant.Recipe = recipes[(int)plant.Kind];
         }
@@ -118,8 +136,12 @@ internal sealed partial class ForestryLogistics
         if (units == 0) { Status = "A projektben nincs szerződéses szállítmány."; yield break; }
         bool export = cargo == IndustrySupply.Export;
         int travelling = plant == null ? 0 : InTransit(plant.TileId, cargo);
+        if (cargo == IndustrySupply.ConstructionMaterials) {
+            units = Math.Min(units, plant.Works.MaterialNeeded - travelling);
+            if (units <= 0) { Status = "A szükséges építőanyag már úton van."; yield break; }
+        }
         if (export && plant.Output - plant.Shipped - travelling < units) { Status = $"Még nincs {units} egység feladható késztermék."; yield break; }
-        if (!export && (camp?.Food ?? plant.SupplyLevel(cargo)) + travelling > (int)Gameplay.Evaluate("industry.storageLimit") - units) { Status = "A fogadókészlet megtelt."; yield break; }
+        if (!export && cargo != IndustrySupply.ConstructionMaterials && (camp?.Food ?? plant.SupplyLevel(cargo)) + travelling > (int)Gameplay.Evaluate("industry.storageLimit") - units) { Status = "A fogadókészlet megtelt."; yield break; }
         bool roads = Gameplay.Evaluate("industry.contractSurface", 1, camp == null ? 0 : 1) >= .5;
         bool trails = Gameplay.Evaluate("industry.contractSurface", 0, camp == null ? 0 : 1) >= .5;
         bool Allowed(int id) => terrain.IsRoadTile(id) ? roads : trails;
@@ -138,8 +160,8 @@ internal sealed partial class ForestryLogistics
                 if (Allowed(start)) starts.Add(start);
             yield return 1;
         }
-        if (plant?.Kind == ForestIndustry.PaperMill) {
-            foreach (int unit in DispatchPaperWork(plant, cargo, units, export ? docks : starts, export ? starts : docks, Allowed, expense)) yield return unit;
+        if (plant?.Kind == ForestIndustry.PaperMill || plant?.Works != null) {
+            foreach (int unit in DispatchIndustrialFreightWork(plant, cargo, units, export ? docks : starts, export ? starts : docks, Allowed, expense)) yield return unit;
             yield break;
         }
         var route = new WorkResult<(int[] Path, float Cost)>();

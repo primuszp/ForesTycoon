@@ -11,6 +11,10 @@ public sealed class TrailGraphRuleTests
         int start = Enumerable.Range(0, world.Map.Tiles.Count - 2).First(t => world.Map.CanCarrySkidTrail(t) && world.Map.CanCarrySkidTrail(t + 1) && world.Map.CanCarrySkidTrail(t + 2));
         // Rule fixtures may contain an isolated trail; player construction is tested separately.
         Assert.NotEmpty(world.Map.MarkSkidTrailPath(start, start + 2));
+        foreach (int tile in world.Map.SkidTrailTiles) {
+            world.Environment.SetWater(tile, Ecology.EnvironmentSystem.WaterStore.Soil, 0);
+            world.Environment.SetWater(tile, Ecology.EnvironmentSystem.WaterStore.Surface, 0);
+        }
         return world.Map.SkidTrailTiles.OrderBy(id => id).ToArray();
     }
 
@@ -63,6 +67,34 @@ public sealed class TrailGraphRuleTests
         Assert.Equal(.54, world.Map.GetSkidTrailWear(ids[1]), 6);
         rule.Effects[0].Influence.Terms.Clear(); ApplyAndRun();
         Assert.All(ids, id => Assert.Equal(.8f, world.Map.GetSkidTrailWear(id))); // no native fallback
+    }
+
+    [Fact]
+    public void SaturatedSoilPreservesRutsAndMigrationKeepsAnAuthoredCurve()
+    {
+        using var world = World();
+        var ids = Trails(world);
+        foreach (int tile in ids) world.Map.SetSkidTrailState(tile, .8f, 0);
+        world.Environment.SetWater(ids[1], Ecology.EnvironmentSystem.WaterStore.Surface, 80);
+        // Evaluate the rule at the prescribed water state, before step rules drain the surface.
+        double RecoveredDepth(int tile) => world.RuleBook.PreviewInfluences(world, "trail.age", tile, .5)
+            .Single(row => row.Target == "wear").After;
+        Assert.Equal(.6, RecoveredDepth(ids[0]), 6);
+        Assert.Equal(.784, RecoveredDepth(ids[1]), 6);
+
+        var project = world.RuleProjectDocument;
+        project.Version = 17;
+        var recovery = project.Rules.Single(r => r.Id == "trail.age").Effects.Single(e => e.Target == "wear").Influence.Terms.Single();
+        recovery.Factors.Single().OutputHigh = .27;
+        var load = project.Rules.Single(r => r.Id == "traffic.wear").Effects.Single(e => e.Target == "trail.wear")
+            .Influence.Terms.Single(t => t.Factors.Any(f => f.Source == "vehicle.fill"));
+        load.Amount = .075;
+        load.Factors.RemoveAll(f => f.Source == "tile.wetness");
+        RuleProjectMigrations.UpgradeProject(project);
+        Assert.Equal(RuleProject.CurrentVersion, project.Version);
+        Assert.Equal(.27, recovery.Factors.Single().OutputHigh);
+        Assert.Equal(.075, load.Amount);
+        Assert.Equal(4, load.Factors.Single(f => f.Source == "tile.wetness").OutputHigh);
     }
 
     [Theory]

@@ -38,15 +38,27 @@ internal static class OakRoadMaintenance
         foreach (int loads in new[] { 2, Loads })
             foreach (Policy policy in new[] { Policy.Never, Policy.BelowHalf, Policy.Automatic }) {
                 var result = Measure(input, rain, 0, policy, currentRoadRules: true, loads: loads,
-                    dispatchInterval: loads == 2 ? 800 : 0, horizon: 1680);
+                    dispatchInterval: loads == 2 ? 800 : 0, horizon: 2400);
                 var path = Path.Combine(output, $"{weather}-{loads}-{policy}.json");
                 File.WriteAllText(path, JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
                 Console.WriteLine(path);
             }
     }
 
+    internal static void CompareRuts(string input, string output)
+    {
+        Directory.CreateDirectory(output);
+        foreach (bool rain in new[] { false, true })
+            foreach (bool smooth in new[] { false, true }) {
+                var result = Measure(input, rain, 1, Policy.Never, true, compareRuts: true, smoothTrail: smooth);
+                string path = Path.Combine(output, $"{(rain ? "rain" : "dry")}-{(smooth ? "smooth" : "ruts")}.json");
+                File.WriteAllText(path, JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
+                Console.WriteLine(path);
+            }
+    }
+
     private static object Measure(string input, bool rain, float initial, Policy policy, bool currentRoadRules,
-        int loads = Loads, int dispatchInterval = 0, int horizon = 0)
+        int loads = Loads, int dispatchInterval = 0, int horizon = 0, bool compareRuts = false, bool smoothTrail = false)
     {
         using var world = WorldLoader.CreateStart(Path.GetFullPath(Path.Combine(input, "plot.project.json")), enableRendering: false);
         using (var save = File.OpenRead(Path.Combine(input, "before-thinning.world.json"))) world.Load(save);
@@ -55,6 +67,19 @@ internal static class OakRoadMaintenance
             foreach (var key in new[] { Tune.RoadRepairShare, Tune.MacadamWeather, Tune.MacadamRainWeather })
                 tuning[key.ToString()] = GameTuning.Default[key];
             world.QueueTuning(tuning);
+            world.ExecutePendingCommands();
+        }
+        if (compareRuts) {
+            var project = world.RuleProjectDocument;
+            // Keep the same five trail cells present even in the smooth control, where there
+            // are no ruts to prevent overgrowth while the truck travels to the mill.
+            var removal = project.Rules.Single(r => r.Id == "trail.age").Effects.Single(e => e.Target == "remove");
+            foreach (var term in removal.Influence.Terms) term.Enabled = false;
+            if (smoothTrail) {
+                var wear = project.Rules.Single(r => r.Id == "traffic.wear").Effects.Single(e => e.Target == "trail.wear");
+                foreach (var term in wear.Influence.Terms) term.Enabled = false;
+            }
+            world.QueueRuleProject(project);
             world.ExecutePendingCommands();
         }
         var fleet = world.Logistics;
@@ -87,6 +112,12 @@ internal static class OakRoadMaintenance
             }
             lastFuel = forwarder.FuelUsed;
         };
+        int loadedTicks = 0, loadedWaitTicks = 0;
+        double loadedRutGrowth = 0;
+        world.TrailTraversed += (_, before, after) => {
+            if (forwarder.Cargo > 0) loadedRutGrowth += after - before;
+        };
+        double TrailWear() => Enumerable.Range(131, 5).Average(id => (double)world.GetSkidTrailWear(id));
         var batches = new List<object>();
         for (int batch = 1; batch <= loads; batch++) {
             while (ticks < (batch - 1) * dispatchInterval * 30) Tick(ticks, idle: true);
@@ -99,9 +130,14 @@ internal static class OakRoadMaintenance
             world.QueueSendVehicle(forwarder.Id, source.Tile, landing.Tile, false);
             world.ExecutePendingCommands();
             if (forwarder.Source != source) throw new InvalidDataException(fleet.Status);
+            loadedTicks = loadedWaitTicks = 0;
+            loadedRutGrowth = 0;
+            double startingRut = TrailWear();
             int start = ticks;
             while (landing.Volume < BatchVolume - .001 || forwarder.Working || forwarder.State != ForestMachineState.Parked)
                 Tick(start);
+            double endingRut = TrailWear();
+            double wetness = Enumerable.Range(131, 5).Average(id => world.Environment.Trafficability(id).Wetness);
             double beforeTruck = Mean();
             if (policy == Policy.AtTruckDispatch && batch == 1) Repair();
             double dispatchCondition = Mean();
@@ -111,7 +147,7 @@ internal static class OakRoadMaintenance
                 Tick(start);
             if (Math.Abs(mill.Received - batch * BatchVolume) > .002 || source.Volume + landing.Volume > .001)
                 throw new InvalidDataException($"Unbalanced delivery: {mill.Received}.");
-            batches.Add(new { batch, before, afterRepair, beforeTruck, dispatchCondition, end = Mean(), repairs, volume = mill.Received,
+            batches.Add(new { batch, startingRut, endingRut, loadedRutGrowth, wetness, loadedForwarderSeconds = loadedTicks * Step, loadedWaitSeconds = loadedWaitTicks * Step, before, afterRepair, beforeTruck, dispatchCondition, end = Mean(), repairs, volume = mill.Received,
                 seconds = ticks * Step, loadedTruckSeconds = truckDrivingTicks * Step, loadedForwarder, loadedTruck,
                 roadCost, trailCost, fleetCost = fleet.RunningCosts - openingFleet,
                 totalCost = roadCost + trailCost + fleet.RunningCosts - openingFleet,
@@ -152,7 +188,13 @@ internal static class OakRoadMaintenance
             var vehicle = truck.Vehicle;
             double fuel = vehicle?.FuelUsed ?? 0;
             bool loaded = vehicle?.CargoAmount > 0;
+            bool hauling = forwarder.Cargo > 0 && forwarder.State == ForestMachineState.Driving;
+            double previousPosition = forwarder.PathPosition;
             world.Update(Step);
+            if (hauling) {
+                if (forwarder.PathPosition > previousPosition) loadedTicks++;
+                else loadedWaitTicks++;
+            }
             if (vehicle != null && (loaded || vehicle.CargoAmount > 0) && vehicle.FuelUsed > fuel) {
                 loadedTruck += vehicle.FuelUsed - fuel;
                 truckDrivingTicks++;

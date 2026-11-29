@@ -1,5 +1,42 @@
 namespace ForesTycoon
 {
+    enum FleetVehicleType { Processor, Forwarder, Truck }
+
+    sealed record BuyFleetVehicleCommand(int Depot, FleetVehicleType Type) : IWorldCommand
+    {
+        public void Execute(IWorldCommandTarget world) => world.ExecuteBuyFleetVehicle(Depot, Type);
+        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.BuyFleetVehicle, Depot, (int)Type, 0, 0, false);
+    }
+
+    sealed record ScheduleFleetServiceCommand(int Id, bool Truck) : IWorldCommand
+    {
+        public void Execute(IWorldCommandTarget world) => world.ExecuteFleetService(Id, Truck);
+        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.ScheduleFleetService, Id, 0, 0, 0, Truck);
+    }
+
+    sealed record RepeatHaulCommand(int Truck, bool Repeat) : IWorldCommand
+    {
+        public void Execute(IWorldCommandTarget world) => world.ExecuteRepeatHaul(Truck, Repeat);
+        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.RepeatHaul, Truck, 0, 0, 0, Repeat);
+    }
+
+    sealed record LandingCapacityCommand(int Tile, int Capacity) : IWorldCommand
+    {
+        public void Execute(IWorldCommandTarget world) => world.ExecuteLandingCapacity(Tile, Capacity);
+        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.SetLandingCapacity, Tile, Capacity, 0, 0, false);
+    }
+
+    sealed record BuildIndustrialPlantCommand(int Tile, ForestIndustry Industry) : IWorldCommand
+    {
+        public void Execute(IWorldCommandTarget world) => world.ExecutePlantInvestment(Tile, Industry);
+        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.BuildIndustrialPlant, Tile, (int)Industry, 0, 0, false);
+    }
+    sealed record RenovateIndustrialPlantCommand(int Tile) : IWorldCommand
+    {
+        public void Execute(IWorldCommandTarget world) => world.ExecutePlantRenovation(Tile);
+        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.RenovateIndustrialPlant, Tile, 0, 0, 0, false);
+    }
+
     sealed class PlaceDepotCommand : IWorldCommand
     {
         private readonly int tile;

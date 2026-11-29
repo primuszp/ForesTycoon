@@ -162,6 +162,12 @@ internal sealed partial class MapEditorView(EditorPageContext context)
                 ApplyScenario(world, "Erdőrészlet rögzítve.");
             });
             else ImGui.Checkbox("Egyes fák vizsgálata", ref inspectTrees);
+            if (current && inspectParcels && world.Logistics.CompartmentAt(selectedTile) is { } parcel &&
+                ImGui.SmallButton("Mentett kezelési terv rögzítése a pályában")) {
+                var plan = world.Logistics.TreatmentAt(selectedTile);
+                scene.EditWorld(model => (model.StandTreatments ??= new())[parcel.Corners[0]] = plan);
+                message = $"#{parcel.Number} kezelési terve rögzítve a projektben.";
+            }
             if (!inspectParcels && inspectTrees) DrawTreeHistory(world);
             if (!inspectParcels && !inspectTrees) {
                 ImGui.Checkbox("Gyérítési próba a tesztvilágban", ref context.Ui.Map.ThinningTrial);

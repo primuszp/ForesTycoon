@@ -191,9 +191,35 @@ public sealed class TrafficRuleTests
     public void CargoAndExistingRutsInfluenceMachinePassages(double fill, float change)
     {
         using var world = World(); int id = Network(world, true)[0]; world.Map.SetSkidTrailState(id, .5f, 1);
+        world.Environment.SetWater(id, Ecology.EnvironmentSystem.WaterStore.Soil, 0);
+        world.Environment.SetWater(id, Ecology.EnvironmentSystem.WaterStore.Surface, 0);
         Pass(world, id, 2, 20000, fill);
         Assert.Equal(.5f + change * .5f, world.Map.GetSkidTrailWear(id), 6);
         Assert.Equal(0, world.Map.GetSkidTrailIdle(id));
+    }
+
+    [Fact]
+    public void LoadedForwarderDeepensWetRutsAndTheEditorCanRemoveTheWetLoadMultiplier()
+    {
+        using var world = World();
+        int tile = Network(world, true)[0];
+        double Rut(bool wet, double fill)
+        {
+            world.Environment.SetWater(tile, Ecology.EnvironmentSystem.WaterStore.Surface, wet ? 80 : 0);
+            world.Environment.SetWater(tile, Ecology.EnvironmentSystem.WaterStore.Soil, 0);
+            world.Map.SetSkidTrailState(tile, .2f, 0);
+            Pass(world, tile, (int)TrafficVehicleKind.Forwarder, 20000, fill);
+            return world.GetSkidTrailWear(tile);
+        }
+        Assert.Equal(.28, Rut(false, 1), 6);
+        Assert.Equal(.424, Rut(true, 1), 6);
+        Assert.Equal(.232, Rut(true, 0), 6);
+        var project = world.RuleProjectDocument;
+        var effect = project.Rules.Single(r => r.Id == "traffic.wear").Effects.Single(e => e.Target == "trail.wear");
+        effect.Influence.Terms.SelectMany(t => t.Factors).Single(f => f.Source == "tile.wetness").OutputHigh = 1;
+        world.QueueRuleProject(EditorProjectLoader.Prepare(project));
+        world.ExecutePendingCommands();
+        Assert.Equal(.28, Rut(true, 1), 6);
     }
 
     [Theory]
@@ -306,6 +332,8 @@ public sealed class TrafficRuleTests
     public void LoadingACompleteSnapshotDiscardsAnUnfinishedEventAndItsContinuation()
     {
         using var world = World(); int id = Network(world, true)[0];
+        world.Environment.SetWater(id, Ecology.EnvironmentSystem.WaterStore.Soil, 0);
+        world.Environment.SetWater(id, Ecology.EnvironmentSystem.WaterStore.Surface, 0);
         string initial = State(world); using var saved = new MemoryStream(); world.Save(saved);
         world.QueuePassage(new(id, TrafficVehicleKind.Forwarder, 1, 20000, 1));
         Assert.Equal(0, world.ContinueCommands(1)); Assert.True(world.CommandPending); Assert.True(world.PendingTrafficPassages > 0);
@@ -327,6 +355,36 @@ public sealed class TrafficRuleTests
         int slices = 0; while (!world.ContinueUpdate(1d / 30, 1)) Assert.True(++slices < 50000);
         Assert.True(machine.PathPosition > .5); Assert.Equal(.52f, world.Map.GetSkidTrailWear(ids[1]), 6);
         Assert.Equal(0, world.Map.GetSkidTrailIdle(ids[1])); Assert.Equal(0, world.PendingTrafficPassages);
+    }
+
+    [Fact]
+    public void ForwarderRemembersTheRutInFrontOfItsWheelsAcrossAMidSegmentSave()
+    {
+        static SimulationWorld FlatWorld() => new(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        using var world = FlatWorld();
+        world.Forest.Clear();
+        world.Map.BuildRoadTilePath(34, 130, RoadPaving.Macadam);
+        world.QueuePlaceDepot(67);
+        world.QueueSkidTrailPath(130, 135, false);
+        world.ExecutePendingCommands();
+        var machine = world.Logistics.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder);
+        machine.Path = new[] { 131, 132, 133 }; machine.PathPosition = .499;
+        machine.State = ForestMachineState.Driving; machine.Goal = ForestMachineState.Parked;
+        world.Map.SetSkidTrailState(132, .4f, 0);
+        world.Update(1d / 30);
+        Assert.Equal(.4f, machine.EnteredRut);
+        Assert.True(world.Map.GetSkidTrailWear(132) > .4f);
+        using var stream = new MemoryStream(); world.Save(stream); stream.Position = 0;
+        using var restored = FlatWorld(); restored.Load(stream);
+        var copy = restored.Logistics.Machines.Single(m => m.Id == machine.Id);
+        Assert.Equal(machine.EnteredRut, copy.EnteredRut);
+        for (int tick = 0; tick < 60 && machine.PathPosition < 1; tick++) {
+            world.Update(1d / 30); restored.Update(1d / 30);
+            Assert.Equal(machine.PathPosition, copy.PathPosition);
+            Assert.Equal(machine.FuelUsed, copy.FuelUsed);
+        }
+        Assert.True(machine.PathPosition >= 1);
+        Assert.Null(machine.EnteredRut);
     }
 
     [Fact]

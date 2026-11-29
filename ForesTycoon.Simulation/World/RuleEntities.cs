@@ -105,7 +105,7 @@ internal interface IRoad : IWorldObject
 {
     [RuleField("Road condition: 1 is new, 0 is worn out.", Unit = "0–1", Min = 0, Max = 1)] double Condition { get; set; }
     [RuleField("Paving of the road.")] RoadPaving Surface { get; }
-    [RuleField("Current RainRate / 20, clamped to 0–1.", Unit = "0–1", Min = 0, Max = 1)] double RainIntensity { get; }
+    [RuleField("Current liquid rain rate / 20, clamped to 0–1.", Unit = "0–1", Min = 0, Max = 1)] double RainIntensity { get; }
     [RuleRelation("The road's tile and hydrological map moisture.")] ITile Tile { get; }
 }
 
@@ -333,7 +333,7 @@ partial class SimulationWorld
             set => Write(Ecology.EnvironmentSystem.WaterStore.Snow, value); }
         // The local weather changes with the environment's steps only; the environment keeps it per tile.
         private Ecology.ClimateCell Climate => World.Environment.LocalClimate(Id);
-        public double Rain => Inside ? World.Environment.LiquidRainRate * Climate.RainMultiplier : 0;
+        public double Rain => Inside ? World.Environment.LiquidRainAt(Id) : 0;
         public double Snowfall => Inside ? World.Environment.SnowfallRate * Climate.RainMultiplier : 0;
         public double PotentialEvaporation => Inside ? World.Environment.PotentialEvaporation(Id) : 0;
         public double Temperature => Inside ? Climate.Forcing.Temperature : 0;
@@ -402,7 +402,7 @@ partial class SimulationWorld
             nameof(Drainage) => (w, id) => Within(w, id) ? SoilAt(w, id).DrainagePerHour : 0,
             nameof(Cover) => (w, id) => Within(w, id) ? w.Environment.Cover(id) : 0,
             nameof(Paved) => (w, id) => Within(w, id) && (w.Map.IsRoadTile(id) || w.Map.IsBuildingTile(id)) ? 1 : 0,
-            nameof(Rain) => (w, id) => Within(w, id) ? w.Environment.LiquidRainRate * w.Environment.LocalClimate(id).RainMultiplier : 0,
+            nameof(Rain) => (w, id) => Within(w, id) ? w.Environment.LiquidRainAt(id) : 0,
             nameof(Snowfall) => (w, id) => Within(w, id) ? w.Environment.SnowfallRate * w.Environment.LocalClimate(id).RainMultiplier : 0,
             nameof(PotentialEvaporation) => (w, id) => Within(w, id) ? w.Environment.PotentialEvaporation(id) : 0,
             nameof(Temperature) => (w, id) => Within(w, id) ? w.Environment.LocalClimate(id).Forcing.Temperature : 0,
@@ -538,7 +538,7 @@ partial class SimulationWorld
         internal override int Size() => World.Map.Tiles.Count;
         public double Condition { get => World.Map.GetRoadCondition(Id); set => World.Map.SetRoadCondition(Id, (float)value); }
         public RoadPaving Surface => World.Map.GetRoadPaving(Id);
-        public double RainIntensity => (float)Math.Clamp(World.Environment.RainRate / 20, 0, 1);
+        public double RainIntensity => (float)Math.Clamp(World.Environment.LiquidRainAt(Id) / 20, 0, 1);
         public ITile Tile { get { tile.Bind(World, Id); tile.Invalidate(); return tile; } }
     }
 

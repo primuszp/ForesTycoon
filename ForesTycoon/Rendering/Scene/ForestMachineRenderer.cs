@@ -639,6 +639,24 @@ namespace ForesTycoon
             }
         }
 
+        internal static void DrawWorks(Vector3 position, float tile, bool supplied)
+        {
+            var frame = Matrix4.CreateScale(tile) * Matrix4.CreateTranslation(position);
+            var lumber = Color.FromArgb(161, 113, 68);
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
+                Box(frame, new(-.88f, -.82f, .01f), new(.88f, .82f, .045f), Color.FromArgb(159, 143, 115));
+                for (int side = -1; side <= 1; side += 2) {
+                    float y = .72f * side;
+                    for (int i = 0; i < 3; i++) {
+                        float x = -.78f + .75f * i;
+                        Box(frame, new(x, y, .04f), new(x + .05f, y + .05f, supplied ? .54f : .20f), lumber);
+                    }
+                    Box(frame, new(-.78f, y, .14f), new(.77f, y + .04f, .18f), Color.FromArgb(208, 168, 95));
+                    if (supplied) Box(frame, new(-.78f, y, .48f), new(.77f, y + .06f, .54f), lumber);
+                }
+            });
+        }
+
         internal static void DrawIndustrialBuilding(Sawmill plant, float tile)
         {
             bool power = plant.Kind == ForestIndustry.PowerPlant;

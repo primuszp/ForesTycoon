@@ -60,6 +60,29 @@ partial class SimulationWorld
                 else Logistics.MaintainedFences.Remove(parcel.Number);
                 yield break;
             }
+            var work = (CompartmentWork)record.B;
+            if (work is CompartmentWork.PlanRotation or CompartmentWork.PlanContinuousCover or CompartmentWork.PlanConversion) {
+                if (record.C is < 1 or > 99) throw new ArgumentOutOfRangeException(nameof(record.C));
+                bool continuous = work != CompartmentWork.PlanRotation;
+                if (continuous && !Logistics.TreatmentAt(record.A).ContinuousCover) {
+                    foreach (var site in Logistics.Sites) {
+                        bool overlaps = false;
+                        foreach (int tile in site.Tiles) {
+                            yield return 1;
+                            if (Logistics.CompartmentAt(tile) == parcel) { overlaps = true; break; }
+                        }
+                        if (!overlaps) continue;
+                        var free = new WorkResult<bool>();
+                        foreach (int unit in Logistics.CanReleaseSiteWork(site, free)) yield return unit;
+                        if (!free.Value) { Logistics.Status = "Az üzemmódváltás előtt fejezd be a kijelölt kitermelést."; yield break; }
+                    }
+                }
+                Logistics.Treatments[parcel.Number] = new(continuous, record.C, work == CompartmentWork.PlanConversion);
+                Logistics.Status = $"#{parcel.Number} · kezelési terv mentve.";
+                yield break;
+            }
+            if (work == CompartmentWork.ApplyTreatment)
+                record = record with { B = (int)CompartmentWork.Thin, C = Logistics.TreatmentAt(record.A).Percent };
             var kind = (CompartmentWork)record.B switch {
                 CompartmentWork.Plant when Enum.IsDefined((ForestSpecies)record.C) && record.C != (int)ForestSpecies.None => WorldCommandKind.PlantForestArea,
                 CompartmentWork.Tend => WorldCommandKind.TendPlantation,
@@ -86,6 +109,22 @@ partial class SimulationWorld
             case WorldCommandKind.SetBehaviors:
                 foreach (int unit in ApplyBehaviorsWork(record.RuleJson)) yield return unit;
                 break;
+            case WorldCommandKind.BuildIndustrialPlant:
+                {
+                    var kind = (ForestIndustry)record.B;
+                    if (!Enum.IsDefined(kind) || kind == ForestIndustry.EstateSawmill) break;
+                    double price = Logistics.Gameplay.Evaluate("industry.buildPrice");
+                    if (!CanPay(price)) { Logistics.Status = Economy.NoFunds; break; }
+                    var placed = new WorkResult<bool>();
+                    foreach (int unit in Logistics.PlaceMillWork(record.A, placed, kind)) yield return unit;
+                    if (!placed.Value) break;
+                    Expenses += price;
+                    Logistics.Mills[^1].Works = new IndustrialWorks {
+                        MaterialNeeded = (int)Logistics.Gameplay.Evaluate("industry.buildMaterials"),
+                        WorkRemaining = Logistics.Gameplay.Evaluate("industry.buildSeconds") };
+                    Logistics.Status = "Építési terület lefoglalva. Az üzemi panelen rendeld meg az építőanyagot.";
+                    break;
+                }
             case WorldCommandKind.PlaceSawmill:
                 if (Logistics != null) foreach (int unit in Logistics.PlaceMillWork(record.A, new WorkResult<bool>(), (ForestIndustry)record.B)) yield return unit;
                 break;

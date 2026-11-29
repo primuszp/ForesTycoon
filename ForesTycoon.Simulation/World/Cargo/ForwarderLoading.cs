@@ -33,16 +33,16 @@ namespace ForesTycoon
         }
 
         // Reserve at grasp, deliver at release; volume and value in the grapple are part of the save state.
-        internal static bool Step(ForestMachine m, double dt, Action<float, double> receive)
+        internal static bool Step(ForestMachine m, double dt, Action<float, double> receive, float freeSpace = float.PositiveInfinity)
         {
             bool unloading = m.State == ForestMachineState.Unloading;
             if (!unloading && m.WorkTime == 0 && m.LogTransferVolume == 0 && m.Rule("loading.depart", dt) >= .5) return true;
             if (m.LogCycleDuration == 0) {
-                m.LogCycleDuration = m.Rule("loading.cycleSeconds", dt); m.WorkTime = 0;
+                m.LogCycleDuration = m.Rule("loading.cycleSeconds", dt) * (m.TuningSource?.OutdoorWorkTimeFactor(m.Tile) ?? 1); m.WorkTime = 0;
                 m.LogGripPhase = m.Rule("loading.gripPhase", dt);
                 m.LogReleasePhase = Math.Max(m.LogGripPhase + .01, m.Rule("loading.releasePhase", dt));
             }
-            if (m.WorkTime == 0 && (unloading ? m.Cargo <= .0001f : m.Source.Volume <= .0001f || m.Cargo >= m.Capacity - .0001f)) return true;
+            if (m.WorkTime == 0 && (unloading ? m.Cargo <= .0001f : m.Source.Available(m.DestinationGrade) <= .0001f || m.Cargo >= m.Capacity - .0001f)) return true;
             double before = Phase(m);
             m.WorkTime = Math.Min(m.LogCycleDuration, m.WorkTime + dt);
             if (m.LogCycleDuration - m.WorkTime < .000001) m.WorkTime = m.LogCycleDuration;
@@ -54,21 +54,31 @@ namespace ForesTycoon
                 amount = Math.Min(amount, (float)m.Rule(unloading ? "unloading.amount" : "loading.amount", dt));
                 if (unloading) {
                     m.LogTransferVolume = amount; m.LogTransferValue = m.Cargo > 0 ? m.CargoValue * amount / m.Cargo : 0;
+                    m.GrappleGrades = m.Grades.Share(amount, m.Cargo);
+                    m.Grades -= m.GrappleGrades;
                     m.Cargo -= amount; m.CargoValue -= m.LogTransferValue;
-                } else (m.LogTransferVolume, m.LogTransferValue) = m.Source.Take(amount);
+                } else (m.LogTransferVolume, m.LogTransferValue) = m.Source.Take(amount, m.DestinationGrade, out m.GrappleGrades);
             }
             if (before < m.LogReleasePhase && after >= m.LogReleasePhase)
             {
                 if (m.LogTransferVolume > 0) m.LogContacts++;
+                if (unloading && freeSpace < m.LogTransferVolume) {
+                    float overflow = m.LogTransferVolume - freeSpace;
+                    double overflowValue = m.LogTransferValue * overflow / m.LogTransferVolume;
+                    var returned = m.GrappleGrades.Share(overflow, m.LogTransferVolume);
+                    m.Grades += returned; m.GrappleGrades -= returned;
+                    m.Cargo += overflow; m.CargoValue += overflowValue;
+                    m.LogTransferVolume = freeSpace; m.LogTransferValue -= overflowValue;
+                }
                 if (unloading) receive(m.LogTransferVolume, m.LogTransferValue);
-                else { m.Cargo += m.LogTransferVolume; m.CargoValue += m.LogTransferValue; }
-                m.LogTransferVolume = 0; m.LogTransferValue = 0;
+                else { m.Grades += m.GrappleGrades; m.Cargo += m.LogTransferVolume; m.CargoValue += m.LogTransferValue; }
+                m.GrappleGrades = default; m.LogTransferVolume = 0; m.LogTransferValue = 0;
             }
             if (after < 1) return false;
             m.WorkTime = 0; m.LogCycleDuration = 0;
             if (unloading) return m.Cargo <= .0001f;
             // Capacity and source exhaustion complete the bounded transfer primitive; discretionary departure is authored.
-            return m.Cargo >= m.Capacity - .0001f || m.Source.Volume <= .0001f || m.Rule("loading.depart", dt) >= .5;
+            return m.Cargo >= m.Capacity - .0001f || m.Source.Available(m.DestinationGrade) <= .0001f || m.Rule("loading.depart", dt) >= .5;
         }
         internal static Vector3 Target(Vector3 pick, Vector3 drop, float phase, out float jaw)
         {

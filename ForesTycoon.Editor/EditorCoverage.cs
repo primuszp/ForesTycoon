@@ -24,6 +24,7 @@ internal static class EditorCoverage
             ["Name"] = "Térkép · Pálya neve", ["Seed"] = "Térkép · Generálás", ["Size"] = "Térkép · Méret", ["MaxHeight"] = "Térkép · Domborzat magassága",
             ["InitialState"] = "Jelenet… · rögzített nyitójelenet", ["SoilTypes"] = "Talajtípusok", ["SoilPaint"] = "Térkép · Talaj réteg",
             ["ElevationZones"] = "Térkép · Magassági övek réteg", ["ProfileScale"] = "Talajtípusok · Rétegrend (nagyítás)", ["Biomes"] = "Biomok", ["GroundMaterials"] = "Biomok · Felszínanyagok", ["HeightPaint"] = "Térkép · Domborzat és Víz réteg",
+            ["StandTreatments"] = "Térkép · Erdő · Erdőrészletek kezelése · Mentett kezelési terv",
             ["Compartments"] = "Térkép · Erdő · Erdőrészlet", ["ForestPaint"] = "Térkép · Erdő réteg", ["ForestFelling"] = "Térkép · Erdő réteg · Fakivágás", ["Springs"] = "Térkép · Víz réteg (forrás)", ["Species"] = "Fafajok",
             ["Roads"] = "Térkép · Utak és épületek", ["IndustryKinds"] = "Térkép · Utak és épületek", ["Sawmills"] = "Térkép · Utak és épületek", ["Depots"] = "Térkép · Utak és épületek",
             ["Missions"] = "Küldetések" },
