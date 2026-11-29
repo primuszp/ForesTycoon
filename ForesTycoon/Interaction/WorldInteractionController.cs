@@ -36,6 +36,7 @@ namespace ForesTycoon
         public int RoadDragStartTileId => roadDragStartTileId;
         public bool IsForestryDragging => forestryDragStartTileId >= 0;
         public bool IsRoadRemoval { get; private set; }
+        public bool BuildOwnedPlant { get; set; }
         public ForestIndustry Industry { get; set; } = ForestIndustry.Sawmill;
         public int ThinningPercent { get; set; } = 30;
         public ForestSpecies PlantingSpecies { get; set; } = ForestSpecies.Spruce;
@@ -97,7 +98,13 @@ namespace ForesTycoon
         /// <returns>True when the active world-edit tool consumed the release.</returns>
         public bool EndPrimaryGesture(bool hasHoveredNode)
         {
-            if(ActiveTool==TerrainEditTool.PlaceSawmill){if(world.HoveredTileId>=0)world.QueuePlaceIndustry(world.HoveredTileId, Industry);return true;}
+            if (ActiveTool == TerrainEditTool.PlaceSawmill) {
+                if (world.HoveredTileId >= 0) {
+                    if (BuildOwnedPlant && Industry != ForestIndustry.EstateSawmill) world.QueuePlantInvestment(world.HoveredTileId, Industry);
+                    else world.QueuePlaceIndustry(world.HoveredTileId, Industry);
+                }
+                return true;
+            }
             if(ActiveTool==TerrainEditTool.PlaceDepot){if(world.HoveredTileId>=0)world.QueuePlaceDepot(world.HoveredTileId);return true;}
             if(ActiveTool==TerrainEditTool.SendVehicle){if(world.HoveredTileId>=0)TargetPicked?.Invoke(world.HoveredTileId);return true;}
             if(ActiveTool is TerrainEditTool.PlaceStack or TerrainEditTool.RemoveStack){if(world.HoveredTileId>=0)world.QueueStackSite(world.HoveredTileId,ActiveTool==TerrainEditTool.RemoveStack);return true;}

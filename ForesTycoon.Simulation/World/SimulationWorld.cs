@@ -213,6 +213,71 @@ namespace ForesTycoon
         void IWorldCommandTarget.ExecuteTendPlantation(int from, int to) => ExecuteCommandSynchronously(new TendPlantationCommand(from, to));
         void IWorldCommandTarget.ExecutePlaceSawmill(int tile, ForestIndustry kind) => ExecuteCommandSynchronously(new PlaceSawmillCommand(tile, kind));
         public void QueuePlaceSawmill(int tileId) => Enqueue(new PlaceSawmillCommand(tileId));
+        internal void QueueRepeatHaul(int truck, bool repeat) => Enqueue(new RepeatHaulCommand(truck, repeat));
+        internal void QueueLandingCapacity(int tile, int capacity) => Enqueue(new LandingCapacityCommand(tile, capacity));
+        void IWorldCommandTarget.ExecuteRepeatHaul(int id, bool repeat)
+        {
+            var truck = Logistics.Trucks.Find(t => t.Id == id);
+            if (truck == null || repeat && (truck.Source == null || truck.HomeRequested || truck.Phase == TruckPhase.ToHome)) return;
+            truck.RepeatHaul = repeat;
+        }
+        void IWorldCommandTarget.ExecuteLandingCapacity(int tile, int capacity)
+        {
+            if (Logistics.StackAt(tile) is not { } stack || capacity < 0) return;
+            if (capacity > 0 && capacity < stack.Volume) { Logistics.Status = "Előbb szállítsd el a kereten felüli készletet."; return; }
+            stack.Capacity = capacity;
+        }
+        internal void QueuePurchase(int depot, FleetVehicleType type) => Enqueue(new BuyFleetVehicleCommand(depot, type));
+        internal void QueueFleetService(int id, bool truck) => Enqueue(new ScheduleFleetServiceCommand(id, truck));
+
+        void IWorldCommandTarget.ExecuteBuyFleetVehicle(int tile, FleetVehicleType type)
+        {
+            var depot = Logistics.Depots.Find(d => d.TileId == tile);
+            if (depot == null || !Enum.IsDefined(type)) { Logistics.Status = "Érvénytelen telephely vagy géptípus."; return; }
+            double price = Logistics.PurchasePrice(type);
+            if (!CanPay(price)) {
+                Logistics.Status = Economy.NoFunds;
+                return;
+            }
+            Logistics.AddFleetVehicle(depot, type);
+            Expenses += price;
+            Logistics.Status = $"Gép átvéve a #{tile} telephelyen · {price:N0} eFt.";
+        }
+
+        void IWorldCommandTarget.ExecuteFleetService(int id, bool truck)
+        {
+            var unit = truck ? Logistics.Trucks.Find(t => t.Id == id) : null;
+            var machine = truck ? null : Logistics.Machines.Find(m => m.Id == id);
+            var home = unit?.Home ?? machine?.Home;
+            var upkeep = unit?.Upkeep ?? machine?.Upkeep;
+            if (home == null || upkeep == null || upkeep.ServiceBooked) return;
+            if (Logistics.Machines.Exists(m => m.Home == home && m.Upkeep.ServiceBooked) ||
+                Logistics.Trucks.Exists(t => t.Home == home && t.Upkeep.ServiceBooked)) {
+                Logistics.Status = "A telephely műhelyhelye már foglalt."; return;
+            }
+            if (unit?.Phase == TruckPhase.Parked || machine is { Working: false } && machine.Tile == home.TileId) {
+                if (upkeep.Wear <= 0 && !upkeep.Broken) { Logistics.Status = "A gép szervizelt állapotban van."; return; }
+            } else if (unit != null) Logistics.SendHome(unit);
+            else Logistics.SendHome(machine);
+            upkeep.ServiceBooked = true;
+            Logistics.InvalidateOrderPreviews();
+            Logistics.Status = $"#{id} megelőző szervize előjegyezve.";
+        }
+
+        public void QueuePlantInvestment(int tile, ForestIndustry type) => Enqueue(new BuildIndustrialPlantCommand(tile, type));
+        internal void QueuePlantRenovation(int tile) => Enqueue(new RenovateIndustrialPlantCommand(tile));
+        void IWorldCommandTarget.ExecutePlantInvestment(int tile, ForestIndustry type) =>
+            ExecuteCommandSynchronously(new BuildIndustrialPlantCommand(tile, type));
+        void IWorldCommandTarget.ExecutePlantRenovation(int tile)
+        {
+            if (Logistics.MillAt(tile) is not { Works: { } works } || !works.Operational || works.Condition >= 1) return;
+            double cost = Logistics.Gameplay.Evaluate("industry.renovationCost") * (1 - works.Condition);
+            if (!CanPay(cost)) { Logistics.Status = Economy.NoFunds; return; }
+            Expenses += cost;
+            works.WorkRemaining = Logistics.Gameplay.Evaluate("industry.buildSeconds") * (1 - works.Condition);
+            if (works.WorkRemaining == 0) works.Condition = 1;
+        }
+        private bool CanPay(double cost) => behaviorPolicy.Gameplay.Evaluate("economy.invest", Balance - cost, Tuning[Tune.CreditLimit]) >= .5;
         public void QueuePlaceDepot(int tileId) => Enqueue(new PlaceDepotCommand(tileId));
         internal void QueueSendVehicle(int vehicleId, int tileId, int destination, bool truck) =>
             Enqueue(new SendVehicleCommand(vehicleId, tileId, destination, truck));

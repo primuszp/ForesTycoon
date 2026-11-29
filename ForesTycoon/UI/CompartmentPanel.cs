@@ -12,6 +12,12 @@ internal sealed class CompartmentPanel
     private readonly List<int> corners = new();
     private bool drawing;
     private int intensity = 30;
+    private bool continuous, conversion;
+    private ForestCompartment editing;
+    private StandTreatment loadedPlan;
+    private int previewTile = -1;
+    private (Vec2 Position, float Diameter, bool Marked)[] preview = Array.Empty<(Vec2, float, bool)>();
+    private string previewSummary;
     private ForestSpecies species = ForestSpecies.Oak;
     private TerrainMap map;
     private ForestCompartment sampled;
@@ -97,6 +103,9 @@ internal sealed class CompartmentPanel
         ImGui.TextWrapped($"#{parcel.Number} · {hectares:F2} ha · {total} élő egyed · {total / hectares:F0} db/ha");
         ImGui.TextWrapped($"Csemete {phases[0]} · suháng {phases[1]} · fiatal {phases[2]} · érett {phases[3]} · idős {phases[4]} · hanyatló {phases[5]}");
         ImGui.TextWrapped($"Vadkár · {browsedTrees} érintett élő fa · összesen {browsedMetres:F2} m lerágott vezérhajtás");
+        foreach (var site in world.Logistics.Sites)
+            if (site.CompartmentNumber == parcel.Number)
+                ImGui.TextUnformatted($"Kitermelési becslés {site.InitialVolume:F2} m³ · ténylegesen felvett {site.ExtractedVolume:F2} m³");
         if (measured != parcel || surfaceVersion != world.Map.SurfaceVersion) {
             measured = parcel;
             surfaceVersion = world.Map.SurfaceVersion;
@@ -127,9 +136,82 @@ internal sealed class CompartmentPanel
         if (ImGui.SmallButton("Telepítés")) world.QueueCompartmentOrder(selected, CompartmentWork.Plant, (int)species);
         ImGui.SameLine();
         if (ImGui.SmallButton("Ápolás")) world.QueueCompartmentOrder(selected, CompartmentWork.Tend);
-        ImGui.SliderInt("Gyérítési erély", ref intensity, 1, 99, "%d%%");
-        if (ImGui.SmallButton("Gyérítés kijelölése")) world.QueueCompartmentOrder(selected, CompartmentWork.Thin, intensity);
-        if (ImGui.SmallButton("Véghasználat kijelölése")) world.QueueCompartmentOrder(selected, CompartmentWork.Harvest);
+        var plan = world.Logistics.TreatmentAt(selected);
+        if (editing != parcel || loadedPlan != plan) {
+            editing = parcel;
+            loadedPlan = plan;
+            intensity = plan.Percent;
+            continuous = plan.ContinuousCover;
+            conversion = plan.Conversion;
+            previewTile = -1;
+        }
+        ImGui.SeparatorText("Részlet kezelési terve");
+        if (ImGui.RadioButton("Vágásos", !continuous)) { continuous = false; conversion = false; }
+        ImGui.SameLine();
+        if (ImGui.RadioButton("Átmeneti", conversion)) { continuous = true; conversion = true; }
+        ImGui.SameLine();
+        if (ImGui.RadioButton("Örökerdő", continuous && !conversion)) { continuous = true; conversion = false; }
+        ImGui.SliderInt("Tervezett körlapkivétel", ref intensity, 1, 99, "%d%%");
+        if (conversion) ImGui.TextWrapped("Átalakítás · a kisebb vágható törzsek kivétele a vastagabb fák koronájának ad helyet.");
+        else if (continuous)
+            ImGui.TextWrapped($"Szálankénti kivétel · projektkorlát {world.Logistics.Gameplay.Evaluate("forest.selectionLimit"):0.#}%. A jelölés a vastagabb vágható fákkal kezdődik.");
+        bool modified = conversion != plan.Conversion || continuous != plan.ContinuousCover || intensity != plan.Percent;
+        if (modified) {
+            previewTile = -1;
+            if (ImGui.SmallButton("Kezelési terv mentése"))
+                world.QueueCompartmentOrder(selected, conversion ? CompartmentWork.PlanConversion : continuous ? CompartmentWork.PlanContinuousCover : CompartmentWork.PlanRotation, intensity);
+        }
+        ImGui.BeginDisabled(modified);
+        ImGui.BeginDisabled(world.BoundaryPending);
+        if (ImGui.SmallButton("Törzstérkép a kiválasztott csempéről")) {
+            var trial = world.Logistics.PreviewThinning(selected, plan.Percent);
+            previewTile = selected;
+            previewSummary = trial.Occupied ? "Már kijelölt munkaterület." :
+                $"#{selected} · {world.Forest.ForestYear:F2}. év · {trial.Marks.Count} kiválasztott fa";
+            if (world.Forest.IndividualTrees.TryGet(selected, out var patch)) {
+                preview = new (Vec2, float, bool)[patch.Count];
+                for (int i = 0; i < patch.Count; i++) {
+                    var tree = patch.Trees[i];
+                    preview[i] = (new Vec2(tree.U, tree.V), tree.At(world.Forest.ForestYear).Diameter, trial.Marks.Contains(tree.Id));
+                }
+            } else preview = Array.Empty<(Vec2, float, bool)>();
+        }
+        ImGui.EndDisabled();
+        if (previewTile == selected) DrawStemMap();
+        double nextYear = world.Logistics.NextSelection(parcel);
+        bool resting = plan.ContinuousCover && world.Forest.ForestYear < nextYear;
+        if (resting) ImGui.TextUnformatted($"A következő visszatérés a {nextYear:F1}. erdőévben esedékes.");
+        ImGui.BeginDisabled(resting);
+        if (ImGui.SmallButton(plan.Conversion ? "Átalakító beavatkozás kijelölése" : plan.ContinuousCover ? "Szálalás kijelölése" : "Gyérítés kijelölése")) {
+            world.QueueCompartmentOrder(selected, CompartmentWork.ApplyTreatment);
+            previewTile = -1;
+        }
+        ImGui.EndDisabled();
+        if (!plan.ContinuousCover && ImGui.SmallButton("Véghasználat kijelölése"))
+            world.QueueCompartmentOrder(selected, CompartmentWork.Harvest);
+        ImGui.EndDisabled();
         ImGui.TextWrapped(world.Logistics.Status);
+    }
+
+    private void DrawStemMap()
+    {
+        ImGui.TextWrapped(previewSummary);
+        float size = Math.Clamp(ImGui.GetContentRegionAvail().X, 1, 190);
+        var origin = ImGui.GetCursorScreenPos();
+        ImGui.Dummy(new Vec2(size));
+        var draw = ImGui.GetWindowDrawList();
+        draw.AddRectFilled(origin, origin + new Vec2(size), 0xff283629);
+        draw.PushClipRect(origin, origin + new Vec2(size), true);
+        foreach (var stem in preview) {
+            var at = origin + stem.Position * size;
+            float radius = Math.Clamp(2 + stem.Diameter * 8, 2, 8);
+            draw.AddCircleFilled(at, radius, 0xff97bb8b);
+            if (stem.Marked) {
+                draw.AddCircle(at, radius + 2, 0xff53cbff, 16, 2);
+                draw.AddLine(at - new Vec2(radius), at + new Vec2(radius), 0xff53cbff, 2);
+            }
+        }
+        draw.PopClipRect();
+        ImGui.TextWrapped("Zöld pont · meghagyott fa. Áthúzott arany kör · kivétel. A pontméret a törzsátmérőt jelzi.");
     }
 }

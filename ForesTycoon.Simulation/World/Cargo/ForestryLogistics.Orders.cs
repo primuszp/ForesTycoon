@@ -28,6 +28,7 @@ namespace ForesTycoon
 
         private string MachineOrderRejection(ForestMachine machine, TimberStack source, bool mill = false, bool hasTimber = false)
         {
+            if (machine?.Upkeep.ServiceBooked == true) return "A gép műhelyszervizre van előjegyezve.";
             string kind = machine?.Kind == ForestMachineKind.Harvester ? "processor" : "forwarder";
             var inputs = new LogisticsInputs(MachineKind: kind == "processor" ? 0 : 1,
                 MachineCargo: (machine?.Cargo ?? 0) + (machine?.LogTransferVolume ?? 0),
@@ -36,7 +37,7 @@ namespace ForesTycoon
                 OrderHasTimber: hasTimber ? 1 : 0, OrderDestinationIsMill: mill ? 1 : 0);
             return OrderRejection(kind, machine?.Id ?? 0, inputs);
         }
-        private string TruckOrderRejection(FleetTruck truck, TimberStack source, bool mill) => OrderRejection("truck", truck?.Id ?? 0,
+        private string TruckOrderRejection(FleetTruck truck, TimberStack source, bool mill) => truck?.Upkeep.ServiceBooked == true ? "A jármű műhelyszervizre van előjegyezve." : OrderRejection("truck", truck?.Id ?? 0,
             new(MachineKind: 2, MachineCargo: truck?.Vehicle?.CargoAmount ?? 0, MachineCapacity: truck?.Vehicle?.CargoCapacity ?? 25,
                 MachineWear: truck?.Upkeep.Wear ?? 0, MachineHomeRequested: truck?.HomeRequested == true ? 1 : 0,
                 SourceStock: source?.Volume ?? 0, OrderDestinationIsMill: mill ? 1 : 0));

@@ -11,7 +11,10 @@ namespace ForesTycoon
             var inputs = new LogisticsInputs(MachineCargo: cargo, MachineCapacity: capacity, RouteDamage: damage, RouteSurface: surface, RouteFrom: from, RouteTo: to);
             if (rules.Evaluate(Behaviors, "route.allow", kind, (ulong)id, inputs) < .5) return float.PositiveInfinity;
             float cost = (float)rules.Evaluate(Behaviors, "route.cost", kind, (ulong)id, inputs);
-            return float.IsFinite(cost) && cost > 0 ? cost : float.PositiveInfinity;
+            if (!float.IsFinite(cost) || cost <= 0) return float.PositiveInfinity;
+            float grade = SegmentGrade(DrivingCentre(from), DrivingCentre(to));
+            float fill = kind == "forwarder" && capacity > 0 ? Math.Clamp(cargo / capacity, 0, 1) : 0;
+            return (float)(cost * TravelTimeFactor(to, grade, fill, terrain.IsRoadTile(to) ? 0 : (float)damage));
         }
         private System.Collections.Generic.IEnumerable<int> TruckPathWork(FleetTruck truck, int from, int to, WorkResult<(int[] Path, float Cost)> result)
             => terrain.FindNetworkPathWork(from, to, result,
@@ -22,7 +25,7 @@ namespace ForesTycoon
             return rules.Evaluate(Behaviors, hook, "truck", (ulong)(truck?.Id ?? vehicle.Id), new(
                 StepSeconds: dt, MachineKind: 2, MachineCargo: vehicle.CargoAmount, MachineCapacity: vehicle.CargoCapacity,
                 MachineWear: truck?.Upkeep.Wear ?? 0, MachineHomeRequested: truck?.HomeRequested == true ? 1 : 0,
-                SourceStock: truck?.Source?.Volume ?? 0, TransferRequested: requested, TransferLoaded: loaded,
+                SourceStock: AvailableFor(truck), TransferRequested: requested, TransferLoaded: loaded,
                 TransferUnloading: vehicle.TransportState == VehicleTransportState.Unloading ? 1 : 0,
                 MachineControl: (int)(truck?.Control ?? BehaviorAction.Autonomous)));
         }
@@ -37,7 +40,7 @@ namespace ForesTycoon
             StepSeconds: seconds, MachineKind: 2, MachineState: (int)truck.Phase,
             MachineCargo: truck.Vehicle?.CargoAmount ?? 0, MachineCapacity: truck.Vehicle?.CargoCapacity ?? 0,
             MachineWear: truck.Upkeep.Wear, MachineHomeRequested: truck.HomeRequested ? 1 : 0,
-            SourceStock: truck.Source?.Volume ?? 0, MachineControl: (int)truck.Control,
+            SourceStock: AvailableFor(truck), MachineControl: (int)truck.Control,
             MachineWorking: truck.Phase is TruckPhase.ToWork or TruckPhase.Working ? 1 : 0,
             MachineBroken: truck.Upkeep.Broken ? 1 : 0, MachineHasVehicle: truck.Vehicle == null ? 0 : 1,
             MachineTransit: truck.Vehicle?.Transit == true ? 1 : 0, MachineTransportState: (int)(truck.Vehicle?.TransportState ?? VehicleTransportState.Waiting),

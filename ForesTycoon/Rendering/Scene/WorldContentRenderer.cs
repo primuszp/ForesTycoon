@@ -38,6 +38,10 @@ namespace ForesTycoon
             if(logistics==null||logistics.Mills.Count==0)return;
             bool sawmills = false;
             foreach (var building in logistics.Mills) {
+                if (building.Works is { Operational: false } works) {
+                    ForestMachineRenderer.DrawWorks(building.Position, terrain.TileWidth, works.MaterialNeeded == 0);
+                    if (works.Condition >= 1) continue;
+                }
                 if (building.Kind is ForestIndustry.PaperMill or ForestIndustry.PowerPlant)
                     ForestMachineRenderer.DrawIndustrialBuilding(building, terrain.TileWidth);
                 else sawmills = true;
@@ -47,7 +51,7 @@ namespace ForesTycoon
                 footprint:DioramaScale.SawmillFootprint(terrain.TileWidth,terrain.TileHeight), omitNodes:millStockProps);
             using var state=mill.BeginBatch();
             foreach(var building in logistics.Mills){
-                if (building.Kind is ForestIndustry.Sawmill or ForestIndustry.EstateSawmill)
+                if (building.Kind is (ForestIndustry.Sawmill or ForestIndustry.EstateSawmill) && building.Works is not { Operational: false, Condition: >= 1 })
                     mill.DrawStatic(building.Position,settings,state);
             }
         }

@@ -7,6 +7,11 @@ using System.Text;
 
 namespace ForesTycoon.Rules;
 
+public readonly record struct StandTreatment(bool ContinuousCover, int Percent, bool Conversion = false)
+{
+    public static StandTreatment Default => new(false, 30);
+}
+
 /// <summary>A name a formula may use, bound to one input of the graph runtime.</summary>
 public sealed record FormulaName(string Name, BehaviorOperation Operation, string Key = "", string Help = "");
 
@@ -668,6 +673,9 @@ public sealed class WorldScenario
     public List<RoadSegment> Roads { get; set; } = new();
     /// <summary>Ordered tile-centre polygons of permanent forest compartments.</summary>
     public List<int[]> Compartments { get; set; } = new();
+    // Keyed by the first boundary vertex, also stable for parcels embedded in a captured scene.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<int, StandTreatment> StandTreatments { get; set; }
     /// <summary>Specialized plants indexed by footprint origin. An omitted type denotes the original estate mill.</summary>
     public Dictionary<int, ForestIndustry> IndustryKinds { get; set; } = new();
     /// <summary>Plant origins, retaining the original scene-file field name.</summary>
@@ -810,6 +818,9 @@ public sealed class WorldScenario
             if (!ForestBoundary.TryFill(corners, Size, Size, out var tiles) || tiles.Any(tile => !managedTiles.Add(tile)))
                 throw new InvalidDataException("Érvénytelen vagy átfedő erdőrészlethatár.");
         }
+        if (StandTreatments != null && StandTreatments.Any(p => p.Key < 0 || p.Key >= Size * Size ||
+            p.Value.Percent is < 1 or > 99 || p.Value.Conversion && !p.Value.ContinuousCover))
+            throw new InvalidDataException("Érvénytelen részlet vagy kivételi erély a kezelési tervben.");
         IndustryKinds ??= new();
         if (IndustryKinds.Any(entry => !Sawmills.Contains(entry.Key) || !Enum.IsDefined(entry.Value)))
             throw new InvalidDataException("Ismeretlen üzem vagy érvénytelen üzemtípus a pályán.");

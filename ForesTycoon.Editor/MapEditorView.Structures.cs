@@ -171,8 +171,14 @@ internal sealed partial class MapEditorView
             highlighted = null;
             ApplyScenario(world, "Építmény eltávolítva.");
         }
+        if (industry != ForestIndustry.EstateSawmill && selectedTile >= 0 && ImGui.SmallButton("Saját üzem építése a kijelölt csempén"))
+            world.QueuePlantInvestment(selectedTile, industry);
+        if (selectedTile >= 0 && world.Logistics.StackAt(selectedTile) == null &&
+            ImGui.SmallButton($"Sarang kijelölése · #{selectedTile}"))
+            world.QueueStackSite(selectedTile, false);
+        DepotPanel.Draw(world, editOrders: true);
         foreach (var mill in world.Logistics.Mills)
-            if (mill.Kind == ForestIndustry.PaperMill) IndustryPanel.Draw(world, mill);
+            if (mill.Kind == ForestIndustry.PaperMill || mill.Works != null) IndustryPanel.Draw(world, mill);
         if (world.SceneProblems.Count > 0) {
             EditorStyle.Section("Nem épült meg");
             ImGui.PushTextWrapPos(0);

@@ -30,7 +30,13 @@ namespace ForesTycoon
         TendPlantation,
         DefineCompartment,
         CompartmentOrder,
-        RoadMaintenance
+        RoadMaintenance,
+        BuyFleetVehicle,
+        ScheduleFleetService,
+        RepeatHaul,
+        SetLandingCapacity,
+        BuildIndustrialPlant,
+        RenovateIndustrialPlant
     }
 
     readonly record struct WorldCommandRecord(

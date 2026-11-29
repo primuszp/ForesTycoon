@@ -77,7 +77,7 @@ internal static class RuleEntityTexts
             ["road.condition"] = new("Állapot", "Az út állapota: 1 = új, 0 = teljesen elkopott."),
             ["road.surface"] = new("Burkolat", "Az út burkolata: aszfalt vagy makadám."),
             ["road.surface.asphalt"] = new("aszfalt"), ["road.surface.macadam"] = new("makadám"),
-            ["road.rainIntensity"] = new("Eső erőssége", "A pillanatnyi csapadék 20 mm/óra arányában, 0–1 közé szorítva."),
+            ["road.rainIntensity"] = new("Eső erőssége", "A helyi folyékony csapadék 20 mm/órához viszonyítva, legfeljebb 1. Havazáskor 0."),
             ["road.tile"] = new("Csempe", "Az út csempéje: talaj, nedvesség."),
 
             ["trail"] = new("Közelítőnyom", "Ideiglenes erdei nyom. A gépek mélyítik a vályúit és nullázzák az állásidejét.") { Element = "nyom" },

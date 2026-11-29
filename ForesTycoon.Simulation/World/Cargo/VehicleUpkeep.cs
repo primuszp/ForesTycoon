@@ -15,6 +15,7 @@ namespace ForesTycoon
         /// <summary>0 new … 1 worn out.</summary>
         internal float Wear;
         internal bool Broken;
+        internal bool ServiceBooked;
         /// <summary>Seconds until the mechanic has the broken vehicle running again.</summary>
         internal float RepairLeft;
         internal uint Seed;
@@ -79,9 +80,17 @@ namespace ForesTycoon
         internal double Service(double seconds, GameTuning t = null)
         {
             t ??= GameTuning.Default;
-            if (Broken || Wear <= 0) return 0;
+            if (Broken) {
+                RepairLeft -= (float)seconds;
+                if (RepairLeft > 0) return 0;
+                Broken = false;
+                RepairLeft = 0;
+                return t.VehicleRules.Evaluate(VehicleResponse.RepairCost, [t[Tune.RepairBaseCost], t[Tune.RepairWearCost], Wear]);
+            }
+            if (Wear <= 0) { ServiceBooked = false; return 0; }
             float relief = Math.Min(Wear, (float)t.VehicleRules.Evaluate(VehicleResponse.ServiceRelief, [Wear, t[Tune.ServicePerSecond], seconds]));
             Wear -= relief;
+            if (Wear == 0) ServiceBooked = false;
             return t.VehicleRules.Evaluate(VehicleResponse.ServiceCost, [relief, t[Tune.ServiceCostPerWear]]);
         }
     }

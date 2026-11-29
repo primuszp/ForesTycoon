@@ -341,7 +341,11 @@ namespace ForesTycoon.Editor
                     // Graph-editing fixture, independent of player road-connectivity validation.
                     trailWorld.Map.MarkSkidTrailPath(trailStart, trailStart + 2);
                     var trailIds = trailWorld.Map.SkidTrailTiles.OrderBy(id => id).ToArray();
-                    foreach (int id in trailIds) trailWorld.Map.SetSkidTrailState(id, .8f, .5f);
+                    foreach (int id in trailIds) {
+                        trailWorld.Map.SetSkidTrailState(id, .8f, .5f);
+                        trailWorld.Environment.SetWater(id, Ecology.EnvironmentSystem.WaterStore.Soil, 0);
+                        trailWorld.Environment.SetWater(id, Ecology.EnvironmentSystem.WaterStore.Surface, 0);
+                    }
                     var trailProject = trailWorld.RuleProjectDocument; trailProject.World = null; trailProject.Algorithms = null;
                     string trailPath = Path.Combine(output, "trail-regeneration.project.json");
                     RuleProject.WriteAtomic(trailPath, trailProject.ToJson());
@@ -367,7 +371,7 @@ namespace ForesTycoon.Editor
                     ui.MouseMove((int)a.X, (int)a.Y); TrailFrames(2); ui.MouseButton(0, true); TrailFrames(2);
                     ui.MouseMove((int)b.X, (int)b.Y); TrailFrames(2); ui.MouseButton(0, false); TrailFrames(12); trailWorld.ExecutePendingCommands();
                     var connected = trailWorld.RuleProjectDocument.Rules.Single(r => r.Id == "trail.age").Effects[0].Influence.Terms.Single();
-                    Require(connected.Factors.Single().Source == "wear", "Trail drag did not apply its chosen source to the runtime.");
+                    Require(connected.Factors.Count(f => f.Source == "wear") == 1 && connected.Factors.Any(f => f.Source == "tile.wetness"), "Trail drag did not apply its chosen source to the runtime.");
                     trailWorld.RuleBook.Run(trailWorld, .1, 0);
                     Require(Math.Abs(trailWorld.Map.GetSkidTrailWear(trailIds[0]) - .768) < 1e-6, "Runtime did not execute the graph's chosen regeneration multiplier.");
                     ui.MouseMove(0, 0);

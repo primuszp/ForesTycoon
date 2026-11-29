@@ -6,11 +6,18 @@ using System.Text.Json;
 namespace ForesTycoon;
 
 internal sealed record ForestCompartment(int Number, int[] Corners, int[] Tiles, ForestBoundary.Span[] Outline);
-internal enum CompartmentWork { Plant, Tend, Thin, Harvest, BuildFence, RepairFence, SetFenceMaintenance }
+internal enum CompartmentWork { Plant, Tend, Thin, Harvest, BuildFence, RepairFence, SetFenceMaintenance, PlanRotation, PlanContinuousCover, ApplyTreatment, PlanConversion }
 
 internal sealed partial class ForestryLogistics
 {
     internal readonly List<ForestCompartment> Compartments = new();
+    internal readonly Dictionary<int, StandTreatment> Treatments = new();
+    internal readonly Dictionary<int, double> LastSelection = new();
+    internal double NextSelection(ForestCompartment parcel) =>
+        parcel != null && LastSelection.TryGetValue(parcel.Number, out double last)
+            ? last + Gameplay.Evaluate("forest.selectionInterval") : 0;
+    internal StandTreatment TreatmentAt(int tile) => CompartmentAt(tile) is { } parcel
+        ? Treatments.GetValueOrDefault(parcel.Number, StandTreatment.Default) : StandTreatment.Default;
     private readonly Dictionary<int, double> fenceServicedAt = new();
     internal ICollection<int> FencedCompartments => fenceServicedAt.Keys;
     internal readonly SortedSet<int> MaintainedFences = new();

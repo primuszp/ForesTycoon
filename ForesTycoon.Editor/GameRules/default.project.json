@@ -1,6 +1,6 @@
 {
   "schema": "forest-rule-project",
-  "version": 14,
+  "version": 19,
   "name": "ForesTycoon szab\u00E1lyrendszer",
   "presentation": {
     "actorAnimations": {
@@ -22437,6 +22437,448 @@
         ]
       },
       {
+        "id": "default.gameplay.forest.selectionInterval",
+        "name": "Visszatérési idő a folyamatos erdőborításban",
+        "hook": "forest.selectionInterval",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Visszatérési idő a folyamatos erdőborításban",
+            "operation": "Constant",
+            "value": 8,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.sawDiameter",
+        "name": "Fűrészrönk alsó törzsátmérője",
+        "hook": "industry.sawDiameter",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Fűrészrönk alsó törzsátmérője",
+            "operation": "Constant",
+            "value": 0.22,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.pulpDiameter",
+        "name": "Papírfa alsó törzsátmérője",
+        "hook": "industry.pulpDiameter",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Papírfa alsó törzsátmérője",
+            "operation": "Constant",
+            "value": 0.1,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.field.snowGripLoss",
+        "name": "Összefüggő hótakaró tapadásvesztése",
+        "hook": "field.snowGripLoss",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Összefüggő hótakaró tapadásvesztése",
+            "operation": "Constant",
+            "value": 0.4,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.field.uphillDelay",
+        "name": "Emelkedő haladási időtöbblete egységnyi meredekségnél",
+        "hook": "field.uphillDelay",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Emelkedő haladási időtöbblete egységnyi meredekségnél",
+            "operation": "Constant",
+            "value": 2,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.field.loadedRutDelay",
+        "name": "Rakott kihordó időtöbblete mély keréknyomban",
+        "hook": "field.loadedRutDelay",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Rakott kihordó időtöbblete mély keréknyomban",
+            "operation": "Constant",
+            "value": 1.5,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.field.surfaceDelay",
+        "name": "Járófelület időtöbblete teljes állapotvesztésnél",
+        "hook": "field.surfaceDelay",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Járófelület időtöbblete teljes állapotvesztésnél",
+            "operation": "Constant",
+            "value": 0.65,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.field.rainDelay",
+        "name": "Kültéri gépi munka időtöbblete egységnyi esőintenzitásnál",
+        "hook": "field.rainDelay",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Kültéri gépi munka időtöbblete egységnyi esőintenzitásnál",
+            "operation": "Constant",
+            "value": 0.018,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.buildPrice",
+        "name": "Ipari beruházás induló költsége",
+        "hook": "industry.buildPrice",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Ipari beruházás induló költsége",
+            "operation": "Constant",
+            "value": 10000,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.buildMaterials",
+        "name": "Építőanyag-szükséglet",
+        "hook": "industry.buildMaterials",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Építőanyag-szükséglet",
+            "operation": "Constant",
+            "value": 25,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.buildSeconds",
+        "name": "Kivitelezési idő",
+        "hook": "industry.buildSeconds",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Kivitelezési idő",
+            "operation": "Constant",
+            "value": 20,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.upkeepRate",
+        "name": "Üzemfenntartás",
+        "hook": "industry.upkeepRate",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Üzemfenntartás",
+            "operation": "Constant",
+            "value": 0.02,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.deteriorationRate",
+        "name": "Üzemi állapotromlás",
+        "hook": "industry.deteriorationRate",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Üzemi állapotromlás",
+            "operation": "Constant",
+            "value": 0.0001,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.renovationCost",
+        "name": "Teljes üzemfelújítás",
+        "hook": "industry.renovationCost",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Teljes üzemfelújítás",
+            "operation": "Constant",
+            "value": 1000,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.fleet.processorPrice",
+        "name": "Processzor vételára",
+        "hook": "fleet.processorPrice",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "price",
+        "nodes": [
+          {
+            "id": "price",
+            "name": "Processzor vételára",
+            "operation": "Constant",
+            "value": 75000,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.fleet.forwarderPrice",
+        "name": "Kihordó vételára",
+        "hook": "fleet.forwarderPrice",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "price",
+        "nodes": [
+          {
+            "id": "price",
+            "name": "Kihordó vételára",
+            "operation": "Constant",
+            "value": 50000,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.fleet.truckPrice",
+        "name": "Rönkszállító vételára",
+        "hook": "fleet.truckPrice",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "price",
+        "nodes": [
+          {
+            "id": "price",
+            "name": "Rönkszállító vételára",
+            "operation": "Constant",
+            "value": 30000,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.selectionAllow",
+        "name": "Szálalásra alkalmas törzs",
+        "hook": "forest.selectionAllow",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "allow",
+        "nodes": [
+          {
+            "id": "diam",
+            "name": "Törzsátmérő (m)",
+            "operation": "Input",
+            "value": 0,
+            "key": "tree.diameter",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          },
+          {
+            "id": "min",
+            "name": "Célátmérő alsó határa (m)",
+            "operation": "Constant",
+            "value": 0.14,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 140
+          },
+          {
+            "id": "allow",
+            "name": "Eléri a kiválasztási méretet",
+            "operation": "Greater",
+            "value": 0,
+            "key": "",
+            "a": "diam",
+            "b": "min",
+            "c": "",
+            "x": 260,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.selectionLimit",
+        "name": "Szálalási körlapkivétel felső határa",
+        "hook": "forest.selectionLimit",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "cap",
+        "nodes": [
+          {
+            "id": "cap",
+            "name": "Legnagyobb kivétel (%)",
+            "operation": "Constant",
+            "value": 25,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
         "id": "default.gameplay.forest.designateAllow",
         "name": "Kitermel\u00E9s kijel\u00F6l\u00E9s\u00E9nek enged\u00E9lye",
         "hook": "forest.designateAllow",
@@ -34233,6 +34675,15 @@
                 "amountScale": 1,
                 "factors": [
                   {
+                    "source": "tile.wetness",
+                    "shape": "linear",
+                    "inputLow": 0,
+                    "inputHigh": 1,
+                    "outputLow": 1,
+                    "outputHigh": 4,
+                    "breakpoints": null
+                  },
+                  {
                     "source": "vehicle.fill",
                     "shape": "linear",
                     "inputLow": 0,
@@ -34554,7 +35005,17 @@
                 "amount": 0.4,
                 "amountField": "",
                 "amountScale": 1,
-                "factors": [],
+                "factors": [
+                  {
+                    "source": "tile.wetness",
+                    "shape": "linear",
+                    "inputLow": 0,
+                    "inputHigh": 1,
+                    "outputLow": 1,
+                    "outputHigh": 0.08,
+                    "breakpoints": null
+                  }
+                ],
                 "conditions": []
               }
             ]

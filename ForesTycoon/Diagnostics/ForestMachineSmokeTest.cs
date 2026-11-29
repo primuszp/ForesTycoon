@@ -10,12 +10,12 @@ namespace ForesTycoon
     // Harvester → forwarder → landing → truck on a small map, rendered at a few moments.
     internal static class ForestMachineSmokeTest
     {
-        internal static void Run()
+        internal static void Run(bool investment = false)
         {
             using var window = new NativeWindow(new NativeWindowSettings { StartVisible = false, ClientSize = new Vector2i(1100, 800),
                 API = ContextAPI.OpenGL, APIVersion = new Version(3, 3), Profile = ContextProfile.Core });
             window.Context.MakeCurrent(); RenderDevice.Initialize(); GL.Enable(EnableCap.DepthTest); GL.Viewport(0, 0, 1100, 800);
-            string output = Path.GetFullPath("artifacts/forest-machines"); Directory.CreateDirectory(output);
+            string output = Path.GetFullPath(investment ? "artifacts/plant-construction" : "artifacts/forest-machines"); Directory.CreateDirectory(output);
             try
             {
                 var terrain = new Terrain(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
@@ -33,7 +33,7 @@ namespace ForesTycoon
                     terrain.Map.MarkSkidTrailPath(117, 85);   // a side branch: a T junction on the trail
                     var logistics = simulation.Logistics;
                     var vehicles = logistics.Vehicles;
-                    Require(logistics.PlaceMill(195), logistics.Status);
+                    if (!investment) Require(logistics.PlaceMill(195), logistics.Status);
                     Require(logistics.PlaceDepot(67), logistics.Status);
                     logistics.Designate(stand);
                     var site = logistics.Sites[0];
@@ -44,6 +44,26 @@ namespace ForesTycoon
                         new GraphicsSettings { Fog = false, Weather = false, Wildlife = false }, logistics: logistics);
                     double time = 0;
                     void Step(double seconds) { for (int i = 0; i < seconds * 30; i++) { logistics.Update(1.0 / 30); vehicles.Update(1.0 / 30); SimulationWork.Complete(simulation.TrafficWork()); time += 1.0 / 30; } }
+                    if (investment) {
+                        simulation.QueuePlantInvestment(195, ForestIndustry.Sawmill);
+                        simulation.ExecutePendingCommands();
+                        var works = logistics.MillAt(195)?.Works ?? throw new InvalidOperationException(logistics.Status);
+                        Capture(scene, terrain, "01-alapozas", time);
+                        while (logistics.InTransit(195, IndustrySupply.ConstructionMaterials) < works.MaterialNeeded) {
+                            int before = logistics.InTransit(195, IndustrySupply.ConstructionMaterials);
+                            simulation.QueueIndustrySupply(195, IndustrySupply.ConstructionMaterials);
+                            simulation.ExecutePendingCommands();
+                            Require(logistics.InTransit(195, IndustrySupply.ConstructionMaterials) > before, logistics.Status);
+                        }
+                        for (int i = 0; i < 12000 && works.MaterialNeeded > 0; i++) Step(1d / 30);
+                        Require(works.MaterialNeeded == 0 && !works.Operational, "Material delivery failed.");
+                        Capture(scene, terrain, "02-kivitelezes", time);
+                        for (int i = 0; i < 12000 && !works.Operational; i++) Step(1d / 30);
+                        Require(works.Operational, "Commissioning failed.");
+                        Capture(scene, terrain, "03-fureszmalom", time);
+                        Console.WriteLine($"Saját fűrészmalom, három építési állapot: {output}");
+                        return;
+                    }
                     Capture(scene, terrain, "depot", time);
                     // The order tool's ground marks: target stacks glowing, the cursor tile, a forwarder and a truck route.
                     var orders = terrain.Orders;
@@ -89,7 +109,7 @@ namespace ForesTycoon
 
             void Capture(TerrainRenderer scene, Terrain terrain, string name, double seconds)
             {
-                terrain.Map.TryGetTileCenter(100, out Vector3 centre);
+                terrain.Map.TryGetTileCenter(investment ? 195 : 100, out Vector3 centre);
                 RenderDevice.SetCamera(Matrix4.CreateTranslation(-centre) * Matrix4.CreateRotationZ(-MathF.PI / 4)
                     * Matrix4.CreateRotationX(-0.95f) * Matrix4.CreateOrthographicOffCenter(-24, 24, -17, 17, -400, 400));
                 GL.ClearColor(0.16f, 0.2f, 0.26f, 1); GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);

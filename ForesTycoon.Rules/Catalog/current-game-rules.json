@@ -2669,7 +2669,7 @@
       "scope": "\u00C1thalad\u00E1s",
       "schedule": "Csemp\u00E9re bel\u00E9p\u00E9s",
       "execution": "EditableGraph",
-      "description": "Egy k\u00F6z\u00F6s, szerkeszthet\u0151 esem\u00E9nygr\u00E1f az \u00FAt\u00E1llapot, a nyomv\u00E1ly\u00FA \u00E9s a pihen\u0151id\u0151 v\u00E1ltoztat\u00E1s\u00E1ra. A f\u00F6ld\u00FAt forgalmi kop\u00E1s\u00E1t a j\u00E1rm\u0171 \u00F6sszt\u00F6mege, a talaj teherb\u00EDr\u00E1sa \u00E9s a v\u00EDzbor\u00EDt\u00E1s egy\u00FCtt hat\u00E1rozza meg.",
+      "description": "A f\u00F6ld\u00FAt kop\u00E1s\u00E1t az \u00F6sszt\u00F6meg, a teherb\u00EDr\u00E1s \u00E9s a v\u00EDzbor\u00EDt\u00E1s alak\u00EDtja. A k\u00F6zel\u00EDt\u0151nyomon a rakom\u00E1ny okozta m\u00E9ly\u00FCl\u00E9s az \u00E1tnedvesed\u00E9ssel n\u0151.",
       "formula": "",
       "notes": "",
       "reads": [
@@ -2680,6 +2680,7 @@
         "road.condition",
         "trail.wear",
         "soil.bearing",
+        "water.root",
         "water.surface"
       ],
       "writes": [
@@ -2759,12 +2760,14 @@
       "scope": "Nyomcsempe",
       "schedule": "\u00DAt-id\u0151j\u00E1r\u00E1si friss\u00EDt\u00E9s",
       "execution": "EditableExpressions",
-      "description": "A gr\u00E1fos szab\u00E1ly alapbe\u00E1ll\u00EDt\u00E1sa: a v\u00E1ly\u00FA \u00E9vente 0,4-et enyh\u00FCl; a k\u00E9t szerkeszthet\u0151 felt\u00E9tel (el\u00E9g haszn\u00E1lat n\u00E9lk\u00FCli id\u0151 \u00E9s kis v\u00E1ly\u00FAm\u00E9lys\u00E9g) egy\u00FCtt v\u00E1ltja ki a megsz\u0171n\u00E9st. Az \u00FAtvonalak \u00FAjraellen\u0151rz\u0151dnek.",
-      "formula": "kop\u00E1s = max(0; kop\u00E1s \u2212 0,4 \u00D7 l\u00E9p\u00E9s); t\u00E9tlens\u00E9g \u002B= l\u00E9p\u00E9s; megsz\u0171nik, ha t\u00E9tlens\u00E9g \u2265 ben\u00F6v\u00E9s \u00E9s kop\u00E1s \u2264 0,001",
+      "description": "A v\u00E1ly\u00FA sz\u00E1raz talajon \u00E9vente 0,4-et enyh\u00FCl. Tel\u00EDtett talajon a regener\u00E1ci\u00F3 a sz\u00E1raz \u00FCtem 8%-a. Pihent \u00E9s kisimult nyomon visszan\u0151 a n\u00F6v\u00E9nyzet.",
+      "formula": "regener\u00E1ci\u00F3 = 0,4 \u00D7 (1 \u2212 0,92 \u00D7 \u00E1tnedvesed\u00E9s) \u00D7 eltelt erd\u0151\u00E9vek",
       "notes": "",
       "reads": [
         "trail.wear",
         "trail.idle",
+        "water.root",
+        "water.surface",
         "calendar.time",
         "rules.behaviors"
       ],
@@ -2800,13 +2803,15 @@
       "scope": "H\u00E1l\u00F3zat / forr\u00E1s \u00E9s c\u00E9l",
       "schedule": "Utas\u00EDt\u00E1s / h\u00E1l\u00F3zatv\u00E1ltoz\u00E1s",
       "execution": "NativeCode",
-      "description": "K\u00F6z\u00F6s \u00FAt- \u00E9s nyomh\u00E1l\u00F3zat, k\u00F6lcs\u00F6n\u00F6s csatlakoz\u00E1sok, burkolat \u00E9s nyomv\u00E1ly\u00FA szerinti k\u00F6lts\u00E9g. A teheraut\u00F3 a telephely megk\u00F6zel\u00EDt\u00E9si \u00FAtj\u00E1val egy\u00FCtt v\u00E1laszt el\u00E9rhet\u0151 dokkp\u00E1rt; a forwarder el\u0151n\u00E9zete ugyanazt a t\u00E9nyleges forr\u00E1sdokkot haszn\u00E1lja, mint a v\u00E9grehajt\u00E1s. \u00DAtmegszakad\u00E1skor szeletelten \u00FAjraterveznek, a rakom\u00E1ny \u00E9s a g\u00E9p helye megmarad. Azonos k\u00F6lts\u00E9gn\u00E9l a rendezett dokksorrend d\u00F6nt.",
+      "description": "Az \u00FAtkeres\u0151 a k\u00F6lcs\u00F6n\u00F6sen csatlakoz\u00F3 \u00FAtszakaszokat az emelked\u0151, a burkolat \u00E1llapota, a h\u00F3takar\u00F3 \u00E9s a burkolatlan talaj j\u00E1rhat\u00F3s\u00E1ga alapj\u00E1n \u00E1razza. A kihord\u00F3 rakod\u00E1s ut\u00E1n a t\u00E9nyleges t\u00F6lt\u00F6tts\u00E9g\u00E9vel tervez. M\u00E9ly nyomban ugyanaz az id\u0151t\u00F6bblet sz\u00E1m\u00EDt az \u00FAtv\u00E1laszt\u00E1sban \u00E9s a halad\u00E1sban. A teheraut\u00F3 a telephely megk\u00F6zel\u00EDt\u00E9si \u00FAtj\u00E1val egy\u00FCtt v\u00E1laszt el\u00E9rhet\u0151 dokkp\u00E1rt; a forwarder el\u0151n\u00E9zete ugyanazt a t\u00E9nyleges forr\u00E1sdokkot haszn\u00E1lja, mint a v\u00E9grehajt\u00E1s. \u00DAtmegszakad\u00E1skor szeletelten \u00FAjraterveznek, a rakom\u00E1ny \u00E9s a g\u00E9p helye megmarad. Azonos k\u00F6lts\u00E9gn\u00E9l a rendezett dokksorrend d\u00F6nt.",
       "formula": "",
       "notes": "",
       "reads": [
         "road.network",
         "trail.network",
         "trail.wear",
+        "trail.trafficability",
+        "vehicle.cargo",
         "buildings.footprint",
         "timber.stacks"
       ],
@@ -3141,7 +3146,7 @@
       "scope": "Flottaj\u00E1rm\u0171",
       "schedule": "Munka / mozg\u00E1s",
       "execution": "EditableGraph",
-      "description": "Terhel\u00E9si szorz\u00F3val kopik; saj\u00E1t seedelt xorshift-gener\u00E1torb\u00F3l sorsolt meghib\u00E1sod\u00E1s. Teheraut\u00F3-terhel\u00E9s: nyomon 2, \u00FAton 1, rakom\u00E1nyt\u00E9nyez\u0151 1 \u002B 0,5 \u00D7 tel\u00EDtetts\u00E9g.",
+      "description": "Terhel\u00E9si szorz\u00F3val kopik; saj\u00E1t seedelt xorshift-gener\u00E1torb\u00F3l sorsolt meghib\u00E1sod\u00E1s. Az ig\u00E9nybev\u00E9telt a rakom\u00E1ny, a burkolat, a h\u00F3 \u00E9s a burkolatlan talaj j\u00E1rhat\u00F3s\u00E1ga alak\u00EDtja.",
       "formula": "kop\u00E1s \u002B= 0,00025 \u00D7 ig\u00E9nybev\u00E9tel \u00D7 s; meghib\u00E1sod\u00E1s-es\u00E9ly = 0,004 \u00D7 kop\u00E1s\u00B2 \u00D7 ig\u00E9nybev\u00E9tel \u00D7 s",
       "notes": "",
       "reads": [
@@ -3357,7 +3362,7 @@
       "scope": "2\u00D72 cella",
       "schedule": "J\u00E1t\u00E9kosparancs",
       "execution": "EditableGraph",
-      "description": "S\u00EDk, sz\u00E1raz, \u00FCres, \u00FAt melletti telephely. Az els\u0151 egy processzort, forwardert \u00E9s r\u00F6nksz\u00E1ll\u00EDt\u00F3t ad. Jelenleg nincs telephely\u00E9p\u00EDt\u00E9si vagy j\u00E1rm\u0171v\u00E1s\u00E1rl\u00E1si k\u00F6lts\u00E9g. Az enged\u00E9ly \u00E9s az indul\u00F3 darabsz\u00E1mok k\u00F6z\u00F6s gr\u00E1fokb\u00F3l futnak.",
+      "description": "S\u00EDk, sz\u00E1raz, \u00FCres, \u00FAt melletti telephely. Az els\u0151 egy processzort, forwardert \u00E9s r\u00F6nksz\u00E1ll\u00EDt\u00F3t ad. A tov\u00E1bbi g\u00E9pek v\u00E9tel\u00E1r\u00E1t a projekt g\u00E9pt\u00EDpusonk\u00E9nt adja meg. Az enged\u00E9ly \u00E9s az indul\u00F3 darabsz\u00E1mok k\u00F6z\u00F6s gr\u00E1fokb\u00F3l futnak.",
       "formula": "",
       "notes": "",
       "reads": [
@@ -3367,7 +3372,8 @@
         "road.network",
         "forest.trees",
         "harvest.sites",
-        "buildings.footprint"
+        "buildings.footprint",
+        "rules.behaviors"
       ],
       "writes": [
         "buildings.footprint",
@@ -3377,6 +3383,10 @@
         {
           "file": "ForesTycoon.Simulation/World/Cargo/ForestryLogistics.Fleet.cs",
           "symbol": "PlaceDepotWork"
+        },
+        {
+          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "symbol": "fleet.processorPrice"
         }
       ],
       "parameters": [],
@@ -3905,7 +3915,7 @@
         },
         {
           "file": "ForesTycoon.Editor/GameRules/default.project.json",
-          "symbol": "industry.batchInput"
+          "symbol": "industry.sawDiameter"
         }
       ],
       "parameters": [],

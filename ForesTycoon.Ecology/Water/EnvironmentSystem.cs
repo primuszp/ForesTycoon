@@ -90,6 +90,11 @@ namespace ForesTycoon.Ecology
         internal double SnowWaterAt(int id) => snow[id];
         internal double SnowCoverAt(int id) => Math.Clamp(snow[id] / 6, 0, 1);
         internal double LiquidRainRate => Preset == WeatherPreset.Snow ? 0 : RainRate;
+        internal double LiquidRainAt(int tile)
+        {
+            double rain = LiquidRainRate;
+            return rain > 0 ? rain * LocalClimate(tile).RainMultiplier : 0;
+        }
         internal double SnowfallRate => Preset == WeatherPreset.Snow ? RainRate : 0;
         internal double StoredWater
         {

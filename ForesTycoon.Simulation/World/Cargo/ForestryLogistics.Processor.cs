@@ -4,7 +4,7 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon;
 
-internal readonly record struct ProcessorStem(ulong Id, float X, float Y, float Z, ForestSpecies Species, bool Standing = false)
+internal readonly record struct ProcessorStem(ulong Id, float X, float Y, float Z, ForestSpecies Species, bool Standing = false, float Diameter = 0)
 {
     internal Vector3 Point => new(X, Y, Z);
     internal PlanPoint Metres => new(X / WorldScale.MetresToWorld, Y / WorldScale.MetresToWorld);
@@ -22,9 +22,9 @@ partial class ForestryLogistics
         terrain.TryGetTileCenter(machine.Tile, out var centre);
         var origin = machine.Kinematics?.Units[0].Axle ?? new PlanPoint(centre.X / WorldScale.MetresToWorld, centre.Y / WorldScale.MetresToWorld);
         double best = double.PositiveInfinity;
-        bool Consider(ulong id, Vector3 point, ForestSpecies species, bool standing = false)
+        bool Consider(ulong id, Vector3 point, ForestSpecies species, float diameter = 0, bool standing = false)
         {
-            var target = new ProcessorStem(id, point.X, point.Y, point.Z, species, standing);
+            var target = new ProcessorStem(id, point.X, point.Y, point.Z, species, standing, diameter);
             if (machine.ProcessorStem?.Id == id) { result.Value = target; return true; }
             var delta = new PlanPoint(point.X / WorldScale.MetresToWorld, point.Y / WorldScale.MetresToWorld) - origin;
             double distance = delta.Dot(delta);
@@ -39,7 +39,7 @@ partial class ForestryLogistics
         if (patch.Logs != null) foreach (var log in patch.Logs) {
             yield return 1;
             var butt = terrain.GroundLogButt(tile, log.Tree, out _, out _);
-            if (Consider(log.Tree.Id, butt, log.Tree.Species)) yield break;
+            if (Consider(log.Tree.Id, butt, log.Tree.Species, log.Tree.Dimensions.Diameter)) yield break;
         }
         if (patch.UnattributedTimber > 0) Consider(0, centre, ForestSpecies.None);
         if (result.Value.HasValue || Tuning[Tune.SeasonalForestry] >= .5 && !CampOpen(site)) yield break;
@@ -48,7 +48,7 @@ partial class ForestryLogistics
             var tree = patch.Trees[i];
             if (site.MarkedTrees != null && !site.MarkedTrees.Contains(tree.Id) || !forest.CanFell(tree)) continue;
             var butt = terrain.GroundLogButt(tile, tree.Settle(forest.ForestYear), out _, out _);
-            if (Consider(tree.Id, butt, tree.Species, standing: true)) yield break;
+            if (Consider(tree.Id, butt, tree.Species, tree.At(forest.ForestYear).Diameter, standing: true)) yield break;
         }
     }
 

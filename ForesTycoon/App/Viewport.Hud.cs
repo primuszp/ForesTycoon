@@ -267,9 +267,15 @@ namespace ForesTycoon
                     ImGui.TextDisabled(SendHint + " Esc: mégse.");
                     break;
                 case TerrainEditTool.PlaceSawmill:
+                    bool owned = interaction.BuildOwnedPlant;
+                    if (ImGui.Checkbox("Saját beruházás", ref owned)) {
+                        interaction.BuildOwnedPlant = owned;
+                        if (owned && interaction.Industry == ForestIndustry.EstateSawmill) interaction.Industry = ForestIndustry.Sawmill;
+                    }
+                    if (owned) ImGui.TextUnformatted($"Építés {world.Logistics.Gameplay.Evaluate("industry.buildPrice"):N0} eFt · {world.Logistics.Gameplay.Evaluate("industry.buildMaterials")} egység építőanyag · száraz időben {world.Logistics.Gameplay.Evaluate("industry.buildSeconds"):N0} s");
                     if (ImGui.BeginCombo("Üzem", interaction.Industry.Label())) {
                         foreach (var kind in Enum.GetValues<ForestIndustry>())
-                            if (ImGui.Selectable(kind.Label(), interaction.Industry == kind)) interaction.Industry = kind;
+                            if ((!owned || kind != ForestIndustry.EstateSawmill) && ImGui.Selectable(kind.Label(), interaction.Industry == kind)) interaction.Industry = kind;
                         ImGui.EndCombo();
                     }
                     break;
@@ -457,6 +463,7 @@ namespace ForesTycoon
             }
             else
             {
+                DepotPanel.Draw(world);
                 ImGui.SeparatorText("Járműpark");
                 foreach (var machine in logistics.Machines) FleetMachineRow(machine);
                 foreach (var truck in logistics.Trucks) FleetTruckRow(truck);
