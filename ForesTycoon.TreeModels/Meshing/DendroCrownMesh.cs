@@ -412,4 +412,7 @@ namespace ForesTycoon.TreeModels
             }
             int count = lod == ForestLod.Far ? 3 : Math.Clamp((int)MathF.Round(sides * 0.42f * aspect), 3, lod == ForestLod.Near ? 8 : 6);
             for (int i = 1; i <= count; i++) rings.Add((i / (float)(count + 1), 1));
-  
+            return rings;
+        }
+    }
+}
