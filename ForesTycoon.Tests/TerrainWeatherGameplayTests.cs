@@ -60,6 +60,12 @@ public sealed class TerrainWeatherGameplayTests(ITestOutputHelper output)
             Assert.True(world.Map.TryGetNetworkSurface(loadedPath[i], out var b, out _));
             peakGrade = Math.Max(peakGrade, (b.Z - a.Z) / (b.Xy - a.Xy).Length);
         }
+        var decision = Assert.IsType<ForwarderRouteDecision>(machine.LastLoadedRoute);
+        Assert.Equal((loadedPath[0], loadedPath[1], loadedPath[^1], loadedPath.Length - 1),
+            (decision.From, decision.Via, decision.To, decision.Selected.Segments));
+        Assert.Equal(3, decision.Cargo, 4);
+        Assert.True(decision.Selected.Seconds > 0);
+        Assert.Null(decision.Shorter);
         var trip = new Trip(drive, cycle, machine.FuelUsed, peakGrade, world.Trafficability(146), machine.Upkeep.Wear);
         output.WriteLine($"hill={hill}, wet={saturated}, rain={rain}, asphalt={asphalt}, snow={snow}, disabled={disable}: {trip}");
         return trip;

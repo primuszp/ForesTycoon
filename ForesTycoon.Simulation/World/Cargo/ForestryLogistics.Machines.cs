@@ -32,6 +32,7 @@ namespace ForesTycoon
         internal double PathPosition, PreviousPathPosition;
         // Depth ahead of the wheels immediately before this vehicle's own passage event.
         internal float? EnteredRut;
+        internal ForwarderRouteDecision LastLoadedRoute;
         internal RigPathFollower SteeringDriver;
         internal PlanPoint? WorkDeparture;
         internal VehicleKinematics Kinematics => SteeringDriver?.Rig;
@@ -156,7 +157,7 @@ namespace ForesTycoon
         }
 
         private IEnumerable<int> FindPathWork(HarvestSite site, int from, Func<int, bool> goal, WorkResult<int[]> result,
-            int extra = -1, bool networkOnly = false, ForestMachine agent = null)
+            int extra = -1, bool networkOnly = false, ForestMachine agent = null, int? maxSegments = null)
         {
             result.Value = null;
             if (!terrain.IsValidTileId(from) || !Passable(site, from) && from != extra) yield break;
@@ -178,12 +179,13 @@ namespace ForesTycoon
                     for (int i = 0; i < ordered.Length; i++) { yield return 1; ordered[i] = path[path.Count - 1 - i]; }
                     result.Value = ordered; yield break;
                 }
+                if (maxSegments.HasValue && priority.Cost >= maxSegments.Value) continue;
                 int count = terrain.GetTileNeighbours(tile, next);
                 for (int i = 0; i < count; i++)
                     if ((!networkOnly || terrain.IsNetworkTile(next[i]) || IsDepotTile(next[i])) && (next[i] == extra || Passable(site, next[i])) && CanDriveBetween(tile, next[i]) ) {
                         float step = agent == null ? 1 : RouteCost(agent.Kind == ForestMachineKind.Harvester ? "processor" : "forwarder", agent.Id, agent.Cargo, agent.Capacity, tile, next[i], 1);
                         if (float.IsPositiveInfinity(step)) continue;
-                        float cost = costs[tile] + step;
+                        float cost = costs[tile] + (maxSegments.HasValue ? 1 : step);
                         if (costs.TryGetValue(next[i], out float known) && known <= cost) continue;
                         costs[next[i]] = cost; previous[next[i]] = tile; queue.Enqueue(next[i], (cost, sequence++));
                     }
@@ -625,7 +627,11 @@ namespace ForesTycoon
                 var goal = delivering ? ForestMachineState.Unloading : ForestMachineState.Loading;
                 var result = new WorkResult<int[]>();
                 foreach (int unit in ForwarderPathWork(machine, machine.Tile, destination, result)) yield return unit;
-                if (result.Value != null) Drive(machine, result.Value, goal);
+                if (result.Value != null) {
+                    Drive(machine, result.Value, goal);
+                    if (delivering && machine.Cargo > 0)
+                        foreach (int unit in DescribeLoadedRoute(machine, result.Value)) yield return unit;
+                }
                 else machine.State = ForestMachineState.Parked;
                 yield break;
             }

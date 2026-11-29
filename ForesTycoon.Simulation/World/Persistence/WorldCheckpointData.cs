@@ -66,7 +66,8 @@ namespace ForesTycoon
         PlanPoint? WorkDeparture = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] TimberGrades Grades = default,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] TimberGrades GrappleGrades = default,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? EnteredRut = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? EnteredRut = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ForwarderRouteDecision LastLoadedRoute = null);
     internal sealed record UpkeepCheckpoint(float Wear, bool Broken, float RepairLeft, uint Seed, int Breakdowns,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ServiceBooked = false);
     internal sealed record DepotCheckpoint(int TileId, int[] Footprint, CheckpointPosition Position);
