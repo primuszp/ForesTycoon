@@ -206,3 +206,7 @@ A **Járművek** ablakban nyisd le a kihordó telephelyét, majd a **Legutóbbi 
 A becsült menetidő az induláskori rakományt, géptempót és terepállapotot használja. Az útválasztási pontszám a szerkeszthető útvonal-preferenciákat is tartalmazza. Ha a gép kerül, a panel mellé teszi a legkevesebb szakaszból álló engedélyezett út becslését. A két adatot csak induláskor számítja ki a szimuláció.
 
 A fenti kontrollmérés 0,70-es nyommélységénél a 14 m³-rel induló kihordó a 135-ös dokktól a 119-es csempén át érte el a 131-es dokkot. A hat szakaszos út becslése 3,85 s és 6,00 pont, a négy szakaszosé 5,35 s és 8,33 pont volt. A külön lefuttatott menetek 3,87 és 5,37 másodpercig tartottak.
+
+A telephelypanelen rakott menet közben az eddig eltelt szimulációs idő és az elfogyasztott dízel is látható. Megérkezéskor a mérés lezárul. Az útközbeni veszteglés a menetidőhöz tartozik, a daruzás és az üres visszaút külön művelet. Menet közbeni mentésből a két számláló folytatódik. A korábban rögzített, mérés nélküli fuvarokat a panel külön jelzi.
+
+Ugyanezen a 8×6-os tölgyesen, 14 m³ rakománnyal és 0,70-es rögzített nyommélységgel a kerülő induláskori becslése 3,85 s volt. A szimuláció a tényleges rakott mozgás belső időlépéseiben 3,86 s-ot és 13,08 l-t könyvelt. Azonos indulóállapotból a rövid ágon 5,37 s és 18,10 l adódott. A külső, 60 Hz-es megfigyelés egész képkockákból számol, ezért a határon legfeljebb egy időlépés eltérés lehet. A játék és az editor ugyanazt a befejezett fuvarmentést nyitotta meg a 170348. szimulációs lépésnél, azonos panelértékekkel.

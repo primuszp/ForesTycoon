@@ -4,6 +4,7 @@ using System.Collections.Generic;
 namespace ForesTycoon;
 
 internal sealed record HaulRouteEstimate(int Segments, double Score, double? Seconds);
+internal readonly record struct LoadedHaulActual(double Seconds, double Litres, bool Arrived);
 internal sealed record ForwarderRouteDecision(int From, int Via, int To, float Cargo, HaulRouteEstimate Selected,
     HaulRouteEstimate Shorter);
 
@@ -72,6 +73,7 @@ partial class ForestryLogistics
             via = path[branch];
             foreach (int unit in Estimate(alternate, other)) yield return unit;
         }
+        machine.LastHaulActual = new(0, 0, path.Length == 1);
         machine.LastLoadedRoute = new(from, via, path[^1], machine.Cargo, selected.Value, other.Value);
 
         IEnumerable<int> Estimate(int[] tiles, WorkResult<HaulRouteEstimate> result)

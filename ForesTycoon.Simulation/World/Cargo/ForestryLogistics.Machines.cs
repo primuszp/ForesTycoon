@@ -33,6 +33,7 @@ namespace ForesTycoon
         // Depth ahead of the wheels immediately before this vehicle's own passage event.
         internal float? EnteredRut;
         internal ForwarderRouteDecision LastLoadedRoute;
+        internal LoadedHaulActual? LastHaulActual;
         internal RigPathFollower SteeringDriver;
         internal PlanPoint? WorkDeparture;
         internal VehicleKinematics Kinematics => SteeringDriver?.Rig;
@@ -362,9 +363,22 @@ namespace ForesTycoon
                 {
                     yield return 1;
                     var machine = Machines[i];
+                    var actual = machine.State == ForestMachineState.Driving && machine.Goal == ForestMachineState.Unloading
+                        ? machine.LastHaulActual : null;
+                    if (actual is { Arrived: false } leg)
+                        machine.LastHaulActual = leg with { Seconds = leg.Seconds + dt / Tuning[Tune.VehicleTimeScale] };
                     if (!PrepareMachineStep(machine, dt)) continue;
                     double pace = machine.Rule("machine.pace", dt);
-                    if (machine.State == ForestMachineState.Driving) { foreach (int unit in AdvanceWork(machine, pace)) yield return unit; continue; }
+                    if (machine.State == ForestMachineState.Driving) {
+                        double fuel = machine.FuelUsed;
+                        foreach (int unit in AdvanceWork(machine, pace)) yield return unit;
+                        if (actual is { Arrived: false } && machine.LastHaulActual is { } underway)
+                            machine.LastHaulActual = underway with {
+                                Litres = underway.Litres + (machine.FuelUsed - fuel),
+                                Arrived = machine.State == ForestMachineState.Unloading
+                            };
+                        continue;
+                    }
                     if (!machine.Working) continue;
                     if (machine.Kind == ForestMachineKind.Harvester) { foreach (int unit in UpdateProcessorWork(machine, pace)) yield return unit; }
                     else { foreach (int unit in UpdateForwarderWork(machine, pace, supply)) yield return unit; }
