@@ -145,11 +145,11 @@ namespace ForesTycoon
             BeginPanel("##ledger", new NVec2(Width - Edge, Edge), new NVec2(1, 0));
             Chip(GameIcon.Timber, "Élőfakészlet", $"{forest.TotalBiomass * 100:N0} m³");
             ImGui.SameLine(0, 22);
-            Chip(GameIcon.Truck, "Leszállítva", $"{world.DeliveredTimber:N0} m³");
+            Chip(GameIcon.Truck, "Leszállítva", HudTheme.Timber(world.DeliveredTimber));
             ImGui.SameLine(0, 22);
             Chip(GameIcon.Timber, "Egyenleg", $"{world.Balance:N0} eFt");
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip($"Bevétel a malmokból: {world.Income:N0} eFt\nÉpítés és beszerzés: {world.Expenses:N0} eFt\nÜzemanyag, javítás, szerződéses fuvardíj: {world.Logistics?.RunningCosts ?? 0:N0} eFt");
+                ImGui.SetTooltip($"Bevétel a malmokból: {world.Income:N3} eFt\nÉpítés és beszerzés: {world.Expenses:N0} eFt\nÜzemanyag, javítás, szerződéses fuvardíj: {world.Logistics?.RunningCosts ?? 0:N0} eFt");
             ImGui.SameLine(0, 22);
             HealthRing(forest.StandCount > 0 ? forest.AverageHealth : 0);
             ImGui.Spacing();
@@ -224,7 +224,8 @@ namespace ForesTycoon
                 if (ImGui.IsItemHovered() && m.Goal.Description.Length > 0) ImGui.SetTooltip(m.Goal.Description);
                 string deadline = m.Goal.DeadlineYear > 0 ? $" · határidő: {m.Goal.DeadlineYear:0.#}. erdőév" : "";
                 ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 16);
-                ImGui.TextColored(HudTheme.Muted, m.Error ?? $"{m.Value:N0} / {(m.Goal.Comparison == "<=" ? "legfeljebb " : "")}{m.Goal.Target:N0}{deadline}");
+                string Display(double value) => m.Goal.Metric == "world.deliveredTimber" ? HudTheme.Timber(value) : value.ToString("N0");
+                ImGui.TextColored(HudTheme.Muted, m.Error ?? $"{Display(m.Value)} / {(m.Goal.Comparison == "<=" ? "legfeljebb " : "")}{Display(m.Goal.Target)}{deadline}");
             }
             ImGui.Separator();
         }
@@ -314,7 +315,7 @@ namespace ForesTycoon
                 TerrainEditTool.PlantForest or TerrainEditTool.ThinForest or TerrainEditTool.TendPlantation => Verb.Tend,
                 TerrainEditTool.HarvestForest or TerrainEditTool.SkidTrail or TerrainEditTool.SkidTrailRemove
                     or TerrainEditTool.PlaceStack or TerrainEditTool.RemoveStack => Verb.Produce,
-                TerrainEditTool.Road or TerrainEditTool.RoadRemove or TerrainEditTool.RoadRepair or TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot
+                TerrainEditTool.Road or TerrainEditTool.RoadRemove or TerrainEditTool.RoadRepair or TerrainEditTool.RoadMaintenance or TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot
                     or TerrainEditTool.Raise or TerrainEditTool.Lower => Verb.Build,
                 // Observe and Transport work with the inspect tool and keep their own state.
                 _ => verb == Verb.Transport ? Verb.Transport : verb == Verb.Observe || showManagement ? Verb.Observe : Verb.None
@@ -426,6 +427,8 @@ namespace ForesTycoon
                     ToolIcon(GameIcon.RoadRepair, TerrainEditTool.RoadRepair, Size, "Útjavítás", "9",
                         "Húzással jelöld ki a kopott szakaszt: a hibás csempék újjá válnak. A makadám gyorsabban romlik.");
                     ImGui.SameLine();
+                    ToolIcon(GameIcon.Calendar, TerrainEditTool.RoadMaintenance, Size, "Automatikus útfenntartás", "", "Jelöld ki a fenntartandó fuvarút két végpontját.");
+                    ImGui.SameLine();
                     ToolIcon(GameIcon.Sawmill, TerrainEditTool.PlaceSawmill, Size, "Ipari üzem", "8", "Válassz üzemtípust, majd kattints 2×2 sík, száraz csempére.");
                     ImGui.SameLine();
                     ToolIcon(GameIcon.Depot, TerrainEditTool.PlaceDepot, Size, "Telephely", "",
@@ -534,7 +537,7 @@ namespace ForesTycoon
             ImGui.Spacing();
             ImGui.TextColored(HudTheme.Muted, "Az elmúlt évszak");
             Stat("Élőfakészlet", $"{(stock >= 0 ? "+" : "")}{stock:N0} m³", stock >= 0 ? HudTheme.Good : HudTheme.Bad);
-            Stat("Leszállított faanyag", $"{delivered:N0} m³", HudTheme.Parchment);
+            Stat("Leszállított faanyag", HudTheme.Timber(delivered), HudTheme.Parchment);
             Stat("Erdőállapot", $"{health:P0}", health > 0.6f ? HudTheme.Good : HudTheme.AmberAccent);
             ImGui.Spacing();
             ImGui.TextColored(HudTheme.Muted, $"{SeasonAdverb[season]} érdemes");

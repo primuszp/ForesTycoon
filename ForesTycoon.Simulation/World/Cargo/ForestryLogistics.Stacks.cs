@@ -108,6 +108,16 @@ namespace ForesTycoon
 
         internal Sawmill MillAt(int tile) => Mills.Find(m => Array.IndexOf(m.Footprint, tile) >= 0);
 
-        private void Burn(double litres) { if (litres > 0) RunningCosts += Gameplay.Evaluate("economy.fuelCost", litres, Tuning[Tune.DieselPrice]); }
+        // A null machine kind denotes the road truck. The observer receives the actual booked amount.
+        internal event Action<ForestMachineKind?, double> FleetCostBooked;
+        private void BookFleetCost(ForestMachineKind? kind, double cost)
+        {
+            RunningCosts += cost;
+            if (cost != 0) FleetCostBooked?.Invoke(kind, cost);
+        }
+        private void Burn(ForestMachineKind? kind, double litres)
+        {
+            if (litres > 0) BookFleetCost(kind, Gameplay.Evaluate("economy.fuelCost", litres, Tuning[Tune.DieselPrice]));
+        }
     }
 }

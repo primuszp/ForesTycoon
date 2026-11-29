@@ -137,9 +137,7 @@ namespace ForesTycoon
                     WorkDeparture = m.WorkDeparture, ProcessorStem = m.ProcessorStem, Cargo = m.Cargo, CargoValue = m.CargoValue, WorkTime = m.WorkTime, FuelUsed = m.FuelUsed, UnitPrice = Math.Max(0, m.UnitPrice),
                     Upkeep = Restore(m.Upkeep, (uint)m.Id * 2654435761u), HasWork = m.HasWork, LogTransferVolume = m.LogTransferVolume, LogTransferValue = m.LogTransferValue, LogCycleDuration = m.LogCycleDuration,
                     LogGripPhase = m.LogGripPhase, LogReleasePhase = m.LogReleasePhase,
-                    SteeringDriver = m.Rig == null ? null : new RigPathFollower(VehicleKinematics.Restore(m.Rig), m.Rig.DriveGear, m.Rig.DriveLeg),
-                    SteeringPath = null });
-                machines[^1].SteeringPath = machines[^1].Path;
+                    SteeringDriver = m.Rig == null ? null : new RigPathFollower(VehicleKinematics.Restore(m.Rig), m.Rig.DriveGear, m.Rig.DriveLeg) });
             }
             CheckpointGuard.NonNegative(s.Income, "income"); CheckpointGuard.NonNegative(s.RunningCosts, "running costs");
             fenceServicedAt.Clear();

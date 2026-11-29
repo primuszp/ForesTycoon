@@ -26,6 +26,34 @@ namespace ForesTycoon
             previewSkidTrail = true;
         }
 
+        private (int Start, int End)? maintenanceEndpoints;
+        private IEnumerator<int> maintenanceSearch;
+        public void SetMaintenancePreview(int start, int end)
+        {
+            if (maintenanceEndpoints != (start, end)) {
+                ClearRoadPreview();
+                maintenanceEndpoints = (start, end);
+                maintenanceSearch = BuildMaintenancePreview(start, end).GetEnumerator();
+                previewRepair = true;
+                previewRemove = previewSkidTrail = false;
+            }
+            for (int i = 0; maintenanceSearch != null && i < 128; i++)
+                if (!maintenanceSearch.MoveNext()) {
+                    maintenanceSearch.Dispose();
+                    maintenanceSearch = null;
+                }
+        }
+
+        private IEnumerable<int> BuildMaintenancePreview(int start, int end)
+        {
+            var route = new WorkResult<(int[] Path, float Cost)>();
+            foreach (int unit in map.MaintenancePathWork(start, end, route)) yield return unit;
+            foreach (int tile in route.Value.Path) {
+                previewTiles.Add(new(tile, map.GetNetworkEdges(tile)));
+                yield return 1;
+            }
+        }
+
         public void SetRoadRepairPreview(int startTileId, int endTileId)
         {
             SetRoadPreview(startTileId, endTileId, false);
@@ -45,7 +73,13 @@ namespace ForesTycoon
             previewRemove = remove; previewRepair = false; previewSkidTrail = false;
             previewTiles.AddRange(map.BuildRoadPlan(a, b));
         }
-        public void ClearRoadPreview() => previewTiles.Clear();
+        public void ClearRoadPreview()
+        {
+            maintenanceSearch?.Dispose();
+            maintenanceSearch = null;
+            maintenanceEndpoints = null;
+            previewTiles.Clear();
+        }
         public int RoadPreviewCount => previewTiles.Count;
 
         // Az út-lábnyom sarkai megegyeznek a csempe eredeti sarkaival (nincs behúzás, hézagmentes).

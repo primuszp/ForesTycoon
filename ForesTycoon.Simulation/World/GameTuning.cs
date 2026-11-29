@@ -26,7 +26,7 @@ namespace ForesTycoon
         ForwarderModelFrontLength, ForwarderModelRearLength, ForwarderModelTrack, ForwarderModelWheelRadius,
         ProcessorModelFrontLength, ProcessorModelRearLength, ProcessorModelTrack, ProcessorModelWheelRadius,
         AudioFadeSeconds, AudioWindReference, AudioRainReference, AudioWindGain, AudioRainGain,
-        AudioSeasonGain, AudioThunderGain, AudioDeerGain, SeasonalForestry,
+        AudioSeasonGain, AudioThunderGain, AudioDeerGain, SeasonalForestry, PlantingCostPerHa, TendingCostPerHa,
     }
 
     /// <summary>One tunable: which rule it belongs to, how it is shown and the range the game accepts.</summary>
@@ -168,6 +168,8 @@ namespace ForesTycoon
             new(Tune.AudioThunderGain, "audio.ambience", "Mennydörgés szintje", "arány", 0.65, 0, 1, true),
             new(Tune.AudioDeerGain, "audio.ambience", "Szarvashang szintje", "arány", 0.35, 0, 1, true),
             new(Tune.SeasonalForestry, "forest.plant", "Idényhez kötött telepítés és fakitermelés", "0/1", 0, 0, 1),
+            new(Tune.PlantingCostPerHa, "forest.plant", "Telepítés munkadíjjal és csemetével", "eFt/ha", 1000, 0, 100000),
+            new(Tune.TendingCostPerHa, "forest.tend", "Ápolás munkadíja", "eFt/ha", 150, 0, 100000),
         };
 
         private static readonly Dictionary<string, TuningSpec> byId = Specs.ToDictionary(s => s.Id, StringComparer.Ordinal);

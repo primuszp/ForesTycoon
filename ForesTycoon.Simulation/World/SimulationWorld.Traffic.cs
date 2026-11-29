@@ -13,8 +13,34 @@ internal sealed record TrafficPassage(int TileId, TrafficVehicleKind Kind, int V
     }
 }
 
+internal sealed record RoadMaintenanceState(double Traffic, double Year);
+
 partial class SimulationWorld
 {
+    private Dictionary<int, RoadMaintenanceState> roadMaintenance = new();
+    internal int MaintainedRoadCount => roadMaintenance.Count;
+    internal bool IsMaintainedRoad(int tile) => roadMaintenance.ContainsKey(tile);
+    internal event Action<int, double> RoadMaintained;
+    public void QueueRoadMaintenance(int start, int end, bool enabled) => Enqueue(new RoadMaintenanceCommand(start, end, enabled));
+    void IWorldCommandTarget.ExecuteRoadMaintenance(int start, int end, bool enabled) =>
+        ExecuteCommandSynchronously(new RoadMaintenanceCommand(start, end, enabled));
+
+    private void MaintainRoadAfterPassage(TrafficPassage passage)
+    {
+        int tile = passage.TileId;
+        if (!roadMaintenance.TryGetValue(tile, out var state) || !map.IsRoadTile(tile)) return;
+        double year = forest.ForestYear;
+        var policy = behaviorPolicy.Gameplay;
+        double traffic = policy.Evaluate("road.recentTraffic", state.Traffic, Math.Max(0, year - state.Year), passage.Fill);
+        roadMaintenance[tile] = new(traffic, year);
+        float damage = 1 - map.GetRoadCondition(tile);
+        if (damage < TerrainMap.MinimumRepairDamage || policy.Evaluate("road.maintain", damage, traffic, Environment.LiquidRainRate) < .5 || !Fundable()) return;
+        double cost = RoadTileRepairCost(tile, damage);
+        map.SetRoadCondition(tile, 1);
+        Expenses += cost;
+        RoadMaintained?.Invoke(tile, cost);
+    }
+
     private Queue<TrafficPassage> trafficPassages = new();
     private TrafficPassage activePassage;
     internal void QueuePassage(TrafficPassage passage) => Enqueue(new TrafficPassageCommand(passage));
@@ -48,6 +74,7 @@ partial class SimulationWorld
             foreach (int unit in ruleEngine.ContinueWork(this)) yield return unit;
             double after = map.IsRoadTile(passage.TileId) ? map.GetRoadCondition(passage.TileId) : map.GetSkidTrailWear(passage.TileId);
             LastRuleSample = $"Áthaladás: {passage.Kind} #{passage.VehicleId}, csempe {passage.TileId}; állapot {before:F4} → {after:F4}.";
+            MaintainRoadAfterPassage(passage);
             trafficPassages.Dequeue(); activePassage = null;
             yield return 1;
         }

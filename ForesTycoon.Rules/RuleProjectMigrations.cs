@@ -65,6 +65,12 @@ public static class RuleProjectMigrations
                     project.Behaviors.Graphs.Add(graph);
             project.Version = 13;
         }
+        if (project.Version == 13) {
+            foreach (var graph in RuleProject.CreateDefault().Behaviors.Graphs.Where(g => g.Hook is "road.recentTraffic" or "road.maintain"))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(graph);
+            project.Version = 14;
+        }
     }
     private static void UpgradeGeometry(RuleProject project)
     {

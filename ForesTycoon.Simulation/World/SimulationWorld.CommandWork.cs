@@ -74,6 +74,10 @@ partial class SimulationWorld
             lastForestryAction = ForestryActionResult.OutOfSeason;
             lastForestryArea = new(record.Kind == WorldCommandKind.PlantForest ? 1 : parcel?.Tiles.Length ?? AreaTiles(record.A, record.B).Length, 0, 0);
             Logistics.Status = "A projekt idényrendje ebben a hónapban nem enged telepítést.";
+        } else if ((record.Kind is WorldCommandKind.PlantForest or WorldCommandKind.PlantForestArea && Tuning[Tune.PlantingCostPerHa] > 0 ||
+            record.Kind == WorldCommandKind.TendPlantation && Tuning[Tune.TendingCostPerHa] > 0) && !Fundable()) {
+            lastForestryAction = ForestryActionResult.None;
+            lastForestryArea = default;
         } else switch (record.Kind)
         {
             case WorldCommandKind.DefineCompartment:
@@ -97,10 +101,15 @@ partial class SimulationWorld
                     int[] tiles = parcel?.Tiles ?? AreaTiles(record.A, record.B);
                     var tended = new WorkResult<int>();
                     foreach (int unit in forest.TendPlantationWork(tiles, tended)) yield return unit;
+                    Expenses += tended.Value * TileArea / 10000 * Tuning[Tune.TendingCostPerHa];
                     lastForestryArea = new(tiles.Length, tended.Value, 0);
+                    if (parcel != null) Logistics.Status = tended.Value > 0
+                        ? $"#{parcel.Number} · ápolás elvégezve {tended.Value}/{tiles.Length} csempén."
+                        : !new ForestWorkCalendar(forest.ForestYear).Allows(forest.Gameplay, "forest.careSeason")
+                            ? "A projekt idényrendje ebben a hónapban nem enged ápolást."
+                            : "Nincs ebben az idényben még ápolható telepítés a részletben.";
                     lastForestryAction = tended.Value > 0 ? ForestryActionResult.Tended :
                         new ForestWorkCalendar(forest.ForestYear).Allows(forest.Gameplay, "forest.careSeason") ? ForestryActionResult.NoEligiblePlantation : ForestryActionResult.OutOfSeason;
-                    if (parcel != null) Logistics.Status = $"#{parcel.Number} · ápolt csempék {tended.Value}/{tiles.Length}.";
                     break;
                 }
             case WorldCommandKind.PlaceDepot:
@@ -124,12 +133,23 @@ partial class SimulationWorld
                     foreach (int unit in RoadCommandWork(record.A, record.B, record.Flag, (RoadPaving)record.C)) yield return unit;
                     break;
                 }
+            case WorldCommandKind.RoadMaintenance:
+                var route = new WorkResult<(int[] Path, float Cost)>();
+                foreach (int unit in map.MaintenancePathWork(record.A, record.B, route)) yield return unit;
+                foreach (int tile in route.Value.Path) {
+                    if (record.Flag) roadMaintenance.TryAdd(tile, new(0, forest.ForestYear));
+                    else roadMaintenance.Remove(tile);
+                    yield return 1;
+                }
+                Logistics.Status = route.Value.Path.Length == 0 ? "A két végpont között nincs összefüggő fuvarút."
+                    : $"Útfenntartás {(record.Flag ? "kijelölve" : "megszüntetve")}, {route.Value.Path.Length} csempe.";
+                break;
             case WorldCommandKind.RoadRepair:
                 {
                     if (!Fundable()) break;
                     var repaired = new WorkResult<(int Tile, float Damage)[]>();
                     foreach (int unit in map.RepairRoadPathWork(record.A, record.B, repaired)) yield return unit;
-                    foreach (var (tile, damage) in repaired.Value) { var surface = map.GetRoadPaving(tile); Expenses += behaviorPolicy.Gameplay.Evaluate("road.repairCost", RoadCosts.Build(surface, Tuning), damage, Tuning[Tune.RoadRepairShare], (int)surface); yield return 1; }
+                    foreach (var (tile, damage) in repaired.Value) { Expenses += RoadTileRepairCost(tile, damage); yield return 1; }
                     if (map.TryGetRoadTileCenter(record.B, out var position)) effects.Spawn(WorldEffectKind.RoadChanged, position);
                     break;
                 }
@@ -151,6 +171,7 @@ partial class SimulationWorld
                     var result = new WorkResult<ForestryActionResult>();
                     foreach (int unit in forest.PlantWork(record.A, (ForestSpecies)record.B, result)) yield return unit;
                     lastForestryAction = result.Value;
+                    if (result.Value == ForestryActionResult.Planted) Expenses += TileArea / 10000 * Tuning[Tune.PlantingCostPerHa];
                     if (map.TryGetTileCenter(record.A, out var position)) effects.Spawn(result.Value == ForestryActionResult.Planted ? WorldEffectKind.TreePlanted : WorldEffectKind.ForestryRejected, position);
                     break;
                 }
@@ -165,6 +186,7 @@ partial class SimulationWorld
                         if (lastForestryAction == ForestryActionResult.Planted) planted++;
                         yield return 1;
                     }
+                    Expenses += planted * TileArea / 10000 * Tuning[Tune.PlantingCostPerHa];
                     lastForestryArea = new(ids.Length, planted, 0f);
                     if (parcel != null) Logistics.Status = $"#{parcel.Number} · telepített csempék {planted}/{ids.Length}.";
                     if (planted > 0) foreach (int unit in forest.FinishPlantingAreaWork(area)) yield return unit;
@@ -249,7 +271,11 @@ partial class SimulationWorld
         if (changed.Value.Length == 0) yield break;
         if (!remove && !startingEstate) Expenses += behaviorPolicy.Gameplay.Evaluate("road.buildCost", changed.Value.Length, RoadCosts.Build(surface, Tuning), (int)surface);
         var unavailable = new List<int>();
-        foreach (int id in changed.Value) { if (!((IForestHabitat)map).CanSupportForest(id)) unavailable.Add(id); yield return 1; }
+        foreach (int id in changed.Value) {
+            if (remove && !map.IsRoadTile(id)) roadMaintenance.Remove(id);
+            if (!((IForestHabitat)map).CanSupportForest(id)) unavailable.Add(id);
+            yield return 1;
+        }
         if (!remove && needsLanding) {
             if (Logistics.StackAt(landing.Value) == null && unavailable.Exists(t => forest.AvailableTimber(t) > 0
                 || forest.IndividualTrees.TryGet(t, out var p) && p.DeadTrees?.Count > 0)) unavailable.Add(landing.Value);

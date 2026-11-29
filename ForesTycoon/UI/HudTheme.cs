@@ -12,6 +12,9 @@ namespace ForesTycoon
     /// </summary>
     internal static class HudTheme
     {
+        internal static string Timber(double volume) => volume is > 0 and < .1
+            ? $"{volume:G3} m³" : $"{volume:F1} m³";
+
         // Fine-tuned "forest lodge" palette (docs/ui-ux-design.md): slightly deeper, warmer panels that
         // let the diorama show through, softer parchment, honey amber and calmer signal colours.
         internal static readonly NVec4 Panel = new(0.078f, 0.102f, 0.086f, 0.90f);      // #141A16

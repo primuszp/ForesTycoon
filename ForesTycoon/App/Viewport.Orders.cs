@@ -160,7 +160,7 @@ namespace ForesTycoon
             if (hover >= 0)
             {
                 var stack = logistics.StackAt(hover);
-                if (stack != null) ImGui.Text($"Sarang #{stack.Id}: {stack.Volume:F1} m³, {stack.Value:N0} eFt");
+                if (stack != null) ImGui.Text($"Sarang #{stack.Id}: {HudTheme.Timber(stack.Volume)}, {stack.Value:N0} eFt");
                 else if (logistics.MillAt(hover) != null) ImGui.Text("Fűrészmalom: itt eladja a fát.");
                 if (hoverCheck.Tile == hover && hoverCheck.Reason != null) ImGui.TextColored(HudTheme.Bad, hoverCheck.Reason);
                 else if (hoverCheck.Tile == hover) ImGui.TextColored(HudTheme.Good, sendNeedsDestination && sendSource >= 0 && stack == null && logistics.MillAt(hover) == null

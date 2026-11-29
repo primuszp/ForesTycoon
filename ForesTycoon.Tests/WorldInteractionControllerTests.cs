@@ -4,6 +4,22 @@ namespace ForesTycoon.Tests;
 
 public class WorldInteractionControllerTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MaintenanceGestureSelectsOrReleasesThePreviewedEndpoints(bool remove)
+    {
+        var target = new RecordingWorld { HoveredTileId = 18 };
+        var input = new WorldInteractionController(target) { RemoveMaintenance = remove };
+        input.SelectTool(TerrainEditTool.RoadMaintenance);
+        input.BeginPrimaryGesture();
+        target.HoveredTileId = 54;
+        input.UpdateGesture();
+        Assert.True(input.EndPrimaryGesture(false));
+        Assert.Contains("managed-preview:18:54", target.Events);
+        Assert.Contains($"manage:18:54:{!remove}", target.Events);
+    }
+
     [Fact]
     public void ReleaseAfterMapReplacementCannotApplyThePreviousClick()
     {
@@ -135,6 +151,8 @@ public class WorldInteractionControllerTests
 
         public void QueueElevationEdit(int nodeId, int delta, int radius, int strength) =>
             Events.Add($"elevation:{nodeId}:{delta}:{radius}:{strength}");
+        public void SetMaintenancePreview(int start, int end) => Events.Add($"managed-preview:{start}:{end}");
+        public void QueueRoadMaintenance(int start, int end, bool enabled) => Events.Add($"manage:{start}:{end}:{enabled}");
         public void QueueRoadPath(int startTileId, int endTileId, bool remove) =>
             Events.Add($"road:{startTileId}:{endTileId}:{remove}");
         public void QueuePlaceDepot(int tileId) => Events.Add($"depot:{tileId}");

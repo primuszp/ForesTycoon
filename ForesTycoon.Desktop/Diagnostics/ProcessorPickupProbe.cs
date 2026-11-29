@@ -66,7 +66,6 @@ internal sealed class ProcessorPickupProbe(string directory)
                 machine.State = machine.Goal = ForestMachineState.Felling;
                 machine.SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind),
                     new(x / WorldScale.MetresToWorld, y / WorldScale.MetresToWorld), Math.Atan2(offset.Y, offset.X)));
-                machine.SteeringPath = machine.Path;
                 machine.Target = world.Logistics.Stacks[0];
                 return;
             }

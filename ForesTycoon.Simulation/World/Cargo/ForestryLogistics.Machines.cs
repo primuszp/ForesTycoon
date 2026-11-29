@@ -36,8 +36,6 @@ namespace ForesTycoon
         internal RigState PreviousRigPose;
         internal readonly RigPresentation Presentation = new();
         internal readonly WorkAnimationPresentation WorkPresentation = new();
-        internal int[] SteeringPath;
-        internal VehicleRoadRoute SteeringRoad;
         internal ForestMachineState State;
         /// <summary>What the machine does on reaching the end of its path.</summary>
         internal ForestMachineState Goal;
@@ -202,7 +200,7 @@ namespace ForesTycoon
         {
             var path = new WorkResult<int[]>();
             foreach (int unit in FindPathWork(null, OrderOrigin(machine), t => t == stack.Tile, path, agent: machine)) yield return unit;
-            if (path.Value == null) { Status = "A processzor nem jut el ehhez a saranghoz."; yield break; }
+            if (path.Value == null) { Status = ProcessorAccessHint; yield break; }
             foreach (int unit in FindPathWork(null, stack.Tile, t => DesignatedTimber(t) > 0, path, agent: machine)) yield return unit;
             bool hasTimber = path.Value != null;
             string rejection = MachineOrderRejection(machine, stack, hasTimber: hasTimber);
@@ -379,13 +377,13 @@ namespace ForesTycoon
             int upkeep = (int)machine.Rules.Evaluate(machine.Behaviors, "control.upkeep",
                 machine.Kind == ForestMachineKind.Harvester ? "processor" : "forwarder", (ulong)machine.Id,
                 machine.RuleInputs(dt) with { DecisionAllow = wait ? 0 : 1 });
-            if (upkeep == 1) RunningCosts += machine.Upkeep.Service(dt, Tuning);
+            if (upkeep == 1) BookFleetCost(machine.Kind, machine.Upkeep.Service(dt, Tuning));
             // Wear and breakdowns: rough trails and loads strain the machine; broken, it waits for the mechanic.
-            bool rough = terrain.IsSkidTrail(machine.Tile) || (machine.Site != null && Array.IndexOf(machine.Site.Tiles, machine.Tile) >= 0);
-            float strain = (float)Tuning.VehicleRules.Evaluate(ForesTycoon.Rules.VehicleResponse.Strain, [(int)machine.Kind + 1, machine.CargoFill, machine.State == ForestMachineState.Felling ? 1 : 0, rough ? 1 : 0]);
+            float rough = RoughForUpkeep(machine.Tile);
+            float strain = (float)Tuning.VehicleRules.Evaluate(ForesTycoon.Rules.VehicleResponse.Strain, [(int)machine.Kind + 1, machine.CargoFill, machine.State == ForestMachineState.Felling ? 1 : 0, rough]);
             double repair = 0;
             bool running = upkeep != 2 || machine.Upkeep.Operate(dt, strain, out repair, Tuning);
-            if (repair > 0) { RunningCosts += repair; Status = $"{MachineName(machine)} megjavítva ({repair:N0} eFt)."; }
+            if (repair > 0) { BookFleetCost(machine.Kind, repair); Status = $"{MachineName(machine)} megjavítva ({repair:N0} eFt)."; }
             if (!running && machine.Upkeep.RepairLeft >= Tuning[Tune.RepairSeconds] - dt)
                 Status = $"{MachineName(machine)} elromlott: a szerelő úton van.";
             return running && !wait;
@@ -404,7 +402,7 @@ namespace ForesTycoon
         private IEnumerable<int> AdvanceWork(ForestMachine machine, double dt)
         {
             float speed = (float)machine.Rule("machine.speed", dt);
-            double remaining = speed * dt; bool charged = false;
+            double remaining = speed * dt;
             do {
                 yield return 1;
                 int segment = Math.Min((int)Math.Floor(machine.PathPosition), machine.Path.Length - 2);
@@ -418,46 +416,32 @@ namespace ForesTycoon
                     Status = "Az útvonal megszakadt; a gép rakománnyal együtt vár az úthálózat helyreállítására.";
                     yield break;
                 }
-                if (!charged) { Fuel(machine, machine.Rule("machine.fuel", dt)); charged = true; }
                 if (machine.Arrived || remaining <= 0) break;
                 double toBoundary = segment + 1 - machine.PathPosition;
-                // Projection may approach a waypoint to floating-point precision. Spend real time settling the
-                // physical axle there instead of looping forever on an unrepresentably small logical distance.
-                double distance = Math.Min(remaining, toBoundary < 1e-6 ? remaining : toBoundary);
+                double distance = Math.Min(remaining, toBoundary);
                 int before = machine.Tile;
-                if (machine.SteeringPath != machine.Path || machine.SteeringRoad == null) {
-                    var centres = new OpenTK.Mathematics.Vector3[machine.Path.Length];
-                    var gradients = new OpenTK.Mathematics.Vector2[machine.Path.Length];
-                    for (int i = 0; i < centres.Length; i++) terrain.TryGetTileCenter(machine.Path[i], out centres[i]);
-                    machine.SteeringRoad = new(centres, gradients);
-                    if (machine.SteeringPath != machine.Path) machine.SteeringDriver?.NewLeg();
-                    machine.SteeringPath = machine.Path;
-                }
-                PlanPoint departureOffset = default;
-                if (segment == 0 && machine.WorkDeparture is { } origin) {
-                    var first = machine.SteeringRoad.Sample(0);
-                    departureOffset = origin - new PlanPoint(first.X / Engine.WorldScale.MetresToWorld, first.Y / Engine.WorldScale.MetresToWorld);
-                }
-                PlanPoint Guide(double at) {
-                    var p = machine.SteeringRoad.Sample(at);
-                    var point = new PlanPoint(p.X / Engine.WorldScale.MetresToWorld, p.Y / Engine.WorldScale.MetresToWorld);
-                    return at < 1 ? point + departureOffset * (1 - at) : point;
-                }
+                int from = machine.Path[segment], to = machine.Path[segment + 1];
+                var first = DrivingCentre(from);
+                var last = DrivingCentre(to);
+                const double scale = Engine.WorldScale.MetresToWorld;
+                var start = segment == 0 && machine.WorkDeparture is { } origin
+                    ? origin : new PlanPoint(first.X / scale, first.Y / scale);
+                var delta = new PlanPoint(last.X / scale, last.Y / scale) - start;
                 if (machine.SteeringDriver == null) {
-                    var a = Guide(machine.PathPosition); var b = Guide(machine.PathPosition + .001);
-                    machine.SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind), a, Math.Atan2(b.Y - a.Y, b.X - a.X)));
+                    var axle = start + delta * (machine.PathPosition - segment);
+                    var profile = VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind);
+                    machine.SteeringDriver = new(new VehicleKinematics(profile, axle, Math.Atan2(delta.Y, delta.X)));
                     machine.PreviousRigPose = machine.Kinematics.CapturePresentation();
                 }
-                double oldPosition = machine.PathPosition;
-                machine.PathPosition = machine.SteeringDriver.Advance(Guide, oldPosition, machine.Path.Length - 1,
-                    machine.SteeringRoad.TileLength / Engine.WorldScale.MetresToWorld,
-                    distance * machine.SteeringRoad.TileLength / Engine.WorldScale.MetresToWorld, speed > 0 ? distance / speed : 0, segment + 1,
-                    machine.Kind == ForestMachineKind.Harvester ? machine.Kinematics.Profile.MinimumRadius * 2 +
-                        machine.Kinematics.Profile.FrontLength + machine.Kinematics.Profile.RearLength : 0);
+                machine.PathPosition = distance == toBoundary ? segment + 1 : machine.PathPosition + distance;
+                double metres = machine.Kinematics.MoveOnTrack(start + delta * (machine.PathPosition - segment));
+                double step = distance / speed;
+                var (surface, condition) = MachineSurface(to);
+                float mass = (float)machine.Rule("machine.mass", step);
+                float grade = (last.Z - first.Z) / (last.Xy - first.Xy).Length;
+                double traction = VehicleDynamics.TractionFuel(Tuning.Truck, mass, grade, surface, condition, metres);
+                Fuel(machine, machine.Rule("machine.fuel", step) + traction);
                 remaining -= distance;
-                if (machine.SteeringDriver.BlockedReason != null) { Status = machine.SteeringDriver.BlockedReason; yield break; }
-                if (Math.Round(machine.PathPosition) < machine.Path.Length - 1 && Math.Abs(machine.PathPosition - Math.Round(machine.PathPosition)) < 1e-5)
-                    machine.PathPosition = Math.Round(machine.PathPosition);
                 int after = machine.Tile;
                 if (after != before) Passage?.Invoke(new(after,
                     machine.Kind == ForestMachineKind.Harvester ? TrafficVehicleKind.Processor : TrafficVehicleKind.Forwarder,
@@ -466,10 +450,33 @@ namespace ForesTycoon
             if (machine.Arrived) { machine.State = machine.Goal; machine.WorkTime = 0; }
         }
 
+        private (RoadSurface Surface, float Condition) MachineSurface(int tile)
+        {
+            if (Vehicles?.RoadState != null) return Vehicles.RoadState(tile);
+            if (!terrain.IsRoadTile(tile)) return (RoadSurface.Dirt, 1 - terrain.GetSkidTrailWear(tile));
+            return (terrain.GetRoadPaving(tile) switch {
+                RoadPaving.Asphalt => RoadSurface.Asphalt, RoadPaving.Macadam => RoadSurface.Gravel, _ => RoadSurface.Dirt
+            }, terrain.GetRoadCondition(tile));
+        }
+
+        private float RoughForUpkeep(int tile)
+        {
+            if (!terrain.IsRoadTile(tile)) return 1;
+            var (surface, condition) = MachineSurface(tile);
+            return surface == RoadSurface.Dirt ? 1 : 1 - condition;
+        }
+
+        private OpenTK.Mathematics.Vector3 DrivingCentre(int tile)
+        {
+            if (!terrain.TryGetNetworkSurface(tile, out var centre, out _))
+                terrain.TryGetTileCenter(tile, out centre);
+            return centre;
+        }
+
         private void Fuel(ForestMachine machine, double litres)
         {
             litres *= machine.Upkeep.Fuel(Tuning) / machine.Upkeep.Pace(Tuning);   // a worn machine burns more for the same work
-            machine.FuelUsed += litres; Burn(litres);
+            machine.FuelUsed += litres; Burn(machine.Kind, litres);
         }
 
         internal static string MachineName(ForestMachine machine) =>

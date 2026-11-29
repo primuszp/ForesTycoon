@@ -88,7 +88,7 @@ partial class ForestryLogistics
         if (machine.ProcessorStem?.Id != target.Id || machine.SteeringDriver.Leg != (long)target.Id)
             machine.SteeringDriver.NewLeg((long)target.Id);
         double metresPerSecond = machine.Rule("machine.speed", dt) * terrain.TileWidth / scale;
-        machine.SteeringDriver.Advance(t => start + offset * t, 0, 1, length, metresPerSecond * dt, dt);
+        machine.Kinematics.MoveOnTrack(start + offset * (Math.Min(length, metresPerSecond * dt) / length));
         return (at - machine.Kinematics.Units[0].Axle).Length <= ProcessorReach;
     }
 }

@@ -197,8 +197,14 @@ namespace ForesTycoon
         {
             double cost = 0;
             foreach (var (tile, damage) in map.PlanRoadRepair(startTileId, endTileId))
-                cost += RoadCosts.Repair(map.GetRoadPaving(tile), damage, Tuning);
+                cost += RoadTileRepairCost(tile, damage);
             return cost;
+        }
+        private double RoadTileRepairCost(int tile, float damage)
+        {
+            var surface = map.GetRoadPaving(tile);
+            return behaviorPolicy.Gameplay.Evaluate("road.repairCost", RoadCosts.Build(surface, Tuning),
+                damage, Tuning[Tune.RoadRepairShare], (int)surface);
         }
         public void QueuePlaceIndustry(int tile, ForestIndustry kind) => Enqueue(new PlaceSawmillCommand(tile, kind));
         internal void QueueIndustrySupply(int tile, IndustrySupply cargo) => Enqueue(new SupplyIndustryCommand(tile, cargo));
@@ -456,6 +462,7 @@ namespace ForesTycoon
             ruleValues = candidate.ruleValues; ruleValues.World = this;
             BindBehaviors();
             Expenses = candidate.Expenses;
+            roadMaintenance = candidate.roadMaintenance;
             roadWeatherSeconds = candidate.roadWeatherSeconds;
             pendingForestRateRefresh = candidate.pendingForestRateRefresh;
             ClearRuleViews();

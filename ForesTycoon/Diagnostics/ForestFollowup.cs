@@ -9,8 +9,8 @@ namespace ForesTycoon;
 internal static class ForestFollowup
 {
     private sealed record Recruit(ulong Month, ForestSpecies Species, bool Gap);
-    private const string Columns = "month,id,tile,species,dead,soil_mm,mean_supply,water,light,light_response,space,resource_limit,diameter_cm,health,stress_years";
-    private static void Write(TextWriter writer, TreeMonthSample s, ForesTycoon.Rules.EcologyResponseProgram rules) => writer.WriteLine(FormattableString.Invariant(
+    internal const string Columns = "month,id,tile,species,dead,soil_mm,mean_supply,water,light,light_response,space,resource_limit,diameter_cm,health,stress_years";
+    internal static void Write(TextWriter writer, TreeMonthSample s, ForesTycoon.Rules.EcologyResponseProgram rules) => writer.WriteLine(FormattableString.Invariant(
         $"{s.Month},{s.Id},{s.Tile},{s.Species},{(s.Dead ? 1 : 0)},{s.RootWaterMm:F4},{s.Supply:F6},{s.Resources.Water:F6},{s.Resources.Light:F6},{s.Resources.LightResponse(s.Species, rules):F6},{s.Resources.Space:F6},{s.Resources.Limitation(s.Species, rules):F6},{s.DiameterMetres * 100:F5},{s.Health:F6},{s.StressYears:F6}"));
 
     internal static void Run(int years, int seed, string directory)

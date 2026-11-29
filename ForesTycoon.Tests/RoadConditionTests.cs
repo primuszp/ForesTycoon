@@ -9,6 +9,20 @@ public class RoadConditionTests
     private static TerrainMap Flat() => new(Settings, (_, _) => 4);
 
     [Fact]
+    public void MaintenanceFollowsRoadCornersAndRejectsDisconnectedEndpoints()
+    {
+        var map = Flat();
+        map.BuildRoadTilePath(34, 66, RoadPaving.Macadam);
+        map.BuildRoadTilePath(66, 68, RoadPaving.Macadam);
+        map.BuildRoadTilePath(130, 146, RoadPaving.Macadam);
+        var path = new WorkResult<(int[] Path, float Cost)>();
+        SimulationWork.Complete(map.MaintenancePathWork(34, 68, path));
+        Assert.Equal(new[] { 34, 50, 66, 67, 68 }, path.Value.Path);
+        SimulationWork.Complete(map.MaintenancePathWork(34, 146, path));
+        Assert.Empty(path.Value.Path);
+    }
+
+    [Fact]
     public void NewRoadsCarryTheirSurfaceAndStartNew()
     {
         var map = Flat();

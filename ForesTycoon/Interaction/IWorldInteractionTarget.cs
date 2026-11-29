@@ -14,6 +14,8 @@ namespace ForesTycoon
         void QueueRoadPath(int startTileId, int endTileId, bool remove);
         void QueueRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface) =>
             QueueRoadPath(startTileId, endTileId, remove);
+        void QueueRoadMaintenance(int start, int end, bool enabled) => throw new System.NotSupportedException();
+        void SetMaintenancePreview(int start, int end) { }
         void QueueRoadRepair(int startTileId, int endTileId) => throw new System.NotSupportedException();
         void SetRoadRepairPreview(int startTileId, int endTileId) { }
         void QueueSkidTrailPath(int startTileId, int endTileId, bool remove) => throw new System.NotSupportedException();

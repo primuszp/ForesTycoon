@@ -23,6 +23,56 @@ public sealed class TrafficRuleTests
     }
 
     [Fact]
+    public void ManagedRoadUsesSavedTrafficAndChargesOnlyForSelectedWornTiles()
+    {
+        using var world = World();
+        var scene = GameWorld.DefaultScenario(42, 16);
+        for (int node = 0; node < 17 * 17; node++) scene.HeightPaint[node] = 4;
+        world.StartScenario(scene);
+        world.QueueRoadPath(34, 66, false, RoadPaving.Macadam);
+        world.ExecutePendingCommands();
+        int[] road = world.Map.FindNetworkPath(34, 66);
+        Assert.Equal(new[] { 34, 50, 66 }, road);
+        int managed = road[0], outside = road[^1];
+        world.QueueRoadMaintenance(managed, road[1], true);
+        world.ExecutePendingCommands();
+        Assert.Equal(2, world.MaintainedRoadCount);
+        world.Map.SetRoadCondition(managed, .2f);
+        world.Map.SetRoadCondition(outside, .2f);
+        double opening = world.Expenses;
+        Pass(world, managed);
+        world.QueueRoadMaintenance(managed, road[1], true);
+        using var save = new MemoryStream();
+        world.Save(save);
+        save.Position = 0;
+        using var restored = World();
+        restored.Load(save);
+        restored.ExecutePendingCommands();
+        Assert.Equal(opening, restored.Expenses);
+        Pass(restored, outside);
+        Pass(restored, outside);
+        Assert.True(restored.GetRoadCondition(outside) < .2f);
+        Pass(restored, managed);
+        Assert.Equal(opening, restored.Expenses);
+        double expected = restored.RoadRepairCost(managed, managed);
+        Pass(restored, managed);
+        Assert.Equal(1, restored.GetRoadCondition(managed));
+        Assert.InRange(restored.Expenses - opening, expected, expected + .01);
+        var project = restored.RuleProjectDocument;
+        var decision = project.Behaviors.Graphs.Single(g => g.Hook == "road.maintain");
+        decision.Nodes = new() { new() { Id = "off", Name = "Kikapcsolva", Operation = ForesTycoon.Rules.BehaviorOperation.Constant, Value = 0 } };
+        decision.Output = "off";
+        restored.QueueRuleProject(project);
+        restored.ExecutePendingCommands();
+        restored.Map.SetRoadCondition(managed, .2f);
+        Pass(restored, managed);
+        Assert.True(restored.GetRoadCondition(managed) < .2f);
+        restored.QueueRoadMaintenance(managed, road[1], false);
+        restored.ExecutePendingCommands();
+        Assert.Equal(0, restored.MaintainedRoadCount);
+    }
+
+    [Fact]
     public void TickProcessesEarlyPassagesBeforeTimedWearAndLatePassagesBeforeSaving()
     {
         using var world = World();
@@ -82,6 +132,56 @@ public sealed class TrafficRuleTests
         Pass(world, road, mass: 72000); Assert.Equal(.9955f, world.GetRoadCondition(road), 6);
         int track = Network(world, true)[0]; world.Map.SetSkidTrailState(track, .5f, 2);
         Pass(world, track); Assert.Equal(.515f, world.Map.GetSkidTrailWear(track), 6); Assert.Equal(0, world.Map.GetSkidTrailIdle(track));
+    }
+
+    [Fact]
+    public void RoadRepairQuoteAndLedgerUseTheSameEditedGraph()
+    {
+        using var world = World();
+        var tiles = Network(world, false);
+        var project = world.RuleProjectDocument;
+        var graph = project.Behaviors.Graphs.Single(g => g.Hook == "road.repairCost");
+        graph.Output = graph.Nodes.Single(n => n.Key == "road.damage").Id;
+        world.QueueRuleProject(project); world.ExecutePendingCommands();
+        world.Map.SetRoadCondition(tiles[0], .25f);
+        double quote = world.RoadRepairCost(tiles[0], tiles[^1]);
+        Assert.Equal(.75, quote, 6);
+        double before = world.Expenses;
+        world.QueueRoadRepair(tiles[0], tiles[^1]); world.ExecutePendingCommands();
+        Assert.Equal(quote, world.Expenses - before, 6);
+        Assert.Equal(0, world.RoadRepairCost(tiles[0], tiles[^1]));
+    }
+
+    [Fact]
+    public void LoadedMachineWearsDirtRoadAccordingToSoilAndRepairBooksOnlyOnce()
+    {
+        using var world = World();
+        var tiles = Network(world, false);
+        world.QueueRoadPath(tiles[0], tiles[^1], false, RoadPaving.Dirt);
+        world.ExecutePendingCommands();
+        int tile = tiles[0];
+        Assert.Equal(RoadPaving.Dirt, world.Map.GetRoadPaving(tile));
+        var fields = RuleEngine.Scope("passage").Fields;
+        double bearing = fields.Single(f => f.Name == "tile.bearingCapacity").Read(world, tile);
+        double water = fields.Single(f => f.Name == "tile.wetness").Read(world, tile);
+        double wear = .003 * (2 - bearing) * (1 + water);
+        Pass(world, tile, kind: 2, mass: 36000);
+        Assert.Equal(1 - wear, world.GetRoadCondition(tile), 6);
+        Pass(world, tile, kind: 2, mass: 18000);
+        Assert.Equal(1 - 1.5 * wear, world.GetRoadCondition(tile), 6);
+        world.Environment.SetWater(tile, Ecology.EnvironmentSystem.WaterStore.Surface, 80);
+        double flooded = fields.Single(f => f.Name == "tile.wetness").Read(world, tile);
+        Assert.True(flooded > water);
+        double dryCondition = world.GetRoadCondition(tile);
+        Pass(world, tile, kind: 2, mass: 36000);
+        Assert.True(dryCondition - world.GetRoadCondition(tile) > wear);
+        double before = world.Expenses;
+        world.QueueRoadRepair(tiles[0], tiles[^1]); world.ExecutePendingCommands();
+        Assert.Equal(1, world.GetRoadCondition(tile));
+        Assert.True(world.Expenses > before);
+        double after = world.Expenses;
+        world.QueueRoadRepair(tiles[0], tiles[^1]); world.ExecutePendingCommands();
+        Assert.Equal(after, world.Expenses);
     }
 
     [Theory]

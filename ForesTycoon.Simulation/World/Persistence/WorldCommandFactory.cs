@@ -15,6 +15,7 @@ namespace ForesTycoon
             WorldCommandKind.RoadPath => new RoadPathCommand(record.A, record.B, record.Flag,
                 Enum.IsDefined((RoadPaving)record.C) ? (RoadPaving)record.C
                     : throw new InvalidOperationException($"Unknown road surface: {record.C}.")),
+            WorldCommandKind.RoadMaintenance => new RoadMaintenanceCommand(record.A, record.B, record.Flag),
             WorldCommandKind.RoadRepair => new RoadRepairCommand(record.A, record.B),
             WorldCommandKind.SkidTrailPath => new SkidTrailPathCommand(record.A, record.B, record.Flag),
             WorldCommandKind.PlaceDepot => new PlaceDepotCommand(record.A),
