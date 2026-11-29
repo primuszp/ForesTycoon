@@ -28,6 +28,8 @@ namespace ForesTycoon.OpenGl
         public bool ShadowPass { get; private set; }
         public Matrix4 ShadowCamera => lightMatrix;
         public Vector4 Atmosphere => settings.Weather ? new Vector4(weather.Cloud, weather.Storm, weather.Flash, weather.Wetness) : Vector4.Zero;
+        /// <summary>Diagnostics: a uniform drought stress (0-1) on the whole ground instead of the environment's; negative is off.</summary>
+        public float DroughtOverride { get; set; } = -1;
         public Vector4 WeatherMotion => settings.Weather ? new Vector4(weather.Blizzard, weather.CloudOffset.X, weather.CloudOffset.Y, settings.Clouds ? 1 : 0) : Vector4.Zero;
         public bool ShadowsReady => shadowsReady;
         public bool Active => settings.Enhanced && initialized || ShadowPass;
@@ -166,6 +168,7 @@ namespace ForesTycoon.OpenGl
                 GL.Uniform1(GlProgram.Uniform(shader, "environment_map"), 5);
                 GL.Uniform1(GlProgram.Uniform(shader, "ground_map"), 6);
                 GL.Uniform1(GlProgram.Uniform(shader, "ground_active"), groundTexture != 0 ? 1 : 0);
+                GL.Uniform1(GlProgram.Uniform(shader, "drought_override"), DroughtOverride);
                 GL.Uniform1(GlProgram.Uniform(shader, "environment_active"), environment != null && environmentRevision != ulong.MaxValue && settings.AutomaticWeather && settings.Weather ? 1 : 0);
                 if (environmentTerrain != null)
                 {
@@ -281,6 +284,7 @@ uniform sampler2DShadow shadow_map;
 uniform sampler2D environment_map;
 uniform vec4 environment_bounds;
 uniform int environment_active;
+uniform float drought_override;
 uniform sampler2D ground_map;
 uniform int ground_active;
 #ifdef SURFACE_KIND
@@ -371,7 +375,7 @@ void main() {
     float detail = 1;
     float materialPatch = texture(materials, vec3(world.xy/24.0,1)).r;
     if(textured != 0) {
-        float layer = kind == 3 ? 5 : (kind == 11 ? 25 : (kind == 5 ? 3 : (kind == 8 || kind == 2 || kind == 12 || kind == 13 ? 1 : 0)));
+        float layer = kind == 14 ? 23 : kind == 3 ? 5 : (kind == 11 ? 25 : (kind == 5 ? 3 : (kind == 8 || kind == 2 || kind == 12 || kind == 13 ? 1 : 0)));
         vec2 uv = kind == 5 || kind == 2 ? vec2(world.x+world.y,world.z)/4.0 : world.xy/5.0;
         detail = texture(materials,vec3(uv,layer)).r / 0.84;
         if(kind == 1 && ground_active != 0) detail = groundDetail(uv) / 0.84;
@@ -406,10 +410,12 @@ void main() {
     if(environment_active!=0&&kind==6)base=mix(base,base*vec3(1.22,0.83,0.52),local_environment.b*0.65);
     // Drought browns the sward the way an NDVI anomaly reads: green turns to straw in patches, exposed ground first,
     // while moist soil (green channel) holds its colour longer.
-    if(environment_active!=0&&(kind==1||kind==8)){
+    if((environment_active!=0||drought_override>0.0)&&(kind==1||kind==8)){
         float green=clamp((base.g-max(base.r,base.b))*9.0,0.0,1.0);
         float patchy=0.7+0.6*surfaceNoise2(world.xy*0.09);
-        float dry=smoothstep(0.12,0.75,local_environment.b*patchy)*(1.0-0.5*local_environment.g);
+        float stress=max(environment_active!=0?local_environment.b:0.0,drought_override);
+        float soil=environment_active!=0?local_environment.g:0.3;
+        float dry=smoothstep(0.12,0.75,stress*patchy)*(1.0-0.5*soil);
         float luma=dot(base,vec3(0.2126,0.7152,0.0722));
         base=mix(base,vec3(1.45,1.12,0.55)*luma,green*dry*0.8);
     }

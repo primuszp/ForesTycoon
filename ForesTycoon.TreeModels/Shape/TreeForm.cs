@@ -75,8 +75,6 @@ namespace ForesTycoon.TreeModels
         internal readonly uint WoodColor, DeadColor, CrownColor;
         private readonly float cos, sin;
         private readonly float pineCrownLift;
-        private readonly float oldPineSpread;
-        private readonly Vector2 oldPineBend;
         private readonly Vector2 pineCrownOffset;
 
         internal TreeForm(in TreeShapeSpec spec, TreeSkeleton skeleton = null)
@@ -111,12 +109,6 @@ namespace ForesTycoon.TreeModels
                     TreeLifePhase.Senescent => .79f, _ => 0 };
                 float angle = spec.Yaw + MathF.Tau * ForestTreeVariation.Unit(spec.Seed, 18291);
                 pineCrownOffset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (CrownRadius * .72f * pineCrownLift);
-                if (spec.Phase == TreeLifePhase.Old)
-                {
-                    oldPineSpread = .23f + .62f * light;
-                    oldPineBend = new Vector2(-MathF.Sin(angle), MathF.Cos(angle))
-                        * (CrownRadius * ForestTreeVariation.Range(spec.Seed, 18292, .18f, .38f));
-                }
             }
             ZScale = Height / Skeleton.Height;
             XyScale = CrownRadius * 0.88f / Math.Max(0.001f, Skeleton.LeafRadius);
@@ -165,14 +157,6 @@ namespace ForesTycoon.TreeModels
         // scaffold and its foliage with the same mapping, fixing the crown base and apex.
         internal Vector3 ShapePineCrown(Vector3 p)
         {
-            if (oldPineSpread > 0)
-            {
-                // A gradual bend below the fork carries through into all lateral attachments.
-                float bole = Math.Clamp(p.Z / CrownBase, 0, 1);
-                float upper = Math.Clamp((p.Z - CrownBase) / (Height - CrownBase), 0, 1);
-                p.Xy *= 1 + oldPineSpread * (.65f * bole * bole + .35f * upper);
-                p.Xy += oldPineBend * (bole * bole * (3 - 2 * bole) - upper);
-            }
             if (pineCrownLift > 0 && p.Z > CrownBase)
             {
                 float t = Math.Min(1, (p.Z - CrownBase) / (Height - CrownBase));

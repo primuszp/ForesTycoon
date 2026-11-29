@@ -14,6 +14,7 @@ namespace ForesTycoon
         public Matrix4 ShadowCamera => backend.ShadowCamera;
         public Vector4 Atmosphere => backend.Atmosphere;
         public Vector4 WeatherMotion => backend.WeatherMotion;
+        internal float DroughtOverride { get => backend.DroughtOverride; set => backend.DroughtOverride = value; }
         public bool ShadowsReady => backend.ShadowsReady;
         public bool Active => backend.Active;
         internal IEnumerable<int> PrepareWork() => backend.PrepareWork();

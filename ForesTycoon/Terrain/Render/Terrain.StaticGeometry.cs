@@ -12,6 +12,8 @@ namespace ForesTycoon
             internal readonly VertexBuffer Land = new VertexBuffer(PrimitiveTopology.Triangles);
             internal readonly VertexBuffer Grid = new VertexBuffer(PrimitiveTopology.Lines);
             internal readonly VertexBuffer Rocks = new VertexBuffer(PrimitiveTopology.Triangles);
+            // Rocks also follow the map's occupancy (buildings, trails): rebuilt alone when it changes.
+            internal ulong RockVersion = ulong.MaxValue;
             internal ulong Version;
             internal long LastUsed;
             internal long GpuBytes => Land.GpuPayloadBytes + Grid.GpuPayloadBytes + Rocks.GpuPayloadBytes;
@@ -79,10 +81,9 @@ namespace ForesTycoon
                             }
                         }
                     }
+                    AppendChunkFlowers(chunk, staticTerrainScratch);
                     geometry.Land.SetData(staticTerrainScratch.ToArray(), retainCpuCopy: false);
-                    staticTerrainScratch.Clear();
-                    AppendChunkRocks(chunk, staticTerrainScratch);
-                    geometry.Rocks.SetData(staticTerrainScratch.ToArray(), retainCpuCopy: false);
+                    geometry.RockVersion = ulong.MaxValue;
                     geometry.Grid.SetData(DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Lines, () => {
                         foreach (int id in chunk.TileIds)
                             if (!roads.Has(id) && !ShouldDrawStandingWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) DrawTileGrid(tiles[id], GridLineColor);
@@ -90,15 +91,22 @@ namespace ForesTycoon
                     geometry.Version = chunk.SurfaceVersion;
                     StaticTerrainRebuilds++;
                 }
+                if (geometry.RockVersion != map.NavigationVersion)
+                {
+                    staticTerrainScratch.Clear();
+                    AppendChunkRocks(chunk, staticTerrainScratch);
+                    geometry.Rocks.SetData(staticTerrainScratch.ToArray(), retainCpuCopy: false);
+                    geometry.RockVersion = map.NavigationVersion;
+                }
                 geometry.LastUsed = ++staticUseSequence;
                 if (draw) geometry.Land.DrawArray();
             }
             if (draw)
             {
-                // Stones are bare rock, not ground: no grass pattern or seasonal tint, but the same light, shadow and snow.
+                // Stones are bare rock, not ground: their own rock grain, no grass pattern or seasonal tint, but the same light, shadow and snow.
                 var visuals = RenderDevice.Visuals;
                 var kind = visuals?.Kind ?? SurfaceKind.Plain;
-                if (visuals != null) visuals.Kind = SurfaceKind.Plain;
+                if (visuals != null) visuals.Kind = SurfaceKind.Rock;
                 foreach (TerrainChunk chunk in chunks ?? visibleChunks)
                     if (staticTerrain.TryGetValue(chunk, out var geometry) && geometry.Rocks.VertexCount > 0) geometry.Rocks.DrawArray();
                 if (visuals != null) visuals.Kind = kind;

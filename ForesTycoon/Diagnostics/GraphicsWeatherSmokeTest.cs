@@ -72,6 +72,14 @@ namespace ForesTycoon
                 settings.Lighting = false;
                 Require(!sunny.AsSpan().SequenceEqual(Frame("sunny-no-lighting")), "Lighting toggle did not change the image.");
                 settings.Lighting = true;
+                // Drought browns the sward in patches (NDVI-anomaly style); green ground must visibly turn straw.
+                renderer.DroughtOverride = 0.9f;
+                byte[] drought = Frame("sunny-drought");
+                renderer.DroughtOverride = -1;
+                int browned = 0;
+                for (int p = 0; p < drought.Length; p += 4)
+                    if (drought[p] - sunny[p] > 12 && drought[p + 1] <= sunny[p + 1] + 4) browned++;
+                Require(browned > drought.Length / 4 / 20, "Drought does not brown the grass.");
                 settings.SunAzimuth = 225;
                 Require(!sunny.AsSpan().SequenceEqual(Frame("sunny-other-direction")), "Sun direction did not change the image.");
                 settings.SunAzimuth = 135;

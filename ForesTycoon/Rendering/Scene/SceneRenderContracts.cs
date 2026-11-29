@@ -10,6 +10,8 @@ namespace ForesTycoon
         IEnumerable<int> PrepareWork();
         void BeginFrame();
         void RenderShadows(Terrain terrain, Action<float> draw);
+        /// <summary>Diagnostics: a uniform drought stress (0-1) on the ground; negative uses the environment.</summary>
+        float DroughtOverride { get; set; }
     }
     internal interface IForestMaterialBackend : IDisposable { void Use(float outlineWorldWidth); }
     internal readonly record struct ForestFrameWorkload(ForestLod Lod, bool Ready, bool NearFits);

@@ -158,7 +158,10 @@ namespace ForesTycoon
                 {
                     if (k < pl.Length)
                     {
-                        depth += pl[k].Depth + (pr[k].Depth - pl[k].Depth) * w;
+                        // Real horizons swell and pinch along a cut: each one's thickness wanders smoothly (70-130 %)
+                        // with its own world-space noise, so bands stay ordered but never read as ruled stripes.
+                        float wander = .7f + .6f * ValueNoise(position[i].X / 9f, position[i].Y / 9f, 61 + 17 * k);
+                        depth += (pl[k].Depth + (pr[k].Depth - pl[k].Depth) * w) * wander;
                         colour[i, k] = Mix(pl[k].Color, pr[k].Color, w);
                     }
                     else colour[i, k] = colour[i, Math.Max(0, k - 1)];

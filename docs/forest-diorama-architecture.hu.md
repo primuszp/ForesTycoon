@@ -113,6 +113,28 @@ A világ és a dioráma rajzparancsait a motor a hangkeverés, a kezelőfelület
 
 A 2700 képből 44 túllépte a 60 FPS képenkénti keretét. A leghosszabb képkocka 27,27 ms volt. A Tölgyes-fuvar külön játékablakos hangpróbáján, 8× sebességen 120 képből 114-en volt aktív géphang, egyidejűleg legfeljebb két forrásból. [Játékablakos hangpróba](../artifacts/world-presentation/oak-sound.json) · [Az élő szerkesztőnézet képe](../artifacts/rule-editor/live-diorama.png)
 
+## Egységes dioráma-látvány, 2026. november 29.
+
+A cél egy nyugodt, egységes terepasztal-hatás. Minden új elem a meglévő rajzolási utakba épül, párhuzamos megvalósítás nélkül.
+
+| Terület | Mit csinál | Hol |
+| --- | --- | --- |
+| Színkorrekció | Csak a neon színeket tömöríti, a többi szín megmarad; enyhe olívzöld eltolás, meleg fény, hűvös árnyék. | `OpenGlPostProcess.graded` |
+| Tilt-shift | Éles vízszintes sáv a fókusz körül, felfelé és lefelé erősödő elmosás; a távoli mélység is lágyul, de a sávon belül nem. | `OpenGlPostProcess.coc` |
+| Csemperács | A terep után, mélységteszttel rajzolódik, így minden más (út, víz, fa, gép, erdőtalaj) fölé kerül. Állandó 3 képpont, nagyítástól független. | `RenderLayer.Grid`, `Terrain.DrawCachedGrid` |
+| Időjárás-árnyalás | Közös GLSL-modul a terep-, fa- és modellshadernek: felhőárnyék, viharsötétítés, hóvihar-fátyol. | `OpenGlWeatherShading` |
+| Felhők | A háttér felhőzete, a dioráma fölötti felhőfoszlányok és a felhőárnyék közös, szélvezérelt eltolást használ. | `WeatherVisualState.CloudOffset` |
+| Villám | 2–4 visszatérő kisülés néhány tíz ms-onként, a fakoronába csapó villámcsatornával. | `WeatherVisualState.StrokeFlash`, `OpenGlForestWeatherRenderer` |
+| Csapadék | Marshall–Palmer cseppméret, Gunn–Kinzer esési sebesség; a hó a széllel sodródik, erős szélben hófúvás. | `OpenGlWeatherRenderer` |
+| Aszály | A környezet aszálystressze foltosan szalmaszínűre barnítja a gyepet. | felületi shader, `environment_map.b` |
+| Sziklák, vadvirágok | Partmenti görgetegek, lejtő- és rétikövek, vadvirágfoltok a chunk statikus geometriájában. Épület-, hálózati és vízcsempére nem kerülnek; az épület-nyilvántartás változásakor újraépülnek. Kapcsoló: „Kövek és vadvirágok”. | `Terrain.Rocks.cs` |
+| Talajszelvény | A talajszintek vastagsága oldalirányban 70–130% között hullámzik. | `Terrain.TerrainRender` |
+| Utak | Tile-alapúak maradnak (Transport Tycoon-stílus). Kopáskor aszfalton repedés, murván és földúton keréknyom-vályú, majd peremes kátyú. | `Terrain.RoadRender`, `Terrain.SkidTrails` |
+| Erdeifenyő | Lucszerű, ágörvös korona a hosszú, tiszta törzsön; távolról is megmarad a törzs. | `DendroCrownMesh`, `TreeWoodMesh` |
+| Ipar | Építkezés az előrehaladással (állvány, falak, tetőszerkezet); papírgyár, erőmű saját sziluettel. | `ForestMachineRenderer.DrawWorks`, `DrawIndustrialBuilding` |
+
+Ellenőrzés: `--graphics-smoke-test` (eső, vihar, villám, hóvihar, aszály), `--road-network-smoke-test` (kopási fokozatok), `--tree-gallery <név> [faj]` (egy faj életfázisai), `--industry-gallery` (építési fokozatok és üzemek), `--capture-seasons` (két év évszakai). Teljesítmény (RTX 5060, `--world-benchmark`): a felhőfoszlányok átlagosan 0,73 ms GPU-időt adnak.
+
 ## A játszható Tölgyes-fuvar
 
 A játék bal felső menüjében a **Tölgyes-fuvar – új birtok** nyitja meg a 16 × 16 cellás pályát. A térkép közepén tölgyes áll, két szélén nyír és luc. A makadámút a telephelyet és a fűrészmalmot köti össze. Az erdőbe vezető két keréknyomon a kihordó dolgozik. A két sarang üresen indul. A processzor három kijelölt tölgyből termeli ki a fát, a kihordó az út mellé hordja, a rönkszállító pedig a malomba viszi. Az első fuvar küldetéscélja 1 m³. Az egyik játékablakos próbában a 2575. lépésig a malom 1,53 m³ fát vett át, 84,41 eFt árbevétellel. A gépüzem költségét a gazdaság külön könyveli. [Játszható jelenet](../ForesTycoon/Content/Scenes/tolgyes-fuvar.project.json) · [A szállítási lánc tesztje](../ForesTycoon.Tests/OakHaulScenarioTests.cs)
