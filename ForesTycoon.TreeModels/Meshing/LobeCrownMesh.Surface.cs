@@ -18,24 +18,7 @@ namespace ForesTycoon.TreeModels
             float crownHeight = form.Height * form.CrownFraction;
             var sk = form.Skeleton;
             var leaves = new List<Vector3>(sk.Leaves.Length);
-            bool veteranPine = spec.Species == ForestSpecies.Pine && spec.Phase == TreeLifePhase.Old && profile.Gaps > 0;
-            if (veteranPine)
-            {
-                // Old pine retains its needles on the external shoots. Seed the foliage
-                // masses on the actual distal wood, leaving the crooks of the big limbs bare.
-                var hasChildren = new bool[sk.StemCount];
-                foreach (var stem in sk.Stems)
-                    if (stem.Parent >= 0) hasChildren[stem.Parent] = true;
-                for (int i = 0; i < sk.StemCount; i++)
-                {
-                    if (hasChildren[i] || sk.Stems[i].Level == 0 || form.Dead[i]) continue;
-                    var twig = sk.PointsOf(i);
-                    AddLeaf(twig[^1]);
-                    AddLeaf(Vector3.Lerp(twig[^2], twig[^1], .4f));
-                }
-            }
-            if (!veteranPine || leaves.Count == 0)
-                for (int i = 0; i < sk.Leaves.Length; i++)
+            for (int i = 0; i < sk.Leaves.Length; i++)
                     if (!form.Dead[sk.LeafStem[i]]) AddLeaf(sk.Leaves[i]);
             if (leaves.Count == 0) foreach (var leaf in sk.Leaves) AddLeaf(leaf);
             void AddLeaf(Vector3 leaf)
@@ -48,7 +31,7 @@ namespace ForesTycoon.TreeModels
             }
             int requested = spec.Phase >= TreeLifePhase.Old ? profile.Old : spec.Phase == TreeLifePhase.Mature ? profile.Mature : profile.Young;
             float aspect = form.CrownRadius / crownHeight;
-            var lobes = Cluster(leaves, requested, profile, spec.Seed, aspect, weightByTips: veteranPine);
+            var lobes = Cluster(leaves, requested, profile, spec.Seed, aspect);
             float c = MathF.Cos(spec.Yaw), s = MathF.Sin(spec.Yaw);
             Vector2 Turn(Vector2 p) => new(c * p.X - s * p.Y, s * p.X + c * p.Y);
             for (int i = 0; i < lobes.Count; i++)
@@ -63,7 +46,7 @@ namespace ForesTycoon.TreeModels
             var shells = MakeShells(lod, count);
             // A sparse lattice must not rescale the distances between branch pads. Derive one
             // reference envelope from the near surface, then use it for every viewing distance.
-            var reference = pads && !veteranPine && lod != ForestLod.Near
+            var reference = pads && lod != ForestLod.Near
                 ? MakeShells(ForestLod.Near, Lattice(form.CrownRadius, ForestLod.Near, form.Shrub) * profile.Detail) : shells;
             float minZ = float.MaxValue, maxZ = float.MinValue, maxR = 0;
             foreach (var shell in reference) foreach (var p in EnvelopeSamples(shell))
@@ -92,7 +75,7 @@ namespace ForesTycoon.TreeModels
                 commonSurface ? shell.Points.AsSpan(0, commonSamples) : shell.Points;
 
             float thin = .72f + .28f * form.Foliage;
-            float xy = form.CrownRadius * thin / (veteranPine ? 1 : maxR) * (pads || commonSurface ? 1 : Coverage(count));
+            float xy = form.CrownRadius * thin / maxR * (pads || commonSurface ? 1 : Coverage(count));
             float topLoss = form.Dieback > .45f && spec.Phase >= TreeLifePhase.Old
                 ? Math.Min(.25f, (form.Dieback - .3f) * .5f) : 0;
             int vertexCount = 0;

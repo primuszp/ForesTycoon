@@ -46,4 +46,46 @@ internal static class VehicleCargoGeometry
         Face(Shade(0.9f), P(min.X, min.Y, min.Z), P(min.X, max.Y, min.Z), P(min.X, max.Y, max.Z), P(min.X, min.Y, max.Z));
     }
 
+    // A gable roof over min..max: eaves along X at min.Z, the ridge at max.Z. Same shading rule as Box.
+    internal static void Gable(Matrix4 frame, Vector3 min, Vector3 max, Color colour)
+    {
+        Vector3 P(float x, float y, float z) => Vector3.TransformPosition(new Vector3(x, y, z), frame);
+        Color Shade(float f) => Color.FromArgb(colour.A, (int)Math.Min(255, colour.R * f), (int)Math.Min(255, colour.G * f), (int)Math.Min(255, colour.B * f));
+        float midY = (min.Y + max.Y) * .5f;
+        void Quad(Color c, Vector3 a, Vector3 b, Vector3 d, Vector3 e)
+        {
+            DynamicPrimitiveBatch.Color4(c);
+            DynamicPrimitiveBatch.Vertex3(a); DynamicPrimitiveBatch.Vertex3(b); DynamicPrimitiveBatch.Vertex3(d); DynamicPrimitiveBatch.Vertex3(e);
+        }
+        Quad(Shade(1.0f), P(min.X, min.Y, min.Z), P(max.X, min.Y, min.Z), P(max.X, midY, max.Z), P(min.X, midY, max.Z));
+        Quad(Shade(0.78f), P(min.X, max.Y, min.Z), P(min.X, midY, max.Z), P(max.X, midY, max.Z), P(max.X, max.Y, min.Z));
+        // Gable ends as degenerate quads (one vertex repeated) so they share the quad batch.
+        Quad(Shade(0.88f), P(max.X, min.Y, min.Z), P(max.X, max.Y, min.Z), P(max.X, midY, max.Z), P(max.X, midY, max.Z));
+        Quad(Shade(0.88f), P(min.X, min.Y, min.Z), P(min.X, midY, max.Z), P(min.X, midY, max.Z), P(min.X, max.Y, min.Z));
+    }
+
+    // An upright cylinder (silo, chimney) or, with tip > 0, a cone frustum (chip heap): side faces shaded by facing.
+    internal static void Cylinder(Matrix4 frame, Vector3 baseCentre, float radius, float height, Color colour, float topRadius = -1, int sides = 10)
+    {
+        if (topRadius < 0) topRadius = radius;
+        Vector3 P(Vector3 p) => Vector3.TransformPosition(p, frame);
+        Vector3 top = baseCentre + new Vector3(0, 0, height);
+        for (int i = 0; i < sides; i++)
+        {
+            float a0 = i * MathF.Tau / sides, a1 = (i + 1) * MathF.Tau / sides;
+            Vector3 d0 = new(MathF.Cos(a0), MathF.Sin(a0), 0), d1 = new(MathF.Cos(a1), MathF.Sin(a1), 0);
+            // Light from the camera-facing (-X, -Y) quarter, matching Box's brighter front faces.
+            float f = .78f + .18f * -Vector2.Dot(((d0 + d1) * .5f).Xy.Normalized(), new Vector2(.6f, .8f));
+            DynamicPrimitiveBatch.Color4(Color.FromArgb(colour.A, (int)Math.Min(255, colour.R * f), (int)Math.Min(255, colour.G * f), (int)Math.Min(255, colour.B * f)));
+            DynamicPrimitiveBatch.Vertex3(P(baseCentre + d0 * radius)); DynamicPrimitiveBatch.Vertex3(P(baseCentre + d1 * radius));
+            DynamicPrimitiveBatch.Vertex3(P(top + d1 * topRadius)); DynamicPrimitiveBatch.Vertex3(P(top + d0 * topRadius));
+            if (topRadius > 0)
+            {
+                DynamicPrimitiveBatch.Color4(Color.FromArgb(colour.A, (int)Math.Min(255, colour.R * 1.06f), (int)Math.Min(255, colour.G * 1.06f), (int)Math.Min(255, colour.B * 1.06f)));
+                DynamicPrimitiveBatch.Vertex3(P(top)); DynamicPrimitiveBatch.Vertex3(P(top));
+                DynamicPrimitiveBatch.Vertex3(P(top + d0 * topRadius)); DynamicPrimitiveBatch.Vertex3(P(top + d1 * topRadius));
+            }
+        }
+    }
+
 }

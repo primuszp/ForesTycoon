@@ -99,6 +99,24 @@ public class WeatherVisualStateTests
     }
 
     [Fact]
+    public void SnowInBlizzardWindTurnsIntoWhiteout_ButCalmSnowAndWindyRainDoNot()
+    {
+        var settings = new GraphicsSettings { AutomaticWeather = true, ExperimentalSnow = true };
+        EnvironmentSample Sample(double wind, double rain, double snow) =>
+            new(10, 0.8, WeatherPreset.Snow, 1, wind, rain, rain, snow, 0, 0.5);
+        var state = new WeatherVisualState();
+        state.Update(Sample(16, 0, 10), settings, 10);
+        Assert.True(state.Blizzard > 0.9f, $"Blizzard {state.Blizzard}");
+        state.Update(Sample(2, 0, 10), settings, 10);
+        Assert.Equal(0, state.Blizzard);
+        state.Update(Sample(16, 25, 0), settings, 10);
+        Assert.Equal(0, state.Blizzard);
+        settings.Weather = false;
+        state.Update(Sample(16, 0, 10), settings, 10);
+        Assert.Equal(0, state.Blizzard);
+    }
+
+    [Fact]
     public void RequestedLightningAppearsImmediatelyInSunnyWeather_EvenWhenPaused()
     {
         var state = new WeatherVisualState();

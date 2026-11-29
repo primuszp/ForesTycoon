@@ -15,6 +15,7 @@ namespace ForesTycoon.Rendering.OpenGl
         public void Initialize() { owner.Check(); geometry.Initialize(); }
         public void UseGeometryShader() { owner.Check(); geometry.Use(); }
         public void UseScreenLineShader(float widthPixels, Vector4 colorOverride = default) { owner.Check(); screenLines.Use(widthPixels, colorOverride); }
+        public void UseScreenLineShader(float widthPixels, Vector4 colorOverride, float depthBias) { owner.Check(); screenLines.Use(widthPixels, colorOverride, depthBias); }
         public IGeometryBufferBackend CreateGeometryBuffer(PrimitiveTopology topology, GeometryBufferUsage usage)
             { owner.Check(); return new OpenGlVertexBuffer(topology, usage); }
         public IForestStateBuffer CreateForestStateBuffer() { owner.Check(); return new OpenGlForestStateBuffer(); }

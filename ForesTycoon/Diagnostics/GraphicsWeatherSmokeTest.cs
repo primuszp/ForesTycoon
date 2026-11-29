@@ -105,6 +105,19 @@ namespace ForesTycoon
                 settings.Lightning = false;
                 Require(!lightning.AsSpan().SequenceEqual(Frame("storm-no-lightning")), "Lightning toggle did not change the image.");
                 settings.Lightning = true;
+                // Blowing snow at blizzard strength (NWS: gusts of 35 mph); the whiteout must veil terrain, trees and models.
+                bool experimentalSnow = settings.ExperimentalSnow;
+                settings.ExperimentalSnow = true;
+                byte[] beforeBlizzard = Frame("pre-blizzard");
+                renderer.WeatherSampleOverride = new EnvironmentSample(time, 0.85, WeatherPreset.Snow, 1, 16, 0, 0, 10, 0, 0.6);
+                for(int i=0;i<4;i++){time+=0.25;Frame();}
+                byte[] blizzard = Frame("blizzard");
+                renderer.WeatherSampleOverride = null;
+                settings.ExperimentalSnow = experimentalSnow;
+                int veiled=0;
+                for(int p=0;p<blizzard.Length;p+=4)
+                    if(Math.Abs(blizzard[p]-beforeBlizzard[p])+Math.Abs(blizzard[p+1]-beforeBlizzard[p+1])+Math.Abs(blizzard[p+2]-beforeBlizzard[p+2])>30) veiled++;
+                Require(veiled>blizzard.Length/4/4, "Blizzard whiteout is too faint.");
                 settings.Preset = WeatherPreset.Sunny;
                 for(int i=0;i<8;i++){time+=1;Frame();}
                 Frame("post-rain-fog");

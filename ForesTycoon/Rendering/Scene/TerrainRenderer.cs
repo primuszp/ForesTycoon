@@ -93,11 +93,12 @@ namespace ForesTycoon
                 terrain.UpdateVisibleTiles(context);
                 var sample = frame?.Environment ?? (environment == null ? default : EnvironmentSample.From(environment));
                 yearFraction = sample.YearFraction;
-                if (environment != null && graphics.AutomaticWeather) weather.Update(sample, graphics, context.SimulationTimeSeconds);
+                if (WeatherSampleOverride is { } forced) weather.Update(forced with { Time = context.SimulationTimeSeconds }, graphics, context.SimulationTimeSeconds);
+                else if (environment != null && graphics.AutomaticWeather) weather.Update(sample, graphics, context.SimulationTimeSeconds);
                 else weather.Update(context.SimulationTimeSeconds, graphics);
                 // A restored or newly attached view samples the same canopy pose at the same game time.
                 double gustPhase = context.SimulationTimeSeconds * 1.7 % Math.Tau;
-                var bend = graphics.Weather ? weather.Wind * (.034f / (2 + weather.Wind.Length)) : default;
+                var bend = graphics.Weather ? weather.Wind * (.05f / (2 + weather.Wind.Length)) : default;
                 owner.ForestWind = new(bend.X, bend.Y, (float)gustPhase);
                 // Time of day and season: the light follows the calendar.
                 if (Daylight.Override is { } fixedLight)
@@ -165,6 +166,9 @@ namespace ForesTycoon
             finally { RenderPipeline.PassProbe?.Invoke("forest-maintenance", false); }
         }
 
+        /// <summary>Diagnostics: a fixed environmental weather sample (for example a blizzard) instead of the world's.</summary>
+        internal EnvironmentSample? WeatherSampleOverride { get; set; }
+
         private void RegisterPasses()
         {
             pipeline.Add(RenderLayer.TerrainBase, "terrain-base", _ => DrawSurface(SurfaceKind.Ground, terrain.DrawTerrainBase));
@@ -221,6 +225,10 @@ namespace ForesTycoon
                 DrawSurface(SurfaceKind.Plain, () => terrain.DrawOrderOverlay(context.SimulationTimeSeconds)));
             pipeline.Add(RenderLayer.Effects, "world-effects", context =>
                 DrawSurface(SurfaceKind.Plain, () => { MarkerRenderedCount = EffectRenderer.Draw(effects, context.InterpolationAlpha, graphics.MarkerBudget); }));
+            pipeline.Add(RenderLayer.Effects, "cloud-wisps", _ => {
+                if (graphics.Enhanced && graphics.Weather && graphics.Clouds)
+                    clouds.DrawOverScene(weatherSurface, weather, graphics);
+            }, writesDepth: false);
             pipeline.Add(RenderLayer.Weather, "weather", context =>
             {
                 if (graphics.Enhanced && graphics.Weather)

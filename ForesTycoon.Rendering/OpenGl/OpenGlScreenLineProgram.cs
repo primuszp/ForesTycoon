@@ -8,11 +8,14 @@ namespace ForesTycoon.Rendering.OpenGl;
 /// <summary>Projects retained or streamed world segments before CadStroke expands them in framebuffer pixels.</summary>
 internal sealed class OpenGlScreenLineProgram : IDisposable
 {
-    private int program, cameraLocation, modelLocation, viewportLocation, widthLocation, colorLocation;
+    private int program, cameraLocation, modelLocation, viewportLocation, widthLocation, colorLocation, biasLocation;
     private readonly int[] viewport = new int[4];
 
-    internal void Use(float widthPixels, Vector4 colorOverride)
+    internal const float DefaultDepthBias = 0.00001f;
+
+    internal void Use(float widthPixels, Vector4 colorOverride, float depthBias = DefaultDepthBias)
     {
+        if (!float.IsFinite(depthBias) || depthBias < 0 || depthBias > 0.01f) throw new ArgumentOutOfRangeException(nameof(depthBias));
         if (!float.IsFinite(widthPixels) || widthPixels <= 0) throw new ArgumentOutOfRangeException(nameof(widthPixels));
         if (program == 0)
         {
@@ -23,6 +26,7 @@ internal sealed class OpenGlScreenLineProgram : IDisposable
             viewportLocation = GlProgram.Uniform(program, "viewport_size");
             widthLocation = GlProgram.Uniform(program, "half_width");
             colorLocation = GlProgram.Uniform(program, "color_override");
+            biasLocation = GlProgram.Uniform(program, "depth_bias");
         }
         GL.UseProgram(program);
         Matrix4 camera = RenderDevice.ViewProjection, model = RenderDevice.Model;
@@ -32,6 +36,7 @@ internal sealed class OpenGlScreenLineProgram : IDisposable
         GL.Uniform2(viewportLocation, (float)Math.Max(1, viewport[2]), (float)Math.Max(1, viewport[3]));
         GL.Uniform1(widthLocation, widthPixels * .5f);
         GL.Uniform4(colorLocation, colorOverride);
+        GL.Uniform1(biasLocation, depthBias);
     }
 
     private static string Include(string name)
@@ -62,11 +67,11 @@ noperspective out vec4 stroke_data;
 flat out vec2 direction;
 flat out ivec2 caps;
 uniform vec2 viewport_size;
-uniform float half_width;
+uniform float half_width, depth_bias;
 
 vec4 screenNode(vec4 clip) {
     vec3 ndc = clip.xyz / clip.w;
-    return vec4((ndc.xy * 0.5 + 0.5) * viewport_size, ndc.z - 0.00001, clip.w);
+    return vec4((ndc.xy * 0.5 + 0.5) * viewport_size, ndc.z - depth_bias, clip.w);
 }
 
 void main(){

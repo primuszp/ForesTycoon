@@ -138,7 +138,8 @@ public class TreeShapeTests
         int Tris(ForestLod lod) { var m = DendroTreeGenerator.Generate(spec, lod); return (m.Trunk.Length + m.Branches.Length) / 3; }
         int near = Tris(ForestLod.Near), medium = Tris(ForestLod.Medium), far = Tris(ForestLod.Far);
         Assert.True(near > medium && medium > far && far > 0, $"{near} {medium} {far}");
-        Assert.InRange(medium, 1, 520); Assert.InRange(far, 1, 200);
+        // Open-grown oaks carry the widest crown and so the most visible limbs at Medium.
+        Assert.InRange(medium, 1, 560); Assert.InRange(far, 1, 200);
         foreach (var lod in Enum.GetValues<ForestLod>())
         {
             var m = DendroTreeGenerator.Generate(spec, lod);

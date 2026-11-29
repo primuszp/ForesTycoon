@@ -97,7 +97,8 @@ namespace ForesTycoon.TreeModels
             }
             // A mature pine carries an open upper canopy, not a full-depth conifer cone.
             float depth = species == ForestSpecies.Pine && phase >= TreeLifePhase.Mature
-                ? phase switch { TreeLifePhase.Mature => .56f, TreeLifePhase.Old => .50f, _ => .52f }
+                // Veteran Scots pines self-prune their lower whorls: the live crown is the top third of a long, clear bole.
+                ? phase switch { TreeLifePhase.Mature => .50f, TreeLifePhase.Old => .38f, _ => .36f }
                 : TreeLifePhases.CrownFraction(species, phase);
             return Math.Clamp(depth * (0.72f + 0.28f * LightResponse(species, light)), 0.2f, 0.95f);
         }
@@ -211,25 +212,17 @@ namespace ForesTycoon.TreeModels
                     if (old) { v["0SegSplits"] = senescent ? 0.45 : 0.35; v["0SplitAngle"] = senescent ? 20 : 16; }
                     break;
                 case ForestSpecies.Pine:
-                    // Young pines are conical whorled trees; with age the leader gives way to a flat, irregular crown.
+                    // Scots pine keeps a whorled conifer crown at every age (its foliage is drawn like spruce);
+                    // with age the crown rises onto a long, self-pruned bole and its whorls spread a little wider.
                     if (juvenile) { v["Shape"] = TreeParams.Conical; v["0CurveV"] = 15; v["1Length"] = 0.30; }
                     else
                     {
-                        // Upper scaffold branches spread as the leader loses dominance. These are
-                        // defaults only: common and phase-specific editor choices remain authoritative.
-                        bool veteran = phase == TreeLifePhase.Old;
-                        AdultDefault("Shape", veteran ? TreeParams.Cylindrical : TreeParams.Hemispherical);
-                        AdultDefault("1Branches", veteran ? 11 : 24);
-                        AdultDefault("1DownAngle", veteran ? 87 : 80); AdultDefault("1DownAngleV", -12);
-                        AdultDefault("1Curve", veteran ? 23 : 15); AdultDefault("1CurveV", veteran ? 80 : 70);
-                        AdultDefault("2CurveV", veteran ? 45 : 60);
-                        if (veteran)
-                        {
-                            // A few long, rising scaffold limbs divide into twig fans near their ends.
-                            AdultDefault("1Length", .56); AdultDefault("1LengthV", .11);
-                            AdultDefault("1CurveBack", -40); AdultDefault("2Branches", 8);
-                            AdultDefault("2Length", .56); AdultDefault("2DownAngle", 39);
-                        }
+                        // Defaults only: common and phase-specific editor choices remain authoritative.
+                        AdultDefault("Shape", TreeParams.Conical);
+                        AdultDefault("1Branches", 24);
+                        AdultDefault("1DownAngle", 80); AdultDefault("1DownAngleV", -12);
+                        AdultDefault("1Curve", 15); AdultDefault("1CurveV", 70);
+                        AdultDefault("2CurveV", 60);
                     }
                     void AdultDefault(string name, double value)
                     {
@@ -237,7 +230,8 @@ namespace ForesTycoon.TreeModels
                     }
                     v["AttractionUp"] += 0.6 * shade;
                     v["1DownAngle"] -= 10 * shade;
-                    if (old) { AdultDefault("0SegSplits", .06); AdultDefault("0SplitAngle", 18); }
+                    // A single leader carries the veteran crown; at most one late fork, so the limbs leave along the upper bole.
+                    if (old) { AdultDefault("0SegSplits", .015); AdultDefault("0SplitAngle", 14); }
                     break;
                 default:
                     // Other species: shade tolerance decides whether shade flattens (tolerant) or steepens (intolerant).

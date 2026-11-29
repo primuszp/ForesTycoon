@@ -94,6 +94,7 @@ uniform sampler2D heights;
 out vec2 uv;
 out float opacity;
 out float flake_shape;
+out float drop_size;
 const vec2 corners[6] = vec2[6](vec2(-1,-1),vec2(1,-1),vec2(1,1),vec2(-1,-1),vec2(1,1),vec2(-1,1));
 void main(){
     float t=params.x, snow=params.y;
@@ -104,10 +105,18 @@ void main(){
         dot(cell,vec2(269.5,183.3))+id*73.17,dot(cell,vec2(419.2,371.9))+id*31.7))*43758.5453);
     // Shape-dependent settling and periodic flutter approximate the regimes in
     // Stout et al. (2024), doi:10.5194/acp-24-11133-2024. World units are stylised.
-    float speed=mix(22.0,0.4+random.x*0.75,snow);
+    // Rain: drop diameters from the Marshall-Palmer distribution, whose slope flattens with the rain rate
+    // (lambda = 4.1 R^-0.21 per mm), and fall speeds from the Gunn-Kinzer measurements via Atlas et al. (1973),
+    // v = 9.65 - 10.3 exp(-0.6 D) m/s. Heavier rain carries more large, fast drops. Stylised world scale: 1 mm ~ 18, 2 mm ~ 30 units/s.
+    float rate=max(params.z*25.0,0.5);
+    float lambda=4.1*pow(rate,-0.21);
+    float diameter=clamp(0.3-log(1.0-random.x*0.985)/lambda,0.3,5.5);
+    float terminal=max(9.65-10.3*exp(-0.6*diameter),0.8);
+    drop_size=diameter;
+    float speed=mix(terminal*4.6,0.4+random.x*0.75,snow);
     float span=max(params.w,8);
     float age=fract(random.z+t*speed/span)*span/speed;
-    vec2 xy=cell*cell_size+random.xy*cell_size+wind*age*mix(1.0,0.22,snow);
+    vec2 xy=cell*cell_size+random.xy*cell_size+wind*age*mix(1.0,0.22+0.5*smoothstep(1.5,4.0,length(wind)),snow);
     float angle=t*(0.85+random.y*1.3)+random.z*6.283185;
     float flutter=(0.18+random.x*0.65);
     xy+=snow*flutter*vec2(sin(angle)+0.22*sin(angle*0.47),cos(angle*0.83+random.x*6.283185));
@@ -126,7 +135,7 @@ void main(){
         p+=right*c.x*radius+up*c.y*radius*tilt;
     } else {
         vec3 stretch=normalize(vec3(-wind,speed));
-        p+=right*corner.x*size+stretch*corner.y*speed*0.025;
+        p+=right*corner.x*size*(0.85+0.15*drop_size)+stretch*corner.y*speed*0.025;
     }
     opacity=params.z * smoothstep(0,0.08,phase)*(1-smoothstep(0.94,1,phase));
     if(p.z < floorz+0.05) opacity=0;
@@ -136,6 +145,7 @@ void main(){
 in vec2 uv;
 in float opacity;
 in float flake_shape;
+in float drop_size;
 uniform vec4 params;
 out vec4 output_color;
 void main(){
@@ -145,7 +155,7 @@ void main(){
         float edge=mix(0.72+0.1*cos(angle*5+flake_shape*18),0.6+0.18*cos(angle*6),step(0.75,flake_shape));
         mask=1-smoothstep(edge*0.4,edge,radial);
     }
-    float alpha=mask*opacity*mix(0.36,0.78,params.y);
+    float alpha=mask*opacity*mix(0.34+0.08*min(drop_size,3.0),0.78,params.y);
     if(alpha<0.01) discard;
     output_color=vec4(mix(vec3(0.69,0.79,0.88),vec3(0.92,0.96,1),params.y),alpha);
 }");

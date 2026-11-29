@@ -6,7 +6,7 @@ namespace ForesTycoon.TreeModels
 {
     /// <summary>
     /// Foliage from live leaf clusters of the skeleton: a continuous union for broad-leaved
-    /// crowns, or individually closed branch pads for open adult pines. Both use the same
+    /// crowns, or individually closed branch pads where an authored crown has gaps. Both use the same
     /// implicit-field sampler and mesh emission. Clusters are independent of tessellation.
     /// See docs/tree-realism-plan.md.
     /// </summary>
@@ -42,18 +42,15 @@ namespace ForesTycoon.TreeModels
         internal static Profile? For(CrownForm form) => form switch
         {
             // Open-grown oaks: few, large, irregular masses, flat cloud base, rough outline.
-            CrownForm.Oak => new(5, 7, 8, 0.26f, 0.42f, 0.56f, 0.80f, 0.75f, 0.24f, 0.88f, 0.56f, 0.14f, Roundness: .32f, BranchFollow: .80f),
+            CrownForm.Oak => new(6, 8, 10, 0.24f, 0.38f, 0.54f, 0.70f, 0.70f, 0.26f, 0.86f, 0.66f, 0.18f, Roundness: .16f, BranchFollow: .86f),
             // Beech: flat, layered sprays filling a smooth dome.
-            CrownForm.Beech => new(5, 7, 8, 0.32f, 0.44f, 0.56f, 0.68f, 0.70f, 0.20f, 0.90f, 0.48f, 0.07f, 3, Roundness: .72f),
+            CrownForm.Beech => new(5, 7, 8, 0.34f, 0.46f, 0.58f, 0.66f, 0.72f, 0.14f, 0.90f, 0.50f, 0.05f, 3, Roundness: .86f),
             // Birch: narrow, loose crown; lower masses hang (weeping fringe).
-            CrownForm.Birch => new(4, 6, 7, 0.24f, 0.36f, 0.48f, 1.00f, 1.40f, 0.20f, 0.82f, 0.46f, 0.08f, Roundness: .25f),
+            CrownForm.Birch => new(4, 6, 7, 0.24f, 0.36f, 0.48f, 1.05f, 1.50f, 0.18f, 0.84f, 0.50f, 0.10f, Roundness: .20f),
             // Sycamore: dense, rounded masses.
             CrownForm.Maple => new(5, 7, 7, 0.28f, 0.42f, 0.56f, 0.90f, 0.80f, 0.22f, 0.88f, 0.46f, 0.08f, Roundness: .65f),
             // Ash: open, sparse crown with smaller, more separated masses.
-            CrownForm.Ash => new(5, 6, 7, 0.22f, 0.36f, 0.48f, 0.85f, 0.78f, 0.22f, 0.88f, 0.54f, 0.12f, Roundness: .3f),
-            // Mature Scots pine: irregular, open branch-end cushions without enforced horizontal tiers.
-            CrownForm.Pine => new(5, 32, 36, .3f, .12f, .34f, .72f, .9f, .04f, .98f, 1.05f, .24f,
-                Roundness: 0, BranchFollow: 1, Anisotropy: 1, Gaps: .35f, Detail: 4),
+            CrownForm.Ash => new(6, 8, 9, 0.20f, 0.30f, 0.44f, 0.80f, 0.78f, 0.24f, 0.90f, 0.62f, 0.16f, Roundness: .14f, BranchFollow: .9f),
             // Shrubs: hazel opens into a vase (masses high and wide), hawthorn is a low, dense dome.
             CrownForm.Hazel => new(4, 4, 4, 0.24f, 0.42f, 0.54f, 0.85f, 0.75f, 0.50f, 0.90f, 0.56f, 0.10f, 0, 0.9f, BranchFollow: 0, Anisotropy: 0),
             CrownForm.Hawthorn => new(4, 4, 4, 0.34f, 0.44f, 0.54f, 0.70f, 0.70f, 0.15f, 0.45f, 0.46f, 0.10f, BranchFollow: 0, Anisotropy: 0),
@@ -68,9 +65,6 @@ namespace ForesTycoon.TreeModels
             bool adult = phase >= TreeLifePhase.Mature;
             return species switch
             {
-                ForestSpecies.Pine when phase == TreeLifePhase.Mature => p with { Flatten = .76f, MinRadius = .14f, Gaps = .26f },
-                ForestSpecies.Pine when phase == TreeLifePhase.Old => p with { Old = 25, Flatten = .78f, MinRadius = .22f, MaxRadius = .48f, Vase = .76f, Gaps = .18f },
-                ForestSpecies.Pine when phase == TreeLifePhase.Senescent => p with { Old = 28, Flatten = .42f, MinRadius = .14f, MaxRadius = .40f, Vase = .68f, Gaps = .53f },
                 ForestSpecies.SessileOak when adult => p with { Roundness = .55f, Flatten = .93f, Reach = .48f },
                 ForestSpecies.TurkeyOak when adult => p with { Roundness = .32f, Jitter = .16f, Reach = .60f },
                 ForestSpecies.Oak when phase >= TreeLifePhase.Old => p with { Flatten = .66f, Reach = .64f, MaxZ = .78f },
@@ -83,7 +77,7 @@ namespace ForesTycoon.TreeModels
             };
         }
 
-        /// <summary>Leaf-cluster crowns beyond sapling: broadleaves and adult Scots pine; young conifers remain whorled.</summary>
+        /// <summary>Leaf-cluster crowns beyond sapling: broadleaves and shrubs; conifers, Scots pine included, remain whorled.</summary>
         internal static bool Applies(ForestSpecies species, TreeLifePhase phase) =>
             phase >= TreeLifePhase.Young && For(DendroCrownMesh.For(species, phase)).HasValue;
 

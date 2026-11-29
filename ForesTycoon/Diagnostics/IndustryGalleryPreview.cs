@@ -1,0 +1,62 @@
+using System;
+using System.IO;
+using ImGuiNET;
+using OpenTK.Graphics.OpenGL;
+using OpenTK.Mathematics;
+using OpenTK.Windowing.Common;
+using OpenTK.Windowing.Desktop;
+
+namespace ForesTycoon
+{
+    // The industrial plots exactly as the game draws them: a construction site waiting for materials, rising at 30, 70
+    // and 95 % of its build time, and the finished paper mill and biomass power plant. Review shots for their models.
+    internal static class IndustryGalleryPreview
+    {
+        internal static void Run(string name)
+        {
+            const int width = 2100, height = 560;
+            using var window = new NativeWindow(new NativeWindowSettings { StartVisible = false,
+                ClientSize = new(width, height), NumberOfSamples = 4, API = ContextAPI.OpenGL,
+                APIVersion = new(3, 3), Profile = ContextProfile.Core });
+            window.Context.MakeCurrent(); RenderDevice.Initialize();
+            try
+            {
+                GL.Viewport(0, 0, width, height); GL.Enable(EnableCap.DepthTest);
+                GL.ClearColor(0.86f, 0.82f, 0.74f, 1);
+                GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
+                string[] labels = { "Anyagra vár", "Épül 30%", "Épül 70%", "Épül 95%", "Papírgyár", "Erőmű" };
+                const float spacing = 2.4f;
+                // The in-game isometric view: yaw 45 degrees, tilted down.
+                var view = Matrix4.CreateRotationZ(-MathF.PI / 4) * Matrix4.CreateRotationX(-MathF.PI / 3.2f);
+                // Plots stand along world (1, 1), which this view maps to the screen's horizontal axis.
+                Vector3 along = new Vector3(1, 1, 0).Normalized() * spacing;
+                float span = labels.Length * spacing;
+                RenderDevice.SetCamera(Matrix4.CreateTranslation(-along * (labels.Length - 1) * 0.5f) * view
+                    * Matrix4.CreateOrthographicOffCenter(-span / 2, span / 2, -span / 2 * height / width, span / 2 * height / width, -100, 100));
+                using var visuals = new SurfaceVisualRenderer(new GraphicsSettings {
+                    Shadows = false, Weather = false, Fog = false, Textures = true }, new WeatherVisualState());
+                RenderDevice.Visuals = visuals; visuals.BeginFrame();
+                visuals.Kind = SurfaceKind.Plain;
+                for (int i = 0; i < labels.Length; i++)
+                {
+                    Vector3 at = along * i;
+                    if (i < 4) ForestMachineRenderer.DrawWorks(at, 1, i > 0, i switch { 1 => .3f, 2 => .7f, 3 => .95f, _ => 0 });
+                    else ForestMachineRenderer.DrawIndustrialBuilding(new Sawmill { Position = at,
+                        Kind = i == 4 ? ForestIndustry.PaperMill : ForestIndustry.PowerPlant }, 1);
+                }
+                using var ui = new ImGuiController();
+                ui.Update(width, height, width, height, System.Numerics.Vector2.One, 1f / 60);
+                var draw = ImGui.GetBackgroundDrawList();
+                for (int i = 0; i < labels.Length; i++)
+                    draw.AddText(new(i * width / labels.Length + 24, 12), 0xff202020, labels[i]);
+                ui.Render();
+                if (GL.GetError() != ErrorCode.NoError) throw new InvalidOperationException("Industry gallery GL error.");
+                string output = Path.GetFullPath("artifacts/industry-gallery"); Directory.CreateDirectory(output);
+                string file = Path.Combine(output, $"{name}.png");
+                FramebufferCapture.SavePng(file, width, height);
+                Console.WriteLine($"Industry gallery: {file}");
+            }
+            finally { RenderDevice.Visuals = null; RenderDevice.Dispose(); }
+        }
+    }
+}

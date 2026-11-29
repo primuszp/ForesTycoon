@@ -34,7 +34,7 @@ namespace ForesTycoon.TreeModels
             _ => CrownForm.Beech
         };
 
-        internal static bool Whorled(CrownForm form) => form is CrownForm.Spruce or CrownForm.Fir or CrownForm.Larch or CrownForm.YoungPine;
+        internal static bool Whorled(CrownForm form) => form is CrownForm.Spruce or CrownForm.Fir or CrownForm.Larch or CrownForm.YoungPine or CrownForm.Pine;
 
         // Reference zoom (pixels per world unit) at the fine end of each LOD band.
         // Tessellation is chosen so the silhouette chord error stays below one pixel there.
@@ -82,8 +82,8 @@ namespace ForesTycoon.TreeModels
             CrownForm.Maple => stage == TreeLifeStage.Old ? new(0.40f, 0.50f, 0.65f, 0.55f, 0.12f, 4) : new(0.40f, 0.55f, 0.75f, 0.50f, 0.08f, 3),
             // Ash: open, oval, irregular crown that thins with age.
             CrownForm.Ash => stage == TreeLifeStage.Old ? new(0.50f, 0.55f, 0.70f, 0.75f, 0.10f, 7) : new(0.48f, 0.60f, 0.80f, 0.70f, 0.06f, 6),
-            // Mature Scots pine: broad flat-topped, clumpy crown high on a clear bole.
-            CrownForm.Pine => new(0.50f, 0.50f, 0.70f, 0.85f, 0.08f, 6),
+            // Adult Scots pine: whorled tiers like spruce, but a blunter, fuller top carried high on a long clear bole.
+            CrownForm.Pine => stage == TreeLifeStage.Old ? new(.30f, .52f, .55f, .62f, .08f, 6) : new(.22f, .58f, .65f, .52f, .08f, 6),
             CrownForm.YoungPine => new(.30f, .68f, .71f, .42f, .08f, 6),
             // Juniper: narrow, pointed, columnar.
             CrownForm.Juniper => new(.29f, .42f, 1.55f, .32f, .02f, 5),
@@ -225,15 +225,15 @@ namespace ForesTycoon.TreeModels
                         if (ring == ringCount - 1 && (form != CrownForm.Fir || stage < TreeLifeStage.Mature)) r *= .7f;
                     }
                     float level = t + dz;
-                    if (form is CrownForm.Fir or CrownForm.YoungPine)
+                    if (form is CrownForm.Fir or CrownForm.YoungPine or CrownForm.Pine)
                     {
                         // Branch fans project beyond their whorl at discrete azimuths. Their
                         // edges lie almost level in fir and sweep upwards in young pine.
                         float fan = MathF.Cos(3 * (angle - yaw) + t * 14 + seed % 17);
                         float edge = rings[ring].Scale;
-                        float depth = form == CrownForm.YoungPine ? .38f : senescent ? .25f : .17f;
+                        float depth = form == CrownForm.YoungPine ? .38f : form == CrownForm.Pine ? .26f : senescent ? .25f : .17f;
                         r *= 1 + depth * fan * edge;
-                        level += gap * edge * fan * (form == CrownForm.YoungPine ? .58f : .32f);
+                        level += gap * edge * fan * (form == CrownForm.YoungPine ? .58f : form == CrownForm.Pine ? .42f : .32f);
                         if (form == CrownForm.Fir && stage == TreeLifeStage.Old)
                         {
                             // Upper lateral shoots catch the terminal leader. Patchier old
@@ -277,8 +277,8 @@ namespace ForesTycoon.TreeModels
                 // near mesh, especially the long upper shoulder on an old fir.
                 width *= form switch
                 {
-                    CrownForm.Pine => 1.025f,
                     CrownForm.YoungPine => 1.12f,
+                    CrownForm.Pine => 1.06f,
                     CrownForm.Fir when senescent => 1.04f,
                     CrownForm.Fir when stage == TreeLifeStage.Old => .89f,
                     CrownForm.Fir => .92f,
@@ -412,7 +412,4 @@ namespace ForesTycoon.TreeModels
             }
             int count = lod == ForestLod.Far ? 3 : Math.Clamp((int)MathF.Round(sides * 0.42f * aspect), 3, lod == ForestLod.Near ? 8 : 6);
             for (int i = 1; i <= count; i++) rings.Add((i / (float)(count + 1), 1));
-            return rings;
-        }
-    }
-}
+  

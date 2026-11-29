@@ -11,6 +11,8 @@ namespace ForesTycoon.Effects
     {
         EffectMetrics Metrics => default;
         void Draw(IWeatherSurface surface, WeatherVisualState weather, IWeatherSettings settings);
+        /// <summary>The same cloud field as scattered translucent wisps over the finished scene.</summary>
+        void DrawOverScene(IWeatherSurface surface, WeatherVisualState weather, IWeatherSettings settings) { }
     }
     internal interface IEffectRenderBackendFactory
     {

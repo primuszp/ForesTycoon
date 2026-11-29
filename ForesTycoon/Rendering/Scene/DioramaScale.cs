@@ -14,8 +14,8 @@ namespace ForesTycoon.Rendering
     /// </summary>
     internal static class DioramaScale
     {
-        // The terrain grid stays fine at map scale. Interactive boundaries follow display density.
-        internal const float TerrainGridPixels = 1.6f, InspectionGridPixels = 1f;
+        // The terrain grid keeps one screen width at every zoom; inspection lines stay hairlines.
+        internal const float TerrainGridPixels = 3f, InspectionGridPixels = 1f;
         internal const float ToolOutlinePoints = 1.5f, ParcelBoundaryPoints = 1f;
 
         /// <summary>Truck width as a share of the paved lane. Wheelbase, wheel spin and steering follow from it.</summary>

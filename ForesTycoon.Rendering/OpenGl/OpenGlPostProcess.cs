@@ -207,9 +207,9 @@ namespace ForesTycoon.Rendering.OpenGl
             GL.Uniform1(GlProgram.Uniform(finishProgram, "focus_range"), Math.Max(2f, height * worldPerTexel * 0.5f));
             GL.Uniform2(GlProgram.Uniform(finishProgram, "texel"), new Vector2(1f / width, 1f / height));
             GL.Uniform2(GlProgram.Uniform(finishProgram, "aspect"), new Vector2(width / (float)Math.Max(1, height), 1));
-            // The miniature illusion is strongest from afar; close-ups keep more of the frame sharp.
-            float distance = Math.Clamp(1.35f - pixelsPerWorldUnit / 45f, 0.35f, 1f);
-            float blur = settings.TiltShift ? settings.TiltShiftStrength * distance * 7.5f * dpiScale : 0f;
+            // The miniature illusion is strongest from afar; close-ups soften less but keep a visible tilt.
+            float distance = Math.Clamp(1.35f - pixelsPerWorldUnit / 45f, 0.6f, 1f);
+            float blur = settings.TiltShift ? settings.TiltShiftStrength * distance * 21f * dpiScale : 0f;
             GL.Uniform1(GlProgram.Uniform(finishProgram, "blur_radius"), blur);
             GL.Uniform1(GlProgram.Uniform(finishProgram, "blur_taps"), settings.TiltShiftTaps);
             UpdateSpiral(finishProgram, settings.TiltShiftTaps, ref blurKernelSize, hemisphere: false);
@@ -356,6 +356,12 @@ void main() {
     vec3 warm = vec3(.96, .90, .79) * exposure;
     vec3 deep = vec3(.68, .63, .54) * exposure;
     vec3 color = mix(deep, warm, light) + vec3(0.02) * (uv.y - 0.5);
+    // The sweep curves into the floor in the lower third: a soft horizon makes the table read as a real surface.
+    float horizon = smoothstep(0.18, 0.42, uv.y) * (1.0 - smoothstep(0.42, 0.62, uv.y));
+    color *= 1.0 - 0.05 * horizon;
+    // Fine, screen-fixed paper grain (static, so it never crawls).
+    float grain = fract(sin(dot(floor(gl_FragCoord.xy * 0.5), vec2(12.9898, 78.233))) * 43758.5453);
+    color *= 0.985 + 0.03 * grain;
     output_color = vec4(color, 1.0);
 }");
 
@@ -392,14 +398,26 @@ float bilateralAo() {
 }
 uniform float occlusion_strength, grade, debug_ao;
 vec3 graded(vec3 c) {
-    // Miniature look: a touch more saturation, gentle S-curve, cool shade / warm light.
+    // Calm miniature look shared by every layer (terrain, water, foliage, models):
+    // soft-knee chroma compression tames neon greens and blues without greying the
+    // already muted bark, soil and HUD-adjacent tones; vivid greens lean slightly
+    // towards olive; a matte toe and gentle S-curve; cool shade, warm light.
     float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    c = mix(vec3(luma), c, 1.14);
+    vec3 d = c - vec3(luma);
+    float chroma = length(d);
+    // Only the extreme neon tail is compressed; ordinary greens, ochres and blues keep their full strength.
+    float knee = 0.24;
+    float kept = chroma <= knee ? chroma * 1.06 : knee * 1.06 + (chroma - knee) * 0.8;
+    c = vec3(luma) + d * (chroma > 1e-5 ? kept / chroma : 1.0);
+    float green = clamp((c.g - max(c.r, c.b)) * 3.0, 0.0, 1.0);
+    c.r += 0.03 * green * luma;
+    c.b -= 0.015 * green * luma;
     c = clamp(c, 0.0, 1.0);
-    c = mix(c, c * c * (3.0 - 2.0 * c), 0.28);
+    c = mix(c, c * c * (3.0 - 2.0 * c), 0.24);
+    c = c * 0.985 + 0.008;
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    c += vec3(-0.012, 0.0, 0.022) * (1.0 - smoothstep(0.0, 0.45, l));
-    c += vec3(0.030, 0.014, -0.018) * smoothstep(0.45, 1.0, l);
+    c += vec3(-0.010, 0.002, 0.018) * (1.0 - smoothstep(0.0, 0.45, l));
+    c += vec3(0.028, 0.016, -0.014) * smoothstep(0.45, 1.0, l);
     return c;
 }
 void main() {
@@ -500,15 +518,16 @@ uniform int blur_taps;
 uniform vec3 spiral[32];
 const float GOLDEN = 2.39996323;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-// Circle of confusion as a share of the full blur: 0 within the focus range, rising beyond it.
-// The backdrop counts as far; a gentle screen band keeps the miniature look on flat views.
-// The middle of the screen, where the player works, always stays sharp: blur only grows towards the edges.
+// Circle of confusion as a share of the full blur. A tilted lens keeps one horizontal band sharp: the
+// band around the focus point, where the player works, stays crisp and the blur grows smoothly towards
+// the top and bottom of the frame - the classic miniature-photograph look. Far depth (the studio sweep
+// and distant terrain) softens too, but never inside the sharp band.
 float coc(vec2 p, float focus) {
     float d = texture(depth, p).r;
+    float off = abs(p.y - focus_uv.y);
+    float band = smoothstep(0.12, 0.48, off);
     float depth_blur = d >= 0.99999 ? 1.0 : smoothstep(1.0, 2.0, abs(d * depth_range - focus) / focus_range);
-    float band = smoothstep(0.38, 0.62, abs(p.y - focus_uv.y));
-    float edge = smoothstep(0.32, 0.62, length((p - focus_uv) * vec2(aspect.x * 0.62, 1.0)));
-    return max(depth_blur, 0.3 * band) * edge;
+    return max(band * band * (3.0 - 2.0 * band), depth_blur * smoothstep(0.06, 0.24, off));
 }
 void main() {
     vec3 c = texture(graded, uv).rgb;

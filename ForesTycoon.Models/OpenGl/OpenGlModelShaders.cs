@@ -15,6 +15,7 @@ uniform float outline_width;
 out vec2 uv;
 out vec3 n;
 out vec4 light_position;
+out vec3 world;
 void main(){
     mat4 pose=node;
     if(skinned!=0) pose=weights.x*bones[int(joints.x)]+weights.y*bones[int(joints.y)]+weights.z*bones[int(joints.z)]+weights.w*bones[int(joints.w)];
@@ -23,7 +24,7 @@ void main(){
     n=normalize(mat3(transpose(inverse(model)))*normal);
     // Extrude after skinning in world units, including rigid animated attachments.
     p.xyz+=n*outline_width;
-    uv=texcoord;light_position=light_camera*p;
+    uv=texcoord;light_position=light_camera*p;world=p.xyz;
     gl_Position=camera*p;
 }";
         internal const string DepthFragment = @"#version 330 core
@@ -40,8 +41,10 @@ void main(){
 
         internal const string Fragment = "#version 330 core\n#define RECEIVE_SHADOW\n" + Surface;
         internal const string UnshadowedFragment = "#version 330 core\n" + Surface;
-        private const string Surface = @"
+        // Models share the scene's weather shading: cloud shadows, storm light and the blizzard veil.
+        private const string Surface = ForesTycoon.Rendering.OpenGlBarkShader.Noise + ForesTycoon.Rendering.OpenGlWeatherShading.Functions + @"
 in vec2 uv;
+in vec3 world;
 in vec3 n;
 in vec4 light_position;
 uniform sampler2D albedo;
@@ -76,8 +79,10 @@ void main(){
     if(lit!=0){
         vec3 ambient=mix(vec3(0.66,0.71,0.78),vec3(0.76,0.81,0.88),climate.x);
         vec3 direct=mix(vec3(0.56,0.49,0.38),vec3(0.13,0.14,0.15),climate.x);
-        base*=ambient*sky_tint*(1-climate.y*0.16)+direct*sun_tint*max(dot(normal,sun),0)*shade;
+        shade*=weatherCloudTransmission(world,sun,climate.x,climate.y);
+        base*=ambient*sky_tint*weatherStormAmbient(climate.y)+direct*sun_tint*max(dot(normal,sun),0)*shade;
         base+=vec3(0.65,0.75,1)*climate.z*(0.35+max(normal.z,0)*0.65);
+        base=weatherBlizzardVeil(base,world,climate.x);
     }
     output_color=vec4(pow(max(base,vec3(0)),vec3(1.0/2.2)),alpha_mode==2&&shadow_pass==0?alpha:1);
 }";
