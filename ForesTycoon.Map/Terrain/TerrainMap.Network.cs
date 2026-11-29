@@ -104,6 +104,16 @@ namespace ForesTycoon.Map
             foreach (int unit in SearchNetworkWork(start, null, end, null, result, edgeCost)) yield return unit;
         }
 
+        internal IEnumerable<int> MaintenancePathWork(int start, int end, WorkResult<(int[] Path, float Cost)> result)
+        {
+            if (!IsRoadTile(start) || !IsRoadTile(end)) {
+                result.Value = (Array.Empty<int>(), float.PositiveInfinity);
+                yield break;
+            }
+            foreach (int unit in FindNetworkPathWork(start, end, result,
+                (_, to, _) => IsRoadTile(to) ? 1 : float.PositiveInfinity)) yield return unit;
+        }
+
         // One search from all dispatch docks to the nearest admissible receiving dock.
         internal IEnumerable<int> FindNetworkPathWork(HashSet<int> starts, HashSet<int> ends,
             WorkResult<(int[] Path, float Cost)> result, Func<int, int, float, float> edgeCost) =>

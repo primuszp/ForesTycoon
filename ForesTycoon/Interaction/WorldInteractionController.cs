@@ -31,6 +31,7 @@ namespace ForesTycoon
             get => brushStrength;
             set => brushStrength = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
         }
+        public bool RemoveMaintenance { get; set; }
         public bool IsRoadDragging => roadDragStartTileId >= 0;
         public int RoadDragStartTileId => roadDragStartTileId;
         public bool IsForestryDragging => forestryDragStartTileId >= 0;
@@ -44,7 +45,7 @@ namespace ForesTycoon
         public RoadPaving RoadSurface { get; set; } = RoadPaving.Macadam;
 
         public static bool IsRoadTool(TerrainEditTool tool) =>
-            tool == TerrainEditTool.Road || tool == TerrainEditTool.RoadRemove || tool == TerrainEditTool.RoadRepair || IsSkidTrailTool(tool);
+            tool == TerrainEditTool.Road || tool == TerrainEditTool.RoadRemove || tool == TerrainEditTool.RoadRepair || tool == TerrainEditTool.RoadMaintenance || IsSkidTrailTool(tool);
 
         /// <summary>Skid trails are dragged like roads: from the road into the felling.</summary>
         public static bool IsSkidTrailTool(TerrainEditTool tool) =>
@@ -86,7 +87,8 @@ namespace ForesTycoon
             }
 
             if (!IsRoadDragging) return;
-            if (ActiveTool == TerrainEditTool.RoadRepair) world.SetRoadRepairPreview(roadDragStartTileId, world.HoveredTileId);
+            if (ActiveTool == TerrainEditTool.RoadMaintenance) world.SetMaintenancePreview(roadDragStartTileId, world.HoveredTileId);
+            else if (ActiveTool == TerrainEditTool.RoadRepair) world.SetRoadRepairPreview(roadDragStartTileId, world.HoveredTileId);
             else if (IsSkidTrailTool(ActiveTool))
                 world.SetSkidTrailPreview(roadDragStartTileId, world.HoveredTileId, ActiveTool == TerrainEditTool.SkidTrailRemove);
             else world.SetRoadPreview(roadDragStartTileId, world.HoveredTileId, IsRoadRemoval);
@@ -104,7 +106,8 @@ namespace ForesTycoon
                 int endTileId = world.HoveredTileId;
                 if (IsRoadDragging && endTileId >= 0)
                 {
-                    if (ActiveTool == TerrainEditTool.RoadRepair) world.QueueRoadRepair(roadDragStartTileId, endTileId);
+                    if (ActiveTool == TerrainEditTool.RoadMaintenance) world.QueueRoadMaintenance(roadDragStartTileId, endTileId, !RemoveMaintenance);
+                    else if (ActiveTool == TerrainEditTool.RoadRepair) world.QueueRoadRepair(roadDragStartTileId, endTileId);
                     else if (IsSkidTrailTool(ActiveTool))
                         world.QueueSkidTrailPath(roadDragStartTileId, endTileId, ActiveTool == TerrainEditTool.SkidTrailRemove);
                     else if (IsRoadRemoval) world.QueueRoadPath(roadDragStartTileId, endTileId, true);

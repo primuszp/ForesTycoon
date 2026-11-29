@@ -10,7 +10,7 @@ internal static class ProjectGrowthFixture
     }
     internal static ForestSystem Attach(ForestSystem forest)
     {
-        string[] fields = { "fitness", "lightResponse", "water", "health", "space", "yearFraction", "diameter", "relativeHeight", "radialRate", "heightRate", "heightGrowth", "diameterGrowth", "crownRatio", "crownSpread" };
+        string[] fields = { "fitness", "lightResponse", "water", "health", "space", "yearFraction", "diameter", "relativeHeight", "radialRate", "heightRate", "heightGrowth", "diameterGrowth", "crownRatio", "crownSpread", "resourceLimit" };
         var source = TreeGrowthRule.Default();
         var hooks = source.Effects.Select((e, i) => new BehaviorHook("test.growth." + i, e.Target, "tree", "m/year", 0, 100, "", "", "rate refresh", false, fields)).ToArray();
         var names = fields.Select(f => new FormulaName(f, BehaviorOperation.Input, f)).ToArray();
@@ -23,7 +23,7 @@ internal static class ProjectGrowthFixture
                 var t = p.Trees[i]; var traits = ForestSpeciesTraits.For(t.Species);
                 var values = new double[] { forest.SiteFitness(t.Species, tile), t.Resources.LightResponse(t.Species, forest.ResponseRules), t.Resources.Water,
                     t.Health, t.Resources.Space, year - Math.Floor(year), t.Dimensions.Diameter, t.Dimensions.Height / traits.MaxHeight,
-                    traits.RadialRate, traits.HeightRate, 0, 0, traits.CrownRatio, traits.CrownSpread };
+                    traits.RadialRate, traits.HeightRate, 0, 0, traits.CrownRatio, traits.CrownSpread, t.Resources.Limitation(t.Species, forest.ResponseRules) };
                 float diameter = (float)program.Evaluate(hooks[0].Id, "tree", t.Id, new(), values); values[11] = diameter;
                 float height = (float)program.Evaluate(hooks[1].Id, "tree", t.Id, new(), values); values[10] = height;
                 float crown = (float)program.Evaluate(hooks[2].Id, "tree", t.Id, new(), values);

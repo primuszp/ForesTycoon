@@ -115,6 +115,29 @@ internal sealed class VehicleKinematics
         if (!double.IsFinite(axle.X) || !double.IsFinite(axle.Y) || !double.IsFinite(yaw)) throw new ArgumentException("Invalid vehicle pose.");
         units = new RigUnitPose[(profile.Steering == SteeringGeometry.Articulated ? 2 : 1) + profile.Trailers.Length];
         rolls = new double[profile.Axles.Length * 2];
+        AlignUnits(axle, yaw);
+    }
+
+    // Forestry machines turn in place on the tile network. Keep the rig and wheel poses
+    // authoritative for presentation, saves and the next tree approach.
+    internal double MoveOnTrack(PlanPoint next)
+    {
+        var delta = next - units[0].Axle;
+        double distance = delta.Length;
+        if (distance <= 0) return 0;
+        AlignUnits(next, Math.Atan2(delta.Y, delta.X));
+        Steer = 0; Jackknifed = false;
+        for (int i = 0; i < Profile.Axles.Length; i++) {
+            double angle = distance / Profile.Axles[i].Radius;
+            rolls[2 * i] = Wrap(rolls[2 * i] + angle);
+            rolls[2 * i + 1] = Wrap(rolls[2 * i + 1] + angle);
+        }
+        return distance;
+    }
+
+    private void AlignUnits(PlanPoint axle, double yaw)
+    {
+        var profile = Profile;
         units[0] = new(axle, Wrap(yaw));
         int start = 1;
         if (profile.Steering == SteeringGeometry.Articulated) {

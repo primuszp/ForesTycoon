@@ -196,6 +196,8 @@ namespace ForesTycoon.Map
                 && level - terrainW <= 1 && level - terrainS <= 1 && level - terrainE <= 1 && level - terrainN <= 1;
         }
 
+        internal const float MinimumRepairDamage = .005f;
+
         public RoadPaving GetRoadPaving(int tileId) => roads.GetPaving(tileId);
         /// <summary>Surface condition of a road tile: 1 = new, 0 = ruined.</summary>
         public float GetRoadCondition(int tileId) => roads.GetCondition(tileId);
@@ -218,7 +220,7 @@ namespace ForesTycoon.Map
             {
                 if (!roads.Has(step.TileId)) continue;
                 float damage = 1 - roads.GetCondition(step.TileId);
-                if (damage < 0.005f) continue;
+                if (damage < MinimumRepairDamage) continue;
                 roads.SetCondition(step.TileId, 1); repaired.Add((step.TileId, damage));
             }
             return repaired.ToArray();
@@ -230,7 +232,7 @@ namespace ForesTycoon.Map
             if (!IsValidTileId(startTileId) || !IsValidTileId(endTileId)) return Array.Empty<(int, float)>();
             var worn = new List<(int, float)>();
             foreach (RoadPlanStep step in BuildRoadPlan(tiles[startTileId], tiles[endTileId]))
-                if (roads.Has(step.TileId) && 1 - roads.GetCondition(step.TileId) >= 0.005f)
+                if (roads.Has(step.TileId) && 1 - roads.GetCondition(step.TileId) >= MinimumRepairDamage)
                     worn.Add((step.TileId, 1 - roads.GetCondition(step.TileId)));
             return worn.ToArray();
         }
@@ -353,7 +355,7 @@ namespace ForesTycoon.Map
                 yield return 1;
                 if (!roads.Has(step.TileId)) continue;
                 float damage = 1 - roads.GetCondition(step.TileId);
-                if (damage < .005f) continue;
+                if (damage < MinimumRepairDamage) continue;
                 roads.SetCondition(step.TileId, 1); repaired.Add((step.TileId, damage));
             }
             result.Value = repaired.ToArray();

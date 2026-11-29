@@ -185,8 +185,8 @@ namespace ForesTycoon
                 "ForesTycoon.Ecology/Forest/ForestHydrology.cs", "HydrologyInputs", "forest.trees|forest.health|forest.species", "forest.canopy",
                 "Koronafelület és egészség összegéből lombborítás, interceptiós kapacitás és LAI. A kivágás megváltoztatja a következő vízlépés igényét és esőfelfogását.", "borítás = 1 - exp(-koronafelület / cellaterület); LAI legfeljebb 6", execution: GameRuleExecution.EditableGraph);
             Add("forest.plant", "Telepítés és ültetvény-nyilvántartás", "Erdészeti beavatkozás", "Kijelölt cellák", "Játékosparancs", forest, "PlantInArea",
-                "commands|terrain.height|terrain.water|road.network|buildings.footprint|forest.species|forest.fitness", "forest.trees|forest.plantations",
-                "Érvényes termőhelyen választott fajból csemeték; területazonosító, telepítési év és kezdő egyedszám. Idényrendben a telepítés március–májusban és szeptember–novemberben engedélyezett. Öt évnél fiatalabb telepítés májustól augusztusig évente egyszer ápolható.");
+                "commands|terrain.height|terrain.water|road.network|buildings.footprint|forest.species|forest.fitness", "forest.trees|forest.plantations|economy.expenses",
+                "Érvényes termőhelyen választott fajból csemeték; területazonosító, telepítési év és kezdő egyedszám. A beültetett terület után hektárdíjat számol el. Idényrendben a telepítés március–májusban és szeptember–novemberben engedélyezett. Öt évnél fiatalabb telepítés májustól augusztusig évente egyszer ápolható.");
             Add("forest.designate", "Kitermelés kijelölése", "Erdészeti beavatkozás", "Kijelölt cellák", "Játékosparancs", logistics, "Designate",
                 "commands|forest.volume", "harvest.sites", "Véghasználatnál a teljes csempe, alsó gyérítésnél a körlapösszeg megadott hányadáig a vékonyabb fák azonosítója kerül a megbízásba. Idényrendben a processzor decembertől márciusig dönthet. A már földön fekvő rönk egész évben elszállítható.");
             Add("forest.fell", "Egész fák kivágása és helyi depó", "Erdészeti beavatkozás", "Faegyed / cella", "Processzor-munka vagy kitermelési művelet", individuals, "FellIndividual",
@@ -199,16 +199,16 @@ namespace ForesTycoon
             var build = Add("road.build", "Útépítés és hálózat", "Utak és nyomok", "Útvonal cellái", "Játékosparancs", game, "ExecuteRoadPath",
                 "commands|terrain.height|terrain.water|buildings.footprint|economy.result", "road.network|economy.expenses|forest.trees|water.routing",
                 "Új építés csak a hitelkereten belüli egyenlegnél indul. Aszfalt-, makadám- és földút, rögzített úttestmagasság és kölcsönös csatlakozások. A kivágott élő és holt fák, valamint a helyszíni farakás faanyaga az út melletti sarangra kerül; foglalt sarangra vagy épületre út nem épül. A puffer sugara burkolatonként állítható; a hálózati faanyagbecslés az átfedéseket egyszer számolja. Csak ténylegesen létrehozott vagy módosított útcsempék növelik az építési költséget.");
-            Add("road.repair", "Útjavítás", "Utak és nyomok", "Útvonal cellái", "Játékosparancs", game, "ExecuteRoadRepair",
-                "commands|road.condition|road.network|economy.result", "road.condition|economy.expenses",
-                "Csak a hitelkereten belüli egyenlegnél indul. A kopott útcsempék állapota 1-re áll; a költség a burkolat építési ára és a sérülés szerint számolódik.", "javítás = építési ár × 0,8 × sérülés");
+            Add("road.repair", "Útjavítás és automatikus útfenntartás", "Utak és nyomok", "Útvonal cellái", "Játékosparancs vagy áthaladás", game, "ExecuteRoadRepair",
+                "commands|road.condition|road.network|vehicle.cargo|weather.rain|calendar.time|economy.result", "road.condition|economy.expenses",
+                "A kijelölt szakaszon minden áthaladás frissíti a közelmúlt forgalmát. A javítási gráf az útkár, a forgalom és az eső alapján dönt. A kézi és az automatikus javítás ugyanazt a hitelkeretet és díjszabást használja.", "javítás = építési ár × javítási hányad × sérülés");
             Add("road.weather", "Időjárási útromlás", "Utak és nyomok", "Közúti csempe", "Legalább 0,5 játék-s összegzése",
                 "ForesTycoon.Rules/RuleInfluence.cs", "Compile", "terrain.moisture|weather.rain|calendar.time|road.condition|road.network", "road.condition",
                 "A térképi hidrológiai nedvességet olvassa, nem a dinamikus gyökérzónavizet. Makadám erősebben romlik esőben; időt erdőévre váltja.",
-                "makadám: 0,10 × (1 + 2,5 × nedvesség) + 1,6 × eső × (0,4 + nedvesség); aszfalt: 0,015 × (1 + nedvesség) + 0,08 × eső; állapot -= ráta × évek", GameRuleExecution.EditableExpressions);
+                "makadám: száraz romlási ráta × (1 + 2,5 × nedvesség) + esős romlási ráta × eső × (0,4 + nedvesség); aszfalt: 0,015 × (1 + nedvesség) + 0,08 × eső; állapot -= ráta × évek", GameRuleExecution.EditableExpressions);
             Add("traffic.wear", "Forgalmi út- és nyomkopás", "Utak és nyomok", "Áthaladás", "Csempére belépés",
-                "ForesTycoon.Rules/TrafficWearRule.cs", "Default", "vehicle.mass|vehicle.cargo|vehicle.position|machine.position|road.condition|trail.wear", "road.condition|trail.wear|trail.idle",
-                "Egy közös, szerkeszthető eseménygráf az útállapot, a nyomvályú és a pihenőidő változtatására. A mozgáskód csak az áthaladás adatait jelenti.", "", GameRuleExecution.EditableGraph);
+                "ForesTycoon.Rules/TrafficWearRule.cs", "Default", "vehicle.mass|vehicle.cargo|vehicle.position|machine.position|road.condition|trail.wear|soil.bearing|water.surface", "road.condition|trail.wear|trail.idle",
+                "Egy közös, szerkeszthető eseménygráf az útállapot, a nyomvályú és a pihenőidő változtatására. A földút forgalmi kopását a jármű össztömege, a talaj teherbírása és a vízborítás együtt határozza meg.", "", GameRuleExecution.EditableGraph);
             var trail = Add("trail.build", "Közelítőnyom kijelölése", "Utak és nyomok", "Útvonal cellái", "Játékosparancs", game, "ExecuteSkidTrailPath",
                 "commands|terrain.water|buildings.footprint|road.network|economy.result", "trail.network|economy.expenses", "Csak a hitelkereten belüli egyenlegnél indul. Ideiglenes nyom száraz, épület nélküli talajon, az úthálózathoz csatlakozva; a növényzet nem teljes útépítésként kezelődik.");
             var age = Add("trail.age", "Nyom regenerációja és benövése", "Utak és nyomok", "Nyomcsempe", "Út-időjárási frissítés",
@@ -275,8 +275,8 @@ namespace ForesTycoon
             Add("mill.place", "Fűrészmalom elhelyezése", "Faanyag és logisztika", "2×2 cella", "Játékosparancs", logistics, "PlaceMill",
                 "commands|terrain.height|terrain.water|forest.trees|harvest.sites|buildings.footprint", "buildings.footprint|mill.stock", "Sík, száraz, üres, erdő és kitermelés nélküli telek; út és erdő később nem építhető a lábnyomára. Jelenleg nincs malomépítési költség.");
             Add("forest.tend", "Fiatal telepítés ápolása", "Erdészeti beavatkozás", "Telepítés", "Játékosparancs",
-                "ForesTycoon.Ecology/Forest/ForestPlantations.cs", "TendPlantationWork", "forest.plantations|calendar.time", "forest.health",
-                "A hónap, a telepítés kora és az idei ápolás alapján az egyedek egészségét és stresszét frissíti.");
+                "ForesTycoon.Ecology/Forest/ForestPlantations.cs", "TendPlantationWork", "forest.plantations|calendar.time", "forest.health|economy.expenses",
+                "A hónap, a telepítés kora és az idei ápolás alapján az egyedek egészségét és stresszét frissíti. A ténylegesen ápolt terület után hektárdíjat számol el.");
             Add("industry.recipe", "Üzemi receptek és kihozatal", "Faanyag és logisztika", "Üzem", "Termelési adag",
                 "ForesTycoon.Simulation/World/Cargo/ForestIndustryProduction.cs", "Process", "mill.stock|vehicle.time", "mill.processed",
                 "A projekt adja az adagonkénti alapanyag- és munkaerőigényt, a javítóanyagok mennyiségét és a késztermék kihozatalát.");

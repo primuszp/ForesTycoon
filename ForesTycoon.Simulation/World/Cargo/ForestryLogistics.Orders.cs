@@ -21,6 +21,8 @@ namespace ForesTycoon
             => machine?.Kind == ForestMachineKind.Forwarder ? ForwarderPathWork(machine, from, to, result)
                 : FindPathWork(null, from, t => t == to, result, to, agent: machine);
 
+        private const string ProcessorAccessHint = "A processzor nem jut el a saranghoz. Ellenőrizd a telephely útját és a saranghoz vezető közelítőnyomot. A felhagyott nyomot újra ki lehet jelölni.";
+
         internal ulong OrderSiteVersion { get; private set; }
         internal void InvalidateOrderPreviews() => OrderSiteVersion++;
 
@@ -52,7 +54,7 @@ namespace ForesTycoon
             if (stack == null) { result.Value = "Ez nem sarang. A processzort egy sarang helyére küldd: oda hordja a fát."; yield break; }
             var path = new WorkResult<int[]>();
             foreach (int unit in PreviewMachinePathWork(OrderOrigin(machine), tile, machine, path)) yield return unit;
-            if (path.Value == null) { result.Value = "A processzor nem jut el ide: nincs engedélyezett út vagy nyom."; yield break; }
+            if (path.Value == null) { result.Value = ProcessorAccessHint; yield break; }
             foreach (int unit in FindPathWork(null, tile, t => DesignatedTimber(t) > 0, path, agent: machine)) yield return unit;
             result.Value = MachineOrderRejection(machine, stack, hasTimber: path.Value != null);
         }

@@ -19,6 +19,7 @@ namespace ForesTycoon
         PlaceStack,
         RemoveStack,
         ThinForest,
-        TendPlantation
+        TendPlantation,
+        RoadMaintenance
     }
 }

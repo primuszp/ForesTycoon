@@ -14,7 +14,7 @@ internal static class IndustryPanel
             if (load.Freight is { Cargo: IndustrySupply.Export } export && export.Mill == mill.TileId) paperOnTrucks += (int)load.Amount;
         ImGui.PushID(mill.TileId);
         HudTheme.IconText(GameIcon.Sawmill, $"{mill.Kind.Label()} #{mill.TileId}");
-        if (mill.AcceptsWood) ImGui.TextUnformatted($"Rönk {stock.Stock:F1} m³ · feldolgozva {stock.Processed:F1} m³");
+        if (mill.AcceptsWood) ImGui.TextUnformatted($"Átvett rönk {HudTheme.Timber(stock.Received)} · készleten {HudTheme.Timber(stock.Stock)} · feldolgozva {HudTheme.Timber(stock.Processed)}");
         string product = mill.Kind switch { ForestIndustry.PaperMill => "Papír", ForestIndustry.PowerPlant => "Erőművi teljesítés", _ => "Fűrészáru" };
         ImGui.TextUnformatted($"{product} · {stock.Output:F1} egység");
         foreach (var cargo in Enum.GetValues<IndustrySupply>()) {

@@ -83,8 +83,8 @@ public sealed class RuleObjectModelTests
         Assert.Contains(map.Edges, e => e.Rule == "tree.drought" && e.From == "tree.shadeTolerance" && e.Sign == 0);
         // Declared in code: a cause on the abstract plant lands on the tree.
         Assert.Contains(map.Edges, e => !e.Native && e.Rule == "forest.health" && e.From == "tree.resourceLimit" && e.To == "tree.health");
-        // Canopy closes → less light → slower growth: self-thinning balances itself.
-        Assert.Contains(map.Edges, e => !e.Native && e.Rule == "forest.growth" && e.From == "tree.lightResponse" && e.To == "tree.heightGrowth");
+        // Height growth uses the limiting resource, which includes canopy light competition.
+        Assert.Contains(map.Edges, e => !e.Native && e.Rule == "forest.growth" && e.From == "tree.resourceLimit" && e.To == "tree.heightGrowth");
         Assert.All(map.Loops, l => Assert.Equal(l.Edges[0].From, l.Edges[^1].To));
     }
 

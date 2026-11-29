@@ -30,6 +30,27 @@ namespace ForesTycoon
             }
             if (args.Length == 1 && args[0] == "--skirt-smoke-test") { SkirtRenderSmokeTest.Run(); return; }
             if ((args.Length == 2 || args.Length == 3 && args[2] is ("--fenced" or "--maintained")) && args[0] == "--verify-wildlife-browsing") { CompartmentRotationProbe.SaveBrowsedEstate(args[1], args.Length == 3, args.Length == 3 && args[2] == "--maintained"); return; }
+            if (args.Length == 2 && args[0] == "--export-oak-planting") { OakHaulScenario.Export(args[1], planting: true); return; }
+            if (args.Length == 4 && args[0] == "--oak-road-traffic-density") {
+                OakRoadMaintenance.CompareDensity(args[1], args[2], args[3]);
+                return;
+            }
+            if ((args.Length == 4 || args.Length == 5 && args[4] == "--current-road-rules") && args[0] == "--oak-road-maintenance") {
+                OakRoadMaintenance.Run(args[1], args[2], args[3], args.Length == 5);
+                return;
+            }
+            if (args.Length is 3 or 4 && args[0] == "--compare-oak-area") {
+                System.IO.Directory.CreateDirectory(args[1]);
+                string project = System.IO.Path.GetFullPath(System.IO.Path.Combine(args[1], "plot.project.json"));
+                OakHaulScenario.Export(project, planting: true, plotWidth: int.Parse(args[2]), plotDepth: args.Length == 4 ? int.Parse(args[3]) : 0);
+                OakFinalHarvest.Compare(args[1], 80, project, areaTrial: true);
+                return;
+            }
+            if (args.Length is 3 or 4 && args[0] == "--compare-oak-rotation") {
+                OakFinalHarvest.Compare(args[1], int.Parse(args[2]), args.Length == 4 ? args[3] : OakHaulScenario.PlantingScenePath);
+                return;
+            }
+            if (args.Length is 2 or 3 && args[0] == "--play-oak-rotation") { OakPlayerRotation.Run(args[1], args.Length == 3 ? args[2] : OakHaulScenario.PlantingScenePath); return; }
             if (args.Length == 2 && args[0] == "--export-oak-haul") { OakHaulScenario.Export(args[1]); return; }
             if (args.Length == 2 && args[0] == "--export-large-haul") { OakHaulScenario.Export(args[1], largeHaul: true); return; }
             if ((args.Length == 2 || args.Length == 3 && args[2] is "--control" or "--snapshots" or "--fertile-thinned" or "--fertile-control") && args[0] == "--verify-compartment-rotation") {

@@ -184,11 +184,11 @@
     "VehicleTimeScale": 4,
     "AsphaltBuild": 650,
     "MacadamBuild": 200,
-    "RoadRepairShare": 0.8,
+    "RoadRepairShare": 0.005,
     "AsphaltWeather": 0.014999999664723873,
     "AsphaltRainWeather": 0.07999999821186066,
-    "MacadamWeather": 0.10000000149011612,
-    "MacadamRainWeather": 1.600000023841858,
+    "MacadamWeather": 0.02,
+    "MacadamRainWeather": 0.21,
     "TrailCost": 30,
     "SkidTrailOvergrowYears": 3,
     "EmptyMass": 16000,
@@ -14927,9 +14927,9 @@
           },
           {
             "id": "f8",
-            "name": "0.01",
+            "name": "0.0001",
             "operation": "Constant",
-            "value": 0.01,
+            "value": 0.0001,
             "key": "",
             "a": "",
             "b": "",
@@ -15245,9 +15245,9 @@
           },
           {
             "id": "f1",
-            "name": "0.010000001",
+            "name": "0.000100001",
             "operation": "Constant",
-            "value": 0.010000001,
+            "value": 0.000100001,
             "key": "",
             "a": "",
             "b": "",
@@ -23451,9 +23451,9 @@
           },
           {
             "id": "f9",
-            "name": "0.01",
+            "name": "0.0001",
             "operation": "Constant",
-            "value": 0.01,
+            "value": 0.0001,
             "key": "",
             "a": "",
             "b": "",
@@ -24727,9 +24727,9 @@
           },
           {
             "id": "f9",
-            "name": "0.01",
+            "name": "0.0001",
             "operation": "Constant",
-            "value": 0.01,
+            "value": 0.0001,
             "key": "",
             "a": "",
             "b": "",
@@ -37309,7 +37309,7 @@
                 "name": "Termőhely adta alapegészség",
                 "enabled": true,
                 "decrease": false,
-                "amount": 0.15,
+                "amount": 0.35,
                 "amountField": "",
                 "amountScale": 1,
                 "factors": [
@@ -37329,19 +37329,10 @@
                 "name": "Az elérhető erőforrások javítják az egészséget",
                 "enabled": true,
                 "decrease": false,
-                "amount": 0.85,
+                "amount": 0.65,
                 "amountField": "",
                 "amountScale": 1,
                 "factors": [
-                  {
-                    "source": "fitness",
-                    "shape": "linear",
-                    "inputLow": 0,
-                    "inputHigh": 1,
-                    "outputLow": 0,
-                    "outputHigh": 1,
-                    "breakpoints": null
-                  },
                   {
                     "source": "resourceLimit",
                     "shape": "linear",
@@ -37405,8 +37396,8 @@
                       "shape": "linear",
                       "inputLow": 0,
                       "inputHigh": 1,
-                      "outputLow": 0.5,
-                      "outputHigh": 0.25,
+                      "outputLow": 0.4,
+                      "outputHigh": 0.2,
                       "breakpoints": null
                     }
                   },
@@ -37456,8 +37447,8 @@
                       "shape": "linear",
                       "inputLow": 0,
                       "inputHigh": 1,
-                      "outputLow": 0.5,
-                      "outputHigh": 0.25,
+                      "outputLow": 0.4,
+                      "outputHigh": 0.2,
                       "breakpoints": null
                     }
                   },
@@ -37682,25 +37673,16 @@
                 "factors": [
                   {
                     "source": "fitness",
-                    "shape": "linear",
+                    "shape": "root",
                     "inputLow": 0,
                     "inputHigh": 1,
-                    "outputLow": 0,
+                    "outputLow": 0.65,
                     "outputHigh": 1,
                     "breakpoints": null
                   },
                   {
-                    "source": "lightResponse",
-                    "shape": "linear",
-                    "inputLow": 0,
-                    "inputHigh": 1,
-                    "outputLow": 0,
-                    "outputHigh": 1,
-                    "breakpoints": null
-                  },
-                  {
-                    "source": "water",
-                    "shape": "linear",
+                    "source": "resourceLimit",
+                    "shape": "root",
                     "inputLow": 0,
                     "inputHigh": 1,
                     "outputLow": 0,
@@ -37709,15 +37691,6 @@
                   },
                   {
                     "source": "health",
-                    "shape": "linear",
-                    "inputLow": 0,
-                    "inputHigh": 1,
-                    "outputLow": 0,
-                    "outputHigh": 1,
-                    "breakpoints": null
-                  },
-                  {
-                    "source": "space",
                     "shape": "root",
                     "inputLow": 0,
                     "inputHigh": 1,
@@ -37734,23 +37707,23 @@
                     "outputHigh": 1,
                     "breakpoints": [
                       0,
-                      0.65,
+                      0.97196262,
                       0.125,
-                      1.2156854249492381,
+                      1.81784736,
                       0.25,
-                      1.45,
+                      2.1682243,
                       0.375,
-                      1.2156854249492381,
+                      1.81784736,
                       0.5,
-                      0.65,
+                      0.97196262,
                       0.625,
-                      0.08431457505076201,
+                      0.12607787,
                       0.75,
-                      0,
+                      0.0,
                       0.875,
-                      0.0843145750507619,
+                      0.12607787,
                       1,
-                      0.6499999999999999
+                      0.97196262
                     ]
                   },
                   {
@@ -37794,25 +37767,16 @@
                 "factors": [
                   {
                     "source": "fitness",
-                    "shape": "linear",
+                    "shape": "root",
                     "inputLow": 0,
                     "inputHigh": 1,
-                    "outputLow": 0,
+                    "outputLow": 0.65,
                     "outputHigh": 1,
                     "breakpoints": null
                   },
                   {
-                    "source": "lightResponse",
-                    "shape": "linear",
-                    "inputLow": 0,
-                    "inputHigh": 1,
-                    "outputLow": 0,
-                    "outputHigh": 1,
-                    "breakpoints": null
-                  },
-                  {
-                    "source": "water",
-                    "shape": "linear",
+                    "source": "resourceLimit",
+                    "shape": "root",
                     "inputLow": 0,
                     "inputHigh": 1,
                     "outputLow": 0,
@@ -37821,15 +37785,6 @@
                   },
                   {
                     "source": "health",
-                    "shape": "linear",
-                    "inputLow": 0,
-                    "inputHigh": 1,
-                    "outputLow": 0,
-                    "outputHigh": 1,
-                    "breakpoints": null
-                  },
-                  {
-                    "source": "space",
                     "shape": "root",
                     "inputLow": 0,
                     "inputHigh": 1,
@@ -37846,23 +37801,23 @@
                     "outputHigh": 1,
                     "breakpoints": [
                       0,
-                      0.65,
+                      0.97196262,
                       0.125,
-                      1.2156854249492381,
+                      1.81784736,
                       0.25,
-                      1.45,
+                      2.1682243,
                       0.375,
-                      1.2156854249492381,
+                      1.81784736,
                       0.5,
-                      0.65,
+                      0.97196262,
                       0.625,
-                      0.08431457505076201,
+                      0.12607787,
                       0.75,
-                      0,
+                      0.0,
                       0.875,
-                      0.0843145750507619,
+                      0.12607787,
                       1,
-                      0.6499999999999999
+                      0.97196262
                     ]
                   },
                   {
@@ -37969,7 +37924,7 @@
             "perHour": false,
             "terms": [
               {
-                "name": "Teherautó az aszfalton",
+                "name": "Jármű az aszfalton",
                 "enabled": true,
                 "decrease": true,
                 "amount": 0.0003,
@@ -37995,13 +37950,6 @@
                     "valueCurve": null
                   },
                   {
-                    "field": "vehicle.kind",
-                    "comparison": "equal",
-                    "value": 0,
-                    "valueField": "",
-                    "valueCurve": null
-                  },
-                  {
                     "field": "road.surface",
                     "comparison": "equal",
                     "value": 0,
@@ -38011,7 +37959,7 @@
                 ]
               },
               {
-                "name": "Teherautó a makadámon",
+                "name": "Jármű a makadámon",
                 "enabled": true,
                 "decrease": true,
                 "amount": 0.0015,
@@ -38037,13 +37985,6 @@
                     "valueCurve": null
                   },
                   {
-                    "field": "vehicle.kind",
-                    "comparison": "equal",
-                    "value": 0,
-                    "valueField": "",
-                    "valueCurve": null
-                  },
-                  {
                     "field": "road.surface",
                     "comparison": "equal",
                     "value": 1,
@@ -38053,7 +37994,7 @@
                 ]
               },
               {
-                "name": "Teherautó a földúton",
+                "name": "Jármű a földúton",
                 "enabled": true,
                 "decrease": true,
                 "amount": 0.003,
@@ -38068,6 +38009,24 @@
                     "outputLow": 0,
                     "outputHigh": 27.77777777777778,
                     "breakpoints": null
+                  },
+                  {
+                    "source": "tile.bearingCapacity",
+                    "shape": "linear",
+                    "inputLow": 0,
+                    "inputHigh": 1,
+                    "outputLow": 2,
+                    "outputHigh": 1,
+                    "breakpoints": null
+                  },
+                  {
+                    "source": "tile.wetness",
+                    "shape": "linear",
+                    "inputLow": 0,
+                    "inputHigh": 1,
+                    "outputLow": 1,
+                    "outputHigh": 2,
+                    "breakpoints": null
                   }
                 ],
                 "conditions": [
@@ -38075,13 +38034,6 @@
                     "field": "isRoad",
                     "comparison": "equal",
                     "value": 1,
-                    "valueField": "",
-                    "valueCurve": null
-                  },
-                  {
-                    "field": "vehicle.kind",
-                    "comparison": "equal",
-                    "value": 0,
                     "valueField": "",
                     "valueCurve": null
                   },

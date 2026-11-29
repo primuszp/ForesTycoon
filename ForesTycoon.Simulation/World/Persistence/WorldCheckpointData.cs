@@ -97,5 +97,6 @@ namespace ForesTycoon
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         WorldScenario Scene = null,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        PresentationBindings Presentation = null);
+        PresentationBindings Presentation = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, RoadMaintenanceState> RoadMaintenance = null);
 }

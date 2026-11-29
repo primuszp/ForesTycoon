@@ -50,6 +50,24 @@ public sealed class TreeGrowthGraphTests
     }
 
     [Fact]
+    public void WaterLimitedOakDoesNotPayASecondPenaltyForAvailableCrownSpace()
+    {
+        using var world = World();
+        var (tile, patch) = Plant(world);
+        var oak = patch.Trees[0] with { Health = .45f, Resources = new(1, .35f, 1) };
+        patch.Trees[0] = oak;
+        Grow(world, tile);
+        var waterLimited = patch.Trees[0].AnnualGrowth;
+        Assert.True(waterLimited.Diameter > 0);
+        patch.Trees[0] = oak with { Resources = new(1, .35f, .55f) };
+        Grow(world, tile);
+        Assert.Equal(waterLimited, patch.Trees[0].AnnualGrowth);
+        patch.Trees[0] = oak with { Resources = new(1, .35f, .15f) };
+        Grow(world, tile);
+        Assert.True(patch.Trees[0].AnnualGrowth.Diameter < waterLimited.Diameter);
+    }
+
+    [Fact]
     public void HeightEnvelopeStopsHeightButAMatureTreeCanKeepThickening()
     {
         using var w = World(); var (tile, p) = Plant(w); var traits = ForestSpeciesTraits.For(ForestSpecies.Oak);

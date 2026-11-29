@@ -19,7 +19,8 @@ namespace ForesTycoon
                 worldSpeciesDefinitions != null && SpeciesEdits(new WorldScenario { Species = worldSpeciesDefinitions.ToList() }).Count > 0
                     ? RuleProject.FromJson(new RuleProject { World = new WorldScenario { Species = worldSpeciesDefinitions.ToList() } }.ToJson()).World.Species.ToArray() : null,
                 ruleProjectWorld?.CloneContent(),
-                Presentation.Revision == PresentationProfile.Default.Revision ? null : Presentation.Capture());
+                Presentation.Revision == PresentationProfile.Default.Revision ? null : Presentation.Capture(),
+                roadMaintenance.Count == 0 ? null : new(roadMaintenance));
         }
 
         private void RestoreCheckpoint(WorldCheckpointData s, System.Threading.CancellationToken cancellation)
@@ -51,6 +52,14 @@ namespace ForesTycoon
                 s.LastArea.Applied <= s.LastArea.TileCount, "forestry UI state");
             CheckpointGuard.NonNegative(s.LastArea.TimberVolume, "forestry volume");
             foreach (int unit in map.RestoreWork(s.Terrain)) yield return unit;
+            roadMaintenance = new();
+            if (s.RoadMaintenance != null) foreach (var (tile, state) in s.RoadMaintenance) {
+                CheckpointGuard.Require(map.IsRoadTile(tile) && state != null, "managed road");
+                CheckpointGuard.NonNegative(state.Traffic, "road traffic");
+                CheckpointGuard.NonNegative(state.Year, "road traffic timestamp");
+                roadMaintenance.Add(tile, state);
+                yield return 1;
+            }
             foreach (int unit in ecosystem.RestoreWork(s.Ecology)) yield return unit;
             foreach (int unit in Logistics.RestoreWork(s.Logistics)) yield return unit; timberCargo.Restore(s.AvailableTimber, s.DeliveredTimber);
             foreach (int unit in vehicles.RestoreWork(s.Vehicles, map.Tiles.Count)) yield return unit;

@@ -2289,7 +2289,7 @@
       "scope": "Kijel\u00F6lt cell\u00E1k",
       "schedule": "J\u00E1t\u00E9kosparancs",
       "execution": "EditableGraph",
-      "description": "\u00C9rv\u00E9nyes term\u0151helyen v\u00E1lasztott fajb\u00F3l csemet\u00E9k; ter\u00FCletazonos\u00EDt\u00F3, telep\u00EDt\u00E9si \u00E9v \u00E9s kezd\u0151 egyedsz\u00E1m. Id\u00E9nyrendben a telep\u00EDt\u00E9s m\u00E1rcius\u2013m\u00E1jusban \u00E9s szeptember\u2013novemberben enged\u00E9lyezett. \u00D6t \u00E9vn\u00E9l fiatalabb telep\u00EDt\u00E9s m\u00E1just\u00F3l augusztusig \u00E9vente egyszer \u00E1polhat\u00F3.",
+      "description": "\u00C9rv\u00E9nyes term\u0151helyen v\u00E1lasztott fajb\u00F3l csemet\u00E9k; ter\u00FCletazonos\u00EDt\u00F3, telep\u00EDt\u00E9si \u00E9v \u00E9s kezd\u0151 egyedsz\u00E1m. A be\u00FCltetett ter\u00FClet ut\u00E1n hekt\u00E1rd\u00EDjat sz\u00E1mol el. Id\u00E9nyrendben a telep\u00EDt\u00E9s m\u00E1rcius\u2013m\u00E1jusban \u00E9s szeptember\u2013novemberben enged\u00E9lyezett. \u00D6t \u00E9vn\u00E9l fiatalabb telep\u00EDt\u00E9s m\u00E1just\u00F3l augusztusig \u00E9vente egyszer \u00E1polhat\u00F3.",
       "formula": "",
       "notes": "",
       "reads": [
@@ -2304,7 +2304,8 @@
       ],
       "writes": [
         "forest.trees",
-        "forest.plantations"
+        "forest.plantations",
+        "economy.expenses"
       ],
       "sources": [
         {
@@ -2325,6 +2326,15 @@
           "min": 0,
           "max": 1,
           "default": 0
+        },
+        {
+          "name": "Telep\u00EDt\u00E9s munkad\u00EDjjal \u00E9s csemet\u00E9vel",
+          "value": 1000,
+          "unit": "eFt/ha",
+          "key": "PlantingCostPerHa",
+          "min": 0,
+          "max": 100000,
+          "default": 1000
         }
       ],
       "x": 25,
@@ -2520,18 +2530,21 @@
     },
     {
       "id": "road.repair",
-      "name": "\u00DAtjav\u00EDt\u00E1s",
+      "name": "\u00DAtjav\u00EDt\u00E1s \u00E9s automatikus \u00FAtfenntart\u00E1s",
       "module": "Utak \u00E9s nyomok",
       "scope": "\u00DAtvonal cell\u00E1i",
-      "schedule": "J\u00E1t\u00E9kosparancs",
+      "schedule": "J\u00E1t\u00E9kosparancs vagy \u00E1thalad\u00E1s",
       "execution": "EditableGraph",
-      "description": "Csak a hitelkereten bel\u00FCli egyenlegn\u00E9l indul. A kopott \u00FAtcsemp\u00E9k \u00E1llapota 1-re \u00E1ll; a k\u00F6lts\u00E9g a burkolat \u00E9p\u00EDt\u00E9si \u00E1ra \u00E9s a s\u00E9r\u00FCl\u00E9s szerint sz\u00E1mol\u00F3dik.",
-      "formula": "jav\u00EDt\u00E1s = \u00E9p\u00EDt\u00E9si \u00E1r \u00D7 0,8 \u00D7 s\u00E9r\u00FCl\u00E9s",
+      "description": "A kijel\u00F6lt szakaszon minden \u00E1thalad\u00E1s friss\u00EDti a k\u00F6zelm\u00FAlt forgalm\u00E1t. A jav\u00EDt\u00E1si gr\u00E1f az \u00FAtk\u00E1r, a forgalom \u00E9s az es\u0151 alapj\u00E1n d\u00F6nt. A k\u00E9zi \u00E9s az automatikus jav\u00EDt\u00E1s ugyanazt a hitelkeretet \u00E9s d\u00EDjszab\u00E1st haszn\u00E1lja.",
+      "formula": "jav\u00EDt\u00E1s = \u00E9p\u00EDt\u00E9si \u00E1r \u00D7 jav\u00EDt\u00E1si h\u00E1nyad \u00D7 s\u00E9r\u00FCl\u00E9s",
       "notes": "",
       "reads": [
         "commands",
         "road.condition",
         "road.network",
+        "vehicle.cargo",
+        "weather.rain",
+        "calendar.time",
         "economy.result",
         "rules.behaviors"
       ],
@@ -2552,12 +2565,12 @@
       "parameters": [
         {
           "name": "Jav\u00EDt\u00E1s az \u00E9p\u00EDt\u00E9si \u00E1r ar\u00E1ny\u00E1ban",
-          "value": 0.8,
+          "value": 0.005,
           "unit": "\u00D7 teljes k\u00E1r",
           "key": "RoadRepairShare",
           "min": 0,
           "max": 5,
-          "default": 0.8
+          "default": 0.005
         }
       ],
       "x": 270,
@@ -2571,7 +2584,7 @@
       "schedule": "Legal\u00E1bb 0,5 j\u00E1t\u00E9k-s \u00F6sszegz\u00E9se",
       "execution": "EditableExpressions",
       "description": "A t\u00E9rk\u00E9pi hidrol\u00F3giai nedvess\u00E9get olvassa, nem a dinamikus gy\u00F6k\u00E9rz\u00F3navizet. Makad\u00E1m er\u0151sebben romlik es\u0151ben; id\u0151t erd\u0151\u00E9vre v\u00E1ltja.",
-      "formula": "makad\u00E1m: 0,10 \u00D7 (1 \u002B 2,5 \u00D7 nedvess\u00E9g) \u002B 1,6 \u00D7 es\u0151 \u00D7 (0,4 \u002B nedvess\u00E9g); aszfalt: 0,015 \u00D7 (1 \u002B nedvess\u00E9g) \u002B 0,08 \u00D7 es\u0151; \u00E1llapot -= r\u00E1ta \u00D7 \u00E9vek",
+      "formula": "makad\u00E1m: sz\u00E1raz roml\u00E1si r\u00E1ta \u00D7 (1 \u002B 2,5 \u00D7 nedvess\u00E9g) \u002B es\u0151s roml\u00E1si r\u00E1ta \u00D7 es\u0151 \u00D7 (0,4 \u002B nedvess\u00E9g); aszfalt: 0,015 \u00D7 (1 \u002B nedvess\u00E9g) \u002B 0,08 \u00D7 es\u0151; \u00E1llapot -= r\u00E1ta \u00D7 \u00E9vek",
       "notes": "",
       "reads": [
         "terrain.moisture",
@@ -2611,21 +2624,21 @@
         },
         {
           "name": "Makad\u00E1m roml\u00E1sa sz\u00E1razon",
-          "value": 0.10000000149011612,
+          "value": 0.02,
           "unit": "\u00E1llapot/erd\u0151\u00E9v",
           "key": "MacadamWeather",
           "min": 0,
           "max": 5,
-          "default": 0.10000000149011612
+          "default": 0.02
         },
         {
           "name": "Makad\u00E1m roml\u00E1sa es\u0151ben",
-          "value": 1.600000023841858,
+          "value": 0.21,
           "unit": "\u00E1llapot/erd\u0151\u00E9v/es\u0151",
           "key": "MacadamRainWeather",
           "min": 0,
           "max": 20,
-          "default": 1.600000023841858
+          "default": 0.21
         },
         {
           "name": "F\u00F6ld\u00FAt roml\u00E1sa sz\u00E1razon",
@@ -2656,7 +2669,7 @@
       "scope": "\u00C1thalad\u00E1s",
       "schedule": "Csemp\u00E9re bel\u00E9p\u00E9s",
       "execution": "EditableGraph",
-      "description": "Egy k\u00F6z\u00F6s, szerkeszthet\u0151 esem\u00E9nygr\u00E1f az \u00FAt\u00E1llapot, a nyomv\u00E1ly\u00FA \u00E9s a pihen\u0151id\u0151 v\u00E1ltoztat\u00E1s\u00E1ra. A mozg\u00E1sk\u00F3d csak az \u00E1thalad\u00E1s adatait jelenti.",
+      "description": "Egy k\u00F6z\u00F6s, szerkeszthet\u0151 esem\u00E9nygr\u00E1f az \u00FAt\u00E1llapot, a nyomv\u00E1ly\u00FA \u00E9s a pihen\u0151id\u0151 v\u00E1ltoztat\u00E1s\u00E1ra. A f\u00F6ld\u00FAt forgalmi kop\u00E1s\u00E1t a j\u00E1rm\u0171 \u00F6sszt\u00F6mege, a talaj teherb\u00EDr\u00E1sa \u00E9s a v\u00EDzbor\u00EDt\u00E1s egy\u00FCtt hat\u00E1rozza meg.",
       "formula": "",
       "notes": "",
       "reads": [
@@ -2665,7 +2678,9 @@
         "vehicle.position",
         "machine.position",
         "road.condition",
-        "trail.wear"
+        "trail.wear",
+        "soil.bearing",
+        "water.surface"
       ],
       "writes": [
         "road.condition",
@@ -3829,7 +3844,7 @@
       "scope": "Telep\u00EDt\u00E9s",
       "schedule": "J\u00E1t\u00E9kosparancs",
       "execution": "EditableGraph",
-      "description": "A h\u00F3nap, a telep\u00EDt\u00E9s kora \u00E9s az idei \u00E1pol\u00E1s alapj\u00E1n az egyedek eg\u00E9szs\u00E9g\u00E9t \u00E9s stressz\u00E9t friss\u00EDti.",
+      "description": "A h\u00F3nap, a telep\u00EDt\u00E9s kora \u00E9s az idei \u00E1pol\u00E1s alapj\u00E1n az egyedek eg\u00E9szs\u00E9g\u00E9t \u00E9s stressz\u00E9t friss\u00EDti. A t\u00E9nylegesen \u00E1polt ter\u00FClet ut\u00E1n hekt\u00E1rd\u00EDjat sz\u00E1mol el.",
       "formula": "",
       "notes": "",
       "reads": [
@@ -3838,7 +3853,8 @@
         "rules.behaviors"
       ],
       "writes": [
-        "forest.health"
+        "forest.health",
+        "economy.expenses"
       ],
       "sources": [
         {
@@ -3850,7 +3866,17 @@
           "symbol": "forest.careSeason"
         }
       ],
-      "parameters": [],
+      "parameters": [
+        {
+          "name": "\u00C1pol\u00E1s munkad\u00EDja",
+          "value": 150,
+          "unit": "eFt/ha",
+          "key": "TendingCostPerHa",
+          "min": 0,
+          "max": 100000,
+          "default": 150
+        }
+      ],
       "x": 270,
       "y": 160
     },
@@ -4041,7 +4067,7 @@
       "scope": "T\u00E9rk\u00E9pcella / \u00E1llat",
       "schedule": "Erd\u0151- vagy tereprev\u00EDzi\u00F3 v\u00E1ltoz\u00E1s",
       "execution": "EditableGraph",
-      "description": "J\u00E1rhat\u00F3 \u00E9l\u0151helyb\u0151l indul\u00F3 \u00E1llatok; \u00E9l\u0151hely n\u00E9lk\u00FCl elt\u0171nnek. A helyi legelési terhelésből a projekt havi vadkárszabálya vezérhajtásveszteséget számít.",
+      "description": "J\u00E1rhat\u00F3 \u00E9l\u0151helyb\u0151l indul\u00F3 \u00E1llatok; \u00E9l\u0151hely n\u00E9lk\u00FCl elt\u0171nnek. A helyi legel\u00E9si terhel\u00E9sb\u0151l a projekt havi vadk\u00E1rszab\u00E1lya vez\u00E9rhajt\u00E1svesztes\u00E9get sz\u00E1m\u00EDt.",
       "formula": "",
       "notes": "",
       "reads": [

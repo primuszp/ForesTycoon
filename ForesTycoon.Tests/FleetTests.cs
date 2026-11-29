@@ -58,6 +58,24 @@ public partial class FleetTests
     private static ForestMachine Forwarder(Scene s) => s.Logistics.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder);
 
     [Fact]
+    public void LastSmallParcelLoadReachesTheMillAfterTheProcessorFinishes()
+    {
+        var scene = Build();
+        var logistics = scene.Logistics;
+        var forestStack = logistics.StackAt(ForestStack);
+        var landing = logistics.StackAt(RoadStack);
+        forestStack.Add(.002f, .11);
+        Assert.True(logistics.AssignForwarder(Forwarder(scene), forestStack, RoadStack), logistics.Status);
+        Assert.True(logistics.AssignTruck(logistics.Trucks.Single(), landing, Mill), logistics.Status);
+        var mill = logistics.Mills.Single();
+        for (int i = 0; i < 9000 && mill.Received == 0; i++) Run(scene, 1d / 30);
+        Assert.Equal(.002f, mill.Received, 6);
+        Assert.Equal(.11, logistics.Income, 5);
+        Assert.Equal(0, forestStack.Volume);
+        Assert.Equal(0, landing.Volume);
+    }
+
+    [Fact]
     public void ThinningMarksSurviveRestoreAndProcessorOnlyDeliversMarkedTimber()
     {
         var s = Build(thinningPercent: 30);

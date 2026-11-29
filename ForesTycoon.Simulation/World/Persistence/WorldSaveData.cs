@@ -29,7 +29,8 @@ namespace ForesTycoon
         SupplyIndustry,
         TendPlantation,
         DefineCompartment,
-        CompartmentOrder
+        CompartmentOrder,
+        RoadMaintenance
     }
 
     readonly record struct WorldCommandRecord(

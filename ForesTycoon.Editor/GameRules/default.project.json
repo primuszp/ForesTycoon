@@ -1,6 +1,6 @@
 {
   "schema": "forest-rule-project",
-  "version": 13,
+  "version": 14,
   "name": "ForesTycoon szab\u00E1lyrendszer",
   "presentation": {
     "actorAnimations": {
@@ -181,15 +181,17 @@
     "AudioSeasonGain": 0.3,
     "AudioThunderGain": 0.65,
     "AudioDeerGain": 0.35,
+    "PlantingCostPerHa": 1000,
+    "TendingCostPerHa": 150,
     "SeasonalForestry": 0,
     "VehicleTimeScale": 4,
     "AsphaltBuild": 650,
     "MacadamBuild": 200,
-    "RoadRepairShare": 0.8,
+    "RoadRepairShare": 0.005,
     "AsphaltWeather": 0.014999999664723873,
     "AsphaltRainWeather": 0.07999999821186066,
-    "MacadamWeather": 0.10000000149011612,
-    "MacadamRainWeather": 1.600000023841858,
+    "MacadamWeather": 0.02,
+    "MacadamRainWeather": 0.21,
     "TrailCost": 30,
     "SkidTrailOvergrowYears": 3,
     "EmptyMass": 16000,
@@ -15982,9 +15984,9 @@
           },
           {
             "id": "f8",
-            "name": "0.01",
+            "name": "0.0001",
             "operation": "Constant",
-            "value": 0.01,
+            "value": 0.0001,
             "key": "",
             "a": "",
             "b": "",
@@ -16300,9 +16302,9 @@
           },
           {
             "id": "f1",
-            "name": "0.010000001",
+            "name": "0.000100001",
             "operation": "Constant",
-            "value": 0.010000001,
+            "value": 0.000100001,
             "key": "",
             "a": "",
             "b": "",
@@ -21943,6 +21945,290 @@
         ]
       },
       {
+        "id": "default.gameplay.road.recentTraffic",
+        "name": "Fuvarút közelmúltbeli forgalma",
+        "hook": "road.recentTraffic",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "f8",
+        "nodes": [
+          {
+            "id": "f0",
+            "name": "Korábbi forgalom",
+            "operation": "Input",
+            "value": 0,
+            "key": "traffic.previous",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          },
+          {
+            "id": "f1",
+            "name": "Eltelt erdőév",
+            "operation": "Input",
+            "value": 0,
+            "key": "elapsed.years",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 120
+          },
+          {
+            "id": "f2",
+            "name": "Felezési idő (év)",
+            "operation": "Constant",
+            "value": 3,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 210
+          },
+          {
+            "id": "f3",
+            "name": "Eltelt felezési idők",
+            "operation": "Divide",
+            "value": 0,
+            "key": "",
+            "a": "f1",
+            "b": "f2",
+            "c": "",
+            "x": 190,
+            "y": 30
+          },
+          {
+            "id": "f4",
+            "name": "Felező tényező",
+            "operation": "Constant",
+            "value": 0.5,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 190,
+            "y": 120
+          },
+          {
+            "id": "f5",
+            "name": "Korábbi súly",
+            "operation": "Power",
+            "value": 0,
+            "key": "",
+            "a": "f4",
+            "b": "f3",
+            "c": "",
+            "x": 190,
+            "y": 210
+          },
+          {
+            "id": "f6",
+            "name": "Fennmaradó forgalom",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "f0",
+            "b": "f5",
+            "c": "",
+            "x": 350,
+            "y": 30
+          },
+          {
+            "id": "f7",
+            "name": "Rakományhányad",
+            "operation": "Input",
+            "value": 0,
+            "key": "vehicle.fill",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 350,
+            "y": 120
+          },
+          {
+            "id": "f8",
+            "name": "Frissített forgalom",
+            "operation": "Add",
+            "value": 0,
+            "key": "",
+            "a": "f6",
+            "b": "weight",
+            "c": "",
+            "x": 740,
+            "y": 80
+          },
+          {
+            "id": "empty",
+            "name": "Üres menet forgalmi súlya",
+            "operation": "Constant",
+            "value": 0.65,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 350,
+            "y": 210
+          },
+          {
+            "id": "weight",
+            "name": "Áthaladás forgalmi súlya",
+            "operation": "Maximum",
+            "value": 0,
+            "key": "",
+            "a": "empty",
+            "b": "f7",
+            "c": "",
+            "x": 545,
+            "y": 160
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.road.maintain",
+        "name": "Automatikus útfenntartás indítása",
+        "hook": "road.maintain",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "f10",
+        "nodes": [
+          {
+            "id": "f0",
+            "name": "Útkár",
+            "operation": "Input",
+            "value": 0,
+            "key": "road.damage",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          },
+          {
+            "id": "f1",
+            "name": "Javítási kárküszöb",
+            "operation": "Constant",
+            "value": 0.6,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 120
+          },
+          {
+            "id": "f2",
+            "name": "Elég kopott",
+            "operation": "Greater",
+            "value": 0,
+            "key": "",
+            "a": "f0",
+            "b": "f1",
+            "c": "",
+            "x": 30,
+            "y": 210
+          },
+          {
+            "id": "f3",
+            "name": "Eső (mm/h)",
+            "operation": "Input",
+            "value": 0,
+            "key": "weather.rain",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 190,
+            "y": 30
+          },
+          {
+            "id": "f4",
+            "name": "Eső miatti forgalmi felár",
+            "operation": "Constant",
+            "value": 0.003,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 190,
+            "y": 120
+          },
+          {
+            "id": "f5",
+            "name": "Esőkorrekció",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "f3",
+            "b": "f4",
+            "c": "",
+            "x": 190,
+            "y": 210
+          },
+          {
+            "id": "f6",
+            "name": "Alap forgalmi küszöb",
+            "operation": "Constant",
+            "value": 2.05,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 350,
+            "y": 30
+          },
+          {
+            "id": "f7",
+            "name": "Szükséges forgalom",
+            "operation": "Add",
+            "value": 0,
+            "key": "",
+            "a": "f6",
+            "b": "f5",
+            "c": "",
+            "x": 350,
+            "y": 120
+          },
+          {
+            "id": "f8",
+            "name": "Közelmúltbeli forgalom",
+            "operation": "Input",
+            "value": 0,
+            "key": "traffic.recent",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 350,
+            "y": 210
+          },
+          {
+            "id": "f9",
+            "name": "Elég forgalmas",
+            "operation": "Greater",
+            "value": 0,
+            "key": "",
+            "a": "f8",
+            "b": "f7",
+            "c": "",
+            "x": 510,
+            "y": 30
+          },
+          {
+            "id": "f10",
+            "name": "Javítás indítása",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "f2",
+            "b": "f9",
+            "c": "",
+            "x": 510,
+            "y": 120
+          }
+        ]
+      },
+      {
         "id": "default.gameplay.road.repairCost",
         "name": "\u00DAt jav\u00EDt\u00E1si k\u00F6lts\u00E9ge",
         "hook": "road.repairCost",
@@ -26474,9 +26760,9 @@
           },
           {
             "id": "f9",
-            "name": "0.01",
+            "name": "0.0001",
             "operation": "Constant",
-            "value": 0.01,
+            "value": 0.0001,
             "key": "",
             "a": "",
             "b": "",
@@ -27750,9 +28036,9 @@
           },
           {
             "id": "f9",
-            "name": "0.01",
+            "name": "0.0001",
             "operation": "Constant",
-            "value": 0.01,
+            "value": 0.0001,
             "key": "",
             "a": "",
             "b": "",
@@ -31041,6 +31327,50 @@
         ]
       },
       {
+        "id": "default.world.tuning.PlantingCostPerHa",
+        "name": "PlantingCostPerHa",
+        "hook": "tuning.PlantingCostPerHa",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.TendingCostPerHa",
+        "name": "TendingCostPerHa",
+        "hook": "tuning.TendingCostPerHa",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
         "id": "default.world.tuning.SeasonalForestry",
         "name": "SeasonalForestry",
         "hook": "tuning.SeasonalForestry",
@@ -33059,7 +33389,7 @@
                 "name": "Term\u0151hely adta alapeg\u00E9szs\u00E9g",
                 "enabled": true,
                 "decrease": false,
-                "amount": 0.15,
+                "amount": 0.35,
                 "amountField": "",
                 "amountScale": 1,
                 "factors": [
@@ -33079,19 +33409,10 @@
                 "name": "Az el\u00E9rhet\u0151 er\u0151forr\u00E1sok jav\u00EDtj\u00E1k az eg\u00E9szs\u00E9get",
                 "enabled": true,
                 "decrease": false,
-                "amount": 0.85,
+                "amount": 0.65,
                 "amountField": "",
                 "amountScale": 1,
                 "factors": [
-                  {
-                    "source": "fitness",
-                    "shape": "linear",
-                    "inputLow": 0,
-                    "inputHigh": 1,
-                    "outputLow": 0,
-                    "outputHigh": 1,
-                    "breakpoints": null
-                  },
                   {
                     "source": "resourceLimit",
                     "shape": "linear",
@@ -33155,8 +33476,8 @@
                       "shape": "linear",
                       "inputLow": 0,
                       "inputHigh": 1,
-                      "outputLow": 0.5,
-                      "outputHigh": 0.25,
+                      "outputLow": 0.4,
+                      "outputHigh": 0.2,
                       "breakpoints": null
                     }
                   },
@@ -33206,8 +33527,8 @@
                       "shape": "linear",
                       "inputLow": 0,
                       "inputHigh": 1,
-                      "outputLow": 0.5,
-                      "outputHigh": 0.25,
+                      "outputLow": 0.4,
+                      "outputHigh": 0.2,
                       "breakpoints": null
                     }
                   },
@@ -33432,25 +33753,16 @@
                 "factors": [
                   {
                     "source": "fitness",
-                    "shape": "linear",
+                    "shape": "root",
                     "inputLow": 0,
                     "inputHigh": 1,
-                    "outputLow": 0,
+                    "outputLow": 0.65,
                     "outputHigh": 1,
                     "breakpoints": null
                   },
                   {
-                    "source": "lightResponse",
-                    "shape": "linear",
-                    "inputLow": 0,
-                    "inputHigh": 1,
-                    "outputLow": 0,
-                    "outputHigh": 1,
-                    "breakpoints": null
-                  },
-                  {
-                    "source": "water",
-                    "shape": "linear",
+                    "source": "resourceLimit",
+                    "shape": "root",
                     "inputLow": 0,
                     "inputHigh": 1,
                     "outputLow": 0,
@@ -33459,15 +33771,6 @@
                   },
                   {
                     "source": "health",
-                    "shape": "linear",
-                    "inputLow": 0,
-                    "inputHigh": 1,
-                    "outputLow": 0,
-                    "outputHigh": 1,
-                    "breakpoints": null
-                  },
-                  {
-                    "source": "space",
                     "shape": "root",
                     "inputLow": 0,
                     "inputHigh": 1,
@@ -33484,23 +33787,23 @@
                     "outputHigh": 1,
                     "breakpoints": [
                       0,
-                      0.65,
+                      0.97196262,
                       0.125,
-                      1.2156854249492381,
+                      1.81784736,
                       0.25,
-                      1.45,
+                      2.1682243,
                       0.375,
-                      1.2156854249492381,
+                      1.81784736,
                       0.5,
-                      0.65,
+                      0.97196262,
                       0.625,
-                      0.08431457505076201,
+                      0.12607787,
                       0.75,
-                      0,
+                      0.0,
                       0.875,
-                      0.0843145750507619,
+                      0.12607787,
                       1,
-                      0.6499999999999999
+                      0.97196262
                     ]
                   },
                   {
@@ -33544,25 +33847,16 @@
                 "factors": [
                   {
                     "source": "fitness",
-                    "shape": "linear",
+                    "shape": "root",
                     "inputLow": 0,
                     "inputHigh": 1,
-                    "outputLow": 0,
+                    "outputLow": 0.65,
                     "outputHigh": 1,
                     "breakpoints": null
                   },
                   {
-                    "source": "lightResponse",
-                    "shape": "linear",
-                    "inputLow": 0,
-                    "inputHigh": 1,
-                    "outputLow": 0,
-                    "outputHigh": 1,
-                    "breakpoints": null
-                  },
-                  {
-                    "source": "water",
-                    "shape": "linear",
+                    "source": "resourceLimit",
+                    "shape": "root",
                     "inputLow": 0,
                     "inputHigh": 1,
                     "outputLow": 0,
@@ -33571,15 +33865,6 @@
                   },
                   {
                     "source": "health",
-                    "shape": "linear",
-                    "inputLow": 0,
-                    "inputHigh": 1,
-                    "outputLow": 0,
-                    "outputHigh": 1,
-                    "breakpoints": null
-                  },
-                  {
-                    "source": "space",
                     "shape": "root",
                     "inputLow": 0,
                     "inputHigh": 1,
@@ -33596,23 +33881,23 @@
                     "outputHigh": 1,
                     "breakpoints": [
                       0,
-                      0.65,
+                      0.97196262,
                       0.125,
-                      1.2156854249492381,
+                      1.81784736,
                       0.25,
-                      1.45,
+                      2.1682243,
                       0.375,
-                      1.2156854249492381,
+                      1.81784736,
                       0.5,
-                      0.65,
+                      0.97196262,
                       0.625,
-                      0.08431457505076201,
+                      0.12607787,
                       0.75,
-                      0,
+                      0.0,
                       0.875,
-                      0.0843145750507619,
+                      0.12607787,
                       1,
-                      0.6499999999999999
+                      0.97196262
                     ]
                   },
                   {
@@ -33719,7 +34004,7 @@
             "perHour": false,
             "terms": [
               {
-                "name": "Teheraut\u00F3 az aszfalton",
+                "name": "J\u00E1rm\u0171 az aszfalton",
                 "enabled": true,
                 "decrease": true,
                 "amount": 0.0003,
@@ -33745,13 +34030,6 @@
                     "valueCurve": null
                   },
                   {
-                    "field": "vehicle.kind",
-                    "comparison": "equal",
-                    "value": 0,
-                    "valueField": "",
-                    "valueCurve": null
-                  },
-                  {
                     "field": "road.surface",
                     "comparison": "equal",
                     "value": 0,
@@ -33761,7 +34039,7 @@
                 ]
               },
               {
-                "name": "Teheraut\u00F3 a makad\u00E1mon",
+                "name": "J\u00E1rm\u0171 a makad\u00E1mon",
                 "enabled": true,
                 "decrease": true,
                 "amount": 0.0015,
@@ -33787,13 +34065,6 @@
                     "valueCurve": null
                   },
                   {
-                    "field": "vehicle.kind",
-                    "comparison": "equal",
-                    "value": 0,
-                    "valueField": "",
-                    "valueCurve": null
-                  },
-                  {
                     "field": "road.surface",
                     "comparison": "equal",
                     "value": 1,
@@ -33803,7 +34074,7 @@
                 ]
               },
               {
-                "name": "Teheraut\u00F3 a f\u00F6ld\u00FAton",
+                "name": "J\u00E1rm\u0171 a f\u00F6ld\u00FAton",
                 "enabled": true,
                 "decrease": true,
                 "amount": 0.003,
@@ -33818,6 +34089,24 @@
                     "outputLow": 0,
                     "outputHigh": 27.77777777777778,
                     "breakpoints": null
+                  },
+                  {
+                    "source": "tile.bearingCapacity",
+                    "shape": "linear",
+                    "inputLow": 0,
+                    "inputHigh": 1,
+                    "outputLow": 2,
+                    "outputHigh": 1,
+                    "breakpoints": null
+                  },
+                  {
+                    "source": "tile.wetness",
+                    "shape": "linear",
+                    "inputLow": 0,
+                    "inputHigh": 1,
+                    "outputLow": 1,
+                    "outputHigh": 2,
+                    "breakpoints": null
                   }
                 ],
                 "conditions": [
@@ -33825,13 +34114,6 @@
                     "field": "isRoad",
                     "comparison": "equal",
                     "value": 1,
-                    "valueField": "",
-                    "valueCurve": null
-                  },
-                  {
-                    "field": "vehicle.kind",
-                    "comparison": "equal",
-                    "value": 0,
                     "valueField": "",
                     "valueCurve": null
                   },

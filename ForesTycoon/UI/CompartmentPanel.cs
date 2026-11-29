@@ -123,6 +123,7 @@ internal sealed class CompartmentPanel
                 if (ImGui.Selectable(ForestSpeciesTraits.For(s).Name, s == species)) species = s;
             ImGui.EndCombo();
         }
+        ImGui.TextWrapped($"Telepítés {world.Tuning[Tune.PlantingCostPerHa]:N0} eFt/ha · ápolás {world.Tuning[Tune.TendingCostPerHa]:N0} eFt/ha");
         if (ImGui.SmallButton("Telepítés")) world.QueueCompartmentOrder(selected, CompartmentWork.Plant, (int)species);
         ImGui.SameLine();
         if (ImGui.SmallButton("Ápolás")) world.QueueCompartmentOrder(selected, CompartmentWork.Tend);

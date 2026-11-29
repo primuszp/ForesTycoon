@@ -60,7 +60,7 @@ internal interface IVehicleResponseRoad
     [RuleField("A tényleges haladási irány szerinti lejtés", Display = "Lejtés")] double Grade { get; }
     [RuleField("1 kanyar, 0 egyenes szakasz", Display = "Kanyar", Min = 0, Max = 1)] double Corner { get; }
     [RuleField("Útsérültség: a számításhoz átadott érték.", Display = "Útsérültség")] double Damage { get; }
-    [RuleField("1 nyom vagy terepi munka, 0 szilárdabb felszín", Display = "Nehéz terep")] double Rough { get; }
+    [RuleField("Szilárd burkolaton az útkár (0–1), földúton és terepen 1", Display = "Nehéz terep")] double Rough { get; }
     [RuleField("Egyenetlenség: a számításhoz átadott érték.", Display = "Egyenetlenség")] double Roughness { get; }
     [RuleField("Lejtő koszinusza: a számításhoz átadott érték.", Display = "Lejtő koszinusza")] double SlopeCos { get; }
     [RuleField("Lejtő szinusza: a számításhoz átadott érték.", Display = "Lejtő szinusza")] double SlopeSin { get; }
