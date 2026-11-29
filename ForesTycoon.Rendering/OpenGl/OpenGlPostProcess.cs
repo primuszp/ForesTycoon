@@ -525,9 +525,9 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.545
 float coc(vec2 p, float focus) {
     float d = texture(depth, p).r;
     float off = abs(p.y - focus_uv.y);
-    float band = smoothstep(0.12, 0.48, off);
+    float band = smoothstep(0.22, 0.56, off);
     float depth_blur = d >= 0.99999 ? 1.0 : smoothstep(1.0, 2.0, abs(d * depth_range - focus) / focus_range);
-    return max(band * band * (3.0 - 2.0 * band), depth_blur * smoothstep(0.06, 0.24, off));
+    return max(band * band * (3.0 - 2.0 * band), depth_blur * smoothstep(0.16, 0.34, off));
 }
 void main() {
     vec3 c = texture(graded, uv).rgb;

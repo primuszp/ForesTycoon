@@ -137,7 +137,7 @@ namespace ForesTycoon
             }
         }
         // Dark moss line at partial opacity: it reads on both flat colour and textured grass.
-        private static readonly Color GridLineColor = Color.FromArgb(118, 32, 48, 16);
+        private static readonly Color GridLineColor = Color.FromArgb(158, 26, 38, 12);
 
         /// <summary>
         /// Screen-space ribbons of one fixed pixel width at every zoom and camera angle.
@@ -147,7 +147,7 @@ namespace ForesTycoon
         {
             using var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false);
             // Recolour cached endpoints without rebuilding terrain on a season boundary.
-            var tint = winter ? new Vector4(.27f, .30f, .33f, .45f) : new Vector4(.13f, .19f, .06f, .46f);
+            var tint = winter ? new Vector4(.25f, .28f, .31f, .58f) : new Vector4(.10f, .15f, .05f, .62f);
             if (inspect) tint.W = .14f;
             // The grid lies on the terrain it was traced from; a stronger lift than other strokes keeps it on the surface over
             // the game camera's deep depth range, while anything drawn later (roads, trees, machines) still covers it.
