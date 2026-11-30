@@ -178,6 +178,7 @@ namespace ForesTycoon.TreeModels
             var stretch = new Vector3(1, 1, 0.5f / aspect);
             float cos = MathF.Cos(yaw), sin = MathF.Sin(yaw);
             var points = new Vector3[count]; var tints = new float[count]; var openness = new float[count];
+            var radii = new float[count];
             for (int i = 0; i < count; i++)
             {
                 // The lattice turns with the tree, so its facets differ from tree to tree and the crown
@@ -185,10 +186,15 @@ namespace ForesTycoon.TreeModels
                 var d = directions[i];
                 d = new(d.X * cos - d.Y * sin, d.X * sin + d.Y * cos, d.Z);
                 var ray = d * stretch;
-                float t = Surface(ray, out int owner, out openness[i]);
-                var q = middle + ray * t;
-                points[i] = new(q.X, q.Y, q.Z * aspect);
+                radii[i] = Surface(ray, out int owner, out openness[i]);
+                points[i] = ray;
                 tints[i] = lobes[owner].Tint;
+            }
+            var filter = CrownRadialFilter.For(count, anchors);
+            for (int i = 0; i < count; i++)
+            {
+                var q = middle + points[i] * filter.Radius(i, radii);
+                points[i] = new(q.X, q.Y, q.Z * aspect);
             }
 
             return new(points, tints, openness, triangles, new(middle.X, middle.Y, middle.Z * aspect));
@@ -270,7 +276,8 @@ namespace ForesTycoon.TreeModels
             for (int i = 0; i < count; i++)
             {
                 float relief = CrownSurfaceDetail.Factor(directions[i], seed, profile.Jitter);
-                points[i] = detailCentre + (points[i] - detailCentre) * relief;
+                // Keep the full shoot contrast in the pigment but subdue sub-lobe bumps on the outline.
+                points[i] = detailCentre + (points[i] - detailCentre) * (1 + .70f * (relief - 1));
                 // Reuse the tree-local shoot relief as a baked light cue across all LODs.
                 shell.Tints[i] += 1.2f * (relief - 1);
             }
@@ -326,7 +333,7 @@ namespace ForesTycoon.TreeModels
                 colors[i] = Tint(form.CrownColor, shades[i] + .09f * normals[i].Z);
             }
 
-            float smooth = profile.Roundness > 0 ? .55f + .35f * profile.Roundness : .8f;
+            float smooth = .94f + .04f * profile.Roundness;
             for (int i = 0; i < result.Length; i += 3)
             {
                 Vector3 face = Vector3.Cross(points[triangles[i + 1]] - points[triangles[i]], points[triangles[i + 2]] - points[triangles[i]]).Normalized();

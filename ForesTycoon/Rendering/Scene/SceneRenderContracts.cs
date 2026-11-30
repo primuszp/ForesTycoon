@@ -8,12 +8,18 @@ namespace ForesTycoon
     internal interface ISurfaceRenderBackend : ISurfaceVisuals, IDisposable
     {
         IEnumerable<int> PrepareWork();
-        void BeginFrame();
+        void BeginFrame(float waterTime);
         void RenderShadows(Terrain terrain, Action<float> draw);
         /// <summary>Diagnostics: a uniform drought stress (0-1) on the ground; negative uses the environment.</summary>
         float DroughtOverride { get; set; }
     }
-    internal interface IForestMaterialBackend : IDisposable { void Use(float outlineWorldWidth); }
+    internal enum CrownProjectionMode { ShadedGround, GroundContours, OverheadContours }
+    internal interface IForestMaterialBackend : IDisposable
+    {
+        void Use(float outlineWorldWidth);
+        void ProjectCrowns(OpenTK.Mathematics.Vector2 min, OpenTK.Mathematics.Vector2 max, float heightRange,
+            float pixelsPerWorldUnit, ReadOnlySpan<OpenTK.Mathematics.Vector3> stems, Action drawCrowns, Action drawGround, CrownProjectionMode mode);
+    }
     internal readonly record struct ForestFrameWorkload(ForestLod Lod, bool Ready, bool NearFits);
     internal interface IForestFrameTiming : IDisposable
     {

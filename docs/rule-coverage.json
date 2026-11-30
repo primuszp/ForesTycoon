@@ -479,6 +479,18 @@
       ]
     },
     {
+      "status": "graph",
+      "ids": [
+        "visual.herbs"
+      ],
+      "editor": "Réti lágyszárúak és cserjék. Foltsűrűség, hajtásméret, virágnyílás, sziromszám, fűbuga, lomb és termés havi görbéi.",
+      "remaining": "A motor a magból számolja a tövek helyét, és a faj alakjához illeszti a leveleket és a szirmokat.",
+      "tests": [
+        "ForesTycoon.Tests/GroundDecorTests.cs",
+        "ForesTycoon.Tests/RuleWorkshopTests.cs"
+      ]
+    },
+    {
       "status": "presentation",
       "ids": [
         "visual.terrain"

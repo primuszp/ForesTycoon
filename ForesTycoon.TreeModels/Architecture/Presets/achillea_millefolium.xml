@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<arbaro>
+  <species name="achillea_millefolium">
+    <param name="Levels" value="2"/>
+    <param name="Shape" value="3"/>
+    <param name="Scale" value="1"/>
+    <param name="Ratio" value="0.012"/>
+    <param name="BaseSize" value="0.62"/>
+    <param name="Leaves" value="0"/>
+    <param name="0Branches" value="1"/>
+    <param name="0Length" value="1"/>
+    <param name="0DownAngle" value="5"/>
+    <param name="0DownAngleV" value="4"/>
+    <param name="0BranchDist" value="0"/>
+    <param name="0CurveRes" value="7"/>
+    <param name="0Curve" value="4"/>
+    <param name="0CurveV" value="8"/>
+    <param name="1Branches" value="6"/>
+    <param name="1Length" value="0.34"/>
+    <param name="1LengthV" value="0.05"/>
+    <param name="1DownAngle" value="42"/>
+    <param name="1DownAngleV" value="8"/>
+    <param name="1Rotate" value="137.5"/>
+    <param name="1RotateV" value="12"/>
+    <param name="1CurveRes" value="3"/>
+    <param name="1Curve" value="-14"/>
+    <param name="1CurveV" value="8"/>
+  </species>
+</arbaro>

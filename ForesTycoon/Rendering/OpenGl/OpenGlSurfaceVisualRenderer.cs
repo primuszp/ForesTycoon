@@ -68,9 +68,12 @@ namespace ForesTycoon.OpenGl
             initialization.Dispose(); initialization = null; initialized = true; return true;
         }
 
-        public void BeginFrame()
+        private float waterTime;
+
+        public void BeginFrame(float waterTime)
         {
             ObjectDisposedException.ThrowIf(disposed, this); owner.Check();
+            this.waterTime = waterTime;
             float az = MathHelper.DegreesToRadians(settings.SunAzimuth), el = MathHelper.DegreesToRadians(settings.SunElevation);
             sun = new Vector3(MathF.Cos(az) * MathF.Cos(el), MathF.Sin(az) * MathF.Cos(el), MathF.Sin(el));
             shadowsReady = false;
@@ -163,6 +166,7 @@ namespace ForesTycoon.OpenGl
                 GL.Uniform1(GlProgram.Uniform(shader, "flash"), settings.Weather ? weather.Flash : 0);
                 GL.Uniform1(GlProgram.Uniform(shader, "storm"), settings.Weather ? weather.Storm : 0);
                 GL.Uniform1(GlProgram.Uniform(shader, "time"), (float)(weather.Time % 4096));
+                if (shader == program) GL.Uniform1(GlProgram.Uniform(shader, "water_time"), waterTime);
                 GL.Uniform4(GlProgram.Uniform(shader, "weather_motion"), WeatherMotion);
                 GL.Uniform1(GlProgram.Uniform(shader, "materials"), 0);
                 GL.Uniform1(GlProgram.Uniform(shader, "environment_map"), 5);
@@ -294,6 +298,7 @@ uniform int kind;
 #endif
 uniform int textured, lit, shadowed;
 uniform float outline_width, time, flash, storm;
+uniform float water_time;
 uniform int clouds;
 uniform vec3 sun, sun_tint, sky_tint, ground_tint;
 uniform vec4 climate;
@@ -463,9 +468,12 @@ void main() {
         if(kind == 4) base += vec3(0.07)*pow(max(dot(n,normalize(sun+vec3(0,-0.7,0.7))),0),28);
     }
     if(kind == 7) {
-        float waves = sin(world.x*2.1+time*1.3)*sin(world.y*1.7-time);
-        base *= 0.93 + waves*0.07;
-        base += vec3(0.04,0.065,0.08) * pow(max(waves,0),8) * (1-climate.x*0.7);
+        // Travelling crests span several tiles; a shorter cross-wave breaks up their highlights.
+        float swell = sin(dot(world.xy, vec2(0.28, 0.19)) - water_time * 1.3);
+        float crossWave = sin(dot(world.xy, vec2(-0.43, 0.61)) - water_time * 1.8);
+        float crest = 0.7 * swell + 0.3 * crossWave;
+        base *= 0.95 + crest * 0.11;
+        base += vec3(0.035,0.06,0.075) * smoothstep(0.5,1.0,crest) * (1-climate.x*0.7);
         // Seeded impacts: each cell has an independent birth time and centre.
         if (climate.w > 0) {
             vec2 cell=floor(world.xy/2.5);

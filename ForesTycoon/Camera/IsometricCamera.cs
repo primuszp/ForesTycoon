@@ -6,8 +6,8 @@ namespace ForesTycoon
     /// <summary>Platform-independent isometric camera state and frame-rate independent easing.</summary>
     sealed class IsometricCamera
     {
-        private static readonly float[] TiltAngles = { -30f, -45f, -60f };
-        private int tiltIndex = 2;
+        private static readonly float[] TiltAngles = { 0f, -30f, -45f, -60f };
+        private int tiltIndex = TiltAngles.Length - 1;
 
         public float Zoom { get; set; } = 10f;
         public float TargetZoom { get; set; } = 10f;
@@ -60,7 +60,7 @@ namespace ForesTycoon
 
         public void Reset()
         {
-            tiltIndex = 2;
+            tiltIndex = TiltAngles.Length - 1;
             Tilt = TiltAngles[tiltIndex];
             Yaw = TargetYaw = -45f;
             Zoom = TargetZoom = 10f;

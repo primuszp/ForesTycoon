@@ -764,6 +764,7 @@ namespace ForesTycoon
             UpdateRoadSurvey();
             world.SetManagementOverlay(projecting ? management.OverlayColours(world) : showRoadBuffers ? roadSurvey?.Overlay : null);
             world.Graphics.HideTrees = projecting && management.ModelTrees;
+            world.Graphics.ProjectCrownContours = projecting && management.Current == ManagementView.Lens.Stand;
             if (projecting && management.Current == ManagementView.Lens.Todo) DrawManagementMarkers();
             if (!BeginGameWindow("Erdőgazdálkodás", ref showManagement, new NVec2(20, toolbarBottom + 10), 640)) return;
             var request = management.Draw(world);
@@ -897,7 +898,7 @@ namespace ForesTycoon
             ImGui.Checkbox("Textúrák", ref g.Textures);
             ImGui.SameLine(170);
             ImGui.Checkbox("Csemperács", ref g.ShowGrid);
-            ImGui.Checkbox("Kövek és vadvirágok", ref g.GroundDecor);
+            ImGui.Checkbox("Kövek, vadvirágok, füvek és cserjék", ref g.GroundDecor);
             ImGui.Checkbox("Telepítések és erdőrészlethatárok", ref g.ShowPlantations);
             ImGui.Checkbox("Járműkontúrok", ref g.VehicleOutlines);
             ImGui.SameLine(170);

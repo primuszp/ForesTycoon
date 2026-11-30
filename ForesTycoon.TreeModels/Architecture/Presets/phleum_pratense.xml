@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<arbaro>
+  <species name="phleum_pratense">
+    <param name="Levels" value="1"/>
+    <param name="Scale" value="1"/>
+    <param name="Ratio" value="0.012"/>
+    <param name="Leaves" value="0"/>
+    <param name="0Branches" value="9"/>
+    <param name="0BranchDist" value="0.055"/>
+    <param name="0Length" value="1"/>
+    <param name="0LengthV" value="0.28"/>
+    <param name="0DownAngle" value="32"/>
+    <param name="0DownAngleV" value="21"/>
+    <param name="0Rotate" value="137.5"/>
+    <param name="0RotateV" value="18"/>
+    <param name="0CurveRes" value="4"/>
+    <param name="0Curve" value="36"/>
+    <param name="0CurveV" value="18"/>
+  </species>
+</arbaro>

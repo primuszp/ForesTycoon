@@ -352,6 +352,8 @@ public sealed class GraphicsBackendTests
         internal int Disposals;
         internal int LiveBuffers;
         internal int UploadedPages;
+        internal int RangeVerticesDrawn;
+        internal Action<Vertex[]>? OnGeometryUpload;
         internal bool FailUploads;
         internal Vector2i Viewport;
         internal Vector4 ClearColor;
@@ -366,7 +368,8 @@ public sealed class GraphicsBackendTests
         public void Clear(Vector4 color) => ClearColor = color;
         public void ReadPixels(int x, int y, int width, int height, byte[] rgba) => new byte[] { 1, 2, 3, 255 }.CopyTo(rgba, 0);
         public void CheckErrors(string operation) { }
-        public void DrawPrimitives(PrimitiveTopology topology, ReadOnlySpan<ColoredVertex> vertices)
+        public void DrawPrimitives(PrimitiveTopology topology, ReadOnlySpan<ColoredVertex> vertices,
+            (float WidthPixels, float DepthBias)? stroke = null)
         { Topology = topology; Vertices = vertices.ToArray(); }
         public IGeometryBufferBackend CreateGeometryBuffer(PrimitiveTopology topology, GeometryBufferUsage usage)
         { BufferRequest = (topology, usage); LiveBuffers++; return new RecordingGeometryBuffer(this); }
@@ -389,6 +392,7 @@ public sealed class GraphicsBackendTests
         public void SetData(Vertex[] data, bool retainCpuCopy)
         {
             if (owner.FailUploads) throw new IOException("Injected resource allocation failure.");
+            owner.OnGeometryUpload?.Invoke(data);
             vertices = retainCpuCopy ? data.ToArray() : [];
         }
         public void SetElements(uint[] data) { }
@@ -402,7 +406,7 @@ public sealed class GraphicsBackendTests
             yield return true;
         }
         public void DrawArray(bool useGeometryShader) { }
-        public void DrawRange(int first, int count, bool useGeometryShader) { }
+        public void DrawRange(int first, int count, bool useGeometryShader) => owner.RangeVerticesDrawn += count;
         public void DrawElements() { }
         public void ReadVertices(Vertex[] destination) => vertices.CopyTo(destination, 0);
         public void Dispose()

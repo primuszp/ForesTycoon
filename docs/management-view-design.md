@@ -204,8 +204,8 @@ csak a tarvágás fizet.
 
 - Az aktív lencse csempénkénti áttetsző színként a 3D terepre kerül (`Terrain.DrawManagementOverlay`,
   csak a látható csempéken, a matrica-menetben). Ablakbezárásra eltűnik.
-- „Fák elrejtése” (alapértelmezett): a fák helyén csak az erdőtalaj-folt marad, így a színezés olvasható.
-  A csak-törzs változatot elvetettük, mert kiszáradt erdőnek hatott, és a pusztulással volt összekeverhető.
+- Az **Állomány → Koronavetület a terepen** a 3D fák felülről látható koronahatárait követi. Az érintkező koronákat világoszöld vonal választja el, a törzsek helyét okker korong jelöli. A fel nyíllal a kamera függőleges felülnézetig dönthető.
+- A **Fák elrejtése** kapcsoló alaphelyzetben bekapcsolt. Az Állomány nézetben ilyenkor az árnyalt koronavetület a domborzatra simul. Látható fáknál a ferde nézet a talajon jelöli a koronahatárt és a törzshelyet. Függőleges felülnézetben a jelölés a látható lombon is megjelenik.
 - A Teendők lencse ikonjai a 3D nézetben is megjelennek a csempék fölött, zoomtól függően ritkítva.
 - Képernyőképek: `--capture-frame <könyvtár>` 08–11. kép.
 

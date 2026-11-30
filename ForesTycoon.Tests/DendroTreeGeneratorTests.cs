@@ -6,6 +6,36 @@ public class DendroTreeGeneratorTests
 {
     private readonly record struct MeshRequest(TreeShapeSpec Spec, ForestLod Lod) : ITreeMeshRequest;
 
+    private readonly record struct StoppingMeshRequest(TreeShapeSpec Spec, CancellationTokenSource Stop) : ITreeMeshRequest
+    {
+        public ForestLod Lod
+        {
+            get {
+                Stop.Cancel();
+                return ForestLod.Medium;
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ObsoleteMeshBatchStopsWithoutACancellationException(bool stopBeforeStart)
+    {
+        using var stop = new CancellationTokenSource();
+        var oak = new TreeShapeSpec(ForestSpecies.Oak, 42, TreeLifePhase.Sapling, new(.012f, .8f, .24f),
+            1, TreeSite.Open, LeafState.Full, .4f);
+        var requests = Enumerable.Repeat(new StoppingMeshRequest(oak, stop), 16).ToArray();
+        var meshes = new DendroTreeGenerator.Mesh[requests.Length];
+
+        if (stopBeforeStart) stop.Cancel();
+        await TreeMeshBatch.StartWorker(requests, meshes, stop.Token);
+
+        int built = meshes.Count(mesh => mesh != null);
+        if (stopBeforeStart) Assert.Equal(0, built);
+        else Assert.InRange(built, 1, requests.Length - 1);
+    }
+
     [Fact]
     public void BackgroundAndInlineBatchesPreserveTreeOrderAndGeometry()
     {

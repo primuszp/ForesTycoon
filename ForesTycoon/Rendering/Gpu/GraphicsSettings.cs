@@ -27,6 +27,7 @@ namespace ForesTycoon
         internal bool SawmillPreview;
         // Transient map view of the management lenses: trees hidden (their floor patch stays), so the tinted tiles show.
         internal bool HideTrees;
+        [System.NonSerialized] internal bool ProjectCrownContours;
         internal bool ShowGrid = true;
         /// <summary>Boulders, bank stones and wildflower patches on the terrain.</summary>
         internal bool GroundDecor = true;

@@ -4,6 +4,22 @@ Ez a leírás a DendroKit (Weber–Penn) alapú generátor fajparamétereinek é
 poligonkeretének hátterét foglalja össze. A kód: `ForesTycoon.TreeModels/Meshing/DendroTreeGenerator.cs`
 és `DendroCrownMesh.cs`.
 
+## Gömbölyded lombkoronák azonos poligonkerettel
+
+A tölgyön a hajtáscsoportok találkozásánál látszottak éles törések, a mogyorón és a galagonyán pedig a koronaszélen maradtak hosszú, egyenes szakaszok. A generátor most a szomszédos mintairányokban mért koronasugarakat részben átlagolja. A mintairány, az ágcsoport középpontja és a háromszögek kapcsolata megmarad. A finom hajtásmintázat teljes erősséggel érvényesül a levélszínben, a körvonalon kisebb az amplitúdója. A közösen használt mintairányok azonos eredményt adnak a közeli és a középtávoli hálón. A felületi ingadozások helyi szűréséhez Taubin munkája adott kiindulópontot. [Taubin, *A Signal Processing Approach to Fair Surface Design*, 1995](https://www.cs.jhu.edu/~misha/Fall07/Papers/Taubin95.pdf)
+
+A vizsgálatban tölgy, bükk, nyír, mogyoró, galagonya és bodza szerepelt, fajonként négy kifejlett példánnyal (13, 42, 81 és 174 generálási mag). Minden koronát nyolc vízszintes irányból, 25° és 50° emelkedésből vetítettünk. A körvonalon 320 egyenlő ívhosszú mintát vettünk, az irányváltozást az öt mintával hátrébb és előrébb végződő húrok között mértük. A táblázat az egyedenként kapott 95. percentilisek átlagát mutatja. Kisebb értéknél enyhébbek az éles törések.
+
+| Egyedi korona | Eredeti | Megnövelt átfedés a lombcsoportok között | Végleges beállítás |
+| --- | ---: | ---: | ---: |
+| Közeli | 30,8° | 26,2° | 22,5° |
+| Középtávoli | 35,9° | 31,8° | 28,7° |
+| Távoli | 39,9° | 38,7° | 38,1° |
+
+A mintában a nagy fák koronája rendre 764, 156 és 30 háromszöget, a cserjéké 252, 76 és 30 háromszöget kapott mindegyik változatban. A kisimított bemélyedések miatt a koronák vetülete átlagosan 8, 10 és 9 százalékkal teltebb lett. Erősebb, 78 százalékos helyi átlagolás mellett az ellenőrző mogyoró legszélesebb része a galagonyáé alá került. Ezért az átlagolás súlya 58 százalék lett. A szerkesztő „Korona összesimulása” beállításának alapértéke a mogyorónál 0,18, a galagonyánál 0,32. Így a mogyoró megőrzi felül kiszélesedő alakját, a galagonya tömörebb kupolát alkot.
+
+A nagy térképen közösen használt, 24 háromszögű távoli korona felső gyűrűje 30°-kal elfordul az alsóhoz képest. Így a váll csúcsai kitöltik az alsó hatszög oldalai fölötti hézagokat. A képen látható próbakorona felülnézetében a 36 irányban mért leghosszabb és legrövidebb sugár aránya 1,24-ről 1,14-re csökkent. [Előtte–utána, azonos kamerából és megvilágítással](references/tree-crowns/gombolyitett-lombkoronak.png)
+
 ## Idős erdeifenyő fényben és árnyékban
 
 Az idős erdeifenyő ágvázához a Glen Affric állományfotóját vettük alapul. A modellben a hosszú, ágtiszta törzs fölött néhány erős vázág oldalra nyúlik, majd felfelé fordul. A lombcsoportok az élő hajtásvégekhez kötődnek. Méretük attól is függ, hány hajtásvég esik egymás közelébe. A világos állású fák jobban szétterülnek, míg az árnyalt állásúak koronája keskenyebb. [Glen Affric, Európai erdei fafajok atlasza, 132. oldal](https://ies-ows.jrc.ec.europa.eu/efdac/download/Atlas/pdf/Pinus_sylvestris.pdf)
@@ -162,8 +178,9 @@ Nagyon árnyéktűrő: árnyékban laposabb, szélesebb, „egyrétegű” koron
 - **Egybibés galagonya (*Crataegus monogyna*)**: rövid, gyakran villás törzs,
   sűrű, kusza, gömbölyded korona (`0Branches=2–3`, `1CurveV=140`).
 
-A `ShrubForm` választja ki; a cserje továbbra is generátor- és előnézeti funkció,
-nem ültethető szimulációs faj.
+A réten a galagonya ugyanezt a fajprofilt használja. A fás ágak télen is látszanak. A levelek mérete, a fehér virágok nyílása és a piros termések gyakorisága külön szerkeszthető. [Woodland Trust – egybibés galagonya](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/hawthorn/)
+
+A réti komócsin tőhajtásai hosszú levelekben és tömött, hengeres bugákban végződnek. A közönséges cickafark tagolt leveleket és közel egy magasságban nyíló apró fészkeket kap. [Info Flora – réti komócsin](https://www.infoflora.ch/en/flora/phleum-pratense.html) · [NC State Extension – közönséges cickafark](https://plants.ces.ncsu.edu/plants/achillea-millefolium/common-name/milfoil/)
 
 ### Fény
 A három fénysáv a vázat módosítja (ágszám, ághossz, lehajlás, felfelé vonzás).

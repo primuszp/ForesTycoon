@@ -48,7 +48,7 @@ namespace ForesTycoon.Rendering
             }
         }
 
-        public static void Draw(PrimitiveTopology primitiveType, Action draw)
+        public static void Draw(PrimitiveTopology primitiveType, Action draw, (float WidthPixels, float DepthBias)? stroke = null)
         {
             var owner = RenderDevice.Environment;
             var state = State;
@@ -68,7 +68,7 @@ namespace ForesTycoon.Rendering
 
                 var topology = primitiveType == PrimitiveTopology.Lines || primitiveType == PrimitiveTopology.LineLoop
                     ? PrimitiveTopology.Lines : PrimitiveTopology.Triangles;
-                RenderDevice.Backend.DrawPrimitives(topology, CollectionsMarshal.AsSpan(expanded));
+                RenderDevice.Backend.DrawPrimitives(topology, CollectionsMarshal.AsSpan(expanded), stroke);
             }
             finally
             {

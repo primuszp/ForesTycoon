@@ -340,6 +340,9 @@ namespace ForesTycoon
             Add("visual.roads", "Útburkolat, kátyú és nyomvályú", "Megjelenítés", "Út- vagy nyomcsempe", "Renderképkocka",
                 "ForesTycoon/Terrain/Render/Terrain.RoadRender.cs", "DrawRoadPotholes", "road.network|road.condition|trail.network|trail.wear|terrain.height|weather.forcing", "visual.roads",
                 "Burkolatfüggő felület, sérültség szerinti kátyúk, terephez illesztett nyomvályúk és csatlakozó lejárók. A látvány az út és nyom állapotát követi.", "", GameRuleExecution.Presentation);
+            Add("visual.herbs", "Réti lágyszárúak és cserjék", "Megjelenítés", "Réti növényfolt", "Naptári hónap vagy projektszabály változása",
+                "ForesTycoon/Terrain/Render/Terrain.Flowers.cs", "AppendChunkFlowers", "calendar.time|world.seed|terrain.height|terrain.moisture|terrain.water|road.network|buildings.footprint", "visual.herbs",
+                "A havi szabályok adják a vadvirágok méretét és nyílását, a komócsin növekedését és bugáját, a galagonya lombját, virágát és termését. A vadvirágok, a füvek és a cserjék foltsűrűsége külön állítható.");
             foreach (var entry in GameplayRules.CatalogHooks) {
                 var rule = catalog.Rules.Single(r => r.Id == entry.Key);
                 rule.Execution = GameRuleExecution.EditableGraph;

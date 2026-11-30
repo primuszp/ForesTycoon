@@ -34,6 +34,19 @@ public class IsometricCameraTests
     }
 
     [Fact]
+    public void OverheadStopProjectsCrownAndGroundToTheSamePoint()
+    {
+        var camera = new IsometricCamera();
+        for (int i = 0; i < 3; i++) camera.StepTilt(-1);
+        Assert.Equal(0f, camera.Tilt);
+        var view = camera.CreateViewMatrix();
+        Assert.Equal(Vector3.TransformPosition(new(3, 5, 20), view).Xy,
+            Vector3.TransformPosition(new(3, 5, 0), view).Xy);
+        camera.StepTilt(1);
+        Assert.Equal(-30f, camera.Tilt);
+    }
+
+    [Fact]
     public void ViewMatrix_MatchesYawThenTiltWorldTransform()
     {
         IsometricCamera camera = new IsometricCamera();

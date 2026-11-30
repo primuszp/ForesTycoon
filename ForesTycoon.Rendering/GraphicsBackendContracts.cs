@@ -59,7 +59,8 @@ namespace ForesTycoon.Rendering
         RenderStateScope CreateStateScope();
         IPostProcessBackend CreatePostProcess();
         // Borrowed vertices must be consumed or copied before this call returns.
-        void DrawPrimitives(PrimitiveTopology topology, ReadOnlySpan<ColoredVertex> vertices);
+        void DrawPrimitives(PrimitiveTopology topology, ReadOnlySpan<ColoredVertex> vertices,
+            (float WidthPixels, float DepthBias)? stroke = null);
         void InitializeFrameState();
         void SubmitPendingDraws() { }
         void SetViewport(int width, int height);

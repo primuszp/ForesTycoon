@@ -1042,6 +1042,16 @@
       "layer": ""
     },
     {
+      "id": "visual.herbs",
+      "name": "Réti lágyszárúak és cserjék",
+      "subsystem": "visual",
+      "kind": "Presentation",
+      "unit": "",
+      "observe": "",
+      "description": "Hajtásméret, virágfej, fűbuga, lomb és termés az aktuális hónapban.",
+      "layer": ""
+    },
+    {
       "id": "visual.fish",
       "name": "Halak",
       "subsystem": "visual",

@@ -16,7 +16,9 @@ internal sealed class CompartmentPanel
     private ForestCompartment editing;
     private StandTreatment loadedPlan;
     private int previewTile = -1;
-    private (Vec2 Position, float Diameter, bool Marked)[] preview = Array.Empty<(Vec2, float, bool)>();
+    private ForestTree[] preview = Array.Empty<ForestTree>();
+    private HashSet<ulong> previewMarks;
+    private double previewYear;
     private string previewSummary;
     private ForestSpecies species = ForestSpecies.Oak;
     private TerrainMap map;
@@ -62,6 +64,30 @@ internal sealed class CompartmentPanel
 
     internal void Draw(GameWorld world, int selected, Action<int[]> define)
     {
+        var parcel = world.Logistics.CompartmentAt(selected);
+        var plan = world.Logistics.TreatmentAt(selected);
+        if (editing != parcel || loadedPlan != plan) {
+            editing = parcel;
+            loadedPlan = plan;
+            intensity = plan.Percent;
+            continuous = plan.ContinuousCover;
+            conversion = plan.Conversion;
+            previewTile = -1;
+        }
+        if (previewTile != selected) previewTile = -1;
+        float mapTop = ImGui.GetCursorPosY();
+        if (selected >= 0 && !drawing) {
+            var cell = world.Forest.Habitat.GetForestTileGeometry(selected);
+            if (previewTile == selected) {
+                ImGui.SeparatorText("Állománytérkép · gyérítési terv");
+                ImGui.TextWrapped(previewSummary);
+                DrawStemMap(cell, preview, previewYear, previewMarks);
+                if (ImGui.SmallButton("Vissza az élő állományhoz")) previewTile = -1;
+            } else if (world.Forest.TryGetPresentedPatch(selected, out var live) && live.Count > 0) {
+                ImGui.SeparatorText("Állománytérkép");
+                DrawStemMap(cell, live.Trees.AsSpan(0, live.Count), world.Forest.ForestYear);
+            }
+        }
         ImGui.SeparatorText("Erdőrészlet");
         if (!drawing) {
             if (ImGui.SmallButton("Új részlethatár")) { corners.Clear(); drawing = true; error = null; }
@@ -81,7 +107,6 @@ internal sealed class CompartmentPanel
             if (ImGui.SmallButton("Mégse")) { drawing = false; corners.Clear(); error = null; }
             if (error != null) ImGui.TextWrapped(error);
         }
-        var parcel = world.Logistics.CompartmentAt(selected);
         if (parcel == null || drawing) return;
         double hectares = parcel.Tiles.Length * world.TileArea / 10000;
         if (sampled != parcel || revision != world.ForestRevision && Environment.TickCount64 - sampleTime >= 500 ||
@@ -136,15 +161,6 @@ internal sealed class CompartmentPanel
         if (ImGui.SmallButton("Telepítés")) world.QueueCompartmentOrder(selected, CompartmentWork.Plant, (int)species);
         ImGui.SameLine();
         if (ImGui.SmallButton("Ápolás")) world.QueueCompartmentOrder(selected, CompartmentWork.Tend);
-        var plan = world.Logistics.TreatmentAt(selected);
-        if (editing != parcel || loadedPlan != plan) {
-            editing = parcel;
-            loadedPlan = plan;
-            intensity = plan.Percent;
-            continuous = plan.ContinuousCover;
-            conversion = plan.Conversion;
-            previewTile = -1;
-        }
         ImGui.SeparatorText("Részlet kezelési terve");
         if (ImGui.RadioButton("Vágásos", !continuous)) { continuous = false; conversion = false; }
         ImGui.SameLine();
@@ -163,21 +179,18 @@ internal sealed class CompartmentPanel
         }
         ImGui.BeginDisabled(modified);
         ImGui.BeginDisabled(world.BoundaryPending);
-        if (ImGui.SmallButton("Törzstérkép a kiválasztott csempéről")) {
+        if (ImGui.SmallButton("Gyérítés előnézete az állománytérképen")) {
             var trial = world.Logistics.PreviewThinning(selected, plan.Percent);
             previewTile = selected;
+            previewYear = world.Forest.ForestYear;
+            previewMarks = trial.Marks;
             previewSummary = trial.Occupied ? "Már kijelölt munkaterület." :
-                $"#{selected} · {world.Forest.ForestYear:F2}. év · {trial.Marks.Count} kiválasztott fa";
-            if (world.Forest.IndividualTrees.TryGet(selected, out var patch)) {
-                preview = new (Vec2, float, bool)[patch.Count];
-                for (int i = 0; i < patch.Count; i++) {
-                    var tree = patch.Trees[i];
-                    preview[i] = (new Vec2(tree.U, tree.V), tree.At(world.Forest.ForestYear).Diameter, trial.Marks.Contains(tree.Id));
-                }
-            } else preview = Array.Empty<(Vec2, float, bool)>();
+                $"#{selected} · {previewYear:F2}. év · {trial.Marks.Count} kiválasztott fa";
+            preview = world.Forest.IndividualTrees.TryGet(selected, out var patch)
+                ? patch.Trees.AsSpan(0, patch.Count).ToArray() : Array.Empty<ForestTree>();
+            ImGui.SetScrollFromPosY(mapTop, 0);
         }
         ImGui.EndDisabled();
-        if (previewTile == selected) DrawStemMap();
         double nextYear = world.Logistics.NextSelection(parcel);
         bool resting = plan.ContinuousCover && world.Forest.ForestYear < nextYear;
         if (resting) ImGui.TextUnformatted($"A következő visszatérés a {nextYear:F1}. erdőévben esedékes.");
@@ -193,25 +206,54 @@ internal sealed class CompartmentPanel
         ImGui.TextWrapped(world.Logistics.Status);
     }
 
-    private void DrawStemMap()
+    private static void DrawStemMap(ForestTileGeometry cell, ReadOnlySpan<ForestTree> trees, double year,
+        HashSet<ulong> marks = null)
     {
-        ImGui.TextWrapped(previewSummary);
-        float size = Math.Clamp(ImGui.GetContentRegionAvail().X, 1, 190);
+        var tileSize = new Vec2(cell.Width, cell.Height);
+        Vec2 Position(in ForestTree tree) => new Vec2(tree.U, tree.V) * tileSize;
+        var min = Vec2.Zero;
+        var max = tileSize;
+        foreach (ref readonly var tree in trees) {
+            var centre = Position(tree);
+            var radius = new Vec2(tree.At(year).CrownRadius);
+            min = Vec2.Min(min, centre - radius);
+            max = Vec2.Max(max, centre + radius);
+        }
+        float extent = Math.Clamp(ImGui.GetContentRegionAvail().X, 1, 220);
+        float padding = Math.Min(5f, extent * .05f);
+        var span = max - min;
+        float scale = (extent - 2 * padding) / Math.Max(span.X, span.Y);
+        var size = span * scale + new Vec2(2 * padding);
         var origin = ImGui.GetCursorScreenPos();
-        ImGui.Dummy(new Vec2(size));
+        var tileOrigin = origin + new Vec2(padding) - min * scale;
+        ImGui.Dummy(size);
         var draw = ImGui.GetWindowDrawList();
-        draw.AddRectFilled(origin, origin + new Vec2(size), 0xff283629);
-        draw.PushClipRect(origin, origin + new Vec2(size), true);
-        foreach (var stem in preview) {
-            var at = origin + stem.Position * size;
-            float radius = Math.Clamp(2 + stem.Diameter * 8, 2, 8);
-            draw.AddCircleFilled(at, radius, 0xff97bb8b);
-            if (stem.Marked) {
-                draw.AddCircle(at, radius + 2, 0xff53cbff, 16, 2);
-                draw.AddLine(at - new Vec2(radius), at + new Vec2(radius), 0xff53cbff, 2);
+        draw.AddRectFilled(origin, origin + size, 0xff222a23);
+        draw.PushClipRect(origin, origin + size, true);
+        draw.AddRectFilled(tileOrigin, tileOrigin + tileSize * scale, 0xff354034);
+        Vec2 Centre(in ForestTree tree) => tileOrigin + Position(tree) * scale;
+        float CrownRadius(in ForestTree tree) => Math.Max(3f, tree.At(year).CrownRadius * scale);
+        foreach (ref readonly var tree in trees)
+            draw.AddCircleFilled(Centre(tree), CrownRadius(tree), 0x685f995c);
+        foreach (ref readonly var tree in trees)
+            draw.AddCircle(Centre(tree), CrownRadius(tree), 0xff99b492);
+        draw.AddRect(tileOrigin, tileOrigin + tileSize * scale, 0xc0cad0c2);
+        foreach (ref readonly var tree in trees) {
+            var at = Centre(tree);
+            float radius = Math.Max(1.35f, tree.At(year).Diameter * .5f * scale);
+            draw.AddCircleFilled(at, radius + .8f, 0xff283120);
+            draw.AddCircleFilled(at, radius, 0xff94c6e4);
+            if (marks?.Contains(tree.Id) == true) {
+                float ring = radius + 3;
+                draw.AddCircle(at, ring, 0xff53cbff, 0, 1.6f);
+                var diagonal = new Vec2(.7071f, -.7071f);
+                draw.AddLine(at + diagonal * ring, at + diagonal * (ring + 4), 0xff53cbff, 1.6f);
             }
         }
         draw.PopClipRect();
-        ImGui.TextWrapped("Zöld pont · meghagyott fa. Áthúzott arany kör · kivétel. A pontméret a törzsátmérőt jelzi.");
+        draw.AddRect(origin, origin + size, 0xff798774);
+        ImGui.TextDisabled($"Csempe · {cell.Width:0.#} × {cell.Height:0.#} m · {trees.Length} fa");
+        ImGui.TextWrapped("Zöld kör · koronavetület. Okker korong · törzskeresztmetszet.");
+        if (marks != null) ImGui.TextWrapped("Arany gyűrű vonással · kivételre jelölt fa.");
     }
 }

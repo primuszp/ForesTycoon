@@ -9,6 +9,7 @@ namespace ForesTycoon.Rules;
 public static class GameplayRules
 {
     public static readonly IReadOnlyDictionary<string, string[]> CatalogHooks = new Dictionary<string, string[]> {
+        ["visual.herbs"] = MeadowHerbs.Hooks.Select(h => h.Id).ToArray(),
         ["time.world"] = new[] { "wildlife.timeScale" },
         ["vehicle.resistance"] = new[] { "trail.drivingCondition", "field.uphillDelay", "field.surfaceDelay", "field.loadedRutDelay", "field.snowGripLoss" },
         ["forest.initial"] = new[] { "forest.initialAllow", "forest.initialSpecies", "forest.initialAge", "forest.initialHealth", "forest.initialBiomass" },
@@ -29,7 +30,7 @@ public static class GameplayRules
     private static BehaviorHook H(string id, string name, string unit, double min, double max, params string[] inputs) =>
         new(id, name, "gameplay", unit, min, max, "", "", "A művelet végrehajtásakor, a mért bemenetekből", false, inputs);
 
-    public static readonly BehaviorHook[] Hooks = {
+    public static readonly BehaviorHook[] Hooks = new[] {
         H("industry.sawDiameter", "Fűrészrönk alsó törzsátmérője", "m", 0, 2),
         H("industry.pulpDiameter", "Papírfa alsó törzsátmérője", "m", 0, 2),
         H("field.uphillDelay", "Emelkedő haladási időtöbblete egységnyi meredekségnél", "arány", 0, 10),
@@ -107,11 +108,13 @@ public static class GameplayRules
         H("wildlife.food", "Legelő táplálékkínálata", "0–1", 0, 1, "tile.depletion", "tile.moisture"),
         H("wildlife.stayScore", "Helyben maradás értéke", "pont", -1e6, 1e6, "food.amount", "animal.hunger", "animal.wander"),
         H("wildlife.destinationScore", "Szomszédos élőhely választása", "pont", -1e6, 1e6, "food.amount", "animal.hunger", "weather.rain", "forest.maturity", "noise.value", "direction.alignment"),
-    };
+    }.Concat(MeadowHerbs.Hooks).ToArray();
 
     public static ResponseRuleDescription Description(string id)
     {
         var hook = Hooks.Single(h => h.Id == id);
+        if (id.StartsWith("herb.", StringComparison.Ordinal) || id.StartsWith("shrub.", StringComparison.Ordinal))
+            return MeadowHerbs.Describe(hook);
         return new(hook.Name, "A kapcsolt játékművelet és az eredményét olvasó szabályok.", Math.Clamp(0, hook.Min, hook.Max),
             "Minden következő értékeléskor a választott állandó eredményt adja. A korábbi állapotváltozásokat megőrzi.",
             id == "wildlife.food" ? new[] { "gameplay:food.amount" } : Array.Empty<string>());

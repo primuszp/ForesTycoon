@@ -12,13 +12,14 @@ namespace ForesTycoon
             internal readonly VertexBuffer Land = new VertexBuffer(PrimitiveTopology.Triangles);
             internal readonly VertexBuffer Grid = new VertexBuffer(PrimitiveTopology.Lines);
             internal readonly VertexBuffer Rocks = new VertexBuffer(PrimitiveTopology.Triangles);
-            // Rocks also follow the map's occupancy (buildings, trails): rebuilt alone when it changes.
-            internal ulong RockVersion = ulong.MaxValue;
+            internal readonly VertexBuffer Herbs = new VertexBuffer(PrimitiveTopology.Triangles);
+            internal long HerbRevision = -1;
+            internal ulong DecorVersion = ulong.MaxValue;
             internal ulong Version;
             internal long LastUsed;
-            internal long GpuBytes => Land.GpuPayloadBytes + Grid.GpuPayloadBytes + Rocks.GpuPayloadBytes;
-            internal long CpuBytes => Land.CpuPayloadBytes + Grid.CpuPayloadBytes + Rocks.CpuPayloadBytes;
-            public void Dispose() { Land.Dispose(); Grid.Dispose(); Rocks.Dispose(); }
+            internal long GpuBytes => Land.GpuPayloadBytes + Grid.GpuPayloadBytes + Rocks.GpuPayloadBytes + Herbs.GpuPayloadBytes;
+            internal long CpuBytes => Land.CpuPayloadBytes + Grid.CpuPayloadBytes + Rocks.CpuPayloadBytes + Herbs.CpuPayloadBytes;
+            public void Dispose() { Land.Dispose(); Grid.Dispose(); Rocks.Dispose(); Herbs.Dispose(); }
         }
         private readonly Dictionary<TerrainChunk, StaticTerrainGeometry> staticTerrain = new();
         private readonly List<Vertex> staticTerrainScratch = new();
@@ -41,6 +42,7 @@ namespace ForesTycoon
         internal void WarmStaticGeometry() => DrawCachedTerrain(chunkIndex.Chunks, false);
         private void DrawCachedTerrain(IReadOnlyList<TerrainChunk> chunks = null, bool draw = true)
         {
+            if (groundDecor && herbRules == null) SetHerbSeason(Rules.GameplayProgram.Default, 3);
             StaticTerrainRebuilds = 0;
             foreach (TerrainChunk chunk in chunks ?? visibleChunks)
             {
@@ -81,9 +83,8 @@ namespace ForesTycoon
                             }
                         }
                     }
-                    AppendChunkFlowers(chunk, staticTerrainScratch);
                     geometry.Land.SetData(staticTerrainScratch.ToArray(), retainCpuCopy: false);
-                    geometry.RockVersion = ulong.MaxValue;
+                    geometry.DecorVersion = ulong.MaxValue;
                     geometry.Grid.SetData(DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Lines, () => {
                         foreach (int id in chunk.TileIds)
                             if (!roads.Has(id) && !ShouldDrawStandingWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) DrawTileGrid(tiles[id], GridLineColor);
@@ -91,27 +92,48 @@ namespace ForesTycoon
                     geometry.Version = chunk.SurfaceVersion;
                     StaticTerrainRebuilds++;
                 }
-                if (geometry.RockVersion != map.NavigationVersion)
+                if (geometry.DecorVersion != map.NavigationVersion)
                 {
                     staticTerrainScratch.Clear();
                     AppendChunkRocks(chunk, staticTerrainScratch);
                     geometry.Rocks.SetData(staticTerrainScratch.ToArray(), retainCpuCopy: false);
-                    geometry.RockVersion = map.NavigationVersion;
+                    geometry.DecorVersion = map.NavigationVersion;
+                    geometry.HerbRevision = -1;
+                }
+                if (geometry.HerbRevision != herbRevision)
+                {
+                    staticTerrainScratch.Clear();
+                    AppendChunkFlowers(chunk, staticTerrainScratch);
+                    geometry.Herbs.SetData(staticTerrainScratch.ToArray(), retainCpuCopy: false);
+                    geometry.HerbRevision = herbRevision;
                 }
                 geometry.LastUsed = ++staticUseSequence;
                 if (draw) geometry.Land.DrawArray();
             }
-            if (draw)
+            if (draw) TrimStaticCache();
+        }
+
+        internal void DrawGroundDecor()
+        {
+            if (!groundDecor) return;
+            var visuals = RenderDevice.Visuals;
+            var previous = visuals?.Kind ?? SurfaceKind.Plain;
+            try
             {
-                // Stones are bare rock, not ground: their own rock grain, no grass pattern or seasonal tint, but the same light, shadow and snow.
-                var visuals = RenderDevice.Visuals;
-                var kind = visuals?.Kind ?? SurfaceKind.Plain;
+                if (visuals != null) visuals.Kind = SurfaceKind.Ground;
+                foreach (var chunk in visibleChunks)
+                {
+                    var herbs = staticTerrain[chunk].Herbs;
+                    herbs.DrawRange(0, herbs.VertexCount);
+                }
                 if (visuals != null) visuals.Kind = SurfaceKind.Rock;
-                foreach (TerrainChunk chunk in chunks ?? visibleChunks)
-                    if (staticTerrain.TryGetValue(chunk, out var geometry) && geometry.Rocks.VertexCount > 0) geometry.Rocks.DrawArray();
-                if (visuals != null) visuals.Kind = kind;
-                TrimStaticCache();
+                foreach (var chunk in visibleChunks)
+                {
+                    var rocks = staticTerrain[chunk].Rocks;
+                    rocks.DrawRange(0, rocks.VertexCount);
+                }
             }
+            finally { if (visuals != null) visuals.Kind = previous; }
         }
 
         private void TrimStaticCache()
@@ -161,7 +183,7 @@ namespace ForesTycoon
             if (!inspect) tint.W += .12f;
             // The grid lies on the terrain it was traced from; a stronger lift than other strokes keeps it on the surface over
             // the game camera's deep depth range, while anything drawn later (roads, trees, machines) still covers it.
-            RenderDevice.UseScreenLineShader(DioramaScale.TerrainGridPixels, tint, 0.0004f);
+            RenderDevice.UseScreenLineShader(DioramaScale.TileGridPixels, tint, 0.0004f);
             foreach (TerrainChunk chunk in visibleChunks) staticTerrain[chunk].Grid.DrawArray(useGeometryShader: false);
         }
         internal bool CachedGridHasAllTileBoundaries()

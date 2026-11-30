@@ -52,8 +52,8 @@ namespace ForesTycoon.TreeModels
             // Ash: open, sparse crown with smaller, more separated masses.
             CrownForm.Ash => new(6, 8, 9, 0.20f, 0.30f, 0.44f, 0.80f, 0.78f, 0.24f, 0.90f, 0.62f, 0.16f, Roundness: .14f, BranchFollow: .9f),
             // Shrubs: hazel opens into a vase (masses high and wide), hawthorn is a low, dense dome.
-            CrownForm.Hazel => new(4, 4, 4, 0.24f, 0.42f, 0.54f, 0.85f, 0.75f, 0.50f, 0.90f, 0.56f, 0.10f, 0, 0.9f, BranchFollow: 0, Anisotropy: 0),
-            CrownForm.Hawthorn => new(4, 4, 4, 0.34f, 0.44f, 0.54f, 0.70f, 0.70f, 0.15f, 0.45f, 0.46f, 0.10f, BranchFollow: 0, Anisotropy: 0),
+            CrownForm.Hazel => new(4, 4, 4, 0.24f, 0.42f, 0.54f, 0.85f, 0.75f, 0.50f, 0.90f, 0.56f, 0.10f, 0, 0.9f, Roundness: .18f, BranchFollow: 0, Anisotropy: 0),
+            CrownForm.Hawthorn => new(4, 4, 4, 0.34f, 0.44f, 0.54f, 0.70f, 0.70f, 0.15f, 0.45f, 0.46f, 0.10f, Roundness: .32f, BranchFollow: 0, Anisotropy: 0),
             _ => null
         };
 

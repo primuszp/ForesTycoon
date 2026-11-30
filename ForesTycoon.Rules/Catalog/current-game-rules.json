@@ -4620,6 +4620,43 @@
       "y": 420
     },
     {
+      "id": "visual.herbs",
+      "name": "R\u00E9ti l\u00E1gysz\u00E1r\u00FAak \u00E9s cserj\u00E9k",
+      "module": "Megjelen\u00EDt\u00E9s",
+      "scope": "R\u00E9ti n\u00F6v\u00E9nyfolt",
+      "schedule": "Napt\u00E1ri h\u00F3nap vagy projektszab\u00E1ly v\u00E1ltoz\u00E1sa",
+      "execution": "EditableGraph",
+      "description": "A havi szab\u00E1lyok adj\u00E1k a vadvir\u00E1gok m\u00E9ret\u00E9t \u00E9s ny\u00EDl\u00E1s\u00E1t, a kom\u00F3csin n\u00F6veked\u00E9s\u00E9t \u00E9s bug\u00E1j\u00E1t, a galagonya lombj\u00E1t, vir\u00E1g\u00E1t \u00E9s term\u00E9s\u00E9t. A vadvir\u00E1gok, a f\u00FCvek \u00E9s a cserj\u00E9k folts\u0171r\u0171s\u00E9ge k\u00FCl\u00F6n \u00E1ll\u00EDthat\u00F3.",
+      "formula": "",
+      "notes": "",
+      "reads": [
+        "calendar.time",
+        "world.seed",
+        "terrain.height",
+        "terrain.moisture",
+        "terrain.water",
+        "road.network",
+        "buildings.footprint",
+        "rules.behaviors"
+      ],
+      "writes": [
+        "visual.herbs"
+      ],
+      "sources": [
+        {
+          "file": "ForesTycoon/Terrain/Render/Terrain.Flowers.cs",
+          "symbol": "AppendChunkFlowers"
+        },
+        {
+          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "symbol": "herb.patchDensity"
+        }
+      ],
+      "parameters": [],
+      "x": 25,
+      "y": 550
+    },
+    {
       "id": "vehicle.geometry",
       "name": "Teherg\u00E9pkocsi \u00E9s p\u00F3tkocsi tengelygeometri\u00E1ja",
       "module": "J\u00E1rm\u0171vek",
