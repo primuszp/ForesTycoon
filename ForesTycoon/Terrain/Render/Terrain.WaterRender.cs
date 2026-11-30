@@ -6,7 +6,7 @@ namespace ForesTycoon
 {
     partial class Terrain
     {
-        internal void DrawRivers(RenderContext context)
+        internal void DrawRivers(RenderContext context, bool showGrid)
         {
             if (riverNodeIds.Count == 0) return;
 
@@ -19,58 +19,45 @@ namespace ForesTycoon
             }
             if (visibleRegion.Rivers.Count == 0) return;
 
-            Color riverDeep = WaterDeep, riverShallow = WaterShallow, riverGrid = WaterGrid;
-            float t = (float)(context.SimulationTimeSeconds % 628.318);
-
-            using (RenderDevice.CreateStateScope().AlphaBlend())
+            float t = WaterAnimationTime(context) * 1.4f;
+            using var state = RenderDevice.CreateStateScope().AlphaBlend();
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
-                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
+                foreach (Tile tile in visibleRegion.Rivers)
                 {
-                    foreach (Tile tile in visibleRegion.Rivers)
-                    {
+                    float baseZ = tile.Low * tileSizeM + RiverWaterHeight;
+                    DynamicPrimitiveBatch.Color4(CountRiverCorners(tile) == 4 ? WaterDeep : WaterShallow);
+                    DynamicPrimitiveBatch.Vertex3(RiverPoint(tile.W, baseZ, t));
+                    DynamicPrimitiveBatch.Vertex3(RiverPoint(tile.S, baseZ, t));
+                    DynamicPrimitiveBatch.Vertex3(RiverPoint(tile.E, baseZ, t));
+                    DynamicPrimitiveBatch.Vertex3(RiverPoint(tile.N, baseZ, t));
+                }
+            });
 
-                            int rc = CountRiverCorners(tile);
-                            float baseZ = tile.Low * tileSizeM + RiverWaterHeight;
-                            float cx = (tile.W.xPos + tile.E.xPos) * 0.5f;
-                            float cy = (tile.W.yPos + tile.N.yPos) * 0.5f;
-                            float wz = ApplyClampedWave(cx, cy, baseZ, RiverWaterHeight, t * 1.4f);
-
-                            DynamicPrimitiveBatch.Color4(rc == 4 ? riverDeep : riverShallow);
-                            DynamicPrimitiveBatch.Vertex3(tile.W.xPos, tile.W.yPos, wz);
-                            DynamicPrimitiveBatch.Vertex3(tile.S.xPos, tile.S.yPos, wz);
-                            DynamicPrimitiveBatch.Vertex3(tile.E.xPos, tile.E.yPos, wz);
-                            DynamicPrimitiveBatch.Vertex3(tile.N.xPos, tile.N.yPos, wz);
-                    }
-                });
-
-                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () =>
+            if (!showGrid) return;
+            state.DepthWrite(false);
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () =>
+            {
+                DynamicPrimitiveBatch.Color4(WaterGrid);
+                foreach (Tile tile in visibleRegion.Rivers)
                 {
-                    foreach (Tile tile in visibleRegion.Rivers)
-                    {
-
-                            int rc = CountRiverCorners(tile);
-                            if (rc < 4) continue;
-
-                            float baseZ = tile.Low * tileSizeM + RiverWaterHeight;
-                            float ts = t * 1.4f;
-                            float zwN = ApplyClampedWave(tile.N.xPos, tile.N.yPos, baseZ, RiverWaterHeight, ts);
-                            float zwS = ApplyClampedWave(tile.S.xPos, tile.S.yPos, baseZ, RiverWaterHeight, ts);
-                            float zwE = ApplyClampedWave(tile.E.xPos, tile.E.yPos, baseZ, RiverWaterHeight, ts);
-                            float zwW = ApplyClampedWave(tile.W.xPos, tile.W.yPos, baseZ, RiverWaterHeight, ts);
-
-                            DynamicPrimitiveBatch.Color4(riverGrid);
-                            DynamicPrimitiveBatch.Vertex3(tile.W.xPos, tile.W.yPos, zwW); DynamicPrimitiveBatch.Vertex3(tile.S.xPos, tile.S.yPos, zwS);
-                            DynamicPrimitiveBatch.Vertex3(tile.S.xPos, tile.S.yPos, zwS); DynamicPrimitiveBatch.Vertex3(tile.E.xPos, tile.E.yPos, zwE);
-                            DynamicPrimitiveBatch.Vertex3(tile.E.xPos, tile.E.yPos, zwE); DynamicPrimitiveBatch.Vertex3(tile.N.xPos, tile.N.yPos, zwN);
-                            DynamicPrimitiveBatch.Vertex3(tile.N.xPos, tile.N.yPos, zwN); DynamicPrimitiveBatch.Vertex3(tile.W.xPos, tile.W.yPos, zwW);
-                    }
-                });
-            }
+                    float baseZ = tile.Low * tileSizeM + RiverWaterHeight;
+                    Vector3 w = RiverPoint(tile.W, baseZ, t), s = RiverPoint(tile.S, baseZ, t);
+                    Vector3 e = RiverPoint(tile.E, baseZ, t), n = RiverPoint(tile.N, baseZ, t);
+                    WaterEdge(w, s); WaterEdge(s, e); WaterEdge(e, n); WaterEdge(n, w);
+                }
+            }, WaterGridStroke);
         }
+
+        private Vector3 RiverPoint(Node node, float baseZ, float time) => new(node.xPos, node.yPos,
+            ApplyClampedWave(node.xPos, node.yPos, baseZ, RiverWaterHeight, time));
 
         private bool CanRenderFallbackRiver(Tile tile) => hydro.CanRenderFallbackRiver(tile);
 
-        // Két egymásra szuperponált hullám egy adott (x,y) pozícióra.
+        // The swell follows elapsed frame time at every calendar speed. All wave frequencies repeat in 200π seconds.
+        internal static float WaterAnimationTime(RenderContext context) => (float)(context.TotalTimeSeconds % (200 * Math.PI));
+
+        // Három egymásra szuperponált hullám egy adott (x,y) pozícióra.
         // Amplitúdó szándékosan kicsi: Transport Tycoon-szerű, finoman remegő felszín.
         private const float WAVE_MAX = 0.36f;
         private readonly record struct WaterNodeSample(float Wave, float SurfaceZ);
@@ -159,16 +146,16 @@ namespace ForesTycoon
             return baseWaterZ + Math.Max(-budget, Math.Min(budget, wave));
         }
 
-        private void WaterVertex(Node node, float wz, float t, Color baseColor)
+        private void WaterVertex(Node node, float t, Color baseColor)
         {
-            float wave = SampleWaterNode(node, t).Wave;
-            float n = Math.Max(-1f, Math.Min(1f, wave / WAVE_MAX));
+            var sample = SampleWaterNode(node, t);
+            float n = Math.Max(-1f, Math.Min(1f, sample.Wave / WAVE_MAX));
             int shift = (int)(n * 20f);
             DynamicPrimitiveBatch.Color4(Color.FromArgb(baseColor.A,
                 Math.Max(0, Math.Min(255, baseColor.R + shift)),
                 Math.Max(0, Math.Min(255, baseColor.G + (int)(shift * 1.4f))),
                 Math.Max(0, Math.Min(255, baseColor.B + (int)(shift * 0.6f)))));
-            DynamicPrimitiveBatch.Vertex3(node.xPos, node.yPos, wz);
+            DynamicPrimitiveBatch.Vertex3(node.xPos, node.yPos, sample.SurfaceZ);
         }
 
         internal float NodeWaterZ(Node node, float t)
@@ -178,115 +165,110 @@ namespace ForesTycoon
         // same water body and sit with the muted meadow and foliage tones of the diorama.
         private static readonly Color WaterDeep = Color.FromArgb(200, 40, 104, 140);
         private static readonly Color WaterShallow = Color.FromArgb(135, 84, 148, 168);
-        private static readonly Color WaterGrid = Color.FromArgb(140, 128, 180, 196);
+        private static readonly Color WaterGrid = Color.FromArgb(180, 135, 192, 204);
+        private static readonly (float WidthPixels, float DepthBias) WaterGridStroke = (DioramaScale.TileGridPixels, .0004f);
 
-        internal void DrawWater(RenderContext context)
+        private static void WaterEdge(Vector3 a, Vector3 b)
+        {
+            DynamicPrimitiveBatch.Vertex3(a);
+            DynamicPrimitiveBatch.Vertex3(b);
+        }
+
+        internal void DrawWater(RenderContext context, bool showGrid)
         {
             if (nodeWaterDepth == null) return;
-
-            Color waterDeep = WaterDeep, waterShallow = WaterShallow, waterGrid = WaterGrid;
-            float t = (float)(context.SimulationTimeSeconds % 628.318);
-
-            using (RenderDevice.CreateStateScope().AlphaBlend())
+            float t = WaterAnimationTime(context);
+            using var state = RenderDevice.CreateStateScope().AlphaBlend();
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
-                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
+                foreach (Tile tile in visibleTiles)
                 {
-                    foreach (Tile tile in visibleTiles)
-                    {
-                            if (!HasDynamicWater(tile)) continue;
+                    if (!HasDynamicWater(tile)) continue;
+                    int wetCount = 0;
+                    if (nodeWaterDepth[tile.W.Id] >= MinimumWaterDepth) wetCount++;
+                    if (nodeWaterDepth[tile.S.Id] >= MinimumWaterDepth) wetCount++;
+                    if (nodeWaterDepth[tile.E.Id] >= MinimumWaterDepth) wetCount++;
+                    if (nodeWaterDepth[tile.N.Id] >= MinimumWaterDepth) wetCount++;
+                    Color color = wetCount >= 3 ? WaterDeep : WaterShallow;
+                    WaterVertex(tile.W, t, color);
+                    WaterVertex(tile.S, t, color);
+                    WaterVertex(tile.E, t, color);
+                    WaterVertex(tile.N, t, color);
+                }
+            });
 
-                            float wzN = NodeWaterZ(tile.N, t);
-                            float wzS = NodeWaterZ(tile.S, t);
-                            float wzE = NodeWaterZ(tile.E, t);
-                            float wzW = NodeWaterZ(tile.W, t);
-
-                            int wetCount = 0;
-                            if (nodeWaterDepth[tile.N.Id] >= MinimumWaterDepth) wetCount++;
-                            if (nodeWaterDepth[tile.S.Id] >= MinimumWaterDepth) wetCount++;
-                            if (nodeWaterDepth[tile.E.Id] >= MinimumWaterDepth) wetCount++;
-                            if (nodeWaterDepth[tile.W.Id] >= MinimumWaterDepth) wetCount++;
-
-                            Color baseColor = wetCount >= 3 ? waterDeep : waterShallow;
-                            WaterVertex(tile.W, wzW, t, baseColor);
-                            WaterVertex(tile.S, wzS, t, baseColor);
-                            WaterVertex(tile.E, wzE, t, baseColor);
-                            WaterVertex(tile.N, wzN, t, baseColor);
-                    }
-                });
-            }
-
-            using (RenderDevice.CreateStateScope().AlphaBlend())
+            if (!showGrid) return;
+            state.DepthWrite(false);
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () =>
             {
-                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () =>
+                DynamicPrimitiveBatch.Color4(WaterGrid);
+                foreach (Tile tile in visibleTiles)
                 {
-                    foreach (Tile tile in visibleTiles)
-                    {
-                            if (nodeWaterDepth[tile.N.Id] < MinimumWaterDepth) continue;
-                            if (nodeWaterDepth[tile.S.Id] < MinimumWaterDepth) continue;
-                            if (nodeWaterDepth[tile.E.Id] < MinimumWaterDepth) continue;
-                            if (nodeWaterDepth[tile.W.Id] < MinimumWaterDepth) continue;
+                    if (!HasDynamicWater(tile)) continue;
+                    // Every wet edge has a wet tile on either side. Own its south/west edges,
+                    // plus the outer map edges. Mixed edges end at the shore.
+                    DrawWetEdge(tile.W, tile.S);
+                    DrawWetEdge(tile.W, tile.N);
+                    if (tile.S.U == nodeCols - 1) DrawWetEdge(tile.S, tile.E);
+                    if (tile.N.V == nodeRows - 1) DrawWetEdge(tile.N, tile.E);
+                }
+            }, WaterGridStroke);
 
-                            float zwN = NodeWaterZ(tile.N, t);
-                            float zwS = NodeWaterZ(tile.S, t);
-                            float zwE = NodeWaterZ(tile.E, t);
-                            float zwW = NodeWaterZ(tile.W, t);
-
-                            DynamicPrimitiveBatch.Color4(waterGrid);
-                            DynamicPrimitiveBatch.Vertex3(tile.W.xPos, tile.W.yPos, zwW); DynamicPrimitiveBatch.Vertex3(tile.S.xPos, tile.S.yPos, zwS);
-                            DynamicPrimitiveBatch.Vertex3(tile.S.xPos, tile.S.yPos, zwS); DynamicPrimitiveBatch.Vertex3(tile.E.xPos, tile.E.yPos, zwE);
-                            DynamicPrimitiveBatch.Vertex3(tile.E.xPos, tile.E.yPos, zwE); DynamicPrimitiveBatch.Vertex3(tile.N.xPos, tile.N.yPos, zwN);
-                            DynamicPrimitiveBatch.Vertex3(tile.N.xPos, tile.N.yPos, zwN); DynamicPrimitiveBatch.Vertex3(tile.W.xPos, tile.W.yPos, zwW);
-                    }
-                });
+            void DrawWetEdge(Node a, Node b)
+            {
+                if (nodeWaterDepth[a.Id] < MinimumWaterDepth && nodeWaterDepth[b.Id] < MinimumWaterDepth) return;
+                if (ClipWaterEdge(a, b, t, out var topA, out var topB, out _, out _)) WaterEdge(topA, topB);
             }
         }
+
         internal void DrawWaterWalls(RenderContext context)
         {
             if (nodeWaterDepth == null) return;
 
-            float t = (float)(context.SimulationTimeSeconds % 628.318);
+            float t = WaterAnimationTime(context);
 
-            using (RenderDevice.CreateStateScope().AlphaBlend())
+            using var state = RenderDevice.CreateStateScope().AlphaBlend();
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
-                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
+                foreach (Tile tile in visibleTiles)
                 {
-                    foreach (Tile tile in visibleTiles)
-                    {
-                            int u = tile.Id / (nodeRows - 1);
-                            int v = tile.Id % (nodeRows - 1);
-                            if (!HasDynamicWater(tile)) continue;
-
-                            TryDrawWaterWall(tile.W, tile.S, checkTile(u, v - 1) ? getTileByCoords(u, v - 1) : null, t);
-                            TryDrawWaterWall(tile.S, tile.E, checkTile(u + 1, v) ? getTileByCoords(u + 1, v) : null, t);
-                            TryDrawWaterWall(tile.E, tile.N, checkTile(u, v + 1) ? getTileByCoords(u, v + 1) : null, t);
-                            TryDrawWaterWall(tile.N, tile.W, checkTile(u - 1, v) ? getTileByCoords(u - 1, v) : null, t);
-                    }
-                });
-            }
+                    // On an interior edge any wet endpoint is shared by two water tiles.
+                    // Only the cut sides of the diorama expose a vertical face.
+                    if (tile.W.V == 0) TryDrawWaterWall(tile.W, tile.S, t);
+                    if (tile.S.U == nodeCols - 1) TryDrawWaterWall(tile.S, tile.E, t);
+                    if (tile.N.V == nodeRows - 1) TryDrawWaterWall(tile.E, tile.N, t);
+                    if (tile.W.U == 0) TryDrawWaterWall(tile.N, tile.W, t);
+                }
+            });
         }
-        private void TryDrawWaterWall(Node a, Node b, Tile neighbor, float t)
+
+        private void TryDrawWaterWall(Node a, Node b, float t)
         {
-            if (neighbor != null && HasDynamicWater(neighbor)) return;
-
-            float dA = nodeWaterDepth[a.Id];
-            float dB = nodeWaterDepth[b.Id];
-            if (dA < MinimumWaterDepth && dB < MinimumWaterDepth) return;
-
-            // Side faces must meet the same depth-clamped surface as the water top.
-            float wzA = dA >= MinimumWaterDepth ? NodeWaterZ(a, t) : a.zPos;
-            float wzB = dB >= MinimumWaterDepth ? NodeWaterZ(b, t) : b.zPos;
-
-            if (wzA <= a.zPos + 0.02f && wzB <= b.zPos + 0.02f) return;
+            if (nodeWaterDepth[a.Id] < MinimumWaterDepth && nodeWaterDepth[b.Id] < MinimumWaterDepth) return;
+            if (!ClipWaterEdge(a, b, t, out var topA, out var topB, out var bedA, out var bedB)) return;
 
             // Vízfelszínnél: félátlátszó kék; aljnál: sötét mélykék
-            DynamicPrimitiveBatch.Color4(Color.FromArgb(155,  55, 130, 195)); DynamicPrimitiveBatch.Vertex3(a.xPos, a.yPos, wzA);
-            DynamicPrimitiveBatch.Color4(Color.FromArgb(155,  55, 130, 195)); DynamicPrimitiveBatch.Vertex3(b.xPos, b.yPos, wzB);
-            DynamicPrimitiveBatch.Color4(Color.FromArgb(225,   8,  35,  85)); DynamicPrimitiveBatch.Vertex3(b.xPos, b.yPos, b.zPos);
-            DynamicPrimitiveBatch.Color4(Color.FromArgb(225,   8,  35,  85)); DynamicPrimitiveBatch.Vertex3(a.xPos, a.yPos, a.zPos);
+            DynamicPrimitiveBatch.Color4(Color.FromArgb(155,  55, 130, 195)); DynamicPrimitiveBatch.Vertex3(topA);
+            DynamicPrimitiveBatch.Vertex3(topB);
+            DynamicPrimitiveBatch.Color4(Color.FromArgb(225,   8,  35,  85)); DynamicPrimitiveBatch.Vertex3(bedB);
+            DynamicPrimitiveBatch.Vertex3(bedA);
         }
 
+        // The border and rim end where the sloping bed crosses the animated top edge.
+        private bool ClipWaterEdge(Node a, Node b, float t, out Vector3 topA, out Vector3 topB,
+            out Vector3 bedA, out Vector3 bedB)
+        {
+            topA = new(a.xPos, a.yPos, NodeWaterZ(a, t)); topB = new(b.xPos, b.yPos, NodeWaterZ(b, t));
+            bedA = new(a.xPos, a.yPos, a.zPos); bedB = new(b.xPos, b.yPos, b.zPos);
+            float heightA = topA.Z - bedA.Z, heightB = topB.Z - bedB.Z;
+            if (heightA <= 0 && heightB <= 0) return false;
+            if (heightA < 0 || heightB < 0)
+            {
+                Vector3 shore = Vector3.Lerp(topA, topB, heightA / (heightA - heightB));
+                if (heightA < 0) topA = bedA = shore;
+                else topB = bedB = shore;
+            }
+            return true;
+        }
     }
 }
-
-
-

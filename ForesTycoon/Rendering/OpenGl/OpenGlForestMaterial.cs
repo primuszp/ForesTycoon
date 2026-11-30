@@ -5,7 +5,7 @@ using OpenTK.Mathematics;
 namespace ForesTycoon.OpenGl
 {
     // Kept separate from the terrain material: only crown buffers use this shader.
-    internal sealed class OpenGlForestMaterial : IForestMaterialBackend
+    internal sealed partial class OpenGlForestMaterial : IForestMaterialBackend
     {
         private readonly RenderResourceOwner owner = new();
         private bool disposed;
@@ -58,6 +58,13 @@ void main() { forestLodMask(); forestLeafMask();
             }
             catch { Dispose(); throw; }
         }
-        public void Dispose() { if (disposed) return; owner.CheckIfBound(); disposed = true; if (program != 0) GlProgram.Delete(program); program = 0; }
+        public void Dispose() {
+            if (disposed) return;
+            owner.CheckIfBound();
+            disposed = true;
+            if (program != 0) GlProgram.Delete(program);
+            program = 0;
+            DisposeCrownProjection();
+        }
     }
 }

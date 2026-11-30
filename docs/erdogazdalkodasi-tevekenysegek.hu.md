@@ -61,7 +61,9 @@ Saját üzembe mozgatáskor belső készletátadás történik. Külső vevőné
 
 ## Első játszható beavatkozás
 
-Az **M → Állomány → Részlet kezelési terve** panelen válassz üzemmódot és körlapkivételt, majd mentsd a tervet. A törzstérkép a kiválasztott csempe pillanatfelvétele. Az utána kiadott kijelölés az egész részlet aktuális állományára vonatkozik. A kezelési terv mentése önmagában megőrzi a fákat. A kijelölés a meglévő processzornak készít munkaterületet.
+Az **M → Állomány** nézetben a **Koronavetület a terepen** kapcsolóval a 3D pályán láthatod a lombkoronák finoman simított felülnézeti kontúrját. A barna körvonalú okker korong a törzs keresztmetszetét mutatja. Mérete a törzs átmérőjét követi, a legvékonyabb törzsek jele kissé nagyított. A **↑** billentyű többszöri megnyomásával közvetlenül felülről nézhetsz az állományra.
+
+Kattints egy erdős csempére a panel térképén. A csempe részletrajzán a zöld körök a koronasugarat, a középen lévő okker korongok a törzsek keresztmetszetét mutatják. A világos keret a csempe határa. A **Részlet kezelési terve** panelen válassz üzemmódot és körlapkivételt, majd mentsd a tervet. A gyérítés előnézete pillanatfelvétel a kiválasztott csempéről, a kivételre jelölt fákat arany gyűrű mutatja. Az utána kiadott kijelölés az egész részlet aktuális állományára vonatkozik. A kezelési terv mentése önmagában megőrzi a fákat. A kijelölés a meglévő processzornak készít munkaterületet.
 
 A vágásos gyérítés a vékonyabb vágható fákkal kezd. Az örökerdő szálankénti kivételénél a projekt alapértéke 14 cm feletti törzsátmérő, a csempénkénti felső korlát a körlapösszeg 25%-a. A két szabály a szabályműhelyben a kitermelés kijelölésénél szerkeszthető. Az editor **Erdőrészletek kezelése** nézetében a mentett terv külön rögzíthető a pályaprojektben. Korábbi terv nélküli részlet vágásos üzemmódban indul.
 

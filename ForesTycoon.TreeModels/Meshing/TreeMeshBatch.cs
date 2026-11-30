@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace ForesTycoon.TreeModels;
@@ -22,31 +23,40 @@ internal static class TreeMeshBatch
             for (int i = 0; i < requests.Count; i++) meshes[i] = Build(requests[i]);
             yield break;
         }
-        object species = ForestSpeciesBook.CaptureContext();
-        var cancellation = new System.Threading.CancellationTokenSource();
-        var options = new ParallelOptions {
-            MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount - 2, 1, 4),
-            CancellationToken = cancellation.Token
-        };
-        var worker = Task.Run(() => Parallel.For(0, requests.Count, options, i =>
-            meshes[i] = ForestSpeciesBook.WithContext(species, () => Build(requests[i]))), cancellation.Token);
+        using var cancellation = new CancellationTokenSource();
+        var worker = StartWorker(requests, meshes, cancellation.Token);
         try {
             while (SimulationWork.TaskPending(worker)) yield return false;
             worker.GetAwaiter().GetResult();
         }
         finally {
-            if (worker.IsCompleted) cancellation.Dispose();
-            else {
+            if (!worker.IsCompletedSuccessfully) {
                 cancellation.Cancel();
-                _ = worker.ContinueWith(completed => {
-                    _ = completed.Exception;
-                    cancellation.Dispose();
-                }, System.Threading.CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+                _ = worker.ContinueWith(static completed => { _ = completed.Exception; }, CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
             }
         }
-
-        static DendroTreeGenerator.Mesh Build(T input) => input.Spec.Dead
-            ? DendroTreeGenerator.Generate(input.Spec, input.Lod)
-            : DendroTreeGenerator.GenerateSeasonal(input.Spec, input.Lod);
     }
+
+    internal static Task StartWorker<T>(IReadOnlyList<T> requests, DendroTreeGenerator.Mesh[] meshes, CancellationToken cancellation)
+        where T : struct, ITreeMeshRequest
+    {
+        object species = ForestSpeciesBook.CaptureContext();
+        var options = new ParallelOptions {
+            MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount - 2, 1, 4)
+        };
+        return Task.Run(() => Parallel.For(0, requests.Count, options, (i, loop) => {
+            // Disposing an obsolete batch is a normal stop between trees.
+            if (cancellation.IsCancellationRequested) {
+                loop.Stop();
+                return;
+            }
+            using var context = ForestSpeciesBook.EnterContext(species);
+            meshes[i] = Build(requests[i]);
+        }));
+    }
+
+    private static DendroTreeGenerator.Mesh Build<T>(T input) where T : struct, ITreeMeshRequest => input.Spec.Dead
+        ? DendroTreeGenerator.Generate(input.Spec, input.Lod)
+        : DendroTreeGenerator.GenerateSeasonal(input.Spec, input.Lod);
 }

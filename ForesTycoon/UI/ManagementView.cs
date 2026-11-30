@@ -79,7 +79,8 @@ namespace ForesTycoon
                 ImGui.Combo("Réteg", ref layer, string.Join('\0', names) + '\0');
             }
             if (lens == Lens.Todo) DrawTodoSummary();
-            ImGui.Checkbox("Vetítés a terepre", ref Project);
+            ImGui.Checkbox(lens == Lens.Stand ? "Koronavetület a terepen" : "Vetítés a terepre", ref Project);
+            if (lens == Lens.Stand && ImGui.IsItemHovered()) ImGui.SetTooltip("Felülnézethez nyomd meg többször a ↑ billentyűt.");
             if (Project) { ImGui.SameLine(); ImGui.Checkbox("Fák elrejtése", ref ModelTrees); }
 
             const float MapSize = 380;
@@ -141,7 +142,7 @@ namespace ForesTycoon
                 if (forestLens && !s.IsForest && s.Issue == ManagementIssue.None) continue;
                 var colour = lens == Lens.Todo
                     ? (s.Issue == ManagementIssue.None ? new NVec4(.85f, .90f, .80f, .45f) : IssueColor(s.Issue) with { W = 0.55f + 0.12f * s.Severity })
-                    : Colour(world, id) with { W = 0.82f };
+                    : Colour(world, id) with { W = lens == Lens.Stand ? .28f : .82f };
                 overlay[id] = ImGui.ColorConvertFloat4ToU32(colour);
             }
             overlayKey = key;

@@ -311,6 +311,25 @@ namespace ForesTycoon
             Capture(2, ForestCoveragePart.Crown, .85f);
             Require(WidthAt(.5f) == 0, "The resident broadleaf model retained summer foliage in winter.");
 
+            // Viewed from above, the staggered shoulder fills the flats between the lower spokes.
+            RenderDevice.SetCamera(Matrix4.CreateOrthographicOffCenter(-1.3f, 1.3f, -1.3f, 1.3f, -8, 8));
+            Capture(2, ForestCoveragePart.Crown, .30f);
+            int shortest = size, longest = 0;
+            for (int i = 0; i < 36; i++) {
+                float angle = i * MathF.Tau / 36;
+                int radius = 0;
+                for (int r = 1; r < size / 2; r++) {
+                    int x = (int)(size / 2 + r * MathF.Cos(angle));
+                    int y = (int)(size / 2 + r * MathF.Sin(angle));
+                    if (pixels[(y * size + x) * 4 + 1] <= 20) break;
+                    radius = r;
+                }
+                shortest = Math.Min(shortest, radius);
+                longest = Math.Max(longest, radius);
+            }
+            Require(shortest > 0 && longest < shortest * 1.18f,
+                "The distant broadleaf outline has long flats between radial spokes.");
+
             void Capture(int first, ForestCoveragePart part, float year = 0)
             {
                 RenderDevice.Clear(new(0, 0, 0, 1));

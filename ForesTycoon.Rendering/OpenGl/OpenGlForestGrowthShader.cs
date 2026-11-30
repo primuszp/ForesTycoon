@@ -114,6 +114,9 @@ vec2 coverageRadial(){
     int spoke = gl_VertexID - 1;
     float angle = (forest_coverage == 3 ? float(spoke % 4) * 1.5707963268 : float(spoke % 6) * 1.0471975512) +
         6.2831853072 * fract(dot(coverage_root_radius.xy, vec2(0.067, 0.031)));
+    // Stagger only the broadleaf shoulder. Its spokes then bisect the lower edges,
+    // matching the diagonals of the shared 24-triangle shell.
+    if (forest_coverage == 1 && coverage_form.w < 0.0 && gl_VertexID >= 7) angle += 0.5235987756;
     return vec2(cos(angle), sin(angle));
 }
 vec3 coveragePoint(){
@@ -136,12 +139,11 @@ vec3 coveragePoint(){
     float profile = coverage_form.w;
     float cone = max(0.0, profile);
     float broadleaf = max(0.0, -profile);
-    // Alternate the leaf masses on the original six spokes. With no lobes
-    // the same expressions describe the existing conifer shadow and pine shell.
+    // Distribute broadleaf relief across both belts while keeping the pole caps rounded.
     float lobe = (float(gl_VertexID & 1) - 0.5) * broadleaf;
-    float ringHeight = lower ? mix(0.25, 0.13, cone) - 0.16 * lobe : 0.69 + 0.22 * lobe;
-    float ringRadius = lower ? mix(0.94, 1.11, cone) + 0.18 * lobe
-        : mix(0.96, 0.40, cone) - 0.11 * broadleaf + 0.18 * lobe;
+    float ringHeight = lower ? mix(0.25, 0.13, cone) - 0.08 * lobe : 0.69 + 0.08 * broadleaf + 0.10 * lobe;
+    float ringRadius = lower ? mix(0.94, 1.11, cone) + 0.10 * lobe
+        : mix(0.96, 0.40, cone) - 0.08 * broadleaf + 0.10 * lobe;
     ringHeight = bottom ? 0.0 : (top ? 1.0 : ringHeight);
     float z = height * (1.0 - coverage_form.y * (1.0 - ringHeight));
     return coverage_root_radius.xyz + vec3(coverageRadial() * (reach * ringRadius), z);

@@ -893,6 +893,7 @@ namespace ForesTycoon
                     if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = SurfaceKind.ForestFloor;
                     using (RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false).PolygonOffset(-1, -1))
                         DrawForestPass(2);
+                    if (graphics.ProjectCrownContours) DrawCrownProjection(forest, context, !graphics.HideTrees);
                 }
             } finally {
                 RenderDevice.LodRange = previousCoverage;
@@ -1044,7 +1045,7 @@ namespace ForesTycoon
         private int[] rangeStarts = Array.Empty<int>(), rangeLengths = Array.Empty<int>();
         internal bool CullForestRanges { get; set; } = true;
 
-        private void DrawForestPart(IndividualForestChunk geometry, int part, bool shadow)
+        private void DrawForestPart(IndividualForestChunk geometry, int part, bool shadow, bool groundProjection = false)
         {
             // A displayed fallback LOD may differ from the LOD currently being rebuilt.
             // Apply road clearing to whichever cached level is actually drawn.
@@ -1062,7 +1063,7 @@ namespace ForesTycoon
                 });
             var bounds = visibleRegion.View;
             var view = new IsometricView(bounds.Tilt, bounds.Yaw);
-            bool cull = CullForestRanges && geometry.Coverage == null && RenderDevice.Visuals?.ShadowPass != true;
+            bool cull = !groundProjection && CullForestRanges && geometry.Coverage == null && RenderDevice.Visuals?.ShadowPass != true;
             float deviation = geometry.ScaleDeviation + geometry.MaxRate * Math.Max(0, geometry.Wood.ForestElapsedYears);
             bool Outside(ForestTileRange range)
             {

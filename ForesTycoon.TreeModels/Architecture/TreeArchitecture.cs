@@ -57,14 +57,14 @@ namespace ForesTycoon.TreeModels
         }
 
         /// <summary>Skeleton of an arbitrary Arbaro parameter file (reference and tooling use; not cached).</summary>
-        internal static TreeSkeleton SkeletonFromXml(string xml, int variant, double baseSize = -1)
+        internal static TreeSkeleton SkeletonFromXml(string xml, int variant, double baseSize = -1, int maxLimbs = 70, int maxTwigs = 200)
         {
             var p = new TreeParams();
             using (var stream = new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml))) p.ReadFromXml(stream);
             if (baseSize >= 0) p.SetParam("BaseSize", baseSize.ToString(CultureInfo.InvariantCulture));
             var tree = new TreeImpl(variant, p);
             tree.Make();
-            return TreeSkeleton.From(tree, variant, MaxLeafSamples);
+            return TreeSkeleton.From(tree, variant, MaxLeafSamples, maxLimbs, maxTwigs);
         }
 
         /// <summary>Crown fraction of the height for the species at the light of the band.</summary>

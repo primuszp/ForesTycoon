@@ -1,6 +1,6 @@
 {
   "schema": "forest-rule-project",
-  "version": 19,
+  "version": 21,
   "name": "ForesTycoon szab\u00E1lyrendszer",
   "presentation": {
     "actorAnimations": {
@@ -33019,6 +33019,739 @@
             "c": "",
             "x": 30,
             "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.patchDensity",
+        "name": "Lágyszárúfoltok sűrűsége",
+        "hook": "herb.patchDensity",
+        "kind": "gameplay",
+        "output": "density",
+        "nodes": [
+          {
+            "id": "density",
+            "name": "Folt valószínűsége egy alkalmas csempén",
+            "operation": "Constant",
+            "value": 0.115,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.daisy.growth",
+        "name": "Réti margitvirág – Növekedés",
+        "hook": "herb.daisy.growth",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Növekedés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,2; 4; 0,55; 5; 0,9; 6; 1; 8; 1; 9; 0,8; 10; 0,45; 11; 0,18; 12; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.daisy.bloom",
+        "name": "Réti margitvirág – Virágnyílás",
+        "hook": "herb.daisy.bloom",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Virágnyílás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 4; 0; 5; 0,65; 6; 1; 8; 1; 9; 0,65; 10; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.daisy.petals",
+        "name": "Réti margitvirág – Sziromszám",
+        "hook": "herb.daisy.petals",
+        "kind": "gameplay",
+        "output": "count",
+        "nodes": [
+          {
+            "id": "count",
+            "name": "Szirmok száma virágfejenként",
+            "operation": "Constant",
+            "value": 9,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.buttercup.growth",
+        "name": "Réti boglárka – Növekedés",
+        "hook": "herb.buttercup.growth",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Növekedés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,32; 4; 0,8; 5; 1; 8; 1; 10; 0,55; 11; 0,2; 12; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.buttercup.bloom",
+        "name": "Réti boglárka – Virágnyílás",
+        "hook": "herb.buttercup.bloom",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Virágnyílás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 3; 0; 4; 0,6; 5; 1; 7; 1; 8; 0,85; 9; 0,5; 10; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.buttercup.petals",
+        "name": "Réti boglárka – Sziromszám",
+        "hook": "herb.buttercup.petals",
+        "kind": "gameplay",
+        "output": "count",
+        "nodes": [
+          {
+            "id": "count",
+            "name": "Szirmok száma virágfejenként",
+            "operation": "Constant",
+            "value": 5,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.sweetViolet.growth",
+        "name": "Illatos ibolya – Növekedés",
+        "hook": "herb.sweetViolet.growth",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Növekedés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,75; 4; 1; 6; 0,9; 9; 0,7; 11; 0,25; 12; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.sweetViolet.bloom",
+        "name": "Illatos ibolya – Virágnyílás",
+        "hook": "herb.sweetViolet.bloom",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Virágnyílás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,8; 4; 1; 5; 0,5; 6; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.sweetViolet.petals",
+        "name": "Illatos ibolya – Sziromszám",
+        "hook": "herb.sweetViolet.petals",
+        "kind": "gameplay",
+        "output": "count",
+        "nodes": [
+          {
+            "id": "count",
+            "name": "Szirmok száma virágfejenként",
+            "operation": "Constant",
+            "value": 5,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.poppy.growth",
+        "name": "Pipacs – Növekedés",
+        "hook": "herb.poppy.growth",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Növekedés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,15; 4; 0,55; 5; 0,9; 6; 1; 7; 0,9; 8; 0,45; 9; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.poppy.bloom",
+        "name": "Pipacs – Virágnyílás",
+        "hook": "herb.poppy.bloom",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Virágnyílás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 4; 0; 5; 0,7; 6; 1; 7; 0,7; 8; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.poppy.petals",
+        "name": "Pipacs – Sziromszám",
+        "hook": "herb.poppy.petals",
+        "kind": "gameplay",
+        "output": "count",
+        "nodes": [
+          {
+            "id": "count",
+            "name": "Szirmok száma virágfejenként",
+            "operation": "Constant",
+            "value": 4,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.cowslip.growth",
+        "name": "Tavaszi kankalin – Növekedés",
+        "hook": "herb.cowslip.growth",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Növekedés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,7; 4; 1; 6; 0,85; 9; 0,65; 11; 0,2; 12; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.cowslip.bloom",
+        "name": "Tavaszi kankalin – Virágnyílás",
+        "hook": "herb.cowslip.bloom",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Virágnyílás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,55; 4; 1; 5; 0,8; 6; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.cowslip.petals",
+        "name": "Tavaszi kankalin – Sziromszám",
+        "hook": "herb.cowslip.petals",
+        "kind": "gameplay",
+        "output": "count",
+        "nodes": [
+          {
+            "id": "count",
+            "name": "Szirmok száma virágfejenként",
+            "operation": "Constant",
+            "value": 5,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.autumnCrocus.growth",
+        "name": "Őszi kikerics – Növekedés",
+        "hook": "herb.autumnCrocus.growth",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Növekedés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,45; 4; 1; 5; 1; 6; 0,45; 7; 0; 8; 0,65; 9; 1; 10; 0,75; 11; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.autumnCrocus.bloom",
+        "name": "Őszi kikerics – Virágnyílás",
+        "hook": "herb.autumnCrocus.bloom",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Virágnyílás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 7; 0; 8; 0,55; 9; 1; 10; 0,65; 11; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.autumnCrocus.petals",
+        "name": "Őszi kikerics – Sziromszám",
+        "hook": "herb.autumnCrocus.petals",
+        "kind": "gameplay",
+        "output": "count",
+        "nodes": [
+          {
+            "id": "count",
+            "name": "Szirmok száma virágfejenként",
+            "operation": "Constant",
+            "value": 6,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.aster.growth",
+        "name": "Csillagőszirózsa – Növekedés",
+        "hook": "herb.aster.growth",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Növekedés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,15; 5; 0,55; 7; 0,9; 8; 1; 9; 1; 10; 0,85; 11; 0,28; 12; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.aster.bloom",
+        "name": "Csillagőszirózsa – Virágnyílás",
+        "hook": "herb.aster.bloom",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Virágnyílás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 7; 0; 8; 0,62; 9; 1; 10; 0,7; 11; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.aster.petals",
+        "name": "Csillagőszirózsa – Sziromszám",
+        "hook": "herb.aster.petals",
+        "kind": "gameplay",
+        "output": "count",
+        "nodes": [
+          {
+            "id": "count",
+            "name": "Szirmok száma virágfejenként",
+            "operation": "Constant",
+            "value": 11,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.yarrow.growth",
+        "name": "Közönséges cickafark – Növekedés",
+        "hook": "herb.yarrow.growth",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Növekedés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,25; 5; 0,75; 6; 1; 9; 0,9; 11; 0,25; 12; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.yarrow.bloom",
+        "name": "Közönséges cickafark – Virágnyílás",
+        "hook": "herb.yarrow.bloom",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Virágnyílás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 5; 0; 6; 0,8; 7; 1; 8; 1; 9; 0,65; 10; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.yarrow.petals",
+        "name": "Közönséges cickafark – Sziromszám",
+        "hook": "herb.yarrow.petals",
+        "kind": "gameplay",
+        "output": "value",
+        "nodes": [
+          {
+            "id": "value",
+            "name": "Sziromszám",
+            "operation": "Constant",
+            "value": 5,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.timothy.density",
+        "name": "Réti komócsin – Foltsűrűség",
+        "hook": "herb.timothy.density",
+        "kind": "gameplay",
+        "output": "value",
+        "nodes": [
+          {
+            "id": "value",
+            "name": "Foltsűrűség",
+            "operation": "Constant",
+            "value": 0.26,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.timothy.growth",
+        "name": "Réti komócsin – Növekedés",
+        "hook": "herb.timothy.growth",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Növekedés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,22; 4; 0,55; 6; 1; 8; 1; 10; 0,6; 11; 0,28; 12; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.timothy.spike",
+        "name": "Réti komócsin – Buga fejlettsége",
+        "hook": "herb.timothy.spike",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Buga fejlettsége az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 5; 0; 6; 0,54; 7; 0,83; 8; 1; 9; 0,95; 10; 0,65; 11; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.shrub.hawthorn.density",
+        "name": "Egybibés galagonya – Foltsűrűség",
+        "hook": "shrub.hawthorn.density",
+        "kind": "gameplay",
+        "output": "value",
+        "nodes": [
+          {
+            "id": "value",
+            "name": "Foltsűrűség",
+            "operation": "Constant",
+            "value": 0.021,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.shrub.hawthorn.foliage",
+        "name": "Egybibés galagonya – Lombosodás",
+        "hook": "shrub.hawthorn.foliage",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Lombosodás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 3; 0; 4; 0,65; 5; 1; 9; 1; 10; 0,65; 11; 0,12; 12; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.shrub.hawthorn.bloom",
+        "name": "Egybibés galagonya – Virágnyílás",
+        "hook": "shrub.hawthorn.bloom",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Virágnyílás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 4; 0; 5; 1; 6; 0,32; 7; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.shrub.hawthorn.fruit",
+        "name": "Egybibés galagonya – Piros termés",
+        "hook": "shrub.hawthorn.fruit",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Piros termés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 1; 0,18; 2; 0; 8; 0; 9; 0,7; 10; 1; 11; 0,65; 12; 0,35)",
+            "x": 350,
+            "y": 80
           }
         ]
       }

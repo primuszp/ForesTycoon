@@ -93,6 +93,7 @@ namespace ForesTycoon
                 terrain.UpdateVisibleTiles(context);
                 var sample = frame?.Environment ?? (environment == null ? default : EnvironmentSample.From(environment));
                 yearFraction = sample.YearFraction;
+                terrain.SetHerbSeason(forest.Gameplay, new ForestWorkCalendar(frame != null || environment != null ? yearFraction : forest.ForestYear).Month);
                 if (WeatherSampleOverride is { } forced) weather.Update(forced with { Time = context.SimulationTimeSeconds }, graphics, context.SimulationTimeSeconds);
                 else if (environment != null && graphics.AutomaticWeather) weather.Update(sample, graphics, context.SimulationTimeSeconds);
                 else weather.Update(context.SimulationTimeSeconds, graphics);
@@ -117,7 +118,7 @@ namespace ForesTycoon
                     graphics.SunAzimuth = light.Azimuth; graphics.SunElevation = light.Elevation;
                 }
                 else Daylight.Current = Daylight.Neutral with { Azimuth = graphics.SunAzimuth, Elevation = graphics.SunElevation };
-                surfaces.BeginFrame();
+                surfaces.BeginFrame(Terrain.WaterAnimationTime(context));
                 VehicleRenderer.BeginFrame(context, graphics);
             }
             finally { RenderPipeline.PassProbe?.Invoke("frame-preparation", false); }
@@ -141,6 +142,7 @@ namespace ForesTycoon
                             texelsPerWorldUnit, context.MotionInterpolationAlpha);
                         terrain.UpdateVisibleTiles(shadowContext);
                         terrain.DrawTerrainBase();
+                        terrain.DrawGroundDecor();
                         terrain.DrawTrees(forest, shadowContext, graphics);
                         content.DrawMills(terrain, logistics, graphics);
                         wildlife.Draw(terrain, forest, graphics, context);
@@ -172,6 +174,8 @@ namespace ForesTycoon
         /// <summary>Diagnostics: a uniform drought stress (0-1) on the ground; negative uses the environment.</summary>
         internal float DroughtOverride { get => surfaces?.DroughtOverride ?? -1; set { if (surfaces != null) surfaces.DroughtOverride = value; } }
 
+        private bool ShowTileGrid => !graphics.Enhanced || graphics.ShowGrid;
+
         private void RegisterPasses()
         {
             pipeline.Add(RenderLayer.TerrainBase, "terrain-base", _ => DrawSurface(SurfaceKind.Ground, terrain.DrawTerrainBase));
@@ -181,16 +185,16 @@ namespace ForesTycoon
                     clouds.Draw(weatherSurface, weather, graphics);
             });
             pipeline.Add(RenderLayer.Fish, "fish", context => content.DrawFish(terrain, graphics, context));
-            pipeline.Add(RenderLayer.WaterSurface, "water-surface", context => DrawSurface(SurfaceKind.Water, () => terrain.DrawWater(context)));
+            pipeline.Add(RenderLayer.WaterSurface, "water-surface", context => DrawSurface(SurfaceKind.Water, () => terrain.DrawWater(context, ShowTileGrid)));
             pipeline.Add(RenderLayer.WaterWalls, "water-walls", context => DrawSurface(SurfaceKind.Water, () => terrain.DrawWaterWalls(context)));
-            pipeline.Add(RenderLayer.RiverFallback, "river-fallback", context => DrawSurface(SurfaceKind.Water, () => terrain.DrawRivers(context)));
+            pipeline.Add(RenderLayer.RiverFallback, "river-fallback", context => DrawSurface(SurfaceKind.Water, () => terrain.DrawRivers(context, ShowTileGrid)));
             pipeline.Add(RenderLayer.RiverFallback, "flood-water", context => DrawSurface(SurfaceKind.Water, () => terrain.DrawFloodWater(context, FloodDepth)));
             pipeline.Add(RenderLayer.Foundations, "road-foundations", _ => DrawSurface(SurfaceKind.Road, terrain.DrawRoadFoundations));
             pipeline.Add(RenderLayer.DecalBegin, "decal-state-begin", _ => BeginDecals());
             pipeline.Add(RenderLayer.Grid, "terrain-grid", context =>
             {
                 bool winter = environment != null && (int)Math.Floor(yearFraction * 4 + 1e-9) % 4 == 3;
-                if (!graphics.Enhanced || graphics.ShowGrid)
+                if (ShowTileGrid)
                     DrawSurface(SurfaceKind.Plain, () => terrain.DrawTerrainDecals(context, winter || weather.SnowCover > .05f, graphics.InspectGrid));
             });
             pipeline.Add(RenderLayer.Roads, "roads", _ => DrawSurface(SurfaceKind.Road, terrain.DrawRoads));
@@ -212,6 +216,7 @@ namespace ForesTycoon
                 content.DrawBuildingPreview(terrain, forest, logistics, graphics.SawmillPreview);
             }));
             pipeline.Add(RenderLayer.DecalEnd, "decal-state-end", _ => EndDecals());
+            pipeline.Add(RenderLayer.Props, "ground-decor", _ => terrain.DrawGroundDecor());
             pipeline.Add(RenderLayer.Props, "props", context => {
                 var timing = graphics.HideTrees ? null : graphics.ForestTiming;
                 timing?.MarkForest(true);

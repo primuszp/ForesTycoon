@@ -109,6 +109,20 @@ public static class RuleProjectMigrations
                 project.Behaviors.Graphs.Add(RuleProject.CreateDefault().Behaviors.Graphs.Single(g => g.Hook == "field.loadedRutDelay"));
             project.Version = 19;
         }
+        if (project.Version == 19) {
+            foreach (var graph in RuleProject.CreateDefault().Behaviors.Graphs.Where(g => g.Hook.StartsWith("herb.", StringComparison.Ordinal)))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(graph);
+            project.Version = 20;
+        }
+        if (project.Version == 20) {
+            var additions = RuleProject.CreateDefault().Behaviors.Graphs.Where(g => g.Hook.StartsWith("herb.yarrow.", StringComparison.Ordinal)
+                || g.Hook.StartsWith("herb.timothy.", StringComparison.Ordinal) || g.Hook.StartsWith("shrub.hawthorn.", StringComparison.Ordinal));
+            foreach (var graph in additions)
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(graph);
+            project.Version = 21;
+        }
     }
     private static void UpgradeGeometry(RuleProject project)
     {
