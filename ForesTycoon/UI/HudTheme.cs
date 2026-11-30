@@ -28,6 +28,27 @@ namespace ForesTycoon
         internal static readonly NVec4 Bad = new(0.886f, 0.514f, 0.42f, 1f);            // #E2836B
         internal static readonly NVec4 Info = new(0.58f, 0.753f, 0.878f, 1f);           // #94C0E0
 
+        private static readonly NVec4 ButtonRest = new(0.118f, 0.149f, 0.122f, 1f), ButtonHover = new(0.161f, 0.204f, 0.165f, 1f),
+            ButtonHeld = new(0.18f, 0.24f, 0.16f, 1f), ButtonActive = new(0.204f, 0.271f, 0.176f, 1f);
+
+        /// <summary>
+        /// The eased look of every HUD button (docs/ui-ux-design.md §8): fill, moss hover rim and amber active rim glide
+        /// between states instead of snapping. Returns the eased active amount for callers that add their own accents.
+        /// </summary>
+        internal static float ButtonSkin(ImDrawListPtr dl, string id, NVec2 min, NVec2 max, float rounding,
+            bool hovered, bool active, bool held = false, float rim = 2f)
+        {
+            float h = UiMotion.Approach(id + "#hover", hovered ? 1 : 0, UiMotion.Hover);
+            float a = UiMotion.Approach(id + "#active", active ? 1 : 0, UiMotion.Panel);
+            var fill = UiMotion.Mix(UiMotion.Mix(ButtonRest, ButtonHover, h), ButtonActive, a);
+            if (held) fill = ButtonHeld;
+            dl.AddRectFilled(min, max, GameIcons.Color(fill), rounding);
+            if (a > .01f) dl.AddRect(min, max, GameIcons.Color(AmberAccent with { W = a }), rounding, ImDrawFlags.None, rim);
+            float hoverRim = h * (1 - a);
+            if (hoverRim > .01f) dl.AddRect(min, max, GameIcons.Color(new NVec4(0.47f, 0.63f, 0.34f, 0.8f * hoverRim)), rounding);
+            return a;
+        }
+
         internal static void Apply()
         {
             ImGuiStylePtr style = ImGui.GetStyle();
@@ -107,15 +128,9 @@ namespace ForesTycoon
             bool held = ImGui.IsItemActive();
             if (!enabled) ImGui.EndDisabled();
 
-            NVec4 fill = active ? new NVec4(0.204f, 0.271f, 0.176f, 1f)
-                : held ? new NVec4(0.18f, 0.24f, 0.16f, 1f)
-                : hovered ? new NVec4(0.161f, 0.204f, 0.165f, 1f)
-                : new NVec4(0.118f, 0.149f, 0.122f, 1f);
-            dl.AddRectFilled(min, max, GameIcons.Color(fill), 6f);
+            float lit = ButtonSkin(dl, id, min, max, 6f, hovered, active, held);
             // A faint top bevel gives the buttons the slightly raised, physical feel of a model kit.
-            dl.AddLine(min + new NVec2(5, 1), new NVec2(max.X - 5, min.Y + 1), GameIcons.Color(new NVec4(1, 1, 1, active ? 0.18f : 0.07f)), 1f);
-            if (active) dl.AddRect(min, max, GameIcons.Color(AmberAccent), 6f, ImDrawFlags.None, 2f);
-            else if (hovered) dl.AddRect(min, max, GameIcons.Color(new NVec4(0.47f, 0.63f, 0.34f, 0.8f)), 6f);
+            dl.AddLine(min + new NVec2(5, 1), new NVec2(max.X - 5, min.Y + 1), GameIcons.Color(new NVec4(1, 1, 1, 0.07f + 0.11f * lit)), 1f);
 
             float pad = size * 0.14f;
             uint ink = GameIcons.Color(enabled ? Parchment : Muted);
@@ -136,10 +151,7 @@ namespace ForesTycoon
             NVec2 min = ImGui.GetCursorScreenPos();
             bool clicked = ImGui.InvisibleButton("##" + label, size);
             bool hovered = ImGui.IsItemHovered();
-            NVec4 fill = active ? new NVec4(0.204f, 0.271f, 0.176f, 1f)
-                : hovered ? new NVec4(0.161f, 0.204f, 0.165f, 1f) : new NVec4(0.118f, 0.149f, 0.122f, 1f);
-            dl.AddRectFilled(min, min + size, GameIcons.Color(fill), 5f);
-            if (active) dl.AddRect(min, min + size, GameIcons.Color(AmberAccent), 5f, ImDrawFlags.None, 1.6f);
+            ButtonSkin(dl, "##" + label, min, min + size, 5f, hovered, active, rim: 1.6f);
             GameIcons.Draw(dl, icon, min + new NVec2(5, 4), iconSize, GameIcons.Color(Parchment));
             dl.AddText(min + new NVec2(iconSize + 12f, (height - text.Y) * 0.5f), GameIcons.Color(Parchment), label);
             if (hovered && tooltip != null) Tooltip(label, null, tooltip);

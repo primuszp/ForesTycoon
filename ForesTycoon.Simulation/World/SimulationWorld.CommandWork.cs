@@ -122,11 +122,17 @@ partial class SimulationWorld
                     Logistics.Mills[^1].Works = new IndustrialWorks {
                         MaterialNeeded = (int)Logistics.Gameplay.Evaluate("industry.buildMaterials"),
                         WorkRemaining = Logistics.Gameplay.Evaluate("industry.buildSeconds") };
+                    effects.Spawn(WorldEffectKind.StructurePlaced, Logistics.Mills[^1].Position, 0.9);
                     Logistics.Status = "Építési terület lefoglalva. Az üzemi panelen rendeld meg az építőanyagot.";
                     break;
                 }
             case WorldCommandKind.PlaceSawmill:
-                if (Logistics != null) foreach (int unit in Logistics.PlaceMillWork(record.A, new WorkResult<bool>(), (ForestIndustry)record.B)) yield return unit;
+                if (Logistics != null)
+                {
+                    var placedMill = new WorkResult<bool>();
+                    foreach (int unit in Logistics.PlaceMillWork(record.A, placedMill, (ForestIndustry)record.B)) yield return unit;
+                    if (placedMill.Value) effects.Spawn(WorldEffectKind.StructurePlaced, Logistics.Mills[^1].Position, 0.9);
+                }
                 break;
             case WorldCommandKind.SupplyIndustry:
                 if (Fundable()) {
@@ -152,7 +158,12 @@ partial class SimulationWorld
                     break;
                 }
             case WorldCommandKind.PlaceDepot:
-                if (Logistics != null) foreach (int unit in Logistics.PlaceDepotWork(record.A, new WorkResult<bool>())) yield return unit;
+                if (Logistics != null)
+                {
+                    var placedDepot = new WorkResult<bool>();
+                    foreach (int unit in Logistics.PlaceDepotWork(record.A, placedDepot)) yield return unit;
+                    if (placedDepot.Value) effects.Spawn(WorldEffectKind.StructurePlaced, Logistics.Depots[^1].Position, 0.9);
+                }
                 break;
             case WorldCommandKind.TrafficPassage:
                 RecordPassage(System.Text.Json.JsonSerializer.Deserialize<TrafficPassage>(record.RuleJson));
@@ -250,6 +261,8 @@ partial class SimulationWorld
                         lastForestryAction = applied.Value > 0 ? ForestryActionResult.Designated : ForestryActionResult.NoForest;
                         lastForestryArea = new(ids.Length, applied.Value, remaining.Value);
                     }
+                    SpawnAreaEffect(record.A, record.Kind == WorldCommandKind.HarvestForest ? record.A : record.B,
+                        applied.Value > 0 ? WorldEffectKind.ForestHarvested : WorldEffectKind.ForestryRejected);
                     break;
                 }
             case WorldCommandKind.SendVehicle:

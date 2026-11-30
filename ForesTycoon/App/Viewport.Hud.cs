@@ -817,6 +817,13 @@ namespace ForesTycoon
                     float marker = size * (issue == ManagementIssue.Harvestable ? 0.75f : 0.85f + 0.08f * survey[best].Severity);
                     draw.AddCircleFilled(screen, marker * 0.55f, ImGui.ColorConvertFloat4ToU32(ManagementView.IssueColor(issue) with { W = 0.9f }));
                     draw.AddCircle(screen, marker * 0.55f, 0xc0ffffff, 0, 1.5f);
+                    // Serious issues breathe a soft halo in their own colour, so attention follows severity.
+                    if (survey[best].Severity > .5f && issue != ManagementIssue.Harvestable)
+                    {
+                        float breath = UiMotion.Pulse();
+                        draw.AddCircle(screen, marker * (0.62f + 0.16f * breath),
+                            ImGui.ColorConvertFloat4ToU32(ManagementView.IssueColor(issue) with { W = 0.55f * (1 - breath) + 0.15f }), 0, 2f);
+                    }
                     GameIcons.Draw(draw, ManagementView.Icon(issue), screen - new NVec2(marker * 0.38f), marker * 0.76f, 0xffffffff);
                 }
         }

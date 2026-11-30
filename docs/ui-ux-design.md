@@ -104,3 +104,25 @@ Beépítve a játékba (`ForesTycoon/App/Viewport.Lodge.cs`), az erdészház-sz�
 - Évszakkártya évszakváltáskor: az elmúlt évszak (készletváltozás, leszállított faanyag, erdőállapot) és évszakos tanács; megállítja az időt, kikapcsolható; nagy gyorsításnál, felvételnél és füstpróbán nem jelenik meg.
 - Talpas címbetű (Georgia, ha elérhető) a birtok, a napló és az évszakkártya címeihez.
 - Gyorsbillentyű-változás: a Környezet ablak K-ra került (E most a Termel ige); a T a Szállít igét nyitja (rönkszállító indítása onnan).
+
+## 8. Mozgás, kijelölés, visszajelzés (2026-11-29)
+
+A „240 ms kiúszás, rugózás nélkül” elv egységes megvalósítása. Minden animáció egy helyről jön, és a
+szimulációtól független (szünetben is fut, nem befolyásolja a determinisztikus világot).
+
+**Mozgás (`UiMotion`)**
+- Egy közös, exponenciális simítás: 240 ms a panelekre és az aktív állapotra, 120 ms a hover-re.
+- Gombok (ige, eszköz, címkés gomb): a kitöltés, a moha hover-keret és a mézborostyán aktív keret átúszik.
+- Igedokk: az aktív ige alatt borostyán vonal nő ki; az alfunkció-sor 10 px-ről felúszik és beúszik.
+- Mérlegsáv: az egyenleg és a leszállított faanyag változása lebegő értékként (+/−) emelkedik és elhalványul
+  (jó = #94CF7C, veszteség = #E2836B), 1,6 s alatt.
+
+**Kijelölések a világban (`SelectionStyle`)** – egy paletta minden eszközre:
+- Mutatott csempe: mézborostyán (#E6B35A) halvány kitöltés, lassan lüktető (1,6 s) körvonal.
+- Érvényes előnézet (út, ültetés, épület): világos moha (#7DA45B); érvénytelen vagy bontás: agyagszín (#E2836B).
+- Lüktetés csak a körvonalon, a kitöltés nyugodt; így hosszú húzásnál sem vibrál a terep.
+
+**Visszajelzés**
+- Végrehajtott parancs: a cél csempén egyetlen kifelé táguló, halványuló körvonal (0,7 s) a művelet színével.
+- Ugyanez a jel minden igére: ültetés, kitermelés, út, épület, sarang, terepformálás.
+

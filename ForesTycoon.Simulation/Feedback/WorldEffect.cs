@@ -10,7 +10,9 @@ namespace ForesTycoon.Effects
         VehicleSpawned,
         TreePlanted,
         ForestHarvested,
-        ForestryRejected
+        ForestryRejected,
+        /// <summary>A building, depot or industrial plot was placed.</summary>
+        StructurePlaced
     }
 
     readonly struct WorldEffect

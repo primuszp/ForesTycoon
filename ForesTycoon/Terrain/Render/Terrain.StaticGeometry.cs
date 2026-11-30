@@ -155,12 +155,13 @@ namespace ForesTycoon
         {
             using var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false);
             // Recolour cached endpoints without rebuilding terrain on a season boundary.
-            var tint = winter ? new Vector4(.25f, .28f, .31f, .58f) : new Vector4(.10f, .15f, .05f, .62f);
-            if (inspect) tint.W = .14f;
+            // One grid look in every mode (docs/ui-ux-design.md §8): calm while observing (the Inspect tool), a touch
+            // stronger while an editing tool is active, so tile edges read without turning into a heavy net.
+            var tint = winter ? new Vector4(.25f, .28f, .31f, .55f) : new Vector4(.10f, .15f, .05f, .55f);
+            if (!inspect) tint.W += .12f;
             // The grid lies on the terrain it was traced from; a stronger lift than other strokes keeps it on the surface over
             // the game camera's deep depth range, while anything drawn later (roads, trees, machines) still covers it.
-            float width = inspect ? DioramaScale.InspectionGridPixels : DioramaScale.TerrainGridPixels;
-            RenderDevice.UseScreenLineShader(width, winter || inspect ? tint : default, 0.0004f);
+            RenderDevice.UseScreenLineShader(DioramaScale.TerrainGridPixels, tint, 0.0004f);
             foreach (TerrainChunk chunk in visibleChunks) staticTerrain[chunk].Grid.DrawArray(useGeometryShader: false);
         }
         internal bool CachedGridHasAllTileBoundaries()

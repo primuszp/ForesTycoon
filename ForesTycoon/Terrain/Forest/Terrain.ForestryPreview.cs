@@ -51,13 +51,9 @@ namespace ForesTycoon
             int count = ForestryPreviewCount;
             if (count == 0) return;
 
-            // Same palette as the road preview: white places, red removes.
-            Color fill = forestryPreviewRemoval
-                ? Color.FromArgb(90, 235, 70, 70)
-                : Color.FromArgb(70, 255, 255, 255);
-            Color line = forestryPreviewRemoval
-                ? Color.FromArgb(245, 248, 80, 80)
-                : Color.FromArgb(235, 255, 255, 255);
+            // The shared selection palette: moss places, clay removes; the outline breathes.
+            Color plan = SelectionStyle.Plan(true, forestryPreviewRemoval);
+            Color fill = SelectionStyle.Fill(plan, 70), line = SelectionStyle.Line(plan);
 
             using (RenderDevice.CreateStateScope().AlphaBlend())
             {

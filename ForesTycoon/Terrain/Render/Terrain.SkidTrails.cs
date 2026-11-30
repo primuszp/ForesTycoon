@@ -42,7 +42,7 @@ namespace ForesTycoon
                     bool ok = !previewRemove && map.CanCarrySkidTrail(step.TileId);
                     if (previewRemove && !map.IsSkidTrail(step.TileId)) continue;
                     if (!ok && !previewRemove && roads.Has(step.TileId)) continue; // crossing a road is fine, nothing to draw
-                    var colour = previewRemove ? Color.FromArgb(200, 235, 80, 70) : ok ? Color.FromArgb(200, 240, 200, 120) : Color.FromArgb(200, 235, 80, 70);
+                    var colour = Color.FromArgb(200, SelectionStyle.Plan(ok, previewRemove));
                     DrawRuts(tiles[step.TileId], step.Edges | map.GetSkidTrailEdges(step.TileId), colour, 0.05f);
                 }
             });

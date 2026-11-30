@@ -34,7 +34,7 @@ namespace ForesTycoon
             {
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Triangles, () =>
                 {
-                    DynamicPrimitiveBatch.Color4(Color.FromArgb(90, 255, 235, 60));
+                    DynamicPrimitiveBatch.Color4(SelectionStyle.Fill(SelectionStyle.Amber, 64));
                     if (Math.Abs(tile.W.zPos - tile.E.zPos) <= Math.Abs(tile.N.zPos - tile.S.zPos))
                     {
                         DynamicPrimitiveBatch.Vertex3(tile.W.xPos, tile.W.yPos, tile.W.zPos);
@@ -59,7 +59,7 @@ namespace ForesTycoon
                 {
                     DynamicPrimitiveBatch.Draw(PrimitiveTopology.LineLoop, () =>
                     {
-                        DynamicPrimitiveBatch.Color4(Color.FromArgb(245, 255, 240, 80));
+                        DynamicPrimitiveBatch.Color4(SelectionStyle.Line(SelectionStyle.Amber));
                         DynamicPrimitiveBatch.Vertex3(tile.W.xPos, tile.W.yPos, tile.W.zPos);
                         DynamicPrimitiveBatch.Vertex3(tile.S.xPos, tile.S.yPos, tile.S.zPos);
                         DynamicPrimitiveBatch.Vertex3(tile.E.xPos, tile.E.yPos, tile.E.zPos);
