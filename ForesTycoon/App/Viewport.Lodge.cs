@@ -139,14 +139,49 @@ namespace ForesTycoon
         }
 
         // ── Ledger and window shortcuts ──────────────────────────────────────
+        // Ledger changes float up from their chip and fade (docs/ui-ux-design.md §8). Changes that follow each other
+        // quickly (high game speed) merge into one rising value instead of a stack of labels.
+        private sealed class LedgerFloater { internal string Key; internal double Value; internal double Started; internal NVec2 Anchor; internal Func<double, string> Text; }
+        private readonly List<LedgerFloater> ledgerFloaters = new();
+        private double? lastBalance, lastDelivered;
+        private const float FloaterSeconds = 1.6f;
+
+        private void TrackLedgerChange(ref double? last, double value, double threshold, string key, NVec2 anchor, Func<double, string> text)
+        {
+            if (last is not double previous || worldLoad.Pending) { last = value; return; }
+            double change = value - previous;
+            if (Math.Abs(change) < threshold) return;
+            last = value;
+            double now = ImGui.GetTime();
+            var open = ledgerFloaters.Find(f => f.Key == key && now - f.Started < .6 && Math.Sign(f.Value) == Math.Sign(change));
+            if (open != null) { open.Value += change; open.Started = now; open.Anchor = anchor; return; }
+            ledgerFloaters.Add(new LedgerFloater { Key = key, Value = change, Started = now, Anchor = anchor, Text = text });
+        }
+
+        private void DrawLedgerFloaters()
+        {
+            double now = ImGui.GetTime();
+            ledgerFloaters.RemoveAll(f => now - f.Started > FloaterSeconds);
+            var dl = ImGui.GetForegroundDrawList();
+            foreach (var f in ledgerFloaters)
+            {
+                float t = (float)((now - f.Started) / FloaterSeconds);
+                float rise = 1 - (1 - t) * (1 - t);
+                var colour = (f.Value >= 0 ? HudTheme.Good : HudTheme.Bad) with { W = 1 - t * t };
+                dl.AddText(f.Anchor + new NVec2(34, 46 - 18 * rise), ImGui.ColorConvertFloat4ToU32(colour), f.Text(f.Value));
+            }
+        }
+
         private void DrawLedger()
         {
             var forest = world.ForestStatistics;
             BeginPanel("##ledger", new NVec2(Width - Edge, Edge), new NVec2(1, 0));
             Chip(GameIcon.Timber, "Élőfakészlet", $"{forest.TotalBiomass * 100:N0} m³");
             ImGui.SameLine(0, 22);
+            var deliveredAt = ImGui.GetCursorScreenPos();
             Chip(GameIcon.Truck, "Leszállítva", HudTheme.Timber(world.DeliveredTimber));
             ImGui.SameLine(0, 22);
+            var balanceAt = ImGui.GetCursorScreenPos();
             Chip(GameIcon.Timber, "Egyenleg", $"{world.Balance:N0} eFt");
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip($"Bevétel a malmokból: {world.Income:N3} eFt\nÉpítés és beszerzés: {world.Expenses:N0} eFt\nÜzemanyag, javítás, szerződéses fuvardíj: {world.Logistics?.RunningCosts ?? 0:N0} eFt");
@@ -167,6 +202,9 @@ namespace ForesTycoon
             ImGui.SameLine();
             WindowToggle("help", GameIcon.Help, ref showHelp, Small, "Súgó", "F1", "Irányítás, gyorsbillentyűk és az első lépések.");
             EndPanel();
+            TrackLedgerChange(ref lastBalance, world.Balance, .5, "balance", balanceAt, v => $"{v:+#,0;−#,0} eFt");
+            TrackLedgerChange(ref lastDelivered, world.DeliveredTimber, .05, "delivered", deliveredAt, v => $"{v:+0.0;−0.0} m³");
+            DrawLedgerFloaters();
 
             static void Chip(GameIcon icon, string label, string value)
             {
@@ -361,8 +399,12 @@ namespace ForesTycoon
             float dockTop = ImGui.GetWindowPos().Y;
             dockCentre = ImGui.GetWindowPos().X + ImGui.GetWindowSize().X * 0.5f;
             EndPanel();
+            if (verb != shownVerb) { shownVerb = verb; verbShownAt = ImGui.GetTime(); }
             if (verb != Verb.None) DrawVerbTools(dockTop);
         }
+
+        private Verb shownVerb;
+        private double verbShownAt;
 
         private float dockCentre;
 
@@ -374,9 +416,14 @@ namespace ForesTycoon
             bool clicked = ImGui.InvisibleButton("verb" + (int)which, size);
             bool hovered = ImGui.IsItemHovered();
             var dl = ImGui.GetWindowDrawList();
-            var fill = active ? new NVec4(0.204f, 0.271f, 0.176f, 1f) : hovered ? new NVec4(0.161f, 0.204f, 0.165f, 1f) : new NVec4(0.118f, 0.149f, 0.122f, 1f);
-            dl.AddRectFilled(p, p + size, ImGui.ColorConvertFloat4ToU32(fill), 10f);
-            if (active) dl.AddRect(p, p + size, ImGui.ColorConvertFloat4ToU32(HudTheme.AmberAccent), 10f, ImDrawFlags.None, 2f);
+            float lit = HudTheme.ButtonSkin(dl, "verb" + (int)which, p, p + size, 10f, hovered, active);
+            // The active verb grows a honey underline from its centre.
+            if (lit > .01f)
+            {
+                float half = (size.X * .5f - 14) * lit;
+                var c = p + new NVec2(size.X * .5f, size.Y - 5);
+                dl.AddLine(c - new NVec2(half, 0), c + new NVec2(half, 0), ImGui.ColorConvertFloat4ToU32(HudTheme.AmberAccent with { W = lit }), 2.5f);
+            }
             GameIcons.Draw(dl, icon, p + new NVec2(12, 12), 28, GameIcons.Color(HudTheme.Parchment));
             dl.AddText(p + new NVec2(50, 8), ImGui.ColorConvertFloat4ToU32(HudTheme.Parchment), label);
             // Narrow screens keep only the shortcut letter of the hint.
@@ -387,7 +434,10 @@ namespace ForesTycoon
         // The verb's tools and the active tool's options, in one strip just above the dock.
         private void DrawVerbTools(float dockTop)
         {
-            BeginPanel("##verb-tools", new NVec2(dockCentre, dockTop - 8), new NVec2(0.5f, 1));
+            // Glide up 10 px and fade in over 240 ms whenever another verb opens its tools.
+            float shown = UiMotion.Progress(verbShownAt, UiMotion.Panel);
+            ImGui.PushStyleVar(ImGuiStyleVar.Alpha, .15f + .85f * shown);
+            BeginPanel("##verb-tools", new NVec2(dockCentre, dockTop - 8 + 10 * (1 - shown)), new NVec2(0.5f, 1));
             const float Size = 36f;
             switch (verb)
             {
@@ -458,6 +508,7 @@ namespace ForesTycoon
                 DrawToolOptions(interaction.ActiveTool);
             }
             EndPanel();
+            ImGui.PopStyleVar();
         }
 
         // ── Estate minimap ───────────────────────────────────────────────────

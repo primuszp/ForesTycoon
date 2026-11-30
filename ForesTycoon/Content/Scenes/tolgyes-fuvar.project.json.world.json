@@ -4,9 +4,9 @@
   "schema": "forest-rule-world",
   "version": 1,
   "source": "Fut\u00F3 j\u00E1t\u00E9k",
-  "tick": 1848,
+  "tick": 1864,
   "seed": 42,
-  "publishedUtc": "2026-11-29T16:47:13.3902333Z",
+  "publishedUtc": "2026-11-29T20:32:44.2654117Z",
   "projectName": "T\u00F6lgyes-fuvar",
   "error": null,
   "objects": [
@@ -4188,12 +4188,12 @@
     {
       "kind": "wildlife",
       "id": 4,
-      "label": "Vad #4 \u00B7 csempe 118"
+      "label": "Vad #4 \u00B7 csempe 117"
     },
     {
       "kind": "wildlife",
       "id": 5,
-      "label": "Vad #5 \u00B7 csempe 226"
+      "label": "Vad #5 \u00B7 csempe 225"
     },
     {
       "kind": "wildlife",
@@ -4203,7 +4203,7 @@
     {
       "kind": "wildlife",
       "id": 7,
-      "label": "Vad #7 \u00B7 csempe 109"
+      "label": "Vad #7 \u00B7 csempe 93"
     },
     {
       "kind": "wildlife",
@@ -4213,12 +4213,12 @@
     {
       "kind": "wildlife",
       "id": 9,
-      "label": "Vad #9 \u00B7 csempe 168"
+      "label": "Vad #9 \u00B7 csempe 184"
     },
     {
       "kind": "wildlife",
       "id": 10,
-      "label": "Vad #10 \u00B7 csempe 140"
+      "label": "Vad #10 \u00B7 csempe 156"
     },
     {
       "kind": "wildlife",
@@ -4238,17 +4238,17 @@
     {
       "kind": "wildlife",
       "id": 14,
-      "label": "Vad #14 \u00B7 csempe 113"
+      "label": "Vad #14 \u00B7 csempe 129"
     },
     {
       "kind": "wildlife",
       "id": 15,
-      "label": "Vad #15 \u00B7 csempe 189"
+      "label": "Vad #15 \u00B7 csempe 173"
     },
     {
       "kind": "wildlife",
       "id": 16,
-      "label": "Vad #16 \u00B7 csempe 138"
+      "label": "Vad #16 \u00B7 csempe 154"
     },
     {
       "kind": "stack",
@@ -23955,37 +23955,37 @@
     }
   ],
   "fields": {
-    "world.deliveredTimber": 0.7024962902069092,
+    "world.deliveredTimber": 1.9591331481933594,
     "world.wildlifeNeedsRefresh": 0,
-    "world.time": 0.06833333333333333,
+    "world.time": 0.06888888888888889,
     "world.treeCount": 384,
     "world.roadCount": 12,
     "world.rain": 0,
-    "world.temperature": 4.771419290172772,
+    "world.temperature": 4.82052701502198,
     "world.snow": 0,
-    "world.water": 16566.62763648893,
-    "world.income": 38.637295734361736,
+    "world.water": 16565.991402700718,
+    "world.income": 107.7523258951182,
     "world.expenses": 0,
-    "world.runningCosts": 84.58709539901845,
-    "world.balance": -45.949799664656716,
+    "world.runningCosts": 85.09206922270168,
+    "world.balance": 22.660256672416523,
     "world.hoursPerYear": 20,
     "world.animals.count": 16,
     "world.animals.avg.id": 8.5,
     "world.animals.min.id": 1,
     "world.animals.max.id": 16,
     "world.animals.sum.id": 136,
-    "world.animals.avg.age": 246.26666666666287,
-    "world.animals.min.age": 246.26666666666293,
-    "world.animals.max.age": 246.26666666666293,
-    "world.animals.sum.age": 3940.266666666606,
-    "world.animals.avg.hunger": 1,
-    "world.animals.min.hunger": 1,
+    "world.animals.avg.age": 248.39999999999608,
+    "world.animals.min.age": 248.39999999999614,
+    "world.animals.max.age": 248.39999999999614,
+    "world.animals.sum.age": 3974.3999999999373,
+    "world.animals.avg.hunger": 0.9999124966561794,
+    "world.animals.min.hunger": 0.9985999464988708,
     "world.animals.max.hunger": 1,
-    "world.animals.sum.hunger": 16,
-    "world.animals.avg.wanderNeed": 4.935897595714778E-05,
+    "world.animals.sum.hunger": 15.99859994649887,
+    "world.animals.avg.wanderNeed": 0.0001301282027270645,
     "world.animals.min.wanderNeed": 0,
-    "world.animals.max.wanderNeed": 0.0007897436153143644,
-    "world.animals.sum.wanderNeed": 0.0007897436153143644,
+    "world.animals.max.wanderNeed": 0.002082051243633032,
+    "world.animals.sum.wanderNeed": 0.002082051243633032,
     "world.animals.avg.initialized": 1,
     "world.animals.min.initialized": 1,
     "world.animals.max.initialized": 1,
@@ -23994,10 +23994,10 @@
     "world.animals.min.seedFraction": 0.010065654763051149,
     "world.animals.max.seedFraction": 0.8271018498703381,
     "world.animals.sum.seedFraction": 6.88891660044385,
-    "world.animals.avg.heading": 4.57184047892224,
-    "world.animals.min.heading": -4.7123918533325195,
-    "world.animals.max.heading": 12.56637954711914,
-    "world.animals.sum.heading": 73.14944766275585,
+    "world.animals.avg.heading": 4.4776688460988225,
+    "world.animals.min.heading": -4.712393283843994,
+    "world.animals.max.heading": 12.566373825073242,
+    "world.animals.sum.heading": 71.64270153758116,
     "world.animals.avg.noiseTimeScale": 0.07000000000000003,
     "world.animals.min.noiseTimeScale": 0.07,
     "world.animals.max.noiseTimeScale": 0.07,
@@ -24034,10 +24034,10 @@
     "world.animals.min.distanceMoved": 0.10769230127334595,
     "world.animals.max.distanceMoved": 0.10769230127334595,
     "world.animals.sum.distanceMoved": 1.7230768203735352,
-    "world.animals.avg.arrived": 0.0625,
+    "world.animals.avg.arrived": 0,
     "world.animals.min.arrived": 0,
-    "world.animals.max.arrived": 1,
-    "world.animals.sum.arrived": 1,
+    "world.animals.max.arrived": 0,
+    "world.animals.sum.arrived": 0,
     "world.animals.avg.bodyWalkingSpeed": 0.807692289352417,
     "world.animals.min.bodyWalkingSpeed": 0.807692289352417,
     "world.animals.max.bodyWalkingSpeed": 0.807692289352417,
@@ -24046,10 +24046,10 @@
     "world.animals.min.bodyTurningRadius": 1.7230769395828247,
     "world.animals.max.bodyTurningRadius": 1.7230769395828247,
     "world.animals.sum.bodyTurningRadius": 27.569231033325195,
-    "world.animals.avg.food": 0.3499270833392074,
-    "world.animals.min.food": 0.34930000004824246,
+    "world.animals.avg.food": 0.3499416666672914,
+    "world.animals.min.food": 0.34906666667666286,
     "world.animals.max.food": 0.35,
-    "world.animals.sum.food": 5.598833333427319,
+    "world.animals.sum.food": 5.599066666676662,
     "world.animalTypes.count": 1,
     "world.animalTypes.avg.population": 16,
     "world.animalTypes.min.population": 16,
@@ -24072,26 +24072,26 @@
     "world.animalTypes.max.desiredPopulation": 16,
     "world.animalTypes.sum.desiredPopulation": 16,
     "world.machines.count": 2,
-    "world.machines.avg.cargo": 2.8274335861206055,
+    "world.machines.avg.cargo": 2.5132741928100586,
     "world.machines.min.cargo": 0,
-    "world.machines.max.cargo": 5.654867172241211,
-    "world.machines.sum.cargo": 5.654867172241211,
+    "world.machines.max.cargo": 5.026548385620117,
+    "world.machines.sum.cargo": 5.026548385620117,
     "world.machines.avg.capacity": 8.5,
     "world.machines.min.capacity": 3,
     "world.machines.max.capacity": 14,
     "world.machines.sum.capacity": 17,
-    "world.machines.avg.fill": 0.2019595354795456,
+    "world.machines.avg.fill": 0.17951957881450653,
     "world.machines.min.fill": 0,
-    "world.machines.max.fill": 0.4039190709590912,
-    "world.machines.sum.fill": 0.4039190709590912,
-    "world.machines.avg.fuel": 63.27095189314963,
+    "world.machines.max.fill": 0.35903915762901306,
+    "world.machines.sum.fill": 0.35903915762901306,
+    "world.machines.avg.fuel": 63.66360400859273,
     "world.machines.min.fuel": 52.10929594482646,
-    "world.machines.max.fuel": 74.4326078414728,
-    "world.machines.sum.fuel": 126.54190378629926,
-    "world.machines.avg.wear": 0.0515027679502964,
+    "world.machines.max.fuel": 75.217912072359,
+    "world.machines.sum.fuel": 127.32720801718546,
+    "world.machines.avg.wear": 0.05198167636990547,
     "world.machines.min.wear": 0,
-    "world.machines.max.wear": 0.1030055359005928,
-    "world.machines.sum.wear": 0.1030055359005928
+    "world.machines.max.wear": 0.10396335273981094,
+    "world.machines.sum.wear": 0.10396335273981094
   },
   "stocks": {}
 }

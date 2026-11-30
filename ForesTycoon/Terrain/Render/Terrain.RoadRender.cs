@@ -83,9 +83,10 @@ namespace ForesTycoon
             }
             else if (previewTiles.Count > 0)
             {
-                Color okFill = Color.FromArgb(70, 255, 255, 255), okLine = Color.FromArgb(235, 255, 255, 255);
-                Color foundationFill = Color.FromArgb(85, 245, 225, 140), foundationLine = Color.FromArgb(245, 245, 225, 140);
-                Color badFill = Color.FromArgb(90, 235, 70, 70), badLine = Color.FromArgb(245, 248, 80, 80);
+                // The shared selection palette: moss builds, sand needs earthwork, clay removes or cannot be built.
+                Color okFill = SelectionStyle.Fill(SelectionStyle.Moss, 70), okLine = SelectionStyle.Line(SelectionStyle.Moss);
+                Color foundationFill = SelectionStyle.Fill(SelectionStyle.Sand, 80), foundationLine = SelectionStyle.Line(SelectionStyle.Sand);
+                Color badFill = SelectionStyle.Fill(SelectionStyle.Clay, 85), badLine = SelectionStyle.Line(SelectionStyle.Clay);
 
                 using (RenderDevice.CreateStateScope().AlphaBlend())
                 {

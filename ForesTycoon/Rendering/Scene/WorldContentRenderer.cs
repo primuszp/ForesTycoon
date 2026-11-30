@@ -69,7 +69,7 @@ namespace ForesTycoon
             foreach(int id in footprint)if(forest.HasPhysicalObjects(id)||logistics?.StackAt(id)!=null)valid=false;
             using var state=RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false).StrokeWidthPoints(DioramaScale.ToolOutlinePoints);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.LineLoop,()=>{
-                DynamicPrimitiveBatch.Color4(valid?Color.FromArgb(120,245,120):Color.FromArgb(245,90,70));
+                DynamicPrimitiveBatch.Color4(SelectionStyle.Line(SelectionStyle.Plan(valid)));
                 var tile=terrain.Map.HoveredTile;float width=terrain.TileWidth*2,height=terrain.TileHeight*2;
                 DynamicPrimitiveBatch.Vertex3(tile.W.xPos,tile.W.yPos,tile.W.zPos);
                 DynamicPrimitiveBatch.Vertex3(tile.W.xPos+width,tile.W.yPos,tile.W.zPos);
