@@ -60,7 +60,8 @@ namespace ForesTycoon
             style.TabRounding = 5f;
             style.ScrollbarRounding = 6f;
             style.WindowBorderSize = 1f;
-            style.FrameBorderSize = 0f;
+            // Every frame gets the quiet rim the HUD buttons have, so plain ImGui buttons, combos and fields read as one family.
+            style.FrameBorderSize = 1f;
             style.WindowPadding = new NVec2(14, 12);
             style.FramePadding = new NVec2(8, 5);
             style.ItemSpacing = new NVec2(8, 7);
@@ -75,10 +76,12 @@ namespace ForesTycoon
             colors[(int)ImGuiCol.ChildBg] = new NVec4(0, 0, 0, 0.12f);
             colors[(int)ImGuiCol.PopupBg] = new NVec4(0.075f, 0.098f, 0.085f, 0.97f);
             colors[(int)ImGuiCol.Border] = new NVec4(0.36f, 0.50f, 0.27f, 0.35f);
+            // One button language (docs/ui-ux-design.md §8): dark rest, lighter hover, the active fill of a selected tool.
+            // Selection itself is always the amber rim of ButtonSkin; plain ImGui widgets never use a bright moss fill.
             colors[(int)ImGuiCol.BorderShadow] = new NVec4(0, 0, 0, 0);
-            colors[(int)ImGuiCol.FrameBg] = new NVec4(0.145f, 0.184f, 0.153f, 0.90f);
-            colors[(int)ImGuiCol.FrameBgHovered] = new NVec4(0.24f, 0.30f, 0.22f, 0.95f);
-            colors[(int)ImGuiCol.FrameBgActive] = new NVec4(0.29f, 0.37f, 0.25f, 1f);
+            colors[(int)ImGuiCol.FrameBg] = ButtonRest;
+            colors[(int)ImGuiCol.FrameBgHovered] = ButtonHover;
+            colors[(int)ImGuiCol.FrameBgActive] = ButtonHeld;
             colors[(int)ImGuiCol.TitleBg] = new NVec4(0.098f, 0.125f, 0.102f, 1f);
             colors[(int)ImGuiCol.TitleBgActive] = new NVec4(0.129f, 0.173f, 0.118f, 1f);
             colors[(int)ImGuiCol.TitleBgCollapsed] = new NVec4(0.10f, 0.13f, 0.10f, 0.85f);
@@ -88,23 +91,24 @@ namespace ForesTycoon
             colors[(int)ImGuiCol.ScrollbarGrabHovered] = Moss;
             colors[(int)ImGuiCol.ScrollbarGrabActive] = MossBright;
             colors[(int)ImGuiCol.CheckMark] = AmberAccent;
-            colors[(int)ImGuiCol.SliderGrab] = MossBright;
+            colors[(int)ImGuiCol.SliderGrab] = AmberAccent;
             colors[(int)ImGuiCol.SliderGrabActive] = AmberAccent;
-            colors[(int)ImGuiCol.Button] = new NVec4(0.18f, 0.235f, 0.17f, 1f);
-            colors[(int)ImGuiCol.ButtonHovered] = new NVec4(0.30f, 0.40f, 0.25f, 1f);
-            colors[(int)ImGuiCol.ButtonActive] = Moss;
-            colors[(int)ImGuiCol.Header] = new NVec4(0.22f, 0.29f, 0.19f, 1f);
-            colors[(int)ImGuiCol.HeaderHovered] = new NVec4(0.30f, 0.40f, 0.25f, 1f);
-            colors[(int)ImGuiCol.HeaderActive] = Moss;
+            colors[(int)ImGuiCol.Button] = ButtonRest;
+            colors[(int)ImGuiCol.ButtonHovered] = ButtonHover;
+            colors[(int)ImGuiCol.ButtonActive] = ButtonHeld;
+            colors[(int)ImGuiCol.Header] = ButtonActive;
+            colors[(int)ImGuiCol.HeaderHovered] = ButtonHover;
+            colors[(int)ImGuiCol.HeaderActive] = ButtonHeld;
             colors[(int)ImGuiCol.Separator] = new NVec4(0.32f, 0.38f, 0.28f, 0.6f);
             colors[(int)ImGuiCol.SeparatorHovered] = Moss;
             colors[(int)ImGuiCol.SeparatorActive] = AmberAccent;
             colors[(int)ImGuiCol.ResizeGrip] = new NVec4(0.36f, 0.50f, 0.27f, 0.25f);
             colors[(int)ImGuiCol.ResizeGripHovered] = Moss;
             colors[(int)ImGuiCol.ResizeGripActive] = AmberAccent;
-            colors[(int)ImGuiCol.Tab] = new NVec4(0.16f, 0.21f, 0.15f, 1f);
-            colors[(int)ImGuiCol.TabHovered] = new NVec4(0.30f, 0.40f, 0.25f, 1f);
-            colors[(int)ImGuiCol.TabSelected] = Moss;
+            colors[(int)ImGuiCol.Tab] = ButtonRest;
+            colors[(int)ImGuiCol.TabHovered] = ButtonHover;
+            colors[(int)ImGuiCol.TabSelected] = ButtonActive;
+            colors[(int)ImGuiCol.TabSelectedOverline] = AmberAccent;
             colors[(int)ImGuiCol.PlotHistogram] = MossBright;
             colors[(int)ImGuiCol.PlotHistogramHovered] = AmberAccent;
             colors[(int)ImGuiCol.TextSelectedBg] = new NVec4(0.36f, 0.50f, 0.27f, 0.45f);

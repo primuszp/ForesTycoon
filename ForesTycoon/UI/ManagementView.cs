@@ -28,6 +28,8 @@ namespace ForesTycoon
             new[] { "Javasolt beavatkozás" }
         };
         private static readonly string[] LensNames = { "Víz", "Talaj", "Egészség", "Állomány", "Teendők" };
+        internal bool ShowTable;
+        private static readonly GameIcon[] LensIcons = { GameIcon.Rain, GameIcon.Environment, GameIcon.Lightning, GameIcon.Forestry, GameIcon.Calendar };
         // Colour-blind safe ramps: purple–cream–green for vitality, brown–sand–blue for water.
         private static readonly NVec4[] WaterRamp = { new(.59f, .35f, .18f, 1), new(.88f, .80f, .59f, 1), new(.24f, .55f, .84f, 1), new(.10f, .27f, .63f, 1) };
         private static readonly NVec4[] VitalityRamp = { new(.55f, .16f, .62f, 1), new(.96f, .91f, .74f, 1), new(.13f, .48f, .27f, 1) };
@@ -70,10 +72,7 @@ namespace ForesTycoon
             for (int i = 0; i < LensNames.Length; i++)
             {
                 if (i > 0) ImGui.SameLine();
-                bool active = (int)lens == i;
-                if (active) ImGui.PushStyleColor(ImGuiCol.Button, HudTheme.Moss);
-                if (ImGui.Button(LensNames[i])) Select((Lens)i);
-                if (active) ImGui.PopStyleColor();
+                if (HudTheme.LabeledIconButton(LensNames[i], LensIcons[i], (int)lens == i, 30f)) Select((Lens)i);
             }
             var names = Layers[(int)lens];
             if (names.Length > 1)
@@ -86,10 +85,12 @@ namespace ForesTycoon
             ImGui.Checkbox(lens == Lens.Stand ? "Koronavetület a terepen" : "Vetítés a terepre", ref Project);
             if (lens == Lens.Stand && ImGui.IsItemHovered()) ImGui.SetTooltip("Felülnézethez nyomd meg többször a ↑ billentyűt.");
             if (Project) { ImGui.SameLine(); ImGui.Checkbox("Fák elrejtése", ref ModelTrees); }
+            // While the lens lies on the terrain, the diorama is the map: the table map folds away unless asked for.
+            if (Project) { ImGui.SameLine(); ImGui.Checkbox("Térképasztal", ref ShowTable); }
 
             const float MapSize = 380;
             ImGui.BeginGroup();
-            DrawMap(world, grid, MapSize, ref request);
+            if (ShowTable || !Project) DrawMap(world, grid, MapSize, ref request);
             DrawLegend(soils);
             ImGui.EndGroup();
             ImGui.SameLine();
@@ -376,7 +377,7 @@ namespace ForesTycoon
         {
             if ((uint)selected >= (uint)survey.Length)
             {
-                ImGui.TextDisabled("Válassz egy csempét a térképen.");
+                ImGui.TextDisabled("Kattints egy csempére a terepen.");
                 return;
             }
             var s = survey[selected];

@@ -273,7 +273,13 @@ sealed partial class Viewport
     private bool PlaceWorldLabel(int tile, string text, Color colour, out RectangleF bounds) {
         bounds = default;
         var point = world.SelectionPoint(tile,.5f,.5f);
-        if (!WorldToScreen(point,out var at) || at.X < 0 || at.Y < 0 || at.X > Width || at.Y > Height) return false;
+        return WorldToScreen(point,out var at) && PlaceScreenLabel(at, text, colour, out bounds);
+    }
+
+    /// <summary>The one terrain label style: dark plate, coloured ink, a leader line to the anchor, kept clear of the HUD.</summary>
+    private bool PlaceScreenLabel(Vec2 at, string text, Color colour, out RectangleF bounds) {
+        bounds = default;
+        if (at.X < 0 || at.Y < 0 || at.X > Width || at.Y > Height) return false;
         var dl = ImGui.GetBackgroundDrawList();
         var size = ImGui.CalcTextSize(text) + new Vec2(12,6);
         var wanted = at - new Vec2(size.X*.5f,size.Y+12);

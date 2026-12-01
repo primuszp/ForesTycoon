@@ -13,7 +13,7 @@ namespace ForesTycoon
         Vehicles, Forestry, Environment, Graphics, Developer, Help, Camera, Deer,
         Spruce, Birch, Oak, Beech,
         Sun, Cloud, Rain, Storm, Thermometer, Calendar, Timber, Lightning, Speedometer,
-        RoadRepair, Macadam, SkidTrail, SkidTrailRemove, Depot, Forwarder, TimberRemove, Canal
+        RoadRepair, Macadam, SkidTrail, SkidTrailRemove, Depot, Forwarder, TimberRemove, Canal, Thin, Tend
     }
 
     /// <summary>
@@ -44,6 +44,13 @@ namespace ForesTycoon
         internal static void Draw(ImDrawListPtr dl, GameIcon icon, NVec2 origin, float size, uint ink)
         {
             if (GameIconAtlas.Draw(dl, icon, origin, size, ink)) return;
+            if (icon is GameIcon.Thin or GameIcon.Tend)
+            {
+                // The felling and planting art with a badge, so the four forestry tools never share one picture.
+                Draw(dl, icon == GameIcon.Thin ? GameIcon.Harvest : GameIcon.Plant, origin, size, ink);
+                DrawToolBadge(dl, origin, size, ink, icon == GameIcon.Thin);
+                return;
+            }
             if (icon == GameIcon.TimberRemove)
             {
                 Draw(dl, GameIcon.Timber, origin, size, ink);
@@ -361,6 +368,24 @@ namespace ForesTycoon
             float stroke = MathF.Max(1.3f, size * 0.057f);
             dl.AddLine(center - new NVec2(arm, arm), center + new NVec2(arm, arm), dark, stroke);
             dl.AddLine(center + new NVec2(-arm, arm), center + new NVec2(arm, -arm), dark, stroke);
+        }
+
+        /// <summary>Thinning: amber badge with a gap in a row of stems. Tending: moss badge with a plus.</summary>
+        private static void DrawToolBadge(ImDrawListPtr dl, NVec2 origin, float size, uint ink, bool thinning)
+        {
+            var center = origin + new NVec2(0.79f, 0.25f) * size;
+            uint alpha = ink & 0xff000000;
+            uint fill = (Color(thinning ? HudTheme.AmberAccent : HudTheme.MossBright) & 0x00ffffff) | alpha;
+            uint dark = (Rgb(48, 61, 53) & 0x00ffffff) | alpha;
+            dl.AddCircleFilled(center, size * 0.20f, fill, 24);
+            float arm = size * 0.085f, stroke = MathF.Max(1.3f, size * 0.057f);
+            if (thinning) {
+                dl.AddLine(center + new NVec2(-arm, -arm), center + new NVec2(-arm, arm), dark, stroke);
+                dl.AddLine(center + new NVec2(arm, -arm), center + new NVec2(arm, arm), dark, stroke);
+            } else {
+                dl.AddLine(center - new NVec2(arm, 0), center + new NVec2(arm, 0), dark, stroke);
+                dl.AddLine(center - new NVec2(0, arm), center + new NVec2(0, arm), dark, stroke);
+            }
         }
 
         private static void Arrow(Canvas c, float x0, float y0, float x1, float y1, uint color)

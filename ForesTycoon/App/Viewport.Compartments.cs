@@ -126,7 +126,6 @@ sealed partial class Viewport
         if (selection.Computing) { ImGui.TextUnformatted("A részlet fáinak felmérése…"); return; }
         if (selection.Preview is not {} preview) {
             if (selection.Parcel is {} parcel) ImGui.TextUnformatted($"#{parcel.Number} · teljes részlet · {parcel.Tiles.Length} csempe");
-            else if (interaction.ActiveTool == TerrainEditTool.ThinForest) ImGui.TextWrapped("Részletre kattintva előnézetet kapsz. Húzással téglalapot jelölhetsz ki.");
             return;
         }
         ImGui.TextUnformatted($"#{preview.Parcel.Number} · {preview.Marks.Count} jelölt fa · {preview.Survey.MarkedPercent:F1}% körlapkivétel");
@@ -139,7 +138,7 @@ sealed partial class Viewport
         }
         if (ImGui.SmallButton("Bezárás##preview")) selection.ClearPreview();
         if (selection.Preview != null) {
-            ImGui.TextWrapped("Kattints egy törzsre a kivétel vagy megtartás jelöléséhez.");
+            ImGui.TextDisabled("Törzsre kattintás: átjelölés");
             CompartmentPanel.DrawEditStatus(selection);
         }
     }
@@ -205,12 +204,7 @@ sealed partial class Viewport
         }
         if (!selection.Drawing && float.IsFinite(top.Y) && !showManagement) {
             string label = selection.Preview is {} plan ? $"#{parcel.Number} · {plan.Marks.Count} jelölt fa" : $"#{parcel.Number} · {parcel.Tiles.Length} csempe";
-            var size = ImGui.CalcTextSize(label) + new Vec2(16, 8);
-            var pos = new Vec2(Math.Clamp(top.X - size.X/2, 4, Math.Max(4, Width-size.X-4)), top.Y-size.Y-6);
-            if (pos.Y > 0) {
-                draw.AddRectFilled(pos, pos+size,0xf0253025,5);
-                draw.AddText(pos+new Vec2(8,4),0xffd0e7f2,label);
-            }
+            PlaceScreenLabel(top, label, SelectionStyle.Sand, out _);
         }
     }
 }

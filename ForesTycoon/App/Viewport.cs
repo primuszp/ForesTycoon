@@ -813,15 +813,22 @@ namespace ForesTycoon
                 TryEditTerrainStem(new(MousePosition.X, MousePosition.Y), (e.Modifiers & KeyModifiers.Shift) != 0)) {
                 stemPointerDown = true; RequestFrame(); return;
             }
+            if (e.Button == MouseButton.Left) inspectDown = MousePosition;
             sceneInput.Down(interaction, e.Button, (int)Math.Round(MousePosition.X), (int)Math.Round(MousePosition.Y), Height, UiCapturesPointer);
             RequestFrame();
         }
+
+        // Where an Observe click started: a click without dragging picks the tile for the open map-table panel.
+        private OpenTK.Mathematics.Vector2 inspectDown;
 
         protected override void MouseUpScene(MouseButtonEventArgs e)
         {
             if (e.Button == MouseButton.Left && stemPointerDown) { stemPointerDown = false; RequestFrame(); return; }
             if (!SceneInputEnabled) return;
             if (e.Button == MouseButton.Left && WorldInteractionController.IsForestryTool(interaction.ActiveTool)) forestryReleaseTile = world.HoveredTileId;
+            if (e.Button == MouseButton.Left && interaction.ActiveTool == TerrainEditTool.Inspect && showManagement && !UiCapturesPointer
+                && (MousePosition - inspectDown).LengthSquared < 16 && world.HoveredTileId >= 0)
+                management.SelectTile(world.HoveredTileId);
             sceneInput.Up(interaction, e.Button, (int)Math.Round(MousePosition.X), (int)Math.Round(MousePosition.Y), nodeHovered, UiCapturesPointer);
             RequestFrame();
         }

@@ -9,7 +9,7 @@ namespace ForesTycoon
     // Explicit source regions prevent neighbouring symbols bleeding into small toolbar icons.
     internal static class GameIconAtlas
     {
-        internal const int Columns = 8, Rows = 6, IconCount = 48;
+        internal const int Columns = 8, Rows = 6, IconCount = 50;
         private static readonly Dictionary<IntPtr, IntPtr> textures = new();
         private static readonly (V2 Min, V2 Max)[] regions = BuildRegions();
 
