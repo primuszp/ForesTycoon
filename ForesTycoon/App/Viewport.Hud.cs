@@ -602,6 +602,7 @@ namespace ForesTycoon
                 ? (machine.State == ForestMachineState.Driving ? "hazafelé tart" : "a telephelyen áll")
                 : machine.State switch
                 {
+                    ForestMachineState.Driving when machine.PathBlocked => MachineWaitReason(machine),
                     ForestMachineState.Driving => machine.HomeRequested ? "hazahívva" : machine.Cargo > 0.01f ? "visz a célhoz" : processor ? "úton a fához" : "úton a saranghoz",
                     ForestMachineState.Felling => "dönt és darabol",
                     ForestMachineState.Loading => "rakodik",
@@ -736,6 +737,11 @@ namespace ForesTycoon
         {
             if (!machine.Working) return null;
             var logistics = world.Logistics;
+            if (machine.PathBlocked)
+                return machine.State == ForestMachineState.Driving ? "vár: megszakadt előtte a nyom vagy az út"
+                    : machine.Kind == ForestMachineKind.Harvester ? $"vár: nem jut vissza a #{machine.Target?.Id} sarangjához"
+                    : machine.Cargo > 0.01f ? $"vár: nincs járható út ide: {DestinationName(machine.Destination)}"
+                    : $"vár: nincs járható út a #{machine.Source.Id} sarangig";
             if (machine.Kind == ForestMachineKind.Harvester) {
                 if (machine.State != ForestMachineState.Parked) return null;
                 if (machine.Target is { FreeSpace: <= 0 } full) return $"vár: megtelt a #{full.Id} sarang";
