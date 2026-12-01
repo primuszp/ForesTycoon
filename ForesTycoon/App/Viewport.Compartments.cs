@@ -144,6 +144,11 @@ sealed partial class Viewport
         }
     }
 
+    // Projected sizes (zoom × 0.15 px) at which stem marks part from each other and gain their order number.
+    private const float StemMarksSeparate = 3f, StemNumbersShown = 7f;
+    private const int StemRingPoints = 14;
+    private const float StemRingTiles = .09f;
+
     private bool ShowCompartmentSelection => management.Selection.Drawing || management.Selection.Preview != null ||
         interaction.ActiveTool is TerrainEditTool.Compartment or TerrainEditTool.ThinForest ||
         showManagement && management.Current == ManagementView.Lens.Stand;
@@ -172,11 +177,29 @@ sealed partial class Viewport
             if (a.X >= 0 && a.X <= Width && a.Y >= 0 && a.Y < top.Y) top = a;
         }
         if (selection.Preview is {} preview) {
+            float radius = (float)zoom * .15f;
+            // Far away the stem marks would merge into one smudge: the compartment label below carries the count instead.
+            bool separate = radius >= StemMarksSeparate;
+            int order = 0;
+            Span<Vec2> ring = stackalloc Vec2[StemRingPoints];
             foreach (var stem in preview.Stems) {
+                bool marked = preview.Marks.Contains(stem.Id);
+                if (marked) order++;
+                if (!separate) continue;
                 var at = At(stem.Tile,stem.U,stem.V);
                 if (at.X < -12 || at.X > Width+12 || at.Y < -12 || at.Y > Height+12) continue;
                 projectedStems.Add((at, stem.Id));
-                CompartmentPanel.DrawTreeChoice(draw, preview, stem.Id, at, Math.Clamp((float)zoom * .15f,3.5f,9));
+                if (!marked) { CompartmentPanel.DrawTreeChoice(draw, preview, stem.Id, at, Math.Min(radius, 9)); continue; }
+                // A felling mark lies on the ground around the stem foot, so it follows the slope like the boundary does.
+                for (int i = 0; i < ring.Length; i++) {
+                    float angle = i * MathF.Tau / ring.Length;
+                    ring[i] = At(stem.Tile, stem.U + StemRingTiles * MathF.Cos(angle), stem.V + StemRingTiles * MathF.Sin(angle));
+                }
+                draw.AddPolyline(ref ring[0], ring.Length, 0xff293228, ImDrawFlags.Closed, 3.8f);
+                draw.AddPolyline(ref ring[0], ring.Length, 0xff80d2ff, ImDrawFlags.Closed, 1.8f);
+                var slash = new Vec2(.7071f, -.7071f) * Math.Min(radius, 9);
+                draw.AddLine(at - slash, at + slash, 0xff80d2ff, 1.6f);
+                if (radius >= StemNumbersShown) draw.AddText(at + new Vec2(radius + 2, -radius - 6), 0xff80d2ff, order.ToString());
             }
             if (!UiCapturesPointer && PickProjectedStem(ImGui.GetMousePos()) is {} hit) CompartmentPanel.StemHint(preview,hit);
         }
