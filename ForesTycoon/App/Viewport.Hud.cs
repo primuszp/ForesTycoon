@@ -50,7 +50,7 @@ namespace ForesTycoon
 
             TrackForestryResult();
             TrackSeason();
-            TrackMissions(); TrackWater();
+            TrackMissions(); TrackWater(); TrackIssues();
             DrawEstateCard();
             DrawLedger();
             DrawJournal();

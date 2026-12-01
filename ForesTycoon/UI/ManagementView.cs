@@ -490,7 +490,7 @@ namespace ForesTycoon
             ManagementIssue.Overstocked => "Túlsűrű", ManagementIssue.Harvestable => "Vágásérett", ManagementIssue.Regenerate => "Felújítandó", _ => ""
         };
 
-        private static string IssueText(ManagementIssue issue) => issue switch
+        internal static string IssueText(ManagementIssue issue) => issue switch
         {
             ManagementIssue.Dieback => "Sok elhalt vagy legyengült fa",
             ManagementIssue.Waterlogging => "Pangóvíz a gyökérzónában",
@@ -501,7 +501,7 @@ namespace ForesTycoon
             _ => ""
         };
 
-        private static string IssueAdvice(ManagementIssue issue) => issue switch
+        internal static string IssueAdvice(ManagementIssue issue) => issue switch
         {
             ManagementIssue.Dieback => "Egészségügyi termelés, majd a termőhelyhez illő fafaj ültetése.",
             ManagementIssue.Waterlogging => "Nedvességtűrő fafaj (nyír, kőris); később vízelvezető árok.",
