@@ -282,7 +282,7 @@ namespace ForesTycoon
             result.Value = true;
         }
         private ForestIndustry? DestinationGrade(int tile) => MillAt(tile) is { Works: not null } mill ? mill.Kind : null;
-        private float AvailableFor(FleetTruck truck) => truck?.Source?.Available(DestinationGrade(truck.Destination)) ?? 0;
+        internal float AvailableFor(FleetTruck truck) => truck?.Source?.Available(DestinationGrade(truck.Destination)) ?? 0;
 
         internal float Load(Vehicle vehicle,float requested)
         {

@@ -821,6 +821,7 @@ namespace ForesTycoon
         {
             if (e.Button == MouseButton.Left && stemPointerDown) { stemPointerDown = false; RequestFrame(); return; }
             if (!SceneInputEnabled) return;
+            if (e.Button == MouseButton.Left && WorldInteractionController.IsForestryTool(interaction.ActiveTool)) forestryReleaseTile = world.HoveredTileId;
             sceneInput.Up(interaction, e.Button, (int)Math.Round(MousePosition.X), (int)Math.Round(MousePosition.Y), nodeHovered, UiCapturesPointer);
             RequestFrame();
         }

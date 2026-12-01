@@ -50,7 +50,7 @@ namespace ForesTycoon
 
             TrackForestryResult();
             TrackSeason();
-            TrackMissions(); TrackWater(); TrackIssues();
+            TrackMissions(); TrackWater(); TrackIssues(); TrackStalls();
             DrawEstateCard();
             DrawLedger();
             DrawJournal();
@@ -64,6 +64,7 @@ namespace ForesTycoon
             DrawOrderTooltip();
             DrawStackLabels();
             DrawScopeLabel();
+            DrawConfirmations();
             DrawForestryWindow();
             DrawEnvironmentWindow();
             DrawManagementWindow();
@@ -410,7 +411,9 @@ namespace ForesTycoon
                 text = thinning.Description;
             if (!area.IsEmpty)
                 text += $"  ({area.Applied}/{area.TileCount} csempe" + (area.TimberVolume > 0f ? $", {HudTheme.Timber(area.TimberVolume)})" : ")");
-            ShowToast(text, ForestryActionSucceeded(world.LastForestryAction) ? HudTheme.Good : HudTheme.Bad);
+            bool accepted = ForestryActionSucceeded(world.LastForestryAction);
+            ShowToast(text, accepted ? HudTheme.Good : HudTheme.Bad, forestryReleaseTile);
+            if (accepted) Confirm(forestryReleaseTile);
         }
 
         // ── Hover inspector ──────────────────────────────────────────────────
@@ -555,6 +558,8 @@ namespace ForesTycoon
             hoverCheck = (-1, OrderTargetState.Pending, null);
             if (sendNeedsDestination && sendSource < 0) { sendSource = tile; ShowToast(SendHint, HudTheme.Info); return; }
             world.QueueSendVehicle(sendVehicleId, sendNeedsDestination ? sendSource : tile, sendNeedsDestination ? tile : -1, sendTruck);
+            ShowToast("Megbízás kiadva.", HudTheme.Good, tile);
+            Confirm(tile);
             sendVehicleId = -1; sendSource = -1;
             SelectTool(TerrainEditTool.Inspect);
         }
@@ -702,17 +707,77 @@ namespace ForesTycoon
             }
         }
 
-        private static (string, NVec4) VehicleStatus(Vehicle vehicle)
+        private (string, NVec4) VehicleStatus(Vehicle vehicle)
         {
             if (vehicle.RouteBlocked) return ("Útkapcsolatra vár", HudTheme.Bad);
             return vehicle.TransportState switch
             {
-                VehicleTransportState.Waiting => ("Faanyagra vár", HudTheme.AmberAccent),
+                VehicleTransportState.Waiting => (WaitReason(vehicle), HudTheme.AmberAccent),
                 VehicleTransportState.Loading => ("Rakodik", HudTheme.Info),
                 VehicleTransportState.Unloading => ("Lerakodik", HudTheme.Info),
                 VehicleTransportState.Returning => ("Üres visszaút", HudTheme.Muted),
                 _ => vehicle.CargoAmount > 0 ? ("Rakott menet", HudTheme.Good) : ("Üres menet", HudTheme.Muted)
             };
+        }
+
+        /// <summary>The known reason a loading truck stands still, in the player's words.</summary>
+        private string WaitReason(Vehicle vehicle)
+        {
+            var truck = vehicle.FleetOwner;
+            if (truck?.Source == null) return "Faanyagra vár";
+            if (world.Logistics.TruckHeld(truck)) return "Vár: a szabályprojekt most nem engedi";
+            if (world.Logistics.AvailableFor(truck) <= 0) return $"Vár: nincs elszállítható fa a #{truck.Source.Id} sarangon";
+            return "Faanyagra vár";
+        }
+
+        // ── Stalls: a truck waiting or cut off for a minute of game time gets one journal row until it moves again ──
+        // The tile under the pointer when a forestry gesture ended: where its result is confirmed.
+        private int forestryReleaseTile = -1;
+        private const double StallSeconds = 60;
+        private readonly Dictionary<int, double> stalledSince = new();
+        private double nextStallCheck;
+
+        private void TrackStalls()
+        {
+            double now = frameClock.TotalTimeSeconds;
+            if (now < nextStallCheck || world.Environment == null || world.Logistics == null) return;
+            nextStallCheck = now + 2;
+            double time = world.Environment.Time;
+            foreach (var truck in world.Logistics.Trucks)
+            {
+                var vehicle = truck.Vehicle;
+                string key = "stall:" + truck.Id;
+                bool stalled = vehicle != null && truck.Phase == TruckPhase.Working
+                    && (vehicle.RouteBlocked || vehicle.TransportState == VehicleTransportState.Waiting);
+                if (!stalled) { stalledSince.Remove(truck.Id); journal.RemoveAll(e => e.Key == key); continue; }
+                if (!stalledSince.TryGetValue(truck.Id, out double since)) stalledSince[truck.Id] = since = time;
+                if (time - since < StallSeconds) continue;
+                var (reason, colour) = VehicleStatus(vehicle);
+                AddJournal($"Rönkszállító #{truck.Id} · {reason}", colour, truck.Source?.Tile ?? -1, key);
+            }
+        }
+
+        // ── Accepted orders: a check and one widening ring on the target, gone after a moment ──
+        private const float ConfirmSeconds = 1.4f;
+        private readonly List<(int Tile, double Born)> confirmations = new();
+
+        private void Confirm(int tile) { if (tile >= 0) confirmations.Add((tile, ImGui.GetTime())); }
+
+        private void DrawConfirmations()
+        {
+            double now = ImGui.GetTime();
+            confirmations.RemoveAll(c => now - c.Born > ConfirmSeconds);
+            var dl = ImGui.GetBackgroundDrawList();
+            foreach (var (tile, born) in confirmations)
+            {
+                if (!WorldToScreen(world.SelectionPoint(tile, .5f, .5f), out var at)) continue;
+                float age = (float)((now - born) / ConfirmSeconds);
+                uint ink = ImGui.ColorConvertFloat4ToU32(HudTheme.Good with { W = 1 - age * age });
+                dl.AddCircleFilled(at, 13, ImGui.ColorConvertFloat4ToU32(new NVec4(0.08f, 0.1f, 0.08f, 0.75f * (1 - age * age))));
+                dl.AddCircle(at, 13 + 9 * UiMotion.Progress(born, .45f), ink, 0, 2f);
+                dl.AddLine(at + new NVec2(-6, 0), at + new NVec2(-2, 5), ink, 2.5f);
+                dl.AddLine(at + new NVec2(-2, 5), at + new NVec2(7, -5), ink, 2.5f);
+            }
         }
 
         private void DrawForestryWindow()
