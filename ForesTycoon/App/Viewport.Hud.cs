@@ -605,13 +605,14 @@ namespace ForesTycoon
                     ForestMachineState.Driving => machine.HomeRequested ? "hazahívva" : machine.Cargo > 0.01f ? "visz a célhoz" : processor ? "úton a fához" : "úton a saranghoz",
                     ForestMachineState.Felling => "dönt és darabol",
                     ForestMachineState.Loading => "rakodik",
-                    ForestMachineState.Unloading => "lerak a sarangra",
-                    _ => processor ? "vár (nincs elérhető sarang?)" : "vár, amíg gyűlik a fa"
+                    ForestMachineState.Unloading => MachineWaitReason(machine) ?? "lerak a sarangra",
+                    _ => MachineWaitReason(machine) ?? "vár"
                 };
             HudTheme.IconText(processor ? GameIcon.Harvest : GameIcon.Forwarder, $"{(processor ? "Processzor" : "Forwarder")} #{machine.Id}");
             ImGui.SameLine();
             if (machine.Upkeep.Broken) ImGui.TextColored(HudTheme.Bad, $"elromlott – a szerelő {machine.Upkeep.RepairLeft:F0} mp múlva végez");
-            else ImGui.TextColored(home ? HudTheme.Muted : HudTheme.Good, home && machine.Upkeep.Wear > 0.001f ? "szervizben a telephelyen" : state);
+            else ImGui.TextColored(home ? HudTheme.Muted : MachineWaitReason(machine) != null ? HudTheme.AmberAccent : HudTheme.Good,
+                home && machine.Upkeep.Wear > 0.001f ? "szervizben a telephelyen" : state);
             UpkeepLine(machine.Upkeep);
             if (machine.Cargo > 0.01f)
                 ImGui.ProgressBar(machine.CargoFill, new NVec2(-1, 12), $"{HudTheme.Timber(machine.Cargo)} / {machine.Capacity:F0} m³");
@@ -730,6 +731,25 @@ namespace ForesTycoon
             return "Faanyagra vár";
         }
 
+        /// <summary>Why a working processor or forwarder stands still, when the simulation knows it; null while it works.</summary>
+        private string MachineWaitReason(ForestMachine machine)
+        {
+            if (!machine.Working) return null;
+            var logistics = world.Logistics;
+            if (machine.Kind == ForestMachineKind.Harvester) {
+                if (machine.State != ForestMachineState.Parked) return null;
+                if (machine.Target is { FreeSpace: <= 0 } full) return $"vár: megtelt a #{full.Id} sarang";
+                return machine.HasWork ? "vár" : "vár: nincs elérhető jelölt fa";
+            }
+            var destination = logistics.StackAt(machine.Destination);
+            if (destination is { FreeSpace: <= 0 } && machine.State is ForestMachineState.Parked or ForestMachineState.Unloading)
+                return $"vár: megtelt a #{destination.Id} rakodó";
+            if (machine.State != ForestMachineState.Parked) return null;
+            if (machine.Source.Available(machine.DestinationGrade) > 0) return "vár";
+            return machine.SourceFed ? $"vár, amíg gyűlik a fa a #{machine.Source.Id} sarangon"
+                : $"vár: a #{machine.Source.Id} sarangra nem hord fát senki";
+        }
+
         // ── Stalls: a truck waiting or cut off for a minute of game time gets one journal row until it moves again ──
         // The tile under the pointer when a forestry gesture ended: where its result is confirmed.
         private int forestryReleaseTile = -1;
@@ -754,6 +774,16 @@ namespace ForesTycoon
                 if (time - since < StallSeconds) continue;
                 var (reason, colour) = VehicleStatus(vehicle);
                 AddJournal($"Rönkszállító #{truck.Id} · {reason}", colour, truck.Source?.Tile ?? -1, key);
+            }
+            foreach (var machine in world.Logistics.Machines)
+            {
+                string key = "stall:m" + machine.Id, reason = MachineWaitReason(machine);
+                if (reason == null) { stalledSince.Remove(-machine.Id - 1); journal.RemoveAll(e => e.Key == key); continue; }
+                // Machines share the table with trucks under negative ids.
+                if (!stalledSince.TryGetValue(-machine.Id - 1, out double since)) stalledSince[-machine.Id - 1] = since = time;
+                if (time - since < StallSeconds) continue;
+                string name = machine.Kind == ForestMachineKind.Harvester ? "Processzor" : "Forwarder";
+                AddJournal($"{name} #{machine.Id} · {reason}", HudTheme.AmberAccent, machine.Tile, key);
             }
         }
 
