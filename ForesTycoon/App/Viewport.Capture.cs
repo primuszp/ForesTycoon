@@ -90,7 +90,25 @@ namespace ForesTycoon
                     break;
                 }
                 case 470: Save("14-diorama-sides"); break;
-                case 471: Close(); break;
+                case 471: ResetCamera(); showVehicles = false; ChooseVerb(Verb.Produce); break;
+                case 472:
+                {
+                    // A compartment hovered with the harvest tool: the scope label a player reads before the click.
+                    UpdateHover(Width / 2, Height / 2);
+                    if (world.HoveredTileId < 0) break;
+                    var corner = world.Map.Tiles[world.HoveredTileId].W;
+                    int Node(int du, int dv) => world.Map.GetNode(corner.U + du, corner.V + dv).Id;
+                    world.QueueCompartment([Node(-2, -2), Node(3, -2), Node(3, 3), Node(-2, 3)]);
+                    world.ExecutePendingCommands();
+                    break;
+                }
+                case 473:
+                    if (world.Logistics.Compartments is [var parcel, ..] && world.TryGetTileCenter(parcel.Tiles[parcel.Tiles.Length / 2], out var centre))
+                        FocusOn(centre, System.Math.Max(zoom, 30));
+                    break;
+                case > 480 and < 500: UpdateHover(Width / 2, Height / 2); interaction.UpdateGesture(); break;
+                case 500: Save("15-forestry-scope"); break;
+                case 501: Close(); break;
             }
         }
 
