@@ -95,6 +95,7 @@ public partial class FleetTests
         Assert.Equal(detour ? 133 : 130, machine.Tile);
         Assert.Equal(5, machine.Cargo); Assert.Equal(500, machine.CargoValue);
         if (detour) Assert.Contains(117, machine.Path); else Assert.Equal(0, machine.PathPosition);
+        Assert.Equal(!detour, machine.PathBlocked);
     }
 
     private static (Scene Scene, FleetTruck Truck) LoadedShuttle(bool physics = false, bool physicalRig = false)

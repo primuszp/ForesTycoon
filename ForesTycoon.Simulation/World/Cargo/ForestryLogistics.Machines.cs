@@ -103,6 +103,8 @@ namespace ForesTycoon
         internal float CargoFill => Math.Clamp(Cargo / Capacity, 0, 1);
         /// <summary>Processor: whether designated timber is still reachable from its stack (set at each decision).</summary>
         internal bool HasWork;
+        /// <summary>The last route search or the segment ahead found no passable way; cleared once it drives on. Not saved: the next step finds it again.</summary>
+        internal bool PathBlocked;
         internal bool Working => Source != null || (Kind == ForestMachineKind.Harvester && Target != null);
     }
 
@@ -428,6 +430,7 @@ namespace ForesTycoon
                 ? machine.Kinematics.Units[0].Axle : null;
             machine.EnteredRut = null;
             machine.Path = path; machine.PathPosition = machine.PreviousPathPosition = 0;
+            machine.PathBlocked = false;
             machine.ProcessorStem = null;
             machine.Goal = goal; machine.WorkTime = 0;
             machine.State = path.Length > 1 ? ForestMachineState.Driving : goal;
@@ -448,8 +451,10 @@ namespace ForesTycoon
                         if (replacement.Value != null) { Drive(machine, replacement.Value, machine.Goal); yield break; }
                     }
                     Status = "Az útvonal megszakadt; a gép rakománnyal együtt vár az úthálózat helyreállítására.";
+                    machine.PathBlocked = true;
                     yield break;
                 }
+                machine.PathBlocked = false;
                 if (machine.Arrived || remainingSeconds <= 0 || speed <= 0) break;
                 double toBoundary = segment + 1 - machine.PathPosition;
                 int before = machine.Tile;
@@ -618,7 +623,7 @@ namespace ForesTycoon
                 int[] toStack = stackResult.Value;
                 if (toStack != null) { Drive(machine, toStack, ForestMachineState.Unloading); yield break; }
                 Status = $"{MachineName(machine)} nem jut vissza a sarangjához.";
-                machine.State = ForestMachineState.Parked;
+                machine.State = ForestMachineState.Parked; machine.PathBlocked = true;
                 yield break;
             }
             if (operation == MachineWorkflowOperation.ReturnHome) { foreach (int unit in GoHomeWork(machine)) yield return unit; }
@@ -659,7 +664,7 @@ namespace ForesTycoon
                     if (delivering && machine.Cargo > 0)
                         foreach (int unit in DescribeLoadedRoute(machine, result.Value)) yield return unit;
                 }
-                else machine.State = ForestMachineState.Parked;
+                else { machine.State = ForestMachineState.Parked; machine.PathBlocked = true; }
                 yield break;
             }
             if (operation == MachineWorkflowOperation.ReturnHome) { foreach (int unit in GoHomeWork(machine)) yield return unit; }
