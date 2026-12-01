@@ -557,6 +557,7 @@ namespace ForesTycoon
                 if (availableWidth < 1050) ImGui.Separator();
                 else HudTheme.GroupDivider(Size);
                 DrawToolOptions(interaction.ActiveTool);
+                if (WorldInteractionController.IsForestryTool(interaction.ActiveTool)) ImGui.TextColored(HudTheme.AmberAccent, ForestryScope());
             }
             ImGui.PopTextWrapPos();
             EndPanel();

@@ -43,6 +43,22 @@ public class WorldInteractionControllerTests
     }
 
     [Fact]
+    public void HoveringAForestryToolOverACompartmentLightsTheWholeCompartmentOnce()
+    {
+        var target = new RecordingWorld { HoveredTileId = 5, Compartment = [34, 35, 51] };
+        var input = new WorldInteractionController(target);
+        input.SelectTool(TerrainEditTool.HarvestForest);
+        target.Events.Clear();
+        input.UpdateGesture();
+        Assert.Empty(target.Events.Where(e => e.StartsWith("forestry-preview")));
+        target.HoveredTileId = 34; input.UpdateGesture();
+        target.HoveredTileId = 35; input.UpdateGesture();
+        Assert.Equal(new[] { "forestry-preview:34:34:True" }, target.Events.Where(e => e.StartsWith("forestry-preview")));
+        target.HoveredTileId = 5; input.UpdateGesture();
+        Assert.Equal("forestry-clear", target.Events[^1]);
+    }
+
+    [Fact]
     public void ThinningClickPreviewsTheParcelWhileDragStillIssuesAnAreaOrder()
     {
         var target = new RecordingWorld { HoveredTileId = 34 };
@@ -223,5 +239,7 @@ public class WorldInteractionControllerTests
         public void SetForestryPreview(int startTileId, int endTileId, bool removal) =>
             Events.Add($"forestry-preview:{startTileId}:{endTileId}:{removal}");
         public void ClearForestryPreview() => Events.Add("forestry-clear");
+        public int[] Compartment { get; set; } = [];
+        public int[] CompartmentTiles(int tile) => Compartment.Contains(tile) ? Compartment : null;
     }
 }
