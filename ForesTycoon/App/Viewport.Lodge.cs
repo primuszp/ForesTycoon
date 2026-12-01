@@ -24,7 +24,7 @@ namespace ForesTycoon
         private float tempoRight = 340f, minimapLeft = float.MaxValue, minimapTop = float.MaxValue;
         private const int JournalLimit = 40;
 
-        private readonly record struct JournalEntry(string Text, NVec4 Color, double Born, string When, int Tile);
+        private readonly record struct JournalEntry(string Text, NVec4 Color, double Born, string When, int Tile, string Key = null, string Hint = null);
         private readonly List<JournalEntry> journal = new();
 
         private int lastSeason = -1;
@@ -266,6 +266,35 @@ namespace ForesTycoon
             waterSeen = (map, map.FloodsStarted, map.PondsFormed);
         }
 
+        // ── Attention: one journal row per survey problem, updated in place and dropped once the survey clears it ──
+        private static readonly ManagementIssue[] AttentionIssues =
+            { ManagementIssue.Dieback, ManagementIssue.Waterlogging, ManagementIssue.Drought, ManagementIssue.Overstocked };
+        private double nextIssueCheck;
+
+        private void TrackIssues()
+        {
+            double now = frameClock.TotalTimeSeconds;
+            if (now < nextIssueCheck) return;
+            nextIssueCheck = now + 2;
+            management.EnsureSurvey(world);
+            var survey = management.Survey;
+            if (survey == null) return;
+            foreach (var issue in AttentionIssues)
+            {
+                int count = 0, worst = -1;
+                for (int tile = 0; tile < survey.Length; tile++)
+                {
+                    if (survey[tile].Issue != issue) continue;
+                    count++;
+                    if (worst < 0 || survey[tile].Severity > survey[worst].Severity) worst = tile;
+                }
+                string key = "issue:" + issue;
+                if (count == 0) journal.RemoveAll(e => e.Key == key);
+                else AddJournal($"{ManagementView.IssueText(issue)} · {count} csempe", HudTheme.AmberAccent, worst, key,
+                    ManagementView.IssueAdvice(issue));
+            }
+        }
+
         private void TrackMissions()
         {
             foreach (var m in world.MissionStatus()) {
@@ -294,9 +323,15 @@ namespace ForesTycoon
 
         // ── Forest journal ───────────────────────────────────────────────────
         /// <param name="tile">Where it happened; the entry then takes the camera there when clicked (−1: nowhere).</param>
-        private void AddJournal(string text, NVec4 colour, int tile = -1)
+        /// <param name="key">A standing notice: a later entry with the same key rewrites it in place instead of adding a row.</param>
+        private void AddJournal(string text, NVec4 colour, int tile = -1, string key = null, string hint = null)
         {
-            journal.Insert(0, new(text, colour, frameClock.TotalTimeSeconds, world.Environment != null ? CalendarText() : "", tile));
+            int existing = key == null ? -1 : journal.FindIndex(e => e.Key == key);
+            if (existing >= 0) {
+                journal[existing] = journal[existing] with { Text = text, Tile = tile, Hint = hint };
+                return;
+            }
+            journal.Insert(0, new(text, colour, frameClock.TotalTimeSeconds, world.Environment != null ? CalendarText() : "", tile, key, hint));
             if (journal.Count > JournalLimit) journal.RemoveAt(journal.Count - 1);
         }
 
@@ -341,7 +376,7 @@ namespace ForesTycoon
                 if (entry.Tile >= 0 && ImGui.IsItemHovered())
                 {
                     ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                    ImGui.SetTooltip("A kamera a helyszínre repül.");
+                    ImGui.SetTooltip((entry.Hint == null ? "" : entry.Hint + "\n") + "Kattintás: a kamera a helyszínre repül.");
                     if (ImGui.IsMouseClicked(ImGuiMouseButton.Left) && world.TryGetTileCenter(entry.Tile, out var centre))
                         FocusOn(centre, Math.Max(zoom, 30));
                 }
