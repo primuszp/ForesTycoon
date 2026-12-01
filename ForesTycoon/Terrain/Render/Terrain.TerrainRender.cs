@@ -8,8 +8,17 @@ namespace ForesTycoon
     {
         internal void DrawTerrainBase()
         {
-            DrawCachedTerrain();
-            DrawFoundationTerrainSurfaces();
+            if (CurvedEstate) {
+                DrawCachedTerrain(draw: false, decorOnly: true);
+                TrimStaticCache();
+                RenderDevice.Visuals.Kind = SurfaceKind.CurvedGround;
+                DrawReliefLand();
+                RenderDevice.Visuals.Kind = SurfaceKind.Ground;
+            }
+            else {
+                DrawCachedTerrain();
+                DrawFoundationTerrainSurfaces();
+            }
         }
 
         private void DrawTerrainTileQuad(Tile tile)
@@ -147,6 +156,10 @@ namespace ForesTycoon
                 Node a = node(j), b = node(j + 1);
                 position[i] = new Vector3(a.xPos + (b.xPos - a.xPos) * f, a.yPos + (b.yPos - a.yPos) * f, 0);
                 top[i] = height[j] + (height[j + 1] - height[j]) * f;
+                if (CurvedEstate) {
+                    var edge = tile(j);
+                    top[i] = TerrainStudyMesh.HeightAt(ContactPatch(edge), position[i].X, position[i].Y);
+                }
                 float surface = CatmullRom(smooth, j, f);
                 // Blend the two tiles whose centres surround this point; profiles of different length use the nearer one.
                 float c = s - .5f; int left = Math.Clamp((int)MathF.Floor(c), 0, tiles - 1), right = Math.Clamp(left + 1, 0, tiles - 1);

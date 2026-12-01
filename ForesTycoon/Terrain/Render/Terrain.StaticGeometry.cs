@@ -40,7 +40,7 @@ namespace ForesTycoon
         }
 
         internal void WarmStaticGeometry() => DrawCachedTerrain(chunkIndex.Chunks, false);
-        private void DrawCachedTerrain(IReadOnlyList<TerrainChunk> chunks = null, bool draw = true)
+        private void DrawCachedTerrain(IReadOnlyList<TerrainChunk> chunks = null, bool draw = true, bool decorOnly = false)
         {
             if (groundDecor && herbRules == null) SetHerbSeason(Rules.GameplayProgram.Default, 3);
             StaticTerrainRebuilds = 0;
@@ -51,7 +51,7 @@ namespace ForesTycoon
                     geometry = new StaticTerrainGeometry();
                     staticTerrain.Add(chunk, geometry);
                 }
-                if (geometry.Version != chunk.SurfaceVersion)
+                if (!decorOnly && geometry.Version != chunk.SurfaceVersion)
                 {
                     staticTerrainScratch.Clear();
                     staticTerrainScratch.AddRange(DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () => {
@@ -87,7 +87,7 @@ namespace ForesTycoon
                     geometry.DecorVersion = ulong.MaxValue;
                     geometry.Grid.SetData(DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Lines, () => {
                         foreach (int id in chunk.TileIds)
-                            if (!roads.Has(id) && !ShouldDrawStandingWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) DrawTileGrid(tiles[id], GridLineColor);
+                            if (!roads.Has(id) && !HasDynamicWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) DrawTileGrid(tiles[id], GridLineColor);
                     }));
                     geometry.Version = chunk.SurfaceVersion;
                     StaticTerrainRebuilds++;
@@ -184,7 +184,8 @@ namespace ForesTycoon
             // The grid lies on the terrain it was traced from; a stronger lift than other strokes keeps it on the surface over
             // the game camera's deep depth range, while anything drawn later (roads, trees, machines) still covers it.
             RenderDevice.UseScreenLineShader(DioramaScale.TileGridPixels, tint, 0.0004f);
-            foreach (TerrainChunk chunk in visibleChunks) staticTerrain[chunk].Grid.DrawArray(useGeometryShader: false);
+            foreach (TerrainChunk chunk in visibleChunks)
+                (CurvedEstate ? reliefChunks[chunk].Grid : staticTerrain[chunk].Grid).DrawArray(useGeometryShader: false);
         }
         internal bool CachedGridHasAllTileBoundaries()
         {
@@ -192,7 +193,7 @@ namespace ForesTycoon
             {
                 int expected = 0;
                 foreach (int id in pair.Key.TileIds)
-                    if (!roads.Has(id) && !ShouldDrawStandingWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) expected += 8;
+                    if (!roads.Has(id) && !HasDynamicWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) expected += 8;
                 if (pair.Value.Grid.CpuVertices.Length != expected) return false;
             }
             return true;

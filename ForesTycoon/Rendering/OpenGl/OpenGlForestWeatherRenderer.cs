@@ -73,7 +73,7 @@ namespace ForesTycoon.OpenGl
                         Vector4 life=sample.Life; life.X*=density;
                         if (life.X * settings.FogDensity * .38f < .003f) continue;
                         Vector4 position=sample.Position;
-                        if(!terrain.Map.TryGetSurfaceZ(position.X,position.Y,out float ground)) continue;
+                        if(!terrain.TryGetVisualGround(position.X,position.Y,out float ground)) continue;
                         position.Z=Math.Max(ground,source.Water>0?source.Position.Z-1.4f:ground)+2.2f+layer*0.8f;
                         float halfHeight = 3.2f + life.Y;
                         if (RenderDevice.Visibility.SphereVisible(position.Xyz, MathF.Sqrt(position.W * position.W + halfHeight * halfHeight)))

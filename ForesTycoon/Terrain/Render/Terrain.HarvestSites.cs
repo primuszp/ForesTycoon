@@ -31,7 +31,7 @@ namespace ForesTycoon
             });
 
             using var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false).StrokeWidthPoints(DioramaScale.ParcelBoundaryPoints);
-            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
+            DynamicPrimitiveBatch.Draw(TileFillTopology, () =>
             {
                 DynamicPrimitiveBatch.Color4(Color.FromArgb(30, 236, 176, 92));
                 foreach (var site in activeHarvestSites)

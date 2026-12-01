@@ -12,6 +12,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
 {
     private bool inspectParcels;
     private readonly CompartmentPanel compartments = new();
+    internal bool AdvanceThinningPreview(GameWorld world) => compartments.Selection.Advance(world, selectedTile);
     private SceneSession scene => context.Scene;
     private void ApplyScenario(GameWorld world, string text) => context.ApplyScenario(world, text);
     private void ApplyProject(GameWorld world, bool publish) => context.ApplyProject(world, publish);
@@ -94,6 +95,14 @@ internal sealed partial class MapEditorView(EditorPageContext context)
             ApplyScenario(world, $"A domborzat legfeljebb {relief} szint ({relief * 2} m).");
         }
         if (!ImGui.IsItemActive()) context.Ui.Map.ReliefDraft = null;
+        bool rolling = scene.World.RollingRelief;
+        if (ImGui.Checkbox("Lankás dombok", ref rolling))
+        {
+            scene.SetRollingRelief(rolling);
+            ApplyScenario(world, rolling ? "Lankás, íves dombok." : "Klasszikus, teraszos domborzat.");
+        }
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            ImGui.SetTooltip("Kikapcsolva a klasszikus, teraszos domborzat; bekapcsolva lekerekített dombok és völgyek.");
         ImGui.EndDisabled();
         EditorStyle.Section("Méret");
         ImGui.BeginDisabled(captured);
@@ -157,7 +166,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         else if (mapLayer == MapLayer.Forest)
         {
             ImGui.Checkbox("Erdőrészletek kezelése", ref inspectParcels);
-            if (inspectParcels) compartments.Draw(world, selectedTile, corners => {
+            if (inspectParcels) compartments.Draw(world, selectedTile, tile => selectedTile = tile, corners => {
                 scene.EditWorld(model => model.Compartments.Add(corners));
                 ApplyScenario(world, "Erdőrészlet rögzítve.");
             });
@@ -260,7 +269,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         }
         else if (painting) context.Ui.Map.LastBrushTile = -1;
         if (id == "pálya" && mapLayer == MapLayer.Forest && inspectParcels)
-            compartments.MapOverlay(world, at, cell, rows, over);
+            compartments.MapOverlay(world, at, cell, rows, over, active && ImGui.IsMouseDown(ImGuiMouseButton.Left));
         if (id == "pálya") mapGeometry = (at, cell, rows);
         if (mapLayer == MapLayer.Water && id == "pálya")
             foreach (int spring in scene.World.Springs.Keys.Where(t => t < columns * rows))

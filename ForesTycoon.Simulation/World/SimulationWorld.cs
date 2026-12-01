@@ -186,6 +186,7 @@ namespace ForesTycoon
         public void QueueRoadRepair(int startTileId, int endTileId) => Enqueue(new RoadRepairCommand(startTileId, endTileId));
         public void QueueSkidTrailPath(int startTileId, int endTileId, bool remove) =>
             Enqueue(new SkidTrailPathCommand(startTileId, endTileId, remove));
+        public void QueueDigCanal(int startTileId, int endTileId) => Enqueue(new DigCanalCommand(startTileId, endTileId));
         internal bool IsSkidTrail(int tileId) => map.IsSkidTrail(tileId);
         internal float GetSkidTrailWear(int tileId) => map.GetSkidTrailWear(tileId);
         internal int SkidTrailCount => map.SkidTrailCount;
@@ -369,6 +370,9 @@ namespace ForesTycoon
 
         void IWorldCommandTarget.ExecuteSkidTrailPath(int startTileId, int endTileId, bool remove) =>
             ExecuteCommandSynchronously(new SkidTrailPathCommand(startTileId, endTileId, remove));
+
+        void IWorldCommandTarget.ExecuteDigCanal(int startTileId, int endTileId) =>
+            ExecuteCommandSynchronously(new DigCanalCommand(startTileId, endTileId));
 
         void IWorldCommandTarget.ExecuteRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface) =>
             ExecuteCommandSynchronously(new RoadPathCommand(startTileId, endTileId, remove, surface));

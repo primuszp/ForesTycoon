@@ -645,6 +645,8 @@ public sealed class WorldScenario
     /// <summary>The highest terrain level, 2 m each: 6 for the original lowland scenes, up to 16 for hills and mountains.</summary>
     public int MaxHeight { get; set; } = 6;
     public const int MinimumRelief = 4, MaximumRelief = 16;
+    /// <summary>Rolling hills instead of the classic terraced relief. Older scenes read false and keep their terrain.</summary>
+    public bool RollingRelief { get; set; }
     /// <summary>Optional portable gzip/base64 world checkpoint. Paint is applied over this exact scene.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string InitialState { get; set; }

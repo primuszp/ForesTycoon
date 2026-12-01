@@ -135,8 +135,9 @@ namespace ForesTycoon.OpenGl
         public void Use(float outlineWidth = 0)
         {
             ObjectDisposedException.ThrowIf(disposed, this); owner.Check();
+            var materialKind = Kind == SurfaceKind.CurvedGround ? SurfaceKind.Ground : Kind;
             int shader = ShadowPass ? depthProgram :
-                RenderDevice.LodRange == Vector2.UnitY && materialPrograms.TryGetValue(Kind, out int material) ? material : program;
+                RenderDevice.LodRange == Vector2.UnitY && materialPrograms.TryGetValue(materialKind, out int material) ? material : program;
             GL.UseProgram(shader);
             if (shader == program) GL.Uniform2(GlProgram.Uniform(shader, "lod_range"), RenderDevice.LodRange);
             Matrix4 model = RenderDevice.Model;
@@ -147,8 +148,10 @@ namespace ForesTycoon.OpenGl
                 GL.UniformMatrix4(GlProgram.Uniform(shader, "camera"), false, ref camera);
                 uploadedCameras[shader] = camera;
             }
-            GL.Uniform1(GlProgram.Uniform(shader, "kind"), (int)Kind);
+            GL.Uniform1(GlProgram.Uniform(shader, "kind"), (int)materialKind);
             if (ShadowPass) return;
+            if (materialKind == SurfaceKind.Ground || shader == program)
+                GL.Uniform1(GlProgram.Uniform(shader, "curved_ground"), Kind == SurfaceKind.CurvedGround ? 1 : 0);
             GL.Uniform1(GlProgram.Uniform(shader, "outline_width"), outlineWidth);
             if (globalsUploaded.Add(shader))
             {
@@ -263,7 +266,7 @@ out vec4 tint, light_position;
 void main() {
 #if SURFACE_KIND == 1 || SURFACE_KIND == 2 || SURFACE_KIND == 8
     vec4 p = model * vec4(position, 1);
-    smooth_normal = vec3(0); forest_foliage = 1.0; tint = color;
+    smooth_normal = mat3(model) * normal; forest_foliage = 1.0; tint = color;
 #else
     vec3 n = forestNormal(normal);
     vec4 p = model * vec4(forestPoint(position) + n * outline_width, 1);
@@ -297,6 +300,7 @@ const int kind = SURFACE_KIND;
 uniform int kind;
 #endif
 uniform int textured, lit, shadowed;
+uniform int curved_ground;
 uniform float outline_width, time, flash, storm;
 uniform float water_time;
 uniform int clouds;
@@ -370,7 +374,7 @@ void main() {
     vec3 face = cross(dFdx(world),dFdy(world));
     vec3 n = length(face)>0.000001 ? normalize(face) : vec3(0,0,1);
     if(!gl_FrontFacing) n = -n;
-    if((kind == 5 || kind == 6 || kind == 4 || kind == 9 || kind == 10) && length(smooth_normal)>0.1) n = normalize(smooth_normal);
+    if((kind == 5 || kind == 6 || kind == 4 || kind == 9 || kind == 10 || (kind == 1 && curved_ground != 0)) && length(smooth_normal)>0.1) n = normalize(smooth_normal);
     if(kind == 1 || kind == 3 || kind == 7 || kind == 8 || kind >= 11) { if(n.z<0) n=-n; }
     vec3 base = pow(max(tint.rgb,vec3(0)),vec3(2.2));
     int species_code = (kind == 5 || kind == 6) ? int(tint.a*255.0 + 0.5) - 246 : 0;

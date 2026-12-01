@@ -31,6 +31,7 @@ internal sealed class SceneView
     public int Seed => model.Seed;
     public int Size => model.Size;
     public int MaxHeight => model.MaxHeight;
+    public bool RollingRelief => model.RollingRelief;
     public string? InitialState => model.InitialState;
     public EditorReadList<SoilView> SoilTypes { get; }
     public EditorReadList<ElevationZoneView> ElevationZones { get; }

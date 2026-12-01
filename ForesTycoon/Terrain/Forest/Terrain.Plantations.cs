@@ -120,9 +120,9 @@ namespace ForesTycoon
                     Point(plantationLines, tile, u, v, Color.SaddleBrown, height * 1.05f);
                 }
             }
-            static void Point(List<Vertex> target, Tile tile, float u, float v, Color color, float lift = 0)
+            void Point(List<Vertex> target, Tile tile, float u, float v, Color color, float lift = 0)
             {
-                SurfacePoint(tile, u, v, out float x, out float y, out float z);
+                ContactPoint(tile, u, v, out float x, out float y, out float z);
                 uint packed = (uint)color.A << 24 | (uint)color.R | (uint)color.G << 8 | (uint)color.B << 16;
                 target.Add(new(new(x, y, z + .025f + lift), Vector3.UnitZ, packed));
             }

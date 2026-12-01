@@ -43,6 +43,71 @@ public static class ForestBoundary
         }
     }
 
+    // The selection follows the exterior of the owned cells. Round both promontories and
+    // inlets within a fraction of a tile. The physical fence keeps its own surveyed outline.
+    public static IEnumerable<Span> SelectionOutline(int[] tiles, int rows)
+    {
+        var owned = tiles.ToHashSet();
+        (int X, int Y)[] corners = [(0,0), (1,0), (1,1), (0,1)];
+        (int X, int Y)[] normals = [(0,-1), (1,0), (0,1), (-1,0)];
+        bool Has(int x, int y) => x >= 0 && (uint)y < (uint)rows && owned.Contains(x * rows + y);
+        const float radius = .38f;
+        foreach (int tile in tiles) {
+            int x = tile / rows, y = tile % rows;
+            for (int i = 0; i < 4; i++) {
+                var n = normals[i];
+                if (Has(x+n.X,y+n.Y)) continue;
+                var before = normals[(i+3)%4]; var after = normals[(i+1)%4];
+                bool convexEnd = !Has(x+after.X,y+after.Y);
+                bool turnEnd = convexEnd || Has(x+n.X+after.X,y+n.Y+after.Y);
+                bool turnStart = !Has(x+before.X,y+before.Y) || Has(x+n.X+before.X,y+n.Y+before.Y);
+                var a = corners[i]; var b = corners[(i+1)%4];
+                int dx = b.X-a.X, dy = b.Y-a.Y;
+                float end = turnEnd ? radius : 0, start = turnStart ? radius : 0;
+                yield return new(tile,a.X+dx*start,a.Y+dy*start,b.X-dx*end,b.Y-dy*end);
+                if (!turnEnd) continue;
+                // A re-entrant turn lies on the neighbouring ground triangle across this edge.
+                int ox = convexEnd ? 0 : n.X, oy = convexEnd ? 0 : n.Y;
+                int curveTile = tile + ox * rows + oy;
+                float bx = b.X-ox, by = b.Y-oy;
+                int sign = convexEnd ? -1 : 1;
+                float u = bx-dx*radius, v = by-dy*radius;
+                for (int sample = 1; sample <= 6; sample++) {
+                    float t = sample/6f, s = 1-t;
+                    float nextU = bx + radius*(-dx*s*s + sign*n.X*t*t);
+                    float nextV = by + radius*(-dy*s*s + sign*n.Y*t*t);
+                    yield return new(curveTile,u,v,nextU,nextV);
+                    u=nextU; v=nextV;
+                }
+            }
+        }
+    }
+
+    // A very narrow valid stroke can rasterize to islands or pinch a hole shut.
+    // The player-facing outline must have exactly one perimeter.
+    public static bool HasSinglePerimeter(HashSet<int> tiles, int rows)
+    {
+        if (tiles.Count == 0) return false;
+        var reached = new HashSet<int>();
+        var pending = new Stack<int>();
+        int first = tiles.First();
+        pending.Push(first); reached.Add(first);
+        var vertices = new HashSet<(int X, int Y)>();
+        int sharedEdges = 0;
+        while (pending.TryPop(out int tile)) {
+            int x = tile / rows, y = tile % rows;
+            vertices.Add((x,y)); vertices.Add((x+1,y)); vertices.Add((x+1,y+1)); vertices.Add((x,y+1));
+            Visit(tile-rows); Visit(tile+rows);
+            if (y > 0) Visit(tile-1);
+            if (y+1 < rows) Visit(tile+1);
+            if (tiles.Contains(tile+rows)) sharedEdges++;
+            if (y+1 < rows && tiles.Contains(tile+1)) sharedEdges++;
+        }
+        // For one edge-connected union of squares, V - E + F = 1 minus the number of holes.
+        return reached.Count == tiles.Count && vertices.Count - 3L*tiles.Count + sharedEdges == 1;
+        void Visit(int id) { if (tiles.Contains(id) && reached.Add(id)) pending.Push(id); }
+    }
+
     public static bool TryFill(int[] corners, int columns, int rows, out int[] tiles)
     {
         tiles = Array.Empty<int>();

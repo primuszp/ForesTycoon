@@ -8,7 +8,7 @@ namespace ForesTycoon.Map
     internal sealed partial class TerrainMap
     {
         /// <summary>The highest corner height that lies below sea level: corners at or below it hold water.</summary>
-        public int WaterHeight => Math.Max(0, (int)Math.Ceiling(settings.SeaLevel / tileSizeM) - 1);
+        public int WaterHeight => Math.Max(0, (int)Math.Ceiling(settings.GroundwaterLevel / tileSizeM) - 1);
         public int MaximumHeight => settings.MaxHeight;
         public int NodeHeight(int nodeId) => (uint)nodeId < (uint)nodes.Length ? nodes[nodeId].W : 0;
         /// <summary>The four corner node IDs of a tile.</summary>
@@ -19,7 +19,7 @@ namespace ForesTycoon.Map
             return new[] { t.N.Id, t.E.Id, t.S.Id, t.W.Id };
         }
         /// <summary>Standing water or a river on the tile.</summary>
-        public bool IsWaterTile(int tileId) => IsValidTileId(tileId) && (ShouldDrawStandingWater(tiles[tileId]) || hydro.CountRiverCorners(tiles[tileId]) >= 2);
+        public bool IsWaterTile(int tileId) => IsValidTileId(tileId) && (HasDynamicWater(tiles[tileId]) || hydro.CountRiverCorners(tiles[tileId]) >= 2);
 
         /// <summary>
         /// Moves each corner to its target height in ID order, keeping neighbouring corners within one step, then

@@ -5,25 +5,32 @@ namespace ForesTycoon
 {
     internal static class ForestDetailPreference
     {
-        private static readonly string FilePath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "ForesTycoon", "forest-detail.txt");
+        internal static ForestDetailMode Read(string path = null) =>
+            DisplayPreference.Read(path ?? DisplayPreference.PathFor("forest-detail.txt"), ForestDetailMode.Adaptive);
+        internal static bool Save(ForestDetailMode mode, string path = null) =>
+            DisplayPreference.Save(path ?? DisplayPreference.PathFor("forest-detail.txt"), mode);
+    }
 
-        internal static ForestDetailMode Read(string path = null)
+    internal enum TerrainGeneration { Classic, Curved }
+
+    internal static class DisplayPreference
+    {
+        internal static string PathFor(string file) => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ForesTycoon", file);
+        internal static string TerrainFile => PathFor("terrain-generation.txt");
+
+        internal static T Read<T>(string path, T fallback) where T : struct, Enum
         {
-            path ??= FilePath;
             try {
-                if (!File.Exists(path)) return ForestDetailMode.Adaptive;
-                return Enum.TryParse(File.ReadAllText(path).Trim(), out ForestDetailMode mode) && Enum.IsDefined(mode)
-                    ? mode : ForestDetailMode.Adaptive;
+                if (!File.Exists(path)) return fallback;
+                return Enum.TryParse(File.ReadAllText(path).Trim(), out T mode) && Enum.IsDefined(mode) ? mode : fallback;
             }
-            catch (IOException) { return ForestDetailMode.Adaptive; }
-            catch (UnauthorizedAccessException) { return ForestDetailMode.Adaptive; }
+            catch (IOException) { return fallback; }
+            catch (UnauthorizedAccessException) { return fallback; }
         }
 
-        internal static bool Save(ForestDetailMode mode, string path = null)
+        internal static bool Save<T>(string path, T mode) where T : struct, Enum
         {
-            path ??= FilePath;
             string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try {
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);

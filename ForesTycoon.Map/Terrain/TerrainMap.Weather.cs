@@ -18,7 +18,7 @@ namespace ForesTycoon.Map
             foreach (Tile tile in tiles)
             {
                 float z = Math.Max(Math.Max(tile.W.zPos, tile.S.zPos), Math.Max(tile.E.zPos, tile.N.zPos));
-                z = Math.Max(z, settings.SeaLevel);
+                z = Math.Max(z, settings.GroundwaterLevel);
                 if (forest.TryGetStand(tile.Id, out ForestStand stand))
                     z += 2 + 6 * Math.Clamp(stand.Maturity, 0, 1.5f);
                 // Tile IDs are column-major; OpenGL images are row-major.

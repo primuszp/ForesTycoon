@@ -43,7 +43,6 @@ namespace ForesTycoon.Map
         private int nodeRows => data.NodeRows;
         private int nodeCols => data.NodeCols;
         private int tileSizeM => data.TileSizeM;
-        private float SeaLevel => settings.SeaLevel;
 
         public TerrainMap() : this(TerrainSettings.Default) { }
 
@@ -110,7 +109,7 @@ namespace ForesTycoon.Map
         {
             int maxHeight = settings.MaxHeight;
             var generated = new WorkResult<(int[,] Heights, bool[,] Rivers)>();
-            foreach (int unit in new TerrainGenerator(settings.Seed).GenerateWork(nodeCols, nodeRows, maxHeight, generated)) yield return unit;
+            foreach (int unit in new TerrainGenerator(settings.Seed).GenerateWork(nodeCols, nodeRows, maxHeight, generated, settings.RollingRelief)) yield return unit;
             var (targetW, isRiver) = generated.Value;
 
             // ── ElevationManager – szomszéd-meredekség szabály ────────────────
@@ -145,22 +144,23 @@ namespace ForesTycoon.Map
             foreach (int unit in RebuildHydrologyWork()) yield return unit;
         }
 
-        private IEnumerable<int> RebuildHydrologyWork()
+        private IEnumerable<int> RebuildHydrologyWork(float[] retainedDepths = null, IReadOnlyDictionary<int,float> savedInlets = null, bool settle = false)
         {
             var previousMoisture = hydro.TileMoisture;
             var previousWater = new bool[tiles.Length];
             for (int id = 0; id < tiles.Length; id++)
-            { previousWater[id] = ShouldDrawStandingWater(tiles[id]); yield return 1; }
+            { previousWater[id] = hydro.NodeWaterDepth != null && HasDynamicWater(tiles[id]); yield return 1; }
             // A hidrológia node.zPos-t használ; mielőtt fut, MINDEN node zPos-át a friss
             // magasságból állítjuk be, hogy se betöltéskor, se szerkesztés után ne a régi
             // (stale) érték alapján higgyen vizet a magas terepre.
             foreach (Node node in data.Nodes)
             { node.zPos = node.W * tileSizeM; yield return 1; }
 
-            foreach (int unit in hydro.RebuildWork()) yield return unit;
+            foreach (int unit in hydro.RebuildWork(retainedDepths,savedInlets,settle)) yield return unit;
+            foreach (int unit in BankFieldWork()) yield return unit;
             for (int id = 0; id < tiles.Length; id++)
             {
-                if (previousWater[id] != ShouldDrawStandingWater(tiles[id])) chunkIndex.MarkTileDirty(id, ChunkDirtyFlags.Water);
+                if (previousWater[id] != HasDynamicWater(tiles[id])) chunkIndex.MarkTileDirty(id, ChunkDirtyFlags.Water);
                 if (previousMoisture[id] != hydro.TileMoisture[id]) {
                     chunkIndex.MarkTileAndNeighboursDirty(id, ChunkDirtyFlags.GroundMaterial);
                     GroundMoistureChanged?.Invoke(id);
@@ -173,7 +173,7 @@ namespace ForesTycoon.Map
         /// <summary>Re-derives everything that depends on node heights after they changed.</summary>
         private void ApplyNodeChanges(List<Node> changed) => SimulationWork.Complete(ApplyNodeChangesWork(changed));
 
-        private IEnumerable<int> ApplyNodeChangesWork(List<Node> changed)
+        private IEnumerable<int> ApplyNodeChangesWork(List<Node> changed, float[] retainedDepths = null, IReadOnlyDictionary<int,float> savedInlets = null)
         {
             InvalidateSurface();
             Tile[] nodeTiles = new Tile[4];
@@ -210,7 +210,7 @@ namespace ForesTycoon.Map
             if (!suppressHydrologyRebuild)
             {
                 EditsFlushed?.Invoke();
-                foreach (int unit in RebuildHydrologyWork()) yield return unit;
+                foreach (int unit in RebuildHydrologyWork(retainedDepths,savedInlets)) yield return unit;
             }
         }
 
@@ -273,8 +273,8 @@ namespace ForesTycoon.Map
         bool IForestHabitat.IsImpervious(int id) => IsRoadTile(id) || IsBuildingTile(id);
         bool IForestHabitat.IsWaterOutlet(int id) => IsEnvironmentWaterOutlet(id);
 
-        // Water leaves the map at its edge and into standing water; rivers carry it on as channels, so they can also overflow.
-        internal bool IsEnvironmentWaterOutlet(int id) => data.IsBorderTile(tiles[id]) || ShouldDrawStandingWater(tiles[id]);
+        // Water leaves the map only at its edge. Lakes collect it and settle it hourly (TerrainMap.StandingWater).
+        internal bool IsEnvironmentWaterOutlet(int id) => data.IsBorderTile(tiles[id]);
 
         // ── Geometry queries ────────────────────────────────────────────────────────
         public bool TryGetNodePosition(int nodeId, out Vector3 position)

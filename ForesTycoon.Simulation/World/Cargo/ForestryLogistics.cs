@@ -78,32 +78,52 @@ namespace ForesTycoon
         {
             var result = new WorkResult<int>(); SimulationWork.Complete(DesignateWork(ids.ToArray(), result)); return result.Value;
         }
-        internal IEnumerable<int> DesignateWork(int[] ids, WorkResult<int> result, int thinningPercent = 0, WorkResult<ThinningPrescription> prescription = null, int compartmentNumber = 0)
+        private IEnumerable<int> CollectOccupiedWork(HashSet<int> occupied, List<HarvestSite> finished)
         {
-            var occupied = new HashSet<int>();
             // A completed thinning can be prescribed again. Keep worksite access until the fleet has left.
             for (int i = Sites.Count - 1; i >= 0; i--) {
                 var site = Sites[i];
                 var releasable = new WorkResult<bool>();
                 foreach (int unit in CanReleaseSiteWork(site, releasable)) yield return unit;
                 if (releasable.Value) {
-                    Sites.RemoveAt(i);
+                    finished?.Add(site);
                     continue;
                 }
                 foreach (int tile in site.Tiles) { occupied.Add(tile); yield return 1; }
             }
+        }
+        internal IEnumerable<int> DesignateWork(int[] ids, WorkResult<int> result, int thinningPercent = 0, WorkResult<ThinningPrescription> prescription = null, int compartmentNumber = 0, ReviewedThinning review = null)
+        {
+            CompartmentThinningPreview reviewed = null;
+            if (review != null) {
+                var parcel = CompartmentAt(ids[0]);
+                var check = new WorkResult<CompartmentThinningPreview>();
+                if (parcel != null && parcel.Number == compartmentNumber && review.Expected != null && review.Marking?.Valid == true)
+                    foreach (int unit in PreviewCompartmentThinningWork(parcel, thinningPercent, check, review.Marking)) yield return unit;
+                reviewed = check.Value;
+                if (reviewed == null || !reviewed.CanIssue || !reviewed.Marks.SetEquals(review.Expected)) {
+                    Status = "A jelölés megváltozott. Kérj új gyérítési előnézetet.";
+                    result.Value = -1; yield break;
+                }
+            }
+            var occupied = new HashSet<int>();
+            var finished = new List<HarvestSite>();
+            foreach (int unit in CollectOccupiedWork(occupied, finished)) yield return unit;
             if (thinningPercent != 0) {
                 prescription ??= new();
-                prescription.Value = new(thinningPercent, 0, 0, 0, 0);
+                prescription.Value = reviewed?.Survey ?? new(thinningPercent, 0, 0, 0, 0);
             }
-            var marked = thinningPercent == 0 && compartmentNumber == 0 ? null : new HashSet<ulong>();
+            var marked = reviewed?.Marks ?? (thinningPercent == 0 && compartmentNumber == 0 ? null : new HashSet<ulong>());
             var selected = new List<int>(); float volume = 0;
             foreach (int id in ids) {
                 yield return 1;
                 if (!occupied.Add(id)) continue;
                 if (thinningPercent == 0 && TreatmentAt(id).ContinuousCover) continue;
                 if (!CanDesignate(id, out float timber)) continue;
-                if (thinningPercent != 0) {
+                if (reviewed != null) {
+                    if (!reviewed.CutTiles.Contains(id)) continue;
+                    timber = forest.AvailableTimber(id, marked);
+                } else if (thinningPercent != 0) {
                     int previous = marked.Count;
                     foreach (int unit in MarkThinningWork(id, thinningPercent, marked, prescription)) yield return unit;
                     if (marked.Count == previous) continue;
@@ -120,6 +140,7 @@ namespace ForesTycoon
                 }
                 selected.Add(id); volume += timber;
             }
+            foreach (var site in finished) Sites.Remove(site);
             foreach (int tile in selected) {
                 if (TreatmentAt(tile).ContinuousCover && CompartmentAt(tile) is { } parcel)
                     LastSelection[parcel.Number] = forest.ForestYear;
@@ -167,7 +188,10 @@ namespace ForesTycoon
             return (survey.Value, marks, false);
         }
 
-        private IEnumerable<int> MarkThinningWork(int tile, int percent, HashSet<ulong> marked, WorkResult<ThinningPrescription> prescription)
+        private double AllowedThinningPercent(int tile, int percent) => TreatmentAt(tile).ContinuousCover
+            ? Math.Min(percent, Gameplay.Evaluate("forest.selectionLimit")) : percent;
+
+        private IEnumerable<int> MarkThinningWork(int tile, int percent, HashSet<ulong> marked, WorkResult<ThinningPrescription> prescription, HashSet<ulong> eligible = null)
         {
             if (!forest.IndividualTrees.TryGet(tile, out var patch) || patch.Count == 0) yield break;
             // pi/4 cancels when comparing a fraction of basal area. Rank at designation time.
@@ -185,12 +209,15 @@ namespace ForesTycoon
                 if (patch.Count >= 2 && area > 0 &&
                     (!selection || Gameplay.Evaluate("forest.selectionAllow", size.Diameter, tree.Age(forest.ForestYear), (int)tree.Species) >= .5) &&
                     Gameplay.Evaluate("forest.fellAllow", tree.Age(forest.ForestYear),
-                    size.Height, size.Diameter, (int)tree.Species) >= .5) candidates.Add((area, tree.Id));
+                    size.Height, size.Diameter, (int)tree.Species) >= .5) {
+                    candidates.Add((area, tree.Id));
+                    eligible?.Add(tree.Id);
+                }
             }
             candidates.Sort();
             // Conversion releases selected larger stems by taking eligible smaller competitors first.
             if (selection && !plan.Conversion) candidates.Reverse();
-            double allowed = selection ? Math.Min(percent, Gameplay.Evaluate("forest.selectionLimit")) : percent;
+            double allowed = AllowedThinningPercent(tile, percent);
             double remaining = sum * allowed / 100;
             double markedArea = 0;
             int markedCount = 0;

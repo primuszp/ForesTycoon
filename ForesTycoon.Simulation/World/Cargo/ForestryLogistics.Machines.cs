@@ -20,6 +20,9 @@ namespace ForesTycoon
         internal ForestMachineKind Kind;
         /// <summary>Processor: the site it fells. Null while at (or on the way to) its depot.</summary>
         internal HarvestSite Site;
+        // Zero retains the original stack-only order, which can use any designated timber.
+        internal TimberHaulOrder Haul;
+        internal int SourceCompartment => Target != null && Target.Id == Haul?.StackId ? Haul.Compartment : 0;
         /// <summary>Forwarder: the stack it fetches from.</summary>
         internal TimberStack Source;
         /// <summary>Processor: the stack it carries to (the nearest one).</summary>
@@ -213,16 +216,20 @@ namespace ForesTycoon
             string rejection = MachineOrderRejection(machine, stack, hasTimber: hasTimber);
             yield return 1;
             if (rejection != null) { Status = rejection; yield break; }
-            Release(machine);
-            machine.Target = stack; machine.HasWork = hasTimber;
-            Restart(machine);
+            StartProcessorOrder(machine, stack, hasTimber, null);
             Status = $"A processzor a #{stack.Id} saranghoz indult, onnan termel.";
             result.Value = true;
         }
 
-        /// <summary>Path to the nearest designated tile with standing timber, over network, trails, stacks and fellings.</summary>
-        private int[] NearestTimber(ForestMachine machine, int from) =>
-            FindPath(null, from, t => DesignatedTimber(t) > 0, agent: machine);
+        private static void StartProcessorOrder(ForestMachine machine, TimberStack stack, bool hasTimber, TimberHaulOrder haul)
+        {
+            Release(machine);
+            machine.Target = stack; machine.HasWork = hasTimber; machine.Haul = haul;
+            Restart(machine);
+        }
+
+        private bool InTimberSource(int tile, int compartment) => compartment == 0 || CompartmentAt(tile)?.Number == compartment;
+        private float SourceTimber(int tile, int compartment) => InTimberSource(tile, compartment) ? DesignatedTimber(tile) : 0;
         private bool IsDepotTile(int tile) => Depots.Exists(d => Array.IndexOf(d.Footprint, tile) >= 0);
 
         /// <summary>The forwarder's work: carry <paramref name="source"/> to <paramref name="destination"/> until it is empty.</summary>
@@ -243,12 +250,17 @@ namespace ForesTycoon
             string rejection = MachineOrderRejection(machine, source, mill);
             yield return 1;
             if (rejection != null) { Status = rejection; yield break; }
-            Release(machine);
             if (!mill && StackAt(destination) == null && !PlaceStack(destination)) yield break;
-            machine.Source = source; machine.Destination = destination;
-            Restart(machine);
+            StartForwarderOrder(machine, source, destination);
             Status = mill ? "A forwarder a malomba hordja a sarangot." : "A forwarder áthordja a sarangot.";
             result.Value = true;
+        }
+
+        private static void StartForwarderOrder(ForestMachine machine, TimberStack source, int destination)
+        {
+            Release(machine);
+            machine.Source = source; machine.Destination = destination;
+            Restart(machine);
         }
 
         private static void Release(ForestMachine machine)
@@ -562,7 +574,7 @@ namespace ForesTycoon
             {
                 machine.WorkTime += dt;
                 int tile = machine.Tile;
-                if (!machine.HomeRequested && SiteAt(tile) is { } site) {
+                if (!machine.HomeRequested && InTimberSource(tile, machine.SourceCompartment) && SiteAt(tile) is { } site) {
                     float available = forest.AvailableTimber(tile, site.MarkedTrees);
                     float request = Math.Min((float)machine.Rule("machine.felling", dt / OutdoorWorkTimeFactor(tile), available), Math.Max(0, machine.Capacity - machine.Cargo));
                     if (request > 0) {
@@ -591,10 +603,11 @@ namespace ForesTycoon
                 if (!UnloadStep(machine, machine.Tile, dt)) yield break;
             }
             // The project decides whether to continue locally or request a topology query.
-            var operation = machine.Workflow(MachineWorkflowStage.BeforeWorkSearch, dt, DesignatedTimber(machine.Tile));
+            var operation = machine.Workflow(MachineWorkflowStage.BeforeWorkSearch, dt, SourceTimber(machine.Tile, machine.SourceCompartment));
             if (operation == MachineWorkflowOperation.Continue) yield break;
             var timberResult = new WorkResult<int[]>();
-            if (operation is MachineWorkflowOperation.GoToWork or MachineWorkflowOperation.SearchForWork) foreach (int unit in FindPathWork(null, machine.Tile, t => DesignatedTimber(t) > 0, timberResult, agent: machine)) yield return unit;
+            if (operation is MachineWorkflowOperation.GoToWork or MachineWorkflowOperation.SearchForWork)
+                foreach (int unit in FindPathWork(null, machine.Tile, t => SourceTimber(t, machine.SourceCompartment) > 0, timberResult, agent: machine)) yield return unit;
             int[] timber = timberResult.Value;
             machine.HasWork = timber != null;
             if (operation == MachineWorkflowOperation.SearchForWork) operation = machine.Workflow(MachineWorkflowStage.AfterWorkSearch, dt, reachable: timber != null);

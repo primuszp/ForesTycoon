@@ -961,13 +961,40 @@
       "y": 290
     },
     {
+      "id": "water.bankSeepage",
+      "name": "Parti sziv\u00E1rg\u00E1s",
+      "module": "V\u00EDzh\u00E1ztart\u00E1s",
+      "scope": "T\u00E9rk\u00E9pcella",
+      "schedule": "Szab\u00E1lyl\u00E9p\u00E9s",
+      "execution": "EditableGraph",
+      "description": "\u00C1raml\u00E1s az \u00E1ll\u00F3v\u00EDzb\u0151l a part menti gy\u00F6k\u00E9rz\u00F3n\u00E1ba: 3 csemp\u00E9n bel\u00FCl, a v\u00EDzt\u0151l t\u00E1volodva \u00E9s a v\u00EDzszint f\u00F6l\u00E9 emelkedve lecsengve. Ahol nem nulla, az a parti s\u00E1v.",
+      "formula": "sziv\u00E1rg\u00E1s = 0,6 \u00D7 (1 - t\u00E1vols\u00E1g / 3) \u00D7 (1 - magass\u00E1g a v\u00EDz f\u00F6l\u00F6tt / 2 m) mm/\u00F3ra",
+      "notes": "",
+      "reads": [
+        "terrain.water",
+        "water.root"
+      ],
+      "writes": [
+        "water.root"
+      ],
+      "sources": [
+        {
+          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "symbol": "water.bankSeepage"
+        }
+      ],
+      "parameters": [],
+      "x": 270,
+      "y": 290
+    },
+    {
       "id": "water.runoff",
       "name": "Felsz\u00EDni lefoly\u00E1s \u00E9s kifoly\u00E1s",
       "module": "V\u00EDzh\u00E1ztart\u00E1s",
       "scope": "Szomsz\u00E9dos csemp\u00E9k \u00E9s kifoly\u00F3k",
       "schedule": "Szab\u00E1lyl\u00E9p\u00E9s",
       "execution": "EditableGraph",
-      "description": "\u00C1raml\u00E1s a v\u00EDzszint szerint az alacsonyabb szomsz\u00E9dokra, az es\u00E9ssel ar\u00E1nyosan; a p\u00E1lya sz\u00E9l\u00E9n \u00E9s az \u00E1ll\u00F3vizekben kifolyik. A t\u00E9rfogat megmarad.",
+      "description": "\u00C1raml\u00E1s a v\u00EDzszint szerint az alacsonyabb szomsz\u00E9dokra, az es\u00E9ssel ar\u00E1nyosan; a p\u00E1lya sz\u00E9l\u00E9n kifolyik. Az \u00E1ll\u00F3v\u00EDzbe \u00E9r\u0151 v\u00EDz a t\u00F3 k\u00E9szlet\u00E9t n\u00F6veli, a tavak v\u00EDz\u00F3r\u00E1nk\u00E9nt rendez\u0151dnek, a t\u00F6bblet a k\u00FCsz\u00F6b\u00F6n \u00E1t m\u00E9lyebb ter\u00FCletet \u00F6nthet el.",
       "formula": "lefoly\u00E1s = 15 \u00D7 es\u00E9s mm/\u00F3ra, lejt\u00E9s szerint elosztva",
       "notes": "",
       "reads": [
@@ -985,7 +1012,7 @@
         }
       ],
       "parameters": [],
-      "x": 270,
+      "x": 515,
       "y": 290
     },
     {
@@ -1015,8 +1042,8 @@
         }
       ],
       "parameters": [],
-      "x": 515,
-      "y": 290
+      "x": 25,
+      "y": 420
     },
     {
       "id": "water.balance",
@@ -1052,7 +1079,7 @@
         }
       ],
       "parameters": [],
-      "x": 25,
+      "x": 270,
       "y": 420
     },
     {

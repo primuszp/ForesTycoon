@@ -20,6 +20,20 @@ namespace ForesTycoon
         // Skid-trail preview: the dragged path drawn as faint ruts (red when removing).
         private bool previewSkidTrail;
 
+        // Canal preview: the dragged bed in water blue, clay when the cut would break a road.
+        private static readonly Color CanalPreviewWater = Color.FromArgb(92, 160, 220);
+        private bool previewCanal, canalValid;
+        private (int, int)? canalEndpoints;
+
+        public void SetCanalPreview(int startTileId, int endTileId)
+        {
+            if (canalEndpoints == (startTileId, endTileId)) return; // the slope cascade check is too costly per frame
+            SetRoadPreview(startTileId, endTileId, false);
+            previewSkidTrail = previewCanal = true;
+            canalValid = map.CanDigCanal(startTileId, endTileId);
+            canalEndpoints = (startTileId, endTileId);
+        }
+
         public void SetSkidTrailPreview(int startTileId, int endTileId, bool remove)
         {
             SetRoadPreview(startTileId, endTileId, remove);
@@ -70,7 +84,7 @@ namespace ForesTycoon
         public void SetRoadPreview(Tile a, Tile b, bool remove)
         {
             previewTiles.Clear();
-            previewRemove = remove; previewRepair = false; previewSkidTrail = false;
+            previewRemove = remove; previewRepair = false; previewSkidTrail = false; previewCanal = false; canalEndpoints = null;
             previewTiles.AddRange(map.BuildRoadPlan(a, b));
         }
         public void ClearRoadPreview()
@@ -79,8 +93,10 @@ namespace ForesTycoon
             maintenanceSearch = null;
             maintenanceEndpoints = null;
             previewTiles.Clear();
+            canalEndpoints = null;
         }
         public int RoadPreviewCount => previewTiles.Count;
+        public bool CanalPreviewValid => previewCanal && canalValid;
 
         // Az út-lábnyom sarkai megegyeznek a csempe eredeti sarkaival (nincs behúzás, hézagmentes).
         private void RoadFootprintCorners(Tile t, out Vector3 W, out Vector3 S, out Vector3 E, out Vector3 N)

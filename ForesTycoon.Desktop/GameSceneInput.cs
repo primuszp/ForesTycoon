@@ -59,7 +59,14 @@ internal sealed class GameSceneInput(IsometricCamera camera, Action<int, int> ho
         if (Button != button) return;
         Button = null;
         if (button != MouseButton.Left) return;
+        if (interaction.ActiveTool == TerrainEditTool.Compartment) {
+            // A stroke started on terrain owns its release, including a release over the HUD.
+            if (!captured) { hover(x, y); interaction.UpdateGesture(); }
+            interaction.EndPrimaryGesture(nodeHovered);
+            return;
+        }
         if (captured) { interaction.CancelGesture(); return; }
+        if (interaction.ActiveTool == TerrainEditTool.TimberHaul) hover(x, y);
         if (!interaction.EndPrimaryGesture(nodeHovered)) rotate(SnapYaw(), x, y);
     }
 

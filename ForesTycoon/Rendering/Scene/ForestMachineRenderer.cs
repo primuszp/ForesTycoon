@@ -133,7 +133,7 @@ namespace ForesTycoon
             // Machines side by side next to the hall; the truck lengthwise along the front of the yard.
             var p = depot.Position + (bay < 2 ? new Vector3((bay - 0.5f) * tile * 0.9f, -tile * 0.28f, 0)
                 : new Vector3(0, -tile * (0.72f + 0.2f * (bay - 2)), 0));
-            if (terrain.Map.TryGetSurfaceZ(p.X, p.Y, out float z)) p.Z = z + 0.02f;
+            if (terrain.TryGetVisualGround(p.X, p.Y, out float z)) p.Z = z + 0.02f;
             return p;
         }
 
@@ -255,7 +255,7 @@ namespace ForesTycoon
                     float pileOffset = ForwarderLoading.Slot(Math.Clamp(index, 0, 125), false).X * MetreScale;
                     point = dock.Xy + heading * (1.2f + pileOffset) + across * .35f;
                 }
-                Matrix4 placement = Placement(terrain.Map, point, heading, machine.Kind == ForestMachineKind.Forwarder ? 2.2f : 1.4f);
+                Matrix4 placement = Placement(terrain, point, heading, machine.Kind == ForestMachineKind.Forwarder ? 2.2f : 1.4f);
                 frame?.Place(machine.Id, placement.Row3.Xyz);
                 if (RenderDevice.Visuals?.ShadowPass != true &&
                     !RenderDevice.Visibility.SphereVisible(placement.Row3.Xyz, 4f)) continue;
@@ -288,14 +288,14 @@ namespace ForesTycoon
         }
 
         // Ground-following frame: heading along the path, pitch and roll from the terrain under the machine.
-        private static Matrix4 Placement(TerrainMap map, Vector2 point, Vector2 heading, float halfLength)
+        private static Matrix4 Placement(Terrain terrain, Vector2 point, Vector2 heading, float halfLength)
         {
-            map.TryGetDrivingSurfaceZ(point.X, point.Y, out float z);
+            terrain.TryGetVisualDrivingSurface(point.X, point.Y, out float z);
             Vector3 forward = new(heading.X, heading.Y, 0), left = new(-heading.Y, heading.X, 0);
-            if (map.TryGetDrivingSurfaceZ(point.X + heading.X * halfLength, point.Y + heading.Y * halfLength, out float front) &&
-                map.TryGetDrivingSurfaceZ(point.X - heading.X * halfLength, point.Y - heading.Y * halfLength, out float back))
+            if (terrain.TryGetVisualDrivingSurface(point.X + heading.X * halfLength, point.Y + heading.Y * halfLength, out float front) &&
+                terrain.TryGetVisualDrivingSurface(point.X - heading.X * halfLength, point.Y - heading.Y * halfLength, out float back))
                 forward.Z = (front - back) / (2 * halfLength);
-            if (map.TryGetDrivingSurfaceZ(point.X + left.X, point.Y + left.Y, out float side) && map.TryGetDrivingSurfaceZ(point.X - left.X, point.Y - left.Y, out float other))
+            if (terrain.TryGetVisualDrivingSurface(point.X + left.X, point.Y + left.Y, out float side) && terrain.TryGetVisualDrivingSurface(point.X - left.X, point.Y - left.Y, out float other))
                 left.Z = (side - other) / 2;
             forward.Normalize(); Vector3 up = Vector3.Cross(forward, left).Normalized(); left = Vector3.Cross(up, forward).Normalized();
             return new Matrix4(new Vector4(forward, 0), new Vector4(left, 0), new Vector4(up, 0), new Vector4(point.X, point.Y, z + 0.02f, 1));
@@ -418,7 +418,7 @@ namespace ForesTycoon
             double phase=work.Phase(workTime);
             int tile=work.StackTile;
             StackPlace(terrain.Map,tile,out Vector2 at,out Vector2 heading);
-            Matrix4 stackFrame=Placement(terrain.Map,at,heading,.8f);
+            Matrix4 stackFrame=Placement(terrain,at,heading,.8f);
             int stackCount=ForwarderLoading.Count(work.StackVolume);
             int cargoCount=ForwarderLoading.Count(work.Cargo);
             bool held=work.Held, released=phase>=work.Release;
@@ -483,7 +483,7 @@ namespace ForesTycoon
         // Stack sites (sarangok): an empty one shows its marking stakes, a filled one its round logs.
         private void DrawPiles(Terrain terrain, ForestryLogistics logistics, TimberInventory inventory)
         {
-            terrain.VisitGroundTimber(logistics.Forest, (tile, patch) => DrawGroundTimber(terrain.Map, tile, patch));
+            terrain.VisitGroundTimber(logistics.Forest, (tile, patch) => DrawGroundTimber(terrain, tile, patch));
             if (inventory == null) {
                 foreach (var stack in logistics.Stacks) DrawStack(stack.Tile, stack.Volume);
             } else {
@@ -498,31 +498,37 @@ namespace ForesTycoon
             }
             void DrawStack(int tile, float volume)
             {
-                if (ForwarderLoading.Count(volume) > 0) Stack(terrain.Map, tile, volume);
-                else StackStakes(terrain.Map, tile);
+                if (ForwarderLoading.Count(volume) > 0) Stack(terrain, tile, volume);
+                else StackStakes(terrain, tile);
             }
         }
 
-        private void DrawGroundTimber(TerrainMap map, Tile tile, ForestTreeStore.Patch patch)
+        private void DrawGroundTimber(Terrain terrain, Tile tile, ForestTreeStore.Patch patch)
         {
+            var map = terrain.Map;
             if (patch.Logs?.Count > 0)
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
                     foreach (var log in patch.Logs) {
                         var (butt, tip, radius) = map.GroundLogPlacement(tile, log);
+                        if (terrain.CurvedEstate) {
+                            if (terrain.TryGetVisualGround(butt.X,butt.Y,out float baseZ)) butt.Z = baseZ+radius;
+                            if (terrain.TryGetVisualGround(tip.X,tip.Y,out float endZ)) tip.Z = endZ+radius;
+                        }
                         if (tip != butt) RoundLog(Matrix4.Identity, butt, tip, radius, unchecked((int)log.Tree.Seed));
                     }
                 });
             if (patch.UnattributedTimber > 0) {
                 map.TryGetTileCenter(tile.Id, out var centre);
+                if (terrain.CurvedEstate && terrain.TryGetVisualGround(centre.X,centre.Y,out float z)) centre.Z = z;
                 DrawPile(Matrix4.CreateTranslation(centre), patch.UnattributedTimber);
             }
         }
 
         // Four orange-topped stakes mark where the stack will rise.
-        private static void StackStakes(TerrainMap map, int tile)
+        private static void StackStakes(Terrain terrain, int tile)
         {
-            StackPlace(map, tile, out Vector2 at, out Vector2 heading);
-            Matrix4 placement = Placement(map, at, heading, 0.8f);
+            StackPlace(terrain.Map, tile, out Vector2 at, out Vector2 heading);
+            Matrix4 placement = Placement(terrain, at, heading, 0.8f);
             float s = MetreScale;
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
@@ -576,10 +582,10 @@ namespace ForesTycoon
             at = centre.Xy;
         }
 
-        private void Stack(TerrainMap map, int tile, float volume)
+        private void Stack(Terrain terrain, int tile, float volume)
         {
-            StackPlace(map, tile, out Vector2 at, out Vector2 heading);
-            Matrix4 placement = Placement(map, at, heading, 0.8f);
+            StackPlace(terrain.Map, tile, out Vector2 at, out Vector2 heading);
+            Matrix4 placement = Placement(terrain, at, heading, 0.8f);
             DrawPile(placement, volume);
         }
 

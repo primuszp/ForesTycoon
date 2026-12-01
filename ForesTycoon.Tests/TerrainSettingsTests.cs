@@ -36,6 +36,18 @@ public class TerrainSettingsTests
     }
 
     [Fact]
+    public void RollingRelief_IsDeterministicAndRemovesTerraces()
+    {
+        const int nodes = 65, levels = 12;
+        new TerrainGenerator(42).Generate(nodes, nodes, levels, out var classic, out _);
+        new TerrainGenerator(42).Generate(nodes, nodes, levels, out var rolling, out _, rolling: true);
+        new TerrainGenerator(42).Generate(nodes, nodes, levels, out var repeated, out _, rolling: true);
+        Assert.Equal(rolling.Cast<int>(), repeated.Cast<int>());
+        Assert.NotEqual(classic.Cast<int>(), rolling.Cast<int>());
+        Assert.True(rolling.Cast<int>().Distinct().Count() >= 5);
+    }
+
+    [Fact]
     public void Constructor_RejectsInvalidMaxHeight()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => CreateSettings(maxHeight: 0));

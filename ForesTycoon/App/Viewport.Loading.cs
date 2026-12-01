@@ -26,6 +26,8 @@ namespace ForesTycoon
                     startup ??= new StartupWorldLoad(sceneProject, resumeWorld,
                         handoffProjectPath == null ? SaveRuntimePolicy.RequireCurrent : SaveRuntimePolicy.Handoff, rendering: true);
                     if (!startup.TryTake(out world)) { DrawLoadingScreen(); return; }
+                    if (RememberDisplayPreferences)
+                        world.Graphics.CurvedEstate = DisplayPreference.Read(DisplayPreference.TerrainFile, TerrainGeneration.Curved) == TerrainGeneration.Curved;
                     worldLoad.MapChanged(world);
                     world.Graphics.ForestQuality.Mode = captureDirectory == null ? ForestDetailMode.Adaptive : ForestDetailMode.Camera;
                     if (handoffProjectPath != null) {
@@ -45,14 +47,16 @@ namespace ForesTycoon
                         haulOriginY = screenY;
                     }
                     world.Graphics.InspectGrid = true;
-                    interaction = new WorldInteractionController(world) { TargetPicked = SendTargetPicked };
+                    interaction = new WorldInteractionController(world) { TargetPicked = SendTargetPicked, HaulStopPicked = PickHaulStop,
+                        CompartmentPoint = PickCompartmentPoint, CompartmentReleased = () => management.Selection.ReleaseStroke(world),
+                        PreviewThinning = PreviewThinGesture };
                 }
                 if (startup.PrepareView(world, CreateWorldRenderContext)) {
                     loadingPresented = false;
                     isLoaded = true;
                     if (startupForestDetailMode is ForestDetailMode mode)
                         world.Graphics.ForestQuality.Mode = mode;
-                    else if (RememberForestDetail)
+                    else if (RememberDisplayPreferences)
                         world.Graphics.ForestQuality.Mode = ForestDetailPreference.Read();
                     frameClock.Reset();
                     SetupViewport();

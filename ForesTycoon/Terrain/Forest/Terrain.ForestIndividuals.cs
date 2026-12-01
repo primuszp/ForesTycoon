@@ -262,7 +262,7 @@ namespace ForesTycoon
             int completed = 0, total = chunkIndex.Chunks.Count * (completeForestCache ? 4 : 2);
             foreach (var chunk in chunkIndex.Chunks)
             {
-                DrawCachedTerrain(new[] { chunk }, false);
+                DrawCachedTerrain(new[] { chunk }, false, decorOnly: CurvedEstate);
                 yield return (float)++completed / total;
                 foreach (var lod in forestLods) {
                     if (!completeForestCache && lod != ForestLod.Far) break;
@@ -736,7 +736,7 @@ namespace ForesTycoon
                         geometry.NextStageYear = Math.Min(geometry.NextStageYear,
                             tree.BirthYear + Math.Min(TreeLifePhases.NextAge(tree.Species, phase), TreeLifeStages.NextAge(tree.Species, stage)));
                         if (coverage) {
-                            var instance = ForestIndividualGenerator.CoverageOf(tile, tree, geometry.AnchorYear, phase, out bool whorled);
+                            var instance = ForestIndividualGenerator.CoverageOf(tile, tree, geometry.AnchorYear, phase, out bool whorled, ContactPoint);
                             var group = whorled ? whorledInstances : instances;
                             geometry.LivingSpans.Add(new(tree.Id, id, 0, 0, 0, 0, 0, 0, group.Count, whorled));
                             group.Add(instance);
@@ -787,7 +787,7 @@ namespace ForesTycoon
                         }
                     if (patch.Stumps != null) foreach (var stump in patch.Stumps) {
                         geometry.NextStageYear = Math.Min(geometry.NextStageYear, geometry.AnchorYear + 1.0 / 12);
-                        TreeInstance stem = ForestIndividualGenerator.IndividualStem(tile, stump.Felled, stump.FelledYear);
+                        TreeInstance stem = ForestIndividualGenerator.IndividualStem(tile, stump.Felled, stump.FelledYear, ContactPoint);
                         var wood = DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () => DrawStump(stem, (float)stump.DecayProgress));
                         individualWood.AddRange(wood);
                         individualWoodGrowth.Repeat(new(Vector3.Zero, Vector3.Zero), wood.Length);
@@ -1058,7 +1058,7 @@ namespace ForesTycoon
                     foreach (var cut in geometry.Cuts) {
                         if (geometry.HiddenTiles.Contains(cut.Span.Tile)) continue;
                         var stump = cut.Stump;
-                        DrawStump(ForestIndividualGenerator.IndividualStem(tiles[cut.Span.Tile], stump.Felled, stump.FelledYear), (float)stump.DecayProgress);
+                        DrawStump(ForestIndividualGenerator.IndividualStem(tiles[cut.Span.Tile], stump.Felled, stump.FelledYear, ContactPoint), (float)stump.DecayProgress);
                     }
                 });
             var bounds = visibleRegion.View;

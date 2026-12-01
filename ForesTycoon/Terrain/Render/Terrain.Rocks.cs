@@ -73,7 +73,7 @@ namespace ForesTycoon
                             + new Vector2(-towardWater.Y, towardWater.X) * ((uv.Y - .5f) * .84f);
                     float margin = size * 1.10f;
                     uv = Vector2.Clamp(uv, new Vector2(margin), new Vector2(1 - margin));
-                    SurfacePoint(tile, uv.X, uv.Y, out float x, out float y, out float z);
+                    ContactPoint(tile, uv.X, uv.Y, out float x, out float y, out float z);
                     AppendRock(output, tile, new(x, y, z), size * tileSpan, stoneSeed, bedrock, bank);
                 }
             }
@@ -105,7 +105,7 @@ namespace ForesTycoon
                 Vector2 offset = direction * (radius * (.84f + .16f * TreeRandom(seed, 20u + (uint)i)));
                 Vector2 toe = centre.Xy + offset * .90f;
                 // Bury each toe against its own terrain triangle so flat slabs also meet the downhill side.
-                SurfacePoint(tile, (toe.X - tile.W.xPos) / tileSizeH, (toe.Y - tile.W.yPos) / tileSizeV, out _, out _, out float toeZ);
+                ContactPoint(tile, (toe.X - tile.W.xPos) / tileSizeH, (toe.Y - tile.W.yPos) / tileSizeV, out _, out _, out float toeZ);
                 foot[i] = new(toe.X, toe.Y, Math.Min(centre.Z, toeZ) - height * .12f);
                 shoulder[i] = centre + new Vector3(offset.X, offset.Y, height * shape.Shoulder);
                 float tilt = shape == Wedge ? .26f : .09f;

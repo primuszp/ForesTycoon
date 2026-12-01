@@ -57,7 +57,7 @@ namespace ForesTycoon
 
             using (RenderDevice.CreateStateScope().AlphaBlend())
             {
-                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
+                DynamicPrimitiveBatch.Draw(TileFillTopology, () =>
                 {
                     DynamicPrimitiveBatch.Color4(fill);
                     for (int i = 0; i < count; i++) TileQuad(tiles[tileIds[i]]);
@@ -74,8 +74,20 @@ namespace ForesTycoon
             }
         }
 
-        private static void EmitTileOutline(Tile tile)
+        private PrimitiveTopology TileFillTopology => CurvedEstate ? PrimitiveTopology.Triangles : PrimitiveTopology.Quads;
+
+        private void EmitTileOutline(Tile tile)
         {
+            if (CurvedEstate) {
+                if (!visibleChunkSet.Contains(chunkIndex.GetByTile(tile.Id))) return;
+                var patch = ContactPatch(tile);
+                foreach (var edge in patch.Edges)
+                    for (int i = 1; i < edge.Length; i++) {
+                        DynamicPrimitiveBatch.Vertex3(patch.Points[edge[i-1]]);
+                        DynamicPrimitiveBatch.Vertex3(patch.Points[edge[i]]);
+                    }
+                return;
+            }
             Edge(tile.W, tile.S);
             Edge(tile.S, tile.E);
             Edge(tile.E, tile.N);
@@ -88,8 +100,12 @@ namespace ForesTycoon
             }
         }
 
-        private static void TileQuad(Tile tile)
+        private void TileQuad(Tile tile)
         {
+            if (CurvedEstate) {
+                if (visibleChunkSet.Contains(chunkIndex.GetByTile(tile.Id))) EmitReliefTile(tile);
+                return;
+            }
             DynamicPrimitiveBatch.Vertex3(tile.W.xPos, tile.W.yPos, tile.W.zPos);
             DynamicPrimitiveBatch.Vertex3(tile.S.xPos, tile.S.yPos, tile.S.zPos);
             DynamicPrimitiveBatch.Vertex3(tile.E.xPos, tile.E.yPos, tile.E.zPos);

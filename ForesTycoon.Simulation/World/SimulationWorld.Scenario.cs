@@ -107,7 +107,7 @@ namespace ForesTycoon
         }
 
         internal static TerrainSettings ScenarioSettings(WorldScenario scenario) =>
-            TerrainSettings.Default.WithNodeSize(scenario.Size + 1, scenario.Seed).WithMaxHeight(scenario.MaxHeight);
+            TerrainSettings.Default.WithNodeSize(scenario.Size + 1, scenario.Seed).WithMaxHeight(scenario.MaxHeight).WithRollingRelief(scenario.RollingRelief);
 
         /// <summary>Replaces this world with a new one built from the scenario; the scenario stays the project's map.</summary>
         internal void StartScenario(WorldScenario scenario, RuleProject definition = null)

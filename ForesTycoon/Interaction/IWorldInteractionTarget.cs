@@ -20,7 +20,9 @@ namespace ForesTycoon
         void QueueRoadRepair(int startTileId, int endTileId) => throw new System.NotSupportedException();
         void SetRoadRepairPreview(int startTileId, int endTileId) { }
         void QueueSkidTrailPath(int startTileId, int endTileId, bool remove) => throw new System.NotSupportedException();
+        void QueueDigCanal(int startTileId, int endTileId) => throw new System.NotSupportedException();
         void SetSkidTrailPreview(int startTileId, int endTileId, bool remove) { }
+        void SetCanalPreview(int startTileId, int endTileId) { }
         void QueuePlantForest(int tileId, ForestSpecies species);
         void QueueHarvestForest(int tileId);
         void QueuePlantForestArea(int startTileId, int endTileId, ForestSpecies species);

@@ -67,7 +67,7 @@ namespace ForesTycoon
                 if (shrub)
                 {
                     var uv = new Vector2(.28f + .44f * TreeRandom(seed, 9802), .28f + .44f * TreeRandom(seed, 9803));
-                    SurfacePoint(tile, uv.X, uv.Y, out float x, out float y, out float z);
+                    ContactPoint(tile, uv.X, uv.Y, out float x, out float y, out float z);
                     float height = Math.Min(tileSizeH, tileSizeV) * (.19f + .09f * TreeRandom(seed, 9804));
                     AppendMeadowModel(output, MeadowPlant.Hawthorn, new(x, y, z), height, seed,
                         new(understory.Foliage, understory.Blossom, understory.Fruit));
@@ -91,7 +91,7 @@ namespace ForesTycoon
                 uint plant = TreeHash(i, seed ^ 9705u);
                 float angle = TreeRandom(plant, 1) * MathF.Tau;
                 var uv = centre + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (.21f * MathF.Sqrt(TreeRandom(plant, 2)));
-                SurfacePoint(tile, uv.X, uv.Y, out float x, out float y, out float z);
+                ContactPoint(tile, uv.X, uv.Y, out float x, out float y, out float z);
                 float height = Math.Min(tileSizeH, tileSizeV) * (.055f + .042f * TreeRandom(plant, 3)) * understory.GrassGrowth;
                 AppendMeadowModel(output, MeadowPlant.Timothy, new(x, y, z), height, plant, new(1, understory.Spike));
             }
@@ -123,7 +123,7 @@ namespace ForesTycoon
                 float angle = i * 2.39996f + (TreeRandom(plant, 1) - .5f) * .85f;
                 float distance = MathF.Sqrt((i + TreeRandom(plant, 2)) / blooms);
                 Vector2 uv = centre + distance * (axis * (.24f * MathF.Cos(angle)) + side * (.14f * MathF.Sin(angle)));
-                SurfacePoint(tile, uv.X, uv.Y, out float x, out float y, out float z);
+                ContactPoint(tile, uv.X, uv.Y, out float x, out float y, out float z);
                 float radius = tileSpan * (.023f + .013f * TreeRandom(plant, 3));
                 AppendFlower(output, new(x, y, z), radius * appearance.Growth, plant, species, appearance);
             }

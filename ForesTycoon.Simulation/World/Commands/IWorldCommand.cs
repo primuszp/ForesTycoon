@@ -9,7 +9,7 @@ namespace ForesTycoon
     interface IWorldCommandTarget
     {
         void ExecuteDefineCompartment(int[] corners) => throw new System.NotSupportedException();
-        void ExecuteCompartmentOrder(int tile, CompartmentWork work, int option) => throw new System.NotSupportedException();
+        void ExecuteCompartmentOrder(int tile, CompartmentWork work, int option, string previewMarks = null) => throw new System.NotSupportedException();
         void ExecuteRuleProject(string json) => throw new System.NotSupportedException();
         void ExecuteBehaviors(string json) => throw new System.NotSupportedException();
         void ExecuteTrafficPassage(string json) => throw new System.NotSupportedException();
@@ -23,8 +23,10 @@ namespace ForesTycoon
         void ExecuteRoadMaintenance(int start, int end, bool enabled) => throw new System.NotSupportedException();
         void ExecuteRoadRepair(int startTileId, int endTileId) => throw new System.NotSupportedException();
         void ExecuteSkidTrailPath(int startTileId, int endTileId, bool remove) => throw new System.NotSupportedException();
+        void ExecuteDigCanal(int startTileId, int endTileId) => throw new System.NotSupportedException();
         void ExecuteBuyFleetVehicle(int depot, FleetVehicleType type) => throw new System.NotSupportedException();
         void ExecuteRepeatHaul(int truck, bool repeat) => throw new System.NotSupportedException();
+        void ExecuteTimberHaul(TimberHaulOrder order) => throw new System.NotSupportedException();
         void ExecuteLandingCapacity(int tile, int capacity) => throw new System.NotSupportedException();
         void ExecutePlantInvestment(int tile, ForestIndustry type) => throw new System.NotSupportedException();
         void ExecutePlantRenovation(int tile) => throw new System.NotSupportedException();

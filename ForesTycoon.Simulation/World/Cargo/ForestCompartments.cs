@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace ForesTycoon;
 
 internal sealed record ForestCompartment(int Number, int[] Corners, int[] Tiles, ForestBoundary.Span[] Outline);
-internal enum CompartmentWork { Plant, Tend, Thin, Harvest, BuildFence, RepairFence, SetFenceMaintenance, PlanRotation, PlanContinuousCover, ApplyTreatment, PlanConversion }
+internal enum CompartmentWork { Plant, Tend, Thin, Harvest, BuildFence, RepairFence, SetFenceMaintenance, PlanRotation, PlanContinuousCover, ApplyTreatment, PlanConversion, SavePlan, SaveTemplate, IssueStep, Reshape }
 
 internal sealed partial class ForestryLogistics
 {
@@ -76,18 +76,41 @@ internal sealed partial class ForestryLogistics
     internal List<(int Number, ForestBoundary.Span Span)> OutlineAt(int tile) => outlines.GetValueOrDefault(tile);
     internal ForestCompartment CompartmentAt(int tile) => compartmentAt.GetValueOrDefault(tile);
 
-    internal bool DefineCompartment(int[] corners)
+    internal string BoundaryChangeProblem(ForestCompartment parcel, int[] tiles)
+    {
+        if (FencedCompartments.Contains(parcel.Number) && !tiles.SequenceEqual(parcel.Tiles))
+            return "A megépült vadkerítés rögzíti ennek a részletnek a határát.";
+        var proposed = tiles.ToHashSet();
+        if (Sites.Any(s => s.CompartmentNumber == parcel.Number && !s.Tiles.All(proposed.Contains) ||
+            s.CompartmentNumber == 0 && s.Tiles.Any(t => proposed.Contains(t) && CompartmentAt(t) != parcel) && !s.Tiles.All(proposed.Contains)))
+            return "A határ nem vághat ketté kijelölt munkaterületet.";
+        return null;
+    }
+
+    internal bool DefineCompartment(int[] corners, ForestCompartment replacing = null)
     {
         if (!ForestBoundary.TryFill(corners, terrain.Settings.TileColumns, terrain.Settings.TileRows, out var tiles)) {
             Status = "Legalább három különböző határpont és önmagát nem metsző, zárt terület szükséges.";
             return false;
         }
-        if (tiles.Any(compartmentAt.ContainsKey)) {
+        if (tiles.Any(t => CompartmentAt(t) is {} owner && owner != replacing)) {
             Status = "A kijelölés érint egy meglévő erdőrészletet.";
             return false;
         }
-        var parcel = new ForestCompartment(Compartments.Count + 1, (int[])corners.Clone(), tiles, ForestBoundary.Outline(tiles, terrain.Settings.TileRows).ToArray());
-        Compartments.Add(parcel);
+        if (replacing != null && BoundaryChangeProblem(replacing, tiles) is {} problem) { Status = problem; return false; }
+        var parcel = new ForestCompartment(replacing?.Number ?? Compartments.Count + 1, (int[])corners.Clone(), tiles, ForestBoundary.Outline(tiles, terrain.Settings.TileRows).ToArray());
+        if (replacing == null) Compartments.Add(parcel);
+        else {
+            foreach (int tile in replacing.Tiles) {
+                compartmentAt.Remove(tile);
+                if (outlines.TryGetValue(tile, out var edges)) {
+                    edges.RemoveAll(edge => edge.Number == replacing.Number);
+                    if (edges.Count == 0) outlines.Remove(tile);
+                }
+            }
+            Compartments[parcel.Number-1] = parcel;
+            FenceRevision++;
+        }
         foreach (int tile in tiles) compartmentAt.Add(tile, parcel);
         foreach (var span in parcel.Outline) {
             if (!outlines.TryGetValue(span.Tile, out var lines)) outlines.Add(span.Tile, lines = new());
@@ -107,16 +130,21 @@ internal sealed class DefineCompartmentCommand(int[] corners) : IWorldCommand
     public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.DefineCompartment, 0, 0, 0, 0, false, JsonSerializer.Serialize(points));
 }
 
-internal sealed class CompartmentOrderCommand(int tile, CompartmentWork work, int option) : IWorldCommand
+internal sealed class CompartmentOrderCommand(int tile, CompartmentWork work, int option, string previewMarks = null) : IWorldCommand
 {
-    public void Execute(IWorldCommandTarget world) => world.ExecuteCompartmentOrder(tile, work, option);
-    public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.CompartmentOrder, tile, (int)work, option, 0, false);
+    public void Execute(IWorldCommandTarget world) => world.ExecuteCompartmentOrder(tile, work, option, previewMarks);
+    public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.CompartmentOrder, tile, (int)work, option, 0, false, previewMarks);
 }
 
 partial class SimulationWorld
 {
     internal void QueueCompartment(int[] corners) => Enqueue(new DefineCompartmentCommand(corners));
+    internal void QueueBoundaryChange(ForestCompartment parcel, int[] corners) =>
+        Enqueue(new CompartmentOrderCommand(parcel.Corners[0], CompartmentWork.Reshape, parcel.Number, JsonSerializer.Serialize(corners)));
     internal void QueueCompartmentOrder(int tile, CompartmentWork work, int option = 0) => Enqueue(new CompartmentOrderCommand(tile, work, option));
+    internal void QueuePreviewedThinning(CompartmentThinningPreview preview) =>
+        Enqueue(new CompartmentOrderCommand(preview.Parcel.Corners[0], CompartmentWork.Thin, preview.Percent,
+            JsonSerializer.Serialize(preview.Order())));
     void IWorldCommandTarget.ExecuteDefineCompartment(int[] corners) => ExecuteCommandSynchronously(new DefineCompartmentCommand(corners));
-    void IWorldCommandTarget.ExecuteCompartmentOrder(int tile, CompartmentWork work, int option) => ExecuteCommandSynchronously(new CompartmentOrderCommand(tile, work, option));
+    void IWorldCommandTarget.ExecuteCompartmentOrder(int tile, CompartmentWork work, int option, string previewMarks) => ExecuteCommandSynchronously(new CompartmentOrderCommand(tile, work, option, previewMarks));
 }

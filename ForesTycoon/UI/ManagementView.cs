@@ -8,7 +8,7 @@ namespace ForesTycoon
 {
     /// <summary>What the player asked for from the management panel; the viewport carries it out.</summary>
     internal readonly record struct ManagementRequest(ManagementRequestKind Kind, int TileId, ForestSpecies Species = ForestSpecies.None);
-    internal enum ManagementRequestKind : byte { None, Focus, Plant, Harvest, Thin }
+    internal enum ManagementRequestKind : byte { None, Focus, Plant, Harvest, Thin, ShowCompartment, OpenTreatmentPlan }
 
     /// <summary>
     /// Management lenses (water, soil, health, stand, to-do) as a top-down tile raster with a
@@ -21,7 +21,7 @@ namespace ForesTycoon
 
         private static readonly string[][] Layers =
         {
-            new[] { "Elérhető gyökérzónavíz", "Aszálystressz", "Túlnedvesség" },
+            new[] { "Elérhető gyökérzónavíz", "Aszálystressz", "Túlnedvesség", "Parti sáv" },
             new[] { "Talajtípus", "Termékenység", "Vízkapacitás" },
             new[] { "Vitalitás", "Limitáló tényező", "Elhalt fák aránya" },
             new[] { "Fafaj", "Érettség", "Fakészlet", "Sűrűség" },
@@ -37,6 +37,10 @@ namespace ForesTycoon
         private Lens lens = Lens.Todo;
         private int layer;
         private readonly CompartmentPanel compartments = new();
+        internal CompartmentSelection Selection => compartments.Selection;
+        internal void DrawSelectedStemMap(GameWorld world, float maximumExtent) =>
+            compartments.DrawParcelStemMap(world, Selection.Preview, maximumExtent);
+        internal int SelectedTile => selected;
         private int selected = -1;
         private ForestTileSurvey[] survey;
         private TerrainMap surveyMap;
@@ -91,7 +95,13 @@ namespace ForesTycoon
             ImGui.SameLine();
             ImGui.BeginGroup();
             ImGui.PushItemWidth(230);
-            if (lens == Lens.Stand) compartments.Draw(world, selected, world.QueueCompartment);
+            if (lens == Lens.Stand) {
+                if ((Selection.Preview != null || Selection.Drawing || Selection.Parcel != null) && ImGui.SmallButton("Mutasd a 3D terepen"))
+                    request = new(ManagementRequestKind.ShowCompartment, selected);
+                if (world.Logistics.CompartmentAt(selected) != null && ImGui.SmallButton("Kezelési terv"))
+                    request = new(ManagementRequestKind.OpenTreatmentPlan, selected);
+                compartments.Draw(world, selected, SelectTile);
+            }
             DrawPanel(world, soils, ref request);
             ImGui.PopItemWidth();
             ImGui.EndGroup();
@@ -176,6 +186,7 @@ namespace ForesTycoon
             var start = ImGui.GetCursorScreenPos();
             ImGui.InvisibleButton("##management-map", size);
             bool hovered = ImGui.IsItemHovered();
+            bool tracing = ImGui.IsItemActive() && ImGui.IsMouseDown(ImGuiMouseButton.Left);
             var draw = ImGui.GetWindowDrawList();
             for (int x = 0; x < columns; x++)
                 for (int y = 0; y < rows; y++)
@@ -191,8 +202,10 @@ namespace ForesTycoon
                 int column = Math.Clamp((int)(position.X / size.X * grid.Columns), 0, grid.Columns - 1);
                 int row = Math.Clamp((int)(position.Y / size.Y * grid.Rows), 0, grid.Rows - 1);
                 int id = grid.TileId(column, row);
-                if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) selected = id;
-                if (ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) request = new(ManagementRequestKind.Focus, id);
+                if (lens != Lens.Stand || !Selection.Drawing) {
+                    if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) selected = id;
+                    if (ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) request = new(ManagementRequestKind.Focus, id);
+                }
                 Tooltip(world, id, column, row);
             }
             if (lens == Lens.Stand) {
@@ -201,9 +214,9 @@ namespace ForesTycoon
                     var mouse = ImGui.GetMousePos() - start;
                     over = grid.TileId(Math.Clamp((int)(mouse.X / scale), 0, grid.Columns - 1), Math.Clamp((int)(mouse.Y / scale), 0, grid.Rows - 1));
                 }
-                compartments.MapOverlay(world, start, scale, grid.Rows, over);
+                compartments.MapOverlay(world, start, scale, grid.Rows, over, tracing);
             }
-            if ((uint)selected < (uint)grid.Count)
+            if ((uint)selected < (uint)grid.Count && !(lens == Lens.Stand && (Selection.Drawing || world.Logistics.CompartmentAt(selected) != null)))
             {
                 int column = selected / grid.Rows, row = selected % grid.Rows;
                 var p = start + new NVec2(column * size.X / grid.Columns, row * size.Y / grid.Rows);
@@ -242,6 +255,15 @@ namespace ForesTycoon
                 }
         }
 
+        // The bank zone the seepage rule reads: nearer the water and closer to its level is darker blue.
+        private static NVec4 BankColour(TerrainMap map, int id)
+        {
+            double distance = map.BankDistance(id);
+            if (distance == TerrainMap.NoBank) return Land;
+            float reach = (float)(1 - distance / (TerrainMap.BankReach + 1)), low = (float)Math.Clamp(1 - map.BankHeight(id) / 2, 0, 1);
+            return Ramp(WaterRamp, 0.4f + 0.6f * reach * low);
+        }
+
         private NVec4 Colour(GameWorld world, int id)
         {
             var s = survey[id];
@@ -252,7 +274,8 @@ namespace ForesTycoon
                     {
                         0 => Ramp(WaterRamp, s.WaterAvailability * 0.66f + s.Waterlogging * 0.34f),
                         1 => Ramp(WaterRamp, 0.5f * (1 - s.Drought)),
-                        _ => Ramp(WaterRamp, 0.5f + 0.5f * s.Waterlogging)
+                        2 => Ramp(WaterRamp, 0.5f + 0.5f * s.Waterlogging),
+                        _ => BankColour(world.Map, id)
                     };
                 case Lens.Soil:
                     var profile = world.Soils.Profile(id);
@@ -295,7 +318,8 @@ namespace ForesTycoon
                 {
                     0 => "Barna: száraz · homok: optimális · kék: telített",
                     1 => "Kék: nincs aszály · barna: erős aszálystressz",
-                    _ => "Homok: nincs pangóvíz · sötétkék: tartósan telített"
+                    2 => "Homok: nincs pangóvíz · sötétkék: tartósan telített",
+                    _ => "Sötétkék: a víz mellett, a vízszint közelében · homok: a sáv széle, 3 csempe vagy 2 m a víz fölött · szürke: kívül esik"
                 },
                 Lens.Soil when layer == 0 => null,
                 Lens.Soil => "Világos: alacsony · sötétzöld: magas",

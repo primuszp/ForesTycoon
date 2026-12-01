@@ -63,6 +63,7 @@ namespace ForesTycoon.Ecology
         ThinningDesignated,
         Tended,
         NoEligiblePlantation,
-        OutOfSeason
+        OutOfSeason,
+        PreviewChanged
     }
 }

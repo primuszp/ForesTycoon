@@ -23,15 +23,15 @@ namespace ForesTycoon.Map
         }
 
         /// <summary>Legenerálja a kvantált magasságot és a folyó-maszkot a négyzetes rácson.</summary>
-        public void Generate(int nodeCols, int nodeRows, int maxHeight, out int[,] targetW, out bool[,] isRiver)
+        public void Generate(int nodeCols, int nodeRows, int maxHeight, out int[,] targetW, out bool[,] isRiver, bool rolling = false)
         {
             var result = new WorkResult<(int[,] Heights, bool[,] Rivers)>();
-            SimulationWork.Complete(GenerateWork(nodeCols, nodeRows, maxHeight, result));
+            SimulationWork.Complete(GenerateWork(nodeCols, nodeRows, maxHeight, result, rolling));
             (targetW, isRiver) = result.Value;
         }
 
         internal IEnumerable<int> GenerateWork(int nodeCols, int nodeRows, int maxHeight,
-            WorkResult<(int[,] Heights, bool[,] Rivers)> result)
+            WorkResult<(int[,] Heights, bool[,] Rivers)> result, bool rolling = false)
         {
             if (nodeCols < 2 || nodeCols != nodeRows)
                 throw new ArgumentException("Terrain generation requires a square node grid of at least 2×2.");
@@ -122,11 +122,19 @@ namespace ForesTycoon.Map
                     double basinNoise = FBM(nx * 3.6 + 11.0, ny * 3.8 + 17.0, 4, 0.55);
                     double basinCarve = Math.Max(0.0, -basinNoise - 0.12) * 0.28;
                     double inlandRise = Math.Max(0.0, nx - 0.25) * 0.18;
+                    if (rolling)
+                    {
+                        // Domain-warped noise gives rounded hills and valleys; Diamond-Square keeps the large-scale layout.
+                        double wx = nx + FBM(nx * 2.0 + 31.0, ny * 2.0 + 7.0, 3, 0.5) * 0.35;
+                        double wy = ny + FBM(nx * 2.0 + 13.0, ny * 2.0 + 41.0, 3, 0.5) * 0.35;
+                        double hills = Math.Clamp(FBM(wx * 3.2, wy * 3.2, 5, 0.5) * 1.6 + 0.5, 0.0, 1.0);
+                        h[x, y] = h[x, y] * 0.45 + hills * 0.55;
+                    }
                     h[x, y] = Math.Max(0.0, Math.Min(1.0, h[x, y] * 0.78 + ridge + inlandRise - coastDrop - basinCarve));
                 }
 
             // ── 4. 3× simítás ─────────────────────────────────────────────────
-            for (int pass = 0; pass < 3; pass++)
+            for (int pass = 0, passes = rolling ? 1 : 3; pass < passes; pass++)
             {
                 double[,] s = new double[size, size];
                 for (int x = 0; x < size; x++)
@@ -165,7 +173,7 @@ namespace ForesTycoon.Map
                 for (int v = 0; v < nodeRows; v++)
                 {
                     yield return 1;
-                    double val = TerraceMap(h[u, v], maxHeight);
+                    double val = rolling ? h[u, v] : TerraceMap(h[u, v], maxHeight);
                     int height = (int)Math.Round(val * maxHeight);
                     targetW[u, v] = Math.Max(0, Math.Min(maxHeight, height));
                 }

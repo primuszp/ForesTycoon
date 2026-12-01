@@ -84,7 +84,7 @@ namespace ForesTycoon
         private readonly ForestDetailMode? startupForestDetailMode;
         private bool forestDetailSaveFailed;
         private string graphicsAdapter;
-        private bool RememberForestDetail => captureDirectory == null && !smokeTestFrameLimit.HasValue;
+        private bool RememberDisplayPreferences => captureDirectory == null && !smokeTestFrameLimit.HasValue;
         private bool samplingForestTime;
         private double nextForestMemorySample;
         private ulong frameIndex;
@@ -208,7 +208,7 @@ namespace ForesTycoon
                 graphicsAdapter = RenderDevice.Backend.RendererName;
                 postProcess = new DioramaPostProcess(multisampleScene: true);
                 GameSpeed = 1;   // start at the slow 1×
-                imgui = new ImGuiController();
+                imgui = new ImGuiController(ImGuiController.Hud, rasterScale: DpiScale);
                 HudTheme.Apply();
                 isLoaded = false;
                 frameClock.Reset();
@@ -259,6 +259,10 @@ namespace ForesTycoon
             frameIndex++;
 
             RenderContext renderContext = CreateWorldRenderContext();
+            var selected = management.Selection;
+            selected.Select(world, management.SelectedTile);
+            world.SetParcelSelection(interaction.ActiveTool == TerrainEditTool.TimberHaul ? HaulBoundary() :
+                ShowCompartmentSelection ? selected : null, UiCapturesPointer ? -1 : world.HoveredTileId);
             frameProfile?.Mark("viewport.setup", false);
             var output = new SceneFrameOutput(postProcess, FramebufferWidth, FramebufferHeight, DpiScale,
                 new Vector4(backdrop, BG_COLOR.A / 255f), UpdateDioramaFocus);
@@ -434,7 +438,8 @@ namespace ForesTycoon
             frameProfile?.Mark("viewport.simulation", true);
             performance.BeginSimulation();
             SimulationFrameResult result = default;
-            if (!worldLoad.AdvancePreparation() && !ruleProjectLink.HandoffPending) {
+            if (!worldLoad.AdvancePreparation() && !ruleProjectLink.HandoffPending &&
+                !management.Selection.Advance(world, management.SelectedTile)) {
                 result = simulation.AdvanceWork(frameClock.SimulationDeltaSeconds, world);
             }
             if (worldLoad.TryFinish(world, out var load)) {
@@ -531,6 +536,10 @@ namespace ForesTycoon
 
         private void SelectTool(TerrainEditTool tool)
         {
+            if (tool != TerrainEditTool.Compartment && (interaction.ActiveTool != tool || tool == TerrainEditTool.Inspect)) {
+                management.Selection.EndBoundary();
+                management.Selection.ClearPreview();
+            }
             interaction.SelectTool(tool);
             world.Graphics.InspectGrid = tool == TerrainEditTool.Inspect;
             world.Graphics.SawmillPreview=tool==TerrainEditTool.PlaceSawmill||tool==TerrainEditTool.PlaceDepot;
@@ -584,11 +593,12 @@ namespace ForesTycoon
             if (!CustomUnProject(new Vector3(px, fy, 0.0f), pickModelMatrix, pickProjMatrix, pickViewMatrix, out Vector3 rayNear)) return false;
             if (!CustomUnProject(new Vector3(px, fy, 1.0f), pickModelMatrix, pickProjMatrix, pickViewMatrix, out Vector3 rayFar)) return false;
 
-            return world != null && world.TryRaycastTerrain(rayNear, rayFar, out worldPos);
+            return world != null && world.PickDisplayedTerrain(rayNear, rayFar, out worldPos);
         }
 
         private void UpdateHover(int x, int y)
         {
+            if (interaction?.ActiveTool == TerrainEditTool.TimberHaul) UpdateHaulLabelHover(x,y);
             int screenPxY = Height - y;
             mouseX = screenX + x         / zoom;
             mouseY = screenY + screenPxY / zoom;
@@ -775,7 +785,7 @@ namespace ForesTycoon
             startup?.Dispose(); startup = null;
             frameProfile?.Dispose(); frameProfile = null;
             forestFrameTiming?.Dispose(); forestFrameTiming = null;
-            roadSurveys.Dispose(); orderPreviews.Dispose(); imgui?.Dispose(); postProcess?.Dispose(); world?.Dispose();
+            roadSurveys.Dispose(); orderPreviews.Dispose(); haulPreviews.Dispose(); imgui?.Dispose(); postProcess?.Dispose(); world?.Dispose();
             imgui = null; postProcess = null; world = null; isLoaded = false; glResourcesDisposed = true;
         }
 
@@ -799,12 +809,17 @@ namespace ForesTycoon
         protected override void MouseDownScene(MouseButtonEventArgs e)
         {
             if (!SceneInputEnabled) return;
+            if (e.Button == MouseButton.Left && !UiCapturesPointer &&
+                TryEditTerrainStem(new(MousePosition.X, MousePosition.Y), (e.Modifiers & KeyModifiers.Shift) != 0)) {
+                stemPointerDown = true; RequestFrame(); return;
+            }
             sceneInput.Down(interaction, e.Button, (int)Math.Round(MousePosition.X), (int)Math.Round(MousePosition.Y), Height, UiCapturesPointer);
             RequestFrame();
         }
 
         protected override void MouseUpScene(MouseButtonEventArgs e)
         {
+            if (e.Button == MouseButton.Left && stemPointerDown) { stemPointerDown = false; RequestFrame(); return; }
             if (!SceneInputEnabled) return;
             sceneInput.Up(interaction, e.Button, (int)Math.Round(MousePosition.X), (int)Math.Round(MousePosition.Y), nodeHovered, UiCapturesPointer);
             RequestFrame();
@@ -821,6 +836,14 @@ namespace ForesTycoon
         {
             if (e.Key == Keys.Escape && worldLoad.Pending) { worldLoad.Cancel(); return; }
             if (!SceneInputEnabled || imgui != null && ImGui.GetIO().WantTextInput) return;
+            bool undoBoundary = e.Key == Keys.Backspace || e.Key == Keys.Z && (e.Modifiers & KeyModifiers.Control) != 0;
+            if (management.Selection.Drawing && (e.Key is Keys.Enter or Keys.KeyPadEnter || undoBoundary)) {
+                if (!e.IsRepeat) {
+                    if (undoBoundary) management.Selection.UndoPoint(world);
+                    else CompartmentPanel.ConfirmBoundary(world, management.Selection, management.SelectTile);
+                }
+                RequestFrame(); return;
+            }
             if (HandleShortcut(GameShortcuts.Resolve(e.Key, e.Modifiers)) || sceneInput.CameraKey(e.Key)) RequestFrame();
         }
     }

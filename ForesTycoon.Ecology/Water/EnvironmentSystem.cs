@@ -18,6 +18,8 @@ namespace ForesTycoon.Ecology
         internal static bool IsValidForestYearSeconds(double seconds) => EcologyTime.IsValidForestYearSeconds(seconds);
         internal const double HoursPerSecond = EcologyTime.HoursPerSecond;
         internal const double StepSeconds = EcologyTime.StepSeconds;
+        /// <summary>Lakes settle their volume once per water hour (60 game seconds), not every water step.</summary>
+        internal const double LakeSettleSeconds = 60;
         internal double HoursPerStep => StepSeconds * weather.HoursPerSecond;
         internal double Cover(int id) => (uint)id < (uint)CellCount ? vegetation[id].Cover : 0;
         private double[] springRates;
@@ -235,12 +237,16 @@ namespace ForesTycoon.Ecology
 
         private IEnumerable<int> AdvanceWork(double seconds)
         {
+            long hour = (long)Math.Floor(weather.Time / LakeSettleSeconds);
             while (seconds > 1e-9)
             {
                 var interval = weather.AdvanceInterval(seconds);
                 foreach (int work in WaterStepWork(interval)) yield return work;
                 seconds -= interval.Seconds;
             }
+            long crossed = (long)Math.Floor(weather.Time / LakeSettleSeconds) - hour;
+            if (crossed > 0)
+                foreach (int work in habitat.ExchangeStandingWaterWork(this, crossed * LakeSettleSeconds * weather.HoursPerSecond)) yield return work;
             Revision++;
             RefreshLocalClimate();
             foreach (int work in SummarizeWork()) yield return work;

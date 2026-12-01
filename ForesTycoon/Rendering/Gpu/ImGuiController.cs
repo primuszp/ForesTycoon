@@ -31,7 +31,7 @@ namespace ForesTycoon
             /// <summary>The same profile at another UI size, e.g. a smaller one on a laptop screen.</summary>
             internal FontProfile Scaled(float scale) => this with { Body = Body * scale, Title = Title * scale, LargeTitle = LargeTitle * scale };
         }
-        internal static readonly FontProfile Hud = new(16f, 22f, 34f, false);
+        internal static readonly FontProfile Hud = new(18f, 24f, 34f, false);
         internal static readonly FontProfile Authoring = new(18f, 22f, 30f, true);
         private readonly FontProfile profile;
         // Glyphs are rasterised at this many pixels per point (2 on Retina) and drawn back at point size, so text stays sharp.

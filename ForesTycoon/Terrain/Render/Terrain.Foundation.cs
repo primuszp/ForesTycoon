@@ -7,7 +7,9 @@ namespace ForesTycoon
     /// <summary>Paints the road foundations (embankments and cuttings) classified by <see cref="TerrainMap"/>.</summary>
     partial class Terrain
     {
-        internal void DrawRoadFoundations()
+        internal void DrawRoadFoundations() => DrawRoadFoundations(CurvedEstate);
+
+        private void DrawRoadFoundations(bool curved)
         {
             if (roads.Count == 0) return;
             int tpc = nodeRows - 1;
@@ -19,6 +21,13 @@ namespace ForesTycoon
                     foreach (Tile t in VisibleNetwork.Roads)
                     {
                         int u = t.Id / tpc, v = t.Id % tpc;
+                        if (curved) {
+                            // The earthwork and its upper surface are already in the terrain mesh.
+                            // An independent raised deck can still expose a face at the shared edge.
+                            Riser(u,v-1,t.W,t.S); Riser(u+1,v,t.S,t.E);
+                            Riser(u,v+1,t.E,t.N); Riser(u-1,v,t.N,t.W);
+                            continue;
+                        }
                         RoadFootprintCorners(t, out Vector3 iW, out Vector3 iS, out Vector3 iE, out Vector3 iN);
 
                         DynamicPrimitiveBatch.Color4(RoadFoundationColor);
@@ -29,6 +38,14 @@ namespace ForesTycoon
                 });
             }
 
+            void Riser(int u,int v,Node a,Node b) {
+                if (!checkTile(u,v)) return;
+                var land = getTileByCoords(u,v);
+                if (map.IsNetworkTile(land.Id)) return;
+                var topA = RoadCorner(a); var topB = RoadCorner(b);
+                if (topA.Z == a.zPos && topB.Z == b.zPos) return;
+                DrawFoundationFace(new(land.Id,topA,topB,new(a.xPos,a.yPos,a.zPos),new(b.xPos,b.yPos,b.zPos)));
+            }
         }
 
         private void DrawFoundationTerrainSurfaces()
