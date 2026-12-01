@@ -33,9 +33,9 @@ namespace ForesTycoon
         private const double ToastSeconds = 4.5;
         private (ForestryActionResult Action, ForestryAreaSummary Area) lastForestryToast;
 
-        private void ShowToast(string text, NVec4 color)
+        private void ShowToast(string text, NVec4 color, int tile = -1)
         {
-            AddJournal(text, color);
+            AddJournal(text, color, tile);
         }
 
         private void DrawImGui()
@@ -523,7 +523,7 @@ namespace ForesTycoon
             if (sendVehicleId < 0) return;
             var state = CheckPick(tile, out var reason);
             if (state == OrderTargetState.Pending) return;
-            if (state == OrderTargetState.Invalid) { ShowToast(string.IsNullOrEmpty(reason) ? "Ide nem küldhető." : reason, HudTheme.Bad); return; }
+            if (state == OrderTargetState.Invalid) { ShowToast(string.IsNullOrEmpty(reason) ? "Ide nem küldhető." : reason, HudTheme.Bad, tile); return; }
             hoverCheck = (-1, OrderTargetState.Pending, null);
             if (sendNeedsDestination && sendSource < 0) { sendSource = tile; ShowToast(SendHint, HudTheme.Info); return; }
             world.QueueSendVehicle(sendVehicleId, sendNeedsDestination ? sendSource : tile, sendNeedsDestination ? tile : -1, sendTruck);
