@@ -283,7 +283,6 @@ namespace ForesTycoon
                     break;
                 case TerrainEditTool.HarvestForest:
                     ImGui.TextDisabled("Húzással jelöld ki a vágást. A processzor dönt, darabol és a nyom mellé sarangol; a forwarder a rakodóra hordja. Nyom kell az útig.");
-                    if (interaction.IsForestryDragging) { ImGui.SameLine(); ImGui.TextUnformatted($"{world.ForestryPreviewCount} csempe"); }
                     break;
                 case TerrainEditTool.PlaceDepot:
                     ImGui.TextDisabled("Zöld keret: építhető. 2×2 sík, üres, száraz csempe út mellett; innen indulnak a járművek.");
@@ -308,6 +307,18 @@ namespace ForesTycoon
                     ImGui.TextWrapped("Húzással jelöld ki az ápolandó telepítést. Az aktív szabályprojekt határozza meg az idényt és az ápolható kort.");
                     break;
             }
+        }
+
+        /// <summary>What a forestry click or drag would take, read before the click.</summary>
+        private string ForestryScope()
+        {
+            if (interaction.IsForestryDragging) return $"Kijelölt terület · {world.ForestryPreviewCount} csempe";
+            int tile = world.HoveredTileId;
+            if (tile < 0) return "Mutass a terepre.";
+            var compartment = world.Logistics.CompartmentAt(tile);
+            return compartment != null
+                ? $"Kattintás: teljes {compartment.Number}. részlet · {compartment.Tiles.Length} csempe"
+                : "Kattintás: 1 csempe · húzással téglalap";
         }
 
         private void SurfaceButton(RoadPaving surface, GameIcon icon, string label, string description)

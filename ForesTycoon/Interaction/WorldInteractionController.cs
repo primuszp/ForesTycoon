@@ -11,6 +11,7 @@ namespace ForesTycoon
         private readonly IWorldInteractionTarget world;
         private int roadDragStartTileId = -1;
         private int forestryDragStartTileId = -1;
+        private int[] hoverScope;
         private int brushSize = 1;
         private int brushStrength = 1;
         private bool tracingCompartment;
@@ -98,6 +99,7 @@ namespace ForesTycoon
                     ActiveTool is TerrainEditTool.HarvestForest or TerrainEditTool.ThinForest);
                 return;
             }
+            if (IsForestryTool(ActiveTool) && !IsForestryDragging) { HoverScope(); return; }
 
             if (!IsRoadDragging) return;
             if (ActiveTool == TerrainEditTool.RoadMaintenance) world.SetMaintenancePreview(roadDragStartTileId, world.HoveredTileId);
@@ -106,6 +108,17 @@ namespace ForesTycoon
             else if (IsSkidTrailTool(ActiveTool))
                 world.SetSkidTrailPreview(roadDragStartTileId, world.HoveredTileId, ActiveTool == TerrainEditTool.SkidTrailRemove);
             else world.SetRoadPreview(roadDragStartTileId, world.HoveredTileId, IsRoadRemoval);
+        }
+
+        // Before the click, the whole compartment a click would take lights up, like a drag preview does.
+        private void HoverScope()
+        {
+            int tile = world.HoveredTileId;
+            int[] scope = tile >= 0 ? world.CompartmentTiles(tile) : null;
+            if (scope == hoverScope) return;
+            hoverScope = scope;
+            if (scope == null) world.ClearForestryPreview();
+            else world.SetForestryPreview(tile, tile, ActiveTool is TerrainEditTool.HarvestForest or TerrainEditTool.ThinForest);
         }
 
         /// <returns>True when the active world-edit tool consumed the release.</returns>
@@ -199,6 +212,7 @@ namespace ForesTycoon
             tracingCompartment = false;
             world.ClearRoadPreview();
             world.ClearForestryPreview();
+            hoverScope = null;
             roadDragStartTileId = -1;
             forestryDragStartTileId = -1;
             IsRoadRemoval = false;
