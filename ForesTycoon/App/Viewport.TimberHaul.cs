@@ -265,38 +265,44 @@ sealed partial class Viewport
         }
 
         void Label(int tile, string text, Color colour, HaulStop step) {
-            var point = world.SelectionPoint(tile,.5f,.5f);
-            if (!WorldToScreen(point,out var at) || at.X < 0 || at.Y < 0 || at.X > Width || at.Y > Height) return;
-            var dl = ImGui.GetBackgroundDrawList();
-            var size = ImGui.CalcTextSize(text) + new Vec2(12,6);
-            var wanted = at - new Vec2(size.X*.5f,size.Y+12);
-            var rect = new RectangleF(wanted.X,wanted.Y,size.X,size.Y);
-            Vec2 pos = default;
-            float best = float.PositiveInfinity;
-            TryPosition(wanted);
-            foreach (var obstacle in haulLabelObstacles) {
-                if (!obstacle.IntersectsWith(rect)) continue;
-                TryPosition(new(wanted.X,obstacle.Top-size.Y-2)); TryPosition(new(wanted.X,obstacle.Bottom+2));
-                TryPosition(new(obstacle.Left-size.X-2,wanted.Y)); TryPosition(new(obstacle.Right+2,wanted.Y));
-            }
-            if (!float.IsFinite(best)) return;
-            var bounds = new RectangleF(pos.X,pos.Y,size.X,size.Y);
-            uint ink = ImGui.GetColorU32(HaulInk(colour));
-            var attach = Vec2.Clamp(at,pos,pos+size);
-            dl.AddLine(at,attach,ink,1.5f);
-            dl.AddCircleFilled(at,2.5f,ink);
-            dl.AddRectFilled(pos,pos+size,0xea202820,4);
-            dl.AddText(pos+new Vec2(6,3),ink,text);
-            if (step == haulDraft.Next) haulLabelTargets.Add((bounds,tile,step));
-            haulLabelObstacles.Add(RectangleF.Inflate(bounds,3,3));
+            if (PlaceWorldLabel(tile, text, colour, out var bounds) && step == haulDraft.Next) haulLabelTargets.Add((bounds,tile,step));
+        }
+    }
 
-            void TryPosition(Vec2 candidate) {
-                var box = new RectangleF(candidate.X,candidate.Y,size.X,size.Y);
-                float distance = Vec2.DistanceSquared(candidate,wanted);
-                if (distance >= best || box.Left < 2 || box.Top < 2 || box.Right > Width-2 || box.Bottom > Height-2) return;
-                foreach (var occupied in haulLabelObstacles) if (occupied.IntersectsWith(box)) return;
-                best = distance; pos = candidate;
-            }
+    /// <summary>A label tied to a tile by a leader line, kept clear of the HUD panels and of other labels.</summary>
+    private bool PlaceWorldLabel(int tile, string text, Color colour, out RectangleF bounds) {
+        bounds = default;
+        var point = world.SelectionPoint(tile,.5f,.5f);
+        if (!WorldToScreen(point,out var at) || at.X < 0 || at.Y < 0 || at.X > Width || at.Y > Height) return false;
+        var dl = ImGui.GetBackgroundDrawList();
+        var size = ImGui.CalcTextSize(text) + new Vec2(12,6);
+        var wanted = at - new Vec2(size.X*.5f,size.Y+12);
+        var rect = new RectangleF(wanted.X,wanted.Y,size.X,size.Y);
+        Vec2 pos = default;
+        float best = float.PositiveInfinity;
+        TryPosition(wanted);
+        foreach (var obstacle in haulLabelObstacles) {
+            if (!obstacle.IntersectsWith(rect)) continue;
+            TryPosition(new(wanted.X,obstacle.Top-size.Y-2)); TryPosition(new(wanted.X,obstacle.Bottom+2));
+            TryPosition(new(obstacle.Left-size.X-2,wanted.Y)); TryPosition(new(obstacle.Right+2,wanted.Y));
+        }
+        if (!float.IsFinite(best)) return false;
+        bounds = new RectangleF(pos.X,pos.Y,size.X,size.Y);
+        uint ink = ImGui.GetColorU32(HaulInk(colour));
+        var attach = Vec2.Clamp(at,pos,pos+size);
+        dl.AddLine(at,attach,ink,1.5f);
+        dl.AddCircleFilled(at,2.5f,ink);
+        dl.AddRectFilled(pos,pos+size,0xea202820,4);
+        dl.AddText(pos+new Vec2(6,3),ink,text);
+        haulLabelObstacles.Add(RectangleF.Inflate(bounds,3,3));
+        return true;
+
+        void TryPosition(Vec2 candidate) {
+            var box = new RectangleF(candidate.X,candidate.Y,size.X,size.Y);
+            float distance = Vec2.DistanceSquared(candidate,wanted);
+            if (distance >= best || box.Left < 2 || box.Top < 2 || box.Right > Width-2 || box.Bottom > Height-2) return;
+            foreach (var occupied in haulLabelObstacles) if (occupied.IntersectsWith(box)) return;
+            best = distance; pos = candidate;
         }
     }
 }

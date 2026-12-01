@@ -63,6 +63,7 @@ namespace ForesTycoon
             UpdateOrderOverlay();
             DrawOrderTooltip();
             DrawStackLabels();
+            DrawScopeLabel();
             DrawForestryWindow();
             DrawEnvironmentWindow();
             DrawManagementWindow();
@@ -319,6 +320,22 @@ namespace ForesTycoon
             return compartment != null
                 ? $"Kattintás: teljes {compartment.Number}. részlet · {compartment.Tiles.Length} csempe"
                 : "Kattintás: 1 csempe · húzással téglalap";
+        }
+
+        /// <summary>On the terrain: the compartment or dragged area the forestry tool would take, tied to the cursor's tile.</summary>
+        private void DrawScopeLabel()
+        {
+            var tool = interaction.ActiveTool;
+            int tile = world.HoveredTileId;
+            if (!WorldInteractionController.IsForestryTool(tool) || tile < 0 || imgui.WantCaptureMouse) return;
+            string work = tool switch {
+                TerrainEditTool.PlantForest => "Ültetés", TerrainEditTool.TendPlantation => "Ápolás",
+                TerrainEditTool.ThinForest => "Gyérítés", _ => "Kitermelés" };
+            var compartment = interaction.IsForestryDragging ? null : world.Logistics.CompartmentAt(tile);
+            // A single hovered tile needs no label: its outline under the cursor already says it.
+            string text = interaction.IsForestryDragging ? $"{work} · {world.ForestryPreviewCount} csempe"
+                : compartment != null ? $"{work} · {compartment.Number}. részlet · {compartment.Tiles.Length} csempe" : null;
+            if (text != null) PlaceWorldLabel(tile, text, ProcessorColour, out _);
         }
 
         private void SurfaceButton(RoadPaving surface, GameIcon icon, string label, string description)
