@@ -34,7 +34,7 @@ namespace ForesTycoon
                 int index = (int)icon;
                 var p = new V2(20 + index % 8 * 146, 78 + index / 8 * 127);
                 dl.AddRectFilled(p, p + new V2(138, 119), GameIcons.Color(HudTheme.PanelLight), 8);
-                if (!GameIconAtlas.Draw(dl, icon, p + new V2(8, 10), 64, ink) && icon != GameIcon.Canal)
+                if (!GameIconAtlas.Draw(dl, icon, p + new V2(8, 10), 64, ink) && icon is not (GameIcon.Canal or GameIcon.Thin or GameIcon.Tend))
                     throw new InvalidOperationException($"Atlas missing {icon}.");
                 GameIcons.Draw(dl, icon, p + new V2(91, 28), 28, ink);
                 dl.AddText(p + new V2(8, 91), GameIcons.Color(HudTheme.Muted), icon.ToString());

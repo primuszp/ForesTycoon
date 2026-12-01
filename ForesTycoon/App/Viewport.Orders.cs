@@ -194,19 +194,36 @@ namespace ForesTycoon
         {
             if (interaction.ActiveTool == TerrainEditTool.TimberHaul) { DrawHaulLabels(); return; }
             var logistics = world.Logistics;
-            if (logistics == null || logistics.Stacks.Count == 0 || captureDirectory != null) return;
-            var dl = ImGui.GetBackgroundDrawList();
+            if (logistics == null) return;
+            DrawStatusPlates();
             foreach (var stack in logistics.Stacks)
+                PlaceWorldLabel(stack.Tile, stack.Volume > 0.05f ? $"#{stack.Id} · {stack.Volume:F0} m³" : $"#{stack.Id} · üres", SelectionStyle.Sand, out _);
+        }
+
+        /// <summary>A plate over every truck or forest machine that has stood still for a while, with the reason it waits.</summary>
+        private void DrawStatusPlates()
+        {
+            if (world.Environment == null) return;
+            double time = world.Environment.Time;
+            bool Shown(int key) => stalledSince.TryGetValue(key, out double since) && time - since >= StatusPlateSeconds;
+            foreach (var truck in world.Logistics.Trucks)
             {
-                if (!world.TryGetTileCenter(stack.Tile, out var centre) || !WorldToScreen(centre + new Vector3(0, 0, 2.2f), out var at)) continue;
-                string text = stack.Volume > 0.05f ? $"#{stack.Id} · {stack.Volume:F0} m³" : $"#{stack.Id} · üres";
-                var size = ImGui.CalcTextSize(text);
-                var min = at - new NVec2(size.X / 2 + 6, size.Y + 6);
-                var max = at + new NVec2(size.X / 2 + 6, 0);
-                dl.AddRectFilled(min, max, ImGui.ColorConvertFloat4ToU32(new NVec4(0.12f, 0.1f, 0.07f, 0.82f)), 5f);
-                dl.AddRect(min, max, ImGui.ColorConvertFloat4ToU32(new NVec4(0.75f, 0.52f, 0.25f, 0.9f)), 5f);
-                dl.AddText(min + new NVec2(6, 3), ImGui.ColorConvertFloat4ToU32(new NVec4(0.96f, 0.9f, 0.78f, 1)), text);
+                var vehicle = truck.Vehicle;
+                if (vehicle?.Route == null || vehicle.Route.Length == 0 || !Shown(truck.Id)) continue;
+                vehicle.GetSegment(vehicle.RoutePosition, out int tile, out _, out _);
+                var (reason, _) = VehicleStatus(vehicle);
+                PlaceWorldLabel(tile, $"Rönkszállító #{truck.Id} · {reason}", vehicle.RouteBlocked ? ProblemColour : ProcessorColour, out _);
+            }
+            foreach (var machine in world.Logistics.Machines)
+            {
+                if (!Shown(-machine.Id - 1) || MachineWaitReason(machine) is not {} reason) continue;
+                string name = machine.Kind == ForestMachineKind.Harvester ? "Processzor" : "Forwarder";
+                PlaceWorldLabel(machine.Tile, $"{name} #{machine.Id} · {reason}", machine.PathBlocked ? ProblemColour : ProcessorColour, out _);
             }
         }
+
+        // Seconds of game time a vehicle stands still before its plate appears: short stops at a stack stay unlabelled.
+        private const double StatusPlateSeconds = 10;
+        private static readonly Color ProblemColour = Color.FromArgb(226, 131, 107);
     }
 }

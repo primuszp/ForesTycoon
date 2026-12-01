@@ -176,17 +176,55 @@ namespace ForesTycoon
             }
         }
 
+        // ── Ledger trends: one sample per forest month over the last two years, the newest one live ──
+        private const int TrendSamples = 25;
+        private readonly List<(float Stock, float Delivered, float Balance)> trend = new();
+        private (object Map, long Month) trendKey;
+
+        private void SampleTrend(float stock)
+        {
+            var date = new ForestWorkCalendar(world.Forest.ForestYear);
+            long month = date.YearNumber * 12L + date.Month;
+            var sample = (stock, (float)world.DeliveredTimber, (float)world.Balance);
+            if (trendKey.Map != world.Map) trend.Clear();
+            if (trendKey.Map != world.Map || trendKey.Month != month || trend.Count == 0) trend.Add(sample);
+            else trend[^1] = sample;
+            trendKey = (world.Map, month);
+            if (trend.Count > TrendSamples) trend.RemoveAt(0);
+        }
+
+        /// <summary>A thin line under a ledger value: rising moss, falling clay, flat muted.</summary>
+        private void Sparkline(int series)
+        {
+            const float W = 86, H = 12;
+            var p = ImGui.GetCursorScreenPos();
+            ImGui.Dummy(new NVec2(W, H));
+            if (trend.Count < 2) return;
+            float Value(int i) => series switch { 0 => trend[i].Stock, 1 => trend[i].Delivered, _ => trend[i].Balance };
+            float min = float.MaxValue, max = float.MinValue;
+            for (int i = 0; i < trend.Count; i++) { min = Math.Min(min, Value(i)); max = Math.Max(max, Value(i)); }
+            float span = max - min, change = Value(trend.Count - 1) - Value(0);
+            var colour = span < 1e-3f || Math.Abs(change) < span * .05f ? HudTheme.Muted : change > 0 ? HudTheme.MossBright : HudTheme.Bad;
+            Span<NVec2> points = stackalloc NVec2[TrendSamples];
+            for (int i = 0; i < trend.Count; i++)
+                points[i] = p + new NVec2(W * i / (TrendSamples - 1), span < 1e-3f ? H / 2 : H - 1 - (H - 2) * (Value(i) - min) / span);
+            var dl = ImGui.GetWindowDrawList();
+            dl.AddPolyline(ref points[0], trend.Count, ImGui.ColorConvertFloat4ToU32(colour), ImDrawFlags.None, 1.5f);
+            dl.AddCircleFilled(points[trend.Count - 1], 2f, ImGui.ColorConvertFloat4ToU32(colour));
+        }
+
         private void DrawLedger()
         {
             var forest = world.ForestStatistics;
+            SampleTrend(forest.TotalBiomass * 100);
             BeginPanel("##ledger", new NVec2(Width - Edge, Edge), new NVec2(1, 0));
-            Chip(GameIcon.Timber, "Élőfakészlet", $"{forest.TotalBiomass * 100:N0} m³");
+            Chip(GameIcon.Timber, "Élőfakészlet", $"{forest.TotalBiomass * 100:N0} m³", 0);
             ImGui.SameLine(0, 22);
             var deliveredAt = ImGui.GetCursorScreenPos();
-            Chip(GameIcon.Truck, "Leszállítva", HudTheme.Timber(world.DeliveredTimber));
+            Chip(GameIcon.Truck, "Leszállítva", HudTheme.Timber(world.DeliveredTimber), 1);
             ImGui.SameLine(0, 22);
             var balanceAt = ImGui.GetCursorScreenPos();
-            Chip(GameIcon.Timber, "Egyenleg", $"{world.Balance:N0} eFt");
+            Chip(GameIcon.Timber, "Egyenleg", $"{world.Balance:N0} eFt", 2);
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip($"Bevétel a malmokból: {world.Income:N3} eFt\nÉpítés és beszerzés: {world.Expenses:N0} eFt\nÜzemanyag, javítás, szerződéses fuvardíj: {world.Logistics?.RunningCosts ?? 0:N0} eFt");
             ImGui.SameLine(0, 22);
@@ -210,7 +248,7 @@ namespace ForesTycoon
             TrackLedgerChange(ref lastDelivered, world.DeliveredTimber, .05, "delivered", deliveredAt, v => $"{v:+0.0;−0.0} m³");
             DrawLedgerFloaters();
 
-            static void Chip(GameIcon icon, string label, string value)
+            void Chip(GameIcon icon, string label, string value, int series)
             {
                 ImGui.BeginGroup();
                 var p = ImGui.GetCursorScreenPos();
@@ -220,8 +258,11 @@ namespace ForesTycoon
                 ImGui.BeginGroup();
                 ImGui.TextColored(HudTheme.Muted, label);
                 ImGui.TextUnformatted(value);
+                Sparkline(series);
                 ImGui.EndGroup();
                 ImGui.EndGroup();
+                if (ImGui.IsItemHovered() && trend.Count > 1 && series != 2)
+                    ImGui.SetTooltip($"{label}: az utolsó {trend.Count - 1} erdőhónap alakulása");
             }
 
             static void HealthRing(float health)
@@ -337,6 +378,8 @@ namespace ForesTycoon
 
         private void DrawJournal()
         {
+            // A window on the left side takes the journal's place; the journal returns when it closes.
+            if (windowSides.TryGetValue(0, out var left) && windowsOpenLastFrame.Contains(left)) return;
             BeginPanel("##journal", new NVec2(Edge, toolbarBottom + 10), NVec2.Zero, 340);
             var start = ImGui.GetCursorPos();
             TitleText("Erdőnapló");
@@ -529,14 +572,14 @@ namespace ForesTycoon
                 case Verb.Tend:
                     ToolIcon(GameIcon.Plant, TerrainEditTool.PlantForest, Size, "Ültetés", "6", "Kattintással a határolt részletre, húzással téglalapra telepítesz.");
                     ImGui.SameLine();
-                    ToolIcon(GameIcon.Plant, TerrainEditTool.TendPlantation, Size, "Ápolás", "", "Ápolási terület kijelölése az aktív szabályprojekt szerint.");
+                    ToolIcon(GameIcon.Tend, TerrainEditTool.TendPlantation, Size, "Ápolás", "", "Húzással jelöld ki az ápolandó telepítést. Az idényt és az ápolható kort a szabályprojekt adja.");
                     ImGui.SameLine();
-                    ToolIcon(GameIcon.Harvest, TerrainEditTool.ThinForest, Size, "Gyérítés", "", "Alsó gyérítés a kijelölt területen.");
+                    ToolIcon(GameIcon.Thin, TerrainEditTool.ThinForest, Size, "Gyérítés", "", "Részletre kattintva előnézet a jelölt fákkal, húzással téglalap. Alsó gyérítés a megadott körlaparányig.");
                     ImGui.SameLine();
                     CompartmentToolButton(Size);
                     break;
                 case Verb.Produce:
-                    ToolIcon(GameIcon.Harvest, TerrainEditTool.HarvestForest, Size, "Kitermelés", "7", "Kattintással a teljes erdőrészletet, húzással téglalapot jelölsz ki.");
+                    ToolIcon(GameIcon.Harvest, TerrainEditTool.HarvestForest, Size, "Kitermelés", "7", "Kattintással a teljes erdőrészletet, húzással téglalapot jelölsz ki. A processzor dönt és sarangol, a forwarder a rakodóra hord; nyom kell az útig.");
                     ImGui.SameLine();
                     ToolIcon(GameIcon.SkidTrail, TerrainEditTool.SkidTrail, Size, "Közelítő nyom", "0",
                         "Húzással jelöld ki a nyomot az úttól a vágásig: ezen jár a processzor és a forwarder. Csak keréknyom: használat nélkül benő.");

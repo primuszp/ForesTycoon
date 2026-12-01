@@ -44,9 +44,10 @@ namespace ForesTycoon
 
             float scale = DpiScale;
             imgui.Update(Width, Height, FramebufferWidth, FramebufferHeight, new NVec2(scale, scale), frameClock.DeltaTimeSeconds);
+            (windowsOpenLastFrame, windowsOpenThisFrame) = (windowsOpenThisFrame, windowsOpenLastFrame);
+            windowsOpenThisFrame.Clear();
             ImGui.BeginDisabled(ruleProjectLink.HandoffPending || worldLoad.Pending);
             haulLabelObstacles.Clear();
-            DrawCompartmentTerrain();
 
             TrackForestryResult();
             TrackSeason();
@@ -58,6 +59,8 @@ namespace ForesTycoon
             DrawVerbDock();
             DrawMinimap();
             DrawHoverInspector();
+            // After the HUD panels, so the compartment label is placed clear of them.
+            DrawCompartmentTerrain();
             hoveredFleetRow = null;
             DrawVehiclesWindow();
             UpdateOrderOverlay();
@@ -227,52 +230,42 @@ namespace ForesTycoon
                     ImGui.SameLine();
                     SurfaceButton(RoadPaving.Asphalt, GameIcon.Road, "Aszfalt",
                         $"Drága ({RoadCosts.Build(RoadPaving.Asphalt, world.Tuning):0} eFt/csempe), de sokáig bírja.");
-                    ImGui.TextUnformatted(interaction.IsRoadDragging
-                        ? $"Tervezett út · {world.RoadPreviewCount} csempe · kb. {world.RoadPreviewCount * RoadCosts.Build(interaction.RoadSurface, world.Tuning):0} eFt"
-                        : $"Húzd végig az utat a terepen. Meglévő út · {world.RoadCount} csempe");
+                    HudTheme.IconText(GameIcon.Road, interaction.IsRoadDragging
+                        ? $"{world.RoadPreviewCount} csempe · ~{world.RoadPreviewCount * RoadCosts.Build(interaction.RoadSurface, world.Tuning):0} eFt"
+                        : $"{world.RoadCount} csempe út");
                     break;
                 case TerrainEditTool.RoadRemove:
-                    ImGui.TextDisabled("Húzd végig a bontandó szakaszon.");
-                    ImGui.SameLine();
-                    ImGui.TextUnformatted(interaction.IsRoadDragging ? $"Hossz: {world.RoadPreviewCount} csempe" : $"Út-csempék: {world.RoadCount}");
+                    HudTheme.IconText(GameIcon.RoadRemove, interaction.IsRoadDragging ? $"{world.RoadPreviewCount} csempe bontás" : $"{world.RoadCount} csempe út");
                     break;
                 case TerrainEditTool.RoadMaintenance:
                     bool remove = interaction.RemoveMaintenance;
-                    if (ImGui.Checkbox("Kijelölés megszüntetése", ref remove)) interaction.RemoveMaintenance = remove;
-                    ImGui.TextUnformatted($"Húzd az út egyik végétől a másikig. Fenntartásban: {world.MaintainedRoadCount} csempe.");
-                    if (world.IsMaintainedRoad(world.HoveredTileId)) ImGui.TextUnformatted("Ez az útcsempe fenntartás alatt áll.");
+                    if (ImGui.Checkbox("Megszüntetés", ref remove)) interaction.RemoveMaintenance = remove;
+                    ImGui.SameLine();
+                    HudTheme.IconText(GameIcon.Calendar, $"{world.MaintainedRoadCount} csempe fenntartva", world.IsMaintainedRoad(world.HoveredTileId) ? HudTheme.Good : null);
                     break;
                 case TerrainEditTool.RoadRepair:
-                    ImGui.TextDisabled("Húzd végig a javítandó szakaszon; a sárga csempék kopottak.");
-                    if (interaction.IsRoadDragging && interaction.RoadDragStartTileId >= 0 && world.HoveredTileId >= 0)
-                    {
-                        ImGui.SameLine();
-                        ImGui.TextUnformatted($"Javítás: ~{world.RoadRepairCost(interaction.RoadDragStartTileId, world.HoveredTileId):0} eFt");
-                    }
+                    HudTheme.IconText(GameIcon.RoadRepair, interaction.IsRoadDragging && interaction.RoadDragStartTileId >= 0 && world.HoveredTileId >= 0
+                        ? $"~{world.RoadRepairCost(interaction.RoadDragStartTileId, world.HoveredTileId):0} eFt" : "sárga csempe: kopott");
                     break;
                 case TerrainEditTool.SkidTrail:
-                    ImGui.TextDisabled("Húzd az úttól a kijelölt vágásig. Fát nem kell kivágni: a gépek a fák közt járnak.");
-                    if (interaction.IsRoadDragging) { ImGui.SameLine(); ImGui.TextUnformatted($"{world.RoadPreviewCount} csempe"); }
-                    else { ImGui.SameLine(); ImGui.TextUnformatted($"Nyomok: {world.SkidTrailCount} csempe"); }
+                    HudTheme.IconText(GameIcon.SkidTrail, interaction.IsRoadDragging ? $"{world.RoadPreviewCount} csempe" : $"{world.SkidTrailCount} csempe nyom");
                     break;
                 case TerrainEditTool.Canal:
-                    if (!interaction.IsRoadDragging) ImGui.TextDisabled("Húzd a víztől oda, ahová vezetnéd. A meder végig lejt: tócsát leereszt, mélyedést feltölt.");
-                    else if (world.CanalPreviewValid) ImGui.TextUnformatted($"Csatorna · {world.RoadPreviewCount} csempe · ásható");
-                    else ImGui.TextColored(new System.Numerics.Vector4(226 / 255f, 131 / 255f, 107 / 255f, 1), $"Csatorna · {world.RoadPreviewCount} csempe · nincs mit ásni, vagy utat rontana");
+                    if (!interaction.IsRoadDragging) HudTheme.IconText(GameIcon.Canal, "húzd a víztől a cél felé");
+                    else if (world.CanalPreviewValid) HudTheme.IconText(GameIcon.Canal, $"{world.RoadPreviewCount} csempe · ásható", HudTheme.Good);
+                    else HudTheme.IconText(GameIcon.Canal, $"{world.RoadPreviewCount} csempe · nincs mit ásni, vagy utat rontana", HudTheme.Bad);
                     break;
                 case TerrainEditTool.PlaceStack:
-                    ImGui.TextDisabled("Kattints egy szabad csempére nyom vagy út mellett: ide hordja a processzor a fát. A legközelebbit választja.");
-                    break;
                 case TerrainEditTool.RemoveStack:
-                    ImGui.TextDisabled("Kattints egy üres sarangra a törléséhez.");
+                    HudTheme.IconText(GameIcon.Timber, $"{world.Logistics.Stacks.Count} sarang");
                     break;
                 case TerrainEditTool.SkidTrailRemove:
-                    ImGui.TextDisabled("Húzd végig a megszüntetendő nyomon.");
+                    HudTheme.IconText(GameIcon.SkidTrailRemove, interaction.IsRoadDragging ? $"{world.RoadPreviewCount} csempe" : $"{world.SkidTrailCount} csempe nyom");
                     break;
                 case TerrainEditTool.ThinForest:
                     int percent = interaction.ThinningPercent;
                     ImGui.SetNextItemWidth(140);
-                    if (ImGui.SliderInt("Kivehető körlapösszeg", ref percent, 10, 50, "%d%%")) {
+                    if (ImGui.SliderInt("##thinning", ref percent, 10, 50, "%d%% körlap")) {
                         interaction.ThinningPercent = percent;
                         if (management.Selection.Preview != null || management.Selection.Computing)
                             PreviewPickedCompartment(management.SelectedTile, percent);
@@ -284,10 +277,9 @@ namespace ForesTycoon
                     DrawCompartmentTools();
                     break;
                 case TerrainEditTool.HarvestForest:
-                    ImGui.TextDisabled("Húzással jelöld ki a vágást. A processzor dönt, darabol és a nyom mellé sarangol; a forwarder a rakodóra hordja. Nyom kell az útig.");
                     break;
                 case TerrainEditTool.PlaceDepot:
-                    ImGui.TextDisabled("Zöld keret: építhető. 2×2 sík, üres, száraz csempe út mellett; innen indulnak a járművek.");
+                    HudTheme.IconText(GameIcon.Depot, "2×2 sík, száraz, út mellett");
                     break;
                 case TerrainEditTool.SendVehicle:
                     ImGui.TextDisabled(SendHint + " Esc: mégse.");
@@ -306,7 +298,6 @@ namespace ForesTycoon
                     }
                     break;
                 case TerrainEditTool.TendPlantation:
-                    ImGui.TextWrapped("Húzással jelöld ki az ápolandó telepítést. Az aktív szabályprojekt határozza meg az idényt és az ápolható kort.");
                     break;
             }
         }
@@ -486,10 +477,20 @@ namespace ForesTycoon
         private static string Capitalize(string text) => string.IsNullOrEmpty(text) ? text : char.ToUpper(text[0]) + text[1..];
 
         // ── Information windows ──────────────────────────────────────────────
+        // One window per screen side (left, centre, right): the one opened last owns the side and the others close,
+        // so windows never stack on top of each other or of the journal.
+        private readonly Dictionary<int, string> windowSides = new();
+        private HashSet<string> windowsOpenLastFrame = new(), windowsOpenThisFrame = new();
+
         private bool BeginGameWindow(string title, ref bool open, NVec2 defaultPosition, float width)
         {
             if (!open) return false;
-            ImGui.SetNextWindowPos(defaultPosition, ImGuiCond.FirstUseEver);
+            int side = defaultPosition.X < Width * .3f ? 0 : defaultPosition.X > Width * .55f ? 2 : 1;
+            if (!windowsOpenLastFrame.Contains(title)) windowSides[side] = title;
+            else if (windowSides.TryGetValue(side, out var owner) && owner != title) { open = false; return false; }
+            windowsOpenThisFrame.Add(title);
+            // Every opening places the window at its side's anchor; a remembered position would break the one-per-side layout.
+            ImGui.SetNextWindowPos(defaultPosition, ImGuiCond.Appearing);
             ImGui.SetNextWindowSize(new NVec2(width, 0), ImGuiCond.FirstUseEver);
             // Auto-resize measures wrapped text unwrapped: cap the width, or a long line pushes the window off screen.
             ImGui.SetNextWindowSizeConstraints(new NVec2(width * 0.8f, 0),
@@ -511,11 +512,16 @@ namespace ForesTycoon
             var logistics = world.Logistics;
             if (logistics == null || logistics.Depots.Count == 0)
             {
-                // Wrapped: the window keeps its width, the hint does not run out of it.
-                ImGui.PushTextWrapPos(0);
-                ImGui.TextColored(HudTheme.Muted, "Még nincs telephely. Épít menü, Telephely: 2×2 sík csempe út mellé.");
-                ImGui.TextColored(HudTheme.Muted, "Az első telephelyen egy processzor, egy forwarder és egy rönkszállító vár.");
-                ImGui.PopTextWrapPos();
+                // The first step as pictures: build a depot, and these three machines wait there.
+                HudTheme.IconText(GameIcon.Depot, "Építs telephelyet: Épít · Telephely", HudTheme.AmberAccent);
+                var dl = ImGui.GetWindowDrawList();
+                var p = ImGui.GetCursorScreenPos();
+                foreach (var (icon, i) in new[] { (GameIcon.Harvest, 0), (GameIcon.Forwarder, 1), (GameIcon.Truck, 2) })
+                    GameIcons.Draw(dl, icon, p + new NVec2(i * 40, 0), 32, GameIcons.Color(HudTheme.Muted));
+                ImGui.Dummy(new NVec2(120, 34));
+                ImGui.SameLine();
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextColored(HudTheme.Muted, "ott várnak");
             }
             else
             {
