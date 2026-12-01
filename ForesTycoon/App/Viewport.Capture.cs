@@ -19,6 +19,7 @@ namespace ForesTycoon
         private bool seasonalCaptureStarted;
         private int seasonalCaptureSample;
         private ulong seasonalCaptureFrames;
+        private int captureParcelTile = -1;
 
         private void RunCaptureScript()
         {
@@ -93,24 +94,40 @@ namespace ForesTycoon
                 case 471: ResetCamera(); showVehicles = false; ChooseVerb(Verb.Produce); break;
                 case 472:
                 {
-                    // A compartment hovered with the harvest tool: the scope label a player reads before the click.
-                    UpdateHover(Width / 2, Height / 2);
-                    if (world.HoveredTileId < 0) break;
-                    var corner = world.Map.Tiles[world.HoveredTileId].W;
-                    int Node(int du, int dv) => world.Map.GetNode(corner.U + du, corner.V + dv).Id;
-                    world.QueueCompartment([Node(-2, -2), Node(3, -2), Node(3, 3), Node(-2, 3)]);
-                    world.ExecutePendingCommands();
+                    // A compartment around the densest stand, hovered with the harvest tool: the scope label before a click.
+                    management.EnsureSurvey(world);
+                    var survey = management.Survey;
+                    if (survey == null) break;
+                    int densest = 0;
+                    for (int t = 1; t < survey.Length; t++) if (survey[t].Trees > survey[densest].Trees) densest = t;
+                    var settings = world.Map.Settings;
+                    for (int u = 2; u < settings.TileColumns - 3; u++)
+                        for (int v = 2; v < settings.TileRows - 3; v++)
+                            if (world.Map.GetTile(u, v).Id == densest) {
+                                int Corner(int du, int dv) => world.Map.GetTile(u + du, v + dv).Id;
+                                world.QueueCompartment([Corner(-2, -2), Corner(2, -2), Corner(2, 2), Corner(-2, 2)]);
+                                world.ExecutePendingCommands();
+                                captureParcelTile = densest;
+                            }
                     break;
                 }
                 case 473:
-                    if (world.Logistics.Compartments is [var parcel, ..] && world.TryGetTileCenter(parcel.Tiles[parcel.Tiles.Length / 2], out var centre))
-                        FocusOn(centre, System.Math.Max(zoom, 30));
+                    if (world.TryGetTileCenter(captureParcelTile, out var centre)) FocusOn(centre, System.Math.Max(zoom, 30));
                     break;
                 case > 480 and < 500: UpdateHover(Width / 2, Height / 2); interaction.UpdateGesture(); break;
                 case 500: Save("15-forestry-scope"); break;
                 case 501: Confirm(world.HoveredTileId); break;
                 case 506: Save("16-order-accepted"); break;
-                case 507: Close(); break;
+                case 507:
+                    ChooseVerb(Verb.Tend); SelectTool(TerrainEditTool.ThinForest);
+                    management.SelectTile(captureParcelTile);
+                    PreviewPickedCompartment(captureParcelTile, 30);
+                    break;
+                case 540: if (world.TryGetTileCenter(captureParcelTile, out var near)) FocusOn(near, 70); break;
+                case 570: Save("17-stem-marks"); break;
+                case 571: if (world.TryGetTileCenter(captureParcelTile, out var far)) FocusOn(far, 14); break;
+                case 600: Save("18-stem-marks-far"); break;
+                case 601: Close(); break;
             }
         }
 
