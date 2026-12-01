@@ -531,14 +531,7 @@ namespace ForesTycoon
             bool clicked = ImGui.InvisibleButton("verb" + (int)which, size);
             bool hovered = ImGui.IsItemHovered();
             var dl = ImGui.GetWindowDrawList();
-            float lit = HudTheme.ButtonSkin(dl, "verb" + (int)which, p, p + size, 10f, hovered, active);
-            // The active verb grows a honey underline from its centre.
-            if (lit > .01f)
-            {
-                float half = (size.X * .5f - 14) * lit;
-                var c = p + new NVec2(size.X * .5f, size.Y - 5);
-                dl.AddLine(c - new NVec2(half, 0), c + new NVec2(half, 0), ImGui.ColorConvertFloat4ToU32(HudTheme.AmberAccent with { W = lit }), 2.5f);
-            }
+            HudTheme.ButtonSkin(dl, "verb" + (int)which, p, p + size, 10f, hovered, active);
             GameIcons.Draw(dl, icon, p + new NVec2(12, 12), 28, GameIcons.Color(HudTheme.Parchment));
             dl.AddText(p + new NVec2(50, 8), ImGui.ColorConvertFloat4ToU32(HudTheme.Parchment), label);
             // Narrow screens keep only the shortcut letter of the hint.
