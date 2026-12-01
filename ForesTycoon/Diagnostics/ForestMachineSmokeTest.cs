@@ -67,11 +67,16 @@ namespace ForesTycoon
                     Capture(scene, terrain, "depot", time);
                     // The order tool's ground marks: target stacks glowing, the cursor tile, a forwarder and a truck route.
                     var orders = terrain.Orders;
-                    orders.Candidates.Add(120); orders.Candidates.Add(99); orders.Hover = 99; orders.HoverValid = true;
+                    orders.Candidates.Add(120); orders.Candidates.Add(99); orders.Hover = 99; orders.HoverState = OrderTargetState.Valid;
                     orders.Routes.Add((logistics.PreviewMachinePath(120, 99), System.Drawing.Color.FromArgb(120, 200, 96), true));
                     orders.Routes.Add((logistics.PreviewTruckRoute(99, 195), System.Drawing.Color.FromArgb(110, 176, 236), false));
                     Require(orders.Routes.TrueForAll(r => r.Tiles != null), "Order route preview failed.");
                     Capture(scene, terrain, "orders", time);
+                    orders.Routes.Clear();
+                    orders.HoverState = OrderTargetState.Pending;
+                    Capture(scene, terrain, "orders-checking", time);
+                    orders.HoverState = OrderTargetState.Invalid;
+                    Capture(scene, terrain, "orders-rejected", time);
                     orders.Clear();
                     foreach (var machine in logistics.Machines)
                         Require(machine.Kind == ForestMachineKind.Harvester ? logistics.AssignProcessor(machine, logistics.StackAt(120))

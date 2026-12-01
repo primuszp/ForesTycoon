@@ -6,9 +6,9 @@ namespace ForesTycoon
 {
     partial class Terrain
     {
-        internal void DrawRivers(RenderContext context, bool showGrid)
+        internal void DrawRivers(RenderContext context, bool showGrid, bool curvedInspection = false)
         {
-            if (riverNodeIds.Count == 0) return;
+            if (CurvedEstate || curvedInspection || riverNodeIds.Count == 0) return;
 
             if (!visibleRegion.RiversReady || visibleRegion.RiverVersion != map.SurfaceVersion) {
                 visibleRegion.Rivers.Clear();
@@ -44,7 +44,7 @@ namespace ForesTycoon
                     float baseZ = tile.Low * tileSizeM + RiverWaterHeight;
                     Vector3 w = RiverPoint(tile.W, baseZ, t), s = RiverPoint(tile.S, baseZ, t);
                     Vector3 e = RiverPoint(tile.E, baseZ, t), n = RiverPoint(tile.N, baseZ, t);
-                    WaterEdge(w, s); WaterEdge(s, e); WaterEdge(e, n); WaterEdge(n, w);
+                    WaterEdge(w,s); WaterEdge(s,e); WaterEdge(e,n); WaterEdge(n,w);
                 }
             }, WaterGridStroke);
         }
@@ -90,7 +90,7 @@ namespace ForesTycoon
             {
                 float wave = WaveAt(node.xPos, node.yPos, t);
                 float depth = nodeWaterDepth[node.Id];
-                float z = depth < MinimumWaterDepth ? SeaLevel
+                float z = depth < MinimumWaterDepth ? hydro.RestWaterLevel(node)
                     : ApplyClampedWave(node.xPos, node.yPos, node.zPos + depth, depth, t, wave);
                 waterNodeSamples[node.Id] = new WaterNodeSample(wave, z);
                 waterNodeSampleVersions[node.Id] = waterSampleVersion;
@@ -174,9 +174,10 @@ namespace ForesTycoon
             DynamicPrimitiveBatch.Vertex3(b);
         }
 
-        internal void DrawWater(RenderContext context, bool showGrid)
+        internal void DrawWater(RenderContext context, bool showGrid, bool curvedInspection = false)
         {
             if (nodeWaterDepth == null) return;
+            if (CurvedEstate || curvedInspection) { DrawShoreWater(context,showGrid); return; }
             float t = WaterAnimationTime(context);
             using var state = RenderDevice.CreateStateScope().AlphaBlend();
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
@@ -207,24 +208,25 @@ namespace ForesTycoon
                     if (!HasDynamicWater(tile)) continue;
                     // Every wet edge has a wet tile on either side. Own its south/west edges,
                     // plus the outer map edges. Mixed edges end at the shore.
-                    DrawWetEdge(tile.W, tile.S);
-                    DrawWetEdge(tile.W, tile.N);
-                    if (tile.S.U == nodeCols - 1) DrawWetEdge(tile.S, tile.E);
-                    if (tile.N.V == nodeRows - 1) DrawWetEdge(tile.N, tile.E);
+                    DrawWetEdge(tile,0,tile.W,tile.S);
+                    DrawWetEdge(tile,3,tile.W,tile.N);
+                    if (tile.S.U == nodeCols - 1) DrawWetEdge(tile,1,tile.S,tile.E);
+                    if (tile.N.V == nodeRows - 1) DrawWetEdge(tile,2,tile.N,tile.E);
                 }
             }, WaterGridStroke);
 
-            void DrawWetEdge(Node a, Node b)
+            void DrawWetEdge(Tile tile,int side,Node a,Node b)
             {
                 if (nodeWaterDepth[a.Id] < MinimumWaterDepth && nodeWaterDepth[b.Id] < MinimumWaterDepth) return;
                 if (ClipWaterEdge(a, b, t, out var topA, out var topB, out _, out _)) WaterEdge(topA, topB);
             }
         }
 
-        internal void DrawWaterWalls(RenderContext context)
+        internal void DrawWaterWalls(RenderContext context, bool curvedInspection = false)
         {
             if (nodeWaterDepth == null) return;
 
+            if (CurvedEstate || curvedInspection) { DrawShoreWaterWalls(context); return; }
             float t = WaterAnimationTime(context);
 
             using var state = RenderDevice.CreateStateScope().AlphaBlend();
@@ -234,12 +236,17 @@ namespace ForesTycoon
                 {
                     // On an interior edge any wet endpoint is shared by two water tiles.
                     // Only the cut sides of the diorama expose a vertical face.
-                    if (tile.W.V == 0) TryDrawWaterWall(tile.W, tile.S, t);
-                    if (tile.S.U == nodeCols - 1) TryDrawWaterWall(tile.S, tile.E, t);
-                    if (tile.N.V == nodeRows - 1) TryDrawWaterWall(tile.E, tile.N, t);
-                    if (tile.W.U == 0) TryDrawWaterWall(tile.N, tile.W, t);
+                    if (tile.W.V == 0) Rim(tile,0,tile.W,tile.S);
+                    if (tile.S.U == nodeCols - 1) Rim(tile,1,tile.S,tile.E);
+                    if (tile.N.V == nodeRows - 1) Rim(tile,2,tile.N,tile.E);
+                    if (tile.W.U == 0) Rim(tile,3,tile.W,tile.N);
                 }
             });
+            void Rim(Tile tile,int side,Node a,Node b) {
+                if (nodeWaterDepth[a.Id] < MinimumWaterDepth && nodeWaterDepth[b.Id] < MinimumWaterDepth) return;
+                if (side >= 2) TryDrawWaterWall(b,a,t);
+                else TryDrawWaterWall(a,b,t);
+            }
         }
 
         private void TryDrawWaterWall(Node a, Node b, float t)
@@ -247,7 +254,11 @@ namespace ForesTycoon
             if (nodeWaterDepth[a.Id] < MinimumWaterDepth && nodeWaterDepth[b.Id] < MinimumWaterDepth) return;
             if (!ClipWaterEdge(a, b, t, out var topA, out var topB, out var bedA, out var bedB)) return;
 
-            // Vízfelszínnél: félátlátszó kék; aljnál: sötét mélykék
+            WaterWall(topA,topB,bedA,bedB);
+        }
+
+        private static void WaterWall(Vector3 topA,Vector3 topB,Vector3 bedA,Vector3 bedB)
+        {
             DynamicPrimitiveBatch.Color4(Color.FromArgb(155,  55, 130, 195)); DynamicPrimitiveBatch.Vertex3(topA);
             DynamicPrimitiveBatch.Vertex3(topB);
             DynamicPrimitiveBatch.Color4(Color.FromArgb(225,   8,  35,  85)); DynamicPrimitiveBatch.Vertex3(bedB);
@@ -260,6 +271,11 @@ namespace ForesTycoon
         {
             topA = new(a.xPos, a.yPos, NodeWaterZ(a, t)); topB = new(b.xPos, b.yPos, NodeWaterZ(b, t));
             bedA = new(a.xPos, a.yPos, a.zPos); bedB = new(b.xPos, b.yPos, b.zPos);
+            return ClipAtBed(ref topA,ref topB,ref bedA,ref bedB);
+        }
+
+        internal static bool ClipAtBed(ref Vector3 topA,ref Vector3 topB,ref Vector3 bedA,ref Vector3 bedB)
+        {
             float heightA = topA.Z - bedA.Z, heightB = topB.Z - bedB.Z;
             if (heightA <= 0 && heightB <= 0) return false;
             if (heightA < 0 || heightB < 0)

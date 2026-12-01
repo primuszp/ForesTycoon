@@ -1,0 +1,82 @@
+namespace ForesTycoon;
+
+internal enum HaulStop { Compartment, Stack, Mill, Review }
+
+internal sealed class TimberHaulDraft
+{
+    internal TimberHaulOrder Order { get; private set; }
+    private bool carrierChosen;
+    internal HaulStop Next => Order.Compartment <= 0 ? HaulStop.Compartment : Order.StackId <= 0 ? HaulStop.Stack :
+        Order.MillTile < 0 ? HaulStop.Mill : HaulStop.Review;
+
+    internal void Begin(ForestryLogistics logistics)
+    {
+        carrierChosen = false;
+        var processor = logistics.Machines.Find(m => m.Kind == ForestMachineKind.Harvester && !m.Working && !m.Upkeep.ServiceBooked)
+            ?? logistics.Machines.Find(m => m.Kind == ForestMachineKind.Harvester);
+        var truck = logistics.Trucks.Find(t => t.Phase == TruckPhase.Parked && !t.Upkeep.ServiceBooked);
+        var forwarder = logistics.Machines.Find(m => m.Kind == ForestMachineKind.Forwarder && !m.Working && !m.Upkeep.ServiceBooked)
+            ?? logistics.Machines.Find(m => m.Kind == ForestMachineKind.Forwarder);
+        if (truck == null && forwarder == null && logistics.Trucks.Count > 0) truck = logistics.Trucks[0];
+        Order = new(0,0,-1,processor?.Id ?? -1, truck != null ? FleetVehicleType.Truck : FleetVehicleType.Forwarder,
+            truck?.Id ?? forwarder?.Id ?? -1);
+    }
+
+    internal void SelectProcessor(int id) => Order = Order with { ProcessorId = id };
+    internal void Open(TimberHaulOrder active) => Order = active;
+    internal void SelectCarrier(FleetVehicleType kind, int id)
+    {
+        carrierChosen = true;
+        Order = Order with { Carrier = kind, CarrierId = id };
+    }
+
+    internal TimberHaulOrder ToMill(ForestryLogistics logistics, Sawmill mill)
+    {
+        var proposed = Order with { MillTile = mill.TileId };
+        if (carrierChosen) return proposed;
+        // Reuse a shuttle already serving these exact stops before diverting another machine.
+        foreach (var t in logistics.Trucks)
+            if (t.Source?.Id == Order.StackId && logistics.MillAt(t.Destination) == mill && !t.HomeRequested &&
+                t.Phase is TruckPhase.ToWork or TruckPhase.Working)
+                return proposed with { Carrier = FleetVehicleType.Truck, CarrierId = t.Id };
+        foreach (var m in logistics.Machines)
+            if (m.Kind == ForestMachineKind.Forwarder && m.Source?.Id == Order.StackId && logistics.MillAt(m.Destination) == mill && !m.HomeRequested)
+                return proposed with { Carrier = FleetVehicleType.Forwarder, CarrierId = m.Id };
+        return proposed;
+    }
+
+    internal string Pick(ForestryLogistics logistics, int tile)
+    {
+        switch (Next) {
+            case HaulStop.Compartment:
+                if (logistics.CompartmentAt(tile) is not {} parcel) return "Kattints egy bejegyzett erdőrészlet belsejére.";
+                if (!HasWorkArea(logistics,parcel))
+                    return "Ebben a részletben előbb jelölj ki gyérítést vagy kitermelést.";
+                Order = Order with { Compartment = parcel.Number };
+                break;
+            case HaulStop.Stack:
+                if (logistics.StackAt(tile) is not {} stack) return "Kattints a faanyagot fogadó sarangra.";
+                Order = Order with { StackId = stack.Id };
+                break;
+            case HaulStop.Mill:
+                if (logistics.MillAt(tile) is not {} mill) return "Kattints a fogadóüzem területére.";
+                if (!mill.AcceptsWood) return ForestryLogistics.WoodRejected;
+                Order = ToMill(logistics,mill);
+                break;
+        }
+        return null;
+    }
+
+    internal static bool HasWorkArea(ForestryLogistics logistics, ForestCompartment parcel) => parcel != null &&
+        logistics.Sites.Exists(site => site.CompartmentNumber == parcel.Number ||
+            System.Array.Exists(site.Tiles, t => logistics.CompartmentAt(t) == parcel));
+
+    internal void Back()
+    {
+        Order = Next switch {
+            HaulStop.Review => Order with { MillTile = -1 },
+            HaulStop.Mill => Order with { StackId = 0 },
+            _ => Order with { Compartment = 0 }
+        };
+    }
+}

@@ -58,6 +58,7 @@ partial class Terrain
 
         void DrawGround()
         {
+            if (CurvedEstate) { DrawReliefLand(raw: true); return; }
             foreach (var chunk in visibleChunks) staticTerrain[chunk].Land.DrawArray(useGeometryShader: false);
         }
     }

@@ -118,6 +118,7 @@ namespace ForesTycoon.Ecology
         public SoilProperties GetSoilProperties(int id) => soils.Profile(id).Properties;
         public bool IsImpervious(int id) => terrain.IsImpervious(id);
         public bool IsWaterOutlet(int id) => terrain.IsWaterOutlet(id);
+        public IEnumerable<int> ExchangeStandingWaterWork(EnvironmentSystem environment, double hours) => terrain.ExchangeStandingWaterWork(environment, hours);
         public float GetNormalizedElevation(int id) => terrain.GetNormalizedElevation(id);
         public float GetGroundHeight(int id) => terrain.GetGroundHeight(id);
         public int GetAdjacentTileIds(int id, Span<int> destination) => terrain.GetAdjacentTileIds(id, destination);

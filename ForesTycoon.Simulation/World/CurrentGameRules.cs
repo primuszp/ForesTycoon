@@ -138,9 +138,13 @@ namespace ForesTycoon
                 "water.root|water.deep|soil.profile", "water.root|water.deep",
                 "Áramlás a szabadföldi vízkapacitás feletti vízből a mélyvízbe a drénezés szerint; a mélyvízből 0,15 mm/óra alaplefolyás távozik.",
                 "", GameRuleExecution.EditableGraph);
+            Add("water.bankSeepage", "Parti szivárgás", "Vízháztartás", "Térképcella", "Szabálylépés", waterRules, "water.bankSeepage",
+                "terrain.water|water.root", "water.root",
+                "Áramlás az állóvízből a part menti gyökérzónába: 3 csempén belül, a víztől távolodva és a vízszint fölé emelkedve lecsengve. Ahol nem nulla, az a parti sáv.",
+                "szivárgás = 0,6 × (1 - távolság / 3) × (1 - magasság a víz fölött / 2 m) mm/óra", GameRuleExecution.EditableGraph);
             Add("water.runoff", "Felszíni lefolyás és kifolyás", "Vízháztartás", "Szomszédos csempék és kifolyók", "Szabálylépés", waterRules, "water.runoff",
                 "water.surface|terrain.height|terrain.outlets", "water.surface",
-                "Áramlás a vízszint szerint az alacsonyabb szomszédokra, az eséssel arányosan; a pálya szélén és az állóvizekben kifolyik. A térfogat megmarad.",
+                "Áramlás a vízszint szerint az alacsonyabb szomszédokra, az eséssel arányosan; a pálya szélén kifolyik. Az állóvízbe érő víz a tó készletét növeli, a tavak vízóránként rendeződnek, a többlet a küszöbön át mélyebb területet önthet el.",
                 "lefolyás = 15 × esés mm/óra, lejtés szerint elosztva", GameRuleExecution.EditableGraph);
             Add("water.stress", "Aszály, víztöbblet és havi vízválasz", "Vízháztartás", "Cellánként / fafajonként", "Környezeti lépés + erdőhónap", "ForesTycoon.Rules/EcologyResponseProgram.cs", "WaterFactor",
                 "water.root|water.monthBudget|soil.profile|forest.species", "water.growthFactor",

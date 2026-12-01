@@ -104,6 +104,7 @@ internal sealed class SceneSession
     internal void DeleteMaterial(GroundMaterialView material) => editor.DeleteMaterial(Resolve(material));
     internal void Resize(int size) => editor.Resize(size);
     internal void SetRelief(int relief) => editor.SetRelief(relief);
+    internal void SetRollingRelief(bool rolling) => editor.SetRollingRelief(rolling);
     internal void PaintSoil(IEnumerable<int> tiles, string soil) => editor.PaintSoil(tiles, soil);
     internal void PaintForest(IEnumerable<int> eligibleTiles, string species) => editor.PaintForest(eligibleTiles, species);
     internal void FellForest(IEnumerable<int> tiles) => editor.FellForest(tiles);

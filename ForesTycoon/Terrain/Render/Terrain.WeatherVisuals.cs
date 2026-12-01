@@ -54,7 +54,7 @@ namespace ForesTycoon
                         float valley=neighbours>0?Math.Clamp((surrounding/neighbours-z)/2.5f,0,1):0;
                         FogSource? source = null;
                         if(count>0||water>0||valley>0.25f)
-                            source = new FogSource(new Vector4(x,y,Math.Max(z,water>0?settings.SeaLevel:z)+1.4f,
+                            source = new FogSource(new Vector4(x,y,Math.Max(z,water>0?settings.GroundwaterLevel:z)+1.4f,
                                 Math.Max(3,(tile.E.xPos-tile.W.xPos)*0.7f)),count>0?1:0,water,valley,tileMoisture[tile.Id]);
                         entry = (count > 0, WeatherSurfaceRevision, source);
                         if (!fogSources.ContainsKey(tile.Id)) {
@@ -69,7 +69,7 @@ namespace ForesTycoon
                         mist.Add(source);
                     }
                     for(int j=0;collectCrowns && j<count && crowns.Count<crownLimit;j++){
-                        TreeInstance tree=ForestIndividualGenerator.IndividualStem(tile,patch.Trees[j],forest.ForestYear); TreeModel model=TreeModel.For(tree.Stand.Species);
+                        TreeInstance tree=ForestIndividualGenerator.IndividualStem(tile,patch.Trees[j],forest.ForestYear,ContactPoint); TreeModel model=TreeModel.For(tree.Stand.Species);
                         float h=model.CrownHeight*tree.Scale*tree.CrownRise;
                         crowns.Add(new Vector3(tree.X,tree.Y,tree.TrunkTop(model)+h*(1-model.CrownDrop)));
                     }

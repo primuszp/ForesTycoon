@@ -65,16 +65,24 @@ namespace ForesTycoon
         internal void DrawBuildingPreview(Terrain terrain,ForestSystem forest,ForestryLogistics logistics,bool enabled)
         {
             if(!enabled||terrain.Map.HoveredTile==null)return;
-            bool valid=terrain.Map.TryGetSawmillFootprint(terrain.Map.HoveredTile.Id,out int[] footprint,out _);
+            bool valid=terrain.Map.TryGetSawmillFootprint(terrain.Map.HoveredTile.Id,out int[] footprint,out var pad);
             foreach(int id in footprint)if(forest.HasPhysicalObjects(id)||logistics?.StackAt(id)!=null)valid=false;
             using var state=RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false).StrokeWidthPoints(DioramaScale.ToolOutlinePoints);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.LineLoop,()=>{
                 DynamicPrimitiveBatch.Color4(SelectionStyle.Line(SelectionStyle.Plan(valid)));
                 var tile=terrain.Map.HoveredTile;float width=terrain.TileWidth*2,height=terrain.TileHeight*2;
-                DynamicPrimitiveBatch.Vertex3(tile.W.xPos,tile.W.yPos,tile.W.zPos);
-                DynamicPrimitiveBatch.Vertex3(tile.W.xPos+width,tile.W.yPos,tile.W.zPos);
-                DynamicPrimitiveBatch.Vertex3(tile.W.xPos+width,tile.W.yPos+height,tile.W.zPos);
-                DynamicPrimitiveBatch.Vertex3(tile.W.xPos,tile.W.yPos+height,tile.W.zPos);
+                if (!valid && terrain.CurvedEstate) {
+                    for (int i=0;i<8;i++) Edge(i/8f,0);
+                    for (int i=0;i<8;i++) Edge(1,i/8f);
+                    for (int i=0;i<8;i++) Edge(1-i/8f,1);
+                    for (int i=0;i<8;i++) Edge(0,1-i/8f);
+                }
+                else { Edge(0,0); Edge(1,0); Edge(1,1); Edge(0,1); }
+                void Edge(float u,float v) {
+                    float x=tile.W.xPos+u*width, y=tile.W.yPos+v*height, z=valid ? pad.Z : tile.W.zPos;
+                    if (!valid && terrain.CurvedEstate && terrain.TryGetVisualGround(x,y,out var ground)) z=ground;
+                    DynamicPrimitiveBatch.Vertex3(x,y,z);
+                }
             });
         }
         public void Dispose(){fish?.Dispose();mill?.Dispose();}

@@ -21,6 +21,8 @@ namespace ForesTycoon
             WorldCommandKind.BuyFleetVehicle => new BuyFleetVehicleCommand(record.A, (FleetVehicleType)record.B),
             WorldCommandKind.ScheduleFleetService => new ScheduleFleetServiceCommand(record.A, record.Flag),
             WorldCommandKind.RepeatHaul => new RepeatHaulCommand(record.A, record.Flag),
+            WorldCommandKind.TimberHaul => System.Text.Json.JsonSerializer.Deserialize<TimberHaulOrder>(record.RuleJson)
+                ?? throw new InvalidOperationException("Missing timber haul order."),
             WorldCommandKind.SetLandingCapacity => new LandingCapacityCommand(record.A, record.B),
             WorldCommandKind.BuildIndustrialPlant => new BuildIndustrialPlantCommand(record.A, (ForestIndustry)record.B),
             WorldCommandKind.RenovateIndustrialPlant => new RenovateIndustrialPlantCommand(record.A),
@@ -31,7 +33,7 @@ namespace ForesTycoon
             WorldCommandKind.PlaceSawmill => new PlaceSawmillCommand(record.A, (ForestIndustry)record.B),
             WorldCommandKind.SupplyIndustry => new SupplyIndustryCommand(record.A, (IndustrySupply)record.B),
             WorldCommandKind.DefineCompartment => new DefineCompartmentCommand(System.Text.Json.JsonSerializer.Deserialize<int[]>(record.RuleJson)),
-            WorldCommandKind.CompartmentOrder => new CompartmentOrderCommand(record.A, (CompartmentWork)record.B, record.C),
+            WorldCommandKind.CompartmentOrder => new CompartmentOrderCommand(record.A, (CompartmentWork)record.B, record.C, record.RuleJson),
             WorldCommandKind.TendPlantation => new TendPlantationCommand(record.A, record.B),
             WorldCommandKind.SpawnVehicle => new SpawnVehicleCommand(),
             WorldCommandKind.SetWeather => new SetWeatherCommand((WeatherPreset)record.A,record.B,record.C),
@@ -41,6 +43,7 @@ namespace ForesTycoon
                 new PlantForestAreaCommand(record.A, record.B, (ForestSpecies)record.C),
             WorldCommandKind.ThinForestArea => new ThinForestAreaCommand(record.A, record.B, record.C),
             WorldCommandKind.HarvestForestArea => new HarvestForestAreaCommand(record.A, record.B),
+            WorldCommandKind.DigCanal => new DigCanalCommand(record.A, record.B),
             _ => throw new InvalidOperationException($"Unknown world command kind: {record.Kind}.")
         };
     }

@@ -10,8 +10,14 @@ namespace ForesTycoon.Map
     /// </summary>
     sealed class Hydrology
     {
+        internal const int ModelVersion = 3;
         private readonly TerrainData data;
         private readonly TerrainSettings settings;
+        private float[] standingDepths;
+        private Dictionary<int,float> inletStages = new();
+        /// <summary>Standing (lake) water depth per node, without the moving river layer.</summary>
+        internal float[] StandingDepths => standingDepths;
+        internal float InletStage(int id) => inletStages.TryGetValue(id,out float head) ? head : data.Nodes[id].zPos + RiverWaterHeight;
 
         // ── Kimeneti állapot (a renderer ezeket olvassa) ─────────────────────
         public HashSet<int> RiverNodeIds { get; } = new HashSet<int>();
@@ -21,7 +27,6 @@ namespace ForesTycoon.Map
 
         private float MinimumWaterDepth => settings.MinimumWaterDepth;
         private float RiverWaterHeight => settings.RiverWaterHeight;
-        private float SeaLevel => settings.SeaLevel;
         private int TileSizeM => data.TileSizeM;
 
         public Hydrology(TerrainData data, TerrainSettings settings)
@@ -34,74 +39,37 @@ namespace ForesTycoon.Map
         // ── Teljes újraszámítás ──────────────────────────────────────────────
         public void Rebuild() => SimulationWork.Complete(RebuildWork());
 
-        internal IEnumerable<int> RebuildWork()
+        internal IEnumerable<int> RebuildWork(float[] retainedDepths = null, IReadOnlyDictionary<int,float> savedInlets = null, bool settle = false)
         {
             // A sliced rebuild spans rendered frames. Keep the published water intact
             // until every basin, moisture value and node depth has been calculated.
             var next = new Hydrology(data, settings);
             foreach (int id in RiverNodeIds) { next.RiverNodeIds.Add(id); yield return 1; }
-            // Moisture calculation historically reads the previous gravity-water result.
-            next.NodeWaterDepth = NodeWaterDepth;
-            foreach (int unit in next.RebuildCoreWork()) yield return unit;
+            // settle: new lake volumes on unchanged terrain, so the river inlets keep their current stages.
+            foreach (int unit in next.RebuildCoreWork(retainedDepths ?? standingDepths,
+                retainedDepths == null || settle ? inletStages : savedInlets, retainedDepths != null && !settle)) yield return unit;
+            standingDepths = next.standingDepths;
+            inletStages = next.inletStages;
             StandingWaterTileIds = next.StandingWaterTileIds;
             TileMoisture = next.TileMoisture;
             NodeWaterDepth = next.NodeWaterDepth;
         }
 
-        private IEnumerable<int> RebuildCoreWork()
+        private IEnumerable<int> RebuildCoreWork(float[] retainedDepths, IReadOnlyDictionary<int,float> knownInlets, bool restoring)
         {
             Tile[] tiles = data.Tiles;
             StandingWaterTileIds.Clear();
             Array.Clear(TileMoisture, 0, TileMoisture.Length);
 
-            bool[] waterCandidates = new bool[tiles.Length];
-            for (int i = 0; i < tiles.Length; i++)
-            { waterCandidates[i] = HasWaterSurfaceCandidate(tiles[i]); yield return 1; }
+            foreach (int unit in BuildGravityWaterFromTerrainWork(retainedDepths,knownInlets,restoring)) yield return unit;
 
-            bool[] visited = new bool[tiles.Length];
-            Queue<Tile> open = new Queue<Tile>();
-            List<Tile> basin = new List<Tile>();
             Tile[] adjacentTiles = new Tile[4];
-
-            for (int i = 0; i < tiles.Length; i++)
-            {
-                yield return 1;
-                if (!waterCandidates[i] || visited[i]) continue;
-
-                open.Enqueue(tiles[i]);
-                visited[i] = true;
-                basin.Clear();
-
-                bool touchesBorder = false;
-                while (open.Count > 0)
-                {
-                    yield return 1;
-                    Tile current = open.Dequeue();
-                    basin.Add(current);
-                    if (data.IsBorderTile(current)) touchesBorder = true;
-
-                    int adjacentCount = data.GetAdjacentTiles(current, adjacentTiles);
-                    for (int j = 0; j < adjacentCount; j++)
-                    {
-                        Tile adjacent = adjacentTiles[j];
-                        if (!waterCandidates[adjacent.Id] || visited[adjacent.Id]) continue;
-                        visited[adjacent.Id] = true;
-                        open.Enqueue(adjacent);
-                    }
-                }
-
-                if (!touchesBorder)
-                {
-                    foreach (Tile basinTile in basin)
-                    { StandingWaterTileIds.Add(basinTile.Id); yield return 1; }
-                }
-            }
-
             for (int i = 0; i < tiles.Length; i++)
             {
                 yield return 1;
                 Tile tile = tiles[i];
-                float moisture = ShouldDrawStandingWater(tile) ? 1.0f : 0.0f;
+                float ground = (tile.W.zPos + tile.S.zPos + tile.E.zPos + tile.N.zPos) * .25f;
+                float moisture = ShouldDrawStandingWater(tile) ? 1.0f : HasDynamicWater(tile) ? BankMoisture(tile,ground,.8f) : 0.0f;
 
                 int riverCorners = CountRiverCorners(tile);
                 if (riverCorners >= 2) moisture = Math.Max(moisture, 0.8f);
@@ -111,7 +79,9 @@ namespace ForesTycoon.Map
                 {
                     Tile adjacent = adjacentTiles[j];
                     if (ShouldDrawStandingWater(adjacent))
-                        moisture = Math.Max(moisture, 0.6f);
+                        moisture = Math.Max(moisture, BankMoisture(adjacent,ground,.6f));
+                    else if (HasDynamicWater(adjacent))
+                        moisture = Math.Max(moisture, BankMoisture(adjacent,ground,.45f));
                     else if (CountRiverCorners(adjacent) >= 2)
                         moisture = Math.Max(moisture, 0.45f);
                 }
@@ -119,86 +89,246 @@ namespace ForesTycoon.Map
                 if (tile.Low <= 2) moisture = Math.Max(moisture, 0.35f);
                 TileMoisture[i] = moisture;
             }
-
-            foreach (int unit in BuildGravityWaterFromTerrainWork()) yield return unit;
         }
 
-
-
-        private IEnumerable<int> BuildGravityWaterFromTerrainWork()
+        private float BankMoisture(Tile water, float ground, float saturation)
         {
-            Node[] nodes = data.Nodes;
-            NodeWaterDepth = new float[nodes.Length];
-
-            bool[] settled = new bool[nodes.Length];
-            float[] spillLevel = new float[nodes.Length];
-            for (int i = 0; i < spillLevel.Length; i++)
-            { spillLevel[i] = float.PositiveInfinity; yield return 1; }
-
-            PriorityQueue<Node, float> open = new PriorityQueue<Node, float>();
-            Node[] neighbors = new Node[4];
-            Tile[] sharedTiles = new Tile[2];
-
-            void EnqueueIfLower(Node node, float level)
-            {
-                if (level >= spillLevel[node.Id]) return;
-                spillLevel[node.Id] = level;
-                open.Enqueue(node, level);
+            // A bank one elevation step above the water receives half the moisture
+            // of a bank at the waterline, even when both share a tile with the lake.
+            int wet = 0;
+            float stages = 0;
+            Accumulate(water.W); Accumulate(water.S); Accumulate(water.E); Accumulate(water.N);
+            if (wet == 0) return 0;
+            float exposure = wet / 4f;
+            return saturation * exposure / (1 + Math.Max(0,ground-stages/wet)/TileSizeM);
+            void Accumulate(Node n) {
+                if (NodeWaterDepth[n.Id] < MinimumWaterDepth) return;
+                stages += n.zPos + NodeWaterDepth[n.Id];
+                wet++;
             }
+        }
 
-            void AddBoundary(Node node)
-            {
-                float boundaryLevel = node.zPos < SeaLevel ? SeaLevel : node.zPos;
-                EnqueueIfLower(node, boundaryLevel);
-            }
+        // A node's spill elevation is the lowest crest on any route to an open boundary.
+        // Below sea level the boundary receives water at sea level. Elsewhere it drains freely.
+        private IEnumerable<int> BuildGravityWaterFromTerrainWork(float[] retainedDepths, IReadOnlyDictionary<int,float> knownInlets, bool restoring)
+        {
+            var nodes = data.Nodes;
+            int count = nodes.Length;
+            NodeWaterDepth = new float[count];
+            var spill = new float[count];
+            var receiver = new int[count];
 
-            int nodeCols = data.NodeCols, nodeRows = data.NodeRows;
-            for (int u = 0; u < nodeCols; u++)
+            var supplied = new bool[count];
+            var heads = new float[count];
+            var queue = new PriorityQueue<Node, float>();
+            for (int id = 0; id < count; id++)
             {
                 yield return 1;
-                AddBoundary(data.GetNode(u, 0));
-                AddBoundary(data.GetNode(u, nodeRows - 1));
+                var node = nodes[id];
+                bool border = node.U == 0 || node.V == 0 || node.U == data.NodeCols-1 || node.V == data.NodeRows-1;
+                spill[id] = border ? Math.Max(settings.SeaLevel, node.zPos) : float.PositiveInfinity;
+                receiver[id] = -1;
+                heads[id] = float.NegativeInfinity;
+
+                if (border) queue.Enqueue(node, spill[id]);
             }
-            for (int v = 1; v < nodeRows - 1; v++)
+
+            var neighbors = new Node[8];
+            var passes = new float[8];
+
+            while (queue.TryDequeue(out var node, out float head))
             {
                 yield return 1;
-                AddBoundary(data.GetNode(0, v));
-                AddBoundary(data.GetNode(nodeCols - 1, v));
-            }
+                if (head != spill[node.Id]) continue;
 
-            while (open.Count > 0)
-            {
-                yield return 1;
-                Node node = open.Dequeue();
-                if (settled[node.Id]) continue;
-
-                settled[node.Id] = true;
-                float currentLevel = spillLevel[node.Id];
-
-                int neighborCount = data.GetNeighbours(node, neighbors);
-                for (int i = 0; i < neighborCount; i++)
+                int n = DrainageNeighbours(node, neighbors, passes);
+                for (int i = 0; i < n; i++)
                 {
-                    Node neighbor = neighbors[i];
-                    if (settled[neighbor.Id]) continue;
-
-                    float edgeLevel = GetEdgeBarrierLevel(node, neighbor, sharedTiles);
-                    float neighborLevel = Math.Max(currentLevel, Math.Max(edgeLevel, neighbor.zPos));
-                    EnqueueIfLower(neighbor, neighborLevel);
+                    int id = neighbors[i].Id;
+                    float candidate = Math.Max(head, passes[i]);
+                    if (candidate >= spill[id]) continue;
+                    spill[id] = candidate;
+                    receiver[id] = node.Id;
+                    queue.Enqueue(neighbors[i], candidate);
                 }
             }
 
-            for (int i = 0; i < nodes.Length; i++)
+            // A river enters at its own hydraulic head. A connection to a deeper
+            // basin cannot increase that head to the receiving basin's outer rim.
+            // Freshly generated sources initialise their local lake; established
+            // sources carry their last absolute stage across a terrain edit.
+            foreach (int id in RiverNodeIds)
             {
                 yield return 1;
-                if (float.IsPositiveInfinity(spillLevel[i])) continue;
+                float bed = nodes[id].zPos;
+                // Stored lake water drains as a finite volume. Only the local
+                // stream depth is a continuing supply after the first generation.
+                float inlet = bed + RiverWaterHeight;
+                if (knownInlets != null && knownInlets.TryGetValue(id,out float surveyed)) {
+                    inletStages[id] = surveyed;
+                    Offer(id,Math.Min(surveyed,inlet));
+                } else {
+                    inletStages[id] = inlet;
+                    Offer(id,Math.Max(inlet,spill[id]-TerrainSettings.ShoreFreeboard));
+                }
+            }
+            while (queue.TryDequeue(out var node,out float priority))
+            {
+                yield return 1;
+                int id = node.Id;
+                float head = heads[id];
+                if (-priority != head) continue;
+                int n = DrainageNeighbours(node,neighbors,passes);
+                for (int j=0; j<n; j++)
+                {
+                    var next = neighbors[j];
+                    if (head < passes[j]-TerrainSettings.ShoreFreeboard) continue;
+                    bool downstream = receiver[id] == next.Id;
+                    bool submerged = next.zPos < head && next.zPos < spill[next.Id]-TerrainSettings.ShoreFreeboard;
+                    if (downstream || submerged) Offer(next.Id,head);
+                }
+            }
 
-                float surfaceLevel = Math.Min(spillLevel[i], SeaLevel);
-                float depth = surfaceLevel - nodes[i].zPos;
-                if (depth >= MinimumWaterDepth)
-                    NodeWaterDepth[i] = depth;
+            void Offer(int id,float incoming)
+            {
+                float bed = nodes[id].zPos;
+                float cap = spill[id]-TerrainSettings.ShoreFreeboard;
+                float head = Math.Min(incoming,cap > bed ? cap : bed+RiverWaterHeight);
+                if (head <= heads[id]) return;
+                heads[id] = head;
+                supplied[id] = true;
+                queue.Enqueue(nodes[id],-head);
+            }
+
+            bool hasStoredWater = false;
+            for (int id=0; id<count; id++)
+            {
+                yield return 1;
+                float bed = nodes[id].zPos, cap = spill[id]-TerrainSettings.ShoreFreeboard;
+                float stage = Math.Min(cap,Math.Max(settings.GroundwaterLevel,heads[id]));
+                if (stage-bed >= MinimumWaterDepth) NodeWaterDepth[id] = stage-bed;
+                // Checkpoints also contain the moving river layer. On their own
+                // saved geometry only a depression can contain retained lake water.
+                if (retainedDepths != null && (!restoring || cap > bed) && retainedDepths[id] > NodeWaterDepth[id]) {
+                    NodeWaterDepth[id] = retainedDepths[id];
+                    hasStoredWater = true;
+                }
+            }
+            // Most edits leave the wet part of the map alone. A stored column is
+            // already at rest if it cannot spill outside or over any adjacent pass
+            // toward a lower surface. Only build the basin tree for an actual spill.
+            bool redistribute = false;
+            for (int id=0; hasStoredWater && !redistribute && id<count; id++)
+            {
+                yield return 1;
+                if (NodeWaterDepth[id] <= 0) continue;
+                var node = nodes[id];
+                float stage = node.zPos+NodeWaterDepth[id];
+                if (stage > spill[id]-TerrainSettings.ShoreFreeboard+1e-6f) { redistribute = true; break; }
+                int n = DrainageNeighbours(node,neighbors,passes);
+                for (int j=0; j<n; j++) {
+                    var other = neighbors[j];
+                    if (stage <= passes[j]-TerrainSettings.ShoreFreeboard+1e-6f) continue;
+                    if (NodeWaterDepth[other.Id] > 0 && stage <= other.zPos+NodeWaterDepth[other.Id]+1e-6f) continue;
+                    redistribute = true;
+                    break;
+                }
+            }
+            if (redistribute)
+            {
+                var storage = new BasinStorage(count);
+                for (int id=0; id<count; id++)
+                {
+                    yield return 1;
+                    var node = nodes[id];
+                    storage.AddColumn(id,node.zPos,NodeWaterDepth[id]);
+                    int n = DrainageNeighbours(node,neighbors,passes);
+                    for (int j=0; j<n; j++)
+                        if (neighbors[j].Id > id) storage.AddPass(id,neighbors[j].Id,passes[j]-TerrainSettings.ShoreFreeboard);
+                    if (node.U == 0 || node.V == 0 || node.U == data.NodeCols-1 || node.V == data.NodeRows-1)
+                        storage.AddPass(id,count,Math.Max(settings.SeaLevel,node.zPos)-TerrainSettings.ShoreFreeboard);
+                }
+                foreach (int unit in storage.SettleWork(NodeWaterDepth)) yield return unit;
+            }
+            foreach (var tile in data.Tiles)
+            {
+                yield return 1;
+                if (HasDynamicWater(tile)) StandingWaterTileIds.Add(tile.Id);
+            }
+
+            standingDepths = NodeWaterDepth;
+            if (RiverNodeIds.Count == 0) yield break;
+            NodeWaterDepth = new float[count];
+            var openChannel = new bool[count];
+            for (int id=0; id<count; id++)
+            {
+                yield return 1;
+                NodeWaterDepth[id] = standingDepths[id];
+                if (standingDepths[id] > 0) continue;
+                float layer = heads[id]-nodes[id].zPos;
+                if (layer >= MinimumWaterDepth) {
+                    NodeWaterDepth[id] = layer;
+                    openChannel[id] = true;
+                }
+            }
+            // Flow still reaches its downstream receiver on a flat meadow. Only water
+            // confined by banks can maintain a standing surface above that meadow.
+            // A level reach shares its lowest side bank, independently of traversal order.
+            foreach (int unit in LimitChannelLevelsWork(openChannel,supplied)) yield return unit;
+        }
+
+        private IEnumerable<int> LimitChannelLevelsWork(bool[] openChannel, bool[] flowPath)
+        {
+            var reach = new List<int>();
+            var neighbors = new Node[4];
+            for (int id = 0; id < openChannel.Length; id++)
+            {
+                yield return 1;
+                if (!openChannel[id]) continue;
+                int bed = data.Nodes[id].zPos;
+                float lowestBank = float.PositiveInfinity;
+                reach.Clear();
+                reach.Add(id);
+                openChannel[id] = false;
+                for (int i = 0; i < reach.Count; i++)
+                {
+                    yield return 1;
+                    int n = data.GetNeighbours(data.Nodes[reach[i]],neighbors);
+                    for (int j = 0; j < n; j++) {
+                        var other = neighbors[j];
+                        if (other.zPos == bed && openChannel[other.Id]) {
+                            openChannel[other.Id] = false;
+                            reach.Add(other.Id);
+                        }
+                        else if (!flowPath[other.Id] && NodeWaterDepth[other.Id] == 0)
+                            lowestBank = Math.Min(lowestBank,other.zPos);
+                    }
+                }
+                float capacity = lowestBank - TerrainSettings.ShoreFreeboard - bed;
+                if (capacity >= RiverWaterHeight) continue;
+                foreach (int member in reach) {
+                    yield return 1;
+                    NodeWaterDepth[member] = capacity < MinimumWaterDepth ? 0 : Math.Min(NodeWaterDepth[member],capacity);
+                }
             }
         }
 
+        private int DrainageNeighbours(Node node, Node[] neighbors, float[] passes)
+        {
+            int n = data.GetNeighbours(node, neighbors);
+            for (int i = 0; i < n; i++) passes[i] = Math.Max(node.zPos, neighbors[i].zPos);
+            // Diagonally opposed hollows communicate only above the saddle separating them.
+            foreach (var tile in data.GetTilesByNode(node))
+            {
+                bool we = node == tile.W || node == tile.E;
+                var other = we ? (node == tile.W ? tile.E : tile.W) : (node == tile.N ? tile.S : tile.N);
+                float a = we ? tile.N.zPos : tile.W.zPos, b = we ? tile.S.zPos : tile.E.zPos;
+                if (Math.Min(a,b) <= Math.Max(node.zPos,other.zPos)) continue;
+                neighbors[n] = other;
+                passes[n++] = (a*b - (float)node.zPos*other.zPos) / (a+b-node.zPos-other.zPos);
+            }
+            return n;
+        }
         // ── Prediktátumok ────────────────────────────────────────────────────
         public int CountRiverCorners(Tile tile)
         {
@@ -218,43 +348,48 @@ namespace ForesTycoon.Map
                 || NodeWaterDepth[tile.W.Id] >= MinimumWaterDepth;
         }
 
-        public float GetEdgeBarrierLevel(Node a, Node b)
+        // Extend the local stage into the bank for clipping. All tiles incident on a
+        // node use the same value, including tiles on opposite sides of a chunk seam.
+        internal float RestWaterLevel(Node node)
         {
-            Tile[] sharedTiles = new Tile[2];
-            return GetEdgeBarrierLevel(a, b, sharedTiles);
-        }
-
-        private float GetEdgeBarrierLevel(Node a, Node b, Tile[] sharedTiles)
-        {
-            float edgeLevel = Math.Max(a.zPos, b.zPos) + 0.001f;
-
-            int sharedTileCount = data.GetSharedTiles(a, b, sharedTiles);
-            for (int i = 0; i < sharedTileCount; i++)
+            if (NodeWaterDepth[node.Id] >= MinimumWaterDepth) return node.zPos + NodeWaterDepth[node.Id];
+            float lowest = float.PositiveInfinity;
+            int nearest = 3;
+            for (int u = Math.Max(0,node.U-1); u <= Math.Min(data.NodeCols-1,node.U+1); u++)
+            for (int v = Math.Max(0,node.V-1); v <= Math.Min(data.NodeRows-1,node.V+1); v++)
             {
-                Tile tile = sharedTiles[i];
-                if (!IsRiverWaterTile(tile)) continue;
-                edgeLevel = Math.Min(edgeLevel, tile.Low * TileSizeM + RiverWaterHeight + 0.001f);
+                var near = data.GetNode(u,v);
+                float depth = NodeWaterDepth[near.Id];
+                int distance = Math.Abs(u-node.U)+Math.Abs(v-node.V);
+                if (depth < MinimumWaterDepth || distance > nearest) continue;
+                // A shared dry bank clips to the lower of two equally near pools.
+                // A pool one diagonal away cannot tilt a shoreline touching this bank.
+                float stage = near.zPos + depth;
+                lowest = distance < nearest ? stage : Math.Min(lowest,stage);
+                nearest = distance;
             }
-
-            return edgeLevel;
+            if (float.IsPositiveInfinity(lowest)) return Math.Min(node.zPos, settings.GroundwaterLevel);
+            // A dry node on a flat floodplain bounds the channel even when the
+            // adjacent stream surface stands slightly above its bed.
+            return lowest > node.zPos ? node.zPos - RiverWaterHeight : lowest;
         }
 
         private int CountCornersBelowWater(Tile tile)
         {
             int count = 0;
-            if (tile.W.zPos < SeaLevel) count++;
-            if (tile.S.zPos < SeaLevel) count++;
-            if (tile.E.zPos < SeaLevel) count++;
-            if (tile.N.zPos < SeaLevel) count++;
+            if (tile.W.zPos < settings.GroundwaterLevel) count++;
+            if (tile.S.zPos < settings.GroundwaterLevel) count++;
+            if (tile.E.zPos < settings.GroundwaterLevel) count++;
+            if (tile.N.zPos < settings.GroundwaterLevel) count++;
             return count;
         }
 
         private bool HasAdjacentWetBankPair(Tile tile)
         {
-            bool westWet = tile.W.zPos < SeaLevel;
-            bool southWet = tile.S.zPos < SeaLevel;
-            bool eastWet = tile.E.zPos < SeaLevel;
-            bool northWet = tile.N.zPos < SeaLevel;
+            bool westWet = tile.W.zPos < settings.GroundwaterLevel;
+            bool southWet = tile.S.zPos < settings.GroundwaterLevel;
+            bool eastWet = tile.E.zPos < settings.GroundwaterLevel;
+            bool northWet = tile.N.zPos < settings.GroundwaterLevel;
 
             return (westWet && southWet)
                 || (southWet && eastWet)
@@ -262,31 +397,9 @@ namespace ForesTycoon.Map
                 || (northWet && westWet);
         }
 
-        private bool HasWaterSurfaceCandidate(Tile tile)
-        {
-            // Állóvíz csak a VÍZSZINT alatti mélyedésben gyűlhet meg. A vízszint fölötti
-            // (akár magas hegyi) zárt katlan száraz marad — nincs ott víz, csak terep.
-            if (tile.Low * TileSizeM >= SeaLevel) return false;
-
-            if (CountRiverCorners(tile) >= 2) return false;
-
-            bool hasHigherBank = false;
-            Tile[] adjacentTiles = new Tile[4];
-            int adjacentCount = data.GetAdjacentTiles(tile, adjacentTiles);
-            for (int i = 0; i < adjacentCount; i++)
-            {
-                Tile adjacent = adjacentTiles[i];
-                if (adjacent.Low < tile.Low) return false;
-                if (adjacent.Low > tile.Low) hasHigherBank = true;
-            }
-
-            return hasHigherBank;
-        }
-
         public bool ShouldDrawStandingWater(Tile tile)
         {
-            return StandingWaterTileIds.Contains(tile.Id) || tile.Low < 0
-                || (NodeWaterDepth != null && HasDynamicWater(tile));
+            return StandingWaterTileIds.Contains(tile.Id);
         }
 
         private bool HasAdjacentRiverBankPair(Tile tile)
@@ -305,7 +418,7 @@ namespace ForesTycoon.Map
         public bool CanRenderFallbackRiver(Tile tile)
         {
             if (!IsRiverWaterTile(tile)) return false;
-            if (tile.Low * TileSizeM >= SeaLevel) return false;
+            if (settings.GroundwaterLevel - tile.Low * TileSizeM < MinimumWaterDepth) return false;
             return CountCornersBelowWater(tile) >= 2 && HasAdjacentWetBankPair(tile);
         }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using OpenTK.Mathematics;
 
 namespace ForesTycoon;
@@ -7,6 +8,7 @@ namespace ForesTycoon;
 partial class SimulationWorld
 {
     internal bool CommandPending => commands.WorkPending;
+    internal bool HasQueuedOrRunningCommands => commands.Count > 0 || CommandPending;
     private bool RulesBlockCommands => ruleEngine?.StepPending == true && !(CommandPending && (activePassage != null || growthRuleActive));
     internal bool ForegroundPending => generationWork != null || RuleExportPending || commands.Count > 0 && !UpdatePending && !RulesBlockCommands;
     internal bool BoundaryPending => UpdatePending || CommandPending || generationWork != null || RuleExportPending || trafficPassages.Count > 0;
@@ -37,6 +39,13 @@ partial class SimulationWorld
     {
         var record = command.ToRecord(worldTick);
         ForestCompartment parcel = null;
+        TreatmentPlan issuing = null;
+        if (command is TimberHaulOrder haul) {
+            foreach (int unit in Logistics.AssignTimberHaulWork(haul)) yield return unit;
+            foreach (int unit in PublishPresentationWork()) yield return unit;
+            Logistics.InvalidateOrderPreviews();
+            yield break;
+        }
         if (record.Kind == WorldCommandKind.CompartmentOrder) {
             parcel = Logistics.CompartmentAt(record.A);
             if (parcel == null) { Logistics.Status = "A kijelölt csempe egyik erdőrészlethez sem tartozik."; yield break; }
@@ -61,6 +70,30 @@ partial class SimulationWorld
                 yield break;
             }
             var work = (CompartmentWork)record.B;
+            if (work == CompartmentWork.Reshape) {
+                if (parcel.Number == record.C) Logistics.DefineCompartment(JsonSerializer.Deserialize<int[]>(record.RuleJson), parcel);
+                yield break;
+            }
+            if (work == CompartmentWork.SavePlan) {
+                Logistics.SavePlan(parcel.Number, record.C, JsonSerializer.Deserialize<TreatmentStep[]>(record.RuleJson));
+                yield break;
+            }
+            if (work == CompartmentWork.SaveTemplate) {
+                Logistics.SaveTemplate(JsonSerializer.Deserialize<TreatmentTemplate>(record.RuleJson));
+                yield break;
+            }
+            if (work == CompartmentWork.IssueStep) {
+                if (!Logistics.Plans.TryGetValue(parcel.Number, out issuing) || issuing.Revision != record.C || issuing.Issued >= issuing.Steps.Length) {
+                    Logistics.Status = "A terv megváltozott, vagy minden lépése ki lett adva."; yield break;
+                }
+                var step = issuing.Steps[issuing.Issued];
+                if (forest.ForestYear < issuing.StartYear + step.Year) { Logistics.Status = "Ez a beavatkozás még nem esedékes."; yield break; }
+                if (step.Work == CompartmentWork.Thin && (record.RuleJson == null ||
+                    !(step.Marking ?? StemMarking.Suggested).Matches(ReviewedThinning.Read(record.RuleJson)?.Marking))) {
+                    Logistics.Status = "A kiadáshoz nyisd meg a mentett lépés gyérítési előnézetét."; yield break;
+                }
+                record = record with { B = (int)step.Work, C = step.Option };
+            }
             if (work is CompartmentWork.PlanRotation or CompartmentWork.PlanContinuousCover or CompartmentWork.PlanConversion) {
                 if (record.C is < 1 or > 99) throw new ArgumentOutOfRangeException(nameof(record.C));
                 bool continuous = work != CompartmentWork.PlanRotation;
@@ -178,6 +211,14 @@ partial class SimulationWorld
                     if (changed.Value.Length > 0 && map.TryGetNodePosition(record.A, out var position)) effects.Spawn(WorldEffectKind.TerrainChanged, position);
                     break;
                 }
+            case WorldCommandKind.DigCanal:
+                {
+                    var changed = new WorkResult<int[]>();
+                    foreach (int unit in map.DigCanalWork(record.A, record.B, changed)) yield return unit;
+                    foreach (int unit in forest.ClearTerrainTilesWork(changed.Value)) yield return unit;
+                    if (changed.Value.Length > 0 && map.TryGetTileCenter(record.B, out var position)) effects.Spawn(WorldEffectKind.TerrainChanged, position);
+                    break;
+                }
             case WorldCommandKind.RoadPath:
                 {
                     foreach (int unit in RoadCommandWork(record.A, record.B, record.Flag, (RoadPaving)record.C)) yield return unit;
@@ -251,7 +292,14 @@ partial class SimulationWorld
                     var applied = new WorkResult<int>();
                     bool thinning = record.Kind == WorldCommandKind.ThinForestArea;
                     var prescription = thinning ? new WorkResult<ThinningPrescription>() : null;
-                    foreach (int unit in Logistics.DesignateWork(ids, applied, thinning ? record.C : 0, prescription, parcel?.Number ?? 0)) yield return unit;
+                    var expected = thinning && parcel != null && record.RuleJson != null
+                        ? ReviewedThinning.Read(record.RuleJson) : null;
+                    foreach (int unit in Logistics.DesignateWork(ids, applied, thinning ? record.C : 0, prescription, parcel?.Number ?? 0, expected)) yield return unit;
+                    if (applied.Value < 0) {
+                        lastForestryAction = ForestryActionResult.PreviewChanged;
+                        lastForestryArea = default;
+                        break;
+                    }
                     if (thinning) {
                         lastForestryAction = applied.Value > 0 ? ForestryActionResult.ThinningDesignated : ForestryActionResult.NoForest;
                         lastForestryArea = new(ids.Length, applied.Value, applied.Value == 0 ? 0 : Logistics.Sites[^1].InitialVolume) { Thinning = prescription.Value };
@@ -291,6 +339,8 @@ partial class SimulationWorld
                 break;
             default: command.Execute(this); yield return 1; break;
         }
+        if (issuing != null && lastForestryArea.Applied > 0)
+            Logistics.Plans[parcel.Number] = issuing with { Revision = issuing.Revision + 1, Issued = issuing.Issued + 1 };
         foreach (int unit in PublishPresentationWork()) yield return unit;
         Logistics.InvalidateOrderPreviews();
         if (command is SetRuleProjectCommand projectCommand) projectCommand.AppliedTick = worldTick;

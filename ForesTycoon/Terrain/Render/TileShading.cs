@@ -14,8 +14,10 @@ namespace ForesTycoon
         {
             Vector3 cross = Vector3.Cross(b - a, c - a);
             Vector3 normal = cross.LengthSquared > 0.0001f ? Vector3.Normalize(cross) : Vector3.UnitZ;
-            float shade = Math.Clamp(Math.Abs(Vector3.Dot(normal, Light)), 0.55f, 1.0f);
+            float shade = Intensity(normal);
             return Color.FromArgb(color.A, (int)(color.R * shade), (int)(color.G * shade), (int)(color.B * shade));
         }
+
+        internal static float Intensity(Vector3 normal) => Math.Clamp(Math.Abs(Vector3.Dot(normal, Light)), 0.55f, 1.0f);
     }
 }

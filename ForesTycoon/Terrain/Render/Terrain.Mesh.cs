@@ -146,7 +146,8 @@ namespace ForesTycoon
             foreach (Node node in changed)
             {
                 int nodeTileCount = data.GetTilesByNode(node, nodeTiles);
-                if (node.U == 0 || node.V == 0 || node.U == nodeCols - 1 || node.V == nodeRows - 1) skirtDirty = true;
+                int rim = CurvedEstate ? 1 : 0;
+                if (node.U <= rim || node.V <= rim || node.U >= nodeCols-1-rim || node.V >= nodeRows-1-rim) skirtDirty = true;
                 for (int i = 0; i < nodeTileCount; i++)
                 {
                     Tile tile = nodeTiles[i];

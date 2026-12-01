@@ -4,6 +4,93 @@ namespace ForesTycoon.Tests;
 public sealed class CompartmentAndFreightTests
 {
     [Fact]
+    public void FreehandSelectionClosesTheConcaveOutlineAndRejectsCrossingsAndOverlap()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        var selection = new CompartmentSelection();
+        selection.Select(world,-1); selection.BeginBoundary();
+        foreach (int pt in new[]{34,50,66,82,98,99,100,84,68,69,70,54,38})
+            selection.AddPoint(world,pt);
+        Assert.Equal(new[]{34,98,100,68,70,38},selection.Corners);
+        Assert.DoesNotContain(85,selection.DraftTiles);
+        var edges = selection.DraftOutline;
+        // Every segment joins another in grid space, including the inward bend at the notch.
+        (int,int) Point(int tile,float u,float v) => ((int)Math.Round((tile/16+u)*1000),(int)Math.Round((tile%16+v)*1000));
+        Assert.Equal(edges.Select(s=>Point(s.Tile,s.U0,s.V0)).Order(),edges.Select(s=>Point(s.Tile,s.U1,s.V1)).Order());
+        int anchor=selection.FinishBoundary(world,world.QueueCompartment);
+        world.ExecutePendingCommands(); selection.Select(world,anchor);
+        Assert.Equal(edges,selection.Outline);
+        selection.BeginBoundary();
+        foreach(int pt in new[]{34,51,50}) selection.AddPoint(world,pt);
+        Assert.Contains("átfed",selection.Error);
+        Assert.Equal(-1,selection.FinishBoundary(world,world.QueueCompartment));
+        selection.BeginBoundary();
+        foreach(int pt in new[]{136,170,138,168}) selection.AddPoint(world,pt);
+        Assert.NotNull(selection.Error);
+        selection.UndoPoint(world);
+        Assert.NotEmpty(selection.DraftOutline);
+        selection.EndBoundary();
+        Assert.Single(world.Logistics.Compartments);
+    }
+
+    [Theory]
+    [InlineData((int)CompartmentWork.PlanRotation)]
+    [InlineData((int)CompartmentWork.PlanConversion)]
+    [InlineData((int)CompartmentWork.PlanContinuousCover)]
+    public void FullParcelPreviewUsesTheSameStemsAcrossTilesAndAfterQueuedSave(int mode)
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        world.Forest.Clear();
+        int[] corners = [34,98,100,68,70,38];
+        world.QueueCompartment(corners);
+        world.QueueCompartmentOrder(34, (CompartmentWork)mode, 40);
+        world.ExecutePendingCommands();
+        foreach (int tile in new[] {34, 51, 70, 85})
+            world.Forest.IndividualTrees.Create(tile, new ForestStand(ForestSpecies.Oak,75,.7f,1),
+                world.Forest.ForestYear,42,authoredCount:24);
+        var selection = new CompartmentSelection();
+        selection.RequestPreview(world, 51, 40);
+        while (selection.Advance(world, 70)) { }
+        var preview = Assert.IsType<CompartmentThinningPreview>(selection.Preview);
+        Assert.Equal(21, preview.Parcel.Tiles.Length);
+        Assert.Equal(72, preview.Stems.Count);
+        Assert.Equal(new[]{34,51,70}, preview.MarkedStems.Select(s=>s.Tile).Distinct().Order().ToArray());
+        Assert.True(preview.Marks.SetEquals(preview.MarkedStems.Select(s=>s.Id)));
+        Assert.True(preview.Marks.SetEquals(preview.Stems.Where(s=>preview.Marks.Contains(s.Id)).Select(s=>s.Id)));
+        Assert.DoesNotContain(preview.Stems,s=>s.Tile==85);
+        Assert.Empty(world.Logistics.Sites);
+        Assert.Empty(world.Logistics.LastSelection);
+        world.QueuePreviewedThinning(preview);
+        using var stream = new MemoryStream(); world.Save(stream); stream.Position=0;
+        using var restored = FoundationPersistenceTests.FlatWorld(); restored.Load(stream); restored.ExecutePendingCommands();
+        Assert.True(preview.Marks.SetEquals(Assert.Single(restored.Logistics.Sites).MarkedTrees));
+        selection.Select(world,85);
+        Assert.Null(selection.Preview);
+    }
+
+    [Fact]
+    public void PreviewSkipsOccupiedTilesAndRejectsChangedMarksWithoutPartialWork()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        world.Forest.Clear();
+        foreach (int tile in new[]{34,51,70})
+            world.Forest.IndividualTrees.Create(tile,new ForestStand(ForestSpecies.Oak,75,.7f,1),world.Forest.ForestYear,42,authoredCount:24);
+        world.QueueHarvestForest(34);
+        world.QueueCompartment([34,98,100,68,70,38]); world.ExecutePendingCommands();
+        var selection = new CompartmentSelection(); selection.RequestPreview(world,51,40);
+        while (selection.Advance(world,51)) { }
+        var preview = selection.Preview;
+        Assert.Equal(1,preview.OccupiedTiles);
+        Assert.DoesNotContain(preview.MarkedStems,s=>s.Tile==34);
+        Assert.Contains(preview.MarkedStems,s=>s.Tile==70);
+        world.QueueHarvestForest(70); world.QueuePreviewedThinning(preview); world.ExecutePendingCommands();
+        Assert.Contains("megváltozott",world.Logistics.Status);
+        Assert.Equal(ForestryActionResult.PreviewChanged,world.LastForestryAction);
+        Assert.Null(world.Logistics.SiteAt(51));
+        Assert.Equal(2,world.Logistics.Sites.Count);
+    }
+
+    [Fact]
     public void EditableSelectionPlanSurvivesSceneAndSaveAndProtectsTheStand()
     {
         using var seed = FoundationPersistenceTests.FlatWorld();

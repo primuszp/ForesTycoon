@@ -11,6 +11,9 @@ sealed partial class GameWorld : SimulationWorld, IWorldInteractionTarget
     private Terrain terrain => Scene.Terrain;
     private TerrainRenderer terrainRenderer => Scene.Renderer;
     internal GraphicsSettings Graphics { get; }
+    internal bool PickDisplayedTerrain(Vector3 near, Vector3 far, out Vector3 hit) =>
+        (Graphics.TerrainReliefView != 0 || Graphics.CurvedEstate) && terrain != null && terrain.HasReliefGeometry
+            ? terrain.PickRelief(near, far, out hit) : TryRaycastTerrain(near, far, out hit);
 
     internal GameWorld(TerrainSettings settings, double forestYearSeconds = EcologyTime.DefaultGameSecondsPerYear,
         SoilLandscapeDefinition soils = null, ClimateDefinition climate = null, bool enableRendering = true,
@@ -60,6 +63,7 @@ sealed partial class GameWorld : SimulationWorld, IWorldInteractionTarget
     internal ForestFrameWorkload GetForestFrameWorkload() => terrain?.GetForestFrameWorkload(Graphics) ?? default;
 
     public int RoadPreviewCount => terrain?.RoadPreviewCount ?? 0;
+    public bool CanalPreviewValid => terrain?.CanalPreviewValid ?? false;
 
     internal int FishCount=>terrainRenderer?.FishCount ?? 0;
     internal int FloodTilesDrawn => terrainRenderer?.FloodTilesDrawn ?? 0;
@@ -72,6 +76,10 @@ sealed partial class GameWorld : SimulationWorld, IWorldInteractionTarget
 
     /// <summary>Per-tile RGBA tint of the active management lens drawn onto the terrain; null clears it.</summary>
     internal void SetManagementOverlay(uint[] colours) => terrain?.SetManagementOverlay(colours);
+    internal void SetParcelSelection(CompartmentSelection selection, int hover) {
+        if (terrain != null) { terrain.ParcelSelection = selection; terrain.BoundaryHover = hover; }
+    }
+    internal Vector3 SelectionPoint(int tile, float u, float v) => terrain.SelectionPoint(tile, u, v);
 
 
     public int VisibleChunkCount => terrain?.VisibleChunkCount ?? 0;
@@ -95,6 +103,7 @@ sealed partial class GameWorld : SimulationWorld, IWorldInteractionTarget
 
     public void SetSkidTrailPreview(int startTileId, int endTileId, bool remove) =>
         terrain?.SetSkidTrailPreview(startTileId, endTileId, remove);
+    public void SetCanalPreview(int startTileId, int endTileId) => terrain?.SetCanalPreview(startTileId, endTileId);
 
     /// <summary>Order-tool marks drawn on the ground (targets, cursor tile, routes).</summary>
     internal OrderOverlay Orders => terrain?.Orders ?? throw new InvalidOperationException("Attach rendering before using visual overlays.");

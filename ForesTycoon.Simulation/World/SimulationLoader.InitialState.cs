@@ -29,6 +29,7 @@ internal static partial class SimulationLoader
         var scenario = source.Checkpoint.Scene?.CloneContent() ?? SimulationWorld.DefaultScenario(source.Terrain.Seed, source.Terrain.NodeColumns - 1);
         scenario.Seed = source.Terrain.Seed; scenario.Size = source.Terrain.NodeColumns - 1;
         scenario.MaxHeight = source.Terrain.MaxHeight;
+        scenario.RollingRelief = source.Terrain.RollingRelief;
         scenario.Name = "Rögzített jelenet";
         scenario.InitialState = SnapshotPrefix + Convert.ToBase64String(packed.ToArray());
         // Paint and construction are already represented by the captured state, not startup operations to repeat.
@@ -72,7 +73,7 @@ internal static partial class SimulationLoader
         if (saved.Checkpoint == null || saved.Checkpoint.Tick != saved.Tick || saved.Checkpoint.PendingCommands != 0 || saved.Commands.Count != 0)
             throw new InvalidDataException("A kiinduló jelenet teljes, parancselőzmény nélküli állapotmentés legyen.");
         if (saved.Terrain.Seed != scenario.Seed || saved.Terrain.NodeColumns != scenario.Size + 1 || saved.Terrain.NodeRows != scenario.Size + 1
-            || saved.Terrain.MaxHeight != scenario.MaxHeight)
+            || saved.Terrain.MaxHeight != scenario.MaxHeight || saved.Terrain.RollingRelief != scenario.RollingRelief)
             throw new InvalidDataException("A rögzített jelenet mérete, seedje és magassági tartománya nem változtatható; ehhez új generált pályát kell létrehozni.");
         saved.ValidateReplay();
         return PrepareSceneSnapshot(saved, scenario);

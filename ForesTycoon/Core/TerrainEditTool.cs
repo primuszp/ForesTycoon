@@ -20,6 +20,10 @@ namespace ForesTycoon
         RemoveStack,
         ThinForest,
         TendPlantation,
-        RoadMaintenance
+        RoadMaintenance,
+        Compartment,
+        TimberHaul,
+        /// <summary>Dragging a canal: the bed only falls along the stroke, so water follows it.</summary>
+        Canal
     }
 }

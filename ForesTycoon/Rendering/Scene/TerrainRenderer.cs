@@ -16,6 +16,7 @@ namespace ForesTycoon
         internal System.Collections.Generic.IEnumerable<float> PrepareMapGeometry(RenderContext? initialView = null, bool completeForestCache = false)
         {
             VerifyAccess();
+            terrain.SetCurvedEstate(graphics.CurvedEstate && graphics.TerrainReliefView == 0);
             if (!MapGeometryPrepared || completeForestCache) {
                 terrain.SkidTrailTrackWidthWorld = machines.ForwarderTrackWidthWorld(logistics);
                 foreach (int unit in surfaces.PrepareWork()) yield return 0;
@@ -90,6 +91,7 @@ namespace ForesTycoon
             RenderPipeline.PassProbe?.Invoke("frame-preparation", true);
             try
             {
+                terrain.SetCurvedEstate(graphics.CurvedEstate && graphics.TerrainReliefView == 0);
                 terrain.UpdateVisibleTiles(context);
                 var sample = frame?.Environment ?? (environment == null ? default : EnvironmentSample.From(environment));
                 yearFraction = sample.YearFraction;
@@ -126,34 +128,12 @@ namespace ForesTycoon
             RenderDevice.Visuals = surfaces;
             try
             {
-                bool shadowDrawn = false;
-                RenderPipeline.PassProbe?.Invoke("shadow-map", true);
-                try
+                if (graphics.TerrainReliefView != 0)
                 {
-                    surfaces.RenderShadows(terrain, texelsPerWorldUnit =>
-
-                    {
-                        shadowDrawn = true;
-                        // Expanded camera footprint includes nearby off-screen shadow casters.
-                        var shadowContext = new RenderContext(context.TotalTimeSeconds, context.DeltaTimeSeconds,
-                            context.FrameIndex, context.SimulationTimeSeconds, context.SimulationTick, context.InterpolationAlpha,
-                            false, false, 1, context.CameraTilt, context.CameraYaw,
-                            context.ViewMinX - 40, context.ViewMinY - 40, context.ViewMaxX + 40, context.ViewMaxY + 40,
-                            texelsPerWorldUnit, context.MotionInterpolationAlpha);
-                        terrain.UpdateVisibleTiles(shadowContext);
-                        terrain.DrawTerrainBase();
-                        terrain.DrawGroundDecor();
-                        terrain.DrawTrees(forest, shadowContext, graphics);
-                        content.DrawMills(terrain, logistics, graphics);
-                        wildlife.Draw(terrain, forest, graphics, context);
-                        VehicleRenderer.Draw(vehicles, terrain, context.MotionInterpolationAlpha, Presentation?.Invoke(), frame);
-                    });
+                    output.Begin(graphics);
+                    terrain.DrawRelief(context, graphics.TerrainReliefView == 2, graphics.ShowGrid);
                 }
-                finally { RenderPipeline.PassProbe?.Invoke("shadow-map", false); }
-                if (shadowDrawn) terrain.UpdateVisibleTiles(context);
-                var depth = output.Begin(graphics);
-                activeFrame = frame;
-                pipeline.Render(context with { SceneDepth = depth });
+                else DrawEstateFrame(context, output, frame);
             }
             catch { output.Abort(); throw; }
             finally { activeFrame = null; EndDecals(); RenderDevice.Visuals = previous; owner.ForestWind = default; }
@@ -165,8 +145,42 @@ namespace ForesTycoon
             try { RenderDevice.Backend.SubmitPendingDraws(); }
             finally { RenderPipeline.PassProbe?.Invoke("world-submit", false); }
             RenderPipeline.PassProbe?.Invoke("forest-maintenance", true);
-            try { terrain.FinishForestFrame(forest, graphics); }
+            try { if (graphics.TerrainReliefView == 0) terrain.FinishForestFrame(forest, graphics); }
             finally { RenderPipeline.PassProbe?.Invoke("forest-maintenance", false); }
+        }
+
+        private void DrawEstateFrame(RenderContext context, SceneFrameOutput output, WorldPresentationFrame frame)
+        {
+            if (!terrain.CurvedEstate && terrain.HasReliefGeometry) terrain.ReleaseRelief();
+            bool shadowDrawn = false;
+            RenderPipeline.PassProbe?.Invoke("shadow-map", true);
+            try
+            {
+                surfaces.RenderShadows(terrain, texelsPerWorldUnit =>
+                {
+                    shadowDrawn = true;
+                    // Expanded camera footprint includes nearby off-screen shadow casters.
+                    var shadowContext = new RenderContext(context.TotalTimeSeconds, context.DeltaTimeSeconds,
+                        context.FrameIndex, context.SimulationTimeSeconds, context.SimulationTick, context.InterpolationAlpha,
+                        false, false, 1, context.CameraTilt, context.CameraYaw,
+                        context.ViewMinX - 40, context.ViewMinY - 40, context.ViewMaxX + 40, context.ViewMaxY + 40,
+                        texelsPerWorldUnit, context.MotionInterpolationAlpha);
+                    terrain.UpdateVisibleTiles(shadowContext);
+                    if (terrain.CurvedEstate) terrain.PrepareEstateRelief(trim: true);
+                    terrain.DrawTerrainBase();
+                    terrain.DrawGroundDecor();
+                    terrain.DrawTrees(forest, shadowContext, graphics);
+                    content.DrawMills(terrain, logistics, graphics);
+                    wildlife.Draw(terrain, forest, graphics, context);
+                    VehicleRenderer.Draw(vehicles, terrain, context.MotionInterpolationAlpha, Presentation?.Invoke(), frame);
+                });
+            }
+            finally { RenderPipeline.PassProbe?.Invoke("shadow-map", false); }
+            if (shadowDrawn) terrain.UpdateVisibleTiles(context);
+            if (terrain.CurvedEstate) terrain.PrepareEstateRelief(trim: !shadowDrawn);
+            var depth = output.Begin(graphics);
+            activeFrame = frame;
+            pipeline.Render(context with { SceneDepth = depth });
         }
 
         /// <summary>Diagnostics: a fixed environmental weather sample (for example a blizzard) instead of the world's.</summary>
@@ -213,6 +227,7 @@ namespace ForesTycoon
                 terrain.DrawStackSites(logistics, activeFrame?.Timber);
                 surfaces.Kind = SurfaceKind.Plain;
                 terrain.DrawForestryPreview();
+                terrain.DrawParcelGround();
                 content.DrawBuildingPreview(terrain, forest, logistics, graphics.SawmillPreview);
             }));
             pipeline.Add(RenderLayer.DecalEnd, "decal-state-end", _ => EndDecals());

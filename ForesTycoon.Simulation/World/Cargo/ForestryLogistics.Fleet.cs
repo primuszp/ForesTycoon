@@ -158,6 +158,13 @@ namespace ForesTycoon
             string rejection = TruckOrderRejection(truck, source, mill);
             yield return 1;
             if (rejection != null) { Status = rejection; yield break; }
+            foreach (int unit in StartTruckOrderWork(truck, source, destination, mill, route, approach)) yield return unit;
+            Status = mill ? "A rönkszállító a sarangtól a malomba fuvaroz." : "A rönkszállító áthordja a sarangot.";
+            result.Value = true;
+        }
+
+        private IEnumerable<int> StartTruckOrderWork(FleetTruck truck, TimberStack source, int destination, bool mill, int[] route, int[] approach)
+        {
             truck.Source = source; truck.Destination = destination; truck.Target = mill ? null : StackAt(destination); truck.HomeRequested = false;
             if (truck.Target == null && !mill) { truck.Target = new TimberStack { Id = nextStackId++, Tile = destination }; Stacks.Add(truck.Target); InvalidateOrderPreviews(); }
             if (approach.Length >= 2) {
@@ -165,8 +172,6 @@ namespace ForesTycoon
                 foreach (int unit in Vehicles.SpawnFleetWork(approach, null, -1, true, vehicle)) yield return unit;
                 truck.Vehicle = vehicle.Value; truck.Phase = TruckPhase.ToWork;
             } else foreach (int unit in StartShuttleWork(truck, route)) yield return unit;
-            Status = mill ? "A rönkszállító a sarangtól a malomba fuvaroz." : "A rönkszállító áthordja a sarangot.";
-            result.Value = true;
         }
         private IEnumerable<int> StartShuttleWork(FleetTruck truck, int[] route)
         {

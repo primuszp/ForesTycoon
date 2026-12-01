@@ -25,7 +25,8 @@ namespace ForesTycoon
         // Route previews are searched when their ends change, not every frame.
         private readonly record struct OrderPreviewKey(int Kind, int From, int To, bool Truck, int Actor, int MachineKind);
         private readonly SlicedPreviewCache<OrderPreviewKey, object> orderPreviews = new();
-        private (int Tile, string Reason) hoverCheck = (-1, null);
+        private const string CheckingRoute = "Útvonal ellenőrzése…";
+        private (int Tile, OrderTargetState State, string Reason) hoverCheck = (-1, OrderTargetState.Pending, null);
 
         private int[] CachedRoute(int from, int to, bool truck, ForestMachine machine = null, FleetTruck unit = null)
         {
@@ -59,16 +60,17 @@ namespace ForesTycoon
             return -1;
         }
 
-        /// <summary>Why the tile under the cursor is not a valid pick for the present step, or null.</summary>
-        private string CheckPick(int tile)
+        private OrderTargetState CheckPick(int tile, out string reason)
         {
             int source = sendSource, vehicleTile = SendVehicleTile(); bool needsDestination = sendNeedsDestination, truck = sendTruck;
             var machine = SendMachine; var unit = SendTruckUnit;
             var key = new OrderPreviewKey(needsDestination ? source < 0 ? 2 : 3 : 1, source < 0 ? vehicleTile : source, tile,
                 truck, sendVehicleId, (int?)machine?.Kind ?? -1);
-            return orderPreviews.Request(key, result => BoxPreview<string>(r =>
-                CheckPickWork(tile, source, needsDestination, truck, vehicleTile, machine, unit, r), result), out var reason)
-                ? (string)reason : "Útvonal ellenőrzése…";
+            bool ready = orderPreviews.Request(key, result => BoxPreview<string>(r =>
+                CheckPickWork(tile, source, needsDestination, truck, vehicleTile, machine, unit, r), result), out var value);
+            reason = (string)value;
+            if (!ready) return OrderTargetState.Pending;
+            return reason == null ? OrderTargetState.Valid : OrderTargetState.Invalid;
         }
 
         private IEnumerable<int> CheckPickWork(int tile, int source, bool needsDestination, bool truck, int vehicleTile,
@@ -87,9 +89,11 @@ namespace ForesTycoon
         {
             orderPreviews.BeginFrame((world.Map, world.Map.NavigationVersion, world.Logistics.OrderSiteVersion, world.Tuning));
             world.Orders.Clear();
+            hoverCheck = (-1, OrderTargetState.Pending, null);
             // A fast-forward host may finish a tick and start another in the same frame. Read-only previews
             // must keep progressing between simulation slices; edits and world replacement remain barriers.
             if (world.CommandPending || world.GenerationPending || world.IsFaulted) return;
+            if (interaction.ActiveTool == TerrainEditTool.TimberHaul) { BuildTimberHaulOverlay(); return; }
             try { BuildOrderOverlay(); }
             finally { orderPreviews.Advance(64); }
         }
@@ -106,8 +110,9 @@ namespace ForesTycoon
                 foreach (var stack in logistics.Stacks) if (stack.Tile != sendSource) o.Candidates.Add(stack.Tile);
                 if (sendNeedsDestination && sendSource >= 0) foreach (var mill in logistics.Mills) o.Candidates.AddRange(mill.Footprint);
                 int hover = world.HoveredTileId;
-                hoverCheck = (hover, CheckPick(hover));
-                o.Hover = hover; o.HoverValid = hover >= 0 && hoverCheck.Reason == null;
+                o.Hover = hover;
+                o.HoverState = CheckPick(hover, out var reason);
+                hoverCheck = (hover, o.HoverState, reason);
                 Color colour = sendTruck ? TruckColour : SendMachine?.Kind == ForestMachineKind.Harvester ? ProcessorColour : ForwarderColour;
                 if (sendSource >= 0)
                 {
@@ -118,7 +123,8 @@ namespace ForesTycoon
                 {
                     int from = sendSource >= 0 ? sendSource : SendVehicleTile();
                     int[] preview = from >= 0 ? CachedRoute(from, hover, sendTruck && sendSource >= 0) : null;
-                    if (preview != null) o.Routes.Add((preview, o.HoverValid ? colour : Color.FromArgb(235, 90, 80), true));
+                    if (preview != null && o.HoverState != OrderTargetState.Pending)
+                        o.Routes.Add((preview, o.HoverState == OrderTargetState.Valid ? colour : SelectionStyle.Clay, true));
                 }
                 return;
             }
@@ -162,11 +168,12 @@ namespace ForesTycoon
                 var stack = logistics.StackAt(hover);
                 if (stack != null) ImGui.Text($"Sarang #{stack.Id}: {HudTheme.Timber(stack.Volume)}, {stack.Value:N0} eFt");
                 else if (logistics.MillAt(hover) != null) ImGui.Text("Fűrészmalom: itt eladja a fát.");
-                if (hoverCheck.Tile == hover && hoverCheck.Reason != null) ImGui.TextColored(HudTheme.Bad, hoverCheck.Reason);
-                else if (hoverCheck.Tile == hover) ImGui.TextColored(HudTheme.Good, sendNeedsDestination && sendSource >= 0 && stack == null && logistics.MillAt(hover) == null
+                if (hoverCheck.Tile != hover || hoverCheck.State == OrderTargetState.Pending) ImGui.TextColored(HudTheme.Muted, CheckingRoute);
+                else if (hoverCheck.State == OrderTargetState.Invalid) ImGui.TextColored(HudTheme.Bad, string.IsNullOrEmpty(hoverCheck.Reason) ? "Ide nem küldhető." : hoverCheck.Reason);
+                else ImGui.TextColored(HudTheme.Good, sendNeedsDestination && sendSource >= 0 && stack == null && logistics.MillAt(hover) == null
                     ? "Kattints: itt új sarang kezdődik." : "Kattints a kiválasztáshoz.");
             }
-            ImGui.TextDisabled("Jobb gomb vagy Esc: mégse");
+            ImGui.TextDisabled("Esc · mégse");
             ImGui.EndTooltip();
         }
 
@@ -185,6 +192,7 @@ namespace ForesTycoon
         /// <summary>A small label over every stack: its number and volume (and value when hovered).</summary>
         private void DrawStackLabels()
         {
+            if (interaction.ActiveTool == TerrainEditTool.TimberHaul) { DrawHaulLabels(); return; }
             var logistics = world.Logistics;
             if (logistics == null || logistics.Stacks.Count == 0 || captureDirectory != null) return;
             var dl = ImGui.GetBackgroundDrawList();

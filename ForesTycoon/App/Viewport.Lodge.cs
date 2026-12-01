@@ -21,7 +21,7 @@ namespace ForesTycoon
         private bool journalOpen = true, seasonCards = true;
         private const float Edge = 16f;
         // Last frame's inner edges of the bottom corners, so the verb dock centres in the space between them.
-        private float tempoRight = 340f, minimapLeft = float.MaxValue;
+        private float tempoRight = 340f, minimapLeft = float.MaxValue, minimapTop = float.MaxValue;
         private const int JournalLimit = 40;
 
         private readonly record struct JournalEntry(string Text, NVec4 Color, double Born, string When);
@@ -64,8 +64,12 @@ namespace ForesTycoon
             ImGui.Begin(id, width > 0 ? PanelFlags & ~ImGuiWindowFlags.AlwaysAutoResize : PanelFlags);
         }
 
-        private static void EndPanel()
+        private void EndPanel()
         {
+            if (interaction?.ActiveTool == TerrainEditTool.TimberHaul) {
+                var p = ImGui.GetWindowPos(); var size = ImGui.GetWindowSize();
+                haulLabelObstacles.Add(new(p.X - 4, p.Y - 4, size.X + 8, size.Y + 8));
+            }
             ImGui.End();
             ImGui.PopStyleVar(2);
         }
@@ -101,7 +105,7 @@ namespace ForesTycoon
         {
             BeginPanel("##estate", new NVec2(Edge, Edge), NVec2.Zero, 340);
             if (HudTheme.IconButton("game", GameIcon.GameMenu, 30, ImGui.IsPopupOpen("game-menu"), "Játék menü",
-                    "Esc", "Új térkép, mentés, betöltés, beállítások és kilépés."))
+                    null, "Új térkép, mentés, betöltés, beállítások és kilépés."))
                 ImGui.OpenPopup("game-menu");
             DrawGameMenuPopup();
             ImGui.SameLine(0, 10);
@@ -242,6 +246,26 @@ namespace ForesTycoon
         // ── Missions: authored with the scene in the editor, checked here ────
         private readonly Dictionary<string, MissionState> missionStates = new(StringComparer.Ordinal);
 
+        // ── Water events: lakes spilling over and new ponds, at most one entry of each kind every two minutes ──
+        private (object Map, int Floods, int Ponds) waterSeen;
+        private double lastFloodNote = double.NegativeInfinity, lastPondNote = double.NegativeInfinity;
+
+        private void TrackWater()
+        {
+            var map = world.Map;
+            if (waterSeen.Map != map) { waterSeen = (map, map.FloodsStarted, map.PondsFormed); return; }
+            double now = frameClock.TotalTimeSeconds;
+            if (map.FloodsStarted > waterSeen.Floods && now - lastFloodNote > 120) {
+                AddJournal("Egy tó vize kilépett a medréből, és elöntötte a mélyebb részeket.", HudTheme.Info);
+                lastFloodNote = now;
+            }
+            if (map.PondsFormed > waterSeen.Ponds && now - lastPondNote > 120) {
+                AddJournal("A tartós esőtől egy mélyedésben kis tó alakult ki.", HudTheme.Info);
+                lastPondNote = now;
+            }
+            waterSeen = (map, map.FloodsStarted, map.PondsFormed);
+        }
+
         private void TrackMissions()
         {
             foreach (var m in world.MissionStatus()) {
@@ -350,11 +374,13 @@ namespace ForesTycoon
             var tool = interaction.ActiveTool;
             verb = tool switch
             {
+                TerrainEditTool.TimberHaul => Verb.Transport,
+                TerrainEditTool.Compartment => verb == Verb.Observe ? Verb.Observe : Verb.Tend,
                 TerrainEditTool.PlantForest or TerrainEditTool.ThinForest or TerrainEditTool.TendPlantation => Verb.Tend,
                 TerrainEditTool.HarvestForest or TerrainEditTool.SkidTrail or TerrainEditTool.SkidTrailRemove
                     or TerrainEditTool.PlaceStack or TerrainEditTool.RemoveStack => Verb.Produce,
                 TerrainEditTool.Road or TerrainEditTool.RoadRemove or TerrainEditTool.RoadRepair or TerrainEditTool.RoadMaintenance or TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot
-                    or TerrainEditTool.Raise or TerrainEditTool.Lower => Verb.Build,
+                    or TerrainEditTool.Raise or TerrainEditTool.Lower or TerrainEditTool.Canal => Verb.Build,
                 // Observe and Transport work with the inspect tool and keep their own state.
                 _ => verb == Verb.Transport ? Verb.Transport : verb == Verb.Observe || showManagement ? Verb.Observe : Verb.None
             };
@@ -427,7 +453,8 @@ namespace ForesTycoon
             GameIcons.Draw(dl, icon, p + new NVec2(12, 12), 28, GameIcons.Color(HudTheme.Parchment));
             dl.AddText(p + new NVec2(50, 8), ImGui.ColorConvertFloat4ToU32(HudTheme.Parchment), label);
             // Narrow screens keep only the shortcut letter of the hint.
-            dl.AddText(p + new NVec2(50, 28), ImGui.ColorConvertFloat4ToU32(HudTheme.Muted), Width < 1500 ? hint[^1..] : hint);
+            string caption = Width < 1500 || ImGui.CalcTextSize(hint).X > size.X - 58 ? hint[^1..] : hint;
+            dl.AddText(p + new NVec2(50, 28), ImGui.ColorConvertFloat4ToU32(HudTheme.Muted), caption);
             if (clicked) ChooseVerb(which);
         }
 
@@ -436,8 +463,11 @@ namespace ForesTycoon
         {
             // Glide up 10 px and fade in over 240 ms whenever another verb opens its tools.
             float shown = UiMotion.Progress(verbShownAt, UiMotion.Panel);
+            float right = Math.Min(Width - Edge, minimapLeft - 12);
+            float availableWidth = Math.Max(160, 2 * Math.Min(dockCentre - Edge, right - dockCentre));
             ImGui.PushStyleVar(ImGuiStyleVar.Alpha, .15f + .85f * shown);
             BeginPanel("##verb-tools", new NVec2(dockCentre, dockTop - 8 + 10 * (1 - shown)), new NVec2(0.5f, 1));
+            ImGui.PushTextWrapPos(availableWidth - ImGui.GetStyle().WindowPadding.X);
             const float Size = 36f;
             switch (verb)
             {
@@ -447,6 +477,8 @@ namespace ForesTycoon
                     ImGui.SameLine();
                     if (HudTheme.LabeledIconButton("Vizsgálat", GameIcon.Inspect, interaction.ActiveTool == TerrainEditTool.Inspect, Size,
                             "Egérrel mutatott csempe adatai.")) SelectTool(TerrainEditTool.Inspect);
+                    ImGui.SameLine();
+                    CompartmentToolButton(Size);
                     break;
                 case Verb.Tend:
                     ToolIcon(GameIcon.Plant, TerrainEditTool.PlantForest, Size, "Ültetés", "6", "Kattintással a határolt részletre, húzással téglalapra telepítesz.");
@@ -454,6 +486,8 @@ namespace ForesTycoon
                     ToolIcon(GameIcon.Plant, TerrainEditTool.TendPlantation, Size, "Ápolás", "", "Ápolási terület kijelölése az aktív szabályprojekt szerint.");
                     ImGui.SameLine();
                     ToolIcon(GameIcon.Harvest, TerrainEditTool.ThinForest, Size, "Gyérítés", "", "Alsó gyérítés a kijelölt területen.");
+                    ImGui.SameLine();
+                    CompartmentToolButton(Size);
                     break;
                 case Verb.Produce:
                     ToolIcon(GameIcon.Harvest, TerrainEditTool.HarvestForest, Size, "Kitermelés", "7", "Kattintással a teljes erdőrészletet, húzással téglalapot jelölsz ki.");
@@ -464,7 +498,7 @@ namespace ForesTycoon
                     ToolIcon(GameIcon.SkidTrailRemove, TerrainEditTool.SkidTrailRemove, Size, "Nyom törlése", "", "Húzással megszünteti a közelítő nyomot.");
                     ImGui.SameLine();
                     ToolIcon(GameIcon.Timber, TerrainEditTool.PlaceStack, Size, "Sarang", "",
-                        "Sarang helye nyom vagy út mellett. A processzor a legközelebbihez hordja a fát: messze sok üzemanyag, kevés teljesítmény.");
+                        "Jelölj ki sarangot nyom vagy út mellett. A Faanyagfuvar eszközzel ide irányíthatod a részlet kitermelt fáját.");
                     ImGui.SameLine();
                     ToolIcon(GameIcon.TimberRemove, TerrainEditTool.RemoveStack, Size, "Sarang törlése", "", "Üres sarang helyének törlése.");
                     break;
@@ -489,11 +523,18 @@ namespace ForesTycoon
                     ToolIcon(GameIcon.Raise, TerrainEditTool.Raise, Size, "Terep emelése", "2", "Kattintással emeli a terepet.");
                     ImGui.SameLine();
                     ToolIcon(GameIcon.Lower, TerrainEditTool.Lower, Size, "Terep süllyesztése", "3", "Kattintással süllyeszti a terepet.");
+                    ImGui.SameLine();
+                    // shortcut: reuses the lower icon; the icon atlas has a fixed set, draw a canal icon when the atlas is next regenerated.
+                    ToolIcon(GameIcon.Lower, TerrainEditTool.Canal, Size, "Csatorna ásása", "", "Húzd a víztől oda, ahová a vizet vezetnéd. A meder végig lejt, így a tócsa leereszthető, a mélyebb terület feltölthető.");
                     break;
                 case Verb.Transport:
                     if (HudTheme.LabeledIconButton("Járművek", GameIcon.Vehicles, showVehicles, Size,
                             "A járműpark: küldd a gépeket és a rönkszállítót dolgozni, vagy hívd haza őket (V).")) showVehicles = !showVehicles;
-                    if (world.Logistics != null)
+                    ImGui.SameLine();
+                    if (HudTheme.LabeledIconButton("Faanyagfuvar", GameIcon.Truck, interaction.ActiveTool == TerrainEditTool.TimberHaul, Size,
+                            "Válaszd ki a terepen a részletet, a sarangot és a fogadóüzemet.")) BeginTimberHaul();
+                    if (interaction.ActiveTool == TerrainEditTool.TimberHaul) DrawTimberHaulTools();
+                    else if (world.Logistics != null)
                     {
                         ImGui.SameLine(0, 14);
                         ImGui.AlignTextToFramePadding();
@@ -501,12 +542,13 @@ namespace ForesTycoon
                     }
                     break;
             }
-            if (verb is Verb.Tend or Verb.Produce or Verb.Build && interaction.ActiveTool != TerrainEditTool.Inspect)
+            if (interaction.ActiveTool == TerrainEditTool.Compartment || verb is Verb.Tend or Verb.Produce or Verb.Build && interaction.ActiveTool != TerrainEditTool.Inspect)
             {
-                ImGui.SameLine(0, 14);
-                HudTheme.GroupDivider(Size);
+                if (availableWidth < 1050) ImGui.Separator();
+                else HudTheme.GroupDivider(Size);
                 DrawToolOptions(interaction.ActiveTool);
             }
+            ImGui.PopTextWrapPos();
             EndPanel();
             ImGui.PopStyleVar();
         }
@@ -537,6 +579,7 @@ namespace ForesTycoon
                 }
             dl.AddRect(start, start + new NVec2(MapSize), ImGui.ColorConvertFloat4ToU32(new NVec4(0.36f, 0.50f, 0.27f, 0.5f)), 4f);
             minimapLeft = ImGui.GetWindowPos().X;
+            minimapTop = ImGui.GetWindowPos().Y;
             if (ImGui.IsItemHovered())
             {
                 var local = ImGui.GetMousePos() - start;

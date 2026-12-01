@@ -11,6 +11,7 @@
 | Műszaki motorfelülvizsgálat | [Réteghatárok, tick, világcsere és ellenőrzés](motor-keretrendszer.hu.md) |
 | Engine systems / Motorrendszerek | [Engine architecture](engine-architecture.md) |
 | World editor / Világszerkesztő | [Editor guide](rule-editor.md) |
+| Játékfelület és játékosélmény | [A meglévő HUD olvashatósága, terepi kijelölések és figyelmeztetések](jatekfelulet-terv.hu.md) |
 | Editor architecture / Editor architektúra | [Komponensek, szerkesztési parancsok és ellenőrzés](editor-architecture.md) |
 | Editable world rules / Szerkeszthető világszabályok | [Értékelés, átállási terv és útromlási minta](editor-rule-migration-plan.md) |
 | Executable rule project / Futtatható szabályprojekt | [System dynamics and AI interface](system-dynamics.md) |

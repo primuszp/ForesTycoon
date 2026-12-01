@@ -8,16 +8,20 @@ namespace ForesTycoon.Map
     internal sealed record LockedNodeCheckpoint(int NodeId, int Height);
     internal sealed record TerrainCheckpoint(int[] Heights, RoadCheckpoint[] Roads, LockedNodeCheckpoint[] RoadHeights,
         int[] Buildings, ulong SurfaceVersion, float[] Moisture, float[] WaterDepth, int[] StandingWater, int[] RiverNodes,
-        SkidTrailCheckpoint[] SkidTrails = null);
+        SkidTrailCheckpoint[] SkidTrails = null, int WaterModelVersion = 0, float[] InletStages = null);
 
     internal sealed partial class TerrainMap
     {
-        internal TerrainCheckpoint Capture() => new(nodes.Select(n => n.W).ToArray(),
-            roads.Tiles.OrderBy(id => id).Select(id => new RoadCheckpoint(id, roads.GetEdges(id), roads.GetPaving(id), roads.GetCondition(id))).ToArray(),
-            roadSurfaceW.OrderBy(p => p.Key).Select(p => new LockedNodeCheckpoint(p.Key, p.Value)).ToArray(),
-            buildingTiles.OrderBy(id => id).ToArray(), SurfaceVersion, (float[])hydro.TileMoisture.Clone(),
-            (float[])hydro.NodeWaterDepth.Clone(), hydro.StandingWaterTileIds.OrderBy(id => id).ToArray(), hydro.RiverNodeIds.OrderBy(id => id).ToArray(),
-            CaptureSkidTrails());
+        internal TerrainCheckpoint Capture()
+        {
+            var rivers = hydro.RiverNodeIds.OrderBy(id => id).ToArray();
+            return new(nodes.Select(n => n.W).ToArray(),
+                roads.Tiles.OrderBy(id => id).Select(id => new RoadCheckpoint(id, roads.GetEdges(id), roads.GetPaving(id), roads.GetCondition(id))).ToArray(),
+                roadSurfaceW.OrderBy(p => p.Key).Select(p => new LockedNodeCheckpoint(p.Key, p.Value)).ToArray(),
+                buildingTiles.OrderBy(id => id).ToArray(), SurfaceVersion, (float[])hydro.TileMoisture.Clone(),
+                (float[])hydro.NodeWaterDepth.Clone(), hydro.StandingWaterTileIds.OrderBy(id => id).ToArray(), rivers,
+                CaptureSkidTrails(), Hydrology.ModelVersion, rivers.Select(hydro.InletStage).ToArray());
+        }
 
         internal void Restore(TerrainCheckpoint s) => SimulationWork.Complete(RestoreWork(s));
 
@@ -27,11 +31,24 @@ namespace ForesTycoon.Map
             CheckpointGuard.Length(s.Heights, nodes.Length, "terrain nodes");
             CheckpointGuard.Require(s.Roads != null && s.RoadHeights != null && s.Buildings != null, "terrain layers");
             CheckpointGuard.Length(s.Moisture, tiles.Length, "habitat moisture"); CheckpointGuard.Length(s.WaterDepth, nodes.Length, "terrain water depth");
+            CheckpointGuard.Require(s.WaterModelVersion >= 0 && s.WaterModelVersion <= Hydrology.ModelVersion, "terrain water model");
             foreach (float v in s.Moisture) { yield return 1; CheckpointGuard.Unit(v, "habitat moisture"); }
             foreach (float v in s.WaterDepth) { yield return 1; CheckpointGuard.NonNegative(v, "terrain water depth"); }
             CheckpointGuard.Require(s.StandingWater != null && s.RiverNodes != null &&
                 s.StandingWater.All(IsValidTileId) && s.RiverNodes.All(id => (uint)id < (uint)nodes.Length), "static water masks");
             foreach (int w in s.Heights) { yield return 1; CheckpointGuard.Require(w >= 0 && w <= settings.MaxHeight, "terrain height"); }
+            Dictionary<int,float> inlets = null;
+            if (s.WaterModelVersion >= 2) {
+                if (s.WaterModelVersion >= 3) CheckpointGuard.Length(s.InletStages,s.RiverNodes.Length,"river inlet stages");
+                inlets = new();
+                for (int i=0; i<s.RiverNodes.Length; i++) {
+                    yield return 1;
+                    int id = s.RiverNodes[i];
+                    float stage = s.WaterModelVersion >= 3 ? s.InletStages[i] : s.Heights[id]*tileSizeM+settings.RiverWaterHeight;
+                    CheckpointGuard.NonNegative(stage,"river inlet stage");
+                    inlets[id] = stage;
+                }
+            }
             var roadIds = new HashSet<int>(); var locks = new Dictionary<int, int>(); var buildings = new HashSet<int>();
             foreach (var r in s.Roads)
             {
@@ -59,14 +76,26 @@ namespace ForesTycoon.Map
             roadSurfaceW.Clear(); foreach (var n in locks) { yield return 1; roadSurfaceW.Add(n.Key, n.Value); }
             buildingTiles.Clear(); buildingTiles.UnionWith(buildings);
             RestoreSkidTrails(s.SkidTrails);
-            foreach (int unit in ApplyNodeChangesWork(new List<Node>(nodes))) yield return unit;
-            foreach (int unit in RebuildHydrologyWork()) yield return unit;
-            foreach (int unit in RebuildFlippedDiagonalTilesWork()) yield return unit;
-            // Preserve the historical moisture/depth publication order of the existing hydrology.
-            // Rebuilding it extra times would otherwise change wildlife feeding after a reload.
-            s.Moisture.CopyTo(hydro.TileMoisture, 0); s.WaterDepth.CopyTo(hydro.NodeWaterDepth, 0);
-            hydro.StandingWaterTileIds.Clear(); hydro.StandingWaterTileIds.UnionWith(s.StandingWater);
             hydro.RiverNodeIds.Clear(); hydro.RiverNodeIds.UnionWith(s.RiverNodes);
+            var retainedDepths = s.WaterDepth;
+            if (s.WaterModelVersion < 2)
+            {
+                // Older saves recorded the water column up to the old waterline. Convert
+                // its stored volume once, including isolated lakes that have lost their feeder.
+                retainedDepths = new float[nodes.Length];
+                for (int id = 0; id < nodes.Length; id++) {
+                    retainedDepths[id] = Math.Max(0, s.WaterDepth[id] - TerrainSettings.ShoreFreeboard);
+                    yield return 1;
+                }
+            }
+            foreach (int unit in ApplyNodeChangesWork(new List<Node>(nodes),retainedDepths,inlets)) yield return unit;
+            foreach (int unit in RebuildFlippedDiagonalTilesWork()) yield return unit;
+            // Current saves keep their exact published state, including partially filled lakes.
+            if (s.WaterModelVersion == Hydrology.ModelVersion)
+            {
+                s.Moisture.CopyTo(hydro.TileMoisture, 0); s.WaterDepth.CopyTo(hydro.NodeWaterDepth, 0);
+                hydro.StandingWaterTileIds.Clear(); hydro.StandingWaterTileIds.UnionWith(s.StandingWater);
+            }
             surfaceVisualVersion = s.SurfaceVersion;
             NavigationVersion++;
             if (surfaceVisualVersions != null) Array.Fill(surfaceVisualVersions, ulong.MaxValue);

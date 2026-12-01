@@ -1,0 +1,225 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ForesTycoon;
+
+// One draft boundary and one published tree snapshot belong to both the map and terrain.
+internal sealed class CompartmentSelection
+{
+    private ForestryLogistics owner;
+    internal readonly List<int> Corners = new();
+    internal bool Drawing { get; private set; }
+    internal bool BoundaryClosed { get; private set; }
+    internal ForestCompartment EditingBoundary { get; private set; }
+    private int strokeStart = -1, movingCorner = -1, movedFrom;
+    private bool strokeMoved;
+    private readonly Stack<(int Index, int Tile)> movedCorners = new();
+    internal string Error { get; private set; }
+    internal ForestBoundary.Span[] DraftOutline { get; private set; } = [];
+    internal ForestCompartment Parcel { get; private set; }
+    internal ForestBoundary.Span[] Outline { get; private set; } = [];
+    internal IReadOnlySet<int> SelectedTiles { get; private set; }
+    internal IReadOnlySet<int> DraftTiles { get; private set; }
+    internal CompartmentThinningPreview Preview { get; private set; }
+    private WorkResult<CompartmentThinningPreview> pending;
+    private IEnumerator<int> work;
+    private bool started;
+    private int requestedPercent;
+    private StemMarking requestedMarking;
+    private Action<StemMarking> edited;
+    internal bool PlanningPreview => edited != null;
+    private StandTreatment treatment;
+    internal bool Computing => pending != null;
+
+    internal void Select(GameWorld world, int tile)
+    {
+        if (owner != world.Logistics) { owner = world.Logistics; EndBoundary(); ClearPreview(); }
+        var parcel = owner.CompartmentAt(tile);
+        var plan = owner.TreatmentAt(tile);
+        if (Parcel != parcel || treatment != plan) ClearPreview();
+        if (Parcel != parcel) {
+            Outline = parcel == null ? [] : ForestBoundary.SelectionOutline(parcel.Tiles, world.Map.Settings.TileRows).ToArray();
+            SelectedTiles = parcel?.Tiles.ToHashSet();
+        }
+        Parcel = parcel;
+        treatment = plan;
+    }
+
+    internal void BeginBoundary() { EndBoundary(); ClearPreview(); Drawing = true; }
+    internal void EditBoundary(GameWorld world)
+    {
+        if (Parcel == null) return;
+        BeginBoundary();
+        EditingBoundary = Parcel;
+        Corners.AddRange(Parcel.Corners);
+        CloseBoundary(world);
+    }
+
+    internal void EndBoundary()
+    {
+        Corners.Clear(); DraftOutline = []; DraftTiles = null; Error = null; Drawing = BoundaryClosed = false;
+        EditingBoundary = null; strokeStart = movingCorner = -1; movedCorners.Clear();
+    }
+
+    internal void TracePoint(GameWorld world, int tile, bool first)
+    {
+        if (!Drawing || tile < 0) return;
+        if (first) {
+            strokeStart = tile; strokeMoved = false;
+            movingCorner = BoundaryClosed ? Corners.IndexOf(tile) : -1;
+            movedFrom = tile;
+        }
+        if (strokeStart < 0) return;
+        strokeMoved |= tile != strokeStart;
+        if (!BoundaryClosed) AddPoint(world, tile);
+        else if (movingCorner >= 0 && Corners[movingCorner] != tile) {
+            Corners[movingCorner] = tile;
+            UpdateBoundary(world);
+        }
+    }
+
+    internal bool ReleaseStroke(GameWorld world)
+    {
+        if (strokeStart < 0) return false;
+        if (movingCorner >= 0 && Corners[movingCorner] != movedFrom) movedCorners.Push((movingCorner, movedFrom));
+        strokeStart = movingCorner = -1;
+        return Drawing && !BoundaryClosed && strokeMoved && Corners.Count >= 3 && CloseBoundary(world);
+    }
+
+    internal bool CloseBoundary(GameWorld world)
+    {
+        UpdateBoundary(world);
+        if (DraftOutline.Length == 0) {
+            Error ??= "A lezáráshoz legalább három, területet közrefogó pont szükséges.";
+            return false;
+        }
+        BoundaryClosed = true;
+        return true;
+    }
+
+    internal void ReopenBoundary() { BoundaryClosed = false; movedCorners.Clear(); strokeStart = movingCorner = -1; }
+
+    internal void AddPoint(GameWorld world, int tile)
+    {
+        if (!Drawing || BoundaryClosed || tile < 0 || Corners.Count > 0 && (Corners[^1] == tile || Corners[0] == tile)) return;
+        // A straight run of sampled tiles needs only its two ends.
+        if (Corners.Count >= 2) {
+            int rows = world.Map.Settings.TileRows, a = Corners[^2], b = Corners[^1];
+            long dx = b / rows - a / rows, dy = b % rows - a % rows;
+            long ex = tile / rows - b / rows, ey = tile % rows - b % rows;
+            if (dx * ey == dy * ex && dx * ex + dy * ey > 0) Corners.RemoveAt(Corners.Count - 1);
+        }
+        Corners.Add(tile);
+        UpdateBoundary(world);
+    }
+
+    internal void UndoPoint(GameWorld world)
+    {
+        if (movedCorners.TryPop(out var previous)) {
+            Corners[previous.Index] = previous.Tile; UpdateBoundary(world); return;
+        }
+        if (Corners.Count == 0) return;
+        ReopenBoundary();
+        Corners.RemoveAt(Corners.Count - 1); UpdateBoundary(world);
+    }
+
+    private void UpdateBoundary(GameWorld world)
+    {
+        DraftOutline = []; DraftTiles = null;
+        Error = null;
+        if (Corners.Count < 3) return;
+        int rows = world.Map.Settings.TileRows;
+        if (!ForestBoundary.TryFill(Corners.ToArray(), world.Map.Settings.TileColumns, rows, out var tiles)) {
+            Error = "A vonal önmagát metszi vagy nem zár közre területet."; return;
+        }
+        if (Array.Exists(tiles, t => world.Logistics.CompartmentAt(t) is {} owner && owner != EditingBoundary)) {
+            Error = "A határ átfed egy meglévő részlettel."; return;
+        }
+        if (EditingBoundary != null && world.Logistics.BoundaryChangeProblem(EditingBoundary, tiles) is {} problem) {
+            Error = problem; return;
+        }
+        var footprint = tiles.ToHashSet();
+        if (!ForestBoundary.HasSinglePerimeter(footprint, rows)) {
+            Error = "A keskeny átjárónál megszakad a részlethatár. Húzd kijjebb a vonalat, hogy egyetlen zárt területet kapj."; return;
+        }
+        DraftOutline = ForestBoundary.SelectionOutline(tiles, rows).ToArray();
+        DraftTiles = footprint;
+    }
+
+    internal int FinishBoundary(GameWorld world, Action<int[]> define)
+    {
+        UpdateBoundary(world);
+        if (DraftOutline.Length == 0) return -1;
+        int anchor = Corners[0];
+        if (EditingBoundary != null) world.QueueBoundaryChange(EditingBoundary, Corners.ToArray());
+        else define(Corners.ToArray());
+        EndBoundary(); return anchor;
+    }
+
+    internal void RequestPreview(GameWorld world, int tile, int percent, StemMarking marking = null, Action<StemMarking> onEdit = null)
+    {
+        Select(world, tile); ClearPreview();
+        if (Parcel == null) return;
+        requestedPercent = percent;
+        requestedMarking = marking ?? StemMarking.Suggested;
+        edited = onEdit;
+        pending = new();
+        work = owner.PreviewCompartmentThinningWork(Parcel, percent, pending, requestedMarking).GetEnumerator();
+    }
+
+    internal void ToggleStem(ulong id, bool reset = false)
+    {
+        if (Preview == null) return;
+        var choice = reset ? StemChoice.Automatic :
+            Preview.Marks.Contains(id) || !Preview.Eligible.Contains(id) ? StemChoice.Keep : StemChoice.Cut;
+        if (Preview.Edit(id, choice)) NotifyEdited();
+    }
+
+    internal void UndoStem()
+    {
+        if (Preview?.CanUndo != true) return;
+        Preview.Undo(); NotifyEdited();
+    }
+
+    internal void DropUnavailableCuts()
+    {
+        if (Preview?.HasUnavailableCuts != true) return;
+        Preview.DropUnavailableCuts(); NotifyEdited();
+    }
+
+    private void NotifyEdited()
+    {
+        requestedMarking = Preview.Marking;
+        edited?.Invoke(requestedMarking);
+    }
+
+    // Take bounded slices between simulation ticks. Both views see the result only when complete.
+    internal bool Advance(GameWorld world, int tile)
+    {
+        Select(world, tile);
+        if (work == null) return false;
+        if (world.BoundaryPending || world.HasQueuedOrRunningCommands) {
+            if (started) RequestPreview(world, tile, requestedPercent, requestedMarking, edited);
+            return false;
+        }
+        started = true;
+        return world.WithSpecies(() => {
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            for (int i = 0; i < 2048; i++) {
+                if (!SimulationWork.MoveNext(work)) {
+                    Preview = pending.Value;
+                    work.Dispose(); work = null; pending = null; break;
+                }
+                if ((i & 31) == 31 && System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds >= 2) break;
+            }
+            return work != null;
+        });
+    }
+
+    internal void ClearPreview()
+    {
+        work?.Dispose(); work = null; pending = null; Preview = null; started = false;
+        edited = null; requestedMarking = null;
+    }
+}

@@ -38,7 +38,10 @@ namespace ForesTycoon.Editor
             if (sandbox.IsPaused) sandbox.TogglePause();
         }
         internal void AdvanceSandbox(GameWorld world, double elapsed)
-        { RefreshProjectOperations(world); sandbox.Advance(world, elapsed); }
+        {
+            RefreshProjectOperations(world);
+            if (!mapEditor.AdvanceThinningPreview(world)) sandbox.Advance(world, elapsed);
+        }
 
         internal RuleEditorView(string modelPath = null, bool explicitProject = false)
         {

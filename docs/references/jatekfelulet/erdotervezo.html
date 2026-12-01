@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ForesTycoon · Erdőrészlet és faanyagút</title><style>body{margin:0;background:#19221b}</style></head><body>
+<div id="erdo-munka" lang="hu">
+  <header><h2>4. erdőrészlet</h2><nav aria-label="Terepi munka">
+    <button data-mode="boundary">Részlethatár</button><button data-mode="plan" aria-pressed="true">Kezelési terv</button><button data-mode="haul">Faanyag útja</button>
+  </nav></header>
+  <svg class="world" viewBox="0 0 1280 720" aria-label="A birtok terepe. A fák és rakodóhelyek a kiválasztott művelet szerint kijelölhetők.">
+    <defs>
+      <pattern id="erdo-papir" width="21" height="21" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#627466"/></pattern>
+      <pattern id="erdo-apolas" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M1 0v12" fill="none" stroke="#bbdba6" opacity=".8" stroke-width="2"/></pattern>
+      <marker id="erdo-nyil" viewBox="0 0 12 12" refX="8" refY="6" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path fill="#fff1d2" d="M1 1 11 6 1 11 4 6Z"/></marker>
+    </defs>
+    <image href="hud-olvashatosag.webp" width="1280" height="720"/>
+    <g class="sheet" hidden><rect x="372" y="146" width="602" height="420" rx="14" fill="#24332c" stroke="#87977c" stroke-width="2"/><rect x="382" y="156" width="582" height="400" rx="9" fill="url(#erdo-papir)"/>
+      <text x="399" y="185" class="sheet-title">Törzstérkép</text><text x="399" y="209" class="sheet-sub">4. részlet · felülnézet</text></g>
+    <g class="plot"><path class="rim-under"/><path class="rim"/><path class="area" fill="url(#erdo-apolas)" hidden/></g>
+    <g class="stems"></g><g class="route"></g><g class="pins"></g>
+    <g class="tag" aria-hidden="true"><path class="tag-line" fill="none" stroke="#f4e8c5" stroke-width="1.5"/><g class="tag-body">
+      <rect width="286" height="65" rx="7" fill="#1c2921" stroke="#66795a"/><rect x="0" y="9" width="3" height="47" rx="1" fill="#eac381"/>
+      <text x="15" y="28" class="tag-title"></text><text x="15" y="52" class="tag-detail"></text></g></g>
+    <rect class="active-verb" x="505" y="639" width="125" height="53" rx="9" fill="none" stroke="#ebbf76" stroke-width="2.5"/>
+    <a class="dock-gondoz" href="#erdo-munka" aria-label="Gondoz, kezelési terv"><rect x="500" y="631" width="132" height="69" fill="transparent"/></a>
+    <a class="dock-szallit" href="#erdo-munka" aria-label="Szállít, faanyag útja"><rect x="897" y="631" width="132" height="69" fill="transparent"/></a>
+  </svg>
+  <section class="workbar" aria-label="Az aktív terepi eszköz">
+    <div class="boundary-tools group" hidden><span class="scope">Keleti tisztás</span><button class="edge-choice"></button><span>A fogópont a terepen is választható.</span></div>
+    <div class="plan-tools">
+      <div class="group"><label>Kiindulás <select class="preset"></select></label><label>Beavatkozás <select class="step"></select></label>
+        <button class="view" aria-pressed="false">Törzstérkép</button><button class="accept main-action">Terv rögzítése</button></div>
+      <div class="group precise" hidden><label>Fa <select class="tree-choice"></select></label><button class="mark-choice">Jelölés váltása</button></div>
+      <details class="edit"><summary>Lépések és saját sablon</summary>
+        <div class="group"><label>Új lépés <select class="kind"></select></label><button class="add">Hozzáadás</button>
+        <label>Év a terv kezdetétől <input class="year" type="number" min="0" max="99" step="1"></label><label class="percent-line">Célzott körlapkivétel (%) <input class="percent" type="number" min="1" max="99" step="1"></label><button class="remove">Lépés törlése</button></div>
+        <div class="group"><label>Sablonnév <input class="template-name" maxlength="36" placeholder="Saját kezelés"></label><button class="save-template">Mentés sablonként</button></div>
+      </details>
+    </div>
+    <div class="freight-tools group" hidden><label>Gép <select class="vehicle"><option value="processor">Processzor</option><option value="forwarder">Kihordó (forwarder)</option><option value="truck">Rönkszállító</option></select></label>
+      <button class="restart">Új megbízás</button></div>
+    <div class="feedback"><span class="status" role="status" aria-live="polite"></span><button class="undo" hidden>Visszavonás</button></div>
+  </section>
+</div>
+<style>
+  #erdo-munka{background:#1b261f;color:#f0eadb;font:16px/1.45 "Segoe UI",sans-serif;color-scheme:dark;isolation:isolate}
+  #erdo-munka *{box-sizing:border-box}
+  #erdo-munka header,#erdo-munka nav,#erdo-munka .group,#erdo-munka .feedback{display:flex;align-items:center;flex-wrap:wrap;gap:8px 15px}
+  #erdo-munka header{justify-content:space-between;padding:11px 16px}
+  #erdo-munka h2{color:#f2e7cb;font:600 23px/1.2 Georgia,serif;margin:0}
+  #erdo-munka nav{gap:4px}
+  #erdo-munka button,#erdo-munka select,#erdo-munka input{font:inherit;color:#f1eddb;border:1px solid #61715e;border-radius:6px;max-width:100%;min-height:40px;padding:6px 10px;background:#29372c}
+  #erdo-munka button,#erdo-munka select,#erdo-munka summary,#erdo-munka svg a{cursor:var(--cursor-interactive,pointer)}
+  #erdo-munka button[aria-pressed=true],#erdo-munka .main-action{background:#dfbf83;color:#1c291e;border-color:#e5cfa5}
+  #erdo-munka button:disabled,#erdo-munka select:disabled,#erdo-munka input:disabled{opacity:.55}
+  #erdo-munka :focus-visible{outline:2px solid #ffe4a0;outline-offset:1px}
+  #erdo-munka .world{display:block;width:100%;height:auto;background:#24332a}
+  #erdo-munka .rim-under{fill:none;stroke:#293322;stroke-width:6}
+  #erdo-munka .rim{fill:#f4cc771f;stroke:#e6bf77;stroke-width:3}
+  #erdo-munka .sheet-title,#erdo-munka .tag-title{font:600 23px Georgia,serif;fill:#f2e7ca}
+  #erdo-munka .sheet-sub,#erdo-munka .tag-detail{font:17px "Segoe UI",sans-serif;fill:#d8e1cd}
+  #erdo-munka .workbar{padding:10px 16px 12px}
+  #erdo-munka label{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;color:#e1e2d0}
+  #erdo-munka .edit{margin-top:8px}
+  #erdo-munka .precise{margin-top:8px}
+  #erdo-munka summary{display:list-item;width:fit-content;color:#d9ceaa;padding:4px 0}
+  #erdo-munka .edit .group{margin:8px 0}
+  #erdo-munka .year,#erdo-munka .percent{width:65px}
+  #erdo-munka .feedback{margin-top:8px;justify-content:space-between;color:#d5ddcf;min-height:27px}
+  #erdo-munka .feedback .undo{min-height:32px}
+  #erdo-munka .scope{font-weight:600}
+  #erdo-munka svg a:focus-visible .target,#erdo-munka svg a:hover .target{stroke:#fff1b7;stroke-width:3}
+  #erdo-munka [hidden]{display:none!important}
+  @media(max-width:680px){#erdo-munka header,#erdo-munka .workbar{padding:8px 10px}#erdo-munka .group{gap:7px 10px}#erdo-munka .group label{display:grid;gap:2px}#erdo-munka .tag{display:none}#erdo-munka nav{flex-wrap:wrap}#erdo-munka .world{aspect-ratio:1.55}}
+  @media(pointer:coarse){#erdo-munka button,#erdo-munka select,#erdo-munka input,#erdo-munka .feedback .undo{min-height:44px}}
+</style>
+<script>
+(() => {
+  const root = document.getElementById('erdo-munka');
+  const el = key => root.querySelector('.' + key);
+  const ns = 'http://www.w3.org/2000/svg';
+  const copy = value => JSON.parse(JSON.stringify(value));
+  const narrow = matchMedia('(max-width:680px)');
+  // Sample ground coordinates in the native camera capture. Both views use these same stems.
+  const trees = [[446,450],[470,452],[521,352],[550,346],[609,395],[629,405],[655,397],[685,368],[613,482],[646,506]];
+  const outline = [[400,431],[423,405],[479,374],[504,329],[559,310],[585,314],[594,332],[622,332],[651,303],[693,311],[724,331],[738,355],[715,387],[684,407],[686,426],[717,447],[705,477],[668,510],[626,524],[587,517],[570,493],[598,472],[582,453],[534,449],[497,474],[456,480],[417,460]];
+  // Only the eastern edge changes. Sample tree anchors lie within both versions.
+  const extended = [...outline.slice(0,12),[778,370],[789,393],[773,413],[737,425],...outline.slice(15)];
+  function rounded(points) {
+    const mid = (a,b) => [(a[0]+b[0])/2,(a[1]+b[1])/2].join(' ');
+    return 'M' + mid(points.at(-1),points[0]) + points.map((p,i) =>
+      ' Q' + p.join(' ') + ' ' + mid(p,points[(i+1)%points.length])).join('') + ' Z';
+  }
+  const kinds = {
+    convert:{name:'Átalakító jelölés',percent:25,keep:[3,7]},
+    select:{name:'Szálaló jelölés',percent:20,keep:[4,9]},
+    thin:{name:'Gyérítés',percent:30,keep:[]},
+    tend:{name:'Ápolás',area:true}, plant:{name:'Telepítés',area:true}
+  };
+  const presets = {
+    transition:{name:'Átmeneti kezelés',steps:[['convert',0],['tend',3]]},
+    continuous:{name:'Örökerdő',steps:[['select',0],['select',8]]},
+    renewal:{name:'Felújítás és ápolás',steps:[['plant',0],['tend',1]]},
+    manual:{name:'Kézi terv',steps:[]}
+  };
+  const roles = ['Jelöletlen','Kivétel','Meghagyás'];
+  // Illustrative stem diameters in cm. Basal-area ratios use d², never a fraction of stem count.
+  const weights=[20,36,15,32,28,21,30,39,17,34].map(d=>d*d);
+  const total=weights.reduce((a,b)=>a+b,0);
+  function initialMarks(kind,percent,automatic) {
+    const marks=trees.map(()=>0);
+    if(!automatic||kinds[kind].area)return marks;
+    for(const i of kinds[kind].keep)marks[i]=2;
+    const ranked=trees.map((_,i)=>i).filter(i=>!marks[i]).sort((a,b)=>kind==='select'?weights[b]-weights[a]:weights[a]-weights[b]);
+    let remaining=total*percent/100;
+    for(const i of ranked)if(weights[i]<=remaining){marks[i]=1;remaining-=weights[i];}
+    return marks;
+  }
+  const step = (kind,year,percent=kinds[kind].percent??0,automatic=true) =>
+    ({kind,year,percent,automatic,overrides:{},marks:initialMarks(kind,percent,automatic)});
+  const makePlan = steps => steps.map(args => step(...args));
+  const removal = task => task.marks.reduce((sum,r,i)=>sum+(r===1?weights[i]:0),0)*100/total;
+  const excess = task => !kinds[task.kind].area && removal(task)>task.percent+0.00001;
+  const state = {mode:'plan',preset:'transition',steps:makePlan(presets.transition.steps),index:0,sheet:false,expanded:false,recorded:false,vehicle:'forwarder',custom:[]};
+  let history=[], notice='', request=0, focusTree=0;
+  const draftRoute = () => ({source:null,target:null,status:'pick',candidate:null,reason:''});
+  let order=draftRoute();
+  const sites = {woods:{name:'Erdei sarang',x:506,y:399},road:{name:'Út menti sarang',x:751,y:445},mill:{name:'Fűrészmalom',x:946,y:350}};
+  const vehicles = {processor:{name:'Processzor',color:'#f4c376'},forwarder:{name:'Kihordó',color:'#b8df98'},truck:{name:'Rönkszállító',color:'#98cfea'}};
+  function addSvg(parent,tag,attributes,text) {
+    const node=document.createElementNS(ns,tag);
+    for(const [k,v] of Object.entries(attributes)) node.setAttribute(k,v);
+    if(text!==undefined) node.textContent=text;
+    parent.append(node);return node;
+  }
+  function target(parent,x,y,label,action) {
+    const a=addSvg(parent,'a',{href:'#erdo-munka',role:'button','aria-label':label,transform:'translate('+x+' '+y+')'});
+    a.addEventListener('click',e=>{e.preventDefault();action();});
+    a.addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();action();}});
+    return a;
+  }
+  function options(select,items,value) {
+    select.replaceChildren(...items.map(([id,text])=>new Option(text,id)));
+    select.value=String(value);
+  }
+  const current = () => state.steps[state.index];
+  const due = year => year===0?'induláskor':'+'+year+' év';
+  function remember() {
+    const data={...state};
+    window.openai?.setWidgetState?.({modelContent:{nezet:state.mode,beavatkozas:kinds[current()?.kind]?.name??null},privateContent:data})?.catch(()=>{});
+  }
+  function changed(message='') {notice=message;draw();remember();}
+  function checkpoint() {
+    history.push(copy({preset:state.preset,steps:state.steps,index:state.index,expanded:state.expanded,recorded:state.recorded}));
+    if(history.length>30)history.shift();
+    state.recorded=false;
+  }
+  function switchMode(mode) {
+    state.mode=mode;changed();
+  }
+  function tag(title,detail,x,y,ax,ay) {
+    el('tag-title').textContent=title;el('tag-detail').textContent=detail;
+    el('tag-body').setAttribute('transform','translate('+x+' '+y+')');
+    el('tag-line').setAttribute('d','M'+ax+' '+ay+' L'+(x+24)+' '+(y+65));
+  }
+  function cycleTree(i) {
+    const task=current();
+    if(!task||kinds[task.kind].area||state.recorded)return;
+    checkpoint();focusTree=i;task.marks[i]=(task.marks[i]+1)%3;task.overrides[i]=task.marks[i];
+    changed((i+1)+'. fa · '+roles[task.marks[i]]+'.');
+  }
+  function drawTrees(editable) {
+    const task=current();
+    trees.forEach(([wx,wy],i)=>{
+      const x=state.sheet?665+(wx-600)*1.44:wx, y=state.sheet?355+(wy-410)*1.66:wy;
+      const role=task?.marks[i]??0, label=(i+1)+'. fa · '+roles[role];
+      const action=()=>{
+        if(!editable)return;
+        cycleTree(i);
+        el('stems').querySelector('[data-tree="'+i+'"]')?.focus({preventScroll:true});
+      };
+      const g=editable?target(el('stems'),x,y,label,action):addSvg(el('stems'),'g',{transform:'translate('+x+' '+y+')'});
+      g.setAttribute('data-tree',i);
+      if(editable)addSvg(g,'ellipse',{class:'target',rx:state.sheet?19:13,ry:state.sheet?19:11,fill:'transparent',stroke:'transparent'});
+      if(state.sheet)addSvg(g,'circle',{r:13+(i%3)*1.6,fill:'#42563e',stroke:'#60725a','stroke-width':1});
+      if(state.sheet&&focusTree===i){
+        addSvg(g,'circle',{r:20,fill:'none',stroke:'#f1e6bf','stroke-width':1.5,'stroke-dasharray':'4 4'});
+        addSvg(g,'text',{x:0,y:-25,'text-anchor':'middle',fill:'#fff2d6','font-size':16},String(i+1));
+      }
+      const color=['#f0ebc8','#ffd597','#aee1cf'][role];
+      addSvg(g,'ellipse',{rx:role?10:4,ry:role?(state.sheet?10:6):3.5,fill:'#273a30',stroke:color,'stroke-width':role?2.7:1.7});
+      if(role===1)addSvg(g,'path',{d:'M-5 5 5 -6',fill:'none',stroke:color,'stroke-width':3});
+      if(role===2)addSvg(g,'circle',{r:2.8,fill:color});
+    });
+  }
+  function drawPlot() {
+    const boundary=state.mode==='boundary', scheme=state.mode==='plan'&&state.sheet;
+    const task=current(), path=rounded(state.expanded?extended:outline);
+    el('sheet').toggleAttribute('hidden',!scheme);
+    el('plot').setAttribute('transform',scheme?'matrix(1.44 0 0 1.66 -199 -325.6)':'translate(0 0)');
+    ['rim','rim-under','area'].forEach(c=>el(c).setAttribute('d',path));
+    el('area').toggleAttribute('hidden',state.mode!=='plan'||!kinds[task?.kind]?.area);
+    el('rim').setAttribute('opacity',state.mode==='haul'?'.4':'1');
+    el('rim-under').setAttribute('opacity',state.mode==='haul'?'.36':'1');
+    if(state.mode==='haul')return;
+    if(boundary){
+      const x=state.expanded?779:688, y=410;
+      const g=target(el('pins'),x,y,'A keleti tisztás határának módosítása',toggleEdge);
+      addSvg(g,'circle',{class:'target',r:15,fill:'#243229',stroke:'#f1cc86','stroke-width':3});
+      addSvg(g,'text',{'text-anchor':'middle',y:7,fill:'#ffde9a','font-size':22},state.expanded?'−':'+');
+      tag('4. erdőrészlet',state.expanded?'A keleti tisztással együtt':'A határ kikerüli a tisztást',738,206,x,y);
+      return;
+    }
+    if(task&&!kinds[task.kind].area)drawTrees(!state.recorded);
+    const count=task?.marks.filter(n=>n===1).length??0;
+    if(!scheme)tag(task?kinds[task.kind].name:'Kézi kezelési terv',task?(kinds[task.kind].area?'Teljes részlet · '+due(task.year):count+' fa · '+removal(task).toFixed(0)+'% körlapkivétel'):'Válaszd ki az első beavatkozást.',723,213,652,313);
+  }
+  function toggleEdge(){checkpoint();state.expanded=!state.expanded;changed();}
+  const links={
+    'woods-road':[[506,399],[552,421],[589,437],[640,421],[688,418],[751,445]],
+    'road-mill':[[751,445],[788,426],[817,411],[848,396],[874,383],[909,369],[946,350]],
+    'woods-mill':[[506,399],[569,421],[631,393],[695,409],[762,378],[835,398],[889,370],[946,350]]
+  };
+  function inspectSite(id) {
+    if(order.status==='checking'||order.status==='sent')return;
+    const single=state.vehicle==='processor', start=!single&&!order.source;
+    const invalid=start&&id==='mill'?'A forráshoz válassz sarangot.':
+      single&&id==='mill'?'A processzor fogadóhelye sarang.':
+      id===order.source?'A forrás és a cél azonos. Válassz másik helyet.':
+      state.vehicle==='truck'&&id==='woods'?'Az erdei sarangot nem éri el út vagy nyom.':'';
+    const token=++request;
+    order.candidate=id;order.status='checking';changed();
+    setTimeout(()=>{
+      if(token!==request)return;
+      if(invalid){order.status='blocked';order.reason=invalid;}
+      else if(start){order.source=id;order.status='pick';order.candidate=null;}
+      else {order.target=id;order.status='ready';}
+      changed();
+    },320);
+  }
+  function drawRoute() {
+    const v=vehicles[state.vehicle], single=state.vehicle==='processor', valid=['ready','sent'].includes(order.status);
+    if(valid){
+      let points;
+      if(single)points=order.target==='woods'?[[610,395],[574,384],[539,388],[506,399]]:[[655,397],[689,416],[751,445]];
+      else points=links[order.source+'-'+order.target]||[...links[order.target+'-'+order.source]].reverse();
+      const d='M'+points.map(p=>p.join(' ')).join(' L');
+      addSvg(el('route'),'path',{d,fill:'none',stroke:'#243024','stroke-width':8,'stroke-linejoin':'round'});
+      addSvg(el('route'),'path',{d,fill:'none',stroke:v.color,'stroke-width':4,'stroke-linejoin':'round','marker-end':'url(#erdo-nyil)'});
+    }
+    Object.entries(sites).forEach(([id,s])=>{
+      const active=order.source===id||valid&&order.target===id, bad=order.status==='blocked'&&order.candidate===id;
+      const prefix=bad?'× ':id===order.source?'A · ':valid&&id===order.target?(single?'✓ ':'B · '):'';
+      const g=target(el('pins'),s.x,s.y,s.name,()=>inspectSite(id));
+      const w=id==='road'?150:139;
+      addSvg(g,'path',{d:'M0 0V-15',fill:'none',stroke:'#f7e5bc','stroke-width':2.5});
+      addSvg(g,'rect',{class:'target',x:-w/2,y:-44,width:w,height:31,rx:6,fill:'#203025',stroke:bad?'#ffae93':active?v.color:'#c7cdbc','stroke-width':active||bad?3:1.5});
+      addSvg(g,'text',{'text-anchor':'middle',y:-22,fill:'#fff3da','font-size':16,'font-weight':600},prefix+s.name);
+    });
+    const guidance=order.status==='checking'?'Útvonal ellenőrzése…':order.status==='blocked'?'A hely nem elérhető':order.status==='sent'?'Megbízás rögzítve':order.status==='ready'?'Az útvonal járható':single?'Válassz fogadó sarangot':order.source?'Válassz lerakóhelyet':'Válassz forrásként sarangot';
+    tag(v.name,guidance,725,174,sites[order.candidate||order.source||'road'].x,sites[order.candidate||order.source||'road'].y-45);
+    return order.status==='checking'?guidance:order.status==='blocked'?order.reason:order.status==='sent'?'A mintában a gép megkapta a megbízást.':order.status==='ready'?'Járható · '+(single?'jelölt fák':sites[order.source].name)+' → '+sites[order.target].name+'.':single?'Válassz sarangot a terepen. A gép a közeli kijelölt fákhoz keres utat.':order.source?'Forrás: '+sites[order.source].name+'. Válassz célt a terepen.':'Válaszd ki a felvétel helyét a terepen.';
+  }
+  function draw() {
+    const plan=state.mode==='plan', haul=state.mode==='haul', boundary=state.mode==='boundary', scheme=plan&&state.sheet;
+    const task=current();
+    el('world').setAttribute('viewBox',narrow.matches?(haul?'420 218 605 390':scheme?'370 146 604 420':'385 269 421 274'):'0 0 1280 720');
+    root.querySelectorAll('[data-mode]').forEach(n=>n.setAttribute('aria-pressed',String(n.dataset.mode===state.mode)));
+    el('boundary-tools').hidden=!boundary;el('plan-tools').hidden=!plan;el('freight-tools').hidden=!haul;
+    el('active-verb').setAttribute('x',haul?'901':boundary?'373':'505');
+    el('edge-choice').textContent=state.expanded?'Tisztás kihagyása':'Tisztás bevonása';
+    el('view').setAttribute('aria-pressed',String(scheme));el('view').textContent=scheme?'Vissza a terepre':'Törzstérkép';
+    el('stems').replaceChildren();el('route').replaceChildren();el('pins').replaceChildren();el('tag').toggleAttribute('hidden',scheme);
+    drawPlot();
+    const message=haul?drawRoute():boundary?(state.expanded?'A keleti tisztás a részlethez tartozik.':'A részlethatár a keleti tisztás szélén visszakanyarodik.'):
+      !task?'Üres terv. Adj hozzá egy beavatkozást a lépések szerkesztőjében.':
+      state.recorded?'A részlet terve rögzítve. A terepen a kiválasztott lépés látszik.':
+      kinds[task.kind].area?'A sraffozás a kezelés területét mutatja.':
+      'Fára kattintva válthatsz. Ferde vonal = kivétel, pont a gyűrűben = meghagyás.';
+    const over=plan?state.steps.findIndex(excess):-1;
+    el('status').textContent=over>=0?'Túllépett célérték · '+(over+1)+'. lépés. Módosítsd a jelölést vagy a célzott körlapkivételt.':notice||message;
+    el('precise').hidden=!scheme||!task||!!kinds[task.kind].area;
+    if(!el('precise').hidden)options(el('tree-choice'),task.marks.map((r,i)=>[i,(i+1)+'. fa · '+roles[r]]),focusTree);
+    el('mark-choice').disabled=state.recorded;
+    el('undo').hidden=haul||!history.length;
+    options(el('preset'),[...Object.entries(presets).map(([id,t])=>[id,t.name]),...state.custom.map((t,i)=>['user-'+i,t.name])],state.preset);
+    options(el('step'),state.steps.map((s,i)=>[i,kinds[s.kind].name+' · '+due(s.year)]),state.index);
+    el('step').disabled=!task;el('year').value=task?.year??0;el('year').disabled=!task||state.recorded;
+    el('percent-line').hidden=!task||!!kinds[task.kind].area;el('percent').disabled=state.recorded;el('percent').value=task?.percent??0;
+    el('remove').disabled=!task||state.recorded;el('add').disabled=state.recorded||state.steps.length>=12;
+    el('save-template').disabled=!task||!el('template-name').value.trim();
+    el('accept').disabled=!task||over>=0;el('accept').textContent=state.recorded?'Terv módosítása':'Terv rögzítése';
+    el('vehicle').value=state.vehicle;
+    el('restart').textContent=order.status==='ready'?'Megbízás kiadása':order.status==='sent'?'Új megbízás':'Újrakezdés';
+    el('restart').disabled=!order.source&&!order.candidate&&order.status==='pick';
+  }
+  options(el('kind'),Object.entries(kinds).map(([id,k])=>[id,k.name]),'thin');
+  root.querySelectorAll('[data-mode]').forEach(n=>n.onclick=()=>switchMode(n.dataset.mode));
+  for(const [c,mode] of [['dock-gondoz','plan'],['dock-szallit','haul']]) el(c).onclick=e=>{e.preventDefault();switchMode(mode);};
+  el('edge-choice').onclick=toggleEdge;
+  el('preset').onchange=e=>{
+    const id=e.target.value,t=presets[id]??state.custom[Number(id.slice(5))];
+    checkpoint();state.preset=id;state.steps=makePlan(t.steps);state.index=0;
+    if(!state.steps.length)el('edit').open=true;changed();
+  };
+  el('step').onchange=e=>{state.index=Number(e.target.value);changed();};
+  el('view').onclick=()=>{state.sheet=!state.sheet;changed();};
+  el('tree-choice').onchange=e=>{focusTree=Number(e.target.value);changed();};
+  el('mark-choice').onclick=()=>cycleTree(focusTree);
+  el('accept').onclick=()=>{const locked=state.recorded;checkpoint();state.recorded=!locked;changed();};
+  el('add').onclick=()=>{
+    checkpoint();const year=state.steps.at(-1)?.year??0;
+    state.steps.push(step(el('kind').value,year,undefined,false));state.index=state.steps.length-1;changed();
+  };
+  el('remove').onclick=()=>{checkpoint();state.steps.splice(state.index,1);state.index=Math.max(0,Math.min(state.index,state.steps.length-1));changed();};
+  el('year').onchange=e=>{
+    const value=e.target.valueAsNumber;if(!Number.isInteger(value)||value<0||value>99){changed('Az év 0 és 99 közötti egész szám lehet.');return;}
+    const active=current();checkpoint();active.year=value;
+    state.steps.sort((a,b)=>a.year-b.year);state.index=state.steps.indexOf(active);changed();
+  };
+  el('percent').onchange=e=>{
+    const value=e.target.valueAsNumber,active=current();
+    if(!Number.isInteger(value)||value<1||value>99){changed('A körlapkivétel 1 és 99% között állítható.');return;}
+    checkpoint();active.percent=value;active.marks=initialMarks(active.kind,value,active.automatic);
+    for(const [i,role] of Object.entries(active.overrides))active.marks[i]=role;
+    changed();
+  };
+  el('template-name').oninput=()=>{el('save-template').disabled=!current()||!el('template-name').value.trim();};
+  el('save-template').onclick=()=>{
+    const name=el('template-name').value.trim();
+    if(!name||!current())return;
+    if(state.custom.some(t=>t.name===name)||Object.values(presets).some(t=>t.name===name)){changed('Van ilyen nevű sablon. Adj másik nevet.');return;}
+    if(state.custom.length>=12){changed('A mintában legfeljebb 12 saját sablon tárolható.');return;}
+    state.custom.push({name,steps:state.steps.map(s=>[s.kind,s.year,s.percent,s.automatic])});
+    state.preset='user-'+(state.custom.length-1);el('template-name').value='';
+    if(!window.openai)try{localStorage.setItem('forestycoon-kezelesi-sablonok-v1',JSON.stringify(state.custom));}catch{}
+    changed('Sablon mentve a lépésekkel, az időzítéssel és a célértékekkel. Az egyedi fajelölések ehhez a részlethez tartoznak.');
+  };
+  el('undo').onclick=()=>{const old=history.pop();if(old){Object.assign(state,old);changed('Az előző módosítás visszavonva.');}};
+  el('vehicle').onchange=e=>{state.vehicle=e.target.value;request++;order=draftRoute();changed();};
+  el('restart').onclick=()=>{request++;if(order.status==='ready')order.status='sent';else order=draftRoute();changed();};
+  function validCustom(t){return t&&typeof t.name==='string'&&Array.isArray(t.steps)&&t.steps.length<=12&&t.steps.every(s=>Array.isArray(s)&&Object.hasOwn(kinds,s[0])&&Number.isInteger(s[1])&&s[1]>=0&&s[1]<=99);}
+  function restore(saved){
+    if(!saved||!['plan','boundary','haul'].includes(saved.mode)||!Object.hasOwn(vehicles,saved.vehicle)||!Array.isArray(saved.custom)||saved.custom.length>12||!saved.custom.every(validCustom))return;
+    if(!Array.isArray(saved.steps)||saved.steps.length>12||!saved.steps.every(s=>s&&Object.hasOwn(kinds,s.kind)&&Number.isInteger(s.year)&&s.year>=0&&s.year<=99&&Number.isInteger(s.percent)&&s.overrides&&Array.isArray(s.marks)&&s.marks.length===trees.length&&s.marks.every(n=>[0,1,2].includes(n))))return;
+    if(!Number.isInteger(saved.index)||saved.index<0||saved.index>=Math.max(1,saved.steps.length))return;
+    for(const key of Object.keys(state))if(Object.hasOwn(saved,key))state[key]=copy(saved[key]);
+  }
+  if(!window.openai)try{const list=JSON.parse(localStorage.getItem('forestycoon-kezelesi-sablonok-v1'));if(Array.isArray(list)&&list.length<=12&&list.every(validCustom))state.custom=list;}catch{}
+  restore(window.openai?.widgetState?.privateContent);draw();
+  window.addEventListener('openai:set_globals',e=>{const s=e.detail?.globals?.widgetState?.privateContent;if(s){restore(s);draw();}});
+  narrow.addEventListener('change',draw);
+})();
+</script>
+</body></html>

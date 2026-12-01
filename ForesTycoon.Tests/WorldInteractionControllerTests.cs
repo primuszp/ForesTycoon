@@ -4,6 +4,59 @@ namespace ForesTycoon.Tests;
 
 public class WorldInteractionControllerTests
 {
+    [Fact]
+    public void CompartmentToolSamplesOnlyDuringThePrimaryStroke()
+    {
+        var target = new RecordingWorld { HoveredTileId = 34 };
+        var points = new List<(int Tile, bool First)>();
+        var input = new WorldInteractionController(target) { CompartmentPoint = (tile, first) => points.Add((tile, first)) };
+        input.SelectTool(TerrainEditTool.Compartment);
+        input.UpdateGesture();
+        input.BeginPrimaryGesture();
+        target.HoveredTileId = 51;
+        input.UpdateGesture();
+        Assert.True(input.EndPrimaryGesture(false));
+        target.HoveredTileId = 70;
+        input.UpdateGesture();
+        Assert.Equal(new[]{(34,true),(51,false)},points);
+    }
+
+    [Fact]
+    public void CompartmentStrokeReleasesOverHudOnlyWhenItStartedOnTerrain()
+    {
+        var target = new RecordingWorld();
+        int releases = 0;
+        var controller = new WorldInteractionController(target) { CompartmentReleased = () => releases++ };
+        controller.SelectTool(TerrainEditTool.Compartment);
+        var input = new GameSceneInput(new(), (x,_) => target.HoveredTileId=x, (_,_)=>{}, ()=>{}, ()=>{}, (_,_,_)=>{});
+        input.Down(controller, MouseButton.Left, 34, 0, 100, false);
+        input.Move(controller, 35, 0, 100, false);
+        input.Up(controller, MouseButton.Left, 36, 0, false, true);
+        Assert.Equal(1,releases);
+        Assert.Equal(35,target.HoveredTileId);
+        input.Down(controller, MouseButton.Left, 90, 0, 100, true);
+        input.Up(controller, MouseButton.Left, 92, 0, false, false);
+        Assert.Equal(1,releases);
+        input.Down(controller, MouseButton.Left, 70, 0, 100, false);
+        input.Up(controller, MouseButton.Left, 72, 0, false, false);
+        Assert.Equal(2,releases); Assert.Equal(72,target.HoveredTileId);
+    }
+
+    [Fact]
+    public void ThinningClickPreviewsTheParcelWhileDragStillIssuesAnAreaOrder()
+    {
+        var target = new RecordingWorld { HoveredTileId = 34 };
+        var input = new WorldInteractionController(target) { PreviewThinning = (from,to,percent) => from==to && from==34 && percent==30 };
+        input.SelectTool(TerrainEditTool.ThinForest);
+        input.BeginPrimaryGesture();
+        input.EndPrimaryGesture(false);
+        Assert.DoesNotContain("thin:34:34:30",target.Events);
+        input.BeginPrimaryGesture();
+        target.HoveredTileId = 51;
+        input.EndPrimaryGesture(false);
+        Assert.Contains("thin:34:51:30",target.Events);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

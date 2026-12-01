@@ -29,6 +29,9 @@ namespace ForesTycoon
         internal bool HideTrees;
         [System.NonSerialized] internal bool ProjectCrownContours;
         internal bool ShowGrid = true;
+        // 0 is the estate scene. The two relief views use the estate's camera and editing commands.
+        [System.NonSerialized] internal int TerrainReliefView;
+        [System.NonSerialized] internal bool CurvedEstate;
         /// <summary>Boulders, bank stones and wildflower patches on the terrain.</summary>
         internal bool GroundDecor = true;
         [System.NonSerialized] internal bool InspectGrid;

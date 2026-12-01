@@ -42,6 +42,7 @@ namespace ForesTycoon
             dirtyGroundSince = 0;
             skirtDirty = true;
             foreach (var geometry in staticTerrain.Values) geometry.Version = ulong.MaxValue;
+            foreach (var geometry in reliefChunks.Values) geometry.SurfaceRevision = ulong.MaxValue;
         }
 
         private Color GroundColor(Tile tile)

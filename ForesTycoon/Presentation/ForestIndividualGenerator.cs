@@ -5,9 +5,10 @@ using OpenTK.Mathematics;
 namespace ForesTycoon;
 
 internal readonly record struct ForestMeshInput(TreeShapeSpec Spec, TreeSite Site, TreeInstance Stem, ForestLod Lod) : ITreeMeshRequest;
+internal delegate void SampleTreeGround(Tile tile, float u, float v, out float x, out float y, out float z);
 
 /// <summary>Resolves published trees into world placements and model inputs without a graphics context.</summary>
-internal sealed class ForestIndividualGenerator(TerrainMap map)
+internal sealed class ForestIndividualGenerator(TerrainMap map, SampleTreeGround sampleGround = null)
 {
     internal static long ShapeKeyOf(in ForestTree tree, double year, in TreeSite site) =>
         (TreeShapeSpec.From(tree, year, site, 0) with { Leaves = LeafState.Full }).ShapeKey;
@@ -54,7 +55,7 @@ internal sealed class ForestIndividualGenerator(TerrainMap map)
             System.Runtime.InteropServices.CollectionsMarshal.AsSpan(crownNeighbours));
     }
 
-    internal static TreeInstance IndividualStem(Tile tile, in ForestTree tree, double year)
+    internal static TreeInstance IndividualStem(Tile tile, in ForestTree tree, double year, SampleTreeGround ground = null)
     {
         ForestTreeDimensions size = tree.At(year);
         TreeModel model = TreeModel.For(tree.Species);
@@ -67,7 +68,7 @@ internal sealed class ForestIndividualGenerator(TerrainMap map)
         float boleHeight = size.Height * TreeScale.MetresToWorld - crownHeight * (1 - model.CrownDrop);
         // Diorama trunks remain legible; this mapping never changes physical timber volume.
         float trunkScale = size.Diameter * TreeScale.MetresToWorld * 0.85f / model.TrunkRadius;
-        TerrainMap.SurfacePoint(tile, tree.U, tree.V, out float x, out float y, out float z);
+        (ground ?? TerrainMap.SurfacePoint)(tile, tree.U, tree.V, out float x, out float y, out float z);
         var stand = new ForestStand(tree.Species, tree.Age(year), ForestTree.Volume(size) / 100, tree.Health);
         return new(stand, unchecked((int)tree.Seed), x, y, z, scale,
             ForestTreeStore.Unit(ForestTreeStore.Random(tree.Seed + 11)) * MathF.Tau,
@@ -86,7 +87,7 @@ internal sealed class ForestIndividualGenerator(TerrainMap map)
         if (includeLiving) {
             for (int i = 0; i < patch.Count; i++) {
                 ForestTree tree = patch.Trees[i];
-                var stem = IndividualStem(tile, tree with { Health = 1 }, year);
+                var stem = IndividualStem(tile, tree with { Health = 1 }, year, sampleGround);
                 var site = ForestTreeSites.Gap(patch.Trees, patch.Count, i, map.TileWidth / TreeScale.MetresToWorld,
                     map.TileHeight / TreeScale.MetresToWorld, year, ((IForestHabitat)map).GetNormalizedElevation(tile.Id))
                     with { Space = CrownSpaceOf(tile, tree, forest, snapshots, year) };
@@ -96,15 +97,15 @@ internal sealed class ForestIndividualGenerator(TerrainMap map)
         }
         if (patch.DeadTrees != null)
             foreach (var dead in patch.DeadTrees) {
-                var stem = IndividualStem(tile, dead.Tree, dead.DeathYear);
+                var stem = IndividualStem(tile, dead.Tree, dead.DeathYear, sampleGround);
                 var spec = TreeShapeSpec.From(dead.Tree, dead.DeathYear, TreeSite.Open, stem.Yaw, dead: true);
                 requests.Add(new(spec, TreeSite.Open, stem, ForestLod.Near));
             }
     }
 
-    internal static ForestCoverageInstance CoverageOf(Tile tile, in ForestTree tree, double year, TreeLifePhase phase, out bool whorled)
+    internal static ForestCoverageInstance CoverageOf(Tile tile, in ForestTree tree, double year, TreeLifePhase phase, out bool whorled, SampleTreeGround ground = null)
     {
-        TerrainMap.SurfacePoint(tile, tree.U, tree.V, out float x, out float y, out float z);
+        (ground ?? TerrainMap.SurfacePoint)(tile, tree.U, tree.V, out float x, out float y, out float z);
         var spec = TreeShapeSpec.From(tree, year, TreeSite.Open, 0) with { Leaves = LeafState.Full };
         var bands = spec.Bands;
         var traits = ForestSpeciesTraits.For(tree.Species);

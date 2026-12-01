@@ -18,6 +18,7 @@ internal sealed partial class EditorSceneCommands
             world.ElevationZones = ElevationZoneDefinition.Defaults(relief);
         world.MaxHeight = relief;
     });
+    internal void SetRollingRelief(bool rolling) => EditWorld(world => world.RollingRelief = rolling);
     internal void PaintSoil(IEnumerable<int> tiles, string soil) => EditWorld(world => {
         foreach (int tile in tiles) world.SoilPaint[tile] = soil;
     });

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ForesTycoon · Terepi jelölések</title>
+  <style>body { margin: 0; background: #18211c; }</style>
+</head>
+<body>
+<div id="erdobirtok-terep" lang="hu">
+  <div class="controls">
+    <label>Játékhelyzet <select aria-label="Játékhelyzet">
+      <option value="hud">Nyitókép</option><option value="hover">Rámutatás egy csempére</option>
+      <option value="parcel" selected>Erdőrészlet kijelölése</option><option value="lens">Növőtér vizsgálata</option>
+      <option value="thin">Gyérítés előnézete</option><option value="scheduled">Munka kijelölve</option>
+      <option value="road">Útépítés</option><option value="check">Útvonal ellenőrzése</option>
+      <option value="blocked">Megszakadt fuvarút</option><option value="valid">Járható fuvarút</option>
+      <option value="haul">Fuvar kiadva</option><option value="remove">Útbontás előnézete</option>
+    </select></label>
+    <button type="button" class="before" aria-pressed="false">Korábbi nyitókép</button>
+    <button type="button" class="zoom" aria-pressed="false">Terep nagyítása</button>
+  </div>
+  <svg class="scene" role="img" aria-labelledby="terep-title terep-desc" viewBox="0 0 1280 720">
+    <title id="terep-title">A meglévő ForesTycoon-felület terepi jelölésekkel</title>
+    <desc id="terep-desc">A birtokkártya és a napló balra, a mérleg jobbra fent, a tempó, az öt művelet és a kistérkép alul található.</desc>
+    <defs>
+      <pattern id="erdobirtok-sraff" patternUnits="userSpaceOnUse" width="12" height="12" patternTransform="rotate(32)">
+        <path d="M0 0 V12" stroke="#f8d7fc" stroke-width="2" opacity=".8"/>
+      </pattern>
+      <pattern id="erdobirtok-bontas" patternUnits="userSpaceOnUse" width="11" height="11" patternTransform="rotate(-32)">
+        <path d="M0 0 V11" stroke="#ffdccc" stroke-width="2"/>
+      </pattern>
+      <mask id="erdobirtok-lomb" maskUnits="userSpaceOnUse" x="0" y="0" width="1280" height="720">
+        <rect width="1280" height="720" fill="white"/>
+        <path fill="black" d="M613 287l-5 16 3 0-13 19 6-1-11 20 7-1-11 21 5 0-5 14q15 9 34 1l-6-15 6 1-10-25 5 3-10-26 4 2z
+          M643 289l-7 22 4-1-12 22 5-1-12 22 6-1-9 23 5-2-5 15q14 11 33 0l-7-21 7 3-12-27 6 2-10-26 4 1z"/>
+      </mask>
+      <path id="erdobirtok-reszlet" d="M410 445 Q394 432 423 405 T479 374 Q491 349 504 329 T559 310 Q583 305 594 325 T622 332 Q638 326 651 310 T693 311 Q722 317 735 346 T715 387 Q679 405 686 426 T709 461 Q696 488 668 506 T612 520 Q588 523 578 508 T589 477 Q604 461 577 453 T534 449 Q516 451 497 468 T456 478 Q430 473 410 445Z"/>
+      <clipPath id="erdobirtok-belso"><use href="#erdobirtok-reszlet"/></clipPath>
+      <path id="erdobirtok-fuvar" d="M422 460 500 421 571 457 711 386 784 422 887 370"/>
+    </defs>
+    <image class="capture old" href="nyitokep.webp" width="1280" height="720" visibility="hidden"/>
+    <image class="capture improved" href="hud-olvashatosag.webp" width="1280" height="720"/>
+    <image class="capture building" href="utepites-olvashatosag.webp" width="1280" height="720" visibility="hidden"/>
+    <g class="layer" data-on="hover">
+      <path d="M465 366 500 348 536 366 500 384Z" fill="#edc26c20" stroke="#ffd68a" stroke-width="2"/>
+    </g>
+    <g mask="url(#erdobirtok-lomb)">
+      <g class="layer" data-on="parcel lens thin scheduled">
+        <use href="#erdobirtok-reszlet" fill="#edbf6617" stroke="#20291e" stroke-width="6" stroke-linejoin="round"/>
+        <use href="#erdobirtok-reszlet" fill="none" stroke="#efc071" stroke-width="3" stroke-linejoin="round"/>
+      </g>
+      <g class="layer" data-on="lens" clip-path="url(#erdobirtok-belso)">
+        <path d="M497 339Q530 311 568 324T628 328Q669 312 698 342T664 385Q644 397 608 379T549 375Q511 385 497 365Z" fill="#704e7e80" stroke="#efdbf7" stroke-width="2"/>
+        <path d="M497 339Q530 311 568 324T628 328Q669 312 698 342T664 385Q644 397 608 379T549 375Q511 385 497 365Z" fill="url(#erdobirtok-sraff)"/>
+      </g>
+      <g class="layer" data-on="road">
+        <path d="m452 426 141-72 36 18-142 72z" fill="#a2c78442" stroke="#273526" stroke-width="6"/>
+        <path d="m452 426 141-72 36 18-142 72z" fill="none" stroke="#c7e4a4" stroke-width="3" stroke-dasharray="10 5"/>
+      </g>
+      <g class="layer" data-on="remove">
+        <path d="m452 426 141-72 36 18-142 72z" fill="#974d4270" stroke="#ffbaa2" stroke-width="3"/>
+        <path d="m452 426 141-72 36 18-142 72z" fill="url(#erdobirtok-bontas)"/>
+      </g>
+      <g class="layer" data-on="valid haul">
+        <use href="#erdobirtok-fuvar" fill="none" stroke="#25302a" stroke-width="8" stroke-linejoin="round"/>
+        <use href="#erdobirtok-fuvar" fill="none" stroke="#a7d2ef" stroke-width="4" stroke-linejoin="round"/>
+        <path d="m634 415 10 5-3 10m173-35 10 5-3 10" fill="none" stroke="#fff2cb" stroke-width="3"/>
+      </g>
+      <g class="layer" data-on="blocked">
+        <path d="M422 460 500 421 571 457 622 431 M659 413 711 386 784 422 887 370" fill="none" stroke="#2b312b" stroke-width="7"/>
+        <path d="M422 460 500 421 571 457 622 431 M659 413 711 386 784 422 887 370" fill="none" stroke="#bdd5e4" stroke-width="3" stroke-dasharray="9 5"/>
+      </g>
+    </g>
+    <g class="layer tree-marks" data-on="thin scheduled"></g>
+    <g class="layer endpoints" data-on="check blocked valid haul">
+      <g transform="translate(422 460)"><path d="M0 0v-20" stroke="#efe2c7" stroke-width="2"/><rect x="-16" y="-45" width="32" height="29" rx="6"/><text y="-24">A</text></g>
+      <g transform="translate(887 370)"><path d="M0 0v-20" stroke="#efe2c7" stroke-width="2"/><rect x="-16" y="-45" width="32" height="29" rx="6"/><text y="-24">B</text></g>
+    </g>
+    <g class="layer" data-on="blocked" transform="translate(641 422)">
+      <circle r="13" fill="#362a26" stroke="#ffb098" stroke-width="2.5"/><path d="m-5-5 10 10m0-10-10 10" stroke="#ffb098" stroke-width="3"/>
+    </g>
+    <g class="callout">
+      <path class="leader" fill="none" stroke="#eadcba" stroke-width="1.7"/>
+      <g class="label"><rect rx="7" width="294" height="64" fill="#18221e" stroke="#566451"/>
+        <rect class="edge" x="0" y="9" width="3" height="46" rx="1.5"/>
+        <text class="main" x="14" y="26"></text><text class="sub" x="14" y="50"></text>
+      </g>
+    </g>
+    <g class="log-update"><rect x="17" y="324" width="337" height="37" rx="9" fill="#1b251e"/>
+      <circle cx="33" cy="342" r="4"/><text x="45" y="348"></text></g>
+    <rect class="verb-active" y="639" width="125" height="53" rx="10" stroke="#edbe6b" stroke-width="2" fill="none"/>
+  </svg>
+  <div class="detail" aria-live="polite">
+    <div><strong class="name"></strong><p class="context"></p></div>
+    <button type="button" class="next"></button>
+  </div>
+</div>
+<style>
+  #erdobirtok-terep { color:#eee8d7; background:#18211c; border-radius:10px; font:16px/1.4 "Segoe UI",sans-serif; overflow:hidden; }
+  #erdobirtok-terep * { box-sizing:border-box; }
+  #erdobirtok-terep .controls, #erdobirtok-terep .detail { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:10px 14px; }
+  #erdobirtok-terep label { display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:14px; color:#d5d9c9; margin-right:auto; }
+  #erdobirtok-terep button, #erdobirtok-terep select { min-height:40px; padding:6px 11px; border:1px solid #596754; border-radius:6px; color:#f2ecdb; background:#243128; font:inherit; cursor:var(--cursor-interactive,pointer); max-width:100%; }
+  #erdobirtok-terep button:hover, #erdobirtok-terep select:hover { background:#344137; }
+  #erdobirtok-terep button[aria-pressed=true] { border-color:#efc480; color:#ffda92; }
+  #erdobirtok-terep :focus-visible { outline:2px solid #ffdc91; outline-offset:1px; }
+  #erdobirtok-terep .scene { display:block; width:100%; height:auto; aspect-ratio:16/9; background:#202a22; }
+  #erdobirtok-terep .scene text { font-family:"Segoe UI",sans-serif; }
+  #erdobirtok-terep .main { fill:#fff4db; font-size:20px; font-weight:600; }
+  #erdobirtok-terep .sub, #erdobirtok-terep .log-update text { fill:#e1e4d7; font-size:17px; }
+  #erdobirtok-terep .endpoints rect { fill:#202b24; stroke:#d4dbca; }
+  #erdobirtok-terep .endpoints text { fill:#fff2d6; text-anchor:middle; font-size:18px; font-weight:600; }
+  #erdobirtok-terep .detail { justify-content:space-between; }
+  #erdobirtok-terep .detail > div { flex:1 1 270px; }
+  #erdobirtok-terep .name { color:#f5e8cd; font:600 19px/1.3 Georgia,serif; }
+  #erdobirtok-terep .context { margin:3px 0 0; color:#d7dece; }
+  #erdobirtok-terep .next { color:#ffda92; }
+  #erdobirtok-terep [hidden] { display:none !important; }
+  @media(pointer:coarse) { #erdobirtok-terep button, #erdobirtok-terep select { min-height:44px; } }
+</style>
+<script>
+(() => {
+  const root = document.getElementById('erdobirtok-terep');
+  const find = selector => root.querySelector(selector);
+  const gold = '#edbe6b', green = '#b7da9c', clay = '#ffae95', blue = '#b4d7ef';
+  // Label origins and anchors use the same projected 1280 × 720 reference frame.
+  const parcel = [725,229,655,318], route = [726,237,641,422];
+  const scenes = {
+    hud: {title:'Javított nyitókép', copy:'A játék natív képe. A törzsszöveg 18, a panelcím 24 logikai pixel.', next:['parcel','Részlet kijelölése']},
+    hover: {title:'Egyetlen csempe', copy:'A vékony keret a mutató alatti csempét követi. A világos kitöltésen át látszik a talaj.', label:['Mutatott csempe','Kattintás · részlet kijelölése'], at:[547,253,500,366], next:['parcel','Részlet kijelölése']},
+    parcel: {title:'Erdőrészlet kijelölése', copy:'A folytonos szegély követi az állomány öbleit. A keleti tisztás kívül marad, az egész erdőfolt egyetlen részletként választható ki.', label:['4. erdőrészlet','Teljes részlet · a tisztás széléig'], at:parcel, verb:0, next:['thin','Gyérítés előnézete']},
+    lens: {title:'Növőtér vizsgálata', copy:'A sraffozott folton sűrű az állomány. A világos szélső szakaszok és a fák koronái segítenek tájékozódni.', label:['Kevés a növőtér','Sraffozás · érintett terület'], at:parcel, accent:'#e5b7ed', verb:0, next:['thin','Gyérítés előnézete']},
+    thin: {title:'Gyérítés előnézete', copy:'A részlet határa megmarad. A nyolc számozott fatőjel a mintában kiválasztott törzseket mutatja.', label:['Gyérítés · előnézet','8 jelölt fa · 30% tervezett kivétel'], at:parcel, accent:green, verb:1, next:['scheduled','Munka kijelölése']},
+    scheduled: {title:'Munka kijelölve', copy:'A visszajelzés a megbízás rögzítéséről szól. A fakitermelés eredménye a munkavégzéskor keletkezik.', label:['Gyérítés kijelölve','4. részlet · 8 fa vár a gépre'], at:parcel, accent:green, journal:'Gyérítés kijelölve · 4. részlet', verb:1, next:['parcel','Vissza a részlethez']},
+    road: {title:'Útépítési előnézet', copy:'Az út nyomvonala a terepen marad. A burkolat és az útmutató az Épít eszközsorban olvasható.', label:['Makadám · előnézet','4 csempe · kb. 40 eFt'], at:[714,236,573,383], accent:green, next:['remove','Bontási minta']},
+    remove: {title:'Útbontás előnézete', copy:'A ferde sraff a bontandó szakaszt jelöli. A címke kimondja a műveletet és az érintett csempék számát.', label:['Útbontás · előnézet','4 csempe kerülne elbontásra'], at:[714,236,573,383], accent:clay, verb:3, next:['road','Vissza az úttervhez']},
+    check: {title:'A járhatóság ellenőrzése', copy:'A mintában a jármű útja még ismeretlen. Az A és B jel a forrást és a célt mutatja, az indítás megvárja a választ.', label:['Útvonal ellenőrzése…','A · Rakodó     B · Malom'], at:[724,223,887,348], accent:'#e8d6a0', verb:4, next:['blocked','Ellenőrzés eredménye']},
+    blocked: {title:'A rönkszállító útja megszakad', copy:'Ebben a mintában ismert a hiányzó kapcsolat helye. A kereszt a hibánál, a javítási javaslat mellette, az esemény az erdőnaplóban látszik.', label:['Megszakadt az út','Kösd össze a két útszakaszt.'], at:route, accent:clay, journal:'Elakadt fuvar · Rakodó → Malom', verb:4, next:['valid','Javított útvonal megtekintése']},
+    valid: {title:'Járható fuvarút', copy:'A folytonos vonal és a nyíl a rakodótól a malomig követhető. A vonal a kiválasztott járműhöz tartozik.', label:['Járható út a malomig','A → B · rönkszállító #1'], at:route, accent:blue, verb:4, next:['haul','Fuvar kiadása']},
+    haul: {title:'Fuvar kiadva', copy:'A megbízás bekerült a naplóba. A Leszállítva mutató a malmi átadáskor nő.', label:['Fuvar kiadva','Rönkszállító #1 · cél a malom'], at:route, accent:blue, journal:'Fuvar kiadva · Rakodó → Malom', verb:4, next:['parcel','Vissza a részlethez']}
+  };
+  const state = {scene:'parcel', before:false, zoom:false};
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const treeMarks = find('.tree-marks');
+  for (const [i,[x,y]] of [[446,450],[470,452],[521,352],[550,346],[609,395],[629,405],[655,397],[685,368]].entries()) {
+    const ellipse = document.createElementNS(svgNS,'ellipse');
+    for (const [attr,val] of Object.entries({cx:x,cy:y,rx:10,ry:5,fill:'#243428','stroke-width':2,stroke:green})) ellipse.setAttribute(attr,val);
+    const number = document.createElementNS(svgNS,'text');
+    for (const [attr,val] of Object.entries({x,y:y-8,fill:'#fff6dc',stroke:'#273424','stroke-width':3,'paint-order':'stroke','text-anchor':'middle','font-size':16,'font-weight':600})) number.setAttribute(attr,val);
+    number.textContent=String(i+1); treeMarks.append(ellipse,number);
+  }
+  function show(node, visible) { node.setAttribute('visibility',visible?'visible':'hidden'); }
+  function render() {
+    const scene=scenes[state.scene], old=state.before, road=!old && state.scene==='road';
+    const drawing=find('.scene');
+    drawing.setAttribute('viewBox',state.zoom?'355 190 702 395':'0 0 1280 720');
+    show(find('.old'),old); show(find('.improved'),!old && !road); show(find('.building'),road);
+    for (const item of root.querySelectorAll('.layer')) show(item,!old && item.dataset.on.split(' ').includes(state.scene));
+    const labelOn=!old && !!scene.label;
+    show(find('.callout'),labelOn);
+    if (labelOn) {
+      const [x,y,ax,ay]=scene.at;
+      find('.label').setAttribute('transform','translate('+x+' '+y+')');
+      find('.leader').setAttribute('d','M'+ax+' '+ay+' L'+(x+20)+' '+(y+64));
+      find('.edge').setAttribute('fill',scene.accent || gold);
+      find('.main').textContent=scene.label[0]; find('.sub').textContent=scene.label[1];
+    }
+    show(find('.log-update'),!old && !!scene.journal);
+    if(scene.journal) {
+      find('.log-update text').textContent=scene.journal;
+      find('.log-update circle').setAttribute('fill',scene.accent || gold);
+    }
+    show(find('.verb-active'),!old && Number.isInteger(scene.verb));
+    if(Number.isInteger(scene.verb))find('.verb-active').setAttribute('x',373+scene.verb*132);
+    find('select').value=state.scene;
+    find('.before').setAttribute('aria-pressed',String(old));
+    find('.zoom').setAttribute('aria-pressed',String(state.zoom));
+    find('.before').textContent=old?'Vissza a mintához':'Korábbi nyitókép';
+    find('.zoom').textContent=state.zoom?'Teljes képernyőkép':'Terep nagyítása';
+    find('.name').textContent=old?'Korábbi nyitókép':scene.title;
+    find('.context').textContent=old?'A korábbi natív felvétel 16 pixeles törzsszöveggel, 22 pixeles panelcímmel.':scene.copy;
+    find('.next').hidden=old; find('.next').textContent=scene.next[1];
+    find('#terep-desc').textContent=find('.name').textContent+'. '+find('.context').textContent;
+  }
+  function restore(saved) {
+    if(!saved || !Object.hasOwn(scenes,saved.scene))return;
+    state.scene=saved.scene; state.before=saved.before===true; state.zoom=saved.zoom===true;
+  }
+  function changed() {
+    render();
+    window.openai?.setWidgetState?.({modelContent:{jatekhelyzet:find('.name').textContent},privateContent:{...state}})?.catch(()=>{});
+  }
+  find('select').addEventListener('change',e=>{state.scene=e.target.value;state.before=false;changed();});
+  find('.before').addEventListener('click',()=>{state.before=!state.before;changed();});
+  find('.zoom').addEventListener('click',()=>{state.zoom=!state.zoom;changed();});
+  find('.next').addEventListener('click',()=>{state.scene=scenes[state.scene].next[0];changed();});
+  restore(window.openai?.widgetState?.privateContent);render();
+  window.addEventListener('openai:set_globals',e=>{restore(e.detail?.globals?.widgetState?.privateContent);render();});
+})();
+</script>
+</body>
+</html>

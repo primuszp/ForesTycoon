@@ -39,7 +39,13 @@ namespace ForesTycoon.Map
         }
 
         /// <summary>Rule-engine access: the trail is gone (overgrown), and routes can be refreshed.</summary>
-        public bool RemoveSkidTrail(int tileId) { if (!skidTrails.Remove(tileId)) return false; NavigationVersion++; return true; }
+        public bool RemoveSkidTrail(int tileId)
+        {
+            if (!skidTrails.Remove(tileId)) return false;
+            chunkIndex.MarkTileAndNeighboursDirty(tileId, ChunkDirtyFlags.Props);
+            NavigationVersion++;
+            return true;
+        }
 
         /// <summary>Forest floor a machine can drive on: no road, building or open water.</summary>
         public bool CanCarrySkidTrail(int tileId)
@@ -72,6 +78,7 @@ namespace ForesTycoon.Map
                 trail.Edges = merged;
                 trail.Idle = 0;
                 skidTrails[step.TileId] = trail;
+                if (isNew) chunkIndex.MarkTileAndNeighboursDirty(step.TileId, ChunkDirtyFlags.Props);
                 NavigationVersion++;
                 changed.Add(step.TileId);
             }

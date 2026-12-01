@@ -35,7 +35,7 @@ namespace ForesTycoon
                 int u = Math.Clamp((int)MathF.Floor((x + offsetX) / tileSizeH), 0, settings.TileColumns - 1);
                 int v = Math.Clamp((int)MathF.Floor((y + offsetY) / tileSizeV), 0, settings.TileRows - 1);
                 Tile tile = getTileByCoords(u, v);
-                SurfacePoint(tile, Math.Clamp((x - tile.W.xPos) / tileSizeH, 0, 1),
+                ContactPoint(tile, Math.Clamp((x - tile.W.xPos) / tileSizeH, 0, 1),
                     Math.Clamp((y - tile.W.yPos) / tileSizeV, 0, 1), out float px, out float py, out float pz);
                 DynamicPrimitiveBatch.Color4(Color.FromArgb(alpha, litter));
                 DynamicPrimitiveBatch.Vertex3(px, py, pz + 0.015f);

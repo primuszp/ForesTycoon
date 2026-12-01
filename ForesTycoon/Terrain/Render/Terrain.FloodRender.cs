@@ -55,7 +55,7 @@ namespace ForesTycoon
             float t = (float)(context.SimulationTimeSeconds % 628.318);
             using (RenderDevice.CreateStateScope().AlphaBlend())
             {
-                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
+                DynamicPrimitiveBatch.Draw(CurvedEstate ? PrimitiveTopology.Triangles : PrimitiveTopology.Quads, () =>
                 {
                     Span<float> g = stackalloc float[4], s = stackalloc float[4];
                     foreach (var (tile, depth) in floodSurfaces)
@@ -67,6 +67,20 @@ namespace ForesTycoon
                         int shimmer = (int)(8 * MathF.Sin(t * 1.3f + tile.Id * 0.7f));
                         DynamicPrimitiveBatch.Color4(Color.FromArgb(color.A, Math.Clamp(color.R + shimmer, 0, 255),
                             Math.Clamp(color.G + shimmer, 0, 255), Math.Clamp(color.B + shimmer / 2, 0, 255)));
+                        if (CurvedEstate)
+                        {
+                            var patch = reliefChunks[chunkIndex.GetByTile(tile.Id)].Mesh.At(tile);
+                            float layer = (float)(depth / 1000), level = (g[0]+g[1]+g[2]+g[3])*.25f + layer;
+                            foreach (var face in patch.Faces) {
+                                Emit(patch.Points[face.A]); Emit(patch.Points[face.B]); Emit(patch.Points[face.C]);
+                            }
+                            void Emit(OpenTK.Mathematics.Vector3 p) {
+                                p.Z += FloodLift + Math.Clamp(level-p.Z,0,2*layer);
+                                DynamicPrimitiveBatch.Vertex3(p);
+                            }
+                            FloodTilesDrawn++;
+                            continue;
+                        }
                         DynamicPrimitiveBatch.Vertex3(tile.W.xPos, tile.W.yPos, s[0]);
                         DynamicPrimitiveBatch.Vertex3(tile.S.xPos, tile.S.yPos, s[1]);
                         DynamicPrimitiveBatch.Vertex3(tile.E.xPos, tile.E.yPos, s[2]);

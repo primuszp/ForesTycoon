@@ -133,7 +133,7 @@ namespace ForesTycoon.Map
         private bool RoadTerrainStaysAboveWater(int w, int s, int e, int n)
         {
             int min = Math.Min(Math.Min(w, s), Math.Min(e, n));
-            return min * tileSizeM >= SeaLevel;
+            return min * tileSizeM >= settings.GroundwaterLevel;
         }
 
         private static bool IsSimpleRoadShape(RoadEdge edges)

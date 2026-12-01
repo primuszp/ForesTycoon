@@ -216,6 +216,17 @@
     {
       "status": "graph",
       "ids": [
+        "water.bankSeepage"
+      ],
+      "editor": "Szabályok → Parti szivárgás; Víz lencse → Parti sáv.",
+      "remaining": "A szivárgás nem csökkenti a tó készletét (egyszerűsítés).",
+      "tests": [
+        "ForesTycoon.Tests/StandingWaterExchangeTests.cs"
+      ]
+    },
+    {
+      "status": "graph",
+      "ids": [
         "water.runoff"
       ],
       "editor": "Szabályok → Felszíni lefolyás és kifolyás.",

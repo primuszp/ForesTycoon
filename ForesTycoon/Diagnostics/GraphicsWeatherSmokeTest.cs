@@ -157,6 +157,16 @@ namespace ForesTycoon
                 // Driver rounding can differ by one 8-bit channel value after shader switches.
                 CheckRestored(original, restored);
                 Require(terrain.StaticTerrainRebuilds == 0 && terrain.ForestChunkRebuilds == 0, "Graphics toggles rebuilt static geometry.");
+                settings.Enhanced = true;
+                terrain.SynchronousForestBuilds = true;
+                settings.CurvedEstate = true;
+                byte[] curved = Frame("estate-curved-with-shadows");
+                Require(terrain.HasReliefGeometry && !curved.AsSpan().SequenceEqual(sunny), "Curved estate did not render.");
+                settings.CurvedEstate = false;
+                settings.Enhanced = false;
+                CheckRestored(original, Frame("estate-classic-restored"));
+                Require(!terrain.HasReliefGeometry, "Relief buffers survived the return to classic terrain.");
+                terrain.SynchronousForestBuilds = false;
                 Console.WriteLine("Graphics/weather smoke passed: texture toggle, sunlight/shadows, rain/storm/clouds, paused frame, drying, cache reuse, original mode restoration (1/255 channel tolerance).");
                 Console.WriteLine($"Captures: {output}");
                 CaptureLoading();
@@ -248,16 +258,19 @@ namespace ForesTycoon
                     using var scene = new TerrainRenderer(map, new VehicleSystem(), new WorldEffectSystem(),
                         new ForestSystem(map.Map, new ForestStand[256]), options);
                     foreach (float _ in scene.PrepareMapGeometry()) { }
+                    foreach (bool curved in new[] { false, true })
                     foreach (bool textured in new[] { false, true })
                     {
+                        options.CurvedEstate = curved;
                         options.Textures = textured;
                         options.ShowGrid = false;
                         var openWater = LakeFrame(0);
                         options.ShowGrid = true;
                         var grid = LakeFrame(0);
                         Require(ChangedPixels(openWater, grid) > 100, "The lake grid is missing from open water.");
-                        Require(map.CachedGridHasAllTileBoundaries(), "Shore grid is incomplete.");
-                        FramebufferCapture.SavePng(Path.Combine(output, textured ? "grid-water-textured.png" : "grid-water-plain.png"), 1100, 800);
+                        if (!curved) Require(map.CachedGridHasAllTileBoundaries(), "Shore grid is incomplete.");
+                        string mode = (curved ? "curved-" : "") + (textured ? "textured" : "plain");
+                        FramebufferCapture.SavePng(Path.Combine(output, $"grid-water-{mode}.png"), 1100, 800);
                         Require(ChangedPixels(grid, LakeFrame(1)) > 1000, "Open water stopped moving at a fixed simulation time.");
                         CheckRestored(grid, LakeFrame(0));
                     }

@@ -47,10 +47,13 @@ public sealed class WaterRulesTests
         world.Environment.ForceWeather(WeatherPreset.Sunny, 0, 300);
         Run(world, 2);
         double stored = world.Environment.StoredWater, rain = world.RuleBook.FlowTotals.GetValueOrDefault("eső a talajra");
+        double seepage = world.RuleBook.FlowTotals.GetValueOrDefault("parti szivárgás");
         Run(world, 30);
         Assert.Equal(rain, world.RuleBook.FlowTotals.GetValueOrDefault("eső a talajra"));
         Assert.True(world.RuleBook.FlowTotals.GetValueOrDefault("talajpárolgás") + world.RuleBook.FlowTotals.GetValueOrDefault("párologtatás (fák)") > 0);
-        Assert.True(world.Environment.StoredWater < stored);
+        // Banks keep receiving lake water in a dry spell; everything else must dry out.
+        seepage = world.RuleBook.FlowTotals.GetValueOrDefault("parti szivárgás") - seepage;
+        Assert.True(world.Environment.StoredWater < stored + seepage);
         Closed(world);
     }
 

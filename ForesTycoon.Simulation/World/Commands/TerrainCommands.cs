@@ -86,6 +86,12 @@ namespace ForesTycoon
         public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.RoadMaintenance, Start, End, 0, 0, Enabled);
     }
 
+    sealed record DigCanalCommand(int Start, int End) : IWorldCommand
+    {
+        public void Execute(IWorldCommandTarget world) => world.ExecuteDigCanal(Start, End);
+        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.DigCanal, Start, End, 0, 0, false);
+    }
+
     sealed class SpawnVehicleCommand : IWorldCommand
     {
         public void Execute(IWorldCommandTarget world) => world.ExecuteSpawnVehicle();

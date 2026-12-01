@@ -7,7 +7,14 @@ namespace ForesTycoon.Map
     /// <summary>Building footprints and the road docking/pathing the logistics layer asks of the ground.</summary>
     internal sealed partial class TerrainMap
     {
-        internal void SetBuildingFootprint(int[] ids) { foreach (int id in ids) buildingTiles.Add(id); NavigationVersion++; }
+        internal void SetBuildingFootprint(int[] ids)
+        {
+            foreach (int id in ids) {
+                buildingTiles.Add(id);
+                chunkIndex.MarkTileAndNeighboursDirty(id, ChunkDirtyFlags.Props);
+            }
+            NavigationVersion++;
+        }
         internal bool IsBuildingTile(int id) => buildingTiles.Contains(id);
 
         internal bool TryGetSawmillFootprint(int id, out int[] footprint, out Vector3 position)

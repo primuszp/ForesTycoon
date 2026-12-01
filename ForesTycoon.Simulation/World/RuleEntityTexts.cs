@@ -37,6 +37,8 @@ internal static class RuleEntityTexts
             ["tile.paved.true"] = new("igen"), ["tile.paved.false"] = new("nem"),
             ["tile.wetness"] = new("Átnedvesedés", "Mennyire ázott át a talaj."),
             ["tile.elevation"] = new("Terepmagasság", "A talajfelszín magassága a térkép alapszintje fölött."),
+            ["tile.bankDistance"] = new("Távolság az állóvíztől", "A legközelebbi tó, tavacska vagy csatorna távolsága csempében; 99, ha 3 csempén belül nincs."),
+            ["tile.bankHeight"] = new("Magasság a víz fölött", "Mennyivel van a talaj a legközelebbi állóvíz szintje fölött; minél magasabb, annál kevesebb víz szivárog be."),
             ["tile.waterLevel"] = new("Vízszint", "A vízfelszín magassága: terep plusz álló víz. A víz az alacsonyabb szint felé folyik."),
             ["tile.zone"] = new("Magassági öv", "A csempe magassági öve alulról számolva: 0 a legalacsonyabb (alapból tengerpart), felfelé nő (síkság, dombvidék, hegyvidék)."),
             ["tile.biome"] = new("Biom", "A csempe biomjának sorszáma a pálya biomlistájában (a Biomok oldalon látható); -1, ha az övének nincs biomja."),

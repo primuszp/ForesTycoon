@@ -62,9 +62,11 @@ internal interface ITile : IPlace
     [RuleField("How full the crowns are: crown water over what they can hold.", Unit = "0–1", Min = 0, Max = 1)] double CanopyFill { get; }
     [RuleField("How far the water surface lies above the lower neighbours', summed: what drives runoff.", Unit = "mm", Min = 0)] double Drop { get; }
     [RuleField("A sealed surface (road, building) lets little water in.")] bool Sealed { get; }
-    [RuleField("Water leaves the map here (map edge, lake or river).")] bool Outlet { get; }
+    [RuleField("Water leaves the map here (map edge). Lakes keep the water that reaches them.")] bool Outlet { get; }
     [RuleField("Water a spring adds to the surface.", Unit = "mm/h", Min = 0)] double SpringRate { get; }
     [RuleField("Height of the ground above the map's base.", Unit = "m")] double Elevation { get; }
+    [RuleField("Distance to the nearest standing water (lake, pond, canal), in tiles; 99 when none is within reach.", Unit = "tiles", Min = 0)] double BankDistance { get; }
+    [RuleField("How far the ground lies above that water's surface: the higher, the less water seeps in.", Unit = "m", Min = 0)] double BankHeight { get; }
     [RuleField("Height of the water surface: ground plus standing water. Water flows towards a lower level.", Unit = "m")] double WaterLevel { get; }
     [RuleField("Elevation zone of the tile, counted from the lowest (0) upwards, as the scene's zones are ordered.", Min = 0)] double Zone { get; }
     [RuleField("Biome of the tile: its index in the scene's biome list, -1 when its zone has none.", Min = -1)] double Biome { get; }
@@ -345,6 +347,8 @@ partial class SimulationWorld
         public double CanopyFill => Fill(World, Id);
         public double Drop => WaterDrop(World, Id);
         public double Elevation => World.Map.IsValidTileId(Id) ? ((Ecology.IForestHabitat)World.Map).GetGroundHeight(Id) : 0;
+        public double BankDistance => World.Map.BankDistance(Id);
+        public double BankHeight => World.Map.BankHeight(Id);
         public double WaterLevel => Elevation + SurfaceWater / 1000;
         public double Zone => World.Map.IsValidTileId(Id) ? World.TileZoneIndex(Id) : 0;
         public double Biome => World.Map.IsValidTileId(Id) ? World.TileBiomeIndex(Id) : -1;
@@ -414,6 +418,8 @@ partial class SimulationWorld
             nameof(Outlet) => (w, id) => Flag(w.Map.IsValidTileId(id) && ((Ecology.IForestHabitat)w.Map).IsWaterOutlet(id)),
             nameof(SpringRate) => (w, id) => Within(w, id) ? w.Environment.SpringRate(id) : 0,
             nameof(Elevation) => Height,
+            nameof(BankDistance) => (w, id) => w.Map.BankDistance(id),
+            nameof(BankHeight) => (w, id) => w.Map.BankHeight(id),
             nameof(WaterLevel) => Level,
             _ => null,
         };
