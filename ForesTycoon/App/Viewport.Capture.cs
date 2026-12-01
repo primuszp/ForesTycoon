@@ -108,7 +108,9 @@ namespace ForesTycoon
                     break;
                 case > 480 and < 500: UpdateHover(Width / 2, Height / 2); interaction.UpdateGesture(); break;
                 case 500: Save("15-forestry-scope"); break;
-                case 501: Close(); break;
+                case 501: Confirm(world.HoveredTileId); break;
+                case 506: Save("16-order-accepted"); break;
+                case 507: Close(); break;
             }
         }
 
