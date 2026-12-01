@@ -13,7 +13,7 @@ namespace ForesTycoon
         Vehicles, Forestry, Environment, Graphics, Developer, Help, Camera, Deer,
         Spruce, Birch, Oak, Beech,
         Sun, Cloud, Rain, Storm, Thermometer, Calendar, Timber, Lightning, Speedometer,
-        RoadRepair, Macadam, SkidTrail, SkidTrailRemove, Depot, Forwarder, TimberRemove
+        RoadRepair, Macadam, SkidTrail, SkidTrailRemove, Depot, Forwarder, TimberRemove, Canal
     }
 
     /// <summary>
@@ -114,6 +114,14 @@ namespace ForesTycoon
                     c.Poly(Leaf, 0.08f, 0.52f, 0.30f, 0.52f, 0.24f, 0.62f, 0.08f, 0.62f);
                     c.Poly(Leaf, 0.70f, 0.52f, 0.92f, 0.52f, 0.92f, 0.62f, 0.76f, 0.62f);
                     Arrow(c, 0.50f, 0.08f, 0.50f, 0.44f, Amber);
+                    break;
+                case GameIcon.Canal:
+                    // An isometric meadow tile, like the painted road and trail icons, cut by a water-filled trench.
+                    c.Poly(Rgb(118, 94, 62), 0.06f, 0.42f, 0.50f, 0.66f, 0.50f, 0.86f, 0.06f, 0.62f);
+                    c.Poly(Earth, 0.50f, 0.66f, 0.94f, 0.42f, 0.94f, 0.62f, 0.50f, 0.86f);
+                    c.Poly(Leaf, 0.50f, 0.18f, 0.94f, 0.42f, 0.50f, 0.66f, 0.06f, 0.42f);
+                    c.Poly(Water, 0.17f, 0.36f, 0.39f, 0.24f, 0.83f, 0.48f, 0.61f, 0.60f);
+                    c.Poly(Rgb(56, 112, 168), 0.61f, 0.60f, 0.83f, 0.48f, 0.83f, 0.56f, 0.61f, 0.68f);
                     break;
                 case GameIcon.Road:
                     c.Poly(Asphalt, 0.36f, 0.12f, 0.64f, 0.12f, 0.90f, 0.88f, 0.10f, 0.88f);

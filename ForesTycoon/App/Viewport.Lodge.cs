@@ -24,7 +24,7 @@ namespace ForesTycoon
         private float tempoRight = 340f, minimapLeft = float.MaxValue, minimapTop = float.MaxValue;
         private const int JournalLimit = 40;
 
-        private readonly record struct JournalEntry(string Text, NVec4 Color, double Born, string When);
+        private readonly record struct JournalEntry(string Text, NVec4 Color, double Born, string When, int Tile);
         private readonly List<JournalEntry> journal = new();
 
         private int lastSeason = -1;
@@ -256,11 +256,11 @@ namespace ForesTycoon
             if (waterSeen.Map != map) { waterSeen = (map, map.FloodsStarted, map.PondsFormed); return; }
             double now = frameClock.TotalTimeSeconds;
             if (map.FloodsStarted > waterSeen.Floods && now - lastFloodNote > 120) {
-                AddJournal("Egy tó vize kilépett a medréből, és elöntötte a mélyebb részeket.", HudTheme.Info);
+                AddJournal("Egy tó vize kilépett a medréből, és elöntötte a mélyebb részeket.", HudTheme.Info, map.LastFloodTile);
                 lastFloodNote = now;
             }
             if (map.PondsFormed > waterSeen.Ponds && now - lastPondNote > 120) {
-                AddJournal("A tartós esőtől egy mélyedésben kis tó alakult ki.", HudTheme.Info);
+                AddJournal("A tartós esőtől egy mélyedésben kis tó alakult ki.", HudTheme.Info, map.LastPondTile);
                 lastPondNote = now;
             }
             waterSeen = (map, map.FloodsStarted, map.PondsFormed);
@@ -293,9 +293,10 @@ namespace ForesTycoon
         }
 
         // ── Forest journal ───────────────────────────────────────────────────
-        private void AddJournal(string text, NVec4 colour)
+        /// <param name="tile">Where it happened; the entry then takes the camera there when clicked (−1: nowhere).</param>
+        private void AddJournal(string text, NVec4 colour, int tile = -1)
         {
-            journal.Insert(0, new(text, colour, frameClock.TotalTimeSeconds, world.Environment != null ? CalendarText() : ""));
+            journal.Insert(0, new(text, colour, frameClock.TotalTimeSeconds, world.Environment != null ? CalendarText() : "", tile));
             if (journal.Count > JournalLimit) journal.RemoveAt(journal.Count - 1);
         }
 
@@ -327,12 +328,22 @@ namespace ForesTycoon
                 draw.AddCircleFilled(p + new NVec2(4, ImGui.GetTextLineHeight() * 0.55f), 4f, ImGui.ColorConvertFloat4ToU32(entry.Color));
                 ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 16);
                 ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + 290);
+                ImGui.BeginGroup();
                 ImGui.TextUnformatted(entry.Text);
                 ImGui.PopTextWrapPos();
-                if (entry.When.Length > 0)
+                if (entry.When.Length > 0 || entry.Tile >= 0)
                 {
                     ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 16);
-                    ImGui.TextColored(HudTheme.Muted, entry.When);
+                    ImGui.TextColored(entry.Tile >= 0 ? HudTheme.AmberAccent : HudTheme.Muted,
+                        entry.When + (entry.Tile < 0 ? "" : entry.When.Length > 0 ? " · megnézem" : "megnézem"));
+                }
+                ImGui.EndGroup();
+                if (entry.Tile >= 0 && ImGui.IsItemHovered())
+                {
+                    ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+                    ImGui.SetTooltip("A kamera a helyszínre repül.");
+                    if (ImGui.IsMouseClicked(ImGuiMouseButton.Left) && world.TryGetTileCenter(entry.Tile, out var centre))
+                        FocusOn(centre, Math.Max(zoom, 30));
                 }
                 ImGui.Spacing();
             }
@@ -524,8 +535,7 @@ namespace ForesTycoon
                     ImGui.SameLine();
                     ToolIcon(GameIcon.Lower, TerrainEditTool.Lower, Size, "Terep süllyesztése", "3", "Kattintással süllyeszti a terepet.");
                     ImGui.SameLine();
-                    // shortcut: reuses the lower icon; the icon atlas has a fixed set, draw a canal icon when the atlas is next regenerated.
-                    ToolIcon(GameIcon.Lower, TerrainEditTool.Canal, Size, "Csatorna ásása", "", "Húzd a víztől oda, ahová a vizet vezetnéd. A meder végig lejt, így a tócsa leereszthető, a mélyebb terület feltölthető.");
+                    ToolIcon(GameIcon.Canal, TerrainEditTool.Canal, Size, "Csatorna ásása", "", "Húzd a víztől oda, ahová a vizet vezetnéd. A meder végig lejt, így a tócsa leereszthető, a mélyebb terület feltölthető.");
                     break;
                 case Verb.Transport:
                     if (HudTheme.LabeledIconButton("Járművek", GameIcon.Vehicles, showVehicles, Size,
