@@ -18,6 +18,8 @@ internal sealed class TerrainStudyMesh
     internal readonly List<Patch> Tiles = new();
     internal int TriangleCount { get; private set; }
     internal int RebuiltTiles { get; private set; }
+    // Lattice segments per tile edge: enough that grid lines and shading over a one-level step read as a curve.
+    private const int Steps = 8, Side = Steps + 1, Count = Side * Side, Last = Count - 1, Corner = Last - Steps;
     internal Patch At(Tile tile) => Tiles[(tile.W.U - key.U) * key.Size + tile.W.V - key.V];
 
     // Sample exactly the triangles used for drawing, including grade transitions and shared edges.
@@ -167,13 +169,13 @@ internal sealed class TerrainStudyMesh
         static Vector3 P(Node node, float height) => new(node.xPos, node.yPos, height);
 
         var surface = new RoundedLandPatch(heights, i, j, network);
-        var samples = new Vector3[25];
-        var sampleNormals = new Vector3[25];
+        var samples = new Vector3[Count];
+        var sampleNormals = new Vector3[Count];
         float width = tile.S.xPos - tile.W.xPos, depth = tile.N.yPos - tile.W.yPos;
-        for (int x = 0; x < 5; x++)
-        for (int y = 0; y < 5; y++)
+        for (int x = 0; x < Side; x++)
+        for (int y = 0; y < Side; y++)
         {
-            float u = x * .25f, v = y * .25f;
+            float u = x / (float)Steps, v = y / (float)Steps;
             var smooth = surface.Evaluate(u, v);
             float blend = key.Rounding;
             var grade = Planar(u,v);
@@ -186,7 +188,7 @@ internal sealed class TerrainStudyMesh
                 zx = (s-w)*(1-v)+(e-n)*v;
                 zy = (n-w)*(1-u)+(e-s)*u;
             }
-            int k = x*5+y;
+            int k = x*Side+y;
             samples[k] = new(tile.W.xPos + width*u, tile.W.yPos + depth*v, z);
             sampleNormals[k] = new Vector3(-zx / width, -zy / depth, 1).Normalized();
         }
@@ -205,14 +207,14 @@ internal sealed class TerrainStudyMesh
         var faces = new List<Face>();
         var vertices = new List<Vector3>();
         var normals = new List<Vector3>();
-        var indices = new int[25];
+        var indices = new int[Count];
         Array.Fill(indices, -1);
         var profile = surface.Direction;
-        if (!warpedTrail && profile != RoundedLandPatch.Profile.General) RefineStrip(0,4);
-        else if (we) { Refine(0, 20, 24); Refine(0, 24, 4); }
-        else { Refine(0, 20, 4); Refine(4, 20, 24); }
+        if (!warpedTrail && profile != RoundedLandPatch.Profile.General) RefineStrip(0,Steps);
+        else if (we) { Refine(0, Corner, Last); Refine(0, Last, Steps); }
+        else { Refine(0, Corner, Steps); Refine(Steps, Corner, Last); }
 
-        var edges = new[] { Edge(0, 5), Edge(20, 1), Edge(4, 5), Edge(0, 1) };
+        var edges = new[] { Edge(0, Side), Edge(Corner, 1), Edge(Steps, Side), Edge(0, 1) };
         var faceLight = new float[faces.Count * 3];
         for (int f = 0; f < faces.Count; f++)
         {
@@ -233,8 +235,8 @@ internal sealed class TerrainStudyMesh
 
         int[] Edge(int start, int stride)
         {
-            var result = new List<int>(5);
-            for (int k = 0; k < 5; k++)
+            var result = new List<int>(Side);
+            for (int k = 0; k < Side; k++)
                 if (indices[start + k * stride] >= 0) result.Add(indices[start + k * stride]);
             return result.ToArray();
         }
@@ -257,7 +259,7 @@ internal sealed class TerrainStudyMesh
             var (c,d) = Section(end);
             int cut = SplitEdge(a,c);
             if (cut >= 0) {
-                int middle = start + Math.Max(Math.Abs(cut/5-a/5),Math.Abs(cut%5-a%5));
+                int middle = start + Math.Max(Math.Abs(cut/Side-a/Side),Math.Abs(cut%Side-a%Side));
                 RefineStrip(start,middle); RefineStrip(middle,end);
                 return;
             }
@@ -266,7 +268,7 @@ internal sealed class TerrainStudyMesh
 
         (int,int) Section(int k)
         {
-            return profile == RoundedLandPatch.Profile.X ? (5*k,5*k+4) : (k,20+k);
+            return profile == RoundedLandPatch.Profile.X ? (Side*k,Side*k+Steps) : (k,Corner+k);
         }
 
         void AddFace(int a,int b,int c)
@@ -295,7 +297,7 @@ internal sealed class TerrainStudyMesh
             int area = Cross(a, b, c);
             float worst = key.Tolerance;
             int insert = -1;
-            for (int p = 0; area > 2 && p < 25; p++)
+            for (int p = 0; area > 2 && p < Count; p++)
             {
                 int wa = Cross(b, c, p), wb = Cross(c, a, p), wc = area - wa - wb;
                 if (wa <= 0 || wb <= 0 || wc <= 0) continue;
@@ -319,14 +321,14 @@ internal sealed class TerrainStudyMesh
         int SplitEdge(int a, int b)
         {
             if (b < a) (a,b) = (b,a);
-            int dx = b/5 - a/5, dy = b%5 - a%5;
+            int dx = b/Side - a/Side, dy = b%Side - a%Side;
             int span = Math.Max(dx, Math.Abs(dy));
             float worst = key.Tolerance;
             int split = -1;
             for (int n = 1; n < span; n++)
             {
                 if (dx*n % span != 0 || dy*n % span != 0) continue;
-                int p = a + 5*(dx*n/span) + dy*n/span;
+                int p = a + Side*(dx*n/span) + dy*n/span;
                 float z = samples[a].Z + (samples[b].Z - samples[a].Z) * n / span;
                 float error = Math.Abs(samples[p].Z - z);
                 if (error > worst) { worst = error; split = p; }
@@ -335,7 +337,7 @@ internal sealed class TerrainStudyMesh
             return split;
         }
         static int Cross(int a, int b, int c) =>
-            (b/5 - a/5)*(c%5 - a%5) - (b%5 - a%5)*(c/5 - a/5);
+            (b/Side - a/Side)*(c%Side - a%Side) - (b%Side - a%Side)*(c/Side - a/Side);
     }
 
 }
