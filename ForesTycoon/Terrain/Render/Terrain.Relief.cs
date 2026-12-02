@@ -94,6 +94,9 @@ partial class Terrain
         reliefChunks.Clear();
     }
 
+    private Vector4? RestingWater(Tile tile) => HasDynamicWater(tile) ? WaterLevels(tile)
+        : CanRenderFallbackRiver(tile) ? new Vector4(tile.Low*tileSizeM+RiverWaterHeight) : null;
+
     private void PrepareRelief(bool curved, float pixelsPerUnit, bool trim = true, float? worldTolerance = null)
     {
         // All visible chunks use the same error tier, including both sides of their shared edges.
@@ -114,15 +117,12 @@ partial class Terrain
                 && (!curved || ReferenceEquals(cached.WaterDepths,nodeWaterDepth))) continue;
             Tile first = tiles[chunk.TileIds[0]], last = tiles[chunk.TileIds[^1]];
             var mesh = TerrainStudyMesh.Refresh(map, first.W.U, first.W.V, last.W.V-first.W.V+1,
-                curved ? 1 : 0, tolerance, cached.Mesh, last.W.U-first.W.U+1);
+                curved ? 1 : 0, tolerance, cached.Mesh, last.W.U-first.W.U+1, curved ? RestingWater : null);
             bool waterChanged = false;
             if (curved && (mesh != cached.Mesh || !ReferenceEquals(cached.WaterDepths,nodeWaterDepth))) {
                 foreach (var patch in mesh.Tiles) {
                     var tile = tiles[patch.TileId];
-                    Vector4 levels;
-                    if (HasDynamicWater(tile)) levels = WaterLevels(tile);
-                    else if (CanRenderFallbackRiver(tile)) levels = new(tile.Low*tileSizeM+RiverWaterHeight);
-                    else { waterChanged |= cached.Water.Remove(tile.Id); continue; }
+                    if (RestingWater(tile) is not Vector4 levels) { waterChanged |= cached.Water.Remove(tile.Id); continue; }
                     if (cached.Water.TryGetValue(tile.Id,out var previous) && previous.Bed == patch && previous.Levels == levels) continue;
                     float deep = data.IsBorderTile(tile) ? float.PositiveInfinity : MinimumWaterDepth+1.35f;
                     cached.Water[tile.Id] = new ShoreWaterMesh(patch,tile,levels,deep);

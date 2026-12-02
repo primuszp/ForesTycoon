@@ -166,7 +166,22 @@ namespace ForesTycoon
                     break;
                 }
                 case 740: Save("22-curved-closeup"); break;
-                case 741: Close(); break;
+                case 741:
+                {
+                    // The lake tile with a dry neighbour nearest the map centre: an inland shoreline, not the sea.
+                    var map = world.Map; Tile shore = null; float nearest = float.MaxValue;
+                    float cu = map.Settings.NodeColumns / 2f, cv = map.Settings.NodeRows / 2f;
+                    foreach (var tile in map.Tiles) {
+                        if (!map.HasDynamicWater(tile)) continue;
+                        var next = map.Tiles[System.Math.Min(tile.Id + 1, map.Tiles.Count - 1)];
+                        float d = (tile.W.U - cu) * (tile.W.U - cu) + (tile.W.V - cv) * (tile.W.V - cv);
+                        if (!map.HasDynamicWater(next) && d < nearest) { shore = tile; nearest = d; }
+                    }
+                    if (shore != null) FocusOn(new Vector3((shore.W.xPos + shore.E.xPos) / 2, (shore.W.yPos + shore.E.yPos) / 2, shore.E.zPos), 60f);
+                    break;
+                }
+                case 780: Save("23-curved-shore"); break;
+                case 781: Close(); break;
             }
         }
 

@@ -19,7 +19,7 @@ internal sealed class TerrainStudyMesh
     internal int TriangleCount { get; private set; }
     internal int RebuiltTiles { get; private set; }
     // Lattice segments per tile edge: enough that grid lines and shading over a one-level step read as a curve.
-    private const int Steps = 8, Side = Steps + 1, Count = Side * Side, Last = Count - 1, Corner = Last - Steps;
+    private const int Steps = 16, Side = Steps + 1, Count = Side * Side, Last = Count - 1, Corner = Last - Steps;
     internal Patch At(Tile tile) => Tiles[(tile.W.U - key.U) * key.Size + tile.W.V - key.V];
 
     // Sample exactly the triangles used for drawing, including grade transitions and shared edges.
@@ -40,18 +40,20 @@ internal sealed class TerrainStudyMesh
     private readonly int[,] heights;
     private readonly bool[] diagonals;
     private readonly Vector4?[] decks;
+    // Resting water levels at W, S, E, N per tile, or null when dry.
+    private readonly Vector4?[] shores;
     private readonly int[] networks;
     private readonly (TerrainMap Map, int U, int V, int Columns, int Size, float Rounding, float Tolerance) key;
 
     internal static TerrainStudyMesh Refresh(TerrainMap map, int u, int v, int size, float rounding, float tolerance,
-        TerrainStudyMesh previous, int? columns = null)
+        TerrainStudyMesh previous, int? columns = null, Func<Tile, Vector4?> water = null)
     {
-        if (previous?.key == (map, u, v, columns ?? size, size, rounding, tolerance) && previous.RegionUnchanged()) return previous;
-        return new(map, u, v, size, rounding, tolerance, previous, columns);
+        if (previous?.key == (map, u, v, columns ?? size, size, rounding, tolerance) && previous.RegionUnchanged(water)) return previous;
+        return new(map, u, v, size, rounding, tolerance, previous, columns, water);
     }
 
     // SurfaceVersion can also advance because of an edit outside the visible patch.
-    private bool RegionUnchanged()
+    private bool RegionUnchanged(Func<Tile, Vector4?> water)
     {
         int first = key.Rounding == 0 ? 1 : 0;
         for (int i = first; i < heights.GetLength(0)-first; i++)
@@ -63,13 +65,13 @@ internal sealed class TerrainStudyMesh
             var tile = key.Map.GetTile(key.U + i, key.V + j);
             int k = i * key.Size + j;
             if (diagonals[k] != UsesWestEastDiagonal(key.Map, tile) || decks[k] != Deck(key.Map, tile)
-                || networks[k] != NetworkMask(key.Map, tile)) return false;
+                || networks[k] != NetworkMask(key.Map, tile) || shores[k] != water?.Invoke(tile)) return false;
         }
         return true;
     }
 
     internal TerrainStudyMesh(TerrainMap map, int startU, int startV, int size, float rounding,
-        float tolerance, TerrainStudyMesh previous = null, int? columns = null)
+        float tolerance, TerrainStudyMesh previous = null, int? columns = null, Func<Tile, Vector4?> water = null)
     {
         int width = columns ?? size;
         key = (map, startU, startV, width, size, rounding, tolerance);
@@ -77,6 +79,7 @@ internal sealed class TerrainStudyMesh
         heights = new int[width + 3, size + 3];
         diagonals = new bool[width * size];
         decks = new Vector4?[width * size];
+        shores = new Vector4?[width * size];
         for (int i = 0; i < width + 3; i++)
         for (int j = 0; j < size + 3; j++)
             heights[i, j] = ExtendedHeight(map, startU + i - 1, startV + j - 1);
@@ -90,8 +93,9 @@ internal sealed class TerrainStudyMesh
             diagonals[k] = UsesWestEastDiagonal(map, tile);
             decks[k] = Deck(map, tile);
             networks[k] = NetworkMask(map,tile);
+            shores[k] = water?.Invoke(tile);
             Patch patch;
-            if (previous != null && previous.decks[k] == decks[k] && previous.networks[k] == networks[k]
+            if (previous != null && previous.decks[k] == decks[k] && previous.networks[k] == networks[k] && previous.shores[k] == shores[k]
                 && previous.diagonals[k] == diagonals[k] && SameStencil(previous, i, j))
             {
                 var cached = previous.Tiles[k];
@@ -99,7 +103,7 @@ internal sealed class TerrainStudyMesh
             }
             else
             {
-                patch = Build(tile, i, j, diagonals[k], decks[k], networks[k]);
+                patch = Build(tile, i, j, diagonals[k], decks[k], networks[k], shores[k]);
                 RebuiltTiles++;
             }
             Tiles.Add(patch);
@@ -147,7 +151,7 @@ internal sealed class TerrainStudyMesh
         return v == y ? Row(y) : 2 * Row(y) - Row(2 * y - v);
     }
 
-    private Patch Build(Tile tile, int i, int j, bool we, Vector4? deck, int network)
+    private Patch Build(Tile tile, int i, int j, bool we, Vector4? deck, int network, Vector4? shore)
     {
         float w = heights[i+1,j+1], s = heights[i+2,j+1], e = heights[i+2,j+2], n = heights[i+1,j+2];
         if (deck is Vector4 d) { w = d.X; s = d.Y; e = d.Z; n = d.W; }
@@ -295,14 +299,14 @@ internal sealed class TerrainStudyMesh
             if (bc >= 0) { Refine(b, bc, a); Refine(bc, c, a); return; }
             if (ca >= 0) { Refine(c, ca, b); Refine(ca, a, b); return; }
             int area = Cross(a, b, c);
-            float worst = key.Tolerance;
+            float worst = 1;
             int insert = -1;
             for (int p = 0; area > 2 && p < Count; p++)
             {
                 int wa = Cross(b, c, p), wb = Cross(c, a, p), wc = area - wa - wb;
                 if (wa <= 0 || wb <= 0 || wc <= 0) continue;
                 float z = (wa * samples[a].Z + wb * samples[b].Z + wc * samples[c].Z) / area;
-                float error = Math.Abs(samples[p].Z - z);
+                float error = Excess(p, z, true);
                 if (error > worst) { worst = error; insert = p; }
             }
             if (insert >= 0) { Refine(a,b,insert); Refine(b,c,insert); Refine(c,a,insert); }
@@ -323,18 +327,31 @@ internal sealed class TerrainStudyMesh
             if (b < a) (a,b) = (b,a);
             int dx = b/Side - a/Side, dy = b%Side - a%Side;
             int span = Math.Max(dx, Math.Abs(dy));
-            float worst = key.Tolerance;
+            // A tile side is shared with a neighbour that may hold no water, so only the height decides there.
+            bool inner = !(dx == 0 && a/Side % Steps == 0) && !(dy == 0 && a%Side % Steps == 0);
+            float worst = 1;
             int split = -1;
             for (int n = 1; n < span; n++)
             {
                 if (dx*n % span != 0 || dy*n % span != 0) continue;
                 int p = a + Side*(dx*n/span) + dy*n/span;
                 float z = samples[a].Z + (samples[b].Z - samples[a].Z) * n / span;
-                float error = Math.Abs(samples[p].Z - z);
+                float error = Excess(p, z, inner);
                 if (error > worst) { worst = error; split = p; }
             }
             if (split >= 0 && dx % 2 == 0 && dy % 2 == 0) return (a + b) / 2;
             return split;
+        }
+        // Height error in tolerances. The shoreline is a contour of the bed, and on a gentle bank a small
+        // height error moves it far sideways: near the water line the bed follows the lattice closely.
+        float Excess(int p, float z, bool water)
+        {
+            float error = Math.Abs(samples[p].Z - z) / key.Tolerance;
+            if (!water || shore is not Vector4 l) return error;
+            float u = p / Side / (float)Steps, v = p % Side / (float)Steps;
+            float south = l.X + u*(l.Y-l.X), north = l.W + u*(l.Z-l.W), level = south + v*(north-south);
+            bool near = Math.Abs(samples[p].Z - level) < 4 * key.Tolerance || (samples[p].Z < level) != (z < level);
+            return near ? 20 * error : error;
         }
         static int Cross(int a, int b, int c) =>
             (b/Side - a/Side)*(c%Side - a%Side) - (b%Side - a%Side)*(c/Side - a/Side);
