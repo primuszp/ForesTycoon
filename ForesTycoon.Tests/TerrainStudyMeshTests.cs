@@ -18,7 +18,7 @@ public class TerrainStudyMeshTests
             var tile = fine.Tiles[k];
             var cell = map.Tiles[k];
             Assert.Equal(cell.Id, tile.TileId);
-            Assert.InRange(tile.Faces.Length, 2, 128);
+            Assert.InRange(tile.Faces.Length, 2, 512);
             Assert.All(tile.Points, p => Assert.InRange(p.Z, (float)cell.Shape.Min * map.Settings.HeightScale,
                 (float)cell.Shape.Max * map.Settings.HeightScale));
             foreach (var n in new[] { cell.W, cell.S, cell.N, cell.E })
@@ -327,5 +327,23 @@ public class TerrainStudyMeshTests
         Assert.Empty(denied);
         Assert.Empty(map.EditElevationAtNode(id, 1, 0, 1));
         Assert.Equal(1, map.Nodes[id].W);
+    }
+
+    [Fact]
+    public void WaterRefinesTheShoreInsideTilesButKeepsTheirSharedEdges()
+    {
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(12, 23), (u, v) => u >= 4 && u <= 7 && v >= 4 && v <= 7 ? 2 : 3);
+        var level = new Vector4(2.25f * map.Settings.HeightScale);
+        float tolerance = map.Settings.TileWidth * .022f;
+        var dry = new TerrainStudyMesh(map, 0, 0, 11, 1, tolerance);
+        var wet = new TerrainStudyMesh(map, 0, 0, 11, 1, tolerance, water: _ => level);
+        int Shore(TerrainStudyMesh mesh) => mesh.Tiles.Sum(p =>
+            new ShoreWaterMesh(p, map.Tiles[p.TileId], level).Points.Count(s => s.Depth == 0));
+
+        Assert.True(Shore(wet) > 1.5 * Shore(dry));
+        for (int k = 0; k < dry.Tiles.Count; k++)
+            for (int side = 0; side < 4; side++)
+                Assert.Equal(dry.Tiles[k].Edges[side].Select(i => dry.Tiles[k].Points[i]),
+                    wet.Tiles[k].Edges[side].Select(i => wet.Tiles[k].Points[i]));
     }
 }
