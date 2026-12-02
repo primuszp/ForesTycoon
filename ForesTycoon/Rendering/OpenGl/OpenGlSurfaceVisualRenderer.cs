@@ -431,6 +431,18 @@ void main() {
         float luma=dot(base,vec3(0.2126,0.7152,0.0722));
         base=mix(base,vec3(1.45,1.12,0.55)*luma,green*dry*0.8);
     }
+    // Bedrock breaks through the sward in patches where a bank is steepest (n.z ~0.86 mid-slope, ~0.76 at plateau corners),
+    // banded along the contour; grass keeps the foot and the brow of the slope.
+    if(rounded) {
+        float steep = smoothstep(0.93, 0.83, n.z);
+        // Separate outcrops with a crisp rim, not a continuous band that would read as a path along every bank.
+        float outcrop = smoothstep(0.62, 0.66, surfaceNoise2(world.xy*0.55) + 0.2*steep) * smoothstep(0.35, 0.7, steep);
+        // Layered rock: bands along the contour, dark joints between blocks, a fine weathered grain.
+        float strata = 0.72 + 0.28*smoothstep(-0.2, 0.6, sin(world.z*5.0 + surfaceNoise2(world.xy*0.9)*3.0));
+        float joints = 1.0 - 0.45*smoothstep(0.80, 0.90, surfaceNoise2(world.xy*2.2 + world.z));
+        float grain = 0.85 + 0.3*surfaceNoise2(vec2(world.x+world.y, world.z)*6.0);
+        base = mix(base, vec3(0.085,0.078,0.066)*strata*joints*grain, outcrop);
+    }
     if(kind != 2 && kind != 7) base *= 1 - wetness * (kind == 6 ? 0.08 : (kind == 12 ? 0.42 : kind == 11 ? 0.32 : 0.24));
     bool roadMaterial = kind == 3 || kind == 11 || kind == 12;
     float puddle = roadMaterial ? wetness * smoothstep(0.54,0.76,surfaceNoise2(world.xy*0.65)) * smoothstep(0.75,0.98,n.z) : 0;
