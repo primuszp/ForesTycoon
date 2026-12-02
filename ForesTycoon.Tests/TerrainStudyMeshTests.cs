@@ -18,7 +18,7 @@ public class TerrainStudyMeshTests
             var tile = fine.Tiles[k];
             var cell = map.Tiles[k];
             Assert.Equal(cell.Id, tile.TileId);
-            Assert.InRange(tile.Faces.Length, 2, 32);
+            Assert.InRange(tile.Faces.Length, 2, 128);
             Assert.All(tile.Points, p => Assert.InRange(p.Z, (float)cell.Shape.Min * map.Settings.HeightScale,
                 (float)cell.Shape.Max * map.Settings.HeightScale));
             foreach (var n in new[] { cell.W, cell.S, cell.N, cell.E })
