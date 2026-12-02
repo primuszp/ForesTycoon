@@ -174,6 +174,7 @@ partial class Terrain
             if (curved || (!road && material == TileSurfaceMaterial.Grass))
             {
                 var w = CornerColor(tile.W); var s = CornerColor(tile.S); var e = CornerColor(tile.E); var n = CornerColor(tile.N);
+                if (curved) { w = Contour(w, tile.W); s = Contour(s, tile.S); e = Contour(e, tile.E); n = Contour(n, tile.N); }
                 // Exposed soil belongs to the verge facing the road. Paint it on the
                 // rounded bank itself so material changes cannot alter the hill's silhouette.
                 Vector4 bank = default;
@@ -235,6 +236,27 @@ partial class Terrain
         target.Grid.SetData(grid.ToArray(), retainCpuCopy:false);
         target.Sides.SetData(sides.ToArray(), retainCpuCopy:false);
         float RoadAt(int u,int v) => checkTile(u,v) && roads.Has(getTileByCoords(u,v).Id) ? 1f : 0f;
+    }
+
+    // Hollows gather water and read darker and lusher; crests dry out and catch the light. It gives the
+    // rounded relief a painted form at any sun angle, from the four-neighbour Laplacian of the node levels.
+    private Color Contour(Color colour, Node node)
+    {
+        int sum = 0, count = 0;
+        Visit(-1, 0); Visit(1, 0); Visit(0, -1); Visit(0, 1);
+        if (count == 0) return colour;
+        // One level of step already reads as a full crest or foot.
+        float t = Math.Clamp((node.W * count - sum) / (float)count * 4, -1, 1);
+        float light = 1 + .08f * t;
+        return Color.FromArgb(255, Byte(colour.R * light * (1 + .05f * t)), Byte(colour.G * light * (1 - .03f * t)),
+            Byte(colour.B * light * (1 - .05f * t)));
+
+        void Visit(int du, int dv)
+        {
+            int u = node.U + du, v = node.V + dv;
+            if (u < 0 || v < 0 || u >= settings.NodeColumns || v >= settings.NodeRows) return;
+            sum += map.GetNode(u, v).W; count++;
+        }
     }
 
     internal void DrawRelief(RenderContext context, bool curved, bool grid)

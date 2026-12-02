@@ -73,6 +73,7 @@ namespace ForesTycoon
             DrawManagementWindow();
             DrawTreatmentPlan();
             DrawParcelStemWindow();
+            DrawCompartmentRegister();
             DrawGraphicsWindow();
             if (showTerrainStudy)
             {

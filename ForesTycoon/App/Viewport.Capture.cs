@@ -19,7 +19,7 @@ namespace ForesTycoon
         private bool seasonalCaptureStarted;
         private int seasonalCaptureSample;
         private ulong seasonalCaptureFrames;
-        private int captureParcelTile = -1;
+        private int captureParcelTile = -1, captureU, captureV;
 
         private void RunCaptureScript()
         {
@@ -107,7 +107,7 @@ namespace ForesTycoon
                                 int Corner(int du, int dv) => world.Map.GetTile(u + du, v + dv).Id;
                                 world.QueueCompartment([Corner(-2, -2), Corner(2, -2), Corner(2, 2), Corner(-2, 2)]);
                                 world.ExecutePendingCommands();
-                                captureParcelTile = densest;
+                                captureParcelTile = densest; captureU = u; captureV = v;
                             }
                     break;
                 }
@@ -127,7 +127,46 @@ namespace ForesTycoon
                 case 570: Save("17-stem-marks"); break;
                 case 571: if (world.TryGetTileCenter(captureParcelTile, out var far)) FocusOn(far, 14); break;
                 case 600: Save("18-stem-marks-far"); break;
-                case 601: Close(); break;
+                case 601:
+                {
+                    // Two named compartments, the first selected: name plates on the terrain and the order plate under it.
+                    management.Selection.ClearPreview();
+                    int Corner(int du, int dv) => world.Map.GetTile(System.Math.Clamp(captureU + du, 0, world.Map.Settings.TileColumns - 1),
+                        System.Math.Clamp(captureV + dv, 0, world.Map.Settings.TileRows - 1)).Id;
+                    world.QueueCompartment([Corner(3, -2), Corner(7, -2), Corner(7, 2), Corner(3, 2)]);
+                    world.ExecutePendingCommands();
+                    if (world.Logistics.CompartmentAt(captureParcelTile) is { } first) world.QueueCompartmentRename(first, "Tölgyes-dűlő");
+                    world.ExecutePendingCommands();
+                    ChooseVerb(Verb.Tend); SelectTool(TerrainEditTool.Compartment);
+                    management.SelectTile(captureParcelTile);
+                    if (world.TryGetTileCenter(captureParcelTile, out var middle)) FocusOn(middle, 30);
+                    break;
+                }
+                case 640: Save("19-compartment-orders"); break;
+                case 641: showCompartmentRegister = true; break;
+                case 660: Save("20-compartment-register"); break;
+                case 661:
+                    showCompartmentRegister = false; SelectTool(TerrainEditTool.Inspect);
+                    world.Graphics.CurvedEstate = true; ResetCamera();
+                    break;
+                case 700: Save("21-curved-estate"); break;
+                case 701:
+                {
+                    // The steepest node neighbourhood: where the rounded relief has the most to show.
+                    var map = world.Map; Node best = null; int relief = -1;
+                    for (int u = 1; u < map.Settings.NodeColumns - 1; u++)
+                        for (int v = 1; v < map.Settings.NodeRows - 1; v++) {
+                            int w = map.GetNode(u, v).W, d = 0;
+                            d = System.Math.Max(d, System.Math.Abs(w - map.GetNode(u + 1, v).W));
+                            d = System.Math.Max(d, System.Math.Abs(w - map.GetNode(u, v + 1).W));
+                            d += System.Math.Abs(w - map.GetNode(u - 1, v).W) + System.Math.Abs(w - map.GetNode(u, v - 1).W);
+                            if (d > relief) { relief = d; best = map.GetNode(u, v); }
+                        }
+                    if (best != null) FocusOn(new Vector3(best.xPos, best.yPos, best.zPos), 40f);
+                    break;
+                }
+                case 740: Save("22-curved-closeup"); break;
+                case 741: Close(); break;
             }
         }
 

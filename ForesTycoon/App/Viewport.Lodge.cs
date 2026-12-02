@@ -66,10 +66,9 @@ namespace ForesTycoon
 
         private void EndPanel()
         {
-            if (interaction?.ActiveTool == TerrainEditTool.TimberHaul) {
-                var p = ImGui.GetWindowPos(); var size = ImGui.GetWindowSize();
-                haulLabelObstacles.Add(new(p.X - 4, p.Y - 4, size.X + 8, size.Y + 8));
-            }
+            // Every terrain label and plate keeps clear of the HUD panels.
+            var p = ImGui.GetWindowPos(); var size = ImGui.GetWindowSize();
+            haulLabelObstacles.Add(new(p.X - 4, p.Y - 4, size.X + 8, size.Y + 8));
             ImGui.End();
             ImGui.PopStyleVar(2);
         }

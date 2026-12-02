@@ -6,11 +6,21 @@ using System.Text.Json;
 namespace ForesTycoon;
 
 internal sealed record ForestCompartment(int Number, int[] Corners, int[] Tiles, ForestBoundary.Span[] Outline);
-internal enum CompartmentWork { Plant, Tend, Thin, Harvest, BuildFence, RepairFence, SetFenceMaintenance, PlanRotation, PlanContinuousCover, ApplyTreatment, PlanConversion, SavePlan, SaveTemplate, IssueStep, Reshape }
+internal enum CompartmentWork { Plant, Tend, Thin, Harvest, BuildFence, RepairFence, SetFenceMaintenance, PlanRotation, PlanContinuousCover, ApplyTreatment, PlanConversion, SavePlan, SaveTemplate, IssueStep, Reshape, Rename }
 
 internal sealed partial class ForestryLogistics
 {
     internal readonly List<ForestCompartment> Compartments = new();
+    internal const int NameLength = 32;
+    internal readonly Dictionary<int, string> CompartmentNames = new();
+    internal string CompartmentName(int number) => CompartmentNames.TryGetValue(number, out var name) ? name : $"{number}. részlet";
+    internal void RenameCompartment(int number, string name)
+    {
+        name = name?.Trim();
+        if (string.IsNullOrEmpty(name)) CompartmentNames.Remove(number);
+        else CompartmentNames[number] = name.Length > NameLength ? name[..NameLength] : name;
+        Status = $"#{number} · {CompartmentName(number)}";
+    }
     internal readonly Dictionary<int, StandTreatment> Treatments = new();
     internal readonly Dictionary<int, double> LastSelection = new();
     internal double NextSelection(ForestCompartment parcel) =>
@@ -141,6 +151,8 @@ partial class SimulationWorld
     internal void QueueCompartment(int[] corners) => Enqueue(new DefineCompartmentCommand(corners));
     internal void QueueBoundaryChange(ForestCompartment parcel, int[] corners) =>
         Enqueue(new CompartmentOrderCommand(parcel.Corners[0], CompartmentWork.Reshape, parcel.Number, JsonSerializer.Serialize(corners)));
+    internal void QueueCompartmentRename(ForestCompartment parcel, string name) =>
+        Enqueue(new CompartmentOrderCommand(parcel.Tiles[0], CompartmentWork.Rename, parcel.Number, JsonSerializer.Serialize(name ?? "")));
     internal void QueueCompartmentOrder(int tile, CompartmentWork work, int option = 0) => Enqueue(new CompartmentOrderCommand(tile, work, option));
     internal void QueuePreviewedThinning(CompartmentThinningPreview preview) =>
         Enqueue(new CompartmentOrderCommand(preview.Parcel.Corners[0], CompartmentWork.Thin, preview.Percent,

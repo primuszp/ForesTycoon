@@ -74,6 +74,10 @@ partial class SimulationWorld
                 if (parcel.Number == record.C) Logistics.DefineCompartment(JsonSerializer.Deserialize<int[]>(record.RuleJson), parcel);
                 yield break;
             }
+            if (work == CompartmentWork.Rename) {
+                if (parcel.Number == record.C) Logistics.RenameCompartment(parcel.Number, JsonSerializer.Deserialize<string>(record.RuleJson));
+                yield break;
+            }
             if (work == CompartmentWork.SavePlan) {
                 Logistics.SavePlan(parcel.Number, record.C, JsonSerializer.Deserialize<TreatmentStep[]>(record.RuleJson));
                 yield break;
