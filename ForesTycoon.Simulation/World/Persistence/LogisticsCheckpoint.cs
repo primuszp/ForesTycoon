@@ -22,7 +22,8 @@ namespace ForesTycoon
             MaintainedFences.Count == 0 ? null : MaintainedFences.ToArray(),
             Treatments.Count == 0 ? null : new Dictionary<int, StandTreatment>(Treatments),
             LastSelection.Count == 0 ? null : new Dictionary<int, double>(LastSelection),
-            Plans.Count == 0 ? null : new(Plans), PlanTemplates.Count == 0 ? null : new(PlanTemplates));
+            Plans.Count == 0 ? null : new(Plans), PlanTemplates.Count == 0 ? null : new(PlanTemplates),
+            CompartmentNames.Count == 0 ? null : new(CompartmentNames));
 
         internal void Restore(LogisticsCheckpoint s) => SimulationWork.Complete(RestoreWork(s));
 
@@ -177,7 +178,7 @@ namespace ForesTycoon
             CheckpointGuard.NonNegative(s.FenceWearClock, "fence wear clock");
             FenceWearClock = s.FenceWearClock;
             FenceRevision++;
-            Compartments.Clear(); compartmentAt.Clear(); outlines.Clear();
+            Compartments.Clear(); compartmentAt.Clear(); outlines.Clear(); CompartmentNames.Clear();
             foreach (var corners in s.Compartments ?? Array.Empty<int[]>()) {
                 yield return 1;
                 CheckpointGuard.Require(DefineCompartment(corners), "forest compartment boundary");
@@ -186,6 +187,10 @@ namespace ForesTycoon
                 double serviced = s.FenceServicedAt?.GetValueOrDefault(number) ?? 0;
                 CheckpointGuard.Require(number > 0 && number <= Compartments.Count && serviced >= 0 && serviced <= FenceWearClock &&
                     fenceServicedAt.TryAdd(number, serviced), "compartment fence");
+            }
+            if (s.CompartmentNames != null) foreach (var (number, name) in s.CompartmentNames) {
+                CheckpointGuard.Require(number >= 1 && number <= Compartments.Count && !string.IsNullOrWhiteSpace(name) && name.Length <= NameLength, "compartment name");
+                CompartmentNames.Add(number, name);
             }
             LastSelection.Clear();
             if (s.LastSelection != null) foreach (var (number, year) in s.LastSelection) {

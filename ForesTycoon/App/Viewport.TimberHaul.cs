@@ -278,10 +278,20 @@ sealed partial class Viewport
 
     /// <summary>The one terrain label style: dark plate, coloured ink, a leader line to the anchor, kept clear of the HUD.</summary>
     private bool PlaceScreenLabel(Vec2 at, string text, Color colour, out RectangleF bounds) {
+        uint ink = ImGui.GetColorU32(HaulInk(colour));
+        if (!PlaceScreenBox(at, ImGui.CalcTextSize(text) + new Vec2(12,6), ink, out bounds)) return false;
+        var dl = ImGui.GetBackgroundDrawList();
+        var pos = new Vec2(bounds.X, bounds.Y);
+        dl.AddRectFilled(pos,pos+new Vec2(bounds.Width,bounds.Height),0xea202820,4);
+        dl.AddText(pos+new Vec2(6,3),ink,text);
+        return true;
+    }
+
+    /// <summary>Finds room for a box above an anchor, clear of the HUD and other labels, and draws its leader line.</summary>
+    private bool PlaceScreenBox(Vec2 at, Vec2 size, uint ink, out RectangleF bounds) {
         bounds = default;
         if (at.X < 0 || at.Y < 0 || at.X > Width || at.Y > Height) return false;
         var dl = ImGui.GetBackgroundDrawList();
-        var size = ImGui.CalcTextSize(text) + new Vec2(12,6);
         var wanted = at - new Vec2(size.X*.5f,size.Y+12);
         var rect = new RectangleF(wanted.X,wanted.Y,size.X,size.Y);
         Vec2 pos = default;
@@ -294,12 +304,9 @@ sealed partial class Viewport
         }
         if (!float.IsFinite(best)) return false;
         bounds = new RectangleF(pos.X,pos.Y,size.X,size.Y);
-        uint ink = ImGui.GetColorU32(HaulInk(colour));
         var attach = Vec2.Clamp(at,pos,pos+size);
         dl.AddLine(at,attach,ink,1.5f);
         dl.AddCircleFilled(at,2.5f,ink);
-        dl.AddRectFilled(pos,pos+size,0xea202820,4);
-        dl.AddText(pos+new Vec2(6,3),ink,text);
         haulLabelObstacles.Add(RectangleF.Inflate(bounds,3,3));
         return true;
 

@@ -32,6 +32,29 @@ internal sealed class CompartmentPanel
     };
     internal static Color Colour(int number) => colours[(number - 1) % colours.Length];
 
+    internal readonly record struct Stats(double Hectares, int Trees, double Volume, double Age, ForestSpecies Main);
+
+    /// <summary>Stand totals of one compartment from the presented trees: the figures a forest register keeps per parcel.</summary>
+    internal static Stats Measure(GameWorld world, ForestCompartment parcel)
+    {
+        double year = world.Forest.ForestYear, volume = 0, age = 0;
+        int trees = 0;
+        var counts = new int[256];
+        foreach (int tile in parcel.Tiles) {
+            if (!world.Forest.TryGetPresentedPatch(tile, out var patch)) continue;
+            for (int i = 0; i < patch.Count; i++) {
+                var tree = patch.Trees[i];
+                trees++; age += tree.Age(year);
+                volume += ForesTycoon.Ecology.ForestTree.Volume(tree.At(year));
+                counts[(byte)tree.Species]++;
+            }
+        }
+        int main = 0;
+        for (int i = 1; i < counts.Length; i++) if (counts[i] > counts[main]) main = i;
+        return new(parcel.Tiles.Length * world.TileArea / 10000, trees, volume, trees == 0 ? 0 : age / trees,
+            trees == 0 ? ForestSpecies.None : (ForestSpecies)main);
+    }
+
     internal void MapOverlay(GameWorld world, Vec2 origin, float cell, int rows, int hovered, bool tracing)
     {
         var draw = ImGui.GetWindowDrawList();
@@ -111,7 +134,7 @@ internal sealed class CompartmentPanel
         }
         int total = 0;
         foreach (int n in phases) total += n;
-        ImGui.TextWrapped($"#{parcel.Number} · {hectares:F2} ha · {total} élő egyed · {total / hectares:F0} db/ha");
+        ImGui.TextWrapped($"{world.Logistics.CompartmentName(parcel.Number)} · {hectares:F2} ha · {total} élő egyed · {total / hectares:F0} db/ha");
         ImGui.TextWrapped($"Csemete {phases[0]} · suháng {phases[1]} · fiatal {phases[2]} · érett {phases[3]} · idős {phases[4]} · hanyatló {phases[5]}");
         ImGui.TextWrapped($"Vadkár · {browsedTrees} érintett élő fa · összesen {browsedMetres:F2} m lerágott vezérhajtás");
         foreach (var site in world.Logistics.Sites)

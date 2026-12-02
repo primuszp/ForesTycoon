@@ -408,6 +408,9 @@ void main() {
         }
     }
     base *= detail;
+    // Rounded banks: the sward thins and dries on the steeper faces, so a slope reads as a bank, not a shadow band.
+    bool rounded = kind == 1 && curved_ground != 0;
+    if(rounded) base = mix(base, base*vec3(1.16,1.0,0.74), smoothstep(0.95,0.72,n.z)*(0.35+0.3*materialPatch));
     // The season colours green ground: fresh in spring, straw in autumn, faded in winter (snow covers it later).
     if(kind == 1 || kind == 8) {
         float green = clamp((base.g - max(base.r, base.b)) * 9.0, 0.0, 1.0);
@@ -456,11 +459,14 @@ void main() {
     if(lit != 0) {
         float direct = max(dot(n,sun),0);
         vec3 ambient = mix(vec3(0.62,0.70,0.79),vec3(0.76,0.81,0.88),climate.x);
+        // Wrapped sun and a sky that sees less of a steep face: soft, modelled light on the rounded relief.
+        if(rounded) { direct = max((dot(n,sun)+0.3)/1.3,0); ambient *= 0.84+0.16*n.z; }
         vec3 sunlight = mix(vec3(0.62,0.55,0.43),vec3(0.13,0.14,0.15),climate.x);
         // Beer-Lambert transmittance of a moving, layered coverage field.
         if (direct > 0) {
             float transmission = weatherCloudTransmission(world, sun, climate.x, storm);
-            direct *= shadow(n) * transmission;
+            // A hill's own shadow stays readable on the rounded relief without turning its far side black.
+            direct *= (rounded ? mix(1.0, shadow(n), 0.7) : shadow(n)) * transmission;
         }
         base *= ambient * sky_tint * weatherStormAmbient(storm) + sunlight * sun_tint * direct;
         base += vec3(0.65,0.75,1) * flash * (0.35+max(n.z,0)*0.65);

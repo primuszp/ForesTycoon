@@ -69,6 +69,23 @@ public sealed class CompartmentAndFreightTests
     }
 
     [Fact]
+    public void CompartmentNamesAreTrimmedResetAndSurviveSave()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        world.QueueCompartment([34,98,100,68,70,38]); world.ExecutePendingCommands();
+        var parcel = Assert.Single(world.Logistics.Compartments);
+        Assert.Equal("1. részlet", world.Logistics.CompartmentName(1));
+        world.QueueCompartmentRename(parcel, "  Tölgyes-dűlő a patak mentén, a régi vadászház alatt  "); world.ExecutePendingCommands();
+        Assert.Equal(ForestryLogistics.NameLength, world.Logistics.CompartmentName(1).Length);
+        world.QueueCompartmentRename(parcel, "Tölgyes-dűlő"); world.ExecutePendingCommands();
+        using var stream = new MemoryStream(); world.Save(stream); stream.Position = 0;
+        using var restored = FoundationPersistenceTests.FlatWorld(); restored.Load(stream); restored.ExecutePendingCommands();
+        Assert.Equal("Tölgyes-dűlő", restored.Logistics.CompartmentName(1));
+        restored.QueueCompartmentRename(restored.Logistics.Compartments[0], " "); restored.ExecutePendingCommands();
+        Assert.Equal("1. részlet", restored.Logistics.CompartmentName(1));
+    }
+
+    [Fact]
     public void PreviewSkipsOccupiedTilesAndRejectsChangedMarksWithoutPartialWork()
     {
         using var world = FoundationPersistenceTests.FlatWorld();
