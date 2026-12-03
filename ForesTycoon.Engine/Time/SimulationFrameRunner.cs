@@ -53,7 +53,7 @@ namespace ForesTycoon.Engine
 
         // Both interactive hosts use the same bounded overload policy. No logical tick is skipped.
         internal static SimulationFrameRunner Interactive() => new(maximumTicksPerFrame: 2048,
-            maximumWorkMilliseconds: 4, catchUpWorkMilliseconds: 12);
+            maximumWorkMilliseconds: 4, catchUpWorkMilliseconds: 7);   // 7 ms + render + forest fit one 60 Hz frame
         internal double FrameWorkMilliseconds => frameWorkMilliseconds;
         private void BeginFrame()
         {

@@ -204,7 +204,8 @@ namespace ForesTycoon
         {
             try
             {
-                RenderBackendSelection.Window.SetSwapInterval(this, 0);   // vsync ki (OpenTK 3 VSync=false megfelelője)
+                // Vsync paces frames evenly to the display; profiles and smoke runs measure the unthrottled frame.
+                RenderBackendSelection.Window.SetSwapInterval(this, frameProfilePath == null && smokeTestFrameLimit == null ? 1 : 0);
                 graphicsAdapter = RenderDevice.Backend.RendererName;
                 postProcess = new DioramaPostProcess(multisampleScene: true);
                 GameSpeed = 1;   // start at the slow 1×

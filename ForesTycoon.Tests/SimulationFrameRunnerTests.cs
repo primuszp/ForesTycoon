@@ -10,7 +10,7 @@ public class SimulationFrameRunnerTests
         Assert.Equal(4, runner.FrameWorkMilliseconds);
         runner.Clock.RequestTime(1);
         runner.AdvanceWork(0, () => 0, _ => true);
-        Assert.Equal(12, runner.FrameWorkMilliseconds);
+        Assert.Equal(7, runner.FrameWorkMilliseconds);
         while (runner.Clock.PendingSimulationSeconds >= runner.Clock.StepSeconds)
             runner.AdvanceWork(0, () => 0, _ => true);
         runner.AdvanceWork(0, () => 0, _ => true);

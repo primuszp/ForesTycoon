@@ -593,7 +593,8 @@ namespace ForesTycoon
             }
             if (obsolete) { CancelForestBuild(); return null; }
             long started = System.Diagnostics.Stopwatch.GetTimestamp();
-            double budget = build.Priority ? 8 : build.Preload ? 2 : build.Lod == ForestLod.Near ? 8 : 4;
+            // Render (~5 ms) + simulation (4 ms) + this must fit one 16.7 ms vsync interval.
+            double budget = build.Priority ? 6 : build.Preload ? 2 : 4;
             try
             {
                 do

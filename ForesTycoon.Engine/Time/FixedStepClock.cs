@@ -84,8 +84,16 @@ namespace ForesTycoon.Engine
         {
             ArgumentNullException.ThrowIfNull(continueTick);
             ValidateFrameInput(elapsedSeconds);
-            if (!IsPaused) accumulatorSeconds += elapsedSeconds * Speed;
             LastDroppedSimulationSeconds = 0;
+            if (!IsPaused) {
+                // Keep at most a quarter second of debt: beyond that a slow machine would replay it for minutes after
+                // the player slows down. Requested ticks and a tick in progress are never dropped.
+                double requested = accumulatorSeconds + elapsedSeconds * Speed;
+                double cap = Math.Max(Math.Max(StepSeconds * 2, .25 * Speed), (requestedTicks + 1) * StepSeconds);
+                accumulatorSeconds = Math.Min(requested, Math.Max(cap, accumulatorSeconds));
+                LastDroppedSimulationSeconds = requested - accumulatorSeconds;
+                DroppedSimulationSeconds = Math.Min(double.MaxValue, DroppedSimulationSeconds + LastDroppedSimulationSeconds);
+            }
             return RunTicks(continueTick, canContinue);
         }
 
