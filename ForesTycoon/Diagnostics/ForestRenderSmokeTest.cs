@@ -643,12 +643,31 @@ namespace ForesTycoon
                 "Static cache omitted its visible working-set excess.");
             var offscreen = new RenderContext(0, 0, 0, 0, 0, 0, false, false, 1,
                 -60, -45, 100000, 100000, 100032, 100032, 12);
+            var offscreen2 = new RenderContext(0, 0, 0, 0, 0, 0, false, false, 1,
+                -60, -45, 200000, 200000, 200032, 200032, 12);
+            // The previous view is kept for the alternating shadow pass: two later views release it.
             terrain.UpdateVisibleTiles(offscreen); terrain.DrawTerrainBase();
+            terrain.UpdateVisibleTiles(offscreen2); terrain.DrawTerrainBase();
             Require(terrain.StaticResidentChunks == 0 && terrain.StaticGpuPayloadBytes == 0 && terrain.StaticCacheEvictions > 0,
                 "Static cache retained unused GPU resources under pressure.");
             terrain.UpdateVisibleTiles(visible); terrain.DrawTerrainBase(); terrain.DrawTerrainDecals();
             Require(terrain.StaticTerrainRebuilds == terrain.VisibleChunkCount && terrain.CachedGridHasAllTileBoundaries(),
                 "Evicted terrain/grid did not rebuild correctly on return.");
+            // Shadow (wide) and main (narrow) views alternate every frame: neither may evict the other's chunks.
+            using (var large = new Terrain(TerrainSettings.Default.WithNodeSize(129, 42))) {
+                large.StreamGeometry = true;
+                large.StaticCacheBudgetBytes = 1;
+                var narrow = new RenderContext(0, 0, 0, 0, 0, 0, false, false, 1, -60, -45, 0, 0, 1, 1, 12);
+                large.UpdateVisibleTiles(visible); int wide = large.VisibleChunkCount;
+                large.UpdateVisibleTiles(narrow);
+                Require(large.VisibleChunkCount > 0 && large.VisibleChunkCount < wide, $"The narrow view must see part of the map ({large.VisibleChunkCount} of {wide}).");
+                long rebuilds = 0;
+                for (int frame = 0; frame < 4; frame++) {
+                    large.UpdateVisibleTiles(visible); large.DrawTerrainBase(); rebuilds += frame > 0 ? large.StaticTerrainRebuilds : 0;
+                    large.UpdateVisibleTiles(narrow); large.DrawTerrainBase(); rebuilds += frame > 0 ? large.StaticTerrainRebuilds : 0;
+                }
+                Require(rebuilds == 0, "Alternating shadow and main views rebuilt static terrain every frame.");
+            }
             Require(GL.GetError() == ErrorCode.NoError, "Static cache eviction produced an OpenGL error.");
             Console.WriteLine("Static cache: visible continuity, exact payload excess, offscreen eviction and rebuilt grid passed.");
         }
@@ -975,7 +994,7 @@ namespace ForesTycoon
                 GL.ReadPixels(0, 0, 256, 256, PixelFormat.Rgba, PixelType.UnsignedByte, rgba);
                 int red = 0;
                 for (int k = 0; k < rgba.Length; k += 4)
-                    if (rgba[k] > 170 && rgba[k + 1] < 110 && rgba[k + 2] < 110) red++;
+                    if (rgba[k] > 60 && rgba[k + 1] < rgba[k] * .7 && rgba[k + 2] < rgba[k] * .6) red++;   // clay hue at any pulse brightness
                 Require(red > 64, "Removal outline lost its signal colour.");
             }
 
