@@ -53,7 +53,6 @@ internal sealed class TreeAppearancePreview(SceneSession scene, TreePreviewUiSta
     private ref int panMode => ref state.PanMode;
     private const ImGuiButtonFlags ViewButtons = ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight | ImGuiButtonFlags.MouseButtonMiddle;
     // The branch level the hovered parameter shapes (0 trunk, 1 limbs, 2 side branches, 3 twigs); -1 = the whole tree.
-    private ref int hoveredShapeLevel => ref state.HoveredLevel;
     private ref int shownShapeLevel => ref state.ShownLevel;
     private bool Seasonal => previewSeeThrough && !previewBare;
 

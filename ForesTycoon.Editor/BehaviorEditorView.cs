@@ -58,7 +58,6 @@ namespace ForesTycoon.Editor
             Inspector(world, graph, true); ImGui.EndChild();
         }
         private readonly BehaviorViewUiState viewState;
-        private string message = "";
         private ref string selectedGraph => ref viewState.SelectedGraph;
         private ref string selectedNode => ref viewState.SelectedNode;
         private ref string targetId => ref viewState.TargetId;
@@ -332,8 +331,8 @@ namespace ForesTycoon.Editor
                 ImGui.TextWrapped("Az ID a célvilágra vonatkozik. Új elemhez külön kötés kell; a típusszintű gráf automatikusan érvényes az új elemekre is.");
             }
             if (!equation) {
-                if (ImGui.Button("Másolás a szabálytárba")) { if (StoreGraphTemplate != null) StoreGraphTemplate(graph); else message = "A sablonokat a közös Szabályműhely kezeli."; }
-                ImGui.SameLine(); if (graphs.CanDelete(graph) && ImGui.Button("Gráf törlése")) { graphs.Delete(graph); selectedGraph = null; return; }
+                if (StoreGraphTemplate != null) { if (ImGui.Button("Másolás a szabálytárba")) StoreGraphTemplate(graph); ImGui.SameLine(); }
+                if (graphs.CanDelete(graph) && ImGui.Button("Gráf törlése")) { graphs.Delete(graph); selectedGraph = null; return; }
             }
             ImGui.Separator();
             if (ImGui.BeginCombo("Új csomópont", "Művelet választása")) {
@@ -424,6 +423,5 @@ namespace ForesTycoon.Editor
         }
         private static void Sample(string label, string id, ref float value)
         { ImGui.TextWrapped(label); ImGui.SetNextItemWidth(-1); ImGui.InputFloat("##sample-" + id, ref value); }
-        private void Try(Action action) { try { action(); } catch (Exception e) { message = e.Message; } }
     }
 }

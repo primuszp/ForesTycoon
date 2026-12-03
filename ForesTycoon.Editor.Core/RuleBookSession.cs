@@ -41,7 +41,6 @@ internal sealed class RuleBookSession
     internal RuleEffectView? View(RuleEffect? value) => ruleEffects.View(value);
     private RuleEffect Resolve(RuleEffectView value) => ruleEffects.Model(value);
     internal RuleInfluenceView? View(RuleInfluence? value) => ruleInfluences.View(value);
-    private RuleInfluence Resolve(RuleInfluenceView value) => ruleInfluences.Model(value);
     internal InfluenceTermView? View(InfluenceTerm? value) => influenceTerms.View(value);
     private InfluenceTerm Resolve(InfluenceTermView value) => influenceTerms.Model(value);
     internal InfluenceConditionView? View(InfluenceCondition? value) => influenceConditions.View(value);

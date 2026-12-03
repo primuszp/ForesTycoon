@@ -20,13 +20,9 @@ internal sealed partial class RuleWorkspaceView
     private Dictionary<EditorPage, string> lastCommon => ui.LastCommon;
     private string message { set => context.Page.SetMessage(value); }
     private string projectPath => context.ProjectPath();
-    private string liveStatus => context.LiveStatus();
-    private bool projectInitialized => context.Initialized();
     private void ShowPage(EditorPage target) => context.Page.Navigate(target);
     private void ApplyProject(GameWorld world, bool publish) => context.Page.ApplyProject(world, publish);
     private bool Try(Action action) => context.Page.Try(action);
-    private static bool Expected(Exception error) => EditorErrors.Expected(error);
-    private RuleProject CollectProject() => context.Page.Capture();
     internal int ProcessCount => System.Linq.Enumerable.Count(ProcessGraphs());
 
     internal RuleWorkspaceView(RuleWorkspaceContext context)
