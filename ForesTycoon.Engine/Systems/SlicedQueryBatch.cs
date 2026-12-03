@@ -7,7 +7,7 @@ namespace ForesTycoon.Engine;
 /// <summary>Joins a fixed number of bounded pure-query jobs without a synchronous completion path.</summary>
 internal sealed class SlicedQueryBatch
 {
-    internal static int WorkerCount => Math.Min(8, Math.Max(1, System.Environment.ProcessorCount - 1));
+    internal static int WorkerCount => Math.Min(8, Math.Max(1, System.Environment.ProcessorCount - 2));   // one core stays free for the frame thread
     private readonly Task[] pending = new Task[8];
     internal bool Pending => Array.Exists(pending, task => task != null);
 

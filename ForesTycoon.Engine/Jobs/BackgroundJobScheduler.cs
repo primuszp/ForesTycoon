@@ -23,7 +23,7 @@ namespace ForesTycoon.Engine
         {
             int workers = maximumConcurrency > 0
                 ? maximumConcurrency
-                : Math.Max(1, Environment.ProcessorCount - 1);
+                : Math.Max(1, Environment.ProcessorCount - 2);   // one core stays free for the frame thread
             concurrency = new SemaphoreSlim(workers, workers);
         }
 
