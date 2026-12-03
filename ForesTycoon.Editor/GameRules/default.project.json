@@ -183,6 +183,42 @@
     "AudioDeerGain": 0.35,
     "PlantingCostPerHa": 1000,
     "TendingCostPerHa": 150,
+    "WindGustFactor": 2,
+    "WindthrowCriticalGust": 30,
+    "WindthrowSpread": 3,
+    "WindthrowHazardPerHour": 0.2,
+    "WindthrowWetSoilPenalty": 0.25,
+    "WindAnchorageSpruce": 0.8,
+    "WindAnchoragePine": 1.05,
+    "WindAnchorageBroadleaf": 1.15,
+    "FireIgnitionPerYear": 0.8,
+    "FireSpreadMetresPerMinute": 1.5,
+    "FireWindCoefficient": 0.12,
+    "FireSlopeCoefficient": 5.3,
+    "FireExtinctionMoisture": 0.35,
+    "FireGrowthPerHour": 0.6,
+    "FireBurnHours": 1,
+    "FireRainQuench": 0.12,
+    "FireMortality": 0.9,
+    "ScorchFadeYears": 4,
+    "FireTruckPrice": 45000,
+    "FireTruckSpeed": 1.2,
+    "FireTruckWater": 8,
+    "FireTruckSuppression": 4,
+    "FireTruckWaterPerHour": 6,
+    "FireTruckReach": 3,
+    "MothGrowthRate": 2,
+    "MothEnemyResponse": 5,
+    "MothEnemyPersistence": 0.7,
+    "MothDispersal": 0.08,
+    "MothWeatherVariance": 0.3,
+    "DefoliationThreshold": 0.4,
+    "DefoliationHealthLoss": 0.35,
+    "DefoliationStress": 1,
+    "BeetleGrowthRate": 1.4,
+    "BeetleEnemyResponse": 3,
+    "BeetleBreedingBoost": 3,
+    "BeetleKillRate": 0.35,
     "SeasonalForestry": 0,
     "VehicleTimeScale": 4,
     "AsphaltBuild": 650,
@@ -31794,6 +31830,798 @@
         "id": "default.world.tuning.TendingCostPerHa",
         "name": "TendingCostPerHa",
         "hook": "tuning.TendingCostPerHa",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.WindGustFactor",
+        "name": "WindGustFactor",
+        "hook": "tuning.WindGustFactor",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.WindthrowCriticalGust",
+        "name": "WindthrowCriticalGust",
+        "hook": "tuning.WindthrowCriticalGust",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.WindthrowSpread",
+        "name": "WindthrowSpread",
+        "hook": "tuning.WindthrowSpread",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.WindthrowHazardPerHour",
+        "name": "WindthrowHazardPerHour",
+        "hook": "tuning.WindthrowHazardPerHour",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.WindthrowWetSoilPenalty",
+        "name": "WindthrowWetSoilPenalty",
+        "hook": "tuning.WindthrowWetSoilPenalty",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.WindAnchorageSpruce",
+        "name": "WindAnchorageSpruce",
+        "hook": "tuning.WindAnchorageSpruce",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.WindAnchoragePine",
+        "name": "WindAnchoragePine",
+        "hook": "tuning.WindAnchoragePine",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.WindAnchorageBroadleaf",
+        "name": "WindAnchorageBroadleaf",
+        "hook": "tuning.WindAnchorageBroadleaf",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireIgnitionPerYear",
+        "name": "FireIgnitionPerYear",
+        "hook": "tuning.FireIgnitionPerYear",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireSpreadMetresPerMinute",
+        "name": "FireSpreadMetresPerMinute",
+        "hook": "tuning.FireSpreadMetresPerMinute",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireWindCoefficient",
+        "name": "FireWindCoefficient",
+        "hook": "tuning.FireWindCoefficient",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireSlopeCoefficient",
+        "name": "FireSlopeCoefficient",
+        "hook": "tuning.FireSlopeCoefficient",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireExtinctionMoisture",
+        "name": "FireExtinctionMoisture",
+        "hook": "tuning.FireExtinctionMoisture",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireGrowthPerHour",
+        "name": "FireGrowthPerHour",
+        "hook": "tuning.FireGrowthPerHour",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireBurnHours",
+        "name": "FireBurnHours",
+        "hook": "tuning.FireBurnHours",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireRainQuench",
+        "name": "FireRainQuench",
+        "hook": "tuning.FireRainQuench",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireMortality",
+        "name": "FireMortality",
+        "hook": "tuning.FireMortality",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ScorchFadeYears",
+        "name": "ScorchFadeYears",
+        "hook": "tuning.ScorchFadeYears",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireTruckPrice",
+        "name": "FireTruckPrice",
+        "hook": "tuning.FireTruckPrice",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireTruckSpeed",
+        "name": "FireTruckSpeed",
+        "hook": "tuning.FireTruckSpeed",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireTruckWater",
+        "name": "FireTruckWater",
+        "hook": "tuning.FireTruckWater",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireTruckSuppression",
+        "name": "FireTruckSuppression",
+        "hook": "tuning.FireTruckSuppression",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireTruckWaterPerHour",
+        "name": "FireTruckWaterPerHour",
+        "hook": "tuning.FireTruckWaterPerHour",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireTruckReach",
+        "name": "FireTruckReach",
+        "hook": "tuning.FireTruckReach",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.MothGrowthRate",
+        "name": "MothGrowthRate",
+        "hook": "tuning.MothGrowthRate",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.MothEnemyResponse",
+        "name": "MothEnemyResponse",
+        "hook": "tuning.MothEnemyResponse",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.MothEnemyPersistence",
+        "name": "MothEnemyPersistence",
+        "hook": "tuning.MothEnemyPersistence",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.MothDispersal",
+        "name": "MothDispersal",
+        "hook": "tuning.MothDispersal",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.MothWeatherVariance",
+        "name": "MothWeatherVariance",
+        "hook": "tuning.MothWeatherVariance",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.DefoliationThreshold",
+        "name": "DefoliationThreshold",
+        "hook": "tuning.DefoliationThreshold",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.DefoliationHealthLoss",
+        "name": "DefoliationHealthLoss",
+        "hook": "tuning.DefoliationHealthLoss",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.DefoliationStress",
+        "name": "DefoliationStress",
+        "hook": "tuning.DefoliationStress",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.BeetleGrowthRate",
+        "name": "BeetleGrowthRate",
+        "hook": "tuning.BeetleGrowthRate",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.BeetleEnemyResponse",
+        "name": "BeetleEnemyResponse",
+        "hook": "tuning.BeetleEnemyResponse",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.BeetleBreedingBoost",
+        "name": "BeetleBreedingBoost",
+        "hook": "tuning.BeetleBreedingBoost",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.BeetleKillRate",
+        "name": "BeetleKillRate",
+        "hook": "tuning.BeetleKillRate",
         "kind": "world",
         "objectId": null,
         "output": "native",

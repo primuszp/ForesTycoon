@@ -3918,6 +3918,454 @@
       "y": 160
     },
     {
+      "id": "disaster.windthrow",
+      "name": "Sz\u00E9ld\u00F6nt\u00E9s viharban",
+      "module": "Term\u00E9szeti bolygat\u00E1s",
+      "scope": "Erd\u0151cella",
+      "schedule": "Szimul\u00E1ci\u00F3s l\u00E9p\u00E9s",
+      "execution": "NativeCode",
+      "description": "ForestGALES-szer\u0171 kritikus sz\u00E9ll\u00F6k\u00E9s: a karcs\u00FA, sek\u00E9lyen gy\u00F6kerez\u0151 f\u00E1k nagyobb es\u00E9llyel d\u0151lnek ki, a nedves talaj n\u00F6veli a kock\u00E1zatot. A kid\u0151lt fa holtfak\u00E9nt a f\u00F6ld\u00F6n marad.",
+      "formula": "",
+      "notes": "",
+      "reads": [
+        "weather.forcing",
+        "forest.trees",
+        "calendar.time",
+        "rules.behaviors"
+      ],
+      "writes": [
+        "forest.trees",
+        "forest.deadwood"
+      ],
+      "sources": [
+        {
+          "file": "ForesTycoon.Simulation/World/Disasters/DisasterSystem.cs",
+          "symbol": "WindWork"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "Sz\u00E9ll\u00F6k\u00E9s-t\u00E9nyez\u0151 (l\u00F6k\u00E9s / \u00E1tlagsz\u00E9l)",
+          "value": 2,
+          "unit": "\u00D7",
+          "key": "WindGustFactor",
+          "min": 1,
+          "max": 3,
+          "default": 2
+        },
+        {
+          "name": "Kritikus sz\u00E9ll\u00F6k\u00E9s H/D=80-as, k\u00F6zepes gy\u00F6kerez\u00E9s\u0171 f\u00E1ra",
+          "value": 30,
+          "unit": "m/s",
+          "key": "WindthrowCriticalGust",
+          "min": 5,
+          "max": 80,
+          "default": 30
+        },
+        {
+          "name": "A kid\u0151l\u00E9si g\u00F6rbe sz\u00F3r\u00E1sa",
+          "value": 3,
+          "unit": "m/s",
+          "key": "WindthrowSpread",
+          "min": 0.5,
+          "max": 20,
+          "default": 3
+        },
+        {
+          "name": "Kid\u0151l\u00E9si haz\u00E1rd a kritikus sz\u00E9ln\u00E9l",
+          "value": 0.2,
+          "unit": "1/\u00F3ra",
+          "key": "WindthrowHazardPerHour",
+          "min": 0,
+          "max": 10,
+          "default": 0.2
+        },
+        {
+          "name": "\u00C1zott talaj gyeng\u00EDti a lehorgonyz\u00E1st",
+          "value": 0.25,
+          "unit": "ar\u00E1ny",
+          "key": "WindthrowWetSoilPenalty",
+          "min": 0,
+          "max": 0.9,
+          "default": 0.25
+        },
+        {
+          "name": "Gy\u00F6k\u00E9rzet: lucfeny\u0151 (sek\u00E9ly)",
+          "value": 0.8,
+          "unit": "\u00D7",
+          "key": "WindAnchorageSpruce",
+          "min": 0.2,
+          "max": 2,
+          "default": 0.8
+        },
+        {
+          "name": "Gy\u00F6k\u00E9rzet: feny\u0151k (kar\u00F3gy\u00F6k\u00E9r)",
+          "value": 1.05,
+          "unit": "\u00D7",
+          "key": "WindAnchoragePine",
+          "min": 0.2,
+          "max": 2,
+          "default": 1.05
+        },
+        {
+          "name": "Gy\u00F6k\u00E9rzet: lomblevel\u0171ek",
+          "value": 1.15,
+          "unit": "\u00D7",
+          "key": "WindAnchorageBroadleaf",
+          "min": 0.2,
+          "max": 2,
+          "default": 1.15
+        }
+      ],
+      "x": 25,
+      "y": 30
+    },
+    {
+      "id": "disaster.fire",
+      "name": "Erd\u0151t\u0171z terjed\u00E9se \u00E9s kialv\u00E1sa",
+      "module": "Term\u00E9szeti bolygat\u00E1s",
+      "scope": "Erd\u0151cella",
+      "schedule": "Szimul\u00E1ci\u00F3s l\u00E9p\u00E9s",
+      "execution": "NativeCode",
+      "description": "Rothermel-szer\u0171 terjed\u00E9si sebess\u00E9g sz\u00E9l-, lejt\u0151- \u00E9s f\u0171t\u0151anyag-nedvess\u00E9g-t\u00E9nyez\u0151vel. Az es\u0151 vagy a t\u0171zolt\u00F3aut\u00F3 oltja el.",
+      "formula": "",
+      "notes": "",
+      "reads": [
+        "weather.forcing",
+        "weather.rain",
+        "forest.trees",
+        "terrain.height",
+        "rules.behaviors"
+      ],
+      "writes": [
+        "forest.trees",
+        "forest.deadwood"
+      ],
+      "sources": [
+        {
+          "file": "ForesTycoon.Simulation/World/Disasters/DisasterSystem.cs",
+          "symbol": "FireWork"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "Gyullad\u00E1s \u00E9vente, teljesen sz\u00E1raz erd\u0151ben",
+          "value": 0.8,
+          "unit": "db/\u00E9v",
+          "key": "FireIgnitionPerYear",
+          "min": 0,
+          "max": 100,
+          "default": 0.8
+        },
+        {
+          "name": "Terjed\u00E9si sebess\u00E9g sz\u00E9lcsendben, s\u00EDk terepen",
+          "value": 1.5,
+          "unit": "m/perc",
+          "key": "FireSpreadMetresPerMinute",
+          "min": 0,
+          "max": 200,
+          "default": 1.5
+        },
+        {
+          "name": "Sz\u00E9lt\u00E9nyez\u0151 (exponenci\u00E1lis)",
+          "value": 0.12,
+          "unit": "1/(m/s)",
+          "key": "FireWindCoefficient",
+          "min": 0,
+          "max": 1,
+          "default": 0.12
+        },
+        {
+          "name": "Lejt\u0151t\u00E9nyez\u0151 (tan\u00B2 szorz\u00F3ja)",
+          "value": 5.3,
+          "unit": "\u00D7",
+          "key": "FireSlopeCoefficient",
+          "min": 0,
+          "max": 50,
+          "default": 5.3
+        },
+        {
+          "name": "Kiolt\u00E1si nedvess\u00E9g",
+          "value": 0.35,
+          "unit": "ar\u00E1ny",
+          "key": "FireExtinctionMoisture",
+          "min": 0.05,
+          "max": 1,
+          "default": 0.35
+        },
+        {
+          "name": "A t\u0171z feler\u0151s\u00F6d\u00E9se",
+          "value": 0.6,
+          "unit": "1/\u00F3ra",
+          "key": "FireGrowthPerHour",
+          "min": 0,
+          "max": 20,
+          "default": 0.6
+        },
+        {
+          "name": "Egy csempe le\u00E9g\u00E9se teljes intenzit\u00E1son",
+          "value": 1,
+          "unit": "\u00F3ra",
+          "key": "FireBurnHours",
+          "min": 0.1,
+          "max": 200,
+          "default": 1
+        },
+        {
+          "name": "Az es\u0151 olt\u00F3hat\u00E1sa",
+          "value": 0.12,
+          "unit": "1/mm",
+          "key": "FireRainQuench",
+          "min": 0,
+          "max": 10,
+          "default": 0.12
+        },
+        {
+          "name": "A le\u00E9gett csemp\u00E9n elpusztul\u00F3 f\u00E1k ar\u00E1nya",
+          "value": 0.9,
+          "unit": "ar\u00E1ny",
+          "key": "FireMortality",
+          "min": 0,
+          "max": 1,
+          "default": 0.9
+        },
+        {
+          "name": "Az \u00E9gett talaj begy\u00F3gyul\u00E1sa",
+          "value": 4,
+          "unit": "\u00E9v",
+          "key": "ScorchFadeYears",
+          "min": 0.1,
+          "max": 50,
+          "default": 4
+        }
+      ],
+      "x": 270,
+      "y": 30
+    },
+    {
+      "id": "disaster.insects",
+      "name": "Gyapjaslepke- \u00E9s sz\u00FAk\u00E1rt\u00E9tel",
+      "module": "Term\u00E9szeti bolygat\u00E1s",
+      "scope": "Erd\u0151cella",
+      "schedule": "\u00C9vente",
+      "execution": "NativeCode",
+      "description": "Gazda\u2013ellens\u00E9g modell kb. 9\u201310 \u00E9ves grad\u00E1ci\u00F3s ciklussal. A gyapjaslepke a lombos f\u00E1k lombj\u00E1t r\u00E1gja le, a sz\u00FA a lucfeny\u0151t puszt\u00EDtja el.",
+      "formula": "",
+      "notes": "",
+      "reads": [
+        "forest.trees",
+        "calendar.time",
+        "rules.behaviors"
+      ],
+      "writes": [
+        "forest.health",
+        "forest.trees"
+      ],
+      "sources": [
+        {
+          "file": "ForesTycoon.Simulation/World/Disasters/DisasterSystem.cs",
+          "symbol": "InsectWork"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "Gyapjaslepke szaporod\u00E1si r\u00E1ta (r)",
+          "value": 2,
+          "unit": "1/\u00E9v",
+          "key": "MothGrowthRate",
+          "min": 0,
+          "max": 10,
+          "default": 2
+        },
+        {
+          "name": "Term\u00E9szetes ellens\u00E9gek v\u00E1lasza (c)",
+          "value": 5,
+          "unit": "\u00D7",
+          "key": "MothEnemyResponse",
+          "min": 0,
+          "max": 50,
+          "default": 5
+        },
+        {
+          "name": "Ellens\u00E9gek megmarad\u00E1sa \u00E9vr\u0151l \u00E9vre (s)",
+          "value": 0.7,
+          "unit": "ar\u00E1ny",
+          "key": "MothEnemyPersistence",
+          "min": 0,
+          "max": 0.99,
+          "default": 0.7
+        },
+        {
+          "name": "Sz\u00E9tterjed\u00E9s a szomsz\u00E9d csemp\u00E9kre",
+          "value": 0.08,
+          "unit": "ar\u00E1ny",
+          "key": "MothDispersal",
+          "min": 0,
+          "max": 0.5,
+          "default": 0.08
+        },
+        {
+          "name": "\u00C9vj\u00E1rathat\u00E1s sz\u00F3r\u00E1sa",
+          "value": 0.3,
+          "unit": "log",
+          "key": "MothWeatherVariance",
+          "min": 0,
+          "max": 3,
+          "default": 0.3
+        },
+        {
+          "name": "Tarr\u00E1g\u00E1s s\u0171r\u0171s\u00E9ge",
+          "value": 0.4,
+          "unit": "relat\u00EDv",
+          "key": "DefoliationThreshold",
+          "min": 0.01,
+          "max": 10,
+          "default": 0.4
+        },
+        {
+          "name": "Eg\u00E9szs\u00E9gveszt\u00E9s teljes tarr\u00E1g\u00E1sn\u00E1l",
+          "value": 0.35,
+          "unit": "ar\u00E1ny",
+          "key": "DefoliationHealthLoss",
+          "min": 0,
+          "max": 1,
+          "default": 0.35
+        },
+        {
+          "name": "Stressz\u00E9v teljes tarr\u00E1g\u00E1sn\u00E1l",
+          "value": 1,
+          "unit": "\u00E9v",
+          "key": "DefoliationStress",
+          "min": 0,
+          "max": 10,
+          "default": 1
+        },
+        {
+          "name": "Bet\u0171z\u0151sz\u00FA szaporod\u00E1si r\u00E1ta",
+          "value": 1.4,
+          "unit": "1/\u00E9v",
+          "key": "BeetleGrowthRate",
+          "min": 0,
+          "max": 10,
+          "default": 1.4
+        },
+        {
+          "name": "Bet\u0171z\u0151sz\u00FA: ellens\u00E9gek v\u00E1lasza",
+          "value": 3,
+          "unit": "\u00D7",
+          "key": "BeetleEnemyResponse",
+          "min": 0,
+          "max": 50,
+          "default": 3
+        },
+        {
+          "name": "Sz\u00E9ld\u00F6nt\u00F6tt lucfa szapor\u00EDt\u00F3anyag-hat\u00E1sa",
+          "value": 3,
+          "unit": "1/\u00E9v",
+          "key": "BeetleBreedingBoost",
+          "min": 0,
+          "max": 20,
+          "default": 3
+        },
+        {
+          "name": "Bet\u0171z\u0151sz\u00FA: elpusztult lucok ar\u00E1nya tet\u0151z\u00E9skor",
+          "value": 0.35,
+          "unit": "ar\u00E1ny",
+          "key": "BeetleKillRate",
+          "min": 0,
+          "max": 1,
+          "default": 0.35
+        }
+      ],
+      "x": 515,
+      "y": 30
+    },
+    {
+      "id": "vehicle.fireTruck",
+      "name": "T\u0171zolt\u00F3aut\u00F3 kivonul\u00E1sa",
+      "module": "J\u00E1rm\u0171vek",
+      "scope": "T\u0171zolt\u00F3aut\u00F3",
+      "schedule": "J\u00E1rm\u0171id\u0151",
+      "execution": "NativeCode",
+      "description": "A dep\u00F3b\u00F3l \u00FAtvonalon halad a t\u0171zh\u00F6z, olt\u00E1si hat\u00F3t\u00E1vols\u00E1g\u00E1n bel\u00FCl v\u00EDzzel cs\u00F6kkenti a t\u0171z intenzit\u00E1s\u00E1t, majd \u00FCres tart\u00E1llyal visszat\u00E9r.",
+      "formula": "",
+      "notes": "",
+      "reads": [
+        "commands",
+        "road.network",
+        "forest.trees",
+        "rules.behaviors"
+      ],
+      "writes": [
+        "forest.trees",
+        "economy.expenses"
+      ],
+      "sources": [
+        {
+          "file": "ForesTycoon.Simulation/World/Disasters/DisasterSystem.cs",
+          "symbol": "TruckWork"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "T\u0171zolt\u00F3aut\u00F3 \u00E1ra",
+          "value": 45000,
+          "unit": "eFt",
+          "key": "FireTruckPrice",
+          "min": 0,
+          "max": 10000000,
+          "default": 45000
+        },
+        {
+          "name": "Halad\u00E1si sebess\u00E9g",
+          "value": 1.2,
+          "unit": "csempe/j\u00E1rm\u0171-s",
+          "key": "FireTruckSpeed",
+          "min": 0.05,
+          "max": 10,
+          "default": 1.2
+        },
+        {
+          "name": "V\u00EDztart\u00E1ly",
+          "value": 8,
+          "unit": "m\u00B3",
+          "key": "FireTruckWater",
+          "min": 0.5,
+          "max": 100,
+          "default": 8
+        },
+        {
+          "name": "Olt\u00E1si teljes\u00EDtm\u00E9ny",
+          "value": 4,
+          "unit": "intenzit\u00E1s/\u00F3ra",
+          "key": "FireTruckSuppression",
+          "min": 0,
+          "max": 100,
+          "default": 4
+        },
+        {
+          "name": "V\u00EDzfelhaszn\u00E1l\u00E1s olt\u00E1s k\u00F6zben",
+          "value": 6,
+          "unit": "m\u00B3/\u00F3ra",
+          "key": "FireTruckWaterPerHour",
+          "min": 0.1,
+          "max": 100,
+          "default": 6
+        },
+        {
+          "name": "Sug\u00E1r hat\u00F3t\u00E1vja",
+          "value": 3,
+          "unit": "csempe",
+          "key": "FireTruckReach",
+          "min": 0,
+          "max": 10,
+          "default": 3
+        }
+      ],
+      "x": 270,
+      "y": 290
+    },
+    {
       "id": "industry.recipe",
       "name": "\u00DCzemi receptek \u00E9s kihozatal",
       "module": "Faanyag \u00E9s logisztika",
@@ -4835,7 +5283,7 @@
           "default": 75
         }
       ],
-      "x": 270,
+      "x": 515,
       "y": 290
     },
     {
@@ -4945,8 +5393,8 @@
           "default": 1.4
         }
       ],
-      "x": 515,
-      "y": 290
+      "x": 25,
+      "y": 420
     },
     {
       "id": "machine.geometry.processor",
@@ -5073,7 +5521,7 @@
           "default": 3.2326
         }
       ],
-      "x": 25,
+      "x": 270,
       "y": 420
     },
     {
@@ -5220,7 +5668,7 @@
           "default": 0.7
         }
       ],
-      "x": 270,
+      "x": 515,
       "y": 420
     }
   ],
@@ -5228,7 +5676,7 @@
     "A logisztikai d\u00F6nt\u00E9sek m\u00E9rt bemenetekb\u0151l, a k\u00F6z\u00F6s Szab\u00E1lyok gr\u00E1fjaib\u00F3l futnak. A fizikai \u00E1tad\u00E1s, \u00FAtgeometria \u00E9s k\u00E9szletk\u00F6nyvel\u00E9s motorfeladat; \u00FAj j\u00E1t\u00E9kosparancs \u00E9s tetsz\u0151leges fizikai munkaf\u00E1zis m\u00E9g nem hozhat\u00F3 l\u00E9tre.",
     "A talaj-, kl\u00EDma- \u00E9s fafajparam\u00E9terek a projekt szerkeszthet\u0151 t\u00EDpusadatai; a r\u00E1juk \u00E9p\u00FCl\u0151 \u00E1llapotv\u00E1ltoz\u00E1sok a szab\u00E1lyokban adhat\u00F3k meg.",
     "Talajt\u00F6m\u00F6r\u00F6d\u00E9s, er\u00F3zi\u00F3 \u00E9s \u00FAtkialak\u00EDt\u00E1s miatti r\u00E9szletes v\u00EDzelvezet\u0151 m\u0171t\u00E1rgyak nincsenek k\u00FCl\u00F6n folyamatk\u00E9nt megval\u00F3s\u00EDtva.",
-    "A vadak nem r\u00E1gj\u00E1k a csemet\u00E9ket; k\u00E1rtev\u0151-, fert\u0151z\u00E9s- \u00E9s t\u0171zterjed\u00E9si rendszer m\u00E9g nincs.",
+    "A vadak nem r\u00E1gj\u00E1k a csemet\u00E9ket; gomb\u00E1s fert\u0151z\u00E9sek rendszere m\u00E9g nincs.",
     "A gy\u00E9r\u00EDt\u00E9s g\u00E9pi k\u00F6lts\u00E9geit a szok\u00E1sos kitermel\u00E9si l\u00E1nc sz\u00E1molja. A fiatal \u00FCltetv\u00E9ny \u00E1pol\u00E1sa az egyedek eg\u00E9szs\u00E9g\u00E9t \u00E9s stressz\u00E9t m\u00F3dos\u00EDtja.",
     "A hitelkeret az \u00FAt- \u00E9s nyom\u00E9p\u00EDt\u00E9st, az \u00FAtjav\u00EDt\u00E1st \u00E9s az \u00FCzemi ell\u00E1t\u00E1st korl\u00E1tozza; alap\u00E9rt\u00E9ke korl\u00E1tlan. J\u00E1rm\u0171v\u00E1s\u00E1rl\u00E1s, kamat \u00E9s be\u00E9p\u00EDtett piaci kereslet\u2013k\u00EDn\u00E1lat modell m\u00E9g nincs: a piaci \u00E1rszorz\u00F3 k\u00E9plettel vagy saj\u00E1t k\u00E9szlettel modellezhet\u0151.",
     "A fa t\u00E9rfogat\u00E1nak p\u00E9nzbeli \u00E9rt\u00E9k\u00E9t a logisztikai TimberPrice adja; a teheraut\u00F3 fas\u0171r\u0171s\u00E9ge minden fajra azonos.",

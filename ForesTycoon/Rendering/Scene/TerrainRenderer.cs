@@ -49,7 +49,10 @@ namespace ForesTycoon
         internal int MarkerRenderedCount { get; private set; }
         /// <summary>Surface water depth (mm) of a tile, drawn as flood water; by default the environment's.</summary>
         internal Func<int, double> FloodDepth { get; set; }
+        /// <summary>Natural disturbances to draw: scorched ground, fire, smoke, swarms and fire trucks.</summary>
+        internal DisasterSystem Disasters { get; set; }
         internal int FloodTilesDrawn => terrain.FloodTilesDrawn;
+        internal int DisasterElementsDrawn => terrain.DisasterElementsDrawn;
         private readonly ForestWeatherRenderer forestWeather = new ForestWeatherRenderer();
         private readonly CloudRenderer clouds = new CloudRenderer();
         private readonly WildlifeRenderer wildlife;
@@ -228,6 +231,7 @@ namespace ForesTycoon
                 surfaces.Kind = SurfaceKind.Plain;
                 terrain.DrawForestryPreview();
                 terrain.DrawParcelGround();
+                terrain.DrawScorchedGround(Disasters, forest.ForestYear, Disasters?.ScorchFadeYears ?? 1);
                 content.DrawBuildingPreview(terrain, forest, logistics, graphics.SawmillPreview);
             }));
             pipeline.Add(RenderLayer.DecalEnd, "decal-state-end", _ => EndDecals());
@@ -248,6 +252,8 @@ namespace ForesTycoon
                 DrawSurface(SurfaceKind.Plain, () => terrain.DrawOrderOverlay(context.SimulationTimeSeconds)));
             pipeline.Add(RenderLayer.Effects, "world-effects", context =>
                 DrawSurface(SurfaceKind.Plain, () => { MarkerRenderedCount = EffectRenderer.Draw(effects, context.InterpolationAlpha, graphics.MarkerBudget); }));
+            pipeline.Add(RenderLayer.Effects, "disasters", context =>
+                DrawSurface(SurfaceKind.Plain, () => terrain.DrawDisasterEffects(Disasters, context.SimulationTimeSeconds, forest.ForestYear)));
             pipeline.Add(RenderLayer.Effects, "cloud-wisps", _ => {
                 if (graphics.Enhanced && graphics.Weather && graphics.Clouds)
                     clouds.DrawOverScene(weatherSurface, weather, graphics);

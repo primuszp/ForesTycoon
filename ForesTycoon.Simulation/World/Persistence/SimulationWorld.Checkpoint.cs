@@ -20,7 +20,7 @@ namespace ForesTycoon
                     ? RuleProject.FromJson(new RuleProject { World = new WorldScenario { Species = worldSpeciesDefinitions.ToList() } }.ToJson()).World.Species.ToArray() : null,
                 ruleProjectWorld?.CloneContent(),
                 Presentation.Revision == PresentationProfile.Default.Revision ? null : Presentation.Capture(),
-                roadMaintenance.Count == 0 ? null : new(roadMaintenance));
+                roadMaintenance.Count == 0 ? null : new(roadMaintenance), disasters.Capture());
         }
 
         private void RestoreCheckpoint(WorldCheckpointData s, System.Threading.CancellationToken cancellation)
@@ -65,6 +65,7 @@ namespace ForesTycoon
             foreach (int unit in vehicles.RestoreWork(s.Vehicles, map.Tiles.Count)) yield return unit;
             foreach (int unit in Logistics.BindVehiclesWork(vehicles)) yield return unit;
             foreach (int unit in wildlife.RestoreWork(s.Wildlife, map.Tiles.Count)) yield return unit; effects.Restore(s.Effects);
+            disasters.Restore(s.Disasters);
             foreach (var v in vehicles.Vehicles)
             {
                 yield return 1; if (v.LocalCargo) CheckpointGuard.Require(Logistics.Mills.Exists(m => m.TileId == v.SawmillTileId)

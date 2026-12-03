@@ -9,7 +9,8 @@
       "modules": [
         "Erdő",
         "Erdészeti beavatkozás",
-        "Vadak"
+        "Vadak",
+        "Természeti bolygatás"
       ],
       "description": "Faállomány, növekedés, egészség, elhalás, újulat, kitermelési beavatkozás és vadak."
     },

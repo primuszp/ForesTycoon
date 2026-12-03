@@ -1,11 +1,18 @@
 namespace ForesTycoon
 {
-    enum FleetVehicleType { Processor, Forwarder, Truck }
+    enum FleetVehicleType { Processor, Forwarder, Truck, FireTruck }
 
     sealed record BuyFleetVehicleCommand(int Depot, FleetVehicleType Type) : IWorldCommand
     {
         public void Execute(IWorldCommandTarget world) => world.ExecuteBuyFleetVehicle(Depot, Type);
         public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.BuyFleetVehicle, Depot, (int)Type, 0, 0, false);
+    }
+
+    /// <summary>Sends a fire truck to a burning tile; B holds the target + 1 so that 0 means the nearest fire.</summary>
+    sealed record DispatchFireTruckCommand(int Truck, int Target) : IWorldCommand
+    {
+        public void Execute(IWorldCommandTarget world) => world.ExecuteDispatchFireTruck(Truck, Target);
+        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.DispatchFireTruck, Truck, Target + 1, 0, 0, false);
     }
 
     sealed record ScheduleFleetServiceCommand(int Id, bool Truck) : IWorldCommand

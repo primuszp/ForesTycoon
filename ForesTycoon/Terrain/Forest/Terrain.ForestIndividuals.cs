@@ -783,7 +783,7 @@ namespace ForesTycoon
                             AppendAt(individualWood, mesh.Trunk, root);
                             AppendAt(individualWood, mesh.Branches, root);
                             individualWoodGrowth.Repeat(ForestVertexGrowth.DeadWood(
-                                root, dead.DeathYear, dead.Tree.Dimensions.Diameter * TreeScale.MetresToWorld, stem.Yaw), mesh.Trunk.Length + mesh.Branches.Length);
+                                root, dead.Windthrown ? dead.DeathYear - 2 : dead.DeathYear, dead.Tree.Dimensions.Diameter * TreeScale.MetresToWorld, stem.Yaw), mesh.Trunk.Length + mesh.Branches.Length);
                             yield return true;
                         }
                     if (patch.Stumps != null) foreach (var stump in patch.Stumps) {

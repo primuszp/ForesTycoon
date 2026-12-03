@@ -341,6 +341,12 @@ partial class SimulationWorld
             case WorldCommandKind.SetRuleProject:
                 foreach (int unit in ApplyRuleProjectJsonWork(record.RuleJson)) yield return unit;
                 break;
+            case WorldCommandKind.DispatchFireTruck: {
+                    var status = new WorkResult<string>();
+                    foreach (int unit in disasters.DispatchWork(record.A, record.B - 1, status)) yield return unit;
+                    Logistics.Status = status.Value;
+                    break;
+                }
             default: command.Execute(this); yield return 1; break;
         }
         if (issuing != null && lastForestryArea.Applied > 0)

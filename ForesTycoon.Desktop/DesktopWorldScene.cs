@@ -30,7 +30,7 @@ internal sealed class DesktopWorldScene(GameWorld world) : IWorldScene
         try {
             foreach (int unit in terrain.PrepareBaseGeometryWork()) yield return unit;
             Renderer = new TerrainRenderer(terrain, world.VehicleState, world.EffectState, world.Forest,
-                world.Graphics, world.Environment, world.Wildlife, world.Logistics);
+                world.Graphics, world.Environment, world.Wildlife, world.Logistics) { Disasters = world.Disasters };
             Terrain = terrain;
             BindQueries();
         } finally { if (Terrain != terrain) terrain.Dispose(); }

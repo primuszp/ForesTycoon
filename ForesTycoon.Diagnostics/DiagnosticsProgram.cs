@@ -88,6 +88,7 @@ namespace ForesTycoon
             if (args.Length == 1 && args[0] == "--tree-vitality-benchmark") { TreeVitalityBenchmark.Run(); return; }
             if (args.Length == 1 && args[0] == "--traffic-benchmark") { TrafficRuleBenchmark.Run(); return; }
             if (args.Length == 1 && args[0] == "--rain-haulage-scenario") { RainHaulageScenario.Run(Console.Out); return; }
+            if (args.Length == 1 && args[0] == "--disaster-scenario") { DisasterSmokeTest.RunScenario(Console.Out); return; }
             if (args.Length == 2 && args[0] == "--record-opening-reference") {
                 using var reference = new GameWorld(TerrainSettings.Default, enableRendering: false);
                 System.IO.Directory.CreateDirectory(args[1]);
@@ -184,6 +185,7 @@ namespace ForesTycoon
             if (Array.Exists(args, argument => argument == "--logistics-smoke-test")) { ForestMachineSmokeTest.Run(); return; }
             if (Array.Exists(args, argument => argument == "--environment-smoke-test")) { EnvironmentSmokeTest.Run(); return; }
             if (Array.Exists(args, argument => argument == "--flood-render-smoke-test")) { FloodRenderSmokeTest.Run(); return; }
+            if (Array.Exists(args, argument => argument == "--disaster-render-smoke-test")) { DisasterSmokeTest.RunRender(); return; }
             if (Array.Exists(args, argument => argument == "--soil-raster-smoke-test")) { SoilRasterSmokeTest.Run(); return; }
             if (Array.Exists(args, argument => argument == "--management-smoke-test")) { ManagementViewSmokeTest.Run(); return; }
             if (Array.Exists(args, argument => argument == "--checkpoint-smoke-test")) { WorldCheckpointSmokeTest.Run(); return; }

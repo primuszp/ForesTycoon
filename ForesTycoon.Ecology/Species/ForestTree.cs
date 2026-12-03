@@ -31,7 +31,12 @@ namespace ForesTycoon.Ecology
         public double DecayProgress { get; init; }
     }
 
-    internal readonly record struct ForestDeadTree(ForestTree Tree, double DeathYear);
+    internal readonly record struct ForestDeadTree(ForestTree Tree, double DeathYear)
+    {
+        /// <summary>Thrown by a storm: it lies on the ground at once instead of standing as a snag.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Windthrown { get; init; }
+    }
 
     internal readonly record struct ForestBoundaryGeometry(ForestTreeDimensions Dimensions, float VolumeIncrement);
 

@@ -116,5 +116,7 @@ namespace ForesTycoon
         WorldScenario Scene = null,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         PresentationBindings Presentation = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, RoadMaintenanceState> RoadMaintenance = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, RoadMaintenanceState> RoadMaintenance = null,
+        // Null in saves made before natural disturbances existed: no fire, endemic insects, no fire trucks.
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DisasterCheckpoint Disasters = null);
 }

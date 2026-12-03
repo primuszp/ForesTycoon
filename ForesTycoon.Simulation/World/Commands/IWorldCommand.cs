@@ -31,6 +31,7 @@ namespace ForesTycoon
         void ExecutePlantInvestment(int tile, ForestIndustry type) => throw new System.NotSupportedException();
         void ExecutePlantRenovation(int tile) => throw new System.NotSupportedException();
         void ExecuteFleetService(int id, bool truck) => throw new System.NotSupportedException();
+        void ExecuteDispatchFireTruck(int truck, int target) => throw new System.NotSupportedException();
         void ExecutePlaceDepot(int tileId) => throw new System.NotSupportedException();
         void ExecuteSendVehicle(int vehicleId, int tileId, int destination, bool truck) => throw new System.NotSupportedException();
         void ExecuteStackSite(int tileId, bool remove) => throw new System.NotSupportedException();

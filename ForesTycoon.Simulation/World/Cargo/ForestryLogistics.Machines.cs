@@ -148,6 +148,9 @@ namespace ForesTycoon
             foreach (int unit in FindPathWork(null, from, t => terrain.IsNetworkTile(t) && docks.Contains(t), result, networkOnly: true, agent: machine)) yield return unit;
         }
 
+        /// <summary>A fire truck's route from its tile over the road and trail network to the first tile that satisfies <paramref name="goal"/>.</summary>
+        internal IEnumerable<int> FireRouteWork(int from, Func<int, bool> goal, WorkResult<int[]> route) => FindPathWork(null, from, goal, route, networkOnly: true);
+
         private bool CanDriveBetween(int from, int to) =>
             !terrain.IsNetworkTile(from) || !terrain.IsNetworkTile(to) || terrain.AreNetworkNeighbours(from, to);
 

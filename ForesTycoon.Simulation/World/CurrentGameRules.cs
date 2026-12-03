@@ -281,6 +281,18 @@ namespace ForesTycoon
             Add("forest.tend", "Fiatal telepítés ápolása", "Erdészeti beavatkozás", "Telepítés", "Játékosparancs",
                 "ForesTycoon.Ecology/Forest/ForestPlantations.cs", "TendPlantationWork", "forest.plantations|calendar.time", "forest.health|economy.expenses",
                 "A hónap, a telepítés kora és az idei ápolás alapján az egyedek egészségét és stresszét frissíti. A ténylegesen ápolt terület után hektárdíjat számol el.");
+            Add("disaster.windthrow", "Széldöntés viharban", "Természeti bolygatás", "Erdőcella", "Szimulációs lépés",
+                "ForesTycoon.Simulation/World/Disasters/DisasterSystem.cs", "WindWork", "weather.forcing|forest.trees|calendar.time", "forest.trees|forest.deadwood",
+                "ForestGALES-szerű kritikus széllökés: a karcsú, sekélyen gyökerező fák nagyobb eséllyel dőlnek ki, a nedves talaj növeli a kockázatot. A kidőlt fa holtfaként a földön marad.");
+            Add("disaster.fire", "Erdőtűz terjedése és kialvása", "Természeti bolygatás", "Erdőcella", "Szimulációs lépés",
+                "ForesTycoon.Simulation/World/Disasters/DisasterSystem.cs", "FireWork", "weather.forcing|weather.rain|forest.trees|terrain.height", "forest.trees|forest.deadwood",
+                "Rothermel-szerű terjedési sebesség szél-, lejtő- és fűtőanyag-nedvesség-tényezővel. Az eső vagy a tűzoltóautó oltja el.");
+            Add("disaster.insects", "Gyapjaslepke- és szúkártétel", "Természeti bolygatás", "Erdőcella", "Évente",
+                "ForesTycoon.Simulation/World/Disasters/DisasterSystem.cs", "InsectWork", "forest.trees|calendar.time", "forest.health|forest.trees",
+                "Gazda–ellenség modell kb. 9–10 éves gradációs ciklussal. A gyapjaslepke a lombos fák lombját rágja le, a szú a lucfenyőt pusztítja el.");
+            Add("vehicle.fireTruck", "Tűzoltóautó kivonulása", "Járművek", "Tűzoltóautó", "Járműidő",
+                "ForesTycoon.Simulation/World/Disasters/DisasterSystem.cs", "TruckWork", "commands|road.network|forest.trees", "forest.trees|economy.expenses",
+                "A depóból útvonalon halad a tűzhöz, oltási hatótávolságán belül vízzel csökkenti a tűz intenzitását, majd üres tartállyal visszatér.");
             Add("industry.recipe", "Üzemi receptek és kihozatal", "Faanyag és logisztika", "Üzem", "Termelési adag",
                 "ForesTycoon.Simulation/World/Cargo/ForestIndustryProduction.cs", "Process", "mill.stock|vehicle.time", "mill.processed",
                 "A projekt adja az adagonkénti alapanyag- és munkaerőigényt, a javítóanyagok mennyiségét és a késztermék kihozatalát.");
@@ -381,7 +393,7 @@ namespace ForesTycoon
                 "A logisztikai döntések mért bemenetekből, a közös Szabályok gráfjaiból futnak. A fizikai átadás, útgeometria és készletkönyvelés motorfeladat; új játékosparancs és tetszőleges fizikai munkafázis még nem hozható létre.",
                 "A talaj-, klíma- és fafajparaméterek a projekt szerkeszthető típusadatai; a rájuk épülő állapotváltozások a szabályokban adhatók meg.",
                 "Talajtömörödés, erózió és útkialakítás miatti részletes vízelvezető műtárgyak nincsenek külön folyamatként megvalósítva.",
-                "A vadak nem rágják a csemetéket; kártevő-, fertőzés- és tűzterjedési rendszer még nincs.",
+                "A vadak nem rágják a csemetéket; gombás fertőzések rendszere még nincs.",
                 "A gyérítés gépi költségeit a szokásos kitermelési lánc számolja. A fiatal ültetvény ápolása az egyedek egészségét és stresszét módosítja.",
                 "A hitelkeret az út- és nyomépítést, az útjavítást és az üzemi ellátást korlátozza; alapértéke korlátlan. Járművásárlás, kamat és beépített piaci kereslet–kínálat modell még nincs: a piaci árszorzó képlettel vagy saját készlettel modellezhető.",
                 "A fa térfogatának pénzbeli értékét a logisztikai TimberPrice adja; a teherautó fasűrűsége minden fajra azonos.",

@@ -121,7 +121,7 @@ namespace ForesTycoon
             }
         }
 
-        internal double PurchasePrice(FleetVehicleType type) => Gameplay.Evaluate(type switch {
+        internal double PurchasePrice(FleetVehicleType type) => type == FleetVehicleType.FireTruck ? Tuning[Tune.FireTruckPrice] : Gameplay.Evaluate(type switch {
             FleetVehicleType.Processor => "fleet.processorPrice", FleetVehicleType.Forwarder => "fleet.forwarderPrice",
             FleetVehicleType.Truck => "fleet.truckPrice", _ => throw new ArgumentOutOfRangeException(nameof(type)) });
 

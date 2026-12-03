@@ -67,6 +67,7 @@ sealed partial class GameWorld : SimulationWorld, IWorldInteractionTarget
 
     internal int FishCount=>terrainRenderer?.FishCount ?? 0;
     internal int FloodTilesDrawn => terrainRenderer?.FloodTilesDrawn ?? 0;
+    internal int DisasterElementsDrawn => terrainRenderer?.DisasterElementsDrawn ?? 0;
     internal int WildlifeCount => terrainRenderer?.WildlifeCount ?? 0;
     internal bool TryGetWildlifePosition(out Vector3 position)
     {

@@ -22,6 +22,9 @@ namespace ForesTycoon
         private List<WorldCommandRecord> commandJournal = new List<WorldCommandRecord>();
         private VehicleSystem vehicles => transport.Vehicles;
         private WorldEffectSystem effects;
+        private DisasterSystem disasters;
+        /// <summary>Storm windthrow, forest fire, insect outbreaks and the fire trucks.</summary>
+        internal DisasterSystem Disasters => disasters;
         private Ecosystem ecosystem;
         // Immutable species snapshot used by this world's update and presentation.
         private object worldSpecies;
@@ -91,6 +94,7 @@ namespace ForesTycoon
                     () => new Ecosystem(map, forestYearSeconds, soilModel, climate, initialResponses ?? behaviorPolicy.Responses));
                 transport = new ForestTransport(map, forest, systems);
                 effects = systems.Add(new WorldEffectSystem());
+                disasters = systems.Add(new DisasterSystem(this));
                 BindRoadRules();
                 ApplyTuning(Tuning);
                 if (!deferRules) WithSpecies(() => { InitializeRuleProject(); return 0; });
@@ -240,7 +244,8 @@ namespace ForesTycoon
                 Logistics.Status = Economy.NoFunds;
                 return;
             }
-            Logistics.AddFleetVehicle(depot, type);
+            if (type == FleetVehicleType.FireTruck) disasters.AddTruck(depot);
+            else Logistics.AddFleetVehicle(depot, type);
             Expenses += price;
             Logistics.Status = $"Gép átvéve a #{tile} telephelyen · {price:N0} eFt.";
         }
@@ -304,6 +309,9 @@ namespace ForesTycoon
         void IWorldCommandTarget.ExecutePlaceSawmill(int tileId) => ExecuteCommandSynchronously(new PlaceSawmillCommand(tileId));
         public void QueueSpawnVehicle() => Enqueue(new SpawnVehicleCommand());
         internal void QueueWeather(WeatherPreset preset,int intensity,int duration) => Enqueue(new SetWeatherCommand(preset,intensity,duration));
+        /// <summary>Sends a fire truck to the fire at <paramref name="target"/>, or the nearest fire with -1.</summary>
+        internal void QueueDispatchFireTruck(int truck, int target = -1) => Enqueue(new DispatchFireTruckCommand(truck, target));
+        void IWorldCommandTarget.ExecuteDispatchFireTruck(int truck, int target) => ExecuteCommandSynchronously(new DispatchFireTruckCommand(truck, target));
         void IWorldCommandTarget.ExecuteWeather(WeatherPreset preset,int intensity,int duration)
         {
             Environment.ForceWeather(preset,intensity,duration);
@@ -513,6 +521,8 @@ namespace ForesTycoon
             (wildlife, candidate.wildlife) = (candidate.wildlife, wildlife);
             (transport, candidate.transport) = (candidate.transport, transport);
             (effects, candidate.effects) = (candidate.effects, effects);
+            (disasters, candidate.disasters) = (candidate.disasters, disasters);
+            disasters.Owner = this; candidate.disasters.Owner = candidate;
             (systems, candidate.systems) = (candidate.systems, systems);
             (commands, candidate.commands) = (candidate.commands, commands);
             (commandJournal, candidate.commandJournal) = (candidate.commandJournal, commandJournal);

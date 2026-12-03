@@ -38,7 +38,8 @@ namespace ForesTycoon
         BuildIndustrialPlant,
         RenovateIndustrialPlant,
         TimberHaul,
-        DigCanal
+        DigCanal,
+        DispatchFireTruck
     }
 
     readonly record struct WorldCommandRecord(
