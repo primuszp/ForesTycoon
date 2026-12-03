@@ -14,6 +14,11 @@ namespace ForesTycoon
             internal readonly VertexBuffer Rocks = new VertexBuffer(PrimitiveTopology.Triangles);
             internal readonly VertexBuffer Herbs = new VertexBuffer(PrimitiveTopology.Triangles);
             internal long HerbRevision = -1;
+            // A seasonal herb rebuild in progress: last month's herbs stay on screen until it completes.
+            internal List<Vertex> PendingHerbs;
+            internal int PendingHerbTile;
+            internal long PendingHerbRevision = -1;
+            internal bool HerbsMayLag;   // set by a relief refinement: old herbs may stay a few frames
             internal ulong DecorVersion = ulong.MaxValue;
             internal ulong Version;
             internal long LastUsed;
@@ -24,6 +29,7 @@ namespace ForesTycoon
         private readonly Dictionary<TerrainChunk, StaticTerrainGeometry> staticTerrain = new();
         private readonly List<Vertex> staticTerrainScratch = new();
         internal int StaticTerrainRebuilds { get; private set; }
+        internal bool HerbRebuildPending => System.Linq.Enumerable.Any(staticTerrain.Values, g => g.HerbRevision != herbRevision);
         internal long StaticCacheBudgetBytes { get; set; } = 32L * 1024 * 1024;
         internal long StaticGpuPayloadBytes { get; private set; }
         internal long StaticCpuPayloadBytes { get; private set; }
@@ -44,6 +50,8 @@ namespace ForesTycoon
         {
             if (groundDecor && herbRules == null) SetHerbSeason(Rules.GameplayProgram.Default, 3);
             StaticTerrainRebuilds = 0;
+            // A chunk of herbs is hundreds of thousands of vertices (20-40 ms): a new month gets ~2 ms per frame.
+            long herbDeadline = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency / 500;
             foreach (TerrainChunk chunk in chunks ?? visibleChunks)
             {
                 if (!staticTerrain.TryGetValue(chunk, out var geometry))
@@ -98,14 +106,26 @@ namespace ForesTycoon
                     AppendChunkRocks(chunk, staticTerrainScratch);
                     geometry.Rocks.SetData(staticTerrainScratch.ToArray(), retainCpuCopy: false);
                     geometry.DecorVersion = map.NavigationVersion;
-                    geometry.HerbRevision = -1;
+                    // After a relief refinement the old herbs stay for the few frames a sliced rebuild takes; edits show at once.
+                    geometry.HerbRevision = geometry.HerbsMayLag && geometry.HerbRevision >= 0 ? -2 : -1;
+                    geometry.HerbsMayLag = false;
+                    geometry.PendingHerbRevision = -1;
                 }
                 if (geometry.HerbRevision != herbRevision)
                 {
-                    staticTerrainScratch.Clear();
-                    AppendChunkFlowers(chunk, staticTerrainScratch);
-                    geometry.Herbs.SetData(staticTerrainScratch.ToArray(), retainCpuCopy: false);
-                    geometry.HerbRevision = herbRevision;
+                    if (geometry.PendingHerbRevision != herbRevision) {
+                        (geometry.PendingHerbs ??= new()).Clear();
+                        geometry.PendingHerbTile = 0;
+                        geometry.PendingHerbRevision = herbRevision;
+                    }
+                    // shortcut: a ground change during the few frames of a seasonal rebuild shows next month, not now.
+                    geometry.PendingHerbTile = AppendChunkFlowers(chunk, geometry.PendingHerbs, geometry.PendingHerbTile,
+                        geometry.HerbRevision == -1 ? long.MaxValue : herbDeadline);   // -1: never built, nothing to show
+                    if (geometry.PendingHerbTile == chunk.TileIds.Length) {
+                        geometry.Herbs.SetData(geometry.PendingHerbs.ToArray(), retainCpuCopy: false);
+                        geometry.HerbRevision = herbRevision;
+                        geometry.PendingHerbs = null; geometry.PendingHerbRevision = -1;
+                    }
                 }
                 geometry.LastUsed = ++staticUseSequence;
                 if (draw) geometry.Land.DrawArray();

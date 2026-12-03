@@ -7,6 +7,8 @@ namespace ForesTycoon
     {
         static void Main(string[] args)
         {
+            // Background workers fill every core at high speeds; the frame thread must not wait behind them.
+            System.Threading.Thread.CurrentThread.Priority = System.Threading.ThreadPriority.AboveNormal;
             try { Run(args); }
             catch (DisplayUnavailableException error) { Console.Error.WriteLine(error.Message); Environment.ExitCode = 1; }
         }

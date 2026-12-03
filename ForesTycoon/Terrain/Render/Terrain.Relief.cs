@@ -134,7 +134,7 @@ partial class Terrain
                 UploadRelief(cached, mesh, curved);
             if (CurvedEstate && cached.Mesh != null && mesh != cached.Mesh) {
                 chunk.MarkDirty(ChunkDirtyFlags.Props);
-                if (staticTerrain.TryGetValue(chunk, out var decor)) decor.DecorVersion = ulong.MaxValue;
+                if (staticTerrain.TryGetValue(chunk, out var decor)) { decor.DecorVersion = ulong.MaxValue; decor.HerbsMayLag = true; }
                 if (first.W.U == 0 || first.W.V == 0 || last.E.U == settings.TileColumns || last.E.V == settings.TileRows) skirtDirty = true;
             }
             cached.Mesh = mesh;

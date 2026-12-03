@@ -49,11 +49,14 @@ namespace ForesTycoon
             if (changed) herbRevision++;
         }
 
-        private void AppendChunkFlowers(TerrainChunk chunk, List<Vertex> output)
+        /// <summary>Appends tiles from <paramref name="from"/> until the deadline; returns the next tile index.</summary>
+        private int AppendChunkFlowers(TerrainChunk chunk, List<Vertex> output, int from = 0, long deadline = long.MaxValue)
         {
-            if (!groundDecor) return;
-            foreach (int id in chunk.TileIds)
+            if (!groundDecor) return chunk.TileIds.Length;
+            for (int index = from; index < chunk.TileIds.Length; index++)
             {
+                if (index > from && System.Diagnostics.Stopwatch.GetTimestamp() > deadline) return index;
+                int id = chunk.TileIds[index];
                 uint seed = TreeHash(id, (uint)settings.Seed);
                 bool flowers = TreeRandom(seed, 9601) < herbDensity;
                 bool grass = understory.GrassGrowth > 0 && TreeRandom(seed, 9701) < understory.GrassDensity;
@@ -80,6 +83,7 @@ namespace ForesTycoon
                 var appearance = herbs[(int)species];
                 if (appearance.Growth > 0) AppendFlowerPatch(tile, species, appearance, output);
             }
+            return chunk.TileIds.Length;
         }
 
         private void AppendGrassPatch(Tile tile, uint seed, List<Vertex> output)

@@ -55,6 +55,7 @@ public class GroundDecorTests
             terrain.SetHerbSeason(GameplayProgram.Default, month);
             Draw();
             Assert.Equal(0, terrain.StaticTerrainRebuilds);
+            for (int frame = 0; terrain.HerbRebuildPending; frame++) { Assert.True(frame < 1000); Draw(); }   // a season change is sliced over frames
             // The hawthorn keeps its woody stems, even after all the flowers and grass have died back.
             Assert.True(backend.RangeVerticesDrawn > stoneVertices);
             if (month is 12 or 1 or 2) Assert.True(backend.RangeVerticesDrawn < springVertices);
