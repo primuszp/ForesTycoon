@@ -109,6 +109,11 @@ internal sealed partial class WildlifeSystem
             FenceBlocks?.Invoke(terrain.GetTile(u, v).Id, origin, animal.Seed) != true && terrain.TryGetWildlifeDestination(terrain.GetTile(u, v).Id, out _) && terrain.TryGetSurfaceZ(next.X, next.Y, out float z)) {
             next.Z = z; animal.Position = next; animal.Yaw = yaw;
             animal.WalkTime += distance / WalkingClipSpeed; animal.DistanceMoved = distance;
-        } else animal.Yaw += Math.Clamp(turn, -dt * animal.BlockedTurnSpeed, dt * animal.BlockedTurnSpeed);
+        } else {
+            float pivot = Math.Clamp(turn, -dt * animal.BlockedTurnSpeed, dt * animal.BlockedTurnSpeed);
+            animal.Yaw += pivot;
+            // The hooves step round the pivot; without this the walk cycle froze mid-stride for the whole turn.
+            animal.WalkTime += MathF.Abs(pivot) * animal.TurnRadius * .25f / WalkingClipSpeed;
+        }
     }
 }
