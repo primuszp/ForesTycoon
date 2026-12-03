@@ -169,7 +169,7 @@ namespace ForesTycoon
         // ────────────────────────────────────────────────────────────────────
         public Viewport(ulong? smokeTestFrameLimit = null, string captureDirectory = null, bool visible = true, bool captureSeasons = false,
             string resumeWorld = null, string runtimeAcknowledgement = null, string sceneProject = null, string handoffProjectPath = null,
-            string frameProfilePath = null, ForestDetailMode? forestDetailMode = null, bool profilePan = false, bool captureOakTour = false, bool profileFrameOnly = false, int? profileSpeed = null, bool profilePipelined = false, bool profileCpuPasses = false, bool profileHaulPan = false) : base(
+            FrameProfileOptions profile = null, ForestDetailMode? forestDetailMode = null, bool captureOakTour = false) : base(
             new GameWindowSettings
             {
                 UpdateFrequency = 0
@@ -185,13 +185,15 @@ namespace ForesTycoon
             this.resumeWorld = resumeWorld; this.runtimeAcknowledgement = runtimeAcknowledgement;
             this.handoffProjectPath = handoffProjectPath;
             this.sceneProject = sceneProject;
-            this.frameProfilePath = frameProfilePath;
-            this.profilePan = profilePan;
-            this.profileHaulPan = profileHaulPan;
-            this.profileFrameOnly = profileFrameOnly || profilePipelined;
-            this.profileCpuPasses = profileCpuPasses;
-            this.profilePipelined = profilePipelined || profileCpuPasses;
-            this.profileSpeed = profileSpeed;
+            if (profile != null) {
+                frameProfilePath = profile.Path;
+                profilePan = profile.Pan;
+                profileHaulPan = profile.HaulPan;
+                profileFrameOnly = profile.FrameOnly || profile.Pipelined;
+                profileCpuPasses = profile.CpuPasses;
+                profilePipelined = profile.Pipelined || profile.CpuPasses;
+                profileSpeed = profile.Speed;
+            }
             startupForestDetailMode = forestDetailMode;
             // No automatic whole-code graph bootstrap: the built code runs unless a project carries an edited algorithm bundle.
             // A fresh start runs the opening scene, which the editor's Apply also saves: the published copy is adopted, not

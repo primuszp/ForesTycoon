@@ -272,11 +272,10 @@ namespace ForesTycoon
                     runtimeAcknowledgement: handoff >= 0 ? args[handoff + 2] : null,
                     sceneProject: scenePath,
                     handoffProjectPath: handoff >= 0 ? args[handoff + 3] : null,
-                    frameProfilePath: profileFrames >= 0 ? args[profileFrames + 1] : null,
-                    forestDetailMode: forestDetail, profilePan: Array.IndexOf(args, "--profile-pan") >= 0, profileHaulPan: haulPan, captureOakTour: oakTour,
-                    profileFrameOnly: Array.IndexOf(args, "--profile-frame-only") >= 0, profileSpeed: profileSpeed,
-                    profilePipelined: Array.IndexOf(args, "--profile-pipelined") >= 0,
-                    profileCpuPasses: Array.IndexOf(args, "--profile-cpu-passes") >= 0);
+                    profile: profileFrames < 0 ? null : new(args[profileFrames + 1], Array.IndexOf(args, "--profile-pan") >= 0, haulPan,
+                        Array.IndexOf(args, "--profile-frame-only") >= 0, profileSpeed,
+                        Array.IndexOf(args, "--profile-pipelined") >= 0, Array.IndexOf(args, "--profile-cpu-passes") >= 0),
+                    forestDetailMode: forestDetail, captureOakTour: oakTour);
                 game.HaulCycle = haulCycle;
                 game.PickupProbe = pickup;
                 game.PaperProbe = paper;
