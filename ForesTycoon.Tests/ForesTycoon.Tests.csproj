@@ -42,6 +42,7 @@
     <ProjectReference Include="../ForesTycoon.Editor/ForesTycoon.Editor.csproj" />
     <ProjectReference Include="../ForesTycoon.Simulation/ForesTycoon.Simulation.csproj" />
     <ProjectReference Include="..\ForesTycoon\ForesTycoon.csproj" />
+    <ProjectReference Include="..\ForesTycoon.Diagnostics\ForesTycoon.Diagnostics.csproj" />
     <ProjectReference Include="..\ForesTycoon.Engine\ForesTycoon.Engine.csproj" />
     <ProjectReference Include="..\ForesTycoon.Ecology\ForesTycoon.Ecology.csproj" />
     <ProjectReference Include="..\ForesTycoon.TreeModels\ForesTycoon.TreeModels.csproj" />

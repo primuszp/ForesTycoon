@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ForesTycoon" />
+    <InternalsVisibleTo Include="ForesTycoon.Diagnostics" />
     <InternalsVisibleTo Include="ForesTycoon.Editor" />
     <InternalsVisibleTo Include="ForesTycoon.Tests" />
     <Compile Include="../ForesTycoon/App/*.cs" Exclude="../ForesTycoon/App/Program.cs" Link="App/%(Filename)%(Extension)" />

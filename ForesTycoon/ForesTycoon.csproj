@@ -16,7 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../ForesTycoon.Desktop/ForesTycoon.Desktop.csproj" />
-    <Compile Include="App/Program.cs;Diagnostics/*.cs;Properties/AssemblyInfo.cs" />
+    <Compile Include="App/Program.cs" />
     <Using Include="ForesTycoon.Rules" />
     <Using Include="ForesTycoon.Engine" />
     <Using Include="ForesTycoon.Ecology" />

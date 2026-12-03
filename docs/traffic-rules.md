@@ -83,7 +83,7 @@ teherautómozgás, eltérő munkakeretek, mentés, függő projektcsere és pusz
 parancsnaplóból történő visszajátszás. A hosszú eseménysor 64×64 és 256×256
 pályán, hét munkavégzési egységes folytatásokkal is ellenőrzött.
 
-CPU-mérés: `dotnet run --project ForesTycoon -c Release --no-build -- --traffic-benchmark`.
+CPU-mérés: `dotnet run --project ForesTycoon.Diagnostics -c Release --no-build -- --traffic-benchmark`.
 Egy bemelegítő áthaladás után 3000 eseményt dolgoz fel 64×64 és 256×256 pályán,
 4 ms-os gazdakerettel és hívásonként 16 determinisztikus munkaegységgel.
 A generálás, a sor feltöltése és a grafika nincs a mérésben; ez nem teljes

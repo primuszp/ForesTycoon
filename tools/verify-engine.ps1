@@ -17,14 +17,14 @@ try {
         '--blame-hang-timeout', '180s', '--blame-hang-dump-type', 'none',
         '--results-directory', 'artifacts/engine-validation/tests')
     if ($Stress) {
-        $gameAssembly = 'ForesTycoon/bin/Release/net8.0/ForesTycoon.dll'
+        $gameAssembly = 'ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll'
         Invoke-DotNet @($gameAssembly, '--memory-performance-probe', 'artifacts/engine-validation/memory', '40')
         Invoke-DotNet @($gameAssembly, '--background-wait-stress', '60')
         Invoke-DotNet @($gameAssembly, '--simulation-soak', "$StressMonths", '16', '42', 'artifacts/engine-validation/soak-16')
         Invoke-DotNet @($gameAssembly, '--simulation-soak', "$StressMonths", '32', '7', 'artifacts/engine-validation/soak-32')
     }
     if ($Native) {
-        $gameAssembly = 'ForesTycoon/bin/Release/net8.0/ForesTycoon.dll'
+        $gameAssembly = 'ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll'
         foreach ($smoke in @('--render-environment-smoke-test', '--checkpoint-smoke-test', '--forest-smoke-test', '--graphics-smoke-test',
             '--seasonal-weather-smoke-test', '--tree-growth-smoke-test', '--dendro-tree-smoke-test', '--material-alpha-smoke-test', '--truck-smoke-test', '--wildlife-smoke-test', '--ui-font-smoke-test', '--smoke-test')) {
             Invoke-DotNet @($gameAssembly, $smoke)

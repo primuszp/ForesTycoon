@@ -58,7 +58,7 @@ példányokra lép működésbe:
 
 ## Ellenőrzés és korlátok
 
-`dotnet run --project ForesTycoon -- --oak-study-preview`
+`dotnet run --project ForesTycoon.Diagnostics -- --oak-study-preview`
 
 A tanulmány ugyanazt a 42-es seedű fát mutatja három irányból, lombosan
 és lomb nélkül. Mérete 18 m magasság, 0,85 m mellmagassági átmérő és

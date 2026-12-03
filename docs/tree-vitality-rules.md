@@ -63,7 +63,7 @@ a többhónapos csoportosítást és a naplóból visszajátszást ellenőrzi.
 A régi natív önritkulási tesztek helyét világszintű gráftesztek vették át.
 Az editor füsttesztje mind a négy gráfot kirajzolja.
 
-Release mérés: `dotnet run --project ForesTycoon -c Release --no-build -- --tree-vitality-benchmark`.
+Release mérés: `dotnet run --project ForesTycoon.Diagnostics -c Release --no-build -- --tree-vitality-benchmark`.
 .NET 8.0.32, `DOTNET_TieredCompilation=0`; felmelegített gráffutás,
 4 ms célú gazdakeret, hívásonként 16 determinisztikus munkaegység.
 A teljes havi erdőmunka mérése sok fa egyszerre történő elhalásával:

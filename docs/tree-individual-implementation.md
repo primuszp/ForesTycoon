@@ -28,9 +28,9 @@ A ködforrások, villámcsapási koronapontok és az állatok szabad helyei is a
 
 ```powershell
 dotnet test ForesTycoon.sln --no-restore
-dotnet run --project ForesTycoon/ForesTycoon.csproj --no-build -- --tree-growth-smoke-test
-dotnet run --project ForesTycoon/ForesTycoon.csproj --no-build -- --forest-smoke-test
-dotnet run --project ForesTycoon/ForesTycoon.csproj --no-build -- --logistics-smoke-test
+dotnet run --project ForesTycoon.Diagnostics --no-build -- --tree-growth-smoke-test
+dotnet run --project ForesTycoon.Diagnostics --no-build -- --forest-smoke-test
+dotnet run --project ForesTycoon.Diagnostics --no-build -- --logistics-smoke-test
 ```
 
 A headless tesztek a folytonos méretet és havi határt, érett fák vastagodását, éves növedéket, stabil azonosítókat/helyeket, részrakodási anyagmérleget, eltérő képkockahosszokat, újratelepítést, tönkméretet és az egyedek determinisztikus újragenerálását vizsgálják.

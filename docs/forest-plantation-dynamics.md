@@ -47,7 +47,7 @@ Az elhalt egyed növekedése megáll, lombja eltűnik. Két évig álló száraz
 
 ```powershell
 dotnet test --no-restore
-dotnet run --project ForesTycoon --no-build -- --plantation-smoke-test
+dotnet run --project ForesTycoon.Diagnostics --no-build -- --plantation-smoke-test
 ```
 
 A tesztek mind a négy faj sorhelyeit, a tartós kijelölést, az átlós szomszéd árnyékolását, a versenytárs eltávolítása utáni erőforrás-felszabadulást, a holtfa és kitermelés elkülönítését, az öregkor előtti önritkulást, az aszályt és az eltérő képkockahosszok determinisztikus eredményét vizsgálják. A rejtett OpenGL-próba valódi játékgeometriáról készít képeket az `artifacts/plantations` mappába, és ellenőrzi a tartós jelölés láthatóságát, gyorsítótárát, terepkövetését és a mentés visszajátszását.

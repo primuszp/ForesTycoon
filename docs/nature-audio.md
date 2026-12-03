@@ -63,7 +63,7 @@ A fájl loop-jelölése nem garantál kattanásmentes véget: hallgasd meg, és 
 ```sh
 dotnet test ForesTycoon.Tests/ForesTycoon.Tests.csproj
 # Natív hívások ellenőrzése szintetikus hanggal, grafikus ablak nélkül:
-ALSOFT_DRIVERS=null dotnet run --project ForesTycoon/ForesTycoon.csproj -- --audio-smoke-test
+ALSOFT_DRIVERS=null dotnet run --project ForesTycoon.Diagnostics -- --audio-smoke-test
 # Valódi hangeszközön: hagyd el az ALSOFT_DRIVERS=null beállítást.
 git ls-files -- ForesTycoon/Assets/Licensed/Audio
 ```

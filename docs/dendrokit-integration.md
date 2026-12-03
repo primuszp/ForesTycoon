@@ -95,11 +95,11 @@ a fenti paraméterek a ForesTycoon saját megvalósításához tartoznak.
 
 ```powershell
 dotnet test ForesTycoon.sln
-dotnet run --project ForesTycoon -- --vegetation-preview
-dotnet run --project ForesTycoon -- --vegetation-benchmark
-dotnet run --project ForesTycoon -- --dendro-tree-preview
-dotnet run --project ForesTycoon -- --dendro-tree-smoke-test
-dotnet run --project ForesTycoon -- --forest-smoke-test
+dotnet run --project ForesTycoon.Diagnostics -- --vegetation-preview
+dotnet run --project ForesTycoon.Diagnostics -- --vegetation-benchmark
+dotnet run --project ForesTycoon.Diagnostics -- --dendro-tree-preview
+dotnet run --project ForesTycoon.Diagnostics -- --dendro-tree-smoke-test
+dotnet run --project ForesTycoon.Diagnostics -- --forest-smoke-test
 ```
 
 A `vegetation-preview` az `artifacts/vegetation-benchmark/vegetation.png`

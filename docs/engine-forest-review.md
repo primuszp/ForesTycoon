@@ -17,7 +17,7 @@ A vizsgálat a fix lépéses szimulációra, a rendszerek futtatására, a rende
 
 ```powershell
 dotnet test ForesTycoon.sln --no-restore
-dotnet run --project ForesTycoon/ForesTycoon.csproj --no-build -- --forest-smoke-test
+dotnet run --project ForesTycoon.Diagnostics --no-build -- --forest-smoke-test
 dotnet run --project ForesTycoon/ForesTycoon.csproj --no-build -- --capture-frame artifacts/forest-review
 ```
 

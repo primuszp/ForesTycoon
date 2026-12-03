@@ -238,7 +238,7 @@ Validation:
 
 ```sh
 dotnet test ForesTycoon.sln
-dotnet run --project ForesTycoon/ForesTycoon.csproj -- --forest-smoke-test
+dotnet run --project ForesTycoon.Diagnostics -- --forest-smoke-test
 dotnet run --project ForesTycoon/ForesTycoon.csproj -- --smoke-test
 ```
 
@@ -249,7 +249,7 @@ The dedicated forest smoke test creates a hidden OpenGL window and checks stable
 Run the repeatable rendering benchmark with:
 
 ```sh
-dotnet run --project ForesTycoon/ForesTycoon.csproj -- --forest-benchmark
+dotnet run --project ForesTycoon.Diagnostics -- --forest-benchmark
 ```
 
 The benchmark uses 1280×720, 4× MSAA, ten warm-up frames and ninety measured frames per view. GL.Finish includes GPU completion in the elapsed time; it is used only by diagnostics. Simulation, UI, input and swap are excluded, and cold cache/terrain generation costs are outside the steady-state measurements.

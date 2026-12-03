@@ -105,7 +105,7 @@ A fotókat a fajok habitusának összevetésére használtuk. A hat oszlop a já
 
 A szezonális modellépítés az évszakváltáshoz szükséges faanyagot egy menetben készíti. A lombcsoportok keresése megőrzi a legközelebbi kiindulópont távolságát. A koronafelület mintavétele a sugarat metsző lombtömegekre korlátozódik. A szín a korona meglévő felületi változatosságát követi, a háló egyes csúcspontjain egyszer számítjuk ki.
 
-A CPU-mérés parancsa `dotnet run -c Release --project ForesTycoon -- --tree-generation-benchmark`. Egy kör 16 faj × 6 életfázis × 2 mag × 3 részletesség. Hat bemelegítő kör után 15 kör mediánja kerül a kimenetre. Az ágváz-gyorsítótár ekkor már meleg. A játékbeli GPU-képkockaidőt külön a `--vegetation-benchmark` méri, működő OpenGL-környezetben.
+A CPU-mérés parancsa `dotnet run -c Release --project ForesTycoon.Diagnostics -- --tree-generation-benchmark`. Egy kör 16 faj × 6 életfázis × 2 mag × 3 részletesség. Hat bemelegítő kör után 15 kör mediánja kerül a kimenetre. Az ágváz-gyorsítótár ekkor már meleg. A játékbeli GPU-képkockaidőt külön a `--vegetation-benchmark` méri, működő OpenGL-környezetben.
 
 Az első koronaátdolgozás mérése a magonc és a csemete külön modellezése előtt, macOS arm64-en, Release fordításban, a `fd1d6c6` verzióhoz viszonyítva. A két generátort ugyanaz a mérőprogram futtatta, verziónként három külön folyamatban, váltott sorrendben. A táblázat a három futás mediánját adja.
 
