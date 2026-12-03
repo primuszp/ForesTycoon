@@ -226,7 +226,7 @@ public sealed class FoundationPersistenceTests
     public void InventoryPublicationWaitsForCompletionAndIncludesTheLastVehicleStep()
     {
         using var world = FlatWorld(); var map = world.Map;
-        map.BuildRoadTilePath(34, 210, RoadPaving.Macadam);
+        map.BuildRoadTilePath(34, 210, RoadPaving.Macadam); world.Forest.Clear();   // the scenario plants the roadside: free a landing
         int tile = Enumerable.Range(0, map.Tiles.Count).First(world.Logistics.CanPlaceStack);
         Assert.True(world.Logistics.PlaceStack(tile), world.Logistics.Status); world.Logistics.StackAt(tile).Add(10, 100);
         world.Update(1d / 30);

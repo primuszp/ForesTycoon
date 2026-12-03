@@ -175,8 +175,9 @@ public sealed class GraphicsBackendTests
         try {
             var effects = new WorldEffectSystem();
             for (int i = 0; i < 1000; i++) effects.Spawn(WorldEffectKind.TreePlanted, new(i, 0, 0));
+            effects.Update(.2);   // a pulse at progress 0 draws nothing; one 24-segment ring shows a moment later
             Assert.Equal(128, EffectRenderer.Draw(effects, .5f, 128));
-            Assert.Equal(128 * 40, backend.Vertices.Length); Assert.Equal(1000, effects.Count);
+            Assert.Equal(128 * 48, backend.Vertices.Length); Assert.Equal(1000, effects.Count);
             Assert.Equal(0, EffectRenderer.Draw(effects, .5f, 0));
         } finally { RenderDevice.Dispose(); RenderBackendSelection.UseOpenGl(); }
     }
