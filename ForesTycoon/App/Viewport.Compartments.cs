@@ -142,7 +142,7 @@ sealed partial class Viewport
                 ImGui.TableNextColumn();
                 var c = CompartmentPanel.Colour(parcel.Number);
                 var at = ImGui.GetCursorScreenPos();
-                ImGui.GetWindowDrawList().AddRectFilled(at + new Vec2(0, 3), at + new Vec2(4, ImGui.GetTextLineHeight() + 1), (uint)(0xff000000 | c.B << 16 | c.G << 8 | c.R), 2);
+                ImGui.GetWindowDrawList().AddRectFilled(at + new Vec2(0, 3), at + new Vec2(4, ImGui.GetTextLineHeight() + 1), 0xff000000u | (uint)c.B << 16 | (uint)c.G << 8 | c.R, 2);
                 ImGui.SetCursorScreenPos(at + new Vec2(9, 0));
                 if (ImGui.Selectable(log.CompartmentName(parcel.Number) + "##reg" + parcel.Number, management.Selection.Parcel == parcel, ImGuiSelectableFlags.SpanAllColumns))
                     SelectCompartment(parcel);

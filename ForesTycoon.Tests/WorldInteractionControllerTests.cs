@@ -50,7 +50,7 @@ public class WorldInteractionControllerTests
         input.SelectTool(TerrainEditTool.HarvestForest);
         target.Events.Clear();
         input.UpdateGesture();
-        Assert.Empty(target.Events.Where(e => e.StartsWith("forestry-preview")));
+        Assert.DoesNotContain(target.Events, e => e.StartsWith("forestry-preview"));
         target.HoveredTileId = 34; input.UpdateGesture();
         target.HoveredTileId = 35; input.UpdateGesture();
         Assert.Equal(new[] { "forestry-preview:34:34:True" }, target.Events.Where(e => e.StartsWith("forestry-preview")));
@@ -240,6 +240,6 @@ public class WorldInteractionControllerTests
             Events.Add($"forestry-preview:{startTileId}:{endTileId}:{removal}");
         public void ClearForestryPreview() => Events.Add("forestry-clear");
         public int[] Compartment { get; set; } = [];
-        public int[] CompartmentTiles(int tile) => Compartment.Contains(tile) ? Compartment : null;
+        public int[]? CompartmentTiles(int tile) => Compartment.Contains(tile) ? Compartment : null;
     }
 }
