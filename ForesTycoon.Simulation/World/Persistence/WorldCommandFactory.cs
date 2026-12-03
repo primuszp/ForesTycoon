@@ -44,6 +44,7 @@ namespace ForesTycoon
             WorldCommandKind.ThinForestArea => new ThinForestAreaCommand(record.A, record.B, record.C),
             WorldCommandKind.HarvestForestArea => new HarvestForestAreaCommand(record.A, record.B),
             WorldCommandKind.DigCanal => new DigCanalCommand(record.A, record.B),
+            WorldCommandKind.ForestCalendar => new ForestCalendarCommand(record.A, record.Flag, record.B),
             WorldCommandKind.DispatchFireTruck => new DispatchFireTruckCommand(record.A, record.B - 1),
             _ => throw new InvalidOperationException($"Unknown world command kind: {record.Kind}.")
         };

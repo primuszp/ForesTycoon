@@ -19,7 +19,13 @@ A játékos a meglévő 8×6-os tölgyest a 45. évében kapja meg. A fűrészma
 
 ## Két időlépték egy birtokon
 
-A malmi vállalás határidejét a pálya naptárában mutassuk. A fuvar befejezéséig gyorsító játékos megállíthatja az időt az első átvételnél vagy egy elakadásnál. Az erdőnevelési nézetben a következő beavatkozás ideje és a gyérítés után megmaradó állomány legyen látható. Így az első pályán egy műszak megszervezését lehet megtanulni, ugyanazt a részletet később a véghasználatig lehet követni.
+A sebességválasztó az erdőnaptárt gyorsítja. Az alapvilágban 1×-en egy valós óra, 100×-on 36, 200×-on 18, 300×-on 12 másodperc egy erdőév, ha a gép tartja az ütemet. A növekedés, az évszakok és a havi elhalási szabályok ezzel a naptárral haladnak. A járművek, a gépmunka és az animáció órája végig az 1× ütemét követi.
+
+Az **Állomány** nézet csempetérképén kattints egy törzsre. A részlet gyérítési előnézetében jobb kattintással választható ki a követett fa. A terepen egy felirat mutatja a helyét, az állománypanelen az azonosítóját, korát, magasságát, törzsátmérőjét és vitalitását látod. Amikor a processzor a követett fához ér és dolgozik rajta, a naptár 1×-re vált. Amikor a processzor lerakta a fát az erdei sarangra, a választott fokozat folytatódik. A mentés megőrzi a követett egyedet és a naptár fokozatát.
+
+A két kimenet a repó gyökeréből a `dotnet run --project ForesTycoon.Diagnostics -c Release -- --verify-oak-lifetimes` paranccsal ellenőrizhető. A próba a tölgyes-fuvar pálya 208-as fáját egy évig növeszti 200×-os naptárral. Ugyanabból a mentésből indul a malomig tartó kitermelés és az a futás, amelyben a fa állva marad a természetes elhalásig. A parancs végén megadott mappába a próba elmenti a közös kezdőállapotot, a döntést, a malmi átvételt és az elhalást.
+
+A malmi vállalás határidejét a pálya naptárában mutassuk. A fuvart követő játékos megállíthatja az időt az első átvételnél vagy egy elakadásnál. Az erdőnevelési nézetben a következő beavatkozás ideje és a gyérítés után megmaradó állomány legyen látható. Így az első pályán egy műszak megszervezését lehet megtanulni, ugyanazt a részletet később a véghasználatig lehet követni.
 
 ## Az első mérföldkő szabályai
 

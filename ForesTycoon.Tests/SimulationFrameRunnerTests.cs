@@ -19,6 +19,19 @@ public class SimulationFrameRunnerTests
         Assert.Equal(30UL, runner.Clock.Tick);
     }
 
+    [Fact]
+    public void ExpensiveForestTicksCanUseTheCatchUpBudgetAtTheNormalMachinePace()
+    {
+        var runner = SimulationFrameRunner.Interactive();
+        runner.Clock.Speed = ForestCalendar.OperationalPace;
+        runner.AdvanceWork(8d / 30, () => 0, _ => false);
+        runner.AdvanceWork(0, () => 0, _ => true);
+        Assert.Equal(7, runner.FrameWorkMilliseconds);
+        // A preempted frame may legitimately yield after the first completed tick.
+        runner.AdvanceWork(0, () => 0, _ => true);
+        Assert.Equal(2ul, runner.Clock.Tick);
+    }
+
     [Theory]
     [InlineData(3)]
     [InlineData(double.PositiveInfinity)]

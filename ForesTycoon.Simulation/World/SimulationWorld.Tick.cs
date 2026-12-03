@@ -89,6 +89,7 @@ partial class SimulationWorld
 
     private IEnumerable<int> UpdateWork(double fixedDeltaSeconds)
     {
+        double forestSeconds = fixedDeltaSeconds * EffectiveCalendarSpeed;
         LastRuleStepMilliseconds = null;
         if (pendingForestRateRefresh) {
             foreach (int unit in forest.RefreshEnvironmentRatesWork()) yield return unit;
@@ -97,10 +98,23 @@ partial class SimulationWorld
         foreach (int unit in dynamics.StepWork(fixedDeltaSeconds, forest.ForestYear * ecosystem.ForestYearSeconds)) yield return unit;
         tickProfiler.Enter(TickPhase.Ecology);
         int previousQuarter = (int)Math.Floor(forest.ForestYear * 4 + 1e-9);
-        foreach (int unit in ecosystem.UpdateWork(fixedDeltaSeconds)) yield return unit;
+        // Periodic water and weather rules feed the next ecological interval. Keep their
+        // samples interleaved even when a single operational tick spans several forest seconds.
+        double lastForestInterval = forestSeconds;
+        if (forestSeconds > fixedDeltaSeconds) {
+            double untilRules = RuleStepSeconds - roadWeatherSeconds;
+            while (lastForestInterval > untilRules) {
+                foreach (int unit in ecosystem.UpdateWork(untilRules)) yield return unit;
+                foreach (int unit in WeatherRoadsWork(untilRules)) yield return unit;
+                lastForestInterval -= untilRules;
+                untilRules = RuleStepSeconds;
+            }
+        }
+        foreach (int unit in ecosystem.UpdateWork(lastForestInterval)) yield return unit;
         tickProfiler.Enter(TickPhase.Logistics);
-        Logistics.AdvanceFenceWear(fixedDeltaSeconds / ecosystem.ForestYearSeconds);
+        Logistics.AdvanceFenceWear(forestSeconds / ecosystem.ForestYearSeconds);
         // Both fleets use the same sampled clock for this logical tick, including dynamic formula hooks.
+        Logistics.FollowedTreeId = (ulong)Calendar.FollowedTree;
         vehicles.TimeScale = Tuning[Tune.VehicleTimeScale];
         vehicles.Spec = Tuning.SampleTruck();
         foreach (int unit in Logistics.UpdateWork(fixedDeltaSeconds * vehicles.TimeScale)) yield return unit;
@@ -108,7 +122,7 @@ partial class SimulationWorld
         // Machinery moves in logistics. Its passages affect the road before the timed rules read it.
         foreach (int unit in TrafficWork()) yield return unit;
         foreach (int unit in Environment.RefreshVegetationWork()) yield return unit;
-        foreach (int unit in WeatherRoadsWork(fixedDeltaSeconds)) yield return unit;
+        foreach (int unit in WeatherRoadsWork(lastForestInterval)) yield return unit;
         tickProfiler.Enter(TickPhase.Wildlife);
         double wildlifeTimeScale = behaviorPolicy.Gameplay.Evaluate("wildlife.timeScale", forest.ForestYear, wildlife.Animals.Count);
         foreach (int unit in wildlife.UpdateWork(fixedDeltaSeconds * wildlifeTimeScale, map, forest, Environment)) yield return unit;

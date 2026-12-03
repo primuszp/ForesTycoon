@@ -37,6 +37,10 @@ partial class SimulationWorld
     // The only command dispatcher; callers choose a work budget, never a different gameplay implementation.
     private IEnumerable<int> ExecuteCommandWork(IWorldCommand command)
     {
+        if (command is ForestCalendarCommand) {
+            command.Execute(this);
+            yield break;
+        }
         var record = command.ToRecord(worldTick);
         ForestCompartment parcel = null;
         TreatmentPlan issuing = null;

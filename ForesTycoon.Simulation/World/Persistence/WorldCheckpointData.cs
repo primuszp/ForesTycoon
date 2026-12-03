@@ -69,7 +69,8 @@ namespace ForesTycoon
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? EnteredRut = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ForwarderRouteDecision LastLoadedRoute = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LoadedHaulActual? LastHaulActual = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimberHaulOrder Haul = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimberHaulOrder Haul = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ulong FollowedTreeInLoad = 0);
     internal sealed record UpkeepCheckpoint(float Wear, bool Broken, float RepairLeft, uint Seed, int Breakdowns,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ServiceBooked = false);
     internal sealed record DepotCheckpoint(int TileId, int[] Footprint, CheckpointPosition Position);
@@ -118,5 +119,6 @@ namespace ForesTycoon
         PresentationBindings Presentation = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, RoadMaintenanceState> RoadMaintenance = null,
         // Null in saves made before natural disturbances existed: no fire, endemic insects, no fire trucks.
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DisasterCheckpoint Disasters = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DisasterCheckpoint Disasters = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ForestCalendar Calendar = null);
 }

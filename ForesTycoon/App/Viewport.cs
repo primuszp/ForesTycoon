@@ -70,14 +70,8 @@ namespace ForesTycoon
         private readonly FrameClock frameClock = new FrameClock();
         private readonly SimulationFrameRunner simulation = SimulationFrameRunner.Interactive();
         private FixedStepClock simulationClock => simulation.Clock;
-        /// <summary>
-        /// Simulated seconds per real second at "1×". The game's 1× is a slow, thoughtful calendar (a year an hour) while
-        /// vehicles still move in real time (their clock runs <see cref="GameWorld.VehicleTimeScale"/> times faster). At
-        /// 2–4× the calendar runs at Transport Tycoon's normal pace (4×: a 15-minute year).
-        /// </summary>
-        internal const double GamePace = 0.25;
-        /// <summary>The speed the player sees and picks (1×, 2×, 4× … 256×).</summary>
-        private double GameSpeed { get => simulationClock.Speed / GamePace; set => simulationClock.Speed = value * GamePace; }
+        internal const double GamePace = ForestCalendar.OperationalPace;
+        private int GameSpeed { get => world.Calendar.Speed; set => world.QueueCalendarSpeed(value); }
         private readonly FramePerformanceMonitor performance = new FramePerformanceMonitor();
         private IForestFrameTiming forestFrameTiming;
         private ForestDetailMode? sampledForestMode;
@@ -210,7 +204,7 @@ namespace ForesTycoon
                 RenderBackendSelection.Window.SetSwapInterval(this, frameProfilePath == null && smokeTestFrameLimit == null ? 1 : 0);
                 graphicsAdapter = RenderDevice.Backend.RendererName;
                 postProcess = new DioramaPostProcess(multisampleScene: true);
-                GameSpeed = 1;   // start at the slow 1×
+                simulationClock.Speed = GamePace;
                 imgui = new ImGuiController(ImGuiController.Hud, rasterScale: DpiScale);
                 HudTheme.Apply();
                 isLoaded = false;

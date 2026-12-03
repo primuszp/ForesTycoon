@@ -65,6 +65,14 @@ namespace ForesTycoon
             DrawVehiclesWindow();
             UpdateOrderOverlay();
             DrawOrderTooltip();
+            if (CompartmentPanel.FollowedTree(world) is {} followed) {
+                var tree = followed.Tree;
+                var point = world.SelectionPoint(tree.TileId, tree.U, tree.V);
+                if (WorldToScreen(point, out var screen)) {
+                    string state = followed.Outcome ?? $"{tree.Age(followed.Year):0.0} év";
+                    PlaceScreenLabel(screen, $"{Capitalize(ForestSpeciesName(tree.Species))} #{tree.Id} · {state}", SelectionStyle.Amber, out _);
+                }
+            }
             DrawStackLabels();
             DrawScopeLabel();
             DrawConfirmations();
@@ -152,10 +160,10 @@ namespace ForesTycoon
             return clicked;
         }
 
-        private void SpeedButton(string id, GameIcon icon, double speed, float size, string title)
+        private void SpeedButton(string id, GameIcon icon, int speed, float size, string title)
         {
             bool active = !simulationClock.IsPaused && Math.Abs(GameSpeed - speed) < 0.001;
-            if (HudTheme.IconButton(id, icon, size, active, title, null, "A szimuláció, a növekedés és a szállítás sebessége."))
+            if (HudTheme.IconButton(id, icon, size, active, title, null, "Az erdőnaptár sebessége. A gépek a megszokott tempóban dolgoznak."))
             {
                 GameSpeed = speed;
                 simulationClock.IsPaused = false;
@@ -168,14 +176,14 @@ namespace ForesTycoon
             if (captureDirectory != null && !captureSeasons && !captureOakTour && frameIndex == 284) ImGui.OpenPopup("simulation-speed");
             bool active = !simulationClock.IsPaused && GameSpeed >= 4;
             if (HudTheme.IconButton("fast-forward", GameIcon.Faster, size, active,
-                $"Időgyorsítás ({GameSpeed:0}×)", null,
-                "Válassz 4×–256× sebességet az erdő fejlődésének megfigyeléséhez. Nagy terhelésnél az elért gyorsítás kisebb lehet."))
+                $"Erdőnaptár ({GameSpeed:0}×)", null,
+                "Válassz 4×–300× sebességet az erdő fejlődésének megfigyeléséhez. Nagy terhelésnél az elért gyorsítás kisebb lehet."))
                 ImGui.OpenPopup("simulation-speed");
             if (ImGui.IsPopupOpen("simulation-speed"))
                 ImGui.SetNextWindowPos(menuPosition, ImGuiCond.Appearing);
             if (ImGui.BeginPopup("simulation-speed"))
             {
-                foreach (int speed in new[] { 4, 8, 16, 32, 64, 128, 256 })
+                foreach (int speed in ForestCalendar.Speeds.AsSpan(2))
                     if (ImGui.MenuItem($"{speed}×", "", !simulationClock.IsPaused && GameSpeed == speed))
                     {
                         GameSpeed = speed;
@@ -896,7 +904,7 @@ namespace ForesTycoon
             HudTheme.KeyValue("Besugárzás", $"{environment.Radiation * 100:0}%");
             HudTheme.Meter("Gyökérzóna átlagos víztelítettsége", (float)environment.MeanSoil, $"{environment.MeanSoil * 100:0}%",
                 new NVec4(0.36f, 0.62f, 0.86f, 1f));
-            ImGui.TextDisabled($"1 erdőév = {environment.ForestYearSeconds / GamePace / 60:0.#} perc 1×-en, {environment.ForestYearSeconds / GamePace / 60 / GameSpeed:0.#} perc most");
+            ImGui.TextDisabled($"1 erdőév = {environment.ForestYearSeconds / GamePace / 60:0.#} perc 1×-en, {environment.ForestYearSeconds / GamePace / 60 / world.EffectiveCalendarSpeed:0.#} perc most");
             if (world.Soils != null && ImGui.CollapsingHeader("Talaj, víz és klíma térképe"))
                 EcologyRasterView.Draw(world.Soils, environment, ref ecologyRasterLayer, ref ecologyRasterSelection);
 

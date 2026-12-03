@@ -8,7 +8,7 @@ namespace ForesTycoon.Ecology
         /// <summary>
         /// Default tempo: 900 simulated seconds per year. The viewport's 1× runs a quarter simulated second per real
         /// second (a year an hour, a season a quarter of an hour); 4× is Transport Tycoon's normal pace (a ~15-minute
-        /// year, as its 74-tick, ~2 s day gives). The speed menu goes up to 256×.
+        /// year, as its 74-tick, ~2 s day gives). The calendar multiplier changes forest years per minute.
         /// </summary>
         internal const double DefaultGameSecondsPerYear = 900;
         /// <summary>Slowest tempo a world may use.</summary>

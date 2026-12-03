@@ -95,6 +95,7 @@ internal sealed class CompartmentPanel
             continuous = plan.ContinuousCover;
             conversion = plan.Conversion;
         }
+        DrawFollowedTree(world);
         float mapTop = ImGui.GetCursorPosY();
         if (selected >= 0 && !drawing) {
             var cell = world.Forest.Habitat.GetForestTileGeometry(selected);
@@ -106,7 +107,7 @@ internal sealed class CompartmentPanel
                 ImGui.TextUnformatted("A részlet fáinak felmérése…");
             } else if (world.Forest.TryGetPresentedPatch(selected, out var live) && live.Count > 0) {
                 ImGui.SeparatorText("Állománytérkép");
-                DrawStemMap(cell, live.Trees.AsSpan(0, live.Count), world.Forest.ForestYear);
+                DrawStemMap(world, cell, live.Trees.AsSpan(0, live.Count), world.Forest.ForestYear);
             }
         }
         ImGui.SeparatorText("Erdőrészlet");
@@ -313,14 +314,16 @@ internal sealed class CompartmentPanel
         draw.PushClipRect(origin, origin + size, true);
         foreach (int tile in parcel.Tiles) draw.AddRectFilled(At(tile,0,0), At(tile,1,1), 0xff354034);
         ulong? nearest = null;
+        int nearestTile = -1;
         float nearestDistance = 64;
         foreach (var stem in preview.Stems) {
             var p = At(stem.Tile, stem.U, stem.V);
             draw.AddCircleFilled(p, Math.Max(1f, stem.CrownRadius * scale), 0x685f995c, 12);
             float distance = Vec2.DistanceSquared(p, io.MousePos);
-            if (hover && distance < nearestDistance) { nearest = stem.Id; nearestDistance = distance; }
+            if (hover && distance < nearestDistance) { nearest = stem.Id; nearestTile = stem.Tile; nearestDistance = distance; }
         }
         if (nearest is {} hit && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) Selection.ToggleStem(hit, io.KeyShift);
+        if (nearest is {} followed && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) world.QueueFollowTree(nearestTile, followed);
         foreach (var edge in Selection.Outline)
             draw.AddLine(At(edge.Tile, edge.U0, edge.V0), At(edge.Tile, edge.U1, edge.V1), 0xff80d2ff, 1.6f);
         foreach (var stem in preview.Stems) DrawTreeChoice(draw, preview, stem.Id, At(stem.Tile,stem.U,stem.V), Math.Clamp(stem.Diameter*.5f*scale+2,3,9));
@@ -333,11 +336,40 @@ internal sealed class CompartmentPanel
         ImGui.TextUnformatted($"Tervezett körlapkivétel · {preview.Survey.MarkedPercent:F1}%");
         if (preview.OccupiedTiles > 0) ImGui.TextWrapped($"Már foglalt munkaterület · {preview.OccupiedTiles} csempe kimaradt.");
         ImGui.TextWrapped("Áthúzott kör · kivétel. Zöld négyzet · kézzel megtartott fa. Pont · állva marad.");
-        ImGui.TextWrapped("Kattintás · jelölés váltása. Shift + kattintás · egyedi jelölés törlése. Görgő · nagyítás. Középső gomb · mozgatás.");
+        ImGui.TextWrapped("Kattintás · jelölés váltása. Jobb kattintás · fa követése. Shift + kattintás · egyedi jelölés törlése. Görgő · nagyítás. Középső gomb · mozgatás.");
         DrawEditStatus(Selection);
     }
 
-    private static void DrawStemMap(ForestTileGeometry cell, ReadOnlySpan<ForestTree> trees, double year)
+    internal readonly record struct FollowedStem(ForestTree Tree, double Year, string Outcome = null);
+
+    internal static FollowedStem? FollowedTree(GameWorld world)
+    {
+        var calendar = world.Calendar;
+        if (calendar.FollowedTree == 0 || !world.Forest.TryGetPresentedPatch(calendar.FollowedTile, out var patch)) return null;
+        ulong id = (ulong)calendar.FollowedTree;
+        for (int i = 0; i < patch.Count; i++)
+            if (patch.Trees[i].Id == id) return new(patch.Trees[i], world.Forest.ForestYear);
+        if (patch.Stumps != null) foreach (var stump in patch.Stumps)
+            if (stump.Felled.Id == id) return new(stump.Felled, stump.FelledYear, "Kitermelve · tuskó");
+        if (patch.DeadTrees != null) foreach (var dead in patch.DeadTrees)
+            if (dead.Tree.Id == id) return new(dead.Tree, dead.DeathYear, dead.Windthrown ? "Széldöntés · fekvő holtfa" : "Elpusztult · holtfa");
+        return null;
+    }
+
+    private static void DrawFollowedTree(GameWorld world)
+    {
+        if (world.Calendar.FollowedTree == 0) return;
+        ImGui.SeparatorText($"Követett fa #{world.Calendar.FollowedTree}");
+        if (FollowedTree(world) is {} follow) {
+            var size = follow.Tree.At(follow.Year);
+            if (follow.Outcome != null) ImGui.TextUnformatted(follow.Outcome);
+            ImGui.TextWrapped($"{follow.Tree.Age(follow.Year):0.0} éves · {size.Height:0.0} m · Ø {size.Diameter * 100:0.0} cm");
+            if (follow.Outcome == null) ImGui.TextUnformatted($"Vitalitás {follow.Tree.Health:P0}");
+        } else ImGui.TextDisabled("A törzs maradványai már nem láthatók.");
+        if (ImGui.SmallButton("Követés befejezése")) world.QueueFollowTree(-1, 0);
+    }
+
+    private static void DrawStemMap(GameWorld world, ForestTileGeometry cell, ReadOnlySpan<ForestTree> trees, double year)
     {
         var tileSize = new Vec2(cell.Width, cell.Height);
         Vec2 Position(in ForestTree tree) => new Vec2(tree.U, tree.V) * tileSize;
@@ -356,7 +388,7 @@ internal sealed class CompartmentPanel
         var size = span * scale + new Vec2(2 * padding);
         var origin = ImGui.GetCursorScreenPos();
         var tileOrigin = origin + new Vec2(padding) - min * scale;
-        ImGui.Dummy(size);
+        ImGui.InvisibleButton("##follow-stem", size);
         var draw = ImGui.GetWindowDrawList();
         draw.AddRectFilled(origin, origin + size, 0xff222a23);
         draw.PushClipRect(origin, origin + size, true);
@@ -368,15 +400,25 @@ internal sealed class CompartmentPanel
         foreach (ref readonly var tree in trees)
             draw.AddCircle(Centre(tree), CrownRadius(tree), 0xff99b492);
         draw.AddRect(tileOrigin, tileOrigin + tileSize * scale, 0xc0cad0c2);
+        ForestTree? nearest = null;
+        float nearestDistance = 64;
         foreach (ref readonly var tree in trees) {
             var at = Centre(tree);
+            if ((ulong)world.Calendar.FollowedTree == tree.Id)
+                draw.AddCircle(at, 6, 0xff80d2ff, 16, 2);
+            float distance = Vec2.DistanceSquared(at, ImGui.GetIO().MousePos);
+            if (distance < nearestDistance) { nearest = tree; nearestDistance = distance; }
             float radius = Math.Max(1.35f, tree.At(year).Diameter * .5f * scale);
             draw.AddCircleFilled(at, radius + .8f, 0xff283120);
             draw.AddCircleFilled(at, radius, 0xff94c6e4);
         }
         draw.PopClipRect();
         draw.AddRect(origin, origin + size, 0xff798774);
+        if (nearest is {} hit && ImGui.IsItemHovered()) {
+            ImGui.SetTooltip($"Fa #{hit.Id} · kattints a követéshez");
+            if (ImGui.IsItemClicked()) world.QueueFollowTree(hit.TileId, hit.Id);
+        }
         ImGui.TextDisabled($"Csempe · {cell.Width:0.#} × {cell.Height:0.#} m · {trees.Length} fa");
-        ImGui.TextWrapped("Zöld kör · koronavetület. Okker korong · törzskeresztmetszet.");
+        ImGui.TextWrapped("Zöld kör · koronavetület. Kattints egy törzsre az egyed követéséhez.");
     }
 }

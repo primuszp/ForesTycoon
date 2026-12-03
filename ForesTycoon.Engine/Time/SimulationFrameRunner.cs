@@ -57,7 +57,9 @@ namespace ForesTycoon.Engine
         internal double FrameWorkMilliseconds => frameWorkMilliseconds;
         private void BeginFrame()
         {
-            double pressure = Math.Clamp((Clock.PendingSimulationSeconds - Clock.StepSeconds * 2) / .1, 0, 1);
+            // At the normal machine pace the clock keeps at most two ticks of debt.
+            // Use the catch-up budget while a long forest update is holding up the next tick.
+            double pressure = Math.Clamp(Clock.PendingSimulationSeconds / Clock.StepSeconds - 1, 0, 1);
             frameWorkMilliseconds = double.IsFinite(maximumWorkMilliseconds)
                 ? maximumWorkMilliseconds + (catchUpWorkMilliseconds - maximumWorkMilliseconds) * pressure : maximumWorkMilliseconds;
             workStarted = canContinue != null ? Stopwatch.GetTimestamp() : 0;

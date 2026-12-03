@@ -548,6 +548,7 @@ namespace ForesTycoon
             BindRoadRules();
             ApplyTuning(candidate.Tuning, preserveTruck: true);
             foreach (var vehicle in vehicles.Vehicles) { vehicle.RoadState = vehicles.RoadState; vehicle.Passage = vehicles.Passage; }
+            Calendar = candidate.Calendar;
             worldTick = candidate.worldTick;
             lastForestryAction = candidate.lastForestryAction;
             lastForestryArea = candidate.lastForestryArea;

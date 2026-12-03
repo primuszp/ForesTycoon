@@ -204,11 +204,14 @@ namespace ForesTycoon
             }
             if (frameIndex == 221) {
                 Save("landing");
-                GameSpeed = 256;
+                GameSpeed = 1;
                 simulationClock.IsPaused = false;
                 oakWorkStarted = frameClock.TotalTimeSeconds;
             }
             if (frameIndex <= 221) return;
+            // Seek between camera shots without changing the played-back machine motion.
+            if (!simulationClock.IsPaused && simulationClock.PendingSimulationSeconds < simulationClock.StepSeconds)
+                simulationClock.RequestTime(.5);
             if (frameClock.TotalTimeSeconds - oakWorkStarted > 180)
                 throw new System.InvalidOperationException($"Oak haul did not complete work shot {oakWorkShot}.");
             if (oakHoldUntil != 0) {
@@ -239,7 +242,7 @@ namespace ForesTycoon
                 if (elapsed < 300 && machine.State == ForestMachineState.Unloading) return;
                 oakCycleStart = null;
                 simulationClock.IsPaused = false;
-                GameSpeed = 256;
+                GameSpeed = 1;
             }
             long actor = oakWorkShot switch {
                 0 when machine.State == ForestMachineState.Unloading && machine.LogTransferVolume > 0 => machine.Id,
@@ -293,10 +296,12 @@ namespace ForesTycoon
                 seasonalCaptureStarted = true;
                 GameSpeed = 256;
                 simulationClock.IsPaused = false;
+                return;
             }
             if (near != visible || world.ReadyVisibleForestChunks(ForestLod.Medium) != 0
                 || world.ReadyVisibleForestChunks(ForestLod.Far) != 0)
                 throw new System.InvalidOperationException($"Close-up seasonal LOD degraded: near={near}, visible={visible}.");
+            if (GameSpeed != 256 && world.HasQueuedOrRunningCommands) return;
             if (!world.Graphics.Diorama || GameSpeed != 256)
                 throw new System.InvalidOperationException("Seasonal capture lost the diorama or 256x speed.");
             seasonalCaptureFrames++;

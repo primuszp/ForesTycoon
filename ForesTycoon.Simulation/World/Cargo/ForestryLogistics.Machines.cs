@@ -49,6 +49,7 @@ namespace ForesTycoon
         internal ProcessorStem? ProcessorStem;
         internal bool ApproachingStem => State == ForestMachineState.Felling && ProcessorStem is { } target &&
             Kinematics != null && (target.Metres - Kinematics.Units[0].Axle).Length > ForestryLogistics.ProcessorReach;
+        internal ulong FollowedTreeInLoad;
         internal float Cargo;
         internal double CargoValue;
         internal TimberGrades Grades, GrappleGrades;
@@ -115,6 +116,7 @@ namespace ForesTycoon
     /// </summary>
     internal sealed partial class ForestryLogistics
     {
+        internal ulong FollowedTreeId;
         internal const float FellingRate = 1.2f, ForwarderLoadRate = ForwarderLoading.LogVolume / 8, ForwarderUnloadRate = ForwarderLoading.LogVolume / 8, ProcessorUnloadRate = 2f;
         internal const float HarvesterSpeed = 0.45f, ForwarderSpeed = 0.6f, ForwarderLoadedSpeed = 0.4f;
         /// <summary>Diesel use by activity, litres per second of game time.</summary>
@@ -572,6 +574,7 @@ namespace ForesTycoon
             Receive(destination, amount, value, grades);
             Fuel(machine, machine.Rule("machine.fuel", dt));
             if (machine.Cargo > 0.0001f) return false;
+            machine.FollowedTreeInLoad = 0;
             machine.Cargo = 0; machine.CargoValue = 0; machine.Grades = default;
             return true;
         }
@@ -597,6 +600,8 @@ namespace ForesTycoon
                             if (target.Standing && extracted.Value > 0 && Tuning[Tune.SeasonalForestry] >= .5) ConsumeCampRation(site);
                             if (target.Species != ForestSpecies.None) machine.UnitPrice = TimberPrice(target.Species);
                             double price = machine.UnitPrice > 0 ? machine.UnitPrice : TimberPrice(ForestSpecies.None);
+                            if (FollowedTreeId != 0 && target.Id == FollowedTreeId && extracted.Value > 0)
+                                machine.FollowedTreeInLoad = target.Id;
                             site.ExtractedVolume += extracted.Value;
                             machine.Cargo += extracted.Value;
                             machine.CargoValue += extracted.Value * price;

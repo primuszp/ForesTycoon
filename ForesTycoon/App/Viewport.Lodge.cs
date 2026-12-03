@@ -437,15 +437,16 @@ namespace ForesTycoon
                     "Megállítja az időt. A kamera és a tervezés működik."))
                 simulationClock.IsPaused = !simulationClock.IsPaused;
             ImGui.SameLine();
-            SpeedButton("speed1", GameIcon.Play, 1.0, Size, "Normál tempó");
+            SpeedButton("speed1", GameIcon.Play, 1, Size, "Normál tempó");
             ImGui.SameLine();
-            SpeedButton("speed2", GameIcon.Fast, 2.0, Size, "Gyorsabb tempó");
+            SpeedButton("speed2", GameIcon.Fast, 2, Size, "Gyorsabb tempó");
             ImGui.SameLine();
             DrawFastSpeedButton(Size);
             ImGui.SameLine(0, 14);
             var (_, season, part, _) = Calendar();
             ImGui.BeginGroup();
-            ImGui.TextColored(HudTheme.Muted, (simulationClock.IsPaused ? "Szünet" : $"{GameSpeed:0}×") + $" · {DateText()}");
+            var tempo = world.EffectiveCalendarSpeed == GameSpeed ? $"{GameSpeed}×" : $"1× · követett fa ({GameSpeed}×)";
+            ImGui.TextColored(HudTheme.Muted, (simulationClock.IsPaused ? "Szünet" : tempo) + $" · {DateText()}");
             var p = ImGui.GetCursorScreenPos();
             var dl = ImGui.GetWindowDrawList();
             dl.AddRectFilled(p + new NVec2(0, 4), p + new NVec2(110, 9), ImGui.ColorConvertFloat4ToU32(new NVec4(0.17f, 0.21f, 0.18f, 1)), 3f);

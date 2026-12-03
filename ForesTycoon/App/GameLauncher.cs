@@ -44,8 +44,8 @@ namespace ForesTycoon
             int? profileSpeed = null;
             int speedOption = Array.IndexOf(args, "--profile-speed");
             if (speedOption >= 0) {
-                if (profileFrames < 0 || speedOption + 1 >= args.Length || !int.TryParse(args[speedOption + 1], out int speed) || speed < 0 || speed > 256)
-                    throw new ArgumentException("--profile-speed requires --profile-frames and a speed from 0 (paused) to 256.");
+                if (profileFrames < 0 || speedOption + 1 >= args.Length || !int.TryParse(args[speedOption + 1], out int speed) || speed < 0 || speed > ForestCalendar.MaximumSpeed)
+                    throw new ArgumentException("--profile-speed requires --profile-frames and a speed from 0 (paused) to 300.");
                 profileSpeed = speed;
             }
             ForestDetailMode? forestDetail = detailOption < 0 ? null :

@@ -260,11 +260,11 @@ internal sealed partial class RuleEditorView
         ImGui.SameLine(0, 4);
         ImGui.SetNextItemWidth(72);
         if (ImGui.BeginCombo("##sandbox-speed", $"{sandbox.Speed}×")) {
-            for (int speed = 1; speed <= 256; speed *= 2)
+            foreach (int speed in ForestCalendar.Speeds)
                 if (ImGui.Selectable($"{speed}×", sandbox.Speed == speed)) sandbox.Speed = speed;
             ImGui.EndCombo();
         }
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("A tesztvilág órájának sebességszorzója.");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Az erdőnaptár sebessége. A gépek a megszokott tempóban dolgoznak.");
     }
 
     // ── Status bar: the test world's clock, the latest message, where the work stands ──
@@ -285,7 +285,7 @@ internal sealed partial class RuleEditorView
         bool ready = !world.BoundaryPending;
         ImGui.BeginDisabled(!ready);
         DrawSandboxClock();
-        void Advance(double hours) => sandbox.RequestTime(hours * world.SecondsPerEnvironmentHour);
+        void Advance(double hours) => sandbox.RequestForestTime(world, hours * world.SecondsPerEnvironmentHour);
         ImGui.SameLine(0, 4); if (ImGui.Button("+1 óra")) Advance(1);
         ImGui.SameLine(0, 4); if (ImGui.Button("+1 nap")) Advance(24);
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip($"{24 * world.SecondsPerEnvironmentHour:0} játékmásodperc; nagy pályán néhány másodpercig tart.");
