@@ -152,7 +152,8 @@ namespace ForesTycoon
                 TerrainChunk victim = null;
                 long oldest = long.MaxValue;
                 foreach (var pair in staticTerrain)
-                    if (!visibleChunkSet.Contains(pair.Key) && pair.Value.LastUsed < oldest)
+                    // The shadow and main passes alternate between two views each frame: evicting the other one's chunks rebuilds them every frame.
+                    if (!visibleChunkSet.Contains(pair.Key) && !previousRegion.Chunks.Contains(pair.Key) && pair.Value.LastUsed < oldest)
                     { victim = pair.Key; oldest = pair.Value.LastUsed; }
                 if (victim == null) break;
                 staticTerrain[victim].Dispose(); staticTerrain.Remove(victim); StaticCacheEvictions++;
