@@ -268,30 +268,7 @@ namespace ForesTycoon
             var output = new SceneFrameOutput(postProcess, FramebufferWidth, FramebufferHeight, DpiScale,
                 new Vector4(backdrop, BG_COLOR.A / 255f), UpdateDioramaFocus);
             presenter.Present(world, renderContext, modelView, output, simulationClock.IsPaused, IsFocused, elapsedSeconds);
-            if (WildlifeProbe?.Check(world, simulationClock, FramebufferWidth, FramebufferHeight, p => {
-                ProcessorPickupProbe.SetInspectionAngle(camera);
-                FocusOn(p, 60 / DpiScale);
-                SetupViewport();
-            }) == true) Close();
-            if (FenceProbe != null && FenceProbe.Check(world, FramebufferWidth, FramebufferHeight, p => {
-                ProcessorPickupProbe.SetInspectionAngle(camera);
-                FocusOn(p, FencePassageProbe.PixelsPerWorldUnit / DpiScale);
-                SetupViewport();
-            })) Close();
-            if (PickupProbe != null) {
-                if (PickupProbe.Check(world, presenter.Frame, FramebufferWidth, FramebufferHeight, simulationClock, p => {
-                    ProcessorPickupProbe.SetInspectionAngle(camera);
-                    FocusOn(p, 75);
-                })) Close();
-            }
-            if (PaperProbe?.Check(world, presenter.Frame, FramebufferWidth, FramebufferHeight, simulationClock) == true) Close();
-            if (HaulCycle != null) {
-                if (HaulCycle.Check(world, presenter.Frame, FramebufferWidth, FramebufferHeight, simulationClock, p => {
-                    ProcessorPickupProbe.SetInspectionAngle(camera);
-                    FocusOn(p, OakHaulCycleProbe.InspectionScale / DpiScale);
-                    SetupViewport();
-                })) Close();
-            }
+            CheckProbes();
             DrawFrameInterface(renderContext);
 
             if (smokeTestFrameLimit.HasValue && frameIndex == 10)
@@ -300,11 +277,6 @@ namespace ForesTycoon
                 RunCaptureScript();
         }
 
-        internal PaperFreightProbe PaperProbe { get; set; }
-        internal IWildlifeObservation WildlifeProbe { get; init; }
-        internal FencePassageProbe FenceProbe { get; init; }
-        internal ProcessorPickupProbe PickupProbe { get; set; }
-        internal OakHaulCycleProbe HaulCycle { get; set; }
 
         private void DrawFrameInterface(RenderContext context)
         {
