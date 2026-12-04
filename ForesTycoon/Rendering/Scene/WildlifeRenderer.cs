@@ -52,7 +52,8 @@ namespace ForesTycoon
                 if(RenderDevice.Visuals?.ShadowPass!=true&&!RenderDevice.Visibility.SphereVisible(position+new Vector3(0,0,1.5f),3.5f))continue;
                 if(!poses.TryGetValue(animal.Id,out var pose))poses.Add(animal.Id,pose=model.CreatePose());
                 // Cross-fade per-node TRS; rigid antlers follow their animated parent too.
-                double age = animal.PreviousAge + (animal.Age - animal.PreviousAge) * alpha;
+                // Idle follows the real animation clock: late ticks under fast-forward must not freeze the herd.
+                double age = AnimationClock.Seconds(context);
                 double walkTime = animal.PreviousWalkTime + (animal.WalkTime - animal.PreviousWalkTime) * alpha;
                 animation.Sample(pose, age + animal.Seed % 100, walkTime, animal.Blend);
                 Vector3 forward=new(MathF.Cos(yaw),MathF.Sin(yaw),0),left=new(-MathF.Sin(yaw),MathF.Cos(yaw),0);
