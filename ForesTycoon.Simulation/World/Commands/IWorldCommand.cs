@@ -45,6 +45,7 @@ namespace ForesTycoon
             ExecutePlaceSawmill(tileId);
         }
         void ExecutePlaceSawmill(int tileId) => throw new System.NotSupportedException();
+        void ExecuteDisturbance(DisturbanceTrigger kind, int tile) => throw new System.NotSupportedException();
         void ExecuteWeather(WeatherPreset preset,int intensity,int duration) => throw new System.NotSupportedException();
         void ExecutePlantForest(int tileId, ForestSpecies species);
         void ExecuteHarvestForest(int tileId);

@@ -98,6 +98,13 @@ namespace ForesTycoon
             Revision++;
         }
 
+        /// <summary>Puts out every fire and clears the charred ground; dead trees stay dead.</summary>
+        internal void ClearEffects()
+        {
+            fires.Clear(); scorched.Clear();
+            Revision++;
+        }
+
         private void EnsureSize()
         {
             if (pests.Length == TileCount) return;

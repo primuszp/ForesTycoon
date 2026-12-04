@@ -46,6 +46,7 @@ namespace ForesTycoon
             WorldCommandKind.DigCanal => new DigCanalCommand(record.A, record.B),
             WorldCommandKind.ForestCalendar => new ForestCalendarCommand(record.A, record.Flag, record.B),
             WorldCommandKind.DispatchFireTruck => new DispatchFireTruckCommand(record.A, record.B - 1),
+            WorldCommandKind.TriggerDisturbance => new TriggerDisturbanceCommand((DisturbanceTrigger)record.A, record.B),
             _ => throw new InvalidOperationException($"Unknown world command kind: {record.Kind}.")
         };
     }

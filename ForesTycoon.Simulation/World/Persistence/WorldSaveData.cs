@@ -40,7 +40,8 @@ namespace ForesTycoon
         TimberHaul,
         DigCanal,
         DispatchFireTruck,
-        ForestCalendar
+        ForestCalendar,
+        TriggerDisturbance
     }
 
     readonly record struct WorldCommandRecord(

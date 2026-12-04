@@ -312,6 +312,15 @@ namespace ForesTycoon
         /// <summary>Sends a fire truck to the fire at <paramref name="target"/>, or the nearest fire with -1.</summary>
         internal void QueueDispatchFireTruck(int truck, int target = -1) => Enqueue(new DispatchFireTruckCommand(truck, target));
         void IWorldCommandTarget.ExecuteDispatchFireTruck(int truck, int target) => ExecuteCommandSynchronously(new DispatchFireTruckCommand(truck, target));
+        internal void QueueDisturbance(DisturbanceTrigger kind, int tile) => Enqueue(new TriggerDisturbanceCommand(kind, tile));
+        void IWorldCommandTarget.ExecuteDisturbance(DisturbanceTrigger kind, int tile)
+        {
+            switch (kind) {
+                case DisturbanceTrigger.Fire: Disasters.Ignite(tile, 1f); break;
+                case DisturbanceTrigger.SnowLoad: throw new System.NotImplementedException();
+                case DisturbanceTrigger.ClearEffects: Disasters.ClearEffects(); break;
+            }
+        }
         void IWorldCommandTarget.ExecuteWeather(WeatherPreset preset,int intensity,int duration)
         {
             Environment.ForceWeather(preset,intensity,duration);

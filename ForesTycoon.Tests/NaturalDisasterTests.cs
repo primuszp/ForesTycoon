@@ -182,4 +182,39 @@ public class NaturalDisasterTests
         Run(a, 5); Run(restored, 5);
         Assert.Equal(State(a), State(restored));
     }
+
+    [Fact]
+    public void FireTriggerIgnitesForestTile()
+    {
+        using var world = ForestWorld(ForestSpecies.Spruce);
+        world.QueueDisturbance(DisturbanceTrigger.Fire, FireTile);
+        world.ExecutePendingCommands();
+        Assert.True(world.Disasters.Fires.ContainsKey(FireTile));
+    }
+
+    [Fact]
+    public void ClearEffectsExtinguishesFires()
+    {
+        using var world = ForestWorld(ForestSpecies.Spruce);
+        world.QueueDisturbance(DisturbanceTrigger.Fire, FireTile);
+        world.ExecutePendingCommands();
+        Run(world, 2);
+        Assert.NotEmpty(world.Disasters.Fires);
+        world.QueueDisturbance(DisturbanceTrigger.ClearEffects, -1);
+        world.ExecutePendingCommands();
+        Assert.Empty(world.Disasters.Fires);
+        Assert.Empty(world.Disasters.Scorched);
+    }
+
+    [Fact]
+    public void DisturbanceCommandRoundTrips()
+    {
+        var record = new TriggerDisturbanceCommand(DisturbanceTrigger.Fire, 12).ToRecord(5);
+        var again = WorldCommandFactory.Create(record).ToRecord(5);
+        Assert.Equal(record, again);
+    }
+
+    [Fact]
+    public void InvalidDisturbanceTileIsRejected() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TriggerDisturbanceCommand(DisturbanceTrigger.Fire, -2));
 }
