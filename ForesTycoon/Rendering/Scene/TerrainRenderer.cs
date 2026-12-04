@@ -54,6 +54,9 @@ namespace ForesTycoon
         internal int FloodTilesDrawn => terrain.FloodTilesDrawn;
         internal int DisasterElementsDrawn => terrain.DisasterElementsDrawn;
         private readonly ForestWeatherRenderer forestWeather = new ForestWeatherRenderer();
+        private readonly IParticleBackend particles = SceneRenderBackends.Current.CreateParticles();
+        private readonly System.Collections.Generic.List<ParticleSource> particleSources = new();
+        internal int DisturbanceParticleCount => particles?.SubmittedParticles ?? 0;
         private readonly CloudRenderer clouds = new CloudRenderer();
         private readonly WildlifeRenderer wildlife;
         internal Func<ForesTycoon.Rules.PresentationProfile> Presentation { get; set; }
@@ -104,7 +107,7 @@ namespace ForesTycoon
                 else weather.Update(context.SimulationTimeSeconds, graphics);
                 // A restored or newly attached view samples the same canopy pose at the same game time.
                 double gustPhase = context.SimulationTimeSeconds * 1.7 % Math.Tau;
-                var bend = graphics.Weather ? weather.Wind * (.05f / (2 + weather.Wind.Length)) : default;
+                var bend = graphics.Weather ? ForestWindBend.Lean(weather.Wind) : default;
                 owner.ForestWind = new(bend.X, bend.Y, (float)gustPhase);
                 terrain.GroundDecor = graphics.GroundDecor;
                 // Time of day and season: the light follows the calendar.
@@ -253,7 +256,14 @@ namespace ForesTycoon
             pipeline.Add(RenderLayer.Effects, "world-effects", context =>
                 DrawSurface(SurfaceKind.Plain, () => { MarkerRenderedCount = EffectRenderer.Draw(effects, context.InterpolationAlpha, graphics.MarkerBudget); }));
             pipeline.Add(RenderLayer.Effects, "disasters", context =>
-                DrawSurface(SurfaceKind.Plain, () => terrain.DrawDisasterEffects(Disasters, context.SimulationTimeSeconds, forest.ForestYear)));
+                DrawSurface(SurfaceKind.Plain, () => {
+                    terrain.DrawDisasterEffects(Disasters, context.SimulationTimeSeconds, forest.ForestYear);
+                    if (particles == null) return;
+                    var focus = new OpenTK.Mathematics.Vector3((float)(context.ViewMinX + context.ViewMaxX) / 2, (float)(context.ViewMinY + context.ViewMaxY) / 2, 0);
+                    terrain.CollectDisturbanceParticles(Disasters, focus, particleSources);
+                    var basis = FogParticleMotion.CameraBasis(context.CameraYaw, context.CameraTilt);
+                    particles.Draw(particleSources, basis.Right, basis.Up, weather.Wind, (float)context.SimulationTimeSeconds);
+                }));
             pipeline.Add(RenderLayer.Effects, "cloud-wisps", _ => {
                 if (graphics.Enhanced && graphics.Weather && graphics.Clouds)
                     clouds.DrawOverScene(weatherSurface, weather, graphics);
@@ -290,7 +300,7 @@ namespace ForesTycoon
         public void Dispose()
         {
             if (disposed) return; VerifyAccess();
-            EndDecals(); content.Dispose(); machines.Dispose(); wildlife?.Dispose(); forestWeather.Dispose(); clouds.Dispose(); precipitation.Dispose(); surfaces?.Dispose();
+            EndDecals(); content.Dispose(); machines.Dispose(); wildlife?.Dispose(); forestWeather.Dispose(); particles?.Dispose(); clouds.Dispose(); precipitation.Dispose(); surfaces?.Dispose();
             disposed = true;
         }
     }
