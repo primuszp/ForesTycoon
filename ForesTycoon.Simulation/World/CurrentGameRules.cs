@@ -284,6 +284,9 @@ namespace ForesTycoon
             Add("disaster.windthrow", "Széldöntés viharban", "Természeti bolygatás", "Erdőcella", "Szimulációs lépés",
                 "ForesTycoon.Simulation/World/Disasters/DisasterSystem.cs", "WindWork", "weather.forcing|forest.trees|calendar.time", "forest.trees|forest.deadwood",
                 "ForestGALES-szerű kritikus széllökés: a karcsú, sekélyen gyökerező fák nagyobb eséllyel dőlnek ki, a nedves talaj növeli a kockázatot. A kidőlt fa holtfaként a földön marad.");
+            Add("disaster.snowbreak", "Hótörés", "Természeti bolygatás", "Erdőcella", "Szimulációs lépés",
+                "ForesTycoon.Simulation/World/Disasters/DisasterSystem.cs", "SnowWork", "water.snow|forest.trees", "forest.trees|forest.deadwood",
+                "A korona hóterhe (fajonként eltérő hómegtartással) a törzs karcsúságához mért kritikus teher fölött logisztikus hazárddal töri a fát (Peltola és mtsai. 1999). A tört fa holtfaként a földön marad.");
             Add("disaster.fire", "Erdőtűz terjedése és kialvása", "Természeti bolygatás", "Erdőcella", "Szimulációs lépés",
                 "ForesTycoon.Simulation/World/Disasters/DisasterSystem.cs", "FireWork", "weather.forcing|weather.rain|forest.trees|terrain.height", "forest.trees|forest.deadwood",
                 "Rothermel-szerű terjedési sebesség szél-, lejtő- és fűtőanyag-nedvesség-tényezővel. Az eső vagy a tűzoltóautó oltja el.");
