@@ -13,8 +13,8 @@ namespace ForesTycoon.OpenGl
     internal sealed class OpenGlParticleRenderer : IParticleBackend
     {
         // Particles per source by kind: Flame, Smoke, Ember, Dust.
-        private static readonly int[] perSource = { 12, 8, 6, 10 };
-        private static readonly bool[] additive = { true, false, true, false };
+        private static readonly int[] perSource = { 16, 10, 8, 10 };
+        private static readonly bool[] additive = { false, false, true, false };
         private readonly RenderResourceOwner owner = new();
         private readonly List<ParticleSource>[] byKind = { new(), new(), new(), new() };
         private float[] upload = Array.Empty<float>();
@@ -46,7 +46,7 @@ namespace ForesTycoon.OpenGl
                 GL.UniformMatrix4(GlProgram.Uniform(program, "camera"), false, ref camera);
                 GL.Uniform3(GlProgram.Uniform(program, "right"), right);
                 GL.Uniform3(GlProgram.Uniform(program, "up"), up);
-                GL.Uniform3(GlProgram.Uniform(program, "wind_time"), wind.X, wind.Y, seconds % 4096);
+                GL.Uniform4(GlProgram.Uniform(program, "wind_time_metre"), wind.X, wind.Y, seconds % 4096, WorldScale.MetresToWorld);
                 GL.BindVertexArray(vao); GL.BindBuffer(BufferTarget.ArrayBuffer, buffer);
                 GL.BufferData(BufferTarget.ArrayBuffer, at * sizeof(float), upload, BufferUsageHint.StreamDraw);
                 using (RenderDevice.CreateStateScope().Enable(RenderCapability.DepthTest).Disable(RenderCapability.CullFace).AlphaBlend().DepthWrite(false)) {
@@ -80,7 +80,8 @@ namespace ForesTycoon.OpenGl
 layout(location=0) in vec4 anchor;   // xyz position, w radius
 layout(location=1) in vec4 source;   // intensity, seed, age, kind
 uniform mat4 camera;
-uniform vec3 right, up, wind_time;
+uniform vec3 right, up;
+uniform vec4 wind_time_metre;
 uniform int per_source;
 out vec2 uv;
 out vec4 look;   // rgb colour, a opacity
@@ -89,37 +90,39 @@ float hash(float n){ return fract(sin(n) * 43758.5453); }
 void main(){
     const vec2 corners[6] = vec2[6](vec2(-1,-1),vec2(1,-1),vec2(1,1),vec2(-1,-1),vec2(1,1),vec2(-1,1));
     uv = corners[gl_VertexID];
-    float i = float(gl_InstanceID % per_source), seed = source.y, t = wind_time.z, heat = source.x;
+    float i = float(gl_InstanceID % per_source), seed = source.y, t = wind_time_metre.z, heat = source.x;
     int kind = int(source.w + 0.5);
     float h1 = hash(seed * 1.31 + i * 7.7), h2 = hash(seed * 2.17 + i * 3.1), h3 = hash(seed * 0.73 + i * 5.3);
     vec2 scatter = (vec2(h1, h2) * 2 - 1) * anchor.w;
-    vec2 wind = wind_time.xy;
+    vec2 wind = wind_time_metre.xy;
     vec3 at = anchor.xyz; float size = 1; soft = 0.55;
-    if (kind == 0) {          // flame tongue: rises fast, shrinks, yellow core to orange to clear
-        float life = fract(t * (1.4 + h3) + h1);
-        at += vec3(scatter * (1 - life * 0.5), (2 + 26 * heat) * life * (0.6 + 0.4 * h3));
-        at.xy += wind * 0.25 * life * life;
-        size = mix(4.5, 1.2, life) * (0.5 + heat);
-        look = vec4(mix(vec3(1, .86, .42), vec3(.93, .36, .1), smoothstep(.15, .7, life)), (1 - life) * 0.9);
-        soft = 0.35;
-    } else if (kind == 1) {   // smoke column: slow, widening, drifts downwind
-        float life = fract(t * (0.09 + 0.05 * h3) + h1);
-        float rise = (14 + 70 * life) * (0.5 + 0.5 * heat);
-        at += vec3(scatter * 0.6 + wind * rise * 0.05, rise);
-        size = mix(5, 26, life) * (0.6 + 0.6 * heat);
-        float grey = mix(0.22, 0.58, life);
-        look = vec4(vec3(grey, grey * 0.97, grey * 0.94), sin(life * 3.1416) * 0.55 * heat);
-    } else if (kind == 2) {   // embers: small, quick, wandering sparks
-        float life = fract(t * (0.6 + 0.6 * h3) + h2);
-        at += vec3(scatter + vec2(sin(t * 3 + i), cos(t * 2.3 + i)) * 2 * life + wind * 1.5 * life, 6 + 40 * life * heat);
-        size = 0.45;
-        look = vec4(1, .62 + .3 * h3, .2, (1 - life) * heat);
-        soft = 0.1;
+    // Sizes and heights are in metres (m = world units per metre), so the effects keep the diorama scale.
+    float m = wind_time_metre.w;
+    if (kind == 0) {          // flame tongue: licks upward, narrows, deep orange to red to clear
+        float life = fract(t * (1.1 + 0.8 * h3) + h1);
+        at += vec3(scatter * (1 - life * 0.6), (1 + (4 + 10 * heat) * life) * m);
+        at.xy += wind * 0.4 * m * life * life;
+        size = mix(2.2, 0.6, life) * (0.6 + 0.6 * heat) * m;
+        look = vec4(mix(vec3(1, .72, .25), vec3(.85, .22, .06), smoothstep(.1, .8, life)), (1 - life) * 0.75);
+        soft = 0.2;
+    } else if (kind == 1) {   // smoke column: slow, widening, leaning downwind
+        float life = fract(t * (0.06 + 0.04 * h3) + h1);
+        float rise = (6 + 34 * life) * (0.5 + 0.5 * heat) * m;
+        at += vec3(scatter * 0.5 + wind * rise * 0.08, rise);
+        size = mix(2.5, 11, life) * (0.6 + 0.5 * heat) * m;
+        float grey = mix(0.16, 0.52, life);
+        look = vec4(vec3(grey, grey * 0.97, grey * 0.95), sin(life * 3.1416) * 0.5 * heat);
+    } else if (kind == 2) {   // embers: small sparks wandering up
+        float life = fract(t * (0.5 + 0.5 * h3) + h2);
+        at += vec3(scatter + (vec2(sin(t * 3 + i), cos(t * 2.3 + i)) * 1.5 + wind * 0.6) * m * life, (3 + 18 * life * heat) * m);
+        size = 0.18 * m;
+        look = vec4(1, .55 + .3 * h3, .15, (1 - life) * heat);
+        soft = 0.0;
     } else {                  // dust of a falling stem: a low ring that spreads and settles
         float life = clamp(source.z / 3, 0, 1);
         float angle = i / float(per_source) * 6.2832 + h1;
-        at += vec3(vec2(cos(angle), sin(angle)) * anchor.w * (0.3 + 1.4 * life) + wind * 2 * life, 1.5 + 3 * life);
-        size = mix(3, 9, life);
+        at += vec3(vec2(cos(angle), sin(angle)) * anchor.w * (0.3 + 1.2 * life) + wind * m * life, (0.5 + 1.5 * life) * m);
+        size = mix(1.5, 4.5, life) * m;
         look = vec4(.55, .48, .38, (1 - life) * 0.5);
     }
     gl_Position = camera * vec4(at + (right * uv.x + up * uv.y) * size, 1);

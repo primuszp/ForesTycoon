@@ -10,7 +10,7 @@ namespace ForesTycoon
     internal static class ForestWindBend
     {
         // StormSpeed is in the visual wind scale (WeatherVisualState.Wind), where a storm reaches about 7.
-        internal const float MaxLean = .12f, StormSpeed = 8;
+        internal const float MaxLean = .35f, StormSpeed = 8;
 
         internal static Vector2 Lean(Vector2 wind)
         {

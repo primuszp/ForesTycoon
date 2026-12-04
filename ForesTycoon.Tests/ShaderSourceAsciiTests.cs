@@ -9,6 +9,6 @@ public class ShaderSourceAsciiTests
     {
         foreach (var field in typeof(OpenGlForestGrowthShader).GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public))
             if (field.IsLiteral && field.GetValue(null) is string source)
-                Assert.True(source.All(c => c < 128), $"{field.Name} has a non-ASCII character: {source.First(c => c >= 128)}");
+                Assert.Empty(source.Where(c => c >= 128).Select(c => $"{field.Name}: '{c}'"));
     }
 }
