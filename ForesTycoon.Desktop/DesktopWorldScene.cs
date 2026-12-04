@@ -15,6 +15,7 @@ internal sealed class DesktopWorldScene(GameWorld world) : IWorldScene
     {
         if (!Attached) return;
         Renderer.Presentation = () => world.Presentation;
+        Renderer.CalendarSpeed = () => world.EffectiveCalendarSpeed;
         Renderer.FloodDepth = id => world.Environment?.SurfaceDepth(id) ?? 0;
         Terrain.SideProfile = world.SideProfile;
         Terrain.GroundOf = world.TileGround;

@@ -6,6 +6,10 @@ namespace ForesTycoon.Tests;
 public class WorldLifecycleTests
 {
     [Fact]
+    public void NewWorldYearLastsFifteenRealMinutesAtOneX() =>
+        Assert.Equal(900, EcologyTime.DefaultGameSecondsPerYear / ForestCalendar.OperationalPace, 8);
+
+    [Fact]
     public void OneTimesPaceKeepsWildlifeAndVehicleClocksInRealTimeAndPauseStopsThem()
     {
         using var world = Create();

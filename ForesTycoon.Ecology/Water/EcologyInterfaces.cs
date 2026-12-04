@@ -6,11 +6,11 @@ namespace ForesTycoon.Ecology
         /// <summary>Reference tempo: weather intensities are defined for a year of this many simulated seconds.</summary>
         internal const double SecondsPerForestYear = 1200;
         /// <summary>
-        /// Default tempo: 900 simulated seconds per year. The viewport's 1× runs a quarter simulated second per real
-        /// second (a year an hour, a season a quarter of an hour); 4× is Transport Tycoon's normal pace (a ~15-minute
-        /// year, as its 74-tick, ~2 s day gives). The calendar multiplier changes forest years per minute.
+        /// Default tempo, Transport Tycoon's: the viewport runs a quarter simulated second per real second, so 225
+        /// simulated seconds make a fifteen-minute year and a ~2.5 s day at 1x. The calendar multiplier changes
+        /// forest years per minute; vehicles, animals and animation keep real time. Older saves keep their 900.
         /// </summary>
-        internal const double DefaultGameSecondsPerYear = 900;
+        internal const double DefaultGameSecondsPerYear = 225;
         /// <summary>Slowest tempo a world may use.</summary>
         internal const double MaxGameSecondsPerYear = 3600;
         /// <summary>Fastest tempo saved games may use (the earlier default).</summary>

@@ -52,7 +52,7 @@ namespace ForesTycoon
                     floodSurfaces.Add((tile, depth));
             }
             if (floodSurfaces.Count == 0) return;
-            float t = (float)(context.SimulationTimeSeconds % 628.318);
+            float t = (float)(AnimationClock.Seconds(context) % 628.318);
             using (RenderDevice.CreateStateScope().AlphaBlend())
             {
                 DynamicPrimitiveBatch.Draw(CurvedEstate ? PrimitiveTopology.Triangles : PrimitiveTopology.Quads, () =>

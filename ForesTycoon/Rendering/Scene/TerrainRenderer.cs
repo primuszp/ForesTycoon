@@ -51,6 +51,7 @@ namespace ForesTycoon
         internal Func<int, double> FloodDepth { get; set; }
         /// <summary>Natural disturbances to draw: scorched ground, fire, smoke, swarms and fire trucks.</summary>
         internal DisasterSystem Disasters { get; set; }
+        internal Func<int> CalendarSpeed { get; set; }
         internal int FloodTilesDrawn => terrain.FloodTilesDrawn;
         internal int DisasterElementsDrawn => terrain.DisasterElementsDrawn;
         private readonly ForestWeatherRenderer forestWeather = new ForestWeatherRenderer();
@@ -103,13 +104,15 @@ namespace ForesTycoon
                 var sample = frame?.Environment ?? (environment == null ? default : EnvironmentSample.From(environment));
                 yearFraction = sample.YearFraction;
                 terrain.SetHerbSeason(forest.Gameplay, new ForestWorkCalendar(frame != null || environment != null ? yearFraction : forest.ForestYear).Month);
-                if (WeatherSampleOverride is { } forced) weather.Update(forced with { Time = context.SimulationTimeSeconds }, graphics, context.SimulationTimeSeconds);
-                else if (environment != null && graphics.AutomaticWeather) weather.Update(sample, graphics, context.SimulationTimeSeconds);
-                else weather.Update(context.SimulationTimeSeconds, graphics);
+                double animation = AnimationClock.Seconds(context);
+                if (WeatherSampleOverride is { } forced) weather.Update(forced with { Time = animation }, graphics, animation);
+                else if (environment != null && graphics.AutomaticWeather) weather.Update(sample, graphics, animation);
+                else weather.Update(animation, graphics);
                 // A restored or newly attached view samples the same canopy pose at the same game time.
-                double gustPhase = context.SimulationTimeSeconds * 1.7 % Math.Tau;
+                double gustPhase = animation * 1.7 % Math.Tau;
                 var bend = graphics.Weather ? ForestWindBend.Lean(weather.Wind) : default;
                 owner.ForestWind = new(bend.X, bend.Y, (float)gustPhase);
+                owner.ForestFallYears = ForestFall.Years(CalendarSpeed?.Invoke() ?? 1, environment?.ForestYearSeconds ?? ForesTycoon.Ecology.EcologyTime.DefaultGameSecondsPerYear);
                 terrain.GroundDecor = graphics.GroundDecor;
                 if (environment != null) {
                     double iceStep = Math.Clamp(context.SimulationTimeSeconds - lastIceTime, 0, 1);
@@ -263,12 +266,12 @@ namespace ForesTycoon
                 DrawSurface(SurfaceKind.Plain, () => { MarkerRenderedCount = EffectRenderer.Draw(effects, context.InterpolationAlpha, graphics.MarkerBudget); }));
             pipeline.Add(RenderLayer.Effects, "disasters", context =>
                 DrawSurface(SurfaceKind.Plain, () => {
-                    terrain.DrawDisasterEffects(Disasters, context.SimulationTimeSeconds, forest.ForestYear);
+                    terrain.DrawDisasterEffects(Disasters, AnimationClock.Seconds(context), forest.ForestYear);
                     if (particles == null) return;
                     var focus = new OpenTK.Mathematics.Vector3((float)(context.ViewMinX + context.ViewMaxX) / 2, (float)(context.ViewMinY + context.ViewMaxY) / 2, 0);
                     terrain.CollectDisturbanceParticles(Disasters, focus, particleSources);
                     var basis = FogParticleMotion.CameraBasis(context.CameraYaw, context.CameraTilt);
-                    particles.Draw(particleSources, basis.Right, basis.Up, weather.Wind, (float)context.SimulationTimeSeconds);
+                    particles.Draw(particleSources, basis.Right, basis.Up, weather.Wind, (float)AnimationClock.Seconds(context));
                 }));
             pipeline.Add(RenderLayer.Effects, "cloud-wisps", _ => {
                 if (graphics.Enhanced && graphics.Weather && graphics.Clouds)

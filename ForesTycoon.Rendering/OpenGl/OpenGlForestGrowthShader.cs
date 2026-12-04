@@ -18,6 +18,7 @@ uniform int forest_coverage; // 0: explicit mesh, 1: resident crown, 2: resident
 uniform float forest_elapsed;
 uniform vec3 forest_wind;
 uniform float forest_year;
+uniform float forest_fall_years;
 uniform samplerBuffer forest_state;
 uniform int forest_dynamic;
 // Spring colour of each species' crown relative to its summer colour, by crown code (vertex alpha - 224).
@@ -111,7 +112,7 @@ vec3 forestDeadVector(vec3 v){
 bool forestFallen(){return forest_rate.x < -1.5 && forest_year >= forest_rate.y + 2;}
 // Toppling angle of a falling stem: it tips over in about 0.004 forest years (a few seconds), accelerating like a
 // falling body, so a storm visibly throws trees instead of swapping them for lying logs.
-float forestFallAngle(){return 1.5707963 * pow(clamp((forest_year - forest_rate.y - 2.0) / 0.004, 0.0, 1.0), 2.0);}
+float forestFallAngle(){return 1.5707963 * pow(clamp((forest_year - forest_rate.y - 2.0) / max(forest_fall_years, 1e-7), 0.0, 1.0), 2.0);}
 vec2 coverageRadial(){
     if(gl_VertexID == 0 || gl_VertexID == 13) return vec2(0);
     int spoke = gl_VertexID - 1;

@@ -7,7 +7,8 @@ namespace ForesTycoon.Rendering.OpenGl
     internal sealed class OpenGlForestUniforms
     {
         private readonly int elapsedLocation, yearLocation, dynamicLocation, springLocation, coverageLocation;
-        private readonly int windLocation;
+        private readonly int windLocation, fallLocation;
+        private float fall = float.NaN;
         private OpenTK.Mathematics.Vector3 wind;
         private float elapsed = float.NaN, year = float.NaN;
         private int dynamic = -1;
@@ -18,6 +19,7 @@ namespace ForesTycoon.Rendering.OpenGl
         internal OpenGlForestUniforms(int program)
         {
             windLocation = GlProgram.Uniform(program, "forest_wind");
+            fallLocation = GlProgram.Uniform(program, "forest_fall_years");
             elapsedLocation = GlProgram.Uniform(program, "forest_elapsed");
             yearLocation = GlProgram.Uniform(program, "forest_year");
             dynamicLocation = GlProgram.Uniform(program, "forest_dynamic");
@@ -35,6 +37,8 @@ namespace ForesTycoon.Rendering.OpenGl
         {
             var currentWind = RenderDevice.Environment.ForestWind;
             if (wind != currentWind) { GL.Uniform3(windLocation, currentWind); wind = currentWind; }
+            float currentFall = RenderDevice.Environment.ForestFallYears;
+            if (fall != currentFall) { GL.Uniform1(fallLocation, currentFall); fall = currentFall; }
             if (elapsed != elapsedYears) { GL.Uniform1(elapsedLocation, elapsedYears); elapsed = elapsedYears; }
             if (year != currentYear) { GL.Uniform1(yearLocation, currentYear); year = currentYear; }
             int enabled = stateTexture != 0 ? 1 : 0;

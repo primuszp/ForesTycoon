@@ -12,7 +12,8 @@ public sealed class SimulationSoakTests
             var rows = File.ReadAllLines(Path.Combine(directory, "months.jsonl"));
             Assert.Single(rows);
             using var row = System.Text.Json.JsonDocument.Parse(rows[0]);
-            Assert.Equal(2250, row.RootElement.GetProperty("tick").GetInt32());
+            // One 30-tick-per-second month of the default year.
+            Assert.Equal((int)(EcologyTime.DefaultGameSecondsPerYear / 12 * 30), row.RootElement.GetProperty("tick").GetInt32());
             Assert.True(row.RootElement.GetProperty("exact").GetBoolean());
         } finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
     }
