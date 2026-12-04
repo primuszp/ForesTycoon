@@ -146,7 +146,6 @@ public class ForestRegenerationGraphTests
             Assert.True(extracted.Value > 0);
         } else forest.KillIndividual(0, 0, forest.ForestYear);
         forest.Update(1);
-        forest.Update(1);
         Assert.Equal(retained, patch.Trees.Take(retained.Length).Select(t => t.Id));
         Assert.Equal(retained.Length + (allow ? 1 : 0), patch.Count);
         if (allow) {
@@ -156,6 +155,37 @@ public class ForestRegenerationGraphTests
             Assert.InRange(Math.Abs(recruit.U - removed.U), 0, 0.5 / 16);
             Assert.InRange(Math.Abs(recruit.V - removed.V), 0, 0.5 / 16);
         }
+        int afterFirstMonth = patch.Count;
+        forest.Update(1);
+        // The original gap stays occupied. A later recruit can use a separate bright spot.
+        Assert.InRange(patch.Count, afterFirstMonth, afterFirstMonth + (allow ? 1 : 0));
+        if (patch.Count > afterFirstMonth) {
+            var tree = patch.Trees[afterFirstMonth];
+            var first = patch.Trees[retained.Length];
+            float dx = (tree.U - first.U) * 16, dy = (tree.V - first.V) * 16;
+            Assert.True(dx * dx + dy * dy >= .25f);
+        }
+    }
+
+    [Fact]
+    public void OakCanEnterABirchTileWithoutDeadwoodAndLaterSupplySeedsFromThatTile()
+    {
+        var project = Project();
+        var selection = project.Behaviors.Graphs.Single(g => g.Hook == "forest.seedSelection");
+        selection.Nodes = new() { new() { Id = "shade", Name = "Shade tolerance", Operation = BehaviorOperation.Input, Key = "species.shadeTolerance" } };
+        selection.Output = "shade";
+        var forest = Forest(project);
+        Assert.Equal(ForestryActionResult.Planted, forest.Plant(1, ForestSpecies.Birch));
+        Assert.True(forest.IndividualTrees.TryGet(1, out var patch));
+        int initial = patch.Count;
+        forest.Update(1);
+        Assert.Equal(initial + 1, patch.Count);
+        Assert.Equal(ForestSpecies.Birch, patch.Trees[0].Species);
+        Assert.Equal(ForestSpecies.Oak, patch.Trees[initial].Species);
+        Assert.True(forest.IndividualTrees.TryGet(2, out var next));
+        Assert.All(next.Trees.Take(next.Count), tree => Assert.Equal(ForestSpecies.Birch, tree.Species));
+        forest.Update(1);
+        Assert.Contains(next.Trees.Take(next.Count), tree => tree.Species == ForestSpecies.Oak);
     }
 
     [Fact]

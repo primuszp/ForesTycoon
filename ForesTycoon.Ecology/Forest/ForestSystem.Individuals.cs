@@ -112,11 +112,40 @@ namespace ForesTycoon.Ecology
             return volume;
         }
 
+        // A mixed tile can disperse each resident species independently, including its understorey.
+        private static IEnumerable<int> CollectSpeciesSourcesWork(ForestTreeStore.Patch patch, double year, WorkResult<SeedSource[]> result)
+        {
+            var groups = new Dictionary<ForestSpecies, (int Count, int Mature, float Age, float Volume, float Health, float Best)>();
+            for (int i = 0; i < patch.Count; i++) {
+                yield return 1;
+                var tree = patch.Trees[i];
+                groups.TryGetValue(tree.Species, out var group);
+                group.Count++;
+                float age = tree.Age(year);
+                group.Age += age;
+                group.Volume += ForestTree.Volume(tree.At(year));
+                group.Health += tree.Health;
+                if (age >= ForestSpeciesProfile.For(tree.Species).MatureAgeYears) {
+                    group.Mature++;
+                    group.Best = Math.Max(group.Best, tree.Health);
+                }
+                groups[tree.Species] = group;
+            }
+            var sources = new SeedSource[groups.Count];
+            int index = 0;
+            foreach (var (species, group) in groups) {
+                var stand = new ForestStand(species, group.Age / group.Count, group.Volume / 100, group.Health / group.Count);
+                sources[index++] = new(stand, group.Mature, group.Best);
+            }
+            result.Value = sources;
+        }
+
         private IEnumerable<int> UpdateIndividualRatesWork(int id, ForestTreeStore.Patch patch, double year, SeedSource[] seedSources = null, bool currentConditions = false)
         {
             float radiation = Environment != null ? (float)(currentConditions ? Environment.Radiation : Environment.PeriodRadiation) : 1;
             ForestSpecies siteSpecies = ForestSpecies.None;
             int matureCount = 0;
+            bool mixed = false;
             float water = 0, matureAge = 0, bestMatureHealth = 0;
             for (int i = 0; i < patch.Count; i++)
             {
@@ -124,6 +153,7 @@ namespace ForesTycoon.Ecology
                 ForestTree tree = patch.Trees[i];
                 if (siteSpecies != tree.Species)
                 {
+                    mixed |= i > 0;
                     siteSpecies = tree.Species;
                     if (seedSources != null) matureAge = ForestSpeciesProfile.For(siteSpecies).MatureAgeYears;
                     water = Environment != null
@@ -156,7 +186,15 @@ namespace ForesTycoon.Ecology
                 patch.Trees[i] = tree;
 
             }
-            if (seedSources != null) seedSources[id] = new(stands[id], matureCount, bestMatureHealth);
+            if (seedSources != null) {
+                SeedSource[] groups = null;
+                if (mixed) {
+                    var result = new WorkResult<SeedSource[]>();
+                    foreach (int unit in CollectSpeciesSourcesWork(patch, year, result)) yield return unit;
+                    groups = result.Value;
+                }
+                seedSources[id] = new(stands[id], matureCount, bestMatureHealth, groups);
+            }
             else foreach (int unit in RefreshGrowthWork(id, patch, year)) yield return unit;
             patch.Revision++;
         }
