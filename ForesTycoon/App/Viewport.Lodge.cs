@@ -439,7 +439,7 @@ namespace ForesTycoon
             ImGui.SameLine();
             SpeedButton("speed1", GameIcon.Play, 1, Size, "Normál tempó");
             ImGui.SameLine();
-            SpeedButton("speed2", GameIcon.Fast, 2, Size, "Gyorsabb tempó");
+            SpeedButton("speed4", GameIcon.Fast, 4, Size, "Gyorsabb tempó");
             ImGui.SameLine();
             DrawFastSpeedButton(Size);
             ImGui.SameLine(0, 14);

@@ -20,7 +20,7 @@ internal static class OakLifetimeProbe
         site.MarkedTrees.IntersectWith([Id]);
         site.InitialVolume = world.Logistics.Volume(site);
         world.QueueFollowTree(Tile, Id);
-        world.QueueCalendarSpeed(200);
+        world.QueueCalendarSpeed(ForestCalendar.MaximumSpeed);
         world.QueueSendHome(Processor().Id, false);
         world.ExecutePendingCommands();
         ForestTree initial = Living();

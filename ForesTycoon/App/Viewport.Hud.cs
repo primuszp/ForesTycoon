@@ -176,10 +176,10 @@ namespace ForesTycoon
         {
             NVec2 menuPosition = ImGui.GetCursorScreenPos() + new NVec2(0, size + 6);
             if (captureDirectory != null && !captureSeasons && !captureOakTour && frameIndex == 284) ImGui.OpenPopup("simulation-speed");
-            bool active = !simulationClock.IsPaused && GameSpeed >= 4;
+            bool active = !simulationClock.IsPaused && GameSpeed >= 16;
             if (HudTheme.IconButton("fast-forward", GameIcon.Faster, size, active,
                 $"Erdőnaptár ({GameSpeed:0}×)", null,
-                "Válassz 4×–300× sebességet az erdő fejlődésének megfigyeléséhez. Nagy terhelésnél az elért gyorsítás kisebb lehet."))
+                "Válassz 16× vagy 48× sebességet az erdő fejlődésének megfigyeléséhez. Nagy terhelésnél az elért gyorsítás kisebb lehet."))
                 ImGui.OpenPopup("simulation-speed");
             if (ImGui.IsPopupOpen("simulation-speed"))
                 ImGui.SetNextWindowPos(menuPosition, ImGuiCond.Appearing);

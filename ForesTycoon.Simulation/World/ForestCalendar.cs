@@ -5,9 +5,13 @@ namespace ForesTycoon;
 internal sealed record ForestCalendar(int Speed = 1, int FollowedTile = -1, int FollowedTree = 0)
 {
     internal const double OperationalPace = 0.25;
-    internal const int MaximumSpeed = 300;
-    internal static readonly int[] Speeds = [1, 2, 4, 8, 16, 32, 64, 100, 128, 200, 256, 300];
+    // Transport Tycoon steps: 1x follows the work, 48x watches the forest grow (a year in ~20 s, a season in ~5 s).
+    internal const int MaximumSpeed = 48;
+    internal static readonly int[] Speeds = [1, 4, 16, 48];
     internal static readonly ForestCalendar Default = new();
+
+    /// <summary>Older saves stored any speed up to 300: keep the nearest step not above it.</summary>
+    internal ForestCalendar ClampSpeed() => this with { Speed = Array.FindLast(Speeds, s => s <= Speed) is > 0 and var step ? step : 1 };
 
     internal ForestCalendar Validate(int tiles)
     {

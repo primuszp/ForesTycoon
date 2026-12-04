@@ -66,7 +66,7 @@ namespace ForesTycoon
             foreach (int unit in vehicles.RestoreWork(s.Vehicles, map.Tiles.Count)) yield return unit;
             foreach (int unit in Logistics.BindVehiclesWork(vehicles)) yield return unit;
             foreach (int unit in wildlife.RestoreWork(s.Wildlife, map.Tiles.Count)) yield return unit; effects.Restore(s.Effects);
-            Calendar = (s.Calendar ?? ForestCalendar.Default).Validate(map.Tiles.Count);
+            Calendar = (s.Calendar ?? ForestCalendar.Default).ClampSpeed().Validate(map.Tiles.Count);
             disasters.Restore(s.Disasters);
             foreach (var v in vehicles.Vehicles)
             {

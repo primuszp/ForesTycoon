@@ -60,7 +60,7 @@ namespace ForesTycoon
                 case 271:
                     world.Graphics.ShowGrid = true;
                     SelectTool(TerrainEditTool.Inspect);
-                    GameSpeed = 256;
+                    GameSpeed = ForestCalendar.MaximumSpeed;
                     simulationClock.IsPaused = false;
                     break;
                 case 285: Save("07-fast-forward-menu"); break;
@@ -294,7 +294,7 @@ namespace ForesTycoon
             {
                 if (frameIndex < 30 || visible == 0 || near != visible) return;
                 seasonalCaptureStarted = true;
-                GameSpeed = 256;
+                GameSpeed = ForestCalendar.MaximumSpeed;
                 simulationClock.IsPaused = false;
                 return;
             }
