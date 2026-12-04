@@ -26,11 +26,14 @@ namespace ForesTycoon
                 foreach (Tile tile in visibleRegion.Rivers)
                 {
                     float baseZ = tile.Low * tileSizeM + RiverWaterHeight;
-                    DynamicPrimitiveBatch.Color4(CountRiverCorners(tile) == 4 ? WaterDeep : WaterShallow);
-                    DynamicPrimitiveBatch.Vertex3(RiverPoint(tile.W, baseZ, t));
-                    DynamicPrimitiveBatch.Vertex3(RiverPoint(tile.S, baseZ, t));
-                    DynamicPrimitiveBatch.Vertex3(RiverPoint(tile.E, baseZ, t));
-                    DynamicPrimitiveBatch.Vertex3(RiverPoint(tile.N, baseZ, t));
+                    // Flowing water freezes last, like a pond.
+                    bool frozen = WaterIce.Frozen(WaterIceLevel, deep: true);
+                    float at = frozen ? 0 : t;
+                    DynamicPrimitiveBatch.Color4(frozen ? IceDeep : CountRiverCorners(tile) == 4 ? WaterDeep : WaterShallow);
+                    DynamicPrimitiveBatch.Vertex3(RiverPoint(tile.W, baseZ, at));
+                    DynamicPrimitiveBatch.Vertex3(RiverPoint(tile.S, baseZ, at));
+                    DynamicPrimitiveBatch.Vertex3(RiverPoint(tile.E, baseZ, at));
+                    DynamicPrimitiveBatch.Vertex3(RiverPoint(tile.N, baseZ, at));
                 }
             });
 
@@ -165,6 +168,11 @@ namespace ForesTycoon
         // same water body and sit with the muted meadow and foliage tones of the diorama.
         private static readonly Color WaterDeep = Color.FromArgb(200, 40, 104, 140);
         private static readonly Color WaterShallow = Color.FromArgb(135, 84, 148, 168);
+        // Pale, opaque winter ice; ponds keep a little of their depth colour under it.
+        private static readonly Color IceShallow = Color.FromArgb(235, 214, 230, 236);
+        private static readonly Color IceDeep = Color.FromArgb(235, 176, 206, 222);
+        /// <summary>Ice on standing water, 0..1 (<see cref="WaterIce"/>); set each frame by the renderer.</summary>
+        internal float WaterIceLevel;
         private static readonly Color WaterGrid = Color.FromArgb(180, 135, 192, 204);
         private static readonly (float WidthPixels, float DepthBias) WaterGridStroke = (DioramaScale.TileGridPixels, .0004f);
 
@@ -190,11 +198,14 @@ namespace ForesTycoon
                     if (nodeWaterDepth[tile.S.Id] >= MinimumWaterDepth) wetCount++;
                     if (nodeWaterDepth[tile.E.Id] >= MinimumWaterDepth) wetCount++;
                     if (nodeWaterDepth[tile.N.Id] >= MinimumWaterDepth) wetCount++;
-                    Color color = wetCount >= 3 ? WaterDeep : WaterShallow;
-                    WaterVertex(tile.W, t, color);
-                    WaterVertex(tile.S, t, color);
-                    WaterVertex(tile.E, t, color);
-                    WaterVertex(tile.N, t, color);
+                    bool deep = wetCount >= 3, frozen = WaterIce.Frozen(WaterIceLevel, deep);
+                    Color color = frozen ? (deep ? IceDeep : IceShallow) : deep ? WaterDeep : WaterShallow;
+                    // Ice holds still: the waves stop where the surface froze.
+                    float at = frozen ? 0 : t;
+                    WaterVertex(tile.W, at, color);
+                    WaterVertex(tile.S, at, color);
+                    WaterVertex(tile.E, at, color);
+                    WaterVertex(tile.N, at, color);
                 }
             });
 

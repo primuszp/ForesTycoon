@@ -54,6 +54,7 @@ namespace ForesTycoon
         internal int FloodTilesDrawn => terrain.FloodTilesDrawn;
         internal int DisasterElementsDrawn => terrain.DisasterElementsDrawn;
         private readonly ForestWeatherRenderer forestWeather = new ForestWeatherRenderer();
+        private double lastIceTime;
         private readonly IParticleBackend particles = SceneRenderBackends.Current.CreateParticles();
         private readonly System.Collections.Generic.List<ParticleSource> particleSources = new();
         internal int DisturbanceParticleCount => particles?.SubmittedParticles ?? 0;
@@ -110,6 +111,11 @@ namespace ForesTycoon
                 var bend = graphics.Weather ? ForestWindBend.Lean(weather.Wind) : default;
                 owner.ForestWind = new(bend.X, bend.Y, (float)gustPhase);
                 terrain.GroundDecor = graphics.GroundDecor;
+                if (environment != null) {
+                    double iceStep = Math.Clamp(context.SimulationTimeSeconds - lastIceTime, 0, 1);
+                    terrain.WaterIceLevel = WaterIce.Step(terrain.WaterIceLevel, environment.Temperature, iceStep);
+                }
+                lastIceTime = context.SimulationTimeSeconds;
                 // Time of day and season: the light follows the calendar.
                 if (Daylight.Override is { } fixedLight)
                 {
