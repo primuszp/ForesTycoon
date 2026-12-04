@@ -38,6 +38,13 @@ namespace ForesTycoon
         void Draw(Terrain terrain, ForestSystem forest, WeatherVisualState weather, GraphicsSettings settings,
             RenderContext context, EnvironmentSystem environment);
     }
+    /// <summary>Draws disturbance particles (flames, smoke, embers, dust) from stateless emitters.</summary>
+    internal interface IParticleBackend : IDisposable
+    {
+        int SubmittedParticles { get; }
+        void Draw(System.Collections.Generic.IReadOnlyList<ParticleSource> sources, OpenTK.Mathematics.Vector3 right,
+            OpenTK.Mathematics.Vector3 up, OpenTK.Mathematics.Vector2 wind, float seconds);
+    }
     internal readonly record struct ForestWeatherMetrics(int FogParticles, int LightningSegments, long CpuPayloadBytes,
         long GpuPayloadBytes, double CpuMilliseconds, bool DepthFallback);
     // DrawData and font texture IDs are ImGui's opaque API types; the controller does not interpret them.
@@ -55,6 +62,7 @@ namespace ForesTycoon
         IForestCoverageBuffer CreateForestCoverageBuffer();
         IForestWeatherBackend CreateForestWeather();
         IUiRenderBackend CreateUi();
+        IParticleBackend CreateParticles() => null;
     }
     internal static class SceneRenderBackends
     {

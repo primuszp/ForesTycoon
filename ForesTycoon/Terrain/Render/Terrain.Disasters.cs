@@ -5,13 +5,14 @@ using ForesTycoon.Ecology;
 
 namespace ForesTycoon
 {
-    // Natural disturbances on the diorama: charred ground, flames and smoke over burning stands, insect swarms over
+    // Natural disturbances on the diorama: charred ground (flames, smoke and dust are GPU particles, see
+    // OpenGlParticleRenderer), insect swarms over
     // defoliated crowns and the fire trucks. Windthrown trees lie down in the forest shader (dead-wood fall), and
     // defoliated crowns brown through the per-tree health the forest material already reads.
     partial class Terrain
     {
         // A developed fire climbs into the crowns (crown fire), so flames reach the canopy top and smoke rises above it.
-        private const float FlameMetres = 30, SmokeMetres = 34, SwarmMetres = 32, TruckLengthMetres = 9, TruckWidthMetres = 2.6f, TruckHeightMetres = 3.2f;
+        private const float SwarmMetres = 32, TruckLengthMetres = 9, TruckWidthMetres = 2.6f, TruckHeightMetres = 3.2f;
 
         /// <summary>Burning and burnt tiles as a charcoal decal; it fades back to soil over the scorch recovery years.</summary>
         internal void DrawScorchedGround(DisasterSystem disasters, double year, double fadeYears)
@@ -43,32 +44,7 @@ namespace ForesTycoon
             float metre = WorldScale.MetresToWorld, time = (float)seconds;
             bool summer = yearFraction % 1 is > .3 and < .7;
             using var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false);
-            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Triangles, () => {
-                foreach (var (id, fire) in disasters.Fires) {
-                    if (!map.TryGetTileCenter(id, out var centre)) continue;
-                    float spread = TileSpan(id) * .42f;
-                    for (int i = 0; i < 7; i++) {
-                        var at = centre + Jitter(id, i, spread);
-                        float flicker = .7f + .3f * MathF.Sin(time * (7 + i) + id * 1.7f + i);
-                        float height = FlameMetres * metre * (.35f + .65f * fire.Intensity) * flicker;
-                        float half = height * .28f;
-                        Flame(at, half, height, i);
-                    }
-                }
-            });
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
-                foreach (var (id, fire) in disasters.Fires) {
-                    if (!map.TryGetTileCenter(id, out var centre)) continue;
-                    var drift = new Vector3(MathF.Cos(ForestTreeSites.PrevailingWindAngle), MathF.Sin(ForestTreeSites.PrevailingWindAngle), 0);
-                    for (int i = 0; i < 5; i++) {
-                        float phase = (time * .18f + i / 5f + id * .37f) % 1;
-                        float rise = SmokeMetres * metre * (1 + 2.5f * phase) * (.5f + .5f * fire.Intensity);
-                        float size = (4 + 10 * phase) * metre;
-                        var at = centre + Jitter(id, 20 + i, TileSpan(id) * .3f) + new Vector3(0, 0, rise) + drift * (rise * .6f);
-                        DynamicPrimitiveBatch.Color4(Color.FromArgb((int)(120 * (1 - phase) * fire.Intensity), 74, 70, 66));
-                        Billboard(at, size);
-                    }
-                }
                 if (summer)
                     foreach (var (id, pest) in PestTiles(disasters)) {
                         if (!map.TryGetTileCenter(id, out var centre)) continue;
@@ -102,6 +78,34 @@ namespace ForesTycoon
             });
         }
 
+        private readonly System.Collections.Generic.List<(int Tile, float Age)> particleFalls = new();
+
+        /// <summary>The visible tile with living trees nearest the middle of the view, or -1 (test buttons).</summary>
+        internal int VisibleForestTileNearestCentre(ForestSystem forest)
+        {
+            GetVisibleWeatherBounds(out var min, out var max);
+            var middle = (min + max) / 2;
+            int best = -1; float bestDistance = float.MaxValue;
+            foreach (Tile tile in visibleTiles) {
+                if (forest.LivingTreesOn(tile.Id) == 0) continue;
+                float distance = (new Vector2((tile.W.xPos + tile.E.xPos) / 2f, (tile.W.yPos + tile.E.yPos) / 2f) - middle).LengthSquared;
+                if (distance < bestDistance) { bestDistance = distance; best = tile.Id; }
+            }
+            return best;
+        }
+
+        /// <summary>Flame, smoke, ember and dust emitters of the disturbances for the GPU particle pass.</summary>
+        internal void CollectDisturbanceParticles(DisasterSystem disasters, Vector3 focus, System.Collections.Generic.List<ParticleSource> into)
+        {
+            into.Clear();
+            if (disasters == null) return;
+            particleFalls.Clear();
+            foreach (var (tile, step) in disasters.RecentFalls)
+                particleFalls.Add((tile, (float)((disasters.CurrentStep - step) * DisasterSystem.StepSeconds)));
+            ParticleSourceCollector.Collect(disasters.Fires, particleFalls,
+                id => map.TryGetTileCenter(id, out var centre) ? (centre, TileSpan(id)) : null, focus, into);
+        }
+
         private static System.Collections.Generic.IEnumerable<(int Tile, PestKind Kind)> PestTiles(DisasterSystem disasters)
         {
             foreach (int tile in disasters.OutbreakTiles()) yield return (tile, disasters.PestAt(tile));
@@ -117,22 +121,6 @@ namespace ForesTycoon
         {
             uint h = unchecked((uint)tile * 0x9E3779B9u ^ (uint)index * 0x85EBCA6Bu); h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12;
             return new Vector3(((h & 0xFFFF) / 65535f - .5f) * 2 * span, ((h >> 16) / 65535f - .5f) * 2 * span, 0);
-        }
-
-        private static void Flame(Vector3 at, float half, float height, int seed)
-        {
-            // Two crossed triangles, a hot yellow core inside an orange tongue.
-            for (int layer = 0; layer < 2; layer++) {
-                float h = layer == 0 ? height : height * .55f, w = layer == 0 ? half : half * .5f;
-                var colour = layer == 0 ? Color.FromArgb(210, 236, 112, 34) : Color.FromArgb(230, 255, 214, 92);
-                for (int plane = 0; plane < 2; plane++) {
-                    var side = plane == 0 ? new Vector3(w, 0, 0) : new Vector3(0, w, 0);
-                    DynamicPrimitiveBatch.Color4(colour);
-                    DynamicPrimitiveBatch.Vertex3(at - side); DynamicPrimitiveBatch.Vertex3(at + side);
-                    DynamicPrimitiveBatch.Color4(Color.FromArgb(0, colour));
-                    DynamicPrimitiveBatch.Vertex3(at + new Vector3(0, 0, h) + side * .15f * MathF.Sin(seed));
-                }
-            }
         }
 
         private static void Billboard(Vector3 at, float size)

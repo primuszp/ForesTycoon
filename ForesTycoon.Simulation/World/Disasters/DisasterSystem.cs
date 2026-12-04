@@ -50,6 +50,15 @@ namespace ForesTycoon
         internal IReadOnlyList<FireTruck> Trucks => trucks;
         internal int WindthrownTrees { get; private set; }
         internal int SnowBrokenTrees { get; private set; }
+        // Presentation only: where trees fell lately, for the dust puff. Not saved; a reload simply shows no dust.
+        private readonly Queue<(int Tile, ulong Step)> recentFalls = new();
+        internal IEnumerable<(int Tile, ulong Step)> RecentFalls => recentFalls;
+        internal ulong CurrentStep => step;
+        private void RecordFall(int tile)
+        {
+            recentFalls.Enqueue((tile, step));
+            while (recentFalls.Count > 256) recentFalls.Dequeue();
+        }
         // Test-button snow load (kg/m²) on every crown; it thaws to zero over a day of game time.
         private double forcedSnowLoad;
         internal int BurnedTiles { get; private set; }
@@ -95,7 +104,7 @@ namespace ForesTycoon
 
         public void Clear()
         {
-            fires.Clear(); scorched.Clear(); trucks.Clear();
+            fires.Clear(); scorched.Clear(); trucks.Clear(); recentFalls.Clear();
             pests = Array.Empty<PestCell>(); defoliation = Array.Empty<float>();
             accumulated = 0; step = 0; insectYear = int.MinValue; nextTruckId = 1;
             WindthrownTrees = BurnedTiles = InsectKilledTrees = SnowBrokenTrees = 0; forcedSnowLoad = 0;
@@ -136,7 +145,7 @@ namespace ForesTycoon
                     double p = 1 - Math.Exp(-hazard * WindthrowProbability(tree, gust, wet));
                     return Unit(Hash(tile, tree.Id * 0x9E3779B97F4A7C15UL ^ step, 1)) < p;
                 }, windthrown: true);
-                if (killed > 0) { WindthrownTrees += killed; changed(true); Revision++; }
+                if (killed > 0) { RecordFall(tile); WindthrownTrees += killed; changed(true); Revision++; }
             }
         }
 
@@ -180,7 +189,7 @@ namespace ForesTycoon
                     double p = 1 - Math.Exp(-hazard * SnowbreakProbability(tree, snow));
                     return Unit(Hash(tile, tree.Id * 0x9E3779B97F4A7C15UL ^ step, 6)) < p;
                 }, windthrown: false, snowBroken: true);
-                if (killed > 0) { SnowBrokenTrees += killed; changed(true); Revision++; }
+                if (killed > 0) { RecordFall(tile); SnowBrokenTrees += killed; changed(true); Revision++; }
             }
         }
 

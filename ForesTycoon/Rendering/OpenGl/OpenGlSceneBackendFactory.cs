@@ -11,6 +11,7 @@ namespace ForesTycoon.OpenGl
         public IForestFrameTiming CreateForestFrameTiming() => new OpenGlForestFrameTiming();
         public IForestCoverageBuffer CreateForestCoverageBuffer() => new OpenGlForestCoverageBuffer();
         public IForestWeatherBackend CreateForestWeather() => new OpenGlForestWeatherRenderer();
+        public IParticleBackend CreateParticles() => new OpenGlParticleRenderer();
         public IUiRenderBackend CreateUi() => new OpenGlImGuiRenderer();
     }
 }
