@@ -144,8 +144,10 @@ partial class SimulationWorld
     /// Work units the forest stream may use per operational tick, whatever the speed. A day costs 16k units on a
     /// small world and 127k on the opening scene, so 1x always keeps up and faster speeds go as far as this cap lets them.
     /// A rule pass the stream has started still finishes in the same tick, above the cap.
+    /// Measured on the opening scene (RTX 5060 machine): 20k reached 21x, 40k 35x, 60k 44x at 48x requested; with 40k the
+    /// game held 7.7 ticks/s at a 14.7 ms p99 frame, leaving room for slower machines.
     /// </summary>
-    internal const int ForestUnitsPerTick = 20000;
+    internal const int ForestUnitsPerTick = 40000;
 
     private IEnumerable<int> ForestStreamWork(double fixedDeltaSeconds)
     {
