@@ -44,6 +44,8 @@ namespace ForesTycoon.Rendering
         public double ViewMaxX { get; }
         public double ViewMaxY { get; }
         public float PixelsPerWorldUnit { get; }
+        /// <summary>Real seconds of unpaused play, from the frame clock: smooth however late the simulation ticks run.</summary>
+        public double AnimationSeconds { get; init; }
         internal ISceneDepthSource SceneDepth { get; init; }
     }
 }

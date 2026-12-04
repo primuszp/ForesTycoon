@@ -290,6 +290,8 @@ namespace ForesTycoon
 
         }
 
+        private double animationSeconds;
+
         private RenderContext CreateWorldRenderContext()
         {
             bool isTerrainEditTool = interaction.ActiveTool == TerrainEditTool.Raise || interaction.ActiveTool == TerrainEditTool.Lower;
@@ -298,6 +300,8 @@ namespace ForesTycoon
             float markerPixelRadius = Math.Max(4.0f, Math.Min(zoom * 0.55f, 9.0f));
             float nodeMarkerRadius = markerPixelRadius / Math.Max(zoom, 0.001f);
 
+            // Ticks run late or in bursts under fast-forward load; the animation follows the frame clock instead.
+            if (!simulationClock.IsPaused && simulationClock.Speed > 0) animationSeconds += frameClock.DeltaTimeSeconds;
             return new RenderContext(
                 frameClock.TotalTimeSeconds,
                 frameClock.DeltaTimeSeconds,
@@ -314,7 +318,7 @@ namespace ForesTycoon
                 screenY,
                 screenX + Width / zoom,
                 screenY + Height / zoom,
-                zoom * FramebufferWidth / Math.Max(1, Width), simulationClock.MotionInterpolationAlpha);
+                zoom * FramebufferWidth / Math.Max(1, Width), simulationClock.MotionInterpolationAlpha) { AnimationSeconds = animationSeconds };
         }
 
         private void ValidateSmokeFramebuffer()

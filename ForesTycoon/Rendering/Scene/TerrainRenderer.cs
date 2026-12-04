@@ -179,7 +179,7 @@ namespace ForesTycoon
                         context.FrameIndex, context.SimulationTimeSeconds, context.SimulationTick, context.InterpolationAlpha,
                         false, false, 1, context.CameraTilt, context.CameraYaw,
                         context.ViewMinX - 40, context.ViewMinY - 40, context.ViewMaxX + 40, context.ViewMaxY + 40,
-                        texelsPerWorldUnit, context.MotionInterpolationAlpha);
+                        texelsPerWorldUnit, context.MotionInterpolationAlpha) { AnimationSeconds = context.AnimationSeconds };
                     terrain.UpdateVisibleTiles(shadowContext);
                     if (terrain.CurvedEstate) terrain.PrepareEstateRelief(trim: true);
                     terrain.DrawTerrainBase();
