@@ -79,7 +79,7 @@ namespace ForesTycoon.Ecology
         internal void Create(int tileId, ForestStand stand, double year, int worldSeed, bool planted = false, int? authoredCount = null, ForesTycoon.Rules.EcologyResponseProgram responses = null)
             => SimulationWork.Complete(CreateWork(tileId, stand, year, worldSeed, planted, authoredCount, responses));
 
-        internal IEnumerable<int> CreateWork(int tileId, ForestStand stand, double year, int worldSeed, bool planted = false, int? authoredCount = null, ForesTycoon.Rules.EcologyResponseProgram responses = null)
+        internal IEnumerable<int> CreateWork(int tileId, ForestStand stand, double year, int worldSeed, bool planted = false, int? authoredCount = null, ForesTycoon.Rules.EcologyResponseProgram responses = null, bool mixInitialAges = false)
         {
             if (stand.IsEmpty) yield break;
             if (!patches.TryGetValue(tileId, out Patch patch))
@@ -92,12 +92,14 @@ namespace ForesTycoon.Ecology
             if (patch.Count != 0) throw new InvalidOperationException("Tile already has living trees.");
             if (planted && patch.Trees.Length < PlantedTreesPerTile) Array.Resize(ref patch.Trees, PlantedTreesPerTile);
             int capacity = ForestTreeGrowth.Capacity(stand.Species);
-            float stock = Math.Clamp(stand.Biomass / ForestSpeciesProfile.For(stand.Species).MaximumBiomass, 0, 1);
+            var profile = ForestSpeciesProfile.For(stand.Species);
+            float stock = Math.Clamp(stand.Biomass / profile.MaximumBiomass, 0, 1);
             int count = authoredCount.HasValue ? Math.Clamp(authoredCount.Value, 1, 128) : Math.Clamp((int)MathF.Round((1 + (capacity - 1) * stand.Maturity) * (0.4f + 0.6f * stock)), 1, capacity);
             int lattice = (int)MathF.Ceiling(MathF.Sqrt(Math.Max(capacity, count)));
             if (planted) { count = PlantedTreesPerTile; lattice = PlantingRows; }
             if (patch.Trees.Length < count) Array.Resize(ref patch.Trees, count); // shrub tiles hold more than 16 stems
             int cellCount = lattice * lattice;
+            bool mixedStand = mixInitialAges && !ForestSpeciesTraits.For(stand.Species).Shrub;
             int[] cells = ArrayPool<int>.Shared.Rent(cellCount);
             try
             {
@@ -122,6 +124,11 @@ namespace ForesTycoon.Ecology
                     float u = (cell % lattice + 0.5f + (planted ? 0 : (Unit(seed) - 0.5f) * 0.7f)) / lattice;
                     float v = (cell / lattice + 0.5f + (planted ? 0 : (Unit(Random(seed)) - 0.5f) * 0.7f)) / lattice;
                     float age = planted ? stand.AgeYears : stand.AgeYears * (0.85f + Unit(Random(seed + 7)) * 0.3f);
+                    // Draw cohort and age independently of position and the original stand age.
+                    if (mixedStand && Unit(Random(seed + 101)) < .5f) {
+                        float youngAge = profile.MatureAgeYears * (.10f + .25f * Unit(Random(seed + 103)));
+                        age = Math.Min(age, youngAge);
+                    }
                     AppendTree(patch, tileId, stand.Species, u, v, seed, age, year, stand.Health, planted, responses);
                     yield return 1;
                 }

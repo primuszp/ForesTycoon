@@ -123,7 +123,7 @@ internal static class RuleEntityTexts
             ["tree.diameter"] = new("Átmérő", "Mellmagassági átmérő."),
             ["tree.light"] = new("Fény", "A szomszédok árnyékában a fához jutó fény."),
             ["tree.water"] = new("Víz", "A gyökérversengés után a fához jutó víz."),
-            ["tree.stressYears"] = new("Stresszévek", "Egymást követő hiányos évek; 4 fölött a gyenge fa elpusztul."),
+            ["tree.stressYears"] = new("Stresszévek", "Felhalmozott terhelés. A súlyosabb hiány gyorsabban növeli, kedvező körülmények között csökken. Négy stresszévtől a gyenge fa elpusztulhat."),
             ["tree.shadeTolerance"] = new("Árnyéktűrés", "A fafaj árnyéktűrése."),
 
             ["stump"] = new("Tönk", "A kivágott fa maradványa. Lebomlik; a szabály dönti el, mikor tűnik el.") { Element = "tönk" },

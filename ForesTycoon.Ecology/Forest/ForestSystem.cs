@@ -204,7 +204,7 @@ namespace ForesTycoon.Ecology
             accumulatedSeconds = 0.0;
             month = 0;
             foreach (int unit in GenerateInitialForestWork()) yield return unit;
-            foreach (int unit in InitializeIndividualsWork()) yield return unit;
+            foreach (int unit in InitializeIndividualsWork(mixInitialAges: true)) yield return unit;
             foreach (int unit in RecalculateStatisticsWork()) yield return unit;
             Revision++; EditRevision++;
         }
@@ -270,7 +270,7 @@ namespace ForesTycoon.Ecology
                 float age = (float)Gameplay.Evaluate("forest.initialAge", 0, profile.MatureAgeYears, UnitFloat(Hash(habitat.Seed, tileId, 1)));
                 float health = (float)Gameplay.Evaluate("forest.initialHealth", 0, UnitFloat(Hash(habitat.Seed, tileId, 3)), Suitability(species, tileId));
                 stands[tileId] = new ForestStand(species, age, InitialBiomass(profile, age, health), health);
-                if (preserveUnpainted) foreach (int unit in IndividualTrees.CreateWork(tileId, stands[tileId], ForestYear, habitat.Seed, responses: Responses)) yield return unit;
+                if (preserveUnpainted) foreach (int unit in IndividualTrees.CreateWork(tileId, stands[tileId], ForestYear, habitat.Seed, responses: Responses, mixInitialAges: true)) yield return unit;
             }
             if (preserveUnpainted) {
                 monthlyPreparation.Clear();
@@ -281,7 +281,7 @@ namespace ForesTycoon.Ecology
                         stands[id] = IndividualStand(id, ForestYear);
                     }
             }
-            else foreach (int unit in InitializeIndividualsWork()) yield return unit;
+            else foreach (int unit in InitializeIndividualsWork(mixInitialAges: true)) yield return unit;
             foreach (int unit in RecalculateStatisticsWork()) yield return unit;
             Revision++; EditRevision++;
         }

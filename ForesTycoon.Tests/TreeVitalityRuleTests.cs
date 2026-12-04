@@ -81,6 +81,7 @@ public sealed class TreeVitalityRuleTests
     [InlineData(.1, 1, 1.08333333)]
     [InlineData(.1, 0, 1.08333333)]
     [InlineData(.8, 0, 1.08333333)]
+    [InlineData(.8, .2, 1.05208333)]
     [InlineData(.8, 1, .95833333)]
     public void StressUsesExclusiveCausesAndRecoversInGoodConditions(double health, double resource, double expected)
     {
@@ -214,7 +215,7 @@ public sealed class TreeVitalityRuleTests
         var scope = RuleEngine.Scope("tree"); int id = scope.Elements(w)[0];
         var before = w.RuleBook.PreviewInfluences(w, "forest.health", id, 1d / 12).Single();
         Month(w); Assert.Equal(before.After, p.Trees[p.Count - 1].Health, 6);
-        Assert.All(p.Trees.Take(p.Count), t => Assert.Equal(1d / 12, t.StressYears, 6));
+        Assert.All(p.Trees.Take(p.Count), t => Assert.Equal(.25 / 12, t.StressYears, 6));
     }
 
 }

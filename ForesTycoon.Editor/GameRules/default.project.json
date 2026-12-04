@@ -35528,7 +35528,17 @@
                 "amount": 1,
                 "amountField": "",
                 "amountScale": 1,
-                "factors": [],
+                "factors": [
+                  {
+                    "source": "resourceLimit",
+                    "shape": "linear",
+                    "inputLow": 0,
+                    "inputHigh": 0.4,
+                    "outputLow": 1,
+                    "outputHigh": 0.25,
+                    "breakpoints": null
+                  }
+                ],
                 "conditions": [
                   {
                     "field": "resourceLimit",

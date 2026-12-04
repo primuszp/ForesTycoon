@@ -75,7 +75,7 @@ namespace ForesTycoon.Ecology
 
         private void InitializeIndividuals() => SimulationWork.Complete(InitializeIndividualsWork());
 
-        private IEnumerable<int> InitializeIndividualsWork()
+        private IEnumerable<int> InitializeIndividualsWork(bool mixInitialAges = false)
         {
             ObservationReset?.Invoke();
             monthlyPreparation.Clear();
@@ -83,7 +83,7 @@ namespace ForesTycoon.Ecology
             IndividualTrees.Clear();
             ClearPlantations(); competition.Clear(); changedResourceTiles.Clear(); changedResourceSources.Clear();
             for (int id = 0; id < stands.Length; id++)
-                { foreach (int unit in IndividualTrees.CreateWork(id, stands[id], ForestYear, habitat.Seed, responses: Responses)) yield return unit; yield return 1; }
+                { foreach (int unit in IndividualTrees.CreateWork(id, stands[id], ForestYear, habitat.Seed, responses: Responses, mixInitialAges: mixInitialAges)) yield return unit; yield return 1; }
             for (int id = 0; id < stands.Length; id++) { stands[id] = IndividualStand(id, ForestYear); yield return 1; }
             foreach (int unit in competition.SnapshotWork(habitat, IndividualTrees, ForestYear)) yield return unit;
             foreach (var entry in IndividualTrees.Patches) foreach (int unit in UpdateIndividualRatesWork(entry.Key, entry.Value, ForestYear)) yield return unit;
