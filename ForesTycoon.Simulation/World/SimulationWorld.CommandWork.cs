@@ -10,7 +10,7 @@ partial class SimulationWorld
     internal bool CommandPending => commands.WorkPending;
     internal bool HasQueuedOrRunningCommands => commands.Count > 0 || CommandPending;
     private bool RulesBlockCommands => ruleEngine?.StepPending == true && !(CommandPending && (activePassage != null || growthRuleActive));
-    internal bool ForegroundPending => generationWork != null || RuleExportPending || commands.Count > 0 && !UpdatePending && !RulesBlockCommands;
+    internal bool ForegroundPending => generationWork != null || RuleExportPending || commands.Count > 0 && !UpdatePending && !RulesBlockCommands && !ForestDayPending;
     internal bool BoundaryPending => UpdatePending || CommandPending || generationWork != null || RuleExportPending || trafficPassages.Count > 0;
 
     // Direct compatibility calls and queued interactive commands share exactly this work implementation.
@@ -18,6 +18,7 @@ partial class SimulationWorld
     {
         SimulationWork.RequireSynchronousContext(); EnsureAvailable(); VerifyPresentationAccess();
         if (BoundaryPending) throw new InvalidOperationException("Direct commands require a completed world boundary.");
+        CompleteForestDay();
         try { WithSpecies(() => { SimulationWork.Complete(ExecuteCommandWork(command)); return 0; }); }
         catch { faulted = true; throw; }
     }
@@ -412,7 +413,8 @@ partial class SimulationWorld
     {
         EnsureAvailable(allowFaulted: GenerationPending); VerifyPresentationAccess();
         if (generationWork != null) { ContinueGeneration(budget); return 0; }
-        if (UpdatePending || RulesBlockCommands) return 0;
+        // Player commands queue while a forest day is in flight: they may plant, fell or clear the trees it is walking.
+        if (UpdatePending || RulesBlockCommands || ForestDayPending) return 0;
         if (RuleExportPending) { ContinueRuleExport(budget); return 0; }
         int completed;
         try { completed = commands.Continue(this, ExecuteCommandWork, budget); }

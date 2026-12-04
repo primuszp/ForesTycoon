@@ -338,8 +338,13 @@ namespace ForesTycoon.Ecology
             return Gameplay.Evaluate("forest.fellAllow", tree.Age(ForestYear), size.Height, size.Diameter, (int)tree.Species) >= .5;
         }
 
+        /// <summary>True while the world's forest day is suspended mid-walk over the tree lists: no stem may move.</summary>
+        internal Func<bool> StructureHeld { get; set; }
+
         internal IEnumerable<int> ExtractTimberWork(int id, float requested, WorkResult<float> result, IReadOnlySet<ulong> marked = null, ulong? target = null)
         {
+            // The machine extracts nothing this tick and tries again on the next one.
+            if (StructureHeld?.Invoke() == true) yield break;
             if (requested <= 0 || !IndividualTrees.TryGet(id, out var patch)) yield break;
             // Bulk harvest callers drain logs in felling order. A processor works one named stem per stroke.
             bool felled = false;

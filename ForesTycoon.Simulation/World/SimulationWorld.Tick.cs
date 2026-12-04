@@ -128,6 +128,7 @@ partial class SimulationWorld
     // are exact); upgrade to double-buffered forest state if a rule ever needs a whole-day snapshot.
     private IEnumerator<int> forestWork;
     private double forestDebtSeconds;
+    private Func<bool> structureHeld;
     internal int DaysRun { get; private set; }
     internal long ForestUnitsRun { get; private set; }
     /// <summary>Presentation only: the calendar speed the host measured (<see cref="ForestTempoMeter"/>).</summary>
@@ -155,8 +156,11 @@ partial class SimulationWorld
         foreach (int unit in TrafficWork()) yield return unit;
         // A save made inside a rule step (older saves) restores it pending with no day in flight: finish it first.
         if (forestWork == null && ruleEngine.StepPending) foreach (int unit in WeatherRoadsWork(0)) yield return unit;
+        // Rebound every tick: a restored or regenerated ecosystem replaces the forest object.
+        forest.StructureHeld = structureHeld ??= () => forestWork != null;
         double owed = fixedDeltaSeconds * EffectiveCalendarSpeed;
-        forestDebtSeconds = Math.Min(forestDebtSeconds + owed, Math.Max(2 * DaySeconds, 2 * owed));
+        // The cap follows the current speed: after slowing down from a lagging 48x, at most one day is left to catch up.
+        forestDebtSeconds = Math.Min(forestDebtSeconds + owed, DaySeconds + 2 * owed);
         int budget = ForestAllotmentOverride ?? (ForestStreamCapped ? ForestUnitsPerTick : int.MaxValue);
         // The rule engine is shared with this tick's machine and wildlife rules: a started rule pass finishes here.
         while (budget > 0 || ruleEngine.Busy) {

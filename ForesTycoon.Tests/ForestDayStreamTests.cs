@@ -86,4 +86,51 @@ public class ForestDayStreamTests
         Assert.Equal(debt, world.ForestDebtSeconds);
         Assert.Equal(days, world.DaysRun);
     }
+
+    private static GameWorld InFlight(int speed = 16)
+    {
+        var world = World(speed);
+        world.ForestStreamCapped = true; world.ForestAllotmentOverride = 50;
+        for (int i = 0; i < 60 && !world.ForestDayPending; i++) world.ContinueUpdate(1d / 30, int.MaxValue);
+        Assert.True(world.ForestDayPending);
+        return world;
+    }
+
+    [Fact]
+    public void CommandsWaitForTheDayInFlightAndThenRun()
+    {
+        using var world = InFlight();
+        int tile = Enumerable.Range(0, world.Map.Tiles.Count).First(world.Forest.Habitat.CanPlantForest);
+        world.QueuePlantForest(tile, ForestSpecies.Oak);
+        Assert.Equal(0, world.ContinueCommands());
+        Assert.False(world.ForegroundPending);
+        world.ForestAllotmentOverride = null; world.ForestStreamCapped = false;
+        for (int i = 0; i < 10 && world.HasQueuedOrRunningCommands; i++) { world.ContinueUpdate(1d / 30, int.MaxValue); world.ContinueCommands(); }
+        Assert.False(world.HasQueuedOrRunningCommands);
+        Assert.True(world.Forest.IndividualTrees.TryGet(tile, out _));
+    }
+
+    [Fact]
+    public void NoStemMovesWhileADayIsInFlight()
+    {
+        using var world = InFlight();
+        int tile = world.Forest.IndividualTrees.PatchTiles.First();
+        world.Forest.IndividualTrees.TryGet(tile, out var patch);
+        int count = patch.Count;
+        var result = new ForesTycoon.Engine.WorkResult<float>();
+        ForesTycoon.Engine.SimulationWork.Complete(world.Forest.ExtractTimberWork(tile, 5, result));
+        Assert.Equal(0, result.Value);
+        Assert.Equal(count, patch.Count);
+    }
+
+    [Fact]
+    public void SlowingDownFromALaggingTopSpeedLeavesAtMostOneDay()
+    {
+        using var world = World(ForestCalendar.MaximumSpeed);
+        world.ForestStreamCapped = true; world.ForestAllotmentOverride = 50;
+        for (int i = 0; i < 120; i++) world.ContinueUpdate(1d / 30, int.MaxValue);
+        world.QueueCalendarSpeed(1); world.ExecutePendingCommands();
+        world.ContinueUpdate(1d / 30, int.MaxValue);
+        Assert.InRange(world.ForestDebtSeconds, 0, world.DaySeconds + 2d / 30 + 1e-9);
+    }
 }

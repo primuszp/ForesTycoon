@@ -176,6 +176,7 @@ namespace ForesTycoon
             EnsureAvailable(); VerifyPresentationAccess();
             if (UpdatePending || RulesBlockCommands) return 0;
             if (generationWork != null) throw new InvalidOperationException("Use ContinueCommands while generating a world.");
+            CompleteForestDay();   // synchronous callers do not wait for the forest: finish its day, then apply
             while (RuleExportPending) ContinueCommands(256);
             int completed = 0, count = commands.Count;
             do { completed += ContinueCommands(256); } while (commands.WorkPending && completed < count);

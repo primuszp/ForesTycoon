@@ -88,6 +88,10 @@ namespace ForesTycoon
             if (!double.IsFinite(fixedDeltaSeconds) || fixedDeltaSeconds < 0) throw new ArgumentOutOfRangeException(nameof(fixedDeltaSeconds));
             EnsureSize();
             accumulated += fixedDeltaSeconds;
+            // Wind, snow, fire and insects change the tree lists a forest day in flight is still walking: they wait for
+            // the day to end and then catch up on the accumulated time, so nothing is lost.
+            // shortcut: fire trucks wait with them (at most a few ticks at 48x); split TruckWork out if that shows.
+            if (world.ForestDayPending) yield break;
             while (accumulated >= StepSeconds) {
                 accumulated -= StepSeconds;
                 step++;
