@@ -11,6 +11,7 @@ sealed partial class GameWorld : SimulationWorld, IWorldInteractionTarget
     private Terrain terrain => Scene.Terrain;
     private TerrainRenderer terrainRenderer => Scene.Renderer;
     internal GraphicsSettings Graphics { get; }
+    internal int VisibleForestTileNearestCentre() => terrain?.VisibleForestTileNearestCentre(Forest) ?? -1;
     internal bool PickDisplayedTerrain(Vector3 near, Vector3 far, out Vector3 hit) =>
         (Graphics.TerrainReliefView != 0 || Graphics.CurvedEstate) && terrain != null && terrain.HasReliefGeometry
             ? terrain.PickRelief(near, far, out hit) : TryRaycastTerrain(near, far, out hit);
@@ -93,6 +94,7 @@ sealed partial class GameWorld : SimulationWorld, IWorldInteractionTarget
     public long StaticGpuPayloadBytes => terrain?.StaticGpuPayloadBytes ?? 0;
     public long StaticCpuPayloadBytes => terrain?.StaticCpuPayloadBytes ?? 0;
     public long StaticBudgetExcessBytes => terrain?.StaticBudgetExcessBytes ?? 0;
+    internal int DisturbanceParticleCount => terrainRenderer?.DisturbanceParticleCount ?? 0;
     public int WeatherParticleCount => terrainRenderer?.WeatherParticleCount ?? 0;
     public int WeatherCloudSteps => terrainRenderer?.WeatherCloudSteps ?? 0;
     public long WeatherCpuPayloadBytes => terrainRenderer?.WeatherCpuPayloadBytes ?? 0;
