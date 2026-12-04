@@ -317,7 +317,7 @@ namespace ForesTycoon
         {
             switch (kind) {
                 case DisturbanceTrigger.Fire: Disasters.Ignite(tile, 1f); break;
-                case DisturbanceTrigger.SnowLoad: throw new System.NotImplementedException();
+                case DisturbanceTrigger.SnowLoad: Disasters.ForceSnowLoad(Tuning[Tune.SnowbreakTestLoad]); break;
                 case DisturbanceTrigger.ClearEffects: Disasters.ClearEffects(); break;
             }
         }

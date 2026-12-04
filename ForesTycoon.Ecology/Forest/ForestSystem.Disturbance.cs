@@ -16,7 +16,7 @@ namespace ForesTycoon.Ecology
         }
 
         /// <summary>Kills the living trees that <paramref name="select"/> picks; they stay as dead wood.</summary>
-        internal int KillTrees(int tile, Func<ForestTree, bool> select, bool windthrown)
+        internal int KillTrees(int tile, Func<ForestTree, bool> select, bool windthrown, bool snowBroken = false)
         {
             if (!IndividualTrees.TryGet(tile, out var patch)) return 0;
             double year = ForestYear;
@@ -24,7 +24,7 @@ namespace ForesTycoon.Ecology
             for (int i = patch.Count - 1; i >= 0; i--) {
                 var tree = SettleIndividual(patch.Trees[i], year);
                 if (!select(tree)) continue;
-                (patch.DeadTrees ??= new()).Add(new(tree with { AnnualGrowth = default, Health = 0 }, year) { Windthrown = windthrown });
+                (patch.DeadTrees ??= new()).Add(new(tree with { AnnualGrowth = default, Health = 0 }, year) { Windthrown = windthrown || snowBroken, SnowBroken = snowBroken });
                 IndividualTrees.RemoveLiving(patch, i);
                 killed++;
             }

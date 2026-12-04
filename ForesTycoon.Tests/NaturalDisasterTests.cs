@@ -50,7 +50,7 @@ public class NaturalDisasterTests
             using var world = ForestWorld(ForestSpecies.Spruce);
             world.QueueWeather(preset, intensity, 600); world.ExecutePendingCommands();
             Run(world, 40);
-            int lying = world.Forest.IndividualTrees.Patches.Sum(p => p.Value.DeadTrees?.Count(d => d.Windthrown) ?? 0);
+            int lying = world.Forest.IndividualTrees.Patches.Sum(p => p.Value.DeadTrees?.Count(d => d.Windthrown && !d.SnowBroken) ?? 0);
             Assert.Equal(world.Disasters.WindthrownTrees, lying);
             return lying;
         }
@@ -217,4 +217,34 @@ public class NaturalDisasterTests
     [Fact]
     public void InvalidDisturbanceTileIsRejected() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new TriggerDisturbanceCommand(DisturbanceTrigger.Fire, -2));
+
+    [Fact]
+    public void SnowLoadBreaksSlenderSpruceBeforeOak()
+    {
+        using var world = ForestWorld(ForestSpecies.Spruce);
+        var size = new ForestTreeDimensions(.3f, 28, 3);
+        ForestTree Tree(ForestSpecies species, ForestTreeDimensions dims) => new(1, 0, species, 0, 0, 0, 0, world.Forest.ForestYear, dims, default, 1);
+        var spruce = Tree(ForestSpecies.Spruce, size);
+        var oak = Tree(ForestSpecies.Oak, size with { Diameter = .5f });
+        Assert.True(world.Disasters.SnowbreakProbability(spruce, 80) > world.Disasters.SnowbreakProbability(oak, 80));
+        Assert.True(world.Disasters.SnowbreakProbability(spruce, 120) > world.Disasters.SnowbreakProbability(spruce, 20));
+    }
+
+    [Fact]
+    public void SnowLoadTriggerBreaksSpruce()
+    {
+        using var world = ForestWorld(ForestSpecies.Spruce);
+        world.QueueDisturbance(DisturbanceTrigger.SnowLoad, -1);
+        world.ExecutePendingCommands();
+        Run(world, 60);
+        Assert.True(world.Disasters.SnowBrokenTrees > 0);
+    }
+
+    [Fact]
+    public void NoSnowNoBreak()
+    {
+        using var world = ForestWorld(ForestSpecies.Spruce);
+        Run(world, 60);
+        Assert.Equal(0, world.Disasters.SnowBrokenTrees);
+    }
 }

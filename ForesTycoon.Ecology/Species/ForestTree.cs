@@ -36,6 +36,9 @@ namespace ForesTycoon.Ecology
         /// <summary>Thrown by a storm: it lies on the ground at once instead of standing as a snag.</summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
         public bool Windthrown { get; init; }
+        /// <summary>Broken by crown snow load; it also lies on the ground (<see cref="Windthrown"/> is set too).</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public bool SnowBroken { get; init; }
     }
 
     internal readonly record struct ForestBoundaryGeometry(ForestTreeDimensions Dimensions, float VolumeIncrement);

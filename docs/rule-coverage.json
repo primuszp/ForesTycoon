@@ -3,7 +3,7 @@
   "groups": [
     {
       "status": "mixed",
-      "ids": ["disaster.windthrow", "disaster.fire", "disaster.insects", "vehicle.fireTruck"],
+      "ids": ["disaster.windthrow", "disaster.fire", "disaster.insects", "disaster.snowbreak", "vehicle.fireTruck"],
       "editor": "A Szabályok lapon hangolható a széldöntés, a tűzterjedés, a rovargradáció és a tűzoltóautó minden paramétere.",
       "remaining": "A ForestGALES-, Rothermel- és gazda–ellenség modell szerkezete, a determinisztikus sorsolás és a tűzoltóautó útkeresése motorkód.",
       "tests": ["ForesTycoon.Tests/NaturalDisasterTests.cs"]

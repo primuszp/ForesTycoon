@@ -219,6 +219,10 @@
     "BeetleEnemyResponse": 3,
     "BeetleBreedingBoost": 3,
     "BeetleKillRate": 0.35,
+    "SnowbreakCriticalLoad": 40,
+    "SnowbreakSpread": 10,
+    "SnowbreakHazardPerHour": 0.2,
+    "SnowbreakTestLoad": 120,
     "SeasonalForestry": 0,
     "VehicleTimeScale": 4,
     "AsphaltBuild": 650,
@@ -32622,6 +32626,94 @@
         "id": "default.world.tuning.BeetleKillRate",
         "name": "BeetleKillRate",
         "hook": "tuning.BeetleKillRate",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.SnowbreakCriticalLoad",
+        "name": "SnowbreakCriticalLoad",
+        "hook": "tuning.SnowbreakCriticalLoad",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.SnowbreakSpread",
+        "name": "SnowbreakSpread",
+        "hook": "tuning.SnowbreakSpread",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.SnowbreakHazardPerHour",
+        "name": "SnowbreakHazardPerHour",
+        "hook": "tuning.SnowbreakHazardPerHour",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.SnowbreakTestLoad",
+        "name": "SnowbreakTestLoad",
+        "hook": "tuning.SnowbreakTestLoad",
         "kind": "world",
         "objectId": null,
         "output": "native",

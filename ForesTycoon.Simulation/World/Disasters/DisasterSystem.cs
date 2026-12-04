@@ -49,6 +49,9 @@ namespace ForesTycoon
         internal IReadOnlyDictionary<int, double> Scorched => scorched;
         internal IReadOnlyList<FireTruck> Trucks => trucks;
         internal int WindthrownTrees { get; private set; }
+        internal int SnowBrokenTrees { get; private set; }
+        // Test-button snow load (kg/m²) on every crown; it thaws to zero over a day of game time.
+        private double forcedSnowLoad;
         internal int BurnedTiles { get; private set; }
         internal int InsectKilledTrees { get; private set; }
         /// <summary>Revision of everything the renderer draws; it changes whenever a fire, scorch or pest map changes.</summary>
@@ -82,6 +85,7 @@ namespace ForesTycoon
                 double hours = world.Environment.HoursPerStep / EnvironmentSystem.StepSeconds * StepSeconds;
                 bool changed = false;
                 foreach (int unit in WindWork(hours, r => changed |= r)) yield return unit;
+                foreach (int unit in SnowWork(hours, r => changed |= r)) yield return unit;
                 foreach (int unit in FireWork(hours, r => changed |= r)) yield return unit;
                 foreach (int unit in TruckWork(hours)) yield return unit;
                 foreach (int unit in InsectWork(r => changed |= r)) yield return unit;
@@ -94,7 +98,7 @@ namespace ForesTycoon
             fires.Clear(); scorched.Clear(); trucks.Clear();
             pests = Array.Empty<PestCell>(); defoliation = Array.Empty<float>();
             accumulated = 0; step = 0; insectYear = int.MinValue; nextTruckId = 1;
-            WindthrownTrees = BurnedTiles = InsectKilledTrees = 0;
+            WindthrownTrees = BurnedTiles = InsectKilledTrees = SnowBrokenTrees = 0; forcedSnowLoad = 0;
             Revision++;
         }
 
@@ -151,6 +155,49 @@ namespace ForesTycoon
             ForestSpecies.Pine or ForestSpecies.Larch => Tuning[Tune.WindAnchoragePine],
             _ => Tuning[Tune.WindAnchorageBroadleaf]
         };
+
+        // ---------------------------------------------------------------- snow break
+        // Peltola et al. (1999): the crown holds snow by its shape (dense conifer crowns most, bare broadleaves little);
+        // slender stems bend and snap under a lower load. Same logistic hazard as windthrow.
+
+        internal void ForceSnowLoad(double kgPerM2)
+        {
+            if (!double.IsFinite(kgPerM2) || kgPerM2 < 0) throw new ArgumentOutOfRangeException(nameof(kgPerM2));
+            forcedSnowLoad = kgPerM2;
+        }
+
+        private IEnumerable<int> SnowWork(double hours, Action<bool> changed)
+        {
+            forcedSnowLoad = Math.Max(0, forcedSnowLoad - Tuning[Tune.SnowbreakTestLoad] * hours / 24);
+            double hazard = Tuning[Tune.SnowbreakHazardPerHour] * hours;
+            // Snow water equivalent in mm is kg/m²; without snow on any crown the whole forest is skipped.
+            if (forcedSnowLoad <= 0 && world.Environment.MeanSnowCover <= 0) yield break;
+            for (int tile = 0; tile < TileCount; tile++) {
+                yield return 1;
+                double snow = Math.Max(forcedSnowLoad, world.Environment.SnowWaterAt(tile));
+                if (snow <= 0 || Forest.LivingTreesOn(tile) == 0) continue;
+                int killed = Forest.KillTrees(tile, tree => {
+                    double p = 1 - Math.Exp(-hazard * SnowbreakProbability(tree, snow));
+                    return Unit(Hash(tile, tree.Id * 0x9E3779B97F4A7C15UL ^ step, 6)) < p;
+                }, windthrown: false, snowBroken: true);
+                if (killed > 0) { SnowBrokenTrees += killed; changed(true); Revision++; }
+            }
+        }
+
+        internal double SnowbreakProbability(ForestTree tree, double snowKgPerM2)
+        {
+            var size = tree.Dimensions;
+            if (size.Height < 4 || size.Diameter <= 0) return 0; // Saplings bow under snow and spring back.
+            double load = snowKgPerM2 * tree.Species switch {
+                ForestSpecies.Spruce or ForestSpecies.Fir => 1.3,
+                ForestSpecies.Pine => 1.1,
+                ForestSpecies.Larch => .5,
+                _ => .4
+            };
+            double critical = Tuning[Tune.SnowbreakCriticalLoad] * Math.Sqrt(80 / (size.Height / size.Diameter));
+            if (load < critical * .5) return 0; // A dusting never snaps a stem; the logistic tail would.
+            return 1 / (1 + Math.Exp(-(load - critical) / Tuning[Tune.SnowbreakSpread]));
+        }
 
         // ---------------------------------------------------------------- fire
         // Cellular spread after Rothermel (1972): the base rate is scaled by an exponential wind factor along the
@@ -407,7 +454,7 @@ namespace ForesTycoon
             Enumerable.Range(0, pests.Length).Where(t => pests[t] != new PestCell((float)Endemic, 0) || defoliation[t] != 0)
                 .Select(t => new PestCheckpoint(t, pests[t].Density, pests[t].Enemies, defoliation[t])).ToArray(),
             trucks.Select(t => new FireTruckCheckpoint(t.Id, t.Home, t.Tile, t.Target, t.PathIndex, t.Path.ToArray(), t.Progress, t.Water, t.Phase)).ToArray(),
-            WindthrownTrees, BurnedTiles, InsectKilledTrees);
+            WindthrownTrees, BurnedTiles, InsectKilledTrees, SnowBrokenTrees, forcedSnowLoad);
 
         internal void Restore(DisasterCheckpoint state)
         {
@@ -433,6 +480,8 @@ namespace ForesTycoon
                     Progress = t.Progress, Water = t.Water, Phase = t.Phase });
             }
             WindthrownTrees = state.WindthrownTrees; BurnedTiles = state.BurnedTiles; InsectKilledTrees = state.InsectKilledTrees;
+            CheckpointGuard.Require(double.IsFinite(state.ForcedSnowLoad) && state.ForcedSnowLoad >= 0, "snow load");
+            SnowBrokenTrees = state.SnowBrokenTrees; forcedSnowLoad = state.ForcedSnowLoad;
         }
 
         // ---------------------------------------------------------------- deterministic draws

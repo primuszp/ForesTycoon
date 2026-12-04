@@ -63,6 +63,10 @@ namespace ForesTycoon
         BeetleEnemyResponse,
         BeetleBreedingBoost,
         BeetleKillRate,
+        SnowbreakCriticalLoad,
+        SnowbreakSpread,
+        SnowbreakHazardPerHour,
+        SnowbreakTestLoad,
     }
 
     /// <summary>One tunable: which rule it belongs to, how it is shown and the range the game accepts.</summary>
@@ -243,6 +247,11 @@ namespace ForesTycoon
             new(Tune.BeetleEnemyResponse, "disaster.insects", "Betűzőszú: ellenségek válasza", "×", 3, 0, 50),
             new(Tune.BeetleBreedingBoost, "disaster.insects", "Széldöntött lucfa szaporítóanyag-hatása", "1/év", 3, 0, 20),
             new(Tune.BeetleKillRate, "disaster.insects", "Betűzőszú: elpusztult lucok aránya tetőzéskor", "arány", 0.35, 0, 1),
+            // Snow break after Peltola et al. (1999): crown snow load against stem slenderness, like windthrow.
+            new(Tune.SnowbreakCriticalLoad, "disaster.snowbreak", "Kritikus hóteher H/D=80-as fenyőkoronán", "kg/m²", 40, 5, 200),
+            new(Tune.SnowbreakSpread, "disaster.snowbreak", "A hótörési görbe szórása", "kg/m²", 10, 1, 50),
+            new(Tune.SnowbreakHazardPerHour, "disaster.snowbreak", "Hótörési hazárd a kritikus tehernél", "1/óra", 0.2, 0, 10),
+            new(Tune.SnowbreakTestLoad, "disaster.snowbreak", "Teszt-hóteher (teszt-gomb)", "kg/m²", 120, 0, 300),
         };
 
         private static readonly Dictionary<string, TuningSpec> byId = Specs.ToDictionary(s => s.Id, StringComparer.Ordinal);
