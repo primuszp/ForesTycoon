@@ -24,7 +24,8 @@ namespace ForesTycoon
             into.Clear();
             foreach (var (id, fire) in fires) {
                 if (tile(id) is not { } t) continue;
-                float intensity = Math.Clamp(fire.Intensity, .05f, 1);
+                // A freshly caught tile starts at a low simulated intensity; show it as a real blaze from the first frame.
+                float intensity = Math.Clamp(.45f + .55f * fire.Intensity, 0, 1);
                 into.Add(new(t.Centre, t.Span * .42f, intensity, id, 0, (float)ParticleKind.Flame));
                 into.Add(new(t.Centre, t.Span * .3f, intensity, id + .5f, 0, (float)ParticleKind.Smoke));
                 into.Add(new(t.Centre, t.Span * .35f, intensity, id + .25f, 0, (float)ParticleKind.Ember));

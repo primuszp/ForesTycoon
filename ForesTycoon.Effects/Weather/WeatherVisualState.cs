@@ -53,7 +53,9 @@ namespace ForesTycoon.Effects
             Cloud=(float)environment.Cloud;
             Rain=(float)Math.Clamp(environment.LiquidRainRate/25,0,1);
             Storm=environment.Preset==WeatherPreset.Storm?(float)Math.Clamp(environment.RainRate/25,0,1):0;
-            Wind=new OpenTK.Mathematics.Vector2(1,0.35f)*(float)(environment.WindSpeed*0.45);
+            // Gusts: two slow beats make the storm surge and lull instead of blowing at one steady speed.
+            float gust = 1 + 0.3f * (float)(Math.Sin(visualTime * 0.9) * Math.Sin(visualTime * 0.37 + 1.3));
+            Wind=new OpenTK.Mathematics.Vector2(1,0.35f)*(float)(environment.WindSpeed*0.6)*gust;
             Wetness=(float)environment.MeanWetness;
             Snowfall=settings.Weather?(float)Math.Clamp(environment.SnowfallRate/10,0,1):0;
             SnowCover=settings.Weather?(float)environment.MeanSnowCover:0;

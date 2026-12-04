@@ -261,4 +261,18 @@ public class NaturalDisasterTests
         Run(world, 60);
         Assert.Equal(0, world.Disasters.SnowBrokenTrees);
     }
+
+    [Fact]
+    public void HeavySnowfallBlowsLikeAStormButLightSnowStaysCalm()
+    {
+        static double Wind(int peak)
+        {
+            using var world = ForestWorld(ForestSpecies.Spruce);
+            world.QueueWeather(WeatherPreset.Snow, peak, 120); world.ExecutePendingCommands();
+            Run(world, 5);
+            return world.Environment.WindSpeed;
+        }
+        Assert.True(Wind(60) >= 10, $"blizzard wind {Wind(60)}");
+        Assert.True(Wind(10) < 4, $"light snow wind {Wind(10)}");
+    }
 }

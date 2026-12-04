@@ -109,6 +109,9 @@ vec3 forestDeadVector(vec3 v){
     return vec3(v.z*c-v.y*s, v.z*s+v.y*c, -v.x);
 }
 bool forestFallen(){return forest_rate.x < -1.5 && forest_year >= forest_rate.y + 2;}
+// Toppling angle of a falling stem: it tips over in about 0.004 forest years (a few seconds), accelerating like a
+// falling body, so a storm visibly throws trees instead of swapping them for lying logs.
+float forestFallAngle(){return 1.5707963 * pow(clamp((forest_year - forest_rate.y - 2.0) / 0.004, 0.0, 1.0), 2.0);}
 vec2 coverageRadial(){
     if(gl_VertexID == 0 || gl_VertexID == 13) return vec2(0);
     int spoke = gl_VertexID - 1;
@@ -149,8 +152,11 @@ vec3 coveragePoint(){
     return coverage_root_radius.xyz + vec3(coverageRadial() * (reach * ringRadius), z);
 }
 vec3 forestPoint(vec3 p){
-    if(forestFallen() && forest_coverage == 0)
-        return forest_origin + forestDeadVector(p-forest_origin) + vec3(0,0,forest_rate.z);
+    if(forestFallen() && forest_coverage == 0) {
+        float a = forestFallAngle();
+        return forest_origin + (p-forest_origin) * forestScale() * cos(a) + forestDeadVector(p-forest_origin) * sin(a)
+            + vec3(0,0,forest_rate.z * sin(a));
+    }
     vec3 point = forest_coverage != 0 ? coveragePoint() : forest_origin + (p - forest_origin) * forestScale();
     if(forest_coverage != 0 || (forest_dynamic != 0 && forest_tree >= 0 && forest_rate.x > -1.5)) {
         vec3 root = forest_coverage != 0 ? coverage_root_radius.xyz : forest_origin;
@@ -173,7 +179,8 @@ vec3 forestNormal(vec3 n){
             slope = forest_coverage == 3 ? whorlSlope[whorlRing()] : (gl_VertexID < 7 ? -0.36 : 0.42);
         return normalize(vec3(coverageRadial(), slope));
     }
-    vec3 v=forestFallen() ? forestDeadVector(n) : n / forestScale();
+    float a = forestFallen() ? forestFallAngle() : 0.0;
+    vec3 v=forestFallen() ? (n / forestScale()) * cos(a) + forestDeadVector(n) * sin(a) : n / forestScale();
     return length(v)>0 ? normalize(v) : vec3(0);
 }
 ";
