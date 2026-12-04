@@ -95,6 +95,7 @@ namespace ForesTycoon
             }
             else terrainStudy = null;
             DrawDeveloperWindow();
+            DrawDisturbanceTestWindow();
             DrawHelpWindow();
             DrawSeasonCard();
             ImGui.EndDisabled();
@@ -1117,6 +1118,53 @@ namespace ForesTycoon
             ImGui.End();
         }
 
+        // Test triggers for natural disturbances, always on screen while testing. Each goes through the command
+        // journal, so saves replay it.
+        private bool showDisturbanceTest = true;
+        private void DrawDisturbanceTestWindow()
+        {
+            if (!showDisturbanceTest) return;
+            var g = world.Graphics;
+            ImGui.SetNextWindowPos(new NVec2(Width - 12, toolbarBottom + 10), ImGuiCond.FirstUseEver, new NVec2(1, 0));
+            if (ImGui.Begin("Zavarás teszt", ref showDisturbanceTest, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse))
+            {
+                if (ImGui.Button("Tűz"))
+                {
+                    int tile = world.VisibleForestTileNearestCentre();
+                    if (tile >= 0) world.QueueDisturbance(DisturbanceTrigger.Fire, tile);
+                    disturbanceStatus = tile >= 0 ? "Tűz a nézet közepén." : "Nincs erdő a nézetben.";
+                }
+                ImGui.SameLine();
+                if (ImGui.Button("Vihar"))
+                {
+                    world.QueueWeather(WeatherPreset.Storm, 60, 120); g.AutomaticWeather = true;
+                    disturbanceStatus = "Vihar: a fák hajlanak, a karcsúak kidőlnek.";
+                }
+                ImGui.SameLine();
+                if (ImGui.Button("Hóvihar"))
+                {
+                    g.ExperimentalSnow = true; world.QueueWeather(WeatherPreset.Snow, 60, 120); g.AutomaticWeather = true;
+                    disturbanceStatus = "Hóvihar.";
+                }
+                ImGui.SameLine();
+                if (ImGui.Button("Hótörés"))
+                {
+                    g.ExperimentalSnow = true; world.QueueWeather(WeatherPreset.Snow, 60, 120); g.AutomaticWeather = true;
+                    world.QueueDisturbance(DisturbanceTrigger.SnowLoad, -1);
+                    disturbanceStatus = "Nehéz hó a koronákon: a karcsú fenyők törnek.";
+                }
+                ImGui.SameLine();
+                if (ImGui.Button("Törlés"))
+                {
+                    world.QueueDisturbance(DisturbanceTrigger.ClearEffects, -1); world.QueueWeather(WeatherPreset.Sunny, 0, 20);
+                    disturbanceStatus = "Tüzek eloltva, derült idő.";
+                }
+                if (disturbanceStatus.Length > 0) ImGui.TextDisabled(disturbanceStatus);
+                HudTheme.KeyValue("Részecskék", $"{world.DisturbanceParticleCount}");
+            }
+            ImGui.End();
+        }
+
         // ── Developer tools: everything that is not part of playing the game ─
         private void DrawDeveloperWindow()
         {
@@ -1218,44 +1266,6 @@ namespace ForesTycoon
                         environmentIntensity, environmentDuration);
                     g.AutomaticWeather = true;
                 }
-            }
-
-            // Test triggers for natural disturbances; each goes through the command journal, so saves replay it.
-            if (ImGui.CollapsingHeader("Zavarás teszt", ImGuiTreeNodeFlags.DefaultOpen))
-            {
-                if (ImGui.Button("Tűz"))
-                {
-                    int tile = world.VisibleForestTileNearestCentre();
-                    if (tile >= 0) world.QueueDisturbance(DisturbanceTrigger.Fire, tile);
-                    disturbanceStatus = tile >= 0 ? "Tűz a nézet közepén." : "Nincs erdő a nézetben.";
-                }
-                ImGui.SameLine();
-                if (ImGui.Button("Vihar"))
-                {
-                    world.QueueWeather(WeatherPreset.Storm, 60, 120); g.AutomaticWeather = true;
-                    disturbanceStatus = "Vihar: a fák hajlanak, a karcsúak kidőlnek.";
-                }
-                ImGui.SameLine();
-                if (ImGui.Button("Hóvihar"))
-                {
-                    g.ExperimentalSnow = true; world.QueueWeather(WeatherPreset.Snow, 60, 120); g.AutomaticWeather = true;
-                    disturbanceStatus = "Hóvihar.";
-                }
-                ImGui.SameLine();
-                if (ImGui.Button("Hótörés"))
-                {
-                    g.ExperimentalSnow = true; world.QueueWeather(WeatherPreset.Snow, 60, 120); g.AutomaticWeather = true;
-                    world.QueueDisturbance(DisturbanceTrigger.SnowLoad, -1);
-                    disturbanceStatus = "Nehéz hó a koronákon: a karcsú fenyők törnek.";
-                }
-                ImGui.SameLine();
-                if (ImGui.Button("Törlés"))
-                {
-                    world.QueueDisturbance(DisturbanceTrigger.ClearEffects, -1); world.QueueWeather(WeatherPreset.Sunny, 0, 20);
-                    disturbanceStatus = "Tüzek eloltva, derült idő.";
-                }
-                if (disturbanceStatus.Length > 0) ImGui.TextDisabled(disturbanceStatus);
-                HudTheme.KeyValue("Részecskék", $"{world.DisturbanceParticleCount}");
             }
 
             if (ImGui.CollapsingHeader("Világ"))
