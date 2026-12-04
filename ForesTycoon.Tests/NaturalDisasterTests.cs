@@ -236,8 +236,22 @@ public class NaturalDisasterTests
         using var world = ForestWorld(ForestSpecies.Spruce);
         world.QueueDisturbance(DisturbanceTrigger.SnowLoad, -1);
         world.ExecutePendingCommands();
-        Run(world, 60);
-        Assert.True(world.Disasters.SnowBrokenTrees > 0);
+        int before = world.Forest.IndividualTrees.Patches.Sum(p => p.Value.Count);
+        Run(world, 600); // past the full thaw of the forced load
+        int broken = world.Disasters.SnowBrokenTrees;
+        Assert.True(broken > 0);
+        Assert.True(broken < before / 2, $"{broken} of {before} broke: the test load should thin, not clear, the stand");
+    }
+
+    [Fact]
+    public void ClearEffectsLiftsTheForcedSnowLoad()
+    {
+        using var world = ForestWorld(ForestSpecies.Spruce);
+        world.QueueDisturbance(DisturbanceTrigger.SnowLoad, -1);
+        world.QueueDisturbance(DisturbanceTrigger.ClearEffects, -1);
+        world.ExecutePendingCommands();
+        Run(world, 30);
+        Assert.Equal(0, world.Disasters.SnowBrokenTrees);
     }
 
     [Fact]

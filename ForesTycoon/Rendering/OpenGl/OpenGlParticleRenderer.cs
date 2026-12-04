@@ -105,7 +105,7 @@ void main(){
     } else if (kind == 1) {   // smoke column: slow, widening, drifts downwind
         float life = fract(t * (0.09 + 0.05 * h3) + h1);
         float rise = (14 + 70 * life) * (0.5 + 0.5 * heat);
-        at += vec3(scatter * 0.6 + wind * rise * 0.9, rise);
+        at += vec3(scatter * 0.6 + wind * rise * 0.05, rise);
         size = mix(5, 26, life) * (0.6 + 0.6 * heat);
         float grey = mix(0.22, 0.58, life);
         look = vec4(vec3(grey, grey * 0.97, grey * 0.94), sin(life * 3.1416) * 0.55 * heat);

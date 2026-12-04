@@ -111,10 +111,10 @@ namespace ForesTycoon
             Revision++;
         }
 
-        /// <summary>Puts out every fire and clears the charred ground; dead trees stay dead.</summary>
+        /// <summary>Puts out every fire, clears the charred ground and lifts the test snow load; dead trees stay dead.</summary>
         internal void ClearEffects()
         {
-            fires.Clear(); scorched.Clear();
+            fires.Clear(); scorched.Clear(); forcedSnowLoad = 0;
             Revision++;
         }
 
@@ -451,7 +451,7 @@ namespace ForesTycoon
         {
             if (!Forest.IndividualTrees.TryGet(tile, out var patch) || patch.DeadTrees == null) return 0;
             double year = Forest.ForestYear; int fresh = 0;
-            foreach (var dead in patch.DeadTrees) if (dead.Windthrown && dead.Tree.Species == ForestSpecies.Spruce && year - dead.DeathYear < 2) fresh++;
+            foreach (var dead in patch.DeadTrees) if (dead.Windthrown && !dead.SnowBroken && dead.Tree.Species == ForestSpecies.Spruce && year - dead.DeathYear < 2) fresh++;
             return fresh == 0 ? 0 : Math.Min(1, fresh / (double)Math.Max(1, fresh + patch.Count));
         }
 

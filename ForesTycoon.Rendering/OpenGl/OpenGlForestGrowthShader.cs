@@ -156,11 +156,11 @@ vec3 forestPoint(vec3 p){
         vec3 root = forest_coverage != 0 ? coverage_root_radius.xyz : forest_origin;
         float height = max(0.0, point.z - root.z);
         // Trees lean downwind and sway about that lean; a gust front rolls across the stand along the wind,
-        // and the crown tips flutter. The drop keeps the stem length, so a bent tree does not stretch.
+        // and the crown tips flutter. Whole-number multiples of the 2π-wrapped phase keep the loop seamless. The drop keeps the stem length, so a bent tree does not stretch.
         float phase = forest_wind.z - dot(root.xy, forest_wind.xy) * 0.35 + dot(root.xy, vec2(.047,.023));
-        float sway = 0.7 + 0.3 * sin(phase) + 0.12 * sin(phase * 2.7 + root.x);
+        float sway = 0.7 + 0.3 * sin(phase) + 0.12 * sin(phase * 3.0 + root.x);
         vec2 lean = forest_wind.xy * (height * smoothstep(0.0, 2.5, height) * sway);
-        lean += forest_wind.xy * (0.06 * height * sin(forest_wind.z * 5.3 + dot(p, vec3(3.1, 2.3, 4.7))));
+        lean += forest_wind.xy * (0.06 * height * sin(forest_wind.z * 5.0 + dot(p, vec3(3.1, 2.3, 4.7))));
         point.xy += lean;
         point.z -= 0.5 * dot(lean, lean) / max(height, 0.5);
     }

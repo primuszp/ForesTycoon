@@ -251,7 +251,7 @@ namespace ForesTycoon
             new(Tune.SnowbreakCriticalLoad, "disaster.snowbreak", "Kritikus hóteher H/D=80-as fenyőkoronán", "kg/m²", 40, 5, 200),
             new(Tune.SnowbreakSpread, "disaster.snowbreak", "A hótörési görbe szórása", "kg/m²", 10, 1, 50),
             new(Tune.SnowbreakHazardPerHour, "disaster.snowbreak", "Hótörési hazárd a kritikus tehernél", "1/óra", 0.2, 0, 10),
-            new(Tune.SnowbreakTestLoad, "disaster.snowbreak", "Teszt-hóteher (teszt-gomb)", "kg/m²", 120, 0, 300),
+            new(Tune.SnowbreakTestLoad, "disaster.snowbreak", "Teszt-hóteher (teszt-gomb)", "kg/m²", 35, 0, 300),
         };
 
         private static readonly Dictionary<string, TuningSpec> byId = Specs.ToDictionary(s => s.Id, StringComparer.Ordinal);

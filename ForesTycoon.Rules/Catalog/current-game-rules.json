@@ -4075,12 +4075,12 @@
         },
         {
           "name": "Teszt-h\u00F3teher (teszt-gomb)",
-          "value": 120,
+          "value": 35,
           "unit": "kg/m\u00B2",
           "key": "SnowbreakTestLoad",
           "min": 0,
           "max": 300,
-          "default": 120
+          "default": 35
         }
       ],
       "x": 270,

@@ -222,7 +222,7 @@
     "SnowbreakCriticalLoad": 40,
     "SnowbreakSpread": 10,
     "SnowbreakHazardPerHour": 0.2,
-    "SnowbreakTestLoad": 120,
+    "SnowbreakTestLoad": 35,
     "SeasonalForestry": 0,
     "VehicleTimeScale": 4,
     "AsphaltBuild": 650,
