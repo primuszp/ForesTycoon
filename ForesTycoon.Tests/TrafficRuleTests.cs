@@ -99,13 +99,13 @@ public sealed class TrafficRuleTests
             return true;
         };
         world.RecordPassage(new(earlyTile, TrafficVehicleKind.Processor, 42, 20000, 0));
-        Assert.False(world.ContinueUpdate(SimulationWorld.RuleStepSeconds, 1));
+        Assert.False(world.ContinueUpdate(world.DaySeconds, 1));
 
         using var save = new MemoryStream();
         world.AtTickBoundary(() => world.Save(save));
         Assert.Equal(0, save.Length);
         int slices = 0;
-        while (!world.ContinueUpdate(SimulationWorld.RuleStepSeconds, 3)) Assert.True(++slices < 50000);
+        while (!world.ContinueUpdate(world.DaySeconds, 3)) Assert.True(++slices < 50000);
 
         Assert.Equal(.4f, world.GetRoadCondition(earlyTile), 6);
         Assert.Equal(.8f, world.GetRoadCondition(lateTile), 6);

@@ -102,12 +102,12 @@ partial class SimulationWorld
         // samples interleaved even when a single operational tick spans several forest seconds.
         double lastForestInterval = forestSeconds;
         if (forestSeconds > fixedDeltaSeconds) {
-            double untilRules = RuleStepSeconds - roadWeatherSeconds;
+            double untilRules = DaySeconds - roadWeatherSeconds;
             while (lastForestInterval > untilRules) {
                 foreach (int unit in ecosystem.UpdateWork(untilRules)) yield return unit;
                 foreach (int unit in WeatherRoadsWork(untilRules)) yield return unit;
                 lastForestInterval -= untilRules;
-                untilRules = RuleStepSeconds;
+                untilRules = DaySeconds;
             }
         }
         foreach (int unit in ecosystem.UpdateWork(lastForestInterval)) yield return unit;

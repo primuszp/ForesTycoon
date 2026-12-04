@@ -363,13 +363,16 @@ namespace ForesTycoon
             ExecuteCommandSynchronously(new RoadRepairCommand(startTileId, endTileId));
 
         /// <summary>Game seconds between rule steps; each logical step can suspend between bounded work units.</summary>
-        internal const double RuleStepSeconds = 0.5;
+        /// <summary>One calendar day (360 per forest year): the rules step once a day, as in Transport Tycoon.</summary>
+        internal double DaySeconds => ecosystem.ForestYearSeconds / 360;
+        internal int RuleSteps { get; private set; }
 
         /// <summary>Rain and wet ground wear the roads, and skid-trail ruts fade; applied twice a second of game time.</summary>
         private IEnumerable<int> WeatherRoadsWork(double seconds)
         {
             roadWeatherSeconds += seconds;
-            if (!ruleEngine.StepPending && roadWeatherSeconds >= RuleStepSeconds) {
+            if (!ruleEngine.StepPending && roadWeatherSeconds >= DaySeconds - 1e-9) {
+                RuleSteps++;
                 float years = (float)(roadWeatherSeconds / ecosystem.ForestYearSeconds);
                 Environment.RefreshLocalClimate();
                 ruleEngine.Begin(this, years, forest.ForestYear);
