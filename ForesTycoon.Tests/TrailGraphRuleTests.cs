@@ -125,7 +125,7 @@ public sealed class TrailGraphRuleTests
         using var restored = World(); restored.Load(saved);
         Assert.Equal(JsonSerializer.Serialize(world.RuleProjectDocument.Rules), JsonSerializer.Serialize(restored.RuleProjectDocument.Rules));
         restored.Map.SetSkidTrailState(id, 0, 9); restored.RuleBook.Run(restored, 0, 0); Assert.True(restored.Map.IsSkidTrail(id));
-        restored.Map.SetSkidTrailState(id, 0, 10); restored.Update(.5); Assert.False(restored.Map.IsSkidTrail(id));
+        restored.Map.SetSkidTrailState(id, 0, 10); restored.Update(restored.DaySeconds); Assert.False(restored.Map.IsSkidTrail(id));
     }
 
 }

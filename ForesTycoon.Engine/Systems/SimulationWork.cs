@@ -29,6 +29,17 @@ internal static class SimulationWork
         finally { sliceDepth = 0; maximumUnits = 0; }
     }
 
+    /// <summary>
+    /// Advances nested work with a fixed batch size, whatever slice the host granted. Work that budgets itself in
+    /// units (the forest day stream) then counts the same units on every machine.
+    /// </summary>
+    internal static bool MoveNextFixed(IEnumerator<int> work, int units)
+    {
+        int saved = maximumUnits; maximumUnits = units;
+        try { return work.MoveNext(); }
+        finally { maximumUnits = saved; }
+    }
+
     internal static void RequireSynchronousContext()
     {
         if (sliceDepth != 0)

@@ -11,6 +11,7 @@ namespace ForesTycoon
         {
             EnsureAvailable();
             if (BoundaryPending) throw new InvalidOperationException("A checkpoint requires a complete logical tick; queue it with AtTickBoundary.");
+            CompleteForestDay();
             return new(2, worldTick, commandJournal.Count - commands.Count,
                 commands.Count, map.Capture(), ecosystem.Capture(), wildlife.Capture(), Logistics.Capture(), vehicles.Capture(),
                 timberCargo.Available, timberCargo.Delivered, effects.Capture(), lastForestryAction, lastForestryArea, Expenses,
@@ -21,7 +22,7 @@ namespace ForesTycoon
                 ruleProjectWorld?.CloneContent(),
                 Presentation.Revision == PresentationProfile.Default.Revision ? null : Presentation.Capture(),
                 roadMaintenance.Count == 0 ? null : new(roadMaintenance), disasters.Capture(),
-                Calendar == ForestCalendar.Default ? null : Calendar);
+                Calendar == ForestCalendar.Default ? null : Calendar, forestDebtSeconds);
         }
 
         private void RestoreCheckpoint(WorldCheckpointData s, System.Threading.CancellationToken cancellation)
@@ -75,8 +76,10 @@ namespace ForesTycoon
             }
             CheckpointGuard.NonNegative(s.Expenses, "expenses");
             CheckpointGuard.Require(double.IsFinite(s.RoadWeatherSeconds) && s.RoadWeatherSeconds >= 0 &&
-                s.RoadWeatherSeconds < 0.5, "road weather remainder");
+                s.RoadWeatherSeconds < Math.Max(.5, DaySeconds) + 1e-9, "road weather remainder");
             roadWeatherSeconds = s.RoadWeatherSeconds;
+            CheckpointGuard.Require(double.IsFinite(s.ForestDebtSeconds) && s.ForestDebtSeconds >= 0, "forest day debt");
+            forestWork?.Dispose(); forestWork = null; forestDebtSeconds = s.ForestDebtSeconds;
             pendingForestRateRefresh = s.PendingForestRateRefresh;
             worldTick = s.Tick; lastForestryAction = s.LastAction; lastForestryArea = s.LastArea; Expenses = s.Expenses;
             while (SimulationWork.TaskPending(programs)) yield return 64;

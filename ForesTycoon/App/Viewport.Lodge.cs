@@ -445,7 +445,8 @@ namespace ForesTycoon
             ImGui.SameLine(0, 14);
             var (_, season, part, _) = Calendar();
             ImGui.BeginGroup();
-            var tempo = world.EffectiveCalendarSpeed == GameSpeed ? $"{GameSpeed}×" : $"1× · követett fa ({GameSpeed}×)";
+            var tempo = world.EffectiveCalendarSpeed != GameSpeed ? $"1× · követett fa ({GameSpeed}×)"
+                : ForestTempoMeter.Lagging(world.MeasuredCalendarSpeed, GameSpeed) ? $"{GameSpeed}× · tényleges ~{world.MeasuredCalendarSpeed:0}×" : $"{GameSpeed}×";
             ImGui.TextColored(HudTheme.Muted, (simulationClock.IsPaused ? "Szünet" : tempo) + $" · {DateText()}");
             var p = ImGui.GetCursorScreenPos();
             var dl = ImGui.GetWindowDrawList();

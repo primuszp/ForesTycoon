@@ -89,7 +89,6 @@ partial class SimulationWorld
 
     private IEnumerable<int> UpdateWork(double fixedDeltaSeconds)
     {
-        double forestSeconds = fixedDeltaSeconds * EffectiveCalendarSpeed;
         LastRuleStepMilliseconds = null;
         if (pendingForestRateRefresh) {
             foreach (int unit in forest.RefreshEnvironmentRatesWork()) yield return unit;
@@ -97,22 +96,8 @@ partial class SimulationWorld
         }
         foreach (int unit in dynamics.StepWork(fixedDeltaSeconds, forest.ForestYear * ecosystem.ForestYearSeconds)) yield return unit;
         tickProfiler.Enter(TickPhase.Ecology);
-        int previousQuarter = (int)Math.Floor(forest.ForestYear * 4 + 1e-9);
-        // Periodic water and weather rules feed the next ecological interval. Keep their
-        // samples interleaved even when a single operational tick spans several forest seconds.
-        double lastForestInterval = forestSeconds;
-        if (forestSeconds > fixedDeltaSeconds) {
-            double untilRules = DaySeconds - roadWeatherSeconds;
-            while (lastForestInterval > untilRules) {
-                foreach (int unit in ecosystem.UpdateWork(untilRules)) yield return unit;
-                foreach (int unit in WeatherRoadsWork(untilRules)) yield return unit;
-                lastForestInterval -= untilRules;
-                untilRules = DaySeconds;
-            }
-        }
-        foreach (int unit in ecosystem.UpdateWork(lastForestInterval)) yield return unit;
+        foreach (int unit in ForestStreamWork(fixedDeltaSeconds)) yield return unit;
         tickProfiler.Enter(TickPhase.Logistics);
-        Logistics.AdvanceFenceWear(forestSeconds / ecosystem.ForestYearSeconds);
         // Both fleets use the same sampled clock for this logical tick, including dynamic formula hooks.
         Logistics.FollowedTreeId = (ulong)Calendar.FollowedTree;
         vehicles.TimeScale = Tuning[Tune.VehicleTimeScale];
@@ -122,7 +107,6 @@ partial class SimulationWorld
         // Machinery moves in logistics. Its passages affect the road before the timed rules read it.
         foreach (int unit in TrafficWork()) yield return unit;
         foreach (int unit in Environment.RefreshVegetationWork()) yield return unit;
-        foreach (int unit in WeatherRoadsWork(lastForestInterval)) yield return unit;
         tickProfiler.Enter(TickPhase.Wildlife);
         double wildlifeTimeScale = behaviorPolicy.Gameplay.Evaluate("wildlife.timeScale", forest.ForestYear, wildlife.Animals.Count);
         foreach (int unit in wildlife.UpdateWork(fixedDeltaSeconds * wildlifeTimeScale, map, forest, Environment)) yield return unit;
@@ -130,15 +114,84 @@ partial class SimulationWorld
         foreach (int unit in systems.UpdateWork(fixedDeltaSeconds)) yield return unit;
         // VehicleSystem moves trucks here. Drain their passages before publishing the completed tick.
         foreach (int unit in TrafficWork()) yield return unit;
-        tickProfiler.Enter(TickPhase.Maintenance);
+        tickProfiler.Enter(TickPhase.Presentation);
+        foreach (int unit in PublishPresentationWork()) yield return unit;
+        forest.EndHarvestPresentation();
+        worldTick++;
+    }
+
+    // Two clocks, as in Transport Tycoon: motion runs every operational tick, the forest calendar runs whole days in
+    // its own stream. In the game each tick lends the stream a capped number of work units; when it falls behind, the
+    // debt is capped and the calendar simply slows. Other hosts run it uncapped.
+    // shortcut: in the game a day in flight is visible to machines between ticks, and where the cap cuts a day can shift
+    // with hash-set iteration order, so a lagging game is not bit-reproducible (saves are full snapshots, uncapped runs
+    // are exact); upgrade to double-buffered forest state if a rule ever needs a whole-day snapshot.
+    private IEnumerator<int> forestWork;
+    private double forestDebtSeconds;
+    internal int DaysRun { get; private set; }
+    internal long ForestUnitsRun { get; private set; }
+    /// <summary>Presentation only: the calendar speed the host measured (<see cref="ForestTempoMeter"/>).</summary>
+    internal double MeasuredCalendarSpeed { get; set; } = 1;
+    internal bool ForestDayPending => forestWork != null;
+    /// <summary>Set by the game window only: caps the forest stream per tick. Every other host runs it uncapped, so
+    /// slicing, saving and replay stay exact.</summary>
+    internal bool ForestStreamCapped { get; set; }
+    internal double ForestDebtSeconds => forestDebtSeconds;
+    /// <summary>Test hook: overrides <see cref="ForestUnitsPerTick"/>.</summary>
+    internal int? ForestAllotmentOverride { get; set; }
+
+    /// <summary>
+    /// Work units the forest stream may use per operational tick, whatever the speed. A day costs 16k units on a
+    /// small world and 127k on the opening scene, so 1x always keeps up and faster speeds go as far as this cap lets them.
+    /// A rule pass the stream has started still finishes in the same tick, above the cap.
+    /// </summary>
+    internal const int ForestUnitsPerTick = 20000;
+
+    private IEnumerable<int> ForestStreamWork(double fixedDeltaSeconds)
+    {
+        // Passages recorded since the last tick wear the road before the day's timed rules read it.
+        foreach (int unit in TrafficWork()) yield return unit;
+        // A save made inside a rule step (older saves) restores it pending with no day in flight: finish it first.
+        if (forestWork == null && ruleEngine.StepPending) foreach (int unit in WeatherRoadsWork(0)) yield return unit;
+        double owed = fixedDeltaSeconds * EffectiveCalendarSpeed;
+        forestDebtSeconds = Math.Min(forestDebtSeconds + owed, Math.Max(2 * DaySeconds, 2 * owed));
+        int budget = ForestAllotmentOverride ?? (ForestStreamCapped ? ForestUnitsPerTick : int.MaxValue);
+        // The rule engine is shared with this tick's machine and wildlife rules: a started rule pass finishes here.
+        while (budget > 0 || ruleEngine.Busy) {
+            if (forestWork == null) {
+                if (forestDebtSeconds < DaySeconds - 1e-9) yield break;
+                forestDebtSeconds = Math.Max(0, forestDebtSeconds - DaySeconds);
+                forestWork = DayWork().GetEnumerator();
+            }
+            // Capped: a fixed batch keeps unit counts independent of the frame's slice. Uncapped: honour the host's slice.
+            if (!(ForestStreamCapped ? SimulationWork.MoveNextFixed(forestWork, 32) : forestWork.MoveNext())) { forestWork.Dispose(); forestWork = null; DaysRun++; continue; }
+            int units = Math.Max(1, forestWork.Current);
+            budget -= units; ForestUnitsRun += units;
+            yield return units;
+        }
+    }
+
+    private IEnumerable<int> DayWork()
+    {
+        double day = DaySeconds;
+        int previousQuarter = (int)Math.Floor(forest.ForestYear * 4 + 1e-9);
+        foreach (int unit in ecosystem.UpdateWork(day)) yield return unit;
+        // Water and weather first, then the day's rule step reads them.
+        foreach (int unit in WeatherRoadsWork(day)) yield return unit;
+        Logistics.AdvanceFenceWear(day / ecosystem.ForestYearSeconds);
         if ((int)Math.Floor(forest.ForestYear * 4 + 1e-9) > previousQuarter)
             foreach (int number in Logistics.MaintainedFences) {
                 if (Logistics.FenceDamage(number) > 0) RepairFence(Logistics.Compartments[number - 1]);
                 yield return 1;
             }
-        tickProfiler.Enter(TickPhase.Presentation);
-        foreach (int unit in PublishPresentationWork()) yield return unit;
-        forest.EndHarvestPresentation();
-        worldTick++;
+    }
+
+    /// <summary>Saves hold whole days: finish the day in flight. A save therefore moves that day's end a little earlier.</summary>
+    private void CompleteForestDay()
+    {
+        if (forestWork == null) return;
+        using var context = ForestSpeciesBook.EnterContext(worldSpecies);
+        while (SimulationWork.MoveNextFixed(forestWork, 32)) { }
+        forestWork.Dispose(); forestWork = null; DaysRun++;
     }
 }

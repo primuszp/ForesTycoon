@@ -555,6 +555,8 @@ namespace ForesTycoon
             Expenses = candidate.Expenses;
             roadMaintenance = candidate.roadMaintenance;
             roadWeatherSeconds = candidate.roadWeatherSeconds;
+            // A freshly restored candidate never has a day in flight; its enumerator would close over the candidate anyway.
+            forestWork?.Dispose(); forestWork = null; forestDebtSeconds = candidate.forestDebtSeconds;
             pendingForestRateRefresh = candidate.pendingForestRateRefresh;
             ClearRuleViews();
             BindRoadRules();

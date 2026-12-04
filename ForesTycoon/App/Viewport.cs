@@ -291,6 +291,7 @@ namespace ForesTycoon
         }
 
         private double animationSeconds;
+        private readonly ForestTempoMeter tempoMeter = new();
 
         private RenderContext CreateWorldRenderContext()
         {
@@ -301,7 +302,11 @@ namespace ForesTycoon
             float nodeMarkerRadius = markerPixelRadius / Math.Max(zoom, 0.001f);
 
             // Ticks run late or in bursts under fast-forward load; the animation follows the frame clock instead.
-            if (!simulationClock.IsPaused && simulationClock.Speed > 0) animationSeconds += frameClock.DeltaTimeSeconds;
+            if (!simulationClock.IsPaused && simulationClock.Speed > 0) {
+                animationSeconds += frameClock.DeltaTimeSeconds;
+                tempoMeter.Sample(animationSeconds, world.DaysRun, world.DaySeconds, world.EffectiveCalendarSpeed);
+                world.MeasuredCalendarSpeed = tempoMeter.Speed;
+            }
             return new RenderContext(
                 frameClock.TotalTimeSeconds,
                 frameClock.DeltaTimeSeconds,
@@ -413,6 +418,7 @@ namespace ForesTycoon
             SimulationFrameResult result = default;
             if (!worldLoad.AdvancePreparation() && !ruleProjectLink.HandoffPending &&
                 !management.Selection.Advance(world, management.SelectedTile)) {
+                world.ForestStreamCapped = true;   // the game window is the one host that must never wait for the forest
                 result = simulation.AdvanceWork(frameClock.SimulationDeltaSeconds, world);
             }
             if (worldLoad.TryFinish(world, out var load)) {

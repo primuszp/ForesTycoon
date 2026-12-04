@@ -31,7 +31,8 @@ public class RigPresentationTests
         var weather = world.PresentationEnvironment;
         bool sawUnpublishedWeather = false;
         bool sawUnpublishedMotion = false;
-        while (!world.ContinueUpdate(EcologyTime.StepSeconds, 1)) {
+        // A whole forest day, so the day stream changes the weather inside this tick.
+        while (!world.ContinueUpdate(world.DaySeconds, 1)) {
             Assert.Equal(weather, world.PresentationEnvironment);
             sawUnpublishedWeather |= weather != EnvironmentSample.From(world.Environment);
             Assert.Same(published, vehicle.Presentation.Current);

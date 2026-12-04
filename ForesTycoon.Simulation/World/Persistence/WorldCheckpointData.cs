@@ -120,5 +120,7 @@ namespace ForesTycoon
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, RoadMaintenanceState> RoadMaintenance = null,
         // Null in saves made before natural disturbances existed: no fire, endemic insects, no fire trucks.
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DisasterCheckpoint Disasters = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ForestCalendar Calendar = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ForestCalendar Calendar = null,
+        // Forest seconds owed to the day stream; absent in older saves.
+        double ForestDebtSeconds = 0);
 }

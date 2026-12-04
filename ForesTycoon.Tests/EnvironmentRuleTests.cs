@@ -176,7 +176,9 @@ public sealed class EnvironmentRuleTests
         int[] neighbors = new int[4];
         int tile = Enumerable.Range(0, whole.Environment.CellCount).First(id => whole.Map.GetTileNeighbours(id, neighbors) == 4);
         whole.Environment.SetWater(tile, EnvironmentSystem.WaterStore.Snow, 10);
-        for (int tick = 0; tick < 14; tick++) whole.Update(1d / 30);
+        // Stop one tick before the first forest day, so the next tick publishes the day's snow flux.
+        int ticksBeforeDay = (int)Math.Ceiling(whole.DaySeconds * 30 - 1e-9) - 1;
+        for (int tick = 0; tick < ticksBeforeDay; tick++) whole.Update(1d / 30);
         using var before = new MemoryStream(); whole.Save(before); before.Position = 0;
         using var sliced = World(); sliced.Load(before);
         int units = 0;

@@ -84,6 +84,9 @@ internal sealed partial class RuleEngine
     private HashSet<int> eventElements;
     /// <summary>A step has begun and not all of its work is done yet.</summary>
     internal bool StepPending => stepPending;
+    private int working;
+    /// <summary>A step is pending or a <see cref="ContinueWork"/> pass has not returned yet: the engine is not free.</summary>
+    internal bool Busy => stepPending || working > 0;
 
     /// <summary>Starts a step of <paramref name="years"/>; <see cref="Continue"/> does the work. The previous step must be finished.</summary>
     internal void Begin(SimulationWorld world, double years, double time, string schedule = "step", int element = 0,
@@ -123,6 +126,8 @@ internal sealed partial class RuleEngine
     internal IEnumerable<int> ContinueWork(SimulationWorld world)
     {
         if (!stepPending) yield break;
+        working++;
+        try {
         execution ??= RunRulesWork(world, stepYears, stepTime).GetEnumerator();
         NetworkChanged = false;
         // A bounded batch amortizes nested iterator dispatch without a synchronous finish path.
@@ -138,6 +143,7 @@ internal sealed partial class RuleEngine
         }
         execution.Dispose(); execution = null;
         flowLedger.Publish();
+        } finally { working--; }
     }
 
     private bool AdvanceWorkUnit()
