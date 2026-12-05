@@ -289,7 +289,7 @@ namespace ForesTycoon
                 "A korona hóterhe (fajonként eltérő hómegtartással) a törzs karcsúságához mért kritikus teher fölött logisztikus hazárddal töri a fát (Peltola és mtsai. 1999). A tört fa holtfaként a földön marad.");
             Add("disaster.fire", "Erdőtűz terjedése és kialvása", "Természeti bolygatás", "Erdőcella", "Szimulációs lépés",
                 "ForesTycoon.Simulation/World/Disasters/DisasterSystem.cs", "FireWork", "weather.forcing|weather.rain|forest.trees|terrain.height", "forest.trees|forest.deadwood",
-                "Rothermel-szerű terjedési sebesség szél-, lejtő- és fűtőanyag-nedvesség-tényezővel. Az eső vagy a tűzoltóautó oltja el.");
+                "Rothermel-szerű terjedési sebesség szél-, lejtő- és fűtőanyag-nedvesség-tényezővel. Az eső vagy a tűzoltóautó oltja el; a fűtőanyag elfogytával a csempe leég és kialszik. A leégett fák elszenesedett, álló holtfaként maradnak. A képletek a fire.* szabálygráfokban szerkeszthetők.");
             Add("disaster.insects", "Gyapjaslepke- és szúkártétel", "Természeti bolygatás", "Erdőcella", "Évente",
                 "ForesTycoon.Simulation/World/Disasters/DisasterSystem.cs", "InsectWork", "forest.trees|calendar.time", "forest.health|forest.trees",
                 "Gazda–ellenség modell kb. 9–10 éves gradációs ciklussal. A gyapjaslepke a lombos fák lombját rágja le, a szú a lucfenyőt pusztítja el.");

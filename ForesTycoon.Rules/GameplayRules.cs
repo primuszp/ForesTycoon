@@ -11,6 +11,7 @@ public static class GameplayRules
     public static readonly IReadOnlyDictionary<string, string[]> CatalogHooks = new Dictionary<string, string[]> {
         ["visual.herbs"] = MeadowHerbs.Hooks.Select(h => h.Id).ToArray(),
         ["time.world"] = new[] { "wildlife.timeScale" },
+        ["disaster.fire"] = FireRules.Hooks.Select(h => h.Id).ToArray(),
         ["vehicle.resistance"] = new[] { "trail.drivingCondition", "field.uphillDelay", "field.surfaceDelay", "field.loadedRutDelay", "field.snowGripLoss" },
         ["forest.initial"] = new[] { "forest.initialAllow", "forest.initialSpecies", "forest.initialAge", "forest.initialHealth", "forest.initialBiomass" },
         ["forest.plant"] = new[] { "forest.plantAllow", "forest.plantHealth", "forest.plantSeason" },
@@ -108,7 +109,7 @@ public static class GameplayRules
         H("wildlife.food", "Legelő táplálékkínálata", "0–1", 0, 1, "tile.depletion", "tile.moisture"),
         H("wildlife.stayScore", "Helyben maradás értéke", "pont", -1e6, 1e6, "food.amount", "animal.hunger", "animal.wander"),
         H("wildlife.destinationScore", "Szomszédos élőhely választása", "pont", -1e6, 1e6, "food.amount", "animal.hunger", "weather.rain", "forest.maturity", "noise.value", "direction.alignment"),
-    }.Concat(MeadowHerbs.Hooks).ToArray();
+    }.Concat(MeadowHerbs.Hooks).Concat(FireRules.Hooks).ToArray();
 
     public static ResponseRuleDescription Description(string id)
     {

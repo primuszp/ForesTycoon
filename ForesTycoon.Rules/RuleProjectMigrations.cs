@@ -123,6 +123,12 @@ public static class RuleProjectMigrations
                     project.Behaviors.Graphs.Add(graph);
             project.Version = 21;
         }
+        if (project.Version == 21) {
+            foreach (var graph in RuleProject.CreateDefault().Behaviors.Graphs.Where(g => g.Hook.StartsWith("fire.", StringComparison.Ordinal)))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(graph);
+            project.Version = 22;
+        }
     }
     private static void UpgradeGeometry(RuleProject project)
     {

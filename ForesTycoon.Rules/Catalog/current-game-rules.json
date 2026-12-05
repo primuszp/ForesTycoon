@@ -4092,8 +4092,8 @@
       "module": "Term\u00E9szeti bolygat\u00E1s",
       "scope": "Erd\u0151cella",
       "schedule": "Szimul\u00E1ci\u00F3s l\u00E9p\u00E9s",
-      "execution": "NativeCode",
-      "description": "Rothermel-szer\u0171 terjed\u00E9si sebess\u00E9g sz\u00E9l-, lejt\u0151- \u00E9s f\u0171t\u0151anyag-nedvess\u00E9g-t\u00E9nyez\u0151vel. Az es\u0151 vagy a t\u0171zolt\u00F3aut\u00F3 oltja el.",
+      "execution": "EditableGraph",
+      "description": "Rothermel-szer\u0171 terjed\u00E9si sebess\u00E9g sz\u00E9l-, lejt\u0151- \u00E9s f\u0171t\u0151anyag-nedvess\u00E9g-t\u00E9nyez\u0151vel. Az es\u0151 vagy a t\u0171zolt\u00F3aut\u00F3 oltja el; a f\u0171t\u0151anyag elfogyt\u00E1val a csempe le\u00E9g \u00E9s kialszik. A le\u00E9gett f\u00E1k elszenesedett, \u00E1ll\u00F3 holtfak\u00E9nt maradnak. A k\u00E9pletek a fire.* szab\u00E1lygr\u00E1fokban szerkeszthet\u0151k.",
       "formula": "",
       "notes": "",
       "reads": [
@@ -4111,6 +4111,10 @@
         {
           "file": "ForesTycoon.Simulation/World/Disasters/DisasterSystem.cs",
           "symbol": "FireWork"
+        },
+        {
+          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "symbol": "fire.fuelMoisture"
         }
       ],
       "parameters": [

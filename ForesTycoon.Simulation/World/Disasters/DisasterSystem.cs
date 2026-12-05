@@ -228,8 +228,9 @@ namespace ForesTycoon
         {
             var env = world.Environment;
             double years = StepSeconds / env.ForestYearSeconds;
-            double meanDryness = Math.Max(0, 1 - FuelMoisture(-1) / Tuning[Tune.FireExtinctionMoisture]);
-            if (meanDryness > 0 && Unit(Hash(-1, step, 2)) < Tuning[Tune.FireIgnitionPerYear] * meanDryness * years)
+            var rules = Rules;
+            double meanDryness = Dryness(-1);
+            if (meanDryness > 0 && Unit(Hash(-1, step, 2)) < rules.Evaluate("fire.ignition", meanDryness, Tuning[Tune.FireIgnitionPerYear]) * years)
                 for (int attempt = 0; attempt < 32; attempt++)
                     if (Ignite((int)(Hash(attempt, step, 3) % (uint)TileCount))) break;
             if (fires.Count == 0) yield break;
@@ -240,14 +241,15 @@ namespace ForesTycoon
             var burning = fires.ToArray();
             foreach (var (tile, cell) in burning) {
                 yield return 1;
-                double damp = Damping(tile);
+                double damp = Dryness(tile);
                 double suppression = TruckSuppression(tile);
                 double rain = env.LiquidRainAt(tile);
-                float intensity = (float)(cell.Intensity + (Tuning[Tune.FireGrowthPerHour] * damp * (1 - cell.Intensity)
-                    - Tuning[Tune.FireRainQuench] * rain - suppression) * hours);
-                float burned = (float)(cell.Burned + Math.Max(0, intensity) * hours / Tuning[Tune.FireBurnHours]);
-                if (burned >= 1 || intensity <= 0 && burned >= .5f) { BurnOut(tile); changed(true); continue; }
-                if (intensity <= 0) { fires.Remove(tile); Revision++; continue; }
+                float intensity = (float)(cell.Intensity + rules.Evaluate("fire.intensityChange", cell.Intensity, damp, rain, suppression,
+                    Tuning[Tune.FireGrowthPerHour], Tuning[Tune.FireRainQuench]) * hours);
+                float burned = (float)(cell.Burned + rules.Evaluate("fire.burnRate", intensity, Tuning[Tune.FireBurnHours]) * hours);
+                double state = rules.Evaluate("fire.extinguish", intensity, burned);
+                if (state >= 1.5) { BurnOut(tile); changed(true); continue; }
+                if (state >= .5) { fires.Remove(tile); Revision++; continue; }
                 fires[tile] = new(Math.Min(1, intensity), burned);
 
                 var from = Habitat.GetForestTileGeometry(tile);
@@ -259,9 +261,8 @@ namespace ForesTycoon
                     double dx = to.X - from.X, dy = to.Y - from.Y, distance = Math.Max(1e-3, Math.Sqrt(dx * dx + dy * dy));
                     double along = (dx * windX + dy * windY) / distance;
                     double tan = Math.Max(0, (Habitat.GetGroundHeight(n) - Habitat.GetGroundHeight(tile)) / distance);
-                    double rate = Tuning[Tune.FireSpreadMetresPerMinute] * 60 / distance * intensity * Damping(n)
-                        * Math.Exp(Tuning[Tune.FireWindCoefficient] * wind * along)
-                        * (1 + Tuning[Tune.FireSlopeCoefficient] * tan * tan);
+                    double rate = rules.Evaluate("fire.spreadRate", intensity, Dryness(n), wind, along, tan, distance,
+                        Tuning[Tune.FireSpreadMetresPerMinute], Tuning[Tune.FireWindCoefficient], Tuning[Tune.FireSlopeCoefficient]);
                     if (Unit(Hash(n, step, 4)) < 1 - Math.Exp(-rate * hours)) Ignite(n, .15f);
                 }
             }
@@ -274,8 +275,10 @@ namespace ForesTycoon
         {
             fires.Remove(tile);
             scorched[tile] = Forest.ForestYear;
-            double mortality = Tuning[Tune.FireMortality];
-            Forest.KillTrees(tile, tree => Unit(Hash(tile, tree.Id, 5)) < mortality, windthrown: false);
+            var rules = Rules;
+            double tune = Tuning[Tune.FireMortality];
+            Forest.KillTrees(tile, tree => Unit(Hash(tile, tree.Id, 5)) < rules.Evaluate("fire.mortality", (int)tree.Species, tree.Dimensions.Diameter, tune),
+                windthrown: false, burned: true);
             BurnedTiles++; Revision++;
         }
 
@@ -290,10 +293,12 @@ namespace ForesTycoon
             double humidity = Math.Clamp(env.RelativeHumidity > 1 ? env.RelativeHumidity / 100 : env.RelativeHumidity, 0, 1);
             double soil = Math.Clamp(tile < 0 ? env.MeanSoil : env.PeriodSupply(tile), 0, 1);
             double rain = tile < 0 ? env.LiquidRainRate : env.LiquidRainAt(tile);
-            return .03 + .25 * humidity + .08 * soil + Math.Min(.5, .1 * rain);
+            return Rules.Evaluate("fire.fuelMoisture", humidity, soil, rain);
         }
 
-        private double Damping(int tile) => Math.Max(0, 1 - FuelMoisture(tile) / Tuning[Tune.FireExtinctionMoisture]);
+        private double Dryness(int tile) => Rules.Evaluate("fire.dryness", FuelMoisture(tile), Tuning[Tune.FireExtinctionMoisture]);
+        /// <summary>The editable fire graphs (<c>fire.*</c>) of the world's rule project.</summary>
+        private GameplayProgram Rules => world.Logistics.Gameplay ?? GameplayProgram.Default;
 
         // ---------------------------------------------------------------- fire trucks
 
