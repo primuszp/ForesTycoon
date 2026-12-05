@@ -780,8 +780,8 @@ namespace ForesTycoon
                             var stem = requests[nextMesh].Stem;
                             var mesh = meshes[nextMesh++];
                             var root = new Vector3(stem.X, stem.Y, stem.BaseZ);
-                            AppendAt(individualWood, mesh.Trunk, root);
-                            AppendAt(individualWood, mesh.Branches, root);
+                            AppendAt(individualWood, mesh.Trunk, root, dead.Burned);
+                            AppendAt(individualWood, mesh.Branches, root, dead.Burned);
                             individualWoodGrowth.Repeat(ForestVertexGrowth.DeadWood(
                                 root, dead.Windthrown ? dead.DeathYear - 2 : dead.DeathYear, dead.Tree.Dimensions.Diameter * TreeScale.MetresToWorld, stem.Yaw), mesh.Trunk.Length + mesh.Branches.Length);
                             yield return true;
@@ -835,7 +835,7 @@ namespace ForesTycoon
                 return !roads.Has(id) && (coverage ? forest.TryGetPresentedPatch(id, out patch) : snapshots.TryGetValue(id, out patch));
             }
 
-            void AppendAt(MeshPages<Vertex> target, ReadOnlySpan<Vertex> source, Vector3 origin)
+            void AppendAt(MeshPages<Vertex> target, ReadOnlySpan<Vertex> source, Vector3 origin, bool charred = false)
             {
                 while (!source.IsEmpty) {
                     var page = target.Append(source.Length);
@@ -847,13 +847,20 @@ namespace ForesTycoon
                         var world = p + origin;
                         meshMin = Vector3.ComponentMin(meshMin, world);
                         meshMax = Vector3.ComponentMax(meshMax, world);
-                        page[i] = new Vertex(world, vertex.Normal, vertex.Color);
+                        page[i] = new Vertex(world, vertex.Normal, charred ? Charred(vertex.Color) : vertex.Color);
                     }
                     source = source[page.Length..];
                 }
             }
         }
 
+
+        /// <summary>Charcoal bark: a fifth of the wood colour over a dark grey, alpha kept.</summary>
+        internal static uint Charred(uint color)
+        {
+            static uint Channel(uint c, int shift) => (uint)Math.Min(255, 22 + ((c >> shift) & 255) / 5) << shift;
+            return (color & 0xFF000000u) | Channel(color, 16) | Channel(color, 8) | Channel(color, 0);
+        }
 
         private void DrawIndividualTrees(ForestSystem forest, RenderContext context, GraphicsSettings graphics, bool deferMaintenance)
         {

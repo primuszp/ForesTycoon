@@ -352,7 +352,7 @@ internal sealed class CompartmentPanel
         if (patch.Stumps != null) foreach (var stump in patch.Stumps)
             if (stump.Felled.Id == id) return new(stump.Felled, stump.FelledYear, "Kitermelve · tuskó");
         if (patch.DeadTrees != null) foreach (var dead in patch.DeadTrees)
-            if (dead.Tree.Id == id) return new(dead.Tree, dead.DeathYear, dead.Tree.Id == id && dead.SnowBroken ? "Hótörés · fekvő holtfa" : dead.Windthrown ? "Széldöntés · fekvő holtfa" : "Elpusztult · holtfa");
+            if (dead.Tree.Id == id) return new(dead.Tree, dead.DeathYear, dead.Tree.Id == id && dead.SnowBroken ? "Hótörés · fekvő holtfa" : dead.Windthrown ? "Széldöntés · fekvő holtfa" : dead.Burned ? "Leégett · álló holtfa" : "Elpusztult · holtfa");
         return null;
     }
 
