@@ -91,7 +91,7 @@ public sealed class SlicedPreviewCacheTests
         cache.BeginFrame(1); cache.Request(1, Factory, out _); cache.Advance(2);
         value = 9;
         cache.BeginFrame(1); Assert.True(cache.Request(1, Factory, out int old)); Assert.Equal(1, old);
-        cache.BeginFrame(1); Assert.False(cache.Request(1, Factory, out _)); cache.Advance(2);
+        cache.BeginFrame(1); Assert.True(cache.Request(1, Factory, out int stale)); Assert.Equal(1, stale); cache.Advance(2);
         Assert.True(cache.Request(1, Factory, out int current)); Assert.Equal(9, current);
     }
 }
