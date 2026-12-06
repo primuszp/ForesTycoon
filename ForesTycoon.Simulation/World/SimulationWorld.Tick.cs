@@ -176,7 +176,8 @@ partial class SimulationWorld
             if (!(ForestStreamCapped ? SimulationWork.MoveNextFixed(forestWork, 32) : forestWork.MoveNext())) { forestWork.Dispose(); forestWork = null; DaysRun++; continue; }
             int units = Math.Max(1, forestWork.Current);
             // Polls of background jobs depend on machine speed: they must not spend the day's deterministic budget.
-            if (!SimulationWork.TakeWait()) { budget -= units; ForestUnitsRun += units; }
+            if (SimulationWork.TakeWait()) { yield return SimulationWork.Wait(); continue; }   // pass the wait on, still marked
+            budget -= units; ForestUnitsRun += units;
             yield return units;
         }
     }

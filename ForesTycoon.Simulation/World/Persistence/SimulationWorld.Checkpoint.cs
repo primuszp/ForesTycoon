@@ -82,7 +82,7 @@ namespace ForesTycoon
             forestWork?.Dispose(); forestWork = null; forestDebtSeconds = s.ForestDebtSeconds;
             pendingForestRateRefresh = s.PendingForestRateRefresh;
             worldTick = s.Tick; lastForestryAction = s.LastAction; lastForestryArea = s.LastArea; Expenses = s.Expenses;
-            while (SimulationWork.TaskPending(programs)) yield return 64;
+            while (SimulationWork.TaskPending(programs)) yield return SimulationWork.Wait();
             var compiled = programs.GetAwaiter().GetResult();
             dynamics = compiled.Dynamics; ruleEngine = compiled.Engine; behaviorPolicy = compiled.Policy;
             foreach (int unit in ruleEngine.MigrateCustomValuesWork(this)) yield return unit;

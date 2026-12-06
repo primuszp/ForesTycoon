@@ -66,7 +66,7 @@ partial class SimulationWorld
             project = NormalizeRuleProject(project); RequireAlgorithmRuntime(project.Algorithms);
             return (Project: project, Soils: SoilModel(project.World));
         });
-        while (SimulationWork.TaskPending(preparing)) yield return 64;
+        while (SimulationWork.TaskPending(preparing)) yield return SimulationWork.Wait();
         var prepared = preparing.GetAwaiter().GetResult();
         foreach (int unit in GenerateWorldWork(ScenarioSettings(prepared.Project.World), prepared.Soils, prepared.Project)) yield return unit;
     }
@@ -149,7 +149,7 @@ partial class SimulationWorld
         {
             GenerationStage = "Kiindulójelenet beolvasása";
             var reading = Task.Run(() => SimulationLoader.ReadInitialState(project.World));
-            while (SimulationWork.TaskPending(reading)) yield return 64;
+            while (SimulationWork.TaskPending(reading)) yield return SimulationWork.Wait();
             snapshot = reading.GetAwaiter().GetResult();
             settings = snapshot.Terrain.ToSettings(); soils = snapshot.ReplaySoilModel;
         }
@@ -163,7 +163,7 @@ partial class SimulationWorld
             foreach (int unit in generated.ApplyHeightTargetsWork(project.World.HeightPaint, new WorkResult<int[]>())) yield return unit;
         GenerationStage = "Talaj, erdő és környezet";
         var preparingResponses = Task.Run(() => ForesTycoon.Rules.EcologyResponseProgram.FromModel(project?.Behaviors ?? WorldBehaviorPolicy.DefaultDocument()));
-        while (SimulationWork.TaskPending(preparingResponses)) yield return 64;
+        while (SimulationWork.TaskPending(preparingResponses)) yield return SimulationWork.Wait();
         var responses = preparingResponses.GetAwaiter().GetResult();
         ForestSpeciesBook.Apply(SpeciesEdits(project?.World));
         // The forest is grown with the ecosystem, before the candidate world exists: give it the scene's zones and biomes now.

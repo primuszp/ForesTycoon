@@ -145,7 +145,7 @@ partial class SimulationWorld
             var project = source(); RequireAlgorithmRuntime(project.Algorithms);
             return PrepareRuleProject(project, ruleValues.ReadWorld, ruleValues.ReadRule);
         });
-        while (SimulationWork.TaskPending(preparing)) yield return 64;
+        while (SimulationWork.TaskPending(preparing)) yield return SimulationWork.Wait();
         var next = preparing.GetAwaiter().GetResult();
         foreach (int unit in next.Engine.PreserveWork(ruleEngine, this)) yield return unit;
         InstallRuleProject(next);
