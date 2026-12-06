@@ -10,6 +10,7 @@ internal sealed class SlicedPreviewCache<TKey, TValue> : IDisposable where TKey 
     {
         internal readonly TKey Key = key;
         internal readonly WorkResult<TValue> Result = new();
+        internal WorkResult<TValue> Building;
         internal readonly Func<WorkResult<TValue>, IEnumerable<int>> Factory = factory;
         internal IEnumerator<int> Work;
         internal LinkedListNode<Entry> Recent, Pending;
@@ -37,9 +38,9 @@ internal sealed class SlicedPreviewCache<TKey, TValue> : IDisposable where TKey 
     }
     internal bool Request(TKey key, Func<WorkResult<TValue>, IEnumerable<int>> factory, out TValue value)
     {
-        if (entries.TryGetValue(key, out var entry) && entry.Ready && frame - entry.CompletedFrame >= refreshFrames) {
-            Remove(entry); entry = null;
-        }
+        // Expired results keep showing until their refresh completes, so previews never blink to "pending".
+        if (entries.TryGetValue(key, out var entry) && entry.Ready && entry.Pending == null && frame - entry.CompletedFrame >= refreshFrames)
+            entry.Pending = pending.AddLast(entry);
         if (entry == null) {
             if (entries.Count == capacity) Remove(recent.First.Value);
             entry = new(key, factory); entries.Add(key, entry);
@@ -59,7 +60,7 @@ internal sealed class SlicedPreviewCache<TKey, TValue> : IDisposable where TKey 
             var entry = pending.First.Value;
             if (entry.RequestedFrame != frame) { Remove(entry); continue; }
             try {
-                entry.Work ??= entry.Factory(entry.Result).GetEnumerator();
+                entry.Work ??= entry.Factory(entry.Building = new()).GetEnumerator();
                 bool more = SimulationWork.MoveNext(entry.Work, budget - LastWorkUnits);
                 LastWorkUnits += more ? Math.Max(1, entry.Work.Current) : 1;
                 if (more) {
@@ -71,6 +72,7 @@ internal sealed class SlicedPreviewCache<TKey, TValue> : IDisposable where TKey 
                     var finished = entry.Work;
                     entry.Work = null;
                     finished.Dispose();
+                    entry.Result.Value = entry.Building.Value; entry.Building = null;
                     entry.Ready = true;
                     entry.CompletedFrame = frame;
                 }
