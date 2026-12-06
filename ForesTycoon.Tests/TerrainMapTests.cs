@@ -28,6 +28,24 @@ public class TerrainMapTests
     }
 
     [Fact]
+    public void RoadOnOneOrThreeRaisedCornersGetsALevelFoundationAtTheHighestCorner()
+    {
+        var map = Create();
+        var edges = RoadEdge.WS | RoadEdge.EN;
+        foreach (var kind in new[] { TileShapeKind.OneHigh, TileShapeKind.ThreeHigh })
+        {
+            var tile = map.Tiles.First(t => t.Shape.Kind == kind && map.AnalyzeRoadPlacement(t, edges).IsValid);
+            var placement = map.AnalyzeRoadPlacement(tile, edges);
+            Assert.Equal(RoadPlacementKind.FoundationSurface, placement.Kind);
+            Assert.All(new[] { placement.W, placement.S, placement.E, placement.N }, h => Assert.Equal(tile.Shape.Max, h));
+            Assert.True(map.AddRoadTile(tile));
+            Assert.Equal(tile.Shape.Max * map.TileSizeM, map.RoadSurfaceZ(tile.W));
+        }
+        Assert.All(map.Tiles.Where(t => t.Shape.Kind is TileShapeKind.Steep or TileShapeKind.Saddle).Take(50),
+            t => Assert.False(map.AnalyzeRoadPlacement(t, edges).IsValid));
+    }
+
+    [Fact]
     public void GeneratedTileGeometryIsReadyBeforeARendererExists()
     {
         var map = Create();

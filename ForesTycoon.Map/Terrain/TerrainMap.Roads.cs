@@ -87,24 +87,17 @@ namespace ForesTycoon.Map
                 return ValidateLockedRoadPlacement(mergedEdges, w, s, e, n, lw, ls, le, ln);
 
             TileShapeInfo shape = TileShapeInfo.FromCorners(w, s, e, n);
-            if (shape.Kind == TileShapeKind.Steep
-                || shape.Kind == TileShapeKind.Saddle
-                || shape.Kind == TileShapeKind.OneHigh
-                || shape.Kind == TileShapeKind.ThreeHigh)
+            if (shape.Kind == TileShapeKind.Steep || shape.Kind == TileShapeKind.Saddle)
                 return RoadPlacement.Invalid;
 
-            // Ramp only valid when it aligns with the road direction.
-            if (shape.Kind == TileShapeKind.Ramp && !IsRampAligned(shape, mergedEdges))
-                return RoadPlacement.Invalid;
-
+            // The road follows the natural ground only when it is flat or a ramp along the road.
             bool naturalAllowed = shape.Kind == TileShapeKind.Flat
-                || (shape.Kind == TileShapeKind.Ramp && IsSimpleRoadShape(mergedEdges));
+                || (shape.Kind == TileShapeKind.Ramp && IsSimpleRoadShape(mergedEdges) && IsRampAligned(shape, mergedEdges));
             if (naturalAllowed && RoadSurfaceLocksMatch(t, w, s, e, n))
                 return new RoadPlacement(RoadPlacementKind.NaturalSurface, w, s, e, n);
 
-            // Foundation (platform) only on flat terrain
-            if (shape.Kind != TileShapeKind.Flat)
-                return RoadPlacement.Invalid;
+            // Otherwise a level foundation at the highest corner, as OpenTTD does. Terraforming under an
+            // existing road already yields this state (ValidateLockedSurface), so building may create it too.
 
             if (!TryResolveFlatFoundationLevel(t, shape.Max, w, s, e, n, out int level))
                 return RoadPlacement.Invalid;
