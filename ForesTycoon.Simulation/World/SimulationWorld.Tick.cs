@@ -72,9 +72,7 @@ partial class SimulationWorld
                     PublishBoundaryActions();
                     return true;
                 }
-                // A zero unit is a wait for background work: return to the host rather than count it.
-                if (updateWork.Current == 0) break;
-                LastUpdateWorkUnits += updateWork.Current;
+                LastUpdateWorkUnits += Math.Max(1, updateWork.Current);
             }
             tickProfiler.Suspend();
             return false;
@@ -172,9 +170,11 @@ partial class SimulationWorld
                 forestWork = DayWork().GetEnumerator();
             }
             // Capped: a fixed batch keeps unit counts independent of the frame's slice. Uncapped: honour the host's slice.
+            SimulationWork.TakeWait();
             if (!(ForestStreamCapped ? SimulationWork.MoveNextFixed(forestWork, 32) : forestWork.MoveNext())) { forestWork.Dispose(); forestWork = null; DaysRun++; continue; }
-            int units = forestWork.Current;   // waits are 0: the day's work per tick must not depend on machine speed
-            budget -= units; ForestUnitsRun += units;
+            int units = Math.Max(1, forestWork.Current);
+            // Polls of background jobs depend on machine speed: they must not spend the day's deterministic budget.
+            if (!SimulationWork.TakeWait()) { budget -= units; ForestUnitsRun += units; }
             yield return units;
         }
     }

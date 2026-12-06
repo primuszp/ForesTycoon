@@ -135,14 +135,17 @@ internal sealed partial class RuleEngine
         bool pending = true;
         while (pending) {
             int completed = 0; bool waiting = false;
-            while (completed < Math.Min(8, SimulationWork.MaximumUnits) && (pending = AdvanceWorkUnit())) {
+            while (completed < Math.Min(8, SimulationWork.MaximumUnits)) {
+                SimulationWork.TakeWait();
+                if (!(pending = AdvanceWorkUnit())) break;
                 flowLedger.Publish();
-                // A wait for a background block is not a work unit; hand it to the host instead of counting it.
-                if (execution.Current == 0) { waiting = true; break; }
+                // A poll of a background block is not rule work: end the batch and report it as a wait.
+                if (SimulationWork.TakeWait()) { waiting = true; break; }
                 completed++;
             }
             flowLedger.Publish();
-            if (completed > 0 || waiting) yield return completed;
+            if (completed > 0) yield return completed;
+            else if (waiting) yield return SimulationWork.Wait();
         }
         execution.Dispose(); execution = null;
         flowLedger.Publish();
