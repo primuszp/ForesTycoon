@@ -132,6 +132,9 @@ public class GroundDecorTests
             backend.RangeVerticesDrawn = 0;
             terrain.SetHerbSeason(world.Forest.Gameplay, 1);
             terrain.DrawTerrainBase();
+            // A season change is sliced over frames by a time budget; finish it so a busy machine sees the same result.
+            for (int frame = 0; terrain.HerbRebuildPending; frame++) { Assert.True(frame < 1000); terrain.DrawTerrainBase(); }
+            backend.RangeVerticesDrawn = 0;
             terrain.DrawGroundDecor();
             return backend.RangeVerticesDrawn;
         }

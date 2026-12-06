@@ -134,12 +134,18 @@ internal sealed partial class RuleEngine
         // Publish at every inner unit as well: first-use ledger order must not depend on the batch size.
         bool pending = true;
         while (pending) {
-            int completed = 0;
-            while (completed < Math.Min(8, SimulationWork.MaximumUnits) && (pending = AdvanceWorkUnit())) {
-                flowLedger.Publish(); completed++;
+            int completed = 0; bool waiting = false;
+            while (completed < Math.Min(8, SimulationWork.MaximumUnits)) {
+                SimulationWork.TakeWait();
+                if (!(pending = AdvanceWorkUnit())) break;
+                flowLedger.Publish();
+                // A poll of a background block is not rule work: end the batch and report it as a wait.
+                if (SimulationWork.TakeWait()) { waiting = true; break; }
+                completed++;
             }
             flowLedger.Publish();
             if (completed > 0) yield return completed;
+            else if (waiting) yield return SimulationWork.Wait();
         }
         execution.Dispose(); execution = null;
         flowLedger.Publish();

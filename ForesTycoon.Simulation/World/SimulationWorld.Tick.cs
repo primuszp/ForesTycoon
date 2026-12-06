@@ -61,6 +61,7 @@ partial class SimulationWorld
         tickProfiler.Resume();
         try {
             while (LastUpdateWorkUnits < budget) {
+                SimulationWork.TakeWait();
                 bool more = SimulationWork.MoveNext(updateWork, budget - LastUpdateWorkUnits);
                 if (!more) {
                     updateWork.Dispose(); updateWork = null;
@@ -72,7 +73,8 @@ partial class SimulationWorld
                     PublishBoundaryActions();
                     return true;
                 }
-                LastUpdateWorkUnits += Math.Max(1, updateWork.Current);
+                // Polls of background jobs are not work: counting them would make the slice depend on machine speed.
+                if (!SimulationWork.TakeWait()) LastUpdateWorkUnits += Math.Max(1, updateWork.Current);
             }
             tickProfiler.Suspend();
             return false;
@@ -170,8 +172,11 @@ partial class SimulationWorld
                 forestWork = DayWork().GetEnumerator();
             }
             // Capped: a fixed batch keeps unit counts independent of the frame's slice. Uncapped: honour the host's slice.
+            SimulationWork.TakeWait();
             if (!(ForestStreamCapped ? SimulationWork.MoveNextFixed(forestWork, 32) : forestWork.MoveNext())) { forestWork.Dispose(); forestWork = null; DaysRun++; continue; }
             int units = Math.Max(1, forestWork.Current);
+            // Polls of background jobs depend on machine speed: they must not spend the day's deterministic budget.
+            if (SimulationWork.TakeWait()) { yield return SimulationWork.Wait(); continue; }   // pass the wait on, still marked
             budget -= units; ForestUnitsRun += units;
             yield return units;
         }

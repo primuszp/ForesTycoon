@@ -37,7 +37,7 @@ partial class SimulationWorld
             return RestoreCandidate(save, migrate, cancellation.Token);
         });
         try {
-            while (SimulationWork.TaskPending(restoring)) yield return 64;
+            while (SimulationWork.TaskPending(restoring)) yield return SimulationWork.Wait();
             loadCandidate = restoring.GetAwaiter().GetResult();
         } finally {
             if (loadCandidate == null) {

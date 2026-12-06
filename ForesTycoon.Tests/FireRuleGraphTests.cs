@@ -4,7 +4,7 @@ public class FireRuleGraphTests
 {
     private const int FireTile = 165;
 
-    private static GameWorld Burnt(Action<ForesTycoon.Rules.RuleProject> edit = null)
+    private static GameWorld Burnt(Action<ForesTycoon.Rules.RuleProject>? edit = null)
     {
         var world = NaturalDisasterTests.ForestWorld(ForestSpecies.Pine);
         if (edit != null) { var p = world.RuleProjectDocument; edit(p); world.QueueRuleProject(p); }

@@ -7,6 +7,15 @@ namespace ForesTycoon.Engine;
 internal static class SimulationWork
 {
     [ThreadStatic] private static int sliceDepth, maximumUnits;
+    [ThreadStatic] private static bool waited;
+
+    /// <summary>
+    /// One unit spent polling a background job. The host still gets a unit so slicing stays fair, but how many polls a
+    /// wait takes depends on machine speed: a deterministic budget skips units for which <see cref="TakeWait"/> is true.
+    /// </summary>
+    internal static int Wait() { waited = true; return 1; }
+    /// <summary>True when the work just resumed ended on a wait. Clears the mark.</summary>
+    internal static bool TakeWait() { bool result = waited; waited = false; return result; }
     internal static int MaximumUnits => Math.Max(1, maximumUnits);
 
     /// <summary>Poll without a tight managed spin, including when a headless host drains work synchronously.</summary>

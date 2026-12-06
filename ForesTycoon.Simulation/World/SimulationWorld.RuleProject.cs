@@ -127,9 +127,8 @@ partial class SimulationWorld
         SceneResources?.InvalidateGround();
         // Species numbers are world content the rules read; a project change installs them for the whole process.
         var previousSpecies = ForestSpeciesBook.CaptureContext();
-        ForestSpeciesBook.Apply(SpeciesEdits(ruleProjectWorld ?? (worldSpeciesDefinitions == null ? null : new WorldScenario { Species = worldSpeciesDefinitions.ToList() })));
-        worldSpecies = ForestSpeciesBook.CaptureContext();
-        refresh |= !ReferenceEquals(previousSpecies, ForestSpeciesBook.CaptureContext());
+        worldSpecies = ForestSpeciesBook.Apply(SpeciesEdits(ruleProjectWorld ?? (worldSpeciesDefinitions == null ? null : new WorldScenario { Species = worldSpeciesDefinitions.ToList() })));
+        refresh |= !ReferenceEquals(previousSpecies, worldSpecies);
         // Springs are part of the hydrology the rules run: a project change moves, adds or stops them at once.
         Environment.Springs = ruleProjectWorld?.Springs;
         algorithmGraphs = next.Document.Algorithms ?? AlgorithmRuntimeManifest.CurrentReference;
@@ -146,7 +145,7 @@ partial class SimulationWorld
             var project = source(); RequireAlgorithmRuntime(project.Algorithms);
             return PrepareRuleProject(project, ruleValues.ReadWorld, ruleValues.ReadRule);
         });
-        while (SimulationWork.TaskPending(preparing)) yield return 64;
+        while (SimulationWork.TaskPending(preparing)) yield return SimulationWork.Wait();
         var next = preparing.GetAwaiter().GetResult();
         foreach (int unit in next.Engine.PreserveWork(ruleEngine, this)) yield return unit;
         InstallRuleProject(next);
