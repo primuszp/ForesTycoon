@@ -61,6 +61,7 @@ partial class SimulationWorld
         tickProfiler.Resume();
         try {
             while (LastUpdateWorkUnits < budget) {
+                SimulationWork.TakeWait();
                 bool more = SimulationWork.MoveNext(updateWork, budget - LastUpdateWorkUnits);
                 if (!more) {
                     updateWork.Dispose(); updateWork = null;
@@ -72,7 +73,8 @@ partial class SimulationWorld
                     PublishBoundaryActions();
                     return true;
                 }
-                LastUpdateWorkUnits += Math.Max(1, updateWork.Current);
+                // Polls of background jobs are not work: counting them would make the slice depend on machine speed.
+                if (!SimulationWork.TakeWait()) LastUpdateWorkUnits += Math.Max(1, updateWork.Current);
             }
             tickProfiler.Suspend();
             return false;
