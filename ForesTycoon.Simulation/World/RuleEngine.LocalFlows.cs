@@ -47,7 +47,7 @@ internal sealed partial class RuleEngine
         int next = stepElement, head = 0, active = 0, slots = SlicedQueryBatch.WorkerCount;
         while (next < elements.Length || active > 0) {
             if (active == slots || next == elements.Length) {
-                foreach (int unit in flowQueries.JoinSlotWork(head)) yield return 1;
+                foreach (int unit in flowQueries.JoinSlotWork(head)) yield return unit;
                 var ready = localFlowBlocks[head];
                 if (stepElement != ready.First) throw new InvalidOperationException("Flow plans must publish in element order.");
                 for (int p = 0; p < ready.Count; p++) {
