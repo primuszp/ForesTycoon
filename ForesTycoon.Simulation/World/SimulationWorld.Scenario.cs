@@ -137,8 +137,7 @@ namespace ForesTycoon
             Logistics.Gameplay = wildlife.Gameplay = map.Gameplay = prepared.Policy.Gameplay;
             // The painted map is the initial state: terrain (and so water) first, then the forest that grows on it.
             if (scenario != null) {
-                ForestSpeciesBook.Apply(SpeciesEdits(scenario));
-                worldSpecies = ForestSpeciesBook.CaptureContext();
+                worldSpecies = ForestSpeciesBook.Apply(SpeciesEdits(scenario));
                 worldSpeciesDefinitions = scenario.Species?.ToArray();
                 if (scenario.InitialState != null) {
                     var changed = new WorkResult<int[]>();

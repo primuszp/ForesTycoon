@@ -39,14 +39,14 @@ namespace ForesTycoon
                 ruleProjectWorld.Validate();
                 foreach (var species in ruleProjectWorld.Species) _ = ShapeOverride(species);
                 worldSpeciesDefinitions = ruleProjectWorld.Species.ToArray();
-                ForestSpeciesBook.Apply(SpeciesEdits(ruleProjectWorld)); worldSpecies = ForestSpeciesBook.CaptureContext();
+                worldSpecies = ForestSpeciesBook.Apply(SpeciesEdits(ruleProjectWorld));
                 Environment.Springs = ruleProjectWorld.Springs;
             }
             else if (s.Species != null) {
                 var scene = DefaultScenario(); scene.Species = s.Species.ToList(); scene.Validate();
                 foreach (var species in scene.Species) _ = ShapeOverride(species);
                 worldSpeciesDefinitions = scene.Species.ToArray();
-                ForestSpeciesBook.Apply(SpeciesEdits(scene)); worldSpecies = ForestSpeciesBook.CaptureContext();
+                worldSpecies = ForestSpeciesBook.Apply(SpeciesEdits(scene));
             }
             Presentation = new PresentationProfile(s.Presentation ?? new());
             var programs = Task.Run(() => PrepareCheckpointPrograms(s));
