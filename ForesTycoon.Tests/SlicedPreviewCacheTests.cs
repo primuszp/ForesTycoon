@@ -9,6 +9,35 @@ public sealed class SlicedPreviewCacheTests
     }
 
     [Fact]
+    public void FailedFactoryDoesNotPoisonSubsequentRequests()
+    {
+        using var cache = new SlicedPreviewCache<int, int>();
+        cache.BeginFrame(1);
+        cache.Request(1, _ => throw new InvalidOperationException("preview"), out _);
+        Assert.Throws<InvalidOperationException>(() => cache.Advance(1));
+        Assert.Equal(0, cache.Count);
+        cache.Request(1, r => Query(r, 0, () => { }), out _);
+        cache.Advance(1);
+        Assert.True(cache.Request(1, null, out int value));
+        Assert.Equal(42, value);
+    }
+
+    [Fact]
+    public void RepeatedCacheHitsReuseTheirRecencyNodes()
+    {
+        using var cache = new SlicedPreviewCache<int, int>();
+        cache.BeginFrame(1);
+        Func<WorkResult<int>, IEnumerable<int>> factory = r => Query(r, 0, () => { });
+        cache.Request(1, factory, out _);
+        cache.Request(2, factory, out _);
+        cache.Advance(2);
+        cache.Request(1, factory, out _);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 4096; i++) cache.Request(1 + i % 2, factory, out _);
+        Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
     public void ExpensivePreviewResumesWithinASharedBudgetAndReusesItsResult()
     {
         using var cache = new SlicedPreviewCache<int, int>(refreshFrames: 1000);
@@ -62,7 +91,7 @@ public sealed class SlicedPreviewCacheTests
         cache.BeginFrame(1); cache.Request(1, Factory, out _); cache.Advance(2);
         value = 9;
         cache.BeginFrame(1); Assert.True(cache.Request(1, Factory, out int old)); Assert.Equal(1, old);
-        cache.BeginFrame(1); Assert.False(cache.Request(1, Factory, out _)); cache.Advance(2);
+        cache.BeginFrame(1); Assert.True(cache.Request(1, Factory, out int stale)); Assert.Equal(1, stale); cache.Advance(2);
         Assert.True(cache.Request(1, Factory, out int current)); Assert.Equal(9, current);
     }
 }

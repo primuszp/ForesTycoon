@@ -31,8 +31,10 @@ namespace ForesTycoon
             outlineBudget--;
             return 0.8f / outlinePixelsPerUnit / scale;
         }
-        public static void Draw(VehicleSystem vehicles, Terrain terrain, float interpolationAlpha)
+        public static void Draw(VehicleSystem vehicles, Terrain terrain, float interpolationAlpha, ForesTycoon.Rules.PresentationProfile profile = null, WorldPresentationFrame frame = null)
         {
+            profile ??= ForesTycoon.Rules.PresentationProfile.Default;
+            double wheelScale = ActorAnimationEvents.Time(profile, "truck.wheels", 1);
             if (vehicles.Count == 0) return;
             EnsureModel();
             float scale=terrain.RoadLaneWidth*DioramaScale.TruckLaneFill/importedModel.Width;
@@ -40,11 +42,15 @@ namespace ForesTycoon
             {
                 foreach (Vehicle vehicle in vehicles.Vehicles)
                 {
+                    float cargo = frame == null ? vehicle.VisualCargoFill :
+                        frame.Timber.Trucks.TryGetValue(vehicle.Id, out var load) ? load.Fill : 0;
                     if (vehicle.Kinematics != null) {
                         var pose = vehicle.Presentation.Sample(interpolationAlpha) ?? vehicle.Kinematics.Interpolated(vehicle.PreviousRigPose, interpolationAlpha);
-                        var frames = RigRenderer.TruckFrames(pose, importedModel, terrain.Map, scale);
-                        importedModel.Draw(Matrix4.Identity, vehicle.VisualCargoFill, 0, rigFrames: frames);
-                        RigRenderer.Wheels(pose, terrain.Map, frames.Visual, importedModel.Articulated ? int.MaxValue : 1);
+                        var frames = RigRenderer.TruckFrames(pose, importedModel, terrain.Map, scale, vehicles.Spec.ModelBinding);
+                        frame?.Place(ActorPresentationEvents.TruckId(vehicle), frames.Tractor.Row3.Xyz);
+                        importedModel.Draw(Matrix4.Identity, vehicle.Freight == null ? cargo : 0, 0, rigFrames: frames);
+                        VehicleCargoGeometry.Draw(importedModel, vehicle.Freight?.Cargo, cargo, frames.HasTrailer ? frames.Trailer : frames.Tractor);
+                        RigRenderer.Wheels(pose, terrain.Map, frames.Visual, importedModel.Articulated ? int.MaxValue : 1, animationScale: wheelScale);
                         continue;
                     }
                     double routePosition = vehicle.InterpolatedRoutePosition(interpolationAlpha);
@@ -52,13 +58,14 @@ namespace ForesTycoon
                     {
                         vehicle.RoadRoute.GetPose(routePosition, out Vector3 center, out Vector3 forward,
                             out Vector3 left, out Vector3 up, importedModel.Wheelbase*scale, importedModel.AxleMidpoint*scale);
+                        frame?.Place(ActorPresentationEvents.TruckId(vehicle), center);
                         if (Culled(center, scale)) continue;
                         var (articulation, trailerPitch) = Articulation(vehicle.RoadRoute, routePosition, center, forward, left, up, scale);
-                        DrawTruck(new VehicleTransform(center, forward, left, up), vehicle.VisualCargoFill, scale, articulation, trailerPitch,
-                            (float)(routePosition * vehicle.RoadRoute.TileLength / (0.23*scale)),
+                        DrawTruck(new VehicleTransform(center, forward, left, up), cargo, scale, articulation, trailerPitch,
+                            (float)(routePosition * vehicle.RoadRoute.TileLength / (0.23*scale) * wheelScale),
                             vehicle.RoadRoute.BodyCurvature(routePosition,importedModel.Wheelbase*scale),
                             VehicleVisualMotion.Suspension(routePosition*vehicle.RoadRoute.TileLength,
-                                (float)vehicle.CurrentSpeed,Math.Max(vehicle.RoadRoute.Roughness(routePosition,importedModel.Wheelbase*scale),vehicle.RoadDamage),vehicle.CargoFill));
+                                (float)vehicle.CurrentSpeed,Math.Max(vehicle.RoadRoute.Roughness(routePosition,importedModel.Wheelbase*scale),vehicle.RoadDamage),vehicle.CargoFill), vehicle.Freight?.Cargo);
                         continue;
                     }
                     vehicle.GetSegment(vehicle.InterpolatedRoutePosition(interpolationAlpha),
@@ -72,8 +79,9 @@ namespace ForesTycoon
                     float pitch = MathF.Atan2(direction.Z, horizontalLength);
                     Vector3 position = Vector3.Lerp(from, to, amount);
                     position.Z += 0.025f;
+                    frame?.Place(ActorPresentationEvents.TruckId(vehicle), position);
                     if (Culled(position, scale)) continue;
-                    DrawTruck(new VehicleTransform(position, yaw, pitch), vehicle.VisualCargoFill,scale);
+                    DrawTruck(new VehicleTransform(position, yaw, pitch), cargo,scale, freight: vehicle.Freight?.Cargo);
                 }
             }
         }
@@ -140,7 +148,7 @@ namespace ForesTycoon
             DrawTruck(new VehicleTransform(position, yaw, 0), 0, scale);
         }
 
-        private static void DrawTruck(VehicleTransform transform, float cargoFill, float scale, float articulation = 0, float trailerPitch = 0, float wheelAngle = 0,float curvature=0,Matrix4? suspension=null)
+        private static void DrawTruck(VehicleTransform transform, float cargoFill, float scale, float articulation = 0, float trailerPitch = 0, float wheelAngle = 0,float curvature=0,Matrix4? suspension=null, IndustrySupply? freight=null)
         {
             EnsureModel();
             Matrix4 matrix=new Matrix4(
@@ -152,7 +160,14 @@ namespace ForesTycoon
                 {
                 float outline = RenderDevice.Visuals?.ShadowPass != true && outlineBudget > 0 ? 0.7f / outlinePixelsPerUnit / scale : 0;
                 if (outline > 0) outlineBudget--;
-                importedModel.Draw(Matrix4.CreateScale(scale)*matrix,cargoFill,wheelAngle,curvature,scale,suspension,outline,articulation,trailerPitch);
+                var modelFrame = Matrix4.CreateScale(scale) * matrix;
+                if (freight.HasValue) {
+                    float pin = importedModel.Kingpin;
+                    var hinge = Matrix4.CreateTranslation(-pin, 0, 0) * Matrix4.CreateRotationY(-trailerPitch)
+                        * Matrix4.CreateRotationZ(articulation) * Matrix4.CreateTranslation(pin, 0, 0);
+                    VehicleCargoGeometry.Draw(importedModel, freight, cargoFill, hinge * (suspension ?? Matrix4.Identity) * modelFrame);
+                }
+                importedModel.Draw(modelFrame,freight == null ? cargoFill : 0,wheelAngle,curvature,scale,suspension,outline,articulation,trailerPitch);
             }
         }
 

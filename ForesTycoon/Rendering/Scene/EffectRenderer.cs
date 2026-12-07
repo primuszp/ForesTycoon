@@ -25,30 +25,41 @@ namespace ForesTycoon.Effects
 
         private static void DrawPulse(WorldEffect effect, float interpolationAlpha)
         {
+            // The shared selection palette (docs/ui-ux-design.md §8): moss confirms, sand reshapes, amber marks timber,
+            // clay refuses; vehicles keep the info blue of the HUD.
             Color color = effect.Kind switch
             {
-                WorldEffectKind.TerrainChanged => Color.FromArgb(210, 214, 176, 78),
-                WorldEffectKind.RoadChanged => Color.FromArgb(210, 235, 225, 170),
-                WorldEffectKind.VehicleSpawned => Color.FromArgb(210, 130, 205, 255),
-                WorldEffectKind.TreePlanted => Color.FromArgb(210, 105, 210, 95),
-                WorldEffectKind.ForestHarvested => Color.FromArgb(210, 210, 145, 72),
-                WorldEffectKind.ForestryRejected => Color.FromArgb(230, 235, 72, 72),
+                WorldEffectKind.TerrainChanged => SelectionStyle.Sand,
+                WorldEffectKind.RoadChanged => SelectionStyle.Moss,
+                WorldEffectKind.VehicleSpawned => Color.FromArgb(148, 192, 224),
+                WorldEffectKind.TreePlanted => SelectionStyle.Moss,
+                WorldEffectKind.ForestHarvested => SelectionStyle.Amber,
+                WorldEffectKind.StructurePlaced => SelectionStyle.Moss,
+                WorldEffectKind.ForestryRejected => SelectionStyle.Clay,
                 _ => Color.White
             };
             float progress = effect.Timeline.SampleProgress(interpolationAlpha);
-            float radius = 0.5f + progress * 2.2f;
-            float z = effect.Position.Z + 0.08f + progress * 0.25f;
+            // Two rings ease out from the spot, the second a little later: a soft confirmation, no bounce.
+            Ring(progress, 1f);
+            Ring(Math.Clamp((progress - .18f) / .82f, 0, 1), .7f);
 
-            DynamicPrimitiveBatch.Color4(Color.FromArgb((int)(color.A * (1f - progress)), color));
-            const int segments = 20;
-            for (int i = 0; i < segments; i++)
+            void Ring(float t, float strength)
             {
-                float angleA = i * MathF.Tau / segments;
-                float angleB = (i + 1) * MathF.Tau / segments;
-                DynamicPrimitiveBatch.Vertex3(effect.Position.X + MathF.Cos(angleA) * radius,
-                    effect.Position.Y + MathF.Sin(angleA) * radius, z);
-                DynamicPrimitiveBatch.Vertex3(effect.Position.X + MathF.Cos(angleB) * radius,
-                    effect.Position.Y + MathF.Sin(angleB) * radius, z);
+                if (t <= 0) return;
+                float eased = 1 - (1 - t) * (1 - t) * (1 - t);
+                float radius = 0.45f + eased * (effect.Kind == WorldEffectKind.StructurePlaced ? 3.2f : 2.2f);
+                float z = effect.Position.Z + 0.08f + eased * 0.2f;
+                DynamicPrimitiveBatch.Color4(Color.FromArgb((int)(220 * strength * (1f - t) * (1f - t)), color));
+                const int segments = 24;
+                for (int i = 0; i < segments; i++)
+                {
+                    float angleA = i * MathF.Tau / segments;
+                    float angleB = (i + 1) * MathF.Tau / segments;
+                    DynamicPrimitiveBatch.Vertex3(effect.Position.X + MathF.Cos(angleA) * radius,
+                        effect.Position.Y + MathF.Sin(angleA) * radius, z);
+                    DynamicPrimitiveBatch.Vertex3(effect.Position.X + MathF.Cos(angleB) * radius,
+                        effect.Position.Y + MathF.Sin(angleB) * radius, z);
+                }
             }
         }
     }

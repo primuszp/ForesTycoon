@@ -1,0 +1,24 @@
+{
+  "oak-game": {
+    "01-standing.png": "55.874192",
+    "02-stump-and-ground.png": "59.144923",
+    "03-processor.png": "59.037807",
+    "04-forest-stack.png": "64.021977",
+    "05-grapple.png": "61.397138",
+    "06-forwarder.png": "62.917516",
+    "07-road-stack.png": "47.465169",
+    "08-truck.png": "68.442570",
+    "09-mill.png": "74.887122"
+  },
+  "oak-editor": {
+    "01-standing.png": "56.022592",
+    "02-stump-and-ground.png": "77.190753",
+    "03-processor.png": "77.301455",
+    "04-forest-stack.png": "76.744488",
+    "05-grapple.png": "98.411091",
+    "06-forwarder.png": "96.192603",
+    "07-road-stack.png": "75.424986",
+    "08-truck.png": "75.350416",
+    "09-mill.png": "77.216332"
+  }
+}

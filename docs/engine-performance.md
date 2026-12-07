@@ -324,13 +324,13 @@ Fennmaradó review-megállapítások:
 
 ```powershell
 dotnet test ForesTycoon.sln -c Release
-dotnet run --project ForesTycoon -c Release -- --map-benchmark
-dotnet run --project ForesTycoon -c Release -- --world-benchmark
-dotnet run --project ForesTycoon -c Release -- --material-alpha-smoke-test
-dotnet run --project ForesTycoon -c Release -- --forest-smoke-test
+dotnet run --project ForesTycoon.Diagnostics -c Release -- --map-benchmark
+dotnet run --project ForesTycoon.Diagnostics -c Release -- --world-benchmark
+dotnet run --project ForesTycoon.Diagnostics -c Release -- --material-alpha-smoke-test
+dotnet run --project ForesTycoon.Diagnostics -c Release -- --forest-smoke-test
 # Képpontos Release-ellenőrzés, a futtató PowerShell-folyamatra korlátozva:
 $env:DOTNET_TieredCompilation = '0'
-dotnet run --project ForesTycoon -c Release -- --graphics-smoke-test
+dotnet run --project ForesTycoon.Diagnostics -c Release -- --graphics-smoke-test
 Remove-Item Env:DOTNET_TieredCompilation
 ```
 
@@ -455,7 +455,7 @@ látható akadás játékmásodpercenként kétszer. Két változtatás:
 A rögzítéshez:
 
 ```powershell
-dotnet run --project ForesTycoon -c Release -- --rule-benchmark
+dotnet run --project ForesTycoon.Diagnostics -c Release -- --rule-benchmark
 ```
 
 Alapértelmezett 64×64-es pálya, 10 bekapcsolt szabály, 30 Hz, 10 s bemelegítés után 60 s mérés, Release, egy gépen:
@@ -513,7 +513,7 @@ nincs minden részletre garantált, kemény milliszekundumos korlát.
 A munkaegységszám determinisztikus, a host időkerete a részletek között állít meg.
 
 ```powershell
-dotnet run --project ForesTycoon -c Release -- --rule-benchmark
+dotnet run --project ForesTycoon.Diagnostics -c Release -- --rule-benchmark
 ```
 
 Nyers eredmény: `artifacts/test-results/simulation-work-benchmark.txt`.
@@ -559,7 +559,7 @@ befejezésével vagy szimulációs idő eldobásával kezeljük.
 
 ```powershell
 $env:DOTNET_TieredCompilation='0'
-dotnet run --project ForesTycoon -c Release --no-build -- --large-world-benchmark 128 Storm artifacts/simulation-work/128-storm.json
+dotnet run --project ForesTycoon.Diagnostics -c Release --no-build -- --large-world-benchmark 128 Storm artifacts/simulation-work/128-storm.json
 ```
 
 Teljes mintasor: `artifacts/simulation-work/128-storm.json`;
@@ -594,7 +594,7 @@ nem átviteli sebességi összehasonlítás.
 
 ```powershell
 $env:DOTNET_TieredCompilation='0'
-dotnet run --project ForesTycoon -c Release --no-build -- --foreground-benchmark
+dotnet run --project ForesTycoon.Diagnostics -c Release --no-build -- --foreground-benchmark
 ```
 
 Nyers eredmény: `artifacts/test-results/foreground-work-benchmark-final.txt`.
@@ -639,7 +639,7 @@ ilyen publikálási csúcs nem jelentkezett.
 
 ```powershell
 $env:DOTNET_TieredCompilation='0'
-dotnet run --project ForesTycoon -c Release --no-build -- --foreground-render-benchmark
+dotnet run --project ForesTycoon.Diagnostics -c Release --no-build -- --foreground-render-benchmark
 ```
 
 Nyers végleges mérés: `artifacts/test-results/foreground-work-render-benchmark-fixed.txt`.

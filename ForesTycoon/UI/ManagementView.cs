@@ -8,7 +8,7 @@ namespace ForesTycoon
 {
     /// <summary>What the player asked for from the management panel; the viewport carries it out.</summary>
     internal readonly record struct ManagementRequest(ManagementRequestKind Kind, int TileId, ForestSpecies Species = ForestSpecies.None);
-    internal enum ManagementRequestKind : byte { None, Focus, Plant, Harvest }
+    internal enum ManagementRequestKind : byte { None, Focus, Plant, Harvest, Thin, ShowCompartment, OpenTreatmentPlan }
 
     /// <summary>
     /// Management lenses (water, soil, health, stand, to-do) as a top-down tile raster with a
@@ -21,13 +21,15 @@ namespace ForesTycoon
 
         private static readonly string[][] Layers =
         {
-            new[] { "Elérhető gyökérzónavíz", "Aszálystressz", "Túlnedvesség" },
+            new[] { "Elérhető gyökérzónavíz", "Aszálystressz", "Túlnedvesség", "Parti sáv" },
             new[] { "Talajtípus", "Termékenység", "Vízkapacitás" },
             new[] { "Vitalitás", "Limitáló tényező", "Elhalt fák aránya" },
             new[] { "Fafaj", "Érettség", "Fakészlet", "Sűrűség" },
             new[] { "Javasolt beavatkozás" }
         };
         private static readonly string[] LensNames = { "Víz", "Talaj", "Egészség", "Állomány", "Teendők" };
+        internal bool ShowTable;
+        private static readonly GameIcon[] LensIcons = { GameIcon.Rain, GameIcon.Environment, GameIcon.Lightning, GameIcon.Forestry, GameIcon.Calendar };
         // Colour-blind safe ramps: purple–cream–green for vitality, brown–sand–blue for water.
         private static readonly NVec4[] WaterRamp = { new(.59f, .35f, .18f, 1), new(.88f, .80f, .59f, 1), new(.24f, .55f, .84f, 1), new(.10f, .27f, .63f, 1) };
         private static readonly NVec4[] VitalityRamp = { new(.55f, .16f, .62f, 1), new(.96f, .91f, .74f, 1), new(.13f, .48f, .27f, 1) };
@@ -36,8 +38,14 @@ namespace ForesTycoon
 
         private Lens lens = Lens.Todo;
         private int layer;
+        private readonly CompartmentPanel compartments = new();
+        internal CompartmentSelection Selection => compartments.Selection;
+        internal void DrawSelectedStemMap(GameWorld world, float maximumExtent) =>
+            compartments.DrawParcelStemMap(world, Selection.Preview, maximumExtent);
+        internal int SelectedTile => selected;
         private int selected = -1;
         private ForestTileSurvey[] survey;
+        private TerrainMap surveyMap;
         private ulong surveyRevision = ulong.MaxValue;
         private readonly Stopwatch age = new();
         private uint[] overlay;
@@ -58,16 +66,13 @@ namespace ForesTycoon
             var request = default(ManagementRequest);
             var soils = world.Soils;
             if (soils == null) { ImGui.TextDisabled("Nincs talajmodell ezen a térképen."); return request; }
-            Refresh(world);
+            EnsureSurvey(world);
             var grid = soils.Grid;
 
             for (int i = 0; i < LensNames.Length; i++)
             {
                 if (i > 0) ImGui.SameLine();
-                bool active = (int)lens == i;
-                if (active) ImGui.PushStyleColor(ImGuiCol.Button, HudTheme.Moss);
-                if (ImGui.Button(LensNames[i])) Select((Lens)i);
-                if (active) ImGui.PopStyleColor();
+                if (HudTheme.LabeledIconButton(LensNames[i], LensIcons[i], (int)lens == i, 30f)) Select((Lens)i);
             }
             var names = Layers[(int)lens];
             if (names.Length > 1)
@@ -77,17 +82,27 @@ namespace ForesTycoon
                 ImGui.Combo("Réteg", ref layer, string.Join('\0', names) + '\0');
             }
             if (lens == Lens.Todo) DrawTodoSummary();
-            ImGui.Checkbox("Vetítés a terepre", ref Project);
+            ImGui.Checkbox(lens == Lens.Stand ? "Koronavetület a terepen" : "Vetítés a terepre", ref Project);
+            if (lens == Lens.Stand && ImGui.IsItemHovered()) ImGui.SetTooltip("Felülnézethez nyomd meg többször a ↑ billentyűt.");
             if (Project) { ImGui.SameLine(); ImGui.Checkbox("Fák elrejtése", ref ModelTrees); }
+            // While the lens lies on the terrain, the diorama is the map: the table map folds away unless asked for.
+            if (Project) { ImGui.SameLine(); ImGui.Checkbox("Térképasztal", ref ShowTable); }
 
             const float MapSize = 380;
             ImGui.BeginGroup();
-            DrawMap(world, grid, MapSize, ref request);
+            if (ShowTable || !Project) DrawMap(world, grid, MapSize, ref request);
             DrawLegend(soils);
             ImGui.EndGroup();
             ImGui.SameLine();
             ImGui.BeginGroup();
             ImGui.PushItemWidth(230);
+            if (lens == Lens.Stand) {
+                if ((Selection.Preview != null || Selection.Drawing || Selection.Parcel != null) && ImGui.SmallButton("Mutasd a 3D terepen"))
+                    request = new(ManagementRequestKind.ShowCompartment, selected);
+                if (world.Logistics.CompartmentAt(selected) != null && ImGui.SmallButton("Kezelési terv"))
+                    request = new(ManagementRequestKind.OpenTreatmentPlan, selected);
+                compartments.Draw(world, selected, SelectTile);
+            }
             DrawPanel(world, soils, ref request);
             ImGui.PopItemWidth();
             ImGui.EndGroup();
@@ -97,7 +112,20 @@ namespace ForesTycoon
         /// <summary>Keeps the survey current for views outside this window (the estate minimap).</summary>
         internal void EnsureSurvey(GameWorld world)
         {
-            if (world.Soils != null) Refresh(world);
+            if (!ReferenceEquals(surveyMap, world.Map)) {
+                if (surveyMap != null) selected = -1;
+                surveyMap = world.Map;
+                survey = null;
+                overlay = null;
+                overlayKey = default;
+            }
+
+            if (world.Soils == null) return;
+            // Forest edits invalidate immediately. Between edits, refresh the changing water state at most once a second.
+            if (survey != null && surveyRevision == world.ForestRevision && age.ElapsedMilliseconds < 1000) return;
+            survey = world.BuildManagementSurvey();
+            surveyRevision = world.ForestRevision;
+            age.Restart();
         }
 
         /// <summary>Minimap colour of one tile: the to-do lens, muted so the issues stand out.</summary>
@@ -109,20 +137,11 @@ namespace ForesTycoon
             return NVec4.Lerp(new NVec4(.30f, .45f, .25f, 1), new NVec4(.18f, .30f, .17f, 1), Math.Clamp(s.Maturity, 0, 1));
         }
 
-        private void Refresh(GameWorld world)
-        {
-            // Monthly forest state drives the survey; water changes continuously, so refresh it at
-            // most once a second while the window is open.
-            if (survey != null && surveyRevision == world.ForestRevision && age.IsRunning && age.ElapsedMilliseconds < 1000) return;
-            survey = world.BuildManagementSurvey();
-            surveyRevision = world.ForestRevision;
-            age.Restart();
-        }
-
         /// <summary>Per-tile RGBA of the active lens for the terrain overlay. Open land stays untinted on the forest lenses.</summary>
         internal uint[] OverlayColours(GameWorld world)
         {
-            if (survey == null || world.Soils == null) return null;
+            EnsureSurvey(world);
+            if (survey == null) return null;
             var key = (lens, layer, survey);
             if (overlay != null && overlayKey == key) return overlay;
             overlay = new uint[survey.Length];
@@ -134,7 +153,7 @@ namespace ForesTycoon
                 if (forestLens && !s.IsForest && s.Issue == ManagementIssue.None) continue;
                 var colour = lens == Lens.Todo
                     ? (s.Issue == ManagementIssue.None ? new NVec4(.85f, .90f, .80f, .45f) : IssueColor(s.Issue) with { W = 0.55f + 0.12f * s.Severity })
-                    : Colour(world, id) with { W = 0.82f };
+                    : Colour(world, id) with { W = lens == Lens.Stand ? .28f : .82f };
                 overlay[id] = ImGui.ColorConvertFloat4ToU32(colour);
             }
             overlayKey = key;
@@ -168,6 +187,7 @@ namespace ForesTycoon
             var start = ImGui.GetCursorScreenPos();
             ImGui.InvisibleButton("##management-map", size);
             bool hovered = ImGui.IsItemHovered();
+            bool tracing = ImGui.IsItemActive() && ImGui.IsMouseDown(ImGuiMouseButton.Left);
             var draw = ImGui.GetWindowDrawList();
             for (int x = 0; x < columns; x++)
                 for (int y = 0; y < rows; y++)
@@ -183,11 +203,21 @@ namespace ForesTycoon
                 int column = Math.Clamp((int)(position.X / size.X * grid.Columns), 0, grid.Columns - 1);
                 int row = Math.Clamp((int)(position.Y / size.Y * grid.Rows), 0, grid.Rows - 1);
                 int id = grid.TileId(column, row);
-                if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) selected = id;
-                if (ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) request = new(ManagementRequestKind.Focus, id);
+                if (lens != Lens.Stand || !Selection.Drawing) {
+                    if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) selected = id;
+                    if (ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left)) request = new(ManagementRequestKind.Focus, id);
+                }
                 Tooltip(world, id, column, row);
             }
-            if ((uint)selected < (uint)grid.Count)
+            if (lens == Lens.Stand) {
+                int over = -1;
+                if (hovered) {
+                    var mouse = ImGui.GetMousePos() - start;
+                    over = grid.TileId(Math.Clamp((int)(mouse.X / scale), 0, grid.Columns - 1), Math.Clamp((int)(mouse.Y / scale), 0, grid.Rows - 1));
+                }
+                compartments.MapOverlay(world, start, scale, grid.Rows, over, tracing);
+            }
+            if ((uint)selected < (uint)grid.Count && !(lens == Lens.Stand && (Selection.Drawing || world.Logistics.CompartmentAt(selected) != null)))
             {
                 int column = selected / grid.Rows, row = selected % grid.Rows;
                 var p = start + new NVec2(column * size.X / grid.Columns, row * size.Y / grid.Rows);
@@ -226,6 +256,15 @@ namespace ForesTycoon
                 }
         }
 
+        // The bank zone the seepage rule reads: nearer the water and closer to its level is darker blue.
+        private static NVec4 BankColour(TerrainMap map, int id)
+        {
+            double distance = map.BankDistance(id);
+            if (distance == TerrainMap.NoBank) return Land;
+            float reach = (float)(1 - distance / (TerrainMap.BankReach + 1)), low = (float)Math.Clamp(1 - map.BankHeight(id) / 2, 0, 1);
+            return Ramp(WaterRamp, 0.4f + 0.6f * reach * low);
+        }
+
         private NVec4 Colour(GameWorld world, int id)
         {
             var s = survey[id];
@@ -236,7 +275,8 @@ namespace ForesTycoon
                     {
                         0 => Ramp(WaterRamp, s.WaterAvailability * 0.66f + s.Waterlogging * 0.34f),
                         1 => Ramp(WaterRamp, 0.5f * (1 - s.Drought)),
-                        _ => Ramp(WaterRamp, 0.5f + 0.5f * s.Waterlogging)
+                        2 => Ramp(WaterRamp, 0.5f + 0.5f * s.Waterlogging),
+                        _ => BankColour(world.Map, id)
                     };
                 case Lens.Soil:
                     var profile = world.Soils.Profile(id);
@@ -279,7 +319,8 @@ namespace ForesTycoon
                 {
                     0 => "Barna: száraz · homok: optimális · kék: telített",
                     1 => "Kék: nincs aszály · barna: erős aszálystressz",
-                    _ => "Homok: nincs pangóvíz · sötétkék: tartósan telített"
+                    2 => "Homok: nincs pangóvíz · sötétkék: tartósan telített",
+                    _ => "Sötétkék: a víz mellett, a vízszint közelében · homok: a sáv széle, 3 csempe vagy 2 m a víz fölött · szürke: kívül esik"
                 },
                 Lens.Soil when layer == 0 => null,
                 Lens.Soil => "Világos: alacsony · sötétzöld: magas",
@@ -336,12 +377,12 @@ namespace ForesTycoon
         {
             if ((uint)selected >= (uint)survey.Length)
             {
-                ImGui.TextDisabled("Válassz egy csempét a térképen.");
+                ImGui.TextDisabled("Kattints egy csempére a terepen.");
                 return;
             }
             var s = survey[selected];
             int column = selected / soils.Grid.Rows, row = selected % soils.Grid.Rows;
-            ImGui.SeparatorText($"Erdőrészlet {column}/{row}");
+            ImGui.SeparatorText($"Csempe {column}/{row}");
             if (s.IsForest)
             {
                 ImGui.TextColored(HudTheme.AmberAccent, $"{ForestSpeciesTraits.For(s.Species).Name} · {s.AgeYears:0} év");
@@ -383,6 +424,11 @@ namespace ForesTycoon
                 if (ImGui.Button($"Ültetés: {ForestSpeciesTraits.For(recommended[0].Species).Name}"))
                     request = new(ManagementRequestKind.Plant, selected, recommended[0].Species);
             }
+            if (s.Trees > 1)
+            {
+                ImGui.SameLine();
+                if (ImGui.Button("Gyérítés")) request = new(ManagementRequestKind.Thin, selected);
+            }
             if (s.IsForest && s.Issue is ManagementIssue.Harvestable or ManagementIssue.Dieback or ManagementIssue.Overstocked)
             {
                 ImGui.SameLine();
@@ -419,12 +465,13 @@ namespace ForesTycoon
 
         internal static NVec4 IssueColor(ManagementIssue issue) => issue switch
         {
-            ManagementIssue.Dieback => new(.64f, .18f, .18f, 1),
-            ManagementIssue.Waterlogging => new(.22f, .54f, .87f, 1),
-            ManagementIssue.Drought => new(.73f, .46f, .09f, 1),
-            ManagementIssue.Overstocked => new(.33f, .29f, .72f, 1),
-            ManagementIssue.Harvestable => new(.62f, .58f, .50f, 1),
-            ManagementIssue.Regenerate => new(.11f, .62f, .46f, 1),
+            // Earthy, diorama-matched hues: still distinct from each other and from forest green, never neon.
+            ManagementIssue.Dieback => new(.66f, .30f, .25f, 1),
+            ManagementIssue.Waterlogging => new(.32f, .52f, .70f, 1),
+            ManagementIssue.Drought => new(.78f, .58f, .26f, 1),
+            ManagementIssue.Overstocked => new(.48f, .42f, .60f, 1),
+            ManagementIssue.Harvestable => new(.64f, .60f, .50f, 1),
+            ManagementIssue.Regenerate => new(.30f, .58f, .48f, 1),
             _ => HudTheme.Muted
         };
 
@@ -444,7 +491,7 @@ namespace ForesTycoon
             ManagementIssue.Overstocked => "Túlsűrű", ManagementIssue.Harvestable => "Vágásérett", ManagementIssue.Regenerate => "Felújítandó", _ => ""
         };
 
-        private static string IssueText(ManagementIssue issue) => issue switch
+        internal static string IssueText(ManagementIssue issue) => issue switch
         {
             ManagementIssue.Dieback => "Sok elhalt vagy legyengült fa",
             ManagementIssue.Waterlogging => "Pangóvíz a gyökérzónában",
@@ -455,7 +502,7 @@ namespace ForesTycoon
             _ => ""
         };
 
-        private static string IssueAdvice(ManagementIssue issue) => issue switch
+        internal static string IssueAdvice(ManagementIssue issue) => issue switch
         {
             ManagementIssue.Dieback => "Egészségügyi termelés, majd a termőhelyhez illő fafaj ültetése.",
             ManagementIssue.Waterlogging => "Nedvességtűrő fafaj (nyír, kőris); később vízelvezető árok.",

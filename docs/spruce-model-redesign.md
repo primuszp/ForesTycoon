@@ -10,10 +10,10 @@ A rajzolás a gyökérponthoz illeszti, Z-felfelé forgatja és az egyed aktuál
 
 ```powershell
 dotnet test ForesTycoon.sln --no-restore
-dotnet run --project ForesTycoon/ForesTycoon.csproj --no-build -- --spruce-preview
-dotnet run --project ForesTycoon/ForesTycoon.csproj --no-build -- --tree-growth-smoke-test
-dotnet run --project ForesTycoon/ForesTycoon.csproj --no-build -- --forest-smoke-test
-dotnet run --project ForesTycoon/ForesTycoon.csproj --no-build -- --wildlife-smoke-test
+dotnet run --project ForesTycoon.Diagnostics --no-build -- --spruce-preview
+dotnet run --project ForesTycoon.Diagnostics --no-build -- --tree-growth-smoke-test
+dotnet run --project ForesTycoon.Diagnostics --no-build -- --forest-smoke-test
+dotnet run --project ForesTycoon.Diagnostics --no-build -- --wildlife-smoke-test
 ```
 
 A közeli kép és három eltérő nézet az `artifacts/spruce-redesign` mappában található. A tesztek SHA-256-tal ellenőrzik az eredeti állomány megtartását, valamint a teljes geometria és anyagfaktorok betöltését.

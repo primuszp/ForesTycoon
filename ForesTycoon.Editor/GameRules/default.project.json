@@ -1,16 +1,237 @@
 {
   "schema": "forest-rule-project",
-  "version": 7,
+  "version": 22,
   "name": "ForesTycoon szab\u00E1lyrendszer",
+  "presentation": {
+    "actorAnimations": {
+      "truck.wheels": {
+        "enabled": true,
+        "speed": 1
+      },
+      "harvester.wheels": {
+        "enabled": true,
+        "speed": 1
+      },
+      "forwarder.wheels": {
+        "enabled": true,
+        "speed": 1
+      },
+      "harvester.felling": {
+        "enabled": true,
+        "speed": 1
+      },
+      "harvester.unloading": {
+        "enabled": true,
+        "speed": 1
+      },
+      "forwarder.loading": {
+        "enabled": true,
+        "speed": 1
+      },
+      "forwarder.unloading": {
+        "enabled": true,
+        "speed": 1
+      }
+    },
+    "machineSounds": {
+      "truck.driving": {
+        "file": "",
+        "enabled": true,
+        "gain": 0.5,
+        "referenceDistance": 5,
+        "maxDistance": 150
+      },
+      "truck.loading": {
+        "file": "",
+        "enabled": true,
+        "gain": 0.5,
+        "referenceDistance": 5,
+        "maxDistance": 150
+      },
+      "truck.unloading": {
+        "file": "",
+        "enabled": true,
+        "gain": 0.5,
+        "referenceDistance": 5,
+        "maxDistance": 150
+      },
+      "harvester.driving": {
+        "file": "",
+        "enabled": true,
+        "gain": 0.5,
+        "referenceDistance": 5,
+        "maxDistance": 150
+      },
+      "harvester.felling": {
+        "file": "",
+        "enabled": true,
+        "gain": 0.5,
+        "referenceDistance": 5,
+        "maxDistance": 150
+      },
+      "harvester.unloading": {
+        "file": "",
+        "enabled": true,
+        "gain": 0.5,
+        "referenceDistance": 5,
+        "maxDistance": 150
+      },
+      "forwarder.driving": {
+        "file": "",
+        "enabled": true,
+        "gain": 0.5,
+        "referenceDistance": 5,
+        "maxDistance": 150
+      },
+      "forwarder.loading": {
+        "file": "",
+        "enabled": true,
+        "gain": 0.5,
+        "referenceDistance": 5,
+        "maxDistance": 150
+      },
+      "forwarder.unloading": {
+        "file": "",
+        "enabled": true,
+        "gain": 0.5,
+        "referenceDistance": 5,
+        "maxDistance": 150
+      }
+    },
+    "spatialVoiceLimit": 16,
+    "wildlifeModel": "Assets/Wildlife/elk.glb",
+    "motionRoot": "RigRoot_01",
+    "animations": {
+      "deer.idle": {
+        "clip": "Stand_Eating_01",
+        "speed": 1,
+        "enabled": true
+      },
+      "deer.walk": {
+        "clip": "WalkSlow",
+        "speed": 1,
+        "enabled": true
+      }
+    },
+    "sounds": {
+      "Wind": {
+        "file": "",
+        "enabled": true,
+        "gain": 1,
+        "minimumDelay": 8,
+        "delayRange": 18
+      },
+      "Rain": {
+        "file": "",
+        "enabled": true,
+        "gain": 1,
+        "minimumDelay": 8,
+        "delayRange": 18
+      },
+      "Spring": {
+        "file": "",
+        "enabled": true,
+        "gain": 1,
+        "minimumDelay": 8,
+        "delayRange": 18
+      },
+      "Summer": {
+        "file": "",
+        "enabled": true,
+        "gain": 1,
+        "minimumDelay": 8,
+        "delayRange": 18
+      },
+      "Autumn": {
+        "file": "",
+        "enabled": true,
+        "gain": 1,
+        "minimumDelay": 8,
+        "delayRange": 18
+      },
+      "Winter": {
+        "file": "",
+        "enabled": true,
+        "gain": 1,
+        "minimumDelay": 8,
+        "delayRange": 18
+      },
+      "Thunder": {
+        "file": "",
+        "enabled": true,
+        "gain": 1,
+        "minimumDelay": 8,
+        "delayRange": 18
+      },
+      "Deer": {
+        "file": "",
+        "enabled": true,
+        "gain": 1,
+        "minimumDelay": 20,
+        "delayRange": 45
+      }
+    }
+  },
   "tuning": {
+    "AudioFadeSeconds": 1.5,
+    "AudioWindReference": 15,
+    "AudioRainReference": 12,
+    "AudioWindGain": 0.45,
+    "AudioRainGain": 0.55,
+    "AudioSeasonGain": 0.3,
+    "AudioThunderGain": 0.65,
+    "AudioDeerGain": 0.35,
+    "PlantingCostPerHa": 1000,
+    "TendingCostPerHa": 150,
+    "WindGustFactor": 2,
+    "WindthrowCriticalGust": 30,
+    "WindthrowSpread": 3,
+    "WindthrowHazardPerHour": 0.2,
+    "WindthrowWetSoilPenalty": 0.25,
+    "WindAnchorageSpruce": 0.8,
+    "WindAnchoragePine": 1.05,
+    "WindAnchorageBroadleaf": 1.15,
+    "FireIgnitionPerYear": 0.8,
+    "FireSpreadMetresPerMinute": 1.5,
+    "FireWindCoefficient": 0.12,
+    "FireSlopeCoefficient": 5.3,
+    "FireExtinctionMoisture": 0.35,
+    "FireGrowthPerHour": 0.6,
+    "FireBurnHours": 1,
+    "FireRainQuench": 0.12,
+    "FireMortality": 0.9,
+    "ScorchFadeYears": 4,
+    "FireTruckPrice": 45000,
+    "FireTruckSpeed": 1.2,
+    "FireTruckWater": 8,
+    "FireTruckSuppression": 4,
+    "FireTruckWaterPerHour": 6,
+    "FireTruckReach": 3,
+    "MothGrowthRate": 2,
+    "MothEnemyResponse": 5,
+    "MothEnemyPersistence": 0.7,
+    "MothDispersal": 0.08,
+    "MothWeatherVariance": 0.3,
+    "DefoliationThreshold": 0.4,
+    "DefoliationHealthLoss": 0.35,
+    "DefoliationStress": 1,
+    "BeetleGrowthRate": 1.4,
+    "BeetleEnemyResponse": 3,
+    "BeetleBreedingBoost": 3,
+    "BeetleKillRate": 0.35,
+    "SnowbreakCriticalLoad": 40,
+    "SnowbreakSpread": 10,
+    "SnowbreakHazardPerHour": 0.2,
+    "SnowbreakTestLoad": 35,
+    "SeasonalForestry": 0,
     "VehicleTimeScale": 4,
     "AsphaltBuild": 650,
     "MacadamBuild": 200,
-    "RoadRepairShare": 0.8,
+    "RoadRepairShare": 0.005,
     "AsphaltWeather": 0.014999999664723873,
     "AsphaltRainWeather": 0.07999999821186066,
-    "MacadamWeather": 0.10000000149011612,
-    "MacadamRainWeather": 1.600000023841858,
+    "MacadamWeather": 0.02,
+    "MacadamRainWeather": 0.21,
     "TrailCost": 30,
     "SkidTrailOvergrowYears": 3,
     "EmptyMass": 16000,
@@ -94,12 +315,1147 @@
     "ProcessorRearAxles": 1,
     "ProcessorAxleSpacing": 1.4,
     "ProcessorSteeringModel": 0,
-    "ProcessorWheelbase": 3.2326
+    "ProcessorWheelbase": 3.2326,
+    "TruckModelWheelbase": 4,
+    "TruckModelTrack": 2,
+    "TruckModelWheelRadius": 0.5,
+    "TruckModelHitch": -1.5,
+    "TruckModelTrailerLength": 6,
+    "ForwarderModelFrontLength": 2.2,
+    "ForwarderModelRearLength": 4.8,
+    "ForwarderModelTrack": 2.5,
+    "ForwarderModelWheelRadius": 0.7,
+    "ProcessorModelFrontLength": 2.8,
+    "ProcessorModelRearLength": 3.2,
+    "ProcessorModelTrack": 2.5,
+    "ProcessorModelWheelRadius": 0.7
   },
   "behaviors": {
     "schema": "forest-behaviors",
     "version": 3,
     "graphs": [
+      {
+        "id": "default.gameplay.forest.fenceUnitCost",
+        "name": "Vadkerítés építési egységára",
+        "hook": "forest.fenceUnitCost",
+        "kind": "gameplay",
+        "output": "n0",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "2",
+            "operation": "Constant",
+            "value": 2,
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.fenceWear",
+        "name": "Vadkerítés éves állapotvesztése",
+        "hook": "forest.fenceWear",
+        "kind": "gameplay",
+        "output": "n0",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "0.2",
+            "operation": "Constant",
+            "value": 0.2,
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.fenceRepairCost",
+        "name": "Vadkerítés javítási egységára",
+        "hook": "forest.fenceRepairCost",
+        "kind": "gameplay",
+        "output": "n0",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "1.0",
+            "operation": "Constant",
+            "value": 1.0,
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.fenceProtection",
+        "name": "Vadkerítés visszatartó hatása",
+        "hook": "forest.fenceProtection",
+        "kind": "gameplay",
+        "output": "n0",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "1",
+            "operation": "Constant",
+            "value": 1,
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.plantSeason",
+        "name": "Telep\u00edt\u00e9si h\u00f3napok",
+        "hook": "forest.plantSeason",
+        "kind": "gameplay",
+        "output": "n11",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "calendar.month",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 385,
+            "y": 40
+          },
+          {
+            "id": "n1",
+            "name": "2",
+            "operation": "Constant",
+            "value": 2,
+            "x": 385,
+            "y": 140
+          },
+          {
+            "id": "n2",
+            "name": "Greater",
+            "operation": "Greater",
+            "a": "n0",
+            "b": "n1",
+            "x": 540,
+            "y": 40
+          },
+          {
+            "id": "n3",
+            "name": "6",
+            "operation": "Constant",
+            "value": 6,
+            "x": 385,
+            "y": 240
+          },
+          {
+            "id": "n4",
+            "name": "Less",
+            "operation": "Less",
+            "a": "n0",
+            "b": "n3",
+            "x": 540,
+            "y": 140
+          },
+          {
+            "id": "n5",
+            "name": "Multiply",
+            "operation": "Multiply",
+            "a": "n2",
+            "b": "n4",
+            "x": 695,
+            "y": 40
+          },
+          {
+            "id": "n6",
+            "name": "8",
+            "operation": "Constant",
+            "value": 8,
+            "x": 385,
+            "y": 340
+          },
+          {
+            "id": "n7",
+            "name": "Greater",
+            "operation": "Greater",
+            "a": "n0",
+            "b": "n6",
+            "x": 540,
+            "y": 240
+          },
+          {
+            "id": "n8",
+            "name": "12",
+            "operation": "Constant",
+            "value": 12,
+            "x": 385,
+            "y": 440
+          },
+          {
+            "id": "n9",
+            "name": "Less",
+            "operation": "Less",
+            "a": "n0",
+            "b": "n8",
+            "x": 540,
+            "y": 340
+          },
+          {
+            "id": "n10",
+            "name": "Multiply",
+            "operation": "Multiply",
+            "a": "n7",
+            "b": "n9",
+            "x": 695,
+            "y": 140
+          },
+          {
+            "id": "n11",
+            "name": "Maximum",
+            "operation": "Maximum",
+            "a": "n5",
+            "b": "n10",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.fellSeason",
+        "name": "D\u00f6nt\u00e9si h\u00f3napok",
+        "hook": "forest.fellSeason",
+        "kind": "gameplay",
+        "output": "n5",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "calendar.month",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 540,
+            "y": 40
+          },
+          {
+            "id": "n1",
+            "name": "4",
+            "operation": "Constant",
+            "value": 4,
+            "x": 540,
+            "y": 140
+          },
+          {
+            "id": "n2",
+            "name": "Less",
+            "operation": "Less",
+            "a": "n0",
+            "b": "n1",
+            "x": 695,
+            "y": 40
+          },
+          {
+            "id": "n3",
+            "name": "11",
+            "operation": "Constant",
+            "value": 11,
+            "x": 540,
+            "y": 240
+          },
+          {
+            "id": "n4",
+            "name": "Greater",
+            "operation": "Greater",
+            "a": "n0",
+            "b": "n3",
+            "x": 695,
+            "y": 140
+          },
+          {
+            "id": "n5",
+            "name": "Maximum",
+            "operation": "Maximum",
+            "a": "n2",
+            "b": "n4",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.careSeason",
+        "name": "\u00c1pol\u00e1si h\u00f3napok",
+        "hook": "forest.careSeason",
+        "kind": "gameplay",
+        "output": "n5",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "calendar.month",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 540,
+            "y": 40
+          },
+          {
+            "id": "n1",
+            "name": "4",
+            "operation": "Constant",
+            "value": 4,
+            "x": 540,
+            "y": 140
+          },
+          {
+            "id": "n2",
+            "name": "Greater",
+            "operation": "Greater",
+            "a": "n0",
+            "b": "n1",
+            "x": 695,
+            "y": 40
+          },
+          {
+            "id": "n3",
+            "name": "9",
+            "operation": "Constant",
+            "value": 9,
+            "x": 540,
+            "y": 240
+          },
+          {
+            "id": "n4",
+            "name": "Less",
+            "operation": "Less",
+            "a": "n0",
+            "b": "n3",
+            "x": 695,
+            "y": 140
+          },
+          {
+            "id": "n5",
+            "name": "Multiply",
+            "operation": "Multiply",
+            "a": "n2",
+            "b": "n4",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.careAllow",
+        "name": "\u00c1polhat\u00f3 telep\u00edt\u00e9s",
+        "hook": "forest.careAllow",
+        "kind": "gameplay",
+        "output": "n6",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "plantation.age",
+            "operation": "Input",
+            "key": "plantation.age",
+            "x": 540,
+            "y": 40
+          },
+          {
+            "id": "n1",
+            "name": "5",
+            "operation": "Constant",
+            "value": 5,
+            "x": 540,
+            "y": 140
+          },
+          {
+            "id": "n2",
+            "name": "Less",
+            "operation": "Less",
+            "a": "n0",
+            "b": "n1",
+            "x": 695,
+            "y": 40
+          },
+          {
+            "id": "n3",
+            "name": "plantation.caredThisYear",
+            "operation": "Input",
+            "key": "plantation.caredThisYear",
+            "x": 540,
+            "y": 240
+          },
+          {
+            "id": "n4",
+            "name": "1",
+            "operation": "Constant",
+            "value": 1,
+            "x": 540,
+            "y": 340
+          },
+          {
+            "id": "n5",
+            "name": "Less",
+            "operation": "Less",
+            "a": "n3",
+            "b": "n4",
+            "x": 695,
+            "y": 140
+          },
+          {
+            "id": "n6",
+            "name": "Multiply",
+            "operation": "Multiply",
+            "a": "n2",
+            "b": "n5",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.careHealth",
+        "name": "Eg\u00e9szs\u00e9g \u00e1pol\u00e1s ut\u00e1n",
+        "hook": "forest.careHealth",
+        "kind": "gameplay",
+        "output": "n4",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "1",
+            "operation": "Constant",
+            "value": 1,
+            "x": 695,
+            "y": 40
+          },
+          {
+            "id": "n1",
+            "name": "tree.health",
+            "operation": "Input",
+            "key": "tree.health",
+            "x": 540,
+            "y": 40
+          },
+          {
+            "id": "n2",
+            "name": "0.08",
+            "operation": "Constant",
+            "value": 0.08,
+            "x": 540,
+            "y": 140
+          },
+          {
+            "id": "n3",
+            "name": "Add",
+            "operation": "Add",
+            "a": "n1",
+            "b": "n2",
+            "x": 695,
+            "y": 140
+          },
+          {
+            "id": "n4",
+            "name": "Minimum",
+            "operation": "Minimum",
+            "a": "n0",
+            "b": "n3",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.careStress",
+        "name": "Stressz \u00e1pol\u00e1s ut\u00e1n",
+        "hook": "forest.careStress",
+        "kind": "gameplay",
+        "output": "n4",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "0",
+            "operation": "Constant",
+            "value": 0,
+            "x": 695,
+            "y": 40
+          },
+          {
+            "id": "n1",
+            "name": "tree.stress",
+            "operation": "Input",
+            "key": "tree.stress",
+            "x": 540,
+            "y": 40
+          },
+          {
+            "id": "n2",
+            "name": "0.5",
+            "operation": "Constant",
+            "value": 0.5,
+            "x": 540,
+            "y": 140
+          },
+          {
+            "id": "n3",
+            "name": "Subtract",
+            "operation": "Subtract",
+            "a": "n1",
+            "b": "n2",
+            "x": 695,
+            "y": 140
+          },
+          {
+            "id": "n4",
+            "name": "Maximum",
+            "operation": "Maximum",
+            "a": "n0",
+            "b": "n3",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.batchInput",
+        "name": "R\u00f6nk egy adaghoz",
+        "hook": "industry.batchInput",
+        "kind": "gameplay",
+        "output": "n6",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "industry.power",
+            "operation": "Input",
+            "key": "industry.power",
+            "x": 695,
+            "y": 40
+          },
+          {
+            "id": "n1",
+            "name": "0",
+            "operation": "Constant",
+            "value": 0,
+            "x": 695,
+            "y": 140
+          },
+          {
+            "id": "n2",
+            "name": "industry.paper",
+            "operation": "Input",
+            "key": "industry.paper",
+            "x": 540,
+            "y": 40
+          },
+          {
+            "id": "n3",
+            "name": "8",
+            "operation": "Constant",
+            "value": 8,
+            "x": 540,
+            "y": 140
+          },
+          {
+            "id": "n4",
+            "name": "1",
+            "operation": "Constant",
+            "value": 1,
+            "x": 540,
+            "y": 240
+          },
+          {
+            "id": "n5",
+            "name": "Select",
+            "operation": "Select",
+            "a": "n2",
+            "b": "n3",
+            "c": "n4",
+            "x": 695,
+            "y": 240
+          },
+          {
+            "id": "n6",
+            "name": "Select",
+            "operation": "Select",
+            "a": "n0",
+            "b": "n1",
+            "c": "n5",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.labour",
+        "name": "Munkaer\u0151 egy adaghoz",
+        "hook": "industry.labour",
+        "kind": "gameplay",
+        "output": "n6",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "industry.power",
+            "operation": "Input",
+            "key": "industry.power",
+            "x": 695,
+            "y": 40
+          },
+          {
+            "id": "n1",
+            "name": "0",
+            "operation": "Constant",
+            "value": 0,
+            "x": 695,
+            "y": 140
+          },
+          {
+            "id": "n2",
+            "name": "industry.paper",
+            "operation": "Input",
+            "key": "industry.paper",
+            "x": 540,
+            "y": 40
+          },
+          {
+            "id": "n3",
+            "name": "4",
+            "operation": "Constant",
+            "value": 4,
+            "x": 540,
+            "y": 140
+          },
+          {
+            "id": "n4",
+            "name": "1",
+            "operation": "Constant",
+            "value": 1,
+            "x": 540,
+            "y": 240
+          },
+          {
+            "id": "n5",
+            "name": "Select",
+            "operation": "Select",
+            "a": "n2",
+            "b": "n3",
+            "c": "n4",
+            "x": 695,
+            "y": 240
+          },
+          {
+            "id": "n6",
+            "name": "Select",
+            "operation": "Select",
+            "a": "n0",
+            "b": "n1",
+            "c": "n5",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.kaolin",
+        "name": "Kaolin a jav\u00edtott adaghoz",
+        "hook": "industry.kaolin",
+        "kind": "gameplay",
+        "output": "n3",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "industry.paper",
+            "operation": "Input",
+            "key": "industry.paper",
+            "x": 695,
+            "y": 40
+          },
+          {
+            "id": "n1",
+            "name": "4",
+            "operation": "Constant",
+            "value": 4,
+            "x": 695,
+            "y": 140
+          },
+          {
+            "id": "n2",
+            "name": "0",
+            "operation": "Constant",
+            "value": 0,
+            "x": 695,
+            "y": 240
+          },
+          {
+            "id": "n3",
+            "name": "Select",
+            "operation": "Select",
+            "a": "n0",
+            "b": "n1",
+            "c": "n2",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.chemicals",
+        "name": "Vegyszer a jav\u00edtott adaghoz",
+        "hook": "industry.chemicals",
+        "kind": "gameplay",
+        "output": "n3",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "industry.paper",
+            "operation": "Input",
+            "key": "industry.paper",
+            "x": 695,
+            "y": 40
+          },
+          {
+            "id": "n1",
+            "name": "4",
+            "operation": "Constant",
+            "value": 4,
+            "x": 695,
+            "y": 140
+          },
+          {
+            "id": "n2",
+            "name": "0",
+            "operation": "Constant",
+            "value": 0,
+            "x": 695,
+            "y": 240
+          },
+          {
+            "id": "n3",
+            "name": "Select",
+            "operation": "Select",
+            "a": "n0",
+            "b": "n1",
+            "c": "n2",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.yield",
+        "name": "Elk\u00e9sz\u00fclt term\u00e9k egy adagb\u00f3l",
+        "hook": "industry.yield",
+        "kind": "gameplay",
+        "output": "n9",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "industry.paper",
+            "operation": "Input",
+            "key": "industry.paper",
+            "x": 695,
+            "y": 40
+          },
+          {
+            "id": "n1",
+            "name": "2",
+            "operation": "Constant",
+            "value": 2,
+            "x": 540,
+            "y": 40
+          },
+          {
+            "id": "n2",
+            "name": "1",
+            "operation": "Constant",
+            "value": 1,
+            "x": 230,
+            "y": 40
+          },
+          {
+            "id": "n3",
+            "name": "batch.kaolin",
+            "operation": "Input",
+            "key": "batch.kaolin",
+            "x": 230,
+            "y": 140
+          },
+          {
+            "id": "n4",
+            "name": "Add",
+            "operation": "Add",
+            "a": "n2",
+            "b": "n3",
+            "x": 385,
+            "y": 40
+          },
+          {
+            "id": "n5",
+            "name": "batch.chemicals",
+            "operation": "Input",
+            "key": "batch.chemicals",
+            "x": 230,
+            "y": 240
+          },
+          {
+            "id": "n6",
+            "name": "Add",
+            "operation": "Add",
+            "a": "n2",
+            "b": "n5",
+            "x": 385,
+            "y": 140
+          },
+          {
+            "id": "n7",
+            "name": "Multiply",
+            "operation": "Multiply",
+            "a": "n4",
+            "b": "n6",
+            "x": 540,
+            "y": 140
+          },
+          {
+            "id": "n8",
+            "name": "Multiply",
+            "operation": "Multiply",
+            "a": "n1",
+            "b": "n7",
+            "x": 695,
+            "y": 140
+          },
+          {
+            "id": "n9",
+            "name": "Select",
+            "operation": "Select",
+            "a": "n0",
+            "b": "n8",
+            "c": "n2",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.loadSize",
+        "name": "Szerz\u0151d\u00e9ses sz\u00e1ll\u00edtm\u00e1ny m\u00e9rete",
+        "hook": "industry.loadSize",
+        "kind": "gameplay",
+        "output": "n0",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "8",
+            "operation": "Constant",
+            "value": 8,
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.storageLimit",
+        "name": "\u00dczemi seg\u00e9danyag t\u00e1rol\u00e1si hat\u00e1ra",
+        "hook": "industry.storageLimit",
+        "kind": "gameplay",
+        "output": "n0",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "4096",
+            "operation": "Constant",
+            "value": 4096,
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.freightCost",
+        "name": "Szerz\u0151d\u00e9ses k\u00f6z\u00fati fuvard\u00edj",
+        "hook": "industry.freightCost",
+        "kind": "gameplay",
+        "output": "n2",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "route.cost",
+            "operation": "Input",
+            "key": "route.cost",
+            "x": 695,
+            "y": 40
+          },
+          {
+            "id": "n1",
+            "name": "0.1",
+            "operation": "Constant",
+            "value": 0.1,
+            "x": 695,
+            "y": 140
+          },
+          {
+            "id": "n2",
+            "name": "Multiply",
+            "operation": "Multiply",
+            "a": "n0",
+            "b": "n1",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.purchaseCost",
+        "name": "Beszerz\u00e9si \u00e1r",
+        "hook": "industry.purchaseCost",
+        "kind": "gameplay",
+        "output": "n0",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "cargo.units",
+            "operation": "Input",
+            "key": "cargo.units",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.payout",
+        "name": "Term\u00e9k\u00e9rt\u00e9kes\u00edt\u00e9s \u00e9s er\u0151m\u0171vi szolg\u00e1ltat\u00e1s d\u00edja",
+        "hook": "industry.payout",
+        "kind": "gameplay",
+        "output": "n8",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "cargo.units",
+            "operation": "Input",
+            "key": "cargo.units",
+            "x": 695,
+            "y": 40
+          },
+          {
+            "id": "n1",
+            "name": "industry.power",
+            "operation": "Input",
+            "key": "industry.power",
+            "x": 540,
+            "y": 40
+          },
+          {
+            "id": "n2",
+            "name": "2",
+            "operation": "Constant",
+            "value": 2,
+            "x": 540,
+            "y": 140
+          },
+          {
+            "id": "n3",
+            "name": "industry.paper",
+            "operation": "Input",
+            "key": "industry.paper",
+            "x": 385,
+            "y": 40
+          },
+          {
+            "id": "n4",
+            "name": "8",
+            "operation": "Constant",
+            "value": 8,
+            "x": 385,
+            "y": 140
+          },
+          {
+            "id": "n5",
+            "name": "4",
+            "operation": "Constant",
+            "value": 4,
+            "x": 385,
+            "y": 240
+          },
+          {
+            "id": "n6",
+            "name": "Select",
+            "operation": "Select",
+            "a": "n3",
+            "b": "n4",
+            "c": "n5",
+            "x": 540,
+            "y": 240
+          },
+          {
+            "id": "n7",
+            "name": "Select",
+            "operation": "Select",
+            "a": "n1",
+            "b": "n2",
+            "c": "n6",
+            "x": 695,
+            "y": 140
+          },
+          {
+            "id": "n8",
+            "name": "Multiply",
+            "operation": "Multiply",
+            "a": "n0",
+            "b": "n7",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.campShift",
+        "name": "V\u00e1g\u00e1sfordul\u00f3 munkanapja",
+        "hook": "forest.campShift",
+        "kind": "gameplay",
+        "output": "n2",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "day.even",
+            "operation": "Input",
+            "key": "day.even",
+            "x": 695,
+            "y": 40
+          },
+          {
+            "id": "n1",
+            "name": "camp.fed",
+            "operation": "Input",
+            "key": "camp.fed",
+            "x": 695,
+            "y": 140
+          },
+          {
+            "id": "n2",
+            "name": "Maximum",
+            "operation": "Maximum",
+            "a": "n0",
+            "b": "n1",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.campRation",
+        "name": "\u00c9lelmiszer egy munkanapra",
+        "hook": "forest.campRation",
+        "kind": "gameplay",
+        "output": "n0",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "3",
+            "operation": "Constant",
+            "value": 3,
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.contractSurface",
+        "name": "Szerz\u0151d\u00e9ses fuvar j\u00e1rhat\u00f3 felsz\u00edne",
+        "hook": "industry.contractSurface",
+        "kind": "gameplay",
+        "output": "n2",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "surface.road",
+            "operation": "Input",
+            "key": "surface.road",
+            "x": 695,
+            "y": 40
+          },
+          {
+            "id": "n1",
+            "name": "destination.camp",
+            "operation": "Input",
+            "key": "destination.camp",
+            "x": 695,
+            "y": 140
+          },
+          {
+            "id": "n2",
+            "name": "Maximum",
+            "operation": "Maximum",
+            "a": "n0",
+            "b": "n1",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.coalInput",
+        "name": "Sz\u00e9n egy adaghoz",
+        "hook": "industry.coalInput",
+        "kind": "gameplay",
+        "output": "n3",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "industry.power",
+            "operation": "Input",
+            "key": "industry.power",
+            "x": 695,
+            "y": 40
+          },
+          {
+            "id": "n1",
+            "name": "1",
+            "operation": "Constant",
+            "value": 1,
+            "x": 695,
+            "y": 140
+          },
+          {
+            "id": "n2",
+            "name": "0",
+            "operation": "Constant",
+            "value": 0,
+            "x": 695,
+            "y": 240
+          },
+          {
+            "id": "n3",
+            "name": "Select",
+            "operation": "Select",
+            "a": "n0",
+            "b": "n1",
+            "c": "n2",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.exportable",
+        "name": "K\u00e9szterm\u00e9k feladhat\u00f3",
+        "hook": "industry.exportable",
+        "kind": "gameplay",
+        "output": "n2",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "industry.power",
+            "operation": "Input",
+            "key": "industry.power",
+            "x": 695,
+            "y": 40
+          },
+          {
+            "id": "n1",
+            "name": "1",
+            "operation": "Constant",
+            "value": 1,
+            "x": 695,
+            "y": 140
+          },
+          {
+            "id": "n2",
+            "name": "Less",
+            "operation": "Less",
+            "a": "n0",
+            "b": "n1",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
       {
         "id": "default.gameplay.wildlife.timeScale",
         "name": "\u00c1llatok szimul\u00e1ci\u00f3s id\u0151szorz\u00f3ja",
@@ -119,6 +1475,1070 @@
             "c": "",
             "x": 30,
             "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.fire.fuelMoisture",
+        "name": "Holt avar nedvess\u00e9ge",
+        "hook": "fire.fuelMoisture",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "result",
+        "nodes": [
+          {
+            "id": "h",
+            "name": "Leveg\u0151 p\u00e1ratartalma",
+            "operation": "Input",
+            "value": 0,
+            "key": "air.humidity",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          },
+          {
+            "id": "s",
+            "name": "Talajnedvess\u00e9g",
+            "operation": "Input",
+            "value": 0,
+            "key": "soil.supply",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 150
+          },
+          {
+            "id": "r",
+            "name": "Es\u0151",
+            "operation": "Input",
+            "value": 0,
+            "key": "weather.rain",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 270
+          },
+          {
+            "id": "base",
+            "name": "Sz\u00e1raz avar",
+            "operation": "Constant",
+            "value": 0.03,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 390
+          },
+          {
+            "id": "kh",
+            "name": "P\u00e1ratartalom hat\u00e1sa",
+            "operation": "Constant",
+            "value": 0.25,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 280,
+            "y": 30
+          },
+          {
+            "id": "ks",
+            "name": "Talaj hat\u00e1sa",
+            "operation": "Constant",
+            "value": 0.08,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 280,
+            "y": 150
+          },
+          {
+            "id": "kr",
+            "name": "Es\u0151 \u00e1ztat\u00f3 hat\u00e1sa",
+            "operation": "Constant",
+            "value": 0.1,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 280,
+            "y": 270
+          },
+          {
+            "id": "cap",
+            "name": "\u00c1z\u00e1s fels\u0151 hat\u00e1ra",
+            "operation": "Constant",
+            "value": 0.5,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 280,
+            "y": 390
+          },
+          {
+            "id": "hh",
+            "name": "P\u00e1r\u00e1b\u00f3l",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "kh",
+            "b": "h",
+            "c": "",
+            "x": 530,
+            "y": 30
+          },
+          {
+            "id": "ss",
+            "name": "Talajb\u00f3l",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "ks",
+            "b": "s",
+            "c": "",
+            "x": 530,
+            "y": 150
+          },
+          {
+            "id": "rr",
+            "name": "Es\u0151b\u0151l",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "kr",
+            "b": "r",
+            "c": "",
+            "x": 530,
+            "y": 270
+          },
+          {
+            "id": "rc",
+            "name": "Es\u0151b\u0151l (korl\u00e1tozva)",
+            "operation": "Minimum",
+            "value": 0,
+            "key": "",
+            "a": "cap",
+            "b": "rr",
+            "c": "",
+            "x": 530,
+            "y": 390
+          },
+          {
+            "id": "a1",
+            "name": "Alap + p\u00e1ra",
+            "operation": "Add",
+            "value": 0,
+            "key": "",
+            "a": "base",
+            "b": "hh",
+            "c": "",
+            "x": 780,
+            "y": 30
+          },
+          {
+            "id": "a2",
+            "name": "+ talaj",
+            "operation": "Add",
+            "value": 0,
+            "key": "",
+            "a": "a1",
+            "b": "ss",
+            "c": "",
+            "x": 780,
+            "y": 150
+          },
+          {
+            "id": "result",
+            "name": "Avarnedvess\u00e9g",
+            "operation": "Add",
+            "value": 0,
+            "key": "",
+            "a": "a2",
+            "b": "rc",
+            "c": "",
+            "x": 780,
+            "y": 270
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.fire.dryness",
+        "name": "\u00c9ghet\u0151s\u00e9g (sz\u00e1razs\u00e1g)",
+        "hook": "fire.dryness",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "result",
+        "nodes": [
+          {
+            "id": "m",
+            "name": "Avarnedvess\u00e9g",
+            "operation": "Input",
+            "value": 0,
+            "key": "fuel.moisture",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          },
+          {
+            "id": "e",
+            "name": "Kiolt\u00e1si nedvess\u00e9g",
+            "operation": "Input",
+            "value": 0,
+            "key": "tune.extinctionMoisture",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 150
+          },
+          {
+            "id": "one",
+            "name": "Egy",
+            "operation": "Constant",
+            "value": 1,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 270
+          },
+          {
+            "id": "zero",
+            "name": "Nulla",
+            "operation": "Constant",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 390
+          },
+          {
+            "id": "q",
+            "name": "Nedvess\u00e9g ar\u00e1nya",
+            "operation": "Divide",
+            "value": 0,
+            "key": "",
+            "a": "m",
+            "b": "e",
+            "c": "",
+            "x": 280,
+            "y": 30
+          },
+          {
+            "id": "d",
+            "name": "1 \u2212 ar\u00e1ny",
+            "operation": "Subtract",
+            "value": 0,
+            "key": "",
+            "a": "one",
+            "b": "q",
+            "c": "",
+            "x": 280,
+            "y": 150
+          },
+          {
+            "id": "result",
+            "name": "Sz\u00e1razs\u00e1g",
+            "operation": "Maximum",
+            "value": 0,
+            "key": "",
+            "a": "zero",
+            "b": "d",
+            "c": "",
+            "x": 280,
+            "y": 270
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.fire.ignition",
+        "name": "Gyullad\u00e1sok gyakoris\u00e1ga",
+        "hook": "fire.ignition",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "result",
+        "nodes": [
+          {
+            "id": "d",
+            "name": "Erd\u0151 \u00e1tlagos sz\u00e1razs\u00e1ga",
+            "operation": "Input",
+            "value": 0,
+            "key": "forest.dryness",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          },
+          {
+            "id": "k",
+            "name": "Gyullad\u00e1s teljesen sz\u00e1raz erd\u0151ben",
+            "operation": "Input",
+            "value": 0,
+            "key": "tune.ignitionPerYear",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 150
+          },
+          {
+            "id": "result",
+            "name": "Gyullad\u00e1s \u00e9vente",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "d",
+            "b": "k",
+            "c": "",
+            "x": 30,
+            "y": 270
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.fire.intensityChange",
+        "name": "A t\u0171z intenzit\u00e1s\u00e1nak v\u00e1ltoz\u00e1sa",
+        "hook": "fire.intensityChange",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "result",
+        "nodes": [
+          {
+            "id": "i",
+            "name": "Intenzit\u00e1s",
+            "operation": "Input",
+            "value": 0,
+            "key": "fire.intensity",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          },
+          {
+            "id": "d",
+            "name": "Sz\u00e1razs\u00e1g",
+            "operation": "Input",
+            "value": 0,
+            "key": "fuel.dryness",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 150
+          },
+          {
+            "id": "r",
+            "name": "Es\u0151",
+            "operation": "Input",
+            "value": 0,
+            "key": "weather.rain",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 270
+          },
+          {
+            "id": "s",
+            "name": "T\u0171zolt\u00f3aut\u00f3k olt\u00e1sa",
+            "operation": "Input",
+            "value": 0,
+            "key": "truck.suppression",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 390
+          },
+          {
+            "id": "g",
+            "name": "Feler\u0151s\u00f6d\u00e9s",
+            "operation": "Input",
+            "value": 0,
+            "key": "tune.growthPerHour",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 280,
+            "y": 30
+          },
+          {
+            "id": "q",
+            "name": "Es\u0151 olt\u00f3hat\u00e1sa",
+            "operation": "Input",
+            "value": 0,
+            "key": "tune.rainQuench",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 280,
+            "y": 150
+          },
+          {
+            "id": "one",
+            "name": "Egy",
+            "operation": "Constant",
+            "value": 1,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 280,
+            "y": 270
+          },
+          {
+            "id": "room",
+            "name": "M\u00e9g fel nem er\u0151s\u00f6d\u00f6tt r\u00e9sz",
+            "operation": "Subtract",
+            "value": 0,
+            "key": "",
+            "a": "one",
+            "b": "i",
+            "c": "",
+            "x": 280,
+            "y": 390
+          },
+          {
+            "id": "gd",
+            "name": "Feler\u0151s\u00f6d\u00e9s \u00d7 sz\u00e1razs\u00e1g",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "g",
+            "b": "d",
+            "c": "",
+            "x": 530,
+            "y": 30
+          },
+          {
+            "id": "grow",
+            "name": "N\u00f6veked\u00e9s",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "gd",
+            "b": "room",
+            "c": "",
+            "x": 530,
+            "y": 150
+          },
+          {
+            "id": "rain",
+            "name": "Es\u0151 olt\u00e1sa",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "q",
+            "b": "r",
+            "c": "",
+            "x": 530,
+            "y": 270
+          },
+          {
+            "id": "net",
+            "name": "N\u00f6veked\u00e9s \u2212 es\u0151",
+            "operation": "Subtract",
+            "value": 0,
+            "key": "",
+            "a": "grow",
+            "b": "rain",
+            "c": "",
+            "x": 530,
+            "y": 390
+          },
+          {
+            "id": "result",
+            "name": "V\u00e1ltoz\u00e1s \u00f3r\u00e1nk\u00e9nt",
+            "operation": "Subtract",
+            "value": 0,
+            "key": "",
+            "a": "net",
+            "b": "s",
+            "c": "",
+            "x": 780,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.fire.burnRate",
+        "name": "F\u0171t\u0151anyag el\u00e9g\u00e9se",
+        "hook": "fire.burnRate",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "result",
+        "nodes": [
+          {
+            "id": "i",
+            "name": "Intenzit\u00e1s",
+            "operation": "Input",
+            "value": 0,
+            "key": "fire.intensity",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          },
+          {
+            "id": "h",
+            "name": "Le\u00e9g\u00e9si id\u0151",
+            "operation": "Input",
+            "value": 0,
+            "key": "tune.burnHours",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 150
+          },
+          {
+            "id": "zero",
+            "name": "Nulla",
+            "operation": "Constant",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 270
+          },
+          {
+            "id": "pos",
+            "name": "Pozit\u00edv intenzit\u00e1s",
+            "operation": "Maximum",
+            "value": 0,
+            "key": "",
+            "a": "zero",
+            "b": "i",
+            "c": "",
+            "x": 30,
+            "y": 390
+          },
+          {
+            "id": "result",
+            "name": "El\u00e9g\u00e9s \u00f3r\u00e1nk\u00e9nt",
+            "operation": "Divide",
+            "value": 0,
+            "key": "",
+            "a": "pos",
+            "b": "h",
+            "c": "",
+            "x": 280,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.fire.extinguish",
+        "name": "Kialv\u00e1s: 0 \u00e9g, 1 kialszik, 2 le\u00e9g",
+        "hook": "fire.extinguish",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "result",
+        "nodes": [
+          {
+            "id": "i",
+            "name": "Intenzit\u00e1s",
+            "operation": "Input",
+            "value": 0,
+            "key": "fire.intensity",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          },
+          {
+            "id": "b",
+            "name": "El\u00e9gett h\u00e1nyad",
+            "operation": "Input",
+            "value": 0,
+            "key": "fire.burned",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 150
+          },
+          {
+            "id": "zero",
+            "name": "\u00c9g",
+            "operation": "Constant",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 270
+          },
+          {
+            "id": "out",
+            "name": "Kialszik",
+            "operation": "Constant",
+            "value": 1,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 390
+          },
+          {
+            "id": "burnt",
+            "name": "Le\u00e9g",
+            "operation": "Constant",
+            "value": 2,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 280,
+            "y": 30
+          },
+          {
+            "id": "all",
+            "name": "Teljes f\u0171t\u0151anyag",
+            "operation": "Constant",
+            "value": 1,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 280,
+            "y": 150
+          },
+          {
+            "id": "half",
+            "name": "F\u00e9l f\u0171t\u0151anyag",
+            "operation": "Constant",
+            "value": 0.5,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 280,
+            "y": 270
+          },
+          {
+            "id": "alive",
+            "name": "Van m\u00e9g intenzit\u00e1s",
+            "operation": "Greater",
+            "value": 0,
+            "key": "",
+            "a": "i",
+            "b": "zero",
+            "c": "",
+            "x": 280,
+            "y": 390
+          },
+          {
+            "id": "little",
+            "name": "Kev\u00e9s \u00e9gett el",
+            "operation": "Less",
+            "value": 0,
+            "key": "",
+            "a": "b",
+            "b": "half",
+            "c": "",
+            "x": 530,
+            "y": 30
+          },
+          {
+            "id": "dead",
+            "name": "Kialv\u00e1s m\u00f3dja",
+            "operation": "Select",
+            "value": 0,
+            "key": "",
+            "a": "little",
+            "b": "out",
+            "c": "burnt",
+            "x": 530,
+            "y": 150
+          },
+          {
+            "id": "state",
+            "name": "Ha nem fogyott el",
+            "operation": "Select",
+            "value": 0,
+            "key": "",
+            "a": "alive",
+            "b": "zero",
+            "c": "dead",
+            "x": 530,
+            "y": 270
+          },
+          {
+            "id": "left",
+            "name": "Van m\u00e9g f\u0171t\u0151anyag",
+            "operation": "Less",
+            "value": 0,
+            "key": "",
+            "a": "b",
+            "b": "all",
+            "c": "",
+            "x": 530,
+            "y": 390
+          },
+          {
+            "id": "result",
+            "name": "\u00c1llapot",
+            "operation": "Select",
+            "value": 0,
+            "key": "",
+            "a": "left",
+            "b": "state",
+            "c": "burnt",
+            "x": 780,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.fire.spreadRate",
+        "name": "\u00c1tterjed\u00e9s a szomsz\u00e9d csemp\u00e9re",
+        "hook": "fire.spreadRate",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "result",
+        "nodes": [
+          {
+            "id": "i",
+            "name": "Intenzit\u00e1s",
+            "operation": "Input",
+            "value": 0,
+            "key": "fire.intensity",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          },
+          {
+            "id": "d",
+            "name": "Szomsz\u00e9d sz\u00e1razs\u00e1ga",
+            "operation": "Input",
+            "value": 0,
+            "key": "neighbour.dryness",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 150
+          },
+          {
+            "id": "w",
+            "name": "Sz\u00e9lsebess\u00e9g",
+            "operation": "Input",
+            "value": 0,
+            "key": "wind.speed",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 270
+          },
+          {
+            "id": "al",
+            "name": "Sz\u00e9lir\u00e1nnyal bez\u00e1rt ar\u00e1ny",
+            "operation": "Input",
+            "value": 0,
+            "key": "wind.alignment",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 390
+          },
+          {
+            "id": "t",
+            "name": "Lejt\u0151 (tangens)",
+            "operation": "Input",
+            "value": 0,
+            "key": "slope.tan",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 280,
+            "y": 30
+          },
+          {
+            "id": "dist",
+            "name": "T\u00e1vols\u00e1g",
+            "operation": "Input",
+            "value": 0,
+            "key": "distance.metres",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 280,
+            "y": 150
+          },
+          {
+            "id": "v",
+            "name": "Terjed\u00e9si sebess\u00e9g",
+            "operation": "Input",
+            "value": 0,
+            "key": "tune.spreadMetresPerMinute",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 280,
+            "y": 270
+          },
+          {
+            "id": "kw",
+            "name": "Sz\u00e9lt\u00e9nyez\u0151",
+            "operation": "Input",
+            "value": 0,
+            "key": "tune.windCoefficient",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 280,
+            "y": 390
+          },
+          {
+            "id": "ks",
+            "name": "Lejt\u0151t\u00e9nyez\u0151",
+            "operation": "Input",
+            "value": 0,
+            "key": "tune.slopeCoefficient",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 530,
+            "y": 30
+          },
+          {
+            "id": "min",
+            "name": "Perc / \u00f3ra",
+            "operation": "Constant",
+            "value": 60,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 530,
+            "y": 150
+          },
+          {
+            "id": "one",
+            "name": "Egy",
+            "operation": "Constant",
+            "value": 1,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 530,
+            "y": 270
+          },
+          {
+            "id": "vh",
+            "name": "m / \u00f3ra",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "v",
+            "b": "min",
+            "c": "",
+            "x": 530,
+            "y": 390
+          },
+          {
+            "id": "per",
+            "name": "Csempe / \u00f3ra",
+            "operation": "Divide",
+            "value": 0,
+            "key": "",
+            "a": "vh",
+            "b": "dist",
+            "c": "",
+            "x": 780,
+            "y": 30
+          },
+          {
+            "id": "pi",
+            "name": "\u00d7 intenzit\u00e1s",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "per",
+            "b": "i",
+            "c": "",
+            "x": 780,
+            "y": 150
+          },
+          {
+            "id": "pd",
+            "name": "\u00d7 sz\u00e1razs\u00e1g",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "pi",
+            "b": "d",
+            "c": "",
+            "x": 780,
+            "y": 270
+          },
+          {
+            "id": "ww",
+            "name": "Sz\u00e9l \u00d7 ir\u00e1ny",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "w",
+            "b": "al",
+            "c": "",
+            "x": 780,
+            "y": 390
+          },
+          {
+            "id": "we",
+            "name": "Sz\u00e9lt\u00e9nyez\u0151 \u00d7 sz\u00e9l",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "kw",
+            "b": "ww",
+            "c": "",
+            "x": 1030,
+            "y": 30
+          },
+          {
+            "id": "wf",
+            "name": "Sz\u00e9lszorz\u00f3",
+            "operation": "Exp",
+            "value": 0,
+            "key": "",
+            "a": "we",
+            "b": "",
+            "c": "",
+            "x": 1030,
+            "y": 150
+          },
+          {
+            "id": "t2",
+            "name": "Lejt\u0151\u00b2",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "t",
+            "b": "t",
+            "c": "",
+            "x": 1030,
+            "y": 270
+          },
+          {
+            "id": "st",
+            "name": "Lejt\u0151t\u00e9nyez\u0151 \u00d7 lejt\u0151\u00b2",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "ks",
+            "b": "t2",
+            "c": "",
+            "x": 1030,
+            "y": 390
+          },
+          {
+            "id": "sf",
+            "name": "Lejt\u0151szorz\u00f3",
+            "operation": "Add",
+            "value": 0,
+            "key": "",
+            "a": "one",
+            "b": "st",
+            "c": "",
+            "x": 1280,
+            "y": 30
+          },
+          {
+            "id": "pw",
+            "name": "\u00d7 sz\u00e9lszorz\u00f3",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "pd",
+            "b": "wf",
+            "c": "",
+            "x": 1280,
+            "y": 150
+          },
+          {
+            "id": "result",
+            "name": "\u00c1tterjed\u00e9s \u00f3r\u00e1nk\u00e9nt",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "pw",
+            "b": "sf",
+            "c": "",
+            "x": 1280,
+            "y": 270
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.fire.mortality",
+        "name": "Le\u00e9gett csemp\u00e9n a fa pusztul\u00e1s\u00e1nak es\u00e9lye",
+        "hook": "fire.mortality",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "result",
+        "nodes": [
+          {
+            "id": "sp",
+            "name": "Fafaj",
+            "operation": "Input",
+            "value": 0,
+            "key": "tree.species",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          },
+          {
+            "id": "dia",
+            "name": "T\u00f6rzs\u00e1tm\u00e9r\u0151",
+            "operation": "Input",
+            "value": 0,
+            "key": "tree.diameter",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 150
+          },
+          {
+            "id": "result",
+            "name": "Pusztul\u00e1si ar\u00e1ny",
+            "operation": "Input",
+            "value": 0,
+            "key": "tune.mortality",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 270
           }
         ]
       },
@@ -2446,10 +4866,10 @@
         "nodes": [
           {
             "id": "f0",
-            "name": "source.maturity",
+            "name": "source.matureCount",
             "operation": "Input",
             "value": 0,
-            "key": "source.maturity",
+            "key": "source.matureCount",
             "a": "",
             "b": "",
             "c": "",
@@ -2494,10 +4914,10 @@
           },
           {
             "id": "f4",
-            "name": "source.health",
+            "name": "source.bestMatureHealth",
             "operation": "Input",
             "value": 0,
-            "key": "source.health",
+            "key": "source.bestMatureHealth",
             "a": "",
             "b": "",
             "c": "",
@@ -14668,9 +17088,9 @@
           },
           {
             "id": "f8",
-            "name": "0.01",
+            "name": "0.0001",
             "operation": "Constant",
-            "value": 0.01,
+            "value": 0.0001,
             "key": "",
             "a": "",
             "b": "",
@@ -14986,9 +17406,9 @@
           },
           {
             "id": "f1",
-            "name": "0.010000001",
+            "name": "0.000100001",
             "operation": "Constant",
-            "value": 0.010000001,
+            "value": 0.000100001,
             "key": "",
             "a": "",
             "b": "",
@@ -20629,6 +23049,290 @@
         ]
       },
       {
+        "id": "default.gameplay.road.recentTraffic",
+        "name": "Fuvarút közelmúltbeli forgalma",
+        "hook": "road.recentTraffic",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "f8",
+        "nodes": [
+          {
+            "id": "f0",
+            "name": "Korábbi forgalom",
+            "operation": "Input",
+            "value": 0,
+            "key": "traffic.previous",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          },
+          {
+            "id": "f1",
+            "name": "Eltelt erdőév",
+            "operation": "Input",
+            "value": 0,
+            "key": "elapsed.years",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 120
+          },
+          {
+            "id": "f2",
+            "name": "Felezési idő (év)",
+            "operation": "Constant",
+            "value": 3,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 210
+          },
+          {
+            "id": "f3",
+            "name": "Eltelt felezési idők",
+            "operation": "Divide",
+            "value": 0,
+            "key": "",
+            "a": "f1",
+            "b": "f2",
+            "c": "",
+            "x": 190,
+            "y": 30
+          },
+          {
+            "id": "f4",
+            "name": "Felező tényező",
+            "operation": "Constant",
+            "value": 0.5,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 190,
+            "y": 120
+          },
+          {
+            "id": "f5",
+            "name": "Korábbi súly",
+            "operation": "Power",
+            "value": 0,
+            "key": "",
+            "a": "f4",
+            "b": "f3",
+            "c": "",
+            "x": 190,
+            "y": 210
+          },
+          {
+            "id": "f6",
+            "name": "Fennmaradó forgalom",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "f0",
+            "b": "f5",
+            "c": "",
+            "x": 350,
+            "y": 30
+          },
+          {
+            "id": "f7",
+            "name": "Rakományhányad",
+            "operation": "Input",
+            "value": 0,
+            "key": "vehicle.fill",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 350,
+            "y": 120
+          },
+          {
+            "id": "f8",
+            "name": "Frissített forgalom",
+            "operation": "Add",
+            "value": 0,
+            "key": "",
+            "a": "f6",
+            "b": "weight",
+            "c": "",
+            "x": 740,
+            "y": 80
+          },
+          {
+            "id": "empty",
+            "name": "Üres menet forgalmi súlya",
+            "operation": "Constant",
+            "value": 0.65,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 350,
+            "y": 210
+          },
+          {
+            "id": "weight",
+            "name": "Áthaladás forgalmi súlya",
+            "operation": "Maximum",
+            "value": 0,
+            "key": "",
+            "a": "empty",
+            "b": "f7",
+            "c": "",
+            "x": 545,
+            "y": 160
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.road.maintain",
+        "name": "Automatikus útfenntartás indítása",
+        "hook": "road.maintain",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "f10",
+        "nodes": [
+          {
+            "id": "f0",
+            "name": "Útkár",
+            "operation": "Input",
+            "value": 0,
+            "key": "road.damage",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          },
+          {
+            "id": "f1",
+            "name": "Javítási kárküszöb",
+            "operation": "Constant",
+            "value": 0.6,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 120
+          },
+          {
+            "id": "f2",
+            "name": "Elég kopott",
+            "operation": "Greater",
+            "value": 0,
+            "key": "",
+            "a": "f0",
+            "b": "f1",
+            "c": "",
+            "x": 30,
+            "y": 210
+          },
+          {
+            "id": "f3",
+            "name": "Eső (mm/h)",
+            "operation": "Input",
+            "value": 0,
+            "key": "weather.rain",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 190,
+            "y": 30
+          },
+          {
+            "id": "f4",
+            "name": "Eső miatti forgalmi felár",
+            "operation": "Constant",
+            "value": 0.003,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 190,
+            "y": 120
+          },
+          {
+            "id": "f5",
+            "name": "Esőkorrekció",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "f3",
+            "b": "f4",
+            "c": "",
+            "x": 190,
+            "y": 210
+          },
+          {
+            "id": "f6",
+            "name": "Alap forgalmi küszöb",
+            "operation": "Constant",
+            "value": 2.05,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 350,
+            "y": 30
+          },
+          {
+            "id": "f7",
+            "name": "Szükséges forgalom",
+            "operation": "Add",
+            "value": 0,
+            "key": "",
+            "a": "f6",
+            "b": "f5",
+            "c": "",
+            "x": 350,
+            "y": 120
+          },
+          {
+            "id": "f8",
+            "name": "Közelmúltbeli forgalom",
+            "operation": "Input",
+            "value": 0,
+            "key": "traffic.recent",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 350,
+            "y": 210
+          },
+          {
+            "id": "f9",
+            "name": "Elég forgalmas",
+            "operation": "Greater",
+            "value": 0,
+            "key": "",
+            "a": "f8",
+            "b": "f7",
+            "c": "",
+            "x": 510,
+            "y": 30
+          },
+          {
+            "id": "f10",
+            "name": "Javítás indítása",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "f2",
+            "b": "f9",
+            "c": "",
+            "x": 510,
+            "y": 120
+          }
+        ]
+      },
+      {
         "id": "default.gameplay.road.repairCost",
         "name": "\u00DAt jav\u00EDt\u00E1si k\u00F6lts\u00E9ge",
         "hook": "road.repairCost",
@@ -20832,6 +23536,448 @@
             "b": "f3",
             "c": "",
             "x": 530,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.selectionInterval",
+        "name": "Visszatérési idő a folyamatos erdőborításban",
+        "hook": "forest.selectionInterval",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Visszatérési idő a folyamatos erdőborításban",
+            "operation": "Constant",
+            "value": 8,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.sawDiameter",
+        "name": "Fűrészrönk alsó törzsátmérője",
+        "hook": "industry.sawDiameter",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Fűrészrönk alsó törzsátmérője",
+            "operation": "Constant",
+            "value": 0.22,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.pulpDiameter",
+        "name": "Papírfa alsó törzsátmérője",
+        "hook": "industry.pulpDiameter",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Papírfa alsó törzsátmérője",
+            "operation": "Constant",
+            "value": 0.1,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.field.snowGripLoss",
+        "name": "Összefüggő hótakaró tapadásvesztése",
+        "hook": "field.snowGripLoss",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Összefüggő hótakaró tapadásvesztése",
+            "operation": "Constant",
+            "value": 0.4,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.field.uphillDelay",
+        "name": "Emelkedő haladási időtöbblete egységnyi meredekségnél",
+        "hook": "field.uphillDelay",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Emelkedő haladási időtöbblete egységnyi meredekségnél",
+            "operation": "Constant",
+            "value": 2,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.field.loadedRutDelay",
+        "name": "Rakott kihordó időtöbblete mély keréknyomban",
+        "hook": "field.loadedRutDelay",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Rakott kihordó időtöbblete mély keréknyomban",
+            "operation": "Constant",
+            "value": 1.5,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.field.surfaceDelay",
+        "name": "Járófelület időtöbblete teljes állapotvesztésnél",
+        "hook": "field.surfaceDelay",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Járófelület időtöbblete teljes állapotvesztésnél",
+            "operation": "Constant",
+            "value": 0.65,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.field.rainDelay",
+        "name": "Kültéri gépi munka időtöbblete egységnyi esőintenzitásnál",
+        "hook": "field.rainDelay",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Kültéri gépi munka időtöbblete egységnyi esőintenzitásnál",
+            "operation": "Constant",
+            "value": 0.018,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.buildPrice",
+        "name": "Ipari beruházás induló költsége",
+        "hook": "industry.buildPrice",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Ipari beruházás induló költsége",
+            "operation": "Constant",
+            "value": 10000,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.buildMaterials",
+        "name": "Építőanyag-szükséglet",
+        "hook": "industry.buildMaterials",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Építőanyag-szükséglet",
+            "operation": "Constant",
+            "value": 25,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.buildSeconds",
+        "name": "Kivitelezési idő",
+        "hook": "industry.buildSeconds",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Kivitelezési idő",
+            "operation": "Constant",
+            "value": 20,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.upkeepRate",
+        "name": "Üzemfenntartás",
+        "hook": "industry.upkeepRate",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Üzemfenntartás",
+            "operation": "Constant",
+            "value": 0.02,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.deteriorationRate",
+        "name": "Üzemi állapotromlás",
+        "hook": "industry.deteriorationRate",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Üzemi állapotromlás",
+            "operation": "Constant",
+            "value": 0.0001,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.renovationCost",
+        "name": "Teljes üzemfelújítás",
+        "hook": "industry.renovationCost",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "amount",
+        "nodes": [
+          {
+            "id": "amount",
+            "name": "Teljes üzemfelújítás",
+            "operation": "Constant",
+            "value": 1000,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.fleet.processorPrice",
+        "name": "Processzor vételára",
+        "hook": "fleet.processorPrice",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "price",
+        "nodes": [
+          {
+            "id": "price",
+            "name": "Processzor vételára",
+            "operation": "Constant",
+            "value": 75000,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.fleet.forwarderPrice",
+        "name": "Kihordó vételára",
+        "hook": "fleet.forwarderPrice",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "price",
+        "nodes": [
+          {
+            "id": "price",
+            "name": "Kihordó vételára",
+            "operation": "Constant",
+            "value": 50000,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.fleet.truckPrice",
+        "name": "Rönkszállító vételára",
+        "hook": "fleet.truckPrice",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "price",
+        "nodes": [
+          {
+            "id": "price",
+            "name": "Rönkszállító vételára",
+            "operation": "Constant",
+            "value": 30000,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.selectionAllow",
+        "name": "Szálalásra alkalmas törzs",
+        "hook": "forest.selectionAllow",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "allow",
+        "nodes": [
+          {
+            "id": "diam",
+            "name": "Törzsátmérő (m)",
+            "operation": "Input",
+            "value": 0,
+            "key": "tree.diameter",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          },
+          {
+            "id": "min",
+            "name": "Célátmérő alsó határa (m)",
+            "operation": "Constant",
+            "value": 0.14,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 140
+          },
+          {
+            "id": "allow",
+            "name": "Eléri a kiválasztási méretet",
+            "operation": "Greater",
+            "value": 0,
+            "key": "",
+            "a": "diam",
+            "b": "min",
+            "c": "",
+            "x": 260,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.selectionLimit",
+        "name": "Szálalási körlapkivétel felső határa",
+        "hook": "forest.selectionLimit",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "cap",
+        "nodes": [
+          {
+            "id": "cap",
+            "name": "Legnagyobb kivétel (%)",
+            "operation": "Constant",
+            "value": 25,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
             "y": 30
           }
         ]
@@ -25160,9 +28306,9 @@
           },
           {
             "id": "f9",
-            "name": "0.01",
+            "name": "0.0001",
             "operation": "Constant",
-            "value": 0.01,
+            "value": 0.0001,
             "key": "",
             "a": "",
             "b": "",
@@ -26436,9 +29582,9 @@
           },
           {
             "id": "f9",
-            "name": "0.01",
+            "name": "0.0001",
             "operation": "Constant",
-            "value": 0.01,
+            "value": 0.0001,
             "key": "",
             "a": "",
             "b": "",
@@ -29727,6 +32873,952 @@
         ]
       },
       {
+        "id": "default.world.tuning.PlantingCostPerHa",
+        "name": "PlantingCostPerHa",
+        "hook": "tuning.PlantingCostPerHa",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.TendingCostPerHa",
+        "name": "TendingCostPerHa",
+        "hook": "tuning.TendingCostPerHa",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.WindGustFactor",
+        "name": "WindGustFactor",
+        "hook": "tuning.WindGustFactor",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.WindthrowCriticalGust",
+        "name": "WindthrowCriticalGust",
+        "hook": "tuning.WindthrowCriticalGust",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.WindthrowSpread",
+        "name": "WindthrowSpread",
+        "hook": "tuning.WindthrowSpread",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.WindthrowHazardPerHour",
+        "name": "WindthrowHazardPerHour",
+        "hook": "tuning.WindthrowHazardPerHour",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.WindthrowWetSoilPenalty",
+        "name": "WindthrowWetSoilPenalty",
+        "hook": "tuning.WindthrowWetSoilPenalty",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.WindAnchorageSpruce",
+        "name": "WindAnchorageSpruce",
+        "hook": "tuning.WindAnchorageSpruce",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.WindAnchoragePine",
+        "name": "WindAnchoragePine",
+        "hook": "tuning.WindAnchoragePine",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.WindAnchorageBroadleaf",
+        "name": "WindAnchorageBroadleaf",
+        "hook": "tuning.WindAnchorageBroadleaf",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireIgnitionPerYear",
+        "name": "FireIgnitionPerYear",
+        "hook": "tuning.FireIgnitionPerYear",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireSpreadMetresPerMinute",
+        "name": "FireSpreadMetresPerMinute",
+        "hook": "tuning.FireSpreadMetresPerMinute",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireWindCoefficient",
+        "name": "FireWindCoefficient",
+        "hook": "tuning.FireWindCoefficient",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireSlopeCoefficient",
+        "name": "FireSlopeCoefficient",
+        "hook": "tuning.FireSlopeCoefficient",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireExtinctionMoisture",
+        "name": "FireExtinctionMoisture",
+        "hook": "tuning.FireExtinctionMoisture",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireGrowthPerHour",
+        "name": "FireGrowthPerHour",
+        "hook": "tuning.FireGrowthPerHour",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireBurnHours",
+        "name": "FireBurnHours",
+        "hook": "tuning.FireBurnHours",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireRainQuench",
+        "name": "FireRainQuench",
+        "hook": "tuning.FireRainQuench",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireMortality",
+        "name": "FireMortality",
+        "hook": "tuning.FireMortality",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ScorchFadeYears",
+        "name": "ScorchFadeYears",
+        "hook": "tuning.ScorchFadeYears",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireTruckPrice",
+        "name": "FireTruckPrice",
+        "hook": "tuning.FireTruckPrice",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireTruckSpeed",
+        "name": "FireTruckSpeed",
+        "hook": "tuning.FireTruckSpeed",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireTruckWater",
+        "name": "FireTruckWater",
+        "hook": "tuning.FireTruckWater",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireTruckSuppression",
+        "name": "FireTruckSuppression",
+        "hook": "tuning.FireTruckSuppression",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireTruckWaterPerHour",
+        "name": "FireTruckWaterPerHour",
+        "hook": "tuning.FireTruckWaterPerHour",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FireTruckReach",
+        "name": "FireTruckReach",
+        "hook": "tuning.FireTruckReach",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.MothGrowthRate",
+        "name": "MothGrowthRate",
+        "hook": "tuning.MothGrowthRate",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.MothEnemyResponse",
+        "name": "MothEnemyResponse",
+        "hook": "tuning.MothEnemyResponse",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.MothEnemyPersistence",
+        "name": "MothEnemyPersistence",
+        "hook": "tuning.MothEnemyPersistence",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.MothDispersal",
+        "name": "MothDispersal",
+        "hook": "tuning.MothDispersal",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.MothWeatherVariance",
+        "name": "MothWeatherVariance",
+        "hook": "tuning.MothWeatherVariance",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.DefoliationThreshold",
+        "name": "DefoliationThreshold",
+        "hook": "tuning.DefoliationThreshold",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.DefoliationHealthLoss",
+        "name": "DefoliationHealthLoss",
+        "hook": "tuning.DefoliationHealthLoss",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.DefoliationStress",
+        "name": "DefoliationStress",
+        "hook": "tuning.DefoliationStress",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.BeetleGrowthRate",
+        "name": "BeetleGrowthRate",
+        "hook": "tuning.BeetleGrowthRate",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.BeetleEnemyResponse",
+        "name": "BeetleEnemyResponse",
+        "hook": "tuning.BeetleEnemyResponse",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.BeetleBreedingBoost",
+        "name": "BeetleBreedingBoost",
+        "hook": "tuning.BeetleBreedingBoost",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.BeetleKillRate",
+        "name": "BeetleKillRate",
+        "hook": "tuning.BeetleKillRate",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.SnowbreakCriticalLoad",
+        "name": "SnowbreakCriticalLoad",
+        "hook": "tuning.SnowbreakCriticalLoad",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.SnowbreakSpread",
+        "name": "SnowbreakSpread",
+        "hook": "tuning.SnowbreakSpread",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.SnowbreakHazardPerHour",
+        "name": "SnowbreakHazardPerHour",
+        "hook": "tuning.SnowbreakHazardPerHour",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.SnowbreakTestLoad",
+        "name": "SnowbreakTestLoad",
+        "hook": "tuning.SnowbreakTestLoad",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.SeasonalForestry",
+        "name": "SeasonalForestry",
+        "hook": "tuning.SeasonalForestry",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
         "id": "default.world.tuning.DirtBuild",
         "name": "DirtBuild",
         "hook": "tuning.DirtBuild",
@@ -30627,6 +34719,1025 @@
             "y": 60
           }
         ]
+      },
+      {
+        "id": "default.world.tuning.TruckModelWheelbase",
+        "name": "TruckModelWheelbase",
+        "hook": "tuning.TruckModelWheelbase",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Beépített eredmény",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.TruckModelTrack",
+        "name": "TruckModelTrack",
+        "hook": "tuning.TruckModelTrack",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Beépített eredmény",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.TruckModelWheelRadius",
+        "name": "TruckModelWheelRadius",
+        "hook": "tuning.TruckModelWheelRadius",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Beépített eredmény",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.TruckModelHitch",
+        "name": "TruckModelHitch",
+        "hook": "tuning.TruckModelHitch",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Beépített eredmény",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.TruckModelTrailerLength",
+        "name": "TruckModelTrailerLength",
+        "hook": "tuning.TruckModelTrailerLength",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Beépített eredmény",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ForwarderModelFrontLength",
+        "name": "ForwarderModelFrontLength",
+        "hook": "tuning.ForwarderModelFrontLength",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Beépített eredmény",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ForwarderModelRearLength",
+        "name": "ForwarderModelRearLength",
+        "hook": "tuning.ForwarderModelRearLength",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Beépített eredmény",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ForwarderModelTrack",
+        "name": "ForwarderModelTrack",
+        "hook": "tuning.ForwarderModelTrack",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Beépített eredmény",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ForwarderModelWheelRadius",
+        "name": "ForwarderModelWheelRadius",
+        "hook": "tuning.ForwarderModelWheelRadius",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Beépített eredmény",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ProcessorModelFrontLength",
+        "name": "ProcessorModelFrontLength",
+        "hook": "tuning.ProcessorModelFrontLength",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Beépített eredmény",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ProcessorModelRearLength",
+        "name": "ProcessorModelRearLength",
+        "hook": "tuning.ProcessorModelRearLength",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Beépített eredmény",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ProcessorModelTrack",
+        "name": "ProcessorModelTrack",
+        "hook": "tuning.ProcessorModelTrack",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Beépített eredmény",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ProcessorModelWheelRadius",
+        "name": "ProcessorModelWheelRadius",
+        "hook": "tuning.ProcessorModelWheelRadius",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Beépített eredmény",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.patchDensity",
+        "name": "Lágyszárúfoltok sűrűsége",
+        "hook": "herb.patchDensity",
+        "kind": "gameplay",
+        "output": "density",
+        "nodes": [
+          {
+            "id": "density",
+            "name": "Folt valószínűsége egy alkalmas csempén",
+            "operation": "Constant",
+            "value": 0.115,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.daisy.growth",
+        "name": "Réti margitvirág – Növekedés",
+        "hook": "herb.daisy.growth",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Növekedés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,2; 4; 0,55; 5; 0,9; 6; 1; 8; 1; 9; 0,8; 10; 0,45; 11; 0,18; 12; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.daisy.bloom",
+        "name": "Réti margitvirág – Virágnyílás",
+        "hook": "herb.daisy.bloom",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Virágnyílás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 4; 0; 5; 0,65; 6; 1; 8; 1; 9; 0,65; 10; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.daisy.petals",
+        "name": "Réti margitvirág – Sziromszám",
+        "hook": "herb.daisy.petals",
+        "kind": "gameplay",
+        "output": "count",
+        "nodes": [
+          {
+            "id": "count",
+            "name": "Szirmok száma virágfejenként",
+            "operation": "Constant",
+            "value": 9,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.buttercup.growth",
+        "name": "Réti boglárka – Növekedés",
+        "hook": "herb.buttercup.growth",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Növekedés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,32; 4; 0,8; 5; 1; 8; 1; 10; 0,55; 11; 0,2; 12; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.buttercup.bloom",
+        "name": "Réti boglárka – Virágnyílás",
+        "hook": "herb.buttercup.bloom",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Virágnyílás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 3; 0; 4; 0,6; 5; 1; 7; 1; 8; 0,85; 9; 0,5; 10; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.buttercup.petals",
+        "name": "Réti boglárka – Sziromszám",
+        "hook": "herb.buttercup.petals",
+        "kind": "gameplay",
+        "output": "count",
+        "nodes": [
+          {
+            "id": "count",
+            "name": "Szirmok száma virágfejenként",
+            "operation": "Constant",
+            "value": 5,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.sweetViolet.growth",
+        "name": "Illatos ibolya – Növekedés",
+        "hook": "herb.sweetViolet.growth",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Növekedés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,75; 4; 1; 6; 0,9; 9; 0,7; 11; 0,25; 12; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.sweetViolet.bloom",
+        "name": "Illatos ibolya – Virágnyílás",
+        "hook": "herb.sweetViolet.bloom",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Virágnyílás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,8; 4; 1; 5; 0,5; 6; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.sweetViolet.petals",
+        "name": "Illatos ibolya – Sziromszám",
+        "hook": "herb.sweetViolet.petals",
+        "kind": "gameplay",
+        "output": "count",
+        "nodes": [
+          {
+            "id": "count",
+            "name": "Szirmok száma virágfejenként",
+            "operation": "Constant",
+            "value": 5,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.poppy.growth",
+        "name": "Pipacs – Növekedés",
+        "hook": "herb.poppy.growth",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Növekedés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,15; 4; 0,55; 5; 0,9; 6; 1; 7; 0,9; 8; 0,45; 9; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.poppy.bloom",
+        "name": "Pipacs – Virágnyílás",
+        "hook": "herb.poppy.bloom",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Virágnyílás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 4; 0; 5; 0,7; 6; 1; 7; 0,7; 8; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.poppy.petals",
+        "name": "Pipacs – Sziromszám",
+        "hook": "herb.poppy.petals",
+        "kind": "gameplay",
+        "output": "count",
+        "nodes": [
+          {
+            "id": "count",
+            "name": "Szirmok száma virágfejenként",
+            "operation": "Constant",
+            "value": 4,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.cowslip.growth",
+        "name": "Tavaszi kankalin – Növekedés",
+        "hook": "herb.cowslip.growth",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Növekedés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,7; 4; 1; 6; 0,85; 9; 0,65; 11; 0,2; 12; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.cowslip.bloom",
+        "name": "Tavaszi kankalin – Virágnyílás",
+        "hook": "herb.cowslip.bloom",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Virágnyílás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,55; 4; 1; 5; 0,8; 6; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.cowslip.petals",
+        "name": "Tavaszi kankalin – Sziromszám",
+        "hook": "herb.cowslip.petals",
+        "kind": "gameplay",
+        "output": "count",
+        "nodes": [
+          {
+            "id": "count",
+            "name": "Szirmok száma virágfejenként",
+            "operation": "Constant",
+            "value": 5,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.autumnCrocus.growth",
+        "name": "Őszi kikerics – Növekedés",
+        "hook": "herb.autumnCrocus.growth",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Növekedés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,45; 4; 1; 5; 1; 6; 0,45; 7; 0; 8; 0,65; 9; 1; 10; 0,75; 11; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.autumnCrocus.bloom",
+        "name": "Őszi kikerics – Virágnyílás",
+        "hook": "herb.autumnCrocus.bloom",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Virágnyílás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 7; 0; 8; 0,55; 9; 1; 10; 0,65; 11; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.autumnCrocus.petals",
+        "name": "Őszi kikerics – Sziromszám",
+        "hook": "herb.autumnCrocus.petals",
+        "kind": "gameplay",
+        "output": "count",
+        "nodes": [
+          {
+            "id": "count",
+            "name": "Szirmok száma virágfejenként",
+            "operation": "Constant",
+            "value": 6,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.aster.growth",
+        "name": "Csillagőszirózsa – Növekedés",
+        "hook": "herb.aster.growth",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Növekedés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,15; 5; 0,55; 7; 0,9; 8; 1; 9; 1; 10; 0,85; 11; 0,28; 12; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.aster.bloom",
+        "name": "Csillagőszirózsa – Virágnyílás",
+        "hook": "herb.aster.bloom",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Virágnyílás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 7; 0; 8; 0,62; 9; 1; 10; 0,7; 11; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.aster.petals",
+        "name": "Csillagőszirózsa – Sziromszám",
+        "hook": "herb.aster.petals",
+        "kind": "gameplay",
+        "output": "count",
+        "nodes": [
+          {
+            "id": "count",
+            "name": "Szirmok száma virágfejenként",
+            "operation": "Constant",
+            "value": 11,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.yarrow.growth",
+        "name": "Közönséges cickafark – Növekedés",
+        "hook": "herb.yarrow.growth",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Növekedés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,25; 5; 0,75; 6; 1; 9; 0,9; 11; 0,25; 12; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.yarrow.bloom",
+        "name": "Közönséges cickafark – Virágnyílás",
+        "hook": "herb.yarrow.bloom",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Virágnyílás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 5; 0; 6; 0,8; 7; 1; 8; 1; 9; 0,65; 10; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.yarrow.petals",
+        "name": "Közönséges cickafark – Sziromszám",
+        "hook": "herb.yarrow.petals",
+        "kind": "gameplay",
+        "output": "value",
+        "nodes": [
+          {
+            "id": "value",
+            "name": "Sziromszám",
+            "operation": "Constant",
+            "value": 5,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.timothy.density",
+        "name": "Réti komócsin – Foltsűrűség",
+        "hook": "herb.timothy.density",
+        "kind": "gameplay",
+        "output": "value",
+        "nodes": [
+          {
+            "id": "value",
+            "name": "Foltsűrűség",
+            "operation": "Constant",
+            "value": 0.26,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.timothy.growth",
+        "name": "Réti komócsin – Növekedés",
+        "hook": "herb.timothy.growth",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Növekedés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 2; 0; 3; 0,22; 4; 0,55; 6; 1; 8; 1; 10; 0,6; 11; 0,28; 12; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.herb.timothy.spike",
+        "name": "Réti komócsin – Buga fejlettsége",
+        "hook": "herb.timothy.spike",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Buga fejlettsége az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 5; 0; 6; 0,54; 7; 0,83; 8; 1; 9; 0,95; 10; 0,65; 11; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.shrub.hawthorn.density",
+        "name": "Egybibés galagonya – Foltsűrűség",
+        "hook": "shrub.hawthorn.density",
+        "kind": "gameplay",
+        "output": "value",
+        "nodes": [
+          {
+            "id": "value",
+            "name": "Foltsűrűség",
+            "operation": "Constant",
+            "value": 0.021,
+            "x": 320,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.shrub.hawthorn.foliage",
+        "name": "Egybibés galagonya – Lombosodás",
+        "hook": "shrub.hawthorn.foliage",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Lombosodás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 3; 0; 4; 0,65; 5; 1; 9; 1; 10; 0,65; 11; 0,12; 12; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.shrub.hawthorn.bloom",
+        "name": "Egybibés galagonya – Virágnyílás",
+        "hook": "shrub.hawthorn.bloom",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Virágnyílás az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 4; 0; 5; 1; 6; 0,32; 7; 0)",
+            "x": 350,
+            "y": 80
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.shrub.hawthorn.fruit",
+        "name": "Egybibés galagonya – Piros termés",
+        "hook": "shrub.hawthorn.fruit",
+        "kind": "gameplay",
+        "output": "curve",
+        "nodes": [
+          {
+            "id": "month",
+            "name": "Naptári hónap (1–12)",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 80,
+            "y": 80
+          },
+          {
+            "id": "curve",
+            "name": "Piros termés az év során",
+            "operation": "Curve",
+            "a": "month",
+            "key": "curve.points(curveInput; 1; 0,18; 2; 0; 8; 0; 9; 0,7; 10; 1; 11; 0,65; 12; 0,35)",
+            "x": 350,
+            "y": 80
+          }
+        ]
       }
     ],
     "controllers": []
@@ -31280,6 +36391,67 @@
       ]
     },
     {
+      "id": "water.bankSeepage",
+      "name": "Parti sziv\u00E1rg\u00E1s",
+      "description": "Az \u00E1ll\u00F3v\u00EDz a part menti talajba sziv\u00E1rog: a hat\u00E1s a v\u00EDzt\u0151l t\u00E1volodva (3 csemp\u00E9ig) \u00E9s a v\u00EDzszint f\u00F6l\u00E9 emelkedve (2 m-ig) lecseng. Ez a parti s\u00E1v.",
+      "enabled": true,
+      "template": "water.bankSeepage",
+      "scope": "tile",
+      "schedule": "step",
+      "condition": "",
+      "conditionGraph": null,
+      "effects": [
+        {
+          "target": "",
+          "to": "rootWater",
+          "flowName": "parti sziv\u00E1rg\u00E1s",
+          "spread": "even",
+          "level": "",
+          "isFlow": true,
+          "mode": "flow",
+          "approachPerYear": 0.42,
+          "formula": "",
+          "influence": {
+            "combine": "sum",
+            "perYear": true,
+            "perHour": true,
+            "terms": [
+              {
+                "name": "K\u00F6zeli \u00E1ll\u00F3v\u00EDz",
+                "enabled": true,
+                "decrease": false,
+                "amount": 0.6,
+                "amountField": "",
+                "amountScale": 1,
+                "factors": [
+                  {
+                    "source": "bankDistance",
+                    "shape": "linear",
+                    "inputLow": 0,
+                    "inputHigh": 3,
+                    "outputLow": 1,
+                    "outputHigh": 0,
+                    "breakpoints": null
+                  },
+                  {
+                    "source": "bankHeight",
+                    "shape": "linear",
+                    "inputLow": 0,
+                    "inputHigh": 2,
+                    "outputLow": 1,
+                    "outputHigh": 0,
+                    "breakpoints": null
+                  }
+                ],
+                "conditions": []
+              }
+            ]
+          },
+          "computation": null
+        }
+      ]
+    },
+    {
       "id": "water.runoff",
       "name": "Felsz\u00EDni lefoly\u00E1s",
       "description": "A felsz\u00EDni v\u00EDz a v\u00EDzszint szerint az alacsonyabb szomsz\u00E9dokra folyik, ann\u00E1l gyorsabban, min\u00E9l nagyobb az es\u00E9s; a p\u00E1lya sz\u00E9l\u00E9n \u00E9s az \u00E1ll\u00F3vizekben kifolyik.",
@@ -31387,6 +36559,27 @@
       ]
     },
     {
+      "id": "forest.browsing",
+      "template": "forest.browsing",
+      "name": "Vadkár · vezérhajtás rágása",
+      "description": "A helyi gímszarvaslétszám és a legelésből fennmaradó táplálékfogyás alapján rövidül az elérhető vezérhajtás. Az egyedenkénti összes veszteség méterben követhető.",
+      "scope": "tree",
+      "schedule": "month",
+      "condition": "(height < 2) * (height > 0.15) * (max(tile.forageDepletion; tile.deerCount) > 0)",
+      "effects": [
+        {
+          "target": "browsedHeight",
+          "mode": "add",
+          "formula": "min(height - 0.15; 0.6 * min(1; max(tile.forageDepletion; 0.35 * tile.deerCount)) * deltaYears)"
+        },
+        {
+          "target": "height",
+          "mode": "add",
+          "formula": "-(min(height - 0.15; 0.6 * min(1; max(tile.forageDepletion; 0.35 * tile.deerCount)) * deltaYears))"
+        }
+      ]
+    },
+    {
       "id": "forest.health",
       "name": "F\u00E1k eg\u00E9szs\u00E9ge",
       "description": "Az eg\u00E9szs\u00E9g a term\u0151hely \u00E9s az el\u00E9rhet\u0151 er\u0151forr\u00E1sok adta c\u00E9lhoz k\u00F6zel\u00EDt. A kapcsolatok, a g\u00F6rb\u00E9k \u00E9s a k\u00F6zel\u00EDt\u00E9s sebess\u00E9ge szerkeszthet\u0151.",
@@ -31416,7 +36609,7 @@
                 "name": "Term\u0151hely adta alapeg\u00E9szs\u00E9g",
                 "enabled": true,
                 "decrease": false,
-                "amount": 0.15,
+                "amount": 0.35,
                 "amountField": "",
                 "amountScale": 1,
                 "factors": [
@@ -31436,19 +36629,10 @@
                 "name": "Az el\u00E9rhet\u0151 er\u0151forr\u00E1sok jav\u00EDtj\u00E1k az eg\u00E9szs\u00E9get",
                 "enabled": true,
                 "decrease": false,
-                "amount": 0.85,
+                "amount": 0.65,
                 "amountField": "",
                 "amountScale": 1,
                 "factors": [
-                  {
-                    "source": "fitness",
-                    "shape": "linear",
-                    "inputLow": 0,
-                    "inputHigh": 1,
-                    "outputLow": 0,
-                    "outputHigh": 1,
-                    "breakpoints": null
-                  },
                   {
                     "source": "resourceLimit",
                     "shape": "linear",
@@ -31500,7 +36684,17 @@
                 "amount": 1,
                 "amountField": "",
                 "amountScale": 1,
-                "factors": [],
+                "factors": [
+                  {
+                    "source": "resourceLimit",
+                    "shape": "linear",
+                    "inputLow": 0,
+                    "inputHigh": 0.4,
+                    "outputLow": 1,
+                    "outputHigh": 0.25,
+                    "breakpoints": null
+                  }
+                ],
                 "conditions": [
                   {
                     "field": "resourceLimit",
@@ -31512,8 +36706,8 @@
                       "shape": "linear",
                       "inputLow": 0,
                       "inputHigh": 1,
-                      "outputLow": 0.5,
-                      "outputHigh": 0.25,
+                      "outputLow": 0.4,
+                      "outputHigh": 0.2,
                       "breakpoints": null
                     }
                   },
@@ -31563,8 +36757,8 @@
                       "shape": "linear",
                       "inputLow": 0,
                       "inputHigh": 1,
-                      "outputLow": 0.5,
-                      "outputHigh": 0.25,
+                      "outputLow": 0.4,
+                      "outputHigh": 0.2,
                       "breakpoints": null
                     }
                   },
@@ -31657,6 +36851,43 @@
                     "value": 1,
                     "valueField": "maximumAge",
                     "valueCurve": null
+                  }
+                ]
+              },
+              {
+                "name": "Sűrű telepítés önritkulása a faj fejlődésével",
+                "enabled": true,
+                "decrease": false,
+                "amount": 1,
+                "amountField": "",
+                "amountScale": 1,
+                "factors": [],
+                "conditions": [
+                  {
+                    "field": "plantingRank",
+                    "comparison": "greater",
+                    "value": 1,
+                    "valueField": "",
+                    "valueCurve": {
+                      "source": "relativeAge",
+                      "shape": "points",
+                      "inputLow": 0,
+                      "inputHigh": 3,
+                      "outputLow": 0,
+                      "outputHigh": 1,
+                      "breakpoints": [
+                        0,
+                        1,
+                        0.25,
+                        1,
+                        0.75,
+                        0.65,
+                        1.5,
+                        0.35,
+                        3,
+                        0.2
+                      ]
+                    }
                   }
                 ]
               }
@@ -31752,25 +36983,16 @@
                 "factors": [
                   {
                     "source": "fitness",
-                    "shape": "linear",
+                    "shape": "root",
                     "inputLow": 0,
                     "inputHigh": 1,
-                    "outputLow": 0,
+                    "outputLow": 0.65,
                     "outputHigh": 1,
                     "breakpoints": null
                   },
                   {
-                    "source": "lightResponse",
-                    "shape": "linear",
-                    "inputLow": 0,
-                    "inputHigh": 1,
-                    "outputLow": 0,
-                    "outputHigh": 1,
-                    "breakpoints": null
-                  },
-                  {
-                    "source": "water",
-                    "shape": "linear",
+                    "source": "resourceLimit",
+                    "shape": "root",
                     "inputLow": 0,
                     "inputHigh": 1,
                     "outputLow": 0,
@@ -31779,15 +37001,6 @@
                   },
                   {
                     "source": "health",
-                    "shape": "linear",
-                    "inputLow": 0,
-                    "inputHigh": 1,
-                    "outputLow": 0,
-                    "outputHigh": 1,
-                    "breakpoints": null
-                  },
-                  {
-                    "source": "space",
                     "shape": "root",
                     "inputLow": 0,
                     "inputHigh": 1,
@@ -31804,23 +37017,23 @@
                     "outputHigh": 1,
                     "breakpoints": [
                       0,
-                      0.65,
+                      0.97196262,
                       0.125,
-                      1.2156854249492381,
+                      1.81784736,
                       0.25,
-                      1.45,
+                      2.1682243,
                       0.375,
-                      1.2156854249492381,
+                      1.81784736,
                       0.5,
-                      0.65,
+                      0.97196262,
                       0.625,
-                      0.08431457505076201,
+                      0.12607787,
                       0.75,
-                      0,
+                      0.0,
                       0.875,
-                      0.0843145750507619,
+                      0.12607787,
                       1,
-                      0.6499999999999999
+                      0.97196262
                     ]
                   },
                   {
@@ -31864,25 +37077,16 @@
                 "factors": [
                   {
                     "source": "fitness",
-                    "shape": "linear",
+                    "shape": "root",
                     "inputLow": 0,
                     "inputHigh": 1,
-                    "outputLow": 0,
+                    "outputLow": 0.65,
                     "outputHigh": 1,
                     "breakpoints": null
                   },
                   {
-                    "source": "lightResponse",
-                    "shape": "linear",
-                    "inputLow": 0,
-                    "inputHigh": 1,
-                    "outputLow": 0,
-                    "outputHigh": 1,
-                    "breakpoints": null
-                  },
-                  {
-                    "source": "water",
-                    "shape": "linear",
+                    "source": "resourceLimit",
+                    "shape": "root",
                     "inputLow": 0,
                     "inputHigh": 1,
                     "outputLow": 0,
@@ -31891,15 +37095,6 @@
                   },
                   {
                     "source": "health",
-                    "shape": "linear",
-                    "inputLow": 0,
-                    "inputHigh": 1,
-                    "outputLow": 0,
-                    "outputHigh": 1,
-                    "breakpoints": null
-                  },
-                  {
-                    "source": "space",
                     "shape": "root",
                     "inputLow": 0,
                     "inputHigh": 1,
@@ -31916,23 +37111,23 @@
                     "outputHigh": 1,
                     "breakpoints": [
                       0,
-                      0.65,
+                      0.97196262,
                       0.125,
-                      1.2156854249492381,
+                      1.81784736,
                       0.25,
-                      1.45,
+                      2.1682243,
                       0.375,
-                      1.2156854249492381,
+                      1.81784736,
                       0.5,
-                      0.65,
+                      0.97196262,
                       0.625,
-                      0.08431457505076201,
+                      0.12607787,
                       0.75,
-                      0,
+                      0.0,
                       0.875,
-                      0.0843145750507619,
+                      0.12607787,
                       1,
-                      0.6499999999999999
+                      0.97196262
                     ]
                   },
                   {
@@ -32039,7 +37234,7 @@
             "perHour": false,
             "terms": [
               {
-                "name": "Teheraut\u00F3 az aszfalton",
+                "name": "J\u00E1rm\u0171 az aszfalton",
                 "enabled": true,
                 "decrease": true,
                 "amount": 0.0003,
@@ -32065,13 +37260,6 @@
                     "valueCurve": null
                   },
                   {
-                    "field": "vehicle.kind",
-                    "comparison": "equal",
-                    "value": 0,
-                    "valueField": "",
-                    "valueCurve": null
-                  },
-                  {
                     "field": "road.surface",
                     "comparison": "equal",
                     "value": 0,
@@ -32081,7 +37269,7 @@
                 ]
               },
               {
-                "name": "Teheraut\u00F3 a makad\u00E1mon",
+                "name": "J\u00E1rm\u0171 a makad\u00E1mon",
                 "enabled": true,
                 "decrease": true,
                 "amount": 0.0015,
@@ -32107,13 +37295,6 @@
                     "valueCurve": null
                   },
                   {
-                    "field": "vehicle.kind",
-                    "comparison": "equal",
-                    "value": 0,
-                    "valueField": "",
-                    "valueCurve": null
-                  },
-                  {
                     "field": "road.surface",
                     "comparison": "equal",
                     "value": 1,
@@ -32123,7 +37304,7 @@
                 ]
               },
               {
-                "name": "Teheraut\u00F3 a f\u00F6ld\u00FAton",
+                "name": "J\u00E1rm\u0171 a f\u00F6ld\u00FAton",
                 "enabled": true,
                 "decrease": true,
                 "amount": 0.003,
@@ -32138,6 +37319,24 @@
                     "outputLow": 0,
                     "outputHigh": 27.77777777777778,
                     "breakpoints": null
+                  },
+                  {
+                    "source": "tile.bearingCapacity",
+                    "shape": "linear",
+                    "inputLow": 0,
+                    "inputHigh": 1,
+                    "outputLow": 2,
+                    "outputHigh": 1,
+                    "breakpoints": null
+                  },
+                  {
+                    "source": "tile.wetness",
+                    "shape": "linear",
+                    "inputLow": 0,
+                    "inputHigh": 1,
+                    "outputLow": 1,
+                    "outputHigh": 2,
+                    "breakpoints": null
                   }
                 ],
                 "conditions": [
@@ -32145,13 +37344,6 @@
                     "field": "isRoad",
                     "comparison": "equal",
                     "value": 1,
-                    "valueField": "",
-                    "valueCurve": null
-                  },
-                  {
-                    "field": "vehicle.kind",
-                    "comparison": "equal",
-                    "value": 0,
                     "valueField": "",
                     "valueCurve": null
                   },
@@ -32270,6 +37462,15 @@
                 "amountField": "",
                 "amountScale": 1,
                 "factors": [
+                  {
+                    "source": "tile.wetness",
+                    "shape": "linear",
+                    "inputLow": 0,
+                    "inputHigh": 1,
+                    "outputLow": 1,
+                    "outputHigh": 4,
+                    "breakpoints": null
+                  },
                   {
                     "source": "vehicle.fill",
                     "shape": "linear",
@@ -32592,7 +37793,17 @@
                 "amount": 0.4,
                 "amountField": "",
                 "amountScale": 1,
-                "factors": [],
+                "factors": [
+                  {
+                    "source": "tile.wetness",
+                    "shape": "linear",
+                    "inputLow": 0,
+                    "inputHigh": 1,
+                    "outputLow": 1,
+                    "outputHigh": 0.08,
+                    "breakpoints": null
+                  }
+                ],
                 "conditions": []
               }
             ]

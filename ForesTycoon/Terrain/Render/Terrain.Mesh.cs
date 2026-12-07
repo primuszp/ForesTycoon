@@ -146,9 +146,12 @@ namespace ForesTycoon
             foreach (Node node in changed)
             {
                 int nodeTileCount = data.GetTilesByNode(node, nodeTiles);
+                int rim = CurvedEstate ? 1 : 0;
+                if (node.U <= rim || node.V <= rim || node.U >= nodeCols-1-rim || node.V >= nodeRows-1-rim) skirtDirty = true;
                 for (int i = 0; i < nodeTileCount; i++)
                 {
                     Tile tile = nodeTiles[i];
+                    InvalidateGroundTile(tile.Id);
                     string code = tile.Code;
                     if (!vbos.ContainsKey(code + "_" + tile.Low))
                         makeBuffer(code, tile.Low);

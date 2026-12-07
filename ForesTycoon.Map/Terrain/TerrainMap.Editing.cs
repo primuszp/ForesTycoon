@@ -76,6 +76,16 @@ namespace ForesTycoon.Map
             return EditElevation(delta, radius, strength);
         }
 
+        /// <summary>Preview the same atomic one-corner step that the radius-zero brush commits.</summary>
+        internal bool TryPreviewElevationStep(int nodeId, int delta, out Dictionary<int, int> levels)
+        {
+            if (!TerrainElevationPlanner.TryCreate(data, nodeId, delta, settings.MaxHeight, out levels)) return false;
+            var valid = new WorkResult<bool>();
+            SimulationWork.Complete(ValidateRoadsAgainstPendingTerrainWork(levels, valid));
+            if (!valid.Value) levels.Clear();
+            return valid.Value;
+        }
+
         internal IEnumerable<int> EditElevationAtNodeWork(int nodeId, int delta, int radius, int strength, WorkResult<int[]> result)
         {
             result.Value = Array.Empty<int>();
@@ -123,10 +133,10 @@ namespace ForesTycoon.Map
 
 
 
-        private IEnumerable<int> ValidateRoadsAgainstPendingTerrainWork(Dictionary<int, int> pending, WorkResult<bool> result)
+        private IEnumerable<int> ValidateRoadsAgainstPendingTerrainWork(Dictionary<int, int> pending, WorkResult<bool> result, bool allowVegetation = false)
         {
             result.Value = true;
-            if (roads.Count == 0 && buildingTiles.Count == 0 && GroundReserved == null && VegetationOccupied == null && MobileOccupied == null) yield break;
+            if (roads.Count == 0 && SkidTrailCount == 0 && buildingTiles.Count == 0 && GroundReserved == null && VegetationOccupied == null && MobileOccupied == null) yield break;
 
             int HeightOf(Node nd) => pending.TryGetValue(nd.Id, out int v) ? v : nd.W;
             Tile[] nodeTiles = new Tile[4];
@@ -142,7 +152,7 @@ namespace ForesTycoon.Map
                     for (int i = 0; i < nodeTileCount; i++)
                     {
                         Tile tile = nodeTiles[i];
-                        if (IsTerrainEditBlocked(tile.Id))
+                        if (IsTerrainEditBlocked(tile.Id, allowVegetation))
                         { result.Value = false; yield break; }
                     }
                 }

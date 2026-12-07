@@ -68,8 +68,24 @@ public class ArbaroPresetTests
         {
             var skeleton = TreeArchitecture.SkeletonFromXml(xml, variant);
             Assert.Empty(skeleton.Validate());
-            Assert.InRange(skeleton.StemCount, 8, 700);
-            Assert.True(skeleton.Leaves.Length > 10);
+            switch (Path.GetFileNameWithoutExtension(relative))
+            {
+                case "phleum_pratense":
+                    Assert.Equal(9, skeleton.StemCount);
+                    Assert.All(skeleton.Stems, stem => Assert.Equal(-1, stem.Parent));
+                    Assert.Equal(skeleton.StemCount, skeleton.LeafTotal);
+                    break;
+                case "achillea_millefolium":
+                    Assert.Single(skeleton.Stems, stem => stem.Parent < 0);
+                    Assert.InRange(skeleton.Stems.Count(stem => stem.Level == 1), 3, 12);
+                    Assert.All(skeleton.Stems.Where(stem => stem.Level == 1),
+                        stem => Assert.True(skeleton.Points[stem.Start].Z > skeleton.Height * .45f));
+                    break;
+                default:
+                    Assert.InRange(skeleton.StemCount, 8, 700);
+                    Assert.True(skeleton.Leaves.Length > 10);
+                    break;
+            }
         }
     }
 

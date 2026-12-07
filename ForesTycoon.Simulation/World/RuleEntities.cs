@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Linq.Expressions;
+using static ForesTycoon.RuleFieldAccessors;
 using System.Runtime.CompilerServices;
 using ForesTycoon.Rules;
 
@@ -26,6 +26,7 @@ internal interface IPlace : IWorldObject { }
 internal interface ITile : IPlace
 {
     [RuleCollection("Az ezen a csempén tartózkodó élő állatok.", Display = "Állatok a csempén", Addressable = true)] IEnumerable<WildlifeSystem.Animal> Animals { get; }
+    [RuleField("A csempén tartózkodó élő gímszarvasok száma.", Display = "Helyi gímszarvaslétszám", Min = 0)] double DeerCount { get; }
     [RuleField("A legelő elfogyasztott hányada.", Display = "Táplálékfogyás", Min = 0, Max = 1)] double ForageDepletion { get; set; }
     [RuleField("Hydrological map moisture used by road weathering (not root-zone water).", Unit = "0–1", Min = 0, Max = 1)]
     double Moisture { get; }
@@ -61,9 +62,11 @@ internal interface ITile : IPlace
     [RuleField("How full the crowns are: crown water over what they can hold.", Unit = "0–1", Min = 0, Max = 1)] double CanopyFill { get; }
     [RuleField("How far the water surface lies above the lower neighbours', summed: what drives runoff.", Unit = "mm", Min = 0)] double Drop { get; }
     [RuleField("A sealed surface (road, building) lets little water in.")] bool Sealed { get; }
-    [RuleField("Water leaves the map here (map edge, lake or river).")] bool Outlet { get; }
+    [RuleField("Water leaves the map here (map edge). Lakes keep the water that reaches them.")] bool Outlet { get; }
     [RuleField("Water a spring adds to the surface.", Unit = "mm/h", Min = 0)] double SpringRate { get; }
     [RuleField("Height of the ground above the map's base.", Unit = "m")] double Elevation { get; }
+    [RuleField("Distance to the nearest standing water (lake, pond, canal), in tiles; 99 when none is within reach.", Unit = "tiles", Min = 0)] double BankDistance { get; }
+    [RuleField("How far the ground lies above that water's surface: the higher, the less water seeps in.", Unit = "m", Min = 0)] double BankHeight { get; }
     [RuleField("Height of the water surface: ground plus standing water. Water flows towards a lower level.", Unit = "m")] double WaterLevel { get; }
     [RuleField("Elevation zone of the tile, counted from the lowest (0) upwards, as the scene's zones are ordered.", Min = 0)] double Zone { get; }
     [RuleField("Biome of the tile: its index in the scene's biome list, -1 when its zone has none.", Min = -1)] double Biome { get; }
@@ -104,7 +107,7 @@ internal interface IRoad : IWorldObject
 {
     [RuleField("Road condition: 1 is new, 0 is worn out.", Unit = "0–1", Min = 0, Max = 1)] double Condition { get; set; }
     [RuleField("Paving of the road.")] RoadPaving Surface { get; }
-    [RuleField("Current RainRate / 20, clamped to 0–1.", Unit = "0–1", Min = 0, Max = 1)] double RainIntensity { get; }
+    [RuleField("Current liquid rain rate / 20, clamped to 0–1.", Unit = "0–1", Min = 0, Max = 1)] double RainIntensity { get; }
     [RuleRelation("The road's tile and hydrological map moisture.")] ITile Tile { get; }
 }
 
@@ -161,12 +164,16 @@ internal interface ITree : IPlant
     double Water { get; }
     [RuleField("Consecutive years short of resources; above 4 a weak tree dies.", Unit = "forest years", Min = 0)]
     double StressYears { get; set; }
+    [RuleField("A vezérhajtásból eddig lerágott teljes hossz.", Display = "Összes rágáskár", Unit = "m", Min = 0)] double BrowsedHeight { get; set; }
     [RuleField("Space remaining among neighbours.", Display = "Available space", Min = 0, Max = 1)] double Space { get; }
     [RuleField("Light available relative to the species' light response.", Display = "Light response", Min = 0, Max = 1)] double LightResponse { get; }
     [RuleField("Smallest of water, space and light response. A resource query, not an imposed health change.", Display = "Resource limit", Min = 0, Max = 1)] double ResourceLimit { get; }
     [RuleField("Suitability of this tile for this species.", Display = "Site fitness", Min = 0, Max = 1)] double Fitness { get; }
     [RuleField("Maximum age from the species catalogue.", Display = "Maximum age", Unit = "forest years", Min = 0)] double MaximumAge { get; }
     [RuleAction("The living tree becomes deadwood. Its identity and physical size are preserved; no harvested timber is credited.", Display = "Die")] bool Die();
+    [RuleField("Age relative to the species maturity age.", Min = 0)] double RelativeAge { get; }
+    [RuleField("Fraction of the original planting occupied by stronger surviving cohort members, including this stem. Zero for natural recruits.", Min = 0, Max = 1)]
+    double PlantingRank { get; }
     [RuleField("Annual diameter growth.", Unit = "m/year", Min = 0, Max = 100)] double DiameterGrowth { get; set; }
     [RuleField("Annual height growth.", Unit = "m/year", Min = 0, Max = 100)] double HeightGrowth { get; set; }
     [RuleField("Annual crown radius growth.", Unit = "m/year", Min = 0, Max = 100)] double CrownGrowth { get; set; }
@@ -266,6 +273,7 @@ partial class SimulationWorld
     private sealed class TileView : RuleView, ITile
     {
         public IEnumerable<WildlifeSystem.Animal> Animals => World.RuleAnimals.Where(a => a.TileId == Id);
+        public double DeerCount => World.DeerOnTile(Id);
         public double ForageDepletion { get => World.wildlife.Forage(Id); set => World.wildlife.SetForage(Id, value); }
         // The soil of one tile is looked up once for all the fields read from it (trees of a tile are visited together).
         // Water stores are read directly; trafficability is computed only when a rule reads it.
@@ -327,7 +335,7 @@ partial class SimulationWorld
             set => Write(Ecology.EnvironmentSystem.WaterStore.Snow, value); }
         // The local weather changes with the environment's steps only; the environment keeps it per tile.
         private Ecology.ClimateCell Climate => World.Environment.LocalClimate(Id);
-        public double Rain => Inside ? World.Environment.LiquidRainRate * Climate.RainMultiplier : 0;
+        public double Rain => Inside ? World.Environment.LiquidRainAt(Id) : 0;
         public double Snowfall => Inside ? World.Environment.SnowfallRate * Climate.RainMultiplier : 0;
         public double PotentialEvaporation => Inside ? World.Environment.PotentialEvaporation(Id) : 0;
         public double Temperature => Inside ? Climate.Forcing.Temperature : 0;
@@ -339,6 +347,8 @@ partial class SimulationWorld
         public double CanopyFill => Fill(World, Id);
         public double Drop => WaterDrop(World, Id);
         public double Elevation => World.Map.IsValidTileId(Id) ? ((Ecology.IForestHabitat)World.Map).GetGroundHeight(Id) : 0;
+        public double BankDistance => World.Map.BankDistance(Id);
+        public double BankHeight => World.Map.BankHeight(Id);
         public double WaterLevel => Elevation + SurfaceWater / 1000;
         public double Zone => World.Map.IsValidTileId(Id) ? World.TileZoneIndex(Id) : 0;
         public double Biome => World.Map.IsValidTileId(Id) ? World.TileBiomeIndex(Id) : -1;
@@ -396,7 +406,7 @@ partial class SimulationWorld
             nameof(Drainage) => (w, id) => Within(w, id) ? SoilAt(w, id).DrainagePerHour : 0,
             nameof(Cover) => (w, id) => Within(w, id) ? w.Environment.Cover(id) : 0,
             nameof(Paved) => (w, id) => Within(w, id) && (w.Map.IsRoadTile(id) || w.Map.IsBuildingTile(id)) ? 1 : 0,
-            nameof(Rain) => (w, id) => Within(w, id) ? w.Environment.LiquidRainRate * w.Environment.LocalClimate(id).RainMultiplier : 0,
+            nameof(Rain) => (w, id) => Within(w, id) ? w.Environment.LiquidRainAt(id) : 0,
             nameof(Snowfall) => (w, id) => Within(w, id) ? w.Environment.SnowfallRate * w.Environment.LocalClimate(id).RainMultiplier : 0,
             nameof(PotentialEvaporation) => (w, id) => Within(w, id) ? w.Environment.PotentialEvaporation(id) : 0,
             nameof(Temperature) => (w, id) => Within(w, id) ? w.Environment.LocalClimate(id).Forcing.Temperature : 0,
@@ -408,6 +418,8 @@ partial class SimulationWorld
             nameof(Outlet) => (w, id) => Flag(w.Map.IsValidTileId(id) && ((Ecology.IForestHabitat)w.Map).IsWaterOutlet(id)),
             nameof(SpringRate) => (w, id) => Within(w, id) ? w.Environment.SpringRate(id) : 0,
             nameof(Elevation) => Height,
+            nameof(BankDistance) => (w, id) => w.Map.BankDistance(id),
+            nameof(BankHeight) => (w, id) => w.Map.BankHeight(id),
             nameof(WaterLevel) => Level,
             _ => null,
         };
@@ -532,7 +544,7 @@ partial class SimulationWorld
         internal override int Size() => World.Map.Tiles.Count;
         public double Condition { get => World.Map.GetRoadCondition(Id); set => World.Map.SetRoadCondition(Id, (float)value); }
         public RoadPaving Surface => World.Map.GetRoadPaving(Id);
-        public double RainIntensity => (float)Math.Clamp(World.Environment.RainRate / 20, 0, 1);
+        public double RainIntensity => (float)Math.Clamp(World.Environment.LiquidRainAt(Id) / 20, 0, 1);
         public ITile Tile { get { tile.Bind(World, Id); tile.Invalidate(); return tile; } }
     }
 
@@ -604,11 +616,40 @@ partial class SimulationWorld
         }
         public double Light => Tree.Resources.Light;
         public double Water => Tree.Resources.Water;
+        public double BrowsedHeight { get => Tree.BrowsedHeight; set => Tree = Tree with { BrowsedHeight = (float)Math.Max(0, value) }; }
         public double StressYears { get => Tree.StressYears; set => Tree = Tree with { StressYears = (float)Math.Max(0, value) }; }
         public double Space => Tree.Resources.Space;
         public double LightResponse => Tree.Resources.LightResponse(Tree.Species, World.forest.ResponseRules);
         public double ResourceLimit => Tree.Resources.Limitation(Tree.Species, World.forest.ResponseRules);
         public double Fitness => World.forest.SiteFitness(Tree.Species, Trees[Id].Tile);
+        private readonly List<(float Diameter, float Height, uint Seed, ulong Id)> cohort = new();
+        private readonly Dictionary<ulong, double> ranks = new();
+        private ForestTreeStore.Patch rankedPatch;
+        private double rankedYear;
+        private ulong rankedRevision;
+        public double RelativeAge => Age / ForestSpeciesProfile.For(Tree.Species).MatureAgeYears;
+        public double PlantingRank {
+            get {
+                int id = Trees[Id].Tile;
+                var forest = World.forest;
+                if (!forest.TryGetPlantation(id, out var planting) || !planting.Contains(Tree)) return 0;
+                forest.IndividualTrees.TryGet(id, out var patch);
+                double year = World.RuleEvaluationYear;
+                if (rankedPatch != patch || rankedYear != year || rankedRevision != patch.Revision) {
+                    cohort.Clear(); ranks.Clear();
+                    for (int i = 0; i < patch.Count; i++) {
+                        var t = patch.Trees[i];
+                        if (!planting.Contains(t)) continue;
+                        var size = t.At(year);
+                        cohort.Add((size.Diameter, size.Height, t.Seed, t.Id));
+                    }
+                    cohort.Sort(static (a, b) => b.CompareTo(a));
+                    for (int i = 0; i < cohort.Count; i++) ranks.Add(cohort[i].Id, (i + 1d) / planting.InitialTrees);
+                    rankedPatch = patch; rankedYear = year; rankedRevision = patch.Revision;
+                }
+                return ranks.GetValueOrDefault(Tree.Id);
+            }
+        }
         public double MaximumAge => ForestSpeciesProfile.For(Tree.Species).MaximumAgeYears;
         public bool Die() { var (tile, index) = Trees[Id]; World.forest.KillIndividual(tile, index, World.RuleEvaluationYear); return false; }
         public double DiameterGrowth { get => Tree.AnnualGrowth.Diameter; set => SetRate(d => d with { Diameter = (float)Math.Clamp(value, 0, 100) }); }
@@ -913,34 +954,6 @@ partial class SimulationWorld
             return s.Aggregate switch {
                 "count" => n, "sum" => sum, "avg" => n > 0 ? sum / n : 0, "min" => n > 0 ? min : 0, _ => n > 0 ? max : 0 };
         };
-    }
-
-    private static Func<object, double> Getter(System.Reflection.PropertyInfo p)
-    {
-        var o = Expression.Parameter(typeof(object));
-        System.Linq.Expressions.Expression value = Expression.Property(Expression.Convert(o, p.DeclaringType), p);
-        if (p.PropertyType == typeof(bool)) value = Expression.Condition(value, Expression.Constant(1d), Expression.Constant(0d));
-        else if (p.PropertyType.IsEnum) value = Expression.Convert(value, Enum.GetUnderlyingType(p.PropertyType));
-        return Expression.Lambda<Func<object, double>>(Expression.Convert(value, typeof(double)), o).Compile();
-    }
-
-    private static Func<object, object> ObjectGetter(System.Reflection.PropertyInfo property)
-    {
-        var source = Expression.Parameter(typeof(object));
-        return Expression.Lambda<Func<object, object>>(Expression.Convert(
-            Expression.Property(Expression.Convert(source, property.DeclaringType), property), typeof(object)), source).Compile();
-    }
-
-    private static Action<object, double> Setter(System.Reflection.PropertyInfo p)
-    {
-        var o = Expression.Parameter(typeof(object)); var v = Expression.Parameter(typeof(double));
-        System.Linq.Expressions.Expression value;
-        if (p.PropertyType == typeof(bool)) value = Expression.NotEqual(v, Expression.Constant(0d));
-        else if (p.PropertyType.IsEnum) value = Expression.Convert(Expression.Convert(
-            Expression.Call(typeof(Math).GetMethod(nameof(Math.Round), new[] { typeof(double) }), v), Enum.GetUnderlyingType(p.PropertyType)), p.PropertyType);
-        else value = Expression.Convert(v, p.PropertyType);
-        var body = Expression.Assign(Expression.Property(Expression.Convert(o, p.DeclaringType), p), value);
-        return Expression.Lambda<Action<object, double>>(body, o, v).Compile();
     }
 
     /// <summary>The world values every formula reads as named values (<c>world.time</c>, <c>world.rain</c>…): the world entity's own fields.</summary>

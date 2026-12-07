@@ -17,22 +17,26 @@ namespace ForesTycoon
     sealed partial class Viewport
     {
         private bool showVehicles, showForestry, showGraphics, showDeveloper, showHelp;
+        private bool showTerrainStudy;
+        private bool terrainPreferenceFailed;
+        private TerrainStudyView terrainStudy;
         private bool showEnvironment, showManagement;
         private readonly ManagementView management = new();
         private string ruleModelPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ForesTycoon", "rules", "road-wear.json");
         private string ruleImportStatus = "";
         private int ecologyRasterLayer, ecologyRasterSelection = -1;
         private int environmentPreset, environmentIntensity = 12, environmentDuration = 90;
+        private string disturbanceStatus = "";
         private float toolbarBottom = 60f;
         // Room kept free above the bottom edge for the tempo panel, verb dock and minimap.
         private const float StatusBarHeight = 150f;
 
         private const double ToastSeconds = 4.5;
-        private (ForestryActionResult Action, int Applied, int Tiles) lastForestryToast;
+        private (ForestryActionResult Action, ForestryAreaSummary Area) lastForestryToast;
 
-        private void ShowToast(string text, NVec4 color)
+        private void ShowToast(string text, NVec4 color, int tile = -1)
         {
-            AddJournal(text, color);
+            AddJournal(text, color, tile);
         }
 
         private void DrawImGui()
@@ -41,11 +45,14 @@ namespace ForesTycoon
 
             float scale = DpiScale;
             imgui.Update(Width, Height, FramebufferWidth, FramebufferHeight, new NVec2(scale, scale), frameClock.DeltaTimeSeconds);
-            ImGui.BeginDisabled(ruleProjectLink.HandoffPending);
+            (windowsOpenLastFrame, windowsOpenThisFrame) = (windowsOpenThisFrame, windowsOpenLastFrame);
+            windowsOpenThisFrame.Clear();
+            ImGui.BeginDisabled(ruleProjectLink.HandoffPending || worldLoad.Pending);
+            haulLabelObstacles.Clear();
 
             TrackForestryResult();
             TrackSeason();
-            TrackMissions();
+            TrackMissions(); TrackWater(); TrackIssues(); TrackStalls();
             DrawEstateCard();
             DrawLedger();
             DrawJournal();
@@ -53,19 +60,52 @@ namespace ForesTycoon
             DrawVerbDock();
             DrawMinimap();
             DrawHoverInspector();
+            // After the HUD panels, so the compartment label is placed clear of them.
+            DrawCompartmentTerrain();
             hoveredFleetRow = null;
             DrawVehiclesWindow();
             UpdateOrderOverlay();
             DrawOrderTooltip();
+            if (CompartmentPanel.FollowedTree(world) is {} followed) {
+                var tree = followed.Tree;
+                var point = world.SelectionPoint(tree.TileId, tree.U, tree.V);
+                if (WorldToScreen(point, out var screen)) {
+                    string state = followed.Outcome ?? $"{tree.Age(followed.Year):0.0} év";
+                    PlaceScreenLabel(screen, $"{Capitalize(ForestSpeciesName(tree.Species))} #{tree.Id} · {state}", SelectionStyle.Amber, out _);
+                }
+            }
             DrawStackLabels();
+            DrawScopeLabel();
+            DrawConfirmations();
             DrawForestryWindow();
             DrawEnvironmentWindow();
             DrawManagementWindow();
+            DrawTreatmentPlan();
+            DrawParcelStemWindow();
+            DrawCompartmentRegister();
             DrawGraphicsWindow();
+            if (showTerrainStudy)
+            {
+                float width = Math.Min(840, Width - 24);
+                if (BeginGameWindow("Terepmodell-próba", ref showTerrainStudy, new NVec2((Width - width) / 2, 64), width))
+                {
+                    (terrainStudy ??= new()).Draw(world);
+                    ImGui.End();
+                }
+            }
+            else terrainStudy = null;
             DrawDeveloperWindow();
+            DrawDisturbanceTestWindow();
             DrawHelpWindow();
             DrawSeasonCard();
             ImGui.EndDisabled();
+            if (worldLoad.Pending) {
+                ImGui.SetNextWindowPos(new NVec2(Width * .5f, Height * .5f), ImGuiCond.Always, new NVec2(.5f));
+                ImGui.Begin("Birtok betöltése", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse);
+                ImGui.TextUnformatted(world.GenerationPending ? world.GenerationStage : "Az aktuális szimulációs lépés befejezése");
+                if (world.GenerationCanCancel) ImGui.TextUnformatted("Esc · megszakítás");
+                ImGui.End();
+            }
             if (ruleProjectLink.HandoffPending) {
                 ImGui.SetNextWindowPos(new NVec2(Width * .5f, Height * .5f), ImGuiCond.Always, new NVec2(.5f));
                 ImGui.Begin("Algoritmusok átadása", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse);
@@ -76,10 +116,20 @@ namespace ForesTycoon
         }
 
 
+        internal string NextSceneProject { get; private set; }
+
         private void DrawGameMenuPopup()
         {
             if (!ImGui.BeginPopup("game-menu")) return;
             ImGui.SeparatorText("Új térkép");
+            if (MenuIconItem(GameIcon.NewMap, "Tölgyes-fuvar – új birtok")) {
+                NextSceneProject = WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath);
+                Close();
+            }
+            if (MenuIconItem(GameIcon.NewMap, "Tölgyes – telepítéstől a malomig")) {
+                NextSceneProject = WorldLoader.ResolveSceneProjectPath(OakHaulScenario.PlantingScenePath);
+                Close();
+            }
             if (MenuIconItem(GameIcon.NewMap, "Új terep (véletlen seed)")) RegenerateTerrain();
             if (ImGui.BeginMenu("Új nagy erdős térkép"))
             {
@@ -112,10 +162,10 @@ namespace ForesTycoon
             return clicked;
         }
 
-        private void SpeedButton(string id, GameIcon icon, double speed, float size, string title)
+        private void SpeedButton(string id, GameIcon icon, int speed, float size, string title)
         {
             bool active = !simulationClock.IsPaused && Math.Abs(GameSpeed - speed) < 0.001;
-            if (HudTheme.IconButton(id, icon, size, active, title, null, "A szimuláció, a növekedés és a szállítás sebessége."))
+            if (HudTheme.IconButton(id, icon, size, active, title, null, "Az erdőnaptár sebessége. A gépek a megszokott tempóban dolgoznak."))
             {
                 GameSpeed = speed;
                 simulationClock.IsPaused = false;
@@ -125,17 +175,17 @@ namespace ForesTycoon
         private void DrawFastSpeedButton(float size)
         {
             NVec2 menuPosition = ImGui.GetCursorScreenPos() + new NVec2(0, size + 6);
-            if (captureDirectory != null && frameIndex == 284) ImGui.OpenPopup("simulation-speed");
-            bool active = !simulationClock.IsPaused && GameSpeed >= 4;
+            if (captureDirectory != null && !captureSeasons && !captureOakTour && frameIndex == 284) ImGui.OpenPopup("simulation-speed");
+            bool active = !simulationClock.IsPaused && GameSpeed >= 16;
             if (HudTheme.IconButton("fast-forward", GameIcon.Faster, size, active,
-                $"Időgyorsítás ({GameSpeed:0}×)", null,
-                "Válassz 4×–256× sebességet az erdő fejlődésének megfigyeléséhez. Nagy terhelésnél az elért gyorsítás kisebb lehet."))
+                $"Erdőnaptár ({GameSpeed:0}×)", null,
+                "Válassz 16× vagy 48× sebességet az erdő fejlődésének megfigyeléséhez. Nagy terhelésnél az elért gyorsítás kisebb lehet."))
                 ImGui.OpenPopup("simulation-speed");
             if (ImGui.IsPopupOpen("simulation-speed"))
                 ImGui.SetNextWindowPos(menuPosition, ImGuiCond.Appearing);
             if (ImGui.BeginPopup("simulation-speed"))
             {
-                foreach (int speed in new[] { 4, 8, 16, 32, 64, 128, 256 })
+                foreach (int speed in ForestCalendar.Speeds.AsSpan(2))
                     if (ImGui.MenuItem($"{speed}×", "", !simulationClock.IsPaused && GameSpeed == speed))
                     {
                         GameSpeed = speed;
@@ -159,7 +209,6 @@ namespace ForesTycoon
         // ── Contextual tool options (shown in the verb strip) ────────────────
         private void DrawToolOptions(TerrainEditTool tool)
         {
-            ImGui.SameLine();
             switch (tool)
             {
                 case TerrainEditTool.PlantForest:
@@ -192,54 +241,104 @@ namespace ForesTycoon
                     ImGui.SameLine();
                     SurfaceButton(RoadPaving.Asphalt, GameIcon.Road, "Aszfalt",
                         $"Drága ({RoadCosts.Build(RoadPaving.Asphalt, world.Tuning):0} eFt/csempe), de sokáig bírja.");
-                    ImGui.SameLine();
-                    ImGui.TextDisabled("Húzd az egeret a nyomvonalon.");
-                    ImGui.SameLine();
-                    ImGui.TextUnformatted(interaction.IsRoadDragging
-                        ? $"Hossz: {world.RoadPreviewCount} csempe · ~{world.RoadPreviewCount * RoadCosts.Build(interaction.RoadSurface):0} eFt"
-                        : $"Út-csempék: {world.RoadCount}");
+                    HudTheme.IconText(GameIcon.Road, interaction.IsRoadDragging
+                        ? $"{world.RoadPreviewCount} csempe · ~{world.RoadPreviewCount * RoadCosts.Build(interaction.RoadSurface, world.Tuning):0} eFt"
+                        : $"{world.RoadCount} csempe út");
                     break;
                 case TerrainEditTool.RoadRemove:
-                    ImGui.TextDisabled("Húzd végig a bontandó szakaszon.");
+                    HudTheme.IconText(GameIcon.RoadRemove, interaction.IsRoadDragging ? $"{world.RoadPreviewCount} csempe bontás" : $"{world.RoadCount} csempe út");
+                    break;
+                case TerrainEditTool.RoadMaintenance:
+                    bool remove = interaction.RemoveMaintenance;
+                    if (ImGui.Checkbox("Megszüntetés", ref remove)) interaction.RemoveMaintenance = remove;
                     ImGui.SameLine();
-                    ImGui.TextUnformatted(interaction.IsRoadDragging ? $"Hossz: {world.RoadPreviewCount} csempe" : $"Út-csempék: {world.RoadCount}");
+                    HudTheme.IconText(GameIcon.Calendar, $"{world.MaintainedRoadCount} csempe fenntartva", world.IsMaintainedRoad(world.HoveredTileId) ? HudTheme.Good : null);
                     break;
                 case TerrainEditTool.RoadRepair:
-                    ImGui.TextDisabled("Húzd végig a javítandó szakaszon; a sárga csempék kopottak.");
-                    if (interaction.IsRoadDragging && interaction.RoadDragStartTileId >= 0 && world.HoveredTileId >= 0)
-                    {
-                        ImGui.SameLine();
-                        ImGui.TextUnformatted($"Javítás: ~{world.RoadRepairCost(interaction.RoadDragStartTileId, world.HoveredTileId):0} eFt");
-                    }
+                    HudTheme.IconText(GameIcon.RoadRepair, interaction.IsRoadDragging && interaction.RoadDragStartTileId >= 0 && world.HoveredTileId >= 0
+                        ? $"~{world.RoadRepairCost(interaction.RoadDragStartTileId, world.HoveredTileId):0} eFt" : "sárga csempe: kopott");
                     break;
                 case TerrainEditTool.SkidTrail:
-                    ImGui.TextDisabled("Húzd az úttól a kijelölt vágásig. Fát nem kell kivágni: a gépek a fák közt járnak.");
-                    if (interaction.IsRoadDragging) { ImGui.SameLine(); ImGui.TextUnformatted($"{world.RoadPreviewCount} csempe"); }
-                    else { ImGui.SameLine(); ImGui.TextUnformatted($"Nyomok: {world.SkidTrailCount} csempe"); }
+                    HudTheme.IconText(GameIcon.SkidTrail, interaction.IsRoadDragging ? $"{world.RoadPreviewCount} csempe" : $"{world.SkidTrailCount} csempe nyom");
+                    break;
+                case TerrainEditTool.Canal:
+                    if (!interaction.IsRoadDragging) HudTheme.IconText(GameIcon.Canal, "húzd a víztől a cél felé");
+                    else if (world.CanalPreviewValid) HudTheme.IconText(GameIcon.Canal, $"{world.RoadPreviewCount} csempe · ásható", HudTheme.Good);
+                    else HudTheme.IconText(GameIcon.Canal, $"{world.RoadPreviewCount} csempe · nincs mit ásni, vagy utat rontana", HudTheme.Bad);
                     break;
                 case TerrainEditTool.PlaceStack:
-                    ImGui.TextDisabled("Kattints egy szabad csempére nyom vagy út mellett: ide hordja a processzor a fát. A legközelebbit választja.");
-                    break;
                 case TerrainEditTool.RemoveStack:
-                    ImGui.TextDisabled("Kattints egy üres sarangra a törléséhez.");
+                    HudTheme.IconText(GameIcon.Timber, $"{world.Logistics.Stacks.Count} sarang");
                     break;
                 case TerrainEditTool.SkidTrailRemove:
-                    ImGui.TextDisabled("Húzd végig a megszüntetendő nyomon.");
+                    HudTheme.IconText(GameIcon.SkidTrailRemove, interaction.IsRoadDragging ? $"{world.RoadPreviewCount} csempe" : $"{world.SkidTrailCount} csempe nyom");
+                    break;
+                case TerrainEditTool.ThinForest:
+                    int percent = interaction.ThinningPercent;
+                    ImGui.SetNextItemWidth(140);
+                    if (ImGui.SliderInt("##thinning", ref percent, 10, 50, "%d%% körlap")) {
+                        interaction.ThinningPercent = percent;
+                        if (management.Selection.Preview != null || management.Selection.Computing)
+                            PreviewPickedCompartment(management.SelectedTile, percent);
+                    }
+                    if (ImGui.IsItemHovered()) ImGui.SetTooltip("Csempénként a megadott körlapösszeg-hányadig jelöli ki a vékonyabb fákat. A vágást a processzor végzi.");
+                    DrawParcelPreviewTools();
+                    break;
+                case TerrainEditTool.Compartment:
+                    DrawCompartmentTools();
                     break;
                 case TerrainEditTool.HarvestForest:
-                    ImGui.TextDisabled("Húzással jelöld ki a vágást. A processzor dönt, darabol és a nyom mellé sarangol; a forwarder a rakodóra hordja. Nyom kell az útig.");
-                    if (interaction.IsForestryDragging) { ImGui.SameLine(); ImGui.TextUnformatted($"{world.ForestryPreviewCount} csempe"); }
                     break;
                 case TerrainEditTool.PlaceDepot:
-                    ImGui.TextDisabled("Zöld keret: építhető. 2×2 sík, üres, száraz csempe út mellett; innen indulnak a járművek.");
+                    HudTheme.IconText(GameIcon.Depot, "2×2 sík, száraz, út mellett");
                     break;
                 case TerrainEditTool.SendVehicle:
                     ImGui.TextDisabled(SendHint + " Esc: mégse.");
                     break;
                 case TerrainEditTool.PlaceSawmill:
-                    ImGui.TextDisabled("Zöld keret: építhető. 2×2 sík, üres, száraz csempe; mellé út kell.");
+                    bool owned = interaction.BuildOwnedPlant;
+                    if (ImGui.Checkbox("Saját beruházás", ref owned)) {
+                        interaction.BuildOwnedPlant = owned;
+                        if (owned && interaction.Industry == ForestIndustry.EstateSawmill) interaction.Industry = ForestIndustry.Sawmill;
+                    }
+                    if (owned) ImGui.TextUnformatted($"Építés {world.Logistics.Gameplay.Evaluate("industry.buildPrice"):N0} eFt · {world.Logistics.Gameplay.Evaluate("industry.buildMaterials")} egység építőanyag · száraz időben {world.Logistics.Gameplay.Evaluate("industry.buildSeconds"):N0} s");
+                    if (ImGui.BeginCombo("Üzem", interaction.Industry.Label())) {
+                        foreach (var kind in Enum.GetValues<ForestIndustry>())
+                            if ((!owned || kind != ForestIndustry.EstateSawmill) && ImGui.Selectable(kind.Label(), interaction.Industry == kind)) interaction.Industry = kind;
+                        ImGui.EndCombo();
+                    }
+                    break;
+                case TerrainEditTool.TendPlantation:
                     break;
             }
+        }
+
+        /// <summary>What a forestry click or drag would take, read before the click.</summary>
+        private string ForestryScope()
+        {
+            if (interaction.IsForestryDragging) return $"Kijelölt terület · {world.ForestryPreviewCount} csempe";
+            int tile = world.HoveredTileId;
+            if (tile < 0) return "Mutass a terepre.";
+            var compartment = world.Logistics.CompartmentAt(tile);
+            return compartment != null
+                ? $"Kattintás: teljes {compartment.Number}. részlet · {compartment.Tiles.Length} csempe"
+                : "Kattintás: 1 csempe · húzással téglalap";
+        }
+
+        /// <summary>On the terrain: the compartment or dragged area the forestry tool would take, tied to the cursor's tile.</summary>
+        private void DrawScopeLabel()
+        {
+            var tool = interaction.ActiveTool;
+            int tile = world.HoveredTileId;
+            if (!WorldInteractionController.IsForestryTool(tool) || tile < 0 || imgui.WantCaptureMouse) return;
+            string work = tool switch {
+                TerrainEditTool.PlantForest => "Ültetés", TerrainEditTool.TendPlantation => "Ápolás",
+                TerrainEditTool.ThinForest => "Gyérítés", _ => "Kitermelés" };
+            var compartment = interaction.IsForestryDragging ? null : world.Logistics.CompartmentAt(tile);
+            // A single hovered tile needs no label: its outline under the cursor already says it.
+            string text = interaction.IsForestryDragging ? $"{work} · {world.ForestryPreviewCount} csempe"
+                : compartment != null ? $"{work} · {compartment.Number}. részlet · {compartment.Tiles.Length} csempe" : null;
+            if (text != null) PlaceWorldLabel(tile, text, ProcessorColour, out _);
         }
 
         private void SurfaceButton(RoadPaving surface, GameIcon icon, string label, string description)
@@ -304,21 +403,25 @@ namespace ForesTycoon
         private void TrackForestryResult()
         {
             ForestryAreaSummary area = world.LastForestryArea;
-            var current = (world.LastForestryAction, area.Applied, area.TileCount);
+            var current = (world.LastForestryAction, area);
             if (current == lastForestryToast) return;
             lastForestryToast = current;
             if (world.LastForestryAction == ForestryActionResult.None) return;
 
             string text = ForestryActionText(world.LastForestryAction);
+            if (area.Thinning is { SurveyedTrees: > 0 } thinning)
+                text = thinning.Description;
             if (!area.IsEmpty)
-                text += $"  ({area.Applied}/{area.TileCount} csempe" + (area.TimberVolume > 0f ? $", {area.TimberVolume:F1} m³)" : ")");
-            ShowToast(text, ForestryActionSucceeded(world.LastForestryAction) ? HudTheme.Good : HudTheme.Bad);
+                text += $"  ({area.Applied}/{area.TileCount} csempe" + (area.TimberVolume > 0f ? $", {HudTheme.Timber(area.TimberVolume)})" : ")");
+            bool accepted = ForestryActionSucceeded(world.LastForestryAction);
+            ShowToast(text, accepted ? HudTheme.Good : HudTheme.Bad, forestryReleaseTile);
+            if (accepted) Confirm(forestryReleaseTile);
         }
 
         // ── Hover inspector ──────────────────────────────────────────────────
         private void DrawHoverInspector()
         {
-            if (interaction.ActiveTool != TerrainEditTool.Inspect || activeButton != PointerButton.None) return;
+            if (interaction.ActiveTool != TerrainEditTool.Inspect || sceneInput.Button != null) return;
             if (imgui.WantCaptureMouse) return;
             bool hasStand = world.TryGetForestStand(world.HoveredTileId, out ForestStand stand);
             bool planted = world.TryGetPlantationStatus(world.HoveredTileId, out var plot);
@@ -345,7 +448,7 @@ namespace ForesTycoon
                 ImGui.EndTooltip();
                 return;
             }
-            if (groundTimber > 0) HudTheme.KeyValue("Kivágott faanyag", $"{groundTimber:F1} m³ · elszállításra vár");
+            if (groundTimber > 0) HudTheme.KeyValue("Kivágott faanyag", $"{HudTheme.Timber(groundTimber)} · elszállításra vár");
             if (hasStand)
             {
                 HudTheme.IconText(SpeciesIcon(stand.Species), Capitalize(ForestSpeciesName(stand.Species)), HudTheme.AmberAccent);
@@ -357,7 +460,8 @@ namespace ForesTycoon
             {
                 ImGui.SeparatorText("Erdőtelepítés");
                 HudTheme.KeyValue("Terület", $"#{plot.Plantation.AreaId} · {Capitalize(ForestSpeciesName(plot.Plantation.Species))}");
-                HudTheme.KeyValue("Soros telepítés", $"{plot.Living}/{plot.Plantation.InitialTrees} élő fa/csempe");
+                HudTheme.KeyValue("Telepített tőszám", $"{plot.Plantation.InitialTrees} db/csempe");
+                HudTheme.KeyValue("Jelenlegi élő tőszám", $"{plot.Living} db/csempe");
                 HudTheme.KeyValue("Látható holtfa", $"{plot.Dead}");
                 if (plot.Living > 0)
                 {
@@ -384,10 +488,20 @@ namespace ForesTycoon
         private static string Capitalize(string text) => string.IsNullOrEmpty(text) ? text : char.ToUpper(text[0]) + text[1..];
 
         // ── Information windows ──────────────────────────────────────────────
+        // One window per screen side (left, centre, right): the one opened last owns the side and the others close,
+        // so windows never stack on top of each other or of the journal.
+        private readonly Dictionary<int, string> windowSides = new();
+        private HashSet<string> windowsOpenLastFrame = new(), windowsOpenThisFrame = new();
+
         private bool BeginGameWindow(string title, ref bool open, NVec2 defaultPosition, float width)
         {
             if (!open) return false;
-            ImGui.SetNextWindowPos(defaultPosition, ImGuiCond.FirstUseEver);
+            int side = defaultPosition.X < Width * .3f ? 0 : defaultPosition.X > Width * .55f ? 2 : 1;
+            if (!windowsOpenLastFrame.Contains(title)) windowSides[side] = title;
+            else if (windowSides.TryGetValue(side, out var owner) && owner != title) { open = false; return false; }
+            windowsOpenThisFrame.Add(title);
+            // Every opening places the window at its side's anchor; a remembered position would break the one-per-side layout.
+            ImGui.SetNextWindowPos(defaultPosition, ImGuiCond.Appearing);
             ImGui.SetNextWindowSize(new NVec2(width, 0), ImGuiCond.FirstUseEver);
             // Auto-resize measures wrapped text unwrapped: cap the width, or a long line pushes the window off screen.
             ImGui.SetNextWindowSizeConstraints(new NVec2(width * 0.8f, 0),
@@ -409,14 +523,20 @@ namespace ForesTycoon
             var logistics = world.Logistics;
             if (logistics == null || logistics.Depots.Count == 0)
             {
-                // Wrapped: the window keeps its width, the hint does not run out of it.
-                ImGui.PushTextWrapPos(0);
-                ImGui.TextColored(HudTheme.Muted, "Még nincs telephely. Épít menü, Telephely: 2×2 sík csempe út mellé.");
-                ImGui.TextColored(HudTheme.Muted, "Az első telephelyen egy processzor, egy forwarder és egy rönkszállító vár.");
-                ImGui.PopTextWrapPos();
+                // The first step as pictures: build a depot, and these three machines wait there.
+                HudTheme.IconText(GameIcon.Depot, "Építs telephelyet: Épít · Telephely", HudTheme.AmberAccent);
+                var dl = ImGui.GetWindowDrawList();
+                var p = ImGui.GetCursorScreenPos();
+                foreach (var (icon, i) in new[] { (GameIcon.Harvest, 0), (GameIcon.Forwarder, 1), (GameIcon.Truck, 2) })
+                    GameIcons.Draw(dl, icon, p + new NVec2(i * 40, 0), 32, GameIcons.Color(HudTheme.Muted));
+                ImGui.Dummy(new NVec2(120, 34));
+                ImGui.SameLine();
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextColored(HudTheme.Muted, "ott várnak");
             }
             else
             {
+                DepotPanel.Draw(world);
                 ImGui.SeparatorText("Járműpark");
                 foreach (var machine in logistics.Machines) FleetMachineRow(machine);
                 foreach (var truck in logistics.Trucks) FleetTruckRow(truck);
@@ -424,7 +544,7 @@ namespace ForesTycoon
                 {
                     ImGui.SeparatorText("Sarangok");
                     foreach (var stack in logistics.Stacks)
-                        ImGui.TextDisabled($"#{stack.Id}: {stack.Volume:F1} m³ · {stack.Value:N0} eFt");
+                        ImGui.TextDisabled($"#{stack.Id}: {HudTheme.Timber(stack.Volume)} · {stack.Value:N0} eFt");
                 }
             }
             LegacyVehicleRows();
@@ -449,11 +569,14 @@ namespace ForesTycoon
         private void SendTargetPicked(int tile)
         {
             if (sendVehicleId < 0) return;
-            string reason = CheckPick(tile);
-            if (reason != null) { ShowToast(reason.Length > 0 ? reason : "Ide nem küldhető.", HudTheme.Bad); return; }
-            hoverCheck = (-1, null);
+            var state = CheckPick(tile, out var reason);
+            if (state == OrderTargetState.Pending) return;
+            if (state == OrderTargetState.Invalid) { ShowToast(string.IsNullOrEmpty(reason) ? "Ide nem küldhető." : reason, HudTheme.Bad, tile); return; }
+            hoverCheck = (-1, OrderTargetState.Pending, null);
             if (sendNeedsDestination && sendSource < 0) { sendSource = tile; ShowToast(SendHint, HudTheme.Info); return; }
             world.QueueSendVehicle(sendVehicleId, sendNeedsDestination ? sendSource : tile, sendNeedsDestination ? tile : -1, sendTruck);
+            ShowToast("Megbízás kiadva.", HudTheme.Good, tile);
+            Confirm(tile);
             sendVehicleId = -1; sendSource = -1;
             SelectTool(TerrainEditTool.Inspect);
         }
@@ -471,7 +594,10 @@ namespace ForesTycoon
             ImGui.EndDisabled();
             ImGui.SameLine();
             ImGui.BeginDisabled(position == null);
-            if (ImGui.SmallButton("Mutasd") && position != null) FocusOn(position.Value, Math.Max(zoom, 35));
+            if (ImGui.SmallButton("Mutasd") && position != null) {
+                FocusOn(position.Value, Math.Max(zoom, 35));
+                focusedActor = (id, truck);
+            }
             ImGui.EndDisabled();
             ImGui.PopID();
             return true;
@@ -493,19 +619,21 @@ namespace ForesTycoon
                 ? (machine.State == ForestMachineState.Driving ? "hazafelé tart" : "a telephelyen áll")
                 : machine.State switch
                 {
+                    ForestMachineState.Driving when machine.PathBlocked => MachineWaitReason(machine),
                     ForestMachineState.Driving => machine.HomeRequested ? "hazahívva" : machine.Cargo > 0.01f ? "visz a célhoz" : processor ? "úton a fához" : "úton a saranghoz",
                     ForestMachineState.Felling => "dönt és darabol",
                     ForestMachineState.Loading => "rakodik",
-                    ForestMachineState.Unloading => "lerak a sarangra",
-                    _ => processor ? "vár (nincs elérhető sarang?)" : "vár, amíg gyűlik a fa"
+                    ForestMachineState.Unloading => MachineWaitReason(machine) ?? "lerak a sarangra",
+                    _ => MachineWaitReason(machine) ?? "vár"
                 };
             HudTheme.IconText(processor ? GameIcon.Harvest : GameIcon.Forwarder, $"{(processor ? "Processzor" : "Forwarder")} #{machine.Id}");
             ImGui.SameLine();
             if (machine.Upkeep.Broken) ImGui.TextColored(HudTheme.Bad, $"elromlott – a szerelő {machine.Upkeep.RepairLeft:F0} mp múlva végez");
-            else ImGui.TextColored(home ? HudTheme.Muted : HudTheme.Good, home && machine.Upkeep.Wear > 0.001f ? "szervizben a telephelyen" : state);
+            else ImGui.TextColored(home ? HudTheme.Muted : MachineWaitReason(machine) != null ? HudTheme.AmberAccent : HudTheme.Good,
+                home && machine.Upkeep.Wear > 0.001f ? "szervizben a telephelyen" : state);
             UpkeepLine(machine.Upkeep);
             if (machine.Cargo > 0.01f)
-                ImGui.ProgressBar(machine.CargoFill, new NVec2(-1, 12), $"{machine.Cargo:F1} / {machine.Capacity:F0} m³");
+                ImGui.ProgressBar(machine.CargoFill, new NVec2(-1, 12), $"{HudTheme.Timber(machine.Cargo)} / {machine.Capacity:F0} m³");
             string order = processor
                 ? (machine.Target != null ? $"Kijelölt fák → sarang #{machine.Target.Id}" : "")
                 : (machine.Source != null ? $"Sarang #{machine.Source.Id} → {DestinationName(machine.Destination)}" : "");
@@ -541,7 +669,7 @@ namespace ForesTycoon
             {
                 float fill = vehicle.CargoCapacity > 0 ? (float)(vehicle.CargoAmount / vehicle.CargoCapacity) : 0f;
                 ImGui.PushStyleColor(ImGuiCol.PlotHistogram, new NVec4(0.67f, 0.47f, 0.26f, 1f));
-                ImGui.ProgressBar(fill, new NVec2(-1, 12), $"{vehicle.CargoAmount:F1} / {vehicle.CargoCapacity:F0} m³");
+                ImGui.ProgressBar(fill, new NVec2(-1, 12), $"{HudTheme.Timber(vehicle.CargoAmount)} / {vehicle.CargoCapacity:F0} m³");
                 ImGui.PopStyleColor();
             }
             if (vehicle?.RoadRoute != null)
@@ -588,7 +716,7 @@ namespace ForesTycoon
                 ImGui.TextColored(color, status);
                 float fill = vehicle.CargoCapacity > 0 ? (float)(vehicle.CargoAmount / vehicle.CargoCapacity) : 0f;
                 ImGui.PushStyleColor(ImGuiCol.PlotHistogram, new NVec4(0.67f, 0.47f, 0.26f, 1f));
-                ImGui.ProgressBar(fill, new NVec2(-1, 14), $"{vehicle.CargoAmount:F1} / {vehicle.CargoCapacity:F0} m³");
+                ImGui.ProgressBar(fill, new NVec2(-1, 14), $"{HudTheme.Timber(vehicle.CargoAmount)} / {vehicle.CargoCapacity:F0} m³");
                 ImGui.PopStyleColor();
                 if (vehicle.RoadRoute != null)
                 {
@@ -598,17 +726,111 @@ namespace ForesTycoon
             }
         }
 
-        private static (string, NVec4) VehicleStatus(Vehicle vehicle)
+        private (string, NVec4) VehicleStatus(Vehicle vehicle)
         {
             if (vehicle.RouteBlocked) return ("Útkapcsolatra vár", HudTheme.Bad);
             return vehicle.TransportState switch
             {
-                VehicleTransportState.Waiting => ("Faanyagra vár", HudTheme.AmberAccent),
+                VehicleTransportState.Waiting => (WaitReason(vehicle), HudTheme.AmberAccent),
                 VehicleTransportState.Loading => ("Rakodik", HudTheme.Info),
                 VehicleTransportState.Unloading => ("Lerakodik", HudTheme.Info),
                 VehicleTransportState.Returning => ("Üres visszaút", HudTheme.Muted),
                 _ => vehicle.CargoAmount > 0 ? ("Rakott menet", HudTheme.Good) : ("Üres menet", HudTheme.Muted)
             };
+        }
+
+        /// <summary>The known reason a loading truck stands still, in the player's words.</summary>
+        private string WaitReason(Vehicle vehicle)
+        {
+            var truck = vehicle.FleetOwner;
+            if (truck?.Source == null) return "Faanyagra vár";
+            if (world.Logistics.TruckHeld(truck)) return "Vár: a szabályprojekt most nem engedi";
+            if (world.Logistics.AvailableFor(truck) <= 0) return $"Vár: nincs elszállítható fa a #{truck.Source.Id} sarangon";
+            return "Faanyagra vár";
+        }
+
+        /// <summary>Why a working processor or forwarder stands still, when the simulation knows it; null while it works.</summary>
+        private string MachineWaitReason(ForestMachine machine)
+        {
+            if (!machine.Working) return null;
+            var logistics = world.Logistics;
+            if (machine.PathBlocked)
+                return machine.State == ForestMachineState.Driving ? "vár: megszakadt előtte a nyom vagy az út"
+                    : machine.Kind == ForestMachineKind.Harvester ? $"vár: nem jut vissza a #{machine.Target?.Id} sarangjához"
+                    : machine.Cargo > 0.01f ? $"vár: nincs járható út ide: {DestinationName(machine.Destination)}"
+                    : $"vár: nincs járható út a #{machine.Source.Id} sarangig";
+            if (machine.Kind == ForestMachineKind.Harvester) {
+                if (machine.State != ForestMachineState.Parked) return null;
+                if (machine.Target is { FreeSpace: <= 0 } full) return $"vár: megtelt a #{full.Id} sarang";
+                return machine.HasWork ? "vár" : "vár: nincs elérhető jelölt fa";
+            }
+            var destination = logistics.StackAt(machine.Destination);
+            if (destination is { FreeSpace: <= 0 } && machine.State is ForestMachineState.Parked or ForestMachineState.Unloading)
+                return $"vár: megtelt a #{destination.Id} rakodó";
+            if (machine.State != ForestMachineState.Parked) return null;
+            if (machine.Source.Available(machine.DestinationGrade) > 0) return "vár";
+            return machine.SourceFed ? $"vár, amíg gyűlik a fa a #{machine.Source.Id} sarangon"
+                : $"vár: a #{machine.Source.Id} sarangra nem hord fát senki";
+        }
+
+        // ── Stalls: a truck waiting or cut off for a minute of game time gets one journal row until it moves again ──
+        // The tile under the pointer when a forestry gesture ended: where its result is confirmed.
+        private int forestryReleaseTile = -1;
+        private const double StallSeconds = 60;
+        private readonly Dictionary<int, double> stalledSince = new();
+        private double nextStallCheck;
+
+        private void TrackStalls()
+        {
+            double now = frameClock.TotalTimeSeconds;
+            if (now < nextStallCheck || world.Environment == null || world.Logistics == null) return;
+            nextStallCheck = now + 2;
+            double time = world.Environment.Time;
+            foreach (var truck in world.Logistics.Trucks)
+            {
+                var vehicle = truck.Vehicle;
+                string key = "stall:" + truck.Id;
+                bool stalled = vehicle != null && truck.Phase == TruckPhase.Working
+                    && (vehicle.RouteBlocked || vehicle.TransportState == VehicleTransportState.Waiting);
+                if (!stalled) { stalledSince.Remove(truck.Id); journal.RemoveAll(e => e.Key == key); continue; }
+                if (!stalledSince.TryGetValue(truck.Id, out double since)) stalledSince[truck.Id] = since = time;
+                if (time - since < StallSeconds) continue;
+                var (reason, colour) = VehicleStatus(vehicle);
+                AddJournal($"Rönkszállító #{truck.Id} · {reason}", colour, truck.Source?.Tile ?? -1, key);
+            }
+            foreach (var machine in world.Logistics.Machines)
+            {
+                string key = "stall:m" + machine.Id, reason = MachineWaitReason(machine);
+                if (reason == null) { stalledSince.Remove(-machine.Id - 1); journal.RemoveAll(e => e.Key == key); continue; }
+                // Machines share the table with trucks under negative ids.
+                if (!stalledSince.TryGetValue(-machine.Id - 1, out double since)) stalledSince[-machine.Id - 1] = since = time;
+                if (time - since < StallSeconds) continue;
+                string name = machine.Kind == ForestMachineKind.Harvester ? "Processzor" : "Forwarder";
+                AddJournal($"{name} #{machine.Id} · {reason}", HudTheme.AmberAccent, machine.Tile, key);
+            }
+        }
+
+        // ── Accepted orders: a check and one widening ring on the target, gone after a moment ──
+        private const float ConfirmSeconds = 1.4f;
+        private readonly List<(int Tile, double Born)> confirmations = new();
+
+        private void Confirm(int tile) { if (tile >= 0) confirmations.Add((tile, ImGui.GetTime())); }
+
+        private void DrawConfirmations()
+        {
+            double now = ImGui.GetTime();
+            confirmations.RemoveAll(c => now - c.Born > ConfirmSeconds);
+            var dl = ImGui.GetBackgroundDrawList();
+            foreach (var (tile, born) in confirmations)
+            {
+                if (!WorldToScreen(world.SelectionPoint(tile, .5f, .5f), out var at)) continue;
+                float age = (float)((now - born) / ConfirmSeconds);
+                uint ink = ImGui.ColorConvertFloat4ToU32(HudTheme.Good with { W = 1 - age * age });
+                dl.AddCircleFilled(at, 13, ImGui.ColorConvertFloat4ToU32(new NVec4(0.08f, 0.1f, 0.08f, 0.75f * (1 - age * age))));
+                dl.AddCircle(at, 13 + 9 * UiMotion.Progress(born, .45f), ink, 0, 2f);
+                dl.AddLine(at + new NVec2(-6, 0), at + new NVec2(-2, 5), ink, 2.5f);
+                dl.AddLine(at + new NVec2(-2, 5), at + new NVec2(7, -5), ink, 2.5f);
+            }
         }
 
         private void DrawForestryWindow()
@@ -631,14 +853,32 @@ namespace ForesTycoon
 
             ImGui.SeparatorText("Faanyag");
             float remaining = world.Logistics.PublishedRemaining;
-            HudTheme.KeyValue("Elszállításra vár", $"{remaining:F1} m³");
-            HudTheme.KeyValue("Leszállítva", $"{world.DeliveredTimber:F1} m³");
+            HudTheme.KeyValue("Elszállításra vár", HudTheme.Timber(remaining));
+            HudTheme.KeyValue("Leszállítva", HudTheme.Timber(world.DeliveredTimber));
             if (world.Logistics != null)
             {
-                HudTheme.KeyValue("Kitermelési ter.", $"{world.Logistics.Sites.Count} db · {remaining:F1} m³ hátra");
-                if (world.Logistics.Mills.Count > 0) ImGui.SeparatorText("Fűrészmalmok");
-                foreach (var mill in world.Logistics.Mills)
-                    HudTheme.IconText(GameIcon.Sawmill, $"#{mill.TileId}: átvett {mill.Received:F1} m³ · feldolgozott {mill.Processed:F1} m³");
+                HudTheme.KeyValue("Kitermelési ter.", $"{world.Logistics.Sites.Count} db · {HudTheme.Timber(remaining)} hátra");
+                bool seasonal = world.Tuning.BaseValue(Tune.SeasonalForestry) >= .5;
+                if (ImGui.Checkbox("Idényhez kötött telepítés és fakitermelés", ref seasonal)) {
+                    var values = world.Tuning.ToOverrides();
+                    values[nameof(Tune.SeasonalForestry)] = seasonal ? 1 : 0;
+                    world.QueueTuning(values);
+                }
+                var calendar = new ForestWorkCalendar(world.Forest.ForestYear);
+                string State(string hook) => calendar.Allows(world.Forest.Gameplay, hook) ? "nyitva" : "zárva";
+                ImGui.TextWrapped($"{calendar.Month}. hónap · Ápolás {State("forest.careSeason")}" +
+                    (seasonal ? $" · Telepítés {State("forest.plantSeason")} · Döntés {State("forest.fellSeason")}" : ""));
+                if (seasonal) foreach (var site in world.Logistics.Sites) {
+                    int tile = site.Tiles[0];
+                    ImGui.TextUnformatted($"Vágásterület #{tile} · {(world.Logistics.CampOpen(site) ? "döntés engedélyezve" : "döntés szünetel")}");
+                    if (ImGui.SmallButton($"Élelem +{world.Logistics.ContractSize} (készlet {site.Food})##camp{tile}"))
+                        world.QueueIndustrySupply(tile, IndustrySupply.Food);
+                }
+                if (world.Logistics.Mills.Count > 0) ImGui.SeparatorText("Ipari üzemek");
+                foreach (var mill in world.Logistics.Mills) {
+                    IndustryPanel.Draw(world, mill);
+                }
+                ImGui.TextWrapped(world.Logistics.Status);
             }
 
             if (world.TryGetForestStand(world.HoveredTileId, out ForestStand stand))
@@ -666,7 +906,7 @@ namespace ForesTycoon
             HudTheme.KeyValue("Besugárzás", $"{environment.Radiation * 100:0}%");
             HudTheme.Meter("Gyökérzóna átlagos víztelítettsége", (float)environment.MeanSoil, $"{environment.MeanSoil * 100:0}%",
                 new NVec4(0.36f, 0.62f, 0.86f, 1f));
-            ImGui.TextDisabled($"1 erdőév = {environment.ForestYearSeconds / GamePace / 60:0.#} perc 1×-en, {environment.ForestYearSeconds / GamePace / 60 / GameSpeed:0.#} perc most");
+            ImGui.TextDisabled($"1 erdőév = {environment.ForestYearSeconds / GamePace / 60:0.#} perc 1×-en, {environment.ForestYearSeconds / GamePace / 60 / Math.Max(.1, world.MeasuredCalendarSpeed):0.#} perc most");
             if (world.Soils != null && ImGui.CollapsingHeader("Talaj, víz és klíma térképe"))
                 EcologyRasterView.Draw(world.Soils, environment, ref ecologyRasterLayer, ref ecologyRasterSelection);
 
@@ -696,18 +936,31 @@ namespace ForesTycoon
             UpdateRoadSurvey();
             world.SetManagementOverlay(projecting ? management.OverlayColours(world) : showRoadBuffers ? roadSurvey?.Overlay : null);
             world.Graphics.HideTrees = projecting && management.ModelTrees;
+            world.Graphics.ProjectCrownContours = projecting && management.Current == ManagementView.Lens.Stand;
             if (projecting && management.Current == ManagementView.Lens.Todo) DrawManagementMarkers();
             if (!BeginGameWindow("Erdőgazdálkodás", ref showManagement, new NVec2(20, toolbarBottom + 10), 640)) return;
             var request = management.Draw(world);
             ImGui.End();
             if (request.Kind == ManagementRequestKind.None) return;
-            if (world.TryGetTileCenter(request.TileId, out var centre)) FocusOn(centre, Math.Max(zoom, 30));
+            if (request.Kind is ManagementRequestKind.ShowCompartment or ManagementRequestKind.OpenTreatmentPlan) FocusCompartment();
+            else if (world.TryGetTileCenter(request.TileId, out var centre)) FocusOn(centre, Math.Max(zoom, 30));
             switch (request.Kind)
             {
+                case ManagementRequestKind.ShowCompartment:
+                case ManagementRequestKind.OpenTreatmentPlan:
+                    verb = Verb.Tend;
+                    SelectTool(TerrainEditTool.Compartment);
+                    showManagement = false;
+                    if (request.Kind == ManagementRequestKind.OpenTreatmentPlan) showTreatmentPlan = true;
+                    break;
                 case ManagementRequestKind.Plant:
                     interaction.PlantingSpecies = request.Species;
                     SelectTool(TerrainEditTool.PlantForest);
                     ShowToast($"Erdőtelepítés: {ForestSpeciesName(request.Species)}. Húzással jelöld ki a területet.", HudTheme.Info);
+                    break;
+                case ManagementRequestKind.Thin:
+                    SelectTool(TerrainEditTool.ThinForest);
+                    ShowToast("Gyérítés: válassz erélyt, majd jelöld ki a területet.", HudTheme.Info);
                     break;
                 case ManagementRequestKind.Harvest:
                     SelectTool(TerrainEditTool.HarvestForest);
@@ -745,6 +998,13 @@ namespace ForesTycoon
                     float marker = size * (issue == ManagementIssue.Harvestable ? 0.75f : 0.85f + 0.08f * survey[best].Severity);
                     draw.AddCircleFilled(screen, marker * 0.55f, ImGui.ColorConvertFloat4ToU32(ManagementView.IssueColor(issue) with { W = 0.9f }));
                     draw.AddCircle(screen, marker * 0.55f, 0xc0ffffff, 0, 1.5f);
+                    // Serious issues breathe a soft halo in their own colour, so attention follows severity.
+                    if (survey[best].Severity > .5f && issue != ManagementIssue.Harvestable)
+                    {
+                        float breath = UiMotion.Pulse();
+                        draw.AddCircle(screen, marker * (0.62f + 0.16f * breath),
+                            ImGui.ColorConvertFloat4ToU32(ManagementView.IssueColor(issue) with { W = 0.55f * (1 - breath) + 0.15f }), 0, 2f);
+                    }
                     GameIcons.Draw(draw, ManagementView.Icon(issue), screen - new NVec2(marker * 0.38f), marker * 0.76f, 0xffffffff);
                 }
         }
@@ -756,7 +1016,40 @@ namespace ForesTycoon
 
             int quality = (int)g.Quality;
             if (ImGui.Combo("Minőség", ref quality, "Alacsony\0Közepes\0Magas\0")) g.Quality = (GraphicsQuality)quality;
+            int forestDetail = (int)g.ForestQuality.Mode;
+            if (ImGui.Combo("Famodell", ref forestDetail, "Adaptív\0Rögzített közepes\0Rögzített magas\0Zoom alapján\0")) {
+                g.ForestQuality.Mode = (ForestDetailMode)forestDetail;
+                if (RememberDisplayPreferences) forestDetailSaveFailed = !ForestDetailPreference.Save(g.ForestQuality.Mode);
+            }
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("Az adaptív mód tartós GPU-terhelés alapján vált. A magas szinthez elegendő grafikus memória szükséges.");
+            HudTheme.KeyValue("Famodell célszintje", world.CurrentForestLod switch {
+                ForestLod.Near => "Magas", ForestLod.Medium => "Közepes", _ => "Távoli"
+            });
+            int readyForest = world.ReadyVisibleForestChunks(world.CurrentForestLod);
+            if (readyForest < world.VisibleChunkCount)
+                ImGui.TextDisabled($"{readyForest}/{world.VisibleChunkCount} erdőszakasz kész a célszinten.");
+            if (world.ForestNearMemoryLimited)
+                ImGui.TextDisabled("A magas szinthez kevés a videomemória.");
+            else if (g.ForestQuality.Mode == ForestDetailMode.Adaptive && world.CurrentForestLod == ForestLod.Far)
+                ImGui.TextDisabled("Csökkentett részletesség a GPU terhelése miatt.");
+            if (forestDetailSaveFailed) ImGui.TextDisabled("A famodell módját nem sikerült elmenteni.");
+            if (!string.IsNullOrEmpty(graphicsAdapter)) ImGui.TextWrapped($"GPU · {graphicsAdapter}");
 
+            ImGui.SetNextItemWidth(200);
+            int generation = g.CurvedEstate ? 1 : 0;
+            if (ImGui.Combo("Birtok terepmodellje", ref generation, "I. Klasszikus\0II. Íves\0")) {
+                g.CurvedEstate = generation == 1;
+                g.TerrainReliefView = 0;
+                if (RememberDisplayPreferences)
+                    terrainPreferenceFailed = !DisplayPreference.Save(DisplayPreference.TerrainFile, (TerrainGeneration)generation);
+            }
+            if (terrainPreferenceFailed) ImGui.TextDisabled("A terepmodell választását nem sikerült elmenteni.");
+            ImGui.SetNextItemWidth(200);
+            ImGui.Combo("3D nézet", ref g.TerrainReliefView, "Birtok\0Klasszikus domborzat\0Íves domborzat\0");
+            if (g.TerrainReliefView != 0)
+                ImGui.TextWrapped("A saját térképed terepe, vizei és útjai. Az emelés, a süllyesztés és az útépítés itt is a birtokot módosítja.");
+            if (ImGui.Button("Terepmodell-próba")) showTerrainStudy = true;
             if (!g.Enhanced)
             {
                 ImGui.TextColored(HudTheme.AmberAccent, "Klasszikus színalapú mód aktív.");
@@ -799,7 +1092,8 @@ namespace ForesTycoon
             ImGui.Checkbox("Textúrák", ref g.Textures);
             ImGui.SameLine(170);
             ImGui.Checkbox("Csemperács", ref g.ShowGrid);
-            ImGui.Checkbox("Erdőtelepítések jelölése", ref g.ShowPlantations);
+            ImGui.Checkbox("Kövek, vadvirágok, füvek és cserjék", ref g.GroundDecor);
+            ImGui.Checkbox("Telepítések és erdőrészlethatárok", ref g.ShowPlantations);
             ImGui.Checkbox("Járműkontúrok", ref g.VehicleOutlines);
             ImGui.SameLine(170);
             ImGui.Checkbox("Szarvaskontúrok", ref g.WildlifeOutlines);
@@ -824,6 +1118,53 @@ namespace ForesTycoon
             ImGui.End();
         }
 
+        // Test triggers for natural disturbances, always on screen while testing. Each goes through the command
+        // journal, so saves replay it.
+        private bool showDisturbanceTest = true;
+        private void DrawDisturbanceTestWindow()
+        {
+            if (!showDisturbanceTest) return;
+            var g = world.Graphics;
+            ImGui.SetNextWindowPos(new NVec2(Width - 12, toolbarBottom + 10), ImGuiCond.FirstUseEver, new NVec2(1, 0));
+            if (ImGui.Begin("Zavarás teszt", ref showDisturbanceTest, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse))
+            {
+                if (ImGui.Button("Tűz"))
+                {
+                    int tile = world.VisibleForestTileNearestCentre();
+                    if (tile >= 0) world.QueueDisturbance(DisturbanceTrigger.Fire, tile);
+                    disturbanceStatus = tile >= 0 ? "Tűz a nézet közepén." : "Nincs erdő a nézetben.";
+                }
+                ImGui.SameLine();
+                if (ImGui.Button("Vihar"))
+                {
+                    world.QueueWeather(WeatherPreset.Storm, 60, 120); g.AutomaticWeather = true;
+                    disturbanceStatus = "Vihar: a fák hajlanak, a karcsúak kidőlnek.";
+                }
+                ImGui.SameLine();
+                if (ImGui.Button("Hóvihar"))
+                {
+                    g.ExperimentalSnow = true; world.QueueWeather(WeatherPreset.Snow, 60, 120); g.AutomaticWeather = true;
+                    disturbanceStatus = "Hóvihar.";
+                }
+                ImGui.SameLine();
+                if (ImGui.Button("Hótörés"))
+                {
+                    g.ExperimentalSnow = true; world.QueueWeather(WeatherPreset.Snow, 60, 120); g.AutomaticWeather = true;
+                    world.QueueDisturbance(DisturbanceTrigger.SnowLoad, -1);
+                    disturbanceStatus = "Nehéz hó a koronákon: a karcsú fenyők törnek.";
+                }
+                ImGui.SameLine();
+                if (ImGui.Button("Törlés"))
+                {
+                    world.QueueDisturbance(DisturbanceTrigger.ClearEffects, -1); world.QueueWeather(WeatherPreset.Sunny, 0, 20);
+                    disturbanceStatus = "Tüzek eloltva, derült idő.";
+                }
+                if (disturbanceStatus.Length > 0) ImGui.TextDisabled(disturbanceStatus);
+                HudTheme.KeyValue("Részecskék", $"{world.DisturbanceParticleCount}");
+            }
+            ImGui.End();
+        }
+
         // ── Developer tools: everything that is not part of playing the game ─
         private void DrawDeveloperWindow()
         {
@@ -841,25 +1182,30 @@ namespace ForesTycoon
                 {
                     try
                     {
-                        string json = System.IO.File.ReadAllText(ruleModelPath);
+                        var (published, expected) = RuleProjectFile.Read(ruleProjectLink.Path);
+                        var (json, _) = RuleProjectFile.Read(ruleModelPath);
+                        if (json == null) throw new System.IO.FileNotFoundException("A szabálymodell nem található.", ruleModelPath);
                         using var document = System.Text.Json.JsonDocument.Parse(json);
                         string schema = document.RootElement.TryGetProperty("schema", out var schemaValue) ? schemaValue.GetString() : null;
-                        var project = world.RuleProjectDocument;
+                        RuleProject project;
                         if (schema == "forest-rule-project")
                         {
                             project = RuleProject.FromJson(json);
                         }
                         else if (schema == "forest-behaviors")
                         {
+                            project = published == null ? world.RuleProjectDocument : RuleProject.FromJson(published);
                             project.Behaviors = BehaviorModel.FromJson(json);
                         }
                         else if (schema == "forest-current-rules")
                         {
+                            project = published == null ? world.RuleProjectDocument : RuleProject.FromJson(published);
                             var catalog = GameRuleCatalog.FromJson(json);
                             project.Tuning = catalog.TuningOverrides();
                         }
                         else throw new System.IO.InvalidDataException("Teljes szabályprojektet válassz; a külön útkopási modell megszűnt.");
-                        GameWorld.ValidateRuleProject(project); RuleProject.WriteAtomic(ruleProjectLink.Path, project.ToJson());
+                        GameWorld.ValidateRuleProject(project);
+                        RuleProjectFile.Write(ruleProjectLink.Path, project.ToJson(), expected);
                         ruleImportStatus = "A közös szabályprojekt frissült; a játék automatikusan alkalmazza.";
                     }
                     catch (Exception e) when (e is System.IO.IOException or System.Text.Json.JsonException or ArgumentException or InvalidOperationException or UnauthorizedAccessException or NotSupportedException)
@@ -979,44 +1325,37 @@ namespace ForesTycoon
         }
 
         // ── Hotkeys ──────────────────────────────────────────────────────────
-        private bool HandleHotkey(KeyboardKeyEventArgs e)
+        private bool HandleShortcut(GameShortcut shortcut)
         {
-            if (imgui != null && ImGui.GetIO().WantTextInput) return false;
-            bool command = e.Modifiers.HasFlag(KeyModifiers.Control) || e.Modifiers.HasFlag(KeyModifiers.Super);
-            if (command)
+            switch (shortcut)
             {
-                if (e.Key == Keys.S) { QuickSave(); return true; }
-                if (e.Key == Keys.L) { QuickLoad(); return true; }
-                return false;
-            }
-
-            switch (e.Key)
-            {
-                case Keys.Space: simulationClock.IsPaused = !simulationClock.IsPaused; return true;
-                case Keys.Escape: verb = Verb.None; SelectTool(TerrainEditTool.Inspect); return true;
-                case Keys.Q: ChooseVerb(Verb.Observe); return true;
-                case Keys.W: ChooseVerb(Verb.Tend); return true;
-                case Keys.R: ChooseVerb(Verb.Build); return true;
-                case Keys.D1: SelectTool(TerrainEditTool.Inspect); return true;
-                case Keys.D2: SelectTool(TerrainEditTool.Raise); return true;
-                case Keys.D3: SelectTool(TerrainEditTool.Lower); return true;
-                case Keys.D4: SelectTool(TerrainEditTool.Road); return true;
-                case Keys.D5: SelectTool(TerrainEditTool.RoadRemove); return true;
-                case Keys.D6: SelectTool(TerrainEditTool.PlantForest); return true;
-                case Keys.D7: SelectTool(TerrainEditTool.HarvestForest); return true;
-                case Keys.D8: SelectTool(TerrainEditTool.PlaceSawmill); return true;
-                case Keys.D9: SelectTool(TerrainEditTool.RoadRepair); return true;
-                case Keys.D0: SelectTool(TerrainEditTool.SkidTrail); return true;
-                case Keys.T: ChooseVerb(Verb.Transport); return true;
-                case Keys.V: showVehicles = !showVehicles; return true;
-                case Keys.F: showForestry = !showForestry; return true;
-                case Keys.E: ChooseVerb(Verb.Produce); return true;
-                case Keys.K: showEnvironment = !showEnvironment; return true;
-                case Keys.M: showManagement = !showManagement; return true;
-                case Keys.G: showGraphics = !showGraphics; return true;
-                case Keys.F12: showDeveloper = !showDeveloper; return true;
-                case Keys.F1: showHelp = !showHelp; return true;
-                case Keys.Home: ResetCamera(); return true;
+                case GameShortcut.Save: QuickSave(); return true;
+                case GameShortcut.Load: QuickLoad(); return true;
+                case GameShortcut.Pause: simulationClock.IsPaused = !simulationClock.IsPaused; return true;
+                case GameShortcut.Inspect: verb = Verb.None; SelectTool(TerrainEditTool.Inspect); return true;
+                case GameShortcut.Observe: ChooseVerb(Verb.Observe); return true;
+                case GameShortcut.Tend: ChooseVerb(Verb.Tend); return true;
+                case GameShortcut.Build: ChooseVerb(Verb.Build); return true;
+                case GameShortcut.InspectTool: SelectTool(TerrainEditTool.Inspect); return true;
+                case GameShortcut.Raise: SelectTool(TerrainEditTool.Raise); return true;
+                case GameShortcut.Lower: SelectTool(TerrainEditTool.Lower); return true;
+                case GameShortcut.Road: SelectTool(TerrainEditTool.Road); return true;
+                case GameShortcut.RemoveRoad: SelectTool(TerrainEditTool.RoadRemove); return true;
+                case GameShortcut.Plant: SelectTool(TerrainEditTool.PlantForest); return true;
+                case GameShortcut.Harvest: SelectTool(TerrainEditTool.HarvestForest); return true;
+                case GameShortcut.Mill: SelectTool(TerrainEditTool.PlaceSawmill); return true;
+                case GameShortcut.RepairRoad: SelectTool(TerrainEditTool.RoadRepair); return true;
+                case GameShortcut.SkidTrail: SelectTool(TerrainEditTool.SkidTrail); return true;
+                case GameShortcut.Transport: ChooseVerb(Verb.Transport); return true;
+                case GameShortcut.Vehicles: showVehicles = !showVehicles; return true;
+                case GameShortcut.Forestry: showForestry = !showForestry; return true;
+                case GameShortcut.Produce: ChooseVerb(Verb.Produce); return true;
+                case GameShortcut.Environment: showEnvironment = !showEnvironment; return true;
+                case GameShortcut.Management: showManagement = !showManagement; return true;
+                case GameShortcut.Graphics: showGraphics = !showGraphics; return true;
+                case GameShortcut.Developer: showDeveloper = !showDeveloper; return true;
+                case GameShortcut.Help: showHelp = !showHelp; return true;
+                case GameShortcut.ResetCamera: ResetCamera(); return true;
             }
             return false;
         }
@@ -1032,10 +1371,33 @@ namespace ForesTycoon
         }
 
         private Vector3 cameraFocus;
+        private (int id, bool isTruck)? focusedActor;
+        private Vector2 focusUv = new(.5f, .46f);
+
+        private void UpdateDioramaFocus()
+        {
+            var target = new Vector2(.5f, .46f);
+            if (focusedActor is { } selected) {
+                long? actorId = selected.id;
+                if (selected.isTruck) {
+                    var truck = world.Logistics.Trucks.Find(t => t.Id == selected.id);
+                    actorId = truck?.Vehicle is { } vehicle ? ActorPresentationEvents.TruckId(vehicle) : null;
+                    if (actorId == null && truck != null) cameraFocus = truck.Home.Position;
+                }
+                foreach (var actor in presenter.Frame.Emitters)
+                    if (actor.Id == actorId) { cameraFocus = actor.Position; break; }
+                Vector3 view = WorldToView(cameraFocus, rotx, roty);
+                var uv = new Vector2((float)(view.X - screenX) * zoom / Width, (float)(view.Y - screenY) * zoom / Height);
+                if (uv.X > .04f && uv.X < .96f && uv.Y > .05f && uv.Y < .95f) target = uv;
+            }
+            focusUv = Vector2.Lerp(focusUv, target, 1 - MathF.Exp(-9 * frameClock.DeltaTimeSeconds));
+            world.Graphics.FocusUv = focusUv;
+        }
 
         /// <summary>Centres the view on a world point at the given zoom.</summary>
         private void FocusOn(Vector3 point, float newZoom)
         {
+            focusedActor = null;
             cameraFocus = point;
             rotationPivotActive = false;
             targetRotY = roty;
@@ -1056,16 +1418,21 @@ namespace ForesTycoon
             species == ForestSpecies.None ? "nincs" : ForestSpeciesTraits.For(species).Name.ToLowerInvariant();
 
         private static bool ForestryActionSucceeded(ForestryActionResult result) =>
-            result == ForestryActionResult.Designated || result == ForestryActionResult.Planted || result == ForestryActionResult.Harvested;
+            result is ForestryActionResult.Tended or ForestryActionResult.Designated or ForestryActionResult.ThinningDesignated or ForestryActionResult.Planted or ForestryActionResult.Harvested;
 
         private static string ForestryActionText(ForestryActionResult result) => result switch
         {
+            ForestryActionResult.Tended => "Az ültetvény ápolása elkészült.",
+            ForestryActionResult.OutOfSeason => "A művelet a jelenlegi hónapban szünetel.",
+            ForestryActionResult.NoEligiblePlantation => "Nincs idén ápolható fiatal telepítés a területen.",
             ForestryActionResult.Planted => "Ültetés sikeres – a facsemete már látható.",
+            ForestryActionResult.ThinningDesignated => "Gyérítés kijelölve. A megjelölt fákat a processzor termeli ki.",
             ForestryActionResult.Designated => "Kitermelési terület kijelölve – a fák rakodáskor fogynak.",
             ForestryActionResult.Harvested => "Fakitermelés sikeres.",
             ForestryActionResult.TileOccupied => "Ültetés sikertelen: a csempe már foglalt.",
             ForestryActionResult.UnsuitableTerrain => "Ültetés sikertelen: víz, út vagy térképszél.",
             ForestryActionResult.NoForest => "Nincs kitermelhető fa ezen a csempén.",
+            ForestryActionResult.PreviewChanged => "A jelölés megváltozott. Kérj új gyérítési előnézetet.",
             _ => "Érvénytelen erdészeti művelet."
         };
     }

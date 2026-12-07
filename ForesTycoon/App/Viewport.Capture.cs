@@ -10,13 +10,20 @@ namespace ForesTycoon
     sealed partial class Viewport
     {
         private readonly string captureDirectory;
-        private readonly bool captureSeasons;
+        private readonly bool captureSeasons, captureOakTour;
+        private int oakWorkShot;
+        private ulong oakHoldUntil;
+        private double oakWorkStarted;
+        private ulong? oakCycleStart, oakLastSample;
+        private long oakContact;
         private bool seasonalCaptureStarted;
         private int seasonalCaptureSample;
         private ulong seasonalCaptureFrames;
+        private int captureParcelTile = -1, captureU, captureV;
 
         private void RunCaptureScript()
         {
+            if (captureOakTour) { RunOakTour(); return; }
             if (captureSeasons) { RunSeasonalCapture(); return; }
             void Save(string name)
             {
@@ -53,7 +60,7 @@ namespace ForesTycoon
                 case 271:
                     world.Graphics.ShowGrid = true;
                     SelectTool(TerrainEditTool.Inspect);
-                    GameSpeed = 256;
+                    GameSpeed = ForestCalendar.MaximumSpeed;
                     simulationClock.IsPaused = false;
                     break;
                 case 285: Save("07-fast-forward-menu"); break;
@@ -84,7 +91,174 @@ namespace ForesTycoon
                     break;
                 }
                 case 470: Save("14-diorama-sides"); break;
-                case 471: Close(); break;
+                case 471: ResetCamera(); showVehicles = false; ChooseVerb(Verb.Produce); break;
+                case 472:
+                {
+                    // A compartment around the densest stand, hovered with the harvest tool: the scope label before a click.
+                    management.EnsureSurvey(world);
+                    var survey = management.Survey;
+                    if (survey == null) break;
+                    int densest = 0;
+                    for (int t = 1; t < survey.Length; t++) if (survey[t].Trees > survey[densest].Trees) densest = t;
+                    var settings = world.Map.Settings;
+                    for (int u = 2; u < settings.TileColumns - 3; u++)
+                        for (int v = 2; v < settings.TileRows - 3; v++)
+                            if (world.Map.GetTile(u, v).Id == densest) {
+                                int Corner(int du, int dv) => world.Map.GetTile(u + du, v + dv).Id;
+                                world.QueueCompartment([Corner(-2, -2), Corner(2, -2), Corner(2, 2), Corner(-2, 2)]);
+                                world.ExecutePendingCommands();
+                                captureParcelTile = densest; captureU = u; captureV = v;
+                            }
+                    break;
+                }
+                case 473:
+                    if (world.TryGetTileCenter(captureParcelTile, out var centre)) FocusOn(centre, System.Math.Max(zoom, 30));
+                    break;
+                case > 480 and < 500: UpdateHover(Width / 2, Height / 2); interaction.UpdateGesture(); break;
+                case 500: Save("15-forestry-scope"); break;
+                case 501: Confirm(world.HoveredTileId); break;
+                case 506: Save("16-order-accepted"); break;
+                case 507:
+                    ChooseVerb(Verb.Tend); SelectTool(TerrainEditTool.ThinForest);
+                    management.SelectTile(captureParcelTile);
+                    PreviewPickedCompartment(captureParcelTile, 30);
+                    break;
+                case 540: if (world.TryGetTileCenter(captureParcelTile, out var near)) FocusOn(near, 70); break;
+                case 570: Save("17-stem-marks"); break;
+                case 571: if (world.TryGetTileCenter(captureParcelTile, out var far)) FocusOn(far, 14); break;
+                case 600: Save("18-stem-marks-far"); break;
+                case 601:
+                {
+                    // Two named compartments, the first selected: name plates on the terrain and the order plate under it.
+                    management.Selection.ClearPreview();
+                    int Corner(int du, int dv) => world.Map.GetTile(System.Math.Clamp(captureU + du, 0, world.Map.Settings.TileColumns - 1),
+                        System.Math.Clamp(captureV + dv, 0, world.Map.Settings.TileRows - 1)).Id;
+                    world.QueueCompartment([Corner(3, -2), Corner(7, -2), Corner(7, 2), Corner(3, 2)]);
+                    world.ExecutePendingCommands();
+                    if (world.Logistics.CompartmentAt(captureParcelTile) is { } first) world.QueueCompartmentRename(first, "Tölgyes-dűlő");
+                    world.ExecutePendingCommands();
+                    ChooseVerb(Verb.Tend); SelectTool(TerrainEditTool.Compartment);
+                    management.SelectTile(captureParcelTile);
+                    if (world.TryGetTileCenter(captureParcelTile, out var middle)) FocusOn(middle, 30);
+                    break;
+                }
+                case 640: Save("19-compartment-orders"); break;
+                case 641: showCompartmentRegister = true; break;
+                case 660: Save("20-compartment-register"); break;
+                case 661:
+                    showCompartmentRegister = false; SelectTool(TerrainEditTool.Inspect);
+                    world.Graphics.CurvedEstate = true; ResetCamera();
+                    break;
+                case 700: Save("21-curved-estate"); break;
+                case 701:
+                {
+                    // The steepest node neighbourhood: where the rounded relief has the most to show.
+                    var map = world.Map; Node best = null; int relief = -1;
+                    for (int u = 1; u < map.Settings.NodeColumns - 1; u++)
+                        for (int v = 1; v < map.Settings.NodeRows - 1; v++) {
+                            int w = map.GetNode(u, v).W, d = 0;
+                            d = System.Math.Max(d, System.Math.Abs(w - map.GetNode(u + 1, v).W));
+                            d = System.Math.Max(d, System.Math.Abs(w - map.GetNode(u, v + 1).W));
+                            d += System.Math.Abs(w - map.GetNode(u - 1, v).W) + System.Math.Abs(w - map.GetNode(u, v - 1).W);
+                            if (d > relief) { relief = d; best = map.GetNode(u, v); }
+                        }
+                    if (best != null) FocusOn(new Vector3(best.xPos, best.yPos, best.zPos), 40f);
+                    break;
+                }
+                case 740: Save("22-curved-closeup"); break;
+                case 741:
+                {
+                    // The lake tile with a dry neighbour nearest the map centre: an inland shoreline, not the sea.
+                    var map = world.Map; Tile shore = null; float nearest = float.MaxValue;
+                    float cu = map.Settings.NodeColumns / 2f, cv = map.Settings.NodeRows / 2f;
+                    foreach (var tile in map.Tiles) {
+                        if (!map.HasDynamicWater(tile)) continue;
+                        var next = map.Tiles[System.Math.Min(tile.Id + 1, map.Tiles.Count - 1)];
+                        float d = (tile.W.U - cu) * (tile.W.U - cu) + (tile.W.V - cv) * (tile.W.V - cv);
+                        if (!map.HasDynamicWater(next) && d < nearest) { shore = tile; nearest = d; }
+                    }
+                    if (shore != null) FocusOn(new Vector3((shore.W.xPos + shore.E.xPos) / 2, (shore.W.yPos + shore.E.yPos) / 2, shore.E.zPos), 60f);
+                    break;
+                }
+                case 780: Save("23-curved-shore"); break;
+                case 781: Close(); break;
+            }
+        }
+
+        private void RunOakTour()
+        {
+            Directory.CreateDirectory(captureDirectory);
+            if (frameIndex == 1) simulationClock.IsPaused = true;
+            var site = world.Logistics.Sites[0];
+            world.TryGetTileCenter(site.Tiles[0], out var stand);
+            world.TryGetTileCenter(world.Logistics.Stacks[1].Tile, out var landing);
+            void Save(string name) => FramebufferCapture.SavePng(Path.Combine(captureDirectory, name + ".png"), FramebufferWidth, FramebufferHeight);
+            if (frameIndex == 30) { Save("estate"); FocusOn(stand, 20); }
+            if (frameIndex == 75) { Save("stand"); FocusOn(stand, 42); }
+            if (frameIndex == 130) Save("oak");
+            if (frameIndex >= 131 && frameIndex <= 220) {
+                Save($"pan-{frameIndex - 131:D3}");
+                float t = (frameIndex - 130) / 90f;
+                t = t * t * (3 - 2 * t);
+                FocusOn(Vector3.Lerp(stand, landing, t), 42 - 15 * t);
+            }
+            if (frameIndex == 221) {
+                Save("landing");
+                GameSpeed = 1;
+                simulationClock.IsPaused = false;
+                oakWorkStarted = frameClock.TotalTimeSeconds;
+            }
+            if (frameIndex <= 221) return;
+            // Seek between camera shots without changing the played-back machine motion.
+            if (!simulationClock.IsPaused && simulationClock.PendingSimulationSeconds < simulationClock.StepSeconds)
+                simulationClock.RequestTime(.5);
+            if (frameClock.TotalTimeSeconds - oakWorkStarted > 180)
+                throw new System.InvalidOperationException($"Oak haul did not complete work shot {oakWorkShot}.");
+            if (oakHoldUntil != 0) {
+                if (frameIndex < oakHoldUntil) return;
+                Save(oakWorkShot == 0 ? "grapple" : "truck");
+                if (oakWorkShot == 0) {
+                    oakCycleStart = world.SimulationTick;
+                    GameSpeed = 1;
+                }
+                oakWorkShot++;
+                oakHoldUntil = 0;
+                simulationClock.IsPaused = oakCycleStart.HasValue;
+            }
+            var fleet = world.Logistics;
+            var machine = fleet.Machines.Find(m => m.Kind == ForestMachineKind.Forwarder);
+            var truck = fleet.Trucks[0].Vehicle;
+            if (oakCycleStart is ulong start) {
+                ulong elapsed = world.SimulationTick - start;
+                if (world.SimulationTick != oakLastSample) {
+                    Save($"work-{elapsed:D4}");
+                    if (oakLastSample.HasValue && machine.LogContacts > oakContact)
+                        System.Console.WriteLine($"Oak haul work clip: timber contact at tick {elapsed}.");
+                    oakContact = machine.LogContacts;
+                    oakLastSample = world.SimulationTick;
+                    if (elapsed < 300 && machine.State == ForestMachineState.Unloading)
+                        simulationClock.RequestTime(simulationClock.StepSeconds * 2);
+                }
+                if (elapsed < 300 && machine.State == ForestMachineState.Unloading) return;
+                oakCycleStart = null;
+                simulationClock.IsPaused = false;
+                GameSpeed = 1;
+            }
+            long actor = oakWorkShot switch {
+                0 when machine.State == ForestMachineState.Unloading && machine.LogTransferVolume > 0 => machine.Id,
+                1 when truck != null && truck.CargoAmount > 0 && truck.CurrentSpeed > .001 => ActorPresentationEvents.TruckId(truck),
+                _ => -1
+            };
+            foreach (var sample in presenter.Frame.Emitters) {
+                if (actor != sample.Id) continue;
+                simulationClock.IsPaused = true;
+                FocusOn(sample.Position + Vector3.UnitZ * .6f, 65);
+                oakHoldUntil = frameIndex + 8;
+                break;
+            }
+            if (oakWorkShot == 2 && fleet.Mills[0].Received >= 1) {
+                System.Console.WriteLine($"Oak haul reached the mill at tick {world.SimulationTick}, delivered {fleet.Mills[0].Received:F2} m³, income {fleet.Income:F2} eFt.");
+                Close();
             }
         }
 
@@ -120,12 +294,14 @@ namespace ForesTycoon
             {
                 if (frameIndex < 30 || visible == 0 || near != visible) return;
                 seasonalCaptureStarted = true;
-                GameSpeed = 256;
+                GameSpeed = ForestCalendar.MaximumSpeed;
                 simulationClock.IsPaused = false;
+                return;
             }
             if (near != visible || world.ReadyVisibleForestChunks(ForestLod.Medium) != 0
                 || world.ReadyVisibleForestChunks(ForestLod.Far) != 0)
                 throw new System.InvalidOperationException($"Close-up seasonal LOD degraded: near={near}, visible={visible}.");
+            if (GameSpeed != 256 && world.HasQueuedOrRunningCommands) return;
             if (!world.Graphics.Diorama || GameSpeed != 256)
                 throw new System.InvalidOperationException("Seasonal capture lost the diorama or 256x speed.");
             seasonalCaptureFrames++;

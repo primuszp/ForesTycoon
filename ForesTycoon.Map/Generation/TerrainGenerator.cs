@@ -22,37 +22,40 @@ namespace ForesTycoon.Map
             this.seed = seed;
         }
 
-        /// <summary>Legenerálja a kvantált magasságot és a folyó-maszkot. size = nodeCols (négyzetes rács, 2^n+1).</summary>
-        public void Generate(int nodeCols, int nodeRows, int maxHeight, out int[,] targetW, out bool[,] isRiver)
+        /// <summary>Legenerálja a kvantált magasságot és a folyó-maszkot a négyzetes rácson.</summary>
+        public void Generate(int nodeCols, int nodeRows, int maxHeight, out int[,] targetW, out bool[,] isRiver, bool rolling = false)
         {
             var result = new WorkResult<(int[,] Heights, bool[,] Rivers)>();
-            SimulationWork.Complete(GenerateWork(nodeCols, nodeRows, maxHeight, result));
+            SimulationWork.Complete(GenerateWork(nodeCols, nodeRows, maxHeight, result, rolling));
             (targetW, isRiver) = result.Value;
         }
 
         internal IEnumerable<int> GenerateWork(int nodeCols, int nodeRows, int maxHeight,
-            WorkResult<(int[,] Heights, bool[,] Rivers)> result)
+            WorkResult<(int[,] Heights, bool[,] Rivers)> result, bool rolling = false)
         {
+            if (nodeCols < 2 || nodeCols != nodeRows)
+                throw new ArgumentException("Terrain generation requires a square node grid of at least 2×2.");
             int size = nodeCols;
+            int sampleSize = (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)(size - 1)) + 1;
             int[,] targetW; bool[,] isRiver;
             Random rnd = new Random(seed);
-            double[,] h = new double[size, size];
+            var h = new double[sampleSize, sampleSize];
             InitNoise(seed);
 
             // ── 1. Diamond-Square ─────────────────────────────────────────────
             h[0, 0] = rnd.NextDouble();
-            h[0, size - 1] = rnd.NextDouble();
-            h[size - 1, 0] = rnd.NextDouble();
-            h[size - 1, size - 1] = rnd.NextDouble();
+            h[0, sampleSize - 1] = rnd.NextDouble();
+            h[sampleSize - 1, 0] = rnd.NextDouble();
+            h[sampleSize - 1, sampleSize - 1] = rnd.NextDouble();
 
             double range = 1.0;
-            for (int step = size - 1; step > 1; step /= 2)
+            for (int step = sampleSize - 1; step > 1; step /= 2)
             {
                 int half = step / 2;
                 range *= Roughness;
 
-                for (int x = 0; x < size - 1; x += step)
-                    for (int y = 0; y < size - 1; y += step)
+                for (int x = 0; x < sampleSize - 1; x += step)
+                    for (int y = 0; y < sampleSize - 1; y += step)
                     {
                         yield return 1;
                         double avg = (h[x, y] + h[x + step, y] +
@@ -60,16 +63,35 @@ namespace ForesTycoon.Map
                         h[x + half, y + half] = avg + (rnd.NextDouble() * 2 - 1) * range;
                     }
 
-                for (int x = 0; x < size; x += half)
-                    for (int y = ((x / half) % 2 == 0) ? half : 0; y < size; y += step)
+                for (int x = 0; x < sampleSize; x += half)
+                    for (int y = ((x / half) % 2 == 0) ? half : 0; y < sampleSize; y += step)
                     {
                         yield return 1;
                         double sum = 0; int cnt = 0;
                         if (x - half >= 0) { sum += h[x - half, y]; cnt++; }
-                        if (x + half < size) { sum += h[x + half, y]; cnt++; }
+                        if (x + half < sampleSize) { sum += h[x + half, y]; cnt++; }
                         if (y - half >= 0) { sum += h[x, y - half]; cnt++; }
-                        if (y + half < size) { sum += h[x, y + half]; cnt++; }
+                        if (y + half < sampleSize) { sum += h[x, y + half]; cnt++; }
                         h[x, y] = sum / cnt + (rnd.NextDouble() * 2 - 1) * range;
+                    }
+            }
+
+            // Diamond-Square needs a power-of-two interval. Water and erosion use the actual tile spacing.
+            if (sampleSize != size)
+            {
+                var samples = h;
+                h = new double[size, size];
+                double scale = (sampleSize - 1d) / (size - 1);
+                for (int x = 0; x < size; x++)
+                    for (int y = 0; y < size; y++)
+                    {
+                        yield return 1;
+                        double sx = Math.Min(sampleSize - 1, x * scale), sy = Math.Min(sampleSize - 1, y * scale);
+                        int x0 = (int)sx, y0 = (int)sy;
+                        int x1 = Math.Min(x0 + 1, sampleSize - 1), y1 = Math.Min(y0 + 1, sampleSize - 1);
+                        double near = Lerp(samples[x0, y0], samples[x0, y1], sy - y0);
+                        double far = Lerp(samples[x1, y0], samples[x1, y1], sy - y0);
+                        h[x, y] = Lerp(near, far, sx - x0);
                     }
             }
 
@@ -100,11 +122,19 @@ namespace ForesTycoon.Map
                     double basinNoise = FBM(nx * 3.6 + 11.0, ny * 3.8 + 17.0, 4, 0.55);
                     double basinCarve = Math.Max(0.0, -basinNoise - 0.12) * 0.28;
                     double inlandRise = Math.Max(0.0, nx - 0.25) * 0.18;
+                    if (rolling)
+                    {
+                        // Domain-warped noise gives rounded hills and valleys; Diamond-Square keeps the large-scale layout.
+                        double wx = nx + FBM(nx * 2.0 + 31.0, ny * 2.0 + 7.0, 3, 0.5) * 0.35;
+                        double wy = ny + FBM(nx * 2.0 + 13.0, ny * 2.0 + 41.0, 3, 0.5) * 0.35;
+                        double hills = Math.Clamp(FBM(wx * 3.2, wy * 3.2, 5, 0.5) * 1.6 + 0.5, 0.0, 1.0);
+                        h[x, y] = h[x, y] * 0.45 + hills * 0.55;
+                    }
                     h[x, y] = Math.Max(0.0, Math.Min(1.0, h[x, y] * 0.78 + ridge + inlandRise - coastDrop - basinCarve));
                 }
 
             // ── 4. 3× simítás ─────────────────────────────────────────────────
-            for (int pass = 0; pass < 3; pass++)
+            for (int pass = 0, passes = rolling ? 1 : 3; pass < passes; pass++)
             {
                 double[,] s = new double[size, size];
                 for (int x = 0; x < size; x++)
@@ -143,7 +173,7 @@ namespace ForesTycoon.Map
                 for (int v = 0; v < nodeRows; v++)
                 {
                     yield return 1;
-                    double val = TerraceMap(h[u, v], maxHeight);
+                    double val = rolling ? h[u, v] : TerraceMap(h[u, v], maxHeight);
                     int height = (int)Math.Round(val * maxHeight);
                     targetW[u, v] = Math.Max(0, Math.Min(maxHeight, height));
                 }

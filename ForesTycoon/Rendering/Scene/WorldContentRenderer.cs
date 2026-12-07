@@ -7,6 +7,11 @@ namespace ForesTycoon
     internal sealed class WorldContentRenderer : IDisposable
     {
         private ImportedSceneAsset mill,fish;
+        // Detached stock props in the supplied mill model (two rows of logs and loose lumber).
+        // The actual wood in the yard is drawn from the mill's published inventory.
+        private static readonly HashSet<string> millStockProps = new(StringComparer.Ordinal) {
+            "Cylinder.030_low", "Cylinder.042_low", "Cube.019_low", "Cube.060_low"
+        };
         private readonly List<FishHabitat> habitats=new();
         private ulong fishRevision=ulong.MaxValue;
         internal int FishCount=>habitats.Count;
@@ -20,38 +25,64 @@ namespace ForesTycoon
             using var state=fish.BeginBatch();
             int index=0;
             foreach(var habitat in habitats){
-                double phase=context.SimulationTimeSeconds*0.22+habitat.Seed%628*0.01;
+                double phase=AnimationClock.Seconds(context)*0.22+habitat.Seed%628*0.01;
                 float radius=Math.Min(terrain.TileWidth,terrain.TileHeight)*0.22f;
                 Vector3 position=habitat.Position+new Vector3(MathF.Cos((float)phase)*radius,MathF.Sin((float)phase)*radius,MathF.Sin((float)phase*1.3f)*0.05f);
                 if(!RenderDevice.Visibility.SphereVisible(position,2)){index++;continue;}
-                fish.Pose.Evaluate("ArmatureAction",context.SimulationTimeSeconds+index*0.71);
+                fish.Pose.Evaluate("ArmatureAction",AnimationClock.Seconds(context)+index*0.71);
                 fish.Draw(Matrix4.CreateRotationZ((float)phase+MathF.PI/2)*Matrix4.CreateTranslation(position),settings,state);index++;
             }
         }
         internal void DrawMills(Terrain terrain,ForestryLogistics logistics,GraphicsSettings settings)
         {
             if(logistics==null||logistics.Mills.Count==0)return;
+            bool sawmills = false;
+            foreach (var building in logistics.Mills) {
+                if (building.Works is { Operational: false } works) {
+                    ForestMachineRenderer.DrawWorks(building.Position, terrain.TileWidth, works.MaterialNeeded == 0, BuildProgress(logistics, works));
+                    if (works.Condition >= 1) continue;
+                }
+                if (building.Kind is ForestIndustry.PaperMill or ForestIndustry.PowerPlant)
+                    ForestMachineRenderer.DrawIndustrialBuilding(building, terrain.TileWidth);
+                else sawmills = true;
+            }
+            if (!sawmills) return;
             mill??=new ImportedSceneAsset("Assets/Buildings/sawmill.glb",DioramaScale.SawmillWidth(terrain.TileWidth,terrain.TileHeight),
-                footprint:DioramaScale.SawmillFootprint(terrain.TileWidth,terrain.TileHeight));
+                footprint:DioramaScale.SawmillFootprint(terrain.TileWidth,terrain.TileHeight), omitNodes:millStockProps);
             using var state=mill.BeginBatch();
             foreach(var building in logistics.Mills){
-                  mill.Draw(Matrix4.CreateTranslation(building.Position),settings,state);
+                if (building.Kind is (ForestIndustry.Sawmill or ForestIndustry.EstateSawmill) && building.Works is not { Operational: false, Condition: >= 1 })
+                    mill.DrawStatic(building.Position,settings,state);
             }
+        }
+        // Construction (or repair) progress for the site model: the share of the build time already worked.
+        private static float BuildProgress(ForestryLogistics logistics, IndustrialWorks works)
+        {
+            double total = logistics.Gameplay.Evaluate("industry.buildSeconds");
+            return total > 0 ? (float)Math.Clamp(1 - works.WorkRemaining / total, 0, 1) : 1;
         }
         /// <summary>Green or red 2×2 outline under the cursor while placing a sawmill or a depot.</summary>
         internal void DrawBuildingPreview(Terrain terrain,ForestSystem forest,ForestryLogistics logistics,bool enabled)
         {
             if(!enabled||terrain.Map.HoveredTile==null)return;
-            bool valid=terrain.Map.TryGetSawmillFootprint(terrain.Map.HoveredTile.Id,out int[] footprint,out _);
+            bool valid=terrain.Map.TryGetSawmillFootprint(terrain.Map.HoveredTile.Id,out int[] footprint,out var pad);
             foreach(int id in footprint)if(forest.HasPhysicalObjects(id)||logistics?.StackAt(id)!=null)valid=false;
-            using var state=RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false);
+            using var state=RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false).StrokeWidthPoints(DioramaScale.ToolOutlinePoints);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.LineLoop,()=>{
-                DynamicPrimitiveBatch.Color4(valid?Color.FromArgb(120,245,120):Color.FromArgb(245,90,70));
+                DynamicPrimitiveBatch.Color4(SelectionStyle.Line(SelectionStyle.Plan(valid)));
                 var tile=terrain.Map.HoveredTile;float width=terrain.TileWidth*2,height=terrain.TileHeight*2;
-                DynamicPrimitiveBatch.Vertex3(tile.W.xPos,tile.W.yPos,tile.W.zPos);
-                DynamicPrimitiveBatch.Vertex3(tile.W.xPos+width,tile.W.yPos,tile.W.zPos);
-                DynamicPrimitiveBatch.Vertex3(tile.W.xPos+width,tile.W.yPos+height,tile.W.zPos);
-                DynamicPrimitiveBatch.Vertex3(tile.W.xPos,tile.W.yPos+height,tile.W.zPos);
+                if (!valid && terrain.CurvedEstate) {
+                    for (int i=0;i<8;i++) Edge(i/8f,0);
+                    for (int i=0;i<8;i++) Edge(1,i/8f);
+                    for (int i=0;i<8;i++) Edge(1-i/8f,1);
+                    for (int i=0;i<8;i++) Edge(0,1-i/8f);
+                }
+                else { Edge(0,0); Edge(1,0); Edge(1,1); Edge(0,1); }
+                void Edge(float u,float v) {
+                    float x=tile.W.xPos+u*width, y=tile.W.yPos+v*height, z=valid ? pad.Z : tile.W.zPos;
+                    if (!valid && terrain.CurvedEstate && terrain.TryGetVisualGround(x,y,out var ground)) z=ground;
+                    DynamicPrimitiveBatch.Vertex3(x,y,z);
+                }
             });
         }
         public void Dispose(){fish?.Dispose();mill?.Dispose();}

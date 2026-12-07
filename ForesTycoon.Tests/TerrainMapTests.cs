@@ -6,10 +6,10 @@ public class TerrainMapTests
     private static TerrainMap Create() => new TerrainMap(TerrainSettings.Default);
 
     [Theory]
-    [InlineData(33, "D17FC10ABC7AFEA479AA2971B4642AAE808AF08751DF911EC7A02EB0CE8A938F")]
-    [InlineData(65, "8B86A9974986C9A766152F3393D5FF44B54A89EA5F9EF69A231579237432FDAF")]
-    [InlineData(129, "DEA5FA77E74972C0228722AAF5DFAFF0E7413F089A651A40B33740D55F147905")]
-    public void GenerationPreservesTheHeightGeometryAndWaterDataFromBeforeBatching(int side, string expected)
+    [InlineData(33, "28AFAAC95AA57979BA534860D6239176B8BB12ABA96E29E8B893CB67354AE30D")]
+    [InlineData(65, "68041BCE25E55B189481002683280D16ECF3A8022E69DD8ADAA288CB4B0A98D6")]
+    [InlineData(129, "6C0890920365CE284AF94CBA135FDC76A02F49D517C88FFA7547F9A4DCAFF322")]
+    public void GenerationReproducesSeededTerrainAndSpillwayHydrology(int side, string expected)
     {
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(side, 42));
         Assert.Equal(expected, ForesTycoon.TerrainMapBenchmark.Fingerprint(map));
@@ -25,6 +25,24 @@ public class TerrainMapTests
             Assert.Equal(expected.Min * map.TileSizeM, tile.LowPos);
             Assert.Equal(expected, tile.Shape);
         }
+    }
+
+    [Fact]
+    public void RoadOnOneOrThreeRaisedCornersGetsALevelFoundationAtTheHighestCorner()
+    {
+        var map = Create();
+        var edges = RoadEdge.WS | RoadEdge.EN;
+        foreach (var kind in new[] { TileShapeKind.OneHigh, TileShapeKind.ThreeHigh })
+        {
+            var tile = map.Tiles.First(t => t.Shape.Kind == kind && map.AnalyzeRoadPlacement(t, edges).IsValid);
+            var placement = map.AnalyzeRoadPlacement(tile, edges);
+            Assert.Equal(RoadPlacementKind.FoundationSurface, placement.Kind);
+            Assert.All(new[] { placement.W, placement.S, placement.E, placement.N }, h => Assert.Equal(tile.Shape.Max, h));
+            Assert.True(map.AddRoadTile(tile));
+            Assert.Equal(tile.Shape.Max * map.TileSizeM, map.RoadSurfaceZ(tile.W));
+        }
+        Assert.All(map.Tiles.Where(t => t.Shape.Kind is TileShapeKind.Steep or TileShapeKind.Saddle).Take(50),
+            t => Assert.False(map.AnalyzeRoadPlacement(t, edges).IsValid));
     }
 
     [Fact]
@@ -146,11 +164,11 @@ public class TerrainMapTests
         Assert.All(spots, s => Assert.True(map.TryGetWildlifeDestination(s.TileId, out _)));
 
         var fish = new List<FishHabitat>();
-        map.CollectFishHabitats(fish, node => map.Settings.SeaLevel);
+        map.CollectFishHabitats(fish, map.Hydrology.RestWaterLevel);
 
         var heights = new float[map.Settings.TileColumns * map.Settings.TileRows];
         map.FillWeatherHeights(heights, forest);
-        Assert.All(heights, h => Assert.True(h >= map.Settings.SeaLevel));
+        Assert.All(heights, h => Assert.True(h >= map.Settings.GroundwaterLevel));
         map.GetWeatherBounds(out var min, out var max);
         Assert.True(max.X > min.X && max.Z > min.Z);
     }

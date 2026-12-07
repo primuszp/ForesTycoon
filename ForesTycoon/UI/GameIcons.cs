@@ -13,7 +13,7 @@ namespace ForesTycoon
         Vehicles, Forestry, Environment, Graphics, Developer, Help, Camera, Deer,
         Spruce, Birch, Oak, Beech,
         Sun, Cloud, Rain, Storm, Thermometer, Calendar, Timber, Lightning, Speedometer,
-        RoadRepair, Macadam, SkidTrail, SkidTrailRemove, Depot, Forwarder, TimberRemove
+        RoadRepair, Macadam, SkidTrail, SkidTrailRemove, Depot, Forwarder, TimberRemove, Canal, Thin, Tend
     }
 
     /// <summary>
@@ -44,6 +44,13 @@ namespace ForesTycoon
         internal static void Draw(ImDrawListPtr dl, GameIcon icon, NVec2 origin, float size, uint ink)
         {
             if (GameIconAtlas.Draw(dl, icon, origin, size, ink)) return;
+            if (icon is GameIcon.Thin or GameIcon.Tend)
+            {
+                // The felling and planting art with a badge, so the four forestry tools never share one picture.
+                Draw(dl, icon == GameIcon.Thin ? GameIcon.Harvest : GameIcon.Plant, origin, size, ink);
+                DrawToolBadge(dl, origin, size, ink, icon == GameIcon.Thin);
+                return;
+            }
             if (icon == GameIcon.TimberRemove)
             {
                 Draw(dl, GameIcon.Timber, origin, size, ink);
@@ -114,6 +121,14 @@ namespace ForesTycoon
                     c.Poly(Leaf, 0.08f, 0.52f, 0.30f, 0.52f, 0.24f, 0.62f, 0.08f, 0.62f);
                     c.Poly(Leaf, 0.70f, 0.52f, 0.92f, 0.52f, 0.92f, 0.62f, 0.76f, 0.62f);
                     Arrow(c, 0.50f, 0.08f, 0.50f, 0.44f, Amber);
+                    break;
+                case GameIcon.Canal:
+                    // An isometric meadow tile, like the painted road and trail icons, cut by a water-filled trench.
+                    c.Poly(Rgb(118, 94, 62), 0.06f, 0.42f, 0.50f, 0.66f, 0.50f, 0.86f, 0.06f, 0.62f);
+                    c.Poly(Earth, 0.50f, 0.66f, 0.94f, 0.42f, 0.94f, 0.62f, 0.50f, 0.86f);
+                    c.Poly(Leaf, 0.50f, 0.18f, 0.94f, 0.42f, 0.50f, 0.66f, 0.06f, 0.42f);
+                    c.Poly(Water, 0.17f, 0.36f, 0.39f, 0.24f, 0.83f, 0.48f, 0.61f, 0.60f);
+                    c.Poly(Rgb(56, 112, 168), 0.61f, 0.60f, 0.83f, 0.48f, 0.83f, 0.56f, 0.61f, 0.68f);
                     break;
                 case GameIcon.Road:
                     c.Poly(Asphalt, 0.36f, 0.12f, 0.64f, 0.12f, 0.90f, 0.88f, 0.10f, 0.88f);
@@ -353,6 +368,24 @@ namespace ForesTycoon
             float stroke = MathF.Max(1.3f, size * 0.057f);
             dl.AddLine(center - new NVec2(arm, arm), center + new NVec2(arm, arm), dark, stroke);
             dl.AddLine(center + new NVec2(-arm, arm), center + new NVec2(arm, -arm), dark, stroke);
+        }
+
+        /// <summary>Thinning: amber badge with a gap in a row of stems. Tending: moss badge with a plus.</summary>
+        private static void DrawToolBadge(ImDrawListPtr dl, NVec2 origin, float size, uint ink, bool thinning)
+        {
+            var center = origin + new NVec2(0.79f, 0.25f) * size;
+            uint alpha = ink & 0xff000000;
+            uint fill = (Color(thinning ? HudTheme.AmberAccent : HudTheme.MossBright) & 0x00ffffff) | alpha;
+            uint dark = (Rgb(48, 61, 53) & 0x00ffffff) | alpha;
+            dl.AddCircleFilled(center, size * 0.20f, fill, 24);
+            float arm = size * 0.085f, stroke = MathF.Max(1.3f, size * 0.057f);
+            if (thinning) {
+                dl.AddLine(center + new NVec2(-arm, -arm), center + new NVec2(-arm, arm), dark, stroke);
+                dl.AddLine(center + new NVec2(arm, -arm), center + new NVec2(arm, arm), dark, stroke);
+            } else {
+                dl.AddLine(center - new NVec2(arm, 0), center + new NVec2(arm, 0), dark, stroke);
+                dl.AddLine(center - new NVec2(0, arm), center + new NVec2(0, arm), dark, stroke);
+            }
         }
 
         private static void Arrow(Canvas c, float x0, float y0, float x1, float y1, uint color)

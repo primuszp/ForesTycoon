@@ -4,7 +4,6 @@ namespace ForesTycoon.Tests;
 
 public sealed class NativeProcessHookTests
 {
-    private static GameWorld Create() => new(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
 
     [Fact]
     public void DefaultGraphsDoNotOverrideAndNewHooksExist()

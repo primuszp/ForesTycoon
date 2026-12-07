@@ -21,11 +21,14 @@ namespace ForesTycoon
             => machine?.Kind == ForestMachineKind.Forwarder ? ForwarderPathWork(machine, from, to, result)
                 : FindPathWork(null, from, t => t == to, result, to, agent: machine);
 
+        private const string ProcessorAccessHint = "A processzor nem jut el a saranghoz. Ellenőrizd a telephely útját és a saranghoz vezető közelítőnyomot. A felhagyott nyomot újra ki lehet jelölni.";
+
         internal ulong OrderSiteVersion { get; private set; }
         internal void InvalidateOrderPreviews() => OrderSiteVersion++;
 
         private string MachineOrderRejection(ForestMachine machine, TimberStack source, bool mill = false, bool hasTimber = false)
         {
+            if (machine?.Upkeep.ServiceBooked == true) return "A gép műhelyszervizre van előjegyezve.";
             string kind = machine?.Kind == ForestMachineKind.Harvester ? "processor" : "forwarder";
             var inputs = new LogisticsInputs(MachineKind: kind == "processor" ? 0 : 1,
                 MachineCargo: (machine?.Cargo ?? 0) + (machine?.LogTransferVolume ?? 0),
@@ -34,7 +37,7 @@ namespace ForesTycoon
                 OrderHasTimber: hasTimber ? 1 : 0, OrderDestinationIsMill: mill ? 1 : 0);
             return OrderRejection(kind, machine?.Id ?? 0, inputs);
         }
-        private string TruckOrderRejection(FleetTruck truck, TimberStack source, bool mill) => OrderRejection("truck", truck?.Id ?? 0,
+        private string TruckOrderRejection(FleetTruck truck, TimberStack source, bool mill) => truck?.Upkeep.ServiceBooked == true ? "A jármű műhelyszervizre van előjegyezve." : OrderRejection("truck", truck?.Id ?? 0,
             new(MachineKind: 2, MachineCargo: truck?.Vehicle?.CargoAmount ?? 0, MachineCapacity: truck?.Vehicle?.CargoCapacity ?? 25,
                 MachineWear: truck?.Upkeep.Wear ?? 0, MachineHomeRequested: truck?.HomeRequested == true ? 1 : 0,
                 SourceStock: source?.Volume ?? 0, OrderDestinationIsMill: mill ? 1 : 0));
@@ -52,8 +55,8 @@ namespace ForesTycoon
             if (stack == null) { result.Value = "Ez nem sarang. A processzort egy sarang helyére küldd: oda hordja a fát."; yield break; }
             var path = new WorkResult<int[]>();
             foreach (int unit in PreviewMachinePathWork(OrderOrigin(machine), tile, machine, path)) yield return unit;
-            if (path.Value == null) { result.Value = "A processzor nem jut el ide: nincs engedélyezett út vagy nyom."; yield break; }
-            foreach (int unit in FindPathWork(null, tile, t => ContainsTile(t) && forest.AvailableTimber(t) > .001f, path, agent: machine)) yield return unit;
+            if (path.Value == null) { result.Value = ProcessorAccessHint; yield break; }
+            foreach (int unit in FindPathWork(null, tile, t => DesignatedTimber(t) > 0, path, agent: machine)) yield return unit;
             result.Value = MachineOrderRejection(machine, stack, hasTimber: path.Value != null);
         }
 
@@ -91,7 +94,9 @@ namespace ForesTycoon
         internal IEnumerable<int> CheckDestinationWork(int source, int tile, bool truck, ForestMachine machine, FleetTruck unit, WorkResult<string> result)
         {
             if (tile == source) { result.Value = "A cél nem lehet maga a forrás."; yield break; }
-            bool mill = MillAt(tile) != null;
+            var industry = MillAt(tile);
+            if (industry is { AcceptsWood: false }) { result.Value = WoodRejected; yield break; }
+            bool mill = industry != null;
             if (!mill && StackAt(tile) == null && !CanPlaceStack(tile)) { result.Value = "Ide nem rakható le fa: sarang csak nyom vagy út mellé, szabad talajra kerülhet."; yield break; }
             var path = new WorkResult<int[]>();
             if (truck) {

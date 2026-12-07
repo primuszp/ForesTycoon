@@ -58,8 +58,8 @@ fenn. A vizsgálat nem bizonyítja minden lehetséges szemantikai ismétlődés 
 ```sh
 dotnet build ForesTycoon.sln -c Release --no-restore -warnaserror
 dotnet test ForesTycoon.Tests -c Release
-dotnet run --project ForesTycoon -c Release --no-build -- --dendro-tree-smoke-test
-dotnet run --project ForesTycoon -c Release --no-build -- --render-throughput-benchmark artifacts/render-throughput
+dotnet run --project ForesTycoon.Diagnostics -c Release --no-build -- --dendro-tree-smoke-test
+dotnet run --project ForesTycoon.Diagnostics -c Release --no-build -- --render-throughput-benchmark artifacts/render-throughput
 dotnet run --project ForesTycoon -c Release --no-build -- --smoke-test
 ```
 

@@ -1,7 +1,111 @@
+using OpenTK.Windowing.GraphicsLibraryFramework;
+
 namespace ForesTycoon.Tests;
 
 public class WorldInteractionControllerTests
 {
+    [Fact]
+    public void CompartmentToolSamplesOnlyDuringThePrimaryStroke()
+    {
+        var target = new RecordingWorld { HoveredTileId = 34 };
+        var points = new List<(int Tile, bool First)>();
+        var input = new WorldInteractionController(target) { CompartmentPoint = (tile, first) => points.Add((tile, first)) };
+        input.SelectTool(TerrainEditTool.Compartment);
+        input.UpdateGesture();
+        input.BeginPrimaryGesture();
+        target.HoveredTileId = 51;
+        input.UpdateGesture();
+        Assert.True(input.EndPrimaryGesture(false));
+        target.HoveredTileId = 70;
+        input.UpdateGesture();
+        Assert.Equal(new[]{(34,true),(51,false)},points);
+    }
+
+    [Fact]
+    public void CompartmentStrokeReleasesOverHudOnlyWhenItStartedOnTerrain()
+    {
+        var target = new RecordingWorld();
+        int releases = 0;
+        var controller = new WorldInteractionController(target) { CompartmentReleased = () => releases++ };
+        controller.SelectTool(TerrainEditTool.Compartment);
+        var input = new GameSceneInput(new(), (x,_) => target.HoveredTileId=x, (_,_)=>{}, ()=>{}, ()=>{}, (_,_,_)=>{});
+        input.Down(controller, MouseButton.Left, 34, 0, 100, false);
+        input.Move(controller, 35, 0, 100, false);
+        input.Up(controller, MouseButton.Left, 36, 0, false, true);
+        Assert.Equal(1,releases);
+        Assert.Equal(35,target.HoveredTileId);
+        input.Down(controller, MouseButton.Left, 90, 0, 100, true);
+        input.Up(controller, MouseButton.Left, 92, 0, false, false);
+        Assert.Equal(1,releases);
+        input.Down(controller, MouseButton.Left, 70, 0, 100, false);
+        input.Up(controller, MouseButton.Left, 72, 0, false, false);
+        Assert.Equal(2,releases); Assert.Equal(72,target.HoveredTileId);
+    }
+
+    [Fact]
+    public void HoveringAForestryToolOverACompartmentLightsTheWholeCompartmentOnce()
+    {
+        var target = new RecordingWorld { HoveredTileId = 5, Compartment = [34, 35, 51] };
+        var input = new WorldInteractionController(target);
+        input.SelectTool(TerrainEditTool.HarvestForest);
+        target.Events.Clear();
+        input.UpdateGesture();
+        Assert.DoesNotContain(target.Events, e => e.StartsWith("forestry-preview"));
+        target.HoveredTileId = 34; input.UpdateGesture();
+        target.HoveredTileId = 35; input.UpdateGesture();
+        Assert.Equal(new[] { "forestry-preview:34:34:True" }, target.Events.Where(e => e.StartsWith("forestry-preview")));
+        target.HoveredTileId = 5; input.UpdateGesture();
+        Assert.Equal("forestry-clear", target.Events[^1]);
+    }
+
+    [Fact]
+    public void ThinningClickPreviewsTheParcelWhileDragStillIssuesAnAreaOrder()
+    {
+        var target = new RecordingWorld { HoveredTileId = 34 };
+        var input = new WorldInteractionController(target) { PreviewThinning = (from,to,percent) => from==to && from==34 && percent==30 };
+        input.SelectTool(TerrainEditTool.ThinForest);
+        input.BeginPrimaryGesture();
+        input.EndPrimaryGesture(false);
+        Assert.DoesNotContain("thin:34:34:30",target.Events);
+        input.BeginPrimaryGesture();
+        target.HoveredTileId = 51;
+        input.EndPrimaryGesture(false);
+        Assert.Contains("thin:34:51:30",target.Events);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MaintenanceGestureSelectsOrReleasesThePreviewedEndpoints(bool remove)
+    {
+        var target = new RecordingWorld { HoveredTileId = 18 };
+        var input = new WorldInteractionController(target) { RemoveMaintenance = remove };
+        input.SelectTool(TerrainEditTool.RoadMaintenance);
+        input.BeginPrimaryGesture();
+        target.HoveredTileId = 54;
+        input.UpdateGesture();
+        Assert.True(input.EndPrimaryGesture(false));
+        Assert.Contains("managed-preview:18:54", target.Events);
+        Assert.Contains($"manage:18:54:{!remove}", target.Events);
+    }
+
+    [Fact]
+    public void ReleaseAfterMapReplacementCannotApplyThePreviousClick()
+    {
+        var target = new RecordingWorld { HoveredTileId = 10 };
+        var interaction = new WorldInteractionController(target);
+        interaction.SelectTool(TerrainEditTool.PlaceDepot);
+        var input = new GameSceneInput(new(), (_, _) => { }, (_, _) => { }, () => { }, () => { }, (_, _, _) => { });
+        input.Down(interaction, MouseButton.Left, 8, 9, 100, false);
+        input.Reset(interaction);
+        target.HoveredTileId = 32;
+        input.Up(interaction, MouseButton.Left, 8, 9, false, false);
+        Assert.DoesNotContain(target.Events, e => e.StartsWith("depot:"));
+        input.Down(interaction, MouseButton.Left, 8, 9, 100, false);
+        input.Up(interaction, MouseButton.Left, 8, 9, false, false);
+        Assert.Contains("depot:32", target.Events);
+    }
+
     [Fact]
     public void TerrainTool_QueuesValidatedBrushCommand()
     {
@@ -55,6 +159,7 @@ public class WorldInteractionControllerTests
 
     [Theory]
     [InlineData((int)TerrainEditTool.PlantForest, "plant:23:Spruce")]
+    [InlineData((int)TerrainEditTool.ThinForest, "thin:23:23:30")]
     [InlineData((int)TerrainEditTool.HarvestForest, "harvest:23")]
     public void ForestryTool_QueuesTileCommandOnClick(int toolValue, string expected)
     {
@@ -115,8 +220,11 @@ public class WorldInteractionControllerTests
 
         public void QueueElevationEdit(int nodeId, int delta, int radius, int strength) =>
             Events.Add($"elevation:{nodeId}:{delta}:{radius}:{strength}");
+        public void SetMaintenancePreview(int start, int end) => Events.Add($"managed-preview:{start}:{end}");
+        public void QueueRoadMaintenance(int start, int end, bool enabled) => Events.Add($"manage:{start}:{end}:{enabled}");
         public void QueueRoadPath(int startTileId, int endTileId, bool remove) =>
             Events.Add($"road:{startTileId}:{endTileId}:{remove}");
+        public void QueuePlaceDepot(int tileId) => Events.Add($"depot:{tileId}");
         public void QueuePlantForest(int tileId, ForestSpecies species) =>
             Events.Add($"plant:{tileId}:{species}");
         public void QueueHarvestForest(int tileId) => Events.Add($"harvest:{tileId}");
@@ -125,10 +233,13 @@ public class WorldInteractionControllerTests
         public void ClearRoadPreview() => Events.Add("clear");
         public void QueuePlantForestArea(int startTileId, int endTileId, ForestSpecies species) =>
             Events.Add($"plant-area:{startTileId}:{endTileId}:{species}");
+        public void QueueThinForestArea(int start, int end, int percent) => Events.Add($"thin:{start}:{end}:{percent}");
         public void QueueHarvestForestArea(int startTileId, int endTileId) =>
             Events.Add($"harvest-area:{startTileId}:{endTileId}");
         public void SetForestryPreview(int startTileId, int endTileId, bool removal) =>
             Events.Add($"forestry-preview:{startTileId}:{endTileId}:{removal}");
         public void ClearForestryPreview() => Events.Add("forestry-clear");
+        public int[] Compartment { get; set; } = [];
+        public int[]? CompartmentTiles(int tile) => Compartment.Contains(tile) ? Compartment : null;
     }
 }

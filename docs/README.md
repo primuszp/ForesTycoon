@@ -1,4 +1,4 @@
-# Documentation / Dokumentáció
+﻿# Documentation / Dokumentáció
 
 [English project overview](../README.md) | [Magyar projektáttekintés](../README.hu.md)
 
@@ -7,8 +7,12 @@
 | Topic / Téma | Document / Dokumentum |
 | --- | --- |
 | Project structure / Projektfelépítés | [Architecture](architecture.md) |
+| Erdőgazdasági motor és mentett birtokok | [Képességek, üzemi ellenőrzés és nyitott kiadási feltételek](motor-allapot-2026-11-28.hu.md) |
+| Műszaki motorfelülvizsgálat | [Réteghatárok, tick, világcsere és ellenőrzés](motor-keretrendszer.hu.md) |
 | Engine systems / Motorrendszerek | [Engine architecture](engine-architecture.md) |
 | World editor / Világszerkesztő | [Editor guide](rule-editor.md) |
+| Játékfelület és játékosélmény | [A meglévő HUD olvashatósága, terepi kijelölések és figyelmeztetések](jatekfelulet-terv.hu.md) |
+| Editor architecture / Editor architektúra | [Komponensek, szerkesztési parancsok és ellenőrzés](editor-architecture.md) |
 | Editable world rules / Szerkeszthető világszabályok | [Értékelés, átállási terv és útromlási minta](editor-rule-migration-plan.md) |
 | Executable rule project / Futtatható szabályprojekt | [System dynamics and AI interface](system-dynamics.md) |
 | System model (superseded UI) / Rendszermodell | [Assessment, vocabulary](editor-system-model.md) |
@@ -21,6 +25,10 @@
 | Licensing / Licenc | [Current status](../LICENSING.md), [deferred generator replacement](own-tree-generator-plan.md) |
 
 ## Reviews and plans / Review-k és tervek
+
+[Az erdődioráma motor- és látványterve, két jelenet natív méréseivel és művészeti célképekkel (2026-11-27)](forest-diorama-architecture.hu.md)
+
+[Editor–játék–motor felülvizsgálat és javítások (2026-11-13)](editor-game-review-2026-11-13.md)
 
 [2026-10-10 engine review](engine-review-2026-10-10.md) and
 [2026-09-13 engine review](engine-review-2026-09-13.md) describe the revisions reviewed
@@ -61,3 +69,14 @@ GitHub-runnert, a friss munkát, az évszakos referenciaképeket, az engine-vali
 könyvtárat, a teljesítményriportokat és a tömör koronák ellenőrzési naplóit.
 A nyitott játék vagy IDE buildmappáit nem törli. A megtartott bizonyítékokat időnként
 érdemes újra áttekinteni.
+
+- [Animációk és hangesemények szerkesztése](presentation-bindings.md) — közös projektadat, natív előnézet és előhallgatás.
+
+- [Megjelenítés és hang konszolidációja](consolidation-2026-11-13.md) — felelősségek, megszüntetett ismétlődések és mért korlátok.
+
+- [Játékmotor alapjainak felülvizsgálata](engine-foundation-review-2026-11-13.md) — közös tickmag, parancsvégrehajtás, hosthatár és stabilitási javítások.
+
+- [Hosszú szimuláció és tesztelakadás](stability-stress-2026-11-13.md) — GC-várakozás reprodukciója, anyagmérleg-javítás és újrafuttatható stresszpróbák.
+
+- [Memória és teljesítmény](memory-performance-2026-11-13.md) — objektumélettartam, allokációcsökkentés és hosszú futású ellenőrzések.
+- [Editor: karbantarthatósági teljesítménymérés](editor-maintenance-performance.md) – megismételhető CPU-/foglalásmérés és az optimalizálás eredményei.

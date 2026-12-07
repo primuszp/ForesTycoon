@@ -1,4 +1,5 @@
 ﻿using System;
+using static ForesTycoon.VehicleCargoGeometry;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -73,24 +74,23 @@ namespace ForesTycoon
             return result;
         }
 
-        private static RigAppearance Appearance(VehicleKinematics rig, ForestMachineKind kind, MachineModel model)
+        private static RigAppearance Appearance(VehicleKinematics rig, RigModelBinding binding, MachineModel model)
         {
             float frontBias = 0, rearBias = 0;
             if (model?.Trailer >= 0 && rig.Profile.Steering == SteeringGeometry.Articulated) {
-                float defaultFront = kind == ForestMachineKind.Forwarder ? 2.2f : 2.8f;
-                float defaultRear = kind == ForestMachineKind.Forwarder ? 4.8f : 3.2f;
-                frontBias = (model.FrontAxleX - model.SourceJoint.X - defaultFront) * MetreScale;
-                rearBias = (model.SourceJoint.X - model.RearAxleX - defaultRear) * MetreScale;
+                frontBias = (model.FrontAxleX - model.SourceJoint.X - (float)binding.FrontLength) * MetreScale;
+                rearBias = (model.SourceJoint.X - model.RearAxleX - (float)binding.RearLength) * MetreScale;
             }
-            return new(MetreScale, MetreScale, (model?.Track ?? 2.5f) * MetreScale / 2.5f,
-                (model?.WheelRadius ?? .7f) * MetreScale / .7f, FrontLengthBias: frontBias, RearLengthBias: rearBias);
+            return new(MetreScale, MetreScale, (model?.Track ?? 2.5f) * MetreScale / (float)binding.Track,
+                (model?.WheelRadius ?? .7f) * MetreScale / (float)binding.WheelRadius, FrontLengthBias: frontBias, RearLengthBias: rearBias);
         }
 
         internal float ForwarderTrackWidthWorld(ForestryLogistics logistics)
         {
             var machine = logistics?.Machines.Find(m => m.Kind == ForestMachineKind.Forwarder);
             double track = machine?.Kinematics?.Profile.Axles[0].Track ?? logistics?.Tuning[Tune.ForwarderTrack] ?? 2.5;
-            return (float)track * (models[(int)ForestMachineKind.Forwarder]?.Track ?? 2.5f) * MetreScale / 2.5f;
+            var binding = VehicleGeometryProfiles.MachineBinding(logistics?.Tuning ?? GameTuning.Default, ForestMachineKind.Forwarder);
+            return (float)track * (models[(int)ForestMachineKind.Forwarder]?.Track ?? 2.5f) * MetreScale / (float)binding.Track;
         }
 
         // Stack (sarang) models, smallest first, with the timber volume each one shows.
@@ -133,7 +133,7 @@ namespace ForesTycoon
             // Machines side by side next to the hall; the truck lengthwise along the front of the yard.
             var p = depot.Position + (bay < 2 ? new Vector3((bay - 0.5f) * tile * 0.9f, -tile * 0.28f, 0)
                 : new Vector3(0, -tile * (0.72f + 0.2f * (bay - 2)), 0));
-            if (terrain.Map.TryGetSurfaceZ(p.X, p.Y, out float z)) p.Z = z + 0.02f;
+            if (terrain.TryGetVisualGround(p.X, p.Y, out float z)) p.Z = z + 0.02f;
             return p;
         }
 
@@ -151,7 +151,7 @@ namespace ForesTycoon
             foreach (var depot in logistics.Depots)
             {
                 Vector3 hall = depot.Position + new Vector3(0, tile * 0.45f, 0);
-                if (depotModel != null) { using var state = depotModel.BeginBatch(); depotModel.Draw(Matrix4.CreateTranslation(hall), settings, state); }
+                if (depotModel != null) { using var state = depotModel.BeginBatch(); depotModel.DrawStatic(hall, settings, state); }
                 else
                 {
                     // Stand-in: a long shed with a dark gable roof and an open door toward the yard.
@@ -192,19 +192,26 @@ namespace ForesTycoon
             });
         }
 
-        internal void Draw(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings, float alpha)
+        internal void Draw(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings, float alpha, ForesTycoon.Rules.PresentationProfile profile = null, WorldPresentationFrame frame = null)
         {
+            profile ??= ForesTycoon.Rules.PresentationProfile.Default;
             if (logistics == null) return;
             frameSettings = settings;
+            var probe = RenderPipeline.PassProbe;
+            probe?.Invoke("forest-machines.depots", true);
             DrawDepots(terrain, logistics, settings);
+            probe?.Invoke("forest-machines.depots", false);
             foreach (var truck in logistics.Trucks)
                 if (truck.Upkeep.Broken && truck.Vehicle != null)
                 {
                     truck.Vehicle.GetSegment(truck.Vehicle.RoutePosition, out int from, out _, out _);
                     if (terrain.Map.TryGetTileCenter(from, out Vector3 at)) BreakdownSign(at, truck.Upkeep.RepairLeft);
                 }
-            DrawPiles(terrain, logistics, settings);
+            probe?.Invoke("forest-machines.timber", true);
+            DrawPiles(terrain, logistics, frame?.Timber);
+            probe?.Invoke("forest-machines.timber", false);
             if (logistics.Machines.Count == 0) return;
+            probe?.Invoke("forest-machines.vehicles", true);
             if (!loaded)
             {
                 loaded = true;
@@ -215,10 +222,11 @@ namespace ForesTycoon
             float poseAlpha = alpha; alpha = Math.Clamp(alpha, 0, 1);
             foreach (var machine in logistics.Machines)
             {
+                var work = machine.WorkPresentation.Current ?? WorkAnimationSample.Capture(machine, logistics);
                 var visualRig = machine.Kinematics == null ? null :
                     machine.Presentation.Sample(poseAlpha) ?? machine.Kinematics.Interpolated(machine.PreviousRigPose, alpha);
                 var model = models[(int)machine.Kind];
-                var displayPose = visualRig == null ? null : new RigVisualPose(visualRig, Appearance(visualRig, machine.Kind, model));
+                var displayPose = visualRig == null ? null : new RigVisualPose(visualRig, Appearance(visualRig, VehicleGeometryProfiles.MachineBinding(machine.Tuning, machine.Kind), model));
                 double position = machine.PreviousPathPosition + (machine.PathPosition - machine.PreviousPathPosition) * alpha;
                 if (!TrySample(terrain.Map, machine.Path, position, out Vector2 point, out Vector2 heading)) continue;
                 if (visualRig != null) {
@@ -228,52 +236,66 @@ namespace ForesTycoon
                     if (visualRig.Profile.Steering == SteeringGeometry.Axle)
                         point += heading * (float)(visualRig.Profile.FrontLength * .5) * MetreScale;
                 }
-                if (visualRig == null && machine.Site == null && machine.Home != null && machine.State == ForestMachineState.Parked && machine.Tile == machine.Home.TileId)
+                if (visualRig == null && machine.Site == null && machine.Home != null && work.State == ForestMachineState.Parked && machine.Tile == machine.Home.TileId)
                 {
                     // At home: in its bay in the yard, facing the hall.
                     point = ParkingBay(terrain, machine.Home, machine.Kind == ForestMachineKind.Harvester ? 0 : 1).Xy;
                     heading = Vector2.UnitY;
                 }
-                if (visualRig == null && machine.Kind == ForestMachineKind.Forwarder && machine.State is ForestMachineState.Loading or ForestMachineState.Unloading)
+                if (visualRig == null && machine.Kind == ForestMachineKind.Forwarder && work.State is ForestMachineState.Loading or ForestMachineState.Unloading)
                 {
-                    int stackTile = machine.State == ForestMachineState.Loading ? machine.Source.Tile : machine.Destination;
+                    int stackTile = work.StackTile;
                     StackPlace(terrain.Map, stackTile, out Vector2 stackAt, out heading);
                     terrain.Map.TryGetTileCenter(machine.Tile, out Vector3 dock);
                     Vector2 across = stackAt - dock.Xy;
                     if (across.LengthSquared > .01f) across.Normalize();
-                    int count = ForwarderLoading.Count(machine.State == ForestMachineState.Loading ? machine.Source.Volume : (logistics.StackAt(stackTile)?.Volume ?? 0));
-                    bool held = machine.LogTransferVolume > 0, released = ForwarderLoading.Phase(machine) >= ForwarderLoading.Release;
-                    int index = machine.State == ForestMachineState.Loading ? count - (held || released ? 0 : 1) : count - (released ? 1 : 0);
+                    int count = ForwarderLoading.Count(work.StackVolume);
+                    bool held = work.Held, released = work.Phase(work.Time) >= work.Release;
+                    int index = work.State == ForestMachineState.Loading ? count - (held || released ? 0 : 1) : count - (released ? 1 : 0);
                     float pileOffset = ForwarderLoading.Slot(Math.Clamp(index, 0, 125), false).X * MetreScale;
                     point = dock.Xy + heading * (1.2f + pileOffset) + across * .35f;
                 }
-                Matrix4 placement = Placement(terrain.Map, point, heading, machine.Kind == ForestMachineKind.Forwarder ? 2.2f : 1.4f);
+                Matrix4 placement = Placement(terrain, point, heading, machine.Kind == ForestMachineKind.Forwarder ? 2.2f : 1.4f);
+                frame?.Place(machine.Id, placement.Row3.Xyz);
                 if (RenderDevice.Visuals?.ShadowPass != true &&
                     !RenderDevice.Visibility.SphereVisible(placement.Row3.Xyz, 4f)) continue;
-                float articulation = machine.Kind == ForestMachineKind.Forwarder && machine.State is not (ForestMachineState.Loading or ForestMachineState.Unloading)
+                float articulation = machine.Kind == ForestMachineKind.Forwarder && work.State is not (ForestMachineState.Loading or ForestMachineState.Unloading)
                     ? Articulation(terrain.Map, machine.Path, position, point, heading, tile) : 0;
                 if (visualRig?.Units.Count > 1) articulation = (float)VehicleKinematics.Wrap(visualRig.Units[1].Yaw - visualRig.Units[0].Yaw);
                 Matrix4 trailer = visualRig == null || visualRig.Units.Count < 2 ? TrailerFrame(placement, articulation) :
                     Matrix4.CreateTranslation((ForwarderJoint + ForwarderBogie) * MetreScale, 0, 0) * RigRenderer.Frame(displayPose.Units[1], terrain.Map, 1);
                 if (model != null && !(machine.Kind == ForestMachineKind.Harvester && visualRig?.Profile.Steering == SteeringGeometry.Articulated))
-                    DrawModel(model, machine, position, placement, articulation, settings, terrain, logistics, displayPose,
-                        machine.WorkPresentation.Sample(machine.WorkTime, alpha));
-                else DrawStandIn(machine, placement, trailer);
-                if (visualRig != null) RigRenderer.Wheels(visualRig, terrain.Map, displayPose);
+                    DrawModel(model, machine, position, placement, articulation, settings, terrain, work, displayPose,
+                        machine.WorkPresentation.Sample(machine.WorkTime, alpha), profile);
+                else {
+                    DrawStandIn(machine, placement, trailer);
+                    if (work.State == ForestMachineState.Felling && work.ProcessorStem is { } stem)
+                        DrawWorkHead(placement, stem.Point);
+                    string cue = ActorAnimationEvents.Work(machine.Kind, work.State);
+                    if (machine.Kind == ForestMachineKind.Forwarder && work.State is (ForestMachineState.Loading or ForestMachineState.Unloading)
+                        && (profile.ActorAnimations[cue].Enabled || work.Held))
+                        DrawCraneTransfer(null, machine, placement, terrain, work,
+                            ActorAnimationEvents.Time(profile, cue, machine.WorkPresentation.Sample(machine.WorkTime, alpha)));
+                }
+                if (visualRig != null) RigRenderer.Wheels(visualRig, terrain.Map, displayPose, animationScale: ActorAnimationEvents.Time(profile, ActorAnimationEvents.Wheels(machine.Kind), 1));
                 if (machine.Upkeep.Broken) BreakdownSign(placement.Row3.Xyz, (float)machine.Upkeep.RepairLeft);
-                if (machine.Kind == ForestMachineKind.Forwarder && machine.Cargo > 0.05f) DrawLoad(machine, trailer);
+                if (ForwarderLoading.Count(work.Cargo) > 0) {
+                    if (machine.Kind == ForestMachineKind.Forwarder) DrawLoad(work.Cargo, trailer);
+                    else DrawProcessorLoad(work.Cargo, placement);
+                }
             }
+            probe?.Invoke("forest-machines.vehicles", false);
         }
 
         // Ground-following frame: heading along the path, pitch and roll from the terrain under the machine.
-        private static Matrix4 Placement(TerrainMap map, Vector2 point, Vector2 heading, float halfLength)
+        private static Matrix4 Placement(Terrain terrain, Vector2 point, Vector2 heading, float halfLength)
         {
-            map.TryGetDrivingSurfaceZ(point.X, point.Y, out float z);
+            terrain.TryGetVisualDrivingSurface(point.X, point.Y, out float z);
             Vector3 forward = new(heading.X, heading.Y, 0), left = new(-heading.Y, heading.X, 0);
-            if (map.TryGetDrivingSurfaceZ(point.X + heading.X * halfLength, point.Y + heading.Y * halfLength, out float front) &&
-                map.TryGetDrivingSurfaceZ(point.X - heading.X * halfLength, point.Y - heading.Y * halfLength, out float back))
+            if (terrain.TryGetVisualDrivingSurface(point.X + heading.X * halfLength, point.Y + heading.Y * halfLength, out float front) &&
+                terrain.TryGetVisualDrivingSurface(point.X - heading.X * halfLength, point.Y - heading.Y * halfLength, out float back))
                 forward.Z = (front - back) / (2 * halfLength);
-            if (map.TryGetDrivingSurfaceZ(point.X + left.X, point.Y + left.Y, out float side) && map.TryGetDrivingSurfaceZ(point.X - left.X, point.Y - left.Y, out float other))
+            if (terrain.TryGetVisualDrivingSurface(point.X + left.X, point.Y + left.Y, out float side) && terrain.TryGetVisualDrivingSurface(point.X - left.X, point.Y - left.Y, out float other))
                 left.Z = (side - other) / 2;
             forward.Normalize(); Vector3 up = Vector3.Cross(forward, left).Normalized(); left = Vector3.Cross(up, forward).Normalized();
             return new Matrix4(new Vector4(forward, 0), new Vector4(left, 0), new Vector4(up, 0), new Vector4(point.X, point.Y, z + 0.02f, 1));
@@ -301,12 +323,15 @@ namespace ForesTycoon
             return Matrix4.CreateTranslation(-joint, 0, 0) * Matrix4.CreateRotationZ(articulation) * Matrix4.CreateTranslation(joint, 0, 0) * placement;
         }
 
-        private void DrawModel(MachineModel m, ForestMachine machine, double position, Matrix4 placement, float articulation, GraphicsSettings settings, Terrain terrain, ForestryLogistics logistics, RigVisualPose displayPose, double workTime)
+        private void DrawModel(MachineModel m, ForestMachine machine, double position, Matrix4 placement, float articulation, GraphicsSettings settings, Terrain terrain, WorkAnimationSample work, RigVisualPose displayPose, double workTime, ForesTycoon.Rules.PresentationProfile profile)
         {
+            string workEvent = ActorAnimationEvents.Work(machine.Kind, work.State);
+            bool workEnabled = workEvent == null || profile.ActorAnimations[workEvent].Enabled;
+            workTime = ActorAnimationEvents.Time(profile, workEvent, workTime);
             var model = m.Model;
             // Rest pose, then extra local rotations: wheels roll with the distance driven, the crane works while felling or loading.
-            float roll = (float)(position * 5.0 / (0.7 * MetreScale) / 5.0);
-            bool working = machine.State is ForestMachineState.Felling or ForestMachineState.Loading or ForestMachineState.Unloading;
+            float roll = (float)ActorAnimationEvents.Time(profile, ActorAnimationEvents.Wheels(machine.Kind), position / (0.7 * MetreScale));
+            bool working = work.State is ForestMachineState.Felling or ForestMachineState.Loading or ForestMachineState.Unloading;
             float swing = working ? 0.6f * MathF.Sin((float)workTime * 1.3f) : 0;
             float lift = working ? 0.25f * MathF.Sin((float)workTime * 2.1f) : 0;
             foreach (int i in model.Order)
@@ -315,6 +340,7 @@ namespace ForesTycoon
                 Matrix4 local = node.Matrix ?? Matrix4.CreateScale(node.Scale) * Matrix4.CreateFromQuaternion(node.Rotation) * Matrix4.CreateTranslation(node.Translation);
                 int wheel = Array.IndexOf(m.Wheels, i);
                 if (wheel >= 0) local = machine.Kinematics != null ? Matrix4.CreateScale(0) : Matrix4.CreateRotationY(m.LeftWheel[wheel] ? -roll : roll) * local;
+                else if (i == m.Crane && work.ProcessorStem.HasValue && !m.Rig.Available) local = Matrix4.CreateScale(0);
                 else if (i == m.Crane) local = Matrix4.CreateRotationY(swing) * local;
                 else if (i == m.Boom) local = Matrix4.CreateRotationZ(lift) * local;
                 else if (i == m.Trailer)
@@ -323,8 +349,14 @@ namespace ForesTycoon
                         * Matrix4.CreateRotationY(displayPose == null ? articulation : 0) * Matrix4.CreateTranslation(node.Translation);
                 m.Pose.World[i] = node.Parent < 0 ? local : local * m.Pose.World[node.Parent];
             }
-            if (machine.Kind == ForestMachineKind.Forwarder && machine.State is ForestMachineState.Loading or ForestMachineState.Unloading)
-                DrawCraneTransfer(m, machine, placement, terrain, logistics, settings, workTime);
+            if (work.State == ForestMachineState.Felling && work.ProcessorStem is { } stem) {
+                if (m.Rig.Available) {
+                    var target = Vector3.TransformPosition(stem.Point, placement.Inverted()) / MetreScale;
+                    m.Rig.Solve(m.Pose, new(target.X, target.Z, -target.Y), 0, machine.Id);
+                } else DrawWorkHead(placement, stem.Point);
+            }
+            if ((workEnabled || work.Held) && machine.Kind == ForestMachineKind.Forwarder && work.State is ForestMachineState.Loading or ForestMachineState.Unloading)
+                DrawCraneTransfer(m, machine, placement, terrain, work, workTime);
             Matrix4 root = Axis * Matrix4.CreateScale(MetreScale) * placement;
             if (displayPose != null && m.Trailer >= 0 && machine.Kinematics.Profile.Steering == SteeringGeometry.Articulated) {
                 Matrix4 AtJoint(double yaw) => Matrix4.CreateTranslation(-m.SourceJoint) * Axis * Matrix4.CreateScale(MetreScale) *
@@ -371,62 +403,132 @@ namespace ForesTycoon
         private AnimatedGlbModel.Pose logPose;
         private bool logTried;
         private GraphicsSettings frameSettings;
-        private void DrawLog(Matrix4 frame, Vector3 slot)
+        private void DrawLog(Matrix4 frame, Vector3 slot, float fraction)
         {
             if(!logTried) {
                 logTried=true;string path=Path.Combine(AppContext.BaseDirectory,"Assets","Licensed","log-001.glb");
                 if(File.Exists(path)) {logModel=AnimatedGlbModel.Load(path);logRenderer=new AnimatedModelRenderer(logModel);logPose=logModel.CreatePose();logPose.Evaluate(null,0);}
             }
-            if(logRenderer!=null) logRenderer.Draw(logPose,Axis*Matrix4.CreateScale(MetreScale)*Matrix4.CreateTranslation(slot*MetreScale)*frame,frameSettings,sourceMaterial:true);
-            else DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads,()=>RoundLog(frame,(slot-new Vector3(2.5f,0,0))*MetreScale,(slot+new Vector3(2.5f,0,0))*MetreScale,.2f*MetreScale,0));
+            if(logRenderer!=null) logRenderer.Draw(logPose,Axis*Matrix4.CreateScale(MetreScale * fraction, MetreScale, MetreScale)*Matrix4.CreateTranslation(slot*MetreScale)*frame,frameSettings,sourceMaterial:true);
+            else DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads,()=>RoundLog(frame,(slot-new Vector3(2.5f*fraction,0,0))*MetreScale,(slot+new Vector3(2.5f*fraction,0,0))*MetreScale,.2f*MetreScale,0));
         }
-        private void DrawCraneTransfer(MachineModel m, ForestMachine machine, Matrix4 placement, Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings, double workTime)
+        private void DrawCraneTransfer(MachineModel m, ForestMachine machine, Matrix4 placement, Terrain terrain, WorkAnimationSample work, double workTime)
         {
-            bool unloading=machine.State==ForestMachineState.Unloading;
-            double phase=ForwarderLoading.Phase(machine, workTime);
-            int tile=unloading?machine.Destination:machine.Source.Tile;
+            bool unloading=work.State==ForestMachineState.Unloading;
+            double phase=work.Phase(workTime);
+            int tile=work.StackTile;
             StackPlace(terrain.Map,tile,out Vector2 at,out Vector2 heading);
-            Matrix4 stackFrame=Placement(terrain.Map,at,heading,.8f);
-            int stackCount=ForwarderLoading.Count(unloading?(logistics.StackAt(tile)?.Volume??0):machine.Source.Volume);
-            int cargoCount=ForwarderLoading.Count(machine.Cargo);
-            bool held=machine.LogTransferVolume>0, released=phase>=machine.LogReleasePhase;
+            Matrix4 stackFrame=Placement(terrain,at,heading,.8f);
+            int stackCount=ForwarderLoading.Count(work.StackVolume);
+            int cargoCount=ForwarderLoading.Count(work.Cargo);
+            bool held=work.Held, released=phase>=work.Release;
             int stackIndex=unloading?Math.Max(0,stackCount-(released?1:0)):Math.Max(0,stackCount-(held||released?0:1));
             int cargoIndex=unloading?Math.Max(0,cargoCount-(held||released?0:1)):Math.Max(0,cargoCount-(released?1:0));
             Vector3 ground=Vector3.TransformPosition(ForwarderLoading.Slot(Math.Clamp(stackIndex,0,125),false)*MetreScale,stackFrame);
             Vector3 bunk=Vector3.TransformPosition(ForwarderLoading.Slot(cargoIndex,true)*MetreScale,placement);
             Matrix4 modelFrame=Axis*Matrix4.CreateScale(MetreScale)*placement;
             Vector3 ToModel(Vector3 world) {var g=Vector3.TransformPosition(world,placement.Inverted())/MetreScale;return g;}
-            Vector3 target=ForwarderLoading.Target(ToModel(unloading?bunk:ground),ToModel(unloading?ground:bunk),ForwarderLoading.AnimationPhase(machine, workTime),out float jaw);
-            Vector3 actual=m.Rig.Solve(m.Pose,new Vector3(target.X,target.Z,-target.Y),jaw,machine.Id);
+            Vector3 target=ForwarderLoading.Target(ToModel(unloading?bunk:ground),ToModel(unloading?ground:bunk),ForwarderLoading.AnimationPhase(phase, work.Grip, work.Release),out float jaw);
+            Vector3 actual = new(target.X, target.Z, -target.Y);
+            if (m?.Rig?.Available == true) actual = m.Rig.Solve(m.Pose, actual, jaw, machine.Id);
+            else {
+                // The bundled procedural machine follows the same grapple path as the imported rig.
+                DrawWorkHead(placement, Vector3.TransformPosition(target * MetreScale, placement), jaw);
+            }
             if(held) {
                 Vector3 world=Vector3.TransformPosition(actual,modelFrame);
                 Matrix4 logFrame=stackFrame;logFrame.Row3=new Vector4(world,1);
-                DrawLog(logFrame,Vector3.Zero);
+                DrawLog(logFrame,Vector3.Zero, ForwarderLoading.LogFraction(work.HeldVolume, 0));
+            }
+        }
+
+        private static void DrawWorkHead(Matrix4 placement, Vector3 contact, float jaw = 0)
+        {
+            Vector3 target = Vector3.TransformPosition(contact, placement.Inverted()) / MetreScale;
+            Matrix4 local = Matrix4.CreateScale(MetreScale) * placement;
+            Vector3 pivot = new(-.9f, 0, 3.5f);
+            Vector3 elbow = Vector3.Lerp(pivot, target, .48f) + Vector3.UnitZ * 2.1f;
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
+                Link(pivot, elbow, .17f);
+                Link(elbow, target + Vector3.UnitZ * .4f, .12f);
+                float open = .23f + Math.Abs(jaw) * .24f;
+                for (int side = -1; side <= 1; side += 2)
+                    Link(target + Vector3.UnitZ * .4f, target + Vector3.UnitY * (side * open), .07f);
+            });
+            void Link(Vector3 a, Vector3 b, float width)
+            {
+                var axis = b - a;
+                float length = axis.Length;
+                if (length < .001f) return;
+                var x = axis / length;
+                var y = Vector3.Cross(Math.Abs(x.Z) < .9f ? Vector3.UnitZ : Vector3.UnitY, x).Normalized();
+                var frame = new Matrix4(new Vector4(x, 0), new Vector4(y, 0), new Vector4(Vector3.Cross(x, y), 0), new Vector4(a, 1));
+                Box(frame * local, new(0, -width, -width), new(length, width, width), Color.FromArgb(62, 71, 67));
             }
         }
 
         // Round logs between the forwarder's stakes, filling the bunk as the cargo grows.
-        private void DrawLoad(ForestMachine machine, Matrix4 trailer)
+        private void DrawLoad(float volume, Matrix4 trailer)
         {
-            for (int i = 0; i < ForwarderLoading.Count(machine.Cargo); i++) DrawLog(trailer, ForwarderLoading.Slot(i, true));
+            for (int i = 0; i < ForwarderLoading.Count(volume); i++) DrawLog(trailer, ForwarderLoading.Slot(i, true), ForwarderLoading.LogFraction(volume, i));
+        }
+
+        private void DrawProcessorLoad(float volume, Matrix4 chassis)
+        {
+            // Shortwood travels longitudinally in the processor's rear bunk.
+            for (int i = 0; i < ForwarderLoading.Count(volume); i++)
+                DrawLog(chassis, new Vector3(-2.1f, (i % 3 - 1) * .4f, 1.7f + i / 3 * .38f), ForwarderLoading.LogFraction(volume, i));
         }
 
         // Stack sites (sarangok): an empty one shows its marking stakes, a filled one its round logs.
-        private void DrawPiles(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings)
+        private void DrawPiles(Terrain terrain, ForestryLogistics logistics, TimberInventory inventory)
         {
-            terrain.DrawGroundTimber(logistics.Forest, (tile, volume) => Stack(terrain.Map, tile, volume, settings));
-            foreach (var stack in logistics.Stacks)
+            terrain.VisitGroundTimber(logistics.Forest, (tile, patch) => DrawGroundTimber(terrain, tile, patch));
+            if (inventory == null) {
+                foreach (var stack in logistics.Stacks) DrawStack(stack.Tile, stack.Volume);
+            } else {
+                foreach (var stack in inventory.Stacks) DrawStack(stack.Key, stack.Value);
+            }
+            foreach (var mill in logistics.Mills) {
+                double stock = inventory == null ? mill.Stock : inventory.Mills.GetValueOrDefault(mill.TileId).Stock;
+                if (stock <= .0001) continue;
+                // Use the mill yard along the outer edge of its footprint.
+                var at = mill.Position + new Vector3(0, -.78f * terrain.TileHeight, .03f);
+                DrawPile(Matrix4.CreateTranslation(at), (float)stock);
+            }
+            void DrawStack(int tile, float volume)
             {
-                if (stack.Volume > 0.05f) Stack(terrain.Map, stack.Tile, stack.Volume, settings);
-                else StackStakes(terrain.Map, stack.Tile);
+                if (ForwarderLoading.Count(volume) > 0) Stack(terrain, tile, volume);
+                else StackStakes(terrain, tile);
+            }
+        }
+
+        private void DrawGroundTimber(Terrain terrain, Tile tile, ForestTreeStore.Patch patch)
+        {
+            var map = terrain.Map;
+            if (patch.Logs?.Count > 0)
+                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
+                    foreach (var log in patch.Logs) {
+                        var (butt, tip, radius) = map.GroundLogPlacement(tile, log);
+                        if (terrain.CurvedEstate) {
+                            if (terrain.TryGetVisualGround(butt.X,butt.Y,out float baseZ)) butt.Z = baseZ+radius;
+                            if (terrain.TryGetVisualGround(tip.X,tip.Y,out float endZ)) tip.Z = endZ+radius;
+                        }
+                        if (tip != butt) RoundLog(Matrix4.Identity, butt, tip, radius, unchecked((int)log.Tree.Seed));
+                    }
+                });
+            if (patch.UnattributedTimber > 0) {
+                map.TryGetTileCenter(tile.Id, out var centre);
+                if (terrain.CurvedEstate && terrain.TryGetVisualGround(centre.X,centre.Y,out float z)) centre.Z = z;
+                DrawPile(Matrix4.CreateTranslation(centre), patch.UnattributedTimber);
             }
         }
 
         // Four orange-topped stakes mark where the stack will rise.
-        private static void StackStakes(TerrainMap map, int tile)
+        private static void StackStakes(Terrain terrain, int tile)
         {
-            StackPlace(map, tile, out Vector2 at, out Vector2 heading);
-            Matrix4 placement = Placement(map, at, heading, 0.8f);
+            StackPlace(terrain.Map, tile, out Vector2 at, out Vector2 heading);
+            Matrix4 placement = Placement(terrain, at, heading, 0.8f);
             float s = MetreScale;
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
@@ -480,12 +582,17 @@ namespace ForesTycoon
             at = centre.Xy;
         }
 
-        private void Stack(TerrainMap map, int tile, float volume, GraphicsSettings settings)
+        private void Stack(Terrain terrain, int tile, float volume)
         {
-            StackPlace(map, tile, out Vector2 at, out Vector2 heading);
-            Matrix4 placement = Placement(map, at, heading, 0.8f);
+            StackPlace(terrain.Map, tile, out Vector2 at, out Vector2 heading);
+            Matrix4 placement = Placement(terrain, at, heading, 0.8f);
+            DrawPile(placement, volume);
+        }
+
+        private void DrawPile(Matrix4 placement, float volume)
+        {
             int count = Math.Min(126, ForwarderLoading.Count(volume));
-            for(int i=0;i<count;i++) DrawLog(placement, ForwarderLoading.Slot(i, false));
+            for(int i=0;i<count;i++) DrawLog(placement, ForwarderLoading.Slot(i, false), ForwarderLoading.LogFraction(volume, i));
         }
 
         /// <summary>A round log: an eight-sided bark mantle with light cut ends, from <paramref name="a"/> to <paramref name="b"/>.</summary>
@@ -538,21 +645,107 @@ namespace ForesTycoon
             }
         }
 
-        // An axis-aligned box in the machine frame: top lit, sides shaded, end faces showing the light cut wood.
-        private static void Box(Matrix4 frame, Vector3 min, Vector3 max, Color colour)
+        // Shared, muted diorama palette for the industrial buildings and their construction sites.
+        private static readonly Color Apron = Color.FromArgb(150, 141, 120), Concrete = Color.FromArgb(176, 170, 156),
+            Plaster = Color.FromArgb(212, 200, 168), Brick = Color.FromArgb(150, 92, 72), Slate = Color.FromArgb(78, 88, 86),
+            Lumber = Color.FromArgb(166, 120, 76), Steel = Color.FromArgb(132, 138, 136), SafetyOrange = Color.FromArgb(222, 132, 52);
+
+        /// <summary>
+        /// A construction site on the 2x2 plot: fenced apron and foundation; without materials an empty, marked delivery bay;
+        /// once supplied the walls rise inside scaffolding with <paramref name="progress"/> (0-1) and the roof trusses close last.
+        /// </summary>
+        internal static void DrawWorks(Vector3 position, float tile, bool supplied, float progress = 0)
         {
-            Vector3 P(float x, float y, float z) => Vector3.TransformPosition(new Vector3(x, y, z), frame);
-            Color Shade(float f) => Color.FromArgb(colour.A, (int)(colour.R * f), (int)(colour.G * f), (int)(colour.B * f));
-            void Face(Color c, Vector3 a, Vector3 b, Vector3 d, Vector3 e)
-            {
-                DynamicPrimitiveBatch.Color4(c);
-                DynamicPrimitiveBatch.Vertex3(a); DynamicPrimitiveBatch.Vertex3(b); DynamicPrimitiveBatch.Vertex3(d); DynamicPrimitiveBatch.Vertex3(e);
-            }
-            Face(Shade(1.05f), P(min.X, min.Y, max.Z), P(max.X, min.Y, max.Z), P(max.X, max.Y, max.Z), P(min.X, max.Y, max.Z));
-            Face(Shade(0.8f), P(min.X, min.Y, min.Z), P(max.X, min.Y, min.Z), P(max.X, min.Y, max.Z), P(min.X, min.Y, max.Z));
-            Face(Shade(0.7f), P(min.X, max.Y, min.Z), P(max.X, max.Y, min.Z), P(max.X, max.Y, max.Z), P(min.X, max.Y, max.Z));
-            Face(Shade(0.9f), P(max.X, min.Y, min.Z), P(max.X, max.Y, min.Z), P(max.X, max.Y, max.Z), P(max.X, min.Y, max.Z));
-            Face(Shade(0.9f), P(min.X, min.Y, min.Z), P(min.X, max.Y, min.Z), P(min.X, max.Y, max.Z), P(min.X, min.Y, max.Z));
+            var frame = Matrix4.CreateScale(tile) * Matrix4.CreateTranslation(position);
+            progress = supplied ? Math.Clamp(progress, 0, 1) : 0;
+            const float Wall = .48f;
+            Vector3 lo = new(-.8f, -.42f, .045f), hi = new(.68f, .58f, .045f);
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
+                Box(frame, new(-.9f, -.86f, .01f), new(.9f, .86f, .045f), Apron);
+                Box(frame, new(lo.X - .03f, lo.Y - .03f, .045f), new(hi.X + .03f, hi.Y + .03f, .07f), Concrete);
+                // Site fence: posts with an orange rail, open toward the access side (-Y).
+                for (float x = -.86f; x <= .87f; x += .215f) {
+                    Box(frame, new(x, .82f, .04f), new(x + .02f, .84f, .16f), Lumber);
+                    if (x < -.4f || x > .3f) Box(frame, new(x, -.84f, .04f), new(x + .02f, -.82f, .16f), Lumber);
+                }
+                for (float y = -.84f; y <= .83f; y += .21f)
+                    foreach (float x in new[] { -.88f, .86f }) Box(frame, new(x, y, .04f), new(x + .02f, y + .02f, .16f), Lumber);
+                Box(frame, new(-.88f, .82f, .12f), new(.88f, .835f, .135f), SafetyOrange);
+                foreach (float x in new[] { -.88f, .86f }) Box(frame, new(x, -.84f, .12f), new(x + .015f, .84f, .135f), SafetyOrange);
+                if (!supplied) {
+                    Box(frame, new(-.3f, -.78f, .045f), new(.2f, -.52f, .05f), Color.FromArgb(196, 182, 140));
+                    foreach (float x in new[] { -.3f, .18f }) foreach (float y in new[] { -.78f, -.54f })
+                        Box(frame, new(x, y, .05f), new(x + .02f, y + .02f, .14f), SafetyOrange);
+                    return;
+                }
+                // Remaining material: a lumber stack and a brick pallet that shrink as the walls rise.
+                float left = 1 - progress;
+                if (left > .02f) {
+                    Box(frame, new(-.82f, -.8f, .045f), new(-.42f, -.58f, .045f + .14f * left), Lumber);
+                    Box(frame, new(.32f, -.8f, .045f), new(.5f, -.62f, .07f), Color.FromArgb(120, 100, 76));
+                    Box(frame, new(.33f, -.79f, .07f), new(.49f, -.63f, .07f + .1f * left), Brick);
+                }
+                float h = .07f + Wall * Math.Min(1, progress / .8f);
+                Box(frame, new(lo.X, lo.Y, .07f), new(hi.X, lo.Y + .04f, h), Plaster);
+                Box(frame, new(lo.X, hi.Y - .04f, .07f), new(hi.X, hi.Y, h), Plaster);
+                Box(frame, new(lo.X, lo.Y, .07f), new(lo.X + .04f, hi.Y, h), Plaster);
+                Box(frame, new(hi.X - .04f, lo.Y, .07f), new(hi.X, hi.Y, h), Plaster);
+                // Scaffolding one lift above the wall crown.
+                float sh = Math.Min(.62f, h + .08f);
+                for (float x = lo.X - .06f; x <= hi.X + .07f; x += .245f)
+                    foreach (float y in new[] { lo.Y - .07f, hi.Y + .05f }) Box(frame, new(x, y, .07f), new(x + .015f, y + .015f, sh), Steel);
+                for (float z = .2f; z < sh; z += .16f)
+                    foreach (float y in new[] { lo.Y - .07f, hi.Y + .05f }) {
+                        Box(frame, new(lo.X - .06f, y, z), new(hi.X + .08f, y + .015f, z + .012f), Steel);
+                        Box(frame, new(lo.X - .06f, y - .04f, z), new(hi.X + .08f, y + .055f, z + .008f), Lumber);
+                    }
+                // Roof trusses over the last fifth of the work.
+                if (progress > .8f) {
+                    float roof = (progress - .8f) / .2f;
+                    for (float x = lo.X; x <= lo.X + (hi.X - lo.X) * roof; x += .185f)
+                        Gable(frame, new(x, lo.Y - .03f, h), new(x + .025f, hi.Y + .03f, h + .2f), Lumber);
+                }
+            });
+        }
+
+        /// <summary>Paper mill (plaster halls, pulp silos) or biomass power plant (brick boiler house, stack, chip heap).</summary>
+        internal static void DrawIndustrialBuilding(Sawmill plant, float tile)
+        {
+            bool power = plant.Kind == ForestIndustry.PowerPlant;
+            var frame = Matrix4.CreateScale(tile) * Matrix4.CreateTranslation(plant.Position);
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
+                Box(frame, new(-.91f, -.88f, 0), new(.91f, .88f, .03f), Apron);
+                if (power) {
+                    // Boiler house with a turbine hall annex.
+                    Box(frame, new(-.78f, -.2f, .03f), new(.05f, .58f, .62f), Brick);
+                    Gable(frame, new(-.82f, -.24f, .62f), new(.09f, .62f, .78f), Slate);
+                    Box(frame, new(.05f, -.05f, .03f), new(.62f, .5f, .36f), Color.FromArgb(188, 176, 150));
+                    Gable(frame, new(.03f, -.09f, .36f), new(.66f, .54f, .46f), Slate);
+                    for (int i = 0; i < 3; i++) Box(frame, new(-.66f + .26f * i, -.205f, .3f), new(-.56f + .26f * i, -.2f, .48f), Color.FromArgb(70, 76, 80));
+                    // Tall stack with a light band and a soot cap.
+                    Cylinder(frame, new(.42f, .7f, .03f), .09f, 1.55f, Color.FromArgb(166, 104, 80), .065f);
+                    Cylinder(frame, new(.42f, .7f, 1.3f), .074f, .12f, Color.FromArgb(226, 216, 196), .07f);
+                    Cylinder(frame, new(.42f, .7f, 1.56f), .066f, .04f, Color.FromArgb(62, 60, 58), .066f);
+                    // Wood-chip heap fed by a conveyor.
+                    Cylinder(frame, new(-.4f, -.58f, .03f), .32f, .26f, Color.FromArgb(168, 128, 78), .02f, 12);
+                    Box(frame, new(-.16f, -.48f, .22f), new(.04f, -.42f, .25f), Steel);
+                    Box(frame, new(.0f, -.46f, .03f), new(.02f, -.44f, .24f), Steel);
+                } else {
+                    // Paper machine hall, a lower finishing hall and the pulp silos.
+                    Box(frame, new(-.82f, -.1f, .03f), new(.38f, .6f, .46f), Plaster);
+                    Gable(frame, new(-.86f, -.14f, .46f), new(.42f, .64f, .62f), Slate);
+                    for (int i = 0; i < 4; i++) Box(frame, new(-.72f + .28f * i, -.105f, .2f), new(-.6f + .28f * i, -.1f, .36f), Color.FromArgb(96, 120, 124));
+                    Box(frame, new(-.82f, -.62f, .03f), new(-.1f, -.1f, .28f), Color.FromArgb(198, 186, 156));
+                    Gable(frame, new(-.85f, -.65f, .28f), new(-.07f, -.07f, .38f), Slate);
+                    Box(frame, new(-.6f, -.625f, .03f), new(-.36f, -.62f, .22f), Color.FromArgb(82, 84, 82));
+                    for (int i = 0; i < 2; i++) {
+                        Cylinder(frame, new(.2f + .26f * i, -.42f, .03f), .11f, .72f, Color.FromArgb(196, 198, 192), .11f);
+                        Cylinder(frame, new(.2f + .26f * i, -.42f, .75f), .11f, .06f, Color.FromArgb(150, 156, 152), .02f);
+                    }
+                    Cylinder(frame, new(.62f, .52f, .03f), .06f, 1.05f, Color.FromArgb(176, 170, 160), .05f);
+                    Cylinder(frame, new(.62f, .52f, .9f), .055f, .08f, SafetyOrange, .052f);
+                }
+            });
         }
 
         public void Dispose()

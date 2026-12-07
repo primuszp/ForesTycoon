@@ -27,7 +27,12 @@ namespace ForesTycoon.Rendering
                 return ref visibility;
             }
         }
+        internal float[] ForestSpringTints = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Repeat(1f, 18 * 3));
+        internal OpenTK.Mathematics.Vector3 ForestWind;
+        internal float ForestFallYears = .004f;
         internal OpenTK.Mathematics.Vector2 LodRange = new(0, 1);
+        // Ambient linework defaults to a one-device-pixel hairline.
+        internal float PixelScale = 1, StrokeWidthPixels = 1;
         internal ISurfaceVisuals Visuals;
         internal Action Disposing;
 

@@ -7,7 +7,8 @@ namespace ForesTycoon.Ecology
     internal readonly record struct ForestTree(
         ulong Id, int TileId, ForestSpecies Species, float U, float V, uint Seed,
         double BirthYear, double AnchorYear, ForestTreeDimensions Dimensions,
-        ForestTreeDimensions AnnualGrowth, float Health, ForestResources Resources = default, float StressYears = 0)
+        ForestTreeDimensions AnnualGrowth, float Health, ForestResources Resources = default, float StressYears = 0,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] float BrowsedHeight = 0)
     {
         internal ForestTreeDimensions At(double year)
         {
@@ -23,12 +24,25 @@ namespace ForesTycoon.Ecology
             MathF.PI * size.Diameter * size.Diameter * 0.25f * size.Height * 0.45f;
     }
 
+    internal readonly record struct GroundTimber(ForestTree Tree, float Volume);
+
     internal readonly record struct ForestTreeStump(ForestTree Felled, double FelledYear)
     {
         public double DecayProgress { get; init; }
     }
 
-    internal readonly record struct ForestDeadTree(ForestTree Tree, double DeathYear);
+    internal readonly record struct ForestDeadTree(ForestTree Tree, double DeathYear)
+    {
+        /// <summary>Thrown by a storm: it lies on the ground at once instead of standing as a snag.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Windthrown { get; init; }
+        /// <summary>Broken by crown snow load; it also lies on the ground (<see cref="Windthrown"/> is set too).</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public bool SnowBroken { get; init; }
+        /// <summary>Killed by a forest fire: it stands as a charred snag.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Burned { get; init; }
+    }
 
     internal readonly record struct ForestBoundaryGeometry(ForestTreeDimensions Dimensions, float VolumeIncrement);
 

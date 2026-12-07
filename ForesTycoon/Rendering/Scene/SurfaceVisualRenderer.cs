@@ -13,11 +13,13 @@ namespace ForesTycoon
         public bool ShadowPass => backend.ShadowPass;
         public Matrix4 ShadowCamera => backend.ShadowCamera;
         public Vector4 Atmosphere => backend.Atmosphere;
+        public Vector4 WeatherMotion => backend.WeatherMotion;
+        internal float DroughtOverride { get => backend.DroughtOverride; set => backend.DroughtOverride = value; }
         public bool ShadowsReady => backend.ShadowsReady;
         public bool Active => backend.Active;
         internal IEnumerable<int> PrepareWork() => backend.PrepareWork();
-        internal void BeginFrame() => backend.BeginFrame();
-        internal void RenderShadows(Terrain terrain, Action draw) => backend.RenderShadows(terrain, draw);
+        internal void BeginFrame(float waterTime = 0) => backend.BeginFrame(waterTime);
+        internal void RenderShadows(Terrain terrain, Action<float> draw) => backend.RenderShadows(terrain, draw);
         public void Use(float outlineWidth = 0) => backend.Use(outlineWidth);
         public void Dispose() => backend.Dispose();
     }

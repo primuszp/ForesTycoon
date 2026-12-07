@@ -3,7 +3,13 @@ using System.Collections.Generic;
 
 namespace ForesTycoon.Ecology
 {
-    internal readonly record struct ForestPlantation(int AreaId, ForestSpecies Species, double PlantedYear, int InitialTrees);
+    internal readonly record struct ForestPlantation(int AreaId, ForestSpecies Species, double PlantedYear, int InitialTrees, int LastCareYear = 0,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] ulong? FirstTreeId = null)
+    {
+        internal bool Contains(ForestTree tree) => tree.Species == Species && (FirstTreeId is { } first
+            ? tree.Id >= first && tree.Id - first < (ulong)InitialTrees
+            : Math.Abs(tree.BirthYear - (PlantedYear - ForestSystem.PlantingAge)) < 1e-6);
+    }
     internal readonly record struct PlantationStatus(ForestPlantation Plantation, int Living, int Dead, ForestResources Resources);
     sealed partial class ForestSystem
     {
@@ -20,6 +26,35 @@ namespace ForesTycoon.Ecology
             foreach (var entry in plantations)
                 { if (entry.Value.AreaId == areaId) MarkResourceArea(entry.Key); yield return 1; }
             foreach (int unit in RefreshChangedResourceRatesWork(ForestYear, currentConditions: true)) yield return unit;
+        }
+        internal IEnumerable<int> TendPlantationWork(int[] tiles, WorkResult<int> tended)
+        {
+            double year = ForestYear;
+            if (!new ForestWorkCalendar(year).Allows(Gameplay, "forest.careSeason")) yield break;
+            int season = 1 + (int)Math.Floor(year);
+            foreach (int tile in tiles) {
+                yield return 1;
+                if (!plantations.TryGetValue(tile, out var planting) ||
+                    Gameplay.Evaluate("forest.careAllow", year - planting.PlantedYear, planting.LastCareYear == season ? 1 : 0) < .5 || !IndividualTrees.TryGet(tile, out var patch)) continue;
+                bool living = false;
+                for (int i = 0; i < patch.Count; i++) {
+                    yield return 1;
+                    var tree = patch.Trees[i];
+                    if (!planting.Contains(tree)) continue;
+                    living = true;
+                    var settled = SettleIndividual(tree, year);
+                    patch.Trees[i] = settled with { Health = (float)Gameplay.Evaluate("forest.careHealth", settled.Health),
+                        StressYears = (float)Gameplay.Evaluate("forest.careStress", settled.StressYears) };
+                }
+                if (!living) continue;
+                plantations[tile] = planting with { LastCareYear = season };
+                NotifyCompetitionRuleEdit(tile);
+                tended.Value++;
+            }
+            if (tended.Value == 0) yield break;
+            foreach (int unit in CompleteRuleEditsWork(year)) yield return unit;
+            PlantationRevision++;
+            EditRevision++;
         }
         private void ClearPlantations() { plantations.Clear(); nextPlantationId = 1; PlantationRevision++; }
         internal bool TryGetPlantationStatus(int tileId, out PlantationStatus status)

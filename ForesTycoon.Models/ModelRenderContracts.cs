@@ -5,7 +5,8 @@ namespace ForesTycoon.Models
 {
     // Backend-independent inputs: no native handles, GL state or shader source.
     internal readonly record struct ModelSceneParameters(Matrix4 Camera, Matrix4 Light, Vector4 Climate,
-        float SunAzimuth, float SunElevation, bool Lit, bool Shadowed, bool Shadow, bool SourceMaterial);
+        float SunAzimuth, float SunElevation, bool Lit, bool Shadowed, bool Shadow, bool SourceMaterial,
+        Vector4 WeatherMotion = default);
 
     internal readonly record struct ModelRenderFrame(ModelSceneParameters Scene, bool Textures,
         float OutlineWorldWidth);

@@ -39,7 +39,9 @@ namespace ForesTycoon
         internal TimberStack Target;
         /// <summary>Value of the wood on the truck, thousand forints.</summary>
         internal double CargoValue;
+        internal TimberGrades Grades;
         internal bool HomeRequested;
+        internal bool RepeatHaul;
         /// <summary>Fuel already charged to the running costs, litres (the vehicle counts what it burns).</summary>
         internal double FuelCharged;
         internal VehicleUpkeep Upkeep = new(0);
@@ -63,7 +65,7 @@ namespace ForesTycoon
                 value.BehaviorPause = v => { var truck = TruckOf(v); return truck != null && TruckWait(truck); };
                 value.BehaviorRule = TruckRule;
                 value.BehaviorDepart = null; // Departure is entirely evaluated by loading.depart, including controller requests.
-                value.SourceStock = v => TruckOf(v)?.Source?.Volume ?? 0;
+                value.SourceStock = v => AvailableFor(TruckOf(v));
             }
         }
 
@@ -101,23 +103,27 @@ namespace ForesTycoon
             if (trees) foreach (int unit in forest.ClearTerrainTilesWork(footprint)) yield return unit;
             var depot = new Depot { TileId = id, Footprint = footprint, Position = position };
             Depots.Add(depot); terrain.SetBuildingFootprint(footprint); yield return 1;
-            foreach (var kind in new[] { ForestMachineKind.Harvester, ForestMachineKind.Forwarder }) {
-                int count = kind == ForestMachineKind.Harvester ? processors : forwarders;
-                for (int i = 0; i < count; i++) {
-                    int machineId = nextMachineId++;
-                    Machines.Add(new ForestMachine { Id = machineId, Kind = kind, Home = depot, Path = new[] { depot.TileId },
-                        Upkeep = new VehicleUpkeep((uint)machineId * 2654435761u), TuningSource = this });
-                    yield return 1;
-                }
-            }
-            for (int i = 0; i < trucks; i++) {
-                int truckId = nextTruckId++;
-                Trucks.Add(new FleetTruck { Id = truckId, Home = depot, Upkeep = new VehicleUpkeep((uint)truckId * 2246822519u + 1) });
-                yield return 1;
-            }
+            foreach (var (type, count) in new[] { (FleetVehicleType.Processor, processors), (FleetVehicleType.Forwarder, forwarders), (FleetVehicleType.Truck, trucks) })
+                for (int i = 0; i < count; i++) { AddFleetVehicle(depot, type); yield return 1; }
             Status = $"Telephely kész: {processors} processzor, {forwarders} forwarder, {trucks} rönkszállító.";
             result.Value = true;
         }
+
+        internal void AddFleetVehicle(Depot depot, FleetVehicleType type)
+        {
+            if (type == FleetVehicleType.Truck) {
+                int id = nextTruckId++;
+                Trucks.Add(new FleetTruck { Id = id, Home = depot, Upkeep = new VehicleUpkeep((uint)id * 2246822519u + 1) });
+            } else {
+                int id = nextMachineId++;
+                Machines.Add(new ForestMachine { Id = id, Kind = type == FleetVehicleType.Processor ? ForestMachineKind.Harvester : ForestMachineKind.Forwarder,
+                    Home = depot, Path = new[] { depot.TileId }, Upkeep = new VehicleUpkeep((uint)id * 2654435761u), TuningSource = this });
+            }
+        }
+
+        internal double PurchasePrice(FleetVehicleType type) => type == FleetVehicleType.FireTruck ? Tuning[Tune.FireTruckPrice] : Gameplay.Evaluate(type switch {
+            FleetVehicleType.Processor => "fleet.processorPrice", FleetVehicleType.Forwarder => "fleet.forwarderPrice",
+            FleetVehicleType.Truck => "fleet.truckPrice", _ => throw new ArgumentOutOfRangeException(nameof(type)) });
 
         /// <summary>The cheapest network route between any dock of the source and any dock of the destination.</summary>
         private int[] TruckRoute(FleetTruck truck, int sourceTile, int destination)
@@ -141,7 +147,9 @@ namespace ForesTycoon
         {
             if (destination == source.Tile) { Status = "A cél nem lehet maga a forrás sarang."; yield break; }
             if (truck.Phase != TruckPhase.Parked) { Status = "A rönkszállító épp úton van: előbb hívd haza."; yield break; }
-            bool mill = MillAt(destination) != null;
+            var industry = MillAt(destination);
+            if (industry is { AcceptsWood: false }) { Status = WoodRejected; yield break; }
+            bool mill = industry != null;
             if (!mill && StackAt(destination) == null && !CanPlaceStack(destination)) { Status = "Ide nem rakható le a fa."; yield break; }
             var plan = new WorkResult<TruckJourney>();
             foreach (int unit in TruckJourneyWork(truck, source.Tile, destination, plan)) yield return unit;
@@ -150,6 +158,13 @@ namespace ForesTycoon
             string rejection = TruckOrderRejection(truck, source, mill);
             yield return 1;
             if (rejection != null) { Status = rejection; yield break; }
+            foreach (int unit in StartTruckOrderWork(truck, source, destination, mill, route, approach)) yield return unit;
+            Status = mill ? "A rönkszállító a sarangtól a malomba fuvaroz." : "A rönkszállító áthordja a sarangot.";
+            result.Value = true;
+        }
+
+        private IEnumerable<int> StartTruckOrderWork(FleetTruck truck, TimberStack source, int destination, bool mill, int[] route, int[] approach)
+        {
             truck.Source = source; truck.Destination = destination; truck.Target = mill ? null : StackAt(destination); truck.HomeRequested = false;
             if (truck.Target == null && !mill) { truck.Target = new TimberStack { Id = nextStackId++, Tile = destination }; Stacks.Add(truck.Target); InvalidateOrderPreviews(); }
             if (approach.Length >= 2) {
@@ -157,8 +172,6 @@ namespace ForesTycoon
                 foreach (int unit in Vehicles.SpawnFleetWork(approach, null, -1, true, vehicle)) yield return unit;
                 truck.Vehicle = vehicle.Value; truck.Phase = TruckPhase.ToWork;
             } else foreach (int unit in StartShuttleWork(truck, route)) yield return unit;
-            Status = mill ? "A rönkszállító a sarangtól a malomba fuvaroz." : "A rönkszállító áthordja a sarangot.";
-            result.Value = true;
         }
         private IEnumerable<int> StartShuttleWork(FleetTruck truck, int[] route)
         {
@@ -179,9 +192,13 @@ namespace ForesTycoon
         internal void SendHome(FleetTruck truck)
         {
             if (truck.Phase is TruckPhase.Parked or TruckPhase.ToHome) return;
+            truck.RepeatHaul = false;
             truck.HomeRequested = true;
             Status = "A rönkszállító leadja a rakományt, és visszamegy a telephelyre.";
         }
+
+        private bool WorkshopAvailable(Depot home, VehicleUpkeep upkeep) => upkeep.ServiceBooked ||
+            !Machines.Exists(m => m.Home == home && m.Upkeep.ServiceBooked) && !Trucks.Exists(t => t.Home == home && t.Upkeep.ServiceBooked);
 
         private static FleetTruck TruckOf(Vehicle vehicle) => vehicle?.FleetOwner;
 
@@ -190,7 +207,7 @@ namespace ForesTycoon
             if (truck.Vehicle == null) return;
             double used = truck.Vehicle.FuelUsed;
             double burnt = (used - truck.FuelCharged) * truck.Upkeep.Fuel(Tuning);
-            if (burnt > 0) Burn(burnt);
+            if (burnt > 0) Burn(null, burnt);
             truck.FuelCharged = used;
         }
 
@@ -205,18 +222,18 @@ namespace ForesTycoon
                 bool wait = TruckWait(truck);
                 int upkeep = (int)rules.Evaluate(Behaviors, "control.upkeep", "truck", (ulong)truck.Id,
                     TruckInputs(truck, seconds) with { DecisionAllow = wait ? 0 : 1 });
-                if (upkeep == 1) RunningCosts += truck.Upkeep.Service(seconds, Tuning);
+                if (upkeep == 1 && WorkshopAvailable(truck.Home, truck.Upkeep)) BookFleetCost(null, truck.Upkeep.Service(seconds, Tuning));
                 if (truck.Vehicle != null)
                 {
                     ChargeTruckFuel(truck);
                     // Wear while on the move; a broken truck stands where it is until the mechanic is done.
-                    var road = truck.Vehicle;
-                    road.GetSegment(road.RoutePosition, out int from, out _, out _);
-                    float strain = (float)Tuning.VehicleRules.Evaluate(ForesTycoon.Rules.VehicleResponse.Strain, [0, road.CargoFill, 0, terrain.IsSkidTrail(from) ? 1 : 0]);
                     if (upkeep == 2)
                     {
+                        var road = truck.Vehicle;
+                        road.GetSegment(road.RoutePosition, out int from, out _, out _);
+                        float strain = (float)Tuning.VehicleRules.Evaluate(ForesTycoon.Rules.VehicleResponse.Strain, [0, road.CargoFill, 0, RoughForUpkeep(from)]);
                         bool running = truck.Upkeep.Operate(seconds, strain, out double repair, Tuning);
-                        if (repair > 0) { RunningCosts += repair; Status = $"A rönkszállító #{truck.Id} megjavítva ({repair:N0} eFt)."; }
+                        if (repair > 0) { BookFleetCost(null, repair); Status = $"A rönkszállító #{truck.Id} megjavítva ({repair:N0} eFt)."; }
                         if (!running && !road.Broken) Status = $"A rönkszállító #{truck.Id} elromlott: a szerelő úton van.";
                         road.Broken = !running;
                     }
@@ -232,7 +249,7 @@ namespace ForesTycoon
                 if (truck.Phase == TruckPhase.Working) foreach (int unit in BeingFedWork(truck.Source, fed, supply)) yield return unit;
                 var input = new LogisticsInputs(StepSeconds: seconds, MachineKind: 2, MachineState: (int)truck.Phase,
                     MachineCargo: v.CargoAmount, MachineCapacity: v.CargoCapacity, MachineWear: truck.Upkeep.Wear,
-                    MachineHomeRequested: truck.HomeRequested ? 1 : 0, SourceStock: truck.Source?.Volume ?? 0, SourceFed: fed.Value ? 1 : 0,
+                    MachineHomeRequested: truck.HomeRequested ? 1 : 0, SourceStock: AvailableFor(truck), SourceFed: fed.Value || truck.RepeatHaul ? 1 : 0,
                     WorkflowArrived: v.TransitArrived ? 1 : 0,
                     WorkflowAtSource: v.TransportState is VehicleTransportState.Loading or VehicleTransportState.Waiting ? 1 : 0);
                 input = input with { DecisionReturn = rules.Evaluate(Behaviors, "truck.return", "truck", (ulong)truck.Id, input) };
@@ -287,7 +304,7 @@ namespace ForesTycoon
             ChargeTruckFuel(truck);
             if (truck.Vehicle != null && Vehicles.Contains(truck.Vehicle)) Vehicles.Remove(truck.Vehicle);
             truck.Vehicle = null; truck.FuelCharged = 0; truck.Phase = TruckPhase.Parked;
-            truck.Source = null; truck.Target = null; truck.Destination = -1; truck.HomeRequested = false;
+            truck.RepeatHaul = false; truck.Source = null; truck.Target = null; truck.Destination = -1; truck.HomeRequested = false;
         }
 
         /// <summary>The harvest site a tile belongs to, or null.</summary>

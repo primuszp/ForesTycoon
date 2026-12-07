@@ -1,6 +1,5 @@
-using System;
+﻿using System;
 using System.IO;
-using System.Threading.Tasks;
 using ForesTycoon.Rules;
 using ImGuiNET;
 using Vec2 = System.Numerics.Vector2;
@@ -10,12 +9,9 @@ namespace ForesTycoon.Editor;
 /// <summary>The scene document: one file holds the map, missions and rules. The header's Jelenet menu opens and saves it.</summary>
 internal sealed partial class RuleEditorView
 {
-    // The game starts from this document: saving it here is what the game plays next.
-    private string scenePath = WorldLoader.OpeningScenePath()
-        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ForesTycoon", "scenes", "opening.json");
+    private string scenePath { get => workflow.ScenePath; set => workflow.ScenePath = value; }
     private string scenePathEdit;
-
-    private Task<string> sceneSaveTask;
+    private readonly WorldLoadSession savedPreview = new();
 
     private bool EditingGameScene => WorldLoader.OpeningScenePath() is string game && Path.GetFullPath(scenePath) == Path.GetFullPath(game);
 
@@ -25,6 +21,7 @@ internal sealed partial class RuleEditorView
         if (ImGui.Button("Jelenet…") || ImGui.GetIO().KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.O)) { scenePathEdit = scenePath; ImGui.OpenPopup("scene-menu"); }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Megnyitás, mentés, mentés másként · Ctrl+O");
         if (!ImGui.BeginPopup("scene-menu")) return;
+        ImGui.BeginDisabled(savingScene || publishing);
         string gameScene = WorldLoader.OpeningScenePath();
         EditorStyle.Section("Aktív jelenet");
         ImGui.TextUnformatted(Path.GetFullPath(scenePath));
@@ -40,58 +37,79 @@ internal sealed partial class RuleEditorView
         if (ImGui.Button("Megnyitás", new Vec2(140, 0))) { Try(() => OpenScene(world, scenePathEdit)); ImGui.CloseCurrentPopup(); }
         ImGui.SameLine();
         if (ImGui.Button("Mentés másként", new Vec2(140, 0))) {
-            Try(() => {
-                string previous = scenePath; scenePath = scenePathEdit;
-                try { SaveScene(world); } catch { scenePath = previous; throw; }
-            });
+            Try(() => SaveScene(world, scenePathEdit));
             ImGui.CloseCurrentPopup();
         }
 
+        EditorStyle.Section("Játékmentés a tesztvilágban");
+        ImGui.SetNextItemWidth(520);
+        ImGui.InputText("##save-path", ref worldPath, 1024);
+        ImGui.BeginDisabled(world.GenerationPending || savedPreview.Pending);
+        if (ImGui.Button("Mentett birtok megnyitása")) {
+            Try(() => OpenSavedPreview(world, worldPath));
+            ImGui.CloseCurrentPopup();
+        }
+        ImGui.EndDisabled();
+
         EditorStyle.Section("Kiindulás");
+        if (ImGui.Button("Új generált pálya", new Vec2(220, 0))) {
+            Try(() => BeginNewScene(world, GameWorld.DefaultScenario()));
+            ImGui.CloseCurrentPopup();
+        }
         if (gameScene != null && ImGui.Button("A játék nyitójelenete", new Vec2(220, 0))) { Try(() => OpenScene(world, gameScene)); ImGui.CloseCurrentPopup(); }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip(gameScene);
-        if (ImGui.Button("Eredeti generált nyitójelenet", new Vec2(220, 0))) {
-            Try(() => {
-                scenario = WorldLoader.OpeningProject().World;
-                seedEdit = scenario.Seed;
-                ApplyScenario(world, "Az eredeti, generált nyitójelenet betöltve (küldetések nélkül). Mentéskor az aktív fájlba kerül.");
-            });
+        if (ImGui.Button("Az eredeti nyitójelenet másolata", new Vec2(220, 0))) {
+            Try(() => BeginNewScene(world, WorldLoader.OpeningProject().World));
             ImGui.CloseCurrentPopup();
         }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("A beépített generátor kezdővilága, ahogy a szerkesztés előtt volt.");
-        ImGui.EndPopup();
+        ImGui.EndDisabled(); ImGui.EndPopup();
     }
 
-    private void SaveScene(GameWorld world)
+    internal void OpenSavedPreview(GameWorld world, string path)
     {
-        if (sceneSaveTask != null) return;
-        var project = CollectProject(world); project.Algorithms = null;
-        string destination = Path.GetFullPath(scenePath);
-        object species = world.WithSpecies(ForestSpeciesBook.CaptureContext);
-        sceneSaveTask = Task.Run(() => ForestSpeciesBook.WithContext(species, () => {
-            using var check = WorldLoader.CreateProject(project);
-            RuleProject.WriteAtomic(destination, project.ToJson()); return destination;
-        }));
-        message = "A jelenet ellenőrzése és mentése folyamatban…";
+        if (!savedPreview.Start(world, path, SaveRuntimePolicy.MigrateForeign)) return;
+        mapEditor.CancelMapGesture();
+        message = "A mentett birtok betöltése folyamatban.";
     }
 
-    private void RefreshSceneSave()
+    private void RefreshSavedPreview(GameWorld world)
     {
-        if (sceneSaveTask?.IsCompleted != true) return;
-        try { message = "Jelenet és szabályok mentve: " + sceneSaveTask.GetAwaiter().GetResult(); statusFrame = -1000; }
-        catch (Exception error) { message = "A jelenet nem menthető: " + error.Message; }
-        finally { sceneSaveTask = null; }
+        if (!savedPreview.TryFinish(world, out var load)) return;
+        if (load.Applied) {
+            UseWorldFile(world, load.Path);
+            message = $"Mentett tesztvilág megnyitva a(z) {world.SimulationTick}. lépésnél.";
+        } else message = load.Error ?? "A mentés betöltése megszakadt.";
+        statusFrame = -1000;
+    }
+
+    private void BeginNewScene(GameWorld world, WorldScenario scenario)
+    {
+        CompleteEdits();
+        var project = CollectProject();
+        project.World = scenario;
+        string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ForesTycoon", "scenes");
+        string destination = Path.Combine(directory, $"palya-{Guid.NewGuid():N}.project.json");
+        LoadProject(world, project);
+        projectPath = scenePath = destination;
+        scenarioBuilt = true;
+        ApplyScenario(world, "Új jelenet. A Jelenet menüben választhatsz mentési helyet.");
+    }
+
+    private void SaveScene(GameWorld world, string destination = null, RuleProject snapshot = null)
+    {
+        CompleteEdits();
+        ApplyWorkflowResult(workflow.BeginSceneSave(snapshot ?? CollectProject(), Runtime(world), destination));
     }
 
     private void OpenScene(GameWorld world, string path)
     {
-        var project = RuleProject.FromJson(File.ReadAllText(path));
-        if (project.World == null) throw new InvalidDataException("A fájl nem tartalmaz jelenetet.");
-        world.RequestScenario(project.World, project);
-        LoadProject(world, project);
-        scenePath = path;
-        appliedScenario = ScenarioKey(); scenarioBuilt = true;
-        statusFrame = -1000; ClearHistory();
-        message = "Jelenet megnyitva: " + Path.GetFullPath(path);
+        CompleteEdits();
+        var operation = workflow.OpenScene(path, Runtime(world), project => {
+            LoadProject(world, project);
+            RequestPreviewBuild(world, EditorDocument.ForSandbox(project));
+        });
+        scenarioBuilt = true;
+        ApplyWorkflowResult(operation);
     }
 }

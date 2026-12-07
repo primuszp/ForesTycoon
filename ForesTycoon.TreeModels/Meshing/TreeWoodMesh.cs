@@ -25,10 +25,16 @@ namespace ForesTycoon.TreeModels
         internal static void Build(TreeForm form, ForestLod lod, bool leafed, List<Vertex> trunk, List<Vertex> branches)
         {
             var spec = form.Spec;
+            float pineHeight = spec.Species == ForestSpecies.Pine && spec.Phase >= TreeLifePhase.Young
+                && !spec.Dead && ForestSpeciesBook.Look(spec.Species)?.Bark == null ? form.Height : 0;
             bool lobed = leafed && !form.Shrub && LobeCrownMesh.Applies(spec.Species, spec.Phase);
             bool open = lobed && TreeCrownParameters.Resolve(spec.Species, spec.Phase, spec.Dead)?.Gaps > 0;
             int budget = Budget(lod, !leafed, lobed);
+            // An adult Scots pine's long, clear bole is its silhouette: keep it at every distance under the whorled crown.
+            if (leafed && pineHeight > 0 && spec.Phase >= TreeLifePhase.Mature) budget = Math.Max(budget, lod == ForestLod.Far ? 60 : budget);
             if (open) budget = lod == ForestLod.Near ? 1000 : lod == ForestLod.Medium ? 320 : 100;
+            if (open && spec.Species == ForestSpecies.Pine && spec.Phase == TreeLifePhase.Old)
+                budget = lod == ForestLod.Near ? 910 : lod == ForestLod.Medium ? 230 : 100;
             if (budget == 0) return;
             var sk = form.Skeleton;
             int n = sk.StemCount;
@@ -128,6 +134,7 @@ namespace ForesTycoon.TreeModels
             float limbLimit = leafed && !lobed ? form.Height * (1 - form.CrownFraction * 0.15f) : float.MaxValue;
             int used = 0, forks = 0;
             var points = new List<Vector3>(); var radii = new List<float>(); var pins = new List<bool>();
+            bool traceStems = Environment.GetEnvironmentVariable("TREE_DEBUG") != null;
             foreach (int i in order)
             {
                 var stem = sk.Stems[i];
@@ -145,10 +152,22 @@ namespace ForesTycoon.TreeModels
                     if (used + cost > budget) { if (stem.Level == 0) continue; break; } // thickest first: the rest is thinner
                     used += cost;
                 }
-                if (Environment.GetEnvironmentVariable("TREE_DEBUG") != null) Console.WriteLine($"stem {i} L{stem.Level} kept {kept.Count} sides {sides} cost {cost} r {maxRadius}");
+                if (traceStems) Console.WriteLine($"stem {i} L{stem.Level} kept {kept.Count} sides {sides} cost {cost} r {maxRadius}");
                 uint color = form.Dead[i] && !root ? form.DeadColor : form.WoodColor;
+                // Select the same scaffold vertices at each LOD before lifting the upper shoots.
+                if (spec.Species == ForestSpecies.Pine && spec.Phase >= TreeLifePhase.Mature)
+                    foreach (int vertex in kept) points[vertex] = form.ShapePineCrown(points[vertex]);
+                if (spec.Species == ForestSpecies.Pine && spec.Phase == TreeLifePhase.Old && stem.Level > 0)
+                {
+                    // Old boughs retain substantial load-bearing collars below the live tips.
+                    float gain = stem.Level == 1 ? 2.2f : 1.45f;
+                    float limitRadius = form.BreastRadius * (stem.Level == 1 ? .57f : .30f);
+                    foreach (int vertex in kept)
+                        radii[vertex] = Math.Max(radii[vertex], Math.Min(radii[vertex] * gain, limitRadius));
+                }
                 // Taper tips to a point on thin stems; trunks keep their open top inside the crown.
-                Tube(points, radii, kept, sides, color, stem.Level == 0 ? trunk : branches, !(root && leafed));
+                Tube(points, radii, kept, sides, color, stem.Level == 0 ? trunk : branches, !(root && leafed),
+                    form.Dead[i] ? 0 : pineHeight);
             }
             if (lod == ForestLod.Near && !form.Shrub && spec.Phase >= TreeLifePhase.Mature) Roots(form, trunk);
             if (leafed && spec.Species == ForestSpecies.Pine && spec.Phase >= TreeLifePhase.Mature && lod != ForestLod.Far)
@@ -178,8 +197,8 @@ namespace ForesTycoon.TreeModels
                 float length = form.Height * ForestTreeVariation.Range(form.Spec.Seed, 18200 + k, .018f, .035f);
                 float rise = ForestTreeVariation.Range(form.Spec.Seed, 18300 + k, -.15f, .3f);
                 points.Clear(); radii.Clear();
-                points.Add(form.Warp.Apply(anchor));
-                points.Add(form.Warp.Apply(anchor + new Vector3(MathF.Cos(angle), MathF.Sin(angle), rise) * length));
+                points.Add(form.ShapePineCrown(form.Warp.Apply(anchor)));
+                points.Add(form.ShapePineCrown(form.Warp.Apply(anchor + new Vector3(MathF.Cos(angle), MathF.Sin(angle), rise) * length)));
                 radii.Add(form.BreastRadius * .18f); radii.Add(form.BreastRadius * .05f);
                 Tube(points, radii, kept, 3, form.DeadColor, branches, true);
             }
@@ -206,14 +225,14 @@ namespace ForesTycoon.TreeModels
             if (fraction < 1)
                 for (int v = 0; v < stem.Count; v++)
                 {
-                    Vector3 p = f.ToWorld(sk.Points[stem.Start + v]);
+                    Vector3 p = f.Warp.Apply(f.ToFrame(sk.Points[stem.Start + v]));
                     if (v > 0) total += (p - previous).Length;
                     previous = p;
                 }
             float allowed = total * fraction, walked = 0;
             for (int v = 0; v < stem.Count; v++)
             {
-                Vector3 p = f.ToWorld(sk.Points[stem.Start + v]);
+                Vector3 p = f.Warp.Apply(f.ToFrame(sk.Points[stem.Start + v]));
                 // Drooping limbs rest on the ground rather than diving into it; the same rule applies to
                 // parent and child, so junctions stay exact.
                 if (stem.Level > 0) p.Z = Math.Max(p.Z, 0.015f * f.Height);
@@ -285,52 +304,62 @@ namespace ForesTycoon.TreeModels
 
         /// <summary>One tube through the kept points with parallel-transported rings and smooth normals.</summary>
         private static void Tube(List<Vector3> p, List<float> r, List<int> kept, int sides, uint color,
-            List<Vertex> target, bool closeTip)
+            List<Vertex> target, bool closeTip, float pineHeight = 0)
         {
             // Drop coincident points so every segment has a direction.
-            var idx = new List<int>(kept.Count);
+            Span<int> indices = kept.Count <= 128 ? stackalloc int[kept.Count] : new int[kept.Count];
+            int rings = 0;
             foreach (int k in kept)
-                if (idx.Count == 0 || (p[k] - p[idx[^1]]).LengthSquared > 1e-12f) idx.Add(k);
-            if (idx.Count < 2) return;
-            int m = idx.Count;
-            var dir = new Vector3[m];
-            for (int i = 0; i < m; i++)
-            {
-                Vector3 d = p[idx[Math.Min(m - 1, i + 1)]] - p[idx[Math.Max(0, i - 1)]];
-                dir[i] = Vector3.Normalize(d);
+                if (rings == 0 || (p[k] - p[indices[rings - 1]]).LengthSquared > 1e-12f)
+                    indices[rings++] = k;
+            if (rings < 2) return;
+
+            // Each ring belongs to the two adjoining strips. Build its vertices once,
+            // then retain only the previous and current rings while emitting triangles.
+            int width = sides + 1;
+            Span<Vector2> angles = width <= 32 ? stackalloc Vector2[width] : new Vector2[width];
+            Span<Vertex> previous = width <= 32 ? stackalloc Vertex[width] : new Vertex[width];
+            Span<Vertex> current = width <= 32 ? stackalloc Vertex[width] : new Vertex[width];
+            for (int side = 0; side < width; side++) {
+                float angle = MathF.Tau * side / sides;
+                angles[side] = new(MathF.Cos(angle), MathF.Sin(angle));
             }
-            var u = new Vector3[m]; var v = new Vector3[m];
-            u[0] = Vector3.Cross(dir[0], Math.Abs(dir[0].Z) > 0.9f ? Vector3.UnitX : Vector3.UnitZ).Normalized();
-            v[0] = Vector3.Cross(dir[0], u[0]);
-            for (int i = 1; i < m; i++)
-            {
-                Vector3 t = u[i - 1] - dir[i] * Vector3.Dot(u[i - 1], dir[i]);
-                u[i] = t.LengthSquared > 1e-10f ? t.Normalized() : Vector3.Cross(dir[i], Vector3.UnitX).Normalized();
-                v[i] = Vector3.Cross(dir[i], u[i]);
-            }
-            var cos = new float[sides + 1]; var sin = new float[sides + 1];
-            for (int s = 0; s <= sides; s++) { cos[s] = MathF.Cos(MathF.Tau * s / sides); sin[s] = MathF.Sin(MathF.Tau * s / sides); }
-            Vector3 Radial(int ring, int s) => u[ring] * cos[s] + v[ring] * sin[s];
-            float tipRadius = r[idx[m - 1]];
-            Vertex Vtx(int ring, int s, float radius) { var d = Radial(ring, s); return new(p[idx[ring]] + d * radius, d, color); }
-            for (int i = 0; i < m - 1; i++)
-            {
-                float ra = r[idx[i]], rb = r[idx[i + 1]];
-                // Closed tips narrow over the final segment so the end is a point, not a hole.
-                if (closeTip && i == m - 2) rb *= 0.45f;
-                for (int s = 0; s < sides; s++)
-                {
-                    var a0 = Vtx(i, s, ra); var a1 = Vtx(i, s + 1, ra);
-                    var b0 = Vtx(i + 1, s, rb); var b1 = Vtx(i + 1, s + 1, rb);
-                    Add(target, a0, a1, b1); Add(target, a0, b1, b0);
+            Vector3 axis = default;
+            for (int ring = 0; ring < rings; ring++) {
+                int index = indices[ring];
+                var centre = p[index];
+                var direction = Vector3.Normalize(p[indices[Math.Min(rings - 1, ring + 1)]] - p[indices[Math.Max(0, ring - 1)]]);
+                if (ring == 0)
+                    axis = Vector3.Cross(direction, Math.Abs(direction.Z) > .9f ? Vector3.UnitX : Vector3.UnitZ).Normalized();
+                else {
+                    var transported = axis - direction * Vector3.Dot(axis, direction);
+                    axis = transported.LengthSquared > 1e-10f ? transported.Normalized() : Vector3.Cross(direction, Vector3.UnitX).Normalized();
                 }
-            }
-            if (closeTip)
-            {
-                int top = m - 1; Vector3 apex = p[idx[top]] + dir[top] * tipRadius * 0.9f;
-                var apexNormal = dir[top];
-                for (int s = 0; s < sides; s++)
-                    Add(target, Vtx(top, s, tipRadius * 0.45f), Vtx(top, s + 1, tipRadius * 0.45f), new Vertex(apex, apexNormal, color));
+                var perpendicular = Vector3.Cross(direction, axis);
+                uint bark = color;
+                if (pineHeight > 0) {
+                    float sunBark = Math.Clamp((centre.Z / pineHeight - .27f) * 1.65f, 0, 1);
+                    uint Channel(int shift, float targetColor) => (uint)MathF.Round(float.Lerp((color >> shift) & 255, targetColor, .75f * sunBark));
+                    bark = (color & 0xff000000u) | Channel(0, 199) | (Channel(8, 123) << 8) | (Channel(16, 68) << 16);
+                }
+                bool tip = closeTip && ring == rings - 1;
+                float radius = tip ? r[index] * .45f : r[index];
+                for (int side = 0; side < width; side++) {
+                    var normal = axis * angles[side].X + perpendicular * angles[side].Y;
+                    current[side] = new(centre + normal * radius, normal, bark);
+                }
+                if (ring > 0)
+                    for (int side = 0; side < sides; side++) {
+                        Add(target, previous[side], previous[side + 1], current[side + 1]);
+                        Add(target, previous[side], current[side + 1], current[side]);
+                    }
+                if (tip) {
+                    var apex = new Vertex(centre + direction * r[index] * .9f, direction, bark);
+                    for (int side = 0; side < sides; side++) Add(target, current[side], current[side + 1], apex);
+                }
+                var spare = previous;
+                previous = current;
+                current = spare;
             }
         }
 

@@ -2,12 +2,19 @@
 
 ```mermaid
 flowchart TD
-    Game["ForesTycoon: UI, GameWorld adapter, jelenet"] --> Simulation["ForesTycoon.Simulation: SimulationWorld"]
-    Game --> Visual["Rendering / Models / Effects"]
+    Editor["Editor: ablak és oldalnézetek"] --> EditorCore["Editor.Core: dokumentum és szerkesztési szolgáltatások"]
+    Editor --> Desktop
+    Game["Játék belépési pont"] --> Desktop
+    EditorCore --> Simulation
+    EditorCore --> Rules
+    EditorCore --> Engine
+    Desktop["ForesTycoon.Desktop · ablak, jelenet, GPU és hang"] --> Simulation["ForesTycoon.Simulation: SimulationWorld"]
+    Desktop --> Visual["Rendering / Models / Effects"]
     Simulation --> Map["Map"]
     Simulation --> Trees["TreeModels: CPU alakvalidálás"]
     Simulation --> Ecology["Ecology"]
-    Simulation --> Rules["Rules / RuleCompiler"]
+    Simulation --> Rules["Rules"]
+    Desktop --> Compiler["RuleCompiler"]
     Simulation --> Engine["Engine"]
     Map --> Ecology
     Trees --> Ecology
@@ -17,6 +24,11 @@ flowchart TD
 
 A `Simulation` függőségi láncában nincs játék-, editor-, GPU-, ablak- vagy UI-modul.
 Ezt a `SimulationModuleTests` tranzitívan, az `ArchitectureTests` a forrásokon is ellenőrzi.
+
+Az Editor szerkesztési szolgáltatásai az önálló `ForesTycoon.Editor.Core` projektben
+élnek; a függőségi láncuk szintén nem tartalmaz játékhostot, GPU-t, ablakot vagy
+ImGui-t. A komponensek és parancsok részletes szerződése:
+[Editor-architektúra](editor-architecture.md).
 
 | Szerelvény | Névtér | Felelőssége | Nem tudhat |
 |---|---|---|---|
@@ -28,7 +40,10 @@ Ezt a `SimulationModuleTests` tranzitívan, az `ArchitectureTests` a forrásokon
 | `ForesTycoon.Models` | `ForesTycoon.Models` | modellbetöltés és -rajzolás: `AnimatedGlbModel` (glTF/GLB), `AnimatedModelRenderer`, `ImportedSceneAsset` | járművek, erdő, terep |
 | `ForesTycoon.Effects` | `ForesTycoon.Effects` | vizuális effektek: `WeatherRenderer`, `CloudRenderer`, `FogHabitat`, `WeatherVisualState` | terep, erdő (csak `IWeatherSurface`-en át látja a talajt) |
 | `ForesTycoon.Simulation` | `ForesTycoon` (a meglévő belső típusnevek megőrzésével) | `SimulationWorld`, parancsok, logisztika, gazdaság, vadak, szabályfuttatás, mentés és akciójelző-állapot | render, ablak, UI, játékhost |
-| `ForesTycoon` | `ForesTycoon` | `GameWorld` megjelenítési adapter, a terep jelenete (`Terrain`), jelenet-ragasztó, felület, diagnosztika | – |
+| `ForesTycoon.Desktop` | `ForesTycoon` | A játék és az editor közös jelenete, `DesktopWorldScene`, grafikus erőforrások, géphang, interakció és ablakok | játék vagy editor belépési pontja |
+| `ForesTycoon` | `ForesTycoon` | A játék indítása, parancssori módok és futtatható diagnosztika | editor |
+| `ForesTycoon.Editor.Core` | `ForesTycoon.Editor.Core` | dokumentum, szerkesztési parancsok, tranzakciók, előzmények, mentés és projektfolyamat | játékhost, render, ablak, ImGui |
+| `ForesTycoon.Editor` | `ForesTycoon.Editor` | oldalnézetek, UI-állapot, natív előnézetek és hostadapterek | a Core nem függhet tőle |
 
 A render-modulok a játékkal **interfészeken** csatlakoznak, amelyeket a játék valósít meg:
 `IShadingSettings` / `IPostProcessSettings` / `IWeatherSettings` (a `GraphicsSettings` mindhármat),

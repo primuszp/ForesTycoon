@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using OpenTK.Mathematics;
+using ForesTycoon.Engine;
 namespace ForesTycoon.Models
 {
     internal sealed class ImportedSceneAsset : IDisposable
@@ -10,6 +11,10 @@ namespace ForesTycoon.Models
         internal readonly AnimatedGlbModel.Pose Pose;
         private readonly AnimatedModelRenderer renderer;
         internal readonly Matrix4 Normalization;
+        private readonly Vector3 restCentre;
+        private readonly float restRadius;
+        private readonly bool opaqueRigid;
+        private VertexBuffer shadowMesh;
 
         /// <param name="width">Longest horizontal side after normalisation, in world units.</param>
         /// <param name="footprint">
@@ -17,11 +22,19 @@ namespace ForesTycoon.Models
         /// the tall core of the model (the building itself), not to low props scattered around
         /// it, and those props are pulled inward so nothing spills onto neighbouring tiles.
         /// </param>
-        internal ImportedSceneAsset(string path,float width,bool centerHeight=false,float footprint=0)
+        internal ImportedSceneAsset(string path,float width,bool centerHeight=false,float footprint=0, IReadOnlySet<string> omitNodes=null)
         {
             if (!float.IsFinite(width) || width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
             if (!float.IsFinite(footprint) || footprint < 0) throw new ArgumentOutOfRangeException(nameof(footprint));
             Model=AnimatedGlbModel.Load(Path.Combine(AppContext.BaseDirectory,path));
+            if (omitNodes != null) {
+                var omitted = new bool[Model.Nodes.Length];
+                foreach (int i in Model.Order) {
+                    var node = Model.Nodes[i];
+                    omitted[i] = omitNodes.Contains(node.Name) || node.Parent >= 0 && omitted[node.Parent];
+                }
+                Model.Meshes = Array.FindAll(Model.Meshes, mesh => !omitted[mesh.Node]);
+            }
             Pose=Model.CreatePose();Pose.Evaluate(null,0);
             Matrix4 axis=Matrix4.CreateRotationX(MathF.PI/2);
             var nodes=new Dictionary<int,(Vector3 Min,Vector3 Max)>();
@@ -64,15 +77,64 @@ namespace ForesTycoon.Models
                     if(offset==Vector2.Zero)continue;
                     Vector3 raw=Vector3.TransformVector(new Vector3(offset.X,offset.Y,0),toRaw);
                     Pose.World[node]*=Matrix4.CreateTranslation(raw);
+                    var delta = new Vector3(offset.X, offset.Y, 0);
+                    min = Vector3.ComponentMin(min, b.Min + delta);
+                    max = Vector3.ComponentMax(max, b.Max + delta);
                 }
             }
             Normalization=axis*Matrix4.CreateTranslation(-center)*Matrix4.CreateScale(scale);
-            if(centerHeight&&max.Y-min.Y>max.X-min.X)Normalization*=Matrix4.CreateRotationZ(-MathF.PI/2);
+            restCentre = ((min + max) * .5f - center) * scale;
+            restRadius = (max - min).Length * .5f * scale + .05f;
+            if(centerHeight&&max.Y-min.Y>max.X-min.X) {
+                var turn = Matrix4.CreateRotationZ(-MathF.PI/2);
+                Normalization *= turn;
+                restCentre = Vector3.TransformPosition(restCentre, turn);
+            }
+            opaqueRigid = Array.TrueForAll(Model.Meshes, m => m.Skin < 0 && m.Alpha == AnimatedGlbModel.AlphaMode.Opaque);
             renderer=new AnimatedModelRenderer(Model);
         }
         internal IModelRenderBatch BeginBatch()=>renderer.BeginBatch();
         internal void Draw(Matrix4 placement,IShadingSettings settings,IModelRenderBatch sharedState=null)
             =>renderer.Draw(Pose,Normalization*placement,settings,sharedState:sharedState);
-        public void Dispose()=>renderer.Dispose();
+        internal void DrawStatic(Vector3 position, IShadingSettings settings, IModelRenderBatch batch)
+        {
+            if (RenderDevice.Visuals?.ShadowPass == true && opaqueRigid) {
+                shadowMesh ??= BuildStaticShadow();
+                RenderDevice.PushModel();
+                try {
+                    RenderDevice.SetModel(Normalization * Matrix4.CreateTranslation(position));
+                    shadowMesh.DrawElements();
+                } finally { RenderDevice.PopModel(); }
+                return;
+            }
+            // A building outside the colour view can still cast a shadow into it.
+            if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(position + restCentre, restRadius)) return;
+            Draw(Matrix4.CreateTranslation(position), settings, batch);
+        }
+
+        private VertexBuffer BuildStaticShadow()
+        {
+            // Materials share a depth result only for rigid, fully opaque buildings.
+            // Use the fitted pose so the silhouette includes the relocated yard props.
+            var vertices = new List<Vertex>();
+            var indices = new List<uint>();
+            foreach (var mesh in Model.Meshes) {
+                uint first = (uint)vertices.Count;
+                var node = Pose.World[mesh.Node];
+                for (int i = 0; i < mesh.Vertices.Length; i += 16) {
+                    var p = new Vector3(mesh.Vertices[i], mesh.Vertices[i + 1], mesh.Vertices[i + 2]);
+                    vertices.Add(new Vertex(Vector3.TransformPosition(p, node), Vector3.Zero, uint.MaxValue));
+                }
+                foreach (uint index in mesh.Indices) indices.Add(first + index);
+            }
+            var buffer = new VertexBuffer(PrimitiveTopology.Triangles);
+            try {
+                buffer.SetData(vertices.ToArray(), retainCpuCopy: false);
+                buffer.SetElements(indices.ToArray());
+                return buffer;
+            } catch { buffer.Dispose(); throw; }
+        }
+
+        public void Dispose() { shadowMesh?.Dispose(); renderer.Dispose(); }
     }
 }

@@ -17,8 +17,11 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="ForesTycoon" />
+    <InternalsVisibleTo Include="ForesTycoon.Diagnostics" />
+    <InternalsVisibleTo Include="ForesTycoon.Desktop" />
     <InternalsVisibleTo Include="ForesTycoon.Simulation" />
     <InternalsVisibleTo Include="ForesTycoon.Editor" />
+    <InternalsVisibleTo Include="ForesTycoon.Editor.Core" />
     <InternalsVisibleTo Include="ForesTycoon.Ecology" />
     <InternalsVisibleTo Include="ForesTycoon.TreeModels" />
     <InternalsVisibleTo Include="ForesTycoon.Rendering" />

@@ -3,6 +3,11 @@ using System.Collections.Generic;
 
 namespace ForesTycoon;
 
+internal sealed record HaulRouteEstimate(int Segments, double Score, double? Seconds);
+internal readonly record struct LoadedHaulActual(double Seconds, double Litres, bool Arrived);
+internal sealed record ForwarderRouteDecision(int From, int Via, int To, float Cargo, HaulRouteEstimate Selected,
+    HaulRouteEstimate Shorter);
+
 partial class ForestryLogistics
 {
     private static bool AtDock(Vehicle vehicle, List<int> docks)
@@ -43,6 +48,46 @@ partial class ForestryLogistics
         foreach (int unit in ForwarderPathWork(machine, OrderOrigin(machine), source, approach)) yield return unit;
         if (approach.Value == null) { result.Value = null; yield break; }
         foreach (int unit in ForwarderPathWork(machine, approach.Value[^1], destination, result)) yield return unit;
+    }
+
+    private IEnumerable<int> DescribeLoadedRoute(ForestMachine machine, int[] path)
+    {
+        int from = path[0], rows = terrain.Settings.TileRows;
+        var docks = DestinationDocks(machine.Destination);
+        // A Manhattan-length winner cannot have a shorter permitted competitor.
+        bool shorterPossible = docks.Exists(d => Math.Abs(from / rows - d / rows) + Math.Abs(from % rows - d % rows) < path.Length - 1);
+        var shortest = new WorkResult<int[]>();
+        if (shorterPossible)
+            foreach (int unit in FindPathWork(null, from, t => terrain.IsNetworkTile(t) && docks.Contains(t),
+                shortest, networkOnly: true, agent: machine, maxSegments: path.Length - 2)) yield return unit;
+        int via = path.Length > 1 ? path[1] : from;
+        var selected = new WorkResult<HaulRouteEstimate>();
+        var other = new WorkResult<HaulRouteEstimate>();
+        const double dt = 1d / 30;
+        double pace = machine.Rule("machine.pace", dt);
+        double speed = machine.Rule("machine.speed", pace) * pace / dt * Tuning[Tune.VehicleTimeScale];
+        foreach (int unit in Estimate(path, selected)) yield return unit;
+        if (shortest.Value is { } alternate && alternate.Length < path.Length) {
+            int branch = 1;
+            while (branch < alternate.Length && path[branch] == alternate[branch]) { branch++; yield return 1; }
+            via = path[branch];
+            foreach (int unit in Estimate(alternate, other)) yield return unit;
+        }
+        machine.LastHaulActual = new(0, 0, path.Length == 1);
+        machine.LastLoadedRoute = new(from, via, path[^1], machine.Cargo, selected.Value, other.Value);
+
+        IEnumerable<int> Estimate(int[] tiles, WorkResult<HaulRouteEstimate> result)
+        {
+            double score = 0, duration = 0;
+            for (int i = 1; i < tiles.Length; i++) {
+                int a = tiles[i - 1], b = tiles[i];
+                score += RouteCost("forwarder", machine.Id, machine.Cargo, machine.Capacity, a, b, 1);
+                float grade = SegmentGrade(DrivingCentre(a), DrivingCentre(b));
+                duration += TravelTimeFactor(b, grade, machine.CargoFill, terrain.GetSkidTrailWear(b));
+                yield return 1;
+            }
+            result.Value = new(tiles.Length - 1, score, speed > 0 ? duration / speed : null);
+        }
     }
 
     private List<int> DestinationDocks(int destination)

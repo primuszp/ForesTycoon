@@ -144,7 +144,7 @@ Megvalósítva a 2.1–2.4 pont és a fajprofilok (2.5) első köre:
   Kis koronák (néhány pixel) Near/Medium szinten sima, gyűrűs burkot kapnak.
 - Árnyalás: belső/alsó rész sötétebb, lebenyenként ±5% tónus, égboltfény a normál Z szerint
   (zárt felületen nulla átlagú, így a LOD-ok átlagszíne nem változik).
-- Új diagnosztika: `dotnet run --project ForesTycoon -- --tree-gallery <név>` →
+- Új diagnosztika: `dotnet run --project ForesTycoon.Diagnostics -- --tree-gallery <név>` →
   `artifacts/tree-gallery/<név>-{near,medium,far}.png` (8 faj × 3 életfázis).
 
 2.6 (tűlevelűek) is kész a `DendroCrownMesh` örvemeleteiben, változatlan háromszögkerettel:

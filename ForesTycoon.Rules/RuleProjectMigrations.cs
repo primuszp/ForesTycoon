@@ -16,7 +16,8 @@ public static class RuleProjectMigrations
             project.Version = 5;
         }
         UpgradeGeometry(project);
-        if (project.Version >= 6) return;
+        UpgradeModelBinding(project);
+        if (project.Version >= 6) { UpgradePresentationAndForestry(project); return; }
         var defaults = RuleProject.CreateDefault();
         string[] keys = { "DirtBuild", "DirtWeather", "DirtRainWeather", "AsphaltBufferMetres", "MacadamBufferMetres", "DirtBufferMetres", "TrailBufferMetres" };
         foreach (string key in keys) {
@@ -35,6 +36,99 @@ public static class RuleProjectMigrations
         }
         project.Version = 6;
         UpgradeGeometry(project);
+        UpgradeModelBinding(project);
+        UpgradePresentationAndForestry(project);
+    }
+    private static void UpgradePresentationAndForestry(RuleProject project)
+    {
+        if (project.Version is 8 or 9) {
+            project.Presentation ??= new();
+            project.Version = 10;
+        }
+        if (project.Version == 10) {
+            var defaults = RuleProject.CreateDefault();
+            project.Tuning.TryAdd("SeasonalForestry", defaults.Tuning["SeasonalForestry"]);
+            foreach (var graph in defaults.Behaviors.Graphs.Where(g => g.Hook.StartsWith("industry.", StringComparison.Ordinal) ||
+                g.Hook.StartsWith("forest.camp", StringComparison.Ordinal) || g.Hook.StartsWith("forest.care", StringComparison.Ordinal) || g.Hook is "forest.plantSeason" or "forest.fellSeason" or "tuning.SeasonalForestry"))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue)) project.Behaviors.Graphs.Add(graph);
+            project.Version = 11;
+        }
+        if (project.Version == 11) {
+            foreach (var graph in RuleProject.CreateDefault().Behaviors.Graphs.Where(g => g.Hook is "forest.fenceUnitCost" or "forest.fenceProtection"))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(graph);
+            project.Version = 12;
+        }
+        if (project.Version == 12) {
+            foreach (var graph in RuleProject.CreateDefault().Behaviors.Graphs.Where(g => g.Hook is "forest.fenceWear" or "forest.fenceRepairCost"))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(graph);
+            project.Version = 13;
+        }
+        if (project.Version == 13) {
+            foreach (var graph in RuleProject.CreateDefault().Behaviors.Graphs.Where(g => g.Hook is "road.recentTraffic" or "road.maintain"))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(graph);
+            project.Version = 14;
+        }
+        if (project.Version == 14) {
+            foreach (var graph in RuleProject.CreateDefault().Behaviors.Graphs.Where(g => g.Hook is "forest.selectionAllow" or "forest.selectionLimit"))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(graph);
+            project.Version = 15;
+        }
+        if (project.Version == 15) {
+            foreach (var graph in RuleProject.CreateDefault().Behaviors.Graphs.Where(g => g.Hook is "fleet.processorPrice" or "fleet.forwarderPrice" or "fleet.truckPrice" or "forest.selectionInterval" or "industry.sawDiameter" or "industry.pulpDiameter" or "industry.buildPrice" or "industry.buildMaterials" or "industry.buildSeconds" or "industry.upkeepRate" or "industry.deteriorationRate" or "industry.renovationCost"))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(graph);
+            project.Version = 16;
+        }
+        if (project.Version == 16) {
+            foreach (var graph in RuleProject.CreateDefault().Behaviors.Graphs.Where(g => g.Hook is "field.uphillDelay" or "field.surfaceDelay" or "field.rainDelay" or "field.snowGripLoss"))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(graph);
+            project.Version = 17;
+        }
+        if (project.Version == 17) {
+            var defaults = RuleProject.CreateDefault();
+            foreach (var (ruleId, target, name) in new[] {
+                ("traffic.wear", "trail.wear", "A rakomány tovább mélyíti a nyomot"),
+                ("trail.age", "wear", "Vályú regenerációja")
+            }) {
+                var term = project.Rules.FirstOrDefault(r => r.Id == ruleId)?.Effects.FirstOrDefault(e => e.Target == target)
+                    ?.Influence?.Terms.FirstOrDefault(t => t.Name == name);
+                if (term == null || term.Factors.Any(f => f.Source == "tile.wetness")) continue;
+                var template = defaults.Rules.Single(r => r.Id == ruleId).Effects.Single(e => e.Target == target)
+                    .Influence.Terms.Single(t => t.Name == name);
+                term.Factors.Add(template.Factors.Single(f => f.Source == "tile.wetness"));
+            }
+            project.Version = 18;
+        }
+        if (project.Version == 18) {
+            if (!project.Behaviors.Graphs.Any(g => g.Hook == "field.loadedRutDelay" && !g.ObjectId.HasValue))
+                project.Behaviors.Graphs.Add(RuleProject.CreateDefault().Behaviors.Graphs.Single(g => g.Hook == "field.loadedRutDelay"));
+            project.Version = 19;
+        }
+        if (project.Version == 19) {
+            foreach (var graph in RuleProject.CreateDefault().Behaviors.Graphs.Where(g => g.Hook.StartsWith("herb.", StringComparison.Ordinal)))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(graph);
+            project.Version = 20;
+        }
+        if (project.Version == 20) {
+            var additions = RuleProject.CreateDefault().Behaviors.Graphs.Where(g => g.Hook.StartsWith("herb.yarrow.", StringComparison.Ordinal)
+                || g.Hook.StartsWith("herb.timothy.", StringComparison.Ordinal) || g.Hook.StartsWith("shrub.hawthorn.", StringComparison.Ordinal));
+            foreach (var graph in additions)
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(graph);
+            project.Version = 21;
+        }
+        if (project.Version == 21) {
+            foreach (var graph in RuleProject.CreateDefault().Behaviors.Graphs.Where(g => g.Hook.StartsWith("fire.", StringComparison.Ordinal)))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(graph);
+            project.Version = 22;
+        }
     }
     private static void UpgradeGeometry(RuleProject project)
     {
@@ -47,6 +141,18 @@ public static class RuleProjectMigrations
                 if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue)) project.Behaviors.Graphs.Add(graph);
         }
         project.Version = 7;
+    }
+    private static void UpgradeModelBinding(RuleProject project)
+    {
+        if (project.Version != 7) return;
+        var defaults = RuleProject.CreateDefault();
+        string[] keys = { "TruckModelWheelbase", "TruckModelTrack", "TruckModelWheelRadius", "TruckModelHitch", "TruckModelTrailerLength", "ForwarderModelFrontLength", "ForwarderModelRearLength", "ForwarderModelTrack", "ForwarderModelWheelRadius", "ProcessorModelFrontLength", "ProcessorModelRearLength", "ProcessorModelTrack", "ProcessorModelWheelRadius" };
+        foreach (string key in keys) {
+            project.Tuning.TryAdd(key, defaults.Tuning[key]);
+            foreach (var graph in defaults.Behaviors.Graphs.Where(g => g.Hook == "tuning." + key))
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == graph.Hook && g.Kind == graph.Kind && !g.ObjectId.HasValue)) project.Behaviors.Graphs.Add(graph);
+        }
+        project.Version = 8;
     }
     private static void UpgradePopulationPolicies(RuleProject project)
     {

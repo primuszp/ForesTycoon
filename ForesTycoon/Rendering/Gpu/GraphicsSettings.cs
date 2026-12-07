@@ -5,6 +5,8 @@ namespace ForesTycoon
     internal sealed class GraphicsSettings : IPostProcessSettings, IShadingSettings, IWeatherSettings
     {
         internal GraphicsQuality Quality = GraphicsQuality.High;
+        [System.NonSerialized] internal readonly ForestQualityController ForestQuality = new();
+        [System.NonSerialized] internal IForestFrameTiming ForestTiming;
         internal double EffectCpuBudgetMilliseconds => Quality == GraphicsQuality.Low ? .5 : Quality == GraphicsQuality.Medium ? 1 : 2;
         double IWeatherSettings.EffectCpuBudgetMilliseconds => EffectCpuBudgetMilliseconds;
         internal int ShadowResolution => Quality == GraphicsQuality.Low ? 512 : Quality == GraphicsQuality.Medium ? 1024 : 2048;
@@ -25,7 +27,14 @@ namespace ForesTycoon
         internal bool SawmillPreview;
         // Transient map view of the management lenses: trees hidden (their floor patch stays), so the tinted tiles show.
         internal bool HideTrees;
+        [System.NonSerialized] internal bool ProjectCrownContours;
         internal bool ShowGrid = true;
+        // 0 is the estate scene. The two relief views use the estate's camera and editing commands.
+        [System.NonSerialized] internal int TerrainReliefView;
+        [System.NonSerialized] internal bool CurvedEstate;
+        /// <summary>Boulders, bank stones and wildflower patches on the terrain.</summary>
+        internal bool GroundDecor = true;
+        [System.NonSerialized] internal bool InspectGrid;
         internal bool Weather = true;
         internal bool AutomaticWeather;
         internal bool Clouds = true;
@@ -49,6 +58,8 @@ namespace ForesTycoon
         internal bool ColorGrading = true;
         internal bool Vignette = true;
         internal bool StudioBackdrop = true;
+        [System.NonSerialized] internal OpenTK.Mathematics.Vector2 FocusUv = new(.5f, .46f);
+        OpenTK.Mathematics.Vector2 IPostProcessSettings.FocusUv => FocusUv;
         internal int TiltShiftTaps => Quality == GraphicsQuality.Low ? 8 : Quality == GraphicsQuality.Medium ? 12 : 20;
         internal int OcclusionPairs => Quality == GraphicsQuality.Low ? 0 : Quality == GraphicsQuality.Medium ? 4 : 8;
 

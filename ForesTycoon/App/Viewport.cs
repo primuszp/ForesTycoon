@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using ForesTycoon.Audio;
 using OpenTK.Mathematics;
 using OpenTK.Windowing.Common;
 using OpenTK.Windowing.Desktop;
@@ -35,17 +36,12 @@ namespace ForesTycoon
         private double mouseX  = 0;
         private double mouseY  = 0;
 
-        private int lastMouseX = 0;
-        private int lastMouseY = 0;
+        private readonly GameSceneInput sceneInput;
         private bool rotationPivotActive;
         private bool rotationPivotKeepsScreenPoint;
         private Vector3 rotationPivotWorld;
         private int rotationPivotScreenX;
         private int rotationPivotScreenY;
-
-        // Pan kezdőpont (jobb gomb lenyomásakor rögzítve)
-        private double panStartX = 0;
-        private double panStartY = 0;
 
         // ── OpenGL mátrixok (koordináta-visszaszámításhoz) ───────────────────
         private double[] projMatrix  = new double[16];
@@ -60,13 +56,10 @@ namespace ForesTycoon
         private Vector3  worldPos    = new Vector3();
 
         // ── Játékállapot ─────────────────────────────────────────────────────
-        private enum PointerButton { None, Left, Right, Middle }
-        private PointerButton activeButton = PointerButton.None;
-        private bool mouseDownCapturedByImGui;
         private bool         nodeHovered  = false;
         private GameWorld    world        = null;
         private readonly RuleProjectLink ruleProjectLink;
-        private readonly string resumeWorld, runtimeAcknowledgement;
+        private readonly string resumeWorld, runtimeAcknowledgement, handoffProjectPath;
         private WorldInteractionController interaction;
 
         private bool         isLoaded     = false;
@@ -77,15 +70,17 @@ namespace ForesTycoon
         private readonly FrameClock frameClock = new FrameClock();
         private readonly SimulationFrameRunner simulation = SimulationFrameRunner.Interactive();
         private FixedStepClock simulationClock => simulation.Clock;
-        /// <summary>
-        /// Simulated seconds per real second at "1×". The game's 1× is a slow, thoughtful calendar (a year an hour) while
-        /// vehicles still move in real time (their clock runs <see cref="GameWorld.VehicleTimeScale"/> times faster). At
-        /// 2–4× the calendar runs at Transport Tycoon's normal pace (4×: a 15-minute year).
-        /// </summary>
-        internal const double GamePace = 0.25;
-        /// <summary>The speed the player sees and picks (1×, 2×, 4× … 256×).</summary>
-        private double GameSpeed { get => simulationClock.Speed / GamePace; set => simulationClock.Speed = value * GamePace; }
+        internal const double GamePace = ForestCalendar.OperationalPace;
+        private int GameSpeed { get => world.Calendar.Speed; set => world.QueueCalendarSpeed(value); }
         private readonly FramePerformanceMonitor performance = new FramePerformanceMonitor();
+        private IForestFrameTiming forestFrameTiming;
+        private ForestDetailMode? sampledForestMode;
+        private readonly ForestDetailMode? startupForestDetailMode;
+        private bool forestDetailSaveFailed;
+        private string graphicsAdapter;
+        private bool RememberDisplayPreferences => captureDirectory == null && !smokeTestFrameLimit.HasValue;
+        private bool samplingForestTime;
+        private double nextForestMemorySample;
         private ulong frameIndex;
         private int currentMapTiles = 64;
         private const int MaximumVisibleTiles = 64;
@@ -97,26 +92,6 @@ namespace ForesTycoon
         private float DpiScale => Width > 0 ? Math.Max(1f, FramebufferSize.X / (float)Width) : 1f;
         private int FramebufferWidth => Math.Max(1, FramebufferSize.X);
         private int FramebufferHeight => Math.Max(1, FramebufferSize.Y);
-
-        private static int MapMouseButton(MouseButton b)
-        {
-            if (b == MouseButton.Right) return 1;
-            if (b == MouseButton.Middle) return 2;
-            return 0; // Left / egyéb
-        }
-
-        private static PointerButton MapPointerButton(MouseButton button) => button switch
-        {
-            MouseButton.Left => PointerButton.Left,
-            MouseButton.Right => PointerButton.Right,
-            MouseButton.Middle => PointerButton.Middle,
-            _ => PointerButton.None
-        };
-
-        private static float SnapRotation(float angle)
-        {
-            return (float)(Math.Round((angle - 45.0) / 90.0) * 90.0 + 45.0);
-        }
 
         private static Vector3 WorldToView(Vector3 point, float tiltDegrees, float yawDegrees)
             => new IsometricView(tiltDegrees, yawDegrees).Transform(point);
@@ -168,7 +143,7 @@ namespace ForesTycoon
 
         private void EndRotationPivotIfSettled()
         {
-            if (activeButton == PointerButton.Left) return;
+            if (sceneInput.Button == MouseButton.Left) return;
             if (Math.Abs(targetRotY - roty) <= 0.01f)
             {
                 rotationPivotActive = false;
@@ -187,33 +162,50 @@ namespace ForesTycoon
 
         // ────────────────────────────────────────────────────────────────────
         public Viewport(ulong? smokeTestFrameLimit = null, string captureDirectory = null, bool visible = true, bool captureSeasons = false,
-            string resumeWorld = null, string runtimeAcknowledgement = null, string sceneProject = null) : base(
+            string resumeWorld = null, string runtimeAcknowledgement = null, string sceneProject = null, string handoffProjectPath = null,
+            FrameProfileOptions profile = null, ForestDetailMode? forestDetailMode = null, bool captureOakTour = false) : base(
             new GameWindowSettings
             {
                 UpdateFrequency = 0
             },
-            RenderBackendSelection.Window.CreateSettings("ForesTycoon", new Vector2i(1280,720), visible))
+            RenderBackendSelection.Window.CreateSettings("ForesTycoon", new Vector2i(1280,720), visible, drawableSamples: 0))
         {
+            sceneInput = new(camera, UpdateHover, (x, y) => BeginRotationPivot(x, y, worldPos),
+                ClearRotationPivot, () => world.ClearHover(), (yaw, x, y) => SetRotationTargetAroundPivot(yaw, x, y, worldPos));
             this.smokeTestFrameLimit = smokeTestFrameLimit;
             this.captureDirectory = captureDirectory;
             this.captureSeasons = captureSeasons;
+            this.captureOakTour = captureOakTour;
             this.resumeWorld = resumeWorld; this.runtimeAcknowledgement = runtimeAcknowledgement;
+            this.handoffProjectPath = handoffProjectPath;
             this.sceneProject = sceneProject;
+            if (profile != null) {
+                frameProfilePath = profile.Path;
+                profilePan = profile.Pan;
+                profileHaulPan = profile.HaulPan;
+                profileFrameOnly = profile.FrameOnly || profile.Pipelined;
+                profileCpuPasses = profile.CpuPasses;
+                profilePipelined = profile.Pipelined || profile.CpuPasses;
+                profileSpeed = profile.Speed;
+            }
+            startupForestDetailMode = forestDetailMode;
             // No automatic whole-code graph bootstrap: the built code runs unless a project carries an edited algorithm bundle.
             // A fresh start runs the opening scene, which the editor's Apply also saves: the published copy is adopted, not
-            // re-applied. A resumed save takes the published project from the link's first poll.
-            ruleProjectLink = new(path: sceneProject, closeOldRuntime: Close, bootstrapAlgorithms: false,
-                adoptRunning: sceneProject == null && resumeWorld == null && WorldLoader.OpeningScenePath() != null);
+            // re-applied. A resumed save applies the frozen handoff project before its first poll.
+            ruleProjectLink = new(path: sceneProject, closeOldRuntime: Close, bootstrapAlgorithms: false, backgroundFileReads: true,
+                adoptRunning: sceneProject == null && handoffProjectPath == null && (resumeWorld != null || WorldLoader.OpeningScenePath() != null));
         }
 
         protected override void LoadScene()
         {
             try
             {
-                RenderBackendSelection.Window.SetSwapInterval(this, 0);   // vsync ki (OpenTK 3 VSync=false megfelelője)
-                postProcess = new DioramaPostProcess();
-                GameSpeed = 1;   // start at the slow 1×
-                imgui = new ImGuiController();
+                // Vsync paces frames evenly to the display; profiles and smoke runs measure the unthrottled frame.
+                RenderBackendSelection.Window.SetSwapInterval(this, frameProfilePath == null && smokeTestFrameLimit == null ? 1 : 0);
+                graphicsAdapter = RenderDevice.Backend.RendererName;
+                postProcess = new DioramaPostProcess(multisampleScene: true);
+                simulationClock.Speed = GamePace;
+                imgui = new ImGuiController(ImGuiController.Hud, rasterScale: DpiScale);
                 HudTheme.Apply();
                 isLoaded = false;
                 frameClock.Reset();
@@ -246,17 +238,16 @@ namespace ForesTycoon
         }
 
         // ── Rajzolás ─────────────────────────────────────────────────────────
-        private void Render()
+        private void Render(double elapsedSeconds)
         {
+            var forestTiming = world.Graphics.ForestTiming;
+            forestTiming?.BeginFrame(frameIndex);
             // Loading/UI frames precede the scene; establish the 3D depth state on every frame.
             // Without it the slab draws over the terrain and post-processing receives no scene depth.
+            frameProfile?.Mark("viewport.setup", true);
             RenderDevice.InitializeFrameState();
-            bool diorama = postProcess.Begin(world.Graphics, FramebufferWidth, FramebufferHeight);
             // The studio backdrop follows the sky: warm at dusk, deep blue at night (last frame's light).
             Vector3 backdrop = new Vector3(BG_COLOR.R / 255f, BG_COLOR.G / 255f, BG_COLOR.B / 255f) * Rendering.Daylight.Current.SkyTint;
-            RenderDevice.Clear(new Vector4(backdrop, BG_COLOR.A / 255f));
-            if (diorama)
-                postProcess.DrawBackdrop(world.Graphics, backdrop);
 
             modelView = camera.CreateViewMatrix();
             RenderDevice.SetCamera(modelView * projection);
@@ -264,13 +255,59 @@ namespace ForesTycoon
 
             frameIndex++;
 
+            RenderContext renderContext = CreateWorldRenderContext();
+            var selected = management.Selection;
+            selected.Select(world, management.SelectedTile);
+            world.SetParcelSelection(interaction.ActiveTool == TerrainEditTool.TimberHaul ? HaulBoundary() :
+                ShowCompartmentSelection ? selected : null, UiCapturesPointer ? -1 : world.HoveredTileId);
+            frameProfile?.Mark("viewport.setup", false);
+            var output = new SceneFrameOutput(postProcess, FramebufferWidth, FramebufferHeight, DpiScale,
+                new Vector4(backdrop, BG_COLOR.A / 255f), UpdateDioramaFocus);
+            presenter.Present(world, renderContext, modelView, output, simulationClock.IsPaused, IsFocused, elapsedSeconds);
+            CheckProbes();
+            DrawFrameInterface(renderContext);
+
+            if (smokeTestFrameLimit.HasValue && frameIndex == 10)
+                ValidateSmokeFramebuffer();
+            if (captureDirectory != null)
+                RunCaptureScript();
+        }
+
+
+        private void DrawFrameInterface(RenderContext context)
+        {
+            var forestTiming = world.Graphics.ForestTiming;
+            if (forestTiming?.Recording == true) {
+                var workload = world.GetForestFrameWorkload();
+                bool settled = sceneInput.Button == null && Math.Abs(zoom - targetZoom) <= .01f &&
+                    Math.Abs(roty - targetRotY) <= .01f;
+                forestTiming.EndFrame(context.TotalTimeSeconds, workload with { Ready = workload.Ready && settled });
+            }
+
+            frameProfile?.Mark("viewport.hud", true);
+            DrawImGui();
+            frameProfile?.Mark("viewport.hud", false);
+
+        }
+
+        private double animationSeconds;
+        private readonly ForestTempoMeter tempoMeter = new();
+
+        private RenderContext CreateWorldRenderContext()
+        {
             bool isTerrainEditTool = interaction.ActiveTool == TerrainEditTool.Raise || interaction.ActiveTool == TerrainEditTool.Lower;
-            bool isRotating = interaction.ActiveTool == TerrainEditTool.Inspect && activeButton == PointerButton.Left;
-            bool showTileHighlight = !isTerrainEditTool && !isRotating;
+            bool isRotating = interaction.ActiveTool == TerrainEditTool.Inspect && sceneInput.Button == MouseButton.Left;
+            bool showTileHighlight = WildlifeProbe == null && FenceProbe == null && HaulCycle?.InspectStand != true && !isTerrainEditTool && !isRotating && !(captureOakTour && frameIndex > 220);
             float markerPixelRadius = Math.Max(4.0f, Math.Min(zoom * 0.55f, 9.0f));
             float nodeMarkerRadius = markerPixelRadius / Math.Max(zoom, 0.001f);
 
-            RenderContext renderContext = new RenderContext(
+            // Ticks run late or in bursts under fast-forward load; the animation follows the frame clock instead.
+            if (!simulationClock.IsPaused && simulationClock.Speed > 0) {
+                animationSeconds += frameClock.DeltaTimeSeconds;
+                tempoMeter.Sample(animationSeconds, world.DaysRun, world.DaySeconds, world.EffectiveCalendarSpeed);
+                world.MeasuredCalendarSpeed = tempoMeter.Speed;
+            }
+            return new RenderContext(
                 frameClock.TotalTimeSeconds,
                 frameClock.DeltaTimeSeconds,
                 frameIndex,
@@ -286,20 +323,7 @@ namespace ForesTycoon
                 screenY,
                 screenX + Width / zoom,
                 screenY + Height / zoom,
-                zoom * FramebufferWidth / Math.Max(1, Width), simulationClock.MotionInterpolationAlpha);
-
-            world.Draw(renderContext);
-            if (diorama)
-                postProcess.End(world.Graphics, renderContext.PixelsPerWorldUnit, DpiScale, (float)frameClock.TotalTimeSeconds);
-
-            DrawImGui();
-
-            if (smokeTestFrameLimit.HasValue && frameIndex == 10)
-                ValidateSmokeFramebuffer();
-            if (captureDirectory != null)
-                RunCaptureScript();
-
-            RenderBackendSelection.Window.Present(this);
+                zoom * FramebufferWidth / Math.Max(1, Width), simulationClock.MotionInterpolationAlpha) { AnimationSeconds = animationSeconds };
         }
 
         private void ValidateSmokeFramebuffer()
@@ -326,31 +350,60 @@ namespace ForesTycoon
             // GameWindow renders continuously. Kept as an intent marker for event handlers.
         }
 
-        private void RunFrame()
+        private double audioFrameMs;
+
+        private bool RunFrame(double elapsedSeconds)
         {
             if (frameInProgress || !isLoaded || IsExiting || Width <= 0 || Height <= 0)
-                return;
+                return false;
 
             frameInProgress = true;
             try
             {
+                if (frameProfilePath != null) {
+                    if (frameProfile == null && profileSpeed is int speed) {
+                        simulationClock.IsPaused = speed == 0;
+                        if (speed > 0) GameSpeed = speed;
+                    }
+                    frameProfile ??= new(frameProfilePath, FramebufferWidth, FramebufferHeight, sceneProject ?? WorldLoader.OpeningScenePath(), profileFrameOnly, profilePipelined, profileCpuPasses);
+                    frameProfile.BeginFrame();
+                }
                 performance.BeginFrame();
-                frameClock.Tick();
+                if (profileHaulPan) frameClock.RecordTime((frameIndex + 1) / 60.0);
+                else frameClock.Tick();
                 RefreshPointerHover();
                 UpdateCameraFrame();
-                performance.BeginSimulation();
-                TerrainMap frameMap = world.Map;
-                SimulationFrameResult result = ruleProjectLink.HandoffPending ? new(0, 0) : simulation.AdvanceWork(
-                    frameClock.SimulationDeltaSeconds, () => world.ContinueCommands(), dt => world.ContinueUpdate(dt), () => world.ForegroundPending);
-                if (!ReferenceEquals(frameMap, world.Map)) {
-                    currentMapTiles = world.MapTileColumns;
-                    simulationClock.Reset(world.SimulationTick); frameClock.Reset();
+                if (profileHaulPan) {
+                    // One sweep across the working stand, landing and adjacent forest every six seconds.
+                    double angle = frameIndex * Math.Tau / 360;
+                    screenX = profileOrigin + 55 * Math.Sin(angle);
+                    screenY = haulOriginY + 14 * Math.Sin(2 * angle);
+                } else if (profilePan && frameProfile != null) {
+                    if (frameIndex == 0) profileOrigin = screenX;
+                    screenX = profileOrigin + ViewportFrameProfile.PanOffset(frameIndex);
                 }
-                performance.EndSimulation(result.Commands, result.Ticks, simulationClock.DroppedSimulationSeconds);
+                // Apply player commands and map handoffs before drawing. Background
+                // ticks can run while the GPU completes the submitted world and HUD.
+                bool foreground = world.ForegroundPending || world.CommandPending || ruleProjectLink.HandoffPending;
+                if (foreground) AdvanceFrameSimulation();
                 SetupViewport();
+                UpdateForestBudget();
                 performance.BeginRender();
-                Render();
-                performance.EndRender();
+                Render(elapsedSeconds);
+                long audioTicks = presenter.AudioTicks;
+                audioFrameMs = audioTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                long simulationTicks = 0;
+                if (!foreground) {
+                    long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                    AdvanceFrameSimulation();
+                    simulationTicks = System.Diagnostics.Stopwatch.GetTimestamp() - start;
+                }
+                frameProfile?.BeforePresent();
+                long swapStarted = frameProfile == null ? 0 : System.Diagnostics.Stopwatch.GetTimestamp();
+                RenderBackendSelection.Window.Present(this);
+                frameProfile?.EndPresent(swapStarted);
+                performance.EndRender(audioTicks + simulationTicks);
+                return true;
             }
             finally
             {
@@ -358,9 +411,70 @@ namespace ForesTycoon
             }
         }
 
+        private void AdvanceFrameSimulation()
+        {
+            frameProfile?.Mark("viewport.simulation", true);
+            performance.BeginSimulation();
+            SimulationFrameResult result = default;
+            if (!worldLoad.AdvancePreparation() && !ruleProjectLink.HandoffPending &&
+                !management.Selection.Advance(world, management.SelectedTile)) {
+                world.ForestStreamCapped = true;   // the game window is the one host that must never wait for the forest
+                result = simulation.AdvanceWork(frameClock.SimulationDeltaSeconds, world);
+            }
+            if (worldLoad.TryFinish(world, out var load)) {
+                bool loaded = load.Applied;
+                if (loaded) ruleProjectLink.ResumeCheckpoint(world);
+                ShowToast(loaded ? "Birtok betöltve." : load.Error ?? "Betöltés megszakítva.",
+                    loaded ? HudTheme.Good : HudTheme.Info);
+                frameClock.Reset();
+            }
+            if (worldLoad.MapChanged(world)) {
+                sceneInput.Reset(interaction);
+                nodeHovered = false;
+                currentMapTiles = world.MapTileColumns;
+                focusedActor = null;
+                FrameCompactEstate();
+                simulationClock.Reset(world.SimulationTick); frameClock.Reset();
+                world.Graphics.ForestQuality.Reset();
+                forestFrameTiming?.Discard();
+                nextForestMemorySample = 0;
+            }
+            performance.EndSimulation(result.Commands, result.Ticks, simulationClock.DroppedSimulationSeconds);
+            frameProfile?.Mark("viewport.simulation", false);
+        }
+
+        private void UpdateForestBudget()
+        {
+            var graphics = world.Graphics;
+            var quality = graphics.ForestQuality;
+            bool foreground = IsFocused || frameProfilePath != null;
+            bool sample = foreground && quality.Mode == ForestDetailMode.Adaptive;
+            if (sample != samplingForestTime || quality.Mode != sampledForestMode) {
+                forestFrameTiming?.Discard();
+                quality.DiscardHistory();
+                samplingForestTime = sample;
+                sampledForestMode = quality.Mode;
+                nextForestMemorySample = 0;
+            }
+
+            if (foreground && (sample || quality.Mode == ForestDetailMode.FixedHigh)) {
+                forestFrameTiming ??= SceneRenderBackends.Current.CreateForestFrameTiming();
+                if (frameClock.TotalTimeSeconds >= nextForestMemorySample) {
+                    quality.NearBudgetBytes = forestFrameTiming.NearBudgetBytes(world.ForestGpuPayloadBytes);
+                    nextForestMemorySample = frameClock.TotalTimeSeconds + 1;
+                }
+            }
+            if (forestFrameTiming != null) {
+                while (forestFrameTiming.TryRead(out var completed))
+                    if (sample && frameClock.TotalTimeSeconds - completed.Time <= 1)
+                        quality.Observe(completed);
+            }
+            graphics.ForestTiming = sample ? forestFrameTiming : null;
+        }
+
         private void RefreshPointerHover()
         {
-            if (world == null || mouseDownCapturedByImGui || (imgui != null && imgui.WantCaptureMouse)) return;
+            if (world == null || sceneInput.Captured || (imgui != null && imgui.WantCaptureMouse)) return;
 
             int x = (int)Math.Round(MousePosition.X);
             int y = (int)Math.Round(MousePosition.Y);
@@ -388,16 +502,34 @@ namespace ForesTycoon
             camera.ClampMinimumZoom(minimumZoom);
         }
 
+        private void FrameCompactEstate()
+        {
+            if (world == null || world.MapTileColumns > 24) return;
+            world.GetWorldBounds(out var min, out var max);
+            min.Z = Math.Min(min.Z, Terrain.PlinthBase);
+            max.Z += 6; // Include the canopy and the soil section in the first view.
+            new IsometricView(rotx, roty).ProjectBounds(min, max, out var low, out var high);
+            float fit = Math.Min(.86f * Width / (high.X - low.X), .78f * Height / (high.Y - low.Y));
+            FocusOn((min + max) * .5f, fit);
+        }
+
         private void SelectTool(TerrainEditTool tool)
         {
+            if (tool != TerrainEditTool.Compartment && (interaction.ActiveTool != tool || tool == TerrainEditTool.Inspect)) {
+                management.Selection.EndBoundary();
+                management.Selection.ClearPreview();
+            }
             interaction.SelectTool(tool);
+            world.Graphics.InspectGrid = tool == TerrainEditTool.Inspect;
             world.Graphics.SawmillPreview=tool==TerrainEditTool.PlaceSawmill||tool==TerrainEditTool.PlaceDepot;
             RequestFrame();
         }
 
         private void ResetCamera()
         {
+            focusedActor = null;
             camera.Reset();
+            FrameCompactEstate();
             RequestFrame();
         }
 
@@ -440,11 +572,12 @@ namespace ForesTycoon
             if (!CustomUnProject(new Vector3(px, fy, 0.0f), pickModelMatrix, pickProjMatrix, pickViewMatrix, out Vector3 rayNear)) return false;
             if (!CustomUnProject(new Vector3(px, fy, 1.0f), pickModelMatrix, pickProjMatrix, pickViewMatrix, out Vector3 rayFar)) return false;
 
-            return world != null && world.TryRaycastTerrain(rayNear, rayFar, out worldPos);
+            return world != null && world.PickDisplayedTerrain(rayNear, rayFar, out worldPos);
         }
 
         private void UpdateHover(int x, int y)
         {
+            if (interaction?.ActiveTool == TerrainEditTool.TimberHaul) UpdateHaulLabelHover(x,y);
             int screenPxY = Height - y;
             mouseX = screenX + x         / zoom;
             mouseY = screenY + screenPxY / zoom;
@@ -476,19 +609,29 @@ namespace ForesTycoon
             // A published world-editor map is the new world; an explicit size or pattern request still generates freely.
             if (world.RuleProjectDocument.World is WorldScenario scenario && tileCount == null && forestPattern == null) world.RequestScenario(scenario);
             else world.RequestRegenerate(TerrainSettings.Default.WithNodeSize(currentMapTiles + 1, seed).WithForestPattern(forestPattern ?? world.InitialForestPattern));
-            simulationClock.Reset();
             RequestFrame();
         }
 
-        private void QuickSave() => world.AtTickBoundary(QuickSaveAtBoundary);
+        private System.Threading.Tasks.Task quickSaveWrite;
+        private bool quickSaveQueued;
+
+        private void QuickSave()
+        {
+            if (quickSaveQueued || quickSaveWrite != null) return;
+            quickSaveQueued = true;
+            world.AtTickBoundary(QuickSaveAtBoundary);
+        }
 
         private void QuickSaveAtBoundary()
         {
+            quickSaveQueued = false;
             try
             {
                 string path = SaveGamePath.Default;
-                SaveGameFile.Write(path, stream => world.Save(stream, 1.0 / simulationClock.StepSeconds));
-                ShowToast($"Mentve: {path}", HudTheme.Good);
+                var snapshot = world.CaptureSaveData(1.0 / simulationClock.StepSeconds);
+                quickSaveWrite = System.Threading.Tasks.Task.Run(() =>
+                    SaveGameFile.Write(path, stream => WorldSaveSerializer.Write(stream, snapshot)));
+                ShowToast("Mentés folyamatban…", HudTheme.Info);
             }
             catch (Exception ex)
             {
@@ -496,17 +639,31 @@ namespace ForesTycoon
             }
         }
 
-        private void QuickLoad()
+        private void CompleteQuickSave(bool wait = false)
         {
+            if (quickSaveWrite == null || !wait && !quickSaveWrite.IsCompleted) return;
+            try {
+                quickSaveWrite.GetAwaiter().GetResult();
+                ShowToast($"Mentve: {SaveGamePath.Default}", HudTheme.Good);
+            } catch (Exception error) {
+                ShowToast("Mentési hiba: " + error.Message, HudTheme.Bad);
+                if (wait) Console.Error.WriteLine(error.Message);
+            } finally { quickSaveWrite = null; }
+        }
+
+        private readonly WorldLoadSession worldLoad = new();
+
+        private void QuickLoad(string file = null)
+        {
+            CompleteQuickSave();
+            if (quickSaveQueued || quickSaveWrite != null) {
+                ShowToast("Betöltés a folyamatban lévő mentés után lehetséges.", HudTheme.Info);
+                return;
+            }
             try
             {
-                string path = SaveGamePath.Default;
-                using FileStream stream = File.OpenRead(path);
-                interaction.CancelGesture();
-                world.Load(stream);
-                currentMapTiles = world.MapTileColumns;
-                simulationClock.Reset(world.SimulationTick);
-                ShowToast($"Betöltve: {path}", HudTheme.Good);
+                if (worldLoad.Start(world, file ?? SaveGamePath.Default, SaveRuntimePolicy.RequireCurrent))
+                    sceneInput.Reset(interaction);
             }
             catch (Exception ex)
             {
@@ -560,21 +717,33 @@ namespace ForesTycoon
 
         protected override void RenderScene(FrameEventArgs e)
         {
+            frameProfile?.EnterCallback();
+            CompleteQuickSave();
             // Loading ends when the loading frame finishes its own preparation pass and sets isLoaded. The renderer may already
             // report its geometry prepared (a generated world arrives prepared); skipping the loading frame then left the game
             // on the loading screen for good whenever that last pass needed more than one 4 ms slice.
             if (world == null || !isLoaded || !world.MapGeometryPrepared)
             {
-                UpdateAudio(e.Time, ready: false);
+                presenter.Audio.Update(null, e.Time, false);
                 RenderLoadingFrame();
                 return;
             }
-            world.WithSpecies(() => { ruleProjectLink.Poll(world, e.Time, allowAutomaticWorldExport: simulationClock.IsPaused); RunFrame(); return 0; });
-            UpdateAudio(e.Time);
+            bool presented = world.WithSpecies(() =>
+            {
+                frameProfile?.BeginProjectPoll();
+                if (!worldLoad.Pending) ruleProjectLink.Poll(world, e.Time, allowAutomaticWorldExport: simulationClock.IsPaused);
+                frameProfile?.EndProjectPoll();
+                return RunFrame(e.Time);
+            });
+            if (!presented) return;
+            frameProfile?.Record(frameIndex, world, performance.SimulationTicks, screenX, screenY, rotx, roty, zoom,
+                audioFrameMs, simulationClock.IsPaused ? 0 : GameSpeed,
+                presenter.Audio.ActiveVoices, profileHaulPan);
             if (smokeTestFrameLimit.HasValue)
             {
                 RenderDevice.CheckErrors($"Game smoke test at frame {frameIndex}");
-                if (frameIndex >= smokeTestFrameLimit.Value)
+                CheckSavedWorldSmoke();
+                if (frameIndex >= smokeTestFrameLimit.Value && !worldLoad.Pending)
                 {
                     Console.WriteLine($"Game smoke: smoothed full frame={performance.FrameMilliseconds:F2}ms, render={performance.RenderMilliseconds:F2}ms, simulation={performance.SimulationMilliseconds:F2}ms");
                     Close();
@@ -590,10 +759,12 @@ namespace ForesTycoon
         private void DisposeGlResources()
         {
             if (glResourcesDisposed) return;
-            soundscape?.Dispose(); soundscape = null;
-            worldCreation?.Dispose(); worldCreation = null;
-            mapPreparation?.Dispose(); mapPreparation = null;
-            roadSurveys.Dispose(); orderPreviews.Dispose(); imgui?.Dispose(); postProcess?.Dispose(); world?.Dispose();
+            CompleteQuickSave(wait: true);
+            presenter.Dispose();
+            startup?.Dispose(); startup = null;
+            frameProfile?.Dispose(); frameProfile = null;
+            forestFrameTiming?.Dispose(); forestFrameTiming = null;
+            roadSurveys.Dispose(); orderPreviews.Dispose(); haulPreviews.Dispose(); imgui?.Dispose(); postProcess?.Dispose(); world?.Dispose();
             imgui = null; postProcess = null; world = null; isLoaded = false; glResourcesDisposed = true;
         }
 
@@ -604,146 +775,63 @@ namespace ForesTycoon
             RequestFrame();
         }
 
+        private bool SceneInputEnabled => isLoaded && !ruleProjectLink.HandoffPending && !worldLoad.Pending;
+        private bool UiCapturesPointer => imgui?.WantCaptureMouse == true;
+
         protected override void MouseMoveScene(MouseMoveEventArgs e)
         {
-            if (ruleProjectLink.HandoffPending) return;
-            if (!isLoaded) return;
-
-            int x = (int)Math.Round(e.Position.X);
-            int y = (int)Math.Round(e.Position.Y);
-            imgui?.MouseMove(x, y);
-
-            int dx = x - lastMouseX;
-            int dy = y - lastMouseY;
-            lastMouseX = x;
-            lastMouseY = y;
-
-            if (imgui != null && imgui.WantCaptureMouse)
-            {
-                world.ClearHover();
-                RequestFrame();
-                return;
-            }
-
-            UpdateHover(x, y);
-
-            interaction.UpdateGesture();
-
-            switch (activeButton)
-            {
-                case PointerButton.None:
-                    break;
-
-                case PointerButton.Left:
-                    if (interaction.ActiveTool == TerrainEditTool.Inspect)
-                    {
-                        SetRotationTargetAroundPivot(targetRotY + 0.5f * dx, x, y, worldPos);
-                    }
-                    break;
-
-                case PointerButton.Right:
-                    screenX = panStartX - x / zoom;
-                    screenY = panStartY - (Height - y) / zoom;
-                    break;
-            }
-
+            if (!SceneInputEnabled) return;
+            sceneInput.Move(interaction, (int)Math.Round(e.X), (int)Math.Round(e.Y), Height, UiCapturesPointer);
             RequestFrame();
         }
 
+        protected override void MouseDownScene(MouseButtonEventArgs e)
+        {
+            if (!SceneInputEnabled) return;
+            if (e.Button == MouseButton.Left && !UiCapturesPointer &&
+                TryEditTerrainStem(new(MousePosition.X, MousePosition.Y), (e.Modifiers & KeyModifiers.Shift) != 0)) {
+                stemPointerDown = true; RequestFrame(); return;
+            }
+            if (e.Button == MouseButton.Left) inspectDown = MousePosition;
+            sceneInput.Down(interaction, e.Button, (int)Math.Round(MousePosition.X), (int)Math.Round(MousePosition.Y), Height, UiCapturesPointer);
+            RequestFrame();
+        }
+
+        // Where an Observe click started: a click without dragging picks the tile for the open map-table panel.
+        private OpenTK.Mathematics.Vector2 inspectDown;
+
         protected override void MouseUpScene(MouseButtonEventArgs e)
         {
-            if (ruleProjectLink.HandoffPending) return;
-            if (isLoaded) imgui?.MouseButton(MapMouseButton(e.Button), false);
-            PointerButton released = MapPointerButton(e.Button);
-            if (activeButton == released) activeButton = PointerButton.None;
-            if (!isLoaded || e.Button != MouseButton.Left) return;
+            if (e.Button == MouseButton.Left && stemPointerDown) { stemPointerDown = false; RequestFrame(); return; }
+            if (!SceneInputEnabled) return;
+            if (e.Button == MouseButton.Left && WorldInteractionController.IsForestryTool(interaction.ActiveTool)) forestryReleaseTile = world.HoveredTileId;
+            if (e.Button == MouseButton.Left && interaction.ActiveTool == TerrainEditTool.Inspect && showManagement && !UiCapturesPointer
+                && (MousePosition - inspectDown).LengthSquared < 16 && world.HoveredTileId >= 0)
+                management.SelectTile(world.HoveredTileId);
+            sceneInput.Up(interaction, e.Button, (int)Math.Round(MousePosition.X), (int)Math.Round(MousePosition.Y), nodeHovered, UiCapturesPointer);
+            RequestFrame();
+        }
 
-            if (mouseDownCapturedByImGui)
-            {
-                mouseDownCapturedByImGui = false;
-                RequestFrame();
-                return;
-            }
-
-            if (interaction.EndPrimaryGesture(nodeHovered))
-            {
-                RequestFrame();
-                return;
-            }
-
-            // Snap a legközelebbi 90°-ra
-            int x = (int)Math.Round(MousePosition.X);
-            int y = (int)Math.Round(MousePosition.Y);
-            SetRotationTargetAroundPivot(SnapRotation(targetRotY), x, y, worldPos);
+        protected override void MouseWheelScene(MouseWheelEventArgs e)
+        {
+            if (!SceneInputEnabled) return;
+            if (!UiCapturesPointer) sceneInput.Wheel(e.OffsetY);
             RequestFrame();
         }
 
         protected override void KeyDownScene(KeyboardKeyEventArgs e)
         {
-            if (ruleProjectLink.HandoffPending) return;
-            if (!isLoaded) return;
-
-            if (HandleHotkey(e)) { RequestFrame(); return; }
-
-            // Bal/Jobb: kamera forgatás 90°-os lépésekkel
-            if (e.Key == Keys.Left)
-                { SetRotationTargetAroundPivot(SnapRotation(targetRotY) - 90f, lastMouseX, lastMouseY, worldPos); RequestFrame(); }
-            if (e.Key == Keys.Right)
-                { SetRotationTargetAroundPivot(SnapRotation(targetRotY) + 90f, lastMouseX, lastMouseY, worldPos); RequestFrame(); }
-
-            // Fel/Le: dőlésszög váltás (30° → 45° → 60°)
-            if (e.Key == Keys.Up)
-            {
-                camera.StepTilt(-1);
-                RequestFrame();
+            if (e.Key == Keys.Escape && worldLoad.Pending) { worldLoad.Cancel(); return; }
+            if (!SceneInputEnabled || imgui != null && ImGui.GetIO().WantTextInput) return;
+            bool undoBoundary = e.Key == Keys.Backspace || e.Key == Keys.Z && (e.Modifiers & KeyModifiers.Control) != 0;
+            if (management.Selection.Drawing && (e.Key is Keys.Enter or Keys.KeyPadEnter || undoBoundary)) {
+                if (!e.IsRepeat) {
+                    if (undoBoundary) management.Selection.UndoPoint(world);
+                    else CompartmentPanel.ConfirmBoundary(world, management.Selection, management.SelectTile);
+                }
+                RequestFrame(); return;
             }
-            if (e.Key == Keys.Down)
-            {
-                camera.StepTilt(1);
-                RequestFrame();
-            }
+            if (HandleShortcut(GameShortcuts.Resolve(e.Key, e.Modifiers)) || sceneInput.CameraKey(e.Key)) RequestFrame();
         }
-
-        protected override void MouseDownScene(MouseButtonEventArgs e)
-        {
-            if (ruleProjectLink.HandoffPending) return;
-            if (!isLoaded) return;
-
-            imgui?.MouseButton(MapMouseButton(e.Button), true);
-            mouseDownCapturedByImGui = imgui != null && imgui.WantCaptureMouse;
-            if (mouseDownCapturedByImGui) { RequestFrame(); return; }
-
-            int x = (int)Math.Round(MousePosition.X);
-            int y = (int)Math.Round(MousePosition.Y);
-            UpdateHover(x, y);
-            activeButton = MapPointerButton(e.Button);
-            if (e.Button == MouseButton.Right)
-                ClearRotationPivot();
-
-            panStartX = mouseX;
-            panStartY = mouseY;
-
-            if (interaction.ActiveTool == TerrainEditTool.Inspect && e.Button == MouseButton.Left)
-                BeginRotationPivot(x, y, worldPos);
-
-            if (e.Button == MouseButton.Left)
-                interaction.BeginPrimaryGesture();
-        }
-
-        protected override void MouseWheelScene(MouseWheelEventArgs e)
-        {
-            if (!isLoaded) return;
-
-            imgui?.MouseScroll(e.OffsetY);
-            if (imgui != null && imgui.WantCaptureMouse) { RequestFrame(); return; }
-
-            if (e.OffsetY > 0)
-                camera.ZoomBy(1.25f);
-            else
-                camera.ZoomBy(0.8f);
-
-            RequestFrame();
-        }
-
     }
 }

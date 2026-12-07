@@ -26,6 +26,7 @@ namespace ForesTycoon
         internal float RollingDirt { get; init; } = VehicleDynamics.DefaultRollingDirt;
         internal float RoughnessRolling { get; init; } = VehicleDynamics.DefaultRoughnessRolling;
         internal RigProfile Geometry { get; init; }
+        internal RigModelBinding ModelBinding { get; init; }
     }
 
     /// <summary>
@@ -53,6 +54,13 @@ namespace ForesTycoon
             float angle = MathF.Atan(grade);
             return (float)spec.Responses.Evaluate(VehicleResponse.Resistance,
                 [RollingCoefficient(spec, surface, roughness), mass, speed, MathF.Sin(angle), MathF.Cos(angle), spec.DragArea, Gravity, AirDensity]);
+        }
+
+        // Diesel for the positive wheel work over the actual distance, additional to machine operating fuel.
+        internal static double TractionFuel(TruckSpec spec, float mass, float grade, RoadSurface surface, float condition, double metres)
+        {
+            double force = Math.Max(0, Resistance(spec, mass, 0, grade, surface, 1 - Math.Clamp(condition, 0, 1)));
+            return force * metres / (3_600_000 * spec.Drivetrain) * spec.FuelPerKilowattHour;
         }
 
         /// <summary>The authored power/grip response; the integrator only applies the returned force.</summary>

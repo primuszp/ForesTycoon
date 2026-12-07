@@ -45,7 +45,6 @@ namespace ForesTycoon
         private float[] nodeWaterDepth => hydro.NodeWaterDepth;
         private float MinimumWaterDepth => settings.MinimumWaterDepth;
         private float RiverWaterHeight => settings.RiverWaterHeight;
-        private float SeaLevel => settings.SeaLevel;
         internal static void SurfacePoint(Tile tile, float u, float v, out float x, out float y, out float z) =>
             TerrainMap.SurfacePoint(tile, u, v, out x, out y, out z);
         private Node getNodeByCoords(int u, int v) => map.GetNode(u, v);
@@ -78,10 +77,12 @@ namespace ForesTycoon
         public Terrain(TerrainMap map, bool deferGeometry = false)
         {
             this.map = map ?? throw new ArgumentNullException(nameof(map));
+            forestGenerator = new ForestIndividualGenerator(map, ContactPoint);
             try
             {
                 if (!deferGeometry) SimulationWork.Complete(PrepareBaseGeometryWork());
                 map.NodesChanged += OnNodesChanged;
+                map.GroundMoistureChanged += InvalidateGroundTile;
                 map.RoadDiagonalPrepared += OnRoadDiagonalPrepared;
             }
             catch { Dispose(); throw; }
@@ -99,9 +100,12 @@ namespace ForesTycoon
         {
             if (disposed) yield break; renderOwner.VerifyAccess();
             map.NodesChanged -= OnNodesChanged;
+            map.GroundMoistureChanged -= InvalidateGroundTile;
             map.RoadDiagonalPrepared -= OnRoadDiagonalPrepared;
             foreach (VertexBuffer vbo in vbos.Values) { vbo.Dispose(); yield return 1; }
             vbos.Clear();
+            skirtBuffer?.Dispose();
+            ReleaseRelief();
             foreach (int unit in DisposeForestGeometryWork()) yield return unit;
             foreach (int unit in DisposeStaticTerrainWork()) yield return unit;
             fogSources.Clear(); fogSourceOrder.Clear();

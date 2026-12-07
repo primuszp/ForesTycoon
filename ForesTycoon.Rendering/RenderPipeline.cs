@@ -15,6 +15,9 @@ namespace ForesTycoon.Rendering
         }
 
         public void Add(RenderLayer layer, string name, Action<RenderContext> draw)
+            => Add(layer, name, draw, writesDepth: true);
+
+        internal void Add(RenderLayer layer, string name, Action<RenderContext> draw, bool writesDepth, Predicate<RenderContext> enabled = null)
         {
             for (int i = 0; i < passes.Count; i++)
             {
@@ -22,7 +25,7 @@ namespace ForesTycoon.Rendering
                     throw new InvalidOperationException($"A render pass with the name '{name}' is already registered.");
             }
 
-            passes.Add(new RenderPass(layer, name, draw));
+            passes.Add(new RenderPass(layer, name, draw, writesDepth, enabled));
             sorted = false;
         }
 
@@ -31,14 +34,17 @@ namespace ForesTycoon.Rendering
             EnsureSorted();
             for (int i = 0; i < passes.Count; i++)
             {
-                PassProbe?.Invoke(passes[i].Name, true);
+                var pass = passes[i];
+                if (pass.Enabled != null && !pass.Enabled(context)) continue;
+                if (pass.WritesDepth) context.SceneDepth?.Invalidate();
+                PassProbe?.Invoke(pass.Name, true);
                 try
                 {
-                    passes[i].Draw(context);
+                    pass.Draw(context);
                 }
                 finally
                 {
-                    PassProbe?.Invoke(passes[i].Name, false);
+                    PassProbe?.Invoke(pass.Name, false);
                 }
             }
         }

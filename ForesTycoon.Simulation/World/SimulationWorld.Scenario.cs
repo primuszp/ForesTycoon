@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -107,28 +107,18 @@ namespace ForesTycoon
         }
 
         internal static TerrainSettings ScenarioSettings(WorldScenario scenario) =>
-            TerrainSettings.Default.WithNodeSize(scenario.Size + 1, scenario.Seed).WithMaxHeight(scenario.MaxHeight);
+            TerrainSettings.Default.WithNodeSize(scenario.Size + 1, scenario.Seed).WithMaxHeight(scenario.MaxHeight).WithRollingRelief(scenario.RollingRelief);
 
         /// <summary>Replaces this world with a new one built from the scenario; the scenario stays the project's map.</summary>
         internal void StartScenario(WorldScenario scenario, RuleProject definition = null)
         {
             SimulationWork.RequireSynchronousContext();
-            // A new world starts with default rules; the project's rules and formulas carry over as one journaled change.
-            var project = definition?.Clone() ?? RuleProjectDocument;
-            project.World = RuleProject.FromJson(new RuleProject { World = scenario }.ToJson()).World;
-            ValidateRuleProject(project);
-            RequireAlgorithmRuntime(project.Algorithms);
-            if (scenario.InitialState != null) {
-                using var candidate = CreateCandidate(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42)),
-                    EcologyTime.DefaultGameSecondsPerYear, SoilLandscapeDefinition.Default, ClimateDefinition.Default);
-                SimulationLoader.RestoreInitialState(candidate, project.World);
-                candidate.InitializeProjectScene(project);
-                if (HasPresentation) candidate.AttachPresentation();
-                Adopt(candidate);
-                return;
-            }
-            Regenerate(ScenarioSettings(scenario), SoilModel(scenario), ForesTycoon.Rules.EcologyResponseProgram.FromModel(project.Behaviors), project.World);
-            InitializeProjectScene(project);
+            EnsureAvailable(allowFaulted: true);
+            VerifyPresentationAccess();
+            ArgumentNullException.ThrowIfNull(scenario);
+            BeginGeneration(PrepareScenarioWork(scenario, definition ?? RuleProjectDocument), null);
+            while (!ContinueGeneration(256)) { }
+            if (generationFailure != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(generationFailure);
         }
 
         internal void InitializeProjectScene(RuleProject project) => WithSpecies(() => {
@@ -140,19 +130,20 @@ namespace ForesTycoon
             var scenario = project.World;
             // Painting and construction use the authored graphs before journal publication below.
             var preparing = Task.Run(() => PrepareRuleProject(project, ReadWorldValue));
-            while (!preparing.IsCompleted) yield return 64;
+            while (SimulationWork.TaskPending(preparing)) yield return SimulationWork.Wait();
             var prepared = preparing.GetAwaiter().GetResult();
             forest.ResponseRules = Environment.ResponseRules = prepared.Policy.Responses;
             Logistics.Behaviors = prepared.Policy;
             Logistics.Gameplay = wildlife.Gameplay = map.Gameplay = prepared.Policy.Gameplay;
             // The painted map is the initial state: terrain (and so water) first, then the forest that grows on it.
             if (scenario != null) {
-                ForestSpeciesBook.Apply(SpeciesEdits(scenario));
-                worldSpecies = ForestSpeciesBook.CaptureContext();
+                worldSpecies = ForestSpeciesBook.Apply(SpeciesEdits(scenario));
                 worldSpeciesDefinitions = scenario.Species?.ToArray();
-                var changed = new WorkResult<int[]>();
-                foreach (int unit in map.ApplyHeightTargetsWork(scenario.HeightPaint, changed, initialDefinition: scenario.InitialState == null)) yield return unit;
-                foreach (int unit in forest.ClearTerrainTilesWork(changed.Value)) yield return unit;
+                if (scenario.InitialState != null) {
+                    var changed = new WorkResult<int[]>();
+                    foreach (int unit in map.ApplyHeightTargetsWork(scenario.HeightPaint, changed)) yield return unit;
+                    foreach (int unit in forest.ClearTerrainTilesWork(changed.Value)) yield return unit;
+                }
                 foreach (int unit in forest.PaintInitialForestWork(scenario.ForestPaint.ToDictionary(p => p.Key,
                     p => p.Value.Length == 0 ? ForestSpecies.None : Enum.TryParse(p.Value, out ForestSpecies s) ? s : ForestSpecies.None),
                     preserveUnpainted: scenario.InitialState != null)) yield return unit;
@@ -160,7 +151,7 @@ namespace ForesTycoon
                 foreach (int unit in BuildSceneStructuresWork(scenario)) yield return unit;
             }
             var command = Task.Run(() => new SetRuleProjectCommand(project.ToJson()));
-            while (!command.IsCompleted) yield return 64;
+            while (SimulationWork.TaskPending(command)) yield return SimulationWork.Wait();
             Enqueue(command.GetAwaiter().GetResult());
             do { ContinueCommands(16); yield return 16; } while (commands.WorkPending);
         }
@@ -177,13 +168,30 @@ namespace ForesTycoon
         private IEnumerable<int> BuildSceneStructuresWork(WorldScenario scenario)
         {
             SceneProblems.Clear();
+            foreach (var corners in scenario.Compartments) {
+                yield return 1;
+                if (!Logistics.DefineCompartment(corners)) SceneProblems.Add(Logistics.Status);
+            }
+            if (scenario.StandTreatments != null) foreach (var (anchor, plan) in scenario.StandTreatments) {
+                if (Logistics.CompartmentAt(anchor) is not { } parcel || parcel.Corners[0] != anchor)
+                    SceneProblems.Add($"Hiányzó erdőrészlet a kezelési tervhez: #{anchor}.");
+                else {
+                    var command = new CompartmentOrderCommand(anchor, plan.Conversion ? CompartmentWork.PlanConversion : plan.ContinuousCover ? CompartmentWork.PlanContinuousCover : CompartmentWork.PlanRotation, plan.Percent);
+                    foreach (int unit in ExecuteCommandWork(command)) yield return unit;
+                    if (Logistics.TreatmentAt(anchor) != plan) SceneProblems.Add(Logistics.Status);
+                }
+            }
             if (scenario.Roads.Count + scenario.Sawmills.Count + scenario.Depots.Count == 0) yield break;
-            double expenses = Expenses; string status = Logistics?.Status;
+            string status = Logistics?.Status;
             foreach (var road in scenario.Roads.Where(r => r.Surface != "SkidTrail")) {
                 var surface = Enum.Parse<RoadPaving>(road.Surface);
-                int before = RoadCount;
-                foreach (int unit in RoadCommandWork(road.From, road.To, false, surface)) yield return unit;
-                if (RoadCount == before && !map.IsRoadTile(road.From)) SceneProblems.Add($"Az út #{road.From} → #{road.To} nem épülhetett meg (víz vagy meredek).");
+                foreach (int unit in RoadCommandWork(road.From, road.To, false, surface, startingEstate: true)) yield return unit;
+                foreach (var step in map.BuildRoadPlan(map.Tiles[road.From], map.Tiles[road.To])) {
+                    yield return 1;
+                    if (map.HasRoadStep(step) && map.GetRoadPaving(step.TileId) == surface) continue;
+                    SceneProblems.Add($"Az út #{road.From} → #{road.To} nem teljes. Első hiányzó csempe: #{step.TileId}.");
+                    break;
+                }
             }
             foreach (var trail in scenario.Roads.Where(r => r.Surface == "SkidTrail")) {
                 var changed = new WorkResult<int[]>();
@@ -192,15 +200,14 @@ namespace ForesTycoon
             }
             foreach (int tile in scenario.Sawmills) {
                 var placed = new WorkResult<bool>();
-                if (Logistics != null) foreach (int unit in Logistics.PlaceMillWork(tile, placed)) yield return unit;
-                if (!placed.Value) SceneProblems.Add($"Fűrészmalom #{tile}: {Logistics?.Status ?? "nincs logisztika."}");
+                if (Logistics != null) foreach (int unit in Logistics.PlaceMillWork(tile, placed, scenario.IndustryKinds.GetValueOrDefault(tile))) yield return unit;
+                if (!placed.Value) SceneProblems.Add($"{scenario.IndustryKinds.GetValueOrDefault(tile).Label()} #{tile}: {Logistics?.Status ?? "nincs logisztika."}");
             }
             foreach (int tile in scenario.Depots) {
                 var placed = new WorkResult<bool>();
                 if (Logistics != null) foreach (int unit in Logistics.PlaceDepotWork(tile, placed)) yield return unit;
                 if (!placed.Value) SceneProblems.Add($"Telephely #{tile}: {Logistics?.Status ?? "nincs logisztika."}");
             }
-            Expenses = expenses;
             if (Logistics != null) Logistics.Status = status;
         }
 

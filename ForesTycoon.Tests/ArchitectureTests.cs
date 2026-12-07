@@ -12,10 +12,33 @@ public class ArchitectureTests
     private static readonly Assembly Renderer = typeof(RenderDevice).Assembly;
     private static readonly Assembly Models = typeof(AnimatedGlbModel).Assembly;
     private static readonly Assembly Effects = typeof(WeatherVisualState).Assembly;
-    private static readonly Assembly Game = typeof(GameWorld).Assembly;
+    private static readonly Assembly Desktop = typeof(GameWorld).Assembly;
 
     private static IEnumerable<string> References(Assembly assembly) =>
         assembly.GetReferencedAssemblies().Select(a => a.Name!).Where(n => !n.StartsWith("System") && n != "netstandard" && n != "mscorlib").Distinct();
+
+    [Fact]
+    public void GameAndEditorAreIndependentDesktopHosts()
+    {
+        var game = typeof(ForesTycoon.Program).Assembly;
+        var editor = typeof(ForesTycoon.Editor.Program).Assembly;
+        Assert.Equal("ForesTycoon.Desktop", Desktop.GetName().Name);
+        foreach (var host in new[] { game, editor })
+            Assert.Contains("ForesTycoon.Desktop", References(host));
+        Assert.DoesNotContain("ForesTycoon", References(editor));
+        Assert.DoesNotContain("ForesTycoon.Editor", References(game));
+        Assert.DoesNotContain(References(Desktop), name => name is "ForesTycoon" or "ForesTycoon.Editor");
+    }
+
+    [Fact]
+    public void SimulationRuntimeDoesNotRequireTheAlgorithmCompiler()
+    {
+        var simulation = typeof(SimulationWorld).Assembly;
+        Assert.DoesNotContain("ForesTycoon.RuleCompiler", References(simulation));
+        var project = System.Xml.Linq.XDocument.Load(Path.Combine(RepositoryRoot(), "ForesTycoon.Simulation", "ForesTycoon.Simulation.csproj"));
+        Assert.DoesNotContain(project.Descendants("ProjectReference"), item =>
+            ((string?)item.Attribute("Include"))?.Contains("RuleCompiler", StringComparison.Ordinal) == true);
+    }
 
     [Fact]
     public void EngineKnowsOnlyMathAndTheBaseLibrary() =>
@@ -25,9 +48,9 @@ public class ArchitectureTests
     public void RuleRuntimeIsIndependentAndTheGameNeverReferencesTheEditor()
     {
         Assert.Empty(References(typeof(ForesTycoon.Rules.WorldRule).Assembly));
-        Assert.Contains("ForesTycoon.Rules", References(Game));
-        Assert.DoesNotContain("ForesTycoon.Editor", References(Game));
-        Assert.DoesNotContain(Game.GetTypes(), t => t.Name == "RuleEditorView");
+        Assert.Contains("ForesTycoon.Rules", References(Desktop));
+        Assert.DoesNotContain("ForesTycoon.Editor", References(Desktop));
+        Assert.DoesNotContain(Desktop.GetTypes(), t => t.Name == "RuleEditorView");
     }
 
     [Fact]
@@ -57,9 +80,9 @@ public class ArchitectureTests
     }
 
     [Fact]
-    public void TheGameIsTheOnlyLayerThatSeesAllOthers()
+    public void DesktopRuntimeComposesTheSceneModules()
     {
-        var names = References(Game).ToHashSet();
+        var names = References(Desktop).ToHashSet();
         Assert.Contains("ForesTycoon.Engine", names);
         Assert.Contains("ForesTycoon.Ecology", names);
         Assert.Contains("ForesTycoon.TreeModels", names);
@@ -93,7 +116,7 @@ public class ArchitectureTests
     public void LibrarySourcesNeverUseGraphicsWindowingOrUi(string project)
     {
         string dir = Path.Combine(RepositoryRoot(), project);
-        var forbidden = new[] { "OpenTK.Graphics", "OpenTK.Windowing", "OpenTK.Input", "ImGuiNET", "System.Windows" };
+        var forbidden = new[] { "OpenTK.Graphics", "OpenTK.Windowing", "OpenTK.Input", "OpenTK.Audio.OpenAL", "ImGuiNET", "System.Windows" };
         foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories)
                      .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")))
         {

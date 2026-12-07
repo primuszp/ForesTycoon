@@ -10,6 +10,7 @@ namespace ForesTycoon.Map
         private Tile hoveredTile;
 
         public Tile HoveredTile => hoveredTile;
+        internal void SetRenderedHover(Tile tile) => hoveredTile = tile;
         /// <summary>True while a node is within pick range of the cursor.</summary>
         public bool HasHoveredNode => onpos;
 
@@ -58,7 +59,7 @@ namespace ForesTycoon.Map
             }
         }
 
-        private static bool SegmentIntersectsBox(Vector3 origin, Vector3 direction, Vector3 min, Vector3 max)
+        internal static bool SegmentIntersectsBox(Vector3 origin, Vector3 direction, Vector3 min, Vector3 max)
         {
             float enter = 0f, exit = 1f;
             return Axis(origin.X, direction.X, min.X, max.X, ref enter, ref exit)
@@ -90,7 +91,7 @@ namespace ForesTycoon.Map
             n = new Vector3(tile.N.xPos, tile.N.yPos, tile.N.zPos);
         }
 
-        private static bool RayTriangle(Vector3 origin, Vector3 direction,
+        internal static bool RayTriangle(Vector3 origin, Vector3 direction,
             Vector3 a, Vector3 b, Vector3 c, out float t)
         {
             const float epsilon = 1e-7f;

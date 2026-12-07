@@ -9,7 +9,8 @@
       "modules": [
         "Erdő",
         "Erdészeti beavatkozás",
-        "Vadak"
+        "Vadak",
+        "Természeti bolygatás"
       ],
       "description": "Faállomány, növekedés, egészség, elhalás, újulat, kitermelési beavatkozás és vadak."
     },
@@ -972,6 +973,16 @@
       "layer": ""
     },
     {
+      "id": "audio.output",
+      "name": "Környezeti hangkeverés",
+      "subsystem": "visual",
+      "kind": "Presentation",
+      "unit": "",
+      "observe": "",
+      "description": "A világ állapotát követő hangkimenet; nem ír szimulációs állapotot.",
+      "layer": ""
+    },
+    {
       "id": "visual.weather",
       "name": "Időjárás látványa",
       "subsystem": "visual",
@@ -1029,6 +1040,16 @@
       "unit": "",
       "observe": "",
       "description": "",
+      "layer": ""
+    },
+    {
+      "id": "visual.herbs",
+      "name": "Réti lágyszárúak és cserjék",
+      "subsystem": "visual",
+      "kind": "Presentation",
+      "unit": "",
+      "observe": "",
+      "description": "Hajtásméret, virágfej, fűbuga, lomb és termés az aktuális hónapban.",
       "layer": ""
     },
     {

@@ -56,7 +56,7 @@ public sealed class EditorConstructionTests
         using var world = EmptyWorld(); Trees(world, 34, 3);
         Assert.True(world.Forest.IndividualTrees.TryGet(34, out var patch));
         var dead = patch.Trees[0]; world.Forest.IndividualTrees.RemoveLiving(patch, 0);
-        patch.DeadTrees = new() { new(dead, world.Forest.ForestYear) }; patch.Depot = 7.5f;
+        patch.DeadTrees = new() { new(dead, world.Forest.ForestYear) }; patch.UnattributedTimber = 7.5f;
         double before = world.Forest.AvailableTimber(34) + ForestTree.Volume(dead.Dimensions);
         world.QueueRoadPath(34, 34, false, RoadPaving.Dirt); world.ExecutePendingCommands();
         Assert.False(world.Forest.HasPhysicalObjects(34));

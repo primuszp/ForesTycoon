@@ -19,10 +19,32 @@ public class TerrainSettingsTests
         Assert.Throws<ArgumentException>(() => CreateSettings(nodeColumns: 65, nodeRows: 33));
     }
 
-    [Fact]
-    public void Constructor_RejectsNodeCountThatIsNotPowerOfTwoPlusOne()
+    [Theory]
+    [InlineData(49)]
+    [InlineData(97)]
+    public void GeneratorSupportsEditorSizesBetweenPowersOfTwo(int nodes)
     {
-        Assert.Throws<ArgumentException>(() => CreateSettings(nodeColumns: 64, nodeRows: 64));
+        var settings = CreateSettings(nodeColumns: nodes, nodeRows: nodes);
+        var generator = new TerrainGenerator(settings.Seed);
+        generator.Generate(nodes, nodes, settings.MaxHeight, out var heights, out var rivers);
+        new TerrainGenerator(settings.Seed).Generate(nodes, nodes, settings.MaxHeight, out var repeated, out var repeatedRivers);
+        Assert.Equal(nodes, heights.GetLength(0));
+        Assert.Equal(nodes, heights.GetLength(1));
+        Assert.Equal(heights.Cast<int>(), repeated.Cast<int>());
+        Assert.Equal(rivers.Cast<bool>(), repeatedRivers.Cast<bool>());
+        Assert.True(heights.Cast<int>().Distinct().Count() >= 3);
+    }
+
+    [Fact]
+    public void RollingRelief_IsDeterministicAndRemovesTerraces()
+    {
+        const int nodes = 65, levels = 12;
+        new TerrainGenerator(42).Generate(nodes, nodes, levels, out var classic, out _);
+        new TerrainGenerator(42).Generate(nodes, nodes, levels, out var rolling, out _, rolling: true);
+        new TerrainGenerator(42).Generate(nodes, nodes, levels, out var repeated, out _, rolling: true);
+        Assert.Equal(rolling.Cast<int>(), repeated.Cast<int>());
+        Assert.NotEqual(classic.Cast<int>(), rolling.Cast<int>());
+        Assert.True(rolling.Cast<int>().Distinct().Count() >= 5);
     }
 
     [Fact]

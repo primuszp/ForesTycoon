@@ -38,6 +38,7 @@ partial class ForestryLogistics
                 throw new InvalidOperationException("Az építési faanyag saranghelye foglalt vagy nem járható.");
             stack = new TimberStack { Id = nextStackId++, Tile = tile }; Stacks.Add(stack); InvalidateOrderPreviews();
         }
-        stack.Add(item.Volume, item.Volume * TimberPrice(item.Species));
+        double price = TimberPrice(item.Species);
+        stack.Add(item.Volume, item.Volume * price, Classify(item.Diameter, item.Volume, price));
     }
 }

@@ -9,8 +9,14 @@ namespace ForesTycoon
         {
             internal VisibilityView View;
             internal bool Ready;
+            internal ulong RiverVersion;
+            internal bool RiversReady;
+            internal readonly List<Tile> Rivers = new();
+            internal ulong NetworkVersion;
+            internal bool NetworkReady;
+            internal readonly List<Tile> Roads = new(), Trails = new(), Foundations = new();
             internal readonly List<Tile> Tiles = new();
-            internal readonly List<TerrainChunk> Chunks = new();
+            internal List<TerrainChunk> Chunks = new();
             internal readonly HashSet<TerrainChunk> ChunkSet = new();
         }
 
@@ -18,10 +24,31 @@ namespace ForesTycoon
         // Keep both selections; their tile references stay live through terrain edits.
         // Chunk bounds cover the map's full allowed height range and never change.
         private VisibleRegion visibleRegion = new(), previousRegion = new();
+        private List<TerrainChunk> selectedChunks = new();
         private List<Tile> visibleTiles => visibleRegion.Tiles;
         private List<TerrainChunk> visibleChunks => visibleRegion.Chunks;
         private HashSet<TerrainChunk> visibleChunkSet => visibleRegion.ChunkSet;
         public int VisibleChunkCount => visibleChunks.Count;
+        // The main view and the shadow view have independent selections. Only membership
+        // is retained: paving, condition, track width and wheel wear are read at draw time.
+        private VisibleRegion VisibleNetwork
+        {
+            get {
+                var region = visibleRegion;
+                if (region.NetworkReady && region.NetworkVersion == map.NavigationVersion) return region;
+                region.Roads.Clear(); region.Trails.Clear(); region.Foundations.Clear();
+                foreach (var tile in region.Tiles) {
+                    if (roads.Has(tile.Id)) region.Roads.Add(tile);
+                    else if (roads.Count != 0 && GetTileSurfaceMaterial(tile) != TileSurfaceMaterial.Grass)
+                        region.Foundations.Add(tile);
+                    if (map.IsSkidTrail(tile.Id)) region.Trails.Add(tile);
+                }
+                region.NetworkVersion = map.NavigationVersion;
+                region.NetworkReady = true;
+                return region;
+            }
+        }
+
         internal long VisibilitySelectionsBuilt { get; private set; }
 
         internal void UpdateVisibleTiles(RenderContext context)
@@ -32,7 +59,8 @@ namespace ForesTycoon
             (visibleRegion, previousRegion) = (previousRegion, visibleRegion);
             if (visibleRegion.Ready && visibleRegion.View == key) return;
 
-            visibleTiles.Clear(); visibleChunks.Clear(); visibleChunkSet.Clear();
+            selectedChunks.Clear();
+            bool sameChunks = visibleRegion.Ready;
             var view = new IsometricView(key.Tilt, key.Yaw);
             const double margin = 12;
             foreach (TerrainChunk chunk in chunkIndex.Chunks)
@@ -40,8 +68,20 @@ namespace ForesTycoon
                 view.ProjectBounds(chunk.Min, chunk.Max, out var min, out var max);
                 if (max.X < key.MinX - margin || min.X > key.MaxX + margin
                     || max.Y < key.MinY - margin || min.Y > key.MaxY + margin) continue;
-                visibleChunks.Add(chunk); visibleChunkSet.Add(chunk);
-                foreach (int id in chunk.TileIds) visibleTiles.Add(tiles[id]);
+                int index = selectedChunks.Count;
+                sameChunks &= index < visibleChunks.Count && visibleChunks[index] == chunk;
+                selectedChunks.Add(chunk);
+            }
+            if (!sameChunks || selectedChunks.Count != visibleChunks.Count)
+            {
+                (visibleRegion.Chunks, selectedChunks) = (selectedChunks, visibleRegion.Chunks);
+                visibleRegion.RiversReady = visibleRegion.NetworkReady = false;
+                visibleTiles.Clear();
+                visibleChunkSet.Clear();
+                foreach (var chunk in visibleChunks) {
+                    visibleChunkSet.Add(chunk);
+                    foreach (int id in chunk.TileIds) visibleTiles.Add(tiles[id]);
+                }
             }
             visibleRegion.View = key; visibleRegion.Ready = true; VisibilitySelectionsBuilt++;
         }

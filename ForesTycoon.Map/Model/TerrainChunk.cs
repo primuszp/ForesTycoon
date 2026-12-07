@@ -13,7 +13,8 @@ namespace ForesTycoon.Map
         Roads = 1 << 2,
         Foundations = 1 << 3,
         Props = 1 << 4,
-        All = Terrain | Water | Roads | Foundations | Props
+        GroundMaterial = 1 << 5,
+        All = Terrain | Water | Roads | Foundations | Props | GroundMaterial
     }
 
     sealed class TerrainChunk
@@ -39,7 +40,7 @@ namespace ForesTycoon.Map
         public void MarkDirty(ChunkDirtyFlags flags)
         {
             DirtyFlags |= flags;
-            if ((flags & (ChunkDirtyFlags.Terrain | ChunkDirtyFlags.Water | ChunkDirtyFlags.Roads | ChunkDirtyFlags.Foundations)) != 0)
+            if ((flags & (ChunkDirtyFlags.Terrain | ChunkDirtyFlags.Water | ChunkDirtyFlags.Roads | ChunkDirtyFlags.Foundations | ChunkDirtyFlags.GroundMaterial)) != 0)
                 SurfaceVersion++;
             if ((flags & (ChunkDirtyFlags.Terrain | ChunkDirtyFlags.Props | ChunkDirtyFlags.Roads | ChunkDirtyFlags.Foundations)) != 0)
                 PropVersion++;

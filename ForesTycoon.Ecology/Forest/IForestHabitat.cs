@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace ForesTycoon.Ecology
 {
@@ -18,6 +19,9 @@ namespace ForesTycoon.Ecology
         SoilProperties GetSoilProperties(int tileId) => SoilProperties.Standard;
         bool IsImpervious(int tileId) => false;
         bool IsWaterOutlet(int tileId) => false;
+        /// <summary>Once per water hour: lakes take the surface water standing on them and lose open-water
+        /// evaporation; the terrain then settles the new volumes, which may overflow into lower ground.</summary>
+        IEnumerable<int> ExchangeStandingWaterWork(EnvironmentSystem environment, double hours) => Array.Empty<int>();
         float GetNormalizedElevation(int tileId);
         /// <summary>Ground height in metres, for water that flows by its level. Fallback: a scaled normalised elevation.</summary>
         float GetGroundHeight(int tileId) => GetNormalizedElevation(tileId) * 100f;

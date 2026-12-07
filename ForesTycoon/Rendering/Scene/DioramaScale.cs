@@ -14,6 +14,10 @@ namespace ForesTycoon.Rendering
     /// </summary>
     internal static class DioramaScale
     {
+        // Land and water tile borders share a screen-space width at every zoom.
+        internal const float TileGridPixels = 1.08f;
+        internal const float ToolOutlinePoints = 1.5f, ParcelBoundaryPoints = 1f;
+
         /// <summary>Truck width as a share of the paved lane. Wheelbase, wheel spin and steering follow from it.</summary>
         internal const float TruckLaneFill = 0.62f;
 

@@ -2,6 +2,27 @@
   "schema": "rule-coverage-v1",
   "groups": [
     {
+      "status": "mixed",
+      "ids": ["disaster.windthrow", "disaster.insects", "disaster.snowbreak", "vehicle.fireTruck"],
+      "editor": "A Szabályok lapon hangolhatók a széldöntés, a hótörés, a rovargradáció és a tűzoltóautó katalógusparaméterei.",
+      "remaining": "A ForestGALES-szerű széldöntés, a hótörés és a gazda–ellenség modell képletei, a determinisztikus sorsolás, valamint a tűzoltóautó útkeresése, állapotgépe és vízfelhasználása motorkód.",
+      "tests": ["ForesTycoon.Tests/NaturalDisasterTests.cs"]
+    },
+    {
+      "status": "graph",
+      "ids": ["disaster.fire"],
+      "editor": "Szabályok → fire.*: nyolc gráf (avar nedvessége, éghetőség, gyulladás, intenzitás, égési ütem, kialvás, terjedés, mortalitás).",
+      "remaining": "A tűz döntési képletei projektgráfok. A csempék bejárása, a geometriai bemenetek, a determinisztikus sorsolás, az állapotfrissítés, az elszenesedett álló holtfa létrehozása és az égett talaj gyógyulási idejének kezelése motorfeladat. A tűzoltóautó külön natív tétel.",
+      "tests": ["ForesTycoon.Tests/FireRuleGraphTests.cs", "ForesTycoon.Tests/NaturalDisasterTests.cs"]
+    },
+    {
+      "status": "graph",
+      "ids": ["forest.tend", "industry.recipe", "industry.contract"],
+      "editor": "A Szabályok lapon szerkeszthető az ápolás időzítése és hatása, az üzemi anyagszükséglet, a kihozatal, az ellátás és az értékesítés.",
+      "remaining": "A motor az egyedekhez rendeli a beavatkozást, megkeresi a megengedett útvonalat, és könyveli az anyag- és pénzmozgást.",
+      "tests": ["ForesTycoon.Tests/ForestIndustryTests.cs"]
+    },
+    {
       "status": "engine",
       "ids": [
         "time.ecology",
@@ -204,6 +225,17 @@
       "remaining": "A projekt az alapdefiníció; nincs külön natív alapképlet.",
       "tests": [
         "ForesTycoon.Tests/WaterRulesTests.cs"
+      ]
+    },
+    {
+      "status": "graph",
+      "ids": [
+        "water.bankSeepage"
+      ],
+      "editor": "Szabályok → Parti szivárgás; Víz lencse → Parti sáv.",
+      "remaining": "A szivárgás nem csökkenti a tó készletét (egyszerűsítés).",
+      "tests": [
+        "ForesTycoon.Tests/StandingWaterExchangeTests.cs"
       ]
     },
     {
@@ -453,10 +485,11 @@
       "ids": [
         "visual.animals"
       ],
-      "editor": "Megjelenítés; most nem része az átvezetésnek.",
-      "remaining": "Rajzolás, animáció és vizuális geometria; a szimuláció eredményének megjelenítése motorfeladat.",
+      "editor": "Játékparaméterek → Animációk és hangok → Szarvasanimációk.",
+      "remaining": "A GLB, mozgási gyökér, nyugalmi/járási klip, sebesség és letiltás projektadat; közös játék/editor mintavétel és natív előnézet. Morph target animáció és további szereplők eseményei külön fejlesztés.",
       "tests": [
-        "ForesTycoon.Tests/CurrentGameRulesTests.cs"
+        "ForesTycoon.Tests/CurrentGameRulesTests.cs",
+        "ForesTycoon.Tests/PresentationBindingTests.cs"
       ]
     },
     {
@@ -468,6 +501,18 @@
       "remaining": "Rajzolás, animáció és vizuális geometria; a szimuláció eredményének megjelenítése motorfeladat.",
       "tests": [
         "ForesTycoon.Tests/CurrentGameRulesTests.cs"
+      ]
+    },
+    {
+      "status": "graph",
+      "ids": [
+        "visual.herbs"
+      ],
+      "editor": "Réti lágyszárúak és cserjék. Foltsűrűség, hajtásméret, virágnyílás, sziromszám, fűbuga, lomb és termés havi görbéi.",
+      "remaining": "A motor a magból számolja a tövek helyét, és a faj alakjához illeszti a leveleket és a szirmokat.",
+      "tests": [
+        "ForesTycoon.Tests/GroundDecorTests.cs",
+        "ForesTycoon.Tests/RuleWorkshopTests.cs"
       ]
     },
     {
@@ -542,14 +587,29 @@
       "ids": [
         "vehicle.geometry",
         "machine.geometry.forwarder",
-        "machine.geometry.processor"
+        "machine.geometry.processor",
+        "vehicle.modelBinding"
       ],
-      "editor": "Járművek → tengely- és csuklógeometria; kanyarodási pályapróba.",
+      "editor": "Járművek → Tengelyelrendezés, Modellkötés és Pályapróba.",
       "remaining": "Típusonként mentett geometria; kinematikai integrálás motorprimitív. A teljes karosszéria ütközésvizsgálata és automatikus többpontos megfordulás további munka.",
       "tests": [
         "ForesTycoon.Tests/VehicleKinematicsTests.cs",
         "ForesTycoon.Tests/FleetKinematicsTests.cs",
         "ForesTycoon.Tests/FleetTests.cs"
+      ]
+    },
+    {
+      "status": "presentation",
+      "ids": [
+        "audio.ambience"
+      ],
+      "editor": "Játékparaméterek → Játékszámok / Animációk és hangok.",
+      "remaining": "Környezeti és kilenc térbeli géphangkötés, előhallgatás, korlátos forráskészlet, projekt/mentés integráció kész. Doppler, akadályok miatti hangárnyékolás és visszhang külön fejlesztés.",
+      "tests": [
+        "ForesTycoon.Tests/AmbientAudioTests.cs",
+        "ForesTycoon.Tests/EditorEngineReviewTests.cs",
+        "ForesTycoon.Tests/PresentationBindingTests.cs",
+        "ForesTycoon.Tests/SpatialMachineAudioTests.cs"
       ]
     }
   ],

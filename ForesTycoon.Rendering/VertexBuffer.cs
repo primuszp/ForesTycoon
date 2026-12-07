@@ -7,7 +7,8 @@ namespace ForesTycoon.Rendering
         private readonly IGeometryBufferBackend backend;
         private readonly RenderEnvironment owner;
         private long vertexBytes, elementBytes, growthBytes;
-        internal long GpuPayloadBytes => vertexBytes + elementBytes + growthBytes;
+        internal int VertexCount => (int)(vertexBytes / Vertex.Stride);
+        internal long GpuPayloadBytes => backend.ForestUploadBytes ?? (vertexBytes + elementBytes + growthBytes);
         internal long CpuPayloadBytes => (long)backend.CpuVertices.Length * Vertex.Stride;
         public VertexBuffer(PrimitiveTopology topology, GeometryBufferUsage usage = GeometryBufferUsage.Static)
             : this(RenderDevice.Backend.CreateGeometryBuffer(topology, usage)) { owner = RenderDevice.Environment; }
@@ -22,7 +23,7 @@ namespace ForesTycoon.Rendering
         { CheckOwner(); backend.SetElements(data); elementBytes = (long)data.Length * sizeof(uint); }
         internal void SetForestGrowth(ForestVertexGrowth[] data)
         { CheckOwner(); backend.SetForestGrowth(data); growthBytes = (long)data.Length * ForestVertexGrowth.Stride; }
-        internal IEnumerable<bool> UploadForestPages(List<Vertex> data, List<ForestVertexGrowth> growth)
+        internal IEnumerable<bool> UploadForestPages(MeshPages<Vertex> data, ForestGrowthRuns growth)
         {
             CheckOwner();
             // Account for the reserved buffers while their bounded upload is still in progress.
@@ -39,6 +40,8 @@ namespace ForesTycoon.Rendering
         public void DrawArray() { CheckOwner(); backend.DrawArray(true); }
         internal void DrawArray(bool useGeometryShader) { CheckOwner(); backend.DrawArray(useGeometryShader); }
         internal void DrawRange(int first, int count, bool useGeometryShader = true) { CheckOwner(); backend.DrawRange(first, count, useGeometryShader); }
+        internal void DrawRanges(int[] starts, int[] lengths, int ranges, bool useGeometryShader)
+        { CheckOwner(); backend.DrawRanges(starts, lengths, ranges, useGeometryShader); }
         public void DrawElements() { CheckOwner(); backend.DrawElements(); }
         internal void ReadVertices(Vertex[] destination) { CheckOwner(); backend.ReadVertices(destination); }
         private bool disposed;

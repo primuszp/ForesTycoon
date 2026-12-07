@@ -50,8 +50,7 @@ a fény- és életfázisváltás meglévő, időkeretes geometriacserét haszná
 
 A `DendroTreeGenerator.GenerateShrub` két cserjeformát ismer (`ShrubForm`):
 a mogyoró 5–8 tőhajtásos, felfelé szélesedő váza, a galagonya rövid, villás
-törzsű, sűrű, gömbölyded bokor. Közelről legfeljebb ~170 háromszög. A cserje
-jelenleg generátor- és előnézeti funkció, nem új ültethető szimulációs faj.
+törzsű, sűrű, gömbölyded bokor. Közelről legfeljebb ~170 háromszög. A réten megjelenő kis galagonyák is a galagonya Arbaro-profiljából kapják az ágaikat. A réti komócsin saját, elágazás nélküli tőhajtásokat, a cickafark a hajtás felső részén elágazó vázat kap. A játék fajonként nyolc vázváltozatot használ. A leveleket, virágokat, bugákat és terméseket az editor havi szabályai szerint illeszti a hajtásokhoz.
 
 A normalizált ágvázak és levélpontok szálbiztos cache-ben vannak, amely minden
 lehetséges kulcsot (fák és cserjék, 1728 bejegyzés, egyenként ~5 KB) megtart. Faj/életfázis/fénysáv/növekedési forma kombinációnként
@@ -96,11 +95,11 @@ a fenti paraméterek a ForesTycoon saját megvalósításához tartoznak.
 
 ```powershell
 dotnet test ForesTycoon.sln
-dotnet run --project ForesTycoon -- --vegetation-preview
-dotnet run --project ForesTycoon -- --vegetation-benchmark
-dotnet run --project ForesTycoon -- --dendro-tree-preview
-dotnet run --project ForesTycoon -- --dendro-tree-smoke-test
-dotnet run --project ForesTycoon -- --forest-smoke-test
+dotnet run --project ForesTycoon.Diagnostics -- --vegetation-preview
+dotnet run --project ForesTycoon.Diagnostics -- --vegetation-benchmark
+dotnet run --project ForesTycoon.Diagnostics -- --dendro-tree-preview
+dotnet run --project ForesTycoon.Diagnostics -- --dendro-tree-smoke-test
+dotnet run --project ForesTycoon.Diagnostics -- --forest-smoke-test
 ```
 
 A `vegetation-preview` az `artifacts/vegetation-benchmark/vegetation.png`

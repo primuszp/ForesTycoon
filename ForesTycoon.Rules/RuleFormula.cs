@@ -7,6 +7,11 @@ using System.Text;
 
 namespace ForesTycoon.Rules;
 
+public readonly record struct StandTreatment(bool ContinuousCover, int Percent, bool Conversion = false)
+{
+    public static StandTreatment Default => new(false, 30);
+}
+
 /// <summary>A name a formula may use, bound to one input of the graph runtime.</summary>
 public sealed record FormulaName(string Name, BehaviorOperation Operation, string Key = "", string Help = "");
 
@@ -640,6 +645,8 @@ public sealed class WorldScenario
     /// <summary>The highest terrain level, 2 m each: 6 for the original lowland scenes, up to 16 for hills and mountains.</summary>
     public int MaxHeight { get; set; } = 6;
     public const int MinimumRelief = 4, MaximumRelief = 16;
+    /// <summary>Rolling hills instead of the classic terraced relief. Older scenes read false and keep their terrain.</summary>
+    public bool RollingRelief { get; set; }
     /// <summary>Optional portable gzip/base64 world checkpoint. Paint is applied over this exact scene.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string InitialState { get; set; }
@@ -666,7 +673,14 @@ public sealed class WorldScenario
     public List<SpeciesDefinition> Species { get; set; } = new();
     /// <summary>Roads built with the scene, in order, at no cost: each runs from one tile to another along the game's road path.</summary>
     public List<RoadSegment> Roads { get; set; } = new();
-    /// <summary>Sawmills by top-left tile of their 2×2 footprint.</summary>
+    /// <summary>Ordered tile-centre polygons of permanent forest compartments.</summary>
+    public List<int[]> Compartments { get; set; } = new();
+    // Keyed by the first boundary vertex, also stable for parcels embedded in a captured scene.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<int, StandTreatment> StandTreatments { get; set; }
+    /// <summary>Specialized plants indexed by footprint origin. An omitted type denotes the original estate mill.</summary>
+    public Dictionary<int, ForestIndustry> IndustryKinds { get; set; } = new();
+    /// <summary>Plant origins, retaining the original scene-file field name.</summary>
     public List<int> Sawmills { get; set; } = new();
     /// <summary>Depots by top-left tile; the first one receives the starting fleet (processor, forwarder, log truck).</summary>
     public List<int> Depots { get; set; } = new();
@@ -800,6 +814,18 @@ public sealed class WorldScenario
                 throw new InvalidDataException($"{z.Name}: a szín #RRGGBB legyen.");
         }
         Roads ??= new(); Sawmills ??= new(); Depots ??= new();
+        Compartments ??= new();
+        var managedTiles = new HashSet<int>();
+        foreach (var corners in Compartments) {
+            if (!ForestBoundary.TryFill(corners, Size, Size, out var tiles) || tiles.Any(tile => !managedTiles.Add(tile)))
+                throw new InvalidDataException("Érvénytelen vagy átfedő erdőrészlethatár.");
+        }
+        if (StandTreatments != null && StandTreatments.Any(p => p.Key < 0 || p.Key >= Size * Size ||
+            p.Value.Percent is < 1 or > 99 || p.Value.Conversion && !p.Value.ContinuousCover))
+            throw new InvalidDataException("Érvénytelen részlet vagy kivételi erély a kezelési tervben.");
+        IndustryKinds ??= new();
+        if (IndustryKinds.Any(entry => !Sawmills.Contains(entry.Key) || !Enum.IsDefined(entry.Value)))
+            throw new InvalidDataException("Ismeretlen üzem vagy érvénytelen üzemtípus a pályán.");
         if (Roads.Count > 512 || Sawmills.Count > 32 || Depots.Count > 32) throw new InvalidDataException("Túl sok út, malom vagy telephely a pályán.");
         foreach (var r in Roads)
             if (r == null || r.From < 0 || r.To < 0 || r.From >= Size * Size || r.To >= Size * Size || Array.IndexOf(RoadSegment.Surfaces, r.Surface) < 0)

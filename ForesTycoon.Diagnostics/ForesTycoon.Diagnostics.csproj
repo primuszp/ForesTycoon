@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TargetFramework>net8.0</TargetFramework>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <RootNamespace>ForesTycoon</RootNamespace>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../ForesTycoon.Desktop/ForesTycoon.Desktop.csproj" />
+    <Using Include="ForesTycoon.Rules" />
+    <Using Include="ForesTycoon.Engine" />
+    <Using Include="ForesTycoon.Ecology" />
+    <Using Include="ForesTycoon.TreeModels" />
+    <Using Include="ForesTycoon.Rendering" />
+    <Using Include="ForesTycoon.Models" />
+    <Using Include="ForesTycoon.Effects" />
+    <Using Include="ForesTycoon.Map" />
+  </ItemGroup>
+</Project>

@@ -163,7 +163,8 @@ public sealed class AutomaticAnimalModelTests
             Effects = { new() { Target = "hunger", Mode = "set", Formula = "1 / 0" } } });
         world.QueueRuleProject(p); world.ExecutePendingCommands();
         world.Wildlife.Animals.Add(new WildlifeSystem.Deer { Id = 1, TileId = 5, TargetTile = 5 }); world.Wildlife.NextAnimalId = 2;
-        for (int i = 0; i < 18; i++) world.Update(1d / 30);
+        // Past the first forest day, so the daily "step" schedule has run once.
+        for (int i = 0; i < (int)Math.Ceiling(world.DaySeconds * 30) + 1; i++) world.Update(1d / 30);
         Assert.Equal(world.Forest.ForestYear, world.RuleBook.ReadCustom(world, "saját.clock", 1));
         Assert.NotNull(world.RuleBook.LastError);
     }

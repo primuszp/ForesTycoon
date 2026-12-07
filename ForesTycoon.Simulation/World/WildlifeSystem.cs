@@ -8,6 +8,7 @@ namespace ForesTycoon;
 internal sealed partial class WildlifeSystem
 {
     internal GameplayProgram Gameplay { get; set; } = GameplayProgram.Default;
+    internal Func<int, int, uint, bool> FenceBlocks;
     internal Func<double, IEnumerable<int>> RuleStep;
     // Shared by the host model scale and motion calibration.
     internal const float BodyScale = 0.7f;
@@ -50,6 +51,7 @@ internal sealed partial class WildlifeSystem
         Animals.RemoveAll(a => a.Removed);
         if (populationRequested) {
             foreach (int unit in terrain.CollectWildlifeSpotsWork(forest, spots)) yield return unit;
+            spots.RemoveAll(spot => FenceBlocks?.Invoke(spot.TileId, -1, spot.Rank) == true);
             revision = forest.Revision; surfaceRevision = terrain.SurfaceVersion;
             habitatReady = true;
             populationRequested = false;
@@ -60,16 +62,21 @@ internal sealed partial class WildlifeSystem
         if (born.Count > 0 && BirthRuleStep != null) foreach (int unit in BirthRuleStep(born.ToArray())) yield return unit;
         Animals.RemoveAll(a => a.Removed);
     }
+    private int OccupiedTile(Animal animal) =>
+        terrain.TryGetTileCoordinates(animal.Position.X, animal.Position.Y, out int u, out int v, out _, out _)
+            ? terrain.GetTile(u, v).Id : animal.TileId;
+
     internal void ChooseDestination(Animal animal)
     {
-        if (!terrain.TryGetWildlifeDestination(animal.TargetTile, out _)) { animal.Target = animal.Position; animal.TargetTile = animal.TileId; }
+        int origin = OccupiedTile(animal);
+        if (FenceBlocks?.Invoke(animal.TargetTile, origin, animal.Seed) == true || !terrain.TryGetWildlifeDestination(animal.TargetTile, out _)) { animal.Target = animal.Position; animal.TargetTile = animal.TileId = origin; }
         var habitat = (IForestHabitat)terrain;
         double best = Gameplay.Evaluate("wildlife.stayScore", animal.Food, animal.Hunger, animal.WanderNeed);
         Span<int> adjacent = stackalloc int[4];
         int count = habitat.GetAdjacentTileIds(animal.TileId, adjacent);
         for (int i = 0; i < count; i++) {
             int id = adjacent[i];
-            if (!terrain.TryGetWildlifeDestination(id, out Vector3 target)) continue;
+            if (FenceBlocks?.Invoke(id, origin, animal.Seed) == true || !terrain.TryGetWildlifeDestination(id, out Vector3 target)) continue;
             forest.TryGetStand(id, out var stand);
             var direction = (target.Xy - animal.Position.Xy).Normalized();
             double score = Gameplay.Evaluate("wildlife.destinationScore",
@@ -83,6 +90,11 @@ internal sealed partial class WildlifeSystem
     internal void Advance(Animal animal)
     {
         float dt = (float)animal.StepSeconds;
+        int origin = OccupiedTile(animal);
+        if (FenceBlocks?.Invoke(animal.TargetTile, origin, animal.Seed) == true) {
+            animal.TargetTile = animal.TileId = origin;
+            animal.Target = animal.Position;
+        }
         var delta = animal.Target.Xy - animal.Position.Xy;
         bool walking = delta.Length > animal.ArrivalRadius;
         animal.Blend += ((walking ? 1 : 0) - animal.Blend) * (1 - MathF.Exp(-dt * animal.GaitResponse));
@@ -93,9 +105,15 @@ internal sealed partial class WildlifeSystem
         float yaw = animal.Yaw + Math.Clamp(turn, -distance / Math.Max(.001f, animal.TurnRadius), distance / Math.Max(.001f, animal.TurnRadius));
         float midpoint = (animal.Yaw + yaw) * .5f;
         Vector3 next = animal.Position + new Vector3(MathF.Cos(midpoint) * distance, MathF.Sin(midpoint) * distance, 0);
-        if (terrain.CanWildlifeWalkAt(next.X, next.Y) && terrain.TryGetSurfaceZ(next.X, next.Y, out float z)) {
+        if (terrain.TryGetTileCoordinates(next.X, next.Y, out int u, out int v, out _, out _) &&
+            FenceBlocks?.Invoke(terrain.GetTile(u, v).Id, origin, animal.Seed) != true && terrain.TryGetWildlifeDestination(terrain.GetTile(u, v).Id, out _) && terrain.TryGetSurfaceZ(next.X, next.Y, out float z)) {
             next.Z = z; animal.Position = next; animal.Yaw = yaw;
             animal.WalkTime += distance / WalkingClipSpeed; animal.DistanceMoved = distance;
-        } else animal.Yaw += Math.Clamp(turn, -dt * animal.BlockedTurnSpeed, dt * animal.BlockedTurnSpeed);
+        } else {
+            float pivot = Math.Clamp(turn, -dt * animal.BlockedTurnSpeed, dt * animal.BlockedTurnSpeed);
+            animal.Yaw += pivot;
+            // The hooves step round the pivot; without this the walk cycle froze mid-stride for the whole turn.
+            animal.WalkTime += MathF.Abs(pivot) * animal.TurnRadius * .25f / WalkingClipSpeed;
+        }
     }
 }

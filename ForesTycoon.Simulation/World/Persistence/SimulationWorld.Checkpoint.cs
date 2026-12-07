@@ -11,6 +11,7 @@ namespace ForesTycoon
         {
             EnsureAvailable();
             if (BoundaryPending) throw new InvalidOperationException("A checkpoint requires a complete logical tick; queue it with AtTickBoundary.");
+            CompleteForestDay();
             return new(2, worldTick, commandJournal.Count - commands.Count,
                 commands.Count, map.Capture(), ecosystem.Capture(), wildlife.Capture(), Logistics.Capture(), vehicles.Capture(),
                 timberCargo.Available, timberCargo.Delivered, effects.Capture(), lastForestryAction, lastForestryArea, Expenses,
@@ -18,10 +19,18 @@ namespace ForesTycoon
                 dynamics.Document, dynamics.Capture(), ruleProjectName, AlgorithmSnapshot(), ruleEngine.Capture(), ruleEngine.CaptureStep(), pendingForestRateRefresh,
                 worldSpeciesDefinitions != null && SpeciesEdits(new WorldScenario { Species = worldSpeciesDefinitions.ToList() }).Count > 0
                     ? RuleProject.FromJson(new RuleProject { World = new WorldScenario { Species = worldSpeciesDefinitions.ToList() } }.ToJson()).World.Species.ToArray() : null,
-                ruleProjectWorld?.CloneContent());
+                ruleProjectWorld?.CloneContent(),
+                Presentation.Revision == PresentationProfile.Default.Revision ? null : Presentation.Capture(),
+                roadMaintenance.Count == 0 ? null : new(roadMaintenance), disasters.Capture(),
+                Calendar == ForestCalendar.Default ? null : Calendar, forestDebtSeconds);
         }
 
-        private void RestoreCheckpoint(WorldCheckpointData s) => WithSpecies(() => { SimulationWork.Complete(RestoreCheckpointWork(s)); return 0; });
+        private void RestoreCheckpoint(WorldCheckpointData s, System.Threading.CancellationToken cancellation)
+        {
+            SimulationWork.RequireSynchronousContext();
+            using var context = ForestSpeciesBook.EnterContext(worldSpecies);
+            foreach (int unit in RestoreCheckpointWork(s)) cancellation.ThrowIfCancellationRequested();
+        }
 
         private IEnumerable<int> RestoreCheckpointWork(WorldCheckpointData s)
         {
@@ -30,25 +39,36 @@ namespace ForesTycoon
                 ruleProjectWorld.Validate();
                 foreach (var species in ruleProjectWorld.Species) _ = ShapeOverride(species);
                 worldSpeciesDefinitions = ruleProjectWorld.Species.ToArray();
-                ForestSpeciesBook.Apply(SpeciesEdits(ruleProjectWorld)); worldSpecies = ForestSpeciesBook.CaptureContext();
+                worldSpecies = ForestSpeciesBook.Apply(SpeciesEdits(ruleProjectWorld));
                 Environment.Springs = ruleProjectWorld.Springs;
             }
             else if (s.Species != null) {
                 var scene = DefaultScenario(); scene.Species = s.Species.ToList(); scene.Validate();
                 foreach (var species in scene.Species) _ = ShapeOverride(species);
                 worldSpeciesDefinitions = scene.Species.ToArray();
-                ForestSpeciesBook.Apply(SpeciesEdits(scene)); worldSpecies = ForestSpeciesBook.CaptureContext();
+                worldSpecies = ForestSpeciesBook.Apply(SpeciesEdits(scene));
             }
+            Presentation = new PresentationProfile(s.Presentation ?? new());
             var programs = Task.Run(() => PrepareCheckpointPrograms(s));
             CheckpointGuard.Require(Enum.IsDefined(s.LastAction) && s.LastArea.TileCount >= 0 && s.LastArea.Applied >= 0 &&
                 s.LastArea.Applied <= s.LastArea.TileCount, "forestry UI state");
             CheckpointGuard.NonNegative(s.LastArea.TimberVolume, "forestry volume");
             foreach (int unit in map.RestoreWork(s.Terrain)) yield return unit;
+            roadMaintenance = new();
+            if (s.RoadMaintenance != null) foreach (var (tile, state) in s.RoadMaintenance) {
+                CheckpointGuard.Require(map.IsRoadTile(tile) && state != null, "managed road");
+                CheckpointGuard.NonNegative(state.Traffic, "road traffic");
+                CheckpointGuard.NonNegative(state.Year, "road traffic timestamp");
+                roadMaintenance.Add(tile, state);
+                yield return 1;
+            }
             foreach (int unit in ecosystem.RestoreWork(s.Ecology)) yield return unit;
             foreach (int unit in Logistics.RestoreWork(s.Logistics)) yield return unit; timberCargo.Restore(s.AvailableTimber, s.DeliveredTimber);
             foreach (int unit in vehicles.RestoreWork(s.Vehicles, map.Tiles.Count)) yield return unit;
             foreach (int unit in Logistics.BindVehiclesWork(vehicles)) yield return unit;
             foreach (int unit in wildlife.RestoreWork(s.Wildlife, map.Tiles.Count)) yield return unit; effects.Restore(s.Effects);
+            Calendar = (s.Calendar ?? ForestCalendar.Default).ClampSpeed().Validate(map.Tiles.Count);
+            disasters.Restore(s.Disasters);
             foreach (var v in vehicles.Vehicles)
             {
                 yield return 1; if (v.LocalCargo) CheckpointGuard.Require(Logistics.Mills.Exists(m => m.TileId == v.SawmillTileId)
@@ -56,11 +76,13 @@ namespace ForesTycoon
             }
             CheckpointGuard.NonNegative(s.Expenses, "expenses");
             CheckpointGuard.Require(double.IsFinite(s.RoadWeatherSeconds) && s.RoadWeatherSeconds >= 0 &&
-                s.RoadWeatherSeconds < 0.5, "road weather remainder");
+                s.RoadWeatherSeconds < Math.Max(.5, DaySeconds) + 1e-9, "road weather remainder");
             roadWeatherSeconds = s.RoadWeatherSeconds;
+            CheckpointGuard.Require(double.IsFinite(s.ForestDebtSeconds) && s.ForestDebtSeconds >= 0, "forest day debt");
+            forestWork?.Dispose(); forestWork = null; forestDebtSeconds = s.ForestDebtSeconds;
             pendingForestRateRefresh = s.PendingForestRateRefresh;
             worldTick = s.Tick; lastForestryAction = s.LastAction; lastForestryArea = s.LastArea; Expenses = s.Expenses;
-            while (!programs.IsCompleted) yield return 64;
+            while (SimulationWork.TaskPending(programs)) yield return SimulationWork.Wait();
             var compiled = programs.GetAwaiter().GetResult();
             dynamics = compiled.Dynamics; ruleEngine = compiled.Engine; behaviorPolicy = compiled.Policy;
             foreach (int unit in ruleEngine.MigrateCustomValuesWork(this)) yield return unit;
@@ -76,13 +98,14 @@ namespace ForesTycoon
             BindBehaviors();
             ApplyTuning(GameTuning.FromOverrides(s.Tuning));
             if (s.Vehicles.Physics != null) { Tuning.RestoreTruck(s.Vehicles.Physics.Restore()); vehicles.Spec = Tuning.Truck; }
-            foreach (int unit in Logistics.PublishInventoryWork()) yield return unit;
+            foreach (int unit in PublishPresentationWork()) yield return unit;
         }
 
         /// <summary>The rule book and behaviors a checkpoint carries, brought to the current project version.</summary>
         internal static RuleProject CheckpointProject(WorldCheckpointData s)
         {
             var project = new RuleProject { Version = s.RuleBook?.ProjectVersion ?? 2,
+                Presentation = (s.Presentation ?? new()).Clone(),
                 Rules = RuleEngine.Clone(s.RuleBook?.Rules ?? RuleEngine.StarterRules()),
                 Behaviors = (s.Behaviors ?? WorldBehaviorPolicy.DefaultDocument()).Clone() };
             RuleProjectMigrations.UpgradeProject(project);
@@ -103,7 +126,7 @@ namespace ForesTycoon
             return (runtime, engine, policy);
         }
 
-        private void ReplayTail(WorldSaveData save)
+        private void ReplayTail(WorldSaveData save, System.Threading.CancellationToken cancellation)
         {
             var s = save.Checkpoint;
             // Older checkpoints omitted scene content. Recover the last applied scene from the journal,
@@ -130,6 +153,7 @@ namespace ForesTycoon
             double dt = 1.0 / save.TickRate;
             for (ulong tick = s.Tick; ; tick++)
             {
+                cancellation.ThrowIfCancellationRequested();
                 while (index < save.Commands.Count && save.Commands[index].Tick == tick)
                     commands.Enqueue(WorldCommandFactory.Create(save.Commands[index++]));
                 CheckpointGuard.Require(index == save.Commands.Count || save.Commands[index].Tick > tick, "command predates checkpoint");

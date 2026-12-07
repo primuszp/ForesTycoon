@@ -10,7 +10,7 @@ namespace ForesTycoon.Rules;
 /// <summary>The single authoring and runtime contract shared by the game, editor and agents.</summary>
 public sealed class RuleProject
 {
-    public const int CurrentVersion = 7;
+    public const int CurrentVersion = 22;
     private static readonly Lazy<string> ShippedDocument = new(() => {
         using var stream = typeof(RuleProject).Assembly.GetManifestResourceStream("ForesTycoon.Rules.DefaultProject")
             ?? throw new InvalidDataException("Hiányzó, az Editorban létrehozott alap-szabályprojekt.");
@@ -33,6 +33,7 @@ public sealed class RuleProject
     public string Name { get; set; } = "ForesTycoon szabályrendszer";
     public Dictionary<string, double> Tuning { get; set; } = new();
     public BehaviorModel Behaviors { get; set; } = new();
+    public PresentationBindings Presentation { get; set; } = new();
     public DynamicsModel Dynamics { get; set; } = new();
     public AlgorithmGraphReference Algorithms { get; set; }
     /// <summary>The world map and its soil types, authored in the world editor; used when a new world is created.</summary>
@@ -78,12 +79,15 @@ public sealed class RuleProject
     }
     public static string DefaultPath => Path.GetFullPath(Environment.GetEnvironmentVariable("FORESTYCOON_RULE_PROJECT")
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ForesTycoon", "rules", "project.json"));
-    public static void WriteAtomic(string path, string json)
+    public static void WriteAtomic(string path, string json) =>
+        WriteAtomic(path, temporary => File.WriteAllText(temporary, json), overwrite: true);
+
+    internal static void WriteAtomic(string path, Action<string> writeTemporary, bool overwrite)
     {
         path = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try { File.WriteAllText(temporary, json); File.Move(temporary, path, true); }
+        try { writeTemporary(temporary); File.Move(temporary, path, overwrite); }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
 }

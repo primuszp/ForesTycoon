@@ -3,14 +3,16 @@ namespace ForesTycoon.Rendering
     public enum RenderLayer
     {
         TerrainBase = 100,
+        // The tile grid lies on the bare ground only: depth-tested right after it, so everything drawn later covers it.
+        Grid = 105,
         TerrainSkirts = 110,
+        CloudBackdrop = 120,
         Fish = 190,
         WaterSurface = 200,
         WaterWalls = 210,
         RiverFallback = 220,
         Foundations = 300,
         DecalBegin = 390,
-        Grid = 415,
         Roads = 410,
         HoverOverlay = 420,
         ForestryPreview = 425,

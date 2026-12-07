@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>ForesTycoon</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ForesTycoon" />
+    <InternalsVisibleTo Include="ForesTycoon.Diagnostics" />
+    <InternalsVisibleTo Include="ForesTycoon.Editor" />
+    <InternalsVisibleTo Include="ForesTycoon.Tests" />
+    <Compile Include="../ForesTycoon/App/*.cs" Exclude="../ForesTycoon/App/Program.cs" Link="App/%(Filename)%(Extension)" />
+    <Compile Include="../ForesTycoon/Audio/**/*.cs" Link="Audio/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../ForesTycoon/Camera/**/*.cs" Link="Camera/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../ForesTycoon/Core/**/*.cs" Link="Core/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../ForesTycoon/Interaction/**/*.cs" Link="Interaction/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../ForesTycoon/Presentation/**/*.cs" Link="Presentation/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../ForesTycoon/Rendering/**/*.cs" Link="Rendering/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../ForesTycoon/Terrain/**/*.cs" Link="Terrain/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../ForesTycoon/UI/**/*.cs" Link="UI/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../ForesTycoon/World/**/*.cs" Link="World/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="ForesTycoon.Rules" />
+    <EmbeddedResource Include="../ForesTycoon/Assets/UI/forest-icons-transport.png" LogicalName="ForesTycoon.ForestIconsTransport.png" />
+    <Using Include="ForesTycoon.Engine" />
+    <Using Include="ForesTycoon.Ecology" />
+    <Using Include="ForesTycoon.TreeModels" />
+    <Using Include="ForesTycoon.Rendering" />
+    <Using Include="ForesTycoon.Models" />
+    <Using Include="ForesTycoon.Effects" />
+    <Using Include="ForesTycoon.Map" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../ForesTycoon.Simulation/ForesTycoon.Simulation.csproj" />
+    <ProjectReference Include="../ForesTycoon.RuleCompiler/ForesTycoon.RuleCompiler.csproj" />
+    <ProjectReference Include="../ForesTycoon.Engine/ForesTycoon.Engine.csproj" />
+    <ProjectReference Include="../ForesTycoon.Rules/ForesTycoon.Rules.csproj" />
+    <ProjectReference Include="../ForesTycoon.Ecology/ForesTycoon.Ecology.csproj" />
+    <ProjectReference Include="../ForesTycoon.TreeModels/ForesTycoon.TreeModels.csproj" />
+    <ProjectReference Include="../ForesTycoon.Rendering/ForesTycoon.Rendering.csproj" />
+    <ProjectReference Include="../ForesTycoon.Models/ForesTycoon.Models.csproj" />
+    <ProjectReference Include="../ForesTycoon.Effects/ForesTycoon.Effects.csproj" />
+    <ProjectReference Include="../ForesTycoon.Map/ForesTycoon.Map.csproj" />
+    <Content Include="../ForesTycoon.TreeModels/Generation/Dendro/LICENSE.txt" Link="Licenses/DendroKit-GPL-2.0.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../ForesTycoon.TreeModels/Generation/Dendro/NOTICE.md" Link="Licenses/DendroKit-NOTICE.md" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../ForesTycoon/Content/Scenes/*.json" Link="Content/Scenes/%(RecursiveDir)%(Filename)%(Extension)" Exclude="../ForesTycoon/Content/Scenes/*.project-status.json;../ForesTycoon/Content/Scenes/*.world.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../ForesTycoon/Assets/Audio/estate/*.wav" Link="Assets/Audio/estate/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../ForesTycoon/Assets/Wildlife/fish.glb" Link="Assets/Wildlife/fish.glb" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../ForesTycoon/Assets/Buildings/sawmill.glb" Link="Assets/Buildings/sawmill.glb" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../ForesTycoon/Assets/Wildlife/elk.glb" Link="Assets/Wildlife/elk.glb" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../ForesTycoon/Assets/Vehicles/log-truck.glb" Link="Assets/Vehicles/log-truck.glb" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Locally installed purchased models (git-ignored); optional, the game falls back without them. -->
+    <Content Include="../ForesTycoon/Assets/Licensed/**" Link="Assets/Licensed/%(RecursiveDir)%(Filename)%(Extension)" Exclude="../ForesTycoon/Assets/Licensed/Audio/**" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../ForesTycoon/Assets/Licensed')" />
+    <Content Include="../ForesTycoon/Assets/Licensed/Audio/*.wav" Link="Assets/Licensed/Audio/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../ForesTycoon/Assets/Licensed/Audio/manifest.json" Link="Assets/Licensed/Audio/manifest.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('../ForesTycoon/Assets/Licensed/Audio/manifest.json')" />
+    <PackageReference Include="OpenTK.Audio.OpenAL" Version="4.9.4" />
+    <PackageReference Include="OpenTK.Graphics" Version="4.9.4" />
+    <PackageReference Include="OpenTK.Mathematics" Version="4.9.4" />
+    <PackageReference Include="OpenTK.Windowing.Desktop" Version="4.9.4" />
+    <PackageReference Include="ImGui.NET" Version="1.91.6.1" />
+  </ItemGroup>
+
+</Project>

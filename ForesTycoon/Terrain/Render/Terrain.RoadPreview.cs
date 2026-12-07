@@ -20,10 +20,52 @@ namespace ForesTycoon
         // Skid-trail preview: the dragged path drawn as faint ruts (red when removing).
         private bool previewSkidTrail;
 
+        // Canal preview: the dragged bed in water blue, clay when the cut would break a road.
+        private static readonly Color CanalPreviewWater = Color.FromArgb(92, 160, 220);
+        private bool previewCanal, canalValid;
+        private (int, int)? canalEndpoints;
+
+        public void SetCanalPreview(int startTileId, int endTileId)
+        {
+            if (canalEndpoints == (startTileId, endTileId)) return; // the slope cascade check is too costly per frame
+            SetRoadPreview(startTileId, endTileId, false);
+            previewSkidTrail = previewCanal = true;
+            canalValid = map.CanDigCanal(startTileId, endTileId);
+            canalEndpoints = (startTileId, endTileId);
+        }
+
         public void SetSkidTrailPreview(int startTileId, int endTileId, bool remove)
         {
             SetRoadPreview(startTileId, endTileId, remove);
             previewSkidTrail = true;
+        }
+
+        private (int Start, int End)? maintenanceEndpoints;
+        private IEnumerator<int> maintenanceSearch;
+        public void SetMaintenancePreview(int start, int end)
+        {
+            if (maintenanceEndpoints != (start, end)) {
+                ClearRoadPreview();
+                maintenanceEndpoints = (start, end);
+                maintenanceSearch = BuildMaintenancePreview(start, end).GetEnumerator();
+                previewRepair = true;
+                previewRemove = previewSkidTrail = false;
+            }
+            for (int i = 0; maintenanceSearch != null && i < 128; i++)
+                if (!maintenanceSearch.MoveNext()) {
+                    maintenanceSearch.Dispose();
+                    maintenanceSearch = null;
+                }
+        }
+
+        private IEnumerable<int> BuildMaintenancePreview(int start, int end)
+        {
+            var route = new WorkResult<(int[] Path, float Cost)>();
+            foreach (int unit in map.MaintenancePathWork(start, end, route)) yield return unit;
+            foreach (int tile in route.Value.Path) {
+                previewTiles.Add(new(tile, map.GetNetworkEdges(tile)));
+                yield return 1;
+            }
         }
 
         public void SetRoadRepairPreview(int startTileId, int endTileId)
@@ -42,11 +84,19 @@ namespace ForesTycoon
         public void SetRoadPreview(Tile a, Tile b, bool remove)
         {
             previewTiles.Clear();
-            previewRemove = remove; previewRepair = false; previewSkidTrail = false;
+            previewRemove = remove; previewRepair = false; previewSkidTrail = false; previewCanal = false; canalEndpoints = null;
             previewTiles.AddRange(map.BuildRoadPlan(a, b));
         }
-        public void ClearRoadPreview() => previewTiles.Clear();
+        public void ClearRoadPreview()
+        {
+            maintenanceSearch?.Dispose();
+            maintenanceSearch = null;
+            maintenanceEndpoints = null;
+            previewTiles.Clear();
+            canalEndpoints = null;
+        }
         public int RoadPreviewCount => previewTiles.Count;
+        public bool CanalPreviewValid => previewCanal && canalValid;
 
         // Az út-lábnyom sarkai megegyeznek a csempe eredeti sarkaival (nincs behúzás, hézagmentes).
         private void RoadFootprintCorners(Tile t, out Vector3 W, out Vector3 S, out Vector3 E, out Vector3 N)

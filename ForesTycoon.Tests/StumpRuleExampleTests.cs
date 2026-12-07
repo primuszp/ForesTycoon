@@ -64,12 +64,12 @@ public class StumpRuleExampleTests
         var scope = RuleEngine.Scope("stump"); var ids = scope.Elements(world);
         var progress = scope.Fields.Single(f => f.Name == "decayProgress");
         double secondsPerYear = world.CaptureCheckpoint().Ecology.ForestYearSeconds;
-        var expected = ids.Select(id => world.RuleBook.PreviewInfluences(world, "forest.stumps", id, .5 / secondsPerYear)[0].After).ToArray();
-        world.Update(.5);
+        var expected = ids.Select(id => world.RuleBook.PreviewInfluences(world, "forest.stumps", id, world.DaySeconds / secondsPerYear)[0].After).ToArray();
+        world.Update(world.DaySeconds);
         Assert.Null(world.RuleBook.LastError);
         for (int i = 0; i < ids.Length; i++) Assert.Equal(expected[i], progress.Read(world, ids[i]), 7);
         foreach (int id in ids) progress.Write(world, id, .99999);
-        world.Update(.5);
+        world.Update(world.DaySeconds);
         Assert.Empty(scope.Elements(world));
     }
 

@@ -6,6 +6,12 @@ namespace ForesTycoon
 {
     partial class Terrain
     {
+        internal void VisitGroundTimber(ForestSystem forest, Action<Tile, ForestTreeStore.Patch> draw)
+        {
+            foreach (var tile in visibleTiles)
+                if (forest.TryGetPresentedPatch(tile.Id, out var patch) && (patch.Logs?.Count > 0 || patch.UnattributedTimber > 0)) draw(tile, patch);
+        }
+
         /// <summary>Closed cut bole; bark and end grain share the exact same tilted rim.</summary>
         internal static void DrawStump(in TreeInstance tree, float decay)
         {

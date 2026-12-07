@@ -256,3 +256,30 @@ felülírható kijelölt-fa feltétel; valódi forráskészlet, cél és kopás,
 a markolóban tartott rakomány; hiányzó út és azonos forrás/cél motorvédelme;
 mindhárom elfogadott parancs pontos szeletelt állapotegyezése; megkezdett
 parancs mentési határa, visszatöltése és eltérő szeletméretű folytatása.
+
+## Esős fuvarozás összehasonlítása grafika nélkül
+
+```sh
+dotnet build ForesTycoon/ForesTycoon.csproj -c Release
+dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --rain-haulage-scenario > rain-haulage.csv
+```
+
+A három futás azonos térképről, 65%-os kezdeti makadámút-állapotról és
+48 m³ út menti fakészlettel indul. A teherautó az eső elején, az eső
+végén vagy az eső előtti útjavítás után kapja meg a fuvarmegbízást.
+A szimuláció 90 másodperc esőt, majd 150 másodperc száraz időt futtat.
+A CSV öt másodpercenként közli a csapadékintenzitást, az átlagos
+útállapotot (0–1), a rakodón maradt és a malomba beszállított mennyiséget
+(m³), valamint az egyenleget (eFt). A rakodó előre feltöltött, így a
+mérés az út, a fuvar és a javítás kölcsönhatására szorítkozik.
+
+## Papírüzemi fuvarok
+
+A saját faanyagot a játékos a rakodóhoz rendelt teherautóval adja át az üzemnek. Az átadás a készletet növeli. A kaolin, vegyszer és munkaerő a telephelyről szerződéses járművel érkezik. A kész papírt ugyanilyen jármű viszi az üzemből a telephelyre értékesítésre. Minden jármű tényleges rakományával indul, az útirány és a terhelés szerinti útvonalszabályokkal. A névleges teherbírást meghaladó szerződés több járműre oszlik.
+
+Megrendeléskor a beszállítás lefoglalja a fogadóhelyet és könyveli a beszerzési árat. A kész papír feladáskor lekötött készlet. Útmegszakításkor a rakomány a járművön marad, járható kerülőút megépítésekor folytatja az útját. A fuvardíj és a késztermék árbevétele az átvételkor kerül a könyvelésbe. A papírüzem készletei, az úton levő járművek és a három pénzügyi tétel a játék és a szerkesztő közös üzemi nézetében követhetők. A recept, a rendelési egység, a raktárkorlát, az engedélyezett útfelület, a vételár, a fuvardíj és az eladási ár a szabályszerkesztőben módosítható.
+
+```sh
+dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --verify-paper-freight artifacts/paper-freight/game
+dotnet ForesTycoon.Editor/bin/Release/net8.0/ForesTycoon.Editor.dll --verify-paper-freight artifacts/paper-freight/editor
+```

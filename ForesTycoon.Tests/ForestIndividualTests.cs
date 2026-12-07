@@ -146,6 +146,34 @@ public class ForestIndividualTests
         Assert.Equal(actual.Height, rim.Z - origin.Z, 5);
     }
 
+    [Fact]
+    public void OakModelAndCoverageUseTheSamePublishedRootsOnSlopingGround()
+    {
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (x, y) => x + y);
+        var forest = Create();
+        forest.Clear();
+        forest.Plant(0, ForestSpecies.Oak);
+        Assert.True(forest.TryGetPresentedPatch(0, out var patch));
+        var snapshot = patch.Copy();
+        var snapshots = new Dictionary<int, ForestTreeStore.Patch> { [0] = snapshot };
+        var tile = map.Tiles[0];
+        var generator = new ForestIndividualGenerator(map);
+        var requests = new List<ForestMeshInput>();
+        generator.AppendMeshRequests(tile, snapshot, forest, snapshots, forest.ForestYear, ForestLod.Near, true, requests);
+        Assert.NotEmpty(requests);
+        Assert.Equal(snapshot.Count, requests.Count);
+        for (int i = 0; i < snapshot.Count; i++) {
+            var tree = snapshot.Trees[i];
+            var phase = TreeLifePhases.Of(tree.Species, tree.Age(forest.ForestYear));
+            var coarse = ForestIndividualGenerator.CoverageOf(tile, tree, forest.ForestYear, phase, out _);
+            var detailed = requests[i].Stem;
+            TerrainMap.SurfacePoint(tile, tree.U, tree.V, out float x, out float y, out float z);
+            Assert.Equal((x, y, z), (detailed.X, detailed.Y, detailed.BaseZ));
+            Assert.Equal((x, y, z), (coarse.RootRadius.X, coarse.RootRadius.Y, coarse.RootRadius.Z));
+            Assert.Equal(unchecked((int)tree.Seed), detailed.Seed);
+        }
+    }
+
     [Theory]
     [InlineData(ForestSpecies.Spruce)]
     [InlineData(ForestSpecies.Birch)]
@@ -167,9 +195,9 @@ public class ForestIndividualTests
         Assert.Equal(before, stump.Felled.Dimensions);
         Assert.Equal(default, stump.Felled.AnnualGrowth);
         var terrain = new TerrainData(TerrainSettings.Default.WithNodeSize(17, 42));
-        var stem = Terrain.IndividualStem(terrain.Tiles[0], stump.Felled, forest.ForestYear + 1);
-        var model = Terrain.TreeModel.For(species);
-        Assert.Equal(before.Diameter * Terrain.TreeMetresToWorld * 0.85f, model.TrunkRadius * stem.TrunkScale, 5);
-        Assert.Equal(before.CrownRadius * Terrain.TreeMetresToWorld, model.CrownRadius * stem.Scale * stem.CrownWidth, 5);
+        var stem = ForestIndividualGenerator.IndividualStem(terrain.Tiles[0], stump.Felled, forest.ForestYear + 1);
+        var model = TreeModel.For(species);
+        Assert.Equal(before.Diameter * TreeScale.MetresToWorld * 0.85f, model.TrunkRadius * stem.TrunkScale, 5);
+        Assert.Equal(before.CrownRadius * TreeScale.MetresToWorld, model.CrownRadius * stem.Scale * stem.CrownWidth, 5);
     }
 }

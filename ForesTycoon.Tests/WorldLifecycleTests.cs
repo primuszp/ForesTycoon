@@ -6,6 +6,10 @@ namespace ForesTycoon.Tests;
 public class WorldLifecycleTests
 {
     [Fact]
+    public void NewWorldYearLastsFifteenRealMinutesAtOneX() =>
+        Assert.Equal(900, EcologyTime.DefaultGameSecondsPerYear / ForestCalendar.OperationalPace, 8);
+
+    [Fact]
     public void OneTimesPaceKeepsWildlifeAndVehicleClocksInRealTimeAndPauseStopsThem()
     {
         using var world = Create();
@@ -55,6 +59,50 @@ public class WorldLifecycleTests
         using var stream = new MemoryStream(); world.Save(stream); return stream.ToArray();
     }
     private static string State(GameWorld world) => JsonSerializer.Serialize(world.CaptureCheckpoint());
+
+    [Fact]
+    public async Task CapturedSaveCanBeWrittenAfterTheLiveWorldAdvancesAndIsDisposed()
+    {
+        WorldSaveData snapshot;
+        byte[] expected;
+        using (var world = Create()) {
+            BuildRoadAndTrail(world);
+            world.QueueWeather(WeatherPreset.Storm, 30, 20);
+            world.ExecutePendingCommands();
+            world.Update(0.25);
+            snapshot = world.CaptureSaveData();
+            expected = Save(world);
+            for (int tick = 0; tick < 20; tick++) world.Update(1.0 / 30);
+            Assert.NotEqual(snapshot.Tick, world.SimulationTick);
+        }
+
+        var actual = await Task.Run(() => {
+            using var stream = new MemoryStream();
+            WorldSaveSerializer.Write(stream, snapshot);
+            return stream.ToArray();
+        });
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public void VehicleRouteFactoriesUseTheAdoptedMapAfterLoad()
+    {
+        using var replacement = Create();
+        BuildRoadAndTrail(replacement);
+        int tile = replacement.Map.RoadTiles.First();
+        using var world = Create();
+        Assert.False(world.Map.IsRoadTile(tile));
+        using var saved = new MemoryStream(Save(replacement));
+        world.Load(saved);
+
+        Assert.True(world.Map.TryGetNetworkSurface(tile, out var center, out _));
+        int[] route = { tile };
+        var synchronous = world.VehicleState.RoadRouteFactory(route);
+        var sliced = new WorkResult<VehicleRoadRoute>();
+        SimulationWork.Complete(world.VehicleState.RoadRouteWorkFactory(route, sliced));
+        Assert.Equal(center, synchronous.Sample(0));
+        Assert.Equal(center, sliced.Value.Sample(0));
+    }
 
     private static void BuildRoadAndTrail(GameWorld world)
     {
@@ -172,6 +220,20 @@ public class WorldLifecycleTests
         using var world = Create(); using var stream = new MemoryStream(Save(world));
         var data = WorldSaveSerializer.Read(stream);
         Assert.Equal(WorldSaveData.CurrentRuntimeRulesVersion, data.RuntimeRulesVersion);
+    }
+
+    [Fact]
+    public void FloatMillRuntimeImportsCompleteSnapshotsButRejectsHistoricalReplay()
+    {
+        using var world = Create(); world.Update(1d / 30);
+        var legacy = JsonNode.Parse(Save(world))!;
+        legacy["runtimeRulesVersion"] = "forestycoon-simulation/2026-10-31.4";
+        using (var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(legacy.ToJsonString()))) world.Load(stream);
+        Assert.Equal(1UL, world.SimulationTick);
+        legacy["tick"] = 2;
+        using var replay = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(legacy.ToJsonString()));
+        Assert.Throws<NotSupportedException>(() => world.Load(replay));
+        Assert.Equal(1UL, world.SimulationTick);
     }
 
     [Theory]

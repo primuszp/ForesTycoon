@@ -24,26 +24,35 @@ namespace ForesTycoon.Map
         public float MinimumWaterDepth { get; }
         public float RiverWaterHeight { get; }
         public float SeaLevel { get; }
+        // Resting water sits below its hydraulic reference, leaving room for the animated crests.
+        internal const float ShoreFreeboard = 0.5f;
+        internal float GroundwaterLevel => SeaLevel - ShoreFreeboard;
         public int Seed { get; }
         public int MaxHeight { get; }
         public ForestPattern ForestPattern { get; }
+        /// <summary>Rolling hills instead of the classic terraced relief; false keeps older maps identical.</summary>
+        public bool RollingRelief { get; }
 
         /// <summary>Másolat új seed-del (terep-regeneráláshoz).</summary>
         public TerrainSettings WithSeed(int seed) => new TerrainSettings(
             NodeColumns, NodeRows, TileWidth, TileHeight, HeightScale,
-            MinimumWaterDepth, RiverWaterHeight, SeaLevel, seed, MaxHeight, ForestPattern);
+            MinimumWaterDepth, RiverWaterHeight, SeaLevel, seed, MaxHeight, ForestPattern, RollingRelief);
 
         public TerrainSettings WithNodeSize(int nodeSize, int seed) => new TerrainSettings(
             nodeSize, nodeSize, TileWidth, TileHeight, HeightScale,
-            MinimumWaterDepth, RiverWaterHeight, SeaLevel, seed, MaxHeight, ForestPattern);
+            MinimumWaterDepth, RiverWaterHeight, SeaLevel, seed, MaxHeight, ForestPattern, RollingRelief);
 
         /// <summary>Copy with another relief height: the highest terrain level, <see cref="HeightScale"/> metres each.</summary>
         public TerrainSettings WithMaxHeight(int maxHeight) => new TerrainSettings(
             NodeColumns, NodeRows, TileWidth, TileHeight, HeightScale,
-            MinimumWaterDepth, RiverWaterHeight, SeaLevel, Seed, maxHeight, ForestPattern);
+            MinimumWaterDepth, RiverWaterHeight, SeaLevel, Seed, maxHeight, ForestPattern, RollingRelief);
 
         public TerrainSettings WithForestPattern(ForestPattern pattern) => new TerrainSettings(
-            NodeColumns,NodeRows,TileWidth,TileHeight,HeightScale,MinimumWaterDepth,RiverWaterHeight,SeaLevel,Seed,MaxHeight,pattern);
+            NodeColumns,NodeRows,TileWidth,TileHeight,HeightScale,MinimumWaterDepth,RiverWaterHeight,SeaLevel,Seed,MaxHeight,pattern,RollingRelief);
+
+        public TerrainSettings WithRollingRelief(bool rolling) => new TerrainSettings(
+            NodeColumns, NodeRows, TileWidth, TileHeight, HeightScale,
+            MinimumWaterDepth, RiverWaterHeight, SeaLevel, Seed, MaxHeight, ForestPattern, rolling);
 
         public int TileColumns => NodeColumns - 1;
         public int TileRows => NodeRows - 1;
@@ -61,7 +70,8 @@ namespace ForesTycoon.Map
             float seaLevel,
             int seed = 42,
             int maxHeight = 6,
-            ForestPattern forestPattern = ForestPattern.Natural)
+            ForestPattern forestPattern = ForestPattern.Natural,
+            bool rollingRelief = false)
         {
             if (nodeColumns < 2) throw new ArgumentOutOfRangeException(nameof(nodeColumns));
             if (nodeRows < 2) throw new ArgumentOutOfRangeException(nameof(nodeRows));
@@ -72,8 +82,6 @@ namespace ForesTycoon.Map
             if (riverWaterHeight <= 0f) throw new ArgumentOutOfRangeException(nameof(riverWaterHeight));
             if (nodeColumns != nodeRows)
                 throw new ArgumentException("Terrain generation currently requires a square node grid.");
-            if (!IsPowerOfTwoPlusOne(nodeColumns))
-                throw new ArgumentException("Terrain generation currently requires a 2^n + 1 node count.");
             if (maxHeight <= 0) throw new ArgumentOutOfRangeException(nameof(maxHeight));
 
             NodeColumns = nodeColumns;
@@ -88,12 +96,8 @@ namespace ForesTycoon.Map
             if (!Enum.IsDefined(forestPattern)) throw new ArgumentOutOfRangeException(nameof(forestPattern));
             MaxHeight = maxHeight;
             ForestPattern = forestPattern;
+            RollingRelief = rollingRelief;
         }
 
-        private static bool IsPowerOfTwoPlusOne(int value)
-        {
-            int size = value - 1;
-            return size > 0 && (size & (size - 1)) == 0;
-        }
     }
 }

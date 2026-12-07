@@ -22,7 +22,7 @@ try {
         & dotnet build ForesTycoon.sln -c Release -warnaserror --verbosity minimal
         if ($LASTEXITCODE -ne 0) { throw 'Performance build failed.' }
     }
-    $assembly = 'ForesTycoon/bin/Release/net8.0/ForesTycoon.dll'
+    $assembly = 'ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll'
     $previousCpu = $env:FORESTYCOON_BENCHMARK_CPU
     try {
         if ($IsWindows) {

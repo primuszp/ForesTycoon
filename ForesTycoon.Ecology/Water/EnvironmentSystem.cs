@@ -18,9 +18,12 @@ namespace ForesTycoon.Ecology
         internal static bool IsValidForestYearSeconds(double seconds) => EcologyTime.IsValidForestYearSeconds(seconds);
         internal const double HoursPerSecond = EcologyTime.HoursPerSecond;
         internal const double StepSeconds = EcologyTime.StepSeconds;
+        /// <summary>Lakes settle their volume once per water hour (60 game seconds), not every water step.</summary>
+        internal const double LakeSettleSeconds = 60;
         internal double HoursPerStep => StepSeconds * weather.HoursPerSecond;
         internal double Cover(int id) => (uint)id < (uint)CellCount ? vegetation[id].Cover : 0;
         private double[] springRates;
+        // Current springs enter via the rule ledger. This value is retained for older checkpoints.
         private double springReceived;
         /// <summary>Water springs add to these tiles' surface (mm per environment hour): sources of streams and rivers.</summary>
         internal IReadOnlyDictionary<int, double> Springs
@@ -35,7 +38,6 @@ namespace ForesTycoon.Ecology
                 springRates = rates;
             }
         }
-        internal double SpringReceived => springReceived;
         private EcologyResponseProgram responseRules;
         internal EcologyResponseProgram ResponseRules {
             get => responseRules;
@@ -48,10 +50,11 @@ namespace ForesTycoon.Ecology
         private ForesTycoon.Rules.EcologyResponseProgram Responses => ResponseRules ?? ForesTycoon.Rules.EcologyResponseProgram.Default;
         private readonly IForestHabitat habitat;
         private readonly IForestCanopy forest;
-        private readonly double[] canopy, surface, soil, deep, drought, wet, wetIntegral, snow;
+        private readonly double[] canopy, surface, soil, deep, drought, wet, wetIntegral, supplyIntegral, snow;
         private readonly SurfaceWaterFlux snowFlux;
         private readonly SoilProperties[] soils;
         private readonly ForestHydrologyInputs[] vegetation;
+        private ulong? vegetationStorageEpoch;
         private ulong vegetationRevision = ulong.MaxValue;
         private double remainder, monthSeconds, radiationIntegral;
         private readonly WeatherSystem weather;
@@ -89,6 +92,11 @@ namespace ForesTycoon.Ecology
         internal double SnowWaterAt(int id) => snow[id];
         internal double SnowCoverAt(int id) => Math.Clamp(snow[id] / 6, 0, 1);
         internal double LiquidRainRate => Preset == WeatherPreset.Snow ? 0 : RainRate;
+        internal double LiquidRainAt(int tile)
+        {
+            double rain = LiquidRainRate;
+            return rain > 0 ? rain * LocalClimate(tile).RainMultiplier : 0;
+        }
         internal double SnowfallRate => Preset == WeatherPreset.Snow ? RainRate : 0;
         internal double StoredWater
         {
@@ -176,7 +184,7 @@ namespace ForesTycoon.Ecology
             int n = habitat.TileCount;
             canopy = new double[n]; surface = new double[n]; soil = new double[n]; deep = new double[n];
             snow = new double[n];
-            drought = new double[n]; wet = new double[n]; wetIntegral = new double[n];
+            drought = new double[n]; wet = new double[n]; wetIntegral = new double[n]; supplyIntegral = new double[n];
             snowFlux = new SurfaceWaterFlux(n);
             soils = new SoilProperties[n]; vegetation = new ForestHydrologyInputs[n];
             if (!deferInitialization) SimulationWork.Complete(InitializeWork());
@@ -185,11 +193,10 @@ namespace ForesTycoon.Ecology
         internal IEnumerable<int> InitializeWork()
         {
             foreach (int unit in Climate.InitializeWork()) yield return unit;
+            foreach (int unit in RefreshSoilProfilesWork()) yield return unit;
             for (int i = 0; i < CellCount; i++)
             {
                 yield return 1;
-                soils[i] = habitat.GetSoilProperties(i);
-                soils[i].Validate();
                 soil[i] = Math.Clamp(45 + 100 * habitat.GetMoisture(i), 0, soils[i].Saturation);
                 deep[i] = 20;
             }
@@ -197,6 +204,15 @@ namespace ForesTycoon.Ecology
             for (int i = 0; i < CellCount; i++) { total += canopy[i] + surface[i] + soil[i] + deep[i] + snow[i]; yield return 1; }
             InitialWater = total;
             foreach (int unit in SummarizeWork()) yield return unit;
+        }
+
+        private IEnumerable<int> RefreshSoilProfilesWork()
+        {
+            for (int i = 0; i < CellCount; i++) {
+                soils[i] = habitat.GetSoilProperties(i);
+                soils[i].Validate();
+                yield return 1;
+            }
         }
 
         internal void ForceWeather(WeatherPreset preset, int peak = -1, int duration = -1)
@@ -221,12 +237,16 @@ namespace ForesTycoon.Ecology
 
         private IEnumerable<int> AdvanceWork(double seconds)
         {
+            long hour = (long)Math.Floor(weather.Time / LakeSettleSeconds);
             while (seconds > 1e-9)
             {
                 var interval = weather.AdvanceInterval(seconds);
                 foreach (int work in WaterStepWork(interval)) yield return work;
                 seconds -= interval.Seconds;
             }
+            long crossed = (long)Math.Floor(weather.Time / LakeSettleSeconds) - hour;
+            if (crossed > 0)
+                foreach (int work in habitat.ExchangeStandingWaterWork(this, crossed * LakeSettleSeconds * weather.HoursPerSecond)) yield return work;
             Revision++;
             RefreshLocalClimate();
             foreach (int work in SummarizeWork()) yield return work;
@@ -235,11 +255,22 @@ namespace ForesTycoon.Ecology
         {
             if (forest == null || vegetationRevision == forest.Revision) yield break;
             var result = new WorkResult<ForestHydrologyInputs>();
-            for (int id = 0; id < CellCount; id++) {
-                yield return 1;
-                foreach (int unit in forest.HydrologyInputsWork(id, result)) yield return unit;
-                vegetation[id] = result.Value;
+            var tiles = forest.HydrologyTiles;
+            if (tiles != null && vegetationStorageEpoch == forest.HydrologyStorageEpoch) {
+                foreach (int id in tiles) {
+                    yield return 1;
+                    foreach (int unit in forest.HydrologyInputsWork(id, result)) yield return unit;
+                    vegetation[id] = result.Value;
+                }
+            } else {
+                // Removing a patch, resetting the forest or loading a checkpoint can leave stale values anywhere.
+                for (int id = 0; id < CellCount; id++) {
+                    yield return 1;
+                    foreach (int unit in forest.HydrologyInputsWork(id, result)) yield return unit;
+                    vegetation[id] = result.Value;
+                }
             }
+            vegetationStorageEpoch = forest.HydrologyStorageEpoch;
             vegetationRevision = forest.Revision;
         }
 
@@ -257,7 +288,9 @@ namespace ForesTycoon.Ecology
                 rainLeftToRules += rain;
                 // Drought and waterlogging follow the root zone smoothly: tree growth and trafficability read them.
                 var profile = soils[id];
-                drought[id] = Responses.Drought(profile.Availability(soil[id]), drought[id], dt);
+                double supply = profile.Availability(soil[id]);
+                supplyIntegral[id] += supply * dt;
+                drought[id] = Responses.Drought(supply, drought[id], dt);
                 wet[id] = Responses.Waterlogging(profile.Waterlogging(soil[id]), wet[id], dt);
                 wetIntegral[id] += wet[id] * dt;
             }
@@ -312,10 +345,12 @@ namespace ForesTycoon.Ecology
             MeanSoil = CellCount > 0 ? root / CellCount : 0;
             MeanSnowCover = CellCount > 0 ? cover / CellCount : 0;
         }
+        internal double PeriodSupply(int id) => monthSeconds > 0 ? Math.Clamp(supplyIntegral[id] / monthSeconds, 0, 1) : soils[id].Availability(soil[id]);
+
         internal double GrowthFactor(int id, ForestSpecies species)
         {
             if ((uint)id >= (uint)CellCount) return 1;
-            double supply = soils[id].Availability(soil[id]);
+            double supply = PeriodSupply(id);
             double waterlogging = monthSeconds > 0 ? wetIntegral[id] / monthSeconds : wet[id];
             return Responses.WaterFactor(supply, waterlogging, ForestSpeciesTraits.For(species).DrySensitivity);
         }
@@ -343,7 +378,8 @@ namespace ForesTycoon.Ecology
         internal IEnumerable<int> FinishForestMonthWork()
         {
             for (int first = 0; first < wetIntegral.Length; first += 1024) {
-                Array.Clear(wetIntegral, first, Math.Min(1024, wetIntegral.Length - first)); yield return 1;
+                int count = Math.Min(1024, wetIntegral.Length - first);
+                Array.Clear(wetIntegral, first, count); Array.Clear(supplyIntegral, first, count); yield return 1;
             }
             monthSeconds = radiationIntegral = 0;
         }

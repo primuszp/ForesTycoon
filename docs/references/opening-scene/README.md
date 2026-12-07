@@ -8,7 +8,7 @@ A közös betöltő bevezetése **előtt** rögzített, jó nyitójelenet. Kiind
 
 A generálás változatlan `TerrainSettings.Default`: seed 42, 64 × 64 csempe, természetes erdő. A játék eredeti talajmodelljét használjuk; az editor kerekített talajértékeire történő átállítás még nem része ennek a lépésnek. High grafika, dioráma, tilt-shift (0,45), AO (0,8), színkorrekció és rács bekapcsolva.
 
-Rögzítés: `dotnet run --project ForesTycoon -- --record-opening-reference <új-könyvtár>`; kép: `dotnet run --project ForesTycoon -- --smoke-test --capture-frame <új-könyvtár>`. A rögzítő parancs nem olvas editorprojektet. A képernyőképezés a normál játékutat járja be, beleértve az esetleges helyi projektkapcsolatot. A referenciát teszthiba miatt ne generáljuk automatikusan újra.
+Rögzítés: `dotnet run --project ForesTycoon.Diagnostics -- --record-opening-reference <új-könyvtár>`; kép: `dotnet run --project ForesTycoon -- --smoke-test --capture-frame <új-könyvtár>`. A rögzítő parancs nem olvas editorprojektet. A képernyőképezés a normál játékutat járja be, beleértve az esetleges helyi projektkapcsolatot. A referenciát teszthiba miatt ne generáljuk automatikusan újra.
 
 Az első átállási lépésben a `WorldLoader.CreateOpening` az eredeti indulási útvonalat őrzi. A `CreateProject` az editor eső-/világpróbája és a parancssori futtatók közös belépése: generálás és talajmodell → festett magasságok/víz → festett erdő → projekt szabályai → opcionális megjelenítés. A meglévő `StartScenario` ugyanazt a jelenet-inicializálást használja. Mentés folytatásakor a mentett terepet nem generáljuk újra a projekt alapján.
 

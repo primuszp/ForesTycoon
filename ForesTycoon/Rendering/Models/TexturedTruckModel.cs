@@ -41,6 +41,7 @@ namespace ForesTycoon
         private readonly Kind[] kinds;
         private readonly int cargoCount;
         private readonly int[] cargoOrder;
+        private readonly float[] cargoCentreX;
 
         public float Radius { get; }
         public float Width { get; }
@@ -95,15 +96,28 @@ namespace ForesTycoon
             WheelRadius = frontHeight > .001f ? frontHeight / frontCount : .23f;
             if (trailer && trailerCount > 0 && trailerAxle / trailerCount < kingpin) { Kingpin = kingpin; TrailerAxle = trailerAxle / trailerCount; }
             float minY = float.MaxValue, maxY = float.MinValue, radius = 0, couplingHeight = 0;
+            var cargoMin = new float[kinds.Length];
+            var cargoMax = new float[kinds.Length];
+            Array.Fill(cargoMin, float.PositiveInfinity);
+            Array.Fill(cargoMax, float.NegativeInfinity);
             foreach (var mesh in model.Meshes)
                 for (int v = 0; v < mesh.Vertices.Length; v += 16)
                 {
                     var p = Vector3.TransformPosition(new Vector3(mesh.Vertices[v], mesh.Vertices[v + 1], mesh.Vertices[v + 2]), rest[mesh.Node]);
                     minY = Math.Min(minY, p.Y); maxY = Math.Max(maxY, p.Y); radius = Math.Max(radius, p.Length);
+                    if (kinds[mesh.Node] == Kind.Cargo) {
+                        cargoMin[mesh.Node] = Math.Min(cargoMin[mesh.Node], p.X);
+                        cargoMax[mesh.Node] = Math.Max(cargoMax[mesh.Node], p.X);
+                    }
                     if (kinds[mesh.Node] == Kind.Body && Math.Abs(p.X - Kingpin) < Wheelbase * .12f && Math.Abs(p.Y) < WheelTrack * .4f)
                         couplingHeight = Math.Max(couplingHeight, p.Z);
                 }
             Width = maxY - minY; Radius = radius;
+            cargoCentreX = new float[cargoCount];
+            for (int i = 0; i < cargoCount; i++) {
+                int node = cargoOrder[i];
+                cargoCentreX[i] = float.IsFinite(cargoMin[node]) ? (cargoMin[node] + cargoMax[node]) * .5f : rest[node].Row3.X;
+            }
             KingpinHeight = couplingHeight > WheelRadius ? couplingHeight : WheelRadius * 2;
             if (!float.IsFinite(Width) || Width <= 0) throw new System.IO.InvalidDataException("Invalid truck width.");
         }
@@ -111,13 +125,16 @@ namespace ForesTycoon
         public void Draw(Matrix4 transform, float cargoFill, float wheelAngle, float curvature = 0, float scale = 1,
             Matrix4? suspension = null, float outlineWidth = 0, float articulation = 0, float trailerPitch = 0, RigModelFrames rigFrames = null)
         {
-            int visible = (int)MathF.Ceiling(Math.Clamp(cargoFill, 0, 1) * cargoCount);
+            float loaded = Math.Clamp(cargoFill, 0, 1) * cargoCount;
+            int visible = (int)MathF.Ceiling(loaded);
             var body = suspension ?? Matrix4.Identity;
             // The semi-trailer, its wheels and its logs turn and pitch about the kingpin (rear down when it sits lower).
             var hinge = Kingpin > TrailerAxle
                 ? Matrix4.CreateTranslation(-Kingpin, 0, 0) * Matrix4.CreateRotationY(-trailerPitch) * Matrix4.CreateRotationZ(articulation)
                     * Matrix4.CreateTranslation(Kingpin, 0, 0)
                 : Matrix4.Identity;
+            Matrix4 cargoSupport = rigFrames == null ? hinge * body : Kingpin <= TrailerAxle ? rigFrames.Tractor :
+                rigFrames.HasTrailer ? rigFrames.Trailer : Matrix4.CreateScale(0);
             for (int i = 0; i < kinds.Length; i++)
             {
                 switch (kinds[i])
@@ -132,8 +149,10 @@ namespace ForesTycoon
                         pose.World[i] = Matrix4.CreateRotationY(-wheelAngle) * rest[i] * hinge;
                         break;
                     case Kind.Trailer:
-                    case Kind.Cargo:
                         pose.World[i] = rest[i] * hinge * body;
+                        break;
+                    case Kind.Cargo:
+                        pose.World[i] = rest[i] * cargoSupport;
                         break;
                     default:
                         pose.World[i] = rest[i] * body;
@@ -143,10 +162,18 @@ namespace ForesTycoon
             if (rigFrames != null) {
                 for (int i = 0; i < kinds.Length; i++) {
                     bool wheel = kinds[i] is Kind.FrontWheel or Kind.RearWheel or Kind.TrailerWheel;
-                    bool trailer = kinds[i] is Kind.Trailer or Kind.Cargo;
+                    if (kinds[i] == Kind.Cargo) continue;
+                    bool trailer = kinds[i] == Kind.Trailer;
                     pose.World[i] = wheel || trailer && !rigFrames.HasTrailer ? Matrix4.CreateScale(0) :
                         rest[i] * (trailer ? rigFrames.Trailer : rigFrames.Tractor);
                 }
+            }
+            if (visible > 0 && loaded < visible) {
+                int last = cargoOrder[visible - 1];
+                float length = loaded - visible + 1;
+                var shorten = Matrix4.CreateScale(length, 1, 1) * Matrix4.CreateTranslation(cargoCentreX[visible - 1] * (1 - length), 0, 0);
+                // Apply in model coordinates before the trailer articulates.
+                pose.World[last] = rest[last] * shorten * cargoSupport;
             }
             // Logs beyond the current load collapse to a point instead of being drawn.
             for (int k = visible; k < cargoCount; k++) pose.World[cargoOrder[k]] = Matrix4.CreateScale(0);

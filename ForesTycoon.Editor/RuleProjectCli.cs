@@ -16,8 +16,9 @@ internal static class RuleProjectCli
     {
         if (args.Length == 0) return false;
         if (args.Length == 2 && args[0] == "--export-opening-scene") {
+            string expected = RuleProjectFile.Revision(args[1]);
             var project = WorldLoader.OpeningProject(); project.Algorithms = null;
-            RuleProject.WriteAtomic(args[1], project.ToJson());
+            RuleProjectFile.Write(args[1], project.ToJson(), expected);
             Console.WriteLine("Nyitójelenet projektje mentve: " + Path.GetFullPath(args[1])); return true;
         }
         if (args[0] == "--compare-project" && args.Length == 6 && args[4] == "--world") {
@@ -34,21 +35,28 @@ internal static class RuleProjectCli
             Console.WriteLine(result.OutputPath); return true;
         }
         if (args[0] == "--publish-project" && args.Length == 5 && args[3] == "--expected") {
-            string destination = Path.GetFullPath(args[2]), expected = args[4]; var guard = new ProjectFileGuard(); guard.Observe(destination);
-            if ((ProjectFileGuard.Revision(destination) ?? "missing") != expected) throw new IOException("A célprojekt verziója eltér az elvárttól; nem írtam felül.");
-            var project = GameWorld.NormalizeRuleProject(ReadRuntimeProject(args[1]));
-            if (project.Algorithms != null) _ = AlgorithmBuild.CompileAsync(project.Algorithms).GetAwaiter().GetResult();
-            guard.RequireUnchanged(destination); ProjectHistory.Archive(destination); RuleProject.WriteAtomic(destination, project.ToJson()); Console.WriteLine(project.ContentRevision()); return true;
+            string destination = Path.GetFullPath(args[2]);
+            using var workflow = new ProjectWorkflow(destination, destination + ".scene.json");
+            var result = workflow.Publish(ReadRuntimeProject(args[1]), new SimulationProjectWorkflowRuntime(),
+                new(SaveScene: false, VerifyAlgorithms: true, ExpectedFileRevision: args[4]));
+            if (workflow.Compilation != null) {
+                _ = workflow.Compilation.GetAwaiter().GetResult();
+                result = workflow.Poll().Single();
+            }
+            if (result.Error != null) throw result.Error;
+            Console.WriteLine(result.RuntimeRevision); return true;
         }
-        if (args[0] == "--project-file-revision" && args.Length == 2) { Console.WriteLine(ProjectFileGuard.Revision(args[1]) ?? "missing"); return true; }
+        if (args[0] == "--project-file-revision" && args.Length == 2) { Console.WriteLine(RuleProjectFile.Revision(args[1]) ?? "missing"); return true; }
         if (args[0] == "--export-algorithm-graphs" && args.Length == 3) {
             var bundle = AlgorithmBundle.ImportWorkspace(args[1]); RuleProject.WriteAtomic(args[2], bundle.ToJson());
             Console.WriteLine($"{bundle.Files.Count} gráf, {bundle.Files.Sum(f => f.Nodes.Count)} csomópont; {bundle.Revision()}"); return true;
         }
         if (args[0] == "--attach-algorithm-graphs" && args.Length == 4) {
-            var project = RuleProject.FromJson(File.ReadAllText(args[1])); var bundle = AlgorithmBundle.FromJson(File.ReadAllText(args[2]));
+            var (source, expected) = RuleProjectFile.Read(args[1]);
+            if (source == null) throw new FileNotFoundException("A projektfájl nem található.", args[1]);
+            var project = RuleProject.FromJson(source); var bundle = AlgorithmBundle.FromJson(File.ReadAllText(args[2]));
             project.Algorithms = AlgorithmBuild.Store(bundle, args[3], args[1]); GameWorld.ValidateRuleProject(project);
-            RuleProject.WriteAtomic(args[1], project.ToJson()); Console.WriteLine(project.Algorithms.Revision); return true;
+            RuleProjectFile.Write(args[1], project.ToJson(), expected); Console.WriteLine(project.Algorithms.Revision); return true;
         }
         if (args[0] == "--compile-project" && args.Length == 2) {
             var project = ReadRuntimeProject(args[1]); GameWorld.ValidateRuleProject(project);
@@ -56,9 +64,10 @@ internal static class RuleProjectCli
             var result = AlgorithmBuild.CompileAsync(project.Algorithms).GetAwaiter().GetResult(); Console.WriteLine(result.AssemblyPath); return true;
         }
         if (args[0] == "--new-project" && args.Length == 2) {
+            string expected = RuleProjectFile.Revision(args[1]);
             var project = GameWorld.DefaultRuleProject(); var workspace = AlgorithmBuild.FindWorkspace();
             if (workspace != null) project.Algorithms = AlgorithmBuild.Store(AlgorithmBundle.ImportWorkspace(workspace), workspace, args[1]);
-            RuleProject.WriteAtomic(args[1], project.ToJson()); Console.WriteLine(Path.GetFullPath(args[1])); return true;
+            RuleProjectFile.Write(args[1], project.ToJson(), expected); Console.WriteLine(Path.GetFullPath(args[1])); return true;
         }
         if (args[0] == "--validate-project" && args.Length == 2) {
             var project = ReadRuntimeProject(args[1]); GameWorld.ValidateRuleProject(project);

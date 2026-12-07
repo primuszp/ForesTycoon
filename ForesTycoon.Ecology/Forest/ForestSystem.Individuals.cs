@@ -55,6 +55,7 @@ namespace ForesTycoon.Ecology
         {
             if (!IndividualTrees.TryGet(tile, out var patch) || (uint)index >= patch.Count) return;
             var tree = SettleIndividual(patch.Trees[index], year);
+            if (observingMonthlyRules) ObserveDeath(tree, year);
             (patch.DeadTrees ??= new()).Add(new(tree with { AnnualGrowth = default, Health = 0 }, year));
             IndividualTrees.RemoveLiving(patch, index);
             MarkResourceArea(tile);
@@ -74,14 +75,15 @@ namespace ForesTycoon.Ecology
 
         private void InitializeIndividuals() => SimulationWork.Complete(InitializeIndividualsWork());
 
-        private IEnumerable<int> InitializeIndividualsWork()
+        private IEnumerable<int> InitializeIndividualsWork(bool mixInitialAges = false)
         {
+            ObservationReset?.Invoke();
             monthlyPreparation.Clear();
             currentYearGrowth = lastYearGrowth = 0;
             IndividualTrees.Clear();
             ClearPlantations(); competition.Clear(); changedResourceTiles.Clear(); changedResourceSources.Clear();
             for (int id = 0; id < stands.Length; id++)
-                { foreach (int unit in IndividualTrees.CreateWork(id, stands[id], ForestYear, habitat.Seed, responses: Responses)) yield return unit; yield return 1; }
+                { foreach (int unit in IndividualTrees.CreateWork(id, stands[id], ForestYear, habitat.Seed, responses: Responses, mixInitialAges: mixInitialAges)) yield return unit; yield return 1; }
             for (int id = 0; id < stands.Length; id++) { stands[id] = IndividualStand(id, ForestYear); yield return 1; }
             foreach (int unit in competition.SnapshotWork(habitat, IndividualTrees, ForestYear)) yield return unit;
             foreach (var entry in IndividualTrees.Patches) foreach (int unit in UpdateIndividualRatesWork(entry.Key, entry.Value, ForestYear)) yield return unit;
@@ -100,33 +102,72 @@ namespace ForesTycoon.Ecology
             return new(patch.Trees[0].Species, age / patch.Count, volume / 100, health / patch.Count);
         }
 
-        internal float AvailableTimber(int id)
+        internal float AvailableTimber(int id, IReadOnlySet<ulong> marked = null)
         {
             if (!IndividualTrees.TryGet(id, out var patch)) return 0;
             float volume = patch.Depot;
-            for (int i = 0; i < patch.Count; i++) volume += ForestTree.Volume(patch.Trees[i].At(ForestYear));
+            for (int i = 0; i < patch.Count; i++)
+                if (marked == null || marked.Contains(patch.Trees[i].Id))
+                    volume += ForestTree.Volume(patch.Trees[i].At(ForestYear));
             return volume;
         }
 
-        private IEnumerable<int> UpdateIndividualRatesWork(int id, ForestTreeStore.Patch patch, double year, bool monthlyBoundary = false, bool currentConditions = false)
+        // A mixed tile can disperse each resident species independently, including its understorey.
+        private static IEnumerable<int> CollectSpeciesSourcesWork(ForestTreeStore.Patch patch, double year, WorkResult<SeedSource[]> result)
+        {
+            var groups = new Dictionary<ForestSpecies, (int Count, int Mature, float Age, float Volume, float Health, float Best)>();
+            for (int i = 0; i < patch.Count; i++) {
+                yield return 1;
+                var tree = patch.Trees[i];
+                groups.TryGetValue(tree.Species, out var group);
+                group.Count++;
+                float age = tree.Age(year);
+                group.Age += age;
+                group.Volume += ForestTree.Volume(tree.At(year));
+                group.Health += tree.Health;
+                if (age >= ForestSpeciesProfile.For(tree.Species).MatureAgeYears) {
+                    group.Mature++;
+                    group.Best = Math.Max(group.Best, tree.Health);
+                }
+                groups[tree.Species] = group;
+            }
+            var sources = new SeedSource[groups.Count];
+            int index = 0;
+            foreach (var (species, group) in groups) {
+                var stand = new ForestStand(species, group.Age / group.Count, group.Volume / 100, group.Health / group.Count);
+                sources[index++] = new(stand, group.Mature, group.Best);
+            }
+            result.Value = sources;
+        }
+
+        private IEnumerable<int> UpdateIndividualRatesWork(int id, ForestTreeStore.Patch patch, double year, SeedSource[] seedSources = null, bool currentConditions = false)
         {
             float radiation = Environment != null ? (float)(currentConditions ? Environment.Radiation : Environment.PeriodRadiation) : 1;
             ForestSpecies siteSpecies = ForestSpecies.None;
-            float water = 0;
+            int matureCount = 0;
+            bool mixed = false;
+            float water = 0, matureAge = 0, bestMatureHealth = 0;
             for (int i = 0; i < patch.Count; i++)
             {
                 yield return 1;
                 ForestTree tree = patch.Trees[i];
                 if (siteSpecies != tree.Species)
                 {
+                    mixed |= i > 0;
                     siteSpecies = tree.Species;
+                    if (seedSources != null) matureAge = ForestSpeciesProfile.For(siteSpecies).MatureAgeYears;
                     water = Environment != null
                         ? (float)(currentConditions ? Environment.CurrentWaterFactor(id, tree.Species) : Environment.GrowthFactor(id, tree.Species))
                         : (float)Responses.WaterFactor(habitat.GetMoisture(id), 0, ForestSpeciesTraits.For(tree.Species).DrySensitivity);
                 }
+                if (seedSources != null && tree.Age(year) >= matureAge)
+                {
+                    matureCount++;
+                    bestMatureHealth = Math.Max(bestMatureHealth, tree.Health);
+                }
                 ForestResources resources = default;
                 ForestBoundaryGeometry geometry = default;
-                bool cached = monthlyBoundary && !currentConditions && Environment != null
+                bool cached = seedSources != null && !currentConditions && Environment != null
                     && monthlyPreparation.TryGet(Revision, year, id, i, tree.Id, water, radiation, out resources, out geometry, Responses);
                 if (cached)
                 {
@@ -145,7 +186,16 @@ namespace ForesTycoon.Ecology
                 patch.Trees[i] = tree;
 
             }
-            if (!monthlyBoundary) foreach (int unit in RefreshGrowthWork(id, patch, year)) yield return unit;
+            if (seedSources != null) {
+                SeedSource[] groups = null;
+                if (mixed) {
+                    var result = new WorkResult<SeedSource[]>();
+                    foreach (int unit in CollectSpeciesSourcesWork(patch, year, result)) yield return unit;
+                    groups = result.Value;
+                }
+                seedSources[id] = new(stands[id], matureCount, bestMatureHealth, groups);
+            }
+            else foreach (int unit in RefreshGrowthWork(id, patch, year)) yield return unit;
             patch.Revision++;
         }
 
@@ -205,12 +255,17 @@ namespace ForesTycoon.Ecology
             if (!monthlyPreparation.PublishSnapshot(Revision, year, ref competition))
                 foreach (int work in competition.SnapshotWork(habitat, IndividualTrees, year)) yield return work;
             // Immutable source stands prevent newborns and later mortality from changing this month's seed supply.
-            var seedSources = new ForestStand[stands.Length];
-            for (int id = 0; id < stands.Length; id++) { seedSources[id] = stands[id]; yield return 1; }
+            var seedSources = new SeedSource[stands.Length];
             long seeded = ProfileMonthlyWork ? Stopwatch.GetTimestamp() : 0;
             foreach (var entry in IndividualTrees.Patches)
-                foreach (int work in UpdateIndividualRatesWork(entry.Key, entry.Value, year, monthlyBoundary: true)) yield return work;
-            if (MonthlyRules != null) foreach (int work in MonthlyRules(YearsPerStep, year)) yield return work;
+                foreach (int work in UpdateIndividualRatesWork(entry.Key, entry.Value, year, seedSources)) yield return work;
+            if (MonthlyRules != null) {
+                observingMonthlyRules = MonthlyTreeObserved != null;
+                try { foreach (int work in MonthlyRules(YearsPerStep, year)) yield return work; }
+                finally { observingMonthlyRules = false; }
+            }
+            if (MonthlyTreeObserved != null)
+                foreach (int work in ObserveTreesWork(year)) yield return work;
             foreach (var entry in IndividualTrees.Patches)
                 foreach (int unit in RefreshGrowthWork(entry.Key, entry.Value, year)) yield return unit;
             long grown = ProfileMonthlyWork ? Stopwatch.GetTimestamp() : 0;
@@ -224,6 +279,7 @@ namespace ForesTycoon.Ecology
                 currentYearGrowth = 0;
             }
             Revision++;
+            ObservationMonthClosed?.Invoke(month);
             if (ProfileMonthlyWork)
                 LastMonthProfile = new(Stopwatch.GetElapsedTime(started, closed).TotalMilliseconds,
                     Stopwatch.GetElapsedTime(closed, seeded).TotalMilliseconds,
@@ -241,7 +297,7 @@ namespace ForesTycoon.Ecology
         private void FellIndividual(ForestTreeStore.Patch patch, int index)
         {
             ForestTree tree = SettleIndividual(patch.Trees[index], ForestYear) with { AnnualGrowth = default };
-            patch.Depot += ForestTree.Volume(tree.Dimensions);
+            patch.AddLog(tree);
             (patch.Stumps ??= new List<ForestTreeStump>()).Add(new(tree, ForestYear));
             IndividualTrees.RemoveLiving(patch, index);
         }
@@ -252,26 +308,76 @@ namespace ForesTycoon.Ecology
             SimulationWork.Complete(ExtractTimberWork(id, requested, result));
             return result.Value;
         }
-        internal IEnumerable<int> ExtractTimberWork(int id, float requested, WorkResult<float> result)
+        // Keep only cells touched by a cut or pickup. Terrain draws the completed harvest until the
+        // world publishes its machine loads, stacks and mill stock in the same non-yielding step.
+        private Dictionary<int, ForestTreeStore.Patch> harvestBefore;
+        private bool stagingHarvest;
+        private ulong beforeRevision, beforeEditRevision;
+        internal ulong PresentedForestRevision => stagingHarvest ? beforeRevision : Revision;
+        internal ulong PresentedEditRevision => stagingHarvest ? beforeEditRevision : EditRevision;
+        internal void BeginHarvestPresentation()
         {
-            if (requested == 0 || !IndividualTrees.TryGet(id, out var patch)) yield break;
-            // Fell whole trees into a depot; a partial truck load never shrinks surviving trees.
+            beforeRevision = Revision; beforeEditRevision = EditRevision; stagingHarvest = true;
+        }
+        internal void EndHarvestPresentation() { harvestBefore?.Clear(); stagingHarvest = false; }
+        internal bool TryGetPresentedPatch(int tile, out ForestTreeStore.Patch patch)
+        {
+            if (harvestBefore != null && harvestBefore.TryGetValue(tile, out patch)) return true;
+            return IndividualTrees.TryGet(tile, out patch);
+        }
+        private void PreserveHarvestPatch(int tile, ForestTreeStore.Patch patch)
+        {
+            if (!stagingHarvest) return;
+            harvestBefore ??= new();
+            if (!harvestBefore.ContainsKey(tile)) harvestBefore.Add(tile, patch.Copy());
+        }
+
+        internal bool CanFell(ForestTree tree)
+        {
+            var size = tree.At(ForestYear);
+            return Gameplay.Evaluate("forest.fellAllow", tree.Age(ForestYear), size.Height, size.Diameter, (int)tree.Species) >= .5;
+        }
+
+        /// <summary>True while the world's forest day is suspended mid-walk over the tree lists: no stem may move.</summary>
+        internal Func<bool> StructureHeld { get; set; }
+
+        internal IEnumerable<int> ExtractTimberWork(int id, float requested, WorkResult<float> result, IReadOnlySet<ulong> marked = null, ulong? target = null)
+        {
+            // The machine extracts nothing this tick and tries again on the next one.
+            if (StructureHeld?.Invoke() == true) yield break;
+            if (requested <= 0 || !IndividualTrees.TryGet(id, out var patch)) yield break;
+            // Bulk harvest callers drain logs in felling order. A processor works one named stem per stroke.
             bool felled = false;
-            while (patch.Depot < requested && patch.Count > 0)
-            {
+            float loaded = 0;
+            while (loaded < requested) {
+                int logIndex = patch.Logs?.FindIndex(log => !target.HasValue || log.Tree.Id == target) ?? -1;
+                if (logIndex >= 0) {
+                    PreserveHarvestPatch(id, patch);
+                    loaded += patch.TakeLog(logIndex, requested - loaded);
+                    if (target.HasValue) break;
+                    continue;
+                }
+                if (patch.UnattributedTimber > 0 && (!target.HasValue || target == 0)) {
+                    PreserveHarvestPatch(id, patch);
+                    float taken = Math.Min(requested - loaded, patch.UnattributedTimber);
+                    patch.UnattributedTimber -= taken;
+                    loaded += taken;
+                    if (target.HasValue) break;
+                    continue;
+                }
                 int candidate = -1;
                 for (int i = 0; i < patch.Count; i++) {
                     yield return 1;
-                    var tree = patch.Trees[i]; var size = tree.At(ForestYear);
-                    if (Gameplay.Evaluate("forest.fellAllow", tree.Age(ForestYear), size.Height, size.Diameter, (int)tree.Species) >= .5) { candidate = i; break; }
+                    var tree = patch.Trees[i];
+                    if (target.HasValue && tree.Id != target || marked != null && !marked.Contains(tree.Id)) continue;
+                    if (CanFell(tree)) { candidate = i; break; }
                 }
                 if (candidate < 0) break;
+                PreserveHarvestPatch(id, patch);
                 FellIndividual(patch, candidate);
-                yield return 1;
                 felled = true;
+                yield return 1;
             }
-            float loaded = Math.Min(requested, patch.Depot);
-            patch.Depot = Math.Max(0, patch.Depot - loaded);
             if (felled)
             {
                 stands[id] = IndividualStand(id, ForestYear);
@@ -295,7 +401,8 @@ namespace ForesTycoon.Ecology
             float volume = AvailableTimber(id);
             while (patch.Count > 0) FellIndividual(patch, 0);
             // Immediate harvest transfers the depot directly to its caller.
-            patch.Depot = 0;
+            patch.Logs?.Clear();
+            patch.UnattributedTimber = 0;
             harvest = new(stand.Species, stand.AgeYears, volume);
             stands[id] = default;
             MarkResourceArea(id); RefreshChangedResourceRates(ForestYear, currentConditions: true);

@@ -22,10 +22,55 @@ namespace ForesTycoon
         DirtBuild, DirtWeather, DirtRainWeather, AsphaltBufferMetres, MacadamBufferMetres, DirtBufferMetres, TrailBufferMetres,
         TruckWheelbase, TruckTrack, TruckWheelRadius, TruckMaxSteer, TruckSteerRate, TruckRearAxles, TruckAxleSpacing, TruckTrailerLayout, TruckHitchOffset, TruckDrawbarLength, TruckTrailerLength, TruckTrailerAxles, TruckTrailerAxleSpacing, TruckTrailerMaxAngle, ForwarderFrontLength, ForwarderRearLength, ForwarderTrack, ForwarderWheelRadius, ForwarderMaxSteer, ForwarderSteerRate, ForwarderFrontAxles, ForwarderRearAxles, ForwarderAxleSpacing, ProcessorFrontLength, ProcessorRearLength, ProcessorTrack, ProcessorWheelRadius, ProcessorMaxSteer, ProcessorSteerRate, ProcessorFrontAxles, ProcessorRearAxles, ProcessorAxleSpacing,
         ProcessorSteeringModel, ProcessorWheelbase,
+        TruckModelWheelbase, TruckModelTrack, TruckModelWheelRadius, TruckModelHitch, TruckModelTrailerLength,
+        ForwarderModelFrontLength, ForwarderModelRearLength, ForwarderModelTrack, ForwarderModelWheelRadius,
+        ProcessorModelFrontLength, ProcessorModelRearLength, ProcessorModelTrack, ProcessorModelWheelRadius,
+        AudioFadeSeconds, AudioWindReference, AudioRainReference, AudioWindGain, AudioRainGain,
+        AudioSeasonGain, AudioThunderGain, AudioDeerGain, SeasonalForestry, PlantingCostPerHa, TendingCostPerHa,
+        WindGustFactor,
+        WindthrowCriticalGust,
+        WindthrowSpread,
+        WindthrowHazardPerHour,
+        WindthrowWetSoilPenalty,
+        WindAnchorageSpruce,
+        WindAnchoragePine,
+        WindAnchorageBroadleaf,
+        FireIgnitionPerYear,
+        FireSpreadMetresPerMinute,
+        FireWindCoefficient,
+        FireSlopeCoefficient,
+        FireExtinctionMoisture,
+        FireGrowthPerHour,
+        FireBurnHours,
+        FireRainQuench,
+        FireMortality,
+        ScorchFadeYears,
+        FireTruckPrice,
+        FireTruckSpeed,
+        FireTruckWater,
+        FireTruckSuppression,
+        FireTruckWaterPerHour,
+        FireTruckReach,
+        MothGrowthRate,
+        MothEnemyResponse,
+        MothEnemyPersistence,
+        MothDispersal,
+        MothWeatherVariance,
+        DefoliationThreshold,
+        DefoliationHealthLoss,
+        DefoliationStress,
+        BeetleGrowthRate,
+        BeetleEnemyResponse,
+        BeetleBreedingBoost,
+        BeetleKillRate,
+        SnowbreakCriticalLoad,
+        SnowbreakSpread,
+        SnowbreakHazardPerHour,
+        SnowbreakTestLoad,
     }
 
     /// <summary>One tunable: which rule it belongs to, how it is shown and the range the game accepts.</summary>
-    internal sealed record TuningSpec(Tune Key, string Rule, string Name, string Unit, double Default, double Min, double Max)
+    internal sealed record TuningSpec(Tune Key, string Rule, string Name, string Unit, double Default, double Min, double Max, bool Presentation = false)
     {
         internal string Id => Key.ToString();
     }
@@ -140,6 +185,73 @@ namespace ForesTycoon
             new(Tune.ProcessorAxleSpacing, "machine.geometry.processor", "Bogi tengelyosztás", "m", 1.4, 0.5, 2.5),
             new(Tune.ProcessorSteeringModel, "machine.geometry.processor", "Processzor kormányzási rendszere", "típus", 0, 0, 1),
             new(Tune.ProcessorWheelbase, "machine.geometry.processor", "Tengelytáv kerékkormányzásnál", "m", 3.2326, 1, 12),
+            // What the mesh depicts in physical metres. Presentation only: a binding never changes a planned path.
+            new(Tune.TruckModelWheelbase, "vehicle.modelBinding", "Teherautó-modell: ábrázolt tengelytáv", "m", 4, 1, 12),
+            new(Tune.TruckModelTrack, "vehicle.modelBinding", "Teherautó-modell: ábrázolt nyomtáv", "m", 2, 1, 3),
+            new(Tune.TruckModelWheelRadius, "vehicle.modelBinding", "Teherautó-modell: ábrázolt keréksugár", "m", 0.5, 0.2, 1.2),
+            new(Tune.TruckModelHitch, "vehicle.modelBinding", "Teherautó-modell: ábrázolt vonóhorog", "m", -1.5, -5, 2),
+            new(Tune.TruckModelTrailerLength, "vehicle.modelBinding", "Teherautó-modell: ábrázolt pótkocsihossz", "m", 6, 1, 16),
+            new(Tune.ForwarderModelFrontLength, "vehicle.modelBinding", "Forwarder-modell: első tengelycsoport–csukló", "m", 2.2, 0.5, 10),
+            new(Tune.ForwarderModelRearLength, "vehicle.modelBinding", "Forwarder-modell: csukló–hátsó tengelycsoport", "m", 4.8, 0.5, 12),
+            new(Tune.ForwarderModelTrack, "vehicle.modelBinding", "Forwarder-modell: ábrázolt nyomtáv", "m", 2.5, 1, 3.5),
+            new(Tune.ForwarderModelWheelRadius, "vehicle.modelBinding", "Forwarder-modell: ábrázolt keréksugár", "m", 0.7, 0.2, 1.2),
+            new(Tune.ProcessorModelFrontLength, "vehicle.modelBinding", "Processzormodell: első tengelycsoport–csukló", "m", 2.8, 0.5, 10),
+            new(Tune.ProcessorModelRearLength, "vehicle.modelBinding", "Processzormodell: csukló–hátsó tengelycsoport", "m", 3.2, 0.5, 12),
+            new(Tune.ProcessorModelTrack, "vehicle.modelBinding", "Processzormodell: ábrázolt nyomtáv", "m", 2.5, 1, 3.5),
+            new(Tune.ProcessorModelWheelRadius, "vehicle.modelBinding", "Processzormodell: ábrázolt keréksugár", "m", 0.7, 0.2, 1.2),
+            new(Tune.AudioFadeSeconds, "audio.ambience", "Hangátmenet időállandója", "valós s", 1.5, 0.01, 30, true),
+            new(Tune.AudioWindReference, "audio.ambience", "Szél teljes hangerőnél", "m/s", 15, 0.1, 100, true),
+            new(Tune.AudioRainReference, "audio.ambience", "Eső teljes hangerőnél", "mm/h", 12, 0.1, 200, true),
+            new(Tune.AudioWindGain, "audio.ambience", "Szélhang szintje", "arány", 0.45, 0, 1, true),
+            new(Tune.AudioRainGain, "audio.ambience", "Esőhang szintje", "arány", 0.55, 0, 1, true),
+            new(Tune.AudioSeasonGain, "audio.ambience", "Évszak hangjának szintje", "arány", 0.3, 0, 1, true),
+            new(Tune.AudioThunderGain, "audio.ambience", "Mennydörgés szintje", "arány", 0.65, 0, 1, true),
+            new(Tune.AudioDeerGain, "audio.ambience", "Szarvashang szintje", "arány", 0.35, 0, 1, true),
+            new(Tune.SeasonalForestry, "forest.plant", "Idényhez kötött telepítés és fakitermelés", "0/1", 0, 0, 1),
+            new(Tune.PlantingCostPerHa, "forest.plant", "Telepítés munkadíjjal és csemetével", "eFt/ha", 1000, 0, 100000),
+            new(Tune.TendingCostPerHa, "forest.tend", "Ápolás munkadíja", "eFt/ha", 150, 0, 100000),
+            // Natural disturbances: docs/termeszeti-katasztrofak.hu.md gives the sources of every default.
+            new(Tune.WindGustFactor, "disaster.windthrow", "Széllökés-tényező (lökés / átlagszél)", "×", 2, 1, 3),
+            new(Tune.WindthrowCriticalGust, "disaster.windthrow", "Kritikus széllökés H/D=80-as, közepes gyökerezésű fára", "m/s", 30, 5, 80),
+            new(Tune.WindthrowSpread, "disaster.windthrow", "A kidőlési görbe szórása", "m/s", 3, 0.5, 20),
+            new(Tune.WindthrowHazardPerHour, "disaster.windthrow", "Kidőlési hazárd a kritikus szélnél", "1/óra", 0.2, 0, 10),
+            new(Tune.WindthrowWetSoilPenalty, "disaster.windthrow", "Ázott talaj gyengíti a lehorgonyzást", "arány", 0.25, 0, 0.9),
+            new(Tune.WindAnchorageSpruce, "disaster.windthrow", "Gyökérzet: lucfenyő (sekély)", "×", 0.8, 0.2, 2),
+            new(Tune.WindAnchoragePine, "disaster.windthrow", "Gyökérzet: fenyők (karógyökér)", "×", 1.05, 0.2, 2),
+            new(Tune.WindAnchorageBroadleaf, "disaster.windthrow", "Gyökérzet: lomblevelűek", "×", 1.15, 0.2, 2),
+            new(Tune.FireIgnitionPerYear, "disaster.fire", "Gyulladás évente, teljesen száraz erdőben", "db/év", 0.8, 0, 100),
+            new(Tune.FireSpreadMetresPerMinute, "disaster.fire", "Terjedési sebesség szélcsendben, sík terepen", "m/perc", 1.5, 0, 200),
+            new(Tune.FireWindCoefficient, "disaster.fire", "Széltényező (exponenciális)", "1/(m/s)", 0.12, 0, 1),
+            new(Tune.FireSlopeCoefficient, "disaster.fire", "Lejtőtényező (tan² szorzója)", "×", 5.3, 0, 50),
+            new(Tune.FireExtinctionMoisture, "disaster.fire", "Kioltási nedvesség", "arány", 0.35, 0.05, 1),
+            new(Tune.FireGrowthPerHour, "disaster.fire", "A tűz felerősödése", "1/óra", 0.6, 0, 20),
+            new(Tune.FireBurnHours, "disaster.fire", "Egy csempe leégése teljes intenzitáson", "óra", 1, 0.1, 200),
+            new(Tune.FireRainQuench, "disaster.fire", "Az eső oltóhatása", "1/mm", 0.12, 0, 10),
+            new(Tune.FireMortality, "disaster.fire", "A leégett csempén elpusztuló fák aránya", "arány", 0.9, 0, 1),
+            new(Tune.ScorchFadeYears, "disaster.fire", "Az égett talaj begyógyulása", "év", 4, 0.1, 50),
+            new(Tune.FireTruckPrice, "vehicle.fireTruck", "Tűzoltóautó ára", "eFt", 45000, 0, 10000000),
+            new(Tune.FireTruckSpeed, "vehicle.fireTruck", "Haladási sebesség", "csempe/jármű-s", 1.2, 0.05, 10),
+            new(Tune.FireTruckWater, "vehicle.fireTruck", "Víztartály", "m³", 8, 0.5, 100),
+            new(Tune.FireTruckSuppression, "vehicle.fireTruck", "Oltási teljesítmény", "intenzitás/óra", 4, 0, 100),
+            new(Tune.FireTruckWaterPerHour, "vehicle.fireTruck", "Vízfelhasználás oltás közben", "m³/óra", 6, 0.1, 100),
+            new(Tune.FireTruckReach, "vehicle.fireTruck", "Sugár hatótávja", "csempe", 3, 0, 10),
+            new(Tune.MothGrowthRate, "disaster.insects", "Gyapjaslepke szaporodási ráta (r)", "1/év", 2, 0, 10),
+            new(Tune.MothEnemyResponse, "disaster.insects", "Természetes ellenségek válasza (c)", "×", 5, 0, 50),
+            new(Tune.MothEnemyPersistence, "disaster.insects", "Ellenségek megmaradása évről évre (s)", "arány", 0.7, 0, 0.99),
+            new(Tune.MothDispersal, "disaster.insects", "Szétterjedés a szomszéd csempékre", "arány", 0.08, 0, 0.5),
+            new(Tune.MothWeatherVariance, "disaster.insects", "Évjárathatás szórása", "log", 0.3, 0, 3),
+            new(Tune.DefoliationThreshold, "disaster.insects", "Tarrágás sűrűsége", "relatív", 0.4, 0.01, 10),
+            new(Tune.DefoliationHealthLoss, "disaster.insects", "Egészségvesztés teljes tarrágásnál", "arány", 0.35, 0, 1),
+            new(Tune.DefoliationStress, "disaster.insects", "Stresszév teljes tarrágásnál", "év", 1, 0, 10),
+            new(Tune.BeetleGrowthRate, "disaster.insects", "Betűzőszú szaporodási ráta", "1/év", 1.4, 0, 10),
+            new(Tune.BeetleEnemyResponse, "disaster.insects", "Betűzőszú: ellenségek válasza", "×", 3, 0, 50),
+            new(Tune.BeetleBreedingBoost, "disaster.insects", "Széldöntött lucfa szaporítóanyag-hatása", "1/év", 3, 0, 20),
+            new(Tune.BeetleKillRate, "disaster.insects", "Betűzőszú: elpusztult lucok aránya tetőzéskor", "arány", 0.35, 0, 1),
+            // Snow break after Peltola et al. (1999): crown snow load against stem slenderness, like windthrow.
+            new(Tune.SnowbreakCriticalLoad, "disaster.snowbreak", "Kritikus hóteher H/D=80-as fenyőkoronán", "kg/m²", 40, 5, 200),
+            new(Tune.SnowbreakSpread, "disaster.snowbreak", "A hótörési görbe szórása", "kg/m²", 10, 1, 50),
+            new(Tune.SnowbreakHazardPerHour, "disaster.snowbreak", "Hótörési hazárd a kritikus tehernél", "1/óra", 0.2, 0, 10),
+            new(Tune.SnowbreakTestLoad, "disaster.snowbreak", "Teszt-hóteher (teszt-gomb)", "kg/m²", 35, 0, 300),
         };
 
         private static readonly Dictionary<string, TuningSpec> byId = Specs.ToDictionary(s => s.Id, StringComparer.Ordinal);
@@ -169,7 +281,7 @@ namespace ForesTycoon
         internal GameTuning WithBehaviors(IBehaviorPolicy policy, VehicleRuleProgram vehicleRules = null) => new(values, policy, vehicleRules);
 
         internal double BaseValue(Tune key) => values[(int)key];
-        internal double this[Tune key] => behaviors?.Evaluate(new(behaviorKeys[(int)key], "world", 0, values[(int)key])) ?? values[(int)key];
+        internal double this[Tune key] => Specs[(int)key].Presentation ? values[(int)key] : behaviors?.Evaluate(new(behaviorKeys[(int)key], "world", 0, values[(int)key])) ?? values[(int)key];
         internal float F(Tune key) => (float)this[key];
         internal static TuningSpec Spec(string id) => byId.TryGetValue(id, out var spec) ? spec : null;
         internal static TuningSpec Spec(Tune key) => Specs[(int)key];
@@ -177,12 +289,13 @@ namespace ForesTycoon
         /// <summary>The truck physics built from the tunables, shared by every vehicle of the world.</summary>
         internal TruckSpec Truck { get; private set; }
         internal TruckSpec SampleTruck() => Truck = BuildTruck();
-        internal void RestoreTruck(TruckSpec state) => Truck = state with { Rules = vehicleRules, Geometry = state.Geometry ?? VehicleGeometryProfiles.Truck(this) };
+        internal void RestoreTruck(TruckSpec state) => Truck = state with { Rules = vehicleRules, Geometry = state.Geometry ?? VehicleGeometryProfiles.Truck(this), ModelBinding = VehicleGeometryProfiles.TruckBinding(this) };
         private TruckSpec BuildTruck() => new(F(Tune.EmptyMass), F(Tune.Power), F(Tune.MaxTractiveForce), F(Tune.DragArea), F(Tune.Drivetrain),
             F(Tune.TimberDensity), F(Tune.FuelPerKilowattHour), F(Tune.IdleFuelPerHour), F(Tune.Braking))
         {
             RollingAsphalt = F(Tune.RollingAsphalt), RollingGravel = F(Tune.RollingGravel), RollingDirt = F(Tune.RollingDirt),
-            RoughnessRolling = F(Tune.RoughnessRolling), Rules = vehicleRules, Geometry = VehicleGeometryProfiles.Truck(this)
+            RoughnessRolling = F(Tune.RoughnessRolling), Rules = vehicleRules, Geometry = VehicleGeometryProfiles.Truck(this),
+            ModelBinding = VehicleGeometryProfiles.TruckBinding(this)
         };
 
         internal bool IsDefault => Specs.All(s => values[(int)s.Key] == s.Default);
@@ -203,7 +316,7 @@ namespace ForesTycoon
                 var spec = Spec(id) ?? throw new ArgumentException($"Ismeretlen hangolási paraméter: {id}.");
                 if (!double.IsFinite(value) || value < spec.Min || value > spec.Max)
                     throw new ArgumentException($"{spec.Name} ({id}) a {spec.Min:G6}–{spec.Max:G6} tartományon kívül esik: {value:G6}.");
-                if ((spec.Unit == "db" || spec.Key is Tune.TruckTrailerLayout or Tune.ProcessorSteeringModel) && value != Math.Round(value))
+                if ((spec.Unit is "db" or "0/1" || spec.Key is Tune.TruckTrailerLayout or Tune.ProcessorSteeringModel) && value != Math.Round(value))
                     throw new ArgumentException($"{spec.Name} ({id}) csak egész szám lehet.");
                 next[(int)spec.Key] = value;
             }

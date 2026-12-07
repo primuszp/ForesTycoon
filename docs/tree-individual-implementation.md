@@ -8,7 +8,7 @@ Minden világban minden megjelenített fa saját `ForestTree` állapotot kap: st
 
 A havi ökológiai lépés lezárja az előző növekedési intervallumot, közös állománypillanatképből számolja a versengést, majd új rátákat ad. A faj, termőhely, fény, vízstressz, egészség és szezon befolyásolja ezeket. Az eltelt hónaprészben a `ForestTree.At` folytonosan értékeli a méretet. Érettség után a vastagodás nem áll le. A magasság a faji burkolóhoz közelít. A paraméterek első játékbeli közelítések; nem hitelesített erdészeti növekedési táblák.
 
-A zárult erdőév bruttó törzstérfogat-növedékét elszámoljuk. Az Erdészet ablak mutatja a faegyedek számát, a havi összesítésű élő törzskészletet és az előző évi növedéket. A csempelekérdezés és a kitermelési készlet az aktuális, hónapon belüli méretet használja. A hagyományos `ForestStand` minden világban összesített nézet; egy csempén az első változat még egyetlen fafajt támogat.
+A zárult erdőév bruttó törzstérfogat-növedékét elszámoljuk. Az Erdészet ablak mutatja a faegyedek számát, a havi összesítésű élő törzskészletet és az előző évi növedéket. A csempelekérdezés és a kitermelési készlet az aktuális, hónapon belüli méretet használja. A hagyományos `ForestStand` fajmezője az első élő egyed faját mutatja. Egy foglalt csempén más fafaj is megtelepedhet, ha a vizsgált ponton elegendő a számára elérhető fény és hely, és a legközelebbi törzs legalább fél méterre van. A cserjék a korábbi megtelepedési szabályt követik. Vegyes csempén a modell fajonként veszi számba a magtermő egyedeket. [A három pálya 420 éves összehasonlítása](references/forest-420y/README.md)
 
 A kirajzolás a tényleges egyedeket olvassa. Külön törzsvastagság, törzsmagasság és koronaméret készül; a lombos fajok eltérő koronahossz/magasság arányokat kapnak. A fizikai méret és a dioráma-skála elkülönül. A fizikai átmérő jelenleg törzsátmérő-közelítés; a teljes DBH/gyökérnyak-törzsprofil későbbi kalibráció.
 
@@ -28,9 +28,9 @@ A ködforrások, villámcsapási koronapontok és az állatok szabad helyei is a
 
 ```powershell
 dotnet test ForesTycoon.sln --no-restore
-dotnet run --project ForesTycoon/ForesTycoon.csproj --no-build -- --tree-growth-smoke-test
-dotnet run --project ForesTycoon/ForesTycoon.csproj --no-build -- --forest-smoke-test
-dotnet run --project ForesTycoon/ForesTycoon.csproj --no-build -- --logistics-smoke-test
+dotnet run --project ForesTycoon.Diagnostics --no-build -- --tree-growth-smoke-test
+dotnet run --project ForesTycoon.Diagnostics --no-build -- --forest-smoke-test
+dotnet run --project ForesTycoon.Diagnostics --no-build -- --logistics-smoke-test
 ```
 
 A headless tesztek a folytonos méretet és havi határt, érett fák vastagodását, éves növedéket, stabil azonosítókat/helyeket, részrakodási anyagmérleget, eltérő képkockahosszokat, újratelepítést, tönkméretet és az egyedek determinisztikus újragenerálását vizsgálják.

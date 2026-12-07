@@ -87,24 +87,17 @@ namespace ForesTycoon.Map
                 return ValidateLockedRoadPlacement(mergedEdges, w, s, e, n, lw, ls, le, ln);
 
             TileShapeInfo shape = TileShapeInfo.FromCorners(w, s, e, n);
-            if (shape.Kind == TileShapeKind.Steep
-                || shape.Kind == TileShapeKind.Saddle
-                || shape.Kind == TileShapeKind.OneHigh
-                || shape.Kind == TileShapeKind.ThreeHigh)
+            if (shape.Kind == TileShapeKind.Steep || shape.Kind == TileShapeKind.Saddle)
                 return RoadPlacement.Invalid;
 
-            // Ramp only valid when it aligns with the road direction.
-            if (shape.Kind == TileShapeKind.Ramp && !IsRampAligned(shape, mergedEdges))
-                return RoadPlacement.Invalid;
-
+            // The road follows the natural ground only when it is flat or a ramp along the road.
             bool naturalAllowed = shape.Kind == TileShapeKind.Flat
-                || (shape.Kind == TileShapeKind.Ramp && IsSimpleRoadShape(mergedEdges));
+                || (shape.Kind == TileShapeKind.Ramp && IsSimpleRoadShape(mergedEdges) && IsRampAligned(shape, mergedEdges));
             if (naturalAllowed && RoadSurfaceLocksMatch(t, w, s, e, n))
                 return new RoadPlacement(RoadPlacementKind.NaturalSurface, w, s, e, n);
 
-            // Foundation (platform) only on flat terrain
-            if (shape.Kind != TileShapeKind.Flat)
-                return RoadPlacement.Invalid;
+            // Otherwise a level foundation at the highest corner, as OpenTTD does. Terraforming under an
+            // existing road already yields this state (ValidateLockedSurface), so building may create it too.
 
             if (!TryResolveFlatFoundationLevel(t, shape.Max, w, s, e, n, out int level))
                 return RoadPlacement.Invalid;
@@ -133,7 +126,7 @@ namespace ForesTycoon.Map
         private bool RoadTerrainStaysAboveWater(int w, int s, int e, int n)
         {
             int min = Math.Min(Math.Min(w, s), Math.Min(e, n));
-            return min * tileSizeM >= SeaLevel;
+            return min * tileSizeM >= settings.GroundwaterLevel;
         }
 
         private static bool IsSimpleRoadShape(RoadEdge edges)
@@ -196,6 +189,8 @@ namespace ForesTycoon.Map
                 && level - terrainW <= 1 && level - terrainS <= 1 && level - terrainE <= 1 && level - terrainN <= 1;
         }
 
+        internal const float MinimumRepairDamage = .005f;
+
         public RoadPaving GetRoadPaving(int tileId) => roads.GetPaving(tileId);
         /// <summary>Surface condition of a road tile: 1 = new, 0 = ruined.</summary>
         public float GetRoadCondition(int tileId) => roads.GetCondition(tileId);
@@ -218,7 +213,7 @@ namespace ForesTycoon.Map
             {
                 if (!roads.Has(step.TileId)) continue;
                 float damage = 1 - roads.GetCondition(step.TileId);
-                if (damage < 0.005f) continue;
+                if (damage < MinimumRepairDamage) continue;
                 roads.SetCondition(step.TileId, 1); repaired.Add((step.TileId, damage));
             }
             return repaired.ToArray();
@@ -230,7 +225,7 @@ namespace ForesTycoon.Map
             if (!IsValidTileId(startTileId) || !IsValidTileId(endTileId)) return Array.Empty<(int, float)>();
             var worn = new List<(int, float)>();
             foreach (RoadPlanStep step in BuildRoadPlan(tiles[startTileId], tiles[endTileId]))
-                if (roads.Has(step.TileId) && 1 - roads.GetCondition(step.TileId) >= 0.005f)
+                if (roads.Has(step.TileId) && 1 - roads.GetCondition(step.TileId) >= MinimumRepairDamage)
                     worn.Add((step.TileId, 1 - roads.GetCondition(step.TileId)));
             return worn.ToArray();
         }
@@ -353,7 +348,7 @@ namespace ForesTycoon.Map
                 yield return 1;
                 if (!roads.Has(step.TileId)) continue;
                 float damage = 1 - roads.GetCondition(step.TileId);
-                if (damage < .005f) continue;
+                if (damage < MinimumRepairDamage) continue;
                 roads.SetCondition(step.TileId, 1); repaired.Add((step.TileId, damage));
             }
             result.Value = repaired.ToArray();
@@ -433,6 +428,9 @@ namespace ForesTycoon.Map
 
         internal List<RoadPlanStep> BuildRoadPlan(Tile a, Tile b) => new(RoadPlanSteps(a, b));
 
+        internal bool CanBuildRoadStep(RoadPlanStep step) => AnalyzeRoadPlacement(tiles[step.TileId], step.Edges).IsValid;
+        internal bool HasRoadStep(RoadPlanStep step) => (roads.GetEdges(step.TileId) & step.Edges) == step.Edges;
+
         private IEnumerable<RoadPlanStep> RoadPlanSteps(Tile a, Tile b)
         {
             if (a == null || b == null) yield break;
@@ -445,6 +443,15 @@ namespace ForesTycoon.Map
             if (du == 0 && dv == 0)
             {
                 RoadEdge existing = roads.GetEdges(a.Id);
+                if (existing == RoadEdge.None) {
+                    var neighbours = new int[4];
+                    int count = GetTileNeighbours(a.Id, neighbours);
+                    for (int i = 0; i < count; i++) {
+                        int tile = neighbours[i];
+                        var direction = EdgeToNeighbor(startU, startV, tile / tpc, tile % tpc);
+                        if ((roads.GetEdges(tile) & Opposite(direction)) != 0) existing |= direction;
+                    }
+                }
                 yield return new RoadPlanStep(a.Id, existing != RoadEdge.None ? existing : RoadEdge.WS | RoadEdge.EN);
                 yield break;
             }

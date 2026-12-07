@@ -29,6 +29,16 @@ Az alap 1× időben a szarvasok és járművek természetes mozgási ütemet kap
 
 Közeli nézetben a háttérben készülő geometria mellett is megmaradnak a részletes famodellek. Az évszakos lombszín és lombtalanság a GPU-n követi a naptárat. A `0caaa28` revízió rögzített próbája két év és 1633 képkocka alatt minden látható chunkot Near részletességen tartott 256× mellett, de nem történt közben háló-újraépítés. A tényleges modellváltások próbája szerepel a [generátorkiváltási tervben](docs/own-tree-generator-plan.md).
 
+### Erdészeti idényrend és ipari ellátás
+
+Az **Épít → Ipari üzem** eszközzel fűrészmalmot, papírüzemet és hőerőművet helyezhetsz el. Az **Erdészet** ablakban látod a készletet, megrendelheted a munkaerőt és a segédanyagokat, illetve eladhatod a készterméket. A rönköt a saját gépeid és rönkszállítóid mozgatják. A szerződéses ellátás és az értékesítés a telephely és az üzem közötti járható út ellenőrzése után azonnal elszámolódik. A régi pályák uradalmi malma saját személyzettel dolgozik.
+
+Az alapprojektben a fűrészmalom egy egység rönkből egy munkaegységgel egy egység fűrészárut termel. A papírüzem nyolc egység rönköt és négy munkaegységet használ fel. A kihozatal kettő, négy egység kaolinnal vagy vegyszerrel négy, mindkét adalékkal nyolc egység papír. A hőerőmű szenet használ és az elvégzett szolgáltatásért kap bevételt. A receptek és a téli vágási idény mintáját az OpenTTD **Lumberjack Industries** adta. [Eredeti termelési szabályok](https://github.com/2TallTyler/lumberjack_industries/tree/47ec4ff408bab0d9ff2cf18413c16a3a476cdec9/src)
+
+Az **Erdészet → Idényhez kötött telepítés és fakitermelés** kapcsolóval aktiválható az idényrend. Az alapbeállítás március–májusban és szeptember–novemberben enged telepíteni, decembertől márciusig dönteni. Élelem nélkül minden második üzemi napon indulhat döntés. Három egység élelem az aznapi műszakot fedezi az első döntéstől. A már ledöntött fa egész évben felvehető. A **Gondoz → Ápolás** eszköz az öt évnél fiatalabb telepítések egészségét javítja és stresszét csökkenti, alapesetben májustól augusztusig, évente egyszer. A telepítési és ápolási hónapok a ForesTycoon saját játékszabályai.
+
+A szerkesztő **Szabályok** lapján az **Üzemi receptek és kihozatal**, **Üzemi ellátás és értékesítés**, **Fiatal telepítés ápolása**, valamint a telepítés és fakivágás szabályainál módosíthatod ezeket. A szerkesztő előnézete és a játék ugyanazt a projektgráfot futtatja. A motor feladata a csempe, a faegyed, a jármű és a készlet nyilvántartása, az útkeresés és a megengedett művelet végrehajtása.
+
 ## Fejlesztői indítás
 
 Szükséges: **.NET 8 SDK**, OpenGL 3.3 core megjelenítés és Windows, Linux vagy macOS. Linuxon a használt ImGui.NET natív könyvtárhoz glibc 2.38 vagy újabb kell, például Ubuntu 24.04. A jelenlegi automatizált platformellenőrzések Windowsra és Linuxra készülnek.
@@ -38,7 +48,43 @@ dotnet restore ForesTycoon.sln
 dotnet run --project ForesTycoon -c Release
 ```
 
-A solution Visual Studióban is megnyitható. A megvásárolt, helyileg telepített modellek opcionálisak: nélkülük a játék a repóban szereplő modellekkel vagy helyettesítő geometriával fut. A megvásárolt modellek nincsenek a nyilvános repóban; részletek: [helyi assetek](docs/logging-facility-assets.md).
+A solution Visual Studióban is megnyitható. A zöld indítógomb **ForesTycoon** profilja a nyitópályát nyitja meg. A gomb melletti listában a **ForesTycoon – Kettős-gerinc** profil a hegyvidéki pályát indítja.
+
+### Az első tölgyfuvar
+
+```sh
+dotnet run --project ForesTycoon -c Release -- --oak-haul
+```
+
+A játék bal felső menüjében a **Tölgyes-fuvar – új birtok** menüpont, illetve a **ForesTycoon – Tölgyes-fuvar** indítási profil ugyanezt a 16 × 16 csempés birtokot nyitja meg. A 30%-os gyérítésre három tölgyet jelöltek ki. A processzor az erdei sarangot tölti, a kihordó a közelítőnyomon az út menti rakodóhoz viszi a rönköket, a teherautó a makadámúton a fűrészmalomhoz fuvaroz. Mindkét sarang üresen indul. Az első köbméter átvételét az Erdőnapló jelzi. A **Szállít** panelen követheted a két készletet, megkeresheted a gépeket a **Mutasd** gombbal, és új fuvarfeladatot adhatsz nekik. A tempóvezérlővel gyorsíthatsz a hosszabb menetszakaszokon.
+
+A **Tölgyes – telepítéstől a malomig** ugyanennek a birtoknak a telepítési kezdőállása. A négy munkacsempe egy üres, pirossal határolt részlet, a két sarang, a géptelep és a malom a helyén van. Az **M → Állomány** térképen kattints a határon belülre, válaszd a tölgyet és a **Telepítés** gombot. Ugyanitt adhatsz ápolási utasítást, később pedig a **Gyérítés kijelölése** gombbal jelölhetsz fákat az egész részleten. Egy erdőév ezen a pályán 120 szimulációs másodperc.
+
+A gyérítés előtt ellenőrizd a közelítőnyomot. Ha az évek alatt benőtte az erdő, a **Közelítőnyom** eszközzel húzd újra az út (8, 2) csempéjétől a (8, 7) csempéig. A **Járművek → Utasítás** gombbal küldd a processzort az erdei saranghoz (9, 7), a kihordót az erdei sarangtól a rakodóhoz (9, 3), a rönkszállítót pedig a rakodótól a malomhoz (12, 3). Az átvételkor a birtok megkapja a fa ellenértékét. A malom paneljén külön látható az átvett, a még készleten lévő és a feldolgozott mennyiség. A teljes telepítési és fuvarpróba megismételhető a játékos parancsaival, 30 szimulációs lépéssel másodpercenként:
+
+```sh
+dotnet run --project ForesTycoon.Diagnostics -c Release -- --play-oak-rotation artifacts/oak-player-rotation
+```
+
+A próba az `economics-eft.json` fájlba írja a telepítéstől a malmi elszámolásig könyvelt költségeket és a fedezeti faárat. A telepítés és az ápolás hektárdíja a szabályszerkesztő **Telepítés** és **Fiatal telepítés ápolása** szabályánál állítható. A játék a sikeresen kezelt csempék területét számlázza. A faár a fafaj adatlapján, a piaci árszorzó a faanyag leadásánál szerkeszthető.
+
+A gyérített és a gyérítés nélkül hagyott részlet összehasonlításához add meg a véghasználat közös korát erdőévben. A parancs a 45. évi gyérítés előtti mentésből ágaztatja el a próbát. Az utolsó, opcionális argumentum egy szerkesztett jelenetprojekt útvonala. A két ág malmi átvételét és teljes pénzforgalmát a `comparison.json` összesíti, miután mindkét gépsor befejezte a munkát.
+
+```sh
+dotnet run --project ForesTycoon.Diagnostics -c Release -- --compare-oak-rotation artifacts/oak-final 80
+```
+
+Területméret-próbához a `--compare-oak-area` kapcsoló után a kimeneti mappát, majd a szélességet és opcionálisan a mélységet add meg csempében. Például az alábbi próba 25 csempés, 0,61035 hektáros részleten fut. A próbák azonos sík, vályogtalajú birtokon, azonos telepítési sűrűséggel, gépparkkal, rakodóval és malommal futnak. A 45. évi elágazás után mindkét kezelés a 80. évben kapja meg a véghasználati parancsot.
+
+```sh
+dotnet run --project ForesTycoon.Diagnostics -c Release -- --compare-oak-area artifacts/oak-area/paired-5 5
+```
+
+Az editorban a `--project ForesTycoon/Content/Scenes/tolgyes-fuvar.project.json` kapcsoló nyitja meg ugyanezt a birtokot. Az alsó állapotsávban a tesztvilág óráját 1× és 256× között állíthatod.
+
+A Grafika ablakban a **Famodell** külön beállítás. Az Adaptív mód terhelés alapján választ, a Rögzített magas kérését a videomemória-keret korlátozhatja. A panel mutatja a célszintet, a betöltés állását és az aktív GPU-t. A játék megjegyzi a menüben választott famodellmódot.
+
+A megvásárolt, helyileg telepített modellek opcionálisak. A játék a repóban szereplő modellekkel és helyettesítő geometriával is fut. A helyi modellek kezelését a projekt külön dokumentálja. [Helyi assetek](docs/logging-facility-assets.md)
 
 ## Kezelés
 
@@ -63,7 +109,8 @@ C# és .NET 8, OpenTK 4.9.4, OpenGL 3.3 core, GLSL és ImGui.NET. A fix lépése
 
 | Projekt | Feladat |
 | --- | --- |
-| [ForesTycoon](ForesTycoon) | Játékablak, HUD, interakciók, világ, mentés, erdészet és szállítás |
+| [ForesTycoon](ForesTycoon) | A játék indítása és futtatható diagnosztikája |
+| [ForesTycoon.Desktop](ForesTycoon.Desktop) | A játék és az editor közös jelenete, grafikus erőforrásai, bemenete és hangja |
 | [ForesTycoon.Engine](ForesTycoon.Engine) | Órák, fix lépések, rendszerek, feladatütemezés és animációs időzítés |
 | [ForesTycoon.Ecology](ForesTycoon.Ecology) | Erdő, fajok, növekedés, talaj, víz, regionális klíma és időjárás |
 | [ForesTycoon.Map](ForesTycoon.Map) | Terepadatok, generálás, hidrológia, utak és szerkesztési szabályok |
@@ -79,7 +126,7 @@ C# és .NET 8, OpenTK 4.9.4, OpenGL 3.3 core, GLSL és ImGui.NET. A fix lépése
 dotnet run --project ForesTycoon.Editor -c Release
 ```
 
-Az editor [alap-szabályprojektjét](ForesTycoon.Editor/GameRules/default.project.json) a játék is futtatja. A 29 objektumszabály és 203 számítási gráf szerkeszthető: többek között az erdő, víz, szállítás, építési költségek, faeladás, vadállomány és küldetések döntései. A 4-es projektverzióból törölt szabály nem tér vissza betöltéskor; a mentés a teljes szabálykönyvet és mind az 51 hangolási értéket megőrzi. Új állatosztály mezői, megjelenítési neve és állományvezérlése automatikusan felismerhetők. A játékban **F12 → Szabálymodell → Szabálymodell alkalmazása** tölti be a projektet. [Editor használata és a kódból felismert objektummodell](docs/rule-editor.md).
+Az editor [alap-szabályprojektjét](ForesTycoon.Editor/GameRules/default.project.json) a játék is futtatja. A 29 objektumszabály és 281 számítási gráf szerkeszthető: többek között az erdő, víz, szállítás, építési költségek, faeladás, vadállomány és küldetések döntései. A 4-es projektverzióból törölt szabály nem tér vissza betöltéskor; a mentés a teljes szabálykönyvet és mind a 114 hangolási értéket megőrzi. Új állatosztály mezői, megjelenítési neve és állományvezérlése automatikusan felismerhetők. A játékban **F12 → Szabálymodell → Szabálymodell alkalmazása** tölti be a projektet. [Editor használata és a kódból felismert objektummodell](docs/rule-editor.md).
 
 ## Ellenőrzés és dokumentáció
 

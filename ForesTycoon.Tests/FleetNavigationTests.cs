@@ -5,6 +5,28 @@ namespace ForesTycoon.Tests;
 public partial class FleetTests
 {
     [Fact]
+    public void ForwarderFlipsOnTheSameEdgeAndBillsActualTravel()
+    {
+        (double Litres, double Cost) Trip(float condition, float cargo)
+        {
+            var s = Build(); var m = Forwarder(s);
+            s.Vehicles.RoadState = _ => (RoadSurface.Gravel, condition);
+            m.Path = [66, 82, 66]; m.State = ForestMachineState.Driving;
+            m.Goal = ForestMachineState.Parked; m.Cargo = cargo;
+            for (int i = 0; i < 600 && m.State == ForestMachineState.Driving; i++)
+                s.Logistics.Update(1d / 30);
+            Assert.Equal(2d, m.PathPosition);
+            Assert.Equal(66, m.Tile); Assert.Equal(cargo, m.Cargo);
+            Assert.Equal(new[] { 82, 66 }, s.Passages.Select(p => p.TileId));
+            Assert.Null(m.SteeringDriver.BlockedReason);
+            return (m.FuelUsed, s.Logistics.RunningCosts);
+        }
+        var empty = Trip(1, 0); var loaded = Trip(1, 2); var worn = Trip(.2f, 2);
+        Assert.True(empty.Litres < loaded.Litres && loaded.Litres < worn.Litres);
+        Assert.True(empty.Cost < loaded.Cost && loaded.Cost < worn.Cost);
+    }
+
+    [Fact]
     public void ForwarderDestinationRemainsReservedWhileEmpty()
     {
         var s = Build(); var machine = Forwarder(s); var source = s.Logistics.StackAt(ForestStack);
@@ -73,13 +95,15 @@ public partial class FleetTests
         Assert.Equal(detour ? 133 : 130, machine.Tile);
         Assert.Equal(5, machine.Cargo); Assert.Equal(500, machine.CargoValue);
         if (detour) Assert.Contains(117, machine.Path); else Assert.Equal(0, machine.PathPosition);
+        Assert.Equal(!detour, machine.PathBlocked);
     }
 
-    private static (Scene Scene, FleetTruck Truck) LoadedShuttle(bool physics = false)
+    private static (Scene Scene, FleetTruck Truck) LoadedShuttle(bool physics = false, bool physicalRig = false)
     {
         var s = Build(); var source = s.Logistics.StackAt(RoadStack); source.Add(5, 500);
         var truck = s.Logistics.Trucks[0]; Assert.True(s.Logistics.AssignTruck(truck, source, Mill));
         s.Vehicles.Remove(truck.Vehicle); s.Vehicles.UseRoadPhysics = physics;
+        if (physicalRig) s.Vehicles.Spec = GameTuning.Default.Truck;
         truck.Vehicle = s.Vehicles.SpawnLogistics(new[] { 146, 162, 178, 194 }, new[] { RoadStack }, Mill);
         truck.Phase = TruckPhase.Working; truck.Vehicle.Load(5); truck.Vehicle.TransportState = VehicleTransportState.Hauling;
         source.Take(5); truck.CargoValue = 500;
@@ -107,6 +131,17 @@ public partial class FleetTests
         if (betweenTiles) Assert.Equal(to, nextTo);
         Assert.Contains(161, vehicle.Route);
         Run(s, 240); Assert.Equal(5, s.Logistics.Mills[0].Received, 4); Assert.Equal(500, s.Logistics.Income, 3);
+    }
+
+    [Fact]
+    public void TimberTruckWithTrailerCompletesTheNewRoadDetour()
+    {
+        var (s, truck) = LoadedShuttle(physics: true, physicalRig: true);
+        s.Map.BuildRoadTilePath(146, 145); s.Map.BuildRoadTilePath(145, 193);
+        s.Map.BuildRoadTilePath(193, 194); s.Map.RemoveRoadTilePath(146, 178);
+        Run(s, 240);
+        Assert.Equal(5, s.Logistics.Mills[0].Received, 4);
+        Assert.Equal(500, s.Logistics.Income, 3);
     }
 
     [Fact]

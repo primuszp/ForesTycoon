@@ -12,6 +12,9 @@ namespace ForesTycoon
     /// </summary>
     internal static class HudTheme
     {
+        internal static string Timber(double volume) => volume is > 0 and < .1
+            ? $"{volume:G3} m³" : $"{volume:F1} m³";
+
         // Fine-tuned "forest lodge" palette (docs/ui-ux-design.md): slightly deeper, warmer panels that
         // let the diorama show through, softer parchment, honey amber and calmer signal colours.
         internal static readonly NVec4 Panel = new(0.078f, 0.102f, 0.086f, 0.90f);      // #141A16
@@ -25,6 +28,27 @@ namespace ForesTycoon
         internal static readonly NVec4 Bad = new(0.886f, 0.514f, 0.42f, 1f);            // #E2836B
         internal static readonly NVec4 Info = new(0.58f, 0.753f, 0.878f, 1f);           // #94C0E0
 
+        private static readonly NVec4 ButtonRest = new(0.118f, 0.149f, 0.122f, 1f), ButtonHover = new(0.161f, 0.204f, 0.165f, 1f),
+            ButtonHeld = new(0.18f, 0.24f, 0.16f, 1f), ButtonActive = new(0.204f, 0.271f, 0.176f, 1f);
+
+        /// <summary>
+        /// The eased look of every HUD button (docs/ui-ux-design.md §8): fill, moss hover rim and amber active rim glide
+        /// between states instead of snapping. Returns the eased active amount for callers that add their own accents.
+        /// </summary>
+        internal static float ButtonSkin(ImDrawListPtr dl, string id, NVec2 min, NVec2 max, float rounding,
+            bool hovered, bool active, bool held = false, float rim = 2f)
+        {
+            float h = UiMotion.Approach(id + "#hover", hovered ? 1 : 0, UiMotion.Hover);
+            float a = UiMotion.Approach(id + "#active", active ? 1 : 0, UiMotion.Panel);
+            var fill = UiMotion.Mix(UiMotion.Mix(ButtonRest, ButtonHover, h), ButtonActive, a);
+            if (held) fill = ButtonHeld;
+            dl.AddRectFilled(min, max, GameIcons.Color(fill), rounding);
+            if (a > .01f) dl.AddRect(min, max, GameIcons.Color(AmberAccent with { W = a }), rounding, ImDrawFlags.None, rim);
+            float hoverRim = h * (1 - a);
+            if (hoverRim > .01f) dl.AddRect(min, max, GameIcons.Color(new NVec4(0.47f, 0.63f, 0.34f, 0.8f * hoverRim)), rounding);
+            return a;
+        }
+
         internal static void Apply()
         {
             ImGuiStylePtr style = ImGui.GetStyle();
@@ -36,7 +60,8 @@ namespace ForesTycoon
             style.TabRounding = 5f;
             style.ScrollbarRounding = 6f;
             style.WindowBorderSize = 1f;
-            style.FrameBorderSize = 0f;
+            // Every frame gets the quiet rim the HUD buttons have, so plain ImGui buttons, combos and fields read as one family.
+            style.FrameBorderSize = 1f;
             style.WindowPadding = new NVec2(14, 12);
             style.FramePadding = new NVec2(8, 5);
             style.ItemSpacing = new NVec2(8, 7);
@@ -51,10 +76,12 @@ namespace ForesTycoon
             colors[(int)ImGuiCol.ChildBg] = new NVec4(0, 0, 0, 0.12f);
             colors[(int)ImGuiCol.PopupBg] = new NVec4(0.075f, 0.098f, 0.085f, 0.97f);
             colors[(int)ImGuiCol.Border] = new NVec4(0.36f, 0.50f, 0.27f, 0.35f);
+            // One button language (docs/ui-ux-design.md §8): dark rest, lighter hover, the active fill of a selected tool.
+            // Selection itself is always the amber rim of ButtonSkin; plain ImGui widgets never use a bright moss fill.
             colors[(int)ImGuiCol.BorderShadow] = new NVec4(0, 0, 0, 0);
-            colors[(int)ImGuiCol.FrameBg] = new NVec4(0.145f, 0.184f, 0.153f, 0.90f);
-            colors[(int)ImGuiCol.FrameBgHovered] = new NVec4(0.24f, 0.30f, 0.22f, 0.95f);
-            colors[(int)ImGuiCol.FrameBgActive] = new NVec4(0.29f, 0.37f, 0.25f, 1f);
+            colors[(int)ImGuiCol.FrameBg] = ButtonRest;
+            colors[(int)ImGuiCol.FrameBgHovered] = ButtonHover;
+            colors[(int)ImGuiCol.FrameBgActive] = ButtonHeld;
             colors[(int)ImGuiCol.TitleBg] = new NVec4(0.098f, 0.125f, 0.102f, 1f);
             colors[(int)ImGuiCol.TitleBgActive] = new NVec4(0.129f, 0.173f, 0.118f, 1f);
             colors[(int)ImGuiCol.TitleBgCollapsed] = new NVec4(0.10f, 0.13f, 0.10f, 0.85f);
@@ -64,23 +91,24 @@ namespace ForesTycoon
             colors[(int)ImGuiCol.ScrollbarGrabHovered] = Moss;
             colors[(int)ImGuiCol.ScrollbarGrabActive] = MossBright;
             colors[(int)ImGuiCol.CheckMark] = AmberAccent;
-            colors[(int)ImGuiCol.SliderGrab] = MossBright;
+            colors[(int)ImGuiCol.SliderGrab] = AmberAccent;
             colors[(int)ImGuiCol.SliderGrabActive] = AmberAccent;
-            colors[(int)ImGuiCol.Button] = new NVec4(0.18f, 0.235f, 0.17f, 1f);
-            colors[(int)ImGuiCol.ButtonHovered] = new NVec4(0.30f, 0.40f, 0.25f, 1f);
-            colors[(int)ImGuiCol.ButtonActive] = Moss;
-            colors[(int)ImGuiCol.Header] = new NVec4(0.22f, 0.29f, 0.19f, 1f);
-            colors[(int)ImGuiCol.HeaderHovered] = new NVec4(0.30f, 0.40f, 0.25f, 1f);
-            colors[(int)ImGuiCol.HeaderActive] = Moss;
+            colors[(int)ImGuiCol.Button] = ButtonRest;
+            colors[(int)ImGuiCol.ButtonHovered] = ButtonHover;
+            colors[(int)ImGuiCol.ButtonActive] = ButtonHeld;
+            colors[(int)ImGuiCol.Header] = ButtonActive;
+            colors[(int)ImGuiCol.HeaderHovered] = ButtonHover;
+            colors[(int)ImGuiCol.HeaderActive] = ButtonHeld;
             colors[(int)ImGuiCol.Separator] = new NVec4(0.32f, 0.38f, 0.28f, 0.6f);
             colors[(int)ImGuiCol.SeparatorHovered] = Moss;
             colors[(int)ImGuiCol.SeparatorActive] = AmberAccent;
             colors[(int)ImGuiCol.ResizeGrip] = new NVec4(0.36f, 0.50f, 0.27f, 0.25f);
             colors[(int)ImGuiCol.ResizeGripHovered] = Moss;
             colors[(int)ImGuiCol.ResizeGripActive] = AmberAccent;
-            colors[(int)ImGuiCol.Tab] = new NVec4(0.16f, 0.21f, 0.15f, 1f);
-            colors[(int)ImGuiCol.TabHovered] = new NVec4(0.30f, 0.40f, 0.25f, 1f);
-            colors[(int)ImGuiCol.TabSelected] = Moss;
+            colors[(int)ImGuiCol.Tab] = ButtonRest;
+            colors[(int)ImGuiCol.TabHovered] = ButtonHover;
+            colors[(int)ImGuiCol.TabSelected] = ButtonActive;
+            colors[(int)ImGuiCol.TabSelectedOverline] = AmberAccent;
             colors[(int)ImGuiCol.PlotHistogram] = MossBright;
             colors[(int)ImGuiCol.PlotHistogramHovered] = AmberAccent;
             colors[(int)ImGuiCol.TextSelectedBg] = new NVec4(0.36f, 0.50f, 0.27f, 0.45f);
@@ -104,15 +132,9 @@ namespace ForesTycoon
             bool held = ImGui.IsItemActive();
             if (!enabled) ImGui.EndDisabled();
 
-            NVec4 fill = active ? new NVec4(0.204f, 0.271f, 0.176f, 1f)
-                : held ? new NVec4(0.18f, 0.24f, 0.16f, 1f)
-                : hovered ? new NVec4(0.161f, 0.204f, 0.165f, 1f)
-                : new NVec4(0.118f, 0.149f, 0.122f, 1f);
-            dl.AddRectFilled(min, max, GameIcons.Color(fill), 6f);
+            float lit = ButtonSkin(dl, id, min, max, 6f, hovered, active, held);
             // A faint top bevel gives the buttons the slightly raised, physical feel of a model kit.
-            dl.AddLine(min + new NVec2(5, 1), new NVec2(max.X - 5, min.Y + 1), GameIcons.Color(new NVec4(1, 1, 1, active ? 0.18f : 0.07f)), 1f);
-            if (active) dl.AddRect(min, max, GameIcons.Color(AmberAccent), 6f, ImDrawFlags.None, 2f);
-            else if (hovered) dl.AddRect(min, max, GameIcons.Color(new NVec4(0.47f, 0.63f, 0.34f, 0.8f)), 6f);
+            dl.AddLine(min + new NVec2(5, 1), new NVec2(max.X - 5, min.Y + 1), GameIcons.Color(new NVec4(1, 1, 1, 0.07f + 0.11f * lit)), 1f);
 
             float pad = size * 0.14f;
             uint ink = GameIcons.Color(enabled ? Parchment : Muted);
@@ -133,10 +155,7 @@ namespace ForesTycoon
             NVec2 min = ImGui.GetCursorScreenPos();
             bool clicked = ImGui.InvisibleButton("##" + label, size);
             bool hovered = ImGui.IsItemHovered();
-            NVec4 fill = active ? new NVec4(0.204f, 0.271f, 0.176f, 1f)
-                : hovered ? new NVec4(0.161f, 0.204f, 0.165f, 1f) : new NVec4(0.118f, 0.149f, 0.122f, 1f);
-            dl.AddRectFilled(min, min + size, GameIcons.Color(fill), 5f);
-            if (active) dl.AddRect(min, min + size, GameIcons.Color(AmberAccent), 5f, ImDrawFlags.None, 1.6f);
+            ButtonSkin(dl, "##" + label, min, min + size, 5f, hovered, active, rim: 1.6f);
             GameIcons.Draw(dl, icon, min + new NVec2(5, 4), iconSize, GameIcons.Color(Parchment));
             dl.AddText(min + new NVec2(iconSize + 12f, (height - text.Y) * 0.5f), GameIcons.Color(Parchment), label);
             if (hovered && tooltip != null) Tooltip(label, null, tooltip);

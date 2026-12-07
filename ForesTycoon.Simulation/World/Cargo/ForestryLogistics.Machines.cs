@@ -20,6 +20,9 @@ namespace ForesTycoon
         internal ForestMachineKind Kind;
         /// <summary>Processor: the site it fells. Null while at (or on the way to) its depot.</summary>
         internal HarvestSite Site;
+        // Zero retains the original stack-only order, which can use any designated timber.
+        internal TimberHaulOrder Haul;
+        internal int SourceCompartment => Target != null && Target.Id == Haul?.StackId ? Haul.Compartment : 0;
         /// <summary>Forwarder: the stack it fetches from.</summary>
         internal TimberStack Source;
         /// <summary>Processor: the stack it carries to (the nearest one).</summary>
@@ -30,20 +33,31 @@ namespace ForesTycoon
         internal bool HomeRequested;
         internal int[] Path;
         internal double PathPosition, PreviousPathPosition;
+        // Depth ahead of the wheels immediately before this vehicle's own passage event.
+        internal float? EnteredRut;
+        internal ForwarderRouteDecision LastLoadedRoute;
+        internal LoadedHaulActual? LastHaulActual;
         internal RigPathFollower SteeringDriver;
+        internal PlanPoint? WorkDeparture;
         internal VehicleKinematics Kinematics => SteeringDriver?.Rig;
         internal RigState PreviousRigPose;
         internal readonly RigPresentation Presentation = new();
         internal readonly WorkAnimationPresentation WorkPresentation = new();
-        internal int[] SteeringPath;
-        internal VehicleRoadRoute SteeringRoad;
         internal ForestMachineState State;
         /// <summary>What the machine does on reaching the end of its path.</summary>
         internal ForestMachineState Goal;
+        internal ProcessorStem? ProcessorStem;
+        internal bool ApproachingStem => State == ForestMachineState.Felling && ProcessorStem is { } target &&
+            Kinematics != null && (target.Metres - Kinematics.Units[0].Axle).Length > ForestryLogistics.ProcessorReach;
+        internal ulong FollowedTreeInLoad;
         internal float Cargo;
         internal double CargoValue;
+        internal TimberGrades Grades, GrappleGrades;
+        internal ForestIndustry? DestinationGrade;
         /// <summary>Seconds spent in the present work state; drives crane and saw animation.</summary>
         internal double WorkTime;
+        // Presentation-only counter. A restored machine begins a new sound history.
+        internal long LogContacts;
         internal float LogTransferVolume;
         internal double LogTransferValue, LogCycleDuration;
         internal double LogGripPhase = ForwarderLoading.Grip, LogReleasePhase = ForwarderLoading.Release;
@@ -53,7 +67,7 @@ namespace ForesTycoon
         internal LogisticsInputs RuleInputs(double dt = 0, double availableTimber = 0, bool reachable = false) => new(
             StepSeconds: dt, MachineKind: (int)Kind, MachineState: (int)State, MachineCargo: Cargo, MachineCapacity: Capacity,
             MachineWear: Upkeep.Wear, MachinePace: Upkeep.Pace(Tuning), MachineHomeRequested: HomeRequested ? 1 : 0,
-            SourceStock: Source?.Volume ?? 0, SourceFed: SourceFed ? 1 : 0, SourceAvailableTimber: availableTimber, SourceReachable: reachable ? 1 : 0,
+            SourceStock: Source?.Available(DestinationGrade) ?? 0, SourceFed: SourceFed ? 1 : 0, SourceAvailableTimber: availableTimber, SourceReachable: reachable ? 1 : 0,
             SpecFellingRate: Tuning[Tune.FellingRate], SpecUnloadRate: Tuning[Kind == ForestMachineKind.Harvester ? Tune.ProcessorUnloadRate : Tune.ForwarderUnloadRate],
             SpecLoadRate: Tuning[Tune.ForwarderLoadRate], SpecSpeed: Tuning[Kind == ForestMachineKind.Harvester ? Tune.HarvesterSpeed : Tune.ForwarderSpeed],
             SpecLoadedSpeed: Tuning[Kind == ForestMachineKind.Harvester ? Tune.HarvesterSpeed : Tune.ForwarderLoadedSpeed],
@@ -90,6 +104,8 @@ namespace ForesTycoon
         internal float CargoFill => Math.Clamp(Cargo / Capacity, 0, 1);
         /// <summary>Processor: whether designated timber is still reachable from its stack (set at each decision).</summary>
         internal bool HasWork;
+        /// <summary>The last route search or the segment ahead found no passable way; cleared once it drives on. Not saved: the next step finds it again.</summary>
+        internal bool PathBlocked;
         internal bool Working => Source != null || (Kind == ForestMachineKind.Harvester && Target != null);
     }
 
@@ -100,6 +116,7 @@ namespace ForesTycoon
     /// </summary>
     internal sealed partial class ForestryLogistics
     {
+        internal ulong FollowedTreeId;
         internal const float FellingRate = 1.2f, ForwarderLoadRate = ForwarderLoading.LogVolume / 8, ForwarderUnloadRate = ForwarderLoading.LogVolume / 8, ProcessorUnloadRate = 2f;
         internal const float HarvesterSpeed = 0.45f, ForwarderSpeed = 0.6f, ForwarderLoadedSpeed = 0.4f;
         /// <summary>Diesel use by activity, litres per second of game time.</summary>
@@ -116,7 +133,8 @@ namespace ForesTycoon
 
         // Where machines may drive: the network, their felling, stack sites, depot and mill yards.
         private bool Passable(HarvestSite site, int tile) =>
-            terrain.IsNetworkTile(tile) || ContainsTile(tile) || StackAt(tile) != null
+            terrain.IsNetworkTile(tile) || ContainsTile(tile) ||
+            CompartmentAt(tile) is { } parcel && Sites.Exists(s => s.CompartmentNumber == parcel.Number) && terrain.IsDryForestFloor(tile) || StackAt(tile) != null
             || Depots.Exists(d => Array.IndexOf(d.Footprint, tile) >= 0) || Mills.Exists(m => Array.IndexOf(m.Footprint, tile) >= 0);
 
         // Network-to-network travel follows its actual arms. Worksites and yards still allow manoeuvring.
@@ -131,6 +149,9 @@ namespace ForesTycoon
             var docks = DestinationDocks(target);
             foreach (int unit in FindPathWork(null, from, t => terrain.IsNetworkTile(t) && docks.Contains(t), result, networkOnly: true, agent: machine)) yield return unit;
         }
+
+        /// <summary>A fire truck's route from its tile over the road and trail network to the first tile that satisfies <paramref name="goal"/>.</summary>
+        internal IEnumerable<int> FireRouteWork(int from, Func<int, bool> goal, WorkResult<int[]> route) => FindPathWork(null, from, goal, route, networkOnly: true);
 
         private bool CanDriveBetween(int from, int to) =>
             !terrain.IsNetworkTile(from) || !terrain.IsNetworkTile(to) || terrain.AreNetworkNeighbours(from, to);
@@ -147,7 +168,7 @@ namespace ForesTycoon
         }
 
         private IEnumerable<int> FindPathWork(HarvestSite site, int from, Func<int, bool> goal, WorkResult<int[]> result,
-            int extra = -1, bool networkOnly = false, ForestMachine agent = null)
+            int extra = -1, bool networkOnly = false, ForestMachine agent = null, int? maxSegments = null)
         {
             result.Value = null;
             if (!terrain.IsValidTileId(from) || !Passable(site, from) && from != extra) yield break;
@@ -169,12 +190,13 @@ namespace ForesTycoon
                     for (int i = 0; i < ordered.Length; i++) { yield return 1; ordered[i] = path[path.Count - 1 - i]; }
                     result.Value = ordered; yield break;
                 }
+                if (maxSegments.HasValue && priority.Cost >= maxSegments.Value) continue;
                 int count = terrain.GetTileNeighbours(tile, next);
                 for (int i = 0; i < count; i++)
                     if ((!networkOnly || terrain.IsNetworkTile(next[i]) || IsDepotTile(next[i])) && (next[i] == extra || Passable(site, next[i])) && CanDriveBetween(tile, next[i]) ) {
                         float step = agent == null ? 1 : RouteCost(agent.Kind == ForestMachineKind.Harvester ? "processor" : "forwarder", agent.Id, agent.Cargo, agent.Capacity, tile, next[i], 1);
                         if (float.IsPositiveInfinity(step)) continue;
-                        float cost = costs[tile] + step;
+                        float cost = costs[tile] + (maxSegments.HasValue ? 1 : step);
                         if (costs.TryGetValue(next[i], out float known) && known <= cost) continue;
                         costs[next[i]] = cost; previous[next[i]] = tile; queue.Enqueue(next[i], (cost, sequence++));
                     }
@@ -195,22 +217,26 @@ namespace ForesTycoon
         {
             var path = new WorkResult<int[]>();
             foreach (int unit in FindPathWork(null, OrderOrigin(machine), t => t == stack.Tile, path, agent: machine)) yield return unit;
-            if (path.Value == null) { Status = "A processzor nem jut el ehhez a saranghoz."; yield break; }
-            foreach (int unit in FindPathWork(null, stack.Tile, t => ContainsTile(t) && forest.AvailableTimber(t) > .001f, path, agent: machine)) yield return unit;
+            if (path.Value == null) { Status = ProcessorAccessHint; yield break; }
+            foreach (int unit in FindPathWork(null, stack.Tile, t => DesignatedTimber(t) > 0, path, agent: machine)) yield return unit;
             bool hasTimber = path.Value != null;
             string rejection = MachineOrderRejection(machine, stack, hasTimber: hasTimber);
             yield return 1;
             if (rejection != null) { Status = rejection; yield break; }
-            Release(machine);
-            machine.Target = stack; machine.HasWork = hasTimber;
-            Restart(machine);
+            StartProcessorOrder(machine, stack, hasTimber, null);
             Status = $"A processzor a #{stack.Id} saranghoz indult, onnan termel.";
             result.Value = true;
         }
 
-        /// <summary>Path to the nearest designated tile with standing timber, over network, trails, stacks and fellings.</summary>
-        private int[] NearestTimber(ForestMachine machine, int from) =>
-            FindPath(null, from, t => ContainsTile(t) && forest.AvailableTimber(t) > 0.001f, agent: machine);
+        private static void StartProcessorOrder(ForestMachine machine, TimberStack stack, bool hasTimber, TimberHaulOrder haul)
+        {
+            Release(machine);
+            machine.Target = stack; machine.HasWork = hasTimber; machine.Haul = haul;
+            Restart(machine);
+        }
+
+        private bool InTimberSource(int tile, int compartment) => compartment == 0 || CompartmentAt(tile)?.Number == compartment;
+        private float SourceTimber(int tile, int compartment) => InTimberSource(tile, compartment) ? DesignatedTimber(tile) : 0;
         private bool IsDepotTile(int tile) => Depots.Exists(d => Array.IndexOf(d.Footprint, tile) >= 0);
 
         /// <summary>The forwarder's work: carry <paramref name="source"/> to <paramref name="destination"/> until it is empty.</summary>
@@ -219,7 +245,9 @@ namespace ForesTycoon
         internal IEnumerable<int> AssignForwarderWork(ForestMachine machine, TimberStack source, int destination, WorkResult<bool> result)
         {
             if (destination == source.Tile) { Status = "A cél nem lehet maga a forrás sarang."; yield break; }
-            bool mill = MillAt(destination) != null;
+            var industry = MillAt(destination);
+            if (industry is { AcceptsWood: false }) { Status = WoodRejected; yield break; }
+            bool mill = industry != null;
             if (!mill && StackAt(destination) == null && !CanPlaceStack(destination)) { Status = "Ide nem rakható sarang."; yield break; }
             var path = new WorkResult<int[]>();
             foreach (int unit in ForwarderPathWork(machine, OrderOrigin(machine), source.Tile, path)) yield return unit;
@@ -229,18 +257,25 @@ namespace ForesTycoon
             string rejection = MachineOrderRejection(machine, source, mill);
             yield return 1;
             if (rejection != null) { Status = rejection; yield break; }
-            Release(machine);
             if (!mill && StackAt(destination) == null && !PlaceStack(destination)) yield break;
-            machine.Source = source; machine.Destination = destination;
-            Restart(machine);
+            StartForwarderOrder(machine, source, destination);
             Status = mill ? "A forwarder a malomba hordja a sarangot." : "A forwarder áthordja a sarangot.";
             result.Value = true;
         }
 
+        private static void StartForwarderOrder(ForestMachine machine, TimberStack source, int destination)
+        {
+            Release(machine);
+            machine.Source = source; machine.Destination = destination;
+            Restart(machine);
+        }
+
         private static void Release(ForestMachine machine)
         {
+            machine.Grades += machine.GrappleGrades; machine.GrappleGrades = default;
             machine.Cargo += machine.LogTransferVolume; machine.CargoValue += machine.LogTransferValue;
             machine.LogTransferVolume = 0; machine.LogTransferValue = 0; machine.LogCycleDuration = 0; machine.WorkTime = 0;
+            machine.ProcessorStem = null;
             machine.Site = null; machine.Source = null; machine.Target = null; machine.Destination = -1; machine.HomeRequested = false;
         }
 
@@ -347,9 +382,22 @@ namespace ForesTycoon
                 {
                     yield return 1;
                     var machine = Machines[i];
+                    var actual = machine.State == ForestMachineState.Driving && machine.Goal == ForestMachineState.Unloading
+                        ? machine.LastHaulActual : null;
+                    if (actual is { Arrived: false } leg)
+                        machine.LastHaulActual = leg with { Seconds = leg.Seconds + dt / Tuning[Tune.VehicleTimeScale] };
                     if (!PrepareMachineStep(machine, dt)) continue;
                     double pace = machine.Rule("machine.pace", dt);
-                    if (machine.State == ForestMachineState.Driving) { foreach (int unit in AdvanceWork(machine, pace)) yield return unit; continue; }
+                    if (machine.State == ForestMachineState.Driving) {
+                        double fuel = machine.FuelUsed;
+                        foreach (int unit in AdvanceWork(machine, pace)) yield return unit;
+                        if (actual is { Arrived: false } && machine.LastHaulActual is { } underway)
+                            machine.LastHaulActual = underway with {
+                                Litres = underway.Litres + (machine.FuelUsed - fuel),
+                                Arrived = machine.State == ForestMachineState.Unloading
+                            };
+                        continue;
+                    }
                     if (!machine.Working) continue;
                     if (machine.Kind == ForestMachineKind.Harvester) { foreach (int unit in UpdateProcessorWork(machine, pace)) yield return unit; }
                     else { foreach (int unit in UpdateForwarderWork(machine, pace, supply)) yield return unit; }
@@ -369,13 +417,13 @@ namespace ForesTycoon
             int upkeep = (int)machine.Rules.Evaluate(machine.Behaviors, "control.upkeep",
                 machine.Kind == ForestMachineKind.Harvester ? "processor" : "forwarder", (ulong)machine.Id,
                 machine.RuleInputs(dt) with { DecisionAllow = wait ? 0 : 1 });
-            if (upkeep == 1) RunningCosts += machine.Upkeep.Service(dt, Tuning);
+            if (upkeep == 1 && WorkshopAvailable(machine.Home, machine.Upkeep)) BookFleetCost(machine.Kind, machine.Upkeep.Service(dt, Tuning));
             // Wear and breakdowns: rough trails and loads strain the machine; broken, it waits for the mechanic.
-            bool rough = terrain.IsSkidTrail(machine.Tile) || (machine.Site != null && Array.IndexOf(machine.Site.Tiles, machine.Tile) >= 0);
-            float strain = (float)Tuning.VehicleRules.Evaluate(ForesTycoon.Rules.VehicleResponse.Strain, [(int)machine.Kind + 1, machine.CargoFill, machine.State == ForestMachineState.Felling ? 1 : 0, rough ? 1 : 0]);
-            double repair = 0;
-            bool running = upkeep != 2 || machine.Upkeep.Operate(dt, strain, out repair, Tuning);
-            if (repair > 0) { RunningCosts += repair; Status = $"{MachineName(machine)} megjavítva ({repair:N0} eFt)."; }
+            if (upkeep != 2) return !wait;
+            float rough = RoughForUpkeep(machine.Tile);
+            float strain = (float)Tuning.VehicleRules.Evaluate(ForesTycoon.Rules.VehicleResponse.Strain, [(int)machine.Kind + 1, machine.CargoFill, machine.State == ForestMachineState.Felling ? 1 : 0, rough]);
+            bool running = machine.Upkeep.Operate(dt, strain, out double repair, Tuning);
+            if (repair > 0) { BookFleetCost(machine.Kind, repair); Status = $"{MachineName(machine)} megjavítva ({repair:N0} eFt)."; }
             if (!running && machine.Upkeep.RepairLeft >= Tuning[Tune.RepairSeconds] - dt)
                 Status = $"{MachineName(machine)} elromlott: a szerelő úton van.";
             return running && !wait;
@@ -383,7 +431,12 @@ namespace ForesTycoon
 
         private void Drive(ForestMachine machine, int[] path, ForestMachineState goal)
         {
+            machine.WorkDeparture = path.Length > 1 && machine.State == ForestMachineState.Felling && machine.Kinematics != null
+                ? machine.Kinematics.Units[0].Axle : null;
+            machine.EnteredRut = null;
             machine.Path = path; machine.PathPosition = machine.PreviousPathPosition = 0;
+            machine.PathBlocked = false;
+            machine.ProcessorStem = null;
             machine.Goal = goal; machine.WorkTime = 0;
             machine.State = path.Length > 1 ? ForestMachineState.Driving : goal;
         }
@@ -391,7 +444,7 @@ namespace ForesTycoon
         private IEnumerable<int> AdvanceWork(ForestMachine machine, double dt)
         {
             float speed = (float)machine.Rule("machine.speed", dt);
-            double remaining = speed * dt; bool charged = false;
+            double remainingSeconds = dt;
             do {
                 yield return 1;
                 int segment = Math.Min((int)Math.Floor(machine.PathPosition), machine.Path.Length - 2);
@@ -403,54 +456,105 @@ namespace ForesTycoon
                         if (replacement.Value != null) { Drive(machine, replacement.Value, machine.Goal); yield break; }
                     }
                     Status = "Az útvonal megszakadt; a gép rakománnyal együtt vár az úthálózat helyreállítására.";
+                    machine.PathBlocked = true;
                     yield break;
                 }
-                if (!charged) { Fuel(machine, machine.Rule("machine.fuel", dt)); charged = true; }
-                if (machine.Arrived || remaining <= 0) break;
+                machine.PathBlocked = false;
+                if (machine.Arrived || remainingSeconds <= 0 || speed <= 0) break;
                 double toBoundary = segment + 1 - machine.PathPosition;
-                // Projection may approach a waypoint to floating-point precision. Spend real time settling the
-                // physical axle there instead of looping forever on an unrepresentably small logical distance.
-                double distance = Math.Min(remaining, toBoundary < 1e-6 ? remaining : toBoundary);
                 int before = machine.Tile;
-                if (machine.SteeringPath != machine.Path || machine.SteeringRoad == null) {
-                    var centres = new OpenTK.Mathematics.Vector3[machine.Path.Length];
-                    var gradients = new OpenTK.Mathematics.Vector2[machine.Path.Length];
-                    for (int i = 0; i < centres.Length; i++) terrain.TryGetTileCenter(machine.Path[i], out centres[i]);
-                    machine.SteeringRoad = new(centres, gradients);
-                    if (machine.SteeringPath != machine.Path) machine.SteeringDriver?.NewLeg();
-                    machine.SteeringPath = machine.Path;
-                }
-                PlanPoint Guide(double at) {
-                    var p = machine.SteeringRoad.Sample(at);
-                    return new(p.X / Engine.WorldScale.MetresToWorld, p.Y / Engine.WorldScale.MetresToWorld);
-                }
+                int from = machine.Path[segment], to = machine.Path[segment + 1];
+                var first = DrivingCentre(from);
+                var last = DrivingCentre(to);
+                float grade = SegmentGrade(first, last);
+                float aheadRut = machine.EnteredRut ?? terrain.GetSkidTrailWear(to);
+                double segmentSpeed = speed / TravelTimeFactor(to, grade, machine.Kind == ForestMachineKind.Forwarder ? machine.CargoFill : 0, aheadRut);
+                double distance = Math.Min(remainingSeconds * segmentSpeed, toBoundary);
+                const double scale = Engine.WorldScale.MetresToWorld;
+                var start = segment == 0 && machine.WorkDeparture is { } origin
+                    ? origin : new PlanPoint(first.X / scale, first.Y / scale);
+                var delta = new PlanPoint(last.X / scale, last.Y / scale) - start;
                 if (machine.SteeringDriver == null) {
-                    var a = Guide(machine.PathPosition); var b = Guide(machine.PathPosition + .001);
-                    machine.SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind), a, Math.Atan2(b.Y - a.Y, b.X - a.X)));
+                    var axle = start + delta * (machine.PathPosition - segment);
+                    var profile = VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind);
+                    machine.SteeringDriver = new(new VehicleKinematics(profile, axle, Math.Atan2(delta.Y, delta.X)));
                     machine.PreviousRigPose = machine.Kinematics.CapturePresentation();
                 }
-                double oldPosition = machine.PathPosition;
-                machine.PathPosition = machine.SteeringDriver.Advance(Guide, oldPosition, machine.Path.Length - 1,
-                    machine.SteeringRoad.TileLength / Engine.WorldScale.MetresToWorld,
-                    distance * machine.SteeringRoad.TileLength / Engine.WorldScale.MetresToWorld, speed > 0 ? distance / speed : 0, segment + 1,
-                    machine.Kind == ForestMachineKind.Harvester ? machine.Kinematics.Profile.MinimumRadius * 2 +
-                        machine.Kinematics.Profile.FrontLength + machine.Kinematics.Profile.RearLength : 0);
-                remaining -= distance;
-                if (machine.SteeringDriver.BlockedReason != null) { Status = machine.SteeringDriver.BlockedReason; yield break; }
-                if (Math.Round(machine.PathPosition) < machine.Path.Length - 1 && Math.Abs(machine.PathPosition - Math.Round(machine.PathPosition)) < 1e-5)
-                    machine.PathPosition = Math.Round(machine.PathPosition);
+                machine.PathPosition = distance == toBoundary ? segment + 1 : machine.PathPosition + distance;
+                double metres = machine.Kinematics.MoveOnTrack(start + delta * (machine.PathPosition - segment));
+                double step = distance / segmentSpeed;
+                var (surface, condition) = MachineSurface(to);
+                float mass = (float)machine.Rule("machine.mass", step);
+                double traction = VehicleDynamics.TractionFuel(Tuning.Truck, mass, grade, surface, condition, metres);
+                Fuel(machine, machine.Rule("machine.fuel", step) + traction);
+                remainingSeconds -= step;
                 int after = machine.Tile;
+                if (distance == toBoundary) machine.EnteredRut = null;
+                else if (after != before && terrain.IsSkidTrail(to)) machine.EnteredRut = aheadRut;
                 if (after != before) Passage?.Invoke(new(after,
                     machine.Kind == ForestMachineKind.Harvester ? TrafficVehicleKind.Processor : TrafficVehicleKind.Forwarder,
                     machine.Id, machine.Rule("machine.mass", dt), machine.CargoFill));
-            } while (remaining > 1e-9 && !machine.Arrived);
+            } while (remainingSeconds > 1e-9 && !machine.Arrived);
             if (machine.Arrived) { machine.State = machine.Goal; machine.WorkTime = 0; }
+        }
+
+        private (RoadSurface Surface, float Condition) MachineSurface(int tile)
+        {
+            if (Vehicles?.RoadState != null) return Vehicles.RoadState(tile);
+            if (!terrain.IsRoadTile(tile)) return (RoadSurface.Dirt, 1 - terrain.GetSkidTrailWear(tile));
+            return (terrain.GetRoadPaving(tile) switch {
+                RoadPaving.Asphalt => RoadSurface.Asphalt, RoadPaving.Macadam => RoadSurface.Gravel, _ => RoadSurface.Dirt
+            }, terrain.GetRoadCondition(tile));
+        }
+
+        private double uphillDelay, surfaceDelay, loadedRutDelay, rainDelay, snowGripLoss;
+        internal Func<int, double> SnowCover;
+        internal float WithSnow(int tile, float condition) => condition * (float)(1 - snowGripLoss * (SnowCover?.Invoke(tile) ?? 0));
+        internal Func<int, float> GroundTrafficability;
+        internal Func<int, double> RainIntensity;
+        internal double OutdoorWorkTimeFactor(int tile) => 1 + rainDelay * (RainIntensity?.Invoke(tile) ?? 0);
+
+        private static float SegmentGrade(OpenTK.Mathematics.Vector3 from, OpenTK.Mathematics.Vector3 to)
+        {
+            float horizontal = (to.Xy - from.Xy).Length;
+            return horizontal > 0 ? (to.Z - from.Z) / horizontal : 0;
+        }
+
+        private float SurfaceLoss(int tile, float? rut = null)
+        {
+            bool road = terrain.IsRoadTile(tile);
+            float condition = road ? terrain.GetRoadCondition(tile) : 1 - (rut ?? terrain.GetSkidTrailWear(tile));
+            if (!road)
+                condition *= GroundTrafficability?.Invoke(tile) ?? 1;
+            else if (terrain.GetRoadPaving(tile) == RoadPaving.Dirt)
+                condition = Math.Min(condition, GroundTrafficability?.Invoke(tile) ?? 1);
+            return 1 - WithSnow(tile, Math.Clamp(condition, 0, 1));
+        }
+
+        private double TravelTimeFactor(int tile, float grade, float forwarderFill, float rut)
+        {
+            double rutPenalty = loadedRutDelay * forwarderFill * rut;
+            return 1 + uphillDelay * Math.Max(0, grade) + (surfaceDelay + rutPenalty) * SurfaceLoss(tile, rut);
+        }
+
+        private float RoughForUpkeep(int tile)
+        {
+            float loss = SurfaceLoss(tile);
+            return !terrain.IsRoadTile(tile) || terrain.GetRoadPaving(tile) == RoadPaving.Dirt
+                ? .5f + .5f * loss : loss;
+        }
+
+        private OpenTK.Mathematics.Vector3 DrivingCentre(int tile)
+        {
+            if (!terrain.TryGetNetworkSurface(tile, out var centre, out _))
+                terrain.TryGetTileCenter(tile, out centre);
+            return centre;
         }
 
         private void Fuel(ForestMachine machine, double litres)
         {
             litres *= machine.Upkeep.Fuel(Tuning) / machine.Upkeep.Pace(Tuning);   // a worn machine burns more for the same work
-            machine.FuelUsed += litres; Burn(litres);
+            machine.FuelUsed += litres; Burn(machine.Kind, litres);
         }
 
         internal static string MachineName(ForestMachine machine) =>
@@ -461,12 +565,17 @@ namespace ForesTycoon
         {
             machine.WorkTime += dt;
             float amount = Math.Min(machine.Cargo, (float)machine.Rule("unloading.amount", dt));
+            amount = Math.Min(amount, StackAt(destination)?.FreeSpace ?? float.PositiveInfinity);
+            if (amount <= 0 && machine.Cargo > .0001f) { Status = "A processzor rakodóhelye megtelt."; return false; }
             double value = machine.Cargo > 0 ? machine.CargoValue * amount / machine.Cargo : 0;
+            var grades = machine.Grades.Share(amount, machine.Cargo);
+            machine.Grades -= grades;
             machine.Cargo -= amount; machine.CargoValue -= value;
-            Receive(destination, amount, value);
+            Receive(destination, amount, value, grades);
             Fuel(machine, machine.Rule("machine.fuel", dt));
             if (machine.Cargo > 0.0001f) return false;
-            machine.Cargo = 0; machine.CargoValue = 0;
+            machine.FollowedTreeInLoad = 0;
+            machine.Cargo = 0; machine.CargoValue = 0; machine.Grades = default;
             return true;
         }
 
@@ -476,12 +585,30 @@ namespace ForesTycoon
             {
                 machine.WorkTime += dt;
                 int tile = machine.Tile;
-                if (forest.TryGetStand(tile, out var stand)) machine.UnitPrice = TimberPrice(stand.Species);
-                double price = machine.UnitPrice > 0 ? machine.UnitPrice : TimberPrice(ForestSpecies.None);
-                var extracted = new WorkResult<float>();
-                foreach (int unit in forest.ExtractTimberWork(tile, Math.Min((float)machine.Rule("machine.felling", dt, forest.AvailableTimber(tile)), Math.Max(0, machine.Capacity - machine.Cargo)), extracted)) yield return unit;
-                float cut = extracted.Value;
-                machine.Cargo += cut; machine.CargoValue += cut * price;
+                if (!machine.HomeRequested && InTimberSource(tile, machine.SourceCompartment) && SiteAt(tile) is { } site) {
+                    float available = forest.AvailableTimber(tile, site.MarkedTrees);
+                    float request = Math.Min((float)machine.Rule("machine.felling", dt / OutdoorWorkTimeFactor(tile), available), Math.Max(0, machine.Capacity - machine.Cargo));
+                    if (request > 0) {
+                        var choice = new WorkResult<ProcessorStem?>();
+                        foreach (int unit in FindProcessorStemWork(machine, site, choice)) yield return unit;
+                        if (choice.Value is { } target) {
+                            bool reached = ReachProcessorStem(machine, target, dt);
+                            machine.ProcessorStem = target;
+                            if (!reached) { Fuel(machine, machine.Rule("machine.fuel", dt)); yield break; }
+                            var extracted = new WorkResult<float>();
+                            foreach (int unit in forest.ExtractTimberWork(tile, request, extracted, site.MarkedTrees, target.Id)) yield return unit;
+                            if (target.Standing && extracted.Value > 0 && Tuning[Tune.SeasonalForestry] >= .5) ConsumeCampRation(site);
+                            if (target.Species != ForestSpecies.None) machine.UnitPrice = TimberPrice(target.Species);
+                            double price = machine.UnitPrice > 0 ? machine.UnitPrice : TimberPrice(ForestSpecies.None);
+                            if (FollowedTreeId != 0 && target.Id == FollowedTreeId && extracted.Value > 0)
+                                machine.FollowedTreeInLoad = target.Id;
+                            site.ExtractedVolume += extracted.Value;
+                            machine.Cargo += extracted.Value;
+                            machine.CargoValue += extracted.Value * price;
+                            machine.Grades += Classify(target.Diameter, extracted.Value, price);
+                        } else machine.ProcessorStem = null;
+                    }
+                }
                 Fuel(machine, machine.Rule("machine.fuel", dt));
             }
             else if (machine.State == ForestMachineState.Unloading)
@@ -489,10 +616,11 @@ namespace ForesTycoon
                 if (!UnloadStep(machine, machine.Tile, dt)) yield break;
             }
             // The project decides whether to continue locally or request a topology query.
-            var operation = machine.Workflow(MachineWorkflowStage.BeforeWorkSearch, dt, forest.AvailableTimber(machine.Tile));
+            var operation = machine.Workflow(MachineWorkflowStage.BeforeWorkSearch, dt, SourceTimber(machine.Tile, machine.SourceCompartment));
             if (operation == MachineWorkflowOperation.Continue) yield break;
             var timberResult = new WorkResult<int[]>();
-            if (operation is MachineWorkflowOperation.GoToWork or MachineWorkflowOperation.SearchForWork) foreach (int unit in FindPathWork(null, machine.Tile, t => ContainsTile(t) && forest.AvailableTimber(t) > .001f, timberResult, agent: machine)) yield return unit;
+            if (operation is MachineWorkflowOperation.GoToWork or MachineWorkflowOperation.SearchForWork)
+                foreach (int unit in FindPathWork(null, machine.Tile, t => SourceTimber(t, machine.SourceCompartment) > 0, timberResult, agent: machine)) yield return unit;
             int[] timber = timberResult.Value;
             machine.HasWork = timber != null;
             if (operation == MachineWorkflowOperation.SearchForWork) operation = machine.Workflow(MachineWorkflowStage.AfterWorkSearch, dt, reachable: timber != null);
@@ -503,7 +631,7 @@ namespace ForesTycoon
                 int[] toStack = stackResult.Value;
                 if (toStack != null) { Drive(machine, toStack, ForestMachineState.Unloading); yield break; }
                 Status = $"{MachineName(machine)} nem jut vissza a sarangjához.";
-                machine.State = ForestMachineState.Parked;
+                machine.State = ForestMachineState.Parked; machine.PathBlocked = true;
                 yield break;
             }
             if (operation == MachineWorkflowOperation.ReturnHome) { foreach (int unit in GoHomeWork(machine)) yield return unit; }
@@ -514,13 +642,17 @@ namespace ForesTycoon
         private IEnumerable<int> UpdateForwarderWork(ForestMachine machine, double dt, Dictionary<int, List<SupplyEdge>> supply)
         {
             var source = machine.Source;
+            machine.DestinationGrade = DestinationGrade(machine.Destination);
             if (machine.State is ForestMachineState.Loading or ForestMachineState.Unloading)
             {
                 int transferTile = machine.State == ForestMachineState.Loading ? source.Tile : machine.Destination;
-                if (!terrain.IsNetworkTile(machine.Tile) || !DestinationDocks(transferTile).Contains(machine.Tile)) {
+                if (machine.State == ForestMachineState.Unloading && MillAt(transferTile) is { AcceptsWood: false } ||
+                    !terrain.IsNetworkTile(machine.Tile) || !DestinationDocks(transferTile).Contains(machine.Tile)) {
                     Status = "A forwarder rakodóhelye nem elérhető; a faanyag a gépnél marad."; yield break;
                 }
-                bool done = ForwarderLoading.Step(machine, dt, (amount, value) => Receive(machine.Destination, amount, value));
+                float space = machine.State == ForestMachineState.Unloading ? StackAt(machine.Destination)?.FreeSpace ?? float.PositiveInfinity : float.PositiveInfinity;
+                if (space <= 0) { Status = "A kihordó a megtelt rakodó ürítésére vár."; yield break; }
+                bool done = ForwarderLoading.Step(machine, dt, (amount, value) => Receive(machine.Destination, amount, value, machine.GrappleGrades), space);
                 Fuel(machine, machine.Rule("machine.fuel", dt));
                 if (!done) yield break;
             }
@@ -535,8 +667,12 @@ namespace ForesTycoon
                 var goal = delivering ? ForestMachineState.Unloading : ForestMachineState.Loading;
                 var result = new WorkResult<int[]>();
                 foreach (int unit in ForwarderPathWork(machine, machine.Tile, destination, result)) yield return unit;
-                if (result.Value != null) Drive(machine, result.Value, goal);
-                else machine.State = ForestMachineState.Parked;
+                if (result.Value != null) {
+                    Drive(machine, result.Value, goal);
+                    if (delivering && machine.Cargo > 0)
+                        foreach (int unit in DescribeLoadedRoute(machine, result.Value)) yield return unit;
+                }
+                else { machine.State = ForestMachineState.Parked; machine.PathBlocked = true; }
                 yield break;
             }
             if (operation == MachineWorkflowOperation.ReturnHome) { foreach (int unit in GoHomeWork(machine)) yield return unit; }

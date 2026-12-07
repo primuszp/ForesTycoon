@@ -8,8 +8,17 @@ namespace ForesTycoon
     {
         internal void DrawTerrainBase()
         {
-            DrawCachedTerrain();
-            DrawFoundationTerrainSurfaces();
+            if (CurvedEstate) {
+                DrawCachedTerrain(draw: false, decorOnly: true);
+                TrimStaticCache();
+                RenderDevice.Visuals.Kind = SurfaceKind.CurvedGround;
+                DrawReliefLand();
+                RenderDevice.Visuals.Kind = SurfaceKind.Ground;
+            }
+            else {
+                DrawCachedTerrain();
+                DrawFoundationTerrainSurfaces();
+            }
         }
 
         private void DrawTerrainTileQuad(Tile tile)
@@ -26,9 +35,9 @@ namespace ForesTycoon
             DynamicPrimitiveBatch.Color4(TileShading.Shade(CornerColor(tile.N), w, s, e)); DynamicPrimitiveBatch.Vertex3(n);
         }
 
-        internal void DrawTerrainDecals(RenderContext context = default, bool winter = false)
+        internal void DrawTerrainDecals(RenderContext context = default, bool winter = false, bool inspect = false)
         {
-            DrawCachedGrid(winter);
+            DrawCachedGrid(winter, inspect);
         }
 
         private void DrawTileGrid(Tile tile, Color terrainLine)
@@ -60,7 +69,7 @@ namespace ForesTycoon
         /// <summary>The soil profile under a tile, top down; set by the world. Without it the sides show plain earth.</summary>
         internal Func<int, SideLayer[]> SideProfile;
 
-        private const float PlinthBase = -16.0f;
+        internal const float PlinthBase = -16.0f;
         private static readonly Color PlainEarth = Color.FromArgb(185, 148, 100);
         private static readonly Color BedrockColor = GameWorld.Hex(SoilHorizon.Bedrock);
         private static readonly Color PlinthBottom = Color.FromArgb(130, 100, 65);
@@ -77,22 +86,35 @@ namespace ForesTycoon
         /// </summary>
         internal void DrawSkirts()
         {
-            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
+            skirtBuffer ??= new VertexBuffer(PrimitiveTopology.Triangles);
+            if (skirtDirty)
             {
-                int tilesU = nodeCols - 1, tilesV = nodeRows - 1;
-                CurvedSide(tilesU, j => getNodeByCoords(j, 0), t => getTileByCoords(t, 0), reverse: false, light: 1f);
-                CurvedSide(tilesU, j => getNodeByCoords(j, nodeRows - 1), t => getTileByCoords(t, nodeRows - 2), reverse: true, light: 1f);
-                CurvedSide(tilesV, j => getNodeByCoords(0, j), t => getTileByCoords(0, t), reverse: true, light: .9f);
-                CurvedSide(tilesV, j => getNodeByCoords(nodeCols - 1, j), t => getTileByCoords(nodeCols - 2, t), reverse: false, light: .9f);
+                skirtBuffer.SetData(DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, EmitSkirts), retainCpuCopy: false);
+                skirtDirty = false;
+                SkirtBuilds++;
+            }
+            skirtBuffer.DrawArray();
+        }
 
-                DynamicPrimitiveBatch.Color3(PlinthBottom);
-                Node sw = getNodeByCoords(0, 0), se = getNodeByCoords(nodeCols - 1, 0);
-                Node ne = getNodeByCoords(nodeCols - 1, nodeRows - 1), nw = getNodeByCoords(0, nodeRows - 1);
-                DynamicPrimitiveBatch.Vertex3(sw.xPos, sw.yPos, PlinthBase);
-                DynamicPrimitiveBatch.Vertex3(se.xPos, se.yPos, PlinthBase);
-                DynamicPrimitiveBatch.Vertex3(ne.xPos, ne.yPos, PlinthBase);
-                DynamicPrimitiveBatch.Vertex3(nw.xPos, nw.yPos, PlinthBase);
-            });
+        private VertexBuffer skirtBuffer;
+        private bool skirtDirty = true;
+        internal int SkirtBuilds { get; private set; }
+
+        internal void EmitSkirts()
+        {
+            int tilesU = nodeCols - 1, tilesV = nodeRows - 1;
+            CurvedSide(tilesU, j => getNodeByCoords(j, 0), t => getTileByCoords(t, 0), reverse: false, light: 1f);
+            CurvedSide(tilesU, j => getNodeByCoords(j, nodeRows - 1), t => getTileByCoords(t, nodeRows - 2), reverse: true, light: 1f);
+            CurvedSide(tilesV, j => getNodeByCoords(0, j), t => getTileByCoords(0, t), reverse: true, light: .9f);
+            CurvedSide(tilesV, j => getNodeByCoords(nodeCols - 1, j), t => getTileByCoords(nodeCols - 2, t), reverse: false, light: .9f);
+
+            DynamicPrimitiveBatch.Color3(PlinthBottom);
+            Node sw = getNodeByCoords(0, 0), se = getNodeByCoords(nodeCols - 1, 0);
+            Node ne = getNodeByCoords(nodeCols - 1, nodeRows - 1), nw = getNodeByCoords(0, nodeRows - 1);
+            DynamicPrimitiveBatch.Vertex3(sw.xPos, sw.yPos, PlinthBase);
+            DynamicPrimitiveBatch.Vertex3(se.xPos, se.yPos, PlinthBase);
+            DynamicPrimitiveBatch.Vertex3(ne.xPos, ne.yPos, PlinthBase);
+            DynamicPrimitiveBatch.Vertex3(nw.xPos, nw.yPos, PlinthBase);
         }
 
         private const int SideSamplesPerTile = 4;
@@ -134,6 +156,10 @@ namespace ForesTycoon
                 Node a = node(j), b = node(j + 1);
                 position[i] = new Vector3(a.xPos + (b.xPos - a.xPos) * f, a.yPos + (b.yPos - a.yPos) * f, 0);
                 top[i] = height[j] + (height[j + 1] - height[j]) * f;
+                if (CurvedEstate) {
+                    var edge = tile(j);
+                    top[i] = TerrainStudyMesh.HeightAt(ContactPatch(edge), position[i].X, position[i].Y);
+                }
                 float surface = CatmullRom(smooth, j, f);
                 // Blend the two tiles whose centres surround this point; profiles of different length use the nearer one.
                 float c = s - .5f; int left = Math.Clamp((int)MathF.Floor(c), 0, tiles - 1), right = Math.Clamp(left + 1, 0, tiles - 1);
@@ -145,7 +171,10 @@ namespace ForesTycoon
                 {
                     if (k < pl.Length)
                     {
-                        depth += pl[k].Depth + (pr[k].Depth - pl[k].Depth) * w;
+                        // Real horizons swell and pinch along a cut: each one's thickness wanders smoothly (70-130 %)
+                        // with its own world-space noise, so bands stay ordered but never read as ruled stripes.
+                        float wander = .7f + .6f * ValueNoise(position[i].X / 9f, position[i].Y / 9f, 61 + 17 * k);
+                        depth += (pl[k].Depth + (pr[k].Depth - pl[k].Depth) * w) * wander;
                         colour[i, k] = Mix(pl[k].Color, pr[k].Color, w);
                     }
                     else colour[i, k] = colour[i, Math.Max(0, k - 1)];

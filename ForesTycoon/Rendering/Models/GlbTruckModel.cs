@@ -130,10 +130,12 @@ namespace ForesTycoon
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             owner.Check();
-            int visibleCargo=(int)MathF.Ceiling(Math.Clamp(cargoFill,0,1)*cargoCount),cargoIndex=0;
+            float loaded = Math.Clamp(cargoFill, 0, 1) * cargoCount;
+            int cargoIndex = 0;
             foreach(var part in drawParts){
                 if (rigFrames != null && part.Category == "wheel") continue;
-                if(part.Category=="cargo" && cargoIndex++>=visibleCargo)continue;
+                float length = part.Category == "cargo" ? Math.Clamp(loaded - cargoIndex++, 0, 1) : 1;
+                if (length == 0) continue;
                 if(part.Buffer==null){
                     var candidate = new VertexBuffer(PrimitiveTopology.Triangles);
                     try { candidate.SetData(part.Vertices,false); part.Buffer = candidate; }
@@ -146,6 +148,8 @@ namespace ForesTycoon
                     Matrix4 local=part.Category=="wheel"?
                         Matrix4.CreateTranslation(-part.Pivot)*Matrix4.CreateRotationY(-wheelAngle)*Matrix4.CreateRotationZ(steer)*Matrix4.CreateTranslation(part.Pivot):
                         suspension ?? Matrix4.Identity;
+                    if (length < 1)
+                        local = Matrix4.CreateTranslation(-part.Pivot) * Matrix4.CreateScale(length, 1, 1) * Matrix4.CreateTranslation(part.Pivot) * local;
                     RenderDevice.SetModel(local*(rigFrames?.Tractor ?? transform));
                     var visuals = RenderDevice.Visuals;
                     SurfaceKind previousKind = visuals?.Kind ?? SurfaceKind.Vehicle;

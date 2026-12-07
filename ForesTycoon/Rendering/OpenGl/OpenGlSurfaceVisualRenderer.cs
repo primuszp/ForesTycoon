@@ -12,6 +12,9 @@ namespace ForesTycoon.OpenGl
         private bool disposed, initialized;
         private IEnumerator<int> initialization, environmentUpload;
         private int program, depthProgram, textures, shadowTexture, shadowFramebuffer;
+        private readonly Dictionary<SurfaceKind, int> materialPrograms = new();
+        private readonly HashSet<int> globalsUploaded = new();
+        private readonly Dictionary<int, Matrix4> uploadedCameras = new();
         private int environmentTexture;
         private float[] environmentPixels;
         // The per-tile ground map (pattern, steep pattern, steep blend) and the terrain ground revision it was built from.
@@ -25,14 +28,15 @@ namespace ForesTycoon.OpenGl
         public bool ShadowPass { get; private set; }
         public Matrix4 ShadowCamera => lightMatrix;
         public Vector4 Atmosphere => settings.Weather ? new Vector4(weather.Cloud, weather.Storm, weather.Flash, weather.Wetness) : Vector4.Zero;
+        /// <summary>Diagnostics: a uniform drought stress (0-1) on the whole ground instead of the environment's; negative is off.</summary>
+        public float DroughtOverride { get; set; } = -1;
+        public Vector4 WeatherMotion => settings.Weather ? new Vector4(weather.Blizzard, weather.CloudOffset.X, weather.CloudOffset.Y, settings.Clouds ? 1 : 0) : Vector4.Zero;
         public bool ShadowsReady => shadowsReady;
         public bool Active => settings.Enhanced && initialized || ShadowPass;
         private Matrix4 lightMatrix;
         private Vector3 sun;
         private bool shadowsReady;
         private int shadowSize;
-        private bool globalsUploaded, mainCameraUploaded, shadowCameraUploaded;
-        private Matrix4 mainCamera, shadowCamera;
 
         internal OpenGlSurfaceVisualRenderer(GraphicsSettings settings, WeatherVisualState weather, EnvironmentSystem environment = null, Terrain terrain = null)
         { this.settings = settings; this.weather = weather; this.environment = environment; environmentTerrain = terrain; }
@@ -64,13 +68,17 @@ namespace ForesTycoon.OpenGl
             initialization.Dispose(); initialization = null; initialized = true; return true;
         }
 
-        public void BeginFrame()
+        private float waterTime;
+
+        public void BeginFrame(float waterTime)
         {
             ObjectDisposedException.ThrowIf(disposed, this); owner.Check();
+            this.waterTime = waterTime;
             float az = MathHelper.DegreesToRadians(settings.SunAzimuth), el = MathHelper.DegreesToRadians(settings.SunElevation);
             sun = new Vector3(MathF.Cos(az) * MathF.Cos(el), MathF.Sin(az) * MathF.Cos(el), MathF.Sin(el));
             shadowsReady = false;
-            globalsUploaded = mainCameraUploaded = shadowCameraUploaded = false;
+            globalsUploaded.Clear();
+            uploadedCameras.Clear();
             if (settings.Enhanced && !PrepareOneUnit()) return;
             if (settings.Enhanced && environment != null)
             {
@@ -93,7 +101,7 @@ namespace ForesTycoon.OpenGl
             }
         }
 
-        public void RenderShadows(Terrain terrain, Action draw)
+        public void RenderShadows(Terrain terrain, Action<float> draw)
         {
             ObjectDisposedException.ThrowIf(disposed, this); owner.Check();
             if (!settings.Enhanced || !initialized || !settings.Lighting || !settings.Shadows) return;
@@ -112,7 +120,7 @@ namespace ForesTycoon.OpenGl
                 using (RenderDevice.CreateStateScope().Enable(RenderCapability.DepthTest).Disable(RenderCapability.Blend).DepthWrite(true).PolygonOffset(2, 4))
                 {
                     GL.Clear(ClearBufferMask.DepthBufferBit);
-                    draw();
+                    draw(shadowSize / (radius * 2));
                 }
                 shadowsReady = true;
             }
@@ -127,22 +135,25 @@ namespace ForesTycoon.OpenGl
         public void Use(float outlineWidth = 0)
         {
             ObjectDisposedException.ThrowIf(disposed, this); owner.Check();
-            int shader = ShadowPass ? depthProgram : program;
+            var materialKind = Kind == SurfaceKind.CurvedGround ? SurfaceKind.Ground : Kind;
+            int shader = ShadowPass ? depthProgram :
+                RenderDevice.LodRange == Vector2.UnitY && materialPrograms.TryGetValue(materialKind, out int material) ? material : program;
             GL.UseProgram(shader);
-            GL.Uniform2(GlProgram.Uniform(shader, "lod_range"), RenderDevice.LodRange);
+            if (shader == program) GL.Uniform2(GlProgram.Uniform(shader, "lod_range"), RenderDevice.LodRange);
             Matrix4 model = RenderDevice.Model;
             Matrix4 camera = ShadowPass ? lightMatrix : RenderDevice.ViewProjection;
             GL.UniformMatrix4(GlProgram.Uniform(shader, "model"), false, ref model);
-            if (ShadowPass ? !shadowCameraUploaded || shadowCamera != camera : !mainCameraUploaded || mainCamera != camera)
+            if (!uploadedCameras.TryGetValue(shader, out Matrix4 uploadedCamera) || uploadedCamera != camera)
             {
                 GL.UniformMatrix4(GlProgram.Uniform(shader, "camera"), false, ref camera);
-                if (ShadowPass) { shadowCamera = camera; shadowCameraUploaded = true; }
-                else { mainCamera = camera; mainCameraUploaded = true; }
+                uploadedCameras[shader] = camera;
             }
-            GL.Uniform1(GlProgram.Uniform(shader, "kind"), (int)Kind);
+            GL.Uniform1(GlProgram.Uniform(shader, "kind"), (int)materialKind);
             if (ShadowPass) return;
+            if (materialKind == SurfaceKind.Ground || shader == program)
+                GL.Uniform1(GlProgram.Uniform(shader, "curved_ground"), Kind == SurfaceKind.CurvedGround ? 1 : 0);
             GL.Uniform1(GlProgram.Uniform(shader, "outline_width"), outlineWidth);
-            if (!globalsUploaded)
+            if (globalsUploaded.Add(shader))
             {
                 GL.UniformMatrix4(GlProgram.Uniform(shader, "light_matrix"), false, ref lightMatrix);
                 GL.Uniform1(GlProgram.Uniform(shader, "textured"), settings.Textures ? 1 : 0);
@@ -158,10 +169,13 @@ namespace ForesTycoon.OpenGl
                 GL.Uniform1(GlProgram.Uniform(shader, "flash"), settings.Weather ? weather.Flash : 0);
                 GL.Uniform1(GlProgram.Uniform(shader, "storm"), settings.Weather ? weather.Storm : 0);
                 GL.Uniform1(GlProgram.Uniform(shader, "time"), (float)(weather.Time % 4096));
+                if (shader == program) GL.Uniform1(GlProgram.Uniform(shader, "water_time"), waterTime);
+                GL.Uniform4(GlProgram.Uniform(shader, "weather_motion"), WeatherMotion);
                 GL.Uniform1(GlProgram.Uniform(shader, "materials"), 0);
                 GL.Uniform1(GlProgram.Uniform(shader, "environment_map"), 5);
                 GL.Uniform1(GlProgram.Uniform(shader, "ground_map"), 6);
                 GL.Uniform1(GlProgram.Uniform(shader, "ground_active"), groundTexture != 0 ? 1 : 0);
+                GL.Uniform1(GlProgram.Uniform(shader, "drought_override"), DroughtOverride);
                 GL.Uniform1(GlProgram.Uniform(shader, "environment_active"), environment != null && environmentRevision != ulong.MaxValue && settings.AutomaticWeather && settings.Weather ? 1 : 0);
                 if (environmentTerrain != null)
                 {
@@ -169,7 +183,6 @@ namespace ForesTycoon.OpenGl
                     GL.Uniform4(GlProgram.Uniform(shader, "environment_bounds"), min.X, min.Y, max.X - min.X, max.Y - min.Y);
                 }
                 GL.Uniform1(GlProgram.Uniform(shader, "shadow_map"), 1);
-                globalsUploaded = true;
             }
             GL.ActiveTexture(TextureUnit.Texture5); GL.BindTexture(TextureTarget.Texture2D, environmentTexture);
             GL.ActiveTexture(TextureUnit.Texture6); GL.BindTexture(TextureTarget.Texture2D, groundTexture);
@@ -184,7 +197,8 @@ namespace ForesTycoon.OpenGl
             if (environmentTerrain == null || groundRevision == environmentTerrain.GroundRevision) return;
             int columns = environmentTerrain.Settings.TileColumns, rows = environmentTerrain.Settings.TileRows;
             if (groundPixels?.Length != columns * rows * 4) groundPixels = new byte[columns * rows * 4];
-            environmentTerrain.FillGroundMap(groundPixels);
+            var region = environmentTerrain.ChangedGround(groundRevision);
+            environmentTerrain.FillGroundMap(groundPixels, region);
             GL.ActiveTexture(TextureUnit.Texture6);
             if (groundTexture == 0)
             {
@@ -195,7 +209,11 @@ namespace ForesTycoon.OpenGl
                 GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
             }
             GL.BindTexture(TextureTarget.Texture2D, groundTexture);
-            GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.Rgba8, columns, rows, 0, PixelFormat.Rgba, PixelType.UnsignedByte, groundPixels);
+            if (groundRevision == 0)
+                GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.Rgba8, columns, rows, 0, PixelFormat.Rgba, PixelType.UnsignedByte, groundPixels);
+            else
+                GL.TexSubImage2D(TextureTarget.Texture2D, 0, region.X, region.Y, region.Width, region.Height, PixelFormat.Rgba, PixelType.UnsignedByte, groundPixels);
+            environmentTerrain.GroundUploaded();
             GL.ActiveTexture(TextureUnit.Texture0);
             groundRevision = environmentTerrain.GroundRevision;
         }
@@ -236,7 +254,7 @@ namespace ForesTycoon.OpenGl
 
         private IEnumerable<int> InitializeWork()
         {
-            string vertex = @"#version 330 core
+            string vertex = @"
 layout(location=0) in vec3 position;
 layout(location=1) in vec4 color;
 layout(location=2) in vec3 normal;
@@ -246,31 +264,45 @@ out vec3 world, smooth_normal;
 out vec4 tint, light_position;
 " + OpenGlForestGrowthShader.Shader + @"
 void main() {
+#if SURFACE_KIND == 1 || SURFACE_KIND == 2 || SURFACE_KIND == 8
+    vec4 p = model * vec4(position, 1);
+    smooth_normal = mat3(model) * normal; forest_foliage = 1.0; tint = color;
+#else
     vec3 n = forestNormal(normal);
     vec4 p = model * vec4(forestPoint(position) + n * outline_width, 1);
-    world = p.xyz; smooth_normal = mat3(transpose(inverse(model))) * n;
-    tint = forestTint(color); light_position = light_matrix * p;
+    smooth_normal = mat3(transpose(inverse(model))) * n;
+    tint = forestTint(color);
+#endif
+    world = p.xyz; light_position = light_matrix * p;
     gl_Position = camera * p;
+#if SURFACE_KIND == 6
+    // Every crown triangle belongs to one individual. Reject a bare crown
+    // before rasterization, allowing early depth tests on the remaining crowns.
+    if (forest_foliage <= 0.0) gl_Position = vec4(2,2,2,1);
+#endif
 }";
-            string fragment = @"#version 330 core
-" + OpenGlForestGrowthShader.FragmentShader + @"
+            string fragment = @"
+" + OpenGlForestGrowthShader.FragmentShader + OpenGlForestGrowthShader.LodMaskShader + @"
 in vec3 world, smooth_normal;
 in vec4 tint, light_position;
 out vec4 output_color;
-uniform vec2 lod_range;
-void lodMask(){
-    float rank=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715))));
-    if(rank<lod_range.x||rank>=lod_range.y)discard;
-}
 uniform sampler2DArray materials;
 uniform sampler2DShadow shadow_map;
 uniform sampler2D environment_map;
 uniform vec4 environment_bounds;
 uniform int environment_active;
+uniform float drought_override;
 uniform sampler2D ground_map;
 uniform int ground_active;
-uniform int kind, textured, lit, shadowed;
+#ifdef SURFACE_KIND
+const int kind = SURFACE_KIND;
+#else
+uniform int kind;
+#endif
+uniform int textured, lit, shadowed;
+uniform int curved_ground;
 uniform float outline_width, time, flash, storm;
+uniform float water_time;
 uniform int clouds;
 uniform vec3 sun, sun_tint, sky_tint, ground_tint;
 uniform vec4 climate;
@@ -280,12 +312,21 @@ float shadow(vec3 n) {
     vec3 p = light_position.xyz / light_position.w * 0.5 + 0.5;
     if(p.z <= 0 || p.z >= 1 || any(lessThan(p.xy, vec2(0))) || any(greaterThan(p.xy, vec2(1)))) return 1.0;
     float bias = max(0.00025, 0.0012 * (1 - max(dot(n, sun), 0)));
-    float s = 0;
-    for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++)
-        s += texture(shadow_map, vec3(p.xy + vec2(x,y)/vec2(textureSize(shadow_map,0)), p.z-bias));
-    return s/9;
+    // The 3x3 grid of bilinear comparisons covers four texels per axis.
+    // Combine adjacent pairs with their original weights and sample four times.
+    vec2 size = vec2(textureSize(shadow_map,0));
+    vec2 texel = p.xy * size - 0.5, f = fract(texel);
+    vec2 left = 2.0 - f, right = 1.0 + f;
+    vec2 centre = floor(texel) + 0.5;
+    vec2 a = (centre - 1.0 + 1.0 / left) / size;
+    vec2 b = (centre + 1.0 + f / right) / size;
+    float z = p.z - bias;
+    return (left.x * left.y * texture(shadow_map, vec3(a, z))
+        + right.x * left.y * texture(shadow_map, vec3(b.x, a.y, z))
+        + left.x * right.y * texture(shadow_map, vec3(a.x, b.y, z))
+        + right.x * right.y * texture(shadow_map, vec3(b, z))) / 9.0;
 }
-" + OpenGlBarkShader.Noise + OpenGlBarkShader.Pattern + @"
+" + OpenGlBarkShader.Noise + OpenGlWeatherShading.Functions + OpenGlBarkShader.Pattern + @"
 vec3 foliagePattern(int code, vec3 c, vec3 w, vec3 n){
     // Species-specific, mipmapped leaf/needle clusters. Triplanar sampling follows the
     // whole rounded crown without UV seams; geometry keeps its original silhouette.
@@ -296,8 +337,15 @@ vec3 foliagePattern(int code, vec3 c, vec3 w, vec3 n){
     vec3 p = w * scale;
     float leaves = dot(weights, vec3(texture(materials, vec3(p.yz, layer)).r,
         texture(materials, vec3(p.xz, layer)).r, texture(materials, vec3(p.xy, layer)).r));
+    // A second, coarser and rotated sampling breaks the visible repeat of the cluster cells.
+    vec3 q = vec3(p.x*0.8 - p.y*0.6, p.x*0.6 + p.y*0.8, p.z) * 0.43 + 0.37;
+    float coarse = dot(weights, vec3(texture(materials, vec3(q.yz, layer)).r,
+        texture(materials, vec3(q.xz, layer)).r, texture(materials, vec3(q.xy, layer)).r));
+    leaves = mix(leaves, coarse, 0.4);
+    // Broad light and shade masses, like sunlit and shaded leaf clumps of a real crown.
+    float clumps = 0.93 + 0.14 * surfaceNoise2(w.xy * 0.55 + w.z * 0.35);
     float under = 0.82 + 0.20*smoothstep(-0.5, 0.7, n.z);
-    return c * under * mix(0.86, 1.14, clamp((leaves - 0.53) / 0.30, 0.0, 1.0));
+    return c * under * clumps * mix(0.9, 1.1, clamp((leaves - 0.53) / 0.30, 0.0, 1.0));
 }
 // The ground's detail from the per-tile ground map: each tile blends its ground and steep patterns, and the four tiles
 // around the point blend bilinearly, so patterns fade across tile edges like the vertex colours do. The map holds the
@@ -312,13 +360,13 @@ float groundDetail(vec2 uv){
     return mix(mix(groundTile(i, uv), groundTile(i + ivec2(1, 0), uv), f.x),
                mix(groundTile(i + ivec2(0, 1), uv), groundTile(i + ivec2(1, 1), uv), f.x), f.y);
 }
-float cloudDensity(vec2 p){
-    p=p/42.0-vec2(time*0.012,time*0.004);
-    return smoothstep(0.28,0.72,surfaceNoise2(p)*0.65+surfaceNoise2(p*2.03)*0.25+surfaceNoise2(p*4.1)*0.1);
-}
 void main() {
-    lodMask();
+#ifndef SURFACE_KIND
+    forestLodMask();
+#endif
+#if !defined(SURFACE_KIND) || SURFACE_KIND == 0
     forestLeafMask();
+#endif
 
     if(kind == 0) { output_color = tint; return; }
     if(outline_width > 0 && (kind == 4 || kind == 9 || kind == 10)) { output_color = vec4(0.07,0.085,0.09,1); return; }
@@ -326,7 +374,7 @@ void main() {
     vec3 face = cross(dFdx(world),dFdy(world));
     vec3 n = length(face)>0.000001 ? normalize(face) : vec3(0,0,1);
     if(!gl_FrontFacing) n = -n;
-    if((kind == 5 || kind == 6 || kind == 4 || kind == 9 || kind == 10) && length(smooth_normal)>0.1) n = normalize(smooth_normal);
+    if((kind == 5 || kind == 6 || kind == 4 || kind == 9 || kind == 10 || (kind == 1 && curved_ground != 0)) && length(smooth_normal)>0.1) n = normalize(smooth_normal);
     if(kind == 1 || kind == 3 || kind == 7 || kind == 8 || kind >= 11) { if(n.z<0) n=-n; }
     vec3 base = pow(max(tint.rgb,vec3(0)),vec3(2.2));
     int species_code = (kind == 5 || kind == 6) ? int(tint.a*255.0 + 0.5) - 246 : 0;
@@ -336,7 +384,7 @@ void main() {
     float detail = 1;
     float materialPatch = texture(materials, vec3(world.xy/24.0,1)).r;
     if(textured != 0) {
-        float layer = kind == 3 ? 5 : (kind == 11 ? 2 : (kind == 5 ? 3 : (kind == 8 || kind == 2 || kind == 12 || kind == 13 ? 1 : 0)));
+        float layer = kind == 14 ? 23 : kind == 3 ? 5 : (kind == 11 ? 25 : (kind == 5 ? 3 : (kind == 8 || kind == 2 || kind == 12 || kind == 13 ? 1 : 0)));
         vec2 uv = kind == 5 || kind == 2 ? vec2(world.x+world.y,world.z)/4.0 : world.xy/5.0;
         detail = texture(materials,vec3(uv,layer)).r / 0.84;
         if(kind == 1 && ground_active != 0) detail = groundDetail(uv) / 0.84;
@@ -345,6 +393,12 @@ void main() {
         if(kind == 4 || kind == 9) detail = 1;
         if(kind == 10) detail = 0.88 + 0.16*surfaceNoise2(vec2(world.x+world.y,world.z)*12);
         if(kind == 2) detail *= 0.92 + 0.08*sin(world.z*1.8 + materialPatch*2);
+        // Gravel pebbles read at road scale: a finer repeat than the generic ground patterns.
+        if(kind == 11) detail = mix(detail, texture(materials,vec3(world.xy/2.2,25)).r / 0.84, 0.6);
+        // Skid-trail ruts: churned, streaky mud with darker water-holding pockets.
+        if(kind == 12) detail *= 0.80 + 0.26*surfaceNoise2(world.xy*5.0) - 0.12*smoothstep(0.62,0.85,surfaceNoise2(world.xy*1.3));
+        // Asphalt ages unevenly: lighter oxidised patches and darker repair seals.
+        if(kind == 3) detail *= 0.93 + 0.1*smoothstep(0.3,0.8,surfaceNoise2(world.xy*0.35)) - 0.08*step(0.78,surfaceNoise2(world.xy*0.9+7.0));
         if(crown_species > 0) {
             detail = 1;
             base = foliagePattern(crown_species, base, world, n);
@@ -354,6 +408,9 @@ void main() {
         }
     }
     base *= detail;
+    // Rounded banks: the sward thins and dries on the steeper faces, so a slope reads as a bank, not a shadow band.
+    bool rounded = kind == 1 && curved_ground != 0;
+    if(rounded) base = mix(base, base*vec3(1.16,1.0,0.74), smoothstep(0.95,0.72,n.z)*(0.35+0.3*materialPatch));
     // The season colours green ground: fresh in spring, straw in autumn, faded in winter (snow covers it later).
     if(kind == 1 || kind == 8) {
         float green = clamp((base.g - max(base.r, base.b)) * 9.0, 0.0, 1.0);
@@ -363,13 +420,24 @@ void main() {
     vec4 local_environment=environment_active!=0?texture(environment_map,(world.xy-environment_bounds.xy)/environment_bounds.zw):vec4(0);
     float wetness=environment_active!=0?local_environment.r:climate.y;
     if(environment_active!=0&&kind==6)base=mix(base,base*vec3(1.22,0.83,0.52),local_environment.b*0.65);
+    // Drought browns the sward the way an NDVI anomaly reads: green turns to straw in patches, exposed ground first,
+    // while moist soil (green channel) holds its colour longer.
+    if((environment_active!=0||drought_override>0.0)&&(kind==1||kind==8)){
+        float green=clamp((base.g-max(base.r,base.b))*9.0,0.0,1.0);
+        float patchy=0.7+0.6*surfaceNoise2(world.xy*0.09);
+        float stress=max(environment_active!=0?local_environment.b:0.0,drought_override);
+        float soil=environment_active!=0?local_environment.g:0.3;
+        float dry=smoothstep(0.12,0.75,stress*patchy)*(1.0-0.5*soil);
+        float luma=dot(base,vec3(0.2126,0.7152,0.0722));
+        base=mix(base,vec3(1.45,1.12,0.55)*luma,green*dry*0.8);
+    }
     if(kind != 2 && kind != 7) base *= 1 - wetness * (kind == 6 ? 0.08 : (kind == 12 ? 0.42 : kind == 11 ? 0.32 : 0.24));
     bool roadMaterial = kind == 3 || kind == 11 || kind == 12;
     float puddle = roadMaterial ? wetness * smoothstep(0.54,0.76,surfaceNoise2(world.xy*0.65)) * smoothstep(0.75,0.98,n.z) : 0;
     float snow = 0;
-    if(kind != 2 && kind != 5 && kind != 7) {
+    float depth=environment_active!=0?local_environment.a:climate.z;
+    if(depth > 0.08 && kind != 2 && kind != 5 && kind != 7) {
         float up = smoothstep(0.25,0.8,n.z);
-        float depth=environment_active!=0?local_environment.a:climate.z;
         float cover=clamp(depth,0,1);
         // World-space wind-shaped ripples keep neighbouring tile depths visually distinct.
         float drift=surfaceNoise2(vec2(dot(world.xy,vec2(1,0.35))*0.16,dot(world.xy,vec2(-0.35,1))*0.55));
@@ -391,10 +459,16 @@ void main() {
     if(lit != 0) {
         float direct = max(dot(n,sun),0);
         vec3 ambient = mix(vec3(0.62,0.70,0.79),vec3(0.76,0.81,0.88),climate.x);
+        // Wrapped sun and a sky that sees less of a steep face: soft, modelled light on the rounded relief.
+        if(rounded) { direct = max((dot(n,sun)+0.3)/1.3,0); ambient *= 0.84+0.16*n.z; }
         vec3 sunlight = mix(vec3(0.62,0.55,0.43),vec3(0.13,0.14,0.15),climate.x);
         // Beer-Lambert transmittance of a moving, layered coverage field.
-        float transmission = clouds != 0 ? exp(-cloudDensity(world.xy + sun.xy*18)*climate.x*(1.2+storm)) : 1;
-        base *= ambient * sky_tint * (1-storm*0.16) + sunlight * sun_tint * direct * shadow(n) * transmission;
+        if (direct > 0) {
+            float transmission = weatherCloudTransmission(world, sun, climate.x, storm);
+            // A hill's own shadow stays readable on the rounded relief without turning its far side black.
+            direct *= (rounded ? mix(1.0, shadow(n), 0.7) : shadow(n)) * transmission;
+        }
+        base *= ambient * sky_tint * weatherStormAmbient(storm) + sunlight * sun_tint * direct;
         base += vec3(0.65,0.75,1) * flash * (0.35+max(n.z,0)*0.65);
     }
     if(lit != 0 && (kind == 4 || kind == 9 || kind == 10)) {
@@ -404,23 +478,28 @@ void main() {
         if(kind == 4) base += vec3(0.07)*pow(max(dot(n,normalize(sun+vec3(0,-0.7,0.7))),0),28);
     }
     if(kind == 7) {
-        float waves = sin(world.x*2.1+time*1.3)*sin(world.y*1.7-time);
-        base *= 0.93 + waves*0.07;
-        base += vec3(0.04,0.065,0.08) * pow(max(waves,0),8) * (1-climate.x*0.7);
+        // Travelling crests span several tiles; a shorter cross-wave breaks up their highlights.
+        float swell = sin(dot(world.xy, vec2(0.28, 0.19)) - water_time * 1.3);
+        float crossWave = sin(dot(world.xy, vec2(-0.43, 0.61)) - water_time * 1.8);
+        float crest = 0.7 * swell + 0.3 * crossWave;
+        base *= 0.95 + crest * 0.11;
+        base += vec3(0.035,0.06,0.075) * smoothstep(0.5,1.0,crest) * (1-climate.x*0.7);
         // Seeded impacts: each cell has an independent birth time and centre.
-        vec2 cell=floor(world.xy/2.5);
-        float rings=0;
-        for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
-            vec2 c=cell+vec2(x,y);
-            float seed=hash2(c);
-            float cycle=floor(time*1.7+seed*7);
-            float age=fract(time*1.7+seed*7);
-            vec2 centre=(c+vec2(hash2(c+cycle),hash2(c+cycle+13)))*2.5;
-            float distance=length(world.xy-centre);
-            float ring=exp(-pow((distance-age*1.6)/0.055,2));
-            rings+=ring*(1-age)*smoothstep(0,0.08,age);
+        if (climate.w > 0) {
+            vec2 cell=floor(world.xy/2.5);
+            float rings=0;
+            for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+                vec2 c=cell+vec2(x,y);
+                float seed=hash2(c);
+                float cycle=floor(time*1.7+seed*7);
+                float age=fract(time*1.7+seed*7);
+                vec2 centre=(c+vec2(hash2(c+cycle),hash2(c+cycle+13)))*2.5;
+                float distance=length(world.xy-centre);
+                float ring=exp(-pow((distance-age*1.6)/0.055,2));
+                rings+=ring*(1-age)*smoothstep(0,0.08,age);
+            }
+            base += climate.w * vec3(0.045,0.065,0.08) * rings;
         }
-        base += climate.w * vec3(0.045,0.065,0.08) * rings;
     }
     if(roadMaterial || kind == 1 || kind == 13) {
         float wet=wetness*smoothstep(0.7,0.98,materialPatch)*smoothstep(0.75,0.98,n.z);
@@ -432,10 +511,22 @@ void main() {
         base += puddle * climate.w * ripple * vec3(0.012,0.019,0.023);
     }
     base = mix(base,base*vec3(0.91,0.97,1.07),climate.x*0.35);
+    // Blowing snow veils the table in a cold whiteout. Gust bands race downwind with the cloud field, so the
+    // visibility visibly pulses; the ground and low objects stay faintly legible even at full blizzard.
+    if(kind != 2) base = weatherBlizzardVeil(base, world, climate.x);
     output_color = vec4(pow(max(base,vec3(0)),vec3(1.0/2.2)),species_code > 0 || crown_species > 0 ? 1.0 : tint.a);
 }";
-            program = GlProgram.Create(vertex, fragment);
+            const string version = "#version 330 core\n";
+            string noise = $"#define SURFACE_NOISE_LAYER {ProceduralSurfaceTextures.Layers}\n";
+            program = GlProgram.Create(version + "#define SURFACE_KIND -1\n" + vertex, version + noise + fragment);
             yield return 64;
+            // Compile the dominant materials separately. Geometry, sampling and
+            // lighting equations remain shared with the screen-door LOD transition path.
+            foreach (var kind in new[] { SurfaceKind.Ground, SurfaceKind.Wood, SurfaceKind.Foliage, SurfaceKind.ForestFloor, SurfaceKind.Skirt, SurfaceKind.Plain }) {
+                var header = version + $"#define SURFACE_KIND {(int)kind}\n";
+                materialPrograms.Add(kind, GlProgram.Create(header + vertex, header + noise + fragment));
+                yield return 64;
+            }
             depthProgram = GlProgram.Create(@"#version 330 core
 layout(location=0) in vec3 position;
 layout(location=1) in vec4 color;
@@ -445,15 +536,7 @@ out vec4 tint;
 " + OpenGlForestGrowthShader.Shader + @"
 void main(){gl_Position=camera*model*vec4(forestPoint(position),1); tint=forestTint(color);
 }",
-                "#version 330 core\n" + OpenGlForestGrowthShader.FragmentShader + @"uniform vec2 lod_range;
-uniform int kind;
-in vec4 tint;
-
-void lodMask(){
-    float rank=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715))));
-    if(rank<lod_range.x||rank>=lod_range.y)discard;
-}
-void main(){lodMask(); forestLeafMask(); }");
+                "#version 330 core\n" + OpenGlForestGrowthShader.FragmentShader + @"void main(){ forestLeafMask(); }");
             yield return 64;
             var uploaded = new WorkResult<int>();
             foreach (int unit in ProceduralSurfaceTextures.UploadWork(uploaded)) { textures = uploaded.Value; yield return unit; }
@@ -484,6 +567,8 @@ void main(){lodMask(); forestLeafMask(); }");
             initialization?.Dispose(); environmentUpload?.Dispose(); initialization = environmentUpload = null;
             if (program != 0) GlProgram.Delete(program);
             if (depthProgram != 0) GlProgram.Delete(depthProgram);
+            foreach (var material in materialPrograms.Values) GlProgram.Delete(material);
+            materialPrograms.Clear();
             if (textures != 0) GL.DeleteTexture(textures);
             if (shadowTexture != 0) GL.DeleteTexture(shadowTexture);
             if (shadowFramebuffer != 0) GL.DeleteFramebuffer(shadowFramebuffer);

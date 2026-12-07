@@ -48,12 +48,13 @@ namespace ForesTycoon.Rendering
 
             // Twilight blends the sun into the moon over a short band around sunrise and sunset.
             float night = Math.Clamp(-sunHeight * 4f + 0.15f, 0, 1);
-            float golden = Math.Clamp(1 - elevation / 30f, 0, 1) * (1 - night);
-            var noon = new Vector3(1.00f, 0.97f, 0.92f) * (1 + 0.08f * summer);
+            // A long, soft golden band: the diorama spends much of its day in warm afternoon light.
+            float golden = Math.Clamp(1 - elevation / 40f, 0, 1) * (1 - night);
+            var noon = new Vector3(1.05f, 0.97f, 0.84f) * (1 + 0.08f * summer);
             var dusk = new Vector3(1.55f, 0.72f, 0.34f);
             var moon = new Vector3(0.20f, 0.27f, 0.46f);
             Vector3 sunTint = Vector3.Lerp(Vector3.Lerp(noon, dusk, golden * golden), moon, night);
-            var skyDay = new Vector3(1.00f, 1.00f, 1.00f) * (0.96f + 0.06f * summer);
+            var skyDay = new Vector3(1.01f, 0.99f, 0.95f) * (0.96f + 0.06f * summer);
             var skyDusk = new Vector3(1.02f, 0.66f, 0.50f);
             var skyNight = new Vector3(0.30f, 0.37f, 0.60f);
             Vector3 skyTint = Vector3.Lerp(Vector3.Lerp(skyDay, skyDusk, golden), skyNight, night);
@@ -75,7 +76,7 @@ namespace ForesTycoon.Rendering
             // Keyframes at mid-season: spring fresh, summer deep, autumn straw, winter faded; blended around the year.
             Vector3[] keys =
             {
-                new(0.86f, 1.20f, 0.70f),   // spring (0.125)
+                new(0.94f, 1.08f, 0.76f),   // spring (0.125): fresh but not lime
                 new(0.90f, 0.98f, 0.80f),   // summer (0.375)
                 new(1.85f, 1.02f, 0.34f),   // autumn (0.625)
                 new(1.30f, 0.86f, 0.74f),   // winter (0.875)

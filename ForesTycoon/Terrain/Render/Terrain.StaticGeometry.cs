@@ -11,15 +11,25 @@ namespace ForesTycoon
         {
             internal readonly VertexBuffer Land = new VertexBuffer(PrimitiveTopology.Triangles);
             internal readonly VertexBuffer Grid = new VertexBuffer(PrimitiveTopology.Lines);
+            internal readonly VertexBuffer Rocks = new VertexBuffer(PrimitiveTopology.Triangles);
+            internal readonly VertexBuffer Herbs = new VertexBuffer(PrimitiveTopology.Triangles);
+            internal long HerbRevision = -1;
+            // A seasonal herb rebuild in progress: last month's herbs stay on screen until it completes.
+            internal List<Vertex> PendingHerbs;
+            internal int PendingHerbTile;
+            internal long PendingHerbRevision = -1;
+            internal bool HerbsMayLag;   // set by a relief refinement: old herbs may stay a few frames
+            internal ulong DecorVersion = ulong.MaxValue;
             internal ulong Version;
             internal long LastUsed;
-            internal long GpuBytes => Land.GpuPayloadBytes + Grid.GpuPayloadBytes;
-            internal long CpuBytes => Land.CpuPayloadBytes + Grid.CpuPayloadBytes;
-            public void Dispose() { Land.Dispose(); Grid.Dispose(); }
+            internal long GpuBytes => Land.GpuPayloadBytes + Grid.GpuPayloadBytes + Rocks.GpuPayloadBytes + Herbs.GpuPayloadBytes;
+            internal long CpuBytes => Land.CpuPayloadBytes + Grid.CpuPayloadBytes + Rocks.CpuPayloadBytes + Herbs.CpuPayloadBytes;
+            public void Dispose() { Land.Dispose(); Grid.Dispose(); Rocks.Dispose(); Herbs.Dispose(); }
         }
         private readonly Dictionary<TerrainChunk, StaticTerrainGeometry> staticTerrain = new();
         private readonly List<Vertex> staticTerrainScratch = new();
         internal int StaticTerrainRebuilds { get; private set; }
+        internal bool HerbRebuildPending => System.Linq.Enumerable.Any(staticTerrain.Values, g => g.HerbRevision != herbRevision);
         internal long StaticCacheBudgetBytes { get; set; } = 32L * 1024 * 1024;
         internal long StaticGpuPayloadBytes { get; private set; }
         internal long StaticCpuPayloadBytes { get; private set; }
@@ -36,9 +46,12 @@ namespace ForesTycoon
         }
 
         internal void WarmStaticGeometry() => DrawCachedTerrain(chunkIndex.Chunks, false);
-        private void DrawCachedTerrain(IReadOnlyList<TerrainChunk> chunks = null, bool draw = true)
+        private void DrawCachedTerrain(IReadOnlyList<TerrainChunk> chunks = null, bool draw = true, bool decorOnly = false)
         {
+            if (groundDecor && herbRules == null) SetHerbSeason(Rules.GameplayProgram.Default, 3);
             StaticTerrainRebuilds = 0;
+            // A chunk of herbs is hundreds of thousands of vertices (20-40 ms): a new month gets ~2 ms per frame.
+            long herbDeadline = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency / 500;
             foreach (TerrainChunk chunk in chunks ?? visibleChunks)
             {
                 if (!staticTerrain.TryGetValue(chunk, out var geometry))
@@ -46,7 +59,7 @@ namespace ForesTycoon
                     geometry = new StaticTerrainGeometry();
                     staticTerrain.Add(chunk, geometry);
                 }
-                if (geometry.Version != chunk.SurfaceVersion)
+                if (!decorOnly && geometry.Version != chunk.SurfaceVersion)
                 {
                     staticTerrainScratch.Clear();
                     staticTerrainScratch.AddRange(DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () => {
@@ -79,17 +92,68 @@ namespace ForesTycoon
                         }
                     }
                     geometry.Land.SetData(staticTerrainScratch.ToArray(), retainCpuCopy: false);
+                    geometry.DecorVersion = ulong.MaxValue;
                     geometry.Grid.SetData(DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Lines, () => {
                         foreach (int id in chunk.TileIds)
-                            if (!roads.Has(id) && !ShouldDrawStandingWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) DrawTileGrid(tiles[id], GridLineColor);
+                            if (!roads.Has(id) && !HasDynamicWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) DrawTileGrid(tiles[id], GridLineColor);
                     }));
                     geometry.Version = chunk.SurfaceVersion;
                     StaticTerrainRebuilds++;
+                }
+                if (geometry.DecorVersion != map.NavigationVersion)
+                {
+                    staticTerrainScratch.Clear();
+                    AppendChunkRocks(chunk, staticTerrainScratch);
+                    geometry.Rocks.SetData(staticTerrainScratch.ToArray(), retainCpuCopy: false);
+                    geometry.DecorVersion = map.NavigationVersion;
+                    // After a relief refinement the old herbs stay for the few frames a sliced rebuild takes; edits show at once.
+                    geometry.HerbRevision = geometry.HerbsMayLag && geometry.HerbRevision >= 0 ? -2 : -1;
+                    geometry.HerbsMayLag = false;
+                    geometry.PendingHerbRevision = -1;
+                }
+                if (geometry.HerbRevision != herbRevision)
+                {
+                    if (geometry.PendingHerbRevision != herbRevision) {
+                        (geometry.PendingHerbs ??= new()).Clear();
+                        geometry.PendingHerbTile = 0;
+                        geometry.PendingHerbRevision = herbRevision;
+                    }
+                    // shortcut: a ground change during the few frames of a seasonal rebuild shows next month, not now.
+                    geometry.PendingHerbTile = AppendChunkFlowers(chunk, geometry.PendingHerbs, geometry.PendingHerbTile,
+                        geometry.HerbRevision == -1 ? long.MaxValue : herbDeadline);   // -1: never built, nothing to show
+                    if (geometry.PendingHerbTile == chunk.TileIds.Length) {
+                        geometry.Herbs.SetData(geometry.PendingHerbs.ToArray(), retainCpuCopy: false);
+                        geometry.HerbRevision = herbRevision;
+                        geometry.PendingHerbs = null; geometry.PendingHerbRevision = -1;
+                    }
                 }
                 geometry.LastUsed = ++staticUseSequence;
                 if (draw) geometry.Land.DrawArray();
             }
             if (draw) TrimStaticCache();
+        }
+
+        internal void DrawGroundDecor()
+        {
+            if (!groundDecor) return;
+            var visuals = RenderDevice.Visuals;
+            var previous = visuals?.Kind ?? SurfaceKind.Plain;
+            try
+            {
+                if (visuals != null) visuals.Kind = SurfaceKind.Ground;
+                foreach (var chunk in visibleChunks)
+                {
+                    var herbs = staticTerrain[chunk].Herbs;
+                    herbs.DrawRange(0, herbs.VertexCount);
+                }
+                if (visuals != null) visuals.Kind = SurfaceKind.Rock;
+                foreach (var chunk in visibleChunks)
+                {
+                    var rocks = staticTerrain[chunk].Rocks;
+                    rocks.DrawRange(0, rocks.VertexCount);
+                }
+            }
+            finally { if (visuals != null) visuals.Kind = previous; }
         }
 
         private void TrimStaticCache()
@@ -108,7 +172,8 @@ namespace ForesTycoon
                 TerrainChunk victim = null;
                 long oldest = long.MaxValue;
                 foreach (var pair in staticTerrain)
-                    if (!visibleChunkSet.Contains(pair.Key) && pair.Value.LastUsed < oldest)
+                    // The shadow and main passes alternate between two views each frame: evicting the other one's chunks rebuilds them every frame.
+                    if (!visibleChunkSet.Contains(pair.Key) && !previousRegion.Chunks.Contains(pair.Key) && pair.Value.LastUsed < oldest)
                     { victim = pair.Key; oldest = pair.Value.LastUsed; }
                 if (victim == null) break;
                 staticTerrain[victim].Dispose(); staticTerrain.Remove(victim); StaticCacheEvictions++;
@@ -123,18 +188,25 @@ namespace ForesTycoon
             }
         }
         // Dark moss line at partial opacity: it reads on both flat colour and textured grass.
-        private static readonly Color GridLineColor = Color.FromArgb(115, 34, 52, 18);
+        private static readonly Color GridLineColor = Color.FromArgb(158, 26, 38, 12);
 
         /// <summary>
-        /// Screen-space ribbons keep a 1.6-pixel core at every zoom and camera angle.
-        /// The shader supplies a soft coverage fringe and a small depth bias.
+        /// Screen-space ribbons of one fixed pixel width at every zoom and camera angle.
+        /// The shader supplies a soft coverage fringe and a depth bias.
         /// </summary>
-        private void DrawCachedGrid(bool winter)
+        private void DrawCachedGrid(bool winter, bool inspect)
         {
             using var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false);
             // Recolour cached endpoints without rebuilding terrain on a season boundary.
-            RenderDevice.UseScreenLineShader(1.6f, winter ? new Vector4(.27f, .30f, .33f, 115f / 255) : default);
-            foreach (TerrainChunk chunk in visibleChunks) staticTerrain[chunk].Grid.DrawArray(useGeometryShader: false);
+            // One grid look in every mode (docs/ui-ux-design.md §8): calm while observing (the Inspect tool), a touch
+            // stronger while an editing tool is active, so tile edges read without turning into a heavy net.
+            var tint = winter ? new Vector4(.25f, .28f, .31f, .55f) : new Vector4(.10f, .15f, .05f, .55f);
+            if (!inspect) tint.W += .12f;
+            // The grid lies on the terrain it was traced from; a stronger lift than other strokes keeps it on the surface over
+            // the game camera's deep depth range, while anything drawn later (roads, trees, machines) still covers it.
+            RenderDevice.UseScreenLineShader(DioramaScale.TileGridPixels, tint, 0.0004f);
+            foreach (TerrainChunk chunk in visibleChunks)
+                (CurvedEstate ? reliefChunks[chunk].Grid : staticTerrain[chunk].Grid).DrawArray(useGeometryShader: false);
         }
         internal bool CachedGridHasAllTileBoundaries()
         {
@@ -142,7 +214,7 @@ namespace ForesTycoon
             {
                 int expected = 0;
                 foreach (int id in pair.Key.TileIds)
-                    if (!roads.Has(id) && !ShouldDrawStandingWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) expected += 8;
+                    if (!roads.Has(id) && !HasDynamicWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) expected += 8;
                 if (pair.Value.Grid.CpuVertices.Length != expected) return false;
             }
             return true;

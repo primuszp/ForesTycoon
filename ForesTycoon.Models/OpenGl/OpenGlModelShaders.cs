@@ -15,6 +15,7 @@ uniform float outline_width;
 out vec2 uv;
 out vec3 n;
 out vec4 light_position;
+out vec3 world;
 void main(){
     mat4 pose=node;
     if(skinned!=0) pose=weights.x*bones[int(joints.x)]+weights.y*bones[int(joints.y)]+weights.z*bones[int(joints.z)]+weights.w*bones[int(joints.w)];
@@ -23,15 +24,33 @@ void main(){
     n=normalize(mat3(transpose(inverse(model)))*normal);
     // Extrude after skinning in world units, including rigid animated attachments.
     p.xyz+=n*outline_width;
-    uv=texcoord;light_position=light_camera*p;
+    uv=texcoord;light_position=light_camera*p;world=p.xyz;
     gl_Position=camera*p;
 }";
-        internal const string Fragment = @"#version 330 core
+        internal const string DepthFragment = @"#version 330 core
 in vec2 uv;
+uniform sampler2D albedo;
+uniform int alpha_mode,has_albedo;
+uniform vec4 tint;
+uniform float alpha_cutoff;
+void main(){
+    if(alpha_mode==0) return;
+    float alpha=tint.a*(has_albedo!=0?texture(albedo,uv).a:1.0);
+    if(alpha < (alpha_mode==1?alpha_cutoff:0.5)) discard;
+}";
+
+        internal const string Fragment = "#version 330 core\n#define RECEIVE_SHADOW\n" + Surface;
+        internal const string UnshadowedFragment = "#version 330 core\n" + Surface;
+        // Models share the scene's weather shading: cloud shadows, storm light and the blizzard veil.
+        private const string Surface = ForesTycoon.Rendering.OpenGlBarkShader.Noise + ForesTycoon.Rendering.OpenGlWeatherShading.Functions + @"
+in vec2 uv;
+in vec3 world;
 in vec3 n;
 in vec4 light_position;
 uniform sampler2D albedo;
+#ifdef RECEIVE_SHADOW
 uniform sampler2DShadow shadow_map;
+#endif
 uniform vec4 tint,climate;
 uniform vec3 sun, sun_tint, sky_tint;
 uniform vec3 flat_color;
@@ -50,16 +69,20 @@ void main(){
     vec3 base=source_material!=0?(textured!=0?max(tint.rgb,vec3(0))*pow(max(texel.rgb,vec3(0)),vec3(2.2)):flat_color):pow(max(color.rgb,vec3(0)),vec3(2.2));
     vec3 normal=normalize(n);if(!gl_FrontFacing)normal=-normal;
     float shade=1;
+#ifdef RECEIVE_SHADOW
     if(shadowed!=0){
         vec3 p=light_position.xyz/light_position.w*0.5+0.5;
         if(p.z>0&&p.z<1&&all(greaterThanEqual(p.xy,vec2(0)))&&all(lessThanEqual(p.xy,vec2(1))))
             shade=texture(shadow_map,vec3(p.xy,p.z-0.001));
     }
+#endif
     if(lit!=0){
         vec3 ambient=mix(vec3(0.66,0.71,0.78),vec3(0.76,0.81,0.88),climate.x);
         vec3 direct=mix(vec3(0.56,0.49,0.38),vec3(0.13,0.14,0.15),climate.x);
-        base*=ambient*sky_tint*(1-climate.y*0.16)+direct*sun_tint*max(dot(normal,sun),0)*shade;
+        shade*=weatherCloudTransmission(world,sun,climate.x,climate.y);
+        base*=ambient*sky_tint*weatherStormAmbient(climate.y)+direct*sun_tint*max(dot(normal,sun),0)*shade;
         base+=vec3(0.65,0.75,1)*climate.z*(0.35+max(normal.z,0)*0.65);
+        base=weatherBlizzardVeil(base,world,climate.x);
     }
     output_color=vec4(pow(max(base,vec3(0)),vec3(1.0/2.2)),alpha_mode==2&&shadow_pass==0?alpha:1);
 }";

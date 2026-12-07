@@ -16,8 +16,8 @@ public class ForestStemGeometryTests
         foreach (float scale in new[] { 0.03f, 0.2f, 1f, 1.8f })
         {
             var stand = new ForestStand(species, 20, 0.5f, 1);
-            var tree = new Terrain.TreeInstance(stand, 42, 2, 3, 4, scale, 0.7f, 0, 1, 1, 2);
-            var model = Terrain.TreeModel.For(species);
+            var tree = new TreeInstance(stand, 42, 2, 3, 4, scale, 0.7f, 0, 1, 1, 2);
+            var model = TreeModel.For(species);
             var profile = new ForestTrunkProfile(model.TrunkHeight * scale, model.TrunkRadius * scale);
             var vertices = DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () => Terrain.DrawStump(tree, 0));
             var barkRim = new HashSet<Vector3>();

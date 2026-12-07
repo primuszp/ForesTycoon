@@ -10,23 +10,14 @@ namespace ForesTycoon.RuleCompiler;
 public sealed record AlgorithmBuildResult(string Revision, string AssemblyPath, string Log);
 public static class AlgorithmBuild
 {
-    public static string CacheRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ForesTycoon", "algorithm-runtime");
-    public static string CurrentRevision {
-        get {
-            string path = Path.Combine(AppContext.BaseDirectory, "algorithm-runtime.json");
-            return File.Exists(path) ? JsonSerializer.Deserialize<AlgorithmGraphReference>(File.ReadAllText(path))?.Revision ?? "" : "";
-        }
-    }
+    public static string CacheRoot => Path.GetFullPath(Environment.GetEnvironmentVariable("FORESTYCOON_ALGORITHM_CACHE")
+        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ForesTycoon", "algorithm-runtime"));
+    public static string CurrentRevision => AlgorithmRuntimeManifest.CurrentRevision;
     public static string? FindWorkspace(string? start = null)
     {
         return FindWorkspaceCore(start);
     }
-    public static AlgorithmGraphReference? CurrentReference {
-        get {
-            string path = Path.Combine(AppContext.BaseDirectory, "algorithm-runtime.json");
-            return File.Exists(path) ? JsonSerializer.Deserialize<AlgorithmGraphReference>(File.ReadAllText(path)) : null;
-        }
-    }
+    public static AlgorithmGraphReference? CurrentReference => AlgorithmRuntimeManifest.CurrentReference;
     private static string? FindWorkspaceCore(string? start)
     {
         var directory = new DirectoryInfo(start ?? AppContext.BaseDirectory);
@@ -87,7 +78,7 @@ public static class AlgorithmBuild
             throw new InvalidDataException("Az algoritmusmásolat forrásalapja hiányzik vagy megváltozott; újraalapozás szükséges.");
         // Host changes must rebuild even when gameplay graph semantics stay identical.
         using var hostHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        foreach (string name in AlgorithmBundle.Projects.Append("ForesTycoon.RuleCompiler"))
+        foreach (string name in AlgorithmBundle.Projects.Append("ForesTycoon.Desktop").Append("ForesTycoon.RuleCompiler"))
             foreach (string path in Directory.EnumerateFiles(Path.Combine(workspace, name), "*", SearchOption.AllDirectories)
                 .Where(p => p.EndsWith(".cs") || p.EndsWith(".csproj")).Order(StringComparer.Ordinal)) {
                 string relative = Path.GetRelativePath(workspace, path).Replace('\\', '/');
@@ -108,7 +99,7 @@ public static class AlgorithmBuild
         }
         using (gate) {
             string assembly = Path.Combine(directory, "bin", "ForesTycoon", "Release", "net8.0", "ForesTycoon.dll");
-            string marker = Path.Combine(Path.GetDirectoryName(assembly)!, "algorithm-runtime.json");
+            string marker = Path.Combine(Path.GetDirectoryName(assembly)!, AlgorithmRuntimeManifest.FileName);
             if (File.Exists(assembly) && File.Exists(marker)) return new(reference.Revision, assembly, "Gyorsítótárból betöltve.");
             string generated = Path.Combine(directory, "graphs");
             foreach (var pair in rendered) {

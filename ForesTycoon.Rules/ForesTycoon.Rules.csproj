@@ -10,5 +10,10 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ForesTycoon.Simulation" />
+    <InternalsVisibleTo Include="ForesTycoon" />
+    <InternalsVisibleTo Include="ForesTycoon.Diagnostics" />
+    <InternalsVisibleTo Include="ForesTycoon.Desktop" />
+    <InternalsVisibleTo Include="ForesTycoon.Editor" />
+    <InternalsVisibleTo Include="ForesTycoon.Editor.Core" />
   </ItemGroup>
 </Project>

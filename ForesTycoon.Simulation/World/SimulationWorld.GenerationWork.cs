@@ -9,6 +9,9 @@ partial class SimulationWorld
     private IEnumerator<int> generationWork;
     private object generationSpecies;
     private bool generationCommitted;
+    private Exception generationFailure;
+    private readonly HashSet<WorldReplacement> queuedGenerationRequests = new();
+    private WorldReplacement activeGenerationRequest;
     private readonly List<IWorldCommand> generationInputs = new();
     internal bool GenerationPending => generationWork != null;
     internal bool GenerationCanCancel => GenerationPending && !generationCommitted;
@@ -23,18 +26,34 @@ partial class SimulationWorld
         RequestReplacement(GenerateWorldWork(settings, soils ?? SoilLandscapeDefinition.Default, null));
     }
 
-    internal void RequestScenario(WorldScenario scenario, RuleProject definition = null)
+    internal Task<TerrainMap> RequestScenario(WorldScenario scenario, RuleProject definition = null)
     {
         EnsureAvailable(allowFaulted: true);
         ArgumentNullException.ThrowIfNull(scenario);
-        RequestReplacement(PrepareScenarioWork(scenario, definition));
+        return RequestReplacement(PrepareScenarioWork(scenario, definition)).Completion;
     }
 
-    private void RequestReplacement(IEnumerable<int> work)
+    private WorldReplacement RequestReplacement(IEnumerable<int> work)
     {
+        var request = new WorldReplacement();
         // A failed operation cannot reach another valid boundary. Keep it isolated until a new world is published.
-        if (faulted) { tickBoundaryActions.Clear(); BeginGeneration(work); }
-        else AtTickBoundary(() => BeginGeneration(work));
+        if (faulted) {
+            tickBoundaryActions.Clear();
+            CancelQueuedGenerationRequests();
+            BeginGeneration(work, request);
+        } else {
+            queuedGenerationRequests.Add(request);
+            AtTickBoundary(() => {
+                if (queuedGenerationRequests.Remove(request)) BeginGeneration(work, request);
+            });
+        }
+        return request;
+    }
+
+    private void CancelQueuedGenerationRequests()
+    {
+        foreach (var request in queuedGenerationRequests) request.Complete(null);
+        queuedGenerationRequests.Clear();
     }
 
     private IEnumerable<int> PrepareScenarioWork(WorldScenario scenario, RuleProject definition)
@@ -44,28 +63,39 @@ partial class SimulationWorld
         {
             var project = definition?.Clone() ?? RuleProjectDocument;
             project.World = RuleProject.FromJson(new RuleProject { World = scenario }.ToJson()).World;
-            ValidateRuleProject(project); RequireAlgorithmRuntime(project.Algorithms);
+            project = NormalizeRuleProject(project); RequireAlgorithmRuntime(project.Algorithms);
             return (Project: project, Soils: SoilModel(project.World));
         });
-        while (!preparing.IsCompleted) yield return 64;
+        while (SimulationWork.TaskPending(preparing)) yield return SimulationWork.Wait();
         var prepared = preparing.GetAwaiter().GetResult();
         foreach (int unit in GenerateWorldWork(ScenarioSettings(prepared.Project.World), prepared.Soils, prepared.Project)) yield return unit;
     }
 
-    private void BeginGeneration(IEnumerable<int> work)
+    private void BeginGeneration(IEnumerable<int> work, WorldReplacement request)
     {
-        generationWork?.Dispose();
+        DisposeGenerationWork();
+        activeGenerationRequest?.Complete(null);
+        activeGenerationRequest = request;
         generationInputs.Clear(); generationCommitted = false;
         generationWork = work.GetEnumerator();
         generationSpecies = worldSpecies;
-        GenerationError = null; GenerationStage = "Pálya előkészítése";
+        generationFailure = null; GenerationError = null; GenerationStage = "Pálya előkészítése";
+    }
+
+    internal bool IsPreparing(WorldReplacement request) => request == activeGenerationRequest && GenerationPending;
+
+    internal void CancelReplacement(WorldReplacement request)
+    {
+        if (queuedGenerationRequests.Remove(request)) request.Complete(null);
+        else if (IsPreparing(request) && GenerationCanCancel) CancelGeneration();
     }
 
     internal void CancelGeneration()
     {
         VerifyPresentationAccess();
         if (generationCommitted && generationWork != null) return; // Only resource retirement remains after publication.
-        generationWork?.Dispose(); generationWork = null; GenerationStage = ""; generationInputs.Clear();
+        DisposeGenerationWork(); GenerationStage = ""; generationInputs.Clear();
+        activeGenerationRequest?.Complete(null); activeGenerationRequest = null;
         PublishBoundaryActions();
     }
 
@@ -86,10 +116,11 @@ partial class SimulationWorld
             LastForegroundWorkUnits = 0;
             while (LastForegroundWorkUnits < budget)
             {
-                if (!SimulationWork.MoveNext(generationWork))
+                if (!SimulationWork.MoveNext(generationWork, budget - LastForegroundWorkUnits))
                 {
-                    generationWork.Dispose(); generationWork = null;
+                    DisposeGenerationWork();
                     GenerationStage = ""; published = true;
+                    activeGenerationRequest?.Complete(generationCommitted ? map : null); activeGenerationRequest = null;
                     return true;
                 }
                 LastForegroundWorkUnits += Math.Max(1, generationWork.Current);
@@ -99,8 +130,9 @@ partial class SimulationWorld
         }
         catch (Exception error)
         {
-            generationWork.Dispose(); generationWork = null;
-            GenerationError = error.Message; GenerationStage = ""; generationInputs.Clear();
+            DisposeGenerationWork();
+            generationFailure = error; GenerationError = error.Message; GenerationStage = ""; generationInputs.Clear();
+            activeGenerationRequest?.Complete(null, error.Message); activeGenerationRequest = null;
             return true;
         }
         finally
@@ -117,7 +149,7 @@ partial class SimulationWorld
         {
             GenerationStage = "Kiindulójelenet beolvasása";
             var reading = Task.Run(() => SimulationLoader.ReadInitialState(project.World));
-            while (!reading.IsCompleted) yield return 64;
+            while (SimulationWork.TaskPending(reading)) yield return SimulationWork.Wait();
             snapshot = reading.GetAwaiter().GetResult();
             settings = snapshot.Terrain.ToSettings(); soils = snapshot.ReplaySoilModel;
         }
@@ -126,13 +158,16 @@ partial class SimulationWorld
         GenerationStage = "Domborzat és vízrajz";
         var terrainResult = new WorkResult<TerrainMap>();
         foreach (int unit in TerrainMap.CreateWork(settings, terrainResult)) yield return unit;
+        var generated = terrainResult.Value;
+        if (snapshot == null && project?.World.HeightPaint.Count > 0)
+            foreach (int unit in generated.ApplyHeightTargetsWork(project.World.HeightPaint, new WorkResult<int[]>())) yield return unit;
         GenerationStage = "Talaj, erdő és környezet";
         var preparingResponses = Task.Run(() => ForesTycoon.Rules.EcologyResponseProgram.FromModel(project?.Behaviors ?? WorldBehaviorPolicy.DefaultDocument()));
-        while (!preparingResponses.IsCompleted) yield return 64;
+        while (SimulationWork.TaskPending(preparingResponses)) yield return SimulationWork.Wait();
         var responses = preparingResponses.GetAwaiter().GetResult();
         ForestSpeciesBook.Apply(SpeciesEdits(project?.World));
         // The forest is grown with the ecosystem, before the candidate world exists: give it the scene's zones and biomes now.
-        var scene = project?.World ?? BuiltinZones; var generated = terrainResult.Value;
+        var scene = project?.World ?? BuiltinZones;
         generated.LandscapeClass = id => Landscape(scene, generated, id);
         var ecologyResult = new WorkResult<Ecosystem>();
         foreach (int unit in Ecosystem.CreateWork(terrainResult.Value, yearSeconds, soils, climate, ecologyResult, responses)) yield return unit;
@@ -150,7 +185,7 @@ partial class SimulationWorld
         GenerationStage = "Megjelenítés előkészítése";
         if (HasPresentation)
         {
-            foreach (int unit in candidate.PreparePresentationWork()) yield return unit;
+            foreach (int unit in candidate.SceneResources.PrepareWork()) yield return unit;
         }
         foreach (var command in generationInputs) candidate.Enqueue(command);
         generationInputs.Clear();

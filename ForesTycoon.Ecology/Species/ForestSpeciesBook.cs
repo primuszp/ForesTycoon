@@ -54,19 +54,32 @@ namespace ForesTycoon.Ecology
         private static volatile Book current;
         private sealed record WorkerContext(Book Book);
         private static readonly AsyncLocal<WorkerContext> workerContext = new();
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Book, WorkerContext> contexts = new();
+        private static readonly WorkerContext builtinContext = new(null);
+        private static WorkerContext Context(Book book) => book == null ? builtinContext : contexts.GetValue(book, static b => new(b));
         private static Book ActiveBook => workerContext.Value is { } context ? context.Book : current;
+        internal readonly struct ContextScope : IDisposable
+        {
+            private readonly WorkerContext previous;
+            internal ContextScope(object context)
+            {
+                previous = workerContext.Value;
+                workerContext.Value = Context((Book)context);
+            }
+            public void Dispose() => workerContext.Value = previous;
+        }
+        internal static ContextScope EnterContext(object context) => new(context);
         internal static T WithContext<T>(object context, Func<T> compute)
         {
-            var previous = workerContext.Value;
-            try { workerContext.Value = new((Book)context); return compute(); }
-            finally { workerContext.Value = previous; }
+            using var scope = EnterContext(context);
+            return compute();
         }
 
         internal static object CaptureContext() => ActiveBook;
         internal static void RestoreContext(object context) => InstallBook((Book)context);
         private static void InstallBook(Book book)
         {
-            if (workerContext.Value != null) workerContext.Value = new(book);
+            if (workerContext.Value != null) workerContext.Value = Context(book);
             else current = book;
         }
 
@@ -111,8 +124,9 @@ namespace ForesTycoon.Ecology
             return book != null && (int)species < book.Prices.Length ? book.Prices[(int)species] : null;
         }
 
-        /// <summary>Installs the edits; an empty set restores the built-in tables.</summary>
-        internal static void Apply(IReadOnlyDictionary<ForestSpecies, ForestSpeciesEdit> edits)
+        /// <summary>Installs the edits; an empty set restores the built-in tables. Returns the installed book as a
+        /// context, so a world keeps its own species even if another world in the process applies edits right after.</summary>
+        internal static object Apply(IReadOnlyDictionary<ForestSpecies, ForestSpeciesEdit> edits)
         {
             var next = (Book)Compose(edits);
             var previous = ActiveBook;
@@ -120,8 +134,9 @@ namespace ForesTycoon.Ecology
                 && next.Traits.AsSpan().SequenceEqual(previous.Traits) && next.Prices.AsSpan().SequenceEqual(previous.Prices)
                 && System.Linq.Enumerable.SequenceEqual(System.Linq.Enumerable.Select(next.Shapes, x => x?.Revision),
                     System.Linq.Enumerable.Select(previous.Shapes, x => x?.Revision))
-                && System.Linq.Enumerable.SequenceEqual(next.Looks, previous.Looks)) return;
+                && System.Linq.Enumerable.SequenceEqual(next.Looks, previous.Looks)) return previous;
             InstallBook(next);
+            return next;
         }
 
         /// <summary>

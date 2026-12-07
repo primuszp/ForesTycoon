@@ -9,7 +9,10 @@ namespace ForesTycoon
     {
         private AnimatedGlbModel model;
         private AnimatedModelRenderer renderer;
-        private int motionRoot=-1;
+        private WildlifeAnimationPlayer animation;
+        private string attemptedRevision;
+        internal Func<ForesTycoon.Rules.PresentationProfile> Bindings { get; set; }
+        internal string BindingError { get; private set; }
         private readonly Dictionary<int,AnimatedGlbModel.Pose> poses=new();
         private readonly WildlifeSystem simulation;
         internal WildlifeRenderer(WildlifeSystem simulation) { this.simulation = simulation; }
@@ -22,11 +25,19 @@ namespace ForesTycoon
         {
             if(!settings.Wildlife)return;
             if(Count==0)return;
-            if(model==null) {
-                model=AnimatedGlbModel.Load(Path.Combine(AppContext.BaseDirectory,"Assets","Wildlife","elk.glb"));
-                motionRoot=Array.FindIndex(model.Nodes,node=>node.Name=="RigRoot_01");
-                if(motionRoot<0)throw new InvalidDataException("Elk locomotion root is missing.");
+            var profile = Bindings?.Invoke() ?? ForesTycoon.Rules.PresentationProfile.Default;
+            if (attemptedRevision != profile.AnimationRevision) {
+                attemptedRevision = profile.AnimationRevision;
+                try {
+                    var next = new WildlifeAnimationPlayer(profile);
+                    renderer?.Dispose(); renderer = null; poses.Clear();
+                    animation = next; model = next.Model; BindingError = null;
+                } catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or ArgumentException) {
+                    BindingError = error.Message;
+                    Console.Error.WriteLine("Wildlife animation binding rejected: " + error.Message);
+                }
             }
+            if (model == null) return;
             renderer??=new AnimatedModelRenderer(model);
             int outlineBudget=settings.Enhanced&&settings.WildlifeOutlines&&context.PixelsPerWorldUnit>=7&&RenderDevice.Visuals?.ShadowPass!=true
                 ? settings.Quality==GraphicsQuality.High?8:settings.Quality==GraphicsQuality.Medium?4:0 :0;
@@ -37,19 +48,19 @@ namespace ForesTycoon
                 float turn=MathF.Atan2(MathF.Sin(animal.Yaw-animal.PreviousYaw),MathF.Cos(animal.Yaw-animal.PreviousYaw));
                 float yaw=animal.PreviousYaw+turn*alpha;
                 Vector3 position=Vector3.Lerp(animal.PreviousPosition,animal.Position,alpha);
-                if(!terrain.Map.TryGetSurfaceZ(position.X,position.Y,out float z))continue;position.Z=z+0.02f;
+                if(!terrain.TryGetVisualGround(position.X,position.Y,out float z))continue;position.Z=z+0.02f;
                 if(RenderDevice.Visuals?.ShadowPass!=true&&!RenderDevice.Visibility.SphereVisible(position+new Vector3(0,0,1.5f),3.5f))continue;
                 if(!poses.TryGetValue(animal.Id,out var pose))poses.Add(animal.Id,pose=model.CreatePose());
                 // Cross-fade per-node TRS; rigid antlers follow their animated parent too.
-                double age = animal.PreviousAge + (animal.Age - animal.PreviousAge) * alpha;
+                // Idle follows the real animation clock: late ticks under fast-forward must not freeze the herd.
+                double age = AnimationClock.Seconds(context);
                 double walkTime = animal.PreviousWalkTime + (animal.WalkTime - animal.PreviousWalkTime) * alpha;
-                pose.Evaluate("Stand_Eating_01",age+animal.Seed%100,
-                    "WalkSlow",walkTime,animal.Blend,inPlaceRoot:motionRoot);
+                animation.Sample(pose, age + animal.Seed % 100, walkTime, animal.Blend);
                 Vector3 forward=new(MathF.Cos(yaw),MathF.Sin(yaw),0),left=new(-MathF.Sin(yaw),MathF.Cos(yaw),0);
-                if(terrain.Map.TryGetSurfaceZ(position.X+forward.X*0.8f,position.Y+forward.Y*0.8f,out float front)&&
-                    terrain.Map.TryGetSurfaceZ(position.X-forward.X*0.8f,position.Y-forward.Y*0.8f,out float back))forward.Z=(front-back)/1.6f;
-                if(terrain.Map.TryGetSurfaceZ(position.X+left.X*0.45f,position.Y+left.Y*0.45f,out float side)&&
-                    terrain.Map.TryGetSurfaceZ(position.X-left.X*0.45f,position.Y-left.Y*0.45f,out float other))left.Z=(side-other)/0.9f;
+                if(terrain.TryGetVisualGround(position.X+forward.X*0.8f,position.Y+forward.Y*0.8f,out float front)&&
+                    terrain.TryGetVisualGround(position.X-forward.X*0.8f,position.Y-forward.Y*0.8f,out float back))forward.Z=(front-back)/1.6f;
+                if(terrain.TryGetVisualGround(position.X+left.X*0.45f,position.Y+left.Y*0.45f,out float side)&&
+                    terrain.TryGetVisualGround(position.X-left.X*0.45f,position.Y-left.Y*0.45f,out float other))left.Z=(side-other)/0.9f;
                 forward.Normalize();Vector3 up=Vector3.Cross(forward,left).Normalized();left=Vector3.Cross(up,forward).Normalized();
                 Matrix4 placement=new(new Vector4(forward,0),new Vector4(left,0),new Vector4(up,0),new Vector4(position,1));
                 Matrix4 transform=Axis*Matrix4.CreateScale(DioramaScale.Elk)*placement;
@@ -57,6 +68,6 @@ namespace ForesTycoon
                 if(outlineBudget>0)outlineBudget--;
             }
         }
-        public void Dispose(){renderer?.Dispose();renderer=null;model=null;poses.Clear();}
+        public void Dispose(){renderer?.Dispose();renderer=null;model=null;animation=null;attemptedRevision=null;poses.Clear();}
     }
 }

@@ -10,6 +10,28 @@ public sealed class GraphicsBackendCollection { }
 public sealed class GraphicsBackendTests
 {
     [Fact]
+    public void ForestGrowthUploadsSpanRunsAndReuseStorageWithoutOldTreeSlots()
+    {
+        var runs = new ForestGrowthRuns();
+        var first = new ForestVertexGrowth(Vector3.UnitY, Vector3.UnitX, 2);
+        var next = new ForestVertexGrowth(Vector3.UnitZ, Vector3.UnitY, 9);
+        runs.Repeat(first, MeshPages<Vertex>.PageSize + 1);
+        runs.Repeat(default, 0);
+        runs.Repeat(next, 2);
+        var tail = new ForestVertexGrowth[3];
+        runs.CopyTo(MeshPages<Vertex>.PageSize, tail);
+        Assert.Equal(new[] { first, next, next }, tail);
+        Assert.True(runs.CapacityBytes < 1024);
+        runs.Clear();
+        runs.Repeat(next, 1);
+        runs.CopyTo(0, tail.AsSpan(0, 1));
+        Assert.Equal(next, tail[0]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => runs.CopyTo(0, tail));
+        runs.Release();
+        Assert.Equal(0, runs.CapacityBytes);
+    }
+
+    [Fact]
     public void TitleFontsFollowTheCurrentUiContextAndSurviveAnotherControllersDisposal()
     {
         using var first = new ImGuiController(new RecordingUiBackend());
@@ -153,8 +175,9 @@ public sealed class GraphicsBackendTests
         try {
             var effects = new WorldEffectSystem();
             for (int i = 0; i < 1000; i++) effects.Spawn(WorldEffectKind.TreePlanted, new(i, 0, 0));
+            effects.Update(.2);   // a pulse at progress 0 draws nothing; one 24-segment ring shows a moment later
             Assert.Equal(128, EffectRenderer.Draw(effects, .5f, 128));
-            Assert.Equal(128 * 40, backend.Vertices.Length); Assert.Equal(1000, effects.Count);
+            Assert.Equal(128 * 48, backend.Vertices.Length); Assert.Equal(1000, effects.Count);
             Assert.Equal(0, EffectRenderer.Draw(effects, .5f, 0));
         } finally { RenderDevice.Dispose(); RenderBackendSelection.UseOpenGl(); }
     }
@@ -319,7 +342,7 @@ public sealed class GraphicsBackendTests
         public override RenderStateScope Disable(RenderCapability capability) => Alive();
         public override RenderStateScope AlphaBlend() => Alive();
         public override RenderStateScope DepthWrite(bool enabled) => Alive();
-        public override RenderStateScope ThinLines() => Alive();
+        public override RenderStateScope StrokeWidthPoints(float points) => Alive();
         public override RenderStateScope PolygonOffset(float factor, float units) => Alive();
         public override RenderStateScope Cull(RenderCullFace face) => Alive();
         public override void Dispose() => disposed = true;
@@ -330,6 +353,8 @@ public sealed class GraphicsBackendTests
         internal int Disposals;
         internal int LiveBuffers;
         internal int UploadedPages;
+        internal int RangeVerticesDrawn;
+        internal Action<Vertex[]>? OnGeometryUpload;
         internal bool FailUploads;
         internal Vector2i Viewport;
         internal Vector4 ClearColor;
@@ -344,7 +369,8 @@ public sealed class GraphicsBackendTests
         public void Clear(Vector4 color) => ClearColor = color;
         public void ReadPixels(int x, int y, int width, int height, byte[] rgba) => new byte[] { 1, 2, 3, 255 }.CopyTo(rgba, 0);
         public void CheckErrors(string operation) { }
-        public void DrawPrimitives(PrimitiveTopology topology, ReadOnlySpan<ColoredVertex> vertices)
+        public void DrawPrimitives(PrimitiveTopology topology, ReadOnlySpan<ColoredVertex> vertices,
+            (float WidthPixels, float DepthBias)? stroke = null)
         { Topology = topology; Vertices = vertices.ToArray(); }
         public IGeometryBufferBackend CreateGeometryBuffer(PrimitiveTopology topology, GeometryBufferUsage usage)
         { BufferRequest = (topology, usage); LiveBuffers++; return new RecordingGeometryBuffer(this); }
@@ -367,11 +393,12 @@ public sealed class GraphicsBackendTests
         public void SetData(Vertex[] data, bool retainCpuCopy)
         {
             if (owner.FailUploads) throw new IOException("Injected resource allocation failure.");
+            owner.OnGeometryUpload?.Invoke(data);
             vertices = retainCpuCopy ? data.ToArray() : [];
         }
         public void SetElements(uint[] data) { }
         public void SetForestGrowth(ForestVertexGrowth[] data) { }
-        public IEnumerable<bool> UploadForestPages(List<Vertex> data, List<ForestVertexGrowth> growth)
+        public IEnumerable<bool> UploadForestPages(MeshPages<Vertex> data, ForestGrowthRuns growth)
         {
             if (owner.FailUploads) throw new IOException("Injected resource allocation failure.");
             owner.UploadedPages++;
@@ -380,7 +407,7 @@ public sealed class GraphicsBackendTests
             yield return true;
         }
         public void DrawArray(bool useGeometryShader) { }
-        public void DrawRange(int first, int count, bool useGeometryShader) { }
+        public void DrawRange(int first, int count, bool useGeometryShader) => owner.RangeVerticesDrawn += count;
         public void DrawElements() { }
         public void ReadVertices(Vertex[] destination) => vertices.CopyTo(destination, 0);
         public void Dispose()

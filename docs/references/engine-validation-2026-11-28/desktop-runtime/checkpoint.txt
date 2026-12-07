@@ -1,0 +1,2 @@
+Regional world checkpoint: pinned custom climate and exact future state passed.
+World checkpoint smoke passed: exact state, v7 migration, 31-tick tail, queued input, future RNG/months and atomic rejection. Load: checkpoint 464,9 ms, 901-tick replay 264,4 ms; 1909 KiB.

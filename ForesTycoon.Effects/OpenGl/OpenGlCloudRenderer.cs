@@ -13,7 +13,9 @@ namespace ForesTycoon.Effects.OpenGl
         private bool disposed;
         private int steps;
         public EffectMetrics Metrics => new(0, steps, 0, 0, 0);
-        public void Draw(IWeatherSurface surface, WeatherVisualState weather, IWeatherSettings settings)
+        public void Draw(IWeatherSurface surface, WeatherVisualState weather, IWeatherSettings settings) => Draw(surface, weather, settings, false);
+        public void DrawOverScene(IWeatherSurface surface, WeatherVisualState weather, IWeatherSettings settings) => Draw(surface, weather, settings, true);
+        private void Draw(IWeatherSurface surface, WeatherVisualState weather, IWeatherSettings settings, bool overScene)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             owner.Check();
@@ -30,12 +32,25 @@ namespace ForesTycoon.Effects.OpenGl
             GL.UniformMatrix4(GlProgram.Uniform(program, "inverse_camera"), false, ref inverse);
             GL.Uniform4(GlProgram.Uniform(program, "climate"), weather.Cloud, weather.Storm, weather.Flash, (float)(weather.Time % 4096));
             GL.Uniform1(GlProgram.Uniform(program, "height"), max.Z + 18);
-            using(RenderDevice.CreateStateScope().Disable(RenderCapability.DepthTest).Disable(RenderCapability.CullFace).AlphaBlend().DepthWrite(false))
+            GL.Uniform2(GlProgram.Uniform(program, "cloud_offset"), weather.CloudOffset);
+            using(RenderDevice.CreateStateScope().Enable(RenderCapability.DepthTest).Disable(RenderCapability.CullFace).AlphaBlend().DepthWrite(false))
             {
-                GL.BindVertexArray(vao);
-                GL.DrawArrays(PrimitiveType.Triangles, 0, 3);
-                RenderMetrics.RecordDraw(3);
-                GL.BindVertexArray(0);
+                // Opaque terrain already populated the depth buffer. Only uncovered
+                // backdrop samples need the full cloud integration, including at MSAA edges.
+                GL.GetInteger(GetPName.DepthFunc, out int previousDepth);
+                GL.DepthFunc(DepthFunction.Equal);
+                try {
+                    GL.BindVertexArray(vao);
+                    // Over the scene: low clouds drifting across the diorama itself, the same field thinned to scattered
+                    // translucent wisps so the table stays readable; denser and darker in storms.
+                    if (overScene) GL.DepthFunc(DepthFunction.Always);
+                    GL.Uniform1(GlProgram.Uniform(program, "over_scene"), overScene ? 1f : 0f);
+                    GL.DrawArrays(PrimitiveType.Triangles, 0, 3);
+                    RenderMetrics.RecordDraw(3);
+                } finally {
+                    GL.BindVertexArray(0);
+                    GL.DepthFunc((DepthFunction)previousDepth);
+                }
             }
         }
         private void Initialize()
@@ -49,13 +64,14 @@ namespace ForesTycoon.Effects.OpenGl
 out vec2 uv;
 void main(){
     vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
-    uv=p; gl_Position=vec4(p*2-1,0,1);
+    uv=p; gl_Position=vec4(p*2-1,1,1);
 }", @"#version 330 core
 in vec2 uv;
 out vec4 output_color;
 uniform mat4 inverse_camera;
 uniform vec4 climate;
-uniform float height;
+uniform float height, over_scene;
+uniform vec2 cloud_offset;
 uniform int steps;
 float hash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float cloudNoise2(vec2 p){
@@ -81,11 +97,11 @@ void main(){
     // Front-to-back Beer-Lambert integration through a thin cloud slab.
     for(int i=0;i<steps;i++){
         vec3 q=(p+direction*float(i)*1.3*12.0/float(steps))/vec3(42,42,14);
-        q.xy-=vec2(climate.w*0.012,climate.w*0.004);
+        q.xy-=cloud_offset/42.0;
         float n=cloudNoise3(q)*0.65+cloudNoise3(q*2.03)*0.25+cloudNoise3(q*4.1)*0.1;
         // The same coverage field drives the ground shadow shader.
         float coverage=cloudNoise2(q.xy)*0.65+cloudNoise2(q.xy*2.03)*0.25+cloudNoise2(q.xy*4.1)*0.1;
-        float density=smoothstep(0.28,0.72,coverage)*(0.65+0.35*n)*climate.x;
+        float density=smoothstep(mix(0.28,0.6-0.12*climate.y,over_scene),0.72,coverage)*(0.65+0.35*n)*climate.x;
         float alpha=1-exp(-density*0.19*12.0/float(steps));
         vec3 illumination=mix(vec3(0.92,0.94,0.96),vec3(0.32,0.37,0.44),climate.y)
             *(0.75+0.25*n)+vec3(0.6,0.7,1)*climate.z;
@@ -93,7 +109,7 @@ void main(){
         transmittance*=1-alpha;
     }
     float alpha=1-transmittance;
-    output_color=vec4(scattered/max(alpha,0.001),alpha*0.72);
+    output_color=vec4(scattered/max(alpha,0.001),alpha*mix(0.72,0.34+0.2*climate.y,over_scene));
 }");
             vao=GL.GenVertexArray();
         }

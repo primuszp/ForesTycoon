@@ -15,6 +15,14 @@ internal static partial class WorldLoader
 
     internal const string OpeningSceneFile = "Content/Scenes/opening.project.json";
 
+    internal static string ResolveSceneProjectPath(string path)
+    {
+        if (path == null || System.IO.Path.IsPathRooted(path)) return path;
+        if (System.IO.File.Exists(path)) return System.IO.Path.GetFullPath(path);
+        string shipped = System.IO.Path.GetFullPath(path, AppContext.BaseDirectory);
+        return System.IO.File.Exists(shipped) ? shipped : System.IO.Path.GetFullPath(path);
+    }
+
     /// <summary>
     /// The opening scene document the game starts from: the project's source copy when running from a checkout (so editor
     /// saves are played without a rebuild), otherwise the copy shipped next to the executable; null if neither exists.
@@ -45,7 +53,7 @@ internal static partial class WorldLoader
         if (sceneProject != null) {
             string path = sceneProject;
             var reading = Task.Run(() => RuleProject.FromJson(System.IO.File.ReadAllText(path)));
-            while (!reading.IsCompleted) yield return 64;
+            while (SimulationWork.TaskPending(reading)) yield return SimulationWork.Wait();
             project = reading.GetAwaiter().GetResult();
         }
         // Fixed 16x16 bootstrap only. Every operation that scales with the requested map uses the work pipeline.
@@ -65,18 +73,32 @@ internal static partial class WorldLoader
         } finally { if (!transferred) world.Dispose(); }
     }
 
+    internal static IEnumerable<int> CreateSavedWork(WorkResult<GameWorld> result, string path, SaveRuntimePolicy runtime,
+        bool enableRendering, Action<string> reportStage = null)
+    {
+        var world = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
+        bool transferred = false;
+        try {
+            var loaded = world.RequestLoad(path, runtime);
+            while (world.GenerationPending) {
+                world.ContinueGeneration(16);
+                reportStage?.Invoke(world.GenerationStage);
+                yield return 16;
+            }
+            if (loaded.GetAwaiter().GetResult() != world.Map)
+                throw new System.IO.InvalidDataException(world.GenerationError ?? "A betöltés megszakadt.");
+            if (enableRendering)
+                foreach (int unit in world.PrepareScenePresentation()) yield return unit;
+            result.Value = world;
+            transferred = true;
+        } finally { if (!transferred) world.Dispose(); }
+    }
+
     internal static GameWorld CreateProject(RuleProject project, bool enableRendering = false)
     {
-        ArgumentNullException.ThrowIfNull(project);
-        var copy = GameWorld.NormalizeRuleProject(project);
-        GameWorld.ValidateRuleProject(copy);
-        var world = copy.World == null ? CreateOpening(false) : copy.World.InitialState != null ?
-            new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false) :
-            new GameWorld(GameWorld.ScenarioSettings(copy.World), soils: GameWorld.SoilModel(copy.World), enableRendering: false, responseRules: ForesTycoon.Rules.EcologyResponseProgram.FromModel(copy.Behaviors), scene: copy.World);
+        var world = SimulationLoader.CreateProject(project, settings => new GameWorld(settings, enableRendering: false));
         try
         {
-            if (copy.World?.InitialState != null) SimulationLoader.RestoreInitialState(world, copy.World);
-            world.InitializeProjectScene(copy);
             if (enableRendering) world.AttachRendering();
             return world;
         }

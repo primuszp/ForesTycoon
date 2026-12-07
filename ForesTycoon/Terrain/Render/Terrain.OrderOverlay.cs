@@ -5,6 +5,8 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon
 {
+    internal enum OrderTargetState { Pending, Valid, Invalid }
+
     /// <summary>
     /// What the order tool shows on the ground: the tiles it may pick, the tile under the cursor (green if it is a
     /// valid pick, red if not), and routes — the preview of the order being given and the routes of vehicles at work.
@@ -13,7 +15,7 @@ namespace ForesTycoon
     {
         internal readonly List<int> Candidates = new();
         internal int Hover = -1;
-        internal bool HoverValid;
+        internal OrderTargetState HoverState;
         internal readonly List<(int[] Tiles, Color Colour, bool Strong)> Routes = new();
         internal void Clear() { Candidates.Clear(); Hover = -1; Routes.Clear(); }
     }
@@ -22,26 +24,22 @@ namespace ForesTycoon
     {
         internal OrderOverlay Orders { get; } = new();
 
-        internal void DrawGroundTimber(ForestSystem forest, Action<int, float> draw)
+        /// <summary>A compacted gravel apron with a softer shoulder. The stakes and timber show its working state.</summary>
+        internal void DrawStackSites(ForestryLogistics logistics, TimberInventory inventory = null)
         {
-            foreach (var tile in visibleTiles)
-                if (forest.IndividualTrees.TryGet(tile.Id, out var patch) && patch.Depot > .05f) draw(tile.Id, patch.Depot);
-        }
-
-        /// <summary>Stack sites: a levelled, gravelled yard with a timber-coloured frame, so the receiving tile reads at once.</summary>
-        internal void DrawStackSites(ForestryLogistics logistics)
-        {
-            if (logistics == null || logistics.Stacks.Count == 0) return;
+            if (logistics == null || (inventory?.Stacks.Count ?? logistics.Stacks.Count) == 0) return;
             using var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
-                DynamicPrimitiveBatch.Color4(Color.FromArgb(120, 196, 170, 120));
-                foreach (var stack in logistics.Stacks) InsetQuad(tiles[stack.Tile], 0.08f, 0.03f);
-            });
-            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
-            {
-                DynamicPrimitiveBatch.Color4(Color.FromArgb(230, 150, 96, 40));
-                foreach (var stack in logistics.Stacks) Frame(tiles[stack.Tile], 0.06f, 0.1f);
+                if (inventory != null) foreach (int tile in inventory.Stacks.Keys) Apron(tile);
+                else foreach (var stack in logistics.Stacks) Apron(stack.Tile);
+                void Apron(int id) {
+                    Tile tile = tiles[id];
+                    DynamicPrimitiveBatch.Color4(Color.FromArgb(90, 141, 123, 91));
+                    Frame(tile, .045f, .045f);
+                    DynamicPrimitiveBatch.Color4(Color.FromArgb(205, 170, 153, 120));
+                    InsetQuad(tile, .09f, .04f);
+                }
             });
         }
 
@@ -60,8 +58,17 @@ namespace ForesTycoon
             if (o.Hover >= 0 && o.Hover < tiles.Length)
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
                 {
-                    DynamicPrimitiveBatch.Color4(o.HoverValid ? Color.FromArgb(110, 110, 230, 120) : Color.FromArgb(110, 235, 80, 70));
-                    InsetQuad(tiles[o.Hover], 0f, 0.05f);
+                    var tile = tiles[o.Hover];
+                    if (o.HoverState == OrderTargetState.Pending) {
+                        DynamicPrimitiveBatch.Color4(SelectionStyle.Sand);
+                        Frame(tile, .12f, .04f);
+                    } else {
+                        var colour = SelectionStyle.Plan(o.HoverState == OrderTargetState.Valid);
+                        DynamicPrimitiveBatch.Color4(SelectionStyle.Fill(colour, 85));
+                        InsetQuad(tile, .02f, .035f);
+                        DynamicPrimitiveBatch.Color4(colour);
+                        Frame(tile, .02f, .055f);
+                    }
                 });
             foreach (var (route, colour, strong) in o.Routes) DrawRoute(route, colour, strong, time);
         }
@@ -85,7 +92,7 @@ namespace ForesTycoon
                 {
                     float t = s / (float)Steps;
                     Vector2 p = (1 - t) * (1 - t) * entry + 2 * t * (1 - t) * c + t * t * exit;
-                    float z = map.TryGetSurfaceZ(p.X, p.Y, out float ground) ? ground : 0;
+                    float z = TryGetVisualDrivingSurface(p.X, p.Y, out float ground) ? ground : 0;
                     points.Add(new Vector3(p.X, p.Y, z + 0.12f));
                 }
             }
@@ -142,26 +149,22 @@ namespace ForesTycoon
         // The tile's ground shrunk toward its centre by `inset` (of the tile), lifted a little.
         private void InsetQuad(Tile t, float inset, float lift)
         {
-            Vector3 W = new(t.W.xPos, t.W.yPos, t.W.zPos), S = new(t.S.xPos, t.S.yPos, t.S.zPos),
-                E = new(t.E.xPos, t.E.yPos, t.E.zPos), N = new(t.N.xPos, t.N.yPos, t.N.zPos);
             Vector3 up = new(0, 0, lift);
-            DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, inset, inset) + up);
-            DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, 1 - inset, inset) + up);
-            DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, 1 - inset, 1 - inset) + up);
-            DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, inset, 1 - inset) + up);
+            DynamicPrimitiveBatch.Vertex3(SelectionPoint(t.Id, inset, inset) + up);
+            DynamicPrimitiveBatch.Vertex3(SelectionPoint(t.Id, 1 - inset, inset) + up);
+            DynamicPrimitiveBatch.Vertex3(SelectionPoint(t.Id, 1 - inset, 1 - inset) + up);
+            DynamicPrimitiveBatch.Vertex3(SelectionPoint(t.Id, inset, 1 - inset) + up);
         }
 
         // A frame band along the tile's edges: from `inset` to `inset + band` (fractions of the tile).
         private void Frame(Tile t, float inset, float band)
         {
-            Vector3 W = new(t.W.xPos, t.W.yPos, t.W.zPos), S = new(t.S.xPos, t.S.yPos, t.S.zPos),
-                E = new(t.E.xPos, t.E.yPos, t.E.zPos), N = new(t.N.xPos, t.N.yPos, t.N.zPos);
             Vector3 up = new(0, 0, 0.04f);
             float a = inset, b = inset + band, c = 1 - inset - band, d = 1 - inset;
             void Q(float u0, float v0, float u1, float v1)
             {
-                DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, u0, v0) + up); DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, u1, v0) + up);
-                DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, u1, v1) + up); DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, u0, v1) + up);
+                DynamicPrimitiveBatch.Vertex3(SelectionPoint(t.Id, u0, v0) + up); DynamicPrimitiveBatch.Vertex3(SelectionPoint(t.Id, u1, v0) + up);
+                DynamicPrimitiveBatch.Vertex3(SelectionPoint(t.Id, u1, v1) + up); DynamicPrimitiveBatch.Vertex3(SelectionPoint(t.Id, u0, v1) + up);
             }
             Q(a, a, d, b); Q(a, c, d, d); Q(a, b, b, c); Q(c, b, d, c);
         }

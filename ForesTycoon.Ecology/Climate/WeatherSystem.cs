@@ -24,6 +24,9 @@ namespace ForesTycoon.Ecology
         internal double EventEnd { get; private set; }
         internal WeatherPreset Preset { get; private set; }
         internal double PeakRain { get; private set; }
+        // Heavy snowfall comes with a gale (a blizzard): above 20 mm/h of snow water the wind rises by 0.3 m/s per mm/h,
+        // so the snowstorm test (60 mm/h) blows like a storm while ordinary snow stays calm.
+        private double BlizzardWind => Preset == WeatherPreset.Snow ? Math.Max(0, PeakRain - 20) * .3 : 0;
         internal double EventRain { get; private set; }
         internal double TotalRain { get; private set; }
         internal double RainRate => Query(WeatherQuery.RainRate);
@@ -60,7 +63,7 @@ namespace ForesTycoon.Ecology
                     [Math.Sin(2 * Math.PI * (Time / ForestYearSeconds - .125)), (int)Preset,
                         Time / ForestYearSeconds - Math.Floor(Time / ForestYearSeconds), Season]),
                 WeatherQuery.Humidity => Responses.Environment(EnvironmentResponse.Humidity, [(int)Preset]),
-                WeatherQuery.Wind => Responses.Environment(EnvironmentResponse.Wind, [(int)Preset, RainRate, PeakRain]),
+                WeatherQuery.Wind => Responses.Environment(EnvironmentResponse.Wind, [(int)Preset, RainRate, PeakRain]) + BlizzardWind,
                 WeatherQuery.Radiation => Responses.Environment(EnvironmentResponse.Radiation, [Cloud]),
                 WeatherQuery.Cloud => Responses.Environment(EnvironmentResponse.Cloud, [(int)Preset, Time - EventStart, timeScale, previousCloud]),
                 _ => throw new ArgumentOutOfRangeException(nameof(query))

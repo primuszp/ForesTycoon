@@ -64,10 +64,17 @@ public sealed class GameplayAuthoringTests
         Constant(p, "forest.initialAllow", 1); Constant(p, "forest.initialSpecies", (int)ForestSpecies.Oak);
         Constant(p, "forest.initialAge", 30); Constant(p, "forest.initialHealth", .7);
         var forest = new ForestSystem(new Habitat(), responseRules: EcologyResponseProgram.FromModel(p.Behaviors));
+        var ages = new List<float>();
         for (int i = 0; i < 4; i++) {
             Assert.True(forest.TryGetStand(i, out var stand)); Assert.Equal(ForestSpecies.Oak, stand.Species);
-            Assert.InRange(stand.AgeYears, 25, 35); // Individual creation adds the authored stand's seeded age variation.
+            Assert.True(forest.IndividualTrees.TryGet(i, out var patch));
+            ages.AddRange(patch.Trees.Take(patch.Count).Select(t => t.Age(0)));
         }
+        float maturity = ForestSpeciesProfile.For(ForestSpecies.Oak).MatureAgeYears;
+        Assert.Contains(ages, age => age >= .10f * maturity && age <= .35f * maturity);
+        Assert.Contains(ages, age => age >= 30 * .85f && age <= 30 * 1.15f);
+        Assert.All(ages, age => Assert.True(age >= .10f * maturity && age <= .35f * maturity
+            || age >= 30 * .85f && age <= 30 * 1.15f));
         forest.Clear(); Constant(p, "forest.plantAllow", 0);
         forest.ResponseRules = EcologyResponseProgram.FromModel(p.Behaviors);
         Assert.Equal(ForestryActionResult.UnsuitableTerrain, forest.Plant(0, ForestSpecies.Oak));

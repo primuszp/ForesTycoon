@@ -10,6 +10,7 @@ internal sealed class SlicedPreviewCache<TKey, TValue> : IDisposable where TKey 
     {
         internal readonly TKey Key = key;
         internal readonly WorkResult<TValue> Result = new();
+        internal WorkResult<TValue> Building;
         internal readonly Func<WorkResult<TValue>, IEnumerable<int>> Factory = factory;
         internal IEnumerator<int> Work;
         internal LinkedListNode<Entry> Recent, Pending;
@@ -37,14 +38,17 @@ internal sealed class SlicedPreviewCache<TKey, TValue> : IDisposable where TKey 
     }
     internal bool Request(TKey key, Func<WorkResult<TValue>, IEnumerable<int>> factory, out TValue value)
     {
-        if (entries.TryGetValue(key, out var entry) && entry.Ready && frame - entry.CompletedFrame >= refreshFrames) {
-            Remove(entry); entry = null;
-        }
+        // Expired results keep showing until their refresh completes, so previews never blink to "pending".
+        if (entries.TryGetValue(key, out var entry) && entry.Ready && entry.Pending == null && frame - entry.CompletedFrame >= refreshFrames)
+            entry.Pending = pending.AddLast(entry);
         if (entry == null) {
             if (entries.Count == capacity) Remove(recent.First.Value);
             entry = new(key, factory); entries.Add(key, entry);
             entry.Recent = recent.AddLast(entry); entry.Pending = pending.AddLast(entry);
-        } else { recent.Remove(entry.Recent); entry.Recent = recent.AddLast(entry); }
+        } else if (recent.Last != entry.Recent) {
+            recent.Remove(entry.Recent);
+            recent.AddLast(entry.Recent);
+        }
         entry.RequestedFrame = frame;
         value = entry.Result.Value; return entry.Ready;
     }
@@ -55,24 +59,34 @@ internal sealed class SlicedPreviewCache<TKey, TValue> : IDisposable where TKey 
         while (pending.First != null && LastWorkUnits < budget) {
             var entry = pending.First.Value;
             if (entry.RequestedFrame != frame) { Remove(entry); continue; }
-            entry.Work ??= entry.Factory(entry.Result).GetEnumerator();
-            bool more;
-            try { more = SimulationWork.MoveNext(entry.Work, budget - LastWorkUnits); }
-            catch { Remove(entry); throw; }
-            LastWorkUnits += more ? Math.Max(1, entry.Work.Current) : 1;
-            pending.Remove(entry.Pending);
-            if (more) entry.Pending = pending.AddLast(entry);
-            else {
-                entry.Pending = null; entry.Work.Dispose(); entry.Work = null;
-                entry.Ready = true; entry.CompletedFrame = frame;
+            try {
+                entry.Work ??= entry.Factory(entry.Building = new()).GetEnumerator();
+                bool more = SimulationWork.MoveNext(entry.Work, budget - LastWorkUnits);
+                LastWorkUnits += more ? Math.Max(1, entry.Work.Current) : 1;
+                if (more) {
+                    pending.Remove(entry.Pending);
+                    pending.AddLast(entry.Pending);
+                } else {
+                    pending.Remove(entry.Pending);
+                    entry.Pending = null;
+                    var finished = entry.Work;
+                    entry.Work = null;
+                    finished.Dispose();
+                    entry.Result.Value = entry.Building.Value; entry.Building = null;
+                    entry.Ready = true;
+                    entry.CompletedFrame = frame;
+                }
+            } catch {
+                Remove(entry);
+                throw;
             }
         }
     }
     private void Remove(Entry entry)
     {
-        entry.Work?.Dispose();
         if (entry.Pending != null) pending.Remove(entry.Pending);
         recent.Remove(entry.Recent); entries.Remove(entry.Key);
+        entry.Work?.Dispose();
     }
     internal void Clear()
     {

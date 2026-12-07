@@ -23,9 +23,8 @@ namespace ForesTycoon
                 if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = SurfaceKind.RoadShoulder;
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
                 {
-                    foreach (Tile tile in visibleTiles)
+                    foreach (Tile tile in VisibleNetwork.Roads)
                     {
-                        if (!roads.Has(tile.Id)) continue;
                         RoadSurface(tile, map.GetNetworkEdges(tile.Id), RoadShoulderWidthFactor, RoadShoulder);
                         DrawRoadTrailAprons(tile, RoadShoulderWidthFactor, RoadShoulder);
                     }
@@ -33,8 +32,7 @@ namespace ForesTycoon
 
                 // A continuous border follows bends and junctions without tile seams.
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
-                    foreach(Tile tile in visibleTiles) {
-                        if(!roads.Has(tile.Id))continue;
+                    foreach(Tile tile in VisibleNetwork.Roads) {
                         RoadSurface(tile,map.GetNetworkEdges(tile.Id),RoadSurfaceWidthFactor*1.04f,Color.FromArgb(91,87,76));
                         DrawRoadTrailAprons(tile, RoadSurfaceWidthFactor * 1.04f, Color.FromArgb(91,87,76));
                     }
@@ -45,9 +43,9 @@ namespace ForesTycoon
                     if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = paving == RoadPaving.Asphalt ? SurfaceKind.Road : paving == RoadPaving.Macadam ? SurfaceKind.Macadam : SurfaceKind.SkidTrail;
                     DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
                     {
-                        foreach (Tile tile in visibleTiles)
+                        foreach (Tile tile in VisibleNetwork.Roads)
                         {
-                            if (!roads.Has(tile.Id) || roads.GetPaving(tile.Id) != paving) continue;
+                            if (roads.GetPaving(tile.Id) != paving) continue;
                             RoadSurface(tile, map.GetNetworkEdges(tile.Id), RoadSurfaceWidthFactor, RoadColor(tile.Id));
                             DrawRoadTrailAprons(tile, RoadSurfaceWidthFactor, RoadColor(tile.Id));
                         }
@@ -58,9 +56,8 @@ namespace ForesTycoon
                 if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = SurfaceKind.SkidTrail;
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
                 {
-                    foreach (Tile tile in visibleTiles)
+                    foreach (Tile tile in VisibleNetwork.Roads)
                     {
-                        if (!roads.Has(tile.Id)) continue;
                         float damage = 1 - roads.GetCondition(tile.Id);
                         if (damage > 0.2f) DrawRoadPotholes(tile, damage, roads.GetPaving(tile.Id));
                     }
@@ -86,9 +83,10 @@ namespace ForesTycoon
             }
             else if (previewTiles.Count > 0)
             {
-                Color okFill = Color.FromArgb(70, 255, 255, 255), okLine = Color.FromArgb(235, 255, 255, 255);
-                Color foundationFill = Color.FromArgb(85, 245, 225, 140), foundationLine = Color.FromArgb(245, 245, 225, 140);
-                Color badFill = Color.FromArgb(90, 235, 70, 70), badLine = Color.FromArgb(245, 248, 80, 80);
+                // The shared selection palette: moss builds, sand needs earthwork, clay removes or cannot be built.
+                Color okFill = SelectionStyle.Fill(SelectionStyle.Moss, 70), okLine = SelectionStyle.Line(SelectionStyle.Moss);
+                Color foundationFill = SelectionStyle.Fill(SelectionStyle.Sand, 80), foundationLine = SelectionStyle.Line(SelectionStyle.Sand);
+                Color badFill = SelectionStyle.Fill(SelectionStyle.Clay, 85), badLine = SelectionStyle.Line(SelectionStyle.Clay);
 
                 using (RenderDevice.CreateStateScope().AlphaBlend())
                 {
@@ -105,28 +103,26 @@ namespace ForesTycoon
                         }
                     });
 
-                    using (RenderDevice.CreateStateScope().ThinLines())
+                    using (RenderDevice.CreateStateScope().StrokeWidthPoints(DioramaScale.ToolOutlinePoints))
                     {
-                        foreach (TerrainMap.RoadPlanStep step in previewTiles)
+                        DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () =>
                         {
-                            Tile t = tiles[step.TileId];
-                            RoadPlacement placement = map.AnalyzeRoadPlacement(t, step.Edges);
-                            bool bad = previewRemove || !placement.IsValid;
-                            bool foundation = !bad && placement.Kind == RoadPlacementKind.FoundationSurface;
-                            DynamicPrimitiveBatch.Color4(bad ? badLine : (foundation ? foundationLine : okLine));
-                            DynamicPrimitiveBatch.Draw(PrimitiveTopology.LineLoop, () =>
+                            foreach (var step in previewTiles)
                             {
-                                DynamicPrimitiveBatch.Vertex3(t.W.xPos, t.W.yPos, t.W.zPos);
-                                DynamicPrimitiveBatch.Vertex3(t.S.xPos, t.S.yPos, t.S.zPos);
-                                DynamicPrimitiveBatch.Vertex3(t.E.xPos, t.E.yPos, t.E.zPos);
-                                DynamicPrimitiveBatch.Vertex3(t.N.xPos, t.N.yPos, t.N.zPos);
-                            });
-                        }
+                                Tile tile = tiles[step.TileId];
+                                var placement = map.AnalyzeRoadPlacement(tile, step.Edges);
+                                bool bad = previewRemove || !placement.IsValid;
+                                bool foundation = placement.Kind == RoadPlacementKind.FoundationSurface;
+                                DynamicPrimitiveBatch.Color4(bad ? badLine : foundation ? foundationLine : okLine);
+                                EmitTileOutline(tile);
+                            }
+                        });
                     }
                 }
             }
         }
         private static readonly Color MacadamColor = Color.FromArgb(166, 153, 126);
+        private readonly float[] potholeRadii = new float[7];
 
         /// <summary>A short paved exit narrows from the road junction into the trail's two wheel ruts.</summary>
         private void DrawRoadTrailAprons(Tile road, float widthFactor, Color color)
@@ -170,24 +166,77 @@ namespace ForesTycoon
                 (int)(baseColor.B + (worn.B - baseColor.B) * t));
         }
 
-        /// <summary>A few dark potholes scattered on the lane, deterministic per tile; more and larger as the damage grows.</summary>
+        /// <summary>
+        /// Wear on the lane, deterministic per tile and growing with the damage. Unbound roads (macadam, dirt) first rut
+        /// along the wheel paths, then pothole; asphalt cracks first (longitudinal and crazing), then breaks into potholes.
+        /// </summary>
         private void DrawRoadPotholes(Tile t, float damage, RoadPaving surface)
         {
             RoadFootprintCorners(t, out Vector3 W, out Vector3 S, out Vector3 E, out Vector3 N);
-            Color hole = surface == RoadPaving.Asphalt ? Color.FromArgb(70, 70, 72) : Color.FromArgb(96, 78, 56);
-            DynamicPrimitiveBatch.Color4(hole);
-            int count = (int)MathF.Ceiling((damage - 0.2f) * 10);
+            var edges = map.GetNetworkEdges(t.Id);
+            float wear = Math.Clamp((damage - 0.2f) / 0.8f, 0, 1);
             uint seed = (uint)t.Id * 2654435761u;
-            float size = 0.035f + 0.05f * damage;
+            float Next() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216f; }
+            Vector3 lift = new(0, 0, 0.012f);
+            if (surface != RoadPaving.Asphalt)
+            {
+                // Rutting: a darker, slightly wider pair of wheel tracks pressed into the gravel or earth.
+                Color rut = surface == RoadPaving.Dirt ? Color.FromArgb(112, 86, 58) : Color.FromArgb(138, 124, 100);
+                DrawRuts(edges, Color.FromArgb(rut.A, rut), .05f + .07f * wear, ForestMachineRenderer.MetreScale * 2.2f, W, S, E, N);
+            }
+            else
+            {
+                // Cracks: short jittered polylines, mostly along the lane, crazing in the wheel paths when badly worn.
+                DynamicPrimitiveBatch.Color4(Color.FromArgb(62, 62, 64));
+                int cracks = 2 + (int)(wear * 7);
+                for (int c = 0; c < cracks; c++)
+                {
+                    float u = 0.38f + 0.24f * Next(), v = 0.38f + 0.24f * Next();
+                    float angle = Next() * MathF.Tau;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        angle += (Next() - 0.5f) * 1.4f;
+                        float step = 0.035f + 0.03f * Next();
+                        float nu = u + MathF.Cos(angle) * step, nv = v + MathF.Sin(angle) * step;
+                        nu = Math.Clamp(nu, 0.32f, 0.68f); nv = Math.Clamp(nv, 0.32f, 0.68f);
+                        float pu = -(nv - v), pv = nu - u, len = MathF.Max(1e-4f, MathF.Sqrt(pu * pu + pv * pv));
+                        float half = 0.0035f + 0.003f * wear;
+                        pu *= half / len; pv *= half / len;
+                        DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, u + pu, v + pv) + lift);
+                        DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, u - pu, v - pv) + lift);
+                        DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, nu - pu, nv - pv) + lift);
+                        DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, nu + pu, nv + pv) + lift);
+                        u = nu; v = nv;
+                    }
+                }
+            }
+            // Potholes once the surface has failed: irregular, with a lighter broken rim and a dark, damp floor.
+            if (damage < 0.4f) return;
+            int count = (int)MathF.Ceiling((damage - 0.4f) * 8);
+            Color rim = surface == RoadPaving.Asphalt ? Color.FromArgb(150, 146, 136) : Color.FromArgb(150, 130, 98);
+            Color hole = surface == RoadPaving.Asphalt ? Color.FromArgb(58, 56, 54) : Color.FromArgb(84, 66, 46);
             for (int i = 0; i < count; i++)
             {
-                seed = seed * 1664525u + 1013904223u; float u = 0.35f + 0.3f * (seed >> 8) / 16777216f;
-                seed = seed * 1664525u + 1013904223u; float v = 0.35f + 0.3f * (seed >> 8) / 16777216f;
-                Vector3 lift = new Vector3(0, 0, 0.012f);
-                DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, u - size, v - size) + lift);
-                DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, u + size, v - size) + lift);
-                DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, u + size, v + size) + lift);
-                DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, u - size, v + size) + lift);
+                float u = 0.36f + 0.28f * Next(), v = 0.36f + 0.28f * Next();
+                float size = (0.022f + 0.03f * damage) * (0.7f + 0.6f * Next());
+                float[] radius = potholeRadii;
+                for (int k = 0; k < radius.Length; k++) radius[k] = 0.7f + 0.5f * Next();
+                Pothole(rim, 1.35f, lift * 0.8f);
+                Pothole(hole, 1f, lift);
+                void Pothole(Color colour, float scale, Vector3 z)
+                {
+                    DynamicPrimitiveBatch.Color4(colour);
+                    Vector3 centre = TileUV(W, S, E, N, u, v) + z;
+                    for (int k = 0; k < radius.Length; k++)
+                    {
+                        float a0 = k * MathF.Tau / radius.Length, a1 = (k + 1) * MathF.Tau / radius.Length;
+                        float r0 = radius[k] * size * scale, r1 = radius[(k + 1) % radius.Length] * size * scale;
+                        Vector3 p0 = TileUV(W, S, E, N, u + MathF.Cos(a0) * r0, v + MathF.Sin(a0) * r0) + z;
+                        Vector3 p1 = TileUV(W, S, E, N, u + MathF.Cos(a1) * r1, v + MathF.Sin(a1) * r1) + z;
+                        DynamicPrimitiveBatch.Vertex3(centre); DynamicPrimitiveBatch.Vertex3(p0);
+                        DynamicPrimitiveBatch.Vertex3(p1); DynamicPrimitiveBatch.Vertex3(p1);
+                    }
+                }
             }
         }
 

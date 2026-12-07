@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace ForesTycoon
 {
@@ -10,7 +11,7 @@ namespace ForesTycoon
         bool CargoStops, int[] SourceTiles, int Mill, bool Blocked, VehicleTransportState State, float TransferProgress,
         double FuelUsed = 0, double Distance = 0, bool Transit = false, bool TransitArrived = false, bool Broken = false, int LastPassageTile = -1,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        RigState Rig = null);
+        RigState Rig = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IndustryFreight Freight = null);
     internal sealed record VehiclesCheckpoint(int NextId, bool RoadPhysics, bool CargoStops, VehicleCheckpoint[] Vehicles,
         TruckPhysicsCheckpoint Physics = null);
     internal sealed record TruckPhysicsCheckpoint(float EmptyMass, float Power, float MaxTractiveForce, float DragArea,
@@ -49,27 +50,55 @@ namespace ForesTycoon
         ulong ForestRevision, ulong SurfaceRevision, int NextAnimalId = 1,
         WildlifeHabitatCheckpoint[] Habitat = null, AnimalTypeCheckpoint[] Types = null);
     internal sealed record PileCheckpoint(int Tile, float Volume);
-    internal sealed record HarvestCheckpoint(int[] Tiles, float InitialVolume, int Landing = -1, PileCheckpoint[] Piles = null, float LandingStock = 0);
+    internal sealed record HarvestCheckpoint(int[] Tiles, float InitialVolume, int Landing = -1, PileCheckpoint[] Piles = null, float LandingStock = 0,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] ulong[] MarkedTrees = null, int Food = 0, long LastFedDay = -1, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int CompartmentNumber = 0,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double ExtractedVolume = 0);
     internal sealed record ForestMachineCheckpoint(int Id, ForestMachineKind Kind, int Site, int[] Path, double Position, double PreviousPosition,
         ForestMachineState State, ForestMachineState Goal, float Cargo, double WorkTime, int Home = -1, bool HomeRequested = false,
         int Source = -1, int Target = -1, int Destination = -1, double CargoValue = 0, double FuelUsed = 0, double UnitPrice = 0,
         UpkeepCheckpoint Upkeep = null, bool HasWork = false, float LogTransferVolume = 0, double LogTransferValue = 0, double LogCycleDuration = 0,
         double LogGripPhase = ForwarderLoading.Grip, double LogReleasePhase = ForwarderLoading.Release,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        RigState Rig = null);
-    internal sealed record UpkeepCheckpoint(float Wear, bool Broken, float RepairLeft, uint Seed, int Breakdowns);
+        RigState Rig = null,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        ProcessorStem? ProcessorStem = null,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        PlanPoint? WorkDeparture = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] TimberGrades Grades = default,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] TimberGrades GrappleGrades = default,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? EnteredRut = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ForwarderRouteDecision LastLoadedRoute = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LoadedHaulActual? LastHaulActual = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TimberHaulOrder Haul = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ulong FollowedTreeInLoad = 0);
+    internal sealed record UpkeepCheckpoint(float Wear, bool Broken, float RepairLeft, uint Seed, int Breakdowns,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ServiceBooked = false);
     internal sealed record DepotCheckpoint(int TileId, int[] Footprint, CheckpointPosition Position);
     internal sealed record TruckCheckpoint(int Id, int Home, TruckPhase Phase, int Vehicle, int Source, int Destination, bool HomeRequested,
-        int Target = -1, double CargoValue = 0, double FuelCharged = 0, UpkeepCheckpoint Upkeep = null);
-    internal sealed record StackCheckpoint(int Id, int Tile, float Volume, double Value);
-    internal sealed record MillCheckpoint(int TileId, int[] Footprint, CheckpointPosition Position, float Received, float Stock, float Processed);
+        int Target = -1, double CargoValue = 0, double FuelCharged = 0, UpkeepCheckpoint Upkeep = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool RepeatHaul = false,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] TimberGrades Grades = default);
+    internal sealed record StackCheckpoint(int Id, int Tile, float Volume, double Value,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Capacity = 0,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] TimberGrades Grades = default);
+    internal sealed record MillCheckpoint(int TileId, int[] Footprint, CheckpointPosition Position, double Received, double Stock, double Processed,
+        ForestIndustry Kind = ForestIndustry.EstateSawmill, int Labour = 0, int Kaolin = 0, int Chemicals = 0, int Coal = 0, double Progress = 0, double? Output = null, long Shipped = 0, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IndustryAccounts Accounts = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IndustrialWorks Works = null);
     internal sealed record LogisticsCheckpoint(HarvestCheckpoint[] Sites, MillCheckpoint[] Mills, string Status,
         ForestMachineCheckpoint[] Machines = null, int NextMachineId = 1,
         DepotCheckpoint[] Depots = null, TruckCheckpoint[] Trucks = null, int NextTruckId = 1,
-        StackCheckpoint[] Stacks = null, int NextStackId = 1, double Income = 0, double RunningCosts = 0);
+        StackCheckpoint[] Stacks = null, int NextStackId = 1, double Income = 0, double RunningCosts = 0, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int[][] Compartments = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int[] Fences = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double FenceWearClock = 0,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, double> FenceServicedAt = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int[] MaintainedFences = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, StandTreatment> Treatments = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, double> LastSelection = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, TreatmentPlan> Plans = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, TreatmentStep[]> PlanTemplates = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, string> CompartmentNames = null);
     internal sealed record WorldCheckpointData(int Version, ulong Tick, int CommandCursor, int PendingCommands,
         TerrainCheckpoint Terrain, EcologyCheckpoint Ecology, WildlifeCheckpoint Wildlife, LogisticsCheckpoint Logistics,
-        VehiclesCheckpoint Vehicles, float AvailableTimber, float DeliveredTimber, EffectCheckpoint[] Effects,
+        VehiclesCheckpoint Vehicles, float AvailableTimber, double DeliveredTimber, EffectCheckpoint[] Effects,
         ForestryActionResult LastAction, ForestryAreaSummary LastArea, double Expenses = 0,
         Dictionary<string, double> Tuning = null, double RoadWeatherSeconds = 0, BehaviorModel Behaviors = null,
         BehaviorControllerSnapshot[] BehaviorStates = null, DynamicsModel Dynamics = null,
@@ -85,5 +114,13 @@ namespace ForesTycoon
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         ForesTycoon.Rules.SpeciesDefinition[] Species = null,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        WorldScenario Scene = null);
+        WorldScenario Scene = null,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        PresentationBindings Presentation = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, RoadMaintenanceState> RoadMaintenance = null,
+        // Null in saves made before natural disturbances existed: no fire, endemic insects, no fire trucks.
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DisasterCheckpoint Disasters = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ForestCalendar Calendar = null,
+        // Forest seconds owed to the day stream; absent in older saves.
+        double ForestDebtSeconds = 0);
 }

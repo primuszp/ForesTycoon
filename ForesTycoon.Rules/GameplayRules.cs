@@ -9,12 +9,18 @@ namespace ForesTycoon.Rules;
 public static class GameplayRules
 {
     public static readonly IReadOnlyDictionary<string, string[]> CatalogHooks = new Dictionary<string, string[]> {
+        ["visual.herbs"] = MeadowHerbs.Hooks.Select(h => h.Id).ToArray(),
         ["time.world"] = new[] { "wildlife.timeScale" },
-        ["vehicle.resistance"] = new[] { "trail.drivingCondition" },
+        ["disaster.fire"] = FireRules.Hooks.Select(h => h.Id).ToArray(),
+        ["vehicle.resistance"] = new[] { "trail.drivingCondition", "field.uphillDelay", "field.surfaceDelay", "field.loadedRutDelay", "field.snowGripLoss" },
         ["forest.initial"] = new[] { "forest.initialAllow", "forest.initialSpecies", "forest.initialAge", "forest.initialHealth", "forest.initialBiomass" },
-        ["forest.plant"] = new[] { "forest.plantAllow", "forest.plantHealth" },
-        ["forest.designate"] = new[] { "forest.designateAllow" }, ["forest.fell"] = new[] { "forest.fellAllow" },
-        ["road.build"] = new[] { "economy.invest", "road.buildCost" }, ["road.repair"] = new[] { "economy.invest", "road.repairCost" },
+        ["forest.plant"] = new[] { "forest.plantAllow", "forest.plantHealth", "forest.plantSeason" },
+        ["forest.tend"] = new[] { "forest.careSeason", "forest.careAllow", "forest.careHealth", "forest.careStress", "forest.fenceUnitCost", "forest.fenceProtection", "forest.fenceWear", "forest.fenceRepairCost" },
+        ["industry.recipe"] = new[] { "industry.sawDiameter", "industry.pulpDiameter", "industry.buildPrice", "industry.buildMaterials", "industry.buildSeconds", "industry.upkeepRate", "industry.deteriorationRate", "industry.renovationCost", "industry.batchInput", "industry.labour", "industry.kaolin", "industry.chemicals", "industry.yield", "industry.coalInput", "industry.exportable", "field.rainDelay" },
+        ["industry.contract"] = new[] { "industry.loadSize", "industry.storageLimit", "industry.freightCost", "industry.purchaseCost", "industry.payout", "industry.contractSurface" },
+        ["forest.designate"] = new[] { "forest.designateAllow", "forest.selectionAllow", "forest.selectionLimit", "forest.selectionInterval" }, ["forest.fell"] = new[] { "forest.fellAllow", "forest.fellSeason", "forest.campShift", "forest.campRation", "field.rainDelay" },
+        ["fleet.depot"] = new[] { "fleet.processorPrice", "fleet.forwarderPrice", "fleet.truckPrice" },
+        ["road.build"] = new[] { "economy.invest", "road.buildCost" }, ["road.repair"] = new[] { "economy.invest", "road.repairCost", "road.recentTraffic", "road.maintain" },
         ["trail.build"] = new[] { "economy.invest", "trail.buildCost" }, ["timber.deliver"] = new[] { "economy.sale" },
         ["mill.place"] = new[] { "mill.placeAllow" }, ["economy.fuel"] = new[] { "economy.fuelCost" },
         ["economy.balance"] = new[] { "economy.balance", "economy.invest" },
@@ -25,7 +31,51 @@ public static class GameplayRules
     private static BehaviorHook H(string id, string name, string unit, double min, double max, params string[] inputs) =>
         new(id, name, "gameplay", unit, min, max, "", "", "A művelet végrehajtásakor, a mért bemenetekből", false, inputs);
 
-    public static readonly BehaviorHook[] Hooks = {
+    public static readonly BehaviorHook[] Hooks = new[] {
+        H("industry.sawDiameter", "Fűrészrönk alsó törzsátmérője", "m", 0, 2),
+        H("industry.pulpDiameter", "Papírfa alsó törzsátmérője", "m", 0, 2),
+        H("field.uphillDelay", "Emelkedő haladási időtöbblete egységnyi meredekségnél", "arány", 0, 10),
+        H("field.surfaceDelay", "Járófelület időtöbblete teljes állapotvesztésnél", "arány", 0, 10),
+        H("field.loadedRutDelay", "Rakott kihordó időtöbblete mély keréknyomban", "arány", 0, 10),
+        H("field.snowGripLoss", "Összefüggő hótakaró tapadásvesztése", "arány", 0, 1),
+        H("field.rainDelay", "Kültéri gépi munka időtöbblete egységnyi esőintenzitásnál", "óra/mm", 0, 1),
+        H("industry.buildPrice", "Ipari beruházás induló költsége", "eFt", 0, 1000000),
+        H("industry.buildMaterials", "Építőanyag-szükséglet", "egység", 0, 1000000),
+        H("industry.buildSeconds", "Kivitelezési idő", "s", 0, 1000000),
+        H("industry.upkeepRate", "Üzemfenntartás", "eFt/s", 0, 1000000),
+        H("industry.deteriorationRate", "Üzemi állapotromlás", "arány/s", 0, 1),
+        H("industry.renovationCost", "Teljes üzemfelújítás", "eFt", 0, 1000000),
+        H("fleet.processorPrice", "Processzor vételára", "eFt", 0, 1e9),
+        H("fleet.forwarderPrice", "Kihordó vételára", "eFt", 0, 1e9),
+        H("fleet.truckPrice", "Rönkszállító vételára", "eFt", 0, 1e9),
+        H("forest.selectionAllow", "Szálalásra alkalmas törzs", "0–1", 0, 1, "tree.diameter", "tree.age", "tree.species"),
+        H("forest.selectionInterval", "Visszatérési idő a folyamatos erdőborításban", "év", 0, 80),
+        H("forest.selectionLimit", "Szálalási körlapkivétel felső határa", "%", 0, 99),
+        H("forest.fenceUnitCost", "Vadkerítés építési egységára", "eFt/m", 0, 10000),
+        H("forest.fenceProtection", "Vadkerítés visszatartó hatása", "arány", 0, 1),
+        H("forest.fenceWear", "Vadkerítés éves állapotvesztése", "arány/év", 0, 1),
+        H("forest.fenceRepairCost", "Vadkerítés javítási egységára", "eFt/károsodott m", 0, 10000),
+        H("forest.plantSeason", "Telepítési hónapok", "0–1", 0, 1, "calendar.month"),
+        H("forest.fellSeason", "Döntési hónapok", "0–1", 0, 1, "calendar.month"),
+        H("forest.careSeason", "Ápolási hónapok", "0–1", 0, 1, "calendar.month"),
+        H("forest.careAllow", "Ápolható telepítés", "0–1", 0, 1, "plantation.age", "plantation.caredThisYear"),
+        H("forest.careHealth", "Egészség ápolás után", "arány", 0, 1, "tree.health"),
+        H("forest.careStress", "Stressz ápolás után", "év", 0, 10000, "tree.stress"),
+        H("industry.batchInput", "Rönk egy adaghoz", "egység", 0, 4096, "industry.paper", "industry.power"),
+        H("industry.labour", "Munkaerő egy adaghoz", "egység", 0, 4096, "industry.paper", "industry.power"),
+        H("industry.kaolin", "Kaolin a javított adaghoz", "egység", 0, 4096, "industry.paper"),
+        H("industry.chemicals", "Vegyszer a javított adaghoz", "egység", 0, 4096, "industry.paper"),
+        H("industry.yield", "Elkészült termék egy adagból", "egység", 0, 4096, "industry.paper", "industry.power", "batch.kaolin", "batch.chemicals"),
+        H("industry.loadSize", "Szerződéses szállítmány mérete", "egység", 0, 4096),
+        H("industry.storageLimit", "Üzemi segédanyag tárolási határa", "egység", 0, 1000000),
+        H("industry.freightCost", "Szerződéses közúti fuvardíj", "eFt", 0, 1000000000000.0, "route.cost"),
+        H("industry.purchaseCost", "Beszerzési ár", "eFt", 0, 1000000000000.0, "cargo.units", "cargo.type"),
+        H("industry.payout", "Termékértékesítés és erőművi szolgáltatás díja", "eFt", 0, 1000000000000.0, "cargo.units", "industry.paper", "industry.power"),
+        H("forest.campShift", "Vágásforduló munkanapja", "0–1", 0, 1, "day.even", "camp.fed"),
+        H("forest.campRation", "Élelmiszer egy munkanapra", "egység", 0, 4096),
+        H("industry.contractSurface", "Szerződéses fuvar járható felszíne", "0–1", 0, 1, "surface.road", "destination.camp"),
+        H("industry.coalInput", "Szén egy adaghoz", "egység", 0, 4096, "industry.power"),
+        H("industry.exportable", "Késztermék feladható", "0–1", 0, 1, "industry.power"),
         H("wildlife.timeScale", "Állatok szimulációs időszorzója", "×", 0, 100, "world.year", "animals.count"),
         H("trail.drivingCondition", "Földfelszín menetállapota", "0–1", 0, 1, "trail.wear", "tile.trafficability"),
         H("forest.initialAllow", "Kezdő erdő eloszlása", "0–1", 0, 1, "pattern.type", "pattern.distance", "noise.value", "tile.moisture", "tile.elevation", "noise.bucket3", "noise.bucket5", "noise.patch", "tile.zone", "tile.biome"),
@@ -41,6 +91,8 @@ public static class GameplayRules
         H("economy.sale", "Faanyag eladási bevétele", "eFt", 0, 1e12, "cargo.value", "market.factor", "cargo.volume"),
         H("economy.fuelCost", "Üzemanyag költsége", "eFt", 0, 1e12, "fuel.litres", "fuel.price"),
         H("road.buildCost", "Út építési költsége", "eFt", 0, 1e12, "tiles.count", "surface.price", "road.surface"),
+        H("road.recentTraffic", "Fuvarút közelmúltbeli forgalma", "rakott áthaladás", 0, 1e9, "traffic.previous", "elapsed.years", "vehicle.fill"),
+        H("road.maintain", "Automatikus útfenntartás indítása", "0–1", 0, 1, "road.damage", "traffic.recent", "weather.rain"),
         H("road.repairCost", "Út javítási költsége", "eFt", 0, 1e12, "surface.price", "road.damage", "repair.factor", "road.surface"),
         H("trail.buildCost", "Nyom építési költsége", "eFt", 0, 1e12, "tiles.count", "surface.price"),
         H("forest.plantAllow", "Telepítés engedélyezése", "0–1", 0, 1, "tile.suitability", "species.id"),
@@ -57,11 +109,13 @@ public static class GameplayRules
         H("wildlife.food", "Legelő táplálékkínálata", "0–1", 0, 1, "tile.depletion", "tile.moisture"),
         H("wildlife.stayScore", "Helyben maradás értéke", "pont", -1e6, 1e6, "food.amount", "animal.hunger", "animal.wander"),
         H("wildlife.destinationScore", "Szomszédos élőhely választása", "pont", -1e6, 1e6, "food.amount", "animal.hunger", "weather.rain", "forest.maturity", "noise.value", "direction.alignment"),
-    };
+    }.Concat(MeadowHerbs.Hooks).Concat(FireRules.Hooks).ToArray();
 
     public static ResponseRuleDescription Description(string id)
     {
         var hook = Hooks.Single(h => h.Id == id);
+        if (id.StartsWith("herb.", StringComparison.Ordinal) || id.StartsWith("shrub.", StringComparison.Ordinal))
+            return MeadowHerbs.Describe(hook);
         return new(hook.Name, "A kapcsolt játékművelet és az eredményét olvasó szabályok.", Math.Clamp(0, hook.Min, hook.Max),
             "Minden következő értékeléskor a választott állandó eredményt adja. A korábbi állapotváltozásokat megőrzi.",
             id == "wildlife.food" ? new[] { "gameplay:food.amount" } : Array.Empty<string>());

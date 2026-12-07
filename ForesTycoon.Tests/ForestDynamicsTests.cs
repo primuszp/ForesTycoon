@@ -79,10 +79,13 @@ public class ForestDynamicsTests
         var a = new ForestSystem(new Habitat(1), secondsPerYear: 12);
         var b = new ForestSystem(new Habitat(1), secondsPerYear: 12);
         a.Clear(); b.Clear(); a.Plant(0, ForestSpecies.Birch); b.Plant(0, ForestSpecies.Birch);
+        Assert.True(a.IndividualTrees.TryGet(0, out var initial));
+        var plantedIds = initial.Trees.Take(initial.Count).Select(tree => tree.Id).ToArray();
         a.Update(960); for (int i = 0; i < 3840; i++) b.Update(.25);
         a.IndividualTrees.TryGet(0, out var first); b.IndividualTrees.TryGet(0, out var second);
         Assert.Equal(first.Count, second.Count);
-        Assert.Equal(ForestTreeStore.PlantedTreesPerTile, first.Count);
+        Assert.Equal(ForestTreeStore.PlantedTreesPerTile, plantedIds.Length);
+        Assert.Equal(plantedIds, first.Trees.Take(plantedIds.Length).Select(tree => tree.Id));
         Assert.All(first.Trees.Take(first.Count), t => Assert.Equal(0, t.StressYears));
         Assert.Equal(first.Trees, second.Trees);
         Assert.Equal(first.DeadTrees, second.DeadTrees);

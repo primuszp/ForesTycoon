@@ -29,11 +29,12 @@ internal static partial class SimulationLoader
         var scenario = source.Checkpoint.Scene?.CloneContent() ?? SimulationWorld.DefaultScenario(source.Terrain.Seed, source.Terrain.NodeColumns - 1);
         scenario.Seed = source.Terrain.Seed; scenario.Size = source.Terrain.NodeColumns - 1;
         scenario.MaxHeight = source.Terrain.MaxHeight;
+        scenario.RollingRelief = source.Terrain.RollingRelief;
         scenario.Name = "Rögzített jelenet";
         scenario.InitialState = SnapshotPrefix + Convert.ToBase64String(packed.ToArray());
         // Paint and construction are already represented by the captured state, not startup operations to repeat.
         scenario.SoilPaint.Clear(); scenario.HeightPaint.Clear(); scenario.ForestPaint.Clear(); scenario.ForestFelling.Clear();
-        scenario.Roads.Clear(); scenario.Sawmills.Clear(); scenario.Depots.Clear();
+        scenario.StandTreatments = null; scenario.Compartments.Clear(); scenario.Roads.Clear(); scenario.Sawmills.Clear(); scenario.IndustryKinds.Clear(); scenario.Depots.Clear();
         var soilTypes = SimulationWorld.EditableSoils(world.Soils.Definition.Catalog);
         foreach (var soil in soilTypes) {
             var authored = scenario.SoilTypes.Find(s => s.Id == soil.Id);
@@ -51,13 +52,6 @@ internal static partial class SimulationLoader
         project.World = CaptureScenario(world);
         project.World.Name = "Nyitójelenet";
         return project;
-    }
-
-    internal static void RestoreInitialState(SimulationWorld world, WorldScenario scenario)
-    {
-        var saved = ReadInitialState(scenario);
-        using var stream = new MemoryStream(); WorldSaveSerializer.Write(stream, saved); stream.Position = 0;
-        world.Load(stream);
     }
 
     // Pure parsing/remapping. Safe on a worker; never reads or changes the live world or species context.
@@ -78,8 +72,9 @@ internal static partial class SimulationLoader
         var saved = WorldSaveSerializer.Read(unpacked);
         if (saved.Checkpoint == null || saved.Checkpoint.Tick != saved.Tick || saved.Checkpoint.PendingCommands != 0 || saved.Commands.Count != 0)
             throw new InvalidDataException("A kiinduló jelenet teljes, parancselőzmény nélküli állapotmentés legyen.");
-        if (saved.Terrain.Seed != scenario.Seed || saved.Terrain.NodeColumns != scenario.Size + 1 || saved.Terrain.NodeRows != scenario.Size + 1)
-            throw new InvalidDataException("A rögzített jelenet mérete és seedje nem változtatható; ehhez új generált pályát kell létrehozni.");
+        if (saved.Terrain.Seed != scenario.Seed || saved.Terrain.NodeColumns != scenario.Size + 1 || saved.Terrain.NodeRows != scenario.Size + 1
+            || saved.Terrain.MaxHeight != scenario.MaxHeight || saved.Terrain.RollingRelief != scenario.RollingRelief)
+            throw new InvalidDataException("A rögzített jelenet mérete, seedje és magassági tartománya nem változtatható; ehhez új generált pályát kell létrehozni.");
         saved.ValidateReplay();
         return PrepareSceneSnapshot(saved, scenario);
     }

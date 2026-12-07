@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using ImGuiNET;
 using ForesTycoon.Rules;
@@ -80,7 +81,7 @@ namespace ForesTycoon.Editor
                 string output = Path.GetFullPath("artifacts/rule-editor"); Directory.CreateDirectory(output);
                 FramebufferCapture.SavePng(Path.Combine(output, "editor.png"), width, height);
                 int forestTile = Enumerable.Range(0, world.Map.Tiles.Count).FirstOrDefault(id => world.DescribeTile(id).ContainsKey("forest.trees"));
-                var trialProject = editor.CollectProject(world); trialProject.Algorithms = null;
+                var trialProject = editor.CollectProject(); trialProject.Algorithms = null;
                 trialProject.World ??= GameWorld.DefaultScenario(world.Map.Settings.Seed);
                 // A trial may have different species settings from the editor's live world.
                 trialProject.World.Species[0].TimberPrice = 777;
@@ -181,7 +182,7 @@ namespace ForesTycoon.Editor
                     }
                 }
                 editor.ShowRuleBook(world.RuleProjectDocument.Rules.FindIndex(r => r.Id == "road.weather")); Frames(12);
-                int connectionCount = editor.CollectProject(world).Rules.Single(r => r.Id == "road.weather").Effects[0].Influence.Terms.Count;
+                int connectionCount = editor.CollectProject().Rules.Single(r => r.Id == "road.weather").Effects[0].Influence.Terms.Count;
                 void DragLink(string source, string target)
                 {
                     var a = editor.InfluenceGraphAnchors[source]; var b = editor.InfluenceGraphAnchors[target];
@@ -213,7 +214,7 @@ namespace ForesTycoon.Editor
                 Require(RuleEditorView.FieldUses(world.RuleProjectDocument.Rules).Any(u => u.Key == "road.condition" && u.Writers.Count > 0) && RuleEditorView.FieldUses(world.RuleProjectDocument.Rules).Any(u => u.Key == "tile.moisture" && u.Readers.Count > 0),
                     "Overview does not list the road condition rule.");
                 // Response cards use a real checkbox and an explicit off-result choice, preserving the authored graph.
-                var responseBefore = editor.CollectProject(world).Behaviors.Graphs.Single(g => g.Hook == "forest.shading");
+                var responseBefore = editor.CollectProject().Behaviors.Graphs.Single(g => g.Hook == "forest.shading");
                 string responseKey = "behavior:" + responseBefore.Id;
                 editor.ShowCommonRule(responseKey); ui.MouseMove(0, 0); Frames(12);
                 void CardClick(string key) {
@@ -221,10 +222,10 @@ namespace ForesTycoon.Editor
                     ui.MouseButton(0, true); Frames(2); ui.MouseButton(0, false); Frames(12); world.ExecutePendingCommands();
                 }
                 CardClick("enable:" + responseKey);
-                Require(!editor.CollectProject(world).Behaviors.Graphs.Single(g => g.Id == responseBefore.Id).Disabled,
+                Require(!editor.CollectProject().Behaviors.Graphs.Single(g => g.Id == responseBefore.Id).Disabled,
                     "Response was disabled before choosing its replacement result.");
                 CardClick("off.cancel");
-                Require(!editor.CollectProject(world).Behaviors.Graphs.Single(g => g.Id == responseBefore.Id).Disabled, "Cancelling off changed the response.");
+                Require(!editor.CollectProject().Behaviors.Graphs.Single(g => g.Id == responseBefore.Id).Disabled, "Cancelling off changed the response.");
                 CardClick("enable:" + responseKey);
                 ui.MouseMove(0, 0); Frames(2);
                 FramebufferCapture.SavePng(Path.Combine(output, "response-card-off-choice.png"), width, height);
@@ -255,6 +256,12 @@ namespace ForesTycoon.Editor
                     while (!editor.TreePreviewReady && started.Elapsed < TimeSpan.FromSeconds(30)) { Frames(1); System.Threading.Thread.Sleep(5); }
                     Frames(3);
                 }
+                // Opening directly into life-course mode must not depend on a previously built single-tree preview.
+                editor.SetTreePreviewForTest(2, -1, false);
+                editor.ShowSpeciesAppearance(oakIndex, 4); PreviewFrames();
+                Require(editor.TreePreviewReady, "Direct life-course preview was not built: " + editor.TreePreviewError);
+                FramebufferCapture.SavePng(Path.Combine(output, "species-life-course-initial.png"), width, height);
+                editor.SetTreePreviewForTest(0, -1, false);
                 editor.ShowSpeciesAppearance(oakIndex, 4); PreviewFrames();
                 Require(editor.TreePreviewReady, "Tree preview was not built.");
                 FramebufferCapture.SavePng(Path.Combine(output, "species-appearance.png"), width, height);
@@ -334,7 +341,11 @@ namespace ForesTycoon.Editor
                     // Graph-editing fixture, independent of player road-connectivity validation.
                     trailWorld.Map.MarkSkidTrailPath(trailStart, trailStart + 2);
                     var trailIds = trailWorld.Map.SkidTrailTiles.OrderBy(id => id).ToArray();
-                    foreach (int id in trailIds) trailWorld.Map.SetSkidTrailState(id, .8f, .5f);
+                    foreach (int id in trailIds) {
+                        trailWorld.Map.SetSkidTrailState(id, .8f, .5f);
+                        trailWorld.Environment.SetWater(id, Ecology.EnvironmentSystem.WaterStore.Soil, 0);
+                        trailWorld.Environment.SetWater(id, Ecology.EnvironmentSystem.WaterStore.Surface, 0);
+                    }
                     var trailProject = trailWorld.RuleProjectDocument; trailProject.World = null; trailProject.Algorithms = null;
                     string trailPath = Path.Combine(output, "trail-regeneration.project.json");
                     RuleProject.WriteAtomic(trailPath, trailProject.ToJson());
@@ -360,7 +371,7 @@ namespace ForesTycoon.Editor
                     ui.MouseMove((int)a.X, (int)a.Y); TrailFrames(2); ui.MouseButton(0, true); TrailFrames(2);
                     ui.MouseMove((int)b.X, (int)b.Y); TrailFrames(2); ui.MouseButton(0, false); TrailFrames(12); trailWorld.ExecutePendingCommands();
                     var connected = trailWorld.RuleProjectDocument.Rules.Single(r => r.Id == "trail.age").Effects[0].Influence.Terms.Single();
-                    Require(connected.Factors.Single().Source == "wear", "Trail drag did not apply its chosen source to the runtime.");
+                    Require(connected.Factors.Count(f => f.Source == "wear") == 1 && connected.Factors.Any(f => f.Source == "tile.wetness"), "Trail drag did not apply its chosen source to the runtime.");
                     trailWorld.RuleBook.Run(trailWorld, .1, 0);
                     Require(Math.Abs(trailWorld.Map.GetSkidTrailWear(trailIds[0]) - .768) < 1e-6, "Runtime did not execute the graph's chosen regeneration multiplier.");
                     ui.MouseMove(0, 0);
@@ -453,13 +464,8 @@ namespace ForesTycoon.Editor
                 }
                 File.WriteAllText(Path.Combine(captures, "catalog.json"), current.ToJson());
                 Require(world.RuleProjectDocument.ToJson() == snapshot, "Browsing catalog changed executable rules.");
-                // Tuning: edit numbers in the catalog, capture the list, apply them as one journaled change, save and reload.
-                var fuelRule = current.Rules.Find(r => r.Id == "economy.fuel");
-                int diesel = fuelRule.Parameters.FindIndex(p => p.Key == "DieselPrice");
-                fuelRule.Parameters[diesel] = fuelRule.Parameters[diesel] with { Value = 0.95 };
-                var forwarderRule = current.Rules.Find(r => r.Id == "machine.forwarder");
-                int capacity = forwarderRule.Parameters.FindIndex(p => p.Key == "ForwarderCapacity");
-                forwarderRule.Parameters[capacity] = forwarderRule.Parameters[capacity] with { Value = 18 };
+                // Tuning: edit the owned values, apply them as one journaled change, save and reload.
+                catalogView.SetTuning(new Dictionary<string, double> { ["DieselPrice"] = 0.95, ["ForwarderCapacity"] = 18 });
                 for (int frame = 0; frame < 2; frame++)
                 {
                     ui.Update(width, height, width, height, Vec2.One, 1f / 60);
@@ -470,18 +476,40 @@ namespace ForesTycoon.Editor
                 }
                 Require(GL.GetError() == ErrorCode.NoError, "Tuning list OpenGL error.");
                 FramebufferCapture.SavePng(Path.Combine(output, "tuning.png"), width, height);
+                void GeometryFrames() {
+                    for (int frame = 0; frame < 3; frame++) {
+                        ui.Update(width, height, width, height, Vec2.One, 1f / 60);
+                        ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 920));
+                        ImGui.Begin("Járműgeometria", ImGuiWindowFlags.NoSavedSettings);
+                        catalogView.DrawVehicleGeometryPreview(world); ImGui.End();
+                        GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                    }
+                    Require(GL.GetError() == ErrorCode.NoError, "Vehicle geometry preview OpenGL error.");
+                }
+                foreach (int kind in new[] { 0, 1, 2 })
+                foreach (int tab in new[] { CurrentRulesView.GeometryLayoutTab, CurrentRulesView.GeometryBindingTab }) {
+                    catalogView.SelectGeometryTabForTest(kind, tab); GeometryFrames();
+                    FramebufferCapture.SavePng(Path.Combine(output, $"vehicle-{(tab == CurrentRulesView.GeometryLayoutTab ? "layout" : "binding")}-{kind}.png"), width, height);
+                }
+                Require(catalogView.GeometryPresetProblemsForTest() is { Length: 0 }, "A vehicle template is not drivable: " + string.Join(" | ", catalogView.GeometryPresetProblemsForTest()));
+                catalogView.SelectGeometryTabForTest(0, CurrentRulesView.GeometryLayoutTab); GeometryFrames();
+                var handle = catalogView.GeometryHandleForTest("TruckWheelbase"); double wheelbase = catalogView.GetGeometry("TruckWheelbase");
+                ui.MouseMove((int)handle.X, (int)handle.Y); GeometryFrames();
+                ui.MouseButton(0, true); GeometryFrames();
+                ui.MouseMove((int)handle.X + 60, (int)handle.Y); GeometryFrames();
+                Require(catalogView.GetGeometry("TruckWheelbase") > wheelbase + .5, "Dragging the axle handle did not change the wheelbase.");
+                ui.MouseButton(0, false); GeometryFrames();
+                catalogView.SetGeometry("TruckWheelbase", wheelbase); ui.MouseMove(0, 0);
+                catalogView.SelectGeometryStudyForTest(0, StudyManoeuvre.QuarterTurn, 5); GeometryFrames();
+                Require(catalogView.GeometryStudyForTest?.Failure != null, "A too tight bend was not reported.");
+                FramebufferCapture.SavePng(Path.Combine(output, "vehicle-trial-too-tight.png"), width, height);
+                catalogView.SelectGeometryStudyForTest(0, StudyManoeuvre.QuarterTurn); GeometryFrames();
+                float playhead = catalogView.GeometryPlayheadForTest; catalogView.PlayGeometryForTest(); GeometryFrames();
+                Require(catalogView.GeometryPlayheadForTest != playhead, "The trial playback did not advance.");
                 foreach (int kind in new[] { 0, 1, 2 })
                 foreach (var manoeuvre in new[] { StudyManoeuvre.QuarterTurn, StudyManoeuvre.SCurve }) {
                 catalogView.SelectGeometryStudyForTest(kind, manoeuvre);
-                for (int frame = 0; frame < 2; frame++) {
-                    ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                    ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 920));
-                    ImGui.Begin("Járműgeometria", ImGuiWindowFlags.NoSavedSettings);
-                    ImGui.SetNextItemOpen(true, ImGuiCond.Always);
-                    catalogView.DrawVehicleGeometryPreview(world); ImGui.End();
-                    GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
-                }
-                Require(GL.GetError() == ErrorCode.NoError, "Vehicle geometry preview OpenGL error.");
+                GeometryFrames();
                 Require(catalogView.GeometryStudyForTest?.Failure == null && catalogView.GeometryStudyForTest?.Samples.Length > 100, "Vehicle path study failed.");
                 string studyName = $"vehicle-geometry-{kind}-{manoeuvre}";
                 FramebufferCapture.SavePng(Path.Combine(output, studyName + ".png"), width, height);
@@ -629,7 +657,7 @@ namespace ForesTycoon.Editor
                 ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900)); legacyEditor.Draw(world, ref open);
                 ui.Render(); GL.Finish();
                 Require(legacyEditor.ProjectLoadError == null, "Legacy startup project failed: " + legacyEditor.ProjectLoadError);
-                var recovered = legacyEditor.CollectProject(world).Rules.Single(r => r.Id == "wildlife.forageRecovery")
+                var recovered = legacyEditor.CollectProject().Rules.Single(r => r.Id == "wildlife.forageRecovery")
                     .Effects.Single(e => e.Target == "depletion").Computation;
                 Require(recovered != null && recovered.Nodes.Single(n => n.Id == "custom").Value == .123, "Legacy editor formula was lost.");
                 Require(File.ReadAllText(legacyFile) == legacyJson, "Opening the legacy project overwrote its file.");

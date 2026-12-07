@@ -16,11 +16,33 @@ namespace ForesTycoon
         /// <summary>Changes whenever any tile's ground may have changed: the shader's ground map follows it.</summary>
         internal ulong GroundRevision { get; private set; } = 1;
 
+        private Rectangle dirtyGround;
+        private ulong dirtyGroundSince;
+
+        private void InvalidateGroundTile(int id)
+        {
+            var tile = new Rectangle(id / settings.TileRows, id % settings.TileRows, 1, 1);
+            dirtyGround = dirtyGround.IsEmpty ? tile : Rectangle.Union(dirtyGround, tile);
+            GroundRevision++;
+        }
+
+        internal Rectangle ChangedGround(ulong since) => since == dirtyGroundSince && since != 0
+            ? dirtyGround : new(0, 0, settings.TileColumns, settings.TileRows);
+
+        internal void GroundUploaded()
+        {
+            dirtyGroundSince = GroundRevision;
+            dirtyGround = Rectangle.Empty;
+        }
+
         /// <summary>The scene's biomes or materials changed: recolour every chunk and resend the ground map.</summary>
         internal void InvalidateGround()
         {
             GroundRevision++;
+            dirtyGroundSince = 0;
+            skirtDirty = true;
             foreach (var geometry in staticTerrain.Values) geometry.Version = ulong.MaxValue;
+            foreach (var geometry in reliefChunks.Values) geometry.SurfaceRevision = ulong.MaxValue;
         }
 
         private Color GroundColor(Tile tile)
@@ -66,16 +88,19 @@ namespace ForesTycoon
         /// The ground map for the surface shader, one RGBA texel per tile (x = column, y = row): the texture layers of the ground
         /// and the steep pattern, and the steep blend. Without a world the patterns are the plain grass layer.
         /// </summary>
-        internal void FillGroundMap(byte[] rgba)
+        internal void FillGroundMap(byte[] rgba) => FillGroundMap(rgba, new(0, 0, settings.TileColumns, settings.TileRows));
+
+        internal void FillGroundMap(byte[] rgba, Rectangle region)
         {
-            int columns = settings.TileColumns, rows = settings.TileRows;
-            for (int id = 0; id < tiles.Length && id < columns * rows; id++)
+            int offset = 0;
+            for (int y = region.Top; y < region.Bottom; y++)
+            for (int x = region.Left; x < region.Right; x++)
             {
-                var g = GroundOf?.Invoke(id) ?? default;
-                int offset = ((id % rows) * columns + id / rows) * 4;
+                var g = GroundOf?.Invoke(x * settings.TileRows + y) ?? default;
                 rgba[offset] = (byte)Rendering.ProceduralSurfaceTextures.GroundLayer(g.Pattern);
                 rgba[offset + 1] = (byte)Rendering.ProceduralSurfaceTextures.GroundLayer(g.SteepPattern);
                 rgba[offset + 2] = (byte)Math.Clamp((int)(g.Steep * 255), 0, 255); rgba[offset + 3] = 255;
+                offset += 4;
             }
         }
     }

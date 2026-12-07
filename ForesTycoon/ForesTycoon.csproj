@@ -1,19 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <OutputType>WinExe</OutputType>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TargetFramework>net8.0</TargetFramework>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <Platforms>AnyCPU</Platforms>
     <AssemblyName>ForesTycoon</AssemblyName>
     <RootNamespace>ForesTycoon</RootNamespace>
     <RollForward>Major</RollForward>
+    <!-- Avoid mid-pan JIT promotion on the desktop Apple Silicon release. -->
+    <TieredCompilation Condition="'$(Configuration)' == 'Release' and ('$(RuntimeIdentifier)' == 'osx-arm64' or ('$(RuntimeIdentifier)' == '' and $([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) == 'Arm64' and $([MSBuild]::IsOSPlatform('OSX'))))">false</TieredCompilation>
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../ForesTycoon.Desktop/ForesTycoon.Desktop.csproj" />
+    <Compile Include="App/Program.cs" />
     <Using Include="ForesTycoon.Rules" />
-    <EmbeddedResource Include="Assets/UI/forest-icons-transport.png" LogicalName="ForesTycoon.ForestIconsTransport.png" />
     <Using Include="ForesTycoon.Engine" />
     <Using Include="ForesTycoon.Ecology" />
     <Using Include="ForesTycoon.TreeModels" />
@@ -22,34 +26,4 @@
     <Using Include="ForesTycoon.Effects" />
     <Using Include="ForesTycoon.Map" />
   </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="../ForesTycoon.Simulation/ForesTycoon.Simulation.csproj" />
-    <ProjectReference Include="../ForesTycoon.RuleCompiler/ForesTycoon.RuleCompiler.csproj" />
-    <ProjectReference Include="../ForesTycoon.Engine/ForesTycoon.Engine.csproj" />
-    <ProjectReference Include="../ForesTycoon.Rules/ForesTycoon.Rules.csproj" />
-    <ProjectReference Include="../ForesTycoon.Ecology/ForesTycoon.Ecology.csproj" />
-    <ProjectReference Include="../ForesTycoon.TreeModels/ForesTycoon.TreeModels.csproj" />
-    <ProjectReference Include="../ForesTycoon.Rendering/ForesTycoon.Rendering.csproj" />
-    <ProjectReference Include="../ForesTycoon.Models/ForesTycoon.Models.csproj" />
-    <ProjectReference Include="../ForesTycoon.Effects/ForesTycoon.Effects.csproj" />
-    <ProjectReference Include="../ForesTycoon.Map/ForesTycoon.Map.csproj" />
-    <Content Include="../ForesTycoon.TreeModels/Generation/Dendro/LICENSE.txt" Link="Licenses/DendroKit-GPL-2.0.txt" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="../ForesTycoon.TreeModels/Generation/Dendro/NOTICE.md" Link="Licenses/DendroKit-NOTICE.md" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Content/Scenes/*.json" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets/Wildlife/fish.glb" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets/Buildings/sawmill.glb" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets/Wildlife/elk.glb" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets/Vehicles/log-truck.glb" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Locally installed purchased models (git-ignored); optional, the game falls back without them. -->
-    <Content Include="Assets/Licensed/**" Exclude="Assets/Licensed/Audio/**" CopyToOutputDirectory="PreserveNewest" Condition="Exists('Assets/Licensed')" />
-    <Content Include="Assets/Licensed/Audio/*.wav" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="Assets/Licensed/Audio/manifest.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('Assets/Licensed/Audio/manifest.json')" />
-    <PackageReference Include="OpenTK.Audio.OpenAL" Version="4.9.4" />
-    <PackageReference Include="OpenTK.Graphics" Version="4.9.4" />
-    <PackageReference Include="OpenTK.Mathematics" Version="4.9.4" />
-    <PackageReference Include="OpenTK.Windowing.Desktop" Version="4.9.4" />
-    <PackageReference Include="ImGui.NET" Version="1.91.6.1" />
-  </ItemGroup>
-
 </Project>

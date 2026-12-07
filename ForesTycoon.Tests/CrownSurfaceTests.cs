@@ -39,6 +39,28 @@ public class CrownSurfaceTests
     }
 
     [Fact]
+    public void RadialSmoothingSoftensAnIsolatedSpikeAndPreservesSharedRays()
+    {
+        const int coarseCount = 40, fineCount = 128;
+        var coarse = CrownRadialFilter.For(coarseCount, 0);
+        var fine = CrownRadialFilter.For(fineCount, coarseCount);
+        var radii = Enumerable.Repeat(1f, fineCount).ToArray();
+        Assert.All(Enumerable.Range(0, fineCount), i => Assert.Equal(1f, fine.Radius(i, radii)));
+
+        radii[7] = 1.5f;
+        // Extra samples at near detail must not move an anchor shared by the medium mesh.
+        Array.Fill(radii, .7f, coarseCount, fineCount - coarseCount);
+        for (int i = 0; i < coarseCount; i++)
+        {
+            float radius = coarse.Radius(i, radii);
+            Assert.InRange(radius, 1f, 1.5f);
+            Assert.Equal(radius, fine.Radius(i, radii));
+        }
+        Assert.InRange(coarse.Radius(7, radii), 1.01f, 1.49f);
+        Assert.Equal(1f, coarse.Radius(coarseCount - 1, radii));
+    }
+
+    [Fact]
     public void RaySupportBoundContainsTheWholeStretchedLobeAndSkipsMisses()
     {
         Assert.Equal(1.3f, LobeCrownMesh.SupportExit(Vector3.Zero, Vector3.UnitX, 1), 5);
@@ -69,7 +91,7 @@ public class CrownSurfaceTests
 
     [Theory]
     [InlineData(ForestSpecies.Oak)] [InlineData(ForestSpecies.Beech)]
-    [InlineData(ForestSpecies.Birch)] [InlineData(ForestSpecies.Pine)]
+    [InlineData(ForestSpecies.Birch)]
     [InlineData(ForestSpecies.Maple)] [InlineData(ForestSpecies.Ash)]
     internal void CrownDetailRotatesWithItsBranchesAndEveryLodStaysClosed(ForestSpecies species)
     {

@@ -30,7 +30,7 @@ A víz- és helymutató nem külön fizikai készlet. A százalékok relatív n�
 
 ## Tartós stressz és holtfa
 
-A legerősebb korlátozás a fényválasz, víz és növőtér minimuma. Stressz gyűlik, ha ez kisebb, mint `0.25 + 0.25(1−T)`, vagy az egészség 18% alatti. Minden ilyen hónap 1/12 stresszévet ad hozzá; kedvező hónapban ennek fele leépül. Az egészség havi legfeljebb 0,035 lépéssel közelít a termőhelyi alkalmasság és erőforrások által meghatározott célhoz.
+A legszűkösebb erőforrást (`R`) a fényválasz, a víz és a növőtér minimuma adja. Ha az egészség legalább 18%, és `R < 0,4 − 0,2 × T`, az éves stressznövekmény `1 − 0,75 × R / 0,4`. A játék havonta ennek tizenkettedét számolja el. 18% alatti egészségnél havonta 1/12 stresszév gyűlik. Kedvező hónapban 1/24 stresszév oldódik. Az egészség havi legfeljebb 0,035 lépéssel közelít a termőhelyi alkalmasság és az erőforrások által meghatározott célhoz.
 
 Legalább négy felhalmozott stresszév után az egyed elpusztulhat, ha egészsége `0.4 + 0.25(1−T)` alatt van. A faj maximuméletkorának átlépése szintén elhalást okoz. Ezek determinisztikus játékszabályok; nem terepi mortalitási valószínűségek.
 
@@ -47,7 +47,7 @@ Az elhalt egyed növekedése megáll, lombja eltűnik. Két évig álló száraz
 
 ```powershell
 dotnet test --no-restore
-dotnet run --project ForesTycoon --no-build -- --plantation-smoke-test
+dotnet run --project ForesTycoon.Diagnostics --no-build -- --plantation-smoke-test
 ```
 
 A tesztek mind a négy faj sorhelyeit, a tartós kijelölést, az átlós szomszéd árnyékolását, a versenytárs eltávolítása utáni erőforrás-felszabadulást, a holtfa és kitermelés elkülönítését, az öregkor előtti önritkulást, az aszályt és az eltérő képkockahosszok determinisztikus eredményét vizsgálják. A rejtett OpenGL-próba valódi játékgeometriáról készít képeket az `artifacts/plantations` mappába, és ellenőrzi a tartós jelölés láthatóságát, gyorsítótárát, terepkövetését és a mentés visszajátszását.

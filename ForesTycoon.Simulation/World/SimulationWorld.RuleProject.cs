@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using ForesTycoon.RuleCompiler;
 using ForesTycoon.Rules;
 
 namespace ForesTycoon;
@@ -19,6 +18,7 @@ partial class SimulationWorld
     }
     private RuleValueBinding ruleValues;
 
+    internal PresentationProfile Presentation { get; private set; } = PresentationProfile.Default;
     private DynamicsRuntime dynamics;
     private RuleEngine ruleEngine;
     internal RuleEngine RuleBook => ruleEngine;
@@ -26,7 +26,7 @@ partial class SimulationWorld
     internal string ActiveRuleProjectName => ruleProjectName;
     private AlgorithmGraphReference algorithmGraphs;
     internal RuleProject RuleProjectDocument => new() { Name = ruleProjectName,
-        Tuning = Tuning.ToValues(), Behaviors = BehaviorDocument, Dynamics = dynamics.Document, Algorithms = AlgorithmSnapshot(),
+        Presentation = Presentation.Capture(), Tuning = Tuning.ToValues(), Behaviors = BehaviorDocument, Dynamics = dynamics.Document, Algorithms = AlgorithmSnapshot(),
         Rules = RuleEngine.Clone(ruleEngine.Rules), RemovedStarters = ruleEngine.RemovedStarters.ToList(), Fields = RuleEngine.CloneFields(ruleEngine.Fields),
         World = ruleProjectWorld == null ? null : RuleProject.FromJson(new RuleProject { World = ruleProjectWorld }.ToJson()).World };
     /// <summary>The world map of the active project: used by the next new world, never applied to the running one.</summary>
@@ -42,7 +42,7 @@ partial class SimulationWorld
     internal static RuleProject DefaultRuleProject()
     {
         var project = RuleProject.CreateDefault();
-        project.Algorithms = AlgorithmBuild.CurrentReference;
+        project.Algorithms = AlgorithmRuntimeManifest.CurrentReference;
         return project;
     }
     internal static void ValidateRuleProject(RuleProject project)
@@ -80,6 +80,7 @@ partial class SimulationWorld
         copy.World?.Validate();
         foreach (var species in copy.World?.Species ?? new()) _ = ShapeOverride(species);
         MigrateRuleProject(copy);
+        _ = new PresentationProfile(copy.Presentation);
         var tuning = GameTuning.FromOverrides(copy.Tuning);
         var runtime = new DynamicsRuntime(copy.Dynamics, RuleWorldFields, readWorld);
         // Every host query has an explicit editable graph. Missing authored bindings remain inactive.
@@ -92,13 +93,15 @@ partial class SimulationWorld
         var engine = new RuleEngine(copy.Rules, copy.Fields, copy.Dynamics.Stocks.Select(s => s.Id), readRule ?? (_ => 0), prepareExecutables) { RemovedStarters = copy.RemovedStarters };
         return (copy, tuning, runtime, policy, engine);
     }
-    internal void QueueRuleProject(RuleProject project)
+    internal SetRuleProjectCommand QueueRuleProject(RuleProject project)
     {
         RequireAlgorithmRuntime(project.Algorithms);
         ValidateRuleProject(project);
-        Enqueue(new SetRuleProjectCommand(project.ToJson()));
+        var command = new SetRuleProjectCommand(project.ToJson());
+        Enqueue(command);
+        return command;
     }
-    void IWorldCommandTarget.ExecuteRuleProject(string json) => ApplyRuleProject(RuleProject.FromJson(json));
+    void IWorldCommandTarget.ExecuteRuleProject(string json) => ExecuteCommandSynchronously(new SetRuleProjectCommand(json));
     private void ApplyRuleProject(RuleProject project)
     {
         RequireAlgorithmRuntime(project.Algorithms);
@@ -114,21 +117,21 @@ partial class SimulationWorld
         next.Policy.Controllers.PreserveUnchanged(behaviorPolicy.Controllers);
         bool refresh = ruleEngine == null || GrowthSignature(ruleEngine.Rules) != GrowthSignature(next.Engine.Rules)
             || ResponseSignature(behaviorPolicy.Document) != ResponseSignature(next.Policy.Document);
+        Presentation = new PresentationProfile(next.Document.Presentation);
         dynamics = next.Dynamics; behaviorPolicy = next.Policy; ruleEngine = next.Engine; ruleProjectName = next.Document.Name;
         wildlife.InvalidateRules();
         // A rules-only project keeps the running scene (its map and missions); a project with a world replaces it.
         ruleProjectWorld = next.Document.World ?? ruleProjectWorld;
         if (next.Document.World != null) worldSpeciesDefinitions = next.Document.World.Species?.ToArray();
         // Biomes and ground materials may have changed: the terrain recolours (the scene geometry is unchanged).
-        InvalidatePresentationGround();
+        SceneResources?.InvalidateGround();
         // Species numbers are world content the rules read; a project change installs them for the whole process.
         var previousSpecies = ForestSpeciesBook.CaptureContext();
-        ForestSpeciesBook.Apply(SpeciesEdits(ruleProjectWorld ?? (worldSpeciesDefinitions == null ? null : new WorldScenario { Species = worldSpeciesDefinitions.ToList() })));
-        worldSpecies = ForestSpeciesBook.CaptureContext();
-        refresh |= !ReferenceEquals(previousSpecies, ForestSpeciesBook.CaptureContext());
+        worldSpecies = ForestSpeciesBook.Apply(SpeciesEdits(ruleProjectWorld ?? (worldSpeciesDefinitions == null ? null : new WorldScenario { Species = worldSpeciesDefinitions.ToList() })));
+        refresh |= !ReferenceEquals(previousSpecies, worldSpecies);
         // Springs are part of the hydrology the rules run: a project change moves, adds or stops them at once.
         Environment.Springs = ruleProjectWorld?.Springs;
-        algorithmGraphs = next.Document.Algorithms ?? AlgorithmBuild.CurrentReference;
+        algorithmGraphs = next.Document.Algorithms ?? AlgorithmRuntimeManifest.CurrentReference;
         BindBehaviors(); ApplyTuning(next.Tuning);
         if (refresh) { pendingForestRateRefresh = true; Environment.InvalidateVegetation(); }
         LastRuleSample = "Szabályprojekt alkalmazva; a következő események ezt futtatják.";
@@ -142,7 +145,7 @@ partial class SimulationWorld
             var project = source(); RequireAlgorithmRuntime(project.Algorithms);
             return PrepareRuleProject(project, ruleValues.ReadWorld, ruleValues.ReadRule);
         });
-        while (!preparing.IsCompleted) yield return 64;
+        while (SimulationWork.TaskPending(preparing)) yield return SimulationWork.Wait();
         var next = preparing.GetAwaiter().GetResult();
         foreach (int unit in next.Engine.PreserveWork(ruleEngine, this)) yield return unit;
         InstallRuleProject(next);
@@ -158,7 +161,7 @@ partial class SimulationWorld
     }
     private static void RequireAlgorithmRuntime(AlgorithmGraphReference reference)
     {
-        if (reference != null && reference.Revision != AlgorithmBuild.CurrentRevision)
+        if (reference != null && reference.Revision != AlgorithmRuntimeManifest.CurrentRevision)
             throw new InvalidDataException("Az algoritmusgráf revíziója másik futtatót igényel; a projektkapcsolat előbb lefordítja és elindítja azt.");
     }
 }

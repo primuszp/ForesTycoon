@@ -9,7 +9,7 @@ namespace ForesTycoon
     // Explicit source regions prevent neighbouring symbols bleeding into small toolbar icons.
     internal static class GameIconAtlas
     {
-        internal const int Columns = 8, Rows = 6, IconCount = 47;
+        internal const int Columns = 8, Rows = 6, IconCount = 50;
         private static readonly Dictionary<IntPtr, IntPtr> textures = new();
         private static readonly (V2 Min, V2 Max)[] regions = BuildRegions();
 
@@ -45,7 +45,8 @@ namespace ForesTycoon
 
         internal static bool Draw(ImDrawListPtr draw, GameIcon icon, V2 origin, float size, uint ink)
         {
-            if (!textures.TryGetValue(ImGui.GetCurrentContext(), out IntPtr texture)) return false;
+            // shortcut: the canal has no painted artwork yet and uses its vector icon; add it to the atlas with the next icon batch.
+            if (icon == GameIcon.Canal || !textures.TryGetValue(ImGui.GetCurrentContext(), out IntPtr texture)) return false;
             bool removeTimber = icon == GameIcon.TimberRemove;
             int index = (int)(removeTimber ? GameIcon.Timber : icon);
             if (index < 0 || index >= regions.Length) return false;

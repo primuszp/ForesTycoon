@@ -3,6 +3,25 @@ namespace ForesTycoon.Tests;
 public class FixedStepClockTests
 {
     [Fact]
+    public void TickWorkPredictionIncludesPausedRequestsAndCooperativeTicks()
+    {
+        var clock = new FixedStepClock(30) { IsPaused = true };
+        Assert.False(clock.HasTickWork(1));
+
+        clock.RequestTime(clock.StepSeconds);
+        Assert.True(clock.HasTickWork(0));
+        Assert.Equal(0, clock.AdvanceWork(0, _ => false, () => false));
+        Assert.True(clock.WorkInProgress);
+        Assert.True(clock.HasTickWork(0));
+        Assert.Equal(1, clock.AdvanceWork(0, _ => true));
+        Assert.False(clock.HasTickWork(1));
+
+        clock.IsPaused = false;
+        Assert.False(clock.HasTickWork(clock.StepSeconds / 2));
+        Assert.True(clock.HasTickWork(clock.StepSeconds));
+    }
+
+    [Fact]
     public void PresentationTimeAdvancesEveryRenderFrameAtTheSlowGameplayPaceAndFreezesWhenPaused()
     {
         var clock = new FixedStepClock(30) { Speed = .25 };
@@ -16,6 +35,19 @@ public class FixedStepClockTests
         clock.IsPaused = true; clock.AdvanceWork(1, _ => true);
         Assert.Equal(previous, clock.PresentationTimeSeconds);
     }
+    [Fact]
+    public void SlowCooperativeWorkKeepsAtMostAQuarterSecondOfDebt()
+    {
+        var clock = new FixedStepClock(30, 2048) { Speed = 64 };
+        for (int frame = 0; frame < 600; frame++) clock.AdvanceWork(1d / 60, _ => true, () => false);   // one tick per frame
+        Assert.True(clock.PendingSimulationSeconds <= .25 * 64);
+        Assert.True(clock.DroppedSimulationSeconds > 0);
+        clock.Speed = .25;   // back to 1x: the remaining debt drains in well under a minute of frames
+        int frames = 0;
+        while (clock.PendingSimulationSeconds >= clock.StepSeconds * 2 && frames < 3600) { clock.AdvanceWork(1d / 60, _ => true, () => false); frames++; }
+        Assert.True(frames < 3600);
+    }
+
     [Fact]
     public void DroppedTimeAccountsForCapAndWorkBudgetAndReset()
     {
