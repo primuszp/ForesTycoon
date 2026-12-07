@@ -19,6 +19,7 @@ namespace ForesTycoon.OpenGl
         private readonly List<ParticleSource>[] byKind = { new(), new(), new(), new() };
         private float[] upload = Array.Empty<float>();
         private int program, vao, buffer;
+        private bool flushAfterParticles;
         private bool disposed;
         public int SubmittedParticles { get; private set; }
 
@@ -64,6 +65,9 @@ namespace ForesTycoon.OpenGl
                         GL.DrawArraysInstanced(PrimitiveType.Triangles, 0, 6, count * perSource[kind]);
                         SubmittedParticles += count * perSource[kind];
                     }
+                    // Like fog, instanced fire particles on NVIDIA can leave subsequent frames unlit
+                    // unless the driver receives the particle draws before the scene is composed.
+                    if (flushAfterParticles) GL.Flush();
                     GL.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
                 }
                 RenderMetrics.RecordDraw(SubmittedParticles * 6);
@@ -76,6 +80,7 @@ namespace ForesTycoon.OpenGl
 
         private void Initialize()
         {
+            flushAfterParticles = GL.GetString(StringName.Vendor)?.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) == true;
             program = GlProgram.Create(@"#version 330 core
 layout(location=0) in vec4 anchor;   // xyz position, w radius
 layout(location=1) in vec4 source;   // intensity, seed, age, kind
