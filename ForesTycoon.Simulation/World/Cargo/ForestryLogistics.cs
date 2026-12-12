@@ -9,6 +9,8 @@ namespace ForesTycoon
         internal int[] Tiles;
         // Null designates the whole stand. A thinning mark follows the tree ID through growth and regeneration.
         internal HashSet<ulong> MarkedTrees;
+        // Both thinning and a final harvest in a compartment freeze the marked tree IDs.
+        internal bool Thinning;
         internal float InitialVolume;
         internal double ExtractedVolume;
         internal int CompartmentNumber;
@@ -38,7 +40,7 @@ namespace ForesTycoon
         internal ForestryLogistics(TerrainMap terrain,ForestSystem forest){
             Gameplay = GameplayProgram.Default;
             this.terrain=terrain;this.forest=forest;
-            terrain.GroundReserved = id => StackAt(id) != null;
+            terrain.GroundReserved = id => StackAt(id) != null || IsRail(id);
             terrain.VegetationOccupied = forest.HasPhysicalObjects;
             terrain.MobileOccupied = id => Machines.Exists(m => m.Path is { Length: > 0 } && m.Tile == id)
                 || Vehicles?.Vehicles.Any(v => { v.GetSegment(v.RoutePosition, out int from, out int to, out float fraction); return (fraction < .5f ? from : to) == id; }) == true;
@@ -48,7 +50,7 @@ namespace ForesTycoon
         internal float DesignatedTimber(int tile) => SiteAt(tile) is { } site ? forest.AvailableTimber(tile, site.MarkedTrees) : 0;
 
         /// <summary>Timber not yet at a mill: standing in the sites, in stacks and on the machines, m³.</summary>
-        internal float Remaining {get {float sum=0;foreach(var site in Sites)sum+=Volume(site);foreach(var s in Stacks)sum+=s.Volume;foreach(var m in Machines)sum+=m.Cargo+m.LogTransferVolume;foreach(var t in Trucks)sum+=t.Vehicle?.CargoAmount??0;return sum;}}
+        internal float Remaining {get {float sum=0;foreach(var site in Sites)sum+=Volume(site);foreach(var s in Stacks)sum+=s.Volume;foreach(var m in Machines)sum+=m.Cargo+m.LogTransferVolume;foreach(var t in Trucks)sum+=t.Vehicle?.CargoAmount??0;foreach(var train in Railways)sum+=train.Cargo;return sum;}}
         /// <summary>Last complete inventory publication. Presentation reads this without traversing the world.</summary>
         private TimberInventory staging = new();
         internal TimberInventory Inventory { get; private set; } = new();
@@ -113,7 +115,8 @@ namespace ForesTycoon
                 prescription ??= new();
                 prescription.Value = reviewed?.Survey ?? new(thinningPercent, 0, 0, 0, 0);
             }
-            var marked = reviewed?.Marks ?? (thinningPercent == 0 && compartmentNumber == 0 ? null : new HashSet<ulong>());
+            bool unrestricted = thinningPercent == 0 && compartmentNumber == 0 && Tuning[Tune.ForestWorkReach] <= 0;
+            var marked = reviewed?.Marks ?? (unrestricted ? null : new HashSet<ulong>());
             var selected = new List<int>(); float volume = 0;
             foreach (int id in ids) {
                 yield return 1;
@@ -146,7 +149,8 @@ namespace ForesTycoon
                     LastSelection[parcel.Number] = forest.ForestYear;
                 yield return 1;
             }
-            if (selected.Count > 0) Sites.Add(new HarvestSite { Tiles = selected.ToArray(), InitialVolume = volume, MarkedTrees = marked, CompartmentNumber = compartmentNumber });
+            if (selected.Count > 0) Sites.Add(new HarvestSite { Tiles = selected.ToArray(), InitialVolume = volume,
+                MarkedTrees = marked, Thinning = thinningPercent != 0, CompartmentNumber = compartmentNumber });
             Status = selected.Count > 0 ? $"{(thinningPercent == 0 ? "Kitermelés" : "Gyérítés")} kijelölve: {selected.Count} csempe, {volume:F1} m³." : "Nincs új kitermelhető erdő a kijelölésben.";
             if (prescription != null && prescription.Value.SurveyedTrees > 0)
                 Status = selected.Count == 0
@@ -184,14 +188,16 @@ namespace ForesTycoon
                 SimulationWork.Complete(CanReleaseSiteWork(site, releasable));
                 if (!releasable.Value) return (survey.Value, marks, true);
             }
-            if (CanDesignate(tile, out _)) SimulationWork.Complete(MarkThinningWork(tile, percent, marks, survey));
+            var access = new ForestAccess(terrain, this);
+            SimulationWork.Complete(access.SurveyWork());
+            if (access.Serves(tile) && CanDesignate(tile, out _)) SimulationWork.Complete(MarkThinningWork(tile, percent, marks, survey));
             return (survey.Value, marks, false);
         }
 
         private double AllowedThinningPercent(int tile, int percent) => TreatmentAt(tile).ContinuousCover
             ? Math.Min(percent, Gameplay.Evaluate("forest.selectionLimit")) : percent;
 
-        private IEnumerable<int> MarkThinningWork(int tile, int percent, HashSet<ulong> marked, WorkResult<ThinningPrescription> prescription, HashSet<ulong> eligible = null)
+        internal IEnumerable<int> MarkThinningWork(int tile, int percent, HashSet<ulong> marked, WorkResult<ThinningPrescription> prescription, HashSet<ulong> eligible = null)
         {
             if (!forest.IndividualTrees.TryGet(tile, out var patch) || patch.Count == 0) yield break;
             // pi/4 cancels when comparing a fraction of basal area. Rank at designation time.
@@ -253,6 +259,7 @@ namespace ForesTycoon
             }
             foreach (var machine in Machines) { sum += machine.Cargo + machine.LogTransferVolume; yield return 1; }
             foreach (var truck in Trucks) { sum += truck.Vehicle?.CargoAmount ?? 0; yield return 1; }
+            foreach (var line in Railways) { sum += line.Cargo; yield return 1; }
             result.Value = sum;
         }
 
@@ -349,6 +356,7 @@ namespace ForesTycoon
             foreach (int unit in BuildSupplyIndexWork(supply)) yield return unit;
             foreach(int unit in UpdateMachinesWork(seconds, supply)) yield return unit;
             if(Vehicles!=null) foreach(int unit in UpdateTrucksWork(seconds, supply)) yield return unit;
+            foreach (var line in Railways) { AdvanceTrain(line, seconds); yield return 1; }
         }
         internal bool RouteConnected(Vehicle vehicle)
         {

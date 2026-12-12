@@ -52,11 +52,14 @@ partial class ForestryLogistics
         }
     }
 
+    internal string FellingSeason(bool thinning) =>
+        thinning && Tuning[Tune.ForestWorkReach] > 0 ? "forest.careSeason" : "forest.fellSeason";
+
     internal bool CampOpen(HarvestSite site)
     {
         var calendar = new ForestWorkCalendar(forest.ForestYear);
         bool fed = site.LastFedDay == calendar.Day || site.Food >= (int)Gameplay.Evaluate("forest.campRation");
-        return calendar.Allows(Gameplay, "forest.fellSeason") &&
+        return calendar.Allows(Gameplay, FellingSeason(site.Thinning)) &&
             Gameplay.Evaluate("forest.campShift", calendar.EvenShift ? 1 : 0, fed ? 1 : 0) >= .5;
     }
 

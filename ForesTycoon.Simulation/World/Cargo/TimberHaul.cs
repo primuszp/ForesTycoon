@@ -53,7 +53,11 @@ partial class ForestryLogistics
         var mill = MillAt(order.MillTile);
         if (mill == null || mill.TileId != order.MillTile) { plan.Problem = "Válassz fogadóüzemet."; yield break; }
         if (!mill.AcceptsWood) { plan.Problem = WoodRejected; yield break; }
-        if (order.Carrier == FleetVehicleType.Truck) {
+        if (order.Carrier == FleetVehicleType.Train) {
+            var railway = Railways.Find(r => r.From == stack.Tile && r.To == mill.TileId);
+            if (railway == null || order.CarrierId != stack.Id) plan.Problem = "Ehhez a rakodóhoz és üzemhez nincs kisvasúti kapcsolat.";
+            else plan.Delivery = railway.Tiles;
+        } else if (order.Carrier == FleetVehicleType.Truck) {
             var truck = Trucks.Find(t => t.Id == order.CarrierId);
             if (truck == null) { plan.Problem = "Válassz rönkszállítót vagy kihordót."; yield break; }
             bool same = TruckOnHaul(truck, stack, mill);
@@ -82,6 +86,8 @@ partial class ForestryLogistics
     internal bool HaulInService(TimberHaulOrder order)
     {
         if (order == null) return false;
+        if (order.Carrier == FleetVehicleType.Train)
+            return Railways.Exists(r => StackAt(r.From)?.Id == order.StackId && r.To == order.MillTile && r.Running);
         return order.Carrier == FleetVehicleType.Truck
             ? Trucks.Exists(t => t.Id == order.CarrierId && t.Source?.Id == order.StackId && t.Destination == order.MillTile &&
                 t.Phase is TruckPhase.ToWork or TruckPhase.Working)
@@ -103,7 +109,9 @@ partial class ForestryLogistics
         var processor = Machines.Find(m => m.Id == order.ProcessorId);
         var stack = Stacks.Find(s => s.Id == order.StackId);
         var mill = MillAt(order.MillTile);
-        if (order.Carrier == FleetVehicleType.Truck) {
+        if (order.Carrier == FleetVehicleType.Train) {
+            Railways.Find(r => r.From == stack.Tile && r.To == mill.TileId).Running = true;
+        } else if (order.Carrier == FleetVehicleType.Truck) {
             var truck = Trucks.Find(t => t.Id == order.CarrierId);
             if (!TruckOnHaul(truck,stack,mill))
                 foreach (int unit in StartTruckOrderWork(truck, stack, mill.TileId, true, plan.Delivery, plan.TruckApproach)) yield return unit;

@@ -41,17 +41,23 @@ sealed partial class Viewport
         ImGui.Dummy(new Vec2(width, 6));
         void Slot(int i, GameIcon icon, string label, WorkSeason status)
         {
-            float x = origin.X + width * i / 3;
+            float slot = width / 4;
+            float x = origin.X + slot * i;
             var colour = status.Open ? HudTheme.Good : HudTheme.Muted;
-            string detail = status.Open ? "nyitva" : status.NextMonth > 0 ? MonthNames[status.NextMonth - 1] + " 1." : "zárva";
-            GameIcons.Draw(draw, icon, new Vec2(x, origin.Y + 13), 21, GameIcons.Color(colour));
-            draw.AddText(new Vec2(x + 25, origin.Y + 10), GameIcons.Color(HudTheme.Parchment), label);
-            draw.AddText(new Vec2(x + 25, origin.Y + 11 + line), GameIcons.Color(colour), detail);
+            string detail = status.Open ? "nyitva" : status.NextMonth > 0 ? MonthNames[status.NextMonth - 1] : "zárva";
+            float centre = x + (slot - 3) * .5f;
+            draw.AddRectFilled(new Vec2(x, origin.Y + 10), new Vec2(x + slot - 3, origin.Y + 2 * line + 19),
+                GameIcons.Color(colour with { W = status.Open ? .10f : .04f }), 6);
+            draw.AddText(new Vec2(centre - ImGui.CalcTextSize(label).X / 2, origin.Y + 12), GameIcons.Color(HudTheme.Parchment), label);
+            float start = centre - (ImGui.CalcTextSize(detail).X + 16) / 2;
+            GameIcons.Draw(draw, icon, new Vec2(start, origin.Y + 14 + line), 15, GameIcons.Color(colour));
+            draw.AddText(new Vec2(start + 16, origin.Y + 13 + line), GameIcons.Color(colour), detail);
         }
         Slot(0, GameIcon.Plant, "Ültetés", yearView.Plant);
         Slot(1, GameIcon.Tend, "Ápolás", yearView.Care);
-        Slot(2, GameIcon.Harvest, "Döntés", yearView.Fell);
-        ImGui.Dummy(new Vec2(width, 2 * line + 2));
+        Slot(2, GameIcon.Thin, "Gyérítés", yearView.Thin);
+        Slot(3, GameIcon.Harvest, "Döntés", yearView.Fell);
+        ImGui.Dummy(new Vec2(width, 2 * line + 10));
         DrawForestTask(yearView.Next, true);
         if (yearView.Other is { } more && Height >= 660) DrawForestTask(more, false);
 
@@ -71,6 +77,7 @@ sealed partial class Viewport
             ImGui.PopStyleColor();
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("Mutasd a részletet és nyisd meg a bekötéshez szükséges eszközt.");
         }
+        if (Height >= 665) DrawRailSummary();
     }
 
     private void DrawForestTask(ForestTask task, bool primary)
@@ -83,7 +90,8 @@ sealed partial class Viewport
             ForestJob.Depot => (GameIcon.Depot, "Gépudvar szükséges", "Elhelyezés"),
             ForestJob.Repair => (GameIcon.RoadRepair, "Járhatatlan útszakasz", "Javítás"),
             ForestJob.Connect => (GameIcon.SkidTrail, "Hiányzó útkapcsolat", "Bekötés"),
-            ForestJob.Mark => (GameIcon.Harvest, "Kivágás vagy gyérítés", "Kijelölés"),
+            ForestJob.Mark => (GameIcon.Harvest, "Véghasználat", "Kijelölés"),
+            ForestJob.Thin => (GameIcon.Thin, "Nevelő gyérítés", "Előnézet"),
             ForestJob.Haul => (GameIcon.Truck, "Kijelölt faanyag", "Fuvarterv"),
             ForestJob.Plant => (GameIcon.Plant, "Telepíthető terület", "Ültetés"),
             ForestJob.Tend => (GameIcon.Tend, "Fiatalos ápolása", "Ápolás"),
@@ -144,6 +152,12 @@ sealed partial class Viewport
             case ForestJob.Haul:
                 BeginTimberHaul();
                 PickHaulStop(task.Tile);
+                break;
+            case ForestJob.Thin:
+                if (world.Logistics.CompartmentAt(task.Tile) is { } stand) {
+                    SelectCompartment(stand);
+                    PreviewPickedCompartment(task.Tile, world.Logistics.TreatmentAt(task.Tile).Percent);
+                }
                 break;
             case ForestJob.Define: SelectTool(TerrainEditTool.Compartment); break;
             case ForestJob.Grow: showManagement = true; management.Select(ManagementView.Lens.Stand); break;

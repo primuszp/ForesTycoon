@@ -242,6 +242,10 @@ namespace ForesTycoon
                 ResetCamera();
             ImGui.SameLine();
             WindowToggle("help", GameIcon.Help, ref showHelp, Small, "Súgó", "F1", "Irányítás, gyorsbillentyűk és az első lépések.");
+            if (world.Tuning[Tune.ForestWorkReach] > 0 && Width >= 980) {
+                ImGui.SameLine(0, 20);
+                DrawFinanceSummary();
+            }
             EndPanel();
             TrackLedgerChange(ref lastBalance, world.Balance, .5, "balance", balanceAt, v => $"{v:+#,0;−#,0} eFt");
             TrackLedgerChange(ref lastDelivered, world.DeliveredTimber, .05, "delivered", deliveredAt, v => $"{v:+0.0;−0.0} m³");
@@ -599,6 +603,8 @@ namespace ForesTycoon
                     ImGui.SameLine();
                     ToolIcon(GameIcon.Calendar, TerrainEditTool.RoadMaintenance, Size, "Automatikus útfenntartás", "", "Jelöld ki a fenntartandó fuvarút két végpontját.");
                     ImGui.SameLine();
+                    RailwayButton("build-rail", Size, true);
+                    ImGui.SameLine();
                     ToolIcon(GameIcon.Sawmill, TerrainEditTool.PlaceSawmill, Size, "Ipari üzem", "8", "Válassz üzemtípust, majd kattints 2×2 sík, száraz csempére.");
                     ImGui.SameLine();
                     ToolIcon(GameIcon.Depot, TerrainEditTool.PlaceDepot, Size, "Telephely", "",
@@ -613,6 +619,8 @@ namespace ForesTycoon
                     ToolIcon(GameIcon.Canal, TerrainEditTool.Canal, Size, "Csatorna ásása", "", "Húzd a víztől oda, ahová a vizet vezetnéd. A meder végig lejt, így a tócsa leereszthető, a mélyebb terület feltölthető.");
                     break;
                 case Verb.Transport:
+                    RailwayButton("rail-service", Size, false);
+                    ImGui.SameLine();
                     if (HudTheme.LabeledIconButton("Járművek", GameIcon.Vehicles, showVehicles, Size,
                             "A járműpark: küldd a gépeket és a rönkszállítót dolgozni, vagy hívd haza őket (V).")) showVehicles = !showVehicles;
                     ImGui.SameLine();
@@ -647,15 +655,17 @@ namespace ForesTycoon
             management.EnsureSurvey(world);
             if (management.Survey == null || management.Survey.Length != grid.Count) return;
             BeginPanel("##minimap", new NVec2(Width - Edge, Height - Edge), new NVec2(1, 1));
-            ImGui.TextUnformatted("Birtoktérkép");
-            ImGui.SameLine(ImGui.GetWindowWidth() - 14 - ImGui.CalcTextSize("M").X);
-            ImGui.TextColored(HudTheme.Muted, "M");
-            const float MapSize = 176f;
+            if (!showRailway) {
+                ImGui.TextUnformatted("Birtoktérkép");
+                ImGui.SameLine(ImGui.GetWindowWidth() - 14 - ImGui.CalcTextSize("M").X);
+                ImGui.TextColored(HudTheme.Muted, "M");
+            }
+            float mapSize = showRailway ? 104f : 176f;
             int cells = Math.Min(48, Math.Max(grid.Columns, grid.Rows));
             var start = ImGui.GetCursorScreenPos();
-            ImGui.InvisibleButton("##minimap-area", new NVec2(MapSize, MapSize));
+            ImGui.InvisibleButton("##minimap-area", new NVec2(mapSize, mapSize));
             var dl = ImGui.GetWindowDrawList();
-            float cell = MapSize / cells;
+            float cell = mapSize / cells;
             for (int x = 0; x < cells; x++)
                 for (int y = 0; y < cells; y++)
                 {
@@ -663,22 +673,82 @@ namespace ForesTycoon
                     dl.AddRectFilled(start + new NVec2(x * cell, y * cell), start + new NVec2((x + 1) * cell, (y + 1) * cell),
                         ImGui.ColorConvertFloat4ToU32(management.MiniColour(id)));
                 }
-            dl.AddRect(start, start + new NVec2(MapSize), ImGui.ColorConvertFloat4ToU32(new NVec4(0.36f, 0.50f, 0.27f, 0.5f)), 4f);
+            DrawMinimapNetwork(dl, start, mapSize, grid.Columns, grid.Rows);
+            dl.AddRect(start, start + new NVec2(mapSize), ImGui.ColorConvertFloat4ToU32(new NVec4(0.36f, 0.50f, 0.27f, 0.5f)), 4f);
             minimapLeft = ImGui.GetWindowPos().X;
             minimapTop = ImGui.GetWindowPos().Y;
             if (ImGui.IsItemHovered())
             {
                 var local = ImGui.GetMousePos() - start;
-                int column = Math.Clamp((int)(local.X / MapSize * grid.Columns), 0, grid.Columns - 1);
-                int row = Math.Clamp((int)(local.Y / MapSize * grid.Rows), 0, grid.Rows - 1);
+                int column = Math.Clamp((int)(local.X / mapSize * grid.Columns), 0, grid.Columns - 1);
+                int row = Math.Clamp((int)(local.Y / mapSize * grid.Rows), 0, grid.Rows - 1);
                 if (ImGui.IsMouseClicked(ImGuiMouseButton.Left) && world.TryGetTileCenter(grid.TileId(column, row), out var centre))
                 {
                     FocusOn(centre, Math.Max(zoom, 30));
                     RequestFrame();
                 }
-                ImGui.SetTooltip("Kattintás: odarepülés");
+                ImGui.SetTooltip("Kattintással a helyszínre ugorhatsz.\nVilágos út · sárga nyom · piros sérült szakasz\nTürkiz kisvasút · arany pont a rakott vonat");
             }
             EndPanel();
+        }
+
+        private void DrawMinimapNetwork(ImDrawListPtr dl, NVec2 start, float mapSize, int columns, int rows)
+        {
+            if (world.Logistics == null) return;
+            NVec2 Centre(int tile) => start + mapSize * new NVec2((tile / rows + .5f) / columns, (tile % rows + .5f) / rows);
+            dl.PushClipRect(start, start + new NVec2(mapSize), true);
+            uint road = GameIcons.Color(HudTheme.Parchment), trail = GameIcons.Color(HudTheme.AmberAccent);
+            uint rail = GameIcons.Color(new NVec4(.35f, .9f, .81f, 1)), rim = GameIcons.Color(HudTheme.PanelLight);
+            double minimum = world.Tuning[Tune.MinimumServiceCondition];
+            void Network(IEnumerable<int> tiles, uint colour, float thickness)
+            {
+                Span<int> neighbours = stackalloc int[4];
+                foreach (int tile in tiles) {
+                    NVec2 centre = Centre(tile);
+                    uint ink = ForestAccess.Condition(world.Map, tile) < minimum ? GameIcons.Color(HudTheme.Bad) : colour;
+                    int count = world.Map.GetNetworkNeighbours(tile, neighbours);
+                    if (count == 0) dl.AddCircleFilled(centre, thickness, ink);
+                    for (int i = 0; i < count; i++)
+                        dl.AddLine(centre, (centre + Centre(neighbours[i])) * .5f, ink, thickness);
+                }
+            }
+            var lines = world.Logistics.Railways;
+            int total = world.Map.RoadCount + world.Map.SkidTrailCount;
+            foreach (var line in lines) total += line.Tiles.Length;
+            if (total <= 900) {
+                Network(world.Map.RoadTiles, road, 2.5f);
+                Network(world.Map.SkidTrailTiles, trail, 1.5f);
+                foreach (var line in lines)
+                    for (int i = 1; i < line.Tiles.Length; i++)
+                        dl.AddLine(Centre(line.Tiles[i - 1]), Centre(line.Tiles[i]), rail, 2);
+            } else {
+                // Bound the vertex count on dense networks, keeping damaged roads visible at low resolution.
+                const int size = 48;
+                Span<uint> pixels = stackalloc uint[size * size];
+                pixels.Clear();
+                int Pixel(int t) => t / rows * size / columns + (t % rows * size / rows) * size;
+                uint bad = GameIcons.Color(HudTheme.Bad);
+                foreach (var line in lines)
+                    foreach (int tile in line.Tiles) pixels[Pixel(tile)] = rail;
+                foreach (int tile in world.Map.SkidTrailTiles)
+                    if (ForestAccess.Condition(world.Map, tile) < minimum) pixels[Pixel(tile)] = bad;
+                    else if (pixels[Pixel(tile)] == 0) pixels[Pixel(tile)] = trail;
+                foreach (int tile in world.Map.RoadTiles)
+                    if (ForestAccess.Condition(world.Map, tile) < minimum) pixels[Pixel(tile)] = bad;
+                    else if (pixels[Pixel(tile)] != bad && pixels[Pixel(tile)] != rail) pixels[Pixel(tile)] = road;
+                for (int i = 0; i < pixels.Length; i++) {
+                    if (pixels[i] == 0) continue;
+                    var corner = start + new NVec2(i % size, i / size) * (mapSize / size);
+                    dl.AddRectFilled(corner, corner + new NVec2(mapSize / size), pixels[i]);
+                }
+            }
+            foreach (var line in lines) {
+                int k = (int)line.Position;
+                var p = NVec2.Lerp(Centre(line.Tiles[k]), Centre(line.Tiles[Math.Min(k + 1, line.Tiles.Length - 1)]), (float)(line.Position - k));
+                dl.AddCircleFilled(p, 4.5f, rim);
+                dl.AddCircleFilled(p, 3, line.Cargo > 0 ? trail : rail);
+            }
+            dl.PopClipRect();
         }
 
         // ── Season summary ───────────────────────────────────────────────────

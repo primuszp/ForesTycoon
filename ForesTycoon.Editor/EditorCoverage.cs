@@ -26,7 +26,8 @@ internal static class EditorCoverage
             ["ElevationZones"] = "Térkép · Magassági övek réteg", ["ProfileScale"] = "Talajtípusok · Rétegrend (nagyítás)", ["Biomes"] = "Biomok", ["GroundMaterials"] = "Biomok · Felszínanyagok", ["HeightPaint"] = "Térkép · Domborzat és Víz réteg",
             ["StandTreatments"] = "Térkép · Erdő · Erdőrészletek kezelése · Mentett kezelési terv",
             ["Compartments"] = "Térkép · Erdő · Erdőrészlet", ["ForestPaint"] = "Térkép · Erdő réteg", ["ForestFelling"] = "Térkép · Erdő réteg · Fakivágás", ["Springs"] = "Térkép · Víz réteg (forrás)", ["Species"] = "Fafajok",
-            ["Roads"] = "Térkép · Utak és épületek", ["IndustryKinds"] = "Térkép · Utak és épületek", ["Sawmills"] = "Térkép · Utak és épületek", ["Depots"] = "Térkép · Utak és épületek",
+            ["Roads"] = "Térkép · Utak és kisvasút", ["IndustryKinds"] = "Térkép · Utak és kisvasút", ["Sawmills"] = "Térkép · Utak és kisvasút", ["Depots"] = "Térkép · Utak és kisvasút",
+            ["Railways"] = "Térkép · Utak és kisvasút · Erdei kisvasút",
             ["Missions"] = "Küldetések" },
         [typeof(ElevationZoneDefinition)] = new Dictionary<string, string> {
             ["Id"] = "Magassági övek (létrehozáskor)", ["Name"] = "Magassági övek", ["Color"] = "Magassági övek", ["MaxLevel"] = "Magassági övek" },
@@ -56,7 +57,8 @@ internal static class EditorCoverage
         [typeof(MissionGoal)] = new Dictionary<string, string> {
             ["Id"] = "Küldetések", ["Title"] = "Küldetések", ["Description"] = "Küldetések", ["Metric"] = "Küldetések",
             ["Comparison"] = "Küldetések", ["Target"] = "Küldetések", ["DeadlineYear"] = "Küldetések" },
-        [typeof(RoadSegment)] = new Dictionary<string, string> { ["From"] = "Térkép · Utak és épületek", ["To"] = "Térkép · Utak és épületek", ["Surface"] = "Térkép · Utak és épületek" },
+        [typeof(RoadSegment)] = new Dictionary<string, string> { ["From"] = "Térkép · Utak és kisvasút", ["To"] = "Térkép · Utak és kisvasút", ["Surface"] = "Térkép · Utak és kisvasút" },
+        [typeof(RailwayConnection)] = new Dictionary<string, string> { ["From"] = "Térkép · Utak és kisvasút · Rakodó", ["To"] = "Térkép · Utak és kisvasút · Fogadóüzem" },
     };
 
     private static int CheckScene(List<string> gaps)

@@ -1,6 +1,6 @@
 namespace ForesTycoon
 {
-    enum FleetVehicleType { Processor, Forwarder, Truck, FireTruck }
+    enum FleetVehicleType { Processor, Forwarder, Truck, FireTruck, Train }
 
     sealed record BuyFleetVehicleCommand(int Depot, FleetVehicleType Type) : IWorldCommand
     {

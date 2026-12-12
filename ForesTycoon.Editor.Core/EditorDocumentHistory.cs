@@ -104,6 +104,7 @@ internal sealed class EditorDocumentHistory
             : J(a.Biomes) != J(b.Biomes) ? "biomok módosítása"
             : J(a.GroundMaterials) != J(b.GroundMaterials) ? "felszínanyagok módosítása"
             : J(a.Species) != J(b.Species) ? "fafaj módosítása"
+            : J(a.Railways) != J(b.Railways) ? "kisvasút módosítása"
             : J(a.Roads) != J(b.Roads) || J(a.Sawmills) != J(b.Sawmills) || J(a.IndustryKinds) != J(b.IndustryKinds) || J(a.Depots) != J(b.Depots) ? "út vagy épület" : "pálya módosítása";
     }
 

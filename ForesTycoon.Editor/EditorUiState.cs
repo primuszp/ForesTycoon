@@ -9,7 +9,7 @@ internal enum EditorPage { Map, Soils, Biomes, Species, Surfaces, Missions, Vehi
 internal enum WorldTab { Map, Types, Objects, Missions, Rules, Trial }
 internal enum MapLayer { Soil, Elevation, Zones, Biomes, Ground, Water, GroundWater, Forest, Tracks, Trafficability }
 internal enum TypeTab { Soil, Species, Surfaces, Vehicles, Parameters }
-internal enum StructureTool { Macadam, Asphalt, Dirt, SkidTrail, Sawmill, Depot }
+internal enum StructureTool { Macadam, Asphalt, Dirt, SkidTrail, Sawmill, Depot, Railway }
 
 /// <summary>Per-window presentation choices. None of these fields is part of a saved rule project.</summary>
 internal sealed class EditorUiState

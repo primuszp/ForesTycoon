@@ -146,13 +146,16 @@ partial class SimulationWorld
             requested = workTiles.Length;
             bool guided = Tuning[Tune.ForestWorkReach] > 0;
             bool seasonal = Tuning[Tune.SeasonalForestry] >= .5;
-            string season = tending ? "forest.careSeason" : planting ? "forest.plantSeason" : "forest.fellSeason";
+            bool thin = record.Kind == WorldCommandKind.ThinForestArea;
+            string season = tending ? "forest.careSeason" : planting ? "forest.plantSeason" : Logistics.FellingSeason(thin);
             if ((tending || seasonal && (planting || guided)) && !new ForestWorkCalendar(forest.ForestYear).Allows(forest.Gameplay, season)) {
                 lastForestryAction = ForestryActionResult.OutOfSeason;
                 Logistics.Status = planting ? "A projekt idényrendje ebben a hónapban nem enged telepítést."
-                    : tending ? "Az ápolási idény zárva." : "A döntési idény zárva. A kitermelt fa tovább szállítható.";
+                    : tending ? "Az ápolási idény zárva."
+                    : thin ? "A gyérítési idény zárva. A kitermelt fa tovább szállítható."
+                    : "A véghasználati idény zárva. A kitermelt fa tovább szállítható.";
                 denied = true;
-            } else if (guided && !marking) {
+            } else if (guided) {
                 var access = new ForestAccess(this);
                 foreach (int unit in access.SurveyWork()) yield return unit;
                 var served = new List<int>();
@@ -263,6 +266,15 @@ partial class SimulationWorld
                     foreach (int unit in RoadCommandWork(record.A, record.B, record.Flag, (RoadPaving)record.C)) yield return unit;
                     break;
                 }
+            case WorldCommandKind.RailBuild:
+                foreach (int unit in BuildRailwayWork(((RailBuildCommand)command).Plan)) yield return unit;
+                break;
+            case WorldCommandKind.RailService:
+                if (Logistics.Railways.Find(r => r.From == record.A) is { } line) {
+                    line.Running = record.Flag;
+                    Logistics.Status = line.Running ? "Kisvasút elindítva. A járat a rakodóról szállít." : "A kisvasút szünetel. A rakomány megmaradt.";
+                } else Logistics.Status = "A kiválasztott vasútvonal már nem létezik.";
+                break;
             case WorldCommandKind.RoadMaintenance:
                 var route = new WorkResult<(int[] Path, float Cost)>();
                 foreach (int unit in map.MaintenancePathWork(record.A, record.B, route)) yield return unit;
@@ -341,12 +353,12 @@ partial class SimulationWorld
                     }
                     if (thinning) {
                         lastForestryAction = applied.Value > 0 ? ForestryActionResult.ThinningDesignated : ForestryActionResult.NoForest;
-                        lastForestryArea = new(ids.Length, applied.Value, applied.Value == 0 ? 0 : Logistics.Sites[^1].InitialVolume) { Thinning = prescription.Value };
+                        lastForestryArea = new(requested, applied.Value, applied.Value == 0 ? 0 : Logistics.Sites[^1].InitialVolume) { Thinning = prescription.Value };
                     } else {
                         var remaining = new WorkResult<float>();
                         foreach (int unit in Logistics.RemainingWork(remaining)) yield return unit;
                         lastForestryAction = applied.Value > 0 ? ForestryActionResult.Designated : ForestryActionResult.NoForest;
-                        lastForestryArea = new(ids.Length, applied.Value, remaining.Value);
+                        lastForestryArea = new(requested, applied.Value, remaining.Value);
                     }
                     SpawnAreaEffect(record.A, record.Kind == WorldCommandKind.HarvestForest ? record.A : record.B,
                         applied.Value > 0 ? WorldEffectKind.ForestHarvested : WorldEffectKind.ForestryRejected);

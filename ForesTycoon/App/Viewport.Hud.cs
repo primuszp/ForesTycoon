@@ -78,6 +78,7 @@ namespace ForesTycoon
             DrawScopeLabel();
             DrawConfirmations();
             DrawForestryWindow();
+            DrawRailwayWindow();
             DrawEnvironmentWindow();
             DrawManagementWindow();
             DrawTreatmentPlan();
@@ -840,7 +841,8 @@ namespace ForesTycoon
 
         private void DrawForestryWindow()
         {
-            if (!BeginGameWindow("Erdészet", ref showForestry, new NVec2(Width - 360, toolbarBottom + 280), 340)) return;
+            if (!BeginGameWindow("Erdészet", ref showForestry, new NVec2(Width - 386, toolbarBottom + 28), 364)) return;
+            DrawEstateEconomy();
 
             ForestStatistics forest = world.ForestStatistics;
             ImGui.SeparatorText("Erdőállomány");

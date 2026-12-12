@@ -391,6 +391,8 @@ namespace ForesTycoon
 
         private System.Collections.Generic.IEnumerable<int> UpdateMachinesWork(double seconds, Dictionary<int, List<SupplyEdge>> supply)
         {
+            // Share the current road survey across processors and their substeps in this update.
+            ForestAccess access = null;
             // Drawing interpolates across the whole tick (all substeps); a new path resets the start to 0.
             foreach (var machine in Machines) { machine.PreviousPathPosition = machine.PathPosition; machine.PreviousRigPose = machine.Kinematics?.CapturePresentation(); yield return 1; }
             while (seconds > 1e-9)
@@ -417,7 +419,13 @@ namespace ForesTycoon
                         continue;
                     }
                     if (!machine.Working) continue;
-                    if (machine.Kind == ForestMachineKind.Harvester) { foreach (int unit in UpdateProcessorWork(machine, pace)) yield return unit; }
+                    if (machine.Kind == ForestMachineKind.Harvester) {
+                        if (access == null && Tuning[Tune.ForestWorkReach] > 0) {
+                            access = new ForestAccess(terrain, this);
+                            foreach (int unit in access.SurveyWork()) yield return unit;
+                        }
+                        foreach (int unit in UpdateProcessorWork(machine, pace, access)) yield return unit;
+                    }
                     else { foreach (int unit in UpdateForwarderWork(machine, pace, supply)) yield return unit; }
                 }
             }
@@ -597,7 +605,7 @@ namespace ForesTycoon
             return true;
         }
 
-        private IEnumerable<int> UpdateProcessorWork(ForestMachine machine, double dt)
+        private IEnumerable<int> UpdateProcessorWork(ForestMachine machine, double dt, ForestAccess access)
         {
             // Logs can be collected even while the camp is closed. Keep the standing order
             // and its carrier assigned during the break, but unload the current partial load.
@@ -606,7 +614,9 @@ namespace ForesTycoon
             {
                 if (!InTimberSource(tile, machine.SourceCompartment) || SiteAt(tile) is not { } site) return 0;
                 float volume = forest.AvailableTimber(tile, site.MarkedTrees);
-                if (volume <= 0 || Tuning[Tune.SeasonalForestry] < .5 || CampOpen(site)) return volume;
+                if (volume <= 0) return 0;
+                if (access != null && !access.Serves(tile)) { deferred = true; return 0; }
+                if (Tuning[Tune.SeasonalForestry] < .5 || CampOpen(site)) return volume;
                 deferred = true;
                 return forest.IndividualTrees.TryGet(tile, out var patch) ? patch.Depot : 0;
             }
@@ -617,7 +627,7 @@ namespace ForesTycoon
                 if (!machine.HomeRequested && InTimberSource(tile, machine.SourceCompartment) && SiteAt(tile) is { } site) {
                     float available = CollectibleTimber(tile);
                     float request = Math.Min((float)machine.Rule("machine.felling", dt / OutdoorWorkTimeFactor(tile), available), Math.Max(0, machine.Capacity - machine.Cargo));
-                    if (request > 0) {
+                    if (available > 0 && request > 0) {
                         var choice = new WorkResult<ProcessorStem?>();
                         foreach (int unit in FindProcessorStemWork(machine, site, choice)) yield return unit;
                         if (choice.Value is { } target) {

@@ -52,7 +52,8 @@ namespace ForesTycoon
     internal sealed record PileCheckpoint(int Tile, float Volume);
     internal sealed record HarvestCheckpoint(int[] Tiles, float InitialVolume, int Landing = -1, PileCheckpoint[] Piles = null, float LandingStock = 0,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] ulong[] MarkedTrees = null, int Food = 0, long LastFedDay = -1, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int CompartmentNumber = 0,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double ExtractedVolume = 0);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double ExtractedVolume = 0,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Thinning = false);
     internal sealed record ForestMachineCheckpoint(int Id, ForestMachineKind Kind, int Site, int[] Path, double Position, double PreviousPosition,
         ForestMachineState State, ForestMachineState Goal, float Cargo, double WorkTime, int Home = -1, bool HomeRequested = false,
         int Source = -1, int Target = -1, int Destination = -1, double CargoValue = 0, double FuelUsed = 0, double UnitPrice = 0,
@@ -84,6 +85,8 @@ namespace ForesTycoon
     internal sealed record MillCheckpoint(int TileId, int[] Footprint, CheckpointPosition Position, double Received, double Stock, double Processed,
         ForestIndustry Kind = ForestIndustry.EstateSawmill, int Labour = 0, int Kaolin = 0, int Chemicals = 0, int Coal = 0, double Progress = 0, double? Output = null, long Shipped = 0, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IndustryAccounts Accounts = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IndustrialWorks Works = null);
+    internal sealed record RailCheckpoint(int From, int To, int[] Tiles, bool Running, bool Returning,
+        double Position, float Cargo, double Value, TimberGrades Grades, double Delivered, double Dwell);
     internal sealed record LogisticsCheckpoint(HarvestCheckpoint[] Sites, MillCheckpoint[] Mills, string Status,
         ForestMachineCheckpoint[] Machines = null, int NextMachineId = 1,
         DepotCheckpoint[] Depots = null, TruckCheckpoint[] Trucks = null, int NextTruckId = 1,
@@ -95,7 +98,8 @@ namespace ForesTycoon
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, double> LastSelection = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, TreatmentPlan> Plans = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, TreatmentStep[]> PlanTemplates = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, string> CompartmentNames = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, string> CompartmentNames = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RailCheckpoint[] Railways = null);
     internal sealed record WorldCheckpointData(int Version, ulong Tick, int CommandCursor, int PendingCommands,
         TerrainCheckpoint Terrain, EcologyCheckpoint Ecology, WildlifeCheckpoint Wildlife, LogisticsCheckpoint Logistics,
         VehiclesCheckpoint Vehicles, float AvailableTimber, double DeliveredTimber, EffectCheckpoint[] Effects,

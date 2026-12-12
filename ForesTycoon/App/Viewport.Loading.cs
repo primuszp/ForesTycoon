@@ -47,6 +47,7 @@ namespace ForesTycoon
                         haulOriginY = screenY;
                     }
                     world.Graphics.InspectGrid = true;
+                    if (world.Tuning[Tune.ForestWorkReach] > 0) world.Graphics.ShowGrid = false;
                     interaction = new WorldInteractionController(world) { TargetPicked = SendTargetPicked, HaulStopPicked = PickHaulStop,
                         CompartmentPoint = PickCompartmentPoint, CompartmentReleased = () => management.Selection.ReleaseStroke(world),
                         PreviewThinning = PreviewThinGesture };

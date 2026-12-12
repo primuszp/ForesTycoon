@@ -41,7 +41,9 @@ namespace ForesTycoon
         DigCanal,
         DispatchFireTruck,
         ForestCalendar,
-        TriggerDisturbance
+        TriggerDisturbance,
+        RailBuild,
+        RailService
     }
 
     readonly record struct WorldCommandRecord(

@@ -596,7 +596,7 @@ namespace ForesTycoon
         }
 
         /// <summary>A round log: an eight-sided bark mantle with light cut ends, from <paramref name="a"/> to <paramref name="b"/>.</summary>
-        private static void RoundLog(Matrix4 frame, Vector3 a, Vector3 b, float radius, int seed)
+        internal static void RoundLog(Matrix4 frame, Vector3 a, Vector3 b, float radius, int seed)
         {
             Vector3 axis = (b - a).Normalized();
             Vector3 u = Vector3.Cross(axis, Vector3.UnitZ).LengthSquared > 1e-6f ? Vector3.Cross(axis, Vector3.UnitZ).Normalized() : Vector3.UnitY;

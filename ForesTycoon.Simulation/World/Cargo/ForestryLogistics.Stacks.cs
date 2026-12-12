@@ -97,6 +97,7 @@ namespace ForesTycoon
             var stack = StackAt(tile);
             if (stack == null) return false;
             if (stack.Volume > 0f) { Status = "Teli sarangot nem lehet törölni: előbb szállítsd el a fát."; return false; }
+            if (Railways.Exists(line => line.From == tile)) { Status = "Ez a rakodó egy kisvasút végállomása."; return false; }
             if (Machines.Exists(m => m.Source == stack || m.Target == stack || m.Working && m.Destination == tile) || Trucks.Exists(t => t.Source == stack || t.Target == stack))
             { Status = "Ezzel a saranggal egy jármű dolgozik."; return false; }
             Stacks.Remove(stack);

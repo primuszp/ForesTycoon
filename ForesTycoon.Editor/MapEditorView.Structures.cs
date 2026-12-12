@@ -1,9 +1,11 @@
 ﻿using System;
 using System.Linq;
+using System.Globalization;
 using System.Collections.Generic;
 using ForesTycoon.Rules;
 using ImGuiNET;
 using Vec2 = System.Numerics.Vector2;
+using Vec4 = System.Numerics.Vector4;
 
 namespace ForesTycoon.Editor;
 
@@ -16,11 +18,21 @@ internal sealed partial class MapEditorView
     private ForestIndustry industry = ForestIndustry.Sawmill;
     private ref StructureTool structureTool => ref context.Ui.Map.StructureTool;
     private ref int roadStart => ref context.Ui.Map.RoadStart;
-    private ref string highlighted => ref context.Ui.Map.HighlightedStructure; // "road:i", "mill:i" or "depot:i" while its list row is hovered
+    private ref string highlighted => ref context.Ui.Map.HighlightedStructure;
     private (Vec2 At, float Cell, int Rows) mapGeometry;
     private ref bool showStructureBuffers => ref context.Ui.Map.ShowStructureBuffers;
     private readonly SlicedPreviewCache<int, RoadTimberSurvey> structureSurveys = new(1, 300);
+    private readonly SlicedPreviewCache<int, ForestYearSurvey> estateSurveys = new(1, 90);
     private RoadTimberSurvey structureSurvey;
+    private static readonly Vec4 Macadam = new(.92f, .87f, .73f, 1), Asphalt = new(.61f, .68f, .75f, 1),
+        Dirt = new(.77f, .52f, .31f, 1), Trail = new(.96f, .63f, .29f, 1);
+    private static Vec4 StructureColour(GameWorld world, int tile)
+    {
+        if (world.Map.IsBuildingTile(tile)) return new(.23f, .23f, .18f, 1);
+        if (world.IsWaterTile(tile)) return new(.16f, .34f, .50f, 1);
+        return EditorStyle.Dim(world.Forest.HasPhysicalObjects(tile) ? new Vec4(.13f, .24f, .16f, 1)
+            : new Vec4(.27f, .30f, .22f, 1), .8f + .4f * world.TileElevation(tile));
+    }
 
     private Vec2 TileCentre(int tile) => mapGeometry.At + new Vec2(tile / mapGeometry.Rows + .5f, tile % mapGeometry.Rows + .5f) * mapGeometry.Cell;
 
@@ -30,10 +42,119 @@ internal sealed partial class MapEditorView
         draw.AddRect(min, min + new Vec2(2, 2) * mapGeometry.Cell, colour, 2, ImDrawFlags.None, thickness);
     }
 
+    private void DrawNetworkTile(GameWorld world, ImDrawListPtr draw, int tile)
+    {
+        float cell = mapGeometry.Cell;
+        bool trail = world.Map.IsSkidTrail(tile);
+        bool broken = !trail && world.Map.GetRoadCondition(tile) < world.Tuning[Tune.MinimumServiceCondition];
+        uint colour = EditorStyle.U(broken ? HudTheme.Bad : trail ? Trail : world.Map.GetRoadPaving(tile) switch {
+            RoadPaving.Asphalt => Asphalt, RoadPaving.Macadam => Macadam, _ => Dirt
+        });
+        Vec2 p = TileCentre(tile);
+        if (cell < 9) {
+            draw.AddRectFilled(p - new Vec2(cell / 2), p + new Vec2(cell / 2), colour);
+            return;
+        }
+        float width = cell * (trail ? .40f : .65f);
+        Span<int> neighbours = stackalloc int[4];
+        int n = world.Map.GetNetworkNeighbours(tile, neighbours);
+        draw.AddCircleFilled(p, width / 2, colour);
+        for (int i = 0; i < n; i++) {
+            Vec2 delta = TileCentre(neighbours[i]) - p;
+            draw.AddLine(p, p + delta * .51f, colour, width);
+            if (trail) {
+                Vec2 rut = new Vec2(delta.Y, -delta.X) * .10f;
+                draw.AddLine(p - rut, p + delta * .5f - rut, EditorStyle.U(.47f, .28f, .15f), 1.5f);
+                draw.AddLine(p + rut, p + delta * .5f + rut, EditorStyle.U(.47f, .28f, .15f), 1.5f);
+            }
+        }
+        if (!trail && n == 2 && neighbours[0] + neighbours[1] == tile * 2) {
+            var dash = (TileCentre(neighbours[0]) - p) * .25f;
+            draw.AddLine(p - dash, p + dash, EditorStyle.U(.2f, .2f, .17f, .55f), 2);
+        }
+    }
+
+    private void DrawEstate(GameWorld world, ImDrawListPtr draw)
+    {
+        float cell = mapGeometry.Cell;
+        if (cell >= 16) {
+            var at = mapGeometry.At;
+            float side = cell * mapGeometry.Rows;
+            for (int i = 1; i < mapGeometry.Rows; i++) {
+                var p = at + new Vec2(cell * i, 0);
+                draw.AddLine(p, p + new Vec2(0, side), EditorStyle.U(EditorStyle.Hairline));
+                p = at + new Vec2(0, cell * i);
+                draw.AddLine(p, p + new Vec2(side, 0), EditorStyle.U(EditorStyle.Hairline));
+            }
+            for (int tile = 0; tile < world.Map.Tiles.Count; tile++) {
+                var species = world.TileSpecies(tile);
+                if (species == ForestSpecies.None) continue;
+                var icon = species switch {
+                    ForestSpecies.Spruce or ForestSpecies.Fir or ForestSpecies.Pine or ForestSpecies.Larch => GameIcon.Spruce,
+                    ForestSpecies.Birch => GameIcon.Birch,
+                    ForestSpecies.Oak or ForestSpecies.SessileOak or ForestSpecies.TurkeyOak => GameIcon.Oak,
+                    _ => GameIcon.Beech
+                };
+                GameIcons.Draw(draw, icon, TileCentre(tile) - new Vec2(cell * .42f), cell * .84f, EditorStyle.U(1, 1, 1, .85f));
+            }
+        }
+        foreach (int tile in world.Map.RoadTiles) DrawNetworkTile(world, draw, tile);
+        foreach (int tile in world.Map.SkidTrailTiles) DrawNetworkTile(world, draw, tile);
+        void Building(int tile, GameIcon icon, uint colour, bool target = false) {
+            FootprintOutline(draw, tile, colour, target ? 4 : 2);
+            if (cell >= 10)
+                GameIcons.Draw(draw, icon, TileCentre(tile) - new Vec2(cell * .32f), cell * 1.64f, EditorStyle.U(1, 1, 1));
+        }
+        foreach (var mill in world.Logistics.Mills)
+            Building(mill.TileId, GameIcon.Sawmill, EditorStyle.Selection, mill.AcceptsWood && railwayStart >= 0);
+        foreach (var depot in world.Logistics.Depots) Building(depot.TileId, GameIcon.Depot, EditorStyle.U(HudTheme.Info));
+    }
+
     private bool BuildingFits(GameWorld world, int tile, bool needsRoad) =>
         world.Map.TryGetSawmillFootprint(tile, out var footprint, out _)
         && footprint.All(t => !world.Map.IsRoadTile(t) && !world.Map.IsBuildingTile(t) && !world.Forest.HasPhysicalObjects(t))
         && (!needsRoad || world.Map.FindRoadDocks(footprint).Count > 0);
+
+    private void EstatePanel(GameWorld world)
+    {
+        var calendar = new ForestWorkCalendar(world.Forest.ForestYear);
+        var months = CultureInfo.GetCultureInfo("hu-HU").DateTimeFormat;
+        EditorStyle.Section($"Birtok · {months.GetMonthName(calendar.Month)}");
+        estateSurveys.BeginFrame((world.Logistics, world.Map.NavigationVersion, world.Tuning, world.Forest.EditRevision,
+            calendar.Month, world.MaintainedRoadCount, world.Logistics.Compartments.Count));
+        bool Request(out ForestYearSurvey survey) => estateSurveys.Request(0, r => ForestYearSurvey.ReadWork(world, r), out survey);
+        if (!Request(out var survey)) { estateSurveys.Advance(512); Request(out survey); }
+        if (ImGui.BeginTable("estate", 2, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchSame)) {
+            void Season(string label, WorkSeason status) => EditorStyle.Fact(label, status.Open ? "nyitva"
+                : status.NextMonth == 0 ? "zárva" : months.GetAbbreviatedMonthName(status.NextMonth) + " 1.", status.Open ? HudTheme.Good : HudTheme.Muted);
+            if (survey != null) {
+                Season("Telepítés", survey.Plant);
+                Season("Ápolás", survey.Care);
+                Season("Gyérítés", survey.Thin);
+                Season("Véghasználat", survey.Fell);
+            }
+            EditorStyle.Fact("Bevétel", $"{world.Income:N1} eFt");
+            EditorStyle.Fact("Kiadás", $"{world.Spending:N1} eFt");
+            EditorStyle.Fact("Egyenleg", $"{world.Balance:N1} eFt", world.Balance < 0 ? HudTheme.Bad : HudTheme.Parchment);
+            ImGui.EndTable();
+        }
+        if (survey == null) { ImGui.TextDisabled("A birtok felmérése…"); return; }
+        if (survey.Disconnected > 0 && ImGui.SmallButton($"{survey.Disconnected} elzárt részlet")) {
+            CancelMapGesture();
+            mapLayer = MapLayer.Tracks;
+            structureTool = StructureTool.Macadam;
+            selectedTile = survey.IsolatedTile;
+        }
+        if (mapLayer != MapLayer.Tracks) return;
+        EditorStyle.Section("Úthálózat");
+        ImGui.TextWrapped($"Fenntartott út {survey.Maintained}/{survey.Roads} csempe");
+        if (survey.WorstRoad >= 0 && ImGui.SmallButton($"Leggyengébb út · {Math.Floor(100 * survey.Condition)}%"))
+            selectedTile = survey.WorstRoad;
+        ImGui.Checkbox("Elérhető faanyag", ref showStructureBuffers);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Az út és a közelítőnyom körüli élő faanyag. Az átfedések egyszer számítanak. A távolságok a Burkolatok lapon állíthatók.");
+        if (showStructureBuffers && structureSurvey != null)
+            EditorStyle.Text(HudTheme.Good, HudTheme.Timber(structureSurvey.TotalTimber));
+    }
 
     private void StructureCanvas(GameWorld world, int hovered)
     {
@@ -44,12 +165,13 @@ internal sealed partial class MapEditorView
             else structureSurvey = null;
             structureSurveys.Advance(1024);
             if (structureSurvey != null) for (int tile = 0; tile < structureSurvey.Overlay.Length; tile++) {
-                if (structureSurvey.Overlay[tile] == 0) continue;
+                if (structureSurvey.Overlay[tile] == 0 || world.Map.IsBuildingTile(tile)) continue;
                 Vec2 at = mapGeometry.At + new Vec2(tile / mapGeometry.Rows, tile % mapGeometry.Rows) * mapGeometry.Cell;
                 draw.AddRectFilled(at, at + new Vec2(mapGeometry.Cell), structureSurvey.Overlay[tile]);
             }
         }
-        uint mill = EditorStyle.U(0.95f, 0.70f, 0.35f, 1), depot = EditorStyle.U(0.45f, 0.75f, 1f, 1), hot = EditorStyle.U(1, 1, 1, 1);
+        DrawEstate(world, draw);
+        uint hot = EditorStyle.U(1, 1, 1, 1);
         uint end = EditorStyle.U(0.3f, 0.3f, 0.28f, 1);
         for (int i = 0; i < scene.World.Roads.Count; i++) {
             var r = scene.World.Roads[i]; bool lit = highlighted == "road:" + i;
@@ -58,10 +180,15 @@ internal sealed partial class MapEditorView
             draw.AddCircleFilled(TileCentre(r.To), radius, lit ? hot : end);
             if (lit) DrawStructureRoute(world, r.From, r.To, r.Surface == nameof(StructureTool.SkidTrail), checkPlacement: false);
         }
-        for (int i = 0; i < scene.World.Sawmills.Count; i++) { bool lit = highlighted == "mill:" + i; FootprintOutline(draw, scene.World.Sawmills[i], lit ? hot : mill, lit ? 3 : 2); }
-        for (int i = 0; i < scene.World.Depots.Count; i++) { bool lit = highlighted == "depot:" + i; FootprintOutline(draw, scene.World.Depots[i], lit ? hot : depot, lit ? 3 : 2); }
-
-        if (ImGui.IsKeyPressed(ImGuiKey.Escape) || ImGui.IsMouseClicked(ImGuiMouseButton.Right)) roadStart = -1;
+        if (highlighted != null) {
+            for (int i = 0; i < scene.World.Sawmills.Count; i++)
+                if (highlighted == "mill:" + i) FootprintOutline(draw, scene.World.Sawmills[i], hot, 3);
+            for (int i = 0; i < scene.World.Depots.Count; i++)
+                if (highlighted == "depot:" + i) FootprintOutline(draw, scene.World.Depots[i], hot, 3);
+        }
+        DrawRailways(world, draw);
+        if (ImGui.IsKeyPressed(ImGuiKey.Escape) || ImGui.IsMouseClicked(ImGuiMouseButton.Right)) CancelMapGesture();
+        if (structureTool == StructureTool.Railway) { RailwayCanvas(world, hovered, draw); return; }
         bool road = structureTool is StructureTool.Macadam or StructureTool.Asphalt or StructureTool.Dirt or StructureTool.SkidTrail;
         int blocked = -1;
         if (road && world.Map.IsValidTileId(roadStart)) {
@@ -115,35 +242,44 @@ internal sealed partial class MapEditorView
         return blocked;
     }
 
-    private void StructurePanel(GameWorld world)
+    private void StructurePanel(GameWorld world, bool current)
     {
-        ImGui.Checkbox("Faanyag-elérési pufferek", ref showStructureBuffers);
-        if (showStructureBuffers) ImGui.TextWrapped(structureSurvey == null ? "Elérhető készlet számítása…"
-            : $"Hálózatról elérhető élő faanyag: {structureSurvey.TotalTimber:F1} m³ (átfedések egyszer). A távolságok a Burkolatok lapon állíthatók.");
-        EditorStyle.Section("Eszköz");
-        foreach (var (tool, label, help) in new[] {
-            (StructureTool.Macadam, "Makadámút", "Olcsóbb, gyorsabban kopik."), (StructureTool.Asphalt, "Aszfaltút", "Drágább, tartósabb."),
-            (StructureTool.Dirt, "Földút", "Olcsó épített út; esőben a talaj korlátozza."),
-            (StructureTool.SkidTrail, "Közelítőnyom", "Az úthálózatból az erdőbe vezető nyom."),
-            (StructureTool.Sawmill, "Ipari üzem", "2×2 sík, száraz csempére építhető."),
-            (StructureTool.Depot, "Telephely", "A gépek otthona; az első a kezdő járműparkot adja. 2×2 hely út mellett.") }) {
-            if (ImGui.Selectable(label, structureTool == tool)) { structureTool = tool; roadStart = -1; }
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip(help);
+        EditorStyle.Section("Építés a kezdőpályán");
+        if (ImGui.BeginTable("structure-tools", 2, ImGuiTableFlags.SizingStretchSame)) {
+            void Tool(StructureTool tool, string label, string help) {
+                ImGui.TableNextColumn();
+                if (ImGui.Selectable(label, structureTool == tool)) { CancelMapGesture(); structureTool = tool; }
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip(help);
+            }
+            Tool(StructureTool.Macadam, "Makadámút", "Olcsóbb, gyorsabban kopik.");
+            Tool(StructureTool.Asphalt, "Aszfaltút", "Drágább, tartósabb.");
+            Tool(StructureTool.Dirt, "Földút", "Olcsó épített út. Esőben a talaj korlátozza.");
+            Tool(StructureTool.SkidTrail, "Közelítőnyom", "Az úthálózatból az erdőbe vezető nyom.");
+            Tool(StructureTool.Sawmill, "Ipari üzem", "2×2 sík, száraz csempére építhető.");
+            Tool(StructureTool.Depot, "Gépudvar", "Az első telephely adja a kezdő járműparkot. 2×2 hely út mellett.");
+            ImGui.EndTable();
         }
+        if (ColourSwatch("Erdei kisvasút", RailColour, structureTool == StructureTool.Railway, "rail-tool"))
+            BeginRailwayEdit(-1);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("A rakodótól az üzemig külön pálya épül. Az erdőrészletek eléréséhez továbbra is út kell.");
         if (structureTool == StructureTool.Sawmill && ImGui.BeginCombo("Üzemtípus", industry.Label())) {
             foreach (var kind in Enum.GetValues<ForestIndustry>())
                 if (ImGui.Selectable(kind.Label(), kind == industry)) industry = kind;
             ImGui.EndCombo();
         }
         ImGui.PushTextWrapPos(0);
-        EditorStyle.Text(HudTheme.Muted, structureTool is StructureTool.Macadam or StructureTool.Asphalt or StructureTool.Dirt or StructureTool.SkidTrail
-            ? "Kattints a kezdő-, majd a végcsempére. Az előnézet mutatja a nyomvonalat és az akadályokat. A további kattintások folytatják. Jobb gomb vagy Esc: befejezés."
-            : "Mutass a térképre: zöld keret – ide építhető, piros – nem. Az épület helyének szabadnak kell lennie.");
-        EditorStyle.Text(HudTheme.Muted, "A kezdő építmények ingyen épülnek: a játék nulla egyenleggel indul.");
+        if (!current) EditorStyle.Text(HudTheme.AmberAccent, world.GenerationPending ? "A tesztvilág épül…" : "Az építéshez frissítsd a tesztvilágot.");
+        else if (structureTool != StructureTool.Railway)
+            EditorStyle.Text(HudTheme.Muted, structureTool is StructureTool.Sawmill or StructureTool.Depot
+                ? "A zöld keret szabad helyet jelez. Kattints az építéshez."
+                : "Kattints az út két végpontjára. Folytasd újabb kattintással, vagy zárd le jobb gombbal vagy az Esc billentyűvel.");
+        EditorStyle.Text(HudTheme.Muted, "A kezdő építmények ingyenesek.");
         ImGui.PopTextWrapPos();
 
         highlighted = null;
-        EditorStyle.Section($"Építmények ({scene.World.Roads.Count + scene.World.Sawmills.Count + scene.World.Depots.Count})");
+        RailwayPanel(world, current);
+        int additions = scene.World.Roads.Count + scene.World.Sawmills.Count + scene.World.Depots.Count;
+        EditorStyle.Section(additions > 0 ? $"Utak és épületek ({additions})" : "Utak és épületek");
         int remove = -1; string removeKind = null;
         void Row(string kind, int i, string text)
         {
@@ -157,12 +293,18 @@ internal sealed partial class MapEditorView
         for (int i = 0; i < scene.World.Sawmills.Count; i++) Row("mill", i, $"{scene.World.IndustryKinds.GetValueOrDefault(scene.World.Sawmills[i]).Label()} #{scene.World.Sawmills[i]}");
         for (int i = 0; i < scene.World.Roads.Count; i++)
             Row("road", i, $"{(scene.World.Roads[i].Surface switch { "Asphalt" => "Aszfalt", "Macadam" => "Makadám", "Dirt" => "Földút", _ => "Közelítőnyom" })} #{scene.World.Roads[i].From} → #{scene.World.Roads[i].To}");
-        if (scene.World.Roads.Count + scene.World.Sawmills.Count + scene.World.Depots.Count == 0) {
+        if (additions == 0) {
             ImGui.PushTextWrapPos(0);
-            EditorStyle.Text(HudTheme.Muted, scene.World.InitialState != null ? "A rögzített jelenet meglévő útjai és épületei megmaradnak; itt az újakat veszed fel." : "Még nincs út vagy épület.");
+            EditorStyle.Text(HudTheme.Muted, scene.World.InitialState != null ? "A rögzített utak és épületek megmaradnak. Itt vehetsz fel újakat." : "Még nincs út vagy épület.");
             ImGui.PopTextWrapPos();
         }
         if (removeKind != null) {
+            CancelMapGesture();
+            if (removeKind == "mill" && scene.World.Railways.Any(line => line.To == scene.World.Sawmills[remove]
+                || world.Logistics.MillAt(line.To)?.TileId == scene.World.Sawmills[remove])) {
+                message = "Előbb helyezd át vagy töröld az üzemhez tartozó kisvasutat.";
+                return;
+            }
             scene.EditWorld(scene => {
                 if (removeKind == "road") scene.Roads.RemoveAt(remove);
                 else if (removeKind == "mill") { scene.IndustryKinds.Remove(scene.Sawmills[remove]); scene.Sawmills.RemoveAt(remove); }

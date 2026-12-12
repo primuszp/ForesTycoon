@@ -260,10 +260,10 @@
         "hook": "forest.plantSeason",
         "kind": "gameplay",
         "objectId": null,
-        "output": "n11",
+        "output": "f5",
         "nodes": [
           {
-            "id": "n0",
+            "id": "f0",
             "name": "calendar.month",
             "operation": "Input",
             "value": 0,
@@ -271,11 +271,11 @@
             "a": "",
             "b": "",
             "c": "",
-            "x": 385,
-            "y": 40
+            "x": 30,
+            "y": 30
           },
           {
-            "id": "n1",
+            "id": "f1",
             "name": "2",
             "operation": "Constant",
             "value": 2,
@@ -283,128 +283,56 @@
             "a": "",
             "b": "",
             "c": "",
-            "x": 385,
-            "y": 140
+            "x": 30,
+            "y": 150
           },
           {
-            "id": "n2",
-            "name": "Greater",
+            "id": "f2",
+            "name": "nagyobb",
             "operation": "Greater",
             "value": 0,
             "key": "",
-            "a": "n0",
-            "b": "n1",
+            "a": "f0",
+            "b": "f1",
             "c": "",
-            "x": 540,
-            "y": 40
+            "x": 280,
+            "y": 30
           },
           {
-            "id": "n3",
-            "name": "6",
+            "id": "f3",
+            "name": "9",
             "operation": "Constant",
-            "value": 6,
+            "value": 9,
             "key": "",
             "a": "",
             "b": "",
             "c": "",
-            "x": 385,
-            "y": 240
+            "x": 30,
+            "y": 270
           },
           {
-            "id": "n4",
-            "name": "Less",
+            "id": "f4",
+            "name": "kisebb",
             "operation": "Less",
             "value": 0,
             "key": "",
-            "a": "n0",
-            "b": "n3",
+            "a": "f0",
+            "b": "f3",
             "c": "",
-            "x": 540,
-            "y": 140
+            "x": 280,
+            "y": 150
           },
           {
-            "id": "n5",
-            "name": "Multiply",
+            "id": "f5",
+            "name": "szorzat",
             "operation": "Multiply",
             "value": 0,
             "key": "",
-            "a": "n2",
-            "b": "n4",
+            "a": "f2",
+            "b": "f4",
             "c": "",
-            "x": 695,
-            "y": 40
-          },
-          {
-            "id": "n6",
-            "name": "8",
-            "operation": "Constant",
-            "value": 8,
-            "key": "",
-            "a": "",
-            "b": "",
-            "c": "",
-            "x": 385,
-            "y": 340
-          },
-          {
-            "id": "n7",
-            "name": "Greater",
-            "operation": "Greater",
-            "value": 0,
-            "key": "",
-            "a": "n0",
-            "b": "n6",
-            "c": "",
-            "x": 540,
-            "y": 240
-          },
-          {
-            "id": "n8",
-            "name": "12",
-            "operation": "Constant",
-            "value": 12,
-            "key": "",
-            "a": "",
-            "b": "",
-            "c": "",
-            "x": 385,
-            "y": 440
-          },
-          {
-            "id": "n9",
-            "name": "Less",
-            "operation": "Less",
-            "value": 0,
-            "key": "",
-            "a": "n0",
-            "b": "n8",
-            "c": "",
-            "x": 540,
-            "y": 340
-          },
-          {
-            "id": "n10",
-            "name": "Multiply",
-            "operation": "Multiply",
-            "value": 0,
-            "key": "",
-            "a": "n7",
-            "b": "n9",
-            "c": "",
-            "x": 695,
-            "y": 140
-          },
-          {
-            "id": "n11",
-            "name": "Maximum",
-            "operation": "Maximum",
-            "value": 0,
-            "key": "",
-            "a": "n5",
-            "b": "n10",
-            "c": "",
-            "x": 850,
-            "y": 40
+            "x": 530,
+            "y": 30
           }
         ]
       },
@@ -414,10 +342,10 @@
         "hook": "forest.fellSeason",
         "kind": "gameplay",
         "objectId": null,
-        "output": "n5",
+        "output": "f5",
         "nodes": [
           {
-            "id": "n0",
+            "id": "f0",
             "name": "calendar.month",
             "operation": "Input",
             "value": 0,
@@ -425,68 +353,68 @@
             "a": "",
             "b": "",
             "c": "",
-            "x": 540,
-            "y": 40
+            "x": 30,
+            "y": 30
           },
           {
-            "id": "n1",
-            "name": "4",
+            "id": "f1",
+            "name": "3",
             "operation": "Constant",
-            "value": 4,
+            "value": 3,
             "key": "",
             "a": "",
             "b": "",
             "c": "",
-            "x": 540,
-            "y": 140
+            "x": 30,
+            "y": 150
           },
           {
-            "id": "n2",
-            "name": "Less",
+            "id": "f2",
+            "name": "kisebb",
             "operation": "Less",
             "value": 0,
             "key": "",
-            "a": "n0",
-            "b": "n1",
+            "a": "f0",
+            "b": "f1",
             "c": "",
-            "x": 695,
-            "y": 40
+            "x": 280,
+            "y": 30
           },
           {
-            "id": "n3",
-            "name": "11",
+            "id": "f3",
+            "name": "8",
             "operation": "Constant",
-            "value": 11,
+            "value": 8,
             "key": "",
             "a": "",
             "b": "",
             "c": "",
-            "x": 540,
-            "y": 240
+            "x": 30,
+            "y": 270
           },
           {
-            "id": "n4",
-            "name": "Greater",
+            "id": "f4",
+            "name": "nagyobb",
             "operation": "Greater",
             "value": 0,
             "key": "",
-            "a": "n0",
-            "b": "n3",
+            "a": "f0",
+            "b": "f3",
             "c": "",
-            "x": 695,
-            "y": 140
+            "x": 280,
+            "y": 150
           },
           {
-            "id": "n5",
-            "name": "Maximum",
+            "id": "f5",
+            "name": "nagyobbik",
             "operation": "Maximum",
             "value": 0,
             "key": "",
-            "a": "n2",
-            "b": "n4",
+            "a": "f2",
+            "b": "f4",
             "c": "",
-            "x": 850,
-            "y": 40
+            "x": 530,
+            "y": 30
           }
         ]
       },
@@ -496,10 +424,10 @@
         "hook": "forest.careSeason",
         "kind": "gameplay",
         "objectId": null,
-        "output": "n5",
+        "output": "f5",
         "nodes": [
           {
-            "id": "n0",
+            "id": "f0",
             "name": "calendar.month",
             "operation": "Input",
             "value": 0,
@@ -507,35 +435,35 @@
             "a": "",
             "b": "",
             "c": "",
-            "x": 540,
-            "y": 40
+            "x": 30,
+            "y": 30
           },
           {
-            "id": "n1",
-            "name": "4",
+            "id": "f1",
+            "name": "2",
             "operation": "Constant",
-            "value": 4,
+            "value": 2,
             "key": "",
             "a": "",
             "b": "",
             "c": "",
-            "x": 540,
-            "y": 140
+            "x": 30,
+            "y": 150
           },
           {
-            "id": "n2",
-            "name": "Greater",
+            "id": "f2",
+            "name": "nagyobb",
             "operation": "Greater",
             "value": 0,
             "key": "",
-            "a": "n0",
-            "b": "n1",
+            "a": "f0",
+            "b": "f1",
             "c": "",
-            "x": 695,
-            "y": 40
+            "x": 280,
+            "y": 30
           },
           {
-            "id": "n3",
+            "id": "f3",
             "name": "9",
             "operation": "Constant",
             "value": 9,
@@ -543,32 +471,32 @@
             "a": "",
             "b": "",
             "c": "",
-            "x": 540,
-            "y": 240
+            "x": 30,
+            "y": 270
           },
           {
-            "id": "n4",
-            "name": "Less",
+            "id": "f4",
+            "name": "kisebb",
             "operation": "Less",
             "value": 0,
             "key": "",
-            "a": "n0",
-            "b": "n3",
+            "a": "f0",
+            "b": "f3",
             "c": "",
-            "x": 695,
-            "y": 140
+            "x": 280,
+            "y": 150
           },
           {
-            "id": "n5",
-            "name": "Multiply",
+            "id": "f5",
+            "name": "szorzat",
             "operation": "Multiply",
             "value": 0,
             "key": "",
-            "a": "n2",
-            "b": "n4",
+            "a": "f2",
+            "b": "f4",
             "c": "",
-            "x": 850,
-            "y": 40
+            "x": 530,
+            "y": 30
           }
         ]
       },
@@ -36956,6 +36884,12 @@
       }
     ],
     "roads": [],
+    "railways": [
+      {
+        "from": 147,
+        "to": 195
+      }
+    ],
     "compartments": [],
     "industryKinds": {},
     "sawmills": [],
@@ -36964,7 +36898,7 @@
       {
         "id": "hegyalja",
         "title": "Az els\u0151 rakom\u00E1ny",
-        "description": "Jel\u00F6lj ki f\u00E1kat a Hegyalji t\u00F6lgyesben. A Faanyagfuvar eszk\u00F6zzel v\u00E1laszd ki az \u00FAt menti rakod\u00F3t \u00E9s a f\u0171r\u00E9sztelepet. Gondozd a fiatalost \u00E9s k\u00F6sd be a Fels\u0151-r\u00E9tet is.",
+        "description": "Tavasszal gy\u00E9r\u00EDts a Hegyalji t\u00F6lgyesben. A Faanyagfuvar eszk\u00F6zzel v\u00E1laszd ki az \u00FAt menti rakod\u00F3t \u00E9s a f\u0171r\u00E9sztelepet. Ny\u00E1r v\u00E9g\u00E9ig telep\u00EDts \u00E9s \u00E1pold a fiatalost. \u0150sszel indul a v\u00E9ghaszn\u00E1lat.",
         "metric": "world.deliveredTimber",
         "comparison": "\u003E=",
         "target": 1,

@@ -41,14 +41,26 @@ internal static class ForestYearScenario
         var project = world.RuleProjectDocument;
         OakHaulScenario.BindEstateSounds(project);
         project.World = WorldLoader.CaptureScenario(world);
+        project.World.Railways.Add(new RailwayConnection { From = 147, To = 195 });
         project.Name = project.World.Name = "Erdőév – a hegyaljai birtok";
         project.Tuning["ForestWorkReach"] = 3;
         project.Tuning["MinimumServiceCondition"] = .3;
         project.Tuning["SeasonalForestry"] = 1;
         project.Tuning["VehicleTimeScale"] = 8;
+        const string growing = "(calendar.month > 2) * (calendar.month < 9)";
+        SetSeason("forest.plantSeason", growing);
+        SetSeason("forest.careSeason", growing);
+        SetSeason("forest.fellSeason", "max(calendar.month < 3; calendar.month > 8)");
+        void SetSeason(string id, string formula)
+        {
+            var graphs = project.Behaviors.Graphs;
+            int index = graphs.FindIndex(g => g.Hook == id);
+            var hook = GameplayRules.Hooks.Single(h => h.Id == id);
+            graphs[index] = RuleFormula.Compile(formula, graphs[index], RuleFormula.Names(hook));
+        }
         project.World.Missions.Add(new MissionGoal {
             Id = "hegyalja", Title = "Az első rakomány",
-            Description = "Jelölj ki fákat a Hegyalji tölgyesben. A Faanyagfuvar eszközzel válaszd ki az út menti rakodót és a fűrésztelepet. Gondozd a fiatalost és kösd be a Felső-rétet is.",
+            Description = "Tavasszal gyéríts a Hegyalji tölgyesben. A Faanyagfuvar eszközzel válaszd ki az út menti rakodót és a fűrésztelepet. Nyár végéig telepíts és ápold a fiatalost. Ősszel indul a véghasználat.",
             Metric = "world.deliveredTimber", Target = 1 });
         RuleProject.WriteAtomic(path, project.ToJson());
         Console.WriteLine(Path.GetFullPath(path));
@@ -59,7 +71,7 @@ internal static class ForestYearScenario
     {
         var l = world.Logistics;
         var parcel = l.Compartments[0];
-        world.QueueCompartmentOrder(parcel.Tiles[0], CompartmentWork.Harvest);
+        world.QueueCompartmentOrder(parcel.Tiles[0], CompartmentWork.Thin, 30);
         world.QueueTimberHaul(new(parcel.Number, l.Stacks.Single().Id, l.Mills.Single().TileId,
             l.Machines.Single(m => m.Kind == ForestMachineKind.Harvester).Id,
             FleetVehicleType.Truck, l.Trucks.Single().Id));

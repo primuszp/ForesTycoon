@@ -178,6 +178,7 @@ namespace ForesTycoon.Editor
             {
                 if (startup.TryTake(out sandbox)) {
                     if (worldFile != null) editor.UseWorldFile(sandbox, worldFile);
+                    if (VerifyForestYear) editor.ShowWorld(WorldTab.Map, MapLayer.Tracks);
                     if (FenceProbe != null || WildlifeProbe != null) { editor.ShowWorldPreview = true; editor.Simulation.Clock.IsPaused = true; }
                     if (smoke) openingReference = OpeningSceneReference.Fingerprints(sandbox);
                 }

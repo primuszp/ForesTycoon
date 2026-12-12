@@ -7,7 +7,7 @@ namespace ForesTycoon
     internal sealed partial class ForestryLogistics
     {
         internal LogisticsCheckpoint Capture() => new(
-            Sites.Select(s => new HarvestCheckpoint((int[])s.Tiles.Clone(), s.InitialVolume, MarkedTrees: s.MarkedTrees?.OrderBy(id => id).ToArray(), Food: s.Food, LastFedDay: s.LastFedDay, CompartmentNumber: s.CompartmentNumber, ExtractedVolume: s.ExtractedVolume)).ToArray(),
+            Sites.Select(s => new HarvestCheckpoint((int[])s.Tiles.Clone(), s.InitialVolume, MarkedTrees: s.MarkedTrees?.OrderBy(id => id).ToArray(), Food: s.Food, LastFedDay: s.LastFedDay, CompartmentNumber: s.CompartmentNumber, ExtractedVolume: s.ExtractedVolume, Thinning: s.Thinning)).ToArray(),
             Mills.Select(m => new MillCheckpoint(m.TileId, (int[])m.Footprint.Clone(), new(m.Position), m.Received, m.Stock, m.Processed, m.Kind, m.Labour, m.Kaolin, m.Chemicals, m.Coal, m.Progress, m.Output, m.Shipped, m.Kind == ForestIndustry.PaperMill || m.Works != null ? m.Accounts : null,
                 m.Works is { } works ? works with { } : null)).ToArray(), Status,
             Machines.Select(m => new ForestMachineCheckpoint(m.Id, m.Kind, m.Site == null ? -1 : Sites.IndexOf(m.Site), (int[])m.Path.Clone(), m.PathPosition,
@@ -23,7 +23,9 @@ namespace ForesTycoon
             Treatments.Count == 0 ? null : new Dictionary<int, StandTreatment>(Treatments),
             LastSelection.Count == 0 ? null : new Dictionary<int, double>(LastSelection),
             Plans.Count == 0 ? null : new(Plans), PlanTemplates.Count == 0 ? null : new(PlanTemplates),
-            CompartmentNames.Count == 0 ? null : new(CompartmentNames));
+            CompartmentNames.Count == 0 ? null : new(CompartmentNames),
+            Railways.Count == 0 ? null : Railways.Select(r => new RailCheckpoint(r.From, r.To, r.Tiles.ToArray(),
+                r.Running, r.Returning, r.Position, r.Cargo, r.Value, r.Grades, r.Delivered, r.Dwell)).ToArray());
 
         internal void Restore(LogisticsCheckpoint s) => SimulationWork.Complete(RestoreWork(s));
 
@@ -61,7 +63,8 @@ namespace ForesTycoon
                 }
                 CheckpointGuard.Require(site.Food is >= 0 and <= 1000000 && site.LastFedDay >= -1 &&
                     site.LastFedDay <= new ForestWorkCalendar(forest.ForestYear).Day, "harvest camp supply");
-                sites.Add(new HarvestSite { ExtractedVolume = site.ExtractedVolume, CompartmentNumber = site.CompartmentNumber, Food = site.Food, LastFedDay = site.LastFedDay, Tiles = (int[])site.Tiles.Clone(), InitialVolume = site.InitialVolume, MarkedTrees = marks });
+                CheckpointGuard.Require(!site.Thinning || marks is { Count: > 0 }, "thinning marks");
+                sites.Add(new HarvestSite { ExtractedVolume = site.ExtractedVolume, CompartmentNumber = site.CompartmentNumber, Food = site.Food, LastFedDay = site.LastFedDay, Tiles = (int[])site.Tiles.Clone(), InitialVolume = site.InitialVolume, MarkedTrees = marks, Thinning = site.Thinning });
                 // Older saves kept felled wood as piles and a landing stock: they become stacks.
                 foreach (var pile in site.Piles ?? Array.Empty<PileCheckpoint>())
                     { yield return 1; if (pile != null && pile.Volume > 0 && !stackTiles.Contains(pile.Tile))
@@ -163,7 +166,7 @@ namespace ForesTycoon
                         Enum.IsDefined(stem.Species) && float.IsFinite(stem.X) && float.IsFinite(stem.Y) && float.IsFinite(stem.Z), "processor stem");
                 if (m.Haul is {} haul) CheckpointGuard.Require(m.Kind == ForestMachineKind.Harvester && haul.ProcessorId == m.Id &&
                     haul.Compartment > 0 && haul.Compartment <= (s.Compartments?.Length ?? 0) && haul.StackId > 0 &&
-                    terrain.IsValidTileId(haul.MillTile) && haul.Carrier is FleetVehicleType.Forwarder or FleetVehicleType.Truck &&
+                    terrain.IsValidTileId(haul.MillTile) && haul.Carrier is FleetVehicleType.Forwarder or FleetVehicleType.Truck or FleetVehicleType.Train &&
                     haul.CarrierId > 0 && (m.Target < 0 || m.Target == haul.StackId), "processor timber haul");
                 machines.Add(new ForestMachine { Id = m.Id, Kind = m.Kind, TuningSource = this, Haul = m.Haul, Site = m.Site < 0 ? null : sites[m.Site], Path = (int[])m.Path.Clone(),
                     Home = m.Home < 0 ? null : depots[m.Home], HomeRequested = m.HomeRequested, Source = Stack(m.Source), Target = Stack(m.Target),
@@ -229,6 +232,11 @@ namespace ForesTycoon
             Machines.Clear(); Machines.AddRange(machines); nextMachineId = s.NextMachineId;
             Depots.Clear(); Depots.AddRange(depots); Trucks.Clear(); Trucks.AddRange(trucks); nextTruckId = s.NextTruckId;
             Stacks.Clear(); Stacks.AddRange(stacks); nextStackId = nextStack; Income = s.Income; RunningCosts = s.RunningCosts;
+            foreach (int unit in RestoreRailwaysWork(s.Railways)) yield return unit;
+            foreach (var machine in machines)
+                if (machine.Haul is { Carrier: FleetVehicleType.Train } rail)
+                    CheckpointGuard.Require(rail.CarrierId == rail.StackId && Railways.Exists(r =>
+                        StackAt(r.From)?.Id == rail.StackId && r.To == rail.MillTile), "rail haul destination");
             pendingTruckVehicles.Clear(); pendingTruckVehicles.AddRange(pending);
         }
 

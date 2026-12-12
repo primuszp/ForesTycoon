@@ -675,6 +675,7 @@ public sealed class WorldScenario
     public List<SpeciesDefinition> Species { get; set; } = new();
     /// <summary>Roads built with the scene, in order, at no cost: each runs from one tile to another along the game's road path.</summary>
     public List<RoadSegment> Roads { get; set; } = new();
+    public List<RailwayConnection> Railways { get; set; } = new();
     /// <summary>Ordered tile-centre polygons of permanent forest compartments.</summary>
     public List<int[]> Compartments { get; set; } = new();
     // Keyed by the first boundary vertex, also stable for parcels embedded in a captured scene.
@@ -760,14 +761,15 @@ public sealed class WorldScenario
         ElevationZones ??= ElevationZoneDefinition.Defaults();
         GroundMaterials ??= GroundMaterialDefinition.Defaults();
         Biomes ??= BiomeDefinition.Defaults();
-        Roads ??= new(); Sawmills ??= new(); Depots ??= new(); Compartments ??= new(); IndustryKinds ??= new();
+        Roads ??= new(); Railways ??= new(); Sawmills ??= new(); Depots ??= new(); Compartments ??= new(); IndustryKinds ??= new();
         if (SoilTypes == null || SoilTypes.Count is 0 or > MaximumSoilTypes)
             throw new InvalidDataException($"A pályán 1–{MaximumSoilTypes} talajtípus lehet.");
         if (ElevationZones.Count is 0 or > 8) throw new InvalidDataException("A pályán 1–8 magassági öv lehet.");
         if (GroundMaterials.Count is 0 or > MaximumGroundMaterials)
             throw new InvalidDataException($"A pályán 1–{MaximumGroundMaterials} felszínanyag lehet.");
         if (SoilPaint == null || SoilTypes.Contains(null) || ElevationZones.Contains(null) || GroundMaterials.Contains(null)
-            || Biomes.Contains(null) || Species.Contains(null) || Missions.Contains(null) || Roads.Contains(null) || Compartments.Contains(null))
+            || Biomes.Contains(null) || Species.Contains(null) || Missions.Contains(null) || Roads.Contains(null)
+            || Railways.Contains(null) || Compartments.Contains(null))
             throw new InvalidDataException("Hiányos vagy hibás jelenetadatok.");
         foreach (var soil in SoilTypes) {
             soil.Horizons ??= new();
@@ -841,6 +843,9 @@ public sealed class WorldScenario
             throw new InvalidDataException("Érvénytelen részlet vagy kivételi erély a kezelési tervben.");
         if (IndustryKinds.Any(entry => !Sawmills.Contains(entry.Key) || !Enum.IsDefined(entry.Value)))
             throw new InvalidDataException("Ismeretlen üzem vagy érvénytelen üzemtípus a pályán.");
+        if (Railways.Count > 32 || Railways.Any(r => r == null || r.From == r.To ||
+            (uint)r.From >= Size * Size || (uint)r.To >= Size * Size) || Railways.Select(r => r.From).Distinct().Count() != Railways.Count)
+            throw new InvalidDataException("Érvénytelen kisvasúti kapcsolat vagy ismételt rakodó. Legfeljebb 32 vonal építhető.");
         if (Roads.Count > 512 || Sawmills.Count > 32 || Depots.Count > 32) throw new InvalidDataException("Túl sok út, malom vagy telephely a pályán.");
         foreach (var r in Roads)
             if (r == null || r.From < 0 || r.To < 0 || r.From >= Size * Size || r.To >= Size * Size || Array.IndexOf(RoadSegment.Surfaces, r.Surface) < 0)
@@ -897,6 +902,13 @@ public sealed class MissionGoal
         if (Array.IndexOf(Comparisons, Comparison) < 0 || !double.IsFinite(Target) || !(DeadlineYear is >= 0 and <= 1000))
             throw new InvalidDataException($"{Title}: érvénytelen feltétel, cél vagy határidő (0–1000 év).");
     }
+}
+
+/// <summary>Source landing and destination mill. The engine routes the track when building the scene.</summary>
+public sealed class RailwayConnection
+{
+    public int From { get; set; }
+    public int To { get; set; }
 }
 
 /// <summary>A road of the scene: the game's road path from one tile to another, with its surface.</summary>

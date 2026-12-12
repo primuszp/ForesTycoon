@@ -5,11 +5,11 @@ using ForesTycoon.Map;
 namespace ForesTycoon;
 
 /// <summary>One command or survey. Road damage can change even when no new road has been built.</summary>
-internal sealed class ForestAccess(SimulationWorld world)
+internal sealed class ForestAccess(TerrainMap map, ForestryLogistics logistics)
 {
-    private readonly TerrainMap map = world.Map;
-    private readonly double reach = world.Tuning[Tune.ForestWorkReach];
-    private readonly double minimum = world.Tuning[Tune.MinimumServiceCondition];
+    internal ForestAccess(SimulationWorld world) : this(world.Map, world.Logistics) { }
+    private readonly double reach = logistics.Tuning[Tune.ForestWorkReach];
+    private readonly double minimum = logistics.Tuning[Tune.MinimumServiceCondition];
     private readonly HashSet<int> connected = new();
 
     internal static double Condition(TerrainMap map, int tile) =>
@@ -17,12 +17,13 @@ internal sealed class ForestAccess(SimulationWorld world)
 
     internal IEnumerable<int> SurveyWork()
     {
+        if (reach <= 0) yield break;
         var queue = new Queue<int>();
         void Visit(int tile)
         {
             if (Condition(map, tile) >= minimum && connected.Add(tile)) queue.Enqueue(tile);
         }
-        var depots = world.Logistics.Depots;
+        var depots = logistics.Depots;
         for (int i = 0; i < depots.Count; i++) {
             var depot = depots[i];
             foreach (int dock in map.FindNetworkDocks(depot.Footprint)) Visit(dock);

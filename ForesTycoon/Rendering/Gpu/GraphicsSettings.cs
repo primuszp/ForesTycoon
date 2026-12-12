@@ -35,6 +35,7 @@ namespace ForesTycoon
         /// <summary>Boulders, bank stones and wildflower patches on the terrain.</summary>
         internal bool GroundDecor = true;
         [System.NonSerialized] internal bool InspectGrid;
+        [System.NonSerialized] internal bool WorkGrid;
         internal bool Weather = true;
         internal bool AutomaticWeather;
         internal bool Clouds = true;

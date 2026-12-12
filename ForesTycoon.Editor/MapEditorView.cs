@@ -32,6 +32,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
     private ref bool strokeCancelled => ref context.Ui.Map.StrokeCancelled;
     // ── Map ──────────────────────────────────────────────────────────────
     private static readonly (MapLayer Layer, string Name, string Help)[] Layers = {
+        (MapLayer.Tracks, "Utak és kisvasút", "Építs utat, kisvasutat, ipari üzemet vagy gépudvart. A rakodó és az üzem közé a játék tervezi meg a síneket."),
         (MapLayer.Soil, "Talaj", "Talajtípus csempénként. Festhető."),
         (MapLayer.Elevation, "Domborzat", "Magasság. Festhető: emelés, süllyesztés, simítás."),
         (MapLayer.Zones, "Magassági övek", "Tengerpart, síkság, dombvidék, hegyvidék a terep szintje szerint; a meredek csempe sötétebb. Az övek határa itt állítható."),
@@ -40,7 +41,6 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         (MapLayer.Water, "Víz", "Tavak és folyók. Festhető: a vízszint alá süllyesztett terep megtelik."),
         (MapLayer.GroundWater, "Talajvíz", "Gyökérzóna telítettsége."),
         (MapLayer.Forest, "Erdő", "Fafaj és fatérfogat. Festhető: kezdő erdő fajjal, vagy irtás."),
-        (MapLayer.Tracks, "Utak és épületek", "Kezdő utak, fűrészmalmok és telephely. Szerkeszthető: út két kattintással, épület egy kattintással."),
         (MapLayer.Trafficability, "Járhatóság", "A járhatósági szabály eredménye most, burkolatlan csempéken.") };
 
     private static readonly int[] MapSizes = { WorldScenario.MinimumSize, 32, 48, 64, 96, WorldScenario.MaximumSize };
@@ -55,10 +55,12 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         foreach (var (layer, layerName, help) in Layers)
         {
             if (ImGui.Selectable(layerName, mapLayer == layer) && mapLayer != layer) {
-                CancelStroke(); roadStart = -1; mapLayer = layer;
+                CancelMapGesture(); mapLayer = layer;
             }
             if (ImGui.IsItemHovered()) ImGui.SetTooltip(help);
         }
+        if (mapLayer is MapLayer.Tracks or MapLayer.Forest && context.WorldCurrent() && !world.GenerationPending)
+            EstatePanel(world);
         EditorStyle.Section("Generálás");
         bool captured = scene.World.InitialState != null;
         ImGui.TextWrapped(captured ? "Rögzített jelenet: a talaj és a festés szerkeszthető; az eredeti terep és az érintetlen fák megmaradnak. A seed és a méret rögzített."
@@ -131,7 +133,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         EditorStyle.BeginPanel("map-canvas", new Vec2(-right - 8, 0), ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
         bool current = context.WorldCurrent() && !world.GenerationPending;
         int hovered = DrawTiles(world, "pálya", TileColour(world), painting: current && (mapLayer is MapLayer.Soil or MapLayer.Elevation or MapLayer.Water || mapLayer == MapLayer.Forest && !inspectParcels && !context.Ui.Map.ThinningTrial && !inspectTrees));
-        if (mapLayer == MapLayer.Tracks && current) StructureCanvas(world, hovered);
+        if (mapLayer == MapLayer.Tracks && current && mapGeometry.Rows > 0) StructureCanvas(world, hovered);
         MapLegend(world);
         ImGui.EndChild(); ImGui.SameLine();
 
@@ -200,7 +202,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
                 }
             }
         }
-        else if (mapLayer == MapLayer.Tracks) StructurePanel(world);
+        else if (mapLayer == MapLayer.Tracks) StructurePanel(world, current);
         int shown = hovered >= 0 ? hovered : selectedTile;
         if (shown >= 0 && shown < world.Map.Tiles.Count) TileSection(world, shown, hovered >= 0 ? "A kurzor alatt" : "Kijelölt csempe");
         else { EditorStyle.Section("Csempe"); ImGui.TextWrapped("Mutass vagy kattints egy csempére: itt látod a rétegeit."); }
@@ -238,7 +240,10 @@ internal sealed partial class MapEditorView(EditorPageContext context)
     internal int DrawTiles(GameWorld world, string id, Func<int, Vec4> colour, bool painting, Vec2? fixedSize = null)
     {
         var (columns, rows) = world.TileGrid;
-        Vec2 origin = ImGui.GetCursorScreenPos(), available = fixedSize ?? ImGui.GetContentRegionAvail() - new Vec2(0, 44);
+        Vec2 room = ImGui.GetContentRegionAvail();
+        float legendHeight = mapLayer == MapLayer.Tracks ? (room.X < 420 ? 100 : 76) : 44;
+        Vec2 origin = ImGui.GetCursorScreenPos(), available = fixedSize ?? room - new Vec2(0, legendHeight);
+        if (id == "pálya") mapGeometry = default;
         if (columns == 0 || rows == 0 || available.X < 20 || available.Y < 20) { ImGui.TextUnformatted("Nincs térkép."); return -1; }
         float fit = Math.Min(available.X / columns, available.Y / rows);
         float cell = fit >= 1 ? MathF.Floor(fit) : fit;
@@ -327,7 +332,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
     /// <summary>A finished brush stroke becomes map paint, and the test world is rebuilt from the map.</summary>
     internal void CancelStroke() { stroke.Clear(); strokeCancelled = true; context.Ui.Map.LastBrushTile = -1; }
 
-    internal void CancelMapGesture() { CancelStroke(); roadStart = -1; }
+    internal void CancelMapGesture() { CancelStroke(); roadStart = -1; CancelRailway(); }
 
     internal void ResetMapSelection()
     {
@@ -407,13 +412,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         MapLayer.Forest => tile => world.TileSpecies(tile) is var s && s != ForesTycoon.Ecology.ForestSpecies.None
             ? Mix(new(0.17f, 0.19f, 0.14f, 1), SpeciesColour(s.ToString()), 0.45f + 0.55f * (float)Math.Clamp(world.TileForest(tile) / 30, 0, 1))
             : world.IsWaterTile(tile) ? new(0.20f, 0.32f, 0.50f, 1) : new(0.17f, 0.19f, 0.14f, 1),
-        MapLayer.Tracks => tile => world.Map.IsRoadTile(tile) ? world.Map.GetRoadPaving(tile) switch
-        {
-            RoadPaving.Asphalt => new(0.45f, 0.46f, 0.47f, 1),
-            RoadPaving.Macadam => new(0.85f, 0.82f, 0.75f, 1),
-            _ => new(0.62f, 0.43f, 0.26f, 1)
-        } : world.Map.IsBuildingTile(tile) ? new(0.62f, 0.40f, 0.26f, 1) : world.Map.IsSkidTrail(tile) ? new(0.85f, 0.55f, 0.28f, 1)
-            : EditorStyle.Dim(SoilColour(world, tile), .45f),
+        MapLayer.Tracks => tile => StructureColour(world, tile),
         MapLayer.Trafficability => tile => world.IsUnpaved(tile) ? TrafficColour(world.Trafficability(tile)) : new(0.45f, 0.45f, 0.45f, 1),
         _ => tile => SoilColour(world, tile)
     };
@@ -490,12 +489,17 @@ internal sealed partial class MapEditorView(EditorPageContext context)
             if (counts.Length == 0) EditorStyle.Text(HudTheme.Muted, "Nincs erdő a pályán.");
             return;
         }
-        if (mapLayer is MapLayer.Soil or MapLayer.Tracks)
+        if (mapLayer == MapLayer.Tracks)
+        {
+            Legend(new[] { (Macadam, "Makadám"), (Asphalt, "Aszfalt"), (Dirt, "Földút"), (Trail, "Közelítőnyom") });
+            Legend(new[] { (RailColour, "Kisvasút"), (HudTheme.Good, "Rakodó"), (HudTheme.AmberAccent, "Üzem"), (HudTheme.Info, "Gépudvar") });
+            return;
+        }
+        if (mapLayer == MapLayer.Soil)
         {
             var counts = new int[scene.World.SoilTypes.Count];
             for (int t = 0; t < tiles; t++) { int s = world.SoilIndex(t); if (s < counts.Length) counts[s]++; }
             Legend(scene.World.SoilTypes.Select((type, i) => (Colour(type.Color), $"{type.Name} · {Share(counts[i])}")));
-            if (mapLayer == MapLayer.Tracks) { EditorStyle.Text(HudTheme.Muted, "szürke: aszfalt · világos: makadám · barna: földút/épület · narancs: közelítőnyom"); }
             return;
         }
         if (mapLayer == MapLayer.Ground)

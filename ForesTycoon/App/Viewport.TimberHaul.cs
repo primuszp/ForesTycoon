@@ -70,7 +70,9 @@ sealed partial class Viewport
             if (target.Step == haulDraft.Next && target.Bounds.Contains(x,y)) { hoveredHaulLabel = target.Tile; break; }
     }
 
-    private static string HaulCarrierName(FleetVehicleType kind) => kind == FleetVehicleType.Truck ? "Rönkszállító" : "Kihordó";
+    private static string HaulCarrierName(FleetVehicleType kind) => kind switch {
+        FleetVehicleType.Truck => "Rönkszállító", FleetVehicleType.Train => "Kisvasút", _ => "Kihordó"
+    };
 
     private void DrawTimberHaulTools()
     {
@@ -142,7 +144,11 @@ sealed partial class Viewport
             }
         }
         ImGui.SeparatorText("Sarangtól az üzemig");
-        if (haulOwner.Trucks.Count == 0 && !haulOwner.Machines.Exists(m => m.Kind == ForestMachineKind.Forwarder))
+        foreach (var line in haulOwner.Railways)
+            if (haulOwner.StackAt(line.From) is { } stop && (order.StackId <= 0 || order.StackId == stop.Id) &&
+                (order.MillTile < 0 || order.MillTile == line.To))
+                Carrier(FleetVehicleType.Train, stop.Id, $"→ #{line.To} · {RailLine.Capacity:0} m³");
+        if (haulOwner.Trucks.Count == 0 && haulOwner.Railways.Count == 0 && !haulOwner.Machines.Exists(m => m.Kind == ForestMachineKind.Forwarder))
             ImGui.TextDisabled("A telephelyen vásárolhatsz szállítójárművet.");
         foreach (var t in haulOwner.Trucks)
             Carrier(FleetVehicleType.Truck,t.Id,t.Phase == TruckPhase.Parked ? "szabad" : "fuvarban");
@@ -225,7 +231,7 @@ sealed partial class Viewport
                     var t = haulOwner.Trucks.Find(t => t.Id == order.CarrierId);
                     if (t?.Source?.Id == order.StackId && t.Destination == order.MillTile && t.Phase == TruckPhase.Working &&
                         delivery != null && t.Vehicle is { RouteBlocked:false } vehicle) delivery = vehicle.Route;
-                } else {
+                } else if (order.Carrier == FleetVehicleType.Forwarder) {
                     var m = haulOwner.Machines.Find(m => m.Id == order.CarrierId);
                     if (m?.Source?.Id == order.StackId && m.Destination == order.MillTile &&
                         delivery != null && m.State == ForestMachineState.Driving && m.Goal == ForestMachineState.Unloading) delivery = m.Path;

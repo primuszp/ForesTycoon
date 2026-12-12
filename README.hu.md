@@ -54,11 +54,11 @@ A solution Visual Studióban is megnyitható. A zöld indítógomb **ForesTycoon
 
 A játék főmenüjében válaszd az **Új térkép → Erdőév – a hegyaljai birtok** pályát. Az editorban a **Jelenet… → Erdőév · hegyaljai birtok** gomb nyitja meg ugyanazt a projektet. Saját változathoz használd a **Mentés másként** gombot.
 
-Az **Erdőnapló** színes sávján márciustól februárig követheted az évet. Az idények alatt a nyitott munkák vagy a következő kezdőnapok látszanak. A napló a munkaterülethez visz, a beavatkozást a részletnél te adod ki. A riasztás gomb közvetlenül elindítja a tűzoltót.
+Az **Erdőnapló** márciustól februárig mutatja az erdőévet. A négy munkatípusnál látszik, melyik idény van nyitva és mikor kezdődik a következő. A feladatkártya a helyszínre visz. A munkát te hagyod jóvá. A felső sávban a **Bevétel / Kiadás** gombbal nyithatod meg a birtok pénzügyeit, a készleteket és az útfenntartást.
 
-1. **Hegyalji tölgyes** · Decembertől márciusig jelölj ki gyérítést vagy véghasználatot. A **Fuvarterv** megnyitja a faanyagfuvar eszközt a kijelölt részlettel. Válaszd az út menti rakodót, a fűrésztelepet és a szállítót, majd hagyd jóvá a megbízást. A processzor a sarangra hord, a szállító elviszi a fát. A döntés szünetében a már ledöntött fa tovább mozgatható.
-2. **Malomréti tisztás** · Márciustól májusig és szeptembertől novemberig telepíthetsz. A részlet ültetés ikonján jobb gombbal választhatsz fafajt. Az öt évnél fiatalabb telepítést május és augusztus között évente egyszer ápolhatod. A letermelt területet a faanyag elszállítása után ismét telepítsd be.
-3. **Felső-rét** · Az elzárt részlethez húzz közelítőnyomot a gépudvarral összefüggő útról. Ezen a birtokon a járható hálózat három csempés körzetében lehet telepíteni és ápolni. A természetes növekedés folytatódik az elzárt területen is. A kézi munka díja a kezelt területhez igazodik. Az ütemezett lépéshez az egész részletet el kell érni.
+1. **Feltárás** · Kattints az elzárt részletek számára. A Felső-réthez húzz közelítőnyomot a gépudvarhoz kapcsolódó útról. Ezen a birtokon a telepítéshez, az ápoláshoz, a gyérítéshez és a véghasználathoz is három csempén belül kell lennie járható útnak vagy nyomnak. A természetes növekedés az elzárt területen is folytatódik. Kézi munkánál a kezelt terület után fizetsz. Az ütemezett lépéshez az egész részletet el kell érni.
+2. **Március–augusztus** · A Malomréti tisztáson az ültetés ikonjára jobb gombbal kattintva válassz fafajt, majd telepíts. Az öt évnél fiatalabb telepítést évente egyszer ápolhatod. A Hegyalji tölgyesben nyisd meg a gyérítés előnézetét, nézd át a jelölt fákat, majd hagyd jóvá a munkát. Készítsd elő a rakodót és az utakat az őszi kitermelésre.
+3. **Szeptember–február** · Az arra alkalmas részleten erősítsd meg a véghasználatot, majd adj ki fuvart. Az idény végén a döntés szünetel. A már kivágott fát egész évben el lehet szállítani. Az üres területet a következő vegetációs időszakban ültesd be újra.
 4. **Fenntartás és oltás** · Az **Épít** menüben jelöld ki a fenntartandó út két végpontját. A 30% alá romlott út javítást igényel, a mélyen kijárt nyomot hagyd regenerálódni vagy építs kerülőt. Tűznél riaszd a gépudvar autóját. A kocsi járható útvonalat keres, vízzel olt és visszatér feltölteni. A megszakadt kapcsolatot helyre kell állítani.
 
 A szabályprojektben a **Telepítés és ültetvény-nyilvántartás** paraméterei között állítható a hatótávolság és a minimális útállapot. A nulla hatótávolság megtartja a korábbi szabad játékot. A hónapokat a telepítés, az ápolás és a döntés szabálygráfjai adják. A tűzoltó vízkészlete és hatótávja a jármű szabályainál állítható. A **Fejlesztői eszközök → Zavarás tesztablaka** alatt próbatüzet is indíthatsz.
@@ -66,6 +66,26 @@ A szabályprojektben a **Telepítés és ültetvény-nyilvántartás** paraméte
 ```sh
 dotnet run --project ForesTycoon -c Release -- --scene-project ForesTycoon/Content/Scenes/erdoev.project.json
 ```
+
+### Az első kisvasúti fuvar
+
+A hegyaljai birtokon a rakodó és a fűrésztelep között már áll egy szerelvény. A gyérítés jóváhagyása után válaszd a **Fuvarterv** gombot, kattints a rakodóra, majd a fűrésztelepre. A **Gépek kiválasztása** alatt válaszd a processzort és a **Kisvasút** járatot. A **Fuvar indítása** után a processzor a rakodóra hordja a fát, a szerelvény pedig az üzembe viszi.
+
+Az **Erdőnapló → Erdei kisvasút → Járatok** ablakban követheted a szerelvényt, a vagon töltését, a rakodó készletét és az üzemnek már átadott mennyiséget. A **Mutasd** gomb a vonathoz visz. A **Járat indítása** önmagában is elég a rakodón lévő fa elszállításához. Az üres szerelvény vár a következő rakományra. A 12 m³-es vagon és a teherautók ugyanabból a készletből vesznek át fát. A vonat mozgása üzemanyagköltséggel jár.
+
+**Új vonal** alatt válassz szabad rakodót és faanyagot fogadó üzemet. A térképen ellenőrizd a nyomvonalat, majd az árat a szerelvénnyel együtt. A **Vonal megépítése** után külön indíthatod a járatot. Egy rakodóhoz egy önálló szerelvény tartozik, a birtokon legfeljebb 32 vonal üzemelhet. Nincsenek váltók és szintbeli keresztezések. Hagyj szabad, száraz, enyhe lejtésű sávot a pályának az erdőrészleteken és az úthálózaton kívül. Az erdőműveléshez a vasút mellett is szükség van a gépudvari útkapcsolatra.
+
+Az editor **Térkép → Utak és kisvasút → Erdei kisvasút** eszközével kattints a rakodóra vagy egy út melletti üres csempére, majd a fogadóüzemre. A kezdőpályán a vonal ingyenes. A listában áthelyezheted, törölheted és kipróbálhatod a jelenethez adott vonalakat. A **Ctrl+Z** visszavonja a módosítást. A rögzített világba már beágyazott vonalak megmaradnak.
+
+### Opcionális helyi modellek és erdei hangok
+
+A saját csomagodból a következő paranccsal telepítheted a modelleket és a hangokat. A csomag gyökerében legyen a `models/glb/Separate_assets_glb` mappa és a hangokhoz a `sound_fx` mappa. Telepítés után fordítsd újra a játékot.
+
+```sh
+python tools/install-forest-pack.py "<helyi csomag mappája>"
+```
+
+A telepítő a Git által figyelmen kívül hagyott `ForesTycoon/Assets/Licensed` mappába másol. A projektfájlhoz nem kell mellékelni a csomagot. Nélküle is látszik a sín, a mozdony, a vagon és a rakomány.
 
 ### Úthálózat tervezése és háromkamionos próba
 
