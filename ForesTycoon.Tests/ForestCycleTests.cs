@@ -22,6 +22,23 @@ public class ForestCycleTests
     }
 
     [Fact]
+    public void StrictServiceRoadCanBeRepairedEvenWithLightWear()
+    {
+        using var world = Estate();
+        var project = world.RuleProjectDocument;
+        project.Tuning["MinimumServiceCondition"] = 1;
+        world.QueueRuleProject(project);
+        world.ExecutePendingCommands();
+        world.Map.SetRoadCondition(130, .999f);
+        Assert.True(world.RoadRepairCost(114, 146) > 0);
+        world.QueueRoadRepair(114, 146);
+        world.QueuePlantForest(164, ForestSpecies.Oak);
+        world.ExecutePendingCommands();
+        Assert.Equal(1, world.Map.GetRoadCondition(130));
+        Assert.Equal(ForestryActionResult.Planted, world.LastForestryAction);
+    }
+
+    [Fact]
     public void IsolatedRoadDoesNotUnlockWorkAndMixedAreaChargesOnlyServedTiles()
     {
         using var world = Estate(false);

@@ -311,7 +311,8 @@ namespace ForesTycoon
 
         // Search the road network once, stopping at the first usable hose position.
         // A fire closer in a straight line may have no route from this depot.
-        internal IEnumerable<int> FirePathWork(int from, int target, WorkResult<(int Target, int[] Path)> result)
+        internal IEnumerable<int> FirePathWork(int from, int target, WorkResult<(int Target, int[] Path)> result,
+            IReadOnlySet<int> covered = null)
         {
             double reach = Tuning[Tune.FireTruckReach] + .5;
             int chosen = -1;
@@ -319,7 +320,7 @@ namespace ForesTycoon
             {
                 if (!world.Map.IsNetworkTile(tile) ||
                     ForestAccess.Condition(world.Map, tile) < Tuning[Tune.MinimumServiceCondition]) return false;
-                chosen = target >= 0 ? target : fires.Keys.FirstOrDefault(t => TileDistance(tile, t) <= reach, -1);
+                chosen = target >= 0 ? target : fires.Keys.FirstOrDefault(t => covered?.Contains(t) != true && TileDistance(tile, t) <= reach, -1);
                 return chosen >= 0 && TileDistance(tile, chosen) <= reach;
             }
             var route = new WorkResult<int[]>();

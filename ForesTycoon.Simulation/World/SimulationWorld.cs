@@ -202,7 +202,7 @@ namespace ForesTycoon
         internal double RoadRepairCost(int startTileId, int endTileId)
         {
             double cost = 0;
-            foreach (var (tile, damage) in map.PlanRoadRepair(startTileId, endTileId))
+            foreach (var (tile, damage) in map.PlanRoadRepair(startTileId, endTileId, Tuning[Tune.MinimumServiceCondition]))
                 cost += RoadTileRepairCost(tile, damage);
             return cost;
         }

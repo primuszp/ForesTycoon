@@ -78,7 +78,7 @@ namespace ForesTycoon
         {
             var result = new WorkResult<int>(); SimulationWork.Complete(DesignateWork(ids.ToArray(), result)); return result.Value;
         }
-        private IEnumerable<int> CollectOccupiedWork(HashSet<int> occupied, List<HarvestSite> finished)
+        internal IEnumerable<int> CollectOccupiedWork(HashSet<int> occupied, List<HarvestSite> finished)
         {
             // A completed thinning can be prescribed again. Keep worksite access until the fleet has left.
             for (int i = Sites.Count - 1; i >= 0; i--) {

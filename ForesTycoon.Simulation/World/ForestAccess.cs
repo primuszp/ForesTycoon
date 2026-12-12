@@ -22,7 +22,9 @@ internal sealed class ForestAccess(SimulationWorld world)
         {
             if (Condition(map, tile) >= minimum && connected.Add(tile)) queue.Enqueue(tile);
         }
-        foreach (var depot in world.Logistics.Depots) {
+        var depots = world.Logistics.Depots;
+        for (int i = 0; i < depots.Count; i++) {
+            var depot = depots[i];
             foreach (int dock in map.FindNetworkDocks(depot.Footprint)) Visit(dock);
             yield return 1;
         }

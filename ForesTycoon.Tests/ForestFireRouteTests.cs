@@ -33,6 +33,56 @@ public class ForestFireRouteTests
     }
 
     [Fact]
+    public void BuyingAnotherEngineWhileSurveyingAnUnreachableFireIsSafe()
+    {
+        using var world = FireEstate(71);
+        var view = new WorkResult<ForestYearSurvey>();
+        int i = 0;
+        foreach (int unit in ForestYearSurvey.ReadWork(world, view)) {
+            if (++i % 5 == 0 && i < 50) world.Disasters.AddTruck(world.Logistics.Depots[0]);
+        }
+        Assert.Equal(ForestJob.Connect, view.Value.Next.Job);
+    }
+
+    [Fact]
+    public void ABlockedTruckDoesNotHideASecondDispatch()
+    {
+        using var world = FireEstate(195, 99);
+        var first = Assert.Single(world.Disasters.Trucks);
+        var spare = world.Disasters.AddTruck(world.Logistics.Depots[0]);
+        world.QueueDispatchFireTruck(first.Id, 195);
+        world.ExecutePendingCommands();
+        world.Map.SetRoadCondition(130, .01f);
+        NaturalDisasterTests.Run(world, 5);
+        Assert.Empty(first.Path);
+        Assert.Equal(new ForestTask(ForestJob.Dispatch, 99, spare.Id), ForestYearTests.Read(world).Next);
+        world.QueueDispatchFireTruck(spare.Id, 99);
+        world.ExecutePendingCommands();
+        world.Disasters.AddTruck(world.Logistics.Depots[0]);
+        Assert.NotEqual(ForestJob.Dispatch, ForestYearTests.Read(world).Next.Job);
+    }
+
+    [Fact]
+    public void LegacyReturnShortcutCannotJumpAcrossAMissingLink()
+    {
+        using var world = FireEstate();
+        var truck = Assert.Single(world.Disasters.Trucks);
+        truck.Tile = 194;
+        truck.Phase = FireTruckPhase.Returning;
+        truck.Path = [truck.Tile, truck.Home];
+        world.Map.RemoveRoadTilePath(114, 146);
+        using var data = new MemoryStream();
+        world.Save(data);
+        data.Position = 0;
+        world.Load(data);
+        NaturalDisasterTests.Run(world, 3);
+        truck = Assert.Single(world.Disasters.Trucks);
+        Assert.Equal(FireTruckPhase.Returning, truck.Phase);
+        Assert.Equal(194, truck.Tile);
+        Assert.Equal(ForestJob.Connect, ForestYearTests.Read(world).Next.Job);
+    }
+
+    [Fact]
     public void BreakInTheRoadStopsBothLegsAndRepairResumesAfterReload()
     {
         using var world = FireEstate(195);

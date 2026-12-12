@@ -128,6 +128,20 @@ namespace ForesTycoon.Ecology
             return ForestryActionResult.None;
         }
 
+        private bool AllowsPlanting(int tileId, ForestSpecies species, out float suitability)
+        {
+            suitability = Suitability(species, tileId);
+            return Gameplay.Evaluate("forest.plantAllow", suitability, (int)species) >= .5;
+        }
+
+        internal bool CanPlantAnySpecies(int tileId)
+        {
+            if (PlantingObstacle(tileId) != ForestryActionResult.None) return false;
+            foreach (var species in ForestSpeciesTraits.Playable)
+                if (AllowsPlanting(tileId, species, out _)) return true;
+            return false;
+        }
+
         private IEnumerable<int> PlantCoreWork(int tileId, ForestSpecies species, int areaId, bool deferStatistics,
             WorkResult<ForestryActionResult> result, bool deferRevision = false)
         {
@@ -137,8 +151,7 @@ namespace ForesTycoon.Ecology
             if (result.Value != ForestryActionResult.None) yield break;
 
             ForestSpeciesProfile profile = ForestSpeciesProfile.For(species);
-            float suitability = Suitability(species, tileId);
-            if (Gameplay.Evaluate("forest.plantAllow", suitability, (int)species) < .5) { result.Value = ForestryActionResult.UnsuitableTerrain; yield break; }
+            if (!AllowsPlanting(tileId, species, out float suitability)) { result.Value = ForestryActionResult.UnsuitableTerrain; yield break; }
             ForestStand planted = new ForestStand(
                 species,
                 YearsPerStep,

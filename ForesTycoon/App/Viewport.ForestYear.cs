@@ -18,7 +18,7 @@ sealed partial class Viewport
         if (yearOwner != l) { yearView = null; yearOwner = l; }
         var calendar = new ForestWorkCalendar(world.Forest.ForestYear);
         yearSurveys.BeginFrame((l, world.Map.NavigationVersion, world.Tuning, calendar.Month, world.Forest.PlantationRevision,
-            l.Sites.Count, world.Disasters.Fires.Count, world.MaintainedRoadCount));
+            l.Sites.Count, world.Disasters.Fires.Count, world.Disasters.Trucks.Count, world.MaintainedRoadCount));
         bool Request(out ForestYearSurvey snapshot) => yearSurveys.Request(0, r => ForestYearSurvey.ReadWork(world, r), out snapshot);
         if (!Request(out var current)) {
             yearSurveys.Advance(512);
@@ -56,7 +56,7 @@ sealed partial class Viewport
         if (yearView.Other is { } more && Height >= 660) DrawForestTask(more, false);
 
         bool repair = yearView.Condition < world.Tuning[Tune.MinimumServiceCondition];
-        string state = yearView.Roads == 0 ? "Nincs út" : $"Útállapot  {yearView.Condition:P0}";
+        string state = yearView.Roads == 0 ? "Nincs út" : $"Útállapot  {Math.Floor(yearView.Condition * 100)}%";
         ImGui.PushStyleColor(ImGuiCol.Text, repair ? HudTheme.Bad : HudTheme.Info);
         if (ImGui.SmallButton(state + "##road-health"))
             OpenForestTask(new(repair ? ForestJob.Repair : yearView.Roads == 0 ? ForestJob.Connect : ForestJob.Maintain, yearView.WorstRoad));
@@ -78,6 +78,7 @@ sealed partial class Viewport
         var (icon, label, action) = task.Job switch {
             ForestJob.Dispatch => (GameIcon.Lightning, "Erdőtűz", "Tűzoltó riasztása"),
             ForestJob.Fighting => (GameIcon.Truck, "Tűzoltó szolgálatban", "Helyszín"),
+            ForestJob.Returning => (GameIcon.Truck, "Vissza vízért", "Helyszín"),
             ForestJob.BuyEngine => (GameIcon.Depot, "Tűzoltó szükséges", "Gépudvar"),
             ForestJob.Depot => (GameIcon.Depot, "Gépudvar szükséges", "Elhelyezés"),
             ForestJob.Repair => (GameIcon.RoadRepair, "Járhatatlan útszakasz", "Javítás"),
@@ -96,6 +97,7 @@ sealed partial class Viewport
         var accent = alarm ? HudTheme.Bad : primary ? HudTheme.AmberAccent : HudTheme.Good;
         var parcel = world.Logistics.CompartmentAt(task.Tile);
         var place = alarm ? $"Tűz · {world.Disasters.Fires.Count} égő csempe" :
+            task.Truck >= 0 ? $"Tűzoltó #{task.Truck} · elakadt hazafelé" :
             parcel != null ? world.Logistics.CompartmentName(parcel.Number) :
             task.Tile >= 0 ? $"#{task.Tile} csempe" : "Birtok";
         if (task.Job == ForestJob.Fighting && world.Disasters.Trucks.FirstOrDefault(t => t.Id == task.Truck) is { } truck)
@@ -131,7 +133,8 @@ sealed partial class Viewport
         if (task.Tile >= 0 && world.TryGetTileCenter(task.Tile, out var centre)) FocusOn(centre, Math.Max(zoom, 30));
         switch (task.Job) {
             case ForestJob.Dispatch: world.QueueDispatchFireTruck(task.Truck, task.Tile); break;
-            case ForestJob.Fighting: break;
+            case ForestJob.Fighting:
+            case ForestJob.Returning: break;
             case ForestJob.Depot: SelectTool(TerrainEditTool.PlaceDepot); break;
             case ForestJob.BuyEngine:
             case ForestJob.Transport: showVehicles = true; break;

@@ -197,6 +197,8 @@ namespace ForesTycoon.Map
         }
 
         internal const float MinimumRepairDamage = .005f;
+        internal static bool NeedsRepair(float condition, double minimumService) =>
+            1 - condition >= MinimumRepairDamage || condition < minimumService;
 
         public RoadPaving GetRoadPaving(int tileId) => roads.GetPaving(tileId);
         /// <summary>Surface condition of a road tile: 1 = new, 0 = ruined.</summary>
@@ -212,27 +214,28 @@ namespace ForesTycoon.Map
         }
 
         /// <summary>Restores the worn road tiles along the a → b path; returns each repaired tile and the condition it lacked.</summary>
-        public (int Tile, float Damage)[] RepairRoadTilePath(int startTileId, int endTileId)
+        public (int Tile, float Damage)[] RepairRoadTilePath(int startTileId, int endTileId, double minimumService = 0)
         {
             if (!IsValidTileId(startTileId) || !IsValidTileId(endTileId)) return Array.Empty<(int, float)>();
             var repaired = new List<(int, float)>();
             foreach (RoadPlanStep step in BuildRoadPlan(tiles[startTileId], tiles[endTileId]))
             {
                 if (!roads.Has(step.TileId)) continue;
-                float damage = 1 - roads.GetCondition(step.TileId);
-                if (damage < MinimumRepairDamage) continue;
+                float condition = roads.GetCondition(step.TileId);
+                if (!NeedsRepair(condition, minimumService)) continue;
+                float damage = 1 - condition;
                 roads.SetCondition(step.TileId, 1); repaired.Add((step.TileId, damage));
             }
             return repaired.ToArray();
         }
 
         /// <summary>The a → b path's tiles that a repair would restore, with the condition they lack (preview and cost).</summary>
-        public (int Tile, float Damage)[] PlanRoadRepair(int startTileId, int endTileId)
+        public (int Tile, float Damage)[] PlanRoadRepair(int startTileId, int endTileId, double minimumService = 0)
         {
             if (!IsValidTileId(startTileId) || !IsValidTileId(endTileId)) return Array.Empty<(int, float)>();
             var worn = new List<(int, float)>();
             foreach (RoadPlanStep step in BuildRoadPlan(tiles[startTileId], tiles[endTileId]))
-                if (roads.Has(step.TileId) && 1 - roads.GetCondition(step.TileId) >= MinimumRepairDamage)
+                if (roads.Has(step.TileId) && NeedsRepair(roads.GetCondition(step.TileId), minimumService))
                     worn.Add((step.TileId, 1 - roads.GetCondition(step.TileId)));
             return worn.ToArray();
         }
@@ -345,7 +348,7 @@ namespace ForesTycoon.Map
             result.Value = ids.ToArray();
         }
 
-        internal IEnumerable<int> RepairRoadPathWork(int start, int end, WorkResult<(int Tile, float Damage)[]> result)
+        internal IEnumerable<int> RepairRoadPathWork(int start, int end, WorkResult<(int Tile, float Damage)[]> result, double minimumService)
         {
             result.Value = Array.Empty<(int, float)>();
             if (!IsValidTileId(start) || !IsValidTileId(end)) yield break;
@@ -354,8 +357,9 @@ namespace ForesTycoon.Map
             {
                 yield return 1;
                 if (!roads.Has(step.TileId)) continue;
-                float damage = 1 - roads.GetCondition(step.TileId);
-                if (damage < MinimumRepairDamage) continue;
+                float condition = roads.GetCondition(step.TileId);
+                if (!NeedsRepair(condition, minimumService)) continue;
+                float damage = 1 - condition;
                 roads.SetCondition(step.TileId, 1); repaired.Add((step.TileId, damage));
             }
             result.Value = repaired.ToArray();

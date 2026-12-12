@@ -278,7 +278,7 @@ partial class SimulationWorld
                 {
                     if (!Fundable()) break;
                     var repaired = new WorkResult<(int Tile, float Damage)[]>();
-                    foreach (int unit in map.RepairRoadPathWork(record.A, record.B, repaired)) yield return unit;
+                    foreach (int unit in map.RepairRoadPathWork(record.A, record.B, repaired, Tuning[Tune.MinimumServiceCondition])) yield return unit;
                     foreach (var (tile, damage) in repaired.Value) { Expenses += RoadTileRepairCost(tile, damage); yield return 1; }
                     if (map.TryGetRoadTileCenter(record.B, out var position)) effects.Spawn(WorldEffectKind.RoadChanged, position);
                     break;

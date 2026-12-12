@@ -34,8 +34,9 @@ partial class SimulationWorld
         var policy = behaviorPolicy.Gameplay;
         double traffic = policy.Evaluate("road.recentTraffic", state.Traffic, Math.Max(0, year - state.Year), passage.Fill);
         roadMaintenance[tile] = new(traffic, year);
-        float damage = 1 - map.GetRoadCondition(tile);
-        if (damage < TerrainMap.MinimumRepairDamage || policy.Evaluate("road.maintain", damage, traffic, Environment.LiquidRainAt(tile)) < .5 || !Fundable()) return;
+        float condition = map.GetRoadCondition(tile);
+        float damage = 1 - condition;
+        if (!TerrainMap.NeedsRepair(condition, Tuning[Tune.MinimumServiceCondition]) || policy.Evaluate("road.maintain", damage, traffic, Environment.LiquidRainAt(tile)) < .5 || !Fundable()) return;
         double cost = RoadTileRepairCost(tile, damage);
         map.SetRoadCondition(tile, 1);
         Expenses += cost;
