@@ -389,11 +389,14 @@ namespace ForesTycoon
                 EndPanel();
                 return;
             }
+            bool guided = world.Tuning[Tune.ForestWorkReach] > 0;
+            if (guided) DrawForestYear();
             DrawMissions();
-            if (journal.Count == 0) ImGui.TextColored(HudTheme.Muted, "Csend van az erdőben.");
+            if (!guided && journal.Count == 0) ImGui.TextColored(HudTheme.Muted, "Csend van az erdőben.");
             double now = frameClock.TotalTimeSeconds;
             var draw = ImGui.GetWindowDrawList();
-            for (int i = 0; i < Math.Min(4, journal.Count); i++)
+            int rows = guided ? Math.Clamp((int)((Height - ImGui.GetCursorScreenPos().Y - 112) / 64), 0, 3) : 4;
+            for (int i = 0; i < Math.Min(rows, journal.Count); i++)
             {
                 var entry = journal[i];
                 var p = ImGui.GetCursorScreenPos();

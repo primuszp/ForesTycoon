@@ -1,0 +1,152 @@
+using System;
+using System.Linq;
+using ImGuiNET;
+using Vec2 = System.Numerics.Vector2;
+
+
+namespace ForesTycoon;
+
+sealed partial class Viewport
+{
+    private readonly SlicedPreviewCache<int, ForestYearSurvey> yearSurveys = new(capacity: 1, refreshFrames: 30);
+    private ForestYearSurvey yearView;
+    private ForestryLogistics yearOwner;
+
+    private void DrawForestYear()
+    {
+        var l = world.Logistics;
+        if (yearOwner != l) { yearView = null; yearOwner = l; }
+        var calendar = new ForestWorkCalendar(world.Forest.ForestYear);
+        yearSurveys.BeginFrame((l, world.Map.NavigationVersion, world.Tuning, calendar.Month, world.Forest.PlantationRevision,
+            l.Sites.Count, world.Disasters.Fires.Count, world.MaintainedRoadCount));
+        bool Request(out ForestYearSurvey snapshot) => yearSurveys.Request(0, r => ForestYearSurvey.ReadWork(world, r), out snapshot);
+        if (!Request(out var current)) {
+            yearSurveys.Advance(512);
+            Request(out current);
+        }
+        yearView = current ?? yearView;
+        if (yearView == null) { ImGui.TextDisabled("A birtok felmérése…"); return; }
+
+        var draw = ImGui.GetWindowDrawList();
+        var origin = ImGui.GetCursorScreenPos();
+        float width = ImGui.GetContentRegionAvail().X;
+        float line = ImGui.GetTextLineHeight();
+        float segment = width / 12;
+        int now = (calendar.Month + 9) % 12;
+        for (int i = 0; i < 12; i++) {
+            var c = i == now ? HudTheme.Parchment : SeasonColours[i / 3] with { W = i < now ? .95f : .45f };
+            var p = origin + new Vec2(i * segment, 0);
+            draw.AddRectFilled(p, p + new Vec2(segment - 2, i == now ? 6 : 4), GameIcons.Color(c), 2);
+        }
+        ImGui.Dummy(new Vec2(width, 6));
+        void Slot(int i, GameIcon icon, string label, WorkSeason status)
+        {
+            float x = origin.X + width * i / 3;
+            var colour = status.Open ? HudTheme.Good : HudTheme.Muted;
+            string detail = status.Open ? "nyitva" : status.NextMonth > 0 ? MonthNames[status.NextMonth - 1] + " 1." : "zárva";
+            GameIcons.Draw(draw, icon, new Vec2(x, origin.Y + 13), 21, GameIcons.Color(colour));
+            draw.AddText(new Vec2(x + 25, origin.Y + 10), GameIcons.Color(HudTheme.Parchment), label);
+            draw.AddText(new Vec2(x + 25, origin.Y + 11 + line), GameIcons.Color(colour), detail);
+        }
+        Slot(0, GameIcon.Plant, "Ültetés", yearView.Plant);
+        Slot(1, GameIcon.Tend, "Ápolás", yearView.Care);
+        Slot(2, GameIcon.Harvest, "Döntés", yearView.Fell);
+        ImGui.Dummy(new Vec2(width, 2 * line + 2));
+        DrawForestTask(yearView.Next, true);
+        if (yearView.Other is { } more && Height >= 660) DrawForestTask(more, false);
+
+        bool repair = yearView.Condition < world.Tuning[Tune.MinimumServiceCondition];
+        string state = yearView.Roads == 0 ? "Nincs út" : $"Útállapot  {yearView.Condition:P0}";
+        ImGui.PushStyleColor(ImGuiCol.Text, repair ? HudTheme.Bad : HudTheme.Info);
+        if (ImGui.SmallButton(state + "##road-health"))
+            OpenForestTask(new(repair ? ForestJob.Repair : yearView.Roads == 0 ? ForestJob.Connect : ForestJob.Maintain, yearView.WorstRoad));
+        ImGui.PopStyleColor();
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip($"A leggyengébb útszakasz állapota. Fenntartás alatt {yearView.Maintained}/{yearView.Roads} csempe.\nA gépudvartól elérhető út vagy nyom {world.Tuning[Tune.ForestWorkReach]:0.#} csempés körzete művelhető.");
+        ImGui.SameLine();
+        if (yearView.Disconnected == 0) ImGui.TextColored(HudTheme.Good, "Nincs elzárt részlet");
+        else {
+            ImGui.PushStyleColor(ImGuiCol.Text, HudTheme.AmberAccent);
+            if (ImGui.SmallButton($"{yearView.Disconnected} elzárt részlet##isolated"))
+                OpenForestTask(new(ForestJob.Connect, yearView.IsolatedTile));
+            ImGui.PopStyleColor();
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Mutasd a részletet és nyisd meg a bekötéshez szükséges eszközt.");
+        }
+    }
+
+    private void DrawForestTask(ForestTask task, bool primary)
+    {
+        var (icon, label, action) = task.Job switch {
+            ForestJob.Dispatch => (GameIcon.Lightning, "Erdőtűz", "Tűzoltó riasztása"),
+            ForestJob.Fighting => (GameIcon.Truck, "Tűzoltó szolgálatban", "Helyszín"),
+            ForestJob.BuyEngine => (GameIcon.Depot, "Tűzoltó szükséges", "Gépudvar"),
+            ForestJob.Depot => (GameIcon.Depot, "Gépudvar szükséges", "Elhelyezés"),
+            ForestJob.Repair => (GameIcon.RoadRepair, "Járhatatlan útszakasz", "Javítás"),
+            ForestJob.Connect => (GameIcon.SkidTrail, "Hiányzó útkapcsolat", "Bekötés"),
+            ForestJob.Mark => (GameIcon.Harvest, "Kivágás vagy gyérítés", "Kijelölés"),
+            ForestJob.Haul => (GameIcon.Truck, "Kijelölt faanyag", "Fuvarterv"),
+            ForestJob.Plant => (GameIcon.Plant, "Telepíthető terület", "Ültetés"),
+            ForestJob.Tend => (GameIcon.Tend, "Fiatalos ápolása", "Ápolás"),
+            ForestJob.Maintain => (GameIcon.Calendar, "Útfenntartás", "Szakasz"),
+            ForestJob.Transport => (GameIcon.Truck, "Fuvar folyamatban", "Járművek"),
+            ForestJob.Define => (GameIcon.Forestry, "Új erdőrészlet", "Határ"),
+            _ => (GameIcon.Oak, "Állománynevelés", "Felmérés")
+        };
+        bool alarm = task.Job is ForestJob.Dispatch or ForestJob.Fighting or ForestJob.BuyEngine ||
+            world.Disasters.Fires.Count > 0 && primary;
+        var accent = alarm ? HudTheme.Bad : primary ? HudTheme.AmberAccent : HudTheme.Good;
+        var parcel = world.Logistics.CompartmentAt(task.Tile);
+        var place = alarm ? $"Tűz · {world.Disasters.Fires.Count} égő csempe" :
+            parcel != null ? world.Logistics.CompartmentName(parcel.Number) :
+            task.Tile >= 0 ? $"#{task.Tile} csempe" : "Birtok";
+        if (task.Job == ForestJob.Fighting && world.Disasters.Trucks.FirstOrDefault(t => t.Id == task.Truck) is { } truck)
+            label = (truck.Phase == FireTruckPhase.Fighting ? "Oltás" : "Kivonulás") + $" · {truck.Water:N1} m³";
+        var draw = ImGui.GetWindowDrawList();
+        var p = ImGui.GetCursorScreenPos();
+        var size = new Vec2(ImGui.GetContentRegionAvail().X, ImGui.GetTextLineHeight() * 2 + 19);
+        var end = p + size;
+        string id = primary ? "##year-first" : "##year-second";
+        bool clicked = ImGui.InvisibleButton(id, size);
+        bool hover = ImGui.IsItemHovered();
+        draw.AddRectFilled(p, end, GameIcons.Color(accent with { W = hover ? .23f : primary ? .12f : .06f }), 9);
+        draw.AddRect(p, end, GameIcons.Color(accent with { W = hover ? .95f : .33f }), 9);
+        GameIcons.Draw(draw, icon, p + new Vec2(9, (size.Y - 26) / 2), 26, GameIcons.Color(accent));
+        float right = end.X - 12 - ImGui.CalcTextSize(action).X;
+        draw.PushClipRect(p, new Vec2(right - 5, end.Y), true);
+        draw.AddText(p + new Vec2(43, 7), GameIcons.Color(HudTheme.Parchment), label);
+        draw.AddText(p + new Vec2(43, 10 + ImGui.GetTextLineHeight()), GameIcons.Color(HudTheme.Muted), place);
+        draw.PopClipRect();
+        draw.AddText(new Vec2(right, p.Y + (size.Y - ImGui.GetTextLineHeight()) / 2), GameIcons.Color(accent), action);
+        if (hover) {
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+            ImGui.SetTooltip($"{label} · {place}\n" + (task.Job == ForestJob.Dispatch ? "Riasztás a járható úton elérhető tűzhöz." :
+                task.Job == ForestJob.Connect ? "Építs utat vagy húzz közelítőnyomot a hálózattól a helyszínig." :
+                task.Job == ForestJob.Haul ? "Válaszd ki a sarangot és a fogadóüzemet, majd ellenőrizd a fuvartervet." :
+                "Kattints a helyszín és a művelet megnyitásához."));
+        }
+        if (clicked) OpenForestTask(task);
+    }
+
+    private void OpenForestTask(ForestTask task)
+    {
+        if (task.Tile >= 0 && world.TryGetTileCenter(task.Tile, out var centre)) FocusOn(centre, Math.Max(zoom, 30));
+        switch (task.Job) {
+            case ForestJob.Dispatch: world.QueueDispatchFireTruck(task.Truck, task.Tile); break;
+            case ForestJob.Fighting: break;
+            case ForestJob.Depot: SelectTool(TerrainEditTool.PlaceDepot); break;
+            case ForestJob.BuyEngine:
+            case ForestJob.Transport: showVehicles = true; break;
+            case ForestJob.Maintain: SelectTool(TerrainEditTool.RoadMaintenance); break;
+            case ForestJob.Repair: SelectTool(TerrainEditTool.RoadRepair); break;
+            case ForestJob.Connect: SelectTool(world.RoadCount > 0 ? TerrainEditTool.SkidTrail : TerrainEditTool.Road); break;
+            case ForestJob.Haul:
+                BeginTimberHaul();
+                PickHaulStop(task.Tile);
+                break;
+            case ForestJob.Define: SelectTool(TerrainEditTool.Compartment); break;
+            case ForestJob.Grow: showManagement = true; management.Select(ManagementView.Lens.Stand); break;
+            default:
+                if (world.Logistics.CompartmentAt(task.Tile) is { } parcel) SelectCompartment(parcel);
+                break;
+        }
+    }
+}

@@ -155,7 +155,7 @@ namespace ForesTycoon
             if (selected.Count > 0) Status += " Kösd nyommal az úthálózathoz, jelölj ki mellé sarangot, és küldd ki a processzort.";
             result.Value = selected.Count;
         }
-        private bool CanDesignate(int tile, out float timber)
+        internal bool CanDesignate(int tile, out float timber)
         {
             timber = forest.AvailableTimber(tile);
             forest.TryGetStand(tile, out var stand);

@@ -40,6 +40,7 @@ namespace ForesTycoon.Editor
                 Console.WriteLine(EditorCoverage.Format(report));
                 Environment.ExitCode = report.Gaps.Count == 0 ? 0 : 1; return;
             }
+            if (args.Length == 2 && args[0] == "--export-forest-year") { ForestYearScenario.Export(args[1]); return; }
             if (args.Length == 2 && args[0] == "--export-current-rules")
             {
                 string destination = System.IO.Path.GetFullPath(args[1]);
@@ -88,9 +89,9 @@ namespace ForesTycoon.Editor
             }
             if (args.Length >= 2 && args[0] == "--project-smoke-test") {
                 bool accelerate = args.Length == 3 && args[2] == "--fast-forward";
-                bool preview = args.Length == 3 && args[2] == "--live-preview";
-                if (args.Length != 2 && !accelerate && !preview) throw new ArgumentException("--project-smoke-test project.json [--fast-forward|--live-preview]");
-                using var projectWindow = new EditorWindow(args[1], smoke: true, explicitProject: true, accelerateSmoke: accelerate, previewSmoke: preview);
+                bool preview = args.Length == 3 && args[2] is "--live-preview" or "--forest-year";
+                if (args.Length != 2 && !accelerate && !preview) throw new ArgumentException("--project-smoke-test project.json [--fast-forward|--live-preview|--forest-year]");
+                using var projectWindow = new EditorWindow(args[1], smoke: true, explicitProject: true, accelerateSmoke: accelerate, previewSmoke: preview) { VerifyForestYear = preview && args[2] == "--forest-year" };
                 projectWindow.Run(); return;
             }
             if (Array.Exists(args, a => a == "--smoke-test"))
@@ -124,6 +125,7 @@ namespace ForesTycoon.Editor
         private bool open = true;
         private readonly bool smoke;
         private readonly bool accelerateSmoke;
+        internal bool VerifyForestYear { get; init; }
         private readonly EditorWorldPreviewProbe previewProbe;
         internal IWildlifeObservation WildlifeProbe { get; init; }
         internal FencePassageProbe FenceProbe { get; init; }
@@ -192,7 +194,7 @@ namespace ForesTycoon.Editor
             if (editor.ShowWorldPreview) {
                 preview ??= new EditorWorldPreview();
                 bool ready = sandbox.WithSpecies(() => preview.Draw(sandbox, editor.Simulation.Clock, FramebufferSize, scale.X, args.Time, IsFocused || previewProbe != null));
-                if (ready && previewProbe?.Check(preview, sandbox, editor.Simulation, FramebufferSize) == true) Close();
+                if (ready && previewProbe?.Check(preview, sandbox, editor.Simulation, FramebufferSize, VerifyForestYear) == true) Close();
                 if (ready && WildlifeProbe?.Check(sandbox, editor.Simulation.Clock, FramebufferSize.X, FramebufferSize.Y,
                     p => preview.FocusOnPickup(p, 60)) == true) Close();
                 if (ready && FenceProbe != null && FenceProbe.Check(sandbox, FramebufferSize.X, FramebufferSize.Y,

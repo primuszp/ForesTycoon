@@ -14,7 +14,7 @@ internal sealed class EditorWorldPreviewProbe
     private bool pauseRequested, resumed;
     private readonly Stopwatch timer = new();
 
-    internal bool Check(EditorWorldPreview preview, GameWorld world, SandboxSession sandbox, Vector2i size)
+    internal bool Check(EditorWorldPreview preview, GameWorld world, SandboxSession sandbox, Vector2i size, bool verifyForestYear)
     {
         var frame = preview.Frame;
         if (!ReferenceEquals(frame.Map, world.Map) || frame.View.SimulationTick != world.SimulationTick ||
@@ -29,7 +29,10 @@ internal sealed class EditorWorldPreviewProbe
         if (frames <= 3) {
             if (!frame.Ambience.Paused || frame.View.SimulationTimeSeconds != pausedTime || initialTick != world.SimulationTick)
                 throw new InvalidOperationException("The paused editor scene advanced.");
-            if (frames == 3) { sandbox.Speed = 8; sandbox.TogglePause(); }
+            if (frames == 3) {
+                if (verifyForestYear) ForestYearScenario.StartPreviewHaul(world);
+                sandbox.Speed = 8; sandbox.TogglePause();
+            }
             return false;
         }
         if (pauseRequested && !resumed) {

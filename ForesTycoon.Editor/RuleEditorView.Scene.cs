@@ -31,6 +31,12 @@ internal sealed partial class RuleEditorView
         ImGui.Spacing();
         if (ImGui.Button("Mentés · Ctrl+S", new Vec2(220, 0))) { Try(() => SaveAll(world)); ImGui.CloseCurrentPopup(); }
 
+        ImGui.BeginDisabled(unsaved);
+        if (ImGui.Button("Erdőév · hegyaljai birtok")) {
+            Try(() => OpenScene(world, WorldLoader.ForestYearPath()));
+            ImGui.CloseCurrentPopup();
+        }
+        ImGui.EndDisabled();
         EditorStyle.Section("Másik fájl");
         ImGui.SetNextItemWidth(520);
         ImGui.InputText("##scene-path", ref scenePathEdit, 1024);

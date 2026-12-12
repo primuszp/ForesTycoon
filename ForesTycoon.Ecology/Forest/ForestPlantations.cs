@@ -27,6 +27,11 @@ namespace ForesTycoon.Ecology
                 { if (entry.Value.AreaId == areaId) MarkResourceArea(entry.Key); yield return 1; }
             foreach (int unit in RefreshChangedResourceRatesWork(ForestYear, currentConditions: true)) yield return unit;
         }
+        internal bool CareDue(int tile, out ForestPlantation planting) =>
+            plantations.TryGetValue(tile, out planting) &&
+            Gameplay.Evaluate("forest.careAllow", ForestYear - planting.PlantedYear,
+                planting.LastCareYear == 1 + (int)Math.Floor(ForestYear) ? 1 : 0) >= .5;
+
         internal IEnumerable<int> TendPlantationWork(int[] tiles, WorkResult<int> tended)
         {
             double year = ForestYear;
@@ -34,8 +39,7 @@ namespace ForesTycoon.Ecology
             int season = 1 + (int)Math.Floor(year);
             foreach (int tile in tiles) {
                 yield return 1;
-                if (!plantations.TryGetValue(tile, out var planting) ||
-                    Gameplay.Evaluate("forest.careAllow", year - planting.PlantedYear, planting.LastCareYear == season ? 1 : 0) < .5 || !IndividualTrees.TryGet(tile, out var patch)) continue;
+                if (!CareDue(tile, out var planting) || !IndividualTrees.TryGet(tile, out var patch)) continue;
                 bool living = false;
                 for (int i = 0; i < patch.Count; i++) {
                     yield return 1;

@@ -142,7 +142,7 @@ partial class SimulationWorld
         bool denied = false;
         if (planting || tending || marking) {
             workTiles = parcel?.Tiles ?? (record.Kind is WorldCommandKind.PlantForest or WorldCommandKind.HarvestForest
-                ? [record.A] : AreaTiles(record.A, record.B));
+                ? new[] { record.A } : AreaTiles(record.A, record.B));
             requested = workTiles.Length;
             bool guided = Tuning[Tune.ForestWorkReach] > 0;
             bool seasonal = Tuning[Tune.SeasonalForestry] >= .5;

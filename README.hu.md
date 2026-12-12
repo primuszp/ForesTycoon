@@ -50,6 +50,23 @@ dotnet run --project ForesTycoon -c Release
 
 A solution Visual Studióban is megnyitható. A zöld indítógomb **ForesTycoon** profilja a nyitópályát nyitja meg. A gomb melletti listában a **ForesTycoon – Kettős-gerinc** profil a hegyvidéki pályát indítja.
 
+### Erdőév – a hegyaljai birtok
+
+A játék főmenüjében válaszd az **Új térkép → Erdőév – a hegyaljai birtok** pályát. Az editorban a **Jelenet… → Erdőév · hegyaljai birtok** gomb nyitja meg ugyanazt a projektet. Saját változathoz használd a **Mentés másként** gombot.
+
+Az **Erdőnapló** színes sávján márciustól februárig követheted az évet. Az idények alatt a nyitott munkák vagy a következő kezdőnapok látszanak. A napló a munkaterülethez visz, a beavatkozást a részletnél te adod ki. A riasztás gomb közvetlenül elindítja a tűzoltót.
+
+1. **Hegyalji tölgyes** · Decembertől márciusig jelölj ki gyérítést vagy véghasználatot. A **Fuvarterv** megnyitja a faanyagfuvar eszközt a kijelölt részlettel. Válaszd az út menti rakodót, a fűrésztelepet és a szállítót, majd hagyd jóvá a megbízást. A processzor a sarangra hord, a szállító elviszi a fát. A döntés szünetében a már ledöntött fa tovább mozgatható.
+2. **Malomréti tisztás** · Márciustól májusig és szeptembertől novemberig telepíthetsz. A részlet ültetés ikonján jobb gombbal választhatsz fafajt. Az öt évnél fiatalabb telepítést május és augusztus között évente egyszer ápolhatod. A letermelt területet a faanyag elszállítása után ismét telepítsd be.
+3. **Felső-rét** · Az elzárt részlethez húzz közelítőnyomot a gépudvarral összefüggő útról. Ezen a birtokon a járható hálózat három csempés körzetében lehet telepíteni és ápolni. A természetes növekedés folytatódik az elzárt területen is. A kézi munka díja a kezelt területhez igazodik. Az ütemezett lépéshez az egész részletet el kell érni.
+4. **Fenntartás és oltás** · Az **Épít** menüben jelöld ki a fenntartandó út két végpontját. A 30% alá romlott út javítást igényel, a mélyen kijárt nyomot hagyd regenerálódni vagy építs kerülőt. Tűznél riaszd a gépudvar autóját. A kocsi járható útvonalat keres, vízzel olt és visszatér feltölteni. A megszakadt kapcsolatot helyre kell állítani.
+
+A szabályprojektben a **Telepítés és ültetvény-nyilvántartás** paraméterei között állítható a hatótávolság és a minimális útállapot. A nulla hatótávolság megtartja a korábbi szabad játékot. A hónapokat a telepítés, az ápolás és a döntés szabálygráfjai adják. A tűzoltó vízkészlete és hatótávja a jármű szabályainál állítható. A **Fejlesztői eszközök → Zavarás tesztablaka** alatt próbatüzet is indíthatsz.
+
+```sh
+dotnet run --project ForesTycoon -c Release -- --scene-project ForesTycoon/Content/Scenes/erdoev.project.json
+```
+
 ### Úthálózat tervezése és háromkamionos próba
 
 Az **Épít → Útépítés** eszközben válassz burkolatot, majd kattints a **Hálózatterv** gombra. A térképen a kék sávok az útvonalakat, a sárga csempék a kereszteződéseket jelölik. A **Mégse** elveti a tervet. A **Hálózat építése** gombbal indíthatod a munkát. A kijelzett ár becslés. Az útépítés szakaszonként terheli a birtokot, a kivágott fa sarangra kerül. Ha elfogy a pénz vagy nem marad hely a sarangnak, a már elkészült utak megmaradnak.

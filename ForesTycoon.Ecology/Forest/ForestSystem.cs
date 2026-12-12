@@ -118,17 +118,23 @@ namespace ForesTycoon.Ecology
         internal IEnumerable<int> PlantInAreaWork(int tileId, ForestSpecies species, int areaId, WorkResult<ForestryActionResult> result)
             => PlantCoreWork(tileId, species, areaId, true, result);
 
+        internal ForestryActionResult PlantingObstacle(int tileId)
+        {
+            if ((uint)tileId >= (uint)stands.Length) return ForestryActionResult.InvalidTile;
+            if (!stands[tileId].IsEmpty) return ForestryActionResult.TileOccupied;
+            if (!habitat.CanPlantForest(tileId)) return ForestryActionResult.UnsuitableTerrain;
+            if (IndividualTrees.TryGet(tileId, out var occupied) && (occupied.Count > 0 || occupied.Depot > 0 || occupied.DeadTrees?.Count > 0))
+                return ForestryActionResult.TileOccupied;
+            return ForestryActionResult.None;
+        }
+
         private IEnumerable<int> PlantCoreWork(int tileId, ForestSpecies species, int areaId, bool deferStatistics,
             WorkResult<ForestryActionResult> result, bool deferRevision = false)
         {
             if (!Enum.IsDefined(species) || species == ForestSpecies.None)
                 throw new ArgumentOutOfRangeException(nameof(species));
-            if ((uint)tileId >= (uint)stands.Length) { result.Value = ForestryActionResult.InvalidTile; yield break; }
-            if (!stands[tileId].IsEmpty) { result.Value = ForestryActionResult.TileOccupied; yield break; }
-            if (!habitat.CanPlantForest(tileId)) { result.Value = ForestryActionResult.UnsuitableTerrain; yield break; }
-            if (IndividualTrees.TryGet(tileId, out var occupied) && (occupied.Count > 0 || occupied.Depot > 0 || occupied.DeadTrees?.Count > 0)) {
-                result.Value = ForestryActionResult.TileOccupied; yield break;
-            }
+            result.Value = PlantingObstacle(tileId);
+            if (result.Value != ForestryActionResult.None) yield break;
 
             ForestSpeciesProfile profile = ForestSpeciesProfile.For(species);
             float suitability = Suitability(species, tileId);

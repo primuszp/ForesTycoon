@@ -122,6 +122,10 @@ namespace ForesTycoon
         {
             if (!ImGui.BeginPopup("game-menu")) return;
             ImGui.SeparatorText("Új térkép");
+            if (MenuIconItem(GameIcon.Calendar, "Erdőév – a hegyaljai birtok")) {
+                NextSceneProject = WorldLoader.ForestYearPath();
+                Close();
+            }
             if (MenuIconItem(GameIcon.NewMap, "Tölgyes-fuvar – új birtok")) {
                 NextSceneProject = WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath);
                 Close();
@@ -1122,7 +1126,7 @@ namespace ForesTycoon
 
         // Test triggers for natural disturbances, always on screen while testing. Each goes through the command
         // journal, so saves replay it.
-        private bool showDisturbanceTest = true;
+        private bool showDisturbanceTest;
         private void DrawDisturbanceTestWindow()
         {
             if (!showDisturbanceTest) return;
@@ -1172,6 +1176,7 @@ namespace ForesTycoon
         {
             if (!BeginGameWindow("Fejlesztői eszközök", ref showDeveloper, new NVec2(12, toolbarBottom + 10), 380)) return;
             var g = world.Graphics;
+            ImGui.Checkbox("Zavarás tesztablaka", ref showDisturbanceTest);
             if (ImGui.CollapsingHeader("Szabálymodell"))
             {
                 ImGui.TextWrapped("Az editor közös szabályprojektje automatikusan frissül; minden váltás naplózott parancs.");
