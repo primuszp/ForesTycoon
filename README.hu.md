@@ -50,6 +50,19 @@ dotnet run --project ForesTycoon -c Release
 
 A solution Visual Studióban is megnyitható. A zöld indítógomb **ForesTycoon** profilja a nyitópályát nyitja meg. A gomb melletti listában a **ForesTycoon – Kettős-gerinc** profil a hegyvidéki pályát indítja.
 
+### Úthálózat tervezése és háromkamionos próba
+
+Az **Épít → Útépítés** eszközben válassz burkolatot, majd kattints a **Hálózatterv** gombra. A térképen a kék sávok az útvonalakat, a sárga csempék a kereszteződéseket jelölik. A **Mégse** elveti a tervet. A **Hálózat építése** gombbal indíthatod a munkát. A kijelzett ár becslés. Az útépítés szakaszonként terheli a birtokot, a kivágott fa sarangra kerül. Ha elfogy a pénz vagy nem marad hely a sarangnak, a már elkészült utak megmaradnak.
+
+A tervező egy gerincutat és két keresztutat keres. Előnyben részesíti a rakodók és épületek mellé futó szakaszokat és a meglévő úthálózatot. A kimaradó telepeket kézi útépítéssel is bekötheted. A **Szállít → Faanyagfuvar** eszközzel jelöld ki a részletet, a rakodót és a fát fogadó üzemet. A **Járművek** ablakban további kamionokat küldhetsz ugyanahhoz a rakodóhoz.
+
+A következő két parancs külön próbabirtokot készít és indít. Két rakodóról három rönkszállító indul a fűrésztelepre és a papírgyárba, a processzor új fát termel ki. A kereszteződésnél a kamionok kivárják a szabad kihaladást. A rakodókon és a fogadóhelyeken a következő útirány külön megfordulási manőver nélkül indul.
+
+```sh
+dotnet run --project ForesTycoon.Diagnostics -c Release -- --export-traffic-track artifacts/traffic-track.project.json
+dotnet run --project ForesTycoon -c Release -- --scene-project artifacts/traffic-track.project.json
+```
+
 ### Az első tölgyfuvar
 
 ```sh

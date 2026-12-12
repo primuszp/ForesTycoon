@@ -63,6 +63,7 @@ namespace ForesTycoon
             }
             if (args.Length is 2 or 3 && args[0] == "--play-oak-rotation") { OakPlayerRotation.Run(args[1], args.Length == 3 ? args[2] : OakHaulScenario.PlantingScenePath); return; }
             if (args.Length is 1 or 2 && args[0] == "--verify-oak-lifetimes") { OakLifetimeProbe.Run(args.Length == 2 ? args[1] : null); return; }
+            if (args.Length == 2 && args[0] == "--export-traffic-track") { RoadTrafficTrack.Export(args[1]); return; }
             if (args.Length == 2 && args[0] == "--export-oak-haul") { OakHaulScenario.Export(args[1]); return; }
             if (args.Length == 2 && args[0] == "--export-large-haul") { OakHaulScenario.Export(args[1], largeHaul: true); return; }
             if ((args.Length == 2 || args.Length == 3 && args[2] is "--control" or "--snapshots" or "--fertile-thinned" or "--fertile-control") && args[0] == "--verify-compartment-rotation") {
