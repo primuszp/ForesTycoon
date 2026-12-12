@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ForesTycoon.Map;
+
+namespace ForesTycoon;
+
+/// <summary>A proposal only. The ordinary road commands own clearing, charging, wear and replay.</summary>
+internal sealed class RoadNetworkPlan
+{
+    internal readonly record struct Stroke(int Start, int End);
+    private readonly TerrainMap map;
+    private readonly ulong revision;
+    internal RoadPaving Paving { get; }
+    internal Stroke[] Roads { get; }
+    internal uint[] Overlay { get; }
+    internal int TileCount { get; }
+    internal int Junctions { get; }
+    internal double Cost { get; }
+
+    private RoadNetworkPlan(SimulationWorld world, RoadPaving paving, Stroke[] roads)
+    {
+        map = world.Map;
+        revision = map.NavigationVersion;
+        Paving = paving;
+        Roads = roads;
+        Overlay = new uint[map.Tiles.Count];
+        var arms = new Dictionary<int, RoadEdge>();
+        foreach (var road in roads) {
+            int changes = 0;
+            foreach (var step in map.BuildRoadPlan(map.Tiles[road.Start], map.Tiles[road.End])) {
+                int tile = step.TileId;
+                bool first = !arms.ContainsKey(tile);
+                if (!map.HasRoadStep(step) || first && map.GetRoadPaving(tile) != paving) changes++;
+                arms[tile] = arms.GetValueOrDefault(tile) | step.Edges | map.GetNetworkEdges(tile);
+            }
+            if (changes > 0) Cost += world.Logistics.Gameplay.Evaluate("road.buildCost", changes, RoadCosts.Build(paving, world.Tuning), (int)paving);
+        }
+        TileCount = arms.Count;
+        foreach (var (id, edges) in arms) {
+            bool junction = System.Numerics.BitOperations.PopCount((uint)edges) >= 3;
+            if (junction) Junctions++;
+            Overlay[id] = junction ? 0xDA37BFFF : 0xC0F2C538;
+        }
+    }
+
+    internal bool IsCurrent(SimulationWorld world) => map == world.Map && revision == map.NavigationVersion;
+
+    internal bool TryQueue(SimulationWorld world)
+    {
+        if (!IsCurrent(world)) return false;
+        // Mobile occupancy, ground reservations and the price can change without a topology edit.
+        var current = Create(world, Paving);
+        if (current == null || !Roads.SequenceEqual(current.Roads) || Cost != current.Cost) return false;
+        foreach (var road in Roads) world.QueueRoadPath(road.Start, road.End, false, Paving);
+        return true;
+    }
+
+    internal static RoadNetworkPlan Create(SimulationWorld world, RoadPaving paving)
+    {
+        var terrain = world.Map;
+        int rows = terrain.Settings.TileRows, count = terrain.Tiles.Count;
+        const RoadEdge along = RoadEdge.NW | RoadEdge.SE, across = RoadEdge.WS | RoadEdge.EN;
+        var allowed = new RoadEdge[count];
+        var score = new int[count];
+        var neighbours = new int[4];
+        for (int id = 0; id < count; id++) {
+            var tile = terrain.Tiles[id];
+            if (terrain.AnalyzeRoadPlacement(tile, along).IsValid) allowed[id] |= along;
+            if (terrain.AnalyzeRoadPlacement(tile, across).IsValid) allowed[id] |= across;
+            // Keep a flat centre for both crossing arms.
+            if (allowed[id] == (along | across) && !terrain.AnalyzeRoadPlacement(tile, along | across).IsValid)
+                allowed[id] = RoadEdge.None;
+            score[id] = terrain.IsBuildingTile(id) ? 0 : 1;
+            int n = terrain.GetTileNeighbours(id, neighbours);
+            for (int i = 0; i < n; i++) {
+                int other = neighbours[i];
+                if (terrain.IsBuildingTile(other) || world.Logistics.StackAt(other) != null) score[id] += 100;
+            }
+        }
+
+        // Grow both arms only along uninterrupted buildable runs, never across a row boundary.
+        int Reach(int tile, int step, RoadEdge direction, int max)
+        {
+            int length = 0;
+            for (; length < max; length++) {
+                int next = tile + step;
+                if ((uint)next >= count || Math.Abs(step) == 1 && tile / rows != next / rows ||
+                    (allowed[next] & direction) == 0) break;
+                tile = next;
+            }
+            return length;
+        }
+
+        int best = 0;
+        Stroke[] roads = null;
+        foreach (int du in new[] { rows, 1 }) {
+            int dv = du == rows ? 1 : rows;
+            var u = du == rows ? along : across;
+            var v = du == rows ? across : along;
+            for (int a = 0; a < count; a++) {
+                if (allowed[a] != (along | across)) continue;
+                int left = Reach(a, -du, u, 4), right = Reach(a, du, u, 11);
+                int up = Reach(a, -dv, v, 5), down = Reach(a, dv, v, 5);
+                if (left < 1 || up < 1 || down < 1) continue;
+                for (int gap = 3; gap <= Math.Min(7, right - 1); gap++) {
+                    int b = a + gap * du;
+                    if (allowed[b] != (along | across)) continue;
+                    int top = Reach(b, -dv, v, 5), bottom = Reach(b, dv, v, 5);
+                    if (top < 1 || bottom < 1) continue;
+                    int start = a - left * du, end = a + Math.Min(right, gap + 4) * du;
+                    int value = 0, additions = 0;
+                    bool joins = false;
+                    void Include(int id)
+                    {
+                        value += score[id];
+                        joins |= terrain.IsNetworkTile(id);
+                        if (!terrain.IsRoadTile(id)) additions++;
+                    }
+                    for (int i = start; i <= end; i += du) Include(i);
+                    for (int i = -up; i <= down; i++) if (i != 0) Include(a + i * dv);
+                    for (int i = -top; i <= bottom; i++) if (i != 0) Include(b + i * dv);
+                    value += additions + (joins ? 80 : 0);
+                    if (additions == 0 || value <= best) continue;
+                    best = value;
+                    roads = [new(start, end), new(a - up * dv, a + down * dv), new(b - top * dv, b + bottom * dv)];
+                }
+            }
+        }
+        return roads == null ? null : new(world, paving, roads);
+    }
+}

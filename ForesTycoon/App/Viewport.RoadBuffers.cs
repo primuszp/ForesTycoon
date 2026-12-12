@@ -1,3 +1,5 @@
+using ImGuiNET;
+
 namespace ForesTycoon;
 
 sealed partial class Viewport
@@ -5,6 +7,36 @@ sealed partial class Viewport
     private readonly SlicedPreviewCache<int, RoadTimberSurvey> roadSurveys = new(1, 300);
     private RoadTimberSurvey roadSurvey;
     private bool showRoadBuffers;
+
+    private RoadNetworkPlan networkPlan;
+    private string networkMessage;
+
+    private void DrawNetworkPlanner()
+    {
+        if (networkPlan != null && (!networkPlan.IsCurrent(world) || networkPlan.Paving != interaction.RoadSurface)) {
+            networkPlan = null;
+            networkMessage = "A pálya vagy a burkolat megváltozott. Kérj új tervet.";
+        }
+        if (networkPlan == null) {
+            if (ImGui.Button("Hálózatterv")) {
+                networkPlan = RoadNetworkPlan.Create(world, interaction.RoadSurface);
+                networkMessage = networkPlan == null ? "Nincs hely két járható kereszteződésnek." : null;
+            }
+            if (networkMessage != null) ImGui.TextWrapped(networkMessage);
+            return;
+        }
+
+        ImGui.TextUnformatted($"{networkPlan.TileCount} csempe · {networkPlan.Junctions} csomópont · ~{networkPlan.Cost:N0} eFt");
+        ImGui.TextWrapped("Az építés kivágja az útba eső fákat. Ha elfogy a pénz, a kész szakaszok megmaradnak.");
+        if (ImGui.Button("Hálózat építése")) {
+            networkMessage = networkPlan.TryQueue(world)
+                ? "Építés kiadva. A kitermelt fa sarangra kerül."
+                : "A nyomvonal vagy az ár megváltozott. Kérj új tervet.";
+            networkPlan = null;
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Mégse")) networkPlan = null;
+    }
 
     private void UpdateRoadSurvey()
     {

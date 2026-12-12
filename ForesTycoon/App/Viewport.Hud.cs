@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using OpenTK.Mathematics;
 using OpenTK.Windowing.Common;
@@ -244,6 +244,7 @@ namespace ForesTycoon
                     HudTheme.IconText(GameIcon.Road, interaction.IsRoadDragging
                         ? $"{world.RoadPreviewCount} csempe · ~{world.RoadPreviewCount * RoadCosts.Build(interaction.RoadSurface, world.Tuning):0} eFt"
                         : $"{world.RoadCount} csempe út");
+                    DrawNetworkPlanner();
                     break;
                 case TerrainEditTool.RoadRemove:
                     HudTheme.IconText(GameIcon.RoadRemove, interaction.IsRoadDragging ? $"{world.RoadPreviewCount} csempe bontás" : $"{world.RoadCount} csempe út");
@@ -934,7 +935,8 @@ namespace ForesTycoon
         {
             bool projecting = showManagement && management.Project;
             UpdateRoadSurvey();
-            world.SetManagementOverlay(projecting ? management.OverlayColours(world) : showRoadBuffers ? roadSurvey?.Overlay : null);
+            if (interaction.ActiveTool != TerrainEditTool.Road) { networkPlan = null; networkMessage = null; }
+            world.SetManagementOverlay(networkPlan?.Overlay ?? (projecting ? management.OverlayColours(world) : showRoadBuffers ? roadSurvey?.Overlay : null));
             world.Graphics.HideTrees = projecting && management.ModelTrees;
             world.Graphics.ProjectCrownContours = projecting && management.Current == ManagementView.Lens.Stand;
             if (projecting && management.Current == ManagementView.Lens.Todo) DrawManagementMarkers();
