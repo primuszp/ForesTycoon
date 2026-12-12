@@ -3,6 +3,24 @@ namespace ForesTycoon.Tests;
 [Collection("SpeciesBook")]
 public sealed class RoadNetworkPlanTests
 {
+    [Fact]
+    public void PreviewHonoursTheSurfaceLockedByTheFirstCrossingArm()
+    {
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(9, 42), (u, _) => u < 4 ? 4 : 5);
+        var ramp = map.Tiles.First(t => t.Shape.Kind == TileShapeKind.Ramp);
+        var along = RoadEdge.NW | RoadEdge.SE;
+        var across = RoadEdge.WS | RoadEdge.EN;
+        if (!RoadPlacementRules.IsRampAligned(ramp.Shape, along)) (along, across) = (across, along);
+        var slope = new TerrainMap.RoadPlanStep(ramp.Id, along);
+        var level = new TerrainMap.RoadPlanStep(ramp.Id, across);
+        Assert.True(map.CanBuildRoadStep(slope));
+        Assert.True(map.CanBuildRoadStep(level));
+        Assert.False(map.CanBuildRoadSequence([slope, level]));
+        Assert.True(map.CanBuildRoadSequence([level, slope]));
+        Assert.Equal(0, map.RoadCount);
+        Assert.Equal(RoadPlacementKind.NaturalSurface, map.AnalyzeRoadPlacement(ramp, along).Kind);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

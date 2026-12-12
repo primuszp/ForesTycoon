@@ -122,8 +122,11 @@ internal sealed class RoadNetworkPlan
                     for (int i = -top; i <= bottom; i++) if (i != 0) Include(b + i * dv);
                     value += additions + (joins ? 80 : 0);
                     if (additions == 0 || value <= best) continue;
+                    Stroke[] candidate = [new(start, end), new(a - up * dv, a + down * dv), new(b - top * dv, b + bottom * dv)];
+                    if (!terrain.CanBuildRoadSequence(candidate.SelectMany(road =>
+                        terrain.BuildRoadPlan(terrain.Tiles[road.Start], terrain.Tiles[road.End])))) continue;
                     best = value;
-                    roads = [new(start, end), new(a - up * dv, a + down * dv), new(b - top * dv, b + bottom * dv)];
+                    roads = candidate;
                 }
             }
         }

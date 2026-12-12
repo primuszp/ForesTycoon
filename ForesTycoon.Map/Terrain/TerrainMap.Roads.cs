@@ -69,12 +69,13 @@ namespace ForesTycoon.Map
             return AnalyzeRoadPlacement(t, requestedEdges, n => n.W);
         }
 
-        private RoadPlacement AnalyzeRoadPlacement(Tile t, RoadEdge requestedEdges, Func<Node, int> heightOf)
+        private RoadPlacement AnalyzeRoadPlacement(Tile t, RoadEdge requestedEdges, Func<Node, int> heightOf,
+            Dictionary<int, int> planned = null, RoadEdge earlier = RoadEdge.None)
         {
             if (t == null || IsBuildingTile(t.Id) || HasGroundReservation(t.Id) || !roads.Has(t.Id) && HasMobileObject(t.Id)) return RoadPlacement.Invalid;
             if (hydro.ShouldDrawStandingWater(t)) return RoadPlacement.Invalid;
 
-            RoadEdge mergedEdges = requestedEdges | GetNetworkEdges(t.Id);
+            RoadEdge mergedEdges = earlier | requestedEdges | GetNetworkEdges(t.Id);
             if (mergedEdges == RoadEdge.None) return RoadPlacement.Invalid;
 
             int w = heightOf(t.W);
@@ -83,7 +84,8 @@ namespace ForesTycoon.Map
             int n = heightOf(t.N);
             if (!RoadTerrainStaysAboveWater(w, s, e, n)) return RoadPlacement.Invalid;
 
-            if (roads.Has(t.Id) && TryGetFullLockedRoadSurface(t, out int lw, out int ls, out int le, out int ln))
+            if ((earlier != RoadEdge.None || roads.Has(t.Id)) &&
+                TryGetFullLockedRoadSurface(t, out int lw, out int ls, out int le, out int ln, planned))
                 return ValidateLockedRoadPlacement(mergedEdges, w, s, e, n, lw, ls, le, ln);
 
             TileShapeInfo shape = TileShapeInfo.FromCorners(w, s, e, n);
@@ -93,13 +95,13 @@ namespace ForesTycoon.Map
             // The road follows the natural ground only when it is flat or a ramp along the road.
             bool naturalAllowed = shape.Kind == TileShapeKind.Flat
                 || (shape.Kind == TileShapeKind.Ramp && IsSimpleRoadShape(mergedEdges) && IsRampAligned(shape, mergedEdges));
-            if (naturalAllowed && RoadSurfaceLocksMatch(t, w, s, e, n))
+            if (naturalAllowed && RoadSurfaceLocksMatch(t, w, s, e, n, planned))
                 return new RoadPlacement(RoadPlacementKind.NaturalSurface, w, s, e, n);
 
             // Otherwise a level foundation at the highest corner, as OpenTTD does. Terraforming under an
             // existing road already yields this state (ValidateLockedSurface), so building may create it too.
 
-            if (!TryResolveFlatFoundationLevel(t, shape.Max, w, s, e, n, out int level))
+            if (!TryResolveFlatFoundationLevel(t, shape.Max, w, s, e, n, planned, out int level))
                 return RoadPlacement.Invalid;
 
             return new RoadPlacement(RoadPlacementKind.FoundationSurface, level, level, level, level);
@@ -138,29 +140,27 @@ namespace ForesTycoon.Map
         private static bool IsRampAligned(TileShapeInfo shape, RoadEdge edges)
             => RoadPlacementRules.IsRampAligned(shape, edges);
 
-        private bool TryGetFullLockedRoadSurface(Tile t, out int w, out int s, out int e, out int n)
+        private bool TryRoadLock(Node node, Dictionary<int, int> planned, out int height) =>
+            planned != null && planned.TryGetValue(node.Id, out height) || roadSurfaceW.TryGetValue(node.Id, out height);
+
+        private bool TryGetFullLockedRoadSurface(Tile t, out int w, out int s, out int e, out int n,
+            Dictionary<int, int> planned = null)
         {
-            bool ok = roadSurfaceW.TryGetValue(t.W.Id, out w);
-            ok &= roadSurfaceW.TryGetValue(t.S.Id, out s);
-            ok &= roadSurfaceW.TryGetValue(t.E.Id, out e);
-            ok &= roadSurfaceW.TryGetValue(t.N.Id, out n);
+            bool ok = TryRoadLock(t.W, planned, out w);
+            ok &= TryRoadLock(t.S, planned, out s);
+            ok &= TryRoadLock(t.E, planned, out e);
+            ok &= TryRoadLock(t.N, planned, out n);
             return ok;
         }
 
-        private bool RoadSurfaceLocksMatch(Tile t, int w, int s, int e, int n)
+        private bool RoadSurfaceLocksMatch(Tile t, int w, int s, int e, int n, Dictionary<int, int> planned)
         {
-            return RoadSurfaceLockMatches(t.W, w)
-                && RoadSurfaceLockMatches(t.S, s)
-                && RoadSurfaceLockMatches(t.E, e)
-                && RoadSurfaceLockMatches(t.N, n);
+            bool Matches(Node node, int height) => !TryRoadLock(node, planned, out int locked) || locked == height;
+            return Matches(t.W, w) && Matches(t.S, s) && Matches(t.E, e) && Matches(t.N, n);
         }
 
-        private bool RoadSurfaceLockMatches(Node node, int w)
-        {
-            return !roadSurfaceW.TryGetValue(node.Id, out int lockedW) || lockedW == w;
-        }
-
-        private bool TryResolveFlatFoundationLevel(Tile t, int minimumLevel, int terrainW, int terrainS, int terrainE, int terrainN, out int level)
+        private bool TryResolveFlatFoundationLevel(Tile t, int minimumLevel, int terrainW, int terrainS, int terrainE, int terrainN,
+            Dictionary<int, int> planned, out int level)
         {
             level = minimumLevel;
             bool hasLockedLevel = false;
@@ -168,7 +168,7 @@ namespace ForesTycoon.Map
 
             bool AddLock(Node node, int terrain)
             {
-                if (!roadSurfaceW.TryGetValue(node.Id, out int lockedW)) return true;
+                if (!TryRoadLock(node, planned, out int lockedW)) return true;
                 if (lockedW < terrain || lockedW < minimumLevel) return false;
                 if (!hasLockedLevel)
                 {
@@ -439,6 +439,26 @@ namespace ForesTycoon.Map
         }
 
         internal List<RoadPlanStep> BuildRoadPlan(Tile a, Tile b) => new(RoadPlanSteps(a, b));
+
+        // A foundation fixes shared corner heights for the next tile and later crossing strokes.
+        // Replay those constraints in construction order without writing to the live map.
+        internal bool CanBuildRoadSequence(IEnumerable<RoadPlanStep> steps)
+        {
+            var heights = new Dictionary<int, int>();
+            var edges = new Dictionary<int, RoadEdge>();
+            foreach (var step in steps) {
+                var tile = tiles[step.TileId];
+                var earlier = edges.GetValueOrDefault(tile.Id);
+                var surface = AnalyzeRoadPlacement(tile, step.Edges, n => n.W, heights, earlier);
+                if (!surface.IsValid) return false;
+                edges[tile.Id] = earlier | step.Edges;
+                heights[tile.W.Id] = surface.W;
+                heights[tile.S.Id] = surface.S;
+                heights[tile.E.Id] = surface.E;
+                heights[tile.N.Id] = surface.N;
+            }
+            return true;
+        }
 
         internal bool CanBuildRoadStep(RoadPlanStep step) => AnalyzeRoadPlacement(tiles[step.TileId], step.Edges).IsValid;
         internal bool HasRoadStep(RoadPlanStep step) => (roads.GetEdges(step.TileId) & step.Edges) == step.Edges;
