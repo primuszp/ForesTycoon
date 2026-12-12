@@ -151,7 +151,13 @@ namespace ForesTycoon
         }
 
         /// <summary>A fire truck's route from its tile over the road and trail network to the first tile that satisfies <paramref name="goal"/>.</summary>
-        internal IEnumerable<int> FireRouteWork(int from, Func<int, bool> goal, WorkResult<int[]> route) => FindPathWork(null, from, goal, route, networkOnly: true);
+        internal IEnumerable<int> FireRouteWork(int from, Func<int, bool> goal, WorkResult<int[]> route) =>
+            FindPathWork(null, from, goal, route, networkOnly: true, service: true);
+
+        internal bool FireLinkOpen(int from, int to) =>
+            (IsDepotTile(from) || terrain.IsNetworkTile(from)) &&
+            (IsDepotTile(to) || terrain.IsNetworkTile(to) && ForestAccess.Condition(terrain, to) >= Tuning[Tune.MinimumServiceCondition]) &&
+            CanDriveBetween(from, to);
 
         private bool CanDriveBetween(int from, int to) =>
             !terrain.IsNetworkTile(from) || !terrain.IsNetworkTile(to) || terrain.AreNetworkNeighbours(from, to);
@@ -168,7 +174,7 @@ namespace ForesTycoon
         }
 
         private IEnumerable<int> FindPathWork(HarvestSite site, int from, Func<int, bool> goal, WorkResult<int[]> result,
-            int extra = -1, bool networkOnly = false, ForestMachine agent = null, int? maxSegments = null)
+            int extra = -1, bool networkOnly = false, ForestMachine agent = null, int? maxSegments = null, bool service = false)
         {
             result.Value = null;
             if (!terrain.IsValidTileId(from) || !Passable(site, from) && from != extra) yield break;
@@ -194,6 +200,7 @@ namespace ForesTycoon
                 int count = terrain.GetTileNeighbours(tile, next);
                 for (int i = 0; i < count; i++)
                     if ((!networkOnly || terrain.IsNetworkTile(next[i]) || IsDepotTile(next[i])) && (next[i] == extra || Passable(site, next[i])) && CanDriveBetween(tile, next[i]) ) {
+                        if (service && !FireLinkOpen(tile, next[i])) continue;
                         float step = agent == null ? 1 : RouteCost(agent.Kind == ForestMachineKind.Harvester ? "processor" : "forwarder", agent.Id, agent.Cargo, agent.Capacity, tile, next[i], 1);
                         if (float.IsPositiveInfinity(step)) continue;
                         float cost = costs[tile] + (maxSegments.HasValue ? 1 : step);

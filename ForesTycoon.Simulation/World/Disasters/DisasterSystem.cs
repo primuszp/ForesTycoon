@@ -309,56 +309,105 @@ namespace ForesTycoon
             return truck;
         }
 
-        /// <summary>Sends a truck along the road network to the fire at <paramref name="target"/> (-1: the nearest one).</summary>
+        // Search the road network once, stopping at the first usable hose position.
+        // A fire closer in a straight line may have no route from this depot.
+        internal IEnumerable<int> FirePathWork(int from, int target, WorkResult<(int Target, int[] Path)> result)
+        {
+            double reach = Tuning[Tune.FireTruckReach] + .5;
+            int chosen = -1;
+            bool WithinReach(int tile)
+            {
+                if (!world.Map.IsNetworkTile(tile) ||
+                    ForestAccess.Condition(world.Map, tile) < Tuning[Tune.MinimumServiceCondition]) return false;
+                chosen = target >= 0 ? target : fires.Keys.FirstOrDefault(t => TileDistance(tile, t) <= reach, -1);
+                return chosen >= 0 && TileDistance(tile, chosen) <= reach;
+            }
+            var route = new WorkResult<int[]>();
+            if (fires.Count > 0 && (target < 0 || fires.ContainsKey(target)))
+                foreach (int unit in world.Logistics.FireRouteWork(from, WithinReach, route)) yield return unit;
+            result.Value = (route.Value == null ? -1 : chosen, route.Value);
+        }
+
+        private void SetRoute(FireTruck truck, FireTruckPhase phase, int target, int[] path)
+        {
+            truck.Path = path ?? Array.Empty<int>();
+            truck.PathIndex = 0;
+            truck.Progress = 0;
+            truck.Target = target;
+            truck.Phase = phase;
+            Revision++;
+        }
+
         internal IEnumerable<int> DispatchWork(int truckId, int target, WorkResult<string> status)
         {
             var truck = trucks.Find(t => t.Id == truckId);
             if (truck == null) { status.Value = "Nincs ilyen tűzoltóautó."; yield break; }
-            if (target < 0) target = NearestFire(truck.Tile);
-            if (target < 0 || !fires.ContainsKey(target)) { status.Value = "Nincs égő erdő, ahová a tűzoltóautó indulhatna."; yield break; }
-            double reach = Tuning[Tune.FireTruckReach];
-            var route = new WorkResult<int[]>();
-            foreach (int unit in world.Logistics.FireRouteWork(truck.Tile, tile => world.Map.IsNetworkTile(tile) && TileDistance(tile, target) <= reach + .5, route)) yield return unit;
-            if (route.Value == null) { status.Value = "A tűzhöz nem vezet út a telephelyről."; yield break; }
-            truck.Path = route.Value; truck.PathIndex = 0; truck.Progress = 0; truck.Target = target; truck.Phase = FireTruckPhase.Driving;
-            Revision++;
-            status.Value = $"Tűzoltóautó #{truck.Id} úton a #{target} csempéhez · {route.Value.Length - 1} csempe.";
+            if (truck.Phase != FireTruckPhase.Parked) { status.Value = "Az autó már szolgálatban van."; yield break; }
+            if (fires.Count == 0 || target >= 0 && !fires.ContainsKey(target)) {
+                status.Value = "Nincs égő erdő, ahová a tűzoltóautó indulhatna."; yield break;
+            }
+            var route = new WorkResult<(int Target, int[] Path)>();
+            foreach (int unit in FirePathWork(truck.Tile, target, route)) yield return unit;
+            if (route.Value.Path == null) { status.Value = "A tűzhöz nem vezet járható út a telephelyről."; yield break; }
+            SetRoute(truck, FireTruckPhase.Driving, route.Value.Target, route.Value.Path);
+            status.Value = $"Tűzoltóautó #{truck.Id} úton a #{truck.Target} csempéhez · {truck.Path.Length - 1} csempe.";
+        }
+
+        private IEnumerable<int> ReplanWork(FireTruck truck)
+        {
+            if (truck.Phase != FireTruckPhase.Returning && truck.Water > 0 && fires.Count > 0) {
+                var route = new WorkResult<(int Target, int[] Path)>();
+                int target = truck.Phase == FireTruckPhase.Driving && fires.ContainsKey(truck.Target) ? truck.Target : -1;
+                foreach (int unit in FirePathWork(truck.Tile, target, route)) yield return unit;
+                if (route.Value.Path != null || target >= 0) {
+                    SetRoute(truck, FireTruckPhase.Driving, target >= 0 ? target : route.Value.Target, route.Value.Path);
+                    yield break;
+                }
+            }
+            var home = world.Logistics.Depots.Find(d => d.TileId == truck.Home);
+            var path = new WorkResult<int[]>();
+            if (home != null)
+                foreach (int unit in world.Logistics.FireRouteWork(truck.Tile, t => Array.IndexOf(home.Footprint, t) >= 0, path)) yield return unit;
+            // An empty route means wait at the present tile, including across saves.
+            SetRoute(truck, FireTruckPhase.Returning, -1, path.Value);
         }
 
         private IEnumerable<int> TruckWork(double hours)
         {
             foreach (var truck in trucks) {
                 yield return 1;
-                switch (truck.Phase) {
-                    case FireTruckPhase.Driving:
-                    case FireTruckPhase.Returning:
-                        truck.Progress += Tuning[Tune.FireTruckSpeed] * StepSeconds * Tuning[Tune.VehicleTimeScale];
-                        while (truck.Progress >= 1 && truck.PathIndex < truck.Path.Length - 1) {
-                            truck.Progress -= 1; truck.Tile = truck.Path[++truck.PathIndex];
-                        }
-                        if (truck.PathIndex >= truck.Path.Length - 1) {
-                            truck.Progress = 0;
-                            if (truck.Phase == FireTruckPhase.Returning) { truck.Phase = FireTruckPhase.Parked; truck.Water = Tuning[Tune.FireTruckWater]; truck.Target = -1; }
-                            else truck.Phase = FireTruckPhase.Fighting;
-                            Revision++;
-                        }
-                        break;
-                    case FireTruckPhase.Fighting:
+                if (truck.Phase == FireTruckPhase.Parked) continue;
+                if (truck.Phase == FireTruckPhase.Fighting) {
+                    double reach = Tuning[Tune.FireTruckReach] + .5;
+                    if (world.Map.IsNetworkTile(truck.Tile) && ForestAccess.Condition(world.Map, truck.Tile) >= Tuning[Tune.MinimumServiceCondition] &&
+                        truck.Water > 0 && fires.Keys.Any(t => TileDistance(t, truck.Tile) <= reach)) {
                         truck.Water = Math.Max(0, truck.Water - Tuning[Tune.FireTruckWaterPerHour] * hours);
-                        double reach = Tuning[Tune.FireTruckReach] + .5;
-                        if (truck.Water > 0 && fires.Keys.Any(t => TileDistance(t, truck.Tile) <= reach)) break;
-                        if (truck.Water > 0 && NearestFire(truck.Tile) >= 0) {
-                            var status = new WorkResult<string>();
-                            foreach (int unit in DispatchWork(truck.Id, -1, status)) yield return unit;
-                            if (truck.Phase == FireTruckPhase.Driving) break;
-                        }
-                        var home = world.Logistics.Depots.Find(d => d.TileId == truck.Home);
-                        var route = new WorkResult<int[]>();
-                        if (home != null) foreach (int unit in world.Logistics.FireRouteWork(truck.Tile, t => Array.IndexOf(home.Footprint, t) >= 0, route)) yield return unit;
-                        truck.Path = route.Value ?? new[] { truck.Tile, truck.Home }; truck.PathIndex = 0; truck.Progress = 0;
-                        truck.Phase = FireTruckPhase.Returning; Revision++;
-                        break;
+                        if (truck.Water > 0) continue;
+                    }
+                    foreach (int unit in ReplanWork(truck)) yield return unit;
+                    continue;
                 }
+                if (truck.Path.Length == 0 || truck.Phase == FireTruckPhase.Driving && !fires.ContainsKey(truck.Target)) {
+                    foreach (int unit in ReplanWork(truck)) yield return unit;
+                    continue;
+                }
+                truck.Progress += Tuning[Tune.FireTruckSpeed] * StepSeconds * Tuning[Tune.VehicleTimeScale];
+                while (truck.PathIndex < truck.Path.Length - 1) {
+                    if (!world.Logistics.FireLinkOpen(truck.Tile, truck.Path[truck.PathIndex + 1])) {
+                        foreach (int unit in ReplanWork(truck)) yield return unit;
+                        break;
+                    }
+                    if (truck.Progress < 1) break;
+                    truck.Progress -= 1;
+                    truck.Tile = truck.Path[++truck.PathIndex];
+                }
+                if (truck.Path.Length == 0 || truck.PathIndex < truck.Path.Length - 1) continue;
+                truck.Progress = 0;
+                if (truck.Phase == FireTruckPhase.Returning) {
+                    truck.Phase = FireTruckPhase.Parked;
+                    truck.Water = Tuning[Tune.FireTruckWater];
+                } else truck.Phase = FireTruckPhase.Fighting;
+                Revision++;
             }
         }
 
@@ -366,16 +415,10 @@ namespace ForesTycoon
         {
             double total = 0, reach = Tuning[Tune.FireTruckReach] + .5;
             foreach (var truck in trucks)
-                if (truck.Phase == FireTruckPhase.Fighting && truck.Water > 0 && TileDistance(tile, truck.Tile) <= reach)
+                if (truck.Phase == FireTruckPhase.Fighting && truck.Water > 0 && TileDistance(tile, truck.Tile) <= reach &&
+                    world.Map.IsNetworkTile(truck.Tile) && ForestAccess.Condition(world.Map, truck.Tile) >= Tuning[Tune.MinimumServiceCondition])
                     total += Tuning[Tune.FireTruckSuppression];
             return total;
-        }
-
-        private int NearestFire(int from)
-        {
-            int best = -1; double distance = double.MaxValue;
-            foreach (int tile in fires.Keys) { double d = TileDistance(tile, from); if (d < distance) { distance = d; best = tile; } }
-            return best;
         }
 
         /// <summary>Distance in tiles between tile centres.</summary>
