@@ -124,8 +124,9 @@ namespace ForesTycoon.Ecology
             return book != null && (int)species < book.Prices.Length ? book.Prices[(int)species] : null;
         }
 
-        /// <summary>Installs the edits; an empty set restores the built-in tables.</summary>
-        internal static void Apply(IReadOnlyDictionary<ForestSpecies, ForestSpeciesEdit> edits)
+        /// <summary>Installs the edits; an empty set restores the built-in tables. Returns the installed book as a
+        /// context, so a world keeps its own species even if another world in the process applies edits right after.</summary>
+        internal static object Apply(IReadOnlyDictionary<ForestSpecies, ForestSpeciesEdit> edits)
         {
             var next = (Book)Compose(edits);
             var previous = ActiveBook;
@@ -133,8 +134,9 @@ namespace ForesTycoon.Ecology
                 && next.Traits.AsSpan().SequenceEqual(previous.Traits) && next.Prices.AsSpan().SequenceEqual(previous.Prices)
                 && System.Linq.Enumerable.SequenceEqual(System.Linq.Enumerable.Select(next.Shapes, x => x?.Revision),
                     System.Linq.Enumerable.Select(previous.Shapes, x => x?.Revision))
-                && System.Linq.Enumerable.SequenceEqual(next.Looks, previous.Looks)) return;
+                && System.Linq.Enumerable.SequenceEqual(next.Looks, previous.Looks)) return previous;
             InstallBook(next);
+            return next;
         }
 
         /// <summary>

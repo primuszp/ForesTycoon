@@ -19,7 +19,7 @@ internal sealed class EditorDocument
         value => JsonSerializer.Serialize(value), json => JsonSerializer.Deserialize<RuleAuthoring>(json)!);
     internal RuleAuthoring Authoring { get => authoring.Value; set => authoring.Load(value); }
     internal BehaviorEditorState Behaviors { get; } = new();
-    internal DynamicsEditorState Dynamics { get; } = new();
+    internal DynamicsEditorState Dynamics { get; }
     internal RuleBookEditor RuleBook { get; }
     internal EditorDocumentHistory History { get; }
     internal EditorSceneCommands Scene { get; }
@@ -34,6 +34,7 @@ internal sealed class EditorDocument
 
     internal EditorDocument()
     {
+        Dynamics = new(CurrentProject);
         RuleBook = new(this);
         History = new(this);
         Scene = new(this);
@@ -79,7 +80,7 @@ internal sealed class EditorDocument
 
     internal RuleProject Capture() => CurrentProject().Clone();
 
-    // A borrowed aggregate is used synchronously for hashing only; it never crosses the document boundary.
+    // Borrowed for synchronous hashing and dependency queries. Captures always clone it.
     private RuleProject CurrentProject()
         => new RuleProject
         {

@@ -640,6 +640,8 @@ public sealed class WorldScenario
 
     public string Name { get; set; } = "Új pálya";
     public int Seed { get; set; } = 42;
+    public const int MinimumSize = 16, MaximumSize = 128;
+    public const int MaximumSoilTypes = 64, MaximumGroundMaterials = 32;
     /// <summary>Tiles per side of the square map.</summary>
     public int Size { get; set; } = 64;
     /// <summary>The highest terrain level, 2 m each: 6 for the original lowland scenes, up to 16 for hills and mountains.</summary>
@@ -751,11 +753,35 @@ public sealed class WorldScenario
         hex is { Length: 7 } && uint.TryParse(hex.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint rgb)
             ? ((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f) : (.5f, .5f, .5f);
 
+    // Older scenes can omit these collections. Drafts may still contain unfinished numeric edits.
+    internal void PrepareCollections()
+    {
+        HeightPaint ??= new(); ForestPaint ??= new(); ForestFelling ??= new(); Species ??= new(); Springs ??= new(); Missions ??= new();
+        ElevationZones ??= ElevationZoneDefinition.Defaults();
+        GroundMaterials ??= GroundMaterialDefinition.Defaults();
+        Biomes ??= BiomeDefinition.Defaults();
+        Roads ??= new(); Sawmills ??= new(); Depots ??= new(); Compartments ??= new(); IndustryKinds ??= new();
+        if (SoilTypes == null || SoilTypes.Count is 0 or > MaximumSoilTypes)
+            throw new InvalidDataException($"A pályán 1–{MaximumSoilTypes} talajtípus lehet.");
+        if (ElevationZones.Count is 0 or > 8) throw new InvalidDataException("A pályán 1–8 magassági öv lehet.");
+        if (GroundMaterials.Count is 0 or > MaximumGroundMaterials)
+            throw new InvalidDataException($"A pályán 1–{MaximumGroundMaterials} felszínanyag lehet.");
+        if (SoilPaint == null || SoilTypes.Contains(null) || ElevationZones.Contains(null) || GroundMaterials.Contains(null)
+            || Biomes.Contains(null) || Species.Contains(null) || Missions.Contains(null) || Roads.Contains(null) || Compartments.Contains(null))
+            throw new InvalidDataException("Hiányos vagy hibás jelenetadatok.");
+        foreach (var soil in SoilTypes) {
+            soil.Horizons ??= new();
+            if (soil.Horizons.Contains(null)) throw new InvalidDataException("Hiányzó talajszint.");
+        }
+        foreach (var biome in Biomes) biome.Description ??= "";
+    }
+
     public void Validate()
     {
-        if (string.IsNullOrWhiteSpace(Name) || SoilTypes == null || SoilTypes.Count is 0 or > 64 || SoilPaint == null)
-            throw new InvalidDataException("A pályának neve és 1–64 talajtípusa legyen.");
-        if (Size is < 16 or > 128) throw new InvalidDataException("A pálya mérete 16–128 csempe lehet.");
+        PrepareCollections();
+        if (string.IsNullOrWhiteSpace(Name))
+            throw new InvalidDataException("A pályának nevet kell adni.");
+        if (Size is < MinimumSize or > MaximumSize) throw new InvalidDataException($"A pálya mérete {MinimumSize}–{MaximumSize} csempe lehet.");
         if (MaxHeight is < MinimumRelief or > MaximumRelief) throw new InvalidDataException($"A domborzat magassága {MinimumRelief}–{MaximumRelief} szint lehet.");
         if (InitialState != null && (!InitialState.StartsWith("world-gzip-v1:", StringComparison.Ordinal) || InitialState.Length > 32 * 1024 * 1024))
             throw new InvalidDataException("Ismeretlen vagy túl nagy kiinduló jelenet.");
@@ -768,18 +794,13 @@ public sealed class WorldScenario
             if (!(s.InfiltrationPerHour >= 0 && s.DrainagePerHour >= 0 && s.Fertility is >= 0 and <= 1 && s.BearingCapacity is >= 0 and <= 1
                   && s.PreferredMoisture is >= 0 and <= 1 && s.PreferredTexture is >= 0 and <= 1))
                 throw new InvalidDataException($"{s.Name}: érvénytelen paraméter (arányok 0–1, ráták nem negatívak).");
-            s.Horizons ??= new();
             if (s.Horizons.Count > 8) throw new InvalidDataException($"{s.Name}: legfeljebb 8 talajszint lehet.");
             foreach (var h in s.Horizons)
                 if (h == null || string.IsNullOrWhiteSpace(h.Name) || !(h.Depth is > 0 and <= 5)
                     || h.Color is not { Length: 7 } || h.Color[0] != '#' || !uint.TryParse(h.Color.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
                     throw new InvalidDataException($"{s.Name}: minden talajszintnek neve, 0–5 m vastagsága és #RRGGBB színe legyen.");
         }
-        HeightPaint ??= new(); ForestPaint ??= new(); ForestFelling ??= new(); Species ??= new(); Springs ??= new(); Missions ??= new();
-        ElevationZones ??= ElevationZoneDefinition.Defaults();
         if (!(ProfileScale is >= 1 and <= 30)) throw new InvalidDataException("A talajszelvény nagyítása 1–30 legyen.");
-        GroundMaterials ??= GroundMaterialDefinition.Defaults();
-        if (GroundMaterials.Count is 0 or > 32) throw new InvalidDataException("A pályának 1–32 felszínanyaga legyen.");
         var materials = new HashSet<string>(StringComparer.Ordinal);
         foreach (var m in GroundMaterials) {
             if (m == null || string.IsNullOrWhiteSpace(m.Id) || string.IsNullOrWhiteSpace(m.Name) || !materials.Add(m.Id))
@@ -788,7 +809,6 @@ public sealed class WorldScenario
             if (m.Color is not { Length: 7 } || m.Color[0] != '#' || !uint.TryParse(m.Color.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
                 throw new InvalidDataException($"{m.Name}: a szín #RRGGBB legyen.");
         }
-        Biomes ??= BiomeDefinition.Defaults();
         if (Biomes.Count > 32) throw new InvalidDataException("Egy pályán legfeljebb 32 biom lehet.");
         var biomes = new HashSet<string>(StringComparer.Ordinal);
         foreach (var b in Biomes) {
@@ -800,9 +820,7 @@ public sealed class WorldScenario
                 if (!materials.Contains(ground)) throw new InvalidDataException($"{b.Name}: a felszíne a pálya egy felszínanyaga legyen ({ground}).");
             if (b.Color is not { Length: 7 } || b.Color[0] != '#' || !uint.TryParse(b.Color.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
                 throw new InvalidDataException($"{b.Name}: a szín #RRGGBB legyen.");
-            b.Description ??= "";
         }
-        if (ElevationZones.Count is 0 or > 8) throw new InvalidDataException("A pályának 1–8 magassági öve legyen.");
         var zones = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < ElevationZones.Count; i++) {
             var z = ElevationZones[i];
@@ -813,8 +831,6 @@ public sealed class WorldScenario
             if (z.Color is not { Length: 7 } || z.Color[0] != '#' || !uint.TryParse(z.Color.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
                 throw new InvalidDataException($"{z.Name}: a szín #RRGGBB legyen.");
         }
-        Roads ??= new(); Sawmills ??= new(); Depots ??= new();
-        Compartments ??= new();
         var managedTiles = new HashSet<int>();
         foreach (var corners in Compartments) {
             if (!ForestBoundary.TryFill(corners, Size, Size, out var tiles) || tiles.Any(tile => !managedTiles.Add(tile)))
@@ -823,7 +839,6 @@ public sealed class WorldScenario
         if (StandTreatments != null && StandTreatments.Any(p => p.Key < 0 || p.Key >= Size * Size ||
             p.Value.Percent is < 1 or > 99 || p.Value.Conversion && !p.Value.ContinuousCover))
             throw new InvalidDataException("Érvénytelen részlet vagy kivételi erély a kezelési tervben.");
-        IndustryKinds ??= new();
         if (IndustryKinds.Any(entry => !Sawmills.Contains(entry.Key) || !Enum.IsDefined(entry.Value)))
             throw new InvalidDataException("Ismeretlen üzem vagy érvénytelen üzemtípus a pályán.");
         if (Roads.Count > 512 || Sawmills.Count > 32 || Depots.Count > 32) throw new InvalidDataException("Túl sok út, malom vagy telephely a pályán.");

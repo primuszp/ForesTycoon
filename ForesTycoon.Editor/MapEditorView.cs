@@ -43,7 +43,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         (MapLayer.Tracks, "Utak és épületek", "Kezdő utak, fűrészmalmok és telephely. Szerkeszthető: út két kattintással, épület egy kattintással."),
         (MapLayer.Trafficability, "Járhatóság", "A járhatósági szabály eredménye most, burkolatlan csempéken.") };
 
-    private static readonly int[] MapSizes = { 32, 48, 64, 96, 128 };
+    private static readonly int[] MapSizes = { WorldScenario.MinimumSize, 32, 48, 64, 96, WorldScenario.MaximumSize };
 
     internal void Draw(GameWorld world)
     {
@@ -106,13 +106,20 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         ImGui.EndDisabled();
         EditorStyle.Section("Méret");
         ImGui.BeginDisabled(captured);
-        int sizeIndex = Array.IndexOf(MapSizes, scene.World.Size);
+        static string SizeLabel(int n) => $"{n} × {n} csempe";
         ImGui.SetNextItemWidth(-1);
-        if (ImGui.Combo("##size", ref sizeIndex, MapSizes.Select(n => $"{n} × {n} csempe").ToArray(), MapSizes.Length) && sizeIndex >= 0 && MapSizes[sizeIndex] != scene.World.Size)
+        if (ImGui.BeginCombo("##size", SizeLabel(scene.World.Size)))
         {
-            scene.Resize(MapSizes[sizeIndex]);
-            ResetMapSelection();
-            ApplyScenario(world, $"A pálya mérete {scene.World.Size} × {scene.World.Size}; a festés és az építmények törlődtek a csempék újraszámozása miatt. Visszavonás: Ctrl+Z.");
+            foreach (int size in MapSizes) {
+                bool selected = scene.World.Size == size;
+                if (ImGui.Selectable(SizeLabel(size), selected) && !selected) {
+                    scene.Resize(size);
+                    ResetMapSelection();
+                    ApplyScenario(world, $"A pálya mérete {SizeLabel(size)}. Az újraszámozás törölte a festést és az építményeket. Ctrl+Z visszaállítja őket.");
+                }
+                if (selected) ImGui.SetItemDefaultFocus();
+            }
+            ImGui.EndCombo();
         }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("A méretváltás törli a festést, a forrásokat és a kezdő építményeket. Ctrl+Z visszaállítja őket.");
         ImGui.EndDisabled();

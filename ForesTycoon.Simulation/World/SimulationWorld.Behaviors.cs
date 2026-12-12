@@ -82,7 +82,7 @@ namespace ForesTycoon
         {
             var keys = DynamicsRuntime.Keys(dynamics.Document, RuleWorldFields);
             var preparing = System.Threading.Tasks.Task.Run(() => new WorldBehaviorPolicy(BehaviorModel.FromJson(json), keys, ruleValues.ReadRule));
-            while (SimulationWork.TaskPending(preparing)) yield return 1;
+            while (SimulationWork.TaskPending(preparing)) yield return SimulationWork.Wait();
             var replacement = preparing.GetAwaiter().GetResult();
             replacement.Controllers.PreserveUnchanged(behaviorPolicy.Controllers);
             if (ResponseSignature(behaviorPolicy.Document) != ResponseSignature(replacement.Document)) {

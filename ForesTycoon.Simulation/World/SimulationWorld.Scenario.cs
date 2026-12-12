@@ -130,15 +130,14 @@ namespace ForesTycoon
             var scenario = project.World;
             // Painting and construction use the authored graphs before journal publication below.
             var preparing = Task.Run(() => PrepareRuleProject(project, ReadWorldValue));
-            while (SimulationWork.TaskPending(preparing)) yield return 64;
+            while (SimulationWork.TaskPending(preparing)) yield return SimulationWork.Wait();
             var prepared = preparing.GetAwaiter().GetResult();
             forest.ResponseRules = Environment.ResponseRules = prepared.Policy.Responses;
             Logistics.Behaviors = prepared.Policy;
             Logistics.Gameplay = wildlife.Gameplay = map.Gameplay = prepared.Policy.Gameplay;
             // The painted map is the initial state: terrain (and so water) first, then the forest that grows on it.
             if (scenario != null) {
-                ForestSpeciesBook.Apply(SpeciesEdits(scenario));
-                worldSpecies = ForestSpeciesBook.CaptureContext();
+                worldSpecies = ForestSpeciesBook.Apply(SpeciesEdits(scenario));
                 worldSpeciesDefinitions = scenario.Species?.ToArray();
                 if (scenario.InitialState != null) {
                     var changed = new WorkResult<int[]>();
@@ -152,7 +151,7 @@ namespace ForesTycoon
                 foreach (int unit in BuildSceneStructuresWork(scenario)) yield return unit;
             }
             var command = Task.Run(() => new SetRuleProjectCommand(project.ToJson()));
-            while (SimulationWork.TaskPending(command)) yield return 64;
+            while (SimulationWork.TaskPending(command)) yield return SimulationWork.Wait();
             Enqueue(command.GetAwaiter().GetResult());
             do { ContinueCommands(16); yield return 16; } while (commands.WorkPending);
         }

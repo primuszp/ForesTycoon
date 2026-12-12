@@ -47,7 +47,7 @@ internal sealed partial class RuleWorkspaceView
         if (commonSelection == null || CommonPage(commonSelection) != target)
             commonSelection = target == EditorPage.Library ? "library" : lastCommon.GetValueOrDefault(target);
     }
-    internal void Reset(RuleProject project) { book.Reset(project); activeCommonKey = null; }
+    internal void Reset(RuleProject project) { book.Reset(project); activeCommonKey = null; pendingCommonChange = false; }
     internal void ResetCalculation() { book.ResetCalculation(); activeCommonKey = null; }
     internal void CommitEdits() { behaviors.CommitEdit(); book.CommitEdit(); dynamicsEditor.EquationEditor.CommitEdit(); }
     internal void StoreTemplate(BehaviorGraph graph) => context.Library.Store(graph);

@@ -96,27 +96,34 @@ internal sealed partial class RuleEditorView
     private bool PreviewCurrent() => previewBuild.Completion == null && appliedScenario == document.PreviewMapKey();
 
     // ── Where the work stands: file, test world, game ────────────────────
-    private (string Path, DateTime Written, string Key) sceneFile;
+    private (string Path, string Revision, string Key) sceneFile;
+    private (long Version, string Key) sceneDocument;
     /// <summary>The scene file's content in the same normal form as the edited document; re-read only when the file changes.</summary>
     private string SceneFileKey()
     {
         try {
-            if (!System.IO.File.Exists(scenePath)) return null;
-            var written = System.IO.File.GetLastWriteTimeUtc(scenePath);
-            if (sceneFile.Path != scenePath || sceneFile.Written != written) {
-                sceneFile = (scenePath, written, SceneKey(RuleProject.FromJson(System.IO.File.ReadAllText(scenePath))));
+            string revision = RuleProjectFile.Revision(scenePath);
+            if (revision == null) return null;
+            if (sceneFile.Path != scenePath || sceneFile.Revision != revision) {
+                var file = RuleProjectFile.Read(scenePath);
+                if (file.Text == null) return null;
+                sceneFile = (scenePath, file.Revision, SceneKey(RuleProject.FromJson(file.Text)));
             }
             return sceneFile.Key;
-        } catch (Exception e) when (e is System.IO.IOException or System.IO.InvalidDataException or System.Text.Json.JsonException) { return null; }
+        } catch (Exception e) when (Expected(e)) { return null; }
     }
     private (bool SceneSaved, bool WorldCurrent) statusCache;
     private int statusFrame = -1000;
 
-    private string SceneDocumentKey(GameWorld world) => SceneKey(CollectProject());
+    private string SceneDocumentKey()
+    {
+        if (sceneDocument.Key == null || sceneDocument.Version != document.Version)
+            sceneDocument = (document.Version, SceneKey(CollectProject()));
+        return sceneDocument.Key;
+    }
     // The saved file and the edited document are compared in the form the game runs: migrated and normalised alike.
     private static string SceneKey(RuleProject project)
     {
-        project = project.Clone();
         try { project = GameWorld.NormalizeRuleProject(project); } catch (Exception e) when (Expected(e)) { }
         return EditorDocument.RevisionOf(project);
     }
@@ -130,12 +137,12 @@ internal sealed partial class RuleEditorView
         RefreshWorkshopRevision(world);
     }
 
-    private void RefreshStatus(GameWorld world)
+    private void RefreshStatus()
     {
-        // Serializing the whole scene is not free: refresh twice a second.
+        // Check for external edits periodically. Only normalise changed documents.
         if (ImGui.GetFrameCount() - statusFrame > 30) {
             statusFrame = ImGui.GetFrameCount();
-            statusCache = (SceneFileKey() is string saved && saved == SceneDocumentKey(world), PreviewCurrent());
+            statusCache = (SceneFileKey() is string saved && saved == SceneDocumentKey(), PreviewCurrent());
         }
     }
 

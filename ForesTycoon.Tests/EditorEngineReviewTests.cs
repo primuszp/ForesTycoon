@@ -5,6 +5,19 @@ namespace ForesTycoon.Tests;
 
 public sealed class EditorEngineReviewTests
 {
+    [Fact]
+    public void RuntimeSnapshotsPreserveTheAlgorithmBaseRevision()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        var reference = new AlgorithmGraphReference { Revision = new string('a', 64), BaseRevision = new string('b', 64) };
+        typeof(SimulationWorld).GetField("algorithmGraphs", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .SetValue(world, reference);
+        var project = world.RuleProjectDocument;
+        Assert.NotSame(reference, project.Algorithms);
+        Assert.Equal(reference.BaseRevision, project.Algorithms.BaseRevision);
+        Assert.Equal(reference.BaseRevision, world.CaptureCheckpoint().Algorithms.BaseRevision);
+    }
+
     [Theory]
     [InlineData(1)] [InlineData(10)] [InlineData(180)]
     public void PausedExplicitTimeCompletesEveryRequestedTick(int seconds)

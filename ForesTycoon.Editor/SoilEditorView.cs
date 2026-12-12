@@ -24,11 +24,13 @@ internal sealed class SoilEditorView(EditorPageContext context)
         for (int i = 0; i < scene.World.SoilTypes.Count; i++)
             if (SoilSwatch(scene.World.SoilTypes[i], i == selectedSoilType, "type" + i)) selectedSoilType = i;
         ImGui.Spacing();
+        ImGui.BeginDisabled(scene.World.SoilTypes.Count >= WorldScenario.MaximumSoilTypes);
         if (ImGui.Button("Új talajtípus", new Vec2(-1, 0)))
         {
             scene.CopySoil(scene.World.SoilTypes[selectedSoilType]); selectedSoilType = scene.World.SoilTypes.Count - 1;
             message = "Új talajtípus. Festéssel kerül a térképre.";
         }
+        ImGui.EndDisabled();
         var type = scene.World.SoilTypes[selectedSoilType];
         bool used = scene.World.SoilPaint.ContainsValue(type.Id) || (scene.World.InitialState != null &&
             Enumerable.Range(0, world.Map.Tiles.Count).Any(t => world.Soils.Profile(t).Id == type.Id));

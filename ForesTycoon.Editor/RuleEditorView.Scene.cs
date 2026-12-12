@@ -83,15 +83,19 @@ internal sealed partial class RuleEditorView
         statusFrame = -1000;
     }
 
+    private void UseNewScenePath()
+    {
+        string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ForesTycoon", "scenes");
+        projectPath = scenePath = Path.Combine(directory, $"palya-{Guid.NewGuid():N}.project.json");
+    }
+
     private void BeginNewScene(GameWorld world, WorldScenario scenario)
     {
         CompleteEdits();
         var project = CollectProject();
         project.World = scenario;
-        string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ForesTycoon", "scenes");
-        string destination = Path.Combine(directory, $"palya-{Guid.NewGuid():N}.project.json");
         LoadProject(world, project);
-        projectPath = scenePath = destination;
+        UseNewScenePath();
         scenarioBuilt = true;
         ApplyScenario(world, "Új jelenet. A Jelenet menüben választhatsz mentési helyet.");
     }
@@ -106,7 +110,7 @@ internal sealed partial class RuleEditorView
     {
         CompleteEdits();
         var operation = workflow.OpenScene(path, Runtime(world), project => {
-            LoadProject(world, project);
+            ActivateProject(world, project);
             RequestPreviewBuild(world, EditorDocument.ForSandbox(project));
         });
         scenarioBuilt = true;

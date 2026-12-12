@@ -152,6 +152,10 @@ dotnet run --project ForesTycoon.Editor -- --project-file-revision projekt.json
 dotnet run --project ForesTycoon.Editor -- --publish-project projekt.json.draft.json projekt.json --expected <fájlrevízió>
 ```
 
+A szerkesztő `--simulate-project` és a játék `--run-rule-project` parancsa azonos
+formátumú idősorba (`trace`) menti a világmezőket (`fields`) és a készleteket
+(`stocks`). A kezdőállapot után minden 30. lépésről és az utolsó állapotról készül minta.
+
 A rendszermodell-export a mennyiségeket, folyamatokat (mit olvasnak és írnak,
 melyik készlet áramlásai), hatásokat, összecsatolt csoportokat, fő köröket és nyitott
 készleteket tartalmazza, a projekt saját készleteivel és képleteivel együtt.

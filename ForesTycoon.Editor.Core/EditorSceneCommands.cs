@@ -11,7 +11,7 @@ internal sealed partial class EditorSceneCommands(EditorDocument document)
 
     internal void Edit<T>(T target, Action<T> change) where T : class
     {
-        if (!Owns(target)) throw new InvalidOperationException("Az elem már nem a megnyitott pálya része.");
+        RequireTarget(target);
         document.History.Execute("pálya módosítása", () => { change(target); document.Invalidate(); });
     }
     internal void EditWorld(Action<WorldScenario> change) => Edit(World, change);

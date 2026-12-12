@@ -100,6 +100,23 @@ public sealed class EditorReadModelTests
     }
 
     [Fact]
+    public void FieldAnalysisIncludesFlowDestinationsAndConditionsWithoutCountingOneRuleTwice()
+    {
+        var rule = new WorldRule { Scope = "tile", ConditionGraph = new() {
+            Nodes = new() { new() { Operation = BehaviorOperation.Input, Key = "moisture" } } },
+            Effects = new() {
+                new() { Mode = "flow", To = "surfaceWater", Influence = new() },
+                new() { Mode = "add", Target = "surfaceWater", Formula = "surfaceWater # moisture" }
+            } };
+        var uses = RuleEditorView.FieldUses(new[] { rule });
+        Assert.Single(uses.Single(u => u.Key == "tile.moisture").Readers);
+        var water = uses.Single(u => u.Key == "tile.surfaceWater");
+        Assert.Equal(2, water.Writers.Count);
+        Assert.False(water.Shared);
+        Assert.Single(water.Readers);
+    }
+
+    [Fact]
     public void FieldAnalysisResultsAreFrozenAndRefreshAfterAnEdit()
     {
         var (document, session, rule) = Open(); session.Edit(rule, value => value.Enabled = true); var first = session.FieldUses();

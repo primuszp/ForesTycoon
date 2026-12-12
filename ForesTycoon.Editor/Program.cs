@@ -98,7 +98,7 @@ namespace ForesTycoon.Editor
                 RuleEditorSmokeTest.Run();
                 using var smokeWindow = new EditorWindow(null, true); smokeWindow.Run(); return;
             }
-            string file = System.IO.File.Exists(RuleProject.DefaultPath) ? RuleProject.DefaultPath : null, worldFile = null;
+            string file = null, worldFile = null;
             bool explicitProject = false;
             for (int i = 0; i < args.Length; i += 2)
             {
@@ -107,6 +107,7 @@ namespace ForesTycoon.Editor
                 else if (args[i] == "--world") worldFile = args[i + 1];
                 else throw new ArgumentException("Ismeretlen kapcsoló: " + args[i]);
             }
+            if (file == null && worldFile == null && System.IO.File.Exists(RuleProject.DefaultPath)) file = RuleProject.DefaultPath;
             using var window = new EditorWindow(file, worldFile: worldFile, explicitProject: explicitProject); window.Run();
         }
     }

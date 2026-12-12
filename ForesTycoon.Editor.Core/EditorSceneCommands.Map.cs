@@ -8,6 +8,7 @@ namespace ForesTycoon.Editor.Core;
 internal sealed partial class EditorSceneCommands
 {
     internal void Resize(int size) => EditWorld(world => {
+        if (size is < WorldScenario.MinimumSize or > WorldScenario.MaximumSize) throw new ArgumentOutOfRangeException(nameof(size));
         if (world.Size == size) return;
         if (world.InitialState != null) throw new InvalidOperationException("A rögzített jelenet mérete nem változtatható.");
         world.Size = size; world.SoilPaint.Clear(); world.HeightPaint.Clear(); world.ForestPaint.Clear(); world.ForestFelling.Clear(); world.Springs.Clear();

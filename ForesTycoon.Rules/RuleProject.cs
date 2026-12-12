@@ -126,6 +126,7 @@ public sealed class RuleTemplate
 /// <summary>Immutable graph bundle, compiled by the host before changing the running algorithms.</summary>
 public sealed class AlgorithmGraphReference
 {
+    internal AlgorithmGraphReference Clone() => (AlgorithmGraphReference)MemberwiseClone();
     public string Revision { get; set; } = "";
     public string BundlePath { get; set; } = "";
     public string WorkspaceRoot { get; set; } = "";

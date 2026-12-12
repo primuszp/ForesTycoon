@@ -40,10 +40,16 @@ internal static class AuthoringOperations
             model.Controllers.Add(controller);
         } else throw new InvalidDataException("A sablonhoz nincs gráf.");
     }
-    internal static string[] StockConsumers(RuleProject document, string stock) =>
-        document.Behaviors.Graphs.Where(g => g.Nodes.Any(n => n.Operation == BehaviorOperation.NamedValue && n.Key == "stock." + stock)).Select(g => g.Name)
-            .Concat(document.Dynamics.Flows.Where(f => f.From == stock || f.To == stock || f.Rate.Nodes.Any(n => n.Operation == BehaviorOperation.NamedValue && n.Key == "stock." + stock)).Select(f => f.Name))
+    internal static string[] StockConsumers(RuleProject document, string stock)
+    {
+        string key = "stock." + stock;
+        bool Reads(BehaviorGraph? graph) => graph?.Nodes.Any(n => n.Operation == BehaviorOperation.NamedValue && n.Key == key) == true;
+        return document.Dynamics.Flows.Where(f => f.From == stock || f.To == stock || Reads(f.Rate)).Select(f => f.Name)
+            .Concat(document.Behaviors.Graphs.Where(Reads).Select(g => g.Name))
+            .Concat(document.Rules.Where(r => RuleFieldAnalysis.Reads(r).Contains(key)).Select(r => r.Name))
+            .Concat(document.World?.Missions.Where(m => m.Metric == key).Select(m => m.Title) ?? Enumerable.Empty<string>())
             .Distinct().ToArray();
+    }
     /// <summary>
     /// Makes a quantity influence a graph's result: result × max(0, 1 + strength × (quantity − reference)).
     /// The constants stay editable nodes. Returns the strength node's ID.

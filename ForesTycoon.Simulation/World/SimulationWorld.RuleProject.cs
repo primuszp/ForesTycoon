@@ -31,10 +31,7 @@ partial class SimulationWorld
         World = ruleProjectWorld == null ? null : RuleProject.FromJson(new RuleProject { World = ruleProjectWorld }.ToJson()).World };
     /// <summary>The world map of the active project: used by the next new world, never applied to the running one.</summary>
     private WorldScenario ruleProjectWorld;
-    private AlgorithmGraphReference AlgorithmSnapshot() => algorithmGraphs == null ? null : new() {
-        Revision = algorithmGraphs.Revision, BundlePath = algorithmGraphs.BundlePath,
-        WorkspaceRoot = algorithmGraphs.WorkspaceRoot, HostVersion = algorithmGraphs.HostVersion
-    };
+    private AlgorithmGraphReference AlgorithmSnapshot() => algorithmGraphs?.Clone();
     internal IReadOnlyDictionary<string, double> DynamicsValues => dynamics.Values;
     internal string DynamicsError => dynamics.LastError;
     internal double ReadRuleValue(string key) => key.StartsWith("stock.", StringComparison.Ordinal) ? dynamics.Read(key)
@@ -53,11 +50,18 @@ partial class SimulationWorld
     /// Brings an older document to the current version in place: the one migration the game and the editor share.
     /// Only version 1 documents receive the starter rules; a later rule book is authoritative, even an empty one.
     /// </summary>
-    internal static void MigrateRuleProject(RuleProject project)
+    internal static void MigrateRuleProject(RuleProject project, bool forRuntime = false)
     {
         project.Rules ??= new(); project.Fields ??= new(); project.RemovedStarters ??= new();
-        if (project.Version == 1) RuleEngine.AddMissingStarters(project.Rules, project.RemovedStarters);
+        bool legacy = project.Version == 1;
+        if (legacy) RuleEngine.AddMissingStarters(project.Rules, project.RemovedStarters);
         RuleProjectMigrations.UpgradeProject(project);
+        // Only version one inherited missing defaults. Modern drafts stay editable without adding bindings.
+        if (!legacy && !forRuntime) return;
+        var graphs = project.Behaviors.Graphs;
+        foreach (var hook in WorldBehaviorPolicy.Hooks)
+            if (!graphs.Any(g => g != null && g.Hook == hook.Id && g.Kind == hook.Kind && !g.ObjectId.HasValue))
+                graphs.Add(legacy ? WorldBehaviorPolicy.DefaultGraph(hook) : WorldBehaviorPolicy.InactiveGraph(hook));
     }
     internal static RuleProject NormalizeRuleProject(RuleProject project)
     {
@@ -70,7 +74,6 @@ partial class SimulationWorld
     {
         ArgumentNullException.ThrowIfNull(project);
         var copy = project.Clone();
-        bool seedLegacyGraphs = copy.Version == 1;
         if (copy.Schema != "forest-rule-project" || copy.Version < 1 || copy.Version > RuleProject.CurrentVersion || string.IsNullOrWhiteSpace(copy.Name)
             || copy.Tuning == null || copy.Behaviors?.Graphs == null || copy.Behaviors.Graphs.Count > 512) throw new InvalidDataException("Ismeretlen vagy hiányos szabályprojekt.");
         if (copy.Algorithms is AlgorithmGraphReference algorithms && (algorithms.Revision?.Length != 64
@@ -79,17 +82,11 @@ partial class SimulationWorld
             || !Path.IsPathFullyQualified(algorithms.WorkspaceRoot))) throw new InvalidDataException("Hibás algoritmusgráf-hivatkozás.");
         copy.World?.Validate();
         foreach (var species in copy.World?.Species ?? new()) _ = ShapeOverride(species);
-        MigrateRuleProject(copy);
+        MigrateRuleProject(copy, forRuntime: true);
         _ = new PresentationProfile(copy.Presentation);
         var tuning = GameTuning.FromOverrides(copy.Tuning);
         var runtime = new DynamicsRuntime(copy.Dynamics, RuleWorldFields, readWorld);
-        // Every host query has an explicit editable graph. Missing authored bindings remain inactive.
-        foreach (var hook in WorldBehaviorPolicy.Hooks)
-            if (!copy.Behaviors.Graphs.Any(g => g != null && g.Hook == hook.Id && g.Kind == hook.Kind && !g.ObjectId.HasValue))
-                copy.Behaviors.Graphs.Add(seedLegacyGraphs ? WorldBehaviorPolicy.DefaultGraph(hook) : WorldBehaviorPolicy.InactiveGraph(hook));
         var policy = new WorldBehaviorPolicy(copy.Behaviors, DynamicsRuntime.Keys(copy.Dynamics, RuleWorldFields), runtime.Read, prepareExecutables);
-        // Only old documents need migration. An authored book is authoritative, including an empty one.
-        copy.Rules ??= new(); copy.Fields ??= new(); copy.RemovedStarters ??= new();
         var engine = new RuleEngine(copy.Rules, copy.Fields, copy.Dynamics.Stocks.Select(s => s.Id), readRule ?? (_ => 0), prepareExecutables) { RemovedStarters = copy.RemovedStarters };
         return (copy, tuning, runtime, policy, engine);
     }
@@ -127,9 +124,8 @@ partial class SimulationWorld
         SceneResources?.InvalidateGround();
         // Species numbers are world content the rules read; a project change installs them for the whole process.
         var previousSpecies = ForestSpeciesBook.CaptureContext();
-        ForestSpeciesBook.Apply(SpeciesEdits(ruleProjectWorld ?? (worldSpeciesDefinitions == null ? null : new WorldScenario { Species = worldSpeciesDefinitions.ToList() })));
-        worldSpecies = ForestSpeciesBook.CaptureContext();
-        refresh |= !ReferenceEquals(previousSpecies, ForestSpeciesBook.CaptureContext());
+        worldSpecies = ForestSpeciesBook.Apply(SpeciesEdits(ruleProjectWorld ?? (worldSpeciesDefinitions == null ? null : new WorldScenario { Species = worldSpeciesDefinitions.ToList() })));
+        refresh |= !ReferenceEquals(previousSpecies, worldSpecies);
         // Springs are part of the hydrology the rules run: a project change moves, adds or stops them at once.
         Environment.Springs = ruleProjectWorld?.Springs;
         algorithmGraphs = next.Document.Algorithms ?? AlgorithmRuntimeManifest.CurrentReference;
@@ -146,7 +142,7 @@ partial class SimulationWorld
             var project = source(); RequireAlgorithmRuntime(project.Algorithms);
             return PrepareRuleProject(project, ruleValues.ReadWorld, ruleValues.ReadRule);
         });
-        while (SimulationWork.TaskPending(preparing)) yield return 64;
+        while (SimulationWork.TaskPending(preparing)) yield return SimulationWork.Wait();
         var next = preparing.GetAwaiter().GetResult();
         foreach (int unit in next.Engine.PreserveWork(ruleEngine, this)) yield return unit;
         InstallRuleProject(next);

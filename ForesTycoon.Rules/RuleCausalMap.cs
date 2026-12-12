@@ -67,7 +67,7 @@ public sealed class RuleCausalMap
                 var target = Local(scope, effect.Target, schema);
                 var to = target == null ? null : Resolve(target); if (to == null) continue;
                 RuleCurve.TryParse(effect.Formula, out var curve);
-                foreach (string name in Mentioned(scope, rule.Condition + " " + string.Join(" ", (rule.ConditionGraph?.Nodes ?? new()).Concat(effect.Computation?.Nodes ?? new()).Select(n => n.Key)) + " " + (effect.Influence?.Compile() ?? effect.Formula), schema)) {
+                foreach (string name in Mentioned(scope, rule.Condition + "\n" + string.Join(" ", (rule.ConditionGraph?.Nodes ?? new()).Concat(effect.Computation?.Nodes ?? new()).Select(n => n.Key)) + "\n" + effect.Formula, schema)) {
                     var from = Resolve(name);
                     if (from == null || from.Key == to.Key && effect.Mode == "set") continue;
                     int sign = curve != null && Local(scope, curve.Input, schema) == name && !(curve.Tail ?? "").Contains(curve.Input) ? curve.Sign : 0;
@@ -81,8 +81,17 @@ public sealed class RuleCausalMap
 
     // Names in formulas are scope fields (“health”) or relation fields (“tile.waterSupply”); both become entity.field keys.
     private static readonly Regex Identifier = new(@"[\p{L}_][\p{L}\p{N}_.]*", RegexOptions.Compiled);
+    internal static IEnumerable<string> Identifiers(string text)
+    {
+        if (string.IsNullOrEmpty(text)) yield break;
+        foreach (var line in text.Split('\n')) {
+            int comment = line.IndexOf('#');
+            foreach (Match match in Identifier.Matches(comment < 0 ? line : line[..comment]))
+                yield return match.Value.TrimEnd('.');
+        }
+    }
     private static IEnumerable<string> Mentioned(RuleEntitySchema scope, string text, RuleSchema schema) =>
-        Identifier.Matches(text ?? "").Select(m => Local(scope, m.Value.TrimEnd('.'), schema)).Where(k => k != null).Distinct();
+        Identifiers(text).Select(name => Local(scope, name, schema)).Where(k => k != null).Distinct();
 
     /// <summary>How a rule on <paramref name="scope"/> names the field <paramref name="key"/>: its own field, or through a relation. Null: unreachable.</summary>
     public static string NameIn(RuleSchema schema, string scope, string key)
@@ -96,7 +105,7 @@ public sealed class RuleCausalMap
         return relation != null && schema.Find(entity).Fields.Concat(schema.Find(entity).Summaries).Any(f => f.Name == field) ? relation.Name + "." + field : null;
     }
 
-    private static string Local(RuleEntitySchema scope, string name, RuleSchema schema)
+    internal static string Local(RuleEntitySchema scope, string name, RuleSchema schema)
     {
         if (scope.Fields.Concat(scope.Summaries).Any(f => f.Name == name)) return scope.Id + "." + name;
         if (name.StartsWith("world.", StringComparison.Ordinal) && schema.Find("world") is { } world &&
