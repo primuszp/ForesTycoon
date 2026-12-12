@@ -1,12 +1,27 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using OpenTK.Mathematics;
 namespace ForesTycoon
 {
     internal sealed class WorldContentRenderer : IDisposable
     {
-        private ImportedSceneAsset mill,fish;
+        private ImportedSceneAsset mill, localMill, fish;
+        private bool checkedLocalMill;
+        private readonly RailwayRenderer railways = new();
+        internal static ImportedSceneAsset LoadLocal(string file, float width, float footprint = 0)
+        {
+            string path = Path.Combine("Assets", "Licensed", file);
+            if (!File.Exists(Path.Combine(AppContext.BaseDirectory, path))) return null;
+            try { return new ImportedSceneAsset(path, width, footprint: footprint); }
+            catch (Exception e) when (e is IOException or InvalidDataException or NotSupportedException)
+            {
+                System.Diagnostics.Trace.WriteLine($"Skipping optional model {file}: {e.Message}");
+                return null;
+            }
+        }
+
         // Detached stock props in the supplied mill model (two rows of logs and loose lumber).
         // The actual wood in the yard is drawn from the mill's published inventory.
         private static readonly HashSet<string> millStockProps = new(StringComparer.Ordinal) {
@@ -35,7 +50,8 @@ namespace ForesTycoon
         }
         internal void DrawMills(Terrain terrain,ForestryLogistics logistics,GraphicsSettings settings)
         {
-            if(logistics==null||logistics.Mills.Count==0)return;
+            if (logistics == null) return;
+            railways.Draw(terrain, logistics.Railways, settings);
             bool sawmills = false;
             foreach (var building in logistics.Mills) {
                 if (building.Works is { Operational: false } works) {
@@ -47,12 +63,20 @@ namespace ForesTycoon
                 else sawmills = true;
             }
             if (!sawmills) return;
-            mill??=new ImportedSceneAsset("Assets/Buildings/sawmill.glb",DioramaScale.SawmillWidth(terrain.TileWidth,terrain.TileHeight),
-                footprint:DioramaScale.SawmillFootprint(terrain.TileWidth,terrain.TileHeight), omitNodes:millStockProps);
-            using var state=mill.BeginBatch();
+            float width = DioramaScale.SawmillWidth(terrain.TileWidth, terrain.TileHeight);
+            float footprint = DioramaScale.SawmillFootprint(terrain.TileWidth, terrain.TileHeight);
+            bool detailed = settings.Enhanced && settings.Textures;
+            if (detailed && !checkedLocalMill) {
+                localMill = LoadLocal("building_009.glb", width, footprint);
+                checkedLocalMill = true;
+            }
+            var model = detailed ? localMill : null;
+            model ??= mill ??= new ImportedSceneAsset("Assets/Buildings/sawmill.glb", width,
+                footprint: footprint, omitNodes: millStockProps);
+            using var state = model.BeginBatch();
             foreach(var building in logistics.Mills){
                 if (building.Kind is (ForestIndustry.Sawmill or ForestIndustry.EstateSawmill) && building.Works is not { Operational: false, Condition: >= 1 })
-                    mill.DrawStatic(building.Position,settings,state);
+                    model.DrawStatic(building.Position,settings,state);
             }
         }
         // Construction (or repair) progress for the site model: the share of the build time already worked.
@@ -85,6 +109,6 @@ namespace ForesTycoon
                 }
             });
         }
-        public void Dispose(){fish?.Dispose();mill?.Dispose();}
+        public void Dispose(){fish?.Dispose();mill?.Dispose();localMill?.Dispose();railways.Dispose();}
     }
 }

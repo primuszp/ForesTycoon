@@ -294,10 +294,10 @@ namespace ForesTycoon.Ecology
             return settled;
         }
 
-        private void FellIndividual(ForestTreeStore.Patch patch, int index)
+        private void FellIndividual(ForestTreeStore.Patch patch, int index, float? fallAngle = null)
         {
             ForestTree tree = SettleIndividual(patch.Trees[index], ForestYear) with { AnnualGrowth = default };
-            patch.AddLog(tree);
+            patch.AddLog(tree, fallAngle);
             (patch.Stumps ??= new List<ForestTreeStump>()).Add(new(tree, ForestYear));
             IndividualTrees.RemoveLiving(patch, index);
         }
@@ -341,6 +341,32 @@ namespace ForesTycoon.Ecology
         /// <summary>True while the world's forest day is suspended mid-walk over the tree lists: no stem may move.</summary>
         internal Func<bool> StructureHeld { get; set; }
 
+        // A live processor cuts one named tree, leaving all its wood in a ground log until feeding starts.
+        internal IEnumerable<int> CutStemWork(int id, ulong target, IReadOnlySet<ulong> marked, float fallAngle, WorkResult<bool> cut)
+        {
+            if (StructureHeld?.Invoke() == true || !IndividualTrees.TryGet(id, out var patch) ||
+                marked != null && !marked.Contains(target)) yield break;
+            for (int i = 0; i < patch.Count; i++) {
+                yield return 1;
+                var tree = patch.Trees[i];
+                if (tree.Id != target || !CanFell(tree)) continue;
+                PreserveHarvestPatch(id, patch);
+                FellIndividual(patch, i, fallAngle);
+                yield return 1;
+                foreach (int unit in RefreshFellingWork(id)) yield return unit;
+                cut.Value = true;
+                yield break;
+            }
+        }
+
+        private IEnumerable<int> RefreshFellingWork(int id)
+        {
+            stands[id] = IndividualStand(id, ForestYear);
+            MarkResourceArea(id);
+            foreach (int unit in RefreshChangedResourceRatesWork(ForestYear, currentConditions: true)) yield return unit;
+            CompleteLocalEditRevision();
+        }
+
         internal IEnumerable<int> ExtractTimberWork(int id, float requested, WorkResult<float> result, IReadOnlySet<ulong> marked = null, ulong? target = null)
         {
             // The machine extracts nothing this tick and tries again on the next one.
@@ -378,13 +404,7 @@ namespace ForesTycoon.Ecology
                 felled = true;
                 yield return 1;
             }
-            if (felled)
-            {
-                stands[id] = IndividualStand(id, ForestYear);
-                MarkResourceArea(id);
-                foreach (int unit in RefreshChangedResourceRatesWork(ForestYear, currentConditions: true)) yield return unit;
-                CompleteLocalEditRevision();
-            }
+            if (felled) foreach (int unit in RefreshFellingWork(id)) yield return unit;
             result.Value = loaded;
         }
 

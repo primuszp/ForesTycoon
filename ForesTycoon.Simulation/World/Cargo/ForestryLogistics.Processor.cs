@@ -4,8 +4,11 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon;
 
-internal readonly record struct ProcessorStem(ulong Id, float X, float Y, float Z, ForestSpecies Species, bool Standing = false, float Diameter = 0)
+internal readonly record struct ProcessorStem(ulong Id, float X, float Y, float Z, ForestSpecies Species, bool Standing = false,
+    float Diameter = 0, double GripTime = 0, double FallRemaining = 0, float DirectionX = 1, float DirectionY = 0)
 {
+    internal const double ReachSeconds = 1.2, CloseSeconds = .45, CutSeconds = 2.2, FallSeconds = 1.7;
+    internal const float GripHeight = .7f * WorldScale.MetresToWorld;
     internal Vector3 Point => new(X, Y, Z);
     internal PlanPoint Metres => new(X / WorldScale.MetresToWorld, Y / WorldScale.MetresToWorld);
 }
@@ -13,7 +16,7 @@ internal readonly record struct ProcessorStem(ulong Id, float X, float Y, float 
 partial class ForestryLogistics
 {
     // Horizontal working reach from the processor's reference axle, in physical metres.
-    internal const double ProcessorReach = 8;
+    internal const double ProcessorReach = 8, ProcessorStandOff = 7;
 
     private IEnumerable<int> FindProcessorStemWork(ForestMachine machine, HarvestSite site, WorkResult<ProcessorStem?> result)
     {
@@ -21,11 +24,24 @@ partial class ForestryLogistics
         var tile = terrain.Tiles[machine.Tile];
         terrain.TryGetTileCenter(machine.Tile, out var centre);
         var origin = machine.Kinematics?.Units[0].Axle ?? new PlanPoint(centre.X / WorldScale.MetresToWorld, centre.Y / WorldScale.MetresToWorld);
+        // A cut stem already exists in the ground inventory while its owner is still lowering it.
+        HashSet<ulong> busy = null;
+        foreach (var other in Machines) {
+            if (other == machine || other.State != ForestMachineState.Felling ||
+                other.ProcessorStem is not { Id: > 0 } stem || other.Tile != machine.Tile || other.Upkeep.Broken) continue;
+            (busy ??= new()).Add(stem.Id);
+        }
         double best = double.PositiveInfinity;
-        bool Consider(ulong id, Vector3 point, ForestSpecies species, float diameter = 0, bool standing = false)
+        bool Consider(ulong id, Vector3 point, ForestSpecies species, float diameter = 0, bool standing = false, Vector2 direction = default)
         {
-            var target = new ProcessorStem(id, point.X, point.Y, point.Z, species, standing, diameter);
-            if (machine.ProcessorStem?.Id == id) { result.Value = target; return true; }
+            if (busy?.Contains(id) == true) return false;
+            if (direction == default) direction = Vector2.UnitX;
+            var target = new ProcessorStem(id, point.X, point.Y, point.Z, species, standing, diameter,
+                DirectionX: direction.X, DirectionY: direction.Y);
+            if (machine.ProcessorStem is { } current && current.Id == id) {
+                result.Value = target with { GripTime = current.GripTime, FallRemaining = current.FallRemaining };
+                return true;
+            }
             var delta = new PlanPoint(point.X / WorldScale.MetresToWorld, point.Y / WorldScale.MetresToWorld) - origin;
             double distance = delta.Dot(delta);
             if (distance < best || distance == best && id < result.Value?.Id) {
@@ -38,8 +54,8 @@ partial class ForestryLogistics
         // Collect available shortwood before felling another tree. Marks constrain living trees.
         if (patch.Logs != null) foreach (var log in patch.Logs) {
             yield return 1;
-            var butt = terrain.GroundLogButt(tile, log.Tree, out _, out _);
-            if (Consider(log.Tree.Id, butt, log.Tree.Species, log.Tree.Dimensions.Diameter)) yield break;
+            var butt = terrain.GroundLogButt(tile, log, out var direction, out _);
+            if (Consider(log.Tree.Id, butt, log.Tree.Species, log.Tree.Dimensions.Diameter, direction: direction)) yield break;
         }
         if (patch.UnattributedTimber > 0) Consider(0, centre, ForestSpecies.None);
         if (result.Value.HasValue || Tuning[Tune.SeasonalForestry] >= .5 && !CampOpen(site)) yield break;
@@ -47,16 +63,20 @@ partial class ForestryLogistics
             yield return 1;
             var tree = patch.Trees[i];
             if (site.MarkedTrees != null && !site.MarkedTrees.Contains(tree.Id) || !forest.CanFell(tree)) continue;
-            var butt = terrain.GroundLogButt(tile, tree.Settle(forest.ForestYear), out _, out _);
-            if (Consider(tree.Id, butt, tree.Species, tree.At(forest.ForestYear).Diameter, standing: true)) yield break;
+            TerrainMap.SurfacePoint(tile, tree.U, tree.V, out float x, out float y, out float z);
+            if (Consider(tree.Id, new(x, y, z + ProcessorStem.GripHeight), tree.Species,
+                tree.At(forest.ForestYear).Diameter, standing: true)) yield break;
         }
     }
+
+    internal string FellingSeason(bool thinning) =>
+        thinning && Tuning[Tune.ForestWorkReach] > 0 ? "forest.careSeason" : "forest.fellSeason";
 
     internal bool CampOpen(HarvestSite site)
     {
         var calendar = new ForestWorkCalendar(forest.ForestYear);
         bool fed = site.LastFedDay == calendar.Day || site.Food >= (int)Gameplay.Evaluate("forest.campRation");
-        return calendar.Allows(Gameplay, "forest.fellSeason") &&
+        return calendar.Allows(Gameplay, FellingSeason(site.Thinning)) &&
             Gameplay.Evaluate("forest.campShift", calendar.EvenShift ? 1 : 0, fed ? 1 : 0) >= .5;
     }
 
@@ -67,6 +87,27 @@ partial class ForestryLogistics
         if (site.LastFedDay == day || site.Food < ration) return;
         site.Food -= ration;
         site.LastFedDay = day;
+    }
+
+    // Approach the open end of the current bay. The boom swings about its base,
+    // with the saw in the plane of the arm and the chassis clear of the logs.
+    private (PlanPoint Axle, double Yaw) ProcessorLanding(ForestMachine machine, int tile)
+    {
+        TimberFrames.StackPlace(terrain, tile, out var centre, out var along);
+        terrain.TryGetTileCenter(tile, out var site);
+        var normal = new Vector2(-along.Y, along.X);
+        if (Vector2.Dot(normal, site.Xy - centre) < 0) normal = -normal;
+        int index = Math.Min(125, ForwarderLoading.Count(StackAt(tile)?.Volume ?? 0));
+        var slot = ForwarderLoading.Slot(index, false);
+        // Leave the expansion end free for the forwarder and for new bays.
+        // Once the first bay is full, approach subsequent bays from their far end.
+        float end = slot.X == 0 ? -1 : 1;
+        var facing = (normal - along * (end * .08f)).Normalized();
+        var profile = machine.Kinematics?.Profile ?? VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind);
+        float offset = profile.Steering == SteeringGeometry.Axle ? (float)profile.FrontLength * .5f : 0;
+        var axle = centre + (along * (slot.X + end * TimberHandlingPose.SwingRadius)
+            + new Vector2(-along.Y, along.X) * slot.Y - facing * (TimberHandlingPose.Shoulder + offset)) * ToolScale;
+        return (new PlanPoint(axle.X / WorldScale.MetresToWorld, axle.Y / WorldScale.MetresToWorld), Math.Atan2(facing.Y, facing.X));
     }
 
     private bool ReachProcessorStem(ForestMachine machine, ProcessorStem target, double dt)
@@ -84,11 +125,14 @@ partial class ForestryLogistics
         var start = machine.Kinematics.Units[0].Axle;
         var offset = at - start;
         double length = offset.Length;
-        if (length <= ProcessorReach) return true;
+        // A tree behind the cab or inside the wheelbase cannot be gripped safely.
+        double facing = length > 1e-5 ? Math.Atan2(offset.Y, offset.X) : Math.Atan2(target.DirectionY, target.DirectionX);
         if (machine.ProcessorStem?.Id != target.Id || machine.SteeringDriver.Leg != (long)target.Id)
             machine.SteeringDriver.NewLeg((long)target.Id);
-        double metresPerSecond = machine.Rule("machine.speed", dt) * terrain.TileWidth / scale;
-        machine.Kinematics.MoveOnTrack(start + offset * (Math.Min(length, metresPerSecond * dt) / length));
-        return (at - machine.Kinematics.Units[0].Axle).Length <= ProcessorReach;
+        double speed = machine.Rule("machine.speed", dt) * terrain.TileWidth / scale;
+        double correction = length - Math.Clamp(length, ProcessorStandOff, ProcessorReach);
+        double travel = Math.Clamp(correction, -speed * dt, speed * dt);
+        machine.Kinematics.MoveOnTrack(start + PlanPoint.Forward(facing) * travel, facing);
+        return Math.Abs(correction - travel) < .00001;
     }
 }

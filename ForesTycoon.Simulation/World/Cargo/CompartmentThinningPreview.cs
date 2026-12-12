@@ -117,12 +117,14 @@ internal sealed partial class ForestryLogistics
         if (percent is < 1 or > 99) throw new ArgumentOutOfRangeException(nameof(percent));
         var preview = new CompartmentThinningPreview(parcel, percent, forest.ForestYear);
         var survey = new WorkResult<ThinningPrescription> { Value = new(percent, 0, 0, 0, 0) };
+        var access = new ForestAccess(terrain, this);
+        foreach (int unit in access.SurveyWork()) yield return unit;
         var occupied = new HashSet<int>();
         foreach (int unit in CollectOccupiedWork(occupied, null)) yield return unit;
         foreach (int tile in parcel.Tiles) {
             yield return 1;
             if (occupied.Contains(tile)) preview.OccupiedTiles++;
-            else if (CanDesignate(tile, out _)) {
+            else if (access.Serves(tile) && CanDesignate(tile, out _)) {
                 double before = survey.Value.StandingBasalArea;
                 foreach (int unit in MarkThinningWork(tile, percent, preview.Marks, survey, preview.Eligible)) yield return unit;
                 preview.AreaLimit[tile] = (survey.Value.StandingBasalArea-before) * AllowedThinningPercent(tile, percent) / 100;

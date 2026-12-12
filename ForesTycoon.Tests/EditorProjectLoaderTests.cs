@@ -8,10 +8,13 @@ public sealed class EditorProjectLoaderTests
     public void VersionOneEditorMigrationKeepsTheSameRuleBookAsTheGame()
     {
         var source = RuleProject.CreateDefault(); source.Version = 1; source.Rules.Clear();
+        source.Behaviors.Graphs.Clear();
         source.RemovedStarters.Add("traffic.wear");
         var editor = EditorProjectLoader.Prepare(source);
         var runtime = GameWorld.NormalizeRuleProject(source);
         Assert.Equal(runtime.Rules.Select(r => r.Id), editor.Rules.Select(r => r.Id));
+        Assert.Equal(runtime.Behaviors.ToJson(), editor.Behaviors.ToJson());
+        Assert.Empty(source.Behaviors.Graphs);
         Assert.DoesNotContain(editor.Rules, r => r.Id == "traffic.wear");
     }
     [Theory]
@@ -49,6 +52,32 @@ public sealed class EditorProjectLoaderTests
             Output = "missing", Nodes = new() { new() { Id = "sum", Name = "Összeg", Operation = BehaviorOperation.Add, A = "missing" } } });
         string original = source.ToJson();
         Assert.Equal(original, EditorProjectLoader.Prepare(source).ToJson());
+    }
+
+    [Fact]
+    public void SceneDefaultsAreRestoredOnTheCopyWithoutRejectingUnfinishedSoilEdits()
+    {
+        var source = new RuleProject { World = SimulationWorld.DefaultScenario(42, 16) };
+        source.World.Species = null!;
+        source.World.SoilTypes[0].Saturation = 0;
+        var draft = EditorProjectLoader.Prepare(source);
+        Assert.Null(source.World.Species);
+        Assert.Empty(draft.World.Species);
+        Assert.Equal(0, draft.World.SoilTypes[0].Saturation);
+        Assert.Throws<InvalidDataException>(() => SimulationWorld.ValidateRuleProject(draft));
+    }
+
+    [Fact]
+    public void InvalidNestedDraftObjectsAreRejectedBeforeOpening()
+    {
+        var source = new RuleProject();
+        var controller = BehaviorController.TimedPause("truck");
+        source.Behaviors.Controllers.Add(controller);
+        controller.States[0].Transitions[0].Conditions.Add(null!);
+        Assert.Throws<InvalidDataException>(() => EditorProjectLoader.Prepare(source));
+        source.Behaviors.Controllers.Clear();
+        source.Rules.Add(new() { Effects = new() { null! } });
+        Assert.Throws<InvalidDataException>(() => EditorProjectLoader.Prepare(source));
     }
 
     [Fact]

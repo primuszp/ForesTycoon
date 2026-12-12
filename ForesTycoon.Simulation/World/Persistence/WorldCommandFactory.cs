@@ -16,6 +16,9 @@ namespace ForesTycoon
                 Enum.IsDefined((RoadPaving)record.C) ? (RoadPaving)record.C
                     : throw new InvalidOperationException($"Unknown road surface: {record.C}.")),
             WorldCommandKind.RoadMaintenance => new RoadMaintenanceCommand(record.A, record.B, record.Flag),
+            WorldCommandKind.RailBuild => new RailBuildCommand(System.Text.Json.JsonSerializer.Deserialize<RailPlan>(record.RuleJson)
+                ?? throw new InvalidOperationException("Missing railway plan.")),
+            WorldCommandKind.RailService => new RailServiceCommand(record.A, record.Flag),
             WorldCommandKind.RoadRepair => new RoadRepairCommand(record.A, record.B),
             WorldCommandKind.SkidTrailPath => new SkidTrailPathCommand(record.A, record.B, record.Flag),
             WorldCommandKind.BuyFleetVehicle => new BuyFleetVehicleCommand(record.A, (FleetVehicleType)record.B),

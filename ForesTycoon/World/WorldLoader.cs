@@ -13,6 +13,10 @@ internal static partial class WorldLoader
         return new(TerrainSettings.Default, enableRendering: enableRendering);
     }
 
+    internal const string ForestYearFile = "erdoev.project.json";
+    internal static string ForestYearPath() => System.IO.Path.Combine(
+        System.IO.Path.GetDirectoryName(OpeningScenePath()) ?? "Content/Scenes", ForestYearFile);
+
     internal const string OpeningSceneFile = "Content/Scenes/opening.project.json";
 
     internal static string ResolveSceneProjectPath(string path)

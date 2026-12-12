@@ -35,6 +35,15 @@ namespace ForesTycoon
             switch (frameIndex)
             {
                 case 1: Save("00-first-frame"); break;
+                case 12 when world.Logistics.Railways.Count > 0:
+                    OpenRailway(false);
+                    FocusTrain(world.Logistics.Railways[0]);
+                    break;
+                case 35 when showRailway:
+                    Save("01-railway");
+                    showRailway = false;
+                    ResetCamera();
+                    break;
                 case 60: Save("01-hud-default"); break;
                 case 61:
                     showGraphics = showDeveloper = showForestry = true;

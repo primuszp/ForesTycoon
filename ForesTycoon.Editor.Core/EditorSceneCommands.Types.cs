@@ -9,6 +9,7 @@ internal sealed partial class EditorSceneCommands
 {
     internal SoilTypeDefinition CopySoil(SoilTypeDefinition source)
     {
+        if (World.SoilTypes.Count >= WorldScenario.MaximumSoilTypes) throw new InvalidOperationException($"Legfeljebb {WorldScenario.MaximumSoilTypes} talajtípus lehet.");
         var copy = new RuleProject { World = new() { SoilTypes = new() { source } } }.Clone().World!.SoilTypes[0];
         copy.Id = "soil" + Guid.NewGuid().ToString("N")[..6]; copy.Name += " (másolat)";
         Edit(source, _ => World.SoilTypes.Add(copy));
@@ -57,8 +58,11 @@ internal sealed partial class EditorSceneCommands
 
     internal void ResetMaterials()
     {
-        var keep = World.GroundMaterials.Where(m => !GroundMaterialDefinition.Defaults().Any(d => d.Id == m.Id) && MaterialUsed(m)).ToList();
-        EditWorld(world => world.GroundMaterials = GroundMaterialDefinition.Defaults().Concat(keep).ToList());
+        var defaults = GroundMaterialDefinition.Defaults();
+        var keep = World.GroundMaterials.Where(m => !defaults.Any(d => d.Id == m.Id) && MaterialUsed(m)).ToList();
+        if (defaults.Count + keep.Count > WorldScenario.MaximumGroundMaterials)
+            throw new InvalidOperationException($"A használt felszínekkel együtt több mint {WorldScenario.MaximumGroundMaterials} anyag lenne.");
+        EditWorld(world => world.GroundMaterials = defaults.Concat(keep).ToList());
     }
     internal bool MaterialUsed(GroundMaterialDefinition material) => World.Biomes.Any(b => b.DryGround == material.Id || b.WetGround == material.Id || b.SteepGround == material.Id);
     internal void DeleteMaterial(GroundMaterialDefinition material)

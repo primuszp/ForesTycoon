@@ -60,8 +60,13 @@ sealed partial class Viewport
         void Order(CompartmentWork work, int option = 0) { world.QueueCompartmentOrder(tile, work, option); Confirm(tile); }
         var species = interaction.PlantingSpecies;
         var plan = log.TreatmentAt(tile);
+        bool guided = world.Tuning[Tune.ForestWorkReach] > 0;
+        var seasons = guided ? ForestYearSurvey.Seasons(world) : default;
+        string Closed(WorkSeason season) => !guided || season.Open ? null :
+            season.NextMonth > 0 ? $"Idényen kívül · következő nyitás {MonthNames[season.NextMonth - 1]}" : "A munka ebben a naptárban zárva.";
+        string plant = Closed(seasons.Plant), tend = Closed(seasons.Care), thin = Closed(seasons.Thin), fell = Closed(seasons.Fell);
         if (HudTheme.IconButton("cp-plant", SpeciesIcon(species), CompartmentOrderButton, false, "Telepítés",
-            null, $"{Capitalize(ForestSpeciesName(species))} az egész részletre · ~{world.Tuning[Tune.PlantingCostPerHa] * stats.Hectares:N0} eFt\nJobb klikk: fafaj"))
+            null, plant ?? $"{Capitalize(ForestSpeciesName(species))} az egész részletre · ~{world.Tuning[Tune.PlantingCostPerHa] * stats.Hectares:N0} eFt\nJobb klikk: fafaj", enabled: plant == null))
             Order(CompartmentWork.Plant, (int)species);
         if (ImGui.IsItemClicked(ImGuiMouseButton.Right)) ImGui.OpenPopup("cp-species");
         if (ImGui.BeginPopup("cp-species")) {
@@ -71,18 +76,19 @@ sealed partial class Viewport
         }
         ImGui.SameLine();
         if (HudTheme.IconButton("cp-tend", GameIcon.Tend, CompartmentOrderButton, false, "Ápolás",
-            null, $"Csemeték szabadítása · ~{world.Tuning[Tune.TendingCostPerHa] * stats.Hectares:N0} eFt")) Order(CompartmentWork.Tend);
+            null, tend ?? $"Csemeték szabadítása · ~{world.Tuning[Tune.TendingCostPerHa] * stats.Hectares:N0} eFt", enabled: tend == null)) Order(CompartmentWork.Tend);
         ImGui.SameLine();
         bool resting = plan.ContinuousCover && world.Forest.ForestYear < log.NextSelection(parcel);
         if (HudTheme.IconButton("cp-thin", GameIcon.Thin, CompartmentOrderButton, false,
             plan.Conversion ? "Átalakító beavatkozás" : plan.ContinuousCover ? "Szálalás" : "Gyérítés", null,
-            resting ? $"Visszatérés a {log.NextSelection(parcel):F1}. erdőévben" : $"{plan.Percent}% körlap · előbb törzsenként megmutatja", enabled: !resting))
+            resting ? $"Visszatérés a {log.NextSelection(parcel):F1}. erdőévben" : thin ?? $"{plan.Percent}% körlap · előbb törzsenként megmutatja", enabled: !resting && thin == null))
             PreviewPickedCompartment(tile, plan.Percent);
         ImGui.SameLine();
+        if (fell != null) harvestArmed = 0;
         bool armed = harvestArmed == parcel.Number;
         if (HudTheme.IconButton("cp-harvest", GameIcon.Harvest, CompartmentOrderButton, armed, "Véghasználat", null,
-            plan.ContinuousCover ? "Örökerdőben nincs tarvágás" : armed ? "Kattints újra: a teljes részlet kitermelése" : $"Teljes kitermelés · ~{HudTheme.Timber(stats.Volume)}",
-            enabled: !plan.ContinuousCover)) {
+            plan.ContinuousCover ? "Örökerdőben nincs tarvágás" : fell ?? (armed ? "Kattints újra: a teljes részlet kitermelése" : $"Teljes kitermelés · ~{HudTheme.Timber(stats.Volume)}"),
+            enabled: !plan.ContinuousCover && fell == null)) {
             if (armed) { Order(CompartmentWork.Harvest); harvestArmed = 0; } else harvestArmed = parcel.Number;
         }
         ImGui.SameLine();

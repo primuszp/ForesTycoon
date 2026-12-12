@@ -1,0 +1,100 @@
+using System;
+using OpenTK.Mathematics;
+
+namespace ForesTycoon;
+
+// The same placement is used for collision shapes and published grapple targets.
+internal readonly record struct TimberFrames(Matrix4 Front, Matrix4 Trailer, Matrix4 Pile)
+{
+    internal static Matrix4 Surface(TerrainMap map, Vector2 p, Vector2 heading, float span)
+    {
+        map.TryGetDrivingSurfaceZ(p.X, p.Y, out var z);
+        Vector3 Along(Vector2 d, float half)
+        {
+            float slope = map.TryGetDrivingSurfaceZ(p.X + d.X * half, p.Y + d.Y * half, out float hi) &&
+                map.TryGetDrivingSurfaceZ(p.X - d.X * half, p.Y - d.Y * half, out float lo) ? (hi - lo) / (2 * half) : 0;
+            return new Vector3(d.X, d.Y, slope).Normalized();
+        }
+        var x = Along(heading, span);
+        var up = Vector3.Cross(x, Along(new(-heading.Y, heading.X), 1)).Normalized();
+        return new(new Vector4(x, 0), new Vector4(Vector3.Cross(up, x), 0), new Vector4(up, 0), new Vector4(p.X, p.Y, z + .02f, 1));
+    }
+
+    internal static Matrix4 Stack(TerrainMap map, int tile)
+    {
+        StackPlace(map, tile, out var at, out var heading);
+        return Surface(map, at, heading, .8f);
+    }
+
+    internal static Matrix4 Yard(TerrainMap map, Vector3 position) =>
+        Matrix4.CreateTranslation(position + new Vector3(0, -.78f * map.TileHeight, .03f));
+
+    internal static TimberFrames For(TerrainMap map, ForestMachine m, WorkAnimationSample work)
+    {
+        const float k = TimberHandlingPose.Scale;
+        var pile = work.CycleDuration <= 0 ? Matrix4.Identity :
+            work.MillPosition is { } yard ? Yard(map, yard) : Stack(map, work.StackTile);
+        map.TryGetTileCenter(m.Tile, out var centre);
+        var at = centre.Xy;
+        Vector2 direction = Vector2.UnitX, rear = direction;
+        bool processor = m.Kind == ForestMachineKind.Harvester;
+        var rig = m.Kinematics;
+        if (rig != null) {
+            var axle = rig.Units[0];
+            at = new Vector2((float)axle.Axle.X, (float)axle.Axle.Y) * WorldScale.MetresToWorld;
+            direction = new((float)Math.Cos(axle.Yaw), (float)Math.Sin(axle.Yaw));
+            if (rig.Profile.Steering == SteeringGeometry.Axle) at += direction * ((float)rig.Profile.FrontLength * .5f * k);
+            var last = rig.Units[^1];
+            rear = new((float)Math.Cos(last.Yaw), (float)Math.Sin(last.Yaw));
+        } else if (!processor && work.CycleDuration > 0) {
+            direction = rear = pile.Row0.Xy.Normalized();
+            var across = pile.Row3.Xy - at;
+            if (across.LengthSquared > .01f) across.Normalize();
+            at += direction * (1.2f + ForwarderLoading.Slot(TimberHandlingPose.StackIndex(work), false).X * k) + across * .35f;
+        }
+        Matrix4 front = Surface(map, at, direction, processor ? 1.4f : 2.2f);
+        if (processor) return new(front, front, pile);
+        float joint = (float)(rig?.Profile.FrontLength ?? 2.2) * k;
+        var hitch = at - direction * joint;
+        return new(front, Surface(map, hitch + rear * joint, rear, 2.2f), pile);
+    }
+
+    internal static Vector2 NetworkHeading(TerrainMap map, int tile, Vector2 preferred)
+    {
+        // Use tile-centre differences: tile corner names are not the U/V travel axes.
+        map.TryGetTileCenter(0, out Vector3 origin);
+        map.TryGetTileCenter(map.TilesPerSide, out Vector3 u);
+        map.TryGetTileCenter(1, out Vector3 v);
+        Vector2 alongU = (u - origin).Xy.Normalized(), alongV = (v - origin).Xy.Normalized();
+        RoadEdge edges = map.GetNetworkEdges(tile);
+        int uArms = ((edges & RoadEdge.SE) != 0 ? 1 : 0) + ((edges & RoadEdge.NW) != 0 ? 1 : 0);
+        int vArms = ((edges & RoadEdge.WS) != 0 ? 1 : 0) + ((edges & RoadEdge.EN) != 0 ? 1 : 0);
+        if (uArms != vArms) return uArms > vArms ? alongU : alongV;
+        return Math.Abs(Vector2.Dot(preferred, alongU)) >= Math.Abs(Vector2.Dot(preferred, alongV)) ? alongU : alongV;
+    }
+
+    internal static void StackPlace(TerrainMap map, int tile, out Vector2 at, out Vector2 heading)
+    {
+        map.TryGetTileCenter(tile, out Vector3 centre);
+        if (map.IsNetworkTile(tile))
+        {
+            heading = NetworkHeading(map, tile, Vector2.UnitX);
+            at = centre.Xy + new Vector2(-heading.Y, heading.X) * (.3f * map.TileWidth);
+            return;
+        }
+        Span<int> next = stackalloc int[4];
+        int count = map.GetTileNeighbours(tile, next);
+        for (int i = 0; i < count; i++)
+            if (map.IsNetworkTile(next[i]) && map.TryGetTileCenter(next[i], out Vector3 other))
+            {
+                Vector2 across = (other.Xy - centre.Xy).Normalized();
+                heading = NetworkHeading(map, next[i], new Vector2(-across.Y, across.X));
+                at = centre.Xy + across * .58f * map.TileWidth;
+                return;
+            }
+        // Unconnected sites have no road axis yet; keep a deterministic orientation.
+        Tile t = map.Tiles[tile];
+        heading = new Vector2(t.S.xPos - t.W.xPos, t.S.yPos - t.W.yPos).Normalized();
+        at = centre.Xy;
+    }
+}

@@ -22,6 +22,8 @@ namespace ForesTycoon
         void ExecuteRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface) =>
             ExecuteRoadPath(startTileId, endTileId, remove);
         void ExecuteRoadMaintenance(int start, int end, bool enabled) => throw new System.NotSupportedException();
+        void ExecuteRailBuild(RailPlan plan) => throw new System.NotSupportedException();
+        void ExecuteRailService(int from, bool running) => throw new System.NotSupportedException();
         void ExecuteRoadRepair(int startTileId, int endTileId) => throw new System.NotSupportedException();
         void ExecuteSkidTrailPath(int startTileId, int endTileId, bool remove) => throw new System.NotSupportedException();
         void ExecuteDigCanal(int startTileId, int endTileId) => throw new System.NotSupportedException();

@@ -48,7 +48,13 @@ internal sealed class ProjectWorkflow : IDisposable
     internal string ScenePath
     {
         get => scenePath;
-        set { EnsureIdle(); string path = Path.GetFullPath(value); if (SamePath(scenePath, path)) return; persistence.Observe(path); scenePath = path; }
+        set {
+            EnsureIdle(); string path = Path.GetFullPath(value);
+            if (SamePath(scenePath, path)) return;
+            // Startup may have read this project before the first frame activated it.
+            if (!SamePath(path, projectPath) && !SamePath(path, ProjectPaths.DraftPath(projectPath))) persistence.Observe(path);
+            scenePath = path;
+        }
     }
 
     internal ProjectWorkflow(string projectPath, string scenePath, IProjectCompiler? compiler = null, ProjectPersistence? persistence = null)
@@ -68,9 +74,14 @@ internal sealed class ProjectWorkflow : IDisposable
     internal EditorProjectSource ReadSource(string file)
     {
         EnsureIdle();
-        using var json = JsonDocument.Parse(persistence.ReadText(file));
-        if (!json.RootElement.TryGetProperty("schema", out var schema)) throw new InvalidDataException("Hiányzó projektséma.");
-        string text = json.RootElement.GetRawText();
+        return persistence.Read(file, ParseSource);
+    }
+
+    private static EditorProjectSource ParseSource(string text)
+    {
+        using var json = JsonDocument.Parse(text);
+        if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("schema", out var schema)
+            || schema.ValueKind != JsonValueKind.String) throw new InvalidDataException("Hiányzó projektséma.");
         return schema.GetString() switch {
             "forest-rule-project" => new(Project: RuleProject.FromJson(text)),
             "forest-behaviors" => new(Behaviors: BehaviorModel.FromJson(text)),
@@ -82,12 +93,27 @@ internal sealed class ProjectWorkflow : IDisposable
     internal ProjectOperation OpenScene(string file, IProjectWorkflowRuntime runtime, Action<RuleProject> activate)
     {
         EnsureIdle(); string path = Path.GetFullPath(file);
-        var source = ReadSource(path);
-        var project = runtime.PrepareDocument(source.Project ?? throw new InvalidDataException("A fájl nem tartalmaz szabályprojektet."));
-        if (project.World == null) throw new InvalidDataException("A fájl nem tartalmaz jelenetet.");
-        runtime.ValidatePreview(EditorDocument.ForSandbox(project));
-        activate(project); scenePath = path;
+        persistence.Read(path, text => {
+            var source = ParseSource(text);
+            var project = runtime.PrepareDocument(source.Project ?? throw new InvalidDataException("A fájl nem tartalmaz szabályprojektet."));
+            if (project.World == null) throw new InvalidDataException("A fájl nem tartalmaz jelenetet.");
+            runtime.ValidatePreview(EditorDocument.ForSandbox(project));
+            activate(project);
+            return project;
+        });
+        SetActiveScene(path);
         return new(ProjectOperationKind.SceneOpened, path);
+    }
+
+    private void SetActiveScene(string path)
+    {
+        // An explicit --project scene is its own publication target. A separate game link stays separate.
+        if (SamePath(projectPath, scenePath) && !SamePath(path, scenePath)) {
+            projectPath = ProjectPaths.PublishedPath(path);
+            persistence.Observe(ProjectPaths.DraftPath(projectPath));
+            PublishedProjectRevision = null;
+        }
+        scenePath = path;
     }
 
     internal ProjectOperation ApplyPreview(RuleProject project, IProjectWorkflowRuntime runtime)
@@ -112,7 +138,7 @@ internal sealed class ProjectWorkflow : IDisposable
     {
         EnsureIdle(); var snapshot = project.Clone();
         var draft = SaveDraftSnapshot(snapshot);
-        return snapshot.World == null ? draft : BeginSceneSave(snapshot, runtime);
+        return snapshot.World == null || SamePath(scenePath, draft.Path!) ? draft : BeginSceneSave(snapshot, runtime);
     }
 
     internal ProjectOperation BeginSceneSave(RuleProject project, IProjectWorkflowRuntime runtime, string? destination = null)
@@ -146,6 +172,8 @@ internal sealed class ProjectWorkflow : IDisposable
 
     private ProjectOperation CommitPublication(Publication intent, string? buildRevision)
     {
+        bool sharedFile = SamePath(intent.Path, intent.ScenePath);
+        if (sharedFile) intent.ValidateScene?.Invoke(intent.Project);
         persistence.Save(intent.Path, intent.Project);
         Versions.MarkPublished(intent.DocumentRevision); PublishedProjectRevision = intent.Project.ContentRevision();
         // A compiled publication is handed over to the game. Its independently editable sandbox stays on its current draft.
@@ -155,7 +183,7 @@ internal sealed class ProjectWorkflow : IDisposable
             catch (Exception error) { previewError = error; }
         }
         Exception? sceneError = null; bool saving = false;
-        if (intent.ValidateScene != null) {
+        if (!sharedFile && intent.ValidateScene != null) {
             try { BeginSceneSave(intent.Project, intent.ScenePath, intent.ValidateScene); saving = true; }
             catch (Exception error) { sceneError = error; }
         }
@@ -181,7 +209,7 @@ internal sealed class ProjectWorkflow : IDisposable
 
     private ProjectOperation CompleteSceneSave()
     {
-        try { scenePath = persistence.CompleteSceneSave()!; return new(ProjectOperationKind.SceneSaved, scenePath); }
+        try { SetActiveScene(persistence.CompleteSceneSave()!); return new(ProjectOperationKind.SceneSaved, scenePath); }
         catch (Exception error) { return new(ProjectOperationKind.SceneSaveFailed, Error: error); }
     }
 

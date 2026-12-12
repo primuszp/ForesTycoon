@@ -64,6 +64,7 @@ namespace ForesTycoon.Ecology
         Tended,
         NoEligiblePlantation,
         OutOfSeason,
-        PreviewChanged
+        PreviewChanged,
+        NoAccess
     }
 }

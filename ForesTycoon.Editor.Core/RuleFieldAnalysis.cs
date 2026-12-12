@@ -8,14 +8,13 @@ internal sealed record RuleFieldWrite(int Rule, string Name, string Mode, bool E
 internal sealed record RuleFieldUse(string Key, string Entity, string Field, IReadOnlyList<RuleFieldWrite> Writers,
     IReadOnlyList<(int Rule, string Name, bool Enabled)> Readers, IReadOnlyList<string> Native)
 {
-    public bool Shared => Writers.Count(w => w.Enabled) > 1;
+    public bool Shared => Writers.Where(w => w.Enabled).Select(w => w.Rule).Distinct().Skip(1).Any();
 }
 internal static class RuleFieldAnalysis
 {
     private sealed record Accumulator(string Key, string Entity, string Field, List<RuleFieldWrite> Writers,
         List<(int Rule, string Name, bool Enabled)> Readers, List<string> Native)
     {
-        internal bool Shared => Writers.Count(w => w.Enabled) > 1;
         internal RuleFieldUse Freeze() => new(Key, Entity, Field, Writers.AsReadOnly(), Readers.AsReadOnly(), Native.AsReadOnly());
     }
     private static IEnumerable<string> Sources(InfluenceTerm term)
@@ -27,15 +26,25 @@ internal static class RuleFieldAnalysis
             if (condition.ValueCurve != null) yield return condition.ValueCurve.Source;
         }
     }
-    /// <summary>How a rule on <paramref name="scope"/> names a field (“tile.moisture”) as an object-model key (“tile.moisture” of the tile kind).</summary>
+    internal static IEnumerable<string> Reads(WorldRule rule)
+    {
+        static IEnumerable<string> Inputs(BehaviorGraph? graph, string formula) => graph == null
+            ? RuleCausalMap.Identifiers(formula)
+            : graph.Nodes.Where(n => n.Operation is BehaviorOperation.Input or BehaviorOperation.NamedValue).Select(n => n.Key);
+        return Inputs(rule.ConditionGraph, rule.Condition).Concat(rule.Effects.SelectMany(effect =>
+            effect.Influence?.Terms.SelectMany(Sources) ?? Inputs(effect.Computation, effect.Formula)));
+    }
+
     private static string? FieldKey(RuleSchema schema, string scope, string name)
     {
+        if (string.IsNullOrEmpty(name)) return null;
         var entity = schema.Find(scope);
         if (entity == null) return scope + "." + name;
-        if (entity.Fields.Any(f => f.Name == name) || entity.Actions.Any(a => a.Name == name)) return scope + "." + name;
-        foreach (var r in entity.Relations)
-            if (name.StartsWith(r.Name + ".", StringComparison.Ordinal)) return r.Target + "." + name[(r.Name.Length + 1)..];
-        return null;
+        if (entity.Actions.Any(a => a.Name == name) || name.StartsWith("saját.", StringComparison.Ordinal)) return scope + "." + name;
+        foreach (var collection in entity.Collections)
+            if (name.StartsWith(collection.Name + ".", StringComparison.Ordinal) && !entity.Summaries.Any(s => s.Name == name))
+                return collection.Target + name[collection.Name.Length..];
+        return RuleCausalMap.Local(entity, name, schema);
     }
 
     internal static IReadOnlyList<RuleFieldUse> Build(RuleSchema schema, IReadOnlyList<WorldRule> rules, Func<string, string> display)
@@ -53,29 +62,17 @@ internal static class RuleFieldAnalysis
         for (int i = 0; i < rules.Count; i++) {
             var rule = rules[i];
             foreach (var effect in rule.Effects) {
-                Use(FieldKey(schema, rule.Scope, effect.Target))?.Writers.Add(new(i, rule.Name, effect.Mode, rule.Enabled, rule.Schedule));
-                IEnumerable<string> reads = effect.Influence != null
-                    ? effect.Influence.Terms.SelectMany(t => Sources(t))
-                    : Array.Empty<string>();
-                foreach (string name in reads.Where(n => !string.IsNullOrEmpty(n) && !n.StartsWith("tuning.", StringComparison.Ordinal)).Distinct()) {
-                    var use = Use(FieldKey(schema, rule.Scope, name));
-                    if (use != null && !use.Readers.Any(r => r.Rule == i)) use.Readers.Add((i, rule.Name, rule.Enabled));
-                }
+                var write = new RuleFieldWrite(i, rule.Name, effect.Mode, rule.Enabled, rule.Schedule);
+                Use(FieldKey(schema, rule.Scope, effect.Target))?.Writers.Add(write);
+                if (effect.IsFlow) Use(FieldKey(schema, rule.Scope, effect.To))?.Writers.Add(write);
             }
+            foreach (var key in Reads(rule).Distinct().Select(name => FieldKey(schema, rule.Scope, name)).Distinct())
+                Use(key)?.Readers.Add((i, rule.Name, rule.Enabled));
         }
-        // Formula rules: the causal map reads every field a formula mentions.
-        try {
-            var map = RuleCausalMap.Build(schema, rules.Where(r => r.Effects.Any(e => e.Influence == null) || r.Condition.Length > 0).ToList());
-            foreach (var edge in map.Edges.Where(e => !e.Native)) {
-                int index = rules.ToList().FindIndex(r => r.Id == edge.Rule);
-                var use = Use(edge.From);
-                if (index >= 0 && use != null && !use.Readers.Any(r => r.Rule == index)) use.Readers.Add((index, rules[index].Name, rules[index].Enabled));
-            }
-            foreach (var edge in RuleCausalMap.Build(schema, Array.Empty<WorldRule>()).Edges.Where(e => e.Native))
-                Use(edge.To)?.Native.Add($"{(edge.Sign > 0 ? "Nő" : edge.Sign < 0 ? "Csökken" : "Változik")} {RuleSentence.Article(display(edge.From))} {display(edge.From)} hatására ({edge.Rule})");
-        } catch (Exception) { /* A formula that does not parse simply contributes no reads. */ }
-        return uses.Values.OrderByDescending(u => u.Shared).ThenBy(u => schema.Find(u.Entity)?.Name ?? u.Entity, StringComparer.CurrentCulture)
-            .ThenBy(u => u.Field, StringComparer.Ordinal).Select(u => u.Freeze()).ToList().AsReadOnly();
+        foreach (var edge in RuleCausalMap.Build(schema, Array.Empty<WorldRule>()).Edges.Where(e => e.Native))
+            Use(edge.To)?.Native.Add($"{(edge.Sign > 0 ? "Nő" : edge.Sign < 0 ? "Csökken" : "Változik")} {RuleSentence.Article(display(edge.From))} {display(edge.From)} hatására ({edge.Rule})");
+        return uses.Values.Select(u => u.Freeze()).OrderByDescending(u => u.Shared).ThenBy(u => schema.Find(u.Entity)?.Name ?? u.Entity, StringComparer.CurrentCulture)
+            .ThenBy(u => u.Field, StringComparer.Ordinal).ToList().AsReadOnly();
     }
 
 }

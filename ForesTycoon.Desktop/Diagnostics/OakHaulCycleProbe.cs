@@ -8,7 +8,7 @@ using OpenTK.Mathematics;
 namespace ForesTycoon;
 
 /// <summary>Trace the shipped prescription using only the inventory and tree patches available to the renderer.</summary>
-internal sealed class OakHaulCycleProbe(string directory, bool inspectStand = false)
+internal sealed class OakHaulCycleProbe(string directory, bool inspectStand = false, bool inspectHandling = false)
 {
     private readonly HashSet<string> seen = new();
     private readonly Stopwatch timer = Stopwatch.StartNew();
@@ -19,7 +19,15 @@ internal sealed class OakHaulCycleProbe(string directory, bool inspectStand = fa
     private ulong? requestedAt;
     internal const float InspectionScale = 36;
     internal bool InspectStand => inspectStand;
+    internal float CameraScale => inspectHandling ? 92 : InspectionScale;
+    internal void SetCamera(IsometricCamera camera)
+    {
+        if (!inspectHandling) { ProcessorPickupProbe.SetInspectionAngle(camera); return; }
+        camera.Yaw = camera.TargetYaw = contactStage < 2 ? -34 : -42;
+        while (camera.Tilt > -60) camera.StepTilt(1);
+    }
     private int inspectionFrames;
+    private int contactStage;
 
     internal bool Check(GameWorld world, WorldPresentationFrame frame, int width, int height, FixedStepClock clock = null, Action<Vector3> focus = null)
     {
@@ -64,7 +72,40 @@ internal sealed class OakHaulCycleProbe(string directory, bool inspectStand = fa
         if (Math.Abs(felled - inTransit - mill.Received) > Epsilon || Math.Abs(mill.Received - mill.Processed - mill.Stock) > Epsilon)
             throw new InvalidDataException($"Unbalanced timber at tick {world.SimulationTick}: cut={felled:R}, in transit={inTransit:R}, mill={mill.Received:R}.");
         bool done = cut == site.MarkedTrees.Count && inTransit < Epsilon && mill.Received > 0;
-        if (directory != null) {
+        if (inspectHandling && directory != null && focus != null) {
+            if (timer.Elapsed.TotalMinutes > 4) throw new TimeoutException("Timber handling did not finish.");
+            string shot = contactStage switch {
+                0 when processor.ProcessorStem is { Standing: true, GripTime: >= 1.7 } => "01-grip",
+                1 when processor.ProcessorStem is { FallRemaining: > 0 and < .75 } => "02-cut",
+                2 when processor.Cargo > .5 && processor.State == ForestMachineState.Driving => "03-carry",
+                3 when processor.Held && processor.Phase(processor.Time) >= .5 => "04-landing",
+                4 when forwarder.HeldVolume > .6f && forwarder.Phase(forwarder.Time) >= .46 => "05-lift",
+                5 when forwarder.Held && forwarder.Phase(forwarder.Time) >= .71 => "06-bunk",
+                6 when forwarder.State == ForestMachineState.Driving && forwarder.Cargo > 0 => "07-loaded",
+                7 when forwarder.State == ForestMachineState.Unloading && forwarder.HeldVolume > .6f && forwarder.Phase(forwarder.Time) >= .5 => "08-unload",
+                _ => null
+            };
+            if (shot != null) {
+                if (inspectionFrames++ == 0) {
+                    var m = contactStage < 4 ? harvester : hauler;
+                    var point = frame.Emitters.First(e => e.Id == m.Id).Position;
+                    if (contactStage < 2 && processor.ProcessorStem is { } stem) point = (point + stem.Point) * .5f;
+                    if (contactStage >= 4 && m.Presentation.Current?.State.Units[0] is { } axle)
+                        point -= new Vector3((float)Math.Cos(axle.Yaw), (float)Math.Sin(axle.Yaw), 0) * 1.1f;
+                    focus(point + Vector3.UnitZ * .7f);
+                    return false;
+                }
+                if (inspectionFrames < 3) return false;
+                Directory.CreateDirectory(directory);
+                FramebufferCapture.SavePng(Path.Combine(directory, shot + ".png"), width, height);
+                Console.WriteLine(FormattableString.Invariant($"{shot} tick={world.SimulationTick} cut={cut} processor={processor.Cargo:F5} landing={source:F5} held={forwarder.HeldVolume:F5} forwarder={forwarder.Cargo:F5}"));
+                inspectionFrames = 0;
+                contactStage++;
+            }
+            if (done && contactStage != 8) throw new InvalidDataException($"Missing timber handling stage {contactStage + 1}.");
+            if (done) Console.WriteLine(FormattableString.Invariant($"Delivered tick={world.SimulationTick} cut={cut} felled={felled:F5} mill={mill.Received:F5} inTransit={inTransit:F5}"));
+        }
+        else if (directory != null) {
             Stage("01-standing", cut == 0);
             Stage("02-stump-and-ground", cut > 0 && ground > 0, tile: groundTile);
             Stage("03-processor", processor.Cargo > 0, actor: harvester.Id);

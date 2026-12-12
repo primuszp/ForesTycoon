@@ -130,7 +130,8 @@ internal sealed partial class EditorSceneCommands
     internal void SetMissionCondition(MissionGoal mission, string comparison, double target)
     {
         RequireTarget(mission);
-        if (!MissionGoal.Comparisons.Contains(comparison) || !double.IsFinite(target)) throw new ArgumentException("Érvénytelen küldetésfeltétel.");
+        if (!MissionGoal.Comparisons.Contains(comparison) || !EstateGoals.ValidTarget(mission.Metric, target))
+            throw new ArgumentException("Érvénytelen küldetésfeltétel. A birtokcél nem lehet negatív, a részletek száma egész legyen.");
         Edit(mission, value => { value.Comparison = comparison; value.Target = target; });
     }
     internal void SetMissionDeadline(MissionGoal mission, double year)

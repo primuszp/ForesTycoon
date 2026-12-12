@@ -50,6 +50,71 @@ dotnet run --project ForesTycoon -c Release
 
 A solution Visual Studióban is megnyitható. A zöld indítógomb **ForesTycoon** profilja a nyitópályát nyitja meg. A gomb melletti listában a **ForesTycoon – Kettős-gerinc** profil a hegyvidéki pályát indítja.
 
+### Erdőév – a hegyaljai birtok
+
+A játék főmenüjében válaszd az **Új térkép → Erdőév – a hegyaljai birtok** pályát. Az editorban a **Jelenet… → Erdőév · hegyaljai birtok** gomb nyitja meg ugyanazt a projektet. Saját változathoz használd a **Mentés másként** gombot.
+
+Az **Erdőnapló** márciustól februárig mutatja az erdőévet. A négy munkatípusnál látszik, melyik idény van nyitva és mikor kezdődik a következő. A feladatkártya a helyszínre visz. A munkát te hagyod jóvá. A felső sávban a **Bevétel / Kiadás** gombbal nyithatod meg a birtok pénzügyeit, a készleteket és az útfenntartást.
+
+1. **Feltárás** · Kattints az elzárt részletek számára. A Felső-réthez húzz közelítőnyomot a gépudvarhoz kapcsolódó útról. Ezen a birtokon a telepítéshez, az ápoláshoz, a gyérítéshez és a véghasználathoz is három csempén belül kell lennie járható útnak vagy nyomnak. A természetes növekedés az elzárt területen is folytatódik. Kézi munkánál a kezelt terület után fizetsz. Az ütemezett lépéshez az egész részletet el kell érni.
+2. **Március–augusztus** · A Malomréti tisztáson az ültetés ikonjára jobb gombbal kattintva válassz fafajt, majd telepíts. Az öt évnél fiatalabb telepítést évente egyszer ápolhatod. A Hegyalji tölgyesben nyisd meg a gyérítés előnézetét, nézd át a jelölt fákat, majd hagyd jóvá a munkát. Készítsd elő a rakodót és az utakat az őszi kitermelésre.
+3. **Szeptember–február** · Az arra alkalmas részleten erősítsd meg a véghasználatot, majd adj ki fuvart. Az idény végén a döntés szünetel. A már kivágott fát egész évben el lehet szállítani. Az üres területet a következő vegetációs időszakban ültesd be újra.
+4. **Fenntartás és oltás** · Az **Épít** menüben jelöld ki a fenntartandó út két végpontját. A 30% alá romlott út javítást igényel, a mélyen kijárt nyomot hagyd regenerálódni vagy építs kerülőt. Tűznél riaszd a gépudvar autóját. A kocsi járható útvonalat keres, vízzel olt és visszatér feltölteni. A megszakadt kapcsolatot helyre kell állítani.
+
+A szabályprojektben a **Telepítés és ültetvény-nyilvántartás** paraméterei között állítható a hatótávolság és a minimális útállapot. A nulla hatótávolság megtartja a korábbi szabad játékot. A hónapokat a telepítés, az ápolás és a döntés szabálygráfjai adják. A tűzoltó vízkészlete és hatótávja a jármű szabályainál állítható. A **Fejlesztői eszközök → Zavarás tesztablaka** alatt próbatüzet is indíthatsz.
+
+```sh
+dotnet run --project ForesTycoon -c Release -- --scene-project ForesTycoon/Content/Scenes/erdoev.project.json
+```
+
+### Éves birtokcélok
+
+Az **Erdőnapló → Éves célok** sorai az erdőév elejétől mutatják az eredményt. Kattints a sorra a kapcsolódó feladat megnyitásához. Az **Összes cél és küldetés** alatt a pálya többi küldetését és a részletes leírásokat is megtalálod. A munka jóváhagyását továbbra is te végzed.
+
+| A hegyaljai birtok célja | Alapérték | Hogyan számít a motor? |
+|---|---:|---|
+| Telepítés | 0,09 ha | A sikeresen beültetett területből. Az elzárt és a már beültetett csempe kimarad. |
+| Ápolás | 0,09 ha | Az adott évben ténylegesen ápolt területből. Ugyanarra a fiatalosra az ismételt utasítás nem hoz új eredményt. |
+| Útbekötés | 3 részlet | A gépudvartól elérhető utak és nyomok hatókörének a részlet minden csempéjét le kell fednie. Útromláskor újra szükség lehet javításra. |
+| Szállítás | 4 m³ | Az üzem által átvett fa számít. A rakodón, kocsin vagy vagonban várakozó rönk később kerül bele. |
+
+Márciusban újraindul a két terület és a szállított mennyiség mérése. Az útbekötés mindig az aktuális hálózatot követi. A teljes játék során leszállított mennyiség is megmarad. Régi mentés megnyitásakor az éves számlálók a betöltéstől mérnek.
+
+Az editor **Küldetések** lapján az **Éves birtokcélok** táblázatban módosíthatod a célértékeket, és rögtön összevetheted őket a tesztvilág állapotával. Új pályán az **Új küldetés → Mérőszám** listában válassz éves telepítést, éves ápolást, bekötött részleteket vagy éves szállítást. Ismétlődő cél esetén a határidőt hagyd nullán. A **Mentés másként** gombbal külön projektként megőrizheted a saját változatodat.
+
+### Az első kisvasúti fuvar
+
+A hegyaljai birtokon a rakodó és a fűrésztelep között már áll egy szerelvény. A gyérítés jóváhagyása után nyisd meg az **Erdei kisvasút** ablakot. A megfelelő járatnál válaszd a **Fuvarterv ezzel a járattal** gombot, majd kattints a kijelölt erdőrészletre. A rakodó, az üzem és a vonat már szerepel a tervben. A **Fuvar indítása** után a processzor a rakodóra hordja a fát, a szerelvény pedig az üzembe viszi. A szokásos **Szállít → Faanyagfuvar** útvonaltervezőben a két végpontot kiszolgáló aktív kisvasút jelenik meg javaslatként. A **Gépek kiválasztása** gombbal felülbírálhatod a javaslatot.
+
+Az **Erdőnapló → Erdei kisvasút → Járatok** ablakban követheted a szerelvényt, a vagon töltését, a rakodó készletét és az üzemnek már átadott mennyiséget. A **Mutasd** gomb a vonathoz visz. A **Járat indítása** önmagában is elég a rakodón lévő fa elszállításához. Az üres szerelvény vár a következő rakományra. A 12 m³-es vagon és a teherautók ugyanabból a készletből vesznek át fát. A vonat mozgása üzemanyagköltséggel jár.
+
+**Új vonal** alatt válassz szabad rakodót és faanyagot fogadó üzemet. A térképen ellenőrizd a nyomvonalat, majd az árat a szerelvénnyel együtt. A **Vonal megépítése** után külön indíthatod a járatot. Egy rakodóhoz egy önálló szerelvény tartozik, a birtokon legfeljebb 32 vonal üzemelhet. Nincsenek váltók és szintbeli keresztezések. Hagyj szabad, száraz, enyhe lejtésű sávot a pályának az erdőrészleteken és az úthálózaton kívül. Az erdőműveléshez a vasút mellett is szükség van a gépudvari útkapcsolatra.
+
+Az editor **Térkép → Utak és kisvasút → Erdei kisvasút** eszközével kattints a rakodóra vagy egy út melletti üres csempére, majd a fogadóüzemre. A kezdőpályán a vonal ingyenes. A listában áthelyezheted, törölheted és kipróbálhatod a jelenethez adott vonalakat. A **Ctrl+Z** visszavonja a módosítást. A rögzített világba már beágyazott vonalak megmaradnak.
+
+### Opcionális helyi modellek és erdei hangok
+
+A saját csomagodból a következő paranccsal telepítheted a modelleket és a hangokat. A csomag gyökerében legyen a `models/glb/Separate_assets_glb` mappa és a hangokhoz a `sound_fx` mappa. Telepítés után fordítsd újra a játékot.
+
+```sh
+python tools/install-forest-pack.py "<helyi csomag mappája>"
+```
+
+A telepítő a Git által figyelmen kívül hagyott `ForesTycoon/Assets/Licensed` mappába másol. A projektfájlhoz nem kell mellékelni a csomagot. Nélküle is látszik a sín, a mozdony, a vagon és a rakomány.
+
+### Úthálózat tervezése és háromkamionos próba
+
+Az **Épít → Útépítés** eszközben válassz burkolatot, majd kattints a **Hálózatterv** gombra. A térképen a kék sávok az útvonalakat, a sárga csempék a kereszteződéseket jelölik. A **Mégse** elveti a tervet. A **Hálózat építése** gombbal indíthatod a munkát. A kijelzett ár becslés. Az útépítés szakaszonként terheli a birtokot, a kivágott fa sarangra kerül. Ha elfogy a pénz vagy nem marad hely a sarangnak, a már elkészült utak megmaradnak.
+
+A tervező egy gerincutat és két keresztutat keres. Előnyben részesíti a rakodók és épületek mellé futó szakaszokat és a meglévő úthálózatot. A kimaradó telepeket kézi útépítéssel is bekötheted. A **Szállít → Faanyagfuvar** eszközzel jelöld ki a részletet, a rakodót és a fát fogadó üzemet. A **Járművek** ablakban további kamionokat küldhetsz ugyanahhoz a rakodóhoz.
+
+A következő két parancs külön próbabirtokot készít és indít. Két rakodóról három rönkszállító indul a fűrésztelepre és a papírgyárba, a processzor új fát termel ki. A kereszteződésnél a kamionok kivárják a szabad kihaladást. A rakodókon és a fogadóhelyeken a következő útirány külön megfordulási manőver nélkül indul.
+
+```sh
+dotnet run --project ForesTycoon.Diagnostics -c Release -- --export-traffic-track artifacts/traffic-track.project.json
+dotnet run --project ForesTycoon -c Release -- --scene-project artifacts/traffic-track.project.json
+```
+
 ### Az első tölgyfuvar
 
 ```sh
@@ -57,6 +122,16 @@ dotnet run --project ForesTycoon -c Release -- --oak-haul
 ```
 
 A játék bal felső menüjében a **Tölgyes-fuvar – új birtok** menüpont, illetve a **ForesTycoon – Tölgyes-fuvar** indítási profil ugyanezt a 16 × 16 csempés birtokot nyitja meg. A 30%-os gyérítésre három tölgyet jelöltek ki. A processzor az erdei sarangot tölti, a kihordó a közelítőnyomon az út menti rakodóhoz viszi a rönköket, a teherautó a makadámúton a fűrészmalomhoz fuvaroz. Mindkét sarang üresen indul. Az első köbméter átvételét az Erdőnapló jelzi. A **Szállít** panelen követheted a két készletet, megkeresheted a gépeket a **Mutasd** gombbal, és új fuvarfeladatot adhatsz nekik. A tempóvezérlővel gyorsíthatsz a hosszabb menetszakaszokon.
+
+A processzor a törzs felé fordul, szükség esetén hátratolat, majd a fogópofákat a fa köré zárja. A vágás után éppen csak elemeli a törzset a tuskótól, és a géptől kifelé lefekteti. A vágófej a gém síkjában billen. Oldalirányú mozgáskor a teljes gém fordul, a gép pedig a sarang szabad végéhez áll be. A feldolgozott rönköket a fogóban, a talaj közelében viszi az erdei saranghoz. A kihordó (forwarder) egyenként emeli a darabokat a rakoncák fölé. A fa csak a fogó nyitásakor kerül a célállomás készletébe.
+
+A processzor döntés előtt szabad irányt keres. A gépek a közös sarangnál felváltva rakodnak. Ha egy rönk útjába másik gép vagy faanyag kerül, a fogó megáll, majd az akadály megszűnésekor ugyanazzal a darabbal folytatja a munkát. A játék mentés után is megőrzi a megkezdett mozdulatot.
+
+Az alábbi próba nyolc közeli képet ment a megfogástól a kihordó ürítéséig. A malmi átvételig minden lépésben ellenőrzi, hogy megvan-e a kivágott fa teljes térfogata.
+
+```sh
+dotnet run --project ForesTycoon.Diagnostics -c Release -- --inspect-machine-cycle artifacts/machine-contact/inspection
+```
 
 A **Tölgyes – telepítéstől a malomig** ugyanennek a birtoknak a telepítési kezdőállása. A négy munkacsempe egy üres, pirossal határolt részlet, a két sarang, a géptelep és a malom a helyén van. Az **M → Állomány** térképen kattints a határon belülre, válaszd a tölgyet és a **Telepítés** gombot. Ugyanitt adhatsz ápolási utasítást, később pedig a **Gyérítés kijelölése** gombbal jelölhetsz fákat az egész részleten. Egy erdőév ezen a pályán 120 szimulációs másodperc.
 

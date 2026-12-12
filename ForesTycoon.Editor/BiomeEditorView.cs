@@ -106,7 +106,7 @@ internal sealed class BiomeEditorView(EditorPageContext context, MapEditorView m
         for (int i = 0; i < materials.Count; i++)
             if (ColourSwatch(materials[i].Name, Colour(materials[i].Color), i == selectedMaterial, "material" + i)) selectedMaterial = i;
         ImGui.Spacing();
-        ImGui.BeginDisabled(materials.Count >= 32);
+        ImGui.BeginDisabled(materials.Count >= WorldScenario.MaximumGroundMaterials);
         if (ImGui.Button("Új felszínanyag", new Vec2(-1, 0)))
         {
             scene.AddMaterial(materials[selectedMaterial]);
@@ -121,7 +121,7 @@ internal sealed class BiomeEditorView(EditorPageContext context, MapEditorView m
         if (users.Count > 0) ImGui.TextWrapped("Biom használja, ezért nem törölhető.");
         if (ImGui.Button("Alapértelmezett anyagok", new Vec2(-1, 0)))
         {
-            scene.ResetMaterials(); selectedMaterial = 0;
+            if (context.Try(scene.ResetMaterials)) selectedMaterial = 0;
         }
         EditorStyle.EndPanel(); ImGui.SameLine();
 

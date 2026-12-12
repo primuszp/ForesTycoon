@@ -521,6 +521,7 @@ namespace ForesTycoon
             }
             interaction.SelectTool(tool);
             world.Graphics.InspectGrid = tool == TerrainEditTool.Inspect;
+            world.Graphics.WorkGrid = world.Tuning[Tune.ForestWorkReach] > 0 && !world.Graphics.InspectGrid;
             world.Graphics.SawmillPreview=tool==TerrainEditTool.PlaceSawmill||tool==TerrainEditTool.PlaceDepot;
             RequestFrame();
         }

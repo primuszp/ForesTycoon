@@ -23,8 +23,10 @@ internal sealed class DynamicsEditorState
     internal event Action? Changing;
     internal event Action? Replaced;
 
-    internal DynamicsEditorState()
+    private readonly Func<RuleProject> project;
+    internal DynamicsEditorState(Func<RuleProject>? currentProject = null)
     {
+        project = currentProject ?? (() => new() { Dynamics = Draft });
         Stocks = new(() => Draft.Stocks.Count, index => stocks.View(Draft.Stocks[index])!);
         Flows = new(() => Draft.Flows.Count, index => flows.View(Draft.Flows[index])!);
         buffer.Changing += () => Changing?.Invoke();
@@ -60,12 +62,12 @@ internal sealed class DynamicsEditorState
         Equation.CommitEdit();
         buffer.Execute("áramlás módosítása", _ => change(flow));
     }
-    internal bool IsStockReferenced(DynamicsStock stock) => Draft.Flows.Any(flow => flow.From == stock.Id || flow.To == stock.Id
-        || flow.Rate.Nodes.Any(node => node.Key == "stock." + stock.Id));
+    internal string[] StockConsumers(DynamicsStock stock) => AuthoringOperations.StockConsumers(project(), stock.Id);
+    internal bool IsStockReferenced(DynamicsStock stock) => StockConsumers(stock).Length != 0;
     internal void DeleteStock(DynamicsStock stock)
     {
         if (!Draft.Stocks.Contains(stock)) throw new InvalidOperationException("A készlet már nem a dokumentum része.");
-        if (IsStockReferenced(stock)) throw new InvalidOperationException("A készletre áramlás hivatkozik.");
+        if (IsStockReferenced(stock)) throw new InvalidOperationException("A készletre még hivatkozik a projekt.");
         Equation.CommitEdit();
         buffer.Execute("készlet törlése", model => model.Stocks.Remove(stock));
     }

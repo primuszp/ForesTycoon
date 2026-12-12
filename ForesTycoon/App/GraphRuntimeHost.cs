@@ -14,12 +14,21 @@ internal static class GraphRuntimeHost
         if (args.Length < 4 || args[0] != "--run-rule-project") return false;
         if (!int.TryParse(args[2], out int ticks) || ticks < 0 || ticks > 100000) throw new ArgumentException("0–100000 tick szükséges.");
         var project = RuleProject.FromJson(File.ReadAllText(args[1]));
-        if (project.Algorithms != null && project.Algorithms.Revision != AlgorithmBuild.CurrentRevision) throw new InvalidDataException("A futtató algoritmusrevíziója eltér a projekttől.");
         bool fromSave = args.Length >= 6 && args[4] == "--world";
-        using var world = fromSave ? new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false)
+        ulong appliedTick = Simulate(project, ticks, args[3], fromSave ? args[5] : null, args.Contains("--migrate"));
+        int acknowledgement = Array.IndexOf(args, "--ack");
+        if (acknowledgement >= 0)
+            new RuntimeHandoffAcknowledgement(project.ContentRevision(), AlgorithmBuild.CurrentRevision, appliedTick).Write(args[acknowledgement + 1]);
+        Console.WriteLine("Gráfszimuláció kész: " + Path.GetFullPath(args[3])); return true;
+    }
+
+    internal static ulong Simulate(RuleProject project, int ticks, string output, string save, bool migrate = false)
+    {
+        if (project.Algorithms != null && project.Algorithms.Revision != AlgorithmBuild.CurrentRevision) throw new InvalidDataException("A futtató algoritmusrevíziója eltér a projekttől.");
+        using var world = save != null ? new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false)
             : WorldLoader.CreateProject(project);
-        if (fromSave) {
-            using var input = File.OpenRead(args[5]); world.Load(input, allowAlgorithmMigration: args.Contains("--migrate"));
+        if (save != null) {
+            using var input = File.OpenRead(save); world.Load(input, allowAlgorithmMigration: migrate);
             world.QueueRuleProject(project); world.ExecutePendingCommands();
         }
         ulong appliedTick = world.SimulationTick;
@@ -30,12 +39,9 @@ internal static class GraphRuntimeHost
             if (i < ticks) world.Update(1d / 30);
             if (world.DynamicsError != null || world.BehaviorError != null) throw new InvalidDataException(world.DynamicsError ?? world.BehaviorError);
         }
-        RuleProject.WriteAtomic(args[3], JsonSerializer.Serialize(new { revision = AlgorithmBuild.CurrentRevision, trace, world = world.ExportRuleWorld("Algoritmusgráf szimuláció") },
+        RuleProject.WriteAtomic(output, JsonSerializer.Serialize(new { revision = AlgorithmBuild.CurrentRevision, trace, world = world.ExportRuleWorld("Algoritmusgráf szimuláció") },
             new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
-        int acknowledgement = Array.IndexOf(args, "--ack");
-        if (acknowledgement >= 0)
-            new RuntimeHandoffAcknowledgement(project.ContentRevision(), AlgorithmBuild.CurrentRevision, appliedTick).Write(args[acknowledgement + 1]);
-        Console.WriteLine("Gráfszimuláció kész: " + Path.GetFullPath(args[3])); return true;
+        return appliedTick;
     }
     internal static bool DispatchProjectRuntime(string[] args)
     {

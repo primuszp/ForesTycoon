@@ -203,7 +203,7 @@ namespace ForesTycoon
         /// <summary>Diagnostics: a uniform drought stress (0-1) on the ground; negative uses the environment.</summary>
         internal float DroughtOverride { get => surfaces?.DroughtOverride ?? -1; set { if (surfaces != null) surfaces.DroughtOverride = value; } }
 
-        private bool ShowTileGrid => !graphics.Enhanced || graphics.ShowGrid;
+        private bool ShowTileGrid => !graphics.Enhanced || graphics.ShowGrid || graphics.WorkGrid;
 
         private void RegisterPasses()
         {

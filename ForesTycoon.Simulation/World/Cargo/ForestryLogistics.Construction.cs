@@ -5,7 +5,7 @@ namespace ForesTycoon;
 
 partial class ForestryLogistics
 {
-    internal IEnumerable<int> ConstructionLandingWork(int[] stroke, WorkResult<int> result)
+    internal IEnumerable<int> ConstructionLandingWork(int[] stroke, WorkResult<int> result, HashSet<int> earlierRoads = null)
     {
         result.Value = -1;
         var excluded = new HashSet<int>(); var candidates = new List<int>(); var seen = new HashSet<int>();
@@ -25,7 +25,7 @@ partial class ForestryLogistics
         }
         foreach (int tile in candidates) {
             yield return 1;
-            if (!terrain.IsNetworkTile(tile) && terrain.CanCarrySkidTrail(tile)) { result.Value = tile; yield break; }
+            if (earlierRoads?.Contains(tile) != true && !terrain.IsNetworkTile(tile) && terrain.CanCarrySkidTrail(tile)) { result.Value = tile; yield break; }
         }
     }
 

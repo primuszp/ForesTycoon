@@ -8,10 +8,12 @@ namespace ForesTycoon.Editor.Core;
 internal sealed partial class EditorSceneCommands
 {
     internal void Resize(int size) => EditWorld(world => {
+        if (size is < WorldScenario.MinimumSize or > WorldScenario.MaximumSize) throw new ArgumentOutOfRangeException(nameof(size));
         if (world.Size == size) return;
         if (world.InitialState != null) throw new InvalidOperationException("A rögzített jelenet mérete nem változtatható.");
         world.Size = size; world.SoilPaint.Clear(); world.HeightPaint.Clear(); world.ForestPaint.Clear(); world.ForestFelling.Clear(); world.Springs.Clear();
-        world.StandTreatments?.Clear(); world.Compartments.Clear(); world.Roads.Clear(); world.Sawmills.Clear(); world.IndustryKinds.Clear(); world.Depots.Clear();
+        world.StandTreatments?.Clear(); world.Compartments.Clear(); world.Roads.Clear(); world.Railways.Clear();
+        world.Sawmills.Clear(); world.IndustryKinds.Clear(); world.Depots.Clear();
     });
     internal void SetRelief(int relief) => EditWorld(world => {
         if (JsonSerializer.Serialize(world.ElevationZones) == JsonSerializer.Serialize(ElevationZoneDefinition.Defaults(world.MaxHeight)))

@@ -25,11 +25,14 @@ internal static class RuleProjectCli
             if (!int.TryParse(args[2], out int ticks) || ticks < 0 || ticks > 100000) throw new ArgumentException("0–100000 tick szükséges.");
             string save = Path.GetFullPath(args[5]); using var input = File.OpenRead(save); var checkpoint = WorldSaveSerializer.Read(input).Checkpoint;
             if (checkpoint == null || checkpoint.PendingCommands != 0) throw new InvalidDataException("Függő parancs nélküli checkpoint szükséges.");
-            var baseline = new RuleProject { Version = checkpoint.RuleBook?.ProjectVersion ?? 2, Name = checkpoint.RuleProjectName ?? "Mentés szabályai",
-                Rules = checkpoint.RuleBook?.Rules == null ? RuleProject.CreateDefault().Rules : RuleEngine.Clone(checkpoint.RuleBook.Rules),
-                Fields = checkpoint.RuleBook?.Fields == null ? new() : RuleEngine.CloneFields(checkpoint.RuleBook.Fields),
-                RemovedStarters = checkpoint.RuleBook?.RemovedStarters?.ToList() ?? new(),
-                Tuning = checkpoint.Tuning ?? new(), Behaviors = checkpoint.Behaviors ?? WorldBehaviorPolicy.DefaultDocument(), Dynamics = checkpoint.Dynamics ?? new(), Algorithms = checkpoint.Algorithms };
+            var baseline = SimulationWorld.CheckpointProject(checkpoint);
+            baseline.Name = checkpoint.RuleProjectName ?? baseline.Name;
+            baseline.World = checkpoint.Scene;
+            baseline.Fields = checkpoint.RuleBook?.Fields ?? new();
+            baseline.RemovedStarters = checkpoint.RuleBook?.RemovedStarters ?? new();
+            baseline.Tuning = checkpoint.Tuning ?? new();
+            baseline.Dynamics = checkpoint.Dynamics ?? new();
+            baseline.Algorithms = checkpoint.Algorithms;
             var edited = ReadRuntimeProject(args[1]); GameWorld.ValidateRuleProject(edited);
             var result = RuleTrialRunner.Run(baseline, edited, save, Path.GetFullPath(args[3]), edited.ContentRevision(), save, ticks, default).GetAwaiter().GetResult();
             Console.WriteLine(result.OutputPath); return true;
@@ -125,15 +128,8 @@ internal static class RuleProjectCli
                 if (process.ExitCode != 0) throw new InvalidDataException("A gráfszimuláció sikertelen; kilépési kód: " + process.ExitCode);
                 return true;
             }
-            using var world = args.Length == 6 ? Sandbox(args[5]) : WorldLoader.CreateProject(graphProject);
-            if (args.Length == 6) { world.QueueRuleProject(graphProject); world.ExecutePendingCommands(); }
-            var trace = new List<object>();
-            for (int i = 0; i <= ticks; i++) {
-                if (i % 30 == 0 || i == ticks) trace.Add(new { tick = world.SimulationTick, seconds = i / 30d, stocks = world.DynamicsValues.ToDictionary(p => p.Key, p => p.Value) });
-                if (i < ticks) world.Update(1d / 30);
-                if (world.DynamicsError != null || world.BehaviorError != null) throw new InvalidDataException(world.DynamicsError ?? world.BehaviorError);
-            }
-            RuleProject.WriteAtomic(args[3], JsonSerializer.Serialize(new { trace, world = world.ExportRuleWorld("CLI szimuláció") }, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase })); return true;
+            GraphRuntimeHost.Simulate(graphProject, ticks, args[3], args.Length == 6 ? args[5] : null);
+            return true;
         }
         return false;
     }

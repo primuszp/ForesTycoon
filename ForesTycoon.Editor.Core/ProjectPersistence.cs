@@ -14,14 +14,18 @@ internal sealed class ProjectPersistence
     private readonly Dictionary<string, string?> revisions = new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     internal Task<string>? SceneSave { get; private set; }
 
-    internal string ReadText(string file)
+    internal string ReadText(string file) => Read(file, text => text);
+
+    internal T Read<T>(string file, Func<string, T> accept)
     {
         string path = Path.GetFullPath(file);
         lock (gate) {
             var snapshot = RuleProjectFile.Read(path);
             if (snapshot.Text == null) throw new FileNotFoundException("A projektfájl nem található.", path);
+            // A failed parse or activation must not acknowledge an external edit.
+            T result = accept(snapshot.Text);
             revisions[path] = snapshot.Revision;
-            return snapshot.Text;
+            return result;
         }
     }
 

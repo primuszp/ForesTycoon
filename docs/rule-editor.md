@@ -517,10 +517,16 @@ csempék száma.
 
 ## Mentés és alkalmazás
 
-- **Mentés / Ctrl+S:** külön munkapéldányt ír (`<projekt>.draft.json`), a játékot nem változtatja.
-- **Alkalmazás a játékban:** közzéteszi a projektet (`%LOCALAPPDATA%/ForesTycoon/rules/project.json`).
-  A futó játék átveszi a szabályokat és képleteket; az **új világ** a játékban ebből a
-  pályából épül. A felső sor mutatja, átvette-e a játék.
+- A **Mentés** (Ctrl+S) először munkapéldányt ír (`projekt.json.draft.json`).
+  Ha van jelenet, ellenőrzi, majd a jelenetfájlt is menti. Hiba esetén a munkapéldány megmarad.
+- Az **Alkalmazás a játékban** közzéteszi a projektet. Az alapértelmezett cél
+  `%LOCALAPPDATA%/ForesTycoon/rules/project.json`. A felső sor jelzi, hogy a futó játék
+  átvette-e a szabályokat és a képleteket. A pályából új világ indításakor épül fel a térkép.
+
+Ha a szerkesztőt és a játékot ugyanazzal a `--project projekt.json` fájllal indítod,
+a játék a **Mentés** után is érzékelheti a változást. Ilyenkor a szerkesztőben
+a **Megnyitás** és a **Mentés másként** a közzététel célját is átállítja.
+Külön `--model` cél esetén a jelenetváltás megtartja a játékhoz beállított fájlt.
 
 A projekt egy JSON-fájl: `world` (pálya: seed, méret, talajtípusok, fafajok, talaj-,
 domborzat- és erdőfestés), `tuning` (burkolatok és más hangolt számok),

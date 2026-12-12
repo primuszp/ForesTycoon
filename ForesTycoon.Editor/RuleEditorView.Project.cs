@@ -17,6 +17,7 @@ internal sealed partial class RuleEditorView
     private RuleWorldCatalog liveObjects;
     private string liveStatus = "";
     private DateTime nextObjectRead;
+    private string objectSourcePath;
     private readonly DynamicsEditorView dynamicsEditor;
     private readonly ProjectWorkflow workflow;
     private bool publishing => workflow.IsPublishing;
@@ -45,6 +46,7 @@ internal sealed partial class RuleEditorView
                     initial.Behaviors = document.Behaviors.Capture();
                 if (pendingTuning != null) initial.Tuning = pendingTuning;
                 string loadError = projectLoadError;
+                if (loadError != null) UseNewScenePath();
                 LoadProject(world, initial);
                 projectLoadError = loadError;
             }
@@ -64,15 +66,17 @@ internal sealed partial class RuleEditorView
         behaviors.Configure(WorldBehaviorPolicy.Hooks, dynamicsEditor.NamedValues(), key => PreviewValue(world, key));
         behaviors.ObjectSource = kind => useLiveObjects
             ? liveObjects?.Objects.Where(o => o.Kind == kind).Select(o => (o.Id, o.Label)) ?? Enumerable.Empty<(ulong Id, string Label)>() : world.BehaviorTargets(kind);
-        if (DateTime.UtcNow >= nextObjectRead)
+        if (objectSourcePath != projectPath || DateTime.UtcNow >= nextObjectRead)
         {
+            objectSourcePath = projectPath;
             nextObjectRead = DateTime.UtcNow.AddSeconds(1);
             try
             {
                 if (File.Exists(projectPath + ".world.json"))
                 {
                     var catalog = RuleWorldCatalog.FromJson(File.ReadAllText(projectPath + ".world.json"));
-                    if (catalog?.Schema != "forest-rule-world" || catalog.Version != 1 || catalog.Objects == null)
+                    if (catalog?.Schema != "forest-rule-world" || catalog.Version != 1 || catalog.Objects == null
+                        || catalog.Objects.Any(o => o == null) || catalog.Stocks == null || catalog.Fields == null)
                         throw new InvalidDataException("Érvénytelen játékobjektum-katalógus.");
                     liveObjects = catalog; liveStatus = $"{catalog.Source}: {catalog.Objects.Count} objektum · tick {catalog.Tick}";
                     if (DateTime.TryParse(catalog.PublishedUtc, out var published) && DateTime.UtcNow - published.ToUniversalTime() > TimeSpan.FromSeconds(15)) liveStatus += " · korábbi pillanatkép; frissítés kérhető";
@@ -84,17 +88,19 @@ internal sealed partial class RuleEditorView
         }
     }
     private void LoadProject(GameWorld world, RuleProject project)
+        => ActivateProject(world, EditorProjectLoader.Prepare(project));
+
+    private void ActivateProject(GameWorld world, RuleProject project)
     {
         workflow.EnsureIdle();
-        project = EditorProjectLoader.Prepare(project);
         project.World ??= world.RuleProjectDocument.World ?? WorldLoader.CaptureScenario(world);
         // Legacy maps without species use the built-in catalog, resolved once when the document opens.
         if (project.World.Species.Count == 0) project.World.Species = GameWorld.DefaultScenario().Species;
-        MarkDocumentChanged();
+        document.Load(project);
+        statusFrame = -1000;
         trials.Invalidate();
         projectLoadError = null;
         pendingProject = project;
-        document.Load(project);
         workflow.ResetDocument(document.Revision());
         ruleWorkspace.Reset(project);
         scenarioBuilt = false; appliedScenario = null; appliedScenarioMap = null; previewBuild = default;
@@ -104,7 +110,6 @@ internal sealed partial class RuleEditorView
         behaviors.Configure(WorldBehaviorPolicy.Hooks, DynamicsRuntime.Keys(project.Dynamics, GameWorld.RuleWorldFields), key => PreviewValue(world, key));
         behaviors.ResetSelection();
         currentRules.Load(world.DescribeCurrentRules());
-        RecordHistory(world);
     }
     internal RuleProject CollectProject() => document.Capture();
     private double PreviewValue(GameWorld world, string key)

@@ -158,6 +158,96 @@ public sealed class ProjectWorkflowTests
     }
 
     [Fact]
+    public void FailedStartupDoesNotTargetTheUnreadableProjectOrTheOpeningScene()
+    {
+        using var files = new Files(); using var world = FoundationPersistenceTests.FlatWorld();
+        string input = files.PathFor("invalid.json");
+        File.WriteAllText(input, "unreadable");
+        var editor = new RuleEditorView(input, explicitProject: true);
+        var flow = (ProjectWorkflow)typeof(RuleEditorView).GetField("workflow", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(editor)!;
+        string opening = flow.ScenePath;
+        Invoke(editor, "EnsureProject", world);
+        Assert.NotNull(editor.ProjectLoadError);
+        Assert.NotEqual(input, flow.ProjectPath);
+        Assert.NotEqual(opening, flow.ScenePath);
+        Assert.Equal(flow.ProjectPath, flow.ScenePath);
+        editor.StopBackgroundOperations(world);
+        Assert.Equal("unreadable", File.ReadAllText(input));
+    }
+
+    [Fact]
+    public void StartupActivationRetainsTheRevisionReadBeforeTheFirstFrame()
+    {
+        using var files = new Files(); using var flow = files.Workflow();
+        File.WriteAllText(flow.ProjectPath, Project().ToJson());
+        flow.ReadSource(flow.ProjectPath);
+        File.WriteAllText(flow.ProjectPath, "external");
+        flow.ScenePath = flow.ProjectPath;
+        Assert.Throws<IOException>(() => flow.Publish(Project(), new Runtime()));
+        Assert.Equal("external", File.ReadAllText(flow.ProjectPath));
+    }
+
+    [Fact]
+    public void ExplicitDraftIsWrittenOnlyOnce()
+    {
+        using var files = new Files(); using var flow = files.Workflow();
+        flow.ScenePath = ProjectPaths.DraftPath(flow.ProjectPath);
+        Assert.Equal(ProjectOperationKind.DraftSaved, flow.SaveAll(Project(), new Runtime()).Kind);
+        Assert.False(flow.IsSavingScene);
+        Assert.True(File.Exists(flow.ScenePath));
+        Assert.False(File.Exists(flow.ProjectPath));
+    }
+
+    [Fact]
+    public void RejectedReloadDoesNotAuthorizeOverwritingAnExternalEdit()
+    {
+        using var files = new Files(); using var flow = files.Workflow();
+        File.WriteAllText(flow.ScenePath, "external");
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => flow.OpenScene(flow.ScenePath, new Runtime(), _ => { }));
+        flow.BeginSceneSave(Project(), new Runtime());
+        Assert.Equal(ProjectOperationKind.SceneSaveFailed, Assert.Single(flow.Stop()).Kind);
+        Assert.Equal("external", File.ReadAllText(flow.ScenePath));
+    }
+
+    [Fact]
+    public async Task SwitchingAnExplicitProjectNeverPublishesOverThePreviousScene()
+    {
+        using var files = new Files(); using var flow = files.Workflow(new Compiler { Required = false });
+        var runtime = new Runtime();
+        string original = flow.ProjectPath;
+        flow.ScenePath = original;
+        string next = files.PathFor("next.json");
+        flow.BeginSceneSave(Project(), runtime, next);
+        await flow.SceneSave!;
+        Assert.Equal(ProjectOperationKind.SceneSaved, Assert.Single(flow.Poll()).Kind);
+        Assert.Equal(next, flow.ProjectPath);
+        var changed = Project(); changed.Name = "changed";
+        flow.Publish(changed, runtime);
+        Assert.Equal("changed", RuleProject.FromJson(File.ReadAllText(next)).Name);
+        Assert.False(File.Exists(original));
+        string opened = files.PathFor("opened.json");
+        File.WriteAllText(opened, Project().ToJson());
+        flow.OpenScene(opened, runtime, _ => { });
+        Assert.Equal(opened, flow.ProjectPath);
+        Assert.Null(flow.PublishedProjectRevision);
+    }
+
+    [Fact]
+    public void SharedSceneAndPublicationPathValidatesBeforeWritingOnce()
+    {
+        using var files = new Files(); using var flow = files.Workflow(new Compiler { Required = false });
+        flow.ScenePath = flow.ProjectPath;
+        var runtime = new Runtime { SceneValidation = _ => throw new InvalidDataException("scene") };
+        Assert.Throws<InvalidDataException>(() => flow.Publish(Project(), runtime));
+        Assert.False(File.Exists(flow.ProjectPath));
+        Assert.Null(flow.Versions.Published);
+        runtime.SceneValidation = _ => { };
+        Assert.False(flow.Publish(Project(), runtime).SceneSaveStarted);
+        Assert.True(File.Exists(flow.ProjectPath));
+        Assert.False(Directory.Exists(flow.ProjectPath + ".history"));
+    }
+
+    [Fact]
     public void SceneOpeningValidatesASandboxBeforeActivatingTheAuthoredProject()
     {
         using var files = new Files(); using var flow = files.Workflow(); var source = Project(); var runtime = new Runtime();

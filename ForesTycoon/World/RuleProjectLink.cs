@@ -75,7 +75,7 @@ internal sealed class RuleProjectLink
         installed = observedPublication;
         poll = publish = statusRefresh = 0;
         pendingApplication = default;
-        appliedRevision = appliedAlgorithmRevision = attemptedRevision = applicationError = null;
+        appliedRevision = appliedAlgorithmRevision = attemptedRevision = applicationError = rejectedJson = null;
         appliedTick = null;
     }
 
@@ -88,7 +88,6 @@ internal sealed class RuleProjectLink
             _ = building.ContinueWith(task => { _ = task.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
             building = null;
         }
-        rejectedJson = null;
         Error = null;
     }
 
@@ -205,7 +204,7 @@ internal sealed class RuleProjectLink
         if (installed == null && adoptRunning && building == null && replacement == null) installed = json;
         if (json == installed && building == null && replacement == null) {
             if (applicationError != null) statusRefresh = 0;
-            Error = applicationError = null;
+            Error = applicationError = rejectedJson = null;
         }
         if (json != installed && json != rejectedJson && building == null && replacement == null) {
             attemptedRevision = applicationError = null;

@@ -5,6 +5,48 @@ namespace ForesTycoon.Tests;
 public sealed class EditorSceneCommandsTests
 {
     [Fact]
+    public void StockDeletionChecksTheWholeDocumentAndIgnoresUnrelatedNames()
+    {
+        var document = new EditorDocument { World = new() };
+        var dynamics = document.Dynamics;
+        var id = dynamics.CreateStock();
+        var stock = Assert.Single(dynamics.Draft.Stocks);
+        string key = "stock." + id;
+        document.World.Missions.Add(new() { Metric = key });
+        Assert.Throws<InvalidOperationException>(() => dynamics.DeleteStock(stock));
+        document.World.Missions.Clear();
+        var node = new BehaviorNode { Key = key, Operation = BehaviorOperation.NamedValue };
+        document.Behaviors.Draft.Graphs.Add(new() { Nodes = new() { node } });
+        Assert.True(dynamics.IsStockReferenced(stock));
+        document.Behaviors.Draft.Graphs.Clear();
+        var rule = new WorldRule { ConditionGraph = new() { Nodes = new() { node } } };
+        document.Rules.Add(rule);
+        Assert.True(dynamics.IsStockReferenced(stock));
+        rule.ConditionGraph = null;
+        rule.Effects.Add(new() { Formula = "2 * " + key });
+        Assert.True(dynamics.IsStockReferenced(stock));
+        rule.Effects[0].Formula = key + "2 # " + key;
+        Assert.False(dynamics.IsStockReferenced(stock));
+        rule.Effects.Add(new() { Influence = new() { Terms = new() { new() { AmountField = key } } } });
+        Assert.True(dynamics.IsStockReferenced(stock));
+        document.Rules.Clear();
+        dynamics.DeleteStock(stock);
+        Assert.Empty(dynamics.Draft.Stocks);
+    }
+
+    [Fact]
+    public void SoilCopyStopsAtTheRuntimeLimitWithoutChangingHistory()
+    {
+        var document = Open();
+        var soils = document.World!.SoilTypes;
+        while (soils.Count < 64) soils.Add(new() { Id = "soil" + soils.Count });
+        int count = document.History.Count;
+        Assert.Throws<InvalidOperationException>(() => document.Scene.CopySoil(soils[0]));
+        Assert.Equal(64, soils.Count);
+        Assert.Equal(count, document.History.Count);
+    }
+
+    [Fact]
     public void AStandaloneSceneCommandCanBeUndoneAndRedoneWithoutADrawFrame()
     {
         var document = Open(); string before = document.Revision();
@@ -91,6 +133,22 @@ public sealed class EditorSceneCommandsTests
         species = document.World.Species[0];
         document.Scene.EditColours(species, value => value.BarkPattern = "plain");
         Assert.NotNull(species.Colours); document.History.Undo(); Assert.Null(document.World.Species[0].Colours);
+    }
+
+    [Fact]
+    public void InvalidResizePreservesPaintAndTheSmallestPlayableMapCanBeSelected()
+    {
+        var document = Open();
+        document.Scene.Resize(32);
+        document.Scene.PaintSprings(new[] { 1 }, 200);
+        document.Scene.Resize(32);
+        Assert.Equal(200, document.World!.Springs[1]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => document.Scene.Resize(15));
+        Assert.Throws<ArgumentOutOfRangeException>(() => document.Scene.Resize(129));
+        Assert.Equal(200, document.World.Springs[1]);
+        document.Scene.Resize(16);
+        Assert.Equal(16, document.World.Size);
+        Assert.Empty(document.World.Springs);
     }
 
     [Fact]

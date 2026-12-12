@@ -53,11 +53,11 @@ internal sealed class DynamicsEditorView
             if (ImGui.InputDouble("Minimum", ref min)) { editorState.EditStock(stock, value => value.Minimum = min); }
             if (ImGui.InputDouble("Maximum", ref max)) { editorState.EditStock(stock, value => value.Maximum = max); }
             ImGui.TextWrapped($"A világban: {read("stock." + stock.Id):G6} {stock.Unit}");
-            bool referenced = editorState.IsStockReferenced(stock);
-            ImGui.BeginDisabled(referenced);
+            var consumers = editorState.StockConsumers(stock);
+            ImGui.BeginDisabled(consumers.Length > 0);
             if (ImGui.Button("Készlet törlése")) { editorState.DeleteStock(stock); ImGui.EndDisabled(); return; }
             ImGui.EndDisabled();
-            if (referenced) ImGui.TextWrapped("Törlés előtt bontsd a készletre hivatkozó áramlásokat.");
+            if (consumers.Length > 0) ImGui.TextWrapped("Törlés előtt szüntesd meg ezeket a hivatkozásokat: " + string.Join(", ", consumers));
             ImGui.TextWrapped("Kapcsolódó áramlások:");
             foreach (var flow in model.Flows.Where(f => f.From == stock.Id || f.To == stock.Id))
                 ImGui.TextWrapped(EndpointName(flow.From) + " → " + flow.Name + " → " + EndpointName(flow.To));

@@ -9,6 +9,8 @@ namespace ForesTycoon
         internal const float LogVolume = MathF.PI * .2f * .2f * 5;
         internal const double Grip = .32, Release = .77;
         internal static int Count(float volume) => volume <= .0001f ? 0 : (int)Math.Ceiling((volume - .00001f) / LogVolume);
+        internal static float TopPiece(float volume) =>
+            Math.Clamp(volume - Math.Max(0, Count(volume) - 1) * LogVolume, 0, LogVolume);
         internal static float LogFraction(float volume, int index) =>
             Math.Clamp(volume / LogVolume - index, 0, 1);
         internal static Vector3 Slot(int index, bool cargo)
@@ -43,14 +45,15 @@ namespace ForesTycoon
                 m.LogReleasePhase = Math.Max(m.LogGripPhase + .01, m.Rule("loading.releasePhase", dt));
             }
             if (m.WorkTime == 0 && (unloading ? m.Cargo <= .0001f : m.Source.Available(m.DestinationGrade) <= .0001f || m.Cargo >= m.Capacity - .0001f)) return true;
+            if (m.TuningSource != null && !m.TuningSource.CanMoveTimber(m, dt)) return false;
             double before = Phase(m);
             m.WorkTime = Math.Min(m.LogCycleDuration, m.WorkTime + dt);
             if (m.LogCycleDuration - m.WorkTime < .000001) m.WorkTime = m.LogCycleDuration;
             double after = Phase(m);
             if (before < m.LogGripPhase && after >= m.LogGripPhase)
             {
-                float amount = unloading ? Math.Min(LogVolume, m.Cargo - Math.Max(0, (Count(m.Cargo)-1)*LogVolume)) :
-                    Math.Min(LogVolume, Math.Max(0, m.Capacity - m.Cargo));
+                float amount = unloading ? TopPiece(m.Cargo) :
+                    Math.Min(TopPiece(m.Source.Volume), Math.Max(0, m.Capacity - m.Cargo));
                 amount = Math.Min(amount, (float)m.Rule(unloading ? "unloading.amount" : "loading.amount", dt));
                 if (unloading) {
                     m.LogTransferVolume = amount; m.LogTransferValue = m.Cargo > 0 ? m.CargoValue * amount / m.Cargo : 0;
@@ -80,10 +83,14 @@ namespace ForesTycoon
             // Capacity and source exhaustion complete the bounded transfer primitive; discretionary departure is authored.
             return m.Cargo >= m.Capacity - .0001f || m.Source.Available(m.DestinationGrade) <= .0001f || m.Rule("loading.depart", dt) >= .5;
         }
-        internal static Vector3 Target(Vector3 pick, Vector3 drop, float phase, out float jaw)
+        internal static Vector3 Target(Vector3 pick, Vector3 drop, float phase, out float jaw, Vector3 pickUp = default, Vector3 dropUp = default)
         {
             Vector3 home = new(-4, 0, 4.45f);
-            Vector3 highPick = new(pick.X, pick.Y, Math.Max(4.45f, pick.Z + 1)), highDrop = new(drop.X, drop.Y, Math.Max(4.45f, drop.Z + 1));
+            static Vector3 High(Vector3 at, Vector3 up) {
+                if (up.Z < .5f) up = Vector3.UnitZ;
+                return at + up * (Math.Max(4.45f - at.Z, 1) / up.Z);
+            }
+            Vector3 highPick = High(pick, pickUp), highDrop = High(drop, dropUp);
             float[] times = { 0, .15f, .27f, .32f, .44f, .58f, .71f, .77f, .89f, 1 };
             Vector3[] points = { home, highPick, pick, pick, highPick, highDrop, drop, drop, highDrop, home };
             float[] jaws = { 35, 35, 35, 4, 4, 4, 4, 35, 35, 35 };

@@ -176,15 +176,10 @@ namespace ForesTycoon
         private IEnumerable<int> StartShuttleWork(FleetTruck truck, int[] route)
         {
             ChargeTruckFuel(truck);
-            var steering = truck.Vehicle?.SteeringDriver;
-            var presentation = truck.Vehicle?.Presentation;
             if (truck.Vehicle != null) Vehicles.Remove(truck.Vehicle);
             var result = new WorkResult<Vehicle>();
             foreach (int unit in Vehicles.SpawnFleetWork(route, new[] { truck.Source.Tile }, truck.Destination, false, result)) yield return unit;
             truck.Vehicle = result.Value;
-            truck.Vehicle.SteeringDriver = steering;
-            if (presentation != null) truck.Vehicle.Presentation = presentation;
-            steering?.NewLeg();
             truck.FuelCharged = 0;
             truck.Phase = TruckPhase.Working;
         }
@@ -285,17 +280,12 @@ namespace ForesTycoon
             foreach (int unit in BestTruckPathWork(truck, from, terrain.FindNetworkDocks(truck.Home.Footprint), result)) yield return unit;
             int[] path = result.Value.Path;
             if (path.Length == 0) { Status = "A teherautó nem talál engedélyezett hazautat."; yield break; }
-            var steering = truck.Vehicle?.SteeringDriver;
-            var presentation = truck.Vehicle?.Presentation;
             if (truck.Vehicle != null) Vehicles.Remove(truck.Vehicle);
             truck.Vehicle = null; truck.FuelCharged = 0;
             if (path.Length < 2) { Park(truck); yield break; }
             var spawned = new WorkResult<Vehicle>();
             foreach (int unit in Vehicles.SpawnFleetWork(path, null, -1, true, spawned)) yield return unit;
             truck.Vehicle = spawned.Value;
-            truck.Vehicle.SteeringDriver = steering;
-            if (presentation != null) truck.Vehicle.Presentation = presentation;
-            steering?.NewLeg();
             truck.Phase = TruckPhase.ToHome;
         }
 

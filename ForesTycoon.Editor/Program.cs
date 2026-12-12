@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using ForesTycoon.Rules;
 using ImGuiNET;
 using OpenTK.Graphics.OpenGL;
@@ -40,6 +41,7 @@ namespace ForesTycoon.Editor
                 Console.WriteLine(EditorCoverage.Format(report));
                 Environment.ExitCode = report.Gaps.Count == 0 ? 0 : 1; return;
             }
+            if (args.Length == 2 && args[0] == "--export-forest-year") { ForestYearScenario.Export(args[1]); return; }
             if (args.Length == 2 && args[0] == "--export-current-rules")
             {
                 string destination = System.IO.Path.GetFullPath(args[1]);
@@ -88,9 +90,9 @@ namespace ForesTycoon.Editor
             }
             if (args.Length >= 2 && args[0] == "--project-smoke-test") {
                 bool accelerate = args.Length == 3 && args[2] == "--fast-forward";
-                bool preview = args.Length == 3 && args[2] == "--live-preview";
-                if (args.Length != 2 && !accelerate && !preview) throw new ArgumentException("--project-smoke-test project.json [--fast-forward|--live-preview]");
-                using var projectWindow = new EditorWindow(args[1], smoke: true, explicitProject: true, accelerateSmoke: accelerate, previewSmoke: preview);
+                bool preview = args.Length == 3 && args[2] is "--live-preview" or "--forest-year";
+                if (args.Length != 2 && !accelerate && !preview) throw new ArgumentException("--project-smoke-test project.json [--fast-forward|--live-preview|--forest-year]");
+                using var projectWindow = new EditorWindow(args[1], smoke: true, explicitProject: true, accelerateSmoke: accelerate, previewSmoke: preview) { VerifyForestYear = preview && args[2] == "--forest-year" };
                 projectWindow.Run(); return;
             }
             if (Array.Exists(args, a => a == "--smoke-test"))
@@ -98,7 +100,7 @@ namespace ForesTycoon.Editor
                 RuleEditorSmokeTest.Run();
                 using var smokeWindow = new EditorWindow(null, true); smokeWindow.Run(); return;
             }
-            string file = System.IO.File.Exists(RuleProject.DefaultPath) ? RuleProject.DefaultPath : null, worldFile = null;
+            string file = null, worldFile = null;
             bool explicitProject = false;
             for (int i = 0; i < args.Length; i += 2)
             {
@@ -107,6 +109,7 @@ namespace ForesTycoon.Editor
                 else if (args[i] == "--world") worldFile = args[i + 1];
                 else throw new ArgumentException("Ismeretlen kapcsoló: " + args[i]);
             }
+            if (file == null && worldFile == null && System.IO.File.Exists(RuleProject.DefaultPath)) file = RuleProject.DefaultPath;
             using var window = new EditorWindow(file, worldFile: worldFile, explicitProject: explicitProject); window.Run();
         }
     }
@@ -123,6 +126,7 @@ namespace ForesTycoon.Editor
         private bool open = true;
         private readonly bool smoke;
         private readonly bool accelerateSmoke;
+        internal bool VerifyForestYear { get; init; }
         private readonly EditorWorldPreviewProbe previewProbe;
         internal IWildlifeObservation WildlifeProbe { get; init; }
         internal FencePassageProbe FenceProbe { get; init; }
@@ -175,6 +179,7 @@ namespace ForesTycoon.Editor
             {
                 if (startup.TryTake(out sandbox)) {
                     if (worldFile != null) editor.UseWorldFile(sandbox, worldFile);
+                    if (VerifyForestYear) editor.ShowWorld(WorldTab.Map, MapLayer.Tracks);
                     if (FenceProbe != null || WildlifeProbe != null) { editor.ShowWorldPreview = true; editor.Simulation.Clock.IsPaused = true; }
                     if (smoke) openingReference = OpeningSceneReference.Fingerprints(sandbox);
                 }
@@ -191,7 +196,7 @@ namespace ForesTycoon.Editor
             if (editor.ShowWorldPreview) {
                 preview ??= new EditorWorldPreview();
                 bool ready = sandbox.WithSpecies(() => preview.Draw(sandbox, editor.Simulation.Clock, FramebufferSize, scale.X, args.Time, IsFocused || previewProbe != null));
-                if (ready && previewProbe?.Check(preview, sandbox, editor.Simulation, FramebufferSize) == true) Close();
+                if (ready && previewProbe?.Check(preview, sandbox, editor.Simulation, FramebufferSize, VerifyForestYear) == true) Close();
                 if (ready && WildlifeProbe?.Check(sandbox, editor.Simulation.Clock, FramebufferSize.X, FramebufferSize.Y,
                     p => preview.FocusOnPickup(p, 60)) == true) Close();
                 if (ready && FenceProbe != null && FenceProbe.Check(sandbox, FramebufferSize.X, FramebufferSize.Y,
@@ -241,8 +246,18 @@ namespace ForesTycoon.Editor
                 } else if (worldFile != null) {
                     savedSmokeMap = sandbox.Map;
                     editor.OpenSavedPreview(sandbox, worldFile);
+                } else if (VerifyForestYear && sandbox.Missions.Any(m => EstateGoals.IsEstate(m.Metric))) {
+                    editor.ShowMissions(sandbox.Missions.ToList().FindIndex(m => EstateGoals.IsEstate(m.Metric)));
                 } else if (previewProbe != null || HaulCycle != null || PaperProbe != null || PickupProbe != null) editor.ShowWorldPreview = true;
                 else Close();
+            }
+            if (VerifyForestYear && frames == 7 && !editor.ShowWorldPreview) {
+                GL.Finish();
+                if (GL.GetError() != OpenTK.Graphics.OpenGL.ErrorCode.NoError) throw new InvalidOperationException("Estate goals OpenGL error.");
+                string path = System.IO.Path.GetFullPath("artifacts/rule-editor/estate-goals.png");
+                FramebufferCapture.SavePng(path, FramebufferSize.X, FramebufferSize.Y);
+                Console.WriteLine("Annual estate goals: " + path);
+                editor.ShowWorldPreview = true;
             }
             if (savedSmokeMap != null && !sandbox.GenerationPending) {
                 if (savedSmokeMap == sandbox.Map || sandbox.GenerationError != null)

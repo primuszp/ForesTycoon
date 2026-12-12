@@ -68,7 +68,7 @@ internal sealed partial class RuleEditorView
 
     private void Shell(GameWorld world, bool standalone)
     {
-        RefreshStatus(world);
+        RefreshStatus();
         TopBar(world);
         // The bars and the body touch: no item spacing between the shell's rows.
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() - ImGui.GetStyle().ItemSpacing.Y);
@@ -79,7 +79,7 @@ internal sealed partial class RuleEditorView
         if (projectLoadError != null) {
             ImGui.PushTextWrapPos(0);
             EditorStyle.Text(HudTheme.Bad, "A projektet nem sikerült megnyitni: " + projectLoadError);
-            EditorStyle.Text(HudTheme.Muted, "A fájl megmaradt; az Editor a tesztvilág aktuális szabályait mutatja.");
+            EditorStyle.Text(HudTheme.Muted, "A fájl megmaradt. A tesztvilág szabályait új jelenetbe mentheted.");
             ImGui.PopTextWrapPos();
         }
         if (savingScene) Waiting("Jelenet ellenőrzése és mentése…");

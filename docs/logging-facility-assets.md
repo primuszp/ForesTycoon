@@ -1,8 +1,6 @@
 # Logging Facility modellcsomag – mit használhatunk fel?
 
-Forrás: megvásárolt csomag, `D:\Personal\Downloads\Logging_Facility_glb` (387 fájl, 408 MB; Blender glTF-export,
-beágyazott szerzői/licencadat nélkül). Áttekintés: 2026-10-08. Áttekintő kép a motor saját renderelőjével:
-`artifacts/logging-facility/contact-sheet.png` (`--tree-asset-preview <glb>` modellenként).
+A 2026. október 8-án áttekintett helyi csomag 387 fájlt tartalmaz, összesen 408 MB. A Blender glTF-exportban nincs beágyazott szerzői vagy licencadat. A motorral készített áttekintő kép helye `artifacts/logging-facility/contact-sheet.png` (`--tree-asset-preview <glb>` modellenként).
 
 ## Technikai állapot
 
@@ -24,7 +22,7 @@ beágyazott szerzői/licencadat nélkül). Áttekintés: 2026-10-08. Áttekintő
 | **Termel** – kitermelés | `harvester_vehicle`, `forestry_vehicle` (forwarder), `tractor` | A kitermelési területen dolgozó gépek: a harvester dönt és darabol (daru + vágófej kódból animálva), a forwarder a rönköket az út menti depóba hordja. A mostani „rakodás közben fogyó fák” logikára ráilleszthető. |
 | **Termel** – rönkdepó | `logs_001..016`, `log_001..009` | Az út menti depó (`ForestTreeStore.Patch.Depot`) rakásai a térfogat szerint 3–4 méretlépcsőben; egyedi rönkök a pótkocsin. |
 | **Szállít** | `truck` + `truck_trailer_004` | Az új rönkszállító: külön vontató és rakoncás pótkocsi (csuklós követés, kerékforgatás csontokkal), rakomány a `log_*` modellekből. Kiváltja a mostani `log-truck.glb`-t. |
-| **Szállít** – később | `locomotive`, `gondola_car`, `cargo_car`, `railway_001..004`, `train_platform` | Transport Tycoon-örökség: iparvasút a távoli malmokhoz, nagy tételű szállítás. |
+| **Szállít** – kisvasút | `locomotive_002`, `train_platform_001`, `building_004` | A pálya íveit a motor illeszti a terepre. A mozdony és a rakoncás vagon külön követi az íveket. A rönkök száma a töltést mutatja. |
 | **Épít** – fűrészüzem | `building_009` (kéményes csarnok), `building_005/004`, `hangar_001`, `loading_belt`, `crusher`, `circular_saw`, `sawdust_001/002`, `wood_group_*`, `stand_wood_001`, `forklift` | A malom bővíthető telephelyként: csarnok + rönktér + szalag + fűrészpor-halom + fűrészáru-rakat. A rakatok mérete a készletet mutatja (a látvány maga a mérleg). |
 | **Épít** – erdészház | `cabin_001..005`, `fence_wood_*`, `barrier_*`, `road_cone` | Az erdőbirtok központja (a HUD birtokkártyájának „helye” a világban), sorompó az erdei út elején. |
 | **Gondoz** / erdő | `deadwood_009..031`, `stone_*`, `bush_*`, `grass_*`, `reed_*`, `water_lily_*` | Holtfa a pusztuló állományokba (`ForestDeadTree`) és viharkárhoz; kövek, nád és tavirózsa a pangóvizes/vizes élőhelyekhez; cserjék és fű a tisztásokra. |
@@ -39,7 +37,10 @@ beágyazott szerzői/licencadat nélkül). Áttekintés: 2026-10-08. Áttekintő
 3. **Harvester és forwarder** a kitermelési területen, egyszerű kódolt mozgással (daru lengetés, kerékforgás, ingajárat a depóig).
 4. **Fűrészüzem-telephely** a mostani `sawmill.glb` helyett, készletet mutató rakatokkal.
 5. **Holtfa és vizes élőhely kellékek** a pusztulás és a pangóvíz megjelenítéséhez (a kezelőnézet diagnózisával összhangban).
-6. Később: iparvasút.
+
+## Erdőév és kisvasút
+
+A `python tools/install-forest-pack.py "<csomag mappája>"` telepíti a három vasúti modellt, a fűrésztelep téglacsarnokát (`building_009`) és a hét erdei hangot, ha van `sound_fx` mappa. A részletes, textúrázott nézetben a játék és az editor előnézete ugyanazokat a helyi modelleket használja. A megosztható pályában a vonal végpontjai szerepelnek. A járműveket és a pályát a motor önállóan is kirajzolja.
 
 ## Licenc – döntés: nem kerül a repóba
 

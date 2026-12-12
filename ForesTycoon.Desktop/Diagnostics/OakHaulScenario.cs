@@ -80,6 +80,14 @@ internal static class OakHaulScenario
         project.World.Missions.Add(new MissionGoal { Id = "elso-tolgyfuvar", Title = "Az első tölgyfuvar",
             Description = planting ? "Az erdőrészletre telepíts tölgyet, ápold, majd jelölj ki gyérítést. Állítsd helyre a közelítőnyomot az úttól az erdőig. A processzort küldd az erdei saranghoz, a kihordót onnan az út menti rakodóhoz, a teherautót a rakodótól a malomhoz." : "Indítsd az időt. A gépsor a kijelölt tölgyest gyéríti. Kövesd a kihordót az erdei sarangtól az út menti rakodóig, majd a teherautót a fűrészmalomig.",
             Metric = "world.deliveredTimber", Target = planting ? 0.001 : Math.Min(1, site.InitialVolume) });
+        BindEstateSounds(project);
+        File.WriteAllText(path, project.ToJson());
+        if (!planting) Console.WriteLine($"Tölgyes-fuvar: {site.MarkedTrees.Count} kijelölt fa, {site.InitialVolume:F2} m³.");
+        void Require(bool placed) { if (!placed) throw new InvalidDataException(logistics.Status); }
+    }
+
+    internal static void BindEstateSounds(RuleProject project)
+    {
         foreach (string key in project.Presentation.MachineSounds.Keys.ToArray()) {
             bool moving = key.EndsWith(".driving", StringComparison.Ordinal);
             bool saw = key == "harvester.felling";
@@ -88,8 +96,5 @@ internal static class OakHaulScenario
                 ContactFile = ActorBindingDefaults.Synchronized(key) ? "estate/timber.wav" : null };
         }
         project.Presentation.Sounds["Wind"] = project.Presentation.Sounds["Wind"] with { File = "estate/canopy.wav" };
-        File.WriteAllText(path, project.ToJson());
-        if (!planting) Console.WriteLine($"Tölgyes-fuvar: {site.MarkedTrees.Count} kijelölt fa, {site.InitialVolume:F2} m³.");
-        void Require(bool placed) { if (!placed) throw new InvalidDataException(logistics.Status); }
     }
 }

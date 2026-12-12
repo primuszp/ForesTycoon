@@ -1,6 +1,6 @@
 {
   "schema": "forest-rule-project",
-  "version": 22,
+  "version": 23,
   "name": "ForesTycoon szab\u00E1lyrendszer",
   "presentation": {
     "actorAnimations": {
@@ -224,6 +224,8 @@
     "SnowbreakHazardPerHour": 0.2,
     "SnowbreakTestLoad": 35,
     "SeasonalForestry": 0,
+    "ForestWorkReach": 0,
+    "MinimumServiceCondition": 0,
     "VehicleTimeScale": 4,
     "AsphaltBuild": 650,
     "MacadamBuild": 200,
@@ -33800,6 +33802,50 @@
         "id": "default.world.tuning.SeasonalForestry",
         "name": "SeasonalForestry",
         "hook": "tuning.SeasonalForestry",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ForestWorkReach",
+        "name": "ForestWorkReach",
+        "hook": "tuning.ForestWorkReach",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.MinimumServiceCondition",
+        "name": "MinimumServiceCondition",
+        "hook": "tuning.MinimumServiceCondition",
         "kind": "world",
         "objectId": null,
         "output": "native",

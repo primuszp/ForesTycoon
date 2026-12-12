@@ -24,6 +24,10 @@ public sealed class GroundTimberTests
             new(butt.X / WorldScale.MetresToWorld, butt.Y / WorldScale.MetresToWorld), 0));
         var before = Stock();
         world.Update(1d / 30);
+        // The axle starts on the butt. Back away before closing the grapple.
+        Assert.Equal(0, Machine().Cargo);
+        for (int i = 0; i < 120 && Machine().Cargo == 0; i++) world.Update(1d / 30);
+        Assert.True((Machine().ProcessorStem?.Metres - Machine().Kinematics.Units[0].Axle)?.Length >= ForestryLogistics.ProcessorStandOff - .0001);
         float cargo = Machine().Cargo;
         Assert.True(cargo > 0 && cargo < before[log.Tree.Id]);
         Assert.Equal(log.Tree.Id, Machine().WorkPresentation.Current.GetValueOrDefault().ProcessorStem?.Id);

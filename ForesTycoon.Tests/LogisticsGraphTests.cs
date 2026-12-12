@@ -52,7 +52,11 @@ public partial class FleetTests
             TransportConstant("machine.continueFelling", "processor", 1) } };
         SetTransportModel(scene, model); float before = scene.Forest.AvailableTimber(Stand[0]);
         Run(scene, 1d / 30);
-        Assert.Equal(.05f, machine.Cargo, 5); Assert.Equal(.2, machine.FuelUsed, 8);
+        Assert.Equal(0, machine.Cargo); Assert.Equal(.2, machine.FuelUsed, 8);
+        // The graph acts on the first feed stroke, after the jaws close and the tree falls.
+        int ticks = 1;
+        while (machine.Cargo == 0 && ticks < 240) { Run(scene, 1d / 30); ticks++; }
+        Assert.Equal(.05f, machine.Cargo, 5); Assert.Equal(.2 * ticks, machine.FuelUsed, 8);
         Assert.True(scene.Forest.AvailableTimber(Stand[0]) < before);
         model.Graphs[0].Disabled = true; model.Graphs[0].DisabledValue = 0;
         SetTransportModel(scene, model); before = scene.Forest.AvailableTimber(Stand[0]); Run(scene, 1d / 30);

@@ -196,8 +196,11 @@ namespace ForesTycoon
             var logistics = world.Logistics;
             if (logistics == null) return;
             DrawStatusPlates();
-            foreach (var stack in logistics.Stacks)
+            foreach (var stack in logistics.Stacks) {
+                if (interaction.ActiveTool == TerrainEditTool.Inspect && world.HoveredTileId != stack.Tile &&
+                    logistics.Railways.Exists(r => r.From == stack.Tile)) continue;
                 PlaceWorldLabel(stack.Tile, stack.Volume > 0.05f ? $"#{stack.Id} · {stack.Volume:F0} m³" : $"#{stack.Id} · üres", SelectionStyle.Sand, out _);
+            }
         }
 
         /// <summary>A plate over every truck or forest machine that has stood still for a while, with the reason it waits.</summary>

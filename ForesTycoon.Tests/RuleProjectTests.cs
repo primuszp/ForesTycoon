@@ -147,6 +147,30 @@ public class RuleProjectTests
     }
 
     [Fact]
+    public void RevertingToTheInstalledFileAllowsTheSameInvalidEditToBeReportedAgain()
+    {
+        string directory = Directory.CreateTempSubdirectory().FullName;
+        try {
+            using var world = World();
+            string path = Path.Combine(directory, "project.json");
+            var link = new RuleProjectLink(path, bootstrapAlgorithms: false);
+            string valid = Project().ToJson();
+            File.WriteAllText(path, valid);
+            link.Poll(world, 1, false);
+            Assert.Equal(1, world.ExecutePendingCommands());
+            for (int i = 0; i < 2; i++) {
+                File.WriteAllText(path, "{ broken");
+                link.Poll(world, 1, false);
+                Assert.NotNull(link.Error);
+                File.WriteAllText(path, valid);
+                link.Poll(world, 1, false);
+                Assert.Null(link.Error);
+                Assert.Equal(0, world.ExecutePendingCommands());
+            }
+        } finally { Directory.Delete(directory, true); }
+    }
+
+    [Fact]
     public async Task FileLinkAppliesChangesOnceAndKeepsLastValidRuntimeOnInvalidFile()
     {
         string directory = Path.Combine(Path.GetTempPath(), "forestycoon-project-" + Guid.NewGuid()); Directory.CreateDirectory(directory);

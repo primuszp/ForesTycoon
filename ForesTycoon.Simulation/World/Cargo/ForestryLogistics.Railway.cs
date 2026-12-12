@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ForesTycoon;
+
+internal sealed record RailPlan(int From, int To, int[] Tiles, double Cost, string Problem = null);
+
+/// <summary>One dedicated shuttle, with its own single track between a landing and a mill.</summary>
+internal sealed class RailLine
+{
+    internal const float Capacity = 12;
+    internal int From, To;
+    internal int[] Tiles;
+    internal bool Running, Returning;
+    internal double Position, Value, Delivered, Dwell;
+    internal float Cargo;
+    internal TimberGrades Grades;
+}
+
+internal sealed partial class ForestryLogistics
+{
+    internal readonly List<RailLine> Railways = new();
+    private readonly HashSet<int> track = new();
+    internal bool IsRail(int tile) => track.Contains(tile);
+
+    internal RailPlan PlanRailway(int from, int to, bool allowNewStack = false, int ignoreFrom = -1)
+    {
+        var plan = new WorkResult<RailPlan>();
+        SimulationWork.Complete(PlanRailwayWork(from, to, plan, allowNewStack, ignoreFrom));
+        return plan.Value;
+    }
+
+    internal IEnumerable<int> PlanRailwayWork(int from, int to, WorkResult<RailPlan> result,
+        bool allowNewStack = false, int ignoreFrom = -1)
+    {
+        RailPlan Reject(string message) => new(from, to, Array.Empty<int>(), 0, message);
+        var previousLine = Railways.Find(r => r.From == ignoreFrom);
+        if (StackAt(from) == null && (!allowNewStack || !CanPlaceStack(from))) {
+            result.Value = Reject("Válassz út melletti rakodót."); yield break;
+        }
+        if (Railways.Count >= 32 && previousLine == null || Railways.Exists(r => r.From == from && r != previousLine)) {
+            result.Value = Reject("A rakodón már van járat, vagy elérted a 32 vonalas határt."); yield break;
+        }
+        var mill = MillAt(to);
+        if (mill == null || !mill.AcceptsWood) {
+            result.Value = Reject("Válassz faanyagot fogadó üzemet."); yield break;
+        }
+        var replace = previousLine?.Tiles.ToHashSet();
+        bool Free(int t) => t != from && !terrain.IsNetworkTile(t) && !terrain.IsBuildingTile(t) &&
+            (!terrain.HasGroundReservation(t) || replace?.Contains(t) == true) && !terrain.HasMobileObject(t) &&
+            CompartmentAt(t) == null && !forest.HasPhysicalObjects(t) && terrain.IsDryForestFloor(t);
+
+        var neighbours = new int[4];
+        var docks = new HashSet<int>();
+        foreach (int tile in mill.Footprint) {
+            int count = terrain.GetTileNeighbours(tile, neighbours);
+            for (int i = 0; i < count; i++) docks.Add(neighbours[i]);
+        }
+        // Prefer straight runs, and use the incoming direction as part of the routing state.
+        var open = new PriorityQueue<(int Tile, int Direction), (int Cost, int Order)>();
+        var costs = new Dictionary<(int, int), int>();
+        var parent = new Dictionary<(int, int), (int, int)>();
+        int order = 0;
+        open.Enqueue((from, 0), (0, order++));
+        costs[(from, 0)] = 0;
+        while (open.TryDequeue(out var here, out var priority)) {
+            yield return 1;
+            if (priority.Cost != costs[here]) continue;
+            if (here.Tile != from && docks.Contains(here.Tile) && parent[here].Item1 != from) {
+                var tiles = new List<int>();
+                while (here.Tile != from) {
+                    tiles.Add(here.Tile);
+                    here = parent[here];
+                    yield return 1;
+                }
+                // A dock next to the landing must not meet the two-tile minimum by looping back onto itself.
+                if (tiles.Distinct().Count() != tiles.Count) continue;
+                tiles.Reverse();
+                double cost = Tuning[Tune.MacadamBuild] * (tiles.Count * 1.5 + 6);
+                result.Value = new(from, mill.TileId, tiles.ToArray(), cost);
+                yield break;
+            }
+            int n = terrain.GetTileNeighbours(here.Tile, neighbours);
+            terrain.TryGetTileCenter(here.Tile, out var a);
+            for (int i = 0; i < n; i++) {
+                int tile = neighbours[i], direction = tile - here.Tile;
+                if (direction == -here.Direction || !Free(tile)) continue;
+                terrain.TryGetTileCenter(tile, out var b);
+                if (Math.Abs(a.Z - b.Z) > .12 * (b - a).Length) continue;
+                int cost = priority.Cost + 10 + (here.Direction != 0 && here.Direction != direction ? 4 : 0);
+                var next = (tile, direction);
+                if (costs.TryGetValue(next, out int best) && best <= cost) continue;
+                parent[next] = here;
+                costs[next] = cost;
+                open.Enqueue(next, (cost, order++));
+            }
+        }
+        result.Value = Reject("Nincs szabad nyomvonal. Kerüld a vizet, a meredek lejtőt, a részleteket és az utakat.");
+    }
+
+    internal void AddRailway(RailPlan plan)
+    {
+        Railways.Add(new RailLine { From = plan.From, To = plan.To, Tiles = plan.Tiles });
+        track.UnionWith(plan.Tiles);
+        terrain.InvalidateSurface();
+        Status = $"Kisvasút elkészült · {plan.Tiles.Length} csempe. A járat indításra vár.";
+    }
+
+    private IEnumerable<int> RestoreRailwaysWork(RailCheckpoint[] saved)
+    {
+        track.Clear();
+        Railways.Clear();
+        if (saved == null) yield break;
+        CheckpointGuard.Require(saved.Length <= 32, "railway count");
+        var neighbours = new int[4];
+        foreach (var line in saved) {
+            CheckpointGuard.Require(line?.Tiles is { Length: >= 2 } && line.Tiles.Length <= terrain.Tiles.Count &&
+                StackAt(line.From) != null && !Railways.Exists(r => r.From == line.From) &&
+                MillAt(line.To)?.TileId == line.To && line.Position >= 0 && line.Position <= line.Tiles.Length - 1 &&
+                line.Cargo is >= 0 and <= RailLine.Capacity && (!line.Returning || line.Cargo == 0) &&
+                (line.Position == 0 || line.Returning || line.Cargo > 0) && line.Dwell is >= 0 and <= 1.5, "rail shuttle");
+            CheckpointGuard.NonNegative(line.Delivered, "rail deliveries");
+            CheckpointGuard.NonNegative(line.Value, "rail freight value");
+            line.Grades.Validate(line.Cargo, line.Value);
+            int previous = line.From;
+            foreach (int tile in line.Tiles) {
+                int count = terrain.GetTileNeighbours(previous, neighbours);
+                CheckpointGuard.Require(Array.IndexOf(neighbours, tile, 0, count) >= 0 && !terrain.IsNetworkTile(tile) &&
+                    !terrain.IsBuildingTile(tile) && StackAt(tile) == null && track.Add(tile), "railway track");
+                previous = tile;
+                yield return 1;
+            }
+            int n = terrain.GetTileNeighbours(previous, neighbours);
+            CheckpointGuard.Require(MillAt(line.To).Footprint.Any(t => Array.IndexOf(neighbours, t, 0, n) >= 0), "rail terminal");
+            Railways.Add(new RailLine {
+                From = line.From, To = line.To, Tiles = line.Tiles.ToArray(), Position = line.Position, Cargo = line.Cargo,
+                Running = line.Running, Returning = line.Returning, Value = line.Value, Grades = line.Grades,
+                Delivered = line.Delivered, Dwell = line.Dwell
+            });
+        }
+    }
+
+    private void AdvanceTrain(RailLine line, double dt)
+    {
+        if (!line.Running) return;
+        if (line.Dwell > 0) { line.Dwell = Math.Max(0, line.Dwell - dt); return; }
+        var mill = MillAt(line.To);
+        if (!line.Returning && line.Cargo == 0) {
+            if (mill?.AcceptsWood != true || mill.Works is { Operational: false }) return;
+            var stack = StackAt(line.From);
+            if (stack == null || stack.Available(mill.Kind) <= .0001f) return;
+            (line.Cargo, line.Value) = stack.Take(RailLine.Capacity, mill.Kind, out line.Grades);
+            line.Dwell = 1.5;
+            return;
+        }
+        double end = line.Tiles.Length - 1;
+        double old = line.Position;
+        line.Position = Math.Clamp(old + (line.Returning ? -.8 : .65) * dt, 0, end);
+        RunningCosts += Gameplay.Evaluate("economy.fuelCost", Math.Abs(line.Position - old) * .35, Tuning[Tune.DieselPrice]);
+        if (line.Returning && line.Position == 0) {
+            line.Returning = false;
+        } else if (!line.Returning && line.Position == end && mill?.AcceptsWood == true && mill.Works is not { Operational: false }) {
+            Receive(line.To, line.Cargo, line.Value, line.Grades);
+            line.Delivered += line.Cargo;
+            line.Cargo = 0;
+            line.Value = 0;
+            line.Grades = default;
+            line.Returning = true;
+            line.Dwell = 1.5;
+        }
+    }
+}

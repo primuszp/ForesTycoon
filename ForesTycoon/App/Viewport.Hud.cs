@@ -59,7 +59,7 @@ namespace ForesTycoon
             DrawTimeControl();
             DrawVerbDock();
             DrawMinimap();
-            DrawHoverInspector();
+            if (captureDirectory == null) DrawHoverInspector();
             // After the HUD panels, so the compartment label is placed clear of them.
             DrawCompartmentTerrain();
             hoveredFleetRow = null;
@@ -78,6 +78,7 @@ namespace ForesTycoon
             DrawScopeLabel();
             DrawConfirmations();
             DrawForestryWindow();
+            DrawRailwayWindow();
             DrawEnvironmentWindow();
             DrawManagementWindow();
             DrawTreatmentPlan();
@@ -122,6 +123,10 @@ namespace ForesTycoon
         {
             if (!ImGui.BeginPopup("game-menu")) return;
             ImGui.SeparatorText("Új térkép");
+            if (MenuIconItem(GameIcon.Calendar, "Erdőév – a hegyaljai birtok")) {
+                NextSceneProject = WorldLoader.ForestYearPath();
+                Close();
+            }
             if (MenuIconItem(GameIcon.NewMap, "Tölgyes-fuvar – új birtok")) {
                 NextSceneProject = WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath);
                 Close();
@@ -244,6 +249,7 @@ namespace ForesTycoon
                     HudTheme.IconText(GameIcon.Road, interaction.IsRoadDragging
                         ? $"{world.RoadPreviewCount} csempe · ~{world.RoadPreviewCount * RoadCosts.Build(interaction.RoadSurface, world.Tuning):0} eFt"
                         : $"{world.RoadCount} csempe út");
+                    DrawNetworkPlanner();
                     break;
                 case TerrainEditTool.RoadRemove:
                     HudTheme.IconText(GameIcon.RoadRemove, interaction.IsRoadDragging ? $"{world.RoadPreviewCount} csempe bontás" : $"{world.RoadCount} csempe út");
@@ -835,7 +841,8 @@ namespace ForesTycoon
 
         private void DrawForestryWindow()
         {
-            if (!BeginGameWindow("Erdészet", ref showForestry, new NVec2(Width - 360, toolbarBottom + 280), 340)) return;
+            if (!BeginGameWindow("Erdészet", ref showForestry, new NVec2(Width - 386, toolbarBottom + 28), 364)) return;
+            DrawEstateEconomy();
 
             ForestStatistics forest = world.ForestStatistics;
             ImGui.SeparatorText("Erdőállomány");
@@ -934,7 +941,8 @@ namespace ForesTycoon
         {
             bool projecting = showManagement && management.Project;
             UpdateRoadSurvey();
-            world.SetManagementOverlay(projecting ? management.OverlayColours(world) : showRoadBuffers ? roadSurvey?.Overlay : null);
+            if (interaction.ActiveTool != TerrainEditTool.Road) { networkPlan = null; networkMessage = null; }
+            world.SetManagementOverlay(networkPlan?.Overlay ?? (projecting ? management.OverlayColours(world) : showRoadBuffers ? roadSurvey?.Overlay : null));
             world.Graphics.HideTrees = projecting && management.ModelTrees;
             world.Graphics.ProjectCrownContours = projecting && management.Current == ManagementView.Lens.Stand;
             if (projecting && management.Current == ManagementView.Lens.Todo) DrawManagementMarkers();
@@ -1120,7 +1128,7 @@ namespace ForesTycoon
 
         // Test triggers for natural disturbances, always on screen while testing. Each goes through the command
         // journal, so saves replay it.
-        private bool showDisturbanceTest = true;
+        private bool showDisturbanceTest;
         private void DrawDisturbanceTestWindow()
         {
             if (!showDisturbanceTest) return;
@@ -1170,6 +1178,7 @@ namespace ForesTycoon
         {
             if (!BeginGameWindow("Fejlesztői eszközök", ref showDeveloper, new NVec2(12, toolbarBottom + 10), 380)) return;
             var g = world.Graphics;
+            ImGui.Checkbox("Zavarás tesztablaka", ref showDisturbanceTest);
             if (ImGui.CollapsingHeader("Szabálymodell"))
             {
                 ImGui.TextWrapped("Az editor közös szabályprojektje automatikusan frissül; minden váltás naplózott parancs.");
@@ -1423,6 +1432,7 @@ namespace ForesTycoon
         private static string ForestryActionText(ForestryActionResult result) => result switch
         {
             ForestryActionResult.Tended => "Az ültetvény ápolása elkészült.",
+            ForestryActionResult.NoAccess => "Nincs járható kapcsolat a gépudvarral. Ellenőrizd az utat és a közelítőnyomot.",
             ForestryActionResult.OutOfSeason => "A művelet a jelenlegi hónapban szünetel.",
             ForestryActionResult.NoEligiblePlantation => "Nincs idén ápolható fiatal telepítés a területen.",
             ForestryActionResult.Planted => "Ültetés sikeres – a facsemete már látható.",

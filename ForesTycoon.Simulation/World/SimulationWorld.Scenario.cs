@@ -181,7 +181,7 @@ namespace ForesTycoon
                     if (Logistics.TreatmentAt(anchor) != plan) SceneProblems.Add(Logistics.Status);
                 }
             }
-            if (scenario.Roads.Count + scenario.Sawmills.Count + scenario.Depots.Count == 0) yield break;
+            if (scenario.Roads.Count + scenario.Sawmills.Count + scenario.Depots.Count + scenario.Railways.Count == 0) yield break;
             string status = Logistics?.Status;
             foreach (var road in scenario.Roads.Where(r => r.Surface != "SkidTrail")) {
                 var surface = Enum.Parse<RoadPaving>(road.Surface);
@@ -207,6 +207,15 @@ namespace ForesTycoon
                 var placed = new WorkResult<bool>();
                 if (Logistics != null) foreach (int unit in Logistics.PlaceDepotWork(tile, placed)) yield return unit;
                 if (!placed.Value) SceneProblems.Add($"Telephely #{tile}: {Logistics?.Status ?? "nincs logisztika."}");
+            }
+            foreach (var rail in scenario.Railways) {
+                var plan = new WorkResult<RailPlan>();
+                foreach (int unit in Logistics.PlanRailwayWork(rail.From, rail.To, plan, allowNewStack: true)) yield return unit;
+                if (plan.Value.Problem != null || Logistics.StackAt(rail.From) == null && !Logistics.PlaceStack(rail.From)) {
+                    SceneProblems.Add($"Kisvasút #{rail.From} → #{rail.To} · {plan.Value.Problem ?? Logistics.Status}");
+                    continue;
+                }
+                Logistics.AddRailway(plan.Value);
             }
             if (Logistics != null) Logistics.Status = status;
         }

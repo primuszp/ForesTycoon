@@ -47,6 +47,27 @@ public sealed class EditorCoreArchitectureTests
     }
 
     [Fact]
+    public void EditorSimulationReportsTheSameTrialFieldsAsTheGame()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try {
+            string input = Path.Combine(folder.FullName, "scene.json"), output = Path.Combine(folder.FullName, "trace.json");
+            var project = RuleProject.CreateDefault();
+            project.World = SimulationWorld.DefaultScenario(42, 16);
+            project.Dynamics.Stocks.Add(new() { Id = "water", Initial = 5 });
+            File.WriteAllText(input, project.ToJson());
+            Assert.True(RuleProjectCli.Run(new[] { "--simulate-project", input, "1", output }));
+            using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(output));
+            var trace = json.RootElement.GetProperty("trace");
+            Assert.Equal(2, trace.GetArrayLength());
+            Assert.Equal(5, trace[1].GetProperty("stocks").GetProperty("water").GetDouble());
+            var fields = trace[1].GetProperty("fields");
+            Assert.Equal(5, fields.GetProperty("stock.water").GetDouble());
+            Assert.True(fields.TryGetProperty("world.time", out _));
+        } finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public void CliAndGuiPublishThroughTheSameCoreWorkflowAndProtectExpectedRevisions()
     {
         string root = Path.Combine(Path.GetTempPath(), "editor-core-cli-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(root);

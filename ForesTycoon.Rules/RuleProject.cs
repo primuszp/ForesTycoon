@@ -10,7 +10,7 @@ namespace ForesTycoon.Rules;
 /// <summary>The single authoring and runtime contract shared by the game, editor and agents.</summary>
 public sealed class RuleProject
 {
-    public const int CurrentVersion = 22;
+    public const int CurrentVersion = 23;
     private static readonly Lazy<string> ShippedDocument = new(() => {
         using var stream = typeof(RuleProject).Assembly.GetManifestResourceStream("ForesTycoon.Rules.DefaultProject")
             ?? throw new InvalidDataException("Hiányzó, az Editorban létrehozott alap-szabályprojekt.");
@@ -126,6 +126,7 @@ public sealed class RuleTemplate
 /// <summary>Immutable graph bundle, compiled by the host before changing the running algorithms.</summary>
 public sealed class AlgorithmGraphReference
 {
+    internal AlgorithmGraphReference Clone() => (AlgorithmGraphReference)MemberwiseClone();
     public string Revision { get; set; } = "";
     public string BundlePath { get; set; } = "";
     public string WorkspaceRoot { get; set; } = "";
