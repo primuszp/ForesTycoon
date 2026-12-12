@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System;
 
 namespace ForesTycoon
@@ -94,15 +94,19 @@ namespace ForesTycoon
         {
             if (!double.IsFinite(deltaSeconds) || deltaSeconds < 0) throw new ArgumentOutOfRangeException(nameof(deltaSeconds));
             deltaSeconds *= TimeScale;
+            if (vehicles.Count > 1 && UseRoadPhysics) {
+                foreach (int unit in PlanTraffic()) yield return unit;
+            } else if (vehicles.Count == 1) vehicles[0].TrafficLimit = double.PositiveInfinity;
             for (int i = 0; i < vehicles.Count; i++)
             {
                 yield return 1;
                 Vehicle vehicle = vehicles[i];
                 // A tick runs in several substeps; drawing interpolates across the whole tick, not just the last substep.
                 double before = vehicle.RoutePosition;
-                var rigBefore = vehicle.Kinematics?.CapturePresentation();
+                var previousRig = vehicle.Kinematics;
+                var rigBefore = previousRig?.CapturePresentation();
                 UpdateVehicle(vehicle, deltaSeconds);
-                if (rigBefore != null) vehicle.PreviousRigPose = rigBefore;
+                if (rigBefore != null && previousRig == vehicle.Kinematics) vehicle.PreviousRigPose = rigBefore;
                 vehicle.PreviousRoutePosition = Math.Min(before, vehicle.RoutePosition);
             }
         }

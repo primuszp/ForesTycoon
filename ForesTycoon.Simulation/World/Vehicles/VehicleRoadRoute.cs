@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using OpenTK.Mathematics;
 
 namespace ForesTycoon
@@ -66,6 +66,24 @@ namespace ForesTycoon
             }
             else p = Vector3.Lerp(entry, exit, t);
             p.Z = c.Z + gradients[i].X * (p.X - c.X) + gradients[i].Y * (p.Y - c.Y);
+            return p;
+        }
+
+        internal Vector3 LaneSample(double d, long leg)
+        {
+            var p = Sample(d);
+            // Ease onto the centre arc before a bend to preserve the turning radius.
+            int nearest = (int)Math.Round(d);
+            double blend = 1;
+            for (int i = nearest - 2; i <= nearest + 2; i++)
+                if (IsCorner(i)) blend = Math.Min(blend, Math.Clamp((Math.Abs(d - i) - .5) / 1.5, 0, 1));
+            if (blend == 0) return p;
+            int edge = Math.Clamp((int)d, 0, Last - 1);
+            var tangent = centers[edge + 1] - centers[edge];
+            // The displayed truck is 0.62 × 0.62 tiles wide. Both lanes use the cleared verge.
+            float right = (float)(.2 * blend * blend * (3 - 2 * blend)) * ((leg & 1) == 0 ? 1 : -1);
+            p.X += tangent.Y * right;
+            p.Y -= tangent.X * right;
             return p;
         }
 

@@ -12,6 +12,7 @@ internal sealed class ForestTransport
         Cargo = systems.Add(new TimberCargoSystem());
         Vehicles = systems.Add(new VehicleSystem(Cargo) {
             TimeScale = SimulationWorld.VehicleTimeScale,
+            IsJunction = tile => map.GetNetworkNeighbours(tile, stackalloc int[4]) > 2,
             RoadRouteFactory = route => VehicleRoadRoute.Create(map, route),
             RoadRouteWorkFactory = (route, result) => VehicleRoadRoute.CreateWork(map, route, result)
         });

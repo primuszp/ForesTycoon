@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace ForesTycoon
 {
@@ -67,6 +67,7 @@ namespace ForesTycoon
         internal int SawmillTileId=-1;
         internal bool LocalCargo=>SourceTiles!=null;
         internal bool RouteBlocked;
+        internal double TrafficLimit = double.PositiveInfinity;
         /// <summary>A one-way drive (depot → landing, back home): no loading stops, it just arrives.</summary>
         internal bool Transit;
         internal bool TransitArrived;
@@ -129,29 +130,36 @@ namespace ForesTycoon
         {
             if (RoadRoute == null || Spec.Geometry == null || Route.Length < 2) { UpdateLongitudinal(deltaSeconds); return; }
             if (!double.IsFinite(deltaSeconds) || deltaSeconds < 0) throw new ArgumentOutOfRangeException(nameof(deltaSeconds));
+            if (TrafficLimit <= RoutePosition + 1e-5) { Hold(); return; }
             double before = RoutePosition, distanceBefore = Distance;
             EnsureSteeringDriver();
             PreviousRigPose = Kinematics.CapturePresentation();
             UpdateLongitudinal(deltaSeconds);
             double planned = RoutePosition;
+            RoutePosition = before; // Guide samples must use the current leg even at its final point.
             double end = (Math.Floor(before / (Route.Length - 1)) + 1) * (Route.Length - 1);
             RoutePosition = SteeringDriver.Advance(GuidePoint, before, end, MetresPerTile,
-                (planned - before) * MetresPerTile, deltaSeconds);
+                (planned - before) * MetresPerTile, deltaSeconds, TrafficLimit);
             PreviousRoutePosition = before;
             Distance = distanceBefore + SteeringDriver.TravelledDistance;
-            CurrentSpeed = SteeringBlockedReason != null || RoutePosition == end ? 0 : SteeringDriver.AppliedSpeed / MetresPerTile;
+            CurrentSpeed = SteeringBlockedReason != null || RoutePosition == end || RoutePosition >= TrafficLimit - 1e-5 ? 0 : SteeringDriver.AppliedSpeed / MetresPerTile;
         }
 
         private PlanPoint GuidePoint(double position)
         {
             double directed = VehicleRoadRoute.Directed(position, RoadRoute.Last, out _);
-            var p = RoadRoute.Sample(directed);
+            var p = LocalCargo || Transit ? RoadRoute.LaneSample(directed, (long)(RoutePosition / RoadRoute.Last))
+                : RoadRoute.Sample(directed);
             return new(p.X / Engine.WorldScale.MetresToWorld, p.Y / Engine.WorldScale.MetresToWorld);
         }
         private void EnsureSteeringDriver()
         {
             long leg = (long)Math.Floor(RoutePosition / (Route.Length - 1));
-            if (SteeringDriver != null) { if (SteeringDriver.Leg != leg) SteeringDriver.NewLeg(leg); return; }
+            if (SteeringDriver != null && SteeringDriver.Leg == leg) return;
+            if (SteeringDriver != null && !LocalCargo) { SteeringDriver.NewLeg(leg); return; }
+            // A loading bay is a leg boundary. Start facing the outgoing road rather
+            // than backing an articulated trailer through the entire return route.
+            if (SteeringDriver != null) Presentation.Reset();
             double d = VehicleRoadRoute.Directed(RoutePosition, RoadRoute.Last, out int sign);
             var a = RoadRoute.Sample(d - sign * .001); var b = RoadRoute.Sample(d + sign * .001);
             SteeringDriver = new(new VehicleKinematics(Spec.Geometry, GuidePoint(RoutePosition), Math.Atan2(b.Y - a.Y, b.X - a.X)));
@@ -180,7 +188,8 @@ namespace ForesTycoon
                 deltaSeconds -= dt;
                 double last = Route.Length - 1;
                 double boundary = (Math.Floor(RoutePosition / last) + 1) * last;
-                double remaining = boundary - RoutePosition;
+                double remaining = Math.Min(boundary, TrafficLimit) - RoutePosition;
+                if (remaining <= 1e-5) { CurrentSpeed = 0; break; }
                 // Physical dynamics in metres: tractive force against rolling, grade and air resistance.
                 double metres = MetresPerTile;
                 var (surface, damage) = RoadUnderTruck();
@@ -196,7 +205,7 @@ namespace ForesTycoon
                 Distance += Math.Min(travel, remaining) * metres;
                 if (travel >= remaining || remaining < 0.001)
                 {
-                    RoutePosition = boundary;
+                    RoutePosition = Math.Min(boundary, TrafficLimit);
                     CurrentSpeed = 0;
                     break; // Loading/unloading occurs at this boundary before restarting.
                 }
