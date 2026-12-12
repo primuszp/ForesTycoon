@@ -2355,6 +2355,24 @@
           "default": 0
         },
         {
+          "name": "Erd\u0151m\u0171vel\u00E9s hat\u00F3t\u00E1vols\u00E1ga a h\u00E1l\u00F3zatt\u00F3l (0 = szabad j\u00E1t\u00E9k)",
+          "value": 0,
+          "unit": "csempe",
+          "key": "ForestWorkReach",
+          "min": 0,
+          "max": 12,
+          "default": 0
+        },
+        {
+          "name": "M\u0171vel\u00E9s \u00E9s t\u0171zolt\u00E1s minim\u00E1lis \u00FAt\u00E1llapota",
+          "value": 0,
+          "unit": "ar\u00E1ny",
+          "key": "MinimumServiceCondition",
+          "min": 0,
+          "max": 1,
+          "default": 0
+        },
+        {
           "name": "Telep\u00EDt\u00E9s munkad\u00EDjjal \u00E9s csemet\u00E9vel",
           "value": 1000,
           "unit": "eFt/ha",

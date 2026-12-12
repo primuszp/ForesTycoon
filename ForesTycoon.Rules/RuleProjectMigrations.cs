@@ -129,6 +129,16 @@ public static class RuleProjectMigrations
                     project.Behaviors.Graphs.Add(graph);
             project.Version = 22;
         }
+        if (project.Version == 22) {
+            var defaults = RuleProject.CreateDefault();
+            foreach (string key in new[] { "ForestWorkReach", "MinimumServiceCondition" }) {
+                project.Tuning.TryAdd(key, defaults.Tuning[key]);
+                string hook = "tuning." + key;
+                if (!project.Behaviors.Graphs.Any(g => g.Hook == hook && !g.ObjectId.HasValue))
+                    project.Behaviors.Graphs.Add(defaults.Behaviors.Graphs.Single(g => g.Hook == hook));
+            }
+            project.Version = 23;
+        }
     }
     private static void UpgradeGeometry(RuleProject project)
     {

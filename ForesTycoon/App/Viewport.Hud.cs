@@ -1425,6 +1425,7 @@ namespace ForesTycoon
         private static string ForestryActionText(ForestryActionResult result) => result switch
         {
             ForestryActionResult.Tended => "Az ültetvény ápolása elkészült.",
+            ForestryActionResult.NoAccess => "Nincs járható kapcsolat a gépudvarral. Ellenőrizd az utat és a közelítőnyomot.",
             ForestryActionResult.OutOfSeason => "A művelet a jelenlegi hónapban szünetel.",
             ForestryActionResult.NoEligiblePlantation => "Nincs idén ápolható fiatal telepítés a területen.",
             ForestryActionResult.Planted => "Ültetés sikeres – a facsemete már látható.",

@@ -134,12 +134,42 @@ partial class SimulationWorld
             };
             record = record with { Kind = kind, B = record.A };
         }
-        if (record.Kind is WorldCommandKind.PlantForest or WorldCommandKind.PlantForestArea &&
-            Tuning[Tune.SeasonalForestry] >= .5 && !new ForestWorkCalendar(forest.ForestYear).Allows(forest.Gameplay, "forest.plantSeason")) {
-            lastForestryAction = ForestryActionResult.OutOfSeason;
-            lastForestryArea = new(record.Kind == WorldCommandKind.PlantForest ? 1 : parcel?.Tiles.Length ?? AreaTiles(record.A, record.B).Length, 0, 0);
-            Logistics.Status = "A projekt idényrendje ebben a hónapban nem enged telepítést.";
-        } else if ((record.Kind is WorldCommandKind.PlantForest or WorldCommandKind.PlantForestArea && Tuning[Tune.PlantingCostPerHa] > 0 ||
+        bool planting = record.Kind is WorldCommandKind.PlantForest or WorldCommandKind.PlantForestArea;
+        bool tending = record.Kind == WorldCommandKind.TendPlantation;
+        bool marking = record.Kind is WorldCommandKind.HarvestForest or WorldCommandKind.HarvestForestArea or WorldCommandKind.ThinForestArea;
+        int[] workTiles = null;
+        int requested = 0;
+        bool denied = false;
+        if (planting || tending || marking) {
+            workTiles = parcel?.Tiles ?? (record.Kind is WorldCommandKind.PlantForest or WorldCommandKind.HarvestForest
+                ? [record.A] : AreaTiles(record.A, record.B));
+            requested = workTiles.Length;
+            bool guided = Tuning[Tune.ForestWorkReach] > 0;
+            bool seasonal = Tuning[Tune.SeasonalForestry] >= .5;
+            string season = tending ? "forest.careSeason" : planting ? "forest.plantSeason" : "forest.fellSeason";
+            if ((tending || seasonal && (planting || guided)) && !new ForestWorkCalendar(forest.ForestYear).Allows(forest.Gameplay, season)) {
+                lastForestryAction = ForestryActionResult.OutOfSeason;
+                Logistics.Status = planting ? "A projekt idényrendje ebben a hónapban nem enged telepítést."
+                    : tending ? "Az ápolási idény zárva." : "A döntési idény zárva. A kitermelt fa tovább szállítható.";
+                denied = true;
+            } else if (guided && !marking) {
+                var access = new ForestAccess(this);
+                foreach (int unit in access.SurveyWork()) yield return unit;
+                var served = new List<int>();
+                foreach (int tile in workTiles) {
+                    if (access.Serves(tile)) served.Add(tile);
+                    yield return 1;
+                }
+                workTiles = served.ToArray();
+                if (workTiles.Length == 0 || issuing != null && workTiles.Length < requested) {
+                    denied = true;
+                    Logistics.Status = "Hiányos útkapcsolat. Építs vagy javíts utat a gépudvartól a részletig.";
+                    lastForestryAction = ForestryActionResult.NoAccess;
+                }
+            }
+        }
+        if (denied) lastForestryArea = new(requested, 0, 0);
+        else if ((planting && Tuning[Tune.PlantingCostPerHa] > 0 ||
             record.Kind == WorldCommandKind.TendPlantation && Tuning[Tune.TendingCostPerHa] > 0) && !Fundable()) {
             lastForestryAction = ForestryActionResult.None;
             lastForestryArea = default;
@@ -185,13 +215,13 @@ partial class SimulationWorld
                 break;
             case WorldCommandKind.TendPlantation:
                 {
-                    int[] tiles = parcel?.Tiles ?? AreaTiles(record.A, record.B);
+                    int[] tiles = workTiles;
                     var tended = new WorkResult<int>();
                     foreach (int unit in forest.TendPlantationWork(tiles, tended)) yield return unit;
                     Expenses += tended.Value * TileArea / 10000 * Tuning[Tune.TendingCostPerHa];
-                    lastForestryArea = new(tiles.Length, tended.Value, 0);
+                    lastForestryArea = new(requested, tended.Value, 0);
                     if (parcel != null) Logistics.Status = tended.Value > 0
-                        ? $"#{parcel.Number} · ápolás elvégezve {tended.Value}/{tiles.Length} csempén."
+                        ? $"#{parcel.Number} · ápolás elvégezve {tended.Value}/{requested} csempén."
                         : !new ForestWorkCalendar(forest.ForestYear).Allows(forest.Gameplay, "forest.careSeason")
                             ? "A projekt idényrendje ebben a hónapban nem enged ápolást."
                             : "Nincs ebben az idényben még ápolható telepítés a részletben.";
@@ -277,7 +307,7 @@ partial class SimulationWorld
                 }
             case WorldCommandKind.PlantForestArea:
                 {
-                    int[] ids = parcel?.Tiles ?? AreaTiles(record.A, record.B); int planted = 0, area = forest.AllocatePlantationId();
+                    int[] ids = workTiles; int planted = 0, area = forest.AllocatePlantationId();
                     foreach (int id in ids)
                     {
                         var result = new WorkResult<ForestryActionResult>();
@@ -287,8 +317,8 @@ partial class SimulationWorld
                         yield return 1;
                     }
                     Expenses += planted * TileArea / 10000 * Tuning[Tune.PlantingCostPerHa];
-                    lastForestryArea = new(ids.Length, planted, 0f);
-                    if (parcel != null) Logistics.Status = $"#{parcel.Number} · telepített csempék {planted}/{ids.Length}.";
+                    lastForestryArea = new(requested, planted, 0f);
+                    if (parcel != null) Logistics.Status = $"#{parcel.Number} · telepített csempék {planted}/{requested}.";
                     if (planted > 0) foreach (int unit in forest.FinishPlantingAreaWork(area)) yield return unit;
                     SpawnAreaEffect(record.A, record.B, planted > 0 ? WorldEffectKind.TreePlanted : WorldEffectKind.ForestryRejected);
                     break;
@@ -297,7 +327,7 @@ partial class SimulationWorld
             case WorldCommandKind.ThinForestArea:
             case WorldCommandKind.HarvestForestArea:
                 {
-                    int[] ids = parcel?.Tiles ?? AreaTiles(record.A, record.Kind == WorldCommandKind.HarvestForest ? record.A : record.B);
+                    int[] ids = workTiles;
                     var applied = new WorkResult<int>();
                     bool thinning = record.Kind == WorldCommandKind.ThinForestArea;
                     var prescription = thinning ? new WorkResult<ThinningPrescription>() : null;
@@ -354,6 +384,8 @@ partial class SimulationWorld
                 }
             default: command.Execute(this); yield return 1; break;
         }
+        if (!denied && workTiles != null && workTiles.Length < requested)
+            Logistics.Status = $"Kezelve {lastForestryArea.Applied}/{requested} csempe. Útkapcsolat nélkül maradt {requested - workTiles.Length}.";
         if (issuing != null && lastForestryArea.Applied > 0)
             Logistics.Plans[parcel.Number] = issuing with { Revision = issuing.Revision + 1, Issued = issuing.Issued + 1 };
         foreach (int unit in PublishPresentationWork()) yield return unit;

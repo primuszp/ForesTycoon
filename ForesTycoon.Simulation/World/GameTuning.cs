@@ -26,7 +26,7 @@ namespace ForesTycoon
         ForwarderModelFrontLength, ForwarderModelRearLength, ForwarderModelTrack, ForwarderModelWheelRadius,
         ProcessorModelFrontLength, ProcessorModelRearLength, ProcessorModelTrack, ProcessorModelWheelRadius,
         AudioFadeSeconds, AudioWindReference, AudioRainReference, AudioWindGain, AudioRainGain,
-        AudioSeasonGain, AudioThunderGain, AudioDeerGain, SeasonalForestry, PlantingCostPerHa, TendingCostPerHa,
+        AudioSeasonGain, AudioThunderGain, AudioDeerGain, SeasonalForestry, ForestWorkReach, MinimumServiceCondition, PlantingCostPerHa, TendingCostPerHa,
         WindGustFactor,
         WindthrowCriticalGust,
         WindthrowSpread,
@@ -208,6 +208,8 @@ namespace ForesTycoon
             new(Tune.AudioThunderGain, "audio.ambience", "Mennydörgés szintje", "arány", 0.65, 0, 1, true),
             new(Tune.AudioDeerGain, "audio.ambience", "Szarvashang szintje", "arány", 0.35, 0, 1, true),
             new(Tune.SeasonalForestry, "forest.plant", "Idényhez kötött telepítés és fakitermelés", "0/1", 0, 0, 1),
+            new(Tune.ForestWorkReach, "forest.plant", "Erdőművelés hatótávolsága a hálózattól (0 = szabad játék)", "csempe", 0, 0, 12),
+            new(Tune.MinimumServiceCondition, "forest.plant", "Művelés és tűzoltás minimális útállapota", "arány", 0, 0, 1),
             new(Tune.PlantingCostPerHa, "forest.plant", "Telepítés munkadíjjal és csemetével", "eFt/ha", 1000, 0, 100000),
             new(Tune.TendingCostPerHa, "forest.tend", "Ápolás munkadíja", "eFt/ha", 150, 0, 100000),
             // Natural disturbances: docs/termeszeti-katasztrofak.hu.md gives the sources of every default.
