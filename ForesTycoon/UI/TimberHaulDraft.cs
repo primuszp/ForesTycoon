@@ -6,24 +6,37 @@ internal sealed class TimberHaulDraft
 {
     internal TimberHaulOrder Order { get; private set; }
     private bool carrierChosen;
+    private (FleetVehicleType Type, int Id) defaultCarrier;
+    internal bool FromRailway { get; private set; }
     internal HaulStop Next => Order.Compartment <= 0 ? HaulStop.Compartment : Order.StackId <= 0 ? HaulStop.Stack :
         Order.MillTile < 0 ? HaulStop.Mill : HaulStop.Review;
 
-    internal void Begin(ForestryLogistics logistics)
+    internal void Begin(ForestryLogistics logistics, RailLine line = null)
     {
-        carrierChosen = false;
+        carrierChosen = FromRailway = line != null;
         var processor = logistics.Machines.Find(m => m.Kind == ForestMachineKind.Harvester && !m.Working && !m.Upkeep.ServiceBooked)
             ?? logistics.Machines.Find(m => m.Kind == ForestMachineKind.Harvester);
+        if (line != null) {
+            int stack = logistics.StackAt(line.From).Id;
+            Order = new(0, stack, line.To, processor?.Id ?? -1, FleetVehicleType.Train, stack);
+            return;
+        }
         var truck = logistics.Trucks.Find(t => t.Phase == TruckPhase.Parked && !t.Upkeep.ServiceBooked);
         var forwarder = logistics.Machines.Find(m => m.Kind == ForestMachineKind.Forwarder && !m.Working && !m.Upkeep.ServiceBooked)
             ?? logistics.Machines.Find(m => m.Kind == ForestMachineKind.Forwarder);
         if (truck == null && forwarder == null && logistics.Trucks.Count > 0) truck = logistics.Trucks[0];
         Order = new(0,0,-1,processor?.Id ?? -1, truck != null ? FleetVehicleType.Truck : FleetVehicleType.Forwarder,
             truck?.Id ?? forwarder?.Id ?? -1);
+        defaultCarrier = (Order.Carrier, Order.CarrierId);
     }
 
     internal void SelectProcessor(int id) => Order = Order with { ProcessorId = id };
-    internal void Open(TimberHaulOrder active) => Order = active;
+    internal void Open(TimberHaulOrder active)
+    {
+        FromRailway = false;
+        carrierChosen = true;
+        Order = active;
+    }
     internal void SelectCarrier(FleetVehicleType kind, int id)
     {
         carrierChosen = true;
@@ -35,6 +48,8 @@ internal sealed class TimberHaulDraft
         var proposed = Order with { MillTile = mill.TileId };
         if (carrierChosen) return proposed;
         // Reuse a shuttle already serving these exact stops before diverting another machine.
+        if (logistics.Railways.Exists(r => r.Running && r.To == mill.TileId && logistics.StackAt(r.From)?.Id == Order.StackId))
+            return proposed with { Carrier = FleetVehicleType.Train, CarrierId = Order.StackId };
         foreach (var t in logistics.Trucks)
             if (t.Source?.Id == Order.StackId && logistics.MillAt(t.Destination) == mill && !t.HomeRequested &&
                 t.Phase is TruckPhase.ToWork or TruckPhase.Working)
@@ -74,6 +89,10 @@ internal sealed class TimberHaulDraft
     internal void Back()
     {
         Order = Next switch {
+            HaulStop.Review when FromRailway => Order with { Compartment = 0 },
+            HaulStop.Review when !carrierChosen => Order with {
+                MillTile = -1, Carrier = defaultCarrier.Type, CarrierId = defaultCarrier.Id
+            },
             HaulStop.Review => Order with { MillTile = -1 },
             HaulStop.Mill => Order with { StackId = 0 },
             _ => Order with { Compartment = 0 }

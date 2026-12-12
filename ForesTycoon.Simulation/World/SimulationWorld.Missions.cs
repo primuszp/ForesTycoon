@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ForesTycoon.Ecology;
 
 namespace ForesTycoon;
 
@@ -8,9 +9,59 @@ internal enum MissionState { Active, Reached, Failed }
 
 internal readonly record struct MissionProgress(MissionGoal Goal, double Value, MissionState State, string Error = null);
 
+internal sealed record EstateYear(long Year, int PlantedTiles, int TendedTiles, double OpeningDeliveries);
+
+internal static class EstateGoals
+{
+    internal const string Plant = "world.annualPlantedHectares", Tend = "world.annualTendedHectares",
+        Access = "world.connectedCompartments", Deliver = "world.annualDeliveredTimber";
+
+    internal static bool IsEstate(string metric) => metric is Plant or Tend or Access or Deliver;
+    internal static string Unit(string metric) => metric switch {
+        Plant or Tend => "ha", Access => "db", Deliver or "world.deliveredTimber" => "m³", _ => ""
+    };
+
+    internal static bool ValidTarget(string metric, double target) =>
+        double.IsFinite(target) && (!IsEstate(metric) || target >= 0 && (metric != Access || target == Math.Truncate(target)));
+
+    internal static string Value(string metric, double value, double? target = null)
+    {
+        string format = metric switch {
+            Plant or Tend => "0.####", Deliver or "world.deliveredTimber" => "0.0#", _ => "0.##"
+        };
+        string text = value.ToString(format);
+        if (target is double goal && value != goal && text == goal.ToString(format))
+            return (value < goal ? "<" : ">") + text;
+        return text;
+    }
+
+    internal static float Fraction(MissionState state, string comparison, double value, double target) =>
+        state == MissionState.Reached ? 1 :
+        state == MissionState.Active && comparison == ">=" && target > 0 && double.IsFinite(value)
+            ? (float)Math.Clamp(value / target, 0, .99) : 0;
+}
+
 /// <summary>The active scene's missions, evaluated from the current world: the game runs what the editor authored.</summary>
 partial class SimulationWorld
 {
+    private EstateYear estateYear = new(1, 0, 0, 0);
+    private int connectedCompartments;
+
+    private void StartEstateYearIfDue()
+    {
+        long year = new ForestWorkCalendar(forest.ForestYear).YearNumber;
+        if (year != estateYear.Year) estateYear = new(year, 0, 0, DeliveredTimber);
+    }
+
+    // Old checkpoints contain only the lifetime amount. Begin measuring at the load boundary.
+    private void RestoreEstateYear(EstateYear saved)
+    {
+        long year = new ForestWorkCalendar(forest.ForestYear).YearNumber;
+        estateYear = saved ?? new(year, 0, 0, DeliveredTimber);
+        CheckpointGuard.Require(estateYear.Year == year && estateYear.PlantedTiles >= 0 && estateYear.TendedTiles >= 0
+            && estateYear.OpeningDeliveries >= 0 && estateYear.OpeningDeliveries <= DeliveredTimber, "estate year");
+    }
+
     internal IReadOnlyList<MissionGoal> Missions => (IReadOnlyList<MissionGoal>)ruleProjectWorld?.Missions ?? Array.Empty<MissionGoal>();
 
     /// <summary>A mission's value: the rule world fields and dynamics stocks, plus delivered timber.</summary>

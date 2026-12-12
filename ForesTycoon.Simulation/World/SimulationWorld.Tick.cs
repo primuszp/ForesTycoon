@@ -99,6 +99,8 @@ partial class SimulationWorld
         foreach (int unit in dynamics.StepWork(fixedDeltaSeconds, forest.ForestYear * ecosystem.ForestYearSeconds)) yield return unit;
         tickProfiler.Enter(TickPhase.Ecology);
         foreach (int unit in ForestStreamWork(fixedDeltaSeconds)) yield return unit;
+        // A capped forest day may straddle ticks. Attribute receipts to the month the player sees.
+        StartEstateYearIfDue();
         tickProfiler.Enter(TickPhase.Logistics);
         // Both fleets use the same sampled clock for this logical tick, including dynamic formula hooks.
         Logistics.FollowedTreeId = (ulong)Calendar.FollowedTree;
@@ -187,6 +189,7 @@ partial class SimulationWorld
         double day = DaySeconds;
         int previousQuarter = (int)Math.Floor(forest.ForestYear * 4 + 1e-9);
         foreach (int unit in ecosystem.UpdateWork(day)) yield return unit;
+        StartEstateYearIfDue();
         // Water and weather first, then the day's rule step reads them.
         foreach (int unit in WeatherRoadsWork(day)) yield return unit;
         Logistics.AdvanceFenceWear(day / ecosystem.ForestYearSeconds);

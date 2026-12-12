@@ -33,7 +33,9 @@ namespace ForesTycoon.Map
         public bool SetSkidTrailState(int tileId, float wear, float idle)
         {
             if (!skidTrails.TryGetValue(tileId, out var trail)) return false;
-            trail.Wear = Math.Clamp(wear, 0, 1); trail.Idle = Math.Max(0, idle);
+            wear = Math.Clamp(wear, 0, 1);
+            if (trail.Wear != wear) NetworkWearVersion++;
+            trail.Wear = wear; trail.Idle = Math.Max(0, idle);
             skidTrails[tileId] = trail;
             return true;
         }

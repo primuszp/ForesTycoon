@@ -76,7 +76,8 @@ partial class SimulationWorld
             }
             var work = (CompartmentWork)record.B;
             if (work == CompartmentWork.Reshape) {
-                if (parcel.Number == record.C) Logistics.DefineCompartment(JsonSerializer.Deserialize<int[]>(record.RuleJson), parcel);
+                if (parcel.Number == record.C && Logistics.DefineCompartment(JsonSerializer.Deserialize<int[]>(record.RuleJson), parcel))
+                    foreach (int unit in PublishPresentationWork()) yield return unit;
                 yield break;
             }
             if (work == CompartmentWork.Rename) {
@@ -221,6 +222,7 @@ partial class SimulationWorld
                     int[] tiles = workTiles;
                     var tended = new WorkResult<int>();
                     foreach (int unit in forest.TendPlantationWork(tiles, tended)) yield return unit;
+                    if (tended.Value > 0) estateYear = estateYear with { TendedTiles = estateYear.TendedTiles + tended.Value };
                     Expenses += tended.Value * TileArea / 10000 * Tuning[Tune.TendingCostPerHa];
                     lastForestryArea = new(requested, tended.Value, 0);
                     if (parcel != null) Logistics.Status = tended.Value > 0
@@ -313,7 +315,10 @@ partial class SimulationWorld
                     var result = new WorkResult<ForestryActionResult>();
                     foreach (int unit in forest.PlantWork(record.A, (ForestSpecies)record.B, result)) yield return unit;
                     lastForestryAction = result.Value;
-                    if (result.Value == ForestryActionResult.Planted) Expenses += TileArea / 10000 * Tuning[Tune.PlantingCostPerHa];
+                    if (result.Value == ForestryActionResult.Planted) {
+                        estateYear = estateYear with { PlantedTiles = estateYear.PlantedTiles + 1 };
+                        Expenses += TileArea / 10000 * Tuning[Tune.PlantingCostPerHa];
+                    }
                     if (map.TryGetTileCenter(record.A, out var position)) effects.Spawn(result.Value == ForestryActionResult.Planted ? WorldEffectKind.TreePlanted : WorldEffectKind.ForestryRejected, position);
                     break;
                 }
@@ -329,6 +334,7 @@ partial class SimulationWorld
                         yield return 1;
                     }
                     Expenses += planted * TileArea / 10000 * Tuning[Tune.PlantingCostPerHa];
+                    if (planted > 0) estateYear = estateYear with { PlantedTiles = estateYear.PlantedTiles + planted };
                     lastForestryArea = new(requested, planted, 0f);
                     if (parcel != null) Logistics.Status = $"#{parcel.Number} · telepített csempék {planted}/{requested}.";
                     if (planted > 0) foreach (int unit in forest.FinishPlantingAreaWork(area)) yield return unit;

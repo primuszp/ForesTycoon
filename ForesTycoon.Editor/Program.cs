@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using ForesTycoon.Rules;
 using ImGuiNET;
 using OpenTK.Graphics.OpenGL;
@@ -245,8 +246,18 @@ namespace ForesTycoon.Editor
                 } else if (worldFile != null) {
                     savedSmokeMap = sandbox.Map;
                     editor.OpenSavedPreview(sandbox, worldFile);
+                } else if (VerifyForestYear && sandbox.Missions.Any(m => EstateGoals.IsEstate(m.Metric))) {
+                    editor.ShowMissions(sandbox.Missions.ToList().FindIndex(m => EstateGoals.IsEstate(m.Metric)));
                 } else if (previewProbe != null || HaulCycle != null || PaperProbe != null || PickupProbe != null) editor.ShowWorldPreview = true;
                 else Close();
+            }
+            if (VerifyForestYear && frames == 7 && !editor.ShowWorldPreview) {
+                GL.Finish();
+                if (GL.GetError() != OpenTK.Graphics.OpenGL.ErrorCode.NoError) throw new InvalidOperationException("Estate goals OpenGL error.");
+                string path = System.IO.Path.GetFullPath("artifacts/rule-editor/estate-goals.png");
+                FramebufferCapture.SavePng(path, FramebufferSize.X, FramebufferSize.Y);
+                Console.WriteLine("Annual estate goals: " + path);
+                editor.ShowWorldPreview = true;
             }
             if (savedSmokeMap != null && !sandbox.GenerationPending) {
                 if (savedSmokeMap == sandbox.Map || sandbox.GenerationError != null)

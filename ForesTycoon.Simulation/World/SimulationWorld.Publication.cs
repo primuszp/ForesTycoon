@@ -7,10 +7,26 @@ partial class SimulationWorld
 {
     private readonly List<(RigPresentation Target, RigPresentationSample Sample)> motion = new();
     private readonly List<(WorkAnimationPresentation Target, WorkAnimationSample Sample)> workAnimations = new();
+    private readonly record struct CoverageVersion(ulong Network, ulong Wear, int Depots, int Parcels, int Boundaries, double Reach, double Minimum);
+    private CoverageVersion? publishedCoverage;
 
     private IEnumerable<int> PublishPresentationWork()
     {
         foreach (int unit in Logistics.PrepareInventoryWork()) yield return unit;
+        // Keep the last complete count visible until the whole road survey has finished.
+        var coverage = new CoverageVersion(map.NavigationVersion, map.NetworkWearVersion, Logistics.Depots.Count, Logistics.Compartments.Count,
+            Logistics.FenceRevision, Tuning[Tune.ForestWorkReach], Tuning[Tune.MinimumServiceCondition]);
+        int connected = coverage == publishedCoverage ? connectedCompartments : coverage.Parcels;
+        if (coverage != publishedCoverage && connected > 0 && coverage.Reach > 0) {
+            var access = new ForestAccess(this);
+            foreach (int unit in access.SurveyWork()) yield return unit;
+            foreach (var parcel in Logistics.Compartments) {
+                foreach (int tile in parcel.Tiles) {
+                    yield return 1;
+                    if (!access.Serves(tile)) { connected--; break; }
+                }
+            }
+        }
         List<ActorSoundSample> machineSounds = null;
 
         try {
@@ -27,6 +43,8 @@ partial class SimulationWorld
             }
             // The entire set is committed without a yield, before the host advances its logical tick.
             Logistics.CommitInventory();
+            publishedCoverage = coverage;
+            connectedCompartments = connected;
             foreach (var item in motion) item.Target.Publish(item.Sample);
             foreach (var item in workAnimations) item.Target.Publish(item.Sample);
             MachineSoundSnapshot = machineSounds ?? (IReadOnlyList<ActorSoundSample>)Array.Empty<ActorSoundSample>();

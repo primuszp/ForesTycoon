@@ -12,12 +12,94 @@ sealed partial class Viewport
     private ForestYearSurvey yearView;
     private ForestryLogistics yearOwner;
 
+    private void DrawEstateGoals()
+    {
+        int reached = annualProgress.Count(m => m.State == MissionState.Reached);
+        ImGui.SeparatorText($"Éves célok   {reached}/{annualProgress.Count}");
+        float width = ImGui.GetContentRegionAvail().X;
+        var draw = ImGui.GetWindowDrawList();
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vec2(ImGui.GetStyle().ItemSpacing.X, 3));
+        int fit = Math.Max(0, (int)((Height - ImGui.GetCursorScreenPos().Y - 120) / 28));
+        for (int i = 0; i < Math.Min(fit, annualProgress.Count); i++) {
+            var m = annualProgress[i];
+            var goal = m.Goal;
+            string key = goal.Metric;
+            var task = yearOwner == world.Logistics && world.Tuning[Tune.ForestWorkReach] > 0
+                ? yearView?.GoalAction(key) : null;
+            var icon = key switch {
+                EstateGoals.Plant => GameIcon.Plant, EstateGoals.Tend => GameIcon.Tend,
+                EstateGoals.Access => GameIcon.Road, _ => GameIcon.Timber
+            };
+            bool done = m.State == MissionState.Reached;
+            var accent = m.Error != null || m.State == MissionState.Failed ? HudTheme.Bad :
+                done ? HudTheme.Good : task != null ? HudTheme.AmberAccent : HudTheme.Muted;
+            var p = ImGui.GetCursorScreenPos();
+            var size = new Vec2(width, 25);
+            bool clicked = ImGui.InvisibleButton("##annual" + i, size);
+            bool hover = ImGui.IsItemHovered();
+            if (hover || done)
+                draw.AddRectFilled(p, p + size, GameIcons.Color(accent with { W = hover ? .18f : .07f }), 5);
+            GameIcons.Draw(draw, icon, p + new Vec2(3, 2), 20, GameIcons.Color(accent));
+            string value = m.Error == null ? GoalNumbers(m) : "Hibás cél";
+            float right = width - ImGui.CalcTextSize(value).X - 6;
+            float left = Math.Min(112, right - 18);
+            float barEnd = Math.Min(width - 104, right - 10);
+            draw.PushClipRect(p + new Vec2(25, 0), p + new Vec2(Math.Max(25, left - 3), size.Y), true);
+            draw.AddText(p + new Vec2(26, 4), GameIcons.Color(HudTheme.Parchment), goal.Title);
+            draw.PopClipRect();
+            if (barEnd > left + 4 && left > 40) {
+                var start = p + new Vec2(left, 10);
+                float span = barEnd - left;
+                float fraction = EstateGoals.Fraction(m.State, goal.Comparison, m.Value, goal.Target);
+                draw.AddRectFilled(start, start + new Vec2(span, 5), GameIcons.Color(HudTheme.Muted with { W = .25f }), 3);
+                if (fraction > 0) draw.AddRectFilled(start, start + new Vec2(span * fraction, 5), GameIcons.Color(accent), 3);
+            }
+            draw.AddText(p + new Vec2(Math.Max(26, right), 4), GameIcons.Color(accent), value);
+            if (hover) {
+                if (task != null) ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+                ImGui.SetTooltip($"{goal.Title} · {value}\n{m.Error ?? goal.Description}" +
+                    (task == null ? "" : "\nKattintással megnyitod a kapcsolódó feladatot."));
+            }
+            if (clicked && task is { } action) OpenForestTask(action);
+        }
+        ImGui.PopStyleVar();
+        if (ImGui.SmallButton("Összes cél és küldetés")) ImGui.OpenPopup("##estate-targets");
+        ImGui.SetNextWindowSizeConstraints(new Vec2(324, 0), new Vec2(420, Height * .72f));
+        if (ImGui.BeginPopup("##estate-targets")) {
+            ImGui.SeparatorText($"{new ForestWorkCalendar(world.Forest.ForestYear).YearNumber}. erdőév · márciustól februárig");
+            ImGui.TextWrapped("Márciusban újraindul a telepítés, az ápolás és a szállítás mérése. Az útbekötés mindig a jelenlegi járhatóságot mutatja.");
+            void Show(MissionProgress m)
+            {
+                ImGui.Spacing();
+                ImGui.TextColored(m.State == MissionState.Reached ? HudTheme.Good :
+                    m.State == MissionState.Failed ? HudTheme.Bad : HudTheme.AmberAccent,
+                    m.State == MissionState.Reached ? "Teljesítve" : m.State == MissionState.Failed ? "Lejárt" : "Folyamatban");
+                ImGui.SameLine();
+                ImGui.TextWrapped(m.Goal.Title);
+                ImGui.TextWrapped(m.Error ?? GoalNumbers(m) + (m.Goal.DeadlineYear > 0 ? $" · határidő {m.Goal.DeadlineYear:0.##}. év" : ""));
+                if (m.Goal.Description.Length > 0) ImGui.TextWrapped(m.Goal.Description);
+            }
+            foreach (var m in annualProgress) Show(m);
+            if (missionProgress.Count > 0) ImGui.SeparatorText("Küldetések");
+            foreach (var m in missionProgress) Show(m);
+            ImGui.EndPopup();
+        }
+    }
+
+    private static string GoalNumbers(MissionProgress progress)
+    {
+        var goal = progress.Goal;
+        string key = goal.Metric;
+        string prefix = goal.Comparison == "<=" ? "max. " : "";
+        return $"{EstateGoals.Value(key, progress.Value, goal.Target)} / {prefix}{EstateGoals.Value(key, goal.Target)} {EstateGoals.Unit(key)}";
+    }
+
     private void DrawForestYear()
     {
         var l = world.Logistics;
         if (yearOwner != l) { yearView = null; yearOwner = l; }
         var calendar = new ForestWorkCalendar(world.Forest.ForestYear);
-        yearSurveys.BeginFrame((l, world.Map.NavigationVersion, world.Tuning, calendar.Month, world.Forest.PlantationRevision,
+        yearSurveys.BeginFrame((l, world.Map.NavigationVersion, l.FenceRevision, l.Compartments.Count, world.Tuning, calendar.Month, world.Forest.PlantationRevision,
             l.Sites.Count, world.Disasters.Fires.Count, world.Disasters.Trucks.Count, world.MaintainedRoadCount));
         bool Request(out ForestYearSurvey snapshot) => yearSurveys.Request(0, r => ForestYearSurvey.ReadWork(world, r), out snapshot);
         if (!Request(out var current)) {
@@ -59,7 +141,8 @@ sealed partial class Viewport
         Slot(3, GameIcon.Harvest, "Döntés", yearView.Fell);
         ImGui.Dummy(new Vec2(width, 2 * line + 10));
         DrawForestTask(yearView.Next, true);
-        if (yearView.Other is { } more && Height >= 660) DrawForestTask(more, false);
+        if (yearView.Other is { } more && Height >= (annualProgress.Count > 0 ? 714 : 660))
+            DrawForestTask(more, false);
 
         bool repair = yearView.Condition < world.Tuning[Tune.MinimumServiceCondition];
         string state = yearView.Roads == 0 ? "Nincs út" : $"Útállapot  {Math.Floor(yearView.Condition * 100)}%";

@@ -567,6 +567,9 @@ namespace ForesTycoon
             worldTick = candidate.worldTick;
             lastForestryAction = candidate.lastForestryAction;
             lastForestryArea = candidate.lastForestryArea;
+            estateYear = candidate.estateYear;
+            publishedCoverage = candidate.publishedCoverage;
+            connectedCompartments = candidate.connectedCompartments;
             LastUpdateProfile = default;
             LastRoadBuildProfile = "";
             faulted = candidate.faulted;

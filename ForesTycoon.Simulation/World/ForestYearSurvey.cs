@@ -13,6 +13,24 @@ internal readonly record struct WorkSeason(bool Open, int NextMonth);
 internal sealed record ForestYearSurvey(WorkSeason Plant, WorkSeason Care, WorkSeason Thin, WorkSeason Fell, ForestTask Next,
     ForestTask? Other, int Roads, int Maintained, int Disconnected, int IsolatedTile, int WorstRoad, double Condition)
 {
+    private IReadOnlyList<ForestTask> Jobs { get; init; } = Array.Empty<ForestTask>();
+
+    // A goal opens the relevant tool. Never reuse the first card blindly, as it can dispatch a truck.
+    internal ForestTask? GoalAction(string metric)
+    {
+        foreach (var task in Jobs) {
+            bool matches = metric switch {
+                EstateGoals.Plant => task.Job == ForestJob.Plant,
+                EstateGoals.Tend => task.Job == ForestJob.Tend,
+                EstateGoals.Access => task.Job is ForestJob.Depot or ForestJob.Repair or ForestJob.Connect or ForestJob.Maintain,
+                EstateGoals.Deliver => task.Job is ForestJob.Haul or ForestJob.Mark or ForestJob.Thin or ForestJob.Transport,
+                _ => false
+            };
+            if (matches) return task;
+        }
+        return null;
+    }
+
     internal static (WorkSeason Plant, WorkSeason Care, WorkSeason Thin, WorkSeason Fell) Seasons(SimulationWorld world)
     {
         var forest = world.Forest;
@@ -126,7 +144,7 @@ internal sealed record ForestYearSurvey(WorkSeason Plant, WorkSeason Care, WorkS
         if (unmaintained >= 0) jobs.Add(new(ForestJob.Maintain, unmaintained));
         if (jobs.Count == 0) jobs.Add(new(ForestJob.Grow));
         result.Value = new(plant, care, thin, fell, jobs[0], jobs.Count > 1 ? jobs[1] : null, map.RoadCount,
-            world.MaintainedRoadCount, disconnected, isolated, worst, condition);
+            world.MaintainedRoadCount, disconnected, isolated, worst, condition) { Jobs = jobs };
     }
 
     private static IEnumerable<int> FireAdviceWork(SimulationWorld world, int repair, List<ForestTask> jobs)

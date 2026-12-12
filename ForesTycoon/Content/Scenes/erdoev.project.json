@@ -36903,6 +36903,42 @@
         "comparison": "\u003E=",
         "target": 1,
         "deadlineYear": 0
+      },
+      {
+        "id": "telepites",
+        "title": "Telep\u00EDt\u00E9s",
+        "description": "\u00DCltesd be a Malomr\u00E9ti tiszt\u00E1st, vagy v\u00E1lassz m\u00E1sik el\u00E9rhet\u0151, \u00FCres ter\u00FCletet.",
+        "metric": "world.annualPlantedHectares",
+        "comparison": "\u003E=",
+        "target": 0.09,
+        "deadlineYear": 0
+      },
+      {
+        "id": "apolas",
+        "title": "\u00C1pol\u00E1s",
+        "description": "\u00C1pold a fiatal telep\u00EDt\u00E9st a veget\u00E1ci\u00F3s id\u0151szakban. \u00C9vente egyszer sz\u00E1m\u00EDt.",
+        "metric": "world.annualTendedHectares",
+        "comparison": "\u003E=",
+        "target": 0.09,
+        "deadlineYear": 0
+      },
+      {
+        "id": "utkapcsolat",
+        "title": "\u00DAtbek\u00F6t\u00E9s",
+        "description": "K\u00F6sd be a Fels\u0151-r\u00E9tet a g\u00E9pudvar h\u00E1l\u00F3zat\u00E1ba. A r\u00E9szlet minden csemp\u00E9je legyen el\u00E9rhet\u0151.",
+        "metric": "world.connectedCompartments",
+        "comparison": "\u003E=",
+        "target": 3,
+        "deadlineYear": 0
+      },
+      {
+        "id": "szallitas",
+        "title": "Sz\u00E1ll\u00EDt\u00E1s",
+        "description": "A f\u0171r\u00E9sztelepre vagy m\u00E1s \u00FCzembe \u00E9rkez\u0151 fa sz\u00E1m\u00EDt. K\u00F6z\u00FAton \u00E9s kisvas\u00FAton is sz\u00E1ll\u00EDthatsz.",
+        "metric": "world.annualDeliveredTimber",
+        "comparison": "\u003E=",
+        "target": 4,
+        "deadlineYear": 0
       }
     ]
   },

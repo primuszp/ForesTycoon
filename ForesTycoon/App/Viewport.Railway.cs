@@ -128,11 +128,6 @@ sealed partial class Viewport
         else {
             if (l.Railways.Count == 0) ImGui.TextWrapped("Az Új vonal lapon kösd össze a rakodót egy üzemmel.");
             foreach (var line in l.Railways) DrawRailService(l, line);
-            if (l.Railways.Count > 0) {
-                ImGui.Separator();
-                ImGui.TextWrapped("Kitermeléshez a fuvartervben válaszd a kisvasutat. A járat a rakodóra érkező rönköket viszi el.");
-                if (ImGui.Button("Faanyagfuvar tervezése")) { showRailway = false; BeginTimberHaul(); }
-            }
         }
         ImGui.End();
     }
@@ -168,6 +163,11 @@ sealed partial class Viewport
         ImGui.EndDisabled();
         ImGui.SameLine();
         if (ImGui.Button("Mutasd")) FocusTrain(line);
+        if (ImGui.Button("Fuvarterv ezzel a járattal", new Vec2(-1, 0))) {
+            showRailway = false;
+            BeginTimberHaul(line);
+        }
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Válaszd ki a kijelölt erdőrészletet, majd hagyd jóvá a fuvart.");
         ImGui.PopID();
     }
 

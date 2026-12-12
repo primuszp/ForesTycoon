@@ -22,7 +22,9 @@ namespace ForesTycoon
                 ruleProjectWorld?.CloneContent(),
                 Presentation.Revision == PresentationProfile.Default.Revision ? null : Presentation.Capture(),
                 roadMaintenance.Count == 0 ? null : new(roadMaintenance), disasters.Capture(),
-                Calendar == ForestCalendar.Default ? null : Calendar, forestDebtSeconds);
+                Calendar == ForestCalendar.Default ? null : Calendar, forestDebtSeconds,
+                estateYear.PlantedTiles == 0 && estateYear.TendedTiles == 0 && estateYear.OpeningDeliveries == DeliveredTimber
+                    ? null : estateYear);
         }
 
         private void RestoreCheckpoint(WorldCheckpointData s, System.Threading.CancellationToken cancellation)
@@ -64,6 +66,7 @@ namespace ForesTycoon
             }
             foreach (int unit in ecosystem.RestoreWork(s.Ecology)) yield return unit;
             foreach (int unit in Logistics.RestoreWork(s.Logistics)) yield return unit; timberCargo.Restore(s.AvailableTimber, s.DeliveredTimber);
+            RestoreEstateYear(s.EstateYear);
             foreach (int unit in vehicles.RestoreWork(s.Vehicles, map.Tiles.Count)) yield return unit;
             foreach (int unit in Logistics.BindVehiclesWork(vehicles)) yield return unit;
             foreach (int unit in wildlife.RestoreWork(s.Wildlife, map.Tiles.Count)) yield return unit; effects.Restore(s.Effects);

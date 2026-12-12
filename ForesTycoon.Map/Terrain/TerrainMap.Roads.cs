@@ -203,14 +203,22 @@ namespace ForesTycoon.Map
         public RoadPaving GetRoadPaving(int tileId) => roads.GetPaving(tileId);
         /// <summary>Surface condition of a road tile: 1 = new, 0 = ruined.</summary>
         public float GetRoadCondition(int tileId) => roads.GetCondition(tileId);
-        internal void SetRoadCondition(int tileId, float condition) { if (roads.Has(tileId)) roads.SetCondition(tileId, condition); }
+        // Wear can cut off a parcel without changing the route geometry.
+        internal ulong NetworkWearVersion { get; private set; }
+        internal void SetRoadCondition(int tileId, float condition)
+        {
+            condition = Math.Clamp(condition, 0, 1);
+            if (!roads.Has(tileId) || roads.GetCondition(tileId) == condition) return;
+            roads.SetCondition(tileId, condition);
+            NetworkWearVersion++;
+        }
         internal float GetRuleMoisture(int tileId) => Math.Clamp(hydro.TileMoisture[tileId], 0, 1);
         public IEnumerable<int> RoadTiles => roads.Tiles;
 
         /// <summary>Wears the surface of a road tile by <paramref name="amount"/> (traffic).</summary>
         public void WearRoad(int tileId, float amount)
         {
-            if (amount > 0 && roads.Has(tileId)) roads.SetCondition(tileId, roads.GetCondition(tileId) - amount);
+            if (amount > 0) SetRoadCondition(tileId, roads.GetCondition(tileId) - amount);
         }
 
         /// <summary>Restores the worn road tiles along the a → b path; returns each repaired tile and the condition it lacked.</summary>
@@ -224,7 +232,7 @@ namespace ForesTycoon.Map
                 float condition = roads.GetCondition(step.TileId);
                 if (!NeedsRepair(condition, minimumService)) continue;
                 float damage = 1 - condition;
-                roads.SetCondition(step.TileId, 1); repaired.Add((step.TileId, damage));
+                SetRoadCondition(step.TileId, 1); repaired.Add((step.TileId, damage));
             }
             return repaired.ToArray();
         }
@@ -360,7 +368,7 @@ namespace ForesTycoon.Map
                 float condition = roads.GetCondition(step.TileId);
                 if (!NeedsRepair(condition, minimumService)) continue;
                 float damage = 1 - condition;
-                roads.SetCondition(step.TileId, 1); repaired.Add((step.TileId, damage));
+                SetRoadCondition(step.TileId, 1); repaired.Add((step.TileId, damage));
             }
             result.Value = repaired.ToArray();
         }

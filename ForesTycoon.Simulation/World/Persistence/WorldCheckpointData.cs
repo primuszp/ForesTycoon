@@ -126,5 +126,6 @@ namespace ForesTycoon
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DisasterCheckpoint Disasters = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ForestCalendar Calendar = null,
         // Forest seconds owed to the day stream; absent in older saves.
-        double ForestDebtSeconds = 0);
+        double ForestDebtSeconds = 0,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EstateYear EstateYear = null);
 }

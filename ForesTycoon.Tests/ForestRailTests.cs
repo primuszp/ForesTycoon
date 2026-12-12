@@ -58,6 +58,47 @@ public class ForestRailTests
     }
 
     [Fact]
+    public void RailDraftRetainsTheLineAndAsksOnlyForTheSourceBeforeReview()
+    {
+        using var world = WorldLoader.CreateStart(
+            Path.Combine(AppContext.BaseDirectory, "Content/Scenes/erdoev.project.json"), enableRendering: false);
+        var l = world.Logistics;
+        var line = Assert.Single(l.Railways);
+        var draft = new TimberHaulDraft();
+        draft.Begin(l, line);
+        Assert.Equal(HaulStop.Compartment, draft.Next);
+        Assert.NotNull(draft.Pick(l, 136));
+        world.QueueCompartmentOrder(136, CompartmentWork.Thin, 30);
+        world.ExecutePendingCommands();
+        Assert.Null(draft.Pick(l, 136));
+        Assert.Equal(HaulStop.Review, draft.Next);
+        Assert.Equal(l.StackAt(line.From).Id, draft.Order.StackId);
+        Assert.Equal(draft.Order.StackId, draft.Order.CarrierId);
+        Assert.Equal(line.To, draft.Order.MillTile);
+        Assert.Equal(FleetVehicleType.Train, draft.Order.Carrier);
+        draft.Back();
+        Assert.Equal(HaulStop.Compartment, draft.Next);
+        Assert.Null(draft.Pick(l, 136));
+        Assert.False(line.Running);
+        Assert.Equal(0, l.Machines.Single(m => m.Kind == ForestMachineKind.Harvester).SourceCompartment);
+        world.QueueTimberHaul(draft.Order);
+        world.ExecutePendingCommands();
+        Assert.True(l.LastTimberHaul.Accepted, l.Status);
+        Assert.True(line.Running);
+        draft.Begin(l);
+        Assert.Null(draft.Pick(l, 136));
+        Assert.Null(draft.Pick(l, line.From));
+        Assert.Equal(FleetVehicleType.Train, draft.ToMill(l, l.MillAt(line.To)).Carrier);
+        Assert.Null(draft.Pick(l, line.To));
+        draft.Back();
+        Assert.True(l.PlaceMill(176), l.Status);
+        Assert.Equal(FleetVehicleType.Truck, draft.ToMill(l, l.MillAt(176)).Carrier);
+        draft.SelectCarrier(FleetVehicleType.Truck, l.Trucks.Single().Id);
+        Assert.Null(draft.Pick(l, line.To));
+        Assert.Equal(FleetVehicleType.Truck, draft.Order.Carrier);
+    }
+
+    [Fact]
     public void ShippedForestYearLetsThePlayerChooseTheTrainForRealThinning()
     {
         using var world = WorldLoader.CreateStart(

@@ -22,17 +22,17 @@ sealed partial class Viewport
     private readonly Dictionary<int,int> haulSources = new();
     private int hoveredHaulLabel = -1;
 
-    private void BeginTimberHaul()
+    private void BeginTimberHaul(RailLine line = null)
     {
         SelectTool(TerrainEditTool.TimberHaul);
         showVehicles = showManagement = false;
-        ResetTimberHaul();
+        ResetTimberHaul(line);
     }
 
-    private void ResetTimberHaul()
+    private void ResetTimberHaul(RailLine line = null)
     {
         haulOwner = world.Logistics;
-        haulDraft.Begin(haulOwner);
+        haulDraft.Begin(haulOwner, line);
         haulPreviews.Clear();
         haulLabelTargets.Clear(); hoveredHaulLabel = -1;
         haulView = null; viewedHaul = null; haulWorkTile = -1;
@@ -101,9 +101,11 @@ sealed partial class Viewport
         };
         if (hint != null) ImGui.TextWrapped(hint);
 
-        if (haulDraft.Next == HaulStop.Compartment) DrawActiveHauls();
+        if (haulDraft.Next == HaulStop.Compartment && haulDraft.FromRailway) {
+            if (ImGui.SmallButton("Másik útvonal")) ResetTimberHaul();
+        } else if (haulDraft.Next == HaulStop.Compartment) DrawActiveHauls();
         if (!haulQueued && !haulIssued && haulDraft.Next != HaulStop.Compartment) {
-            if (ImGui.SmallButton("Vissza egy ponttal")) { haulDraft.Back(); haulFeedback = null; haulView = null; }
+            if (ImGui.SmallButton(haulDraft.FromRailway ? "Másik részlet" : "Vissza egy ponttal")) { haulDraft.Back(); haulFeedback = null; haulView = null; }
             ImGui.SameLine();
             if (ImGui.SmallButton("Gépek kiválasztása")) ImGui.OpenPopup("##haul-crew");
             if (ImGui.BeginPopup("##haul-crew")) { DrawHaulCrew(); ImGui.EndPopup(); }
@@ -210,7 +212,10 @@ sealed partial class Viewport
             : next == HaulStop.Mill && hoveredMill != null ? haulDraft.ToMill(haulOwner,hoveredMill) : order;
         haulView = null; viewedHaul = null; haulWorkTile = -1;
         haulPreviews.BeginFrame((world.Map,world.Map.NavigationVersion,haulOwner.OrderSiteVersion,world.Tuning));
-        if (previewOrder.StackId > 0) {
+        if (haulDraft.FromRailway && next == HaulStop.Compartment) {
+            var line = haulOwner.Railways.Find(r => r.To == order.MillTile && haulOwner.StackAt(r.From)?.Id == order.StackId);
+            if (line != null) overlay.Routes.Add((line.Tiles, ForwarderColour, true));
+        } else if (previewOrder.StackId > 0) {
             viewedHaul = previewOrder;
             // The first leg does not depend on the mill or the transport vehicle.
             var sourceKey = previewOrder with { MillTile = -1, CarrierId = -1, Carrier = default };

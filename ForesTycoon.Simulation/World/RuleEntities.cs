@@ -81,6 +81,10 @@ internal interface ITile : IPlace
 internal interface IWorld : IWorldObject
 {
     [RuleField("A ténylegesen leszállított faanyag összesen.", Display = "Leszállított faanyag", Unit = "m³", Min = 0)] double DeliveredTimber { get; }
+    [RuleField("A sikeresen beültetett terület március óta.", Display = "Éves telepítés", Unit = "ha", Min = 0)] double AnnualPlantedHectares { get; }
+    [RuleField("A sikeresen ápolt telepítések területe március óta.", Display = "Éves ápolás", Unit = "ha", Min = 0)] double AnnualTendedHectares { get; }
+    [RuleField("Az üzemek által március óta átvett fa minden szállítótól.", Display = "Éves szállítás", Unit = "m³", Min = 0)] double AnnualDeliveredTimber { get; }
+    [RuleField("A teljes területükön elérhető erdőrészletek száma a jelenlegi úthálózattal.", Display = "Bekötött részletek", Unit = "db", Min = 0)] double ConnectedCompartments { get; }
     [RuleCollection("A világ összes élő állata.", Display = "Állatok", Addressable = true)] IEnumerable<WildlifeSystem.Animal> Animals { get; }
     [RuleCollection("A kódból felismert állattípusok állományadatai.", Display = "Állattípusok", Addressable = true)] IEnumerable<WildlifeSystem.AnimalType> AnimalTypes { get; }
     [RuleCollection("A világ erdészeti gépei.", Display = "Erdészeti gépek", Addressable = true)] IEnumerable<IForestMachine> Machines { get; }
@@ -481,6 +485,10 @@ partial class SimulationWorld
     private sealed class WorldView : RuleView, IWorld
     {
         public double DeliveredTimber => World.DeliveredTimber;
+        public double AnnualPlantedHectares => World.estateYear.PlantedTiles * World.TileArea / 10000;
+        public double AnnualTendedHectares => World.estateYear.TendedTiles * World.TileArea / 10000;
+        public double AnnualDeliveredTimber => World.DeliveredTimber - World.estateYear.OpeningDeliveries;
+        public double ConnectedCompartments => World.connectedCompartments;
         public IEnumerable<WildlifeSystem.Animal> Animals => World.RuleAnimals;
         public IEnumerable<WildlifeSystem.AnimalType> AnimalTypes => World.RuleAnimalTypes;
         public IEnumerable<IForestMachine> Machines {

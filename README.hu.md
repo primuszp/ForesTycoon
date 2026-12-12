@@ -67,9 +67,24 @@ A szabályprojektben a **Telepítés és ültetvény-nyilvántartás** paraméte
 dotnet run --project ForesTycoon -c Release -- --scene-project ForesTycoon/Content/Scenes/erdoev.project.json
 ```
 
+### Éves birtokcélok
+
+Az **Erdőnapló → Éves célok** sorai az erdőév elejétől mutatják az eredményt. Kattints a sorra a kapcsolódó feladat megnyitásához. Az **Összes cél és küldetés** alatt a pálya többi küldetését és a részletes leírásokat is megtalálod. A munka jóváhagyását továbbra is te végzed.
+
+| A hegyaljai birtok célja | Alapérték | Hogyan számít a motor? |
+|---|---:|---|
+| Telepítés | 0,09 ha | A sikeresen beültetett területből. Az elzárt és a már beültetett csempe kimarad. |
+| Ápolás | 0,09 ha | Az adott évben ténylegesen ápolt területből. Ugyanarra a fiatalosra az ismételt utasítás nem hoz új eredményt. |
+| Útbekötés | 3 részlet | A gépudvartól elérhető utak és nyomok hatókörének a részlet minden csempéjét le kell fednie. Útromláskor újra szükség lehet javításra. |
+| Szállítás | 4 m³ | Az üzem által átvett fa számít. A rakodón, kocsin vagy vagonban várakozó rönk később kerül bele. |
+
+Márciusban újraindul a két terület és a szállított mennyiség mérése. Az útbekötés mindig az aktuális hálózatot követi. A teljes játék során leszállított mennyiség is megmarad. Régi mentés megnyitásakor az éves számlálók a betöltéstől mérnek.
+
+Az editor **Küldetések** lapján az **Éves birtokcélok** táblázatban módosíthatod a célértékeket, és rögtön összevetheted őket a tesztvilág állapotával. Új pályán az **Új küldetés → Mérőszám** listában válassz éves telepítést, éves ápolást, bekötött részleteket vagy éves szállítást. Ismétlődő cél esetén a határidőt hagyd nullán. A **Mentés másként** gombbal külön projektként megőrizheted a saját változatodat.
+
 ### Az első kisvasúti fuvar
 
-A hegyaljai birtokon a rakodó és a fűrésztelep között már áll egy szerelvény. A gyérítés jóváhagyása után válaszd a **Fuvarterv** gombot, kattints a rakodóra, majd a fűrésztelepre. A **Gépek kiválasztása** alatt válaszd a processzort és a **Kisvasút** járatot. A **Fuvar indítása** után a processzor a rakodóra hordja a fát, a szerelvény pedig az üzembe viszi.
+A hegyaljai birtokon a rakodó és a fűrésztelep között már áll egy szerelvény. A gyérítés jóváhagyása után nyisd meg az **Erdei kisvasút** ablakot. A megfelelő járatnál válaszd a **Fuvarterv ezzel a járattal** gombot, majd kattints a kijelölt erdőrészletre. A rakodó, az üzem és a vonat már szerepel a tervben. A **Fuvar indítása** után a processzor a rakodóra hordja a fát, a szerelvény pedig az üzembe viszi. A szokásos **Szállít → Faanyagfuvar** útvonaltervezőben a két végpontot kiszolgáló aktív kisvasút jelenik meg javaslatként. A **Gépek kiválasztása** gombbal felülbírálhatod a javaslatot.
 
 Az **Erdőnapló → Erdei kisvasút → Járatok** ablakban követheted a szerelvényt, a vagon töltését, a rakodó készletét és az üzemnek már átadott mennyiséget. A **Mutasd** gomb a vonathoz visz. A **Járat indítása** önmagában is elég a rakodón lévő fa elszállításához. Az üres szerelvény vár a következő rakományra. A 12 m³-es vagon és a teherautók ugyanabból a készletből vesznek át fát. A vonat mozgása üzemanyagköltséggel jár.
 

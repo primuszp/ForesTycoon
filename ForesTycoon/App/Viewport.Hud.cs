@@ -59,7 +59,7 @@ namespace ForesTycoon
             DrawTimeControl();
             DrawVerbDock();
             DrawMinimap();
-            DrawHoverInspector();
+            if (captureDirectory == null) DrawHoverInspector();
             // After the HUD panels, so the compartment label is placed clear of them.
             DrawCompartmentTerrain();
             hoveredFleetRow = null;
