@@ -66,6 +66,28 @@ public sealed class RoadNetworkPlanTests
     }
 
     [Fact]
+    public void ConstructionCannotBlockALaterArmWithItsRecoveredLogs()
+    {
+        using var world = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        world.Forest.Clear();
+        var allowed = new HashSet<int>();
+        for (int i = 1; i <= 13; i++) allowed.Add(i * 16 + 6);
+        for (int i = 1; i <= 11; i++) { allowed.Add(5 * 16 + i); allowed.Add(9 * 16 + i); }
+        world.Map.GroundReserved = id => !allowed.Contains(id) || world.Logistics.StackAt(id) != null;
+        world.Forest.IndividualTrees.Create(3 * 16 + 6, new ForestStand(ForestSpecies.Oak, 60, .7f, 1),
+            world.Forest.ForestYear, 42, authoredCount: 2);
+        var plan = RoadNetworkPlan.Create(world, RoadPaving.Macadam);
+        if (plan != null && plan.TryQueue(world)) {
+            world.ExecutePendingCommands();
+            Assert.Equal(plan.TileCount, world.Map.RoadCount);
+            Assert.All(world.Logistics.Stacks, s => Assert.Equal(0u, plan.Overlay[s.Tile]));
+        } else {
+            Assert.Equal(0, world.Map.RoadCount);
+            Assert.True(world.Forest.AvailableTimber(3 * 16 + 6) > 0);
+        }
+    }
+
+    [Fact]
     public void PrefersExistingLandingAndPreservesIt()
     {
         using var world = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));

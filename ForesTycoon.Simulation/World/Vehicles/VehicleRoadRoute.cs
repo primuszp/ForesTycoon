@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using OpenTK.Mathematics;
 
 namespace ForesTycoon
@@ -9,6 +9,7 @@ namespace ForesTycoon
     {
         private readonly Vector3[] centers;
         private readonly Vector2[] gradients;
+        private readonly int[] bendStart, bendEnd;
         public int Last => centers.Length - 1;
         public float TileLength { get; }
         /// <summary>Forest roads are gravel until road building offers surface types.</summary>
@@ -45,6 +46,16 @@ namespace ForesTycoon
             this.gradients = (Vector2[])gradients.Clone();
             TileLength = centers.Length == 1 ? 1 : (centers[1] - centers[0]).Xy.Length;
             if (TileLength < 0.001f) throw new ArgumentException("Road centers must be distinct.");
+            bendStart = new int[centers.Length];
+            bendEnd = new int[centers.Length];
+            int previous = -1;
+            for (int i = 1; i < Last; i++) {
+                if (!IsCorner(i)) continue;
+                // Two bends without room to pass in between have one entrance per direction.
+                bendStart[i] = previous > 0 && i - previous < 2 * VehicleSystem.BendClearance ? bendStart[previous] : i;
+                bendEnd[bendStart[i]] = i;
+                previous = i;
+            }
         }
 
         public Vector3 Sample(double directedPosition)
@@ -67,6 +78,13 @@ namespace ForesTycoon
             else p = Vector3.Lerp(entry, exit, t);
             p.Z = c.Z + gradients[i].X * (p.X - c.X) + gradients[i].Y * (p.Y - c.Y);
             return p;
+        }
+
+        internal int BendDepth(int i, int sign)
+        {
+            int start = bendStart[i];
+            if (start == 0) return 0;
+            return sign > 0 ? i - start : bendEnd[start] - i;
         }
 
         internal Vector3 LaneSample(double d, long leg)

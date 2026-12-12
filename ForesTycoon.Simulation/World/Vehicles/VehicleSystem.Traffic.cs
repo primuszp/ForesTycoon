@@ -7,10 +7,14 @@ sealed partial class VehicleSystem
 {
     // One snapshot for all drivers in a tick. Distances are signed, in route tiles,
     // positive before the crossing and negative once the reference axle has passed.
-    private readonly record struct Approach(Vehicle Truck, int From, int To, double Distance, bool Corner);
+    private readonly record struct Approach(Vehicle Truck, int From, int To, double Distance, bool Corner, int FromStart, int BendDepth)
+    {
+        internal double StopAt(bool bend) => Math.Min(FromStart, bend ? BendDepth + BendClearance : StopLine);
+    }
     private readonly Dictionary<int, int> trafficIndex = new();
     private readonly List<List<Approach>> traffic = new();
     private const double StopLine = 1.05, RearClearance = .95;
+    internal const double BendClearance = 2.7;
     internal Func<int, bool> IsJunction;
 
     private IEnumerable<int> PlanTraffic()
@@ -21,10 +25,14 @@ sealed partial class VehicleSystem
             int last = truck.Route.Length - 1;
             if (last == 0 || truck.RoadRoute == null || truck.TransitArrived) continue;
             if (!truck.Transit && truck.CargoStopsEnabled &&
-                truck.TransportState is not (VehicleTransportState.Hauling or VehicleTransportState.Returning)) continue;
+                truck.TransportState is not (VehicleTransportState.Hauling or VehicleTransportState.Returning)) {
+                // A transfer can end mid-tick. Wait for arbitration before moving off the bay.
+                truck.TrafficLimit = truck.RoutePosition;
+                continue;
+            }
             double at = VehicleRoadRoute.Directed(truck.RoutePosition, last, out int sign);
-            int first = Math.Max(0, (int)Math.Ceiling(at - (sign > 0 ? RearClearance : 9)));
-            int final = Math.Min(last, (int)Math.Floor(at + (sign > 0 ? 9 : RearClearance)));
+            int first = Math.Max(0, (int)Math.Ceiling(at - (sign > 0 ? BendClearance : 9)));
+            int final = Math.Min(last, (int)Math.Floor(at + (sign > 0 ? 9 : BendClearance)));
             for (int i = first; i <= final; i++) {
                 int tile = truck.Route[i];
                 if (!trafficIndex.TryGetValue(tile, out int index)) {
@@ -35,7 +43,8 @@ sealed partial class VehicleSystem
                 }
                 int from = i - sign, to = i + sign;
                 traffic[index].Add(new(truck, from < 0 || from > last ? -1 : truck.Route[from],
-                    to < 0 || to > last ? -1 : truck.Route[to], (i - at) * sign, truck.RoadRoute.IsCorner(i)));
+                    to < 0 || to > last ? -1 : truck.Route[to], (i - at) * sign, truck.RoadRoute.IsCorner(i),
+                    sign > 0 ? i : last - i, truck.RoadRoute.BendDepth(i, sign)));
             }
             yield return 1;
         }
@@ -58,18 +67,24 @@ sealed partial class VehicleSystem
             if (group.Count == 1 && double.IsPositiveInfinity(group[0].Truck.TrafficLimit)) continue;
             if (IsJunction != null) junction = IsJunction(tile);
             foreach (var a in group) {
-                if (a.From < 0 || a.To < 0 || a.Distance < StopLine - .01) continue;
+                if (a.From < 0 || a.To < 0 || a.Distance < a.StopAt(false) - .01) continue;
                 bool blocked = !ExitFree(a);
                 foreach (var b in group) {
                     if (a.Truck == b.Truck || b.From < 0 || b.To < 0 || SameLane(a, b)) continue;
                     if (a.From == b.To && a.To == b.From && !a.Corner) continue;
                     junction = true;
-                    if (b.Distance < StopLine - .01 || !blocked && ExitFree(b) && Ahead(b, a)) {
-                        Limit(a.Truck, a.Distance - StopLine);
+                    // Oncoming rigs share the centre arc until they reach the straight verge.
+                    bool bend = (a.Corner || b.Corner) && (a.From == b.To || a.To == b.From);
+                    if (b.Distance < -(bend ? BendClearance : RearClearance)) continue;
+                    if (a.Distance < a.StopAt(bend) - .01) continue;
+                    bool first = bend ? Ahead(b with { Distance = b.Distance - b.BendDepth },
+                        a with { Distance = a.Distance - a.BendDepth }) : Ahead(b, a);
+                    if (b.Distance < b.StopAt(bend) - .01 || !blocked && ExitFree(b) && first) {
+                        Limit(a.Truck, a.Distance - a.StopAt(bend));
                         break;
                     }
                 }
-                if (junction && blocked) Limit(a.Truck, a.Distance - StopLine);
+                if (junction && blocked) Limit(a.Truck, a.Distance - a.StopAt(false));
                 yield return group.Count;
             }
         }

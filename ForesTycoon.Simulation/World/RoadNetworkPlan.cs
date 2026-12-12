@@ -127,6 +127,26 @@ internal sealed class RoadNetworkPlan
                 }
             }
         }
-        return roads == null ? null : new(world, paving, roads);
+        if (roads == null) return null;
+        var plan = new RoadNetworkPlan(world, paving, roads);
+        return plan.HasStorage(world) ? plan : null;
+    }
+
+    private bool HasStorage(SimulationWorld world)
+    {
+        // A stroke can create a new timber stack. Check its actual first choice,
+        // including the roads that will already exist when later strokes run.
+        var built = new HashSet<int>();
+        foreach (var road in Roads) {
+            var tiles = map.BuildRoadPlan(map.Tiles[road.Start], map.Tiles[road.End]).Select(s => s.TileId).ToArray();
+            if (tiles.Any(tile => !built.Contains(tile) && (world.Forest.AvailableTimber(tile) > 0 ||
+                world.Forest.IndividualTrees.TryGet(tile, out var patch) && patch.DeadTrees?.Count > 0))) {
+                var landing = new WorkResult<int>();
+                SimulationWork.Complete(world.Logistics.ConstructionLandingWork(tiles, landing, built));
+                if (landing.Value < 0 || Overlay[landing.Value] != 0) return false;
+            }
+            built.UnionWith(tiles);
+        }
+        return true;
     }
 }

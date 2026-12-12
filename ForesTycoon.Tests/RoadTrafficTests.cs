@@ -66,6 +66,90 @@ public sealed class RoadTrafficTests
     }
 
     [Fact]
+    public void TrucksStartingOneTileBeforeTheJunctionStillYield()
+    {
+        var fleet = Fleet();
+        var a = fleet.SpawnTransit(East[5..]);
+        var b = fleet.SpawnTransit(North[5..]);
+        for (int i = 0; i < 1500 && !(a.TransitArrived && b.TransitArrived); i++) {
+            fleet.Update(1d / 30);
+            Assert.False(Math.Abs(a.RoutePosition - 1) < .8 && Math.Abs(b.RoutePosition - 1) < .8);
+        }
+        Assert.True(a.TransitArrived && b.TransitArrived);
+    }
+
+    [Fact]
+    public void TwoSimultaneousLoadsCannotBothDepartInOneAcceleratedTick()
+    {
+        var fleet = Fleet();
+        fleet.TimeScale = 20;
+        fleet.BehaviorDepart = _ => true;
+        var a = fleet.SpawnLogistics(East, [1], 2);
+        var b = fleet.SpawnLogistics(East, [1], 2);
+        a.Load(10);
+        b.Load(10);
+        for (int i = 0; i < 100 && b.RoutePosition < .1; i++) {
+            fleet.Update(1d / 30);
+            if (b.RoutePosition > 0) Assert.True(a.RoutePosition - b.RoutePosition >= 1);
+        }
+        Assert.True(b.RoutePosition >= .1);
+    }
+
+    [Fact]
+    public void OpposingTrucksClearTheSameBendWithoutTouching()
+    {
+        var fleet = Fleet();
+        int[] route = East.Take(7).Concat(North.Skip(7)).ToArray();
+        var a = fleet.SpawnTransit(route);
+        var b = fleet.SpawnTransit(route.Reverse().ToArray());
+        double closest = double.PositiveInfinity;
+        for (int i = 0; i < 2400 && !(a.TransitArrived && b.TransitArrived); i++) {
+            fleet.Update(1d / 30);
+            closest = Math.Min(closest, (a.Kinematics.Units[0].Axle - b.Kinematics.Units[0].Axle).Length);
+        }
+        Assert.True(a.TransitArrived && b.TransitArrived);
+        Assert.True(closest >= 6, $"Closest axle separation {closest} m");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void OpposingTrucksCanClearAnOffsetPairOfBends(int offset)
+    {
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
+        int[] route = East.Take(7).Concat(North.Skip(7).Take(offset)).Concat(East.Skip(7).Select(id => id + offset)).ToArray();
+        map.BuildRoadTilePath(route[0], route[6]);
+        map.BuildRoadTilePath(route[6], route[6 + offset]);
+        map.BuildRoadTilePath(route[6 + offset], route[^1]);
+        var fleet = new VehicleSystem(null, r => VehicleRoadRoute.Create(map, r)) { Spec = GameTuning.Default.Truck };
+        var a = fleet.SpawnTransit(route);
+        var b = fleet.SpawnTransit(route.Reverse().ToArray());
+        for (int i = 0; i < 3000 && !(a.TransitArrived && b.TransitArrived); i++) {
+            fleet.Update(1d / 30);
+            Assert.Null(a.SteeringBlockedReason);
+            Assert.Null(b.SteeringBlockedReason);
+        }
+        Assert.True(a.TransitArrived && b.TransitArrived, $"Stopped at {a.RoutePosition:F2} and {b.RoutePosition:F2}");
+    }
+
+    [Fact]
+    public void TwoConvoysPerAxisClearTheJunctionAtMaximumClockSpeed()
+    {
+        var fleet = Fleet();
+        fleet.TimeScale = 20;
+        var trucks = new List<Vehicle>();
+        for (int i = 0; i < 3; i++)
+            foreach (int[] lane in new[] { East, North, East.Reverse().ToArray(), North.Reverse().ToArray() })
+                trucks.Add(fleet.SpawnTransit(lane));
+        for (int tick = 0; tick < 800 && trucks.Any(t => !t.TransitArrived); tick++) {
+            fleet.Update(1d / 30);
+            bool Inside(Vehicle truck) => Math.Abs(truck.RoutePosition - 6) < .8;
+            Assert.False(trucks.Where((_, i) => i % 2 == 0).Any(Inside) && trucks.Where((_, i) => i % 2 == 1).Any(Inside));
+        }
+        Assert.All(trucks, t => Assert.True(t.TransitArrived, $"Truck {t.Id} at {t.RoutePosition:F2}"));
+    }
+
+    [Fact]
     public void LoadedTurnAndReturnStayWithinPhysicalSteeringLimits()
     {
         var fleet = Fleet();
