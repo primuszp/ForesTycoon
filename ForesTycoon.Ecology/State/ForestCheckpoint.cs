@@ -70,7 +70,7 @@ namespace ForesTycoon.Ecology
                     foreach (var log in p.Logs) {
                         yield return 1;
                         var tree = log.Tree;
-                        CheckpointGuard.Require(logIds.Add(tree.Id) && log.Volume > 0 &&
+                        CheckpointGuard.Require(logIds.Add(tree.Id) && log.Volume > 0 && (log.FallAngle == null || float.IsFinite(log.FallAngle.Value)) &&
                             log.Volume <= ForestTree.Volume(tree.Dimensions), "ground log volume or identity");
                         if (stumps.TryGetValue(tree.Id, out var stump))
                             CheckpointGuard.Require(stump.Felled == tree, "ground log source");

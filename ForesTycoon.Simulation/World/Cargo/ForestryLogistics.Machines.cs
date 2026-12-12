@@ -73,7 +73,7 @@ namespace ForesTycoon
             SpecLoadedSpeed: Tuning[Kind == ForestMachineKind.Harvester ? Tune.HarvesterSpeed : Tune.ForwarderLoadedSpeed],
             SpecFuelDriving: Tuning[Tune.FuelDriving], SpecFuelLoaded: Tuning[Tune.FuelDrivingLoaded], SpecFuelCrane: Tuning[Tune.FuelCrane], SpecFuelFelling: Tuning[Tune.FuelFelling],
             SpecEmptyMass: Tuning[Kind == ForestMachineKind.Harvester ? Tune.ProcessorMass : Tune.ForwarderMass], SpecTimberDensity: Tuning[Tune.TimberDensity],
-            LogVolume: ForwarderLoading.LogVolume, LogLastVolume: Math.Min(ForwarderLoading.LogVolume, Cargo - Math.Max(0, (ForwarderLoading.Count(Cargo) - 1) * ForwarderLoading.LogVolume)),
+            LogVolume: ForwarderLoading.LogVolume, LogLastVolume: ForwarderLoading.TopPiece(Cargo),
             TransferUnloading: State == ForestMachineState.Unloading ? 1 : 0,
             MachineControl: (int)Control, MachineWorking: Working ? 1 : 0, MachineBroken: Upkeep.Broken ? 1 : 0, MachineHasVehicle: 1,
             TransferHeld: LogTransferVolume);
@@ -586,19 +586,33 @@ namespace ForesTycoon
         internal static string MachineName(ForestMachine machine) =>
             (machine.Kind == ForestMachineKind.Harvester ? "A processzor #" : "A forwarder #") + machine.Id;
 
-        // Puts part of the load down at the tile it stands on.
+        // The processor still owns the lifted piece until the head opens above the landing.
+        internal const double ProcessorDropSeconds = 2.4;
         private bool UnloadStep(ForestMachine machine, int destination, double dt)
         {
-            machine.WorkTime += dt;
-            float amount = Math.Min(machine.Cargo, (float)machine.Rule("unloading.amount", dt));
-            amount = Math.Min(amount, StackAt(destination)?.FreeSpace ?? float.PositiveInfinity);
-            if (amount <= 0 && machine.Cargo > .0001f) { Status = "A processzor rakodóhelye megtelt."; return false; }
-            double value = machine.Cargo > 0 ? machine.CargoValue * amount / machine.Cargo : 0;
-            var grades = machine.Grades.Share(amount, machine.Cargo);
-            machine.Grades -= grades;
-            machine.Cargo -= amount; machine.CargoValue -= value;
-            Receive(destination, amount, value, grades);
+            if (machine.LogCycleDuration <= 0) {
+                if (machine.Cargo <= .0001f) return true;
+                machine.LogCycleDuration = ProcessorDropSeconds * OutdoorWorkTimeFactor(destination);
+                machine.WorkTime = 0;
+            }
+            double duration = machine.LogCycleDuration;
+            double release = duration * ForwarderLoading.Release;
+            double next = Math.Min(duration, machine.WorkTime + dt);
+            if (machine.WorkTime < release && next >= release) {
+                float amount = Math.Min(ForwarderLoading.TopPiece(machine.Cargo), (float)machine.Rule("unloading.amount", duration));
+                amount = Math.Min(amount, StackAt(destination)?.FreeSpace ?? float.PositiveInfinity);
+                if (amount <= 0) { Status = "A processzor a rakodóhelyen vár a lerakásra."; return false; }
+                double value = machine.CargoValue * amount / machine.Cargo;
+                var grades = machine.Grades.Share(amount, machine.Cargo);
+                machine.Grades -= grades;
+                machine.Cargo -= amount; machine.CargoValue -= value;
+                Receive(destination, amount, value, grades);
+                machine.LogContacts++;
+            }
             Fuel(machine, machine.Rule("machine.fuel", dt));
+            machine.WorkTime = next;
+            if (next < duration) return false;
+            machine.WorkTime = machine.LogCycleDuration = 0;
             if (machine.Cargo > 0.0001f) return false;
             machine.FollowedTreeInLoad = 0;
             machine.Cargo = 0; machine.CargoValue = 0; machine.Grades = default;
@@ -624,6 +638,11 @@ namespace ForesTycoon
             {
                 machine.WorkTime += dt;
                 int tile = machine.Tile;
+                if (machine.ProcessorStem is { FallRemaining: > 0 } falling) {
+                    machine.ProcessorStem = falling with { FallRemaining = Math.Max(0, falling.FallRemaining - dt) };
+                    Fuel(machine, machine.Rule("machine.fuel", dt));
+                    yield break;
+                }
                 if (!machine.HomeRequested && InTimberSource(tile, machine.SourceCompartment) && SiteAt(tile) is { } site) {
                     float available = CollectibleTimber(tile);
                     float request = Math.Min((float)machine.Rule("machine.felling", dt / OutdoorWorkTimeFactor(tile), available), Math.Max(0, machine.Capacity - machine.Cargo));
@@ -634,9 +653,25 @@ namespace ForesTycoon
                             bool reached = ReachProcessorStem(machine, target, dt);
                             machine.ProcessorStem = target;
                             if (!reached) { Fuel(machine, machine.Rule("machine.fuel", dt)); yield break; }
+                            if (target.Standing) {
+                                double elapsed = Math.Min(ProcessorStem.CutSeconds, target.GripTime + dt / OutdoorWorkTimeFactor(tile));
+                                machine.ProcessorStem = target with { GripTime = elapsed };
+                                if (elapsed >= ProcessorStem.CutSeconds) {
+                                    var cut = new WorkResult<bool>();
+                                    var away = target.Metres - machine.Kinematics.Units[0].Axle;
+                                    float angle = (float)Math.Atan2(away.Y, away.X);
+                                    foreach (int unit in forest.CutStemWork(tile, target.Id, site.MarkedTrees, angle, cut)) yield return unit;
+                                    if (cut.Value) {
+                                        machine.ProcessorStem = target with { Standing = false, GripTime = 0, FallRemaining = ProcessorStem.FallSeconds,
+                                            DirectionX = MathF.Cos(angle), DirectionY = MathF.Sin(angle) };
+                                        if (Tuning[Tune.SeasonalForestry] >= .5) ConsumeCampRation(site);
+                                    }
+                                }
+                                Fuel(machine, machine.Rule("machine.fuel", dt));
+                                yield break;
+                            }
                             var extracted = new WorkResult<float>();
                             foreach (int unit in forest.ExtractTimberWork(tile, request, extracted, site.MarkedTrees, target.Id)) yield return unit;
-                            if (target.Standing && extracted.Value > 0 && Tuning[Tune.SeasonalForestry] >= .5) ConsumeCampRation(site);
                             if (target.Species != ForestSpecies.None) machine.UnitPrice = TimberPrice(target.Species);
                             double price = machine.UnitPrice > 0 ? machine.UnitPrice : TimberPrice(ForestSpecies.None);
                             if (FollowedTreeId != 0 && target.Id == FollowedTreeId && extracted.Value > 0)

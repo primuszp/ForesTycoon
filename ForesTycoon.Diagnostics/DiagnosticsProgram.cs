@@ -69,7 +69,8 @@ namespace ForesTycoon
             if ((args.Length == 2 || args.Length == 3 && args[2] is "--control" or "--snapshots" or "--fertile-thinned" or "--fertile-control") && args[0] == "--verify-compartment-rotation") {
                 CompartmentRotationProbe.Run(args[1], Array.IndexOf(args, "--control") >= 0, Array.IndexOf(args, "--snapshots") >= 0, args.Contains("--fertile-thinned") || args.Contains("--fertile-control"), args.Contains("--fertile-thinned")); return;
             }
-            var haulCycle = args.Length == 2 && args[0] is ("--verify-oak-cycle" or "--inspect-oak-stand") ? new OakHaulCycleProbe(args[1], args[0] == "--inspect-oak-stand") : null;
+            var haulCycle = args.Length == 2 && args[0] is ("--verify-oak-cycle" or "--inspect-oak-stand" or "--inspect-machine-cycle")
+                ? new OakHaulCycleProbe(args[1], args[0] == "--inspect-oak-stand", args[0] == "--inspect-machine-cycle") : null;
             if (haulCycle != null) args = new[] { "--oak-haul" };
             var paper = args.Length == 2 && args[0] == "--verify-paper-freight" ? new PaperFreightProbe(args[1]) : null;
             if (paper != null) args = new[] { "--scene-project", PaperFreightProbe.CreateScene(args[1]) };

@@ -163,7 +163,9 @@ namespace ForesTycoon
                     CheckpointGuard.Require(double.IsFinite(origin.X) && double.IsFinite(origin.Y) && m.Kind == ForestMachineKind.Harvester, "work departure");
                 if (m.ProcessorStem is { } stem)
                     CheckpointGuard.Require(m.Kind == ForestMachineKind.Harvester && stem.Id < (ulong)forest.IndividualTrees.StateSize &&
-                        Enum.IsDefined(stem.Species) && float.IsFinite(stem.X) && float.IsFinite(stem.Y) && float.IsFinite(stem.Z), "processor stem");
+                        Enum.IsDefined(stem.Species) && float.IsFinite(stem.X) && float.IsFinite(stem.Y) && float.IsFinite(stem.Z) &&
+                        stem.GripTime is >= 0 and <= ProcessorStem.CutSeconds && stem.FallRemaining is >= 0 and <= ProcessorStem.FallSeconds &&
+                        float.IsFinite(stem.DirectionX) && float.IsFinite(stem.DirectionY) && float.IsFinite(stem.Diameter) && stem.Diameter >= 0, "processor stem");
                 if (m.Haul is {} haul) CheckpointGuard.Require(m.Kind == ForestMachineKind.Harvester && haul.ProcessorId == m.Id &&
                     haul.Compartment > 0 && haul.Compartment <= (s.Compartments?.Length ?? 0) && haul.StackId > 0 &&
                     terrain.IsValidTileId(haul.MillTile) && haul.Carrier is FleetVehicleType.Forwarder or FleetVehicleType.Truck or FleetVehicleType.Train &&

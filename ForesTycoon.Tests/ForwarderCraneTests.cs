@@ -2,6 +2,26 @@ using OpenTK.Mathematics;
 namespace ForesTycoon.Tests;
 public class ForwarderCraneTests
 {
+    [Fact]
+    public void RaisedGrappleKeepsTheElbowAboveTheBunkAfterALongReach()
+    {
+        string asset = Path.Combine(AppContext.BaseDirectory, "Assets", "Licensed", "forwarder.glb");
+        if (!File.Exists(asset)) return;
+        var model = AnimatedGlbModel.Load(asset);
+        var pose = model.CreatePose();
+        int elbow = Array.FindIndex(model.Nodes, n => n.Name == "knee_3");
+        var rig = new ForwarderCraneRig(model);
+        foreach (float side in new[] { -1f, 1f }) {
+            for (int frame = 0; frame <= 100; frame++) {
+                var p = ForwarderLoading.Target(ForwarderLoading.Slot(12, true), new(1, side * 6, .2f), frame / 100f, out float jaw);
+                rig.Solve(pose, new(p.X, p.Z, -p.Y), jaw);
+                if (p.Z < 4.4f || rig.Error > .025f) continue;
+                Assert.True(pose.World[elbow].Row3.Y > 3.5f, $"Low elbow at frame {frame}, target {p}, elbow {pose.World[elbow].Row3}");
+            }
+            Assert.InRange(rig.Error, 0, .01f);
+        }
+    }
+
     [Fact] public void IkFollowsBothRoadSidesAndExportReplaysTheSamePose()
     {
         string asset=Path.Combine(AppContext.BaseDirectory,"Assets","Licensed","forwarder.glb");

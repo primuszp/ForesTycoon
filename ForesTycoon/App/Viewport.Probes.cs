@@ -30,8 +30,8 @@ namespace ForesTycoon
             if (PaperProbe?.Check(world, presenter.Frame, FramebufferWidth, FramebufferHeight, simulationClock) == true) Close();
             if (HaulCycle != null) {
                 if (HaulCycle.Check(world, presenter.Frame, FramebufferWidth, FramebufferHeight, simulationClock, p => {
-                    ProcessorPickupProbe.SetInspectionAngle(camera);
-                    FocusOn(p, OakHaulCycleProbe.InspectionScale / DpiScale);
+                    HaulCycle.SetCamera(camera);
+                    FocusOn(p, HaulCycle.CameraScale / DpiScale);
                     SetupViewport();
                 })) Close();
             }

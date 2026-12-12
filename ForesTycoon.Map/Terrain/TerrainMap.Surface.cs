@@ -420,10 +420,11 @@ namespace ForesTycoon.Map
         }
 
         // The processor and both render hosts use the same butt end of a felled stem.
-        internal Vector3 GroundLogButt(Tile tile, in ForestTree tree, out Vector2 direction, out float radius)
+        internal Vector3 GroundLogButt(Tile tile, in GroundTimber log, out Vector2 direction, out float radius)
         {
+            var tree = log.Tree;
             SurfacePoint(tile, tree.U, tree.V, out float x, out float y, out float z);
-            float angle = ForestTreeStore.Unit(ForestTreeStore.Random(tree.Seed + 11)) * MathF.Tau;
+            float angle = log.FallAngle ?? (ForestTreeStore.Unit(ForestTreeStore.Random(tree.Seed + 11)) * MathF.Tau);
             direction = new(MathF.Cos(angle), MathF.Sin(angle));
             radius = tree.Dimensions.Diameter * WorldScale.MetresToWorld * .5f;
             var butt = new Vector2(x, y) + direction * (radius * 3);
@@ -433,7 +434,7 @@ namespace ForesTycoon.Map
 
         internal (Vector3 Butt, Vector3 Tip, float Radius) GroundLogPlacement(Tile tile, in GroundTimber log)
         {
-            var butt = GroundLogButt(tile, log.Tree, out var direction, out float radius);
+            var butt = GroundLogButt(tile, log, out var direction, out float radius);
             float diameter = log.Tree.Dimensions.Diameter;
             float section = MathF.PI * diameter * diameter * .25f;
             var tip = butt.Xy + direction * (log.Volume / section * WorldScale.MetresToWorld);

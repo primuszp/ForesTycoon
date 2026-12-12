@@ -222,12 +222,14 @@ public class WorldLifecycleTests
         Assert.Equal(WorldSaveData.CurrentRuntimeRulesVersion, data.RuntimeRulesVersion);
     }
 
-    [Fact]
-    public void FloatMillRuntimeImportsCompleteSnapshotsButRejectsHistoricalReplay()
+    [Theory]
+    [InlineData("forestycoon-simulation/2026-10-31.4")]
+    [InlineData("forestycoon-simulation/2026-12-12.2")]
+    public void PreviousRuntimeImportsCompleteSnapshotsButRejectsHistoricalReplay(string version)
     {
         using var world = Create(); world.Update(1d / 30);
         var legacy = JsonNode.Parse(Save(world))!;
-        legacy["runtimeRulesVersion"] = "forestycoon-simulation/2026-10-31.4";
+        legacy["runtimeRulesVersion"] = version;
         using (var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(legacy.ToJsonString()))) world.Load(stream);
         Assert.Equal(1UL, world.SimulationTick);
         legacy["tick"] = 2;

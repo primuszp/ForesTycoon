@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using OpenTK.Mathematics;
 namespace ForesTycoon
 {
@@ -9,7 +8,6 @@ namespace ForesTycoon
         private readonly AnimatedGlbModel model;
         private readonly Matrix4[] rest;
         private readonly int[] joints = new int[7];
-        private readonly Dictionary<int,Vector3> previousAngles = new();
         internal float Error { get; private set; }
         internal bool Available => Array.TrueForAll(joints, i => i >= 0);
         internal ForwarderCraneRig(AnimatedGlbModel model)
@@ -39,25 +37,43 @@ namespace ForesTycoon
             }
             return p.World[joints[4]].Row3.Xyz;
         }
-        internal Vector3 Solve(AnimatedGlbModel.Pose pose, Vector3 logCenter, float jaw, int instance=0)
+        internal void Hide(AnimatedGlbModel.Pose pose)
+        {
+            foreach (int i in joints) pose.World[i] = Matrix4.CreateScale(0);
+        }
+
+        // Solve in the vertical plane of the boom. The upper intersection keeps the elbow
+        // above the load even after reaching past the limit or resuming from a save.
+        private Vector3 ElbowUp(Vector3 target)
+        {
+            Vector3 Joint(int i) => rest[joints[i]].Row3.Xyz;
+            static float Bearing(Vector2 v) => MathF.Atan2(v.Y, v.X);
+            static float Acos(float cosine) => MathF.Acos(Math.Clamp(cosine, -1, 1));
+
+            var delta = target - Joint(0);
+            float yaw = MathF.Atan2(delta.Z, -delta.X);
+            var local = Vector3.TransformVector(delta, Matrix4.CreateRotationY(-yaw));
+            var reach = (local - (Joint(1) - Joint(0)) - (Joint(4) - Joint(3))).Xy;
+            var upper = (Joint(2) - Joint(1)).Xy;
+            var lower = (Joint(3) - Joint(2)).Xy;
+            float a = upper.Length, b = lower.Length, d = Math.Max(.0001f, reach.Length);
+            float shoulder = Bearing(reach) - Acos((a * a + d * d - b * b) / (2 * a * d));
+            float elbow = Acos((d * d - a * a - b * b) / (2 * a * b));
+            return new(yaw, shoulder - Bearing(upper), elbow - (Bearing(lower) - Bearing(upper)));
+        }
+
+        internal Vector3 Solve(AnimatedGlbModel.Pose pose, Vector3 logCenter, float jaw, float twist=0)
         {
             if(!Available){pose.Evaluate(null,0);Error=float.PositiveInfinity;return logCenter;}
             Vector3 target=logCenter+new Vector3(0,.6f,0);
-            previousAngles.TryGetValue(instance,out Vector3 angles);
-            for(int iteration=0;iteration<48;iteration++) {
-                Vector3 head=Apply(pose,angles,jaw),e=target-head;
-                if(e.Length<.001f)break;
-                Vector3 a=angles;a.X+=.001f;Vector3 x=(Apply(pose,a,jaw)-head)/.001f;
-                a=angles;a.Y+=.001f;Vector3 y=(Apply(pose,a,jaw)-head)/.001f;
-                a=angles;a.Z+=.001f;Vector3 z=(Apply(pose,a,jaw)-head)/.001f;
-                float det=Vector3.Dot(x,Vector3.Cross(y,z));
-                Vector3 step=Math.Abs(det)<.001f ? new Vector3(Vector3.Dot(e,x),Vector3.Dot(e,y),Vector3.Dot(e,z))*.03f :
-                    new Vector3(Vector3.Dot(e,Vector3.Cross(y,z)),Vector3.Dot(e,Vector3.Cross(z,x)),Vector3.Dot(e,Vector3.Cross(x,y)))/det;
-                if(step.Length>.2f)step*=.2f/step.Length;
-                angles+=step;
+            Vector3 pivot = Apply(pose, ElbowUp(target), jaw);
+            if (twist != 0) {
+                var rotate = Matrix4.CreateTranslation(-pivot) * Matrix4.CreateRotationY(twist) * Matrix4.CreateTranslation(pivot);
+                for (int i = 4; i <= 6; i++) pose.World[joints[i]] *= rotate;
             }
-            previousAngles[instance]=angles;
-            Vector3 result=Apply(pose,angles,jaw)-new Vector3(0,.6f,0);Error=(result-logCenter).Length;return result;
+            Vector3 result = pivot - new Vector3(0,.6f,0);
+            Error = (result - logCenter).Length;
+            return result;
         }
     }
 }

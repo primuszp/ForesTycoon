@@ -4,8 +4,11 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon;
 
-internal readonly record struct ProcessorStem(ulong Id, float X, float Y, float Z, ForestSpecies Species, bool Standing = false, float Diameter = 0)
+internal readonly record struct ProcessorStem(ulong Id, float X, float Y, float Z, ForestSpecies Species, bool Standing = false,
+    float Diameter = 0, double GripTime = 0, double FallRemaining = 0, float DirectionX = 1, float DirectionY = 0)
 {
+    internal const double ReachSeconds = 1.2, CloseSeconds = .45, CutSeconds = 2.2, FallSeconds = 1.7;
+    internal const float GripHeight = .7f * WorldScale.MetresToWorld;
     internal Vector3 Point => new(X, Y, Z);
     internal PlanPoint Metres => new(X / WorldScale.MetresToWorld, Y / WorldScale.MetresToWorld);
 }
@@ -21,11 +24,24 @@ partial class ForestryLogistics
         var tile = terrain.Tiles[machine.Tile];
         terrain.TryGetTileCenter(machine.Tile, out var centre);
         var origin = machine.Kinematics?.Units[0].Axle ?? new PlanPoint(centre.X / WorldScale.MetresToWorld, centre.Y / WorldScale.MetresToWorld);
+        // A cut stem already exists in the ground inventory while its owner is still lowering it.
+        HashSet<ulong> busy = null;
+        foreach (var other in Machines) {
+            if (other == machine || other.State != ForestMachineState.Felling ||
+                other.ProcessorStem is not { Id: > 0 } stem || other.Tile != machine.Tile || other.Upkeep.Broken) continue;
+            (busy ??= new()).Add(stem.Id);
+        }
         double best = double.PositiveInfinity;
-        bool Consider(ulong id, Vector3 point, ForestSpecies species, float diameter = 0, bool standing = false)
+        bool Consider(ulong id, Vector3 point, ForestSpecies species, float diameter = 0, bool standing = false, Vector2 direction = default)
         {
-            var target = new ProcessorStem(id, point.X, point.Y, point.Z, species, standing, diameter);
-            if (machine.ProcessorStem?.Id == id) { result.Value = target; return true; }
+            if (busy?.Contains(id) == true) return false;
+            if (direction == default) direction = Vector2.UnitX;
+            var target = new ProcessorStem(id, point.X, point.Y, point.Z, species, standing, diameter,
+                DirectionX: direction.X, DirectionY: direction.Y);
+            if (machine.ProcessorStem is { } current && current.Id == id) {
+                result.Value = target with { GripTime = current.GripTime, FallRemaining = current.FallRemaining };
+                return true;
+            }
             var delta = new PlanPoint(point.X / WorldScale.MetresToWorld, point.Y / WorldScale.MetresToWorld) - origin;
             double distance = delta.Dot(delta);
             if (distance < best || distance == best && id < result.Value?.Id) {
@@ -38,8 +54,8 @@ partial class ForestryLogistics
         // Collect available shortwood before felling another tree. Marks constrain living trees.
         if (patch.Logs != null) foreach (var log in patch.Logs) {
             yield return 1;
-            var butt = terrain.GroundLogButt(tile, log.Tree, out _, out _);
-            if (Consider(log.Tree.Id, butt, log.Tree.Species, log.Tree.Dimensions.Diameter)) yield break;
+            var butt = terrain.GroundLogButt(tile, log, out var direction, out _);
+            if (Consider(log.Tree.Id, butt, log.Tree.Species, log.Tree.Dimensions.Diameter, direction: direction)) yield break;
         }
         if (patch.UnattributedTimber > 0) Consider(0, centre, ForestSpecies.None);
         if (result.Value.HasValue || Tuning[Tune.SeasonalForestry] >= .5 && !CampOpen(site)) yield break;
@@ -47,8 +63,9 @@ partial class ForestryLogistics
             yield return 1;
             var tree = patch.Trees[i];
             if (site.MarkedTrees != null && !site.MarkedTrees.Contains(tree.Id) || !forest.CanFell(tree)) continue;
-            var butt = terrain.GroundLogButt(tile, tree.Settle(forest.ForestYear), out _, out _);
-            if (Consider(tree.Id, butt, tree.Species, tree.At(forest.ForestYear).Diameter, standing: true)) yield break;
+            TerrainMap.SurfacePoint(tile, tree.U, tree.V, out float x, out float y, out float z);
+            if (Consider(tree.Id, new(x, y, z + ProcessorStem.GripHeight), tree.Species,
+                tree.At(forest.ForestYear).Diameter, standing: true)) yield break;
         }
     }
 
