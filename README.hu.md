@@ -123,7 +123,9 @@ dotnet run --project ForesTycoon -c Release -- --oak-haul
 
 A játék bal felső menüjében a **Tölgyes-fuvar – új birtok** menüpont, illetve a **ForesTycoon – Tölgyes-fuvar** indítási profil ugyanezt a 16 × 16 csempés birtokot nyitja meg. A 30%-os gyérítésre három tölgyet jelöltek ki. A processzor az erdei sarangot tölti, a kihordó a közelítőnyomon az út menti rakodóhoz viszi a rönköket, a teherautó a makadámúton a fűrészmalomhoz fuvaroz. Mindkét sarang üresen indul. Az első köbméter átvételét az Erdőnapló jelzi. A **Szállít** panelen követheted a két készletet, megkeresheted a gépeket a **Mutasd** gombbal, és új fuvarfeladatot adhatsz nekik. A tempóvezérlővel gyorsíthatsz a hosszabb menetszakaszokon.
 
-A processzor megfogja a kijelölt törzset, elvágja, majd a géptől kifelé dönti. A fekvő törzsből rönköket készít, és a hátsó tartóján az erdei saranghoz viszi őket. A kihordó (forwarder) a sarang tetejéről emeli fel a rönköket, a rövidebb darabot is. A fogóban lévő fa csak elengedéskor kerül a rakfelületre vagy a célállomás készletébe. A játék mentés után a megkezdett mozdulatot folytatja.
+A processzor a törzs felé fordul, szükség esetén hátratolat, majd a fogópofákat a fa köré zárja. A vágás után éppen csak elemeli a törzset a tuskótól, és a géptől kifelé lefekteti. A vágófej a gém síkjában billen. Oldalirányú mozgáskor a teljes gém fordul, a gép pedig a sarang szabad végéhez áll be. A feldolgozott rönköket a fogóban, a talaj közelében viszi az erdei saranghoz. A kihordó (forwarder) egyenként emeli a darabokat a rakoncák fölé. A fa csak a fogó nyitásakor kerül a célállomás készletébe.
+
+A processzor döntés előtt szabad irányt keres. A gépek a közös sarangnál felváltva rakodnak. Ha egy rönk útjába másik gép vagy faanyag kerül, a fogó megáll, majd az akadály megszűnésekor ugyanazzal a darabbal folytatja a munkát. A játék mentés után is megőrzi a megkezdett mozdulatot.
 
 Az alábbi próba nyolc közeli képet ment a megfogástól a kihordó ürítéséig. A malmi átvételig minden lépésben ellenőrzi, hogy megvan-e a kivágott fa teljes térfogata.
 

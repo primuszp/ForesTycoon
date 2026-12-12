@@ -1,0 +1,172 @@
+using System;
+using OpenTK.Mathematics;
+
+namespace ForesTycoon;
+
+partial class ForestryLogistics
+{
+    private readonly TimberObstacles contacts = new();
+    private const float ToolScale = TimberHandlingPose.Scale;
+
+    private bool Obstructed(ForestMachine m)
+    {
+        Status = $"{MachineName(m)} vár, mert egy gép vagy faanyag akadályozza a mozdulatot.";
+        return false;
+    }
+
+    private static TimberBody AtFall(ProcessorStem stem, (Vector3 Butt, Vector3 Tip, float Radius) log, double remaining)
+    {
+        var (butt, tip) = TimberHandlingPose.Falling(stem with { FallRemaining = remaining }, log.Butt, log.Tip, log.Radius);
+        return new(butt, tip, log.Radius);
+    }
+
+    // Include neighbouring tiles: a stem can reach across a stand boundary.
+    private void GatherTimber(ForestMachine actor, ulong exclude = 0, bool standing = false)
+    {
+        contacts.Clear();
+        int n = terrain.TilesPerSide, x = actor.Tile % n, y = actor.Tile / n;
+        for (int u = Math.Max(0, y - 3); u <= Math.Min(y + 3, n - 1); u++)
+            for (int v = Math.Max(0, x - 3); v <= Math.Min(x + 3, n - 1); v++) {
+                int id = u * n + v;
+                if (!forest.IndividualTrees.TryGet(id, out var patch)) continue;
+                var tile = terrain.Tiles[id];
+                if (patch.Logs != null) foreach (var log in patch.Logs) {
+                    if (log.Tree.Id == exclude) continue;
+                    var ground = terrain.GroundLogPlacement(tile, log);
+                    var body = new TimberBody(ground.Butt, ground.Tip, ground.Radius);
+                    foreach (var other in Machines)
+                        if (other.ProcessorStem is { FallRemaining: > 0 } falling && falling.Id == log.Tree.Id)
+                            body = AtFall(falling, ground, falling.FallRemaining);
+                    contacts.Add(body);
+                }
+                if (!standing) continue;
+                for (int i = 0; i < patch.Count; i++) {
+                    var tree = patch.Trees[i];
+                    if (tree.Id == exclude) continue;
+                    TerrainMap.SurfacePoint(tile, tree.U, tree.V, out var a, out var b, out var c);
+                    var dimensions = tree.At(forest.ForestYear);
+                    contacts.Add(new(new(a,b,c), new(a,b,c + dimensions.Height * WorldScale.MetresToWorld),
+                        dimensions.Diameter * WorldScale.MetresToWorld * .5f));
+                }
+            }
+
+        bool picking = actor.State == ForestMachineState.Loading && actor.LogTransferVolume == 0;
+        foreach (var stack in Stacks) {
+            // Keep the landing clear even before the processor delivers its first load.
+            float stock = standing ? Math.Max(stack.Volume, 6 * ForwarderLoading.LogVolume) : stack.Volume;
+            if (stock > 0) AddPieces(TimberFrames.Stack(terrain, stack.Tile), stock, false, false, picking && actor.Source == stack);
+        }
+        foreach (var mill in Mills)
+            if (mill.Stock > 0) AddPieces(TimberFrames.Yard(terrain, mill.Position), (float)mill.Stock, false, false, false);
+        foreach (var m in Machines) {
+            if (m != actor && m.Kinematics == null && m.State == ForestMachineState.Parked) continue;
+            var work = WorkAnimationSample.Capture(m, this);
+            var frames = TimberFrames.For(terrain, m, work);
+            contacts.Machine(m.Kind, frames.Front, frames.Trailer);
+            bool processor = m.Kind == ForestMachineKind.Harvester;
+            bool taking = m == actor && work.State == ForestMachineState.Unloading && !work.Held;
+            AddPieces(processor ? TimberHandlingPose.ProcessorLoadFrame(frames.Front, m.State) : frames.Trailer, work.BunkVolume, true, processor, taking);
+            if (m == actor || !work.Held) continue;
+            var grip = TimberHandlingPose.Transfer(work, work.Time, frames.Front, frames.Trailer, frames.Pile);
+            contacts.Add(TimberBody.Piece(grip.Contact, grip.Axis, ForwarderLoading.LogFraction(work.HeldVolume, 0)));
+        }
+    }
+
+    private void AddPieces(Matrix4 frame, float volume, bool deck, bool processor, bool skipTop)
+    {
+        int count = ForwarderLoading.Count(volume) - (skipTop ? 1 : 0);
+        if (!deck) count = Math.Min(126, count);
+        for (int i = 0; i < count; i++) {
+            var slot = processor ? TimberHandlingPose.ProcessorSlot(i) : ForwarderLoading.Slot(i, deck);
+            contacts.Add(TimberBody.Piece(Vector3.TransformPosition(slot * ToolScale, frame),
+                frame.Row0.Xyz, ForwarderLoading.LogFraction(volume, i)));
+        }
+    }
+
+    private bool ClearFall(ProcessorStem stem, (Vector3 Butt, Vector3 Tip, float Radius) log, double from, double to)
+    {
+        var last = AtFall(stem, log, from);
+        int steps = Math.Max(1, (int)Math.Ceiling(64 * (from - to) / ProcessorStem.FallSeconds));
+        for (int i = 1; i <= steps; i++) {
+            var next = AtFall(stem, log, from + (to - from) * i / steps);
+            if (contacts.BlocksSweep(last, next)) return false;
+            last = next;
+        }
+        return true;
+    }
+
+    private bool FindClearFall(ForestMachine m, ProcessorStem target, ref float angle)
+    {
+        if (!forest.IndividualTrees.TryGet(m.Tile, out var patch)) return false;
+        int index = Array.FindIndex(patch.Trees, 0, patch.Count, t => t.Id == target.Id);
+        if (index < 0) return false;
+        var tree = patch.Trees[index].Settle(forest.ForestYear);
+        GatherTimber(m, target.Id, standing: true);
+        for (int i = 0; i < 17; i++) {
+            float candidate = angle + ((i + 1) / 2) * (i % 2 == 0 ? 1 : -1) * MathF.PI / 18;
+            var log = new GroundTimber(tree, ForestTree.Volume(tree.Dimensions), candidate);
+            var falling = target with { DirectionX = MathF.Cos(candidate), DirectionY = MathF.Sin(candidate) };
+            if (!ClearFall(falling, terrain.GroundLogPlacement(terrain.Tiles[m.Tile], log), ProcessorStem.FallSeconds, 0)) continue;
+            angle = candidate;
+            return true;
+        }
+        return Obstructed(m);
+    }
+
+    private bool CanLowerStem(ForestMachine m, ProcessorStem stem, double dt)
+    {
+        if (!forest.IndividualTrees.TryGet(m.Tile, out var patch) || patch.Logs == null) return true;
+        foreach (var log in patch.Logs) {
+            if (log.Tree.Id != stem.Id) continue;
+            GatherTimber(m, stem.Id);
+            return ClearFall(stem, terrain.GroundLogPlacement(terrain.Tiles[m.Tile], log), stem.FallRemaining,
+                Math.Max(0, stem.FallRemaining - dt)) || Obstructed(m);
+        }
+        return true;
+    }
+
+    private bool CanFeedStem(ForestMachine m, ProcessorStem stem)
+    {
+        if (stem.Id == 0) return true;
+        GatherTimber(m, stem.Id);
+        float radius = Math.Max(.04f, stem.Diameter * WorldScale.MetresToWorld * .5f);
+        var centre = stem.Point + new Vector3(stem.DirectionX, stem.DirectionY, 0) * Math.Max(.05f, ProcessorStem.GripHeight - radius);
+        return !contacts.BlocksSweep(new(centre + Vector3.UnitZ * .4f, centre + Vector3.UnitZ * .4f, radius),
+            new(centre, centre, radius)) || Obstructed(m);
+    }
+
+    internal bool CanMoveTimber(ForestMachine m, double dt)
+    {
+        var work = WorkAnimationSample.Capture(m, this);
+        bool unloading = work.State == ForestMachineState.Unloading;
+        float volume = work.Held ? work.HeldVolume : ForwarderLoading.TopPiece(unloading ? work.Cargo : work.StackVolume);
+        if (volume <= .0001f || work.Time >= work.Release * work.CycleDuration) return true;
+        float Phase(double t) => ForwarderLoading.AnimationPhase(work.Phase(t), work.Grip, work.Release);
+        float from = Phase(work.Time), to = Math.Min((float)ForwarderLoading.Release, Phase(work.Time + dt));
+        if (to < .15f) return true;
+        // A shared pile has one active lifting zone. Claim it before either jaw closes.
+        foreach (var other in Machines) {
+            if (m == other || other.LogCycleDuration <= 0 ||
+                other.State is not (ForestMachineState.Loading or ForestMachineState.Unloading)) continue;
+            var move = WorkAnimationSample.Capture(other, this);
+            float progress = move.TransferPhase(move.Time);
+            if (move.StackTile == work.StackTile && progress >= .15f && progress < (float)ForwarderLoading.Release &&
+                (from < .15f || other.Id < m.Id && !work.Held)) return Obstructed(m);
+        }
+        GatherTimber(m);
+        var frames = TimberFrames.For(terrain, m, work);
+        TimberBody At(float phase) {
+            var grip = TimberHandlingPose.Transfer(work, work.Time, frames.Front, frames.Trailer, frames.Pile, phase);
+            return phase < (float)ForwarderLoading.Grip ? new(grip.Contact, grip.Contact, .075f) :
+                TimberBody.Piece(grip.Contact, grip.Axis, ForwarderLoading.LogFraction(volume, 0));
+        }
+        float phase = Math.Max(.15f, from);
+        while (phase < to) {
+            float next = Math.Min(to, phase + .0125f);
+            if (phase < (float)ForwarderLoading.Grip) next = Math.Min(next, (float)ForwarderLoading.Grip);
+            if (contacts.BlocksSweep(At(phase), At(next))) return Obstructed(m);
+            phase = next;
+        }
+        return true;
+    }
+}

@@ -120,15 +120,16 @@ internal sealed class VehicleKinematics
 
     // Forestry machines turn in place on the tile network. Keep the rig and wheel poses
     // authoritative for presentation, saves and the next tree approach.
-    internal double MoveOnTrack(PlanPoint next)
+    internal double MoveOnTrack(PlanPoint next, double? facing = null)
     {
         var delta = next - units[0].Axle;
         double distance = delta.Length;
-        if (distance <= 0) return 0;
-        AlignUnits(next, Math.Atan2(delta.Y, delta.X));
+        if (distance <= 0 && facing == null) return 0;
+        AlignUnits(next, facing ?? Math.Atan2(delta.Y, delta.X));
         Steer = 0; Jackknifed = false;
         for (int i = 0; i < Profile.Axles.Length; i++) {
             double angle = distance / Profile.Axles[i].Radius;
+            if (facing != null && delta.Dot(PlanPoint.Forward(facing.Value)) < 0) angle = -angle;
             rolls[2 * i] = Wrap(rolls[2 * i] + angle);
             rolls[2 * i + 1] = Wrap(rolls[2 * i + 1] + angle);
         }

@@ -105,6 +105,30 @@ public sealed class MachineContactTests
     }
 
     [Fact]
+    public void ABlockedGrappleWaitsWithItsLoadAndResumesWithoutLosingWood()
+    {
+        using var w = Open();
+        var carrier = w.Logistics.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder);
+        for (int i = 0; i < 3000 && carrier.LogTransferVolume == 0; i++) w.Update(1d / 30);
+        Assert.True(carrier.LogTransferVolume > 0);
+        var work = WorkAnimationSample.Capture(carrier, w.Logistics);
+        var frames = TimberFrames.For(w.Map, carrier, work);
+        var grip = TimberHandlingPose.Transfer(work, work.Time, frames.Front, frames.Trailer, frames.Pile);
+        var obstacle = Processor(w);
+        var original = obstacle.Kinematics.Units[0];
+        obstacle.State = ForestMachineState.Parked;
+        var at = new PlanPoint(grip.Contact.X / WorldScale.MetresToWorld, grip.Contact.Y / WorldScale.MetresToWorld);
+        obstacle.Kinematics.MoveOnTrack(at - PlanPoint.Forward(0) * 2, 0);
+        var before = (carrier.WorkTime, carrier.LogTransferVolume, carrier.Cargo, carrier.Source.Volume, carrier.LogContacts);
+        w.Update(1d / 30);
+        Assert.Equal(before, (carrier.WorkTime, carrier.LogTransferVolume, carrier.Cargo, carrier.Source.Volume, carrier.LogContacts));
+        obstacle.Kinematics.MoveOnTrack(original.Axle, original.Yaw);
+        for (int i = 0; i < 100 && carrier.LogContacts == before.LogContacts; i++) w.Update(1d / 30);
+        Assert.Equal(before.LogContacts + 1, carrier.LogContacts);
+        Assert.Equal(before.Cargo + before.LogTransferVolume, carrier.Cargo, 5);
+    }
+
+    [Fact]
     public void TheLiftedPieceFollowsTheJawThenLinesUpWithTheTurnedTrailer()
     {
         var m = new ForestMachine { Kind = ForestMachineKind.Forwarder, State = ForestMachineState.Loading,

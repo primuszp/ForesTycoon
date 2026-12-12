@@ -16,7 +16,7 @@ internal readonly record struct ProcessorStem(ulong Id, float X, float Y, float 
 partial class ForestryLogistics
 {
     // Horizontal working reach from the processor's reference axle, in physical metres.
-    internal const double ProcessorReach = 8;
+    internal const double ProcessorReach = 8, ProcessorStandOff = 7;
 
     private IEnumerable<int> FindProcessorStemWork(ForestMachine machine, HarvestSite site, WorkResult<ProcessorStem?> result)
     {
@@ -89,6 +89,27 @@ partial class ForestryLogistics
         site.LastFedDay = day;
     }
 
+    // Approach the open end of the current bay. The boom swings about its base,
+    // with the saw in the plane of the arm and the chassis clear of the logs.
+    private (PlanPoint Axle, double Yaw) ProcessorLanding(ForestMachine machine, int tile)
+    {
+        TimberFrames.StackPlace(terrain, tile, out var centre, out var along);
+        terrain.TryGetTileCenter(tile, out var site);
+        var normal = new Vector2(-along.Y, along.X);
+        if (Vector2.Dot(normal, site.Xy - centre) < 0) normal = -normal;
+        int index = Math.Min(125, ForwarderLoading.Count(StackAt(tile)?.Volume ?? 0));
+        var slot = ForwarderLoading.Slot(index, false);
+        // Leave the expansion end free for the forwarder and for new bays.
+        // Once the first bay is full, approach subsequent bays from their far end.
+        float end = slot.X == 0 ? -1 : 1;
+        var facing = (normal - along * (end * .08f)).Normalized();
+        var profile = machine.Kinematics?.Profile ?? VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind);
+        float offset = profile.Steering == SteeringGeometry.Axle ? (float)profile.FrontLength * .5f : 0;
+        var axle = centre + (along * (slot.X + end * TimberHandlingPose.SwingRadius)
+            + new Vector2(-along.Y, along.X) * slot.Y - facing * (TimberHandlingPose.Shoulder + offset)) * ToolScale;
+        return (new PlanPoint(axle.X / WorldScale.MetresToWorld, axle.Y / WorldScale.MetresToWorld), Math.Atan2(facing.Y, facing.X));
+    }
+
     private bool ReachProcessorStem(ForestMachine machine, ProcessorStem target, double dt)
     {
         const double scale = WorldScale.MetresToWorld;
@@ -104,11 +125,14 @@ partial class ForestryLogistics
         var start = machine.Kinematics.Units[0].Axle;
         var offset = at - start;
         double length = offset.Length;
-        if (length <= ProcessorReach) return true;
+        // A tree behind the cab or inside the wheelbase cannot be gripped safely.
+        double facing = length > 1e-5 ? Math.Atan2(offset.Y, offset.X) : Math.Atan2(target.DirectionY, target.DirectionX);
         if (machine.ProcessorStem?.Id != target.Id || machine.SteeringDriver.Leg != (long)target.Id)
             machine.SteeringDriver.NewLeg((long)target.Id);
-        double metresPerSecond = machine.Rule("machine.speed", dt) * terrain.TileWidth / scale;
-        machine.Kinematics.MoveOnTrack(start + offset * (Math.Min(length, metresPerSecond * dt) / length));
-        return (at - machine.Kinematics.Units[0].Axle).Length <= ProcessorReach;
+        double speed = machine.Rule("machine.speed", dt) * terrain.TileWidth / scale;
+        double correction = length - Math.Clamp(length, ProcessorStandOff, ProcessorReach);
+        double travel = Math.Clamp(correction, -speed * dt, speed * dt);
+        machine.Kinematics.MoveOnTrack(start + PlanPoint.Forward(facing) * travel, facing);
+        return Math.Abs(correction - travel) < .00001;
     }
 }

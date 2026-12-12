@@ -45,6 +45,7 @@ namespace ForesTycoon
                 m.LogReleasePhase = Math.Max(m.LogGripPhase + .01, m.Rule("loading.releasePhase", dt));
             }
             if (m.WorkTime == 0 && (unloading ? m.Cargo <= .0001f : m.Source.Available(m.DestinationGrade) <= .0001f || m.Cargo >= m.Capacity - .0001f)) return true;
+            if (m.TuningSource != null && !m.TuningSource.CanMoveTimber(m, dt)) return false;
             double before = Phase(m);
             m.WorkTime = Math.Min(m.LogCycleDuration, m.WorkTime + dt);
             if (m.LogCycleDuration - m.WorkTime < .000001) m.WorkTime = m.LogCycleDuration;
@@ -82,10 +83,14 @@ namespace ForesTycoon
             // Capacity and source exhaustion complete the bounded transfer primitive; discretionary departure is authored.
             return m.Cargo >= m.Capacity - .0001f || m.Source.Available(m.DestinationGrade) <= .0001f || m.Rule("loading.depart", dt) >= .5;
         }
-        internal static Vector3 Target(Vector3 pick, Vector3 drop, float phase, out float jaw)
+        internal static Vector3 Target(Vector3 pick, Vector3 drop, float phase, out float jaw, Vector3 pickUp = default, Vector3 dropUp = default)
         {
             Vector3 home = new(-4, 0, 4.45f);
-            Vector3 highPick = new(pick.X, pick.Y, Math.Max(4.45f, pick.Z + 1)), highDrop = new(drop.X, drop.Y, Math.Max(4.45f, drop.Z + 1));
+            static Vector3 High(Vector3 at, Vector3 up) {
+                if (up.Z < .5f) up = Vector3.UnitZ;
+                return at + up * (Math.Max(4.45f - at.Z, 1) / up.Z);
+            }
+            Vector3 highPick = High(pick, pickUp), highDrop = High(drop, dropUp);
             float[] times = { 0, .15f, .27f, .32f, .44f, .58f, .71f, .77f, .89f, 1 };
             Vector3[] points = { home, highPick, pick, pick, highPick, highDrop, drop, drop, highDrop, home };
             float[] jaws = { 35, 35, 35, 4, 4, 4, 4, 35, 35, 35 };

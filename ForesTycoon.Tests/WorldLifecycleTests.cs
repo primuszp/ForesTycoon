@@ -225,6 +225,7 @@ public class WorldLifecycleTests
     [Theory]
     [InlineData("forestycoon-simulation/2026-10-31.4")]
     [InlineData("forestycoon-simulation/2026-12-12.2")]
+    [InlineData("forestycoon-simulation/2026-12-12.3")]
     public void PreviousRuntimeImportsCompleteSnapshotsButRejectsHistoricalReplay(string version)
     {
         using var world = Create(); world.Update(1d / 30);

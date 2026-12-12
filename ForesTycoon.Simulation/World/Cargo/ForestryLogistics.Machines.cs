@@ -48,7 +48,7 @@ namespace ForesTycoon
         internal ForestMachineState Goal;
         internal ProcessorStem? ProcessorStem;
         internal bool ApproachingStem => State == ForestMachineState.Felling && ProcessorStem is { } target &&
-            Kinematics != null && (target.Metres - Kinematics.Units[0].Axle).Length > ForestryLogistics.ProcessorReach;
+            Kinematics != null && (target.Metres - Kinematics.Units[0].Axle).Length is > ForestryLogistics.ProcessorReach + .00001 or < ForestryLogistics.ProcessorStandOff - .00001;
         internal ulong FollowedTreeInLoad;
         internal float Cargo;
         internal double CargoValue;
@@ -457,7 +457,8 @@ namespace ForesTycoon
 
         private void Drive(ForestMachine machine, int[] path, ForestMachineState goal)
         {
-            machine.WorkDeparture = path.Length > 1 && machine.State == ForestMachineState.Felling && machine.Kinematics != null
+            machine.WorkDeparture = path.Length > 1 && machine.Kind == ForestMachineKind.Harvester &&
+                machine.State is ForestMachineState.Felling or ForestMachineState.Unloading && machine.Kinematics != null
                 ? machine.Kinematics.Units[0].Axle : null;
             machine.EnteredRut = null;
             machine.Path = path; machine.PathPosition = machine.PreviousPathPosition = 0;
@@ -499,7 +500,12 @@ namespace ForesTycoon
                 const double scale = Engine.WorldScale.MetresToWorld;
                 var start = segment == 0 && machine.WorkDeparture is { } origin
                     ? origin : new PlanPoint(first.X / scale, first.Y / scale);
-                var delta = new PlanPoint(last.X / scale, last.Y / scale) - start;
+                var end = new PlanPoint(last.X / scale, last.Y / scale);
+                double? facing = null;
+                if (machine.Kind == ForestMachineKind.Harvester && machine.Goal == ForestMachineState.Unloading &&
+                    segment == machine.Path.Length - 2)
+                    (end, facing) = ProcessorLanding(machine, to);
+                var delta = end - start;
                 if (machine.SteeringDriver == null) {
                     var axle = start + delta * (machine.PathPosition - segment);
                     var profile = VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind);
@@ -507,7 +513,12 @@ namespace ForesTycoon
                     machine.PreviousRigPose = machine.Kinematics.CapturePresentation();
                 }
                 machine.PathPosition = distance == toBoundary ? segment + 1 : machine.PathPosition + distance;
-                double metres = machine.Kinematics.MoveOnTrack(start + delta * (machine.PathPosition - segment));
+                double fraction = machine.PathPosition - segment;
+                if (facing is double yaw) {
+                    double approach = Math.Atan2(delta.Y, delta.X);
+                    facing = approach + Math.IEEERemainder(yaw - approach, Math.Tau) * TimberHandlingPose.Ease((float)fraction);
+                }
+                double metres = machine.Kinematics.MoveOnTrack(start + delta * fraction, facing);
                 double step = distance / segmentSpeed;
                 var (surface, condition) = MachineSurface(to);
                 float mass = (float)machine.Rule("machine.mass", step);
@@ -592,10 +603,15 @@ namespace ForesTycoon
         {
             if (machine.LogCycleDuration <= 0) {
                 if (machine.Cargo <= .0001f) return true;
+                var (axle, yaw) = ProcessorLanding(machine, destination);
+                if (machine.SteeringDriver == null)
+                    machine.SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind), axle, yaw));
+                else machine.Kinematics.MoveOnTrack(axle, yaw);
                 machine.LogCycleDuration = ProcessorDropSeconds * OutdoorWorkTimeFactor(destination);
                 machine.WorkTime = 0;
             }
             double duration = machine.LogCycleDuration;
+            if (!CanMoveTimber(machine, dt)) return false;
             double release = duration * ForwarderLoading.Release;
             double next = Math.Min(duration, machine.WorkTime + dt);
             if (machine.WorkTime < release && next >= release) {
@@ -639,6 +655,7 @@ namespace ForesTycoon
                 machine.WorkTime += dt;
                 int tile = machine.Tile;
                 if (machine.ProcessorStem is { FallRemaining: > 0 } falling) {
+                    if (!CanLowerStem(machine, falling, dt)) yield break;
                     machine.ProcessorStem = falling with { FallRemaining = Math.Max(0, falling.FallRemaining - dt) };
                     Fuel(machine, machine.Rule("machine.fuel", dt));
                     yield break;
@@ -660,6 +677,7 @@ namespace ForesTycoon
                                     var cut = new WorkResult<bool>();
                                     var away = target.Metres - machine.Kinematics.Units[0].Axle;
                                     float angle = (float)Math.Atan2(away.Y, away.X);
+                                    if (!FindClearFall(machine, target, ref angle)) yield break;
                                     foreach (int unit in forest.CutStemWork(tile, target.Id, site.MarkedTrees, angle, cut)) yield return unit;
                                     if (cut.Value) {
                                         machine.ProcessorStem = target with { Standing = false, GripTime = 0, FallRemaining = ProcessorStem.FallSeconds,
@@ -670,6 +688,7 @@ namespace ForesTycoon
                                 Fuel(machine, machine.Rule("machine.fuel", dt));
                                 yield break;
                             }
+                            if (!CanFeedStem(machine, target)) yield break;
                             var extracted = new WorkResult<float>();
                             foreach (int unit in forest.ExtractTimberWork(tile, request, extracted, site.MarkedTrees, target.Id)) yield return unit;
                             if (target.Species != ForestSpecies.None) machine.UnitPrice = TimberPrice(target.Species);
@@ -703,6 +722,14 @@ namespace ForesTycoon
                 operation = MachineWorkflowOperation.Wait;
             if (operation == MachineWorkflowOperation.Deliver)
             {
+                // Keep the processor out of the forwarder's swept loading area until it leaves.
+                // Waiting at the trees also keeps the last shared road segment free.
+                if (machine.Target.Volume > .0001f && Machines.Exists(other => other.Source == machine.Target &&
+                    (other.State == ForestMachineState.Loading ||
+                     other.State == ForestMachineState.Driving && other.Goal == ForestMachineState.Loading))) {
+                    Status = "A processzor megvárja, amíg a kihordó befejezi a rakodást.";
+                    yield break;
+                }
                 var stackResult = new WorkResult<int[]>();
                 foreach (int unit in FindPathWork(null, machine.Tile, t => t == machine.Target.Tile, stackResult, agent: machine)) yield return unit;
                 int[] toStack = stackResult.Value;
@@ -740,6 +767,13 @@ namespace ForesTycoon
             if (operation is MachineWorkflowOperation.Deliver or MachineWorkflowOperation.GoToWork)
             {
                 bool delivering = operation == MachineWorkflowOperation.Deliver;
+                if (!delivering && source.FreeSpace > .0001f && Machines.Exists(other =>
+                    other.Kind == ForestMachineKind.Harvester && other.Target == source && other.Cargo > .0001f &&
+                    (other.State == ForestMachineState.Unloading ||
+                     other.State == ForestMachineState.Driving && other.Goal == ForestMachineState.Unloading))) {
+                    machine.State = ForestMachineState.Parked;
+                    yield break;
+                }
                 int destination = delivering ? machine.Destination : source.Tile;
                 var goal = delivering ? ForestMachineState.Unloading : ForestMachineState.Loading;
                 var result = new WorkResult<int[]>();
