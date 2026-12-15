@@ -75,7 +75,7 @@ namespace ForesTycoon
                     GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
                     RenderDevice.SetCamera(view);
                     renderer.Draw(new RenderContext(time, 1, 0, time, (ulong)(time * 30), 1, false, false, 1,
-                        -45, -45, -100, -100, 100, 100, 11));
+                        -45, -45, -100, -100, 100, 100, 11) { AnimationSeconds = time });
                     GL.Finish(); Require(GL.GetError() == ErrorCode.NoError, "Road material OpenGL error.");
                     byte[] pixels = new byte[1100 * 800 * 4];
                     GL.ReadPixels(0, 0, 1100, 800, PixelFormat.Rgba, PixelType.UnsignedByte, pixels);
