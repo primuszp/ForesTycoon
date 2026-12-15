@@ -39,7 +39,11 @@ sealed partial class Viewport
             ImGui.TextWrapped($"#{offer.From} → #{offer.To} · {offer.Quote.Cost:N0} eFt · {offer.Quote.Timber:0.#} m³ fa");
             ImGui.TextWrapped(offer.Shared ? "Közös bejárat vagy szűkület marad." : "Új állóhely. A kihajtást a forgalom szabályozza.");
             if (ImGui.Button("Építés jóváhagyása")) {
-                if (offer.Surface == interaction.RoadSurface && offer.TryQueue(world)) { BeginTimberHaul(); return; }
+                if (offer.Surface == interaction.RoadSurface && offer.TryQueue(world)) {
+                    world.Logistics.Traffic.ExpectUpgrade();
+                    BeginTimberHaul();
+                    return;
+                }
                 accessOffer = null;
                 accessMessage = "A terv megváltozott. Jelöld ki újra a bekötést.";
             }

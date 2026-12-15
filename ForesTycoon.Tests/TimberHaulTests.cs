@@ -6,6 +6,36 @@ public sealed class TimberHaulTests
     private static GameWorld Estate() => WorldLoader.CreateStart(Path.Combine(AppContext.BaseDirectory, OakHaulScenario.ScenePath), enableRendering:false);
 
     [Fact]
+    public void HaulComparisonUsesEqualWindowsAndInvalidatesOnRecall()
+    {
+        using var world = RoadTrafficTrack.Create();
+        var l = world.Logistics;
+        var truck = l.Trucks[0];
+        var view = l.Traffic;
+        view.Select(l, truck);
+        Assert.False(view.Network);
+        Assert.True(view.Includes(truck));
+        Assert.False(view.Includes(l.Trucks[1]));
+        for (int i = 0; i < 1800; i++) {
+            truck.DeliveredOnOrder += .25;
+            view.Sample(l, 1);
+        }
+        Assert.Equal(1800, view.Samples);
+        view.ExpectUpgrade();
+        for (int i = 0; i < 1800; i++) {
+            truck.DeliveredOnOrder += .5;
+            view.Sample(l, 2);
+        }
+        Assert.Equal(450, view.Before?.Volume);
+        Assert.Equal(900, view.After?.Volume);
+        truck.Phase = TruckPhase.Parked;
+        truck.DeliveredOnOrder = 0;
+        view.Sample(l, 2);
+        Assert.Null(view.After);
+        Assert.Equal(0, view.Samples);
+    }
+
+    [Fact]
     public void TruckOnlyEstateCanReturnToTheRouteOverview()
     {
         using var world = Estate();

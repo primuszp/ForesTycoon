@@ -121,6 +121,7 @@ partial class SimulationWorld
         tickProfiler.Enter(TickPhase.Presentation);
         foreach (int unit in PublishPresentationWork()) yield return unit;
         forest.EndHarvestPresentation();
+        Logistics.Traffic.Sample(Logistics, map.NavigationVersion);
         worldTick++;
     }
 

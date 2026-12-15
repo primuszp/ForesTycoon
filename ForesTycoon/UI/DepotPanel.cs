@@ -6,29 +6,16 @@ namespace ForesTycoon;
 
 internal static class DepotPanel
 {
-    internal static void DrawHauls(SimulationWorld world, Action<int> focus = null, Action<int, bool> access = null)
+    internal static void DrawHauls(SimulationWorld world, Action<int> focus = null, Action<FleetTruck> select = null)
     {
         var l = world.Logistics;
-        foreach (var group in l.Trucks.Where(t => t.Source != null && t.Phase is TruckPhase.ToWork or TruckPhase.Working)
-            .GroupBy(t => (Source: t.Source.Id, Target: l.TruckDestination(t)))) {
+        foreach (var group in l.Hauls) {
             var (source, target) = group.Key;
             string name = l.MillAt(target) is {} mill ? $"{mill.Kind.Label()} #{target}" : $"Sarang #{l.StackAt(target)?.Id}";
             ImGui.PushID($"haul-{source}-{target}");
             if (ImGui.TreeNode($"Sarang #{source} → {name} · {group.Count()} autó###line")) {
                 ImGui.TextWrapped($"Úton {group.Sum(t => t.Vehicle?.CargoAmount ?? 0):0.##} m³ · aktív autók átadása {group.Sum(t => t.DeliveredOnOrder):0.##} m³");
-                if (access != null) {
-                    Access("A", group.First().Source.Tile);
-                    Access("B", target);
-                    void Access(string end, int tile) {
-                        ImGui.PushID(end);
-                        ImGui.TextUnformatted(end);
-                        ImGui.SameLine();
-                        if (ImGui.SmallButton("Második bekötés")) access(tile, false);
-                        ImGui.SameLine();
-                        if (ImGui.SmallButton("Külön rakodóhely")) access(tile, true);
-                        ImGui.PopID();
-                    }
-                }
+                if (select != null && ImGui.Button("Forgalom és fejlesztés")) select(group.First());
                 if (ImGui.SmallButton("Mind haza"))
                     foreach (var t in group.Where(t => !t.HomeRequested)) world.QueueSendHome(t.Id, true);
                 foreach (var t in group) {
@@ -37,7 +24,7 @@ internal static class DepotPanel
                         v.RouteBlocked ? "Nincs járható út" : l.TruckHeld(t) ? "Vezérlő tartja" :
                         v.Passing != null ? "Álló járművet kerül" :
                         v.TrafficReason != null && v.TrafficWait > 0 ? $"{v.TrafficReason} · {v.TrafficWait:0} s" :
-                        t.Phase == TruckPhase.ToWork ? "A rakodóhoz tart" : v.TransportState switch {
+                        t.YieldingBay ? "Helyet ad az utánpótlásnak" : t.Phase == TruckPhase.ToWork ? "A rakodóhoz tart" : v.TransportState switch {
                             VehicleTransportState.Returning => "Visszaút", VehicleTransportState.Unloading => "Lerakodik",
                             VehicleTransportState.Hauling => "Szállít", VehicleTransportState.Loading => "Rakodik",
                             _ => l.AvailableFor(t) > 0 ? "Indulásra vár" : "Utánpótlásra vár"
@@ -63,10 +50,10 @@ internal static class DepotPanel
         }
     }
 
-    internal static void Draw(SimulationWorld world, bool editOrders = false)
+    internal static void Draw(SimulationWorld world, bool editOrders = false, Action<FleetTruck> select = null)
     {
         var disasters = world.Disasters;
-        DrawHauls(world);
+        DrawHauls(world, select: select);
         if (disasters.Fires.Count > 0)
             ImGui.TextColored(new System.Numerics.Vector4(1f, .55f, .2f, 1f), $"Erdőtűz · {disasters.Fires.Count} csempe ég, {disasters.BurnedTiles} leégett");
         foreach (var depot in world.Logistics.Depots) {

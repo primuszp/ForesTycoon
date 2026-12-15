@@ -52,6 +52,7 @@ sealed partial class Viewport
     private void PickHaulStop(int tile)
     {
         if (haulOwner != world.Logistics) ResetTimberHaul();
+        if (haulOwner.Traffic.Visible) { SelectTrafficTile(tile); return; }
         if (haulQueued || haulIssued || haulDraft.Next == HaulStop.Review) return;
         tile = hoveredHaulLabel >= 0 ? hoveredHaulLabel : tile;
         if (tile < 0) return;
@@ -77,6 +78,7 @@ sealed partial class Viewport
     private void DrawTimberHaulTools()
     {
         if (haulOwner != world.Logistics) ResetTimberHaul();
+        if (haulOwner.Traffic.Visible && DrawTrafficPanel()) return;
         var order = haulDraft.Order;
         if (haulQueued && !world.HasQueuedOrRunningCommands) {
             var receipt = haulOwner.LastTimberHaul;
@@ -117,7 +119,7 @@ sealed partial class Viewport
             DrawActiveHauls();
             DepotPanel.DrawHauls(world, tile => {
                 if (world.TryGetTileCenter(tile, out var centre)) FocusOn(centre, Math.Max(zoom, 30));
-            }, BeginAccess);
+            }, ShowTraffic);
         }
         if (haulDraft.Next is HaulStop.Stack or HaulStop.Mill &&
             ImGui.BeginCombo("##haul-stop", haulDraft.Next == HaulStop.Stack ? "Sarang kiválasztása" : "Cél kiválasztása")) {
@@ -236,6 +238,7 @@ sealed partial class Viewport
         if (haulOwner != world.Logistics) ResetTimberHaul();
         var order = haulDraft.Order;
         var overlay = world.Orders;
+        if (haulOwner.Traffic.Visible) { BuildTrafficOverlay(overlay); return; }
         var next = haulDraft.Next;
         int hover = HaulHoverTile();
         var hoveredStack = haulOwner.StackAt(hover);
@@ -319,6 +322,7 @@ sealed partial class Viewport
         haulLabelTargets.Clear();
         if (haulOwner != world.Logistics || haulDraft.Order == null) return;
         var order = haulDraft.Order;
+        if (haulOwner.Traffic.Visible) { DrawTrafficLabels(); return; }
         var parcel = haulBoundary.Parcel;
         if (haulDraft.Next == HaulStop.Compartment) {
             foreach (var (number,tile) in haulSources) Label(tile,$"Részlet #{number}",ProcessorColour,HaulStop.Compartment);

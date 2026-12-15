@@ -519,17 +519,18 @@ namespace ForesTycoon
                     }
                 }
             });
-            static void Link(Vector3 a, Vector3 b, float width, Color color)
-            {
-                var d = b - a;
-                float length = d.Length;
-                if (length < .001f) return;
-                var x = d / length;
-                var y = Vector3.Cross(Math.Abs(x.Z) < .9f ? Vector3.UnitZ : Vector3.UnitY, x).Normalized();
-                var frame = new Matrix4(new Vector4(x, 0), new Vector4(y, 0), new Vector4(Vector3.Cross(x, y), 0), new Vector4(a, 1));
-                width *= MetreScale;
-                Box(frame, new(0, -width, -width), new(length, width, width), color);
-            }
+        }
+
+        private static void Link(Vector3 a, Vector3 b, float width, Color color)
+        {
+            var d = b - a;
+            float length = d.Length;
+            if (length < .001f) return;
+            var x = d / length;
+            var y = Vector3.Cross(Math.Abs(x.Z) < .9f ? Vector3.UnitZ : Vector3.UnitY, x).Normalized();
+            var frame = new Matrix4(new Vector4(x, 0), new Vector4(y, 0), new Vector4(Vector3.Cross(x, y), 0), new Vector4(a, 1));
+            width *= MetreScale;
+            Box(frame, new(0, -width, -width), new(length, width, width), color);
         }
 
         // Round logs between the forwarder's stakes, filling the bunk as the cargo grows.
@@ -569,7 +570,37 @@ namespace ForesTycoon
             {
                 if (ForwarderLoading.Count(volume) > 0) Stack(terrain, tile, volume);
                 else StackStakes(terrain, tile);
+                FleetTruck carrier = null;
+                foreach (var t in logistics.Trucks) {
+                    if (t.Source?.Tile != tile || !t.OnHaul) continue;
+                    carrier = t;
+                    if (t.Vehicle is { DockQueued: false, TransportState: VehicleTransportState.Loading }) break;
+                }
+                if (carrier != null) DrawLoader(terrain, tile, carrier.Vehicle);
             }
+        }
+
+        private static void DrawLoader(Terrain terrain, int tile, Vehicle vehicle)
+        {
+            StackPlace(terrain.Map, tile, out var at, out var heading);
+            var frame = Placement(terrain, at, heading, .8f);
+            float s = MetreScale;
+            Vector3 Point(float x, float y, float z) => Vector3.TransformPosition(new Vector3(x,y,z) * s, frame);
+            var yellow = Color.FromArgb(242, 165, 49);
+            float work = vehicle is { DockQueued: false, TransportState: VehicleTransportState.Loading }
+                ? MathF.Sin(vehicle.CargoFill * MathF.PI * 6) : 0;
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
+                Box(frame, new Vector3(2.7f,-1,0)*s, new Vector3(4.5f,1,.6f)*s, Steel);
+                Box(frame, new Vector3(2.95f,-.7f,.6f)*s, new Vector3(4.25f,.7f,2.4f)*s, yellow);
+                Box(frame, new Vector3(2.95f,-.68f,2.4f)*s, new Vector3(4.25f,.68f,3.55f)*s, Steel);
+                Box(frame, new Vector3(2.8f,-.79f,3.55f)*s, new Vector3(4.4f,.79f,3.77f)*s, yellow);
+                var elbow = Point(2.1f, 0, 6 + work * .35f);
+                var wrist = Point(.15f, work * 2, 4.7f);
+                Link(Point(3.6f,0,3.7f), elbow, .24f, yellow);
+                Link(elbow, wrist, .18f, yellow);
+                for (int sign = -1; sign <= 1; sign += 2)
+                    Link(wrist, Point(.15f, work * 2 + sign * .55f, 4.05f), .095f, Steel);
+            });
         }
 
         private static Matrix4 MillPile(Terrain terrain, Vector3 position) =>

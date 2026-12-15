@@ -90,6 +90,25 @@ namespace ForesTycoon
             if (args.Length == 1 && args[0] == "--tree-generation-benchmark") { VegetationBenchmark.RunGeneration(); return; }
             if (args.Length == 1 && args[0] == "--tree-vitality-benchmark") { TreeVitalityBenchmark.Run(); return; }
             if (args.Length == 1 && args[0] == "--traffic-benchmark") { TrafficRuleBenchmark.Run(); return; }
+            if (args.Length == 2 && args[0] == "--capture-traffic") {
+                RenderBackendSelection.UseOpenGl();
+                System.IO.Directory.CreateDirectory(args[1]);
+                using var world = RoadTrafficTrack.Create();
+                RoadTrafficTrack.Expand(world);
+                // Exercise canopy occlusion in the visual fixture only.
+                world.Forest.PaintInitialForest(world.Map.Tiles.Where(t =>
+                    (t.Id / 16 >= 7 && t.Id % 16 >= 8 || t.Id % 16 <= 3 && t.Id / 16 >= 6 || t.Id % 16 >= 12)
+                    && !world.Map.IsNetworkTile(t.Id) && !world.Map.IsBuildingTile(t.Id))
+                    .ToDictionary(t => t.Id, t => t.Id % 4 == 0 ? ForestSpecies.Birch : ForestSpecies.Spruce));
+                RoadTrafficTrack.AddTraffic(world, 12);
+                foreach (var stack in world.Logistics.Stacks) stack.Add(1000, 100000);
+                for (int i = 0; i < 430; i++) world.Update(1d / 30);
+                string path = System.IO.Path.Combine(args[1], "traffic.json");
+                using (var stream = System.IO.File.Create(path)) world.Save(stream);
+                using var view = new Viewport(captureDirectory: args[1], visible: false, resumeWorld: path) { CaptureTraffic = true };
+                view.Run();
+                return;
+            }
             if (args.Length == 1 && args[0] == "--haul-benchmark") { TrafficRuleBenchmark.RunHauls(); return; }
             if (args.Length == 1 && args[0] == "--rain-haulage-scenario") { RainHaulageScenario.Run(Console.Out); return; }
             if (args.Length == 1 && args[0] == "--disaster-scenario") { DisasterSmokeTest.RunScenario(Console.Out); return; }

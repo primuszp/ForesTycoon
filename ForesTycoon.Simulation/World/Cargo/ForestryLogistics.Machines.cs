@@ -468,7 +468,7 @@ namespace ForesTycoon
             machine.State = path.Length > 1 ? ForestMachineState.Driving : goal;
         }
 
-        private bool ForwarderAt(int tile) => Machines.Exists(m => m.Kind == ForestMachineKind.Forwarder &&
+        internal bool ForwarderAt(int tile) => Machines.Exists(m => m.Kind == ForestMachineKind.Forwarder &&
             m.Tile == tile && m.State is ForestMachineState.Loading or ForestMachineState.Unloading or ForestMachineState.Driving);
 
         private bool BayUnavailable(ForestMachine machine, int tile)

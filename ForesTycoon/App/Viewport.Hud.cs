@@ -55,7 +55,7 @@ namespace ForesTycoon
             TrackMissions(); TrackWater(); TrackIssues(); TrackStalls();
             DrawEstateCard();
             DrawLedger();
-            DrawJournal();
+            if (!TrafficOpen) DrawJournal();
             DrawTimeControl();
             DrawVerbDock();
             DrawMinimap();
@@ -542,7 +542,7 @@ namespace ForesTycoon
             }
             else
             {
-                DepotPanel.Draw(world);
+                DepotPanel.Draw(world, select: ShowTraffic);
                 ImGui.SeparatorText("Járműpark");
                 foreach (var machine in logistics.Machines) FleetMachineRow(machine);
                 foreach (var truck in logistics.Trucks) FleetTruckRow(truck);

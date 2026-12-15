@@ -563,6 +563,14 @@ namespace ForesTycoon
         // The verb's tools and the active tool's options, in one strip just above the dock.
         private void DrawVerbTools(float dockTop)
         {
+            if (TrafficOpen) {
+                BeginPanel("##haul-traffic", new NVec2(Width - Edge, dockTop - 8), new NVec2(1,1), 335);
+                ImGui.BeginChild("##traffic-scroll", new NVec2(0, Math.Clamp(dockTop - 190, 160, 385)));
+                DrawTimberHaulTools();
+                ImGui.EndChild();
+                EndPanel();
+                return;
+            }
             // Glide up 10 px and fade in over 240 ms whenever another verb opens its tools.
             float shown = UiMotion.Progress(verbShownAt, UiMotion.Panel);
             float right = Math.Min(Width - Edge, minimapLeft - 12);
@@ -662,6 +670,7 @@ namespace ForesTycoon
         // ── Estate minimap ───────────────────────────────────────────────────
         private void DrawMinimap()
         {
+            if (TrafficOpen) { minimapLeft = minimapTop = float.MaxValue; return; }
             var grid = world.Soils?.Grid;
             if (grid == null) return;
             management.EnsureSurvey(world);

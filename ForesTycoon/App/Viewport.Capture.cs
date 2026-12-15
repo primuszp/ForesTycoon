@@ -21,6 +21,7 @@ namespace ForesTycoon
         private ulong seasonalCaptureFrames;
         private int captureParcelTile = -1, captureU, captureV;
 
+        internal bool CaptureTraffic;
         private void RunCaptureScript()
         {
             if (captureOakTour) { RunOakTour(); return; }
@@ -32,6 +33,28 @@ namespace ForesTycoon
                 FramebufferCapture.SavePng(Path.Combine(captureDirectory, name + ".png"), FramebufferWidth, FramebufferHeight);
             }
 
+            if (CaptureTraffic) {
+                if (frameIndex == 1) {
+                    simulationClock.IsPaused = false;
+                    world.Graphics.ShowGrid = false;
+                    ShowTraffic(world.Logistics.Trucks[0]);
+                    estateOnly = true;
+                }
+                if (frameIndex == 10) simulationClock.IsPaused = true;
+                if (frameIndex is 35 or 55 or 75 or 105 or 125 or 145) {
+                    string mode = estateOnly ? "estate" : world.Logistics.Traffic.Network ? "network" : "route";
+                    Save($"{FramebufferWidth}-{mode}");
+                    System.Console.WriteLine($"{mode} {performance.RenderMilliseconds:F2}ms {performance.DrawCalls} draws");
+                    if (frameIndex == 145) Close();
+                    else if (frameIndex == 75) {
+                        ClientSize = new Vector2i(1920,1080);
+                        ShowTraffic(world.Logistics.Trucks[0]);
+                        estateOnly = true;
+                    } else if (estateOnly) estateOnly = false;
+                    else world.Logistics.Traffic.Network = true;
+                }
+                return;
+            }
             switch (frameIndex)
             {
                 case 1: Save("00-first-frame"); break;

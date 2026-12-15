@@ -17,7 +17,15 @@ namespace ForesTycoon
         internal int Hover = -1;
         internal OrderTargetState HoverState;
         internal readonly List<(int[] Tiles, Color Colour, bool Strong)> Routes = new();
-        internal void Clear() { Candidates.Clear(); Hover = -1; Routes.Clear(); }
+        internal bool Network;
+        internal readonly Dictionary<(int From, int To), bool> Flow = new();
+        internal readonly HashSet<int> Bays = new(), Blocked = new();
+        internal readonly Dictionary<int, int> Queue = new();
+        internal void Clear()
+        {
+            Candidates.Clear(); Hover = -1; Routes.Clear();
+            Network = false; Flow.Clear(); Bays.Clear(); Queue.Clear(); Blocked.Clear();
+        }
     }
 
     partial class Terrain
@@ -46,8 +54,9 @@ namespace ForesTycoon
         internal void DrawOrderOverlay(double time)
         {
             var o = Orders;
-            if (o.Candidates.Count == 0 && o.Hover < 0 && o.Routes.Count == 0) return;
+            if (o.Candidates.Count == 0 && o.Hover < 0 && o.Routes.Count == 0 && o.Flow.Count == 0 && o.Bays.Count == 0) return;
             using var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false);
+            if (o.Flow.Count > 0 || o.Bays.Count > 0) DrawTraffic(o);
             float pulse = 0.55f + 0.45f * MathF.Sin((float)time * 4f);
             if (o.Candidates.Count > 0)
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
@@ -71,6 +80,61 @@ namespace ForesTycoon
                     }
                 });
             foreach (var (route, colour, strong) in o.Routes) DrawRoute(route, colour, strong, time);
+        }
+
+        private void DrawTraffic(OrderOverlay o)
+        {
+            float size = Math.Min(tileSizeH, tileSizeV);
+            Vector3 Centre(int id) {
+                map.TryGetTileCenter(id, out var p);
+                if (TryGetVisualDrivingSurface(p.X, p.Y, out float z)) p.Z = z;
+                return p + Vector3.UnitZ * .15f;
+            }
+            // A translucent trace remains readable even under forest canopies.
+            using (RenderDevice.CreateStateScope().Disable(RenderCapability.DepthTest))
+                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
+                    DynamicPrimitiveBatch.Color4(Color.FromArgb(110, 97, 234, 202));
+                    foreach (var edge in o.Flow.Keys)
+                        RoadArm(Centre(edge.From), Centre(edge.To), size * .057f);
+                });
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
+                if (o.Network) {
+                    foreach (var t in VisibleNetwork.Roads)
+                        RoadSurface(t, map.GetNetworkEdges(t.Id), .54f, Color.FromArgb(95, 29, 86, 90));
+                }
+                foreach (var (edge, selected) in o.Flow) {
+                    var p = Centre(edge.From);
+                    var d = Centre(edge.To) - p;
+                    var side = new Vector3(-d.Y, d.X, 0);
+                    var a = p + side * .14f;
+                    var tip = a + d * .72f;
+                    DynamicPrimitiveBatch.Color4(selected ? Color.FromArgb(206, 22, 204, 172) : Color.FromArgb(154, 87, 181, 200));
+                    RoadArm(a, a + d, size * (selected ? .16f : .105f));
+                    DynamicPrimitiveBatch.Color4(Color.FromArgb(240, 239, 255, 222));
+                    RoadArm(tip, tip - d * .11f + side * .066f, size * .036f);
+                    RoadArm(tip, tip - d * .11f - side * .066f, size * .036f);
+                }
+                DynamicPrimitiveBatch.Color4(Color.FromArgb(246, 255, 220, 127));
+                foreach (int id in o.Bays) {
+                    var p = Centre(id);
+                    var last = p + Vector3.UnitX * (.4f * size);
+                    for (int i = 1; i <= 20; i++) {
+                        float angle = i * MathF.PI / 10;
+                        var point = p + new Vector3(MathF.Cos(angle), MathF.Sin(angle), 0) * (.4f * size);
+                        RoadArm(last, point, size * .055f);
+                        last = point;
+                    }
+                }
+                DynamicPrimitiveBatch.Color4(Color.FromArgb(245, 255, 152, 49));
+                foreach (int id in o.Queue.Keys) {
+                    var p = Centre(id);
+                    for (int i = -2; i <= 2; i++)
+                        RoadArm(p + new Vector3(.13f * i - .10f, -.31f, .04f) * size,
+                            p + new Vector3(.13f * i + .10f, .31f, .04f) * size, .075f * size);
+                }
+                DynamicPrimitiveBatch.Color4(SelectionStyle.Clay);
+                foreach (int id in o.Blocked) Frame(tiles[id], .08f, .11f);
+            });
         }
 
         /// <summary>

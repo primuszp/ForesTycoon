@@ -66,6 +66,30 @@ namespace ForesTycoon
 
             if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = SurfaceKind.Plain;
 
+            if (roads.Count > 0)
+                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
+                    foreach (Tile tile in VisibleNetwork.Roads) {
+                        var edges = map.GetNetworkEdges(tile.Id);
+                        bool across = edges == (RoadEdge.WS | RoadEdge.EN);
+                        if (!across && edges != (RoadEdge.SE | RoadEdge.NW)) continue;
+                        RoadFootprintCorners(tile, out var w, out var s, out var e, out var n);
+                        var a = (across ? w + s : s + e) * .5f + Vector3.UnitZ * .045f;
+                        var d = (across ? e + n : n + w) * .5f + Vector3.UnitZ * .045f - a;
+                        var side = new Vector3(-d.Y, d.X, 0);
+                        bool paved = roads.GetPaving(tile.Id) == RoadPaving.Asphalt;
+                        if (paved) {
+                            DynamicPrimitiveBatch.Color4(Color.FromArgb(235, 222, 181));
+                            RoadArm(a + d * .32f, a + d * .68f, RoadLaneWidth * .033f);
+                        }
+                        DynamicPrimitiveBatch.Color4(paved ? Color.FromArgb(216, 209, 184) :
+                            roads.GetPaving(tile.Id) == RoadPaving.Dirt ? Color.FromArgb(121, 91, 60) : Color.FromArgb(151, 139, 114));
+                        var offset = side * (paved ? .278f : .17f);
+                        float width = RoadLaneWidth * (paved ? .023f : .067f);
+                        RoadArm(a + offset, a + d + offset, width);
+                        RoadArm(a - offset, a + d - offset, width);
+                    }
+                });
+
             if (previewSkidTrail) { }
             else if (previewTiles.Count > 0 && previewRepair)
             {
