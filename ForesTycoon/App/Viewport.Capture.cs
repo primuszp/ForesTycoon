@@ -23,6 +23,7 @@ namespace ForesTycoon
 
         internal bool CaptureTraffic;
         private long trafficFrameStart;
+        private ulong trafficTick, trafficRevision;
         private readonly System.Collections.Generic.List<double> trafficFrames = new();
         private void RunCaptureScript()
         {
@@ -43,6 +44,25 @@ namespace ForesTycoon
                     estateOnly = true;
                 }
                 if (frameIndex == 10) simulationClock.IsPaused = true;
+                if (frameIndex == 25) {
+                    trafficTick = world.SimulationTick;
+                    trafficRevision = world.Map.NavigationVersion;
+                }
+                if (frameIndex == 275) {
+                    Save("1920-queue");
+                    BeginAccess(world.Logistics.Traffic.Target, true);
+                }
+                if (frameIndex == 285) {
+                    Save("1920-build");
+                    BeginTimberHaul();
+                }
+                if (frameIndex == 295) {
+                    if (!TrafficOpen || world.Logistics.Traffic.Source != world.Logistics.Trucks[0].Source ||
+                        world.SimulationTick != trafficTick || world.Map.NavigationVersion != trafficRevision ||
+                        interaction.PreviewAccess != null) throw new InvalidDataException("Traffic inspection changed the paused estate.");
+                    System.Console.WriteLine($"Queue focus and cancelled construction retained selection at tick {trafficTick}.");
+                    Close();
+                }
                 long now = System.Diagnostics.Stopwatch.GetTimestamp();
                 if (trafficFrameStart != 0)
                     trafficFrames.Add(System.Diagnostics.Stopwatch.GetElapsedTime(trafficFrameStart, now).TotalMilliseconds);
@@ -54,7 +74,11 @@ namespace ForesTycoon
                     trafficFrames.Sort();
                     double p95 = trafficFrames[(int)System.Math.Ceiling(trafficFrames.Count * .95) - 1];
                     System.Console.WriteLine($"{mode} frame p95 {p95:F2}ms {performance.DrawCalls} draws");
-                    if (frameIndex == 265) Close();
+                    if (frameIndex == 265) {
+                        var queued = world.Logistics.Trucks.Find(t => HaulTraffic.Queued(t.Vehicle));
+                        if (queued == null) throw new InvalidDataException("No queue in the traffic fixture.");
+                        FocusTraffic(queued.Vehicle.TrafficTile);
+                    }
                     else if (frameIndex == 135) {
                         ClientSize = new Vector2i(1920,1080);
                         ShowTraffic(world.Logistics.Trucks[0]);
