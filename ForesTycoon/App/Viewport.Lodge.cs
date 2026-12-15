@@ -523,7 +523,7 @@ namespace ForesTycoon
                 case Verb.Tend: SelectTool(TerrainEditTool.PlantForest); break;
                 case Verb.Produce: SelectTool(TerrainEditTool.HarvestForest); break;
                 case Verb.Build: SelectTool(TerrainEditTool.Road); break;
-                case Verb.Transport: SelectTool(TerrainEditTool.Inspect); showVehicles = true; break;
+                case Verb.Transport: OpenTransportOverview(); break;
             }
         }
 
@@ -543,8 +543,8 @@ namespace ForesTycoon
                 bool hovered = ImGui.IsItemHovered();
                 HudTheme.ButtonSkin(dl, label, p, p + size, 8, hovered, verb == which, ImGui.IsItemActive());
                 bool withLabel = width >= 100;
-                GameIcons.Draw(dl, icon, p + new NVec2(withLabel ? 7 : (size.X - 26) / 2, 10), 26, GameIcons.Color(HudTheme.Parchment));
-                if (withLabel) dl.AddText(p + new NVec2(38, 14), GameIcons.Color(HudTheme.Parchment), label);
+                GameIcons.Draw(dl, icon, p + new NVec2(withLabel ? 5 : (size.X - 26) / 2, 10), 26, GameIcons.Color(HudTheme.Parchment));
+                if (withLabel) dl.AddText(p + new NVec2(34, 14), GameIcons.Color(HudTheme.Parchment), label);
                 if (width >= 120) {
                     var badge = p + new NVec2(size.X - 28, 12);
                     dl.AddRect(badge, badge + new NVec2(21, 22), GameIcons.Color(HudTheme.Muted with { W = .45f }), 4);
@@ -593,6 +593,10 @@ namespace ForesTycoon
                 Verb.Produce => "Kitermelés", _ => "Szállítás"
             });
             var tool = interaction.ActiveTool;
+            if (tool == TerrainEditTool.TimberHaul) {
+                ImGui.SameLine(panelWidth - 160);
+                if (ImGui.Button("Járatok áttekintése")) OpenTransportOverview();
+            }
             if (tool == TerrainEditTool.Road) {
                 if (panelWidth > 640) ImGui.SameLine(panelWidth - 330);
                 SurfaceButton(RoadPaving.Dirt, GameIcon.Macadam, "Földút",
@@ -664,7 +668,7 @@ namespace ForesTycoon
                         "Húzással jelöld ki a nyomot az úttól a vágásig: ezen jár a processzor és a forwarder. Csak keréknyom: használat nélkül benő.");
                     ToolIcon(GameIcon.SkidTrailRemove, TerrainEditTool.SkidTrailRemove, "Nyom törlése", "", "Húzással megszünteti a közelítő nyomot.");
                     ToolIcon(GameIcon.Timber, TerrainEditTool.PlaceStack, "Sarang", "",
-                        "Jelölj ki sarangot nyom vagy út mellett. A Faanyagfuvar eszközzel ide irányíthatod a részlet kitermelt fáját.");
+                        "Jelölj ki sarangot nyom vagy út mellett. A Fuvar részletről eszközzel ide irányíthatod a részlet kitermelt fáját.");
                     ToolIcon(GameIcon.TimberRemove, TerrainEditTool.RemoveStack, "Sarang törlése", "", "Üres sarang helyének törlése.");
                     break;
                 case Verb.Build:
@@ -683,17 +687,17 @@ namespace ForesTycoon
                     ToolIcon(GameIcon.Canal, TerrainEditTool.Canal, "Csatorna", "", "Húzd a víztől oda, ahová a vizet vezetnéd. A meder végig lejt, így a tócsa leereszthető, a mélyebb terület feltölthető.");
                     break;
                 case Verb.Transport:
+                    bool drafting = interaction.ActiveTool == TerrainEditTool.TimberHaul;
+                    bool direct = drafting && haulDraft.Order?.Direct == true;
+                    if (ActionTile(GameIcon.Truck, "A–B járat", direct,
+                            "Sarangról üzembe vagy egy másik sarangra.")) BeginTimberHaul(direct: true);
+                    if (ActionTile(GameIcon.Harvest, "Fuvar részletről", drafting && !direct,
+                            "Válaszd ki a részletet, a sarangot és a fogadóüzemet.")) BeginTimberHaul();
+                    if (ActionTile(GameIcon.Vehicles, "Járműpark", showVehicles,
+                            "Gépek és járművek küldése, hazahívása és beszerzése.", "V")) showVehicles = !showVehicles;
                     if (ActionTile(null, "Kisvasút", showRailway, "Kisvasúti járatok és rakomány")) OpenRailway(false);
-                    if (ActionTile(GameIcon.Vehicles, "Járművek", showVehicles,
-                            "A járműpark: küldd a gépeket és a rönkszállítót dolgozni, vagy hívd haza őket (V).")) showVehicles = !showVehicles;
-                    if (ActionTile(GameIcon.Truck, "Faanyagfuvar", interaction.ActiveTool == TerrainEditTool.TimberHaul,
-                            "Válaszd ki a terepen a részletet, a sarangot és a fogadóüzemet.")) BeginTimberHaul();
                     if (interaction.ActiveTool == TerrainEditTool.TimberHaul) DrawTimberHaulTools();
-                    else if (world.Logistics != null)
-                    {
-                        ImGui.AlignTextToFramePadding();
-                        ImGui.TextColored(HudTheme.Muted, world.Logistics.Status);
-                    }
+                    else if (world.Logistics != null) DrawTransportOverview();
                     break;
             }
             if (interaction.ActiveTool == TerrainEditTool.Compartment || verb is Verb.Tend or Verb.Produce or Verb.Build && interaction.ActiveTool != TerrainEditTool.Inspect)

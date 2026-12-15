@@ -22,17 +22,19 @@ sealed partial class Viewport
     private readonly Dictionary<int,int> haulSources = new();
     private int hoveredHaulLabel = -1;
 
-    private void BeginTimberHaul(RailLine line = null)
+    private void BeginTimberHaul(RailLine line = null, bool direct = false, bool resumeTraffic = false)
     {
         SelectTool(TerrainEditTool.TimberHaul);
-        showVehicles = showManagement = false;
-        ResetTimberHaul(line);
+        showVehicles = showManagement = showRailway = false;
+        if (!resumeTraffic) world.Logistics.Traffic.Visible = false;
+        ResetTimberHaul(line, direct);
     }
 
-    private void ResetTimberHaul(RailLine line = null)
+    private void ResetTimberHaul(RailLine line = null, bool direct = false)
     {
         haulOwner = world.Logistics;
-        haulDraft.Begin(haulOwner, line);
+        if (direct) haulDraft.BeginDirect(haulOwner);
+        else haulDraft.Begin(haulOwner, line);
         haulPreviews.Clear();
         haulLabelTargets.Clear(); hoveredHaulLabel = -1;
         haulView = null; viewedHaul = null; haulWorkTile = -1;
@@ -75,10 +77,40 @@ sealed partial class Viewport
         FleetVehicleType.Truck => "Rönkszállító", FleetVehicleType.Train => "Kisvasút", _ => "Kihordó"
     };
 
+    private void OpenTransportOverview()
+    {
+        showVehicles = showManagement = showRailway = false;
+        world.Logistics.Traffic.Visible = false;
+        SelectTool(TerrainEditTool.Inspect);
+    }
+
+    private void DrawTransportOverview()
+    {
+        var logistics = world.Logistics;
+        ImGui.Separator();
+        if (logistics.Depots.Count == 0) {
+            ImGui.TextWrapped("A telephelyről indulnak a gépek és a rönkszállítók.");
+            if (ImGui.Button("Telephely elhelyezése")) SelectTool(TerrainEditTool.PlaceDepot);
+        } else if (logistics.Stacks.Count == 0) {
+            ImGui.TextWrapped("A járat indulásához jelölj ki sarangot egy út vagy közelítő nyom mellett.");
+            if (ImGui.Button("Sarang kijelölése")) SelectTool(TerrainEditTool.PlaceStack);
+        } else {
+            ImGui.TextWrapped($"{logistics.Stacks.Count} sarang  ·  {logistics.Trucks.Count} rönkszállító  ·  {logistics.Mills.Count} üzem");
+            ImGui.TextWrapped(logistics.Status);
+        }
+        if (!showVehicles) {
+            DrawActiveHauls();
+            DepotPanel.DrawHauls(world, FocusTraffic, ShowTraffic);
+        }
+    }
+
     private void DrawTimberHaulTools()
     {
         if (haulOwner != world.Logistics) ResetTimberHaul();
-        if (haulOwner.Traffic.Visible && DrawTrafficPanel()) return;
+        if (haulOwner.Traffic.Visible) {
+            if (!DrawTrafficPanel()) OpenTransportOverview();
+            return;
+        }
         var order = haulDraft.Order;
         if (haulQueued && !world.HasQueuedOrRunningCommands) {
             var receipt = haulOwner.LastTimberHaul;
@@ -91,7 +123,11 @@ sealed partial class Viewport
         string landing = order.StackId > 0 ? $"#{order.StackId} sarang" : "Sarang";
         string mill = haulOwner.MillAt(order.MillTile) is {} target ? $"{target.Kind.Label()} #{target.TileId}" : "Üzem";
         if (order.Direct && haulOwner.StackAt(order.MillTile) is {} b) mill = $"#{b.Id} sarang";
-        ImGui.TextUnformatted(order.Direct ? $"A · {landing} → B · {(order.MillTile < 0 ? "Cél" : mill)}" : $"{source} → {landing} → {mill}");
+        var (step, total) = haulDraft.Step;
+        string phase = haulIssued ? "Fuvar kiadva" : haulQueued ? "Ellenőrzés" : $"{step}. lépés / {total}";
+        ImGui.TextColored(HudTheme.AmberAccent, phase);
+        ImGui.SameLine(0, 20);
+        ImGui.TextWrapped(order.Direct ? $"A · {landing} → B · {(order.MillTile < 0 ? "Cél" : mill)}" : $"{source} → {landing} → {mill}");
         string hint = haulDraft.Next switch {
             HaulStop.Compartment when haulOwner.Compartments.Count == 0 => "Előbb jelölj ki egy erdőrészletet a Gondoz menüben.",
             HaulStop.Compartment when haulSources.Count == 0 => "A részlet kezelési tervében adj ki gyérítést vagy kitermelést.",
@@ -114,12 +150,6 @@ sealed partial class Viewport
         }
         if (haulDraft.Next == HaulStop.Compartment && haulDraft.FromRailway) {
             if (ImGui.SmallButton("Másik útvonal")) ResetTimberHaul();
-        } else if (haulDraft.Next == HaulStop.Compartment) {
-            if (ImGui.Button("A–B járat sarangról")) { haulDraft.BeginDirect(haulOwner); haulFeedback = null; return; }
-            DrawActiveHauls();
-            DepotPanel.DrawHauls(world, tile => {
-                if (world.TryGetTileCenter(tile, out var centre)) FocusOn(centre, Math.Max(zoom, 30));
-            }, ShowTraffic);
         }
         if (haulDraft.Next is HaulStop.Stack or HaulStop.Mill &&
             ImGui.BeginCombo("##haul-stop", haulDraft.Next == HaulStop.Stack ? "Sarang kiválasztása" : "Cél kiválasztása")) {
@@ -134,23 +164,25 @@ sealed partial class Viewport
             if (selected >= 0) { hoveredHaulLabel = -1; PickHaulStop(selected); return; }
         }
         if (!haulQueued && !haulIssued && haulDraft.Next != HaulStop.Compartment) {
-            if (ImGui.SmallButton(haulDraft.FromRailway ? "Másik részlet" : "Vissza egy ponttal")) {
-                if (order.Direct && haulDraft.Next == HaulStop.Stack) ResetTimberHaul();
+            if (ImGui.Button(haulDraft.FromRailway ? "Másik részlet" : "Vissza egy ponttal")) {
+                if (order.Direct && haulDraft.Next == HaulStop.Stack) { OpenTransportOverview(); return; }
                 else haulDraft.Back();
                 haulFeedback = null; haulView = null; return;
             }
             ImGui.SameLine();
-            if (ImGui.SmallButton("Gépek kiválasztása")) ImGui.OpenPopup("##haul-crew");
+            if (ImGui.Button("Gépek kiválasztása")) ImGui.OpenPopup("##haul-crew");
             if (ImGui.BeginPopup("##haul-crew")) { DrawHaulCrew(); ImGui.EndPopup(); }
         }
         if (haulDraft.Next == HaulStop.Review) {
             var crew = haulDraft.Order;
             string processor = crew.ProcessorId < 0 ? "Nincs processzor" : $"Processzor #{crew.ProcessorId}";
             string carrier = crew.CarrierId < 0 ? "Nincs szállítójármű" : $"{HaulCarrierName(crew.Carrier)} #{crew.CarrierId}";
+            ImGui.AlignTextToFramePadding();
             if (!crew.Direct) { ImGui.TextColored(HaulInk(ProcessorColour),processor); ImGui.SameLine(); }
             ImGui.TextColored(HaulInk(crew.Carrier == FleetVehicleType.Truck ? TruckColour : ForwarderColour),carrier);
             if (crew.Carrier == FleetVehicleType.Truck && !haulIssued && !haulQueued) {
                 bool repeat = crew.Repeat ?? haulOwner.Trucks.Find(t => t.Id == crew.CarrierId)?.RepeatHaul == true;
+                ImGui.SameLine(0, 20);
                 if (ImGui.Checkbox("Állandó járat", ref repeat)) { haulDraft.SetRepeat(repeat); return; }
                 if (crew.AdditionalTrucks != null) ImGui.TextWrapped("További járművek · #" + string.Join(", #", crew.AdditionalTrucks));
                 if (haulView is { PlannedLoad: > 0 } leg) {
@@ -163,23 +195,29 @@ sealed partial class Viewport
             if (!haulIssued) {
                 bool ready = viewedHaul == crew && haulView?.Ready == true;
                 ImGui.BeginDisabled(haulQueued || !ready || world.HasQueuedOrRunningCommands);
-                if (ImGui.Button("Fuvar indítása")) {
+                if (HudTheme.PrimaryButton("Fuvar indítása")) {
                     world.QueueTimberHaul(crew); haulQueued = true; haulFeedback = null;
                 }
                 ImGui.EndDisabled();
             } else {
                 if (haulOwner.TruckForHaul(order) is {} truck) {
-                    if (ImGui.SmallButton("Járat követése")) { ShowTraffic(truck); return; }
+                    if (HudTheme.PrimaryButton("Járat követése")) { ShowTraffic(truck); return; }
                     ImGui.SameLine();
                 }
-                if (ImGui.SmallButton("Új fuvar")) ResetTimberHaul();
+                if (ImGui.Button("Új fuvar")) ResetTimberHaul(direct: order.Direct);
             }
         }
         string message = haulQueued ? "A fuvar ellenőrzése…" : haulFeedback ?? haulView?.Problem;
         if (haulIssued && !haulOwner.HaulInService(order)) message = "A szállítójármű ezen a fuvaron már nem dolgozik.";
         else if (haulIssued && haulView is { Delivery:null, Problem: {} problem }) message = problem;
         if (message == null && viewedHaul != null && haulView == null) message = CheckingRoute;
-        if (!string.IsNullOrEmpty(message)) ImGui.TextWrapped(message);
+        if (!string.IsNullOrEmpty(message)) {
+            if (haulDraft.Next == HaulStop.Review && ImGui.CalcTextSize(message).X < ImGui.GetWindowWidth() - 320) {
+                ImGui.SameLine(0, 18);
+                ImGui.AlignTextToFramePadding();
+            }
+            ImGui.TextWrapped(message);
+        }
     }
 
     private void DrawHaulCrew()
@@ -226,12 +264,14 @@ sealed partial class Viewport
 
     private void DrawActiveHauls()
     {
-        if (!haulOwner.Machines.Exists(m => haulOwner.HaulInService(m.Haul)) ||
+        var logistics = world.Logistics;
+        if (!logistics.Machines.Exists(m => logistics.HaulInService(m.Haul)) ||
             !ImGui.BeginCombo("##active-haul","Futó fuvar megtekintése")) return;
-        foreach (var p in haulOwner.Machines) {
+        foreach (var p in logistics.Machines) {
             var order = p.Haul;
-            if (!haulOwner.HaulInService(order) || haulOwner.MillAt(order.MillTile) is not {} mill) continue;
+            if (!logistics.HaulInService(order) || logistics.MillAt(order.MillTile) is not {} mill) continue;
             if (ImGui.Selectable($"#{order.Compartment} részlet → #{order.StackId} sarang → {mill.Kind.Label()} #{mill.TileId}##p{p.Id}")) {
+                BeginTimberHaul();
                 haulDraft.Open(order);
                 haulIssued = true; haulFeedback = "Futó fuvar"; haulView = null;
             }

@@ -40,7 +40,7 @@ sealed partial class Viewport
             ImGui.TextWrapped(offer.Shared ? "Közös bejárat vagy szűkület marad." : "Új állóhely. A kihajtást a forgalom szabályozza.");
             if (HudTheme.PrimaryButton("Építés jóváhagyása")) {
                 if (offer.Surface == interaction.RoadSurface && offer.TryQueue(world)) {
-                    BeginTimberHaul();
+                    BeginTimberHaul(resumeTraffic: true);
                     return;
                 }
                 accessOffer = null;
@@ -48,7 +48,7 @@ sealed partial class Viewport
             }
         }
         if (accessMessage != null) ImGui.TextWrapped(accessMessage);
-        if (ImGui.Button("Mégse · vissza a járathoz")) BeginTimberHaul();
+        if (ImGui.Button("Mégse · vissza a járathoz")) BeginTimberHaul(resumeTraffic: true);
     }
 
     private void DrawRoadEstimate(int from, int to)

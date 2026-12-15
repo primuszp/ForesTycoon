@@ -8,6 +8,9 @@ internal sealed class TimberHaulDraft
     private bool carrierChosen;
     private (FleetVehicleType Type, int Id) defaultCarrier;
     internal bool FromRailway { get; private set; }
+    // A rail line already supplies both stops. A direct run skips the compartment.
+    internal (int Current, int Count) Step => FromRailway ? (Next == HaulStop.Compartment ? 1 : 2, 2)
+        : Order.Direct ? ((int)Next, 3) : ((int)Next + 1, 4);
     internal HaulStop Next => !Order.Direct && Order.Compartment <= 0 ? HaulStop.Compartment : Order.StackId <= 0 ? HaulStop.Stack :
         Order.MillTile < 0 ? HaulStop.Mill : HaulStop.Review;
 

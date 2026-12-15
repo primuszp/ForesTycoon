@@ -66,11 +66,17 @@ public sealed class TimberHaulTests
         var draft = new TimberHaulDraft();
         draft.Begin(l);
         Assert.Equal(HaulStop.Compartment, draft.Next);
+        Assert.Equal((1, 4), draft.Step);
         Assert.False(draft.Order.Direct);
         draft.BeginDirect(l);
         Assert.Equal(HaulStop.Stack, draft.Next);
+        Assert.Equal((1, 3), draft.Step);
+        Assert.Null(draft.Pick(l, 147));
+        Assert.Equal((2, 3), draft.Step);
         draft.Begin(l);
         Assert.Equal(HaulStop.Compartment, draft.Next);
+        Assert.Equal(0, draft.Order.StackId);
+        Assert.Equal((1, 4), draft.Step);
     }
 
     [Fact]
@@ -87,11 +93,13 @@ public sealed class TimberHaulTests
         Assert.Null(draft.Pick(l,151));
         Assert.True(draft.Order.Direct);
         Assert.Equal(HaulStop.Review, draft.Next);
+        Assert.Equal((3, 3), draft.Step);
         Assert.True(draft.Order.Repeat);
         draft.ToggleExtra(draft.Order.CarrierId);
         Assert.Null(draft.Order.AdditionalTrucks);
         draft.Back();
         Assert.Equal(HaulStop.Mill, draft.Next);
+        Assert.Equal((2, 3), draft.Step);
     }
 
     [Fact]

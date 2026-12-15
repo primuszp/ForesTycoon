@@ -54,7 +54,7 @@ namespace ForesTycoon
                 }
                 if (frameIndex == 285) {
                     Save("1920-build");
-                    BeginTimberHaul();
+                    BeginTimberHaul(resumeTraffic: true);
                 }
                 if (frameIndex == 295) {
                     if (!TrafficOpen || world.Logistics.Traffic.Source != world.Logistics.Trucks[0].Source ||
