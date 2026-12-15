@@ -1,11 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 
 namespace ForesTycoon;
 
 // The dock shares its row with the clock. The tools above it can use the clock's width.
 internal readonly record struct RuntimeHud(float DockCentre, float DockWidth, float ToolsCentre, float ToolsWidth)
 {
+    internal static RectangleF PlanArea(float width, float height, float statusBottom) =>
+        new(44, statusBottom + 28, Math.Max(1, width - 448), Math.Max(1, height - statusBottom - 348));
+
     internal static RuntimeHud Layout(float width, float tempoRight, float mapLeft)
     {
         const float edge = 16;

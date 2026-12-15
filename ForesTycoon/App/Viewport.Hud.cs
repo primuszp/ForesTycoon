@@ -27,7 +27,8 @@ namespace ForesTycoon
         private int ecologyRasterLayer, ecologyRasterSelection = -1;
         private int environmentPreset, environmentIntensity = 12, environmentDuration = 90;
         private string disturbanceStatus = "";
-        private float toolbarBottom = 60f;
+        private float toolbarBottom = 60f, toolsTop;
+        private NVec2 previousHudSize;
         // Room kept free above the bottom edge for the tempo panel, verb dock and minimap.
         private const float StatusBarHeight = 150f;
 
@@ -56,8 +57,8 @@ namespace ForesTycoon
             DrawStatusBar();
             DrawTimeControl();
             DrawMinimap();
-            if (!TrafficOpen) DrawJournal();
             DrawVerbDock();
+            if (!TrafficOpen) DrawJournal();
             if (captureDirectory == null) DrawHoverInspector();
             // After the HUD panels, so the compartment label is placed clear of them.
             DrawCompartmentTerrain();
@@ -112,6 +113,7 @@ namespace ForesTycoon
                 ImGui.TextWrapped(ruleProjectLink.Error); ImGui.End();
             }
 
+            previousHudSize = ImGui.GetIO().DisplaySize;
             imgui.Render();
         }
 
@@ -199,12 +201,6 @@ namespace ForesTycoon
             }
         }
 
-        private void ToolIcon(GameIcon icon, TerrainEditTool tool, float size, string title, string shortcut, string description)
-        {
-            if (HudTheme.IconButton("tool" + (int)tool, icon, size, interaction.ActiveTool == tool, title, shortcut, description))
-                SelectTool(tool);
-        }
-
         private static void WindowToggle(string id, GameIcon icon, ref bool open, float size, string title, string shortcut, string description)
         {
             if (HudTheme.IconButton(id, icon, size, open, title, shortcut, description)) open = !open;
@@ -237,17 +233,12 @@ namespace ForesTycoon
                     ImGui.PopItemWidth();
                     break;
                 case TerrainEditTool.Road:
-                    SurfaceButton(RoadPaving.Dirt, GameIcon.Macadam, "Földút",
-                        $"Építés: {RoadCosts.Build(RoadPaving.Dirt, world.Tuning):0} eFt/csempe; esőben a talaj korlátozza.");
-                    ImGui.SameLine();
-                    SurfaceButton(RoadPaving.Macadam, GameIcon.Macadam, "Makadám",
-                        $"Olcsó ({RoadCosts.Build(RoadPaving.Macadam, world.Tuning):0} eFt/csempe), de gyorsan romlik, főleg esőben és vizes talajon.");
-                    ImGui.SameLine();
-                    SurfaceButton(RoadPaving.Asphalt, GameIcon.Road, "Aszfalt",
-                        $"Drága ({RoadCosts.Build(RoadPaving.Asphalt, world.Tuning):0} eFt/csempe), de sokáig bírja.");
                     if (interaction.IsRoadDragging && world.Map.IsValidTileId(world.HoveredTileId))
                         DrawRoadEstimate(interaction.RoadDragStartTileId, world.HoveredTileId);
-                    else HudTheme.IconText(GameIcon.Road, $"{world.RoadCount} csempe út");
+                    else if (networkPlan == null && accessSite < 0) {
+                        HudTheme.IconText(GameIcon.Road, $"{world.RoadCount} csempe út  ·  Húzással építhetsz útszakaszt.");
+                        ImGui.SameLine(0, 24);
+                    }
                     if (accessSite >= 0) DrawAccess(); else DrawNetworkPlanner();
                     break;
                 case TerrainEditTool.RoadRemove:
@@ -506,11 +497,11 @@ namespace ForesTycoon
             else if (windowSides.TryGetValue(side, out var owner) && owner != title) { open = false; return false; }
             windowsOpenThisFrame.Add(title);
             // Every opening places the window at its side's anchor; a remembered position would break the one-per-side layout.
-            ImGui.SetNextWindowPos(defaultPosition, ImGuiCond.Appearing);
+            ImGui.SetNextWindowPos(defaultPosition, previousHudSize == ImGui.GetIO().DisplaySize ? ImGuiCond.Appearing : ImGuiCond.Always);
             ImGui.SetNextWindowSize(new NVec2(width, 0), ImGuiCond.FirstUseEver);
             // Auto-resize measures wrapped text unwrapped: cap the width, or a long line pushes the window off screen.
             ImGui.SetNextWindowSizeConstraints(new NVec2(width * 0.8f, 0),
-                new NVec2(Math.Min(Width - 16f, width * 1.25f), Math.Max(200f, Height - StatusBarHeight - defaultPosition.Y - 8f)));
+                new NVec2(Math.Min(Width - 16f, width * 1.25f), Math.Max(200f, Math.Min(toolsTop, Height - StatusBarHeight) - defaultPosition.Y - 8f)));
             bool visible = ImGui.Begin(title, ref open, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse);
             if (!visible) { ImGui.End(); return false; }
             // A window grown by its content (or a smaller screen) is pulled back inside the screen.

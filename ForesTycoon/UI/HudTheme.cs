@@ -15,21 +15,19 @@ namespace ForesTycoon
         internal static string Timber(double volume) => volume is > 0 and < .1
             ? $"{volume:G3} m³" : $"{volume:F1} m³";
 
-        // Fine-tuned "forest lodge" palette (docs/ui-ux-design.md): slightly deeper, warmer panels that
-        // let the diorama show through, softer parchment, honey amber and calmer signal colours.
-        internal static readonly NVec4 Panel = new(0.078f, 0.102f, 0.086f, 0.90f);      // #141A16
-        internal static readonly NVec4 PanelLight = new(0.114f, 0.149f, 0.125f, 0.96f); // #1D2620
-        internal static readonly NVec4 Moss = new(0.36f, 0.50f, 0.27f, 1f);             // #5C8045
-        internal static readonly NVec4 MossBright = new(0.49f, 0.643f, 0.357f, 1f);     // #7DA45B
-        internal static readonly NVec4 AmberAccent = new(0.902f, 0.702f, 0.353f, 1f);  // #E6B35A
-        internal static readonly NVec4 Parchment = new(0.918f, 0.894f, 0.812f, 1f);     // #EAE4CF
-        internal static readonly NVec4 Muted = new(0.639f, 0.667f, 0.588f, 1f);         // #A3AA96
+        internal static readonly NVec4 Panel = new(.059f, .137f, .133f, .96f);
+        internal static readonly NVec4 PanelLight = new(.106f, .19f, .185f, .98f);
+        internal static readonly NVec4 Moss = new(.28f, .50f, .39f, 1);
+        internal static readonly NVec4 MossBright = new(.51f, .78f, .57f, 1);
+        internal static readonly NVec4 AmberAccent = new(1, .77f, .36f, 1);
+        internal static readonly NVec4 Parchment = new(.98f, .95f, .87f, 1);
+        internal static readonly NVec4 Muted = new(.74f, .81f, .77f, 1);
         internal static readonly NVec4 Good = new(0.58f, 0.81f, 0.486f, 1f);            // #94CF7C
         internal static readonly NVec4 Bad = new(0.886f, 0.514f, 0.42f, 1f);            // #E2836B
         internal static readonly NVec4 Info = new(0.58f, 0.753f, 0.878f, 1f);           // #94C0E0
 
-        private static readonly NVec4 ButtonRest = new(0.118f, 0.149f, 0.122f, 1f), ButtonHover = new(0.161f, 0.204f, 0.165f, 1f),
-            ButtonHeld = new(0.18f, 0.24f, 0.16f, 1f), ButtonActive = new(0.204f, 0.271f, 0.176f, 1f);
+        private static readonly NVec4 ButtonRest = new(.137f, .23f, .22f, 1), ButtonHover = new(.22f, .35f, .32f, 1),
+            ButtonHeld = new(.21f, .28f, .23f, 1), ButtonActive = new(.34f, .26f, .13f, 1);
 
         /// <summary>
         /// The eased look of every HUD button (docs/ui-ux-design.md §8): fill, moss hover rim and amber active rim glide
@@ -182,15 +180,17 @@ namespace ForesTycoon
             ImGui.PopStyleVar();
         }
 
-        /// <summary>Thin vertical divider between toolbar groups.</summary>
-        internal static void GroupDivider(float height)
+        internal static bool PrimaryButton(string label)
         {
-            ImGui.SameLine(0, 7);
-            NVec2 p = ImGui.GetCursorScreenPos();
-            ImGui.GetWindowDrawList().AddLine(p + new NVec2(0, 4), p + new NVec2(0, height - 4),
-                GameIcons.Color(new NVec4(0.40f, 0.46f, 0.34f, 0.55f)), 1f);
-            ImGui.Dummy(new NVec2(1, height));
-            ImGui.SameLine(0, 7);
+            ImGui.PushStyleColor(ImGuiCol.Button, AmberAccent);
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new NVec4(1, .85f, .56f, 1));
+            ImGui.PushStyleColor(ImGuiCol.ButtonActive, new NVec4(.88f, .64f, .25f, 1));
+            ImGui.PushStyleColor(ImGuiCol.Text, Panel);
+            ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new NVec2(15, 8));
+            bool clicked = ImGui.Button(label);
+            ImGui.PopStyleVar();
+            ImGui.PopStyleColor(4);
+            return clicked;
         }
 
         /// <summary>Icon followed by text on one line, aligned to the text baseline.</summary>

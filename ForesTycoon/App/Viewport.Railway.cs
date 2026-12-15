@@ -68,17 +68,6 @@ sealed partial class Viewport
         draw.AddCircleFilled(At(.68f,.58f), .069f * size, cream);
     }
 
-    private void RailwayButton(string id, float size, bool build)
-    {
-        var p = ImGui.GetCursorScreenPos();
-        if (ImGui.InvisibleButton(id, new Vec2(size))) OpenRailway(build);
-        if (ImGui.IsItemHovered()) {
-            ImGui.GetWindowDrawList().AddRectFilled(p, p + new Vec2(size), GameIcons.Color(HudTheme.Moss with { W = .32f }), 6);
-            ImGui.SetTooltip(build ? "Kisvasút építése a rakodótól az üzemig" : "Kisvasúti járatok és rakomány");
-        }
-        RailIcon(p + new Vec2(4), size - 8);
-    }
-
     private void DrawRailSummary()
     {
         var lines = world.Logistics.Railways;

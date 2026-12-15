@@ -38,7 +38,7 @@ sealed partial class Viewport
         if (accessOffer is {} offer) {
             ImGui.TextWrapped($"#{offer.From} → #{offer.To} · {offer.Quote.Cost:N0} eFt · {offer.Quote.Timber:0.#} m³ fa");
             ImGui.TextWrapped(offer.Shared ? "Közös bejárat vagy szűkület marad." : "Új állóhely. A kihajtást a forgalom szabályozza.");
-            if (ImGui.Button("Építés jóváhagyása")) {
+            if (HudTheme.PrimaryButton("Építés jóváhagyása")) {
                 if (offer.Surface == interaction.RoadSurface && offer.TryQueue(world)) {
                     BeginTimberHaul();
                     return;
@@ -73,31 +73,41 @@ sealed partial class Viewport
             networkMessage = "A pálya vagy a burkolat megváltozott. Kérj új tervet.";
         }
         if (networkPlan == null) {
-            if (ImGui.Button("Hálózatterv")) {
-                networkPlan = RoadNetworkPlan.Create(world, interaction.RoadSurface);
-                networkMessage = networkPlan == null ? "Nincs hely két járható kereszteződésnek." : null;
-                if (networkPlan != null) {
-                    // Leave the journal on the left and the construction palette below the preview.
-                    var (min, max) = networkPlan.Bounds;
-                    FocusBounds(min, max, Width * .56f, Height * .38f);
-                    screenX -= Width * .08 / zoom;
-                    screenY -= Height * .09 / zoom;
-                }
-            }
+            if (HudTheme.PrimaryButton("Hálózatterv")) PreviewNetwork();
             if (networkMessage != null) ImGui.TextWrapped(networkMessage);
             return;
         }
 
-        ImGui.TextUnformatted($"{networkPlan.TileCount} csempe · {networkPlan.Junctions} csomópont · ~{networkPlan.Cost:N0} eFt");
-        ImGui.TextWrapped("Az építés kivágja az útba eső fákat. Ha elfogy a pénz, a kész szakaszok megmaradnak.");
-        if (ImGui.Button("Hálózat építése")) {
+        ImGui.BeginGroup();
+        ImGui.TextColored(HudTheme.AmberAccent, $"Hálózatterv  ·  ~{networkPlan.Cost:N0} eFt");
+        ImGui.TextUnformatted($"{networkPlan.TileCount} csempe  ·  {networkPlan.Junctions} csomópont");
+        ImGui.EndGroup();
+        if (ImGui.GetContentRegionAvail().X > 820) ImGui.SameLine(0, 28);
+        ImGui.BeginGroup();
+        ImGui.TextUnformatted("Az útba eső fákat kivágjuk.");
+        ImGui.TextWrapped("Ha elfogy a pénz, a kész szakaszok megmaradnak.");
+        ImGui.EndGroup();
+        if (ImGui.GetContentRegionAvail().X > 820) ImGui.SameLine(ImGui.GetWindowWidth() - 260);
+        if (ImGui.Button("Mégse")) { networkPlan = null; return; }
+        ImGui.SameLine();
+        if (HudTheme.PrimaryButton("Hálózat építése")) {
             networkMessage = networkPlan.TryQueue(world)
                 ? "Építés kiadva. A kitermelt fa sarangra kerül."
                 : "A nyomvonal vagy az ár megváltozott. Kérj új tervet.";
             networkPlan = null;
         }
-        ImGui.SameLine();
-        if (ImGui.Button("Mégse")) networkPlan = null;
+    }
+
+    private void PreviewNetwork()
+    {
+        networkPlan = RoadNetworkPlan.Create(world, interaction.RoadSurface);
+        networkMessage = networkPlan == null ? "Nincs hely két járható kereszteződésnek." : null;
+        if (networkPlan == null) return;
+        var (min, max) = networkPlan.Bounds;
+        var area = RuntimeHud.PlanArea(Width, Height, toolbarBottom);
+        FocusBounds(min, max, area.Width, area.Height);
+        screenX += (Width - area.Left - area.Right) * .5 / zoom;
+        screenY += (area.Top + area.Bottom - Height) * .5 / zoom;
     }
 
     private void UpdateRoadSurvey()

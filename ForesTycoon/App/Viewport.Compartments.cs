@@ -213,14 +213,6 @@ sealed partial class Viewport
         ImGui.End();
     }
 
-    private void CompartmentToolButton(float size)
-    {
-        if (HudTheme.LabeledIconButton("Erdőrészlet", GameIcon.Inspect, interaction.ActiveTool == TerrainEditTool.Compartment,
-            size, "Részlet kiválasztása vagy szabad részlethatár rajzolása a terepen.")) {
-            SelectTool(TerrainEditTool.Compartment); showManagement = false;
-        }
-    }
-
     private void PickCompartmentPoint(int tile, bool first)
     {
         var selection = management.Selection;
