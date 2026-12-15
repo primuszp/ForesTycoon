@@ -30,7 +30,7 @@ sealed partial class VehicleSystem
             if (v.LocalCargo && !v.Transit && v.TransportState is VehicleTransportState.Hauling or VehicleTransportState.Returning or VehicleTransportState.Unloading) {
                 for (int i = 1; i < last && i < 2 * BendClearance; i++) {
                     if (!v.RoadRoute.IsCorner(i) && IsJunction?.Invoke(v.Route[i]) != true) continue;
-                    if (at < i + BendClearance || last - i < 2 * BendClearance) {
+                    if (at < i + BendClearance || v.RoadRoute.IsCorner(i) && last - i < 2 * BendClearance) {
                         loadingApproach.TryAdd(v.Route[0], v);
                         break;
                     }

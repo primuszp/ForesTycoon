@@ -93,6 +93,20 @@ public sealed class RoadTrafficTests
     }
 
     [Fact]
+    public void StraightJunctionReleasesShortApproachAfterClearance()
+    {
+        var fleet = Fleet();
+        fleet.SourceLoader = (_, request) => request;
+        var path = East[4..12];
+        var first = fleet.SpawnLogistics(path, [1], 2);
+        var second = fleet.SpawnLogistics(path, [1], 2);
+        fleet.TimeScale = 4;
+        for (int i = 0; i < 900 && first.RoutePosition < 6; i++) fleet.Update(1d / 30);
+        Assert.True(first.RoutePosition >= 6);
+        Assert.True(second.CargoAmount > 0);
+    }
+
+    [Fact]
     public void OneDockCannotServeTwoTrucksAtOnce()
     {
         var fleet = Fleet();
