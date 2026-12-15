@@ -22,6 +22,8 @@ namespace ForesTycoon
         private int captureParcelTile = -1, captureU, captureV;
 
         internal bool CaptureTraffic;
+        private long trafficFrameStart;
+        private readonly System.Collections.Generic.List<double> trafficFrames = new();
         private void RunCaptureScript()
         {
             if (captureOakTour) { RunOakTour(); return; }
@@ -41,12 +43,19 @@ namespace ForesTycoon
                     estateOnly = true;
                 }
                 if (frameIndex == 10) simulationClock.IsPaused = true;
-                if (frameIndex is 35 or 55 or 75 or 105 or 125 or 145) {
+                long now = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (trafficFrameStart != 0)
+                    trafficFrames.Add(System.Diagnostics.Stopwatch.GetElapsedTime(trafficFrameStart, now).TotalMilliseconds);
+                trafficFrameStart = now;
+                if (frameIndex is 25 or 65 or 105 or 155 or 195 or 235) trafficFrames.Clear();
+                if (frameIndex is 55 or 95 or 135 or 185 or 225 or 265) {
                     string mode = estateOnly ? "estate" : world.Logistics.Traffic.Network ? "network" : "route";
                     Save($"{FramebufferWidth}-{mode}");
-                    System.Console.WriteLine($"{mode} {performance.RenderMilliseconds:F2}ms {performance.DrawCalls} draws");
-                    if (frameIndex == 145) Close();
-                    else if (frameIndex == 75) {
+                    trafficFrames.Sort();
+                    double p95 = trafficFrames[(int)System.Math.Ceiling(trafficFrames.Count * .95) - 1];
+                    System.Console.WriteLine($"{mode} frame p95 {p95:F2}ms {performance.DrawCalls} draws");
+                    if (frameIndex == 265) Close();
+                    else if (frameIndex == 135) {
                         ClientSize = new Vector2i(1920,1080);
                         ShowTraffic(world.Logistics.Trucks[0]);
                         estateOnly = true;

@@ -51,7 +51,9 @@ sealed partial class VehicleSystem
                 continue;
             }
             if (v.LocalCargo || v.FleetOwner?.Phase == TruckPhase.ToWork) {
-                if (v.LocalCargo && Math.Abs(at - start) < RearClearance)
+                // Two tiles between a dock and a stop line leave exactly RearClearance.
+                // Rounding the return position down must not lock both ends of that link.
+                if (v.LocalCargo && Math.Abs(at - start) < RearClearance - 1e-6)
                     requests.Add(new(v, start, start, 0, true, true));
                 double gap = Math.Abs(end - at);
                 if (gap <= 9) requests.Add(new(v, end, end, gap, gap < StopLine, true));

@@ -97,7 +97,7 @@ namespace ForesTycoon
         public const int CurrentVersion = 20;
         // Bump whenever native simulation semantics change. Editable graphs and tuning
         // are stored separately in the checkpoint/journal; this identifies their runtime.
-        public const string CurrentRuntimeRulesVersion = "forestycoon-simulation/2026-12-15.1";
+        public const string CurrentRuntimeRulesVersion = "forestycoon-simulation/2026-12-15.2";
         public string RuntimeRulesVersion { get; init; } = CurrentRuntimeRulesVersion;
         public WorldSaveData() { }
         // Missing JSON must not silently inherit today's runtime identifier.
@@ -123,7 +123,8 @@ namespace ForesTycoon
             or "forestycoon-simulation/2026-12-12.1"
             or "forestycoon-simulation/2026-12-12.2"
             or "forestycoon-simulation/2026-12-12.3"
-            or "forestycoon-simulation/2026-12-12.4";
+            or "forestycoon-simulation/2026-12-12.4"
+            or "forestycoon-simulation/2026-12-15.1";
         internal WorldCheckpointData ReplayCheckpoint {
             get {
                 var state = Version < 18 && Checkpoint != null
