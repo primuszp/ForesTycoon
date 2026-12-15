@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ForesTycoon.Ecology;
+using static ForesTycoon.Rules.MissionGoal;
 
 namespace ForesTycoon;
 
@@ -13,16 +14,9 @@ internal sealed record EstateYear(long Year, int PlantedTiles, int TendedTiles, 
 
 internal static class EstateGoals
 {
-    internal const string Plant = "world.annualPlantedHectares", Tend = "world.annualTendedHectares",
-        Access = "world.connectedCompartments", Deliver = "world.annualDeliveredTimber";
-
-    internal static bool IsEstate(string metric) => metric is Plant or Tend or Access or Deliver;
     internal static string Unit(string metric) => metric switch {
         Plant or Tend => "ha", Access => "db", Deliver or "world.deliveredTimber" => "m³", _ => ""
     };
-
-    internal static bool ValidTarget(string metric, double target) =>
-        double.IsFinite(target) && (!IsEstate(metric) || target >= 0 && (metric != Access || target == Math.Truncate(target)));
 
     internal static string Value(string metric, double value, double? target = null)
     {

@@ -246,8 +246,8 @@ namespace ForesTycoon.Editor
                 } else if (worldFile != null) {
                     savedSmokeMap = sandbox.Map;
                     editor.OpenSavedPreview(sandbox, worldFile);
-                } else if (VerifyForestYear && sandbox.Missions.Any(m => EstateGoals.IsEstate(m.Metric))) {
-                    editor.ShowMissions(sandbox.Missions.ToList().FindIndex(m => EstateGoals.IsEstate(m.Metric)));
+                } else if (VerifyForestYear && sandbox.Missions.Any(m => MissionGoal.IsEstate(m.Metric))) {
+                    editor.ShowMissions(sandbox.Missions.ToList().FindIndex(m => MissionGoal.IsEstate(m.Metric)));
                 } else if (previewProbe != null || HaulCycle != null || PaperProbe != null || PickupProbe != null) editor.ShowWorldPreview = true;
                 else Close();
             }

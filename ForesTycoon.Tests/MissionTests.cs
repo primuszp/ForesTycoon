@@ -30,13 +30,45 @@ public sealed class MissionTests
         project.World.Missions.Add(new MissionGoal { Id = "nincs", Title = "Nincs", Metric = "stock.nincs", Target = 1 });
         var copy = RuleProject.FromJson(project.ToJson());
         Assert.Equal(4, copy.World.Missions.Count);
+        var goals = copy.World.Missions.ToArray();
+        copy.World.Missions.RemoveAt(3);
         using var world = WorldLoader.CreateProject(copy);
         for (int i = 0; i < 120; i++) world.Update(1d / 30);
-        var status = world.MissionStatus().ToDictionary(m => m.Goal.Id);
+        var status = world.MissionStatus(goals).ToDictionary(m => m.Goal.Id);
         Assert.Equal(MissionState.Reached, status["fak"].State);
         Assert.Equal(MissionState.Active, status["kevés"].State);
         Assert.Equal(MissionState.Failed, status["ár"].State);
         Assert.NotNull(status["nincs"].Error);
+    }
+
+    [Theory]
+    [InlineData("world.connectedCompartments", 1.5)]
+    [InlineData("world.annualDeliveredTimber", -1)]
+    [InlineData("world.annualDeliveredTimbr", 1)]
+    [InlineData("stock.absent", 1)]
+    public void InvalidGoalsRemainEditableButCannotBePublished(string metric, double target)
+    {
+        var project = GameWorld.DefaultRuleProject();
+        project.World = GameWorld.DefaultScenario(11, 16);
+        project.World.Missions.Add(new() { Title = "Próba", Metric = metric, Target = target });
+        var draft = EditorProjectLoader.Prepare(project);
+        var error = Assert.Throws<InvalidDataException>(() => GameWorld.ValidateRuleProject(draft));
+        Assert.Contains("Próba", error.Message);
+        Assert.Contains(metric, error.Message);
+        draft.World.Missions.Single().Metric = "world.balance";
+        GameWorld.NormalizeRuleProject(draft);
+    }
+
+    [Fact]
+    public void RemovingAMissionStockInvalidatesPublication()
+    {
+        var project = GameWorld.DefaultRuleProject();
+        project.World = GameWorld.DefaultScenario(11, 16);
+        project.Dynamics.Stocks.Add(new() { Id = "water", Name = "Víz" });
+        project.World.Missions.Add(new() { Metric = "stock.water" });
+        GameWorld.NormalizeRuleProject(project);
+        project.Dynamics.Stocks.Clear();
+        Assert.Throws<InvalidDataException>(() => GameWorld.NormalizeRuleProject(project));
     }
 
     [Fact]

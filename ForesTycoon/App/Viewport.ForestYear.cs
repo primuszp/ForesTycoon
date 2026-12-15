@@ -27,8 +27,8 @@ sealed partial class Viewport
             var task = yearOwner == world.Logistics && world.Tuning[Tune.ForestWorkReach] > 0
                 ? yearView?.GoalAction(key) : null;
             var icon = key switch {
-                EstateGoals.Plant => GameIcon.Plant, EstateGoals.Tend => GameIcon.Tend,
-                EstateGoals.Access => GameIcon.Road, _ => GameIcon.Timber
+                MissionGoal.Plant => GameIcon.Plant, MissionGoal.Tend => GameIcon.Tend,
+                MissionGoal.Access => GameIcon.Road, _ => GameIcon.Timber
             };
             bool done = m.State == MissionState.Reached;
             var accent = m.Error != null || m.State == MissionState.Failed ? HudTheme.Bad :

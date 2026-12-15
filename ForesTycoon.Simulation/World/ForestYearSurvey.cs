@@ -20,10 +20,10 @@ internal sealed record ForestYearSurvey(WorkSeason Plant, WorkSeason Care, WorkS
     {
         foreach (var task in Jobs) {
             bool matches = metric switch {
-                EstateGoals.Plant => task.Job == ForestJob.Plant,
-                EstateGoals.Tend => task.Job == ForestJob.Tend,
-                EstateGoals.Access => task.Job is ForestJob.Depot or ForestJob.Repair or ForestJob.Connect or ForestJob.Maintain,
-                EstateGoals.Deliver => task.Job is ForestJob.Haul or ForestJob.Mark or ForestJob.Thin or ForestJob.Transport,
+                MissionGoal.Plant => task.Job == ForestJob.Plant,
+                MissionGoal.Tend => task.Job == ForestJob.Tend,
+                MissionGoal.Access => task.Job is ForestJob.Depot or ForestJob.Repair or ForestJob.Connect or ForestJob.Maintain,
+                MissionGoal.Deliver => task.Job is ForestJob.Haul or ForestJob.Mark or ForestJob.Thin or ForestJob.Transport,
                 _ => false
             };
             if (matches) return task;

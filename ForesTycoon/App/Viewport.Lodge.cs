@@ -351,7 +351,7 @@ namespace ForesTycoon
             missionProgress.Clear();
             annualProgress.Clear();
             foreach (var m in world.MissionStatus()) {
-                if (EstateGoals.IsEstate(m.Goal.Metric)) annualProgress.Add(m);
+                if (MissionGoal.IsEstate(m.Goal.Metric)) annualProgress.Add(m);
                 else missionProgress.Add(m);
                 if (missionStates.TryGetValue(m.Goal.Id, out var before) && before != m.State && m.State != MissionState.Active)
                     AddJournal((m.State == MissionState.Reached ? "Küldetés teljesítve: " : "Küldetés lejárt: ") + m.Goal.Title,

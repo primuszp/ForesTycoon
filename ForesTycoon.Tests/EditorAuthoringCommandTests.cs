@@ -75,6 +75,10 @@ public sealed class EditorAuthoringCommandTests
         Assert.Throws<ArgumentException>(() => scene.SetMissionDeadline(mission, double.PositiveInfinity));
         Assert.Equal(version, document.Version); Assert.Equal(count, document.History.Count); Assert.True(document.History.CanRedo);
         scene.SetMissionDeadline(mission, 2000); Assert.Equal(1000, mission.DeadlineYear);
+        scene.SetMissionMetric(mission, "world.balance");
+        scene.SetMissionCondition(mission, ">=", -1);
+        Assert.Throws<ArgumentException>(() => scene.SetMissionMetric(mission, MissionGoal.Deliver));
+        Assert.Equal("world.balance", mission.Metric);
     }
     [Fact]
     public void HorizonCommandsMaterializeInheritedProfilesAndEnforceLimits()

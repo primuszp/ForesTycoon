@@ -18,6 +18,7 @@ internal sealed class EditorWorldPreview : IDisposable
     private ulong frameNumber;
     private double elapsed;
     internal int ActiveVoices => presenter.Audio.ActiveVoices;
+    internal bool MachineAudioAvailable => presenter.Audio.MachineAudioAvailable;
     internal WorldPresentationFrame Frame => presenter.Frame;
     internal bool Muted { get => presenter.Audio.Muted; set => presenter.Audio.Muted = value; }
 

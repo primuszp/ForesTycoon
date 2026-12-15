@@ -64,10 +64,10 @@ internal static class ForestYearScenario
             Metric = "world.deliveredTimber", Target = 1 });
         void Annual(string id, string title, string metric, double target, string help) =>
             project.World.Missions.Add(new MissionGoal { Id = id, Title = title, Metric = metric, Target = target, Description = help });
-        Annual("telepites", "Telepítés", EstateGoals.Plant, .09, "Ültesd be a Malomréti tisztást, vagy válassz másik elérhető, üres területet.");
-        Annual("apolas", "Ápolás", EstateGoals.Tend, .09, "Ápold a fiatal telepítést a vegetációs időszakban. Évente egyszer számít.");
-        Annual("utkapcsolat", "Útbekötés", EstateGoals.Access, 3, "Kösd be a Felső-rétet a gépudvar hálózatába. A részlet minden csempéje legyen elérhető.");
-        Annual("szallitas", "Szállítás", EstateGoals.Deliver, 4, "A fűrésztelepre vagy más üzembe érkező fa számít. Közúton és kisvasúton is szállíthatsz.");
+        Annual("telepites", "Telepítés", MissionGoal.Plant, .09, "Ültesd be a Malomréti tisztást, vagy válassz másik elérhető, üres területet.");
+        Annual("apolas", "Ápolás", MissionGoal.Tend, .09, "Ápold a fiatal telepítést a vegetációs időszakban. Évente egyszer számít.");
+        Annual("utkapcsolat", "Útbekötés", MissionGoal.Access, 3, "Kösd be a Felső-rétet a gépudvar hálózatába. A részlet minden csempéje legyen elérhető.");
+        Annual("szallitas", "Szállítás", MissionGoal.Deliver, 4, "A fűrésztelepre vagy más üzembe érkező fa számít. Közúton és kisvasúton is szállíthatsz.");
         RuleProject.WriteAtomic(path, project.ToJson());
         Console.WriteLine(Path.GetFullPath(path));
     }

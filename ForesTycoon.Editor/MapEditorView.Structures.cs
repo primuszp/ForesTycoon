@@ -279,7 +279,7 @@ internal sealed partial class MapEditorView
         highlighted = null;
         RailwayPanel(world, current);
         int additions = scene.World.Roads.Count + scene.World.Sawmills.Count + scene.World.Depots.Count;
-        EditorStyle.Section(additions > 0 ? $"Utak és épületek ({additions})" : "Utak és épületek");
+        EditorStyle.Section($"Kezdőpályába mentve · utak és épületek ({additions})");
         int remove = -1; string removeKind = null;
         void Row(string kind, int i, string text)
         {
@@ -313,6 +313,7 @@ internal sealed partial class MapEditorView
             highlighted = null;
             ApplyScenario(world, "Építmény eltávolítva.");
         }
+        EditorStyle.Section("Csak a tesztvilágban");
         if (industry != ForestIndustry.EstateSawmill && selectedTile >= 0 && ImGui.SmallButton("Saját üzem építése a kijelölt csempén"))
             world.QueuePlantInvestment(selectedTile, industry);
         if (selectedTile >= 0 && world.Logistics.StackAt(selectedTile) == null &&

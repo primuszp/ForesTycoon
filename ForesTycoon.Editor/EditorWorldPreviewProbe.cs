@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using OpenTK.Mathematics;
 
 namespace ForesTycoon.Editor;
@@ -21,11 +22,16 @@ internal sealed class EditorWorldPreviewProbe
             frame.Ambience.Paused != sandbox.IsPaused || frame.Ambience.YearFraction != world.PresentationEnvironment.YearFraction)
             throw new InvalidOperationException("Editor scene and sound disagree with the sandbox.");
         if (++frames == 1) {
+            if (verifyForestYear && !frame.Profile.MachineSounds.Values.Any(b => b.Enabled && b.File.Length > 0))
+                throw new InvalidOperationException("The forest year sound test requires a vehicle WAV binding.");
+            if (verifyForestYear && !preview.MachineAudioAvailable)
+                throw new InvalidOperationException("Vehicle audio unavailable. Check OpenAL and the assigned WAV files.");
             initialTick = frame.View.SimulationTick;
             pausedTime = frame.View.SimulationTimeSeconds;
             timer.Start();
         }
-        if (timer.Elapsed.TotalSeconds > 60) throw new TimeoutException("No active vehicle sound in the running editor preview.");
+        if (timer.Elapsed.TotalSeconds > 60) throw new TimeoutException(verifyForestYear
+            ? "No active vehicle sound in the running editor preview." : "Editor preview did not advance.");
         if (frames <= 3) {
             if (!frame.Ambience.Paused || frame.View.SimulationTimeSeconds != pausedTime || initialTick != world.SimulationTick)
                 throw new InvalidOperationException("The paused editor scene advanced.");
@@ -42,7 +48,7 @@ internal sealed class EditorWorldPreviewProbe
             resumed = true;
             return false;
         }
-        if (frame.View.SimulationTick <= initialTick || frame.Emitters.Count == 0 || preview.ActiveVoices == 0) return false;
+        if (frame.View.SimulationTick <= initialTick || verifyForestYear && (frame.Emitters.Count == 0 || preview.ActiveVoices == 0)) return false;
         if (!pauseRequested) {
             sandbox.TogglePause();
             pauseRequested = true;

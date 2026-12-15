@@ -86,7 +86,12 @@ partial class SimulationWorld
         _ = new PresentationProfile(copy.Presentation);
         var tuning = GameTuning.FromOverrides(copy.Tuning);
         var runtime = new DynamicsRuntime(copy.Dynamics, RuleWorldFields, readWorld);
-        var policy = new WorldBehaviorPolicy(copy.Behaviors, DynamicsRuntime.Keys(copy.Dynamics, RuleWorldFields), runtime.Read, prepareExecutables);
+        var keys = DynamicsRuntime.Keys(copy.Dynamics, RuleWorldFields);
+        if (copy.World != null)
+            foreach (var goal in copy.World.Missions)
+                if (!keys.Contains(goal.Metric))
+                    throw new InvalidDataException($"{goal.Title}: ismeretlen küldetésmutató ({goal.Metric}).");
+        var policy = new WorldBehaviorPolicy(copy.Behaviors, keys, runtime.Read, prepareExecutables);
         var engine = new RuleEngine(copy.Rules, copy.Fields, copy.Dynamics.Stocks.Select(s => s.Id), readRule ?? (_ => 0), prepareExecutables) { RemovedStarters = copy.RemovedStarters };
         return (copy, tuning, runtime, policy, engine);
     }

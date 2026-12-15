@@ -14,6 +14,7 @@ internal sealed class WorldAudioPlayer(bool keepCurrent = false) : IDisposable
     internal float Master = .7f, Ambience = .7f, Wildlife = .6f;
     internal bool Muted;
     internal bool Available => ambient != null || machines != null;
+    internal bool MachineAudioAvailable => machines != null;
     internal int ActiveVoices => (machines?.Output as OpenAlAudioOutput)?.ActiveSpatialVoices ?? 0;
 
     internal void Update(WorldPresentationFrame frame, double elapsed, bool focused)

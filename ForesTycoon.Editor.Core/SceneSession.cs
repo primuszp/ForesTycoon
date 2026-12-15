@@ -75,6 +75,7 @@ internal sealed class SceneSession
     internal GroundMaterialView AddMaterial(GroundMaterialView source) => View(editor.AddMaterial(Resolve(source)))!;
     internal void RenameMission(MissionView mission, string id) => editor.RenameMission(Resolve(mission), id);
     internal void SetMissionTitle(MissionView mission, string title) => editor.SetMissionTitle(Resolve(mission), title);
+    internal IEnumerable<(string Key, string Name)> MissionStocks => editor.MissionStocks;
     internal void SetMissionMetric(MissionView mission, string metric) => editor.SetMissionMetric(Resolve(mission), metric);
     internal void SetMissionCondition(MissionView mission, string comparison, double target) => editor.SetMissionCondition(Resolve(mission), comparison, target);
     internal void SetMissionDeadline(MissionView mission, double year) => editor.SetMissionDeadline(Resolve(mission), year);

@@ -62,7 +62,7 @@ internal static class RoadTrafficTrack
         project.World = WorldLoader.CaptureScenario(world);
         project.Name = project.World.Name = "Két kereszteződés – három rönkszállító";
         project.World.Missions.Add(new MissionGoal {
-            Id = "utproba", Title = "A két üzem kiszolgálása",
+            Id = "utproba", Title = "Szállíts összesen több mint 80 m³ fát",
             Description = "Indítsd el az időt. A három kamion a rakodókról a fűrésztelepre és a papírgyárba szállít. A kezdő 80 m³ után az új kitermelésre is szükség van.",
             Metric = "world.deliveredTimber", Target = 80.01 });
         RuleProject.WriteAtomic(path, project.ToJson());

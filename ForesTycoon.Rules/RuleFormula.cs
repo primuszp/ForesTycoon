@@ -883,6 +883,12 @@ public sealed class WorldScenario
 /// </summary>
 public sealed class MissionGoal
 {
+    public const string Plant = "world.annualPlantedHectares", Tend = "world.annualTendedHectares",
+        Access = "world.connectedCompartments", Deliver = "world.annualDeliveredTimber";
+    public static bool IsEstate(string metric) => metric is Plant or Tend or Access or Deliver;
+    public static bool ValidTarget(string metric, double target) =>
+        double.IsFinite(target) && (!IsEstate(metric) || target >= 0 && (metric != Access || target == Math.Truncate(target)));
+
     public static readonly string[] Comparisons = { ">=", "<=" };
     public string Id { get; set; } = "kuldetes";
     public string Title { get; set; } = "Új küldetés";
@@ -899,8 +905,10 @@ public sealed class MissionGoal
         if (string.IsNullOrWhiteSpace(Title) || Description == null || string.IsNullOrWhiteSpace(Metric)
             || !(Metric.StartsWith("world.", StringComparison.Ordinal) || Metric.StartsWith("stock.", StringComparison.Ordinal)))
             throw new InvalidDataException($"{Title}: a küldetésnek címe és world.* vagy stock.* mérőszáma legyen.");
-        if (Array.IndexOf(Comparisons, Comparison) < 0 || !double.IsFinite(Target) || !(DeadlineYear is >= 0 and <= 1000))
-            throw new InvalidDataException($"{Title}: érvénytelen feltétel, cél vagy határidő (0–1000 év).");
+        if (Array.IndexOf(Comparisons, Comparison) < 0 || !(DeadlineYear is >= 0 and <= 1000))
+            throw new InvalidDataException($"{Title}: érvénytelen feltétel vagy határidő (0–1000 év).");
+        if (!ValidTarget(Metric, Target))
+            throw new InvalidDataException($"{Title} ({Metric}): érvénytelen célérték ({Target}). A birtokcél nem lehet negatív, a részletek száma egész legyen.");
     }
 }
 

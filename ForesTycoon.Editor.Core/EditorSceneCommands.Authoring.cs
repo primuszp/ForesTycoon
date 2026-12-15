@@ -121,18 +121,26 @@ internal sealed partial class EditorSceneCommands
         if (string.IsNullOrWhiteSpace(title)) throw new ArgumentException("A küldetés címe nem lehet üres.", nameof(title));
         Edit(mission, value => value.Title = title);
     }
+    internal IEnumerable<(string Key, string Name)> MissionStocks =>
+        document.Dynamics.Draft.Stocks.Select(s => ("stock." + s.Id, s.Name));
     internal void SetMissionMetric(MissionGoal mission, string metric)
     {
         RequireTarget(mission);
         if (metric == null || !(metric.StartsWith("world.", StringComparison.Ordinal) || metric.StartsWith("stock.", StringComparison.Ordinal))) throw new ArgumentException("A mérőszám world.* vagy stock.* kulcs legyen.", nameof(metric));
+        CheckCondition(metric, mission.Target);
         Edit(mission, value => value.Metric = metric);
     }
     internal void SetMissionCondition(MissionGoal mission, string comparison, double target)
     {
         RequireTarget(mission);
-        if (!MissionGoal.Comparisons.Contains(comparison) || !EstateGoals.ValidTarget(mission.Metric, target))
-            throw new ArgumentException("Érvénytelen küldetésfeltétel. A birtokcél nem lehet negatív, a részletek száma egész legyen.");
+        if (!MissionGoal.Comparisons.Contains(comparison)) throw new ArgumentException("Érvénytelen összehasonlítás.");
+        CheckCondition(mission.Metric, target);
         Edit(mission, value => { value.Comparison = comparison; value.Target = target; });
+    }
+    private static void CheckCondition(string metric, double target)
+    {
+        if (!MissionGoal.ValidTarget(metric, target))
+            throw new ArgumentException("Érvénytelen küldetésfeltétel. A birtokcél nem lehet negatív, a részletek száma egész legyen.");
     }
     internal void SetMissionDeadline(MissionGoal mission, double year)
     {

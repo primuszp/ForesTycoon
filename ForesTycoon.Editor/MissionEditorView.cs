@@ -47,7 +47,7 @@ internal sealed class MissionEditorView(EditorPageContext context)
         }
         selectedMission = Math.Clamp(selectedMission, 0, missions.Count - 1);
         var progress = scene.MissionStatus(world).ToArray();
-        if (missions.Any(m => EstateGoals.IsEstate(m.Metric))) DrawEstateGoals(world, progress);
+        if (missions.Any(m => MissionGoal.IsEstate(m.Metric))) DrawEstateGoals(world, progress);
         var goal = missions[selectedMission];
         EditorStyle.Section("Küldetés");
         float field = Math.Clamp(ImGui.GetContentRegionAvail().X - 115, 200, 765);
@@ -62,13 +62,15 @@ internal sealed class MissionEditorView(EditorPageContext context)
         if (ImGui.BeginCombo("Mérőszám", current))
         {
             foreach (var (key, name) in GameWorld.MissionMetrics)
-                if (ImGui.Selectable(name, goal.Metric == key)) scene.SetMissionMetric(goal, key);
+                if (ImGui.Selectable(name, goal.Metric == key)) context.Try(() => scene.SetMissionMetric(goal, key));
+            foreach (var (key, name) in scene.MissionStocks)
+                if (ImGui.Selectable($"{name} ({key})", goal.Metric == key)) context.Try(() => scene.SetMissionMetric(goal, key));
             ImGui.EndCombo();
         }
         if (field >= 590) ImGui.SameLine();
         ImGui.SetNextItemWidth(Math.Min(field, 315));
         if (ImGui.InputText("Kulcs", ref metric, 128) && (metric.StartsWith("world.", StringComparison.Ordinal) || metric.StartsWith("stock.", StringComparison.Ordinal)))
-            scene.SetMissionMetric(goal, metric);
+            context.Try(() => scene.SetMissionMetric(goal, metric));
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Bármely world.* mező vagy a dinamika egy stock.* készlete.");
         int comparison = Math.Max(0, Array.IndexOf(MissionGoal.Comparisons, goal.Comparison));
         ImGui.SetNextItemWidth(124);
@@ -108,7 +110,7 @@ internal sealed class MissionEditorView(EditorPageContext context)
         ImGui.TableHeadersRow();
         for (int i = 0; i < missions.Count; i++) {
             var m = missions[i];
-            if (!EstateGoals.IsEstate(m.Metric)) continue;
+            if (!MissionGoal.IsEstate(m.Metric)) continue;
             var current = progress[i];
             string unit = EstateGoals.Unit(m.Metric);
             ImGui.PushID(i);
