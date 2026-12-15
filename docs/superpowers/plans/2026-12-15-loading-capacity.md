@@ -24,7 +24,7 @@
 - A departing truck cannot create negative receipts. Selection and zoom cannot advance time.
 - Checkpoint during a queue must preserve priority, grades and money.
 
-### 1. Release usable approaches
+### Task 1 — Release usable approaches
 
 **Files** — World/Vehicles/VehicleSystem.{RightOfWay,Traffic}.cs, tests/RoadTraffic{Track,}Tests.cs.
 
@@ -36,7 +36,7 @@
 - [ ] Run RoadTraffic tests and unchanged control. Both mills must progress after tick 900.
 - [ ] Commit the reservation fix.
 
-### 2. Choose available access and build it
+### Task 2 — Choose available access and build it
 
 **Files** — World/Cargo/ForestryLogistics.{Navigation,Fleet,Machines}.cs, World/Vehicles/VehicleSystem.RightOfWay.cs, World/RoadNetworkPlan.cs, game/App/Viewport.{RoadBuffers,TimberHaul}.cs, tests/{RoadNetworkPlan,RoadTrafficTrack,Fleet}Tests.cs.
 
@@ -48,7 +48,7 @@
 - [ ] Use existing road tool with endpoint candidates, projected access and cost, confirmation and revalidation. Test the groups above plus TimberHaulTests.
 - [ ] Commit access and construction.
 
-### 3. Prove throughput
+### Task 3 — Prove throughput
 
 **Files** — ForesTycoon.Desktop/Diagnostics/RoadTrafficTrack.cs, ForesTycoon.Diagnostics/TrafficRuleBenchmark.cs, tests/RoadTrafficTrackTests.cs.
 
@@ -60,7 +60,7 @@
 - [ ] Run benchmark and tests. Preserve 264.44 m³ control within 0.01 m³.
 - [ ] Commit reproducible evidence.
 
-### 4. Render and compare
+### Task 4 — Render and compare
 
 **Files** — World/SimulationWorld.Tick.cs, World/Cargo/ForestryLogistics.Fleet.cs, game/UI/DepotPanel.cs, game/App/Viewport.TimberHaul.cs, game/Terrain/Render/Terrain.{OrderOverlay,RoadRender}.cs, tests/TimberHaulTests.cs.
 
@@ -72,7 +72,7 @@
 - [ ] Run tests and inspect 1280 × 720 and 1920 × 1080 captures and render cost.
 - [ ] Commit presentation.
 
-### 5. Save and long run
+### Task 5 — Save and long run
 
 **Files** — World/Persistence/{WorldSaveData,WorldCheckpointData,LogisticsCheckpoint}.cs, tests/RoadTrafficTrackTests.cs, ForesTycoon.Diagnostics/TrafficRuleBenchmark.cs.
 
