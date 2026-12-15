@@ -138,6 +138,8 @@ public sealed class TerrainWeatherGameplayTests(ITestOutputHelper output)
             world.QueuePlaceDepot(67);
             world.QueueStackSite(151, false);
             world.QueueHarvestForestArea(136, 136);
+            // Rain delays the first cut, so wear would otherwise slow the wet machine more.
+            world.QueueTuning(new Dictionary<string, double> { [nameof(Tune.WearPacePenalty)] = 0 });
             world.QueueWeather(rain ? WeatherPreset.Rain : WeatherPreset.Sunny, rain ? 20 : 0, 600);
             world.ExecutePendingCommands();
             world.Environment.Update(150);
