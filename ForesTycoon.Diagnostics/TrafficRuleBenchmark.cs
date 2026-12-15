@@ -15,12 +15,16 @@ internal static class TrafficRuleBenchmark
         using var snapshot = new MemoryStream();
         baseline.Save(snapshot);
         for (int i = 0; i < 400; i++) baseline.Update(1d / 30);
+        foreach (bool expanded in new[] { false, true })
         foreach (int count in new[] { 3, 12, 40 }) {
             snapshot.Position = 0;
             using var world = RoadTrafficTrack.Create();
             world.Load(snapshot);
             var l = world.Logistics;
+            if (expanded) RoadTrafficTrack.Expand(world);
             RoadTrafficTrack.AddTraffic(world, count);
+            var delays = new Dictionary<string, double>();
+            int parallel = 0;
             double waiting = 0;
             const int ticks = 1800;
             var elapsed = new double[ticks];
@@ -30,15 +34,25 @@ internal static class TrafficRuleBenchmark
                 long start = Stopwatch.GetTimestamp();
                 world.Update(1d / 30);
                 elapsed[i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                int loading = 0;
                 foreach (var t in l.Trucks) {
+                    if (t.Source == l.Stacks[0] && t.Vehicle is { Transit: false, TransportState: VehicleTransportState.Loading, CargoAmount: > 0 }) loading++;
                     if (t.Vehicle?.SteeringBlockedReason is {} reason) throw new InvalidOperationException(reason);
-                    if (t.Vehicle?.TrafficWait > 0) waiting += l.Vehicles.TimeScale / 30;
+                    if (t.Vehicle?.TrafficWait > 0) {
+                        var key = t.Vehicle.TrafficReason;
+                        double step = l.Vehicles.TimeScale / 30;
+                        waiting += step;
+                        delays[key] = delays.GetValueOrDefault(key) + step;
+                    }
                 }
+                parallel = Math.Max(parallel, loading);
             }
             Array.Sort(elapsed);
             int changes = l.Trucks.Sum(t => t.Vehicle?.RouteChanges ?? 0);
             Console.WriteLine(FormattableString.Invariant(
-                $"trucks={count} ticks={ticks} p95_ms={elapsed[ticks * 95 / 100 - 1]:F3} total_wait_s={waiting:F1} route_changes={changes} delivered_m3={world.DeliveredTimber:F2}"));
+                $"expanded={expanded} trucks={count} max_loading={parallel} wait_per_truck_s={waiting/count:F1} ticks={ticks} p95_ms={elapsed[ticks * 95 / 100 - 1]:F3} total_wait_s={waiting:F1} route_changes={changes} delivered_m3={world.DeliveredTimber:F2}"));
+            Console.WriteLine("mills_m3=" + string.Join("/", l.Mills.Select(m => m.Received.ToString("F2"))) +
+                " wait_s=" + string.Join(", ", delays.Select(p => $"{p.Key} {p.Value:F1}")));
             if (l.Mills.Where((mill, i) => mill.Received <= halfway[i]).Any())
                 throw new InvalidOperationException("A mill received no timber in the second half of the run.");
         }

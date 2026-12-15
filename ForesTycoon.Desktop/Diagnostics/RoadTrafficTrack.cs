@@ -55,6 +55,16 @@ internal static class RoadTrafficTrack
         } catch { world.Dispose(); throw; }
     }
 
+    internal static void Expand(SimulationWorld world)
+    {
+        // A second approach runs along the south of the shared landing to the paper mill.
+        foreach (var (a,b) in new[] { (5, 11), (11, 107), (74, 75) }) {
+            world.QueueRoadPath(a, b, false, RoadPaving.Macadam);
+            world.ExecutePendingCommands();
+            if (!world.Map.IsRoadTile(b)) throw new InvalidDataException($"Road {a}–{b} failed: {world.Logistics.Status}");
+        }
+    }
+
     internal static void AddTraffic(SimulationWorld world, int count)
     {
         var l = world.Logistics;

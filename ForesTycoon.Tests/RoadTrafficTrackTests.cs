@@ -3,6 +3,34 @@ namespace ForesTycoon.Tests;
 [Collection("SpeciesBook")]
 public sealed class RoadTrafficTrackTests
 {
+    [Fact]
+    public void ExpandedLandingDeliversAnExtraLoadWithTwelveTrucks()
+    {
+        static double Run(int count, bool upgrade)
+        {
+            using var world = RoadTrafficTrack.Create();
+            foreach (var stack in world.Logistics.Stacks) stack.Add(1000, 100000);
+            if (upgrade) RoadTrafficTrack.Expand(world);
+            RoadTrafficTrack.AddTraffic(world, count);
+            bool parallel = false;
+            double[] first = [];
+            for (int i = 0; i < 1800; i++) {
+                if (i == 900) first = world.Logistics.Mills.Select(m => m.Received).ToArray();
+                world.Update(1d / 30);
+                parallel |= world.Logistics.Trucks.Where(t => t.Source == world.Logistics.Stacks[0] &&
+                    t.Vehicle is { TransportState: VehicleTransportState.Loading, CargoAmount: > 0, Transit: false })
+                    .Select(t => t.Vehicle.Route[0]).Distinct().Count() >= 2;
+            }
+            Assert.All(world.Logistics.Mills, (m, i) => Assert.True(m.Received > first[i], $"Mill {i} stalled at {m.Received}"));
+            if (upgrade && count == 12) Assert.True(parallel, $"No simultaneous loading at {world.DeliveredTimber}");
+            return world.DeliveredTimber;
+        }
+
+        double original = Run(12, false), three = Run(3, true), twelve = Run(12, true);
+        Assert.True(twelve >= Math.Max(original, three) + Vehicle.StandardCapacity,
+            $"Single access {original}, expanded with 3 trucks {three}, with 12 trucks {twelve}");
+    }
+
     [Theory]
     [InlineData("forestycoon-simulation/2026-12-03.1")]
     [InlineData("forestycoon-simulation/2026-12-12.4")]
