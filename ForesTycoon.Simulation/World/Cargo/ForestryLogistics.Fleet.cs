@@ -42,6 +42,7 @@ namespace ForesTycoon
         internal TimberGrades Grades;
         internal bool HomeRequested;
         internal bool YieldingBay;
+        internal double BayPriority;
         internal bool OnHaul => Phase is TruckPhase.ToWork or TruckPhase.Working || YieldingBay;
         internal bool RepeatHaul;
         internal float PlannedLoad;
@@ -172,10 +173,14 @@ namespace ForesTycoon
         private IEnumerable<int> StartShuttleWork(FleetTruck truck, int[] route)
         {
             ChargeTruckFuel(truck);
+            bool arrived = truck.Vehicle?.TransitArrived == true;
             if (truck.Vehicle != null) Vehicles.Remove(truck.Vehicle);
             var result = new WorkResult<Vehicle>();
             foreach (int unit in Vehicles.SpawnFleetWork(route, new[] { truck.Source.Tile }, truck.Destination, false, result)) yield return unit;
             truck.Vehicle = result.Value;
+            if (arrived && AvailableFor(truck) <= 0) truck.Vehicle.TransportState = VehicleTransportState.Waiting;
+            truck.Vehicle.TrafficWait = truck.BayPriority;
+            truck.BayPriority = 0;
             truck.PlannedLoad = 0;
             truck.FuelCharged = 0;
             truck.Phase = TruckPhase.Working;
@@ -184,6 +189,7 @@ namespace ForesTycoon
         internal void SendHome(FleetTruck truck)
         {
             if (truck.Phase == TruckPhase.Parked || truck.Phase == TruckPhase.ToHome && !truck.YieldingBay) return;
+            truck.BayPriority = 0;
             truck.YieldingBay = false;
             truck.RepeatHaul = false;
             truck.HomeRequested = true;
@@ -299,7 +305,12 @@ namespace ForesTycoon
             var result = new WorkResult<(int[] Path, float Cost)>();
             foreach (int unit in BestTruckPathWork(truck, from, terrain.FindNetworkDocks(truck.Home.Footprint), result)) yield return unit;
             int[] path = result.Value.Path;
-            if (path.Length == 0) { Status = "A teherautó nem talál engedélyezett hazautat."; yield break; }
+            if (path.Length == 0) {
+                if (yieldBay) truck.Vehicle.RouteBlocked = true;
+                Status = "A teherautó nem talál engedélyezett hazautat.";
+                yield break;
+            }
+            if (yieldBay) truck.BayPriority = truck.Vehicle.TrafficWait;
             if (path.Length < 2 && !yieldBay) { Park(truck); yield break; }
             foreach (int unit in TransitWork(truck, path, TruckPhase.ToHome)) yield return unit;
             truck.YieldingBay = yieldBay;
@@ -308,7 +319,7 @@ namespace ForesTycoon
         private IEnumerable<int> TransitWork(FleetTruck truck, int[] path, TruckPhase phase)
         {
             if (truck.Vehicle != null) Vehicles.Remove(truck.Vehicle);
-            truck.Vehicle = null; truck.FuelCharged = 0;
+            truck.FuelCharged = 0;
             var spawned = new WorkResult<Vehicle>();
             foreach (int unit in Vehicles.SpawnFleetWork(path, null, -1, true, spawned)) yield return unit;
             truck.Vehicle = spawned.Value;
@@ -322,6 +333,7 @@ namespace ForesTycoon
             ChargeTruckFuel(truck);
             if (truck.Vehicle != null && Vehicles.Contains(truck.Vehicle)) Vehicles.Remove(truck.Vehicle);
             truck.Vehicle = null; truck.FuelCharged = 0; truck.Phase = TruckPhase.Parked;
+            truck.BayPriority = 0;
             truck.YieldingBay = false;
             truck.RepeatHaul = false; truck.Source = null; truck.Target = null; truck.Destination = -1; truck.HomeRequested = false;
         }

@@ -488,8 +488,12 @@ namespace ForesTycoon
             foreach (var t in Trucks) {
                 if (t.Vehicle is not {} v || v.TransitArrived) continue;
                 double at = VehicleRoadRoute.Directed(v.RoutePosition, v.Route.Length - 1, out _);
-                if (v.Route[0] == tile && VehicleSystem.InsideStopLine(at) ||
-                    v.Route[^1] == tile && VehicleSystem.InsideStopLine(v.Route.Length - 1 - at)) return true;
+                double gap = v.Route[0] == tile ? at : v.Route[^1] == tile ? v.Route.Length - 1 - at : double.PositiveInfinity;
+                if (VehicleSystem.InsideStopLine(gap)) return true;
+                if (gap <= VehicleSystem.StopLine + 1e-6 && !v.Broken && !v.RouteBlocked &&
+                    (t.Phase == TruckPhase.ToWork || v.TransportState == VehicleTransportState.Returning ? AvailableFor(t) > 0 :
+                        v.TransportState == VehicleTransportState.Hauling && (t.Target == null || t.Target.FreeSpace >= v.CargoAmount)) &&
+                    VehicleSystem.BayOrder(v, gap).CompareTo((-machine.WorkTime, 1d, machine.Id, 1)) < 0) return true;
             }
             return false;
         }
@@ -519,7 +523,11 @@ namespace ForesTycoon
                 int from = machine.Path[segment], to = machine.Path[segment + 1];
                 if (machine.Kind == ForestMachineKind.Forwarder && segment == machine.Path.Length - 2 &&
                     machine.Goal is ForestMachineState.Loading or ForestMachineState.Unloading &&
-                    machine.PathPosition <= segment && BayUnavailable(machine, to)) yield break;
+                    machine.PathPosition <= segment && BayUnavailable(machine, to)) {
+                    // Drive resets this saved clock both on dispatch and arrival.
+                    machine.WorkTime += dt;
+                    yield break;
+                }
                 var first = DrivingCentre(from);
                 var last = DrivingCentre(to);
                 float grade = SegmentGrade(first, last);
@@ -787,9 +795,13 @@ namespace ForesTycoon
                 if (space <= 0 && machine.Cargo + machine.LogTransferVolume > .0001f) {
                     // A partial drop filled the stack. Leave by the approach and retry from there.
                     if (machine.Path.Length > 1 && CanMachineTraverse(machine, machine.Tile, machine.Path[^2]) &&
-                        Trucks.Exists(t => t.OnHaul && t.Source?.Tile == transferTile)) {
+                        (Trucks.Exists(t => t.OnHaul && t.Source?.Tile == transferTile) ||
+                         Machines.Exists(m => m != machine && m.Source?.Tile == transferTile))) {
                         StowGrapple(machine);
-                        Drive(machine, [machine.Tile, machine.Path[^2]], ForestMachineState.Parked);
+                        int rear = machine.Path[^2];
+                        int[] retreat = machine.Path.Length >= 3 && CanMachineTraverse(machine, rear, machine.Path[^3])
+                            ? [machine.Tile, rear, machine.Path[^3]] : [machine.Tile, rear];
+                        Drive(machine, retreat, ForestMachineState.Parked);
                     }
                     Status = "A kihordó a megtelt rakodó ürítésére vár.";
                     yield break;
@@ -800,7 +812,8 @@ namespace ForesTycoon
             }
             var fedResult = new WorkResult<bool>();
             foreach (int unit in BeingFedWork(source, fedResult, supply)) yield return unit;
-            machine.SourceFed = fedResult.Value;
+            // No more wood can arrive until collection frees space. Accept the partial batch now.
+            machine.SourceFed = fedResult.Value && source.FreeSpace > 0;
             var operation = machine.Workflow(MachineWorkflowStage.AfterWorkSearch, dt);
             if (operation is MachineWorkflowOperation.Deliver or MachineWorkflowOperation.GoToWork)
             {
@@ -812,6 +825,9 @@ namespace ForesTycoon
                     machine.State = ForestMachineState.Parked;
                     yield break;
                 }
+                if (delivering && machine.State == ForestMachineState.Parked &&
+                    (IncomingSpace(null, StackAt(machine.Destination)) <= 0 ||
+                     Machines.Exists(m => m != machine && m.State == ForestMachineState.Loading && m.Source?.Tile == machine.Destination))) yield break;
                 int destination = delivering ? machine.Destination : source.Tile;
                 var goal = delivering ? ForestMachineState.Unloading : ForestMachineState.Loading;
                 var result = new WorkResult<int[]>();

@@ -30,7 +30,7 @@ internal sealed class HaulTraffic
     private double last;
     private int index, totalQueue;
     private ulong revision;
-    private bool upgrading;
+    private ulong? upgradeRevision;
 
     internal bool Includes(FleetTruck t) => Source != null && t?.Source == Source && t.OnHaul && t.Destination == Target;
     internal static bool Queued(Vehicle v) => v is { TrafficWait: > 0, TrafficReason: not null, Broken: false, RouteBlocked: false };
@@ -55,11 +55,11 @@ internal sealed class HaulTraffic
         }
         if (members.Count == 0) Source = null;
         Before = After = null;
-        upgrading = false;
+        upgradeRevision = null;
         Volume = Waiting = totalQueue = Samples = index = 0;
     }
 
-    internal void ExpectUpgrade() => upgrading = true;
+    internal void RoadBuilt(ulong version) => upgradeRevision = version;
 
     internal void Sample(ForestryLogistics logistics, ulong version)
     {
@@ -75,9 +75,9 @@ internal sealed class HaulTraffic
         if (n != members.Count || delivered < last) { Restart(logistics); return; }
         if (version != revision) {
             revision = version;
-            Before = upgrading && Samples == Window ? new(Volume, (double)totalQueue / Window) : null;
+            Before = upgradeRevision == version && Samples == Window ? new(Volume, (double)totalQueue / Window) : null;
             After = null;
-            upgrading = false;
+            upgradeRevision = null;
             Volume = totalQueue = Samples = index = 0;
         }
         if (Samples == Window) {

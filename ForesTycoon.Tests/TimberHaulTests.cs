@@ -6,6 +6,27 @@ public sealed class TimberHaulTests
     private static GameWorld Estate() => WorldLoader.CreateStart(Path.Combine(AppContext.BaseDirectory, OakHaulScenario.ScenePath), enableRendering:false);
 
     [Fact]
+    public void RefusedRoadCannotMeasureAnUnrelatedEdit()
+    {
+        using var world = RoadTrafficTrack.Create();
+        var l = world.Logistics;
+        var view = l.Traffic;
+        view.Select(l, l.Trucks[0]);
+        ulong revision = world.Map.NavigationVersion;
+        for (int i = 0; i < HaulTraffic.Window; i++) view.Sample(l, revision);
+        int mill = l.Mills[0].TileId;
+        world.QueueRoadPath(mill, mill, false, RoadPaving.Macadam, measureTraffic: true);
+        world.ExecutePendingCommands();
+        Assert.Equal(revision, world.Map.NavigationVersion);
+        view.Sample(l, revision);
+        world.QueueRoadPath(5, 11, false, RoadPaving.Macadam);
+        world.ExecutePendingCommands();
+        Assert.NotEqual(revision, world.Map.NavigationVersion);
+        view.Sample(l, world.Map.NavigationVersion);
+        Assert.Null(view.Before);
+    }
+
+    [Fact]
     public void HaulComparisonUsesEqualWindowsAndInvalidatesOnRecall()
     {
         using var world = RoadTrafficTrack.Create();
@@ -18,19 +39,20 @@ public sealed class TimberHaulTests
         Assert.False(view.Includes(l.Trucks[1]));
         for (int i = 0; i < 1800; i++) {
             truck.DeliveredOnOrder += .25;
-            view.Sample(l, 1);
+            view.Sample(l, world.Map.NavigationVersion);
         }
         Assert.Equal(1800, view.Samples);
-        view.ExpectUpgrade();
+        world.QueueRoadPath(5, 11, false, RoadPaving.Macadam, measureTraffic: true);
+        world.ExecutePendingCommands();
         for (int i = 0; i < 1800; i++) {
             truck.DeliveredOnOrder += .5;
-            view.Sample(l, 2);
+            view.Sample(l, world.Map.NavigationVersion);
         }
         Assert.Equal(450, view.Before?.Volume);
         Assert.Equal(900, view.After?.Volume);
         truck.Phase = TruckPhase.Parked;
         truck.DeliveredOnOrder = 0;
-        view.Sample(l, 2);
+        view.Sample(l, world.Map.NavigationVersion);
         Assert.Null(view.After);
         Assert.Equal(0, view.Samples);
     }

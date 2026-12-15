@@ -13,7 +13,8 @@ sealed partial class VehicleSystem
     }
     private readonly Dictionary<int, int> trafficIndex = new();
     private readonly List<List<Approach>> traffic = new();
-    private const double StopLine = 1.05, RearClearance = 2 - StopLine;
+    internal const double StopLine = 1.05;
+    private const double RearClearance = 2 - StopLine;
     internal static bool InsideStopLine(double gap) => gap < StopLine - 1e-6;
     internal const double BendClearance = 2.7;
     internal Func<int, bool> IsJunction;

@@ -33,6 +33,8 @@ namespace ForesTycoon
         private readonly bool remove;
         private readonly RoadPaving surface;
 
+        internal bool MeasureTraffic { get; init; }
+
         public RoadPathCommand(int startTileId, int endTileId, bool remove, RoadPaving surface = RoadPaving.Asphalt)
         {
             this.startTileId = startTileId;

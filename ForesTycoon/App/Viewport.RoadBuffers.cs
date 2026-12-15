@@ -40,7 +40,6 @@ sealed partial class Viewport
             ImGui.TextWrapped(offer.Shared ? "Közös bejárat vagy szűkület marad." : "Új állóhely. A kihajtást a forgalom szabályozza.");
             if (ImGui.Button("Építés jóváhagyása")) {
                 if (offer.Surface == interaction.RoadSurface && offer.TryQueue(world)) {
-                    world.Logistics.Traffic.ExpectUpgrade();
                     BeginTimberHaul();
                     return;
                 }

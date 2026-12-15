@@ -67,7 +67,7 @@ internal sealed class RoadNetworkPlan
         {
             if (Map != world.Map || Revision != Map.NavigationVersion ||
                 this != Create(world, Site, Extra, From, To, Surface)) return false;
-            world.QueueRoadPath(From, To, false, Surface);
+            world.QueueRoadPath(From, To, false, Surface, measureTraffic: true);
             return true;
         }
     }

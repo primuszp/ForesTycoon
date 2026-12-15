@@ -58,6 +58,146 @@ public partial class FleetTests
     private static ForestMachine Forwarder(Scene s) => s.Logistics.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder);
 
     [Fact]
+    public void JunctionDetailsRetainRouteDuringSlicedDeparture()
+    {
+        var s = Build();
+        var l = s.Logistics;
+        var t = l.Trucks.Single();
+        Assert.True(l.PlaceStack(163));
+        var source = l.StackAt(163);
+        Assert.True(l.AssignTruck(t, source, Mill));
+        t.RepeatHaul = true;
+        Run(s, 40);
+        var incoming = l.StackAt(ForestStack);
+        incoming.Add(4, 400);
+        Assert.True(l.AssignForwarder(Forwarder(s), incoming, source.Tile));
+        for (int tick = 0; tick < 3000 && !t.YieldingBay; tick++) {
+            foreach (int unit in l.UpdateWork(1d / 30))
+                foreach (var group in l.Hauls)
+                    Assert.All(group, member => Assert.NotNull(member.Vehicle));
+            s.Vehicles.Update(1d / 30);
+        }
+        Assert.True(t.YieldingBay);
+    }
+
+    [Fact]
+    public void ForwardersExchangeAtAFullSingleBay()
+    {
+        var s = Build();
+        var l = s.Logistics;
+        Assert.True(l.PlaceStack(163));
+        var target = l.StackAt(163);
+        target.Capacity = 2;
+        var source = l.StackAt(ForestStack);
+        source.Add(4, 400);
+        Assert.True(l.AssignForwarder(Forwarder(s), source, 163));
+        Run(s, 200);
+        Assert.Equal(2, target.Volume, 2);
+        l.AddFleetVehicle(l.Depots[0], FleetVehicleType.Forwarder);
+        Assert.True(l.AssignForwarder(l.Machines[^1], target, Mill));
+        Run(s, 500);
+        Assert.Equal(4, l.Mills.Single().Received, 2);
+    }
+
+    [Fact]
+    public void ClosedRetreatHoldsBayUntilRoadReopens()
+    {
+        var s = Build();
+        var l = s.Logistics;
+        Assert.True(l.PlaceStack(163));
+        var target = l.StackAt(163);
+        var empty = l.Trucks.Single();
+        Assert.True(l.AssignTruck(empty, target, Mill));
+        empty.RepeatHaul = true;
+        Run(s, 40);
+        l.AddFleetVehicle(l.Depots[0], FleetVehicleType.Truck);
+        var supplier = l.Trucks[^1];
+        var source = l.StackAt(RoadStack);
+        source.Add(4, 400);
+        Assert.True(l.AssignTruck(supplier, source, 163));
+        for (int i = 0; i < 3000 && supplier.Phase != TruckPhase.Working; i++) Run(s, 1d / 30);
+        Assert.Equal(TruckPhase.Working, supplier.Phase);
+        s.Map.RemoveRoadTilePath(82, 114);
+        Assert.Empty(s.Map.FindNetworkPath(82, 162));
+        Run(s, 50);
+        Assert.True(empty.Vehicle.RouteBlocked);
+        Assert.Equal(0, target.Volume);
+        Assert.Equal(4, supplier.Vehicle.CargoAmount, 2);
+        s.Map.BuildRoadTilePath(82, 130, RoadPaving.Macadam);
+        Run(s, 200);
+        Assert.Equal(4, l.Mills.Single().Received, 2);
+    }
+
+    [Fact]
+    public void OlderTruckWinsAtForwarderEntry()
+    {
+        var s = Build();
+        var l = s.Logistics;
+        Assert.True(l.PlaceStack(163));
+        var stock = l.StackAt(163);
+        stock.Add(8, 800);
+        var truck = l.Trucks.Single();
+        Assert.True(l.AssignTruck(truck, stock, Mill));
+        var v = truck.Vehicle;
+        v.ReplaceRoute(v.Route, v.RoadRoute, v.Route.Length - 1 - 1.05);
+        v.TrafficWait = 8;
+        var m = Forwarder(s);
+        m.Source = stock;
+        m.Destination = Mill;
+        m.Path = [146,162];
+        m.State = ForestMachineState.Driving;
+        m.Goal = ForestMachineState.Loading;
+        Run(s, .1);
+        Assert.Equal(0, m.PathPosition);
+        Assert.True(v.RoutePosition > v.Route.Length - 1 - 1.05);
+    }
+
+    [Fact]
+    public void WaitingTruckReconsidersAnOpenedShortcut()
+    {
+        var s = Build();
+        var l = s.Logistics;
+        Assert.True(l.PlaceStack(163));
+        var stock = l.StackAt(163);
+        stock.Add(5, 500);
+        s.Map.BuildRoadTilePath(82, 80, RoadPaving.Macadam);
+        s.Map.BuildRoadTilePath(80, 144, RoadPaving.Macadam);
+        s.Map.BuildRoadTilePath(144, 146, RoadPaving.Macadam);
+        s.Map.RemoveRoadTilePath(98, 130);
+        var t = l.Trucks.Single();
+        Assert.True(l.AssignTruck(t, stock, Mill));
+        l.Update(1d / 30);
+        Assert.DoesNotContain(114, t.Vehicle.Route);
+        s.Map.BuildRoadTilePath(82, 146, RoadPaving.Macadam);
+        t.Vehicle.TrafficWait = 6;
+        l.Update(1d / 30);
+        Assert.Contains(114, t.Vehicle.Route);
+    }
+
+    [Fact]
+    public void DispatchUsesLongerFreeApproachToSameBay()
+    {
+        var s = Build();
+        var l = s.Logistics;
+        Assert.True(l.PlaceStack(163));
+        var stack = l.StackAt(163);
+        stack.Add(100, 10000);
+        var first = l.Trucks.Single();
+        Assert.True(l.AssignTruck(first, stack, Mill));
+        var v = first.Vehicle;
+        Assert.Contains(114, v.Route);
+        v.ReplaceRoute(v.Route, v.RoadRoute, Array.IndexOf(v.Route, 114));
+        v.Broken = true;
+        s.Map.BuildRoadTilePath(82, 81, RoadPaving.Macadam);
+        s.Map.BuildRoadTilePath(81, 145, RoadPaving.Macadam);
+        s.Map.BuildRoadTilePath(145, 146, RoadPaving.Macadam);
+        l.AddFleetVehicle(l.Depots[0], FleetVehicleType.Truck);
+        Assert.True(l.AssignTruck(l.Trucks[1], stack, Mill));
+        Assert.Equal(162, l.Trucks[1].Vehicle.Route[^1]);
+        Assert.DoesNotContain(114, l.Trucks[1].Vehicle.Route);
+    }
+
+    [Fact]
     public void SeparateAccessBalancesConcurrentDispatch()
     {
         var s = Build();

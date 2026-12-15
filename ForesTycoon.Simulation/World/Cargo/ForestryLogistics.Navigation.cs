@@ -123,6 +123,23 @@ partial class ForestryLogistics
         return edge * ahead * (float)VehicleSystem.BendClearance * 2;
     }
 
+    // Inspect only stationary road traffic once per search, outside the pathfinder's edge loop.
+    private HashSet<int> DelayedRoadTiles(FleetTruck truck)
+    {
+        HashSet<int> delayed = null;
+        foreach (var other in Trucks) {
+            if (other == truck || other.Vehicle is not {} v || v.TransitArrived ||
+                !v.Broken && !v.RouteBlocked && v.TrafficWait < 5 ||
+                !v.Transit && v.TransportState is not (VehicleTransportState.Hauling or VehicleTransportState.Returning)) continue;
+            v.GetSegment(v.RoutePosition, out int a, out int b, out float fraction);
+            (delayed ??= new()).Add(fraction < .5f ? a : b);
+        }
+        return delayed;
+    }
+
+    private static float ApproachCost(float cost, HashSet<int> delayed, int tile) =>
+        delayed?.Contains(tile) == true ? cost * (1 + 2 * (float)VehicleSystem.BendClearance) : cost;
+
     private bool CargoRouting => Behaviors is WorldBehaviorPolicy p ? p.TruckCargoRouting : Behaviors != null;
     private bool CheckAccess => Behaviors is WorldBehaviorPolicy p ? p.TruckAccessRules : Behaviors != null;
 
@@ -141,6 +158,7 @@ partial class ForestryLogistics
         var starts = DestinationDocks(source); var ends = DestinationDocks(destination);
         var homes = truck?.Home != null && truck.Phase == TruckPhase.Parked && fixedSource < 0
             ? terrain.FindNetworkDocks(truck.Home.Footprint) : null;
+        var delayed = DelayedRoadTiles(truck);
         float limit = LoadLimit(truck, source, destination, carried);
         if (limit < carried || limit <= 0) yield break;
         foreach (int start in starts) {
@@ -150,7 +168,7 @@ partial class ForestryLogistics
                 approach = null; approachCost = float.PositiveInfinity;
                 foreach (int home in homes) {
                     var candidate = new WorkResult<(int[] Path, float Cost)>();
-                    foreach (int unit in TruckPathWork(truck, home, start, candidate)) yield return unit;
+                    foreach (int unit in TruckPathWork(truck, home, start, candidate, delayed: delayed)) yield return unit;
                     if (candidate.Value.Path.Length > 0 && candidate.Value.Cost < approachCost) {
                         approach = candidate.Value.Path; approachCost = candidate.Value.Cost;
                     }
@@ -165,7 +183,7 @@ partial class ForestryLogistics
                 }
                 // An authored permission may accept disjoint bands. Always try the exact remainder first.
                 for (float load = limit; load > 0 && load >= carried && load >= result.Value.Load;) {
-                    foreach (int unit in TruckPathWork(truck, start, end, path, load)) yield return unit;
+                    foreach (int unit in TruckPathWork(truck, start, end, path, load, delayed)) yield return unit;
                     if (path.Value.Path.Length > 0) {
                         float cost = approachCost + path.Value.Cost;
                         float edge = path.Value.Cost / Math.Max(1, path.Value.Path.Length - 1);
@@ -252,11 +270,17 @@ partial class ForestryLogistics
         if (cached.Connected && endpoints && (vehicle.TransportState == VehicleTransportState.Unloading
             || RoutePermitted(truck, vehicle.CargoAmount, vehicle.TransportState == VehicleTransportState.Returning))) {
             vehicle.RouteBlocked = false;
-            if (vehicle.Passing == null && vehicle.TrafficWait >= 5 && (networkChanged || vehicle.DetourCooldown <= 0)
-                && Vehicles.Find(vehicle.BlockingVehicle) is {} blocked && (blocked.Broken || blocked.RouteBlocked || blocked.TrafficWait >= 5)) {
-                blocked.GetSegment(blocked.RoutePosition, out int a, out int b, out float fraction);
-                vehicle.DetourCooldown = 10;
-                foreach (int unit in RerouteTruckWork(truck, fraction < .5f ? a : b)) yield return unit;
+            if (vehicle.Passing == null && !vehicle.TransitArrived && vehicle.TransportState != VehicleTransportState.Unloading &&
+                vehicle.TrafficWait >= 5 && vehicle.DetourCooldown <= 0) {
+                int delayedTile = -1;
+                if (Vehicles.Find(vehicle.BlockingVehicle) is {} blocked && (blocked.Broken || blocked.RouteBlocked || blocked.TrafficWait >= 5)) {
+                    blocked.GetSegment(blocked.RoutePosition, out int a, out int b, out float fraction);
+                    delayedTile = fraction < .5f ? a : b;
+                }
+                if (networkChanged || delayedTile >= 0) {
+                    vehicle.DetourCooldown = 10;
+                    foreach (int unit in RerouteTruckWork(truck, delayedTile)) yield return unit;
+                }
             }
             yield break;
         }
@@ -285,18 +309,19 @@ partial class ForestryLogistics
         double at = VehicleRoadRoute.Directed(vehicle.RoutePosition, last, out int sign);
         int index = sign > 0 ? (int)Math.Ceiling(at) : (int)Math.Floor(at);
         if (vehicle.Route[index] != next) yield break;
+        var delayed = DelayedRoadTiles(truck);
         float delay = (float)(1 + vehicle.TrafficWait * vehicle.SpeedTilesPerSecond);
         float Score(int a, int b, float unused) {
             if (a == next && (between ? b == from : index != (sign > 0 ? 0 : last) && b == vehicle.Route[index - sign]))
                 return float.PositiveInfinity;
             float cost = RouteCost("truck", truck.Id, vehicle.CargoAmount, vehicle.CargoCapacity, a, b, unused);
             if (!float.IsFinite(cost)) return cost;
-            return cost * (b == delayedTile ? delay : 1)
+            return (b == delayedTile ? cost * delay : ApproachCost(cost, delayed, b))
                 + (targets.Count > 1 && targets.Contains(b) ? AccessCost(truck, b, cost) : 0);
         }
         foreach (int unit in terrain.FindNetworkPathWork(new HashSet<int> { next }, new HashSet<int>(targets), ahead, Score))
             yield return unit;
-        if (delayedTile >= 0) {
+        if (!vehicle.RouteBlocked) {
             float original = 0;
             for (int i = index; i != (sign > 0 ? last : 0); i += sign) {
                 original += Score(vehicle.Route[i], vehicle.Route[i + sign], 1);

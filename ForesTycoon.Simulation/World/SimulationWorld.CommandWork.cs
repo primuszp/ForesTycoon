@@ -265,7 +265,10 @@ partial class SimulationWorld
                 }
             case WorldCommandKind.RoadPath:
                 {
+                    ulong revision = map.NavigationVersion;
                     foreach (int unit in RoadCommandWork(record.A, record.B, record.Flag, (RoadPaving)record.C)) yield return unit;
+                    if (command is RoadPathCommand { MeasureTraffic: true } && revision != map.NavigationVersion)
+                        Logistics.Traffic.RoadBuilt(map.NavigationVersion);
                     break;
                 }
             case WorldCommandKind.RailBuild:

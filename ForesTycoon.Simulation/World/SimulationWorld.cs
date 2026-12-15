@@ -186,8 +186,8 @@ namespace ForesTycoon
             Enqueue(new EditElevationCommand(nodeId, delta, radius, strength));
         public void QueueRoadPath(int startTileId, int endTileId, bool remove) =>
             Enqueue(new RoadPathCommand(startTileId, endTileId, remove));
-        public void QueueRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface) =>
-            Enqueue(new RoadPathCommand(startTileId, endTileId, remove, surface));
+        public void QueueRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface, bool measureTraffic = false) =>
+            Enqueue(new RoadPathCommand(startTileId, endTileId, remove, surface) { MeasureTraffic = measureTraffic });
         public void QueueRoadRepair(int startTileId, int endTileId) => Enqueue(new RoadRepairCommand(startTileId, endTileId));
         public void QueueSkidTrailPath(int startTileId, int endTileId, bool remove) =>
             Enqueue(new SkidTrailPathCommand(startTileId, endTileId, remove));
