@@ -50,3 +50,33 @@ A Kettős-gerinc 1280 × 720-as mérőfutásán a T1200 közepes szinten maradt 
 A ForesTycoon indítási profil az eredeti nyitópályát használja. A ForesTycoon – Kettős-gerinc külön indítási profil. A Grafika panel megmutatja az aktuális OpenGL-adaptert, a famodell célszintjét és a még készülő látható erdőrészek állapotát. A menüben választott famodellmód a helyi alkalmazásadat-könyvtárban marad.
 
 Ezen a gépen a Visual Studio Debug kimenetét külön kellett a T1200-hoz rendelni. A nyitópályát az Intel UHD a távoli szintig egyszerűsítette. A T1200-on a magas modell teljes előállítása a rajzolás első képkockájától számolva rögzített magas módban 19,79-ről 5,38 másodpercre csökkent. Az Adaptív futásban a magas célszint 5,20 másodpercnél jelent meg, és az összes látható erdőrész 9,95 másodpercnél érte el. A hosszabb profilok az `artifacts/forest-icon-review` mappában találhatók.
+
+
+## A nagy nyitópálya teljes úthálózata 1080p-ben
+
+A nyitópályán a játék építőeszközével készítettünk 36 csempe makadámutat két csomóponttal, egy gépudvart és egy fűrészmalmot. Az első sarangról egy rönkszállító visz 18 m³ fát az üzemhez. Az indulás előtt készült mentés helyi másolata az `artifacts/traffic-performance/estate.json`. Bármely másik aktív kamionjárattal rendelkező mentés is használható, de eltérő jelenetek időadatai közvetlenül nem hasonlíthatók össze.
+
+A `--profile-network` a mentés első aktív kamionjáratát választja, bekapcsolja a teljes úthálózat nézetét, és keret nélküli, rejtett ablakban futtatja a játékot. A riportban ellenőrizhető a tényleges grafikus vezérlő és a rajzfelület mérete. Windows alatt az exe elérési útja befolyásolhatja a GPU kiválasztását.
+
+```powershell
+$game = '.\artifacts\laptop-render-review\after-build\bin\ForesTycoon\release\ForesTycoon.exe'
+& $game --world artifacts/traffic-performance/estate.json --profile-network `
+    --profile-frame-count 4700 --profile-speed 1 --profile-pan --profile-pipelined `
+    --profile-frames artifacts/traffic-performance/replay.json
+```
+
+A játékos által tapasztalt ütemességhez a `PresentIntervalMs` értékeit hasonlítjuk össze az első 30 képkocka elhagyása után. A `Haul.Network` mutatja a forgalmi nézetet, a `Haul.MillReceived` az átvett mennyiséget, a `Haul.ReducedEffects` az automatikus mintaszámcsökkentést. Mozgó kamerával azonos képkockaszám esetén is eltérhet a lefutott szimulációs lépések száma.
+
+Az adaptív famodell mellett a Grafika panelen külön kikapcsolható az adaptív effektminőség. Négy egymást követő, 30 ms-nál lassabb GPU-minta után a motor csökkenti az élsimítás, az árnyéktérkép, a környezeti árnyékolás, a köd és a mélységélesség számítási költségét. A beállított minőséghez 24 egymást követő, 16 ms alatti minta után tér vissza. A rajzfelület mérete és a szimuláció szabályai közben változatlanok.
+
+A 2026. december 15-i mérés a T1200-on futott, mindkét változattal ugyanarról a mentésről. A kiinduló változat az `fcf5493` a hálózati méréshez szükséges indítási és naplózási módosításokkal. A záró futáspár alatt nem futott másik teszt vagy mérés. A korábban elindított játékablak nyitva maradt.
+
+| 4670 képkocka, mozgó kamera | Kiinduló | Javított |
+| --- | ---: | ---: |
+| Átlagos képkockasebesség | 87,75 FPS | 106,32 FPS |
+| Képkockaköz mediánja | 10,15 ms | 8,14 ms |
+| Képkockaköz p95 | 18,81 ms | 16,07 ms |
+| Képkockaköz 33,33 ms felett | 5 | 7 |
+| Átadott fa | 18 m³ | 18 m³ |
+
+A javított változat végig teljes hálózatot mutatott és teljes mintaszámmal futott. Más terhelés mellett a korábbi futáspárban a p95 14,59-ről 24,90 ms-ra romlott. A javulás mértéke terhelésfüggő. Az Intel UHD-n a folyamatos 30 FPS-t sem sikerült igazolni. A helyi mérési fájlok az `artifacts/traffic-performance` könyvtárban találhatók, a záró pár neve `quiet-before.json` és `quiet-after.json`.
