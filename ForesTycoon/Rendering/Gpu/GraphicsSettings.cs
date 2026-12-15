@@ -7,11 +7,13 @@ namespace ForesTycoon
         internal GraphicsQuality Quality = GraphicsQuality.High;
         [System.NonSerialized] internal readonly ForestQualityController ForestQuality = new();
         [System.NonSerialized] internal IForestFrameTiming ForestTiming;
+        internal bool AdaptiveEffects = true;
+        internal bool ReducedEffects => AdaptiveEffects && ForestQuality.ReduceEffects;
         internal double EffectCpuBudgetMilliseconds => Quality == GraphicsQuality.Low ? .5 : Quality == GraphicsQuality.Medium ? 1 : 2;
         double IWeatherSettings.EffectCpuBudgetMilliseconds => EffectCpuBudgetMilliseconds;
-        internal int ShadowResolution => Quality == GraphicsQuality.Low ? 512 : Quality == GraphicsQuality.Medium ? 1024 : 2048;
+        internal int ShadowResolution => Quality == GraphicsQuality.Low ? 512 : Quality == GraphicsQuality.Medium || ReducedEffects ? 1024 : 2048;
         internal int FogSourceBudget => Quality == GraphicsQuality.Low ? 256 : Quality == GraphicsQuality.Medium ? 512 : 768;
-        internal int FogLayers => Quality == GraphicsQuality.Low ? 2 : 3;
+        internal int FogLayers => Quality == GraphicsQuality.Low || ReducedEffects ? 2 : 3;
         internal long FogDepthBudgetBytes => (Quality == GraphicsQuality.Low ? 16L : Quality == GraphicsQuality.Medium ? 32L : 64L) * 1024 * 1024;
         internal int MarkerBudget => Quality == GraphicsQuality.Low ? 128 : Quality == GraphicsQuality.Medium ? 256 : 512;
         internal int RainBudget => Quality == GraphicsQuality.Low ? 1500 : Quality == GraphicsQuality.Medium ? 3000 : 6000;
@@ -61,8 +63,9 @@ namespace ForesTycoon
         internal bool StudioBackdrop = true;
         [System.NonSerialized] internal OpenTK.Mathematics.Vector2 FocusUv = new(.5f, .46f);
         OpenTK.Mathematics.Vector2 IPostProcessSettings.FocusUv => FocusUv;
-        internal int TiltShiftTaps => Quality == GraphicsQuality.Low ? 8 : Quality == GraphicsQuality.Medium ? 12 : 20;
-        internal int OcclusionPairs => Quality == GraphicsQuality.Low ? 0 : Quality == GraphicsQuality.Medium ? 4 : 8;
+        internal int TiltShiftTaps => Quality == GraphicsQuality.Low || ReducedEffects ? 8 : Quality == GraphicsQuality.Medium ? 12 : 20;
+        internal int OcclusionPairs => Quality == GraphicsQuality.Low ? 0 : ReducedEffects ? 3 : Quality == GraphicsQuality.Medium ? 4 : 8;
+        int IPostProcessSettings.SceneSamples => ReducedEffects ? 2 : 4;
 
         bool IWeatherSettings.Weather => Weather;
         bool IWeatherSettings.Lightning => Lightning;

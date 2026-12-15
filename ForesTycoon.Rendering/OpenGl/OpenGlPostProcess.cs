@@ -57,7 +57,7 @@ namespace ForesTycoon.Rendering.OpenGl
                     try { CreatePrograms(); }
                     catch { DeletePrograms(); throw; }
                 }
-                try { EnsureTargets(framebufferWidth, framebufferHeight); }
+                try { EnsureTargets(framebufferWidth, framebufferHeight, Math.Max(1, settings.SceneSamples)); }
                 catch { DeleteTargets(); throw; }
                 GL.BindFramebuffer(FramebufferTarget.Framebuffer, msaaFramebuffer);
                 GL.Viewport(0, 0, width, height);
@@ -253,30 +253,34 @@ namespace ForesTycoon.Rendering.OpenGl
             RenderMetrics.RecordDraw(3);
         }
 
-        private void EnsureTargets(int framebufferWidth, int framebufferHeight)
+        private void EnsureTargets(int framebufferWidth, int framebufferHeight, int requestedSamples)
         {
             if (framebufferWidth != width || framebufferHeight != height || msaaFramebuffer == 0) {
                 DeleteTargets();
                 width = framebufferWidth;
                 height = framebufferHeight;
-                CreateSceneTarget();
+                msaaColor = GL.GenRenderbuffer();
+                msaaDepth = GL.GenRenderbuffer();
+                msaaFramebuffer = GL.GenFramebuffer();
+                samples = 0;
+            }
+            if (samples != requestedSamples) {
+                samples = requestedSamples;
+                AllocateSceneSamples();
             }
             if (composeDiorama && resolveFramebuffer == 0) CreateCompositionTargets();
         }
 
-        private void CreateSceneTarget()
+        private void AllocateSceneSamples()
         {
             GL.GetInteger(GetPName.MaxSamples, out int maxSamples);
-            samples = Math.Clamp(4, 1, Math.Max(1, maxSamples));
+            int count = Math.Clamp(samples, 1, Math.Max(1, maxSamples));
 
-            msaaColor = GL.GenRenderbuffer();
             GL.BindRenderbuffer(RenderbufferTarget.Renderbuffer, msaaColor);
-            GL.RenderbufferStorageMultisample(RenderbufferTarget.Renderbuffer, samples, RenderbufferStorage.Rgba8, width, height);
-            msaaDepth = GL.GenRenderbuffer();
+            GL.RenderbufferStorageMultisample(RenderbufferTarget.Renderbuffer, count, RenderbufferStorage.Rgba8, width, height);
             GL.BindRenderbuffer(RenderbufferTarget.Renderbuffer, msaaDepth);
-            GL.RenderbufferStorageMultisample(RenderbufferTarget.Renderbuffer, samples, RenderbufferStorage.DepthComponent24, width, height);
+            GL.RenderbufferStorageMultisample(RenderbufferTarget.Renderbuffer, count, RenderbufferStorage.DepthComponent24, width, height);
             GL.BindRenderbuffer(RenderbufferTarget.Renderbuffer, 0);
-            msaaFramebuffer = GL.GenFramebuffer();
             GL.BindFramebuffer(FramebufferTarget.Framebuffer, msaaFramebuffer);
             GL.FramebufferRenderbuffer(FramebufferTarget.Framebuffer, FramebufferAttachment.ColorAttachment0, RenderbufferTarget.Renderbuffer, msaaColor);
             GL.FramebufferRenderbuffer(FramebufferTarget.Framebuffer, FramebufferAttachment.DepthAttachment, RenderbufferTarget.Renderbuffer, msaaDepth);

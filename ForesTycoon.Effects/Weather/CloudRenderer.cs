@@ -4,6 +4,8 @@ namespace ForesTycoon.Effects
     internal sealed class CloudRenderer : IDisposable
     {
         private readonly ICloudRenderBackend backend;
+        internal static (int Columns, int Rows) Grid(int width, int height) =>
+            (Math.Max(1, (width + 7) / 8), Math.Max(1, (height + 7) / 8));
         private bool disposed;
         internal EffectMetrics Metrics { get; private set; }
         internal void BeginFrame() => Metrics = backend.Metrics with { Particles = 0, CloudSteps = 0, CpuMilliseconds = 0 };

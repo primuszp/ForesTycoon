@@ -5,6 +5,17 @@ namespace ForesTycoon.Tests;
 public class WeatherParticlePlanTests
 {
     [Theory]
+    [InlineData(1, 1)]
+    [InlineData(1920, 1080)]
+    [InlineData(1365, 767)]
+    public void CloudStripsCoverEvenPartialCellsWithAtMostEightPixelsBetweenSamples(int width, int height)
+    {
+        var (columns, rows) = CloudRenderer.Grid(width, height);
+        Assert.InRange(columns * 8, width, width + 7);
+        Assert.InRange(rows * 8, height, height + 7);
+    }
+
+    [Theory]
     [InlineData(0)] [InlineData(1)] [InlineData(25)] [InlineData(49)]
     [InlineData(1500)] [InlineData(3000)] [InlineData(6000)] [InlineData(65536)]
     public void EveryValidBudgetTerminatesAndCapsSubmission(int budget)

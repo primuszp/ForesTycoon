@@ -5,6 +5,28 @@ namespace ForesTycoon.Tests;
 public class ForestQualityControllerTests
 {
     [Fact]
+    public void EffectsRespondToSustainedFrameCostWithoutDisablingEffectsOrChangingTheTreeModel()
+    {
+        var graphics = new GraphicsSettings();
+        var controller = graphics.ForestQuality;
+        controller.Mode = ForestDetailMode.Adaptive;
+        int taps = graphics.TiltShiftTaps;
+        Samples(controller, 0, 3, frame: 48, forest: 2);
+        Assert.Equal(taps, graphics.TiltShiftTaps);
+        Samples(controller, 3, 10, frame: 48, forest: 2);
+        Assert.InRange(graphics.TiltShiftTaps, 1, taps - 1);
+        Assert.True(graphics.OcclusionPairs > 0 && graphics.FogLayers > 0);
+        Assert.Equal(ForestLod.Medium, controller.AdaptiveLod);
+        graphics.AdaptiveEffects = false;
+        Assert.Equal(taps, graphics.TiltShiftTaps);
+        graphics.AdaptiveEffects = true;
+        Samples(controller, 13, 5, frame: 10, forest: 1);
+        Assert.True(graphics.TiltShiftTaps < taps);
+        Samples(controller, 18, 60, frame: 10, forest: 1);
+        Assert.Equal(taps, graphics.TiltShiftTaps);
+    }
+
+    [Fact]
     public void CameraScaleDoesNotChangeAdaptiveModelAndSustainedHeadroomPromotes()
     {
         var controller = Adaptive();

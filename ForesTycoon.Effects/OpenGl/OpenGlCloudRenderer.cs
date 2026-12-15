@@ -10,6 +10,7 @@ namespace ForesTycoon.Effects.OpenGl
         private readonly RenderResourceOwner owner = new();
         internal (int Program, int VertexArray) CaptureResources() => (program, vao);
         private int program, vao;
+        private readonly int[] viewport = new int[4];
         private bool disposed;
         private int steps;
         public EffectMetrics Metrics => new(0, steps, 0, 0, 0);
@@ -45,8 +46,14 @@ namespace ForesTycoon.Effects.OpenGl
                     // translucent wisps so the table stays readable; denser and darker in storms.
                     if (overScene) GL.DepthFunc(DepthFunction.Always);
                     GL.Uniform1(GlProgram.Uniform(program, "over_scene"), overScene ? 1f : 0f);
-                    GL.DrawArrays(PrimitiveType.Triangles, 0, 3);
-                    RenderMetrics.RecordDraw(3);
+                    // Integrate the low-frequency volume on a grid. The depth test still
+                    // clips its interpolated colour against every covered terrain sample.
+                    GL.GetInteger(GetPName.Viewport, viewport);
+                    var (columns, rows) = CloudRenderer.Grid(viewport[2], viewport[3]);
+                    GL.Uniform2(GlProgram.Uniform(program, "grid"), (float)columns, (float)rows);
+                    int strip = (columns + 1) * 2;
+                    GL.DrawArraysInstanced(PrimitiveType.TriangleStrip, 0, strip, rows);
+                    RenderMetrics.RecordDraw(strip * rows);
                 } finally {
                     GL.BindVertexArray(0);
                     GL.DepthFunc((DepthFunction)previousDepth);
@@ -61,13 +68,8 @@ namespace ForesTycoon.Effects.OpenGl
         private void InitializeCore()
         {
             program = GlProgram.Create(@"#version 330 core
-out vec2 uv;
-void main(){
-    vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
-    uv=p; gl_Position=vec4(p*2-1,1,1);
-}", @"#version 330 core
-in vec2 uv;
-out vec4 output_color;
+uniform vec2 grid;
+out vec4 cloud;
 uniform mat4 inverse_camera;
 uniform vec4 climate;
 uniform float height, over_scene;
@@ -87,10 +89,12 @@ float cloudNoise3(vec3 p){
         mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1)),f.x),f.y),f.z);
 }
 void main(){
+    vec2 uv=vec2(gl_VertexID/2, gl_InstanceID+(gl_VertexID&1))/grid;
+    gl_Position=vec4(uv*2-1,1,1);
     vec4 a=inverse_camera*vec4(uv*2-1,-1,1);
     vec4 b=inverse_camera*vec4(uv*2-1,1,1);
     vec3 origin=a.xyz/a.w, direction=normalize(b.xyz/b.w-origin);
-    if(abs(direction.z)<0.001){output_color=vec4(0);return;}
+    if(abs(direction.z)<0.001){cloud=vec4(0);return;}
     float entry=(height-origin.z)/direction.z;
     vec3 p=origin+direction*entry;
     float transmittance=1; vec3 scattered=vec3(0);
@@ -98,18 +102,26 @@ void main(){
     for(int i=0;i<steps;i++){
         vec3 q=(p+direction*float(i)*1.3*12.0/float(steps))/vec3(42,42,14);
         q.xy-=cloud_offset/42.0;
-        float n=cloudNoise3(q)*0.65+cloudNoise3(q*2.03)*0.25+cloudNoise3(q*4.1)*0.1;
         // The same coverage field drives the ground shadow shader.
         float coverage=cloudNoise2(q.xy)*0.65+cloudNoise2(q.xy*2.03)*0.25+cloudNoise2(q.xy*4.1)*0.1;
-        float density=smoothstep(mix(0.28,0.6-0.12*climate.y,over_scene),0.72,coverage)*(0.65+0.35*n)*climate.x;
+        float threshold=mix(0.28,0.6-0.12*climate.y,over_scene);
+        if(coverage<=threshold) continue;
+        float n=cloudNoise3(q)*0.65+cloudNoise3(q*2.03)*0.25+cloudNoise3(q*4.1)*0.1;
+        float density=smoothstep(threshold,0.72,coverage)*(0.65+0.35*n)*climate.x;
         float alpha=1-exp(-density*0.19*12.0/float(steps));
         vec3 illumination=mix(vec3(0.92,0.94,0.96),vec3(0.32,0.37,0.44),climate.y)
             *(0.75+0.25*n)+vec3(0.6,0.7,1)*climate.z;
         scattered+=transmittance*alpha*illumination;
         transmittance*=1-alpha;
     }
-    float alpha=1-transmittance;
-    output_color=vec4(scattered/max(alpha,0.001),alpha*mix(0.72,0.34+0.2*climate.y,over_scene));
+    cloud=vec4(scattered,1-transmittance);
+}", @"#version 330 core
+in vec4 cloud;
+uniform vec4 climate;
+uniform float over_scene;
+out vec4 output_color;
+void main(){
+    output_color=vec4(cloud.rgb/max(cloud.a,0.001),cloud.a*mix(0.72,0.34+0.2*climate.y,over_scene));
 }");
             vao=GL.GenVertexArray();
         }

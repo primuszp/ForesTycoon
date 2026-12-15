@@ -42,6 +42,7 @@ namespace ForesTycoon.Rendering
     /// <summary>Options of the diorama post-processing pass, read by <see cref="DioramaPostProcess"/>.</summary>
     internal interface IPostProcessSettings
     {
+        int SceneSamples => 4;
         bool Enhanced { get; }
         bool Diorama { get; }
         bool StudioBackdrop { get; }

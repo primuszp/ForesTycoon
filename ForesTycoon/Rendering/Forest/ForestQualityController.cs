@@ -27,10 +27,13 @@ namespace ForesTycoon
         internal ForestLod AdaptiveLod { get; private set; } = ForestLod.Medium;
         internal long NearBudgetBytes { get; set; } = DefaultNearBudget;
         internal ForestGpuSample? LastSample { get; private set; }
+        internal bool ReduceEffects { get; private set; }
+        private int effectSamples;
 
         internal void Reset()
         {
             AdaptiveLod = ForestLod.Medium;
+            ReduceEffects = false;
             nextPromotion = 0;
             DiscardHistory();
         }
@@ -39,6 +42,7 @@ namespace ForesTycoon
         {
             previousTime = double.NaN;
             LastSample = null;
+            effectSamples = 0;
             ClearEvidence();
         }
 
@@ -71,7 +75,15 @@ namespace ForesTycoon
             previousTime = sample.Time;
             LastSample = sample;
 
-            // A slow frame is actionable only if forest drawing is a meaningful share of GPU work.
+            // Reuse the completed frame timestamps. Require sustained headroom before restoring full sampling.
+            bool change = ReduceEffects ? sample.FrameMs < 16 : sample.FrameMs > 30;
+            effectSamples = change ? effectSamples + 1 : 0;
+            if (effectSamples >= (ReduceEffects ? 24 : 4)) {
+                ReduceEffects = !ReduceEffects;
+                effectSamples = 0;
+            }
+
+            // Change the tree model only if forest drawing is a meaningful share of GPU work.
             bool slow = sample.FrameMs > 25 && sample.ForestMs >= Math.Max(3.5, sample.FrameMs * .18);
             if (slow && AdaptiveLod > ForestLod.Far) {
                 slowSeconds += dt;
