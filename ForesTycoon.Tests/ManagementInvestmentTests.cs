@@ -1,3 +1,5 @@
+using ForesTycoon.Rules;
+
 namespace ForesTycoon.Tests;
 
 [Collection("SpeciesBook")]
@@ -20,6 +22,56 @@ public sealed class ManagementInvestmentTests
         world.ExecutePendingCommands();
         Assert.Single(world.Logistics.Depots);
         return world;
+    }
+
+    private static void SetTruckAccess(SimulationWorld world, string formula)
+    {
+        var project = world.RuleProjectDocument;
+        var hook = LogisticsRules.Hooks.Single(h => h.Id == "route.allow" && h.Kind == "logisticsTruck");
+        var graphs = project.Behaviors.Graphs;
+        int i = graphs.FindIndex(g => g.Hook == hook.Id && g.Kind == hook.Kind);
+        graphs[i] = RuleFormula.Compile(formula, new() { Id = graphs[i].Id, Hook = hook.Id, Kind = hook.Kind },
+            hook.Inputs.Select(k => new FormulaName(k, BehaviorOperation.Input, k)).ToArray());
+        world.QueueRuleProject(project);
+        world.ExecutePendingCommands();
+    }
+
+    [Theory]
+    [InlineData("ha(machine.cargo > 10; 0; 1)", false, 10, 10, 2)]
+    [InlineData("ha(machine.cargo > 10; 0; 1)", true, 10, 10, 2)]
+    [InlineData("1", false, 22)]
+    [InlineData("0", false)]
+    public void TruckChecksItsLoadBeforeEachTrip(string formula, bool startEmpty, params int[] expected)
+    {
+        using var world = Build(true);
+        world.QueueStackSite(147, false);
+        world.QueuePlaceSawmill(195);
+        SetTruckAccess(world, formula);
+        var truck = world.Logistics.Trucks.Single();
+        var stack = world.Logistics.StackAt(147);
+        if (!startEmpty) stack.Add(22, 100);
+        world.QueueSendVehicle(truck.Id, 147, 195, true);
+        world.QueueRepeatHaul(truck.Id, true);
+        world.ExecutePendingCommands();
+        if (expected.Length == 0) {
+            Assert.Equal(TruckPhase.Parked, truck.Phase);
+            Assert.Equal(22, stack.Volume);
+            return;
+        }
+        Assert.NotEqual(TruckPhase.Parked, truck.Phase);
+        var loads = new List<float>();
+        bool moving = false;
+        for (int i = 0; i < 1800 && world.Logistics.MillAt(195).Received < 21.999; i++) {
+            if (startEmpty && i == 150) stack.Add(22, 100);
+            world.Update(1d / 30);
+            bool hauling = truck.Vehicle is { Transit: false, TransportState: VehicleTransportState.Hauling };
+            if (hauling && !moving) loads.Add(truck.Vehicle!.CargoAmount);
+            moving = hauling;
+        }
+        Assert.Equal(expected.Length, loads.Count);
+        for (int i = 0; i < loads.Count; i++) Assert.Equal(expected[i], loads[i], 3);
+        Assert.Equal(22, world.Logistics.MillAt(195).Received, 3);
+        Assert.Equal(0, stack.Volume, 3);
     }
 
     private static SimulationWorld Reload(SimulationWorld world)

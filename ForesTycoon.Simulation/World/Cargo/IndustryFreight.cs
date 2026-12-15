@@ -118,11 +118,7 @@ internal sealed partial class ForestryLogistics
             path.CopyTo(joined, 1);
             path = joined;
         }
-        var geometry = new WorkResult<VehicleRoadRoute>();
-        if (Vehicles.RoadRouteWorkFactory != null) {
-            foreach (int unit in Vehicles.RoadRouteWorkFactory(path, geometry)) yield return unit;
-        } else geometry.Value = Vehicles.RoadRouteFactory?.Invoke(path);
-        truck.ReplaceRoute(path, geometry.Value, fraction);
+        foreach (int unit in Vehicles.ReplaceRouteWork(truck, path, fraction)) yield return unit;
         truck.TransitArrived = path.Length == 1;
     }
 }

@@ -51,12 +51,24 @@ namespace ForesTycoon
             return result.Value;
         }
 
-        internal IEnumerable<int> SpawnFleetWork(int[] route, int[] sources, int mill, bool transit, WorkResult<Vehicle> result)
+        internal IEnumerable<int> ReplaceRouteWork(Vehicle vehicle, int[] path, double position)
         {
             var geometry = new WorkResult<VehicleRoadRoute>();
+            foreach (int unit in GeometryWork(path, geometry)) yield return unit;
+            vehicle.ReplaceRoute(path, geometry.Value, position);
+        }
+
+        private IEnumerable<int> GeometryWork(int[] route, WorkResult<VehicleRoadRoute> geometry)
+        {
             if (RoadRouteWorkFactory != null) {
                 foreach (int unit in RoadRouteWorkFactory(route, geometry)) yield return unit;
             } else geometry.Value = RoadRouteFactory?.Invoke(route);
+        }
+
+        internal IEnumerable<int> SpawnFleetWork(int[] route, int[] sources, int mill, bool transit, WorkResult<Vehicle> result)
+        {
+            var geometry = new WorkResult<VehicleRoadRoute>();
+            foreach (int unit in GeometryWork(route, geometry)) yield return unit;
             var vehicle = new Vehicle(nextId++, route, 1.5, roadRoute: geometry.Value, roadPhysics: UseRoadPhysics, stationary: true) { Transit = transit, SpecSource = this };
             if (!transit) {
                 vehicle.SourceTiles = (int[])sources.Clone(); vehicle.SawmillTileId = mill; vehicle.CargoStopsEnabled = true;
@@ -174,14 +186,20 @@ namespace ForesTycoon
                         float amount=SourceLoader?.Invoke(vehicle,request)??0;
                         vehicle.Load(amount);
                         bool depart = TransferRule(vehicle, "loading.depart", dt, request, amount) >= .5;
-                        if(vehicle.CargoAmount > 0 && depart)vehicle.TransportState=VehicleTransportState.Hauling;
+                        if (vehicle.CargoAmount > 0 && depart) {
+                            vehicle.TransportState = VehicleTransportState.Hauling;
+                            if (vehicle.FleetOwner != null) { vehicle.FleetOwner.PlannedLoad = 0; return; }
+                        }
                         else vehicle.TransportState=amount>0?VehicleTransportState.Loading:VehicleTransportState.Waiting;
                         break;
                     case VehicleTransportState.Unloading:
                         vehicle.Hold();float delivered=vehicle.TakeCargo((float)TransferRule(vehicle, "unloading.amount", dt));
                         DestinationReceiver?.Invoke(vehicle,delivered);
                         if (!CountsDestinationReceipts) timberCargo.Deliver(delivered);
-                        if(vehicle.CargoAmount<=0)vehicle.TransportState=VehicleTransportState.Returning;
+                        if (vehicle.CargoAmount <= 0) {
+                            vehicle.TransportState = VehicleTransportState.Returning;
+                            if (vehicle.FleetOwner != null) return;
+                        }
                         break;
                     default:
                         if (vehicle.Route.Length == 1) {
@@ -192,7 +210,11 @@ namespace ForesTycoon
                         vehicle.Update(dt);
                         int last=vehicle.Route.Length-1;
                         long before=(long)Math.Floor(vehicle.PreviousRoutePosition/last),after=(long)Math.Floor(vehicle.RoutePosition/last);
-                        if(after>before){vehicle.Hold();vehicle.TransportState=(after&1)==1?VehicleTransportState.Unloading:VehicleTransportState.Loading;}
+                        if (after > before) {
+                            vehicle.Hold();
+                            vehicle.TransportState = (after & 1) == 1 ? VehicleTransportState.Unloading : VehicleTransportState.Loading;
+                            if (vehicle.FleetOwner != null) return;
+                        }
                         break;
                 }
             }

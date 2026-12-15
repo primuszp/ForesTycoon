@@ -296,6 +296,9 @@ namespace ForesTycoon
             var truck=TruckOf(vehicle);
             if(truck!=null){
                 if (!AtDock(vehicle, terrain.FindNetworkDocks(new[] { truck.Source.Tile }))) return 0;
+                float limit = CargoRouting ? truck.PlannedLoad : vehicle.CargoCapacity;
+                float space = Math.Min(limit, truck.Target?.FreeSpace ?? float.MaxValue) - vehicle.CargoAmount;
+                requested = Math.Min(requested, Math.Max(0, space));
                 var (taken,value)=truck.Source.Take(requested, DestinationGrade(truck.Destination), out var moved);
                 truck.Grades += moved; truck.CargoValue+=value;return taken;
             }

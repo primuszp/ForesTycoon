@@ -16,9 +16,9 @@ namespace ForesTycoon
             float fill = kind == "forwarder" && capacity > 0 ? Math.Clamp(cargo / capacity, 0, 1) : 0;
             return (float)(cost * TravelTimeFactor(to, grade, fill, terrain.IsRoadTile(to) ? 0 : (float)damage));
         }
-        private System.Collections.Generic.IEnumerable<int> TruckPathWork(FleetTruck truck, int from, int to, WorkResult<(int[] Path, float Cost)> result)
+        private System.Collections.Generic.IEnumerable<int> TruckPathWork(FleetTruck truck, int from, int to, WorkResult<(int[] Path, float Cost)> result, float load = 0)
             => terrain.FindNetworkPathWork(from, to, result,
-                (a, b, unused) => RouteCost("truck", truck?.Id ?? -1, truck?.Vehicle?.CargoAmount ?? 0, truck?.Vehicle?.CargoCapacity ?? 25, a, b, unused));
+                (a, b, unused) => RouteCost("truck", truck?.Id ?? -1, load, truck?.Vehicle?.CargoCapacity ?? Vehicle.StandardCapacity, a, b, unused));
         private double TruckRule(Vehicle vehicle, string hook, double dt, double requested, double loaded)
         {
             var truck = TruckOf(vehicle);

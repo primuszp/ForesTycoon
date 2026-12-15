@@ -42,6 +42,7 @@ namespace ForesTycoon
         internal TimberGrades Grades;
         internal bool HomeRequested;
         internal bool RepeatHaul;
+        internal float PlannedLoad;
         /// <summary>Fuel already charged to the running costs, litres (the vehicle counts what it burns).</summary>
         internal double FuelCharged;
         internal VehicleUpkeep Upkeep = new(0);
@@ -180,6 +181,7 @@ namespace ForesTycoon
             var result = new WorkResult<Vehicle>();
             foreach (int unit in Vehicles.SpawnFleetWork(route, new[] { truck.Source.Tile }, truck.Destination, false, result)) yield return unit;
             truck.Vehicle = result.Value;
+            truck.PlannedLoad = 0;
             truck.FuelCharged = 0;
             truck.Phase = TruckPhase.Working;
         }
@@ -256,7 +258,7 @@ namespace ForesTycoon
                         var result = new WorkResult<int[]>();
                         foreach (int unit in TruckRouteWork(truck, truck.Source.Tile, truck.Destination, result, v.Route[^1])) yield return unit;
                         int[] route = result.Value;
-                        if (route == null) { foreach (int unit in ReturnWork(truck, truck.Vehicle.Route[^1])) yield return unit; break; }
+                        if (route == null) { v.RouteBlocked = true; break; }
                         if (route[0] != v.Route[^1]) break; // A new route must begin where the physical truck actually stands.
                         foreach (int unit in StartShuttleWork(truck, route)) yield return unit;
                         break;

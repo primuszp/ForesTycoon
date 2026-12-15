@@ -13,6 +13,7 @@ internal sealed record TimberHaulOrder(int Compartment, int StackId, int MillTil
 internal sealed class TimberHaulPreview
 {
     internal int[] Extraction, Delivery, TruckApproach;
+    internal float PlannedLoad;
     internal string Problem;
     internal bool Ready => Problem == null && Extraction != null && Delivery != null;
 }
@@ -67,6 +68,7 @@ partial class ForestryLogistics
             foreach (int unit in TruckJourneyWork(truck, stack.Tile, mill.TileId, journey, fixedDock)) yield return unit;
             plan.Delivery = journey.Value.Route;
             plan.TruckApproach = journey.Value.Approach;
+            plan.PlannedLoad = journey.Value.Load;
             plan.Problem = plan.Delivery == null ? "Nincs összefüggő, engedélyezett fuvarút a rönkszállítónak a saranghoz és az üzemhez."
                 : TruckOrderRejection(truck, stack, true);
         } else if (order.Carrier == FleetVehicleType.Forwarder) {

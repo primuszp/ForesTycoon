@@ -79,11 +79,32 @@ public partial class FleetTests
     {
         var s = Build(); var source = s.Logistics.StackAt(RoadStack); source.Add(1, 30);
         var truck = s.Logistics.Trucks[0]; Assert.True(s.Logistics.AssignTruck(truck, source, Mill));
-        for (int i = 0; i < 6000 && truck.Phase != TruckPhase.Working; i++) Run(s, 1.0 / 30);
+        for (int i = 0; i < 6000 && truck.Vehicle?.TransportState != VehicleTransportState.Unloading; i++) Run(s, 1.0 / 30);
+        Assert.Equal(VehicleTransportState.Unloading, truck.Vehicle!.TransportState);
         SetTransportModel(s, new() { Graphs = new() { TransportConstant("route.allow", "truck", 0) } });
         Run(s, 200);
         Assert.NotEqual(TruckPhase.Parked, truck.Phase); Assert.NotNull(truck.Vehicle); Assert.Equal(1, s.Logistics.Mills[0].Received, 3);
         SetTransportModel(s, new()); Run(s, 100); Assert.Equal(TruckPhase.Parked, truck.Phase);
+    }
+    [Fact]
+    public void ClosureDuringLoadingHoldsBothCargoAndStockUntilReopening()
+    {
+        var s = Build(); var source = s.Logistics.StackAt(RoadStack); source.Add(4, 100);
+        var truck = s.Logistics.Trucks.Single();
+        Assert.True(s.Logistics.AssignTruck(truck, source, Mill));
+        for (int i = 0; i < 6000 && truck.Vehicle!.CargoAmount == 0; i++) Run(s, 1d / 30);
+        var v = truck.Vehicle!;
+        float load = v.CargoAmount, remaining = source.Volume;
+        Assert.InRange(load, .01f, 3.99f);
+        SetTransportModel(s, new() { Graphs = new() { TransportConstant("route.allow", "truck", 0) } });
+        Run(s, 2);
+        Assert.True(v.RouteBlocked);
+        Assert.Equal(load, v.CargoAmount);
+        Assert.Equal(remaining, source.Volume);
+        Assert.Equal(0, v.RoutePosition);
+        SetTransportModel(s, new()); Run(s, 100);
+        Assert.Equal(4, s.Logistics.Mills[0].Received, 3);
+        Assert.Equal(100, s.Logistics.Income, 3);
     }
     [Fact]
     public void TruckObjectBindingUsesFleetIdAcrossReplacementRoadVehicles()

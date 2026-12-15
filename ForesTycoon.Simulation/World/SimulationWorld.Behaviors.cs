@@ -18,6 +18,11 @@ namespace ForesTycoon
             document = document.Clone();
             foreach (var hook in EcologyResponseProgram.Hooks.Concat(VehicleResponseRules.Hooks).Concat(LogisticsRules.Hooks).Concat(GameplayRules.Hooks))
                 if (!document.Graphs.Any(g => g.Hook == hook.Id && g.Kind == hook.Kind && g.ObjectId == null)) document.Graphs.Add(DefaultGraph(hook));
+            foreach (var graph in document.Graphs.Where(g => g.Kind == "logisticsTruck" && g.Hook is "route.allow" or "route.cost")) {
+                TruckCargoRouting |= graph.Nodes.Any(n => n.Key == "machine.cargo");
+                TruckAccessRules |= graph.Hook == "route.allow" && !(graph.Nodes.Count == 1
+                    && graph.Nodes[0].Operation == BehaviorOperation.Constant && graph.Nodes[0].Value >= .5);
+            }
             model = new(document, Hooks, keys, read); if (prepareExecutables) model.Prepare();
             Controllers = model.Controllers; Responses = new(document, model, prepareExecutables); VehicleResponses = new(document, model);
             Gameplay = Responses.Gameplay;
@@ -31,6 +36,8 @@ namespace ForesTycoon
         };
         internal BehaviorModel Document => model.Document;
         internal string LastError => model.LastError ?? Responses.LastError ?? VehicleResponses.LastError ?? Gameplay.LastError;
+        internal bool TruckCargoRouting { get; }
+        internal bool TruckAccessRules { get; }
         internal bool HasGraphs => model.HasGraphs;
         public bool Overrides(string hook, string kind) => model.Overrides(hook, kind);
         public double Evaluate(in BehaviorQuery query) => model.Evaluate(query.Hook, query.Kind, query.Id,
