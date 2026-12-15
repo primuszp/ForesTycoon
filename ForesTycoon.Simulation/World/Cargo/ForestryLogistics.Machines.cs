@@ -468,6 +468,22 @@ namespace ForesTycoon
             machine.State = path.Length > 1 ? ForestMachineState.Driving : goal;
         }
 
+        private bool ForwarderAt(int tile) => Machines.Exists(m => m.Kind == ForestMachineKind.Forwarder &&
+            m.Tile == tile && m.State is ForestMachineState.Loading or ForestMachineState.Unloading or ForestMachineState.Driving);
+
+        private bool BayUnavailable(ForestMachine machine, int tile)
+        {
+            if (machine.Goal == ForestMachineState.Unloading && StackAt(machine.Destination)?.FreeSpace <= 0) return true;
+            if (Machines.Exists(other => other != machine && other.Kind == ForestMachineKind.Forwarder &&
+                other.Tile == tile && other.State != ForestMachineState.Parked)) return true;
+            foreach (var t in Trucks) {
+                if (t.Vehicle is not {} v || v.TransitArrived) continue;
+                double at = VehicleRoadRoute.Directed(v.RoutePosition, v.Route.Length - 1, out _);
+                if (v.Route[0] == tile && at < 1 || v.Route[^1] == tile && v.Route.Length - 1 - at < 1) return true;
+            }
+            return false;
+        }
+
         private IEnumerable<int> AdvanceWork(ForestMachine machine, double dt)
         {
             float speed = (float)machine.Rule("machine.speed", dt);
@@ -491,6 +507,9 @@ namespace ForesTycoon
                 double toBoundary = segment + 1 - machine.PathPosition;
                 int before = machine.Tile;
                 int from = machine.Path[segment], to = machine.Path[segment + 1];
+                if (machine.Kind == ForestMachineKind.Forwarder && segment == machine.Path.Length - 2 &&
+                    machine.Goal is ForestMachineState.Loading or ForestMachineState.Unloading &&
+                    machine.PathPosition <= segment && BayUnavailable(machine, to)) yield break;
                 var first = DrivingCentre(from);
                 var last = DrivingCentre(to);
                 float grade = SegmentGrade(first, last);

@@ -13,6 +13,41 @@ sealed partial class Viewport
     private object strokeKey;
     private RoadNetworkPlan.Estimate strokeEstimate;
 
+    private int accessSite = -1;
+    private bool extraBay;
+    private RoadNetworkPlan.AccessOffer accessOffer;
+    private string accessMessage;
+
+    private void BeginAccess(int site, bool extra)
+    {
+        SelectTool(TerrainEditTool.Road);
+        accessSite = site;
+        extraBay = extra;
+        interaction.PreviewAccess = (a, b) => {
+            accessOffer = RoadNetworkPlan.AccessOffer.Create(world, site, extra, a, b, interaction.RoadSurface);
+            accessMessage = accessOffer == null ? "Húzz új, járható utat a jelölt hely és a hálózat között." : null;
+        };
+        if (world.TryGetTileCenter(site, out var centre)) FocusOn(centre, System.Math.Max(zoom, 30));
+    }
+
+    private void DrawAccess()
+    {
+        ImGui.TextWrapped(extraBay ? "Külön rakodóhely · Kösd a jelölt helyet az úthálózatba." :
+            "Második bekötés · Vezess új ágat a meglévő rakodóhoz.");
+        if (world.Orders.Candidates.Count == 0) ImGui.TextWrapped("Nincs alkalmas hely ezen a végponton.");
+        if (accessOffer is {} offer) {
+            ImGui.TextWrapped($"#{offer.From} → #{offer.To} · {offer.Quote.Cost:N0} eFt · {offer.Quote.Timber:0.#} m³ fa");
+            ImGui.TextWrapped(offer.Shared ? "Közös bejárat vagy szűkület marad." : "Új állóhely. A kihajtást a forgalom szabályozza.");
+            if (ImGui.Button("Építés jóváhagyása")) {
+                if (offer.Surface == interaction.RoadSurface && offer.TryQueue(world)) { BeginTimberHaul(); return; }
+                accessOffer = null;
+                accessMessage = "A terv megváltozott. Jelöld ki újra a bekötést.";
+            }
+        }
+        if (accessMessage != null) ImGui.TextWrapped(accessMessage);
+        if (ImGui.Button("Mégse · vissza a járathoz")) BeginTimberHaul();
+    }
+
     private void DrawRoadEstimate(int from, int to)
     {
         var key = (world.Map, from, to, interaction.RoadSurface, world.Map.NavigationVersion, world.Forest.EditRevision,

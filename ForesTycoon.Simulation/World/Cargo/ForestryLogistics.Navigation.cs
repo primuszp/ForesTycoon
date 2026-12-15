@@ -90,7 +90,7 @@ partial class ForestryLogistics
         }
     }
 
-    private List<int> DestinationDocks(int destination)
+    internal List<int> DestinationDocks(int destination)
     {
         if (!terrain.IsValidTileId(destination)) return new List<int>();
         var depot = Depots.Find(d => Array.IndexOf(d.Footprint, destination) >= 0);
@@ -109,6 +109,19 @@ partial class ForestryLogistics
     }
 
     private readonly record struct TruckJourney(int[] Route, int[] Approach, float Cost, float Load = 0);
+
+    // Express one competing service in equivalent road tiles, scaled by the
+    // local edge cost. A route intent affects the estimate but never locks a bay.
+    private float AccessCost(FleetTruck truck, int tile, float edge)
+    {
+        int ahead = 0;
+        foreach (var t in Trucks) {
+            if (t == truck || t.Vehicle is not {} v || t.Phase == TruckPhase.ToHome) continue;
+            if (v.Route[^1] == tile || !v.Transit && v.Route[0] == tile) ahead++;
+        }
+        if (ForwarderAt(tile)) ahead++;
+        return edge * ahead * (float)VehicleSystem.BendClearance * 2;
+    }
 
     private bool CargoRouting => Behaviors is WorldBehaviorPolicy p ? p.TruckCargoRouting : Behaviors != null;
     private bool CheckAccess => Behaviors is WorldBehaviorPolicy p ? p.TruckAccessRules : Behaviors != null;
@@ -155,6 +168,16 @@ partial class ForestryLogistics
                     foreach (int unit in TruckPathWork(truck, start, end, path, load)) yield return unit;
                     if (path.Value.Path.Length > 0) {
                         float cost = approachCost + path.Value.Cost;
+                        float edge = path.Value.Cost / Math.Max(1, path.Value.Path.Length - 1);
+                        // Driving through another bay still joins its queue.
+                        if (starts.Count > 1 && fixedSource < 0) {
+                            cost += AccessCost(truck, start, edge);
+                            foreach (int tile in approach)
+                                if (tile != start && starts.Contains(tile)) cost += AccessCost(truck, tile, edge);
+                        }
+                        if (ends.Count > 1)
+                            foreach (int tile in path.Value.Path)
+                                if (ends.Contains(tile)) cost += AccessCost(truck, tile, edge);
                         if (load > result.Value.Load || cost < result.Value.Cost)
                             result.Value = new(path.Value.Path, approach, cost, load);
                         break;
@@ -266,8 +289,10 @@ partial class ForestryLogistics
         float Score(int a, int b, float unused) {
             if (a == next && (between ? b == from : index != (sign > 0 ? 0 : last) && b == vehicle.Route[index - sign]))
                 return float.PositiveInfinity;
-            return RouteCost("truck", truck.Id, vehicle.CargoAmount, vehicle.CargoCapacity, a, b, unused)
-                * (b == delayedTile ? delay : 1);
+            float cost = RouteCost("truck", truck.Id, vehicle.CargoAmount, vehicle.CargoCapacity, a, b, unused);
+            if (!float.IsFinite(cost)) return cost;
+            return cost * (b == delayedTile ? delay : 1)
+                + (targets.Count > 1 && targets.Contains(b) ? AccessCost(truck, b, cost) : 0);
         }
         foreach (int unit in terrain.FindNetworkPathWork(new HashSet<int> { next }, new HashSet<int>(targets), ahead, Score))
             yield return unit;

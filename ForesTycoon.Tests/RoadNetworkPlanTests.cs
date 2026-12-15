@@ -4,6 +4,27 @@ namespace ForesTycoon.Tests;
 public sealed class RoadNetworkPlanTests
 {
     [Fact]
+    public void AdditionalBayIsOnlyBuiltOnFreshConfirmation()
+    {
+        using var world = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        var map = world.Map;
+        map.BuildRoadTilePath(34, 210, RoadPaving.Macadam);
+        world.Forest.Clear();
+        Assert.True(world.Logistics.PlaceStack(147));
+        Assert.Contains(146, RoadNetworkPlan.AccessTiles(world, 147, false));
+        Assert.Contains(163, RoadNetworkPlan.AccessTiles(world, 147, true));
+        var offer = RoadNetworkPlan.AccessOffer.Create(world, 147, true, 162, 163, RoadPaving.Macadam);
+        Assert.NotNull(offer);
+        Assert.False(map.IsRoadTile(163));
+        map.BuildRoadTilePath(34, 50, RoadPaving.Asphalt);
+        Assert.False(offer.TryQueue(world));
+        Assert.False(map.IsRoadTile(163));
+        Assert.True(RoadNetworkPlan.AccessOffer.Create(world, 147, true, 162, 163, RoadPaving.Macadam)!.TryQueue(world));
+        world.ExecutePendingCommands();
+        Assert.Contains(163, world.Logistics.DestinationDocks(147));
+    }
+
+    [Fact]
     public void RepaintingTheSameManualStrokeCostsNothingAndDoesNotMutateTheMap()
     {
         using var world = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));

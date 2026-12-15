@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using OpenTK.Mathematics;
 using ImGuiNET;
 using NVec2 = System.Numerics.Vector2;
@@ -93,6 +94,13 @@ namespace ForesTycoon
             // A fast-forward host may finish a tick and start another in the same frame. Read-only previews
             // must keep progressing between simulation slices; edits and world replacement remain barriers.
             if (world.CommandPending || world.GenerationPending || world.IsFaulted) return;
+            if (interaction.ActiveTool == TerrainEditTool.Road && accessSite >= 0) {
+                world.Orders.Candidates.AddRange(RoadNetworkPlan.AccessTiles(world, accessSite, extraBay));
+                if (accessOffer is {} offer && offer.Map == world.Map)
+                    world.Orders.Routes.Add((world.Map.BuildRoadPlan(world.Map.Tiles[offer.From], world.Map.Tiles[offer.To])
+                        .Select(step => step.TileId).ToArray(), SelectionStyle.Sand, true));
+                return;
+            }
             if (interaction.ActiveTool == TerrainEditTool.TimberHaul) { BuildTimberHaulOverlay(); return; }
             try { BuildOrderOverlay(); }
             finally { orderPreviews.Advance(64); }

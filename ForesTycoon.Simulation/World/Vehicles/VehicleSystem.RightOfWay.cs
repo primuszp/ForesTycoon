@@ -11,6 +11,7 @@ sealed partial class VehicleSystem
     private readonly Dictionary<int, Vehicle> reservations = new();
     private readonly Dictionary<int, Vehicle> loadingApproach = new();
     internal Func<int, bool> IsNarrow;
+    internal Func<int, bool> ForwarderAt;
 
     private bool Narrow(int tile) => IsNarrow?.Invoke(tile) ?? RoadState?.Invoke(tile).Surface == RoadSurface.Dirt;
 
@@ -95,7 +96,8 @@ sealed partial class VehicleSystem
             }
             bool noSpace = dock && gap > 0 && v.TransportState == VehicleTransportState.Hauling &&
                 v.FleetOwner?.Target is {} target && target.FreeSpace < v.CargoAmount;
-            if (blocker != null || noSpace) {
+            bool machine = dock && !inside && ForwarderAt?.Invoke(tile) == true;
+            if (blocker != null || noSpace || machine) {
                 // Old saves may already have opposing traffic inside. Let those rigs clear on their original lanes.
                 if (!dock && inside) continue;
                 double setback = StopLine;

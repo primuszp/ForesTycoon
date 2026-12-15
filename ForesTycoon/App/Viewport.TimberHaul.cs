@@ -117,7 +117,7 @@ sealed partial class Viewport
             DrawActiveHauls();
             DepotPanel.DrawHauls(world, tile => {
                 if (world.TryGetTileCenter(tile, out var centre)) FocusOn(centre, Math.Max(zoom, 30));
-            });
+            }, BeginAccess);
         }
         if (haulDraft.Next is HaulStop.Stack or HaulStop.Mill &&
             ImGui.BeginCombo("##haul-stop", haulDraft.Next == HaulStop.Stack ? "Sarang kiválasztása" : "Cél kiválasztása")) {

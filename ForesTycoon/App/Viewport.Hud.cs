@@ -249,7 +249,7 @@ namespace ForesTycoon
                     if (interaction.IsRoadDragging && world.Map.IsValidTileId(world.HoveredTileId))
                         DrawRoadEstimate(interaction.RoadDragStartTileId, world.HoveredTileId);
                     else HudTheme.IconText(GameIcon.Road, $"{world.RoadCount} csempe út");
-                    DrawNetworkPlanner();
+                    if (accessSite >= 0) DrawAccess(); else DrawNetworkPlanner();
                     break;
                 case TerrainEditTool.RoadRemove:
                     HudTheme.IconText(GameIcon.RoadRemove, interaction.IsRoadDragging ? $"{world.RoadPreviewCount} csempe bontás" : $"{world.RoadCount} csempe út");

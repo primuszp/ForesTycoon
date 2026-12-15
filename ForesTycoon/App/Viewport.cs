@@ -519,6 +519,10 @@ namespace ForesTycoon
                 management.Selection.EndBoundary();
                 management.Selection.ClearPreview();
             }
+            accessSite = -1;
+            interaction.PreviewAccess = null;
+            accessOffer = null;
+            accessMessage = null;
             interaction.SelectTool(tool);
             world.Graphics.InspectGrid = tool == TerrainEditTool.Inspect;
             world.Graphics.WorkGrid = world.Tuning[Tune.ForestWorkReach] > 0 && !world.Graphics.InspectGrid;

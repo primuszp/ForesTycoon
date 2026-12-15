@@ -58,6 +58,42 @@ public partial class FleetTests
     private static ForestMachine Forwarder(Scene s) => s.Logistics.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder);
 
     [Fact]
+    public void SeparateAccessBalancesConcurrentDispatch()
+    {
+        var s = Build();
+        var l = s.Logistics;
+        l.StackAt(RoadStack).Add(500, 500);
+        l.AddFleetVehicle(l.Depots[0], FleetVehicleType.Truck);
+        foreach (var t in l.Trucks) Assert.True(l.AssignTruck(t, l.StackAt(RoadStack), Mill));
+        Assert.NotEqual(l.Trucks[0].Vehicle.Route[^1], l.Trucks[1].Vehicle.Route[^1]);
+    }
+
+    [Fact]
+    public void EmptyTruckLeavesSingleBayForSupplyAndResumes()
+    {
+        var s = Build();
+        var l = s.Logistics;
+        var truck = l.Trucks.Single();
+        Assert.True(l.PlaceStack(163));
+        var stack = l.StackAt(163);
+        Assert.Single(s.Map.FindNetworkDocks([stack.Tile]));
+        Assert.True(l.AssignTruck(truck, stack, Mill));
+        truck.RepeatHaul = true;
+        Run(s, 40);
+        var incoming = l.StackAt(ForestStack);
+        incoming.Add(4, 400);
+        Assert.True(l.AssignForwarder(Forwarder(s), incoming, stack.Tile));
+        for (int i = 0; i < 12000 && l.Mills.Single().Received < 3.99; i++) {
+            Run(s, 1d / 30);
+            Assert.False(truck.Vehicle?.TransportState is VehicleTransportState.Loading or VehicleTransportState.Waiting &&
+                truck.Phase == TruckPhase.Working && truck.Vehicle.Route[0] == Forwarder(s).Tile &&
+                Forwarder(s).State == ForestMachineState.Unloading);
+        }
+        Assert.Equal(4, l.Mills.Single().Received, 2);
+        Assert.True(truck.RepeatHaul);
+    }
+
+    [Fact]
     public void LastSmallParcelLoadReachesTheMillAfterTheProcessorFinishes()
     {
         var scene = Build();

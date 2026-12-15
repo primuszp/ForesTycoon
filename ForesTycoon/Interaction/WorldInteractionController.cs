@@ -33,6 +33,7 @@ namespace ForesTycoon
             get => brushStrength;
             set => brushStrength = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
         }
+        internal Action<int, int> PreviewAccess { get; set; }
         public bool RemoveMaintenance { get; set; }
         public bool IsRoadDragging => roadDragStartTileId >= 0;
         public int RoadDragStartTileId => roadDragStartTileId;
@@ -153,6 +154,7 @@ namespace ForesTycoon
                     else if (IsSkidTrailTool(ActiveTool))
                         world.QueueSkidTrailPath(roadDragStartTileId, endTileId, ActiveTool == TerrainEditTool.SkidTrailRemove);
                     else if (IsRoadRemoval) world.QueueRoadPath(roadDragStartTileId, endTileId, true);
+                    else if (PreviewAccess != null) PreviewAccess(roadDragStartTileId, endTileId);
                     else world.QueueRoadPath(roadDragStartTileId, endTileId, false, RoadSurface);
                 }
                 CancelGesture();

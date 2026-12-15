@@ -85,7 +85,7 @@ partial class ForestryLogistics
     internal int TruckDestination(FleetTruck truck) => MillAt(truck.Destination)?.TileId ?? truck.Destination;
 
     internal bool TruckOnHaul(FleetTruck truck, int stackId, int destination) =>
-        truck.Phase is TruckPhase.ToWork or TruckPhase.Working && !truck.HomeRequested &&
+        truck.OnHaul && !truck.HomeRequested &&
         truck.Source?.Id == stackId && TruckDestination(truck) == destination;
 
     internal bool HaulInService(TimberHaulOrder order)

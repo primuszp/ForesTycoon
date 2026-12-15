@@ -6,7 +6,7 @@ namespace ForesTycoon;
 
 internal static class DepotPanel
 {
-    internal static void DrawHauls(SimulationWorld world, Action<int> focus = null)
+    internal static void DrawHauls(SimulationWorld world, Action<int> focus = null, Action<int, bool> access = null)
     {
         var l = world.Logistics;
         foreach (var group in l.Trucks.Where(t => t.Source != null && t.Phase is TruckPhase.ToWork or TruckPhase.Working)
@@ -16,6 +16,19 @@ internal static class DepotPanel
             ImGui.PushID($"haul-{source}-{target}");
             if (ImGui.TreeNode($"Sarang #{source} → {name} · {group.Count()} autó###line")) {
                 ImGui.TextWrapped($"Úton {group.Sum(t => t.Vehicle?.CargoAmount ?? 0):0.##} m³ · aktív autók átadása {group.Sum(t => t.DeliveredOnOrder):0.##} m³");
+                if (access != null) {
+                    Access("A", group.First().Source.Tile);
+                    Access("B", target);
+                    void Access(string end, int tile) {
+                        ImGui.PushID(end);
+                        ImGui.TextUnformatted(end);
+                        ImGui.SameLine();
+                        if (ImGui.SmallButton("Második bekötés")) access(tile, false);
+                        ImGui.SameLine();
+                        if (ImGui.SmallButton("Külön rakodóhely")) access(tile, true);
+                        ImGui.PopID();
+                    }
+                }
                 if (ImGui.SmallButton("Mind haza"))
                     foreach (var t in group.Where(t => !t.HomeRequested)) world.QueueSendHome(t.Id, true);
                 foreach (var t in group) {

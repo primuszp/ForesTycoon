@@ -19,6 +19,55 @@ internal sealed class RoadNetworkPlan
     internal double Cost { get; }
     internal readonly record struct Estimate(double Cost, double Timber, bool Connected, int InvalidTile, bool HasLanding);
 
+    internal static List<int> AccessTiles(SimulationWorld world, int site, bool extra)
+    {
+        var l = world.Logistics;
+        var mill = l.MillAt(site);
+        if (mill == null && l.StackAt(site) == null) return new();
+        if (!extra) return l.DestinationDocks(site);
+
+        var map = world.Map;
+        var choices = new List<int>();
+        Span<int> neighbours = stackalloc int[4];
+        foreach (int id in mill?.Footprint ?? new[] { site }) {
+            int length = map.GetTileNeighbours(id, neighbours);
+            foreach (int next in neighbours[..length]) {
+                if (map.IsNetworkTile(next) || l.StackAt(next) != null || choices.Contains(next)) continue;
+                if (map.CanBuildRoadStep(new(next, RoadEdge.NW | RoadEdge.SE)) ||
+                    map.CanBuildRoadStep(new(next, RoadEdge.WS | RoadEdge.EN))) choices.Add(next);
+            }
+        }
+        choices.Sort();
+        return choices;
+    }
+
+    internal sealed record AccessOffer(TerrainMap Map, ulong Revision, int Site, bool Extra,
+        int From, int To, RoadPaving Surface, Estimate Quote, bool Shared)
+    {
+        internal static AccessOffer Create(SimulationWorld world, int site, bool extra, int from, int to, RoadPaving surface)
+        {
+            var map = world.Map;
+            if (from == to || !map.IsValidTileId(from) || !map.IsValidTileId(to)) return null;
+            var options = AccessTiles(world, site, extra);
+            if (!options.Contains(from) && !options.Contains(to)) return null;
+            var quote = Inspect(world, from, to, surface);
+            if (!quote.Connected || quote.InvalidTile >= 0 || !quote.HasLanding) return null;
+            var steps = map.BuildRoadPlan(map.Tiles[from], map.Tiles[to]);
+            var docks = world.Logistics.DestinationDocks(site);
+            if (steps.All(map.HasRoadStep) || steps.Any(step => world.Logistics.StackAt(step.TileId) != null)) return null;
+            bool shared = !extra || steps.Any(step => docks.Contains(step.TileId));
+            return new(map, map.NavigationVersion, site, extra, from, to, surface, quote, shared);
+        }
+
+        internal bool TryQueue(SimulationWorld world)
+        {
+            if (Map != world.Map || Revision != Map.NavigationVersion ||
+                this != Create(world, Site, Extra, From, To, Surface)) return false;
+            world.QueueRoadPath(From, To, false, Surface);
+            return true;
+        }
+    }
+
     internal static Estimate Inspect(SimulationWorld world, int from, int to, RoadPaving paving)
     {
         var map = world.Map;
