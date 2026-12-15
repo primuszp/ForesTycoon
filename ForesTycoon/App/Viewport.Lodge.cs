@@ -396,7 +396,16 @@ namespace ForesTycoon
 
         private void DrawJournal()
         {
-            if (windowSides.TryGetValue(2, out var owner) && windowsOpenLastFrame.Contains(owner)) return;
+            if (TrafficOpen || windowSides.TryGetValue(2, out var owner) && windowsOpenLastFrame.Contains(owner)) {
+                if (recentToast is {} toast && frameClock.TotalTimeSeconds - toast.Born < ToastSeconds) {
+                    BeginPanel("##toast", new NVec2(Width * .5f, toolbarBottom + 10), new NVec2(.5f, 0), 420);
+                    ImGui.PushTextWrapPos(0);
+                    ImGui.TextColored(toast.Color, toast.Text);
+                    ImGui.PopTextWrapPos();
+                    EndPanel();
+                }
+                return;
+            }
             var goal = RuntimeHud.Objective(annualProgress, missionProgress);
             BeginPanel("##journal", new NVec2(Width - Edge, toolbarBottom + 10), new NVec2(1, 0), 348);
             ImGui.AlignTextToFramePadding();
@@ -545,11 +554,11 @@ namespace ForesTycoon
                 bool withLabel = width >= 100;
                 GameIcons.Draw(dl, icon, p + new NVec2(withLabel ? 5 : (size.X - 26) / 2, 10), 26, GameIcons.Color(HudTheme.Parchment));
                 if (withLabel) dl.AddText(p + new NVec2(34, 14), GameIcons.Color(HudTheme.Parchment), label);
-                if (width >= 120) {
+                if (width >= ImGui.CalcTextSize(label).X + 68 && withLabel) {
                     var badge = p + new NVec2(size.X - 28, 12);
                     dl.AddRect(badge, badge + new NVec2(21, 22), GameIcons.Color(HudTheme.Muted with { W = .45f }), 4);
                     dl.AddText(badge + new NVec2(5, 2), GameIcons.Color(HudTheme.Muted), key);
-                } else dl.AddText(p + new NVec2(size.X - 12, 0), GameIcons.Color(HudTheme.Muted), key);
+                } else dl.AddText(p + new NVec2(size.X - 16, 2), GameIcons.Color(HudTheme.Muted), key);
                 if (hovered) HudTheme.Tooltip(label, key, tip);
                 if (clicked) ChooseVerb(which);
             }
@@ -584,7 +593,7 @@ namespace ForesTycoon
                 Verb.Build => 1060, Verb.Observe => 690, Verb.Tend => 820, _ => 840
             });
             float centre = Math.Min(layout.DockCentre, layout.ToolsCentre + (layout.ToolsWidth - panelWidth) / 2);
-            ImGui.SetNextWindowSizeConstraints(new NVec2(panelWidth, 0), new NVec2(panelWidth, Math.Max(170, dockTop - toolbarBottom - 32)));
+            ImGui.SetNextWindowSizeConstraints(new NVec2(panelWidth, 0), new NVec2(panelWidth, RuntimeHud.ToolsHeight(dockTop, toolbarBottom)));
             BeginPanel("##verb-tools", new NVec2(centre, dockTop - 8 + 10 * (1 - shown)), new NVec2(.5f, 1), panelWidth, scroll: true);
             toolsTop = ImGui.GetWindowPos().Y;
             ImGui.PushTextWrapPos(0);

@@ -17,6 +17,17 @@ namespace ForesTycoon
         public double ScreenX { get; set; }
         public double ScreenY { get; set; }
 
+        // Preserve the vertical field of view and centre when the game window changes size.
+        public void Resize(float oldWidth, float oldHeight, float width, float height)
+        {
+            if (oldHeight <= 0 || height <= 0 || oldWidth <= 0 || width <= 0) return;
+            double centre = ScreenX + oldWidth * .5 / Zoom;
+            float scale = height / oldHeight;
+            Zoom *= scale;
+            TargetZoom *= scale;
+            ScreenX = centre - width * .5 / Zoom;
+        }
+
         public bool Update(float deltaTimeSeconds, double zoomAnchorX, double zoomAnchorY)
         {
             float zoomDifference = TargetZoom - Zoom;

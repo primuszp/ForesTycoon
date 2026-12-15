@@ -376,6 +376,8 @@ namespace ForesTycoon
                 performance.BeginFrame();
                 if (profileHaulPan) frameClock.RecordTime((frameIndex + 1) / 60.0);
                 else frameClock.Tick();
+                if (previousHudSize.X != Width || previousHudSize.Y != Height)
+                    camera.Resize(previousHudSize.X, previousHudSize.Y, Width, Height);
                 RefreshPointerHover();
                 UpdateCameraFrame();
                 if (profileHaulPan) {

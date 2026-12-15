@@ -7,6 +7,10 @@ namespace ForesTycoon;
 // The dock shares its row with the clock. The tools above it can use the clock's width.
 internal readonly record struct RuntimeHud(float DockCentre, float DockWidth, float ToolsCentre, float ToolsWidth)
 {
+    // Reserve room for the objective or a scrollable journal above the tool strip.
+    internal static float ToolsHeight(float dockTop, float statusBottom) =>
+        Math.Max(170, dockTop - 8 - statusBottom - 236);
+
     internal static RectangleF PlanArea(float width, float height, float statusBottom) =>
         new(44, statusBottom + 28, Math.Max(1, width - 448), Math.Max(1, height - statusBottom - 348));
 

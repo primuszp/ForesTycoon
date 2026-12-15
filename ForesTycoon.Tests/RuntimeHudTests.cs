@@ -3,6 +3,30 @@ namespace ForesTycoon.Tests;
 public sealed class RuntimeHudTests
 {
     [Theory]
+    [InlineData(720)]
+    [InlineData(1080)]
+    public void ExpandedToolsLeaveRoomForJournalAndMap(int height)
+    {
+        float dockTop = height - 86;
+        var maximum = RuntimeHud.ToolsHeight(dockTop, 90);
+        Assert.True(dockTop - 8 - maximum >= 90 + 220);
+        Assert.True(maximum >= 290);
+    }
+
+    [Fact]
+    public void ResizingTo720pKeepsVisibleRouteAtSameRelativePosition()
+    {
+        var camera = new IsometricCamera { ScreenX = 12, ScreenY = -8, Zoom = 30, TargetZoom = 30 };
+        camera.Resize(1920, 1080, 1280, 720);
+        Assert.Equal(360, (30 - camera.ScreenX) * camera.Zoom, 3);
+        Assert.Equal(440, (14 - camera.ScreenY) * camera.Zoom, 3);
+        Assert.Equal(camera.Zoom, camera.TargetZoom);
+        camera.Resize(1280, 720, 1920, 1080);
+        Assert.Equal(30, camera.Zoom, 3);
+        Assert.Equal(12, camera.ScreenX, 3);
+    }
+
+    [Theory]
     [InlineData(1280, 720)]
     [InlineData(1920, 1080)]
     public void RoadPreviewKeepsClearOfStatusJournalAndOpenToolStrip(int width, int height)

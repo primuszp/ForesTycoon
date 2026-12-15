@@ -33,11 +33,13 @@ namespace ForesTycoon
         private const float StatusBarHeight = 150f;
 
         private const double ToastSeconds = 4.5;
+        private JournalEntry? recentToast;
         private (ForestryActionResult Action, ForestryAreaSummary Area) lastForestryToast;
 
         private void ShowToast(string text, NVec4 color, int tile = -1)
         {
             AddJournal(text, color, tile);
+            recentToast = journal[0];
         }
 
         private void DrawImGui()
@@ -58,7 +60,7 @@ namespace ForesTycoon
             DrawTimeControl();
             DrawMinimap();
             DrawVerbDock();
-            if (!TrafficOpen) DrawJournal();
+            DrawJournal();
             if (captureDirectory == null) DrawHoverInspector();
             // After the HUD panels, so the compartment label is placed clear of them.
             DrawCompartmentTerrain();
