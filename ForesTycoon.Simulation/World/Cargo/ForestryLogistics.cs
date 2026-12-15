@@ -324,7 +324,9 @@ namespace ForesTycoon
                 truck.CargoValue-=value;if(vehicle.CargoAmount<=1e-6f)truck.CargoValue=0;
                 var moved = truck.Grades.Share(amount, carried);
                 truck.Grades -= moved;
-                Receive(truck.Destination,amount,value,moved);return;
+                Receive(truck.Destination,amount,value,moved);
+                truck.DeliveredOnOrder += amount;
+                return;
             }
             var destination = Mills.Find(mill => mill.TileId == vehicle.SawmillTileId)
                 ?? throw new InvalidOperationException("Missing sawmill destination.");

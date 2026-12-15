@@ -6,6 +6,91 @@ public sealed class TimberHaulTests
     private static GameWorld Estate() => WorldLoader.CreateStart(Path.Combine(AppContext.BaseDirectory, OakHaulScenario.ScenePath), enableRendering:false);
 
     [Fact]
+    public void DirectDraftPicksStacksAndRetainsOnlyOtherVehicles()
+    {
+        using var world = Estate();
+        var l = world.Logistics;
+        l.AddFleetVehicle(l.Depots.Single(), FleetVehicleType.Truck);
+        var draft = new TimberHaulDraft();
+        draft.BeginDirect(l);
+        Assert.Equal(HaulStop.Stack, draft.Next);
+        Assert.Null(draft.Pick(l,147));
+        Assert.NotNull(draft.Pick(l,147));
+        Assert.Null(draft.Pick(l,151));
+        Assert.True(draft.Order.Direct);
+        Assert.Equal(HaulStop.Review, draft.Next);
+        Assert.True(draft.Order.Repeat);
+        draft.ToggleExtra(draft.Order.CarrierId);
+        Assert.Null(draft.Order.AdditionalTrucks);
+        draft.Back();
+        Assert.Equal(HaulStop.Mill, draft.Next);
+    }
+
+    [Fact]
+    public void DirectHaulDoesNotRequireHarvestAndSurvivesFirstTruckRecall()
+    {
+        using var world = Estate();
+        var l = world.Logistics;
+        var a = l.StackAt(147);
+        a.Add(22, 100);
+        var first = l.Trucks.Single();
+        l.AddFleetVehicle(first.Home, FleetVehicleType.Truck);
+        var second = l.Trucks.Last();
+        var order = new TimberHaulOrder(0, a.Id, l.Mills.Single().TileId, -1, FleetVehicleType.Truck, first.Id);
+        world.QueueTimberHaul(order);
+        world.ExecutePendingCommands();
+        Assert.True(l.LastTimberHaul.Accepted, l.Status);
+        Assert.All(l.Machines, m => Assert.Null(m.Haul));
+        Assert.True(l.AssignTruck(second, a, order.MillTile));
+        l.SendHome(first);
+        Assert.True(l.HaulInService(order));
+        l.SendHome(second);
+        Assert.False(l.HaulInService(order));
+    }
+
+    [Fact]
+    public void AnotherTruckCanKeepTheSameHaulInService()
+    {
+        using var world = Estate();
+        var l = world.Logistics;
+        var first = Assert.Single(l.Trucks);
+        var a = l.StackAt(147);
+        l.AddFleetVehicle(first.Home, FleetVehicleType.Truck);
+        var order = new TimberHaulOrder(1, a.Id, l.Mills.Single().TileId, 1, FleetVehicleType.Truck, first.Id);
+        Assert.True(l.AssignTruck(l.Trucks.Last(), a, order.MillTile));
+        l.Trucks.Last().RepeatHaul = true;
+        l.SendHome(first);
+        for (int i = 0; i < 1800 && first.Phase != TruckPhase.Parked; i++) {
+            l.Update(.1); l.Vehicles.Update(1d / 30);
+        }
+        Assert.Equal(TruckPhase.Parked, first.Phase);
+        Assert.True(l.HaulInService(order));
+    }
+
+    [Fact]
+    public void DirectFleetOrderLeavesBusyTruckAndItsRepeatModeAlone()
+    {
+        using var world = Estate();
+        var l = world.Logistics;
+        var busy = Assert.Single(l.Trucks);
+        l.AddFleetVehicle(busy.Home, FleetVehicleType.Truck);
+        l.AddFleetVehicle(busy.Home, FleetVehicleType.Truck);
+        var saved = (busy.Source, busy.Destination, busy.RepeatHaul);
+        var a = l.StackAt(147);
+        var b = l.StackAt(151);
+        var order = new TimberHaulOrder(0, a.Id, b.Tile, -1, FleetVehicleType.Truck, l.Trucks[1].Id) {
+            AdditionalTrucks = [busy.Id, l.Trucks[2].Id], Repeat = true
+        };
+        world.QueueTimberHaul(order);
+        world.ExecutePendingCommands();
+        Assert.True(l.LastTimberHaul.Accepted, l.Status);
+        Assert.Equal(saved, (busy.Source, busy.Destination, busy.RepeatHaul));
+        Assert.All(l.Trucks.Skip(1), t => { Assert.Same(b, t.Target); Assert.True(t.RepeatHaul); });
+        Assert.Contains($"#{busy.Id}", l.LastTimberHaul.Message);
+        Assert.Contains("más fuvaron", l.LastTimberHaul.Message);
+    }
+
+    [Fact]
     public void TerrainStopsAcceptTheWholeMillFootprintAndCanBeCorrectedBeforeDispatch()
     {
         using var world = Estate();

@@ -43,6 +43,7 @@ namespace ForesTycoon
         internal bool HomeRequested;
         internal bool RepeatHaul;
         internal float PlannedLoad;
+        internal double DeliveredOnOrder;
         /// <summary>Fuel already charged to the running costs, litres (the vehicle counts what it burns).</summary>
         internal double FuelCharged;
         internal VehicleUpkeep Upkeep = new(0);
@@ -146,26 +147,19 @@ namespace ForesTycoon
 
         internal IEnumerable<int> AssignTruckWork(FleetTruck truck, TimberStack source, int destination, WorkResult<bool> result)
         {
-            if (destination == source.Tile) { Status = "A cél nem lehet maga a forrás sarang."; yield break; }
-            if (truck.Phase != TruckPhase.Parked) { Status = "A rönkszállító épp úton van: előbb hívd haza."; yield break; }
-            var industry = MillAt(destination);
-            if (industry is { AcceptsWood: false }) { Status = WoodRejected; yield break; }
-            bool mill = industry != null;
-            if (!mill && StackAt(destination) == null && !CanPlaceStack(destination)) { Status = "Ide nem rakható le a fa."; yield break; }
-            var plan = new WorkResult<TruckJourney>();
-            foreach (int unit in TruckJourneyWork(truck, source.Tile, destination, plan)) yield return unit;
-            int[] route = plan.Value.Route, approach = plan.Value.Approach;
-            if (route == null) { Status = "A telephely, a forrás és a cél között nincs közös, engedélyezett útvonal."; yield break; }
-            string rejection = TruckOrderRejection(truck, source, mill);
-            yield return 1;
-            if (rejection != null) { Status = rejection; yield break; }
-            foreach (int unit in StartTruckOrderWork(truck, source, destination, mill, route, approach)) yield return unit;
+            destination = MillAt(destination)?.TileId ?? destination;
+            bool mill = MillAt(destination) != null;
+            var plan = new TimberHaulPreview();
+            foreach (int unit in PreviewTruckOrderWork(truck, source.Tile, destination, plan)) yield return unit;
+            if (plan.Problem != null) { Status = plan.Problem; yield break; }
+            foreach (int unit in StartTruckOrderWork(truck, source, destination, mill, plan.Delivery, plan.TruckApproach)) yield return unit;
             Status = mill ? "A rönkszállító a sarangtól a malomba fuvaroz." : "A rönkszállító áthordja a sarangot.";
             result.Value = true;
         }
 
         private IEnumerable<int> StartTruckOrderWork(FleetTruck truck, TimberStack source, int destination, bool mill, int[] route, int[] approach)
         {
+            truck.DeliveredOnOrder = 0;
             truck.Source = source; truck.Destination = destination; truck.Target = mill ? null : StackAt(destination); truck.HomeRequested = false;
             if (truck.Target == null && !mill) { truck.Target = new TimberStack { Id = nextStackId++, Tile = destination }; Stacks.Add(truck.Target); InvalidateOrderPreviews(); }
             if (approach.Length >= 2) {

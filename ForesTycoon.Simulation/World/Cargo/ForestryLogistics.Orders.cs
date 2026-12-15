@@ -87,24 +87,54 @@ namespace ForesTycoon
             }
         }
 
+        private IEnumerable<int> PreviewTruckOrderWork(FleetTruck truck, int source, int destination, TimberHaulPreview plan, bool allowExisting = false)
+        {
+            var stack = StackAt(source);
+            var mill = MillAt(destination);
+            bool same = allowExisting && stack != null && TruckOnHaul(truck, stack.Id, destination);
+            if (destination == source) plan.Problem = "A cél nem lehet maga a forrás.";
+            else if (mill is { AcceptsWood: false }) plan.Problem = WoodRejected;
+            else if (mill == null && StackAt(destination) == null && !CanPlaceStack(destination)) plan.Problem = "Ide nem rakható le a fa.";
+            else if (truck != null && truck.Phase != TruckPhase.Parked && !same) plan.Problem = "A rönkszállító más fuvaron van. Előbb hívd haza.";
+            if (plan.Problem != null) yield break;
+            var journey = new WorkResult<TruckJourney>();
+            int dock = same && truck.Vehicle != null ? truck.Phase == TruckPhase.Working ? truck.Vehicle.Route[0] : truck.Vehicle.Route[^1] : -1;
+            foreach (int unit in TruckJourneyWork(truck, source, destination, journey, dock)) yield return unit;
+            plan.Delivery = journey.Value.Route;
+            plan.TruckApproach = journey.Value.Approach;
+            plan.PlannedLoad = journey.Value.Load;
+            plan.Available = stack?.Available(DestinationGrade(destination)) ?? 0;
+            plan.Problem = plan.Delivery == null ? "Nincs összefüggő, engedélyezett fuvarút a saranghoz és a célhoz."
+                : TruckOrderRejection(truck, stack, mill != null);
+            if (plan.Delivery == null || !CargoRouting) yield break;
+            float full = LoadLimit(truck, source, destination, 0);
+            if (plan.PlannedLoad >= full) yield break;
+            for (int i = 1; i < plan.Delivery.Length; i++) {
+                if (!float.IsFinite(RouteCost("truck", truck?.Id ?? -1, full, Vehicle.StandardCapacity, plan.Delivery[i - 1], plan.Delivery[i], 1))) {
+                    plan.LimitTile = plan.Delivery[i]; break;
+                }
+                yield return 1;
+            }
+        }
+
         internal string CheckDestination(int source, int tile, bool truck, ForestMachine machine = null, FleetTruck unit = null)
         {
             var result = new WorkResult<string>(); SimulationWork.Complete(CheckDestinationWork(source, tile, truck, machine, unit, result)); return result.Value;
         }
         internal IEnumerable<int> CheckDestinationWork(int source, int tile, bool truck, ForestMachine machine, FleetTruck unit, WorkResult<string> result)
         {
+            if (truck) {
+                var plan = new TimberHaulPreview();
+                foreach (int work in PreviewTruckOrderWork(unit, source, tile, plan)) yield return work;
+                result.Value = plan.Problem;
+                yield break;
+            }
             if (tile == source) { result.Value = "A cél nem lehet maga a forrás."; yield break; }
             var industry = MillAt(tile);
             if (industry is { AcceptsWood: false }) { result.Value = WoodRejected; yield break; }
             bool mill = industry != null;
             if (!mill && StackAt(tile) == null && !CanPlaceStack(tile)) { result.Value = "Ide nem rakható le fa: sarang csak nyom vagy út mellé, szabad talajra kerülhet."; yield break; }
             var path = new WorkResult<int[]>();
-            if (truck) {
-                if (unit != null && unit.Phase != TruckPhase.Parked) { result.Value = "A rönkszállító épp úton van: előbb hívd haza."; yield break; }
-                foreach (int work in PreviewTruckRouteWork(source, tile, unit, path)) yield return work;
-                result.Value = path.Value == null ? "Nincs engedélyezett út vagy nyom a forrástól idáig." : TruckOrderRejection(unit, StackAt(source), mill);
-                yield break;
-            }
             var destinationWork = machine?.Kind == ForestMachineKind.Forwarder
                 ? ForwarderOrderPathWork(machine, source, tile, path) : ForwarderPathWork(machine, source, tile, path);
             foreach (int work in destinationWork) yield return work;

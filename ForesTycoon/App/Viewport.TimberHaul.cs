@@ -43,7 +43,7 @@ sealed partial class Viewport
     {
         if (haulOwner != world.Logistics) ResetTimberHaul();
         int number = haulDraft.Order.Compartment;
-        int tile = number > 0 && number <= haulOwner.Compartments.Count ? haulOwner.Compartments[number-1].Corners[0]
+        int tile = haulDraft.Order.Direct ? -1 : number > 0 && number <= haulOwner.Compartments.Count ? haulOwner.Compartments[number-1].Corners[0]
             : HaulHoverTile();
         haulBoundary.Select(world,tile);
         return haulBoundary;
@@ -88,12 +88,15 @@ sealed partial class Viewport
         string source = order.Compartment > 0 ? $"#{order.Compartment} részlet" : "Részlet";
         string landing = order.StackId > 0 ? $"#{order.StackId} sarang" : "Sarang";
         string mill = haulOwner.MillAt(order.MillTile) is {} target ? $"{target.Kind.Label()} #{target.TileId}" : "Üzem";
-        ImGui.TextUnformatted($"{source} → {landing} → {mill}");
+        if (order.Direct && haulOwner.StackAt(order.MillTile) is {} b) mill = $"#{b.Id} sarang";
+        ImGui.TextUnformatted(order.Direct ? $"A · {landing} → B · {(order.MillTile < 0 ? "Cél" : mill)}" : $"{source} → {landing} → {mill}");
         string hint = haulDraft.Next switch {
             HaulStop.Compartment when haulOwner.Compartments.Count == 0 => "Előbb jelölj ki egy erdőrészletet a Gondoz menüben.",
             HaulStop.Compartment when haulSources.Count == 0 => "A részlet kezelési tervében adj ki gyérítést vagy kitermelést.",
             HaulStop.Compartment => "Kattints a kitermelésre kijelölt erdőrészletre.",
             HaulStop.Stack when haulOwner.Stacks.Count == 0 => "A Termel menüben jelöld ki a fogadó sarang helyét.",
+            HaulStop.Stack when order.Direct => "Válaszd ki az induló sarangot a térképen vagy a listából.",
+            HaulStop.Mill when order.Direct => "Válassz fogadóüzemet vagy másik sarangot.",
             HaulStop.Stack => "Kattints a sarangra, ahová a processzor hordja a fát.",
             HaulStop.Mill when !haulOwner.Mills.Exists(m => m.AcceptsWood) => "A fuvarhoz működő, faanyagot fogadó üzem szükséges.",
             HaulStop.Mill => "Kattints arra az üzemre, amely átveszi a sarang faanyagát.",
@@ -101,11 +104,39 @@ sealed partial class Viewport
         };
         if (hint != null) ImGui.TextWrapped(hint);
 
+        if (!haulQueued && !haulIssued && !haulDraft.FromRailway && haulDraft.Next == HaulStop.Compartment && haulSources.Count > 0 &&
+            ImGui.BeginCombo("##haul-parcel", "Erdőrészlet kiválasztása")) {
+            foreach (var (number, tile) in haulSources)
+                if (ImGui.Selectable($"Részlet #{number}")) { hoveredHaulLabel = -1; PickHaulStop(tile); }
+            ImGui.EndCombo();
+        }
         if (haulDraft.Next == HaulStop.Compartment && haulDraft.FromRailway) {
             if (ImGui.SmallButton("Másik útvonal")) ResetTimberHaul();
-        } else if (haulDraft.Next == HaulStop.Compartment) DrawActiveHauls();
+        } else if (haulDraft.Next == HaulStop.Compartment) {
+            if (ImGui.Button("A–B járat sarangról")) { haulDraft.BeginDirect(haulOwner); haulFeedback = null; return; }
+            DrawActiveHauls();
+            DepotPanel.DrawHauls(world, tile => {
+                if (world.TryGetTileCenter(tile, out var centre)) FocusOn(centre, Math.Max(zoom, 30));
+            });
+        }
+        if (haulDraft.Next is HaulStop.Stack or HaulStop.Mill &&
+            ImGui.BeginCombo("##haul-stop", haulDraft.Next == HaulStop.Stack ? "Sarang kiválasztása" : "Cél kiválasztása")) {
+            int selected = -1;
+            if (haulDraft.Next == HaulStop.Stack || order.Direct)
+                foreach (var stack in haulOwner.Stacks)
+                    if (stack.Id != order.StackId && ImGui.Selectable($"Sarang #{stack.Id} · {stack.Volume:0.##} m³")) selected = stack.Tile;
+            if (haulDraft.Next == HaulStop.Mill)
+                foreach (var site in haulOwner.Mills)
+                    if (site.AcceptsWood && ImGui.Selectable($"{site.Kind.Label()} #{site.TileId}")) selected = site.TileId;
+            ImGui.EndCombo();
+            if (selected >= 0) { hoveredHaulLabel = -1; PickHaulStop(selected); return; }
+        }
         if (!haulQueued && !haulIssued && haulDraft.Next != HaulStop.Compartment) {
-            if (ImGui.SmallButton(haulDraft.FromRailway ? "Másik részlet" : "Vissza egy ponttal")) { haulDraft.Back(); haulFeedback = null; haulView = null; }
+            if (ImGui.SmallButton(haulDraft.FromRailway ? "Másik részlet" : "Vissza egy ponttal")) {
+                if (order.Direct && haulDraft.Next == HaulStop.Stack) ResetTimberHaul();
+                else haulDraft.Back();
+                haulFeedback = null; haulView = null; return;
+            }
             ImGui.SameLine();
             if (ImGui.SmallButton("Gépek kiválasztása")) ImGui.OpenPopup("##haul-crew");
             if (ImGui.BeginPopup("##haul-crew")) { DrawHaulCrew(); ImGui.EndPopup(); }
@@ -114,9 +145,19 @@ sealed partial class Viewport
             var crew = haulDraft.Order;
             string processor = crew.ProcessorId < 0 ? "Nincs processzor" : $"Processzor #{crew.ProcessorId}";
             string carrier = crew.CarrierId < 0 ? "Nincs szállítójármű" : $"{HaulCarrierName(crew.Carrier)} #{crew.CarrierId}";
-            ImGui.TextColored(HaulInk(ProcessorColour),processor);
-            ImGui.SameLine();
+            if (!crew.Direct) { ImGui.TextColored(HaulInk(ProcessorColour),processor); ImGui.SameLine(); }
             ImGui.TextColored(HaulInk(crew.Carrier == FleetVehicleType.Truck ? TruckColour : ForwarderColour),carrier);
+            if (crew.Carrier == FleetVehicleType.Truck && !haulIssued && !haulQueued) {
+                bool repeat = crew.Repeat ?? haulOwner.Trucks.Find(t => t.Id == crew.CarrierId)?.RepeatHaul == true;
+                if (ImGui.Checkbox("Állandó járat", ref repeat)) { haulDraft.SetRepeat(repeat); return; }
+                if (crew.AdditionalTrucks != null) ImGui.TextWrapped("További járművek · #" + string.Join(", #", crew.AdditionalTrucks));
+                if (haulView is { PlannedLoad: > 0 } leg) {
+                    ImGui.TextWrapped(leg.Available > 0
+                        ? $"#{crew.CarrierId} · {leg.PlannedLoad:0.##} m³/fuvar · kb. {Math.Ceiling(leg.Available / leg.PlannedLoad)} forduló egy autóval"
+                        : "A rakodó utánpótlásra vár.");
+                    if (leg.LimitTile >= 0) ImGui.TextWrapped($"Korlátozó útszakasz · #{leg.LimitTile}");
+                }
+            }
             if (!haulIssued) {
                 bool ready = viewedHaul == crew && haulView?.Ready == true;
                 ImGui.BeginDisabled(haulQueued || !ready || world.HasQueuedOrRunningCommands);
@@ -136,18 +177,20 @@ sealed partial class Viewport
     private void DrawHaulCrew()
     {
         var order = haulDraft.Order;
-        ImGui.SeparatorText("Részlettől a sarangig");
-        if (!haulOwner.Machines.Exists(m => m.Kind == ForestMachineKind.Harvester)) ImGui.TextDisabled("A telephelyen vásárolhatsz processzort.");
-        foreach (var m in haulOwner.Machines) {
-            if (m.Kind != ForestMachineKind.Harvester) continue;
-            string task = m.Target == null ? "szabad" : $"jelenleg → #{m.Target.Id} sarang";
-            if (ImGui.Selectable($"Processzor #{m.Id} · {task}",order.ProcessorId == m.Id)) {
-                haulDraft.SelectProcessor(m.Id); haulFeedback = null; haulView = null;
+        if (!order.Direct) {
+            ImGui.SeparatorText("Részlettől a sarangig");
+            if (!haulOwner.Machines.Exists(m => m.Kind == ForestMachineKind.Harvester)) ImGui.TextDisabled("A telephelyen vásárolhatsz processzort.");
+            foreach (var m in haulOwner.Machines) {
+                if (m.Kind != ForestMachineKind.Harvester) continue;
+                string task = m.Target == null ? "szabad" : $"jelenleg → #{m.Target.Id} sarang";
+                if (ImGui.Selectable($"Processzor #{m.Id} · {task}",order.ProcessorId == m.Id)) {
+                    haulDraft.SelectProcessor(m.Id); haulFeedback = null; haulView = null;
+                }
             }
         }
-        ImGui.SeparatorText("Sarangtól az üzemig");
+        ImGui.SeparatorText("Első szállítójármű");
         foreach (var line in haulOwner.Railways)
-            if (haulOwner.StackAt(line.From) is { } stop && (order.StackId <= 0 || order.StackId == stop.Id) &&
+            if (!order.Direct && haulOwner.StackAt(line.From) is { } stop && (order.StackId <= 0 || order.StackId == stop.Id) &&
                 (order.MillTile < 0 || order.MillTile == line.To))
                 Carrier(FleetVehicleType.Train, stop.Id, $"→ #{line.To} · {RailLine.Capacity:0} m³");
         if (haulOwner.Trucks.Count == 0 && haulOwner.Railways.Count == 0 && !haulOwner.Machines.Exists(m => m.Kind == ForestMachineKind.Forwarder))
@@ -155,7 +198,17 @@ sealed partial class Viewport
         foreach (var t in haulOwner.Trucks)
             Carrier(FleetVehicleType.Truck,t.Id,t.Phase == TruckPhase.Parked ? "szabad" : "fuvarban");
         foreach (var m in haulOwner.Machines)
-            if (m.Kind == ForestMachineKind.Forwarder) Carrier(FleetVehicleType.Forwarder,m.Id,m.Working ? "fuvarban" : "szabad");
+            if (!order.Direct && m.Kind == ForestMachineKind.Forwarder) Carrier(FleetVehicleType.Forwarder,m.Id,m.Working ? "fuvarban" : "szabad");
+        if (order.Carrier == FleetVehicleType.Truck && haulOwner.Trucks.Count > 1) {
+            ImGui.SeparatorText("További rönkszállítók");
+            foreach (var t in haulOwner.Trucks) {
+                if (t.Id == order.CarrierId) continue;
+                bool selected = Array.IndexOf(order.AdditionalTrucks ?? [], t.Id) >= 0;
+                ImGui.BeginDisabled(!selected && (t.Phase != TruckPhase.Parked || t.Upkeep.ServiceBooked));
+                if (ImGui.Checkbox($"Rönkszállító #{t.Id}", ref selected)) haulDraft.ToggleExtra(t.Id);
+                ImGui.EndDisabled();
+            }
+        }
         void Carrier(FleetVehicleType kind, int id, string state) {
             if (ImGui.Selectable($"{HaulCarrierName(kind)} #{id} · {state}",order.Carrier == kind && order.CarrierId == id)) {
                 haulDraft.SelectCarrier(kind,id); haulFeedback = null; haulView = null;
@@ -195,8 +248,8 @@ sealed partial class Viewport
                         haulSources.TryAdd(source.Number,tile);
                         overlay.Candidates.Add(tile);
                     }
-        if (next == HaulStop.Stack)
-            foreach (var stack in haulOwner.Stacks) overlay.Candidates.Add(stack.Tile);
+        if (next == HaulStop.Stack || order.Direct && next == HaulStop.Mill)
+            foreach (var stack in haulOwner.Stacks) if (stack.Id != order.StackId) overlay.Candidates.Add(stack.Tile);
         if (next == HaulStop.Mill)
             foreach (var mill in haulOwner.Mills) if (mill.AcceptsWood) overlay.Candidates.AddRange(mill.Footprint);
         if (next != HaulStop.Review) {
@@ -204,27 +257,29 @@ sealed partial class Viewport
             bool valid = next switch {
                 HaulStop.Compartment => haulOwner.CompartmentAt(hover) is {} parcel && haulSources.ContainsKey(parcel.Number),
                 HaulStop.Stack => hoveredStack != null,
-                _ => hoveredMill?.AcceptsWood == true
+                _ => hoveredMill?.AcceptsWood == true || order.Direct && hoveredStack != null && hoveredStack.Id != order.StackId
             };
             overlay.HoverState = valid ? OrderTargetState.Valid : OrderTargetState.Invalid;
         }
         var previewOrder = next == HaulStop.Stack && hoveredStack != null ? order with { StackId = hoveredStack.Id }
-            : next == HaulStop.Mill && hoveredMill != null ? haulDraft.ToMill(haulOwner,hoveredMill) : order;
+            : next == HaulStop.Mill && hoveredMill != null ? haulDraft.ToMill(haulOwner,hoveredMill)
+            : next == HaulStop.Mill && order.Direct && hoveredStack != null ? order with { MillTile = hoveredStack.Tile } : order;
         haulView = null; viewedHaul = null; haulWorkTile = -1;
-        haulPreviews.BeginFrame((world.Map,world.Map.NavigationVersion,haulOwner.OrderSiteVersion,world.Tuning));
+        haulPreviews.BeginFrame((world.Map,world.Map.NavigationVersion,haulOwner.OrderSiteVersion,world.Tuning,haulOwner.Behaviors));
         if (haulDraft.FromRailway && next == HaulStop.Compartment) {
             var line = haulOwner.Railways.Find(r => r.To == order.MillTile && haulOwner.StackAt(r.From)?.Id == order.StackId);
             if (line != null) overlay.Routes.Add((line.Tiles, ForwarderColour, true));
         } else if (previewOrder.StackId > 0) {
             viewedHaul = previewOrder;
             // The first leg does not depend on the mill or the transport vehicle.
-            var sourceKey = previewOrder with { MillTile = -1, CarrierId = -1, Carrier = default };
+            var sourceKey = previewOrder with { MillTile = -1, CarrierId = -1, Carrier = previewOrder.Direct ? FleetVehicleType.Truck : default, AdditionalTrucks = null, Repeat = null };
             bool sourceReady = haulPreviews.Request(sourceKey,r => haulOwner.PreviewExtractionWork(sourceKey,r),out var source);
             TimberHaulPreview destination = null;
             bool deliveryReady = previewOrder.MillTile < 0 || haulPreviews.Request(previewOrder,
                 r => haulOwner.PreviewDeliveryWork(previewOrder,r),out destination);
             if (sourceReady && deliveryReady) haulView = new TimberHaulPreview {
-                Extraction = source.Extraction, Delivery = destination?.Delivery, Problem = source.Problem ?? destination?.Problem
+                Extraction = source.Extraction, Delivery = destination?.Delivery, Problem = source.Problem ?? destination?.Problem,
+                PlannedLoad = destination?.PlannedLoad ?? 0, Available = destination?.Available ?? 0, LimitTile = destination?.LimitTile ?? -1
             };
             int[] forestPath = sourceReady ? source.Extraction : null, delivery = deliveryReady ? destination?.Delivery : null;
             if (haulIssued) {
@@ -233,9 +288,9 @@ sealed partial class Viewport
                     p.State == ForestMachineState.Driving && p.Goal == ForestMachineState.Unloading) forestPath = p.Path;
                 if (p?.SourceCompartment != order.Compartment || p.Target?.Id != order.StackId) forestPath = null;
                 if (order.Carrier == FleetVehicleType.Truck) {
-                    var t = haulOwner.Trucks.Find(t => t.Id == order.CarrierId);
+                    var t = haulOwner.Trucks.Find(t => haulOwner.TruckOnHaul(t, order.StackId, order.MillTile));
                     if (t?.Source?.Id == order.StackId && t.Destination == order.MillTile && t.Phase == TruckPhase.Working &&
-                        delivery != null && t.Vehicle is { RouteBlocked:false } vehicle) delivery = vehicle.Route;
+                        t.Vehicle is { RouteBlocked:false } vehicle) delivery = vehicle.Route;
                 } else if (order.Carrier == FleetVehicleType.Forwarder) {
                     var m = haulOwner.Machines.Find(m => m.Id == order.CarrierId);
                     if (m?.Source?.Id == order.StackId && m.Destination == order.MillTile &&
@@ -247,6 +302,8 @@ sealed partial class Viewport
                 overlay.Routes.Add((forestPath,ProcessorColour,true));
                 if (haulOwner.CompartmentAt(forestPath[0])?.Number == order.Compartment) haulWorkTile = forestPath[0];
             }
+            if (!haulIssued && deliveryReady && destination?.TruckApproach is { Length: > 1 } approach)
+                overlay.Routes.Add((approach, SelectionStyle.Sand, true));
             if (delivery != null) overlay.Routes.Add((delivery,
                 previewOrder.Carrier == FleetVehicleType.Truck ? TruckColour : ForwarderColour, true));
             if (next != HaulStop.Review && hover >= 0 && (hoveredStack != null || hoveredMill != null))
@@ -267,8 +324,9 @@ sealed partial class Viewport
             foreach (var (number,tile) in haulSources) Label(tile,$"Részlet #{number}",ProcessorColour,HaulStop.Compartment);
         } else if (parcel != null) Label(haulWorkTile >= 0 ? haulWorkTile : parcel.Corners[0], $"Részlet #{parcel.Number}",ProcessorColour,HaulStop.Compartment);
         foreach (var stack in haulOwner.Stacks)
-            if (stack.Id == order.StackId || haulDraft.Next == HaulStop.Stack)
-                Label(stack.Tile,$"Sarang #{stack.Id} · {HudTheme.Timber(stack.Volume)}",SelectionStyle.Sand,HaulStop.Stack);
+            if (stack.Id == order.StackId || haulDraft.Next == HaulStop.Stack || order.Direct && (haulDraft.Next == HaulStop.Mill || stack.Tile == order.MillTile))
+                Label(stack.Tile,$"Sarang #{stack.Id} · {HudTheme.Timber(stack.Volume)}",SelectionStyle.Sand,
+                    order.Direct && stack.Id != order.StackId && haulDraft.Next == HaulStop.Mill ? HaulStop.Mill : HaulStop.Stack);
         foreach (var mill in haulOwner.Mills) {
             if (order.MillTile != mill.TileId && (haulDraft.Next != HaulStop.Mill || !mill.AcceptsWood)) continue;
             var carrier = haulDraft.Next == HaulStop.Mill ? haulDraft.ToMill(haulOwner,mill).Carrier : order.Carrier;

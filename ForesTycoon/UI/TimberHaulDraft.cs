@@ -8,7 +8,7 @@ internal sealed class TimberHaulDraft
     private bool carrierChosen;
     private (FleetVehicleType Type, int Id) defaultCarrier;
     internal bool FromRailway { get; private set; }
-    internal HaulStop Next => Order.Compartment <= 0 ? HaulStop.Compartment : Order.StackId <= 0 ? HaulStop.Stack :
+    internal HaulStop Next => !Order.Direct && Order.Compartment <= 0 ? HaulStop.Compartment : Order.StackId <= 0 ? HaulStop.Stack :
         Order.MillTile < 0 ? HaulStop.Mill : HaulStop.Review;
 
     internal void Begin(ForestryLogistics logistics, RailLine line = null)
@@ -30,6 +30,23 @@ internal sealed class TimberHaulDraft
         defaultCarrier = (Order.Carrier, Order.CarrierId);
     }
 
+    internal void BeginDirect(ForestryLogistics logistics)
+    {
+        Begin(logistics);
+        carrierChosen = true;
+        var truck = logistics.Trucks.Find(t => t.Phase == TruckPhase.Parked && !t.Upkeep.ServiceBooked);
+        Order = new(0, 0, -1, -1, FleetVehicleType.Truck, truck?.Id ?? -1) { Repeat = true };
+    }
+
+    internal void SetRepeat(bool repeat) => Order = Order with { Repeat = repeat };
+    internal void ToggleExtra(int id)
+    {
+        if (id == Order.CarrierId) return;
+        var selected = new System.Collections.Generic.SortedSet<int>(Order.AdditionalTrucks ?? []);
+        if (!selected.Add(id)) selected.Remove(id);
+        Order = Order with { AdditionalTrucks = selected.Count == 0 ? null : [.. selected] };
+    }
+
     internal void SelectProcessor(int id) => Order = Order with { ProcessorId = id };
     internal void Open(TimberHaulOrder active)
     {
@@ -40,7 +57,8 @@ internal sealed class TimberHaulDraft
     internal void SelectCarrier(FleetVehicleType kind, int id)
     {
         carrierChosen = true;
-        Order = Order with { Carrier = kind, CarrierId = id };
+        Order = Order with { Carrier = kind, CarrierId = id, AdditionalTrucks = null,
+            Repeat = kind == FleetVehicleType.Truck ? Order.Repeat : null };
     }
 
     internal TimberHaulOrder ToMill(ForestryLogistics logistics, Sawmill mill)
@@ -51,8 +69,7 @@ internal sealed class TimberHaulDraft
         if (logistics.Railways.Exists(r => r.Running && r.To == mill.TileId && logistics.StackAt(r.From)?.Id == Order.StackId))
             return proposed with { Carrier = FleetVehicleType.Train, CarrierId = Order.StackId };
         foreach (var t in logistics.Trucks)
-            if (t.Source?.Id == Order.StackId && logistics.MillAt(t.Destination) == mill && !t.HomeRequested &&
-                t.Phase is TruckPhase.ToWork or TruckPhase.Working)
+            if (logistics.TruckOnHaul(t, Order.StackId, mill.TileId))
                 return proposed with { Carrier = FleetVehicleType.Truck, CarrierId = t.Id };
         foreach (var m in logistics.Machines)
             if (m.Kind == ForestMachineKind.Forwarder && m.Source?.Id == Order.StackId && logistics.MillAt(m.Destination) == mill && !m.HomeRequested)
@@ -74,6 +91,11 @@ internal sealed class TimberHaulDraft
                 Order = Order with { StackId = stack.Id };
                 break;
             case HaulStop.Mill:
+                if (Order.Direct && logistics.StackAt(tile) is {} target) {
+                    if (target.Id == Order.StackId) return "Válassz másik sarangot.";
+                    Order = Order with { MillTile = tile };
+                    break;
+                }
                 if (logistics.MillAt(tile) is not {} mill) return "Kattints a fogadóüzem területére.";
                 if (!mill.AcceptsWood) return ForestryLogistics.WoodRejected;
                 Order = ToMill(logistics,mill);

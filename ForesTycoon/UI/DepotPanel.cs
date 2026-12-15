@@ -1,12 +1,54 @@
 using ImGuiNET;
+using System;
+using System.Linq;
 
 namespace ForesTycoon;
 
 internal static class DepotPanel
 {
+    internal static void DrawHauls(SimulationWorld world, Action<int> focus = null)
+    {
+        var l = world.Logistics;
+        foreach (var group in l.Trucks.Where(t => t.Source != null && t.Phase is TruckPhase.ToWork or TruckPhase.Working)
+            .GroupBy(t => (Source: t.Source.Id, Target: l.TruckDestination(t)))) {
+            var (source, target) = group.Key;
+            string name = l.MillAt(target) is {} mill ? $"{mill.Kind.Label()} #{target}" : $"Sarang #{l.StackAt(target)?.Id}";
+            ImGui.PushID($"haul-{source}-{target}");
+            if (ImGui.TreeNode($"Sarang #{source} → {name} · {group.Count()} autó###line")) {
+                ImGui.TextWrapped($"Úton {group.Sum(t => t.Vehicle?.CargoAmount ?? 0):0.##} m³ · aktív autók átadása {group.Sum(t => t.DeliveredOnOrder):0.##} m³");
+                if (ImGui.SmallButton("Mind haza"))
+                    foreach (var t in group.Where(t => !t.HomeRequested)) world.QueueSendHome(t.Id, true);
+                foreach (var t in group) {
+                    if (t.Vehicle is not {} v) continue;
+                    string state = t.HomeRequested ? "Hazahívva" : v.Broken ? "Javításra vár" :
+                        v.RouteBlocked ? "Nincs járható út" : l.TruckHeld(t) ? "Vezérlő tartja" :
+                        t.Phase == TruckPhase.ToWork ? "A rakodóhoz tart" : v.TransportState switch {
+                            VehicleTransportState.Returning => "Visszaút", VehicleTransportState.Unloading => "Lerakodik",
+                            VehicleTransportState.Hauling => "Szállít", VehicleTransportState.Loading => "Rakodik",
+                            _ => l.AvailableFor(t) > 0 ? "Indulásra vár" : "Utánpótlásra vár"
+                        };
+                    ImGui.PushID(t.Id);
+                    ImGui.TextWrapped($"#{t.Id} · {state} · {v.CargoAmount:0.##} m³");
+                    if (focus != null && ImGui.SmallButton("Térképen")) {
+                        v.GetSegment(v.RoutePosition, out int from, out int to, out float fraction);
+                        focus(fraction < .5f ? from : to);
+                    }
+                    if (!t.HomeRequested) {
+                        if (focus != null) ImGui.SameLine();
+                        if (ImGui.SmallButton("Hazahívás")) world.QueueSendHome(t.Id, true);
+                    }
+                    ImGui.PopID();
+                }
+                ImGui.TreePop();
+            }
+            ImGui.PopID();
+        }
+    }
+
     internal static void Draw(SimulationWorld world, bool editOrders = false)
     {
         var disasters = world.Disasters;
+        DrawHauls(world);
         if (disasters.Fires.Count > 0)
             ImGui.TextColored(new System.Numerics.Vector4(1f, .55f, .2f, 1f), $"Erdőtűz · {disasters.Fires.Count} csempe ég, {disasters.BurnedTiles} leégett");
         foreach (var depot in world.Logistics.Depots) {
