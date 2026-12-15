@@ -7,20 +7,16 @@ using NVec4 = System.Numerics.Vector4;
 namespace ForesTycoon
 {
     /// <summary>
-    /// "Erdei csend" HUD (docs/ui-ux-design.md): the diorama stays the subject and the interface lives at
-    /// its edges in calm forest-lodge panels — estate card with season wheel (top left), ledger (top
-    /// right), forest journal (left), tempo (bottom left), the five verbs Observe · Tend · Produce · Build ·
-    /// Transport as a dock (bottom centre), the estate minimap (bottom right) and a quiet season summary.
-    /// Roads belong to Build: they serve tending, harvesting and transport alike.
+    /// One status strip above the estate, and one shared command dock below it.
     /// </summary>
     sealed partial class Viewport
     {
         private enum Verb { None, Observe, Tend, Produce, Build, Transport }
 
         private Verb verb;
-        private bool journalOpen = true, seasonCards = true;
+        private bool journalOpen, seasonCards = true;
         private const float Edge = 16f;
-        // Last frame's inner edges of the bottom corners, so the verb dock centres in the space between them.
+        // Inner edges of the bottom corners, so the verb dock centres in the space between them.
         private float tempoRight = 340f, minimapLeft = float.MaxValue, minimapTop = float.MaxValue;
         private const int JournalLimit = 40;
 
@@ -100,21 +96,25 @@ namespace ForesTycoon
         }
 
         // ── Estate card ──────────────────────────────────────────────────────
-        private void DrawEstateCard()
+        private void DrawStatusBar()
         {
-            BeginPanel("##estate", new NVec2(Edge, Edge), NVec2.Zero, 340);
+            BeginPanel("##estate", new NVec2(Edge, Edge), NVec2.Zero, Width - Edge * 2);
+            ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new NVec2(8, 2));
             if (HudTheme.IconButton("game", GameIcon.GameMenu, 30, ImGui.IsPopupOpen("game-menu"), "Játék menü",
                     null, "Új térkép, mentés, betöltés, beállítások és kilépés."))
                 ImGui.OpenPopup("game-menu");
             DrawGameMenuPopup();
             ImGui.SameLine(0, 10);
             ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 2);
-            TitleText("Erdőbirtok");
+            if (Width >= 1200) {
+                TitleText("Erdőbirtok");
+                ImGui.SameLine(0, Width >= 1500 ? 40 : 14);
+            }
 
             var (_, season, _, yearFraction) = Calendar();
             var draw = ImGui.GetWindowDrawList();
             var origin = ImGui.GetCursorScreenPos();
-            const float Wheel = 50f;
+            const float Wheel = 40f;
             var centre = origin + new NVec2(Wheel / 2, Wheel / 2 + 4);
             for (int s = 0; s < 4; s++)
             {
@@ -137,6 +137,9 @@ namespace ForesTycoon
                 HudTheme.IconText(WeatherIcon(environment.Preset),
                     $"{WeatherName(environment.Preset)} · {HudTheme.Celsius(environment.Temperature, 0)}", HudTheme.Muted);
             ImGui.EndGroup();
+            if (Width >= 970) ImGui.SameLine(0, Math.Max(16, (Width - 1160) * .25f));
+            DrawLedger();
+            ImGui.PopStyleVar();
             toolbarBottom = ImGui.GetWindowPos().Y + ImGui.GetWindowSize().Y;
             EndPanel();
         }
@@ -198,7 +201,6 @@ namespace ForesTycoon
             const float W = 86, H = 12;
             var p = ImGui.GetCursorScreenPos();
             ImGui.Dummy(new NVec2(W, H));
-            if (trend.Count < 2) return;
             float Value(int i) => series switch { 0 => trend[i].Stock, 1 => trend[i].Delivered, _ => trend[i].Balance };
             float min = float.MaxValue, max = float.MinValue;
             for (int i = 0; i < trend.Count; i++) { min = Math.Min(min, Value(i)); max = Math.Max(max, Value(i)); }
@@ -216,20 +218,25 @@ namespace ForesTycoon
         {
             var forest = world.ForestStatistics;
             SampleTrend(forest.TotalBiomass * 100);
-            BeginPanel("##ledger", new NVec2(Width - Edge, Edge), new NVec2(1, 0));
+            float gap = Math.Clamp((Width - 1060) * .08f, 16, 86);
             Chip(GameIcon.Timber, "Élőfakészlet", $"{forest.TotalBiomass * 100:N0} m³", 0);
-            ImGui.SameLine(0, 22);
+            ImGui.SameLine(0, gap);
             var deliveredAt = ImGui.GetCursorScreenPos();
             Chip(GameIcon.Truck, "Leszállítva", HudTheme.Timber(world.DeliveredTimber), 1);
-            ImGui.SameLine(0, 22);
+            ImGui.SameLine(0, gap);
             var balanceAt = ImGui.GetCursorScreenPos();
             Chip(GameIcon.Timber, "Egyenleg", $"{world.Balance:N0} eFt", 2);
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip($"Bevétel a malmokból: {world.Income:N3} eFt\nÉpítés és beszerzés: {world.Expenses:N0} eFt\nÜzemanyag, javítás, szerződéses fuvardíj: {world.Logistics?.RunningCosts ?? 0:N0} eFt");
-            ImGui.SameLine(0, 22);
+            ImGui.SameLine(0, gap);
             HealthRing(forest.StandCount > 0 ? forest.AverageHealth : 0);
-            ImGui.Spacing();
-            const float Small = 28f;
+            const float Small = 30f;
+            float buttons = ImGui.GetWindowWidth() - 14 - 6 * Small - 5 * ImGui.GetStyle().ItemSpacing.X;
+            if (world.Tuning[Tune.ForestWorkReach] > 0 && Width >= 980) {
+                if (ImGui.GetItemRectMax().X + 330 < buttons) ImGui.SameLine(0, 24);
+                DrawFinanceSummary();
+            }
+            if (ImGui.GetItemRectMax().X < buttons) ImGui.SameLine(buttons);
             WindowToggle("vehicles", GameIcon.Vehicles, ref showVehicles, Small, "Járművek", "V", "Teherautók állapota és rakománya.");
             ImGui.SameLine();
             WindowToggle("forestry", GameIcon.Forestry, ref showForestry, Small, "Erdészet", "F", "Erdőállomány, kitermelés, fűrészmalmok és faanyagmérleg.");
@@ -242,11 +249,6 @@ namespace ForesTycoon
                 ResetCamera();
             ImGui.SameLine();
             WindowToggle("help", GameIcon.Help, ref showHelp, Small, "Súgó", "F1", "Irányítás, gyorsbillentyűk és az első lépések.");
-            if (world.Tuning[Tune.ForestWorkReach] > 0 && Width >= 980) {
-                ImGui.SameLine(0, 20);
-                DrawFinanceSummary();
-            }
-            EndPanel();
             TrackLedgerChange(ref lastBalance, world.Balance, .5, "balance", balanceAt, v => $"{v:+#,0;−#,0} eFt");
             TrackLedgerChange(ref lastDelivered, world.DeliveredTimber, .05, "delivered", deliveredAt, v => $"{v:+0.0;−0.0} m³");
             DrawLedgerFloaters();
@@ -261,7 +263,7 @@ namespace ForesTycoon
                 ImGui.BeginGroup();
                 ImGui.TextColored(HudTheme.Muted, label);
                 ImGui.TextUnformatted(value);
-                Sparkline(series);
+                if (trend.Count > 1) Sparkline(series);
                 ImGui.EndGroup();
                 ImGui.EndGroup();
                 if (ImGui.IsItemHovered() && trend.Count > 1 && series != 2)
@@ -393,26 +395,33 @@ namespace ForesTycoon
 
         private void DrawJournal()
         {
-            // A window on the left side takes the journal's place; the journal returns when it closes.
-            if (windowSides.TryGetValue(0, out var left) && windowsOpenLastFrame.Contains(left)) return;
-            BeginPanel("##journal", new NVec2(Edge, toolbarBottom + 10), NVec2.Zero, 340);
-            var start = ImGui.GetCursorPos();
-            TitleText("Erdőnapló");
-            ImGui.SameLine(ImGui.GetWindowWidth() - 14 - ImGui.GetFrameHeight());
-            if (ImGui.ArrowButton("##journal-toggle", journalOpen ? ImGuiDir.Up : ImGuiDir.Down)) journalOpen = !journalOpen;
-            if (!journalOpen)
-            {
-                EndPanel();
-                return;
+            if (windowSides.TryGetValue(2, out var owner) && windowsOpenLastFrame.Contains(owner)) return;
+            var goal = RuntimeHud.Objective(annualProgress, missionProgress);
+            BeginPanel("##journal", new NVec2(Width - Edge, toolbarBottom + 10), new NVec2(1, 0), 348);
+            ImGui.TextColored(HudTheme.Muted, !journalOpen && goal.HasValue ? "AKTÍV CÉL" : "ERDŐNAPLÓ");
+            ImGui.SameLine(0, 16);
+            if (ImGui.SmallButton(journalOpen ? "Összecsukás" : $"Napló megnyitása  ·  {journal.Count}")) journalOpen = !journalOpen;
+            if (!journalOpen) {
+                if (goal is {} current) {
+                    ImGui.Separator();
+                    ImGui.PushTextWrapPos(0);
+                    TitleText(current.Goal.Title);
+                    ImGui.PopTextWrapPos();
+                    ImGui.TextColored(current.Error == null ? HudTheme.Parchment : HudTheme.Bad, current.Error ?? GoalNumbers(current));
+                    if (current.Error == null && current.Goal.Comparison == ">=")
+                        ImGui.ProgressBar(EstateGoals.Fraction(current.State, current.Goal.Comparison, current.Value, current.Goal.Target), new(-1, 7), "");
+                }
+            } else {
+                float bottom = Math.Min(minimapTop, Height - 100);
+                ImGui.BeginChild("##journal-list", new NVec2(0, Math.Max(126, bottom - ImGui.GetCursorScreenPos().Y - 24)));
+                bool guided = world.Tuning[Tune.ForestWorkReach] > 0;
+                if (guided) DrawForestYear();
+                DrawMissions();
             }
-            bool guided = world.Tuning[Tune.ForestWorkReach] > 0;
-            if (guided) DrawForestYear();
-            DrawMissions();
-            if (!guided && journal.Count == 0) ImGui.TextColored(HudTheme.Muted, "Csend van az erdőben.");
+            if (!goal.HasValue && journal.Count == 0) ImGui.TextColored(HudTheme.Muted, "Csend van az erdőben.");
             double now = frameClock.TotalTimeSeconds;
             var draw = ImGui.GetWindowDrawList();
-            int rows = guided ? Math.Clamp((int)((Height - ImGui.GetCursorScreenPos().Y - 112) / 64), 0, 3) : 4;
-            for (int i = 0; i < Math.Min(rows, journal.Count); i++)
+            for (int i = 0; i < (journalOpen ? journal.Count : Math.Min(1, journal.Count)); i++)
             {
                 var entry = journal[i];
                 var p = ImGui.GetCursorScreenPos();
@@ -427,7 +436,7 @@ namespace ForesTycoon
                 ImGui.BeginGroup();
                 ImGui.TextUnformatted(entry.Text);
                 ImGui.PopTextWrapPos();
-                if (entry.When.Length > 0 || entry.Tile >= 0)
+                if (journalOpen && (entry.When.Length > 0 || entry.Tile >= 0))
                 {
                     ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 16);
                     ImGui.TextColored(entry.Tile >= 0 ? HudTheme.AmberAccent : HudTheme.Muted,
@@ -443,7 +452,7 @@ namespace ForesTycoon
                 }
                 ImGui.Spacing();
             }
-            _ = start;
+            if (journalOpen) ImGui.EndChild();
             EndPanel();
         }
 

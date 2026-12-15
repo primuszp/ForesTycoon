@@ -53,12 +53,11 @@ namespace ForesTycoon
             TrackForestryResult();
             TrackSeason();
             TrackMissions(); TrackWater(); TrackIssues(); TrackStalls();
-            DrawEstateCard();
-            DrawLedger();
-            if (!TrafficOpen) DrawJournal();
+            DrawStatusBar();
             DrawTimeControl();
-            DrawVerbDock();
             DrawMinimap();
+            if (!TrafficOpen) DrawJournal();
+            DrawVerbDock();
             if (captureDirectory == null) DrawHoverInspector();
             // After the HUD panels, so the compartment label is placed clear of them.
             DrawCompartmentTerrain();
