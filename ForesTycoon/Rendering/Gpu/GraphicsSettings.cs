@@ -7,7 +7,8 @@ namespace ForesTycoon
         internal GraphicsQuality Quality = GraphicsQuality.High;
         [System.NonSerialized] internal readonly ForestQualityController ForestQuality = new();
         [System.NonSerialized] internal IForestFrameTiming ForestTiming;
-        internal bool AdaptiveEffects = true;
+        // Runtime preference paired with ForestQuality, independent of the authored scene.
+        [System.NonSerialized] internal bool AdaptiveEffects = true;
         internal bool ReducedEffects => AdaptiveEffects && ForestQuality.ReduceEffects;
         internal double EffectCpuBudgetMilliseconds => Quality == GraphicsQuality.Low ? .5 : Quality == GraphicsQuality.Medium ? 1 : 2;
         double IWeatherSettings.EffectCpuBudgetMilliseconds => EffectCpuBudgetMilliseconds;
