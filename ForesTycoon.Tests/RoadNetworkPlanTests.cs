@@ -4,6 +4,24 @@ namespace ForesTycoon.Tests;
 public sealed class RoadNetworkPlanTests
 {
     [Fact]
+    public void SecondApproachNeedsAnotherConnectionAndSharesTheBay()
+    {
+        using var world = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        world.Forest.Clear();
+        var map = world.Map;
+        map.BuildRoadTilePath(34, 210, RoadPaving.Macadam);
+        Assert.True(world.Logistics.PlaceStack(147));
+        Assert.Null(RoadNetworkPlan.AccessOffer.Create(world, 147, false, 146, 144, RoadPaving.Macadam));
+        map.BuildRoadTilePath(32, 144, RoadPaving.Macadam);
+        var link = RoadNetworkPlan.AccessOffer.Create(world, 147, false, 146, 144, RoadPaving.Macadam);
+        Assert.NotNull(link);
+        Assert.True(link.Shared);
+        Assert.True(link.TryQueue(world));
+        world.ExecutePendingCommands();
+        Assert.Equal([146], world.Logistics.DestinationDocks(147));
+    }
+
+    [Fact]
     public void AdditionalBayIsOnlyBuiltOnFreshConfirmation()
     {
         using var world = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));

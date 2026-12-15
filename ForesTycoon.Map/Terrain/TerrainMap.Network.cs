@@ -50,7 +50,7 @@ namespace ForesTycoon.Map
             return count;
         }
 
-        internal bool JoinsNetwork(RoadPlanStep step)
+        internal bool JoinsNetwork(RoadPlanStep step, int exclude = -1)
         {
             int id = step.TileId, size = nodeRows - 1;
             if (IsNetworkTile(id)) return true;
@@ -58,7 +58,7 @@ namespace ForesTycoon.Map
             int count = GetTileNeighbours(id, neighbours);
             for (int i = 0; i < count; i++) {
                 int other = neighbours[i];
-                if (!IsNetworkTile(other)) continue;
+                if (other == exclude || !IsNetworkTile(other)) continue;
                 var edge = EdgeToNeighbor(id / size, id % size, other / size, other % size);
                 bool road = roads.Has(other);
                 if (Connects(true, false, step.Edges, edge, road, IsSkidTrail(other),

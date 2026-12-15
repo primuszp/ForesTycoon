@@ -50,9 +50,13 @@ internal sealed class RoadNetworkPlan
             if (from == to || !map.IsValidTileId(from) || !map.IsValidTileId(to)) return null;
             var options = AccessTiles(world, site, extra);
             if (!options.Contains(from) && !options.Contains(to)) return null;
-            var quote = Inspect(world, from, to, surface);
-            if (!quote.Connected || quote.InvalidTile >= 0 || !quote.HasLanding) return null;
             var steps = map.BuildRoadPlan(map.Tiles[from], map.Tiles[to]);
+            if (!extra) {
+                var dock = options.Contains(from) ? steps[0] : steps[^1];
+                if (map.HasRoadStep(dock) || !steps.Any(s => s.TileId != dock.TileId && map.JoinsNetwork(s, dock.TileId))) return null;
+            }
+            var quote = Inspect(world, steps, surface);
+            if (!quote.Connected || quote.InvalidTile >= 0 || !quote.HasLanding) return null;
             var docks = world.Logistics.DestinationDocks(site);
             if (steps.All(map.HasRoadStep) || steps.Any(step => world.Logistics.StackAt(step.TileId) != null)) return null;
             bool shared = !extra || steps.Any(step => docks.Contains(step.TileId));
@@ -68,10 +72,12 @@ internal sealed class RoadNetworkPlan
         }
     }
 
-    internal static Estimate Inspect(SimulationWorld world, int from, int to, RoadPaving paving)
+    internal static Estimate Inspect(SimulationWorld world, int from, int to, RoadPaving paving) =>
+        Inspect(world, world.Map.BuildRoadPlan(world.Map.Tiles[from], world.Map.Tiles[to]), paving);
+
+    private static Estimate Inspect(SimulationWorld world, List<TerrainMap.RoadPlanStep> steps, RoadPaving paving)
     {
         var map = world.Map;
-        var steps = map.BuildRoadPlan(map.Tiles[from], map.Tiles[to]);
         var changes = steps.Where(s => !map.HasRoadStep(s) || map.GetRoadPaving(s.TileId) != paving).ToArray();
         double timber = changes.Sum(s => (double)world.Forest.AvailableTimber(s.TileId));
         bool storage = true;
@@ -80,7 +86,7 @@ internal sealed class RoadNetworkPlan
             SimulationWork.Complete(world.Logistics.ConstructionLandingWork(steps.Select(s => s.TileId).ToArray(), landing));
             storage = landing.Value >= 0;
         }
-        return new(StrokeCost(world, changes.Length, paving), timber, steps.Any(map.JoinsNetwork), map.FirstInvalidRoadTile(steps), storage);
+        return new(StrokeCost(world, changes.Length, paving), timber, steps.Any(s => map.JoinsNetwork(s)), map.FirstInvalidRoadTile(steps), storage);
     }
 
     private static double StrokeCost(SimulationWorld world, int changes, RoadPaving paving) => changes == 0 ? 0
