@@ -35,6 +35,64 @@ public sealed class RoadTrafficTests
     }
 
     [Fact]
+    public void NarrowSectionOneTileFromSpawnHasOnlyOneOwner()
+    {
+        var fleet = Fleet();
+        var path = East[..5];
+        fleet.IsNarrow = tile => Array.IndexOf(path, tile) is >= 1 and <= 3;
+        var a = fleet.SpawnTransit(path);
+        var b = fleet.SpawnTransit(path.Reverse().ToArray());
+        fleet.TimeScale = 8;
+        for (int i = 0; i < 600 && !(a.TransitArrived && b.TransitArrived); i++) {
+            fleet.Update(1d / 30);
+            Assert.False(a.RoutePosition is >= 1 and < 4 && b.RoutePosition is >= 1 and < 4);
+        }
+        Assert.True(a.TransitArrived && b.TransitArrived);
+    }
+
+    [Fact]
+    public void FullLandingKeepsTheBayFreeForOutgoingWood()
+    {
+        var fleet = Fleet();
+        var path = East[..6];
+        var stack = new TimberStack { Tile = path[^1], Capacity = 2 };
+        var incoming = fleet.SpawnLogistics(path, [1], stack.Tile);
+        _ = new FleetTruck { Target = stack, Vehicle = incoming };
+        incoming.Load(2);
+        incoming.TransportState = VehicleTransportState.Hauling;
+        fleet.DestinationReceiver = (v, amount) => {
+            if (v != incoming) return;
+            float accepted = Math.Min(amount, stack.FreeSpace);
+            stack.Add(accepted, 0);
+            v.Load(amount - accepted);
+        };
+        fleet.TimeScale = 4;
+        fleet.Update(.1);
+        stack.Add(2, 100);
+        for (int i = 0; i < 200; i++) fleet.Update(1d / 30);
+        Assert.True(incoming.RoutePosition <= path.Length - 2);
+        Assert.True(incoming.TrafficWait >= 5);
+        Assert.False(incoming.RoadDelay);
+        Assert.Equal(2, incoming.CargoAmount);
+        var outbound = fleet.SpawnLogistics(East[5..], [stack.Tile], 2);
+        _ = new FleetTruck { Source = stack, Vehicle = outbound };
+        fleet.SourceLoader = (v, amount) => v == outbound ? stack.Take(amount).Volume : 0;
+        for (int i = 0; i < 500 && incoming.CargoAmount > 0; i++) fleet.Update(1d / 30);
+        Assert.True(outbound.RoutePosition > 0);
+        Assert.Equal(0, incoming.CargoAmount);
+        Assert.Equal(2, stack.Volume, 3);
+    }
+
+    [Fact]
+    public void LargeStackRetainsTheBalanceOfSmallWithdrawals()
+    {
+        var stack = new TimberStack { Volume = 2052, Value = 205200 };
+        double taken = 0;
+        for (int i = 0; i < 3000; i++) taken += stack.Take(.2f).Volume;
+        Assert.InRange(Math.Abs(2052 - stack.Volume - taken), 0, .01);
+    }
+
+    [Fact]
     public void OneDockCannotServeTwoTrucksAtOnce()
     {
         var fleet = Fleet();
@@ -46,6 +104,28 @@ public sealed class RoadTrafficTests
         Assert.Equal(0, b.CargoAmount);
         for (int i = 0; i < 900 && b.CargoAmount == 0; i++) fleet.Update(1d / 30);
         Assert.True(a.RoutePosition >= .95 && b.CargoAmount > 0);
+    }
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(11)]
+    public void NoPassingAtALoadingBayOrItsEntrance(int dock)
+    {
+        var fleet = Fleet();
+        fleet.IsJunction = _ => false;
+        var obstacle = fleet.SpawnTransit(East);
+        obstacle.ReplaceRoute(obstacle.Route, obstacle.RoadRoute, 6);
+        obstacle.Broken = true;
+        var loading = fleet.SpawnLogistics(East[dock..], [1], 2);
+        var driver = fleet.SpawnTransit(East);
+        for (int i = 0; i < 600; i++) {
+            fleet.Update(1d / 30);
+            Assert.Null(driver.Passing);
+        }
+        Assert.True(driver.RoutePosition < 5);
+        fleet.Remove(loading);
+        for (int i = 0; i < 1500 && !driver.TransitArrived; i++) fleet.Update(1d / 30);
+        Assert.True(driver.TransitArrived);
     }
 
     [Theory]

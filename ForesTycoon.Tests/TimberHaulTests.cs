@@ -6,6 +6,22 @@ public sealed class TimberHaulTests
     private static GameWorld Estate() => WorldLoader.CreateStart(Path.Combine(AppContext.BaseDirectory, OakHaulScenario.ScenePath), enableRendering:false);
 
     [Fact]
+    public void TruckOnlyEstateCanReturnToTheRouteOverview()
+    {
+        using var world = Estate();
+        var l = world.Logistics;
+        l.Machines.Clear();
+        var draft = new TimberHaulDraft();
+        draft.Begin(l);
+        Assert.Equal(HaulStop.Compartment, draft.Next);
+        Assert.False(draft.Order.Direct);
+        draft.BeginDirect(l);
+        Assert.Equal(HaulStop.Stack, draft.Next);
+        draft.Begin(l);
+        Assert.Equal(HaulStop.Compartment, draft.Next);
+    }
+
+    [Fact]
     public void DirectDraftPicksStacksAndRetainsOnlyOtherVehicles()
     {
         using var world = Estate();

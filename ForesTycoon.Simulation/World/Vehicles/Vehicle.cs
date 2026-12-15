@@ -75,6 +75,8 @@ namespace ForesTycoon
         internal int TrafficTile = -1, BlockingVehicle = -1;
         internal string TrafficReason;
         internal bool DockQueued;
+        internal bool RoadDelay => TrafficWait >= 5 && Passing == null && TrafficTile >= 0 && !DockQueued &&
+            (!LocalCargo || TrafficTile != Route[0] && TrafficTile != Route[^1]);
 
         internal void BeginTrafficStep()
         {

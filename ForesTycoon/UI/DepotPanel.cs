@@ -32,7 +32,7 @@ internal static class DepotPanel
                     ImGui.PushID(t.Id);
                     ImGui.TextWrapped($"#{t.Id} · {state} · {v.CargoAmount:0.##} m³");
                     if (v.RouteChanges > 0) ImGui.TextDisabled($"Útvonalváltások · {v.RouteChanges}");
-                    if (v.TrafficWait >= 5 && v.Passing == null && v.TrafficTile >= 0)
+                    if (v.RoadDelay)
                         ImGui.TextWrapped($"Fennakadás a(z) #{v.TrafficTile} csempén. Ellenőrizd a kerülőutat vagy a burkolatot.");
                     if (focus != null && ImGui.SmallButton("Térképen")) {
                         v.GetSegment(v.RoutePosition, out int from, out int to, out float fraction);

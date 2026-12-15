@@ -75,6 +75,25 @@ public sealed class ManagementInvestmentTests
     }
 
     [Fact]
+    public void WaitingTruckUsesTheNewWeightLimitWhenStockArrives()
+    {
+        using var world = Build(true);
+        world.QueueStackSite(147, false);
+        world.QueuePlaceSawmill(195);
+        SetTruckAccess(world, "ha(machine.cargo > 10; 0; 1)");
+        var truck = world.Logistics.Trucks.Single();
+        world.QueueSendVehicle(truck.Id, 147, 195, true);
+        world.QueueRepeatHaul(truck.Id, true);
+        world.ExecutePendingCommands();
+        for (int i = 0; i < 250; i++) world.Update(1d / 30);
+        Assert.Equal(VehicleTransportState.Waiting, truck.Vehicle!.TransportState);
+        SetTruckAccess(world, "ha(machine.cargo > 23; 0; 1)");
+        world.Logistics.StackAt(147).Add(22, 100);
+        for (int i = 0; i < 300 && truck.Vehicle!.TransportState != VehicleTransportState.Hauling; i++) world.Update(1d / 30);
+        Assert.Equal(22, truck.Vehicle!.CargoAmount, 3);
+    }
+
+    [Fact]
     public void ReloadMidSecondPartialLoadPreservesThePlanAndBalance()
     {
         using var world = Build(true);

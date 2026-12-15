@@ -25,7 +25,8 @@ internal sealed class TimberHaulDraft
         var forwarder = logistics.Machines.Find(m => m.Kind == ForestMachineKind.Forwarder && !m.Working && !m.Upkeep.ServiceBooked)
             ?? logistics.Machines.Find(m => m.Kind == ForestMachineKind.Forwarder);
         if (truck == null && forwarder == null && logistics.Trucks.Count > 0) truck = logistics.Trucks[0];
-        Order = new(0,0,-1,processor?.Id ?? -1, truck != null ? FleetVehicleType.Truck : FleetVehicleType.Forwarder,
+        // Zero is reserved for an explicitly selected direct order.
+        Order = new(-1,0,-1,processor?.Id ?? -1, truck != null ? FleetVehicleType.Truck : FleetVehicleType.Forwarder,
             truck?.Id ?? forwarder?.Id ?? -1);
         defaultCarrier = (Order.Carrier, Order.CarrierId);
     }
@@ -117,7 +118,7 @@ internal sealed class TimberHaulDraft
             },
             HaulStop.Review => Order with { MillTile = -1 },
             HaulStop.Mill => Order with { StackId = 0 },
-            _ => Order with { Compartment = 0 }
+            _ => Order with { Compartment = -1 }
         };
     }
 }

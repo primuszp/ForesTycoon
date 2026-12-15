@@ -291,13 +291,22 @@ namespace ForesTycoon
         private ForestIndustry? DestinationGrade(int tile) => MillAt(tile) is { Works: not null } mill ? mill.Kind : null;
         internal float AvailableFor(FleetTruck truck) => truck?.Source?.Available(DestinationGrade(truck.Destination)) ?? 0;
 
+        private float IncomingSpace(FleetTruck truck, TimberStack target)
+        {
+            if (target == null || target.Capacity == 0) return float.PositiveInfinity;
+            float space = target.FreeSpace;
+            foreach (var other in Trucks)
+                if (other != truck && other.Target == target) space -= other.Vehicle?.CargoAmount ?? 0;
+            return Math.Max(0, space);
+        }
+
         internal float Load(Vehicle vehicle,float requested)
         {
             var truck=TruckOf(vehicle);
             if(truck!=null){
                 if (!AtDock(vehicle, terrain.FindNetworkDocks(new[] { truck.Source.Tile }))) return 0;
                 float limit = CargoRouting ? truck.PlannedLoad : vehicle.CargoCapacity;
-                float space = Math.Min(limit, truck.Target?.FreeSpace ?? float.MaxValue) - vehicle.CargoAmount;
+                float space = Math.Min(limit, IncomingSpace(truck, truck.Target)) - vehicle.CargoAmount;
                 requested = Math.Min(requested, Math.Max(0, space));
                 var (taken,value)=truck.Source.Take(requested, DestinationGrade(truck.Destination), out var moved);
                 truck.Grades += moved; truck.CargoValue+=value;return taken;

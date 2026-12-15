@@ -41,6 +41,11 @@ sealed partial class VehicleSystem
             if (transfer) {
                 int dock = v.TransportState == VehicleTransportState.Unloading ? last : 0;
                 bool engaged = v.CargoAmount > 0 || v.TransportState == VehicleTransportState.Unloading;
+                if (!engaged && v.FleetOwner != null && SourceStock?.Invoke(v) <= 0) {
+                    v.TransportState = VehicleTransportState.Waiting;
+                    v.DockQueued = true;
+                    continue;
+                }
                 requests.Add(new(v, dock, dock, 0, engaged, true));
                 continue;
             }
@@ -60,7 +65,9 @@ sealed partial class VehicleSystem
                         yield return 1;
                     }
                     double gap = (first - at) * sign;
-                    requests.Add(new(v, first, tail, gap, gap < StopLine - .01, false));
+                    // A fresh departure one tile before the line has not entered the section.
+                    bool inside = gap <= 0 || at != start && gap < StopLine - .01;
+                    requests.Add(new(v, first, tail, gap, inside, false));
                     break;
                 }
                 first += sign;
@@ -86,7 +93,9 @@ sealed partial class VehicleSystem
                 Limit(v, gap - StopLine, "A szűkület kijárata foglalt", tile);
                 continue;
             }
-            if (blocker != null) {
+            bool noSpace = dock && gap > 0 && v.TransportState == VehicleTransportState.Hauling &&
+                v.FleetOwner?.Target is {} target && target.FreeSpace < v.CargoAmount;
+            if (blocker != null || noSpace) {
                 // Old saves may already have opposing traffic inside. Let those rigs clear on their original lanes.
                 if (!dock && inside) continue;
                 double setback = StopLine;
@@ -97,7 +106,8 @@ sealed partial class VehicleSystem
                         if (v.RoadRoute.IsCorner(first + step * d) || IsJunction?.Invoke(v.Route[first + step * d]) == true)
                             setback = d + BendClearance;
                 }
-                Limit(v, gap - setback, dock ? "Rakodóra vár" : "Kitér a szűkület előtt", tile, blocker);
+                Limit(v, gap - setback, noSpace ? "A fogadó sarang megtelt" :
+                    dock ? "Rakodóra vár" : "Kitér a szűkület előtt", tile, blocker);
                 if (dock && gap == 0 && v.LocalCargo) v.DockQueued = true;
                 continue;
             }

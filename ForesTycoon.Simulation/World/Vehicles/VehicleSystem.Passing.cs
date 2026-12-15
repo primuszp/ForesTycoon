@@ -15,6 +15,7 @@ internal sealed record PassingMove(int Obstacle, double Centre)
 
 sealed partial class VehicleSystem
 {
+    private readonly HashSet<int> cargoDocks = new();
     private readonly Dictionary<int, Vehicle> passingLane = new();
 
     private IEnumerable<int> ProtectPassingLane()
@@ -50,6 +51,9 @@ sealed partial class VehicleSystem
         int index = (int)Math.Round(VehicleRoadRoute.Directed(centre, v.Route.Length - 1, out _));
         if (index < 5 || index + 5 >= v.Route.Length) return false;
         bool clear = true;
+        // The extra tile on each side protects the entrances, including other routes' bays.
+        for (int i = index - 5; i <= index + 5; i++)
+            if (cargoDocks.Contains(v.Route[i])) clear = false;
         for (int i = index - 4; i <= index + 4; i++) {
             int tile = v.Route[i];
             if (Narrow(tile) || IsJunction?.Invoke(tile) == true || v.RoadRoute.IsCorner(i)) return false;

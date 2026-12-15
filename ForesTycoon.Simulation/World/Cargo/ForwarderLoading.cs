@@ -9,8 +9,9 @@ namespace ForesTycoon
         internal const float LogVolume = MathF.PI * .2f * .2f * 5;
         internal const double Grip = .32, Release = .77;
         internal static int Count(float volume) => volume <= .0001f ? 0 : (int)Math.Ceiling((volume - .00001f) / LogVolume);
-        internal static float TopPiece(float volume) =>
-            Math.Clamp(volume - Math.Max(0, Count(volume) - 1) * LogVolume, 0, LogVolume);
+        // Round only the top piece, not the combined volume of all the logs below it.
+        internal static float TopPiece(double volume) =>
+            (float)Math.Clamp(volume - Math.Max(0, Count((float)volume) - 1) * (double)LogVolume, 0, LogVolume);
         internal static float LogFraction(float volume, int index) =>
             Math.Clamp(volume / LogVolume - index, 0, 1);
         internal static Vector3 Slot(int index, bool cargo)
@@ -53,7 +54,7 @@ namespace ForesTycoon
             if (before < m.LogGripPhase && after >= m.LogGripPhase)
             {
                 float amount = unloading ? TopPiece(m.Cargo) :
-                    Math.Min(TopPiece(m.Source.Volume), Math.Max(0, m.Capacity - m.Cargo));
+                    Math.Min(TopPiece(m.Source.StoredVolume), Math.Max(0, m.Capacity - m.Cargo));
                 amount = Math.Min(amount, (float)m.Rule(unloading ? "unloading.amount" : "loading.amount", dt));
                 if (unloading) {
                     m.LogTransferVolume = amount; m.LogTransferValue = m.Cargo > 0 ? m.CargoValue * amount / m.Cargo : 0;

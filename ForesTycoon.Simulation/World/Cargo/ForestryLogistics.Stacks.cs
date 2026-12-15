@@ -11,7 +11,9 @@ namespace ForesTycoon
     {
         internal int Id;
         internal int Tile;
-        internal float Volume;
+        // Keep sub-step withdrawals precise even when the landing holds thousands of cubic metres.
+        internal double StoredVolume;
+        internal float Volume { get => (float)StoredVolume; set => StoredVolume = value; }
         // Zero denotes an unrestricted legacy landing. The operating limit controls incoming vehicle deliveries.
         internal int Capacity;
         internal TimberGrades Grades;
@@ -20,7 +22,7 @@ namespace ForesTycoon
         internal double Value;
         internal double UnitValue => Volume > 1e-6f ? Value / Volume : 0;
 
-        internal void Add(float volume, double value, TimberGrades grades = default) { Volume += volume; Value += value; Grades += grades; }
+        internal void Add(float volume, double value, TimberGrades grades = default) { StoredVolume += volume; Value += value; Grades += grades; }
 
         /// <summary>Takes up to <paramref name="request"/> m³ with its share of the value.</summary>
         internal (float Volume, double Value) Take(float request)
@@ -41,7 +43,7 @@ namespace ForesTycoon
             double availableValue = Math.Clamp(Value - Grades.Total.Value + eligible.Total.Value, 0, Value);
             double value = take >= available ? availableValue : availableValue * take / available;
             Grades -= moved;
-            Volume -= take;
+            StoredVolume = take >= Volume ? 0 : StoredVolume - take;
             Value -= value;
             if (Volume <= 0) { Grades = default; Value = 0; }
             return (take, value);

@@ -20,10 +20,15 @@ sealed partial class VehicleSystem
     private IEnumerable<int> PlanTraffic()
     {
         trafficIndex.Clear();
+        cargoDocks.Clear();
         crossings.Clear();
         foreach (var truck in vehicles) {
             truck.BeginTrafficStep();
             int last = truck.Route.Length - 1;
+            if (truck.LocalCargo && !truck.Transit) {
+                cargoDocks.Add(truck.Route[0]);
+                cargoDocks.Add(truck.Route[last]);
+            }
             if (last == 0 || truck.RoadRoute == null || truck.TransitArrived) continue;
             if (!truck.Transit && truck.CargoStopsEnabled &&
                 truck.TransportState is not (VehicleTransportState.Hauling or VehicleTransportState.Returning)) {

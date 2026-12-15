@@ -97,12 +97,12 @@ partial class ForestryLogistics
         return terrain.FindNetworkDocks(MillAt(destination)?.Footprint ?? depot?.Footprint ?? new[] { destination });
     }
 
-    private IEnumerable<int> BestTruckPathWork(FleetTruck truck, int from, IEnumerable<int> ends, WorkResult<(int[] Path, float Cost)> result, float load = 0)
+    private IEnumerable<int> BestTruckPathWork(FleetTruck truck, int from, IEnumerable<int> ends, WorkResult<(int[] Path, float Cost)> result)
     {
         result.Value = (Array.Empty<int>(), float.PositiveInfinity);
         foreach (int end in ends) {
             var candidate = new WorkResult<(int[] Path, float Cost)>();
-            foreach (int unit in TruckPathWork(truck, from, end, candidate, load)) yield return unit;
+            foreach (int unit in TruckPathWork(truck, from, end, candidate)) yield return unit;
             if (candidate.Value.Path.Length > 0 && candidate.Value.Cost < result.Value.Cost) result.Value = candidate.Value;
             yield return 1;
         }
@@ -117,7 +117,7 @@ partial class ForestryLogistics
     {
         float capacity = truck?.Vehicle?.CargoCapacity ?? Vehicle.StandardCapacity;
         float stock = (StackAt(source)?.Available(DestinationGrade(destination)) ?? 0) + carried;
-        float space = StackAt(destination)?.FreeSpace ?? capacity;
+        float space = IncomingSpace(truck, StackAt(destination));
         // An empty landing still needs a route for future deliveries.
         return Math.Min(capacity, Math.Min(stock > 0 ? stock : capacity, space));
     }
@@ -191,19 +191,20 @@ partial class ForestryLogistics
             foreach (int unit in Vehicles.ReplaceRouteWork(v, plan.Value.Route, 0)) yield return unit;
     }
 
-    private readonly Dictionary<int, (ulong Version, int[] Route, bool Connected)> truckNavigation = new();
+    private readonly Dictionary<int, (ulong Version, int[] Route, bool Connected, IBehaviorPolicy Policy)> truckNavigation = new();
 
     private IEnumerable<int> RefreshTruckNavigationWork(FleetTruck truck)
     {
         var vehicle = truck.Vehicle;
         bool networkChanged = truckNavigation.TryGetValue(truck.Id, out var cached) && cached.Version != terrain.NavigationVersion;
-        if (networkChanged || cached.Route != vehicle.Route) {
+        bool policyChanged = cached.Route != null && cached.Policy != Behaviors;
+        if (networkChanged || policyChanged || cached.Route != vehicle.Route) {
             bool connected = true;
             for (int i = 0; i < vehicle.Route.Length; i++) {
                 if (!terrain.IsNetworkTile(vehicle.Route[i]) || i > 0 && !terrain.AreNetworkNeighbours(vehicle.Route[i - 1], vehicle.Route[i])) connected = false;
                 yield return 1;
             }
-            cached = (terrain.NavigationVersion, vehicle.Route, connected); truckNavigation[truck.Id] = cached;
+            cached = (terrain.NavigationVersion, vehicle.Route, connected, Behaviors); truckNavigation[truck.Id] = cached;
         }
         bool sourceEndpoint = vehicle.Transit || terrain.FindNetworkDocks(new[] { truck.Source.Tile }).Contains(vehicle.Route[0]);
         bool destinationEndpoint = vehicle.Transit || DestinationDocks(truck.Destination).Contains(vehicle.Route[^1]);
@@ -214,7 +215,12 @@ partial class ForestryLogistics
             _ => sourceEndpoint && destinationEndpoint
         };
         if (!vehicle.Transit && vehicle.TransportState is VehicleTransportState.Loading or VehicleTransportState.Waiting && sourceEndpoint) {
-            if (!cached.Connected || !destinationEndpoint || vehicle.RouteBlocked || !RoutePermitted(truck, truck.PlannedLoad)
+            if (vehicle.CargoAmount == 0 && AvailableFor(truck) <= 0) {
+                truck.PlannedLoad = 0;
+                yield break;
+            }
+            if (networkChanged || policyChanged || !cached.Connected || !destinationEndpoint || vehicle.RouteBlocked
+                || !RoutePermitted(truck, truck.PlannedLoad)
                 || CargoRouting && (truck.PlannedLoad == 0 ||
                     truck.PlannedLoad > LoadLimit(truck, truck.Source.Tile, truck.Destination, vehicle.CargoAmount) + .0001f))
                 foreach (int unit in PlanLoadWork(truck)) yield return unit;
@@ -251,28 +257,26 @@ partial class ForestryLogistics
             : outbound ? DestinationDocks(truck.Destination) : terrain.FindNetworkDocks(new[] { truck.Source.Tile });
         var ahead = new WorkResult<(int[] Path, float Cost)>();
         int next = between ? to : from;
-        if (delayedTile < 0) {
-            foreach (int unit in BestTruckPathWork(truck, next, targets, ahead, vehicle.CargoAmount)) yield return unit;
-        } else {
-            // Scale the segment score by observed queue time relative to its free running time.
-            int last = vehicle.Route.Length - 1;
-            double at = VehicleRoadRoute.Directed(vehicle.RoutePosition, last, out int sign);
-            int index = sign > 0 ? (int)Math.Ceiling(at) : (int)Math.Floor(at);
-            if (vehicle.Route[index] != next) yield break;
-            float delay = (float)(1 + vehicle.TrafficWait * vehicle.SpeedTilesPerSecond);
-            float Score(int a, int b, float unused) {
-                if (a == next && (between ? b == from : index != (sign > 0 ? 0 : last) && b == vehicle.Route[index - sign]))
-                    return float.PositiveInfinity;
-                return RouteCost("truck", truck.Id, vehicle.CargoAmount, vehicle.CargoCapacity, a, b, unused)
-                    * (b == delayedTile ? delay : 1);
-            }
+        // A road closure and a traffic detour must both preserve the committed direction.
+        int last = vehicle.Route.Length - 1;
+        double at = VehicleRoadRoute.Directed(vehicle.RoutePosition, last, out int sign);
+        int index = sign > 0 ? (int)Math.Ceiling(at) : (int)Math.Floor(at);
+        if (vehicle.Route[index] != next) yield break;
+        float delay = (float)(1 + vehicle.TrafficWait * vehicle.SpeedTilesPerSecond);
+        float Score(int a, int b, float unused) {
+            if (a == next && (between ? b == from : index != (sign > 0 ? 0 : last) && b == vehicle.Route[index - sign]))
+                return float.PositiveInfinity;
+            return RouteCost("truck", truck.Id, vehicle.CargoAmount, vehicle.CargoCapacity, a, b, unused)
+                * (b == delayedTile ? delay : 1);
+        }
+        foreach (int unit in terrain.FindNetworkPathWork(new HashSet<int> { next }, new HashSet<int>(targets), ahead, Score))
+            yield return unit;
+        if (delayedTile >= 0) {
             float original = 0;
             for (int i = index; i != (sign > 0 ? last : 0); i += sign) {
                 original += Score(vehicle.Route[i], vehicle.Route[i + sign], 1);
                 yield return 1;
             }
-            foreach (int unit in terrain.FindNetworkPathWork(new HashSet<int> { next }, new HashSet<int>(targets), ahead, Score))
-                yield return unit;
             if (ahead.Value.Cost > .85f * original) yield break;
         }
         if (ahead.Value.Path.Length == 0) yield break;

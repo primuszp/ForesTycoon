@@ -145,6 +145,46 @@ public partial class FleetTests
     }
 
     [Fact]
+    public void TrucksCannotPromiseTheSameFreeSpaceTwice()
+    {
+        var (s, first) = LoadedShuttle();
+        var l = s.Logistics;
+        var target = l.StackAt(ForestStack);
+        target.Capacity = 6;
+        first.Target = target;
+        first.Destination = target.Tile;
+        first.Source.Add(4, 400);
+        l.AddFleetVehicle(first.Home, FleetVehicleType.Truck);
+        var second = l.Trucks.Last();
+        second.Target = target;
+        second.Destination = target.Tile;
+        second.Source = first.Source;
+        second.Vehicle = s.Vehicles.SpawnLogistics(first.Vehicle.Route, [RoadStack], target.Tile);
+        Assert.Equal(1, l.Load(second.Vehicle, 4));
+        Assert.Equal(3, first.Source.Volume);
+    }
+
+    [Fact]
+    public void TruckWaitsForAJunctionAheadWhenTheOnlyDetourIsBehindIt()
+    {
+        var (s, truck) = LoadedShuttle();
+        var v = truck.Vehicle;
+        v.Update(.2);
+        double at = v.RoutePosition;
+        s.Map.BuildRoadTilePath(146, 144);
+        s.Map.BuildRoadTilePath(144, 192);
+        s.Map.BuildRoadTilePath(192, 194);
+        s.Map.RemoveRoadTilePath(162, 194);
+        s.Logistics.Update(1d / 30);
+        Assert.True(v.RouteBlocked, string.Join("/", v.Route));
+        Assert.Equal(at, v.RoutePosition);
+        Assert.Equal(5, v.CargoAmount);
+        s.Map.BuildRoadTilePath(162, 160);
+        Run(s, 240);
+        Assert.Equal(5, s.Logistics.Mills[0].Received, 4);
+    }
+
+    [Fact]
     public void TruckWaitsInsideARemovedSegmentInsteadOfTeleportingToADetour()
     {
         var (s, truck) = LoadedShuttle(); var vehicle = truck.Vehicle; vehicle.Update(.2);

@@ -17,7 +17,7 @@ namespace ForesTycoon
             Trucks.Select(t => new TruckCheckpoint(t.Id, Depots.IndexOf(t.Home), t.Phase, t.Vehicle?.Id ?? -1, t.Source?.Id ?? -1, t.Destination,
                 t.HomeRequested, t.Target?.Id ?? -1, t.CargoValue, t.FuelCharged, Capture(t.Upkeep), t.RepeatHaul, t.Grades,
                 t.PlannedLoad, t.DeliveredOnOrder)).ToArray(), nextTruckId,
-            Stacks.Select(s => new StackCheckpoint(s.Id, s.Tile, s.Volume, s.Value, s.Capacity, s.Grades)).ToArray(), nextStackId, Income, RunningCosts, Compartments.Count == 0 ? null : Compartments.Select(p => (int[])p.Corners.Clone()).ToArray(),
+            Stacks.Select(s => new StackCheckpoint(s.Id, s.Tile, s.StoredVolume, s.Value, s.Capacity, s.Grades)).ToArray(), nextStackId, Income, RunningCosts, Compartments.Count == 0 ? null : Compartments.Select(p => (int[])p.Corners.Clone()).ToArray(),
             FencedCompartments.Count == 0 ? null : FencedCompartments.Order().ToArray(), FenceWearClock,
             fenceServicedAt.Count == 0 ? null : new Dictionary<int, double>(fenceServicedAt),
             MaintainedFences.Count == 0 ? null : MaintainedFences.ToArray(),
@@ -46,7 +46,7 @@ namespace ForesTycoon
             foreach (var st in s.Stacks ?? Array.Empty<StackCheckpoint>())
             { yield return 1;
                 CheckpointGuard.Require(st != null && st.Id > 0 && st.Id < nextStack && st.Capacity >= 0, "timber stack");
-                AddStack(new TimberStack { Id = st.Id, Tile = st.Tile, Volume = st.Volume, Value = st.Value, Grades = st.Grades, Capacity = st.Capacity }, "timber stack");
+                AddStack(new TimberStack { Id = st.Id, Tile = st.Tile, StoredVolume = st.Volume, Value = st.Value, Grades = st.Grades, Capacity = st.Capacity }, "timber stack");
             }
             foreach (var site in s.Sites)
             { yield return 1;
