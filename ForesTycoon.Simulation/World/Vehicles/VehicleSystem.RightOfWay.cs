@@ -56,7 +56,7 @@ sealed partial class VehicleSystem
                 if (v.LocalCargo && Math.Abs(at - start) < RearClearance - 1e-6)
                     requests.Add(new(v, start, start, 0, true, true));
                 double gap = Math.Abs(end - at);
-                if (gap <= 9) requests.Add(new(v, end, end, gap, gap < StopLine, true));
+                if (gap <= 9) requests.Add(new(v, end, end, gap, InsideStopLine(gap), true));
             }
             // A short wide island or junction cannot hold a full articulated truck.
             int first = Math.Clamp((int)Math.Ceiling(sign * at - RearClearance) * sign, 0, last);

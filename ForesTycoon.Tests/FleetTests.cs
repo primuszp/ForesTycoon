@@ -68,14 +68,17 @@ public partial class FleetTests
         Assert.NotEqual(l.Trucks[0].Vehicle.Route[^1], l.Trucks[1].Vehicle.Route[^1]);
     }
 
-    [Fact]
-    public void EmptyTruckLeavesSingleBayForSupplyAndResumes()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void EmptyTruckLeavesSingleBayForSupplyAndResumes(int capacity)
     {
         var s = Build();
         var l = s.Logistics;
         var truck = l.Trucks.Single();
         Assert.True(l.PlaceStack(163));
         var stack = l.StackAt(163);
+        stack.Capacity = capacity;
         Assert.Single(s.Map.FindNetworkDocks([stack.Tile]));
         Assert.True(l.AssignTruck(truck, stack, Mill));
         truck.RepeatHaul = true;
@@ -87,7 +90,9 @@ public partial class FleetTests
             Run(s, 1d / 30);
             Assert.False(truck.Vehicle?.TransportState is VehicleTransportState.Loading or VehicleTransportState.Waiting &&
                 truck.Phase == TruckPhase.Working && truck.Vehicle.Route[0] == Forwarder(s).Tile &&
-                Forwarder(s).State == ForestMachineState.Unloading);
+                Forwarder(s).State == ForestMachineState.Unloading,
+                $"Tick {i}, truck {truck.Vehicle?.TransportState} at {truck.Vehicle?.RoutePosition} with {truck.Vehicle?.CargoAmount}, " +
+                $"machine {Forwarder(s).State} at {Forwarder(s).Tile} with {Forwarder(s).Cargo}, stack {stack.StoredVolume}");
         }
         Assert.Equal(4, l.Mills.Single().Received, 2);
         Assert.True(truck.RepeatHaul);

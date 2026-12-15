@@ -288,11 +288,16 @@ namespace ForesTycoon
             Restart(machine);
         }
 
-        private static void Release(ForestMachine machine)
+        private static void StowGrapple(ForestMachine machine)
         {
             machine.Grades += machine.GrappleGrades; machine.GrappleGrades = default;
             machine.Cargo += machine.LogTransferVolume; machine.CargoValue += machine.LogTransferValue;
             machine.LogTransferVolume = 0; machine.LogTransferValue = 0; machine.LogCycleDuration = 0; machine.WorkTime = 0;
+        }
+
+        private static void Release(ForestMachine machine)
+        {
+            StowGrapple(machine);
             machine.ProcessorStem = null;
             machine.Site = null; machine.Source = null; machine.Target = null; machine.Destination = -1; machine.HomeRequested = false;
         }
@@ -468,18 +473,23 @@ namespace ForesTycoon
             machine.State = path.Length > 1 ? ForestMachineState.Driving : goal;
         }
 
-        internal bool ForwarderAt(int tile) => Machines.Exists(m => m.Kind == ForestMachineKind.Forwarder &&
-            m.Tile == tile && m.State is ForestMachineState.Loading or ForestMachineState.Unloading or ForestMachineState.Driving);
+        // Claim the last edge as soon as the forwarder enters it, before its centre changes tile.
+        private static bool UsesBay(ForestMachine m, int tile) => m.Kind == ForestMachineKind.Forwarder &&
+            (m.State == ForestMachineState.Driving
+                ? m.Tile == tile || m.Path[^1] == tile && m.PathPosition > m.Path.Length - 2
+                : m.State is ForestMachineState.Loading or ForestMachineState.Unloading && m.Tile == tile);
+
+        internal bool ForwarderAt(int tile) => Machines.Exists(m => UsesBay(m, tile));
 
         private bool BayUnavailable(ForestMachine machine, int tile)
         {
-            if (machine.Goal == ForestMachineState.Unloading && StackAt(machine.Destination)?.FreeSpace <= 0) return true;
-            if (Machines.Exists(other => other != machine && other.Kind == ForestMachineKind.Forwarder &&
-                other.Tile == tile && other.State != ForestMachineState.Parked)) return true;
+            if (machine.Goal == ForestMachineState.Unloading && IncomingSpace(null, StackAt(machine.Destination)) <= 0) return true;
+            if (Machines.Exists(other => other != machine && UsesBay(other, tile))) return true;
             foreach (var t in Trucks) {
                 if (t.Vehicle is not {} v || v.TransitArrived) continue;
                 double at = VehicleRoadRoute.Directed(v.RoutePosition, v.Route.Length - 1, out _);
-                if (v.Route[0] == tile && at < 1 || v.Route[^1] == tile && v.Route.Length - 1 - at < 1) return true;
+                if (v.Route[0] == tile && VehicleSystem.InsideStopLine(at) ||
+                    v.Route[^1] == tile && VehicleSystem.InsideStopLine(v.Route.Length - 1 - at)) return true;
             }
             return false;
         }
@@ -773,8 +783,17 @@ namespace ForesTycoon
                     !terrain.IsNetworkTile(machine.Tile) || !DestinationDocks(transferTile).Contains(machine.Tile)) {
                     Status = "A forwarder rakodóhelye nem elérhető; a faanyag a gépnél marad."; yield break;
                 }
-                float space = machine.State == ForestMachineState.Unloading ? StackAt(machine.Destination)?.FreeSpace ?? float.PositiveInfinity : float.PositiveInfinity;
-                if (space <= 0) { Status = "A kihordó a megtelt rakodó ürítésére vár."; yield break; }
+                float space = machine.State == ForestMachineState.Unloading ? IncomingSpace(null, StackAt(machine.Destination)) : float.PositiveInfinity;
+                if (space <= 0 && machine.Cargo + machine.LogTransferVolume > .0001f) {
+                    // A partial drop filled the stack. Leave by the approach and retry from there.
+                    if (machine.Path.Length > 1 && CanMachineTraverse(machine, machine.Tile, machine.Path[^2]) &&
+                        Trucks.Exists(t => t.OnHaul && t.Source?.Tile == transferTile)) {
+                        StowGrapple(machine);
+                        Drive(machine, [machine.Tile, machine.Path[^2]], ForestMachineState.Parked);
+                    }
+                    Status = "A kihordó a megtelt rakodó ürítésére vár.";
+                    yield break;
+                }
                 bool done = ForwarderLoading.Step(machine, dt, (amount, value) => Receive(machine.Destination, amount, value, machine.GrappleGrades), space);
                 Fuel(machine, machine.Rule("machine.fuel", dt));
                 if (!done) yield break;
