@@ -26,6 +26,10 @@
 
 ## Reviews and plans / Review-k és tervek
 
+[A szabály-, küldetés- és pályaszerkesztő vizsgálata (2026-12-15)](editor-review-2026-12-15.hu.md)
+
+[Faanyagfuvar A és B között, részrakomány és közúti forgalom (2026-12-15)](superpowers/specs/2026-12-15-timber-routes-design.md)
+
 [Az erdődioráma motor- és látványterve, két jelenet natív méréseivel és művészeti célképekkel (2026-11-27)](forest-diorama-architecture.hu.md)
 
 [Editor–játék–motor felülvizsgálat és javítások (2026-11-13)](editor-game-review-2026-11-13.md)
