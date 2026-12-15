@@ -48,6 +48,35 @@ public sealed class RoadTrafficTests
         Assert.True(a.RoutePosition >= .95 && b.CargoAmount > 0);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PassingABreakdownRequiresClearStraightAndSafeReentry(bool oncoming)
+    {
+        var fleet = Fleet();
+        fleet.IsJunction = _ => false;
+        var stalled = fleet.SpawnTransit(East);
+        for (int i = 0; i < 900 && stalled.RoutePosition < 6; i++) fleet.Update(1d / 30);
+        stalled.Broken = true;
+        var driver = fleet.SpawnTransit(East);
+        if (oncoming) {
+            var other = fleet.SpawnTransit(East.Reverse().ToArray());
+            for (int i = 0; i < 900 && other.RoutePosition < 3; i++) fleet.Update(1d / 30);
+            other.Broken = true;
+            for (int i = 0; i < 450; i++) fleet.Update(1d / 30);
+            Assert.True(driver.RoutePosition < stalled.RoutePosition - 1);
+            fleet.Remove(other);
+        }
+        double closest = double.PositiveInfinity;
+        for (int i = 0; i < 2400 && !driver.TransitArrived; i++) {
+            fleet.Update(1d / 30);
+            Assert.Null(driver.SteeringBlockedReason);
+            closest = Math.Min(closest, (driver.Kinematics.Units[0].Axle - stalled.Kinematics.Units[0].Axle).Length);
+        }
+        Assert.True(driver.TransitArrived, $"{driver.RoutePosition} {driver.TrafficReason}");
+        Assert.True(closest > 4, $"Axle separation {closest} m");
+    }
+
     [Fact]
     public void CrossingTrafficClearsTheJunctionBeforeTheOtherTruckEnters()
     {

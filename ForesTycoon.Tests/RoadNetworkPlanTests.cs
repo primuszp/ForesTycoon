@@ -4,6 +4,25 @@ namespace ForesTycoon.Tests;
 public sealed class RoadNetworkPlanTests
 {
     [Fact]
+    public void RepaintingTheSameManualStrokeCostsNothingAndDoesNotMutateTheMap()
+    {
+        using var world = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        var map = world.Map;
+        map.BuildRoadTilePath(34, 210, RoadPaving.Macadam);
+        var same = RoadNetworkPlan.Inspect(world, 34, 210, RoadPaving.Macadam);
+        Assert.Equal(0, same.Cost);
+        Assert.True(same.Connected);
+        Assert.Equal(-1, same.InvalidTile);
+        var upgrade = RoadNetworkPlan.Inspect(world, 34, 210, RoadPaving.Asphalt);
+        Assert.True(upgrade.Cost > 0);
+        Assert.Equal(RoadPaving.Macadam, map.GetRoadPaving(34));
+        double before = world.Expenses;
+        world.QueueRoadPath(34, 210, false, RoadPaving.Asphalt);
+        world.ExecutePendingCommands();
+        Assert.Equal(upgrade.Cost, world.Expenses - before, 6);
+    }
+
+    [Fact]
     public void PreviewHonoursTheSurfaceLockedByTheFirstCrossingArm()
     {
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(9, 42), (u, _) => u < 4 ? 4 : 5);

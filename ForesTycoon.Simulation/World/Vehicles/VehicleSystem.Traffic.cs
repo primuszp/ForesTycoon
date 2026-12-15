@@ -49,14 +49,19 @@ sealed partial class VehicleSystem
             yield return 1;
         }
 
+        foreach (int unit in ProtectPassingLane()) yield return unit;
         // Calculate headway first so a queue at the exit also blocks entry.
         for (int i = 0; i < trafficIndex.Count; i++) {
             var group = traffic[i];
             if (group.Count < 2) continue;
             foreach (var a in group) {
                 foreach (var b in group) {
-                    if (a.Truck == b.Truck || !SameLane(a, b) || !Ahead(b, a)) continue;
-                    Limit(a.Truck, a.Distance - b.Distance - 1.15, "Követési távolság", b.To, b.Truck);
+                    // A leader that cleared a fork cannot block the other branch via its old approach.
+                    if (a.Truck == b.Truck || b.Distance < -RearClearance || !SameLane(a, b) || !Ahead(b, a)) continue;
+                    if (a.Truck.Passing?.Obstacle == b.Truck.Id) continue;
+                    double gap = a.Distance - b.Distance;
+                    if (b.Truck.Broken && TryPassing(a.Truck, b.Truck, gap)) continue;
+                    Limit(a.Truck, gap - 1.15, "Követési távolság", b.To, b.Truck);
                 }
                 yield return group.Count;
             }

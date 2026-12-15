@@ -17,6 +17,25 @@ internal sealed class RoadNetworkPlan
     internal int TileCount { get; }
     internal int Junctions { get; }
     internal double Cost { get; }
+    internal readonly record struct Estimate(double Cost, double Timber, bool Connected, int InvalidTile, bool HasLanding);
+
+    internal static Estimate Inspect(SimulationWorld world, int from, int to, RoadPaving paving)
+    {
+        var map = world.Map;
+        var steps = map.BuildRoadPlan(map.Tiles[from], map.Tiles[to]);
+        var changes = steps.Where(s => !map.HasRoadStep(s) || map.GetRoadPaving(s.TileId) != paving).ToArray();
+        double timber = changes.Sum(s => (double)world.Forest.AvailableTimber(s.TileId));
+        bool storage = true;
+        if (timber > 0 || changes.Any(s => world.Forest.IndividualTrees.TryGet(s.TileId, out var patch) && patch.DeadTrees?.Count > 0)) {
+            var landing = new WorkResult<int>();
+            SimulationWork.Complete(world.Logistics.ConstructionLandingWork(steps.Select(s => s.TileId).ToArray(), landing));
+            storage = landing.Value >= 0;
+        }
+        return new(StrokeCost(world, changes.Length, paving), timber, steps.Any(map.JoinsNetwork), map.FirstInvalidRoadTile(steps), storage);
+    }
+
+    private static double StrokeCost(SimulationWorld world, int changes, RoadPaving paving) => changes == 0 ? 0
+        : world.Logistics.Gameplay.Evaluate("road.buildCost", changes, RoadCosts.Build(paving, world.Tuning), (int)paving);
 
     private RoadNetworkPlan(SimulationWorld world, RoadPaving paving, Stroke[] roads)
     {
@@ -34,7 +53,7 @@ internal sealed class RoadNetworkPlan
                 if (!map.HasRoadStep(step) || first && map.GetRoadPaving(tile) != paving) changes++;
                 arms[tile] = arms.GetValueOrDefault(tile) | step.Edges | map.GetNetworkEdges(tile);
             }
-            if (changes > 0) Cost += world.Logistics.Gameplay.Evaluate("road.buildCost", changes, RoadCosts.Build(paving, world.Tuning), (int)paving);
+            Cost += StrokeCost(world, changes, paving);
         }
         TileCount = arms.Count;
         foreach (var (id, edges) in arms) {

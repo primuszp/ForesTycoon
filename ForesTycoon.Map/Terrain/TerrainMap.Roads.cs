@@ -442,7 +442,8 @@ namespace ForesTycoon.Map
 
         // A foundation fixes shared corner heights for the next tile and later crossing strokes.
         // Replay those constraints in construction order without writing to the live map.
-        internal bool CanBuildRoadSequence(IEnumerable<RoadPlanStep> steps)
+        internal bool CanBuildRoadSequence(IEnumerable<RoadPlanStep> steps) => FirstInvalidRoadTile(steps) < 0;
+        internal int FirstInvalidRoadTile(IEnumerable<RoadPlanStep> steps)
         {
             var heights = new Dictionary<int, int>();
             var edges = new Dictionary<int, RoadEdge>();
@@ -450,14 +451,14 @@ namespace ForesTycoon.Map
                 var tile = tiles[step.TileId];
                 var earlier = edges.GetValueOrDefault(tile.Id);
                 var surface = AnalyzeRoadPlacement(tile, step.Edges, n => n.W, heights, earlier);
-                if (!surface.IsValid) return false;
+                if (!surface.IsValid) return tile.Id;
                 edges[tile.Id] = earlier | step.Edges;
                 heights[tile.W.Id] = surface.W;
                 heights[tile.S.Id] = surface.S;
                 heights[tile.E.Id] = surface.E;
                 heights[tile.N.Id] = surface.N;
             }
-            return true;
+            return -1;
         }
 
         internal bool CanBuildRoadStep(RoadPlanStep step) => AnalyzeRoadPlacement(tiles[step.TileId], step.Edges).IsValid;

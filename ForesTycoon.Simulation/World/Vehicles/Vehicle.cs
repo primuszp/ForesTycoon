@@ -69,6 +69,9 @@ namespace ForesTycoon
         internal bool RouteBlocked;
         internal double TrafficLimit = double.PositiveInfinity;
         internal double TrafficWait;
+        internal double DetourCooldown;
+        internal int RouteChanges;
+        internal PassingMove Passing;
         internal int TrafficTile = -1, BlockingVehicle = -1;
         internal string TrafficReason;
         internal bool DockQueued;
@@ -100,6 +103,7 @@ namespace ForesTycoon
             if (route == null || route.Length < (LocalCargo || Transit ? 1 : 2) || geometry != null && geometry.Last != route.Length - 1)
                 throw new ArgumentException("Replacement route geometry does not match.");
             Route = route; RoadRoute = geometry;
+            Passing = null;
             SteeringDriver?.NewLeg((long)Math.Floor(position / Math.Max(1, route.Length - 1)));
             RoutePosition = PreviousRoutePosition = position;
             RouteBlocked = false; wornTile = -1; Hold();
@@ -160,7 +164,7 @@ namespace ForesTycoon
         private PlanPoint GuidePoint(double position)
         {
             double directed = VehicleRoadRoute.Directed(position, RoadRoute.Last, out _);
-            var p = LocalCargo || Transit ? RoadRoute.LaneSample(directed, (long)(RoutePosition / RoadRoute.Last))
+            var p = LocalCargo || Transit ? RoadRoute.LaneSample(directed, (long)(RoutePosition / RoadRoute.Last), Passing?.Offset(position) ?? 0)
                 : RoadRoute.Sample(directed);
             return new(p.X / Engine.WorldScale.MetresToWorld, p.Y / Engine.WorldScale.MetresToWorld);
         }

@@ -22,6 +22,7 @@ internal static class DepotPanel
                     if (t.Vehicle is not {} v) continue;
                     string state = t.HomeRequested ? "Hazahívva" : v.Broken ? "Javításra vár" :
                         v.RouteBlocked ? "Nincs járható út" : l.TruckHeld(t) ? "Vezérlő tartja" :
+                        v.Passing != null ? "Álló járművet kerül" :
                         v.TrafficReason != null && v.TrafficWait > 0 ? $"{v.TrafficReason} · {v.TrafficWait:0} s" :
                         t.Phase == TruckPhase.ToWork ? "A rakodóhoz tart" : v.TransportState switch {
                             VehicleTransportState.Returning => "Visszaút", VehicleTransportState.Unloading => "Lerakodik",
@@ -30,6 +31,9 @@ internal static class DepotPanel
                         };
                     ImGui.PushID(t.Id);
                     ImGui.TextWrapped($"#{t.Id} · {state} · {v.CargoAmount:0.##} m³");
+                    if (v.RouteChanges > 0) ImGui.TextDisabled($"Útvonalváltások · {v.RouteChanges}");
+                    if (v.TrafficWait >= 5 && v.Passing == null && v.TrafficTile >= 0)
+                        ImGui.TextWrapped($"Fennakadás a(z) #{v.TrafficTile} csempén. Ellenőrizd a kerülőutat vagy a burkolatot.");
                     if (focus != null && ImGui.SmallButton("Térképen")) {
                         v.GetSegment(v.RoutePosition, out int from, out int to, out float fraction);
                         focus(v.TrafficWait > 0 && v.TrafficTile >= 0 ? v.TrafficTile : fraction < .5f ? from : to);

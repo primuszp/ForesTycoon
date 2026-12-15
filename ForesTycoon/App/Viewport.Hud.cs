@@ -246,9 +246,9 @@ namespace ForesTycoon
                     ImGui.SameLine();
                     SurfaceButton(RoadPaving.Asphalt, GameIcon.Road, "Aszfalt",
                         $"Drága ({RoadCosts.Build(RoadPaving.Asphalt, world.Tuning):0} eFt/csempe), de sokáig bírja.");
-                    HudTheme.IconText(GameIcon.Road, interaction.IsRoadDragging
-                        ? $"{world.RoadPreviewCount} csempe · ~{world.RoadPreviewCount * RoadCosts.Build(interaction.RoadSurface, world.Tuning):0} eFt"
-                        : $"{world.RoadCount} csempe út");
+                    if (interaction.IsRoadDragging && world.Map.IsValidTileId(world.HoveredTileId))
+                        DrawRoadEstimate(interaction.RoadDragStartTileId, world.HoveredTileId);
+                    else HudTheme.IconText(GameIcon.Road, $"{world.RoadCount} csempe út");
                     DrawNetworkPlanner();
                     break;
                 case TerrainEditTool.RoadRemove:

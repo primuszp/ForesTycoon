@@ -87,6 +87,32 @@ public partial class FleetTests
         SetTransportModel(s, new()); Run(s, 100); Assert.Equal(TruckPhase.Parked, truck.Phase);
     }
     [Fact]
+    public void BlockedLoadedTruckUsesANewBypassWithoutDroppingItsCargo()
+    {
+        var s = Build();
+        var source = s.Logistics.StackAt(RoadStack);
+        source.Add(4, 100);
+        var truck = s.Logistics.Trucks.Single();
+        Assert.True(s.Logistics.AssignTruck(truck, source, Mill));
+        for (int i = 0; i < 3000 && truck.Phase != TruckPhase.Working; i++) Run(s, 1d / 30);
+        var v = truck.Vehicle!;
+        var stopped = s.Vehicles.SpawnTransit(v.Route);
+        stopped.ReplaceRoute(stopped.Route, stopped.RoadRoute, 2);
+        stopped.Broken = true;
+        Run(s, 15);
+        Assert.True(v.TrafficWait >= 5, $"{v.RoutePosition} {v.TrafficReason}");
+        Assert.Equal(4, v.CargoAmount, 3);
+        s.Map.BuildRoadTilePath(162, 161, RoadPaving.Macadam);
+        s.Map.BuildRoadTilePath(161, 193, RoadPaving.Macadam);
+        s.Map.BuildRoadTilePath(193, 194, RoadPaving.Macadam);
+        Run(s, 40);
+        Assert.Contains(177, v.Route);
+        Assert.True(s.Logistics.Mills[0].Received > 0, $"{v.RoutePosition} {v.TrafficReason} at {v.TrafficTile} {v.SteeringBlockedReason} {v.TransportState} {string.Join("/", v.Route)}");
+        Assert.Equal(4, s.Logistics.Mills[0].Received, 3);
+        Assert.Equal(100, s.Logistics.Income, 3);
+    }
+
+    [Fact]
     public void ClosureDuringLoadingHoldsBothCargoAndStockUntilReopening()
     {
         var s = Build(); var source = s.Logistics.StackAt(RoadStack); source.Add(4, 100);

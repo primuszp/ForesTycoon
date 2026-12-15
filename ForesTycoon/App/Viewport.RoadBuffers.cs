@@ -10,6 +10,23 @@ sealed partial class Viewport
 
     private RoadNetworkPlan networkPlan;
     private string networkMessage;
+    private object strokeKey;
+    private RoadNetworkPlan.Estimate strokeEstimate;
+
+    private void DrawRoadEstimate(int from, int to)
+    {
+        var key = (world.Map, from, to, interaction.RoadSurface, world.Map.NavigationVersion, world.Forest.EditRevision,
+            world.Logistics.OrderSiteVersion, world.Tuning);
+        if (!key.Equals(strokeKey)) {
+            strokeEstimate = RoadNetworkPlan.Inspect(world, from, to, interaction.RoadSurface);
+            strokeKey = key;
+        }
+        var e = strokeEstimate;
+        HudTheme.IconText(GameIcon.Road, $"{world.RoadPreviewCount} csempe · ~{e.Cost:N0} eFt · {e.Timber:0.#} m³ fa");
+        if (e.InvalidTile >= 0) ImGui.TextWrapped($"Akadály a(z) #{e.InvalidTile} csempén. Módosítsd a nyomvonalat.");
+        else if (!e.HasLanding) ImGui.TextWrapped("Nincs szabad saranghely a kitermelt fához.");
+        else ImGui.TextDisabled(e.Connected ? "Csatlakozik az úthálózathoz" : "Különálló útszakasz");
+    }
 
     private void DrawNetworkPlanner()
     {

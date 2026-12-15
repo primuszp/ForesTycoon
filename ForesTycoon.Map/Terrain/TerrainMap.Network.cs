@@ -50,6 +50,23 @@ namespace ForesTycoon.Map
             return count;
         }
 
+        internal bool JoinsNetwork(RoadPlanStep step)
+        {
+            int id = step.TileId, size = nodeRows - 1;
+            if (IsNetworkTile(id)) return true;
+            Span<int> neighbours = stackalloc int[4];
+            int count = GetTileNeighbours(id, neighbours);
+            for (int i = 0; i < count; i++) {
+                int other = neighbours[i];
+                if (!IsNetworkTile(other)) continue;
+                var edge = EdgeToNeighbor(id / size, id % size, other / size, other % size);
+                bool road = roads.Has(other);
+                if (Connects(true, false, step.Edges, edge, road, IsSkidTrail(other),
+                    road ? roads.GetEdges(other) : GetSkidTrailEdges(other), Opposite(edge))) return true;
+            }
+            return false;
+        }
+
         // Explicit arms join normally; a dead end also joins the network directly ahead of its open end.
         // This lets separately drawn surface types meet without requiring a repainted overlap tile.
         private bool Connects(int a, RoadEdge aEdge, int b, RoadEdge bEdge)

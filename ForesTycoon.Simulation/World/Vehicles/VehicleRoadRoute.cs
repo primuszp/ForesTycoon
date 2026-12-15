@@ -87,7 +87,7 @@ namespace ForesTycoon
             return sign > 0 ? i - start : bendEnd[start] - i;
         }
 
-        internal Vector3 LaneSample(double d, long leg)
+        internal Vector3 LaneSample(double d, long leg, double passing = 0)
         {
             var p = Sample(d);
             // Ease onto the centre arc before a bend to preserve the turning radius.
@@ -99,7 +99,7 @@ namespace ForesTycoon
             int edge = Math.Clamp((int)d, 0, Last - 1);
             var tangent = centers[edge + 1] - centers[edge];
             // The displayed truck is 0.62 × 0.62 tiles wide. Both lanes use the cleared verge.
-            float right = (float)(.2 * blend * blend * (3 - 2 * blend)) * ((leg & 1) == 0 ? 1 : -1);
+            float right = (float)(.2 * blend * blend * (3 - 2 * blend) * (1 - 2 * passing)) * ((leg & 1) == 0 ? 1 : -1);
             p.X += tangent.Y * right;
             p.Y -= tangent.X * right;
             return p;

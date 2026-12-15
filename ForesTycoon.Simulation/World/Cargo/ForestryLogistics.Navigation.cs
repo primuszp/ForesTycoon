@@ -196,7 +196,8 @@ partial class ForestryLogistics
     private IEnumerable<int> RefreshTruckNavigationWork(FleetTruck truck)
     {
         var vehicle = truck.Vehicle;
-        if (!truckNavigation.TryGetValue(truck.Id, out var cached) || cached.Version != terrain.NavigationVersion || cached.Route != vehicle.Route) {
+        bool networkChanged = !truckNavigation.TryGetValue(truck.Id, out var cached) || cached.Version != terrain.NavigationVersion;
+        if (networkChanged || cached.Route != vehicle.Route) {
             bool connected = true;
             for (int i = 0; i < vehicle.Route.Length; i++) {
                 if (!terrain.IsNetworkTile(vehicle.Route[i]) || i > 0 && !terrain.AreNetworkNeighbours(vehicle.Route[i - 1], vehicle.Route[i])) connected = false;
@@ -221,13 +222,20 @@ partial class ForestryLogistics
         }
         if (cached.Connected && endpoints && (vehicle.TransportState == VehicleTransportState.Unloading
             || RoutePermitted(truck, vehicle.CargoAmount, vehicle.TransportState == VehicleTransportState.Returning))) {
-            vehicle.RouteBlocked = false; yield break;
+            vehicle.RouteBlocked = false;
+            if (vehicle.Passing == null && vehicle.TrafficWait >= 5 && (networkChanged || vehicle.DetourCooldown <= 0)
+                && Vehicles.Find(vehicle.BlockingVehicle) is {} blocked && (blocked.Broken || blocked.RouteBlocked || blocked.TrafficWait >= 5)) {
+                blocked.GetSegment(blocked.RoutePosition, out int a, out int b, out float fraction);
+                vehicle.DetourCooldown = 10;
+                foreach (int unit in RerouteTruckWork(truck, fraction < .5f ? a : b)) yield return unit;
+            }
+            yield break;
         }
         vehicle.RouteBlocked = true; vehicle.Hold();
         foreach (int unit in RerouteTruckWork(truck)) yield return unit;
     }
 
-    private IEnumerable<int> RerouteTruckWork(FleetTruck truck)
+    private IEnumerable<int> RerouteTruckWork(FleetTruck truck, int delayedTile = -1)
     {
         var vehicle = truck.Vehicle;
         vehicle.GetSegment(vehicle.RoutePosition, out int from, out int to, out float fraction);
@@ -242,7 +250,31 @@ partial class ForestryLogistics
             : terrain.FindNetworkDocks(new[] { truck.Source.Tile })
             : outbound ? DestinationDocks(truck.Destination) : terrain.FindNetworkDocks(new[] { truck.Source.Tile });
         var ahead = new WorkResult<(int[] Path, float Cost)>();
-        foreach (int unit in BestTruckPathWork(truck, between ? to : from, targets, ahead, vehicle.CargoAmount)) yield return unit;
+        int next = between ? to : from;
+        if (delayedTile < 0) {
+            foreach (int unit in BestTruckPathWork(truck, next, targets, ahead, vehicle.CargoAmount)) yield return unit;
+        } else {
+            // Scale the segment score by observed queue time relative to its free running time.
+            int last = vehicle.Route.Length - 1;
+            double at = VehicleRoadRoute.Directed(vehicle.RoutePosition, last, out int sign);
+            int index = sign > 0 ? (int)Math.Ceiling(at) : (int)Math.Floor(at);
+            if (vehicle.Route[index] != next) yield break;
+            float delay = (float)(1 + vehicle.TrafficWait * vehicle.SpeedTilesPerSecond);
+            float Score(int a, int b, float unused) {
+                if (a == next && (between ? b == from : index != (sign > 0 ? 0 : last) && b == vehicle.Route[index - sign]))
+                    return float.PositiveInfinity;
+                return RouteCost("truck", truck.Id, vehicle.CargoAmount, vehicle.CargoCapacity, a, b, unused)
+                    * (b == delayedTile ? delay : 1);
+            }
+            float original = 0;
+            for (int i = index; i != (sign > 0 ? last : 0); i += sign) {
+                original += Score(vehicle.Route[i], vehicle.Route[i + sign], 1);
+                yield return 1;
+            }
+            foreach (int unit in terrain.FindNetworkPathWork(new HashSet<int> { next }, new HashSet<int>(targets), ahead, Score))
+                yield return unit;
+            if (ahead.Value.Cost > .85f * original) yield break;
+        }
         if (ahead.Value.Path.Length == 0) yield break;
         var active = new List<int>(); if (between) active.Add(from);
         foreach (int tile in ahead.Value.Path) { active.Add(tile); yield return 1; }
@@ -278,5 +310,7 @@ partial class ForestryLogistics
             position = 2 * (route.Count - 1) - directed;
         }
         foreach (int unit in Vehicles.ReplaceRouteWork(vehicle, route.ToArray(), position)) yield return unit;
+        vehicle.RouteChanges++;
+        vehicle.TrafficWait = 0;
     }
 }

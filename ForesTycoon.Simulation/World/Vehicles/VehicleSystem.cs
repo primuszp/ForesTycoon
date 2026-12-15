@@ -118,6 +118,9 @@ namespace ForesTycoon
                 var previousRig = vehicle.Kinematics;
                 var rigBefore = previousRig?.CapturePresentation();
                 UpdateVehicle(vehicle, deltaSeconds);
+                vehicle.DetourCooldown = Math.Max(0, vehicle.DetourCooldown - deltaSeconds);
+                if (vehicle.Passing is {} pass && vehicle.RoutePosition >= pass.Centre + PassingMove.HalfLength)
+                    vehicle.Passing = null;
                 vehicle.TrafficWait = vehicle.TrafficReason != null && vehicle.RoutePosition <= before + 1e-5
                     ? vehicle.TrafficWait + deltaSeconds : 0;
                 if (rigBefore != null && previousRig == vehicle.Kinematics) vehicle.PreviousRigPose = rigBefore;
