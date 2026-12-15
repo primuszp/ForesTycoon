@@ -108,7 +108,7 @@ namespace ForesTycoon
             deltaSeconds *= TimeScale;
             if (vehicles.Count > 1 && UseRoadPhysics) {
                 foreach (int unit in PlanTraffic()) yield return unit;
-            } else if (vehicles.Count == 1) vehicles[0].TrafficLimit = double.PositiveInfinity;
+            } else foreach (var vehicle in vehicles) vehicle.BeginTrafficStep();
             for (int i = 0; i < vehicles.Count; i++)
             {
                 yield return 1;
@@ -118,6 +118,8 @@ namespace ForesTycoon
                 var previousRig = vehicle.Kinematics;
                 var rigBefore = previousRig?.CapturePresentation();
                 UpdateVehicle(vehicle, deltaSeconds);
+                vehicle.TrafficWait = vehicle.TrafficReason != null && vehicle.RoutePosition <= before + 1e-5
+                    ? vehicle.TrafficWait + deltaSeconds : 0;
                 if (rigBefore != null && previousRig == vehicle.Kinematics) vehicle.PreviousRigPose = rigBefore;
                 vehicle.PreviousRoutePosition = Math.Min(before, vehicle.RoutePosition);
             }
@@ -127,7 +129,7 @@ namespace ForesTycoon
         {
             {
                 vehicle.RoadState = RoadState; vehicle.Passage = Passage;
-                if(vehicle.RouteBlocked||vehicle.Broken||BehaviorPause?.Invoke(vehicle)==true){vehicle.Hold();return;}
+                if(vehicle.RouteBlocked || vehicle.DockQueued || vehicle.Broken || BehaviorPause?.Invoke(vehicle)==true){vehicle.Hold();return;}
                 if (vehicle.Freight != null && vehicle.RoutePosition == 0 && !vehicle.TransitArrived &&
                     vehicles.Exists(other => other.Id < vehicle.Id && other.Freight != null && other.Route[0] == vehicle.Route[0]
                         && other.RoutePosition < 1 && !other.TransitArrived)) {

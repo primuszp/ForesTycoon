@@ -1,0 +1,94 @@
+using System;
+using System.Collections.Generic;
+
+namespace ForesTycoon;
+
+sealed partial class VehicleSystem
+{
+    // Requests refer to route indices. Locks refer to physical tiles shared by all routes.
+    private readonly record struct Request(Vehicle Truck, int First, int Last, double Gap, bool Inside, bool Dock);
+    private readonly List<Request> requests = new();
+    private readonly Dictionary<int, Vehicle> reservations = new();
+    internal Func<int, bool> IsNarrow;
+
+    private bool Narrow(int tile) => IsNarrow?.Invoke(tile) ?? RoadState?.Invoke(tile).Surface == RoadSurface.Dirt;
+
+    private IEnumerable<int> ReserveRoadSpace()
+    {
+        requests.Clear();
+        reservations.Clear();
+        foreach (var v in vehicles) {
+            if (v.RoadRoute == null || v.TransitArrived) continue;
+            yield return 1;
+            int last = v.Route.Length - 1;
+            double at = VehicleRoadRoute.Directed(v.RoutePosition, last, out int sign);
+            int start = sign > 0 ? 0 : last, end = last - start;
+            bool transfer = v.LocalCargo && !v.Transit &&
+                v.TransportState is VehicleTransportState.Loading or VehicleTransportState.Waiting or VehicleTransportState.Unloading;
+            if (transfer) {
+                int dock = v.TransportState == VehicleTransportState.Unloading ? last : 0;
+                bool engaged = v.CargoAmount > 0 || v.TransportState == VehicleTransportState.Unloading;
+                requests.Add(new(v, dock, dock, 0, engaged, true));
+                continue;
+            }
+            if (v.LocalCargo || v.FleetOwner?.Phase == TruckPhase.ToWork) {
+                if (v.LocalCargo && Math.Abs(at - start) < RearClearance)
+                    requests.Add(new(v, start, start, 0, true, true));
+                double gap = Math.Abs(end - at);
+                if (gap <= 9) requests.Add(new(v, end, end, gap, gap < StopLine, true));
+            }
+            // A short wide island or junction cannot hold a full articulated truck.
+            int first = Math.Clamp((int)Math.Ceiling(sign * at - RearClearance) * sign, 0, last);
+            while (first >= 0 && first <= last && (first - at) * sign < 4) {
+                if (Narrow(v.Route[first])) {
+                    int tail = first;
+                    for (int i = first + sign; i >= 0 && i <= last && Math.Abs(i - tail) <= 2; i += sign) {
+                        if (Narrow(v.Route[i]) || IsJunction?.Invoke(v.Route[i]) == true) tail = i;
+                        yield return 1;
+                    }
+                    double gap = (first - at) * sign;
+                    requests.Add(new(v, first, tail, gap, gap < StopLine - .01, false));
+                    break;
+                }
+                first += sign;
+            }
+        }
+        requests.Sort(static (a, b) => {
+            int priority = b.Inside.CompareTo(a.Inside);
+            if (priority == 0 && !a.Inside) priority = b.Truck.TrafficWait.CompareTo(a.Truck.TrafficWait);
+            if (priority == 0) priority = a.Gap.CompareTo(b.Gap);
+            return priority == 0 ? a.Truck.Id.CompareTo(b.Truck.Id) : priority;
+        });
+        foreach (var request in requests) {
+            var (v, first, last, gap, inside, dock) = request;
+            int low = Math.Min(first, last), high = Math.Max(first, last);
+            int tile = v.Route[first];
+            Vehicle blocker = null;
+            for (int i = low; i <= high; i++) {
+                if (reservations.TryGetValue(v.Route[i], out var owner) && owner != v) { blocker = owner; break; }
+                yield return 1;
+            }
+            if (!dock && !inside && v.TrafficLimit < v.RoutePosition + gap + Math.Abs(last - first) + RearClearance) {
+                Limit(v, gap - StopLine, "A szűkület kijárata foglalt", tile);
+                continue;
+            }
+            if (blocker != null) {
+                // Old saves may already have opposing traffic inside. Let those rigs clear on their original lanes.
+                if (!dock && inside) continue;
+                double setback = StopLine;
+                if (dock && gap > 0) {
+                    // A trailer waiting for this bay must leave the approach bend free for the departing rig.
+                    int step = first == 0 ? 1 : -1;
+                    for (int d = 1; d <= StopLine + BendClearance && d < v.Route.Length - 1; d++)
+                        if (v.RoadRoute.IsCorner(first + step * d) || IsJunction?.Invoke(v.Route[first + step * d]) == true)
+                            setback = d + BendClearance;
+                }
+                Limit(v, gap - setback, dock ? "Rakodóra vár" : "Kitér a szűkület előtt", tile, blocker);
+                if (dock && gap == 0 && v.LocalCargo) v.DockQueued = true;
+                continue;
+            }
+            if (dock && gap > 3) continue;
+            for (int i = low; i <= high; i++) { reservations[v.Route[i]] = v; yield return 1; }
+        }
+    }
+}

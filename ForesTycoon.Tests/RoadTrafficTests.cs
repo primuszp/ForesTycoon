@@ -13,6 +13,41 @@ public sealed class RoadTrafficTests
             IsJunction = tile => map.GetNetworkNeighbours(tile, stackalloc int[4]) > 2 };
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NarrowRoadProtectsTheEntireRigAndClearsBothDirections(bool shortGap)
+    {
+        var fleet = Fleet();
+        int[] path = East;
+        fleet.RoadState = tile => (Array.IndexOf(path, tile) is >= 3 and <= 9 && (!shortGap || tile != path[6])
+            ? RoadSurface.Dirt : RoadSurface.Gravel, 1);
+        var a = fleet.SpawnTransit(path);
+        var b = fleet.SpawnTransit(path.Reverse().ToArray());
+        bool yielded = false;
+        fleet.TimeScale = 8;
+        for (int i = 0; i < 900 && !(a.TransitArrived && b.TransitArrived); i++) {
+            fleet.Update(1d / 30);
+            Assert.False(a.RoutePosition is >= 3 and < 10 && b.RoutePosition is >= 3 and < 10);
+            if (a.RoutePosition is >= 3 and < 9 && b.RoutePosition < 3 && b.CurrentSpeed == 0) yielded = true;
+        }
+        Assert.True(yielded && a.TransitArrived && b.TransitArrived);
+    }
+
+    [Fact]
+    public void OneDockCannotServeTwoTrucksAtOnce()
+    {
+        var fleet = Fleet();
+        fleet.SourceLoader = (_, request) => request;
+        var a = fleet.SpawnLogistics(East, [1], 2);
+        var b = fleet.SpawnLogistics(East, [3], 4);
+        fleet.Update(.2);
+        Assert.True(a.CargoAmount > 0);
+        Assert.Equal(0, b.CargoAmount);
+        for (int i = 0; i < 900 && b.CargoAmount == 0; i++) fleet.Update(1d / 30);
+        Assert.True(a.RoutePosition >= .95 && b.CargoAmount > 0);
+    }
+
     [Fact]
     public void CrossingTrafficClearsTheJunctionBeforeTheOtherTruckEnters()
     {

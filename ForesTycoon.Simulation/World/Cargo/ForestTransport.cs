@@ -13,6 +13,7 @@ internal sealed class ForestTransport
         Vehicles = systems.Add(new VehicleSystem(Cargo) {
             TimeScale = SimulationWorld.VehicleTimeScale,
             IsJunction = tile => map.GetNetworkNeighbours(tile, stackalloc int[4]) > 2,
+            IsNarrow = tile => map.IsSkidTrail(tile) || map.IsRoadTile(tile) && map.GetRoadPaving(tile) == RoadPaving.Dirt,
             RoadRouteFactory = route => VehicleRoadRoute.Create(map, route),
             RoadRouteWorkFactory = (route, result) => VehicleRoadRoute.CreateWork(map, route, result)
         });

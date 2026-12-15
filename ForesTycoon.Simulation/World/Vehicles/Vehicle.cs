@@ -68,6 +68,18 @@ namespace ForesTycoon
         internal bool LocalCargo=>SourceTiles!=null;
         internal bool RouteBlocked;
         internal double TrafficLimit = double.PositiveInfinity;
+        internal double TrafficWait;
+        internal int TrafficTile = -1, BlockingVehicle = -1;
+        internal string TrafficReason;
+        internal bool DockQueued;
+
+        internal void BeginTrafficStep()
+        {
+            TrafficLimit = double.PositiveInfinity;
+            TrafficTile = BlockingVehicle = -1;
+            TrafficReason = null;
+            DockQueued = false;
+        }
         /// <summary>A one-way drive (depot → landing, back home): no loading stops, it just arrives.</summary>
         internal bool Transit;
         internal bool TransitArrived;

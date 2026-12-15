@@ -21,7 +21,7 @@ sealed partial class VehicleSystem
     {
         trafficIndex.Clear();
         foreach (var truck in vehicles) {
-            truck.TrafficLimit = double.PositiveInfinity;
+            truck.BeginTrafficStep();
             int last = truck.Route.Length - 1;
             if (last == 0 || truck.RoadRoute == null || truck.TransitArrived) continue;
             if (!truck.Transit && truck.CargoStopsEnabled &&
@@ -56,11 +56,12 @@ sealed partial class VehicleSystem
             foreach (var a in group) {
                 foreach (var b in group) {
                     if (a.Truck == b.Truck || !SameLane(a, b) || !Ahead(b, a)) continue;
-                    Limit(a.Truck, a.Distance - b.Distance - 1.15);
+                    Limit(a.Truck, a.Distance - b.Distance - 1.15, "Követési távolság", b.To, b.Truck);
                 }
                 yield return group.Count;
             }
         }
+        foreach (int unit in ReserveRoadSpace()) yield return unit;
         foreach (var (tile, index) in trafficIndex) {
             var group = traffic[index];
             bool junction = false;
@@ -80,11 +81,11 @@ sealed partial class VehicleSystem
                     bool first = bend ? Ahead(b with { Distance = b.Distance - b.BendDepth },
                         a with { Distance = a.Distance - a.BendDepth }) : Ahead(b, a);
                     if (b.Distance < b.StopAt(bend) - .01 || !blocked && ExitFree(b) && first) {
-                        Limit(a.Truck, a.Distance - a.StopAt(bend));
+                        Limit(a.Truck, a.Distance - a.StopAt(bend), bend ? "Kitér a kanyarban" : "Elsőbbséget ad", tile, b.Truck);
                         break;
                     }
                 }
-                if (junction && blocked) Limit(a.Truck, a.Distance - a.StopAt(false));
+                if (junction && blocked) Limit(a.Truck, a.Distance - a.StopAt(false), "A kijárat foglalt", tile);
                 yield return group.Count;
             }
         }
@@ -96,6 +97,13 @@ sealed partial class VehicleSystem
         b.Distance < a.Distance || b.Distance == a.Distance && b.Truck.Id < a.Truck.Id;
     private static bool ExitFree(Approach a) => !a.Truck.Broken && !a.Truck.RouteBlocked &&
         a.Truck.TrafficLimit >= a.Truck.RoutePosition + a.Distance + RearClearance;
-    private static void Limit(Vehicle truck, double gap) =>
-        truck.TrafficLimit = Math.Min(truck.TrafficLimit, truck.RoutePosition + Math.Max(0, gap));
+    private static void Limit(Vehicle truck, double gap, string reason, int tile, Vehicle blocker = null)
+    {
+        double stop = truck.RoutePosition + Math.Max(0, gap);
+        if (stop > truck.TrafficLimit || stop == truck.TrafficLimit && truck.TrafficReason != null) return;
+        truck.TrafficLimit = stop;
+        truck.TrafficReason = reason;
+        truck.TrafficTile = tile;
+        if (blocker != null) truck.BlockingVehicle = blocker.Id;
+    }
 }
