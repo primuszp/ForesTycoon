@@ -60,21 +60,6 @@ namespace ForesTycoon.Map
         public TileSurfaceMaterial EdgeNW { get; }
     }
 
-    internal readonly struct FoundationFaceData
-    {
-        public FoundationFaceData(int tileId, Vector3 topA, Vector3 topB, Vector3 bottomB, Vector3 bottomA)
-        {
-            TileId = tileId;
-            TopA = topA;
-            TopB = topB;
-            BottomB = bottomB;
-            BottomA = bottomA;
-        }
-
-        public int TileId { get; }
-        public Vector3 TopA { get; }
-        public Vector3 TopB { get; }
-        public Vector3 BottomB { get; }
-        public Vector3 BottomA { get; }
-    }
+    // Both edges run A → B. Only the renderer reverses the top edge when winding the quad.
+    internal readonly record struct FoundationFaceData(int TileId, Vector3 TopA, Vector3 TopB, Vector3 BottomA, Vector3 BottomB);
 }

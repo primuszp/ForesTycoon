@@ -147,7 +147,8 @@ namespace ForesTycoon
 
         private void DrawFoundationFace(FoundationFaceData face)
         {
-            DynamicPrimitiveBatch.Color4(FoundationFaceColor(face.BottomA, face.BottomB, face.TopB));
+            DynamicPrimitiveBatch.Color4(FoundationFaceColor(face.BottomA, face.BottomB,
+                face.TopB == face.BottomB ? face.TopA : face.TopB));
             DynamicPrimitiveBatch.Vertex3(face.BottomA); DynamicPrimitiveBatch.Vertex3(face.BottomB); DynamicPrimitiveBatch.Vertex3(face.TopB); DynamicPrimitiveBatch.Vertex3(face.TopA);
         }
 

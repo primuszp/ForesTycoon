@@ -4,6 +4,16 @@ namespace ForesTycoon.Tests;
 
 public class TerrainStudyMeshTests
 {
+    [Fact]
+    public void RaisedRoadFaceKeepsBothEndsOfTheBankOnTheirOwnVertical()
+    {
+        var face = new FoundationFaceData(3, new(1, 2, 5), new(4, 2, 5), new(1, 2, 3), new(4, 2, 4));
+        Assert.Equal(face.TopA.Xy, face.BottomA.Xy);
+        Assert.Equal(face.TopB.Xy, face.BottomB.Xy);
+        Assert.Equal(3, face.BottomA.Z);
+        Assert.Equal(4, face.BottomB.Z);
+    }
+
     private static TerrainStudyMesh Build(TerrainMap map, TerrainStudyMesh? previous = null) =>
         new(map, 0, 0, map.Settings.TileRows, .65f, .07f, previous);
 

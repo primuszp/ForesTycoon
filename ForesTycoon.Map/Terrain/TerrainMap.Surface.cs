@@ -125,8 +125,8 @@ namespace ForesTycoon.Map
                 tile.Id,
                 new Vector3(sharedA.xPos, sharedA.yPos, shAT),
                 new Vector3(sharedB.xPos, sharedB.yPos, shBT),
-                new Vector3(outerB.xPos, outerB.yPos, outBT),
-                new Vector3(outerA.xPos, outerA.yPos, outAT));
+                new Vector3(outerA.xPos, outerA.yPos, outAT),
+                new Vector3(outerB.xPos, outerB.yPos, outBT));
             return true;
         }
 
