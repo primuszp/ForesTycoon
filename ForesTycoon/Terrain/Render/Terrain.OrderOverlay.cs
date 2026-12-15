@@ -18,13 +18,14 @@ namespace ForesTycoon
         internal OrderTargetState HoverState;
         internal readonly List<(int[] Tiles, Color Colour, bool Strong)> Routes = new();
         internal bool Network;
+        internal uint[] RoadPlan;
         internal readonly Dictionary<(int From, int To), bool> Flow = new();
         internal readonly HashSet<int> Bays = new(), Blocked = new();
         internal readonly Dictionary<int, int> Queue = new();
         internal void Clear()
         {
             Candidates.Clear(); Hover = -1; Routes.Clear();
-            Network = false; Flow.Clear(); Bays.Clear(); Queue.Clear(); Blocked.Clear();
+            Network = false; RoadPlan = null; Flow.Clear(); Bays.Clear(); Queue.Clear(); Blocked.Clear();
         }
     }
 
@@ -54,6 +55,9 @@ namespace ForesTycoon
         internal void DrawOrderOverlay(double time)
         {
             var o = Orders;
+            // Planned roads can cross standing timber. Keep their translucent preview above the canopy.
+            if (o.RoadPlan != null)
+                using (RenderDevice.CreateStateScope().Disable(RenderCapability.DepthTest)) DrawTileOverlay(o.RoadPlan);
             if (o.Candidates.Count == 0 && o.Hover < 0 && o.Routes.Count == 0 && o.Flow.Count == 0 && o.Bays.Count == 0) return;
             using var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false);
             if (o.Flow.Count > 0 || o.Bays.Count > 0) DrawTraffic(o);
@@ -97,6 +101,9 @@ namespace ForesTycoon
                     foreach (var edge in o.Flow.Keys)
                         RoadArm(Centre(edge.From), Centre(edge.To), size * .057f);
                 });
+            // The network tint shares the road plane. Bias it toward the camera without
+            // drawing it over passing vehicles or the canopy.
+            using var offset = RenderDevice.CreateStateScope().PolygonOffset(-1, -1);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
                 if (o.Network) {
                     foreach (var t in VisibleNetwork.Roads)

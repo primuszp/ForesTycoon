@@ -183,6 +183,7 @@ namespace ForesTycoon
                 frameProfilePath = profile.Path;
                 profilePan = profile.Pan;
                 profileHaulPan = profile.HaulPan;
+                profileNetwork = profile.Network;
                 profileFrameOnly = profile.FrameOnly || profile.Pipelined;
                 profileCpuPasses = profile.CpuPasses;
                 profilePipelined = profile.Pipelined || profile.CpuPasses;
@@ -203,6 +204,10 @@ namespace ForesTycoon
                 // Vsync paces frames evenly to the display; profiles and smoke runs measure the unthrottled frame.
                 RenderBackendSelection.Window.SetSwapInterval(this, frameProfilePath == null && smokeTestFrameLimit == null ? 1 : 0);
                 graphicsAdapter = RenderDevice.Backend.RendererName;
+                if (profileNetwork) {
+                    WindowBorder = WindowBorder.Hidden;
+                    ClientSize = new Vector2i(1920, 1080);
+                }
                 postProcess = new DioramaPostProcess(multisampleScene: true);
                 simulationClock.Speed = GamePace;
                 imgui = new ImGuiController(ImGuiController.Hud, rasterScale: DpiScale);
@@ -365,7 +370,7 @@ namespace ForesTycoon
                         simulationClock.IsPaused = speed == 0;
                         if (speed > 0) GameSpeed = speed;
                     }
-                    frameProfile ??= new(frameProfilePath, FramebufferWidth, FramebufferHeight, sceneProject ?? WorldLoader.OpeningScenePath(), profileFrameOnly, profilePipelined, profileCpuPasses);
+                    frameProfile ??= new(frameProfilePath, FramebufferWidth, FramebufferHeight, resumeWorld ?? sceneProject ?? WorldLoader.OpeningScenePath(), profileFrameOnly, profilePipelined, profileCpuPasses);
                     frameProfile.BeginFrame();
                 }
                 performance.BeginFrame();
@@ -508,9 +513,14 @@ namespace ForesTycoon
             world.GetWorldBounds(out var min, out var max);
             min.Z = Math.Min(min.Z, Terrain.PlinthBase);
             max.Z += 6; // Include the canopy and the soil section in the first view.
+            FocusBounds(min, max, .86f * Width, .78f * Height);
+        }
+
+        private void FocusBounds(Vector3 min, Vector3 max, float width, float height, float limit = float.MaxValue)
+        {
             new IsometricView(rotx, roty).ProjectBounds(min, max, out var low, out var high);
-            float fit = Math.Min(.86f * Width / (high.X - low.X), .78f * Height / (high.Y - low.Y));
-            FocusOn((min + max) * .5f, fit);
+            float fit = Math.Min(width / Math.Max(1, high.X - low.X), height / Math.Max(1, high.Y - low.Y));
+            FocusOn((min + max) * .5f, Math.Min(fit, limit));
         }
 
         private void SelectTool(TerrainEditTool tool)
@@ -743,7 +753,7 @@ namespace ForesTycoon
             if (!presented) return;
             frameProfile?.Record(frameIndex, world, performance.SimulationTicks, screenX, screenY, rotx, roty, zoom,
                 audioFrameMs, simulationClock.IsPaused ? 0 : GameSpeed,
-                presenter.Audio.ActiveVoices, profileHaulPan);
+                presenter.Audio.ActiveVoices, profileHaulPan || profileNetwork);
             if (smokeTestFrameLimit.HasValue)
             {
                 RenderDevice.CheckErrors($"Game smoke test at frame {frameIndex}");

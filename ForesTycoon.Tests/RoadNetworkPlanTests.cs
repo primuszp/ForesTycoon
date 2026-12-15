@@ -91,6 +91,13 @@ public sealed class RoadNetworkPlanTests
         double before = world.Expenses;
         var plan = RoadNetworkPlan.Create(world, RoadPaving.Macadam);
         Assert.NotNull(plan);
+        var (min, max) = plan.Bounds;
+        foreach (var tile in map.Tiles.Where(t => plan.Overlay[t.Id] != 0))
+        foreach (var node in new[] { tile.W, tile.S, tile.E, tile.N }) {
+            Assert.InRange((float)node.xPos, min.X, max.X);
+            Assert.InRange((float)node.yPos, min.Y, max.Y);
+            Assert.InRange((float)node.zPos, min.Z, max.Z);
+        }
         Assert.Equal(0, map.RoadCount);
         Assert.Equal(before, world.Expenses);
         Assert.True(plan.TryQueue(world));

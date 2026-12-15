@@ -256,9 +256,7 @@ sealed partial class Viewport
             var point = world.SelectionPoint(edge.Tile, edge.U0, edge.V0);
             min = Vector3.ComponentMin(min, point); max = Vector3.ComponentMax(max, point);
         }
-        new IsometricView(rotx, roty).ProjectBounds(min, max, out var low, out var high);
-        float fit = Math.Min(Width * .5f / Math.Max(1f, high.X-low.X), Height * .48f / Math.Max(1f, high.Y-low.Y));
-        FocusOn((min+max)*.5f, Math.Min(fit, 70f));
+        FocusBounds(min, max, Width * .5f, Height * .48f, 70);
     }
 
     private void DrawCompartmentTools()

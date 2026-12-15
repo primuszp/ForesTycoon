@@ -12,7 +12,7 @@ sealed partial class Viewport
 {
     private readonly string frameProfilePath;
     private ViewportFrameProfile frameProfile;
-    private readonly bool profileHaulPan, profilePan, profileFrameOnly, profilePipelined, profileCpuPasses;
+    private readonly bool profileHaulPan, profilePan, profileFrameOnly, profilePipelined, profileCpuPasses, profileNetwork;
     private readonly int? profileSpeed;
     private double profileOrigin, haulOriginY;
 }
@@ -41,7 +41,7 @@ internal sealed class ViewportFrameProfile(string path, int width, int height, s
         double GcPauseMs, long ThreadAllocation, RenderPassProfiler.Timing[] Passes, double? BeforeCallbackMs, double? ProjectPollMs, HaulSample Haul);
 
     private sealed record HaulSample(ulong Tick, double TruckDistance, float TruckLoad, double MillReceived,
-        double MachineFuel, float MachineCargo)
+        double MachineFuel, float MachineCargo, bool Network, bool ReducedEffects)
     {
         internal static HaulSample Read(GameWorld world)
         {
@@ -52,7 +52,8 @@ internal sealed class ViewportFrameProfile(string path, int width, int height, s
                 if (truck.Vehicle is { } vehicle) { distance += vehicle.Distance; truckLoad += vehicle.CargoAmount; }
             foreach (var machine in logistics.Machines) { fuel += machine.FuelUsed; machineCargo += machine.Cargo; }
             foreach (var mill in logistics.Inventory.Mills.Values) received += mill.Received;
-            return new(world.SimulationTick, distance, truckLoad, received, fuel, machineCargo);
+            return new(world.SimulationTick, distance, truckLoad, received, fuel, machineCargo,
+                logistics.Traffic.Visible && logistics.Traffic.Network, world.Graphics.ReducedEffects);
         }
     }
 

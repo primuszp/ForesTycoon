@@ -31,6 +31,8 @@ namespace ForesTycoon
             if (captureFrame >= 0 && captureFrame + 1 >= args.Length) throw new ArgumentException("--capture-frame requires an output directory.");
             int captureSeasons = Array.FindIndex(args, argument => argument == "--capture-seasons");
             int profileFrames = Array.IndexOf(args, "--profile-frames");
+            bool network = Array.IndexOf(args, "--profile-network") >= 0;
+            if (network && profileFrames < 0) throw new ArgumentException("--profile-network requires --profile-frames.");
             if (profileFrames >= 0 && (profileFrames + 1 >= args.Length || args[profileFrames + 1].StartsWith("--", StringComparison.Ordinal)))
                 throw new ArgumentException("--profile-frames requires an output JSON file.");
             ulong profileFrameCount = 120;
@@ -71,13 +73,13 @@ namespace ForesTycoon
             {
                 using var game = new Viewport(profileFrames >= 0 ? profileFrameCount : smokeTest ? 120UL : null,
                     captureSeasons >= 0 ? args[captureSeasons + 1] : captureFrame >= 0 ? args[captureFrame + 1] : null,
-                    captureSeasons: captureSeasons >= 0, resumeWorld: handoff >= 0 ? args[handoff + 1] : savedWorld >= 0 ? args[savedWorld + 1] : null,
+                    visible: !network, captureSeasons: captureSeasons >= 0, resumeWorld: handoff >= 0 ? args[handoff + 1] : savedWorld >= 0 ? args[savedWorld + 1] : null,
                     runtimeAcknowledgement: handoff >= 0 ? args[handoff + 2] : null,
                     sceneProject: scenePath,
                     handoffProjectPath: handoff >= 0 ? args[handoff + 3] : null,
                     profile: profileFrames < 0 ? null : new(args[profileFrames + 1], Array.IndexOf(args, "--profile-pan") >= 0, haulPan,
                         Array.IndexOf(args, "--profile-frame-only") >= 0, profileSpeed,
-                        Array.IndexOf(args, "--profile-pipelined") >= 0, Array.IndexOf(args, "--profile-cpu-passes") >= 0),
+                        Array.IndexOf(args, "--profile-pipelined") >= 0, Array.IndexOf(args, "--profile-cpu-passes") >= 0, network),
                     forestDetailMode: forestDetail, captureOakTour: oakTour);
                 game.HaulCycle = haulCycle;
                 game.PickupProbe = pickup;

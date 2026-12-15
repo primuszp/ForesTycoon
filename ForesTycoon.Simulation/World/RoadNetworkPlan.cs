@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ForesTycoon.Map;
+using OpenTK.Mathematics;
 
 namespace ForesTycoon;
 
@@ -15,6 +16,7 @@ internal sealed class RoadNetworkPlan
     internal Stroke[] Roads { get; }
     internal uint[] Overlay { get; }
     internal int TileCount { get; }
+    internal (Vector3 Min, Vector3 Max) Bounds { get; }
     internal int Junctions { get; }
     internal double Cost { get; }
     internal readonly record struct Estimate(double Cost, double Timber, bool Connected, int InvalidTile, bool HasLanding);
@@ -111,10 +113,22 @@ internal sealed class RoadNetworkPlan
             Cost += StrokeCost(world, changes, paving);
         }
         TileCount = arms.Count;
+        var min = new Vector3(float.PositiveInfinity);
+        var max = new Vector3(float.NegativeInfinity);
         foreach (var (id, edges) in arms) {
+            var tile = map.Tiles[id];
+            Include(tile.W); Include(tile.S); Include(tile.E); Include(tile.N);
             bool junction = System.Numerics.BitOperations.PopCount((uint)edges) >= 3;
             if (junction) Junctions++;
             Overlay[id] = junction ? 0xDA37BFFF : 0xC0F2C538;
+        }
+        Bounds = (min, max);
+
+        void Include(Node node)
+        {
+            var point = new Vector3(node.xPos, node.yPos, node.zPos);
+            min = Vector3.ComponentMin(min, point);
+            max = Vector3.ComponentMax(max, point);
         }
     }
 

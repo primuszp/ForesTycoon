@@ -167,7 +167,13 @@ sealed partial class Viewport
                     world.QueueTimberHaul(crew); haulQueued = true; haulFeedback = null;
                 }
                 ImGui.EndDisabled();
-            } else if (ImGui.SmallButton("Új fuvar")) ResetTimberHaul();
+            } else {
+                if (haulOwner.TruckForHaul(order) is {} truck) {
+                    if (ImGui.SmallButton("Járat követése")) { ShowTraffic(truck); return; }
+                    ImGui.SameLine();
+                }
+                if (ImGui.SmallButton("Új fuvar")) ResetTimberHaul();
+            }
         }
         string message = haulQueued ? "A fuvar ellenőrzése…" : haulFeedback ?? haulView?.Problem;
         if (haulIssued && !haulOwner.HaulInService(order)) message = "A szállítójármű ezen a fuvaron már nem dolgozik.";

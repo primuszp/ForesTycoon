@@ -27,9 +27,10 @@ namespace ForesTycoon
         internal void SetManagementOverlay(uint[] colours) => managementOverlay = colours;
 
         /// <summary>The active management lens as translucent tile fills, on the visible tiles only.</summary>
-        internal void DrawManagementOverlay()
+        internal void DrawManagementOverlay() => DrawTileOverlay(managementOverlay);
+
+        private void DrawTileOverlay(uint[] colours)
         {
-            var colours = managementOverlay;
             if (colours == null) return;
             using var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false);
             DynamicPrimitiveBatch.Draw(TileFillTopology, () =>

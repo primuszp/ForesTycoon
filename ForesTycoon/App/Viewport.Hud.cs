@@ -942,7 +942,8 @@ namespace ForesTycoon
             bool projecting = showManagement && management.Project;
             UpdateRoadSurvey();
             if (interaction.ActiveTool != TerrainEditTool.Road) { networkPlan = null; networkMessage = null; }
-            world.SetManagementOverlay(networkPlan?.Overlay ?? (projecting ? management.OverlayColours(world) : showRoadBuffers ? roadSurvey?.Overlay : null));
+            world.Orders.RoadPlan = networkPlan?.Overlay;
+            world.SetManagementOverlay(networkPlan != null ? null : projecting ? management.OverlayColours(world) : showRoadBuffers ? roadSurvey?.Overlay : null);
             world.Graphics.HideTrees = projecting && management.ModelTrees;
             world.Graphics.ProjectCrownContours = projecting && management.Current == ManagementView.Lens.Stand;
             if (projecting && management.Current == ManagementView.Lens.Todo) DrawManagementMarkers();
@@ -1031,6 +1032,11 @@ namespace ForesTycoon
             }
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip("Az adaptív mód tartós GPU-terhelés alapján vált. A magas szinthez elegendő grafikus memória szükséges.");
+            if (g.ForestQuality.Mode == ForestDetailMode.Adaptive) {
+                ImGui.Checkbox("Adaptív effektminőség", ref g.AdaptiveEffects);
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Nagy GPU-terhelésnél kevesebb mintával rajzol. A kép felbontása változatlan.");
+                if (g.ReducedEffects) ImGui.TextDisabled("Csökkentett mintaszám aktív");
+            }
             HudTheme.KeyValue("Famodell célszintje", world.CurrentForestLod switch {
                 ForestLod.Near => "Magas", ForestLod.Medium => "Közepes", _ => "Távoli"
             });
@@ -1411,6 +1417,7 @@ namespace ForesTycoon
             rotationPivotActive = false;
             targetRotY = roty;
             zoom = targetZoom = newZoom;
+            ClampZoomToTerrainWindow();
             Vector3 view = WorldToView(point, rotx, roty);
             screenX = view.X - Width / (2.0 * zoom);
             screenY = view.Y - Height / (2.0 * zoom);

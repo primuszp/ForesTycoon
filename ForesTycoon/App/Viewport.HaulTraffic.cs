@@ -77,7 +77,7 @@ sealed partial class Viewport
             ImGui.TextWrapped($"Átlagos sor · {before.MeanQueue:0.0} → {after.MeanQueue:0.0} kamion");
         } else {
             ImGui.TextWrapped($"Átvétel · {view.Volume:0.#} m³ / {view.Samples} lépés");
-            if (view.Samples < HaulTraffic.Window) ImGui.ProgressBar((float)view.Samples / HaulTraffic.Window, new(-1, 16),
+            if (view.Samples < HaulTraffic.Window) ImGui.ProgressBar((float)view.Samples / HaulTraffic.Window, new(-1, ImGui.GetFrameHeight()),
                 view.Before.HasValue ? "Mérés építés után" : "Mérés folyamatban");
         }
         End("A", view.Source.Tile);

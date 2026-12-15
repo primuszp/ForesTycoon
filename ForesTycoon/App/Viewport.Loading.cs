@@ -51,6 +51,12 @@ namespace ForesTycoon
                     interaction = new WorldInteractionController(world) { TargetPicked = SendTargetPicked, HaulStopPicked = PickHaulStop,
                         CompartmentPoint = PickCompartmentPoint, CompartmentReleased = () => management.Selection.ReleaseStroke(world),
                         PreviewThinning = PreviewThinGesture };
+                    if (profileNetwork) {
+                        world.Graphics.CurvedEstate = true;
+                        ShowTraffic(world.Logistics.Trucks.Find(t => t.Source != null && t.OnHaul)
+                            ?? throw new InvalidOperationException("Network profiling requires an active haul."));
+                        world.Logistics.Traffic.Network = true;
+                    }
                 }
                 if (startup.PrepareView(world, CreateWorldRenderContext)) {
                     loadingPresented = false;

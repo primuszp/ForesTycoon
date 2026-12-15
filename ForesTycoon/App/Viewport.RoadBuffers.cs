@@ -76,6 +76,13 @@ sealed partial class Viewport
             if (ImGui.Button("Hálózatterv")) {
                 networkPlan = RoadNetworkPlan.Create(world, interaction.RoadSurface);
                 networkMessage = networkPlan == null ? "Nincs hely két járható kereszteződésnek." : null;
+                if (networkPlan != null) {
+                    // Leave the journal on the left and the construction palette below the preview.
+                    var (min, max) = networkPlan.Bounds;
+                    FocusBounds(min, max, Width * .56f, Height * .38f);
+                    screenX -= Width * .08 / zoom;
+                    screenY -= Height * .09 / zoom;
+                }
             }
             if (networkMessage != null) ImGui.TextWrapped(networkMessage);
             return;

@@ -88,13 +88,16 @@ partial class ForestryLogistics
         truck.OnHaul && !truck.HomeRequested &&
         truck.Source?.Id == stackId && TruckDestination(truck) == destination;
 
+    internal FleetTruck TruckForHaul(TimberHaulOrder order) =>
+        order?.Carrier == FleetVehicleType.Truck ? Trucks.Find(t => TruckOnHaul(t, order.StackId, order.MillTile)) : null;
+
     internal bool HaulInService(TimberHaulOrder order)
     {
         if (order == null) return false;
         if (order.Carrier == FleetVehicleType.Train)
             return Railways.Exists(r => StackAt(r.From)?.Id == order.StackId && r.To == order.MillTile && r.Running);
         return order.Carrier == FleetVehicleType.Truck
-            ? Trucks.Exists(t => TruckOnHaul(t, order.StackId, order.MillTile))
+            ? TruckForHaul(order) != null
             : Machines.Exists(m => m.Kind == ForestMachineKind.Forwarder && m.Id == order.CarrierId &&
                 m.Source?.Id == order.StackId && m.Destination == order.MillTile);
     }

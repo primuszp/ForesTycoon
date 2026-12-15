@@ -111,8 +111,10 @@ public sealed class TimberHaulTests
         Assert.All(l.Machines, m => Assert.Null(m.Haul));
         Assert.True(l.AssignTruck(second, a, order.MillTile));
         l.SendHome(first);
+        Assert.Same(second, l.TruckForHaul(order));
         Assert.True(l.HaulInService(order));
         l.SendHome(second);
+        Assert.Null(l.TruckForHaul(order));
         Assert.False(l.HaulInService(order));
     }
 
