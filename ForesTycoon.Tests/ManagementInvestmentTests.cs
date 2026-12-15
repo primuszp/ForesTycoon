@@ -74,6 +74,38 @@ public sealed class ManagementInvestmentTests
         Assert.Equal(0, stack.Volume, 3);
     }
 
+    [Fact]
+    public void ReloadMidSecondPartialLoadPreservesThePlanAndBalance()
+    {
+        using var world = Build(true);
+        world.QueueStackSite(147, false);
+        world.QueuePlaceSawmill(195);
+        SetTruckAccess(world, "ha(machine.cargo > 10; 0; 1)");
+        var l = world.Logistics;
+        var truck = l.Trucks.Single();
+        l.StackAt(147).Add(22, 100);
+        world.QueueSendVehicle(truck.Id, 147, 195, true);
+        world.QueueRepeatHaul(truck.Id, true);
+        world.ExecutePendingCommands();
+        for (int i = 0; i < 1200 && !(truck.DeliveredOnOrder > 9.99 &&
+            truck.Vehicle is { TransportState: VehicleTransportState.Loading, CargoAmount: > 1 }); i++) world.Update(1d / 30);
+        Assert.Equal(10, truck.PlannedLoad);
+        using var copy = Reload(world);
+        var other = copy.Logistics.Trucks.Single();
+        Assert.Equal(truck.PlannedLoad, other.PlannedLoad);
+        Assert.Equal(truck.DeliveredOnOrder, other.DeliveredOnOrder);
+        for (int i = 0; i < 1200 && truck.DeliveredOnOrder < 21.999; i++) {
+            world.Update(1d / 30);
+            copy.Update(1d / 30);
+            Assert.Equal(truck.Vehicle.Route, other.Vehicle.Route);
+            Assert.Equal(truck.Vehicle.RoutePosition, other.Vehicle.RoutePosition, 7);
+            Assert.Equal(truck.Vehicle.CargoAmount, other.Vehicle.CargoAmount);
+            Assert.InRange(Math.Abs(22 - l.StackAt(147).Volume - truck.Vehicle.CargoAmount - truck.DeliveredOnOrder), 0, .01);
+        }
+        Assert.Equal(22, other.DeliveredOnOrder, 3);
+        Assert.Equal(world.Balance, copy.Balance, 5);
+    }
+
     private static SimulationWorld Reload(SimulationWorld world)
     {
         using var saved = new MemoryStream();

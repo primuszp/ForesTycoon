@@ -287,6 +287,8 @@ namespace ForesTycoon
 
         private void Park(FleetTruck truck)
         {
+            truck.PlannedLoad = 0;
+            truck.DeliveredOnOrder = 0;
             ChargeTruckFuel(truck);
             if (truck.Vehicle != null && Vehicles.Contains(truck.Vehicle)) Vehicles.Remove(truck.Vehicle);
             truck.Vehicle = null; truck.FuelCharged = 0; truck.Phase = TruckPhase.Parked;

@@ -196,7 +196,7 @@ partial class ForestryLogistics
     private IEnumerable<int> RefreshTruckNavigationWork(FleetTruck truck)
     {
         var vehicle = truck.Vehicle;
-        bool networkChanged = !truckNavigation.TryGetValue(truck.Id, out var cached) || cached.Version != terrain.NavigationVersion;
+        bool networkChanged = truckNavigation.TryGetValue(truck.Id, out var cached) && cached.Version != terrain.NavigationVersion;
         if (networkChanged || cached.Route != vehicle.Route) {
             bool connected = true;
             for (int i = 0; i < vehicle.Route.Length; i++) {

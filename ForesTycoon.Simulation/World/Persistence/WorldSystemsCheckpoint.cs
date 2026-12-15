@@ -9,7 +9,9 @@ namespace ForesTycoon
         internal VehicleCheckpoint Capture() => new(Id, (int[])Route.Clone(), SpeedTilesPerSecond, CargoCapacity, useRoadPhysics,
             RoadRoute?.Capture(), CurrentSpeed, RoutePosition, PreviousRoutePosition, CargoAmount, CargoStopsEnabled,
             SourceTiles == null ? null : (int[])SourceTiles.Clone(), SawmillTileId, RouteBlocked, TransportState, TransferProgress,
-            FuelUsed, Distance, Transit, TransitArrived, Broken, wornTile, SteeringDriver?.Capture(), Freight);
+            FuelUsed, Distance, Transit, TransitArrived, Broken, wornTile, SteeringDriver?.Capture(), Freight,
+            TrafficWait == 0 && Passing == null && DetourCooldown == 0 && RouteChanges == 0 ? null
+                : new(TrafficWait, BlockingVehicle, DetourCooldown, RouteChanges, Passing));
         internal static Vehicle Restore(VehicleCheckpoint s, int tileCount)
         {
             CheckpointGuard.Require(s != null && s.Id > 0 && s.Route != null && s.Route.Length >= (s.SourceTiles != null || s.Transit ? 1 : 2) && Enum.IsDefined(s.State), "vehicle identity");
@@ -38,6 +40,22 @@ namespace ForesTycoon
                 CheckpointGuard.NonNegative(freight.Fee, "freight charge");
                 CheckpointGuard.NonNegative(freight.Sale, "freight proceeds");
                 result.Freight = freight;
+            }
+            if (s.Traffic is {} traffic) {
+                CheckpointGuard.NonNegative(traffic.Wait, "traffic wait");
+                CheckpointGuard.Require(traffic.Cooldown is >= 0 and <= 10 && traffic.RouteChanges >= 0 &&
+                    traffic.Blocker >= -1 && traffic.Blocker != s.Id, "traffic decision");
+                if (traffic.Passing is {} pass) {
+                    int last = s.Route.Length - 1;
+                    double centre = VehicleRoadRoute.Directed(pass.Centre, last, out _);
+                    CheckpointGuard.Require(pass.Obstacle > 0 && pass.Obstacle != s.Id && Math.Abs(pass.Centre - s.Position) <= PassingMove.HalfLength + .01 &&
+                        centre >= 4 && centre <= last - 4, "passing corridor");
+                }
+                result.TrafficWait = traffic.Wait;
+                result.BlockingVehicle = traffic.Blocker;
+                result.DetourCooldown = traffic.Cooldown;
+                result.RouteChanges = traffic.RouteChanges;
+                result.Passing = traffic.Passing;
             }
             if (s.Rig != null) result.SteeringDriver = new(VehicleKinematics.Restore(s.Rig), s.Rig.DriveGear, s.Rig.DriveLeg);
             return result;

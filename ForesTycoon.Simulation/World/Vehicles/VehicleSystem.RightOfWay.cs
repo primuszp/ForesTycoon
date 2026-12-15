@@ -9,6 +9,7 @@ sealed partial class VehicleSystem
     private readonly record struct Request(Vehicle Truck, int First, int Last, double Gap, bool Inside, bool Dock);
     private readonly List<Request> requests = new();
     private readonly Dictionary<int, Vehicle> reservations = new();
+    private readonly Dictionary<int, Vehicle> loadingApproach = new();
     internal Func<int, bool> IsNarrow;
 
     private bool Narrow(int tile) => IsNarrow?.Invoke(tile) ?? RoadState?.Invoke(tile).Surface == RoadSurface.Dirt;
@@ -17,12 +18,24 @@ sealed partial class VehicleSystem
     {
         requests.Clear();
         reservations.Clear();
+        loadingApproach.Clear();
         foreach (var v in vehicles) {
             if (v.RoadRoute == null || v.TransitArrived) continue;
             yield return 1;
             int last = v.Route.Length - 1;
             double at = VehicleRoadRoute.Directed(v.RoutePosition, last, out int sign);
             int start = sign > 0 ? 0 : last, end = last - start;
+            // A short approach between two bends has no place for a queue.
+            // Keep the next load off the road until the first rig has cleared it.
+            if (v.LocalCargo && !v.Transit && v.TransportState is VehicleTransportState.Hauling or VehicleTransportState.Returning or VehicleTransportState.Unloading) {
+                for (int i = 1; i < last && i < 2 * BendClearance; i++) {
+                    if (!v.RoadRoute.IsCorner(i) && IsJunction?.Invoke(v.Route[i]) != true) continue;
+                    if (at < i + BendClearance || last - i < 2 * BendClearance) {
+                        loadingApproach.TryAdd(v.Route[0], v);
+                        break;
+                    }
+                }
+            }
             bool transfer = v.LocalCargo && !v.Transit &&
                 v.TransportState is VehicleTransportState.Loading or VehicleTransportState.Waiting or VehicleTransportState.Unloading;
             if (transfer) {
@@ -64,6 +77,7 @@ sealed partial class VehicleSystem
             int low = Math.Min(first, last), high = Math.Max(first, last);
             int tile = v.Route[first];
             Vehicle blocker = null;
+            if (dock && !inside && gap == 0) loadingApproach.TryGetValue(tile, out blocker);
             for (int i = low; i <= high; i++) {
                 if (reservations.TryGetValue(v.Route[i], out var owner) && owner != v) { blocker = owner; break; }
                 yield return 1;

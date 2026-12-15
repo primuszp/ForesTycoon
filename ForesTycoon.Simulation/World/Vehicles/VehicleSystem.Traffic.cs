@@ -20,6 +20,7 @@ sealed partial class VehicleSystem
     private IEnumerable<int> PlanTraffic()
     {
         trafficIndex.Clear();
+        crossings.Clear();
         foreach (var truck in vehicles) {
             truck.BeginTrafficStep();
             int last = truck.Route.Length - 1;
@@ -51,8 +52,8 @@ sealed partial class VehicleSystem
 
         foreach (int unit in ProtectPassingLane()) yield return unit;
         // Calculate headway first so a queue at the exit also blocks entry.
-        for (int i = 0; i < trafficIndex.Count; i++) {
-            var group = traffic[i];
+        foreach (var (tile, index) in trafficIndex) {
+            var group = traffic[index];
             if (group.Count < 2) continue;
             foreach (var a in group) {
                 foreach (var b in group) {
@@ -61,7 +62,7 @@ sealed partial class VehicleSystem
                     if (a.Truck.Passing?.Obstacle == b.Truck.Id) continue;
                     double gap = a.Distance - b.Distance;
                     if (b.Truck.Broken && TryPassing(a.Truck, b.Truck, gap)) continue;
-                    Limit(a.Truck, gap - 1.15, "Követési távolság", b.To, b.Truck);
+                    Limit(a.Truck, gap - 1.15, "Követési távolság", tile, b.Truck);
                 }
                 yield return group.Count;
             }
@@ -90,11 +91,21 @@ sealed partial class VehicleSystem
                         break;
                     }
                 }
-                if (junction && blocked) Limit(a.Truck, a.Distance - a.StopAt(false), "A kijárat foglalt", tile);
                 yield return group.Count;
+            }
+            if (junction) crossings.Add((tile, index));
+        }
+        // A later bend can stop a rig before it clears an earlier junction.
+        foreach (var (tile, index) in crossings) {
+            foreach (var a in traffic[index]) {
+                if (a.From >= 0 && a.To >= 0 && a.Distance >= a.StopAt(false) - .01 && !ExitFree(a))
+                    Limit(a.Truck, a.Distance - a.StopAt(false), "A kijárat foglalt", tile);
+                yield return 1;
             }
         }
     }
+
+    private readonly List<(int Tile, int Index)> crossings = new();
 
     private static bool SameLane(Approach a, Approach b) =>
         a.From >= 0 && a.From == b.From || a.To >= 0 && a.To == b.To;

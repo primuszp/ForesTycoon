@@ -3,19 +3,34 @@ namespace ForesTycoon.Tests;
 [Collection("SpeciesBook")]
 public sealed class RoadTrafficTrackTests
 {
-    [Fact]
-    public void EarlierTrafficRulesCanImportSnapshotsButCannotReplayFutureTicks()
+    [Theory]
+    [InlineData("forestycoon-simulation/2026-12-03.1")]
+    [InlineData("forestycoon-simulation/2026-12-12.4")]
+    public void EarlierTrafficRulesCanImportSnapshotsButCannotReplayFutureTicks(string version)
     {
         using var world = FoundationPersistenceTests.FlatWorld();
         using var save = new MemoryStream();
         world.Save(save);
         var json = System.Text.Json.Nodes.JsonNode.Parse(save.ToArray())!;
-        json["runtimeRulesVersion"] = "forestycoon-simulation/2026-12-03.1";
+        json["runtimeRulesVersion"] = version;
         using var snapshot = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json.ToJsonString()));
         world.Load(snapshot);
         json["tick"] = world.SimulationTick + 1;
         using var tail = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json.ToJsonString()));
         Assert.Throws<NotSupportedException>(() => world.Load(tail));
+    }
+
+    [Fact]
+    public void LoadedAndReturningConvoysKeepServingBothMillsAtAdjacentJunctions()
+    {
+        using var world = RoadTrafficTrack.Create();
+        foreach (var stack in world.Logistics.Stacks) stack.Add(1000, 100000);
+        RoadTrafficTrack.AddTraffic(world, 12);
+        for (int i = 0; i < 900; i++) world.Update(1d / 30);
+        var first = world.Logistics.Mills.Select(m => m.Received).ToArray();
+        for (int i = 0; i < 900; i++) world.Update(1d / 30);
+        for (int i = 0; i < first.Length; i++)
+            Assert.True(world.Logistics.Mills[i].Received > first[i], $"Mill {i} stalled at {first[i]}");
     }
 
     [Fact]

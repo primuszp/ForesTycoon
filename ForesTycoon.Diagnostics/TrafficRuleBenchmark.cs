@@ -2,11 +2,48 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.IO;
 
 namespace ForesTycoon;
 
 internal static class TrafficRuleBenchmark
 {
+    internal static void RunHauls()
+    {
+        using var baseline = RoadTrafficTrack.Create();
+        foreach (var stack in baseline.Logistics.Stacks) stack.Add(1000, 100000);
+        using var snapshot = new MemoryStream();
+        baseline.Save(snapshot);
+        for (int i = 0; i < 400; i++) baseline.Update(1d / 30);
+        foreach (int count in new[] { 3, 12, 40 }) {
+            snapshot.Position = 0;
+            using var world = RoadTrafficTrack.Create();
+            world.Load(snapshot);
+            var l = world.Logistics;
+            RoadTrafficTrack.AddTraffic(world, count);
+            double waiting = 0;
+            const int ticks = 1800;
+            var elapsed = new double[ticks];
+            double[] halfway = null;
+            for (int i = 0; i < ticks; i++) {
+                if (i == ticks / 2) halfway = l.Mills.Select(m => m.Received).ToArray();
+                long start = Stopwatch.GetTimestamp();
+                world.Update(1d / 30);
+                elapsed[i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                foreach (var t in l.Trucks) {
+                    if (t.Vehicle?.SteeringBlockedReason is {} reason) throw new InvalidOperationException(reason);
+                    if (t.Vehicle?.TrafficWait > 0) waiting += l.Vehicles.TimeScale / 30;
+                }
+            }
+            Array.Sort(elapsed);
+            int changes = l.Trucks.Sum(t => t.Vehicle?.RouteChanges ?? 0);
+            Console.WriteLine(FormattableString.Invariant(
+                $"trucks={count} ticks={ticks} p95_ms={elapsed[ticks * 95 / 100 - 1]:F3} total_wait_s={waiting:F1} route_changes={changes} delivered_m3={world.DeliveredTimber:F2}"));
+            if (l.Mills.Where((mill, i) => mill.Received <= halfway[i]).Any())
+                throw new InvalidOperationException("A mill received no timber in the second half of the run.");
+        }
+    }
+
     internal static void Run()
     {
         foreach (int side in new[] { 64, 256 }) {

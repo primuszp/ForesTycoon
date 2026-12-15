@@ -55,6 +55,18 @@ internal static class RoadTrafficTrack
         } catch { world.Dispose(); throw; }
     }
 
+    internal static void AddTraffic(SimulationWorld world, int count)
+    {
+        var l = world.Logistics;
+        while (l.Trucks.Count < count) {
+            var template = l.Trucks[l.Trucks.Count % 3];
+            l.AddFleetVehicle(template.Home, FleetVehicleType.Truck);
+            if (!l.AssignTruck(l.Trucks[^1], template.Source, template.Destination))
+                throw new InvalidOperationException(l.Status);
+        }
+        foreach (var t in l.Trucks) t.RepeatHaul = true;
+    }
+
     internal static void Export(string path)
     {
         using var world = Create();

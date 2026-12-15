@@ -78,6 +78,37 @@ public sealed class RoadTrafficTests
     }
 
     [Fact]
+    public void WaitingAndMidPassSnapshotsResumeTheSameManoeuvre()
+    {
+        var fleet = Fleet();
+        fleet.IsJunction = _ => false;
+        var stalled = fleet.SpawnTransit(East);
+        for (int i = 0; i < 900 && stalled.RoutePosition < 6; i++) fleet.Update(1d / 30);
+        stalled.Broken = true;
+        var truck = fleet.SpawnTransit(East);
+        for (int i = 0; i < 900 && truck.TrafficWait < 2; i++) fleet.Update(1d / 30);
+        Assert.True(truck.TrafficWait >= 2);
+        var copy = Fleet();
+        copy.IsJunction = _ => false;
+        copy.Restore(fleet.Capture(), 256);
+        Assert.Equal(truck.TrafficWait, copy.Find(truck.Id).TrafficWait);
+        bool restored = false;
+        for (int i = 0; i < 1500 && !truck.TransitArrived; i++) {
+            if (!restored && truck.Passing != null && truck.RoutePosition > 5) {
+                copy.Restore(fleet.Capture(), 256);
+                restored = true;
+            }
+            fleet.Update(1d / 30);
+            copy.Update(1d / 30);
+            var other = copy.Find(truck.Id);
+            Assert.Equal(truck.Passing, other.Passing);
+            Assert.Equal(truck.RoutePosition, other.RoutePosition, 8);
+            Assert.Equal(truck.TrafficWait, other.TrafficWait);
+        }
+        Assert.True(restored && truck.TransitArrived);
+    }
+
+    [Fact]
     public void CrossingTrafficClearsTheJunctionBeforeTheOtherTruckEnters()
     {
         var fleet = Fleet();

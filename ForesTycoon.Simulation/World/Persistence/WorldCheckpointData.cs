@@ -11,7 +11,9 @@ namespace ForesTycoon
         bool CargoStops, int[] SourceTiles, int Mill, bool Blocked, VehicleTransportState State, float TransferProgress,
         double FuelUsed = 0, double Distance = 0, bool Transit = false, bool TransitArrived = false, bool Broken = false, int LastPassageTile = -1,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        RigState Rig = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IndustryFreight Freight = null);
+        RigState Rig = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IndustryFreight Freight = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TrafficCheckpoint Traffic = null);
+    internal sealed record TrafficCheckpoint(double Wait, int Blocker, double Cooldown, int RouteChanges, PassingMove Passing);
     internal sealed record VehiclesCheckpoint(int NextId, bool RoadPhysics, bool CargoStops, VehicleCheckpoint[] Vehicles,
         TruckPhysicsCheckpoint Physics = null);
     internal sealed record TruckPhysicsCheckpoint(float EmptyMass, float Power, float MaxTractiveForce, float DragArea,
@@ -78,7 +80,9 @@ namespace ForesTycoon
     internal sealed record TruckCheckpoint(int Id, int Home, TruckPhase Phase, int Vehicle, int Source, int Destination, bool HomeRequested,
         int Target = -1, double CargoValue = 0, double FuelCharged = 0, UpkeepCheckpoint Upkeep = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool RepeatHaul = false,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] TimberGrades Grades = default);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] TimberGrades Grades = default,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] float PlannedLoad = 0,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double DeliveredOnOrder = 0);
     internal sealed record StackCheckpoint(int Id, int Tile, float Volume, double Value,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Capacity = 0,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] TimberGrades Grades = default);

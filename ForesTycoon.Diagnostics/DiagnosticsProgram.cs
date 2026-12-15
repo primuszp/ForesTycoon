@@ -90,6 +90,7 @@ namespace ForesTycoon
             if (args.Length == 1 && args[0] == "--tree-generation-benchmark") { VegetationBenchmark.RunGeneration(); return; }
             if (args.Length == 1 && args[0] == "--tree-vitality-benchmark") { TreeVitalityBenchmark.Run(); return; }
             if (args.Length == 1 && args[0] == "--traffic-benchmark") { TrafficRuleBenchmark.Run(); return; }
+            if (args.Length == 1 && args[0] == "--haul-benchmark") { TrafficRuleBenchmark.RunHauls(); return; }
             if (args.Length == 1 && args[0] == "--rain-haulage-scenario") { RainHaulageScenario.Run(Console.Out); return; }
             if (args.Length == 1 && args[0] == "--disaster-scenario") { DisasterSmokeTest.RunScenario(Console.Out); return; }
             if (args.Length == 2 && args[0] == "--record-opening-reference") {
