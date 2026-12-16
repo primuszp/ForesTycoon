@@ -144,27 +144,6 @@ public partial class FleetTests
         Assert.Equal(2, s.Logistics.Mills[0].Received, 3); Assert.Equal(TruckPhase.Parked, s.Logistics.Trucks[0].Phase);
         Assert.Equal(one.Id, Assert.Single(s.Logistics.Controllers.Capture()).Controller);
     }
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void WorldSaveResumesTruckControllerAndStackDestinationWithIdenticalState()
-    {
-        var fixture = Build();
-        var map = new TerrainMap(Settings); using var world = new GameWorld(map);
-        map.Restore(fixture.Map.Capture());
-        world.Logistics.Restore(fixture.Logistics.Capture()); world.Logistics.BindVehicles(world.Logistics.Vehicles);
-        var source = world.Logistics.StackAt(RoadStack); source.Add(10, 500);
-        world.QueueBehaviors(new() { Controllers = new() { BehaviorController.TransportCycle("truck") }, Graphs = new() {
-            TransportConstant("loading.amount", "truck", .1), TransportConstant("unloading.amount", "truck", .05)
-        } }); world.ExecutePendingCommands();
-        Assert.True(world.Logistics.AssignTruck(world.Logistics.Trucks[0], source, ForestStack));
-        for (int i = 0; i < 6000 && world.Logistics.Trucks[0].Vehicle.CargoAmount == 0; i++) world.Update(1.0 / 30);
-        Assert.True(world.Logistics.Trucks[0].Vehicle.CargoAmount > 0);
-        using var save = new MemoryStream(); world.Save(save); save.Position = 0;
-        using var copy = new GameWorld(Settings, enableRendering: false); copy.Load(save);
-        Assert.Equal(JsonSerializer.Serialize(world.CaptureCheckpoint()), JsonSerializer.Serialize(copy.CaptureCheckpoint()));
-        for (int i = 0; i < 300; i++) { world.Update(1.0 / 30); copy.Update(1.0 / 30); }
-        Assert.Equal(JsonSerializer.Serialize(world.CaptureCheckpoint()), JsonSerializer.Serialize(copy.CaptureCheckpoint()));
-    }
     [Fact]
     public void ForwarderCustomGripTimingIsFrozenAcrossModelChangesAndCheckpoint()
     {

@@ -4,7 +4,7 @@ namespace ForesTycoon.Tests;
 /// Rules read many objects at once through collections (the trees on a tile, its neighbours) as summaries, and every
 /// vehicle exposes its technical data. All of it comes from the object model; nothing is listed by hand.
 /// </summary>
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class RuleCollectionTests
 {
     private static GameWorld World() => new(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);

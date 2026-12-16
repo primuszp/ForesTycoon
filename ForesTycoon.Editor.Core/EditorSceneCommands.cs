@@ -1,5 +1,6 @@
 ﻿#nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using ForesTycoon.Rules;
 namespace ForesTycoon.Editor.Core;
@@ -15,6 +16,7 @@ internal sealed partial class EditorSceneCommands(EditorDocument document)
         document.History.Execute("pálya módosítása", () => { change(target); document.Invalidate(); });
     }
     internal void EditWorld(Action<WorldScenario> change) => Edit(World, change);
+    internal Dictionary<ForestSpecies, ForestSpeciesEdit> SpeciesEdits() => SimulationWorld.SpeciesEdits(World);
     internal void SetTuning(string key, double value)
         => document.History.Execute("szám módosítása", () => document.Tuning.Set(key, value));
 

@@ -3,7 +3,7 @@ using ForesTycoon.Rules;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public class SiteResponseGraphTests
 {
     private static GameWorld World() => new(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);

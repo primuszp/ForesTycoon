@@ -55,8 +55,7 @@ namespace ForesTycoon
             if (SendTruckUnit is { } t)
             {
                 if (t.Vehicle != null) { t.Vehicle.GetSegment(t.Vehicle.RoutePosition, out int from, out _, out _); return from; }
-                var docks = world.Logistics.Depots.Count > 0 ? t.Home.TileId : -1;
-                return docks;
+                return world.Logistics.Depots.Count > 0 ? t.Home.TileId : -1;
             }
             return -1;
         }
@@ -110,7 +109,6 @@ namespace ForesTycoon
         private void BuildOrderOverlay()
         {
             var o = world.Orders;
-            o.Clear();
             var logistics = world.Logistics;
             if (logistics == null) return;
             if (interaction.ActiveTool == TerrainEditTool.SendVehicle && sendVehicleId >= 0)
@@ -125,7 +123,7 @@ namespace ForesTycoon
                 Color colour = sendTruck ? TruckColour : SendMachine?.Kind == ForestMachineKind.Harvester ? ProcessorColour : ForwarderColour;
                 if (sendSource >= 0)
                 {
-                    int[] toSource = CachedRoute(SendVehicleTile(), sendSource, sendTruck && SendTruckUnit?.Vehicle == null ? false : sendTruck);
+                    int[] toSource = CachedRoute(SendVehicleTile(), sendSource, sendTruck && SendTruckUnit?.Vehicle != null);
                     if (toSource != null) o.Routes.Add((toSource, Color.FromArgb(150, 150, 150), false));
                 }
                 if (hover >= 0)

@@ -351,11 +351,6 @@ namespace ForesTycoon
             throw new InvalidOperationException("OpenGL core smoke test rendered only the clear color in the center sample.");
         }
 
-        private void RequestFrame()
-        {
-            // GameWindow renders continuously. Kept as an intent marker for event handlers.
-        }
-
         private double audioFrameMs;
 
         private bool RunFrame(double elapsedSeconds)
@@ -505,10 +500,9 @@ namespace ForesTycoon
         {
             if (world == null) return;
 
-            float minimumZoom = MapViewConstraints.MinimumZoomForTileWindow(
-                Math.Max(1, Width), Math.Max(1, Height),
-                world.TileWidth, world.TileHeight, MaximumVisibleTiles);
-            camera.ClampMinimumZoom(minimumZoom);
+            // Never render more than MaximumVisibleTiles across, whatever the map size.
+            camera.ClampMinimumZoom(Math.Max(Math.Max(1, Width) / (world.TileWidth * (float)MaximumVisibleTiles),
+                Math.Max(1, Height) / (world.TileHeight * (float)MaximumVisibleTiles)));
         }
 
         private void FrameCompactEstate()
@@ -542,7 +536,6 @@ namespace ForesTycoon
             world.Graphics.InspectGrid = tool == TerrainEditTool.Inspect;
             world.Graphics.WorkGrid = world.Tuning[Tune.ForestWorkReach] > 0 && !world.Graphics.InspectGrid;
             world.Graphics.SawmillPreview = tool is TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceForestryOffice;
-            RequestFrame();
         }
 
         private void ResetCamera()
@@ -550,7 +543,6 @@ namespace ForesTycoon
             focusedActor = null;
             camera.Reset();
             FrameCompactEstate();
-            RequestFrame();
         }
 
         // ── OpenGL mátrixok kiolvasása (egér → világ koordináta) ────────────
@@ -629,7 +621,6 @@ namespace ForesTycoon
             // A published world-editor map is the new world; an explicit size or pattern request still generates freely.
             if (world.RuleProjectDocument.World is WorldScenario scenario && tileCount == null && forestPattern == null) world.RequestScenario(scenario);
             else world.RequestRegenerate(TerrainSettings.Default.WithNodeSize(currentMapTiles + 1, seed).WithForestPattern(forestPattern ?? world.InitialForestPattern));
-            RequestFrame();
         }
 
         private System.Threading.Tasks.Task quickSaveWrite;
@@ -792,7 +783,6 @@ namespace ForesTycoon
         {
             if (!isLoaded) return;
             SetupViewport();
-            RequestFrame();
         }
 
         private bool SceneInputEnabled => isLoaded && !ruleProjectLink.HandoffPending && !worldLoad.Pending;
@@ -802,7 +792,6 @@ namespace ForesTycoon
         {
             if (!SceneInputEnabled) return;
             sceneInput.Move(interaction, (int)Math.Round(e.X), (int)Math.Round(e.Y), Height, UiCapturesPointer);
-            RequestFrame();
         }
 
         protected override void MouseDownScene(MouseButtonEventArgs e)
@@ -810,11 +799,10 @@ namespace ForesTycoon
             if (!SceneInputEnabled) return;
             if (e.Button == MouseButton.Left && !UiCapturesPointer &&
                 TryEditTerrainStem(new(MousePosition.X, MousePosition.Y), (e.Modifiers & KeyModifiers.Shift) != 0)) {
-                stemPointerDown = true; RequestFrame(); return;
+                stemPointerDown = true; return;
             }
             if (e.Button == MouseButton.Left) inspectDown = MousePosition;
             sceneInput.Down(interaction, e.Button, (int)Math.Round(MousePosition.X), (int)Math.Round(MousePosition.Y), Height, UiCapturesPointer);
-            RequestFrame();
         }
 
         // Where an Observe click started: a click without dragging picks the tile for the open map-table panel.
@@ -823,7 +811,7 @@ namespace ForesTycoon
 
         protected override void MouseUpScene(MouseButtonEventArgs e)
         {
-            if (e.Button == MouseButton.Left && stemPointerDown) { stemPointerDown = false; RequestFrame(); return; }
+            if (e.Button == MouseButton.Left && stemPointerDown) { stemPointerDown = false; return; }
             if (!SceneInputEnabled) return;
             bool terrainClick = e.Button == MouseButton.Left && sceneInput.Button == e.Button &&
                 !sceneInput.Captured && !UiCapturesPointer;
@@ -834,14 +822,12 @@ namespace ForesTycoon
             }
             if (terrainClick && WorldInteractionController.IsForestryTool(interaction.ActiveTool) && interaction.Pending == null)
                 forestryReleaseTile = world.HoveredTileId;
-            RequestFrame();
         }
 
         protected override void MouseWheelScene(MouseWheelEventArgs e)
         {
             if (!SceneInputEnabled) return;
             if (!UiCapturesPointer) sceneInput.Wheel(e.OffsetY);
-            RequestFrame();
         }
 
         protected override void KeyDownScene(KeyboardKeyEventArgs e)
@@ -854,15 +840,15 @@ namespace ForesTycoon
                     if (e.Key == Keys.Escape) interaction.CancelGesture();
                     else ConfirmFieldWork();
                 }
-                RequestFrame(); return;
+                return;
             }
             // An open road or rail stroke takes Tab (turn the corner) and Esc (end the chain) before the tool shortcuts.
             if (e.Key == Keys.Tab && interaction.FlipBend() || e.Key == Keys.Escape && interaction.EndChain()) {
-                RequestFrame(); return;
+                return;
             }
             if (pinnedTile >= 0 && e.Key == Keys.Escape) {
                 pinnedTile = -1;
-                RequestFrame(); return;
+                return;
             }
             bool undoBoundary = e.Key == Keys.Backspace || e.Key == Keys.Z && (e.Modifiers & KeyModifiers.Control) != 0;
             if (management.Selection.Drawing && (e.Key is Keys.Enter or Keys.KeyPadEnter || undoBoundary)) {
@@ -870,9 +856,9 @@ namespace ForesTycoon
                     if (undoBoundary) management.Selection.UndoPoint(world);
                     else CompartmentPanel.ConfirmBoundary(world, management.Selection, management.SelectTile);
                 }
-                RequestFrame(); return;
+                return;
             }
-            if (HandleShortcut(GameShortcuts.Resolve(e.Key, e.Modifiers)) || sceneInput.CameraKey(e.Key)) RequestFrame();
+            if (!HandleShortcut(GameShortcuts.Resolve(e.Key, e.Modifiers))) sceneInput.CameraKey(e.Key);
         }
     }
 }

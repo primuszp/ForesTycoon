@@ -16,8 +16,6 @@ namespace ForesTycoon
         void ExecuteTrafficPassage(string json) => throw new System.NotSupportedException();
         void ExecuteTuning(string json) => throw new System.NotSupportedException();
         void ExecuteElevationEdit(int nodeId, int delta, int radius, int strength);
-        void ExecuteLegacyElevationEdit(int nodeId, int delta, int radius, int strength) =>
-            ExecuteElevationEdit(nodeId, delta, radius, strength);
         void ExecuteRoadPath(int startTileId, int endTileId, bool remove);
         void ExecuteRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface) =>
             ExecuteRoadPath(startTileId, endTileId, remove);

@@ -6,7 +6,6 @@ using OpenTK.Mathematics;
 namespace ForesTycoon.Rendering
 {
     public enum PrimitiveTopology { Triangles, Quads, Lines, LineLoop }
-    public enum GeometryBufferUsage { Static, Dynamic, Stream }
     internal enum RenderCapability { DepthTest, Blend, CullFace, PolygonOffsetFill }
     internal enum RenderCullFace { Front, Back }
 
@@ -50,11 +49,10 @@ namespace ForesTycoon.Rendering
         string RendererName => null;
         void Initialize();
         void UseGeometryShader();
-        void UseScreenLineShader(float widthPixels, Vector4 colorOverride = default);
-        /// <summary>As above, lifting the stroke toward the camera by <paramref name="depthBias"/> (NDC) so it stays on the
-        /// surface it was traced on (the terrain grid over a deep orthographic depth range).</summary>
-        void UseScreenLineShader(float widthPixels, Vector4 colorOverride, float depthBias) => UseScreenLineShader(widthPixels, colorOverride);
-        IGeometryBufferBackend CreateGeometryBuffer(PrimitiveTopology topology, GeometryBufferUsage usage);
+        /// <summary><paramref name="depthBias"/> lifts the stroke toward the camera (NDC) so it stays on the surface it was
+        /// traced on (the terrain grid over a deep orthographic depth range).</summary>
+        void UseScreenLineShader(float widthPixels, Vector4 colorOverride = default, float depthBias = OpenGl.OpenGlScreenLineProgram.DefaultDepthBias);
+        IGeometryBufferBackend CreateGeometryBuffer(PrimitiveTopology topology);
         IForestStateBuffer CreateForestStateBuffer();
         RenderStateScope CreateStateScope();
         IPostProcessBackend CreatePostProcess();

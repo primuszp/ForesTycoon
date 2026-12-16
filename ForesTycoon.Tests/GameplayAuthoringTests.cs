@@ -1,6 +1,6 @@
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class GameplayAuthoringTests
 {
     private sealed class Habitat : IForestHabitat
@@ -45,16 +45,6 @@ public sealed class GameplayAuthoringTests
         restored.Load(save);
         Assert.Empty(restored.RuleProjectDocument.Rules);
         Assert.Equal(normalized.ContentRevision(), restored.RuleProjectDocument.ContentRevision());
-    }
-
-    [Fact]
-    public void LegacyBookIsMigratedOnceAndSubsequentDeletionNeedsNoTombstone()
-    {
-        var p = RuleProject.CreateDefault(); p.Version = 1; p.Rules.Clear();
-        p = GameWorld.NormalizeRuleProject(p);
-        Assert.Equal(RuleProject.CurrentVersion, p.Version); Assert.NotEmpty(p.Rules);
-        p.Rules.Clear();
-        Assert.Empty(GameWorld.NormalizeRuleProject(p).Rules);
     }
 
     [Fact]

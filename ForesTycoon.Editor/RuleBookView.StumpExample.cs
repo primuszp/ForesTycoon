@@ -17,24 +17,23 @@ internal sealed partial class RuleBookView
         int index = Enumerable.Range(0, rules.Count).FirstOrDefault(index => rules[index].Id == ruleId, -1);
         if (index < 0) return;
         if (!ruleBook.RestoreVisualRule(rules[index])) return;
-        ShowRuleBook(index); selectedInfluence = selectedTerm = 0;
+        ShowRuleBook(index); state.SelectedInfluence = state.SelectedTerm = 0;
         stumpTrial = null; stumpTrialError = null;
         ApplyRuleBook(world, "Alapértelmezett szabály visszaállítva.");
     }
 
-    internal void RunStumpComparison(GameWorld world, WorldRule rule) => RunStumpComparison(world, RuleBookRules(world).First(r => r.Id == rule.Id));
-    internal void RunStumpComparison(GameWorld world, RuleView rule)
+    internal void RunStumpComparison(GameWorld world, WorldRule rule)
     {
         try {
             stumpTrial = StumpRuleTrial.Run(CollectProject(), rule.Id);
-            stumpTrialRevision = JsonSerializer.Serialize(rule.Capture()); stumpTrialError = null;
+            stumpTrialRevision = JsonSerializer.Serialize(rule); stumpTrialError = null;
         } catch (System.IO.InvalidDataException e) { stumpTrialError = e.Message; }
     }
 
     /// <summary>Rules with a side-by-side trial of fixed test objects (today: stump rules, see <see cref="StumpRuleTrial"/>).</summary>
-    private static bool HasComparisonTrial(RuleView rule) => rule.Scope == "stump";
+    private static bool HasComparisonTrial(WorldRule rule) => rule.Scope == "stump";
 
-    private void StumpComparisonArea(GameWorld world, RuleView rule)
+    private void StumpComparisonArea(GameWorld world, WorldRule rule)
     {
         if (!HasComparisonTrial(rule)) return;
         if (!ImGui.CollapsingHeader("Nedvesség és átmérő · négy próbatönk", ImGuiTreeNodeFlags.DefaultOpen)) return;
@@ -42,7 +41,7 @@ internal sealed partial class RuleBookView
         if (ImGui.Button("Összehasonlítás futtatása")) RunStumpComparison(world, rule);
         if (stumpTrialError != null) EditorStyle.Text(HudTheme.Bad, stumpTrialError);
         if (stumpTrial == null) return;
-        if (stumpTrialRevision != JsonSerializer.Serialize(rule.Capture()))
+        if (stumpTrialRevision != JsonSerializer.Serialize(rule))
             EditorStyle.Text(HudTheme.AmberAccent, "A szabály megváltozott. Az eredmény frissítéséhez futtasd újra a próbát.");
         if (ImGui.BeginTable("stump-comparison", 4, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.RowBg)) {
             foreach (string heading in new[] { "Próbatönk", "Nedv. / átm.", "1 év után", "Eltűnés" }) ImGui.TableSetupColumn(heading);

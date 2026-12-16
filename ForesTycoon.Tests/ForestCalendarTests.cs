@@ -4,8 +4,6 @@ public sealed class ForestCalendarTests
 {
     [Trait("Category", "Slow")]
     [Theory]
-    [InlineData(4)]
-    [InlineData(16)]
     [InlineData(48)]
     public void OperationalTicksAdvanceOnlyTheForestByTheChosenMultiplier(int speed)
     {

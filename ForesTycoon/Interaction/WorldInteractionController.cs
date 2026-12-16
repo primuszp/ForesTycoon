@@ -111,12 +111,12 @@ namespace ForesTycoon
             bendChosen = true;
         }
 
-        public static bool IsRoadTool(TerrainEditTool tool) =>
-            tool is TerrainEditTool.RailTrack or TerrainEditTool.RailStation || tool == TerrainEditTool.Road || tool == TerrainEditTool.RoadRemove || tool == TerrainEditTool.RoadRepair || tool == TerrainEditTool.RoadMaintenance || tool == TerrainEditTool.Canal || IsSkidTrailTool(tool);
+        private static bool IsRoadTool(TerrainEditTool tool) =>
+            tool is TerrainEditTool.RailTrack or TerrainEditTool.RailStation or TerrainEditTool.Road or TerrainEditTool.RoadRemove
+                or TerrainEditTool.RoadRepair or TerrainEditTool.RoadMaintenance or TerrainEditTool.Canal || IsSkidTrailTool(tool);
 
         /// <summary>Skid trails are dragged like roads: from the road into the felling.</summary>
-        public static bool IsSkidTrailTool(TerrainEditTool tool) =>
-            tool == TerrainEditTool.SkidTrail || tool == TerrainEditTool.SkidTrailRemove;
+        private static bool IsSkidTrailTool(TerrainEditTool tool) => tool is TerrainEditTool.SkidTrail or TerrainEditTool.SkidTrailRemove;
 
         public static bool IsForestryTool(TerrainEditTool tool) =>
             tool is TerrainEditTool.PlantForest or TerrainEditTool.HarvestForest or TerrainEditTool.ThinForest or TerrainEditTool.TendPlantation;

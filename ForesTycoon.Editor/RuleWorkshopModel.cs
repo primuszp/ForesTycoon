@@ -15,10 +15,6 @@ internal static class RuleWorkshopModel
     // The shared system vocabulary owns the taxonomy; the rule map, the workshop and agents use the same subsystems.
     internal static readonly WorkshopTopic[] Topics = SystemVocabulary.Default.Subsystems.Select(s => new WorkshopTopic(s.Name, s.Modules)).ToArray();
     internal static int Topic(GameRuleDefinition rule) => Math.Max(0, Array.FindIndex(Topics, t => t.Modules.Contains(rule.Module)));
-    internal static GameRuleDefinition[] Search(GameRuleIndex index, int topic, string query) => index.Search("", query.Trim())
-        .Where(r => query.Trim().Length > 0 || Topic(r) == topic).ToArray();
-    internal static string PublishedPath(string file) => ProjectPaths.PublishedPath(file);
-    internal static string DraftPath(string published) => ProjectPaths.DraftPath(published);
     /// <summary>The catalog rule whose result a formula hook replaces or whose parameter it computes.</summary>
     internal static bool HookBelongsTo(BehaviorHook h, GameRuleDefinition rule) => h.Id == rule.Id
         || h.Kind == "gameplay" && GameplayRules.CatalogHooks.TryGetValue(rule.Id, out var hooks) && hooks.Contains(h.Id)

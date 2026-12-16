@@ -1,6 +1,6 @@
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class TimberHaulTests
 {
     private static GameWorld Estate() => WorldLoader.CreateStart(Path.Combine(AppContext.BaseDirectory, OakHaulScenario.ScenePath), enableRendering:false);

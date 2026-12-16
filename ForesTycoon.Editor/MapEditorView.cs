@@ -13,7 +13,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
     private bool inspectParcels;
     private readonly CompartmentPanel compartments = new();
     internal bool AdvanceThinningPreview(GameWorld world) => compartments.Selection.Advance(world, selectedTile);
-    private SceneSession scene => context.Scene;
+    private EditorSceneCommands scene => context.Scene;
     private void ApplyScenario(GameWorld world, string text) => context.ApplyScenario(world, text);
     private void ApplyProject(GameWorld world, bool publish) => context.ApplyProject(world, publish);
     private bool Try(Action action) => context.Try(action);

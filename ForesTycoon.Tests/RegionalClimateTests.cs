@@ -64,23 +64,12 @@ public class RegionalClimateTests
     }
 
     [Fact]
-    public void UniformClimatePreservesAllForcingAndOldSaveModels()
-    {
-        var climate = new RegionalClimate(new Habitat(), ClimateDefinition.Legacy);
-        for (int id = 0; id < 1024; id++) Assert.Equal(new ClimateCell(Forcing, 1), climate.Cell(id, Forcing));
-        foreach (int version in new[] { 4, 5, 6, 7, 8 }) {
-            var save = new WorldSaveData { Version = version, Climate = ClimateDefinition.Default };
-            Assert.Equal(ClimateDefinition.Legacy, save.ReplayClimate);
-        }
-    }
-
-    [Fact]
     public void ClimateConfigurationIsPinnedAndRequiredInNewSaves()
     {
         var definition = new ClimateDefinition(1, 16, 3, .2, 5, .05);
         var save = new WorldSaveData { Climate = definition, SoilModel = SoilModelData.From(SoilLandscapeDefinition.Default) };
         using var stream = new MemoryStream(); WorldSaveSerializer.Write(stream, save); stream.Position = 0;
-        Assert.Equal(definition, WorldSaveSerializer.Read(stream).ReplayClimate);
+        Assert.Equal(definition, WorldSaveSerializer.Read(stream).Climate);
         Assert.Throws<InvalidOperationException>(() => new WorldSaveData { SoilModel = save.SoilModel }.Validate());
         Assert.Throws<ArgumentOutOfRangeException>(() => new ClimateDefinition(1, 0, 4, .35, 6.5, .1));
         Assert.Throws<ArgumentOutOfRangeException>(() => new ClimateDefinition(1, 24, double.NaN, .35, 6.5, .1));

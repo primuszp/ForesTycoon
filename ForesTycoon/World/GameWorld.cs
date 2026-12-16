@@ -156,8 +156,6 @@ sealed partial class GameWorld : SimulationWorld, IWorldInteractionTarget
         while (ForestSpeciesBook.WithContext(SpeciesContext, () => work.MoveNext())) yield return work.Current;
     }
 
-    public void SetRoadPreview(int startTileId, int endTileId, bool remove) =>
-        terrain?.SetRoadPreview(startTileId, endTileId, remove);
     public void SetRoadPreview(int startTileId, int endTileId, bool remove, RoadBend bend, RoadPaving surface) =>
         terrain?.SetRoadPreview(startTileId, endTileId, remove, bend, surface);
     public RoadBend BendToward(int start, int next) => Map.BendToward(start, next);

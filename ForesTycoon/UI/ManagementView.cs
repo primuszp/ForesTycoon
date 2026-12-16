@@ -161,7 +161,6 @@ namespace ForesTycoon
         }
 
         /// <summary>Icon for a to-do issue, shared with the 3D markers.</summary>
-        internal static GameIcon Icon(ManagementIssue issue) => IssueIcon(issue);
 
         private void DrawTodoSummary()
         {
@@ -475,7 +474,7 @@ namespace ForesTycoon
             _ => HudTheme.Muted
         };
 
-        private static GameIcon IssueIcon(ManagementIssue issue) => issue switch
+        internal static GameIcon IssueIcon(ManagementIssue issue) => issue switch
         {
             ManagementIssue.Dieback => GameIcon.Lightning,
             ManagementIssue.Waterlogging => GameIcon.Rain,

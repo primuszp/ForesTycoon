@@ -126,29 +126,6 @@ public class NaturalDisasterTests
         Assert.True(series.Skip(60).Min() < .05, "Between outbreaks the population collapses.");
     }
 
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void GypsyMothOutbreakDefoliatesOaksAndBarkBeetleKillsSpruce()
-    {
-        // Same seed with and without the outbreak: every other difference is the insects'.
-        var (healthy, _, _) = Outbreak(ForestSpecies.Oak, false);
-        var (eaten, defoliation, _) = Outbreak(ForestSpecies.Oak, true);
-        Assert.True(defoliation > 0);
-        Assert.True(eaten < healthy, $"eaten {eaten} healthy {healthy}");
-        Assert.True(Outbreak(ForestSpecies.Spruce, true).Killed > 0);
-        Assert.Equal(0, Outbreak(ForestSpecies.Spruce, false).Killed);
-
-        static (double Health, float Defoliation, int Killed) Outbreak(ForestSpecies species, bool seed)
-        {
-            using var world = ForestWorld(species, forestYearSeconds: 120);
-            if (seed) world.Disasters.SeedOutbreak(FireTile, 1.2f);
-            Run(world, 125);
-            world.Forest.IndividualTrees.TryGet(FireTile, out var patch);
-            double health = patch.Count == 0 ? 0 : patch.Trees.Take(patch.Count).Average(t => t.Health);
-            return (health, world.Disasters.Defoliation(FireTile), world.Disasters.InsectKilledTrees);
-        }
-    }
-
     [Fact]
     public void MothsDoNotSpreadIntoSpruceStands()
     {

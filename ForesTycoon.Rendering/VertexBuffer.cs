@@ -10,8 +10,8 @@ namespace ForesTycoon.Rendering
         internal int VertexCount => (int)(vertexBytes / Vertex.Stride);
         internal long GpuPayloadBytes => backend.ForestUploadBytes ?? (vertexBytes + elementBytes + growthBytes);
         internal long CpuPayloadBytes => (long)backend.CpuVertices.Length * Vertex.Stride;
-        public VertexBuffer(PrimitiveTopology topology, GeometryBufferUsage usage = GeometryBufferUsage.Static)
-            : this(RenderDevice.Backend.CreateGeometryBuffer(topology, usage)) { owner = RenderDevice.Environment; }
+        public VertexBuffer(PrimitiveTopology topology)
+            : this(RenderDevice.Backend.CreateGeometryBuffer(topology)) { owner = RenderDevice.Environment; }
         internal VertexBuffer(IGeometryBufferBackend backend) => this.backend = backend ?? throw new ArgumentNullException(nameof(backend));
         internal ReadOnlySpan<Vertex> CpuVertices => backend.CpuVertices;
         internal float ForestElapsedYears { get => backend.ForestElapsedYears; set { CheckOwner(); backend.ForestElapsedYears = value; } }

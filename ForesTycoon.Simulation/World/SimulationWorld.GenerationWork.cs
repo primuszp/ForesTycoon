@@ -151,10 +151,10 @@ partial class SimulationWorld
             var reading = Task.Run(() => SimulationLoader.ReadInitialState(project.World));
             while (SimulationWork.TaskPending(reading)) yield return SimulationWork.Wait();
             snapshot = reading.GetAwaiter().GetResult();
-            settings = snapshot.Terrain.ToSettings(); soils = snapshot.ReplaySoilModel;
+            settings = snapshot.Terrain.ToSettings(); soils = snapshot.SoilModel.ToDefinition();
         }
-        double yearSeconds = snapshot?.ReplayForestYearSeconds ?? EcologyTime.DefaultGameSecondsPerYear;
-        var climate = snapshot?.ReplayClimate ?? ClimateDefinition.Default;
+        double yearSeconds = snapshot?.ForestYearSeconds ?? EcologyTime.DefaultGameSecondsPerYear;
+        var climate = snapshot?.Climate ?? ClimateDefinition.Default;
         GenerationStage = "Domborzat és vízrajz";
         var terrainResult = new WorkResult<TerrainMap>();
         foreach (int unit in TerrainMap.CreateWork(settings, terrainResult)) yield return unit;
@@ -179,7 +179,7 @@ partial class SimulationWorld
         {
             GenerationStage = "Jelenet szerkesztései";
             // A captured initial scene is restored before applying the editor's new paint.
-            if (snapshot != null) foreach (int unit in candidate.RestoreCheckpointWork(snapshot.ReplayCheckpoint)) yield return unit;
+            if (snapshot != null) foreach (int unit in candidate.RestoreCheckpointWork(snapshot.Checkpoint)) yield return unit;
             foreach (int unit in candidate.InitializeProjectSceneWork(project)) yield return unit;
         }
         GenerationStage = "Megjelenítés előkészítése";

@@ -47,7 +47,7 @@ namespace ForesTycoon.Editor
         {
             workflow = new(RuleProject.DefaultPath, WorldLoader.OpeningScenePath()
                 ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ForesTycoon", "scenes", "opening.json"));
-            var context = new EditorPageContext(new SceneSession(document.Scene), ui, ApplyScenario, ApplyProject, Try, text => message = text,
+            var context = new EditorPageContext(document.Scene, ui, ApplyScenario, ApplyProject, Try, text => message = text,
                 ShowPage, PreviewCurrent, document.Capture, document.Revision);
             soilEditor = new(context); treeEditor = new(context); speciesEditor = new(context, treeEditor);
             mapEditor = new(context);
@@ -56,24 +56,15 @@ namespace ForesTycoon.Editor
             tuningEditor = new(context, currentRules, new PresentationSession(document));
             behaviors = new(document.Behaviors, ui.Behaviors);
             dynamicsEditor = new(document.Dynamics, ui.Dynamics, ui.FlowEquation);
-            ruleWorkspace = new(new(context, new RuleBookSession(document), new RuleLibrarySession(document.Library), behaviors, dynamicsEditor, () => projectInitialized, () => projectPath, () => liveStatus));
+            ruleWorkspace = new(new(context, new RuleBookSession(document), document.Library, behaviors, dynamicsEditor, () => projectInitialized, () => projectPath, () => liveStatus));
             if (modelPath == null) return;
             string path = Path.GetFullPath(modelPath);
-            projectPath = RuleWorkshopModel.PublishedPath(path);
+            projectPath = ProjectPaths.PublishedPath(path);
             try {
-            var source = workflow.ReadSource(path);
-            if (source.Project != null) {
-                pendingProject = source.Project;
-                if (explicitProject) {
-                    pendingProject.World ??= GameWorld.DefaultScenario();
-                    pendingScenePath = path;
-                }
-                return;
-            }
-            if (source.Behaviors != null) { behaviors.Load(source.Behaviors); return; }
-            if (source.Catalog != null) {
-                pendingTuning = source.Catalog.TuningOverrides();
-                currentRules.Load(source.Catalog, path);
+            pendingProject = workflow.ReadSource(path);
+            if (explicitProject) {
+                pendingProject.World ??= GameWorld.DefaultScenario();
+                pendingScenePath = path;
             }
             } catch (Exception e) when (Expected(e)) { projectLoadError = e.Message; }
         }

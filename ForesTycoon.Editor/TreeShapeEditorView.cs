@@ -14,7 +14,7 @@ using static ForesTycoon.Editor.TreeAppearancePresentation;
 internal sealed class TreeShapeEditorView(EditorPageContext context) : IDisposable
 {
     private readonly TreeAppearancePreview preview = new(context.Scene, context.Ui.Tree);
-    private SceneSession scene => context.Scene;
+    private EditorSceneCommands scene => context.Scene;
     private bool Try(Action action) => context.Try(action);
     private void ApplyProject(GameWorld world, bool publish) => context.ApplyProject(world, publish);
     private string message { set => context.SetMessage(value); }
@@ -30,7 +30,7 @@ internal sealed class TreeShapeEditorView(EditorPageContext context) : IDisposab
     internal bool TreePreviewReady => preview.Ready;
     internal string TreePreviewError => preview.Error;
     public void Dispose() => preview.Dispose();
-    internal void DrawShape(GameWorld world, SpeciesView sp)
+    internal void DrawShape(GameWorld world, SpeciesDefinition sp)
     {
         if (!Enum.TryParse(sp.Id, out ForestSpecies species) || species == ForestSpecies.None)
         {
@@ -77,11 +77,11 @@ internal sealed class TreeShapeEditorView(EditorPageContext context) : IDisposab
 
     private string ShapePhaseKey => shapePhase == 0 ? null : shapePhase == DeadTab
         ? TreeShapeDefinition.DeadState : TreeShapeDefinition.PhaseNames[shapePhase - 1];
-    private IReadOnlyDictionary<string, double> ShapeLevel(SpeciesView species)
+    private IReadOnlyDictionary<string, double> ShapeLevel(SpeciesDefinition species)
         => ShapePhaseKey == null ? species.Shape?.All : species.Shape?.Phases.GetValueOrDefault(ShapePhaseKey);
 
     /// <summary>The parameter rows, grouped; returns true when an edit was finished and should reach the test world.</summary>
-    private bool ShapeParameterList(SpeciesView sp, IReadOnlyDictionary<string, double> shown)
+    private bool ShapeParameterList(SpeciesDefinition sp, IReadOnlyDictionary<string, double> shown)
     {
         bool finished = false;
         var authored = ShapeLevel(sp);
@@ -130,7 +130,7 @@ internal sealed class TreeShapeEditorView(EditorPageContext context) : IDisposab
     }
 
     /// <summary>One parameter: its value at the selected level, a dot when authored there, and a reset.</summary>
-    private bool ShapeRow(SpeciesView sp, TreeShapeParameters.Entry e, IReadOnlyDictionary<string, double> shown)
+    private bool ShapeRow(SpeciesDefinition sp, TreeShapeParameters.Entry e, IReadOnlyDictionary<string, double> shown)
     {
         var authored = ShapeLevel(sp);
         bool own = authored != null && authored.ContainsKey(e.Name);
@@ -180,7 +180,7 @@ internal sealed class TreeShapeEditorView(EditorPageContext context) : IDisposab
     /// The species' colours through the year, its bark and dead wood, and the bark pattern; each authored value can be reset.
     /// The preview beside shows the tree in the chosen season with the bark as the game draws it.
     /// </summary>
-    internal void DrawColours(GameWorld world, SpeciesView sp)
+    internal void DrawColours(GameWorld world, SpeciesDefinition sp)
     {
         if (!Enum.TryParse(sp.Id, out ForestSpecies species) || species == ForestSpecies.None)
         {

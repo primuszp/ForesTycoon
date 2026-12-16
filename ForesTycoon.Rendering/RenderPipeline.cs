@@ -6,7 +6,6 @@ namespace ForesTycoon.Rendering
     public sealed class RenderPipeline
     {
         private readonly List<RenderPass> passes = new List<RenderPass>();
-        private bool sorted = true;
         private sealed class ProbeState { internal Action<string, bool> Callback; }
         private static readonly object probeKey = new();
         internal static Action<string, bool> PassProbe {
@@ -25,13 +24,13 @@ namespace ForesTycoon.Rendering
                     throw new InvalidOperationException($"A render pass with the name '{name}' is already registered.");
             }
 
-            passes.Add(new RenderPass(layer, name, draw, writesDepth, enabled));
-            sorted = false;
+            // Insert after every pass of the same or a lower layer, so equal layers keep registration order.
+            int at = passes.FindLastIndex(p => p.Layer <= layer) + 1;
+            passes.Insert(at, new RenderPass(layer, name, draw, writesDepth, enabled));
         }
 
         public void Render(RenderContext context)
         {
-            EnsureSorted();
             for (int i = 0; i < passes.Count; i++)
             {
                 var pass = passes[i];
@@ -47,25 +46,6 @@ namespace ForesTycoon.Rendering
                     PassProbe?.Invoke(pass.Name, false);
                 }
             }
-        }
-
-        private void EnsureSorted()
-        {
-            if (sorted) return;
-            // Stable insertion sort runs only after registration changes. Equal-layer
-            // passes retain registration order, including after another pass is added.
-            for (int i = 1; i < passes.Count; i++)
-            {
-                RenderPass pass = passes[i];
-                int previous = i - 1;
-                while (previous >= 0 && passes[previous].Layer > pass.Layer)
-                {
-                    passes[previous + 1] = passes[previous];
-                    previous--;
-                }
-                passes[previous + 1] = pass;
-            }
-            sorted = true;
         }
     }
 }

@@ -63,22 +63,23 @@ internal sealed class CompartmentPanel
     {
         var draw = ImGui.GetWindowDrawList();
         Vec2 At(int id) => origin + new Vec2(id / rows + .5f, id % rows + .5f) * cell;
+        void Lines(ForestBoundary.Span[] outline, uint tint, float width)
+        {
+            foreach (var line in outline) {
+                Vec2 tile = origin + new Vec2(line.Tile / rows, line.Tile % rows) * cell;
+                draw.AddLine(tile + new Vec2(line.U0, line.V0) * cell, tile + new Vec2(line.U1, line.V1) * cell, tint, width);
+            }
+        }
         foreach (var parcel in world.Logistics.Compartments) {
             var c = parcel == Selection.Parcel ? SelectionStyle.Amber : Colour(parcel.Number);
             uint tint = ImGui.ColorConvertFloat4ToU32(new Vec4(c.R / 255f, c.G / 255f, c.B / 255f, 1));
-            foreach (var line in parcel == Selection.Parcel ? Selection.Outline : parcel.Outline) {
-                Vec2 tile = origin + new Vec2(line.Tile / rows, line.Tile % rows) * cell;
-                draw.AddLine(tile + new Vec2(line.U0, line.V0) * cell, tile + new Vec2(line.U1, line.V1) * cell, tint, parcel == Selection.Parcel ? 3 : 1);
-            }
+            Lines(parcel == Selection.Parcel ? Selection.Outline : parcel.Outline, tint, parcel == Selection.Parcel ? 3 : 1);
         }
         if (!Selection.Drawing) return;
         var corners = Selection.Corners;
         if (hovered >= 0 && tracing) Selection.TracePoint(world, hovered, ImGui.IsMouseClicked(ImGuiMouseButton.Left));
         if (ImGui.IsMouseReleased(ImGuiMouseButton.Left)) Selection.ReleaseStroke(world);
-        foreach (var line in Selection.DraftOutline) {
-            var tile = origin + new Vec2(line.Tile / rows, line.Tile % rows) * cell;
-            draw.AddLine(tile + new Vec2(line.U0, line.V0) * cell, tile + new Vec2(line.U1, line.V1) * cell, 0xff80e4ff, 2);
-        }
+        Lines(Selection.DraftOutline, 0xff80e4ff, 2);
         for (int i = 0; i < corners.Count; i++) {
             draw.AddCircleFilled(At(corners[i]), 3, 0xff80e4ff);
             if (!Selection.BoundaryClosed && i > 0) draw.AddLine(At(corners[i - 1]), At(corners[i]), 0xff80e4ff, 2);
@@ -366,7 +367,7 @@ internal sealed class CompartmentPanel
         if (patch.Stumps != null) foreach (var stump in patch.Stumps)
             if (stump.Felled.Id == id) return new(stump.Felled, stump.FelledYear, "Kitermelve · tuskó");
         if (patch.DeadTrees != null) foreach (var dead in patch.DeadTrees)
-            if (dead.Tree.Id == id) return new(dead.Tree, dead.DeathYear, dead.Tree.Id == id && dead.SnowBroken ? "Hótörés · fekvő holtfa" : dead.Windthrown ? "Széldöntés · fekvő holtfa" : dead.Burned ? "Leégett · álló holtfa" : "Elpusztult · holtfa");
+            if (dead.Tree.Id == id) return new(dead.Tree, dead.DeathYear, dead.SnowBroken ? "Hótörés · fekvő holtfa" : dead.Windthrown ? "Széldöntés · fekvő holtfa" : dead.Burned ? "Leégett · álló holtfa" : "Elpusztult · holtfa");
         return null;
     }
 

@@ -18,7 +18,7 @@ internal sealed class TrialEditorView(EditorPageContext context, MapEditorView m
 {
     internal TrialService Service { get; } = new();
     private TrialService trials => Service;
-    private SceneSession scene => context.Scene;
+    private EditorSceneCommands scene => context.Scene;
     private ref int trialIntensity => ref context.Ui.Trial.Intensity;
     private ref int trialSeconds => ref context.Ui.Trial.Seconds;
     private bool Try(Action action) => context.Try(action);

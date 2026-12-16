@@ -195,7 +195,7 @@ internal sealed partial class MapEditorView
         if (connections.Count == 0) return;
         EditorStyle.Section($"Kisvasút · {connections.Count} vonal");
         for (int i = 0; i < connections.Count; i++) {
-            var (from, to) = connections[i];
+            var (from, to) = (connections[i].From, connections[i].To);
             var line = current ? world.Logistics.Railways.Find(r => r.From == from) : null;
             ImGui.PushID("rail" + i);
             ImGui.BeginGroup();

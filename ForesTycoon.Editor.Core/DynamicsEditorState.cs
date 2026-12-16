@@ -1,4 +1,5 @@
-#nullable enable
+﻿#nullable enable
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using ForesTycoon.Rules;
@@ -13,10 +14,8 @@ internal sealed class DynamicsEditorState
     private string? boundFlow;
     private EditorEdit? equationEdit;
     internal DynamicsModel Draft => buffer.Value;
-    private readonly EditorReadCache<DynamicsStock, DynamicsStockView> stocks = new(value => new(value));
-    private readonly EditorReadCache<DynamicsFlow, DynamicsFlowView> flows = new(value => new(value));
-    internal EditorReadList<DynamicsStockView> Stocks { get; }
-    internal EditorReadList<DynamicsFlowView> Flows { get; }
+    internal IReadOnlyList<DynamicsStock> Stocks => Draft.Stocks;
+    internal IReadOnlyList<DynamicsFlow> Flows => Draft.Flows;
     internal System.Collections.Generic.HashSet<string> NamedValues() => DynamicsRuntime.Keys(Draft, SimulationWorld.RuleWorldFields);
     internal BehaviorEditorState Equation { get; } = new();
     internal string? BoundFlow => boundFlow;
@@ -27,8 +26,6 @@ internal sealed class DynamicsEditorState
     internal DynamicsEditorState(Func<RuleProject>? currentProject = null)
     {
         project = currentProject ?? (() => new() { Dynamics = Draft });
-        Stocks = new(() => Draft.Stocks.Count, index => stocks.View(Draft.Stocks[index])!);
-        Flows = new(() => Draft.Flows.Count, index => flows.View(Draft.Flows[index])!);
         buffer.Changing += () => Changing?.Invoke();
         buffer.Replaced += () => {
             BindFlow(Draft.Flows.Any(f => f.Id == boundFlow) ? boundFlow : Draft.Flows.FirstOrDefault()?.Id);

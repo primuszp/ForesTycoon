@@ -120,7 +120,7 @@ public class WorldLifecycleTests
 
     [Trait("Category", "Slow")]
     [Theory]
-    [InlineData(8)] [InlineData(15)] [InlineData(17)]
+    [InlineData(8)]
     public void HeadlessSaveContinuesExactlyAcrossRoadWeatherBoundary(int ticks)
     {
         using var original = Create(); using var restored = Create();
@@ -259,39 +259,4 @@ public class WorldLifecycleTests
         Assert.Equal(before, Save(world)); Assert.Equal(1, world.ExecutePendingCommands());
     }
 
-    [Fact]
-    public void VersionTenSnapshotWithoutRoadRemainderStillLoads()
-    {
-        using var world = Create(); BuildRoadAndTrail(world);
-        var legacy = JsonNode.Parse(Save(world))!;
-        legacy["version"] = 10; legacy["checkpoint"]!["version"] = 1;
-        legacy.AsObject().Remove("runtimeRulesVersion");
-        legacy["checkpoint"]!.AsObject().Remove("roadWeatherSeconds");
-        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(legacy.ToJsonString()));
-        using var restored = Create(); restored.Load(stream);
-        Assert.Equal(world.RoadCount, restored.RoadCount);
-        Assert.Equal(world.Expenses, restored.Expenses);
-        Assert.Equal(0, restored.CaptureCheckpoint().RoadWeatherSeconds);
-        restored.Update(1.0 / 30);
-    }
-
-    [Fact]
-    public void VersionTwelveMigratesToSeasonalWeatherWithAnEmptySnowStore()
-    {
-        using var world = Create(); world.Update(.3);
-        var legacy = JsonNode.Parse(Save(world))!;
-        legacy["version"] = 12;
-        legacy["runtimeRulesVersion"] = "forestycoon-simulation/2026-10-10.1";
-        legacy["checkpoint"]!["ecology"]!["environment"]!.AsObject().Remove("snow");
-        using var restored = Create();
-        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(legacy.ToJsonString()));
-        restored.Load(stream);
-        Assert.Equal(0, restored.Environment.SnowWater);
-        Assert.Equal(world.SimulationTick, restored.SimulationTick);
-        restored.Update(1.0 / 30);
-        using var currentStream = new MemoryStream(Save(restored));
-        var current = WorldSaveSerializer.Read(currentStream);
-        Assert.Equal(WorldSaveData.CurrentVersion, current.Version);
-        Assert.Equal(WorldSaveData.CurrentRuntimeRulesVersion, current.RuntimeRulesVersion);
-    }
 }

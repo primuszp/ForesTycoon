@@ -74,8 +74,6 @@ public sealed class RuleBookEditorTests
         var first = document.RuleBook.AddStarter(starter); var copy = document.RuleBook.Copy(first);
         document.RuleBook.Delete(first); Assert.Empty(document.RemovedStarters!);
         document.RuleBook.Delete(copy); Assert.Equal(new[] { starter.Template }, document.RemovedStarters!);
-        var legacy = document.Capture(); legacy.Version = 1;
-        Assert.DoesNotContain(EditorProjectLoader.Prepare(legacy).Rules, r => r.Id == starter.Id || r.Template == starter.Id);
         document.RuleBook.AddStarter(starter); Assert.Empty(document.RemovedStarters!);
     }
 

@@ -2,7 +2,6 @@
 
 A közös betöltő bevezetése **előtt** rögzített, jó nyitójelenet. Kiinduló Git HEAD: `f3826bc`; a munkapéldány tartalmazta a korábbi ImGui buffer-/átméretezési javításokat is.
 
-- `opening.world.json.gz`: a teljes, nulladik szimulációs lépésben mentett világ; kicsomagolva normál világmentésként betölthető. Terep, talaj, egyedi fák, víz, logisztika és szabályállapot is szerepel benne.
 - `fingerprints.json`: a checkpoint részeinek és az összes grafikai beállításmezőnek SHA-256 lenyomata. Csak az algoritmusok fordítási revíziója és gépfüggő elérési útjai maradnak ki az összehasonlításból.
 - `opening.png`: 1280 × 720 képernyőkép a valódi játék 60. renderelt képkockájáról, alapkamerával, aktív diorámával. Élő animációt tartalmaz, ezért nem pixelazonossági teszt.
 
@@ -92,7 +91,7 @@ Ellenőrzés: 1729 teszt sikeres. Új a `SceneStructureTests`: ingyenes építé
 
 ## Nyolcadik lépés: a vízháztartás a projekt szabályai
 
-A vízmérleg (csapadék, lombkorona, beszivárgás, párolgás, fák vízfelvétele, mélybe szivárgás, alaplefolyás, lefolyás, hóolvadás) a projekt szerkeszthető áramlásszabályaiból fut; a natív vízlépés és a hozzá tartozó régi képletcsatlakozások megszűntek. A lenyomatok közül emiatt a `Behaviors` (a megszűnt csatlakozások gráfjai kimaradnak) és az `Ecology` (a fák igény-/felvételi rasterei nélkül) változott; a terep, az erdő, a logisztika és a grafika lenyomata változatlan. Az archivált `opening.world.json.gz` megmaradt: betöltéskor ugyanerre az állapotra vezetődik át, ezt a `WorldLoaderTests` ellenőrzi.
+A vízmérleg (csapadék, lombkorona, beszivárgás, párolgás, fák vízfelvétele, mélybe szivárgás, alaplefolyás, lefolyás, hóolvadás) a projekt szerkeszthető áramlásszabályaiból fut; a natív vízlépés és a hozzá tartozó régi képletcsatlakozások megszűntek. A lenyomatok közül emiatt a `Behaviors` (a megszűnt csatlakozások gráfjai kimaradnak) és az `Ecology` (a fák igény-/felvételi rasterei nélkül) változott; a terep, az erdő, a logisztika és a grafika lenyomata változatlan.
 
 ## Kilencedik lépés: korábbi szabályalakok kivezetése – 2026-10-16
 

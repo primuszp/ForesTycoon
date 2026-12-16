@@ -3,7 +3,7 @@ using Xunit.Abstractions;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class TerrainWeatherGameplayTests(ITestOutputHelper output)
 {
     private sealed record Trip(double Drive, double Cycle, double Fuel, double Grade, double Ground, double Wear);

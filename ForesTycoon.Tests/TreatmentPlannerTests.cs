@@ -1,6 +1,6 @@
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class TreatmentPlannerTests
 {
     private static GameWorld ForestParcel()

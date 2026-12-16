@@ -10,7 +10,6 @@ internal sealed partial class RuleEditorView
     private RuleProject pendingProject;
     private string pendingScenePath;
     internal string InitialScenePath => pendingProject?.World?.InitialState != null ? pendingScenePath : null;
-    private System.Collections.Generic.Dictionary<string, double> pendingTuning;
     private bool projectInitialized, useLiveObjects = true;
     private string projectPath { get => workflow.ProjectPath; set => workflow.ProjectPath = value; }
     private string worldPath = SaveGamePath.Default;
@@ -44,7 +43,6 @@ internal sealed partial class RuleEditorView
                 var initial = world.RuleProjectDocument;
                 if (document.Behaviors.Draft.Graphs.Count > 0 || document.Behaviors.Draft.Controllers.Count > 0)
                     initial.Behaviors = document.Behaviors.Capture();
-                if (pendingTuning != null) initial.Tuning = pendingTuning;
                 string loadError = projectLoadError;
                 if (loadError != null) UseNewScenePath();
                 LoadProject(world, initial);
@@ -105,7 +103,7 @@ internal sealed partial class RuleEditorView
         ruleWorkspace.Reset(project);
         scenarioBuilt = false; appliedScenario = null; appliedScenarioMap = null; previewBuild = default;
         mapEditor.ResetMapSelection();
-        if (document.World != null) seedEdit = document.World.Seed;
+        if (document.World != null) ui.Map.Seed = document.World.Seed;
         dynamicsEditor.ResetSelection();
         behaviors.Configure(WorldBehaviorPolicy.Hooks, DynamicsRuntime.Keys(project.Dynamics, GameWorld.RuleWorldFields), key => PreviewValue(world, key));
         behaviors.ResetSelection();
@@ -124,7 +122,7 @@ internal sealed partial class RuleEditorView
         if (key.StartsWith("stock."))
         {
             if (world.DynamicsValues.TryGetValue(key[6..], out double value)) return value;
-            return dynamicsEditor.Stocks.Find(s => s.Id == key[6..])?.Initial ?? 0;
+            return dynamicsEditor.Stocks.FirstOrDefault(s => s.Id == key[6..])?.Initial ?? 0;
         }
         return world.ReadRuleValue(key);
     }

@@ -68,13 +68,16 @@ namespace ForesTycoon.Editor
                 var coverage = EditorCoverage.Check(world, world.BehaviorDocument);
                 Require(coverage.Gaps.Count == 0, "The editor does not reach everything the engine runs:\n" + EditorCoverage.Format(coverage));
                 using var ui = new ImGuiController(ImGuiController.Authoring); EditorStyle.Apply(); var editor = new RuleEditorView(); bool open = true;
+                void Frame(Action draw, int windowHeight = 900)
+                {
+                    ui.Update(width, height, width, height, Vec2.One, 1f / 60);
+                    ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, windowHeight)); draw();
+                    GL.Viewport(0, 0, width, height); GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                }
                 string snapshot = world.RuleProjectDocument.ToJson();
                 for (int frame = 0; frame < 3; frame++)
                 {
-                    ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                    ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900)); editor.Draw(world, ref open);
-                    GL.Viewport(0, 0, width, height); GL.ClearColor(.08f, .1f, .12f, 1);
-                    GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                    Frame(() => editor.Draw(world, ref open));
                 }
                 Require(world.RuleProjectDocument.ToJson() == snapshot, "Drawing changed active rules.");
                 Require(GL.GetError() == ErrorCode.NoError, "Editor OpenGL error.");
@@ -164,9 +167,7 @@ namespace ForesTycoon.Editor
                     (() => { editor.ShowWorld(WorldTab.Trial); editor.ShowWorldTrial(rainTrial); }, "world-trial") }) {
                     screen.Show();
                     for (int frame = 0; frame < 3; frame++) {
-                        ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                        ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900)); editor.Draw(world, ref open);
-                        GL.Viewport(0, 0, width, height); GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                        Frame(() => editor.Draw(world, ref open));
                     }
                     Require(GL.GetError() == ErrorCode.NoError, "World editor OpenGL error: " + screen.Name);
                     FramebufferCapture.SavePng(Path.Combine(output, screen.Name + ".png"), width, height);
@@ -175,10 +176,7 @@ namespace ForesTycoon.Editor
                 // Undo/redo: a finished mission edit and a number edit are steps; undo restores both in order, redo replays.
                 void Frames(int n) {
                     for (int frame = 0; frame < n; frame++) {
-                        ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                        ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900)); editor.Draw(world, ref open);
-                        GL.Viewport(0, 0, width, height); GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
-                        ui.Render();
+                        Frame(() => editor.Draw(world, ref open));
                     }
                 }
                 editor.ShowRuleBook(world.RuleProjectDocument.Rules.FindIndex(r => r.Id == "road.weather")); Frames(12);
@@ -326,9 +324,7 @@ namespace ForesTycoon.Editor
                     Require(ruleIndex >= 0, "Editor rule fixture is missing: " + ruleId);
                     editor.ShowRuleBook(ruleIndex);
                     for (int frame = 0; frame < 2; frame++) {
-                        ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                        ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900)); editor.Draw(world, ref open);
-                        GL.Viewport(0, 0, width, height); GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                        Frame(() => editor.Draw(world, ref open));
                     }
                     Require(world.RuleProjectDocument.ToJson() == workshopActive, "Browsing rule cards changed the running project.");
                     Require(GL.GetError() == ErrorCode.NoError, "Rule card UI OpenGL error: " + ruleId);
@@ -353,9 +349,7 @@ namespace ForesTycoon.Editor
                     var trailEditor = new RuleEditorView(trailPath);
                     void TrailFrames(int count) {
                         for (int frame = 0; frame < count; frame++) {
-                            ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                            ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900)); trailEditor.Draw(trailWorld, ref open);
-                            GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                            Frame(() => trailEditor.Draw(trailWorld, ref open));
                         }
                     }
                     TrailFrames(3); trailEditor.ShowRuleBook(trailProject.Rules.FindIndex(r => r.Id == "trail.age")); TrailFrames(12);
@@ -387,9 +381,7 @@ namespace ForesTycoon.Editor
                     using (var initial = File.Create(Path.Combine(output, "stump-decay-example.world.json"))) stumpWorld.Save(initial);
                     var stumpEditor = new RuleEditorView(stumpProjectPath);
                     for (int frame = 0; frame < 3; frame++) {
-                        ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                        ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900)); stumpEditor.Draw(stumpWorld, ref open);
-                        ui.Render();
+                        Frame(() => stumpEditor.Draw(stumpWorld, ref open));
                     }
                     stumpEditor.ResetVisualRule(stumpWorld, "forest.stumps"); stumpWorld.ExecutePendingCommands();
                     var stumpRule = stumpWorld.RuleProjectDocument.Rules.Single(r => r.Id == "forest.stumps");
@@ -400,10 +392,7 @@ namespace ForesTycoon.Editor
                         new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
                     ui.MouseMove(0, 0);
                     for (int frame = 0; frame < 3; frame++) {
-                        ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                        ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900)); stumpEditor.Draw(stumpWorld, ref open);
-                        GL.Viewport(0, 0, width, height); GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
-                        ui.Render(); GL.Finish();
+                        Frame(() => stumpEditor.Draw(stumpWorld, ref open));
                     }
                     Require(stumpEditor.InfluenceGraphSourceLabels["tile.moisture"] == "+ Gyorsítja", "Moisture acceleration was not labeled separately on the graph.");
                     Require(stumpEditor.InfluenceGraphSourceLabels["diameter"] == "- Lassítja", "Diameter slowdown was not labeled separately on the graph.");
@@ -425,9 +414,7 @@ namespace ForesTycoon.Editor
                     (() => sharedEditor.ShowRuleBook(sharedProject.Rules.Count - 1), "world-rule-shared-writer") }) {
                     screen.Show();
                     for (int frame = 0; frame < 3; frame++) {
-                        ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                        ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900)); sharedEditor.Draw(world, ref open);
-                        GL.Viewport(0, 0, width, height); GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                        Frame(() => sharedEditor.Draw(world, ref open));
                     }
                     Require(GL.GetError() == ErrorCode.NoError, "Overview OpenGL error: " + screen.Name);
                     FramebufferCapture.SavePng(Path.Combine(output, screen.Name + ".png"), width, height);
@@ -436,10 +423,7 @@ namespace ForesTycoon.Editor
                 graphEditor.ShowRuleBook(trafficProject.Rules.FindIndex(r => r.Id == "traffic.wear"));
                 for (int frame = 0; frame < 3; frame++)
                 {
-                    ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                    ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900));
-                    graphEditor.Draw(world, ref open);
-                    GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                    Frame(() => graphEditor.Draw(world, ref open));
                 }
                 Require(GL.GetError() == ErrorCode.NoError, "Cached graph editor OpenGL error.");
                 FramebufferCapture.SavePng(Path.Combine(output, "road-graph.png"), width, height);
@@ -453,11 +437,8 @@ namespace ForesTycoon.Editor
                     catalogView.SelectModule(group);
                     for (int frame = 0; frame < 2; frame++)
                     {
-                        ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                        ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900));
-                        ImGui.Begin("Jelenlegi szabályrendszer", ImGuiWindowFlags.NoSavedSettings);
-                        catalogView.Draw(world, _ => { }); ImGui.End();
-                        GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                        Frame(() => { ImGui.Begin("Jelenlegi szabályrendszer", ImGuiWindowFlags.NoSavedSettings);
+                        catalogView.Draw(world, _ => { }); ImGui.End(); });
                     }
                     Require(GL.GetError() == ErrorCode.NoError, "Current rule catalog OpenGL error: " + group);
                     FramebufferCapture.SavePng(Path.Combine(captures, $"{captureIndex++:D2}.png"), width, height);
@@ -468,21 +449,15 @@ namespace ForesTycoon.Editor
                 catalogView.SetTuning(new Dictionary<string, double> { ["DieselPrice"] = 0.95, ["ForwarderCapacity"] = 18 });
                 for (int frame = 0; frame < 2; frame++)
                 {
-                    ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                    ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900));
-                    ImGui.Begin("Hangolás", ImGuiWindowFlags.NoSavedSettings);
-                    catalogView.DrawTuning(world); ImGui.End();
-                    GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                    Frame(() => { ImGui.Begin("Hangolás", ImGuiWindowFlags.NoSavedSettings);
+                    catalogView.DrawTuning(world); ImGui.End(); });
                 }
                 Require(GL.GetError() == ErrorCode.NoError, "Tuning list OpenGL error.");
                 FramebufferCapture.SavePng(Path.Combine(output, "tuning.png"), width, height);
                 void GeometryFrames() {
                     for (int frame = 0; frame < 3; frame++) {
-                        ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                        ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 920));
-                        ImGui.Begin("Járműgeometria", ImGuiWindowFlags.NoSavedSettings);
-                        catalogView.DrawVehicleGeometryPreview(world); ImGui.End();
-                        GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                        Frame(() => { ImGui.Begin("Járműgeometria", ImGuiWindowFlags.NoSavedSettings);
+                        catalogView.DrawVehicleGeometryPreview(world); ImGui.End(); }, 920);
                     }
                     Require(GL.GetError() == ErrorCode.NoError, "Vehicle geometry preview OpenGL error.");
                 }
@@ -546,10 +521,7 @@ namespace ForesTycoon.Editor
                 behavior.Graphs[0].Output = "result";
                 behaviorView.Load(behavior);
                 for (int frame = 0; frame < 3; frame++) {
-                    ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                    ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900));
-                    ImGui.Begin("Viselkedések", ImGuiWindowFlags.NoSavedSettings); behaviorView.SelectGraph(behavior.Graphs[0].Id); behaviorView.DrawEmbedded(world); ImGui.End();
-                    GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                    Frame(() => { ImGui.Begin("Viselkedések", ImGuiWindowFlags.NoSavedSettings); behaviorView.SelectGraph(behavior.Graphs[0].Id); behaviorView.DrawEmbedded(world); ImGui.End(); });
                 }
                 Require(GL.GetError() == ErrorCode.NoError, "Behavior editor OpenGL error.");
                 FramebufferCapture.SavePng(Path.Combine(output, "behaviors.png"), width, height);
@@ -557,10 +529,7 @@ namespace ForesTycoon.Editor
                 controller.States[1].Transitions.Add(new() { Target = "wait", Conditions = new() { new() { Trigger = BehaviorTrigger.Elapsed, Value = 20 } } });
                 behaviorView.Load(new() { Controllers = new() { controller } });
                 for (int frame = 0; frame < 3; frame++) {
-                    ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                    ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900));
-                    ImGui.Begin("Gépvezérlés", ImGuiWindowFlags.NoSavedSettings); behaviorView.SelectControllerById(controller.Id); behaviorView.DrawEmbedded(world); ImGui.End();
-                    GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                    Frame(() => { ImGui.Begin("Gépvezérlés", ImGuiWindowFlags.NoSavedSettings); behaviorView.SelectControllerById(controller.Id); behaviorView.DrawEmbedded(world); ImGui.End(); });
                 }
                 Require(GL.GetError() == ErrorCode.NoError, "Controller editor OpenGL error.");
                 FramebufferCapture.SavePng(Path.Combine(output, "controllers.png"), width, height);
@@ -568,10 +537,7 @@ namespace ForesTycoon.Editor
                 File.WriteAllText(Path.Combine(output, "transport-behaviors.json"), transport.ToJson());
                 behaviorView.Load(transport);
                 for (int frame = 0; frame < 3; frame++) {
-                    ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                    ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900));
-                    ImGui.Begin("Szállítási gráf", ImGuiWindowFlags.NoSavedSettings); behaviorView.SelectControllerById(transport.Controllers[0].Id); behaviorView.DrawEmbedded(world); ImGui.End();
-                    GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                    Frame(() => { ImGui.Begin("Szállítási gráf", ImGuiWindowFlags.NoSavedSettings); behaviorView.SelectControllerById(transport.Controllers[0].Id); behaviorView.DrawEmbedded(world); ImGui.End(); });
                 }
                 Require(GL.GetError() == ErrorCode.NoError, "Truck controller editor OpenGL error.");
                 FramebufferCapture.SavePng(Path.Combine(output, "truck-controller.png"), width, height);
@@ -582,10 +548,7 @@ namespace ForesTycoon.Editor
                 transport.Graphs.Add(route); File.WriteAllText(Path.Combine(output, "transport-behaviors.json"), transport.ToJson());
                 behaviorView.Load(transport);
                 for (int frame = 0; frame < 3; frame++) {
-                    ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                    ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900));
-                    ImGui.Begin("Útvonalszabály", ImGuiWindowFlags.NoSavedSettings); behaviorView.SelectGraph(route.Id); behaviorView.DrawEmbedded(world); ImGui.End();
-                    GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                    Frame(() => { ImGui.Begin("Útvonalszabály", ImGuiWindowFlags.NoSavedSettings); behaviorView.SelectGraph(route.Id); behaviorView.DrawEmbedded(world); ImGui.End(); });
                 }
                 Require(GL.GetError() == ErrorCode.NoError, "Route graph editor OpenGL error.");
                 FramebufferCapture.SavePng(Path.Combine(output, "route-policy.png"), width, height);
@@ -606,9 +569,7 @@ namespace ForesTycoon.Editor
                 string projectFile = Path.Combine(output, "feedback-project.json"); RuleProject.WriteAtomic(projectFile, project.ToJson());
                 var projectEditor = new RuleEditorView(projectFile); projectEditor.ShowDynamics();
                 for (int frame = 0; frame < 3; frame++) {
-                    ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                    ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900)); projectEditor.Draw(world, ref open);
-                    GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                    Frame(() => projectEditor.Draw(world, ref open));
                 }
                 Require(GL.GetError() == ErrorCode.NoError, "Dynamics editor OpenGL error.");
                 FramebufferCapture.SavePng(Path.Combine(output, "dynamics.png"), width, height);
@@ -619,18 +580,14 @@ namespace ForesTycoon.Editor
                     (() => projectEditor.ShowThematicStock("wearMultiplier", 3), "workshop-thematic-stock") }) {
                     screen.Select();
                     for (int frame = 0; frame < 3; frame++) {
-                        ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                        ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900)); projectEditor.Draw(world, ref open);
-                        GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                        Frame(() => projectEditor.Draw(world, ref open));
                     }
                     Require(GL.GetError() == ErrorCode.NoError, "Full workshop UI error: " + screen.Name);
                     FramebufferCapture.SavePng(Path.Combine(output, screen.Name + ".png"), width, height);
                 }
                 projectEditor.ShowRuleBook(world.RuleProjectDocument.Rules.FindIndex(r => r.Id == "wildlife.body"));
                 for (int frame = 0; frame < 3; frame++) {
-                    ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                    ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900)); projectEditor.Draw(world, ref open);
-                    GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                    Frame(() => projectEditor.Draw(world, ref open));
                 }
                 Require(GL.GetError() == ErrorCode.NoError, "Animal object fields OpenGL error.");
                 FramebufferCapture.SavePng(Path.Combine(output, "animal-fields.png"), width, height);
@@ -639,38 +596,15 @@ namespace ForesTycoon.Editor
                 string incompleteFile = Path.Combine(output, "feedback-draft.json"); RuleProject.WriteAtomic(incompleteFile, project.ToJson());
                 string activeBeforeDraft = world.RuleProjectDocument.ToJson();
                 var incompleteEditor = new RuleEditorView(incompleteFile); incompleteEditor.ShowDynamics();
-                ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900)); incompleteEditor.Draw(world, ref open);
-                ui.Render(); GL.Finish();
+                Frame(() => incompleteEditor.Draw(world, ref open));
                 Require(world.RuleProjectDocument.ToJson() == activeBeforeDraft, "Opening an incomplete draft changed the active project.");
                 Require(GL.GetError() == ErrorCode.NoError, "Incomplete draft editor OpenGL error.");
-                // Old startup projects must migrate before the editor validates current hook bindings.
-                var legacy = RuleProject.CreateDefault(); legacy.Version = 2;
-                legacy.Rules.RemoveAll(r => r.Schedule == "wildlife");
-                legacy.Behaviors.Graphs.Add(new() { Id = "default.gameplay.wildlife.forageRecovery", Name = "Legelő regenerációja",
-                    Kind = "gameplay", Hook = "wildlife.forageRecovery", Output = "custom",
-                    Nodes = new() { new() { Id = "custom", Name = "Saját ütem", Operation = BehaviorOperation.Constant, Value = .123 } } });
-                string legacyFile = Path.Combine(output, "legacy-wildlife.project.json"), legacyJson = legacy.ToJson();
-                File.WriteAllText(legacyFile, legacyJson);
-                var legacyEditor = new RuleEditorView(legacyFile);
-                ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900)); legacyEditor.Draw(world, ref open);
-                ui.Render(); GL.Finish();
-                Require(legacyEditor.ProjectLoadError == null, "Legacy startup project failed: " + legacyEditor.ProjectLoadError);
-                var recovered = legacyEditor.CollectProject().Rules.Single(r => r.Id == "wildlife.forageRecovery")
-                    .Effects.Single(e => e.Target == "depletion").Computation;
-                Require(recovered != null && recovered.Nodes.Single(n => n.Id == "custom").Value == .123, "Legacy editor formula was lost.");
-                Require(File.ReadAllText(legacyFile) == legacyJson, "Opening the legacy project overwrote its file.");
-                Require(world.RuleProjectDocument.ToJson() == activeBeforeDraft, "Legacy startup project changed active rules.");
-                Require(GL.GetError() == ErrorCode.NoError, "Legacy startup editor OpenGL error.");
                 // Unsupported project data remains on disk and is reported without crashing Draw.
                 string unsupportedFile = Path.Combine(output, "unsupported-traffic.project.json");
                 string unsupportedJson = "{\"schema\":\"forest-rule-project\",\"road\":{}}";
                 File.WriteAllText(unsupportedFile, unsupportedJson);
                 var unsupportedEditor = new RuleEditorView(unsupportedFile);
-                ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900)); unsupportedEditor.Draw(world, ref open);
-                ui.Render(); GL.Finish();
+                Frame(() => unsupportedEditor.Draw(world, ref open));
                 Require(unsupportedEditor.ProjectLoadError != null, "Unsupported project did not report its error.");
                 Require(File.ReadAllText(unsupportedFile) == unsupportedJson, "Unsupported project was overwritten.");
                 Require(world.RuleProjectDocument.ToJson() == activeBeforeDraft, "Unsupported project changed active rules.");
@@ -680,9 +614,7 @@ namespace ForesTycoon.Editor
                     string activeBeforeStartup = world.RuleProjectDocument.ToJson();
                     var startupEditor = new RuleEditorView(RuleProject.DefaultPath);
                     for (int frame = 0; frame < 3; frame++) {
-                        ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                        ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900)); startupEditor.Draw(world, ref open);
-                        GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit); ui.Render(); GL.Finish();
+                        Frame(() => startupEditor.Draw(world, ref open));
                     }
                     Require(File.ReadAllText(RuleProject.DefaultPath) == startupFile, "Opening the startup project changed its file.");
                     Require(world.RuleProjectDocument.ToJson() == activeBeforeStartup, "Opening the startup project changed the running world.");
@@ -706,9 +638,7 @@ namespace ForesTycoon.Editor
                 projectEditor.ShowWorkshopComparison(comparison);
                 for (int frame = 0; frame < 2; frame++) {
                     GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
-                    ui.Update(width, height, width, height, Vec2.One, 1f / 60);
-                    ImGui.SetNextWindowPos(new(20, 20)); ImGui.SetNextWindowSize(new(1300, 900)); projectEditor.Draw(world, ref open);
-                    ui.Render(); GL.Finish();
+                    Frame(() => projectEditor.Draw(world, ref open));
                 }
                 Require(GL.GetError() == ErrorCode.NoError, "Measured trial result UI OpenGL error.");
                 FramebufferCapture.SavePng(Path.Combine(output, "workshop-comparison.png"), width, height);

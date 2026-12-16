@@ -3,7 +3,7 @@ using ForesTycoon.Editor;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class EditorStateTests
 {
     [Fact]

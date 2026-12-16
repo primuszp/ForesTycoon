@@ -103,26 +103,6 @@ public class SoilLandscapeTests
         Assert.Throws<JsonException>(() => new SoilCatalog(json.ToJsonString()));
     }
 
-    [Trait("Category", "Slow")]
-    [Theory]
-    [InlineData(4)] [InlineData(5)] [InlineData(6)]
-    public void OldSavesPinTheStandardSoilEvenAfterUpgrade(int version)
-    {
-        var old = new WorldSaveData { Climate = ClimateDefinition.Legacy, Version = version };
-        var definition = old.ReplaySoilModel;
-        Assert.Equal(0, definition.GeneratorVersion);
-        Assert.Equal(SoilProperties.Standard, definition.Catalog[0].Properties);
-        var upgraded = new WorldSaveData { Climate = ClimateDefinition.Legacy, SoilModel = SoilModelData.From(definition) };
-        using var stream = new MemoryStream(); WorldSaveSerializer.Write(stream, upgraded); stream.Position = 0;
-        var loaded = WorldSaveSerializer.Read(stream);
-        Assert.Equal(0, loaded.ReplaySoilModel.GeneratorVersion);
-        var original = new Ecosystem(new Habitat());
-        var pinned = new Ecosystem(new Habitat(), soils: loaded.ReplaySoilModel);
-        original.Update(100); pinned.Update(100);
-        Assert.Equal(original.Environment.StoredWater, pinned.Environment.StoredWater);
-        Assert.Equal(original.Forest.Statistics, pinned.Forest.Statistics);
-    }
-
     [Fact]
     public void SavePreservesCustomCatalogAndRejectsMissingOrTamperedModel()
     {
@@ -130,10 +110,10 @@ public class SoilLandscapeTests
         var save = new WorldSaveData { Climate = ClimateDefinition.Legacy, SoilModel = SoilModelData.From(definition) };
         using var stream = new MemoryStream(); WorldSaveSerializer.Write(stream, save); stream.Position = 0;
         var loaded = WorldSaveSerializer.Read(stream);
-        Assert.Equal(definition.Catalog.Hash, loaded.ReplaySoilModel.Catalog.Hash);
-        Assert.Equal("clay", loaded.ReplaySoilModel.Catalog[0].Id);
+        Assert.Equal(definition.Catalog.Hash, loaded.SoilModel.ToDefinition().Catalog.Hash);
+        Assert.Equal("clay", loaded.SoilModel.ToDefinition().Catalog[0].Id);
         Assert.Throws<InvalidOperationException>(() => new WorldSaveData().Validate());
-        using var missing = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{\"version\":7}"));
+        using var missing = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{\"version\":20,\"runtimeRulesVersion\":\"" + WorldSaveData.CurrentRuntimeRulesVersion + "\"}"));
         Assert.Throws<InvalidOperationException>(() => WorldSaveSerializer.Read(missing));
         var corrupted = new SoilModelData { GeneratorVersion = 1, CatalogJson = definition.Catalog.Json, CatalogHash = "wrong" };
         Assert.Throws<InvalidDataException>(() => corrupted.ToDefinition());

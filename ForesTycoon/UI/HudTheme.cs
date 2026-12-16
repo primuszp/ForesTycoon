@@ -119,28 +119,24 @@ namespace ForesTycoon
         /// Transport Tycoon toolbar. Returns true on click; hovering shows the rich tooltip.
         /// </summary>
         internal static bool IconButton(string id, GameIcon icon, float size, bool active,
-            string title, string shortcut = null, string description = null, bool enabled = true)
+            string title, string shortcut = null, string description = null)
         {
             ImDrawListPtr dl = ImGui.GetWindowDrawList();
             NVec2 min = ImGui.GetCursorScreenPos();
             NVec2 max = min + new NVec2(size, size);
-            if (!enabled) ImGui.BeginDisabled();
             bool clicked = ImGui.InvisibleButton(id, new NVec2(size, size));
-            bool hovered = ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled);
+            bool hovered = ImGui.IsItemHovered();
             bool held = ImGui.IsItemActive();
-            if (!enabled) ImGui.EndDisabled();
 
             float lit = ButtonSkin(dl, id, min, max, 6f, hovered, active, held);
             // A faint top bevel gives the buttons the slightly raised, physical feel of a model kit.
             dl.AddLine(min + new NVec2(5, 1), new NVec2(max.X - 5, min.Y + 1), GameIcons.Color(new NVec4(1, 1, 1, 0.07f + 0.11f * lit)), 1f);
 
             float pad = size * 0.14f;
-            uint ink = GameIcons.Color(enabled ? Parchment : Muted);
-            GameIcons.Draw(dl, icon, min + new NVec2(pad, pad + (held ? 1 : 0)), size - pad * 2, ink);
-            if (!enabled) dl.AddRectFilled(min, max, GameIcons.Color(new NVec4(0.05f, 0.06f, 0.05f, 0.55f)), 6f);
+            GameIcons.Draw(dl, icon, min + new NVec2(pad, pad + (held ? 1 : 0)), size - pad * 2, GameIcons.Color(Parchment));
 
             if (hovered) Tooltip(title, shortcut, description);
-            return clicked && enabled;
+            return clicked;
         }
 
         /// <summary>Wide button with an icon and a label, used in sub-bars and windows.</summary>

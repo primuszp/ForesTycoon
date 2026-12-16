@@ -27,40 +27,10 @@ namespace ForesTycoon.Rendering.OpenGl
             uint Color, ForestVertexGrowth Growth);
 
         private PrimitiveType mode = PrimitiveType.Triangles;
-        private readonly BufferUsageHint usageHint;
         public ReadOnlySpan<Vertex> CpuVertices => vertices;
 
-        public int VboId
-        {
-            get
-            {
-                ThrowIfDisposed();
-
-                // Create an id on first use.
-                if (vboId == 0)
-                {
-                    GL.GenBuffers(1, out vboId);
-                    if (vboId == 0) throw new Exception("Could not create VBO!");
-                }
-                return vboId;
-            }
-        }
-
-        public int EboId
-        {
-            get
-            {
-                ThrowIfDisposed();
-
-                // Create an id on first use.
-                if (eboId == 0)
-                {
-                    GL.GenBuffers(1, out eboId);
-                    if (eboId == 0) throw new Exception("Could not create VBO!");
-                }
-                return eboId;
-            }
-        }
+        private int VboId { get { ThrowIfDisposed(); return vboId != 0 ? vboId : vboId = GL.GenBuffer(); } }
+        private int EboId { get { ThrowIfDisposed(); return eboId != 0 ? eboId : eboId = GL.GenBuffer(); } }
 
         private int VaoId
         {
@@ -72,51 +42,34 @@ namespace ForesTycoon.Rendering.OpenGl
             }
         }
 
-        internal OpenGlVertexBuffer(PrimitiveTopology topology, GeometryBufferUsage usage)
+        internal OpenGlVertexBuffer(PrimitiveTopology topology)
         {
             this.mode = OpenGlConversions.Topology(topology);
-            this.usageHint = OpenGlConversions.Usage(usage);
         }
 
         public void SetData(Vertex[] data, bool retainCpuCopy = true)
         {
             ThrowIfDisposed();
-            int size;
-
-            if (data == null) throw new ArgumentNullException(nameof(data));
-            else
-            {
-                uniqueForestVertices = 0;
-                this.vertices = retainCpuCopy ? data : null;
-                vertexCount = data.Length;
-                GL.BindVertexArray(VaoId);
-                GL.BindBuffer(BufferTarget.ArrayBuffer, VboId);
-                GL.BufferData(BufferTarget.ArrayBuffer, new IntPtr(data.Length * Vertex.Stride), data, usageHint);
-                ConfigureVertexAttributes();
-                GL.GetBufferParameter(BufferTarget.ArrayBuffer, BufferParameterName.BufferSize, out size);
-                if (data.Length * Vertex.Stride != size)
-                    throw new ApplicationException("Vertex data not uploaded correctly");
-                GL.BindVertexArray(0);
-            }
+            ArgumentNullException.ThrowIfNull(data);
+            uniqueForestVertices = 0;
+            vertices = retainCpuCopy ? data : null;
+            vertexCount = data.Length;
+            GL.BindVertexArray(VaoId);
+            GL.BindBuffer(BufferTarget.ArrayBuffer, VboId);
+            GL.BufferData(BufferTarget.ArrayBuffer, new IntPtr(data.Length * Vertex.Stride), data, BufferUsageHint.StaticDraw);
+            ConfigureVertexAttributes();
+            GL.BindVertexArray(0);
         }
 
         public void SetElements(uint[] data)
         {
             ThrowIfDisposed();
-            int size;
-
-            if (data == null) throw new ArgumentNullException(nameof(data));
-            else
-            {
-                indexCount = data.Length;
-                GL.BindVertexArray(VaoId);
-                GL.BindBuffer(BufferTarget.ElementArrayBuffer, EboId);
-                GL.BufferData(BufferTarget.ElementArrayBuffer, new IntPtr(data.Length * sizeof(uint)), data, BufferUsageHint.StaticDraw);
-                GL.GetBufferParameter(BufferTarget.ElementArrayBuffer, BufferParameterName.BufferSize, out size);
-                if (data.Length * sizeof(uint) != size)
-                    throw new ApplicationException("Element data not uploaded correctly");
-                GL.BindVertexArray(0);
-            }
+            ArgumentNullException.ThrowIfNull(data);
+            indexCount = data.Length;
+            GL.BindVertexArray(VaoId);
+            GL.BindBuffer(BufferTarget.ElementArrayBuffer, EboId);
+            GL.BufferData(BufferTarget.ElementArrayBuffer, new IntPtr(data.Length * sizeof(uint)), data, BufferUsageHint.StaticDraw);
+            GL.BindVertexArray(0);
         }
 
         public void SetForestGrowth(ForestVertexGrowth[] data)
@@ -126,7 +79,7 @@ namespace ForesTycoon.Rendering.OpenGl
             if (growthVbo == 0) growthVbo = GL.GenBuffer();
             GL.BindVertexArray(VaoId);
             GL.BindBuffer(BufferTarget.ArrayBuffer, growthVbo);
-            GL.BufferData(BufferTarget.ArrayBuffer, new IntPtr(data.Length * ForestVertexGrowth.Stride), data, usageHint);
+            GL.BufferData(BufferTarget.ArrayBuffer, new IntPtr(data.Length * ForestVertexGrowth.Stride), data, BufferUsageHint.StaticDraw);
             ConfigureGrowthAttributes();
             GL.BindVertexArray(0);
         }
@@ -169,14 +122,9 @@ namespace ForesTycoon.Rendering.OpenGl
                     >= count * (long)(Vertex.Stride + ForestVertexGrowth.Stride)) indices = null;
             }
 
-            // Each attempt reserves fresh stores. The mesh becomes drawable only after its last page.
-            // If Unmap reports lost contents, rebuild every stream from the source using ordinary GL writes.
-            for (int attempt = 0; attempt < 2; attempt++) {
-                var transfer = indices == null ? UploadDirectForest(data, growth, page, attempt == 0)
-                    : UploadIndexedForest(data, growth, page, indices, (int)unique, attempt == 0);
-                foreach (bool step in transfer) yield return step;
-                if (vertexCount == count) yield break;
-            }
+            // The mesh becomes drawable only after its last page.
+            var transfer = indices == null ? UploadDirectForest(data, growth, page) : UploadIndexedForest(data, growth, page, indices, (int)unique);
+            foreach (bool step in transfer) yield return step;
         }
 
         private static void IndexPage(ReadOnlySpan<Vertex> vertices, ReadOnlySpan<ForestVertexGrowth> metadata,
@@ -190,29 +138,19 @@ namespace ForesTycoon.Rendering.OpenGl
             }
         }
 
-        private static unsafe bool WriteNewRange<T>(BufferTarget target, int first, ReadOnlySpan<T> page, bool map) where T : unmanaged
+        private static unsafe void WriteNewRange<T>(BufferTarget target, int first, ReadOnlySpan<T> page) where T : unmanaged
         {
-            int bytes = checked(page.Length * sizeof(T));
-            var offset = (IntPtr)checked((long)first * sizeof(T));
-            if (!map) {
-                fixed (T* source = page) GL.BufferSubData(target, offset, bytes, (IntPtr)source);
-                return true;
-            }
-            // No draw references this store yet and no two pages overlap.
-            var address = GL.MapBufferRange(target, offset, bytes, MapBufferAccessMask.MapWriteBit |
-                MapBufferAccessMask.MapInvalidateRangeBit | MapBufferAccessMask.MapUnsynchronizedBit);
-            if (address == IntPtr.Zero) throw new InvalidOperationException("Could not map a new forest geometry page.");
-            page.CopyTo(new Span<T>((void*)address, page.Length));
-            return GL.UnmapBuffer(target);
+            fixed (T* source = page)
+                GL.BufferSubData(target, (IntPtr)checked((long)first * sizeof(T)), checked(page.Length * sizeof(T)), (IntPtr)source);
         }
 
-        private IEnumerable<bool> UploadDirectForest(MeshPages<Vertex> data, ForestGrowthRuns growth, ForestVertexGrowth[] page, bool map)
+        private IEnumerable<bool> UploadDirectForest(MeshPages<Vertex> data, ForestGrowthRuns growth, ForestVertexGrowth[] page)
         {
             const int pageVertices = MeshPages<Vertex>.PageSize;
             int count = data.Count;
             GL.BindVertexArray(VaoId);
             GL.BindBuffer(BufferTarget.ArrayBuffer, VboId);
-            GL.BufferData(BufferTarget.ArrayBuffer, count * Vertex.Stride, IntPtr.Zero, usageHint);
+            GL.BufferData(BufferTarget.ArrayBuffer, count * Vertex.Stride, IntPtr.Zero, BufferUsageHint.StaticDraw);
             ConfigureVertexAttributes();
             GL.BindVertexArray(0);
             yield return true;
@@ -221,14 +159,14 @@ namespace ForesTycoon.Rendering.OpenGl
             {
                 ThrowIfDisposed();
                 GL.BindBuffer(BufferTarget.ArrayBuffer, VboId);
-                if (!WriteNewRange<Vertex>(BufferTarget.ArrayBuffer, offset, data.PageAt(offset), map)) yield break;
+                WriteNewRange<Vertex>(BufferTarget.ArrayBuffer, offset, data.PageAt(offset));
                 yield return true;
             }
             ThrowIfDisposed();
             if (growthVbo == 0) growthVbo = GL.GenBuffer();
             GL.BindVertexArray(VaoId);
             GL.BindBuffer(BufferTarget.ArrayBuffer, growthVbo);
-            GL.BufferData(BufferTarget.ArrayBuffer, count * ForestVertexGrowth.Stride, IntPtr.Zero, usageHint);
+            GL.BufferData(BufferTarget.ArrayBuffer, count * ForestVertexGrowth.Stride, IntPtr.Zero, BufferUsageHint.StaticDraw);
             ConfigureGrowthAttributes();
             GL.BindVertexArray(0);
             yield return true;
@@ -239,26 +177,26 @@ namespace ForesTycoon.Rendering.OpenGl
                 GL.BindBuffer(BufferTarget.ArrayBuffer, growthVbo);
                 int length = Math.Min(pageVertices, count - offset);
                 growth.CopyTo(offset, page.AsSpan(0, length));
-                if (!WriteNewRange<ForestVertexGrowth>(BufferTarget.ArrayBuffer, offset, page.AsSpan(0, length), map)) yield break;
+                WriteNewRange<ForestVertexGrowth>(BufferTarget.ArrayBuffer, offset, page.AsSpan(0, length));
                 yield return true;
             }
             ThrowIfDisposed(); vertexCount = count;
         }
 
-        private IEnumerable<bool> UploadIndexedForest(MeshPages<Vertex> data, ForestGrowthRuns growth, ForestVertexGrowth[] page, uint[] indices, int unique, bool map)
+        private IEnumerable<bool> UploadIndexedForest(MeshPages<Vertex> data, ForestGrowthRuns growth, ForestVertexGrowth[] page, uint[] indices, int unique)
         {
             const int pageSize = MeshPages<Vertex>.PageSize;
             ThrowIfDisposed();
             if (growthVbo == 0) growthVbo = GL.GenBuffer();
             GL.BindVertexArray(VaoId);
             GL.BindBuffer(BufferTarget.ArrayBuffer, VboId);
-            GL.BufferData(BufferTarget.ArrayBuffer, unique * Vertex.Stride, IntPtr.Zero, usageHint);
+            GL.BufferData(BufferTarget.ArrayBuffer, unique * Vertex.Stride, IntPtr.Zero, BufferUsageHint.StaticDraw);
             ConfigureVertexAttributes();
             GL.BindBuffer(BufferTarget.ArrayBuffer, growthVbo);
-            GL.BufferData(BufferTarget.ArrayBuffer, unique * ForestVertexGrowth.Stride, IntPtr.Zero, usageHint);
+            GL.BufferData(BufferTarget.ArrayBuffer, unique * ForestVertexGrowth.Stride, IntPtr.Zero, BufferUsageHint.StaticDraw);
             ConfigureGrowthAttributes();
             GL.BindBuffer(BufferTarget.ElementArrayBuffer, EboId);
-            GL.BufferData(BufferTarget.ElementArrayBuffer, indices.Length * sizeof(uint), IntPtr.Zero, usageHint);
+            GL.BufferData(BufferTarget.ElementArrayBuffer, indices.Length * sizeof(uint), IntPtr.Zero, BufferUsageHint.StaticDraw);
             GL.BindVertexArray(0);
             yield return true;
             var positions = new Vertex[pageSize];
@@ -270,16 +208,15 @@ namespace ForesTycoon.Rendering.OpenGl
                 growth.CopyTo(first, page.AsSpan(0, length));
                 int added = Compact(data.PageAt(first), page.AsSpan(0, length), indices.AsSpan(first, length), written, positions);
                 GL.BindVertexArray(VaoId);
-                bool intact = WriteNewRange<uint>(BufferTarget.ElementArrayBuffer, first, indices.AsSpan(first, length), map);
-                if (intact && added > 0) {
+                WriteNewRange<uint>(BufferTarget.ElementArrayBuffer, first, indices.AsSpan(first, length));
+                if (added > 0) {
                     GL.BindBuffer(BufferTarget.ArrayBuffer, VboId);
-                    intact = WriteNewRange<Vertex>(BufferTarget.ArrayBuffer, written, positions.AsSpan(0, added), map);
+                    WriteNewRange<Vertex>(BufferTarget.ArrayBuffer, written, positions.AsSpan(0, added));
                     GL.BindBuffer(BufferTarget.ArrayBuffer, growthVbo);
-                    intact = intact && WriteNewRange<ForestVertexGrowth>(BufferTarget.ArrayBuffer, written, page.AsSpan(0, added), map);
+                    WriteNewRange<ForestVertexGrowth>(BufferTarget.ArrayBuffer, written, page.AsSpan(0, added));
                     written += added;
                 }
                 GL.BindVertexArray(0);
-                if (!intact) yield break;
                 yield return true;
             }
             uniqueForestVertices = unique;
@@ -320,8 +257,6 @@ namespace ForesTycoon.Rendering.OpenGl
             GL.EnableVertexAttribArray(5);
             GL.VertexAttribPointer(5, 1, VertexAttribPointerType.Float, false, ForestVertexGrowth.Stride, 6 * sizeof(float));
         }
-
-        public void DrawArray() => DrawArray(true);
 
         public void DrawArray(bool useGeometryShader) => DrawRange(0, vertexCount, useGeometryShader);
 
@@ -388,7 +323,7 @@ namespace ForesTycoon.Rendering.OpenGl
 
         private void UseDrawProgram(bool selectProgram)
         {
-            if (mode is PrimitiveType.Lines or PrimitiveType.LineLoop) {
+            if (mode == PrimitiveType.Lines) {
                 if (selectProgram) RenderDevice.UseScreenLineShader(RenderDevice.Environment.StrokeWidthPixels);
                 return;
             }

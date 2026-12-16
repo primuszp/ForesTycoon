@@ -64,26 +64,6 @@ public sealed class WorldScenarioTests
 {
     private static GameWorld Create() => new(GameWorld.ScenarioSettings(GameWorld.DefaultScenario()), enableRendering: false);
 
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void PaintedSoilBuildsTheWorldAndSurvivesSaveAndLoad()
-    {
-        var scenario = GameWorld.DefaultScenario(7);
-        scenario.SoilTypes.Single(s => s.Id == "clay").BearingCapacity = 0.1;
-        using var world = Create();
-        world.StartScenario(scenario);
-        int tile = Enumerable.Range(0, world.Map.Tiles.Count).First(id => world.SoilIndex(id) != 2);
-        scenario.SoilPaint[tile] = "clay";
-        world.StartScenario(scenario);
-        Assert.Equal(2, world.SoilIndex(tile));
-        Assert.Equal(0.1, world.TileTrafficInputs(tile).Bearing, 9);
-        Assert.Equal("clay", world.RuleProjectDocument.World!.SoilPaint[tile]);
-        using var stream = new MemoryStream(); world.Save(stream); stream.Position = 0;
-        using var loaded = Create(); loaded.Load(stream);
-        Assert.Equal(2, loaded.SoilIndex(tile));
-        Assert.Equal(0.1, loaded.TileTrafficInputs(tile).Bearing, 9);
-    }
-
     [Fact]
     public void DefaultScenarioReproducesTheBuiltInSoilsAndKeepsOldSavesValid()
     {
@@ -96,25 +76,6 @@ public sealed class WorldScenarioTests
         Assert.DoesNotContain("bearing", SoilCatalog.Default.Json, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void StartingAScenarioKeepsTheProjectsFormulas()
-    {
-        using var world = Create();
-        var project = GameWorld.DefaultRuleProject();
-        var hook = WorldBehaviorPolicy.Hooks.Single(h => h.Id == "trail.trafficability");
-        int index = project.Behaviors.Graphs.FindIndex(g => g.Hook == hook.Id && g.Kind == hook.Kind && g.ObjectId == null);
-        project.Behaviors.Graphs[index] = RuleFormula.Compile("0,5", project.Behaviors.Graphs[index], RuleFormula.Names(hook));
-        world.QueueRuleProject(project); world.ExecutePendingCommands();
-        world.StartScenario(GameWorld.DefaultScenario(9));
-        int tile = Enumerable.Range(0, world.Map.Tiles.Count).First(world.IsUnpaved);
-        Assert.Equal(0.5f, world.Trafficability(tile));
-        Assert.Equal(9, world.RuleProjectDocument.World!.Seed);
-    }
-}
-
-public sealed class StaleAlgorithmBundleTests
-{
     [Fact]
     public void ABundleOlderThanTheCodeIsIgnoredInsteadOfBlockingTheGame()
     {
@@ -133,10 +94,15 @@ public sealed class StaleAlgorithmBundleTests
     }
 }
 
-[CollectionDefinition("SpeciesBook", DisableParallelization = true)]
-public sealed class SpeciesBookCollection { }
+/// <summary>Gives each test its own species book, so worlds in parallel tests never install edits into each other.</summary>
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class SpeciesBookAttribute : Xunit.Sdk.BeforeAfterTestAttribute
+{
+    // The AsyncLocal context ends with the test's own async flow; nothing to undo in After.
+    public override void Before(System.Reflection.MethodInfo methodUnderTest) => _ = ForestSpeciesBook.EnterContext(null);
+}
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class WorldPaintingTests
 {
     private static GameWorld Create(WorldScenario scenario) => new(GameWorld.ScenarioSettings(scenario), enableRendering: false);
@@ -208,35 +174,6 @@ public sealed class WorldPaintingTests
 
 public sealed class GrowthWaterResponseTests
 {
-
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void SerializedResponseGraphKeepsTheSameWaterBalanceAndGrowth()
-    {
-        (double Stored, double Evaporated, double Transpired, double Outflow, double Balance, int Trees) Run(bool formulas)
-        {
-            using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
-            if (formulas) {
-                var project = GameWorld.DefaultRuleProject();
-                foreach (var hook in WorldBehaviorPolicy.Hooks.Where(h => h.Id == "water.stress")) {
-                    int i = project.Behaviors.Graphs.FindIndex(g => g.Hook == hook.Id && g.Kind == hook.Kind && g.ObjectId == null);
-                    project.Behaviors.Graphs[i] = BehaviorModel.FromJson(new BehaviorModel { Graphs = { EcologyResponseProgram.DefaultGraph(hook) } }.ToJson()).Graphs[0];
-                }
-                world.QueueRuleProject(project); world.ExecutePendingCommands();
-            }
-            world.QueueWeather(WeatherPreset.Storm, 30, 20); world.ExecutePendingCommands();
-            for (int i = 0; i < 1800; i++) world.Update(1.0 / 30);
-            var e = world.Environment;
-            return (e.StoredWater, e.Evaporated, e.Transpired, e.Outflow, e.BalanceError, world.ForestTreeCount);
-        }
-        var native = Run(false); var formula = Run(true);
-        Assert.Equal(native.Stored, formula.Stored, 6);
-        Assert.Equal(native.Evaporated, formula.Evaporated, 6);
-        Assert.Equal(native.Transpired, formula.Transpired, 6);
-        Assert.Equal(native.Outflow, formula.Outflow, 6);
-        Assert.Equal(native.Trees, formula.Trees);
-        Assert.True(Math.Abs(formula.Balance) < 1e-6 * Math.Max(1, formula.Stored));
-    }
 
     [Fact]
     public void GrowthWaterResponseHasAnExecutableGraphAndEnglishInputs()

@@ -10,9 +10,7 @@ internal sealed class WorkshopVersions
     internal string? Published { get; private set; }
     internal string? Running { get; private set; }
     internal bool Unsaved => Current != Saved;
-    internal bool TestedCurrent => Tested != null && Tested == Current;
     internal void Observe(string revision) { if (Current == null) Saved = revision; Current = revision; }
-    internal void MarkSaved() => Saved = Current;
     internal void MarkSaved(string capturedRevision) => Saved = capturedRevision;
     internal void CompleteTrial(string capturedRevision) => Tested = capturedRevision;
     internal void MarkPublished(string capturedRevision) => Published = capturedRevision;

@@ -5,12 +5,12 @@ using ForesTycoon.Rules;
 
 namespace ForesTycoon.Editor.Core;
 
-/// <summary>Reopens repairable editor drafts using the same version migrations as the game.</summary>
+/// <summary>Reopens repairable editor drafts of the current project version.</summary>
 internal static class EditorProjectLoader
 {
     internal static RuleProject Prepare(RuleProject project)
     {
-        if (project == null || project.Schema != "forest-rule-project" || project.Version < 1 || project.Version > RuleProject.CurrentVersion || project.Name == null
+        if (project == null || project.Schema != "forest-rule-project" || project.Version != RuleProject.CurrentVersion || project.Name == null
             || project.Tuning == null
             || project.Behaviors?.Graphs == null || project.Behaviors.Graphs.Count > 512 || project.Behaviors.Controllers == null || project.Behaviors.Controllers.Count > 512
             || project.Dynamics?.Stocks == null || project.Dynamics.Stocks.Count > 256 || project.Dynamics.Flows == null || project.Dynamics.Flows.Count > 512
@@ -38,10 +38,10 @@ internal static class EditorProjectLoader
             || project.Rules?.Any(r => r == null || r.Id == null || r.Name == null || r.Scope == null || r.Condition == null
                 || r.ConditionGraph != null && InvalidNodes(r.ConditionGraph) || r.Effects == null || r.Effects.Any(InvalidEffect)) == true)
             throw new InvalidDataException("Hibás szerkesztési objektum vagy nem támogatott kötés.");
-        // Migrate a copy before checking current hooks; reopening a draft must not compile it.
+        // Check a copy against current hooks; reopening a draft must not compile it.
         project = project.Clone();
         project.World?.PrepareCollections();
-        SimulationWorld.MigrateRuleProject(project);
+        SimulationWorld.CompleteRuleProject(project);
         foreach (var graph in project.Behaviors.Graphs)
             if (!WorldBehaviorPolicy.Hooks.Any(h => h.Id == graph.Hook && h.Kind == graph.Kind))
                 throw new InvalidDataException($"Nem támogatott kötés: {graph.Hook} ({graph.Kind}). Gráf: {graph.Name} [{graph.Id}].");

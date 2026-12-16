@@ -46,22 +46,15 @@ partial class SimulationWorld
     {
         _ = PrepareRuleProject(project, _ => 0, prepareExecutables: false);
     }
-    /// <summary>
-    /// Brings an older document to the current version in place: the one migration the game and the editor share.
-    /// Only version 1 documents receive the starter rules; a later rule book is authoritative, even an empty one.
-    /// </summary>
-    internal static void MigrateRuleProject(RuleProject project, bool forRuntime = false)
+    /// <summary>Fills absent lists; for the runtime also binds every hook the draft leaves out to an inactive graph.</summary>
+    internal static void CompleteRuleProject(RuleProject project, bool forRuntime = false)
     {
         project.Rules ??= new(); project.Fields ??= new(); project.RemovedStarters ??= new();
-        bool legacy = project.Version == 1;
-        if (legacy) RuleEngine.AddMissingStarters(project.Rules, project.RemovedStarters);
-        RuleProjectMigrations.UpgradeProject(project);
-        // Only version one inherited missing defaults. Modern drafts stay editable without adding bindings.
-        if (!legacy && !forRuntime) return;
+        if (!forRuntime) return;
         var graphs = project.Behaviors.Graphs;
         foreach (var hook in WorldBehaviorPolicy.Hooks)
             if (!graphs.Any(g => g != null && g.Hook == hook.Id && g.Kind == hook.Kind && !g.ObjectId.HasValue))
-                graphs.Add(legacy ? WorldBehaviorPolicy.DefaultGraph(hook) : WorldBehaviorPolicy.InactiveGraph(hook));
+                graphs.Add(WorldBehaviorPolicy.InactiveGraph(hook));
     }
     internal static RuleProject NormalizeRuleProject(RuleProject project)
     {
@@ -74,7 +67,7 @@ partial class SimulationWorld
     {
         ArgumentNullException.ThrowIfNull(project);
         var copy = project.Clone();
-        if (copy.Schema != "forest-rule-project" || copy.Version < 1 || copy.Version > RuleProject.CurrentVersion || string.IsNullOrWhiteSpace(copy.Name)
+        if (copy.Schema != "forest-rule-project" || copy.Version != RuleProject.CurrentVersion || string.IsNullOrWhiteSpace(copy.Name)
             || copy.Tuning == null || copy.Behaviors?.Graphs == null || copy.Behaviors.Graphs.Count > 512) throw new InvalidDataException("Ismeretlen vagy hiányos szabályprojekt.");
         if (copy.Algorithms is AlgorithmGraphReference algorithms && (algorithms.Revision?.Length != 64
             || !algorithms.Revision.All(char.IsAsciiHexDigit) || string.IsNullOrWhiteSpace(algorithms.BundlePath)
@@ -82,7 +75,7 @@ partial class SimulationWorld
             || !Path.IsPathFullyQualified(algorithms.WorkspaceRoot))) throw new InvalidDataException("Hibás algoritmusgráf-hivatkozás.");
         copy.World?.Validate();
         foreach (var species in copy.World?.Species ?? new()) _ = ShapeOverride(species);
-        MigrateRuleProject(copy, forRuntime: true);
+        CompleteRuleProject(copy, forRuntime: true);
         _ = new PresentationProfile(copy.Presentation);
         var tuning = GameTuning.FromOverrides(copy.Tuning);
         var runtime = new DynamicsRuntime(copy.Dynamics, RuleWorldFields, readWorld);

@@ -10,7 +10,7 @@ namespace ForesTycoon
             WorldCommandKind.SetRuleProject => new SetRuleProjectCommand(record.RuleJson),
             WorldCommandKind.SetBehaviors => new SetBehaviorsCommand(record.RuleJson),
             WorldCommandKind.SetTuning => new SetTuningCommand(record.RuleJson),
-            WorldCommandKind.EditElevation => new EditElevationCommand(record.A, record.B, record.C, record.D, record.Flag),
+            WorldCommandKind.EditElevation => new EditElevationCommand(record.A, record.B, record.C, record.D),
             // C carries the surface; old saves have 0, the asphalt every earlier road was built with.
             WorldCommandKind.RoadPath => new RoadPathCommand(record.A, record.B, record.Flag,
                 Enum.IsDefined((RoadPaving)record.C) ? (RoadPaving)record.C

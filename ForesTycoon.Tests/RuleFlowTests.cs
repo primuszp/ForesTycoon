@@ -4,7 +4,7 @@ namespace ForesTycoon.Tests;
 /// Flows: the system-dynamics building block. What leaves one stock arrives in another (or leaves the model through a
 /// named sink); never more than the source holds; shared among neighbours evenly or downhill; totalled in a ledger.
 /// </summary>
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class RuleFlowTests
 {
     private static GameWorld World() => new(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);

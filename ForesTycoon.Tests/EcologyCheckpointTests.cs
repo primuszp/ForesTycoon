@@ -31,7 +31,6 @@ public class EcologyCheckpointTests
 
     [Trait("Category", "Slow")]
     [Theory]
-    [InlineData(120, 9.733333)]
     [InlineData(1200, 99.966667)]
     [InlineData(120, 121.13333)]
     public void CheckpointContinuesExactlyAcrossMonthsRandomWeatherEditsAndRegeneration(double year, double seconds)

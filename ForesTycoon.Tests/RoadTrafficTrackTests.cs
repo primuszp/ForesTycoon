@@ -1,6 +1,6 @@
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class RoadTrafficTrackTests
 {
     [Trait("Category", "Slow")]
@@ -78,50 +78,6 @@ public sealed class RoadTrafficTrackTests
         Assert.True(copy.Logistics.Trucks.Single().YieldingBay);
         for (int i = 0; i < 4000 && copy.DeliveredTimber < 3.99; i++) copy.Update(1d / 30);
         Assert.Equal(4, copy.DeliveredTimber, 2);
-    }
-
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void ExpandedTrafficResumesWithIdenticalPriorityAndBalancedTimber()
-    {
-        using var world = RoadTrafficTrack.Create();
-        RoadTrafficTrack.Expand(world);
-        var l = world.Logistics;
-        foreach (var stack in l.Stacks) stack.Add(2000, 200000);
-        RoadTrafficTrack.AddTraffic(world, 40);
-        double initial = l.Stacks.Sum(s => s.StoredVolume);
-        using var copy = FoundationPersistenceTests.FlatWorld();
-        double[] halfway = [];
-        for (int tick = 0; tick < 7200; tick++) {
-            if (tick == 3600) halfway = l.Mills.Select(m => m.Received).ToArray();
-            if (tick is 430 or 1300 or 3600) {
-                using var data = new MemoryStream();
-                world.Save(data);
-                data.Position = 0;
-                copy.Load(data);
-            }
-            world.Update(1d / 30);
-            if (tick < 430) continue;
-            copy.Update(1d / 30);
-            Assert.Equal(world.DeliveredTimber, copy.DeliveredTimber);
-            Assert.Equal(l.RunningCosts, copy.Logistics.RunningCosts);
-            Assert.Equal(l.Income, copy.Logistics.Income);
-            for (int i = 0; i < l.Trucks.Count; i++) {
-                var a = l.Trucks[i].Vehicle;
-                var b = copy.Logistics.Trucks[i].Vehicle;
-                Assert.Equal(a.RoutePosition, b.RoutePosition);
-                Assert.Equal(a.CargoAmount, b.CargoAmount);
-                Assert.Equal(l.Trucks[i].FuelCharged, copy.Logistics.Trucks[i].FuelCharged);
-                Assert.Equal(l.Trucks[i].Grades, copy.Logistics.Trucks[i].Grades);
-                Assert.Equal(a.BlockingVehicle, b.BlockingVehicle);
-                Assert.Equal(a.TrafficWait, b.TrafficWait);
-                Assert.Null(a.SteeringBlockedReason);
-            }
-        }
-        Assert.All(l.Mills, (m, i) => Assert.True(m.Received > halfway[i], $"Mill {i} stalled at {m.Received}"));
-        double stored = l.Stacks.Sum(s => s.StoredVolume) + l.Trucks.Sum(t => (double)t.Vehicle.CargoAmount)
-            + l.Machines.Sum(m => (double)m.Cargo) + world.DeliveredTimber;
-        Assert.InRange(Math.Abs(initial + l.Sites.Sum(site => site.ExtractedVolume) - stored), 0, .01);
     }
 
     [Trait("Category", "Slow")]

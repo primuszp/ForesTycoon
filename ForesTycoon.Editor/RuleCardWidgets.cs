@@ -7,7 +7,6 @@ internal sealed class RuleCardWidgets(RuleWorkspaceUiState state)
 {
     internal const float ListWidth = 300;
     internal Dictionary<string, Vec2> Anchors { get; } = new();
-    private ref bool scrollRuleCard => ref state.ScrollRuleCard;
     internal bool Entry(string id, string name, string kind, bool selected, bool enabled, Action select, Action<bool> enable, string tooltip)
     {
         ImGui.PushID(id);
@@ -23,7 +22,7 @@ internal sealed class RuleCardWidgets(RuleWorkspaceUiState state)
         if (picked) select();
         if (ImGui.IsItemHovered()) ImGui.SetTooltip(tooltip);
         ImGui.PopID();
-        if (selected && scrollRuleCard) { ImGui.SetScrollHereY(.4f); scrollRuleCard = false; }
+        if (selected && state.ScrollRuleCard) { ImGui.SetScrollHereY(.4f); state.ScrollRuleCard = false; }
         return on != enabled;
     }
 }

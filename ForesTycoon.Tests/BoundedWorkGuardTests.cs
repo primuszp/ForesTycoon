@@ -1,6 +1,6 @@
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public class BoundedWorkGuardTests
 {
     private static IEnumerable<int> Unit(Action action) { action(); yield return 1; }

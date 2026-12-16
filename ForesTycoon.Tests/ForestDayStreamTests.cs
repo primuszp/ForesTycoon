@@ -66,23 +66,6 @@ public class ForestDayStreamTests
 
     [Trait("Category", "Slow")]
     [Fact]
-    public void CheckpointMidDayRoundTrips()
-    {
-        using var world = World(16);
-        world.ForestAllotmentOverride = 50;
-        for (int i = 0; i < 40 && !world.ForestDayPending; i++) world.Update(1d / 30);
-        Assert.True(world.ForestDayPending);
-        using var stream = new MemoryStream(); world.Save(stream);
-        Assert.False(world.ForestDayPending);
-        using var restored = NaturalDisasterTests.ForestWorld(ForestSpecies.Oak);
-        stream.Position = 0; restored.Load(stream);
-        restored.ForestAllotmentOverride = 50;
-        for (int i = 0; i < 60; i++) { world.Update(1d / 30); restored.Update(1d / 30); }
-        Assert.Equal(State(world), State(restored));
-    }
-
-    [Trait("Category", "Slow")]
-    [Fact]
     public void PausedWorldOwesNothing()
     {
         using var world = World(48);

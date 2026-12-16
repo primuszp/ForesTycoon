@@ -22,8 +22,8 @@ internal sealed class DynamicsEditorView
     }
     internal BehaviorEditorView EquationEditor => equation;
     internal DynamicsModel Document => editorState.Capture();
-    internal EditorReadList<DynamicsStockView> Stocks => editorState.Stocks;
-    internal EditorReadList<DynamicsFlowView> Flows => editorState.Flows;
+    internal IReadOnlyList<DynamicsStock> Stocks => editorState.Stocks;
+    internal IReadOnlyList<DynamicsFlow> Flows => editorState.Flows;
     internal HashSet<string> NamedValues() => editorState.NamedValues();
     internal void Load(DynamicsModel value) { editorState.Load(value); ResetSelection(); }
     internal void ResetSelection()

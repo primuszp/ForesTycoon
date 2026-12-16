@@ -24,7 +24,6 @@ internal sealed class EditorHistoryService<T> where T : notnull
     private readonly Func<T, T, string> describe;
     private readonly EditorHistory<T> history;
     private EditToken? active;
-    internal event Action? Recorded;
     internal event Action? EditStarted;
     internal event Action<bool>? EditFinished;
     internal bool IsEditing => active != null;
@@ -95,7 +94,6 @@ internal sealed class EditorHistoryService<T> where T : notnull
         return result;
     }
 
-    internal bool CancelEdit() => active?.Cancel() == true;
 
     internal bool Undo()
     {
@@ -113,7 +111,7 @@ internal sealed class EditorHistoryService<T> where T : notnull
     private bool Record(T state, string summary)
     {
         if (!history.Record(state, summary)) return false;
-        Recorded?.Invoke(); return true;
+        return true;
     }
 
     private bool Move(int index, string summary)

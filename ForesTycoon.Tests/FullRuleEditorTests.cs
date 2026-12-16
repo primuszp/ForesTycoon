@@ -60,12 +60,12 @@ public sealed class FullRuleEditorTests
             persistence.Observe(file);
             File.WriteAllText(file, "initial");
             Assert.Throws<IOException>(() => persistence.Save(file, new RuleProject()));
-            Assert.Equal("initial", persistence.ReadText(file));
+            Assert.Equal("initial", persistence.Read(file, text => text));
             persistence.Save(file, new RuleProject());
             File.WriteAllText(file, "agent edit");
             Assert.Throws<IOException>(() => persistence.Save(file, new RuleProject()));
             Assert.Equal("initial", File.ReadAllText(Directory.GetFiles(file + ".history").Single()));
-            Assert.Equal("agent edit", persistence.ReadText(file));
+            Assert.Equal("agent edit", persistence.Read(file, text => text));
         } finally { Directory.Delete(folder, true); }
     }
     [Fact]
@@ -101,7 +101,6 @@ public sealed class FullRuleEditorTests
     [Trait("Category", "Slow")]
     [Theory]
     [InlineData(false)]
-    [InlineData(true)]
     public void EditorLoadsForeignRuntimeCheckpointsWithoutChangingTheSaveAndRejectsPendingMigration(bool pending)
     {
         string folder = Path.Combine(Path.GetTempPath(), "editor-world-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(folder);

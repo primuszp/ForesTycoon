@@ -5,9 +5,6 @@ using ImGuiNET;
 namespace ForesTycoon.Editor;
 internal sealed partial class RuleWorkspaceView
 {
-    private ref bool scrollRuleCard => ref ui.Rules.ScrollRuleCard;
-    private ref string requestedResponseOff => ref ui.Rules.RequestedResponseOff;
-    private ref double requestedResponseValue => ref ui.Rules.RequestedResponseValue;
     private void ProcessRuleCard(BehaviorGraph graph)
     {
         var hook = WorldBehaviorPolicy.Hooks.Single(h => h.Id == graph.Hook && h.Kind == graph.Kind);
@@ -46,18 +43,18 @@ internal sealed partial class RuleWorkspaceView
         Facts(graph.Name, "Értéket számol", when, graph.Disabled ? Array.Empty<string>() : reads, info.Result, consumers, !graph.Disabled,
             graph.Disabled ? $"Kikapcsolva: a gráf helyett mindig {(graph.DisabledValue ?? 0).ToString("G12", System.Globalization.CultureInfo.GetCultureInfo("hu-HU"))} {hook.Unit} az eredmény. {info.FixedMeaning}"
                 : "Kikapcsoláskor előbb kiválasztod a helyettesítő értéket. A gráf megmarad, visszakapcsoláskor ismét az összefüggése fut.");
-        if (requestedResponseOff == graph.Id) {
+        if (ui.Rules.RequestedResponseOff == graph.Id) {
             ImGui.TextWrapped("Mi legyen az eredmény, amíg ez a szabály ki van kapcsolva?");
-            ImGui.InputDouble("Fix eredmény" + (hook.Unit.Length > 0 ? " (" + hook.Unit + ")" : ""), ref requestedResponseValue, 0, 0, "%.12g");
+            ImGui.InputDouble("Fix eredmény" + (hook.Unit.Length > 0 ? " (" + hook.Unit + ")" : ""), ref ui.Rules.RequestedResponseValue, 0, 0, "%.12g");
             ImGui.TextWrapped(info.FixedMeaning);
-            bool valid = double.IsFinite(requestedResponseValue) && requestedResponseValue >= hook.Min && requestedResponseValue <= hook.Max;
+            bool valid = double.IsFinite(ui.Rules.RequestedResponseValue) && ui.Rules.RequestedResponseValue >= hook.Min && ui.Rules.RequestedResponseValue <= hook.Max;
             if (!valid) ImGui.TextWrapped($"Az érték {RuleSentence.Number(hook.Min)} és {RuleSentence.Number(hook.Max)} közé essen.");
             ImGui.BeginDisabled(!valid);
             if (ImGui.Button("Kikapcsolás ezzel az eredménnyel")) {
-                behaviors.SetAvailability(graph.Id, true, requestedResponseValue); pendingCommonChange = true; requestedResponseOff = null;
+                behaviors.SetAvailability(graph.Id, true, ui.Rules.RequestedResponseValue); pendingCommonChange = true; ui.Rules.RequestedResponseOff = null;
             }
             RuleCardAnchors["off.confirm"] = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
-            ImGui.EndDisabled(); ImGui.SameLine(); if (ImGui.Button("Mégsem")) requestedResponseOff = null;
+            ImGui.EndDisabled(); ImGui.SameLine(); if (ImGui.Button("Mégsem")) ui.Rules.RequestedResponseOff = null;
             RuleCardAnchors["off.cancel"] = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
             ImGui.Separator();
         }
@@ -71,7 +68,7 @@ internal sealed partial class RuleWorkspaceView
     private void RequestResponseAvailability(BehaviorGraph graph, bool enabled)
     {
         ShowCommonRule("behavior:" + graph.Id);
-        if (enabled) { behaviors.SetAvailability(graph.Id, false); pendingCommonChange = true; requestedResponseOff = null; }
-        else { requestedResponseOff = graph.Id; requestedResponseValue = graph.DisabledValue ?? ResponseRuleDescription.For(graph.Hook).SuggestedOffValue; }
+        if (enabled) { behaviors.SetAvailability(graph.Id, false); pendingCommonChange = true; ui.Rules.RequestedResponseOff = null; }
+        else { ui.Rules.RequestedResponseOff = graph.Id; ui.Rules.RequestedResponseValue = graph.DisabledValue ?? ResponseRuleDescription.For(graph.Hook).SuggestedOffValue; }
     }
 }

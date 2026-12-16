@@ -33,7 +33,6 @@ namespace ForesTycoon.Editor
             {
                 EditorMaintenanceBenchmark.Run(args.Length == 2 ? args[1] : "artifacts/editor-next/maintenance-benchmark.json"); return;
             }
-            if (args.Length == 1 && args[0] == "--rules-benchmark") { RuleOptimizationBenchmark.Run(); return; }
             if (args.Length == 1 && args[0] == "--check-editor-coverage")
             {
                 using var world = WorldLoader.CreateProject(GameWorld.DefaultRuleProject());

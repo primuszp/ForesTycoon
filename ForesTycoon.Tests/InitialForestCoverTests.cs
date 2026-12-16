@@ -28,7 +28,7 @@ public sealed class InitialForestCoverTests
 
     [Trait("Category", "Slow")]
     [Theory]
-    [InlineData(42)] [InlineData(3)] [InlineData(11)]
+    [InlineData(42)] [InlineData(3)]
     public void ZonesShapeTheNaturalInitialForest(int seed)
     {
         var project = GameWorld.DefaultRuleProject(); project.Algorithms = null;

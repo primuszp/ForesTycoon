@@ -20,8 +20,6 @@ internal sealed class RuleObjectBrowserView(RuleObjectBrowserContext context)
     private RuleBookSession ruleBook => context.Book;
     private void OpenRule(int index) => context.OpenRule(index);
 
-    private ref string selectedObject => ref state.SelectedObject;
-    private ref string objectFilter => ref state.ObjectFilter;
     private (string Scope, int Frame, int Count) objectCount = (null, -1000, 0);
 
     /// <summary>One node of the hierarchy; concrete kinds are selectable, abstract ones only when <paramref name="abstractSelectable"/>.</summary>
@@ -51,26 +49,26 @@ internal sealed class RuleObjectBrowserView(RuleObjectBrowserContext context)
     {
         if (EditorStyle.QuietButton("Futó játék adatainak frissítése", "Egyszeri pillanatképet kér a játéktól. Automatikus frissítés szüneteltetett játékban történik.")) context.RefreshCatalog();
         ImGui.TextWrapped(context.LiveStatus());
-        selectedObject ??= Objects.Entities.FirstOrDefault(e => RuleEngine.Scope(e.Id) != null)?.Id ?? Objects.Entities.FirstOrDefault()?.Id;
+        state.SelectedObject ??= Objects.Entities.FirstOrDefault(e => RuleEngine.Scope(e.Id) != null)?.Id ?? Objects.Entities.FirstOrDefault()?.Id;
         var rules = ruleBook.Entries;
         var uses = ruleBook.FieldUses().ToDictionary(u => u.Key, StringComparer.Ordinal);
 
         EditorStyle.BeginPanel("objects-tree", new Vec2(300, 0));
         EditorStyle.Section("Objektumok a játékból");
         ImGui.SetNextItemWidth(-1);
-        ImGui.InputTextWithHint("##object-filter", "Keresés: objektum vagy mező…", ref objectFilter, 64);
+        ImGui.InputTextWithHint("##object-filter", "Keresés: objektum vagy mező…", ref state.ObjectFilter, 64);
         ImGui.Spacing();
         // Families (a root with descendants) first; standalone kinds — data records, settings — grouped below by name.
-        string filter = objectFilter.Trim();
+        string filter = state.ObjectFilter.Trim();
         var roots = Objects.Roots.ToList();
-        foreach (var root in roots.Where(r => Objects.Children(r.Id).Any())) ObjectNode(root, selectedObject, id => selectedObject = id, true, filter);
+        foreach (var root in roots.Where(r => Objects.Children(r.Id).Any())) ObjectNode(root, state.SelectedObject, id => state.SelectedObject = id, true, filter);
         var single = roots.Where(r => !Objects.Children(r.Id).Any() && (filter.Length == 0 || MatchesObject(r, filter)))
             .OrderBy(r => r.Name, StringComparer.CurrentCulture).ToList();
         if (single.Count > 0) {
             ImGui.Spacing();
             if (filter.Length > 0) ImGui.SetNextItemOpen(true);
             if (ImGui.TreeNodeEx($"Önálló objektumok ({single.Count})##standalone", ImGuiTreeNodeFlags.FramePadding | ImGuiTreeNodeFlags.SpanAvailWidth)) {
-                foreach (var e in single) ObjectNode(e, selectedObject, id => selectedObject = id, true, filter);
+                foreach (var e in single) ObjectNode(e, state.SelectedObject, id => state.SelectedObject = id, true, filter);
                 ImGui.TreePop();
             }
         }
@@ -80,13 +78,13 @@ internal sealed class RuleObjectBrowserView(RuleObjectBrowserContext context)
 
         ImGui.SameLine();
         EditorStyle.BeginPanel("objects-card", Vec2.Zero);
-        var entity = Objects.Find(selectedObject);
+        var entity = Objects.Find(state.SelectedObject);
         if (entity == null) EditorStyle.Text(HudTheme.Muted, "Válassz egy objektumot a bal oldali fából.");
         else ObjectCard(world, entity, rules, uses);
         ImGui.EndChild();
     }
 
-    private void ObjectCard(GameWorld world, RuleEntitySchema e, IReadOnlyList<RuleView> rules, Dictionary<string, RuleFieldUse> uses)
+    private void ObjectCard(GameWorld world, RuleEntitySchema e, IReadOnlyList<WorldRule> rules, Dictionary<string, RuleFieldUse> uses)
     {
         var scope = RuleEngine.Scope(e.Id);
         // Breadcrumb: every ancestor is a link.
@@ -94,7 +92,7 @@ internal sealed class RuleObjectBrowserView(RuleObjectBrowserContext context)
         for (int i = 0; i < lineage.Count; i++) {
             if (i > 0) { ImGui.SameLine(0, 6); EditorStyle.Text(HudTheme.Muted, "›"); ImGui.SameLine(0, 6); }
             if (i == lineage.Count - 1) EditorStyle.Text(HudTheme.Parchment, lineage[i].Name);
-            else if (EditorStyle.QuietButton(lineage[i].Name + "##crumb" + i)) selectedObject = lineage[i].Id;
+            else if (EditorStyle.QuietButton(lineage[i].Name + "##crumb" + i)) state.SelectedObject = lineage[i].Id;
         }
         EditorStyle.Title(e.Name, true);
         if (e.Help.Length > 0) { ImGui.PushTextWrapPos(); EditorStyle.Text(HudTheme.Muted, e.Help); ImGui.PopTextWrapPos(); }
@@ -152,11 +150,11 @@ internal sealed class RuleObjectBrowserView(RuleObjectBrowserContext context)
     {
         EditorStyle.Text(HudTheme.Parchment, display + (many ? " (több)" : "")); ImGui.SameLine(0, 8);
         EditorStyle.Text(HudTheme.Muted, "→"); ImGui.SameLine(0, 8);
-        if (EditorStyle.Chip(Objects.Find(target)?.Name ?? target, EditorStyle.InputKind, id, true)) selectedObject = target;
+        if (EditorStyle.Chip(Objects.Find(target)?.Name ?? target, EditorStyle.InputKind, id, true)) state.SelectedObject = target;
         if (ImGui.IsItemHovered()) ImGui.SetTooltip(help + "\nKépletben: " + usage + "mező\nKattintás: a kapcsolt objektum.");
     }
 
-    private void FieldTable(GameWorld world, RuleEntitySchema e, RuleScope scope, List<RuleFieldSchema> fields, IReadOnlyList<RuleView> rules,
+    private void FieldTable(GameWorld world, RuleEntitySchema e, RuleScope scope, List<RuleFieldSchema> fields, IReadOnlyList<WorldRule> rules,
         Dictionary<string, RuleFieldUse> uses, string id)
     {
         if (!ImGui.BeginTable(id, 5, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.BordersInnerH)) return;

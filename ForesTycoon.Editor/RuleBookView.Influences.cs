@@ -8,16 +8,11 @@ namespace ForesTycoon.Editor;
 
 internal sealed partial class RuleBookView
 {
-    private RuleBookSession.InfluenceCommands influenceEditor => ruleBook.Influences;
-    private ref int selectedInfluence => ref state.SelectedInfluence;
-    private ref int selectedTerm => ref state.SelectedTerm;
-    private ref int influencePreviewId => ref state.InfluencePreviewId;
-    private ref float influencePreviewYears => ref state.InfluencePreviewYears;
+    private RuleInfluenceEditor influenceEditor => ruleBook.Influences;
 
     // The rule card's tab: 0 the graph, 1 a trial, 2 the rule's settings, 3 its description.
-    private ref int ruleCardTab => ref state.RuleCardTab;
 
-    private void InfluenceArea(GameWorld world, RuleView rule)
+    private void InfluenceArea(GameWorld world, WorldRule rule)
     {
         EditorStyle.BeginPanel("influence-editor", Vec2.Zero);
         ImGui.PushTextWrapPos(0);
@@ -44,11 +39,11 @@ internal sealed partial class RuleBookView
         var sentences = Sentences(world, rule.Scope);
         InfluenceSentences = ruleBook.Describe(rule, sentences);
         string current = null;
-        if (rule.Effects.Count > 0 && rule.Effects[Math.Clamp(selectedInfluence, 0, rule.Effects.Count - 1)] is { } shown && shown.Influence.Terms.Count > 0)
-            current = ruleBook.DescribeTerm(shown, shown.Influence.Terms[Math.Clamp(selectedTerm, 0, shown.Influence.Terms.Count - 1)], sentences);
+        if (rule.Effects.Count > 0 && rule.Effects[Math.Clamp(state.SelectedInfluence, 0, rule.Effects.Count - 1)] is { } shown && shown.Influence.Terms.Count > 0)
+            current = ruleBook.DescribeTerm(shown, shown.Influence.Terms[Math.Clamp(state.SelectedTerm, 0, shown.Influence.Terms.Count - 1)], sentences);
 
-        EditorStyle.Tabs("rule-tab", new[] { "Kapcsolatok", rule.Schedule == "passage" ? "Áthaladás próbája" : "Próba", "Beállítások", "Leírás" }, ref ruleCardTab);
-        switch (ruleCardTab)
+        EditorStyle.Tabs("rule-tab", new[] { "Kapcsolatok", rule.Schedule == "passage" ? "Áthaladás próbája" : "Próba", "Beállítások", "Leírás" }, ref state.RuleCardTab);
+        switch (state.RuleCardTab)
         {
             case 1: InfluencePreviewArea(world, rule, scope); StumpComparisonArea(world, rule); break;
             case 2: RuleSettings(world, rule, ref scope, ref changed); break;
@@ -77,8 +72,8 @@ internal sealed partial class RuleBookView
             ImGui.PushTextWrapPos(0);
             if (rule.Effects.Count > 0)
             {
-                selectedInfluence = Math.Clamp(selectedInfluence, 0, rule.Effects.Count - 1);
-                var effect = rule.Effects[selectedInfluence]; var influence = effect.Influence;
+                state.SelectedInfluence = Math.Clamp(state.SelectedInfluence, 0, rule.Effects.Count - 1);
+                var effect = rule.Effects[state.SelectedInfluence]; var influence = effect.Influence;
                 void EditEffect(Action<RuleEffect> edit) => influenceEditor.EditEffect(rule, effect, edit);
                 if (current != null)
                 {
@@ -142,12 +137,12 @@ internal sealed partial class RuleBookView
                     if (influence.Terms.Count < RuleInfluenceEditor.TermLimit && ImGui.Button(effect.Mode == "action" ? "+ Kiváltó kapcsolat" : "+ Állandó hatás"))
                     {
                         var added = influenceEditor.AddTerm(rule, effect);
-                        if (added != null) { selectedTerm = influence.Terms.IndexOf(added); changed = true; }
+                        if (added != null) { state.SelectedTerm = influence.Terms.IndexOf(added); changed = true; }
                     }
                     if (influence.Terms.Count > 0)
                     {
-                        selectedTerm = Math.Clamp(selectedTerm, 0, influence.Terms.Count - 1);
-                        var term = influence.Terms[selectedTerm];
+                        state.SelectedTerm = Math.Clamp(state.SelectedTerm, 0, influence.Terms.Count - 1);
+                        var term = influence.Terms[state.SelectedTerm];
                         void EditTerm(Action<InfluenceTerm> edit) => influenceEditor.EditTerm(rule, effect, term, edit);
                         ImGui.Separator();
                         string termName = term.Name;
@@ -289,7 +284,7 @@ internal sealed partial class RuleBookView
     }
 
     /// <summary>The settings tab: name, scope, schedule, the rule's condition, own fields and the starter it came from.</summary>
-    private void RuleSettings(GameWorld world, RuleView rule, ref RuleScope scope, ref bool changed)
+    private void RuleSettings(GameWorld world, WorldRule rule, ref RuleScope scope, ref bool changed)
     {
         ImGui.PushItemWidth(-EditorStyle.LabelWidth());
         EditorStyle.Section("Alapadatok");
@@ -316,7 +311,7 @@ internal sealed partial class RuleBookView
         EditorStyle.Text(HudTheme.Muted, rule.ConditionGraph != null || rule.Condition.Length > 0
             ? "Ez a szabály csak akkor hat, ha a teljesülési feltétele igaz."
             : "Nincs feltétel: a szabály minden futáskor hat. A kapcsolatoknak saját feltételeik is lehetnek.");
-        if (ImGui.Button("Feltétel és számítási csomópontok szerkesztése")) { editRuleCalculation = true; selectedCalculation = -1; }
+        if (ImGui.Button("Feltétel és számítási csomópontok szerkesztése")) { state.EditRuleCalculation = true; state.SelectedCalculation = -1; }
         DrawCustomFields(world, rule.Scope);
         if (rule.Template.Length > 0)
         {
@@ -344,33 +339,33 @@ internal sealed partial class RuleBookView
         return $"{ObjectDisplay(scope.Id, scope.Id)} {order + 1}{where} · {string.Join(" · ", facts)}";
     }
 
-    private void InfluencePreviewArea(GameWorld world, RuleView rule, RuleScope scope)
+    private void InfluencePreviewArea(GameWorld world, WorldRule rule, RuleScope scope)
     {
         if (rule.Schedule == "passage") { PassagePreviewArea(world, rule); return; }
         // Folded when the rule has its own comparison trial below, so the two do not crowd each other.
         {
             EditorStyle.Text(HudTheme.Muted, "A tesztvilág egy objektumán mutatja, mit tenne a szabály, változatlan környezettel. Nem ír a világba.");
             var elements = scope.Elements(world);
-            if (!elements.Contains(influencePreviewId)) influencePreviewId = elements.FirstOrDefault(-1);
-            if (influencePreviewId < 0) { ImGui.TextUnformatted("Nincs ilyen objektum a tesztvilágban."); return; }
-            int order = Array.IndexOf(elements, influencePreviewId);
+            if (!elements.Contains(state.InfluencePreviewId)) state.InfluencePreviewId = elements.FirstOrDefault(-1);
+            if (state.InfluencePreviewId < 0) { ImGui.TextUnformatted("Nincs ilyen objektum a tesztvilágban."); return; }
+            int order = Array.IndexOf(elements, state.InfluencePreviewId);
             ImGui.SetNextItemWidth(-1);
-            if (ImGui.BeginCombo("##preview-object", DescribeElement(world, scope, influencePreviewId, order), ImGuiComboFlags.HeightLarge))
+            if (ImGui.BeginCombo("##preview-object", DescribeElement(world, scope, state.InfluencePreviewId, order), ImGuiComboFlags.HeightLarge))
             {
                 for (int i = 0; i < Math.Min(elements.Length, 400); i++)
-                    if (ImGui.Selectable(DescribeElement(world, scope, elements[i], i) + "##e" + elements[i], elements[i] == influencePreviewId)) influencePreviewId = elements[i];
+                    if (ImGui.Selectable(DescribeElement(world, scope, elements[i], i) + "##e" + elements[i], elements[i] == state.InfluencePreviewId)) state.InfluencePreviewId = elements[i];
                 if (elements.Length > 400) EditorStyle.Text(HudTheme.Muted, $"…és még {elements.Length - 400}; a többit a térképen választhatod.");
                 ImGui.EndCombo();
             }
             PreviewMap(world, scope, elements);
-            ImGui.SetNextItemWidth(200); ImGui.SliderFloat("Eltelt idő (erdőév)", ref influencePreviewYears, .01f, 1, "%.3f");
-            if (rule.Schedule == "month" && ImGui.SmallButton("Egy erdőhónap időtartama")) influencePreviewYears = 1f / 12;
+            ImGui.SetNextItemWidth(200); ImGui.SliderFloat("Eltelt idő (erdőév)", ref state.InfluencePreviewYears, .01f, 1, "%.3f");
+            if (rule.Schedule == "month" && ImGui.SmallButton("Egy erdőhónap időtartama")) state.InfluencePreviewYears = 1f / 12;
             var active = world.RuleBook.Rules.FirstOrDefault(r => r.Id == rule.Id && r.Scope == rule.Scope);
             if (active != null && active.Effects.All(e => e.Influence != null))
             {
                 try
                 {
-                    foreach (var row in world.RuleBook.PreviewInfluences(world, rule.Id, influencePreviewId, influencePreviewYears))
+                    foreach (var row in world.RuleBook.PreviewInfluences(world, rule.Id, state.InfluencePreviewId, state.InfluencePreviewYears))
                     {
                         if (active.Effects.Any(e => e.Target == row.Target && e.Mode == "action"))
                         {
@@ -414,7 +409,7 @@ internal sealed partial class RuleBookView
             float d = Vec2.DistanceSquared(p, mouse);
             if (hover && d < best) { best = d; nearest = id; }
         }
-        int selected = ElementTile(world, scope, influencePreviewId);
+        int selected = ElementTile(world, scope, state.InfluencePreviewId);
         if (selected >= 0)
         {
             var p = at + new Vec2(selected / rows + .5f, selected % rows + .5f) * cell;
@@ -423,7 +418,7 @@ internal sealed partial class RuleBookView
         if (nearest >= 0)
         {
             ImGui.SetTooltip(DescribeElement(world, scope, nearest, Array.IndexOf(elements, nearest)) + "\nKattintás: ezt próbáld ki.");
-            if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) influencePreviewId = nearest;
+            if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) state.InfluencePreviewId = nearest;
         }
         ImGui.SameLine(); EditorStyle.Text(HudTheme.Muted, "Kattints egy pontra a térképen,\nvagy válassz a fenti listából.");
     }

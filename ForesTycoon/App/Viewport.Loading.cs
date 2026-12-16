@@ -64,7 +64,7 @@ namespace ForesTycoon
                     if (startupForestDetailMode is ForestDetailMode mode)
                         world.Graphics.ForestQuality.Mode = mode;
                     else if (RememberDisplayPreferences)
-                        world.Graphics.ForestQuality.Mode = ForestDetailPreference.Read();
+                        world.Graphics.ForestQuality.Mode = DisplayPreference.Read(DisplayPreference.ForestDetailFile, ForestDetailMode.Adaptive);
                     frameClock.Reset();
                     SetupViewport();
                 }

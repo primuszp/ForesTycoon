@@ -22,6 +22,24 @@ namespace ForesTycoon
         private int captureParcelTile = -1, captureU, captureV, captureRoadU = -1, captureRoadV, captureRailTile = -1;
 
         /// <summary>Puts the pointer over a tile, as the player's mouse would, for scripted tool shots.</summary>
+        private void SaveCapture(string name)
+        {
+            Directory.CreateDirectory(captureDirectory);
+            FramebufferCapture.SavePng(Path.Combine(captureDirectory, name + ".png"), FramebufferWidth, FramebufferHeight);
+        }
+
+        // Frame the whole capture stroke in the view the build panel leaves free, as the network plan does.
+        private void FrameCaptureStroke()
+        {
+            var map = world.Map;
+            if (captureRoadU < 0 || !world.TryGetTileCenter(map.GetTile(captureRoadU, captureRoadV).Id, out var first)
+                || !world.TryGetTileCenter(map.GetTile(captureRoadU + 9, captureRoadV + 4).Id, out var last)) return;
+            var area = RuntimeHud.PlanArea(Width, Height, toolbarBottom);
+            FocusBounds(Vector3.ComponentMin(first, last), Vector3.ComponentMax(first, last), area.Width, area.Height);
+            screenX += (Width - area.Left - area.Right) * .5 / zoom;
+            screenY += (area.Top + area.Bottom - Height) * .5 / zoom;
+        }
+
         private void HoverTile(int u, int v)
         {
             var tile = world.Map.GetTile(u, v);
@@ -40,8 +58,7 @@ namespace ForesTycoon
             void Save(string name)
             {
                 System.Console.WriteLine($"Capture {name}: forest resident={world.ForestResidentLods}, rebuilt={world.ForestChunkRebuilds}, visible={world.VisibleChunkCount}, CPU={world.ForestCpuPayloadBytes}, GPU={world.ForestGpuPayloadBytes}, enhanced={world.Graphics.Enhanced}, grid={world.Graphics.ShowGrid}");
-                Directory.CreateDirectory(captureDirectory);
-                FramebufferCapture.SavePng(Path.Combine(captureDirectory, name + ".png"), FramebufferWidth, FramebufferHeight);
+                SaveCapture(name);
             }
 
             if (CaptureTraffic) {
@@ -272,14 +289,7 @@ namespace ForesTycoon
                         for (int du = -r; du <= r && captureRoadU < 0; du++)
                             for (int dv = -r; dv <= r && captureRoadU < 0; dv++)
                                 if (Clear(cu + du - 5, cv + dv - 2)) { captureRoadU = cu + du - 5; captureRoadV = cv + dv - 2; }
-                    // Frame the whole stroke in the view the build panel leaves free, as the network plan does.
-                    if (captureRoadU >= 0 && world.TryGetTileCenter(map.GetTile(captureRoadU, captureRoadV).Id, out var first)
-                        && world.TryGetTileCenter(map.GetTile(captureRoadU + 9, captureRoadV + 4).Id, out var last)) {
-                        var area = RuntimeHud.PlanArea(Width, Height, toolbarBottom);
-                        FocusBounds(Vector3.ComponentMin(first, last), Vector3.ComponentMax(first, last), area.Width, area.Height);
-                        screenX += (Width - area.Left - area.Right) * .5 / zoom;
-                        screenY += (area.Top + area.Bottom - Height) * .5 / zoom;
-                    }
+                    FrameCaptureStroke();
                     break;
                 }
                 case 800:
@@ -352,14 +362,7 @@ namespace ForesTycoon
                     interaction.CancelGesture();
                     if (captureRoadU < 0) break;
                     SelectTool(TerrainEditTool.RailTrack);
-                    var map = world.Map;
-                    if (world.TryGetTileCenter(map.GetTile(captureRoadU, captureRoadV).Id, out var first)
-                        && world.TryGetTileCenter(map.GetTile(captureRoadU + 9, captureRoadV + 4).Id, out var last)) {
-                        var area = RuntimeHud.PlanArea(Width, Height, toolbarBottom);
-                        FocusBounds(Vector3.ComponentMin(first, last), Vector3.ComponentMax(first, last), area.Width, area.Height);
-                        screenX += (Width - area.Left - area.Right) * .5 / zoom;
-                        screenY += (area.Top + area.Bottom - Height) * .5 / zoom;
-                    }
+                    FrameCaptureStroke();
                     break;
                 }
                 case 965:
@@ -386,7 +389,7 @@ namespace ForesTycoon
             var site = world.Logistics.Sites[0];
             world.TryGetTileCenter(site.Tiles[0], out var stand);
             world.TryGetTileCenter(world.Logistics.Stacks[1].Tile, out var landing);
-            void Save(string name) => FramebufferCapture.SavePng(Path.Combine(captureDirectory, name + ".png"), FramebufferWidth, FramebufferHeight);
+            void Save(string name) => SaveCapture(name);
             if (frameIndex == 30) { Save("estate"); FocusOn(stand, 20); }
             if (frameIndex == 75) { Save("stand"); FocusOn(stand, 42); }
             if (frameIndex == 130) Save("oak");
@@ -502,9 +505,8 @@ namespace ForesTycoon
             double year = world.Environment.Time / world.Environment.ForestYearSeconds;
             if (year + 1e-6 >= seasonalCaptureSample / 24.0)
             {
-                Directory.CreateDirectory(captureDirectory);
                 string name = $"season-{seasonalCaptureSample:D2}";
-                FramebufferCapture.SavePng(Path.Combine(captureDirectory, name + ".png"), FramebufferWidth, FramebufferHeight);
+                SaveCapture(name);
                 System.Console.WriteLine($"{name}: year={year:F4}, speed={GameSpeed}, Near={near}/{visible}, diorama={world.Graphics.Diorama}, frame={frameIndex}, rebuilt={world.ForestChunkRebuilds}");
                 seasonalCaptureSample++;
             }

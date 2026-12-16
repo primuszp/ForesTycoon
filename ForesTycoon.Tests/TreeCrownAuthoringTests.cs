@@ -2,7 +2,7 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public class TreeCrownAuthoringTests
 {
     private static void Isolated(Action test) => ForestSpeciesBook.WithContext<object?>(null, () => { test(); return null; });

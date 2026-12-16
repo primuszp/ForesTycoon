@@ -1,7 +1,7 @@
 namespace ForesTycoon.Tests;
 
 /// <summary>The rule object model: kinds of world objects discovered from the game's [RuleEntity] interfaces.</summary>
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class RuleObjectModelTests
 {
     private static GameWorld World() => new(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);

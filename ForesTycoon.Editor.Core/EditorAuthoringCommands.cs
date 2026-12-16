@@ -17,16 +17,14 @@ internal sealed class EditorAuthoringCommands(EditorDocument document)
     internal bool Undo() => document.UndoAuthoring();
     internal bool Redo() => document.RedoAuthoring();
     internal string Notes(string id) => document.Authoring.Entries.TryGetValue(id, out var entry) ? entry.Notes : "";
-    internal void SetNotes(string id, string notes) => document.EditAuthoring(authoring => {
+    internal void SetNotes(string id, string notes) => EditEntry(id, entry => entry.Notes = notes);
+    private void EditEntry(string id, Action<RulePresentation> edit) => document.EditAuthoring(authoring => {
         if (!authoring.Entries.TryGetValue(id, out var entry)) authoring.Entries[id] = entry = new();
-        entry.Notes = notes;
+        edit(entry);
     });
     internal void Store(BehaviorGraph graph) => Add(new[] { AuthoringOperations.Template(graph) });
     internal void Store(BehaviorController controller) => Add(new[] { AuthoringOperations.Template(controller) });
-    internal void SetTopic(string id, int topic) => document.EditAuthoring(authoring => {
-        if (!authoring.Entries.TryGetValue(id, out var entry)) authoring.Entries[id] = entry = new();
-        entry.Topic = topic;
-    });
+    internal void SetTopic(string id, int topic) => EditEntry(id, entry => entry.Topic = topic);
     internal void Rename(RuleTemplate template, string name)
     {
         Require(template); document.EditAuthoring(_ => template.Name = name);
@@ -59,11 +57,8 @@ internal sealed class EditorAuthoringCommands(EditorDocument document)
                 copy.Name = t.Name; return copy;
             }).ToList();
         } else {
-            var model = schema.GetString() switch {
-                "forest-rule-project" => RuleProject.FromJson(json).Behaviors,
-                "forest-behaviors" => BehaviorModel.FromJson(json),
-                _ => throw new InvalidDataException("Nem támogatott sablonfájl.")
-            };
+            var model = schema.GetString() == "forest-rule-project" ? RuleProject.FromJson(json).Behaviors
+                : throw new InvalidDataException("Nem támogatott sablonfájl.");
             templates = model.Graphs.Select(AuthoringOperations.Template).Concat(model.Controllers.Select(AuthoringOperations.Template)).ToList();
         }
         Add(templates);

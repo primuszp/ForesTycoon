@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class SimulationPolicyTests
 {
     private static GameWorld World() => new(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
@@ -13,23 +13,6 @@ public sealed class SimulationPolicyTests
         var graph = project.Behaviors.Graphs.Single(g => g.Hook == hook);
         graph.Nodes = new() { new() { Id = "custom", Name = "Saját érték", Operation = BehaviorOperation.Constant, Value = value } };
         graph.Output = "custom";
-    }
-
-    [Fact]
-    public void PreviousRuntimeSnapshotMigratesPoliciesBeforeContinuing()
-    {
-        using var world = World(); using var saved = new MemoryStream(); world.Save(saved); saved.Position = 0;
-        var legacy = JsonNode.Parse(saved)!;
-        legacy["runtimeRulesVersion"] = "forestycoon-simulation/2026-10-19.3";
-        legacy["checkpoint"]!["ruleBook"]!["projectVersion"] = 4;
-        var graphs = legacy["checkpoint"]!["behaviors"]!["graphs"]!.AsArray();
-        foreach (var graph in graphs.Where(g => g!["hook"]!.GetValue<string>() is "wildlife.timeScale" or "trail.drivingCondition").ToArray()) graphs.Remove(graph);
-        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(legacy.ToJsonString()));
-        world.Load(stream);
-        Assert.Equal(RuleProject.CurrentVersion, world.CaptureCheckpoint().RuleBook.ProjectVersion);
-        Assert.Contains(world.BehaviorDocument.Graphs, g => g.Hook == "wildlife.timeScale");
-        Assert.Contains(world.BehaviorDocument.Graphs, g => g.Hook == "trail.drivingCondition");
-        world.Update(1d / 30);
     }
 
     [Fact]
@@ -71,20 +54,4 @@ public sealed class SimulationPolicyTests
         using var restored = World(); restored.Load(save); Assert.Equal(0, restored.DrivingSurface(tile).Condition);
     }
 
-    [Fact]
-    public void VersionFourPoliciesMigrateOnceAndPreserveCustomGraphs()
-    {
-        var source = RuleProject.CreateDefault(); source.Version = 4;
-        source.Behaviors.Graphs.RemoveAll(g => g.Hook is "wildlife.timeScale" or "trail.drivingCondition");
-        var migrated = EditorProjectLoader.Prepare(source);
-        Assert.Equal(RuleProject.CurrentVersion, migrated.Version);
-        var gameplay = new GameplayProgram(migrated.Behaviors);
-        Assert.Equal(4, gameplay.Evaluate("wildlife.timeScale", 0, 10));
-        Assert.Equal(.075, gameplay.Evaluate("trail.drivingCondition", .25, .5), 8);
-        Constant(migrated, "wildlife.timeScale", 7); migrated.Version = 4;
-        Assert.Equal(7, new GameplayProgram(EditorProjectLoader.Prepare(migrated).Behaviors).Evaluate("wildlife.timeScale", 0, 1));
-        migrated.Version = RuleProject.CurrentVersion;
-        migrated.Behaviors.Graphs.RemoveAll(g => g.Hook is "wildlife.timeScale" or "trail.drivingCondition");
-        Assert.DoesNotContain(EditorProjectLoader.Prepare(migrated).Behaviors.Graphs, g => g.Hook is "wildlife.timeScale" or "trail.drivingCondition");
-    }
 }

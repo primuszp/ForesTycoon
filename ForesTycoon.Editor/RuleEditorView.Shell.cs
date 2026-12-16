@@ -15,8 +15,6 @@ namespace ForesTycoon.Editor;
 /// </summary>
 internal sealed partial class RuleEditorView
 {
-    private ref EditorPage page => ref ui.Page;
-    private ref bool? navCompact => ref ui.NavigationCompact;
 
     private sealed record NavEntry(EditorPage Page, string Label, GameIcon Icon, string Help);
 
@@ -55,8 +53,8 @@ internal sealed partial class RuleEditorView
 
     private void ShowPage(EditorPage target)
     {
-        if (page != target) { CompleteEdits(); if (stroke.Count > 0) CancelStroke(); }
-        page = target;
+        if (ui.Page != target) { CompleteEdits(); if (stroke.Count > 0) mapEditor.CancelStroke(); }
+        ui.Page = target;
         bool listPage = target is EditorPage.Responses or EditorPage.Processes or EditorPage.Controllers or EditorPage.Stocks or EditorPage.Library;
         if (listPage) ruleWorkspace.RestorePageSelection(target);
     }
@@ -111,15 +109,14 @@ internal sealed partial class RuleEditorView
 
     private void PageBody(GameWorld world, bool standalone)
     {
-        Scenario(world);
         if (standalone && !scenarioBuilt) { scenarioBuilt = true; if (appliedScenario != document.PreviewMapKey()) ApplyScenario(world, "A tesztvilág a pályából épült."); }
-        var entry = Entry(page);
+        var entry = Entry(ui.Page);
         EditorStyle.PageHeader(entry.Label, entry.Help);
         ImGui.Dummy(new Vec2(0, 2));
-        switch (page) {
-            case EditorPage.Soils: SoilTypesTab(world); break;
+        switch (ui.Page) {
+            case EditorPage.Soils: soilEditor.Draw(world); break;
             case EditorPage.Biomes: biomeEditor.Draw(world); break;
-            case EditorPage.Species: SpeciesTab(world); break;
+            case EditorPage.Species: speciesEditor.Draw(world); break;
             case EditorPage.Surfaces: tuningEditor.SurfacesTab(world); break;
             case EditorPage.Missions: missionEditor.Draw(world); break;
             case EditorPage.Vehicles: tuningEditor.VehiclesTab(world); break;
@@ -129,7 +126,7 @@ internal sealed partial class RuleEditorView
                 ruleWorkspace.Draw(world); break;
             case EditorPage.SystemMap: currentRules.Draw(world, ruleWorkspace.OpenHook, ruleWorkspace.OpenController); break;
             case EditorPage.Trial: trialEditor.Draw(world); break;
-            default: MapTab(world); break;
+            default: mapEditor.Draw(world); break;
         }
     }
 
@@ -192,7 +189,7 @@ internal sealed partial class RuleEditorView
     // ── Sidebar ──────────────────────────────────────────────────────────
     private void Sidebar(GameWorld world)
     {
-        bool compact = navCompact ?? ImGui.GetWindowWidth() < 1400;
+        bool compact = ui.NavigationCompact ?? ImGui.GetWindowWidth() < 1400;
         ImGui.PushStyleColor(ImGuiCol.ChildBg, EditorStyle.Sidebar);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vec2(8, 10));
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vec2(4, 2));
@@ -203,17 +200,17 @@ internal sealed partial class RuleEditorView
         foreach (var (group, items) in Navigation) {
             EditorStyle.NavGroup(group, compact);
             foreach (var item in items)
-                if (EditorStyle.NavItem("nav-" + item.Page, item.Icon, item.Label, item.Help, page == item.Page, compact, Badge(world, item.Page)))
+                if (EditorStyle.NavItem("nav-" + item.Page, item.Icon, item.Label, item.Help, ui.Page == item.Page, compact, Badge(world, item.Page)))
                     ShowPage(item.Page);
         }
         float toggle = ImGui.GetFrameHeight();
         ImGui.SetCursorPosY(Math.Max(ImGui.GetCursorPosY() + 8, ImGui.GetWindowHeight() - toggle - 10));
-        if (EditorStyle.QuietButton(compact ? "»##nav-size" : "« Összecsukás##nav-size", compact ? "Oldalsáv kinyitása" : null)) navCompact = !compact;
+        if (EditorStyle.QuietButton(compact ? "»##nav-size" : "« Összecsukás##nav-size", compact ? "Oldalsáv kinyitása" : null)) ui.NavigationCompact = !compact;
         ImGui.EndChild();
         ImGui.PopStyleVar(2); ImGui.PopStyleColor();
     }
 
-    /// <summary>A small count next to a page: how many of its items there are (enabled/all for switchable ones).</summary>
+    /// <summary>A small count next to a ui.Page: how many of its items there are (enabled/all for switchable ones).</summary>
     private string Badge(GameWorld world, EditorPage p)
     {
         switch (p) {

@@ -45,7 +45,6 @@ namespace ForesTycoon
             return east ? (north ? tile.E : tile.S) : (north ? tile.N : tile.W);
         }
 
-        internal void WarmStaticGeometry() => DrawCachedTerrain(chunkIndex.Chunks, false);
         private void DrawCachedTerrain(IReadOnlyList<TerrainChunk> chunks = null, bool draw = true, bool decorOnly = false)
         {
             if (groundDecor && herbRules == null) SetHerbSeason(Rules.GameplayProgram.Default, 3);

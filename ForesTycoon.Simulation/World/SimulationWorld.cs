@@ -349,9 +349,6 @@ namespace ForesTycoon
         void IWorldCommandTarget.ExecuteElevationEdit(int nodeId, int delta, int radius, int strength) =>
             ExecuteCommandSynchronously(new EditElevationCommand(nodeId, delta, radius, strength));
 
-        void IWorldCommandTarget.ExecuteLegacyElevationEdit(int nodeId, int delta, int radius, int strength) =>
-            ExecuteCommandSynchronously(new EditElevationCommand(nodeId, delta, radius, strength, true));
-
         void IWorldCommandTarget.ExecuteRoadPath(int startTileId, int endTileId, bool remove) =>
             ((IWorldCommandTarget)this).ExecuteRoadPath(startTileId, endTileId, remove, RoadPaving.Asphalt);
 
@@ -501,17 +498,17 @@ namespace ForesTycoon
             else if (save.Checkpoint == null || save.Checkpoint.Tick != save.Tick || save.Checkpoint.PendingCommands != 0)
                 throw new InvalidOperationException("Algoritmusváltáshoz aktuális, függő parancs nélküli állapotmentés szükséges.");
             cancellation.ThrowIfCancellationRequested();
-            var candidate = CreateCandidate(CreateMap(save.Terrain.ToSettings(), save.ReplayForestYearSeconds),
-                save.ReplayForestYearSeconds, save.ReplaySoilModel, save.ReplayClimate);
+            var candidate = CreateCandidate(CreateMap(save.Terrain.ToSettings(), save.ForestYearSeconds),
+                save.ForestYearSeconds, save.SoilModel.ToDefinition(), save.Climate);
             try {
                 cancellation.ThrowIfCancellationRequested();
                 if (save.Checkpoint == null) candidate.Replay(save, cancellation);
                 else {
-                    candidate.RestoreCheckpoint(save.ReplayCheckpoint, cancellation);
+                    candidate.RestoreCheckpoint(save.Checkpoint, cancellation);
                     candidate.ReplayTail(save, cancellation);
                 }
                 if (migrate) candidate.algorithmGraphs = AlgorithmRuntimeManifest.CurrentReference;
-                foreach (var record in save.Commands) candidate.commandJournal.Add(save.ReplayCommand(record));
+                foreach (var record in save.Commands) candidate.commandJournal.Add(record);
                 candidate.LastLoadReplayedTicks = candidate.worldTick - (save.Checkpoint?.Tick ?? 0);
                 return candidate;
             } catch { candidate.Dispose(); throw; }
@@ -592,7 +589,7 @@ namespace ForesTycoon
             {
                 cancellation.ThrowIfCancellationRequested();
                 while (commandIndex < save.Commands.Count && save.Commands[commandIndex].Tick == tick)
-                    commands.Enqueue(WorldCommandFactory.Create(save.ReplayCommand(save.Commands[commandIndex++])));
+                    commands.Enqueue(WorldCommandFactory.Create(save.Commands[commandIndex++]));
                 ExecutePendingCommands();
                 if (tick == save.Tick) break;
                 Update(fixedDelta);

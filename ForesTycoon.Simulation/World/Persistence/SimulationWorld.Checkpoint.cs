@@ -104,16 +104,11 @@ namespace ForesTycoon
             foreach (int unit in PublishPresentationWork()) yield return unit;
         }
 
-        /// <summary>The rule book and behaviors a checkpoint carries, brought to the current project version.</summary>
-        internal static RuleProject CheckpointProject(WorldCheckpointData s)
-        {
-            var project = new RuleProject { Version = s.RuleBook?.ProjectVersion ?? 2,
-                Presentation = (s.Presentation ?? new()).Clone(),
-                Rules = RuleEngine.Clone(s.RuleBook?.Rules ?? RuleEngine.StarterRules()),
-                Behaviors = (s.Behaviors ?? WorldBehaviorPolicy.DefaultDocument()).Clone() };
-            RuleProjectMigrations.UpgradeProject(project);
-            return project;
-        }
+        /// <summary>The rule book and behaviors a checkpoint carries.</summary>
+        internal static RuleProject CheckpointProject(WorldCheckpointData s) => new RuleProject {
+            Presentation = (s.Presentation ?? new()).Clone(),
+            Rules = RuleEngine.Clone(s.RuleBook?.Rules ?? RuleEngine.StarterRules()),
+            Behaviors = (s.Behaviors ?? WorldBehaviorPolicy.DefaultDocument()).Clone() };
 
         private (DynamicsRuntime Dynamics, RuleEngine Engine, WorldBehaviorPolicy Policy) PrepareCheckpointPrograms(WorldCheckpointData s)
         {

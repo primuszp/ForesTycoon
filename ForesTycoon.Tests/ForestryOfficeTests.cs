@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public class ForestryOfficeTests
 {
     private static int Rows(GameWorld world) => world.Map.Settings.TileRows;

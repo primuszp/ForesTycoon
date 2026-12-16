@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class FoundationPersistenceTests
 {
     internal static GameWorld FlatWorld()
@@ -151,30 +151,6 @@ public sealed class FoundationPersistenceTests
         Assert.Equal(2, world.RuleBook.Capture().KeyedValues["saját.memory"].Count);
         var scope = RuleEngine.Scope("tree"); var identity = scope.Fields.Single(f => f.Name == "treeId");
         foreach (int id in scope.Elements(world)) Assert.Equal(100 + identity.Read(world, id), world.RuleBook.ReadCustom(world, "saját.memory", id));
-    }
-
-    [Fact]
-    public void OldTruckIndexValuesMigrateBeforeTheFleetChanges()
-    {
-        using var world = FlatWorld(); var map = world.Map;
-        map.BuildRoadTilePath(34, 82, RoadPaving.Macadam);
-        world.VehicleState.SpawnTransit(new[] { 34, 50, 66, 82 });
-        world.VehicleState.SpawnTransit(new[] { 34, 50, 66, 82 });
-        var project = world.RuleProjectDocument;
-        project.Fields.Add(new() { Name = "saját.memory", Scope = "truck", Initial = 3 });
-        world.QueueRuleProject(project); world.ExecutePendingCommands();
-        using var save = new MemoryStream(); world.Save(save);
-        var json = JsonNode.Parse(save.ToArray())!;
-        json["version"] = 18; json["runtimeRulesVersion"] = "forestycoon-simulation/2026-10-30.1";
-        json["checkpoint"]!["vehicles"]!.AsObject().Remove("physics");
-        json["checkpoint"]!["ruleBook"]!["values"]!["saját.memory"] = new JsonArray(10, 11);
-        using var input = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json.ToJsonString()));
-        world.Load(input);
-        var survivor = world.VehicleState.Vehicles[1];
-        world.VehicleState.Remove(world.VehicleState.Vehicles[0]);
-        Assert.Equal(11, world.RuleBook.ReadCustom(world, "saját.memory", 0));
-        Assert.Same(survivor, world.VehicleState.Vehicles[0]);
-        Assert.False(world.RuleBook.Capture().Values.ContainsKey("saját.memory"));
     }
 
     [Fact]

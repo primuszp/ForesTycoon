@@ -2,7 +2,7 @@
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class SceneStructureTests
 {
     /// <summary>A road across a generated map, then a mill and a depot on dry 2×2 spots beside it.</summary>

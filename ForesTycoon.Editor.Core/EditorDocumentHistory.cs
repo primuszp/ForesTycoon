@@ -48,7 +48,6 @@ internal sealed class EditorDocumentHistory
     internal bool CommitEdit() => history.CommitEdit();
     internal void Execute(string summary, Action change) => history.Execute(summary, change);
     internal TResult Execute<TResult>(string summary, Func<TResult> change) => history.Execute(summary, change);
-    internal bool CancelEdit() => history.CancelEdit();
     internal EditorDocumentRestore? Undo() => Navigate(false);
     internal EditorDocumentRestore? Redo() => Navigate(true);
 

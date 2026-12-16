@@ -57,15 +57,6 @@ public class FireRuleGraphTests
     }
 
     [Fact]
-    public void OlderProjectsGainTheFireGraphs()
-    {
-        var p = GameWorld.DefaultRuleProject();
-        p.Behaviors.Graphs.RemoveAll(g => g.Hook.StartsWith("fire.", StringComparison.Ordinal)); p.Version = 21;
-        p = GameWorld.NormalizeRuleProject(p);
-        Assert.Equal(8, p.Behaviors.Graphs.Count(g => g.Hook.StartsWith("fire.", StringComparison.Ordinal)));
-    }
-
-    [Fact]
     public void CharringDarkensWoodAndKeepsAlpha()
     {
         uint bark = 0xFF305070u, charred = Terrain.Charred(bark);

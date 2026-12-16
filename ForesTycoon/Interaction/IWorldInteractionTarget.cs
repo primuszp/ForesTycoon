@@ -8,7 +8,6 @@ namespace ForesTycoon
         void QueuePlantInvestment(int tile, ForestIndustry type) => throw new System.NotSupportedException();
         void QueuePlaceIndustry(int tile, ForestIndustry kind) => throw new System.NotSupportedException();
         void QueueTendPlantation(int from, int to) => throw new System.NotSupportedException();
-        void QueuePlaceSawmill(int tileId) => throw new System.NotSupportedException();
         void QueuePlaceDepot(int tileId) => throw new System.NotSupportedException();
         void QueuePlaceForestryOffice(int tileId) => throw new System.NotSupportedException();
         void QueueBulldoze(int start, int end, BulldozeFilter filter) => throw new System.NotSupportedException();
@@ -19,11 +18,7 @@ namespace ForesTycoon
         int HoveredTileId { get; }
         int SelectedNodeId { get; }
         void QueueElevationEdit(int nodeId, int delta, int radius, int strength);
-        void QueueRoadPath(int startTileId, int endTileId, bool remove);
-        void QueueRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface) =>
-            QueueRoadPath(startTileId, endTileId, remove);
-        void QueueRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface, RoadBend bend) =>
-            QueueRoadPath(startTileId, endTileId, remove, surface);
+        void QueueRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface, RoadBend bend);
         /// <summary>The bend the first step from <paramref name="start"/> to <paramref name="next"/> asks for.</summary>
         RoadBend BendToward(int start, int next) => RoadBend.Natural;
         /// <summary>The explicit bend <paramref name="bend"/> takes between the two tiles (Natural resolved).</summary>
@@ -43,8 +38,7 @@ namespace ForesTycoon
         void QueueHarvestForestArea(int startTileId, int endTileId);
         void SetForestryPreview(int startTileId, int endTileId, bool removal);
         void ClearForestryPreview();
-        void SetRoadPreview(int startTileId, int endTileId, bool remove);
-        void SetRoadPreview(int startTileId, int endTileId, bool remove, RoadBend bend, RoadPaving surface) => SetRoadPreview(startTileId, endTileId, remove);
+        void SetRoadPreview(int startTileId, int endTileId, bool remove, RoadBend bend, RoadPaving surface);
         void ClearRoadPreview();
     }
 }

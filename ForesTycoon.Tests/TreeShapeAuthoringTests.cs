@@ -3,7 +3,7 @@ using ForesTycoon.TreeModels;
 namespace ForesTycoon.Tests;
 
 /// <summary>A species' authored tree form: how the editor's values reach the tree generator and its caches.</summary>
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class TreeShapeAuthoringTests
 {
     /// <summary>

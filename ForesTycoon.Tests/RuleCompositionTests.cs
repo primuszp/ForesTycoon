@@ -38,7 +38,7 @@ public partial class FleetTests
     }
 }
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class RuleCompositionTests
 {
     private static GameWorld World() => new(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
@@ -135,16 +135,4 @@ public sealed class RuleCompositionTests
         Assert.Empty(w.Wildlife.Animals);
     }
 
-    [Fact]
-    public void V3PoliciesMigrateOnceAndV4DeletionsRemainAuthoritative()
-    {
-        var p = RuleProject.CreateDefault(); p.Version = 3;
-        p.Behaviors.Graphs.RemoveAll(g => g.Hook.StartsWith("control."));
-        p.Rules.RemoveAll(r => r.Schedule == "population" || r.Id == "wildlife.initialize");
-        p = GameWorld.NormalizeRuleProject(p);
-        Assert.Equal(RuleProject.CurrentVersion, p.Version); Assert.Contains(p.Rules, r => r.Schedule == "population");
-        Assert.Contains(p.Behaviors.Graphs, g => g.Hook == "control.allow");
-        p.Rules.RemoveAll(r => r.Schedule == "population" || r.Id == "wildlife.initialize");
-        Assert.DoesNotContain(GameWorld.NormalizeRuleProject(p).Rules, r => r.Schedule == "population" || r.Id == "wildlife.initialize");
-    }
 }

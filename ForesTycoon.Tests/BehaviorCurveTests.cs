@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public class BehaviorCurveTests
 {
     public static IEnumerable<object[]> Families => RuleCurve.Families.Select(f => new object[] { f.Id });

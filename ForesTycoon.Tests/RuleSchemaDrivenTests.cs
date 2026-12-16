@@ -22,7 +22,7 @@ internal sealed class SampleMarkerView : GameWorld.RuleView, ISampleMarker
 }
 
 /// <summary>The rule editor and engine are driven by the discovered object model alone; nothing is listed by hand.</summary>
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class RuleSchemaDrivenTests
 {
     private static GameWorld World() => new(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);

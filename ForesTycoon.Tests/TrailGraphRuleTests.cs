@@ -2,7 +2,7 @@
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class TrailGraphRuleTests
 {
     private static GameWorld World() => new(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
@@ -70,7 +70,7 @@ public sealed class TrailGraphRuleTests
     }
 
     [Fact]
-    public void SaturatedSoilPreservesRutsAndMigrationKeepsAnAuthoredCurve()
+    public void SaturatedSoilPreservesRuts()
     {
         using var world = World();
         var ids = Trails(world);
@@ -82,19 +82,6 @@ public sealed class TrailGraphRuleTests
         Assert.Equal(.6, RecoveredDepth(ids[0]), 6);
         Assert.Equal(.784, RecoveredDepth(ids[1]), 6);
 
-        var project = world.RuleProjectDocument;
-        project.Version = 17;
-        var recovery = project.Rules.Single(r => r.Id == "trail.age").Effects.Single(e => e.Target == "wear").Influence.Terms.Single();
-        recovery.Factors.Single().OutputHigh = .27;
-        var load = project.Rules.Single(r => r.Id == "traffic.wear").Effects.Single(e => e.Target == "trail.wear")
-            .Influence.Terms.Single(t => t.Factors.Any(f => f.Source == "vehicle.fill"));
-        load.Amount = .075;
-        load.Factors.RemoveAll(f => f.Source == "tile.wetness");
-        RuleProjectMigrations.UpgradeProject(project);
-        Assert.Equal(RuleProject.CurrentVersion, project.Version);
-        Assert.Equal(.27, recovery.Factors.Single().OutputHigh);
-        Assert.Equal(.075, load.Amount);
-        Assert.Equal(4, load.Factors.Single(f => f.Source == "tile.wetness").OutputHigh);
     }
 
     [Theory]

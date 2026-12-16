@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class MissionTests
 {
     [Fact]
@@ -83,7 +83,7 @@ public sealed class MissionTests
     }
 }
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class SceneRulesTests
 {
     [Fact]

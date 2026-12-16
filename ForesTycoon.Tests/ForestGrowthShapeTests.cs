@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class TreeGrowthGraphTests
 {
     private static GameWorld World(int side = 16) => new(TerrainSettings.Default.WithNodeSize(side + 1, 42), forestYearSeconds: 120, enableRendering: false);

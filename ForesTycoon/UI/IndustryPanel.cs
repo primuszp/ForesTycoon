@@ -23,6 +23,8 @@ internal static class IndustryPanel
         if (mill.Works != null && mill.AcceptsWood)
             ImGui.TextUnformatted(mill.Kind switch { ForestIndustry.Sawmill => "Átvett választék · fűrészrönk", ForestIndustry.PaperMill => "Átvett választék · papírfa", _ => "Átvett választék · energetikai fa" });
         if (mill.AcceptsWood) ImGui.TextUnformatted($"Átvett rönk {HudTheme.Timber(stock.Received)} · készleten {HudTheme.Timber(stock.Stock)} · feldolgozva {HudTheme.Timber(stock.Processed)}");
+        static string CargoName(IndustrySupply cargo) => cargo switch { IndustrySupply.ConstructionMaterials => "Építőanyag", IndustrySupply.Labour => "Munkaerő",
+            IndustrySupply.Kaolin => "Kaolin", IndustrySupply.Chemicals => "Vegyszer", _ => "Szén" };
         string product = mill.Kind switch { ForestIndustry.PaperMill => "Papír", ForestIndustry.PowerPlant => "Erőművi teljesítés", _ => "Fűrészáru" };
         ImGui.TextUnformatted($"{product} · {stock.Output:F1} egység");
         foreach (var cargo in Enum.GetValues<IndustrySupply>()) {
@@ -31,8 +33,7 @@ internal static class IndustryPanel
                 if (ImGui.SmallButton($"Eladás · {world.Logistics.ContractSize} egység (szabad {stock.Output - stock.Shipped - paperOnTrucks:F0})")) world.QueueIndustrySupply(mill.TileId, cargo);
                 continue;
             }
-            string label = cargo switch { IndustrySupply.ConstructionMaterials => "Építőanyag", IndustrySupply.Labour => "Munkaerő", IndustrySupply.Kaolin => "Kaolin", IndustrySupply.Chemicals => "Vegyszer", _ => "Szén" };
-            if (ImGui.SmallButton($"{label} +{world.Logistics.ContractSize} ({(cargo == IndustrySupply.ConstructionMaterials ? mill.Works.MaterialNeeded : stock.SupplyLevel(cargo))})")) world.QueueIndustrySupply(mill.TileId, cargo);
+            if (ImGui.SmallButton($"{CargoName(cargo)} +{world.Logistics.ContractSize} ({(cargo == IndustrySupply.ConstructionMaterials ? mill.Works.MaterialNeeded : stock.SupplyLevel(cargo))})")) world.QueueIndustrySupply(mill.TileId, cargo);
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("Szerződéses közúti ellátás a telephelyről. A beszerzési árat és a fuvardíjat a szabályprojekt számolja.");
         }
         if (mill.Kind == ForestIndustry.PaperMill || mill.Works != null) {
@@ -40,7 +41,7 @@ internal static class IndustryPanel
             ImGui.TextWrapped($"Beszerzés {stock.Accounts.Purchases:F1} · kifizetett fuvardíj {stock.Accounts.Freight:F1} · értékesítés {stock.Accounts.Sales:F1} eFt");
             foreach (var (id, load) in inventory.Trucks) {
                 if (load.Freight is not { } order || order.Mill != mill.TileId) continue;
-                string name = order.Cargo switch { IndustrySupply.ConstructionMaterials => "Építőanyag", IndustrySupply.Export => product, IndustrySupply.Labour => "Munkaerő", IndustrySupply.Kaolin => "Kaolin", IndustrySupply.Chemicals => "Vegyszer", _ => "Szén" };
+                string name = order.Cargo == IndustrySupply.Export ? product : CargoName(order.Cargo);
                 ImGui.TextWrapped($"#{id} · {name} {load.Amount:F0} · {(load.Blocked ? "útra vár" : "úton")} · fuvardíj {order.Fee:F1} eFt" +
                     (order.Cargo == IndustrySupply.Export ? $" · átvételkor {order.Sale:F1} eFt" : ""));
             }

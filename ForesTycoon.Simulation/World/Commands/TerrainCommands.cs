@@ -6,24 +6,21 @@ namespace ForesTycoon
         private readonly int delta;
         private readonly int radius;
         private readonly int strength;
-        private readonly bool legacy;
 
-        public EditElevationCommand(int nodeId, int delta, int radius, int strength, bool legacy = false)
+        public EditElevationCommand(int nodeId, int delta, int radius, int strength)
         {
             this.nodeId = nodeId;
             this.delta = delta;
             this.radius = radius;
             this.strength = strength;
-            this.legacy = legacy;
         }
 
         public void Execute(IWorldCommandTarget world)
         {
-            if (legacy) world.ExecuteLegacyElevationEdit(nodeId, delta, radius, strength);
-            else world.ExecuteElevationEdit(nodeId, delta, radius, strength);
+            world.ExecuteElevationEdit(nodeId, delta, radius, strength);
         }
         public WorldCommandRecord ToRecord(ulong tick) =>
-            new WorldCommandRecord(tick, WorldCommandKind.EditElevation, nodeId, delta, radius, strength, legacy);
+            new WorldCommandRecord(tick, WorldCommandKind.EditElevation, nodeId, delta, radius, strength, false);
     }
 
     sealed class RoadPathCommand : IWorldCommand

@@ -51,40 +51,5 @@ public class SimulationModuleTests
         Assert.Equal(State(host), State(simulation));
     }
 
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void StandaloneScenarioCaptureAndSlicedGenerationPreserveTheWorld()
-    {
-        var project = SimulationWorld.DefaultRuleProject();
-        project.World = SimulationWorld.DefaultScenario(seed: 17, size: 16);
-        using var source = SimulationLoader.CreateProject(project);
-        source.Update(.1);
-        var captured = source.RuleProjectDocument;
-        captured.World = SimulationLoader.CaptureScenario(source);
-        using var restored = SimulationLoader.CreateProject(captured);
-        using var restoredHost = WorldLoader.CreateProject(captured);
-        Assert.Equal(State(restoredHost), State(restored));
-        Assert.Equal(source.SimulationTick, restored.SimulationTick);
-        Assert.Equal(source.ForestTreeCount, restored.ForestTreeCount);
-        using var generated = new SimulationWorld(TerrainSettings.Default.WithNodeSize(9, 42));
-        using var generatedHost = new GameWorld(TerrainSettings.Default.WithNodeSize(9, 42), enableRendering: false);
-        generated.RequestScenario(captured.World, captured);
-        generatedHost.RequestScenario(captured.World, captured);
-        var timeout = System.Diagnostics.Stopwatch.StartNew();
-        while (generated.GenerationPending || generatedHost.GenerationPending)
-        {
-            if (generated.GenerationPending) generated.ContinueGeneration(16);
-            if (generatedHost.GenerationPending) generatedHost.ContinueGeneration(16);
-            Thread.Yield();
-            Assert.True(timeout.Elapsed < TimeSpan.FromMinutes(2), generated.GenerationStage);
-        }
-        Assert.Null(generated.GenerationError);
-        Assert.False(generated.HasPresentation);
-        Assert.Null(generatedHost.GenerationError);
-        Assert.Equal(State(generatedHost), State(generated));
-        generated.Update(.1); generatedHost.Update(.1);
-        Assert.Equal(State(generatedHost), State(generated));
-    }
-
     private static string State(SimulationWorld world) => JsonSerializer.Serialize(world.CaptureCheckpoint());
 }

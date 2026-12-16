@@ -38,23 +38,15 @@ public sealed class RuleWorkshopTests
         Assert.Equal(1, RuleWorkshopModel.Topic(catalog.Rules.Single(r => r.Id == "water.stress")));
     }
     [Fact]
-    public void SearchFindsTheSameRuleAcrossThematicBoundaries()
-    {
-        var index = new GameRuleIndex(CurrentGameRules.Build());
-        Assert.DoesNotContain(RuleWorkshopModel.Search(index, 3, ""), r => r.Id == "forest.growth");
-        var result = RuleWorkshopModel.Search(index, 3, "Fák növekedése");
-        Assert.Contains(result, r => ReferenceEquals(r, index.Find("forest.growth")));
-    }
-    [Fact]
     public void FinishingAnOlderTrialDoesNotCertifyNewerEditsOrPublishThem()
     {
         var versions = new WorkshopVersions(); versions.Observe("original");
-        versions.Observe("trial-snapshot"); versions.MarkSaved();
+        versions.Observe("trial-snapshot"); versions.MarkSaved("trial-snapshot");
         versions.Observe("new-edit"); versions.CompleteTrial("trial-snapshot");
-        Assert.True(versions.Unsaved); Assert.False(versions.TestedCurrent); Assert.Null(versions.Published);
+        Assert.True(versions.Unsaved); Assert.NotEqual(versions.Current, versions.Tested); Assert.Null(versions.Published);
         versions.MarkPublished("trial-snapshot"); versions.Acknowledge("another-runtime-project");
         Assert.NotEqual(versions.Current, versions.Published); Assert.NotEqual(versions.Published, versions.Running);
-        versions.CompleteTrial("new-edit"); Assert.True(versions.TestedCurrent);
+        versions.CompleteTrial("new-edit"); Assert.Equal(versions.Current, versions.Tested);
     }
     [Fact]
     public void ProjectIdentityIgnoresDictionaryOrderButDetectsRuleChanges()
@@ -74,13 +66,13 @@ public sealed class RuleWorkshopTests
             string published = Path.Combine(folder, "project.json");
             var active = GameWorld.DefaultRuleProject(); string original = active.ToJson(); File.WriteAllText(published, original);
             var incomplete = active.Clone(); incomplete.Rules.Add(new() { Id = "incomplete", Scope = "passage", Schedule = "passage", Effects = { new() { Target = "unknown", Influence = new() { PerYear = false } } } });
-            string draft = WorkshopDraftStore.Save(published, incomplete);
+            string draft = ProjectPaths.DraftPath(published); new ProjectPersistence().Save(draft, incomplete);
             var saved = RuleProject.FromJson(File.ReadAllText(draft));
             Assert.Equal("unknown", saved.Rules.Single(r => r.Id == "incomplete").Effects.Single().Target);
             // Reopening a draft must preserve its publication target and permit another incomplete edit.
             incomplete.Name = "Második mentés";
-            WorkshopDraftStore.Save(draft, incomplete);
-            Assert.Equal(published, RuleWorkshopModel.PublishedPath(draft));
+            new ProjectPersistence().Save(ProjectPaths.DraftPath(ProjectPaths.PublishedPath(draft)), incomplete);
+            Assert.Equal(published, ProjectPaths.PublishedPath(draft));
             Assert.Equal("Második mentés", RuleProject.FromJson(File.ReadAllText(draft)).Name);
             Assert.Equal(original, File.ReadAllText(published));
         } finally { Directory.Delete(folder, recursive: true); }

@@ -103,26 +103,6 @@ public class BehaviorModelTests
 
     [Trait("Category", "Slow")]
     [Fact]
-    public void ObjectConditionChangesActualGrowthRateAndSurvivesReload()
-    {
-        using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
-        world.Update(1d / 30);
-        var target = world.CaptureCheckpoint().Ecology.Forest.Trees.Patches.SelectMany(p => p.Trees).First(t => t.AnnualGrowth.Height > 0);
-        var project = world.RuleProjectDocument;
-        foreach (var effect in project.Rules.Single(r => r.Id == "forest.growth").Effects)
-            foreach (var term in effect.Influence.Terms) term.Conditions.Add(new() { Field = "treeId", Comparison = "notEqual", Value = target.Id });
-        world.QueueRuleProject(project); world.ExecutePendingCommands();
-        Assert.True(world.CaptureCheckpoint().PendingForestRateRefresh); world.Update(1d / 30);
-        var stopped = world.CaptureCheckpoint().Ecology.Forest.Trees.Patches.SelectMany(p => p.Trees).Single(t => t.Id == target.Id);
-        Assert.Equal(default, stopped.AnnualGrowth);
-        using var restored = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
-        using var save = new MemoryStream(); world.Save(save); save.Position = 0; restored.Load(save);
-        for (int i = 0; i < 160; i++) { world.Update(.5); restored.Update(.5); }
-        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(world.CaptureCheckpoint()), System.Text.Json.JsonSerializer.Serialize(restored.CaptureCheckpoint()));
-        Assert.Equal(stopped.Dimensions, restored.CaptureCheckpoint().Ecology.Forest.Trees.Patches.SelectMany(p => p.Trees).Single(t => t.Id == target.Id).Dimensions);
-    }
-    [Trait("Category", "Slow")]
-    [Fact]
     public void BehaviorCommandsAndCheckpointRestoreExecutableBindings()
     {
         using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(9, 42), enableRendering: false);

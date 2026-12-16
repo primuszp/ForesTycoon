@@ -15,13 +15,11 @@ internal sealed partial class RuleBookView
 {
     private const string AutoGroupPrefix = "\u0001";
     private HashSet<string> emptyRuleGroups => state.EmptyGroups;
-    private ref string newRuleGroup => ref state.NewRuleGroup;
-    private ref int draggedRule => ref state.DraggedRule;
 
     /// <summary>The author's groups (alphabetical, empty ones included), then the automatic per-object groups; members in run order.</summary>
-    private List<(string Group, List<int> Members)> RuleGroups(IReadOnlyList<RuleView> rules)
+    private List<(string Group, List<int> Members)> RuleGroups(IReadOnlyList<WorldRule> rules)
     {
-        string Key(RuleView r) => string.IsNullOrWhiteSpace(r.Group)
+        string Key(WorldRule r) => string.IsNullOrWhiteSpace(r.Group)
             ? AutoGroupPrefix + (Objects.Find(r.Scope)?.Name ?? RuleEngine.Scope(r.Scope)?.Name ?? r.Scope) : r.Group.Trim();
         var groups = Enumerable.Range(0, rules.Count).GroupBy(i => Key(rules[i])).ToDictionary(g => g.Key, g => g.ToList());
         emptyRuleGroups.RemoveWhere(groups.ContainsKey);
@@ -30,21 +28,21 @@ internal sealed partial class RuleBookView
             .ThenBy(g => GroupTitle(g.Key), StringComparer.CurrentCulture).Select(g => (g.Key, g.Value)).ToList();
     }
 
-    private IEnumerable<string> CustomRuleGroups(IReadOnlyList<RuleView> rules) =>
+    private IEnumerable<string> CustomRuleGroups(IReadOnlyList<WorldRule> rules) =>
         rules.Select(r => r.Group?.Trim()).Where(g => !string.IsNullOrEmpty(g)).Concat(emptyRuleGroups).Distinct().OrderBy(g => g, StringComparer.CurrentCulture);
 
     private static string GroupTitle(string group) => group.StartsWith(AutoGroupPrefix, StringComparison.Ordinal) ? group[AutoGroupPrefix.Length..] : group;
 
     private void RuleGroupsToolbar()
     {
-        if (ImGui.Button("+ Csoport")) { newRuleGroup = ""; ImGui.OpenPopup("new-rule-group"); }
+        if (ImGui.Button("+ Csoport")) { state.NewRuleGroup = ""; ImGui.OpenPopup("new-rule-group"); }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Saját csoport a szabályaidnak; húzd bele őket, vagy jobb gomb a szabályon.");
         if (ImGui.BeginPopup("new-rule-group")) {
             ImGui.TextUnformatted("Csoport neve");
             ImGui.SetNextItemWidth(240);
             if (ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
-            bool enter = ImGui.InputText("##new-group", ref newRuleGroup, 60, ImGuiInputTextFlags.EnterReturnsTrue);
-            string name = newRuleGroup.Trim();
+            bool enter = ImGui.InputText("##new-group", ref state.NewRuleGroup, 60, ImGuiInputTextFlags.EnterReturnsTrue);
+            string name = state.NewRuleGroup.Trim();
             ImGui.BeginDisabled(name.Length == 0);
             if ((ImGui.Button("Létrehozás") || enter) && name.Length > 0) {
                 emptyRuleGroups.Add(name); message = $"Új csoport: {name}. Húzz bele szabályokat."; ImGui.CloseCurrentPopup();
@@ -54,21 +52,21 @@ internal sealed partial class RuleBookView
         }
     }
 
-    private void DropRuleInto(IReadOnlyList<RuleView> rules, string group)
+    private void DropRuleInto(IReadOnlyList<WorldRule> rules, string group)
     {
         ImGui.AcceptDragDropPayload("rule");
-        if (!ImGui.IsMouseReleased(ImGuiMouseButton.Left) || draggedRule < 0 || draggedRule >= rules.Count) return;
-        MoveRuleToGroup(rules[draggedRule], group); draggedRule = -1;
+        if (!ImGui.IsMouseReleased(ImGuiMouseButton.Left) || state.DraggedRule < 0 || state.DraggedRule >= rules.Count) return;
+        MoveRuleToGroup(rules[state.DraggedRule], group); state.DraggedRule = -1;
     }
 
-    private void MoveRuleToGroup(RuleView rule, string group)
+    private void MoveRuleToGroup(WorldRule rule, string group)
     {
         ruleBook.MoveToGroup(rule, group); context.RequestApply();
         message = group.Length == 0 ? $"{rule.Name}: vissza az objektuma csoportjába." : $"{rule.Name} → {group}";
     }
 
     /// <summary>Right-click on a rule: move it to one of the author's groups, a new one, or back under its object.</summary>
-    private void RuleGroupMenu(IReadOnlyList<RuleView> rules, RuleView rule)
+    private void RuleGroupMenu(IReadOnlyList<WorldRule> rules, WorldRule rule)
     {
         if (!ImGui.BeginPopupContextItem("rule-group-" + rule.Id)) return;
         EditorStyle.Text(HudTheme.Muted, "Áthelyezés csoportba");
@@ -77,20 +75,20 @@ internal sealed partial class RuleBookView
         if (!string.IsNullOrWhiteSpace(rule.Group) && ImGui.Selectable("Objektum szerint (automatikus)")) MoveRuleToGroup(rule, "");
         ImGui.Separator();
         ImGui.SetNextItemWidth(220);
-        if (ImGui.InputTextWithHint("##group-here", "Új csoport neve + Enter", ref newRuleGroup, 60, ImGuiInputTextFlags.EnterReturnsTrue)
-            && newRuleGroup.Trim().Length > 0) { MoveRuleToGroup(rule, newRuleGroup.Trim()); newRuleGroup = ""; ImGui.CloseCurrentPopup(); }
+        if (ImGui.InputTextWithHint("##group-here", "Új csoport neve + Enter", ref state.NewRuleGroup, 60, ImGuiInputTextFlags.EnterReturnsTrue)
+            && state.NewRuleGroup.Trim().Length > 0) { MoveRuleToGroup(rule, state.NewRuleGroup.Trim()); state.NewRuleGroup = ""; ImGui.CloseCurrentPopup(); }
         ImGui.EndPopup();
     }
 
     /// <summary>The rule list, one collapsible header per group; a header accepts dropped rules.</summary>
-    private void GroupedRuleList(GameWorld world, IReadOnlyList<RuleView> rules, string filter = "")
+    private void GroupedRuleList(GameWorld world, IReadOnlyList<WorldRule> rules, string filter = "")
     {
         foreach (var (group, all) in RuleGroups(rules)) {
             bool custom = !group.StartsWith(AutoGroupPrefix, StringComparison.Ordinal);
             var members = filter.Length == 0 || Contains(GroupTitle(group), filter) ? all : all.Where(m => Contains(rules[m].Name, filter)).ToList();
             if (filter.Length > 0 && members.Count == 0) continue;
             if (filter.Length > 0) ImGui.SetNextItemOpen(true);
-            else if (members.Contains(selectedBookRule)) ImGui.SetNextItemOpen(true, ImGuiCond.Once);
+            else if (members.Contains(state.SelectedBookRule)) ImGui.SetNextItemOpen(true, ImGuiCond.Once);
             ImGui.PushStyleColor(ImGuiCol.Text, custom ? HudTheme.AmberAccent : HudTheme.Parchment);
             bool open = ImGui.TreeNodeEx($"{GroupTitle(group)}  ({members.Count(m => rules[m].Enabled)}/{members.Count})##group-{group}",
                 ImGuiTreeNodeFlags.FramePadding | ImGuiTreeNodeFlags.SpanAvailWidth | (custom ? ImGuiTreeNodeFlags.DefaultOpen : 0));
@@ -105,11 +103,11 @@ internal sealed partial class RuleBookView
             foreach (int i in members) {
                 var entry = rules[i]; int index = i;
                 RuleCardEntry("rule:" + entry.Id, entry.Name, "Állapotot változtat",
-                    selectedBookRule == i, entry.Enabled,
-                    () => { selectedBookRule = index; editRuleCalculation = false; },
+                    state.SelectedBookRule == i, entry.Enabled,
+                    () => { state.SelectedBookRule = index; state.EditRuleCalculation = false; },
                     enabled => { ruleBook.Edit(entry, r => r.Enabled = enabled); ApplyRuleBook(world, entry.Name + (enabled ? ": bekapcsolva." : ": kikapcsolva.")); },
                     "Kikapcsolva nem hajtja végre a hatásait. A korábbi változtatások és más szabályok hatásai megmaradnak.\nHúzd egy csoportra, vagy jobb gomb: csoportba helyezés.");
-                if (ImGui.BeginDragDropSource()) { draggedRule = index; ImGui.SetDragDropPayload("rule", IntPtr.Zero, 0); ImGui.TextUnformatted(entry.Name); ImGui.EndDragDropSource(); }
+                if (ImGui.BeginDragDropSource()) { state.DraggedRule = index; ImGui.SetDragDropPayload("rule", IntPtr.Zero, 0); ImGui.TextUnformatted(entry.Name); ImGui.EndDragDropSource(); }
                 RuleGroupMenu(rules, entry);
             }
             if (members.Count == 0) EditorStyle.Text(HudTheme.Muted, "Üres. Húzz ide szabályt.");

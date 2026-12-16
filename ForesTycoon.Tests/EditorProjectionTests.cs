@@ -3,26 +3,6 @@
 public sealed class EditorProjectionTests
 {
     [Fact]
-    public void TextQueriesMatchIndependentCapturesAndFollowEditsWithoutLeakingDtoReferences()
-    {
-        var document = new EditorDocument(); var rule = document.RuleBook.AddStarter(RuleEngine.StarterRules().Single(r => r.Id == "traffic.wear"));
-        var book = new RuleBookSession(document); var view = book.Entries[0]; var effect = view.Effects.First(e => e.Influence != null);
-        var term = book.Influences.AddTerm(view, effect)!; var factor = book.Influences.AddFactor(view, effect, term, "tuning.DieselPrice")!;
-        book.Influences.EditTerm(view, effect, term, value => value.AmountField = "tuning.DieselPrice");
-        double current = 1.2;
-        var sentence = new RuleSentence("út", field => new(field, Current: field.StartsWith("tuning.") ? current : null));
-        long version = document.Version;
-        Assert.Equal(sentence.Rule(view.Capture()), book.Describe(view, sentence));
-        Assert.Equal(sentence.Term(effect.Capture(), term.Capture()), book.DescribeTerm(effect, term, sentence));
-        Assert.Equal(sentence.Factor(factor.Capture()), book.DescribeFactor(factor, sentence));
-        Assert.Equal(version, document.Version);
-        string before = book.DescribeTerm(effect, term, sentence); current = 2.4;
-        Assert.NotEqual(before, book.DescribeTerm(effect, term, sentence));
-        book.Influences.EditTerm(view, effect, term, value => value.Amount = .75);
-        Assert.Equal(sentence.Rule(view.Capture()), book.Describe(view, sentence));
-        Assert.True(((ICollection<string>)book.Describe(view, sentence)).IsReadOnly);
-    }
-    [Fact]
     public void BorrowedHashMatchesFullCaptureAcrossAllDocumentSectionsAndUndo()
     {
         var project = SimulationWorld.DefaultRuleProject(); project.World = SimulationWorld.DefaultScenario(42, 16);

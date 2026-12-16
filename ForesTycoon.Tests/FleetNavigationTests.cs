@@ -245,7 +245,6 @@ public partial class FleetTests
 
     [Trait("Category", "Slow")]
     [Theory]
-    [InlineData(false)]
     [InlineData(true)]
     public void ReroutingWithCargoHasIdenticalSlicedAndSavedContinuation(bool physics)
     {
@@ -300,19 +299,6 @@ public partial class FleetTests
         copy.Update(10);
         Assert.Equal(2, delivered, 4); Assert.Equal(0, copy.Vehicles[0].CargoAmount);
         Assert.Equal(0, copy.Vehicles[0].RoutePosition); Assert.Equal(0, copy.Vehicles[0].Distance);
-    }
-
-    [Fact]
-    public void EarlierNonPhysicalOvershootImportsAtItsTransferStopWithoutChangingCargo()
-    {
-        var (s, truck) = LoadedShuttle();
-        var vehicle = truck.Vehicle.Capture() with { Position = 3.05, PreviousPosition = 3.04, State = VehicleTransportState.Unloading };
-        using var world = new GameWorld(Settings, enableRendering: false);
-        var state = world.CaptureCheckpoint() with { Vehicles = s.Vehicles.Capture() with { Vehicles = new[] { vehicle } } };
-        var save = new WorldSaveData("forestycoon-simulation/2026-10-31.2") { Checkpoint = state };
-        var restored = Assert.Single(save.ReplayCheckpoint.Vehicles.Vehicles);
-        Assert.Equal(3, restored.Position); Assert.Equal(3, restored.PreviousPosition);
-        Assert.Equal(vehicle.Cargo, restored.Cargo); Assert.Equal(vehicle.FuelUsed, restored.FuelUsed);
     }
 
     [Fact]

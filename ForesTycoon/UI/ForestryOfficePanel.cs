@@ -7,6 +7,8 @@ namespace ForesTycoon;
 /// <summary>The forestry offices: foresters and their cars, the waiting work and hiring.</summary>
 internal static class ForestryOfficePanel
 {
+    private static readonly System.Numerics.Vector4 Unreachable = new(.95f, .45f, .38f, 1);
+
     internal static void Draw(SimulationWorld world, Action<int> focus = null)
     {
         var l = world.Logistics;
@@ -65,14 +67,14 @@ internal static class ForestryOfficePanel
         var l = world.Logistics;
         var access = l.AccessOf(parcel);
         if (access.Entrance < 0) {
-            HudTheme.IconText(GameIcon.Office, "Nincs út a részlethez · munkát csak út vagy közelítőnyom mellett lehet kiadni", new(.95f, .45f, .38f, 1));
+            HudTheme.IconText(GameIcon.Office, "Nincs út a részlethez · munkát csak út vagy közelítőnyom mellett lehet kiadni", Unreachable);
             return;
         }
         if (!l.SupervisionActive) return;
         var colour = access.Link switch {
             CompartmentLink.Connected => new System.Numerics.Vector4(.55f, .85f, .5f, 1),
             CompartmentLink.TooFar => HudTheme.AmberAccent,
-            _ => new System.Numerics.Vector4(.95f, .45f, .38f, 1)
+            _ => Unreachable
         };
         HudTheme.IconText(GameIcon.Office, ForestryLogistics.AccessText(access, l), colour);
         int waiting = l.ForesterJobs.Count(j => j.Compartment == parcel.Number) +

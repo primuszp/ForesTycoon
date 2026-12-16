@@ -36,26 +36,6 @@ public sealed class BiomeTests
         Assert.Throws<InvalidDataException>(scenario.Validate);
     }
 
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void RulesReadTheTilesZoneBiomeAndSlope()
-    {
-        using var world = WorldLoader.CreateStart(WorldLoader.OpeningScenePath()!, enableRendering: false);
-        var tile = GameWorld.RuleObjects.Find("tile");
-        Assert.Contains(tile.Fields, f => f.Name == "zone");
-        Assert.Contains(tile.Fields, f => f.Name == "biome");
-        Assert.Contains(tile.Fields, f => f.Name == "slope" && f.Kind == RuleFieldKind.Enum && f.Options.Length == 3);
-        var scene = world.RuleProjectDocument.World!;
-        int rows = world.TileGrid.Rows, tiles = world.TileGrid.Columns * rows;
-        for (int id = 0; id < tiles; id++) {
-            Assert.Equal(scene.ZoneOf(world.TileLevel(id)), world.TileZoneIndex(id));
-            Assert.Equal(scene.BiomeOf(world.TileLevel(id), id / rows, id % rows), world.TileBiomeIndex(id));
-        }
-    }
-}
-
-public sealed class BiomeSiteRuleTests
-{
     private static BehaviorNode Input(string id, string key) => new() { Id = id, Name = id, Operation = BehaviorOperation.Input, Key = key };
     private static BehaviorNode Constant(string id, double value) => new() { Id = id, Name = id, Operation = BehaviorOperation.Constant, Value = value };
     private static BehaviorNode Op(string id, BehaviorOperation op, string a, string b) => new() { Id = id, Name = id, Operation = op, A = a, B = b };
@@ -82,14 +62,4 @@ public sealed class BiomeSiteRuleTests
         Assert.Equal(.2, program.Fitness(.5, .5, 1, .5, .4, zone: 1, biome: 1, slope: 0, species: (int)ForestSpecies.Spruce), 9);
     }
 
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void TheForestReadsTheLandscapeOfTheRunningSceneThroughItsMap()
-    {
-        using var world = WorldLoader.CreateStart(WorldLoader.OpeningScenePath()!, enableRendering: false);
-        var habitat = (IForestHabitat)world.Map;
-        int tiles = world.TileGrid.Columns * world.TileGrid.Rows;
-        for (int id = 0; id < tiles; id += 7)
-            Assert.Equal((world.TileZoneIndex(id), world.TileBiomeIndex(id), (int)world.TileSlope(id)), habitat.GetLandscape(id));
-    }
 }

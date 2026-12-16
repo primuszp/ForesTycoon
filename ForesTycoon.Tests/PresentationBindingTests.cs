@@ -27,43 +27,12 @@ public sealed class PresentationBindingTests
         Assert.Equal(revision, document.Revision());
     }
 
-    [Fact]
-    public void VersionEightProjectReceivesLegacyPresentationDefaults()
-    {
-        var project = SimulationWorld.DefaultRuleProject(); project.Version = 8;
-        project.Presentation = null!;
-        var upgraded = SimulationWorld.NormalizeRuleProject(project);
-        Assert.Equal(RuleProject.CurrentVersion, upgraded.Version);
-        Assert.Equal("WalkSlow", upgraded.Presentation.Animations["deer.walk"].Clip);
-        Assert.Equal("", upgraded.Presentation.Sounds["Wind"].File);
-    }
-
     [Theory]
     [InlineData("../elk.glb")] [InlineData("/tmp/elk.glb")] [InlineData("C:/elk.glb")] [InlineData("Assets/elk.wav")]
     public void AssetPathsArePortableAndStayWithinTheirContentRoot(string path)
     {
         var data = new PresentationBindings { WildlifeModel = path };
         Assert.Throws<InvalidDataException>(data.Validate);
-    }
-
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void QueuedBindingsAreWorldLocalAndSurviveCheckpointAndExport()
-    {
-        using var world = new SimulationWorld(TerrainSettings.Default.WithNodeSize(9, 42));
-        using var other = new SimulationWorld(TerrainSettings.Default.WithNodeSize(9, 42));
-        var project = world.RuleProjectDocument;
-        project.Presentation.Sounds["Deer"] = new() { Enabled = false };
-        project.Presentation.Animations["deer.walk"] = new() { Clip = "WalkSlow", Speed = 2 };
-        world.QueueRuleProject(project);
-        Assert.True(world.Presentation.Sounds["Deer"].Enabled);
-        world.ExecutePendingCommands();
-        Assert.False(world.Presentation.Sounds["Deer"].Enabled);
-        Assert.True(other.Presentation.Sounds["Deer"].Enabled);
-        Assert.Equal(world.RuleProjectDocument.ContentRevision(), world.ExportRuleWorld("test").ProjectRevision);
-        using var saved = new MemoryStream(); world.Save(saved); saved.Position = 0; other.Load(saved);
-        Assert.Equal(world.Presentation.Revision, other.Presentation.Revision);
-        Assert.Equal(JsonSerializer.Serialize(world.CaptureCheckpoint()), JsonSerializer.Serialize(other.CaptureCheckpoint()));
     }
 
     [Fact]

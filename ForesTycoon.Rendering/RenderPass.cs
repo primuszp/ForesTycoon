@@ -4,9 +4,6 @@ namespace ForesTycoon.Rendering
 {
     public sealed class RenderPass
     {
-        public RenderPass(RenderLayer layer, string name, Action<RenderContext> draw)
-            : this(layer, name, draw, writesDepth: true, enabled: null) { }
-
         internal RenderPass(RenderLayer layer, string name, Action<RenderContext> draw, bool writesDepth, Predicate<RenderContext> enabled)
         {
             Layer = layer;

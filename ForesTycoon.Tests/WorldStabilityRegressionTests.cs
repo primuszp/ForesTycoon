@@ -1,6 +1,6 @@
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public class WorldStabilityRegressionTests
 {
     private static RuleProject SceneProject(GameWorld world)
@@ -59,23 +59,6 @@ public class WorldStabilityRegressionTests
         var second = WorldLoader.CaptureScenario(loaded);
         Assert.Null(WorldLoader.ReadInitialState(second).Checkpoint.Scene);
         Assert.Null(project.World.InitialState);
-    }
-
-    [Fact]
-    public void LegacySnapshotRecoversSceneFromAppliedJournalAndRepairsDeliveryCounter()
-    {
-        using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
-        world.QueueRuleProject(SceneProject(world)); world.ExecutePendingCommands();
-        using var saved = new MemoryStream(); world.Save(saved);
-        var json = System.Text.Json.Nodes.JsonNode.Parse(saved.ToArray())!;
-        json["version"] = 17; json["runtimeRulesVersion"] = "forestycoon-simulation/2026-10-21.1";
-        json["checkpoint"]!.AsObject().Remove("scene");
-        json["checkpoint"]!["deliveredTimber"] = 123;
-        using var input = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json.ToJsonString()));
-        world.Load(input);
-        Assert.Single(world.Missions); Assert.Equal(2, world.Environment.Springs[0]);
-        Assert.Equal("Custom biome", world.RuleProjectDocument.World.Biomes[0].Name);
-        Assert.Equal(0, world.DeliveredTimber);
     }
 
     [Fact]

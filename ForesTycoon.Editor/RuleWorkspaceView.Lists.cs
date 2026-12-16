@@ -7,7 +7,7 @@ using Vec2 = System.Numerics.Vector2;
 namespace ForesTycoon.Editor;
 internal sealed partial class RuleWorkspaceView
 {
-    /// <summary>The page that lists a common rule key ("behavior:…", "controller:…", "stock:…", "flow:…", "library").</summary>
+    /// <summary>The ui.Page that lists a common rule key ("behavior:…", "controller:…", "stock:…", "flow:…", "library").</summary>
     private EditorPage CommonPage(string key)
     {
         if (key == "library") return EditorPage.Library;
@@ -33,19 +33,18 @@ internal sealed partial class RuleWorkspaceView
 
     // ── Pages listing the common rules: a list on the left, the selected item's workspace on the right ──
     private const float ListWidth = RuleCardWidgets.ListWidth;
-    private ref string commonFilter => ref ui.Rules.CommonFilter;
 
     private void CommonListPage(GameWorld world, Func<GameWorld, string, string> list, string empty)
     {
         EditorStyle.BeginPanel("common-list", new Vec2(ListWidth, 0));
-        string filter = EditorStyle.Search("##common-filter", "Keresés…", ref commonFilter);
+        string filter = EditorStyle.Search("##common-filter", "Keresés…", ref ui.Rules.CommonFilter);
         ImGui.Spacing();
-        // The list returns its first item, opened when nothing of this page is selected yet.
+        // The list returns its first item, opened when nothing of this ui.Page is selected yet.
         string first = list(world, filter);
         EditorStyle.EndPanel();
-        if ((commonSelection == null || CommonPage(commonSelection) != page) && first != null) ShowCommonRule(first);
+        if ((ui.Rules.CommonSelection == null || CommonPage(ui.Rules.CommonSelection) != ui.Page) && first != null) ShowCommonRule(first);
         ImGui.SameLine();
-        if (commonSelection != null && CommonPage(commonSelection) == page) { DrawCommonSelection(world); return; }
+        if (ui.Rules.CommonSelection != null && CommonPage(ui.Rules.CommonSelection) == ui.Page) { DrawCommonSelection(world); return; }
         EditorStyle.BeginPanel("common-empty", Vec2.Zero);
         EditorStyle.Text(HudTheme.Muted, empty);
         EditorStyle.EndPanel();
@@ -72,13 +71,13 @@ internal sealed partial class RuleWorkspaceView
             .GroupBy(g => ResponseFamily(g.Kind)).OrderBy(g => g.Key, StringComparer.CurrentCulture);
         foreach (var group in groups) {
             var members = group.ToList();
-            if (filter.Length > 0 || members.Any(g => commonSelection == "behavior:" + g.Id)) ImGui.SetNextItemOpen(true, filter.Length > 0 ? ImGuiCond.Always : ImGuiCond.Once);
+            if (filter.Length > 0 || members.Any(g => ui.Rules.CommonSelection == "behavior:" + g.Id)) ImGui.SetNextItemOpen(true, filter.Length > 0 ? ImGuiCond.Always : ImGuiCond.Once);
             bool open = ImGui.TreeNodeEx($"{group.Key}  ({members.Count(g => !g.Disabled)}/{members.Count})##family-{group.Key}",
                 ImGuiTreeNodeFlags.FramePadding | ImGuiTreeNodeFlags.SpanAvailWidth);
             first ??= "behavior:" + members[0].Id;
             if (!open) continue;
             foreach (var g in members)
-                RuleCardEntry("behavior:" + g.Id, g.Name + (g.ObjectId.HasValue ? " · #" + g.ObjectId : ""), "Értéket számol", commonSelection == "behavior:" + g.Id, !g.Disabled,
+                RuleCardEntry("behavior:" + g.Id, g.Name + (g.ObjectId.HasValue ? " · #" + g.ObjectId : ""), "Értéket számol", ui.Rules.CommonSelection == "behavior:" + g.Id, !g.Disabled,
                     () => ShowCommonRule("behavior:" + g.Id), enabled => RequestResponseAvailability(g, enabled),
                     g.Disabled ? "Fix eredményt ad. Kattintás: az összefüggés visszakapcsolása." : "Kikapcsoláskor te választod ki a helyettesítő eredményt.");
             ImGui.TreePop();
@@ -106,7 +105,7 @@ internal sealed partial class RuleWorkspaceView
         string first = null;
         foreach (var g in ProcessGraphs().Where(g => Matches(filter, g.Name, g.Hook))) {
             string key = "behavior:" + g.Id; first ??= key;
-            if (ImGui.Selectable(g.Name + "##common-" + key, commonSelection == key)) ShowCommonRule(key);
+            if (ImGui.Selectable(g.Name + "##common-" + key, ui.Rules.CommonSelection == key)) ShowCommonRule(key);
             if (ImGui.IsItemHovered()) ImGui.SetTooltip(g.Hook + " · " + g.Kind);
         }
         if (first == null) EditorStyle.Text(HudTheme.Muted, filter.Length > 0 ? "Nincs találat." : "Még nincs folyamatkapcsolat.");
@@ -119,14 +118,14 @@ internal sealed partial class RuleWorkspaceView
         var model = behaviors.Document;
         foreach (var c in model.Controllers.Where(c => Matches(filter, c.Name, c.Kind))) {
             string key = "controllerId:" + c.Id; first ??= key;
-            if (ImGui.Selectable(c.Name + (c.ObjectId.HasValue ? " · #" + c.ObjectId : "") + "##common-" + key, commonSelection == key)) ShowCommonRule(key);
+            if (ImGui.Selectable(c.Name + (c.ObjectId.HasValue ? " · #" + c.ObjectId : "") + "##common-" + key, ui.Rules.CommonSelection == key)) ShowCommonRule(key);
         }
         var missing = new[] { "forwarder", "processor", "truck" }.Where(kind => !model.Controllers.Any(c => c.Kind == kind && c.ObjectId == null)).ToArray();
         if (missing.Length > 0) {
             ImGui.Spacing(); EditorStyle.Section("Új munkaciklus");
             foreach (string kind in missing) {
                 string key = "controller:" + kind;
-                if (ImGui.Selectable("+ " + RuleWorkshopModel.KindName(kind) + " munkaciklusa##common-" + key, commonSelection == key)) ShowCommonRule(key);
+                if (ImGui.Selectable("+ " + RuleWorkshopModel.KindName(kind) + " munkaciklusa##common-" + key, ui.Rules.CommonSelection == key)) ShowCommonRule(key);
             }
         }
         return first;
@@ -144,7 +143,7 @@ internal sealed partial class RuleWorkspaceView
         string first = null;
         void Item(string key, string label) {
             first ??= key;
-            if (ImGui.Selectable(label + "##common-" + key, commonSelection == key)) ShowCommonRule(key);
+            if (ImGui.Selectable(label + "##common-" + key, ui.Rules.CommonSelection == key)) ShowCommonRule(key);
         }
         var stocks = dynamicsEditor.Stocks.Where(s => Matches(filter, s.Name, s.Id)).ToList();
         var flows = dynamicsEditor.Flows.Where(f => Matches(filter, f.Name, f.Id)).ToList();

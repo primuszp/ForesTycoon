@@ -2,7 +2,7 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class MachineContactTests
 {
     static GameWorld Open() => WorldLoader.CreateStart(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath), enableRendering: false);

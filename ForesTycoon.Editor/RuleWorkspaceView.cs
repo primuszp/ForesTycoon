@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using ForesTycoon.Rules;
 using ImGuiNET;
 namespace ForesTycoon.Editor;
-internal sealed record RuleWorkspaceContext(EditorPageContext Page, RuleBookSession Book, RuleLibrarySession Library, BehaviorEditorView Behaviors, DynamicsEditorView Dynamics,
+internal sealed record RuleWorkspaceContext(EditorPageContext Page, RuleBookSession Book, EditorAuthoringCommands Library, BehaviorEditorView Behaviors, DynamicsEditorView Dynamics,
     Func<bool> Initialized, Func<string> ProjectPath, Func<string> LiveStatus);
 
-/// <summary>Rule authoring workspace. Owns rule-page presentation and composes graph, controller and stock views.</summary>
+/// <summary>Rule authoring workspace. Owns rule-ui.Page presentation and composes graph, controller and stock views.</summary>
 internal sealed partial class RuleWorkspaceView
 {
     private readonly RuleWorkspaceContext context;
@@ -16,7 +16,6 @@ internal sealed partial class RuleWorkspaceView
     private EditorUiState ui => context.Page.Ui;
     private BehaviorEditorView behaviors => context.Behaviors;
     private DynamicsEditorView dynamicsEditor => context.Dynamics;
-    private ref EditorPage page => ref ui.Page;
     private Dictionary<EditorPage, string> lastCommon => ui.LastCommon;
     private string message { set => context.Page.SetMessage(value); }
     private string projectPath => context.ProjectPath();
@@ -44,11 +43,11 @@ internal sealed partial class RuleWorkspaceView
     internal void ShowThematicStock(string id, int topic) { context.Library.SetTopic("stock." + id, topic); ShowCommonRule("stock:" + id); }
     internal void RestorePageSelection(EditorPage target)
     {
-        if (commonSelection == null || CommonPage(commonSelection) != target)
-            commonSelection = target == EditorPage.Library ? "library" : lastCommon.GetValueOrDefault(target);
+        if (ui.Rules.CommonSelection == null || CommonPage(ui.Rules.CommonSelection) != target)
+            ui.Rules.CommonSelection = target == EditorPage.Library ? "library" : lastCommon.GetValueOrDefault(target);
     }
-    internal void Reset(RuleProject project) { book.Reset(project); activeCommonKey = null; pendingCommonChange = false; }
-    internal void ResetCalculation() { book.ResetCalculation(); activeCommonKey = null; }
+    internal void Reset(RuleProject project) { book.Reset(project); ui.Rules.ActiveCommonKey = null; pendingCommonChange = false; }
+    internal void ResetCalculation() { book.ResetCalculation(); ui.Rules.ActiveCommonKey = null; }
     internal void CommitEdits() { behaviors.CommitEdit(); book.CommitEdit(); dynamicsEditor.EquationEditor.CommitEdit(); }
     internal void StoreTemplate(BehaviorGraph graph) => context.Library.Store(graph);
     internal void StoreTemplate(BehaviorController controller) => context.Library.Store(controller);
@@ -59,7 +58,7 @@ internal sealed partial class RuleWorkspaceView
     }
     internal void Draw(GameWorld world)
     {
-        switch (page) {
+        switch (ui.Page) {
             case EditorPage.Objects: objects.Draw(world); break;
             case EditorPage.Rules: book.Draw(world); break;
             case EditorPage.Responses: CommonListPage(world, ResponseList, "Válassz egy összefüggést a listából."); break;

@@ -73,13 +73,6 @@ sealed partial class Viewport
         return new((.5f + .5f * clip.X / clip.W) * Width, (.5f - .5f * clip.Y / clip.W) * Height);
     }
 
-    private static void FieldLine(Vec2 a, Vec2 b, uint ink)
-    {
-        var draw = ImGui.GetBackgroundDrawList();
-        draw.AddLine(a, b, 0xc020281e, 4);
-        draw.AddLine(a, b, ink, 1.8f);
-    }
-
     private Vec2 OutlineTop(ForestBoundary.Span[] edges)
     {
         Vec2 top = new(0, float.PositiveInfinity);

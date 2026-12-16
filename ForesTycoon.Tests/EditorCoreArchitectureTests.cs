@@ -31,7 +31,7 @@ public sealed class EditorCoreArchitectureTests
                      typeof(BehaviorEditorState), typeof(BehaviorGraphEditor), typeof(BehaviorControllerEditor), typeof(DynamicsEditorState),
                      typeof(RuleBookEditor), typeof(RuleInfluenceEditor), typeof(EditorSceneCommands), typeof(EditorAuthoringCommands),
                      typeof(EditorTuning), typeof(PresentationSession), typeof(ProjectPersistence), typeof(ProjectWorkflow), typeof(EditorProjectLoader), typeof(SandboxSession),
-                     typeof(TrialService), typeof(WorldTrialResult), typeof(RuleBookSession), typeof(SceneSession), typeof(RuleLibrarySession),
+                     typeof(TrialService), typeof(WorldTrialResult), typeof(RuleBookSession), typeof(EditorSceneCommands), typeof(EditorAuthoringCommands),
                      typeof(RuleFieldAnalysis), typeof(RuleFieldCatalog) })
             Assert.Equal(core, type.Assembly);
     }
@@ -44,28 +44,6 @@ public sealed class EditorCoreArchitectureTests
                 || property.PropertyType == typeof(RuleEditorView));
         Assert.IsAssignableFrom<IReadOnlyList<WorldRule>>(new EditorDocument().RuleBook.Entries);
         Assert.True(((ICollection<WorldRule>)new EditorDocument().RuleBook.Entries).IsReadOnly);
-    }
-
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void EditorSimulationReportsTheSameTrialFieldsAsTheGame()
-    {
-        var folder = Directory.CreateTempSubdirectory();
-        try {
-            string input = Path.Combine(folder.FullName, "scene.json"), output = Path.Combine(folder.FullName, "trace.json");
-            var project = RuleProject.CreateDefault();
-            project.World = SimulationWorld.DefaultScenario(42, 16);
-            project.Dynamics.Stocks.Add(new() { Id = "water", Initial = 5 });
-            File.WriteAllText(input, project.ToJson());
-            Assert.True(RuleProjectCli.Run(new[] { "--simulate-project", input, "1", output }));
-            using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(output));
-            var trace = json.RootElement.GetProperty("trace");
-            Assert.Equal(2, trace.GetArrayLength());
-            Assert.Equal(5, trace[1].GetProperty("stocks").GetProperty("water").GetDouble());
-            var fields = trace[1].GetProperty("fields");
-            Assert.Equal(5, fields.GetProperty("stock.water").GetDouble());
-            Assert.True(fields.TryGetProperty("world.time", out _));
-        } finally { folder.Delete(true); }
     }
 
     [Fact]

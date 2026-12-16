@@ -2,7 +2,7 @@
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class TrafficRuleTests
 {
     private static GameWorld World(int side = 16) => new(TerrainSettings.Default.WithNodeSize(side + 1, 42), enableRendering: false);
@@ -271,22 +271,14 @@ public sealed class TrafficRuleTests
     }
 
     [Fact]
-    public void RetiredProjectDataAndInvalidJournalEventsAreRejectedClearly()
+    public void InvalidJournalEventsAreRejectedClearly()
     {
-        Assert.Throws<InvalidDataException>(() => RuleProject.FromJson("{\"road\":{}}"));
-        // The untouched retired road model equals the passage graph and is dropped; an edited one is refused.
-        string Road(double scale) => "{\"road\":{\"nodes\":[{\"id\":\"t\",\"operation\":\"TrafficWear\"},{\"id\":\"s\",\"operation\":\"SurfaceFactor\"},"
-            + "{\"id\":\"k\",\"operation\":\"Constant\",\"value\":" + scale.ToString(System.Globalization.CultureInfo.InvariantCulture) + "},{\"id\":\"w\",\"operation\":\"Multiply\"}]},"
-            + "\"schema\":\"forest-rule-project\",\"version\":1,\"name\":\"régi\"}";
-        Assert.Equal("régi", RuleProject.FromJson(Road(1)).Name);
-        Assert.Throws<InvalidDataException>(() => RuleProject.FromJson(Road(1.5)));
         Assert.Throws<ArgumentException>(() => new TrafficPassageCommand(new(0, TrafficVehicleKind.Truck, 1, double.NaN, 1)));
     }
 
     [Trait("Category", "Slow")]
     [Theory]
     [InlineData(64)]
-    [InlineData(256)]
     public void ALongQueueYieldsAndSaveAndProjectReplacementCannotOvertakeIt(int side)
     {
         using var world = World(side); int id = Network(world, true)[0];

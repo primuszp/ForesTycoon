@@ -93,13 +93,13 @@ public class ForestQualityControllerTests
         var folder = Directory.CreateTempSubdirectory("forest-detail-");
         string path = Path.Combine(folder.FullName, "forest-detail.txt");
         try {
-            Assert.Equal(ForestDetailMode.Adaptive, ForestDetailPreference.Read(path));
-            Assert.True(ForestDetailPreference.Save(ForestDetailMode.FixedHigh, path));
-            Assert.Equal(ForestDetailMode.FixedHigh, ForestDetailPreference.Read(path));
-            Assert.True(ForestDetailPreference.Save(ForestDetailMode.FixedMedium, path));
-            Assert.Equal(ForestDetailMode.FixedMedium, ForestDetailPreference.Read(path));
+            Assert.Equal(ForestDetailMode.Adaptive, DisplayPreference.Read(path, ForestDetailMode.Adaptive));
+            Assert.True(DisplayPreference.Save(path, ForestDetailMode.FixedHigh));
+            Assert.Equal(ForestDetailMode.FixedHigh, DisplayPreference.Read(path, ForestDetailMode.Adaptive));
+            Assert.True(DisplayPreference.Save(path, ForestDetailMode.FixedMedium));
+            Assert.Equal(ForestDetailMode.FixedMedium, DisplayPreference.Read(path, ForestDetailMode.Adaptive));
             File.WriteAllText(path, "invalid");
-            Assert.Equal(ForestDetailMode.Adaptive, ForestDetailPreference.Read(path));
+            Assert.Equal(ForestDetailMode.Adaptive, DisplayPreference.Read(path, ForestDetailMode.Adaptive));
         }
         finally {
             if (File.Exists(path)) File.Delete(path);

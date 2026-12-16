@@ -71,11 +71,11 @@ namespace ForesTycoon
         }
 
         /// <summary>Serif "voice" for names and seasons; falls back to the UI font.</summary>
-        private static void TitleText(string text, bool large = false, NVec4? colour = null)
+        private static void TitleText(string text, bool large = false)
         {
             bool pushed = ImGuiController.HasTitleFonts;
             if (pushed) ImGui.PushFont(large ? ImGuiController.LargeTitleFont : ImGuiController.TitleFont);
-            if (colour.HasValue) ImGui.TextColored(colour.Value, text); else ImGui.TextUnformatted(text);
+            ImGui.TextUnformatted(text);
             if (pushed) ImGui.PopFont();
         }
 
@@ -771,7 +771,6 @@ namespace ForesTycoon
                 if (ImGui.IsMouseClicked(ImGuiMouseButton.Left) && world.TryGetTileCenter(grid.TileId(column, row), out var centre))
                 {
                     FocusOn(centre, Math.Max(zoom, 30));
-                    RequestFrame();
                 }
                 ImGui.SetTooltip("Kattintással a helyszínre ugorhatsz.\nVilágos út · sárga nyom · piros sérült szakasz\nTürkiz kisvasút · arany pont a rakott vonat");
             }
@@ -894,8 +893,7 @@ namespace ForesTycoon
             }
             ImGui.SameLine(0, 18);
             ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 10);
-            bool show = seasonCards;
-            if (ImGui.Checkbox("Évszakkártyák", ref show)) seasonCards = show;
+            ImGui.Checkbox("Évszakkártyák", ref seasonCards);
             ImGui.End();
             ImGui.PopStyleColor();
             ImGui.PopStyleVar(2);

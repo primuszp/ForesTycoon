@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class SceneDocumentTests
 {
     private static RuleProject Project() => RuleProject.FromJson(WorldLoader.OpeningProject().ToJson());

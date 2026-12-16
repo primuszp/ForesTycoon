@@ -317,8 +317,8 @@ public sealed class GraphicsBackendTests
         RenderDevice.Configure(backend);
         try
         {
-            using var buffer = new VertexBuffer(PrimitiveTopology.Lines, GeometryBufferUsage.Dynamic);
-            Assert.Equal((PrimitiveTopology.Lines, GeometryBufferUsage.Dynamic), backend.BufferRequest);
+            using var buffer = new VertexBuffer(PrimitiveTopology.Lines);
+            Assert.Equal(PrimitiveTopology.Lines, backend.BufferRequest);
             var vertices = new[] { new Vertex(Vector3.Zero, Vector3.UnitZ, 1u),
                 new Vertex(Vector3.UnitX, Vector3.UnitZ, 2u) };
             buffer.SetData(vertices);
@@ -360,10 +360,10 @@ public sealed class GraphicsBackendTests
         internal Vector4 ClearColor;
         internal PrimitiveTopology Topology;
         internal ColoredVertex[] Vertices = [];
-        internal (PrimitiveTopology, GeometryBufferUsage) BufferRequest;
+        internal PrimitiveTopology BufferRequest;
         public void Initialize() { }
         public void UseGeometryShader() { }
-        public void UseScreenLineShader(float widthPixels, Vector4 colorOverride = default) { }
+        public void UseScreenLineShader(float widthPixels, Vector4 colorOverride = default, float depthBias = 0) { }
         public void InitializeFrameState() { }
         public void SetViewport(int width, int height) => Viewport = new(width, height);
         public void Clear(Vector4 color) => ClearColor = color;
@@ -372,8 +372,8 @@ public sealed class GraphicsBackendTests
         public void DrawPrimitives(PrimitiveTopology topology, ReadOnlySpan<ColoredVertex> vertices,
             (float WidthPixels, float DepthBias)? stroke = null)
         { Topology = topology; Vertices = vertices.ToArray(); }
-        public IGeometryBufferBackend CreateGeometryBuffer(PrimitiveTopology topology, GeometryBufferUsage usage)
-        { BufferRequest = (topology, usage); LiveBuffers++; return new RecordingGeometryBuffer(this); }
+        public IGeometryBufferBackend CreateGeometryBuffer(PrimitiveTopology topology)
+        { BufferRequest = topology; LiveBuffers++; return new RecordingGeometryBuffer(this); }
         public IForestStateBuffer CreateForestStateBuffer() => new RecordingForestStateBuffer();
         public RenderStateScope CreateStateScope() => new RecordingStateScope();
         public IPostProcessBackend CreatePostProcess() => throw new NotSupportedException();

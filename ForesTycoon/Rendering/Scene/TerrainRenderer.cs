@@ -104,7 +104,7 @@ namespace ForesTycoon
                 var sample = frame?.Environment ?? (environment == null ? default : EnvironmentSample.From(environment));
                 yearFraction = sample.YearFraction;
                 terrain.SetHerbSeason(forest.Gameplay, new ForestWorkCalendar(frame != null || environment != null ? yearFraction : forest.ForestYear).Month);
-                double animation = AnimationClock.Seconds(context);
+                double animation = context.AnimationSeconds;
                 if (WeatherSampleOverride is { } forced) weather.Update(forced with { Time = animation }, graphics, animation);
                 else if (environment != null && graphics.AutomaticWeather) weather.Update(sample, graphics, animation);
                 else weather.Update(animation, graphics);
@@ -266,12 +266,12 @@ namespace ForesTycoon
                 DrawSurface(SurfaceKind.Plain, () => { MarkerRenderedCount = EffectRenderer.Draw(effects, context.InterpolationAlpha, graphics.MarkerBudget); }));
             pipeline.Add(RenderLayer.Effects, "disasters", context =>
                 DrawSurface(SurfaceKind.Plain, () => {
-                    terrain.DrawDisasterEffects(Disasters, AnimationClock.Seconds(context), forest.ForestYear);
+                    terrain.DrawDisasterEffects(Disasters, context.AnimationSeconds, forest.ForestYear);
                     if (particles == null) return;
                     var focus = new OpenTK.Mathematics.Vector3((float)(context.ViewMinX + context.ViewMaxX) / 2, (float)(context.ViewMinY + context.ViewMaxY) / 2, 0);
                     terrain.CollectDisturbanceParticles(Disasters, focus, particleSources);
                     var basis = FogParticleMotion.CameraBasis(context.CameraYaw, context.CameraTilt);
-                    particles.Draw(particleSources, basis.Right, basis.Up, weather.Wind, (float)AnimationClock.Seconds(context));
+                    particles.Draw(particleSources, basis.Right, basis.Up, weather.Wind, (float)context.AnimationSeconds);
                 }));
             pipeline.Add(RenderLayer.Effects, "cloud-wisps", _ => {
                 if (graphics.Enhanced && graphics.Weather && graphics.Clouds)

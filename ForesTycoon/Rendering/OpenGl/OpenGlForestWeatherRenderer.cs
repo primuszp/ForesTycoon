@@ -16,7 +16,7 @@ namespace ForesTycoon.OpenGl
         private long eventId = long.MinValue;
         private int fogProgram, vao, buffer, depthTexture, depthFramebuffer, depthWidth, depthHeight;
         private readonly List<(Vector4 Position, Vector4 Life)> particles = new();
-        private bool disposed, depthFallback, flushAfterFog;
+        private bool disposed, depthFallback;
         private int submittedParticles, submittedSegments;
         private long bufferPayload;
         public void BeginFrame(GraphicsSettings settings)
@@ -123,7 +123,7 @@ namespace ForesTycoon.OpenGl
                     // Submit the fog now. Without it the NVIDIA driver (threaded optimisation, seen on a Quadro P1000 /
                     // 581.42) rendered every later frame's scene grey and unlit once fog appeared; synchronous debug
                     // output or a flush here both prevent it. One flush per frame, only while fog is drawn.
-                    if (flushAfterFog) GL.Flush();
+                    GL.Flush();
                     RenderMetrics.RecordDraw(particles.Count*6);
                     submittedParticles = particles.Count;
                 }
@@ -191,7 +191,6 @@ namespace ForesTycoon.OpenGl
         }
         private void InitializeFogCore()
         {
-            flushAfterFog = GL.GetString(StringName.Vendor)?.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) == true;
             fogProgram=GlProgram.Create(@"#version 330 core
 layout(location=0) in vec4 anchor;
 layout(location=1) in vec4 life;

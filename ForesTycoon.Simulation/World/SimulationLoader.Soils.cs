@@ -10,7 +10,7 @@ internal static partial class SimulationLoader
 {
     private static WorldSaveData PrepareSceneSnapshot(WorldSaveData saved, WorldScenario scenario)
     {
-        var original = saved.ReplaySoilModel.Catalog;
+        var original = saved.SoilModel.ToDefinition().Catalog;
         // Keep the exact original catalog (including implicit built-in values) in the unedited scene.
         bool sameTypes = JsonSerializer.Serialize(scenario.SoilTypes) == JsonSerializer.Serialize(SimulationWorld.EditableSoils(original));
         if (scenario.SoilPaint.Count == 0 && sameTypes) return saved;

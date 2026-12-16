@@ -16,25 +16,22 @@ namespace ForesTycoon.Editor;
 internal sealed partial class RuleBookView
 {
     private RuleBookSession ruleBook => context.Book;
-    private ref int selectedBookRule => ref state.SelectedBookRule;
-    private ref int? initialBookSelection => ref state.InitialBookSelection;
     private string ruleBookError;
-    private ref string ruleFilter => ref state.RuleFilter;
     private RuleFieldDefinition newField => state.NewField;
 
     private void LoadRuleBook(RuleProject project)
     {
-        selectedBookRule = Math.Clamp(initialBookSelection ?? 0, 0, Math.Max(0, project.Rules.Count - 1)); initialBookSelection = null; ruleBookError = null;
+        state.SelectedBookRule = Math.Clamp(state.InitialBookSelection ?? 0, 0, Math.Max(0, project.Rules.Count - 1)); state.InitialBookSelection = null; ruleBookError = null;
     }
-    private IReadOnlyList<RuleView> RuleBookRules(GameWorld world) => ruleBook.Entries;
-    private IReadOnlyList<RuleFieldView> RuleBookFields(GameWorld world) => ruleBook.CustomFields;
+    private IReadOnlyList<WorldRule> RuleBookRules(GameWorld world) => ruleBook.Entries;
+    private IReadOnlyList<RuleFieldDefinition> RuleBookFields(GameWorld world) => ruleBook.CustomFields;
 
     /// <summary>Deletes a rule. A starter it was made from is remembered, so loading the project does not add it back.</summary>
-    private void DeleteRule(GameWorld world, RuleView rule)
+    private void DeleteRule(GameWorld world, WorldRule rule)
     {
         var rules = RuleBookRules(world);
         ruleBook.Delete(rule);
-        selectedBookRule = Math.Clamp(selectedBookRule, 0, Math.Max(0, rules.Count - 1));
+        state.SelectedBookRule = Math.Clamp(state.SelectedBookRule, 0, Math.Max(0, rules.Count - 1));
         ApplyRuleBook(world, rule.Name + ": törölve.");
     }
 
@@ -43,10 +40,10 @@ internal sealed partial class RuleBookView
     {
         var rules = RuleBookRules(world);
         var added = ruleBook.AddStarter(starter);
-        selectedBookRule = ruleBook.IndexOf(added); selectedInfluence = selectedTerm = 0; editRuleCalculation = false; ShowPage(EditorPage.Rules);
+        state.SelectedBookRule = ruleBook.IndexOf(added); state.SelectedInfluence = state.SelectedTerm = 0; state.EditRuleCalculation = false; ShowPage(EditorPage.Rules);
         ApplyRuleBook(world, added.Name + ": hozzáadva a mintából.");
     }
-    internal void ShowRuleBook(int index = 0) { scrollRuleCard = true; ShowPage(EditorPage.Rules); ruleCardTab = 0; selectedBookRule = index; editRuleCalculation = false; if (!projectInitialized) initialBookSelection = index; }
+    internal void ShowRuleBook(int index = 0) { state.ScrollRuleCard = true; ShowPage(EditorPage.Rules); state.RuleCardTab = 0; state.SelectedBookRule = index; state.EditRuleCalculation = false; if (!projectInitialized) state.InitialBookSelection = index; }
 
     /// <summary>Checks the whole book as the game will; on success the test world runs it at once.</summary>
     private void ApplyRuleBook(GameWorld world, string what)
@@ -64,7 +61,7 @@ internal sealed partial class RuleBookView
     internal void Draw(GameWorld world)
     {
         var rules = RuleBookRules(world); var fields = RuleBookFields(world);
-        selectedBookRule = Math.Clamp(selectedBookRule, 0, Math.Max(0, rules.Count - 1));
+        state.SelectedBookRule = Math.Clamp(state.SelectedBookRule, 0, Math.Max(0, rules.Count - 1));
 
         // ── Left: the book ───────────────────────────────────────────────
         EditorStyle.BeginPanel("book-list", new Vec2(ListWidth, 0));
@@ -74,7 +71,7 @@ internal sealed partial class RuleBookView
         if (ImGui.BeginPopup("new-rule")) {
             if (ImGui.Selectable("Üres szabály")) {
                 ruleBook.CreateEmpty();
-                selectedBookRule = rules.Count - 1; editRuleCalculation = false;
+                state.SelectedBookRule = rules.Count - 1; state.EditRuleCalculation = false;
                 message = "Új szabály: válaszd ki, hol fusson, és adj hozzá hatást.";
             }
             ImGui.Separator();
@@ -85,7 +82,7 @@ internal sealed partial class RuleBookView
             }
             ImGui.EndPopup();
         }
-        string filter = EditorStyle.Search("##rule-filter", "Keresés: szabály vagy csoport…", ref ruleFilter);
+        string filter = EditorStyle.Search("##rule-filter", "Keresés: szabály vagy csoport…", ref state.RuleFilter);
         ImGui.Spacing();
         // The schedule note under the list keeps the room its wrapped text needs.
         float note = ImGui.CalcTextSize(ScheduleHelp, false, ImGui.GetContentRegionAvail().X).Y + ImGui.GetStyle().ItemSpacing.Y * 2;
@@ -99,8 +96,8 @@ internal sealed partial class RuleBookView
         EditorStyle.EndPanel(); ImGui.SameLine();
 
         if (rules.Count == 0) return;
-        var rule = rules[selectedBookRule];
-        if (rule.Effects.All(e => e.Influence != null) && !editRuleCalculation) {
+        var rule = rules[state.SelectedBookRule];
+        if (rule.Effects.All(e => e.Influence != null) && !state.EditRuleCalculation) {
             InfluenceArea(world, rule); return;
         }
         DrawRuleCalculation(world, rule);

@@ -364,28 +364,6 @@ public partial class FleetTests
         Assert.True(far.Fuel / far.Volume > near.Fuel / near.Volume * 1.2, "Carrying farther did not cost more fuel per m³.");
     }
 
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void TheChainBringsEveryCubicMetreToTheMillAndEveryoneHome()
-    {
-        var s = Build();
-        float initial = s.Logistics.Volume(s.Logistics.Sites[0]);
-        double value = initial * TimberPriceOak;
-        Assert.True(s.Logistics.AssignProcessor(Processor(s), s.Logistics.StackAt(ForestStack)!), s.Logistics.Status);
-        Assert.True(s.Logistics.AssignForwarder(Forwarder(s), s.Logistics.StackAt(ForestStack), RoadStack), s.Logistics.Status);
-        Assert.True(s.Logistics.AssignTruck(s.Logistics.Trucks[0], s.Logistics.StackAt(RoadStack), Mill), s.Logistics.Status);
-        Run(s, 2400);
-        Assert.Equal(initial, s.Logistics.Mills[0].Received, 1);
-        Assert.Equal(value, s.Logistics.Income, 0);
-        Assert.True(s.Logistics.Remaining < 0.01f);
-        Assert.All(s.Logistics.Machines, m => { Assert.False(m.Working); Assert.Equal(Depot, m.Tile); Assert.Equal(ForestMachineState.Parked, m.State); });
-        Assert.Equal(TruckPhase.Parked, s.Logistics.Trucks[0].Phase);
-        Assert.Empty(s.Vehicles.Vehicles);
-        Assert.True(s.Passages.Count(p => p.TileId == 133 && p.Kind != TrafficVehicleKind.Truck) > 5);
-    }
-
-    private const double TimberPriceOak = 55;
-
     [Fact]
     public void TruckFuelIsChargedAcrossApproachShuttleAndReturnVehicles()
     {

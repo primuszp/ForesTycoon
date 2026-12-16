@@ -15,7 +15,6 @@ internal sealed partial class RuleBookView
     private const float ListWidth = RuleCardWidgets.ListWidth;
     private bool projectInitialized => context.Initialized();
     private string message { set => context.SetMessage(value); }
-    private ref bool scrollRuleCard => ref state.ScrollRuleCard;
     private void ShowPage(EditorPage target) => context.Navigate(target);
     private void ApplyProject(GameWorld world, bool publish) => context.ApplyProject(world, publish);
     private static bool Expected(Exception error) => EditorErrors.Expected(error);
@@ -26,10 +25,10 @@ internal sealed partial class RuleBookView
         expressionEditor = new(ui: context.CalculationUi); curves.Bind(expressionEditor);
     }
     internal void Reset(RuleProject project) { LoadRuleBook(project); ResetCalculation(); }
-    internal void ResetCalculation() { ruleBookError = null; expressionKey = null; }
+    internal void ResetCalculation() { ruleBookError = null; state.ExpressionKey = null; }
     internal void CommitEdit() => expressionEditor.CommitEdit();
-    private IReadOnlyList<RuleFieldUse> FieldUses(IReadOnlyList<RuleView> rules) => context.Book.FieldUses();
-    private void OtherWriters(GameWorld world, RuleView rule) => overview.DrawSharedWriters(rule);
+    private IReadOnlyList<RuleFieldUse> FieldUses(IReadOnlyList<WorldRule> rules) => context.Book.FieldUses();
+    private void OtherWriters(GameWorld world, WorldRule rule) => overview.DrawSharedWriters(rule);
     private bool ObjectFieldPicker(string label, string scope, string current, string[] choices, Action<string> set, bool empty = false)
         => fields.Draw(label, scope, current, choices, set, empty);
     private string[] ReadableFields(GameWorld world, RuleScope scope) => context.Book.ReadableFields(scope, context.StockIds());

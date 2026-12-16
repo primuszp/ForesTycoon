@@ -11,7 +11,7 @@ namespace ForesTycoon.Editor;
 
 internal sealed class SoilEditorView(EditorPageContext context)
 {
-    private SceneSession scene => context.Scene;
+    private EditorSceneCommands scene => context.Scene;
     private void ApplyScenario(GameWorld world, string text) => context.ApplyScenario(world, text);
     private string message { set => context.SetMessage(value); }
     private ref int selectedSoilType => ref context.Ui.Soils.Selected;
@@ -106,7 +106,7 @@ internal sealed class SoilEditorView(EditorPageContext context)
     /// The soil's horizons from the surface down, as the diorama's sides show them: a drawn column next to the editable list.
     /// The built-in profile is shown until the first edit, which copies it into the soil.
     /// </summary>
-    internal void DrawProfile(SoilView type)
+    internal void DrawProfile(SoilTypeDefinition type)
     {
         EditorStyle.Section("Rétegrend · a dioráma oldala");
         if (scrollToSoilProfile) { scrollToSoilProfile = false; ImGui.SetScrollHereY(0.1f); }

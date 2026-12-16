@@ -16,7 +16,7 @@ namespace ForesTycoon.Editor;
 /// </summary>
 internal sealed class BiomeEditorView(EditorPageContext context, MapEditorView map)
 {
-    private SceneSession scene => context.Scene;
+    private EditorSceneCommands scene => context.Scene;
     private ref int selectedBiome => ref context.Ui.Biomes.Selected;
     private ref int biomeTab => ref context.Ui.Biomes.Tab;
     private ref int selectedMaterial => ref context.Ui.Biomes.Material;

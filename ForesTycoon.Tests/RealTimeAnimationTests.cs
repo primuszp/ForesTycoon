@@ -8,7 +8,7 @@ public class RealTimeAnimationTests
     {
         // A stalled simulation (tick time 2.5) must not hold the animation back.
         var context = new RenderContext(0, 0, 0, 2.5, 75, 0, false, false, 0, 0, 0, 0, 0, 1, 1) { AnimationSeconds = 10 };
-        Assert.Equal(10, AnimationClock.Seconds(context), 8);
+        Assert.Equal(10, context.AnimationSeconds, 8);
     }
 
     [Fact]

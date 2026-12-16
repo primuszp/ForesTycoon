@@ -6,7 +6,7 @@ namespace ForesTycoon.Tests;
 /// Every rule is the project's own: starter rules only seed a project, and a deleted one stays deleted. The state the
 /// rules model as stocks (tile water, tree size) can be written by rules.
 /// </summary>
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class RuleOwnershipTests
 {
     private static GameWorld World() => new(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);

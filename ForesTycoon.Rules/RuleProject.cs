@@ -50,11 +50,8 @@ public sealed class RuleProject
         Converters = { new JsonStringEnumConverter() }
     };
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
-    public static RuleProject FromJson(string json)
-    {
-        json = RuleProjectMigrations.RemoveRetiredRoadModel(json);
-        return JsonSerializer.Deserialize<RuleProject>(json, JsonOptions) ?? throw new InvalidDataException("Üres szabályprojekt.");
-    }
+    public static RuleProject FromJson(string json) =>
+        JsonSerializer.Deserialize<RuleProject>(json, JsonOptions) ?? throw new InvalidDataException("Üres szabályprojekt.");
     public RuleProject Clone() => FromJson(ToJson());
     /// <summary>Stable document identity, independent of object/dictionary property order.</summary>
     public string ContentRevision()

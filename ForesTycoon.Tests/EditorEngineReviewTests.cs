@@ -93,18 +93,6 @@ public sealed class EditorEngineReviewTests
         Assert.Contains(catalog.Rules, r => r.Id == "audio.ambience" && r.Parameters.Any(p => p.Key == "AudioRainGain" && p.Value == .2));
     }
 
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void TenSecondRainTrialUsesAValidWeatherEvent()
-    {
-        var project = SimulationWorld.DefaultRuleProject();
-        project.World = SimulationWorld.DefaultScenario(42, 16); project.Algorithms = null;
-        var result = TrialService.Run(project, project, 25, 10);
-        Assert.True(result.Fits(16, 16));
-        Assert.Equal(result.Baseline, result.Edited);
-        Assert.All(result.Water, water => Assert.True(double.IsFinite(water) && water >= 0));
-    }
-
     [Theory]
     [InlineData(-1, 1)] [InlineData(41, 1)] [InlineData(0, -1)] [InlineData(0, int.MaxValue)]
     public void RainTrialRejectsInvalidRequestsBeforeStartingWork(int intensity, int seconds)

@@ -11,7 +11,7 @@ namespace ForesTycoon.Editor;
 
 internal static class WorldEditorWidgets
 {
-    internal static bool SoilSwatch(SoilView type, bool active, string id) => ColourSwatch(type.Name, Colour(type.Color), active, id);
+    internal static bool SoilSwatch(SoilTypeDefinition type, bool active, string id) => ColourSwatch(type.Name, Colour(type.Color), active, id);
     internal static bool ColourSwatch(string name, Vec4 colour, bool active, string id)
     {
         Vec2 p = ImGui.GetCursorScreenPos();

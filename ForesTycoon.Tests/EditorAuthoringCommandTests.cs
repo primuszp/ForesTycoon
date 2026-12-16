@@ -2,11 +2,11 @@
 
 public sealed class EditorAuthoringCommandTests
 {
-    private static (EditorDocument Document, SceneSession Scene) Open()
+    private static (EditorDocument Document, EditorSceneCommands Scene) Open()
     {
         var document = new EditorDocument(); var project = SimulationWorld.DefaultRuleProject();
         project.World = SimulationWorld.DefaultScenario(42, 16); document.Load(project);
-        return (document, new(document.Scene));
+        return (document, document.Scene);
     }
     [Theory]
     [InlineData(false)]
@@ -98,7 +98,7 @@ public sealed class EditorAuthoringCommandTests
         scene.ResetHorizons(soil); Assert.Empty(soil.Horizons); Assert.NotEmpty(soil.Profile());
     }
     [Fact]
-    public void NamedCommandsJoinOneGestureAndRejectForeignHandles()
+    public void NamedCommandsJoinOneGesture()
     {
         var (document, scene) = Open(); var soil = scene.World.SoilTypes[0]; int count = document.History.Count;
         using (var gesture = document.History.BeginEdit("profile"))
@@ -106,9 +106,6 @@ public sealed class EditorAuthoringCommandTests
             scene.SetHorizonName(soil, 0, "Surface"); scene.SetHorizonColour(soil, 0, "#AABBCC"); gesture.Commit();
         }
         Assert.Equal(count + 1, document.History.Count); document.History.Undo();
-        Assert.Throws<InvalidOperationException>(() => scene.SetHorizonName(soil, 0, "stale"));
-        var other = new SceneSession(document.Scene);
-        Assert.Throws<InvalidOperationException>(() => other.AddMaterial(scene.World.GroundMaterials[0]));
         document.History.Redo(); Assert.Equal("Surface", scene.World.SoilTypes[0].Horizons[0].Name);
     }
     [Fact]

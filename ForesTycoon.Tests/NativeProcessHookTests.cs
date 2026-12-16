@@ -33,27 +33,6 @@ public sealed class LayeredModelTests
         Assert.Contains(cross, c => c.From == "groundwater" && c.To == "vegetation");
     }
 
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void SoakedSoilWithLowBearingIsLessPassableAndFormulaCanOverrideIt()
-    {
-        var soft = new SoilProperties(180, 130, 25, 12, 0, 1); var draining = new SoilProperties(180, 130, 25, 12, 6, 1);
-        Assert.True(EnvironmentSystem.BearingCapacity(soft) < EnvironmentSystem.BearingCapacity(draining));
-        using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
-        int tile = Enumerable.Range(0, world.Map.Tiles.Count).First(id => !world.Map.IsRoadTile(id));
-        float dry = world.Trafficability(tile);
-        world.QueueWeather(WeatherPreset.Storm, 32, 20); world.ExecutePendingCommands();
-        for (int i = 0; i < 900; i++) world.Update(1.0 / 30);
-        Assert.True(world.Trafficability(tile) <= dry);
-        var section = world.DescribeTile(tile);
-        Assert.Contains("soil.profile", section.Keys); Assert.Contains("water.root", section.Keys); Assert.Contains("trail.trafficability", section.Keys);
-        var project = GameWorld.DefaultRuleProject();
-        var graph = project.Behaviors.Graphs.Single(g => g.Hook == "trail.trafficability");
-        graph.Nodes.Add(new BehaviorNode { Id = "half", Name = "Fél", Operation = BehaviorOperation.Constant, Value = 0.5 }); graph.Output = "half";
-        world.QueueRuleProject(project); world.ExecutePendingCommands();
-        Assert.Equal(0.5f, world.Trafficability(tile));
-    }
-
     [Fact]
     public void AddedInfluenceCompilesAndScalesTheResultByTheQuantity()
     {

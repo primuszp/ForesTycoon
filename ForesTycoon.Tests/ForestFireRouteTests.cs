@@ -1,6 +1,6 @@
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public class ForestFireRouteTests
 {
     private static GameWorld FireEstate(params int[] fires)

@@ -1,6 +1,6 @@
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class EstateGoalTests
 {
     const string Planted = "world.annualPlantedHectares", Tended = "world.annualTendedHectares",
@@ -64,7 +64,7 @@ public sealed class EstateGoalTests
         Assert.Equal(MissionState.Active, w.MissionStatus().Single(m => m.Goal.Metric == Access).State);
         var document = new EditorDocument();
         document.Load(w.RuleProjectDocument);
-        var scene = new SceneSession(document.Scene);
+        var scene = document.Scene;
         var goal = scene.World.Missions.Single(m => m.Metric == Access);
         Assert.Throws<ArgumentException>(() => scene.SetMissionCondition(goal, ">=", 2.4));
         Assert.Throws<ArgumentException>(() => scene.SetMissionCondition(scene.World.Missions.Single(m => m.Metric == Planted), ">=", -1));

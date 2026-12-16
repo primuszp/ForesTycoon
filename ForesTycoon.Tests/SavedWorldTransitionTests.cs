@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public class SavedWorldTransitionTests
 {
     [Fact]

@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class WorldLoaderTests
 {
     [Fact]
@@ -41,33 +41,6 @@ public sealed class WorldLoaderTests
         Assert.Equal(original, loaded.RuleProjectDocument.ToJson());
         for (int i = 0; i < 30; i++) { legacy.Update(1d / 30); loaded.Update(1d / 30); }
         Assert.Equal(JsonSerializer.Serialize(legacy.CaptureCheckpoint()), JsonSerializer.Serialize(loaded.CaptureCheckpoint()));
-    }
-
-    [Fact]
-    public void RecordedOpeningSaveCanStillBeLoaded()
-    {
-        using var input = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "OpeningReference.world.json.gz"));
-        using var zip = new System.IO.Compression.GZipStream(input, System.IO.Compression.CompressionMode.Decompress);
-        using var archive = new MemoryStream(); zip.CopyTo(archive); archive.Position = 0;
-        var recorded = WorldSaveSerializer.Read(archive); archive.Position = 0;
-        using var restored = WorldLoader.CreateOpening(false);
-        restored.Load(archive, allowAlgorithmMigration: true);
-        var expected = JsonSerializer.Deserialize<Dictionary<string, string>>(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "OpeningReference.json")))!;
-        var actual = OpeningSceneReference.Fingerprints(restored);
-        // Legacy saves lacked the now-explicit authored defaults and the new query bindings.
-        foreach (var pair in expected.Where(p => p.Key is not ("Tuning" or "RuleBook" or "Behaviors" or "Wildlife" or "Vehicles"))) Assert.Equal(pair.Value, actual[pair.Key]);
-        // The physical sample is new metadata; every previously captured vehicle field must still match the archive.
-        var vehicles = restored.CaptureCheckpoint().Vehicles;
-        Assert.NotNull(vehicles.Physics);
-        Assert.Equal(JsonSerializer.Serialize(recorded.Checkpoint.Vehicles),
-            JsonSerializer.Serialize(vehicles with { Physics = recorded.Checkpoint.Vehicles.Physics }));
-        // New type/field metadata is additive; every captured physical animal/forage value must remain unchanged.
-        var wildlife = restored.CaptureCheckpoint().Wildlife;
-        var legacy = wildlife with { NextAnimalId = recorded.Checkpoint.Wildlife.NextAnimalId,
-            Habitat = recorded.Checkpoint.Wildlife.Habitat, Types = recorded.Checkpoint.Wildlife.Types,
-            Animals = wildlife.Animals.Select(a => a with { Kind = "deer", Fields = null }).ToArray() };
-        Assert.Equal(JsonSerializer.Serialize(recorded.Checkpoint.Wildlife), JsonSerializer.Serialize(legacy));
     }
 
     [Fact]

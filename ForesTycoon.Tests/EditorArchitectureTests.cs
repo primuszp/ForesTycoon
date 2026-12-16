@@ -3,7 +3,7 @@ using ForesTycoon.Editor;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class EditorArchitectureTests
 {
     [Fact]
@@ -146,9 +146,8 @@ public sealed class EditorArchitectureTests
         var editor = Open(world); var document = Field<EditorDocument>(editor, "document");
         var snapshot = document.Capture(); long version = document.Version;
         for (int i = 0; i < 3; i++) {
-            Assert.Same(document.World, Invoke(editor, "Scenario", world));
-            Assert.Equal(document.Rules.Select(rule => rule.Id), ((IReadOnlyList<RuleView>)Invoke(Field<RuleBookView>(Field<RuleWorkspaceView>(editor, "ruleWorkspace"), "book"), "RuleBookRules", world)!).Select(rule => rule.Id));
-            Assert.Equal(document.Fields.Select(field => field.Name), ((IReadOnlyList<RuleFieldView>)Invoke(Field<RuleBookView>(Field<RuleWorkspaceView>(editor, "ruleWorkspace"), "book"), "RuleBookFields", world)!).Select(field => field.Name));
+            Assert.Equal(document.Rules.Select(rule => rule.Id), ((IReadOnlyList<WorldRule>)Invoke(Field<RuleBookView>(Field<RuleWorkspaceView>(editor, "ruleWorkspace"), "book"), "RuleBookRules", world)!).Select(rule => rule.Id));
+            Assert.Equal(document.Fields.Select(field => field.Name), ((IReadOnlyList<RuleFieldDefinition>)Invoke(Field<RuleBookView>(Field<RuleWorkspaceView>(editor, "ruleWorkspace"), "book"), "RuleBookFields", world)!).Select(field => field.Name));
             Assert.Equal(snapshot.ToJson(), editor.CollectProject().ToJson());
         }
         Assert.Equal(version, document.Version);
@@ -165,22 +164,6 @@ public sealed class EditorArchitectureTests
         view.SetTuning(new Dictionary<string, double> { ["DieselPrice"] = 1.21 });
         Assert.Equal(1.21, Parameter(view, "DieselPrice"));
         Assert.Equal(1.21, view.TuningOverrides(null)["DieselPrice"]);
-    }
-
-    [Fact]
-    public void LegacyCatalogOpeningKeepsImportedTuningWhenTheCompleteDocumentIsInitialized()
-    {
-        string file = Path.Combine(Path.GetTempPath(), "editor-catalog-" + Guid.NewGuid().ToString("N") + ".json");
-        try {
-            var catalog = CurrentGameRules.Build(tuning: GameTuning.FromOverrides(new Dictionary<string, double> { ["DieselPrice"] = 1.21 }));
-            File.WriteAllText(file, catalog.ToJson());
-            using var world = FoundationPersistenceTests.FlatWorld();
-            var editor = new RuleEditorView(file); Invoke(editor, "EnsureProject", world);
-            Assert.Equal(1.21, Price(editor)); Assert.NotNull(editor.CollectProject().World);
-            Assert.NotEmpty(editor.CollectProject().Rules); Assert.NotEmpty(editor.CollectProject().Behaviors.Graphs);
-            Assert.Equal(1.21, Parameter(Field<CurrentRulesView>(editor, "currentRules"), "DieselPrice"));
-            Assert.Equal(GameTuning.Default[Tune.DieselPrice], world.Tuning[Tune.DieselPrice]);
-        } finally { File.Delete(file); }
     }
 
     [Fact]

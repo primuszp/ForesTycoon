@@ -88,21 +88,4 @@ public sealed class SpatialMachineAudioTests
         Assert.Null(ActorPresentationEvents.Machine(kind,state,true));
         Assert.Null(ActorPresentationEvents.Machine(kind,ForestMachineState.Parked,false));
     }
-    [Trait("Category", "Slow")]
-    [Fact] public void EditorUndoProjectMigrationAndCheckpointCarryAllBindings()
-    {
-        var doc=new EditorDocument(); doc.Load(SimulationWorld.DefaultRuleProject()); var session=new PresentationSession(doc);
-        session.Edit(p=>{p.MachineSounds["truck.driving"]=new(){File="engine.wav"};p.ActorAnimations["truck.wheels"]=new(){Speed=2};p.SpatialVoiceLimit=3;});
-        Assert.NotNull(doc.History.Undo()); Assert.Equal("",session.Read().MachineSounds["truck.driving"].File);
-        Assert.NotNull(doc.History.Redo());
-        using var world=new SimulationWorld(TerrainSettings.Default.WithNodeSize(9,42));
-        world.QueueRuleProject(doc.Capture()); world.ExecutePendingCommands();
-        using var save=new MemoryStream();world.Save(save);save.Position=0;world.Load(save);
-        Assert.Equal("engine.wav",world.Presentation.MachineSounds["truck.driving"].File);
-        Assert.Equal(2,world.Presentation.ActorAnimations["truck.wheels"].Speed);Assert.Equal(3,world.Presentation.SpatialVoiceLimit);
-        var old=SimulationWorld.DefaultRuleProject();old.Version=9;Assert.Equal(RuleProject.CurrentVersion,SimulationWorld.NormalizeRuleProject(old).Version);
-        var invalid=world.RuleProjectDocument;invalid.Presentation.MachineSounds["truck.driving"]=new(){ReferenceDistance=100,MaxDistance=5};
-        Assert.Throws<InvalidDataException>(()=>world.QueueRuleProject(invalid));
-        Assert.Equal("engine.wav",world.Presentation.MachineSounds["truck.driving"].File);
-    }
 }

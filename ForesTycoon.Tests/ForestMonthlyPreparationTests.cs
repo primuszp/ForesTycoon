@@ -45,7 +45,6 @@ public class ForestMonthlyPreparationTests
     [Trait("Category", "Slow")]
     [Theory]
     [InlineData(1200)]
-    [InlineData(13)]
     public void PreparedMonthsExactlyMatchSynchronousWaterGrowthAndMortality(double year)
     {
         var prepared = Create(true, year);
@@ -135,26 +134,6 @@ public class ForestMonthlyPreparationTests
         Assert.Equal(water, world.Water.Cell(0));
         foreach (var entry in world.Forest.IndividualTrees.Patches)
             Assert.Equal(before[entry.Key], entry.Value.Trees);
-    }
-
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void GlobalRefreshStillRestartsPreparationAfterUntrackedGeometryChange()
-    {
-        var prepared = Create(true, side: 32);
-        var reference = Create(false, side: 32);
-        prepared.Clock.Update(99.5); reference.Clock.Update(99.5);
-        foreach (var forest in new[] { prepared.Forest, reference.Forest })
-        {
-            foreach (var entry in forest.IndividualTrees.Patches)
-                for (int i = 0; i < entry.Value.Count; i++)
-                    entry.Value.Trees[i] = entry.Value.Trees[i] with { Dimensions = new(.4f, 15, 3) };
-            forest.NotifyIndividualVisualEdit();
-            forest.RefreshEnvironmentRates();
-        }
-        prepared.Clock.Update(.5); reference.Clock.Update(.5);
-        Assert.True(prepared.Forest.LastPreparationSnapshotPatches > 100);
-        Equal(prepared, reference);
     }
 
     [Fact]

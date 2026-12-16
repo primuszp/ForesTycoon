@@ -8,7 +8,7 @@ namespace ForesTycoon.Editor;
 internal sealed partial class RuleBookView
 {
     /// <summary>A state rule's header: title and chips on the left, the rule's own commands on the right.</summary>
-    private void RuleHeader(GameWorld world, RuleView rule, ref bool changed, ref bool delete)
+    private void RuleHeader(GameWorld world, WorldRule rule, ref bool changed, ref bool delete)
     {
         var facts = WorldRuleFacts(world, rule);
         string reset = "Visszaállítás a mintára", copy = "Másolat", remove = "Törlés";
@@ -30,7 +30,7 @@ internal sealed partial class RuleBookView
         }
         if (ImGui.Button(copy)) {
             var clone = ruleBook.Copy(rule);
-            selectedBookRule = ruleBook.IndexOf(clone); changed = true;
+            state.SelectedBookRule = ruleBook.IndexOf(clone); changed = true;
         }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Kikapcsolt másolat a lista végén.");
         ImGui.SameLine();
@@ -42,7 +42,7 @@ internal sealed partial class RuleBookView
         if (!rule.Enabled) EditorStyle.Text(HudTheme.AmberAccent, facts.Off);
     }
 
-    private CardFacts WorldRuleFacts(GameWorld world, RuleView rule)
+    private CardFacts WorldRuleFacts(GameWorld world, WorldRule rule)
     {
         var all = RuleBookRules(world); int self = ruleBook.IndexOf(rule);
         var uses = FieldUses(all);

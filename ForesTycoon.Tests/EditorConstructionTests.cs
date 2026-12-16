@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class EditorConstructionTests
 {
     private static SimulationWorld EmptyWorld()
@@ -97,15 +97,8 @@ public sealed class EditorConstructionTests
     }
 
     [Fact]
-    public void DirtWeatherAndTrafficRulesApplyAndOldProjectsGainTheirDefaultsOnlyOnce()
+    public void DirtWeatherAndTrafficRulesApply()
     {
-        var project = RuleProject.CreateDefault(); project.Version = 5;
-        foreach (string key in new[] { "DirtBuild", "DirtWeather", "DirtRainWeather", "AsphaltBufferMetres", "MacadamBufferMetres", "DirtBufferMetres", "TrailBufferMetres" }) {
-            project.Tuning.Remove(key); project.Behaviors.Graphs.RemoveAll(g => g.Hook == "tuning." + key);
-        }
-        RuleProjectMigrations.UpgradeProject(project); string upgraded = project.ToJson();
-        RuleProjectMigrations.UpgradeProject(project); Assert.Equal(upgraded, project.ToJson());
-        Assert.Equal(RuleProject.CurrentVersion, project.Version); Assert.Equal(70, project.Tuning["DirtBuild"]);
         using var world = EmptyWorld();
         world.Map.BuildRoadTilePath(34, 66, RoadPaving.Dirt);
         world.RuleBook.Run(world, 1, 0);

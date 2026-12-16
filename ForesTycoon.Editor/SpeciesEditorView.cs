@@ -11,7 +11,7 @@ namespace ForesTycoon.Editor;
 
 internal sealed class SpeciesEditorView(EditorPageContext context, TreeShapeEditorView appearance)
 {
-    private SceneSession scene => context.Scene;
+    private EditorSceneCommands scene => context.Scene;
     private void ApplyProject(GameWorld world, bool publish) => context.ApplyProject(world, publish);
     private bool Try(Action action) => context.Try(action);
     private string message { set => context.SetMessage(value); }

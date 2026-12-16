@@ -3,7 +3,7 @@
 namespace ForesTycoon.Tests;
 
 /// <summary>The rule book: rules as data (schedule, scope, condition, effects) run by the game instead of C#.</summary>
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class RuleBookTests
 {
     private static GameWorld World() => new(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);

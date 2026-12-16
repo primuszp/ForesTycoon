@@ -1,6 +1,6 @@
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public class ForestRailTests
 {
     private const int Landing = 99, Mill = 195;
@@ -219,36 +219,6 @@ public class ForestRailTests
         world.ExecutePendingCommands();
         Assert.Single(l.Railways);
         Assert.Equal(before + plan.Cost, world.Expenses, 5);
-    }
-
-    [Fact]
-    public void EarlierShuttleSnapshotRebuildsItsUnrecordedBankWithoutCharging()
-    {
-        using var world = Estate();
-        int locks = world.Map.Capture().RoadHeights.Length;
-        var plan = world.Logistics.PlanRailway(Landing, Mill);
-        world.QueueRailBuild(plan);
-        world.ExecutePendingCommands();
-        double expenses = world.Expenses;
-        using var save = new MemoryStream();
-        world.Save(save);
-        var json = System.Text.Json.Nodes.JsonNode.Parse(save.ToArray())!;
-        json["runtimeRulesVersion"] = "forestycoon-simulation/2026-12-15.2";
-        var state = json["checkpoint"]!;
-        var heights = state["terrain"]!["roadHeights"]!.AsArray();
-        // Old saves had only the corners shared by the road at v=2 and v=3.
-        var roadNodes = new HashSet<int>();
-        foreach (var t in world.Map.Tiles.Where(t => world.Map.IsRoadTile(t.Id)))
-            roadNodes.UnionWith([t.W.Id, t.S.Id, t.E.Id, t.N.Id]);
-        for (int i = heights.Count-1; i >= 0; i--)
-            if (!roadNodes.Contains(heights[i]!["nodeId"]!.GetValue<int>())) heights.RemoveAt(i);
-        Assert.Equal(locks, heights.Count);
-        state["logistics"]!["railways"]![0]!.AsObject().Remove("underConstruction");
-        using var snapshot = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json.ToJsonString()));
-        world.Load(snapshot);
-        Assert.Equal(plan.Tiles, Assert.Single(world.Logistics.Railways).Tiles);
-        Assert.All(plan.Tiles, tile => Assert.True(world.Map.HasRailBed(tile)));
-        Assert.Equal(expenses, world.Expenses);
     }
 
     [Fact]

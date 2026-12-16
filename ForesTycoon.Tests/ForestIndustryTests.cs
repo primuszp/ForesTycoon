@@ -3,7 +3,7 @@ using ForesTycoon.Editor.Core;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public class ForestIndustryTests
 {
     private static SimulationWorld FlatEstate() =>

@@ -18,15 +18,11 @@ namespace ForesTycoon
     /// <summary>One coherent graphics implementation, installed before constructing any render resources.</summary>
     internal sealed record RenderBackendBundle(IGraphicsBackend Graphics,
         Func<AnimatedGlbModel, IModelRenderBackend> Models,
-        IEffectRenderBackendFactory Effects, ISceneRenderBackendFactory Scene, IRenderWindowPlatform Window,
-        Func<RenderBackendBundle> CreateSibling = null);
+        IEffectRenderBackendFactory Effects, ISceneRenderBackendFactory Scene, IRenderWindowPlatform Window);
 
     internal static class RenderBackendSelection
     {
-        private sealed class WindowState {
-            internal IRenderWindowPlatform Platform = new OpenGl.OpenGlWindowPlatform();
-            internal Func<RenderBackendBundle> CreateSibling = OpenGl.OpenGlRenderBackendBundle.Create;
-        }
+        private sealed class WindowState { internal IRenderWindowPlatform Platform = new OpenGl.OpenGlWindowPlatform(); }
         private static readonly object windowKey = new();
         internal static IRenderWindowPlatform Window {
             get => RenderDevice.GetState(windowKey, () => new WindowState()).Platform;
@@ -34,9 +30,7 @@ namespace ForesTycoon
         }
 
         internal static void UseOpenGl() => Configure(OpenGl.OpenGlRenderBackendBundle.Create());
-        internal static RenderBackendBundle CreateWindowBundle() =>
-            (RenderDevice.GetState(windowKey, () => new WindowState()).CreateSibling
-                ?? throw new InvalidOperationException("The selected backend must provide a fresh bundle factory for application windows."))();
+        internal static RenderBackendBundle CreateWindowBundle() => OpenGl.OpenGlRenderBackendBundle.Create();
 
         internal static void Configure(RenderBackendBundle bundle)
         {
@@ -52,7 +46,6 @@ namespace ForesTycoon
             EffectRenderBackends.Current = bundle.Effects;
             SceneRenderBackends.Current = bundle.Scene;
             Window = bundle.Window;
-            RenderDevice.GetState(windowKey, () => new WindowState()).CreateSibling = bundle.CreateSibling;
         }
     }
 }

@@ -466,26 +466,22 @@ public class WorldInteractionControllerTests
             Events.Add($"elevation:{nodeId}:{delta}:{radius}:{strength}");
         public void SetMaintenancePreview(int start, int end) => Events.Add($"managed-preview:{start}:{end}");
         public void QueueRoadMaintenance(int start, int end, bool enabled) => Events.Add($"manage:{start}:{end}:{enabled}");
-        public void QueueRoadPath(int startTileId, int endTileId, bool remove) =>
-            Events.Add($"road:{startTileId}:{endTileId}:{remove}");
         public void QueuePlaceDepot(int tileId) => Events.Add($"depot:{tileId}");
         public void QueuePlantForest(int tileId, ForestSpecies species) =>
             Events.Add($"plant:{tileId}:{species}");
         public void QueueHarvestForest(int tileId) => Events.Add($"harvest:{tileId}");
-        public void SetRoadPreview(int startTileId, int endTileId, bool remove) =>
-            Events.Add($"preview:{startTileId}:{endTileId}:{remove}");
         // A ten-tile grid: tile = u * 10 + v.
         public RoadBend PreviewBend { get; private set; }
         public RoadBend QueuedBend { get; private set; }
         public void SetRoadPreview(int startTileId, int endTileId, bool remove, RoadBend bend, RoadPaving surface)
         {
             PreviewBend = bend;
-            SetRoadPreview(startTileId, endTileId, remove);
+            Events.Add($"preview:{startTileId}:{endTileId}:{remove}");
         }
         public void QueueRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface, RoadBend bend)
         {
             QueuedBend = bend;
-            QueueRoadPath(startTileId, endTileId, remove);
+            Events.Add($"road:{startTileId}:{endTileId}:{remove}");
         }
         public RoadBend BendToward(int start, int next) =>
             next / 10 != start / 10 && next % 10 == start % 10 ? RoadBend.UFirst

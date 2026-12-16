@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace ForesTycoon.Tests;
 
 /// <summary>Bounded logical ticks, exact replay and direct-reader equivalence.</summary>
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class RuleStepTests
 {
     private static GameWorld World() => new(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);

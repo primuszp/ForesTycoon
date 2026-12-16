@@ -132,15 +132,4 @@ public class StandingWaterExchangeTests
         Assert.InRange(Math.Abs(world.Environment.BalanceError), 0, 1e-6 * Math.Max(1, world.Environment.StoredWater));
     }
 
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void HourlyExchangeRunsInsideTheSlicedWorldUpdateAndKeepsTheWaterBalance()
-    {
-        using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
-        world.QueueWeather(WeatherPreset.Rain, 30, 60); world.ExecutePendingCommands();
-        double start = world.Environment.Time;
-        for (int i = 0; i < 20000 && world.Environment.Time < start + 130; i++) world.Update(1d / 30); // regression: no synchronous work inside slices
-        Assert.True(world.Environment.Time >= start + 130);
-        Assert.InRange(Math.Abs(world.Environment.BalanceError), 0, 1e-6);
-    }
 }

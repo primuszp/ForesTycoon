@@ -2,7 +2,7 @@ using System.Runtime.CompilerServices;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class MemoryPerformanceTests
 {
     [Fact]

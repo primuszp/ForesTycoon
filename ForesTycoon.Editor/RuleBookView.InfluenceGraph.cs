@@ -21,7 +21,7 @@ internal sealed partial class RuleBookView
     internal IReadOnlyList<string> InfluenceSentences { get; private set; } = Array.Empty<string>();
 
     // Derived from the current curves; reversing a curve also reverses its visible relationship.
-    private static int ConnectionDirection(InfluenceTermView term, InfluenceFactorView factor)
+    private static int ConnectionDirection(InfluenceTerm term, InfluenceFactor factor)
     {
         if (!term.Enabled || term.AmountField.Length == 0 && term.Amount == 0) return 0;
         // Signed multipliers can reverse the relation over their range: do not claim a single direction then.
@@ -29,7 +29,7 @@ internal sealed partial class RuleBookView
         return factor.ToCurve().Sign * (term.Decrease ? -1 : 1);
     }
 
-    private static string ConnectionLabel(string scope, RuleEffectView effect, InfluenceTermView term, InfluenceFactorView factor)
+    private static string ConnectionLabel(string scope, RuleEffect effect, InfluenceTerm term, InfluenceFactor factor)
     {
         if (!term.Enabled) return "Kikapcsolva";
         int direction = ConnectionDirection(term, factor);
@@ -43,7 +43,7 @@ internal sealed partial class RuleBookView
     }
 
     /// <summary>Every source a connection reads. Gates (conditions, steps) switch the connection on or off; the others scale it.</summary>
-    private static IEnumerable<(string Source, int Direction, string Label, bool Gate)> GraphInputs(string scope, RuleEffectView effect, InfluenceTermView term)
+    private static IEnumerable<(string Source, int Direction, string Label, bool Gate)> GraphInputs(string scope, RuleEffect effect, InfluenceTerm term)
     {
         if (term.AmountField.Length > 0) yield return (term.AmountField, term.Decrease ? -1 : 1, "Erősség forrása", false);
         foreach (var factor in term.Factors) yield return (factor.Source, ConnectionDirection(term, factor), ConnectionLabel(scope, effect, term, factor), factor.Shape == "step");
@@ -57,7 +57,7 @@ internal sealed partial class RuleBookView
     }
 
     /// <summary>“– 0,05 / év”: the strength of a connection as shown on its box.</summary>
-    private static string StrengthLabel(GameWorld world, string scope, RuleEffectView effect, InfluenceTermView t)
+    private static string StrengthLabel(GameWorld world, string scope, RuleEffect effect, InfluenceTerm t)
     {
         if (!t.Enabled) return "Kikapcsolva";
         string amount = t.AmountField.Length > 0
@@ -75,7 +75,7 @@ internal sealed partial class RuleBookView
     /// A flow's own settings: which stock it drains, which it fills (or the outside, or a collection such as the neighbours,
     /// shared evenly or downhill) and its name in the flow ledger.
     /// </summary>
-    private void FlowSettings(GameWorld world, RuleView rule, RuleScope scope, RuleEffectView effect, string[] writable, ref bool changed)
+    private void FlowSettings(GameWorld world, WorldRule rule, RuleScope scope, RuleEffect effect, string[] writable, ref bool changed)
     {
         ImGui.TextWrapped("Az objektum készletéből a szabályok sorrendjében ad át. Mindig a még rendelkezésre álló mennyiséget használja; az előbb futó átadás elsőbbséget kap.");
         void Edit(Action<RuleEffect> change) => ruleBook.EditEffect(rule, effect, change);
@@ -130,7 +130,7 @@ internal sealed partial class RuleBookView
     }
 
     /// <summary>Connects a source: to a target it adds a new connection, to an existing connection a multiplier.</summary>
-    private bool ConnectSource(RuleView rule, string source, int effect, int term, ref int selectedEffect, ref int selectedTermIndex)
+    private bool ConnectSource(WorldRule rule, string source, int effect, int term, ref int selectedEffect, ref int selectedTermIndex)
     {
         var connected = influenceEditor.ConnectSource(rule, source, effect, term, FieldDisplay(rule.Scope, source) + " hatása");
         if (connected == null) return false;
@@ -139,26 +139,26 @@ internal sealed partial class RuleBookView
     }
 
     // The canvas mutates the same Influence data as the inspector, never a second graph representation.
-    private void DrawInfluenceGraph(GameWorld world, RuleView rule, RuleScope scope, ref bool changed)
+    private void DrawInfluenceGraph(GameWorld world, WorldRule rule, RuleScope scope, ref bool changed)
     {
         var readable = ReadableFields(world, scope);
         if (ImGui.CollapsingHeader("+ Forrás, cél vagy művelet hozzáadása"))
         {
             if (rule.Effects.Count > 0)
             {
-                int effectIndex = Math.Clamp(selectedInfluence, 0, rule.Effects.Count - 1);
+                int effectIndex = Math.Clamp(state.SelectedInfluence, 0, rule.Effects.Count - 1);
                 var selected = rule.Effects[effectIndex];
                 bool hasTerm = selected.Influence.Terms.Count > 0;
                 ImGui.RadioButton($"új kapcsolatként: {FieldDisplay(rule.Scope, selected.Target)}", ref addSourceAs, 0);
                 if (hasTerm)
                 {
                     ImGui.SameLine();
-                    ImGui.RadioButton($"szorzóként: {selected.Influence.Terms[Math.Clamp(selectedTerm, 0, selected.Influence.Terms.Count - 1)].Name}", ref addSourceAs, 1);
+                    ImGui.RadioButton($"szorzóként: {selected.Influence.Terms[Math.Clamp(state.SelectedTerm, 0, selected.Influence.Terms.Count - 1)].Name}", ref addSourceAs, 1);
                 }
                 else addSourceAs = 0;
-                int termIndex = addSourceAs == 1 ? Math.Clamp(selectedTerm, 0, selected.Influence.Terms.Count - 1) : -1;
+                int termIndex = addSourceAs == 1 ? Math.Clamp(state.SelectedTerm, 0, selected.Influence.Terms.Count - 1) : -1;
                 changed |= ObjectFieldPicker("Forrás (azonnal bekötve)", rule.Scope, "", readable,
-                    f => ConnectSource(rule, f, effectIndex, termIndex, ref selectedInfluence, ref selectedTerm));
+                    f => ConnectSource(rule, f, effectIndex, termIndex, ref state.SelectedInfluence, ref state.SelectedTerm));
             }
             else EditorStyle.Text(HudTheme.Muted, "Előbb adj meg egy célt; a forrás arra kötődik be.");
             changed |= ObjectFieldPicker("Cél vagy művelet", rule.Scope, "", WritableFields(world, scope)
@@ -166,7 +166,7 @@ internal sealed partial class RuleBookView
                 {
                     var target = ruleBook.EnsureVisualTarget(rule, field);
                     int index = rule.Effects.IndexOf(target);
-                    selectedInfluence = index; selectedTerm = 0;
+                    state.SelectedInfluence = index; state.SelectedTerm = 0;
                 });
         }
         bool pending = pendingInfluenceRule == rule.Id && pendingInfluenceSource != null;
@@ -237,7 +237,7 @@ internal sealed partial class RuleBookView
         for (int i = 0; i < terms.Length; i++)
         {
             var entry = terms[i]; var t = entry.Value;
-            bool chosen = selectedInfluence == entry.Effect && selectedTerm == entry.Term;
+            bool chosen = state.SelectedInfluence == entry.Effect && state.SelectedTerm == entry.Term;
             for (int j = 0; j < inputs[i].Length; j++)
             {
                 var input = inputs[i][j];
@@ -299,7 +299,7 @@ internal sealed partial class RuleBookView
             var effect = rule.Effects[entry.Effect];
             int gates = t.Conditions.Count + t.Factors.Count(f => f.Shape == "step"), multipliers = t.Factors.Count(f => f.Shape != "step");
             string detail = (gates > 0 ? $"ha: {gates} feltétel" : "mindig") + (multipliers > 0 ? $" · ×{multipliers} szorzó" : "");
-            bool selected = selectedInfluence == entry.Effect && selectedTerm == entry.Term;
+            bool selected = state.SelectedInfluence == entry.Effect && state.SelectedTerm == entry.Term;
             bool over = Hit(p, TermSize(i)), dropping = over && (dragging || pending);
             Box(p, TermSize(i), selected || dropping ? EditorStyle.Selection : EditorStyle.GridMinor, t.Name, EditorStyle.TextBright,
                 StrengthLabel(world, rule.Scope, effect, t), EditorStyle.U(!t.Enabled ? HudTheme.Muted : effect.Mode == "action" ? HudTheme.Info : t.Decrease ? HudTheme.AmberAccent : HudTheme.Good),
@@ -311,9 +311,9 @@ internal sealed partial class RuleBookView
             {
                 hoverNow = "term:" + i;
                 ImGui.SetTooltip(ruleBook.DescribeTerm(effect, t, Sentences(world, rule.Scope)) + "\nKattintás: beállítások. Forrás ráhúzása: új szorzó.");
-                if (Clicked()) { changed |= ConnectSource(rule, pendingInfluenceSource, entry.Effect, entry.Term, ref selectedInfluence, ref selectedTerm); consumed = true; }
-                else if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) { selectedInfluence = entry.Effect; selectedTerm = entry.Term; }
-                if (Dropped()) changed |= ConnectSource(rule, draggingInfluenceSource, entry.Effect, entry.Term, ref selectedInfluence, ref selectedTerm);
+                if (Clicked()) { changed |= ConnectSource(rule, pendingInfluenceSource, entry.Effect, entry.Term, ref state.SelectedInfluence, ref state.SelectedTerm); consumed = true; }
+                else if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) { state.SelectedInfluence = entry.Effect; state.SelectedTerm = entry.Term; }
+                if (Dropped()) changed |= ConnectSource(rule, draggingInfluenceSource, entry.Effect, entry.Term, ref state.SelectedInfluence, ref state.SelectedTerm);
             }
         }
         for (int i = 0; i < rule.Effects.Count; i++)
@@ -332,9 +332,9 @@ internal sealed partial class RuleBookView
             {
                 hoverNow = "target:" + i;
                 ImGui.SetTooltip(FieldHelp(rule.Scope, effect.Target) + "\nKattintás: kijelölés. Forrás ráhúzása: új kapcsolat.");
-                if (Clicked()) { changed |= ConnectSource(rule, pendingInfluenceSource, i, -1, ref selectedInfluence, ref selectedTerm); consumed = true; }
-                else if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) selectedInfluence = i;
-                if (Dropped()) changed |= ConnectSource(rule, draggingInfluenceSource, i, -1, ref selectedInfluence, ref selectedTerm);
+                if (Clicked()) { changed |= ConnectSource(rule, pendingInfluenceSource, i, -1, ref state.SelectedInfluence, ref state.SelectedTerm); consumed = true; }
+                else if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) state.SelectedInfluence = i;
+                if (Dropped()) changed |= ConnectSource(rule, draggingInfluenceSource, i, -1, ref state.SelectedInfluence, ref state.SelectedTerm);
             }
         }
         // The wire being made follows the mouse from the source's port.

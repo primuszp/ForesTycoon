@@ -4,7 +4,7 @@ using ForesTycoon.RuleCompiler;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class ProjectWorkflowTests
 {
     [Fact]
@@ -42,7 +42,7 @@ public sealed class ProjectWorkflowTests
             release.Set(); await flow.SceneSave!;
             Assert.Equal(ProjectOperationKind.SceneSaved, Assert.Single(flow.Poll()).Kind);
             Assert.Equal("draft", RuleProject.FromJson(File.ReadAllText(flow.ScenePath)).Name);
-            Assert.Equal("draft", RuleProject.FromJson(File.ReadAllText(RuleWorkshopModel.DraftPath(flow.ProjectPath))).Name);
+            Assert.Equal("draft", RuleProject.FromJson(File.ReadAllText(ProjectPaths.DraftPath(flow.ProjectPath))).Name);
             Assert.Equal(revision, flow.Versions.Saved); Assert.True(flow.Versions.Unsaved);
         } finally { release.Set(); }
     }

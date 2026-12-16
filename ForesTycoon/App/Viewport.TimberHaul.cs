@@ -30,6 +30,10 @@ sealed partial class Viewport
         ResetTimberHaul(line, direct);
     }
 
+    // A new world (load, new map) replaces the logistics the draft was planned against.
+    private void EnsureHaulOwner() { if (haulOwner != world.Logistics) ResetTimberHaul(); }
+    private void ForgetHaulCheck() { haulFeedback = null; haulView = null; }
+
     private void ResetTimberHaul(RailLine line = null, bool direct = false)
     {
         haulOwner = world.Logistics;
@@ -43,7 +47,7 @@ sealed partial class Viewport
 
     private CompartmentSelection HaulBoundary()
     {
-        if (haulOwner != world.Logistics) ResetTimberHaul();
+        EnsureHaulOwner();
         int number = haulDraft.Order.Compartment;
         int tile = haulDraft.Order.Direct ? -1 : number > 0 && number <= haulOwner.Compartments.Count ? haulOwner.Compartments[number-1].Corners[0]
             : HaulHoverTile();
@@ -53,7 +57,7 @@ sealed partial class Viewport
 
     private void PickHaulStop(int tile)
     {
-        if (haulOwner != world.Logistics) ResetTimberHaul();
+        EnsureHaulOwner();
         if (haulOwner.Traffic.Visible) { SelectTrafficTile(tile); return; }
         if (haulQueued || haulIssued || haulDraft.Next == HaulStop.Review) return;
         tile = hoveredHaulLabel >= 0 ? hoveredHaulLabel : tile;
@@ -106,7 +110,7 @@ sealed partial class Viewport
 
     private void DrawTimberHaulTools()
     {
-        if (haulOwner != world.Logistics) ResetTimberHaul();
+        EnsureHaulOwner();
         if (haulOwner.Traffic.Visible) {
             if (!DrawTrafficPanel()) OpenTransportOverview();
             return;
@@ -167,7 +171,7 @@ sealed partial class Viewport
             if (ImGui.Button(haulDraft.FromRailway ? "Másik részlet" : "Vissza egy ponttal")) {
                 if (order.Direct && haulDraft.Next == HaulStop.Stack) { OpenTransportOverview(); return; }
                 else haulDraft.Back();
-                haulFeedback = null; haulView = null; return;
+                ForgetHaulCheck(); return;
             }
             ImGui.SameLine();
             if (ImGui.Button("Gépek kiválasztása")) ImGui.OpenPopup("##haul-crew");
@@ -230,7 +234,7 @@ sealed partial class Viewport
                 if (m.Kind != ForestMachineKind.Harvester) continue;
                 string task = m.Target == null ? "szabad" : $"jelenleg → #{m.Target.Id} sarang";
                 if (ImGui.Selectable($"Processzor #{m.Id} · {task}",order.ProcessorId == m.Id)) {
-                    haulDraft.SelectProcessor(m.Id); haulFeedback = null; haulView = null;
+                    haulDraft.SelectProcessor(m.Id); ForgetHaulCheck();
                 }
             }
         }
@@ -257,7 +261,7 @@ sealed partial class Viewport
         }
         void Carrier(FleetVehicleType kind, int id, string state) {
             if (ImGui.Selectable($"{HaulCarrierName(kind)} #{id} · {state}",order.Carrier == kind && order.CarrierId == id)) {
-                haulDraft.SelectCarrier(kind,id); haulFeedback = null; haulView = null;
+                haulDraft.SelectCarrier(kind,id); ForgetHaulCheck();
             }
         }
     }
@@ -281,7 +285,7 @@ sealed partial class Viewport
 
     private void BuildTimberHaulOverlay()
     {
-        if (haulOwner != world.Logistics) ResetTimberHaul();
+        EnsureHaulOwner();
         var order = haulDraft.Order;
         var overlay = world.Orders;
         if (haulOwner.Traffic.Visible) { BuildTrafficOverlay(overlay); return; }

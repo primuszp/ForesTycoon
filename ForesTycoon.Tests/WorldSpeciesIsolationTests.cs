@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public class WorldSpeciesIsolationTests
 {
     private static RuleProject Project(double growth)

@@ -2,33 +2,6 @@ namespace ForesTycoon.Tests;
 
 public class WorldSaveSerializerTests
 {
-    [Fact]
-    public void VersionFourKeepsLegacyCalendarEvenWithoutTempoField()
-    {
-        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(
-            "{\"version\":4,\"tickRate\":30,\"terrain\":{},\"commands\":[]}"));
-        Assert.Equal(1200, WorldSaveSerializer.Read(stream).ReplayForestYearSeconds);
-    }
-
-    [Theory]
-    [InlineData(5, true)]
-    [InlineData(6, false)]
-    public void SaveVersionPreservesCalendarAndTerrainEditRules(int version, bool legacyEdits)
-    {
-        using var stream = new MemoryStream();
-        WorldSaveSerializer.Write(stream, new WorldSaveData { Climate = ClimateDefinition.Legacy, Version = version, ForestYearSeconds = 120 });
-        stream.Position = 0;
-        var loaded = WorldSaveSerializer.Read(stream);
-        Assert.Equal(version, loaded.Version);
-        Assert.Equal(legacyEdits, loaded.ReplayLegacyTerrainEdits);
-        Assert.Equal(120, loaded.ReplayForestYearSeconds);
-        var edit = new WorldCommandRecord(1, WorldCommandKind.EditElevation, 7, 1, 0, 1, false);
-        var historical = loaded.ReplayCommand(edit);
-        Assert.Equal(legacyEdits, historical.Flag);
-        Assert.Equal(historical, WorldCommandFactory.Create(historical).ToRecord(1));
-        Assert.False(new EditElevationCommand(7, 1, 0, 1).ToRecord(1).Flag);
-    }
-
     [Theory]
     [InlineData(0)] [InlineData(119)] [InlineData(1201)] [InlineData(double.NaN)]
     public void InvalidCalendarIsRejectedBeforeReplay(double tempo)

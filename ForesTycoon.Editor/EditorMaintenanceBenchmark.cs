@@ -21,7 +21,7 @@ internal static class EditorMaintenanceBenchmark
             var project = CreateProject(count); var document = new EditorDocument(); document.Load(project);
             // Validate the stress fixture before measuring it; invalid drafts must not hide compilation regressions.
             _ = new RuleEngine(document.Rules, document.Fields, DynamicsRuntime.Keys(project.Dynamics, SimulationWorld.RuleWorldFields), _ => 0);
-            var book = new RuleBookSession(document); var scene = new SceneSession(document.Scene);
+            var book = new RuleBookSession(document); var scene = document.Scene;
             using var catalog = new RuleCatalogSession(document.Tuning, false); catalog.Load(CurrentGameRules.Build());
             var selected = book.Entries[0]; var sentence = RuleFieldCatalog.Sentences(null, selected.Scope);
             object DetailFrame()
@@ -29,13 +29,6 @@ internal static class EditorMaintenanceBenchmark
                 var effect = selected.Effects[0];
                 var lines = book.Describe(selected, sentence);
                 sink = book.DescribeTerm(effect, effect.Influence.Terms[0], sentence); return lines;
-            }
-            // Reference implementations retain the former detached-copy path for a same-process comparison.
-            object DetachedDetailFrame()
-            {
-                var effect = selected.Effects[0];
-                var lines = sentence.Rule(selected.Capture());
-                sink = sentence.Term(effect.Capture(), effect.Influence.Terms[0].Capture()); return lines;
             }
             object ReadFrame()
             {
@@ -49,7 +42,6 @@ internal static class EditorMaintenanceBenchmark
                 Measure("Revision after edit", 3, () => { document.Invalidate(); return document.Revision(); }),
                 Measure("Cached revision", 1000, () => document.Revision()),
                 Measure("Readonly frame queries (32 rows)", 1000, ReadFrame),
-                Measure("Rule detail via detached captures (reference)", 200, DetachedDetailFrame),
                 Measure("Rule detail text frame", 200, DetailFrame),
                 Measure("Cached field analysis", 1000, () => book.FieldUses()),
                 Measure("Catalog search (unchanged)", 1000, () => catalog.VisibleRules("", "water")),

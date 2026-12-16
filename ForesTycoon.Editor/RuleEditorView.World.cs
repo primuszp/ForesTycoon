@@ -13,18 +13,13 @@ namespace ForesTycoon.Editor;
 /// <summary>
 /// The world pages: the generated and painted map, the types it is painted with (soil, species, surfaces), the vehicles'
 /// data and game parameters, and the rain trial. <see cref="WorldTab"/> and <see cref="TypeTab"/> remain the entry points
-/// other code uses to open a page.
+/// other code uses to open a ui.Page.
 /// </summary>
 internal sealed partial class RuleEditorView
 {
-    private ref MapLayer mapLayer => ref ui.Map.Layer;
     private string appliedScenario;
     private TerrainMap appliedScenarioMap;
     private (Task<TerrainMap> Completion, string Key) previewBuild;
-    private ref int selectedTile => ref ui.Map.SelectedTile;
-    private ref int selectedSoilType => ref ui.Soils.Selected;
-    private ref int selectedSpecies => ref ui.Species.Selected;
-    private ref int seedEdit => ref ui.Map.Seed;
     private HashSet<int> stroke => ui.Map.Stroke;
 
 
@@ -36,7 +31,7 @@ internal sealed partial class RuleEditorView
         ShowPage(tab switch {
             WorldTab.Types => EditorPage.Soils, WorldTab.Objects => EditorPage.Objects, WorldTab.Missions => EditorPage.Missions,
             WorldTab.Rules => EditorPage.Rules, WorldTab.Trial => EditorPage.Trial, _ => EditorPage.Map });
-        mapLayer = layer; if (tile >= 0) selectedTile = tile;
+        ui.Map.Layer = layer; if (tile >= 0) ui.Map.SelectedTile = tile;
     }
     /// <summary>A spring on the map, then some simulated time: shows where its water goes.</summary>
     internal void AddSpring(GameWorld world, int tile, double rate, double seconds)
@@ -44,21 +39,17 @@ internal sealed partial class RuleEditorView
         document.Scene.PaintSprings(new[] { tile }, rate); ApplyProject(world, false); world.ExecutePendingCommands();
         for (int i = 0; i < seconds * 30; i++) world.Update(1.0 / 30);
     }
-    private ref bool scrollToSoilProfile => ref ui.Soils.ScrollToProfile;
-    internal void ShowSoilProfileForTest(int index) { ShowWorldTypes(TypeTab.Soil, index); scrollToSoilProfile = true; }
+    internal void ShowSoilProfileForTest(int index) { ShowWorldTypes(TypeTab.Soil, index); ui.Soils.ScrollToProfile = true; }
     internal void ShowWorldTypes(TypeTab tab, int index = 0)
     {
         ShowPage(tab switch {
             TypeTab.Species => EditorPage.Species, TypeTab.Surfaces => EditorPage.Surfaces, TypeTab.Vehicles => EditorPage.Vehicles,
             TypeTab.Parameters => EditorPage.Parameters, _ => EditorPage.Soils });
-        if (tab == TypeTab.Soil) selectedSoilType = index;
-        else if (tab == TypeTab.Species) selectedSpecies = index;
+        if (tab == TypeTab.Soil) ui.Soils.Selected = index;
+        else if (tab == TypeTab.Species) ui.Species.Selected = index;
     }
 
-    private void SoilTypesTab(GameWorld world) => soilEditor.Draw(world);
-    private void SpeciesTab(GameWorld world) => speciesEditor.Draw(world);
 
-    private WorldScenario Scenario(GameWorld world) => document.World;
     /// <summary>The editor's test world is rebuilt from the map whenever the map or a type changes.</summary>
     private void ApplyScenario(GameWorld world, string what)
     {
@@ -148,8 +139,6 @@ internal sealed partial class RuleEditorView
 
 
     private bool scenarioBuilt;
-    private void MapTab(GameWorld world) => mapEditor.Draw(world);
-    private void CancelStroke() => mapEditor.CancelStroke();
 
     internal void ShowBiomes(int index = 0, int tab = 0) => biomeEditor.Show(index, tab);
     internal void ShowMissions(int index = 0) => missionEditor.Show(index);

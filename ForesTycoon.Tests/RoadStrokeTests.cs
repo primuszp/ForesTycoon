@@ -1,7 +1,7 @@
 namespace ForesTycoon.Tests;
 
 /// <summary>The road and rail tools turn where the player asks and chain strokes like a city builder.</summary>
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class RoadStrokeTests
 {
     // 17 nodes: 16 tiles a row, tile = u * 16 + v. From (2,2) to (6,5) the natural route turns at (6,2).

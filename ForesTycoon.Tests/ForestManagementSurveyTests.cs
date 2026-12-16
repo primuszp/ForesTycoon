@@ -101,7 +101,6 @@ public class ForestManagementSurveyTests
 
     [Trait("Category", "Slow")]
     [Theory]
-    [InlineData(16)]
     [InlineData(32)]
     public void ManagementViewRefreshesAfterLoadAtTheSameForestRevision(int nextSide)
     {

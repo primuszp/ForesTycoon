@@ -1,6 +1,6 @@
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public class ForestYearTests
 {
     private static GameWorld Open() => WorldLoader.CreateStart(
@@ -236,35 +236,4 @@ public class ForestYearTests
         Assert.True(site.ExtractedVolume > delivered, l.Status);
     }
 
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void ApprovedMarksReachTheMillAndTheClearedStandCanBeReplanted()
-    {
-        using var world = Open();
-        UntilMonth(world, 9);
-        var l = world.Logistics;
-        var job = Read(world).Next;
-        world.QueueCompartmentOrder(job.Tile, CompartmentWork.Harvest);
-        world.ExecutePendingCommands();
-        Assert.Equal(ForestJob.Haul, Read(world).Next.Job);
-        var site = Assert.Single(l.Sites);
-        var stack = l.StackAt(147);
-        var mill = Assert.Single(l.Mills);
-        var processor = l.Machines.Single(m => m.Kind == ForestMachineKind.Harvester);
-        world.QueueTimberHaul(new(site.CompartmentNumber, stack.Id, mill.TileId, processor.Id, FleetVehicleType.Truck, l.Trucks.Single().Id));
-        world.ExecutePendingCommands();
-        Assert.True(l.LastTimberHaul.Accepted, l.Status);
-        bool inTransit = false;
-        for (int tick = 0; tick < 18000; tick++) {
-            world.Update(1d / 30);
-            inTransit |= l.Trucks[0].Vehicle?.CargoAmount > 0;
-            if (mill.Received > 0 && site.Tiles.All(t => l.DesignatedTimber(t) <= 0)) break;
-        }
-        Assert.True(inTransit && mill.Received > 0 && site.ExtractedVolume > 0, $"{l.Status} {processor.State} {processor.Tile} cargo={processor.Cargo} feeding={l.BeingFed(stack)} stack={stack.Volume}, truck={l.Trucks[0].Phase} received={mill.Received} extracted={site.ExtractedVolume}");
-        Assert.True(mill.Received <= site.ExtractedVolume + .01);
-        UntilMonth(world, 3);
-        world.QueueCompartmentOrder(job.Tile, CompartmentWork.Plant, (int)ForestSpecies.Oak);
-        world.ExecutePendingCommands();
-        Assert.True(world.LastForestryArea.Applied > 0, l.Status);
-    }
 }

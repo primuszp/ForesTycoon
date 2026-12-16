@@ -55,30 +55,6 @@ public class RuleProjectTests
         world.QueueRuleProject(project); world.ExecutePendingCommands(); world.Update(1d / 30);
         Assert.True(world.CaptureCheckpoint().Ecology.Forest.Trees.Patches.SelectMany(p => p.Trees).Single(t => t.Id == target.Id).AnnualGrowth.Height > 0);
     }
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void CheckpointPendingCommandsJournalAndAdoptionPreserveFeedback()
-    {
-        using var world = World(); using var restored = World();
-        world.QueueRuleProject(Project()); world.ExecutePendingCommands();
-        for (int i = 0; i < 30; i++) world.Update(1d / 30);
-        var edited = Project(); edited.Name = "next"; world.QueueRuleProject(edited);
-        using var saved = new MemoryStream(); world.Save(saved); saved.Position = 0; restored.Load(saved);
-        Assert.Equal(world.DynamicsValues["speed"], restored.DynamicsValues["speed"]);
-        Assert.NotEqual("next", restored.RuleProjectDocument.Name);
-        world.ExecutePendingCommands(); restored.ExecutePendingCommands();
-        for (int i = 0; i < 30; i++) { world.Update(1d / 30); restored.Update(1d / 30); }
-        Assert.Equal(world.DynamicsValues["speed"], restored.DynamicsValues["speed"]);
-        Assert.Equal(world.RuleProjectDocument.ToJson(), restored.RuleProjectDocument.ToJson());
-        saved.Position = 0; var data = WorldSaveSerializer.Read(saved);
-        using var journal = new MemoryStream(); WorldSaveSerializer.Write(journal, new WorldSaveData {
-            Tick = data.Tick, TickRate = data.TickRate, Terrain = data.Terrain, ForestYearSeconds = data.ForestYearSeconds,
-            SoilModel = data.SoilModel, Climate = data.Climate, Commands = data.Commands });
-        journal.Position = 0; restored.Load(journal);
-        Assert.Equal(2, restored.DynamicsValues["speed"], 12);
-        // A journal without a checkpoint has no pending cursor; terminal-tick commands execute during replay.
-        Assert.Equal(0, restored.ExecutePendingCommands()); Assert.Equal("next", restored.RuleProjectDocument.Name);
-    }
     [Fact]
     public void FileLinkRejectsProjectWithUnreadableAlgorithmBundleAsAWhole()
     {
@@ -119,38 +95,6 @@ public class RuleProjectTests
     }
     [Trait("Category", "Slow")]
     [Fact]
-    public void BackgroundPublicationReadFindsReplacementsWithTheSameLengthAndTimestamp()
-    {
-        string directory = Directory.CreateTempSubdirectory().FullName;
-        try {
-            using var world = World();
-            string file = Path.Combine(directory, "project.json");
-            var project = Project();
-            project.Name = "first";
-            File.WriteAllText(file, project.ToJson());
-            var link = new RuleProjectLink(file, bootstrapAlgorithms: false, backgroundFileReads: true);
-            link.Poll(world, 1, false);
-            Assert.Equal(1, world.ExecutePendingCommands());
-            var modified = File.GetLastWriteTimeUtc(file);
-            var length = new FileInfo(file).Length;
-            project.Name = "other";
-            RuleProject.WriteAtomic(file, project.ToJson());
-            File.SetLastWriteTimeUtc(file, modified);
-            Assert.Equal(length, new FileInfo(file).Length);
-            link.Poll(world, 1, false);
-            Assert.True(SpinWait.SpinUntil(() => {
-                link.Poll(world, 0, false);
-                world.ExecutePendingCommands();
-                return world.RuleProjectDocument.Name == "other";
-            }, TimeSpan.FromSeconds(5)));
-            link.Poll(world, 0, false);
-            Assert.Equal(0, world.ExecutePendingCommands());
-        }
-        finally { Directory.Delete(directory, true); }
-    }
-
-    [Trait("Category", "Slow")]
-    [Fact]
     public void RevertingToTheInstalledFileAllowsTheSameInvalidEditToBeReportedAgain()
     {
         string directory = Directory.CreateTempSubdirectory().FullName;
@@ -174,32 +118,4 @@ public class RuleProjectTests
         } finally { Directory.Delete(directory, true); }
     }
 
-    [Trait("Category", "Slow")]
-    [Fact]
-    public async Task FileLinkAppliesChangesOnceAndKeepsLastValidRuntimeOnInvalidFile()
-    {
-        string directory = Path.Combine(Path.GetTempPath(), "forestycoon-project-" + Guid.NewGuid()); Directory.CreateDirectory(directory);
-        try {
-            using var world = World(); string file = Path.Combine(directory, "project.json");
-            var link = new RuleProjectLink(file); RuleProject.WriteAtomic(file, Project().ToJson());
-            link.Poll(world, 1); Assert.Equal(1, world.ExecutePendingCommands());
-            link.Poll(world, 1); Assert.Equal(0, world.ExecutePendingCommands());
-            File.WriteAllText(file, "{ broken"); link.Poll(world, 1);
-            Assert.NotNull(link.Error); Assert.Equal(0, world.ExecutePendingCommands()); world.Update(1); Assert.Equal(2, world.DynamicsValues["speed"]);
-            var fixedProject = Project(); fixedProject.Name = "fixed"; RuleProject.WriteAtomic(file, fixedProject.ToJson());
-            link.Poll(world, 1); world.ExecutePendingCommands(); Assert.Null(link.Error); Assert.Equal("fixed", world.RuleProjectDocument.Name);
-            var modified = File.GetLastWriteTimeUtc(file);
-            var length = new FileInfo(file).Length;
-            fixedProject.Name = "other";
-            RuleProject.WriteAtomic(file, fixedProject.ToJson());
-            File.SetLastWriteTimeUtc(file, modified);
-            Assert.Equal(length, new FileInfo(file).Length);
-            link.Poll(world, 1);
-            Assert.Equal(1, world.ExecutePendingCommands());
-            Assert.Equal("other", world.RuleProjectDocument.Name);
-            await RuleWorldExportTests.FinishExport(world, link);
-            var catalog = RuleWorldCatalog.FromJson(File.ReadAllText(file + ".world.json"));
-            Assert.Contains(catalog.Objects, o => o.Kind == "tile" && o.Id == 0); Assert.Equal(WorldBehaviorPolicy.Hooks.Length, catalog.Hooks.Count);
-        } finally { Directory.Delete(directory, true); }
-    }
 }

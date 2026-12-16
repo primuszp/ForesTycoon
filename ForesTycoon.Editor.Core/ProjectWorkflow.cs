@@ -13,8 +13,7 @@ namespace ForesTycoon.Editor.Core;
 internal enum ProjectOperationKind { PreviewApplied, DraftSaved, SceneSaveStarted, SceneSaved, SceneSaveFailed,
     PublishStarted, Published, PublishFailed, PublishCancelled, SceneOpened, RecoverySaved }
 internal sealed record ProjectOperation(ProjectOperationKind Kind, string? Path = null, string? DocumentRevision = null,
-    string? RuntimeRevision = null, string? BuildRevision = null, Exception? Error = null, bool SceneSaveStarted = false, Exception? PreviewError = null);
-internal sealed record EditorProjectSource(RuleProject? Project = null, BehaviorModel? Behaviors = null, GameRuleCatalog? Catalog = null);
+    string? RuntimeRevision = null, Exception? Error = null, bool SceneSaveStarted = false, Exception? PreviewError = null);
 internal sealed record PublicationOptions(bool SaveScene = true, bool VerifyAlgorithms = false, string? ExpectedFileRevision = null);
 
 /// <summary>Host-thread orchestration with owned snapshots for background work. Polling and shutdown need no UI.</summary>
@@ -71,31 +70,26 @@ internal sealed class ProjectWorkflow : IDisposable
     internal void ResetDocument(string revision)
     { EnsureIdle(); Versions.Reset(); Versions.Observe(revision); PublishedProjectRevision = null; }
 
-    internal EditorProjectSource ReadSource(string file)
+    internal RuleProject ReadSource(string file)
     {
         EnsureIdle();
         return persistence.Read(file, ParseSource);
     }
 
-    private static EditorProjectSource ParseSource(string text)
+    private static RuleProject ParseSource(string text)
     {
         using var json = JsonDocument.Parse(text);
         if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("schema", out var schema)
             || schema.ValueKind != JsonValueKind.String) throw new InvalidDataException("Hiányzó projektséma.");
-        return schema.GetString() switch {
-            "forest-rule-project" => new(Project: RuleProject.FromJson(text)),
-            "forest-behaviors" => new(Behaviors: BehaviorModel.FromJson(text)),
-            "forest-current-rules" => new(Catalog: GameRuleCatalog.FromJson(text)),
-            _ => throw new InvalidDataException("Nyiss meg egy teljes szabályprojektet; a külön útkopási modell megszűnt.")
-        };
+        return schema.GetString() == "forest-rule-project" ? RuleProject.FromJson(text)
+            : throw new InvalidDataException("Nyiss meg egy teljes szabályprojektet.");
     }
 
     internal ProjectOperation OpenScene(string file, IProjectWorkflowRuntime runtime, Action<RuleProject> activate)
     {
         EnsureIdle(); string path = Path.GetFullPath(file);
         persistence.Read(path, text => {
-            var source = ParseSource(text);
-            var project = runtime.PrepareDocument(source.Project ?? throw new InvalidDataException("A fájl nem tartalmaz szabályprojektet."));
+            var project = runtime.PrepareDocument(ParseSource(text));
             if (project.World == null) throw new InvalidDataException("A fájl nem tartalmaz jelenetet.");
             runtime.ValidatePreview(EditorDocument.ForSandbox(project));
             activate(project);
@@ -167,10 +161,10 @@ internal sealed class ProjectWorkflow : IDisposable
             compilation = Task.Run(() => compiler.CompileAsync(intent.Project.Algorithms!, token), token);
             return new(ProjectOperationKind.PublishStarted, intent.Path, revision);
         }
-        return CommitPublication(intent, null);
+        return CommitPublication(intent, compiled: false);
     }
 
-    private ProjectOperation CommitPublication(Publication intent, string? buildRevision)
+    private ProjectOperation CommitPublication(Publication intent, bool compiled)
     {
         bool sharedFile = SamePath(intent.Path, intent.ScenePath);
         if (sharedFile) intent.ValidateScene?.Invoke(intent.Project);
@@ -178,7 +172,7 @@ internal sealed class ProjectWorkflow : IDisposable
         Versions.MarkPublished(intent.DocumentRevision); PublishedProjectRevision = intent.Project.ContentRevision();
         // A compiled publication is handed over to the game. Its independently editable sandbox stays on its current draft.
         Exception? previewError = null;
-        if (buildRevision == null) {
+        if (!compiled) {
             try { intent.Runtime.ApplyPreview(EditorDocument.ForSandbox(intent.Project)); }
             catch (Exception error) { previewError = error; }
         }
@@ -188,7 +182,7 @@ internal sealed class ProjectWorkflow : IDisposable
             catch (Exception error) { sceneError = error; }
         }
         return new(ProjectOperationKind.Published, intent.Path, intent.DocumentRevision, PublishedProjectRevision,
-            buildRevision, sceneError, saving, previewError);
+            sceneError, saving, previewError);
     }
 
     internal IReadOnlyList<ProjectOperation> Poll()
@@ -198,7 +192,7 @@ internal sealed class ProjectWorkflow : IDisposable
         if (compilation?.IsCompleted == true) {
             try {
                 var build = compilation.GetAwaiter().GetResult(); cancellation!.Token.ThrowIfCancellationRequested();
-                results.Add(CommitPublication(publication!, build.Revision));
+                results.Add(CommitPublication(publication!, compiled: true));
             } catch (OperationCanceledException) { results.Add(new(ProjectOperationKind.PublishCancelled)); }
             catch (Exception error) { results.Add(new(ProjectOperationKind.PublishFailed, Error: error)); }
             finally { ClearPublication(); }

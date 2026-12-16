@@ -188,7 +188,7 @@ public partial class FleetTests
     }
 }
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class LogisticsProjectTests
 {
     private static GameWorld World() => new(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);

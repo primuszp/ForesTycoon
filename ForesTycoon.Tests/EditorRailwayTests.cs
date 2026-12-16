@@ -2,7 +2,7 @@ using ForesTycoon.Editor;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class EditorRailwayTests
 {
     private static GameWorld Estate()
@@ -22,7 +22,7 @@ public sealed class EditorRailwayTests
         document.Load(project);
         var ui = new EditorUiState();
         ui.Map.StructureTool = StructureTool.Railway;
-        var map = new MapEditorView(new(new(document.Scene), ui,
+        var map = new MapEditorView(new(document.Scene, ui,
             (preview, _) => preview.StartScenario(document.World!, document.Capture()),
             (_, _) => throw new InvalidOperationException(), action => { action(); return true; },
             _ => { }, _ => { }, () => true, document.Capture, document.Revision));
@@ -55,13 +55,13 @@ public sealed class EditorRailwayTests
         Assert.Equal(preview.Tiles, line.Tiles);
         Assert.Equal(83, Assert.Single(world.Logistics.Stacks).Tile);
         document.Load(RuleProject.FromJson(document.Capture().ToJson()));
-        var scene = new SceneSession(document.Scene);
-        Assert.Equal((83, 195), Assert.Single(scene.World.Railways));
+        var scene = document.Scene;
+        { var rail = Assert.Single(scene.World.Railways); Assert.Equal((83, 195), (rail.From, rail.To)); }
         map.RemoveRailway(world, 0);
         Assert.Empty(world.Logistics.Railways);
         Assert.Empty(scene.World.Railways);
         Assert.True(document.History.Undo()!.RebuildWorld);
-        Assert.Equal((83, 195), Assert.Single(scene.World.Railways));
+        { var rail = Assert.Single(scene.World.Railways); Assert.Equal((83, 195), (rail.From, rail.To)); }
         Assert.True(document.History.Redo()!.RebuildWorld);
         Assert.Empty(scene.World.Railways);
     }
@@ -135,12 +135,12 @@ public sealed class EditorRailwayTests
         source.World.Railways.Add(new() { From = 147, To = 195 });
         var document = new EditorDocument();
         document.Load(RuleProject.FromJson(source.ToJson()));
-        var scene = new SceneSession(document.Scene);
+        var scene = document.Scene;
 
-        Assert.Equal((147, 195), Assert.Single(scene.World.Railways));
+        { var rail = Assert.Single(scene.World.Railways); Assert.Equal((147, 195), (rail.From, rail.To)); }
         scene.Resize(32);
         Assert.Empty(scene.World.Railways);
         Assert.True(document.History.Undo()!.RebuildWorld);
-        Assert.Equal((147, 195), Assert.Single(scene.World.Railways));
+        { var rail = Assert.Single(scene.World.Railways); Assert.Equal((147, 195), (rail.From, rail.To)); }
     }
 }

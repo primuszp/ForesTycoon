@@ -4,7 +4,7 @@ namespace ForesTycoon.Tests;
 /// The water balance as the project's stock-and-flow rules, in a running world: rain fills the stores, a dry spell
 /// empties them, water runs downhill, snow builds up and melts, and the water balance stays closed throughout.
 /// </summary>
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class WaterRulesTests
 {
     private static GameWorld World() => new(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);

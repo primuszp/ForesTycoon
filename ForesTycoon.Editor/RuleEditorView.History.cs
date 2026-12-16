@@ -19,7 +19,7 @@ internal sealed partial class RuleEditorView
     private void ApplyHistory(GameWorld world, EditorDocumentRestore restored, string verb)
     {
         if (restored == null) return;
-        if (document.World != null) seedEdit = document.World.Seed;
+        if (document.World != null) ui.Map.Seed = document.World.Seed;
         mapEditor.ResetMapSelection();
         ruleWorkspace.ResetCalculation();
         MarkDocumentChanged();
@@ -40,12 +40,12 @@ internal sealed partial class RuleEditorView
     internal bool CanRedo => history.CanRedo;
     internal void Undo(GameWorld world)
     {
-        if (stroke.Count > 0) { CancelStroke(); return; }
+        if (stroke.Count > 0) { mapEditor.CancelStroke(); return; }
         CompleteEdits(); ApplyHistory(world, history.Undo(), "Visszavonva");
     }
     internal void Redo(GameWorld world)
     {
-        if (stroke.Count > 0) { CancelStroke(); return; }
+        if (stroke.Count > 0) { mapEditor.CancelStroke(); return; }
         CompleteEdits(); ApplyHistory(world, history.Redo(), "Újra");
     }
 

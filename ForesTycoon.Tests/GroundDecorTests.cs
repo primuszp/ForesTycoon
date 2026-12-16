@@ -88,30 +88,9 @@ public class GroundDecorTests
     }
 
     [Fact]
-    public void MeadowMigrationAddsNewSpeciesAndPreservesExistingAuthoring()
-    {
-        var project = RuleProject.CreateDefault();
-        project.Version = 20;
-        project.Behaviors.Graphs.RemoveAll(g => g.Hook.StartsWith("herb.yarrow.") || g.Hook.StartsWith("herb.timothy.") || g.Hook.StartsWith("shrub.hawthorn."));
-        project.Behaviors.Graphs.RemoveAll(g => g.Hook == "herb.poppy.bloom");
-        RuleProjectMigrations.UpgradeProject(project);
-        Assert.DoesNotContain(project.Behaviors.Graphs, g => g.Hook == "herb.poppy.bloom");
-        var shrub = project.Behaviors.Graphs.Single(g => g.Hook == "shrub.hawthorn.density");
-        shrub.Nodes.Single().Value = 0;
-        var rules = new GameplayProgram(RuleProject.FromJson(project.ToJson()).Behaviors);
-        Assert.Equal(0, MeadowHerbs.SampleUnderstory(rules, 5).ShrubDensity);
-        Assert.True(MeadowHerbs.SampleUnderstory(rules, 8).Spike > 0);
-        Assert.Equal(0, MeadowHerbs.SampleUnderstory(rules, 1).Blossom);
-        Assert.Equal(0, MeadowHerbs.SampleUnderstory(rules, 1).GrassGrowth);
-        Assert.True(MeadowHerbs.SampleUnderstory(rules, 10).Fruit > 0);
-    }
-
-    [Fact]
     public void ProjectCurvesDriveWinterShootsThenPetalsAndSurviveReload()
     {
         var project = RuleProject.CreateDefault();
-        project.Version = 19;
-        project.Behaviors.Graphs.RemoveAll(g => g.Hook.StartsWith("herb.") && g.Hook != "herb.poppy.growth");
         var growth = project.Behaviors.Graphs.Single(g => g.Hook == "herb.poppy.growth").Nodes.Single(n => n.Operation == BehaviorOperation.Curve);
         growth.Key = "curve.points(curveInput; 1; 0,25; 12; 0,25)";
         project = GameWorld.NormalizeRuleProject(project);

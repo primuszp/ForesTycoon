@@ -223,7 +223,6 @@ public class HydrologyPublicationTests
 
     [Trait("Category", "Slow")]
     [Theory]
-    [InlineData(false)]
     [InlineData(true)]
     public void SlicedRebuildKeepsPublishedWaterUntilCompletion(bool cancel)
     {

@@ -14,11 +14,10 @@ namespace ForesTycoon.Editor;
 /// </summary>
 internal sealed class RuleOverviewView(RuleBookSession book, RuleWorkspaceUiState state, Action<int> openRule, Action openOverview)
 {
-    private ref bool overviewOnlyShared => ref state.OverviewOnlyShared;
 
 
     /// <summary>Under the rule's header: one line when other rules write the same fields; the run order is in its tooltip.</summary>
-    internal void DrawSharedWriters(RuleView rule)
+    internal void DrawSharedWriters(WorldRule rule)
     {
         int self = book.IndexOf(rule);
         var shared = book.FieldUses().Where(u => u.Writers.Any(w => w.Rule == self) && u.Writers.Any(w => w.Rule != self && w.Enabled)).ToArray();
@@ -43,7 +42,7 @@ internal sealed class RuleOverviewView(RuleBookSession book, RuleWorkspaceUiStat
         int shared = uses.Count(u => u.Shared);
         if (shared > 0) EditorStyle.Text(HudTheme.AmberAccent, $"Figyelem: {shared} mezőt több bekapcsolt szabály is ír.");
         else EditorStyle.Text(HudTheme.Good, "Minden mezőt legfeljebb egy bekapcsolt szabály ír.");
-        ImGui.Checkbox("Csak a több szabály által írt mezők", ref overviewOnlyShared);
+        ImGui.Checkbox("Csak a több szabály által írt mezők", ref state.OverviewOnlyShared);
         ImGui.PopTextWrapPos();
         var flags = ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.Resizable | ImGuiTableFlags.SizingStretchProp;
         if (ImGui.BeginTable("field-uses", 4, flags)) {
@@ -53,7 +52,7 @@ internal sealed class RuleOverviewView(RuleBookSession book, RuleWorkspaceUiStat
             ImGui.TableSetupColumn("Olvassa", ImGuiTableColumnFlags.WidthStretch, 1.2f);
             ImGui.TableSetupColumn("A játék maga számolja", ImGuiTableColumnFlags.WidthStretch, 1.3f);
             ImGui.TableHeadersRow();
-            foreach (var use in uses.Where(u => !overviewOnlyShared || u.Shared)) {
+            foreach (var use in uses.Where(u => !state.OverviewOnlyShared || u.Shared)) {
                 ImGui.TableNextRow();
                 ImGui.TableNextColumn();
                 ImGui.PushTextWrapPos(0);

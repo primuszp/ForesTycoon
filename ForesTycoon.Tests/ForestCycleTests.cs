@@ -1,6 +1,6 @@
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public class ForestCycleTests
 {
     internal static GameWorld Estate(bool connected = true)

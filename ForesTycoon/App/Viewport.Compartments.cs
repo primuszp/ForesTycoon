@@ -20,12 +20,16 @@ sealed partial class Viewport
     private string renameDraft = "";
     private Vec2 orderPlateSize = new(536, 154);
 
-    private CompartmentPanel.Stats StatsOf(ForestCompartment parcel)
+    // Stand totals change with growth and felling only; every two seconds is fresh enough for a register.
+    private CompartmentPanel.Stats StatsOf(ForestCompartment parcel) =>
+        Fresh(compartmentStats, ref compartmentStatsTime, parcel, p => CompartmentPanel.Measure(world, p.Tiles));
+
+    // A per-compartment answer recomputed at most every two seconds.
+    private static T Fresh<T>(Dictionary<ForestCompartment, T> cache, ref double time, ForestCompartment parcel, Func<ForestCompartment, T> compute)
     {
-        // Stand totals change with growth and felling only; every two seconds is fresh enough for a register.
-        if (ImGui.GetTime() - compartmentStatsTime > 2) { compartmentStats.Clear(); compartmentStatsTime = ImGui.GetTime(); }
-        if (!compartmentStats.TryGetValue(parcel, out var stats)) compartmentStats[parcel] = stats = CompartmentPanel.Measure(world, parcel.Tiles);
-        return stats;
+        if (ImGui.GetTime() - time > 2) { cache.Clear(); time = ImGui.GetTime(); }
+        if (!cache.TryGetValue(parcel, out var value)) cache[parcel] = value = compute(parcel);
+        return value;
     }
 
     private static int LabelTile(ForestCompartment parcel) => parcel.Tiles[parcel.Tiles.Length / 2];
@@ -369,15 +373,8 @@ sealed partial class Viewport
     private double compartmentStatesTime = double.NegativeInfinity;
 
     // Surveys come once a forest year and access changes with roads: every two seconds is fresh enough.
-    private (CompartmentState State, StandRecommendation Due) StateOf(ForestCompartment parcel)
-    {
-        if (ImGui.GetTime() - compartmentStatesTime > 2) { compartmentStates.Clear(); compartmentStatesTime = ImGui.GetTime(); }
-        if (!compartmentStates.TryGetValue(parcel, out var known)) {
-            var due = world.DueWork(parcel);
-            compartmentStates[parcel] = known = (world.StateOf(parcel, due), due);
-        }
-        return known;
-    }
+    private (CompartmentState State, StandRecommendation Due) StateOf(ForestCompartment parcel) =>
+        Fresh(compartmentStates, ref compartmentStatesTime, parcel, p => { var due = world.DueWork(p); return (world.StateOf(p, due), due); });
 
     private static GameIcon? StateIcon(CompartmentState state, StandRecommendation due) => state switch {
         CompartmentState.NoRoad => GameIcon.Road, CompartmentState.TooFar => GameIcon.Office,

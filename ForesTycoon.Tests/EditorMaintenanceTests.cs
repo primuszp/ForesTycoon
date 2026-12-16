@@ -5,7 +5,7 @@ using ForesTycoon.RuleCompiler;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class EditorMaintenanceTests
 {
     [Fact]

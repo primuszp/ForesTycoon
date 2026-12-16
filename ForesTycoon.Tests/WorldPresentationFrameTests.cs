@@ -2,7 +2,7 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public class WorldPresentationFrameTests
 {
     [Fact]

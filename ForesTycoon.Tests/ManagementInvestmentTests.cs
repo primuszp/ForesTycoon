@@ -2,7 +2,7 @@ using ForesTycoon.Rules;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public sealed class ManagementInvestmentTests
 {
     private static GameWorld Build(bool editor)

@@ -3,7 +3,7 @@ using ForesTycoon.Rules;
 
 namespace ForesTycoon.Tests;
 
-[Collection("SpeciesBook")]
+[SpeciesBook]
 public class ForestRegenerationGraphTests
 {
     private sealed class Habitat : IForestHabitat

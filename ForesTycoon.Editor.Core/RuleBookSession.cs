@@ -5,50 +5,20 @@ using System.Linq;
 using ForesTycoon.Rules;
 namespace ForesTycoon.Editor.Core;
 
-/// <summary>Rule authoring port: read-only live handles for queries, owned DTOs only inside validated edit commands.</summary>
+/// <summary>Rule authoring queries (fields, names, sentences) and the validated edit commands.</summary>
 internal sealed class RuleBookSession
 {
     private readonly RuleBookEditor editor;
     private readonly EditorDocument document;
     private long analyzedVersion = -1;
     private IReadOnlyList<RuleFieldUse>? fieldUses;
-    private readonly EditorReadCache<WorldRule, RuleView> worldRules;
-    private readonly EditorReadCache<RuleEffect, RuleEffectView> ruleEffects;
-    private readonly EditorReadCache<RuleInfluence, RuleInfluenceView> ruleInfluences;
-    private readonly EditorReadCache<InfluenceTerm, InfluenceTermView> influenceTerms;
-    private readonly EditorReadCache<InfluenceCondition, InfluenceConditionView> influenceConditions;
-    private readonly EditorReadCache<InfluenceFactor, InfluenceFactorView> influenceFactors;
-    private readonly EditorReadCache<RuleFieldDefinition, RuleFieldView> ruleFieldDefinitions;
-    internal EditorReadList<RuleView> Entries { get; }
-    internal EditorReadList<RuleFieldView> CustomFields { get; }
-    internal InfluenceCommands Influences { get; }
+    internal IReadOnlyList<WorldRule> Entries => document.Rules;
+    internal IReadOnlyList<RuleFieldDefinition> CustomFields => document.Fields;
+    internal RuleInfluenceEditor Influences => editor.Influences;
     internal RuleBookSession(EditorDocument document)
     {
         this.document = document; editor = document.RuleBook;
-        worldRules = new(model => new(model, this));
-        ruleEffects = new(model => new(model, this));
-        ruleInfluences = new(model => new(model, this));
-        influenceTerms = new(model => new(model, this));
-        influenceConditions = new(model => new(model, this));
-        influenceFactors = new(model => new(model, this));
-        ruleFieldDefinitions = new(model => new(model, this));
-        Entries = new(() => document.Rules.Count, index => View(document.Rules[index])!);
-        CustomFields = new(() => document.Fields.Count, index => View(document.Fields[index])!);
-        Influences = new(this, editor.Influences);
     }
-    internal RuleView? View(WorldRule? value) => worldRules.View(value);
-    private WorldRule Resolve(RuleView value) => worldRules.Model(value);
-    internal RuleEffectView? View(RuleEffect? value) => ruleEffects.View(value);
-    private RuleEffect Resolve(RuleEffectView value) => ruleEffects.Model(value);
-    internal RuleInfluenceView? View(RuleInfluence? value) => ruleInfluences.View(value);
-    internal InfluenceTermView? View(InfluenceTerm? value) => influenceTerms.View(value);
-    private InfluenceTerm Resolve(InfluenceTermView value) => influenceTerms.Model(value);
-    internal InfluenceConditionView? View(InfluenceCondition? value) => influenceConditions.View(value);
-    private InfluenceCondition Resolve(InfluenceConditionView value) => influenceConditions.Model(value);
-    internal InfluenceFactorView? View(InfluenceFactor? value) => influenceFactors.View(value);
-    private InfluenceFactor Resolve(InfluenceFactorView value) => influenceFactors.Model(value);
-    internal RuleFieldView? View(RuleFieldDefinition? value) => ruleFieldDefinitions.View(value);
-    private RuleFieldDefinition Resolve(RuleFieldView value) => ruleFieldDefinitions.Model(value);
     internal IReadOnlyList<FormulaName> ExpressionNames(string scope, IEnumerable<string> stocks) => RuleEngine.Names(scope, editor.CustomFields, stocks);
     internal string[] ReadableFields(RuleScope scope, IEnumerable<string> stocks) => scope.Fields.Select(field => field.Name)
         .Concat(editor.CustomFields.Where(field => field.Scope == scope.Id).Select(field => field.Name))
@@ -65,48 +35,30 @@ internal sealed class RuleBookSession
         return fieldUses;
     }
     // Text generation only reads owned models; formatting never needs a mutable transfer copy.
-    internal IReadOnlyList<string> Describe(RuleView rule, RuleSentence sentence) => Array.AsReadOnly(sentence.Rule(Resolve(rule)).ToArray());
-    internal string DescribeTerm(RuleEffectView effect, InfluenceTermView term, RuleSentence sentence) => sentence.Term(Resolve(effect), Resolve(term));
-    internal string DescribeCondition(InfluenceConditionView condition, RuleSentence sentence) => sentence.Condition(Resolve(condition));
-    internal string DescribeFactor(InfluenceFactorView factor, RuleSentence sentence) => sentence.Factor(Resolve(factor));
-    internal int IndexOf(RuleView value) => editor.IndexOf(Resolve(value));
-    internal void EditEffect(RuleView rule, RuleEffectView effect, Action<RuleEffect> change) => editor.EditEffect(Resolve(rule), Resolve(effect), change);
-    internal RuleView CreateEmpty() => View(editor.CreateEmpty())!;
-    internal RuleView CreateForTarget(string scope, string target, string mode, string name) => View(editor.CreateForTarget(scope, target, mode, name))!;
-    internal RuleView AddStarter(WorldRule starter) => View(editor.AddStarter(starter))!;
-    internal RuleView Copy(RuleView rule) => View(editor.Copy(Resolve(rule)))!;
-    internal void Delete(RuleView rule) => editor.Delete(Resolve(rule));
-    internal bool RestoreVisualRule(RuleView rule) => editor.RestoreVisualRule(Resolve(rule));
-    internal void Edit(RuleView rule, Action<WorldRule> edit) => editor.Edit(Resolve(rule), edit);
-    internal void SetScope(RuleView rule, string scope) => editor.SetScope(Resolve(rule), scope);
-    internal string[] SchedulesFor(RuleView rule) => editor.SchedulesFor(Resolve(rule));
-    internal void SetSchedule(RuleView rule, string schedule) => editor.SetSchedule(Resolve(rule), schedule);
-    internal void MoveToGroup(RuleView rule, string group) => editor.MoveToGroup(Resolve(rule), group);
-    internal void ClearGroups(IEnumerable<RuleView> rules) => editor.ClearGroups(rules.Select(Resolve));
-    internal RuleFieldView AddField(string scope, string name, double initial, string unit) => View(editor.AddField(scope, name, initial, unit))!;
-    internal void DeleteField(RuleFieldView field) => editor.DeleteField(Resolve(field));
-    internal RuleEffectView AddCalculation(RuleView rule) => View(editor.AddCalculation(Resolve(rule)))!;
-    internal RuleEffectView EnsureVisualTarget(RuleView rule, string target) => View(editor.EnsureVisualTarget(Resolve(rule), target))!;
-    internal void DeleteEffect(RuleView rule, RuleEffectView effect) => editor.DeleteEffect(Resolve(rule), Resolve(effect));
-    internal void ClearCondition(RuleView rule) => editor.ClearCondition(Resolve(rule));
-    internal void SetCalculation(RuleView rule, RuleEffectView? effect, BehaviorGraph graph) => editor.SetCalculation(Resolve(rule), effect == null ? null : Resolve(effect), graph);
+    internal IReadOnlyList<string> Describe(WorldRule rule, RuleSentence sentence) => Array.AsReadOnly(sentence.Rule(rule).ToArray());
+    internal string DescribeTerm(RuleEffect effect, InfluenceTerm term, RuleSentence sentence) => sentence.Term(effect, term);
+    internal string DescribeCondition(InfluenceCondition condition, RuleSentence sentence) => sentence.Condition(condition);
+    internal string DescribeFactor(InfluenceFactor factor, RuleSentence sentence) => sentence.Factor(factor);
+    internal int IndexOf(WorldRule value) => editor.IndexOf(value);
+    internal void EditEffect(WorldRule rule, RuleEffect effect, Action<RuleEffect> change) => editor.EditEffect(rule, effect, change);
+    internal WorldRule CreateEmpty() => editor.CreateEmpty();
+    internal WorldRule CreateForTarget(string scope, string target, string mode, string name) => editor.CreateForTarget(scope, target, mode, name);
+    internal WorldRule AddStarter(WorldRule starter) => editor.AddStarter(starter);
+    internal WorldRule Copy(WorldRule rule) => editor.Copy(rule);
+    internal void Delete(WorldRule rule) => editor.Delete(rule);
+    internal bool RestoreVisualRule(WorldRule rule) => editor.RestoreVisualRule(rule);
+    internal void Edit(WorldRule rule, Action<WorldRule> edit) => editor.Edit(rule, edit);
+    internal void SetScope(WorldRule rule, string scope) => editor.SetScope(rule, scope);
+    internal string[] SchedulesFor(WorldRule rule) => editor.SchedulesFor(rule);
+    internal void SetSchedule(WorldRule rule, string schedule) => editor.SetSchedule(rule, schedule);
+    internal void MoveToGroup(WorldRule rule, string group) => editor.MoveToGroup(rule, group);
+    internal void ClearGroups(IEnumerable<WorldRule> rules) => editor.ClearGroups(rules);
+    internal RuleFieldDefinition AddField(string scope, string name, double initial, string unit) => editor.AddField(scope, name, initial, unit);
+    internal void DeleteField(RuleFieldDefinition field) => editor.DeleteField(field);
+    internal RuleEffect AddCalculation(WorldRule rule) => editor.AddCalculation(rule);
+    internal RuleEffect EnsureVisualTarget(WorldRule rule, string target) => editor.EnsureVisualTarget(rule, target);
+    internal void DeleteEffect(WorldRule rule, RuleEffect effect) => editor.DeleteEffect(rule, effect);
+    internal void ClearCondition(WorldRule rule) => editor.ClearCondition(rule);
+    internal void SetCalculation(WorldRule rule, RuleEffect? effect, BehaviorGraph graph) => editor.SetCalculation(rule, effect, graph);
 
-    internal sealed class InfluenceCommands(RuleBookSession session, RuleInfluenceEditor editor)
-    {
-        internal void EditEffect(RuleView rule, RuleEffectView effect, Action<RuleEffect> edit) => editor.EditEffect(session.Resolve(rule), session.Resolve(effect), edit);
-        internal void EditTerm(RuleView rule, RuleEffectView effect, InfluenceTermView term, Action<InfluenceTerm> edit) => editor.EditTerm(session.Resolve(rule), session.Resolve(effect), session.Resolve(term), edit);
-        internal void EditCondition(RuleView rule, RuleEffectView effect, InfluenceTermView term, InfluenceConditionView condition, Action<InfluenceCondition> edit) => editor.EditCondition(session.Resolve(rule), session.Resolve(effect), session.Resolve(term), session.Resolve(condition), edit);
-        internal void EditFactor(RuleView rule, RuleEffectView effect, InfluenceTermView term, InfluenceFactorView factor, Action<InfluenceFactor> edit) => editor.EditFactor(session.Resolve(rule), session.Resolve(effect), session.Resolve(term), session.Resolve(factor), edit);
-        internal void SetMode(RuleView rule, RuleEffectView effect, string mode, string flowName) => editor.SetMode(session.Resolve(rule), session.Resolve(effect), mode, flowName);
-        internal InfluenceTermView? AddTerm(RuleView rule, RuleEffectView effect) => session.View(editor.AddTerm(session.Resolve(rule), session.Resolve(effect)));
-        internal int? ConnectSource(RuleView rule, string source, int effectIndex, int termIndex, string name) => editor.ConnectSource(session.Resolve(rule), source, effectIndex, termIndex, name);
-        internal void DeleteTerm(RuleView rule, RuleEffectView effect, InfluenceTermView term) => editor.DeleteTerm(session.Resolve(rule), session.Resolve(effect), session.Resolve(term));
-        internal InfluenceFactorView? AddFactor(RuleView rule, RuleEffectView effect, InfluenceTermView term, string source) => session.View(editor.AddFactor(session.Resolve(rule), session.Resolve(effect), session.Resolve(term), source));
-        internal void DeleteFactor(RuleView rule, RuleEffectView effect, InfluenceTermView term, InfluenceFactorView factor) => editor.DeleteFactor(session.Resolve(rule), session.Resolve(effect), session.Resolve(term), session.Resolve(factor));
-        internal InfluenceConditionView? AddCondition(RuleView rule, RuleEffectView effect, InfluenceTermView term, string field) => session.View(editor.AddCondition(session.Resolve(rule), session.Resolve(effect), session.Resolve(term), field));
-        internal void DeleteCondition(RuleView rule, RuleEffectView effect, InfluenceTermView term, InfluenceConditionView condition) => editor.DeleteCondition(session.Resolve(rule), session.Resolve(effect), session.Resolve(term), session.Resolve(condition));
-        internal void SetConditionField(RuleView rule, RuleEffectView effect, InfluenceTermView term, InfluenceConditionView condition, string field, RuleFieldOption[] options) => editor.SetConditionField(session.Resolve(rule), session.Resolve(effect), session.Resolve(term), session.Resolve(condition), field, options);
-        internal bool NormalizeCondition(RuleView rule, RuleEffectView effect, InfluenceTermView term, InfluenceConditionView condition, RuleFieldOption[] options) => editor.NormalizeCondition(session.Resolve(rule), session.Resolve(effect), session.Resolve(term), session.Resolve(condition), options);
-        internal bool SetThreshold(RuleView rule, RuleEffectView effect, InfluenceTermView term, InfluenceConditionView condition, InfluenceThresholdKind kind, string[] readable) => editor.SetThreshold(session.Resolve(rule), session.Resolve(effect), session.Resolve(term), session.Resolve(condition), kind, readable);
-    }
 }

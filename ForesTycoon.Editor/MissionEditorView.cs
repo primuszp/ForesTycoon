@@ -9,7 +9,7 @@ namespace ForesTycoon.Editor;
 /// <summary>The scene's missions: goals over world values, checked by the game while it runs.</summary>
 internal sealed class MissionEditorView(EditorPageContext context)
 {
-    private SceneSession scene => context.Scene;
+    private EditorSceneCommands scene => context.Scene;
     private ref int selectedMission => ref context.Ui.SelectedMission;
 
     internal void Show(int index = 0) { context.Navigate(EditorPage.Missions); selectedMission = index; }
@@ -46,7 +46,7 @@ internal sealed class MissionEditorView(EditorPageContext context)
             ImGui.EndChild(); return;
         }
         selectedMission = Math.Clamp(selectedMission, 0, missions.Count - 1);
-        var progress = scene.MissionStatus(world).ToArray();
+        var progress = world.MissionStatus(scene.World.Missions).ToArray();
         if (missions.Any(m => MissionGoal.IsEstate(m.Metric))) DrawEstateGoals(world, progress);
         var goal = missions[selectedMission];
         EditorStyle.Section("Küldetés");
@@ -95,7 +95,7 @@ internal sealed class MissionEditorView(EditorPageContext context)
         ImGui.EndChild();
     }
 
-    private void DrawEstateGoals(GameWorld world, EditorMissionProgress[] progress)
+    private void DrawEstateGoals(GameWorld world, MissionProgress[] progress)
     {
         var missions = scene.World.Missions;
         var calendar = new ForestWorkCalendar(world.Forest.ForestYear);

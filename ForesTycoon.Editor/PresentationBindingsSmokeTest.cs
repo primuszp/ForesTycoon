@@ -65,7 +65,7 @@ internal static class PresentationBindingsSmokeTest
             using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(9, 42), enableRendering: false);
             var document = new EditorDocument(); document.Load(world.RuleProjectDocument);
             var session = new PresentationSession(document);
-            var context = new EditorPageContext(new(document.Scene), new(), (_, _) => { },
+            var context = new EditorPageContext(document.Scene, new(), (_, _) => { },
                 (w, _) => { w.QueueRuleProject(document.Capture()); w.ExecutePendingCommands(); },
                 action => { action(); return true; }, _ => { }, _ => { }, () => true, document.Capture, document.Revision);
             using var ui = new ImGuiController(ImGuiController.Authoring); EditorStyle.Apply();
