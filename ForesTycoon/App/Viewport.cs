@@ -855,6 +855,10 @@ namespace ForesTycoon
                 }
                 RequestFrame(); return;
             }
+            // An open road or rail stroke takes Tab (turn the corner) and Esc (end the chain) before the tool shortcuts.
+            if (e.Key == Keys.Tab && interaction.FlipBend() || e.Key == Keys.Escape && interaction.EndChain()) {
+                RequestFrame(); return;
+            }
             if (pinnedTile >= 0 && e.Key == Keys.Escape) {
                 pinnedTile = -1;
                 RequestFrame(); return;

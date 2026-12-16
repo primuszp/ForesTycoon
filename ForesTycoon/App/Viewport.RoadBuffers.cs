@@ -53,10 +53,10 @@ sealed partial class Viewport
 
     private RoadNetworkPlan.Estimate RoadEstimate(int from, int to)
     {
-        var key = (world.Map, from, to, interaction.RoadSurface, world.Map.NavigationVersion, world.Forest.EditRevision,
+        var key = (world.Map, from, to, interaction.RoadSurface, interaction.Bend, world.Map.NavigationVersion, world.Forest.EditRevision,
             world.Logistics.OrderSiteVersion, world.Tuning);
         if (!key.Equals(strokeKey)) {
-            strokeEstimate = RoadNetworkPlan.Inspect(world, from, to, interaction.RoadSurface);
+            strokeEstimate = RoadNetworkPlan.Inspect(world, from, to, interaction.RoadSurface, interaction.Bend);
             strokeKey = key;
         }
         return strokeEstimate;
@@ -65,10 +65,27 @@ sealed partial class Viewport
     private void DrawRoadEstimate(int from, int to)
     {
         var e = RoadEstimate(from, to);
-        HudTheme.IconText(GameIcon.Road, $"{world.RoadPreviewCount} csempe · ~{e.Cost:N0} eFt · {e.Timber:0.#} m³ fa");
-        if (e.InvalidTile >= 0) ImGui.TextWrapped($"Akadály a(z) #{e.InvalidTile} csempén. Módosítsd a nyomvonalat.");
+        bool afford = world.CanAfford(e.Cost);
+        HudTheme.IconText(GameIcon.Road, $"{SurfaceName(interaction.RoadSurface)} · {StrokeLength(world.RoadPreviewCount)} · ~{e.Cost:N0} eFt · {HudTheme.Timber(e.Timber)} fa",
+            afford ? null : HudTheme.Bad);
+        if (e.InvalidTile >= 0) ImGui.TextWrapped($"Akadály a(z) #{e.InvalidTile} csempén. Fordítsd meg a kanyart (Tab), vagy módosítsd a nyomvonalat.");
         else if (!e.HasLanding) ImGui.TextWrapped("Nincs szabad saranghely a kitermelt fához.");
+        else if (!afford) ImGui.TextWrapped("Nincs rá fedezet, a hitelkeret sem elég.");
         else ImGui.TextDisabled(e.Connected ? "Csatlakozik az úthálózathoz" : "Különálló útszakasz");
+    }
+
+    private static string SurfaceName(RoadPaving surface) => surface switch {
+        RoadPaving.Asphalt => "Aszfaltút", RoadPaving.Dirt => "Földút", _ => "Makadámút"
+    };
+
+    /// <summary>Tiles as the player thinks of them: metres along the stroke.</summary>
+    private string StrokeLength(int tiles) => $"{tiles * System.Math.Sqrt(world.TileArea):N0} m";
+
+    /// <summary>What the mouse and keys do with an open road or rail stroke, in one quiet line.</summary>
+    private void DrawStrokeHints(bool chains)
+    {
+        string bend = world.Map.StrokeBends(interaction.StrokeAnchor, world.HoveredTileId) ? "Tab: kanyar fordítása" : "Tab: kanyar (sarkos nyomvonalnál)";
+        ImGui.TextDisabled(chains ? $"{bend}  ·  Esc vagy jobb klikk: lánc vége" : bend);
     }
 
     private void DrawNetworkPlanner()

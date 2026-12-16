@@ -4,7 +4,9 @@ using System.Linq;
 
 namespace ForesTycoon;
 
-internal sealed record RailEdit(int Start, int End, bool Station);
+internal sealed record RailEdit(int Start, int End, bool Station,
+    // Plans recorded before the bend choice existed omit it and keep the natural route.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] RoadBend Bend = RoadBend.Natural);
 internal sealed record RailPlan(int From, int To, int[] Tiles, double Cost, string Problem = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] RailEdit Edit = null)
 {

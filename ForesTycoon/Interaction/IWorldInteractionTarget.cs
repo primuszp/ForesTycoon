@@ -22,6 +22,12 @@ namespace ForesTycoon
         void QueueRoadPath(int startTileId, int endTileId, bool remove);
         void QueueRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface) =>
             QueueRoadPath(startTileId, endTileId, remove);
+        void QueueRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface, RoadBend bend) =>
+            QueueRoadPath(startTileId, endTileId, remove, surface);
+        /// <summary>The bend the first step from <paramref name="start"/> to <paramref name="next"/> asks for.</summary>
+        RoadBend BendToward(int start, int next) => RoadBend.Natural;
+        /// <summary>The explicit bend <paramref name="bend"/> takes between the two tiles (Natural resolved).</summary>
+        RoadBend ResolveBend(int start, int end, RoadBend bend) => bend == RoadBend.Natural ? RoadBend.UFirst : bend;
         void QueueRoadMaintenance(int start, int end, bool enabled) => throw new System.NotSupportedException();
         void SetMaintenancePreview(int start, int end) { }
         void QueueRoadRepair(int startTileId, int endTileId) => throw new System.NotSupportedException();
@@ -38,6 +44,7 @@ namespace ForesTycoon
         void SetForestryPreview(int startTileId, int endTileId, bool removal);
         void ClearForestryPreview();
         void SetRoadPreview(int startTileId, int endTileId, bool remove);
+        void SetRoadPreview(int startTileId, int endTileId, bool remove, RoadBend bend, RoadPaving surface) => SetRoadPreview(startTileId, endTileId, remove);
         void ClearRoadPreview();
     }
 }

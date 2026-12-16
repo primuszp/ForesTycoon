@@ -86,9 +86,13 @@ namespace ForesTycoon
             else if (previewTiles.Count > 0)
             {
                 // The shared selection palette: moss builds, sand needs earthwork, clay removes or cannot be built.
-                Color okFill = SelectionStyle.Fill(SelectionStyle.Moss, 70), okLine = SelectionStyle.Line(SelectionStyle.Moss);
-                Color foundationFill = SelectionStyle.Fill(SelectionStyle.Sand, 80), foundationLine = SelectionStyle.Line(SelectionStyle.Sand);
-                Color badFill = SelectionStyle.Fill(SelectionStyle.Clay, 85), badLine = SelectionStyle.Line(SelectionStyle.Clay);
+                // A new road shows as a ghost of its own surface, as city builders do: moss alone vanishes on grass.
+                Color okFill = previewSurface is { } surface && !previewRemove
+                    ? Color.FromArgb(190, surface == RoadPaving.Asphalt ? RoadSurfaceColor : surface == RoadPaving.Dirt ? Color.FromArgb(145, 108, 70) : MacadamColor)
+                    : SelectionStyle.Fill(SelectionStyle.Moss, 70);
+                Color okLine = SelectionStyle.Line(SelectionStyle.Moss);
+                Color foundationFill = SelectionStyle.Fill(SelectionStyle.Sand, previewSurface == null ? 80 : 150), foundationLine = SelectionStyle.Line(SelectionStyle.Sand);
+                Color badFill = SelectionStyle.Fill(SelectionStyle.Clay, previewSurface == null ? 85 : 150), badLine = SelectionStyle.Line(SelectionStyle.Clay);
 
                 using (RenderDevice.CreateStateScope().AlphaBlend())
                 {

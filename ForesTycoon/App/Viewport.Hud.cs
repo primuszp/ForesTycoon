@@ -244,10 +244,16 @@ namespace ForesTycoon
                     DrawRailTools();
                     break;
                 case TerrainEditTool.Road:
-                    if (interaction.IsRoadDragging && world.Map.IsValidTileId(world.HoveredTileId))
-                        DrawRoadEstimate(interaction.RoadDragStartTileId, world.HoveredTileId);
+                    if (interaction.StrokeAnchor >= 0 && world.Map.IsValidTileId(world.HoveredTileId) && accessSite < 0) {
+                        DrawRoadEstimate(interaction.StrokeAnchor, world.HoveredTileId);
+                        DrawStrokeHints(interaction.IsChaining);
+                    }
                     else if (networkPlan == null && accessSite < 0) {
-                        HudTheme.IconText(GameIcon.Road, $"{world.RoadCount} csempe út  ·  Húzással építhetsz útszakaszt.");
+                        HudTheme.IconText(GameIcon.Road, $"{world.RoadCount} csempe út  ·  Húzással építhetsz, a következő szakasz a végéről folytatódik.");
+                        ImGui.SameLine(0, 24);
+                        bool chain = interaction.ChainRoads;
+                        if (ImGui.Checkbox("Folyamatos építés", ref chain)) interaction.ChainRoads = chain;
+                        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Egy szakasz után a következő a végpontjáról indul, mint a városépítőkben. Esc vagy jobb klikk zárja a láncot.");
                         ImGui.SameLine(0, 24);
                     }
                     if (accessSite >= 0) DrawAccess(); else DrawNetworkPlanner();
@@ -1356,6 +1362,7 @@ namespace ForesTycoon
             ImGui.SeparatorText("Kamera");
             HudTheme.KeyValue("Bal húzás", "forgatás (Vizsgálat eszközzel)");
             HudTheme.KeyValue("Jobb húzás", "mozgatás");
+            HudTheme.KeyValue("Jobb kattintás", "útlánc lezárása");
             HudTheme.KeyValue("Görgő", "nagyítás");
             HudTheme.KeyValue("← / →", "90°-os forgatás");
             HudTheme.KeyValue("↑ / ↓", "dőlésszög");
@@ -1364,7 +1371,9 @@ namespace ForesTycoon
             ImGui.SeparatorText("Gyorsbillentyűk");
             HudTheme.KeyValue("Q / W / E / R / T", "Megfigyel / Gondoz / Termel / Épít / Szállít");
             HudTheme.KeyValue("1 – 8", "eszközök közvetlenül");
-            HudTheme.KeyValue("Esc", "mégse vagy vissza a vizsgálathoz");
+            HudTheme.KeyValue("Esc", "mégse, útlánc vége, vagy vissza a vizsgálathoz");
+            HudTheme.KeyValue("Tab", "út- vagy sínszakasz kanyarjának fordítása");
+            HudTheme.KeyValue("B", "buldózer");
             HudTheme.KeyValue("Space", "szünet");
             HudTheme.KeyValue("V / F / K / M / G", "járművek / erdészet / környezet / erdőgazdálkodás / grafika");
             HudTheme.KeyValue("F12", "fejlesztői eszközök");

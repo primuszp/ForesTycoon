@@ -104,7 +104,9 @@ A telepítő a Git által figyelmen kívül hagyott `ForesTycoon/Assets/Licensed
 
 ### Úthálózat tervezése és háromkamionos próba
 
-Az **Épít → Útépítés** eszközben válassz burkolatot, majd kattints a **Hálózatterv** gombra. A térképen a kék sávok az útvonalakat, a sárga csempék a kereszteződéseket jelölik. A **Mégse** elveti a tervet. A **Hálózat építése** gombbal indíthatod a munkát. A kijelzett ár becslés. Az útépítés szakaszonként terheli a birtokot, a kivágott fa sarangra kerül. Ha elfogy a pénz vagy nem marad hely a sarangnak, a már elkészült utak megmaradnak.
+Az **Épít → Útépítés** eszközben húzással építhetsz szakaszt. A kanyar arra fordul, amerre a húzást kezdted, és a Tab megfordítja. A tervezett út a választott burkolat színében látszik. A címke a hosszt, az árat és a kivágandó fát mutatja, és jelzi, ha nincs rá fedezet. A következő szakasz az előző végéről indul. Az Esc vagy a jobb kattintás lezárja a láncot. A **Folyamatos építés** jelölővel ez kikapcsolható.
+
+Egész hálózathoz válassz burkolatot, majd kattints a **Hálózatterv** gombra. A térképen a kék sávok az útvonalakat, a sárga csempék a kereszteződéseket jelölik. A **Mégse** elveti a tervet. A **Hálózat építése** gombbal indíthatod a munkát. A kijelzett ár becslés. Az útépítés szakaszonként terheli a birtokot, a kivágott fa sarangra kerül. Ha elfogy a pénz vagy nem marad hely a sarangnak, a már elkészült utak megmaradnak.
 
 A tervező egy gerincutat és két keresztutat keres. Előnyben részesíti a rakodók és épületek mellé futó szakaszokat és a meglévő úthálózatot. A kimaradó telepeket kézi útépítéssel is bekötheted. A **Szállít → Faanyagfuvar** eszközzel jelöld ki a részletet, a rakodót és a fát fogadó üzemet. A **Járművek** ablakban további kamionokat küldhetsz ugyanahhoz a rakodóhoz.
 
@@ -175,6 +177,9 @@ A megvásárolt, helyileg telepített modellek opcionálisak. A játék a repób
 | Környezet / gazdálkodás / grafika | K / M / G |
 | Mentés / betöltés | Ctrl vagy Cmd + S / L |
 | Súgó / fejlesztői eszközök | F1 / F12 |
+| Útszakasz kanyarjának fordítása | Tab húzás közben |
+| Útlánc lezárása | Esc / jobb kattintás |
+| Buldózer | B |
 
 A gyorsmentés az operációs rendszer helyi alkalmazásadat-könyvtárának `ForesTycoon/quicksave.json` fájljába kerül. A részletes eszközök és gyorsbillentyűk a játék súgójában találhatók.
 

@@ -14,7 +14,9 @@ namespace ForesTycoon
             // C carries the surface; old saves have 0, the asphalt every earlier road was built with.
             WorldCommandKind.RoadPath => new RoadPathCommand(record.A, record.B, record.Flag,
                 Enum.IsDefined((RoadPaving)record.C) ? (RoadPaving)record.C
-                    : throw new InvalidOperationException($"Unknown road surface: {record.C}.")),
+                    : throw new InvalidOperationException($"Unknown road surface: {record.C}."),
+                record.D is >= 0 and <= (int)RoadBend.VFirst ? (RoadBend)record.D
+                    : throw new InvalidOperationException($"Unknown road bend: {record.D}.")),
             WorldCommandKind.RoadMaintenance => new RoadMaintenanceCommand(record.A, record.B, record.Flag),
             WorldCommandKind.RailBuild => new RailBuildCommand(System.Text.Json.JsonSerializer.Deserialize<RailPlan>(record.RuleJson)
                 ?? throw new InvalidOperationException("Missing railway plan.")),

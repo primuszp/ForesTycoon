@@ -62,6 +62,55 @@ namespace ForesTycoon
         private int bulldozeStartTileId = -1;
         internal bool IsBulldozing => bulldozeStartTileId >= 0;
 
+        /// <summary>Which leg of the road, removal or rail stroke comes first. The first step of the drag picks it; Tab flips it.</summary>
+        public RoadBend Bend { get; private set; }
+        private bool bendChosen;
+        private RoadBend pendingBend;
+        /// <summary>A built road stroke hands its end to the next one, as city builders do, until Esc or a right click.</summary>
+        public bool ChainRoads { get; set; } = true;
+        private int chainTileId = -1;
+        public bool IsChaining => chainTileId >= 0;
+        public int ChainTileId => chainTileId;
+        /// <summary>The tile the current road or rail stroke runs from: the pressed tile, or the chained end before a press.</summary>
+        public int StrokeAnchor => roadDragStartTileId >= 0 ? roadDragStartTileId : chainTileId;
+
+        private static bool Bends(TerrainEditTool tool) =>
+            tool is TerrainEditTool.Road or TerrainEditTool.RoadRemove or TerrainEditTool.RailTrack;
+
+        /// <summary>Turns the stroke the other way round its corner. False when no stroke is open.</summary>
+        public bool FlipBend()
+        {
+            int anchor = StrokeAnchor, end = world.HoveredTileId;
+            if (Pending != null || !Bends(ActiveTool) || anchor < 0 || end < 0) return false;
+            Bend = world.ResolveBend(anchor, end, Bend) == RoadBend.UFirst ? RoadBend.VFirst : RoadBend.UFirst;
+            bendChosen = true;
+            UpdateGesture();
+            return true;
+        }
+
+        /// <summary>Ends a chain of road strokes without touching anything else. False when none was open.</summary>
+        public bool EndChain()
+        {
+            if (chainTileId < 0) return false;
+            chainTileId = -1;
+            ResetBend();
+            if (!IsRoadDragging) world.ClearRoadPreview();
+            return true;
+        }
+
+        private void ResetBend() { Bend = RoadBend.Natural; bendChosen = false; }
+
+        // The cursor's first step off the anchor says which way the hand is going; back on the anchor it may choose again.
+        private void FollowBend(int anchor)
+        {
+            int tile = world.HoveredTileId;
+            if (anchor < 0 || tile < 0) return;
+            if (tile == anchor) { ResetBend(); return; }
+            if (bendChosen) return;
+            Bend = world.BendToward(anchor, tile);
+            bendChosen = true;
+        }
+
         public static bool IsRoadTool(TerrainEditTool tool) =>
             tool is TerrainEditTool.RailTrack or TerrainEditTool.RailStation || tool == TerrainEditTool.Road || tool == TerrainEditTool.RoadRemove || tool == TerrainEditTool.RoadRepair || tool == TerrainEditTool.RoadMaintenance || tool == TerrainEditTool.Canal || IsSkidTrailTool(tool);
 
@@ -102,7 +151,12 @@ namespace ForesTycoon
             }
 
             if (!IsRoadTool(ActiveTool)) return;
+            if (ActiveTool == TerrainEditTool.Road && chainTileId >= 0) {
+                roadDragStartTileId = chainTileId;
+                return;
+            }
             roadDragStartTileId = world.HoveredTileId;
+            ResetBend();
         }
 
         public void UpdateGesture()
@@ -125,13 +179,20 @@ namespace ForesTycoon
                 return;
             }
 
-            if (!IsRoadDragging || ActiveTool is TerrainEditTool.RailTrack or TerrainEditTool.RailStation) return;
+            if (Bends(ActiveTool)) FollowBend(StrokeAnchor);
+            if (!IsRoadDragging) {
+                // Between chained strokes the next one already hangs from the last end.
+                if (chainTileId >= 0 && ActiveTool == TerrainEditTool.Road && world.HoveredTileId >= 0)
+                    world.SetRoadPreview(chainTileId, world.HoveredTileId, false, Bend, RoadSurface);
+                return;
+            }
+            if (ActiveTool is TerrainEditTool.RailTrack or TerrainEditTool.RailStation) return;
             if (ActiveTool == TerrainEditTool.RoadMaintenance) world.SetMaintenancePreview(roadDragStartTileId, world.HoveredTileId);
             else if (ActiveTool == TerrainEditTool.RoadRepair) world.SetRoadRepairPreview(roadDragStartTileId, world.HoveredTileId);
             else if (ActiveTool == TerrainEditTool.Canal) world.SetCanalPreview(roadDragStartTileId, world.HoveredTileId);
             else if (IsSkidTrailTool(ActiveTool))
                 world.SetSkidTrailPreview(roadDragStartTileId, world.HoveredTileId, ActiveTool == TerrainEditTool.SkidTrailRemove);
-            else world.SetRoadPreview(roadDragStartTileId, world.HoveredTileId, IsRoadRemoval);
+            else world.SetRoadPreview(roadDragStartTileId, world.HoveredTileId, IsRoadRemoval, Bend, RoadSurface);
         }
 
         // Before the click, the whole compartment a click would take lights up, like a drag preview does.
@@ -183,16 +244,27 @@ namespace ForesTycoon
                     else if (IsSkidTrailTool(ActiveTool))
                         world.QueueSkidTrailPath(roadDragStartTileId, endTileId, ActiveTool == TerrainEditTool.SkidTrailRemove);
                     else if (IsRoadRemoval) {
-                        world.SetRoadPreview(roadDragStartTileId, endTileId, true);
+                        world.SetRoadPreview(roadDragStartTileId, endTileId, true, Bend, RoadSurface);
                         if (world.RoadPreviewCount > 0) {
                             Pending = (roadDragStartTileId, endTileId);
                             pendingRoadVersion = world.NavigationVersion;
+                            pendingBend = Bend;
                             roadDragStartTileId = -1;
                             return true;
                         }
                     }
                     else if (PreviewAccess != null) PreviewAccess(roadDragStartTileId, endTileId);
-                    else world.QueueRoadPath(roadDragStartTileId, endTileId, false, RoadSurface);
+                    else {
+                        world.QueueRoadPath(roadDragStartTileId, endTileId, false, RoadSurface, Bend);
+                        if (ChainRoads && endTileId != roadDragStartTileId) {
+                            // The release keeps its tool and chain; only the pressed stroke ends.
+                            roadDragStartTileId = -1;
+                            chainTileId = endTileId;
+                            ResetBend();
+                            world.ClearRoadPreview();
+                            return true;
+                        }
+                    }
                 }
                 CancelGesture();
                 return true;
@@ -277,7 +349,7 @@ namespace ForesTycoon
                 : ActiveTool == TerrainEditTool.HarvestForest && (start != end || pendingParcel == world.CompartmentTiles(start));
             CancelGesture();
             if (!valid) return false;
-            if (road) world.QueueRoadPath(start, end, true);
+            if (road) world.QueueRoadPath(start, end, true, RoadPaving.Asphalt, pendingBend);
             else if (start != end) world.QueueHarvestForestArea(start, end);
             else if (!world.TryQueueCompartment(start, ActiveTool, PlantingSpecies, ThinningPercent))
                 world.QueueHarvestForest(start);
@@ -295,6 +367,8 @@ namespace ForesTycoon
             roadDragStartTileId = -1;
             forestryDragStartTileId = -1;
             bulldozeStartTileId = -1;
+            chainTileId = -1;
+            ResetBend();
         }
     }
 }

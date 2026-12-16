@@ -19,6 +19,12 @@ namespace ForesTycoon.Map
     /// </summary>
     enum RoadPaving : byte { Asphalt, Macadam, Dirt }
 
+    /// <summary>
+    /// Which leg of an L-shaped stroke comes first. Natural runs the longer axis first, as every stroke did before the
+    /// choice existed; the other two follow the player's hand or a flip.
+    /// </summary>
+    enum RoadBend : byte { Natural, UFirst, VFirst }
+
     sealed class RoadNetwork
     {
         private readonly Dictionary<int, RoadEdge> tiles = new Dictionary<int, RoadEdge>();

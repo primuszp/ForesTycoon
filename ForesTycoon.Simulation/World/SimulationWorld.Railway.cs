@@ -28,7 +28,7 @@ partial class SimulationWorld
     {
         RailPlan current;
         if (approved.Edit is { } edit) {
-            current = edit.Station ? Logistics.PlanStation(edit.Start, edit.End) : Logistics.PlanTrack(edit.Start, edit.End);
+            current = edit.Station ? Logistics.PlanStation(edit.Start, edit.End) : Logistics.PlanTrack(edit.Start, edit.End, edit.Bend);
         } else {
             // Complete lines from earlier command logs retain their original route and price checks.
             var updated = new WorkResult<RailPlan>();

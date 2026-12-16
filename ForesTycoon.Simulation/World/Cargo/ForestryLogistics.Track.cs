@@ -20,13 +20,13 @@ internal sealed partial class ForestryLogistics
 
     private double RailCost(int tiles, int stations) => Tuning[Tune.MacadamBuild] * (tiles * 1.5 + stations * 3);
 
-    internal RailPlan PlanTrack(int start, int end)
+    internal RailPlan PlanTrack(int start, int end, RoadBend bend = RoadBend.Natural)
     {
         int[] stroke = [];
         RailPlan Reject(string message, int tile = -1) => new RailPlan(-1, -1, stroke, 0, message) { Obstacle = tile };
         if (!terrain.IsValidTileId(start) || !terrain.IsValidTileId(end) || start == end)
             return Reject("Húzd a pályát legalább két csempén át.");
-        stroke = terrain.BuildRoadPlan(terrain.Tiles[start], terrain.Tiles[end]).Select(s => s.TileId).ToArray();
+        stroke = terrain.BuildRoadPlan(terrain.Tiles[start], terrain.Tiles[end], bend: bend).Select(s => s.TileId).ToArray();
         var left = UnfinishedTracks.Find(p => p.OpenEnd(start));
         var right = UnfinishedTracks.Find(p => p.OpenEnd(end));
         if (left != null && left == right) return Reject("A pálya nem zárható hurokká.");
@@ -53,7 +53,7 @@ internal sealed partial class ForestryLogistics
         int obstacle = terrain.FirstInvalidRailTile(tiles, heights);
         if (obstacle >= 0) return Reject("Ide nem építhető töltés. Válassz másik nyomvonalat.", obstacle);
         return new(Math.Max(left?.From ?? -1, right?.From ?? -1), Math.Max(left?.To ?? -1, right?.To ?? -1),
-            tiles.ToArray(), RailCost(added,0), Edit: new(start,end,false)) { BedHeights = heights };
+            tiles.ToArray(), RailCost(added,0), Edit: new(start,end,false,bend)) { BedHeights = heights };
     }
 
     internal double StationCost => RailCost(0,1);

@@ -144,6 +144,106 @@ public class WorldInteractionControllerTests
     }
 
     [Fact]
+    public void RoadStrokesChainFromTheLastEndUntilEscapeOrAToolChange()
+    {
+        var world = new RecordingWorld { HoveredTileId = 10 };
+        var controller = new WorldInteractionController(world);
+        controller.SelectTool(TerrainEditTool.Road);
+        controller.BeginPrimaryGesture();
+        world.HoveredTileId = 15;
+        controller.UpdateGesture();
+        controller.EndPrimaryGesture(hasHoveredNode: false);
+        Assert.True(controller.IsChaining);
+        Assert.Equal(15, controller.StrokeAnchor);
+
+        // Before the next press the stroke already hangs from the last end.
+        world.HoveredTileId = 45;
+        controller.UpdateGesture();
+        Assert.Equal("preview:15:45:False", world.Events[^1]);
+        controller.BeginPrimaryGesture();
+        controller.EndPrimaryGesture(hasHoveredNode: false);
+        Assert.Equal(new[] { "road:10:15:False", "road:15:45:False" }, world.Events.FindAll(e => e.StartsWith("road:")));
+        Assert.Equal(45, controller.ChainTileId);
+
+        Assert.True(controller.EndChain());
+        Assert.False(controller.EndChain());
+        world.HoveredTileId = 60;
+        controller.BeginPrimaryGesture();
+        Assert.Equal(60, controller.RoadDragStartTileId);
+        controller.CancelGesture();
+
+        // A single click starts nothing to chain from, and switching tools drops the chain.
+        controller.ChainRoads = true;
+        controller.BeginPrimaryGesture();
+        controller.EndPrimaryGesture(hasHoveredNode: false);
+        Assert.False(controller.IsChaining);
+        controller.BeginPrimaryGesture(); world.HoveredTileId = 62; controller.EndPrimaryGesture(hasHoveredNode: false);
+        Assert.True(controller.IsChaining);
+        controller.SelectTool(TerrainEditTool.RoadRemove);
+        Assert.False(controller.IsChaining);
+    }
+
+    [Fact]
+    public void ChainingCanBeTurnedOff()
+    {
+        var world = new RecordingWorld { HoveredTileId = 10 };
+        var controller = new WorldInteractionController(world) { ChainRoads = false };
+        controller.SelectTool(TerrainEditTool.Road);
+        controller.BeginPrimaryGesture();
+        world.HoveredTileId = 15;
+        controller.EndPrimaryGesture(hasHoveredNode: false);
+        Assert.False(controller.IsChaining);
+    }
+
+    [Fact]
+    public void FirstStepPicksTheBendAndTabFlipsIt()
+    {
+        var world = new RecordingWorld { HoveredTileId = 22 };
+        var controller = new WorldInteractionController(world);
+        controller.SelectTool(TerrainEditTool.Road);
+        controller.BeginPrimaryGesture();
+        world.HoveredTileId = 23; // one step along v
+        controller.UpdateGesture();
+        Assert.Equal(RoadBend.VFirst, controller.Bend);
+        world.HoveredTileId = 57; // the hand wanders; the first step still decides
+        controller.UpdateGesture();
+        Assert.Equal(RoadBend.VFirst, controller.Bend);
+        Assert.Equal(RoadBend.VFirst, world.PreviewBend);
+
+        Assert.True(controller.FlipBend());
+        Assert.Equal(RoadBend.UFirst, controller.Bend);
+        Assert.Equal(RoadBend.UFirst, world.PreviewBend);
+        controller.EndPrimaryGesture(hasHoveredNode: false);
+        Assert.Equal(RoadBend.UFirst, world.QueuedBend);
+
+        // Back on the anchor the hand may choose again.
+        world.HoveredTileId = 57;
+        controller.UpdateGesture();
+        Assert.Equal(RoadBend.Natural, controller.Bend);
+        world.HoveredTileId = 67;
+        controller.UpdateGesture();
+        Assert.Equal(RoadBend.UFirst, controller.Bend);
+        controller.CancelGesture();
+        Assert.False(controller.FlipBend());
+    }
+
+    [Fact]
+    public void RemovalConfirmsTheBendItPreviewed()
+    {
+        var world = new RecordingWorld { HoveredTileId = 22 };
+        var controller = new WorldInteractionController(world);
+        controller.SelectTool(TerrainEditTool.RoadRemove);
+        controller.BeginPrimaryGesture();
+        world.HoveredTileId = 23;
+        controller.UpdateGesture();
+        world.HoveredTileId = 57;
+        controller.EndPrimaryGesture(hasHoveredNode: false);
+        Assert.False(controller.IsChaining);
+        Assert.True(controller.ConfirmPending());
+        Assert.Equal(RoadBend.VFirst, world.QueuedBend);
+    }
+
+    [Fact]
     public void ToolChange_CancelsActiveRoadGesture()
     {
         RecordingWorld world = new RecordingWorld { HoveredTileId = 7 };
@@ -353,6 +453,24 @@ public class WorldInteractionControllerTests
         public void QueueHarvestForest(int tileId) => Events.Add($"harvest:{tileId}");
         public void SetRoadPreview(int startTileId, int endTileId, bool remove) =>
             Events.Add($"preview:{startTileId}:{endTileId}:{remove}");
+        // A ten-tile grid: tile = u * 10 + v.
+        public RoadBend PreviewBend { get; private set; }
+        public RoadBend QueuedBend { get; private set; }
+        public void SetRoadPreview(int startTileId, int endTileId, bool remove, RoadBend bend, RoadPaving surface)
+        {
+            PreviewBend = bend;
+            SetRoadPreview(startTileId, endTileId, remove);
+        }
+        public void QueueRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface, RoadBend bend)
+        {
+            QueuedBend = bend;
+            QueueRoadPath(startTileId, endTileId, remove);
+        }
+        public RoadBend BendToward(int start, int next) =>
+            next / 10 != start / 10 && next % 10 == start % 10 ? RoadBend.UFirst
+            : next % 10 != start % 10 && next / 10 == start / 10 ? RoadBend.VFirst : RoadBend.Natural;
+        public RoadBend ResolveBend(int start, int end, RoadBend bend) => bend != RoadBend.Natural ? bend
+            : System.Math.Abs(end / 10 - start / 10) >= System.Math.Abs(end % 10 - start % 10) ? RoadBend.UFirst : RoadBend.VFirst;
         public void ClearRoadPreview() => Events.Add("clear");
         public void QueuePlantForestArea(int startTileId, int endTileId, ForestSpecies species) =>
             Events.Add($"plant-area:{startTileId}:{endTileId}:{species}");

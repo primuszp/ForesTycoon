@@ -157,6 +157,10 @@ sealed partial class GameWorld : SimulationWorld, IWorldInteractionTarget
 
     public void SetRoadPreview(int startTileId, int endTileId, bool remove) =>
         terrain?.SetRoadPreview(startTileId, endTileId, remove);
+    public void SetRoadPreview(int startTileId, int endTileId, bool remove, RoadBend bend, RoadPaving surface) =>
+        terrain?.SetRoadPreview(startTileId, endTileId, remove, bend, surface);
+    public RoadBend BendToward(int start, int next) => Map.BendToward(start, next);
+    public RoadBend ResolveBend(int start, int end, RoadBend bend) => Map.ResolveBend(start, end, bend);
     public void ClearRoadPreview() => terrain?.ClearRoadPreview();
 
 

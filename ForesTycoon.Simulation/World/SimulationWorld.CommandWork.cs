@@ -316,7 +316,7 @@ partial class SimulationWorld
             case WorldCommandKind.RoadPath:
                 {
                     ulong revision = map.NavigationVersion;
-                    foreach (int unit in RoadCommandWork(record.A, record.B, record.Flag, (RoadPaving)record.C)) yield return unit;
+                    foreach (int unit in RoadCommandWork(record.A, record.B, record.Flag, (RoadPaving)record.C, bend: (RoadBend)record.D)) yield return unit;
                     if (command is RoadPathCommand { MeasureTraffic: true } && revision != map.NavigationVersion)
                         Logistics.Traffic.RoadBuilt(map.NavigationVersion);
                     break;
@@ -471,12 +471,12 @@ partial class SimulationWorld
         Array.Resize(ref ids, count); return ids;
     }
 
-    private IEnumerable<int> RoadCommandWork(int start, int end, bool remove, RoadPaving surface, bool startingEstate = false)
+    private IEnumerable<int> RoadCommandWork(int start, int end, bool remove, RoadPaving surface, bool startingEstate = false, RoadBend bend = RoadBend.Natural)
     {
         if (!remove && !startingEstate && !Fundable()) yield break;
         var stroke = new WorkResult<int[]>(); var landing = new WorkResult<int> { Value = -1 }; bool needsLanding = false;
         if (!remove) {
-            foreach (int unit in map.RoadStrokeTilesWork(start, end, stroke)) yield return unit;
+            foreach (int unit in map.RoadStrokeTilesWork(start, end, stroke, bend)) yield return unit;
             foreach (int tile in stroke.Value) {
                 needsLanding |= forest.AvailableTimber(tile) > 0 || forest.IndividualTrees.TryGet(tile, out var p) && p.DeadTrees?.Count > 0;
                 yield return 1;
@@ -487,7 +487,7 @@ partial class SimulationWorld
             }
         }
         var changed = new WorkResult<int[]>();
-        foreach (int unit in map.RoadPathWork(start, end, remove, surface, changed)) yield return unit;
+        foreach (int unit in map.RoadPathWork(start, end, remove, surface, changed, bend)) yield return unit;
         if (changed.Value.Length == 0) yield break;
         if (!remove && !startingEstate) Expenses += behaviorPolicy.Gameplay.Evaluate("road.buildCost", changed.Value.Length, RoadCosts.Build(surface, Tuning), (int)surface);
         var unavailable = new List<int>();

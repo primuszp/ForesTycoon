@@ -189,6 +189,8 @@ namespace ForesTycoon
             Enqueue(new RoadPathCommand(startTileId, endTileId, remove));
         public void QueueRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface, bool measureTraffic = false) =>
             Enqueue(new RoadPathCommand(startTileId, endTileId, remove, surface) { MeasureTraffic = measureTraffic });
+        public void QueueRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface, RoadBend bend) =>
+            Enqueue(new RoadPathCommand(startTileId, endTileId, remove, surface, bend));
         public void QueueRoadRepair(int startTileId, int endTileId) => Enqueue(new RoadRepairCommand(startTileId, endTileId));
         public void QueueSkidTrailPath(int startTileId, int endTileId, bool remove) =>
             Enqueue(new SkidTrailPathCommand(startTileId, endTileId, remove));
@@ -354,6 +356,10 @@ namespace ForesTycoon
             ((IWorldCommandTarget)this).ExecuteRoadPath(startTileId, endTileId, remove, RoadPaving.Asphalt);
 
         /// <summary>The credit line gates new spending; the refusal is part of the deterministic command result.</summary>
+        /// <summary>Whether a spend of <paramref name="cost"/> stays within the credit the build commands allow.</summary>
+        internal bool CanAfford(double cost) =>
+            behaviorPolicy.Gameplay.Evaluate("economy.invest", Balance - cost, Tuning[Tune.CreditLimit]) >= .5;
+
         private bool Fundable()
         {
             if (behaviorPolicy.Gameplay.Evaluate("economy.invest", Balance, Tuning[Tune.CreditLimit]) >= .5) return true;
@@ -398,6 +404,8 @@ namespace ForesTycoon
 
         void IWorldCommandTarget.ExecuteRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface) =>
             ExecuteCommandSynchronously(new RoadPathCommand(startTileId, endTileId, remove, surface));
+        void IWorldCommandTarget.ExecuteRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface, RoadBend bend) =>
+            ExecuteCommandSynchronously(new RoadPathCommand(startTileId, endTileId, remove, surface, bend));
 
         void IWorldCommandTarget.ExecuteSpawnVehicle()
         {

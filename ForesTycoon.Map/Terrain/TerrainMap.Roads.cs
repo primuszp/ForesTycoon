@@ -267,10 +267,10 @@ namespace ForesTycoon.Map
         /// </summary>
         public int[] BuildRoadTilePath(Tile a, Tile b, RoadPaving surface) { var result = new WorkResult<int[]>(); SimulationWork.Complete(BuildRoadTilePathWork(a, b, surface, result)); return result.Value; }
 
-        private IEnumerable<int> BuildRoadTilePathWork(Tile a, Tile b, RoadPaving surface, WorkResult<int[]> result)
+        private IEnumerable<int> BuildRoadTilePathWork(Tile a, Tile b, RoadPaving surface, WorkResult<int[]> result, RoadBend bend = RoadBend.Natural)
         {
             List<int> changed = new();
-            foreach (RoadPlanStep step in RoadPlanSteps(a, b))
+            foreach (RoadPlanStep step in RoadPlanSteps(a, b, bend))
             {
                 yield return 1;
                 Tile tile = tiles[step.TileId];
@@ -307,10 +307,10 @@ namespace ForesTycoon.Map
 
         public int[] RemoveRoadTilePath(Tile a, Tile b) { var result = new WorkResult<int[]>(); SimulationWork.Complete(RemoveRoadTilePathWork(a, b, result)); return result.Value; }
 
-        private IEnumerable<int> RemoveRoadTilePathWork(Tile a, Tile b, WorkResult<int[]> result)
+        private IEnumerable<int> RemoveRoadTilePathWork(Tile a, Tile b, WorkResult<int[]> result, RoadBend bend = RoadBend.Natural)
         {
             List<int> changed = new();
-            foreach (RoadPlanStep step in RoadPlanSteps(a, b))
+            foreach (RoadPlanStep step in RoadPlanSteps(a, b, bend))
             {
                 yield return 1;
                 if (roads.Remove(step.TileId, step.Edges))
@@ -372,20 +372,20 @@ namespace ForesTycoon.Map
             }
         }
 
-        internal IEnumerable<int> RoadPathWork(int start, int end, bool remove, RoadPaving surface, WorkResult<int[]> result)
+        internal IEnumerable<int> RoadPathWork(int start, int end, bool remove, RoadPaving surface, WorkResult<int[]> result, RoadBend bend = RoadBend.Natural)
         {
             result.Value = Array.Empty<int>();
             if (!IsValidTileId(start) || !IsValidTileId(end)) yield break;
-            var work = remove ? RemoveRoadTilePathWork(tiles[start], tiles[end], result) : BuildRoadTilePathWork(tiles[start], tiles[end], surface, result);
+            var work = remove ? RemoveRoadTilePathWork(tiles[start], tiles[end], result, bend) : BuildRoadTilePathWork(tiles[start], tiles[end], surface, result, bend);
             foreach (int unit in work) yield return unit;
         }
 
-        internal IEnumerable<int> RoadStrokeTilesWork(int start, int end, WorkResult<int[]> result)
+        internal IEnumerable<int> RoadStrokeTilesWork(int start, int end, WorkResult<int[]> result, RoadBend bend = RoadBend.Natural)
         {
             result.Value = Array.Empty<int>();
             if (!IsValidTileId(start) || !IsValidTileId(end)) yield break;
             var ids = new List<int>();
-            foreach (var step in RoadPlanSteps(tiles[start], tiles[end])) { ids.Add(step.TileId); yield return 1; }
+            foreach (var step in RoadPlanSteps(tiles[start], tiles[end], bend)) { ids.Add(step.TileId); yield return 1; }
             result.Value = ids.ToArray();
         }
 
@@ -484,11 +484,11 @@ namespace ForesTycoon.Map
             }
         }
 
-        internal List<RoadPlanStep> BuildRoadPlan(Tile a, Tile b, bool remove = false)
+        internal List<RoadPlanStep> BuildRoadPlan(Tile a, Tile b, bool remove = false, RoadBend bend = RoadBend.Natural)
         {
-            if (!remove) return new(RoadPlanSteps(a, b));
+            if (!remove) return new(RoadPlanSteps(a, b, bend));
             List<RoadPlanStep> affected = new();
-            foreach (var step in RoadPlanSteps(a, b)) {
+            foreach (var step in RoadPlanSteps(a, b, bend)) {
                 var edges = step.Edges & roads.GetEdges(step.TileId);
                 if (edges != RoadEdge.None) affected.Add(new(step.TileId, edges));
             }
@@ -567,7 +567,32 @@ namespace ForesTycoon.Map
         internal bool CanBuildRoadStep(RoadPlanStep step) => AnalyzeRoadPlacement(tiles[step.TileId], step.Edges).IsValid;
         internal bool HasRoadStep(RoadPlanStep step) => (roads.GetEdges(step.TileId) & step.Edges) == step.Edges;
 
-        private IEnumerable<RoadPlanStep> RoadPlanSteps(Tile a, Tile b)
+        /// <summary>The bend a stroke takes when the cursor first leaves <paramref name="start"/> for <paramref name="next"/>.</summary>
+        public RoadBend BendToward(int start, int next)
+        {
+            if (!IsValidTileId(start) || !IsValidTileId(next) || start == next) return RoadBend.Natural;
+            int tpc = nodeRows - 1;
+            bool alongU = next / tpc != start / tpc, alongV = next % tpc != start % tpc;
+            return alongU && !alongV ? RoadBend.UFirst : alongV && !alongU ? RoadBend.VFirst : RoadBend.Natural;
+        }
+
+        /// <summary>The explicit bend a Natural stroke between the two tiles takes, so a flip knows which way it turns.</summary>
+        public RoadBend ResolveBend(int start, int end, RoadBend bend)
+        {
+            if (bend != RoadBend.Natural || !IsValidTileId(start) || !IsValidTileId(end)) return bend;
+            int tpc = nodeRows - 1;
+            return Math.Abs(end / tpc - start / tpc) >= Math.Abs(end % tpc - start % tpc) ? RoadBend.UFirst : RoadBend.VFirst;
+        }
+
+        /// <summary>True when the stroke turns at all, so a bend choice would change it.</summary>
+        public bool StrokeBends(int start, int end)
+        {
+            if (!IsValidTileId(start) || !IsValidTileId(end)) return false;
+            int tpc = nodeRows - 1;
+            return end / tpc != start / tpc && end % tpc != start % tpc;
+        }
+
+        private IEnumerable<RoadPlanStep> RoadPlanSteps(Tile a, Tile b, RoadBend bend = RoadBend.Natural)
         {
             if (a == null || b == null) yield break;
             int tpc = nodeRows - 1;
@@ -594,7 +619,7 @@ namespace ForesTycoon.Map
 
             // L-alakú útvonal: előbb a domináns tengely mentén a törésig, majd a másik
             // tengely mentén a célig. A töréscsempe így 2 szomszédos élt kap → ív-kanyar.
-            bool uFirst = Math.Abs(du) >= Math.Abs(dv);
+            bool uFirst = bend == RoadBend.Natural ? Math.Abs(du) >= Math.Abs(dv) : bend == RoadBend.UFirst;
 
             int u = startU, v = startV;
             RoadEdge previousEntry = RoadEdge.None;

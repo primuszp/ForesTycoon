@@ -9,7 +9,7 @@ internal sealed class GameSceneInput(IsometricCamera camera, Action<int, int> ho
 {
     internal MouseButton? Button { get; private set; }
     internal bool Captured { get; private set; }
-    private int lastX, lastY;
+    private int lastX, lastY, pressX, pressY;
     private double panX, panY;
 
     internal void Reset(WorldInteractionController interaction)
@@ -26,6 +26,7 @@ internal sealed class GameSceneInput(IsometricCamera camera, Action<int, int> ho
         if (captured || Button != null) return;
         Button = button;
         lastX = x; lastY = y;
+        pressX = x; pressY = y;
         hover(x, y);
         if (button == MouseButton.Right) {
             clearPivot();
@@ -58,6 +59,8 @@ internal sealed class GameSceneInput(IsometricCamera camera, Action<int, int> ho
         if (button == MouseButton.Left) Captured = false;
         if (Button != button) return;
         Button = null;
+        // A right click that did not pan ends a chain of road strokes, as in city builders.
+        if (button == MouseButton.Right && Math.Abs(x - pressX) + Math.Abs(y - pressY) <= 4) interaction?.EndChain();
         if (button != MouseButton.Left) return;
         if (interaction.ActiveTool == TerrainEditTool.Compartment) {
             // A stroke started on terrain owns its release, including a release over the HUD.

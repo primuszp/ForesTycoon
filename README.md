@@ -54,6 +54,9 @@ You can also open the solution in Visual Studio. Purchased models installed loca
 | Environment / management / graphics | K / M / G |
 | Save / load | Ctrl or Cmd + S / L |
 | Help / developer tools | F1 / F12 |
+| Turn a road or rail stroke round its corner | Tab while dragging |
+| End a chain of road strokes | Esc / right click |
+| Bulldozer | B |
 
 Quicksaves are stored in `ForesTycoon/quicksave.json` under the operating system's local application-data directory. The in-game help lists detailed tools and shortcuts.
 

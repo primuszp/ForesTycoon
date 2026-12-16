@@ -74,8 +74,8 @@ internal sealed class RoadNetworkPlan
         }
     }
 
-    internal static Estimate Inspect(SimulationWorld world, int from, int to, RoadPaving paving) =>
-        Inspect(world, world.Map.BuildRoadPlan(world.Map.Tiles[from], world.Map.Tiles[to]), paving);
+    internal static Estimate Inspect(SimulationWorld world, int from, int to, RoadPaving paving, RoadBend bend = RoadBend.Natural) =>
+        Inspect(world, world.Map.BuildRoadPlan(world.Map.Tiles[from], world.Map.Tiles[to], bend: bend), paving);
 
     private static Estimate Inspect(SimulationWorld world, List<TerrainMap.RoadPlanStep> steps, RoadPaving paving)
     {

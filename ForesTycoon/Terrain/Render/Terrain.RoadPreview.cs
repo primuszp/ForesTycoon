@@ -75,18 +75,23 @@ namespace ForesTycoon
             previewRepair = true;
         }
 
-        public void SetRoadPreview(int startTileId, int endTileId, bool remove)
+        public void SetRoadPreview(int startTileId, int endTileId, bool remove, RoadBend bend = RoadBend.Natural, RoadPaving? surface = null)
         {
             Tile from = startTileId >= 0 && startTileId < tiles.Length ? tiles[startTileId] : null;
             Tile to = endTileId >= 0 && endTileId < tiles.Length ? tiles[endTileId] : null;
-            SetRoadPreview(from, to, remove);
+            SetRoadPreview(from, to, remove, bend);
+            previewSurface = surface;
         }
 
-        public void SetRoadPreview(Tile a, Tile b, bool remove)
+        // The surface the road tool lays: its ghost shows on the ground before the click. Null keeps the plain plan colours.
+        private RoadPaving? previewSurface;
+
+        public void SetRoadPreview(Tile a, Tile b, bool remove, RoadBend bend = RoadBend.Natural)
         {
             previewTiles.Clear();
+            previewSurface = null;
             previewRemove = remove; previewRepair = false; previewSkidTrail = false; previewCanal = false; canalEndpoints = null;
-            previewTiles.AddRange(map.BuildRoadPlan(a, b, remove));
+            previewTiles.AddRange(map.BuildRoadPlan(a, b, remove, bend));
         }
         public void ClearRoadPreview()
         {

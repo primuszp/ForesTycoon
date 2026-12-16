@@ -136,7 +136,7 @@ sealed partial class Viewport
         int end = pending?.End ?? world.HoveredTileId;
         if (end < 0 || pending == null && imgui.WantCaptureMouse) return;
         if (tool is TerrainEditTool.Road or TerrainEditTool.RoadRemove) {
-            int from = pending?.Start ?? interaction.RoadDragStartTileId;
+            int from = pending?.Start ?? interaction.StrokeAnchor;
             if (from < 0) return;
             bool remove = tool == TerrainEditTool.RoadRemove;
             var colour = remove ? SelectionStyle.Clay : SelectionStyle.Sand;
@@ -148,11 +148,13 @@ sealed partial class Viewport
             if (remove) label = count == 0 ? "Nincs bontható út" : $"Útbontás · {count} csempe";
             else {
                 var estimate = RoadEstimate(from, end);
-                label = $"Út · {count} csempe · ~{estimate.Cost:N0} eFt";
+                label = $"{SurfaceName(interaction.RoadSurface)} · {StrokeLength(count)} · ~{estimate.Cost:N0} eFt";
+                if (estimate.Timber > 0) label += $"\n{HudTheme.Timber(estimate.Timber)} fa kerül sarangra";
                 if (estimate.InvalidTile >= 0) {
                     FieldMarker(FieldPoint(estimate.InvalidTile), ImGui.GetColorU32(HudTheme.Bad), true);
-                    PlaceWorldLabel(estimate.InvalidTile, "Akadály", SelectionStyle.Clay, out _);
-                } else if (!estimate.HasLanding) label += " · nincs saranghely";
+                    PlaceWorldLabel(estimate.InvalidTile, "Akadály · Tab: másik kanyar", SelectionStyle.Clay, out _);
+                } else if (!estimate.HasLanding) label += "\nnincs saranghely";
+                else if (!world.CanAfford(estimate.Cost)) { label += "\nnincs fedezet"; colour = SelectionStyle.Clay; }
             }
             PlaceWorldLabel(end, label, colour, out _);
             return;

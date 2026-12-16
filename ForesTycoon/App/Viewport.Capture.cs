@@ -19,7 +19,15 @@ namespace ForesTycoon
         private bool seasonalCaptureStarted;
         private int seasonalCaptureSample;
         private ulong seasonalCaptureFrames;
-        private int captureParcelTile = -1, captureU, captureV;
+        private int captureParcelTile = -1, captureU, captureV, captureRoadU = -1, captureRoadV;
+
+        /// <summary>Puts the pointer over a tile, as the player's mouse would, for scripted tool shots.</summary>
+        private void HoverTile(int u, int v)
+        {
+            var tile = world.Map.GetTile(u, v);
+            if (tile != null && world.TryGetTileCenter(tile.Id, out var centre) && WorldToScreen(centre, out var at))
+                UpdateHover((int)at.X, (int)at.Y);
+        }
 
         internal bool CaptureTraffic;
         private long trafficFrameStart;
@@ -246,7 +254,51 @@ namespace ForesTycoon
                     break;
                 }
                 case 780: Save("23-curved-shore"); break;
-                case 781: Close(); break;
+                case 781:
+                {
+                    // Road tool review: one built stroke, the chained next one hanging from its end, then turned round its corner.
+                    world.Graphics.CurvedEstate = false;
+                    ChooseVerb(Verb.Build); SelectTool(TerrainEditTool.Road);
+                    var map = world.Map; int cu = map.Settings.TileColumns / 2, cv = map.Settings.TileRows / 2;
+                    bool Clear(int u0, int v0) {
+                        for (int u = u0; u < u0 + 10; u++)
+                            for (int v = v0; v < v0 + 5; v++) {
+                                var tile = map.GetTile(u, v);
+                                if (tile == null || map.HasDynamicWater(tile) || map.IsNetworkTile(tile.Id)) return false;
+                            }
+                        return true;
+                    }
+                    for (int r = 0; r < cu - 6 && captureRoadU < 0; r++)
+                        for (int du = -r; du <= r && captureRoadU < 0; du++)
+                            for (int dv = -r; dv <= r && captureRoadU < 0; dv++)
+                                if (Clear(cu + du - 5, cv + dv - 2)) { captureRoadU = cu + du - 5; captureRoadV = cv + dv - 2; }
+                    // Frame the whole stroke in the view the build panel leaves free, as the network plan does.
+                    if (captureRoadU >= 0 && world.TryGetTileCenter(map.GetTile(captureRoadU, captureRoadV).Id, out var first)
+                        && world.TryGetTileCenter(map.GetTile(captureRoadU + 9, captureRoadV + 4).Id, out var last)) {
+                        var area = RuntimeHud.PlanArea(Width, Height, toolbarBottom);
+                        FocusBounds(Vector3.ComponentMin(first, last), Vector3.ComponentMax(first, last), area.Width, area.Height);
+                        screenX += (Width - area.Left - area.Right) * .5 / zoom;
+                        screenY += (area.Top + area.Bottom - Height) * .5 / zoom;
+                    }
+                    break;
+                }
+                case 800:
+                    if (captureRoadU < 0) break;
+                    HoverTile(captureRoadU, captureRoadV); interaction.BeginPrimaryGesture();
+                    HoverTile(captureRoadU + 5, captureRoadV); interaction.UpdateGesture(); interaction.EndPrimaryGesture(false);
+                    world.ExecutePendingCommands();
+                    break;
+                case > 805 and < 815:
+                    if (captureRoadU < 0) break;
+                    // One step along v first: the hand picks the bend.
+                    if (frameIndex < 810) HoverTile(captureRoadU + 5, captureRoadV + 1);
+                    else HoverTile(captureRoadU + 9, captureRoadV + 4);
+                    interaction.UpdateGesture();
+                    break;
+                case 830: Save("24-road-chain"); break;
+                case 831: interaction.FlipBend(); break;
+                case 850: Save("25-road-bend-flipped"); break;
+                case 851: interaction.CancelGesture(); Close(); break;
             }
         }
 

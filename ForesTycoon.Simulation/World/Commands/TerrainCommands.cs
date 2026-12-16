@@ -32,20 +32,23 @@ namespace ForesTycoon
         private readonly int endTileId;
         private readonly bool remove;
         private readonly RoadPaving surface;
+        private readonly RoadBend bend;
 
         internal bool MeasureTraffic { get; init; }
 
-        public RoadPathCommand(int startTileId, int endTileId, bool remove, RoadPaving surface = RoadPaving.Asphalt)
+        public RoadPathCommand(int startTileId, int endTileId, bool remove, RoadPaving surface = RoadPaving.Asphalt, RoadBend bend = RoadBend.Natural)
         {
             this.startTileId = startTileId;
             this.endTileId = endTileId;
             this.remove = remove;
             this.surface = surface;
+            this.bend = bend;
         }
 
-        public void Execute(IWorldCommandTarget world) => world.ExecuteRoadPath(startTileId, endTileId, remove, surface);
+        public void Execute(IWorldCommandTarget world) => world.ExecuteRoadPath(startTileId, endTileId, remove, surface, bend);
+        // D carries the bend; every stroke before the choice existed recorded 0, the natural one.
         public WorldCommandRecord ToRecord(ulong tick) =>
-            new WorldCommandRecord(tick, WorldCommandKind.RoadPath, startTileId, endTileId, (int)surface, 0, remove);
+            new WorldCommandRecord(tick, WorldCommandKind.RoadPath, startTileId, endTileId, (int)surface, (int)bend, remove);
     }
 
     sealed class SkidTrailPathCommand : IWorldCommand

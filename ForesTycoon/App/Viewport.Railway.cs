@@ -11,7 +11,7 @@ sealed partial class Viewport
     private RailPlan railPending;
     private ForestryLogistics railOwner;
     private int stationChoice = -1;
-    private (ForestryLogistics Owner, int Start, int End, ulong Surface, ulong Navigation, ulong Sites, ulong Forest, double Price) trackKey;
+    private (ForestryLogistics Owner, int Start, int End, ulong Surface, ulong Navigation, ulong Sites, ulong Forest, double Price, RoadBend Bend) trackKey;
     private RailPlan trackPreview;
     private double trackPreviewTime;
 
@@ -169,6 +169,7 @@ sealed partial class Viewport
         ImGui.EndDisabled();
         ImGui.SameLine(0, 20);
         if (ImGui.Button($"3  Járatok · {l.Railways.Count}")) OpenRailway(false);
+        if (!stations && interaction.IsRoadDragging) { ImGui.SameLine(0, 24); DrawStrokeHints(false); }
         if (stations) {
             ImGui.SameLine();
             if (ImGui.Button("Sarang kijelölése")) SelectTool(TerrainEditTool.PlaceStack);
@@ -202,7 +203,7 @@ sealed partial class Viewport
     {
         if (railPending != null) return;
         if (interaction.ActiveTool == TerrainEditTool.RailTrack) {
-            QueueRailEdit(world.Logistics.PlanTrack(start,end));
+            QueueRailEdit(world.Logistics.PlanTrack(start,end,interaction.Bend));
             return;
         }
         Span<int> targets = stackalloc int[4];
@@ -255,10 +256,10 @@ sealed partial class Viewport
         if (!interaction.IsRoadDragging) return;
         int start = interaction.RoadDragStartTileId;
         var key = (l, start, tile, world.Map.SurfaceVersion, world.Map.NavigationVersion, l.OrderSiteVersion,
-            world.Forest.EditRevision, l.StationCost);
+            world.Forest.EditRevision, l.StationCost, interaction.Bend);
         // Refresh mobile obstacles even when the pointer stays on one tile.
         if (key != trackKey || ImGui.GetTime() - trackPreviewTime > .25) {
-            trackPreview = l.PlanTrack(start,tile);
+            trackPreview = l.PlanTrack(start,tile,interaction.Bend);
             trackKey = key;
             trackPreviewTime = ImGui.GetTime();
         }
@@ -273,7 +274,8 @@ sealed partial class Viewport
         FieldMarker(FieldPoint(tile),ink,false);
         if (plan.Obstacle >= 0) FieldMarker(FieldPoint(plan.Obstacle),ImGui.GetColorU32(HudTheme.Bad),true);
         PlaceWorldLabel(plan.Obstacle >= 0 ? plan.Obstacle : tile,
-            plan.Problem ?? $"Sínpálya · {plan.Tiles.Length} csempe · {plan.Cost:N0} eFt", tint, out _);
+            plan.Problem is { } problem ? (plan.Obstacle >= 0 ? problem + "\nTab: másik kanyar" : problem)
+                : $"Sínpálya · {StrokeLength(plan.Tiles.Length)} · {plan.Cost:N0} eFt", tint, out _);
         if (plan.Problem != null) return;
         if (plan.From < 0) ShowConnection(plan.Tiles[0]);
         if (plan.To < 0) ShowConnection(plan.Tiles[^1]);
