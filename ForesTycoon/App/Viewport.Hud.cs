@@ -52,6 +52,7 @@ namespace ForesTycoon
             windowsOpenThisFrame.Clear();
             ImGui.BeginDisabled(ruleProjectLink.HandoffPending || worldLoad.Pending);
             haulLabelObstacles.Clear();
+            fieldTransform = modelView * projection;
 
             TrackForestryResult();
             TrackSeason();
@@ -61,8 +62,9 @@ namespace ForesTycoon
             DrawMinimap();
             DrawVerbDock();
             DrawJournal();
-            if (captureDirectory == null) DrawHoverInspector();
+            if (captureDirectory == null || pinnedTile >= 0) DrawHoverInspector();
             // After the HUD panels, so the compartment label is placed clear of them.
+            DrawFieldWork();
             DrawCompartmentTerrain();
             hoveredFleetRow = null;
             DrawVehiclesWindow();
@@ -77,7 +79,6 @@ namespace ForesTycoon
                 }
             }
             DrawStackLabels();
-            DrawScopeLabel();
             DrawConfirmations();
             DrawForestryWindow();
             DrawRailwayWindow();
@@ -314,29 +315,13 @@ namespace ForesTycoon
         /// <summary>What a forestry click or drag would take, read before the click.</summary>
         private string ForestryScope()
         {
-            if (interaction.IsForestryDragging) return $"Kijelölt terület · {world.ForestryPreviewCount} csempe";
+            if (interaction.IsForestryDragging && interaction.ForestryDragStartTileId != world.HoveredTileId) return $"Kijelölt terület · {world.ForestryPreviewCount} csempe";
             int tile = world.HoveredTileId;
             if (tile < 0) return "Mutass a terepre.";
             var compartment = world.Logistics.CompartmentAt(tile);
             return compartment != null
                 ? $"Kattintás: teljes {compartment.Number}. részlet · {compartment.Tiles.Length} csempe"
                 : "Kattintás: 1 csempe · húzással téglalap";
-        }
-
-        /// <summary>On the terrain: the compartment or dragged area the forestry tool would take, tied to the cursor's tile.</summary>
-        private void DrawScopeLabel()
-        {
-            var tool = interaction.ActiveTool;
-            int tile = world.HoveredTileId;
-            if (!WorldInteractionController.IsForestryTool(tool) || tile < 0 || imgui.WantCaptureMouse) return;
-            string work = tool switch {
-                TerrainEditTool.PlantForest => "Ültetés", TerrainEditTool.TendPlantation => "Ápolás",
-                TerrainEditTool.ThinForest => "Gyérítés", _ => "Kitermelés" };
-            var compartment = interaction.IsForestryDragging ? null : world.Logistics.CompartmentAt(tile);
-            // A single hovered tile needs no label: its outline under the cursor already says it.
-            string text = interaction.IsForestryDragging ? $"{work} · {world.ForestryPreviewCount} csempe"
-                : compartment != null ? $"{work} · {compartment.Number}. részlet · {compartment.Tiles.Length} csempe" : null;
-            if (text != null) PlaceWorldLabel(tile, text, ProcessorColour, out _);
         }
 
         private void SurfaceButton(RoadPaving surface, GameIcon icon, string label, string description)
@@ -417,34 +402,52 @@ namespace ForesTycoon
         }
 
         // ── Hover inspector ──────────────────────────────────────────────────
+        private NVec2 inspectionSize = new(310, 184);
+
         private void DrawHoverInspector()
         {
-            if (interaction.ActiveTool != TerrainEditTool.Inspect || sceneInput.Button != null) return;
-            if (imgui.WantCaptureMouse) return;
-            bool hasStand = world.TryGetForestStand(world.HoveredTileId, out ForestStand stand);
-            bool planted = world.TryGetPlantationStatus(world.HoveredTileId, out var plot);
-            bool road = world.IsRoadTile(world.HoveredTileId);
-            bool trail = world.IsSkidTrail(world.HoveredTileId);
-            float groundTimber = world.Forest.IndividualTrees.TryGet(world.HoveredTileId, out var groundPatch) ? groundPatch.Depot : 0;
-            if (!hasStand && !planted && !road && !trail && groundTimber <= 0) return;
+            if (interaction.ActiveTool != TerrainEditTool.Inspect) return;
+            bool pinned = pinnedTile >= 0;
+            if (!pinned && (sceneInput.Button != null || imgui.WantCaptureMouse)) return;
+            int tile = pinned ? pinnedTile : world.HoveredTileId;
+            if (!world.Map.IsValidTileId(tile) || !WorldToScreen(world.SelectionPoint(tile,.5f,.5f),out var at)) return;
+            uint ink = ImGui.GetColorU32(HudTheme.AmberAccent);
+            if (!PlaceScreenBox(at, inspectionSize, ink, out var box)) return;
+            if (pinned) FieldMarker(at, ink, true);
+            ImGui.SetNextWindowPos(new NVec2(box.X,box.Y));
+            ImGui.SetNextWindowBgAlpha(.94f);
+            ImGui.Begin("##terrain-inspector", PanelFlags | ImGuiWindowFlags.NoInputs);
+            var parcel = world.Logistics.CompartmentAt(tile);
+            string title = parcel != null ? world.Logistics.CompartmentName(parcel.Number) : world.Map.IsWaterTile(tile) ? "Víz" : "Terep";
+            ImGui.TextColored(HudTheme.AmberAccent, $"{title}  ·  #{tile}");
+            DrawTileDetails(tile);
+            ImGui.Separator();
+            ImGui.TextDisabled(pinned ? "Rögzítve  ·  Esc feloldja" : "Kattintással rögzítheted");
+            inspectionSize = ImGui.GetWindowSize();
+            ImGui.End();
+        }
 
-            ImGui.BeginTooltip();
+        private void DrawTileDetails(int tile)
+        {
+            bool hasStand = world.TryGetForestStand(tile, out ForestStand stand);
+            bool planted = world.TryGetPlantationStatus(tile, out var plot);
+            bool road = world.IsRoadTile(tile);
+            bool trail = world.IsSkidTrail(tile);
+            float groundTimber = world.Forest.IndividualTrees.TryGet(tile, out var groundPatch) ? groundPatch.Depot : 0;
             if (trail)
             {
-                float wear = world.GetSkidTrailWear(world.HoveredTileId);
+                float wear = world.GetSkidTrailWear(tile);
                 HudTheme.IconText(GameIcon.SkidTrail, "Közelítő nyom", HudTheme.AmberAccent);
                 HudTheme.KeyValue("Keréknyom", wear < 0.05f ? "még nem járt rajta gép" : wear < 0.4f ? $"sekély ({wear:P0})" : $"mély, sáros ({wear:P0})");
                 ImGui.Separator();
             }
-            if (road || world.Map.IsSkidTrail(world.HoveredTileId)) DrawRoadBufferInfo(world.HoveredTileId);
+            if (road || trail) DrawRoadBufferInfo(tile);
             if (road)
             {
-                bool asphalt = world.GetRoadPaving(world.HoveredTileId) == RoadPaving.Asphalt;
-                float condition = world.GetRoadCondition(world.HoveredTileId);
-                HudTheme.IconText(asphalt ? GameIcon.Road : GameIcon.Macadam, RoadCosts.Name(world.GetRoadPaving(world.HoveredTileId)), HudTheme.AmberAccent);
+                bool asphalt = world.GetRoadPaving(tile) == RoadPaving.Asphalt;
+                float condition = world.GetRoadCondition(tile);
+                HudTheme.IconText(asphalt ? GameIcon.Road : GameIcon.Macadam, RoadCosts.Name(world.GetRoadPaving(tile)), HudTheme.AmberAccent);
                 HudTheme.KeyValue("Állapot", $"{condition:P0}" + (condition < 0.5f ? " · javítandó" : ""));
-                ImGui.EndTooltip();
-                return;
             }
             if (groundTimber > 0) HudTheme.KeyValue("Kivágott faanyag", $"{HudTheme.Timber(groundTimber)} · elszállításra vár");
             if (hasStand)
@@ -468,10 +471,13 @@ namespace ForesTycoon
                     HudTheme.KeyValue("Növőtér", $"{plot.Resources.Space:P0}");
                 }
             }
-            var environment = world.Environment;
-            if (environment != null && world.HoveredTileId < environment.CellCount)
-                HudTheme.KeyValue("Víz szerinti növ.", $"{environment.Cell(world.HoveredTileId).GrowthFactor * 100:0}%");
-            ImGui.EndTooltip();
+            if (world.Soils != null) HudTheme.KeyValue("Talaj", world.Soils.Profile(tile).Name);
+            if (world.Environment is { } environment && tile < environment.CellCount) {
+                var cell = environment.Cell(tile);
+                HudTheme.KeyValue("Gyökérzóna", $"{cell.Soil:0.#} / {cell.Capacity:0} mm");
+                HudTheme.KeyValue("Felszíni víz", $"{cell.Surface:0.##} mm");
+                HudTheme.KeyValue("Növekedés (víz)", $"{cell.GrowthFactor:P0}");
+            }
         }
 
         private static GameIcon SpeciesIcon(ForestSpecies species) => species switch
@@ -962,6 +968,9 @@ namespace ForesTycoon
                 case ManagementRequestKind.Thin:
                     SelectTool(TerrainEditTool.ThinForest);
                     ShowToast("Gyérítés: válassz erélyt, majd jelöld ki a területet.", HudTheme.Info);
+                    break;
+                case ManagementRequestKind.ReviewHarvest:
+                    ReviewCompartmentHarvest(request.TileId);
                     break;
                 case ManagementRequestKind.Harvest:
                     SelectTool(TerrainEditTool.HarvestForest);

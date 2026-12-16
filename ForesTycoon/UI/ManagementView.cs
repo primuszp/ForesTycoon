@@ -8,7 +8,7 @@ namespace ForesTycoon
 {
     /// <summary>What the player asked for from the management panel; the viewport carries it out.</summary>
     internal readonly record struct ManagementRequest(ManagementRequestKind Kind, int TileId, ForestSpecies Species = ForestSpecies.None);
-    internal enum ManagementRequestKind : byte { None, Focus, Plant, Harvest, Thin, ShowCompartment, OpenTreatmentPlan }
+    internal enum ManagementRequestKind : byte { None, Focus, Plant, Harvest, ReviewHarvest, Thin, ShowCompartment, OpenTreatmentPlan }
 
     /// <summary>
     /// Management lenses (water, soil, health, stand, to-do) as a top-down tile raster with a
@@ -101,7 +101,7 @@ namespace ForesTycoon
                     request = new(ManagementRequestKind.ShowCompartment, selected);
                 if (world.Logistics.CompartmentAt(selected) != null && ImGui.SmallButton("Kezelési terv"))
                     request = new(ManagementRequestKind.OpenTreatmentPlan, selected);
-                compartments.Draw(world, selected, SelectTile);
+                compartments.Draw(world, selected, SelectTile, reviewHarvest: tile => request = new(ManagementRequestKind.ReviewHarvest, tile));
             }
             DrawPanel(world, soils, ref request);
             ImGui.PopItemWidth();

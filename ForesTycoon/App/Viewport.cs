@@ -437,6 +437,7 @@ namespace ForesTycoon
             }
             if (worldLoad.MapChanged(world)) {
                 sceneInput.Reset(interaction);
+                pinnedTile = -1;
                 nodeHovered = false;
                 currentMapTiles = world.MapTileColumns;
                 focusedActor = null;
@@ -535,6 +536,7 @@ namespace ForesTycoon
             interaction.PreviewAccess = null;
             accessOffer = null;
             accessMessage = null;
+            pinnedTile = -1;
             interaction.SelectTool(tool);
             world.Graphics.InspectGrid = tool == TerrainEditTool.Inspect;
             world.Graphics.WorkGrid = world.Tuning[Tune.ForestWorkReach] > 0 && !world.Graphics.InspectGrid;
@@ -816,16 +818,21 @@ namespace ForesTycoon
 
         // Where an Observe click started: a click without dragging picks the tile for the open map-table panel.
         private OpenTK.Mathematics.Vector2 inspectDown;
+        private int pinnedTile = -1;
 
         protected override void MouseUpScene(MouseButtonEventArgs e)
         {
             if (e.Button == MouseButton.Left && stemPointerDown) { stemPointerDown = false; RequestFrame(); return; }
             if (!SceneInputEnabled) return;
-            if (e.Button == MouseButton.Left && WorldInteractionController.IsForestryTool(interaction.ActiveTool)) forestryReleaseTile = world.HoveredTileId;
-            if (e.Button == MouseButton.Left && interaction.ActiveTool == TerrainEditTool.Inspect && showManagement && !UiCapturesPointer
-                && (MousePosition - inspectDown).LengthSquared < 16 && world.HoveredTileId >= 0)
-                management.SelectTile(world.HoveredTileId);
+            bool terrainClick = e.Button == MouseButton.Left && sceneInput.Button == e.Button &&
+                !sceneInput.Captured && !UiCapturesPointer;
             sceneInput.Up(interaction, e.Button, (int)Math.Round(MousePosition.X), (int)Math.Round(MousePosition.Y), nodeHovered, UiCapturesPointer);
+            if (terrainClick && interaction.ActiveTool == TerrainEditTool.Inspect && (MousePosition - inspectDown).LengthSquared < 16) {
+                pinnedTile = world.HoveredTileId;
+                if (showManagement && pinnedTile >= 0) management.SelectTile(pinnedTile);
+            }
+            if (terrainClick && WorldInteractionController.IsForestryTool(interaction.ActiveTool) && interaction.Pending == null)
+                forestryReleaseTile = world.HoveredTileId;
             RequestFrame();
         }
 
@@ -840,6 +847,17 @@ namespace ForesTycoon
         {
             if (e.Key == Keys.Escape && worldLoad.Pending) { worldLoad.Cancel(); return; }
             if (!SceneInputEnabled || imgui != null && ImGui.GetIO().WantTextInput) return;
+            if (interaction.Pending != null && e.Key is Keys.Enter or Keys.KeyPadEnter or Keys.Escape) {
+                if (!e.IsRepeat) {
+                    if (e.Key == Keys.Escape) interaction.CancelGesture();
+                    else ConfirmFieldWork();
+                }
+                RequestFrame(); return;
+            }
+            if (pinnedTile >= 0 && e.Key == Keys.Escape) {
+                pinnedTile = -1;
+                RequestFrame(); return;
+            }
             bool undoBoundary = e.Key == Keys.Backspace || e.Key == Keys.Z && (e.Modifiers & KeyModifiers.Control) != 0;
             if (management.Selection.Drawing && (e.Key is Keys.Enter or Keys.KeyPadEnter || undoBoundary)) {
                 if (!e.IsRepeat) {

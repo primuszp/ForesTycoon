@@ -412,10 +412,18 @@ sealed partial class Viewport
         if (at.X < 0 || at.Y < 0 || at.X > Width || at.Y > Height) return false;
         var dl = ImGui.GetBackgroundDrawList();
         var wanted = at - new Vec2(size.X*.5f,size.Y+12);
+        if (size.X > Width-4 || size.Y > Height-4) return false;
+        wanted.X = Math.Clamp(wanted.X, 2, Width-size.X-2);
         var rect = new RectangleF(wanted.X,wanted.Y,size.X,size.Y);
         Vec2 pos = default;
         float best = float.PositiveInfinity;
         TryPosition(wanted);
+        TryPosition(new(wanted.X,at.Y+12));
+        if (size.Y > 60) {
+            float middle = Math.Clamp(at.Y-size.Y*.5f, 2, Height-size.Y-2);
+            TryPosition(new(at.X-size.X-18, middle));
+            TryPosition(new(at.X+18, middle));
+        }
         foreach (var obstacle in haulLabelObstacles) {
             if (!obstacle.IntersectsWith(rect)) continue;
             TryPosition(new(wanted.X,obstacle.Top-size.Y-2)); TryPosition(new(wanted.X,obstacle.Bottom+2));
@@ -431,6 +439,7 @@ sealed partial class Viewport
 
         void TryPosition(Vec2 candidate) {
             var box = new RectangleF(candidate.X,candidate.Y,size.X,size.Y);
+            if (RectangleF.Inflate(box, 10, 10).Contains(at.X, at.Y)) return;
             float distance = Vec2.DistanceSquared(candidate,wanted);
             if (distance >= best || box.Left < 2 || box.Top < 2 || box.Right > Width-2 || box.Bottom > Height-2) return;
             foreach (var occupied in haulLabelObstacles) if (occupied.IntersectsWith(box)) return;

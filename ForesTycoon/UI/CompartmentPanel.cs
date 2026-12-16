@@ -35,12 +35,12 @@ internal sealed class CompartmentPanel
     internal readonly record struct Stats(double Hectares, int Trees, double Volume, double Age, ForestSpecies Main);
 
     /// <summary>Stand totals of one compartment from the presented trees: the figures a forest register keeps per parcel.</summary>
-    internal static Stats Measure(GameWorld world, ForestCompartment parcel)
+    internal static Stats Measure(GameWorld world, int[] tiles)
     {
         double year = world.Forest.ForestYear, volume = 0, age = 0;
         int trees = 0;
         var counts = new int[256];
-        foreach (int tile in parcel.Tiles) {
+        foreach (int tile in tiles) {
             if (!world.Forest.TryGetPresentedPatch(tile, out var patch)) continue;
             for (int i = 0; i < patch.Count; i++) {
                 var tree = patch.Trees[i];
@@ -51,7 +51,7 @@ internal sealed class CompartmentPanel
         }
         int main = 0;
         for (int i = 1; i < counts.Length; i++) if (counts[i] > counts[main]) main = i;
-        return new(parcel.Tiles.Length * world.TileArea / 10000, trees, volume, trees == 0 ? 0 : age / trees,
+        return new(tiles.Length * world.TileArea / 10000, trees, volume, trees == 0 ? 0 : age / trees,
             trees == 0 ? ForestSpecies.None : (ForestSpecies)main);
     }
 
@@ -82,7 +82,7 @@ internal sealed class CompartmentPanel
         if (!Selection.BoundaryClosed && hovered >= 0 && corners.Count != 0) draw.AddLine(At(corners[^1]), At(hovered), 0xff80e4ff);
     }
 
-    internal void Draw(GameWorld world, int selected, Action<int> select, Action<int[]> define = null)
+    internal void Draw(GameWorld world, int selected, Action<int> select, Action<int[]> define = null, Action<int> reviewHarvest = null)
     {
         Selection.Select(world, selected);
         bool drawing = Selection.Drawing;
@@ -204,8 +204,10 @@ internal sealed class CompartmentPanel
             Selection.ClearPreview();
         }
         ImGui.EndDisabled();
-        if (!plan.ContinuousCover && ImGui.SmallButton("Véghasználat kijelölése"))
-            world.QueueCompartmentOrder(selected, CompartmentWork.Harvest);
+        if (!plan.ContinuousCover && ImGui.SmallButton("Véghasználat kijelölése")) {
+            if (reviewHarvest != null) reviewHarvest(selected);
+            else world.QueueCompartmentOrder(selected, CompartmentWork.Harvest);
+        }
         ImGui.EndDisabled();
         ImGui.TextWrapped(world.Logistics.Status);
     }
@@ -223,12 +225,12 @@ internal sealed class CompartmentPanel
             ImGui.TextWrapped("Javítandó határ. Húzd arrébb a sarokpontot, vagy vond vissza a módosítást.");
         else if (selection.BoundaryClosed)
             ImGui.TextWrapped($"Zárt terület · {selection.DraftTiles?.Count ?? 0} csempe. A sarokpontokat húzással javíthatod.");
-        else ImGui.TextWrapped($"Rajzold körbe és engedd el, vagy kattints a sarokpontokra és nyomj Entert. {selection.Corners.Count} pont.");
+        else ImGui.TextWrapped($"Rajzolj körbe, vagy kattints a sarkokra. Lezárás a kezdőponttal vagy Enterrel · {selection.Corners.Count} pont");
         ImGui.BeginDisabled(selection.DraftOutline.Length == 0);
         if (ImGui.SmallButton(selection.BoundaryClosed ? "Részlet mentése · Enter" : "Határ lezárása · Enter"))
             ConfirmBoundary(world, selection, select, define);
         ImGui.EndDisabled(); ImGui.SameLine();
-        if (ImGui.SmallButton("Visszavonás")) selection.UndoPoint(world);
+        if (ImGui.SmallButton("Visszavonás · Backspace")) selection.UndoPoint(world);
         if (selection.BoundaryClosed && ImGui.SmallButton("Rajzolás folytatása")) selection.ReopenBoundary();
         ImGui.SameLine();
         if (ImGui.SmallButton("Mégse")) selection.EndBoundary();

@@ -51,7 +51,7 @@ sealed partial class Viewport
         if (ImGui.Button("Mégse · vissza a járathoz")) BeginTimberHaul(resumeTraffic: true);
     }
 
-    private void DrawRoadEstimate(int from, int to)
+    private RoadNetworkPlan.Estimate RoadEstimate(int from, int to)
     {
         var key = (world.Map, from, to, interaction.RoadSurface, world.Map.NavigationVersion, world.Forest.EditRevision,
             world.Logistics.OrderSiteVersion, world.Tuning);
@@ -59,7 +59,12 @@ sealed partial class Viewport
             strokeEstimate = RoadNetworkPlan.Inspect(world, from, to, interaction.RoadSurface);
             strokeKey = key;
         }
-        var e = strokeEstimate;
+        return strokeEstimate;
+    }
+
+    private void DrawRoadEstimate(int from, int to)
+    {
+        var e = RoadEstimate(from, to);
         HudTheme.IconText(GameIcon.Road, $"{world.RoadPreviewCount} csempe · ~{e.Cost:N0} eFt · {e.Timber:0.#} m³ fa");
         if (e.InvalidTile >= 0) ImGui.TextWrapped($"Akadály a(z) #{e.InvalidTile} csempén. Módosítsd a nyomvonalat.");
         else if (!e.HasLanding) ImGui.TextWrapped("Nincs szabad saranghely a kitermelt fához.");
@@ -113,7 +118,7 @@ sealed partial class Viewport
     private void UpdateRoadSurvey()
     {
         roadSurveys.BeginFrame((world.Map, world.Map.NavigationVersion, world.Forest.EditRevision, world.Tuning));
-        if (!showRoadBuffers && !showForestry && !world.Map.IsNetworkTile(world.HoveredTileId)) return;
+        if (!showRoadBuffers && !showForestry && !world.Map.IsNetworkTile(pinnedTile >= 0 ? pinnedTile : world.HoveredTileId)) return;
         if (roadSurveys.Request(0, world.RoadTimberSurveyWork, out var ready)) roadSurvey = ready;
         else roadSurvey = null;
         roadSurveys.Advance(1024);

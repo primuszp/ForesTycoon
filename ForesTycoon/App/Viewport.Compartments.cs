@@ -18,15 +18,13 @@ sealed partial class Viewport
     private double compartmentStatsTime = double.NegativeInfinity;
     private ForestCompartment renameParcel;
     private string renameDraft = "";
-    private int harvestArmed;
-    private const float CompartmentOrderButton = 34f;
-    private Vec2 orderPlateSize = new(340, 110);
+    private Vec2 orderPlateSize = new(536, 154);
 
     private CompartmentPanel.Stats StatsOf(ForestCompartment parcel)
     {
         // Stand totals change with growth and felling only; every two seconds is fresh enough for a register.
         if (ImGui.GetTime() - compartmentStatsTime > 2) { compartmentStats.Clear(); compartmentStatsTime = ImGui.GetTime(); }
-        if (!compartmentStats.TryGetValue(parcel, out var stats)) compartmentStats[parcel] = stats = CompartmentPanel.Measure(world, parcel);
+        if (!compartmentStats.TryGetValue(parcel, out var stats)) compartmentStats[parcel] = stats = CompartmentPanel.Measure(world, parcel.Tiles);
         return stats;
     }
 
@@ -46,13 +44,15 @@ sealed partial class Viewport
         var log = world.Logistics;
         int tile = LabelTile(parcel);
         var stats = StatsOf(parcel);
-        if (harvestArmed != 0 && harvestArmed != parcel.Number) harvestArmed = 0;
         ImGui.SetNextWindowPos(new Vec2(label.Left, label.Top));
         ImGui.SetNextWindowBgAlpha(.92f);
         if (!ImGui.Begin("##compartment-orders", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.AlwaysAutoResize |
             ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav)) { ImGui.End(); return; }
         if (renameParcel != parcel) { renameParcel = parcel; renameDraft = log.CompartmentName(parcel.Number); }
-        ImGui.SetNextItemWidth(CompartmentOrderButton * 8 + ImGui.GetStyle().ItemSpacing.X * 7);
+        const float buttonWidth = 121;
+        bool ActionButton(string name, GameIcon icon, string hint, bool enabled = true, bool active = false) =>
+            HudTheme.LabeledIconButton(name, icon, active, 30, hint, enabled, buttonWidth);
+        ImGui.SetNextItemWidth(buttonWidth * 4 + ImGui.GetStyle().ItemSpacing.X * 3);
         ImGui.InputTextWithHint("##compartment-name", "Részlet neve", ref renameDraft, ForestryLogistics.NameLength);
         if (ImGui.IsItemDeactivatedAfterEdit()) world.QueueCompartmentRename(parcel, renameDraft);
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Átnevezés: írd át, majd Enter.");
@@ -65,8 +65,7 @@ sealed partial class Viewport
         string Closed(WorkSeason season) => !guided || season.Open ? null :
             season.NextMonth > 0 ? $"Idényen kívül · következő nyitás {MonthNames[season.NextMonth - 1]}" : "A munka ebben a naptárban zárva.";
         string plant = Closed(seasons.Plant), tend = Closed(seasons.Care), thin = Closed(seasons.Thin), fell = Closed(seasons.Fell);
-        if (HudTheme.IconButton("cp-plant", SpeciesIcon(species), CompartmentOrderButton, false, "Telepítés",
-            null, plant ?? $"{Capitalize(ForestSpeciesName(species))} az egész részletre · ~{world.Tuning[Tune.PlantingCostPerHa] * stats.Hectares:N0} eFt\nJobb klikk: fafaj", enabled: plant == null))
+        if (ActionButton("Ültetés", SpeciesIcon(species), plant ?? $"{Capitalize(ForestSpeciesName(species))} az egész részletre · ~{world.Tuning[Tune.PlantingCostPerHa] * stats.Hectares:N0} eFt\nJobb klikk: fafaj", enabled: plant == null))
             Order(CompartmentWork.Plant, (int)species);
         if (ImGui.IsItemClicked(ImGuiMouseButton.Right)) ImGui.OpenPopup("cp-species");
         if (ImGui.BeginPopup("cp-species")) {
@@ -75,37 +74,30 @@ sealed partial class Viewport
             ImGui.EndPopup();
         }
         ImGui.SameLine();
-        if (HudTheme.IconButton("cp-tend", GameIcon.Tend, CompartmentOrderButton, false, "Ápolás",
-            null, tend ?? $"Csemeték szabadítása · ~{world.Tuning[Tune.TendingCostPerHa] * stats.Hectares:N0} eFt", enabled: tend == null)) Order(CompartmentWork.Tend);
+        if (ActionButton("Ápolás", GameIcon.Tend, tend ?? $"Csemeték szabadítása · ~{world.Tuning[Tune.TendingCostPerHa] * stats.Hectares:N0} eFt", enabled: tend == null)) Order(CompartmentWork.Tend);
         ImGui.SameLine();
         bool resting = plan.ContinuousCover && world.Forest.ForestYear < log.NextSelection(parcel);
-        if (HudTheme.IconButton("cp-thin", GameIcon.Thin, CompartmentOrderButton, false,
-            plan.Conversion ? "Átalakító beavatkozás" : plan.ContinuousCover ? "Szálalás" : "Gyérítés", null,
+        if (ActionButton(plan.Conversion ? "Átalakítás" : plan.ContinuousCover ? "Szálalás" : "Gyérítés", GameIcon.Thin,
             resting ? $"Visszatérés a {log.NextSelection(parcel):F1}. erdőévben" : thin ?? $"{plan.Percent}% körlap · előbb törzsenként megmutatja", enabled: !resting && thin == null))
             PreviewPickedCompartment(tile, plan.Percent);
         ImGui.SameLine();
-        if (fell != null) harvestArmed = 0;
-        bool armed = harvestArmed == parcel.Number;
-        if (HudTheme.IconButton("cp-harvest", GameIcon.Harvest, CompartmentOrderButton, armed, "Véghasználat", null,
-            plan.ContinuousCover ? "Örökerdőben nincs tarvágás" : fell ?? (armed ? "Kattints újra: a teljes részlet kitermelése" : $"Teljes kitermelés · ~{HudTheme.Timber(stats.Volume)}"),
-            enabled: !plan.ContinuousCover && fell == null)) {
-            if (armed) { Order(CompartmentWork.Harvest); harvestArmed = 0; } else harvestArmed = parcel.Number;
-        }
-        ImGui.SameLine();
+        if (ActionButton("Kitermelés", GameIcon.Harvest,
+            plan.ContinuousCover ? "Örökerdőben nincs tarvágás" : fell ?? $"Teljes kitermelés előnézete · ~{HudTheme.Timber(stats.Volume)}",
+            enabled: !plan.ContinuousCover && fell == null)) ReviewCompartmentHarvest(tile);
         bool fenced = log.FencedCompartments.Contains(parcel.Number);
         double damage = fenced ? log.FenceDamage(parcel.Number) : 0, metres = log.FenceLength(parcel);
-        if (HudTheme.IconButton("cp-fence", GameIcon.Deer, CompartmentOrderButton, fenced, fenced ? "Vadkerítés javítása" : "Vadkerítés", null,
+        if (ActionButton(fenced ? "Javítás" : "Vadkerítés", GameIcon.Deer,
             fenced ? damage > 0 ? $"Állapot {1 - damage:P0} · javítás ~{log.FenceRepairPrice(parcel.Number, metres):N1} eFt" : "Ép kerítés"
-                   : $"{metres:N0} m · ~{metres * log.Gameplay.Evaluate("forest.fenceUnitCost"):N0} eFt", enabled: !fenced || damage > 0))
+                   : $"{metres:N0} m · ~{metres * log.Gameplay.Evaluate("forest.fenceUnitCost"):N0} eFt", enabled: !fenced || damage > 0, active: fenced))
             Order(fenced ? CompartmentWork.RepairFence : CompartmentWork.BuildFence);
         ImGui.SameLine();
-        if (HudTheme.IconButton("cp-plan", GameIcon.Calendar, CompartmentOrderButton, showTreatmentPlan, "Kezelési terv", null, "Évekre ütemezett beavatkozások"))
+        if (ActionButton("Kezelési terv", GameIcon.Calendar, "Évekre ütemezett beavatkozások", active: showTreatmentPlan))
             showTreatmentPlan = !showTreatmentPlan;
         ImGui.SameLine();
-        if (HudTheme.IconButton("cp-boundary", GameIcon.Inspect, CompartmentOrderButton, false, "Határ javítása", null, "Húzd a sarokpontokat a terepen"))
+        if (ActionButton("Határ", GameIcon.Inspect, "Húzd a sarokpontokat a terepen"))
             management.Selection.EditBoundary(world);
         ImGui.SameLine();
-        if (HudTheme.IconButton("cp-register", GameIcon.Forestry, CompartmentOrderButton, showCompartmentRegister, "Nyilvántartás", null, "Minden részlet adatai egy táblában"))
+        if (ActionButton("Részletlista", GameIcon.Forestry, "Minden részlet adatai egy táblában", active: showCompartmentRegister))
             showCompartmentRegister = !showCompartmentRegister;
         CompartmentReadout(stats, fenced);
         orderPlateSize = ImGui.GetWindowSize();
@@ -114,7 +106,7 @@ sealed partial class Viewport
 
     private void CompartmentReadout(CompartmentPanel.Stats stats, bool fenced)
     {
-        HudTheme.IconText(GameIcon.Calendar, $"{stats.Hectares:F1} ha");
+        HudTheme.IconText(GameIcon.Calendar, $"{stats.Hectares:0.##} ha");
         ImGui.SameLine();
         HudTheme.IconText(GameIcon.Timber, HudTheme.Timber(stats.Volume));
         if (stats.Main != ForestSpecies.None) {
@@ -152,7 +144,7 @@ sealed partial class Viewport
                 ImGui.SetCursorScreenPos(at + new Vec2(9, 0));
                 if (ImGui.Selectable(log.CompartmentName(parcel.Number) + "##reg" + parcel.Number, management.Selection.Parcel == parcel, ImGuiSelectableFlags.SpanAllColumns))
                     SelectCompartment(parcel);
-                ImGui.TableNextColumn(); ImGui.TextUnformatted($"{stats.Hectares:F1}");
+                ImGui.TableNextColumn(); ImGui.TextUnformatted($"{stats.Hectares:0.##}");
                 ImGui.TableNextColumn();
                 if (stats.Main == ForestSpecies.None) ImGui.TextDisabled("üres");
                 else HudTheme.IconText(SpeciesIcon(stats.Main), $"{stats.Age:F0} év");
@@ -173,7 +165,7 @@ sealed partial class Viewport
             ImGui.EndTable();
         }
         ImGui.Separator();
-        HudTheme.IconText(GameIcon.Forestry, $"{log.Compartments.Count} részlet · {sum.Hectares:F1} ha · {HudTheme.Timber(sum.Volume)}");
+        HudTheme.IconText(GameIcon.Forestry, $"{log.Compartments.Count} részlet · {sum.Hectares:0.##} ha · {HudTheme.Timber(sum.Volume)}");
         ImGui.End();
     }
 
@@ -318,20 +310,32 @@ sealed partial class Viewport
         if (!ShowCompartmentSelection) return;
         var parcel = selection.Parcel;
         var edges = selection.Drawing ? selection.DraftOutline : selection.Outline;
+        if (!selection.Drawing && selection.Preview == null && !showManagement && WorldInteractionController.IsForestryTool(interaction.ActiveTool)) {
+            DrawCompartmentNames(fieldScope.Parcel);
+            return;
+        }
         if (!selection.Drawing && parcel == null) { DrawCompartmentNames(null); return; }
         var draw = ImGui.GetBackgroundDrawList();
-        var transform = modelView * projection;
-        Vec2 At(int tile, float u, float v) {
-            var point = world.SelectionPoint(tile,u,v);
-            var clip = new Vector4(point, 1) * transform;
-            return new((.5f + .5f * clip.X / clip.W) * Width, (.5f - .5f * clip.Y / clip.W) * Height);
+        uint ink = ImGui.GetColorU32(selection.Error == null ? HudTheme.AmberAccent : HudTheme.Bad);
+        if (selection.Drawing) {
+            var corners = selection.Corners;
+            if (corners.Count == 0) return;
+            DrawFieldOutline(edges, ink);
+            if (!selection.BoundaryClosed || selection.Error != null) {
+                for (int i = 1; i < corners.Count; i++)
+                    FieldLine(FieldPoint(corners[i-1]),FieldPoint(corners[i]),ink);
+                if (selection.Error != null) FieldLine(FieldPoint(corners[^1]),FieldPoint(corners[0]),ink);
+            }
+            for (int i = 0; i < corners.Count; i++) FieldMarker(FieldPoint(corners[i]),ink,i == 0);
+            int count = selection.DraftTiles?.Count ?? 0;
+            string area = count == 0 ? $"{corners.Count} pont" : $"{count} csempe · {count * world.TileArea / 10000:0.##} ha";
+            string hint = selection.BoundaryClosed ? "Húzd a sarkokat · Enter ment" :
+                corners.Count >= 3 ? "Kattints a kezdőpontra" : "Jelöld a következő sarkot";
+            PlaceWorldLabel(corners[^1], selection.Error ?? $"{area} · {hint}",
+                selection.Error == null ? SelectionStyle.Sand : SelectionStyle.Clay, out _);
+            return;
         }
-        Vec2 top = new(0, float.PositiveInfinity);
-        if (selection.Drawing) return;
-        foreach (var edge in edges) {
-            var a = At(edge.Tile,edge.U0,edge.V0);
-            if (a.X >= 0 && a.X <= Width && a.Y >= 0 && a.Y < top.Y) top = a;
-        }
+        var top = DrawFieldOutline(edges, ink);
         if (selection.Preview is {} preview) {
             float radius = (float)zoom * .15f;
             // Far away the stem marks would merge into one smudge: the compartment label below carries the count instead.
@@ -342,14 +346,14 @@ sealed partial class Viewport
                 bool marked = preview.Marks.Contains(stem.Id);
                 if (marked) order++;
                 if (!separate) continue;
-                var at = At(stem.Tile,stem.U,stem.V);
+                var at = FieldPoint(stem.Tile,stem.U,stem.V);
                 if (at.X < -12 || at.X > Width+12 || at.Y < -12 || at.Y > Height+12) continue;
                 projectedStems.Add((at, stem.Id));
                 if (!marked) { CompartmentPanel.DrawTreeChoice(draw, preview, stem.Id, at, Math.Min(radius, 9)); continue; }
                 // A felling mark lies on the ground around the stem foot, so it follows the slope like the boundary does.
                 for (int i = 0; i < ring.Length; i++) {
                     float angle = i * MathF.Tau / ring.Length;
-                    ring[i] = At(stem.Tile, stem.U + StemRingTiles * MathF.Cos(angle), stem.V + StemRingTiles * MathF.Sin(angle));
+                    ring[i] = FieldPoint(stem.Tile, stem.U + StemRingTiles * MathF.Cos(angle), stem.V + StemRingTiles * MathF.Sin(angle));
                 }
                 draw.AddPolyline(ref ring[0], ring.Length, 0xff293228, ImDrawFlags.Closed, 3.8f);
                 draw.AddPolyline(ref ring[0], ring.Length, 0xff80d2ff, ImDrawFlags.Closed, 1.8f);
@@ -359,12 +363,14 @@ sealed partial class Viewport
             }
             if (!UiCapturesPointer && PickProjectedStem(ImGui.GetMousePos()) is {} hit) CompartmentPanel.StemHint(preview,hit);
         }
-        if (!selection.Drawing && float.IsFinite(top.Y) && !showManagement) {
+        if (!showManagement) {
             string name = world.Logistics.CompartmentName(parcel.Number);
             string label = selection.Preview is {} plan ? $"{name} · {plan.Marks.Count} jelölt fa" : name;
             // With the compartment tool the order plate itself is the label: name field, orders and figures in one box.
             if (selection.Preview == null && !selection.Computing && interaction.ActiveTool == TerrainEditTool.Compartment) {
-                if (PlaceScreenBox(top, orderPlateSize, ImGui.GetColorU32(HaulInk(SelectionStyle.Sand)), out var bounds)) DrawCompartmentOrders(parcel, bounds);
+                if (PlaceScreenBox(top, orderPlateSize, ink, out var bounds) ||
+                    PlaceScreenBox(FieldPoint(LabelTile(parcel)), orderPlateSize, ink, out bounds))
+                    DrawCompartmentOrders(parcel, bounds);
             } else PlaceScreenLabel(top, label, SelectionStyle.Sand, out _);
         }
         DrawCompartmentNames(parcel);

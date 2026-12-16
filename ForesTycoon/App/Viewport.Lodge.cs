@@ -662,7 +662,7 @@ namespace ForesTycoon
                     if (ActionTile(GameIcon.Environment, "Térképrétegek", showManagement,
                             "Víz, talaj, egészség, állomány és teendők térképe (M).")) showManagement = !showManagement;
                     if (ActionTile(GameIcon.Inspect, "Vizsgálat", interaction.ActiveTool == TerrainEditTool.Inspect,
-                            "Egérrel mutatott csempe adatai.")) SelectTool(TerrainEditTool.Inspect);
+                            "Kattintással rögzítheted a csempe adatait. Esc feloldja a rögzítést.")) SelectTool(TerrainEditTool.Inspect);
                     CompartmentToolButton();
                     break;
                 case Verb.Tend:
@@ -683,7 +683,7 @@ namespace ForesTycoon
                 case Verb.Build:
                     ToolIcon(GameIcon.Road, TerrainEditTool.Road, "Útépítés", "4",
                         "Az erdei út minden munkát szolgál: ültetést, ápolást, kitermelést és szállítást.");
-                    ToolIcon(GameIcon.RoadRemove, TerrainEditTool.RoadRemove, "Útbontás", "5", "Húzással eltávolítja az utat.");
+                    ToolIcon(GameIcon.RoadRemove, TerrainEditTool.RoadRemove, "Útbontás", "5", "Húzd végig a bontandó szakaszon, majd hagyd jóvá a bontást.");
                     ToolIcon(GameIcon.RoadRepair, TerrainEditTool.RoadRepair, "Útjavítás", "9",
                         "Húzással jelöld ki a kopott szakaszt: a hibás csempék újjá válnak. A makadám gyorsabban romlik.");
                     ToolIcon(GameIcon.Calendar, TerrainEditTool.RoadMaintenance, "Fenntartás", "", "Automatikus útfenntartás. Jelöld ki a fenntartandó fuvarút két végpontját.");
@@ -712,8 +712,11 @@ namespace ForesTycoon
             if (interaction.ActiveTool == TerrainEditTool.Compartment || verb is Verb.Tend or Verb.Produce or Verb.Build && interaction.ActiveTool != TerrainEditTool.Inspect)
             {
                 ImGui.Separator();
-                DrawToolOptions(interaction.ActiveTool);
-                if (WorldInteractionController.IsForestryTool(interaction.ActiveTool)) ImGui.TextColored(HudTheme.AmberAccent, ForestryScope());
+                if (interaction.Pending != null) DrawWorkConfirmation();
+                else {
+                    DrawToolOptions(interaction.ActiveTool);
+                    if (WorldInteractionController.IsForestryTool(interaction.ActiveTool)) ImGui.TextColored(HudTheme.AmberAccent, ForestryScope());
+                }
             }
             ImGui.PopTextWrapPos();
             EndPanel();

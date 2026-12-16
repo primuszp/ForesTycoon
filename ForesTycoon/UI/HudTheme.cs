@@ -144,18 +144,21 @@ namespace ForesTycoon
         }
 
         /// <summary>Wide button with an icon and a label, used in sub-bars and windows.</summary>
-        internal static bool LabeledIconButton(string label, GameIcon icon, bool active, float height = 30f, string tooltip = null)
+        internal static bool LabeledIconButton(string label, GameIcon icon, bool active, float height = 30f, string tooltip = null, bool enabled = true, float minWidth = 0)
         {
             ImDrawListPtr dl = ImGui.GetWindowDrawList();
             NVec2 text = ImGui.CalcTextSize(label);
             float iconSize = height - 8f;
-            NVec2 size = new(iconSize + text.X + 22f, height);
+            NVec2 size = new(Math.Max(minWidth, iconSize + text.X + 22f), height);
             NVec2 min = ImGui.GetCursorScreenPos();
+            if (!enabled) ImGui.BeginDisabled();
             bool clicked = ImGui.InvisibleButton("##" + label, size);
-            bool hovered = ImGui.IsItemHovered();
+            bool hovered = ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled);
+            if (!enabled) ImGui.EndDisabled();
             ButtonSkin(dl, "##" + label, min, min + size, 5f, hovered, active, rim: 1.6f);
             GameIcons.Draw(dl, icon, min + new NVec2(5, 4), iconSize, GameIcons.Color(Parchment));
             dl.AddText(min + new NVec2(iconSize + 12f, (height - text.Y) * 0.5f), GameIcons.Color(Parchment), label);
+            if (!enabled) dl.AddRectFilled(min, min + size, 0x870d100d, 5f);
             if (hovered && tooltip != null) Tooltip(label, null, tooltip);
             return clicked;
         }

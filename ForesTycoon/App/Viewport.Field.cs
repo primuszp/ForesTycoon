@@ -1,0 +1,150 @@
+using System;
+using System.Linq;
+using ImGuiNET;
+using OpenTK.Mathematics;
+using Vec2 = System.Numerics.Vector2;
+
+namespace ForesTycoon;
+
+sealed partial class Viewport
+{
+    private void ReviewCompartmentHarvest(int tile)
+    {
+        showManagement = false;
+        SelectTool(TerrainEditTool.HarvestForest);
+        interaction.ReviewHarvest(tile, tile);
+    }
+
+    private void ConfirmFieldWork()
+    {
+        if (interaction.Pending is not { } work) return;
+        if (!interaction.ConfirmPending()) {
+            ShowToast("A kijelölés megváltozott. Jelöld ki újra a területet.", HudTheme.Bad);
+            return;
+        }
+        if (interaction.ActiveTool == TerrainEditTool.HarvestForest) forestryReleaseTile = work.End;
+    }
+
+    private void DrawWorkConfirmation()
+    {
+        var (start, end) = interaction.Pending.Value;
+        bool road = interaction.ActiveTool == TerrainEditTool.RoadRemove;
+        string summary = road ? $"{world.RoadPreviewCount} útcsempe" : ForestSummary(start, end);
+        ImGui.TextColored(HudTheme.AmberAccent, summary);
+        if (ImGui.GetContentRegionAvail().X > ImGui.CalcTextSize(summary).X + 330) ImGui.SameLine(0, 24);
+        if (HudTheme.PrimaryButton(road ? "Út bontása · Enter" : "Teljes kitermelés · Enter")) ConfirmFieldWork();
+        ImGui.SameLine();
+        if (ImGui.Button("Mégse · Esc")) interaction.CancelGesture();
+    }
+
+    private static void FieldMarker(Vec2 at, uint ink, bool first)
+    {
+        var draw = ImGui.GetBackgroundDrawList();
+        float radius = first ? 7 : 5;
+        draw.AddCircleFilled(at, radius + 1.5f, 0xff202820);
+        draw.AddCircle(at, radius, ink, 20, 2);
+        if (first) draw.AddCircleFilled(at, 2.5f, ink);
+    }
+
+    private Matrix4 fieldTransform;
+    private Vec2 FieldPoint(int tile, float u = .5f, float v = .5f)
+    {
+        var clip = new Vector4(world.SelectionPoint(tile,u,v), 1) * fieldTransform;
+        return new((.5f + .5f * clip.X / clip.W) * Width, (.5f - .5f * clip.Y / clip.W) * Height);
+    }
+
+    private static void FieldLine(Vec2 a, Vec2 b, uint ink)
+    {
+        var draw = ImGui.GetBackgroundDrawList();
+        draw.AddLine(a, b, 0xc020281e, 4);
+        draw.AddLine(a, b, ink, 1.8f);
+    }
+
+    private Vec2 DrawFieldOutline(ForestBoundary.Span[] edges, uint ink)
+    {
+        Vec2 top = new(0, float.PositiveInfinity);
+        foreach (var edge in edges) {
+            var a = FieldPoint(edge.Tile,edge.U0,edge.V0);
+            FieldLine(a, FieldPoint(edge.Tile,edge.U1,edge.V1), ink);
+            if (a.X >= 0 && a.X <= Width && a.Y >= 0 && a.Y < top.Y) top = a;
+        }
+        return top;
+    }
+
+    private (TerrainMap Map, int Start, int End, ForestCompartment Parcel) fieldScope;
+    private ForestBoundary.Span[] fieldEdges = [];
+    private int[] fieldTiles = [];
+    private double fieldVolume, fieldMeasureTime;
+
+    private string ForestSummary(int start, int end)
+    {
+        var parcel = start == end ? world.Logistics.CompartmentAt(end) : null;
+        var key = (world.Map, start, end, parcel);
+        if (fieldScope != key) {
+            fieldScope = key;
+            if (parcel != null) fieldTiles = parcel.Tiles;
+            else {
+                Span<int> tiles = stackalloc int[TerrainMap.MaximumAreaTiles];
+                int count = world.Map.GetTileRectangle(start, end, tiles);
+                fieldTiles = tiles[..count].ToArray();
+            }
+            fieldEdges = ForestBoundary.SelectionOutline(fieldTiles, world.Map.Settings.TileRows).ToArray();
+            fieldMeasureTime = double.NegativeInfinity;
+        }
+        string name = parcel != null ? world.Logistics.CompartmentName(parcel.Number) :
+            start == end ? "1 csempe" : $"Téglalap · {fieldTiles.Length} csempe";
+        double area = fieldTiles.Length * world.TileArea / 10000;
+        var tool = interaction.ActiveTool;
+        string amount;
+        if (tool is TerrainEditTool.PlantForest or TerrainEditTool.TendPlantation) {
+            var cost = tool == TerrainEditTool.PlantForest ? Tune.PlantingCostPerHa : Tune.TendingCostPerHa;
+            amount = $"~{world.Tuning[cost] * area:N0} eFt";
+        } else {
+            if (ImGui.GetTime() - fieldMeasureTime > 2) {
+                fieldVolume = parcel != null ? StatsOf(parcel).Volume : CompartmentPanel.Measure(world, fieldTiles).Volume;
+                fieldMeasureTime = ImGui.GetTime();
+            }
+            amount = $"készlet ~{HudTheme.Timber(fieldVolume)}";
+        }
+        return $"{name} · {area:0.##} ha · {amount}";
+    }
+
+    private void DrawFieldWork()
+    {
+        var tool = interaction.ActiveTool;
+        var pending = interaction.Pending;
+        int end = pending?.End ?? world.HoveredTileId;
+        if (end < 0 || pending == null && imgui.WantCaptureMouse) return;
+        if (tool is TerrainEditTool.Road or TerrainEditTool.RoadRemove) {
+            int from = pending?.Start ?? interaction.RoadDragStartTileId;
+            if (from < 0) return;
+            bool remove = tool == TerrainEditTool.RoadRemove;
+            var colour = remove ? SelectionStyle.Clay : SelectionStyle.Sand;
+            uint ink = ImGui.GetColorU32(HaulInk(colour));
+            FieldMarker(FieldPoint(from), ink, true);
+            if (end != from) FieldMarker(FieldPoint(end), ink, false);
+            int count = world.RoadPreviewCount;
+            string label;
+            if (remove) label = count == 0 ? "Nincs bontható út" : $"Útbontás · {count} csempe";
+            else {
+                var estimate = RoadEstimate(from, end);
+                label = $"Út · {count} csempe · ~{estimate.Cost:N0} eFt";
+                if (estimate.InvalidTile >= 0) {
+                    FieldMarker(FieldPoint(estimate.InvalidTile), ImGui.GetColorU32(HudTheme.Bad), true);
+                    PlaceWorldLabel(estimate.InvalidTile, "Akadály", SelectionStyle.Clay, out _);
+                } else if (!estimate.HasLanding) label += " · nincs saranghely";
+            }
+            PlaceWorldLabel(end, label, colour, out _);
+            return;
+        }
+        if (!WorldInteractionController.IsForestryTool(tool)) return;
+        int start = pending?.Start ?? (interaction.IsForestryDragging ? interaction.ForestryDragStartTileId : end);
+        string work = tool switch {
+            TerrainEditTool.PlantForest => "Ültetés", TerrainEditTool.TendPlantation => "Ápolás",
+            TerrainEditTool.ThinForest => "Gyérítés", _ => "Kitermelés" };
+        string summary = ForestSummary(start, end);
+        var tint = tool == TerrainEditTool.HarvestForest ? SelectionStyle.Clay : SelectionStyle.Sand;
+        DrawFieldOutline(fieldEdges, ImGui.GetColorU32(HaulInk(tint)));
+        PlaceWorldLabel(end, $"{work} · {summary}", tint, out _);
+    }
+}
