@@ -79,7 +79,7 @@ sealed partial class Viewport
     private string ForestSummary(int start, int end)
     {
         var parcel = start == end ? world.Logistics.CompartmentAt(end) : null;
-        var key = (world.Map, start, end, parcel);
+        var key = parcel == null ? (world.Map, start, end, parcel) : (world.Map, -1, -1, parcel);
         if (fieldScope != key) {
             fieldScope = key;
             if (parcel != null) fieldTiles = parcel.Tiles;
@@ -137,7 +137,7 @@ sealed partial class Viewport
             PlaceWorldLabel(end, label, colour, out _);
             return;
         }
-        if (!WorldInteractionController.IsForestryTool(tool)) return;
+        if (!WorldInteractionController.IsForestryTool(tool) || management.Selection.EditingStems) return;
         int start = pending?.Start ?? (interaction.IsForestryDragging ? interaction.ForestryDragStartTileId : end);
         string work = tool switch {
             TerrainEditTool.PlantForest => "Ültetés", TerrainEditTool.TendPlantation => "Ápolás",

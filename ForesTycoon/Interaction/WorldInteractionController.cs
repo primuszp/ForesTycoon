@@ -42,7 +42,8 @@ namespace ForesTycoon
         private int[] pendingParcel;
         private ulong pendingRoadVersion;
         public bool IsForestryDragging => forestryDragStartTileId >= 0;
-        public bool IsRoadRemoval { get; private set; }
+        private bool IsRoadRemoval => ActiveTool == TerrainEditTool.RoadRemove;
+        internal Func<bool> EditingStems { get; init; }
         public bool BuildOwnedPlant { get; set; }
         public ForestIndustry Industry { get; set; } = ForestIndustry.Sawmill;
         public int ThinningPercent { get; set; } = 30;
@@ -91,7 +92,6 @@ namespace ForesTycoon
 
             if (!IsRoadTool(ActiveTool)) return;
             roadDragStartTileId = world.HoveredTileId;
-            IsRoadRemoval = ActiveTool == TerrainEditTool.RoadRemove;
         }
 
         public void UpdateGesture()
@@ -105,7 +105,10 @@ namespace ForesTycoon
                     ActiveTool is TerrainEditTool.HarvestForest or TerrainEditTool.ThinForest);
                 return;
             }
-            if (IsForestryTool(ActiveTool) && !IsForestryDragging) { HoverScope(); return; }
+            if (IsForestryTool(ActiveTool) && !IsForestryDragging) {
+                if (EditingStems?.Invoke() != true) HoverScope();
+                return;
+            }
 
             if (!IsRoadDragging) return;
             if (ActiveTool == TerrainEditTool.RoadMaintenance) world.SetMaintenancePreview(roadDragStartTileId, world.HoveredTileId);
@@ -255,7 +258,6 @@ namespace ForesTycoon
             hoverScope = null;
             roadDragStartTileId = -1;
             forestryDragStartTileId = -1;
-            IsRoadRemoval = false;
         }
     }
 }

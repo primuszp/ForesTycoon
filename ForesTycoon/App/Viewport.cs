@@ -847,7 +847,8 @@ namespace ForesTycoon
         {
             if (e.Key == Keys.Escape && worldLoad.Pending) { worldLoad.Cancel(); return; }
             if (!SceneInputEnabled || imgui != null && ImGui.GetIO().WantTextInput) return;
-            if (interaction.Pending != null && e.Key is Keys.Enter or Keys.KeyPadEnter or Keys.Escape) {
+            if (interaction.Pending != null && !management.Selection.Drawing && !management.Selection.EditingStems &&
+                e.Key is Keys.Enter or Keys.KeyPadEnter or Keys.Escape) {
                 if (!e.IsRepeat) {
                     if (e.Key == Keys.Escape) interaction.CancelGesture();
                     else ConfirmFieldWork();

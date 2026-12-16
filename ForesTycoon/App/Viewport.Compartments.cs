@@ -310,7 +310,7 @@ sealed partial class Viewport
         if (!ShowCompartmentSelection) return;
         var parcel = selection.Parcel;
         var edges = selection.Drawing ? selection.DraftOutline : selection.Outline;
-        if (!selection.Drawing && selection.Preview == null && !showManagement && WorldInteractionController.IsForestryTool(interaction.ActiveTool)) {
+        if (!selection.Drawing && !selection.EditingStems && !showManagement && WorldInteractionController.IsForestryTool(interaction.ActiveTool)) {
             DrawCompartmentNames(fieldScope.Parcel);
             return;
         }

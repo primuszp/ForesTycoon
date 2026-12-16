@@ -85,6 +85,10 @@ namespace ForesTycoon
             DrawEnvironmentWindow();
             DrawManagementWindow();
             DrawTreatmentPlan();
+            // The map table can start an edit while an unrelated terrain command awaits Enter.
+            if (interaction.ActiveTool != TerrainEditTool.Compartment && (management.Selection.Drawing ||
+                management.Selection.EditingStems && interaction.ActiveTool != TerrainEditTool.ThinForest))
+                SelectTool(TerrainEditTool.Compartment);
             DrawParcelStemWindow();
             DrawCompartmentRegister();
             DrawGraphicsWindow();
@@ -1321,6 +1325,10 @@ namespace ForesTycoon
             HudTheme.IconText(GameIcon.Vehicles, "4. Járművek (V): küldd a gépeket és a rönkszállítót a vágásra.");
             HudTheme.IconText(GameIcon.Plant, "5. Telepíts új erdőt a letermelt helyekre.");
 
+            ImGui.SeparatorText("Műveletek a terepen");
+            ImGui.TextWrapped("Vizsgálatkor kattintással rögzítheted az adatlapot. Erdészeti munkánál a kattintás az egész részletre, a húzás a kijelölt téglalapra vonatkozik.");
+            ImGui.TextWrapped("A kezdőpontra kattintva zárd le a határt. Húzd a sarkokat a javításhoz. A Backspace visszavonja a módosítást, az Enter ment.");
+            ImGui.TextWrapped("Útbontás és teljes kitermelés előtt nézd át a kijelölést. Enterrel jóváhagyhatod, Esc-pel elvetheted.");
             ImGui.SeparatorText("Kamera");
             HudTheme.KeyValue("Bal húzás", "forgatás (Vizsgálat eszközzel)");
             HudTheme.KeyValue("Jobb húzás", "mozgatás");
@@ -1332,7 +1340,7 @@ namespace ForesTycoon
             ImGui.SeparatorText("Gyorsbillentyűk");
             HudTheme.KeyValue("Q / W / E / R / T", "Megfigyel / Gondoz / Termel / Épít / Szállít");
             HudTheme.KeyValue("1 – 8", "eszközök közvetlenül");
-            HudTheme.KeyValue("Esc", "vissza a Vizsgálat eszközhöz");
+            HudTheme.KeyValue("Esc", "mégse vagy vissza a vizsgálathoz");
             HudTheme.KeyValue("Space", "szünet");
             HudTheme.KeyValue("V / F / K / M / G", "járművek / erdészet / környezet / erdőgazdálkodás / grafika");
             HudTheme.KeyValue("F12", "fejlesztői eszközök");

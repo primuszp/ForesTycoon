@@ -277,10 +277,45 @@ public class WorldInteractionControllerTests
         Assert.Equal(["harvest-area:12:27"],world.Events.Where(e => e.StartsWith("harvest")));
     }
 
+    [Fact]
+    public void AThinningPreviewOwnsHoverUntilItCloses()
+    {
+        var world = new RecordingWorld { HoveredTileId = 12 };
+        bool editing = false;
+        var controller = new WorldInteractionController(world) {
+            EditingStems = () => editing,
+            PreviewThinning = (_,_,_) => editing = true
+        };
+        controller.SelectTool(TerrainEditTool.ThinForest);
+        controller.BeginPrimaryGesture();
+        controller.EndPrimaryGesture(false);
+        world.Events.Clear();
+        world.Compartment = [34,35];
+        world.HoveredTileId = 34;
+        controller.UpdateGesture();
+        Assert.Empty(world.Events);
+        editing = false;
+        controller.UpdateGesture();
+        Assert.Contains("forestry-preview:34:34:True", world.Events);
+    }
+
+    [Fact]
+    public void EmptyRoadStrokeDoesNotOfferConfirmation()
+    {
+        var world = new RecordingWorld { HoveredTileId = 12, RoadPreviewCount = 0 };
+        var controller = new WorldInteractionController(world);
+        controller.SelectTool(TerrainEditTool.RoadRemove);
+        controller.BeginPrimaryGesture();
+        controller.EndPrimaryGesture(false);
+        Assert.Null(controller.Pending);
+        Assert.False(controller.ConfirmPending());
+        Assert.DoesNotContain(world.Events,e => e.StartsWith("road:"));
+    }
+
     private sealed class RecordingWorld : IWorldInteractionTarget
     {
         public int HoveredTileId { get; set; } = -1;
-        public int RoadPreviewCount => 1;
+        public int RoadPreviewCount { get; set; } = 1;
         public ulong NavigationVersion { get; set; }
         public int SelectedNodeId { get; set; } = -1;
         public List<string> Events { get; } = new();

@@ -22,6 +22,7 @@ internal sealed class CompartmentSelection
     internal IReadOnlySet<int> SelectedTiles { get; private set; }
     internal IReadOnlySet<int> DraftTiles { get; private set; }
     internal CompartmentThinningPreview Preview { get; private set; }
+    internal bool EditingStems => Preview != null || Computing;
     private WorkResult<CompartmentThinningPreview> pending;
     private IEnumerator<int> work;
     private bool started;

@@ -50,7 +50,7 @@ namespace ForesTycoon
                     if (world.Tuning[Tune.ForestWorkReach] > 0) world.Graphics.ShowGrid = false;
                     interaction = new WorldInteractionController(world) { TargetPicked = SendTargetPicked, HaulStopPicked = PickHaulStop,
                         CompartmentPoint = PickCompartmentPoint, CompartmentReleased = () => management.Selection.ReleaseStroke(world),
-                        PreviewThinning = PreviewThinGesture };
+                        EditingStems = () => management.Selection.EditingStems, PreviewThinning = PreviewThinGesture };
                     if (profileNetwork) {
                         world.Graphics.CurvedEstate = true;
                         ShowTraffic(world.Logistics.Trucks.Find(t => t.Source != null && t.OnHaul)

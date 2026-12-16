@@ -715,7 +715,8 @@ namespace ForesTycoon
                 if (interaction.Pending != null) DrawWorkConfirmation();
                 else {
                     DrawToolOptions(interaction.ActiveTool);
-                    if (WorldInteractionController.IsForestryTool(interaction.ActiveTool)) ImGui.TextColored(HudTheme.AmberAccent, ForestryScope());
+                    if (WorldInteractionController.IsForestryTool(interaction.ActiveTool) && !management.Selection.EditingStems)
+                        ImGui.TextColored(HudTheme.AmberAccent, ForestryScope());
                 }
             }
             ImGui.PopTextWrapPos();
