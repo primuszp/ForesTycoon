@@ -40,7 +40,7 @@ internal sealed class CompartmentSelection
         var plan = owner.TreatmentAt(tile);
         if (Parcel != parcel || treatment != plan) ClearPreview();
         if (Parcel != parcel) {
-            Outline = parcel == null ? [] : ForestBoundary.SelectionOutline(parcel.Tiles, world.Map.Settings.TileRows).ToArray();
+            Outline = parcel == null ? [] : Edges(parcel.Corners, parcel.Tiles, world);
             SelectedTiles = parcel?.Tiles.ToHashSet();
         }
         Parcel = parcel;
@@ -53,13 +53,13 @@ internal sealed class CompartmentSelection
         if (Parcel == null) return;
         BeginBoundary();
         EditingBoundary = Parcel;
-        Corners.AddRange(Parcel.Corners);
+        Corners.AddRange(Parcel.Corners); traced.AddRange(Parcel.Corners);
         CloseBoundary(world);
     }
 
     internal void EndBoundary()
     {
-        Corners.Clear(); DraftOutline = []; DraftTiles = null; Error = null; Drawing = BoundaryClosed = false;
+        Corners.Clear(); traced.Clear(); DraftOutline = []; DraftTiles = null; Error = null; Drawing = BoundaryClosed = false;
         EditingBoundary = null; strokeStart = movingCorner = -1; movedCorners.Clear();
     }
 
@@ -107,15 +107,22 @@ internal sealed class CompartmentSelection
 
     internal void AddPoint(GameWorld world, int tile)
     {
-        if (!Drawing || BoundaryClosed || tile < 0 || Corners.Count > 0 && (Corners[^1] == tile || Corners[0] == tile)) return;
-        // A straight run of sampled tiles needs only its two ends.
-        if (Corners.Count >= 2) {
-            int rows = world.Map.Settings.TileRows, a = Corners[^2], b = Corners[^1];
-            long dx = b / rows - a / rows, dy = b % rows - a % rows;
-            long ex = tile / rows - b / rows, ey = tile % rows - b % rows;
-            if (dx * ey == dy * ex && dx * ex + dy * ey > 0) Corners.RemoveAt(Corners.Count - 1);
+        if (!Drawing || BoundaryClosed || tile < 0 || traced.Contains(tile)) return;
+        traced.Add(tile);
+        Rehull(world);
+    }
+
+    // A compartment is convex, so a wobbly hand stroke becomes the hull of everything it touched.
+    private readonly List<int> traced = new();
+    private void Rehull(GameWorld world)
+    {
+        int rows = world.Map.Settings.TileRows;
+        Corners.Clear();
+        if (traced.Count > 0) {
+            var hull = ForestBoundary.ConvexHull(traced, rows);
+            int start = Math.Max(0, Array.IndexOf(hull, traced[0]));
+            for (int i = 0; i < hull.Length; i++) Corners.Add(hull[(start + i) % hull.Length]);
         }
-        Corners.Add(tile);
         UpdateBoundary(world);
     }
 
@@ -125,8 +132,9 @@ internal sealed class CompartmentSelection
             Corners[previous.Index] = previous.Tile; UpdateBoundary(world); return;
         }
         if (Corners.Count == 0) return;
+        if (BoundaryClosed) { traced.Clear(); traced.AddRange(Corners); }
         ReopenBoundary();
-        Corners.RemoveAt(Corners.Count - 1); UpdateBoundary(world);
+        traced.RemoveAt(traced.Count - 1); Rehull(world);
     }
 
     private void UpdateBoundary(GameWorld world)
@@ -138,6 +146,9 @@ internal sealed class CompartmentSelection
         if (!ForestBoundary.TryFill(Corners.ToArray(), world.Map.Settings.TileColumns, rows, out var tiles)) {
             Error = "A vonal önmagát metszi vagy nem zár közre területet."; return;
         }
+        if (!Convex(Corners, rows)) {
+            Error = "Az erdőrészlet csak konvex lehet: minden sarok kifelé álljon."; return;
+        }
         if (Array.Exists(tiles, t => world.Logistics.CompartmentAt(t) is {} owner && owner != EditingBoundary)) {
             Error = "A határ átfed egy meglévő részlettel."; return;
         }
@@ -148,8 +159,52 @@ internal sealed class CompartmentSelection
         if (!ForestBoundary.HasSinglePerimeter(footprint, rows)) {
             Error = "A keskeny átjárónál megszakad a részlethatár. Húzd kijjebb a vonalat, hogy egyetlen zárt területet kapj."; return;
         }
-        DraftOutline = ForestBoundary.SelectionOutline(tiles, rows).ToArray();
+        DraftOutline = Edges(Corners, tiles, world);
         DraftTiles = footprint;
+    }
+
+    /// <summary>
+    /// The two halves of a straight cut across the compartment's longer axis, at the median tile. A convex compartment
+    /// always gives two convex halves; null when a half would be too thin to stand alone or the parcel is not convex.
+    /// </summary>
+    internal static (int[] Corners, int[] Tiles)[] Halves(ForestCompartment parcel, int columns, int rows)
+    {
+        var tiles = parcel.Tiles;
+        int Span(Func<int, int> axis) => tiles.Max(axis) - tiles.Min(axis);
+        Func<int, int> along = Span(t => t / rows) >= Span(t => t % rows) ? t => t / rows : t => t % rows;
+        int cut = tiles.Select(along).Order().ElementAt(tiles.Length / 2);
+        var halves = new[] { tiles.Where(t => along(t) < cut).ToArray(), tiles.Where(t => along(t) >= cut).ToArray() };
+        var result = new (int[], int[])[2];
+        for (int i = 0; i < 2; i++) {
+            var corners = ForestBoundary.ConvexHull(halves[i], rows);
+            if (corners.Length < 3 || !ForestBoundary.TryFill(corners, columns, rows, out var filled) ||
+                filled.Length != halves[i].Length || !filled.All(halves[i].Contains)) return null;
+            result[i] = (corners, halves[i]);
+        }
+        return result;
+    }
+
+    // Older concave compartments keep their tile-following outline.
+    internal static ForestBoundary.Span[] Edges(IReadOnlyList<int> corners, int[] tiles, GameWorld world)
+    {
+        int rows = world.Map.Settings.TileRows;
+        return (Convex(corners, rows) ? ForestBoundary.ConvexOutline(corners, world.Map.Settings.TileColumns, rows)
+            : ForestBoundary.SelectionOutline(tiles, rows)).ToArray();
+    }
+
+    // Every turn goes the same way; straight-through corners are allowed. TryFill already rejected self-crossing.
+    internal static bool Convex(IReadOnlyList<int> corners, int rows)
+    {
+        int sign = 0;
+        for (int i = 0; i < corners.Count; i++) {
+            int a = corners[i], b = corners[(i + 1) % corners.Count], c = corners[(i + 2) % corners.Count];
+            long cross = (long)(b / rows - a / rows) * (c % rows - b % rows) - (long)(b % rows - a % rows) * (c / rows - b / rows);
+            int s = Math.Sign(cross);
+            if (s == 0) continue;
+            if (sign != 0 && s != sign) return false;
+            sign = s;
+        }
+        return true;
     }
 
     internal int FinishBoundary(GameWorld world, Action<int[]> define)

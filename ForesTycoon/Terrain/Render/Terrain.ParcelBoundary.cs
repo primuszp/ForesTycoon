@@ -11,7 +11,8 @@ partial class Terrain
     internal int BoundaryHover = -1;
 
     /// <summary>A compartment drawn on the map: its tiles, its boundary and the colour of its name.</summary>
-    internal readonly record struct CompartmentPlate(int[] Tiles, ForestBoundary.Span[] Edges, Color Colour);
+    /// <summary>Proposed plates are the forester's suggestions: same ground drawing, a fainter fill. A lit plate is the one under the pointer.</summary>
+    internal readonly record struct CompartmentPlate(int[] Tiles, ForestBoundary.Span[] Edges, Color Colour, bool Proposed = false, bool Lit = false);
     internal readonly List<CompartmentPlate> CompartmentPlates = new();
     private readonly Dictionary<int, int> plateOfTile = new();
     private readonly List<float> tileBreaks = new(), faceBreaks = new();
@@ -76,20 +77,30 @@ partial class Terrain
         DynamicPrimitiveBatch.Draw(PrimitiveTopology.Triangles, () => {
             foreach (var tile in visibleTiles) {
                 if (!plateOfTile.TryGetValue(tile.Id, out int plate)) continue;
-                DynamicPrimitiveBatch.Color4(Color.FromArgb(PlateFillAlpha, CompartmentPlates[plate].Colour));
+                var p = CompartmentPlates[plate];
+                DynamicPrimitiveBatch.Color4(Color.FromArgb(p.Lit ? PlateFillAlpha * 2 : p.Proposed ? PlateFillAlpha / 2 : PlateFillAlpha, p.Colour));
                 EmitSelectionTile(tile);
             }
         });
+        // A dark halo under the coloured line keeps it legible on light grass and dark soil alike.
+        using (RenderDevice.CreateStateScope().StrokeWidthPoints(5f))
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () => {
+                foreach (var plate in CompartmentPlates) {
+                    DynamicPrimitiveBatch.Color4(Color.FromArgb(plate.Proposed ? 40 : 80, 24, 28, 22));
+                    foreach (var edge in plate.Edges) GroundSpan(edge.Tile, new(edge.U0,edge.V0), new(edge.U1,edge.V1));
+                }
+            });
         using var stroke = RenderDevice.CreateStateScope().StrokeWidthPoints(2.6f);
         DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () => {
             foreach (var plate in CompartmentPlates) {
-                DynamicPrimitiveBatch.Color4(Color.FromArgb(240, plate.Colour));
+                DynamicPrimitiveBatch.Color4(Color.FromArgb(plate.Proposed ? Math.Min((int)plate.Colour.A, 170) : 255, plate.Colour));
                 foreach (var edge in plate.Edges) GroundSpan(edge.Tile, new(edge.U0,edge.V0), new(edge.U1,edge.V1));
             }
         });
     }
 
-    internal const int PlateFillAlpha = 84;
+    // Pale wash: the ground stays readable under it; hovered doubles it, a proposal or a dimmed plate halves it.
+    internal const int PlateFillAlpha = 52;
 
     private void GroundPath(Vector2 a, Vector2 b)
     {

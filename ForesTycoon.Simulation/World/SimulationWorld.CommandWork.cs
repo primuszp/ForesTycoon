@@ -92,6 +92,12 @@ partial class SimulationWorld
                     foreach (int unit in PublishPresentationWork()) yield return unit;
                 yield break;
             }
+            if (work == CompartmentWork.Merge) {
+                var other = record.C >= 1 && record.C <= Logistics.Compartments.Count ? Logistics.Compartments[record.C - 1] : null;
+                if (other != null && Logistics.MergeCompartments(parcel, other))
+                    foreach (int unit in PublishPresentationWork()) yield return unit;
+                yield break;
+            }
             if (work == CompartmentWork.Rename) {
                 if (parcel.Number == record.C) Logistics.RenameCompartment(parcel.Number, JsonSerializer.Deserialize<string>(record.RuleJson));
                 yield break;
@@ -146,6 +152,13 @@ partial class SimulationWorld
                 _ => throw new ArgumentException("Invalid compartment prescription.")
             };
             record = record with { Kind = kind, B = record.A };
+            // Machines enter a compartment from a road or trail on or beside it; without one no work can be ordered there.
+            // A guided estate already limits work to the network's reach (below), which may end short of the boundary.
+            if (Tuning[Tune.ForestWorkReach] <= 0 && Logistics.AccessOf(parcel).Entrance < 0) {
+                Logistics.Status = $"#{parcel.Number} · nincs út a részlethez. Építs utat vagy közelítőnyomot a határáig.";
+                lastForestryAction = ForestryActionResult.NoAccess;
+                yield break;
+            }
         }
         bool planting = record.Kind is WorldCommandKind.PlantForest or WorldCommandKind.PlantForestArea;
         bool tending = record.Kind == WorldCommandKind.TendPlantation;

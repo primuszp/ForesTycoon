@@ -26,9 +26,13 @@ internal sealed class CompartmentPanel
     private ForestCompartment mapParcel;
     private float mapZoom = 1;
     private Vec2 mapOffset;
+    // Ten hues that stay apart on grass, soil and canopy: no greens, mid saturation, and successive numbers
+    // (neighbours, as compartments are usually recorded side by side) jump across the wheel.
     private static readonly Color[] colours = {
-        Color.FromArgb(219, 120, 91), Color.FromArgb(243, 196, 76), Color.FromArgb(147, 198, 104),
-        Color.FromArgb(101, 181, 189), Color.FromArgb(197, 153, 210)
+        Color.FromArgb(232, 112, 84),  Color.FromArgb(84, 172, 232),  Color.FromArgb(242, 190, 70),
+        Color.FromArgb(172, 132, 226), Color.FromArgb(70, 200, 188),  Color.FromArgb(232, 112, 170),
+        Color.FromArgb(112, 136, 236), Color.FromArgb(236, 216, 150), Color.FromArgb(244, 146, 56),
+        Color.FromArgb(206, 176, 244)
     };
     internal static Color Colour(int number) => colours[(number - 1) % colours.Length];
 
@@ -139,7 +143,8 @@ internal sealed class CompartmentPanel
         ImGui.TextWrapped($"Csemete {phases[0]} · suháng {phases[1]} · fiatal {phases[2]} · érett {phases[3]} · idős {phases[4]} · hanyatló {phases[5]}");
         ImGui.TextWrapped($"Vadkár · {browsedTrees} érintett élő fa · összesen {browsedMetres:F2} m lerágott vezérhajtás");
         ForestryOfficePanel.DrawAccess(world, parcel);
-        bool unreachable = world.Logistics.SupervisionActive && !world.Logistics.AccessOf(parcel).Connected;
+        var access = world.Logistics.AccessOf(parcel);
+        bool unreachable = access.Entrance < 0 || world.Logistics.SupervisionActive && !access.Connected;
         StandStatisticsView.Draw(world, parcel, selected, unreachable);
         foreach (var site in world.Logistics.Sites)
             if (site.CompartmentNumber == parcel.Number)
@@ -194,7 +199,7 @@ internal sealed class CompartmentPanel
             if (ImGui.SmallButton("Üzemmód mentése"))
                 world.QueueCompartmentOrder(selected, conversion ? CompartmentWork.PlanConversion : continuous ? CompartmentWork.PlanContinuousCover : CompartmentWork.PlanRotation, intensity);
         }
-        ImGui.BeginDisabled(modified);
+        ImGui.BeginDisabled(modified || unreachable);
         ImGui.BeginDisabled(Selection.Computing);
         if (ImGui.SmallButton("Gyérítési előnézet · teljes részlet")) {
             Selection.RequestPreview(world, selected, plan.Percent);

@@ -984,7 +984,8 @@ namespace ForesTycoon
             bool projecting = showManagement && management.Project;
             UpdateRoadSurvey();
             if (interaction.ActiveTool != TerrainEditTool.Road) { networkPlan = null; networkMessage = null; }
-            world.Orders.RoadPlan = networkPlan?.Overlay;
+            world.Orders.RoadPlan = networkPlan?.Overlay ?? (compartmentRoadShown ? compartmentRoad?.Overlay : null);
+            compartmentRoadShown = false;
             world.SetManagementOverlay(networkPlan != null ? null : projecting ? management.OverlayColours(world) : showRoadBuffers ? roadSurvey?.Overlay : null);
             world.Graphics.HideTrees = projecting && management.ModelTrees;
             world.Graphics.ProjectCrownContours = projecting && management.Current == ManagementView.Lens.Stand;

@@ -132,6 +132,38 @@ internal sealed class RoadNetworkPlan
         }
     }
 
+    /// <summary>
+    /// The shortest buildable link from the network to a tile on or beside the compartment, as a one-stroke plan:
+    /// its overlay is the ghost road and TryQueue lays exactly that stroke. Null without a network or a buildable link.
+    /// </summary>
+    internal static RoadNetworkPlan ToCompartment(SimulationWorld world, ForestCompartment parcel, RoadPaving paving)
+    {
+        var map = world.Map;
+        int count = map.Tiles.Count;
+        var inside = parcel.Tiles.ToHashSet();
+        // Breadth-first from every network tile; the first tile touching the compartment ends the link.
+        // shortcut: the search ignores water and buildings, so a blocked nearest link gives no ghost; search buildable steps if that bites.
+        var from = new int[count];
+        Array.Fill(from, -1);
+        var queue = new Queue<int>();
+        for (int id = 0; id < count; id++)
+            if (map.IsNetworkTile(id)) { from[id] = id; queue.Enqueue(id); }
+        Span<int> next = stackalloc int[4];
+        while (queue.TryDequeue(out int tile)) {
+            bool touches = inside.Contains(tile);
+            int n = map.GetTileNeighbours(tile, next);
+            for (int i = 0; i < n && !touches; i++) touches = inside.Contains(next[i]);
+            if (touches && from[tile] != tile) {
+                var plan = new RoadNetworkPlan(world, paving, [new(from[tile], tile)]);
+                var quote = Inspect(world, from[tile], tile, paving);
+                return quote.Connected && quote.InvalidTile < 0 ? plan : null;
+            }
+            for (int i = 0; i < n; i++)
+                if (from[next[i]] < 0) { from[next[i]] = from[tile]; queue.Enqueue(next[i]); }
+        }
+        return null;
+    }
+
     internal bool IsCurrent(SimulationWorld world) => map == world.Map && revision == map.NavigationVersion;
 
     internal bool TryQueue(SimulationWorld world)

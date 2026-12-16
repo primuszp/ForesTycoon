@@ -7,6 +7,7 @@ public sealed class TreatmentPlannerTests
     {
         var world = FoundationPersistenceTests.FlatWorld();
         world.Forest.Clear();
+        world.Map.BuildRoadTilePath(17, 19, RoadPaving.Dirt); // the machines' way in, beside corner 34
         world.QueueCompartment([34,98,100,68,70,38]);
         world.ExecutePendingCommands();
         foreach (int tile in new[] {34,51,70,85})
@@ -114,11 +115,12 @@ public sealed class TreatmentPlannerTests
         Assert.True(s.ReleaseStroke(world)); Assert.True(s.BoundaryClosed);
         s.TracePoint(world,70,true); s.TracePoint(world,71,false); s.ReleaseStroke(world);
         Assert.Contains(71,s.Corners); s.UndoPoint(world);
-        Assert.Equal(corners,s.Corners);
+        int[] hull = [34,98,100,70,38]; // the traced L closes as its convex hull
+        Assert.Equal(hull,s.Corners);
         int anchor = -1;
         CompartmentPanel.ConfirmBoundary(world,s,id => anchor=id); world.ExecutePendingCommands();
         s.Select(world,anchor);
-        Assert.Equal(corners,s.Parcel.Corners);
+        Assert.Equal(hull,s.Parcel.Corners);
         world.QueueTreatmentPlan(anchor,0,[new(CompartmentWork.Thin,0,30)]); world.ExecutePendingCommands();
         s.EditBoundary(world);
         s.TracePoint(world,34,true); s.TracePoint(world,18,false); s.ReleaseStroke(world);

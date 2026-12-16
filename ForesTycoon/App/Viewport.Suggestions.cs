@@ -17,8 +17,8 @@ sealed partial class Viewport
     private void BuildSuggestions()
     {
         suggestions = CompartmentSuggester.Suggest(world, suggestionMinTiles);
-        int rows = world.Map.Settings.TileRows;
-        suggestionEdges = suggestions.Select(s => ForestBoundary.SelectionOutline(s.Tiles, rows).ToArray()).ToArray();
+        // The same straight convex outline a recorded compartment gets: no rounded, inset tile staircase.
+        suggestionEdges = suggestions.Select(s => CompartmentSelection.Edges(s.Corners, s.Tiles, world)).ToArray();
         suggestionCompartments = world.Logistics.Compartments.Count;
     }
 
@@ -71,15 +71,24 @@ sealed partial class Viewport
         if (float.IsFinite(min.X)) FocusBounds(min, max, Width * .5f, Height * .48f, 70);
     }
 
+    private bool ShowSuggestions => suggestionEdges != null && interaction.ActiveTool == TerrainEditTool.Compartment;
+
+    // Proposals lie on the ground like real compartments (Terrain.DrawCompartmentPlates), each in the colour it would get
+    // as the next compartment, only paler; road access is told in the list, not by colour.
+    private void AddSuggestionPlates(List<Terrain.CompartmentPlate> plates)
+    {
+        if (!ShowSuggestions) return;
+        int next = world.Logistics.Compartments.Count + 1;
+        for (int i = 0; i < suggestionEdges.Length; i++)
+            plates.Add(new(suggestions[i].Tiles, suggestionEdges[i], CompartmentPanel.Colour(next + i),
+                Proposed: i != hoveredSuggestion, Lit: i == hoveredSuggestion));
+    }
+
     private void DrawSuggestionOutlines()
     {
-        if (suggestionEdges == null || interaction.ActiveTool != TerrainEditTool.Compartment) return;
-        for (int i = 0; i < suggestionEdges.Length; i++) {
-            var colour = suggestions[i].Link == CompartmentLink.Connected ? HudTheme.Good : HudTheme.Bad;
-            colour.W = i == hoveredSuggestion ? 1 : .55f;
-            var top = DrawFieldOutline(suggestionEdges[i], ImGui.GetColorU32(colour));
-            if (i == hoveredSuggestion && float.IsFinite(top.Y))
-                PlaceScreenLabel(top, $"{i + 1}. {suggestions[i].StandText}", SelectionStyle.Sand, out _);
-        }
+        if (!ShowSuggestions || hoveredSuggestion < 0 || hoveredSuggestion >= suggestionEdges.Length) return;
+        var top = OutlineTop(suggestionEdges[hoveredSuggestion]);
+        if (float.IsFinite(top.Y))
+            PlaceScreenLabel(top, $"{hoveredSuggestion + 1}. {suggestions[hoveredSuggestion].StandText}", SelectionStyle.Sand, out _);
     }
 }

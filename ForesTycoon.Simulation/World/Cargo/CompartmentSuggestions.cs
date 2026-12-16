@@ -95,14 +95,59 @@ internal static class CompartmentSuggester
         for (int g = 0; g < groups.Count; g++) {
             if (groups[g].Count < minTiles) continue;
             var tiles = Clean(groups[g].ToHashSet(), columns, rows, region, g);
-            if (tiles.Count < minTiles) continue;
-            var corners = Trace(tiles, columns, rows);
-            if (corners == null || !ForestBoundary.TryFill(corners, columns, rows, out var filled) || !filled.ToHashSet().SetEquals(tiles)) continue;
-            var parcel = new ForestCompartment(0, corners, filled, Array.Empty<ForestBoundary.Span>());
             var key = groupKeys[g];
-            result.Add(new(filled, corners, key.Site, key.Species, key.Age, l.ProbeAccess(parcel)));
+            foreach (var piece in ConvexPieces(tiles, columns, rows, minTiles)) {
+                var corners = ForestBoundary.ConvexHull(piece, rows);
+                var filled = piece.Order().ToArray();
+                var parcel = new ForestCompartment(0, corners, filled, Array.Empty<ForestBoundary.Span>());
+                result.Add(new(filled, corners, key.Site, key.Species, key.Age, l.ProbeAccess(parcel)));
+            }
         }
         return result;
+    }
+
+    /// <summary>
+    /// Compartments are convex, so a site patch is cut into convex pieces: each grows from its lowest free tile and takes a
+    /// neighbour only while the hull of its tile centres still covers exactly its own tiles. Leftovers below the minimum stay free.
+    /// </summary>
+    internal static List<HashSet<int>> ConvexPieces(HashSet<int> tiles, int columns, int rows, int minTiles)
+    {
+        var pieces = new List<HashSet<int>>();
+        var free = new HashSet<int>(tiles);
+        while (free.Count > 0) {
+            int seed = free.Min();
+            var piece = new HashSet<int> { seed };
+            free.Remove(seed);
+            for (bool grew = true; grew && piece.Count < MaxTiles;) {
+                grew = false;
+                foreach (int t in piece.SelectMany(p => Neighbours(p, columns, rows)).Where(free.Contains).Distinct().Order().ToList()) {
+                    if (piece.Count >= MaxTiles) break;
+                    piece.Add(t);
+                    if (Exact(piece, columns, rows)) { free.Remove(t); grew = true; }
+                    else piece.Remove(t);
+                }
+            }
+            pieces.Add(piece);
+        }
+        // Scraps too small to stand alone join a neighbouring piece tile by tile, where it stays convex.
+        bool Small(HashSet<int> p) => p.Count < minTiles || ForestBoundary.ConvexHull(p, rows).Length < 3;
+        foreach (var scrap in pieces.Where(Small).ToList())
+            foreach (int t in scrap.ToList())
+                foreach (var host in pieces.Where(p => p != scrap && !Small(p) && p.Count < MaxTiles &&
+                             Neighbours(t, columns, rows).Any(p.Contains))) {
+                    host.Add(t);
+                    if (Exact(host, columns, rows)) { scrap.Remove(t); break; }
+                    host.Remove(t);
+                }
+        return pieces.Where(p => !Small(p)).ToList();
+    }
+
+    // The tiles are convex when filling their hull gives back the same tiles (a straight line counts too).
+    private static bool Exact(HashSet<int> piece, int columns, int rows)
+    {
+        var hull = ForestBoundary.ConvexHull(piece, rows);
+        if (hull.Length < 3) return true;
+        return ForestBoundary.TryFill(hull, columns, rows, out var filled) && filled.Length == piece.Count && filled.All(piece.Contains);
     }
 
     private static IEnumerable<int> Neighbours(int t, int columns, int rows)
@@ -147,37 +192,5 @@ internal static class CompartmentSuggester
         foreach (var (dx, dy) in new[] { (1, 1), (1, -1), (-1, 1), (-1, -1) })
             if (Has(dx, dy) && !Has(dx, 0) && !Has(0, dy)) return true;
         return false;
-    }
-
-    /// <summary>The boundary through the centres of the edge tiles, traced clockwise (Moore neighbourhood), collinear points dropped.</summary>
-    internal static int[] Trace(HashSet<int> tiles, int columns, int rows)
-    {
-        if (tiles.Count < 3) return null;
-        int start = tiles.Min();   // left-most column, lowest row
-        (int X, int Y)[] dirs = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)];
-        bool Has(int x, int y) => x >= 0 && x < columns && y >= 0 && y < rows && tiles.Contains(x * rows + y);
-        var path = new List<(int X, int Y)>();
-        int cx = start / rows, cy = start % rows, back = 6;   // we entered from the left
-        int limit = tiles.Count * 8 + 8;
-        do {
-            path.Add((cx, cy));
-            int found = -1;
-            for (int i = 1; i <= 8; i++) {
-                int d = (back + i) % 8;
-                if (Has(cx + dirs[d].X, cy + dirs[d].Y)) { found = d; break; }
-            }
-            if (found < 0) return null;
-            cx += dirs[found].X; cy += dirs[found].Y;
-            back = (found + 4) % 8;
-            if (--limit < 0) return null;
-        } while (cx != start / rows || cy != start % rows);
-        var corners = new List<(int X, int Y)>();
-        for (int i = 0; i < path.Count; i++) {
-            var a = path[(i + path.Count - 1) % path.Count]; var b = path[i]; var c = path[(i + 1) % path.Count];
-            if ((b.X - a.X) * (c.Y - b.Y) - (b.Y - a.Y) * (c.X - b.X) != 0 || (b.X - a.X) * (c.X - b.X) + (b.Y - a.Y) * (c.Y - b.Y) < 0)
-                corners.Add(b);
-        }
-        if (corners.Count < 3 || corners.Distinct().Count() != corners.Count) return null;
-        return corners.Select(p => p.X * rows + p.Y).ToArray();
     }
 }

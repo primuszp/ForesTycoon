@@ -63,8 +63,12 @@ internal static class ForestryOfficePanel
     internal static void DrawAccess(SimulationWorld world, ForestCompartment parcel)
     {
         var l = world.Logistics;
-        if (!l.SupervisionActive) return;
         var access = l.AccessOf(parcel);
+        if (access.Entrance < 0) {
+            HudTheme.IconText(GameIcon.Office, "Nincs út a részlethez · munkát csak út vagy közelítőnyom mellett lehet kiadni", new(.95f, .45f, .38f, 1));
+            return;
+        }
+        if (!l.SupervisionActive) return;
         var colour = access.Link switch {
             CompartmentLink.Connected => new System.Numerics.Vector4(.55f, .85f, .5f, 1),
             CompartmentLink.TooFar => HudTheme.AmberAccent,

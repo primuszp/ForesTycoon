@@ -83,6 +83,7 @@ public sealed class BrowsingDamageTests
             world.Forest.Clear();
             world.Forest.PaintInitialForest(new Dictionary<int, ForestSpecies> { [17] = ForestSpecies.Oak, [25] = ForestSpecies.Oak, [33] = ForestSpecies.Oak });
             world.QueueCompartment([18, 42, 44, 20]);
+            world.Map.BuildRoadTilePath(10, 11, RoadPaving.Dirt);   // work needs a road beside the compartment
             world.QueueCompartmentOrder(18, CompartmentWork.Plant, (int)ForestSpecies.Oak);
             world.ExecutePendingCommands();
             for (int tick = 0; tick < 18000; tick++) world.Update(1d / 30);
@@ -102,6 +103,7 @@ public sealed class BrowsingDamageTests
         using var world = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(9, 42), (_, _) => 2));
         world.Forest.Clear();
         world.QueueCompartment([18, 42, 44, 20]);
+        world.Map.BuildRoadTilePath(10, 11, RoadPaving.Dirt);   // work needs a road beside the compartment
         world.QueueCompartmentOrder(18, CompartmentWork.Plant, (int)ForestSpecies.Oak);
         world.ExecutePendingCommands();
         Assert.True(world.Forest.IndividualTrees.TryGet(18, out var visited));

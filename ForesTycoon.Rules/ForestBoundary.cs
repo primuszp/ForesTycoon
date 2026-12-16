@@ -83,6 +83,50 @@ public static class ForestBoundary
         }
     }
 
+    // A convex compartment shows as straight edges: the hull of its corner tiles' squares holds every owned tile.
+    public static IEnumerable<Span> ConvexOutline(IEnumerable<int> corners, int columns, int rows)
+    {
+        var hull = Hull(corners.SelectMany(t => new[] { (t / rows, t % rows), (t / rows + 1, t % rows), (t / rows, t % rows + 1), (t / rows + 1, t % rows + 1) }));
+        var breaks = new List<float>();
+        for (int i = 0; i < hull.Count; i++) {
+            var a = hull[i]; var b = hull[(i + 1) % hull.Count];
+            breaks.Clear(); breaks.Add(0); breaks.Add(1);
+            for (int n = Math.Min(a.X, b.X) + 1; n < Math.Max(a.X, b.X); n++) breaks.Add((float)(n - a.X) / (b.X - a.X));
+            for (int n = Math.Min(a.Y, b.Y) + 1; n < Math.Max(a.Y, b.Y); n++) breaks.Add((float)(n - a.Y) / (b.Y - a.Y));
+            breaks.Sort();
+            for (int k = 1; k < breaks.Count; k++) {
+                float t0 = breaks[k - 1], t1 = breaks[k];
+                if (t1 <= t0) continue;
+                float X(float t) => a.X + (b.X - a.X) * t;
+                float Y(float t) => a.Y + (b.Y - a.Y) * t;
+                int x = Math.Clamp((int)MathF.Floor(X((t0 + t1) / 2)), 0, columns - 1), y = Math.Clamp((int)MathF.Floor(Y((t0 + t1) / 2)), 0, rows - 1);
+                yield return new(x * rows + y, X(t0) - x, Y(t0) - y, X(t1) - x, Y(t1) - y);
+            }
+        }
+    }
+
+    /// <summary>Corner tiles of the convex hull of the tile centres, counter-clockwise from the lowest column; collinear points dropped.</summary>
+    public static int[] ConvexHull(IEnumerable<int> tiles, int rows) =>
+        Hull(tiles.Select(t => (t / rows, t % rows))).Select(p => p.X * rows + p.Y).ToArray();
+
+    // Monotone chain over lattice points.
+    private static List<(int X, int Y)> Hull(IEnumerable<(int X, int Y)> source)
+    {
+        var points = source.Distinct().OrderBy(p => p.X).ThenBy(p => p.Y).ToList();
+        if (points.Count < 3) return points;
+        static long Turn((int X, int Y) a, (int X, int Y) b, (int X, int Y) c) => (long)(b.X - a.X) * (c.Y - a.Y) - (long)(b.Y - a.Y) * (c.X - a.X);
+        var hull = new List<(int X, int Y)>();
+        foreach (var pass in new[] { points, Enumerable.Reverse(points).ToList() }) {
+            int floor = hull.Count;
+            foreach (var p in pass) {
+                while (hull.Count >= floor + 2 && Turn(hull[^2], hull[^1], p) <= 0) hull.RemoveAt(hull.Count - 1);
+                hull.Add(p);
+            }
+            hull.RemoveAt(hull.Count - 1);
+        }
+        return hull;
+    }
+
     // A very narrow valid stroke can rasterize to islands or pinch a hole shut.
     // The player-facing outline must have exactly one perimeter.
     public static bool HasSinglePerimeter(HashSet<int> tiles, int rows)

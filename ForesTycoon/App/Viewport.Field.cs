@@ -90,17 +90,6 @@ sealed partial class Viewport
         return top;
     }
 
-    private Vec2 DrawFieldOutline(ForestBoundary.Span[] edges, uint ink)
-    {
-        Vec2 top = new(0, float.PositiveInfinity);
-        foreach (var edge in edges) {
-            var a = FieldPoint(edge.Tile,edge.U0,edge.V0);
-            FieldLine(a, FieldPoint(edge.Tile,edge.U1,edge.V1), ink);
-            if (a.X >= 0 && a.X <= Width && a.Y >= 0 && a.Y < top.Y) top = a;
-        }
-        return top;
-    }
-
     private (TerrainMap Map, int Start, int End, ForestCompartment Parcel) fieldScope;
     private ForestBoundary.Span[] fieldEdges = [];
     private int[] fieldTiles = [];
@@ -139,8 +128,13 @@ sealed partial class Viewport
         return $"{name} · {area:0.##} ha · {amount}";
     }
 
+    // What DrawFieldWork showed last frame: the compartment plates lay it on the ground in the next terrain pass.
+    private bool fieldShown;
+    private System.Drawing.Color fieldTint;
+
     private void DrawFieldWork()
     {
+        fieldShown = false;
         var tool = interaction.ActiveTool;
         var pending = interaction.Pending;
         int end = pending?.End ?? world.HoveredTileId;
@@ -176,7 +170,7 @@ sealed partial class Viewport
             TerrainEditTool.ThinForest => "Gyérítés", _ => "Kitermelés" };
         string summary = ForestSummary(start, end);
         var tint = tool == TerrainEditTool.HarvestForest ? SelectionStyle.Clay : SelectionStyle.Sand;
-        DrawFieldOutline(fieldEdges, ImGui.GetColorU32(HaulInk(tint)));
+        fieldShown = true; fieldTint = tint;
         PlaceWorldLabel(end, $"{work} · {summary}", tint, out _);
     }
 }

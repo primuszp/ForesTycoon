@@ -58,10 +58,7 @@ internal static class StandStatisticsView
             DrawChart(history, StandForecast.Forecast(last, forecastYears), StandForecast.Forecast(last, forecastYears, thinned: true));
         }
 
-        bool fenced = l.FencedCompartments.Contains(parcel.Number);
-        bool worn = fenced && l.FenceDamage(parcel.Number) > .3;
-        bool planted = parcel.Tiles.Any(t => world.Forest.TryGetPlantation(t, out _));
-        var advice = StandForecast.Recommend(last, fenced, worn, planted);
+        var advice = world.DueWork(parcel);
         var colour = advice.Urgency switch { >= 3 => new Vec4(.95f, .45f, .38f, 1), 2 => HudTheme.AmberAccent, 1 => HudTheme.Muted, _ => new Vec4(.55f, .85f, .5f, 1) };
         ImGui.SeparatorText("Az erdész javaslata");
         ImGui.TextColored(colour, advice.Title);

@@ -62,7 +62,9 @@ sealed partial class Viewport
         var plan = log.TreatmentAt(tile);
         bool guided = world.Tuning[Tune.ForestWorkReach] > 0;
         var seasons = guided ? ForestYearSurvey.Seasons(world) : default;
-        string Closed(WorkSeason season) => !guided || season.Open ? null :
+        bool noRoad = log.AccessOf(parcel).Entrance < 0;
+        string Closed(WorkSeason season) => noRoad ? "Nincs út a részlethez · építs utat vagy közelítőnyomot a határáig" :
+            !guided || season.Open ? null :
             season.NextMonth > 0 ? $"Idényen kívül · következő nyitás {MonthNames[season.NextMonth - 1]}" : "A munka ebben a naptárban zárva.";
         string plant = Closed(seasons.Plant), tend = Closed(seasons.Care), thin = Closed(seasons.Thin), fell = Closed(seasons.Fell);
         if (ActionButton("Ültetés", SpeciesIcon(species), plant ?? $"{Capitalize(ForestSpeciesName(species))} az egész részletre · ~{world.Tuning[Tune.PlantingCostPerHa] * stats.Hectares:N0} eFt\nJobb klikk: fafaj", enabled: plant == null))
@@ -97,6 +99,20 @@ sealed partial class Viewport
         if (ActionButton("Határ", GameIcon.Inspect, "Húzd a sarokpontokat a terepen"))
             management.Selection.EditBoundary(world);
         ImGui.SameLine();
+        DrawSplitAndMerge(parcel, (n, i, h, e) => ActionButton(n, i, h, e));
+        if (noRoad) {
+            // The ghost road lies on the ground while this card is open; the button lays exactly that stroke.
+            var road = CompartmentRoad(parcel);
+            compartmentRoadShown = road != null;
+            if (road == null) {
+                if (ActionButton("Út tervezése", GameIcon.Road, "Nincs építhető legrövidebb bekötés. Vezess utat kézzel a részlet széléig."))
+                    { ChooseVerb(Verb.Build); SelectTool(TerrainEditTool.Road); }
+            } else if (ActionButton("Út építése", GameIcon.DirtRoad,
+                $"Földút a legközelebbi úttól a részlet széléig · {road.TileCount} csempe · ~{road.Cost:N0} eFt", enabled: world.CanAfford(road.Cost))) {
+                if (road.IsCurrent(world)) world.QueueRoadPath(road.Roads[0].Start, road.Roads[0].End, false, road.Paving);
+            }
+            ImGui.SameLine();
+        }
         if (ActionButton("Részletlista", GameIcon.Forestry, "Minden részlet adatai egy táblában", active: showCompartmentRegister))
             showCompartmentRegister = !showCompartmentRegister;
         CompartmentReadout(stats, fenced);
@@ -300,7 +316,93 @@ sealed partial class Viewport
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<ForestCompartment, ForestBoundary.Span[]> plateEdges = new();
 
     // Compartments show on the ground whenever the forest is the subject: with the forestry tools and while looking.
-    private bool ShowCompartmentPlates => ShowCompartmentSelection || interaction.ActiveTool == TerrainEditTool.Inspect && !showManagement;
+    private bool ShowCompartmentPlates => ShowCompartmentSelection || TodoLens || interaction.ActiveTool == TerrainEditTool.Inspect && !showManagement;
+    // Split cuts across the longer axis at the median; merge offers each touching neighbour whose union stays convex.
+    private void DrawSplitAndMerge(ForestCompartment parcel, Func<string, GameIcon, string, bool, bool> ActionButton)
+    {
+        var log = world.Logistics;
+        int columns = world.Map.Settings.TileColumns, rows = world.Map.Settings.TileRows;
+        var halves = CompartmentSelection.Halves(parcel, columns, rows);
+        string busy = log.BoundaryChangeProblem(parcel, halves?[0].Tiles ?? parcel.Tiles);
+        if (ActionButton("Megosztás", GameIcon.Inspect,
+            halves == null ? "Túl kicsi vagy nem konvex részlet, nem osztható ketté." : busy ?? $"Kettévágás a hosszabbik tengely közepén · #{parcel.Number}: {halves[0].Tiles.Length} csempe, új részlet: {halves[1].Tiles.Length} csempe",
+            halves != null && busy == null))
+            world.QueueSplit(parcel, halves[0].Corners, halves[1].Corners);
+        ImGui.SameLine();
+        var neighbours = new SortedSet<int>();
+        Span<int> next = stackalloc int[4];
+        foreach (int tile in parcel.Tiles) {
+            int n = world.Map.GetTileNeighbours(tile, next);
+            for (int i = 0; i < n; i++)
+                if (log.CompartmentAt(next[i]) is {} other && other != parcel) neighbours.Add(other.Number);
+        }
+        foreach (int number in neighbours) {
+            var other = log.Compartments[number - 1];
+            string problem = log.MergeProblem(parcel, other, out _);
+            ImGui.PushID(number);
+            if (ActionButton($"+ #{number}", GameIcon.Forestry, problem ?? $"Összevonás a szomszédos #{number} részlettel", problem == null))
+                world.QueueMerge(parcel, other);
+            ImGui.PopID();
+            ImGui.SameLine();
+        }
+    }
+
+    private RoadNetworkPlan compartmentRoad;
+    private ForestCompartment compartmentRoadParcel;
+    private bool compartmentRoadShown;
+    private (TerrainMap, ulong) compartmentRoadVersion;
+
+    // Recomputed when another compartment is opened or the network changes.
+    private RoadNetworkPlan CompartmentRoad(ForestCompartment parcel)
+    {
+        var version = (world.Map, world.Map.NavigationVersion);
+        if (compartmentRoadParcel != parcel || compartmentRoadVersion != version) {
+            compartmentRoadParcel = parcel; compartmentRoadVersion = version;
+            compartmentRoad = RoadNetworkPlan.ToCompartment(world, parcel, RoadPaving.Dirt);
+        }
+        return compartmentRoad;
+    }
+
+    private bool TodoLens =>showManagement && management.Current == ManagementView.Lens.Todo;
+
+    private readonly Dictionary<ForestCompartment, (CompartmentState State, StandRecommendation Due)> compartmentStates = new();
+    private double compartmentStatesTime = double.NegativeInfinity;
+
+    // Surveys come once a forest year and access changes with roads: every two seconds is fresh enough.
+    private (CompartmentState State, StandRecommendation Due) StateOf(ForestCompartment parcel)
+    {
+        if (ImGui.GetTime() - compartmentStatesTime > 2) { compartmentStates.Clear(); compartmentStatesTime = ImGui.GetTime(); }
+        if (!compartmentStates.TryGetValue(parcel, out var known)) {
+            var due = world.DueWork(parcel);
+            compartmentStates[parcel] = known = (world.StateOf(parcel, due), due);
+        }
+        return known;
+    }
+
+    private static GameIcon? StateIcon(CompartmentState state, StandRecommendation due) => state switch {
+        CompartmentState.NoRoad => GameIcon.Road, CompartmentState.TooFar => GameIcon.Office,
+        CompartmentState.Working => GameIcon.Timber, CompartmentState.NeedsSurvey => GameIcon.Inspect,
+        CompartmentState.Due => due.Work switch {
+            CompartmentWork.Plant => GameIcon.Plant, CompartmentWork.Tend => GameIcon.Tend, CompartmentWork.Thin => GameIcon.Thin,
+            CompartmentWork.Harvest => GameIcon.Harvest, _ => GameIcon.Deer },
+        _ => null };
+
+    private static string StateText(CompartmentState state, StandRecommendation due) => state switch {
+        CompartmentState.NoRoad => "nincs út", CompartmentState.TooFar => "erdészet nem éri el",
+        CompartmentState.Working => "munkában", CompartmentState.NeedsSurvey => "felmérés kell",
+        CompartmentState.Due => $"{char.ToLower(due.Title[0])}{due.Title[1..]} esedékes", _ => "nincs teendő" };
+
+    // The to-do lens colours each compartment by what it needs: red urgent, amber due, blue working, grey blocked, green resting.
+    private static System.Drawing.Color StateColour(CompartmentState state, StandRecommendation due) => state switch {
+        CompartmentState.NoRoad or CompartmentState.TooFar => System.Drawing.Color.FromArgb(150, 150, 146),
+        CompartmentState.Working => System.Drawing.Color.FromArgb(122, 182, 228),
+        CompartmentState.NeedsSurvey => System.Drawing.Color.FromArgb(214, 206, 170),
+        CompartmentState.Due => due.Urgency >= 3 ? System.Drawing.Color.FromArgb(232, 88, 70) : System.Drawing.Color.FromArgb(240, 186, 78),
+        _ => System.Drawing.Color.FromArgb(118, 176, 72) };
+
+    private CompartmentWork? ToolWork => interaction.ActiveTool switch {
+        TerrainEditTool.PlantForest => CompartmentWork.Plant, TerrainEditTool.TendPlantation => CompartmentWork.Tend,
+        TerrainEditTool.ThinForest => CompartmentWork.Thin, TerrainEditTool.HarvestForest => CompartmentWork.Harvest, _ => null };
 
     private void UpdateCompartmentPlates(ForestCompartment selected)
     {
@@ -308,12 +410,38 @@ sealed partial class Viewport
         if (plates == null) return;
         plates.Clear();
         if (!ShowCompartmentPlates || world.Logistics == null) return;
-        int rows = world.Map.Settings.TileRows;
+        var hovered = HoveredCompartment;
+        bool todo = TodoLens;
+        var toolWork = ToolWork;
         foreach (var parcel in world.Logistics.Compartments) {
             if (parcel == selected) continue;
-            var edges = plateEdges.GetValue(parcel, p => System.Linq.Enumerable.ToArray(ForestBoundary.SelectionOutline(p.Tiles, rows)));
-            plates.Add(new(parcel.Tiles, edges, CompartmentPanel.Colour(parcel.Number)));
+            var edges = plateEdges.GetValue(parcel, p => CompartmentSelection.Edges(p.Corners, p.Tiles, world));
+            var (state, due) = StateOf(parcel);
+            // With a work tool in hand only the compartments that are due for that work keep their full colour.
+            bool dim = toolWork != null && (state != CompartmentState.Due || due.Work != toolWork);
+            var colour = todo ? StateColour(state, due) : CompartmentPanel.Colour(parcel.Number);
+            plates.Add(new(parcel.Tiles, edges, dim ? System.Drawing.Color.FromArgb(110, colour) : colour, Proposed: dim, Lit: parcel == hovered));
         }
+        if (!management.Selection.Drawing) AddSuggestionPlates(plates);
+        // A forestry tool over open ground works on a rectangle: it lies on the ground in the tool's colour.
+        if (fieldShown && fieldScope.Parcel == null && fieldTiles.Length > 0)
+            plates.Add(new(fieldTiles, fieldEdges, fieldTint, Lit: true));
+    }
+
+    /// <summary>The compartment under the pointer, when the pointer is on the map and no boundary is being drawn.</summary>
+    private ForestCompartment HoveredCompartment =>
+        UiCapturesPointer || management.Selection.Drawing || world.HoveredTileId < 0 ? null : world.Logistics.CompartmentAt(world.HoveredTileId);
+
+    // Name, stand and size of the hovered compartment, beside the pointer.
+    private void DrawHoveredCompartmentLabel(ForestCompartment selected)
+    {
+        var parcel = HoveredCompartment;
+        if (parcel == null || parcel == selected || WorldInteractionController.IsForestryTool(interaction.ActiveTool)) return;
+        var s = StatsOf(parcel);
+        string stand = s.Trees == 0 ? "üres" : $"{ForestSpeciesName(s.Main)} · {s.Age:0} év";
+        var (state, due) = StateOf(parcel);
+        PlaceWorldLabel(world.HoveredTileId, $"{world.Logistics.CompartmentName(parcel.Number)} · {stand} · {s.Hectares:0.##} ha\n{StateText(state, due)}",
+            SelectionStyle.Sand, out _);
     }
 
     private bool ShowCompartmentSelection => management.Selection.Drawing || management.Selection.Preview != null ||
@@ -327,9 +455,9 @@ sealed partial class Viewport
         selection.Select(world, management.SelectedTile);
         projectedStems.Clear();
         projectedPreview = selection.Preview;
-        if (!ShowCompartmentSelection) return;
-        if (!selection.Drawing) DrawSuggestionOutlines();
+        if (!ShowCompartmentSelection) { if (TodoLens) DrawCompartmentNames(null); return; }
         var parcel = selection.Parcel;
+        if (!selection.Drawing) { DrawSuggestionOutlines(); DrawHoveredCompartmentLabel(parcel); }
         var edges = selection.Drawing ? selection.DraftOutline : selection.Outline;
         if (!selection.Drawing && !selection.EditingStems && !showManagement && WorldInteractionController.IsForestryTool(interaction.ActiveTool)) {
             DrawCompartmentNames(fieldScope.Parcel);
@@ -341,11 +469,7 @@ sealed partial class Viewport
         if (selection.Drawing) {
             var corners = selection.Corners;
             if (corners.Count == 0) return;
-            if (!selection.BoundaryClosed || selection.Error != null) {
-                for (int i = 1; i < corners.Count; i++)
-                    FieldLine(FieldPoint(corners[i-1]),FieldPoint(corners[i]),ink);
-                if (selection.Error != null) FieldLine(FieldPoint(corners[^1]),FieldPoint(corners[0]),ink);
-            }
+            // The draft line lies on the ground (Terrain.DrawParcelGround); a screen overlay would cut across the trees.
             for (int i = 0; i < corners.Count; i++) FieldMarker(FieldPoint(corners[i]),ink,i == 0);
             int count = selection.DraftTiles?.Count ?? 0;
             string area = count == 0 ? $"{corners.Count} pont" : $"{count} csempe · {count * world.TileArea / 10000:0.##} ha";
@@ -357,6 +481,12 @@ sealed partial class Viewport
         }
         // The boundary itself lies on the ground (Terrain.DrawParcelGround); here only its top carries the label.
         var top = OutlineTop(edges);
+        // The gate: the road or trail tile where machines enter this compartment.
+        if (world.Logistics.AccessOf(parcel).Entrance is int gate and >= 0) {
+            var at = FieldPoint(gate);
+            draw.AddCircleFilled(at, 13, 0xe0202a24);
+            GameIcons.Draw(draw, GameIcon.Forwarder, at - new Vec2(10), 20, 0xffffffff);
+        }
         if (selection.Preview is {} preview) {
             float radius = (float)zoom * .15f;
             // Far away the stem marks would merge into one smudge: the compartment label below carries the count instead.
@@ -400,9 +530,18 @@ sealed partial class Viewport
     // Every other compartment carries its name in its own colour, so the terrain reads like a forest map.
     private void DrawCompartmentNames(ForestCompartment selected)
     {
-        if (showManagement || management.Selection.Drawing) return;
-        foreach (var parcel in world.Logistics.Compartments)
-            if (parcel != selected)
-                PlaceWorldLabel(LabelTile(parcel), world.Logistics.CompartmentName(parcel.Number), CompartmentPanel.Colour(parcel.Number), out _);
+        if (showManagement && !TodoLens || management.Selection.Drawing) return;
+        var draw = ImGui.GetBackgroundDrawList();
+        foreach (var parcel in world.Logistics.Compartments) {
+            if (parcel == selected) continue;
+            var (state, due) = StateOf(parcel);
+            var colour = TodoLens ? StateColour(state, due) : CompartmentPanel.Colour(parcel.Number);
+            if (!PlaceWorldLabel(LabelTile(parcel), world.Logistics.CompartmentName(parcel.Number), colour, out var at)) continue;
+            // The state icon sits left of the name: what the compartment needs, or what blocks it.
+            if (StateIcon(state, due) is { } icon) {
+                float size = at.Height;
+                GameIcons.Draw(draw, icon, new Vec2(at.Left - size - 3, at.Top), size, 0xffffffff);
+            }
+        }
     }
 }

@@ -1,5 +1,7 @@
 # Erdőrészlet és gazdálkodási ciklus
 
+A részlet fogalma, játékhurka és terepi jelei: [Erdőrészlet: fogalom, játékhurok és terepi megjelenés](erdoreszlet-jatekhurok-terv.hu.md)
+
 A játékos a térképen körüljárja a részletet, majd kiválasztja a fafajt és a munkát. A határ az első telepítés előtt és a véghasználat után is azonos marad. Már álló természetes erdő köré is húzható. Az azonosító és a hozzá tartozó határszín a teljes gazdálkodási ciklust végigkíséri.
 
 ## Terület és felelősség

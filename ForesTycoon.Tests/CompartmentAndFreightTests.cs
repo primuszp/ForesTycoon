@@ -27,6 +27,91 @@ public sealed class CompartmentAndFreightTests
     }
 
     [Fact]
+    public void CompartmentWorkNeedsARoadOnOrBesideTheBoundary()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        world.Forest.Clear();
+        world.QueueCompartment([34, 66, 68, 36]);
+        world.QueueCompartmentOrder(34, CompartmentWork.Plant, (int)ForestSpecies.Oak);
+        world.ExecutePendingCommands();
+        Assert.Equal(ForestryActionResult.NoAccess, world.LastForestryAction);
+        Assert.False(world.Forest.TryGetPlantation(51, out _));
+        world.Map.BuildRoadTilePath(17, 19, RoadPaving.Dirt);
+        world.QueueCompartmentOrder(34, CompartmentWork.Plant, (int)ForestSpecies.Oak);
+        world.ExecutePendingCommands();
+        Assert.True(world.Forest.TryGetPlantation(51, out _));
+    }
+
+    [Fact]
+    public void SplitGivesTwoConvexHalvesAndMergeBringsThemBack()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        world.Forest.Clear();
+        int rows = world.Map.Settings.TileRows, columns = world.Map.Settings.TileColumns;
+        world.QueueCompartment([34, 130, 134, 38]); world.ExecutePendingCommands();   // 7×5 block
+        world.QueueCompartment([200, 202, 234]); world.ExecutePendingCommands();      // a third, unrelated one
+        var parcel = world.Logistics.Compartments[0];
+        var halves = CompartmentSelection.Halves(parcel, columns, rows);
+        Assert.NotNull(halves);
+        world.QueueSplit(parcel, halves[0].Corners, halves[1].Corners); world.ExecutePendingCommands();
+        var l = world.Logistics;
+        Assert.Equal(3, l.Compartments.Count);
+        Assert.Equal(parcel.Tiles.Length, l.Compartments[0].Tiles.Length + l.Compartments[2].Tiles.Length);
+        Assert.All(l.Compartments, p => Assert.True(CompartmentSelection.Convex(p.Corners, rows)));
+
+        l.CompartmentNames[3] = "Fele";
+        world.QueueMerge(l.Compartments[2], l.Compartments[1]);   // not touching: refused
+        world.ExecutePendingCommands();
+        Assert.Equal(3, l.Compartments.Count);
+        // Merge #1 with #3 (the split half): #3 goes away, numbers stay 1..N.
+        world.QueueMerge(l.Compartments[0], l.Compartments[2]); world.ExecutePendingCommands();
+        Assert.Equal(2, l.Compartments.Count);
+        Assert.Equal(parcel.Tiles.Order(), l.Compartments[0].Tiles.Order());
+        Assert.Equal([1, 2], l.Compartments.Select(p => p.Number));
+        Assert.All(parcel.Tiles, t => Assert.Same(l.Compartments[0], l.CompartmentAt(t)));
+        Assert.False(l.CompartmentNames.ContainsKey(3));
+
+        using var stream = new MemoryStream(); world.Save(stream); stream.Position = 0;
+        using var restored = FoundationPersistenceTests.FlatWorld(); restored.Load(stream);
+        Assert.Equal(l.Compartments.Select(p => p.Tiles.Order().ToArray()), restored.Logistics.Compartments.Select(p => p.Tiles.Order().ToArray()));
+    }
+
+    [Fact]
+    public void GhostRoadToACompartmentIsTheRoadThatGetsBuilt()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        world.Forest.Clear();
+        world.Map.BuildRoadTilePath(160, 163, RoadPaving.Dirt);
+        world.QueueCompartment([34, 66, 68, 36]); world.ExecutePendingCommands();
+        var parcel = world.Logistics.Compartments.Single();
+        Assert.True(world.Logistics.AccessOf(parcel).Entrance < 0);
+        var plan = RoadNetworkPlan.ToCompartment(world, parcel, RoadPaving.Dirt);
+        Assert.NotNull(plan);
+        var ghost = Enumerable.Range(0, plan.Overlay.Length).Where(i => plan.Overlay[i] != 0).ToArray();
+        world.QueueRoadPath(plan.Roads[0].Start, plan.Roads[0].End, false, plan.Paving);
+        world.ExecutePendingCommands();
+        Assert.All(ghost, t => Assert.True(world.IsRoadTile(t)));
+        Assert.True(world.Logistics.AccessOf(parcel).Entrance >= 0);
+    }
+
+    [Fact]
+    public void CompartmentStateGoesFromNoRoadToSurveyToDueWork()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        world.Forest.Clear();
+        world.QueueCompartment([34, 66, 68, 36]); world.ExecutePendingCommands();
+        var parcel = world.Logistics.Compartments.Single();
+        Assert.Equal(CompartmentState.NoRoad, world.StateOf(parcel, world.DueWork(parcel)));
+        world.Map.BuildRoadTilePath(17, 19, RoadPaving.Dirt);
+        world.Logistics.Surveys.Remove(parcel.Number);   // defining measures the stand; without that data it asks for a survey
+        Assert.Equal(CompartmentState.NeedsSurvey, world.StateOf(parcel, world.DueWork(parcel)));
+        world.RecordStandSurvey(parcel);
+        var due = world.DueWork(parcel);
+        Assert.Equal(CompartmentWork.Plant, due.Work);
+        Assert.Equal(CompartmentState.Due, world.StateOf(parcel, due));
+    }
+
+    [Fact]
     public void FreehandSelectionClosesTheConcaveOutlineAndRejectsCrossingsAndOverlap()
     {
         using var world = FoundationPersistenceTests.FlatWorld();
@@ -34,10 +119,15 @@ public sealed class CompartmentAndFreightTests
         selection.Select(world,-1); selection.BeginBoundary();
         foreach (int pt in new[]{34,50,66,82,98,99,100,84,68,69,70,54,38})
             selection.AddPoint(world,pt);
-        Assert.Equal(new[]{34,98,100,68,70,38},selection.Corners);
+        // The wobbly L stroke becomes its convex hull.
+        Assert.Equal(new[]{34,98,100,70,38},selection.Corners);
+        Assert.Null(selection.Error);
+        selection.BeginBoundary();
+        foreach (int pt in new[]{34,98,100,36}) selection.AddPoint(world,pt);
+        Assert.Null(selection.Error);
         Assert.DoesNotContain(85,selection.DraftTiles);
         var edges = selection.DraftOutline;
-        // Every segment joins another in grid space, including the inward bend at the notch.
+        // Every segment joins another in grid space.
         (int,int) Point(int tile,float u,float v) => ((int)Math.Round((tile/16+u)*1000),(int)Math.Round((tile%16+v)*1000));
         Assert.Equal(edges.Select(s=>Point(s.Tile,s.U0,s.V0)).Order(),edges.Select(s=>Point(s.Tile,s.U1,s.V1)).Order());
         int anchor=selection.FinishBoundary(world,world.QueueCompartment);
@@ -49,7 +139,8 @@ public sealed class CompartmentAndFreightTests
         Assert.Equal(-1,selection.FinishBoundary(world,world.QueueCompartment));
         selection.BeginBoundary();
         foreach(int pt in new[]{136,170,138,168}) selection.AddPoint(world,pt);
-        Assert.NotNull(selection.Error);
+        Assert.Null(selection.Error); // the crossing order is untangled by the hull
+        Assert.Equal(4,selection.Corners.Count);
         selection.UndoPoint(world);
         Assert.NotEmpty(selection.DraftOutline);
         selection.EndBoundary();
@@ -67,6 +158,7 @@ public sealed class CompartmentAndFreightTests
         world.Forest.Clear();
         int[] corners = [34,98,100,68,70,38];
         world.QueueCompartment(corners);
+        world.Map.BuildRoadTilePath(17, 19, RoadPaving.Dirt);
         world.QueueCompartmentOrder(34, (CompartmentWork)mode, 40);
         world.ExecutePendingCommands();
         foreach (int tile in new[] {34, 51, 70, 85})
@@ -117,6 +209,7 @@ public sealed class CompartmentAndFreightTests
         foreach (int tile in new[]{34,51,70})
             world.Forest.IndividualTrees.Create(tile,new ForestStand(ForestSpecies.Oak,75,.7f,1),world.Forest.ForestYear,42,authoredCount:24);
         world.QueueHarvestForest(34);
+        world.Map.BuildRoadTilePath(17, 19, RoadPaving.Dirt);
         world.QueueCompartment([34,98,100,68,70,38]); world.ExecutePendingCommands();
         var selection = new CompartmentSelection(); selection.RequestPreview(world,51,40);
         while (selection.Advance(world,51)) { }
@@ -144,6 +237,7 @@ public sealed class CompartmentAndFreightTests
         project = RuleProject.FromJson(project.ToJson());
         using var world = SimulationLoader.CreateProject(project);
         Assert.Equal(new StandTreatment(true, 40), world.Logistics.TreatmentAt(51));
+        world.Map.BuildRoadTilePath(17, 19, RoadPaving.Dirt);
         world.Forest.Clear();
         world.Forest.IndividualTrees.Create(51, new ForestStand(ForestSpecies.Oak, 75, .7f, 1), world.Forest.ForestYear, 42, authoredCount: 24);
         var preview = world.Logistics.PreviewThinning(51, 40);
@@ -176,6 +270,7 @@ public sealed class CompartmentAndFreightTests
         Assert.Equal(corners, RuleProject.FromJson(project.ToJson()).World.Compartments.Single());
         using var sandbox = SimulationLoader.CreateProject(project);
         Assert.Equal(corners, Assert.Single(sandbox.Logistics.Compartments).Corners);
+        world.Map.BuildRoadTilePath(17, 19, RoadPaving.Dirt);
         world.QueueCompartment(corners);
         world.QueueCompartment([51, 85, 53, 83]); // self-intersection
         world.QueueCompartment([34, 50, 51]); // overlap

@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace ForesTycoon;
 
 internal sealed record ForestCompartment(int Number, int[] Corners, int[] Tiles, ForestBoundary.Span[] Outline);
-internal enum CompartmentWork { Plant, Tend, Thin, Harvest, BuildFence, RepairFence, SetFenceMaintenance, PlanRotation, PlanContinuousCover, ApplyTreatment, PlanConversion, SavePlan, SaveTemplate, IssueStep, Reshape, Rename }
+internal enum CompartmentWork { Plant, Tend, Thin, Harvest, BuildFence, RepairFence, SetFenceMaintenance, PlanRotation, PlanContinuousCover, ApplyTreatment, PlanConversion, SavePlan, SaveTemplate, IssueStep, Reshape, Rename, Merge }
 
 internal sealed partial class ForestryLogistics
 {
@@ -97,6 +97,78 @@ internal sealed partial class ForestryLogistics
         return null;
     }
 
+    private void Register(ForestCompartment parcel)
+    {
+        foreach (int tile in parcel.Tiles) compartmentAt.Add(tile, parcel);
+        foreach (var span in parcel.Outline) {
+            if (!outlines.TryGetValue(span.Tile, out var lines)) outlines.Add(span.Tile, lines = new());
+            lines.Add((parcel.Number, span));
+        }
+    }
+
+    private void Unregister(ForestCompartment parcel)
+    {
+        foreach (int tile in parcel.Tiles) {
+            compartmentAt.Remove(tile);
+            if (outlines.TryGetValue(tile, out var edges)) {
+                edges.RemoveAll(edge => edge.Number == parcel.Number);
+                if (edges.Count == 0) outlines.Remove(tile);
+            }
+        }
+    }
+
+    // What a merge would leave behind: the lower number keeps the union, the higher one goes away and the last
+    // compartment takes its number so numbers stay 1..N. Anything that refers to a number that moves or vanishes blocks it.
+    private string Busy(ForestCompartment p) =>
+        FencedCompartments.Contains(p.Number) ? $"#{p.Number}: a vadkerítés rögzíti a határát." :
+        Sites.Any(s => s.CompartmentNumber == p.Number) ? $"#{p.Number}: kijelölt munkaterület van rajta." :
+        Plans.ContainsKey(p.Number) ? $"#{p.Number}: kezelési terve van." :
+        ForesterJobs.Any(j => j.Compartment == p.Number) || Foresters.Any(f => f.Job?.Compartment == p.Number) ||
+            ReadyOrders.Any(o => o.Compartment == p.Number) ? $"#{p.Number}: erdészi munka vár rajta." :
+        Machines.Any(m => m.Haul?.Compartment == p.Number) ? $"#{p.Number}: fuvarjárat hivatkozik rá." : null;
+
+    internal string MergeProblem(ForestCompartment a, ForestCompartment b, out int[] corners)
+    {
+        corners = null;
+        if (a == null || b == null || a == b) return "Válassz egy másik, szomszédos részletet.";
+        var keep = a.Number < b.Number ? a : b; var gone = keep == a ? b : a;
+        int rows = terrain.Settings.TileRows;
+        var union = a.Tiles.Concat(b.Tiles).ToHashSet();
+        corners = ForestBoundary.ConvexHull(union, rows);
+        if (corners.Length < 3 || !ForestBoundary.TryFill(corners, terrain.Settings.TileColumns, rows, out var filled) ||
+            filled.Length != union.Count || !filled.All(union.Contains))
+            return "Az összevont terület nem lenne konvex, vagy idegen csempét fogna közre.";
+        var last = Compartments[^1];
+        return Busy(gone) ?? (last != gone ? Busy(last) : null) ?? BoundaryChangeProblem(keep, filled);
+    }
+
+    internal bool MergeCompartments(ForestCompartment a, ForestCompartment b)
+    {
+        if (MergeProblem(a, b, out var corners) is {} problem) { Status = problem; return false; }
+        var keep = a.Number < b.Number ? a : b; var gone = keep == a ? b : a;
+        int number = gone.Number;
+        Unregister(gone);
+        CompartmentNames.Remove(number); Treatments.Remove(number); LastSelection.Remove(number); Surveys.Remove(number);
+        var last = Compartments[^1];
+        if (last != gone) {
+            Unregister(last);
+            var moved = last with { Number = number };
+            Compartments[number - 1] = moved;
+            Register(moved);
+            Move(CompartmentNames); Move(Treatments); Move(LastSelection); Move(Surveys);
+        }
+        Compartments.RemoveAt(Compartments.Count - 1);
+        FenceRevision++; InvalidateAccess();
+        DefineCompartment(corners, Compartments[keep.Number - 1]);
+        Status = $"#{keep.Number} és #{number} összevonva · {Compartments[keep.Number - 1].Tiles.Length} csempe.";
+        return true;
+
+        void Move<T>(Dictionary<int, T> data)
+        {
+            if (data.Remove(last.Number, out var value)) data[number] = value;
+        }
+    }
+
     internal bool DefineCompartment(int[] corners, ForestCompartment replacing = null)
     {
         if (!ForestBoundary.TryFill(corners, terrain.Settings.TileColumns, terrain.Settings.TileRows, out var tiles)) {
@@ -111,21 +183,11 @@ internal sealed partial class ForestryLogistics
         var parcel = new ForestCompartment(replacing?.Number ?? Compartments.Count + 1, (int[])corners.Clone(), tiles, ForestBoundary.Outline(tiles, terrain.Settings.TileRows).ToArray());
         if (replacing == null) Compartments.Add(parcel);
         else {
-            foreach (int tile in replacing.Tiles) {
-                compartmentAt.Remove(tile);
-                if (outlines.TryGetValue(tile, out var edges)) {
-                    edges.RemoveAll(edge => edge.Number == replacing.Number);
-                    if (edges.Count == 0) outlines.Remove(tile);
-                }
-            }
+            Unregister(replacing);
             Compartments[parcel.Number-1] = parcel;
             FenceRevision++;
         }
-        foreach (int tile in tiles) compartmentAt.Add(tile, parcel);
-        foreach (var span in parcel.Outline) {
-            if (!outlines.TryGetValue(span.Tile, out var lines)) outlines.Add(span.Tile, lines = new());
-            lines.Add((parcel.Number, span));
-        }
+        Register(parcel);
         foreach (var site in Sites)
             if (site.CompartmentNumber == 0 && Array.TrueForAll(site.Tiles, t => CompartmentAt(t) == parcel)) site.CompartmentNumber = parcel.Number;
         Status = $"Erdőrészlet #{parcel.Number} · {tiles.Length} csempe.";
@@ -174,6 +236,14 @@ partial class SimulationWorld
     internal void QueueCompartmentRename(ForestCompartment parcel, string name) =>
         Enqueue(new CompartmentOrderCommand(parcel.Tiles[0], CompartmentWork.Rename, parcel.Number, JsonSerializer.Serialize(name ?? "")));
     internal void QueueCompartmentOrder(int tile, CompartmentWork work, int option = 0) => Enqueue(new CompartmentOrderCommand(tile, work, option));
+    internal void QueueMerge(ForestCompartment parcel, ForestCompartment other) =>
+        Enqueue(new CompartmentOrderCommand(parcel.Tiles[0], CompartmentWork.Merge, other.Number));
+    /// <summary>Splits a convex compartment by a straight line: the first half keeps the number, the second becomes a new compartment.</summary>
+    internal void QueueSplit(ForestCompartment parcel, int[] keptCorners, int[] newCorners)
+    {
+        QueueBoundaryChange(parcel, keptCorners);
+        QueueCompartment(newCorners);
+    }
     public void QueuePlaceForestryOffice(int tile) => Enqueue(new PlaceForestryOfficeCommand(tile));
     internal void QueueHireForester(int office) => Enqueue(new HireForesterCommand(office));
     internal void QueueSurvey(int tile) => Enqueue(new RequestSurveyCommand(tile));

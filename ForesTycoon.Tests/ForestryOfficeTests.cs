@@ -178,6 +178,7 @@ public class ForestryOfficeTests
             Assert.All(p.Tiles, t => Assert.Null(world.Logistics.CompartmentAt(t)));
             Assert.All(p.Tiles, t => Assert.False(world.IsRoadTile(t)));
             Assert.All(p.Tiles, t => Assert.True(used.Add(t)));
+            Assert.True(CompartmentSelection.Convex(p.Corners, world.Map.Settings.TileRows));
         }
         int before = world.Logistics.Compartments.Count;
         var first = proposals[0];
@@ -186,6 +187,27 @@ public class ForestryOfficeTests
         Assert.Equal(before + 1, world.Logistics.Compartments.Count);
         Assert.Equal(first.Tiles.Order(), world.Logistics.Compartments[^1].Tiles.Order());
         Assert.DoesNotContain(CompartmentSuggester.Suggest(world), p => p.Tiles.Intersect(first.Tiles).Any());
+    }
+
+    [Fact]
+    public void ConcavePatchSplitsIntoConvexPiecesThatFillBack()
+    {
+        const int rows = 16;
+        // An L: a 4×2 bar along x and a 2×4 leg along y.
+        var l = new HashSet<int>();
+        for (int x = 2; x < 6; x++) for (int y = 2; y < 4; y++) l.Add(x * rows + y);
+        for (int x = 2; x < 4; x++) for (int y = 4; y < 6; y++) l.Add(x * rows + y);
+        var pieces = CompartmentSuggester.ConvexPieces(l, 16, rows, 3);
+        // The inner corner of the L may stay free; everything else is split without overlap.
+        Assert.Equal(pieces.Sum(p => p.Count), pieces.SelectMany(p => p).Distinct().Count());
+        Assert.True(pieces.Sum(p => p.Count) >= l.Count - 2);
+        Assert.All(pieces.SelectMany(p => p), t => Assert.Contains(t, l));
+        foreach (var p in pieces) {
+            var corners = ForestBoundary.ConvexHull(p, rows);
+            Assert.True(CompartmentSelection.Convex(corners, rows));
+            Assert.True(ForestBoundary.TryFill(corners, 16, rows, out var filled));
+            Assert.Equal(p.Order(), filled.Order());
+        }
     }
 
     [Fact]
