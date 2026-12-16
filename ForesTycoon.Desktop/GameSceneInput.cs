@@ -66,7 +66,7 @@ internal sealed class GameSceneInput(IsometricCamera camera, Action<int, int> ho
             return;
         }
         if (captured) { interaction.CancelGesture(); return; }
-        if (interaction.ActiveTool == TerrainEditTool.TimberHaul) hover(x, y);
+        if (interaction.ActiveTool == TerrainEditTool.TimberHaul || interaction.IsRoadDragging || interaction.IsForestryDragging) hover(x, y);
         if (!interaction.EndPrimaryGesture(nodeHovered)) rotate(SnapYaw(), x, y);
     }
 

@@ -173,6 +173,10 @@ public class WorldInteractionControllerTests
         bool consumed = controller.EndPrimaryGesture(hasHoveredNode: false);
 
         Assert.True(consumed);
+        if (controller.ActiveTool == TerrainEditTool.HarvestForest) {
+            Assert.DoesNotContain(expected, world.Events);
+            Assert.True(controller.ConfirmPending());
+        }
         Assert.Contains(expected, world.Events);
     }
 
@@ -208,13 +212,76 @@ public class WorldInteractionControllerTests
 
         controller.EndPrimaryGesture(hasHoveredNode: false);
 
+        Assert.DoesNotContain("harvest:8", world.Events);
+        Assert.True(controller.ConfirmPending());
         Assert.Contains("harvest:8", world.Events);
         Assert.DoesNotContain(world.Events, e => e.StartsWith("harvest-area:"));
+    }
+
+    [Fact]
+    public void RemovalWaitsAtTheActualReleasePoint()
+    {
+        var world = new RecordingWorld();
+        var controller = new WorldInteractionController(world);
+        controller.SelectTool(TerrainEditTool.RoadRemove);
+        var input = new GameSceneInput(new(), (x,_) => world.HoveredTileId=x, (_,_)=>{}, ()=>{}, ()=>{}, (_,_,_)=>{});
+        input.Down(controller, MouseButton.Left, 10, 0, 100, false);
+        input.Up(controller, MouseButton.Left, 42, 0, false, false);
+        Assert.DoesNotContain(world.Events, e => e.StartsWith("road:"));
+        Assert.Contains("preview:10:42:True", world.Events);
+        world.HoveredTileId = 22;
+        controller.UpdateGesture();
+        Assert.True(controller.ConfirmPending());
+        Assert.False(controller.ConfirmPending());
+        Assert.Equal(["road:10:42:True"],world.Events.Where(e => e.StartsWith("road:")));
+    }
+
+    [Fact]
+    public void StaleOrCancelledSelectionsNeverDispatch()
+    {
+        var world = new RecordingWorld { HoveredTileId = 12 };
+        var controller = new WorldInteractionController(world);
+        controller.SelectTool(TerrainEditTool.RoadRemove);
+        controller.BeginPrimaryGesture();
+        controller.EndPrimaryGesture(false);
+        world.NavigationVersion++;
+        Assert.False(controller.ConfirmPending());
+        controller.SelectTool(TerrainEditTool.HarvestForest);
+        controller.EndPrimaryGesture(false);
+        world.Compartment = [12,13];
+        Assert.False(controller.ConfirmPending());
+        controller.EndPrimaryGesture(false);
+        controller.CancelGesture();
+        Assert.False(controller.ConfirmPending());
+        controller.EndPrimaryGesture(false);
+        controller.SelectTool(TerrainEditTool.Inspect);
+        Assert.False(controller.ConfirmPending());
+        Assert.DoesNotContain(world.Events,e => e.StartsWith("harvest") || e.StartsWith("road:"));
+    }
+
+    [Fact]
+    public void HarvestKeepsRectangleWhenCursorMovesAcrossAnotherParcel()
+    {
+        var world = new RecordingWorld { HoveredTileId = 12, Compartment = [12,13,14] };
+        var controller = new WorldInteractionController(world);
+        controller.SelectTool(TerrainEditTool.HarvestForest);
+        controller.BeginPrimaryGesture();
+        world.HoveredTileId = 27;
+        controller.EndPrimaryGesture(false);
+        world.HoveredTileId = 13;
+        controller.UpdateGesture();
+        controller.BeginPrimaryGesture();
+        controller.EndPrimaryGesture(false);
+        Assert.Equal("forestry-preview:12:27:True",world.Events[^1]);
+        Assert.True(controller.ConfirmPending());
+        Assert.Equal(["harvest-area:12:27"],world.Events.Where(e => e.StartsWith("harvest")));
     }
 
     private sealed class RecordingWorld : IWorldInteractionTarget
     {
         public int HoveredTileId { get; set; } = -1;
+        public int RoadPreviewCount => 1;
+        public ulong NavigationVersion { get; set; }
         public int SelectedNodeId { get; set; } = -1;
         public List<string> Events { get; } = new();
 

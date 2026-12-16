@@ -438,7 +438,16 @@ namespace ForesTycoon.Map
             }
         }
 
-        internal List<RoadPlanStep> BuildRoadPlan(Tile a, Tile b) => new(RoadPlanSteps(a, b));
+        internal List<RoadPlanStep> BuildRoadPlan(Tile a, Tile b, bool remove = false)
+        {
+            if (!remove) return new(RoadPlanSteps(a, b));
+            List<RoadPlanStep> affected = new();
+            foreach (var step in RoadPlanSteps(a, b)) {
+                var edges = step.Edges & roads.GetEdges(step.TileId);
+                if (edges != RoadEdge.None) affected.Add(new(step.TileId, edges));
+            }
+            return affected;
+        }
 
         // A foundation fixes shared corner heights for the next tile and later crossing strokes.
         // Replay those constraints in construction order without writing to the live map.

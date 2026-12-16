@@ -36,7 +36,8 @@ namespace ForesTycoon
 
         public void SetSkidTrailPreview(int startTileId, int endTileId, bool remove)
         {
-            SetRoadPreview(startTileId, endTileId, remove);
+            SetRoadPreview(startTileId, endTileId, false);
+            previewRemove = remove;
             previewSkidTrail = true;
         }
 
@@ -85,7 +86,7 @@ namespace ForesTycoon
         {
             previewTiles.Clear();
             previewRemove = remove; previewRepair = false; previewSkidTrail = false; previewCanal = false; canalEndpoints = null;
-            previewTiles.AddRange(map.BuildRoadPlan(a, b));
+            previewTiles.AddRange(map.BuildRoadPlan(a, b, remove));
         }
         public void ClearRoadPreview()
         {

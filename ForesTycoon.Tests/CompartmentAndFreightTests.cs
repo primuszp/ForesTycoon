@@ -4,6 +4,29 @@ namespace ForesTycoon.Tests;
 public sealed class CompartmentAndFreightTests
 {
     [Fact]
+    public void ClickingStartClosesAnEditableBoundaryWithoutSaving()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        var selection = new CompartmentSelection();
+        selection.Select(world,-1);
+        selection.BeginBoundary();
+        foreach (int pt in new[]{34,98,102,38,34}) {
+            selection.TracePoint(world,pt,true);
+            selection.ReleaseStroke(world);
+        }
+        Assert.True(selection.BoundaryClosed);
+        Assert.Equal(4,selection.Corners.Count);
+        selection.TracePoint(world,34,true);
+        selection.TracePoint(world,35,false);
+        selection.ReleaseStroke(world);
+        Assert.Equal(35,selection.Corners[0]);
+        selection.UndoPoint(world);
+        Assert.Equal(34,selection.Corners[0]);
+        world.ExecutePendingCommands();
+        Assert.Empty(world.Logistics.Compartments);
+    }
+
+    [Fact]
     public void FreehandSelectionClosesTheConcaveOutlineAndRejectsCrossingsAndOverlap()
     {
         using var world = FoundationPersistenceTests.FlatWorld();

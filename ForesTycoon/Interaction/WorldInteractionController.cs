@@ -37,6 +37,10 @@ namespace ForesTycoon
         public bool RemoveMaintenance { get; set; }
         public bool IsRoadDragging => roadDragStartTileId >= 0;
         public int RoadDragStartTileId => roadDragStartTileId;
+        public int ForestryDragStartTileId => forestryDragStartTileId;
+        internal (int Start, int End)? Pending { get; private set; }
+        private int[] pendingParcel;
+        private ulong pendingRoadVersion;
         public bool IsForestryDragging => forestryDragStartTileId >= 0;
         public bool IsRoadRemoval { get; private set; }
         public bool BuildOwnedPlant { get; set; }
@@ -70,7 +74,7 @@ namespace ForesTycoon
 
         public void BeginPrimaryGesture()
         {
-            if (world.HoveredTileId < 0) return;
+            if (Pending != null || world.HoveredTileId < 0) return;
             if (ActiveTool == TerrainEditTool.Compartment) {
                 tracingCompartment = true;
                 CompartmentPoint?.Invoke(world.HoveredTileId, true);
@@ -92,6 +96,7 @@ namespace ForesTycoon
 
         public void UpdateGesture()
         {
+            if (Pending != null) return;
             if (tracingCompartment && world.HoveredTileId >= 0)
                 CompartmentPoint?.Invoke(world.HoveredTileId, false);
             if (IsForestryDragging && world.HoveredTileId >= 0)
@@ -125,6 +130,7 @@ namespace ForesTycoon
         /// <returns>True when the active world-edit tool consumed the release.</returns>
         public bool EndPrimaryGesture(bool hasHoveredNode)
         {
+            if (Pending != null) return true;
             if (ActiveTool == TerrainEditTool.Compartment) {
                 if (tracingCompartment) CompartmentReleased?.Invoke();
                 tracingCompartment = false; return true;
@@ -153,7 +159,15 @@ namespace ForesTycoon
                     else if (ActiveTool == TerrainEditTool.Canal) world.QueueDigCanal(roadDragStartTileId, endTileId);
                     else if (IsSkidTrailTool(ActiveTool))
                         world.QueueSkidTrailPath(roadDragStartTileId, endTileId, ActiveTool == TerrainEditTool.SkidTrailRemove);
-                    else if (IsRoadRemoval) world.QueueRoadPath(roadDragStartTileId, endTileId, true);
+                    else if (IsRoadRemoval) {
+                        world.SetRoadPreview(roadDragStartTileId, endTileId, true);
+                        if (world.RoadPreviewCount > 0) {
+                            Pending = (roadDragStartTileId, endTileId);
+                            pendingRoadVersion = world.NavigationVersion;
+                            roadDragStartTileId = -1;
+                            return true;
+                        }
+                    }
                     else if (PreviewAccess != null) PreviewAccess(roadDragStartTileId, endTileId);
                     else world.QueueRoadPath(roadDragStartTileId, endTileId, false, RoadSurface);
                 }
@@ -180,6 +194,10 @@ namespace ForesTycoon
 
                 if (startTileId >= 0 && endTileId >= 0)
                 {
+                    if (ActiveTool == TerrainEditTool.HarvestForest) {
+                        ReviewHarvest(startTileId, endTileId);
+                        return true;
+                    }
                     if (ActiveTool == TerrainEditTool.ThinForest && PreviewThinning?.Invoke(startTileId, endTileId, ThinningPercent) == true) {
                         CancelGesture(); return true;
                     }
@@ -193,13 +211,7 @@ namespace ForesTycoon
                     }
                     else if (ActiveTool == TerrainEditTool.TendPlantation)
                         world.QueueTendPlantation(startTileId, endTileId);
-                    else if (ActiveTool == TerrainEditTool.ThinForest)
-                        world.QueueThinForestArea(startTileId, endTileId, ThinningPercent);
-                    else
-                    {
-                        if (startTileId == endTileId) world.QueueHarvestForest(endTileId);
-                        else world.QueueHarvestForestArea(startTileId, endTileId);
-                    }
+                    else world.QueueThinForestArea(startTileId, endTileId, ThinningPercent);
                 }
 
                 CancelGesture();
@@ -209,8 +221,34 @@ namespace ForesTycoon
             return false;
         }
 
+        internal void ReviewHarvest(int start, int end)
+        {
+            Pending = (start, end);
+            forestryDragStartTileId = -1;
+            pendingParcel = start == end ? world.CompartmentTiles(start) : null;
+            world.SetForestryPreview(start, end, true);
+        }
+
+        internal bool ConfirmPending()
+        {
+            if (Pending is not { } work) return false;
+            var (start, end) = work;
+            bool road = ActiveTool == TerrainEditTool.RoadRemove;
+            bool valid = road ? pendingRoadVersion == world.NavigationVersion
+                : ActiveTool == TerrainEditTool.HarvestForest && (start != end || pendingParcel == world.CompartmentTiles(start));
+            CancelGesture();
+            if (!valid) return false;
+            if (road) world.QueueRoadPath(start, end, true);
+            else if (start != end) world.QueueHarvestForestArea(start, end);
+            else if (!world.TryQueueCompartment(start, ActiveTool, PlantingSpecies, ThinningPercent))
+                world.QueueHarvestForest(start);
+            return true;
+        }
+
         public void CancelGesture()
         {
+            Pending = null;
+            pendingParcel = null;
             tracingCompartment = false;
             world.ClearRoadPreview();
             world.ClearForestryPreview();

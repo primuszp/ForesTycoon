@@ -66,6 +66,10 @@ internal sealed class CompartmentSelection
     {
         if (!Drawing || tile < 0) return;
         if (first) {
+            if (!BoundaryClosed && Corners.Count >= 3 && tile == Corners[0]) {
+                CloseBoundary(world);
+                return;
+            }
             strokeStart = tile; strokeMoved = false;
             movingCorner = BoundaryClosed ? Corners.IndexOf(tile) : -1;
             movedFrom = tile;

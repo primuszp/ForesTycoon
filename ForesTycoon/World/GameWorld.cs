@@ -129,6 +129,7 @@ sealed partial class GameWorld : SimulationWorld, IWorldInteractionTarget
     public void SetForestryPreview(int startTileId, int endTileId, bool removal) =>
         terrain?.SetForestryPreview(startTileId, endTileId, removal, startTileId == endTileId ? Logistics.CompartmentAt(startTileId)?.Tiles : null);
     public void ClearForestryPreview() => terrain?.ClearForestryPreview();
+    ulong IWorldInteractionTarget.NavigationVersion => Map.NavigationVersion;
     public int[] CompartmentTiles(int tile) => Logistics.CompartmentAt(tile)?.Tiles;
     public int ForestryPreviewCount => terrain?.ForestryPreviewCount ?? 0;
 

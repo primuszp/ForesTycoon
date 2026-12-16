@@ -4,6 +4,21 @@ namespace ForesTycoon.Tests;
 public sealed class RoadNetworkPlanTests
 {
     [Fact]
+    public void RemovalPreviewOnlyCountsMatchingArmsAcrossACrossing()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        var map = world.Map;
+        map.BuildRoadTilePath(34,98);
+        map.BuildRoadTilePath(64,70);
+        var preview = map.BuildRoadPlan(map.Tiles[18], map.Tiles[130], remove: true);
+        var changed = map.RemoveRoadTilePath(18,130);
+        Assert.NotEmpty(changed);
+        Assert.Equal(changed,preview.Select(step => step.TileId));
+        Assert.True(map.IsRoadTile(66));
+        Assert.Equal(RoadEdge.None,preview.Single(s => s.TileId == 66).Edges & map.GetNetworkEdges(66));
+    }
+
+    [Fact]
     public void SecondApproachNeedsAnotherConnectionAndSharesTheBay()
     {
         using var world = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
