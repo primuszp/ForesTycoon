@@ -221,6 +221,7 @@ public class HydrologyPublicationTests
         Assert.Equal(depth, map.Hydrology.NodeWaterDepth[distant.Id]);
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

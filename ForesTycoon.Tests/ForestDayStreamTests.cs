@@ -12,6 +12,7 @@ public class ForestDayStreamTests
 
     private static string State(SimulationWorld world) => JsonSerializer.Serialize(world.CaptureCheckpoint());
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void MovementTickStaysBoundedAtTopSpeed()
     {
@@ -38,6 +39,7 @@ public class ForestDayStreamTests
         Assert.Equal(world.DaysRun / 360d, world.Forest.ForestYear - start, 9);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void LaggingCalendarSlowsButSkipsNoDay()
     {
@@ -51,6 +53,7 @@ public class ForestDayStreamTests
         Assert.InRange((world.Forest.ForestYear - start) * 360, world.DaysRun - 1, world.DaysRun + 1);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void HeadlessTopSpeedIsDeterministic()
     {
@@ -61,6 +64,7 @@ public class ForestDayStreamTests
         Assert.Equal(State(a), State(b));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void CheckpointMidDayRoundTrips()
     {
@@ -77,6 +81,7 @@ public class ForestDayStreamTests
         Assert.Equal(State(world), State(restored));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void PausedWorldOwesNothing()
     {
@@ -110,6 +115,7 @@ public class ForestDayStreamTests
         Assert.True(world.Forest.IndividualTrees.TryGet(tile, out _));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void NoStemMovesWhileADayIsInFlight()
     {
@@ -123,6 +129,7 @@ public class ForestDayStreamTests
         Assert.Equal(count, patch.Count);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void SlowingDownFromALaggingTopSpeedLeavesAtMostOneDay()
     {

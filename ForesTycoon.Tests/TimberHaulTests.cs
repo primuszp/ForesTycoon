@@ -201,6 +201,7 @@ public sealed class TimberHaulTests
         Assert.All(logistics.Machines, machine => Assert.Equal(0, machine.SourceCompartment));
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(true, 147)]
     [InlineData(false, 151)]

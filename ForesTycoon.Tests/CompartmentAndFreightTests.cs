@@ -56,6 +56,7 @@ public sealed class CompartmentAndFreightTests
         Assert.Single(world.Logistics.Compartments);
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData((int)CompartmentWork.PlanRotation)]
     [InlineData((int)CompartmentWork.PlanConversion)]

@@ -14,6 +14,7 @@ public sealed class SceneSoilEditingTests
     }
     private static string Json(object value) => JsonSerializer.Serialize(value);
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void PaintingChangesOnlyTheChosenSoilAndPreservesTerrainTreesAndWater()
     {
@@ -35,6 +36,7 @@ public sealed class SceneSoilEditingTests
         Assert.Equal(Json(source), Json(edited.CaptureCheckpoint()));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void LowerCapacityMovesExcessToSurfaceAndSurvivesSaveAndSimulation()
     {
@@ -77,6 +79,7 @@ public sealed class SceneSoilEditingTests
         Assert.Equal(Json(original.CaptureCheckpoint().Ecology.Forest.Trees), Json(edited.CaptureCheckpoint().Ecology.Forest.Trees));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void NewTypeCanBePaintedAndUsedTypeCannotDisappearSilently()
     {
@@ -95,6 +98,7 @@ public sealed class SceneSoilEditingTests
         Assert.Equal(Json(reopened.CaptureCheckpoint().Terrain), Json(world.CaptureCheckpoint().Terrain));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void PaintingTheExistingTypePreservesSimulationAndStoresTheAuthoredOverride()
     {

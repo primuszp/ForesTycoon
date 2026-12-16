@@ -193,6 +193,7 @@ public sealed class EnvironmentRuleTests
         while (!sliced.ContinueUpdate(1d / 30, 7)) { }
         Assert.Equal(State(whole), State(sliced));
     }
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(1)]
     [InlineData(7)]

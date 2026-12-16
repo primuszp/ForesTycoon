@@ -2,6 +2,7 @@ namespace ForesTycoon.Tests;
 
 public class DailyStepTests
 {
+    [Trait("Category", "Slow")]
     [Fact]
     public void RulesStepOncePerForestDay()
     {

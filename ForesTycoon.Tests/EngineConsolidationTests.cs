@@ -54,6 +54,7 @@ public sealed class EngineConsolidationTests
     {
         var clock = new FixedStepClock(1, 5000); Assert.Equal(5000, clock.Advance(5000, _ => { }));
     }
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(0)] [InlineData(1)] [InlineData(2)] [InlineData(3)] [InlineData(4)]
     public void DirectAndQueuedCommandsUseOneWorldImplementation(int operation)

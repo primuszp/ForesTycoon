@@ -29,6 +29,7 @@ public class EcologyCheckpointTests
         Assert.Equal(Json(restored.Capture()), Json(clone.Capture()));
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(120, 9.733333)]
     [InlineData(1200, 99.966667)]
@@ -57,6 +58,7 @@ public class EcologyCheckpointTests
         Assert.Equal(Json(world.Capture()), Json(clone.Capture()));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void MidMonthCheckpointPreservesCachedCanopyWaterDemand()
     {
@@ -119,6 +121,7 @@ public class EcologyCheckpointTests
         Assert.Equal(inventory.Available, otherInventory.Available); Assert.Equal(inventory.Delivered, otherInventory.Delivered);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void WildlifeAndForageResumeFromTheirOwnClocksAndSeeds()
     {

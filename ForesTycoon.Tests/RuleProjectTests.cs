@@ -15,6 +15,7 @@ public class RuleProjectTests
         graph.Nodes = new() { new() { Id = "speed", Name = "Tempó", Operation = BehaviorOperation.NamedValue, Key = "stock.speed" } }; graph.Output = "speed";
         return project;
     }
+    [Trait("Category", "Slow")]
     [Fact]
     public void DefaultWorldHasEditableGraphForEveryRegisteredProcess()
     {
@@ -54,6 +55,7 @@ public class RuleProjectTests
         world.QueueRuleProject(project); world.ExecutePendingCommands(); world.Update(1d / 30);
         Assert.True(world.CaptureCheckpoint().Ecology.Forest.Trees.Patches.SelectMany(p => p.Trees).Single(t => t.Id == target.Id).AnnualGrowth.Height > 0);
     }
+    [Trait("Category", "Slow")]
     [Fact]
     public void CheckpointPendingCommandsJournalAndAdoptionPreserveFeedback()
     {
@@ -115,6 +117,7 @@ public class RuleProjectTests
             Assert.Equal(project.Name, world.RuleProjectDocument.Name);
         } finally { Directory.Delete(directory, true); }
     }
+    [Trait("Category", "Slow")]
     [Fact]
     public void BackgroundPublicationReadFindsReplacementsWithTheSameLengthAndTimestamp()
     {
@@ -146,6 +149,7 @@ public class RuleProjectTests
         finally { Directory.Delete(directory, true); }
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void RevertingToTheInstalledFileAllowsTheSameInvalidEditToBeReportedAgain()
     {
@@ -170,6 +174,7 @@ public class RuleProjectTests
         } finally { Directory.Delete(directory, true); }
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public async Task FileLinkAppliesChangesOnceAndKeepsLastValidRuntimeOnInvalidFile()
     {

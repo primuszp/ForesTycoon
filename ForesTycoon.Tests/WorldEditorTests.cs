@@ -64,6 +64,7 @@ public sealed class WorldScenarioTests
 {
     private static GameWorld Create() => new(GameWorld.ScenarioSettings(GameWorld.DefaultScenario()), enableRendering: false);
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void PaintedSoilBuildsTheWorldAndSurvivesSaveAndLoad()
     {
@@ -95,6 +96,7 @@ public sealed class WorldScenarioTests
         Assert.DoesNotContain("bearing", SoilCatalog.Default.Json, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void StartingAScenarioKeepsTheProjectsFormulas()
     {
@@ -207,6 +209,7 @@ public sealed class WorldPaintingTests
 public sealed class GrowthWaterResponseTests
 {
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void SerializedResponseGraphKeepsTheSameWaterBalanceAndGrowth()
     {

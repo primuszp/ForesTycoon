@@ -90,6 +90,7 @@ public class DendroTreeGeneratorTests
         .SelectMany(s => Enum.GetValues<TreeLifeStage>().SelectMany(stage => new[] { 0, 42, -1, int.MinValue }
             .Select(seed => new object[] { s, stage, seed })));
 
+    [Trait("Category", "Slow")]
     [Theory]
     [MemberData(nameof(Cases))]
     internal void GeneratedTreeHasClosedFoliageAndFiniteNondegenerateWood(

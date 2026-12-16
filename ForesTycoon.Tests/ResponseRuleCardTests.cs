@@ -56,6 +56,7 @@ public class ResponseRuleCardTests
         graph.Disabled = true; graph.DisabledValue = value;
         Assert.Throws<InvalidDataException>(() => EcologyResponseProgram.FromModel(p.Behaviors));
     }
+    [Trait("Category", "Slow")]
     [Fact]
     public void DisabledWaterResponseIsActuallyUsedAndSurvivesSlicingSaveAndReplay() {
         using var whole = World(); using var sliced = World(); var p = whole.RuleProjectDocument;

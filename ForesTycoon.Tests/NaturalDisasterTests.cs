@@ -64,6 +64,7 @@ public class NaturalDisasterTests
         Assert.True(calm * 20 < thrown, $"calm {calm}, storm {thrown}");
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void FireSpreadsInDryWeatherAndRainPutsItOut()
     {
@@ -82,6 +83,7 @@ public class NaturalDisasterTests
         Assert.True(wet.Burned < dry.Burned, $"wet {wet} dry {dry}");
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void BoughtFireTruckDrivesTheRoadsAndLimitsTheFire()
     {
@@ -124,6 +126,7 @@ public class NaturalDisasterTests
         Assert.True(series.Skip(60).Min() < .05, "Between outbreaks the population collapses.");
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void GypsyMothOutbreakDefoliatesOaksAndBarkBeetleKillsSpruce()
     {
@@ -157,6 +160,7 @@ public class NaturalDisasterTests
         Assert.All(new[] { FireTile - 1, FireTile + 1, FireTile - 16, FireTile + 16 }, n => Assert.Equal(0, world.Disasters.Defoliation(n)));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void DisastersReplayIdenticallyAndSurviveSaveAndLoad()
     {
@@ -235,6 +239,7 @@ public class NaturalDisasterTests
         Assert.True(world.Disasters.SnowbreakProbability(spruce, 120) > world.Disasters.SnowbreakProbability(spruce, 20));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void SnowLoadTriggerBreaksSpruce()
     {
@@ -267,6 +272,7 @@ public class NaturalDisasterTests
         Assert.Equal(0, world.Disasters.SnowBrokenTrees);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void HeavySnowfallBlowsLikeAStormButLightSnowStaysCalm()
     {

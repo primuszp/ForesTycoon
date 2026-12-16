@@ -92,6 +92,12 @@ dotnet test ForesTycoon.Tests -c Release
 dotnet run --project ForesTycoon -c Release -- --smoke-test
 ```
 
+Tests that run longer than 10 seconds carry the `Slow` category. The quick pass is enough while working; run the full suite before committing and in CI:
+
+```sh
+dotnet test ForesTycoon.Tests --filter "Category!=Slow"
+```
+
 Run the complete validation suite in PowerShell:
 
 ```powershell

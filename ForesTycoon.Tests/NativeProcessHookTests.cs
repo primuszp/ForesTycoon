@@ -33,6 +33,7 @@ public sealed class LayeredModelTests
         Assert.Contains(cross, c => c.From == "groundwater" && c.To == "vegetation");
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void SoakedSoilWithLowBearingIsLessPassableAndFormulaCanOverrideIt()
     {

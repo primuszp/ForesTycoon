@@ -36,6 +36,7 @@ public sealed class BiomeTests
         Assert.Throws<InvalidDataException>(scenario.Validate);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void RulesReadTheTilesZoneBiomeAndSlope()
     {
@@ -81,6 +82,7 @@ public sealed class BiomeSiteRuleTests
         Assert.Equal(.2, program.Fitness(.5, .5, 1, .5, .4, zone: 1, biome: 1, slope: 0, species: (int)ForestSpecies.Spruce), 9);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void TheForestReadsTheLandscapeOfTheRunningSceneThroughItsMap()
     {

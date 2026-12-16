@@ -86,6 +86,7 @@ public class ForestSpeciesCatalogTests
         Assert.True(harvest.TimberVolume >= 0 && float.IsFinite(harvest.TimberVolume));
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [MemberData(nameof(All))]
     internal void EverySpeciesGeneratesValidMeshesForEveryPhaseSeasonAndDetail(ForestSpecies species)

@@ -73,6 +73,7 @@ public class ForestDynamicsTests
         Assert.Equal(new ForestResources(1, 1, 1), competition.Evaluate(habitat, small.Trees[0], 0, 1));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void MonthlyCompetitionWithoutHostRulesIsIndependentOfFrameGrouping()
     {

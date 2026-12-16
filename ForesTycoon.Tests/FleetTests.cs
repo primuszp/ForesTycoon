@@ -364,6 +364,7 @@ public partial class FleetTests
         Assert.True(far.Fuel / far.Volume > near.Fuel / near.Volume * 1.2, "Carrying farther did not cost more fuel per m³.");
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void TheChainBringsEveryCubicMetreToTheMillAndEveryoneHome()
     {

@@ -245,6 +245,7 @@ public sealed class EditorSceneCommandsTests
         Assert.Equal(version, document.Version); Assert.Equal(count, document.History.Count);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void TheCoreRainTrialMatchesTheHostWorldWithoutUsingItsPresentationAdapter()
     {

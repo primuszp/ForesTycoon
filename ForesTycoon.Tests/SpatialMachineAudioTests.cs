@@ -88,6 +88,7 @@ public sealed class SpatialMachineAudioTests
         Assert.Null(ActorPresentationEvents.Machine(kind,state,true));
         Assert.Null(ActorPresentationEvents.Machine(kind,ForestMachineState.Parked,false));
     }
+    [Trait("Category", "Slow")]
     [Fact] public void EditorUndoProjectMigrationAndCheckpointCarryAllBindings()
     {
         var doc=new EditorDocument(); doc.Load(SimulationWorld.DefaultRuleProject()); var session=new PresentationSession(doc);

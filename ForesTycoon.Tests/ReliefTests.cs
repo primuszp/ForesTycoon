@@ -11,6 +11,7 @@ public sealed class ReliefTests
         return WorldLoader.CreateProject(project);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void ATallSceneRisesIntoHillsAndMountainsWithSteepSlopes()
     {
@@ -27,6 +28,7 @@ public sealed class ReliefTests
         Assert.True(steep > 0);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void EcologyReadsTheSameElevationForTheSameLevelWhateverTheMapsRelief()
     {

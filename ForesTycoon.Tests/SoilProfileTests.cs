@@ -2,6 +2,7 @@ namespace ForesTycoon.Tests;
 
 public sealed class SoilProfileTests
 {
+    [Trait("Category", "Slow")]
     [Fact]
     public void EveryTileOfTheOpeningSceneHasItsSoilsBuiltInProfileScaledForTheDiorama()
     {

@@ -38,6 +38,7 @@ public class DioramaScaleTests
         Assert.True(max.X - min.X > 1.8f * Tile, "The yard should span nearly both tiles.");
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void TruckIsClearlySmallerThanTheSawmillAndLargerThanTheElk()
     {

@@ -132,6 +132,7 @@ public class StandingWaterExchangeTests
         Assert.InRange(Math.Abs(world.Environment.BalanceError), 0, 1e-6 * Math.Max(1, world.Environment.StoredWater));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void HourlyExchangeRunsInsideTheSlicedWorldUpdateAndKeepsTheWaterBalance()
     {

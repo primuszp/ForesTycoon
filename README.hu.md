@@ -213,6 +213,12 @@ dotnet test ForesTycoon.Tests -c Release
 dotnet run --project ForesTycoon -c Release -- --smoke-test
 ```
 
+A 10 másodpercnél tovább futó tesztek `Slow` kategóriát kaptak. Napi munkához a gyors kör elég, a teljes készlet commit előtt és a CI-ban fut:
+
+```sh
+dotnet test ForesTycoon.Tests --filter "Category!=Slow"
+```
+
 PowerShellben a teljes ellenőrzőcsomag:
 
 ```powershell

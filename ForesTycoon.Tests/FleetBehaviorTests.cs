@@ -28,6 +28,7 @@ public partial class FleetTests
         Run(s, 300); Assert.Equal(30, s.Logistics.Mills[0].Received, 3); Assert.Equal(900, s.Logistics.Income, 3);
         Assert.Equal(TruckPhase.Parked, truck.Phase);
     }
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData("truck")]
     [InlineData("forwarder")]
@@ -143,6 +144,7 @@ public partial class FleetTests
         Assert.Equal(2, s.Logistics.Mills[0].Received, 3); Assert.Equal(TruckPhase.Parked, s.Logistics.Trucks[0].Phase);
         Assert.Equal(one.Id, Assert.Single(s.Logistics.Controllers.Capture()).Controller);
     }
+    [Trait("Category", "Slow")]
     [Fact]
     public void WorldSaveResumesTruckControllerAndStackDestinationWithIdenticalState()
     {

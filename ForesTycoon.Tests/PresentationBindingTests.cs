@@ -46,6 +46,7 @@ public sealed class PresentationBindingTests
         Assert.Throws<InvalidDataException>(data.Validate);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void QueuedBindingsAreWorldLocalAndSurviveCheckpointAndExport()
     {

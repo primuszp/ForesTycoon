@@ -23,6 +23,7 @@ public class VehiclePathStudyTests
         } finally { System.Globalization.CultureInfo.CurrentCulture = previous; }
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void TwoStageDrawbarTrailerMatchesAllSteadyRadiiAndEnvelopeIncludesExposedTyres()
     {
@@ -36,6 +37,7 @@ public class VehiclePathStudyTests
         Assert.All(study.Samples, s => Assert.Equal(profile.Axles.Length * 2 + bodies.Length + 2, s.Footprints.Length));
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(StudyManoeuvre.QuarterTurn)]
     [InlineData(StudyManoeuvre.SCurve)]
@@ -108,6 +110,7 @@ public class VehiclePathStudyTests
         });
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(StudyManoeuvre.QuarterTurn, false)]
     [InlineData(StudyManoeuvre.QuarterTurn, true)]

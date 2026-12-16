@@ -36,6 +36,7 @@ public sealed class ManagementInvestmentTests
         world.ExecutePendingCommands();
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData("ha(machine.cargo > 10; 0; 1)", false, 10, 10, 2)]
     [InlineData("ha(machine.cargo > 10; 0; 1)", true, 10, 10, 2)]
@@ -135,6 +136,7 @@ public sealed class ManagementInvestmentTests
         return restored;
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -168,6 +170,7 @@ public sealed class ManagementInvestmentTests
         Assert.Equal(12, restored.Logistics.NextSelection(restored.Logistics.CompartmentAt(136)) - world.Forest.ForestYear, 5);
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -218,6 +221,7 @@ public sealed class ManagementInvestmentTests
         Assert.Equal(2, restored.Logistics.MillAt(195).Received, 3);
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -260,6 +264,7 @@ public sealed class ManagementInvestmentTests
         Assert.Equal(mill.Accounts.Sales, restored.Income);
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -315,6 +320,7 @@ public sealed class ManagementInvestmentTests
         Assert.Equal(mill.Received * ForestryLogistics.TimberPrice(ForestSpecies.Oak), restored.Income, 2);
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(ForestIndustry.Sawmill, false)]
     [InlineData(ForestIndustry.Sawmill, true)]

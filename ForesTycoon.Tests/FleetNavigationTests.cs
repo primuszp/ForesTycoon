@@ -243,6 +243,7 @@ public partial class FleetTests
         Run(s, 120); Assert.True(s.Logistics.StackAt(ForestStack).Volume > 0);
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

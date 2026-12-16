@@ -120,6 +120,7 @@ public class BehaviorControllerTests
         logistics.Machines.Add(machine); logistics.Update(1);
         Assert.False(machine.Upkeep.Broken); Assert.Equal(0, machine.WorkTime); Assert.True(logistics.RunningCosts > 0);
     }
+    [Trait("Category", "Slow")]
     [Fact]
     public void WorldSaveRestoresTimerAndGrappleAndRejectsInvalidStateWithoutChangingWorld()
     {
@@ -152,6 +153,7 @@ public class BehaviorControllerTests
         Assert.Throws<InvalidDataException>(() => restored.Load(corrupt));
         Assert.Equal(before, JsonSerializer.Serialize(restored.CaptureCheckpoint()));
     }
+    [Trait("Category", "Slow")]
     [Fact]
     public void ControllerEditsKeepPendingBoundaryAndReplayFromJournal()
     {

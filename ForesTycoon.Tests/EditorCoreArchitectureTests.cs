@@ -46,6 +46,7 @@ public sealed class EditorCoreArchitectureTests
         Assert.True(((ICollection<WorldRule>)new EditorDocument().RuleBook.Entries).IsReadOnly);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void EditorSimulationReportsTheSameTrialFieldsAsTheGame()
     {

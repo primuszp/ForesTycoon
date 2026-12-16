@@ -13,6 +13,7 @@ public class PreparedClimateTests
         public int GetAdjacentTileIds(int id, Span<int> result) => 0;
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void PreparedQueriesMatchLazyQueriesAfterWeatherAndProgramChanges()
     {

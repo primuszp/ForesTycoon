@@ -87,6 +87,7 @@ public class AlgorithmGraphTests
         foreach (var file in bundle.Files.Where(f => f.Format == "csharp")) Assert.Equal(File.ReadAllText(Path.Combine(root, file.Path)), AlgorithmBundle.Render(file));
         Assert.Contains(bundle.Files, f => f.Format == "json");
     }
+    [Trait("Category", "Slow")]
     [Fact]
     public async Task CompiledGraphsExecuteInternalAlgorithmEditsAndMigrateWorldState()
     {

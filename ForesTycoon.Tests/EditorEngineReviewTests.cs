@@ -93,6 +93,7 @@ public sealed class EditorEngineReviewTests
         Assert.Contains(catalog.Rules, r => r.Id == "audio.ambience" && r.Parameters.Any(p => p.Key == "AudioRainGain" && p.Value == .2));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void TenSecondRainTrialUsesAValidWeatherEvent()
     {

@@ -3,6 +3,7 @@ namespace ForesTycoon.Tests;
 [Collection("SpeciesBook")]
 public sealed class GroundTimberTests
 {
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(0)]
     [InlineData(2)]

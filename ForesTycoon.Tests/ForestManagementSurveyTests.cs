@@ -99,6 +99,7 @@ public class ForestManagementSurveyTests
         Assert.Equal(ManagementIssue.Regenerate, felled.Issue);
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(16)]
     [InlineData(32)]

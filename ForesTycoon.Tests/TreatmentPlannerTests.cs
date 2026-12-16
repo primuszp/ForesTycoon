@@ -14,6 +14,7 @@ public sealed class TreatmentPlannerTests
         return world;
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

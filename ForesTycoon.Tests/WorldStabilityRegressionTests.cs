@@ -151,6 +151,7 @@ public class WorldStabilityRegressionTests
 
 public partial class FleetTests
 {
+    [Trait("Category", "Slow")]
     [Fact]
     public void ForwarderMillDeliveryMustCountTowardsMission()
     {

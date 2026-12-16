@@ -5,6 +5,7 @@ namespace ForesTycoon.Tests;
 [Collection("SpeciesBook")]
 public sealed class MountainSceneTests
 {
+    [Trait("Category", "Slow")]
     [Fact]
     public void MountainEstateStartsWithHabitatsConnectedRoadsAndAWorkingHaulageRoute()
     {

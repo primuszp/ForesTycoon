@@ -316,6 +316,7 @@ public sealed class ProjectWorkflowTests
         Assert.NotNull(flow.Versions.Published); Assert.True(File.Exists(flow.ProjectPath)); Assert.False(File.Exists(flow.ScenePath));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public async Task AClosedEditorConsumesSaveCompletionWithoutAnImGuiFrame()
     {

@@ -20,6 +20,7 @@ public partial class FleetTests
         Assert.Equal(2, machine.Cargo);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void EveryLogisticsDecisionIsAPureGraphWithDiscoveredObjectAndFieldNames()
     {

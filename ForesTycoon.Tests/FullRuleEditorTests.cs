@@ -98,6 +98,7 @@ public sealed class FullRuleEditorTests
         Assert.Equal(WorldBehaviorPolicy.Hooks.Length, normalized.Behaviors.Graphs.Count);
         Assert.Equal(WorldBehaviorPolicy.Hooks.Length - 1, project.Behaviors.Graphs.Count);
     }
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

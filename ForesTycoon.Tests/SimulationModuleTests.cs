@@ -27,6 +27,7 @@ public class SimulationModuleTests
         Visit(typeof(SimulationWorld).Assembly);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void StandaloneAndGameHostProduceIdenticalCheckpointsAndInterchangeSaves()
     {
@@ -50,6 +51,7 @@ public class SimulationModuleTests
         Assert.Equal(State(host), State(simulation));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void StandaloneScenarioCaptureAndSlicedGenerationPreserveTheWorld()
     {

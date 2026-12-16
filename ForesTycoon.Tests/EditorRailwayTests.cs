@@ -29,6 +29,7 @@ public sealed class EditorRailwayTests
         return (document, map);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void ClickingAnyMillTileBuildsThePreviewedTrackAndRemovalSurvivesReopening()
     {

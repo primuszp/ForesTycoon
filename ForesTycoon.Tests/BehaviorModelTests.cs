@@ -101,6 +101,7 @@ public class BehaviorModelTests
         Assert.InRange(logistics.Machines[1].WorkTime, .03, .034);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void ObjectConditionChangesActualGrowthRateAndSurvivesReload()
     {
@@ -120,6 +121,7 @@ public class BehaviorModelTests
         Assert.Equal(System.Text.Json.JsonSerializer.Serialize(world.CaptureCheckpoint()), System.Text.Json.JsonSerializer.Serialize(restored.CaptureCheckpoint()));
         Assert.Equal(stopped.Dimensions, restored.CaptureCheckpoint().Ecology.Forest.Trees.Patches.SelectMany(p => p.Trees).Single(t => t.Id == target.Id).Dimensions);
     }
+    [Trait("Category", "Slow")]
     [Fact]
     public void BehaviorCommandsAndCheckpointRestoreExecutableBindings()
     {

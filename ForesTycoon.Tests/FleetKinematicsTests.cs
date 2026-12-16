@@ -13,6 +13,7 @@ public partial class FleetTests
         Assert.Null(machine.SteeringDriver); Assert.Null(machine.Presentation.Current); Assert.Null(machine.Presentation.Previous);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void NativeLayoutFinishesWithTheWorldsConfiguredPhysicalGeometry()
     {

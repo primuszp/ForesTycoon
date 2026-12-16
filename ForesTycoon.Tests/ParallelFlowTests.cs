@@ -74,6 +74,7 @@ public class ParallelFlowTests
         Assert.Equal(original, scope.PreparedElements(world).Length);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void PlannedOwnCellFlowsHaveTheExactOrderedKernelStateAndLedger()
     {
@@ -91,6 +92,7 @@ public class ParallelFlowTests
         Assert.Equal(State(planned), State(restored));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void AStepSavedDuringPlanningRestoresBeforeItsUncommittedRows()
     {

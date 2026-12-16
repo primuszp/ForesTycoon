@@ -3,6 +3,7 @@ namespace ForesTycoon.Tests;
 [Collection("SpeciesBook")]
 public sealed class OakHaulScenarioTests
 {
+    [Trait("Category", "Slow")]
     [Fact]
     public void AYieldDuringFellingKeepsThePreviousTreeAndCargoUntilCommit()
     {
@@ -66,6 +67,7 @@ public sealed class OakHaulScenarioTests
         Assert.Equal(mills, world.Logistics.Inventory.Mills);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void ShippedOakThinningMovesRealTimberViaBothLandingsAndPaysAtTheMill()
     {

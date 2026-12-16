@@ -3,6 +3,7 @@ namespace ForesTycoon.Tests;
 [Collection("SpeciesBook")]
 public sealed class RoadTrafficTrackTests
 {
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(3)]
     [InlineData(12)]
@@ -23,6 +24,7 @@ public sealed class RoadTrafficTrackTests
         Assert.All(world.Logistics.Mills, (m, i) => Assert.True(m.Received > halfway[i], $"Mill {i} stalled at {m.Received}"));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void ExpandedLandingDeliversAnExtraLoadWithTwelveTrucks()
     {
@@ -78,6 +80,7 @@ public sealed class RoadTrafficTrackTests
         Assert.Equal(4, copy.DeliveredTimber, 2);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void ExpandedTrafficResumesWithIdenticalPriorityAndBalancedTimber()
     {
@@ -121,6 +124,7 @@ public sealed class RoadTrafficTrackTests
         Assert.InRange(Math.Abs(initial + l.Sites.Sum(site => site.ExtractedVolume) - stored), 0, .01);
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData("forestycoon-simulation/2026-12-15.2")]
     [InlineData("forestycoon-simulation/2026-12-15.1")]
@@ -140,6 +144,7 @@ public sealed class RoadTrafficTrackTests
         Assert.Throws<NotSupportedException>(() => world.Load(tail));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void LoadedAndReturningConvoysKeepServingBothMillsAtAdjacentJunctions()
     {

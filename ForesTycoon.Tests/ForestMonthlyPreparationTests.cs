@@ -42,6 +42,7 @@ public class ForestMonthlyPreparationTests
         Assert.True(prepared.Forest.LastPreparationResourcePatches > 0);
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(1200)]
     [InlineData(13)]
@@ -79,6 +80,7 @@ public class ForestMonthlyPreparationTests
         Equal(prepared, reference);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void LateLocalEditRepairsBoundedAreaRatherThanWholeMap()
     {
@@ -135,6 +137,7 @@ public class ForestMonthlyPreparationTests
             Assert.Equal(before[entry.Key], entry.Value.Trees);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void GlobalRefreshStillRestartsPreparationAfterUntrackedGeometryChange()
     {

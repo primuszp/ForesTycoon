@@ -32,6 +32,7 @@ public class WorldLifecycleTests
         Assert.Equal(before, State(world));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void PreviousSeasonalRuntimeLoadsAndUsesTheNaturalWildlifeClock()
     {
@@ -117,6 +118,7 @@ public class WorldLifecycleTests
         Assert.True(world.RoadCount > 0 && world.SkidTrailCount > 0);
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(8)] [InlineData(15)] [InlineData(17)]
     public void HeadlessSaveContinuesExactlyAcrossRoadWeatherBoundary(int ticks)
@@ -167,6 +169,7 @@ public class WorldLifecycleTests
         Assert.True(Save(world).Length > 0);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void FailedRestoreKeepsLiveStateAndPendingInput()
     {
@@ -182,6 +185,7 @@ public class WorldLifecycleTests
         world.Update(1.0 / 30);
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(-0.1)] [InlineData(0.5)] [InlineData(double.PositiveInfinity)]
     public void InvalidRoadWeatherRemainderIsRejected(double remainder)
@@ -192,6 +196,7 @@ public class WorldLifecycleTests
             SoilModel = save.SoilModel, Checkpoint = save.Checkpoint with { RoadWeatherSeconds = remainder } }.Validate());
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void PartiallyFailedWorldCannotContinueOrSaveAndCanRecoverByLoading()
     {
@@ -222,6 +227,7 @@ public class WorldLifecycleTests
         Assert.Equal(WorldSaveData.CurrentRuntimeRulesVersion, data.RuntimeRulesVersion);
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData("forestycoon-simulation/2026-10-31.4")]
     [InlineData("forestycoon-simulation/2026-12-12.2")]

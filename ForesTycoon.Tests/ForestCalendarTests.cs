@@ -2,6 +2,7 @@ namespace ForesTycoon.Tests;
 
 public sealed class ForestCalendarTests
 {
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(4)]
     [InlineData(16)]

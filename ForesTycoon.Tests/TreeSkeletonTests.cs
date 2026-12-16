@@ -13,6 +13,7 @@ public class TreeSkeletonTests
             .SelectMany(s => Enum.GetValues<TreeLifePhase>().SelectMany(p => new[] { 0, 1, 2 }
                 .Select(light => new object[] { s, p, light })));
 
+    [Trait("Category", "Slow")]
     [Theory]
     [MemberData(nameof(Architectures))]
     internal void SkeletonIsAValidRootedTreeWithPipeModelRadii(ForestSpecies species, TreeLifePhase phase, int light)
@@ -59,6 +60,7 @@ public class ArbaroPresetTests
             yield return new object[] { Path.GetRelativePath(root, file) };
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [MemberData(nameof(Files))]
     public void EveryArbaroParameterFileBuildsAValidSkeleton(string relative)

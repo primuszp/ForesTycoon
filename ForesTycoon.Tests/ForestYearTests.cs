@@ -236,6 +236,7 @@ public class ForestYearTests
         Assert.True(site.ExtractedVolume > delivered, l.Status);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void ApprovedMarksReachTheMillAndTheClearedStandCanBeReplanted()
     {

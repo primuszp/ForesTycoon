@@ -36,6 +36,7 @@ public sealed class EconomyFeedbackTests
         Assert.Equal(Economy.NoFunds, world.Logistics.Status);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void CreditLineCanBeAFormulaOfTheBalance()
     {

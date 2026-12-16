@@ -2,6 +2,7 @@ namespace ForesTycoon.Tests;
 
 public sealed class InitialForestCoverTests
 {
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(42, 6)] [InlineData(7, 6)] [InlineData(42, 16)] [InlineData(7, 16)]
     public void AGeneratedMapGrowsWoodsAndClearingsOnLowlandsAndHillsAlike(int seed, int relief)
@@ -25,6 +26,7 @@ public sealed class InitialForestCoverTests
         Assert.True(inWoods > .85, $"trees should stand in woods, not scattered: {inWoods:P0}");
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(42)] [InlineData(3)] [InlineData(11)]
     public void ZonesShapeTheNaturalInitialForest(int seed)

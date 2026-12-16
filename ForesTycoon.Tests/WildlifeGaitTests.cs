@@ -5,6 +5,7 @@ namespace ForesTycoon.Tests;
 
 public class WildlifeGaitTests
 {
+    [Trait("Category", "Slow")]
     [Fact]
     public void LegsKeepSteppingWhileADeerTurnsInPlaceAtAnObstacle()
     {

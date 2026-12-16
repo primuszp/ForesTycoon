@@ -46,6 +46,7 @@ public class RuleInfluenceTests
         Assert.Null(restored.RuleBook.LastError); Assert.Empty(scope.Elements(restored));
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData("linear")]
     [InlineData("step")]

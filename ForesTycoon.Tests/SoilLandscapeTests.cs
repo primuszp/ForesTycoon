@@ -103,6 +103,7 @@ public class SoilLandscapeTests
         Assert.Throws<JsonException>(() => new SoilCatalog(json.ToJsonString()));
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(4)] [InlineData(5)] [InlineData(6)]
     public void OldSavesPinTheStandardSoilEvenAfterUpgrade(int version)

@@ -228,6 +228,7 @@ public sealed class TerrainWeatherGameplayTests(ITestOutputHelper output)
         Assert.Equal(dry.Output, rain.Output, 8);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void SameLoadedHaulSeparatesGradeSoilAndRainAndHonoursEditedRules()
     {

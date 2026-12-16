@@ -70,6 +70,7 @@ public sealed class BrowsingDamageTests
         Assert.False(world.Logistics.FenceBlocks(103, 102, 42));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void GrazingHerdDamagesPlantationAtNormalTickRateOnlyWhenTheProjectAllowsIt()
     {

@@ -58,6 +58,7 @@ public class WorldSpeciesIsolationTests
         Assert.Equal(JsonSerializer.Serialize(expected.CaptureCheckpoint()), JsonSerializer.Serialize(actual.CaptureCheckpoint()));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void CheckpointRestoresSpeciesAndContinuesIndependentlyOfAnotherWorld()
     {

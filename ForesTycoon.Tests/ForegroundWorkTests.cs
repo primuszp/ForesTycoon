@@ -8,6 +8,7 @@ public class ForegroundWorkTests
     private static GameWorld World() => new(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
     private static string State(GameWorld world) => JsonSerializer.Serialize(world.CaptureCheckpoint());
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

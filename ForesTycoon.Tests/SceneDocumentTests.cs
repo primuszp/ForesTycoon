@@ -22,6 +22,7 @@ public sealed class SceneDocumentTests
         Assert.NotNull(loaded.RuleProjectDocument.World.InitialState);
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void ForestPaintingPreservesEveryUntouchedTreePatchAndRestartsDeterministically()
     {

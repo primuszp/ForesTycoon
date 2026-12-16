@@ -283,6 +283,7 @@ public sealed class TrafficRuleTests
         Assert.Throws<ArgumentException>(() => new TrafficPassageCommand(new(0, TrafficVehicleKind.Truck, 1, double.NaN, 1)));
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData(64)]
     [InlineData(256)]

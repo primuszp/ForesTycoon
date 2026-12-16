@@ -17,6 +17,7 @@ public class FireRuleGraphTests
     private static ForestDeadTree[] Dead(GameWorld world) => world.Forest.IndividualTrees.PatchTiles
         .SelectMany(t => world.Forest.IndividualTrees.TryGet(t, out var p) && p.DeadTrees != null ? p.DeadTrees : new()).ToArray();
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void BurnedForestLeavesCharredStandingSnagsThatSurviveSaveAndLoad()
     {
@@ -31,6 +32,7 @@ public class FireRuleGraphTests
         Assert.Equal(dead.Count(d => d.Burned), Dead(restored).Count(d => d.Burned));
     }
 
+    [Trait("Category", "Slow")]
     [Fact]
     public void EditingTheMortalityGraphSparesTheTrees()
     {
