@@ -540,7 +540,7 @@ namespace ForesTycoon
             interaction.SelectTool(tool);
             world.Graphics.InspectGrid = tool == TerrainEditTool.Inspect;
             world.Graphics.WorkGrid = world.Tuning[Tune.ForestWorkReach] > 0 && !world.Graphics.InspectGrid;
-            world.Graphics.SawmillPreview=tool==TerrainEditTool.PlaceSawmill||tool==TerrainEditTool.PlaceDepot;
+            world.Graphics.SawmillPreview = tool is TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceForestryOffice;
             RequestFrame();
         }
 

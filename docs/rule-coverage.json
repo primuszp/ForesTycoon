@@ -571,6 +571,17 @@
       ]
     },
     {
+      "status": "engine",
+      "ids": [
+        "forest.office"
+      ],
+      "editor": "Hangolható ár, létszám, bér, hatótáv, sebesség és helyszíni munkaidő.",
+      "remaining": "A bekötés, a sor és a terepjáró mozgása motorfeladat.",
+      "tests": [
+        "ForesTycoon.Tests/ForestryOfficeTests.cs"
+      ]
+    },
+    {
       "status": "graph",
       "ids": [
         "time.world"

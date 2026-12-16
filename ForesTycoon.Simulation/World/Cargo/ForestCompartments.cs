@@ -140,10 +140,30 @@ internal sealed class DefineCompartmentCommand(int[] corners) : IWorldCommand
     public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.DefineCompartment, 0, 0, 0, 0, false, JsonSerializer.Serialize(points));
 }
 
-internal sealed class CompartmentOrderCommand(int tile, CompartmentWork work, int option, string previewMarks = null) : IWorldCommand
+/// <summary>A compartment order. <paramref name="supervised"/>: a forester has prepared it, so it runs without waiting again.</summary>
+internal sealed class CompartmentOrderCommand(int tile, CompartmentWork work, int option, string previewMarks = null, bool supervised = false) : IWorldCommand
 {
     public void Execute(IWorldCommandTarget world) => world.ExecuteCompartmentOrder(tile, work, option, previewMarks);
-    public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.CompartmentOrder, tile, (int)work, option, 0, false, previewMarks);
+    public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.CompartmentOrder, tile, (int)work, option, 0, supervised, previewMarks);
+}
+
+internal sealed record PlaceForestryOfficeCommand(int Tile) : IWorldCommand
+{
+    public void Execute(IWorldCommandTarget world) => throw new NotSupportedException("Queue the office through the world command queue.");
+    public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.PlaceForestryOffice, Tile, 0, 0, 0, false);
+}
+
+internal sealed record HireForesterCommand(int Office) : IWorldCommand
+{
+    public void Execute(IWorldCommandTarget world) => throw new NotSupportedException("Queue the hire through the world command queue.");
+    public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.HireForester, Office, 0, 0, 0, false);
+}
+
+/// <summary>Asks the office that reaches the compartment for a stand survey.</summary>
+internal sealed record RequestSurveyCommand(int Tile) : IWorldCommand
+{
+    public void Execute(IWorldCommandTarget world) => throw new NotSupportedException("Queue the survey through the world command queue.");
+    public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.RequestSurvey, Tile, 0, 0, 0, false);
 }
 
 partial class SimulationWorld
@@ -154,6 +174,9 @@ partial class SimulationWorld
     internal void QueueCompartmentRename(ForestCompartment parcel, string name) =>
         Enqueue(new CompartmentOrderCommand(parcel.Tiles[0], CompartmentWork.Rename, parcel.Number, JsonSerializer.Serialize(name ?? "")));
     internal void QueueCompartmentOrder(int tile, CompartmentWork work, int option = 0) => Enqueue(new CompartmentOrderCommand(tile, work, option));
+    public void QueuePlaceForestryOffice(int tile) => Enqueue(new PlaceForestryOfficeCommand(tile));
+    internal void QueueHireForester(int office) => Enqueue(new HireForesterCommand(office));
+    internal void QueueSurvey(int tile) => Enqueue(new RequestSurveyCommand(tile));
     internal void QueuePreviewedThinning(CompartmentThinningPreview preview) =>
         Enqueue(new CompartmentOrderCommand(preview.Parcel.Corners[0], CompartmentWork.Thin, preview.Percent,
             JsonSerializer.Serialize(preview.Order())));

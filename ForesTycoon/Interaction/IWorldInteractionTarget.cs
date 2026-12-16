@@ -10,6 +10,9 @@ namespace ForesTycoon
         void QueueTendPlantation(int from, int to) => throw new System.NotSupportedException();
         void QueuePlaceSawmill(int tileId) => throw new System.NotSupportedException();
         void QueuePlaceDepot(int tileId) => throw new System.NotSupportedException();
+        void QueuePlaceForestryOffice(int tileId) => throw new System.NotSupportedException();
+        void QueueBulldoze(int start, int end, BulldozeFilter filter) => throw new System.NotSupportedException();
+        BulldozePlan PlanBulldoze(int start, int end, BulldozeFilter filter) => null;
         void QueueStackSite(int tileId, bool remove) => throw new System.NotSupportedException();
         ulong NavigationVersion { get; }
         int RoadPreviewCount { get; }

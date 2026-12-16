@@ -175,6 +175,78 @@ namespace ForesTycoon
             }
         }
 
+        // The forestry office: a timber lodge with a green roof, a gravel yard and the foresters' cars.
+        private static void DrawOffices(Terrain terrain, ForestryLogistics logistics)
+        {
+            if (logistics.Offices.Count == 0) return;
+            float tile = terrain.Map.TileWidth;
+            foreach (var office in logistics.Offices)
+            {
+                Matrix4 lodge = Matrix4.CreateTranslation(office.Position + new Vector3(0, tile * 0.4f, 0));
+                Matrix4 yard = Matrix4.CreateTranslation(office.Position + new Vector3(0, -tile * 0.5f, 0.01f));
+                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
+                {
+                    // Log walls, a stone plinth, a two-step green roof, the chimney and a white-green flag.
+                    Box(lodge, new Vector3(-tile * 0.62f, -tile * 0.36f, 0), new Vector3(tile * 0.62f, tile * 0.36f, tile * 0.08f), Color.FromArgb(128, 124, 116));
+                    Box(lodge, new Vector3(-tile * 0.6f, -tile * 0.34f, tile * 0.08f), new Vector3(tile * 0.6f, tile * 0.34f, tile * 0.42f), Color.FromArgb(150, 104, 62));
+                    Box(lodge, new Vector3(-tile * 0.68f, -tile * 0.42f, tile * 0.42f), new Vector3(tile * 0.68f, tile * 0.42f, tile * 0.5f), Color.FromArgb(52, 96, 58));
+                    Box(lodge, new Vector3(-tile * 0.5f, -tile * 0.26f, tile * 0.5f), new Vector3(tile * 0.5f, tile * 0.26f, tile * 0.6f), Color.FromArgb(44, 84, 50));
+                    Box(lodge, new Vector3(tile * 0.3f, tile * 0.05f, tile * 0.5f), new Vector3(tile * 0.4f, tile * 0.15f, tile * 0.72f), Color.FromArgb(110, 104, 98));
+                    Box(lodge, new Vector3(-tile * 0.12f, -tile * 0.35f, tile * 0.08f), new Vector3(tile * 0.12f, -tile * 0.33f, tile * 0.32f), Color.FromArgb(70, 46, 30));
+                    Box(lodge, new Vector3(-tile * 0.45f, -tile * 0.35f, tile * 0.2f), new Vector3(-tile * 0.25f, -tile * 0.33f, tile * 0.32f), Color.FromArgb(214, 226, 190));
+                    Box(lodge, new Vector3(tile * 0.25f, -tile * 0.35f, tile * 0.2f), new Vector3(tile * 0.45f, -tile * 0.33f, tile * 0.32f), Color.FromArgb(214, 226, 190));
+                    Box(yard, new Vector3(tile * 0.8f, -tile * 0.02f, 0), new Vector3(tile * 0.83f, tile * 0.01f, tile * 0.9f), Color.FromArgb(220, 220, 214));
+                    Box(yard, new Vector3(tile * 0.83f, -tile * 0.01f, tile * 0.72f), new Vector3(tile * 1.05f, tile * 0.0f, tile * 0.86f), Color.FromArgb(60, 140, 70));
+                    Box(yard, new Vector3(-tile * 0.95f, -tile * 0.45f, 0), new Vector3(tile * 0.95f, tile * 0.45f, 0.01f), Color.FromArgb(150, 141, 122));
+                });
+                int bay = 0;
+                foreach (var forester in office.Foresters)
+                {
+                    Vector3 at; Vector3 heading = Vector3.UnitX;
+                    if (forester.Phase == ForesterPhase.Parked)
+                        at = office.Position + new Vector3((bay++ - (office.Foresters.Count - 1) * .5f) * tile * 0.32f, -tile * 0.55f, 0);
+                    else if (!ForesterPose(terrain, forester, out at, out heading)) continue;
+                    if (terrain.TryGetVisualGround(at.X, at.Y, out float z)) at.Z = z + 0.02f;
+                    DrawOffRoadCar(at, heading, forester.Phase == ForesterPhase.Working);
+                }
+            }
+        }
+
+        /// <summary>Where the car of a forester on the move stands: between the two tiles it is driving.</summary>
+        internal static bool ForesterPose(Terrain terrain, Forester forester, out Vector3 at, out Vector3 heading)
+        {
+            heading = Vector3.UnitX;
+            if (!terrain.Map.TryGetTileCenter(forester.Tile, out at)) return false;
+            if (forester.PathIndex < forester.Path.Length - 1 && terrain.Map.TryGetTileCenter(forester.Path[forester.PathIndex + 1], out var next))
+            {
+                heading = next - at;
+                at = Vector3.Lerp(at, next, (float)Math.Clamp(forester.Progress, 0, 1));
+                heading.Z = 0;
+                if (heading.LengthSquared > 1e-8f) heading.Normalize(); else heading = Vector3.UnitX;
+            }
+            // Keep to the right-hand side of the road.
+            at += new Vector3(heading.Y, -heading.X, 0) * terrain.Map.TileWidth * 0.12f;
+            return true;
+        }
+
+        // A small dark-green four-by-four: body, cab glass, a roof rack and an amber beacon while working on site.
+        private static void DrawOffRoadCar(Vector3 at, Vector3 heading, bool working)
+        {
+            float s = MetreScale, angle = MathF.Atan2(heading.Y, heading.X);
+            Matrix4 frame = Matrix4.CreateRotationZ(angle) * Matrix4.CreateTranslation(at);
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
+            {
+                Box(frame, new Vector3(-2.2f, -0.9f, 0.45f) * s, new Vector3(2.2f, 0.9f, 1.25f) * s, Color.FromArgb(46, 92, 58));
+                Box(frame, new Vector3(-1.6f, -0.85f, 1.25f) * s, new Vector3(1.0f, 0.85f, 1.95f) * s, Color.FromArgb(58, 108, 70));
+                Box(frame, new Vector3(0.6f, -0.86f, 1.3f) * s, new Vector3(1.02f, 0.86f, 1.85f) * s, Color.FromArgb(160, 196, 214));
+                Box(frame, new Vector3(-1.5f, -0.7f, 1.95f) * s, new Vector3(0.8f, 0.7f, 2.05f) * s, Color.FromArgb(40, 40, 42));
+                foreach (float x in new[] { -1.4f, 1.4f })
+                    foreach (float y in new[] { -0.95f, 0.75f })
+                        Box(frame, new Vector3(x - 0.42f, y, 0) * s, new Vector3(x + 0.42f, y + 0.2f, 0.84f) * s, Color.FromArgb(30, 30, 32));
+                if (working) Box(frame, new Vector3(-0.2f, -0.2f, 2.05f) * s, new Vector3(0.2f, 0.2f, 2.35f) * s, Color.FromArgb(240, 170, 40));
+            });
+        }
+
         /// <summary>A blinking warning triangle over a broken-down vehicle.</summary>
         private static void BreakdownSign(Vector3 at, float phase)
         {
@@ -201,6 +273,7 @@ namespace ForesTycoon
             var probe = RenderPipeline.PassProbe;
             probe?.Invoke("forest-machines.depots", true);
             DrawDepots(terrain, logistics, settings);
+            DrawOffices(terrain, logistics);
             probe?.Invoke("forest-machines.depots", false);
             foreach (var truck in logistics.Trucks)
                 if (truck.Upkeep.Broken && truck.Vehicle != null)

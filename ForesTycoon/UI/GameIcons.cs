@@ -13,7 +13,8 @@ namespace ForesTycoon
         Vehicles, Forestry, Environment, Graphics, Developer, Help, Camera, Deer,
         Spruce, Birch, Oak, Beech,
         Sun, Cloud, Rain, Storm, Thermometer, Calendar, Timber, Lightning, Speedometer,
-        RoadRepair, Macadam, SkidTrail, SkidTrailRemove, Depot, Forwarder, TimberRemove, Canal, Thin, Tend
+        RoadRepair, Macadam, SkidTrail, SkidTrailRemove, Depot, Forwarder, TimberRemove, Canal, Thin, Tend,
+        Office, Bulldoze, DirtRoad
     }
 
     /// <summary>
@@ -160,6 +161,13 @@ namespace ForesTycoon
                     c.EllipseFilled(0.36f, 0.72f, 0.05f, 0.03f, Rgb(110, 100, 86));
                     c.EllipseFilled(0.66f, 0.76f, 0.04f, 0.03f, Rgb(196, 188, 170));
                     break;
+                case GameIcon.DirtRoad:
+                    // An earth road in perspective: brown bed, two darker ruts and a grass strip between them.
+                    c.Poly(Rgb(145, 108, 70), 0.38f, 0.12f, 0.62f, 0.12f, 0.90f, 0.88f, 0.10f, 0.88f);
+                    c.Poly(Rgb(104, 78, 50), 0.42f, 0.12f, 0.46f, 0.12f, 0.36f, 0.88f, 0.26f, 0.88f);
+                    c.Poly(Rgb(104, 78, 50), 0.54f, 0.12f, 0.58f, 0.12f, 0.74f, 0.88f, 0.64f, 0.88f);
+                    c.Poly(Rgb(104, 140, 64), 0.485f, 0.12f, 0.515f, 0.12f, 0.56f, 0.88f, 0.44f, 0.88f);
+                    break;
                 case GameIcon.SkidTrail:
                 case GameIcon.SkidTrailRemove:
                     // Two wheel ruts curving into the forest, a tree beside them.
@@ -179,6 +187,23 @@ namespace ForesTycoon
                     c.Poly(Rgb(168, 172, 176), 0.08f, 0.86f, 0.08f, 0.54f, 0.24f, 0.30f, 0.50f, 0.22f, 0.76f, 0.30f, 0.92f, 0.54f, 0.92f, 0.86f);
                     c.RectFilled(0.36f, 0.56f, 0.64f, 0.86f, Rgb(54, 56, 60));
                     c.Line(0.08f, 0.86f, 0.92f, 0.86f, Earth, 1.2f);
+                    break;
+                case GameIcon.Office:
+                    // A log lodge with a green roof and a small fir beside it.
+                    c.RectFilled(0.14f, 0.50f, 0.70f, 0.86f, Wood);
+                    c.Poly(Rgb(52, 104, 60), 0.06f, 0.52f, 0.42f, 0.22f, 0.78f, 0.52f);
+                    c.RectFilled(0.36f, 0.62f, 0.50f, 0.86f, DarkWood);
+                    c.Poly(DarkLeaf, 0.84f, 0.26f, 0.72f, 0.62f, 0.96f, 0.62f);
+                    c.Poly(Leaf, 0.84f, 0.42f, 0.70f, 0.80f, 0.98f, 0.80f);
+                    c.Line(0.04f, 0.86f, 0.96f, 0.86f, Earth, 1.2f);
+                    break;
+                case GameIcon.Bulldoze:
+                    // A dozer blade pushing a stump.
+                    c.RectFilled(0.30f, 0.40f, 0.78f, 0.66f, Amber);
+                    c.RectFilled(0.50f, 0.24f, 0.72f, 0.42f, Rgb(80, 84, 90));
+                    c.RectFilled(0.30f, 0.66f, 0.82f, 0.82f, Rgb(40, 40, 42));
+                    c.Poly(Rgb(110, 114, 120), 0.10f, 0.36f, 0.24f, 0.36f, 0.24f, 0.84f, 0.06f, 0.84f);
+                    c.RectFilled(0.00f, 0.70f, 0.06f, 0.84f, Wood);
                     break;
                 case GameIcon.Forwarder:
                     // Articulated forwarder: cab, bunk with stakes and logs.

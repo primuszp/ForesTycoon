@@ -122,6 +122,9 @@ internal sealed class RailwayTrack
         var bank = Color.FromArgb(110, 102, 87);
         var web = Color.FromArgb(62, 59, 54);
         var steel = Color.FromArgb(220, 222, 211);
+        var ballastShoulder = Color.FromArgb(132, 123, 108);
+        var ballastFresh = Color.FromArgb(171, 163, 147);
+        var plate = Color.FromArgb(48, 46, 43);
         for (int i = 1; i < sections.Length; i++)
         {
             var a = sections[i - 1];
@@ -131,25 +134,43 @@ internal sealed class RailwayTrack
                 Quad(a.Head + a.Left * y0 + up * z0, b.Head + b.Left * y0 + up * z0,
                     b.Head + b.Left * y1 + up * z1, a.Head + a.Left * y1 + up * z1, colour);
             }
+            // Ballast bed: a flat crown between the sleepers' ends, then sloped shoulders a shade darker,
+            // and the earth bank from the shoulder down to the toe.
             Strip(-.16f, -.045f, .16f, -.045f, ballast);
-            Quad(a.LeftToe, b.LeftToe, b.Head + b.Left * .16f - up * .045f, a.Head + a.Left * .16f - up * .045f, bank);
-            Quad(a.RightToe, b.RightToe, b.Head - b.Left * .16f - up * .045f, a.Head - a.Left * .16f - up * .045f, bank);
+            Strip(.16f, -.045f, .215f, -.072f, ballastShoulder);
+            Strip(-.215f, -.072f, -.16f, -.045f, ballastShoulder);
+            // A faint grain on the crown: two lighter bands of fresh stone either side of the track.
+            Strip(-.15f, -.0445f, -.11f, -.0445f, ballastFresh);
+            Strip(.11f, -.0445f, .15f, -.0445f, ballastFresh);
+            Quad(a.LeftToe, b.LeftToe, b.Head + b.Left * .215f - up * .072f, a.Head + a.Left * .215f - up * .072f, bank);
+            Quad(a.RightToe, b.RightToe, b.Head - b.Left * .215f - up * .072f, a.Head - a.Left * .215f - up * .072f, bank);
             for (int side = -1; side <= 1; side += 2)
             {
                 float y = HalfGauge * side;
+                // Flat-bottom rail: foot flange on the sleepers, web, and a bright running head.
+                Strip(y - .022f, -.0205f, y + .022f, -.0205f, web);
                 Strip(y - .017f, -.042f, y - .012f, 0, web);
                 Strip(y + .017f, -.042f, y + .012f, 0, web);
                 Strip(y - .012f, 0, y + .012f, 0, steel);
             }
         }
 
-        int ties = (int)Math.Round(distances[^1] / (.125f * tile));
+        int ties = (int)Math.Round(distances[^1] / (.1f * tile));
         for (int i = 0; i < ties; i++)
         {
             float d = distances[^1] * (i + .5f) / ties;
             var frame = Frame(Contact(d - tile * .025f), Contact(d + tile * .025f));
             Box(frame, new(-.023f, -.152f, -.052f), new(.023f, .152f, -.021f),
-                i % 3 == 0 ? Color.FromArgb(100, 72, 53) : Color.FromArgb(84, 61, 47));
+                i % 3 == 0 ? Color.FromArgb(100, 72, 53) : i % 3 == 1 ? Color.FromArgb(84, 61, 47) : Color.FromArgb(92, 68, 50));
+            // Tie plates under both rails.
+            foreach (float y in new[] { -HalfGauge, HalfGauge })
+                Box(frame, new(-.02f, y - .03f, -.0215f), new(.02f, y + .03f, -.0195f), plate);
+            // A white distance post with a black cap on the shoulder every forty sleepers.
+            if (i % 40 == 20)
+            {
+                Box(frame, new(-.008f, .19f, -.07f), new(.008f, .206f, .06f), Color.FromArgb(236, 234, 226));
+                Box(frame, new(-.009f, .189f, .045f), new(.009f, .207f, .062f), Color.FromArgb(30, 30, 32));
+            }
         }
         if (loading) Deck(Shed, landingGround);
         if (simpleShed && loading)

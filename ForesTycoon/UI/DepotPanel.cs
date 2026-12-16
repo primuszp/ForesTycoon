@@ -56,6 +56,10 @@ internal static class DepotPanel
         DrawHauls(world, select: select);
         if (disasters.Fires.Count > 0)
             ImGui.TextColored(new System.Numerics.Vector4(1f, .55f, .2f, 1f), $"Erdőtűz · {disasters.Fires.Count} csempe ég, {disasters.BurnedTiles} leégett");
+        if (world.Logistics.Offices.Count > 0 && ImGui.TreeNode("Erdészetek és erdészek")) {
+            ForestryOfficePanel.Draw(world);
+            ImGui.TreePop();
+        }
         foreach (var depot in world.Logistics.Depots) {
             if (!ImGui.TreeNode($"Gépbeszerzés és szerviz · telephely #{depot.TileId}")) continue;
             foreach (var (type, name) in new[] { (FleetVehicleType.Processor, "Processzor"), (FleetVehicleType.Forwarder, "Kihordó"), (FleetVehicleType.Truck, "Rönkszállító"), (FleetVehicleType.FireTruck, "Tűzoltóautó") })

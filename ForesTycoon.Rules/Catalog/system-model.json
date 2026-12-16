@@ -593,6 +593,26 @@
       "layer": "management"
     },
     {
+      "id": "forest.compartments",
+      "name": "Erdőrészletek",
+      "subsystem": "logistics",
+      "kind": "Structure",
+      "unit": "",
+      "observe": "",
+      "description": "",
+      "layer": "management"
+    },
+    {
+      "id": "forest.office",
+      "name": "Erdészet és erdészek",
+      "subsystem": "logistics",
+      "kind": "Stock",
+      "unit": "",
+      "observe": "",
+      "description": "",
+      "layer": "management"
+    },
+    {
       "id": "buildings.footprint",
       "name": "Épületek és sarangok helye",
       "subsystem": "logistics",

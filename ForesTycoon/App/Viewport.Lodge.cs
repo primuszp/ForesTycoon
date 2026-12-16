@@ -508,7 +508,7 @@ namespace ForesTycoon
                 TerrainEditTool.PlantForest or TerrainEditTool.ThinForest or TerrainEditTool.TendPlantation => Verb.Tend,
                 TerrainEditTool.HarvestForest or TerrainEditTool.SkidTrail or TerrainEditTool.SkidTrailRemove
                     or TerrainEditTool.PlaceStack or TerrainEditTool.RemoveStack => Verb.Produce,
-                TerrainEditTool.RailTrack or TerrainEditTool.RailStation or TerrainEditTool.Road or TerrainEditTool.RoadRemove or TerrainEditTool.RoadRepair or TerrainEditTool.RoadMaintenance or TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot
+                TerrainEditTool.RailTrack or TerrainEditTool.RailStation or TerrainEditTool.Road or TerrainEditTool.RoadRemove or TerrainEditTool.RoadRepair or TerrainEditTool.RoadMaintenance or TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceForestryOffice or TerrainEditTool.Bulldoze
                     or TerrainEditTool.Raise or TerrainEditTool.Lower or TerrainEditTool.Canal => Verb.Build,
                 // Observe and Transport work with the inspect tool and keep their own state.
                 _ => verb == Verb.Transport ? Verb.Transport : verb == Verb.Observe || showManagement ? Verb.Observe : Verb.None
@@ -608,21 +608,21 @@ namespace ForesTycoon
             }
             if (tool == TerrainEditTool.Road) {
                 if (panelWidth > 640) ImGui.SameLine(panelWidth - 330);
-                SurfaceButton(RoadPaving.Dirt, GameIcon.Macadam, "Földút",
-                    $"Építés: {RoadCosts.Build(RoadPaving.Dirt, world.Tuning):0} eFt/csempe; esőben a talaj korlátozza.");
+                SurfaceButton(RoadPaving.Dirt, GameIcon.DirtRoad, "Földút",
+                    $"Két keréknyom, középen fű. Építés: {RoadCosts.Build(RoadPaving.Dirt, world.Tuning):0} eFt/csempe; esőben a talaj korlátozza.");
                 ImGui.SameLine();
                 SurfaceButton(RoadPaving.Macadam, GameIcon.Macadam, "Makadám",
-                    $"Olcsó ({RoadCosts.Build(RoadPaving.Macadam, world.Tuning):0} eFt/csempe), de gyorsan romlik, főleg esőben és vizes talajon.");
+                    $"Zúzottköves burkolat. Olcsó ({RoadCosts.Build(RoadPaving.Macadam, world.Tuning):0} eFt/csempe), de gyorsan romlik, főleg esőben és vizes talajon.");
                 ImGui.SameLine();
                 SurfaceButton(RoadPaving.Asphalt, GameIcon.Road, "Aszfalt",
-                    $"Drága ({RoadCosts.Build(RoadPaving.Asphalt, world.Tuning):0} eFt/csempe), de sokáig bírja.");
+                    $"Felfestett középvonal és szegély. Drága ({RoadCosts.Build(RoadPaving.Asphalt, world.Tuning):0} eFt/csempe), de sokáig bírja.");
             }
 
-            int count = verb switch { Verb.Build => 10, Verb.Produce => 5, Verb.Observe => 3, _ => 4 };
+            int count = verb switch { Verb.Build => 12, Verb.Produce => 5, Verb.Observe => 3, _ => 4 };
             float space = ImGui.GetContentRegionAvail().X;
             float gap = ImGui.GetStyle().ItemSpacing.X;
             int columns = Math.Min(count, Math.Max(1, (int)((space + gap) / ((verb == Verb.Build ? 82 : 130) + gap))));
-            if (verb == Verb.Build && columns < count) columns = Math.Min(columns, 5);
+            if (verb == Verb.Build && columns < count) columns = Math.Min(columns, 6);
             var tile = new NVec2(MathF.Floor((space + gap) / columns - gap), 59);
             int index = 0;
             bool ActionTile(GameIcon? icon, string label, bool active, string tip, string shortcut = null)
@@ -691,6 +691,10 @@ namespace ForesTycoon
                     ToolIcon(GameIcon.Sawmill, TerrainEditTool.PlaceSawmill, "Ipari üzem", "8", "Válassz üzemtípust, majd kattints 2×2 sík, száraz csempére.");
                     ToolIcon(GameIcon.Depot, TerrainEditTool.PlaceDepot, "Telephely", "",
                         "Gépudvar 2×2 csempén, út mellett. Innen indulnak a járművek, és ide térnek haza.");
+                    ToolIcon(GameIcon.Bulldoze, TerrainEditTool.Bulldoze, "Buldózer", "B",
+                        "Húzással jelölj ki területet: azonnal lebontja a fákat (sarangra), utakat, nyomokat, üres sarangokat és erdészetet. A szűrővel választhatsz.");
+                    ToolIcon(GameIcon.Office, TerrainEditTool.PlaceForestryOffice, "Erdészet", "",
+                        "Erdészház 2×2 csempén, út mellett. Az erdészek terepjáróval, úton jutnak ki a részletekhez; munka csak bekötött részletre adható.");
                     ToolIcon(GameIcon.Raise, TerrainEditTool.Raise, "Emelés", "2", "Kattintással emeli a terepet.");
                     ToolIcon(GameIcon.Lower, TerrainEditTool.Lower, "Süllyesztés", "3", "Kattintással süllyeszti a terepet.");
                     ToolIcon(GameIcon.Canal, TerrainEditTool.Canal, "Csatorna", "", "Húzd a víztől oda, ahová a vizet vezetnéd. A meder végig lejt, így a tócsa leereszthető, a mélyebb terület feltölthető.");

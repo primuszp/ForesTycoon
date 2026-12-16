@@ -43,7 +43,11 @@ namespace ForesTycoon
         ForestCalendar,
         TriggerDisturbance,
         RailBuild,
-        RailService
+        RailService,
+        PlaceForestryOffice,
+        HireForester,
+        RequestSurvey,
+        Bulldoze
     }
 
     readonly record struct WorldCommandRecord(

@@ -264,8 +264,9 @@ sealed partial class Viewport
         ImGui.SameLine();
         if (HudTheme.LabeledIconButton("Nyilvántartás", GameIcon.Forestry, showCompartmentRegister, 26f, "Minden részlet adatai egy táblában."))
             showCompartmentRegister = !showCompartmentRegister;
-        if (selection.Parcel == null) { ImGui.SameLine(); ImGui.TextDisabled("Kattints egy részletre a terepen."); return; }
+        if (selection.Parcel == null) { ImGui.SameLine(); ImGui.TextDisabled("Kattints egy részletre a terepen."); DrawSuggestionTools(); return; }
         if (selection.Preview != null || selection.Computing) DrawParcelPreviewTools();
+        DrawSuggestionTools();
     }
 
     private void DrawParcelPreviewTools()
@@ -308,6 +309,7 @@ sealed partial class Viewport
         projectedStems.Clear();
         projectedPreview = selection.Preview;
         if (!ShowCompartmentSelection) return;
+        if (!selection.Drawing) DrawSuggestionOutlines();
         var parcel = selection.Parcel;
         var edges = selection.Drawing ? selection.DraftOutline : selection.Outline;
         if (!selection.Drawing && !selection.EditingStems && !showManagement && WorldInteractionController.IsForestryTool(interaction.ActiveTool)) {

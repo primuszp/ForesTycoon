@@ -1,0 +1,221 @@
+using System.Text.Json;
+
+namespace ForesTycoon.Tests;
+
+[Collection("SpeciesBook")]
+public class ForestryOfficeTests
+{
+    private static int Rows(GameWorld world) => world.Map.Settings.TileRows;
+    private static int Tile(GameWorld world, int x, int y) => x * Rows(world) + y;
+    private static int[] Rect(GameWorld world, int x0, int y0, int x1, int y1) =>
+        [Tile(world, x0, y0), Tile(world, x1, y0), Tile(world, x1, y1), Tile(world, x0, y1)];
+
+    /// <summary>A flat estate: a gravel road along y = 2, the office above it, a compartment by the road and one far away.</summary>
+    private static GameWorld Estate(bool office = true)
+    {
+        var world = FoundationPersistenceTests.FlatWorld();
+        world.Forest.Clear();
+        world.Map.BuildRoadTilePath(34, 210, RoadPaving.Macadam);
+        if (office) world.QueuePlaceForestryOffice(67);
+        world.QueueCompartment(Rect(world, 8, 3, 10, 5));
+        world.QueueCompartment(Rect(world, 8, 10, 10, 13));
+        world.ExecutePendingCommands();
+        return world;
+    }
+
+    private static void RunUntilReady(GameWorld world, int maxSteps = 20000)
+    {
+        for (int i = 0; i < maxSteps && world.Logistics.ReadyOrders.Count == 0; i++) world.Logistics.Update(1d / 30);
+    }
+
+    [Fact]
+    public void OfficeIsBuiltByTheRoadWithItsForesters()
+    {
+        using var world = Estate();
+        var office = Assert.Single(world.Logistics.Offices);
+        Assert.Equal(2, office.Foresters.Count);
+        Assert.True(world.Logistics.SupervisionActive);
+        Assert.All(office.Foresters, f => Assert.Equal(ForesterPhase.Parked, f.Phase));
+        Assert.Equal(world.Tuning[Tune.ForestryOfficePrice], world.Expenses, 3);
+    }
+
+    [Fact]
+    public void ConnectedCompartmentOrderWaitsForTheForesterThenRuns()
+    {
+        using var world = Estate();
+        var parcel = world.Logistics.Compartments[0];
+        Assert.Equal(CompartmentLink.Connected, world.Logistics.AccessOf(parcel).Link);
+        world.QueueCompartmentOrder(parcel.Tiles[0], CompartmentWork.Plant, (int)ForestSpecies.Oak);
+        world.ExecutePendingCommands();
+        Assert.Single(world.Logistics.ForesterJobs);
+        Assert.DoesNotContain(parcel.Tiles, t => world.Forest.TryGetPlantation(t, out _));
+
+        world.Logistics.Update(1d / 30);
+        var forester = Assert.Single(world.Logistics.Foresters, f => f.Job != null);
+        Assert.Equal(ForesterPhase.Driving, forester.Phase);
+        Assert.Empty(world.Logistics.ForesterJobs);
+
+        RunUntilReady(world);
+        Assert.Single(world.Logistics.ReadyOrders);
+        Assert.Equal(ForesterPhase.Returning, forester.Phase);
+        world.ExecutePendingCommands();
+        Assert.Empty(world.Logistics.ReadyOrders);
+        Assert.Contains(parcel.Tiles, t => world.Forest.TryGetPlantation(t, out _));
+    }
+
+    [Fact]
+    public void UnconnectedCompartmentIsRefusedWithTheReason()
+    {
+        using var world = Estate();
+        var far = world.Logistics.Compartments[1];
+        Assert.Equal(CompartmentLink.NoRoad, world.Logistics.AccessOf(far).Link);
+        world.QueueCompartmentOrder(far.Tiles[0], CompartmentWork.Plant, (int)ForestSpecies.Oak);
+        world.ExecutePendingCommands();
+        Assert.Empty(world.Logistics.ForesterJobs);
+        Assert.Equal(ForestryActionResult.NoAccess, world.LastForestryAction);
+        Assert.Contains("útkapcsolat", world.Logistics.Status);
+    }
+
+    [Fact]
+    public void ReachLimitsTheOfficeAndANewRoadOpensTheForest()
+    {
+        using var world = Estate();
+        var project = world.RuleProjectDocument;
+        project.Tuning["ForesterReachTiles"] = 2;
+        world.QueueRuleProject(project);
+        world.ExecutePendingCommands();
+        Assert.Equal(CompartmentLink.TooFar, world.Logistics.AccessOf(world.Logistics.Compartments[0]).Link);
+
+        var far = world.Logistics.Compartments[1];
+        Assert.Equal(CompartmentLink.NoRoad, world.Logistics.AccessOf(far).Link);
+        world.Map.BuildRoadTilePath(Tile(world, 9, 2), Tile(world, 9, 9), RoadPaving.Dirt);
+        project.Tuning["ForesterReachTiles"] = 80;
+        world.QueueRuleProject(project);
+        world.ExecutePendingCommands();
+        Assert.Equal(CompartmentLink.Connected, world.Logistics.AccessOf(far).Link);
+    }
+
+    [Fact]
+    public void EstateWithoutOfficeKeepsImmediateOrders()
+    {
+        using var world = Estate(office: false);
+        Assert.False(world.Logistics.SupervisionActive);
+        var parcel = world.Logistics.Compartments[0];
+        world.QueueCompartmentOrder(parcel.Tiles[0], CompartmentWork.Plant, (int)ForestSpecies.Oak);
+        world.ExecutePendingCommands();
+        Assert.Empty(world.Logistics.ForesterJobs);
+        Assert.Contains(parcel.Tiles, t => world.Forest.TryGetPlantation(t, out _));
+    }
+
+    [Fact]
+    public void SaveWithAForesterOnTheRoadRestoresTheSameState()
+    {
+        using var world = Estate();
+        var parcel = world.Logistics.Compartments[0];
+        world.QueueCompartmentOrder(parcel.Tiles[0], CompartmentWork.Plant, (int)ForestSpecies.Oak);
+        world.QueueHireForester(world.Logistics.Offices[0].Id);
+        world.ExecutePendingCommands();
+        Assert.Equal(3, world.Logistics.Offices[0].Foresters.Count);
+        for (int i = 0; i < 10; i++) world.Update(1d / 30);
+        Assert.Contains(world.Logistics.Foresters, f => f.Phase == ForesterPhase.Driving);
+        using var save = new MemoryStream(); world.Save(save); save.Position = 0;
+        using var restored = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
+        restored.Load(save);
+        Assert.Equal(JsonSerializer.Serialize(world.CaptureCheckpoint()), JsonSerializer.Serialize(restored.CaptureCheckpoint()));
+        var moving = restored.Logistics.Foresters.Single(f => f.Phase == ForesterPhase.Driving);
+        Assert.NotNull(moving.Job);
+    }
+
+    [Fact]
+    public void SurveyIsRecordedWhenTheCompartmentIsRegisteredAndOnRequest()
+    {
+        using var world = Estate(office: false);
+        var parcel = world.Logistics.Compartments[0];
+        Assert.Single(world.Logistics.SurveysOf(parcel.Number));
+        world.QueueSurvey(parcel.Tiles[0]);
+        world.ExecutePendingCommands();
+        Assert.Single(world.Logistics.SurveysOf(parcel.Number));   // same forest year: replaced, not duplicated
+    }
+
+    [Fact]
+    public void ForecastPassesThroughTheSurveyAndGrowsTowardTheSpeciesSize()
+    {
+        var survey = new StandSurvey(100, 12, 14, 150, 18, 1200, .9f, .05f, 30, ForestSpecies.Oak);
+        var plain = StandForecast.Forecast(survey, 50);
+        var thinned = StandForecast.Forecast(survey, 50, thinned: true);
+        Assert.Equal(51, plain.Count);
+        Assert.Equal(12, plain[0].MeanHeight, 3);
+        Assert.Equal(14, plain[0].MeanDiameterCm, 3);
+        for (int i = 1; i < plain.Count; i++) {
+            Assert.True(plain[i].MeanHeight >= plain[i - 1].MeanHeight);
+            Assert.True(plain[i].StemsPerHa <= plain[i - 1].StemsPerHa);
+        }
+        Assert.True(plain[^1].MeanHeight < ForestSpeciesTraits.For(ForestSpecies.Oak).MatureHeight + 12);
+        Assert.True(thinned[^1].MeanDiameterCm > plain[^1].MeanDiameterCm);
+        Assert.True(thinned[0].StemsPerHa < plain[0].StemsPerHa);
+    }
+
+    [Fact]
+    public void RecommendationFollowsTheStandState()
+    {
+        Assert.Null(StandForecast.Recommend(null, false, false, false).Work);
+        Assert.Equal(CompartmentWork.Plant, StandForecast.Recommend(new(1, 0, 0, 0, 0, 10, 1, 0, 0, ForestSpecies.None), false, false, false).Work);
+        Assert.Equal(CompartmentWork.BuildFence, StandForecast.Recommend(new(1, 3, 2, 5, 1, 3000, .8f, .5f, 5, ForestSpecies.Oak), false, false, false).Work);
+        Assert.Equal(CompartmentWork.Tend, StandForecast.Recommend(new(1, 3, 2, 5, 1, 3000, .9f, .05f, 5, ForestSpecies.Oak), false, false, false).Work);
+        Assert.Equal(CompartmentWork.Thin, StandForecast.Recommend(new(1, 14, 18, 200, 30, 1500, .9f, .05f, 35, ForestSpecies.Oak), false, false, false).Work);
+        Assert.Equal(CompartmentWork.Harvest, StandForecast.Recommend(new(1, 28, 40, 400, 35, 280, .9f, .05f, 90, ForestSpecies.Oak), false, false, false).Work);
+    }
+
+    [Fact]
+    public void SuggestionsCoverFreeForestWithRegistrableBoundaries()
+    {
+        using var world = Estate();
+        var proposals = CompartmentSuggester.Suggest(world);
+        Assert.NotEmpty(proposals);
+        var used = new HashSet<int>();
+        foreach (var p in proposals) {
+            Assert.True(p.Tiles.Length >= CompartmentSuggester.DefaultMinTiles);
+            Assert.All(p.Tiles, t => Assert.Null(world.Logistics.CompartmentAt(t)));
+            Assert.All(p.Tiles, t => Assert.False(world.IsRoadTile(t)));
+            Assert.All(p.Tiles, t => Assert.True(used.Add(t)));
+        }
+        int before = world.Logistics.Compartments.Count;
+        var first = proposals[0];
+        world.QueueCompartment(first.Corners);
+        world.ExecutePendingCommands();
+        Assert.Equal(before + 1, world.Logistics.Compartments.Count);
+        Assert.Equal(first.Tiles.Order(), world.Logistics.Compartments[^1].Tiles.Order());
+        Assert.DoesNotContain(CompartmentSuggester.Suggest(world), p => p.Tiles.Intersect(first.Tiles).Any());
+    }
+
+    [Fact]
+    public void BulldozerFellsToAStackCutsRoadsAndSparesDepots()
+    {
+        using var world = Estate(office: false);
+        world.QueuePlaceDepot(67);
+        world.ExecutePendingCommands();
+        Assert.Single(world.Logistics.Depots);
+        int treeTile = Tile(world, 5, 8);
+        world.Forest.IndividualTrees.Create(treeTile, new ForestStand(ForestSpecies.Oak, 60, .7f, 1), 0, 42, authoredCount: 1);
+        Assert.True(world.Forest.HasPhysicalObjects(treeTile));
+        int depots = world.Logistics.Depots.Count;
+        double before = world.Expenses;
+
+        var plan = world.PlanBulldoze(Tile(world, 4, 1), Tile(world, 13, 8), BulldozeFilter.All);
+        Assert.True(plan.Risky);
+        Assert.Contains(treeTile, plan.Trees);
+        Assert.NotEmpty(plan.Roads);
+        Assert.Equal(1, plan.KeptDepots);
+
+        world.QueueBulldoze(Tile(world, 4, 1), Tile(world, 13, 8), BulldozeFilter.All);
+        world.ExecutePendingCommands();
+        Assert.False(world.Forest.HasPhysicalObjects(treeTile));
+        Assert.Contains(world.Logistics.Stacks, s => s.Volume > 0);
+        Assert.DoesNotContain(plan.Roads, world.IsRoadTile);
+        Assert.Equal(depots, world.Logistics.Depots.Count);
+        Assert.True(world.Expenses > before);
+
+        var onlyTrees = world.PlanBulldoze(Tile(world, 0, 0), Tile(world, 16, 16), BulldozeFilter.Trees);
+        Assert.Empty(onlyTrees.Roads);
+    }
+}

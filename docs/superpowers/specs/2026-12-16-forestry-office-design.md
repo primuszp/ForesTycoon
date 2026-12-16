@@ -88,3 +88,10 @@ Mindegyik külön commit, saját egységpróbákkal. A meglévő próbák mindeg
 ## A kivitelezőre hagyva
 
 Pontos panelelrendezés, a terepjáró modellje (első változatban a meglévő könnyű járműmodell kisebb, zöld változata), a színek a meglévő `HudTheme` és `SelectionStyle` palettájából, a Chapman–Richards paraméterek a fafajprofilokból becsülve.
+
+## Eltérések a megvalósításban
+
+- **Bér:** óradíjként (`ForesterWagePerHour`, eFt/jármű-óra) könyveljük, mert a futó költségek tickenként nőnek.
+- **Nyitó pálya:** a `ForestryOfficeRequired` a nyitó pályán egyelőre 0 maradt. Az első erdészet felépítése így is bekapcsolja a felügyeletet. A kötelezővé tétel a nyitó pálya küldetéseit és ujjlenyomatát is érinti, ezért külön döntés.
+- **Részletjavaslat:** a teljes szabad erdőre készül, nem húzott téglalapra. A legkisebb foltméret az eszköz csúszkája (alap 6), nem hangolási érték. A foltokat talaj (termékenység × nedvesség), domináns fafaj és 20 éves korosztály szerint képezzük. Összevonás és útbekötési javaslat nincs; a hiányzó kapcsolatot a lista és a térképi körvonal színe jelzi.
+- **Buldózer:** téglalap húzásával dolgozik. Szűrők: fák, utak, nyomok, üres sarangok, erdészetek. A vasutat, a telephelyet, az üzemeket és a rakott sarangot nem bontja, ezeket az összegzés felsorolja. Megerősítést kér, ha utat, erdészetet vagy legalább 20 m³ álló fát érint. Ára `BulldozeCostPerTile` (alap 40 eFt/csempe).

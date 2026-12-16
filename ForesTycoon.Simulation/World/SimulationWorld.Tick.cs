@@ -19,6 +19,8 @@ partial class SimulationWorld
             throw new InvalidOperationException("Finish foreground work before using synchronous Update; interactive hosts must use ContinueUpdate.");
         using var context = ForestSpeciesBook.EnterContext(worldSpecies);
         while (!ContinueUpdate(fixedDeltaSeconds, 256)) { }
+        // Headless hosts: orders the foresters finished in this tick run now, as the game runs them between ticks.
+        while (SupervisedReady && !ForestDayPending && !RulesBlockCommands && commands.Count == 0) ContinueCommands(256);
     }
 
     private IEnumerator<int> updateWork;
@@ -194,6 +196,7 @@ partial class SimulationWorld
         // Water and weather first, then the day's rule step reads them.
         foreach (int unit in WeatherRoadsWork(day)) yield return unit;
         Logistics.AdvanceFenceWear(day / ecosystem.ForestYearSeconds);
+        foreach (int unit in AnnualSurveysWork()) yield return unit;
         if ((int)Math.Floor(forest.ForestYear * 4 + 1e-9) > previousQuarter)
             foreach (int number in Logistics.MaintainedFences) {
                 if (Logistics.FenceDamage(number) > 0) RepairFence(Logistics.Compartments[number - 1]);

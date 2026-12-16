@@ -26,7 +26,9 @@ namespace ForesTycoon
             Plans.Count == 0 ? null : new(Plans), PlanTemplates.Count == 0 ? null : new(PlanTemplates),
             CompartmentNames.Count == 0 ? null : new(CompartmentNames),
             Railways.Count + UnfinishedTracks.Count == 0 ? null : AllTracks.Select(r => new RailCheckpoint(r.From, r.To, r.Tiles.ToArray(),
-                r.Running, r.Returning, r.Position, r.Cargo, r.Value, r.Grades, r.Delivered, r.Dwell, !r.Complete)).ToArray());
+                r.Running, r.Returning, r.Position, r.Cargo, r.Value, r.Grades, r.Delivered, r.Dwell, !r.Complete)).ToArray(),
+            CaptureOffices(), Surveys.Count == 0 ? null : Surveys.ToDictionary(p => p.Key, p => p.Value.ToArray()),
+            SurveyedYear == int.MinValue ? null : SurveyedYear);
 
         internal void Restore(LogisticsCheckpoint s) => SimulationWork.Complete(RestoreWork(s));
 
@@ -241,6 +243,13 @@ namespace ForesTycoon
             Depots.Clear(); Depots.AddRange(depots); Trucks.Clear(); Trucks.AddRange(trucks); nextTruckId = s.NextTruckId;
             Stacks.Clear(); Stacks.AddRange(stacks); nextStackId = nextStack; Income = s.Income; RunningCosts = s.RunningCosts;
             foreach (int unit in RestoreRailwaysWork(s.Railways)) yield return unit;
+            RestoreOffices(s.ForestryOffices);
+            Surveys.Clear();
+            if (s.Surveys != null) foreach (var (number, list) in s.Surveys) {
+                CheckpointGuard.Require(number >= 1 && number <= Compartments.Count && list != null && list.All(v => v != null && double.IsFinite(v.Year)), "stand survey");
+                Surveys.Add(number, list.ToList());
+            }
+            SurveyedYear = s.SurveyedYear ?? int.MinValue;
             foreach (var machine in machines)
                 if (machine.Haul is { Carrier: FleetVehicleType.Train } rail)
                     CheckpointGuard.Require(rail.CarrierId == rail.StackId && Railways.Exists(r =>

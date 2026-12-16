@@ -6,7 +6,7 @@ internal enum GameShortcut
 {
     None, Save, Load, Pause, Inspect, Observe, Tend, Build, InspectTool, Raise, Lower, Road, RemoveRoad,
     Plant, Harvest, Mill, RepairRoad, SkidTrail, Transport, Vehicles, Forestry, Produce, Environment,
-    Management, Graphics, Developer, Help, ResetCamera
+    Management, Graphics, Developer, Help, ResetCamera, Bulldoze
 }
 
 internal static class GameShortcuts
@@ -41,6 +41,7 @@ internal static class GameShortcuts
             Keys.F12 => GameShortcut.Developer,
             Keys.F1 => GameShortcut.Help,
             Keys.Home => GameShortcut.ResetCamera,
+            Keys.B => GameShortcut.Bulldoze,
             _ => GameShortcut.None
         };
     }

@@ -106,7 +106,17 @@ namespace ForesTycoon
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, TreatmentPlan> Plans = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, TreatmentStep[]> PlanTemplates = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, string> CompartmentNames = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RailCheckpoint[] Railways = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RailCheckpoint[] Railways = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ForestryOfficesCheckpoint ForestryOffices = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, StandSurvey[]> Surveys = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SurveyedYear = null);
+    internal sealed record ForesterJobCheckpoint(int Id, ForesterJobKind Kind, int Compartment, int OfficeId, int Tile, int Work, int Option,
+        string Payload, double QueuedYear, string Problem, ulong BlockedAt = ulong.MaxValue);
+    internal sealed record ForesterCheckpoint(int Id, ForesterPhase Phase, int Tile, int[] Path, int PathIndex, double Progress, double WorkLeft,
+        ForesterJobCheckpoint Job, ulong BlockedAt);
+    internal sealed record OfficeCheckpoint(int Id, int TileId, int[] Footprint, CheckpointPosition Position, ForesterCheckpoint[] Foresters);
+    internal sealed record ForestryOfficesCheckpoint(OfficeCheckpoint[] Offices, ForesterJobCheckpoint[] Jobs, SupervisedOrder[] Ready,
+        int NextOffice, int NextForester, int NextJob);
     internal sealed record WorldCheckpointData(int Version, ulong Tick, int CommandCursor, int PendingCommands,
         TerrainCheckpoint Terrain, EcologyCheckpoint Ecology, WildlifeCheckpoint Wildlife, LogisticsCheckpoint Logistics,
         VehiclesCheckpoint Vehicles, float AvailableTimber, double DeliveredTimber, EffectCheckpoint[] Effects,

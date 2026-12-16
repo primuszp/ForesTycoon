@@ -26,6 +26,10 @@ namespace ForesTycoon
         /// <summary>Dragging a canal: the bed only falls along the stroke, so water follows it.</summary>
         Canal,
         RailTrack,
-        RailStation
+        RailStation,
+        /// <summary>Placing a forestry office: 2×2 by a road, like the depot.</summary>
+        PlaceForestryOffice,
+        /// <summary>Dragging a rectangle to demolish what the filter allows, at once.</summary>
+        Bulldoze
     }
 }

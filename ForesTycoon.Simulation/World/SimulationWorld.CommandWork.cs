@@ -7,10 +7,12 @@ namespace ForesTycoon;
 
 partial class SimulationWorld
 {
-    internal bool CommandPending => commands.WorkPending;
+    internal bool CommandPending => commands.WorkPending || supervisedWork != null;
+    private IEnumerator<int> supervisedWork;
+    private bool SupervisedReady => Logistics?.ReadyOrders.Count > 0 || supervisedWork != null;
     internal bool HasQueuedOrRunningCommands => commands.Count > 0 || CommandPending;
     private bool RulesBlockCommands => ruleEngine?.StepPending == true && !(CommandPending && (activePassage != null || growthRuleActive));
-    internal bool ForegroundPending => generationWork != null || RuleExportPending || commands.Count > 0 && !UpdatePending && !RulesBlockCommands && !ForestDayPending;
+    internal bool ForegroundPending => generationWork != null || RuleExportPending || (commands.Count > 0 || SupervisedReady) && !UpdatePending && !RulesBlockCommands && !ForestDayPending;
     internal bool BoundaryPending => UpdatePending || CommandPending || generationWork != null || RuleExportPending || trafficPassages.Count > 0;
 
     // Direct compatibility calls and queued interactive commands share exactly this work implementation.
@@ -54,6 +56,16 @@ partial class SimulationWorld
         if (record.Kind == WorldCommandKind.CompartmentOrder) {
             parcel = Logistics.CompartmentAt(record.A);
             if (parcel == null) { Logistics.Status = "A kijelölt csempe egyik erdőrészlethez sem tartozik."; yield break; }
+            // Supervised estate: the order waits in the office queue until a forester has been on site.
+            if (!record.Flag && Logistics.SupervisionActive && ForestryLogistics.NeedsForester((CompartmentWork)record.B)) {
+                string refusal = Logistics.QueueForesterOrder(parcel, record.A, record.B, record.C, record.RuleJson, forest.ForestYear);
+                if (refusal != null) {
+                    Logistics.Status = refusal;
+                    lastForestryAction = ForestryActionResult.NoAccess;
+                    lastForestryArea = new(parcel.Tiles.Length, 0, 0);
+                }
+                yield break;
+            }
             if ((CompartmentWork)record.B == CompartmentWork.BuildFence) {
                 if (Logistics.FencedCompartments.Contains(parcel.Number)) { Logistics.Status = "A vadkerítés már áll."; yield break; }
                 if (!Fundable()) yield break;
@@ -180,8 +192,46 @@ partial class SimulationWorld
         } else switch (record.Kind)
         {
             case WorldCommandKind.DefineCompartment:
-                Logistics.DefineCompartment(System.Text.Json.JsonSerializer.Deserialize<int[]>(record.RuleJson));
+                // Registering a compartment includes the first desk survey of the stand.
+                if (Logistics.DefineCompartment(System.Text.Json.JsonSerializer.Deserialize<int[]>(record.RuleJson)))
+                    Logistics.AddSurvey(Logistics.Compartments[^1].Number, StandSurvey.Measure(forest, Logistics.Compartments[^1].Tiles, TileArea));
                 break;
+            case WorldCommandKind.PlaceForestryOffice:
+                {
+                    double price = Tuning[Tune.ForestryOfficePrice];
+                    if (!CanPay(price)) { Logistics.Status = Economy.NoFunds; break; }
+                    var placed = new WorkResult<bool>();
+                    foreach (int unit in Logistics.PlaceOfficeWork(record.A, placed)) yield return unit;
+                    if (!placed.Value) break;
+                    Expenses += price;
+                    effects.Spawn(WorldEffectKind.StructurePlaced, Logistics.Offices[^1].Position, 0.9);
+                    break;
+                }
+            case WorldCommandKind.Bulldoze:
+                foreach (int unit in BulldozeWork(record.A, record.B, (BulldozeFilter)record.C)) yield return unit;
+                break;
+            case WorldCommandKind.HireForester:
+                {
+                    var office = Logistics.Offices.Find(o => o.Id == record.A);
+                    if (office == null) { Logistics.Status = "Nincs ilyen erdészet."; break; }
+                    if (!Logistics.CanHire(office)) { Logistics.Status = $"{office.Name}: a létszám betelt."; break; }
+                    double price = Tuning[Tune.ForesterHirePrice];
+                    if (!CanPay(price)) { Logistics.Status = Economy.NoFunds; break; }
+                    Expenses += price;
+                    Logistics.AddForester(office);
+                    Logistics.Status = $"{office.Name}: új erdész terepjáróval · {office.Foresters.Count} fő.";
+                    break;
+                }
+            case WorldCommandKind.RequestSurvey:
+                {
+                    var surveyed = Logistics.CompartmentAt(record.A);
+                    if (surveyed == null) { Logistics.Status = "A kijelölt csempe egyik erdőrészlethez sem tartozik."; break; }
+                    if (!Logistics.SupervisionActive) { RecordStandSurvey(surveyed); break; }
+                    if (Logistics.HasPendingSurvey(surveyed.Number)) { Logistics.Status = "A felmérés már sorban áll."; break; }
+                    string refusal = Logistics.QueueForesterOrder(surveyed, record.A, 0, 0, null, forest.ForestYear, ForesterJobKind.Survey);
+                    if (refusal != null) Logistics.Status = refusal;
+                    break;
+                }
             case WorldCommandKind.SetBehaviors:
                 foreach (int unit in ApplyBehaviorsWork(record.RuleJson)) yield return unit;
                 break;
@@ -470,10 +520,36 @@ partial class SimulationWorld
         if (UpdatePending || RulesBlockCommands || ForestDayPending) return 0;
         if (RuleExportPending) { ContinueRuleExport(budget); return 0; }
         int completed;
+        // Orders a forester has prepared run between player commands, through the same dispatcher.
+        if (!commands.WorkPending && SupervisedReady) {
+            int units = 0;
+            try {
+                while (units < budget) {
+                    if (supervisedWork == null) {
+                        if (Logistics.TakeReadyOrder() is not { } order) break;
+                        supervisedWork = SupervisedOrderWork(order).GetEnumerator();
+                    }
+                    if (SimulationWork.MoveNext(supervisedWork, budget - units)) { units += Math.Max(1, supervisedWork.Current); continue; }
+                    supervisedWork.Dispose(); supervisedWork = null; units++;
+                }
+            } catch { faulted = true; throw; }
+            if (supervisedWork != null) return 0;
+        }
         try { completed = commands.Continue(this, ExecuteCommandWork, budget); }
         catch { faulted = true; throw; }
         if (!BoundaryPending) PublishBoundaryActions();
         return completed;
+    }
+
+    private IEnumerable<int> SupervisedOrderWork(SupervisedOrder order)
+    {
+        var parcel = order.Compartment >= 1 && order.Compartment <= Logistics.Compartments.Count ? Logistics.Compartments[order.Compartment - 1] : Logistics.CompartmentAt(order.Tile);
+        if (order.Kind == ForesterJobKind.Survey) {
+            if (parcel != null) RecordStandSurvey(parcel);
+            yield break;
+        }
+        foreach (int unit in ExecuteCommandWork(new CompartmentOrderCommand(order.Tile, (CompartmentWork)order.Work, order.Option, order.Payload, supervised: true)))
+            yield return unit;
     }
 
     private void PublishBoundaryActions()

@@ -2568,6 +2568,15 @@
           "min": 0,
           "max": 500,
           "default": 50
+        },
+        {
+          "name": "Buld\u00F3zer bont\u00E1s",
+          "value": 40,
+          "unit": "eFt/csempe",
+          "key": "BulldozeCostPerTile",
+          "min": 0,
+          "max": 100000,
+          "default": 40
         }
       ],
       "x": 25,
@@ -3439,6 +3448,122 @@
       "y": 30
     },
     {
+      "id": "forest.office",
+      "name": "Erd\u00E9szet \u00E9s erd\u00E9szek",
+      "module": "Faanyag \u00E9s logisztika",
+      "scope": "2\u00D72 cella / erd\u0151r\u00E9szlet",
+      "schedule": "J\u00E1t\u00E9kosparancs \u00E9s j\u00E1rm\u0171-s l\u00E9p\u00E9s",
+      "execution": "NativeCode",
+      "description": "\u00DAt melletti erd\u00E9szet erd\u00E9szekkel. Erd\u00E9szet eset\u00E9n a r\u00E9szletmunka sorba ker\u00FCl; a terepj\u00E1r\u00F3 a szolg\u00E1lati \u00FAth\u00E1l\u00F3zaton a r\u00E9szlet bej\u00E1rat\u00E1ig hajt, a helysz\u00EDni munka ut\u00E1n a parancs lefut. A bek\u00F6t\u00E9s a hat\u00F3t\u00E1von bel\u00FCli \u00FAthosszb\u00F3l ad\u00F3dik.",
+      "formula": "",
+      "notes": "",
+      "reads": [
+        "commands",
+        "road.network",
+        "trail.network",
+        "forest.compartments",
+        "buildings.footprint",
+        "rules.behaviors"
+      ],
+      "writes": [
+        "buildings.footprint",
+        "forest.office",
+        "economy.runningCosts",
+        "commands"
+      ],
+      "sources": [
+        {
+          "file": "ForesTycoon.Simulation/World/Cargo/ForestryOffices.cs",
+          "symbol": "UpdateForestersWork"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "Erd\u00E9szeti munka csak erd\u00E9sz kisz\u00E1ll\u00E1s\u00E1val",
+          "value": 0,
+          "unit": "0/1",
+          "key": "ForestryOfficeRequired",
+          "min": 0,
+          "max": 1,
+          "default": 0
+        },
+        {
+          "name": "Erd\u00E9szet \u00E9p\u00EDt\u00E9si \u00E1ra",
+          "value": 30000,
+          "unit": "eFt",
+          "key": "ForestryOfficePrice",
+          "min": 0,
+          "max": 10000000,
+          "default": 30000
+        },
+        {
+          "name": "Kezd\u0151 erd\u00E9szl\u00E9tsz\u00E1m",
+          "value": 2,
+          "unit": "f\u0151",
+          "key": "ForestryOfficeForesters",
+          "min": 0,
+          "max": 10,
+          "default": 2
+        },
+        {
+          "name": "Legnagyobb erd\u00E9szl\u00E9tsz\u00E1m",
+          "value": 5,
+          "unit": "f\u0151",
+          "key": "ForestryOfficeMaxForesters",
+          "min": 1,
+          "max": 20,
+          "default": 5
+        },
+        {
+          "name": "Erd\u00E9sz felv\u00E9tele terepj\u00E1r\u00F3val",
+          "value": 9000,
+          "unit": "eFt",
+          "key": "ForesterHirePrice",
+          "min": 0,
+          "max": 10000000,
+          "default": 9000
+        },
+        {
+          "name": "Erd\u00E9sz b\u00E9re",
+          "value": 6,
+          "unit": "eFt/j\u00E1rm\u0171-\u00F3ra",
+          "key": "ForesterWagePerHour",
+          "min": 0,
+          "max": 100000,
+          "default": 6
+        },
+        {
+          "name": "Erd\u00E9szet hat\u00F3t\u00E1vja az \u00FAth\u00E1l\u00F3zaton",
+          "value": 80,
+          "unit": "csempe",
+          "key": "ForesterReachTiles",
+          "min": 1,
+          "max": 1000,
+          "default": 80
+        },
+        {
+          "name": "Terepj\u00E1r\u00F3 halad\u00E1si sebess\u00E9ge",
+          "value": 1.6,
+          "unit": "csempe/j\u00E1rm\u0171-s",
+          "key": "ForesterSpeed",
+          "min": 0.05,
+          "max": 10,
+          "default": 1.6
+        },
+        {
+          "name": "Erd\u00E9szi munka a helysz\u00EDnen",
+          "value": 60,
+          "unit": "j\u00E1rm\u0171-s",
+          "key": "ForesterWorkSeconds",
+          "min": 0,
+          "max": 36000,
+          "default": 60
+        }
+      ],
+      "x": 25,
+      "y": 160
+    },
+    {
       "id": "fleet.orders",
       "name": "Munk\u00E1ra k\u00FCld\u00E9s \u00E9s hazah\u00EDv\u00E1s",
       "module": "Faanyag \u00E9s logisztika",
@@ -3469,7 +3594,7 @@
         }
       ],
       "parameters": [],
-      "x": 25,
+      "x": 270,
       "y": 160
     },
     {
@@ -3563,7 +3688,7 @@
           "default": 0.44999998807907104
         }
       ],
-      "x": 270,
+      "x": 515,
       "y": 160
     },
     {
@@ -3653,8 +3778,8 @@
           "default": 0.4000000059604645
         }
       ],
-      "x": 515,
-      "y": 160
+      "x": 25,
+      "y": 290
     },
     {
       "id": "machine.logTransfer",
@@ -3715,7 +3840,7 @@
           "default": 0
         }
       ],
-      "x": 25,
+      "x": 270,
       "y": 290
     },
     {
@@ -3778,7 +3903,7 @@
           "default": 0.35
         }
       ],
-      "x": 270,
+      "x": 515,
       "y": 290
     },
     {
@@ -3807,8 +3932,8 @@
         }
       ],
       "parameters": [],
-      "x": 515,
-      "y": 290
+      "x": 25,
+      "y": 420
     },
     {
       "id": "timber.deliver",
@@ -3852,7 +3977,7 @@
           "default": 1
         }
       ],
-      "x": 25,
+      "x": 270,
       "y": 420
     },
     {
@@ -3889,7 +4014,7 @@
         }
       ],
       "parameters": [],
-      "x": 270,
+      "x": 515,
       "y": 420
     },
     {
@@ -4482,8 +4607,8 @@
         }
       ],
       "parameters": [],
-      "x": 515,
-      "y": 420
+      "x": 25,
+      "y": 550
     },
     {
       "id": "industry.contract",
@@ -4515,7 +4640,7 @@
         }
       ],
       "parameters": [],
-      "x": 25,
+      "x": 270,
       "y": 550
     },
     {
@@ -4544,7 +4669,7 @@
         }
       ],
       "parameters": [],
-      "x": 270,
+      "x": 515,
       "y": 550
     },
     {

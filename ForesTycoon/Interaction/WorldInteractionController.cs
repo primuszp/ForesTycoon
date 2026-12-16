@@ -57,6 +57,10 @@ namespace ForesTycoon
         public Func<int, int, int, bool> PreviewThinning { get; set; }
         /// <summary>Surface the road tool lays.</summary>
         public RoadPaving RoadSurface { get; set; } = RoadPaving.Macadam;
+        /// <summary>What the bulldozer takes.</summary>
+        public BulldozeFilter BulldozeFilter { get; set; } = BulldozeFilter.All;
+        private int bulldozeStartTileId = -1;
+        internal bool IsBulldozing => bulldozeStartTileId >= 0;
 
         public static bool IsRoadTool(TerrainEditTool tool) =>
             tool is TerrainEditTool.RailTrack or TerrainEditTool.RailStation || tool == TerrainEditTool.Road || tool == TerrainEditTool.RoadRemove || tool == TerrainEditTool.RoadRepair || tool == TerrainEditTool.RoadMaintenance || tool == TerrainEditTool.Canal || IsSkidTrailTool(tool);
@@ -83,6 +87,12 @@ namespace ForesTycoon
                 return;
             }
 
+            if (ActiveTool == TerrainEditTool.Bulldoze) {
+                bulldozeStartTileId = world.HoveredTileId;
+                world.SetForestryPreview(bulldozeStartTileId, bulldozeStartTileId, true);
+                return;
+            }
+
             if (IsForestryTool(ActiveTool))
             {
                 forestryDragStartTileId = world.HoveredTileId;
@@ -100,6 +110,10 @@ namespace ForesTycoon
             if (Pending != null) return;
             if (tracingCompartment && world.HoveredTileId >= 0)
                 CompartmentPoint?.Invoke(world.HoveredTileId, false);
+            if (IsBulldozing && world.HoveredTileId >= 0) {
+                world.SetForestryPreview(bulldozeStartTileId, world.HoveredTileId, true);
+                return;
+            }
             if (IsForestryDragging && world.HoveredTileId >= 0)
             {
                 world.SetForestryPreview(forestryDragStartTileId, world.HoveredTileId,
@@ -147,6 +161,7 @@ namespace ForesTycoon
                 return true;
             }
             if(ActiveTool==TerrainEditTool.PlaceDepot){if(world.HoveredTileId>=0)world.QueuePlaceDepot(world.HoveredTileId);return true;}
+            if (ActiveTool == TerrainEditTool.PlaceForestryOffice) { if (world.HoveredTileId >= 0) world.QueuePlaceForestryOffice(world.HoveredTileId); return true; }
             if(ActiveTool==TerrainEditTool.SendVehicle){if(world.HoveredTileId>=0)TargetPicked?.Invoke(world.HoveredTileId);return true;}
             if (ActiveTool == TerrainEditTool.TimberHaul) {
                 HaulStopPicked?.Invoke(world.HoveredTileId);
@@ -191,6 +206,17 @@ namespace ForesTycoon
                     world.QueueElevationEdit(world.SelectedNodeId, delta,
                         BrushSize - 1, BrushStrength);
                 }
+                return true;
+            }
+
+            if (ActiveTool == TerrainEditTool.Bulldoze) {
+                int start = bulldozeStartTileId, end = world.HoveredTileId;
+                bulldozeStartTileId = -1;
+                if (start < 0 || end < 0) { CancelGesture(); return true; }
+                // Risky strokes (roads, offices, much standing timber) wait for a confirmation; the rest go at once.
+                if (world.PlanBulldoze(start, end, BulldozeFilter) is { Risky: true }) { Pending = (start, end); return true; }
+                world.QueueBulldoze(start, end, BulldozeFilter);
+                CancelGesture();
                 return true;
             }
 
@@ -241,6 +267,11 @@ namespace ForesTycoon
         {
             if (Pending is not { } work) return false;
             var (start, end) = work;
+            if (ActiveTool == TerrainEditTool.Bulldoze) {
+                CancelGesture();
+                world.QueueBulldoze(start, end, BulldozeFilter);
+                return true;
+            }
             bool road = ActiveTool == TerrainEditTool.RoadRemove;
             bool valid = road ? pendingRoadVersion == world.NavigationVersion
                 : ActiveTool == TerrainEditTool.HarvestForest && (start != end || pendingParcel == world.CompartmentTiles(start));
@@ -263,6 +294,7 @@ namespace ForesTycoon
             hoverScope = null;
             roadDragStartTileId = -1;
             forestryDragStartTileId = -1;
+            bulldozeStartTileId = -1;
         }
     }
 }

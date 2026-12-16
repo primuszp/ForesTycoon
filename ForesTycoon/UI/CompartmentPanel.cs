@@ -138,6 +138,9 @@ internal sealed class CompartmentPanel
         ImGui.TextWrapped($"{world.Logistics.CompartmentName(parcel.Number)} · {hectares:F2} ha · {total} élő egyed · {total / hectares:F0} db/ha");
         ImGui.TextWrapped($"Csemete {phases[0]} · suháng {phases[1]} · fiatal {phases[2]} · érett {phases[3]} · idős {phases[4]} · hanyatló {phases[5]}");
         ImGui.TextWrapped($"Vadkár · {browsedTrees} érintett élő fa · összesen {browsedMetres:F2} m lerágott vezérhajtás");
+        ForestryOfficePanel.DrawAccess(world, parcel);
+        bool unreachable = world.Logistics.SupervisionActive && !world.Logistics.AccessOf(parcel).Connected;
+        StandStatisticsView.Draw(world, parcel, selected, unreachable);
         foreach (var site in world.Logistics.Sites)
             if (site.CompartmentNumber == parcel.Number)
                 ImGui.TextUnformatted($"Kitermelési becslés {site.InitialVolume:F2} m³ · ténylegesen felvett {site.ExtractedVolume:F2} m³");
@@ -159,8 +162,10 @@ internal sealed class CompartmentPanel
         } else {
             double metres = perimeter;
             double price = metres * world.Logistics.Gameplay.Evaluate("forest.fenceUnitCost");
+            ImGui.BeginDisabled(unreachable);
             if (ImGui.Button($"Vadkerítés építése · {metres:F1} m · {price:F1} eFt"))
                 world.QueueCompartmentOrder(selected, CompartmentWork.BuildFence);
+            ImGui.EndDisabled();
         }
         if (ImGui.BeginCombo("Telepítendő faj", ForestSpeciesTraits.For(species).Name)) {
             foreach (var s in ForestSpeciesTraits.Playable)
@@ -168,9 +173,11 @@ internal sealed class CompartmentPanel
             ImGui.EndCombo();
         }
         ImGui.TextWrapped($"Telepítés {world.Tuning[Tune.PlantingCostPerHa]:N0} eFt/ha · ápolás {world.Tuning[Tune.TendingCostPerHa]:N0} eFt/ha");
+        ImGui.BeginDisabled(unreachable);
         if (ImGui.SmallButton("Telepítés")) world.QueueCompartmentOrder(selected, CompartmentWork.Plant, (int)species);
         ImGui.SameLine();
         if (ImGui.SmallButton("Ápolás")) world.QueueCompartmentOrder(selected, CompartmentWork.Tend);
+        ImGui.EndDisabled();
         ImGui.SeparatorText("Üzemmód és alapértelmezett gyérítés");
         if (ImGui.RadioButton("Vágásos", !continuous)) { continuous = false; conversion = false; }
         ImGui.SameLine();

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -67,6 +67,16 @@ namespace ForesTycoon
         SnowbreakSpread,
         SnowbreakHazardPerHour,
         SnowbreakTestLoad,
+        ForestryOfficeRequired,
+        ForestryOfficePrice,
+        ForestryOfficeForesters,
+        ForestryOfficeMaxForesters,
+        ForesterHirePrice,
+        ForesterWagePerHour,
+        ForesterReachTiles,
+        ForesterSpeed,
+        ForesterWorkSeconds,
+        BulldozeCostPerTile,
     }
 
     /// <summary>One tunable: which rule it belongs to, how it is shown and the range the game accepts.</summary>
@@ -254,6 +264,17 @@ namespace ForesTycoon
             new(Tune.SnowbreakSpread, "disaster.snowbreak", "A hótörési görbe szórása", "kg/m²", 10, 1, 50),
             new(Tune.SnowbreakHazardPerHour, "disaster.snowbreak", "Hótörési hazárd a kritikus tehernél", "1/óra", 0.2, 0, 10),
             new(Tune.SnowbreakTestLoad, "disaster.snowbreak", "Teszt-hóteher (teszt-gomb)", "kg/m²", 35, 0, 300),
+            // Forestry office: docs/superpowers/specs/2026-12-16-forestry-office-design.md
+            new(Tune.ForestryOfficeRequired, "forest.office", "Erdészeti munka csak erdész kiszállásával", "0/1", 0, 0, 1),
+            new(Tune.ForestryOfficePrice, "forest.office", "Erdészet építési ára", "eFt", 30000, 0, 10000000),
+            new(Tune.ForestryOfficeForesters, "forest.office", "Kezdő erdészlétszám", "fő", 2, 0, 10),
+            new(Tune.ForestryOfficeMaxForesters, "forest.office", "Legnagyobb erdészlétszám", "fő", 5, 1, 20),
+            new(Tune.ForesterHirePrice, "forest.office", "Erdész felvétele terepjáróval", "eFt", 9000, 0, 10000000),
+            new(Tune.ForesterWagePerHour, "forest.office", "Erdész bére", "eFt/jármű-óra", 6, 0, 100000),
+            new(Tune.ForesterReachTiles, "forest.office", "Erdészet hatótávja az úthálózaton", "csempe", 80, 1, 1000),
+            new(Tune.ForesterSpeed, "forest.office", "Terepjáró haladási sebessége", "csempe/jármű-s", 1.6, 0.05, 10),
+            new(Tune.ForesterWorkSeconds, "forest.office", "Erdészi munka a helyszínen", "jármű-s", 60, 0, 36000),
+            new(Tune.BulldozeCostPerTile, "road.build", "Buldózer bontás", "eFt/csempe", 40, 0, 100000),
         };
 
         private static readonly Dictionary<string, TuningSpec> byId = Specs.ToDictionary(s => s.Id, StringComparer.Ordinal);

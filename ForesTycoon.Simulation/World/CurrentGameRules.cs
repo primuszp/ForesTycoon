@@ -255,6 +255,10 @@ namespace ForesTycoon
             Add("fleet.depot", "Telephely és induló flotta", "Faanyag és logisztika", "2×2 cella", "Játékosparancs", fleet, "PlaceDepotWork",
                 "commands|terrain.height|terrain.water|road.network|forest.trees|harvest.sites|buildings.footprint", "buildings.footprint|fleet.state",
                 "Sík, száraz, üres, út melletti telephely. Az első egy processzort, forwardert és rönkszállítót ad. A további gépek vételárát a projekt géptípusonként adja meg. Az engedély és az induló darabszámok közös gráfokból futnak.", execution: GameRuleExecution.EditableGraph);
+            Add("forest.office", "Erdészet és erdészek", "Faanyag és logisztika", "2×2 cella / erdőrészlet", "Játékosparancs és jármű-s lépés",
+                "ForesTycoon.Simulation/World/Cargo/ForestryOffices.cs", "UpdateForestersWork",
+                "commands|road.network|trail.network|forest.compartments|buildings.footprint", "buildings.footprint|forest.office|economy.runningCosts|commands",
+                "Út melletti erdészet erdészekkel. Erdészet esetén a részletmunka sorba kerül; a terepjáró a szolgálati úthálózaton a részlet bejáratáig hajt, a helyszíni munka után a parancs lefut. A bekötés a hatótávon belüli úthosszból adódik.");
             Add("fleet.orders", "Munkára küldés és hazahívás", "Faanyag és logisztika", "Flottajármű / cél", "Játékosparancs és állapotváltás", fleet, "AssignTruck",
                 "commands|fleet.state|vehicle.route|timber.stacks|harvest.sites|mill.stock", "fleet.state|vehicle.route|machine.work", "Forrás és cél kijelölése, megközelítés, munka és hazatérés. A teherautó üresen távozik a forrástól, a gép előbb leadja a rakományt. A munkára küldési engedély közös gráf; az út és a rakomány biztonságát a motor őrzi.", execution: GameRuleExecution.EditableGraph);
             var processor = Add("machine.processor", "Processzor: vágás és kihordás", "Faanyag és logisztika", "Kitermelési cella / sarang", "1/30 jármű-s al-lépés", machine, "UpdateProcessor",

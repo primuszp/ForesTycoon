@@ -299,6 +299,26 @@ namespace ForesTycoon
                 case TerrainEditTool.PlaceDepot:
                     HudTheme.IconText(GameIcon.Depot, "2×2 sík, száraz, út mellett");
                     break;
+                case TerrainEditTool.Bulldoze:
+                    {
+                        var filter = interaction.BulldozeFilter;
+                        void Flag(string label, BulldozeFilter flag)
+                        {
+                            bool on = filter.HasFlag(flag);
+                            if (ImGui.Checkbox(label, ref on)) filter = on ? filter | flag : filter & ~flag;
+                            ImGui.SameLine();
+                        }
+                        Flag("Fák", BulldozeFilter.Trees); Flag("Utak", BulldozeFilter.Roads); Flag("Nyomok", BulldozeFilter.SkidTrails);
+                        Flag("Üres sarangok", BulldozeFilter.Stacks); Flag("Erdészetek", BulldozeFilter.Offices);
+                        ImGui.NewLine();
+                        interaction.BulldozeFilter = filter;
+                        ImGui.TextDisabled($"Húzással jelölj ki téglalapot · {world.Tuning[Tune.BulldozeCostPerTile]:N0} eFt/csempe · a kivágott fa sarangra kerül · üzemet, telephelyet és teli sarangot nem bont · nem vonható vissza");
+                        break;
+                    }
+                case TerrainEditTool.PlaceForestryOffice:
+                    HudTheme.IconText(GameIcon.Office, $"2×2 sík, száraz, út mellett · {world.Tuning[Tune.ForestryOfficePrice]:N0} eFt");
+                    ForestryOfficePanel.Draw(world);
+                    break;
                 case TerrainEditTool.SendVehicle:
                     ImGui.TextDisabled(SendHint + " Esc: mégse.");
                     break;
@@ -1384,6 +1404,7 @@ namespace ForesTycoon
                 case GameShortcut.Developer: showDeveloper = !showDeveloper; return true;
                 case GameShortcut.Help: showHelp = !showHelp; return true;
                 case GameShortcut.ResetCamera: ResetCamera(); return true;
+                case GameShortcut.Bulldoze: verb = Verb.Build; SelectTool(TerrainEditTool.Bulldoze); return true;
             }
             return false;
         }

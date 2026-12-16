@@ -223,6 +223,16 @@
     "SnowbreakSpread": 10,
     "SnowbreakHazardPerHour": 0.2,
     "SnowbreakTestLoad": 35,
+    "ForestryOfficeRequired": 0,
+    "ForestryOfficePrice": 30000,
+    "ForestryOfficeForesters": 2,
+    "ForestryOfficeMaxForesters": 5,
+    "ForesterHirePrice": 9000,
+    "ForesterWagePerHour": 6,
+    "ForesterReachTiles": 80,
+    "ForesterSpeed": 1.6,
+    "ForesterWorkSeconds": 60,
+    "BulldozeCostPerTile": 40,
     "SeasonalForestry": 0,
     "ForestWorkReach": 0,
     "MinimumServiceCondition": 0,
@@ -33780,6 +33790,226 @@
         "id": "default.world.tuning.SnowbreakTestLoad",
         "name": "SnowbreakTestLoad",
         "hook": "tuning.SnowbreakTestLoad",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ForestryOfficeRequired",
+        "name": "ForestryOfficeRequired",
+        "hook": "tuning.ForestryOfficeRequired",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ForestryOfficePrice",
+        "name": "ForestryOfficePrice",
+        "hook": "tuning.ForestryOfficePrice",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ForestryOfficeForesters",
+        "name": "ForestryOfficeForesters",
+        "hook": "tuning.ForestryOfficeForesters",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ForestryOfficeMaxForesters",
+        "name": "ForestryOfficeMaxForesters",
+        "hook": "tuning.ForestryOfficeMaxForesters",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ForesterHirePrice",
+        "name": "ForesterHirePrice",
+        "hook": "tuning.ForesterHirePrice",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ForesterWagePerHour",
+        "name": "ForesterWagePerHour",
+        "hook": "tuning.ForesterWagePerHour",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ForesterReachTiles",
+        "name": "ForesterReachTiles",
+        "hook": "tuning.ForesterReachTiles",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ForesterSpeed",
+        "name": "ForesterSpeed",
+        "hook": "tuning.ForesterSpeed",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ForesterWorkSeconds",
+        "name": "ForesterWorkSeconds",
+        "hook": "tuning.ForesterWorkSeconds",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.BulldozeCostPerTile",
+        "name": "BulldozeCostPerTile",
+        "hook": "tuning.BulldozeCostPerTile",
         "kind": "world",
         "objectId": null,
         "output": "native",

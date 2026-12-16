@@ -326,6 +326,22 @@ namespace ForesTycoon.Map
             result.Value = changed.ToArray();
         }
 
+        /// <summary>Bulldozing: every road piece on the given tiles goes, whatever its direction. Neighbours end at the cut.</summary>
+        internal IEnumerable<int> ClearRoadTilesWork(int[] ids, WorkResult<int[]> result)
+        {
+            var changed = new List<int>();
+            foreach (int id in ids) {
+                yield return 1;
+                if (!IsValidTileId(id) || !roads.Has(id) || !roads.Remove(id, roads.GetEdges(id))) continue;
+                changed.Add(id);
+                ReleaseRoadSurface(tiles[id]);
+                InvalidateSurface();
+                chunkIndex.MarkTileAndNeighboursDirty(id, ChunkDirtyFlags.Roads | ChunkDirtyFlags.Foundations);
+            }
+            if (changed.Count > 0) foreach (int unit in RebuildFlippedDiagonalTilesWork()) yield return unit;
+            result.Value = changed.ToArray();
+        }
+
         public int[] RemoveRoadTilePath(int startTileId, int endTileId)
         {
             if (!IsValidTileId(startTileId) || !IsValidTileId(endTileId)) return Array.Empty<int>();

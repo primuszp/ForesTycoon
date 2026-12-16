@@ -17,6 +17,13 @@ namespace ForesTycoon.Map
         }
         internal bool IsBuildingTile(int id) => buildingTiles.Contains(id);
 
+        internal void ClearBuildingFootprint(int[] ids)
+        {
+            foreach (int id in ids)
+                if (buildingTiles.Remove(id)) chunkIndex.MarkTileAndNeighboursDirty(id, ChunkDirtyFlags.Props);
+            NavigationVersion++;
+        }
+
         internal bool TryGetSawmillFootprint(int id, out int[] footprint, out Vector3 position)
         {
             footprint = Array.Empty<int>(); position = default;

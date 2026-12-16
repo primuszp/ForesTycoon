@@ -180,6 +180,7 @@ namespace ForesTycoon
             while (RuleExportPending) ContinueCommands(256);
             int completed = 0, count = commands.Count;
             do { completed += ContinueCommands(256); } while (commands.WorkPending && completed < count);
+            while (SupervisedReady && commands.Count == 0 && !RulesBlockCommands && !ForestDayPending && !UpdatePending) ContinueCommands(256);
             return completed;
         }
         public void QueueElevationEdit(int nodeId, int delta, int radius, int strength) =>

@@ -28,6 +28,14 @@ sealed partial class Viewport
     private void DrawWorkConfirmation()
     {
         var (start, end) = interaction.Pending.Value;
+        if (interaction.ActiveTool == TerrainEditTool.Bulldoze) {
+            var plan = world.PlanBulldoze(start, end, interaction.BulldozeFilter);
+            ImGui.TextColored(HudTheme.Bad, BulldozeSummary(plan) + " · nem vonható vissza");
+            if (HudTheme.PrimaryButton("Bontás · Enter")) ConfirmFieldWork();
+            ImGui.SameLine();
+            if (ImGui.Button("Mégse · Esc")) interaction.CancelGesture();
+            return;
+        }
         bool road = interaction.ActiveTool == TerrainEditTool.RoadRemove;
         string summary = road ? $"{world.RoadPreviewCount} útcsempe" : ForestSummary(start, end);
         ImGui.TextColored(HudTheme.AmberAccent, summary);
@@ -35,6 +43,18 @@ sealed partial class Viewport
         if (HudTheme.PrimaryButton(road ? "Út bontása · Enter" : "Teljes kitermelés · Enter")) ConfirmFieldWork();
         ImGui.SameLine();
         if (ImGui.Button("Mégse · Esc")) interaction.CancelGesture();
+    }
+
+    private string BulldozeSummary(BulldozePlan plan)
+    {
+        if (plan == null || plan.Empty) return "Nincs mit lebontani";
+        var parts = new System.Collections.Generic.List<string>();
+        if (plan.Trees.Length > 0) parts.Add($"{plan.Trees.Length} csempe erdő ({plan.Timber:0.#} m³ sarangra)");
+        if (plan.Roads.Length > 0) parts.Add($"{plan.Roads.Length} útcsempe");
+        if (plan.SkidTrails.Length > 0) parts.Add($"{plan.SkidTrails.Length} nyom");
+        if (plan.Stacks.Length > 0) parts.Add($"{plan.Stacks.Length} üres sarang");
+        foreach (var office in plan.Offices) parts.Add(office.Name);
+        return $"{string.Join(" · ", parts)} · {plan.Cost:N0} eFt";
     }
 
     private static void FieldMarker(Vec2 at, uint ink, bool first)
