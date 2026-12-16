@@ -265,6 +265,7 @@ namespace ForesTycoon
             selected.Select(world, management.SelectedTile);
             world.SetParcelSelection(interaction.ActiveTool == TerrainEditTool.TimberHaul ? HaulBoundary() :
                 ShowCompartmentSelection ? selected : null, UiCapturesPointer ? -1 : world.HoveredTileId);
+            UpdateCompartmentPlates(ShowCompartmentSelection ? selected.Parcel : null);
             frameProfile?.Mark("viewport.setup", false);
             var output = new SceneFrameOutput(postProcess, FramebufferWidth, FramebufferHeight, DpiScale,
                 new Vector4(backdrop, BG_COLOR.A / 255f), UpdateDioramaFocus);
@@ -828,8 +829,8 @@ namespace ForesTycoon
                 !sceneInput.Captured && !UiCapturesPointer;
             sceneInput.Up(interaction, e.Button, (int)Math.Round(MousePosition.X), (int)Math.Round(MousePosition.Y), nodeHovered, UiCapturesPointer);
             if (terrainClick && interaction.ActiveTool == TerrainEditTool.Inspect && (MousePosition - inspectDown).LengthSquared < 16) {
-                pinnedTile = world.HoveredTileId;
-                if (showManagement && pinnedTile >= 0) management.SelectTile(pinnedTile);
+                if (showInfo) pinnedTile = world.HoveredTileId;
+                if (showManagement && world.HoveredTileId >= 0) management.SelectTile(world.HoveredTileId);
             }
             if (terrainClick && WorldInteractionController.IsForestryTool(interaction.ActiveTool) && interaction.Pending == null)
                 forestryReleaseTile = world.HoveredTileId;

@@ -184,6 +184,27 @@ public class WorldInteractionControllerTests
     }
 
     [Fact]
+    public void RailStrokesChainFromTheLastEndLikeRoads()
+    {
+        var world = new RecordingWorld { HoveredTileId = 10 };
+        var picks = new List<(int, int)>();
+        var controller = new WorldInteractionController(world) { RailPicked = (a, b) => picks.Add((a, b)) };
+        controller.SelectTool(TerrainEditTool.RailTrack);
+        controller.BeginPrimaryGesture();
+        world.HoveredTileId = 15;
+        controller.UpdateGesture();
+        controller.EndPrimaryGesture(hasHoveredNode: false);
+        Assert.True(controller.IsChaining);
+        Assert.Equal(15, controller.StrokeAnchor);
+
+        world.HoveredTileId = 45;
+        controller.BeginPrimaryGesture();
+        controller.EndPrimaryGesture(hasHoveredNode: false);
+        Assert.Equal(new[] { (10, 15), (15, 45) }, picks);
+        Assert.True(controller.EndChain());
+    }
+
+    [Fact]
     public void ChainingCanBeTurnedOff()
     {
         var world = new RecordingWorld { HoveredTileId = 10 };

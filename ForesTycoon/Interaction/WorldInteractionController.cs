@@ -151,7 +151,7 @@ namespace ForesTycoon
             }
 
             if (!IsRoadTool(ActiveTool)) return;
-            if (ActiveTool == TerrainEditTool.Road && chainTileId >= 0) {
+            if (ActiveTool is TerrainEditTool.Road or TerrainEditTool.RailTrack && chainTileId >= 0) {
                 roadDragStartTileId = chainTileId;
                 return;
             }
@@ -234,7 +234,18 @@ namespace ForesTycoon
                 int endTileId = world.HoveredTileId;
                 if (IsRoadDragging && endTileId >= 0)
                 {
-                    if (ActiveTool == TerrainEditTool.RailTrack) RailPicked?.Invoke(roadDragStartTileId, endTileId);
+                    if (ActiveTool == TerrainEditTool.RailTrack) {
+                        int from = roadDragStartTileId;
+                        if (ChainRoads && endTileId != from) {
+                            // Like the road: the next section hangs from this one's end until Esc or a right click.
+                            roadDragStartTileId = -1;
+                            chainTileId = endTileId;
+                            ResetBend();
+                            RailPicked?.Invoke(from, endTileId);
+                            return true;
+                        }
+                        RailPicked?.Invoke(from, endTileId);
+                    }
                     else if (ActiveTool == TerrainEditTool.RailStation) {
                         if (roadDragStartTileId == endTileId) RailPicked?.Invoke(endTileId, endTileId);
                     }

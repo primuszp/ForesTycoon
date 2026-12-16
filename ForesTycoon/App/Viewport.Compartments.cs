@@ -297,6 +297,25 @@ sealed partial class Viewport
     private const int StemRingPoints = 14;
     private const float StemRingTiles = .09f;
 
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<ForestCompartment, ForestBoundary.Span[]> plateEdges = new();
+
+    // Compartments show on the ground whenever the forest is the subject: with the forestry tools and while looking.
+    private bool ShowCompartmentPlates => ShowCompartmentSelection || interaction.ActiveTool == TerrainEditTool.Inspect && !showManagement;
+
+    private void UpdateCompartmentPlates(ForestCompartment selected)
+    {
+        var plates = world.CompartmentPlates;
+        if (plates == null) return;
+        plates.Clear();
+        if (!ShowCompartmentPlates || world.Logistics == null) return;
+        int rows = world.Map.Settings.TileRows;
+        foreach (var parcel in world.Logistics.Compartments) {
+            if (parcel == selected) continue;
+            var edges = plateEdges.GetValue(parcel, p => System.Linq.Enumerable.ToArray(ForestBoundary.SelectionOutline(p.Tiles, rows)));
+            plates.Add(new(parcel.Tiles, edges, CompartmentPanel.Colour(parcel.Number)));
+        }
+    }
+
     private bool ShowCompartmentSelection => management.Selection.Drawing || management.Selection.Preview != null ||
         interaction.ActiveTool is TerrainEditTool.Compartment or TerrainEditTool.ThinForest or TerrainEditTool.PlantForest
             or TerrainEditTool.TendPlantation or TerrainEditTool.HarvestForest ||
@@ -322,7 +341,6 @@ sealed partial class Viewport
         if (selection.Drawing) {
             var corners = selection.Corners;
             if (corners.Count == 0) return;
-            DrawFieldOutline(edges, ink);
             if (!selection.BoundaryClosed || selection.Error != null) {
                 for (int i = 1; i < corners.Count; i++)
                     FieldLine(FieldPoint(corners[i-1]),FieldPoint(corners[i]),ink);
@@ -337,7 +355,8 @@ sealed partial class Viewport
                 selection.Error == null ? SelectionStyle.Sand : SelectionStyle.Clay, out _);
             return;
         }
-        var top = DrawFieldOutline(edges, ink);
+        // The boundary itself lies on the ground (Terrain.DrawParcelGround); here only its top carries the label.
+        var top = OutlineTop(edges);
         if (selection.Preview is {} preview) {
             float radius = (float)zoom * .15f;
             // Far away the stem marks would merge into one smudge: the compartment label below carries the count instead.

@@ -437,10 +437,20 @@ namespace ForesTycoon
 
         // ── Hover inspector ──────────────────────────────────────────────────
         private NVec2 inspectionSize = new(310, 184);
+        // The tile panel answers only when asked: the Info button (I) turns it on, a click then pins it.
+        private bool showInfo;
+
+        private void ToggleInfo() { showInfo = !showInfo; InfoToggled(); }
+
+        private void InfoToggled()
+        {
+            pinnedTile = -1;
+            if (showInfo && interaction.ActiveTool != TerrainEditTool.Inspect) SelectTool(TerrainEditTool.Inspect);
+        }
 
         private void DrawHoverInspector()
         {
-            if (interaction.ActiveTool != TerrainEditTool.Inspect) return;
+            if (!showInfo || interaction.ActiveTool != TerrainEditTool.Inspect) return;
             bool pinned = pinnedTile >= 0;
             if (!pinned && (sceneInput.Button != null || imgui.WantCaptureMouse)) return;
             int tile = pinned ? pinnedTile : world.HoveredTileId;
@@ -456,7 +466,7 @@ namespace ForesTycoon
             ImGui.TextColored(HudTheme.AmberAccent, $"{title}  ·  #{tile}");
             DrawTileDetails(tile);
             ImGui.Separator();
-            ImGui.TextDisabled(pinned ? "Rögzítve  ·  Esc feloldja" : "Kattintással rögzítheted");
+            ImGui.TextDisabled(pinned ? "Rögzítve  ·  Esc feloldja" : "Kattintással rögzítheted  ·  I: infó ki");
             inspectionSize = ImGui.GetWindowSize();
             ImGui.End();
         }
@@ -1374,6 +1384,7 @@ namespace ForesTycoon
             HudTheme.KeyValue("Esc", "mégse, útlánc vége, vagy vissza a vizsgálathoz");
             HudTheme.KeyValue("Tab", "út- vagy sínszakasz kanyarjának fordítása");
             HudTheme.KeyValue("B", "buldózer");
+            HudTheme.KeyValue("I", "infó: a kurzor alatti csempe adatai");
             HudTheme.KeyValue("Space", "szünet");
             HudTheme.KeyValue("V / F / K / M / G", "járművek / erdészet / környezet / erdőgazdálkodás / grafika");
             HudTheme.KeyValue("F12", "fejlesztői eszközök");
@@ -1412,6 +1423,7 @@ namespace ForesTycoon
                 case GameShortcut.Graphics: showGraphics = !showGraphics; return true;
                 case GameShortcut.Developer: showDeveloper = !showDeveloper; return true;
                 case GameShortcut.Help: showHelp = !showHelp; return true;
+                case GameShortcut.Info: ToggleInfo(); return true;
                 case GameShortcut.ResetCamera: ResetCamera(); return true;
                 case GameShortcut.Bulldoze: verb = Verb.Build; SelectTool(TerrainEditTool.Bulldoze); return true;
             }

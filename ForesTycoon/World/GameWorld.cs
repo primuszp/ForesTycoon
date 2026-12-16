@@ -82,6 +82,7 @@ sealed partial class GameWorld : SimulationWorld, IWorldInteractionTarget
         if (terrain != null) { terrain.ParcelSelection = selection; terrain.BoundaryHover = hover; }
     }
     internal Vector3 SelectionPoint(int tile, float u, float v) => terrain.SelectionPoint(tile, u, v);
+    internal List<Terrain.CompartmentPlate> CompartmentPlates => terrain?.CompartmentPlates;
 
 
     public int VisibleChunkCount => terrain?.VisibleChunkCount ?? 0;

@@ -80,6 +80,16 @@ sealed partial class Viewport
         draw.AddLine(a, b, ink, 1.8f);
     }
 
+    private Vec2 OutlineTop(ForestBoundary.Span[] edges)
+    {
+        Vec2 top = new(0, float.PositiveInfinity);
+        foreach (var edge in edges) {
+            var a = FieldPoint(edge.Tile,edge.U0,edge.V0);
+            if (a.X >= 0 && a.X <= Width && a.Y >= 0 && a.Y < top.Y) top = a;
+        }
+        return top;
+    }
+
     private Vec2 DrawFieldOutline(ForestBoundary.Span[] edges, uint ink)
     {
         Vec2 top = new(0, float.PositiveInfinity);

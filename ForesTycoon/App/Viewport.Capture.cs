@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using OpenTK.Mathematics;
 
 namespace ForesTycoon
@@ -323,7 +323,59 @@ namespace ForesTycoon
                     if (world.TryGetTileCenter(world.Map.GetTile(captureRoadU + 2, captureRoadV - 2).Id, out var office)) FocusOn(office, 60f);
                     break;
                 case 910: Save("27-office-low"); break;
-                case 911: camera.StepTilt(1); camera.StepTilt(1); Close(); break;
+                case 911: camera.StepTilt(1); camera.StepTilt(1); break;
+                case 941:
+                {
+                    // A worn earth road: from fresh, to a first pair of tracks, to several deep ones.
+                    interaction.CancelGesture();
+                    if (captureRoadU < 0) break;
+                    ChooseVerb(Verb.Build); SelectTool(TerrainEditTool.Road);
+                    interaction.RoadSurface = ForesTycoon.Map.RoadPaving.Dirt;
+                    if (world.TryGetTileCenter(world.Map.GetTile(captureRoadU + 2, captureRoadV + 2).Id, out var road)) FocusOn(road, 28f);
+                    break;
+                }
+                case 945:
+                {
+                    if (captureRoadU < 0) break;
+                    HoverTile(captureRoadU, captureRoadV + 2); interaction.BeginPrimaryGesture();
+                    HoverTile(captureRoadU + 4, captureRoadV + 2); interaction.UpdateGesture(); interaction.EndPrimaryGesture(false);
+                    world.ExecutePendingCommands();
+                    interaction.CancelGesture(); SelectTool(TerrainEditTool.Inspect);
+                    float[] wear = { 0, .05f, .2f, .4f, .65f };
+                    for (int i = 0; i < wear.Length; i++) world.Map.WearRoad(world.Map.GetTile(captureRoadU + i, captureRoadV + 2).Id, wear[i]);
+                    break;
+                }
+                case 960: Save("29-dirt-road-wear"); break;
+                case 961:
+                {
+                    // The rail tool shows its section as a ghost track, as the road tool shows a ghost road.
+                    interaction.CancelGesture();
+                    if (captureRoadU < 0) break;
+                    SelectTool(TerrainEditTool.RailTrack);
+                    var map = world.Map;
+                    if (world.TryGetTileCenter(map.GetTile(captureRoadU, captureRoadV).Id, out var first)
+                        && world.TryGetTileCenter(map.GetTile(captureRoadU + 9, captureRoadV + 4).Id, out var last)) {
+                        var area = RuntimeHud.PlanArea(Width, Height, toolbarBottom);
+                        FocusBounds(Vector3.ComponentMin(first, last), Vector3.ComponentMax(first, last), area.Width, area.Height);
+                        screenX += (Width - area.Left - area.Right) * .5 / zoom;
+                        screenY += (area.Top + area.Bottom - Height) * .5 / zoom;
+                    }
+                    break;
+                }
+                case 965:
+                    if (captureRoadU < 0) break;
+                    HoverTile(captureRoadU + 6, captureRoadV + 1); interaction.BeginPrimaryGesture();
+                    break;
+                case > 966 and < 976:
+                    if (captureRoadU < 0) break;
+                    if (frameIndex < 970) HoverTile(captureRoadU + 7, captureRoadV + 1);
+                    else HoverTile(captureRoadU + 9, captureRoadV + 3);
+                    interaction.UpdateGesture();
+                    break;
+                case 990: Save("28-rail-ghost"); break;
+                case 991: interaction.CancelGesture(); SelectTool(TerrainEditTool.Inspect); ResetCamera(); break;
+                case 1010: Save("30-compartment-plates"); break;
+                case 1011: Close(); break;
             }
         }
 

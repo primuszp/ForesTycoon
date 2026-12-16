@@ -169,7 +169,7 @@ sealed partial class Viewport
         ImGui.EndDisabled();
         ImGui.SameLine(0, 20);
         if (ImGui.Button($"3  Járatok · {l.Railways.Count}")) OpenRailway(false);
-        if (!stations && interaction.IsRoadDragging) { ImGui.SameLine(0, 24); DrawStrokeHints(false); }
+        if (!stations && (interaction.IsRoadDragging || interaction.IsChaining)) { ImGui.SameLine(0, 24); DrawStrokeHints(false); }
         if (stations) {
             ImGui.SameLine();
             if (ImGui.Button("Sarang kijelölése")) SelectTool(TerrainEditTool.PlaceStack);
@@ -187,7 +187,7 @@ sealed partial class Viewport
             if (ImGui.Button("Mégse")) stationChoice = -1;
         } else ImGui.TextWrapped(stations
             ? "Kattints egy szabad pályavégre a sarang vagy a faanyagot fogadó üzem mellett."
-            : "Húzd a sínt szabad terepen. Folytatáshoz indulj egy szabad pályavégről.");
+            : "Húzd a sínt szabad terepen: a következő szakasz az előző végéből indul. Tab: másik kanyar · Esc vagy jobb klikk: lánc vége.");
     }
 
     private string StationName(int id) => world.Logistics.StackAt(id) is { } stack
@@ -201,7 +201,7 @@ sealed partial class Viewport
 
     private void RailPicked(int start, int end)
     {
-        if (railPending != null) return;
+        if (railPending != null) { interaction.EndChain(); return; }
         if (interaction.ActiveTool == TerrainEditTool.RailTrack) {
             QueueRailEdit(world.Logistics.PlanTrack(start,end,interaction.Bend));
             return;
@@ -215,7 +215,12 @@ sealed partial class Viewport
 
     private void QueueRailEdit(RailPlan plan)
     {
-        if (plan.Problem != null) { ShowToast(plan.Problem, HudTheme.Bad, plan.Obstacle); return; }
+        if (plan.Problem != null) {
+            // A failed section must not leave the chain hanging from a tile with no track.
+            interaction.EndChain();
+            ShowToast(plan.Problem, HudTheme.Bad, plan.Obstacle);
+            return;
+        }
         stationChoice = -1;
         railPending = plan;
         world.QueueRailBuild(plan);
@@ -232,7 +237,7 @@ sealed partial class Viewport
         }
         void MarkEnd(int id, bool free, string station) {
             if (free) world.Orders.Candidates.Add(id);
-            if (stations && id == tile || interaction.IsRoadDragging) return;
+            if (stations && id == tile || interaction.IsRoadDragging || interaction.IsChaining) return;
             string label = free ? "Szabad pályavég" : station;
             if (free && stations) {
                 Span<int> sites = stackalloc int[4];
@@ -253,8 +258,8 @@ sealed partial class Viewport
             PlaceWorldLabel(tile, hint, valid ? SelectionStyle.Sand : SelectionStyle.Clay, out _);
             return;
         }
-        if (!interaction.IsRoadDragging) return;
-        int start = interaction.RoadDragStartTileId;
+        if (!interaction.IsRoadDragging && !interaction.IsChaining) return;
+        int start = interaction.StrokeAnchor;
         var key = (l, start, tile, world.Map.SurfaceVersion, world.Map.NavigationVersion, l.OrderSiteVersion,
             world.Forest.EditRevision, l.StationCost, interaction.Bend);
         // Refresh mobile obstacles even when the pointer stays on one tile.

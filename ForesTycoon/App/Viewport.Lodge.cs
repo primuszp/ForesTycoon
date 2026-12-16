@@ -232,7 +232,7 @@ namespace ForesTycoon
             ImGui.SameLine(0, gap);
             HealthRing(forest.StandCount > 0 ? forest.AverageHealth : 0);
             const float Small = 30f;
-            float buttons = ImGui.GetWindowWidth() - 14 - 6 * Small - 5 * ImGui.GetStyle().ItemSpacing.X;
+            float buttons = ImGui.GetWindowWidth() - 14 - 7 * Small - 6 * ImGui.GetStyle().ItemSpacing.X;
             if (world.Tuning[Tune.ForestWorkReach] > 0 && Width >= 980) {
                 if (ImGui.GetItemRectMax().X + 330 < buttons) ImGui.SameLine(0, 24);
                 DrawFinanceSummary();
@@ -248,6 +248,10 @@ namespace ForesTycoon
             ImGui.SameLine();
             if (HudTheme.IconButton("camera", GameIcon.Camera, Small, false, "Kamera alaphelyzet", "Home", "Visszaállítja a nézetet a teljes birtokra."))
                 ResetCamera();
+            ImGui.SameLine();
+            bool info = showInfo;
+            WindowToggle("info", GameIcon.Info, ref showInfo, Small, "Infó", "I", "Bekapcsolva a kurzor alatti csempe adatait mutatja; kattintással rögzítheted.");
+            if (info != showInfo) InfoToggled();
             ImGui.SameLine();
             WindowToggle("help", GameIcon.Help, ref showHelp, Small, "Súgó", "F1", "Irányítás, gyorsbillentyűk és az első lépések.");
             TrackLedgerChange(ref lastBalance, world.Balance, .5, "balance", balanceAt, v => $"{v:+#,0;-#,0} eFt");
@@ -662,7 +666,7 @@ namespace ForesTycoon
                     if (ActionTile(GameIcon.Environment, "Térképrétegek", showManagement,
                             "Víz, talaj, egészség, állomány és teendők térképe (M).")) showManagement = !showManagement;
                     if (ActionTile(GameIcon.Inspect, "Vizsgálat", interaction.ActiveTool == TerrainEditTool.Inspect,
-                            "Kattintással rögzítheted a csempe adatait. Esc feloldja a rögzítést.")) SelectTool(TerrainEditTool.Inspect);
+                            "Bal húzással forgatod a kamerát. A csempe adatait az Infó gomb (I) mutatja.")) SelectTool(TerrainEditTool.Inspect);
                     CompartmentToolButton();
                     break;
                 case Verb.Tend:

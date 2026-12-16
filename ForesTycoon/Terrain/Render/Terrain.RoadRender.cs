@@ -184,13 +184,14 @@ namespace ForesTycoon
             uint seed = (uint)t.Id * 2654435761u;
             float Next() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216f; }
             Vector3 lift = new(0, 0, 0.012f);
-            if (surface != RoadPaving.Asphalt)
+            // Earth-road ruts belong to its surface detail (TrafficRuts): here an earth road only potholes.
+            if (surface == RoadPaving.Macadam)
             {
                 // Rutting: a darker, slightly wider pair of wheel tracks pressed into the gravel or earth.
-                Color rut = surface == RoadPaving.Dirt ? Color.FromArgb(112, 86, 58) : Color.FromArgb(138, 124, 100);
+                Color rut = Color.FromArgb(138, 124, 100);
                 DrawRuts(edges, Color.FromArgb(rut.A, rut), .05f + .07f * wear, ForestMachineRenderer.MetreScale * 2.2f, W, S, E, N);
             }
-            else
+            else if (surface == RoadPaving.Asphalt)
             {
                 // Cracks: short jittered polylines, mostly along the lane, crazing in the wheel paths when badly worn.
                 DynamicPrimitiveBatch.Color4(Color.FromArgb(62, 62, 64));

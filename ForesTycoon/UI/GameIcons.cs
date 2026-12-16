@@ -14,7 +14,7 @@ namespace ForesTycoon
         Spruce, Birch, Oak, Beech,
         Sun, Cloud, Rain, Storm, Thermometer, Calendar, Timber, Lightning, Speedometer,
         RoadRepair, Macadam, SkidTrail, SkidTrailRemove, Depot, Forwarder, TimberRemove, Canal, Thin, Tend,
-        Office, Bulldoze, DirtRoad
+        Office, Bulldoze, DirtRoad, Info
     }
 
     /// <summary>
@@ -287,6 +287,10 @@ namespace ForesTycoon
                     }
                     c.Line(0.44f, 0.18f, 0.36f, 0.06f, ink, 0.7f);
                     c.Line(0.56f, 0.18f, 0.64f, 0.06f, ink, 0.7f);
+                    break;
+                case GameIcon.Info:
+                    c.Circle(0.50f, 0.50f, 0.36f, ink, 1.1f);
+                    c.Text("i", 0.50f, 0.50f, ink);
                     break;
                 case GameIcon.Help:
                     c.Circle(0.50f, 0.50f, 0.36f, ink, 1.1f);

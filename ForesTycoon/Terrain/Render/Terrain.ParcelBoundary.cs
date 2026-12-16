@@ -9,6 +9,11 @@ partial class Terrain
 {
     internal CompartmentSelection ParcelSelection;
     internal int BoundaryHover = -1;
+
+    /// <summary>A compartment drawn on the map: its tiles, its boundary and the colour of its name.</summary>
+    internal readonly record struct CompartmentPlate(int[] Tiles, ForestBoundary.Span[] Edges, Color Colour);
+    internal readonly List<CompartmentPlate> CompartmentPlates = new();
+    private readonly Dictionary<int, int> plateOfTile = new();
     private readonly List<float> tileBreaks = new(), faceBreaks = new();
 
     private bool ParcelDiagonal(Tile tile) => UseTileDiagonalWE(tile, GetTileSurface(tile));
@@ -28,19 +33,20 @@ partial class Terrain
     // Break the line at each terrain triangle so its depth follows the same surface as the mouse ray.
     internal void DrawParcelGround()
     {
+        DrawCompartmentPlates();
         var selection = ParcelSelection;
         if (selection == null || !selection.Drawing && selection.Parcel == null) return;
         var footprint = selection.Drawing ? selection.DraftTiles : selection.SelectedTiles;
         var edges = selection.Drawing ? selection.DraftOutline : selection.Outline;
         using var state = RenderDevice.CreateStateScope().Enable(RenderCapability.DepthTest).AlphaBlend().DepthWrite(false).PolygonOffset(-1,-2);
         if (footprint != null) DynamicPrimitiveBatch.Draw(PrimitiveTopology.Triangles, () => {
-            DynamicPrimitiveBatch.Color4(Color.FromArgb(36, SelectionStyle.Amber));
+            DynamicPrimitiveBatch.Color4(Color.FromArgb(64, SelectionStyle.Amber));
             foreach (var tile in visibleTiles) {
                 if (!footprint.Contains(tile.Id)) continue;
                 EmitSelectionTile(tile);
             }
         });
-        using var stroke = RenderDevice.CreateStateScope().StrokeWidthPoints(2.4f);
+        using var stroke = RenderDevice.CreateStateScope().StrokeWidthPoints(3f);
         DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () => {
             DynamicPrimitiveBatch.Color4(SelectionStyle.Amber);
             foreach (var edge in edges) GroundSpan(edge.Tile, new(edge.U0,edge.V0), new(edge.U1,edge.V1));
@@ -58,6 +64,32 @@ partial class Terrain
             }
         });
     }
+
+    // Every compartment lies on the ground as a forest map does: a paler fill of its colour inside a full-colour border.
+    private void DrawCompartmentPlates()
+    {
+        if (CompartmentPlates.Count == 0) return;
+        plateOfTile.Clear();
+        for (int i = 0; i < CompartmentPlates.Count; i++)
+            foreach (int id in CompartmentPlates[i].Tiles) plateOfTile[id] = i;
+        using var state = RenderDevice.CreateStateScope().Enable(RenderCapability.DepthTest).AlphaBlend().DepthWrite(false).PolygonOffset(-1,-2);
+        DynamicPrimitiveBatch.Draw(PrimitiveTopology.Triangles, () => {
+            foreach (var tile in visibleTiles) {
+                if (!plateOfTile.TryGetValue(tile.Id, out int plate)) continue;
+                DynamicPrimitiveBatch.Color4(Color.FromArgb(PlateFillAlpha, CompartmentPlates[plate].Colour));
+                EmitSelectionTile(tile);
+            }
+        });
+        using var stroke = RenderDevice.CreateStateScope().StrokeWidthPoints(2.6f);
+        DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () => {
+            foreach (var plate in CompartmentPlates) {
+                DynamicPrimitiveBatch.Color4(Color.FromArgb(240, plate.Colour));
+                foreach (var edge in plate.Edges) GroundSpan(edge.Tile, new(edge.U0,edge.V0), new(edge.U1,edge.V1));
+            }
+        });
+    }
+
+    internal const int PlateFillAlpha = 84;
 
     private void GroundPath(Vector2 a, Vector2 b)
     {

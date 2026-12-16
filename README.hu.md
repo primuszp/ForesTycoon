@@ -177,9 +177,10 @@ A megvásárolt, helyileg telepített modellek opcionálisak. A játék a repób
 | Környezet / gazdálkodás / grafika | K / M / G |
 | Mentés / betöltés | Ctrl vagy Cmd + S / L |
 | Súgó / fejlesztői eszközök | F1 / F12 |
-| Útszakasz kanyarjának fordítása | Tab húzás közben |
-| Útlánc lezárása | Esc / jobb kattintás |
+| Út- vagy sínszakasz kanyarjának fordítása | Tab húzás közben |
+| Út- vagy sínlánc lezárása | Esc / jobb kattintás |
 | Buldózer | B |
+| A kurzor alatti csempe adatai (kattintás rögzíti) | I |
 
 A gyorsmentés az operációs rendszer helyi alkalmazásadat-könyvtárának `ForesTycoon/quicksave.json` fájljába kerül. A részletes eszközök és gyorsbillentyűk a játék súgójában találhatók.
 
