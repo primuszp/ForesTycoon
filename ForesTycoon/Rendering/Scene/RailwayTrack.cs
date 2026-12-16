@@ -155,6 +155,19 @@ internal sealed class RailwayTrack
             }
         }
 
+        // Both ends of the line are closed: the bank, the ballast crown and each rail's section, so the hollow bed never shows.
+        foreach (var end in new[] { sections[0], sections[^1] })
+        {
+            Vector3 Cut(float y, float z) => end.Head + end.Left * y + up * z;
+            Quad(end.LeftToe, Cut(.215f, -.072f), Cut(-.215f, -.072f), end.RightToe, bank);
+            Quad(Cut(.215f, -.072f), Cut(.16f, -.045f), Cut(-.16f, -.045f), Cut(-.215f, -.072f), ballastShoulder);
+            foreach (float y in new[] { -HalfGauge, HalfGauge })
+            {
+                Quad(Cut(y - .022f, -.0205f), Cut(y + .022f, -.0205f), Cut(y + .022f, -.045f), Cut(y - .022f, -.045f), web);
+                Quad(Cut(y - .017f, -.042f), Cut(y + .017f, -.042f), Cut(y + .012f, 0), Cut(y - .012f, 0), web);
+            }
+        }
+
         int ties = (int)Math.Round(distances[^1] / (.1f * tile));
         for (int i = 0; i < ties; i++)
         {

@@ -163,6 +163,8 @@ namespace ForesTycoon
             Quad(a + up, b + up, c + up, d + up);
             DynamicPrimitiveBatch.Color4(Color.FromArgb(colour.A, colour.R * 3 / 4, colour.G * 3 / 4, colour.B * 3 / 4));
             Quad(a, b, b + up, a + up); Quad(b, c, c + up, b + up); Quad(c, d, d + up, c + up); Quad(d, a, a + up, d + up);
+            // Closed underneath too: the stripe and the blue light sit above the ground.
+            Quad(a, d, c, b);
             static void Quad(Vector3 p, Vector3 q, Vector3 r, Vector3 s)
             {
                 DynamicPrimitiveBatch.Vertex3(p); DynamicPrimitiveBatch.Vertex3(q); DynamicPrimitiveBatch.Vertex3(r); DynamicPrimitiveBatch.Vertex3(s);

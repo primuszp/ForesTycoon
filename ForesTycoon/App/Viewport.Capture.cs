@@ -19,7 +19,7 @@ namespace ForesTycoon
         private bool seasonalCaptureStarted;
         private int seasonalCaptureSample;
         private ulong seasonalCaptureFrames;
-        private int captureParcelTile = -1, captureU, captureV, captureRoadU = -1, captureRoadV;
+        private int captureParcelTile = -1, captureU, captureV, captureRoadU = -1, captureRoadV, captureRailTile = -1;
 
         /// <summary>Puts the pointer over a tile, as the player's mouse would, for scripted tool shots.</summary>
         private void HoverTile(int u, int v)
@@ -298,7 +298,32 @@ namespace ForesTycoon
                 case 830: Save("24-road-chain"); break;
                 case 831: interaction.FlipBend(); break;
                 case 850: Save("25-road-bend-flipped"); break;
-                case 851: interaction.CancelGesture(); Close(); break;
+                case 851:
+                {
+                    // Code-built models seen low: the end of a railway bed and a forestry office must read solid.
+                    interaction.CancelGesture(); SelectTool(TerrainEditTool.Inspect);
+                    if (captureRoadU < 0) break;
+                    var map = world.Map;
+                    for (int dv = 6; dv < 12 && captureRailTile < 0; dv++) {
+                        int from = map.GetTile(captureRoadU, captureRoadV + dv)?.Id ?? -1, to = map.GetTile(captureRoadU + 6, captureRoadV + dv)?.Id ?? -1;
+                        if (from < 0 || to < 0) continue;
+                        var plan = world.Logistics.PlanTrack(from, to);
+                        if (plan.Problem != null) continue;
+                        world.QueueRailBuild(plan);
+                        captureRailTile = from;
+                    }
+                    world.QueuePlaceForestryOffice(map.GetTile(captureRoadU + 2, captureRoadV - 2).Id);
+                    world.ExecutePendingCommands();
+                    if (world.TryGetTileCenter(captureRailTile, out var railEnd)) FocusOn(railEnd, 45f);
+                    break;
+                }
+                case 860: camera.StepTilt(-1); camera.StepTilt(-1); break;
+                case 880: Save("26-rail-end-low"); break;
+                case 881:
+                    if (world.TryGetTileCenter(world.Map.GetTile(captureRoadU + 2, captureRoadV - 2).Id, out var office)) FocusOn(office, 60f);
+                    break;
+                case 910: Save("27-office-low"); break;
+                case 911: camera.StepTilt(1); camera.StepTilt(1); Close(); break;
             }
         }
 

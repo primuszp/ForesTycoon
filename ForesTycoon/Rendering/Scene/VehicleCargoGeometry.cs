@@ -29,7 +29,8 @@ internal static class VehicleCargoGeometry
             }
         });
     }
-    // An axis-aligned box in the machine frame: top lit, sides shaded, end faces showing the light cut wood.
+    // An axis-aligned box in the machine frame: top lit, sides shaded, end faces showing the light cut wood. Closed on all
+    // six sides: raised boxes (car bodies, cabs, posts) must not open to a low camera.
     internal static void Box(Matrix4 frame, Vector3 min, Vector3 max, Color colour)
     {
         Vector3 P(float x, float y, float z) => Vector3.TransformPosition(new Vector3(x, y, z), frame);
@@ -44,6 +45,7 @@ internal static class VehicleCargoGeometry
         Face(Shade(0.7f), P(min.X, max.Y, min.Z), P(max.X, max.Y, min.Z), P(max.X, max.Y, max.Z), P(min.X, max.Y, max.Z));
         Face(Shade(0.9f), P(max.X, min.Y, min.Z), P(max.X, max.Y, min.Z), P(max.X, max.Y, max.Z), P(max.X, min.Y, max.Z));
         Face(Shade(0.9f), P(min.X, min.Y, min.Z), P(min.X, max.Y, min.Z), P(min.X, max.Y, max.Z), P(min.X, min.Y, max.Z));
+        Face(Shade(0.55f), P(min.X, min.Y, min.Z), P(min.X, max.Y, min.Z), P(max.X, max.Y, min.Z), P(max.X, min.Y, min.Z));
     }
 
     // A gable roof over min..max: eaves along X at min.Z, the ridge at max.Z. Same shading rule as Box.
@@ -62,6 +64,8 @@ internal static class VehicleCargoGeometry
         // Gable ends as degenerate quads (one vertex repeated) so they share the quad batch.
         Quad(Shade(0.88f), P(max.X, min.Y, min.Z), P(max.X, max.Y, min.Z), P(max.X, midY, max.Z), P(max.X, midY, max.Z));
         Quad(Shade(0.88f), P(min.X, min.Y, min.Z), P(min.X, midY, max.Z), P(min.X, midY, max.Z), P(min.X, max.Y, min.Z));
+        // The soffit closes the roof underneath where it overhangs the walls.
+        Quad(Shade(0.5f), P(min.X, min.Y, min.Z), P(min.X, max.Y, min.Z), P(max.X, max.Y, min.Z), P(max.X, min.Y, min.Z));
     }
 
     // An upright cylinder (silo, chimney) or, with tip > 0, a cone frustum (chip heap): side faces shaded by facing.
@@ -85,6 +89,10 @@ internal static class VehicleCargoGeometry
                 DynamicPrimitiveBatch.Vertex3(P(top)); DynamicPrimitiveBatch.Vertex3(P(top));
                 DynamicPrimitiveBatch.Vertex3(P(top + d0 * topRadius)); DynamicPrimitiveBatch.Vertex3(P(top + d1 * topRadius));
             }
+            // The base cap: a wheel turned on its side shows it, and a raised silo must not open underneath.
+            DynamicPrimitiveBatch.Color4(Color.FromArgb(colour.A, (int)(colour.R * .6f), (int)(colour.G * .6f), (int)(colour.B * .6f)));
+            DynamicPrimitiveBatch.Vertex3(P(baseCentre)); DynamicPrimitiveBatch.Vertex3(P(baseCentre));
+            DynamicPrimitiveBatch.Vertex3(P(baseCentre + d1 * radius)); DynamicPrimitiveBatch.Vertex3(P(baseCentre + d0 * radius));
         }
     }
 

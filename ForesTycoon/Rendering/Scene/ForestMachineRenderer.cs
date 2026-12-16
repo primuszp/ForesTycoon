@@ -769,11 +769,12 @@ namespace ForesTycoon
                 DynamicPrimitiveBatch.Vertex3(P(b + o1)); DynamicPrimitiveBatch.Vertex3(P(a + o1));
             }
             DynamicPrimitiveBatch.Color4(wood);
-            foreach (var (end, sign) in new[] { (a, -1f), (b, 1f) })
+            foreach (var end in new[] { a, b })
                 for (int i = 0; i < Sides; i += 2)
                 {
                     float a0 = i * MathF.Tau / Sides, a1 = (i + 1) * MathF.Tau / Sides, a2 = (i + 2) * MathF.Tau / Sides;
-                    Vector3 c = end + axis * sign * 0.001f;
+                    // The cut face meets the bark ring exactly: an offset cap leaves a seam to look into.
+                    Vector3 c = end;
                     DynamicPrimitiveBatch.Vertex3(P(c));
                     DynamicPrimitiveBatch.Vertex3(P(c + (u * MathF.Cos(a0) + v * MathF.Sin(a0)) * radius));
                     DynamicPrimitiveBatch.Vertex3(P(c + (u * MathF.Cos(a1) + v * MathF.Sin(a1)) * radius));
@@ -784,7 +785,7 @@ namespace ForesTycoon
         private static void Wheel(Matrix4 frame, Vector3 centre, float radius, float halfWidth, Color colour) =>
             RoundLogLike(frame, centre - Vector3.UnitY * halfWidth, centre + Vector3.UnitY * halfWidth, radius, colour);
 
-        private static void RoundLogLike(Matrix4 frame, Vector3 a, Vector3 b, float radius, Color colour)
+        internal static void RoundLogLike(Matrix4 frame, Vector3 a, Vector3 b, float radius, Color colour)
         {
             Vector3 P(Vector3 p) => Vector3.TransformPosition(p, frame);
             const int Sides = 8;
@@ -796,6 +797,17 @@ namespace ForesTycoon
                 DynamicPrimitiveBatch.Vertex3(P(a + o0)); DynamicPrimitiveBatch.Vertex3(P(b + o0));
                 DynamicPrimitiveBatch.Vertex3(P(b + o1)); DynamicPrimitiveBatch.Vertex3(P(a + o1));
             }
+            // Both sides closed with a darker hub, so a wheel is a disc and not a tube.
+            DynamicPrimitiveBatch.Color4(Color.FromArgb(colour.A, colour.R * 3 / 4, colour.G * 3 / 4, colour.B * 3 / 4));
+            foreach (var end in new[] { a, b })
+                for (int i = 0; i < Sides; i += 2)
+                {
+                    float a0 = i * MathF.Tau / Sides, a1 = (i + 1) * MathF.Tau / Sides, a2 = (i + 2) * MathF.Tau / Sides;
+                    DynamicPrimitiveBatch.Vertex3(P(end));
+                    DynamicPrimitiveBatch.Vertex3(P(end + new Vector3(MathF.Cos(a0), 0, MathF.Sin(a0)) * radius));
+                    DynamicPrimitiveBatch.Vertex3(P(end + new Vector3(MathF.Cos(a1), 0, MathF.Sin(a1)) * radius));
+                    DynamicPrimitiveBatch.Vertex3(P(end + new Vector3(MathF.Cos(a2), 0, MathF.Sin(a2)) * radius));
+                }
         }
 
         // Shared, muted diorama palette for the industrial buildings and their construction sites.
