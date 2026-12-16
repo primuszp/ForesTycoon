@@ -51,19 +51,16 @@ namespace ForesTycoon
             return material == TileSurfaceMaterial.Foundation ? RoadFoundationLineColor : terrainLine;
         }
 
-        private static void DrawTileEdgesByMaterial(Tile tile, TileSurface visual, Color terrainLine)
+        private void DrawTileEdgesByMaterial(Tile tile, TileSurface visual, Color terrainLine)
         {
-            DynamicPrimitiveBatch.Color4(EdgeLineColor(visual.EdgeWS, terrainLine));
-            DynamicPrimitiveBatch.Vertex3(tile.W.xPos, tile.W.yPos, tile.W.zPos); DynamicPrimitiveBatch.Vertex3(tile.S.xPos, tile.S.yPos, tile.S.zPos);
-
-            DynamicPrimitiveBatch.Color4(EdgeLineColor(visual.EdgeSE, terrainLine));
-            DynamicPrimitiveBatch.Vertex3(tile.S.xPos, tile.S.yPos, tile.S.zPos); DynamicPrimitiveBatch.Vertex3(tile.E.xPos, tile.E.yPos, tile.E.zPos);
-
-            DynamicPrimitiveBatch.Color4(EdgeLineColor(visual.EdgeEN, terrainLine));
-            DynamicPrimitiveBatch.Vertex3(tile.E.xPos, tile.E.yPos, tile.E.zPos); DynamicPrimitiveBatch.Vertex3(tile.N.xPos, tile.N.yPos, tile.N.zPos);
-
-            DynamicPrimitiveBatch.Color4(EdgeLineColor(visual.EdgeNW, terrainLine));
-            DynamicPrimitiveBatch.Vertex3(tile.N.xPos, tile.N.yPos, tile.N.zPos); DynamicPrimitiveBatch.Vertex3(tile.W.xPos, tile.W.yPos, tile.W.zPos);
+            map.GetSurfaceCorners(tile, out var w, out var s, out var e, out var n);
+            Edge(w,s,visual.EdgeWS); Edge(s,e,visual.EdgeSE);
+            Edge(e,n,visual.EdgeEN); Edge(n,w,visual.EdgeNW);
+            void Edge(Vector3 a, Vector3 b, TileSurfaceMaterial material)
+            {
+                DynamicPrimitiveBatch.Color4(EdgeLineColor(material, terrainLine));
+                DynamicPrimitiveBatch.Vertex3(a); DynamicPrimitiveBatch.Vertex3(b);
+            }
         }
 
         /// <summary>The soil profile under a tile, top down; set by the world. Without it the sides show plain earth.</summary>
@@ -98,6 +95,7 @@ namespace ForesTycoon
 
         private VertexBuffer skirtBuffer;
         private bool skirtDirty = true;
+        private void InvalidateSkirt() => skirtDirty = true;
         internal int SkirtBuilds { get; private set; }
 
         internal void EmitSkirts()
@@ -125,7 +123,7 @@ namespace ForesTycoon
         {
             // The edge heights, and a smoothed copy (binomial 1-4-6-4-1) the horizon boundaries follow.
             var height = new float[tiles + 1];
-            for (int j = 0; j <= tiles; j++) height[j] = node(j).zPos;
+            for (int j = 0; j <= tiles; j++) height[j] = map.RoadSurfaceZ(node(j));
             var smooth = new float[tiles + 1];
             for (int j = 0; j <= tiles; j++)
             {

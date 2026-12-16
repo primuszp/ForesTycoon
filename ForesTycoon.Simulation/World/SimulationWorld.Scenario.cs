@@ -215,7 +215,7 @@ namespace ForesTycoon
                     SceneProblems.Add($"Kisvasút #{rail.From} → #{rail.To} · {plan.Value.Problem ?? Logistics.Status}");
                     continue;
                 }
-                Logistics.AddRailway(plan.Value);
+                foreach (int unit in Logistics.AddRailwayWork(plan.Value)) yield return unit;
             }
             if (Logistics != null) Logistics.Status = status;
         }

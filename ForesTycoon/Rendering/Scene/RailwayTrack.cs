@@ -33,6 +33,7 @@ internal sealed class RailwayTrack
         for (int i = 0; i < tiles.Length; i++)
         {
             var c = Centre(i);
+            var bed = terrain.Map.HasRailBed(tiles[i]) ? terrain.Map.Tiles[tiles[i]] : null;
             Vector2 entry = i > 0 ? (c - Centre(i - 1)).Xy : (Centre(1) - c).Xy;
             Vector2 exit = i + 1 < tiles.Length ? (Centre(i + 1) - c).Xy : entry;
             for (int j = i == 0 ? 0 : 1; j <= Steps; j++)
@@ -47,6 +48,9 @@ internal sealed class RailwayTrack
                 Vector3 Ground(float side)
                 {
                     var p = xy + left.Xy * side;
+                    // At a free end the outer edge belongs to this bed, even if the next tile is lower.
+                    if (bed != null) return new(p.X, p.Y, terrain.Map.LockedSurfaceZ(bed,
+                        (p.X - bed.W.xPos) / terrain.TileWidth, (p.Y - bed.W.yPos) / terrain.TileHeight));
                     return new Vector3(p.X, p.Y, terrain.TryGetVisualGround(p.X, p.Y, out var z) ? z : c.Z);
                 }
                 // Keep both rails level on cross slopes. The ballast tapers down to the actual bank.
@@ -111,7 +115,7 @@ internal sealed class RailwayTrack
         return Frame(centre - axis, centre + axis);
     }
 
-    internal Vertex[] Geometry(bool simpleShed = true) => DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () =>
+    internal Vertex[] Geometry(bool simpleShed = true, bool loading = true, bool receiving = true) => DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () =>
     {
         var up = Vector3.UnitZ * tile;
         var ballast = Color.FromArgb(153, 143, 125);
@@ -147,14 +151,15 @@ internal sealed class RailwayTrack
             Box(frame, new(-.023f, -.152f, -.052f), new(.023f, .152f, -.021f),
                 i % 3 == 0 ? Color.FromArgb(100, 72, 53) : Color.FromArgb(84, 61, 47));
         }
-        Deck(Shed, landingGround);
-        Deck(receivingDock, receivingGround);
-        if (simpleShed)
+        if (loading) Deck(Shed, landingGround);
+        if (simpleShed && loading)
         {
             Box(Shed, new(-.29f, -.084f, 0), new(.29f, .084f, .12f), Color.FromArgb(201, 193, 159));
             Gable(Shed, new(-.31f, -.10f, .12f), new(.31f, .10f, .185f), Color.FromArgb(52, 104, 78));
             Box(Shed, new(-.084f, -.086f, 0), new(.084f, -.08f, .106f), web);
         }
+        if (!receiving) return;
+        Deck(receivingDock, receivingGround);
         // A red and white stop board at the receiving dock.
         Box(receivingDock, new(.26f, -.02f, 0), new(.28f, 0, .282f), web);
         Box(receivingDock, new(.20f, -.036f, .196f), new(.34f, -.012f, .286f), Color.FromArgb(211, 59, 39));

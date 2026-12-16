@@ -536,7 +536,7 @@ namespace ForesTycoon
             interaction.PreviewAccess = null;
             accessOffer = null;
             accessMessage = null;
-            pinnedTile = -1;
+            pinnedTile = stationChoice = -1;
             interaction.SelectTool(tool);
             world.Graphics.InspectGrid = tool == TerrainEditTool.Inspect;
             world.Graphics.WorkGrid = world.Tuning[Tune.ForestWorkReach] > 0 && !world.Graphics.InspectGrid;

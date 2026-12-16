@@ -11,11 +11,18 @@ partial class Terrain
     internal int BoundaryHover = -1;
     private readonly List<float> tileBreaks = new(), faceBreaks = new();
 
-    private bool ParcelDiagonal(Tile tile)
+    private bool ParcelDiagonal(Tile tile) => UseTileDiagonalWE(tile, GetTileSurface(tile));
+
+    private void EmitSelectionTile(Tile tile)
     {
-        if (!roads.Has(tile.Id)) return UseTileDiagonalWE(tile,GetTileSurface(tile));
-        bool we = Math.Abs(RoadCorner(tile.W).Z-RoadCorner(tile.E).Z) <= Math.Abs(RoadCorner(tile.N).Z-RoadCorner(tile.S).Z);
-        return flippedDiagonalTiles.Contains(tile.Id) ? !we : we;
+        if (reliefChunks.ContainsKey(chunkIndex.GetByTile(tile.Id))) {
+            EmitReliefTile(tile);
+            return;
+        }
+        map.GetSurfaceCorners(tile, out var a, out var b, out var c, out var d);
+        bool we = ParcelDiagonal(tile);
+        DynamicPrimitiveBatch.Vertex3(a); DynamicPrimitiveBatch.Vertex3(b); DynamicPrimitiveBatch.Vertex3(we ? c : d);
+        DynamicPrimitiveBatch.Vertex3(we ? a : b); DynamicPrimitiveBatch.Vertex3(c); DynamicPrimitiveBatch.Vertex3(d);
     }
 
     // Break the line at each terrain triangle so its depth follows the same surface as the mouse ray.
@@ -30,14 +37,7 @@ partial class Terrain
             DynamicPrimitiveBatch.Color4(Color.FromArgb(36, SelectionStyle.Amber));
             foreach (var tile in visibleTiles) {
                 if (!footprint.Contains(tile.Id)) continue;
-                if (reliefChunks.ContainsKey(chunkIndex.GetByTile(tile.Id))) EmitReliefTile(tile);
-                else {
-                    var a = SelectionPoint(tile.Id,0,0); var b = SelectionPoint(tile.Id,1,0);
-                    var c = SelectionPoint(tile.Id,1,1); var d = SelectionPoint(tile.Id,0,1);
-                    bool we = ParcelDiagonal(tile);
-                    DynamicPrimitiveBatch.Vertex3(a); DynamicPrimitiveBatch.Vertex3(b); DynamicPrimitiveBatch.Vertex3(we ? c : d);
-                    DynamicPrimitiveBatch.Vertex3(we ? a : b); DynamicPrimitiveBatch.Vertex3(c); DynamicPrimitiveBatch.Vertex3(d);
-                }
+                EmitSelectionTile(tile);
             }
         });
         using var stroke = RenderDevice.CreateStateScope().StrokeWidthPoints(2.4f);

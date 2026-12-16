@@ -51,7 +51,7 @@ namespace ForesTycoon
         internal void DrawMills(Terrain terrain,ForestryLogistics logistics,GraphicsSettings settings)
         {
             if (logistics == null) return;
-            railways.Draw(terrain, logistics.Railways, settings);
+            railways.Draw(terrain, logistics, settings);
             bool sawmills = false;
             foreach (var building in logistics.Mills) {
                 if (building.Works is { Operational: false } works) {

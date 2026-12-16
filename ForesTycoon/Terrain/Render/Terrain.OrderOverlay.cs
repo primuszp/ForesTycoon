@@ -17,6 +17,7 @@ namespace ForesTycoon
         internal int Hover = -1;
         internal OrderTargetState HoverState;
         internal readonly List<(int[] Tiles, Color Colour, bool Strong)> Routes = new();
+        internal RailPlan RailPreview;
         internal bool Network;
         internal uint[] RoadPlan;
         internal readonly Dictionary<(int From, int To), bool> Flow = new();
@@ -25,7 +26,7 @@ namespace ForesTycoon
         internal void Clear()
         {
             Candidates.Clear(); Hover = -1; Routes.Clear();
-            Network = false; RoadPlan = null; Flow.Clear(); Bays.Clear(); Queue.Clear(); Blocked.Clear();
+            RailPreview = null; Network = false; RoadPlan = null; Flow.Clear(); Bays.Clear(); Queue.Clear(); Blocked.Clear();
         }
     }
 
@@ -150,6 +151,7 @@ namespace ForesTycoon
         /// </summary>
         private Vector3[] SmoothRoute(int[] route)
         {
+            var heights = Orders.RailPreview?.Tiles == route ? Orders.RailPreview.BedHeights : null;
             var centres = new Vector2[route.Length];
             for (int i = 0; i < route.Length; i++) { map.TryGetTileCenter(route[i], out Vector3 c); centres[i] = c.Xy; }
             const int Steps = 8;
@@ -157,13 +159,16 @@ namespace ForesTycoon
             for (int k = 0; k < route.Length; k++)
             {
                 Vector2 c = centres[k];
+                var cell = tiles[route[k]];
                 Vector2 entry = k > 0 ? (centres[k - 1] + c) * 0.5f : c;
                 Vector2 exit = k + 1 < route.Length ? (centres[k + 1] + c) * 0.5f : c;
                 for (int s = k == 0 ? 0 : 1; s <= Steps; s++)
                 {
                     float t = s / (float)Steps;
                     Vector2 p = (1 - t) * (1 - t) * entry + 2 * t * (1 - t) * c + t * t * exit;
-                    float z = TryGetVisualDrivingSurface(p.X, p.Y, out float ground) ? ground : 0;
+                    float z = heights != null
+                        ? map.LockedSurfaceZ(cell, (p.X-cell.W.xPos)/tileSizeH, (p.Y-cell.W.yPos)/tileSizeV, heights)
+                        : TryGetVisualDrivingSurface(p.X, p.Y, out float ground) ? ground : 0;
                     points.Add(new Vector3(p.X, p.Y, z + 0.12f));
                 }
             }

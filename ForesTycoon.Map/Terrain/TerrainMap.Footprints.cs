@@ -28,7 +28,7 @@ namespace ForesTycoon.Map
             foreach (int tileId in footprint)
             {
                 Tile tile = tiles[tileId];
-                if (roads.Has(tileId) || IsSkidTrail(tileId) || HasGroundReservation(tileId) || HasMobileObject(tileId)
+                if (HasTransportDeck(tileId) || HasEarthwork(tile) || HasGroundReservation(tileId) || HasMobileObject(tileId)
                     || ShouldDrawStandingWater(tile) || CountRiverCorners(tile) > 0 || buildingTiles.Contains(tileId)) return false;
                 foreach (Node node in new[] { tile.W, tile.S, tile.E, tile.N }) { low = Math.Min(low, node.zPos); high = Math.Max(high, node.zPos); }
             }

@@ -195,10 +195,7 @@ namespace ForesTycoon.Map
         /// <summary>Trail ramps meet the locked road edge and taper back to natural ground.</summary>
         public void GetTrailSurfaceCorners(int tileId, out Vector3 w, out Vector3 s, out Vector3 e, out Vector3 n)
         {
-            Tile tile = tiles[tileId];
-            // Shared locked nodes also keep neighbouring trail ramps continuous at their seam.
-            w = RoadCorner(tile.W); s = RoadCorner(tile.S);
-            e = RoadCorner(tile.E); n = RoadCorner(tile.N);
+            GetSurfaceCorners(tiles[tileId], out w, out s, out e, out n);
         }
 
         /// <summary>Height on the driving surface, with ordinary ground as the fallback inside work yards.</summary>
@@ -208,10 +205,15 @@ namespace ForesTycoon.Map
             { z = 0; return false; }
             Tile tile = GetTile(u, v);
             if (!IsNetworkTile(tile.Id)) return TryGetSurfaceZ(x, y, out z);
-            GetTrailSurfaceCorners(tile.Id, out Vector3 w, out Vector3 s, out Vector3 e, out Vector3 n);
-            float fx = (float)localX, fy = (float)localY;
-            z = (w.Z + (s.Z - w.Z) * fx) * (1 - fy) + (n.Z + (e.Z - n.Z) * fx) * fy;
+            z = LockedSurfaceZ(tile, (float)localX, (float)localY);
             return true;
+        }
+
+        internal float LockedSurfaceZ(Tile tile, float fx, float fy, Dictionary<int,int> planned = null)
+        {
+            float Height(Node n) => planned == null ? RoadSurfaceZ(n) : planned[n.Id] * tileSizeM;
+            float w = Height(tile.W), s = Height(tile.S), e = Height(tile.E), n = Height(tile.N);
+            return (w + (s - w) * fx) * (1 - fy) + (n + (e - n) * fx) * fy;
         }
 
         /// <summary>Network tiles beside the given tiles (where a vehicle stops to work at them), sorted.</summary>

@@ -312,6 +312,27 @@ public class WorldInteractionControllerTests
         Assert.DoesNotContain(world.Events,e => e.StartsWith("road:"));
     }
 
+    [Fact]
+    public void TrackUsesTheRoadDragWhileStationUsesOneClick()
+    {
+        var world = new RecordingWorld();
+        var picks = new List<(int,int)>();
+        var controller = new WorldInteractionController(world) { RailPicked = (a,b) => picks.Add((a,b)) };
+        var input = new GameSceneInput(new(), (x,_) => world.HoveredTileId=x, (_,_)=>{}, ()=>{}, ()=>{}, (_,_,_)=>{});
+        controller.SelectTool(TerrainEditTool.RailTrack);
+        input.Down(controller, MouseButton.Left, 10, 0, 100, false);
+        input.Move(controller, 20, 0, 100, false);
+        Assert.True(controller.IsRoadDragging);
+        Assert.Empty(picks);
+        input.Up(controller, MouseButton.Left, 42, 0, false, false);
+        Assert.False(controller.IsRoadDragging);
+        controller.SelectTool(TerrainEditTool.RailStation);
+        input.Down(controller, MouseButton.Left, 10, 0, 100, false);
+        input.Up(controller, MouseButton.Left, 10, 0, false, false);
+        Assert.Equal(new[]{(10,42),(10,10)},picks);
+        Assert.DoesNotContain(world.Events,e => e.StartsWith("road:") || e.StartsWith("preview:"));
+    }
+
     private sealed class RecordingWorld : IWorldInteractionTarget
     {
         public int HoveredTileId { get; set; } = -1;

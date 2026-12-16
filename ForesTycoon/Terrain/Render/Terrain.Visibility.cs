@@ -14,7 +14,7 @@ namespace ForesTycoon
             internal readonly List<Tile> Rivers = new();
             internal ulong NetworkVersion;
             internal bool NetworkReady;
-            internal readonly List<Tile> Roads = new(), Trails = new(), Foundations = new();
+            internal readonly List<Tile> Roads = new(), Beds = new(), Trails = new(), Foundations = new();
             internal readonly List<Tile> Tiles = new();
             internal List<TerrainChunk> Chunks = new();
             internal readonly HashSet<TerrainChunk> ChunkSet = new();
@@ -36,10 +36,11 @@ namespace ForesTycoon
             get {
                 var region = visibleRegion;
                 if (region.NetworkReady && region.NetworkVersion == map.NavigationVersion) return region;
-                region.Roads.Clear(); region.Trails.Clear(); region.Foundations.Clear();
+                region.Roads.Clear(); region.Beds.Clear(); region.Trails.Clear(); region.Foundations.Clear();
                 foreach (var tile in region.Tiles) {
                     if (roads.Has(tile.Id)) region.Roads.Add(tile);
-                    else if (roads.Count != 0 && GetTileSurfaceMaterial(tile) != TileSurfaceMaterial.Grass)
+                    if (map.HasTransportSurface(tile.Id)) region.Beds.Add(tile);
+                    else if (map.HasTransportSurfaces && IsBank(tile))
                         region.Foundations.Add(tile);
                     if (map.IsSkidTrail(tile.Id)) region.Trails.Add(tile);
                 }

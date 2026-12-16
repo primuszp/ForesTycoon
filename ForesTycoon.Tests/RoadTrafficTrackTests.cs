@@ -122,6 +122,7 @@ public sealed class RoadTrafficTrackTests
     }
 
     [Theory]
+    [InlineData("forestycoon-simulation/2026-12-15.2")]
     [InlineData("forestycoon-simulation/2026-12-15.1")]
     [InlineData("forestycoon-simulation/2026-12-03.1")]
     [InlineData("forestycoon-simulation/2026-12-12.4")]

@@ -57,9 +57,6 @@ namespace ForesTycoon
         private TileSurfaceMaterial GetTileSurfaceMaterial(Tile tile) => map.GetTileSurfaceMaterial(tile);
         private bool UseTileDiagonalWE(Tile tile, TileSurface visual) => map.UseTileDiagonalWE(tile, visual);
         private Vector3 RoadCorner(Node n) => map.RoadCorner(n);
-        private static Vector3 Corner(Tile tile, TileCorner corner) => TerrainMap.Corner(tile, corner);
-        private bool TryGetFoundationFaceForRoadEdge(int u, int v, Node a, Node b, RoadEdge edge, out FoundationFaceData face) =>
-            map.TryGetFoundationFaceForRoadEdge(u, v, a, b, edge, out face);
 
         /// <summary>The ground this scene draws.</summary>
         internal TerrainMap Map => map;
@@ -84,6 +81,7 @@ namespace ForesTycoon
                 map.NodesChanged += OnNodesChanged;
                 map.GroundMoistureChanged += InvalidateGroundTile;
                 map.RoadDiagonalPrepared += OnRoadDiagonalPrepared;
+                map.RoadDiagonalsChanged += InvalidateSkirt;
             }
             catch { Dispose(); throw; }
         }
@@ -102,6 +100,7 @@ namespace ForesTycoon
             map.NodesChanged -= OnNodesChanged;
             map.GroundMoistureChanged -= InvalidateGroundTile;
             map.RoadDiagonalPrepared -= OnRoadDiagonalPrepared;
+            map.RoadDiagonalsChanged -= InvalidateSkirt;
             foreach (VertexBuffer vbo in vbos.Values) { vbo.Dispose(); yield return 1; }
             vbos.Clear();
             skirtBuffer?.Dispose();

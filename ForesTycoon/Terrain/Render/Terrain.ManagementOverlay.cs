@@ -10,18 +10,10 @@ namespace ForesTycoon
         internal Vector3 SelectionPoint(int id, float u, float v)
         {
             var tile = tiles[id];
-            if (reliefChunks.TryGetValue(chunkIndex.GetByTile(id),out var relief)) {
-                float px = tile.W.xPos + u*tileSizeH, py = tile.W.yPos + v*tileSizeV;
-                return new(px,py,TerrainStudyMesh.HeightAt(relief.Mesh.At(tile),px,py));
-            }
-            if (roads.Has(id)) {
-                var w = RoadCorner(tile.W); var s = RoadCorner(tile.S);
-                var e = RoadCorner(tile.E); var n = RoadCorner(tile.N);
-                if (ParcelDiagonal(tile)) return u >= v ? (1-u)*w + (u-v)*s + v*e : (1-v)*w + u*e + (v-u)*n;
-                return u+v <= 1 ? (1-u-v)*w + u*s + v*n : (1-v)*s + (u+v-1)*e + (1-u)*n;
-            }
-            TerrainMap.SurfacePoint(tile, u, v, UseTileDiagonalWE(tile,GetTileSurface(tile)), out float x, out float y, out float z);
-            return new(x, y, z);
+            if (!CurvedEstate && !reliefChunks.ContainsKey(chunkIndex.GetByTile(id))) return map.GroundPoint(tile, u, v);
+            var patch = CurvedEstate ? ContactPatch(tile) : reliefChunks[chunkIndex.GetByTile(id)].Mesh.At(tile);
+            float px = tile.W.xPos + u*tileSizeH, py = tile.W.yPos + v*tileSizeV;
+            return new(px,py,TerrainStudyMesh.HeightAt(patch,px,py));
         }
 
         internal void SetManagementOverlay(uint[] colours) => managementOverlay = colours;

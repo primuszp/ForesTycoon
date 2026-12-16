@@ -66,14 +66,14 @@ namespace ForesTycoon
                         foreach (int id in chunk.TileIds)
                         {
                             Tile tile = tiles[id];
-                            if (!roads.Has(id) && tile.Shape.IsPlanar && GetTileSurfaceMaterial(tile) == TileSurfaceMaterial.Grass)
+                            if (!map.HasTransportSurface(id) && tile.Shape.IsPlanar && !IsBank(tile))
                                 DrawTerrainTileQuad(tile);
                         }
                     }));
                     foreach (int id in chunk.TileIds)
                     {
                         Tile tile = tiles[id];
-                        if (roads.Has(id) || tile.Shape.IsPlanar || GetTileSurfaceMaterial(tile) != TileSurfaceMaterial.Grass) continue;
+                        if (map.HasTransportSurface(id) || tile.Shape.IsPlanar || IsBank(tile)) continue;
                         bool flip = flippedDiagonalTiles.Contains(id);
                         var mesh = vbos[tile.Code + "_" + tile.Low + (flip ? "_f" : "")];
                         Vector3 offset = new Vector3(tile.W.xPos, tile.W.yPos, tile.LowPos);
@@ -95,7 +95,7 @@ namespace ForesTycoon
                     geometry.DecorVersion = ulong.MaxValue;
                     geometry.Grid.SetData(DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Lines, () => {
                         foreach (int id in chunk.TileIds)
-                            if (!roads.Has(id) && !HasDynamicWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) DrawTileGrid(tiles[id], GridLineColor);
+                            if (!map.HasTransportSurface(id) && !HasDynamicWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) DrawTileGrid(tiles[id], GridLineColor);
                     }));
                     geometry.Version = chunk.SurfaceVersion;
                     StaticTerrainRebuilds++;
@@ -214,7 +214,7 @@ namespace ForesTycoon
             {
                 int expected = 0;
                 foreach (int id in pair.Key.TileIds)
-                    if (!roads.Has(id) && !HasDynamicWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) expected += 8;
+                    if (!map.HasTransportSurface(id) && !HasDynamicWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) expected += 8;
                 if (pair.Value.Grid.CpuVertices.Length != expected) return false;
             }
             return true;

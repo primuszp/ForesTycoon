@@ -4,18 +4,60 @@ namespace ForesTycoon.Tests;
 
 public class TerrainStudyMeshTests
 {
-    [Fact]
-    public void RaisedRoadFaceKeepsBothEndsOfTheBankOnTheirOwnVertical()
+    [Theory]
+    [InlineData(false, 0f)]
+    [InlineData(false, 1f)]
+    [InlineData(true, 0f)]
+    [InlineData(true, 1f)]
+    public void AGradedLineAndItsBanksMeetAcrossChunkBoundaries(bool rail, float rounding)
     {
-        var face = new FoundationFaceData(3, new(1, 2, 5), new(4, 2, 5), new(1, 2, 3), new(4, 2, 4));
-        Assert.Equal(face.TopA.Xy, face.BottomA.Xy);
-        Assert.Equal(face.TopB.Xy, face.BottomB.Xy);
-        Assert.Equal(3, face.BottomA.Z);
-        Assert.Equal(4, face.BottomB.Z);
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, v) => v <= 8 ? 5 : 4);
+        var deck = map.GetTile(8,8);
+        var bank = map.GetTile(8,9);
+        TerrainStudyMesh Patch(Tile t, TerrainStudyMesh? previous = null) =>
+            TerrainStudyMesh.Refresh(map, t.W.U, t.W.V, 1, rounding, .02f, previous);
+        var before = Patch(bank);
+        if (rail) map.BuildRailBed([120,136,152]);
+        else map.BuildRoadTilePath(120,152);
+        var top = Patch(deck).At(deck);
+        var slope = Patch(bank, before);
+        Assert.NotSame(before, slope);
+        float x = (deck.W.xPos + deck.S.xPos) / 2f;
+        float level = 5 * map.TileSizeM, toe = 4 * map.TileSizeM;
+        for (int i = 0; i <= 8; i++) {
+            float edge = deck.N.xPos + (deck.E.xPos - deck.N.xPos) * i / 8f;
+            Assert.Equal(level, TerrainStudyMesh.HeightAt(top, edge, deck.N.yPos), 4);
+            Assert.Equal(level, TerrainStudyMesh.HeightAt(slope.At(bank), edge, bank.W.yPos), 4);
+        }
+        Assert.Equal(toe, TerrainStudyMesh.HeightAt(slope.At(bank), x, bank.N.yPos), 4);
+        float y = (bank.W.yPos + bank.N.yPos) / 2f;
+        float middle = TerrainStudyMesh.HeightAt(slope.At(bank), x, y);
+        Assert.True(middle > toe && middle < level);
+        using var terrain = new Terrain(map, deferGeometry: true);
+        terrain.SetCurvedEstate(rounding > 0);
+        Assert.Equal(middle, terrain.SelectionPoint(bank.Id, .5f, .5f).Z, 4);
+        if (!rail) {
+            map.RemoveRoadTilePath(120,152);
+            Assert.Equal(before.At(bank).Points, Patch(bank, slope).At(bank).Points);
+        }
     }
 
     private static TerrainStudyMesh Build(TerrainMap map, TerrainStudyMesh? previous = null) =>
         new(map, 0, 0, map.Settings.TileRows, .65f, .07f, previous);
+
+    [Fact]
+    public void BanksDoNotTiltNewOrExistingBuildingPads()
+    {
+        static TerrainMap Map() => new(TerrainSettings.Default.WithNodeSize(17, 42), (_, v) => v <= 8 ? 5 : 4);
+        var map = Map();
+        Assert.True(map.TryGetSawmillFootprint(137, out var pad, out _));
+        map.SetBuildingFootprint(pad);
+        Assert.Equal(136, map.FirstInvalidRailTile([136,152]));
+        Assert.Empty(map.BuildRoadTilePath(136,152));
+        map = Map();
+        map.BuildRailBed([136,152]);
+        Assert.False(map.TryGetSawmillFootprint(137, out _, out _));
+    }
 
     [Fact]
     public void CurvedTilesKeepSharedCornersAndIdenticalAdaptiveEdgePolylines()
@@ -115,7 +157,7 @@ public class TerrainStudyMeshTests
     }
 
     [Fact]
-    public void RaisedCarriagewayAndEmbankmentToeUseDifferentHeightsAtTheSameXY()
+    public void SavedRaisedCarriagewayHasASlopingBankToTheNextEdge()
     {
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(8, 24), (_,_) => 3);
         Assert.NotEmpty(map.BuildRoadTilePath(map.GetTile(2,3),map.GetTile(4,3)));
@@ -128,7 +170,8 @@ public class TerrainStudyMeshTests
             var mesh = new TerrainStudyMesh(map,0,0,7,curvature,.04f);
             float x = (road.W.xPos+road.S.xPos)*.5f, y = road.W.yPos;
             Assert.Equal(8f,TerrainStudyMesh.HeightAt(mesh.At(road),x,y));
-            Assert.Equal(6f,TerrainStudyMesh.HeightAt(mesh.At(foot),x,y));
+            Assert.Equal(8f,TerrainStudyMesh.HeightAt(mesh.At(foot),x,y));
+            Assert.Equal(6f,TerrainStudyMesh.HeightAt(mesh.At(foot),x,foot.W.yPos));
         }
     }
 

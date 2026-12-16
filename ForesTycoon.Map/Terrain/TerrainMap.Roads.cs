@@ -10,6 +10,14 @@ namespace ForesTycoon.Map
     internal sealed partial class TerrainMap
     {
         public int RoadCount => roads.Count;
+        // Rails share the earthwork and its locked corners, never the driving graph.
+        private readonly Dictionary<int, RoadEdge> railEdges = new();
+        internal bool IsRail(int id) => railEdges.ContainsKey(id);
+        internal bool HasRailBed(int id) => railEdges.GetValueOrDefault(id) != RoadEdge.None;
+        internal bool HasTransportSurface(int id) => roads.Has(id) || HasRailBed(id);
+        internal bool HasTransportSurfaces => roads.Count != 0 || railEdges.Count != 0;
+        internal bool HasTransportDeck(int id) => HasTransportSurface(id) || IsSkidTrail(id);
+        private RoadEdge SurfaceEdges(int id) => roads.Has(id) ? roads.GetEdges(id) : railEdges.GetValueOrDefault(id);
         public bool IsRoadTile(int tileId) => IsValidTileId(tileId) && roads.Has(tileId);
 
         public int[] FindDemoRoadRoute() => RoadPathfinder.FindDemoRoute(roads, nodeRows - 1);
@@ -185,8 +193,18 @@ namespace ForesTycoon.Map
             if (!AddLock(t.N, terrainN)) return false;
 
             if (hasLockedLevel) level = lockedLevel;
-            return level >= terrainW && level >= terrainS && level >= terrainE && level >= terrainN
-                && level - terrainW <= 1 && level - terrainS <= 1 && level - terrainE <= 1 && level - terrainN <= 1;
+            int grade = level;
+            return Fits(t.W, terrainW) && Fits(t.S, terrainS) && Fits(t.E, terrainE) && Fits(t.N, terrainN);
+
+            bool Fits(Node corner, int ground)
+            {
+                if (grade == ground) return true;
+                if (grade != ground + 1) return false;
+                // The bank shares this corner with its neighbours. Never tilt a finished building pad.
+                foreach (var adjacent in data.GetTilesByNode(corner))
+                    if (IsBuildingTile(adjacent.Id)) return false;
+                return true;
+            }
         }
 
         internal const float MinimumRepairDamage = .005f;
@@ -314,14 +332,14 @@ namespace ForesTycoon.Map
             return RemoveRoadTilePath(tiles[startTileId], tiles[endTileId]);
         }
 
-        private IEnumerable<int> RebuildFlippedDiagonalTilesWork()
+        internal IEnumerable<int> RebuildFlippedDiagonalTilesWork()
         {
             flippedDiagonalTiles.Clear();
             int tpc = nodeRows - 1;
-            foreach (int id in roads.Tiles)
+            foreach (int id in SurfaceTiles())
             {
                 yield return 1;
-                RoadEdge e = roads.GetEdges(id);
+                RoadEdge e = SurfaceEdges(id);
                 int u = id / tpc, v = id % tpc;
                 if ((e & RoadEdge.NW) != 0 && (e & RoadEdge.WS) != 0) AddFlipTile(u - 1, v - 1);
                 if ((e & RoadEdge.WS) != 0 && (e & RoadEdge.SE) != 0) AddFlipTile(u + 1, v - 1);
@@ -330,6 +348,12 @@ namespace ForesTycoon.Map
             }
             foreach (int id in flippedDiagonalTiles) { RoadDiagonalPrepared?.Invoke(id); yield return 1; }
             RoadDiagonalsChanged?.Invoke();
+
+            IEnumerable<int> SurfaceTiles()
+            {
+                foreach (int id in roads.Tiles) yield return id;
+                foreach (int id in railEdges.Keys) yield return id;
+            }
         }
 
         internal IEnumerable<int> RoadPathWork(int start, int end, bool remove, RoadPaving surface, WorkResult<int[]> result)
@@ -370,7 +394,7 @@ namespace ForesTycoon.Map
         {
             if (!checkTile(iu, iv)) return;
             Tile inner = getTileByCoords(iu, iv);
-            if (roads.Has(inner.Id)) return;
+            if (HasTransportSurface(inner.Id)) return;
             flippedDiagonalTiles.Add(inner.Id);
         }
 
@@ -410,7 +434,7 @@ namespace ForesTycoon.Map
             int nodeTileCount = data.GetTilesByNode(node, nodeTiles);
             for (int i = 0; i < nodeTileCount; i++)
             {
-                if (!roads.Has(nodeTiles[i].Id)) continue;
+                if (!HasTransportSurface(nodeTiles[i].Id)) continue;
                 stillRoad = true;
                 break;
             }
@@ -420,8 +444,14 @@ namespace ForesTycoon.Map
 
         // Az út vezetőfelületének z-je egy sarokban: a befagyasztott magasság, ha van,
         // különben a jelenlegi terep (még szerkesztetlen út, vagy nem-út sarok).
-        internal float RoadSurfaceZ(Node n) =>
+        internal int RoadSurfaceZ(Node n) =>
             (roadSurfaceW.TryGetValue(n.Id, out int w) ? w : n.W) * tileSizeM;
+
+        // The deck and every adjoining bank use one height per node. The original ground
+        // stays intact, so removing the last surface releases the entire slope.
+        internal bool HasEarthwork(Tile t) => roadSurfaceW.Count > 0 &&
+            (RoadSurfaceZ(t.W) != t.W.zPos || RoadSurfaceZ(t.S) != t.S.zPos ||
+             RoadSurfaceZ(t.E) != t.E.zPos || RoadSurfaceZ(t.N) != t.N.zPos);
 
         internal Vector3 RoadCorner(Node n) => new Vector3(n.xPos, n.yPos, RoadSurfaceZ(n));
 
@@ -452,14 +482,36 @@ namespace ForesTycoon.Map
         // A foundation fixes shared corner heights for the next tile and later crossing strokes.
         // Replay those constraints in construction order without writing to the live map.
         internal bool CanBuildRoadSequence(IEnumerable<RoadPlanStep> steps) => FirstInvalidRoadTile(steps) < 0;
-        internal int FirstInvalidRoadTile(IEnumerable<RoadPlanStep> steps)
+        internal int FirstInvalidRoadTile(IEnumerable<RoadPlanStep> steps) => PlanSurfaces(steps);
+
+        internal int FirstInvalidRailTile(IReadOnlyList<int> path, Dictionary<int, int> preview = null) =>
+            PlanSurfaces(RailSteps(path), rail: true, heights: preview);
+
+        private IEnumerable<RoadPlanStep> RailSteps(IReadOnlyList<int> path)
         {
-            var heights = new Dictionary<int, int>();
+            int size = nodeRows - 1;
+            RoadEdge entry = RoadEdge.None;
+            for (int i = 0; i < path.Count; i++) {
+                int id = path[i];
+                RoadEdge exit = i + 1 == path.Count ? RoadEdge.None :
+                    EdgeToNeighbor(id / size, id % size, path[i+1] / size, path[i+1] % size);
+                yield return new(id, entry | exit);
+                entry = Opposite(exit);
+            }
+        }
+
+        private int PlanSurfaces(IEnumerable<RoadPlanStep> steps, bool rail = false, bool apply = false,
+            Dictionary<int, int> heights = null)
+        {
+            heights ??= new();
             var edges = new Dictionary<int, RoadEdge>();
             foreach (var step in steps) {
                 var tile = tiles[step.TileId];
                 var earlier = edges.GetValueOrDefault(tile.Id);
-                var surface = AnalyzeRoadPlacement(tile, step.Edges, n => n.W, heights, earlier);
+                var surface = rail && HasRailBed(tile.Id)
+                    ? ValidateLockedRoadPlacement(step.Edges, tile.W.W, tile.S.W, tile.E.W, tile.N.W,
+                        roadSurfaceW[tile.W.Id], roadSurfaceW[tile.S.Id], roadSurfaceW[tile.E.Id], roadSurfaceW[tile.N.Id])
+                    : AnalyzeRoadPlacement(tile, step.Edges, n => n.W, heights, earlier);
                 if (!surface.IsValid) return tile.Id;
                 edges[tile.Id] = earlier | step.Edges;
                 heights[tile.W.Id] = surface.W;
@@ -467,7 +519,33 @@ namespace ForesTycoon.Map
                 heights[tile.E.Id] = surface.E;
                 heights[tile.N.Id] = surface.N;
             }
+            if (apply) {
+                foreach (var (node, height) in heights) roadSurfaceW.TryAdd(node, height);
+                foreach (var (id, value) in edges) {
+                    if (railEdges.GetValueOrDefault(id) == value) continue;
+                    railEdges[id] = value;
+                    chunkIndex.MarkTileAndNeighboursDirty(id, ChunkDirtyFlags.Roads | ChunkDirtyFlags.Foundations);
+                }
+            }
             return -1;
+        }
+
+        internal void BuildRailBed(int[] path)
+        {
+            if (PlanSurfaces(RailSteps(path), rail: true, apply: true) >= 0)
+                throw new InvalidOperationException("Invalid rail foundation");
+            InvalidateSurface();
+        }
+
+        internal void RestoreRailBed(int[] path)
+        {
+            // Old lines predate foundation locks. Keep even a legacy route that cannot be graded.
+            if (Array.TrueForAll(path, id => TryGetFullLockedRoadSurface(tiles[id], out _, out _, out _, out _))) {
+                foreach (var step in RailSteps(path)) railEdges.Add(step.TileId, step.Edges);
+            }
+            else if (PlanSurfaces(RailSteps(path), rail: true, apply: true) >= 0) {
+                foreach (int id in path) railEdges.Add(id, RoadEdge.None);
+            }
         }
 
         internal bool CanBuildRoadStep(RoadPlanStep step) => AnalyzeRoadPlacement(tiles[step.TileId], step.Edges).IsValid;
@@ -554,17 +632,6 @@ namespace ForesTycoon.Map
             if (neighborU == u && neighborV == v - 1) return RoadEdge.WS;
             return RoadEdge.None;
         }
-
-        internal static Vector3 Corner(Node n) => new Vector3(n.xPos, n.yPos, n.zPos);
-
-        // ── Földmű (platform-rézsű): lokális, csempénként ───────────────────────
-        // Az út a befagyasztott vezetőfelületen ül. Ahol a szomszéd NEM út ÉS a terep a
-        // felület alá süllyedt, ott a csempe NYITOTT éle fél csempényi, legfeljebb 1:1
-        // rézsűvel csatlakozik a terephez (terep-stílusú lap). A megosztott (út-szomszéd)
-        // éleken nincs rézsű → folytonos platform; ezeken az út-lábnyom sem húzódik be.
-
-        // Egy él behúzási hányada [0..1]: a rés (felület−terep) / fél csempe, 1:1-ig.
-        // 0, ha az él megosztott (szomszéd is út) vagy nincs rés.
 
         internal static int CountEdges(RoadEdge edges)
         {

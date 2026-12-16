@@ -80,7 +80,11 @@ partial class Terrain
 
     private void ContactPoint(Tile tile, float u, float v, out float x, out float y, out float z)
     {
-        if (!CurvedEstate) { SurfacePoint(tile,u,v,out x,out y,out z); return; }
+        if (!CurvedEstate) {
+            var point = map.GroundPoint(tile,u,v);
+            x = point.X; y = point.Y; z = point.Z;
+            return;
+        }
         x = tile.W.xPos+tileSizeH*u;
         y = tile.W.yPos+tileSizeV*v;
         if (u >= 0 && u <= 1 && v >= 0 && v <= 1)
@@ -169,9 +173,9 @@ partial class Terrain
         {
             var tile = tiles[patch.TileId];
             var p = patch.Points;
-            bool road = roads.Has(tile.Id);
-            var material = roads.Count == 0 ? TileSurfaceMaterial.Grass : GetTileSurfaceMaterial(tile);
-            if (curved || (!road && material == TileSurfaceMaterial.Grass))
+            bool road = map.HasTransportSurface(tile.Id);
+            var material = !map.HasTransportSurfaces ? TileSurfaceMaterial.Grass : GetTileSurfaceMaterial(tile);
+            if (curved || (!road && !IsBank(tile)))
             {
                 var w = CornerColor(tile.W); var s = CornerColor(tile.S); var e = CornerColor(tile.E); var n = CornerColor(tile.N);
                 if (curved) { w = Contour(w, tile.W); s = Contour(s, tile.S); e = Contour(e, tile.E); n = Contour(n, tile.N); }
@@ -182,8 +186,7 @@ partial class Terrain
                     int x = tile.W.U, y = tile.W.V;
                     bank = new(RoadAt(x,y-1),RoadAt(x+1,y),RoadAt(x,y+1),RoadAt(x-1,y));
                 }
-                bool raised = road && (RoadCorner(tile.W).Z != tile.W.zPos || RoadCorner(tile.S).Z != tile.S.zPos ||
-                    RoadCorner(tile.N).Z != tile.N.zPos || RoadCorner(tile.E).Z != tile.E.zPos);
+                bool raised = road && map.HasEarthwork(tile);
                 for (int i = 0; i < patch.Faces.Length; i++)
                 {
                     var (a,b,c) = patch.Faces[i];
@@ -235,7 +238,7 @@ partial class Terrain
         target.Land.SetData(ground.ToArray(), retainCpuCopy:false);
         target.Grid.SetData(grid.ToArray(), retainCpuCopy:false);
         target.Sides.SetData(sides.ToArray(), retainCpuCopy:false);
-        float RoadAt(int u,int v) => checkTile(u,v) && roads.Has(getTileByCoords(u,v).Id) ? 1f : 0f;
+        float RoadAt(int u,int v) => checkTile(u,v) && map.HasTransportSurface(getTileByCoords(u,v).Id) ? 1f : 0f;
     }
 
     // Hollows gather water and read darker and lusher; crests dry out and catch the light. It gives the

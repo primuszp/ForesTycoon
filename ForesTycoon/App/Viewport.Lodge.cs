@@ -250,8 +250,8 @@ namespace ForesTycoon
                 ResetCamera();
             ImGui.SameLine();
             WindowToggle("help", GameIcon.Help, ref showHelp, Small, "Súgó", "F1", "Irányítás, gyorsbillentyűk és az első lépések.");
-            TrackLedgerChange(ref lastBalance, world.Balance, .5, "balance", balanceAt, v => $"{v:+#,0;−#,0} eFt");
-            TrackLedgerChange(ref lastDelivered, world.DeliveredTimber, .05, "delivered", deliveredAt, v => $"{v:+0.0;−0.0} m³");
+            TrackLedgerChange(ref lastBalance, world.Balance, .5, "balance", balanceAt, v => $"{v:+#,0;-#,0} eFt");
+            TrackLedgerChange(ref lastDelivered, world.DeliveredTimber, .05, "delivered", deliveredAt, v => $"{v:+0.0;-0.0} m³");
             DrawLedgerFloaters();
 
             void Chip(GameIcon icon, string label, string value, int series)
@@ -508,7 +508,7 @@ namespace ForesTycoon
                 TerrainEditTool.PlantForest or TerrainEditTool.ThinForest or TerrainEditTool.TendPlantation => Verb.Tend,
                 TerrainEditTool.HarvestForest or TerrainEditTool.SkidTrail or TerrainEditTool.SkidTrailRemove
                     or TerrainEditTool.PlaceStack or TerrainEditTool.RemoveStack => Verb.Produce,
-                TerrainEditTool.Road or TerrainEditTool.RoadRemove or TerrainEditTool.RoadRepair or TerrainEditTool.RoadMaintenance or TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot
+                TerrainEditTool.RailTrack or TerrainEditTool.RailStation or TerrainEditTool.Road or TerrainEditTool.RoadRemove or TerrainEditTool.RoadRepair or TerrainEditTool.RoadMaintenance or TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot
                     or TerrainEditTool.Raise or TerrainEditTool.Lower or TerrainEditTool.Canal => Verb.Build,
                 // Observe and Transport work with the inspect tool and keep their own state.
                 _ => verb == Verb.Transport ? Verb.Transport : verb == Verb.Observe || showManagement ? Verb.Observe : Verb.None
@@ -687,7 +687,7 @@ namespace ForesTycoon
                     ToolIcon(GameIcon.RoadRepair, TerrainEditTool.RoadRepair, "Útjavítás", "9",
                         "Húzással jelöld ki a kopott szakaszt: a hibás csempék újjá válnak. A makadám gyorsabban romlik.");
                     ToolIcon(GameIcon.Calendar, TerrainEditTool.RoadMaintenance, "Fenntartás", "", "Automatikus útfenntartás. Jelöld ki a fenntartandó fuvarút két végpontját.");
-                    if (ActionTile(null, "Vasút", layingTrack && showRailway, "Kisvasút építése a rakodótól az üzemig")) OpenRailway(true);
+                    if (ActionTile(null, "Vasút", tool is TerrainEditTool.RailTrack or TerrainEditTool.RailStation, "Húzd meg a sínpályát, majd építs állomásokat a két végére.")) OpenRailway(true);
                     ToolIcon(GameIcon.Sawmill, TerrainEditTool.PlaceSawmill, "Ipari üzem", "8", "Válassz üzemtípust, majd kattints 2×2 sík, száraz csempére.");
                     ToolIcon(GameIcon.Depot, TerrainEditTool.PlaceDepot, "Telephely", "",
                         "Gépudvar 2×2 csempén, út mellett. Innen indulnak a járművek, és ide térnek haza.");
@@ -790,7 +790,7 @@ namespace ForesTycoon
                         dl.AddLine(centre, (centre + Centre(neighbours[i])) * .5f, ink, thickness);
                 }
             }
-            var lines = world.Logistics.Railways;
+            var lines = world.Logistics.AllTracks;
             int total = world.Map.RoadCount + world.Map.SkidTrailCount;
             foreach (var line in lines) total += line.Tiles.Length;
             if (total <= 900) {
@@ -820,7 +820,7 @@ namespace ForesTycoon
                     dl.AddRectFilled(corner, corner + new NVec2(mapSize / size), pixels[i]);
                 }
             }
-            foreach (var line in lines) {
+            foreach (var line in world.Logistics.Railways) {
                 int k = (int)line.Position;
                 var p = NVec2.Lerp(Centre(line.Tiles[k]), Centre(line.Tiles[Math.Min(k + 1, line.Tiles.Length - 1)]), (float)(line.Position - k));
                 dl.AddCircleFilled(p, 4.5f, rim);

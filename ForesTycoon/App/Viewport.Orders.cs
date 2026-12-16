@@ -94,6 +94,7 @@ namespace ForesTycoon
             // A fast-forward host may finish a tick and start another in the same frame. Read-only previews
             // must keep progressing between simulation slices; edits and world replacement remain barriers.
             if (world.CommandPending || world.GenerationPending || world.IsFaulted) return;
+            if (interaction.ActiveTool is TerrainEditTool.RailTrack or TerrainEditTool.RailStation) { DrawRailOverlay(); return; }
             if (interaction.ActiveTool == TerrainEditTool.Road && accessSite >= 0) {
                 world.Orders.Candidates.AddRange(RoadNetworkPlan.AccessTiles(world, accessSite, extraBay));
                 if (accessOffer is {} offer && offer.Map == world.Map)

@@ -25,8 +25,8 @@ namespace ForesTycoon
             LastSelection.Count == 0 ? null : new Dictionary<int, double>(LastSelection),
             Plans.Count == 0 ? null : new(Plans), PlanTemplates.Count == 0 ? null : new(PlanTemplates),
             CompartmentNames.Count == 0 ? null : new(CompartmentNames),
-            Railways.Count == 0 ? null : Railways.Select(r => new RailCheckpoint(r.From, r.To, r.Tiles.ToArray(),
-                r.Running, r.Returning, r.Position, r.Cargo, r.Value, r.Grades, r.Delivered, r.Dwell)).ToArray());
+            Railways.Count + UnfinishedTracks.Count == 0 ? null : AllTracks.Select(r => new RailCheckpoint(r.From, r.To, r.Tiles.ToArray(),
+                r.Running, r.Returning, r.Position, r.Cargo, r.Value, r.Grades, r.Delivered, r.Dwell, !r.Complete)).ToArray());
 
         internal void Restore(LogisticsCheckpoint s) => SimulationWork.Complete(RestoreWork(s));
 

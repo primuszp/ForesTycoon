@@ -26,49 +26,6 @@ namespace ForesTycoon
             RenderDevice.PopModel();
         }
 
-        public static void DrawHoveredTile(Tile tile)
-        {
-            if (tile == null) return;
-
-            using (RenderDevice.CreateStateScope().AlphaBlend())
-            {
-                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Triangles, () =>
-                {
-                    DynamicPrimitiveBatch.Color4(SelectionStyle.Fill(SelectionStyle.Amber, 64));
-                    if (Math.Abs(tile.W.zPos - tile.E.zPos) <= Math.Abs(tile.N.zPos - tile.S.zPos))
-                    {
-                        DynamicPrimitiveBatch.Vertex3(tile.W.xPos, tile.W.yPos, tile.W.zPos);
-                        DynamicPrimitiveBatch.Vertex3(tile.S.xPos, tile.S.yPos, tile.S.zPos);
-                        DynamicPrimitiveBatch.Vertex3(tile.E.xPos, tile.E.yPos, tile.E.zPos);
-                        DynamicPrimitiveBatch.Vertex3(tile.W.xPos, tile.W.yPos, tile.W.zPos);
-                        DynamicPrimitiveBatch.Vertex3(tile.E.xPos, tile.E.yPos, tile.E.zPos);
-                        DynamicPrimitiveBatch.Vertex3(tile.N.xPos, tile.N.yPos, tile.N.zPos);
-                    }
-                    else
-                    {
-                        DynamicPrimitiveBatch.Vertex3(tile.N.xPos, tile.N.yPos, tile.N.zPos);
-                        DynamicPrimitiveBatch.Vertex3(tile.W.xPos, tile.W.yPos, tile.W.zPos);
-                        DynamicPrimitiveBatch.Vertex3(tile.S.xPos, tile.S.yPos, tile.S.zPos);
-                        DynamicPrimitiveBatch.Vertex3(tile.N.xPos, tile.N.yPos, tile.N.zPos);
-                        DynamicPrimitiveBatch.Vertex3(tile.S.xPos, tile.S.yPos, tile.S.zPos);
-                        DynamicPrimitiveBatch.Vertex3(tile.E.xPos, tile.E.yPos, tile.E.zPos);
-                    }
-                });
-
-                using (RenderDevice.CreateStateScope().StrokeWidthPoints(DioramaScale.ToolOutlinePoints))
-                {
-                    DynamicPrimitiveBatch.Draw(PrimitiveTopology.LineLoop, () =>
-                    {
-                        DynamicPrimitiveBatch.Color4(SelectionStyle.Line(SelectionStyle.Amber));
-                        DynamicPrimitiveBatch.Vertex3(tile.W.xPos, tile.W.yPos, tile.W.zPos);
-                        DynamicPrimitiveBatch.Vertex3(tile.S.xPos, tile.S.yPos, tile.S.zPos);
-                        DynamicPrimitiveBatch.Vertex3(tile.E.xPos, tile.E.yPos, tile.E.zPos);
-                        DynamicPrimitiveBatch.Vertex3(tile.N.xPos, tile.N.yPos, tile.N.zPos);
-                    });
-                }
-            }
-        }
-
         private static void DrawSphere(float radius, int rings, int sectors)
         {
             Vector3 lightDir = new Vector3(0.5f, -0.5f, 1.0f);

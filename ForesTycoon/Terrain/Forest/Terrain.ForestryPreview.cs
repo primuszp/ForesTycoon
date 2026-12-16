@@ -88,16 +88,11 @@ namespace ForesTycoon
                     }
                 return;
             }
-            Edge(tile.W, tile.S);
-            Edge(tile.S, tile.E);
-            Edge(tile.E, tile.N);
-            Edge(tile.N, tile.W);
-
-            static void Edge(Node a, Node b)
-            {
-                DynamicPrimitiveBatch.Vertex3(a.xPos, a.yPos, a.zPos);
-                DynamicPrimitiveBatch.Vertex3(b.xPos, b.yPos, b.zPos);
-            }
+            map.GetSurfaceCorners(tile, out var w, out var s, out var e, out var n);
+            DynamicPrimitiveBatch.Vertex3(w); DynamicPrimitiveBatch.Vertex3(s);
+            DynamicPrimitiveBatch.Vertex3(s); DynamicPrimitiveBatch.Vertex3(e);
+            DynamicPrimitiveBatch.Vertex3(e); DynamicPrimitiveBatch.Vertex3(n);
+            DynamicPrimitiveBatch.Vertex3(n); DynamicPrimitiveBatch.Vertex3(w);
         }
 
         private void TileQuad(Tile tile)
@@ -106,10 +101,9 @@ namespace ForesTycoon
                 if (visibleChunkSet.Contains(chunkIndex.GetByTile(tile.Id))) EmitReliefTile(tile);
                 return;
             }
-            DynamicPrimitiveBatch.Vertex3(tile.W.xPos, tile.W.yPos, tile.W.zPos);
-            DynamicPrimitiveBatch.Vertex3(tile.S.xPos, tile.S.yPos, tile.S.zPos);
-            DynamicPrimitiveBatch.Vertex3(tile.E.xPos, tile.E.yPos, tile.E.zPos);
-            DynamicPrimitiveBatch.Vertex3(tile.N.xPos, tile.N.yPos, tile.N.zPos);
+            map.GetSurfaceCorners(tile, out var w, out var s, out var e, out var n);
+            DynamicPrimitiveBatch.Vertex3(w); DynamicPrimitiveBatch.Vertex3(s);
+            DynamicPrimitiveBatch.Vertex3(e); DynamicPrimitiveBatch.Vertex3(n);
         }
     }
 }

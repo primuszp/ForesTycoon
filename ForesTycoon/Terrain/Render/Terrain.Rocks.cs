@@ -26,12 +26,12 @@ namespace ForesTycoon
         private bool AllowsGroundDecor(int id, out int waterSide)
         {
             waterSide = -1;
-            if (map.IsNetworkTile(id) || map.IsWaterTile(id) || map.IsBuildingTile(id)) return false;
+            if (map.HasTransportDeck(id) || map.IsWaterTile(id) || map.IsBuildingTile(id)) return false;
             Span<int> next = stackalloc int[4];
             int count = map.GetTileNeighbours(id, next);
             for (int i = 0; i < count; i++)
             {
-                if (map.IsNetworkTile(next[i])) return false;
+                if (map.HasTransportDeck(next[i])) return false;
                 if (waterSide < 0 && map.IsWaterTile(next[i])) waterSide = next[i];
             }
             return true;

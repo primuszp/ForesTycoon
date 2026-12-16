@@ -39,7 +39,6 @@ internal sealed class TerrainStudyMesh
     }
     private readonly int[,] heights;
     private readonly bool[] diagonals;
-    private readonly Vector4?[] decks;
     // Resting water levels at W, S, E, N per tile, or null when dry.
     private readonly Vector4?[] shores;
     private readonly int[] networks;
@@ -64,7 +63,7 @@ internal sealed class TerrainStudyMesh
         {
             var tile = key.Map.GetTile(key.U + i, key.V + j);
             int k = i * key.Size + j;
-            if (diagonals[k] != UsesWestEastDiagonal(key.Map, tile) || decks[k] != Deck(key.Map, tile)
+            if (diagonals[k] != UsesWestEastDiagonal(key.Map, tile)
                 || networks[k] != NetworkMask(key.Map, tile) || shores[k] != water?.Invoke(tile)) return false;
         }
         return true;
@@ -78,7 +77,6 @@ internal sealed class TerrainStudyMesh
         if (previous?.key != key) previous = null;
         heights = new int[width + 3, size + 3];
         diagonals = new bool[width * size];
-        decks = new Vector4?[width * size];
         shores = new Vector4?[width * size];
         for (int i = 0; i < width + 3; i++)
         for (int j = 0; j < size + 3; j++)
@@ -91,11 +89,10 @@ internal sealed class TerrainStudyMesh
             var tile = map.GetTile(startU + i, startV + j);
             int k = Tiles.Count;
             diagonals[k] = UsesWestEastDiagonal(map, tile);
-            decks[k] = Deck(map, tile);
             networks[k] = NetworkMask(map,tile);
             shores[k] = water?.Invoke(tile);
             Patch patch;
-            if (previous != null && previous.decks[k] == decks[k] && previous.networks[k] == networks[k] && previous.shores[k] == shores[k]
+            if (previous != null && previous.networks[k] == networks[k] && previous.shores[k] == shores[k]
                 && previous.diagonals[k] == diagonals[k] && SameStencil(previous, i, j))
             {
                 var cached = previous.Tiles[k];
@@ -103,7 +100,7 @@ internal sealed class TerrainStudyMesh
             }
             else
             {
-                patch = Build(tile, i, j, diagonals[k], decks[k], networks[k], shores[k]);
+                patch = Build(tile, i, j, diagonals[k], networks[k], shores[k]);
                 RebuiltTiles++;
             }
             Tiles.Add(patch);
@@ -112,21 +109,16 @@ internal sealed class TerrainStudyMesh
     }
 
     private static bool UsesWestEastDiagonal(TerrainMap map, Tile tile) =>
-        map.RoadCount == 0 ? map.UseTileDiagonalWE(tile) : map.UseTileDiagonalWE(tile, map.GetTileSurface(tile));
+        !map.HasTransportSurfaces ? map.UseTileDiagonalWE(tile) : map.UseTileDiagonalWE(tile, map.GetTileSurface(tile));
 
-    // The top of a raised road and the ground at the foot of its earthwork have
-    // different heights at the same XY. The neighbouring land always owns the latter.
-    private static Vector4? Deck(TerrainMap map, Tile tile) => map.IsNetworkTile(tile.Id)
-        ? new(map.RoadSurfaceZ(tile.W), map.RoadSurfaceZ(tile.S), map.RoadSurfaceZ(tile.E), map.RoadSurfaceZ(tile.N)) : null;
-
-    // Road and trail tiles in the 3×3 block around the tile: they fix the tangents at the patch corners.
+    // Road, rail and trail tiles in the 3×3 block around the tile: they fix the tangents at the patch corners.
     private static int NetworkMask(TerrainMap map, Tile tile)
     {
-        if (map.RoadCount == 0 && map.SkidTrailCount == 0) return 0;
+        if (!map.HasTransportSurfaces && map.SkidTrailCount == 0) return 0;
         int u = tile.W.U, v = tile.W.V, mask = 0;
         for (int dx = -1; dx <= 1; dx++)
         for (int dy = -1; dy <= 1; dy++)
-            if (map.CheckTile(u + dx, v + dy) && map.IsNetworkTile(map.GetTile(u + dx, v + dy).Id)) mask |= 1 << ((dx + 1) * 3 + dy + 1);
+            if (map.CheckTile(u + dx, v + dy) && map.HasTransportDeck(map.GetTile(u + dx, v + dy).Id)) mask |= 1 << ((dx + 1) * 3 + dy + 1);
         return mask;
     }
 
@@ -145,19 +137,19 @@ internal sealed class TerrainStudyMesh
         int x = Math.Clamp(u, 0, map.Settings.TileColumns), y = Math.Clamp(v, 0, map.Settings.TileRows);
         int Row(int row)
         {
-            int z = map.GetNode(x, row).zPos;
-            return u == x ? z : 2 * z - map.GetNode(2 * x - u, row).zPos;
+            int z = map.RoadSurfaceZ(map.GetNode(x, row));
+            return u == x ? z : 2 * z - map.RoadSurfaceZ(map.GetNode(2 * x - u, row));
         }
         return v == y ? Row(y) : 2 * Row(y) - Row(2 * y - v);
     }
 
-    private Patch Build(Tile tile, int i, int j, bool we, Vector4? deck, int network, Vector4? shore)
+    private Patch Build(Tile tile, int i, int j, bool we, int network, Vector4? shore)
     {
         float w = heights[i+1,j+1], s = heights[i+2,j+1], e = heights[i+2,j+2], n = heights[i+1,j+2];
-        if (deck is Vector4 d) { w = d.X; s = d.Y; e = d.Z; n = d.W; }
+        bool deck = (network & (1 << 4)) != 0; // Centre of the 3×3 mask.
         bool flat = w == s && w == e && w == n;
-        bool warpedTrail = deck.HasValue && w+e != s+n;
-        if (key.Rounding == 0 || flat || (!warpedTrail && (deck.HasValue || PlaneContinues())))
+        bool warpedTrail = deck && w+e != s+n;
+        if (key.Rounding == 0 || flat || (!warpedTrail && (deck || PlaneContinues())))
         {
             var p = new[] { P(tile.W,w), P(tile.N,n), P(tile.S,s), P(tile.E,e) };
             var tris = we ? SquareWE : SquareNS;

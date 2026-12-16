@@ -24,6 +24,8 @@ namespace ForesTycoon
         Compartment,
         TimberHaul,
         /// <summary>Dragging a canal: the bed only falls along the stroke, so water follows it.</summary>
-        Canal
+        Canal,
+        RailTrack,
+        RailStation
     }
 }

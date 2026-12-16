@@ -27,11 +27,8 @@ namespace ForesTycoon.Map
                 for (int i = 0; i < chunk.TileIds.Length; i++)
                 {
                     Tile tile = tiles[chunk.TileIds[i]];
-                    GetPickingCorners(tile, out Vector3 w, out Vector3 s, out Vector3 e, out Vector3 n);
-                    bool useWE = Math.Abs(w.Z - e.Z) <= Math.Abs(n.Z - s.Z);
-                    if (flippedDiagonalTiles.Contains(tile.Id)) useWE = !useWE;
-
-                    if (useWE)
+                    GetSurfaceCorners(tile, out Vector3 w, out Vector3 s, out Vector3 e, out Vector3 n);
+                    if (UseTileDiagonalWE(tile, GetTileSurface(tile)))
                     {
                         TestTriangle(tile, w, s, e);
                         TestTriangle(tile, w, e, n);
@@ -77,18 +74,10 @@ namespace ForesTycoon.Map
             }
         }
 
-        private void GetPickingCorners(Tile tile, out Vector3 w, out Vector3 s, out Vector3 e, out Vector3 n)
+        internal void GetSurfaceCorners(Tile tile, out Vector3 w, out Vector3 s, out Vector3 e, out Vector3 n)
         {
-            if (roads.Has(tile.Id))
-            {
-                w = RoadCorner(tile.W); s = RoadCorner(tile.S);
-                e = RoadCorner(tile.E); n = RoadCorner(tile.N);
-                return;
-            }
-            w = new Vector3(tile.W.xPos, tile.W.yPos, tile.W.zPos);
-            s = new Vector3(tile.S.xPos, tile.S.yPos, tile.S.zPos);
-            e = new Vector3(tile.E.xPos, tile.E.yPos, tile.E.zPos);
-            n = new Vector3(tile.N.xPos, tile.N.yPos, tile.N.zPos);
+            w = RoadCorner(tile.W); s = RoadCorner(tile.S);
+            e = RoadCorner(tile.E); n = RoadCorner(tile.N);
         }
 
         internal static bool RayTriangle(Vector3 origin, Vector3 direction,
@@ -201,6 +190,10 @@ namespace ForesTycoon.Map
             float fx = (float)Math.Max(0.0, Math.Min(1.0, localX));
             float fy = (float)Math.Max(0.0, Math.Min(1.0, localY));
 
+            if (HasEarthwork(tile)) {
+                z = GroundPoint(tile, fx, fy).Z;
+                return true;
+            }
             float south = tile.W.zPos + (tile.S.zPos - tile.W.zPos) * fx;
             float north = tile.N.zPos + (tile.E.zPos - tile.N.zPos) * fx;
             z = south + (north - south) * fy;

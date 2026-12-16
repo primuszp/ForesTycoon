@@ -98,14 +98,5 @@ namespace ForesTycoon
         }
         public int RoadPreviewCount => previewTiles.Count;
         public bool CanalPreviewValid => previewCanal && canalValid;
-
-        // Az út-lábnyom sarkai megegyeznek a csempe eredeti sarkaival (nincs behúzás, hézagmentes).
-        private void RoadFootprintCorners(Tile t, out Vector3 W, out Vector3 S, out Vector3 E, out Vector3 N)
-        {
-            W = RoadCorner(t.W);
-            S = RoadCorner(t.S);
-            E = RoadCorner(t.E);
-            N = RoadCorner(t.N);
-        }
     }
 }

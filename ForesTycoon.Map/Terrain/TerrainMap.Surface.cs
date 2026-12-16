@@ -11,7 +11,7 @@ namespace ForesTycoon.Map
     {
         internal bool UseTileDiagonalWE(Tile tile)
         {
-            bool useWE = Math.Abs(tile.W.zPos - tile.E.zPos) <= Math.Abs(tile.N.zPos - tile.S.zPos);
+            bool useWE = Math.Abs(RoadSurfaceZ(tile.W) - RoadSurfaceZ(tile.E)) <= Math.Abs(RoadSurfaceZ(tile.N) - RoadSurfaceZ(tile.S));
             return flippedDiagonalTiles.Contains(tile.Id) ? !useWE : useWE;
         }
 
@@ -22,16 +22,12 @@ namespace ForesTycoon.Map
             return UseTileDiagonalWE(tile);
         }
 
-        internal static Vector3 Corner(Tile tile, TileCorner corner)
+        internal Vector3 GroundPoint(Tile tile, float u, float v)
         {
-            switch (corner)
-            {
-                case TileCorner.W: return Corner(tile.W);
-                case TileCorner.S: return Corner(tile.S);
-                case TileCorner.E: return Corner(tile.E);
-                case TileCorner.N: return Corner(tile.N);
-                default: return Corner(tile.W);
-            }
+            GetSurfaceCorners(tile, out var w, out var s, out var e, out var n);
+            if (UseTileDiagonalWE(tile, GetTileSurface(tile)))
+                return u >= v ? (1-u)*w + (u-v)*s + v*e : (1-v)*w + u*e + (v-u)*n;
+            return u+v <= 1 ? (1-u-v)*w + u*s + v*n : (1-v)*s + (u+v-1)*e + (1-u)*n;
         }
 
         private static bool TriangleContainsEdge(TileCorner a, TileCorner b, TileCorner c, RoadEdge edge)
@@ -90,45 +86,23 @@ namespace ForesTycoon.Map
             }
         }
 
-        internal bool TryGetFoundationFaceForRoadEdge(int adjacentU, int adjacentV, Node sharedA, Node sharedB, RoadEdge edge, out FoundationFaceData face)
+        private bool HasBankAtEdge(int adjacentU, int adjacentV, Node sharedA, Node sharedB, RoadEdge edge)
         {
-            face = default;
             if (!checkTile(adjacentU, adjacentV)) return false;
             Tile adjacent = getTileByCoords(adjacentU, adjacentV);
             return edge switch
             {
-                RoadEdge.WS => TryGetFoundationFace(adjacentU, adjacentV, sharedA, sharedB, adjacent.W, adjacent.S, out face),
-                RoadEdge.SE => TryGetFoundationFace(adjacentU, adjacentV, sharedA, sharedB, adjacent.S, adjacent.E, out face),
-                RoadEdge.EN => TryGetFoundationFace(adjacentU, adjacentV, sharedA, sharedB, adjacent.E, adjacent.N, out face),
-                RoadEdge.NW => TryGetFoundationFace(adjacentU, adjacentV, sharedA, sharedB, adjacent.N, adjacent.W, out face),
+                RoadEdge.WS => HasBank(adjacentU, adjacentV, sharedA, sharedB, adjacent.W, adjacent.S),
+                RoadEdge.SE => HasBank(adjacentU, adjacentV, sharedA, sharedB, adjacent.S, adjacent.E),
+                RoadEdge.EN => HasBank(adjacentU, adjacentV, sharedA, sharedB, adjacent.E, adjacent.N),
+                RoadEdge.NW => HasBank(adjacentU, adjacentV, sharedA, sharedB, adjacent.N, adjacent.W),
                 _ => false
             };
         }
 
-        internal bool TryGetFoundationFace(int nu, int nv, Node sharedA, Node sharedB, Node outerA, Node outerB,
-            out FoundationFaceData face)
-        {
-            face = default;
-            if (!checkTile(nu, nv)) return false;
-            Tile tile = getTileByCoords(nu, nv);
-            if (roads.Has(tile.Id)) return false;
-
-            float shAT = RoadSurfaceZ(sharedA);
-            float shBT = RoadSurfaceZ(sharedB);
-            float outAT = outerA.W * tileSizeM;
-            float outBT = outerB.W * tileSizeM;
-
-            if (Math.Abs(shAT - outAT) <= 0.001f && Math.Abs(shBT - outBT) <= 0.001f)
-                return false;
-
-            face = new FoundationFaceData(
-                tile.Id,
-                new Vector3(sharedA.xPos, sharedA.yPos, shAT),
-                new Vector3(sharedB.xPos, sharedB.yPos, shBT),
-                new Vector3(outerA.xPos, outerA.yPos, outAT),
-                new Vector3(outerB.xPos, outerB.yPos, outBT));
-            return true;
-        }
+        private bool HasBank(int u, int v, Node a, Node b, Node outerA, Node outerB) =>
+            checkTile(u, v) && !HasTransportSurface(getTileByCoords(u, v).Id) &&
+            (RoadSurfaceZ(a) != RoadSurfaceZ(outerA) || RoadSurfaceZ(b) != RoadSurfaceZ(outerB));
 
         internal TileSurfaceMaterial GetTileSurfaceMaterial(Tile tile)
         {
@@ -173,7 +147,7 @@ namespace ForesTycoon.Map
             int u = tile.Id / tpc;
             int v = tile.Id % tpc;
 
-            if (roads.Has(tile.Id))
+            if (HasTransportSurface(tile.Id))
             {
                 return new TileSurface(
                     TileSurfaceMaterial.Foundation,
@@ -181,10 +155,10 @@ namespace ForesTycoon.Map
                     TileSurfaceMaterial.Foundation,
                     TileDiagonalDirection.Natural,
                     false,
-                    TryGetFoundationFaceForRoadEdge(u, v - 1, tile.W, tile.S, RoadEdge.WS, out _) ? TileSurfaceMaterial.Foundation : TileSurfaceMaterial.Grass,
-                    TryGetFoundationFaceForRoadEdge(u + 1, v, tile.S, tile.E, RoadEdge.SE, out _) ? TileSurfaceMaterial.Foundation : TileSurfaceMaterial.Grass,
-                    TryGetFoundationFaceForRoadEdge(u, v + 1, tile.E, tile.N, RoadEdge.EN, out _) ? TileSurfaceMaterial.Foundation : TileSurfaceMaterial.Grass,
-                    TryGetFoundationFaceForRoadEdge(u - 1, v, tile.N, tile.W, RoadEdge.NW, out _) ? TileSurfaceMaterial.Foundation : TileSurfaceMaterial.Grass);
+                    HasBankAtEdge(u, v - 1, tile.W, tile.S, RoadEdge.WS) ? TileSurfaceMaterial.Foundation : TileSurfaceMaterial.Grass,
+                    HasBankAtEdge(u + 1, v, tile.S, tile.E, RoadEdge.SE) ? TileSurfaceMaterial.Foundation : TileSurfaceMaterial.Grass,
+                    HasBankAtEdge(u, v + 1, tile.E, tile.N, RoadEdge.EN) ? TileSurfaceMaterial.Foundation : TileSurfaceMaterial.Grass,
+                    HasBankAtEdge(u - 1, v, tile.N, tile.W, RoadEdge.NW) ? TileSurfaceMaterial.Foundation : TileSurfaceMaterial.Grass);
             }
 
             TileSurface visual = GetTileFoundationSurfaceMask(tile, u, v);
@@ -224,7 +198,7 @@ namespace ForesTycoon.Map
         {
             if (!checkTile(neighborU, neighborV)) return TileSurfaceMaterial.Grass;
             Tile neighbor = getTileByCoords(neighborU, neighborV);
-            if (roads.Has(neighbor.Id))
+            if (HasTransportSurface(neighbor.Id))
             {
                 return HasFoundationFaceTowardRoad(u, v, currentTile, neighbor, neighborFacingEdge)
                     ? TileSurfaceMaterial.Foundation
@@ -246,10 +220,10 @@ namespace ForesTycoon.Map
         {
             return neighborFacingEdge switch
             {
-                RoadEdge.EN => TryGetFoundationFace(u, v, road.E, road.N, tile.E, tile.N, out _),
-                RoadEdge.NW => TryGetFoundationFace(u, v, road.N, road.W, tile.N, tile.W, out _),
-                RoadEdge.WS => TryGetFoundationFace(u, v, road.W, road.S, tile.W, tile.S, out _),
-                RoadEdge.SE => TryGetFoundationFace(u, v, road.S, road.E, tile.S, tile.E, out _),
+                RoadEdge.EN => HasBank(u, v, road.E, road.N, tile.E, tile.N),
+                RoadEdge.NW => HasBank(u, v, road.N, road.W, tile.N, tile.W),
+                RoadEdge.WS => HasBank(u, v, road.W, road.S, tile.W, tile.S),
+                RoadEdge.SE => HasBank(u, v, road.S, road.E, tile.S, tile.E),
                 _           => false,
             };
         }
@@ -303,19 +277,19 @@ namespace ForesTycoon.Map
             RoadEdge edges = RoadEdge.None;
 
             if (TryGetRoadTile(u, v - 1, out Tile roadSouth)
-                && TryGetFoundationFace(u, v, roadSouth.E, roadSouth.N, tile.E, tile.N, out _))
+                && HasBank(u, v, roadSouth.E, roadSouth.N, tile.E, tile.N))
                 edges |= RoadEdge.WS;
 
             if (TryGetRoadTile(u + 1, v, out Tile roadEast)
-                && TryGetFoundationFace(u, v, roadEast.N, roadEast.W, tile.N, tile.W, out _))
+                && HasBank(u, v, roadEast.N, roadEast.W, tile.N, tile.W))
                 edges |= RoadEdge.SE;
 
             if (TryGetRoadTile(u, v + 1, out Tile roadNorth)
-                && TryGetFoundationFace(u, v, roadNorth.W, roadNorth.S, tile.W, tile.S, out _))
+                && HasBank(u, v, roadNorth.W, roadNorth.S, tile.W, tile.S))
                 edges |= RoadEdge.EN;
 
             if (TryGetRoadTile(u - 1, v, out Tile roadWest)
-                && TryGetFoundationFace(u, v, roadWest.S, roadWest.E, tile.S, tile.E, out _))
+                && HasBank(u, v, roadWest.S, roadWest.E, tile.S, tile.E))
                 edges |= RoadEdge.NW;
 
             return edges;
@@ -359,7 +333,7 @@ namespace ForesTycoon.Map
         {
             if (!checkTile(u, v)) return false;
             Tile tile = getTileByCoords(u, v);
-            if (roads.Has(tile.Id)) return false;
+            if (HasTransportSurface(tile.Id)) return false;
             return GetRoadFacingFoundationEdgesFromAdjacentRoads(u, v, tile) != RoadEdge.None;
         }
 
@@ -371,13 +345,13 @@ namespace ForesTycoon.Map
             int roadU = roadTile.Id / tpc;
             int roadV = roadTile.Id % tpc;
             bool hasFirst = (roadEdges & RoadEdge.WS) != 0
-                && TryGetFoundationFaceForRoadEdge(roadU, roadV - 1, roadTile.W, roadTile.S, RoadEdge.WS, out _);
+                && HasBankAtEdge(roadU, roadV - 1, roadTile.W, roadTile.S, RoadEdge.WS);
             bool hasSecond = (roadEdges & RoadEdge.SE) != 0
-                && TryGetFoundationFaceForRoadEdge(roadU + 1, roadV, roadTile.S, roadTile.E, RoadEdge.SE, out _);
+                && HasBankAtEdge(roadU + 1, roadV, roadTile.S, roadTile.E, RoadEdge.SE);
             bool hasThird = (roadEdges & RoadEdge.EN) != 0
-                && TryGetFoundationFaceForRoadEdge(roadU, roadV + 1, roadTile.E, roadTile.N, RoadEdge.EN, out _);
+                && HasBankAtEdge(roadU, roadV + 1, roadTile.E, roadTile.N, RoadEdge.EN);
             bool hasFourth = (roadEdges & RoadEdge.NW) != 0
-                && TryGetFoundationFaceForRoadEdge(roadU - 1, roadV, roadTile.N, roadTile.W, RoadEdge.NW, out _);
+                && HasBankAtEdge(roadU - 1, roadV, roadTile.N, roadTile.W, RoadEdge.NW);
             return hasFirst || hasSecond || hasThird || hasFourth;
         }
 
@@ -416,7 +390,7 @@ namespace ForesTycoon.Map
             roadTile = null;
             if (!checkTile(u, v)) return false;
             roadTile = getTileByCoords(u, v);
-            return roads.Has(roadTile.Id);
+            return HasTransportSurface(roadTile.Id);
         }
 
         // The processor and both render hosts use the same butt end of a felled stem.

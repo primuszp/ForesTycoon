@@ -73,6 +73,7 @@ namespace ForesTycoon.Map
             for (int id = 0; id < nodes.Length; id++) { yield return 1; nodes[id].W = s.Heights[id]; }
             foreach (int id in roads.Tiles.ToArray()) { yield return 1; roads.Remove(id, (RoadEdge)15); }
             foreach (var r in s.Roads) { yield return 1; roads.Add(r.TileId, r.Edges, r.Paving); roads.SetCondition(r.TileId, r.Condition); }
+            railEdges.Clear();
             roadSurfaceW.Clear(); foreach (var n in locks) { yield return 1; roadSurfaceW.Add(n.Key, n.Value); }
             buildingTiles.Clear(); buildingTiles.UnionWith(buildings);
             RestoreSkidTrails(s.SkidTrails);

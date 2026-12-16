@@ -239,6 +239,10 @@ namespace ForesTycoon
                     if (ImGui.SliderInt("Erő", ref brushStrength, 1, 5)) interaction.BrushStrength = brushStrength;
                     ImGui.PopItemWidth();
                     break;
+                case TerrainEditTool.RailTrack:
+                case TerrainEditTool.RailStation:
+                    DrawRailTools();
+                    break;
                 case TerrainEditTool.Road:
                     if (interaction.IsRoadDragging && world.Map.IsValidTileId(world.HoveredTileId))
                         DrawRoadEstimate(interaction.RoadDragStartTileId, world.HoveredTileId);

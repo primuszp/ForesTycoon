@@ -50,6 +50,7 @@ namespace ForesTycoon
         public ForestSpecies PlantingSpecies { get; set; } = ForestSpecies.Spruce;
         /// <summary>The tile clicked while the send tool is active (the viewport turns it into a work order).</summary>
         public Action<int> TargetPicked { get; set; }
+        internal Action<int, int> RailPicked { get; init; }
         public Action<int> HaulStopPicked { get; set; }
         public Action<int, bool> CompartmentPoint { get; set; }
         public Action CompartmentReleased { get; set; }
@@ -58,7 +59,7 @@ namespace ForesTycoon
         public RoadPaving RoadSurface { get; set; } = RoadPaving.Macadam;
 
         public static bool IsRoadTool(TerrainEditTool tool) =>
-            tool == TerrainEditTool.Road || tool == TerrainEditTool.RoadRemove || tool == TerrainEditTool.RoadRepair || tool == TerrainEditTool.RoadMaintenance || tool == TerrainEditTool.Canal || IsSkidTrailTool(tool);
+            tool is TerrainEditTool.RailTrack or TerrainEditTool.RailStation || tool == TerrainEditTool.Road || tool == TerrainEditTool.RoadRemove || tool == TerrainEditTool.RoadRepair || tool == TerrainEditTool.RoadMaintenance || tool == TerrainEditTool.Canal || IsSkidTrailTool(tool);
 
         /// <summary>Skid trails are dragged like roads: from the road into the felling.</summary>
         public static bool IsSkidTrailTool(TerrainEditTool tool) =>
@@ -110,7 +111,7 @@ namespace ForesTycoon
                 return;
             }
 
-            if (!IsRoadDragging) return;
+            if (!IsRoadDragging || ActiveTool is TerrainEditTool.RailTrack or TerrainEditTool.RailStation) return;
             if (ActiveTool == TerrainEditTool.RoadMaintenance) world.SetMaintenancePreview(roadDragStartTileId, world.HoveredTileId);
             else if (ActiveTool == TerrainEditTool.RoadRepair) world.SetRoadRepairPreview(roadDragStartTileId, world.HoveredTileId);
             else if (ActiveTool == TerrainEditTool.Canal) world.SetCanalPreview(roadDragStartTileId, world.HoveredTileId);
@@ -157,7 +158,11 @@ namespace ForesTycoon
                 int endTileId = world.HoveredTileId;
                 if (IsRoadDragging && endTileId >= 0)
                 {
-                    if (ActiveTool == TerrainEditTool.RoadMaintenance) world.QueueRoadMaintenance(roadDragStartTileId, endTileId, !RemoveMaintenance);
+                    if (ActiveTool == TerrainEditTool.RailTrack) RailPicked?.Invoke(roadDragStartTileId, endTileId);
+                    else if (ActiveTool == TerrainEditTool.RailStation) {
+                        if (roadDragStartTileId == endTileId) RailPicked?.Invoke(endTileId, endTileId);
+                    }
+                    else if (ActiveTool == TerrainEditTool.RoadMaintenance) world.QueueRoadMaintenance(roadDragStartTileId, endTileId, !RemoveMaintenance);
                     else if (ActiveTool == TerrainEditTool.RoadRepair) world.QueueRoadRepair(roadDragStartTileId, endTileId);
                     else if (ActiveTool == TerrainEditTool.Canal) world.QueueDigCanal(roadDragStartTileId, endTileId);
                     else if (IsSkidTrailTool(ActiveTool))

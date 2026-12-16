@@ -72,7 +72,7 @@ namespace ForesTycoon
                         var edges = map.GetNetworkEdges(tile.Id);
                         bool across = edges == (RoadEdge.WS | RoadEdge.EN);
                         if (!across && edges != (RoadEdge.SE | RoadEdge.NW)) continue;
-                        RoadFootprintCorners(tile, out var w, out var s, out var e, out var n);
+                        map.GetSurfaceCorners(tile, out var w, out var s, out var e, out var n);
                         var a = (across ? w + s : s + e) * .5f + Vector3.UnitZ * .045f;
                         var d = (across ? e + n : n + w) * .5f + Vector3.UnitZ * .045f - a;
                         var side = new Vector3(-d.Y, d.X, 0);
@@ -196,7 +196,7 @@ namespace ForesTycoon
         /// </summary>
         private void DrawRoadPotholes(Tile t, float damage, RoadPaving surface)
         {
-            RoadFootprintCorners(t, out Vector3 W, out Vector3 S, out Vector3 E, out Vector3 N);
+            map.GetSurfaceCorners(t, out Vector3 W, out Vector3 S, out Vector3 E, out Vector3 N);
             var edges = map.GetNetworkEdges(t.Id);
             float wear = Math.Clamp((damage - 0.2f) / 0.8f, 0, 1);
             uint seed = (uint)t.Id * 2654435761u;
@@ -269,7 +269,7 @@ namespace ForesTycoon
             // A befagyasztott vezetőfelület magasságán renderelünk (foundation), nem a
             // jelenlegi terepen; a nyitott földmű-éleken a lábnyom a rézsű felső éléig
             // húzódik be → az út a lapos platform-tetőn ül, túllógás/rés nélkül.
-            RoadFootprintCorners(t, out Vector3 W, out Vector3 S, out Vector3 E, out Vector3 N);
+            map.GetSurfaceCorners(t, out Vector3 W, out Vector3 S, out Vector3 E, out Vector3 N);
             RoadSurface(t, edges, widthFactor, color, W, S, E, N);
         }
 

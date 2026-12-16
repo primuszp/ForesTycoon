@@ -15,9 +15,10 @@ internal sealed class RailwayRenderer : IDisposable
     private bool tried;
     private static readonly Color Iron = Color.FromArgb(51, 56, 58), Brass = Color.FromArgb(235, 169, 51);
 
-    internal void Draw(Terrain terrain, List<RailLine> lines, GraphicsSettings settings)
+    internal void Draw(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings)
     {
-        if (lines.Count == 0 && tracks.Count == 0) return;
+        int count = logistics.Railways.Count + logistics.UnfinishedTracks.Count;
+        if (count == 0 && tracks.Count == 0) return;
         bool textured = settings.Enhanced && settings.Textures;
         if (textured && !tried)
         {
@@ -28,23 +29,25 @@ internal sealed class RailwayRenderer : IDisposable
         }
         bool showShed = textured && shed != null;
         var current = (terrain.Map.SurfaceVersion, terrain.Map.NavigationVersion, terrain.CurvedEstate, showShed);
-        if (revision != current || lines.Count < tracks.Count) ClearTracks();
+        if (revision != current || count < tracks.Count) ClearTracks();
         revision = current;
-        for (int i = 0; i < lines.Count; i++)
+        int i = -1;
+        foreach (var line in logistics.AllTracks)
         {
-            var line = lines[i];
+            i++;
             if (i < tracks.Count && tracks[i].Tiles != line.Tiles) ClearTracks(i);
             if (i == tracks.Count)
             {
                 var path = new RailwayTrack(terrain, line.Tiles);
                 var buffer = new VertexBuffer(PrimitiveTopology.Triangles);
-                try { buffer.SetData(path.Geometry(!showShed), retainCpuCopy: false); }
+                try { buffer.SetData(path.Geometry(!showShed, line.From >= 0, line.To >= 0), retainCpuCopy: false); }
                 catch { buffer.Dispose(); throw; }
                 tracks.Add((line.Tiles, path, buffer));
             }
             var (_, track, mesh) = tracks[i];
             mesh.DrawArray();
-            if (showShed) shed.Draw(Matrix4.CreateScale(1, 1, 1.65f) * track.Shed, settings);
+            if (showShed && line.From >= 0) shed.Draw(Matrix4.CreateScale(1, 1, 1.65f) * track.Shed, settings);
+            if (!line.Complete) continue;
             var (front, rear) = track.Train(line.Position);
             if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(
                 (front.Row3.Xyz + rear.Row3.Xyz) * .5f, terrain.TileWidth * 1.15f)) continue;

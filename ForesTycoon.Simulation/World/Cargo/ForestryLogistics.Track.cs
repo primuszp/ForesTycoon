@@ -1,0 +1,89 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ForesTycoon;
+
+internal sealed partial class ForestryLogistics
+{
+    private bool FreeRailTile(int tile, HashSet<int> replacing = null) =>
+        !terrain.IsNetworkTile(tile) && !terrain.IsBuildingTile(tile) &&
+        (!terrain.HasGroundReservation(tile) || replacing?.Contains(tile) == true) && !terrain.HasMobileObject(tile) &&
+        CompartmentAt(tile) == null && !forest.HasPhysicalObjects(tile) && terrain.IsDryForestFloor(tile);
+
+    private bool RailGradeAllowed(int from, int to)
+    {
+        terrain.TryGetTileCenter(from, out var a);
+        terrain.TryGetTileCenter(to, out var b);
+        return Math.Abs(a.Z - b.Z) <= .12 * (b - a).Length;
+    }
+
+    private double RailCost(int tiles, int stations) => Tuning[Tune.MacadamBuild] * (tiles * 1.5 + stations * 3);
+
+    internal RailPlan PlanTrack(int start, int end)
+    {
+        int[] stroke = [];
+        RailPlan Reject(string message, int tile = -1) => new RailPlan(-1, -1, stroke, 0, message) { Obstacle = tile };
+        if (!terrain.IsValidTileId(start) || !terrain.IsValidTileId(end) || start == end)
+            return Reject("Húzd a pályát legalább két csempén át.");
+        stroke = terrain.BuildRoadPlan(terrain.Tiles[start], terrain.Tiles[end]).Select(s => s.TileId).ToArray();
+        var left = UnfinishedTracks.Find(p => p.OpenEnd(start));
+        var right = UnfinishedTracks.Find(p => p.OpenEnd(end));
+        if (left != null && left == right) return Reject("A pálya nem zárható hurokká.");
+        if (left == null && right == null && Railways.Count + UnfinishedTracks.Count >= 32)
+            return Reject("Elérted a 32 vonalas határt.");
+        int added = 0;
+        for (int i = 0; i < stroke.Length; i++) {
+            int tile = stroke[i];
+            if (tile == start && left != null || tile == end && right != null) continue;
+            if (IsRail(tile)) return Reject("Csak szabad pályavéghez csatlakozhatsz.", tile);
+            if (!FreeRailTile(tile)) return Reject("Szabad, száraz terület kell a sínhez.", tile);
+            added++;
+        }
+
+        // Join only at free ends. Keep the loading end first even when drawn backwards.
+        var tiles = new List<int>();
+        if (left != null) tiles.AddRange(left.Tiles[^1] == start ? left.Tiles : left.Tiles.Reverse());
+        tiles.AddRange(stroke.AsSpan(left == null ? 0 : 1, added));
+        if (right != null) tiles.AddRange(right.Tiles[0] == end ? right.Tiles : right.Tiles.Reverse());
+        if (left is { From: >= 0 } && right is { From: >= 0 } || left is { To: >= 0 } && right is { To: >= 0 })
+            return Reject("Két azonos típusú állomás nem köthető össze.");
+        if (left is { To: >= 0 } || right is { From: >= 0 }) tiles.Reverse();
+        var heights = new Dictionary<int, int>();
+        int obstacle = terrain.FirstInvalidRailTile(tiles, heights);
+        if (obstacle >= 0) return Reject("Ide nem építhető töltés. Válassz másik nyomvonalat.", obstacle);
+        return new(Math.Max(left?.From ?? -1, right?.From ?? -1), Math.Max(left?.To ?? -1, right?.To ?? -1),
+            tiles.ToArray(), RailCost(added,0), Edit: new(start,end,false)) { BedHeights = heights };
+    }
+
+    internal double StationCost => RailCost(0,1);
+
+    // Use the same adjacent facilities for the drag hint, station picker and command validation.
+    internal int StationTargets(int endpoint, int from, int to, Span<int> targets)
+    {
+        int n = terrain.GetTileNeighbours(endpoint, targets), count = 0;
+        for (int i = 0; i < n; i++) {
+            int tile = targets[i];
+            if (from < 0 && StackAt(tile) != null && RailGradeAllowed(endpoint,tile) && !AllTracks.Any(p => p.From == tile))
+                targets[count++] = tile;
+            else if (to < 0 && MillAt(tile) is { AcceptsWood: true } mill && !targets[..count].Contains(mill.TileId))
+                targets[count++] = mill.TileId;
+        }
+        return count;
+    }
+
+    internal RailPlan PlanStation(int endpoint, int facility)
+    {
+        RailPlan Reject(string message) => new(-1,-1,[],0,message);
+        var line = UnfinishedTracks.Find(p => p.OpenEnd(endpoint));
+        if (line == null) return Reject("Válassz szabad pályavéget.");
+        Span<int> options = stackalloc int[4];
+        int n = StationTargets(endpoint, line.From, line.To, options);
+        facility = MillAt(facility)?.TileId ?? facility;
+        if (!options[..n].Contains(facility)) return Reject("A pályavég mellé szabad sarang vagy fát fogadó üzem kell.");
+        bool loading = StackAt(facility) != null;
+        var tiles = (endpoint == line.Tiles[0]) == loading ? line.Tiles.ToArray() : line.Tiles.Reverse().ToArray();
+        return new(loading ? facility : line.From, loading ? line.To : facility, tiles, StationCost,
+            Edit: new(endpoint,facility,true));
+    }
+}

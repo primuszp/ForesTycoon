@@ -5,6 +5,80 @@ public class ForestRailTests
 {
     private const int Landing = 99, Mill = 195;
 
+    [Theory]
+    [InlineData(136, 168)] // across a ramp, on a level foundation
+    [InlineData(135, 137)] // along a ramp
+    public void TrackUsesTheRoadEarthworkWithoutAddingRoadAccess(int start, int end)
+    {
+        static TerrainMap Hillside() => new(TerrainSettings.Default.WithNodeSize(17, 42), (_, v) => v <= 8 ? 5 : 4);
+        var road = Hillside();
+        road.BuildRoadTilePath(start, end, RoadPaving.Macadam);
+        Assert.Equal(3, road.RoadCount);
+        using var world = new GameWorld(Hillside());
+        world.Forest.Clear();
+        var plan = world.Logistics.PlanTrack(start, end);
+        Assert.Null(plan.Problem);
+        Assert.Empty(world.Map.Capture().RoadHeights);
+        foreach (var corner in road.Capture().RoadHeights)
+            Assert.Equal(corner.Height, plan.BedHeights[corner.NodeId]);
+        world.QueueRailBuild(plan);
+        world.ExecutePendingCommands();
+        void Check()
+        {
+            Assert.Equal(0, world.Map.RoadCount);
+            Assert.All(plan.Tiles, id => Assert.False(world.Map.IsNetworkTile(id)));
+            Assert.Equal(road.Capture().RoadHeights, world.Map.Capture().RoadHeights);
+            using var terrain = new Terrain(world.Map, deferGeometry: true);
+            foreach (bool curved in new[] { false, true }) {
+                terrain.SetCurvedEstate(curved);
+                foreach (int id in plan.Tiles) {
+                    Assert.True(road.TryGetRoadTileCenter(id, out var center));
+                    Assert.True(terrain.TryGetVisualGround(center.X, center.Y, out var z));
+                    Assert.Equal(center.Z, z, 4);
+                    Assert.Equal(center.Z, terrain.SelectionPoint(id, .5f, .5f).Z, 4);
+                }
+            }
+        }
+        Check();
+        using var save = new MemoryStream();
+        world.Save(save);
+        save.Position = 0;
+        world.Load(save);
+        Check();
+    }
+
+    [Fact]
+    public void AdjacentRoadDemolitionPreservesRailBedAndSharedCorners()
+    {
+        using var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, v) => v <= 8 ? 5 : 4));
+        world.Forest.Clear();
+        world.QueueRailBuild(world.Logistics.PlanTrack(136, 168));
+        world.ExecutePendingCommands();
+        var map = world.Map;
+        var bed = map.Capture().RoadHeights;
+        Assert.NotEmpty(bed);
+        Assert.Equal(3, map.BuildRoadTilePath(137, 169).Length);
+        Assert.Equal(3, map.RemoveRoadTilePath(137, 169).Length);
+        Assert.Equal(bed, map.Capture().RoadHeights);
+        Assert.True(map.HasRailBed(152));
+        Assert.False(map.IsNetworkTile(152));
+    }
+
+    [Fact]
+    public void TurningOnAnExistingRampIsRejectedWithoutMovingTheTrack()
+    {
+        using var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, v) => v <= 8 ? 5 : 4));
+        world.Forest.Clear();
+        world.QueueRailBuild(world.Logistics.PlanTrack(135, 136));
+        world.ExecutePendingCommands();
+        var bed = world.Map.Capture().RoadHeights;
+        var turn = world.Logistics.PlanTrack(136, 168);
+        Assert.NotNull(turn.Problem);
+        Assert.Equal(136, turn.Obstacle);
+        Assert.Equal(bed, world.Map.Capture().RoadHeights);
+        Assert.Null(world.Logistics.PlanTrack(136, 137).Problem);
+    }
+
     private static GameWorld Estate()
     {
         var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
@@ -14,6 +88,114 @@ public class ForestRailTests
         Assert.True(world.Logistics.PlaceMill(Mill), world.Logistics.Status);
         Assert.True(world.Logistics.PlaceStack(Landing));
         return world;
+    }
+
+    [Fact]
+    public void BareTrackCanPrecedeFacilitiesAndJoinInEitherDirection()
+    {
+        using var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        world.Forest.Clear();
+        var l = world.Logistics;
+        void Lay(int a, int b) {
+            var plan = l.PlanTrack(a, b);
+            Assert.Null(plan.Problem);
+            world.QueueRailBuild(plan);
+            world.ExecutePendingCommands();
+        }
+        Lay(131,115);
+        Lay(179,163);
+        Assert.Empty(l.Railways);
+        Assert.Equal(2,l.UnfinishedTracks.Count);
+        Assert.NotNull(l.PlanStation(115,Landing).Problem);
+        Lay(131,163);
+        var track = Assert.Single(l.UnfinishedTracks);
+        Assert.Equal(5,track.Tiles.Length);
+        Assert.All(track.Tiles, id => Assert.True(world.Map.HasGroundReservation(id)));
+        Assert.NotNull(l.PlanTrack(147,149).Problem);
+        Assert.NotNull(l.PlanTrack(115,179).Problem);
+        Assert.Equal(5 * 1.5 * world.Tuning[Tune.MacadamBuild],world.Expenses,5);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TrackThenTwoStationsSurviveSaveAndOnlyRunOnRequest(bool loadingFirst)
+    {
+        using var world = Estate();
+        var l = world.Logistics;
+        var price = l.PlanRailway(Landing, Mill).Cost;
+        Assert.NotNull(l.PlanStation(115, Landing).Problem);
+        Assert.NotNull(l.PlanTrack(99,179).Problem);
+        Assert.NotNull(l.PlanTrack(114,178).Problem);
+        var plan = l.PlanTrack(179,115);
+        Assert.Null(plan.Problem);
+        world.QueueRailBuild(plan);
+        world.QueueRailBuild(plan);
+        world.ExecutePendingCommands();
+        Assert.Equal(plan.Cost,world.Expenses,5);
+        Assert.NotNull(l.PlanStation(147,Landing).Problem);
+        Assert.NotNull(l.PlanStation(115,Mill).Problem);
+        var first = loadingFirst ? l.PlanStation(115,Landing) : l.PlanStation(179,Mill);
+        Assert.Null(first.Problem);
+        world.QueueRailBuild(first);
+        void Reload() {
+            using var save = new MemoryStream();
+            world.Save(save);
+            save.Position = 0;
+            world.Load(save);
+            world.ExecutePendingCommands();
+            l = world.Logistics;
+        }
+        Reload();
+        Assert.Empty(l.Railways);
+        Assert.Single(l.UnfinishedTracks);
+        Assert.NotNull(l.PlanTrack(loadingFirst ? 115 : 179, loadingFirst ? 116 : 180).Problem);
+        if (loadingFirst) Assert.False(l.RemoveStack(Landing));
+        var last = loadingFirst ? l.PlanStation(179,Mill) : l.PlanStation(115,Landing);
+        Assert.Null(last.Problem);
+        world.QueueRailBuild(last);
+        world.QueueRailBuild(last);
+        Reload();
+        Assert.Empty(l.UnfinishedTracks);
+        var line = Assert.Single(l.Railways);
+        Assert.Equal(new[]{115,131,147,163,179},line.Tiles);
+        Assert.False(line.Running);
+        Assert.Equal(price,world.Expenses,5);
+        l.StackAt(Landing).Add(6,90);
+        world.QueueRailService(Landing,true);
+        world.ExecutePendingCommands();
+        for (int i=0;i<1200 && line.Delivered==0;i++) world.Update(1d/30);
+        Assert.Equal(6,line.Delivered);
+    }
+
+    [Fact]
+    public void JoiningTracksWithOppositeStationsCompletesOnePausedShuttle()
+    {
+        using var world = Estate();
+        var l = world.Logistics;
+        Span<int> targets = stackalloc int[4];
+        Assert.Equal(1, l.StationTargets(115,-1,-1,targets));
+        Assert.Equal(Landing,targets[0]);
+        Assert.Equal(1, l.StationTargets(179,-1,-1,targets));
+        Assert.Equal(Mill,targets[0]);
+        Assert.Equal(0, l.StationTargets(147,-1,-1,targets));
+        void Build(RailPlan plan) {
+            Assert.Null(plan.Problem);
+            world.QueueRailBuild(plan);
+            world.ExecutePendingCommands();
+        }
+        Build(l.PlanTrack(115,131));
+        Build(l.PlanTrack(179,163));
+        Build(l.PlanStation(115,Landing));
+        Build(l.PlanStation(179,Mill));
+        Assert.Empty(l.Railways);
+        Build(l.PlanTrack(163,131));
+        Assert.Empty(l.UnfinishedTracks);
+        var train = Assert.Single(l.Railways);
+        Assert.Equal(Landing,train.From);
+        Assert.Equal(Mill,train.To);
+        Assert.False(train.Running);
+        Assert.Equal(new[]{115,131,147,163,179},train.Tiles);
     }
 
     [Fact]
@@ -37,6 +219,36 @@ public class ForestRailTests
         world.ExecutePendingCommands();
         Assert.Single(l.Railways);
         Assert.Equal(before + plan.Cost, world.Expenses, 5);
+    }
+
+    [Fact]
+    public void EarlierShuttleSnapshotRebuildsItsUnrecordedBankWithoutCharging()
+    {
+        using var world = Estate();
+        int locks = world.Map.Capture().RoadHeights.Length;
+        var plan = world.Logistics.PlanRailway(Landing, Mill);
+        world.QueueRailBuild(plan);
+        world.ExecutePendingCommands();
+        double expenses = world.Expenses;
+        using var save = new MemoryStream();
+        world.Save(save);
+        var json = System.Text.Json.Nodes.JsonNode.Parse(save.ToArray())!;
+        json["runtimeRulesVersion"] = "forestycoon-simulation/2026-12-15.2";
+        var state = json["checkpoint"]!;
+        var heights = state["terrain"]!["roadHeights"]!.AsArray();
+        // Old saves had only the corners shared by the road at v=2 and v=3.
+        var roadNodes = new HashSet<int>();
+        foreach (var t in world.Map.Tiles.Where(t => world.Map.IsRoadTile(t.Id)))
+            roadNodes.UnionWith([t.W.Id, t.S.Id, t.E.Id, t.N.Id]);
+        for (int i = heights.Count-1; i >= 0; i--)
+            if (!roadNodes.Contains(heights[i]!["nodeId"]!.GetValue<int>())) heights.RemoveAt(i);
+        Assert.Equal(locks, heights.Count);
+        state["logistics"]!["railways"]![0]!.AsObject().Remove("underConstruction");
+        using var snapshot = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json.ToJsonString()));
+        world.Load(snapshot);
+        Assert.Equal(plan.Tiles, Assert.Single(world.Logistics.Railways).Tiles);
+        Assert.All(plan.Tiles, tile => Assert.True(world.Map.HasRailBed(tile)));
+        Assert.Equal(expenses, world.Expenses);
     }
 
     [Fact]

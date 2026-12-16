@@ -38,6 +38,10 @@ public class RailwayRenderingTests
         logistics.Railways.Clear();
         scene.DrawMills(terrain, logistics, classic);
         Assert.Equal(0, backend.LiveBuffers);
+        logistics.UnfinishedTracks.Add(new RailLine { From = -1, To = -1, Tiles = [136,152] });
+        scene.DrawMills(terrain, logistics, classic);
+        Assert.Equal(1, backend.LiveBuffers);
+        Assert.Equal(2, uploads);
     }
 
     [Theory]
