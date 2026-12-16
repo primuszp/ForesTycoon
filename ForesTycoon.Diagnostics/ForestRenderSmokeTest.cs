@@ -978,18 +978,25 @@ namespace ForesTycoon
                 terrain.SetForestryPreview(5, 5, true);
                 CheckRemovalOutline(terrain.DrawForestryPreview);
                 terrain.SetRoadPreview(5, 6, true);
-                CheckRemovalOutline(terrain.DrawRoads);
+                Require(terrain.RoadPreviewCount == 0, "Empty terrain should not show a demolition preview.");
+                terrain.Map.BuildRoadTilePath(5, 6);
+                RenderMetrics.BeginFrame();
+                terrain.DrawRoads();
+                int roadCalls = RenderMetrics.DrawCalls;
+                terrain.SetRoadPreview(5, 6, true);
+                Require(terrain.RoadPreviewCount == 2, "Both road tiles should be marked for removal.");
+                CheckRemovalOutline(terrain.DrawRoads, roadCalls);
             }
 
             Require(GL.GetError() == ErrorCode.NoError, "Screen line GL error.");
             Console.WriteLine($"Grid pixel coverage: {widths[0]:F2}/{widths[1]:F2}/{widths[2]:F2} at 0.5/1/4 zoom; stable antialiased width passed.");
 
-            static void CheckRemovalOutline(Action draw)
+            static void CheckRemovalOutline(Action draw, int baseCalls = 0)
             {
                 RenderDevice.Clear(new Vector4(0, 0, 0, 1));
                 RenderMetrics.BeginFrame();
                 draw();
-                Require(RenderMetrics.DrawCalls == 2, "The preview should submit one fill and one outline batch.");
+                Require(RenderMetrics.DrawCalls == baseCalls + 2, "The preview should submit one fill and one outline batch.");
                 var rgba = new byte[256 * 256 * 4];
                 GL.ReadPixels(0, 0, 256, 256, PixelFormat.Rgba, PixelType.UnsignedByte, rgba);
                 int red = 0;
