@@ -185,7 +185,7 @@ internal sealed partial class ForestryLogistics
         }
         double end = line.Tiles.Length - 1;
         double old = line.Position;
-        line.Position = Math.Clamp(old + (line.Returning ? -.8 : .65) * dt, 0, end);
+        line.Position = HoldBeforeBlockedCrossing(line, old, Math.Clamp(old + (line.Returning ? -.8 : .65) * dt, 0, end));
         RunningCosts += Gameplay.Evaluate("economy.fuelCost", Math.Abs(line.Position - old) * .35, Tuning[Tune.DieselPrice]);
         if (line.Returning && line.Position == 0) {
             line.Returning = false;

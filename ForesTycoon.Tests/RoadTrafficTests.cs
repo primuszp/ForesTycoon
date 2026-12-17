@@ -359,4 +359,37 @@ public sealed class RoadTrafficTests
         Assert.Equal(24, truck.RoutePosition);
         Assert.Equal(0, truck.CargoAmount);
     }
+
+    [Fact]
+    public void TruckStopsBeforeLoweredBarrier()
+    {
+        var fleet = Fleet();
+        int crossing = East[3];
+        bool down = true;
+        fleet.IsBarrierDown = t => down && t == crossing;
+        var truck = fleet.SpawnTransit(East);
+        fleet.TimeScale = 8;
+        for (int i = 0; i < 300; i++) fleet.Update(1d / 30);
+        Assert.Equal("Sorompó", truck.TrafficReason);
+        Assert.Equal(0, truck.CurrentSpeed);
+        Assert.InRange(truck.RoutePosition, 3 - VehicleSystem.StopLine - .3, 3 - VehicleSystem.StopLine + 1e-6);
+        down = false;
+        for (int i = 0; i < 900 && !truck.TransitArrived; i++) fleet.Update(1d / 30);
+        Assert.True(truck.TransitArrived);
+    }
+
+    [Fact]
+    public void TruckInsideStopLineClearsCrossing()
+    {
+        var fleet = Fleet();
+        int crossing = East[3];
+        bool down = false;
+        fleet.IsBarrierDown = t => down && t == crossing;
+        var truck = fleet.SpawnTransit(East);
+        fleet.TimeScale = 8;
+        for (int i = 0; i < 900 && truck.RoutePosition <= 3 - VehicleSystem.StopLine + .05; i++) fleet.Update(1d / 30);
+        down = true;
+        for (int i = 0; i < 900 && !truck.TransitArrived; i++) fleet.Update(1d / 30);
+        Assert.True(truck.TransitArrived);
+    }
 }

@@ -476,4 +476,42 @@ public class ForestRailTests
         Assert.True(world.Income > income && world.Logistics.RunningCosts > 0);
         Assert.Equal(0, saved.Position);
     }
+
+    [Fact]
+    public void BarrierFollowsTrainDistance()
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        var line = new RailLine { From = -1, To = -1, Tiles = Enumerable.Range(147, 11).ToArray(), Running = true };
+        l.Railways.Add(line);
+        const int crossing = 152, at = 5;
+        for (double p = 0; p <= 10; p += .25) {
+            line.Position = p;
+            Assert.Equal(Math.Abs(at - p) <= 2, l.BarrierDown(crossing));
+        }
+        line.Position = at;
+        line.Running = false;
+        Assert.False(l.BarrierDown(crossing));
+    }
+
+    [Fact]
+    public void TrainWaitsForStalledTruckOnCrossing()
+    {
+        using var world = Flat();
+        world.Map.BuildRoadTilePath(136, 168);
+        BuildTrack(world, 147, 157);
+        const int crossing = 152, at = 5;
+        Assert.True(world.Map.IsLevelCrossing(crossing));
+        var l = world.Logistics;
+        var line = new RailLine { From = -1, To = -1, Tiles = Enumerable.Range(147, 11).ToArray(), Running = true, Cargo = 1 };
+        l.Railways.Add(line);
+        bool stalled = true;
+        world.Map.MobileOccupied = t => stalled && t == crossing;
+        for (int i = 0; i < 900; i++) l.Update(1d / 30);
+        Assert.True(line.Position > at - 2 && line.Position < at - .5, line.Position.ToString());
+        Assert.True(l.BarrierDown(crossing));
+        stalled = false;
+        for (int i = 0; i < 900; i++) l.Update(1d / 30);
+        Assert.Equal(10, line.Position);
+    }
 }

@@ -106,7 +106,7 @@ namespace ForesTycoon
         {
             if (!double.IsFinite(deltaSeconds) || deltaSeconds < 0) throw new ArgumentOutOfRangeException(nameof(deltaSeconds));
             deltaSeconds *= TimeScale;
-            if (UseRoadPhysics && (vehicles.Count > 1 || vehicles.Count == 1 && (vehicles[0].FleetOwner?.Target?.Capacity > 0 || ForwarderAt != null))) {
+            if (UseRoadPhysics && (vehicles.Count > 1 || vehicles.Count == 1 && (vehicles[0].FleetOwner?.Target?.Capacity > 0 || ForwarderAt != null || IsBarrierDown != null))) {
                 foreach (int unit in PlanTraffic()) yield return unit;
             } else foreach (var vehicle in vehicles) vehicle.BeginTrafficStep();
             for (int i = 0; i < vehicles.Count; i++)

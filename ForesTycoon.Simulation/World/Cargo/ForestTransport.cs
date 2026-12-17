@@ -18,6 +18,8 @@ internal sealed class ForestTransport
             RoadRouteWorkFactory = (route, result) => VehicleRoadRoute.CreateWork(map, route, result)
         });
         Logistics = new ForestryLogistics(map, forest) { Vehicles = Vehicles };
+        // The map check keeps the per-tile query cheap away from the track.
+        Vehicles.IsBarrierDown = tile => map.IsLevelCrossing(tile) && Logistics.BarrierDown(tile);
         Vehicles.SourceLoader = Logistics.Load;
         Vehicles.DestinationReceiver = Logistics.Deliver;
         Vehicles.RouteValidator = Logistics.RouteConnected;
