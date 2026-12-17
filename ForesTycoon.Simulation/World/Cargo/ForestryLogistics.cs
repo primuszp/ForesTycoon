@@ -42,6 +42,7 @@ namespace ForesTycoon
             this.terrain=terrain;this.forest=forest;
             terrain.GroundReserved = id => StackAt(id) != null;
             terrain.VegetationOccupied = forest.HasPhysicalObjects;
+            terrain.CrossingRefused = id => CrossingProblem(id) != null;
             terrain.MobileOccupied = id => Machines.Exists(m => m.Path is { Length: > 0 } && m.Tile == id)
                 || Vehicles?.Vehicles.Any(v => { v.GetSegment(v.RoutePosition, out int from, out int to, out float fraction); return (fraction < .5f ? from : to) == id; }) == true;
         }

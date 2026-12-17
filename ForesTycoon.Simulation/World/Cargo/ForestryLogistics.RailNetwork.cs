@@ -111,11 +111,18 @@ internal sealed partial class ForestryLogistics
     private bool InRun(int[] route, int i) => railShared.Contains(route[i]) ||
         i > 0 && i < route.Length - 1 && railShared.Contains(route[i - 1]) && railShared.Contains(route[i + 1]);
 
-    /// <summary>Gives each train the whole run under its drawn body; first come where a save has trains overlapping.</summary>
+    /// <summary>Gives each train the run tiles under its drawn body, then the whole of each such run that holds no other
+    /// train; a train sharing a run keeps only its body and <see cref="ReserveAhead"/> sorts out the rest. First come where
+    /// a save has trains overlapping.</summary>
     internal void RebuildReservations()
     {
         railReservations.Clear();
         FindSharedRail();
+        foreach (var service in Railways) {
+            var body = TrainBody(service, service.Position);
+            for (int k = 0; k < service.Route.Length; k++)
+                if (Covers(body, k) && InRun(service.Route, k)) railReservations.TryAdd(service.Route[k], service);
+        }
         foreach (var service in Railways) {
             var route = service.Route;
             var body = TrainBody(service, service.Position);
@@ -124,7 +131,11 @@ internal sealed partial class ForestryLogistics
                 int lo = k, hi = k;
                 while (lo > 0 && InRun(route, lo - 1)) lo--;
                 while (hi < route.Length - 1 && InRun(route, hi + 1)) hi++;
-                for (int i = lo; i <= hi; i++) railReservations.TryAdd(route[i], service);
+                bool alone = true;
+                for (int i = lo; i <= hi && alone; i++)
+                    alone = !railReservations.TryGetValue(route[i], out var holder) || holder == service;
+                if (alone) for (int i = lo; i <= hi; i++) railReservations.TryAdd(route[i], service);
+                k = hi;
             }
         }
     }

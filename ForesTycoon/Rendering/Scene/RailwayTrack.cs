@@ -14,6 +14,7 @@ internal sealed class RailwayTrack
     internal const float HalfFormation = .31f;
     private readonly float tile;
     private readonly int lastTile;
+    private readonly int[] route;
     private readonly Section[] sections;
     private readonly float[] distances;
     // Level crossings by tile index: flush rails in timber panels instead of ballast and sleepers.
@@ -28,6 +29,7 @@ internal sealed class RailwayTrack
     internal RailwayTrack(Terrain terrain, int[] tiles)
     {
         tile = Math.Min(terrain.TileWidth, terrain.TileHeight);
+        route = tiles;
         lastTile = tiles.Length - 1;
         sections = new Section[tiles.Length * Steps + 1];
         distances = new float[sections.Length];
@@ -101,22 +103,29 @@ internal sealed class RailwayTrack
 
     internal (Matrix4 Engine, Matrix4 Wagon) Train(double position)
     {
-        // Reserve room for the two overhangs at both buffer stops. The locomotive pulls
-        // towards the mill and pushes the wagon back without flipping at either end.
-        float progress = (float)Math.Clamp(position / lastTile, 0, 1);
-        float centre = .92f * tile + progress * (distances[^1] - 1.84f * tile);
+        // The simulation's TrainGeometry places the train; this only maps its tile index onto the measured rails.
+        // The locomotive pulls towards the mill and pushes the wagon back without flipping at either end.
+        float centre = Along(TrainGeometry.Index(route, TrainGeometry.Centre(route, position)));
         Matrix4 Car(float offset, float halfBase) => Frame(Contact(centre + (offset - halfBase) * tile),
             Contact(centre + (offset + halfBase) * tile));
-        var engine = Car(.41f, .24f);
-        var wagon = Car(-.46f, .22f);
+        var engine = Car(TrainGeometry.EngineOffset, TrainGeometry.EngineHalfBase);
+        var wagon = Car(TrainGeometry.WagonOffset, TrainGeometry.WagonHalfBase);
         // Open the coupling on tight bends so the inner corners of the cars clear each other.
         float bend = 1 - Vector3.Dot(engine.Row0.Xyz, wagon.Row0.Xyz) / (tile * tile);
         if (bend > .001f)
         {
-            engine = Car(.41f + .085f * bend, .24f);
-            wagon = Car(-.46f - .085f * bend, .22f);
+            engine = Car(TrainGeometry.EngineOffset + TrainGeometry.BendGap * bend, TrainGeometry.EngineHalfBase);
+            wagon = Car(TrainGeometry.WagonOffset - TrainGeometry.BendGap * bend, TrainGeometry.WagonHalfBase);
         }
         return (engine, wagon);
+    }
+
+    // Distance along the rails to route index x: each tile's sections are spread evenly along it.
+    private float Along(double x)
+    {
+        float k = (float)Math.Clamp((x + .5) * Steps, 0, sections.Length - 1);
+        int i = Math.Min((int)k, sections.Length - 2);
+        return distances[i] + (k - i) * (distances[i + 1] - distances[i]);
     }
 
     // Both terminals stay inside their own end tile, clear of the rolling stock.

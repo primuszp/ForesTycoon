@@ -48,7 +48,7 @@ internal sealed partial class ForestryLogistics
             result.Value = Reject("Válassz út melletti rakodót."); yield break;
         }
         if (Tracks.Count >= 32 && previousLine == null || Tracks.Any(r => r.From == from && r != previousLine)) {
-            result.Value = Reject("A rakodón már van járat, vagy elérted a 32 vonalas határt."); yield break;
+            result.Value = Reject("A rakodón már van járat, vagy elérted a 32 pályaszakaszos határt."); yield break;
         }
         var mill = MillAt(to);
         if (mill == null || !mill.AcceptsWood) {

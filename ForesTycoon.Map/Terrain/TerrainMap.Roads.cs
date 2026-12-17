@@ -145,7 +145,7 @@ namespace ForesTycoon.Map
             int n = heightOf(t.N);
             if (!RoadTerrainStaysAboveWater(w, s, e, n)) return RoadPlacement.Invalid;
             if (IsRail(t.Id))
-                return Crosses(t, mergedEdges, railEdges[t.Id], out int deck, planned)
+                return (roads.Has(t.Id) || CrossingRefused?.Invoke(t.Id) != true) && Crosses(t, mergedEdges, railEdges[t.Id], out int deck, planned)
                     ? ValidateLockedRoadPlacement(mergedEdges, w, s, e, n, deck, deck, deck, deck) : RoadPlacement.Invalid;
 
             if ((earlier != RoadEdge.None || roads.Has(t.Id)) &&
@@ -369,7 +369,9 @@ namespace ForesTycoon.Map
             foreach (RoadPlanStep step in RoadPlanSteps(a, b, bend))
             {
                 yield return 1;
-                if (roads.Remove(step.TileId, step.Edges))
+                // A level crossing goes whole, like the bulldozer: a dead-end road on a track is no crossing and breaks the save.
+                var cut = IsRail(step.TileId) && roads.HasEdge(step.TileId, step.Edges) ? roads.GetEdges(step.TileId) : step.Edges;
+                if (roads.Remove(step.TileId, cut))
                 {
                     yield return 1;
                     changed.Add(step.TileId);

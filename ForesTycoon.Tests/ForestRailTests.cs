@@ -1,3 +1,5 @@
+using OpenTK.Mathematics;
+
 namespace ForesTycoon.Tests;
 
 [SpeciesBook]
@@ -171,6 +173,23 @@ public class ForestRailTests
         Assert.False(world.Map.IsLevelCrossing(152));
         Assert.Equal(edges, world.Map.GetRailEdges(152));
         Assert.Equal(bed, world.Map.Capture().RoadHeights);
+    }
+
+    [Theory]
+    [InlineData(136, 152)]
+    [InlineData(152, 136)]
+    public void RoadRemovalUpToACrossingClearsItAndTheSaveStillLoads(int start, int end)
+    {
+        using var world = Flat();
+        world.Map.BuildRoadTilePath(136, 168);
+        BuildTrack(world, 151, 153);
+        var edges = world.Map.GetRailEdges(152);
+        world.Map.RemoveRoadTilePath(start, end);
+        Assert.False(world.Map.IsRoadTile(152)); // no dead-end stub left on the track
+        Reload(world);
+        Assert.False(world.Map.IsLevelCrossing(152));
+        Assert.Equal(edges, world.Map.GetRailEdges(152));
+        Assert.True(world.Map.IsRoadTile(168));
     }
 
     private static GameWorld Estate()
@@ -941,5 +960,86 @@ public class ForestRailTests
         Build(bare, l.PlanTrack(179, 115));
         Build(bare, l.PlanTrack(131, 134));
         Assert.Equal("Kitérő és vágánykeresztezés nem lehet két csempén belül az állomástól.", l.PlanStation(115, Landing).Problem);
+    }
+
+    private const string CrossingNearStation = "Vasúti átjáró nem lehet két csempén belül az állomástól.";
+
+    // The estate road runs down column 2, beside the landing at 99; a track west from 131 crosses it on 130.
+    [Fact]
+    public void NoLevelCrossingWithinTwoTilesOfAStation()
+    {
+        using (var world = Estate()) {
+            var l = world.Logistics;
+            Build(world, l.PlanTrack(115, 131));
+            Build(world, l.PlanStation(115, Landing));
+            var plan = l.PlanTrack(131, 129);
+            Assert.Equal(CrossingNearStation, plan.Problem);
+            Assert.Equal(130, plan.Obstacle);
+        }
+        using (var world = Estate()) {
+            var l = world.Logistics;
+            Build(world, l.PlanTrack(131, 129));
+            Build(world, l.PlanTrack(115, 131));
+            Assert.True(world.Map.IsLevelCrossing(130));
+            Assert.Equal(CrossingNearStation, l.PlanStation(115, Landing).Problem);
+        }
+        using (var world = Estate()) {
+            var l = world.Logistics;
+            Trunk(world); // 115 (landing) … 179 (mill)
+            world.Map.BuildRoadTilePath(130, 132);
+            Assert.False(world.Map.IsRoadTile(131));
+            Assert.Equal(CrossingNearStation, l.CrossingProblem(131));
+            Assert.Null(l.CrossingProblem(132));
+        }
+    }
+
+    // Services processed in either order: a run that now reaches another train must not be handed over under it.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RebuiltReservationsNeverPutATrainThroughAnother(bool branchFirst)
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        int[] trunk = [.. Enumerable.Range(200, 10)];
+        // A runs on the trunk to the mill. A new landing C joined B's branch at 103, so B's branch and the trunk are one run.
+        var a = new RailService { From = -1, To = -1, Route = [300, 301, 302, .. trunk], Running = true, Cargo = 1, Position = 9 };
+        var b = new RailService { From = -1, To = -1, Route = [100, 101, 102, 103, 104, 105, .. trunk], Running = true, Cargo = 1, Position = 4 };
+        var c = new RailService { From = -1, To = -1, Route = [400, 401, 402, 103, 104, 105, .. trunk] };
+        Assert.False(Meet(a, b));
+        l.Railways.AddRange(branchFirst ? [b, a, c] : [a, b, c]);
+        l.RebuildReservations();
+        bool waited = false;
+        for (int i = 0; i < 600; i++) {
+            l.Update(1d / 30);
+            Assert.False(Meet(a, b), $"tick {i}: {a.Position} / {b.Position}");
+            waited |= b.Waiting;
+        }
+        Assert.True(waited);
+        Assert.Equal(a.Route.Length - 1, a.Position);
+    }
+
+    // The drawn mesh, read off RailwayRenderer.StandIn: the engine's lamps reach .368 ahead of its frame, the wagon .36 behind.
+    [Theory]
+    [InlineData(0d)]
+    [InlineData(.5)]
+    [InlineData(1d)]
+    public void ModelledTrainBodyCoversTheDrawnTrain(double progress)
+    {
+        using var world = Flat();
+        BuildTrack(world, 147, 157);
+        var line = new RailService { From = -1, To = -1, Route = Enumerable.Range(147, 11).ToArray(), Position = progress * 10 };
+        using var terrain = new Terrain(world.Map, deferGeometry: true);
+        var (engine, wagon) = new RailwayTrack(terrain, line.Route).Train(line.Position);
+        Assert.True(world.Map.TryGetTileCenter(147, out var first));
+        Assert.True(world.Map.TryGetTileCenter(148, out var second));
+        var step = second - first;
+        double Index(Vector3 p) => Vector3.Dot(p - first, step) / step.LengthSquared;
+        double front = Index(Vector3.TransformPosition(new(.368f, 0, 0), engine));
+        double rear = Index(Vector3.TransformPosition(new(-.36f, 0, 0), wagon));
+        var body = ForestryLogistics.TrainBody(line, line.Position);
+        // The model may reach a little further (room for the coupling to open on bends), never less.
+        Assert.InRange(front, body.Front - .1, body.Front);
+        Assert.InRange(rear, body.Rear, body.Rear + .1);
     }
 }
