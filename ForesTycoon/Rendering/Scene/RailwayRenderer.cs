@@ -55,9 +55,9 @@ internal sealed class RailwayRenderer : IDisposable
             // Width chosen from the .83 m wheel offsets in both source models. Put the
             // bogie midpoint (slightly behind each mesh centre) on the sampled chord.
             if (textured && engine != null)
-                engine.Draw(Matrix4.CreateScale(1, 1.98f, 1.45f) * Matrix4.CreateTranslation(.028f, 0, 0) * front, settings);
+                engine.Draw(Matrix4.CreateScale(1, 2.33f, 1.45f) * Matrix4.CreateTranslation(.028f, 0, 0) * front, settings);
             if (textured && wagon != null)
-                wagon.Draw(Matrix4.CreateScale(1, 1.98f, 1.45f) * Matrix4.CreateTranslation(.013f, 0, 0) * rear, settings);
+                wagon.Draw(Matrix4.CreateScale(1, 2.33f, 1.45f) * Matrix4.CreateTranslation(.013f, 0, 0) * rear, settings);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
                 if (!textured || engine == null) StandIn(front, locomotive: true);
@@ -83,7 +83,7 @@ internal sealed class RailwayRenderer : IDisposable
         for (int end = -1; end <= 1; end += 2)
         for (int side = -1; side <= 1; side += 2)
         {
-            float x = end * .215f, y = side * .14f;
+            float x = end * .215f, y = side * .165f;
             Box(frame, new(x - .015f, y - .011f, .12f), new(x + .015f, y + .011f, .392f), Iron);
             Box(frame, new(x - .016f, y - .012f, .365f), new(x + .016f, y + .012f, .39f), Brass);
         }
@@ -92,7 +92,7 @@ internal sealed class RailwayRenderer : IDisposable
         for (int i = 0; i < count; i++)
         {
             int row = i / 7 * 2 + (i % 7 >= 4 ? 1 : 0);
-            float y = (i % 7 < 4 ? i % 7 - 1.5f : i % 7 - 5) * .064f;
+            float y = (i % 7 < 4 ? i % 7 - 1.5f : i % 7 - 5) * .0755f;
             float z = deck + .032f + row * .055f;
             float end = .32f - .009f * (i % 3);
             ForestMachineRenderer.RoundLog(frame, new(-end, y, z), new(end, y, z), .032f, i);
@@ -110,19 +110,19 @@ internal sealed class RailwayRenderer : IDisposable
             Cylinder(wheel, Vector3.Zero, .052f, .053f, Iron);
             Cylinder(wheel, new(0, 0, .053f), .021f, .005f, Color.FromArgb(146, 151, 145));
         }
-        Box(frame, new(-.36f, -.143f, .077f), new(.36f, .143f, .131f), Iron);
-        Box(frame, new(-.36f, -.149f, .131f), new(.36f, .149f, .148f), locomotive ? Brass : Color.FromArgb(143, 104, 67));
+        Box(frame, new(-.36f, -.169f, .077f), new(.36f, .169f, .131f), Iron);
+        Box(frame, new(-.36f, -.176f, .131f), new(.36f, .176f, .148f), locomotive ? Brass : Color.FromArgb(143, 104, 67));
         if (!locomotive) return;
         var red = Color.FromArgb(206, 61, 43);
-        Box(frame, new(-.345f, -.124f, .148f), new(.358f, .124f, .26f), red);
-        Box(frame, new(-.125f, -.153f, .148f), new(.105f, .153f, .29f), red);
-        Box(frame, new(-.125f, -.154f, .29f), new(.105f, .154f, .374f), Color.FromArgb(64, 90, 100));
-        Box(frame, new(-.146f, -.17f, .374f), new(.126f, .17f, .402f), Color.FromArgb(238, 222, 181));
-        Box(frame, new(.226f, -.026f, .26f), new(.269f, .026f, .348f), Iron);
+        Box(frame, new(-.345f, -.146f, .148f), new(.358f, .146f, .26f), red);
+        Box(frame, new(-.125f, -.18f, .148f), new(.105f, .18f, .29f), red);
+        Box(frame, new(-.125f, -.182f, .29f), new(.105f, .182f, .374f), Color.FromArgb(64, 90, 100));
+        Box(frame, new(-.146f, -.2f, .374f), new(.126f, .2f, .402f), Color.FromArgb(238, 222, 181));
+        Box(frame, new(.226f, -.031f, .26f), new(.269f, .031f, .348f), Iron);
         for (int i = 0; i < 4; i++)
-            Box(frame, new(-.313f + i * .04f, -.093f, .26f), new(-.288f + i * .04f, .093f, .268f), Iron);
+            Box(frame, new(-.313f + i * .04f, -.11f, .26f), new(-.288f + i * .04f, .11f, .268f), Iron);
         for (int side = -1; side <= 1; side += 2)
-            Box(frame, new(.355f, side * .08f - .02f, .185f), new(.368f, side * .08f + .02f, .226f), Brass);
+            Box(frame, new(.355f, side * .094f - .024f, .185f), new(.368f, side * .094f + .024f, .226f), Brass);
     }
 
     private void ClearTracks(int first = 0)

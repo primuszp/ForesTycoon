@@ -104,4 +104,18 @@ public class RailwayRenderingTests
         Assert.InRange(start.Engine.Row3.Y - start.Wagon.Row3.Y, 3.9f, 5);
         Assert.Equal(start.Engine.Row3.Y - start.Wagon.Row3.Y, finish.Engine.Row3.Y - finish.Wagon.Row3.Y, 4);
     }
+
+    [Fact]
+    public void FormationIsAsWideAsTheRoad()
+    {
+        Assert.Equal(Terrain.RoadSurfaceWidthFactor, 2 * RailwayTrack.HalfFormation, 3);
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
+        using var terrain = new Terrain(map, deferGeometry: true);
+        var track = new RailwayTrack(terrain, [136, 137, 138, 139]);
+        float tile = Math.Min(terrain.TileWidth, terrain.TileHeight);
+        map.TryGetTileCenter(136, out var c);
+        // The tiles run along Y, so lateral distance is |X - centre|.
+        Assert.All(track.Geometry(true, false, false), v =>
+            Assert.True(Math.Abs(v.Position.X - c.X) <= (RailwayTrack.HalfFormation + .03f) * tile + 1e-3f));
+    }
 }
