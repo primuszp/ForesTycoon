@@ -29,6 +29,10 @@ internal static class EstateGoals
         return text;
     }
 
+    /// <summary>"12.5 / max. 20 ha": the goal's progress as the diary and the editor print it.</summary>
+    internal static string Format(string metric, string comparison, double value, double target) =>
+        $"{Value(metric, value, target)} / {(comparison == "<=" ? "max. " : "")}{Value(metric, target)} {Unit(metric)}";
+
     internal static float Fraction(MissionState state, string comparison, double value, double target) =>
         state == MissionState.Reached ? 1 :
         state == MissionState.Active && comparison == ">=" && target > 0 && double.IsFinite(value)

@@ -161,6 +161,13 @@ Megvalósítva (3. lépés), a tervtől így tér el:
 
 Szabály: ablak csak `UI/*Panel` lehet, `(world, callbacks)` paraméterrel. A `Viewport` részosztályok csak elrendeznek.
 
+Megvalósítva (5. lépés), a tervtől így tér el:
+
+- Hogy egy részletparancs mikor adható ki és miért nem, azt egy helyen dönti el a `CompartmentPanel.Blocked`: elérés, a munka idénye, a szálalás nyugalmi ideje, örökerdőben a tarvágás. A terepi kártya és az „Erdőgazdálkodás” panel is ezt kérdezi, a letiltott gomb oka a buboréksúgó. A két felület elrendezése megmaradt; a kártya a gyors, a panel a részletes nézet.
+- Egy hónapnév-tábla és egy idénycímke (`UI/WorkSeasons`) szolgál ki négy helyet: a kártyát, a naplót, a dátumot és a szerkesztő birtokpanelét. A célsor egy függvényből jön (`EstateGoals.Format`) a játékban és a szerkesztőben is.
+- Az „Erdészet” ablak marad. Csak itt van a fűrésztelep-panel, a vágásterület élelmezése, a birtok pénzügye és a pufferzóna. Az idénysora ismételte a naplót, ez törlődött.
+- A három mintabirtok nem másolat: három különböző szállított pályát építenek, csak az úthálózatuk közös. Az összevonás a pályákat írná át, ezért kimaradt.
+
 ### K5. A tesztkód kikerül a szállított programokból
 
 - A `ForesTycoon.Desktop/Diagnostics/*` (1464 sor) átkerül a `ForesTycoon.Diagnostics`-ba. Ugyanígy a `Viewport.Capture.cs` (530), a `ForestPreviewWindow`, a `WildlifeHabitatReference` és a profilozók.

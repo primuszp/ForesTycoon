@@ -120,8 +120,7 @@ internal sealed partial class MapEditorView
         bool Request(out ForestYearSurvey survey) => estateSurveys.Request(0, r => ForestYearSurvey.ReadWork(world, r), out survey);
         if (!Request(out var survey)) { estateSurveys.Advance(512); Request(out survey); }
         if (ImGui.BeginTable("estate", 2, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchSame)) {
-            void Season(string label, WorkSeason status) => EditorStyle.Fact(label, status.Open ? "nyitva"
-                : status.NextMonth == 0 ? "zárva" : months.GetAbbreviatedMonthName(status.NextMonth) + " 1.", status.Open ? HudTheme.Good : HudTheme.Muted);
+            void Season(string label, WorkSeason status) => EditorStyle.Fact(label, WorkSeasons.State(status), status.Open ? HudTheme.Good : HudTheme.Muted);
             if (survey != null) {
                 Season("Telepítés", survey.Plant);
                 Season("Ápolás", survey.Care);

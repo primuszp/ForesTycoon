@@ -897,10 +897,6 @@ namespace ForesTycoon
             HudTheme.KeyValue("Leszállítva", HudTheme.Timber(world.DeliveredTimber));
             {
                 HudTheme.KeyValue("Kitermelési ter.", $"{world.Logistics.Sites.Count} db · {HudTheme.Timber(remaining)} hátra");
-                var calendar = new ForestWorkCalendar(world.Forest.ForestYear);
-                string State(string hook) => calendar.Allows(world.Forest.Gameplay, hook) ? "nyitva" : "zárva";
-                ImGui.TextWrapped($"{calendar.Month}. hónap · Ápolás {State("forest.careSeason")}" +
-                    $" · Telepítés {State("forest.plantSeason")} · Döntés {State("forest.fellSeason")}");
                 foreach (var site in world.Logistics.Sites) {
                     int tile = site.Tiles[0];
                     ImGui.TextUnformatted($"Vágásterület #{tile} · {(world.Logistics.CampOpen(site) ? "döntés engedélyezve" : "döntés szünetel")}");

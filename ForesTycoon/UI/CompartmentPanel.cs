@@ -87,6 +87,36 @@ internal sealed class CompartmentPanel
         if (!Selection.BoundaryClosed && hovered >= 0 && corners.Count != 0) draw.AddLine(At(corners[^1]), At(hovered), 0xff80e4ff);
     }
 
+    /// <summary>Why a compartment order cannot be given now, or null. The card on the terrain and this panel both ask here,
+    /// with the same access, seasons and rest the command itself checks.</summary>
+    internal static string Blocked(GameWorld world, ForestCompartment parcel, CompartmentWork work)
+    {
+        var l = world.Logistics;
+        var access = l.AccessOf(parcel);
+        if (!access.Connected) return ForestryLogistics.AccessText(access, l);
+        var plan = l.TreatmentAt(parcel.Tiles[0]);
+        var seasons = ForestYearSurvey.Seasons(world);
+        return work switch {
+            CompartmentWork.Plant => WorkSeasons.Closed(seasons.Plant),
+            CompartmentWork.Tend => WorkSeasons.Closed(seasons.Care),
+            CompartmentWork.Thin or CompartmentWork.ApplyTreatment =>
+                plan.ContinuousCover && world.Forest.ForestYear < l.NextSelection(parcel)
+                    ? $"Visszatérés a {l.NextSelection(parcel):F1}. erdőévben" : WorkSeasons.Closed(seasons.Thin),
+            CompartmentWork.Harvest => plan.ContinuousCover ? "Örökerdőben nincs tarvágás" : WorkSeasons.Closed(seasons.Fell),
+            _ => null
+        };
+    }
+
+    /// <summary>A small order button that is disabled, with its reason as the tooltip, while <see cref="Blocked"/> says no.</summary>
+    private static bool OrderButton(string label, string blocked)
+    {
+        ImGui.BeginDisabled(blocked != null);
+        bool clicked = ImGui.SmallButton(label);
+        ImGui.EndDisabled();
+        if (blocked != null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(blocked);
+        return clicked;
+    }
+
     internal void Draw(GameWorld world, int selected, Action<int> select, Action<int[]> define = null, Action<int> reviewHarvest = null)
     {
         Selection.Select(world, selected);
@@ -179,11 +209,9 @@ internal sealed class CompartmentPanel
             ImGui.EndCombo();
         }
         ImGui.TextWrapped($"Telepítés {world.Tuning[Tune.PlantingCostPerHa]:N0} eFt/ha · ápolás {world.Tuning[Tune.TendingCostPerHa]:N0} eFt/ha");
-        ImGui.BeginDisabled(unreachable);
-        if (ImGui.SmallButton("Telepítés")) world.QueueCompartmentOrder(selected, CompartmentWork.Plant, (int)species);
+        if (OrderButton("Telepítés", Blocked(world, parcel, CompartmentWork.Plant))) world.QueueCompartmentOrder(selected, CompartmentWork.Plant, (int)species);
         ImGui.SameLine();
-        if (ImGui.SmallButton("Ápolás")) world.QueueCompartmentOrder(selected, CompartmentWork.Tend);
-        ImGui.EndDisabled();
+        if (OrderButton("Ápolás", Blocked(world, parcel, CompartmentWork.Tend))) world.QueueCompartmentOrder(selected, CompartmentWork.Tend);
         ImGui.SeparatorText("Üzemmód és alapértelmezett gyérítés");
         if (ImGui.RadioButton("Vágásos", !continuous)) { continuous = false; conversion = false; }
         ImGui.SameLine();
@@ -200,6 +228,7 @@ internal sealed class CompartmentPanel
             if (ImGui.SmallButton("Üzemmód mentése"))
                 world.QueueCompartmentOrder(selected, conversion ? CompartmentWork.PlanConversion : continuous ? CompartmentWork.PlanContinuousCover : CompartmentWork.PlanRotation, intensity);
         }
+        string thinning = Blocked(world, parcel, CompartmentWork.ApplyTreatment);
         ImGui.BeginDisabled(modified || unreachable);
         ImGui.BeginDisabled(Selection.Computing);
         if (ImGui.SmallButton("Gyérítési előnézet · teljes részlet")) {
@@ -207,17 +236,14 @@ internal sealed class CompartmentPanel
             ImGui.SetScrollFromPosY(mapTop, 0);
         }
         ImGui.EndDisabled();
-        double nextYear = world.Logistics.NextSelection(parcel);
-        bool resting = plan.ContinuousCover && world.Forest.ForestYear < nextYear;
-        if (resting) ImGui.TextUnformatted($"A következő visszatérés a {nextYear:F1}. erdőévben esedékes.");
-        ImGui.BeginDisabled(resting || Selection.Computing || Selection.PlanningPreview || Selection.Preview?.CanIssue == false);
-        if (ImGui.SmallButton(plan.Conversion ? "Átalakító beavatkozás kijelölése" : plan.ContinuousCover ? "Szálalás kijelölése" : "Gyérítés kijelölése")) {
+        ImGui.BeginDisabled(Selection.Computing || Selection.PlanningPreview || Selection.Preview?.CanIssue == false);
+        if (OrderButton(plan.Conversion ? "Átalakító beavatkozás kijelölése" : plan.ContinuousCover ? "Szálalás kijelölése" : "Gyérítés kijelölése", thinning)) {
             if (Selection.Preview is {} viewed) world.QueuePreviewedThinning(viewed);
             else world.QueueCompartmentOrder(selected, CompartmentWork.ApplyTreatment);
             Selection.ClearPreview();
         }
         ImGui.EndDisabled();
-        if (!plan.ContinuousCover && ImGui.SmallButton("Véghasználat kijelölése")) {
+        if (!plan.ContinuousCover && OrderButton("Véghasználat kijelölése", Blocked(world, parcel, CompartmentWork.Harvest))) {
             if (reviewHarvest != null) reviewHarvest(selected);
             else world.QueueCompartmentOrder(selected, CompartmentWork.Harvest);
         }

@@ -87,9 +87,8 @@ internal sealed class MissionEditorView(EditorPageContext context)
         var status = progress[selectedMission];
         if (status.Error != null) EditorStyle.Text(HudTheme.Bad, status.Error);
         else {
-            string unit = EstateGoals.Unit(goal.Metric);
             EditorStyle.Text(status.State switch { MissionState.Reached => HudTheme.Good, MissionState.Failed => HudTheme.Bad, _ => HudTheme.Muted },
-                $"{EstateGoals.Value(goal.Metric, status.Value, goal.Target)} {unit} · cél {(goal.Comparison == "<=" ? "legfeljebb" : "legalább")} {EstateGoals.Value(goal.Metric, goal.Target)} {unit} · "
+                EstateGoals.Format(goal.Metric, goal.Comparison, status.Value, goal.Target) + " · "
                 + status.State switch { MissionState.Reached => "teljesül", MissionState.Failed => "lejárt", _ => "folyamatban" });
         }
         ImGui.EndChild();
