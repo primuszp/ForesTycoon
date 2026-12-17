@@ -83,14 +83,14 @@ partial class Terrain
             }
         });
         // A dark halo under the coloured line keeps it legible on light grass and dark soil alike.
-        using (RenderDevice.CreateStateScope().StrokeWidthPoints(5f))
+        using (RenderDevice.CreateStateScope().StrokeWidthPoints(6f))
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () => {
                 foreach (var plate in CompartmentPlates) {
                     DynamicPrimitiveBatch.Color4(Color.FromArgb(plate.Proposed ? 40 : 80, 24, 28, 22));
                     foreach (var edge in plate.Edges) GroundSpan(edge.Tile, new(edge.U0,edge.V0), new(edge.U1,edge.V1));
                 }
             });
-        using var stroke = RenderDevice.CreateStateScope().StrokeWidthPoints(2.6f);
+        using var stroke = RenderDevice.CreateStateScope().StrokeWidthPoints(3f);
         DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () => {
             foreach (var plate in CompartmentPlates) {
                 DynamicPrimitiveBatch.Color4(Color.FromArgb(plate.Proposed ? Math.Min((int)plate.Colour.A, 170) : 255, plate.Colour));
@@ -100,7 +100,7 @@ partial class Terrain
     }
 
     // Pale wash: the ground stays readable under it; hovered doubles it, a proposal or a dimmed plate halves it.
-    internal const int PlateFillAlpha = 52;
+    internal const int PlateFillAlpha = 64;
 
     private void GroundPath(Vector2 a, Vector2 b)
     {

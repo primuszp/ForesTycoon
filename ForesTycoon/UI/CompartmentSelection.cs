@@ -40,7 +40,7 @@ internal sealed class CompartmentSelection
         var plan = owner.TreatmentAt(tile);
         if (Parcel != parcel || treatment != plan) ClearPreview();
         if (Parcel != parcel) {
-            Outline = parcel == null ? [] : Edges(parcel.Corners, parcel.Tiles, world);
+            Outline = parcel == null ? [] : Edges(parcel.Tiles, world);
             SelectedTiles = parcel?.Tiles.ToHashSet();
         }
         Parcel = parcel;
@@ -159,7 +159,7 @@ internal sealed class CompartmentSelection
         if (!ForestBoundary.HasSinglePerimeter(footprint, rows)) {
             Error = "A keskeny átjárónál megszakad a részlethatár. Húzd kijjebb a vonalat, hogy egyetlen zárt területet kapj."; return;
         }
-        DraftOutline = Edges(Corners, tiles, world);
+        DraftOutline = Edges(tiles, world);
         DraftTiles = footprint;
     }
 
@@ -184,13 +184,8 @@ internal sealed class CompartmentSelection
         return result;
     }
 
-    // Older concave compartments keep their tile-following outline.
-    internal static ForestBoundary.Span[] Edges(IReadOnlyList<int> corners, int[] tiles, GameWorld world)
-    {
-        int rows = world.Map.Settings.TileRows;
-        return (Convex(corners, rows) ? ForestBoundary.ConvexOutline(corners, world.Map.Settings.TileColumns, rows)
-            : ForestBoundary.SelectionOutline(tiles, rows)).ToArray();
-    }
+    internal static ForestBoundary.Span[] Edges(int[] tiles, GameWorld world) =>
+        ForestBoundary.TileOutline(tiles, world.Map.Settings.TileRows).ToArray();
 
     // Every turn goes the same way; straight-through corners are allowed. TryFill already rejected self-crossing.
     internal static bool Convex(IReadOnlyList<int> corners, int rows)

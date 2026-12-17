@@ -100,7 +100,7 @@ sealed partial class Viewport
                 int count = world.Map.GetTileRectangle(start, end, tiles);
                 fieldTiles = tiles[..count].ToArray();
             }
-            fieldEdges = ForestBoundary.SelectionOutline(fieldTiles, world.Map.Settings.TileRows).ToArray();
+            fieldEdges = ForestBoundary.TileOutline(fieldTiles, world.Map.Settings.TileRows).ToArray();
             fieldMeasureTime = double.NegativeInfinity;
         }
         string name = parcel != null ? world.Logistics.CompartmentName(parcel.Number) :

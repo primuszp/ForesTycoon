@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace ForesTycoon.Tests;
 
@@ -211,22 +211,21 @@ public class ForestryOfficeTests
     }
 
     [Fact]
-    public void ConvexOutlineIsAClosedLoopWithRoundedCorners()
+    public void TileOutlineIsOneClosedInsetLoopAlongTileEdges()
     {
         const int rows = 16;
-        // A 4×3 rectangle of tiles: its outline runs around x 2..6, y 3..6.
-        var spans = ForestBoundary.ConvexOutline([2 * rows + 3, 5 * rows + 3, 5 * rows + 5, 2 * rows + 5], 16, rows).ToList();
-        var points = spans.SelectMany(s => new[] { (X: s.Tile / rows + s.U0, Y: s.Tile % rows + s.V0), (X: s.Tile / rows + s.U1, Y: s.Tile % rows + s.V1) }).ToList();
+        // An L (one inner corner): a 3×1 bar along x and a 1×3 leg along y sharing tile (2,2).
+        int[] tiles = [2 * rows + 2, 3 * rows + 2, 4 * rows + 2, 2 * rows + 3, 2 * rows + 4];
+        var spans = ForestBoundary.TileOutline(tiles, rows).ToList();
         Assert.All(spans, s => Assert.True(s.U0 is >= 0 and <= 1 && s.V0 is >= 0 and <= 1 && s.U1 is >= 0 and <= 1 && s.V1 is >= 0 and <= 1));
-        Assert.All(points, p => Assert.True(p.X is >= 2 and <= 6 && p.Y is >= 3 and <= 6));
-        // Each span ends where the next one starts.
-        for (int i = 0; i < spans.Count; i++) {
-            var a = spans[i]; var b = spans[(i + 1) % spans.Count];
-            Assert.Equal(a.Tile / rows + a.U1, b.Tile / rows + b.U0, 3);
-            Assert.Equal(a.Tile % rows + a.V1, b.Tile % rows + b.V0, 3);
-        }
-        // The square corners are cut off.
-        Assert.DoesNotContain(points, p => Math.Abs(p.X - 2) < .01f && Math.Abs(p.Y - 3) < .01f);
+        Assert.All(spans, s => Assert.Contains(s.Tile, tiles));
+        // Every span is horizontal or vertical, and every end meets exactly one other end: one closed loop.
+        Assert.All(spans, s => Assert.True(Math.Abs(s.U0 - s.U1) < 1e-5f || Math.Abs(s.V0 - s.V1) < 1e-5f));
+        var ends = spans.SelectMany(s => new[] { (MathF.Round(s.Tile / rows + s.U0, 3), MathF.Round(s.Tile % rows + s.V0, 3)),
+            (MathF.Round(s.Tile / rows + s.U1, 3), MathF.Round(s.Tile % rows + s.V1, 3)) }).ToList();
+        Assert.All(ends.GroupBy(e => e), g => Assert.Equal(2, g.Count()));
+        // The line sits inside: nothing lies on the outer tile edges.
+        Assert.DoesNotContain(ends, e => e.Item1 is 2f or 5f || e.Item2 is 2f or 5f);
     }
 
     [Fact]

@@ -17,8 +17,8 @@ sealed partial class Viewport
     private void BuildSuggestions()
     {
         suggestions = CompartmentSuggester.Suggest(world, suggestionMinTiles);
-        // The same straight convex outline a recorded compartment gets: no rounded, inset tile staircase.
-        suggestionEdges = suggestions.Select(s => CompartmentSelection.Edges(s.Corners, s.Tiles, world)).ToArray();
+        // The same tile-edge outline a recorded compartment gets.
+        suggestionEdges = suggestions.Select(s => CompartmentSelection.Edges(s.Tiles, world)).ToArray();
         suggestionCompartments = world.Logistics.Compartments.Count;
     }
 

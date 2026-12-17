@@ -412,7 +412,7 @@ sealed partial class Viewport
         var toolWork = ToolWork;
         foreach (var parcel in world.Logistics.Compartments) {
             if (parcel == selected) continue;
-            var edges = plateEdges.GetValue(parcel, p => CompartmentSelection.Edges(p.Corners, p.Tiles, world));
+            var edges = plateEdges.GetValue(parcel, p => CompartmentSelection.Edges(p.Tiles, world));
             var (state, due) = StateOf(parcel);
             // With a work tool in hand only the compartments that are due for that work keep their full colour.
             bool dim = toolWork != null && (state != CompartmentState.Due || due.Work != toolWork);

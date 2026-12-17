@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -43,80 +43,30 @@ public static class ForestBoundary
         }
     }
 
-    // The selection follows the exterior of the owned cells. Round both promontories and
-    // inlets within a fraction of a tile. The physical fence keeps its own surveyed outline.
-    public static IEnumerable<Span> SelectionOutline(int[] tiles, int rows)
+    // A compartment's border runs along tile edges, so a road can always follow it. It sits a little inside the
+    // compartment: two neighbours draw two parallel lines, each in its own colour, never one over the other.
+    public static IEnumerable<Span> TileOutline(int[] tiles, int rows, float inset = .08f)
     {
         var owned = tiles.ToHashSet();
         (int X, int Y)[] corners = [(0,0), (1,0), (1,1), (0,1)];
         (int X, int Y)[] normals = [(0,-1), (1,0), (0,1), (-1,0)];
         bool Has(int x, int y) => x >= 0 && (uint)y < (uint)rows && owned.Contains(x * rows + y);
-        const float radius = .38f;
         foreach (int tile in tiles) {
             int x = tile / rows, y = tile % rows;
             for (int i = 0; i < 4; i++) {
                 var n = normals[i];
-                if (Has(x+n.X,y+n.Y)) continue;
-                var before = normals[(i+3)%4]; var after = normals[(i+1)%4];
-                bool convexEnd = !Has(x+after.X,y+after.Y);
-                bool turnEnd = convexEnd || Has(x+n.X+after.X,y+n.Y+after.Y);
-                bool turnStart = !Has(x+before.X,y+before.Y) || Has(x+n.X+before.X,y+n.Y+before.Y);
+                if (Has(x+n.X, y+n.Y)) continue;
                 var a = corners[i]; var b = corners[(i+1)%4];
-                int dx = b.X-a.X, dy = b.Y-a.Y;
-                float end = turnEnd ? radius : 0, start = turnStart ? radius : 0;
-                yield return new(tile,a.X+dx*start,a.Y+dy*start,b.X-dx*end,b.Y-dy*end);
-                if (!turnEnd) continue;
-                // A re-entrant turn lies on the neighbouring ground triangle across this edge.
-                int ox = convexEnd ? 0 : n.X, oy = convexEnd ? 0 : n.Y;
-                int curveTile = tile + ox * rows + oy;
-                float bx = b.X-ox, by = b.Y-oy;
-                int sign = convexEnd ? -1 : 1;
-                float u = bx-dx*radius, v = by-dy*radius;
-                for (int sample = 1; sample <= 6; sample++) {
-                    float t = sample/6f, s = 1-t;
-                    float nextU = bx + radius*(-dx*s*s + sign*n.X*t*t);
-                    float nextV = by + radius*(-dy*s*s + sign*n.Y*t*t);
-                    yield return new(curveTile,u,v,nextU,nextV);
-                    u=nextU; v=nextV;
-                }
-            }
-        }
-    }
-
-    // A convex compartment shows as straight sides with rounded corners: the hull of its corner tiles' squares holds every owned tile.
-    public static IEnumerable<Span> ConvexOutline(IEnumerable<int> corners, int columns, int rows)
-    {
-        var hull = Hull(corners.SelectMany(t => new[] { (t / rows, t % rows), (t / rows + 1, t % rows), (t / rows, t % rows + 1), (t / rows + 1, t % rows + 1) }));
-        var path = new List<(float X, float Y)>();
-        const float radius = .8f;
-        for (int i = 0; i < hull.Count; i++) {
-            var prev = hull[(i + hull.Count - 1) % hull.Count]; var at = hull[i]; var next = hull[(i + 1) % hull.Count];
-            float lenIn = MathF.Sqrt((at.X - prev.X) * (at.X - prev.X) + (at.Y - prev.Y) * (at.Y - prev.Y));
-            float lenOut = MathF.Sqrt((next.X - at.X) * (next.X - at.X) + (next.Y - at.Y) * (next.Y - at.Y));
-            // Half of the shorter side at most, so neighbouring corners never overlap.
-            float r = Math.Min(radius, Math.Min(lenIn, lenOut) / 2);
-            (float X, float Y) from = (at.X - (at.X - prev.X) * r / lenIn, at.Y - (at.Y - prev.Y) * r / lenIn);
-            (float X, float Y) to = (at.X + (next.X - at.X) * r / lenOut, at.Y + (next.Y - at.Y) * r / lenOut);
-            for (int s = 0; s <= 6; s++) {
-                float t = s / 6f, u = 1 - t;
-                path.Add((u * u * from.X + 2 * u * t * at.X + t * t * to.X, u * u * from.Y + 2 * u * t * at.Y + t * t * to.Y));
-            }
-        }
-        var breaks = new List<float>();
-        for (int i = 0; i < path.Count; i++) {
-            var a = path[i]; var b = path[(i + 1) % path.Count];
-            if (a == b) continue;
-            breaks.Clear(); breaks.Add(0); breaks.Add(1);
-            for (int n = (int)MathF.Floor(Math.Min(a.X, b.X)) + 1; n < Math.Max(a.X, b.X); n++) breaks.Add((n - a.X) / (b.X - a.X));
-            for (int n = (int)MathF.Floor(Math.Min(a.Y, b.Y)) + 1; n < Math.Max(a.Y, b.Y); n++) breaks.Add((n - a.Y) / (b.Y - a.Y));
-            breaks.Sort();
-            for (int k = 1; k < breaks.Count; k++) {
-                float t0 = breaks[k - 1], t1 = breaks[k];
-                if (t1 <= t0) continue;
-                float X(float t) => a.X + (b.X - a.X) * t;
-                float Y(float t) => a.Y + (b.Y - a.Y) * t;
-                int x = Math.Clamp((int)MathF.Floor(X((t0 + t1) / 2)), 0, columns - 1), y = Math.Clamp((int)MathF.Floor(Y((t0 + t1) / 2)), 0, rows - 1);
-                yield return new(x * rows + y, X(t0) - x, Y(t0) - y, X(t1) - x, Y(t1) - y);
+                int dx = b.X-a.X, dy = b.Y-a.Y; // along the side; the tile before is -d, the tile after is +d
+                float ax = a.X-n.X*inset, ay = a.Y-n.Y*inset, bx = b.X-n.X*inset, by = b.Y-n.Y*inset;
+                bool beforeOwned = Has(x-dx, y-dy), afterOwned = Has(x+dx, y+dy);
+                float s0 = !beforeOwned ? inset : 0, s1 = !afterOwned ? 1-inset : 1;
+                yield return new(tile, ax+dx*s0, ay+dy*s0, ax+dx*s1, ay+dy*s1);
+                // At an inner corner the line runs on into the neighbouring tile to meet the other side's line.
+                if (beforeOwned && Has(x-dx+n.X, y-dy+n.Y))
+                    yield return new(tile-dx*rows-dy, ax+dx*(1-inset), ay+dy*(1-inset), ax+dx, ay+dy);
+                if (afterOwned && Has(x+dx+n.X, y+dy+n.Y))
+                    yield return new(tile+dx*rows+dy, bx-dx, by-dy, bx-dx+dx*inset, by-dy+dy*inset);
             }
         }
     }

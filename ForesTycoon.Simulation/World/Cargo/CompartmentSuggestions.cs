@@ -17,8 +17,8 @@ internal sealed record CompartmentSuggestion(int[] Tiles, int[] Corners, int Sit
 }
 
 /// <summary>
-/// Proposes compartments from site and stand data. Tiles are grouped by site class (fertility × moisture) and stand
-/// (main species, 20-year age class) with 4-neighbour region growing; patches below the minimum size join the
+/// Proposes compartments from stand and site data. Wooded tiles are grouped by their stand (main species, 20-year age
+/// class) whatever the site under them; open ground by site class (fertility × moisture). 4-neighbour region growing; patches below the minimum size join the
 /// neighbour they share most border with; spurs are trimmed and holes filled, so every proposal has one simple
 /// boundary that registers through the ordinary corner polygon.
 /// </summary>
@@ -36,11 +36,12 @@ internal static class CompartmentSuggester
         int columns = world.Map.Settings.TileColumns, rows = world.Map.Settings.TileRows, count = columns * rows;
         double year = forest.ForestYear;
         var keys = new Key?[count];
+        var siteOf = new int[count];
         for (int id = 0; id < count; id++) {
             if (l.CompartmentAt(id) != null || world.IsRoadTile(id) || world.IsWaterTile(id) || l.IsRail(id) ||
                 world.Map.IsBuildingTile(id) || !habitat.CanSupportForest(id)) continue;
             float fertility = habitat.GetSoilProperties(id).Fertility, moisture = habitat.GetMoisture(id);
-            int site = (fertility < .35f ? 0 : fertility < .65f ? 1 : 2) * 3 + (moisture < .3f ? 0 : moisture < .6f ? 1 : 2);
+            int site = siteOf[id] = (fertility < .35f ? 0 : fertility < .65f ? 1 : 2) * 3 + (moisture < .3f ? 0 : moisture < .6f ? 1 : 2);
             var species = ForestSpecies.None; int ageClass = 0;
             if (forest.IndividualTrees.TryGet(id, out var patch) && patch.Count > 0) {
                 Span<int> counts = stackalloc int[256];
@@ -51,7 +52,8 @@ internal static class CompartmentSuggester
                 species = (ForestSpecies)main;
                 ageClass = Math.Min(5, (int)(age / patch.Count / 20));
             }
-            keys[id] = new(site, species, ageClass);
+            // A stand is one compartment even where part of it stands on the wrong site.
+            keys[id] = species == ForestSpecies.None ? new(site, species, 0) : new(-1, species, ageClass);
         }
 
         // Region growing over equal keys.
@@ -100,7 +102,9 @@ internal static class CompartmentSuggester
                 var corners = ForestBoundary.ConvexHull(piece, rows);
                 var filled = piece.Order().ToArray();
                 var parcel = new ForestCompartment(0, corners, filled, Array.Empty<ForestBoundary.Span>());
-                result.Add(new(filled, corners, key.Site, key.Species, key.Age, l.ProbeAccess(parcel)));
+                // A stand reports the site most of it grows on.
+                int site = key.Site >= 0 ? key.Site : filled.GroupBy(t => siteOf[t]).MaxBy(s => s.Count()).Key;
+                result.Add(new(filled, corners, site, key.Species, key.Age, l.ProbeAccess(parcel)));
             }
         }
         return result;
