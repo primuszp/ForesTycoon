@@ -35,7 +35,7 @@ namespace ForesTycoon
                         handoffCommand = world.QueueRuleProject(handoffProject);
                     }
                     simulationClock.Reset(world.SimulationTick);
-                    if (FenceProbe != null || WildlifeProbe != null) simulationClock.IsPaused = true;
+                    if (Probe?.PausesOnLoad == true) simulationClock.IsPaused = true;
                     currentMapTiles = world.MapTileColumns;
                     FrameCompactEstate();
                     if (profileHaulPan) {

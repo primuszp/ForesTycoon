@@ -303,7 +303,7 @@ namespace ForesTycoon
         {
             bool isTerrainEditTool = interaction.ActiveTool == TerrainEditTool.Raise || interaction.ActiveTool == TerrainEditTool.Lower;
             bool isRotating = interaction.ActiveTool == TerrainEditTool.Inspect && sceneInput.Button == MouseButton.Left;
-            bool showTileHighlight = WildlifeProbe == null && FenceProbe == null && HaulCycle?.InspectStand != true && !isTerrainEditTool && !isRotating && !(captureOakTour && frameIndex > 220);
+            bool showTileHighlight = Probe?.HidesTileHighlight != true && !isTerrainEditTool && !isRotating && !(captureOakTour && frameIndex > 220);
             float markerPixelRadius = Math.Max(4.0f, Math.Min(zoom * 0.55f, 9.0f));
             float nodeMarkerRadius = markerPixelRadius / Math.Max(zoom, 0.001f);
 

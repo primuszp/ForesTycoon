@@ -57,8 +57,7 @@ A két natív próba a ténylegesen kirajzolt képből rögzíti a kilenc állom
 A szerkesztőben a 283. lépésnél az első tölgyből 3,00000 m³ volt a processzoron és 0,69898 m³ a földön. A 317. lépésnél a 3,00000 m³ már az erdei sarangban volt. Az út végén mindkét ablakban kiürült a földi készlet, a két sarang, a fogó és mindhárom gép. Az importált malommodell díszletként kapott farakása kikerült az épületből, így az üres malomudvar is felismerhető. [Erdei sarang](../artifacts/timber-cycle/editor/04-forest-stack.png) · [Megrakott teherautó](../artifacts/timber-cycle/game/08-truck.png) · [Az utolsó szállítmány után](../artifacts/timber-cycle/editor/09-mill.png)
 
 ```sh
-dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --verify-oak-cycle artifacts/timber-cycle/game
-dotnet ForesTycoon.Editor/bin/Release/net8.0/ForesTycoon.Editor.dll --verify-oak-cycle artifacts/timber-cycle/editor
+dotnet ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll --verify-oak-cycle artifacts/timber-cycle/game
 ```
 
 ### Egyedi rönk felvétele több tuskó mellett
@@ -66,8 +65,7 @@ dotnet ForesTycoon.Editor/bin/Release/net8.0/ForesTycoon.Editor.dll --verify-oak
 Az automatikus próba szerkesztői fakivágással készít munkaterületet a tölgyes másolatán. A játék és a szerkesztő előnézete egymástól függetlenül tölti be ezt a helyzetet. A 137-es cellában három rönk fekszik. A processzor mindkét ablakban 9,448 méterről közelített a 210-es egyedhez. A tizedik lépésben a tővégtől 7,807 méterre állt. A rönk 2,661044 m³-ről 1,301208 m³-re rövidült, a gép rakománya 1,359836 m³-rel nőtt. A 208-as és a 209-es rönk rendre 1,844733 és 3,026522 m³ maradt. [Játék](../artifacts/stem-pickup/game/02-felvetel.png) · [Szerkesztő](../artifacts/stem-pickup/editor/02-felvetel.png)
 
 ```sh
-dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --verify-stem-pickup artifacts/stem-pickup/game
-dotnet ForesTycoon.Editor/bin/Release/net8.0/ForesTycoon.Editor.dll --verify-stem-pickup artifacts/stem-pickup/editor
+dotnet ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll --verify-stem-pickup artifacts/stem-pickup/game
 ```
 
 Az egyedi rönkök bevezetése után a teljes fuvarpróbában mindkét ablakban 8,2412 m³ jutott a malomba. A végére a gépek és a köztes készletek kiürültek. [Játék mérlege](../artifacts/stem-pickup/game-cycle.log) · [Szerkesztő mérlege](../artifacts/stem-pickup/editor-cycle.log)

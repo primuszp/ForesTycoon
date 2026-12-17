@@ -6,13 +6,15 @@ using OpenTK.Mathematics;
 namespace ForesTycoon;
 
 /// <summary>Inspect the same straight boundary on the two saved five-year oak estates.</summary>
-internal sealed class FencePassageProbe(string path, bool expectGap)
+internal sealed class FencePassageProbe(string path, bool expectGap) : IViewProbe
 {
     private const int Inside = 136, Outside = 137;
-    internal const float PixelsPerWorldUnit = 115;
+    public float FocusScale => 115;
+    public bool PausesOnLoad => true;
+    public void SetCamera(IsometricCamera camera) => ProcessorPickupProbe.SetInspectionAngle(camera);
     private int frames;
 
-    internal bool Check(GameWorld world, int width, int height, Action<Vector3> focus)
+    public bool Check(GameWorld world, WorldPresentationFrame frame, int width, int height, FixedStepClock clock, Action<Vector3> focus)
     {
         if (frames++ == 0) {
             var parcel = world.Logistics.CompartmentAt(Inside);

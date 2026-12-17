@@ -123,15 +123,6 @@ public sealed class SystemVocabulary
         SystemVariableKind.Parameter => "Paraméter / adat", SystemVariableKind.Structure => "Térkép és szerkezet",
         SystemVariableKind.Input => "Külső bemenet / óra", _ => "Megjelenítés"
     };
-    public static string KindHelp(SystemVariableKind kind) => kind switch {
-        SystemVariableKind.Stock => "Felhalmozódó állapot: értéke a be- és kiáramlások összegeként változik, és a következő lépésben visszahat.",
-        SystemVariableKind.Flow => "Időegységre jutó mennyiség, amely készletet tölt vagy apaszt.",
-        SystemVariableKind.Auxiliary => "Más értékekből lépésenként újraszámolt közbenső mennyiség.",
-        SystemVariableKind.Parameter => "Rögzített adat vagy definíció (faj, talaj, beállítás); szerkesztése tartalmi kérdés.",
-        SystemVariableKind.Structure => "Térkép, hálózat vagy nyilvántartás: a játékos és a pálya alakítja, nem folytonos dinamika.",
-        SystemVariableKind.Input => "A modellen kívülről érkezik: óra, seed vagy játékosparancs.",
-        _ => "Csak megjelenítés; nem hat vissza a szimulációra."
-    };
 }
 
 /// <summary>A process of the model: a catalogued rule or a project-defined flow or formula.</summary>

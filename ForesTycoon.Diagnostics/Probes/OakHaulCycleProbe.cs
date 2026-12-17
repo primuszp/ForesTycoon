@@ -8,7 +8,7 @@ using OpenTK.Mathematics;
 namespace ForesTycoon;
 
 /// <summary>Trace the shipped prescription using only the inventory and tree patches available to the renderer.</summary>
-internal sealed class OakHaulCycleProbe(string directory, bool inspectStand = false, bool inspectHandling = false)
+internal sealed class OakHaulCycleProbe(string directory, bool inspectStand = false, bool inspectHandling = false) : IViewProbe
 {
     private readonly HashSet<string> seen = new();
     private readonly Stopwatch timer = Stopwatch.StartNew();
@@ -18,9 +18,9 @@ internal sealed class OakHaulCycleProbe(string directory, bool inspectStand = fa
 
     private ulong? requestedAt;
     internal const float InspectionScale = 36;
-    internal bool InspectStand => inspectStand;
-    internal float CameraScale => inspectHandling ? 92 : InspectionScale;
-    internal void SetCamera(IsometricCamera camera)
+    public bool HidesTileHighlight => inspectStand;
+    public float FocusScale => inspectHandling ? 92 : InspectionScale;
+    public void SetCamera(IsometricCamera camera)
     {
         if (!inspectHandling) { ProcessorPickupProbe.SetInspectionAngle(camera); return; }
         camera.Yaw = camera.TargetYaw = contactStage < 2 ? -34 : -42;
@@ -29,7 +29,7 @@ internal sealed class OakHaulCycleProbe(string directory, bool inspectStand = fa
     private int inspectionFrames;
     private int contactStage;
 
-    internal bool Check(GameWorld world, WorldPresentationFrame frame, int width, int height, FixedStepClock clock = null, Action<Vector3> focus = null)
+    public bool Check(GameWorld world, WorldPresentationFrame frame, int width, int height, FixedStepClock clock = null, Action<Vector3> focus = null)
     {
         if (inspectStand) return CaptureStand(world, frame, width, height, clock, focus);
         var logistics = world.Logistics;

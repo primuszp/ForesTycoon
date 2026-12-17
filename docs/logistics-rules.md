@@ -280,6 +280,5 @@ A saját faanyagot a játékos a rakodóhoz rendelt teherautóval adja át az ü
 Megrendeléskor a beszállítás lefoglalja a fogadóhelyet és könyveli a beszerzési árat. A kész papír feladáskor lekötött készlet. Útmegszakításkor a rakomány a járművön marad, járható kerülőút megépítésekor folytatja az útját. A fuvardíj és a késztermék árbevétele az átvételkor kerül a könyvelésbe. A papírüzem készletei, az úton levő járművek és a három pénzügyi tétel a játék és a szerkesztő közös üzemi nézetében követhetők. A recept, a rendelési egység, a raktárkorlát, az engedélyezett útfelület, a vételár, a fuvardíj és az eladási ár a szabályszerkesztőben módosítható.
 
 ```sh
-dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --verify-paper-freight artifacts/paper-freight/game
-dotnet ForesTycoon.Editor/bin/Release/net8.0/ForesTycoon.Editor.dll --verify-paper-freight artifacts/paper-freight/editor
+dotnet ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll --verify-paper-freight artifacts/paper-freight/game
 ```

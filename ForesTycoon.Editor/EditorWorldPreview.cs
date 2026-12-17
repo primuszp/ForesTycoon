@@ -71,15 +71,6 @@ internal sealed class EditorWorldPreview : IDisposable
         return true;
     }
 
-    internal void FocusOnPickup(Vector3 point, float zoom)
-    {
-        ProcessorPickupProbe.SetInspectionAngle(camera);
-        var p = Vector3.TransformPosition(point, camera.CreateViewMatrix());
-        camera.Zoom = camera.TargetZoom = zoom;
-        camera.ScreenX = p.X - viewport.X / (2.0 * zoom);
-        camera.ScreenY = p.Y - viewport.Y / (2.0 * zoom);
-    }
-
     private void Navigate(Vector2i size, float dpi, float dt)
     {
         var io = ImGui.GetIO();

@@ -35,8 +35,8 @@ A 12 csempés, azonos magú tölgyesben 432 csemete indult. Az első ápolási i
 A páros próba Release fordítás után futtatható. A **--snapshots** kapcsoló a csemetés, a fiatalos és az idős állományról betölthető világmentést készít a táblázat mellé.
 
 ```sh
-dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --verify-compartment-rotation artifacts/compartments/oak-rotation.csv --snapshots
-dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --verify-compartment-rotation artifacts/compartments/oak-control.csv --control
+dotnet ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll --verify-compartment-rotation artifacts/compartments/oak-rotation.csv --snapshots
+dotnet ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll --verify-compartment-rotation artifacts/compartments/oak-control.csv --control
 ```
 
 ## Jobb termőhelyű tölgyes és gyérítési kontroll
@@ -46,8 +46,8 @@ A páros próba azonos maggal (42), a korábbi négyes helyett kettes terepszint
 Az eredeti telepítésből a 209. évben 43 tölgy maradt a gyérített és 50 a kontrollrészletben. Átlagos koronaátmérőjük 11,11 és 10,74 méter. Az összes élő egyedre, az újulattal együtt számított átlag 9,11 és 8,15 méter. A CSV külön oszlopban tartalmazza mindkét átlagot. A két futás mentéseit külön könyvtárban kell tartani.
 
 ```sh
-dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --verify-compartment-rotation artifacts/productive-oak/thinned/growth.csv --fertile-thinned
-dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --verify-compartment-rotation artifacts/productive-oak/control/growth.csv --fertile-control
+dotnet ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll --verify-compartment-rotation artifacts/productive-oak/thinned/growth.csv --fertile-thinned
+dotnet ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll --verify-compartment-rotation artifacts/productive-oak/control/growth.csv --fertile-control
 ```
 
 ## Vadkár a fiatal állományban
@@ -59,7 +59,7 @@ A szabályszerkesztő **Vadkár · vezérhajtás rágása** szabálya havonta a 
 Az ötéves bemutatóbirtok 16 × 16 csempés térképen, tölgyes erdőszegély mellett nevel 12 csempényi telepítést. A mentés elkészítése és megnyitása Release fordítás után:
 
 ```sh
-dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --verify-wildlife-browsing artifacts/wildlife-browsing/tolgyes-vadkar.world.json
+dotnet ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll --verify-wildlife-browsing artifacts/wildlife-browsing/tolgyes-vadkar.world.json
 dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --world artifacts/wildlife-browsing/tolgyes-vadkar.world.json
 dotnet ForesTycoon.Editor/bin/Release/net8.0/ForesTycoon.Editor.dll --world artifacts/wildlife-browsing/tolgyes-vadkar.world.json
 ```
@@ -73,8 +73,8 @@ A szabályszerkesztőben a **Vadkerítés építési egységára** gráf eFt/m-b
 Az ötéves összehasonlítás mindkét futásában azonos a terep, az induló 432 tölgy, a szomszédos erdőszegély és a szimuláció 18 000 lépése. A kezelt részletre az első lépés előtt kerül fel a kerítés.
 
 ```sh
-dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --verify-wildlife-browsing artifacts/fence/open.world.json
-dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --verify-wildlife-browsing artifacts/fence/fenced.world.json --fenced
+dotnet ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll --verify-wildlife-browsing artifacts/fence/open.world.json
+dotnet ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll --verify-wildlife-browsing artifacts/fence/fenced.world.json --fenced
 ```
 
 ### Kerítéskarbantartás
@@ -86,10 +86,10 @@ A **Vadkerítés éves állapotvesztése** alapértéke 0,20. A károsodás elő
 Azonos 432 fás tölgyesen, 215,09 m kerítéssel, öt szimulált év alatt javítás nélkül 190 élő fán összesen 6,40 m hajtásveszteség keletkezett. A negyedéves ütemezés 20 javítást végzett 215,09 eFt összköltséggel, a mért rágáskár nulla volt.
 
 ```sh
-dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --verify-wildlife-browsing artifacts/fence-maintenance/fenced.world.json --fenced
-dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --verify-wildlife-browsing artifacts/fence-maintenance/maintained.world.json --maintained
+dotnet ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll --verify-wildlife-browsing artifacts/fence-maintenance/fenced.world.json --fenced
+dotnet ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll --verify-wildlife-browsing artifacts/fence-maintenance/maintained.world.json --maintained
 ```
 
-Az áthaladás képi ellenőrzéséhez a játék és a szerkesztő egyaránt fogadja a `--verify-fence-passage MENTÉS open|closed KÉP.png` kapcsolót. Az ötéves tölgyes sérült mentésén az `open`, a karbantartotton a `closed` az elvárt eredmény. A próba a 137-es csempe felől, két oszlop között indít egy próbaszarvast a 136-os csempére a szokásos mozgási algoritmussal. A világ szünetel, a próbaállat kívül marad a mentett állományon. A játékablak és a szerkesztő élő diorámája az átkelési pontra állított kamerával készíti el a felvételt.
+Az áthaladás képi ellenőrzéséhez a Diagnostics program a `--verify-fence-passage MENTÉS open|closed KÉP.png` kapcsolót fogadja. Az ötéves tölgyes sérült mentésén az `open`, a karbantartotton a `closed` az elvárt eredmény. A próba a 137-es csempe felől, két oszlop között indít egy próbaszarvast a 136-os csempére a szokásos mozgási algoritmussal. A világ szünetel, a próbaállat kívül marad a mentett állományon. A játékablak az átkelési pontra állított kamerával készíti el a felvételt.
 
-A kétirányú kerítés szabad mozgásos próbája a játékban és a szerkesztőben egyaránt futtatható. A `--observe-fence-exit MENTÉS prepare KÖNYVTÁR` az ötéves karbantartott tölgyesből indul, kikapcsolja az ütemezett javítást, és az első természetes belépéskor elmenti az állapotot `inside.world.json` néven. Az `open` és a `repair` futás ennek a mentésnek a betöltésével indul. A másodikban az erdőrészlet azonnali javítási parancsot kap. Az állat mindkét esetben maga választ célt. A próba két szimulált évig követi ugyanazt az egyedet. Az `exit.json` napló a tényleges helyzetből mért csempeváltásokat és határátlépéskor a határszakasz nyitottságát rögzíti.
+A kétirányú kerítés szabad mozgásos próbája a Diagnostics programban futtatható. A `--observe-fence-exit MENTÉS prepare KÖNYVTÁR` az ötéves karbantartott tölgyesből indul, kikapcsolja az ütemezett javítást, és az első természetes belépéskor elmenti az állapotot `inside.world.json` néven. Az `open` és a `repair` futás ennek a mentésnek a betöltésével indul. A másodikban az erdőrészlet azonnali javítási parancsot kap. Az állat mindkét esetben maga választ célt. A próba két szimulált évig követi ugyanazt az egyedet. Az `exit.json` napló a tényleges helyzetből mért csempeváltásokat és határátlépéskor a határszakasz nyitottságát rögzíti.

@@ -39,8 +39,7 @@ A repó gyökeréből, visszaállított NuGet-csomagokkal a következő parancso
 dotnet build ForesTycoon.sln -c Release --no-restore
 dotnet test ForesTycoon.Tests -c Release --no-build
 dotnet publish ForesTycoon.Simulation -c Release --no-build -o artifacts/engine-refactor/headless
-dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --verify-oak-cycle artifacts/engine-refactor/final-game
-dotnet ForesTycoon.Editor/bin/Release/net8.0/ForesTycoon.Editor.dll --verify-oak-cycle artifacts/engine-refactor/final-editor
+dotnet ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll --verify-oak-cycle artifacts/engine-refactor/final-game
 ```
 
 A grafikus próba kilenc ponton rögzíti a szimulációs lépést és az anyag útját. A két naplóban a faanyag helye és mennyisége közvetlenül összevethető. A képernyőképek külön mutatják a tuskót, a feldolgozást, a sarangot, a járműveket és a fűrészmalmi átadást. Az önálló szimulációs csomag tényleges futási függőségeit a kimeneti `ForesTycoon.Simulation.deps.json` sorolja fel.
@@ -99,7 +98,7 @@ A Release tesztkészlet 2107 próbája átment. A tölgyes fuvarciklusának kile
 
 A publikált faegyedből a `ForestIndividualGenerator` számítja a talajon elfoglalt helyet, a törzs és a korona méreteit, valamint a szomszédos koronák hatását. Az élő egyedek részletes modellje, az álló holtfa és a távoli erdőpéldány ugyanebből a komponensből kapja a bemenetét. A részletességi szintek közötti váltáskor a koronaalak számítása továbbra is az adott terepdarab rögzített állapotát használja. A tereprajzoló ütemezi a látható terepdarabok munkáját, tárolja a grafikus puffereket és végrehajtja a rajzmeneteket. A lejtős talajon végzett teszt grafikus ablak nélkül hasonlítja össze minden ültetett tölgy tövét a terepfelület pontjával a részletes és a távoli ábrázolásban. [Egyedgenerátor](../ForesTycoon/Presentation/ForestIndividualGenerator.cs) · [Erdőegyedek tesztjei](../ForesTycoon.Tests/ForestIndividualTests.cs)
 
-Az álló tölgyes képi próbája mindkét Release alkalmazásban a `--inspect-oak-stand <kimeneti-könyvtár>` kapcsolóval indítható. A próba megállítja a szimulációt, a gyérítésre kijelölt terület első cellájára állítja a kamerát, és megvárja, amíg minden látható erdődarab eléri a rögzített közepes részletességet. A tényleges kameraközéppont, dőlés, elfordulás és képpontlépték ellenőrzése után a két ablak azonos méretű középső képkivágást ment.
+Az álló tölgyes képi próbája a Diagnostics programban a `--inspect-oak-stand <kimeneti-könyvtár>` kapcsolóval indítható. A próba megállítja a szimulációt, a gyérítésre kijelölt terület első cellájára állítja a kamerát, és megvárja, amíg minden látható erdődarab eléri a rögzített közepes részletességet. A tényleges kameraközéppont, dőlés, elfordulás és képpontlépték ellenőrzése után a játékablak középső képkivágást ment.
 
 ### Az erdőegyedek leválasztása utáni elfogadási mérés
 

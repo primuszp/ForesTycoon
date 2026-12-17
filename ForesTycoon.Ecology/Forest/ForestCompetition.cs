@@ -99,8 +99,6 @@ namespace ForesTycoon.Ecology
             }
             foreach (var cell in cells.Values) { cell.Count = 0; yield return 1; }
         }
-        internal void SnapshotPatch(IForestHabitat habitat, ForestTreeStore store, int id, double year)
-            => SimulationWork.Complete(SnapshotPatchWork(habitat, store, id, year));
         internal IEnumerable<int> SnapshotPatchWork(IForestHabitat habitat, ForestTreeStore store, int id, double year)
         {
             foreach (int unit in SnapshotTileWork(habitat, store, id, year)) yield return unit;

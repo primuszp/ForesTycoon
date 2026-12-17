@@ -69,13 +69,17 @@ namespace ForesTycoon
             if ((args.Length == 2 || args.Length == 3 && args[2] is "--control" or "--snapshots" or "--fertile-thinned" or "--fertile-control") && args[0] == "--verify-compartment-rotation") {
                 CompartmentRotationProbe.Run(args[1], Array.IndexOf(args, "--control") >= 0, Array.IndexOf(args, "--snapshots") >= 0, args.Contains("--fertile-thinned") || args.Contains("--fertile-control"), args.Contains("--fertile-thinned")); return;
             }
-            var haulCycle = args.Length == 2 && args[0] is ("--verify-oak-cycle" or "--inspect-oak-stand" or "--inspect-machine-cycle")
-                ? new OakHaulCycleProbe(args[1], args[0] == "--inspect-oak-stand", args[0] == "--inspect-machine-cycle") : null;
-            if (haulCycle != null) args = new[] { "--oak-haul" };
-            var paper = args.Length == 2 && args[0] == "--verify-paper-freight" ? new PaperFreightProbe(args[1]) : null;
-            if (paper != null) args = new[] { "--scene-project", PaperFreightProbe.CreateScene(args[1]) };
-            var pickup = args.Length == 2 && args[0] == "--verify-stem-pickup" ? new ProcessorPickupProbe(args[1]) : null;
-            if (pickup != null) args = new[] { "--scene-project", ProcessorPickupProbe.CreateScene(args[1]) };
+            IViewProbe probe = null;
+            if (args.Length == 2 && args[0] is "--verify-oak-cycle" or "--inspect-oak-stand" or "--inspect-machine-cycle") {
+                probe = new OakHaulCycleProbe(args[1], args[0] == "--inspect-oak-stand", args[0] == "--inspect-machine-cycle");
+                args = new[] { "--oak-haul" };
+            } else if (args.Length == 2 && args[0] == "--verify-paper-freight") {
+                probe = new PaperFreightProbe(args[1]);
+                args = new[] { "--scene-project", PaperFreightProbe.CreateScene(args[1]) };
+            } else if (args.Length == 2 && args[0] == "--verify-stem-pickup") {
+                probe = new ProcessorPickupProbe(args[1]);
+                args = new[] { "--scene-project", ProcessorPickupProbe.CreateScene(args[1]) };
+            }
             bool oakTour = args.Length == 2 && args[0] == "--capture-oak-tour";
             if (oakTour) args = new[] { "--oak-haul", "--capture-frame", args[1] };
             if (args.Length == 1 && args[0] == "--audio-smoke-test") { AudioSmokeTest.Run(); return; }
@@ -128,18 +132,18 @@ namespace ForesTycoon
             RenderBackendSelection.UseOpenGl();
             if (args.Length == 4 && args[0] == "--observe-fence-exit" && args[2] is "prepare" or "open" or "repair") {
                 using var observation = new Viewport(resumeWorld: args[1]) {
-                    WildlifeProbe = args[2] == "prepare" ? new FreeWildlifeProbe(args[3], true) : new FenceExitProbe(args[3], args[2] == "repair")
+                    Probe = args[2] == "prepare" ? new FreeWildlifeProbe(args[3], true) : new FenceExitProbe(args[3], args[2] == "repair")
                 };
                 observation.Run();
                 return;
             }
             if (args.Length == 3 && args[0] == "--observe-free-wildlife") {
-                using var observation = new Viewport(resumeWorld: args[1]) { WildlifeProbe = new FreeWildlifeProbe(args[2]) };
+                using var observation = new Viewport(resumeWorld: args[1]) { Probe = new FreeWildlifeProbe(args[2]) };
                 observation.Run();
                 return;
             }
             if (args.Length == 4 && args[0] == "--verify-fence-passage" && args[2] is "open" or "closed") {
-                using var window = new Viewport(resumeWorld: args[1]) { FenceProbe = new(args[3], args[2] == "open") };
+                using var window = new Viewport(resumeWorld: args[1]) { Probe = new FencePassageProbe(args[3], args[2] == "open") };
                 window.Run();
                 return;
             }
@@ -238,7 +242,7 @@ namespace ForesTycoon
                 ForestRenderSmokeTest.Run(forestLodSmoke);
                 return;
             }
-            GameLauncher.Main(args, haulCycle, pickup, paper, oakTour);
+            GameLauncher.Main(args, probe, oakTour);
         }
     }
 }

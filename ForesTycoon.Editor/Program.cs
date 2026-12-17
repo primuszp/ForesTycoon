@@ -49,39 +49,7 @@ namespace ForesTycoon.Editor
                 Console.WriteLine($"Exported {rules.Rules.Count} current rules and {rules.Connections().Length} dependencies: {destination}"); return;
             }
             RenderBackendSelection.UseOpenGl();
-            if (args.Length == 4 && args[0] == "--observe-fence-exit" && args[2] is "prepare" or "open" or "repair") {
-                using var observation = new EditorWindow(null, worldFile: args[1]) {
-                    WildlifeProbe = args[2] == "prepare" ? new FreeWildlifeProbe(args[3], true) : new FenceExitProbe(args[3], args[2] == "repair")
-                };
-                observation.Run();
-                return;
-            }
-            if (args.Length == 3 && args[0] == "--observe-free-wildlife") {
-                using var observation = new EditorWindow(null, worldFile: args[1]) { WildlifeProbe = new FreeWildlifeProbe(args[2]) };
-                observation.Run();
-                return;
-            }
-            if (args.Length == 4 && args[0] == "--verify-fence-passage" && args[2] is "open" or "closed") {
-                using var inspection = new EditorWindow(null, worldFile: args[1]) { FenceProbe = new(args[3], args[2] == "open") };
-                inspection.Run();
-                return;
-            }
             if (Array.Exists(args, a => a == "--window-lifecycle-smoke-test")) { WindowLifecycleSmokeTest.Run(); return; }
-            if (args.Length == 2 && args[0] == "--verify-stem-pickup") {
-                using var pickupWindow = new EditorWindow(ProcessorPickupProbe.CreateScene(args[1]), smoke: true, explicitProject: true) {
-                    PickupProbe = new(args[1])
-                };
-                pickupWindow.Run(); return;
-            }
-            if (args.Length == 2 && args[0] == "--verify-paper-freight") {
-                using var freightWindow = new EditorWindow(PaperFreightProbe.CreateScene(args[1]), smoke: true, explicitProject: true) { PaperProbe = new(args[1]) };
-                freightWindow.Run(); return;
-            }
-            if (args.Length == 2 && args[0] is ("--verify-oak-cycle" or "--inspect-oak-stand")) {
-                using var cycle = new EditorWindow(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath),
-                    smoke: true, explicitProject: true) { HaulCycle = new(args[1], args[0] == "--inspect-oak-stand") };
-                cycle.Run(); return;
-            }
             if (args.Length == 2 && args[0] == "--world-smoke-test") {
                 using var saved = new EditorWindow(null, smoke: true, worldFile: args[1], previewSmoke: true);
                 saved.Run();
@@ -127,11 +95,6 @@ namespace ForesTycoon.Editor
         private readonly bool accelerateSmoke;
         internal bool VerifyForestYear { get; init; }
         private readonly EditorWorldPreviewProbe previewProbe;
-        internal IWildlifeObservation WildlifeProbe { get; init; }
-        internal FencePassageProbe FenceProbe { get; init; }
-        internal ProcessorPickupProbe PickupProbe { get; init; }
-        internal PaperFreightProbe PaperProbe { get; init; }
-        internal OakHaulCycleProbe HaulCycle { get; init; }
         private double? smokeTargetYear;
         private readonly System.Diagnostics.Stopwatch smokeTimer = new();
         private int frames;
@@ -179,7 +142,6 @@ namespace ForesTycoon.Editor
                 if (startup.TryTake(out sandbox)) {
                     if (worldFile != null) editor.UseWorldFile(sandbox, worldFile);
                     if (VerifyForestYear) editor.ShowWorld(WorldTab.Map, MapLayer.Tracks);
-                    if (FenceProbe != null || WildlifeProbe != null) { editor.ShowWorldPreview = true; editor.Simulation.Clock.IsPaused = true; }
                     if (smoke) openingReference = OpeningSceneReference.Fingerprints(sandbox);
                 }
                 else
@@ -196,18 +158,6 @@ namespace ForesTycoon.Editor
                 preview ??= new EditorWorldPreview();
                 bool ready = sandbox.WithSpecies(() => preview.Draw(sandbox, editor.Simulation.Clock, FramebufferSize, scale.X, args.Time, IsFocused || previewProbe != null));
                 if (ready && previewProbe?.Check(preview, sandbox, editor.Simulation, FramebufferSize, VerifyForestYear) == true) Close();
-                if (ready && WildlifeProbe?.Check(sandbox, editor.Simulation.Clock, FramebufferSize.X, FramebufferSize.Y,
-                    p => preview.FocusOnPickup(p, 60)) == true) Close();
-                if (ready && FenceProbe != null && FenceProbe.Check(sandbox, FramebufferSize.X, FramebufferSize.Y,
-                    p => preview.FocusOnPickup(p, FencePassageProbe.PixelsPerWorldUnit))) Close();
-                if (ready && PickupProbe != null) {
-                    if (PickupProbe.Check(sandbox, preview.Frame, FramebufferSize.X, FramebufferSize.Y, editor.Simulation.Clock, p => preview.FocusOnPickup(p, 75 * scale.X))) Close();
-                }
-                if (ready && PaperProbe?.Check(sandbox, preview.Frame, FramebufferSize.X, FramebufferSize.Y, editor.Simulation.Clock) == true) Close();
-                if (ready && HaulCycle != null) {
-                    if (HaulCycle.Check(sandbox, preview.Frame, FramebufferSize.X, FramebufferSize.Y, editor.Simulation.Clock,
-                        p => preview.FocusOnPickup(p, OakHaulCycleProbe.InspectionScale))) Close();
-                }
                 if (!ready) ClearEditorFrame();
                 editor.DrawPreviewControls(sandbox, preview, ready);
             } else {
@@ -247,7 +197,7 @@ namespace ForesTycoon.Editor
                     editor.OpenSavedPreview(sandbox, worldFile);
                 } else if (VerifyForestYear && sandbox.Missions.Any(m => MissionGoal.IsEstate(m.Metric))) {
                     editor.ShowMissions(sandbox.Missions.ToList().FindIndex(m => MissionGoal.IsEstate(m.Metric)));
-                } else if (previewProbe != null || HaulCycle != null || PaperProbe != null || PickupProbe != null) editor.ShowWorldPreview = true;
+                } else if (previewProbe != null) editor.ShowWorldPreview = true;
                 else Close();
             }
             if (VerifyForestYear && frames == 7 && !editor.ShowWorldPreview) {

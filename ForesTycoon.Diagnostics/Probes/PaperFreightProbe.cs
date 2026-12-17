@@ -1,4 +1,5 @@
 using System;
+using OpenTK.Mathematics;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -7,7 +8,7 @@ using System.Linq;
 namespace ForesTycoon;
 
 /// <summary>Exercises the same command queue, published loads and rendered windows in both hosts.</summary>
-internal sealed class PaperFreightProbe(string directory)
+internal sealed class PaperFreightProbe(string directory) : IViewProbe
 {
     private readonly Stopwatch elapsed = Stopwatch.StartNew();
     private readonly HashSet<int> observed = new();
@@ -36,7 +37,9 @@ internal sealed class PaperFreightProbe(string directory)
         return path;
     }
 
-    internal bool Check(GameWorld world, WorldPresentationFrame frame, int width, int height, FixedStepClock clock)
+    public float FocusScale => 1;
+
+    public bool Check(GameWorld world, WorldPresentationFrame frame, int width, int height, FixedStepClock clock, Action<Vector3> focus = null)
     {
         if (elapsed.Elapsed.TotalMinutes > 4) throw new TimeoutException($"Paper freight phase {phase}, {world.Logistics.Status}");
         if (world.BoundaryPending) return false;

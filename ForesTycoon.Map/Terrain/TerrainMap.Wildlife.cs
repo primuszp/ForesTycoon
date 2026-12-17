@@ -7,9 +7,6 @@ namespace ForesTycoon.Map
     internal sealed partial class TerrainMap
     {
         internal ForesTycoon.Rules.GameplayProgram Gameplay { get; set; } = ForesTycoon.Rules.GameplayProgram.Default;
-        internal bool CanWildlifeWalkAt(float x,float y) =>
-            TryGetTileCoordinates(x,y,out int u,out int v,out _,out _) &&
-            TryGetWildlifeDestination(GetTile(u,v).Id,out _);
         internal bool TryGetWildlifeDestination(int id, out Vector3 position)
         {
             position = default;

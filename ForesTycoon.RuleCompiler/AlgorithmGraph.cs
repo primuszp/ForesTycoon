@@ -208,16 +208,6 @@ public sealed class AlgorithmBundle
     public static readonly string[] NodeKinds = Enum.GetNames<SyntaxKind>()
         .Where(k => !k.EndsWith("Trivia", StringComparison.Ordinal) && k is not ("None" or "List" or "BadToken"))
         .Order(StringComparer.Ordinal).ToArray();
-    public static string InsertNode(AlgorithmFile file, string kind)
-    {
-        if (file.Format != "csharp" || !Enum.TryParse<SyntaxKind>(kind, out var syntaxKind) || !NodeKinds.Contains(kind)) throw new ArgumentException("Ismeretlen művelet.");
-        bool token = kind.EndsWith("Token", StringComparison.Ordinal) || kind.EndsWith("Keyword", StringComparison.Ordinal);
-        var node = new AlgorithmNode { Id = "g" + Guid.NewGuid().ToString("N"), Kind = kind, Token = token,
-            Text = token ? SyntaxFacts.GetText(syntaxKind) ?? "" : "", Trailing = token ? " " : "" };
-        if (node.Text.Length == 0) node.Text = kind switch { "IdentifierToken" => "value", "NumericLiteralToken" => "0",
-            "StringLiteralToken" => "\"\"", "CharacterLiteralToken" => "'x'", _ => "" };
-        file.Nodes.Add(node); return node.Id;
-    }
     public static string InsertTemplate(AlgorithmFile file, int template)
     {
         string[] definitions = { "1.0", "a + b", "a * b", "a > b", "value = 0;", "if (condition) { } else { }", "while (condition) { }",

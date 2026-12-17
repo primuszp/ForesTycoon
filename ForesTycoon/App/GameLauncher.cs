@@ -6,15 +6,15 @@ namespace ForesTycoon
     // The game's start path, shared by the game exe and the diagnostics exe (which attaches probes).
     internal static class GameLauncher
     {
-        internal static void Main(string[] args, OakHaulCycleProbe haulCycle = null, ProcessorPickupProbe pickup = null, PaperFreightProbe paper = null, bool oakTour = false)
+        internal static void Main(string[] args, IViewProbe probe = null, bool oakTour = false)
         {
             // Background workers fill every core at high speeds; the frame thread must not wait behind them.
             System.Threading.Thread.CurrentThread.Priority = System.Threading.ThreadPriority.AboveNormal;
-            try { Run(args, haulCycle, pickup, paper, oakTour); }
+            try { Run(args, probe, oakTour); }
             catch (DisplayUnavailableException error) { Console.Error.WriteLine(error.Message); Environment.ExitCode = 1; }
         }
 
-        private static void Run(string[] args, OakHaulCycleProbe haulCycle, ProcessorPickupProbe pickup, PaperFreightProbe paper, bool oakTour)
+        private static void Run(string[] args, IViewProbe probe, bool oakTour)
         {
             if (args.Length > 0 && args[0] == "--oak-haul")
                 args = new[] { "--scene-project", OakHaulScenario.ScenePath }.Concat(args.Skip(1)).ToArray();
@@ -81,9 +81,7 @@ namespace ForesTycoon
                         Array.IndexOf(args, "--profile-frame-only") >= 0, profileSpeed,
                         Array.IndexOf(args, "--profile-pipelined") >= 0, Array.IndexOf(args, "--profile-cpu-passes") >= 0, network),
                     forestDetailMode: forestDetail, captureOakTour: oakTour);
-                game.HaulCycle = haulCycle;
-                game.PickupProbe = pickup;
-                game.PaperProbe = paper;
+                game.Probe = probe;
                 game.Run();
                 scenePath = game.NextSceneProject;
                 handoff = savedWorld = -1;

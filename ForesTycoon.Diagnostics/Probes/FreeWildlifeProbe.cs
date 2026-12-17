@@ -8,7 +8,7 @@ using OpenTK.Mathematics;
 namespace ForesTycoon;
 
 // Observe the existing herd at each completed fixed step. Births and despawns are not crossings.
-internal sealed class FreeWildlifeProbe(string output, bool saveInside = false) : IWildlifeObservation
+internal sealed class FreeWildlifeProbe(string output, bool saveInside = false) : IViewProbe
 {
     private sealed record Crossing(ulong Tick, int Animal, int From, int To, bool Entering, bool Open);
     private sealed record Query(ulong Tick, int Animal, int From, int To);
@@ -27,7 +27,11 @@ internal sealed class FreeWildlifeProbe(string output, bool saveInside = false) 
     private int[] insideAtRepair;
     private int maxPostRepairGaps;
 
-    public bool Check(GameWorld world, FixedStepClock clock, int width, int height, Action<Vector3> focus)
+    public float FocusScale => 60;
+    public bool PausesOnLoad => true;
+    public void SetCamera(IsometricCamera camera) => ProcessorPickupProbe.SetInspectionAngle(camera);
+
+    public bool Check(GameWorld world, WorldPresentationFrame frame, int width, int height, FixedStepClock clock, Action<Vector3> focus)
     {
         if (parcel == null) {
             Directory.CreateDirectory(output);

@@ -70,7 +70,7 @@ A vágásos gyérítés a vékonyabb vágható fákkal kezd. Az örökerdő szá
 A 8×6-os, 45 éves tölgyesen azonos 25%-os kerettel a gyérítési kijelölés 192 törzs és 21,26 m³, a szálalási kijelölés 192 törzs és 22,58 m³ volt. A két futás a kijelölés időpontjáig tartott. A törzstérkép újragenerálható a Release build után.
 
 ```sh
-dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --compare-stand-treatments artifacts/oak-transport/8x6 tolgyes.svg
+dotnet ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll --compare-stand-treatments artifacts/oak-transport/8x6 tolgyes.svg
 ```
 
 ![A két munkautasítás törzstérképe azonos tölgyesen](../images/preview/tolgyes-kezelesi-terv.png)

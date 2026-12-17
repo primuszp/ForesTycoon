@@ -8,7 +8,7 @@ using OpenTK.Mathematics;
 namespace ForesTycoon;
 
 /// <summary>Real editor felling followed by a normal processor order in a saved oak stand.</summary>
-internal sealed class ProcessorPickupProbe(string directory)
+internal sealed class ProcessorPickupProbe(string directory) : IViewProbe
 {
     private readonly Stopwatch timer = Stopwatch.StartNew();
     private Dictionary<ulong, float> before;
@@ -72,7 +72,10 @@ internal sealed class ProcessorPickupProbe(string directory)
         throw new InvalidDataException("No distinct processor approach in the test stand.");
     }
 
-    internal bool Check(GameWorld world, WorldPresentationFrame frame, int width, int height, FixedStepClock clock, Action<Vector3> focus)
+    public float FocusScale => 75;
+    public void SetCamera(IsometricCamera camera) => SetInspectionAngle(camera);
+
+    public bool Check(GameWorld world, WorldPresentationFrame frame, int width, int height, FixedStepClock clock, Action<Vector3> focus)
     {
         if (timer.Elapsed.TotalMinutes > 2) throw new TimeoutException("Processor did not reach the selected stem.");
         clock.IsPaused = true;

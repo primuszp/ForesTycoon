@@ -7,13 +7,8 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon;
 
-internal interface IWildlifeObservation
-{
-    bool Check(GameWorld world, FixedStepClock clock, int width, int height, Action<Vector3> focus);
-}
-
 // Both branches load the same saved tick. Track the animal by identity and its actual position.
-internal sealed class FenceExitProbe(string output, bool repair) : IWildlifeObservation
+internal sealed class FenceExitProbe(string output, bool repair) : IViewProbe
 {
     private sealed record Move(ulong Tick, int From, int To, bool Inside, bool? WireOpen);
     private readonly List<Move> moves = new();
@@ -24,7 +19,11 @@ internal sealed class FenceExitProbe(string output, bool repair) : IWildlifeObse
     private double startingWear;
     private bool disappeared;
 
-    public bool Check(GameWorld world, FixedStepClock clock, int width, int height, Action<Vector3> focus)
+    public float FocusScale => 60;
+    public bool PausesOnLoad => true;
+    public void SetCamera(IsometricCamera camera) => ProcessorPickupProbe.SetInspectionAngle(camera);
+
+    public bool Check(GameWorld world, WorldPresentationFrame frame, int width, int height, FixedStepClock clock, Action<Vector3> focus)
     {
         if (world.ForegroundPending || world.CommandPending) return false;
         var logistics = world.Logistics;

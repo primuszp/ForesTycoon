@@ -67,13 +67,12 @@ A végleges build három futásának képcsereközi maximuma 15,04, 15,97 és 15
 
 ## Megismételhető próbák
 
-Az első két parancs ugyanazt a tölgyes játékmentést várja. A szerkesztő hangpróbájához működő gép és hangkimenet szükséges. Az utolsó két parancs saját kezdőállapotból követi a gyérítést, a daruzást, a két sarangot, a teherautót és a malmot.
+Az első két parancs ugyanazt a tölgyes játékmentést várja. A szerkesztő hangpróbájához működő gép és hangkimenet szükséges. Az utolsó parancs saját kezdőállapotból követi a gyérítést, a daruzást, a két sarangot, a teherautót és a malmot.
 
 ```sh
 dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --world artifacts/engine-assessment/fuvar-480.save.json --smoke-test
 dotnet ForesTycoon.Editor/bin/Release/net8.0/ForesTycoon.Editor.dll --world-smoke-test artifacts/engine-assessment/fuvar-480.save.json
-dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --verify-oak-cycle artifacts/engine-assessment/game-cycle
-dotnet ForesTycoon.Editor/bin/Release/net8.0/ForesTycoon.Editor.dll --verify-oak-cycle artifacts/engine-assessment/editor-cycle
+dotnet ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll --verify-oak-cycle artifacts/engine-assessment/game-cycle
 ```
 
 ## Vonalrajzolás és a grafikus eszköz állapota
