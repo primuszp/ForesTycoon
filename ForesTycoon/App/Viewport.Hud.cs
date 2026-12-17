@@ -1347,6 +1347,7 @@ namespace ForesTycoon
             HudTheme.KeyValue("Tab", "út- vagy sínszakasz kanyarjának fordítása");
             HudTheme.KeyValue("B", "buldózer");
             HudTheme.KeyValue("I", "infó: a kurzor alatti csempe adatai");
+            HudTheme.KeyValue("P", "erdőrészletek a terepen: be / ki");
             HudTheme.KeyValue("Space", "szünet");
             HudTheme.KeyValue("V / F / K / M / G", "járművek / erdészet / környezet / erdőgazdálkodás / grafika");
             HudTheme.KeyValue("F12", "fejlesztői eszközök");
@@ -1386,6 +1387,7 @@ namespace ForesTycoon
                 case GameShortcut.Developer: showDeveloper = !showDeveloper; return true;
                 case GameShortcut.Help: showHelp = !showHelp; return true;
                 case GameShortcut.Info: ToggleInfo(); return true;
+                case GameShortcut.Compartments: showCompartmentLayer = !showCompartmentLayer; return true;
                 case GameShortcut.ResetCamera: ResetCamera(); return true;
                 case GameShortcut.Bulldoze: verb = Verb.Build; SelectTool(TerrainEditTool.Bulldoze); return true;
             }

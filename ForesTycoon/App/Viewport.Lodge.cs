@@ -232,7 +232,7 @@ namespace ForesTycoon
             ImGui.SameLine(0, gap);
             HealthRing(forest.StandCount > 0 ? forest.AverageHealth : 0);
             const float Small = 30f;
-            float buttons = ImGui.GetWindowWidth() - 14 - 7 * Small - 6 * ImGui.GetStyle().ItemSpacing.X;
+            float buttons = ImGui.GetWindowWidth() - 14 - 8 * Small - 7 * ImGui.GetStyle().ItemSpacing.X;
             if (world.Tuning[Tune.ForestWorkReach] > 0 && Width >= 980) {
                 if (ImGui.GetItemRectMax().X + 330 < buttons) ImGui.SameLine(0, 24);
                 DrawFinanceSummary();
@@ -245,6 +245,8 @@ namespace ForesTycoon
             WindowToggle("environment", GameIcon.Environment, ref showEnvironment, Small, "Környezet", "K", "Időjárás, talaj, gyökérzónavíz csempénként.");
             ImGui.SameLine();
             WindowToggle("graphics", GameIcon.Graphics, ref showGraphics, Small, "Grafika", "G", "Diorama hatások, fény, árnyék és minőség.");
+            ImGui.SameLine();
+            WindowToggle("compartments", GameIcon.Compartments, ref showCompartmentLayer, Small, "Erdőrészletek", "P", "A felvett erdőrészletek határa és neve a terepen.");
             ImGui.SameLine();
             if (HudTheme.IconButton("camera", GameIcon.Camera, Small, false, "Kamera alaphelyzet", "Home", "Visszaállítja a nézetet a teljes birtokra."))
                 ResetCamera();

@@ -378,7 +378,10 @@ namespace ForesTycoon
                 case 990: Save("28-rail-ghost"); break;
                 case 991: interaction.CancelGesture(); SelectTool(TerrainEditTool.Inspect); ResetCamera(); break;
                 case 1010: Save("30-compartment-plates"); break;
-                case 1011: Close(); break;
+                // Ordinary play with the compartment layer on: thin lines and names, no wash.
+                case 1011: if (world.TryGetTileCenter(captureParcelTile, out var layer)) FocusOn(layer, 30); break;
+                case 1030: Save("31-compartment-layer"); break;
+                case 1031: Close(); break;
             }
         }
 

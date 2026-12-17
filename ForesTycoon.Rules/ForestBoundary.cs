@@ -44,30 +44,60 @@ public static class ForestBoundary
     }
 
     // A compartment's border runs along tile edges, so a road can always follow it. It sits a little inside the
-    // compartment: two neighbours draw two parallel lines, each in its own colour, never one over the other.
-    public static IEnumerable<Span> TileOutline(int[] tiles, int rows, float inset = .08f)
+    // compartment, so two neighbours draw two parallel lines in their own colours, and every corner turns in a
+    // short arc. The world-space path is cut at tile edges into per-tile spans.
+    public static IEnumerable<Span> TileOutline(int[] tiles, int rows, float inset = .1f, float radius = .3f)
     {
         var owned = tiles.ToHashSet();
         (int X, int Y)[] corners = [(0,0), (1,0), (1,1), (0,1)];
         (int X, int Y)[] normals = [(0,-1), (1,0), (0,1), (-1,0)];
         bool Has(int x, int y) => x >= 0 && (uint)y < (uint)rows && owned.Contains(x * rows + y);
+        var spans = new List<Span>();
         foreach (int tile in tiles) {
             int x = tile / rows, y = tile % rows;
             for (int i = 0; i < 4; i++) {
                 var n = normals[i];
                 if (Has(x+n.X, y+n.Y)) continue;
                 var a = corners[i]; var b = corners[(i+1)%4];
-                int dx = b.X-a.X, dy = b.Y-a.Y; // along the side; the tile before is -d, the tile after is +d
-                float ax = a.X-n.X*inset, ay = a.Y-n.Y*inset, bx = b.X-n.X*inset, by = b.Y-n.Y*inset;
-                bool beforeOwned = Has(x-dx, y-dy), afterOwned = Has(x+dx, y+dy);
-                float s0 = !beforeOwned ? inset : 0, s1 = !afterOwned ? 1-inset : 1;
-                yield return new(tile, ax+dx*s0, ay+dy*s0, ax+dx*s1, ay+dy*s1);
-                // At an inner corner the line runs on into the neighbouring tile to meet the other side's line.
-                if (beforeOwned && Has(x-dx+n.X, y-dy+n.Y))
-                    yield return new(tile-dx*rows-dy, ax+dx*(1-inset), ay+dy*(1-inset), ax+dx, ay+dy);
-                if (afterOwned && Has(x+dx+n.X, y+dy+n.Y))
-                    yield return new(tile+dx*rows+dy, bx-dx, by-dy, bx-dx+dx*inset, by-dy+dy*inset);
+                int dx = b.X-a.X, dy = b.Y-a.Y; // along the side: the tile before is -d, the tile after is +d
+                // The corner point at each end, measured along the side from the tile corner: inside (convex), beyond (inner corner) or none.
+                float Turn(int sx, int sy) => !Has(x+sx, y+sy) ? inset : Has(x+sx+n.X, y+sy+n.Y) ? -inset : float.NaN;
+                float start = Turn(-dx, -dy), end = Turn(dx, dy);
+                float ax = x+a.X-n.X*inset, ay = y+a.Y-n.Y*inset, bx = x+b.X-n.X*inset, by = y+b.Y-n.Y*inset;
+                float s0 = float.IsNaN(start) ? 0 : start + radius, s1 = float.IsNaN(end) ? 1 : 1 - end - radius;
+                Cut(spans, rows, ax+dx*s0, ay+dy*s0, ax+dx*s1, ay+dy*s1);
+                if (float.IsNaN(end)) continue;
+                // The arc to the next side: inward at a convex corner, outward at an inner one.
+                float qx = bx-dx*end, qy = by-dy*end, turn = end > 0 ? -1 : 1;
+                float px = qx-dx*radius, py = qy-dy*radius;
+                for (int k = 1; k <= 6; k++) {
+                    float t = k/6f, u = 1-t;
+                    float nx = u*u*(qx-dx*radius) + 2*u*t*qx + t*t*(qx+turn*n.X*radius);
+                    float ny = u*u*(qy-dy*radius) + 2*u*t*qy + t*t*(qy+turn*n.Y*radius);
+                    Cut(spans, rows, px, py, nx, ny);
+                    px = nx; py = ny;
+                }
             }
+        }
+        return spans;
+    }
+
+    // One world-space segment, in tile units, cut where it crosses a tile edge.
+    private static void Cut(List<Span> spans, int rows, float ax, float ay, float bx, float by)
+    {
+        if (ax == bx && ay == by) return;
+        Span<float> breaks = stackalloc float[8];
+        int count = 0;
+        breaks[count++] = 0; breaks[count++] = 1;
+        for (int g = (int)MathF.Floor(Math.Min(ax, bx)) + 1; g < Math.Max(ax, bx) && count < 8; g++) breaks[count++] = (g - ax) / (bx - ax);
+        for (int g = (int)MathF.Floor(Math.Min(ay, by)) + 1; g < Math.Max(ay, by) && count < 8; g++) breaks[count++] = (g - ay) / (by - ay);
+        breaks[..count].Sort();
+        for (int k = 1; k < count; k++) {
+            float t0 = breaks[k-1], t1 = breaks[k];
+            if (t1 <= t0) continue;
+            float mx = ax + (bx-ax)*(t0+t1)/2, my = ay + (by-ay)*(t0+t1)/2;
+            int x = (int)MathF.Floor(mx), y = (int)MathF.Floor(my);
+            spans.Add(new(x * rows + y, ax + (bx-ax)*t0 - x, ay + (by-ay)*t0 - y, ax + (bx-ax)*t1 - x, ay + (by-ay)*t1 - y));
         }
     }
 

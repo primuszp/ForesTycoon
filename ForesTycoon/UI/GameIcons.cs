@@ -14,7 +14,7 @@ namespace ForesTycoon
         Spruce, Birch, Oak, Beech,
         Sun, Cloud, Rain, Storm, Thermometer, Calendar, Timber, Lightning, Speedometer,
         RoadRepair, Macadam, SkidTrail, SkidTrailRemove, Depot, Forwarder, TimberRemove, Canal, Thin, Tend,
-        Office, Bulldoze, DirtRoad, Info
+        Office, Bulldoze, DirtRoad, Info, Compartments
     }
 
     /// <summary>
@@ -87,6 +87,16 @@ namespace ForesTycoon
                     c.RectFilled(0.30f, 0.66f, 0.82f, 0.82f, Rgb(40, 40, 42));
                     c.Poly(Rgb(110, 114, 120), 0.10f, 0.36f, 0.24f, 0.36f, 0.24f, 0.84f, 0.06f, 0.84f);
                     c.RectFilled(0.00f, 0.70f, 0.06f, 0.84f, Wood);
+                    break;
+                case GameIcon.Compartments:
+                    // An isometric meadow tile split into two compartments, each with its own coloured border.
+                    c.Poly(Leaf, 0.50f, 0.14f, 0.96f, 0.44f, 0.50f, 0.74f, 0.04f, 0.44f);
+                    c.Poly(DarkLeaf, 0.04f, 0.44f, 0.50f, 0.74f, 0.50f, 0.84f, 0.04f, 0.54f);
+                    c.Poly(Earth, 0.50f, 0.74f, 0.96f, 0.44f, 0.96f, 0.54f, 0.50f, 0.84f);
+                    c.Line(0.20f, 0.44f, 0.50f, 0.25f, Amber, 1.4f); c.Line(0.50f, 0.25f, 0.62f, 0.33f, Amber, 1.4f);
+                    c.Line(0.62f, 0.33f, 0.32f, 0.52f, Amber, 1.4f); c.Line(0.32f, 0.52f, 0.20f, 0.44f, Amber, 1.4f);
+                    c.Line(0.68f, 0.37f, 0.80f, 0.44f, Water, 1.4f); c.Line(0.80f, 0.44f, 0.50f, 0.63f, Water, 1.4f);
+                    c.Line(0.50f, 0.63f, 0.38f, 0.56f, Water, 1.4f); c.Line(0.38f, 0.56f, 0.68f, 0.37f, Water, 1.4f);
                     break;
                 case GameIcon.Info:
                     c.Circle(0.50f, 0.50f, 0.36f, ink, 1.1f);

@@ -319,8 +319,11 @@ sealed partial class Viewport
 
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<ForestCompartment, ForestBoundary.Span[]> plateEdges = new();
 
-    // Compartments show on the ground whenever the forest is the subject: with the forestry tools and while looking.
-    private bool ShowCompartmentPlates => ShowCompartmentSelection || TodoLens || interaction.ActiveTool == TerrainEditTool.Inspect && !showManagement;
+    // Compartments show in full whenever the forest is the subject: with the forestry tools and in the Todo lens.
+    private bool ShowCompartmentPlates => ShowCompartmentSelection || TodoLens;
+    // The compartment layer (P): in ordinary play every compartment keeps a thin line in its colour and its name.
+    private bool showCompartmentLayer = true;
+    private bool CompartmentLayerShown => showCompartmentLayer && !showManagement && !ShowCompartmentPlates;
     // Split cuts across the longer axis at the median; merge offers each touching neighbour whose union stays convex.
     private void DrawSplitAndMerge(ForestCompartment parcel, Func<string, GameIcon, string, bool, bool> ActionButton)
     {
@@ -406,8 +409,14 @@ sealed partial class Viewport
         var plates = world.CompartmentPlates;
         if (plates == null) return;
         plates.Clear();
-        if (!ShowCompartmentPlates || world.Logistics == null) return;
+        if (world.Logistics == null || !ShowCompartmentPlates && !CompartmentLayerShown) return;
         var hovered = HoveredCompartment;
+        if (CompartmentLayerShown) {
+            foreach (var parcel in world.Logistics.Compartments)
+                plates.Add(new(parcel.Tiles, plateEdges.GetValue(parcel, p => CompartmentSelection.Edges(p.Tiles, world)),
+                    CompartmentPanel.Colour(parcel.Number), Lit: parcel == hovered, Faint: true));
+            return;
+        }
         bool todo = TodoLens;
         var toolWork = ToolWork;
         foreach (var parcel in world.Logistics.Compartments) {
@@ -452,7 +461,7 @@ sealed partial class Viewport
         selection.Select(world, management.SelectedTile);
         projectedStems.Clear();
         projectedPreview = selection.Preview;
-        if (!ShowCompartmentSelection) { if (TodoLens) DrawCompartmentNames(null); return; }
+        if (!ShowCompartmentSelection) { if (TodoLens || CompartmentLayerShown) DrawCompartmentNames(null); return; }
         var parcel = selection.Parcel;
         if (!selection.Drawing) { DrawSuggestionOutlines(); DrawHoveredCompartmentLabel(parcel); }
         var edges = selection.Drawing ? selection.DraftOutline : selection.Outline;
@@ -524,6 +533,9 @@ sealed partial class Viewport
         DrawCompartmentNames(parcel);
     }
 
+    private float TilePixels(int tile) =>
+        WorldToScreen(world.SelectionPoint(tile, 0, .5f), out var a) && WorldToScreen(world.SelectionPoint(tile, 1, .5f), out var b) ? Vec2.Distance(a, b) : 0;
+
     // Every other compartment carries its name in its own colour, so the terrain reads like a forest map.
     private void DrawCompartmentNames(ForestCompartment selected)
     {
@@ -531,6 +543,8 @@ sealed partial class Viewport
         var draw = ImGui.GetBackgroundDrawList();
         foreach (var parcel in world.Logistics.Compartments) {
             if (parcel == selected) continue;
+            // From far away the layer keeps its lines and drops its names, so the estate does not fill with plates.
+            if (CompartmentLayerShown && TilePixels(LabelTile(parcel)) < 14) continue;
             var (state, due) = StateOf(parcel);
             var colour = TodoLens ? StateColour(state, due) : CompartmentPanel.Colour(parcel.Number);
             if (!PlaceWorldLabel(LabelTile(parcel), world.Logistics.CompartmentName(parcel.Number), colour, out var at)) continue;

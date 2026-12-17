@@ -211,7 +211,7 @@ public class ForestryOfficeTests
     }
 
     [Fact]
-    public void TileOutlineIsOneClosedInsetLoopAlongTileEdges()
+    public void TileOutlineIsOneClosedInsetLoopWithRoundedCorners()
     {
         const int rows = 16;
         // An L (one inner corner): a 3×1 bar along x and a 1×3 leg along y sharing tile (2,2).
@@ -219,13 +219,14 @@ public class ForestryOfficeTests
         var spans = ForestBoundary.TileOutline(tiles, rows).ToList();
         Assert.All(spans, s => Assert.True(s.U0 is >= 0 and <= 1 && s.V0 is >= 0 and <= 1 && s.U1 is >= 0 and <= 1 && s.V1 is >= 0 and <= 1));
         Assert.All(spans, s => Assert.Contains(s.Tile, tiles));
-        // Every span is horizontal or vertical, and every end meets exactly one other end: one closed loop.
-        Assert.All(spans, s => Assert.True(Math.Abs(s.U0 - s.U1) < 1e-5f || Math.Abs(s.V0 - s.V1) < 1e-5f));
+        // Every end meets exactly one other end: one closed loop.
         var ends = spans.SelectMany(s => new[] { (MathF.Round(s.Tile / rows + s.U0, 3), MathF.Round(s.Tile % rows + s.V0, 3)),
             (MathF.Round(s.Tile / rows + s.U1, 3), MathF.Round(s.Tile % rows + s.V1, 3)) }).ToList();
         Assert.All(ends.GroupBy(e => e), g => Assert.Equal(2, g.Count()));
         // The line sits inside: nothing lies on the outer tile edges.
         Assert.DoesNotContain(ends, e => e.Item1 is 2f or 5f || e.Item2 is 2f or 5f);
+        // Corners are arcs: the sharp inset corner of the L's outer bend is not on the line.
+        Assert.DoesNotContain(ends, e => Math.Abs(e.Item1 - 2.1f) < .01f && Math.Abs(e.Item2 - 2.1f) < .01f);
     }
 
     [Fact]
