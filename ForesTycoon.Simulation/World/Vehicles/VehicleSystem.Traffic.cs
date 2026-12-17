@@ -123,6 +123,19 @@ sealed partial class VehicleSystem
 
     private readonly List<(int Tile, int Index)> crossings = new();
 
+    /// <summary>Whether a rig's body, from RearClearance behind its reference axle to its front, covers the tile.</summary>
+    internal bool RigCovers(int tile)
+    {
+        foreach (var v in vehicles) {
+            int last = v.Route.Length - 1;
+            double at = VehicleRoadRoute.Directed(v.RoutePosition, last, out int sign);
+            double rear = at - sign * RearClearance, front = at + sign * .45;
+            int lo = Math.Max(0, (int)Math.Round(Math.Min(rear, front))), hi = Math.Min(last, (int)Math.Round(Math.Max(rear, front)));
+            for (int i = lo; i <= hi; i++) if (v.Route[i] == tile) return true;
+        }
+        return false;
+    }
+
     private static bool SameLane(Approach a, Approach b) =>
         a.From >= 0 && a.From == b.From || a.To >= 0 && a.To == b.To;
     private static bool Ahead(Approach b, Approach a) =>

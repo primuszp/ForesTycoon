@@ -482,7 +482,7 @@ public class ForestRailTests
     {
         using var world = Flat();
         var l = world.Logistics;
-        var line = new RailLine { From = -1, To = -1, Tiles = Enumerable.Range(147, 11).ToArray(), Running = true };
+        var line = new RailLine { From = -1, To = -1, Tiles = Enumerable.Range(147, 11).ToArray(), Running = true, Cargo = 1 };
         l.Railways.Add(line);
         const int crossing = 152, at = 5;
         for (double p = 0; p <= 10; p += .25) {
@@ -513,5 +513,60 @@ public class ForestRailTests
         stalled = false;
         for (int i = 0; i < 900; i++) l.Update(1d / 30);
         Assert.Equal(10, line.Position);
+    }
+
+    [Fact]
+    public void IdleTrainAtTheLandingLeavesTheBarrierUp()
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        var line = new RailLine { From = -1, To = -1, Tiles = Enumerable.Range(147, 11).ToArray(), Running = true };
+        l.Railways.Add(line);
+        const int crossing = 149;
+        Assert.False(l.BarrierDown(crossing)); // waiting for cargo
+        line.Cargo = 1;
+        line.Dwell = .5;
+        Assert.False(l.BarrierDown(crossing)); // loading
+        for (int i = 0; i < 30 && line.Position == 0; i++) l.Update(1d / 30);
+        Assert.True(line.Position > 0);
+        Assert.True(l.BarrierDown(crossing));
+    }
+
+    [Fact]
+    public void TrainWaitsForBrokenRigWhoseTrailerCoversTheCrossing()
+    {
+        using var world = Flat();
+        world.Map.BuildRoadTilePath(120, 184);
+        BuildTrack(world, 147, 157);
+        const int crossing = 152, at = 5;
+        var l = world.Logistics;
+        var truck = l.Vehicles.SpawnTransit([120, 136, 152, 168, 184]);
+        for (int i = 0; i < 3000 && truck.RoutePosition < 3; i++) l.Vehicles.Update(1d / 30);
+        Assert.InRange(truck.RoutePosition, 3, 3.3);
+        truck.Broken = true;
+        Assert.False(world.Map.HasMobileObject(crossing)); // the cab is past it
+        var line = new RailLine { From = -1, To = -1, Tiles = Enumerable.Range(147, 11).ToArray(), Running = true, Cargo = 1 };
+        l.Railways.Add(line);
+        for (int i = 0; i < 900; i++) l.Update(1d / 30);
+        Assert.True(line.Position < at - .5, line.Position.ToString());
+        truck.Broken = false;
+        for (int i = 0; i < 3000 && !truck.TransitArrived; i++) l.Vehicles.Update(1d / 30);
+        for (int i = 0; i < 900; i++) l.Update(1d / 30);
+        Assert.Equal(10, line.Position);
+    }
+
+    [Fact]
+    public void TrainPastTheHoldPointStillWaitsBeforeEnteringAnOccupiedCrossing()
+    {
+        using var world = Flat();
+        world.Map.BuildRoadTilePath(136, 168);
+        BuildTrack(world, 147, 157);
+        const int crossing = 152, at = 5;
+        var l = world.Logistics;
+        var line = new RailLine { From = -1, To = -1, Tiles = Enumerable.Range(147, 11).ToArray(), Running = true, Cargo = 1, Position = at - 1 };
+        l.Railways.Add(line);
+        world.Map.MobileOccupied = t => t == crossing;
+        for (int i = 0; i < 300; i++) l.Update(1d / 30);
+        Assert.Equal(at - 1, line.Position);
     }
 }

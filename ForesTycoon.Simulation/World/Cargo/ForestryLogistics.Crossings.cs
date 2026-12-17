@@ -15,12 +15,19 @@ internal sealed partial class ForestryLogistics
     internal bool BarrierDown(int tile)
     {
         foreach (var line in Railways) {
-            if (!line.Running) continue;
+            if (!Moving(line)) continue;
             int i = Array.IndexOf(line.Tiles, tile);
             if (i >= 0 && Math.Abs(i - line.Position) <= BarrierReach) return true;
         }
         return false;
     }
+
+    // Only a train about to move lowers barriers; one idle or dwelling at a terminal leaves the road open.
+    private static bool Moving(RailLine line) => line.Running && line.Dwell == 0 &&
+        (line.Returning || line.Cargo > 0 && line.Position < line.Tiles.Length - 1);
+
+    // Machines by tile, road rigs by the whole body: a rig whose cab has cleared can still block with its trailer.
+    private bool CrossingOccupied(int tile) => terrain.HasMobileObject(tile) || Vehicles?.RigCovers(tile) == true;
 
     /// <summary>0 open … 1 closed.</summary>
     internal float BarrierClosure(int tile) =>
@@ -34,19 +41,18 @@ internal sealed partial class ForestryLogistics
         }
     }
 
-    /// <summary>Clamps a move from <paramref name="old"/> to <paramref name="next"/> short of a crossing a vehicle still stands on.</summary>
+    /// <summary>Clamps a move from <paramref name="old"/> to <paramref name="next"/> short of an occupied crossing.
+    /// Rechecked every tick until the train has entered the crossing tile.</summary>
     private double HoldBeforeBlockedCrossing(RailLine line, double old, double next)
     {
         int sign = Math.Sign(next - old);
         if (sign == 0) return next;
-        int first = (int)Math.Ceiling(Math.Min(old, next) + CrossingHold * sign - 1e-9);
-        int last = (int)Math.Floor(Math.Max(old, next) + CrossingHold * sign + 1e-9);
-        for (int k = 0; k <= last - first; k++) {
-            int i = sign > 0 ? first + k : last - k;
-            if (i < 0 || i >= line.Tiles.Length) continue;
+        for (int i = sign > 0 ? (int)Math.Floor(old) : (int)Math.Ceiling(old);
+             i >= 0 && i < line.Tiles.Length && sign * (i - next) <= CrossingHold + 1e-9; i += sign) {
+            if (sign * (i - old) <= .5) continue; // already on it
             int tile = line.Tiles[i];
-            if (terrain.IsLevelCrossing(tile) && terrain.HasMobileObject(tile))
-                return Math.Clamp(i - CrossingHold * sign, Math.Min(old, next), Math.Max(old, next));
+            if (terrain.IsLevelCrossing(tile) && CrossingOccupied(tile))
+                return sign > 0 ? Math.Max(old, Math.Min(next, i - CrossingHold)) : Math.Min(old, Math.Max(next, i + CrossingHold));
         }
         return next;
     }
