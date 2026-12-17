@@ -68,7 +68,8 @@ sealed partial class Viewport
         bool afford = world.CanAfford(e.Cost);
         HudTheme.IconText(GameIcon.Road, $"{SurfaceName(interaction.RoadSurface)} · {StrokeLength(world.RoadPreviewCount)} · ~{e.Cost:N0} eFt · {HudTheme.Timber(e.Timber)} fa",
             afford ? null : HudTheme.Bad);
-        if (e.InvalidTile >= 0) ImGui.TextWrapped($"Akadály a(z) #{e.InvalidTile} csempén. Fordítsd meg a kanyart (Tab), vagy módosítsd a nyomvonalat.");
+        if (e.InvalidTile >= 0 && world.Logistics.CrossingProblem(e.InvalidTile) is { } crossing) ImGui.TextWrapped(crossing);
+        else if (e.InvalidTile >= 0) ImGui.TextWrapped($"Akadály a(z) #{e.InvalidTile} csempén. Fordítsd meg a kanyart (Tab), vagy módosítsd a nyomvonalat.");
         else if (!e.HasLanding) ImGui.TextWrapped("Nincs szabad saranghely a kitermelt fához.");
         else if (!afford) ImGui.TextWrapped("Nincs rá fedezet, a hitelkeret sem elég.");
         else ImGui.TextDisabled(e.Connected ? "Csatlakozik az úthálózathoz" : "Különálló útszakasz");

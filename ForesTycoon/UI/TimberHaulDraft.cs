@@ -14,7 +14,7 @@ internal sealed class TimberHaulDraft
     internal HaulStop Next => !Order.Direct && Order.Compartment <= 0 ? HaulStop.Compartment : Order.StackId <= 0 ? HaulStop.Stack :
         Order.MillTile < 0 ? HaulStop.Mill : HaulStop.Review;
 
-    internal void Begin(ForestryLogistics logistics, RailLine line = null)
+    internal void Begin(ForestryLogistics logistics, RailService line = null)
     {
         carrierChosen = FromRailway = line != null;
         var processor = logistics.Machines.Find(m => m.Kind == ForestMachineKind.Harvester && !m.Working && !m.Upkeep.ServiceBooked)

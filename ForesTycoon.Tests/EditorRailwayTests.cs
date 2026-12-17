@@ -52,7 +52,7 @@ public sealed class EditorRailwayTests
         Assert.Empty(world.SceneProblems);
         var line = Assert.Single(world.Logistics.Railways);
         Assert.False(line.Running);
-        Assert.Equal(preview.Tiles, line.Tiles);
+        Assert.Equal(preview.Tiles, line.Route);
         Assert.Equal(83, Assert.Single(world.Logistics.Stacks).Tile);
         document.Load(RuleProject.FromJson(document.Capture().ToJson()));
         var scene = document.Scene;

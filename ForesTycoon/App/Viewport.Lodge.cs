@@ -799,7 +799,7 @@ namespace ForesTycoon
                         dl.AddLine(centre, (centre + Centre(neighbours[i])) * .5f, ink, thickness);
                 }
             }
-            var lines = world.Logistics.AllTracks;
+            var lines = world.Logistics.Tracks;
             int total = world.Map.RoadCount + world.Map.SkidTrailCount;
             foreach (var line in lines) total += line.Tiles.Length;
             if (total <= 900) {
@@ -831,7 +831,7 @@ namespace ForesTycoon
             }
             foreach (var line in world.Logistics.Railways) {
                 int k = (int)line.Position;
-                var p = NVec2.Lerp(Centre(line.Tiles[k]), Centre(line.Tiles[Math.Min(k + 1, line.Tiles.Length - 1)]), (float)(line.Position - k));
+                var p = NVec2.Lerp(Centre(line.Route[k]), Centre(line.Route[Math.Min(k + 1, line.Route.Length - 1)]), (float)(line.Position - k));
                 dl.AddCircleFilled(p, 4.5f, rim);
                 dl.AddCircleFilled(p, 3, line.Cargo > 0 ? trail : rail);
             }

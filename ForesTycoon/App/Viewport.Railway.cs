@@ -94,16 +94,17 @@ sealed partial class Viewport
         }
         if (railPending is { } pending && !world.HasQueuedOrRunningCommands) {
             railPending = null;
-            bool built = l.AllTracks.Any(p => p.From == pending.From && p.To == pending.To && p.Tiles.SequenceEqual(pending.Tiles));
+            bool built = l.Tracks.Any(p => p.From == pending.From && p.To == pending.To && p.Tiles.SequenceEqual(pending.Tiles));
             ShowToast(l.Status, built ? HudTheme.Good : HudTheme.Bad, pending.Edit.Start);
             if (built && pending.From >= 0 && pending.To >= 0 &&
                 interaction.ActiveTool is TerrainEditTool.RailTrack or TerrainEditTool.RailStation) OpenRailway(false);
         }
         if (!BeginGameWindow("Erdei kisvasút", ref showRailway, new Vec2(Width - 396, 154), 372)) return;
         if (ImGui.Button("Pálya építése")) OpenRailway(true);
-        if (l.UnfinishedTracks.Count > 0) {
+        int unfinished = l.Tracks.Count(p => !p.Complete);
+        if (unfinished > 0) {
             ImGui.SameLine();
-            if (ImGui.Button($"Állomások · {l.UnfinishedTracks.Count} pálya")) {
+            if (ImGui.Button($"Állomások · {unfinished} pálya")) {
                 showRailway = false;
                 SelectTool(TerrainEditTool.RailStation);
             }
@@ -113,17 +114,17 @@ sealed partial class Viewport
         ImGui.End();
     }
 
-    private void DrawRailService(ForestryLogistics logistics, RailLine line)
+    private void DrawRailService(ForestryLogistics logistics, RailService line)
     {
         ImGui.PushID(line.From);
         var stack = logistics.StackAt(line.From);
         ImGui.SeparatorText($"Rakodó #{stack.Id} → Üzem #{line.To}");
-        string status = !line.Running ? "Szünetel" : line.Returning ? "Vissza a rakodóra" :
+        string status = !line.Running ? "Szünetel" : line.Waiting ? "Vár a szabad pályára" : line.Returning ? "Vissza a rakodóra" :
             line.Cargo == 0 ? "Rakományra vár" : line.Position == 0 ? "Rakodás" :
-            line.Position == line.Tiles.Length - 1 ? "Átvételre vár" : "Szállítás";
+            line.Position == line.Route.Length - 1 ? "Átvételre vár" : "Szállítás";
         ImGui.TextColored(line.Running ? HudTheme.Good : HudTheme.AmberAccent, status);
         ImGui.SameLine();
-        ImGui.TextDisabled($"·  {line.Tiles.Length} csempe");
+        ImGui.TextDisabled($"·  {line.Route.Length} csempe");
         var p = ImGui.GetCursorScreenPos();
         var draw = ImGui.GetWindowDrawList();
         float w = ImGui.GetContentRegionAvail().X - 24;
@@ -132,11 +133,11 @@ sealed partial class Viewport
         draw.AddLine(a, b, GameIcons.Color(HudTheme.Muted), 3);
         draw.AddCircleFilled(a, 5, GameIcons.Color(HudTheme.Good));
         draw.AddCircleFilled(b, 5, GameIcons.Color(HudTheme.Info));
-        var train = Vec2.Lerp(a, b, (float)(line.Position / (line.Tiles.Length - 1)));
+        var train = Vec2.Lerp(a, b, (float)(line.Position / (line.Route.Length - 1)));
         draw.AddCircleFilled(train, 14, GameIcons.Color(HudTheme.PanelLight));
         RailIcon(train - new Vec2(11), 22);
         ImGui.Dummy(new Vec2(w + 24, 28));
-        HudTheme.Meter("Vagon", line.Cargo / RailLine.Capacity, $"{line.Cargo:N1} / {RailLine.Capacity:0} m³", HudTheme.Info);
+        HudTheme.Meter("Vagon", line.Cargo / RailService.Capacity, $"{line.Cargo:N1} / {RailService.Capacity:0} m³", HudTheme.Info);
         HudTheme.KeyValue("Rakodón", HudTheme.Timber(stack.Volume));
         HudTheme.KeyValue("Átvett fa", HudTheme.Timber(line.Delivered));
         ImGui.BeginDisabled(world.HasQueuedOrRunningCommands);
@@ -152,9 +153,9 @@ sealed partial class Viewport
         ImGui.PopID();
     }
 
-    private void FocusTrain(RailLine line)
+    private void FocusTrain(RailService line)
     {
-        int tile = line.Tiles[(int)Math.Round(line.Position)];
+        int tile = line.Route[(int)Math.Round(line.Position)];
         if (world.TryGetTileCenter(tile, out var point)) FocusOn(point, 40);
     }
 
@@ -164,7 +165,7 @@ sealed partial class Viewport
         var l = world.Logistics;
         if (ImGui.RadioButton("1  Sínpálya", !stations)) SelectTool(TerrainEditTool.RailTrack);
         ImGui.SameLine(0, 20);
-        ImGui.BeginDisabled(l.UnfinishedTracks.Count == 0);
+        ImGui.BeginDisabled(l.Tracks.TrueForAll(p => p.Complete));
         if (ImGui.RadioButton("2  Állomások", stations)) SelectTool(TerrainEditTool.RailStation);
         ImGui.EndDisabled();
         ImGui.SameLine(0, 20);
@@ -195,7 +196,7 @@ sealed partial class Viewport
 
     private int StationOptions(int tile, Span<int> targets)
     {
-        var line = world.Logistics.UnfinishedTracks.Find(p => p.OpenEnd(tile));
+        var line = world.Logistics.FreeEnd(tile);
         return line == null ? 0 : world.Logistics.StationTargets(tile,line.From,line.To,targets);
     }
 
@@ -231,11 +232,13 @@ sealed partial class Viewport
         var l = world.Logistics;
         int tile = stationChoice >= 0 ? stationChoice : imgui.WantCaptureMouse ? -1 : world.HoveredTileId;
         bool stations = interaction.ActiveTool == TerrainEditTool.RailStation;
-        foreach (var line in l.UnfinishedTracks) {
+        foreach (var line in l.Tracks) {
+            if (line.Complete) continue;
             MarkEnd(line.Tiles[0], line.From < 0, "Rakodóállomás");
             MarkEnd(line.Tiles[^1], line.To < 0, "Fogadóállomás");
         }
         void MarkEnd(int id, bool free, string station) {
+            if (l.IsRailJunction(id)) return;
             if (free) world.Orders.Candidates.Add(id);
             if (stations && id == tile || interaction.IsRoadDragging || interaction.IsChaining) return;
             string label = free ? "Szabad pályavég" : station;
@@ -281,6 +284,8 @@ sealed partial class Viewport
         PlaceWorldLabel(plan.Obstacle >= 0 ? plan.Obstacle : tile,
             plan.Problem is { } problem ? (plan.Obstacle >= 0 ? problem + "\nTab: másik kanyar" : problem)
                 : $"Sínpálya · {StrokeLength(plan.Tiles.Length)} · {plan.Cost:N0} eFt", tint, out _);
+        foreach (var (junction, diamond) in plan.Junctions)
+            if (junction != plan.Obstacle) PlaceWorldLabel(junction, diamond ? "Vágánykeresztezés" : "Kitérő", TruckColour, out _);
         if (plan.Problem != null) return;
         if (plan.From < 0) ShowConnection(plan.Tiles[0]);
         if (plan.To < 0) ShowConnection(plan.Tiles[^1]);

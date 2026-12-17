@@ -25,8 +25,7 @@ namespace ForesTycoon
             LastSelection.Count == 0 ? null : new Dictionary<int, double>(LastSelection),
             Plans.Count == 0 ? null : new(Plans), PlanTemplates.Count == 0 ? null : new(PlanTemplates),
             CompartmentNames.Count == 0 ? null : new(CompartmentNames),
-            Railways.Count + UnfinishedTracks.Count == 0 ? null : AllTracks.Select(r => new RailCheckpoint(r.From, r.To, r.Tiles.ToArray(),
-                r.Running, r.Returning, r.Position, r.Cargo, r.Value, r.Grades, r.Delivered, r.Dwell, !r.Complete)).ToArray(),
+            Tracks.Count == 0 ? null : Tracks.Select(CaptureTrack).ToArray(),
             CaptureOffices(), Surveys.Count == 0 ? null : Surveys.ToDictionary(p => p.Key, p => p.Value.ToArray()),
             SurveyedYear == int.MinValue ? null : SurveyedYear);
 
@@ -256,6 +255,13 @@ namespace ForesTycoon
                         StackAt(r.From)?.Id == rail.StackId && r.To == rail.MillTile), "rail haul destination");
             pendingTruckVehicles.Clear(); pendingTruckVehicles.AddRange(pending);
         }
+
+        // A service's train is stored on the piece that holds its landing, as single-line saves always did.
+        private RailCheckpoint CaptureTrack(RailLine piece) =>
+            Railways.Find(r => piece.From >= 0 && r.From == piece.From) is { } r
+                ? new(piece.From, piece.To, piece.Tiles.ToArray(), r.Running, r.Returning, r.Position, r.Cargo, r.Value, r.Grades, r.Delivered, r.Dwell, !piece.Complete,
+                    r.To == piece.To ? null : r.To)
+                : new(piece.From, piece.To, piece.Tiles.ToArray(), false, false, 0, 0, 0, default, 0, 0, !piece.Complete);
 
         private static UpkeepCheckpoint Capture(VehicleUpkeep u) => new(u.Wear, u.Broken, u.RepairLeft, u.Seed, u.Breakdowns, u.ServiceBooked);
 

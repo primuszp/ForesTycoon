@@ -93,7 +93,9 @@ namespace ForesTycoon
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IndustrialWorks Works = null);
     internal sealed record RailCheckpoint(int From, int To, int[] Tiles, bool Running, bool Returning,
         double Position, float Cargo, double Value, TimberGrades Grades, double Delivered, double Dwell,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool UnderConstruction = false);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool UnderConstruction = false,
+        // The mill a landing's train serves when it is not the piece's own receiving end (a shared network).
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Mill = null);
     internal sealed record LogisticsCheckpoint(HarvestCheckpoint[] Sites, MillCheckpoint[] Mills, string Status,
         ForestMachineCheckpoint[] Machines = null, int NextMachineId = 1,
         DepotCheckpoint[] Depots = null, TruckCheckpoint[] Trucks = null, int NextTruckId = 1,

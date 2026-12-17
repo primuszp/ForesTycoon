@@ -48,10 +48,10 @@ namespace ForesTycoon
                 fish.Draw(Matrix4.CreateRotationZ((float)phase+MathF.PI/2)*Matrix4.CreateTranslation(position),settings,state);index++;
             }
         }
-        internal void DrawMills(Terrain terrain,ForestryLogistics logistics,GraphicsSettings settings)
+        internal void DrawMills(Terrain terrain,ForestryLogistics logistics,GraphicsSettings settings,double seconds=0)
         {
             if (logistics == null) return;
-            railways.Draw(terrain, logistics, settings);
+            railways.Draw(terrain, logistics, settings, seconds);
             bool sawmills = false;
             foreach (var building in logistics.Mills) {
                 if (building.Works is { Operational: false } works) {
