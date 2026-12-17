@@ -28,21 +28,32 @@ internal sealed partial class ForestryLogistics
             return Reject("Húzd a pályát legalább két csempén át.");
         var steps = terrain.BuildRoadPlan(terrain.Tiles[start], terrain.Tiles[end], bend: bend);
         stroke = steps.Select(s => s.TileId).ToArray();
-        var left = UnfinishedTracks.Find(p => p.OpenEnd(start));
-        var right = UnfinishedTracks.Find(p => p.OpenEnd(end));
-        if (left != null && left == right) return Reject("A pálya nem zárható hurokká.");
-        if (left == null && right == null && Railways.Count + UnfinishedTracks.Count >= 32)
+        var left = FreeEnd(start);
+        var right = FreeEnd(end);
+        // An end on the middle of a track becomes a switch there.
+        bool switchStart = left == null && IsRail(start), switchEnd = right == null && IsRail(end);
+        if ((left != null || switchStart) && (right != null || switchEnd) && RailConnected(start, end))
+            return Reject("A pálya nem zárható hurokká.");
+        if (left == null && right == null && Tracks.Count >= 32)
             return Reject("Elérted a 32 vonalas határt.");
         int added = 0;
+        var junctions = new List<(int, bool)>();
         for (int i = 0; i < stroke.Length; i++) {
             int tile = stroke[i];
             if (tile == start && left != null || tile == end && right != null) continue;
-            if (IsRail(tile)) return Reject("Csak szabad pályavéghez csatlakozhatsz.", tile);
+            added++;
+            if (IsRail(tile)) {
+                bool diamond = tile != start && tile != end;
+                if (!terrain.CanJoinRail(tile, steps[i].Edges))
+                    return Reject(diamond ? "Vágánykeresztezés csak egyenes, sík pályán, derékszögben épülhet."
+                        : "Kitérő csak egyenes, sík pályaszakaszra köthető, állomásra nem.", tile);
+                junctions.Add((tile, diamond));
+                continue;
+            }
             bool crossing = terrain.IsNetworkTile(tile);
             if (crossing && !terrain.CanCrossRoad(tile, steps[i].Edges))
                 return Reject("Utat csak egyenes, sík szakaszon, derékszögben keresztezhet a sín.", tile);
             if (!FreeRailTile(tile, crossing: crossing)) return Reject("Szabad, száraz terület kell a sínhez.", tile);
-            added++;
         }
 
         // Join only at free ends. Keep the loading end first even when drawn backwards.
@@ -57,7 +68,7 @@ internal sealed partial class ForestryLogistics
         int obstacle = terrain.FirstInvalidRailTile(tiles, heights);
         if (obstacle >= 0) return Reject("Ide nem építhető töltés. Válassz másik nyomvonalat.", obstacle);
         return new(Math.Max(left?.From ?? -1, right?.From ?? -1), Math.Max(left?.To ?? -1, right?.To ?? -1),
-            tiles.ToArray(), RailCost(added,0), Edit: new(start,end,false,bend)) { BedHeights = heights };
+            tiles.ToArray(), RailCost(added,0), Edit: new(start,end,false,bend)) { BedHeights = heights, Junctions = junctions.ToArray() };
     }
 
     internal double StationCost => RailCost(0,1);
@@ -68,7 +79,7 @@ internal sealed partial class ForestryLogistics
         int n = terrain.GetTileNeighbours(endpoint, targets), count = 0;
         for (int i = 0; i < n; i++) {
             int tile = targets[i];
-            if (from < 0 && StackAt(tile) != null && RailGradeAllowed(endpoint,tile) && !AllTracks.Any(p => p.From == tile))
+            if (from < 0 && StackAt(tile) != null && RailGradeAllowed(endpoint,tile) && !Tracks.Exists(p => p.From == tile))
                 targets[count++] = tile;
             else if (to < 0 && MillAt(tile) is { AcceptsWood: true } mill && !targets[..count].Contains(mill.TileId))
                 targets[count++] = mill.TileId;
@@ -79,7 +90,7 @@ internal sealed partial class ForestryLogistics
     internal RailPlan PlanStation(int endpoint, int facility)
     {
         RailPlan Reject(string message) => new(-1,-1,[],0,message);
-        var line = UnfinishedTracks.Find(p => p.OpenEnd(endpoint));
+        var line = FreeEnd(endpoint);
         if (line == null) return Reject("Válassz szabad pályavéget.");
         Span<int> options = stackalloc int[4];
         int n = StationTargets(endpoint, line.From, line.To, options);

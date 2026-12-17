@@ -10,6 +10,9 @@ namespace ForesTycoon;
 internal sealed class RailwayRenderer : IDisposable
 {
     private readonly List<(int[] Tiles, RailwayTrack Track, VertexBuffer Buffer)> tracks = new();
+    // Trains ride a track built along their service route, which may run over several pieces.
+    private readonly Dictionary<int[], RailwayTrack> routes = new();
+    private readonly HashSet<int> crossings = new();
     private (ulong Surface, ulong Navigation, bool Curved, bool Shed) revision;
     private ImportedSceneAsset engine, wagon, shed;
     private bool tried;
@@ -17,7 +20,7 @@ internal sealed class RailwayRenderer : IDisposable
 
     internal void Draw(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings, double seconds = 0)
     {
-        int count = logistics.Railways.Count + logistics.UnfinishedTracks.Count;
+        int count = logistics.Tracks.Count;
         if (count == 0 && tracks.Count == 0) return;
         bool textured = settings.Enhanced && settings.Textures;
         if (textured && !tried)
@@ -30,9 +33,11 @@ internal sealed class RailwayRenderer : IDisposable
         bool showShed = textured && shed != null;
         var current = (terrain.Map.SurfaceVersion, terrain.Map.NavigationVersion, terrain.CurvedEstate, showShed);
         if (revision != current || count < tracks.Count) ClearTracks();
+        if (revision != current || routes.Count > logistics.Railways.Count) routes.Clear();
         revision = current;
+        crossings.Clear();
         int i = -1;
-        foreach (var line in logistics.AllTracks)
+        foreach (var line in logistics.Tracks)
         {
             i++;
             if (i < tracks.Count && tracks[i].Tiles != line.Tiles) ClearTracks(i);
@@ -48,9 +53,12 @@ internal sealed class RailwayRenderer : IDisposable
             mesh.DrawArray();
             if (showShed && line.From >= 0) shed.Draw(Matrix4.CreateScale(1, 1, 1.65f) * track.Shed, settings);
             for (int t = 0; t < line.Tiles.Length; t++)
-                if (terrain.Map.IsLevelCrossing(line.Tiles[t]))
+                if (terrain.Map.IsLevelCrossing(line.Tiles[t]) && crossings.Add(line.Tiles[t]))
                     Barriers(track.Crossing(t), logistics.BarrierClosure(line.Tiles[t]), seconds, terrain.TileWidth);
-            if (!line.Complete) continue;
+        }
+        foreach (var line in logistics.Railways)
+        {
+            if (!routes.TryGetValue(line.Route, out var track)) routes[line.Route] = track = new RailwayTrack(terrain, line.Route);
             var (front, rear) = track.Train(line.Position);
             if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(
                 (front.Row3.Xyz + rear.Row3.Xyz) * .5f, terrain.TileWidth * 1.15f)) continue;
@@ -66,7 +74,7 @@ internal sealed class RailwayRenderer : IDisposable
                 if (!textured || engine == null) StandIn(front, locomotive: true);
                 if (!textured || wagon == null) StandIn(rear, locomotive: false);
                 Couple(front, rear);
-                Timber(rear, line.Cargo / RailLine.Capacity);
+                Timber(rear, line.Cargo / RailService.Capacity);
             });
         }
     }
@@ -165,6 +173,7 @@ internal sealed class RailwayRenderer : IDisposable
     {
         for (int i = first; i < tracks.Count; i++) tracks[i].Buffer.Dispose();
         tracks.RemoveRange(first, tracks.Count - first);
+        routes.Clear();
     }
 
     public void Dispose()

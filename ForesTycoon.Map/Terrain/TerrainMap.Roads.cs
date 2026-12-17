@@ -24,6 +24,49 @@ namespace ForesTycoon.Map
             TryGetFullLockedRoadSurface(t, out level, out int s, out int e, out int n, planned) && level == s && s == e && e == n &&
             IsStraightPair(road) && IsStraightPair(rail) && (road & rail) == 0;
         private static bool IsStraightPair(RoadEdge e) => e == (RoadEdge.WS | RoadEdge.EN) || e == (RoadEdge.SE | RoadEdge.NW);
+
+        // A switch adds one edge to a straight pair, a diamond the perpendicular pair; both sit on a flat locked deck off the road.
+        private bool JoinsRail(Tile t, RoadEdge existing, RoadEdge merged, Dictionary<int, int> planned = null) =>
+            !roads.Has(t.Id) && IsStraightPair(existing) && merged != existing &&
+            TryGetFullLockedRoadSurface(t, out int w, out int s, out int e, out int n, planned) && w == s && s == e && e == n;
+
+        /// <summary>Whether <paramref name="added"/> rail edges turn this straight rail tile into a switch or a diamond.</summary>
+        internal bool CanJoinRail(int id, RoadEdge added)
+        {
+            var existing = railEdges.GetValueOrDefault(id);
+            return IsValidTileId(id) && added != RoadEdge.None && (existing & added) == 0 && JoinsRail(tiles[id], existing, existing | added);
+        }
+
+        /// <summary>A built switch (three edges) or diamond (four edges).</summary>
+        internal bool IsRailJunction(int id)
+        {
+            var edges = railEdges.GetValueOrDefault(id);
+            if (CountEdges(edges) < 3 || !IsValidTileId(id)) return false;
+            var straight = (edges & (RoadEdge.WS | RoadEdge.EN)) == (RoadEdge.WS | RoadEdge.EN) ? RoadEdge.WS | RoadEdge.EN : RoadEdge.SE | RoadEdge.NW;
+            return (edges & straight) == straight && JoinsRail(tiles[id], straight, edges);
+        }
+
+        /// <summary>The rail tiles joined to <paramref name="id"/> by its rail edges.</summary>
+        internal int GetRailNeighbours(int id, Span<int> result)
+        {
+            var edges = railEdges.GetValueOrDefault(id);
+            if (edges == RoadEdge.None) return 0;
+            int tpc = nodeRows - 1, u = id / tpc, v = id % tpc, count = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                var (du, dv, mine, theirs) = k switch
+                {
+                    0 => (0, -1, RoadEdge.WS, RoadEdge.EN),
+                    1 => (1, 0, RoadEdge.SE, RoadEdge.NW),
+                    2 => (0, 1, RoadEdge.EN, RoadEdge.WS),
+                    _ => (-1, 0, RoadEdge.NW, RoadEdge.SE)
+                };
+                if ((edges & mine) == 0 || !checkTile(u + du, v + dv)) continue;
+                int other = (u + du) * tpc + v + dv;
+                if ((railEdges.GetValueOrDefault(other) & theirs) != 0) result[count++] = other;
+            }
+            return count;
+        }
         internal bool HasTransportSurface(int id) => roads.Has(id) || HasRailBed(id);
         internal bool HasTransportSurfaces => roads.Count != 0 || railEdges.Count != 0;
         internal bool HasTransportDeck(int id) => HasTransportSurface(id) || IsSkidTrail(id);
@@ -536,8 +579,13 @@ namespace ForesTycoon.Map
             var edges = new Dictionary<int, RoadEdge>();
             foreach (var step in steps) {
                 var tile = tiles[step.TileId];
-                var earlier = edges.GetValueOrDefault(tile.Id);
-                var surface = rail && roads.Has(tile.Id)
+                // Rails add to the edges already on the tile: a join, a switch or a diamond.
+                var existing = rail ? railEdges.GetValueOrDefault(tile.Id) : RoadEdge.None;
+                var earlier = edges.TryGetValue(tile.Id, out var planned) ? planned : existing;
+                var merged = earlier | step.Edges;
+                var surface = rail && CountEdges(existing) >= 2 && merged != existing && !JoinsRail(tile, existing, merged, heights)
+                    ? RoadPlacement.Invalid
+                    : rail && roads.Has(tile.Id)
                     ? Crosses(tile, roads.GetEdges(tile.Id), earlier | step.Edges, out int level, heights)
                         ? ValidateLockedRoadPlacement(step.Edges, tile.W.W, tile.S.W, tile.E.W, tile.N.W, level, level, level, level)
                         : RoadPlacement.Invalid
@@ -546,7 +594,7 @@ namespace ForesTycoon.Map
                         roadSurfaceW[tile.W.Id], roadSurfaceW[tile.S.Id], roadSurfaceW[tile.E.Id], roadSurfaceW[tile.N.Id])
                     : AnalyzeRoadPlacement(tile, step.Edges, n => n.W, heights, earlier);
                 if (!surface.IsValid) return tile.Id;
-                edges[tile.Id] = earlier | step.Edges;
+                edges[tile.Id] = merged;
                 heights[tile.W.Id] = surface.W;
                 heights[tile.S.Id] = surface.S;
                 heights[tile.E.Id] = surface.E;
@@ -574,10 +622,11 @@ namespace ForesTycoon.Map
         {
             // Old lines predate foundation locks. Keep even a legacy route that cannot be graded.
             if (Array.TrueForAll(path, id => TryGetFullLockedRoadSurface(tiles[id], out _, out _, out _, out _))) {
-                foreach (var step in RailSteps(path)) railEdges.Add(step.TileId, step.Edges);
+                // Pieces meeting at a switch or diamond add their edges to the shared tile.
+                foreach (var step in RailSteps(path)) railEdges[step.TileId] = railEdges.GetValueOrDefault(step.TileId) | step.Edges;
             }
             else if (PlanSurfaces(RailSteps(path), rail: true, apply: true) >= 0) {
-                foreach (int id in path) railEdges.Add(id, RoadEdge.None);
+                foreach (int id in path) railEdges.TryAdd(id, RoadEdge.None);
             }
         }
 

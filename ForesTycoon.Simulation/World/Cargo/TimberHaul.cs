@@ -70,7 +70,7 @@ partial class ForestryLogistics
         if (order.Carrier == FleetVehicleType.Train) {
             var railway = Railways.Find(r => r.From == stack.Tile && r.To == mill.TileId);
             if (railway == null || order.CarrierId != stack.Id) plan.Problem = "Ehhez a rakodóhoz és üzemhez nincs kisvasúti kapcsolat.";
-            else plan.Delivery = railway.Tiles;
+            else plan.Delivery = railway.Route;
         } else if (order.Carrier == FleetVehicleType.Forwarder) {
             var carrier = Machines.Find(m => m.Id == order.CarrierId && m.Kind == ForestMachineKind.Forwarder);
             if (carrier == null) { plan.Problem = "Válassz kihordót a gépparkból."; yield break; }

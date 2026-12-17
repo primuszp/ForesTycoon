@@ -18,6 +18,8 @@ internal sealed class RailwayTrack
     private readonly float[] distances;
     // Level crossings by tile index: flush rails in timber panels instead of ballast and sleepers.
     private readonly bool[] level;
+    // A piece ending on a switch stops at the tile centre, open into the through track.
+    private readonly bool switchStart, switchEnd;
     private readonly Matrix4 receivingDock;
     private readonly float landingGround, receivingGround;
     internal readonly Matrix4 Shed;
@@ -30,6 +32,8 @@ internal sealed class RailwayTrack
         sections = new Section[tiles.Length * Steps + 1];
         distances = new float[sections.Length];
         level = Array.ConvertAll(tiles, terrain.Map.IsLevelCrossing);
+        switchStart = terrain.Map.IsRailJunction(tiles[0]);
+        switchEnd = terrain.Map.IsRailJunction(tiles[^1]);
         Vector3 Centre(int i)
         {
             terrain.Map.TryGetTileCenter(tiles[i], out var p);
@@ -141,6 +145,7 @@ internal sealed class RailwayTrack
         {
             var a = sections[i - 1];
             var b = sections[i];
+            if (switchStart && i <= Steps / 2 || switchEnd && i > sections.Length - 1 - Steps / 2) continue;
             void Strip(float y0, float z0, float y1, float z1, Color colour)
             {
                 Quad(a.Head + a.Left * y0 + up * z0, b.Head + b.Left * y0 + up * z0,
@@ -181,6 +186,7 @@ internal sealed class RailwayTrack
         // Both ends of the line are closed: the bank, the ballast crown and each rail's section, so the hollow bed never shows.
         foreach (var end in new[] { sections[0], sections[^1] })
         {
+            if (end == sections[0] ? switchStart : switchEnd) continue;
             Vector3 Cut(float y, float z) => end.Head + end.Left * y + up * z;
             Quad(end.LeftToe, Cut(HalfFormation, -.072f), Cut(-HalfFormation, -.072f), end.RightToe, bank);
             Quad(Cut(HalfFormation, -.072f), Cut(.23f, -.045f), Cut(-.23f, -.045f), Cut(-HalfFormation, -.072f), ballastShoulder);
@@ -196,7 +202,8 @@ internal sealed class RailwayTrack
         {
             float d = distances[^1] * (i + .5f) / ties;
             int at = Array.BinarySearch(distances, d);
-            if (level[Math.Max(at < 0 ? ~at - 1 : at, 0) / Steps]) continue;
+            int section = Math.Max(at < 0 ? ~at - 1 : at, 0);
+            if (level[section / Steps] || switchStart && section < Steps / 2 || switchEnd && section >= sections.Length - 1 - Steps / 2) continue;
             var frame = Frame(Contact(d - tile * .025f), Contact(d + tile * .025f));
             Box(frame, new(-.023f, -.2f, -.052f), new(.023f, .2f, -.021f),
                 i % 3 == 0 ? Color.FromArgb(100, 72, 53) : i % 3 == 1 ? Color.FromArgb(84, 61, 47) : Color.FromArgb(92, 68, 50));

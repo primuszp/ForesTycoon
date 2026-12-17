@@ -18,7 +18,9 @@ public class RailwayRenderingTests
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
         using var terrain = new Terrain(map, deferGeometry: true);
         var logistics = new ForestryLogistics(map, new ForestSystem(map));
-        var line = new RailLine { Tiles = [136, 152, 153] };
+        var piece = new RailLine { Tiles = [136, 152, 153] };
+        logistics.Tracks.Add(piece);
+        var line = new RailService { Route = piece.Tiles };
         logistics.Railways.Add(line);
         using var scene = new WorldContentRenderer();
         var classic = new GraphicsSettings { Enhanced = false };
@@ -32,13 +34,14 @@ public class RailwayRenderingTests
         Assert.True(empty > 0);
         int partial = Draw(3);
         Assert.True(partial > empty);
-        Assert.True(Draw(RailLine.Capacity) > partial);
+        Assert.True(Draw(RailService.Capacity) > partial);
         Assert.Equal(empty, Draw(0));
         Assert.Equal(1, uploads);
         logistics.Railways.Clear();
+        logistics.Tracks.Clear();
         scene.DrawMills(terrain, logistics, classic);
         Assert.Equal(0, backend.LiveBuffers);
-        logistics.UnfinishedTracks.Add(new RailLine { From = -1, To = -1, Tiles = [136,152] });
+        logistics.Tracks.Add(new RailLine { From = -1, To = -1, Tiles = [136,152] });
         scene.DrawMills(terrain, logistics, classic);
         Assert.Equal(1, backend.LiveBuffers);
         Assert.Equal(2, uploads);

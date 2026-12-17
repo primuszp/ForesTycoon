@@ -22,7 +22,7 @@ sealed partial class Viewport
     private readonly Dictionary<int,int> haulSources = new();
     private int hoveredHaulLabel = -1;
 
-    private void BeginTimberHaul(RailLine line = null, bool direct = false, bool resumeTraffic = false)
+    private void BeginTimberHaul(RailService line = null, bool direct = false, bool resumeTraffic = false)
     {
         SelectTool(TerrainEditTool.TimberHaul);
         showVehicles = showManagement = showRailway = false;
@@ -34,7 +34,7 @@ sealed partial class Viewport
     private void EnsureHaulOwner() { if (haulOwner != world.Logistics) ResetTimberHaul(); }
     private void ForgetHaulCheck() { haulFeedback = null; haulView = null; }
 
-    private void ResetTimberHaul(RailLine line = null, bool direct = false)
+    private void ResetTimberHaul(RailService line = null, bool direct = false)
     {
         haulOwner = world.Logistics;
         if (direct) haulDraft.BeginDirect(haulOwner);
@@ -242,7 +242,7 @@ sealed partial class Viewport
         foreach (var line in haulOwner.Railways)
             if (!order.Direct && haulOwner.StackAt(line.From) is { } stop && (order.StackId <= 0 || order.StackId == stop.Id) &&
                 (order.MillTile < 0 || order.MillTile == line.To))
-                Carrier(FleetVehicleType.Train, stop.Id, $"→ #{line.To} · {RailLine.Capacity:0} m³");
+                Carrier(FleetVehicleType.Train, stop.Id, $"→ #{line.To} · {RailService.Capacity:0} m³");
         if (haulOwner.Trucks.Count == 0 && haulOwner.Railways.Count == 0 && !haulOwner.Machines.Exists(m => m.Kind == ForestMachineKind.Forwarder))
             ImGui.TextDisabled("A telephelyen vásárolhatsz szállítójárművet.");
         foreach (var t in haulOwner.Trucks)
@@ -321,7 +321,7 @@ sealed partial class Viewport
         haulPreviews.BeginFrame((world.Map,world.Map.NavigationVersion,haulOwner.OrderSiteVersion,world.Tuning,haulOwner.Behaviors));
         if (haulDraft.FromRailway && next == HaulStop.Compartment) {
             var line = haulOwner.Railways.Find(r => r.To == order.MillTile && haulOwner.StackAt(r.From)?.Id == order.StackId);
-            if (line != null) overlay.Routes.Add((line.Tiles, ForwarderColour, true));
+            if (line != null) overlay.Routes.Add((line.Route, ForwarderColour, true));
         } else if (previewOrder.StackId > 0) {
             viewedHaul = previewOrder;
             // The first leg does not depend on the mill or the transport vehicle.

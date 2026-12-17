@@ -115,15 +115,15 @@ internal sealed partial class MapEditorView
         }
     }
 
-    private void DrawTrain(ImDrawListPtr draw, RailLine line)
+    private void DrawTrain(ImDrawListPtr draw, RailService line)
     {
         float cell = mapGeometry.Cell;
-        int last = line.Tiles.Length - 1;
+        int last = line.Route.Length - 1;
         float progress = (float)Math.Clamp(line.Position / last, 0, 1);
         float centre = .42f + progress * (last - .84f);
         void Car(float position, bool engine) {
             int i = (int)(position + .5f);
-            var (point, along, _) = RailPoint(line.Tiles, i, position + .5f - i);
+            var (point, along, _) = RailPoint(line.Route, i, position + .5f - i);
             Vec2 half = along * (cell * .33f);
             draw.AddLine(point - half, point + half, EditorStyle.Canvas, cell * .48f);
             draw.AddLine(point - half, point + half, engine ? EditorStyle.Selection : EditorStyle.TextMuted, cell * .33f);
@@ -134,7 +134,7 @@ internal sealed partial class MapEditorView
                 GameIcons.Draw(draw, GameIcon.Timber, point - new Vec2(cell * .33f), cell * .66f, EditorStyle.TextBright);
         }
         if (cell >= 16) { Car(centre - .40f, false); Car(centre + .40f, true); }
-        else draw.AddCircleFilled(TileCentre(line.Tiles[(int)Math.Round(line.Position)]), 2.5f, EditorStyle.Selection);
+        else draw.AddCircleFilled(TileCentre(line.Route[(int)Math.Round(line.Position)]), 2.5f, EditorStyle.Selection);
     }
 
     private void DrawRailways(GameWorld world, ImDrawListPtr draw)
@@ -143,7 +143,7 @@ internal sealed partial class MapEditorView
         int from = focus < 0 ? -1 : scene.World.Railways[focus].From;
         foreach (var line in world.Logistics.Railways) {
             bool lit = line.From == from;
-            DrawTrack(draw, line.Tiles, lit ? EditorStyle.TextBright : EditorStyle.U(RailColour));
+            DrawTrack(draw, line.Route, lit ? EditorStyle.TextBright : EditorStyle.U(RailColour));
             DrawTrain(draw, line);
             if (lit) FootprintOutline(draw, line.To, EditorStyle.TextBright, 3);
         }
@@ -199,7 +199,7 @@ internal sealed partial class MapEditorView
             var line = current ? world.Logistics.Railways.Find(r => r.From == from) : null;
             ImGui.PushID("rail" + i);
             ImGui.BeginGroup();
-            EditorStyle.Text(RailColour, $"#{from} → #{to}" + (line == null ? "" : $" · {line.Tiles.Length} csempe"));
+            EditorStyle.Text(RailColour, $"#{from} → #{to}" + (line == null ? "" : $" · {line.Route.Length} csempe"));
             if (line != null)
                 ImGui.TextWrapped($"{(line.Running ? "Üzemben" : "Áll")} · Rakomány {HudTheme.Timber(line.Cargo)}");
             else if (current) EditorStyle.Text(HudTheme.Bad, "A vonal nem épült meg.");
