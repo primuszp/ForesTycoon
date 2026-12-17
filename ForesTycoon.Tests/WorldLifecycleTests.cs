@@ -32,27 +32,6 @@ public class WorldLifecycleTests
         Assert.Equal(before, State(world));
     }
 
-    [Trait("Category", "Slow")]
-    [Fact]
-    public void PreviousSeasonalRuntimeLoadsAndUsesTheNaturalWildlifeClock()
-    {
-        using var world = Create(); world.Update(.3);
-        var legacy = JsonNode.Parse(Save(world))!;
-        legacy["version"] = 13;
-        legacy["runtimeRulesVersion"] = "forestycoon-simulation/2026-10-10.2";
-        foreach (var animal in legacy["checkpoint"]!["wildlife"]!["animals"]!.AsArray()) {
-            animal!.AsObject().Remove("previousAge"); animal.AsObject().Remove("previousWalkTime");
-        }
-        using var restored = Create();
-        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(legacy.ToJsonString()));
-        restored.Load(stream);
-        var before = restored.CaptureCheckpoint().Wildlife.Animals;
-        restored.Update(1.0 / 30);
-        var after = restored.CaptureCheckpoint().Wildlife.Animals;
-        Assert.NotEmpty(before);
-        for (int i = 0; i < before.Length; i++) Assert.Equal(before[i].Age + 4.0 / 30, after[i].Age, 8);
-    }
-
     private static readonly TerrainSettings Settings = TerrainSettings.Default.WithNodeSize(17, 42);
     private static GameWorld Create() => new(Settings, enableRendering: false);
     private static byte[] Save(GameWorld world)
@@ -227,26 +206,10 @@ public class WorldLifecycleTests
         Assert.Equal(WorldSaveData.CurrentRuntimeRulesVersion, data.RuntimeRulesVersion);
     }
 
-    [Trait("Category", "Slow")]
-    [Theory]
-    [InlineData("forestycoon-simulation/2026-10-31.4")]
-    [InlineData("forestycoon-simulation/2026-12-12.2")]
-    [InlineData("forestycoon-simulation/2026-12-12.3")]
-    public void PreviousRuntimeImportsCompleteSnapshotsButRejectsHistoricalReplay(string version)
-    {
-        using var world = Create(); world.Update(1d / 30);
-        var legacy = JsonNode.Parse(Save(world))!;
-        legacy["runtimeRulesVersion"] = version;
-        using (var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(legacy.ToJsonString()))) world.Load(stream);
-        Assert.Equal(1UL, world.SimulationTick);
-        legacy["tick"] = 2;
-        using var replay = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(legacy.ToJsonString()));
-        Assert.Throws<NotSupportedException>(() => world.Load(replay));
-        Assert.Equal(1UL, world.SimulationTick);
-    }
-
+    // Only the current runtime loads; earlier runtimes are rejected like unknown ones.
     [Theory]
     [InlineData(null)] [InlineData("")] [InlineData("forestycoon-simulation/future")]
+    [InlineData("forestycoon-simulation/2026-12-15.2")] [InlineData("forestycoon-simulation/2026-12-12.3")]
     public void IncompatibleRulesRuntimeIsRejectedWithoutChangingWorld(string? version)
     {
         using var world = Create(); world.Update(0.3); world.QueueWeather(WeatherPreset.Storm, 24, 20);

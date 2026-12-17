@@ -81,26 +81,6 @@ public sealed class RoadTrafficTrackTests
     }
 
     [Trait("Category", "Slow")]
-    [Theory]
-    [InlineData("forestycoon-simulation/2026-12-15.2")]
-    [InlineData("forestycoon-simulation/2026-12-15.1")]
-    [InlineData("forestycoon-simulation/2026-12-03.1")]
-    [InlineData("forestycoon-simulation/2026-12-12.4")]
-    public void EarlierTrafficRulesCanImportSnapshotsButCannotReplayFutureTicks(string version)
-    {
-        using var world = FoundationPersistenceTests.FlatWorld();
-        using var save = new MemoryStream();
-        world.Save(save);
-        var json = System.Text.Json.Nodes.JsonNode.Parse(save.ToArray())!;
-        json["runtimeRulesVersion"] = version;
-        using var snapshot = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json.ToJsonString()));
-        world.Load(snapshot);
-        json["tick"] = world.SimulationTick + 1;
-        using var tail = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json.ToJsonString()));
-        Assert.Throws<NotSupportedException>(() => world.Load(tail));
-    }
-
-    [Trait("Category", "Slow")]
     [Fact]
     public void LoadedAndReturningConvoysKeepServingBothMillsAtAdjacentJunctions()
     {

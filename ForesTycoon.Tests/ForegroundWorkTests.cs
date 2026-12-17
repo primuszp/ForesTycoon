@@ -27,7 +27,8 @@ public class ForegroundWorkTests
                 var timeout = System.Diagnostics.Stopwatch.StartNew();
                 while (work.MoveNext()) {
                     if (++slices % 256 == 0) {
-                        Thread.Yield(); Assert.True(timeout.Elapsed < TimeSpan.FromSeconds(30));
+                        Thread.Yield(); // Hang guard only: the full suite runs in parallel and can starve this thread.
+                        Assert.True(timeout.Elapsed < TimeSpan.FromSeconds(180));
                     }
                 }
             }
