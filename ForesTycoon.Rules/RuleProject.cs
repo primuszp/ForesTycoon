@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace ForesTycoon.Rules;
@@ -50,8 +51,92 @@ public sealed class RuleProject
         Converters = { new JsonStringEnumConverter() }
     };
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
-    public static RuleProject FromJson(string json) =>
-        JsonSerializer.Deserialize<RuleProject>(json, JsonOptions) ?? throw new InvalidDataException("Üres szabályprojekt.");
+    /// <summary>Reads a full project, or a scene that stores only its differences from the shipped project ("base": "default").</summary>
+    public static RuleProject FromJson(string json)
+    {
+        var node = JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException("Üres szabályprojekt.");
+        if (node["base"] is { } source) {
+            if (source.GetValueKind() != JsonValueKind.String || source.GetValue<string>() != DefaultBase)
+                throw new InvalidDataException("Ismeretlen alapprojekt: " + source.ToJsonString());
+            node = (JsonObject)Overlay(ShippedNode.Value, node);
+        }
+        return node.Deserialize<RuleProject>(JsonOptions) ?? throw new InvalidDataException("Üres szabályprojekt.");
+    }
+    public const string DefaultBase = "default";
+    private static readonly Lazy<JsonObject> ShippedNode = new(() => (JsonObject)JsonNode.Parse(CreateDefault().ToJson()));
+    /// <summary>A scene file: only what differs from the shipped project, so fixes to the shipped rules reach every scene.</summary>
+    public string ToSceneJson()
+    {
+        var current = JsonNode.Parse(ToJson());
+        var patch = JsonNode.DeepEquals(ShippedNode.Value, current) ? new JsonObject() : (JsonObject)Patch(ShippedNode.Value, current);
+        // Identity and version stay explicit: a newer shipped project must not silently upgrade an older scene.
+        var scene = new JsonObject { ["schema"] = Schema, ["version"] = Version, ["base"] = DefaultBase, ["name"] = Name };
+        foreach (var (key, value) in patch) if (!scene.ContainsKey(key)) scene[key] = value?.DeepClone();
+        return scene.ToJsonString(JsonOptions);
+    }
+
+    // Objects merge by property and arrays whose items all carry a unique "id" merge by item; any other value
+    // replaces. A patch of a keyed array is {"$items": changed or added items, "$remove": ids, "$order": ids};
+    // a patch of an object may list "$remove": keys. "$order" appears only when the base order plus appended
+    // items is not the saved order, because rules run in list order.
+    private static JsonNode Overlay(JsonNode basis, JsonNode overlay)
+    {
+        if (basis is JsonObject a && overlay is JsonObject b) {
+            var removed = Names(b, Remove);
+            var result = new JsonObject();
+            foreach (var (key, old) in a)
+                if (!removed.Contains(key)) result[key] = b.TryGetPropertyValue(key, out var changed) ? Overlay(old, changed) : old?.DeepClone();
+            foreach (var (key, added) in b) if (key != Remove && !a.ContainsKey(key)) result[key] = added?.DeepClone();
+            return result;
+        }
+        if (basis is JsonArray x && overlay is JsonObject patch && Keyed(x)) {
+            var items = (patch[Items] as JsonArray ?? new JsonArray()).ToDictionary(Id);
+            var removed = Names(patch, Remove);
+            var merged = x.Where(i => !removed.Contains(Id(i))).Select(i => items.Remove(Id(i), out var changed) ? changed : i)
+                .Concat(items.Values).ToList();
+            if (patch[Order] is JsonArray order) {
+                var rank = order.Select((id, n) => (id!.GetValue<string>(), n)).ToDictionary(p => p.Item1, p => p.n);
+                merged = merged.OrderBy(i => rank.TryGetValue(Id(i), out int n) ? n : int.MaxValue).ToList();
+            }
+            return new JsonArray(merged.Select(i => i!.DeepClone()).ToArray());
+        }
+        return overlay?.DeepClone();
+    }
+
+    private static JsonNode Patch(JsonNode basis, JsonNode current)
+    {
+        if (basis is JsonObject a && current is JsonObject b) {
+            var patch = new JsonObject();
+            foreach (var (key, value) in b)
+                if (!a.TryGetPropertyValue(key, out var old)) patch[key] = value?.DeepClone();
+                else if (!JsonNode.DeepEquals(old, value)) patch[key] = Patch(old, value);
+            var removed = a.Select(p => p.Key).Where(k => !b.ContainsKey(k)).ToArray();
+            if (removed.Length > 0) patch[Remove] = Strings(removed);
+            return patch;
+        }
+        if (basis is JsonArray x && current is JsonArray y && Keyed(x) && Keyed(y)) {
+            var before = x.ToDictionary(Id);
+            var items = y.Where(i => !before.TryGetValue(Id(i), out var old) || !JsonNode.DeepEquals(old, i)).ToArray();
+            var ids = y.Select(Id).ToHashSet();
+            var removed = x.Select(Id).Where(id => !ids.Contains(id)).ToArray();
+            var patch = new JsonObject();
+            if (items.Length > 0) patch[Items] = new JsonArray(items.Select(i => i!.DeepClone()).ToArray());
+            if (removed.Length > 0) patch[Remove] = Strings(removed);
+            var merged = x.Select(Id).Where(ids.Contains).Concat(y.Select(Id).Where(id => !before.ContainsKey(id)));
+            if (!merged.SequenceEqual(y.Select(Id))) patch[Order] = Strings(y.Select(Id));
+            return patch;
+        }
+        return current?.DeepClone();
+    }
+
+    private const string Items = "$items", Remove = "$remove", Order = "$order";
+    private static string Id(JsonNode item) => item!["id"]!.GetValue<string>();
+    private static bool Keyed(JsonArray items) =>
+        items.All(i => i is JsonObject o && o["id"] is JsonValue v && v.GetValueKind() == JsonValueKind.String)
+        && items.Select(Id).Distinct().Count() == items.Count;
+    private static HashSet<string> Names(JsonObject patch, string key) =>
+        (patch[key] as JsonArray)?.Select(n => n!.GetValue<string>()).ToHashSet() ?? new();
+    private static JsonArray Strings(IEnumerable<string> values) => new(values.Select(v => (JsonNode)v).ToArray());
     public RuleProject Clone() => FromJson(ToJson());
     /// <summary>Stable document identity, independent of object/dictionary property order.</summary>
     public string ContentRevision()
