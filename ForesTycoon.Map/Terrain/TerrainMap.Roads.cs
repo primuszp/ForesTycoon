@@ -14,6 +14,15 @@ namespace ForesTycoon.Map
         private readonly Dictionary<int, RoadEdge> railEdges = new();
         internal bool IsRail(int id) => railEdges.ContainsKey(id);
         internal bool HasRailBed(int id) => railEdges.GetValueOrDefault(id) != RoadEdge.None;
+        internal RoadEdge GetRailEdges(int id) => railEdges.GetValueOrDefault(id);
+        internal bool IsLevelCrossing(int id) => roads.Has(id) && HasRailBed(id);
+        internal bool CanCrossRoad(int id, RoadEdge rail) =>
+            IsValidTileId(id) && roads.Has(id) && Crosses(tiles[id], roads.GetEdges(id), rail, out _);
+
+        // A level crossing: road and rail are perpendicular straight pairs over a flat locked deck.
+        private bool Crosses(Tile t, RoadEdge road, RoadEdge rail, out int level, Dictionary<int, int> planned = null) =>
+            TryGetFullLockedRoadSurface(t, out level, out int s, out int e, out int n, planned) && level == s && s == e && e == n &&
+            RoadPlacementRules.IsSimple(road) && RoadPlacementRules.IsSimple(rail) && (road & rail) == 0;
         internal bool HasTransportSurface(int id) => roads.Has(id) || HasRailBed(id);
         internal bool HasTransportSurfaces => roads.Count != 0 || railEdges.Count != 0;
         internal bool HasTransportDeck(int id) => HasTransportSurface(id) || IsSkidTrail(id);
@@ -80,7 +89,7 @@ namespace ForesTycoon.Map
         private RoadPlacement AnalyzeRoadPlacement(Tile t, RoadEdge requestedEdges, Func<Node, int> heightOf,
             Dictionary<int, int> planned = null, RoadEdge earlier = RoadEdge.None)
         {
-            if (t == null || IsBuildingTile(t.Id) || HasGroundReservation(t.Id) || !roads.Has(t.Id) && HasMobileObject(t.Id)) return RoadPlacement.Invalid;
+            if (t == null || IsBuildingTile(t.Id) || GroundReserved?.Invoke(t.Id) == true || !roads.Has(t.Id) && HasMobileObject(t.Id)) return RoadPlacement.Invalid;
             if (hydro.ShouldDrawStandingWater(t)) return RoadPlacement.Invalid;
 
             RoadEdge mergedEdges = earlier | requestedEdges | GetNetworkEdges(t.Id);
@@ -91,6 +100,9 @@ namespace ForesTycoon.Map
             int e = heightOf(t.E);
             int n = heightOf(t.N);
             if (!RoadTerrainStaysAboveWater(w, s, e, n)) return RoadPlacement.Invalid;
+            if (IsRail(t.Id))
+                return Crosses(t, mergedEdges, railEdges[t.Id], out int deck, planned)
+                    ? ValidateLockedRoadPlacement(mergedEdges, w, s, e, n, deck, deck, deck, deck) : RoadPlacement.Invalid;
 
             if ((earlier != RoadEdge.None || roads.Has(t.Id)) &&
                 TryGetFullLockedRoadSurface(t, out int lw, out int ls, out int le, out int ln, planned))
@@ -524,7 +536,11 @@ namespace ForesTycoon.Map
             foreach (var step in steps) {
                 var tile = tiles[step.TileId];
                 var earlier = edges.GetValueOrDefault(tile.Id);
-                var surface = rail && HasRailBed(tile.Id)
+                var surface = rail && roads.Has(tile.Id)
+                    ? Crosses(tile, roads.GetEdges(tile.Id), earlier | step.Edges, out int level, heights)
+                        ? ValidateLockedRoadPlacement(step.Edges, tile.W.W, tile.S.W, tile.E.W, tile.N.W, level, level, level, level)
+                        : RoadPlacement.Invalid
+                    : rail && HasRailBed(tile.Id)
                     ? ValidateLockedRoadPlacement(step.Edges, tile.W.W, tile.S.W, tile.E.W, tile.N.W,
                         roadSurfaceW[tile.W.Id], roadSurfaceW[tile.S.Id], roadSurfaceW[tile.E.Id], roadSurfaceW[tile.N.Id])
                     : AnalyzeRoadPlacement(tile, step.Edges, n => n.W, heights, earlier);

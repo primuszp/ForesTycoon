@@ -6,8 +6,8 @@ namespace ForesTycoon;
 
 internal sealed partial class ForestryLogistics
 {
-    private bool FreeRailTile(int tile, HashSet<int> replacing = null) =>
-        !terrain.IsNetworkTile(tile) && !terrain.IsBuildingTile(tile) &&
+    private bool FreeRailTile(int tile, HashSet<int> replacing = null, bool crossing = false) =>
+        (crossing || !terrain.IsNetworkTile(tile)) && !terrain.IsBuildingTile(tile) &&
         (!terrain.HasGroundReservation(tile) || replacing?.Contains(tile) == true) && !terrain.HasMobileObject(tile) &&
         CompartmentAt(tile) == null && !forest.HasPhysicalObjects(tile) && terrain.IsDryForestFloor(tile);
 
@@ -26,7 +26,8 @@ internal sealed partial class ForestryLogistics
         RailPlan Reject(string message, int tile = -1) => new RailPlan(-1, -1, stroke, 0, message) { Obstacle = tile };
         if (!terrain.IsValidTileId(start) || !terrain.IsValidTileId(end) || start == end)
             return Reject("Húzd a pályát legalább két csempén át.");
-        stroke = terrain.BuildRoadPlan(terrain.Tiles[start], terrain.Tiles[end], bend: bend).Select(s => s.TileId).ToArray();
+        var steps = terrain.BuildRoadPlan(terrain.Tiles[start], terrain.Tiles[end], bend: bend);
+        stroke = steps.Select(s => s.TileId).ToArray();
         var left = UnfinishedTracks.Find(p => p.OpenEnd(start));
         var right = UnfinishedTracks.Find(p => p.OpenEnd(end));
         if (left != null && left == right) return Reject("A pálya nem zárható hurokká.");
@@ -37,7 +38,10 @@ internal sealed partial class ForestryLogistics
             int tile = stroke[i];
             if (tile == start && left != null || tile == end && right != null) continue;
             if (IsRail(tile)) return Reject("Csak szabad pályavéghez csatlakozhatsz.", tile);
-            if (!FreeRailTile(tile)) return Reject("Szabad, száraz terület kell a sínhez.", tile);
+            bool crossing = terrain.IsNetworkTile(tile);
+            if (crossing && !terrain.CanCrossRoad(tile, steps[i].Edges))
+                return Reject("Útat csak egyenes, sík szakaszon, derékszögben keresztezhet a sín.", tile);
+            if (!FreeRailTile(tile, crossing: crossing)) return Reject("Szabad, száraz terület kell a sínhez.", tile);
             added++;
         }
 

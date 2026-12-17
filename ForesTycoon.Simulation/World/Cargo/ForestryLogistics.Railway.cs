@@ -150,7 +150,7 @@ internal sealed partial class ForestryLogistics
             foreach (int tile in line.Tiles) {
                 int count = previous < 0 ? 0 : terrain.GetTileNeighbours(previous, neighbours);
                 CheckpointGuard.Require(terrain.IsValidTileId(tile) && (previous < 0 || Array.IndexOf(neighbours, tile, 0, count) >= 0) &&
-                    !terrain.IsNetworkTile(tile) &&
+                    (!terrain.IsNetworkTile(tile) || terrain.IsRoadTile(tile)) &&
                     !terrain.IsBuildingTile(tile) && StackAt(tile) == null && track.Add(tile), "railway track");
                 previous = tile;
                 yield return 1;
@@ -158,6 +158,8 @@ internal sealed partial class ForestryLogistics
             int n = terrain.GetTileNeighbours(previous, neighbours);
             CheckpointGuard.Require(line.To < 0 || MillAt(line.To).Footprint.Any(t => Array.IndexOf(neighbours, t, 0, n) >= 0), "rail terminal");
             terrain.RestoreRailBed(line.Tiles);
+            CheckpointGuard.Require(Array.TrueForAll(line.Tiles, t => !terrain.IsRoadTile(t) ||
+                terrain.IsLevelCrossing(t) && terrain.CanCrossRoad(t, terrain.GetRailEdges(t))), "level crossing");
             (line.UnderConstruction ? UnfinishedTracks : Railways).Add(new RailLine {
                 From = line.From, To = line.To, Tiles = line.Tiles.ToArray(), Position = line.Position, Cargo = line.Cargo,
                 Running = line.Running, Returning = line.Returning, Value = line.Value, Grades = line.Grades,

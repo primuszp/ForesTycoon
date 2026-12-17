@@ -79,6 +79,81 @@ public class ForestRailTests
         Assert.Null(world.Logistics.PlanTrack(136, 137).Problem);
     }
 
+    private const string CrossingRule = "Útat csak egyenes, sík szakaszon, derékszögben keresztezhet a sín.";
+
+    private static GameWorld Flat()
+    {
+        var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        world.Forest.Clear();
+        return world;
+    }
+
+    private static void BuildTrack(GameWorld world, int start, int end)
+    {
+        var plan = world.Logistics.PlanTrack(start, end);
+        Assert.Null(plan.Problem);
+        world.QueueRailBuild(plan);
+        world.ExecutePendingCommands();
+    }
+
+    [Fact]
+    public void TrackCrossesStraightFlatRoadAtRightAngles()
+    {
+        using var world = Flat();
+        Assert.Equal(3, world.Map.BuildRoadTilePath(136, 168).Length);
+        BuildTrack(world, 151, 153);
+        void Check()
+        {
+            Assert.True(world.Map.IsLevelCrossing(152));
+            Assert.False(world.Map.IsLevelCrossing(151));
+            Assert.Equal(3, world.Map.RoadCount);
+        }
+        Check();
+        using var save = new MemoryStream();
+        world.Save(save);
+        save.Position = 0;
+        world.Load(save);
+        Check();
+    }
+
+    [Theory]
+    [InlineData(120, 184, false, 136)] // runs along the road
+    [InlineData(151, 168, true, 152)] // turns on the road tile
+    public void TrackCannotRunAlongOrTurnOnARoad(int start, int end, bool vFirst, int obstacle)
+    {
+        using var world = Flat();
+        world.Map.BuildRoadTilePath(136, 168);
+        var plan = world.Logistics.PlanTrack(start, end, vFirst ? RoadBend.VFirst : RoadBend.Natural);
+        Assert.Equal(CrossingRule, plan.Problem);
+        Assert.Equal(obstacle, plan.Obstacle);
+    }
+
+    [Fact]
+    public void RoadCanBeDrawnAcrossTrack()
+    {
+        using var world = Flat();
+        BuildTrack(world, 151, 153);
+        world.Map.BuildRoadTilePath(150, 154);
+        Assert.False(world.Map.IsRoadTile(151));
+        Assert.Equal(3, world.Map.BuildRoadTilePath(136, 168).Length);
+        Assert.True(world.Map.IsLevelCrossing(152));
+    }
+
+    [Fact]
+    public void RoadDemolitionThroughCrossingKeepsTrack()
+    {
+        using var world = Flat();
+        BuildTrack(world, 151, 153);
+        var bed = world.Map.Capture().RoadHeights;
+        var edges = world.Map.GetRailEdges(152);
+        world.Map.BuildRoadTilePath(136, 168);
+        Assert.Equal(3, world.Map.RemoveRoadTilePath(136, 168).Length);
+        Assert.Equal(0, world.Map.RoadCount);
+        Assert.False(world.Map.IsLevelCrossing(152));
+        Assert.Equal(edges, world.Map.GetRailEdges(152));
+        Assert.Equal(bed, world.Map.Capture().RoadHeights);
+    }
+
     private static GameWorld Estate()
     {
         var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
