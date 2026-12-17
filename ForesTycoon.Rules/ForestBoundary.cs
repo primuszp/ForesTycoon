@@ -83,16 +83,32 @@ public static class ForestBoundary
         }
     }
 
-    // A convex compartment shows as straight edges: the hull of its corner tiles' squares holds every owned tile.
+    // A convex compartment shows as straight sides with rounded corners: the hull of its corner tiles' squares holds every owned tile.
     public static IEnumerable<Span> ConvexOutline(IEnumerable<int> corners, int columns, int rows)
     {
         var hull = Hull(corners.SelectMany(t => new[] { (t / rows, t % rows), (t / rows + 1, t % rows), (t / rows, t % rows + 1), (t / rows + 1, t % rows + 1) }));
-        var breaks = new List<float>();
+        var path = new List<(float X, float Y)>();
+        const float radius = .8f;
         for (int i = 0; i < hull.Count; i++) {
-            var a = hull[i]; var b = hull[(i + 1) % hull.Count];
+            var prev = hull[(i + hull.Count - 1) % hull.Count]; var at = hull[i]; var next = hull[(i + 1) % hull.Count];
+            float lenIn = MathF.Sqrt((at.X - prev.X) * (at.X - prev.X) + (at.Y - prev.Y) * (at.Y - prev.Y));
+            float lenOut = MathF.Sqrt((next.X - at.X) * (next.X - at.X) + (next.Y - at.Y) * (next.Y - at.Y));
+            // Half of the shorter side at most, so neighbouring corners never overlap.
+            float r = Math.Min(radius, Math.Min(lenIn, lenOut) / 2);
+            (float X, float Y) from = (at.X - (at.X - prev.X) * r / lenIn, at.Y - (at.Y - prev.Y) * r / lenIn);
+            (float X, float Y) to = (at.X + (next.X - at.X) * r / lenOut, at.Y + (next.Y - at.Y) * r / lenOut);
+            for (int s = 0; s <= 6; s++) {
+                float t = s / 6f, u = 1 - t;
+                path.Add((u * u * from.X + 2 * u * t * at.X + t * t * to.X, u * u * from.Y + 2 * u * t * at.Y + t * t * to.Y));
+            }
+        }
+        var breaks = new List<float>();
+        for (int i = 0; i < path.Count; i++) {
+            var a = path[i]; var b = path[(i + 1) % path.Count];
+            if (a == b) continue;
             breaks.Clear(); breaks.Add(0); breaks.Add(1);
-            for (int n = Math.Min(a.X, b.X) + 1; n < Math.Max(a.X, b.X); n++) breaks.Add((float)(n - a.X) / (b.X - a.X));
-            for (int n = Math.Min(a.Y, b.Y) + 1; n < Math.Max(a.Y, b.Y); n++) breaks.Add((float)(n - a.Y) / (b.Y - a.Y));
+            for (int n = (int)MathF.Floor(Math.Min(a.X, b.X)) + 1; n < Math.Max(a.X, b.X); n++) breaks.Add((n - a.X) / (b.X - a.X));
+            for (int n = (int)MathF.Floor(Math.Min(a.Y, b.Y)) + 1; n < Math.Max(a.Y, b.Y); n++) breaks.Add((n - a.Y) / (b.Y - a.Y));
             breaks.Sort();
             for (int k = 1; k < breaks.Count; k++) {
                 float t0 = breaks[k - 1], t1 = breaks[k];
