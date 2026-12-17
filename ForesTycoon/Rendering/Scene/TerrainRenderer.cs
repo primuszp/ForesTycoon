@@ -16,7 +16,7 @@ namespace ForesTycoon
         internal System.Collections.Generic.IEnumerable<float> PrepareMapGeometry(RenderContext? initialView = null, bool completeForestCache = false)
         {
             VerifyAccess();
-            terrain.SetCurvedEstate(graphics.CurvedEstate && graphics.TerrainReliefView == 0);
+            foreach (int unit in terrain.SetCurvedEstateWork(graphics.CurvedEstate && graphics.TerrainReliefView == 0)) yield return 0;
             if (!MapGeometryPrepared || completeForestCache) {
                 terrain.SkidTrailTrackWidthWorld = machines.ForwarderTrackWidthWorld(logistics);
                 foreach (int unit in surfaces.PrepareWork()) yield return 0;

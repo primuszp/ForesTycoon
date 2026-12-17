@@ -28,9 +28,12 @@ partial class Terrain
     private readonly Dictionary<int, TerrainStudyMesh.Patch> contactPatches = new();
     private (ulong Surface, ulong Navigation) contactVersion;
 
-    internal void SetCurvedEstate(bool enabled)
+    internal void SetCurvedEstate(bool enabled) => SimulationWork.Complete(SetCurvedEstateWork(enabled));
+
+    // Sliced form for map preparation, which runs inside the load's work slices.
+    internal IEnumerable<int> SetCurvedEstateWork(bool enabled)
     {
-        if (CurvedEstate == enabled) return;
+        if (CurvedEstate == enabled) yield break;
         CurvedEstate = enabled;
         ReleaseRelief();
         contactPatches.Clear();
@@ -40,7 +43,7 @@ partial class Terrain
         foreach (var g in individualForestChunks.Values) g.TerrainVersion = ulong.MaxValue;
         fogSources.Clear();
         fogSourceOrder.Clear();
-        SimulationWork.Complete(DisposePlantationsWork());
+        foreach (int unit in DisposePlantationsWork()) yield return unit;
         foreach (var g in staticTerrain.Values) g.DecorVersion = ulong.MaxValue;
         skirtDirty = true;
     }
