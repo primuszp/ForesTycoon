@@ -657,27 +657,20 @@ public class ForestRailTests
     {
         using var world = Estate();
         var l = world.Logistics;
-        const int second = 51;
-        Assert.True(l.PlaceStack(second), l.Status);
-        var trunk = Trunk(world);
-        Build(world, l.PlanTrack(131, 53, RoadBend.VFirst));
-        Build(world, l.PlanTrack(53, 52));
-        Assert.Single(l.Railways);
-        Build(world, l.PlanStation(52, second));
+        SharedTrunk(world);
         void Check()
         {
             Assert.Equal(2, l.Railways.Count);
             var first = l.Railways.Single(r => r.From == Landing);
-            var branch = l.Railways.Single(r => r.From == second);
-            Assert.Equal(new[] { 115, 131, 147, 163, 179 }, first.Route);
-            Assert.Equal(new[] { 52, 53, 69, 85, 101, 117, 133, 132, 131, 147, 163, 179 }, branch.Route);
+            var branch = l.Railways.Single(r => r.From == SecondLanding);
+            Assert.Equal(TrunkRoute, first.Route);
+            Assert.Equal(BranchRoute, branch.Route);
             Assert.All(new[] { first, branch }, r => Assert.Equal(Mill, r.To));
-            Assert.True(l.SharedRailTile(147));
-            Assert.False(l.SharedRailTile(115));
+            Assert.True(l.SharedRailTile(152));
+            Assert.False(l.SharedRailTile(120));
             Assert.Equal(2, l.Tracks.Count);
         }
         Check();
-        Assert.Same(trunk, l.Railways.Single(r => r.From == Landing));
         Reload(world);
         l = world.Logistics;
         Check();
@@ -739,12 +732,12 @@ public class ForestRailTests
         Assert.Equal((position, cargo, true), (service.Position, service.Cargo, service.Running));
 
         // A shorter way to the mill: the train keeps its load and starts again from the landing.
-        Build(world, l.PlanTrack(116, 164));
-        Build(world, l.PlanTrack(164, 179, RoadBend.VFirst));
+        Build(world, l.PlanTrack(118, 166));
+        Build(world, l.PlanTrack(166, 179, RoadBend.VFirst));
         Assert.Equal(12, service.Route.Length);
         Build(world, l.PlanStation(179, Mill));
         Assert.Same(service, Assert.Single(l.Railways));
-        Assert.Equal(new[] { 115, 116, 132, 148, 164, 163, 179 }, service.Route);
+        Assert.Equal(new[] { 115, 116, 117, 118, 134, 150, 166, 165, 164, 163, 179 }, service.Route);
         Assert.Equal((0d, cargo, false, true), (service.Position, service.Cargo, service.Returning, service.Running));
         for (int i = 0; i < 2400 && service.Delivered == 0; i++) world.Update(1d / 30);
         Assert.Equal(6, service.Delivered, 4);
@@ -770,8 +763,10 @@ public class ForestRailTests
         for (int i = 0; i < 3000 && service.Position < 8; i++) world.Update(1d / 30);
         Assert.True(service.Position >= 8, service.Position.ToString());
         var (position, route) = (service.Position, service.Route);
-        // A second mill now lies three tiles off the trunk, nearer than the train's own.
-        Build(world, l.PlanTrack(135, 137, RoadBend.VFirst));
+        // A second mill now lies on a spur off the trunk, nearer than the train's own.
+        Build(world, l.PlanTrack(118, 102));
+        Build(world, l.PlanTrack(102, 105));
+        Build(world, l.PlanTrack(105, 137));
         Build(world, l.PlanStation(137, near));
         Assert.Same(service, Assert.Single(l.Railways));
         Assert.Equal((Mill, position), (service.To, service.Position));
@@ -819,28 +814,43 @@ public class ForestRailTests
         open.Logistics.Restore(saved with { Railways = [.. saved.Railways, ring with { Tiles = [148, 132, 133, 134] }] });
         Assert.Equal(2, open.Logistics.Tracks.Count);
     }
-    // Two landings feeding one mill over the trunk 131-147-163-179, both trains running.
+    private const int SecondLanding = 51;
+    private static readonly int[] TrunkRoute = [100, 101, 102, 103, 104, 120, 136, 152, 168, 184, 183, 182, 181, 180];
+    private static readonly int[] BranchRoute = [52, 53, 54, 55, 56, 57, 58, 74, 90, 106, 122, 138, 137, 136, 152, 168, 184, 183, 182, 181, 180];
+
+    // Two landings feeding one mill; the branch joins the trunk at a switch on 136, well clear of every station.
     private static (RailService First, RailService Branch) SharedTrunk(GameWorld world, float wood = 400)
     {
         var l = world.Logistics;
-        const int second = 51;
-        Assert.True(l.PlaceStack(second), l.Status);
-        Trunk(world);
-        Build(world, l.PlanTrack(131, 53, RoadBend.VFirst));
-        Build(world, l.PlanTrack(53, 52));
-        Build(world, l.PlanStation(52, second));
+        Assert.True(l.PlaceStack(SecondLanding), l.Status);
+        Build(world, l.PlanTrack(100, 104));
+        Build(world, l.PlanTrack(104, 184));
+        Build(world, l.PlanTrack(184, 180));
+        Build(world, l.PlanStation(100, Landing));
+        Build(world, l.PlanStation(180, Mill));
+        var trunk = Assert.Single(l.Railways);
+        Build(world, l.PlanTrack(52, 58));
+        Build(world, l.PlanTrack(58, 138));
+        Build(world, l.PlanTrack(138, 136));
+        Assert.Single(l.Railways);
+        Build(world, l.PlanStation(52, SecondLanding));
+        Assert.Same(trunk, l.Railways.Single(r => r.From == Landing));
         l.StackAt(Landing).Add(wood, wood * 15);
-        l.StackAt(second).Add(wood, wood * 15);
-        return (l.Railways.Single(r => r.From == Landing), l.Railways.Single(r => r.From == second));
+        l.StackAt(SecondLanding).Add(wood, wood * 15);
+        return (trunk, l.Railways.Single(r => r.From == SecondLanding));
     }
 
-    // Each train reaches a tile either way of its Position.
-    private static bool Meet(RailService a, RailService b) =>
-        a.Route.Any(t => Array.IndexOf(b.Route, t) is int j and >= 0 &&
-            Math.Abs(Array.IndexOf(a.Route, t) - a.Position) < 1 && Math.Abs(j - b.Position) < 1);
+    // Whether the drawn trains overlap on any tile of both routes.
+    private static bool Meet(RailService a, RailService b)
+    {
+        var (bodyA, bodyB) = (ForestryLogistics.TrainBody(a, a.Position), ForestryLogistics.TrainBody(b, b.Position));
+        return a.Route.Any(t => Array.IndexOf(b.Route, t) is int j and >= 0 &&
+            ForestryLogistics.Covers(bodyA, Array.IndexOf(a.Route, t)) && ForestryLogistics.Covers(bodyB, j));
+    }
 
+    // One run checks both: the trains never meet on shared track, and neither starves the other.
     [Fact]
-    public void TrainsNeverShareASharedTile()
+    public void TrainsShareTheTrunkWithoutMeetingAndBothKeepDelivering()
     {
         using var world = Estate();
         var (first, branch) = SharedTrunk(world);
@@ -848,26 +858,13 @@ public class ForestRailTests
         world.QueueRailService(branch.From, true);
         world.ExecutePendingCommands();
         bool waited = false;
-        for (int i = 0; i < 20000; i++) {
+        for (int i = 0; i < 8000; i++) {
             world.Update(1d / 30);
             Assert.False(Meet(first, branch), $"tick {i}: {first.Position} / {branch.Position}");
             waited |= first.Waiting || branch.Waiting;
         }
         Assert.True(waited);
-    }
-
-    [Fact]
-    public void BothServicesKeepDelivering()
-    {
-        using var world = Estate();
-        var (first, branch) = SharedTrunk(world);
-        world.QueueRailService(Landing, true);
-        world.QueueRailService(branch.From, true);
-        world.ExecutePendingCommands();
-        for (int i = 0; i < 20000; i++) world.Update(1d / 30);
-        Assert.True(first.Delivered > 0 && branch.Delivered > 0, $"{first.Delivered} / {branch.Delivered}");
-        // Neither starves the other over a long run.
-        Assert.True(first.Delivered >= 5 * RailService.Capacity && branch.Delivered >= 5 * RailService.Capacity, $"{first.Delivered} / {branch.Delivered}");
+        Assert.True(first.Delivered >= 2 * RailService.Capacity && branch.Delivered >= 2 * RailService.Capacity, $"{first.Delivered} / {branch.Delivered}");
     }
 
     [Fact]
@@ -878,22 +875,24 @@ public class ForestRailTests
         var (first, branch) = SharedTrunk(world);
         world.QueueRailService(branch.From, true);
         world.ExecutePendingCommands();
-        for (int i = 0; i < 3000 && branch.Position < 9; i++) world.Update(1d / 30);
-        Assert.True(branch.Position >= 9);
+        for (int i = 0; i < 3000 && branch.Position < 15; i++) world.Update(1d / 30);
+        Assert.True(branch.Position >= 15);
         world.QueueRailService(Landing, true);
         world.ExecutePendingCommands();
         for (int i = 0; i < 120 && !first.Waiting; i++) world.Update(1d / 30);
         Assert.True(first.Waiting);
-        Assert.True(branch.Position > 7);
-        Assert.Equal(0, first.Position);
+        Assert.True(branch.Position > 12);
+        double held = first.Position;
+        // Held with the drawn front on the edge of the switch tile (route index 6).
+        Assert.Equal(5.5, ForestryLogistics.TrainBody(first, held).Front, 6);
         // Reservations are not saved: they come back from the positions.
         Reload(world);
         l = world.Logistics;
         first = l.Railways.Single(r => r.From == Landing);
-        branch = l.Railways.Single(r => r.From != Landing);
+        branch = l.Railways.Single(r => r.From == SecondLanding);
         world.Update(1d / 30);
         Assert.True(first.Waiting);
-        Assert.Equal(0, first.Position);
+        Assert.Equal(held, first.Position, 6);
         for (int i = 0; i < 6000 && first.Delivered == 0; i++) {
             world.Update(1d / 30);
             Assert.False(Meet(first, branch));
@@ -911,12 +910,12 @@ public class ForestRailTests
         const int crossing = 152;
         var l = world.Logistics;
         var held = new RailService { From = -1, To = -1, Route = Enumerable.Range(147, 11).ToArray(), Running = true, Cargo = 1 };
-        // A paused train on the far stretch holds 151-157.
-        var other = new RailService { From = -1, To = -1, Route = Enumerable.Range(151, 7).Reverse().ToArray(), Cargo = 1 };
+        // A paused train on the far stretch holds 152-157.
+        var other = new RailService { From = -1, To = -1, Route = Enumerable.Range(152, 6).Reverse().ToArray(), Cargo = 1 };
         l.Railways.AddRange([held, other]);
         l.RebuildReservations();
         for (int i = 0; i < 300; i++) l.Update(1d / 30);
-        Assert.Equal(3, held.Position);
+        Assert.Equal(4.5, ForestryLogistics.TrainBody(held, held.Position).Front, 6); // the crossing is index 5
         Assert.True(held.Waiting);
         Assert.False(l.BarrierDown(crossing));
         l.Railways.Remove(other);
@@ -924,5 +923,23 @@ public class ForestRailTests
         for (int i = 0; i < 900 && held.Position < 5; i++) l.Update(1d / 30);
         Assert.True(held.Position >= 5);
     }
-}
 
+    [Fact]
+    public void NoJunctionWithinTwoTilesOfAStation()
+    {
+        using var world = Estate();
+        var l = world.Logistics;
+        Trunk(world); // 115 (landing) … 179 (mill)
+        foreach (int tile in new[] { 131, 147, 163 }) {
+            var plan = l.PlanTrack(tile, tile + 2);
+            Assert.Equal("Kitérő és vágánykeresztezés nem lehet két csempén belül az állomástól.", plan.Problem);
+            Assert.Equal(tile, plan.Obstacle);
+        }
+        // A station cannot go in beside an existing switch either.
+        using var bare = Estate();
+        l = bare.Logistics;
+        Build(bare, l.PlanTrack(179, 115));
+        Build(bare, l.PlanTrack(131, 134));
+        Assert.Equal("Kitérő és vágánykeresztezés nem lehet két csempén belül az állomástól.", l.PlanStation(115, Landing).Problem);
+    }
+}

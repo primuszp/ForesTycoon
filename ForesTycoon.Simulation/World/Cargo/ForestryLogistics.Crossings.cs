@@ -24,11 +24,26 @@ internal sealed partial class ForestryLogistics
     private const double TrainOverhang = .92, TrainFront = .65, TrainRear = .68;
 
     // A standing train over the crossing keeps it closed whatever it is waiting for.
-    private static bool UnderTrain(RailService line, int i)
+    private static bool UnderTrain(RailService line, int i) => Covers(TrainBody(line, line.Position), i);
+
+    /// <summary>The drawn body in route tile indices: the renderer spreads Position over the route less the overhangs.</summary>
+    internal static (double Rear, double Front) TrainBody(RailService line, double position)
     {
         int last = line.Route.Length - 1;
-        double centre = TrainOverhang + line.Position / last * (last - 2 * TrainOverhang);
-        return i + .5 > centre - TrainRear && i - .5 < centre + TrainFront;
+        double centre = TrainOverhang + position / last * (last - 2 * TrainOverhang);
+        return (centre - TrainRear, centre + TrainFront);
+    }
+
+    // Touching a tile edge is not covering it, so a train clamped to an edge stays off the tile.
+    internal static bool Covers((double Rear, double Front) body, int i) => i + .5 > body.Rear + 1e-9 && i - .5 < body.Front - 1e-9;
+
+    // The Position whose drawn body has the given front or rear: TrainBody inverted.
+    private static double PositionWithFront(RailService line, double front) => PositionAt(line, front - TrainFront);
+    private static double PositionWithRear(RailService line, double rear) => PositionAt(line, rear + TrainRear);
+    private static double PositionAt(RailService line, double centre)
+    {
+        int last = line.Route.Length - 1;
+        return (centre - TrainOverhang) * last / (last - 2 * TrainOverhang);
     }
 
     // Only a train about to move lowers barriers; one idle, dwelling at a terminal or held for shared track leaves the road open.

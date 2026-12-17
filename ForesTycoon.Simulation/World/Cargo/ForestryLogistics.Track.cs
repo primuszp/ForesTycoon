@@ -47,6 +47,8 @@ internal sealed partial class ForestryLogistics
                 if (!terrain.CanJoinRail(tile, steps[i].Edges))
                     return Reject(diamond ? "Vágánykeresztezés csak egyenes, sík pályán, derékszögben épülhet."
                         : "Kitérő csak egyenes, sík pályaszakaszra köthető, állomásra nem.", tile);
+                if (NearRail(tile, t => Tracks.Exists(p => p.From >= 0 && p.Tiles[0] == t || p.To >= 0 && p.Tiles[^1] == t)))
+                    return Reject(NearStationMessage, tile);
                 junctions.Add((tile, diamond));
                 continue;
             }
@@ -73,6 +75,20 @@ internal sealed partial class ForestryLogistics
 
     internal double StationCost => RailCost(0,1);
 
+    // A train standing at a station is drawn two tiles along the track; a switch or diamond there would be under it.
+    private const string NearStationMessage = "Kitérő és vágánykeresztezés nem lehet két csempén belül az állomástól.";
+
+    private bool NearRail(int tile, Func<int, bool> hit, int from = -1, int depth = 2)
+    {
+        if (hit(tile)) return true;
+        if (depth == 0) return false;
+        var next = new int[4];
+        int n = terrain.GetRailNeighbours(tile, next);
+        for (int i = 0; i < n; i++)
+            if (next[i] != from && NearRail(next[i], hit, tile, depth - 1)) return true;
+        return false;
+    }
+
     // Use the same adjacent facilities for the drag hint, station picker and command validation.
     internal int StationTargets(int endpoint, int from, int to, Span<int> targets)
     {
@@ -96,6 +112,7 @@ internal sealed partial class ForestryLogistics
         int n = StationTargets(endpoint, line.From, line.To, options);
         facility = MillAt(facility)?.TileId ?? facility;
         if (!options[..n].Contains(facility)) return Reject("A pályavég mellé szabad sarang vagy fát fogadó üzem kell.");
+        if (NearRail(endpoint, terrain.IsRailJunction)) return Reject(NearStationMessage);
         bool loading = StackAt(facility) != null;
         var tiles = (endpoint == line.Tiles[0]) == loading ? line.Tiles.ToArray() : line.Tiles.Reverse().ToArray();
         return new(loading ? facility : line.From, loading ? line.To : facility, tiles, StationCost,

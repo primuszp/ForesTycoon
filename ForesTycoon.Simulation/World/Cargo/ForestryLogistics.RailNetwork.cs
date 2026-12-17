@@ -106,56 +106,65 @@ internal sealed partial class ForestryLogistics
                 if (!railSeen.Add(tile)) railShared.Add(tile);
     }
 
-    /// <summary>Gives each train the whole shared run under it; first come where a save has trains overlapping.</summary>
+    // Shared track, plus a lone own tile between two shared stretches: a train's body is longer than one tile, so
+    // one waiting there would still hold the stretch behind it.
+    private bool InRun(int[] route, int i) => railShared.Contains(route[i]) ||
+        i > 0 && i < route.Length - 1 && railShared.Contains(route[i - 1]) && railShared.Contains(route[i + 1]);
+
+    /// <summary>Gives each train the whole run under its drawn body; first come where a save has trains overlapping.</summary>
     internal void RebuildReservations()
     {
         railReservations.Clear();
         FindSharedRail();
         foreach (var service in Railways) {
             var route = service.Route;
-            for (int k = (int)Math.Floor(service.Position); k < service.Position + 1 && k < route.Length; k++) {
-                if (!railShared.Contains(route[k])) continue;
+            var body = TrainBody(service, service.Position);
+            for (int k = 0; k < route.Length; k++) {
+                if (!Covers(body, k) || !InRun(route, k)) continue;
                 int lo = k, hi = k;
-                while (lo > 0 && railShared.Contains(route[lo - 1])) lo--;
-                while (hi < route.Length - 1 && railShared.Contains(route[hi + 1])) hi++;
+                while (lo > 0 && InRun(route, lo - 1)) lo--;
+                while (hi < route.Length - 1 && InRun(route, hi + 1)) hi++;
                 for (int i = lo; i <= hi; i++) railReservations.TryAdd(route[i], service);
             }
         }
     }
 
-    /// <summary>Clamps a move from <paramref name="old"/> to <paramref name="next"/> short of shared track another
-    /// train holds. A train reaches a tile either way of its Position; entering shared track takes the whole shared
-    /// run ahead at once, or none of it, so a waiting train holds no shared track and the forest cannot deadlock.</summary>
+    /// <summary>Clamps a move from <paramref name="old"/> to <paramref name="next"/> so the drawn train stays off a run
+    /// another train holds. Entering a run takes all of it at once, or none, so a waiting train holds no shared track
+    /// and the forest cannot deadlock.</summary>
     private double ReserveAhead(RailService line, double old, double next)
     {
         int sign = Math.Sign(next - old);
+        if (sign == 0) return next;
         var route = line.Route;
-        for (int k = sign > 0 ? (int)Math.Ceiling(old + 1) : (int)Math.Floor(old - 1);
-             sign != 0 && k >= 0 && k < route.Length && sign * (k - next) < 1; k += sign) {
-            if (!railShared.Contains(route[k]) || railReservations.GetValueOrDefault(route[k]) == line) continue;
+        var (from, to) = (TrainBody(line, old), TrainBody(line, next));
+        // Tiles the body newly covers, in travel order.
+        for (int k = sign > 0 ? (int)Math.Ceiling(from.Front + .5 - 1e-9) : (int)Math.Floor(from.Rear - .5 + 1e-9);
+             k >= 0 && k < route.Length && Covers(to, k); k += sign) {
+            if (!InRun(route, k) || railReservations.GetValueOrDefault(route[k]) == line) continue;
             int end = k;
-            while (end + sign >= 0 && end + sign < route.Length && railShared.Contains(route[end + sign])) end += sign;
+            while (end + sign >= 0 && end + sign < route.Length && InRun(route, end + sign)) end += sign;
             for (int i = k; i != end + sign; i += sign)
                 if (railReservations.TryGetValue(route[i], out var holder) && holder != line) {
                     line.Waiting = true;
-                    return k - sign;
+                    return sign > 0 ? Math.Max(old, PositionWithFront(line, k - .5)) : Math.Min(old, PositionWithRear(line, k + .5));
                 }
             for (int i = k; i != end + sign; i += sign) railReservations[route[i]] = line;
         }
         return next;
     }
 
-    /// <summary>Frees shared tiles the train's rear has left, except a run ending at the mill: the train reverses
-    /// there and keeps it until it is back on its own track.</summary>
+    /// <summary>Frees run tiles the drawn train has left, except a run ending at the mill: the train reverses there
+    /// and keeps it until it is back on its own track.</summary>
     private void ReleaseBehind(RailService line)
     {
         var route = line.Route;
+        var body = TrainBody(line, line.Position);
         bool ownAhead = false;
         for (int i = route.Length - 1; i >= 0; i--) {
-            if (!railShared.Contains(route[i])) { ownAhead = true; continue; }
-            if ((line.Returning ? i - line.Position >= 1 : ownAhead && line.Position - i >= 1) &&
-                railReservations.GetValueOrDefault(route[i]) == line)
-                railReservations.Remove(route[i]);
+            if (!InRun(route, i)) { ownAhead = true; continue; }
+            bool behind = line.Returning ? i - .5 >= body.Front - 1e-9 : ownAhead && i + .5 <= body.Rear + 1e-9;
+            if (behind && railReservations.GetValueOrDefault(route[i]) == line) railReservations.Remove(route[i]);
         }
     }
 
