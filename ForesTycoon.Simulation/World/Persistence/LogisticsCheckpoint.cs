@@ -259,7 +259,8 @@ namespace ForesTycoon
         // A service's train is stored on the piece that holds its landing, as single-line saves always did.
         private RailCheckpoint CaptureTrack(RailLine piece) =>
             Railways.Find(r => piece.From >= 0 && r.From == piece.From) is { } r
-                ? new(piece.From, piece.To, piece.Tiles.ToArray(), r.Running, r.Returning, r.Position, r.Cargo, r.Value, r.Grades, r.Delivered, r.Dwell, !piece.Complete)
+                ? new(piece.From, piece.To, piece.Tiles.ToArray(), r.Running, r.Returning, r.Position, r.Cargo, r.Value, r.Grades, r.Delivered, r.Dwell, !piece.Complete,
+                    r.To == piece.To ? null : r.To)
                 : new(piece.From, piece.To, piece.Tiles.ToArray(), false, false, 0, 0, 0, default, 0, 0, !piece.Complete);
 
         private static UpkeepCheckpoint Capture(VehicleUpkeep u) => new(u.Wear, u.Broken, u.RepairLeft, u.Seed, u.Breakdowns, u.ServiceBooked);

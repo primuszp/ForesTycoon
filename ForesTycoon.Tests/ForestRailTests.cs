@@ -749,4 +749,74 @@ public class ForestRailTests
         for (int i = 0; i < 2400 && service.Delivered == 0; i++) world.Update(1d / 30);
         Assert.Equal(6, service.Delivered, 4);
     }
+
+    [Fact]
+    public void ServiceKeepsItsMillWhenANearerMillJoins()
+    {
+        using var world = Estate();
+        var l = world.Logistics;
+        world.Map.BuildRoadTilePath(44, 220, RoadPaving.Macadam);
+        const int near = 138;
+        Assert.True(l.PlaceMill(near), l.Status);
+        Build(world, l.PlanTrack(115, 119));
+        Build(world, l.PlanTrack(119, 183));
+        Build(world, l.PlanTrack(183, 180));
+        Build(world, l.PlanStation(115, Landing));
+        Build(world, l.PlanStation(180, Mill));
+        var service = Assert.Single(l.Railways);
+        l.StackAt(Landing).Add(6, 90);
+        world.QueueRailService(Landing, true);
+        world.ExecutePendingCommands();
+        for (int i = 0; i < 3000 && service.Position < 8; i++) world.Update(1d / 30);
+        Assert.True(service.Position >= 8, service.Position.ToString());
+        var (position, route) = (service.Position, service.Route);
+        // A second mill now lies three tiles off the trunk, nearer than the train's own.
+        Build(world, l.PlanTrack(135, 137, RoadBend.VFirst));
+        Build(world, l.PlanStation(137, near));
+        Assert.Same(service, Assert.Single(l.Railways));
+        Assert.Equal((Mill, position), (service.To, service.Position));
+        Assert.Same(route, service.Route);
+        Reload(world);
+        var loaded = Assert.Single(world.Logistics.Railways);
+        Assert.Equal((Mill, position), (loaded.To, loaded.Position));
+        Assert.Equal(route, loaded.Route);
+    }
+
+    [Fact]
+    public void UngradeableLegacyLineKeepsItsTrainOnLoad()
+    {
+        using var source = Estate();
+        source.QueueRailBuild(source.Logistics.PlanRailway(Landing, Mill));
+        source.ExecutePendingCommands();
+        source.Logistics.StackAt(Landing).Add(6, 90);
+        source.QueueRailService(Landing, true);
+        source.ExecutePendingCommands();
+        var line = Assert.Single(source.Logistics.Railways);
+        for (int i = 0; i < 900 && line.Position < 1; i++) source.Update(1d / 30);
+        Assert.True(line.Position >= 1 && line.Cargo > 0);
+        var saved = source.Logistics.Capture();
+        using var world = Estate();
+        // A machine parked on the line keeps its old bed from being graded again.
+        world.Map.MobileOccupied = t => t == line.Route[2];
+        world.Logistics.Restore(saved);
+        Assert.False(world.Map.HasRailBed(line.Route[2]));
+        var loaded = Assert.Single(world.Logistics.Railways);
+        Assert.Equal(line.Route, loaded.Route);
+        Assert.Equal((line.Position, line.Cargo, true), (loaded.Position, loaded.Cargo, loaded.Running));
+    }
+
+    [Fact]
+    public void LoopedSaveIsRejected()
+    {
+        using var source = Flat();
+        BuildTrack(source, 147, 151);
+        var saved = source.Logistics.Capture();
+        // Two switches joined by a second track close a ring that the planner never allows.
+        var ring = new RailCheckpoint(-1, -1, [148, 132, 133, 134, 150], false, false, 0, 0, 0, default, 0, 0, true);
+        using var world = Flat();
+        Assert.ThrowsAny<Exception>(() => world.Logistics.Restore(saved with { Railways = [.. saved.Railways, ring] }));
+        using var open = Flat();
+        open.Logistics.Restore(saved with { Railways = [.. saved.Railways, ring with { Tiles = [148, 132, 133, 134] }] });
+        Assert.Equal(2, open.Logistics.Tracks.Count);
+    }
 }

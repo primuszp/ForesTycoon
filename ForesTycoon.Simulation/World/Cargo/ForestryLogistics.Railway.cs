@@ -164,7 +164,9 @@ internal sealed partial class ForestryLogistics
         }
         // Pieces share a tile only where they meet at a switch or cross at a diamond.
         CheckpointGuard.Require(shared.All(terrain.IsRailJunction), "railway junction");
-        RebuildServices();
+        // Unique routes and deadlock-free reservation rely on a loop-free network.
+        CheckpointGuard.Require(RailForest(track), "railway network");
+        RebuildServices(saved.Where(p => p.From >= 0 && (p.Mill ?? p.To) >= 0).ToDictionary(p => p.From, p => p.Mill ?? p.To));
         foreach (var line in saved) {
             if (line.From < 0) continue;
             var service = Railways.Find(s => s.From == line.From);

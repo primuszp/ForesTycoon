@@ -35,18 +35,25 @@ internal sealed partial class ForestryLogistics
         return false;
     }
 
-    /// <summary>Routes every landing to its nearest receiving station. A service keeps its train while its route
-    /// stands; on a new route it keeps the cargo and restarts from the landing.</summary>
-    internal void RebuildServices()
+    /// <summary>Routes every landing to its mill: the one it already serves (or <paramref name="mills"/> names) while
+    /// that stays reachable, otherwise the nearest. A service keeps its train while its route stands; on a new route it
+    /// keeps the cargo and restarts from the landing.</summary>
+    internal void RebuildServices(IReadOnlyDictionary<int, int> mills = null)
     {
         var receiving = new Dictionary<int, int>();
         foreach (var piece in Tracks) if (piece.To >= 0) receiving[piece.Tiles[^1]] = piece.To;
         var services = new List<RailService>();
         foreach (var piece in Tracks) {
             if (piece.From < 0) continue;
-            var route = TraceRail(piece.Tiles[0], receiving.ContainsKey);
+            var service = Railways.Find(s => s.From == piece.From);
+            int mill = service?.To ?? mills?.GetValueOrDefault(piece.From, -1) ?? -1;
+            // Haul orders and the cargo on board name the mill, so a nearer one joining the network does not take the train.
+            var route = mill < 0 ? null : TraceRail(piece.Tiles[0], t => receiving.GetValueOrDefault(t, -1) == mill);
+            route ??= TraceRail(piece.Tiles[0], receiving.ContainsKey);
+            // A legacy line whose bed could not be graded again has no rail edges; it still runs end to end.
+            if (route == null && piece.Complete) route = piece.Tiles;
             if (route == null) continue;
-            var service = Railways.Find(s => s.From == piece.From) ?? new RailService { From = piece.From };
+            service ??= new RailService { From = piece.From };
             if (service.Route == null || !service.Route.AsSpan().SequenceEqual(route)) {
                 if (service.Route != null) (service.Position, service.Returning) = (0, false);
                 service.Route = route;
@@ -56,6 +63,30 @@ internal sealed partial class ForestryLogistics
         }
         Railways.Clear();
         Railways.AddRange(services);
+    }
+
+    /// <summary>Whether the rail edges over <paramref name="tiles"/> hold no ring. A diamond is two separate tracks.</summary>
+    private bool RailForest(IEnumerable<int> tiles)
+    {
+        var root = new Dictionary<int, int>();
+        int Find(int node)
+        {
+            while (root.TryGetValue(node, out int up) && up != node) node = root[node] = root.GetValueOrDefault(up, up);
+            return node;
+        }
+        // One node per tile, or one per axis on a diamond: east-west moves by 1, north-south by a row.
+        int Node(int tile, int other) => 2 * tile + (IsRailDiamond(tile) && Math.Abs(other - tile) != 1 ? 1 : 0);
+        Span<int> next = stackalloc int[4];
+        foreach (int tile in tiles) {
+            int n = terrain.GetRailNeighbours(tile, next);
+            for (int i = 0; i < n; i++) {
+                if (next[i] < tile) continue;
+                int a = Find(Node(tile, next[i])), b = Find(Node(next[i], tile));
+                if (a == b) return false;
+                root[a] = b;
+            }
+        }
+        return true;
     }
 
     private bool RailConnected(int a, int b) => TraceRail(a, t => t == b) != null;
