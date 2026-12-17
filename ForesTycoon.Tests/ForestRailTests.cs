@@ -79,7 +79,7 @@ public class ForestRailTests
         Assert.Null(world.Logistics.PlanTrack(136, 137).Problem);
     }
 
-    private const string CrossingRule = "Útat csak egyenes, sík szakaszon, derékszögben keresztezhet a sín.";
+    private const string CrossingRule = "Utat csak egyenes, sík szakaszon, derékszögben keresztezhet a sín.";
 
     private static GameWorld Flat()
     {
@@ -126,6 +126,25 @@ public class ForestRailTests
         var plan = world.Logistics.PlanTrack(start, end, vFirst ? RoadBend.VFirst : RoadBend.Natural);
         Assert.Equal(CrossingRule, plan.Problem);
         Assert.Equal(obstacle, plan.Obstacle);
+    }
+
+    [Fact]
+    public void TrackCannotEndOnARoad()
+    {
+        using var world = Flat();
+        world.Map.BuildRoadTilePath(136, 168);
+        var plan = world.Logistics.PlanTrack(151, 152);
+        Assert.Equal(CrossingRule, plan.Problem);
+        Assert.Equal(152, plan.Obstacle);
+    }
+
+    [Fact]
+    public void RoadCannotEndOnATrack()
+    {
+        using var world = Flat();
+        BuildTrack(world, 151, 153);
+        world.Map.BuildRoadTilePath(136, 152);
+        Assert.False(world.Map.IsRoadTile(152));
     }
 
     [Fact]

@@ -22,7 +22,8 @@ namespace ForesTycoon.Map
         // A level crossing: road and rail are perpendicular straight pairs over a flat locked deck.
         private bool Crosses(Tile t, RoadEdge road, RoadEdge rail, out int level, Dictionary<int, int> planned = null) =>
             TryGetFullLockedRoadSurface(t, out level, out int s, out int e, out int n, planned) && level == s && s == e && e == n &&
-            RoadPlacementRules.IsSimple(road) && RoadPlacementRules.IsSimple(rail) && (road & rail) == 0;
+            IsStraightPair(road) && IsStraightPair(rail) && (road & rail) == 0;
+        private static bool IsStraightPair(RoadEdge e) => e == (RoadEdge.WS | RoadEdge.EN) || e == (RoadEdge.SE | RoadEdge.NW);
         internal bool HasTransportSurface(int id) => roads.Has(id) || HasRailBed(id);
         internal bool HasTransportSurfaces => roads.Count != 0 || railEdges.Count != 0;
         internal bool HasTransportDeck(int id) => HasTransportSurface(id) || IsSkidTrail(id);

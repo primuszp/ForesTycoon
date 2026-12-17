@@ -40,7 +40,7 @@ internal sealed partial class ForestryLogistics
             if (IsRail(tile)) return Reject("Csak szabad pályavéghez csatlakozhatsz.", tile);
             bool crossing = terrain.IsNetworkTile(tile);
             if (crossing && !terrain.CanCrossRoad(tile, steps[i].Edges))
-                return Reject("Útat csak egyenes, sík szakaszon, derékszögben keresztezhet a sín.", tile);
+                return Reject("Utat csak egyenes, sík szakaszon, derékszögben keresztezhet a sín.", tile);
             if (!FreeRailTile(tile, crossing: crossing)) return Reject("Szabad, száraz terület kell a sínhez.", tile);
             added++;
         }
