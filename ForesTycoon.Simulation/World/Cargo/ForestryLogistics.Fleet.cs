@@ -56,6 +56,7 @@ namespace ForesTycoon
     internal sealed partial class ForestryLogistics
     {
         internal readonly List<Depot> Depots = new();
+        internal Depot DepotAt(int tile) => Depots.Find(d => Array.IndexOf(d.Footprint, tile) >= 0);
         internal readonly List<FleetTruck> Trucks = new();
         private int nextTruckId = 1;
         /// <summary>The road vehicles the trucks of the fleet run as; set by the world.</summary>

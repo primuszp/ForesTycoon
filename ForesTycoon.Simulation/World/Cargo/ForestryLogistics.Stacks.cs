@@ -76,18 +76,23 @@ namespace ForesTycoon
         internal TimberStack StackAt(int tile) => Stacks.Find(s => s.Tile == tile);
 
         /// <summary>A stack stands on open ground beside the network (or on a trail): not on a road, building, water or felling.</summary>
-        internal bool CanPlaceStack(int tile)
+        internal bool CanPlaceStack(int tile) => CanPlaceStack(tile, false);
+
+        internal bool CanPlaceStack(int tile, bool railAccess)
         {
             if (!terrain.IsValidTileId(tile) || terrain.IsNetworkTile(tile) || terrain.IsBuildingTile(tile) || forest.HasPhysicalObjects(tile) || terrain.HasMobileObject(tile)) return false;
             if (!terrain.IsSkidTrail(tile) && !terrain.CanCarrySkidTrail(tile)) return false;
-            return terrain.IsSkidTrail(tile) || terrain.FindNetworkDocks(new[] { tile }).Count > 0;
+            // A rail station's adjacent track end stands in for the road or trail.
+            return railAccess || terrain.IsSkidTrail(tile) || terrain.FindNetworkDocks(new[] { tile }).Count > 0;
         }
 
         /// <summary>Marks a stack site (Sarang tool). The processor carries its logs to the nearest one.</summary>
-        internal bool PlaceStack(int tile)
+        internal bool PlaceStack(int tile) => PlaceStack(tile, false);
+
+        internal bool PlaceStack(int tile, bool railAccess)
         {
             if (StackAt(tile) != null) { Status = "Itt már van sarang."; return false; }
-            if (!CanPlaceStack(tile)) { Status = "A sarang nyom vagy út mellé, szabad talajra kerülhet."; return false; }
+            if (!CanPlaceStack(tile, railAccess)) { Status = "A sarang nyom vagy út mellé, szabad talajra kerülhet."; return false; }
             Stacks.Add(new TimberStack { Id = nextStackId++, Tile = tile });
             InvalidateOrderPreviews();
             Status = "Sarang helye kijelölve.";

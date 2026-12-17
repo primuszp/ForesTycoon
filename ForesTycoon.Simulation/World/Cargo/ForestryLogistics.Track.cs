@@ -110,11 +110,18 @@ internal sealed partial class ForestryLogistics
             int tile = targets[i];
             if (from < 0 && StackAt(tile) != null && RailGradeAllowed(endpoint,tile) && !Tracks.Exists(p => p.From == tile))
                 targets[count++] = tile;
-            else if (to < 0 && MillAt(tile) is { AcceptsWood: true } mill && !targets[..count].Contains(mill.TileId))
+            else if (from < 0 && DepotAt(tile) is { } depot && RailGradeAllowed(endpoint, tile) && !Tracks.Exists(p => p.From == depot.TileId) && !targets[..count].Contains(depot.TileId))
+                targets[count++] = depot.TileId;
+            else if (from < 0 && StackAt(tile) == null && CompartmentAt(tile) != null && RailGradeAllowed(endpoint, tile) && CanPlaceStack(tile, true))
+                targets[count++] = tile;
+            else if (to < 0 && MillAt(tile) is { } mill && (mill.AcceptsWood || mill.Recipe.Exportable || Array.Exists(RailSupplies, mill.Accepts)) && !targets[..count].Contains(mill.TileId))
                 targets[count++] = mill.TileId;
         }
         return count;
     }
+
+    // Supplies a train may bring a plant: never Food, and Export leaves by its own recipe flag.
+    private static readonly IndustrySupply[] RailSupplies = [IndustrySupply.Labour, IndustrySupply.Kaolin, IndustrySupply.Chemicals, IndustrySupply.Coal, IndustrySupply.ConstructionMaterials];
 
     internal RailPlan PlanStation(int endpoint, int facility)
     {
@@ -123,11 +130,11 @@ internal sealed partial class ForestryLogistics
         if (line == null) return Reject("Válassz szabad pályavéget.");
         Span<int> options = stackalloc int[4];
         int n = StationTargets(endpoint, line.From, line.To, options);
-        facility = MillAt(facility)?.TileId ?? facility;
-        if (!options[..n].Contains(facility)) return Reject("A pályavég mellé szabad sarang vagy fát fogadó üzem kell.");
+        facility = MillAt(facility)?.TileId ?? DepotAt(facility)?.TileId ?? facility;
+        if (!options[..n].Contains(facility)) return Reject("A pályavég mellé rakodó, telephely, erdőrészlet vagy ipari üzem kell.");
         if (NearRail(endpoint, terrain.IsRailJunction)) return Reject(NearStationMessage);
         if (NearRail(endpoint, terrain.IsLevelCrossing)) return Reject(CrossingNearStationMessage);
-        bool loading = StackAt(facility) != null;
+        bool loading = MillAt(facility) == null;
         var tiles = (endpoint == line.Tiles[0]) == loading ? line.Tiles.ToArray() : line.Tiles.Reverse().ToArray();
         return new(loading ? facility : line.From, loading ? line.To : facility, tiles, StationCost,
             Edit: new(endpoint,facility,true));

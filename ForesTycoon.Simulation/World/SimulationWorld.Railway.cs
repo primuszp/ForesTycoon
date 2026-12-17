@@ -42,6 +42,11 @@ partial class SimulationWorld
             yield break;
         }
         if (!CanPay(current.Cost)) { Logistics.Status = Economy.NoFunds; yield break; }
+        // A compartment station stands on a new landing.
+        if (approved.Edit is { Station: true } station && current.From == station.End && Logistics.StackAt(station.End) == null &&
+            Logistics.DepotAt(station.End) == null && !Logistics.PlaceStack(station.End, true)) {
+            Logistics.Status = "Ide nem rakható sarang."; yield break;
+        }
         foreach (int unit in Logistics.AddRailwayWork(current)) yield return unit;
         Expenses += current.Cost;
     }

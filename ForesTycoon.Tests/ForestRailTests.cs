@@ -312,6 +312,73 @@ public class ForestRailTests
         Assert.Equal(new[]{115,131,147,163,179},train.Route);
     }
 
+    private const string NoFacility = "A pályavég mellé rakodó, telephely, erdőrészlet vagy ipari üzem kell.";
+
+    [Fact]
+    public void StationCanServeDepot()
+    {
+        using var world = Estate();
+        var l = world.Logistics;
+        var depot = Assert.Single(l.Depots);
+        int end = depot.Footprint.Max() + 1;
+        BuildTrack(world, end, end + 2);
+        var plan = l.PlanStation(end, depot.TileId);
+        Assert.Null(plan.Problem);
+        Assert.Equal(depot.TileId, plan.From);
+        Assert.Null(l.PlanStation(end, depot.Footprint.Max()).Problem);
+    }
+
+    [Fact]
+    public void StationCanServeAnyIndustry()
+    {
+        using var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        world.Forest.Clear();
+        world.QueueRoadPath(34, 210, false);
+        world.QueuePlaceDepot(67);
+        world.QueuePlaceIndustry(Mill, ForestIndustry.PowerPlant);
+        world.ExecutePendingCommands();
+        var l = world.Logistics;
+        var plant = Assert.Single(l.Mills);
+        Assert.Equal(0, plant.Recipe.Wood);
+        BuildTrack(world, 179, 163);
+        Span<int> targets = stackalloc int[4];
+        Assert.Equal(1, l.StationTargets(179, -1, -1, targets));
+        Assert.Equal(plant.TileId, targets[0]);
+        Assert.Null(l.PlanStation(179, Mill).Problem);
+    }
+
+    [Fact]
+    public void CompartmentStationPlacesALanding()
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        Assert.True(l.DefineCompartment([164, 180, 181, 165]));
+        var parcel = l.Compartments[0];
+        // A free tile outside the compartment with a second one beyond it, in line away from the compartment.
+        var c = parcel.Tiles.SelectMany(t => new[] { 1, -1 }.Select(d => (Tile: t, End: t + d, Beyond: t + 2 * d)))
+            .First(c => l.CompartmentAt(c.End) == null && l.CompartmentAt(c.Beyond) == null &&
+                c.End / 16 == c.Tile / 16 && c.Beyond / 16 == c.Tile / 16 && c.Beyond % 16 > 2);
+        (int tile, int end) = (c.Tile, c.End);
+        BuildTrack(world, end, c.Beyond);
+        var plan = l.PlanStation(end, tile);
+        Assert.Null(plan.Problem);
+        Assert.Equal(tile, plan.From);
+        Assert.Null(l.StackAt(tile));
+        world.QueueRailBuild(plan);
+        world.ExecutePendingCommands();
+        Assert.NotNull(l.StackAt(tile));
+        Assert.Equal(tile, Assert.Single(l.Tracks).From);
+    }
+
+    [Fact]
+    public void StationNeedsAFacility()
+    {
+        using var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        world.Forest.Clear();
+        BuildTrack(world, 131, 115);
+        Assert.Equal(NoFacility, world.Logistics.PlanStation(115, Landing).Problem);
+    }
+
     [Fact]
     public void ApprovedLineReservesItsTrackAndRejectsDuplicateSpending()
     {
