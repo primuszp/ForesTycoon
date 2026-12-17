@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using OpenTK.Mathematics;
 
 namespace ForesTycoon;
@@ -48,13 +49,11 @@ partial class Terrain
                 EmitSelectionTile(tile);
             }
         });
-        using (RenderDevice.CreateStateScope().StrokeWidthPoints(9f))
-            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () => {
-                DynamicPrimitiveBatch.Color4(Color.FromArgb(110, 24, 28, 22));
-                foreach (var edge in edges) GroundSpan(edge.Tile, new(edge.U0,edge.V0), new(edge.U1,edge.V1));
-            });
-        using var stroke = RenderDevice.CreateStateScope().StrokeWidthPoints(4.5f);
-        DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () => {
+        StrokeGround(8f, () => {
+            DynamicPrimitiveBatch.Color4(PlateRim);
+            foreach (var edge in edges) GroundSpan(edge.Tile, new(edge.U0,edge.V0), new(edge.U1,edge.V1));
+        });
+        StrokeGround(4.5f, () => {
             DynamicPrimitiveBatch.Color4(SelectionStyle.Amber);
             foreach (var edge in edges) GroundSpan(edge.Tile, new(edge.U0,edge.V0), new(edge.U1,edge.V1));
             if (!selection.Drawing) return;
@@ -89,23 +88,35 @@ partial class Terrain
                 EmitSelectionTile(tile);
             }
         });
-        // A dark halo under the coloured line keeps it legible on light grass and dark soil alike.
-        StrokePlates(false, 9f, p => Color.FromArgb(p.Proposed ? 60 : 110, 24, 28, 22));
-        StrokePlates(false, 4.5f, p => Color.FromArgb(p.Proposed ? Math.Min((int)p.Colour.A, 190) : 255, p.Colour));
-        StrokePlates(true, 4f, _ => Color.FromArgb(70, 24, 28, 22));
-        StrokePlates(true, 2f, p => Color.FromArgb(p.Lit ? 255 : 190, p.Colour));
+        // A dark rim under the coloured line keeps it legible on light grass and dark soil alike. Proposals draw thinner.
+        StrokePlates(p => !p.Faint, p => p.Proposed ? 6f : 8f, _ => PlateRim);
+        StrokePlates(p => !p.Faint, p => p.Proposed ? 3f : 4.5f, p => Color.FromArgb(255, p.Colour));
+        StrokePlates(p => p.Faint, p => p.Lit ? 3.5f : 2.5f, p => Color.FromArgb(255, p.Colour));
     }
 
-    private void StrokePlates(bool faint, float points, Func<CompartmentPlate, Color> colour)
+    private static readonly Color PlateRim = Color.FromArgb(255, 30, 36, 28);
+    // Ground lines sit on rounded relief that the line's straight pieces would otherwise dip under.
+    private const float PlateStrokeBias = .0004f;
+
+    // Strokes are opaque: their round ends overlap at every joint, and a translucent colour would show beads there.
+    private void StrokeGround(float points, Action draw)
     {
-        using var stroke = RenderDevice.CreateStateScope().StrokeWidthPoints(points);
-        DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () => {
-            foreach (var plate in CompartmentPlates) {
-                if (plate.Faint != faint) continue;
-                DynamicPrimitiveBatch.Color4(colour(plate));
-                foreach (var edge in plate.Edges) GroundSpan(edge.Tile, new(edge.U0,edge.V0), new(edge.U1,edge.V1));
-            }
-        });
+        var environment = RenderDevice.Environment;
+        environment.RoundStrokeCaps = true;
+        try { DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, draw, (points * environment.PixelScale, PlateStrokeBias)); }
+        finally { environment.RoundStrokeCaps = false; }
+    }
+
+    private void StrokePlates(Func<CompartmentPlate, bool> which, Func<CompartmentPlate, float> points, Func<CompartmentPlate, Color> colour)
+    {
+        foreach (float width in CompartmentPlates.Where(which).Select(points).Distinct().ToList())
+            StrokeGround(width, () => {
+                foreach (var plate in CompartmentPlates) {
+                    if (!which(plate) || points(plate) != width) continue;
+                    DynamicPrimitiveBatch.Color4(colour(plate));
+                    foreach (var edge in plate.Edges) GroundSpan(edge.Tile, new(edge.U0,edge.V0), new(edge.U1,edge.V1));
+                }
+            });
     }
 
     // Pale wash: the ground stays readable under it; hovered doubles it, a proposal or a dimmed plate halves it.

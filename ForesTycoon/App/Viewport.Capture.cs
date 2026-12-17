@@ -381,7 +381,13 @@ namespace ForesTycoon
                 // Ordinary play with the compartment layer on: thin lines and names, no wash.
                 case 1011: if (world.TryGetTileCenter(captureParcelTile, out var layer)) FocusOn(layer, 30); break;
                 case 1030: Save("31-compartment-layer"); break;
-                case 1031: Close(); break;
+                // Close on a rounded corner: the line must stay whole where it turns.
+                case 1031:
+                    SelectTool(TerrainEditTool.Compartment);
+                    if (captureU >= 0 && world.TryGetTileCenter(world.Map.GetTile(captureU + 2, captureV + 2).Id, out var corner)) FocusOn(corner, 90);
+                    break;
+                case 1050: Save("32-compartment-corner"); break;
+                case 1051: Close(); break;
             }
         }
 

@@ -8,7 +8,7 @@ namespace ForesTycoon.Rendering.OpenGl;
 /// <summary>Projects retained or streamed world segments before CadStroke expands them in framebuffer pixels.</summary>
 internal sealed class OpenGlScreenLineProgram : IDisposable
 {
-    private int program, cameraLocation, modelLocation, viewportLocation, widthLocation, colorLocation, biasLocation;
+    private int program, cameraLocation, modelLocation, viewportLocation, widthLocation, colorLocation, biasLocation, capLocation;
     private readonly int[] viewport = new int[4];
 
     internal const float DefaultDepthBias = 0.00001f;
@@ -27,6 +27,7 @@ internal sealed class OpenGlScreenLineProgram : IDisposable
             widthLocation = GlProgram.Uniform(program, "half_width");
             colorLocation = GlProgram.Uniform(program, "color_override");
             biasLocation = GlProgram.Uniform(program, "depth_bias");
+            capLocation = GlProgram.Uniform(program, "cap_type");
         }
         GL.UseProgram(program);
         Matrix4 camera = RenderDevice.ViewProjection, model = RenderDevice.Model;
@@ -37,6 +38,7 @@ internal sealed class OpenGlScreenLineProgram : IDisposable
         GL.Uniform1(widthLocation, widthPixels * .5f);
         GL.Uniform4(colorLocation, colorOverride);
         GL.Uniform1(biasLocation, depthBias);
+        GL.Uniform1(capLocation, RenderDevice.Environment.RoundStrokeCaps ? 2 : 0);
     }
 
     private static string Include(string name)
@@ -68,6 +70,7 @@ flat out vec2 direction;
 flat out ivec2 caps;
 uniform vec2 viewport_size;
 uniform float half_width, depth_bias;
+uniform int cap_type;
 
 vec4 screenNode(vec4 clip) {
     vec3 ndc = clip.xyz / clip.w;
@@ -87,7 +90,7 @@ void main(){
     float len = length(delta);
     if (len < 0.0001) return;
     vec2 tangent = delta / len;
-    ivec2 ends = ivec2(nearA < 0.0 ? -1 : 0, nearB < 0.0 ? -1 : 0);
+    ivec2 ends = ivec2(nearA < 0.0 ? -1 : cap_type, nearB < 0.0 ? -1 : cap_type);
     const int corners[4] = int[4](0, 1, 3, 2);
     for (int i = 0; i < 4; ++i) {
         int corner = corners[i];
