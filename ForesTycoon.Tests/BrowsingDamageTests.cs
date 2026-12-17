@@ -11,6 +11,7 @@ public sealed class BrowsingDamageTests
         rules.Behaviors.Graphs.Single(g => g.Hook == "forest.fenceWear").Nodes.Single().Value = .5;
         rules.Behaviors.Graphs.Single(g => g.Hook == "forest.fenceRepairCost").Nodes.Single().Value = 3;
         world.QueueRuleProject(rules);
+        world.Map.BuildRoadTilePath(101, 117, RoadPaving.Dirt);   // a compartment is drawn only beside a road
         world.QueueCompartment([102, 150, 152, 104]);
         world.QueueCompartmentOrder(102, CompartmentWork.BuildFence);
         world.ExecutePendingCommands();
@@ -54,6 +55,7 @@ public sealed class BrowsingDamageTests
         rules.Behaviors.Graphs.Single(g => g.Hook == "forest.fenceUnitCost").Nodes.Single().Value = 3.5;
         rules.Behaviors.Graphs.Single(g => g.Hook == "forest.fenceProtection").Nodes.Single().Value = protection;
         world.QueueRuleProject(rules);
+        world.Map.BuildRoadTilePath(101, 117, RoadPaving.Dirt);   // a compartment is drawn only beside a road
         world.QueueCompartment([102, 150, 152, 104]);
         world.QueueCompartmentOrder(102, CompartmentWork.BuildFence);
         world.QueueCompartmentOrder(102, CompartmentWork.BuildFence);

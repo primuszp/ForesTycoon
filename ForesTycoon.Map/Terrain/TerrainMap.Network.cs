@@ -216,19 +216,21 @@ namespace ForesTycoon.Map
             return (w + (s - w) * fx) * (1 - fy) + (n + (e - n) * fx) * fy;
         }
 
-        /// <summary>Network tiles beside the given tiles (where a vehicle stops to work at them), sorted.</summary>
-        public List<int> FindNetworkDocks(IEnumerable<int> ids)
+        /// <summary>Network tiles on or beside the given tiles (where a vehicle stops to work at them), sorted;
+        /// with <paramref name="roadsOnly"/> skid trails do not count.</summary>
+        public List<int> FindNetworkDocks(IEnumerable<int> ids, bool roadsOnly = false)
         {
             var result = new List<int>();
             Span<int> next = stackalloc int[4];
             foreach (int id in ids)
             {
-                if (IsNetworkTile(id) && !result.Contains(id)) result.Add(id);
+                if (Dock(id) && !result.Contains(id)) result.Add(id);
                 int count = GetTileNeighbours(id, next);
-                for (int i = 0; i < count; i++) if (IsNetworkTile(next[i]) && !result.Contains(next[i])) result.Add(next[i]);
+                for (int i = 0; i < count; i++) if (Dock(next[i]) && !result.Contains(next[i])) result.Add(next[i]);
             }
             result.Sort();
             return result;
+            bool Dock(int tile) => roadsOnly ? IsRoadTile(tile) : IsNetworkTile(tile);
         }
     }
 }

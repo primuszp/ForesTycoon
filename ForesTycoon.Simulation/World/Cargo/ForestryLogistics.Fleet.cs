@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using OpenTK.Mathematics;
 
 namespace ForesTycoon
@@ -84,24 +85,10 @@ namespace ForesTycoon
 
         internal IEnumerable<int> PlaceDepotWork(int id, WorkResult<bool> result)
         {
-            if (!terrain.TryGetSawmillFootprint(id, out var footprint, out var position)) {
-                Status = "A telephelyhez 2×2 sík, száraz, szabad épülethely kell."; yield break;
-            }
-            bool trees = false, harvest = false;
-            foreach (int tile in footprint) {
-                if (StackAt(tile) != null) { Status = "A területet sarang foglalja. Előbb szállítsd el a fát és szüntesd meg a sarangot."; yield break; }
-                if (forest.HasPhysicalObjects(tile)) { Status = "A telephely helyét fa, tuskó vagy faanyag foglalja."; yield break; }
-                trees |= forest.TryGetStand(tile, out _); yield return 1;
-            }
-            foreach (var site in Sites) {
-                foreach (int tile in site.Tiles) {
-                    harvest |= Array.IndexOf(footprint, tile) >= 0; yield return 1;
-                    if (harvest) break;
-                }
-                if (harvest) break;
-            }
-            var inputs = new LogisticsInputs(SiteForest: trees ? 1 : 0, SiteHarvest: harvest ? 1 : 0,
-                SiteRoadAccess: terrain.FindRoadDocks(footprint).Count > 0 ? 1 : 0, DepotCount: Depots.Count);
+            if (BuildingSiteProblem(id, BuildingKind.Depot, out var footprint, out var position) is { } problem) { Status = problem; yield break; }
+            bool trees = footprint.Any(t => forest.TryGetStand(t, out _)), harvest = footprint.Any(t => SiteAt(t) != null);
+            yield return 1;
+            var inputs = new LogisticsInputs(SiteForest: trees ? 1 : 0, SiteHarvest: harvest ? 1 : 0, SiteRoadAccess: 1, DepotCount: Depots.Count);
             double Read(string hook) => rules.Evaluate(Behaviors, hook, "depot", (ulong)id, inputs);
             if (Read("depot.allow") < .5) { Status = "A telephely építését a szabály nem engedélyezi (erdő, kitermelés vagy hiányzó útkapcsolat)."; yield break; }
             int Count(string hook) { double value = Read(hook); return double.IsFinite(value) ? (int)Math.Clamp(Math.Floor(value), 0, 1024) : 0; }

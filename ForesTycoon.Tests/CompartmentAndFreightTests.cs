@@ -27,18 +27,30 @@ public sealed class CompartmentAndFreightTests
     }
 
     [Fact]
-    public void CompartmentWorkNeedsARoadOnOrBesideTheBoundary()
+    public void CompartmentBesideAStationEndNeedsNoRoad()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        world.Forest.Clear();
+        world.Logistics.Tracks.Add(new RailLine { From = 0, To = -1, Tiles = [33, 49] });   // a station end at 33
+        world.QueueCompartment([34, 66, 68, 36]);
+        world.ExecutePendingCommands();
+        Assert.Single(world.Logistics.Compartments);
+    }
+
+    [Fact]
+    public void CompartmentIsDrawnOnlyBesideARoad()
     {
         using var world = FoundationPersistenceTests.FlatWorld();
         world.Forest.Clear();
         world.QueueCompartment([34, 66, 68, 36]);
-        world.QueueCompartmentOrder(34, CompartmentWork.Plant, (int)ForestSpecies.Oak);
         world.ExecutePendingCommands();
-        Assert.Equal(ForestryActionResult.NoAccess, world.LastForestryAction);
-        Assert.False(world.Forest.TryGetPlantation(51, out _));
+        Assert.Empty(world.Logistics.Compartments);
+        Assert.Contains("út vagy vasútállomás", world.Logistics.Status);
         world.Map.BuildRoadTilePath(17, 19, RoadPaving.Dirt);
+        world.QueueCompartment([34, 66, 68, 36]);
         world.QueueCompartmentOrder(34, CompartmentWork.Plant, (int)ForestSpecies.Oak);
         world.ExecutePendingCommands();
+        Assert.Single(world.Logistics.Compartments);
         Assert.True(world.Forest.TryGetPlantation(51, out _));
     }
 
@@ -48,6 +60,9 @@ public sealed class CompartmentAndFreightTests
         using var world = FoundationPersistenceTests.FlatWorld();
         world.Forest.Clear();
         int rows = world.Map.Settings.TileRows, columns = world.Map.Settings.TileColumns;
+        world.Map.BuildRoadTilePath(17, 19, RoadPaving.Dirt);
+        world.Map.BuildRoadTilePath(184, 186, RoadPaving.Dirt);
+        world.Map.BuildRoadTilePath(146, 150, RoadPaving.Dirt);   // both halves keep a road beside them
         world.QueueCompartment([34, 130, 134, 38]); world.ExecutePendingCommands();   // 7×5 block
         world.QueueCompartment([200, 202, 234]); world.ExecutePendingCommands();      // a third, unrelated one
         var parcel = world.Logistics.Compartments[0];
@@ -82,7 +97,9 @@ public sealed class CompartmentAndFreightTests
         using var world = FoundationPersistenceTests.FlatWorld();
         world.Forest.Clear();
         world.Map.BuildRoadTilePath(160, 163, RoadPaving.Dirt);
+        world.Map.BuildRoadTilePath(17, 19, RoadPaving.Dirt);
         world.QueueCompartment([34, 66, 68, 36]); world.ExecutePendingCommands();
+        world.Map.RemoveRoadTilePath(17, 19);   // the compartment loses the road it was drawn beside
         var parcel = world.Logistics.Compartments.Single();
         Assert.True(world.Logistics.AccessOf(parcel).Entrance < 0);
         var plan = RoadNetworkPlan.ToCompartment(world, parcel, RoadPaving.Dirt);
@@ -99,7 +116,9 @@ public sealed class CompartmentAndFreightTests
     {
         using var world = FoundationPersistenceTests.FlatWorld();
         world.Forest.Clear();
+        world.Map.BuildRoadTilePath(17, 19, RoadPaving.Dirt);
         world.QueueCompartment([34, 66, 68, 36]); world.ExecutePendingCommands();
+        world.Map.RemoveRoadTilePath(17, 19);   // the compartment loses the road it was drawn beside
         var parcel = world.Logistics.Compartments.Single();
         Assert.Equal(CompartmentState.NoRoad, world.StateOf(parcel, world.DueWork(parcel)));
         world.Map.BuildRoadTilePath(17, 19, RoadPaving.Dirt);
@@ -115,6 +134,7 @@ public sealed class CompartmentAndFreightTests
     public void FreehandSelectionClosesTheConcaveOutlineAndRejectsCrossingsAndOverlap()
     {
         using var world = FoundationPersistenceTests.FlatWorld();
+        world.Map.BuildRoadTilePath(17, 19, RoadPaving.Dirt);
         var selection = new CompartmentSelection();
         selection.Select(world,-1); selection.BeginBoundary();
         foreach (int pt in new[]{34,50,66,82,98,99,100,84,68,69,70,54,38})
@@ -188,6 +208,7 @@ public sealed class CompartmentAndFreightTests
     public void CompartmentNamesAreTrimmedResetAndSurviveSave()
     {
         using var world = FoundationPersistenceTests.FlatWorld();
+        world.Map.BuildRoadTilePath(17, 19, RoadPaving.Dirt);
         world.QueueCompartment([34,98,100,68,70,38]); world.ExecutePendingCommands();
         var parcel = Assert.Single(world.Logistics.Compartments);
         Assert.Equal("1. részlet", world.Logistics.CompartmentName(1));
@@ -318,7 +339,10 @@ public sealed class CompartmentAndFreightTests
         world.QueuePlaceDepot(67);
         world.QueueSkidTrailPath(130, 135, false);
         world.QueueStackSite(151, false);
+        world.Map.BuildRoadTilePath(183, 184, RoadPaving.Dirt);
         world.QueueCompartment([135, 167, 170, 138]);
+        world.ExecutePendingCommands();
+        world.Map.RemoveRoadTilePath(183, 184);   // drawn beside a road that is gone: the trail is the only way in
         world.QueueCompartmentOrder(137, thinning ? CompartmentWork.Thin : CompartmentWork.Harvest, thinning ? 30 : 0);
         world.ExecutePendingCommands();
         var site = Assert.Single(world.Logistics.Sites);

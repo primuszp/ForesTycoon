@@ -19,6 +19,7 @@ public sealed class MillMassBalanceTests
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(9, 42), (_, _) => 4);
         var forest = new ForestSystem(map, new ForestStand[map.Tiles.Count]);
         var logistics = new ForestryLogistics(map, forest);
+        map.BuildRoadTilePath(2, 3, RoadPaving.Dirt);   // every building stands beside a road
         Assert.True(logistics.PlaceMill(10));
         var mill = logistics.Mills.Single(); mill.Received = mill.Stock = 10000;
         for (int tick = 0; tick < 12000; tick++) logistics.Update(1d / 30);

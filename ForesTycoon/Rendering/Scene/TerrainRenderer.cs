@@ -244,7 +244,7 @@ namespace ForesTycoon
                 terrain.DrawForestryPreview();
                 terrain.DrawParcelGround();
                 terrain.DrawScorchedGround(Disasters, forest.ForestYear, Disasters?.ScorchFadeYears ?? 1);
-                content.DrawBuildingPreview(terrain, forest, logistics, graphics.SawmillPreview);
+                content.DrawBuildingPreview(terrain, logistics, graphics.BuildingPreview);
             }));
             pipeline.Add(RenderLayer.DecalEnd, "decal-state-end", _ => EndDecals());
             pipeline.Add(RenderLayer.Props, "ground-decor", _ => terrain.DrawGroundDecor());

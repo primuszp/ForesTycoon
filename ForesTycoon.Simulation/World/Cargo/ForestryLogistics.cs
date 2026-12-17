@@ -4,6 +4,8 @@ using System.Linq;
 using OpenTK.Mathematics;
 namespace ForesTycoon
 {
+    internal enum BuildingKind { Depot, Mill, Office }
+
     internal sealed class HarvestSite
     {
         internal int[] Tiles;
@@ -264,6 +266,33 @@ namespace ForesTycoon
             result.Value = sum;
         }
 
+        /// <summary>Why a building of this kind cannot stand on the 2×2 site at <paramref name="id"/>, or null.
+        /// Placement and both previews ask this, so they cannot disagree. Rule graphs are asked only on placement.</summary>
+        internal string BuildingSiteProblem(int id, BuildingKind kind, out int[] footprint, out Vector3 position)
+        {
+            string name = kind switch { BuildingKind.Depot => "A telephely", BuildingKind.Mill => "Az üzem", _ => "Az erdészet" };
+            if (!terrain.TryGetSawmillFootprint(id, out footprint, out position)) return name + " 2×2 sík, száraz, szabad helyet kér.";
+            foreach (int tile in footprint) {
+                if (terrain.IsRoadTile(tile)) return name + " nem épülhet útra.";
+                if (StackAt(tile) != null) return "A területet sarang foglalja. Előbb szállítsd el a fát és szüntesd meg a sarangot.";
+                if (forest.HasPhysicalObjects(tile)) return name + " helyét fa, tuskó vagy faanyag foglalja.";
+                if (kind == BuildingKind.Office && SiteAt(tile) != null) return "Kijelölt munkaterületre nem épülhet erdészet.";
+            }
+            return Reachable(footprint) ? null : name + " csak út vagy vasútállomás mellé épülhet.";
+        }
+
+        /// <summary>Whether the tiles touch a road or a railway station end: the only places anything may be built.</summary>
+        internal bool Reachable(int[] tiles)
+        {
+            if (terrain.FindNetworkDocks(tiles, roadsOnly: true).Count > 0) return true;
+            Span<int> next = stackalloc int[4];
+            foreach (int tile in tiles) {
+                if (StationEnd(tile)) return true;
+                for (int i = terrain.GetTileNeighbours(tile, next) - 1; i >= 0; i--) if (StationEnd(next[i])) return true;
+            }
+            return false;
+        }
+
         internal bool PlaceMill(int id)
         {
             var result = new WorkResult<bool>(); SimulationWork.Complete(PlaceMillWork(id, result)); return result.Value;
@@ -272,21 +301,11 @@ namespace ForesTycoon
         {
             result.Value = false;
             if (Gameplay.Evaluate("mill.placeAllow", Mills.Count) < .5) { Status = "A projekt szabálya nem engedélyezi a malom építését."; yield break; }
-            if (!terrain.TryGetSawmillFootprint(id, out var footprint, out var position)) {
-                Status = "A malomhoz 2×2 sík, száraz, üres csempe szükséges."; yield break;
-            }
-            foreach (int tile in footprint) {
-                yield return 1;
-                if (StackAt(tile) != null) { Status = "A területet sarang foglalja. Előbb szállítsd el a fát és szüntesd meg a sarangot."; yield break; }
-                if (forest.HasPhysicalObjects(tile)) { Status = "A malom helyét fa, tuskó vagy faanyag foglalja."; yield break; }
-                foreach (var mill in Mills) {
-                    yield return 1;
-                    if (Array.IndexOf(mill.Footprint, tile) >= 0) { Status = "Itt már áll egy malom."; yield break; }
-                }
-            }
+            if (BuildingSiteProblem(id, BuildingKind.Mill, out var footprint, out var position) is { } problem) { Status = problem; yield break; }
+            yield return 1;
             Mills.Add(new Sawmill { Kind = kind, Recipe = recipes[(int)kind], TileId = id, Footprint = footprint, Position = position });
             terrain.SetBuildingFootprint(footprint);
-            Status = $"{kind.Label()} elhelyezve. Kösd az úthálózathoz.";
+            Status = $"{kind.Label()} elhelyezve.";
             result.Value = true;
         }
         private ForestIndustry? DestinationGrade(int tile) => MillAt(tile) is { Works: not null } mill ? mill.Kind : null;

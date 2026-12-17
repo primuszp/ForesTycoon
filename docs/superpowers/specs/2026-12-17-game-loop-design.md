@@ -125,6 +125,13 @@ Kilenc ellenőrzés helyett egy marad:
 - A `DefineCompartment` bejáratot kér.
 - A `LogisticsRules.NetworkCost` a gyári gráfot értékeli ki a projekt gráfja helyett: a projekt programjára kell kötni.
 
+Megvalósítva (3. lépés), a tervtől így tér el:
+
+- Nincs új `build.allow` gráf. A közös `BuildingSiteProblem` csak a helyet vizsgálja: lábnyom, út a lábnyomon, sarang, fa, munkaterület, út vagy állomásvég mellett. A meglévő, szerkeszthető `depot.allow` és `mill.placeAllow` gráf továbbra is építéskor dönt. Az előnézet a kirajzolás szálán fut, ott gráfot kiértékelni nem szálbiztos.
+- A `ForestAccess` törlése a 4. lépésbe került, mert a `ForestWorkReach` kapcsolóhoz tartozik.
+- A `NetworkCost` nem hiba: minden játékbeli útkeresés saját költséggráfot ad át, a beépített érték csak a paraméter nélküli `FindNetworkPath`-ban fut (diagnosztika, teszt).
+- A bejáratot csak a játékos új részlete kéri. Mentésből és pályából a részlet úgy töltődik be, ahogy van.
+
 ### K4. Egy panel feladatonként
 
 | Ma | Marad |

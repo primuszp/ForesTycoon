@@ -330,7 +330,8 @@ sealed partial class Viewport
         var log = world.Logistics;
         int columns = world.Map.Settings.TileColumns, rows = world.Map.Settings.TileRows;
         var halves = CompartmentSelection.Halves(parcel, columns, rows);
-        string busy = log.BoundaryChangeProblem(parcel, halves?[0].Tiles ?? parcel.Tiles);
+        string busy = log.BoundaryChangeProblem(parcel, halves?[0].Tiles ?? parcel.Tiles)
+            ?? (halves != null && !log.Reachable(halves[1].Tiles) ? "Az új fél nem érint utat vagy vasútállomást, így nem lehet külön részlet." : null);
         if (ActionButton("Megosztás", GameIcon.Inspect,
             halves == null ? "Túl kicsi vagy nem konvex részlet, nem osztható ketté." : busy ?? $"Kettévágás a hosszabbik tengely közepén · #{parcel.Number}: {halves[0].Tiles.Length} csempe, új részlet: {halves[1].Tiles.Length} csempe",
             halves != null && busy == null))

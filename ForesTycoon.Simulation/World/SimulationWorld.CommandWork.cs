@@ -206,7 +206,7 @@ partial class SimulationWorld
         {
             case WorldCommandKind.DefineCompartment:
                 // Registering a compartment includes the first desk survey of the stand.
-                if (Logistics.DefineCompartment(System.Text.Json.JsonSerializer.Deserialize<int[]>(record.RuleJson)))
+                if (Logistics.DefineCompartment(System.Text.Json.JsonSerializer.Deserialize<int[]>(record.RuleJson), needsEntrance: true))
                     Logistics.AddSurvey(Logistics.Compartments[^1].Number, StandSurvey.Measure(forest, Logistics.Compartments[^1].Tiles, TileArea));
                 break;
             case WorldCommandKind.PlaceForestryOffice:

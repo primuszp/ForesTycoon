@@ -169,7 +169,8 @@ internal sealed partial class ForestryLogistics
         }
     }
 
-    internal bool DefineCompartment(int[] corners, ForestCompartment replacing = null)
+    /// <param name="needsEntrance">A player's new compartment must touch a road or a station end; saved and authored ones load as they are.</param>
+    internal bool DefineCompartment(int[] corners, ForestCompartment replacing = null, bool needsEntrance = false)
     {
         if (!ForestBoundary.TryFill(corners, terrain.Settings.TileColumns, terrain.Settings.TileRows, out var tiles)) {
             Status = "Legalább három különböző határpont és önmagát nem metsző, zárt terület szükséges.";
@@ -177,6 +178,10 @@ internal sealed partial class ForestryLogistics
         }
         if (tiles.Any(t => CompartmentAt(t) is {} owner && owner != replacing)) {
             Status = "A kijelölés érint egy meglévő erdőrészletet.";
+            return false;
+        }
+        if (needsEntrance && !Reachable(tiles)) {
+            Status = "Az erdőrészletnek út vagy vasútállomás mellett kell lennie.";
             return false;
         }
         if (replacing != null && BoundaryChangeProblem(replacing, tiles) is {} problem) { Status = problem; return false; }

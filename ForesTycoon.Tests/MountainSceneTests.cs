@@ -31,7 +31,7 @@ public sealed class MountainSceneTests
         var mill = Assert.Single(world.Logistics.Mills);
         var truck = Assert.Single(world.Logistics.Trucks);
         Assert.Equal(2, world.Logistics.Machines.Count);
-        int origin = world.Map.FindRoadDocks(depot.Footprint)[0];
+        int origin = world.Map.FindNetworkDocks(depot.Footprint, roadsOnly: true)[0];
         int[] reachable = Enumerable.Range(0, world.Map.Tiles.Count).Where(world.Map.IsNetworkTile).ToArray();
         Assert.Contains(reachable, world.Map.IsSkidTrail);
         Assert.All(reachable, tile => Assert.NotEmpty(world.Map.FindNetworkPath(origin, tile)));

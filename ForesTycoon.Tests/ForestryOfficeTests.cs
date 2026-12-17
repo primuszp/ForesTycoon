@@ -19,7 +19,10 @@ public class ForestryOfficeTests
         if (office) world.QueuePlaceForestryOffice(67);
         world.QueueCompartment(Rect(world, 8, 3, 10, 5));
         world.QueueCompartment(Rect(world, 8, 10, 10, 13));
+        // A compartment is drawn only beside a road; taking that road away leaves the far one unconnected.
+        world.Map.BuildRoadTilePath(Tile(world, 9, 9), Tile(world, 10, 9), RoadPaving.Dirt);
         world.ExecutePendingCommands();
+        world.Map.RemoveRoadTilePath(Tile(world, 9, 9), Tile(world, 10, 9));
         return world;
     }
 

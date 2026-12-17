@@ -156,7 +156,7 @@ internal sealed partial class ForestryLogistics
         }
         var starts = new HashSet<int>();
         foreach (var depot in Depots) {
-            foreach (int start in terrain.FindRoadDocks(depot.Footprint))
+            foreach (int start in terrain.FindNetworkDocks(depot.Footprint, roadsOnly: true))
                 if (Allowed(start)) starts.Add(start);
             yield return 1;
         }

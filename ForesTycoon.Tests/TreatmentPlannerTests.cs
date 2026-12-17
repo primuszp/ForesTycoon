@@ -107,6 +107,8 @@ public sealed class TreatmentPlannerTests
     public void StrokeReleaseAndEnterCloseTheAreaAndVerticesRemainEditableAfterSave()
     {
         using var world = FoundationPersistenceTests.FlatWorld();
+        world.Map.BuildRoadTilePath(17, 19, RoadPaving.Dirt); // a compartment is drawn only beside a road
+        world.Map.BuildRoadTilePath(139, 171, RoadPaving.Dirt); // and the second one beside this
         var s = new CompartmentSelection();
         s.Select(world,-1); s.BeginBoundary();
         int[] corners = [34,98,100,68,70,38];

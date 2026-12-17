@@ -110,11 +110,6 @@ internal sealed partial class MapEditorView
         foreach (var depot in world.Logistics.Depots) Building(depot.TileId, GameIcon.Depot, EditorStyle.U(HudTheme.Info));
     }
 
-    private bool BuildingFits(GameWorld world, int tile, bool needsRoad) =>
-        world.Map.TryGetSawmillFootprint(tile, out var footprint, out _)
-        && footprint.All(t => !world.Map.IsRoadTile(t) && !world.Map.IsBuildingTile(t) && !world.Forest.HasPhysicalObjects(t))
-        && (!needsRoad || world.Map.FindRoadDocks(footprint).Count > 0);
-
     private void EstatePanel(GameWorld world)
     {
         var calendar = new ForestWorkCalendar(world.Forest.ForestYear);
@@ -198,10 +193,10 @@ internal sealed partial class MapEditorView
         if (hovered < 0) return;
         bool fits = false;
         if (!road) {
-            fits = BuildingFits(world, hovered, structureTool == StructureTool.Depot);
+            string problem = world.Logistics.BuildingSiteProblem(hovered, structureTool == StructureTool.Depot ? BuildingKind.Depot : BuildingKind.Mill, out _, out _);
+            fits = problem == null;
             FootprintOutline(draw, hovered, EditorStyle.U(fits ? HudTheme.Good : HudTheme.Bad), 3);
-            ImGui.SetTooltip(fits ? (structureTool == StructureTool.Depot ? "Telephely ide: kattints." : $"{industry.Label()} ide: kattints.")
-                : structureTool == StructureTool.Depot ? "A telephelyhez 2×2 sík, száraz, szabad hely kell út mellett." : "A malomhoz 2×2 sík, száraz, szabad hely kell.");
+            ImGui.SetTooltip(problem ?? (structureTool == StructureTool.Depot ? "Telephely ide: kattints." : $"{industry.Label()} ide: kattints."));
         }
         else ImGui.SetTooltip(roadStart < 0 ? "Kattints az út kezdőcsempéjére."
             : blocked >= 0 ? $"A nyomvonal akadályba ütközik a #{blocked} csempén. Válassz másik végpontot."

@@ -43,15 +43,5 @@ namespace ForesTycoon.Map
             TryGetTileCenter(id, out var first); TryGetTileCenter(footprint[3], out var last); position = (first + last) * 0.5f; return true;
         }
 
-        internal List<int> FindRoadDocks(int[] ids)
-        {
-            var result = new List<int>();
-            foreach (int id in ids)
-                foreach (Tile tile in data.GetAdjacentTiles(tiles[id]))
-                    if (roads.Has(tile.Id) && !result.Contains(tile.Id)) result.Add(tile.Id);
-            result.Sort();
-            return result;
-        }
-
     }
 }

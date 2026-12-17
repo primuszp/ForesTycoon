@@ -94,17 +94,9 @@ internal sealed partial class ForestryLogistics
 
     internal IEnumerable<int> PlaceOfficeWork(int id, WorkResult<bool> result)
     {
-        if (!terrain.TryGetSawmillFootprint(id, out var footprint, out var position)) {
-            Status = "Az erdészethez 2×2 sík, száraz, szabad épülethely kell."; yield break;
-        }
-        bool trees = false;
-        foreach (int tile in footprint) {
-            if (StackAt(tile) != null) { Status = "A területet sarang foglalja."; yield break; }
-            if (SiteAt(tile) != null) { Status = "Kijelölt munkaterületre nem épülhet erdészet."; yield break; }
-            if (forest.HasPhysicalObjects(tile)) { Status = "Az erdészet helyét fa, tuskó vagy faanyag foglalja."; yield break; }
-            trees |= forest.TryGetStand(tile, out _); yield return 1;
-        }
-        if (terrain.FindNetworkDocks(footprint).Count == 0) { Status = "Az erdészetnek út mellé kell kerülnie."; yield break; }
+        if (BuildingSiteProblem(id, BuildingKind.Office, out var footprint, out var position) is { } problem) { Status = problem; yield break; }
+        bool trees = footprint.Any(t => forest.TryGetStand(t, out _));
+        yield return 1;
         if (trees) foreach (int unit in forest.ClearTerrainTilesWork(footprint)) yield return unit;
         var office = new ForestryOffice { Id = nextOfficeId++, TileId = id, Footprint = footprint, Position = position };
         Offices.Add(office); terrain.SetBuildingFootprint(footprint); yield return 1;

@@ -36,7 +36,7 @@ internal sealed partial class ForestryLogistics
             foreach (int unit in terrain.FindNetworkPathWork(starts, ends, path, (a, b, _) => ContractEdgeCost(load, a, b, allowed))) yield return unit;
             if (path.Value.Path.Length == 0) { Status = "A szállítmányhoz nincs engedélyezett útvonal."; yield break; }
             int dock = export ? path.Value.Path[^1] : path.Value.Path[0];
-            var depot = Depots.Find(d => terrain.FindRoadDocks(d.Footprint).Contains(dock));
+            var depot = Depots.Find(d => terrain.FindNetworkDocks(d.Footprint, roadsOnly: true).Contains(dock));
             double fee = Gameplay.Evaluate("industry.freightCost", path.Value.Cost) * load / units;
             plans.Add(load, (path.Value.Path, depot.TileId, fee));
         }
@@ -105,7 +105,7 @@ internal sealed partial class ForestryLogistics
         if (between && (!terrain.AreNetworkNeighbours(from, start) || !float.IsFinite(Cost(from, start, 1)))) yield break;
         var next = new WorkResult<(int[] Path, float Cost)>();
         var destinations = truck.Freight.Cargo == IndustrySupply.Export
-            ? terrain.FindRoadDocks(Depots.Find(d => d.TileId == truck.Freight.Depot).Footprint)
+            ? terrain.FindNetworkDocks(Depots.Find(d => d.TileId == truck.Freight.Depot).Footprint, roadsOnly: true)
             : terrain.FindNetworkDocks(MillAt(truck.Freight.Mill).Footprint);
         var ends = new HashSet<int>();
         foreach (int dock in destinations) if (Allowed(dock)) ends.Add(dock);

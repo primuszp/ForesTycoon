@@ -305,7 +305,7 @@ public partial class FleetTests
     public void DepotCanUseSkidTrailDocksAsPartOfTheSharedNetwork()
     {
         var s = Build(); s.Map.RemoveRoadTilePath(50, 98); s.Map.MarkSkidTrailPath(50, 98);
-        Assert.Empty(s.Map.FindRoadDocks(s.Logistics.Depots[0].Footprint));
+        Assert.Empty(s.Map.FindNetworkDocks(s.Logistics.Depots[0].Footprint, roadsOnly: true));
         Assert.NotEmpty(s.Map.FindNetworkDocks(s.Logistics.Depots[0].Footprint));
         var source = s.Logistics.StackAt(RoadStack); source.Add(2, 200); var truck = s.Logistics.Trucks[0];
         Assert.True(s.Logistics.AssignTruck(truck, source, Mill), s.Logistics.Status);

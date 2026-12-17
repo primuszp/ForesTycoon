@@ -209,6 +209,7 @@ public sealed class TerrainWeatherGameplayTests(ITestOutputHelper output)
         static (double Remaining, double Output) Measure(bool rain) {
             using var world = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
             world.Forest.Clear();
+            world.Map.BuildRoadTilePath(98, 210, RoadPaving.Dirt);   // every building stands beside a road
             world.QueuePlaceIndustry(99, ForestIndustry.EstateSawmill);
             world.QueuePlantInvestment(195, ForestIndustry.Sawmill);
             world.QueueWeather(rain ? WeatherPreset.Rain : WeatherPreset.Sunny, rain ? 20 : 0, 600);

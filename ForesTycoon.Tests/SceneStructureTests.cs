@@ -22,13 +22,12 @@ public sealed class SceneStructureTests
         project.World.Roads.Add(new RoadSegment { From = column * rows + start, To = column * rows + end, Surface = "Macadam" });
         using var withRoad = WorldLoader.CreateProject(project);
         var spots = Enumerable.Range(0, rows * rows).Where(t => withRoad.Map.TryGetSawmillFootprint(t, out var f, out _)
-            && f.All(x => !withRoad.Map.IsRoadTile(x)) && withRoad.Map.FindRoadDocks(f).Count > 0).ToList();
+            && f.All(x => !withRoad.Map.IsRoadTile(x)) && withRoad.Map.FindNetworkDocks(f, roadsOnly: true).Count > 0).ToList();
         Assert.NotEmpty(spots);
         depot = spots[0];
         withRoad.Map.TryGetSawmillFootprint(depot, out var taken, out _);
-        // A mill needs no road dock to be placed; any free dry spot away from the depot will do.
-        mill = Enumerable.Range(0, rows * rows).First(t => withRoad.Map.TryGetSawmillFootprint(t, out var f, out _)
-            && f.All(x => !withRoad.Map.IsRoadTile(x)) && !f.Intersect(taken).Any());
+        // A mill, like every building, stands beside the road, clear of the depot.
+        mill = spots.First(t => withRoad.Map.TryGetSawmillFootprint(t, out var f, out _) && !f.Intersect(taken).Any());
         project.World.Depots.Add(depot); project.World.Sawmills.Add(mill);
         return project;
     }
@@ -81,7 +80,7 @@ public sealed class SceneStructureTests
         using var world = WorldLoader.CreateProject(project);
         Assert.Empty(world.SceneProblems);
         Assert.Equal(6, world.Logistics.Machines.Count); Assert.Equal(3, world.Logistics.Trucks.Count);
-        int next = Enumerable.Range(0, world.Map.Tiles.Count).First(t => world.Map.TryGetSawmillFootprint(t, out _, out _));
+        int next = Enumerable.Range(0, world.Map.Tiles.Count).First(t => world.Logistics.BuildingSiteProblem(t, BuildingKind.Depot, out _, out _) == null);
         world.QueuePlaceDepot(next);
         world.ContinueCommands(1); // Save must finish this begun construction at its command boundary.
         using var save = new MemoryStream(); world.AtTickBoundary(() => world.Save(save));

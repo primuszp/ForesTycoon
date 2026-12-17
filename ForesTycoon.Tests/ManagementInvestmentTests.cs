@@ -278,8 +278,11 @@ public sealed class ManagementInvestmentTests
         world.QueueStackSite(147, false);
         world.QueueLandingCapacity(147, 1);
         world.QueuePlaceSawmill(195);
+        world.Map.BuildRoadTilePath(105, 121, RoadPaving.Dirt);
         world.QueueCompartment([136, 152, 153, 137]);
         world.QueueCompartment([103, 119, 120, 104]);
+        world.ExecutePendingCommands();
+        world.Map.RemoveRoadTilePath(105, 121);   // drawn beside a road that is gone: the trail is the only way in
         world.QueueCompartmentOrder(136, CompartmentWork.Harvest);
         world.QueueCompartmentOrder(119, CompartmentWork.Harvest);
         world.ExecutePendingCommands();
