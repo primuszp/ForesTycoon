@@ -491,6 +491,8 @@ public class ForestRailTests
         }
         line.Position = at;
         line.Running = false;
+        Assert.True(l.BarrierDown(crossing)); // a stopped train over the crossing keeps it closed
+        line.Position = 0;
         Assert.False(l.BarrierDown(crossing));
     }
 
@@ -522,13 +524,15 @@ public class ForestRailTests
         var l = world.Logistics;
         var line = new RailLine { From = -1, To = -1, Tiles = Enumerable.Range(147, 11).ToArray(), Running = true };
         l.Railways.Add(line);
-        const int crossing = 149;
+        const int crossing = 150;
         Assert.False(l.BarrierDown(crossing)); // waiting for cargo
+        Assert.True(l.BarrierDown(148)); // the idle engine stands over index 1
         line.Cargo = 1;
         line.Dwell = .5;
         Assert.False(l.BarrierDown(crossing)); // loading
-        for (int i = 0; i < 30 && line.Position == 0; i++) l.Update(1d / 30);
-        Assert.True(line.Position > 0);
+        Assert.True(l.BarrierDown(148));
+        for (int i = 0; i < 300 && line.Position < 1; i++) l.Update(1d / 30);
+        Assert.True(line.Position >= 1);
         Assert.True(l.BarrierDown(crossing));
     }
 

@@ -15,11 +15,21 @@ internal sealed partial class ForestryLogistics
     internal bool BarrierDown(int tile)
     {
         foreach (var line in Railways) {
-            if (!Moving(line)) continue;
             int i = Array.IndexOf(line.Tiles, tile);
-            if (i >= 0 && Math.Abs(i - line.Position) <= BarrierReach) return true;
+            if (i >= 0 && (UnderTrain(line, i) || Moving(line) && Math.Abs(i - line.Position) <= BarrierReach)) return true;
         }
         return false;
+    }
+
+    // Rolling stock as RailwayTrack.Train draws it, in tiles: buffer overhang, engine front and wagon rear from the train centre.
+    private const double TrainOverhang = .92, TrainFront = .65, TrainRear = .68;
+
+    // A standing train over the crossing keeps it closed whatever it is waiting for.
+    private static bool UnderTrain(RailLine line, int i)
+    {
+        int last = line.Tiles.Length - 1;
+        double centre = TrainOverhang + line.Position / last * (last - 2 * TrainOverhang);
+        return i + .5 > centre - TrainRear && i - .5 < centre + TrainFront;
     }
 
     // Only a train about to move lowers barriers; one idle or dwelling at a terminal leaves the road open.
