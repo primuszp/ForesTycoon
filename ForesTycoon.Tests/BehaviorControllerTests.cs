@@ -95,9 +95,9 @@ public class BehaviorControllerTests
     {
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(9, 42), (_, _) => 4);
         map.BuildRoadTilePath(0, 2);
-        var logistics = new ForestryLogistics(map, new ForestSystem(map));
+        var logistics = new ForestryLogistics(map, new ForestSystem(map)) { Tuning = ClassicPace.Tuning };
         var machine = new ForestMachine { Id = 1, Kind = ForestMachineKind.Forwarder, Path = new[] { 0 }, State = ForestMachineState.Loading,
-            Source = new() { Tile = 8, Volume = 10, Value = 100 }, Upkeep = new(1) };
+            Source = new() { Tile = 8, Volume = 10, Value = 100 }, Upkeep = new(1), Tuning = ClassicPace.Tuning };
         logistics.Machines.Add(machine);
         ForwarderLoading.Step(machine, 3, (_, _) => throw new Exception());
         Assert.True(machine.LogTransferVolume > 0);

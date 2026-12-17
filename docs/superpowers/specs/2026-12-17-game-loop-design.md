@@ -80,21 +80,29 @@ A célérték: egy kezdő játékos az első telén annyi bevételt szerezzen, a
 
 - Egy gépsor (processzor, kihordó, rönkszállító) évente kb. 110 m³-t termel le, ez negyed hektár érett tölgyes. A szállított mennyiség kb. 95 m³/év.
 - A régi szinten a gépek köbméterenként 69 eFt-ba kerültek: 30 eFt üzemanyag és 38 eFt javítás. Ez több, mint a tölgy ára (55 eFt/m³). A gyűjtés tehát veszteséges volt.
-- Az új szinten a fogyasztás és a javítási díj a negyedére csökkent, így a gépköltség 17,7 eFt/m³, a bevétel 32%-a. A gépsor évi nyeresége kb. 3550 eFt.
+- A 6. lépésben a fogyasztás és a javítási díj a negyedére csökkent: a gépköltség 17,7 eFt/m³ lett, a bevétel 32%-a, a gépsor évi nyeresége kb. 3550 eFt.
 - Az eredeti cél („az első tél bevétele a nyári ültetés 60–80%-át fedezi”) nem tartható: egy évnyi újratelepítés a nyereségnek csak kb. 8%-a. Helyette ez a cél: **egy gépsor 3 év alatt térül meg, és a kezdő hitel kb. 4 év alatt visszafizethető.**
 
-| Tétel | Régi | Új |
-|---|---|---|
-| processzor, kihordó, rönkszállító | 75 000 / 50 000 / 30 000 | 5000 / 3500 / 2000 |
-| erdészet, erdész felvétele, tűzoltóautó | 30 000 / 9000 / 45 000 | 2000 / 600 / 3000 |
-| gépi fogyasztás (vágás, üres és rakott menet, daru) | 1 / 0,5 / 0,8 / 0,35 l/s | 0,25 / 0,125 / 0,2 / 0,09 l/s |
-| javítás alapdíja, kopásdíja, szervizdíj | 150 / 300 / 200 | 40 / 75 / 50 |
-| hitelkeret | korlátlan | 15 000 |
-| üzem, telepítés, ápolás, út | változatlan | 10 000; 1000/ha; 150/ha; 70/csempe |
+**Téli vágás (a 6. lépés után).**
 
-A gépek mozgása nem változott, csak a pénz. A gyári pályák nyomkövetésében egyedül a tölgyes-fuvar üzemanyag-, költség- és egyenlegmezői térnek el.
+- A nyitó, a két tölgyes és a kettős gerinc pálya eddig „mindig nyitva” idénygráfokat hordozott a régi viselkedés kedvéért. Ezek kikerültek, így ezeken a pályákon az alapprojekt idényei érvényesek: a véghasználat XII–III. Az erdőév pálya saját naptára marad.
+- Valódi idényekkel a régi tempó egy tél alatt csak kb. 33 m³-t adott. Egy egész téli részlethez kb. 18-szoros tempó kellett volna. A döntés: egy részlet 2–3 tél alatt fogyjon el.
+- A tempó: a járműidő-szorzó 4-ről 20-ra nő (ennyivel gyorsabban mozognak a gépek a képernyőn), a döntés, a processzor lerakodása és a kihordó rakodása négyszeres. Egy gépsor így egy tél alatt kb. 170–200 m³-t termel le, évente kb. 230 m³-t szállít. A 1,34 ha-os tölgyes 3 tél.
+- Az álló gép nem kopik: a `control.upkeep` gráfban parkoló gépre nincs kopás. Korábban a munkahelyre kijelölt, de idényen kívül váró gép egész nyáron kopott és javításra szorult.
+- Az árszint ugyanazzal a módszerrel készült, mint a 6. lépésben. A gépköltség a bevétel kb. 30%-a (16,4 eFt/m³). A gépsor évi nyeresége kb. 8900 eFt, ez a 6. lépésbeli 2,5-szerese, ezért minden beruházás ára és a hitelkeret is 2,5-szeresére nőtt.
+- A gépmechanikai tesztek (rönkciklus, markolás, járműóra) a régi tempót rögzítik maguknak (`ClassicPace`). Ezek a mechanikát vizsgálják, nem a játék tempóját.
 
-**Következik: téli vágás.** A gépek ma nyáron is vágnak, és egy 1,34 ha-os részlet kb. 5 évig tart. Döntés: a gépek termelékenysége kb. ötszörösére nő, hogy egy részlet egy tél alatt letermelhető legyen, és az idény végén a vágás leáll. Utána a mérést meg kell ismételni, és az árszintet a gépsor-megtérülési célhoz kell igazítani.
+| Tétel | Eredeti | 6. lépés | Téli vágás |
+|---|---|---|---|
+| processzor, kihordó, rönkszállító | 75 000 / 50 000 / 30 000 | 5000 / 3500 / 2000 | 12 500 / 8750 / 5000 |
+| erdészet, erdész felvétele, tűzoltóautó | 30 000 / 9000 / 45 000 | 2000 / 600 / 3000 | 5000 / 1500 / 7500 |
+| üzem | 10 000 | 10 000 | 25 000 |
+| gépi fogyasztás (vágás, üres és rakott menet, daru), l/s | 1 / 0,5 / 0,8 / 0,35 | 0,25 / 0,125 / 0,2 / 0,09 | 0,5 / 0,25 / 0,4 / 0,18 |
+| javítás alapdíja, kopásdíja, szervizdíj | 150 / 300 / 200 | 40 / 75 / 50 | 80 / 150 / 100 |
+| járműidő; döntés; processzor-lerakodás; kihordó-rakodás | 4×; 1,2; 2; 1 rönk/8 s | változatlan | 20×; 4,8; 8; 1 rönk/2 s |
+| hitelkeret | korlátlan | 15 000 | 37 500 |
+
+A telepítés (1000 eFt/ha), az ápolás (150 eFt/ha) és az út (földút 70 eFt/csempe) ára nem változott.
 
 ---
 
@@ -249,7 +257,7 @@ Az 1–5. lépés csak töröl és összevon. A 6–7. lépés adja a hurok hiá
 | 2026-12-17 | Véges hitelkeret az új alapprojektben. | Korlátlan pénz mellett az idényeknek nincs gazdasági tétje. |
 | 2026-12-17 | A tesztkód kikerül a szállított programokból. | Kb. 3650 sor; és egy próba már most csendben rossz programot futtat. |
 | 2026-12-17 | Az árszint a mért gépteljesítményhez igazodik; ritmuscél: a gépsor 3 év alatt térül meg, hitelkeret 15 000 eFt. | A régi áron a gyűjtés veszteséges volt, a beruházás pedig több száz évig térült volna meg. |
-| 2026-12-17 | A vágás téli munka; a gépek gyorsabbak, hogy egy részlet egy tél alatt letermelhető legyen. | Ma egy részlet kb. 5 évig tart, és a gépek nyáron is vágnak, így az idénynek nincs súlya. |
+| 2026-12-17 | A vágás téli munka; egy részlet 2–3 tél; az álló gép nem kerül pénzbe. | Egy téli részlethez 18-szoros tempó kellett volna; a 2–3 tél ötszörös időszorzóval és négyszeres munkarátával elérhető. |
 | 2026-12-17 | A `RuleCompiler` törlődik; egy szabályfuttató marad, a gráfértelmező. | Egy második motor, amelyet minden szabályváltozásnál két helyen kell karbantartani. |
 
 ## Nem célok és anticélok

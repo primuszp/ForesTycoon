@@ -7,9 +7,9 @@ public sealed class ForestCalendarTests
     [InlineData(48)]
     public void OperationalTicksAdvanceOnlyTheForestByTheChosenMultiplier(int speed)
     {
-        using var world = WorldLoader.CreateStart(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath), false);
+        using var world = ClassicPace.Apply(WorldLoader.CreateStart(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath), false));
         ProcessorPickupProbe.Prepare(world);
-        using var baseline = WorldLoader.CreateStart(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath), false);
+        using var baseline = ClassicPace.Apply(WorldLoader.CreateStart(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath), false));
         ProcessorPickupProbe.Prepare(baseline);
         for (int i = 0; i < 3; i++) baseline.Update(1d / 30);
         var normal = baseline.Logistics.Machines.Single(m => m.Kind == ForestMachineKind.Harvester);

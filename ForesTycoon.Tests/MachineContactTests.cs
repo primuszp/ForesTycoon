@@ -5,7 +5,7 @@ namespace ForesTycoon.Tests;
 [SpeciesBook]
 public sealed class MachineContactTests
 {
-    static GameWorld Open() => WorldLoader.CreateStart(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath), enableRendering: false);
+    static GameWorld Open() => ClassicPace.Apply(WorldLoader.CreateStart(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath), enableRendering: false));
     static ForestMachine Processor(GameWorld w) => w.Logistics.Machines.Single(m => m.Kind == ForestMachineKind.Harvester);
 
     static void Reload(GameWorld w)
@@ -132,7 +132,7 @@ public sealed class MachineContactTests
     public void TheLiftedPieceFollowsTheJawThenLinesUpWithTheTurnedTrailer()
     {
         var m = new ForestMachine { Kind = ForestMachineKind.Forwarder, State = ForestMachineState.Loading,
-            Source = new TimberStack { Volume = 2 * ForwarderLoading.LogVolume, Value = 200 }, Tuning = GameTuning.Default };
+            Source = new TimberStack { Volume = 2 * ForwarderLoading.LogVolume, Value = 200 }, Tuning = ClassicPace.Tuning };
         var trailer = Matrix4.CreateRotationZ(.75f) * Matrix4.CreateTranslation(1, .6f, .1f);
         var pile = Matrix4.CreateRotationZ(-.5f) * Matrix4.CreateTranslation(-1, -2, 0);
         ForwarderLoading.Step(m, 2.57, (_, _) => throw new Exception());
@@ -172,7 +172,7 @@ public sealed class MachineContactTests
     public void ForwarderTakesTheShortTopPieceItActuallyGrips()
     {
         var m = new ForestMachine { Kind = ForestMachineKind.Forwarder, State = ForestMachineState.Loading,
-            Source = new TimberStack { Volume = 2.25f * ForwarderLoading.LogVolume, Value = 225 }, Tuning = GameTuning.Default };
+            Source = new TimberStack { Volume = 2.25f * ForwarderLoading.LogVolume, Value = 225 }, Tuning = ClassicPace.Tuning };
         ForwarderLoading.Step(m, 2.57, (_, _) => throw new Exception());
         Assert.Equal(.25f * ForwarderLoading.LogVolume, m.LogTransferVolume, 5);
         Assert.Equal(25, m.LogTransferValue, 4);

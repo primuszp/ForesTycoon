@@ -9,7 +9,7 @@ public sealed class RoadTrafficTrackTests
     [InlineData(12)]
     public void ShortParallelLinkKeepsBothJunctionsMoving(int count)
     {
-        using var world = RoadTrafficTrack.Create();
+        using var world = ClassicPace.Apply(RoadTrafficTrack.Create());
         foreach (var stack in world.Logistics.Stacks) stack.Add(1000, 100000);
         foreach (var (a,b) in new[] { (5,7), (7,199) }) {
             world.QueueRoadPath(a, b, false, RoadPaving.Macadam);

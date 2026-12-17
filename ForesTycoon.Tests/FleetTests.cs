@@ -31,7 +31,7 @@ public partial class FleetTests
         }
         else map.BuildRoadTilePath(34, 210, RoadPaving.Macadam);
         map.MarkSkidTrailPath(130, 135);
-        var logistics = new ForestryLogistics(map, forest);
+        var logistics = new ForestryLogistics(map, forest) { Tuning = ClassicPace.Tuning };
         var cargo = new TimberCargoSystem();
         var vehicles = new VehicleSystem(cargo, route => VehicleRoadRoute.Create(map, route))
         { SourceLoader = logistics.Load, DestinationReceiver = logistics.Deliver, RouteValidator = logistics.RouteConnected };

@@ -46,7 +46,7 @@ namespace ForesTycoon
         /// does: at the viewport's slow 1× (a quarter simulated second per real second, a year an hour) they still drive in
         /// real time, while the year runs slowly enough to plan.
         /// </summary>
-        internal const double VehicleTimeScale = 4;
+        internal const double VehicleTimeScale = 20;
         private ForestryAreaSummary lastForestryArea;
         internal TerrainMap Map => map;
         internal bool HasPresentation => SceneResources?.Attached == true;

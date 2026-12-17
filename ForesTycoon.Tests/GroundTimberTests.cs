@@ -9,7 +9,7 @@ public sealed class GroundTimberTests
     [InlineData(2)]
     public void PickupAtEitherStemDebitsOnlyThatSourceAndResumesAfterLoad(int index)
     {
-        using var world = WorldLoader.CreateStart(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath), enableRendering: false);
+        using var world = ClassicPace.Apply(WorldLoader.CreateStart(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath), enableRendering: false));
         ProcessorPickupProbe.Prepare(world);
         ForestMachine Machine() => world.Logistics.Machines.Single(m => m.Kind == ForestMachineKind.Harvester);
         int tile = Machine().Tile;

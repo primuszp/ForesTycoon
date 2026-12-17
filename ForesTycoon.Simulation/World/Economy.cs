@@ -8,7 +8,7 @@ namespace ForesTycoon
     {
         internal const double UnlimitedCredit = 1e9;
         /// <summary>A sawmill, an access road and the fleet's costs until the first sale, with room for one mistake.</summary>
-        internal const double StartingCredit = 15000;
+        internal const double StartingCredit = 37500;
         internal const string NoFunds = "Nincs fedezet: az egyenleg elérte a hitelkeretet. Előbb adj el faanyagot.";
     }
 }

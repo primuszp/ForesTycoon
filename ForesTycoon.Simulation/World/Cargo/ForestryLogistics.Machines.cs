@@ -117,10 +117,10 @@ namespace ForesTycoon
     internal sealed partial class ForestryLogistics
     {
         internal ulong FollowedTreeId;
-        internal const float FellingRate = 1.2f, ForwarderLoadRate = ForwarderLoading.LogVolume / 8, ForwarderUnloadRate = ForwarderLoading.LogVolume / 8, ProcessorUnloadRate = 2f;
+        internal const float FellingRate = 4.8f, ForwarderLoadRate = ForwarderLoading.LogVolume / 2, ForwarderUnloadRate = ForwarderLoading.LogVolume / 2, ProcessorUnloadRate = 8f;
         internal const float HarvesterSpeed = 0.45f, ForwarderSpeed = 0.6f, ForwarderLoadedSpeed = 0.4f;
         /// <summary>Diesel use by activity, litres per second of game time.</summary>
-        internal const double FuelFelling = 0.25, FuelDriving = 0.125, FuelDrivingLoaded = 0.2, FuelCrane = 0.09;
+        internal const double FuelFelling = 0.5, FuelDriving = 0.25, FuelDrivingLoaded = 0.4, FuelCrane = 0.18;
         internal readonly List<ForestMachine> Machines = new();
         private GameTuning tuning = GameTuning.Default;
         /// <summary>The world's tunable numbers; the machines read their capacities from it.</summary>

@@ -22,7 +22,7 @@ namespace ForesTycoon
         internal int Breakdowns;
 
         internal const float WearPerSecond = 0.00025f, RepairSeconds = 40f, FieldRepairRelief = 0.3f, ServicePerSecond = 0.02f;
-        internal const double RepairBaseCost = 40, RepairWearCost = 75, ServiceCostPerWear = 50;
+        internal const double RepairBaseCost = 80, RepairWearCost = 150, ServiceCostPerWear = 100;
         internal const double BreakdownHazard = 0.004, WearFuelPenalty = 0.5, WearPacePenalty = 0.3;
 
         /// <summary>Fuel, and slowdown of work and driving, grow with the wear (default tuning).</summary>
