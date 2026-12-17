@@ -2346,24 +2346,6 @@
       ],
       "parameters": [
         {
-          "name": "Id\u00E9nyhez k\u00F6t\u00F6tt telep\u00EDt\u00E9s \u00E9s fakitermel\u00E9s",
-          "value": 0,
-          "unit": "0/1",
-          "key": "SeasonalForestry",
-          "min": 0,
-          "max": 1,
-          "default": 0
-        },
-        {
-          "name": "Erd\u0151m\u0171vel\u00E9s hat\u00F3t\u00E1vols\u00E1ga a h\u00E1l\u00F3zatt\u00F3l (0 = szabad j\u00E1t\u00E9k)",
-          "value": 0,
-          "unit": "csempe",
-          "key": "ForestWorkReach",
-          "min": 0,
-          "max": 12,
-          "default": 0
-        },
-        {
           "name": "M\u0171vel\u00E9s \u00E9s t\u0171zolt\u00E1s minim\u00E1lis \u00FAt\u00E1llapota",
           "value": 0,
           "unit": "ar\u00E1ny",
@@ -3478,15 +3460,6 @@
         }
       ],
       "parameters": [
-        {
-          "name": "Erd\u00E9szeti munka csak erd\u00E9sz kisz\u00E1ll\u00E1s\u00E1val",
-          "value": 0,
-          "unit": "0/1",
-          "key": "ForestryOfficeRequired",
-          "min": 0,
-          "max": 1,
-          "default": 0
-        },
         {
           "name": "Erd\u00E9szet \u00E9p\u00EDt\u00E9si \u00E1ra",
           "value": 30000,

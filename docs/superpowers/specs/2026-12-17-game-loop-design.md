@@ -111,6 +111,23 @@ Egy alapszabály javítása így nem jut el a pályákra. Ez a legnagyobb párhu
 
 Régi mentés betöltésekor, ha a kapcsoló 0 volt, a betöltő „mindig nyitva” idénygráfot ír a projektbe. Így a régi viselkedés a szerkesztőben is látszik.
 
+Megvalósítva (4. lépés), a tervtől így tér el:
+
+- A három kapcsoló, a `ForestAccess` és a HUD-kapcsoló törölve. A `Condition()` most `TerrainMap.ServiceCondition`.
+- A gyérítés saját, szerkeszthető idényt kapott (`forest.thinSeason`). A beépített projektben ez a véghasználat hónapjai.
+- Az átállítás a `RuleProject.UpgradeRetiredModes` dolga. Projekt, pálya és mentés betöltésekor fut, és a kulcsokat a végén törli:
+  - ha a `SeasonalForestry` 0 volt: a telepítési, gyérítési és véghasználati idény, valamint a vágásforduló „mindig” lesz, az élelemadag 0;
+  - ha 1 volt: a gyérítési idény az ápolási idény másolata (ha volt hatótáv), különben a véghasználaté. Így a régi mentés ugyanúgy fut.
+- A beépített projekt idényhez kötött. A négy idény nélküli pálya (`opening`, `kettos-gerinc`, `tolgyes-*`) „mindig nyitva” gráfokat kapott. A nyomvonaluk változatlan, csak a projekt-revízió és a törölt kampók katalógussora más. Ha ezeket is idényhez kötnéd, töröld bennük a négy gráfot.
+- Egy hozzáférési szabály maradt, a `MeasureAccess`:
+  - Ha van erdészet, abból mér, az erdész hatótávján (`ForesterReachTiles`) belül.
+  - Ha nincs erdészet, a gépudvarból mér, ép úton, hossztól függetlenül. A régi projektekben a betöltő 1-re állítja a hatótávot, ezért a gépudvarra nem vonatkozik.
+  - Ha egyik sincs (régi szabad játék), elég az ép bejárat.
+  - A kiértékelés részletenként történik, nem csempénként. A részlet nélküli csempe- és téglalaprendelést nem köti.
+  - A felhagyott részlet vágásterületén a processzor addig vár, amíg az út meg nem javul.
+- A kitermelés mindig rögzíti a kijelöléskor vágható fákat. A később telepített fa a következő vágásfordulóé.
+- A gépudvar csak a hozzáférésben áll az erdészet helyén. A rendelés erdészet nélkül azonnali marad, a `SupervisionActive` továbbra is `Offices.Count > 0`.
+
 ### K3. Egy hozzáférés-szabály
 
 Kilenc ellenőrzés helyett egy marad:

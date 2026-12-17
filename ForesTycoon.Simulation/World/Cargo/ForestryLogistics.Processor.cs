@@ -58,7 +58,7 @@ partial class ForestryLogistics
             if (Consider(log.Tree.Id, butt, log.Tree.Species, log.Tree.Dimensions.Diameter, direction: direction)) yield break;
         }
         if (patch.UnattributedTimber > 0) Consider(0, centre, ForestSpecies.None);
-        if (result.Value.HasValue || Tuning[Tune.SeasonalForestry] >= .5 && !CampOpen(site)) yield break;
+        if (result.Value.HasValue || !CampOpen(site)) yield break;
         for (int i = 0; i < patch.Count; i++) {
             yield return 1;
             var tree = patch.Trees[i];
@@ -69,8 +69,7 @@ partial class ForestryLogistics
         }
     }
 
-    internal string FellingSeason(bool thinning) =>
-        thinning && Tuning[Tune.ForestWorkReach] > 0 ? "forest.careSeason" : "forest.fellSeason";
+    internal static string FellingSeason(bool thinning) => thinning ? "forest.thinSeason" : "forest.fellSeason";
 
     internal bool CampOpen(HarvestSite site)
     {
@@ -84,7 +83,7 @@ partial class ForestryLogistics
     {
         long day = new ForestWorkCalendar(forest.ForestYear).Day;
         int ration = (int)Gameplay.Evaluate("forest.campRation");
-        if (site.LastFedDay == day || site.Food < ration) return;
+        if (ration <= 0 || site.LastFedDay == day || site.Food < ration) return;
         site.Food -= ration;
         site.LastFedDay = day;
     }

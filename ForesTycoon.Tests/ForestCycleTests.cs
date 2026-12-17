@@ -10,8 +10,6 @@ public class ForestCycleTests
         world.Map.BuildRoadTilePath(34, 210, RoadPaving.Macadam);
         if (connected) Assert.True(world.Logistics.PlaceDepot(67));
         var project = world.RuleProjectDocument;
-        project.Tuning["SeasonalForestry"] = 1;
-        project.Tuning["ForestWorkReach"] = 2;
         project.Tuning["MinimumServiceCondition"] = .3;
         var care = project.Behaviors.Graphs.Single(g => g.Hook == "forest.careSeason");
         care.Disabled = true;
@@ -39,42 +37,6 @@ public class ForestCycleTests
     }
 
     [Fact]
-    public void IsolatedRoadDoesNotUnlockWorkAndMixedAreaChargesOnlyServedTiles()
-    {
-        using var world = Estate(false);
-        var before = world.Expenses;
-        world.QueuePlantForest(164, ForestSpecies.Oak);
-        world.ExecutePendingCommands();
-        Assert.False(world.Forest.TryGetPlantation(164, out _));
-        Assert.Equal(before, world.Expenses);
-        Assert.True(world.Logistics.PlaceDepot(67));
-        world.QueuePlantForestArea(163, 165, ForestSpecies.Oak);
-        world.ExecutePendingCommands();
-        Assert.Equal(2, world.LastForestryArea.Applied);
-        Assert.False(world.Forest.TryGetPlantation(165, out _));
-        Assert.Equal(2 * world.TileArea / 10000 * world.Tuning[Tune.PlantingCostPerHa], world.Expenses - before, 4);
-    }
-
-    [Fact]
-    public void BrokenRoadPreventsCareUntilRepairAndConnectedTrailExtendsReach()
-    {
-        using var world = Estate();
-        world.Map.MarkSkidTrailPath(162, 166);
-        world.QueuePlantForest(168, ForestSpecies.Oak);
-        world.ExecutePendingCommands();
-        Assert.Equal(ForestryActionResult.Planted, world.LastForestryAction);
-        world.Map.SetRoadCondition(130, .1f);
-        world.QueueTendPlantation(168, 168);
-        world.ExecutePendingCommands();
-        Assert.True(world.Forest.TryGetPlantation(168, out var plot));
-        Assert.Equal(0, plot.LastCareYear);
-        world.QueueRoadRepair(114, 146);
-        world.QueueTendPlantation(168, 168);
-        world.ExecutePendingCommands();
-        Assert.Equal(ForestryActionResult.Tended, world.LastForestryAction);
-    }
-
-    [Fact]
     public void ScheduledPlantingWaitsForTheWholeParcelEvenAcrossReload()
     {
         using var world = Estate();
@@ -96,22 +58,6 @@ public class ForestCycleTests
     }
 
     [Fact]
-    public void IsolatedForestCannotBeMarkedForThinningOrFinalHarvest()
-    {
-        using var world = Estate();
-        world.Forest.PaintInitialForest(new Dictionary<int, ForestSpecies> { [164] = ForestSpecies.Oak, [165] = ForestSpecies.Oak });
-        world.QueueThinForestArea(165, 165, 30);
-        world.ExecutePendingCommands();
-        Assert.Equal(ForestryActionResult.NoAccess, world.LastForestryAction);
-        Assert.Empty(world.Logistics.Sites);
-        world.QueueHarvestForestArea(164, 165);
-        world.ExecutePendingCommands();
-        Assert.Equal(new[] { 164 }, Assert.Single(world.Logistics.Sites).Tiles);
-        Assert.Equal(2, world.LastForestryArea.TileCount);
-        Assert.Equal(1, world.LastForestryArea.Applied);
-    }
-
-    [Fact]
     public void GuidedHarvestRectangleDoesNotAuthorizeFellingTheNextPlantation()
     {
         using var world = Estate();
@@ -125,24 +71,6 @@ public class ForestCycleTests
         Assert.Equal(ForestryActionResult.Planted, world.LastForestryAction);
         Assert.True(world.Forest.AvailableTimber(164) > 0);
         Assert.Equal(0, world.Logistics.DesignatedTimber(164));
-    }
-
-    [Fact]
-    public void ReviewedThinningNeverMarksTreesBeyondRoadReach()
-    {
-        using var world = Estate();
-        world.Forest.PaintInitialForest(new Dictionary<int, ForestSpecies> { [164] = ForestSpecies.Oak, [165] = ForestSpecies.Oak });
-        var l = world.Logistics;
-        Assert.True(l.DefineCompartment([164, 180, 181, 165]));
-        var preview = new WorkResult<CompartmentThinningPreview>();
-        SimulationWork.Complete(l.PreviewCompartmentThinningWork(l.Compartments[0], 30, preview));
-        Assert.Equal(164, Assert.Single(preview.Value.CutTiles));
-        world.QueuePreviewedThinning(preview.Value);
-        world.ExecutePendingCommands();
-        var site = Assert.Single(l.Sites);
-        Assert.Equal(164, Assert.Single(site.Tiles));
-        Assert.True(preview.Value.Marks.SetEquals(site.MarkedTrees));
-        Assert.Empty(l.PreviewThinning(165, 30).Marks);
     }
 
     [Fact]

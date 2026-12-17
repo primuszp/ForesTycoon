@@ -118,8 +118,7 @@ namespace ForesTycoon
                 prescription ??= new();
                 prescription.Value = reviewed?.Survey ?? new(thinningPercent, 0, 0, 0, 0);
             }
-            bool unrestricted = thinningPercent == 0 && compartmentNumber == 0 && Tuning[Tune.ForestWorkReach] <= 0;
-            var marked = reviewed?.Marks ?? (unrestricted ? null : new HashSet<ulong>());
+            var marked = reviewed?.Marks ?? new HashSet<ulong>();
             var selected = new List<int>(); float volume = 0;
             foreach (int id in ids) {
                 yield return 1;
@@ -135,7 +134,7 @@ namespace ForesTycoon
                     if (marked.Count == previous) continue;
                     timber = forest.AvailableTimber(id, marked);
                 }
-                else if (marked != null && forest.IndividualTrees.TryGet(id, out var patch)) {
+                else if (forest.IndividualTrees.TryGet(id, out var patch)) {
                     // Freeze the prescription so later regeneration belongs to the next rotation.
                     for (int i = 0; i < patch.Count; i++) {
                         if (forest.CanFell(patch.Trees[i])) marked.Add(patch.Trees[i].Id);
@@ -191,9 +190,7 @@ namespace ForesTycoon
                 SimulationWork.Complete(CanReleaseSiteWork(site, releasable));
                 if (!releasable.Value) return (survey.Value, marks, true);
             }
-            var access = new ForestAccess(terrain, this);
-            SimulationWork.Complete(access.SurveyWork());
-            if (access.Serves(tile) && CanDesignate(tile, out _)) SimulationWork.Complete(MarkThinningWork(tile, percent, marks, survey));
+            if (CanDesignate(tile, out _)) SimulationWork.Complete(MarkThinningWork(tile, percent, marks, survey));
             return (survey.Value, marks, false);
         }
 

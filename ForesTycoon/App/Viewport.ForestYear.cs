@@ -24,8 +24,7 @@ sealed partial class Viewport
             var m = annualProgress[i];
             var goal = m.Goal;
             string key = goal.Metric;
-            var task = yearOwner == world.Logistics && world.Tuning[Tune.ForestWorkReach] > 0
-                ? yearView?.GoalAction(key) : null;
+            var task = yearOwner == world.Logistics ? yearView?.GoalAction(key) : null;
             var icon = key switch {
                 MissionGoal.Plant => GameIcon.Plant, MissionGoal.Tend => GameIcon.Tend,
                 MissionGoal.Access => GameIcon.Road, _ => GameIcon.Timber
@@ -150,7 +149,7 @@ sealed partial class Viewport
         if (ImGui.SmallButton(state + "##road-health"))
             OpenForestTask(new(repair ? ForestJob.Repair : yearView.Roads == 0 ? ForestJob.Connect : ForestJob.Maintain, yearView.WorstRoad));
         ImGui.PopStyleColor();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip($"A leggyengébb útszakasz állapota. Fenntartás alatt {yearView.Maintained}/{yearView.Roads} csempe.\nA gépudvartól elérhető út vagy nyom {world.Tuning[Tune.ForestWorkReach]:0.#} csempés körzete művelhető.");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip($"A leggyengébb útszakasz állapota. Fenntartás alatt {yearView.Maintained}/{yearView.Roads} csempe.\nAz a részlet művelhető, amelynek határán út vagy közelítőnyom fut.");
         ImGui.SameLine();
         if (yearView.Disconnected == 0) ImGui.TextColored(HudTheme.Good, "Nincs elzárt részlet");
         else {

@@ -26,7 +26,7 @@ namespace ForesTycoon
         ForwarderModelFrontLength, ForwarderModelRearLength, ForwarderModelTrack, ForwarderModelWheelRadius,
         ProcessorModelFrontLength, ProcessorModelRearLength, ProcessorModelTrack, ProcessorModelWheelRadius,
         AudioFadeSeconds, AudioWindReference, AudioRainReference, AudioWindGain, AudioRainGain,
-        AudioSeasonGain, AudioThunderGain, AudioDeerGain, SeasonalForestry, ForestWorkReach, MinimumServiceCondition, PlantingCostPerHa, TendingCostPerHa,
+        AudioSeasonGain, AudioThunderGain, AudioDeerGain, MinimumServiceCondition, PlantingCostPerHa, TendingCostPerHa,
         WindGustFactor,
         WindthrowCriticalGust,
         WindthrowSpread,
@@ -67,7 +67,6 @@ namespace ForesTycoon
         SnowbreakSpread,
         SnowbreakHazardPerHour,
         SnowbreakTestLoad,
-        ForestryOfficeRequired,
         ForestryOfficePrice,
         ForestryOfficeForesters,
         ForestryOfficeMaxForesters,
@@ -217,8 +216,6 @@ namespace ForesTycoon
             new(Tune.AudioSeasonGain, "audio.ambience", "Évszak hangjának szintje", "arány", 0.3, 0, 1, true),
             new(Tune.AudioThunderGain, "audio.ambience", "Mennydörgés szintje", "arány", 0.65, 0, 1, true),
             new(Tune.AudioDeerGain, "audio.ambience", "Szarvashang szintje", "arány", 0.35, 0, 1, true),
-            new(Tune.SeasonalForestry, "forest.plant", "Idényhez kötött telepítés és fakitermelés", "0/1", 0, 0, 1),
-            new(Tune.ForestWorkReach, "forest.plant", "Erdőművelés hatótávolsága a hálózattól (0 = szabad játék)", "csempe", 0, 0, 12),
             new(Tune.MinimumServiceCondition, "forest.plant", "Művelés és tűzoltás minimális útállapota", "arány", 0, 0, 1),
             new(Tune.PlantingCostPerHa, "forest.plant", "Telepítés munkadíjjal és csemetével", "eFt/ha", 1000, 0, 100000),
             new(Tune.TendingCostPerHa, "forest.tend", "Ápolás munkadíja", "eFt/ha", 150, 0, 100000),
@@ -265,7 +262,6 @@ namespace ForesTycoon
             new(Tune.SnowbreakHazardPerHour, "disaster.snowbreak", "Hótörési hazárd a kritikus tehernél", "1/óra", 0.2, 0, 10),
             new(Tune.SnowbreakTestLoad, "disaster.snowbreak", "Teszt-hóteher (teszt-gomb)", "kg/m²", 35, 0, 300),
             // Forestry office: docs/superpowers/specs/2026-12-16-forestry-office-design.md
-            new(Tune.ForestryOfficeRequired, "forest.office", "Erdészeti munka csak erdész kiszállásával", "0/1", 0, 0, 1),
             new(Tune.ForestryOfficePrice, "forest.office", "Erdészet építési ára", "eFt", 30000, 0, 10000000),
             new(Tune.ForestryOfficeForesters, "forest.office", "Kezdő erdészlétszám", "fő", 2, 0, 10),
             new(Tune.ForestryOfficeMaxForesters, "forest.office", "Legnagyobb erdészlétszám", "fő", 5, 1, 20),
@@ -336,6 +332,7 @@ namespace ForesTycoon
             var next = (double[])Default.values.Clone();
             foreach (var (id, value) in overrides)
             {
+                if (RuleProject.RetiredTuning.Contains(id)) continue;   // a mode switch of older saves; their projects were upgraded
                 var spec = Spec(id) ?? throw new ArgumentException($"Ismeretlen hangolási paraméter: {id}.");
                 if (!double.IsFinite(value) || value < spec.Min || value > spec.Max)
                     throw new ArgumentException($"{spec.Name} ({id}) a {spec.Min:G6}–{spec.Max:G6} tartományon kívül esik: {value:G6}.");

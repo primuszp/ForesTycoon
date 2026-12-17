@@ -12,6 +12,8 @@ namespace ForesTycoon.Map
     internal sealed partial class TerrainMap
     {
         public bool IsNetworkTile(int tileId) => IsRoadTile(tileId) || IsSkidTrail(tileId);
+        /// <summary>How serviceable a network tile is, 0–1: road condition, or a trail's remaining firmness.</summary>
+        public double ServiceCondition(int tileId) => IsRoadTile(tileId) ? GetRoadCondition(tileId) : 1 - GetSkidTrailWear(tileId);
 
         /// <summary>Relative travel cost of entering a tile: asphalt 1, macadam a little more, a skid trail much more.</summary>
         public float NetworkCost(int tileId) =>

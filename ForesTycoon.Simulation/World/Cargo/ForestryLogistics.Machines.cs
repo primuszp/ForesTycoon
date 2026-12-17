@@ -159,7 +159,7 @@ namespace ForesTycoon
             // Older saves can contain a direct jump to the depot when no return path existed.
             if (!terrain.IsNetworkTile(from) && !IsDepotTile(from)) return false;
             if (terrain.IsNetworkTile(to)) {
-                if (ForestAccess.Condition(terrain, to) < Tuning[Tune.MinimumServiceCondition]) return false;
+                if (terrain.ServiceCondition(to) < Tuning[Tune.MinimumServiceCondition]) return false;
                 if (terrain.IsNetworkTile(from)) return terrain.AreNetworkNeighbours(from, to);
             } else if (!IsDepotTile(to)) return false;
             Span<int> neighbours = stackalloc int[4];
@@ -396,8 +396,6 @@ namespace ForesTycoon
 
         private System.Collections.Generic.IEnumerable<int> UpdateMachinesWork(double seconds, Dictionary<int, List<SupplyEdge>> supply)
         {
-            // Share the current road survey across processors and their substeps in this update.
-            ForestAccess access = null;
             // Drawing interpolates across the whole tick (all substeps); a new path resets the start to 0.
             foreach (var machine in Machines) { machine.PreviousPathPosition = machine.PathPosition; machine.PreviousRigPose = machine.Kinematics?.CapturePresentation(); yield return 1; }
             while (seconds > 1e-9)
@@ -425,11 +423,7 @@ namespace ForesTycoon
                     }
                     if (!machine.Working) continue;
                     if (machine.Kind == ForestMachineKind.Harvester) {
-                        if (access == null && Tuning[Tune.ForestWorkReach] > 0) {
-                            access = new ForestAccess(terrain, this);
-                            foreach (int unit in access.SurveyWork()) yield return unit;
-                        }
-                        foreach (int unit in UpdateProcessorWork(machine, pace, access)) yield return unit;
+                        foreach (int unit in UpdateProcessorWork(machine, pace)) yield return unit;
                     }
                     else { foreach (int unit in UpdateForwarderWork(machine, pace, supply)) yield return unit; }
                 }
@@ -672,7 +666,7 @@ namespace ForesTycoon
             return true;
         }
 
-        private IEnumerable<int> UpdateProcessorWork(ForestMachine machine, double dt, ForestAccess access)
+        private IEnumerable<int> UpdateProcessorWork(ForestMachine machine, double dt)
         {
             // Logs can be collected even while the camp is closed. Keep the standing order
             // and its carrier assigned during the break, but unload the current partial load.
@@ -682,8 +676,10 @@ namespace ForesTycoon
                 if (!InTimberSource(tile, machine.SourceCompartment) || SiteAt(tile) is not { } site) return 0;
                 float volume = forest.AvailableTimber(tile, site.MarkedTrees);
                 if (volume <= 0) return 0;
-                if (access != null && !access.Serves(tile)) { deferred = true; return 0; }
-                if (Tuning[Tune.SeasonalForestry] < .5 || CampOpen(site)) return volume;
+                // A compartment cut off from the depot or office waits until its road is mended.
+                if (site.CompartmentNumber > 0 && Compartments.Find(c => c.Number == site.CompartmentNumber) is { } parcel && !AccessOf(parcel).Connected)
+                    { deferred = true; return 0; }
+                if (CampOpen(site)) return volume;
                 deferred = true;
                 return forest.IndividualTrees.TryGet(tile, out var patch) ? patch.Depot : 0;
             }
@@ -719,7 +715,7 @@ namespace ForesTycoon
                                     if (cut.Value) {
                                         machine.ProcessorStem = target with { Standing = false, GripTime = 0, FallRemaining = ProcessorStem.FallSeconds,
                                             DirectionX = MathF.Cos(angle), DirectionY = MathF.Sin(angle) };
-                                        if (Tuning[Tune.SeasonalForestry] >= .5) ConsumeCampRation(site);
+                                        ConsumeCampRation(site);
                                     }
                                 }
                                 Fuel(machine, machine.Rule("machine.fuel", dt));

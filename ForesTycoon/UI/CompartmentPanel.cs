@@ -145,7 +145,7 @@ internal sealed class CompartmentPanel
         ImGui.TextWrapped($"Vadkár · {browsedTrees} érintett élő fa · összesen {browsedMetres:F2} m lerágott vezérhajtás");
         ForestryOfficePanel.DrawAccess(world, parcel);
         var access = world.Logistics.AccessOf(parcel);
-        bool unreachable = access.Entrance < 0 || world.Logistics.SupervisionActive && !access.Connected;
+        bool unreachable = !access.Connected;
         StandStatisticsView.Draw(world, parcel, selected, unreachable);
         foreach (var site in world.Logistics.Sites)
             if (site.CompartmentNumber == parcel.Number)

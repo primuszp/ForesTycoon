@@ -47,7 +47,6 @@
       "SnowbreakSpread",
       "SnowbreakHazardPerHour",
       "SnowbreakTestLoad",
-      "ForestryOfficeRequired",
       "ForestryOfficePrice",
       "ForestryOfficeForesters",
       "ForestryOfficeMaxForesters",
@@ -61,6 +60,118 @@
   },
   "behaviors": {
     "graphs": {
+      "$items": [
+        {
+          "id": "default.gameplay.forest.plantSeason",
+          "name": "Telep\u00EDt\u00E9si h\u00F3napok",
+          "hook": "forest.plantSeason",
+          "kind": "gameplay",
+          "objectId": null,
+          "output": "n0",
+          "nodes": [
+            {
+              "id": "n0",
+              "name": "mindig",
+              "operation": "Constant",
+              "value": 1,
+              "key": "",
+              "a": "",
+              "b": "",
+              "c": "",
+              "x": 0,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "default.gameplay.forest.fellSeason",
+          "name": "D\u00F6nt\u00E9si h\u00F3napok",
+          "hook": "forest.fellSeason",
+          "kind": "gameplay",
+          "objectId": null,
+          "output": "n0",
+          "nodes": [
+            {
+              "id": "n0",
+              "name": "mindig",
+              "operation": "Constant",
+              "value": 1,
+              "key": "",
+              "a": "",
+              "b": "",
+              "c": "",
+              "x": 0,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "default.gameplay.forest.campShift",
+          "name": "V\u00E1g\u00E1sfordul\u00F3 munkanapja",
+          "hook": "forest.campShift",
+          "kind": "gameplay",
+          "objectId": null,
+          "output": "n0",
+          "nodes": [
+            {
+              "id": "n0",
+              "name": "mindig",
+              "operation": "Constant",
+              "value": 1,
+              "key": "",
+              "a": "",
+              "b": "",
+              "c": "",
+              "x": 0,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "default.gameplay.forest.campRation",
+          "name": "\u00C9lelmiszer egy munkanapra",
+          "hook": "forest.campRation",
+          "kind": "gameplay",
+          "objectId": null,
+          "output": "n0",
+          "nodes": [
+            {
+              "id": "n0",
+              "name": "0",
+              "operation": "Constant",
+              "value": 0,
+              "key": "",
+              "a": "",
+              "b": "",
+              "c": "",
+              "x": 0,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "default.gameplay.forest.thinSeason",
+          "name": "forest.thinSeason",
+          "hook": "forest.thinSeason",
+          "kind": "gameplay",
+          "objectId": null,
+          "output": "n0",
+          "nodes": [
+            {
+              "id": "n0",
+              "name": "mindig",
+              "operation": "Constant",
+              "value": 1,
+              "key": "",
+              "a": "",
+              "b": "",
+              "c": "",
+              "x": 0,
+              "y": 0
+            }
+          ]
+        }
+      ],
       "$remove": [
         "default.world.tuning.PlantingCostPerHa",
         "default.world.tuning.TendingCostPerHa",
@@ -104,7 +215,6 @@
         "default.world.tuning.SnowbreakSpread",
         "default.world.tuning.SnowbreakHazardPerHour",
         "default.world.tuning.SnowbreakTestLoad",
-        "default.world.tuning.ForestryOfficeRequired",
         "default.world.tuning.ForestryOfficePrice",
         "default.world.tuning.ForestryOfficeForesters",
         "default.world.tuning.ForestryOfficeMaxForesters",
@@ -408,7 +518,6 @@
         "default.gameplay.industry.upkeepRate",
         "default.gameplay.industry.deteriorationRate",
         "default.gameplay.industry.renovationCost",
-        "default.world.tuning.SeasonalForestry",
         "default.gameplay.road.recentTraffic",
         "default.gameplay.road.maintain",
         "default.gameplay.forest.selectionAllow",
@@ -462,8 +571,8 @@
         "default.gameplay.fire.extinguish",
         "default.gameplay.fire.spreadRate",
         "default.gameplay.fire.mortality",
-        "default.world.tuning.ForestWorkReach",
-        "default.world.tuning.MinimumServiceCondition"
+        "default.world.tuning.MinimumServiceCondition",
+        "default.gameplay.forest.thinSeason"
       ]
     }
   },

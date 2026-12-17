@@ -20,26 +20,22 @@ public sealed class EstateGoalTests
     [Fact]
     public void AppliedAreaOnlyCountsOnceAndIsPreservedByAQueuedSave()
     {
-        using var w = ForestCycleTests.Estate(false);
+        using var w = ForestCycleTests.Estate();
         double ha = w.TileArea / 10000;
-        w.QueuePlantForest(164, ForestSpecies.Oak);
-        w.ExecutePendingCommands();
-        Assert.Equal(0, w.MissionValue(Planted));
-        Assert.True(w.Logistics.PlaceDepot(67));
         w.QueuePlantForestArea(163, 165, ForestSpecies.Oak);
         w.ExecutePendingCommands();
-        Assert.Equal(2 * ha, w.MissionValue(Planted), 8);
+        Assert.Equal(3 * ha, w.MissionValue(Planted), 8);
         w.QueuePlantForest(163, ForestSpecies.Oak);
         w.QueuePlantForest(179, ForestSpecies.Oak);
         w.QueueTendPlantation(163, 165);
         Reload(w);
         w.ExecutePendingCommands();
-        Assert.Equal(3 * ha, w.MissionValue(Planted), 8);
-        Assert.Equal(2 * ha, w.MissionValue(Tended), 8);
+        Assert.Equal(4 * ha, w.MissionValue(Planted), 8);
+        Assert.Equal(3 * ha, w.MissionValue(Tended), 8);
         w.QueueTendPlantation(163, 165);
         w.ExecutePendingCommands();
         Reload(w);
-        Assert.Equal(2 * ha, w.MissionValue(Tended), 8);
+        Assert.Equal(3 * ha, w.MissionValue(Tended), 8);
     }
 
     [Fact]
@@ -137,11 +133,11 @@ public sealed class EstateGoalTests
     {
         using var w = Open();
         Assert.Equal(2, w.MissionValue(Access));
-        w.QueueBoundaryChange(w.Logistics.CompartmentAt(56), [84, 100, 101, 85]);
+        w.QueueBoundaryChange(w.Logistics.CompartmentAt(56), [99, 115, 116, 100]);   // onto the road's edge
         w.ExecutePendingCommands();
-        Assert.Equal(3, w.Logistics.CompartmentAt(84)?.Number);
+        Assert.Equal(3, w.Logistics.CompartmentAt(99)?.Number);
         Assert.Equal(3, w.MissionValue(Access));
-        w.QueueBoundaryChange(w.Logistics.CompartmentAt(84), [56, 72, 73, 57]);
+        w.QueueBoundaryChange(w.Logistics.CompartmentAt(99), [56, 72, 73, 57]);
         w.ExecutePendingCommands();
         Assert.Equal(2, w.MissionValue(Access));
     }

@@ -60,7 +60,37 @@ public sealed class RuleProject
                 throw new InvalidDataException("Ismeretlen alapprojekt: " + source.ToJsonString());
             node = (JsonObject)Overlay(ShippedNode.Value, node);
         }
-        return node.Deserialize<RuleProject>(JsonOptions) ?? throw new InvalidDataException("Üres szabályprojekt.");
+        var project = node.Deserialize<RuleProject>(JsonOptions) ?? throw new InvalidDataException("Üres szabályprojekt.");
+        UpgradeRetiredModes(project.Tuning, project.Behaviors);
+        return project;
+    }
+
+    /// <summary>Tuning switches of game modes that no longer exist; older projects and saves still carry them.</summary>
+    public static readonly HashSet<string> RetiredTuning = new(StringComparer.Ordinal) { "SeasonalForestry", "ForestWorkReach", "ForestryOfficeRequired" };
+
+    /// <summary>Keeps an older document's behaviour in its graphs. Without seasonal forestry, planting, thinning and felling were
+    /// open all year and the felling camp was never closed or fed, so those hooks become constants. With it, thinning followed
+    /// the care season on an estate with a work reach and the felling season otherwise. The switches then go.</summary>
+    public static void UpgradeRetiredModes(IDictionary<string, double> tuning, BehaviorModel behaviors)
+    {
+        if (tuning == null) return;
+        BehaviorGraph Graph(string hook) => behaviors.Graphs.Find(g => g.Hook == hook && g.Kind == "gameplay" && g.ObjectId == null);
+        void Set(string hook, BehaviorGraph from)
+        {
+            var graph = Graph(hook);
+            if (graph == null) behaviors.Graphs.Add(graph = new BehaviorGraph { Id = "default.gameplay." + hook, Name = hook, Hook = hook, Kind = "gameplay" });
+            graph.Disabled = from.Disabled; graph.DisabledValue = from.DisabledValue; graph.Output = from.Output;
+            graph.Nodes = JsonSerializer.Deserialize<List<BehaviorNode>>(JsonSerializer.Serialize(from.Nodes));
+        }
+        if (behaviors != null && tuning.TryGetValue("SeasonalForestry", out double seasonal)) {
+            if (seasonal < .5)
+                foreach (var (hook, value) in new[] { ("forest.plantSeason", 1d), ("forest.thinSeason", 1d), ("forest.fellSeason", 1d), ("forest.campShift", 1d), ("forest.campRation", 0d) })
+                    Set(hook, new BehaviorGraph { Output = "n0", Nodes = new() { new BehaviorNode { Id = "n0", Name = value == 1 ? "mindig" : "0", Operation = BehaviorOperation.Constant, Value = value } } });
+            else if (Graph(tuning.TryGetValue("ForestWorkReach", out double reach) && reach > 0 ? "forest.careSeason" : "forest.fellSeason") is { } season)
+                Set("forest.thinSeason", season);
+        }
+        foreach (string key in RetiredTuning) tuning.Remove(key);
+        behaviors?.Graphs.RemoveAll(g => g.Hook.StartsWith("tuning.", StringComparison.Ordinal) && RetiredTuning.Contains(g.Hook["tuning.".Length..]));
     }
     public const string DefaultBase = "default";
     private static readonly Lazy<JsonObject> ShippedNode = new(() => (JsonObject)JsonNode.Parse(CreateDefault().ToJson()));

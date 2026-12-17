@@ -55,7 +55,6 @@
       "SnowbreakSpread",
       "SnowbreakHazardPerHour",
       "SnowbreakTestLoad",
-      "ForestryOfficeRequired",
       "ForestryOfficePrice",
       "ForestryOfficeForesters",
       "ForestryOfficeMaxForesters",
@@ -1982,6 +1981,116 @@
               "y": 30
             }
           ]
+        },
+        {
+          "id": "default.gameplay.forest.plantSeason",
+          "name": "Telep\u00EDt\u00E9si h\u00F3napok",
+          "hook": "forest.plantSeason",
+          "kind": "gameplay",
+          "objectId": null,
+          "output": "n0",
+          "nodes": [
+            {
+              "id": "n0",
+              "name": "mindig",
+              "operation": "Constant",
+              "value": 1,
+              "key": "",
+              "a": "",
+              "b": "",
+              "c": "",
+              "x": 0,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "default.gameplay.forest.fellSeason",
+          "name": "D\u00F6nt\u00E9si h\u00F3napok",
+          "hook": "forest.fellSeason",
+          "kind": "gameplay",
+          "objectId": null,
+          "output": "n0",
+          "nodes": [
+            {
+              "id": "n0",
+              "name": "mindig",
+              "operation": "Constant",
+              "value": 1,
+              "key": "",
+              "a": "",
+              "b": "",
+              "c": "",
+              "x": 0,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "default.gameplay.forest.campShift",
+          "name": "V\u00E1g\u00E1sfordul\u00F3 munkanapja",
+          "hook": "forest.campShift",
+          "kind": "gameplay",
+          "objectId": null,
+          "output": "n0",
+          "nodes": [
+            {
+              "id": "n0",
+              "name": "mindig",
+              "operation": "Constant",
+              "value": 1,
+              "key": "",
+              "a": "",
+              "b": "",
+              "c": "",
+              "x": 0,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "default.gameplay.forest.campRation",
+          "name": "\u00C9lelmiszer egy munkanapra",
+          "hook": "forest.campRation",
+          "kind": "gameplay",
+          "objectId": null,
+          "output": "n0",
+          "nodes": [
+            {
+              "id": "n0",
+              "name": "0",
+              "operation": "Constant",
+              "value": 0,
+              "key": "",
+              "a": "",
+              "b": "",
+              "c": "",
+              "x": 0,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "default.gameplay.forest.thinSeason",
+          "name": "forest.thinSeason",
+          "hook": "forest.thinSeason",
+          "kind": "gameplay",
+          "objectId": null,
+          "output": "n0",
+          "nodes": [
+            {
+              "id": "n0",
+              "name": "mindig",
+              "operation": "Constant",
+              "value": 1,
+              "key": "",
+              "a": "",
+              "b": "",
+              "c": "",
+              "x": 0,
+              "y": 0
+            }
+          ]
         }
       ],
       "$remove": [
@@ -2268,7 +2377,6 @@
         "default.gameplay.industry.upkeepRate",
         "default.gameplay.industry.deteriorationRate",
         "default.gameplay.industry.renovationCost",
-        "default.world.tuning.SeasonalForestry",
         "default.gameplay.forest.fenceUnitCost",
         "default.gameplay.forest.fenceProtection",
         "default.gameplay.forest.fenceWear",
@@ -2326,7 +2434,6 @@
         "default.gameplay.fire.extinguish",
         "default.gameplay.fire.spreadRate",
         "default.gameplay.fire.mortality",
-        "default.world.tuning.ForestWorkReach",
         "default.world.tuning.MinimumServiceCondition",
         "default.gameplay.forest.initialAllow",
         "default.gameplay.forest.initialSpecies",
@@ -2396,7 +2503,6 @@
         "default.world.tuning.SnowbreakSpread",
         "default.world.tuning.SnowbreakHazardPerHour",
         "default.world.tuning.SnowbreakTestLoad",
-        "default.world.tuning.ForestryOfficeRequired",
         "default.world.tuning.ForestryOfficePrice",
         "default.world.tuning.ForestryOfficeForesters",
         "default.world.tuning.ForestryOfficeMaxForesters",
@@ -2405,7 +2511,8 @@
         "default.world.tuning.ForesterReachTiles",
         "default.world.tuning.ForesterSpeed",
         "default.world.tuning.ForesterWorkSeconds",
-        "default.world.tuning.BulldozeCostPerTile"
+        "default.world.tuning.BulldozeCostPerTile",
+        "default.gameplay.forest.thinSeason"
       ]
     }
   },

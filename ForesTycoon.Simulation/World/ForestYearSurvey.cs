@@ -36,20 +36,19 @@ internal sealed record ForestYearSurvey(WorkSeason Plant, WorkSeason Care, WorkS
         var forest = world.Forest;
         var l = world.Logistics;
         var calendar = new ForestWorkCalendar(forest.ForestYear);
-        bool seasonal = world.Tuning[Tune.SeasonalForestry] >= .5;
-        WorkSeason Season(string hook, bool timed)
+        WorkSeason Season(string hook)
         {
-            if (!timed || calendar.Allows(forest.Gameplay, hook)) return new(true, calendar.Month);
+            if (calendar.Allows(forest.Gameplay, hook)) return new(true, calendar.Month);
             for (int i = 1; i < 12; i++) {
                 int m = (calendar.Month - 1 + i) % 12 + 1;
                 if (forest.Gameplay.Evaluate(hook, m) >= .5) return new(false, m);
             }
             return new(false, 0);
         }
-        var plant = Season("forest.plantSeason", seasonal);
-        var care = Season("forest.careSeason", true);
-        var thin = Season(l.FellingSeason(true), seasonal);
-        var fell = Season(l.FellingSeason(false), seasonal);
+        var plant = Season("forest.plantSeason");
+        var care = Season("forest.careSeason");
+        var thin = Season(ForestryLogistics.FellingSeason(true));
+        var fell = Season(ForestryLogistics.FellingSeason(false));
         return (plant, care, thin, fell);
     }
 
@@ -59,8 +58,6 @@ internal sealed record ForestYearSurvey(WorkSeason Plant, WorkSeason Care, WorkS
         var l = world.Logistics;
         var map = world.Map;
         var (plant, care, thin, fell) = Seasons(world);
-        var access = new ForestAccess(world);
-        foreach (int unit in access.SurveyWork()) yield return unit;
         int worst = -1, unmaintained = -1, disconnected = 0;
         double condition = 1;
         foreach (int road in map.RoadTiles) {
@@ -80,14 +77,11 @@ internal sealed record ForestYearSurvey(WorkSeason Plant, WorkSeason Care, WorkS
             var treatment = l.TreatmentAt(parcel.Tiles[0]);
             bool resting = treatment.ContinuousCover && forest.ForestYear < l.NextSelection(parcel);
             bool inService = l.Machines.Exists(m => m.SourceCompartment == parcel.Number && l.HaulInService(m.Haul));
-            bool served = true;
-            foreach (int tile in parcel.Tiles) {
+            // A compartment the depot or office cannot reach over sound roads is cut off: nothing in it can be worked.
+            bool served = l.AccessOf(parcel).Connected;
+            if (!served && isolated < 0) isolated = parcel.Tiles[0];
+            if (served) foreach (int tile in parcel.Tiles) {
                 yield return 1;
-                if (!access.Serves(tile)) {
-                    served = false;
-                    if (isolated < 0) isolated = tile;
-                    continue;
-                }
                 if (l.SiteAt(tile) is { } site && forest.AvailableTimber(tile, site.MarkedTrees) > 0) {
                     if (inService) active = tile;
                     else if ((site.Thinning ? thin : fell).Open ||

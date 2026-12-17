@@ -233,7 +233,7 @@ namespace ForesTycoon
             HealthRing(forest.StandCount > 0 ? forest.AverageHealth : 0);
             const float Small = 30f;
             float buttons = ImGui.GetWindowWidth() - 14 - 8 * Small - 7 * ImGui.GetStyle().ItemSpacing.X;
-            if (world.Tuning[Tune.ForestWorkReach] > 0 && Width >= 980) {
+            if (Width >= 980) {
                 if (ImGui.GetItemRectMax().X + 330 < buttons) ImGui.SameLine(0, 24);
                 DrawFinanceSummary();
             }
@@ -431,8 +431,7 @@ namespace ForesTycoon
             } else {
                 float bottom = Math.Min(minimapTop, toolsTop);
                 ImGui.BeginChild("##journal-list", new NVec2(0, Math.Max(126, bottom - ImGui.GetCursorScreenPos().Y - 24)));
-                bool guided = world.Tuning[Tune.ForestWorkReach] > 0;
-                if (guided) DrawForestYear();
+                DrawForestYear();
                 DrawMissions();
             }
             if (!goal.HasValue && journal.Count == 0) ImGui.TextColored(HudTheme.Muted, "Csend van az erdőben.");
@@ -792,7 +791,7 @@ namespace ForesTycoon
                 Span<int> neighbours = stackalloc int[4];
                 foreach (int tile in tiles) {
                     NVec2 centre = Centre(tile);
-                    uint ink = ForestAccess.Condition(world.Map, tile) < minimum ? GameIcons.Color(HudTheme.Bad) : colour;
+                    uint ink = world.Map.ServiceCondition(tile) < minimum ? GameIcons.Color(HudTheme.Bad) : colour;
                     int count = world.Map.GetNetworkNeighbours(tile, neighbours);
                     if (count == 0) dl.AddCircleFilled(centre, thickness, ink);
                     for (int i = 0; i < count; i++)
@@ -818,10 +817,10 @@ namespace ForesTycoon
                 foreach (var line in lines)
                     foreach (int tile in line.Tiles) pixels[Pixel(tile)] = rail;
                 foreach (int tile in world.Map.SkidTrailTiles)
-                    if (ForestAccess.Condition(world.Map, tile) < minimum) pixels[Pixel(tile)] = bad;
+                    if (world.Map.ServiceCondition(tile) < minimum) pixels[Pixel(tile)] = bad;
                     else if (pixels[Pixel(tile)] == 0) pixels[Pixel(tile)] = trail;
                 foreach (int tile in world.Map.RoadTiles)
-                    if (ForestAccess.Condition(world.Map, tile) < minimum) pixels[Pixel(tile)] = bad;
+                    if (world.Map.ServiceCondition(tile) < minimum) pixels[Pixel(tile)] = bad;
                     else if (pixels[Pixel(tile)] != bad && pixels[Pixel(tile)] != rail) pixels[Pixel(tile)] = road;
                 for (int i = 0; i < pixels.Length; i++) {
                     if (pixels[i] == 0) continue;

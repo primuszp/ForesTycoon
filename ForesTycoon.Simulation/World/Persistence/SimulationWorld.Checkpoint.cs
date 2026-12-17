@@ -105,10 +105,15 @@ namespace ForesTycoon
         }
 
         /// <summary>The rule book and behaviors a checkpoint carries.</summary>
-        internal static RuleProject CheckpointProject(WorldCheckpointData s) => new RuleProject {
-            Presentation = (s.Presentation ?? new()).Clone(),
-            Rules = RuleEngine.Clone(s.RuleBook?.Rules ?? RuleEngine.StarterRules()),
-            Behaviors = (s.Behaviors ?? WorldBehaviorPolicy.DefaultDocument()).Clone() };
+        internal static RuleProject CheckpointProject(WorldCheckpointData s)
+        {
+            var behaviors = (s.Behaviors ?? WorldBehaviorPolicy.DefaultDocument()).Clone();
+            if (s.Tuning != null) RuleProject.UpgradeRetiredModes(new Dictionary<string, double>(s.Tuning), behaviors);
+            return new RuleProject {
+                Presentation = (s.Presentation ?? new()).Clone(),
+                Rules = RuleEngine.Clone(s.RuleBook?.Rules ?? RuleEngine.StarterRules()),
+                Behaviors = behaviors };
+        }
 
         private (DynamicsRuntime Dynamics, RuleEngine Engine, WorldBehaviorPolicy Policy) PrepareCheckpointPrograms(WorldCheckpointData s)
         {

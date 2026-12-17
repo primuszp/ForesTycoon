@@ -534,7 +534,7 @@ namespace ForesTycoon
             pinnedTile = stationChoice = -1;
             interaction.SelectTool(tool);
             world.Graphics.InspectGrid = tool == TerrainEditTool.Inspect;
-            world.Graphics.WorkGrid = world.Tuning[Tune.ForestWorkReach] > 0 && !world.Graphics.InspectGrid;
+            world.Graphics.WorkGrid = !world.Graphics.InspectGrid;
             world.Graphics.BuildingPreview = tool switch {
                 TerrainEditTool.PlaceSawmill => BuildingKind.Mill, TerrainEditTool.PlaceDepot => BuildingKind.Depot,
                 TerrainEditTool.PlaceForestryOffice => BuildingKind.Office, _ => null };

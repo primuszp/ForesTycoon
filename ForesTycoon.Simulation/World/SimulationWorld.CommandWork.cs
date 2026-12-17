@@ -152,10 +152,9 @@ partial class SimulationWorld
                 _ => throw new ArgumentException("Invalid compartment prescription.")
             };
             record = record with { Kind = kind, B = record.A };
-            // Machines enter a compartment from a road or trail on or beside it; without one no work can be ordered there.
-            // A guided estate already limits work to the network's reach (below), which may end short of the boundary.
-            if (Tuning[Tune.ForestWorkReach] <= 0 && Logistics.AccessOf(parcel).Entrance < 0) {
-                Logistics.Status = $"#{parcel.Number} · nincs út a részlethez. Építs utat vagy közelítőnyomot a határáig.";
+            // Work is ordered only where the depot or office reaches the boundary over sound roads.
+            if (Logistics.AccessOf(parcel) is { Connected: false } access) {
+                Logistics.Status = $"#{parcel.Number} · {ForestryLogistics.AccessText(access, Logistics)}";
                 lastForestryAction = ForestryActionResult.NoAccess;
                 yield break;
             }
@@ -170,31 +169,15 @@ partial class SimulationWorld
             workTiles = parcel?.Tiles ?? (record.Kind is WorldCommandKind.PlantForest or WorldCommandKind.HarvestForest
                 ? new[] { record.A } : AreaTiles(record.A, record.B));
             requested = workTiles.Length;
-            bool guided = Tuning[Tune.ForestWorkReach] > 0;
-            bool seasonal = Tuning[Tune.SeasonalForestry] >= .5;
             bool thin = record.Kind == WorldCommandKind.ThinForestArea;
-            string season = tending ? "forest.careSeason" : planting ? "forest.plantSeason" : Logistics.FellingSeason(thin);
-            if ((tending || seasonal && (planting || guided)) && !new ForestWorkCalendar(forest.ForestYear).Allows(forest.Gameplay, season)) {
+            string season = tending ? "forest.careSeason" : planting ? "forest.plantSeason" : ForestryLogistics.FellingSeason(thin);
+            if (!new ForestWorkCalendar(forest.ForestYear).Allows(forest.Gameplay, season)) {
                 lastForestryAction = ForestryActionResult.OutOfSeason;
                 Logistics.Status = planting ? "A projekt idényrendje ebben a hónapban nem enged telepítést."
                     : tending ? "Az ápolási idény zárva."
                     : thin ? "A gyérítési idény zárva. A kitermelt fa tovább szállítható."
                     : "A véghasználati idény zárva. A kitermelt fa tovább szállítható.";
                 denied = true;
-            } else if (guided) {
-                var access = new ForestAccess(this);
-                foreach (int unit in access.SurveyWork()) yield return unit;
-                var served = new List<int>();
-                foreach (int tile in workTiles) {
-                    if (access.Serves(tile)) served.Add(tile);
-                    yield return 1;
-                }
-                workTiles = served.ToArray();
-                if (workTiles.Length == 0 || issuing != null && workTiles.Length < requested) {
-                    denied = true;
-                    Logistics.Status = "Hiányos útkapcsolat. Építs vagy javíts utat a gépudvartól a részletig.";
-                    lastForestryAction = ForestryActionResult.NoAccess;
-                }
             }
         }
         if (denied) lastForestryArea = new(requested, 0, 0);

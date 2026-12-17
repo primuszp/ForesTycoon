@@ -144,7 +144,8 @@ public sealed class ManagementInvestmentTests
     {
         using var world = Build(editor);
         world.QueueCompartment([136, 152, 153, 137]);
-        world.Map.BuildRoadTilePath(135, 151, RoadPaving.Dirt);   // work needs a road beside the compartment
+        world.Map.BuildRoadTilePath(130, 135, RoadPaving.Dirt);   // work needs a road from the depot to the compartment
+        world.Map.BuildRoadTilePath(135, 151, RoadPaving.Dirt);
         world.ExecutePendingCommands();
         world.Forest.IndividualTrees.Create(136, new ForestStand(ForestSpecies.Oak, 75, .7f, 1),
             world.Forest.ForestYear, 42, authoredCount: 24);

@@ -223,7 +223,6 @@
     "SnowbreakSpread": 10,
     "SnowbreakHazardPerHour": 0.2,
     "SnowbreakTestLoad": 35,
-    "ForestryOfficeRequired": 0,
     "ForestryOfficePrice": 30000,
     "ForestryOfficeForesters": 2,
     "ForestryOfficeMaxForesters": 5,
@@ -233,8 +232,6 @@
     "ForesterSpeed": 1.6,
     "ForesterWorkSeconds": 60,
     "BulldozeCostPerTile": 40,
-    "SeasonalForestry": 0,
-    "ForestWorkReach": 0,
     "MinimumServiceCondition": 0,
     "VehicleTimeScale": 4,
     "AsphaltBuild": 650,
@@ -530,6 +527,66 @@
         "id": "default.gameplay.forest.fellSeason",
         "name": "D\u00f6nt\u00e9si h\u00f3napok",
         "hook": "forest.fellSeason",
+        "kind": "gameplay",
+        "output": "n5",
+        "nodes": [
+          {
+            "id": "n0",
+            "name": "calendar.month",
+            "operation": "Input",
+            "key": "calendar.month",
+            "x": 540,
+            "y": 40
+          },
+          {
+            "id": "n1",
+            "name": "4",
+            "operation": "Constant",
+            "value": 4,
+            "x": 540,
+            "y": 140
+          },
+          {
+            "id": "n2",
+            "name": "Less",
+            "operation": "Less",
+            "a": "n0",
+            "b": "n1",
+            "x": 695,
+            "y": 40
+          },
+          {
+            "id": "n3",
+            "name": "11",
+            "operation": "Constant",
+            "value": 11,
+            "x": 540,
+            "y": 240
+          },
+          {
+            "id": "n4",
+            "name": "Greater",
+            "operation": "Greater",
+            "a": "n0",
+            "b": "n3",
+            "x": 695,
+            "y": 140
+          },
+          {
+            "id": "n5",
+            "name": "Maximum",
+            "operation": "Maximum",
+            "a": "n2",
+            "b": "n4",
+            "x": 850,
+            "y": 40
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.forest.thinSeason",
+        "name": "Gy\u00E9r\u00EDt\u00E9si h\u00F3napok",
+        "hook": "forest.thinSeason",
         "kind": "gameplay",
         "output": "n5",
         "nodes": [
@@ -33809,28 +33866,6 @@
         ]
       },
       {
-        "id": "default.world.tuning.ForestryOfficeRequired",
-        "name": "ForestryOfficeRequired",
-        "hook": "tuning.ForestryOfficeRequired",
-        "kind": "world",
-        "objectId": null,
-        "output": "native",
-        "nodes": [
-          {
-            "id": "native",
-            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
-            "operation": "Native",
-            "value": 0,
-            "key": "",
-            "a": "",
-            "b": "",
-            "c": "",
-            "x": 30,
-            "y": 60
-          }
-        ]
-      },
-      {
         "id": "default.world.tuning.ForestryOfficePrice",
         "name": "ForestryOfficePrice",
         "hook": "tuning.ForestryOfficePrice",
@@ -34010,50 +34045,6 @@
         "id": "default.world.tuning.BulldozeCostPerTile",
         "name": "BulldozeCostPerTile",
         "hook": "tuning.BulldozeCostPerTile",
-        "kind": "world",
-        "objectId": null,
-        "output": "native",
-        "nodes": [
-          {
-            "id": "native",
-            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
-            "operation": "Native",
-            "value": 0,
-            "key": "",
-            "a": "",
-            "b": "",
-            "c": "",
-            "x": 30,
-            "y": 60
-          }
-        ]
-      },
-      {
-        "id": "default.world.tuning.SeasonalForestry",
-        "name": "SeasonalForestry",
-        "hook": "tuning.SeasonalForestry",
-        "kind": "world",
-        "objectId": null,
-        "output": "native",
-        "nodes": [
-          {
-            "id": "native",
-            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
-            "operation": "Native",
-            "value": 0,
-            "key": "",
-            "a": "",
-            "b": "",
-            "c": "",
-            "x": 30,
-            "y": 60
-          }
-        ]
-      },
-      {
-        "id": "default.world.tuning.ForestWorkReach",
-        "name": "ForestWorkReach",
-        "hook": "tuning.ForestWorkReach",
         "kind": "world",
         "objectId": null,
         "output": "native",

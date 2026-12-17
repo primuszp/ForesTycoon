@@ -53,14 +53,15 @@ public class ForestYearTests
         Assert.Equal(original, world.Expenses);
         var project = world.RuleProjectDocument;
         var care = project.Behaviors.Graphs.Single(g => g.Hook == "forest.careSeason");
-        care.Disabled = true;
-        care.DisabledValue = 0;
+        var thinning = project.Behaviors.Graphs.Single(g => g.Hook == "forest.thinSeason");
+        care.Disabled = thinning.Disabled = true;
+        care.DisabledValue = thinning.DisabledValue = 0;
         world.QueueRuleProject(project);
         world.ExecutePendingCommands();
         var job = Read(world).Next;
         Assert.Equal(ForestJob.Plant, job.Job);
         world.QueueCompartmentOrder(job.Tile, CompartmentWork.Plant, (int)ForestSpecies.Oak);
-        care.DisabledValue = 1;
+        care.DisabledValue = thinning.DisabledValue = 1;
         world.QueueRuleProject(project);
         world.ExecutePendingCommands();
         Assert.Equal(ForestJob.Tend, Read(world).Next.Job);
@@ -155,7 +156,7 @@ public class ForestYearTests
     }
 
     [Fact]
-    public void ReloadedThinningUsesTheCareCalendarEvenWhenFinalHarvestIsClosed()
+    public void ReloadedThinningUsesItsOwnCalendarEvenWhenFinalHarvestIsClosed()
     {
         using var world = Open();
         world.QueueCompartmentOrder(136, CompartmentWork.Thin, 30);
@@ -168,7 +169,7 @@ public class ForestYearTests
         var site = Assert.Single(l.Sites);
         var project = world.RuleProjectDocument;
         var fell = project.Behaviors.Graphs.Single(g => g.Hook == "forest.fellSeason");
-        var care = project.Behaviors.Graphs.Single(g => g.Hook == "forest.careSeason");
+        var care = project.Behaviors.Graphs.Single(g => g.Hook == "forest.thinSeason");
         fell.Disabled = care.Disabled = true;
         fell.DisabledValue = 0;
         care.DisabledValue = 1;

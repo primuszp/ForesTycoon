@@ -319,7 +319,7 @@ namespace ForesTycoon
             bool WithinReach(int tile)
             {
                 if (!world.Map.IsNetworkTile(tile) ||
-                    ForestAccess.Condition(world.Map, tile) < Tuning[Tune.MinimumServiceCondition]) return false;
+                    world.Map.ServiceCondition(tile) < Tuning[Tune.MinimumServiceCondition]) return false;
                 chosen = target >= 0 ? target : fires.Keys.FirstOrDefault(t => covered?.Contains(t) != true && TileDistance(tile, t) <= reach, -1);
                 return chosen >= 0 && TileDistance(tile, chosen) <= reach;
             }
@@ -380,7 +380,7 @@ namespace ForesTycoon
                 if (truck.Phase == FireTruckPhase.Parked) continue;
                 if (truck.Phase == FireTruckPhase.Fighting) {
                     double reach = Tuning[Tune.FireTruckReach] + .5;
-                    if (world.Map.IsNetworkTile(truck.Tile) && ForestAccess.Condition(world.Map, truck.Tile) >= Tuning[Tune.MinimumServiceCondition] &&
+                    if (world.Map.IsNetworkTile(truck.Tile) && world.Map.ServiceCondition(truck.Tile) >= Tuning[Tune.MinimumServiceCondition] &&
                         truck.Water > 0 && fires.Keys.Any(t => TileDistance(t, truck.Tile) <= reach)) {
                         truck.Water = Math.Max(0, truck.Water - Tuning[Tune.FireTruckWaterPerHour] * hours);
                         if (truck.Water > 0) continue;
@@ -417,7 +417,7 @@ namespace ForesTycoon
             double total = 0, reach = Tuning[Tune.FireTruckReach] + .5;
             foreach (var truck in trucks)
                 if (truck.Phase == FireTruckPhase.Fighting && truck.Water > 0 && TileDistance(tile, truck.Tile) <= reach &&
-                    world.Map.IsNetworkTile(truck.Tile) && ForestAccess.Condition(world.Map, truck.Tile) >= Tuning[Tune.MinimumServiceCondition])
+                    world.Map.IsNetworkTile(truck.Tile) && world.Map.ServiceCondition(truck.Tile) >= Tuning[Tune.MinimumServiceCondition])
                     total += Tuning[Tune.FireTruckSuppression];
             return total;
         }

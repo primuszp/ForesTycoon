@@ -75,7 +75,7 @@ internal sealed partial class ForestryLogistics
     internal int OfficeRevision { get; private set; }
 
     /// <summary>Supervised play: forestry orders wait for a forester. Old estates without an office keep immediate orders.</summary>
-    internal bool SupervisionActive => Offices.Count > 0 || Tuning[Tune.ForestryOfficeRequired] >= .5;
+    internal bool SupervisionActive => Offices.Count > 0;
 
     internal static bool NeedsForester(CompartmentWork work) => work is CompartmentWork.Plant or CompartmentWork.Tend or
         CompartmentWork.Thin or CompartmentWork.Harvest or CompartmentWork.ApplyTreatment or CompartmentWork.IssueStep or
@@ -119,8 +119,7 @@ internal sealed partial class ForestryLogistics
 
     // ------------------------------------------------------------ access
 
-    private ulong accessVersion = ulong.MaxValue;
-    private int accessOffices = -1, accessCompartments = -1;
+    private (ulong Network, ulong Wear, int Offices, int Depots, int Compartments, double Minimum, double Reach)? accessKey;
     private readonly Dictionary<int, CompartmentAccessInfo> accessCache = new();
 
     /// <summary>Entrances: network tiles inside the compartment or sharing an edge with it.</summary>
@@ -138,44 +137,43 @@ internal sealed partial class ForestryLogistics
         return found;
     }
 
-    private bool ServiceOpen(int tile) => ForestAccess.Condition(terrain, tile) >= Tuning[Tune.MinimumServiceCondition];
+    private bool ServiceOpen(int tile) => terrain.ServiceCondition(tile) >= Tuning[Tune.MinimumServiceCondition];
 
     /// <summary>How (and whether) the offices reach the compartment. Cached until the network or the offices change.</summary>
     internal CompartmentAccessInfo AccessOf(ForestCompartment parcel)
     {
-        if (accessVersion != terrain.NavigationVersion || accessOffices != OfficeRevision || accessCompartments != FenceRevision + Compartments.Count) {
-            accessCache.Clear();
-            accessVersion = terrain.NavigationVersion; accessOffices = OfficeRevision; accessCompartments = FenceRevision + Compartments.Count;
-        }
+        var key = (terrain.NavigationVersion, terrain.NetworkWearVersion, OfficeRevision, Depots.Count, FenceRevision + Compartments.Count,
+            Tuning[Tune.MinimumServiceCondition], Tuning[Tune.ForesterReachTiles]);
+        if (accessKey != key) { accessCache.Clear(); accessKey = key; }
         if (accessCache.TryGetValue(parcel.Number, out var known)) return known;
         var info = MeasureAccess(parcel);
         accessCache[parcel.Number] = info;
         return info;
     }
 
-    internal void InvalidateAccess() => accessVersion = ulong.MaxValue;
+    internal void InvalidateAccess() => accessKey = null;
 
-    /// <summary>Access of a parcel that is not registered yet (a proposal): measured afresh, never cached.
-    /// Without supervision only the road matters.</summary>
-    internal CompartmentLink ProbeAccess(ForestCompartment parcel)
-    {
-        var info = MeasureAccess(parcel);
-        return SupervisionActive || info.Link == CompartmentLink.Connected ? info.Link :
-            info.Entrance >= 0 ? CompartmentLink.Connected : CompartmentLink.NoRoad;
-    }
+    /// <summary>Access of a parcel that is not registered yet (a proposal): measured afresh, never cached.</summary>
+    internal CompartmentLink ProbeAccess(ForestCompartment parcel) => MeasureAccess(parcel).Link;
 
+    /// <summary>The offices reach the compartment within the forester's reach; an estate without one works from its depots
+    /// (office id 0), over any length of sound road; an estate with neither, from any sound entrance.</summary>
     private CompartmentAccessInfo MeasureAccess(ForestCompartment parcel)
     {
         var entrances = Entrances(parcel).Where(ServiceOpen).ToHashSet();
-        if (Offices.Count == 0 || entrances.Count == 0) return new(CompartmentLink.NoRoad, 0, entrances.Count > 0 ? entrances.Min() : -1, -1);
-        // Multi-source breadth-first search from every office dock over open service links.
+        var sources = Offices.Count > 0 ? Offices.OrderBy(o => o.Id).Select(o => (o.Id, o.Footprint))
+            : Depots.Select(d => (Id: 0, d.Footprint));
+        if (entrances.Count == 0) return new(CompartmentLink.NoRoad, 0, -1, -1);
+        // An estate with neither (a free-play save) works wherever a sound road meets the boundary.
+        if (!sources.Any()) return new(CompartmentLink.Connected, 0, entrances.Min(), 0);
+        // Multi-source breadth-first search from every source dock over open service links.
         var distance = new Dictionary<int, (int Steps, int Office)>();
         var queue = new Queue<int>();
-        foreach (var office in Offices.OrderBy(o => o.Id))
-            foreach (int dock in terrain.FindNetworkDocks(office.Footprint).Order())
-                if (ServiceOpen(dock) && distance.TryAdd(dock, (1, office.Id))) queue.Enqueue(dock);
+        foreach (var (id, footprint) in sources)
+            foreach (int dock in terrain.FindNetworkDocks(footprint).Order())
+                if (ServiceOpen(dock) && distance.TryAdd(dock, (1, id))) queue.Enqueue(dock);
         Span<int> next = stackalloc int[4];
-        int reach = (int)Tuning[Tune.ForesterReachTiles];
+        int reach = Offices.Count > 0 ? (int)Tuning[Tune.ForesterReachTiles] : int.MaxValue;   // machines drive from the depot without a limit
         while (queue.TryDequeue(out int tile)) {
             var here = distance[tile];
             if (entrances.Contains(tile))
@@ -188,9 +186,10 @@ internal sealed partial class ForestryLogistics
     }
 
     internal static string AccessText(CompartmentAccessInfo access, ForestryLogistics logistics) => access.Link switch {
-        CompartmentLink.Connected => $"Bekötve · {logistics.Offices.Find(o => o.Id == access.OfficeId)?.Name} · {access.Distance} csempe",
+        CompartmentLink.Connected => $"Bekötve · {logistics.Offices.Find(o => o.Id == access.OfficeId)?.Name ?? "gépudvar"} · {access.Distance} csempe",
         CompartmentLink.TooFar => $"Túl messze · {access.Distance} csempe (legfeljebb {logistics.Tuning[Tune.ForesterReachTiles]:0})",
-        _ => logistics.Offices.Count == 0 ? "Nincs erdészet · építs erdészetet út mellé" : "Nincs útkapcsolat · építs utat az erdészettől"
+        _ => access.Entrance < 0 ? "Nincs útkapcsolat a részlethez · építs vagy javíts utat vagy közelítőnyomot a határáig"
+            : $"Nincs ép útkapcsolat · építs vagy javíts utat {(logistics.Offices.Count > 0 ? "az erdészettől" : "a gépudvartól")}"
     };
 
     // ------------------------------------------------------------ jobs

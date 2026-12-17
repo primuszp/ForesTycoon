@@ -64,11 +64,10 @@ sealed partial class Viewport
         void Order(CompartmentWork work, int option = 0) { world.QueueCompartmentOrder(tile, work, option); Confirm(tile); }
         var species = interaction.PlantingSpecies;
         var plan = log.TreatmentAt(tile);
-        bool guided = world.Tuning[Tune.ForestWorkReach] > 0;
-        var seasons = guided ? ForestYearSurvey.Seasons(world) : default;
-        bool noRoad = log.AccessOf(parcel).Entrance < 0;
-        string Closed(WorkSeason season) => noRoad ? "Nincs út a részlethez · építs utat vagy közelítőnyomot a határáig" :
-            !guided || season.Open ? null :
+        var seasons = ForestYearSurvey.Seasons(world);
+        var access = log.AccessOf(parcel);
+        string Closed(WorkSeason season) => !access.Connected ? ForestryLogistics.AccessText(access, log) :
+            season.Open ? null :
             season.NextMonth > 0 ? $"Idényen kívül · következő nyitás {MonthNames[season.NextMonth - 1]}" : "A munka ebben a naptárban zárva.";
         string plant = Closed(seasons.Plant), tend = Closed(seasons.Care), thin = Closed(seasons.Thin), fell = Closed(seasons.Fell);
         if (ActionButton("Ültetés", SpeciesIcon(species), plant ?? $"{Capitalize(ForestSpeciesName(species))} az egész részletre · ~{world.Tuning[Tune.PlantingCostPerHa] * stats.Hectares:N0} eFt\nJobb klikk: fafaj", enabled: plant == null))
@@ -104,7 +103,7 @@ sealed partial class Viewport
             management.Selection.EditBoundary(world);
         ImGui.SameLine();
         DrawSplitAndMerge(parcel, (n, i, h, e) => ActionButton(n, i, h, e));
-        if (noRoad) {
+        if (access.Entrance < 0) {
             // The ghost road lies on the ground while this card is open; the button lays exactly that stroke.
             var road = CompartmentRoad(parcel);
             compartmentRoadShown = road != null;

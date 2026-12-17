@@ -574,7 +574,6 @@ namespace ForesTycoon
             lastForestryAction = candidate.lastForestryAction;
             lastForestryArea = candidate.lastForestryArea;
             estateYear = candidate.estateYear;
-            publishedCoverage = candidate.publishedCoverage;
             connectedCompartments = candidate.connectedCompartments;
             LastUpdateProfile = default;
             LastRoadBuildProfile = "";

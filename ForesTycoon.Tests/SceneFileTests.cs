@@ -33,6 +33,25 @@ public sealed class SceneFileTests
     }
 
     [Fact]
+    public void ProjectWithoutSeasonsKeepsEveryMonthOpen()
+    {
+        var json = System.Text.Json.Nodes.JsonNode.Parse(RuleProject.CreateDefault().ToJson())!;
+        json["tuning"]!["SeasonalForestry"] = 0;
+        json["tuning"]!["ForestWorkReach"] = 0;
+
+        var project = RuleProject.FromJson(json.ToJsonString());
+
+        Assert.DoesNotContain("SeasonalForestry", project.Tuning.Keys);
+        Assert.DoesNotContain("ForestWorkReach", project.Tuning.Keys);
+        foreach (var (hook, value) in new[] { ("forest.plantSeason", 1d), ("forest.fellSeason", 1d), ("forest.campRation", 0d) }) {
+            var graph = Assert.Single(project.Behaviors.Graphs, g => g.Hook == hook);
+            Assert.Equal(value, Assert.Single(graph.Nodes).Value);
+        }
+        Assert.Equal(RuleProject.CreateDefault().Behaviors.Graphs.Single(g => g.Hook == "forest.careSeason").Nodes.Count,
+            project.Behaviors.Graphs.Single(g => g.Hook == "forest.careSeason").Nodes.Count);
+    }
+
+    [Fact]
     public void UnknownBaseIsRejected() =>
         Assert.Throws<InvalidDataException>(() => RuleProject.FromJson("""{"schema":"forest-rule-project","version":23,"base":"other"}"""));
 }

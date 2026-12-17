@@ -149,7 +149,6 @@ public class ForestIndustryTests
             Assert.Equal(m is >= 5 and <= 8, calendar.Allows(rules, "forest.careSeason"));
         }
         using var world = FoundationPersistenceTests.FlatWorld(); world.Forest.Clear();
-        world.QueueTuning(new Dictionary<string, double> { ["SeasonalForestry"] = 1 });
         world.QueuePlantForest(34, ForestSpecies.Oak);
         world.QueueTendPlantation(34, 34);
         world.ExecutePendingCommands();
@@ -181,7 +180,6 @@ public partial class FleetTests
     public void WorkingProcessorObservesRationsAndKeepsCollectingGroundLogsOutsideTheSeason()
     {
         var s = Build();
-        s.Logistics.Tuning = GameTuning.FromOverrides(new Dictionary<string, double> { ["SeasonalForestry"] = 1 });
         s.Forest.Update(ForestSystem.DefaultSecondsPerYear / 360 * 1.5);
         Assert.False(new ForestWorkCalendar(s.Forest.ForestYear).EvenShift);
         var site = Assert.Single(s.Logistics.Sites);

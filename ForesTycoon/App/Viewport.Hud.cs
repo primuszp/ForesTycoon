@@ -897,17 +897,11 @@ namespace ForesTycoon
             HudTheme.KeyValue("Leszállítva", HudTheme.Timber(world.DeliveredTimber));
             {
                 HudTheme.KeyValue("Kitermelési ter.", $"{world.Logistics.Sites.Count} db · {HudTheme.Timber(remaining)} hátra");
-                bool seasonal = world.Tuning.BaseValue(Tune.SeasonalForestry) >= .5;
-                if (ImGui.Checkbox("Idényhez kötött telepítés és fakitermelés", ref seasonal)) {
-                    var values = world.Tuning.ToOverrides();
-                    values[nameof(Tune.SeasonalForestry)] = seasonal ? 1 : 0;
-                    world.QueueTuning(values);
-                }
                 var calendar = new ForestWorkCalendar(world.Forest.ForestYear);
                 string State(string hook) => calendar.Allows(world.Forest.Gameplay, hook) ? "nyitva" : "zárva";
                 ImGui.TextWrapped($"{calendar.Month}. hónap · Ápolás {State("forest.careSeason")}" +
-                    (seasonal ? $" · Telepítés {State("forest.plantSeason")} · Döntés {State("forest.fellSeason")}" : ""));
-                if (seasonal) foreach (var site in world.Logistics.Sites) {
+                    $" · Telepítés {State("forest.plantSeason")} · Döntés {State("forest.fellSeason")}");
+                foreach (var site in world.Logistics.Sites) {
                     int tile = site.Tiles[0];
                     ImGui.TextUnformatted($"Vágásterület #{tile} · {(world.Logistics.CampOpen(site) ? "döntés engedélyezve" : "döntés szünetel")}");
                     if (ImGui.SmallButton($"Élelem +{world.Logistics.ContractSize} (készlet {site.Food})##camp{tile}"))

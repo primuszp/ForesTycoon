@@ -43,13 +43,12 @@ internal static class ForestYearScenario
         project.World = WorldLoader.CaptureScenario(world);
         project.World.Railways.Add(new RailwayConnection { From = 147, To = 195 });
         project.Name = project.World.Name = "Erdőév – a hegyaljai birtok";
-        project.Tuning["ForestWorkReach"] = 3;
         project.Tuning["MinimumServiceCondition"] = .3;
-        project.Tuning["SeasonalForestry"] = 1;
         project.Tuning["VehicleTimeScale"] = 8;
         const string growing = "(calendar.month > 2) * (calendar.month < 9)";
         SetSeason("forest.plantSeason", growing);
         SetSeason("forest.careSeason", growing);
+        SetSeason("forest.thinSeason", growing);
         SetSeason("forest.fellSeason", "max(calendar.month < 3; calendar.month > 8)");
         void SetSeason(string id, string formula)
         {

@@ -22,8 +22,8 @@ partial class SimulationWorld
     {
         var l = Logistics;
         var access = l.AccessOf(parcel);
-        if (access.Entrance < 0) return CompartmentState.NoRoad;
-        if (l.SupervisionActive && access.Link == CompartmentLink.TooFar) return CompartmentState.TooFar;
+        if (access.Link == CompartmentLink.NoRoad) return CompartmentState.NoRoad;
+        if (access.Link == CompartmentLink.TooFar) return CompartmentState.TooFar;
         if (l.Sites.Any(s => s.CompartmentNumber == parcel.Number)) return CompartmentState.Working;
         if (l.SurveysOf(parcel.Number).Count == 0) return CompartmentState.NeedsSurvey;   // no data, no advice
         if (due.Work != null) return CompartmentState.Due;
