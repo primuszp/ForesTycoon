@@ -14,6 +14,8 @@ internal sealed class RailService
     internal double Position, Value, Delivered, Dwell;
     internal float Cargo;
     internal TimberGrades Grades;
+    /// <summary>Held at the edge of shared track another train holds. Not saved.</summary>
+    internal bool Waiting;
 }
 
 internal sealed partial class ForestryLogistics
@@ -63,6 +65,7 @@ internal sealed partial class ForestryLogistics
         }
         Railways.Clear();
         Railways.AddRange(services);
+        RebuildReservations();
     }
 
     /// <summary>Whether the rail edges over <paramref name="tiles"/> hold no ring. A diamond is two separate tracks.</summary>
@@ -87,6 +90,73 @@ internal sealed partial class ForestryLogistics
             }
         }
         return true;
+    }
+
+    // Shared tile → the train holding it. Rebuilt from positions on load and on a route change, never saved.
+    private readonly Dictionary<int, RailService> railReservations = new();
+    private readonly HashSet<int> railSeen = new(), railShared = new();
+
+    // Rescanned each tick without allocating, like the crossings: tests and tools may add services directly.
+    private void FindSharedRail()
+    {
+        railSeen.Clear();
+        railShared.Clear();
+        foreach (var service in Railways)
+            foreach (int tile in service.Route)
+                if (!railSeen.Add(tile)) railShared.Add(tile);
+    }
+
+    /// <summary>Gives each train the whole shared run under it; first come where a save has trains overlapping.</summary>
+    internal void RebuildReservations()
+    {
+        railReservations.Clear();
+        FindSharedRail();
+        foreach (var service in Railways) {
+            var route = service.Route;
+            for (int k = (int)Math.Floor(service.Position); k < service.Position + 1 && k < route.Length; k++) {
+                if (!railShared.Contains(route[k])) continue;
+                int lo = k, hi = k;
+                while (lo > 0 && railShared.Contains(route[lo - 1])) lo--;
+                while (hi < route.Length - 1 && railShared.Contains(route[hi + 1])) hi++;
+                for (int i = lo; i <= hi; i++) railReservations.TryAdd(route[i], service);
+            }
+        }
+    }
+
+    /// <summary>Clamps a move from <paramref name="old"/> to <paramref name="next"/> short of shared track another
+    /// train holds. A train reaches a tile either way of its Position; entering shared track takes the whole shared
+    /// run ahead at once, or none of it, so a waiting train holds no shared track and the forest cannot deadlock.</summary>
+    private double ReserveAhead(RailService line, double old, double next)
+    {
+        int sign = Math.Sign(next - old);
+        var route = line.Route;
+        for (int k = sign > 0 ? (int)Math.Ceiling(old + 1) : (int)Math.Floor(old - 1);
+             sign != 0 && k >= 0 && k < route.Length && sign * (k - next) < 1; k += sign) {
+            if (!railShared.Contains(route[k]) || railReservations.GetValueOrDefault(route[k]) == line) continue;
+            int end = k;
+            while (end + sign >= 0 && end + sign < route.Length && railShared.Contains(route[end + sign])) end += sign;
+            for (int i = k; i != end + sign; i += sign)
+                if (railReservations.TryGetValue(route[i], out var holder) && holder != line) {
+                    line.Waiting = true;
+                    return k - sign;
+                }
+            for (int i = k; i != end + sign; i += sign) railReservations[route[i]] = line;
+        }
+        return next;
+    }
+
+    /// <summary>Frees shared tiles the train's rear has left, except a run ending at the mill: the train reverses
+    /// there and keeps it until it is back on its own track.</summary>
+    private void ReleaseBehind(RailService line)
+    {
+        var route = line.Route;
+        bool ownAhead = false;
+        for (int i = route.Length - 1; i >= 0; i--) {
+            if (!railShared.Contains(route[i])) { ownAhead = true; continue; }
+            if ((line.Returning ? i - line.Position >= 1 : ownAhead && line.Position - i >= 1) &&
+                railReservations.GetValueOrDefault(route[i]) == line)
+                railReservations.Remove(route[i]);
+        }
     }
 
     private bool RailConnected(int a, int b) => TraceRail(a, t => t == b) != null;

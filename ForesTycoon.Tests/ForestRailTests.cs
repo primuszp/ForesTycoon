@@ -819,4 +819,110 @@ public class ForestRailTests
         open.Logistics.Restore(saved with { Railways = [.. saved.Railways, ring with { Tiles = [148, 132, 133, 134] }] });
         Assert.Equal(2, open.Logistics.Tracks.Count);
     }
+    // Two landings feeding one mill over the trunk 131-147-163-179, both trains running.
+    private static (RailService First, RailService Branch) SharedTrunk(GameWorld world, float wood = 400)
+    {
+        var l = world.Logistics;
+        const int second = 51;
+        Assert.True(l.PlaceStack(second), l.Status);
+        Trunk(world);
+        Build(world, l.PlanTrack(131, 53, RoadBend.VFirst));
+        Build(world, l.PlanTrack(53, 52));
+        Build(world, l.PlanStation(52, second));
+        l.StackAt(Landing).Add(wood, wood * 15);
+        l.StackAt(second).Add(wood, wood * 15);
+        return (l.Railways.Single(r => r.From == Landing), l.Railways.Single(r => r.From == second));
+    }
+
+    // Each train reaches a tile either way of its Position.
+    private static bool Meet(RailService a, RailService b) =>
+        a.Route.Any(t => Array.IndexOf(b.Route, t) is int j and >= 0 &&
+            Math.Abs(Array.IndexOf(a.Route, t) - a.Position) < 1 && Math.Abs(j - b.Position) < 1);
+
+    [Fact]
+    public void TrainsNeverShareASharedTile()
+    {
+        using var world = Estate();
+        var (first, branch) = SharedTrunk(world);
+        world.QueueRailService(Landing, true);
+        world.QueueRailService(branch.From, true);
+        world.ExecutePendingCommands();
+        bool waited = false;
+        for (int i = 0; i < 20000; i++) {
+            world.Update(1d / 30);
+            Assert.False(Meet(first, branch), $"tick {i}: {first.Position} / {branch.Position}");
+            waited |= first.Waiting || branch.Waiting;
+        }
+        Assert.True(waited);
+    }
+
+    [Fact]
+    public void BothServicesKeepDelivering()
+    {
+        using var world = Estate();
+        var (first, branch) = SharedTrunk(world);
+        world.QueueRailService(Landing, true);
+        world.QueueRailService(branch.From, true);
+        world.ExecutePendingCommands();
+        for (int i = 0; i < 20000; i++) world.Update(1d / 30);
+        Assert.True(first.Delivered > 0 && branch.Delivered > 0, $"{first.Delivered} / {branch.Delivered}");
+        // Neither starves the other over a long run.
+        Assert.True(first.Delivered >= 5 * RailService.Capacity && branch.Delivered >= 5 * RailService.Capacity, $"{first.Delivered} / {branch.Delivered}");
+    }
+
+    [Fact]
+    public void WaitingTrainProceedsAfterRelease()
+    {
+        using var world = Estate();
+        var l = world.Logistics;
+        var (first, branch) = SharedTrunk(world);
+        world.QueueRailService(branch.From, true);
+        world.ExecutePendingCommands();
+        for (int i = 0; i < 3000 && branch.Position < 9; i++) world.Update(1d / 30);
+        Assert.True(branch.Position >= 9);
+        world.QueueRailService(Landing, true);
+        world.ExecutePendingCommands();
+        for (int i = 0; i < 120 && !first.Waiting; i++) world.Update(1d / 30);
+        Assert.True(first.Waiting);
+        Assert.True(branch.Position > 7);
+        Assert.Equal(0, first.Position);
+        // Reservations are not saved: they come back from the positions.
+        Reload(world);
+        l = world.Logistics;
+        first = l.Railways.Single(r => r.From == Landing);
+        branch = l.Railways.Single(r => r.From != Landing);
+        world.Update(1d / 30);
+        Assert.True(first.Waiting);
+        Assert.Equal(0, first.Position);
+        for (int i = 0; i < 6000 && first.Delivered == 0; i++) {
+            world.Update(1d / 30);
+            Assert.False(Meet(first, branch));
+        }
+        Assert.True(first.Delivered > 0);
+        Assert.False(first.Waiting);
+    }
+
+    [Fact]
+    public void TrainHeldForTrackLeavesTheCrossingBeyondOpen()
+    {
+        using var world = Flat();
+        world.Map.BuildRoadTilePath(136, 168);
+        BuildTrack(world, 147, 157);
+        const int crossing = 152;
+        var l = world.Logistics;
+        var held = new RailService { From = -1, To = -1, Route = Enumerable.Range(147, 11).ToArray(), Running = true, Cargo = 1 };
+        // A paused train on the far stretch holds 151-157.
+        var other = new RailService { From = -1, To = -1, Route = Enumerable.Range(151, 7).Reverse().ToArray(), Cargo = 1 };
+        l.Railways.AddRange([held, other]);
+        l.RebuildReservations();
+        for (int i = 0; i < 300; i++) l.Update(1d / 30);
+        Assert.Equal(3, held.Position);
+        Assert.True(held.Waiting);
+        Assert.False(l.BarrierDown(crossing));
+        l.Railways.Remove(other);
+        l.RebuildReservations();
+        for (int i = 0; i < 900 && held.Position < 5; i++) l.Update(1d / 30);
+        Assert.True(held.Position >= 5);
+    }
 }
+

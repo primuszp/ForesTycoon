@@ -119,7 +119,7 @@ sealed partial class Viewport
         ImGui.PushID(line.From);
         var stack = logistics.StackAt(line.From);
         ImGui.SeparatorText($"Rakodó #{stack.Id} → Üzem #{line.To}");
-        string status = !line.Running ? "Szünetel" : line.Returning ? "Vissza a rakodóra" :
+        string status = !line.Running ? "Szünetel" : line.Waiting ? "Vár a szabad pályára" : line.Returning ? "Vissza a rakodóra" :
             line.Cargo == 0 ? "Rakományra vár" : line.Position == 0 ? "Rakodás" :
             line.Position == line.Route.Length - 1 ? "Átvételre vár" : "Szállítás";
         ImGui.TextColored(line.Running ? HudTheme.Good : HudTheme.AmberAccent, status);

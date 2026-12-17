@@ -31,8 +31,8 @@ internal sealed partial class ForestryLogistics
         return i + .5 > centre - TrainRear && i - .5 < centre + TrainFront;
     }
 
-    // Only a train about to move lowers barriers; one idle or dwelling at a terminal leaves the road open.
-    private static bool Moving(RailService line) => line.Running && line.Dwell == 0 &&
+    // Only a train about to move lowers barriers; one idle, dwelling at a terminal or held for shared track leaves the road open.
+    private static bool Moving(RailService line) => line.Running && line.Dwell == 0 && !line.Waiting &&
         (line.Returning || line.Cargo > 0 && line.Position < line.Route.Length - 1);
 
     // Machines by tile, road rigs by the whole body: a rig whose cab has cleared can still block with its trailer.

@@ -175,6 +175,7 @@ internal sealed partial class ForestryLogistics
             (service.Running, service.Returning, service.Position, service.Cargo, service.Value, service.Grades, service.Delivered, service.Dwell) =
                 (line.Running, line.Returning, line.Position, line.Cargo, line.Value, line.Grades, line.Delivered, line.Dwell);
         }
+        RebuildReservations();
         if (track.Count > 0)
             foreach (int unit in terrain.RebuildFlippedDiagonalTilesWork()) yield return unit;
 
@@ -184,6 +185,7 @@ internal sealed partial class ForestryLogistics
 
     private void AdvanceTrain(RailService line, double dt)
     {
+        line.Waiting = false;
         if (!line.Running) return;
         if (line.Dwell > 0) { line.Dwell = Math.Max(0, line.Dwell - dt); return; }
         var mill = MillAt(line.To);
@@ -197,7 +199,8 @@ internal sealed partial class ForestryLogistics
         }
         double end = line.Route.Length - 1;
         double old = line.Position;
-        line.Position = HoldBeforeBlockedCrossing(line, old, Math.Clamp(old + (line.Returning ? -.8 : .65) * dt, 0, end));
+        line.Position = ReserveAhead(line, old, HoldBeforeBlockedCrossing(line, old, Math.Clamp(old + (line.Returning ? -.8 : .65) * dt, 0, end)));
+        ReleaseBehind(line);
         RunningCosts += Gameplay.Evaluate("economy.fuelCost", Math.Abs(line.Position - old) * .35, Tuning[Tune.DieselPrice]);
         if (line.Returning && line.Position == 0) {
             line.Returning = false;
