@@ -15,12 +15,12 @@ public sealed class EconomyFeedbackTests
     }
 
     [Fact]
-    public void DefaultCreditIsUnlimitedSoExistingPlayIsUnchanged()
+    public void DefaultCreditLetsTheEstateStartOnALoan()
     {
         using var world = Create();
         int next = BuildRoad(world); BuildRoad(world, next);
         Assert.True(world.Balance < 0);
-        Assert.Equal(Economy.UnlimitedCredit, world.Tuning[Tune.CreditLimit]);
+        Assert.Equal(Economy.StartingCredit, world.Tuning[Tune.CreditLimit]);
     }
 
     [Fact]

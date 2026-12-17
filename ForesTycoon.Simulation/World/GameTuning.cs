@@ -147,7 +147,7 @@ namespace ForesTycoon
 
             // Economic feedback. Both are formula hooks, so the market price and the credit line can follow the balance or project stocks.
             new(Tune.TimberPriceFactor, "timber.deliver", "Faanyag piaci árszorzó", "×", 1, 0, 10),
-            new(Tune.CreditLimit, "economy.balance", "Hitelkeret", "eFt", Economy.UnlimitedCredit, 0, Economy.UnlimitedCredit),
+            new(Tune.CreditLimit, "economy.balance", "Hitelkeret", "eFt", Economy.StartingCredit, 0, Economy.UnlimitedCredit),
 
             new(Tune.AsphaltWeather, "road.weather", "Aszfalt romlása szárazon", "állapot/erdőév", RoadWeatherRule.AsphaltBaseRate, 0, 5),
             new(Tune.AsphaltRainWeather, "road.weather", "Aszfalt romlása esőben", "állapot/erdőév/eső", RoadWeatherRule.AsphaltRainRate, 0, 20),
@@ -238,7 +238,7 @@ namespace ForesTycoon
             new(Tune.FireRainQuench, "disaster.fire", "Az eső oltóhatása", "1/mm", 0.12, 0, 10),
             new(Tune.FireMortality, "disaster.fire", "A leégett csempén elpusztuló fák aránya", "arány", 0.9, 0, 1),
             new(Tune.ScorchFadeYears, "disaster.fire", "Az égett talaj begyógyulása", "év", 4, 0.1, 50),
-            new(Tune.FireTruckPrice, "vehicle.fireTruck", "Tűzoltóautó ára", "eFt", 45000, 0, 10000000),
+            new(Tune.FireTruckPrice, "vehicle.fireTruck", "Tűzoltóautó ára", "eFt", 3000, 0, 10000000),
             new(Tune.FireTruckSpeed, "vehicle.fireTruck", "Haladási sebesség", "csempe/jármű-s", 1.2, 0.05, 10),
             new(Tune.FireTruckWater, "vehicle.fireTruck", "Víztartály", "m³", 8, 0.5, 100),
             new(Tune.FireTruckSuppression, "vehicle.fireTruck", "Oltási teljesítmény", "intenzitás/óra", 4, 0, 100),
@@ -262,10 +262,10 @@ namespace ForesTycoon
             new(Tune.SnowbreakHazardPerHour, "disaster.snowbreak", "Hótörési hazárd a kritikus tehernél", "1/óra", 0.2, 0, 10),
             new(Tune.SnowbreakTestLoad, "disaster.snowbreak", "Teszt-hóteher (teszt-gomb)", "kg/m²", 35, 0, 300),
             // Forestry office: docs/superpowers/specs/2026-12-16-forestry-office-design.md
-            new(Tune.ForestryOfficePrice, "forest.office", "Erdészet építési ára", "eFt", 30000, 0, 10000000),
+            new(Tune.ForestryOfficePrice, "forest.office", "Erdészet építési ára", "eFt", 2000, 0, 10000000),
             new(Tune.ForestryOfficeForesters, "forest.office", "Kezdő erdészlétszám", "fő", 2, 0, 10),
             new(Tune.ForestryOfficeMaxForesters, "forest.office", "Legnagyobb erdészlétszám", "fő", 5, 1, 20),
-            new(Tune.ForesterHirePrice, "forest.office", "Erdész felvétele terepjáróval", "eFt", 9000, 0, 10000000),
+            new(Tune.ForesterHirePrice, "forest.office", "Erdész felvétele terepjáróval", "eFt", 600, 0, 10000000),
             new(Tune.ForesterWagePerHour, "forest.office", "Erdész bére", "eFt/jármű-óra", 6, 0, 100000),
             new(Tune.ForesterReachTiles, "forest.office", "Erdészet hatótávja az úthálózaton", "csempe", 80, 1, 1000),
             new(Tune.ForesterSpeed, "forest.office", "Terepjáró haladási sebessége", "csempe/jármű-s", 1.6, 0.05, 10),

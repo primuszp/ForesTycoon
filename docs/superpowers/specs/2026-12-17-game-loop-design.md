@@ -76,6 +76,26 @@ A pacing-tábla a skill módszerét követi: előbb a számok, utána a kód. A 
 
 A célérték: egy kezdő játékos az első telén annyi bevételt szerezzen, amennyi a következő nyár ültetésének 60–80%-át fedezi. A hiányzó részt hitel vagy jobb fuvarszervezés pótolja. A mérés a meglévő `--simulate-project` nyomkövetéséből jön, a `world.balance` havi mintáival. A hitelkeretet és a kezdőtőkét ebből kell beállítani, nem becslésből.
 
+**Mérve (6. lépés).** A mérés a `--measure-estate-year` próbával készült a tölgyes-fuvar pályán. A próba két erdőévet játszik le a játék saját parancsaival: véghasználat, újratelepítés, ápolás.
+
+- Egy gépsor (processzor, kihordó, rönkszállító) évente kb. 110 m³-t termel le, ez negyed hektár érett tölgyes. A szállított mennyiség kb. 95 m³/év.
+- A régi szinten a gépek köbméterenként 69 eFt-ba kerültek: 30 eFt üzemanyag és 38 eFt javítás. Ez több, mint a tölgy ára (55 eFt/m³). A gyűjtés tehát veszteséges volt.
+- Az új szinten a fogyasztás és a javítási díj a negyedére csökkent, így a gépköltség 17,7 eFt/m³, a bevétel 32%-a. A gépsor évi nyeresége kb. 3550 eFt.
+- Az eredeti cél („az első tél bevétele a nyári ültetés 60–80%-át fedezi”) nem tartható: egy évnyi újratelepítés a nyereségnek csak kb. 8%-a. Helyette ez a cél: **egy gépsor 3 év alatt térül meg, és a kezdő hitel kb. 4 év alatt visszafizethető.**
+
+| Tétel | Régi | Új |
+|---|---|---|
+| processzor, kihordó, rönkszállító | 75 000 / 50 000 / 30 000 | 5000 / 3500 / 2000 |
+| erdészet, erdész felvétele, tűzoltóautó | 30 000 / 9000 / 45 000 | 2000 / 600 / 3000 |
+| gépi fogyasztás (vágás, üres és rakott menet, daru) | 1 / 0,5 / 0,8 / 0,35 l/s | 0,25 / 0,125 / 0,2 / 0,09 l/s |
+| javítás alapdíja, kopásdíja, szervizdíj | 150 / 300 / 200 | 40 / 75 / 50 |
+| hitelkeret | korlátlan | 15 000 |
+| üzem, telepítés, ápolás, út | változatlan | 10 000; 1000/ha; 150/ha; 70/csempe |
+
+A gépek mozgása nem változott, csak a pénz. A gyári pályák nyomkövetésében egyedül a tölgyes-fuvar üzemanyag-, költség- és egyenlegmezői térnek el.
+
+**Következik: téli vágás.** A gépek ma nyáron is vágnak, és egy 1,34 ha-os részlet kb. 5 évig tart. Döntés: a gépek termelékenysége kb. ötszörösére nő, hogy egy részlet egy tél alatt letermelhető legyen, és az idény végén a vágás leáll. Utána a mérést meg kell ismételni, és az árszintet a gépsor-megtérülési célhoz kell igazítani.
+
 ---
 
 ## 2. Karcsúsítás
@@ -201,7 +221,6 @@ A következő értékek C#-ból a projektbe kerülnek, mert hangolhatónak kell 
 | `RuleFormula`, `GameplayProgram` | egy kiértékelő két homlokzata, nem párhuzamos |
 | `ForestCalendar` és `ForestWorkCalendar` | más a feladatuk: sebesség, illetve dátum |
 | v0 klíma- és talajgenerátor, vízmodell 0–2 migráció | régi mentések és sok teszt használja |
-| `RuleCompiler` (kb. 550 sor + gazda) | **nyitott kérdés**: termékdöntés, nem halott kód |
 
 ---
 
@@ -229,6 +248,9 @@ Az 1–5. lépés csak töröl és összevon. A 6–7. lépés adja a hurok hiá
 | 2026-12-17 | A pályaprojekt csak eltérést tárol. | Öt teljes másolat mellett az alapszabály javítása nem terjed. |
 | 2026-12-17 | Véges hitelkeret az új alapprojektben. | Korlátlan pénz mellett az idényeknek nincs gazdasági tétje. |
 | 2026-12-17 | A tesztkód kikerül a szállított programokból. | Kb. 3650 sor; és egy próba már most csendben rossz programot futtat. |
+| 2026-12-17 | Az árszint a mért gépteljesítményhez igazodik; ritmuscél: a gépsor 3 év alatt térül meg, hitelkeret 15 000 eFt. | A régi áron a gyűjtés veszteséges volt, a beruházás pedig több száz évig térült volna meg. |
+| 2026-12-17 | A vágás téli munka; a gépek gyorsabbak, hogy egy részlet egy tél alatt letermelhető legyen. | Ma egy részlet kb. 5 évig tart, és a gépek nyáron is vágnak, így az idénynek nincs súlya. |
+| 2026-12-17 | A `RuleCompiler` törlődik; egy szabályfuttató marad, a gráfértelmező. | Egy második motor, amelyet minden szabályváltozásnál két helyen kell karbantartani. |
 
 ## Nem célok és anticélok
 
