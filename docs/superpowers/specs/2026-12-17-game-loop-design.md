@@ -1,0 +1,207 @@
+# Játékhurok és karcsú motor – terv
+
+**2026. december 17. · `rail-stations` ág, 2216599 · jóváhagyásra vár**
+
+A projekt C#/.NET. A terv a meglévő motorra és a szabályszerkesztőre épít. Két célja van:
+
+- **zárt hurok:** a hálózat nyitja meg a földet, és a tél bevétele finanszírozza a nyarat;
+- **egy motor egy szabálykészlettel:** a párhuzamos módok, másolatok és a szállított tesztkód eltűnik.
+
+A számok forrása a kód és a `default.project.json`. A `[FELTEVÉS]` jelölésű értéket mérni kell.
+
+---
+
+## 1. A hurok
+
+```
+          ┌──────────── vegetációs idény (III–XI): KIADÁS ────────────┐
+          │  út/vasút → részlet → telepítés → ápolás → gyérítés(nyár) │
+ Évnyitó ─┤                                                           ├─ Vágási terv
+ (III. 1.)│  ◄──────── a tél bevétele fedezi a nyár kiadását ───────  │  (XI. 30.)
+          └──────────── vágási idény (XII–II): BEVÉTEL ───────────────┘
+                 jelölés → döntés → kihordás → fuvar → üzem → eladás
+```
+
+| Réteg | Időlépték | A játékos kérdése | Meglévő rendszer |
+|---|---|---|---|
+| Hálózat | perc–hónap | Hová vezessek utat vagy vasutat? | `RoadNetworkPlan`, `RailNetwork`, útkopás |
+| Részlet | év | Mit kezdjek ezzel a részlettel idén? | `StateOf`, `DueWork`, `StandForecast` |
+| Idény | évszak | Mi fér bele a pénzből és az idényből? | `forest.*Season` gráfok, `EstateYear` |
+| Piac | vágási idény | Melyik üzemhez vigyem a fát? | `TimberGrades`, `economy.sale`, üzemek |
+| Rotáció | évtized | Most vágjak, vagy várjak vastagabb fára? | előrejelzés gyérítési ággal |
+
+### Szabályok
+
+1. **Csak úton vagy vasúton.** Épület, sarang, állomás és részlet csak *bekötött* helyen jöhet létre. A bekötés feltételei:
+   - van bejárat: egy élszomszédos hálózati csempe (út, közelítőnyom vagy állomásvég);
+   - a bejárat a hálózaton át elérhető erdészettől, erdészet nélkül a gépudvartól.
+2. **A részlet a gazdálkodás egysége.** A részleten kívüli erdő nő, újul és ég, de parancsot nem kap. Ha útbontás miatt elvész a bejárat, a részlet `NoRoad` állapotba kerül, de nem szűnik meg.
+3. **Két idény, a szabálygráfok szerint.** Az alapértékek a `ForestIndustryTests` szerint:
+
+   | Munka | Hónapok |
+   |---|---|
+   | telepítés | III–V és IX–XI |
+   | ápolás | V–VIII |
+   | véghasználat | XII–III |
+
+   A fuvar, az üzemek, a javítás és a tűzoltás egész évben fut.
+4. **A pénz szab határt.** Ma a hitelkeret `Economy.UnlimitedCredit`: a kiadásnak nincs tétje, ezért a hurok gazdasági fele nem működik. Az új alapprojekt kezdőtőkét és véges hitelkeretet kap. Az előző tél bevétele dönti el, mennyit lehet ültetni.
+5. **A kereslet tesz értelmessé egy döntést.** Új hook: `industry.demand`, évi m³ üzemenként és választékonként. A kereslet fölötti átvétel ára az `economy.sale` gráfban csökken. Szerződés és ármozgás nincs.
+
+### Döntési pontok
+
+A hurok két kártyára épül. Mindkettő a meglévő Erdőnaplóban jelenik meg, eseményre, nem képkockánkénti lekérdezésre.
+
+- **Évnyitó (március 1.).** Az `EstateYear` nullázásakor:
+  - az előző év mérlege: bevétel, kiadás, m³, ha;
+  - az évi célok;
+  - az idei keret: egyenleg és hitelkeret.
+- **Vágási terv (november 30.).** A bekötött, esedékes részletek listája:
+  - becsült m³ választékonként, és melyik üzem veszi a keresletén belül;
+  - a jelölés egy kattintás.
+
+Az idény sosem csak színnel jelenik meg, mindig ikon és felirat is jár hozzá.
+
+### Gazdasági ritmus `[FELTEVÉS]`
+
+A pacing-tábla a skill módszerét követi: előbb a számok, utána a kód. A cél egy erdőév mérlege az alapprojekt nyitópályáján.
+
+| Tétel | Forrás | Érték |
+|---|---|---|
+| telepítés | `PlantingCostPerHa` | 1000 eFt/ha |
+| ápolás | `TendingCostPerHa` | 150 eFt/ha |
+| erdész bére | `ForesterWagePerHour` | 6 eFt/óra |
+| tölgy ára | `BuiltinTimberPrice` (C#!) | 55 / m³ |
+| kezdőtőke és hitelkeret | új | `[FELTEVÉS]`: egy év telepítési igénye |
+
+A célérték: egy kezdő játékos az első telén annyi bevételt szerezzen, amennyi a következő nyár ültetésének 60–80%-át fedezi. A hiányzó részt hitel vagy jobb fuvarszervezés pótolja. A mérés a meglévő `--simulate-project` nyomkövetéséből jön, a `world.balance` havi mintáival. A hitelkeretet és a kezdőtőkét ebből kell beállítani, nem becslésből.
+
+---
+
+## 2. Karcsúsítás
+
+**Elv:** egy szabálykészlet, egy hozzáférés-szabály, egy panel feladatonként. A tesztkód a tesztprojektekben van, nem a játékban.
+
+A két audit számai: kb. **3650 sor** tesztkód szállít a játékkal és a szerkesztővel, és kb. **1300 sor** törölhető vagy összevonható a motorban és a UI-ban. Ehhez jön a pályák másolt szabálykészlete.
+
+### K1. Egy szabálykészlet: a pályák csak eltérést tárolnak
+
+Mind az öt pálya `*.project.json` fájlja a 38 750 soros alapprojekt **teljes másolata**:
+
+- `erdoev`: 39 716 sor;
+- `kettos-gerinc`: 43 503 sor;
+- `opening`: 39 458 sor;
+- `tolgyes-fuvar` és `tolgyes-telepites`: egyenként kb. 38 700 sor;
+- további másolat a `docs/references`-ben.
+
+Egy alapszabály javítása így nem jut el a pályákra. Ez a legnagyobb párhuzamosság.
+
+- A pályaprojekt `base: default` hivatkozást, és csak az eltérő hangolást, gráfot és küldetést tárolja.
+- A betöltő összefésüli a kettőt. A szerkesztő mentéskor csak a különbséget írja ki.
+- Átvételi próba: mind az öt pálya `--validate-project` és `--simulate-project` nyomkövetése bájtra egyezik a mostanival.
+
+### K2. Egy játékmód
+
+| Kapcsoló | C#-ágak | Döntés |
+|---|---|---|
+| `ForestryOfficeRequired` | 1 | törlés; sehol nem 1 |
+| `ForestWorkReach` (0 = szabad játék) | 14 | törlés, az erdész hatótávja (`ForesterReachTiles`) veszi át |
+| `SeasonalForestry` + HUD-kapcsoló (`Viewport.Hud.cs:900`) | 7 | törlés; az idény maga a hurok, a gráf dönt |
+| a „szabad játék” ág erdészet nélkül (`SupervisionActive == false`) | 5 | a gépudvar számít erdészetnek |
+
+Régi mentés betöltésekor, ha a kapcsoló 0 volt, a betöltő „mindig nyitva” idénygráfot ír a projektbe. Így a régi viselkedés a szerkesztőben is látszik.
+
+### K3. Egy hozzáférés-szabály
+
+Kilenc ellenőrzés helyett egy marad:
+
+- A `ForestryOffices.MeasureAccess` marad, és a gépudvarra is kiterjed.
+- A `ForestAccess` törlődik (51 sor + kb. 120 sor hívó). A statikus `Condition()` a `TerrainMap`-re kerül.
+- Egy dokkfüggvény marad: `FindNetworkDocks(ids, roadsOnly)`, amely az állomásvéget is hálózatnak tekinti.
+- Egy épülethely-ellenőrzés marad, `CheckBuildingSite(tile, kind, out reason)`, amely az editable `build.allow` gráfot hívja. Ezt használja:
+  - a gépudvar, az üzem (ma nincs ellenőrzése), az erdészet, a sarang és az állomás;
+  - a szerkesztő `BuildingFits` helyett;
+  - a játék építési előnézete, amely ma zöldet mutathat ott, ahol az építés elbukik.
+- A `DefineCompartment` bejáratot kér.
+- A `LogisticsRules.NetworkCost` a gyári gráfot értékeli ki a projekt gráfja helyett: a projekt programjára kell kötni.
+
+### K4. Egy panel feladatonként
+
+| Ma | Marad |
+|---|---|
+| részletparancsok: `Viewport.Compartments.cs:46-125` és `UI/CompartmentPanel.cs:90-226`, eltérő idény- és útszabállyal | `CompartmentPanel` |
+| idénykijelzés háromszor, két hónapnév-táblával | `ForestYearSurvey.Seasons` + egy közös címkézés a `UI/`-ban |
+| birtokcélok: játék és szerkesztő | `EstateGoals.Format` + egy sorwidget |
+| „Erdészet” ablak a `Viewport.Hud.cs:875-930` sorokban, a napló másolata | törlés |
+| egy 16×16-os mintabirtok háromszor felépítve (`OakHaulScenario`, `ForestYearScenario`, `PaperFreightProbe`) | `OakHaulScenario` a Diagnostics projektben |
+
+Szabály: ablak csak `UI/*Panel` lehet, `(world, callbacks)` paraméterrel. A `Viewport` részosztályok csak elrendeznek.
+
+### K5. A tesztkód kikerül a szállított programokból
+
+- A `ForesTycoon.Desktop/Diagnostics/*` (1464 sor) átkerül a `ForesTycoon.Diagnostics`-ba. Ugyanígy a `Viewport.Capture.cs` (530), a `ForestPreviewWindow`, a `WildlifeHabitatReference` és a profilozók.
+- A szerkesztő smoke- és benchmarkfájljai (kb. 1440 sor) a Diagnosticsba vagy a Tests projektbe kerülnek.
+- Az öt próbakapcsoló a játékban és a szerkesztőben háromszor van meg. Egy `IViewProbe` marad, a Diagnosticsban.
+- A `GameLauncher.Main` próbaparaméterei egyetlen opcionális probe-ra szűkülnek.
+- A fejlesztői ablakok (`Viewport.Hud.cs:1173-1318`, `TerrainStudyView`) csak `DEBUG` fordításban maradnak.
+- **Hiba, amit javítani kell:** a `tools/verify-oak-cycle.ps1` és öt dokumentum a játéknak `--verify-oak-cycle` kapcsolót ad. A játék ezt már nem ismeri, így az összehasonlító próba csendben csak megnyitja a játékot.
+
+### K6. Halott kód és demó
+
+- **Hivatkozás nélküli tagok:** `SnapshotPatch`, `InvalidateLocal`, `LivingTree`, `GetSharedTiles`, `CanWildlifeWalkAt`, `InsertNode`, `KindHelp`.
+- **Csak tesztek hívják:** kb. 150 sor szinkron burkoló. A tesztek a `…Work` változatot hívják, a burkoló törlődik.
+- **A demó központi raktár járműútja:** `VehicleSystem` Waiting/Loading állapotgép, `TimberCargoSystem`, `transfer.duration` hook, kb. 90 sor.
+- **A no-op `SpawnVehicleCommand`:** csak régi naplókhoz kell. A visszajátszás kihagyja, a típus megszűnik.
+- Az `artifacts/*/Program.cs` szkriptek privát mezőket olvasnak reflexióval: törlés.
+
+### K7. Rejtett számok a projektbe
+
+A következő értékek C#-ból a projektbe kerülnek, mert hangolhatónak kell lenniük, és a ritmustábla is ezekből számol:
+
+- `BuiltinTimberPrice`;
+- a javasló 6/120-as méretkorlátja és a termőhelyi küszöbei;
+- a vasút költségszorzói;
+- a szerelvény (12) és a teherautó (25) kapacitása.
+
+### Nem vágjuk
+
+| Elem | Miért marad |
+|---|---|
+| `RuleFormula`, `GameplayProgram` | egy kiértékelő két homlokzata, nem párhuzamos |
+| `ForestCalendar` és `ForestWorkCalendar` | más a feladatuk: sebesség, illetve dátum |
+| v0 klíma- és talajgenerátor, vízmodell 0–2 migráció | régi mentések és sok teszt használja |
+| `RuleCompiler` (kb. 550 sor + gazda) | **nyitott kérdés**: termékdöntés, nem halott kód |
+
+---
+
+## 3. Sorrend
+
+Minden lépés külön commit, a teljes tesztkészlet zöld, a gyári pályák nyomkövetése egyezik.
+
+| # | Lépés | Átvételi próba |
+|---|---|---|
+| 1 | K5 + K6: tesztkód ki, halott kód törlése | A játék és a szerkesztő Release fordítása a próbakapcsolók nélkül fut. A Diagnostics minden próbája megmaradt. A `verify-oak-cycle.ps1` valódi összehasonlítást végez. |
+| 2 | K1: a pályaprojekt csak eltérést tárol | Mind az öt pálya nyomkövetése egyezik. Az alapgráf módosítása megjelenik a pályán. |
+| 3 | K3: egy hozzáférés, egy épülethely-ellenőrzés | Üzem út nélkül nem épül. Állomásvég melletti részlet létrehozható. Az előnézet és az építés azonos eredményt ad. |
+| 4 | K2: egy játékmód | Régi mentés azonos eredménnyel fut. Az új alapprojekt idényhez kötött. |
+| 5 | K4: egy panel feladatonként | Ugyanaz a részlet a kártyán, a talajon, a naplóban és a szerkesztőben ugyanazt mutatja. |
+| 6 | K7 + ritmusmérés, kezdőtőke és hitelkeret | Az első tél bevétele a mérés szerint a következő nyár 60–80%-át fedezi. |
+| 7 | Évnyitó és vágási terv kártya, `industry.demand` | Márciusban megjelenik a mérleg, novemberben a terv. Kereslet fölött a gráf szerint csökken az ár. |
+
+Az 1–5. lépés csak töröl és összevon. A 6–7. lépés adja a hurok hiányzó gazdasági felét, kevés új kóddal.
+
+## Döntések
+
+| Dátum | Döntés | Miért |
+|---|---|---|
+| 2026-12-17 | Egy játékmód; a régi viselkedés a projektben él, a kódban nem. | Minden 0/1 kapcsoló egy második motort tart életben. |
+| 2026-12-17 | A pályaprojekt csak eltérést tárol. | Öt teljes másolat mellett az alapszabály javítása nem terjed. |
+| 2026-12-17 | Véges hitelkeret az új alapprojektben. | Korlátlan pénz mellett az idényeknek nincs gazdasági tétje. |
+| 2026-12-17 | A tesztkód kikerül a szállított programokból. | Kb. 3650 sor; és egy próba már most csendben rossz programot futtat. |
+
+## Nem célok és anticélok
+
+- **Nem cél:** új naptár, időjárásfüggő idény, szerződéses piac, ármozgás, versenytárs, új jármű vagy épület.
+- **Anticél:** egy régi mentés vagy gyári pálya másképp viselkedik, mint ma.
+- **Anticél:** egy parancs más hozzáférés-szabályt használ, mint a többi.
+- **Anticél:** új `if (tuningFlag)` ág a C#-ban egy szabálygráf helyett.
