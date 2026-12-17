@@ -185,7 +185,7 @@ namespace ForesTycoon
                     terrain.DrawTerrainBase();
                     terrain.DrawGroundDecor();
                     terrain.DrawTrees(forest, shadowContext, graphics);
-                    content.DrawMills(terrain, logistics, graphics);
+                    content.DrawMills(terrain, logistics, graphics, context.AnimationSeconds);
                     wildlife.Draw(terrain, forest, graphics, context);
                     VehicleRenderer.Draw(vehicles, terrain, context.MotionInterpolationAlpha, Presentation?.Invoke(), frame);
                 });
@@ -254,7 +254,7 @@ namespace ForesTycoon
                 terrain.DrawTrees(forest, context, graphics, deferMaintenance: true);
                 timing?.MarkForest(false);
             });
-            pipeline.Add(RenderLayer.Buildings, "buildings", _ => content.DrawMills(terrain, logistics, graphics));
+            pipeline.Add(RenderLayer.Buildings, "buildings", context => content.DrawMills(terrain, logistics, graphics, context.AnimationSeconds));
             pipeline.Add(RenderLayer.Wildlife, "wildlife", context => wildlife.Draw(terrain, forest, graphics, context));
             pipeline.Add(RenderLayer.Vehicles, "vehicles", context =>
                 DrawSurface(SurfaceKind.Vehicle, () => VehicleRenderer.Draw(vehicles, terrain, context.MotionInterpolationAlpha, activeFrame?.Profile ?? Presentation?.Invoke(), activeFrame)));

@@ -118,4 +118,51 @@ public class RailwayRenderingTests
         Assert.All(track.Geometry(true, false, false), v =>
             Assert.True(Math.Abs(v.Position.X - c.X) <= (RailwayTrack.HalfFormation + .03f) * tile + 1e-3f));
     }
+
+    [Fact]
+    public void CrossingTileHasNoBallastAboveRoad()
+    {
+        using var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        world.Forest.Clear();
+        Assert.Equal(3, world.Map.BuildRoadTilePath(136, 168).Length);
+        var plan = world.Logistics.PlanTrack(151, 153);
+        Assert.Null(plan.Problem);
+        world.QueueRailBuild(plan);
+        world.ExecutePendingCommands();
+        Assert.True(world.Map.IsLevelCrossing(152));
+        using var terrain = new Terrain(world.Map, deferGeometry: true);
+        var track = new RailwayTrack(terrain, [151, 152, 153]);
+        float tile = Math.Min(terrain.TileWidth, terrain.TileHeight);
+        world.Map.TryGetTileCenter(152, out var c);
+        Assert.True(world.Map.TryGetRoadSurface(152, out var road, out var gradient));
+        var inside = track.Geometry(true, false, false).Select(v => v.Position).Where(p =>
+            Math.Abs(p.X - c.X) < terrain.TileWidth / 2 - 1e-3f && Math.Abs(p.Y - c.Y) < terrain.TileHeight / 2 - 1e-3f).ToArray();
+        Assert.NotEmpty(inside);
+        Assert.All(inside, p => Assert.True(p.Z <= road.Z + Vector2.Dot(gradient, p.Xy - road.Xy) + .012f * tile + 1e-4f, p.ToString()));
+    }
+
+    [Fact]
+    public void OpenCrossingRaisesBothArms()
+    {
+        var backend = new GraphicsBackendTests.RecordingGraphicsBackend();
+        var environment = new RenderEnvironment(backend);
+        using var active = environment.Activate();
+        using var resources = environment;
+        RenderDevice.Initialize();
+        RenderDevice.SetCamera(Matrix4.CreateScale(.02f));
+        using var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        world.Forest.Clear();
+        world.Map.BuildRoadTilePath(136, 168);
+        world.QueueRailBuild(world.Logistics.PlanTrack(151, 153));
+        world.ExecutePendingCommands();
+        using var terrain = new Terrain(world.Map, deferGeometry: true);
+        using var scene = new WorldContentRenderer();
+        scene.DrawMills(terrain, world.Logistics, new GraphicsSettings { Enhanced = false }, 0);
+        world.Map.TryGetRoadSurface(152, out var road, out _);
+        float tile = Math.Min(terrain.TileWidth, terrain.TileHeight);
+        // Two vertical arms reach well above the road on opposite verges.
+        var tips = backend.Vertices.Select(v => v.Position).Where(p => p.Z > road.Z + .6f * tile).ToArray();
+        Assert.Contains(tips, p => p.X > road.X);
+        Assert.Contains(tips, p => p.X < road.X);
+    }
 }

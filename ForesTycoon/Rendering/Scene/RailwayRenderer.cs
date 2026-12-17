@@ -15,7 +15,7 @@ internal sealed class RailwayRenderer : IDisposable
     private bool tried;
     private static readonly Color Iron = Color.FromArgb(51, 56, 58), Brass = Color.FromArgb(235, 169, 51);
 
-    internal void Draw(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings)
+    internal void Draw(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings, double seconds = 0)
     {
         int count = logistics.Railways.Count + logistics.UnfinishedTracks.Count;
         if (count == 0 && tracks.Count == 0) return;
@@ -47,6 +47,9 @@ internal sealed class RailwayRenderer : IDisposable
             var (_, track, mesh) = tracks[i];
             mesh.DrawArray();
             if (showShed && line.From >= 0) shed.Draw(Matrix4.CreateScale(1, 1, 1.65f) * track.Shed, settings);
+            for (int t = 0; t < line.Tiles.Length; t++)
+                if (terrain.Map.IsLevelCrossing(line.Tiles[t]))
+                    Barriers(track.Crossing(t), logistics.BarrierClosure(line.Tiles[t]), seconds, terrain.TileWidth);
             if (!line.Complete) continue;
             var (front, rear) = track.Train(line.Position);
             if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(
@@ -66,6 +69,39 @@ internal sealed class RailwayRenderer : IDisposable
                 Timber(rear, line.Cargo / RailLine.Capacity);
             });
         }
+    }
+
+    private static void Barriers(Matrix4 crossing, float closure, double seconds, float tileWidth)
+    {
+        if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(crossing.Row3.Xyz, tileWidth * .8f)) return;
+        var red = Color.FromArgb(206, 44, 36);
+        var white = Color.FromArgb(240, 238, 230);
+        bool flash = closure > 0, phase = seconds % 1 < .5;
+        DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
+        {
+            // The road runs along Y. Each approach gets a post on its right-hand verge, diagonally opposite,
+            // turned so the arm closes across that lane (+X locally) and the lights face the oncoming traffic (+Y).
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var post = Matrix4.CreateRotationZ(s > 0 ? MathF.PI : 0) * Matrix4.CreateTranslation(s * .4f, -s * .27f, 0) * crossing;
+                Box(post, new(-.015f, -.015f, -.02f), new(.015f, .015f, .33f), white);
+                Box(post, new(-.075f, .012f, .17f), new(.075f, .016f, .23f), Color.FromArgb(28, 28, 30));
+                for (int lamp = -1; lamp <= 1; lamp += 2)
+                    Box(post, new(lamp * .045f - .018f, .016f, .182f), new(lamp * .045f + .018f, .03f, .218f),
+                        flash && phase == lamp < 0 ? Color.FromArgb(255, 52, 36) : Color.FromArgb(70, 24, 22));
+                // St Andrew's cross: white boards edged red.
+                for (int d = -1; d <= 1; d += 2)
+                {
+                    var board = Matrix4.CreateRotationY(d * MathF.PI / 4) * Matrix4.CreateTranslation(0, .016f, .285f) * post;
+                    Box(board, new(-.062f, 0, -.012f), new(.062f, .005f, .012f), red);
+                    Box(board, new(-.056f, .005f, -.007f), new(.056f, .007f, .007f), white);
+                }
+                // Hinged in front of the post: vertical when open, level across the lane when closed.
+                var arm = Matrix4.CreateRotationY(-(1 - closure) * MathF.PI / 2) * Matrix4.CreateTranslation(0, .045f, .11f) * post;
+                for (int k = 0; k < 5; k++)
+                    Box(arm, new(.02f + k * .11f, -.012f, -.012f), new(.13f + k * .11f, .012f, .012f), k % 2 == 0 ? red : white);
+            }
+        });
     }
 
     private static void Couple(Matrix4 engine, Matrix4 wagon)

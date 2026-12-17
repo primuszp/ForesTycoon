@@ -16,6 +16,8 @@ internal sealed class RailwayTrack
     private readonly int lastTile;
     private readonly Section[] sections;
     private readonly float[] distances;
+    // Level crossings by tile index: flush rails in timber panels instead of ballast and sleepers.
+    private readonly bool[] level;
     private readonly Matrix4 receivingDock;
     private readonly float landingGround, receivingGround;
     internal readonly Matrix4 Shed;
@@ -27,6 +29,7 @@ internal sealed class RailwayTrack
         lastTile = tiles.Length - 1;
         sections = new Section[tiles.Length * Steps + 1];
         distances = new float[sections.Length];
+        level = Array.ConvertAll(tiles, terrain.Map.IsLevelCrossing);
         Vector3 Centre(int i)
         {
             terrain.Map.TryGetTileCenter(tiles[i], out var p);
@@ -57,7 +60,10 @@ internal sealed class RailwayTrack
                 }
                 // Keep both rails level on cross slopes. The ballast tapers down to the actual bank.
                 float z = Math.Max(Ground(0).Z, Math.Max(Ground(.23f).Z, Ground(-.23f).Z));
-                var head = new Vector3(xy.X, xy.Y, z + .068f * tile);
+                // Rails sink to the road deck on a crossing, easing down over the half tile before it.
+                float near = level[i] ? 0 : Math.Min(i + 1 < tiles.Length && level[i + 1] ? 1 - t : 1,
+                    i > 0 && level[i - 1] ? t : 1);
+                var head = new Vector3(xy.X, xy.Y, z + (.068f - .058f * Math.Clamp(1 - 2 * near, 0, 1)) * tile);
                 int k = i * Steps + j;
                 sections[k] = new(head, left, Ground(.33f), Ground(-.33f));
                 if (k > 0) distances[k] = distances[k - 1] + (head - sections[k - 1].Head).Length;
@@ -85,6 +91,9 @@ internal sealed class RailwayTrack
         return new Matrix4(new Vector4(forward * tile, 0), new Vector4(left * tile, 0),
             new Vector4(Vector3.Cross(forward, left) * tile, 0), new Vector4((front + rear) * .5f, 1));
     }
+
+    /// <summary>At the rail head in the middle of tile <paramref name="i"/>: X along the rails, Y along the crossing road.</summary>
+    internal Matrix4 Crossing(int i) => Frame(sections[i * Steps + Steps / 2 - 1].Head, sections[i * Steps + Steps / 2 + 1].Head);
 
     internal (Matrix4 Engine, Matrix4 Wagon) Train(double position)
     {
@@ -127,6 +136,7 @@ internal sealed class RailwayTrack
         var ballastShoulder = Color.FromArgb(132, 123, 108);
         var ballastFresh = Color.FromArgb(171, 163, 147);
         var plate = Color.FromArgb(48, 46, 43);
+        var panel = Color.FromArgb(58, 47, 38);
         for (int i = 1; i < sections.Length; i++)
         {
             var a = sections[i - 1];
@@ -135,6 +145,17 @@ internal sealed class RailwayTrack
             {
                 Quad(a.Head + a.Left * y0 + up * z0, b.Head + b.Left * y0 + up * z0,
                     b.Head + b.Left * y1 + up * z1, a.Head + a.Left * y1 + up * z1, colour);
+            }
+            if (level[(i - 1) / Steps])
+            {
+                // Timber panels between and beside the rails, flangeways left open; the road shows around them.
+                Strip(-HalfGauge + .025f, -.003f, HalfGauge - .025f, -.003f, panel);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Strip(side * (HalfGauge + .015f), -.003f, side * (HalfGauge + .04f), -.003f, panel);
+                    Strip(side * HalfGauge - .012f, 0, side * HalfGauge + .012f, 0, steel);
+                }
+                continue;
             }
             // Ballast bed: a flat crown between the sleepers' ends, then sloped shoulders a shade darker,
             // and the earth bank from the shoulder down to the toe.
@@ -174,6 +195,8 @@ internal sealed class RailwayTrack
         for (int i = 0; i < ties; i++)
         {
             float d = distances[^1] * (i + .5f) / ties;
+            int at = Array.BinarySearch(distances, d);
+            if (level[Math.Max(at < 0 ? ~at - 1 : at, 0) / Steps]) continue;
             var frame = Frame(Contact(d - tile * .025f), Contact(d + tile * .025f));
             Box(frame, new(-.023f, -.2f, -.052f), new(.023f, .2f, -.021f),
                 i % 3 == 0 ? Color.FromArgb(100, 72, 53) : i % 3 == 1 ? Color.FromArgb(84, 61, 47) : Color.FromArgb(92, 68, 50));
