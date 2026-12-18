@@ -28,21 +28,38 @@ public class TerrainMapTests
     }
 
     [Fact]
-    public void RoadOnOneOrThreeRaisedCornersGetsALevelFoundationAtTheHighestCorner()
+    public void RoadOnAPlanarSlopeFollowsTheGroundAndAvoidsEveryOtherTile()
     {
         var map = Create();
         var edges = RoadEdge.WS | RoadEdge.EN;
-        foreach (var kind in new[] { TileShapeKind.OneHigh, TileShapeKind.ThreeHigh })
-        {
-            var tile = map.Tiles.First(t => t.Shape.Kind == kind && map.AnalyzeRoadPlacement(t, edges).IsValid);
-            var placement = map.AnalyzeRoadPlacement(tile, edges);
-            Assert.Equal(RoadPlacementKind.FoundationSurface, placement.Kind);
-            Assert.All(new[] { placement.W, placement.S, placement.E, placement.N }, h => Assert.Equal(tile.Shape.Max, h));
-            Assert.True(map.AddRoadTile(tile));
-            Assert.Equal(tile.Shape.Max * map.TileSizeM, map.RoadSurfaceZ(tile.W));
-        }
-        Assert.All(map.Tiles.Where(t => t.Shape.Kind is TileShapeKind.Steep or TileShapeKind.Saddle).Take(50),
+        var tile = map.Tiles.First(t => t.Shape.IsRamp && !RoadPlacementRules.IsRampAligned(t.Shape, edges)
+            && map.AnalyzeRoadPlacement(t, edges).IsValid);
+        var placement = map.AnalyzeRoadPlacement(tile, edges);
+        Assert.Equal(RoadPlacementKind.NaturalSurface, placement.Kind);
+        Assert.Equal((tile.W.W, tile.S.W, tile.E.W, tile.N.W), (placement.W, placement.S, placement.E, placement.N));
+        Assert.True(map.AddRoadTile(tile));
+        Assert.False(map.HasEarthwork(tile));
+        // Four corners off one plane (one or three raised, saddle) or a steep tile: no road, and no automatic bank either.
+        Assert.All(map.Tiles.Where(t => !t.Shape.IsPlanar || t.Shape.Kind == TileShapeKind.Steep).Take(200),
             t => Assert.False(map.AnalyzeRoadPlacement(t, edges).IsValid));
+    }
+
+    [Fact]
+    public void RailOverOneRaisedCornerRampsUpOnAnInclinedFoundationAndIsCharged()
+    {
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(9, 42), (u, v) => u == 4 && v == 4 ? 5 : 4);
+        int[] path = Enumerable.Range(0, 8).Select(u => map.GetTile(u, 3).Id).ToArray();
+        var heights = new Dictionary<int, int>();
+        Assert.Equal(-1, map.FirstInvalidRailTile(path, heights));
+        foreach (var tile in path.Select(id => map.Tiles[id]))
+        {
+            var deck = TileShapeInfo.FromCorners(heights[tile.W.Id], heights[tile.S.Id], heights[tile.E.Id], heights[tile.N.Id]);
+            Assert.True(deck.IsFlat || deck.IsRamp);
+            if (tile.Shape.Kind == TileShapeKind.OneHigh) Assert.True(deck.IsRamp, "inclined, not levelled");
+        }
+        Assert.Equal(2, map.FoundationTiles(path, heights));
+        // A road cannot cross the two tiles whose corners are off one plane.
+        Assert.Equal(2, path.Count(id => !map.AnalyzeRoadPlacement(map.Tiles[id], RoadEdge.WS | RoadEdge.EN).IsValid));
     }
 
     [Fact]

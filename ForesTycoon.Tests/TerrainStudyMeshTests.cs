@@ -4,12 +4,11 @@ namespace ForesTycoon.Tests;
 
 public class TerrainStudyMeshTests
 {
+    // Only rails grade themselves; a road follows the ground (RoadOnAPlanarSlopeFollowsTheGroundAndAvoidsEveryOtherTile).
     [Theory]
-    [InlineData(false, 0f)]
-    [InlineData(false, 1f)]
-    [InlineData(true, 0f)]
-    [InlineData(true, 1f)]
-    public void AGradedLineAndItsBanksMeetAcrossChunkBoundaries(bool rail, float rounding)
+    [InlineData(0f)]
+    [InlineData(1f)]
+    public void AGradedLineAndItsBanksMeetAcrossChunkBoundaries(float rounding)
     {
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, v) => v <= 8 ? 5 : 4);
         var deck = map.GetTile(8,8);
@@ -17,8 +16,7 @@ public class TerrainStudyMeshTests
         TerrainStudyMesh Patch(Tile t, TerrainStudyMesh? previous = null) =>
             TerrainStudyMesh.Refresh(map, t.W.U, t.W.V, 1, rounding, .02f, previous);
         var before = Patch(bank);
-        if (rail) map.BuildRailBed([120,136,152]);
-        else map.BuildRoadTilePath(120,152);
+        map.BuildRailBed([120,136,152]);
         var top = Patch(deck).At(deck);
         var slope = Patch(bank, before);
         Assert.NotSame(before, slope);
@@ -36,10 +34,6 @@ public class TerrainStudyMeshTests
         using var terrain = new Terrain(map, deferGeometry: true);
         terrain.SetCurvedEstate(rounding > 0);
         Assert.Equal(middle, terrain.SelectionPoint(bank.Id, .5f, .5f).Z, 4);
-        if (!rail) {
-            map.RemoveRoadTilePath(120,152);
-            Assert.Equal(before.At(bank).Points, Patch(bank, slope).At(bank).Points);
-        }
     }
 
     private static TerrainStudyMesh Build(TerrainMap map, TerrainStudyMesh? previous = null) =>
@@ -53,7 +47,9 @@ public class TerrainStudyMeshTests
         Assert.True(map.TryGetSawmillFootprint(137, out var pad, out _));
         map.SetBuildingFootprint(pad);
         Assert.Equal(136, map.FirstInvalidRailTile([136,152]));
-        Assert.Empty(map.BuildRoadTilePath(136,152));
+        // A road follows the ground beside the pad instead of banking against it.
+        Assert.NotEmpty(map.BuildRoadTilePath(136,152));
+        Assert.False(map.HasEarthwork(map.Tiles[136]));
         map = Map();
         map.BuildRailBed([136,152]);
         Assert.False(map.TryGetSawmillFootprint(137, out _, out _));

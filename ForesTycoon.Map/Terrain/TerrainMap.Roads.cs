@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using OpenTK.Mathematics;
 
 namespace ForesTycoon.Map
@@ -77,8 +78,10 @@ namespace ForesTycoon.Map
             return AnalyzeRoadPlacement(t, requestedEdges, n => n.W);
         }
 
+        // Roads follow the ground: a road never raises earthwork by itself, only the player's terraforming under a
+        // fixed road surface does. Rails grade like OpenTTD: natural ground, else an inclined, else a level foundation.
         private RoadPlacement AnalyzeRoadPlacement(Tile t, RoadEdge requestedEdges, Func<Node, int> heightOf,
-            Dictionary<int, int> planned = null, RoadEdge earlier = RoadEdge.None)
+            Dictionary<int, int> planned = null, RoadEdge earlier = RoadEdge.None, bool rail = false)
         {
             if (t == null || IsBuildingTile(t.Id) || HasGroundReservation(t.Id) || !roads.Has(t.Id) && HasMobileObject(t.Id)) return RoadPlacement.Invalid;
             if (hydro.ShouldDrawStandingWater(t)) return RoadPlacement.Invalid;
@@ -92,36 +95,58 @@ namespace ForesTycoon.Map
             int n = heightOf(t.N);
             if (!RoadTerrainStaysAboveWater(w, s, e, n)) return RoadPlacement.Invalid;
 
+            if (!rail)
+            {
+                // A corner another road already fixed keeps its height; every other corner is the ground.
+                int Surface(Node node, int ground) => TryRoadLock(node, planned, out int locked) ? locked : ground;
+                return ValidateLockedRoadPlacement(mergedEdges, w, s, e, n,
+                    Surface(t.W, w), Surface(t.S, s), Surface(t.E, e), Surface(t.N, n), followGround: true);
+            }
+
             if ((earlier != RoadEdge.None || roads.Has(t.Id)) &&
                 TryGetFullLockedRoadSurface(t, out int lw, out int ls, out int le, out int ln, planned))
                 return ValidateLockedRoadPlacement(mergedEdges, w, s, e, n, lw, ls, le, ln);
 
             TileShapeInfo shape = TileShapeInfo.FromCorners(w, s, e, n);
-            if (shape.Kind == TileShapeKind.Steep || shape.Kind == TileShapeKind.Saddle)
-                return RoadPlacement.Invalid;
 
-            // The road follows the natural ground only when it is flat or a ramp along the road.
+            // The track follows the natural ground only when it is flat or a ramp along the track.
             bool naturalAllowed = shape.Kind == TileShapeKind.Flat
                 || (shape.Kind == TileShapeKind.Ramp && IsSimpleRoadShape(mergedEdges) && IsRampAligned(shape, mergedEdges));
             if (naturalAllowed && RoadSurfaceLocksMatch(t, w, s, e, n, planned))
                 return new RoadPlacement(RoadPlacementKind.NaturalSurface, w, s, e, n);
 
-            // Otherwise a level foundation at the highest corner, as OpenTTD does. Terraforming under an
-            // existing road already yields this state (ValidateLockedSurface), so building may create it too.
+            // A straight raises its lower end into a ramp along the track (OpenTTD's inclined foundation).
+            if (IsSimpleRoadShape(mergedEdges) && InclinedFoundation(mergedEdges, w, s, e, n) is (int fw, int fs, int fe, int fn)
+                && RoadSurfaceLocksMatch(t, fw, fs, fe, fn, planned)
+                && BankFits(t.W, w, fw) && BankFits(t.S, s, fs) && BankFits(t.E, e, fe) && BankFits(t.N, n, fn))
+                return new RoadPlacement(RoadPlacementKind.FoundationSurface, fw, fs, fe, fn);
 
+            // Otherwise a level foundation at the highest corner (OpenTTD's leveled foundation).
             if (!TryResolveFlatFoundationLevel(t, shape.Max, w, s, e, n, planned, out int level))
                 return RoadPlacement.Invalid;
 
             return new RoadPlacement(RoadPlacementKind.FoundationSurface, level, level, level, level);
         }
 
+        // The deck of a straight: each end edge level at its higher corner, at most one step apart.
+        private static (int W, int S, int E, int N)? InclinedFoundation(RoadEdge edges, int w, int s, int e, int n)
+        {
+            if ((edges & (RoadEdge.WS | RoadEdge.EN)) != 0)
+            {
+                int a = Math.Max(w, s), b = Math.Max(e, n);
+                return Math.Abs(a - b) <= 1 ? (a, a, b, b) : null;
+            }
+            int c = Math.Max(s, e), d = Math.Max(n, w);
+            return Math.Abs(c - d) <= 1 ? (d, c, c, d) : null;
+        }
+
         private RoadPlacement ValidateLockedRoadPlacement(
             RoadEdge edges,
             int terrainW, int terrainS, int terrainE, int terrainN,
-            int surfaceW, int surfaceS, int surfaceE, int surfaceN)
+            int surfaceW, int surfaceS, int surfaceE, int surfaceN, bool followGround = false)
         {
             LockedRoadSurfaceResult result = RoadPlacementRules.ValidateLockedSurface(edges,
-                terrainW, terrainS, terrainE, terrainN, surfaceW, surfaceS, surfaceE, surfaceN);
+                terrainW, terrainS, terrainE, terrainN, surfaceW, surfaceS, surfaceE, surfaceN, followGround);
             RoadPlacementKind kind = result switch
             {
                 LockedRoadSurfaceResult.NaturalSurface => RoadPlacementKind.NaturalSurface,
@@ -193,18 +218,24 @@ namespace ForesTycoon.Map
             if (!AddLock(t.N, terrainN)) return false;
 
             if (hasLockedLevel) level = lockedLevel;
-            int grade = level;
-            return Fits(t.W, terrainW) && Fits(t.S, terrainS) && Fits(t.E, terrainE) && Fits(t.N, terrainN);
+            return BankFits(t.W, terrainW, level) && BankFits(t.S, terrainS, level) && BankFits(t.E, terrainE, level) && BankFits(t.N, terrainN, level);
+        }
 
-            bool Fits(Node corner, int ground)
-            {
-                if (grade == ground) return true;
-                if (grade != ground + 1) return false;
-                // The bank shares this corner with its neighbours. Never tilt a finished building pad.
-                foreach (var adjacent in data.GetTilesByNode(corner))
-                    if (IsBuildingTile(adjacent.Id)) return false;
-                return true;
-            }
+        private bool BankFits(Node corner, int ground, int grade)
+        {
+            if (grade == ground) return true;
+            if (grade != ground + 1) return false;
+            // The bank shares this corner with its neighbours. Never tilt a finished building pad.
+            foreach (var adjacent in data.GetTilesByNode(corner))
+                if (IsBuildingTile(adjacent.Id)) return false;
+            return true;
+        }
+
+        /// <summary>How many of <paramref name="ids"/> a planned surface lifts off the ground (each needs a foundation).</summary>
+        internal int FoundationTiles(IEnumerable<int> ids, IReadOnlyDictionary<int, int> heights)
+        {
+            bool Raised(Node n) => heights.TryGetValue(n.Id, out int h) && h != n.W;
+            return ids.Count(id => Raised(tiles[id].W) || Raised(tiles[id].S) || Raised(tiles[id].E) || Raised(tiles[id].N));
         }
 
         internal const float MinimumRepairDamage = .005f;
@@ -527,7 +558,7 @@ namespace ForesTycoon.Map
                 var surface = rail && HasRailBed(tile.Id)
                     ? ValidateLockedRoadPlacement(step.Edges, tile.W.W, tile.S.W, tile.E.W, tile.N.W,
                         roadSurfaceW[tile.W.Id], roadSurfaceW[tile.S.Id], roadSurfaceW[tile.E.Id], roadSurfaceW[tile.N.Id])
-                    : AnalyzeRoadPlacement(tile, step.Edges, n => n.W, heights, earlier);
+                    : AnalyzeRoadPlacement(tile, step.Edges, n => n.W, heights, earlier, rail);
                 if (!surface.IsValid) return tile.Id;
                 edges[tile.Id] = earlier | step.Edges;
                 heights[tile.W.Id] = surface.W;

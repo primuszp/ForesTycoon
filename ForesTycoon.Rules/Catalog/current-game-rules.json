@@ -2577,6 +2577,15 @@
           "min": 0,
           "max": 100000,
           "default": 40
+        },
+        {
+          "name": "Vas\u00FAti alapoz\u00E1s (t\u00F6lt\u00E9s)",
+          "value": 150,
+          "unit": "eFt/csempe",
+          "key": "RailFoundationCost",
+          "min": 0,
+          "max": 100000,
+          "default": 150
         }
       ],
       "x": 25,

@@ -77,7 +77,7 @@ public sealed class RoadNetworkPlanTests
     }
 
     [Fact]
-    public void PreviewHonoursTheSurfaceLockedByTheFirstCrossingArm()
+    public void ACrossingOnARampFollowsTheGroundInEitherOrder()
     {
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(9, 42), (u, _) => u < 4 ? 4 : 5);
         var ramp = map.Tiles.First(t => t.Shape.Kind == TileShapeKind.Ramp);
@@ -88,10 +88,11 @@ public sealed class RoadNetworkPlanTests
         var level = new TerrainMap.RoadPlanStep(ramp.Id, across);
         Assert.True(map.CanBuildRoadStep(slope));
         Assert.True(map.CanBuildRoadStep(level));
-        Assert.False(map.CanBuildRoadSequence([slope, level]));
+        Assert.True(map.CanBuildRoadSequence([slope, level]));
         Assert.True(map.CanBuildRoadSequence([level, slope]));
         Assert.Equal(0, map.RoadCount);
         Assert.Equal(RoadPlacementKind.NaturalSurface, map.AnalyzeRoadPlacement(ramp, along).Kind);
+        Assert.Equal(RoadPlacementKind.NaturalSurface, map.AnalyzeRoadPlacement(ramp, along | across).Kind);
     }
 
     [Theory]

@@ -35924,6 +35924,28 @@
             "y": 60
           }
         ]
+      },
+      {
+        "id": "default.world.tuning.RailFoundationCost",
+        "name": "RailFoundationCost",
+        "hook": "tuning.RailFoundationCost",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
       }
     ],
     "controllers": []

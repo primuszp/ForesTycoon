@@ -233,6 +233,7 @@
     "ForesterSpeed": 1.6,
     "ForesterWorkSeconds": 60,
     "BulldozeCostPerTile": 40,
+    "RailFoundationCost": 150,
     "SeasonalForestry": 0,
     "ForestWorkReach": 0,
     "MinimumServiceCondition": 0,
@@ -34010,6 +34011,28 @@
         "id": "default.world.tuning.BulldozeCostPerTile",
         "name": "BulldozeCostPerTile",
         "hook": "tuning.BulldozeCostPerTile",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.RailFoundationCost",
+        "name": "RailFoundationCost",
+        "hook": "tuning.RailFoundationCost",
         "kind": "world",
         "objectId": null,
         "output": "native",

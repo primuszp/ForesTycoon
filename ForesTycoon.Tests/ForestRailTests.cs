@@ -5,10 +5,11 @@ public class ForestRailTests
 {
     private const int Landing = 99, Mill = 195;
 
+    // Across a ramp the two differ on purpose: the road follows the ground, the track gets a level foundation
+    // (TerrainMapTests.RailOverOneRaisedCornerRampsUpOnAnInclinedFoundationAndIsCharged).
     [Theory]
-    [InlineData(136, 168)] // across a ramp, on a level foundation
     [InlineData(135, 137)] // along a ramp
-    public void TrackUsesTheRoadEarthworkWithoutAddingRoadAccess(int start, int end)
+    public void TrackMatchesTheRoadSurfaceWithoutAddingRoadAccess(int start, int end)
     {
         static TerrainMap Hillside() => new(TerrainSettings.Default.WithNodeSize(17, 42), (_, v) => v <= 8 ? 5 : 4);
         var road = Hillside();
@@ -45,6 +46,40 @@ public class ForestRailTests
         save.Position = 0;
         world.Load(save);
         Check();
+    }
+
+    // The player's own flow: raise one corner, then build a road and a rail across it with the queued commands.
+    [Fact]
+    public void ARaisedCornerStopsARoadButARailRampsOverItForAFoundationPrice()
+    {
+        static GameWorld Raised()
+        {
+            var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+            world.Forest.Clear();
+            world.QueueElevationEdit(world.Map.GetNode(8, 9).Id, 1, 0, 1);
+            world.ExecutePendingCommands();
+            return world;
+        }
+        int Tile(GameWorld w, int u) => w.Map.GetTile(u, 8).Id;
+
+        using (var world = Raised()) {
+            world.QueueRoadPath(Tile(world, 4), Tile(world, 12), false, RoadPaving.Macadam);
+            world.ExecutePendingCommands();
+            Assert.False(world.Map.IsNetworkTile(Tile(world, 7)));
+            Assert.False(world.Map.IsNetworkTile(Tile(world, 8)));
+            Assert.All(world.Map.RoadTiles, id => Assert.False(world.Map.HasEarthwork(world.Map.Tiles[id])));
+        }
+        using (var world = Raised()) {
+            var plan = world.Logistics.PlanTrack(Tile(world, 4), Tile(world, 12));
+            Assert.Null(plan.Problem);
+            Assert.Equal(world.Tuning[Tune.MacadamBuild] * 1.5 * 9 + 2 * world.Tuning[Tune.RailFoundationCost], plan.Cost, 6);
+            double before = world.Expenses;
+            world.QueueRailBuild(plan);
+            world.ExecutePendingCommands();
+            Assert.True(world.Map.HasRailBed(Tile(world, 7)) && world.Map.HasRailBed(Tile(world, 8)));
+            Assert.True(world.Map.HasEarthwork(world.Map.Tiles[Tile(world, 8)]));
+            Assert.Equal(plan.Cost, world.Expenses - before, 6);
+        }
     }
 
     [Fact]

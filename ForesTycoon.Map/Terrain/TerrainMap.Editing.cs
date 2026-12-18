@@ -188,7 +188,7 @@ namespace ForesTycoon.Map
             if (!RoadTerrainStaysAboveWater(w, s, e, n)) return false;
 
             if (TryGetFullLockedRoadSurface(t, out int sw, out int ss, out int se, out int sn))
-                return ValidateLockedRoadPlacement(roads.GetEdges(t.Id), w, s, e, n, sw, ss, se, sn).IsValid;
+                return ValidateLockedRoadPlacement(roads.GetEdges(t.Id), w, s, e, n, sw, ss, se, sn, followGround: true).IsValid;
 
             return AnalyzeRoadPlacement(t, roads.GetEdges(t.Id), heightOf).IsValid;
         }

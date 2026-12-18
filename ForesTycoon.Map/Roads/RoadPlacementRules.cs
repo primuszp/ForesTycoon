@@ -31,9 +31,11 @@ namespace ForesTycoon.Map
             return false;
         }
 
+        /// <param name="followGround">Roads: any planar, not steep surface (flat or ramp in any direction), junctions included.
+        /// Rails: a level deck, or a plain straight on a ramp.</param>
         public static LockedRoadSurfaceResult ValidateLockedSurface(RoadEdge edges,
             int terrainW, int terrainS, int terrainE, int terrainN,
-            int surfaceW, int surfaceS, int surfaceE, int surfaceN)
+            int surfaceW, int surfaceS, int surfaceE, int surfaceN, bool followGround = false)
         {
             if (surfaceW < terrainW || surfaceS < terrainS || surfaceE < terrainE || surfaceN < terrainN)
                 return LockedRoadSurfaceResult.Invalid;
@@ -41,7 +43,7 @@ namespace ForesTycoon.Map
                 return LockedRoadSurfaceResult.Invalid;
 
             TileShapeInfo surface = TileShapeInfo.FromCorners(surfaceW, surfaceS, surfaceE, surfaceN);
-            if (!surface.IsPlanar || (!surface.IsFlat && !IsSimple(edges)))
+            if (!surface.IsPlanar || (followGround ? surface.Kind == TileShapeKind.Steep : !surface.IsFlat && !IsSimple(edges)))
                 return LockedRoadSurfaceResult.Invalid;
 
             return surfaceW == terrainW && surfaceS == terrainS && surfaceE == terrainE && surfaceN == terrainN

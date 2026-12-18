@@ -80,13 +80,11 @@ public sealed class RoadTrafficTrackTests
         Assert.Equal(4, copy.DeliveredTimber, 2);
     }
 
-    [Trait("Category", "Slow")]
+    // Only the current runtime loads: older traffic rules are refused even as a plain snapshot.
     [Theory]
     [InlineData("forestycoon-simulation/2026-12-15.2")]
-    [InlineData("forestycoon-simulation/2026-12-15.1")]
     [InlineData("forestycoon-simulation/2026-12-03.1")]
-    [InlineData("forestycoon-simulation/2026-12-12.4")]
-    public void EarlierTrafficRulesCanImportSnapshotsButCannotReplayFutureTicks(string version)
+    public void EarlierTrafficRulesAreRefused(string version)
     {
         using var world = FoundationPersistenceTests.FlatWorld();
         using var save = new MemoryStream();
@@ -94,10 +92,7 @@ public sealed class RoadTrafficTrackTests
         var json = System.Text.Json.Nodes.JsonNode.Parse(save.ToArray())!;
         json["runtimeRulesVersion"] = version;
         using var snapshot = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json.ToJsonString()));
-        world.Load(snapshot);
-        json["tick"] = world.SimulationTick + 1;
-        using var tail = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json.ToJsonString()));
-        Assert.Throws<NotSupportedException>(() => world.Load(tail));
+        Assert.Throws<NotSupportedException>(() => world.Load(snapshot));
     }
 
     [Trait("Category", "Slow")]

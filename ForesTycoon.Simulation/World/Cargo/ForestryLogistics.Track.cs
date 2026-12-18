@@ -52,8 +52,9 @@ internal sealed partial class ForestryLogistics
         var heights = new Dictionary<int, int>();
         int obstacle = terrain.FirstInvalidRailTile(tiles, heights);
         if (obstacle >= 0) return Reject("Ide nem építhető töltés. Válassz másik nyomvonalat.", obstacle);
+        int foundations = terrain.FoundationTiles(stroke.Skip(left == null ? 0 : 1).Take(added), heights);
         return new(Math.Max(left?.From ?? -1, right?.From ?? -1), Math.Max(left?.To ?? -1, right?.To ?? -1),
-            tiles.ToArray(), RailCost(added,0), Edit: new(start,end,false,bend)) { BedHeights = heights };
+            tiles.ToArray(), RailCost(added,0) + foundations * Tuning[Tune.RailFoundationCost], Edit: new(start,end,false,bend)) { BedHeights = heights };
     }
 
     internal double StationCost => RailCost(0,1);
