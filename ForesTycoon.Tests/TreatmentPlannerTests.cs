@@ -104,50 +104,29 @@ public sealed class TreatmentPlannerTests
     }
 
     [Fact]
-    public void StrokeReleaseAndEnterCloseTheAreaAndVerticesRemainEditableAfterSave()
+    public void ReshapingByBrushKeepsTheTreatmentPlanThroughAQueuedSave()
     {
         using var world = FoundationPersistenceTests.FlatWorld();
         var s = new CompartmentSelection();
-        s.Select(world,-1); s.BeginBoundary();
-        int[] corners = [34,98,100,68,70,38];
-        s.TracePoint(world,corners[0],true);
-        foreach (int id in corners.Skip(1)) s.TracePoint(world,id,false);
-        Assert.True(s.ReleaseStroke(world)); Assert.True(s.BoundaryClosed);
-        s.TracePoint(world,70,true); s.TracePoint(world,71,false); s.ReleaseStroke(world);
-        Assert.Contains(71,s.Corners); s.UndoPoint(world);
-        int[] hull = [34,98,100,70,38]; // the traced L closes as its convex hull
-        Assert.Equal(hull,s.Corners);
+        s.Select(world, -1); s.BeginBoundary();
+        CompartmentAndFreightTests.Stroke(s, world, 34, 98, 100, 68, 70, 38, 34);
         int anchor = -1;
-        CompartmentPanel.ConfirmBoundary(world,s,id => anchor=id); world.ExecutePendingCommands();
-        s.Select(world,anchor);
-        Assert.Equal(hull,s.Parcel.Corners);
-        world.QueueTreatmentPlan(anchor,0,[new(CompartmentWork.Thin,0,30)]); world.ExecutePendingCommands();
-        s.EditBoundary(world);
-        s.TracePoint(world,34,true); s.TracePoint(world,18,false); s.ReleaseStroke(world);
-        CompartmentPanel.ConfirmBoundary(world,s,id => anchor=id); world.ExecutePendingCommands();
-        Assert.Equal(18,anchor);
-        Assert.Equal(1, Assert.Single(world.Logistics.Compartments).Number);
-        Assert.Equal(18, world.Logistics.CompartmentAt(18).Corners[0]);
-        Assert.Equal(1,world.Logistics.Plans[1].Revision);
-        s.Select(world,anchor); s.BeginBoundary();
-        foreach (int id in new[]{136,168,170,138}) {
-            s.TracePoint(world,id,true); Assert.False(s.ReleaseStroke(world));
-        }
-        CompartmentPanel.ConfirmBoundary(world,s,_ => throw new Exception("Premature registration"));
-        Assert.True(s.BoundaryClosed);
-        s.TracePoint(world,136,true); s.TracePoint(world,170,false); s.ReleaseStroke(world);
-        Assert.NotNull(s.Error);
-        CompartmentPanel.ConfirmBoundary(world,s,_ => throw new Exception("Invalid polygon"));
-        Assert.True(s.Drawing);
-        s.UndoPoint(world); Assert.Null(s.Error);
-        CompartmentPanel.ConfirmBoundary(world,s,_=>{}); world.ExecutePendingCommands();
-        Assert.Equal(2,world.Logistics.Compartments.Count);
-        world.QueueBoundaryChange(world.Logistics.CompartmentAt(18),[18,168,170,38]);
+        CompartmentPanel.ConfirmBoundary(world, s, id => anchor = id); world.ExecutePendingCommands();
+        world.QueueTreatmentPlan(anchor, 0, [new(CompartmentWork.Thin, 0, 30)]); world.ExecutePendingCommands();
+        s.Select(world, anchor); s.EditBoundary(world);
+        CompartmentAndFreightTests.Stroke(s, world, 18);
+        CompartmentPanel.ConfirmBoundary(world, s, id => anchor = id);
         using var stream = new MemoryStream(); world.Save(stream); stream.Position = 0;
-        using var loaded = FoundationPersistenceTests.FlatWorld(); loaded.Load(stream); loaded.ExecutePendingCommands();
-        Assert.Equal(1, loaded.Logistics.CompartmentAt(18).Number);
-        Assert.Equal(2, loaded.Logistics.CompartmentAt(168).Number);
-        Assert.Equal(1, loaded.Logistics.Plans[1].Revision);
-        Assert.Contains("meglévő",loaded.Logistics.Status);
+        using var loaded = FoundationPersistenceTests.FlatWorld(); loaded.Load(stream);
+        foreach (var w in new[] { world, loaded }) {
+            w.ExecutePendingCommands();
+            Assert.Equal(22, Assert.Single(w.Logistics.Compartments).Tiles.Length);
+            Assert.Equal(1, w.Logistics.CompartmentAt(18).Number);
+            Assert.Equal(1, w.Logistics.Plans[1].Revision);
+        }
+        s.Select(world, -1); s.BeginBoundary();
+        CompartmentAndFreightTests.Stroke(s, world, 200, 201);
+        CompartmentPanel.ConfirmBoundary(world, s, _ => throw new Exception("Two tiles are too few"));
+        Assert.True(s.Drawing);
     }
 }

@@ -387,7 +387,22 @@ namespace ForesTycoon
                     if (captureU >= 0 && world.TryGetTileCenter(world.Map.GetTile(captureU + 2, captureV + 2).Id, out var corner)) FocusOn(corner, 90);
                     break;
                 case 1050: Save("32-compartment-corner"); break;
-                case 1051: Close(); break;
+                // The boundary brush in mid-stroke, then the saved free shape in ordinary play.
+                case 1051:
+                    if (world.TryGetTileCenter(captureParcelTile, out var brushed)) FocusOn(brushed, 34);
+                    management.SelectTile(captureParcelTile); management.Selection.Select(world, captureParcelTile);
+                    management.Selection.EditBoundary(world);
+                    management.Selection.Paint(world, world.Map.GetTile(captureU - 2, captureV + 3).Id, true);
+                    management.Selection.Paint(world, world.Map.GetTile(captureU + 1, captureV + 3).Id, false);
+                    break;
+                case 1070: Save("33-boundary-brush"); break;
+                case 1071:
+                    management.Selection.ReleaseStroke(world);
+                    CompartmentPanel.ConfirmBoundary(world, management.Selection, management.SelectTile);
+                    SelectTool(TerrainEditTool.Inspect);
+                    break;
+                case 1090: Save("34-free-shape"); break;
+                case 1091: Close(); break;
             }
         }
 
@@ -507,9 +522,9 @@ namespace ForesTycoon
             if (near != visible || world.ReadyVisibleForestChunks(ForestLod.Medium) != 0
                 || world.ReadyVisibleForestChunks(ForestLod.Far) != 0)
                 throw new System.InvalidOperationException($"Close-up seasonal LOD degraded: near={near}, visible={visible}.");
-            if (GameSpeed != 256 && world.HasQueuedOrRunningCommands) return;
-            if (!world.Graphics.Diorama || GameSpeed != 256)
-                throw new System.InvalidOperationException("Seasonal capture lost the diorama or 256x speed.");
+            if (GameSpeed != ForestCalendar.MaximumSpeed && world.HasQueuedOrRunningCommands) return;
+            if (!world.Graphics.Diorama || GameSpeed != ForestCalendar.MaximumSpeed)
+                throw new System.InvalidOperationException($"Seasonal capture lost the diorama or {ForestCalendar.MaximumSpeed}x speed.");
             seasonalCaptureFrames++;
             double year = world.Environment.Time / world.Environment.ForestYearSeconds;
             if (year + 1e-6 >= seasonalCaptureSample / 24.0)
@@ -521,8 +536,8 @@ namespace ForesTycoon
             }
             if (seasonalCaptureSample > 48)
             {
-                RenderDevice.CheckErrors("256x seasonal close-up viewport");
-                System.Console.WriteLine($"Seasonal viewport passed: {seasonalCaptureFrames} frames, two years at 256x, all visible chunks stayed Near, diorama retained.");
+                RenderDevice.CheckErrors("maximum-speed seasonal close-up viewport");
+                System.Console.WriteLine($"Seasonal viewport passed: {seasonalCaptureFrames} frames, two years at {ForestCalendar.MaximumSpeed}x, all visible chunks stayed Near, diorama retained.");
                 Close();
             }
         }

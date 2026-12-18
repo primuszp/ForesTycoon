@@ -439,6 +439,7 @@ namespace ForesTycoon
                 focusedActor = null;
                 FrameCompactEstate();
                 simulationClock.Reset(world.SimulationTick); frameClock.Reset();
+                quickSaveQueued = false;   // a world swap or reset drops the queued tick-boundary save with the other actions
                 world.Graphics.ForestQuality.Reset();
                 forestFrameTiming?.Discard();
                 nextForestMemorySample = 0;
@@ -851,9 +852,10 @@ namespace ForesTycoon
                 return;
             }
             bool undoBoundary = e.Key == Keys.Backspace || e.Key == Keys.Z && (e.Modifiers & KeyModifiers.Control) != 0;
-            if (management.Selection.Drawing && (e.Key is Keys.Enter or Keys.KeyPadEnter || undoBoundary)) {
+            if (management.Selection.Drawing && (e.Key is Keys.Enter or Keys.KeyPadEnter or Keys.Escape || undoBoundary)) {
                 if (!e.IsRepeat) {
-                    if (undoBoundary) management.Selection.UndoPoint(world);
+                    if (undoBoundary) management.Selection.UndoStroke(world);
+                    else if (e.Key == Keys.Escape) management.Selection.EndBoundary();
                     else CompartmentPanel.ConfirmBoundary(world, management.Selection, management.SelectTile);
                 }
                 return;

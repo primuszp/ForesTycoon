@@ -81,7 +81,7 @@ sealed partial class Viewport
         int next = world.Logistics.Compartments.Count + 1;
         for (int i = 0; i < suggestionEdges.Length; i++)
             plates.Add(new(suggestions[i].Tiles, suggestionEdges[i], CompartmentPanel.Colour(next + i),
-                Proposed: i != hoveredSuggestion, Lit: i == hoveredSuggestion));
+                Proposed: i != hoveredSuggestion, Lit: i == hoveredSuggestion, Filled: true));
     }
 
     private void DrawSuggestionOutlines()

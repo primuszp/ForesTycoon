@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using ImGuiNET;
@@ -100,7 +100,7 @@ sealed partial class Viewport
         if (ActionButton("Kezelési terv", GameIcon.Calendar, "Évekre ütemezett beavatkozások", active: showTreatmentPlan))
             showTreatmentPlan = !showTreatmentPlan;
         ImGui.SameLine();
-        if (ActionButton("Határ", GameIcon.Inspect, "Húzd a sarokpontokat a terepen"))
+        if (ActionButton("Határ", GameIcon.Inspect, "Ecsettel: kívülről húzva hozzáadsz, belülről elveszel"))
             management.Selection.EditBoundary(world);
         ImGui.SameLine();
         DrawSplitAndMerge(parcel, (n, i, h, e) => ActionButton(n, i, h, e));
@@ -229,7 +229,7 @@ sealed partial class Viewport
     {
         var selection = management.Selection;
         selection.Select(world, management.SelectedTile);
-        if (selection.Drawing) selection.TracePoint(world, tile, first);
+        if (selection.Drawing) selection.Paint(world, tile, first);
         else if (first) { management.SelectTile(tile); selection.Select(world, tile); }
     }
 
@@ -279,12 +279,15 @@ sealed partial class Viewport
             }
             return;
         }
-        if (HudTheme.LabeledIconButton("Új határ", GameIcon.Inspect, false, 26f, "Kattints sorban a sarokpontokra a terepen, vagy húzz szabadkézi vonalat."))
+        if (HudTheme.LabeledIconButton("Új határ", GameIcon.Inspect, false, 26f, "Fesd fel a csempéket a terepen, vagy rajzold körbe a területet."))
             selection.BeginBoundary();
         ImGui.SameLine();
         if (HudTheme.LabeledIconButton("Nyilvántartás", GameIcon.Forestry, showCompartmentRegister, 26f, "Minden részlet adatai egy táblában."))
             showCompartmentRegister = !showCompartmentRegister;
         if (selection.Parcel == null) { ImGui.SameLine(); ImGui.TextDisabled("Kattints egy részletre a terepen."); DrawSuggestionTools(); return; }
+        ImGui.SameLine();
+        if (HudTheme.LabeledIconButton("Határ szerkesztése", GameIcon.Inspect, false, 26f, "Kívülről húzva csempéket adsz a részlethez, belülről húzva elveszel."))
+            { selection.EditBoundary(world); return; }
         if (selection.Preview != null || selection.Computing) DrawParcelPreviewTools();
         DrawSuggestionTools();
     }
@@ -324,7 +327,7 @@ sealed partial class Viewport
     // The compartment layer (P): in ordinary play every compartment keeps a thin line in its colour and its name.
     private bool showCompartmentLayer = true;
     private bool CompartmentLayerShown => showCompartmentLayer && !showManagement && !ShowCompartmentPlates;
-    // Split cuts across the longer axis at the median; merge offers each touching neighbour whose union stays convex.
+    // Split cuts across the longer axis at the median; merge offers each touching neighbour whose union stays in one piece.
     private void DrawSplitAndMerge(ForestCompartment parcel, Func<string, GameIcon, string, bool, bool> ActionButton)
     {
         var log = world.Logistics;
@@ -332,7 +335,7 @@ sealed partial class Viewport
         var halves = CompartmentSelection.Halves(parcel, columns, rows);
         string busy = log.BoundaryChangeProblem(parcel, halves?[0].Tiles ?? parcel.Tiles);
         if (ActionButton("Megosztás", GameIcon.Inspect,
-            halves == null ? "Túl kicsi vagy nem konvex részlet, nem osztható ketté." : busy ?? $"Kettévágás a hosszabbik tengely közepén · #{parcel.Number}: {halves[0].Tiles.Length} csempe, új részlet: {halves[1].Tiles.Length} csempe",
+            halves == null ? "Túl kicsi, vagy a felezés szétszakítaná." : busy ?? $"Kettévágás a hosszabbik tengely közepén · #{parcel.Number}: {halves[0].Tiles.Length} csempe, új részlet: {halves[1].Tiles.Length} csempe",
             halves != null && busy == null))
             world.QueueSplit(parcel, halves[0].Corners, halves[1].Corners);
         ImGui.SameLine();
@@ -426,12 +429,12 @@ sealed partial class Viewport
             // With a work tool in hand only the compartments that are due for that work keep their full colour.
             bool dim = toolWork != null && (state != CompartmentState.Due || due.Work != toolWork);
             var colour = todo ? StateColour(state, due) : CompartmentPanel.Colour(parcel.Number);
-            plates.Add(new(parcel.Tiles, edges, dim ? System.Drawing.Color.FromArgb(110, colour) : colour, Proposed: dim, Lit: parcel == hovered));
+            plates.Add(new(parcel.Tiles, edges, dim ? System.Drawing.Color.FromArgb(110, colour) : colour, Proposed: dim, Lit: parcel == hovered, Filled: todo));
         }
         if (!management.Selection.Drawing) AddSuggestionPlates(plates);
         // A forestry tool over open ground works on a rectangle: it lies on the ground in the tool's colour.
         if (fieldShown && fieldScope.Parcel == null && fieldTiles.Length > 0)
-            plates.Add(new(fieldTiles, fieldEdges, fieldTint, Lit: true));
+            plates.Add(new(fieldTiles, fieldEdges, fieldTint, Filled: true));
     }
 
     /// <summary>The compartment under the pointer, when the pointer is on the map and no boundary is being drawn.</summary>
@@ -473,16 +476,11 @@ sealed partial class Viewport
         var draw = ImGui.GetBackgroundDrawList();
         uint ink = ImGui.GetColorU32(selection.Error == null ? HudTheme.AmberAccent : HudTheme.Bad);
         if (selection.Drawing) {
-            var corners = selection.Corners;
-            if (corners.Count == 0) return;
-            // The draft line lies on the ground (Terrain.DrawParcelGround); a screen overlay would cut across the trees.
-            for (int i = 0; i < corners.Count; i++) FieldMarker(FieldPoint(corners[i]),ink,i == 0);
-            int count = selection.DraftTiles?.Count ?? 0;
-            string area = count == 0 ? $"{corners.Count} pont" : $"{count} csempe · {count * world.TileArea / 10000:0.##} ha";
-            string hint = selection.BoundaryClosed ? "Húzd a sarkokat · Enter ment" :
-                corners.Count >= 3 ? "Kattints a kezdőpontra" : "Jelöld a következő sarkot";
-            PlaceWorldLabel(corners[^1], selection.Error ?? $"{area} · {hint}",
-                selection.Error == null ? SelectionStyle.Sand : SelectionStyle.Clay, out _);
+            // The draft itself lies on the ground (Terrain.DrawParcelGround); only its size or a refused stroke is told here.
+            int count = selection.DraftTiles.Count;
+            if (count == 0 && selection.Error == null) return;
+            PlaceScreenLabel(count == 0 ? ImGui.GetMousePos() : OutlineTop(edges), selection.Error ??
+                $"{count} csempe · {count * world.TileArea / 10000:0.##} ha · Enter ment", selection.Error == null ? SelectionStyle.Sand : SelectionStyle.Clay, out _);
             return;
         }
         // The boundary itself lies on the ground (Terrain.DrawParcelGround); here only its top carries the label.

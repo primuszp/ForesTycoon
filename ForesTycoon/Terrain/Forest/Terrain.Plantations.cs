@@ -9,7 +9,6 @@ namespace ForesTycoon
     {
         private sealed class PlantationGeometry : IDisposable
         {
-            internal readonly VertexBuffer Fill = new(PrimitiveTopology.Triangles);
             internal readonly VertexBuffer Lines = new(PrimitiveTopology.Lines);
             internal ulong DesignationVersion, TerrainVersion;
             internal int CompartmentCount, FenceRevision;
@@ -17,10 +16,10 @@ namespace ForesTycoon
             internal bool ShowMarkers;
             internal double NextRowChange = double.PositiveInfinity;
             internal bool Ready;
-            public void Dispose() { Fill.Dispose(); Lines.Dispose(); }
+            public void Dispose() { Lines.Dispose(); }
         }
         private readonly Dictionary<TerrainChunk, PlantationGeometry> plantationGeometry = new();
-        private readonly List<Vertex> plantationFill = new(), plantationLines = new();
+        private readonly List<Vertex> plantationLines = new();
         internal int PlantationMeshRebuilds { get; private set; }
 
         internal void DrawPlantations(ForestSystem forest, GraphicsSettings graphics, ForestryLogistics logistics)
@@ -34,7 +33,7 @@ namespace ForesTycoon
                     plantationGeometry.Add(chunk, mesh = new());
                 if (!mesh.Ready || mesh.ShowMarkers != graphics.ShowPlantations || mesh.FenceRevision != (logistics?.FenceRevision ?? 0) || logistics?.FenceWearClock >= mesh.NextBreach || forest.ForestYear >= mesh.NextRowChange || mesh.CompartmentCount != (logistics?.Compartments.Count ?? 0) || mesh.DesignationVersion != forest.PlantationRevision || mesh.TerrainVersion != chunk.PropVersion)
                 {
-                    plantationFill.Clear(); plantationLines.Clear();
+                    plantationLines.Clear();
                     mesh.NextBreach = double.PositiveInfinity;
                     mesh.NextRowChange = double.PositiveInfinity;
                     foreach (int id in chunk.TileIds)
@@ -42,7 +41,6 @@ namespace ForesTycoon
                         var compartment = logistics?.CompartmentAt(id);
                         if (logistics?.OutlineAt(id) is { } outline)
                             foreach (var (number, span) in outline) {
-                                if (graphics.ShowPlantations) Line(tiles[id], span.U0, span.V0, span.U1, span.V1, CompartmentPanel.Colour(number));
                                 if (logistics.FencedCompartments.Contains(number)) {
                                     double breach = logistics.BreachAt(number, id);
                                     bool intact = logistics.FenceWearClock < breach;
@@ -60,19 +58,6 @@ namespace ForesTycoon
                         Tile tile = tiles[id];
                         if (!roads.Has(id))
                         {
-                            // Sample the actual terrain diagonal, including nonplanar slopes.
-                            Point(plantationFill, tile, 0, 0, Color.FromArgb(35, 238, 199, 78));
-                            Point(plantationFill, tile, 1, 0, Color.FromArgb(35, 238, 199, 78));
-                            Point(plantationFill, tile, .5f, .5f, Color.FromArgb(35, 238, 199, 78));
-                            Point(plantationFill, tile, 1, 0, Color.FromArgb(35, 238, 199, 78));
-                            Point(plantationFill, tile, 1, 1, Color.FromArgb(35, 238, 199, 78));
-                            Point(plantationFill, tile, .5f, .5f, Color.FromArgb(35, 238, 199, 78));
-                            Point(plantationFill, tile, 1, 1, Color.FromArgb(35, 238, 199, 78));
-                            Point(plantationFill, tile, 0, 1, Color.FromArgb(35, 238, 199, 78));
-                            Point(plantationFill, tile, .5f, .5f, Color.FromArgb(35, 238, 199, 78));
-                            Point(plantationFill, tile, 0, 1, Color.FromArgb(35, 238, 199, 78));
-                            Point(plantationFill, tile, 0, 0, Color.FromArgb(35, 238, 199, 78));
-                            Point(plantationFill, tile, .5f, .5f, Color.FromArgb(35, 238, 199, 78));
                             for (int row = 0; row < ForestTreeStore.PlantingRows; row++)
                             {
                                 float v = (row + .5f) / ForestTreeStore.PlantingRows;
@@ -90,14 +75,14 @@ namespace ForesTycoon
                         if (!SameArea(u, vTile + 1, plot.AreaId)) Line(tile, 1, 1, 0, 1, edge);
                         if (!SameArea(u - 1, vTile, plot.AreaId)) Line(tile, 0, 1, 0, 0, edge);
                     }
-                    mesh.Fill.SetData(plantationFill.ToArray(), false); mesh.Lines.SetData(plantationLines.ToArray(), false);
+                    mesh.Lines.SetData(plantationLines.ToArray(), false);
                     mesh.ShowMarkers = graphics.ShowPlantations;
                     mesh.FenceRevision = logistics?.FenceRevision ?? 0;
                     mesh.CompartmentCount = logistics?.Compartments.Count ?? 0;
                     mesh.Ready = true; mesh.DesignationVersion = forest.PlantationRevision; mesh.TerrainVersion = chunk.PropVersion;
                     PlantationMeshRebuilds++;
                 }
-                mesh.Fill.DrawArray(); mesh.Lines.DrawArray();
+                mesh.Lines.DrawArray();
             }
             bool SameArea(int u, int v, int area) => data.CheckTile(u, v)
                 && forest.TryGetPlantation(data.GetTile(u, v).Id, out var plot) && plot.AreaId == area;
@@ -133,7 +118,7 @@ namespace ForesTycoon
         private IEnumerable<int> DisposePlantationsWork()
         {
             foreach (var geometry in plantationGeometry.Values) { geometry.Dispose(); yield return 1; }
-            plantationGeometry.Clear(); plantationFill.Clear(); plantationLines.Clear();
+            plantationGeometry.Clear(); plantationLines.Clear();
         }
     }
 }

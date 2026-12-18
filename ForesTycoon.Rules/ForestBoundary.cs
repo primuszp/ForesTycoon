@@ -43,16 +43,24 @@ public static class ForestBoundary
         }
     }
 
-    // A compartment's border runs along tile edges, so a road can always follow it. It sits a little inside the
-    // compartment, so two neighbours draw two parallel lines in their own colours, and every corner turns in a
+    // A compartment's border runs on its tile edges, so a road can always follow it, and every corner turns in a
     // short arc. The world-space path is cut at tile edges into per-tile spans.
-    public static IEnumerable<Span> TileOutline(int[] tiles, int rows, float inset = .1f, float radius = .3f)
+    // The hair of inset keeps each span in an owned tile and tells a convex corner from an inner one.
+    public const float EdgeInset = .002f, CornerRadius = .15f;
+    public static IEnumerable<Span> TileOutline(int[] tiles, int rows, float inset = EdgeInset, float radius = CornerRadius)
+    {
+        var spans = new List<Span>();
+        Trace(tiles, rows, inset, radius, (ax, ay, bx, by) => Cut(spans, rows, ax, ay, bx, by));
+        return spans;
+    }
+
+    // The same path as TileOutline, as world-space segments in tile units.
+    private static void Trace(int[] tiles, int rows, float inset, float radius, Action<float, float, float, float> segment)
     {
         var owned = tiles.ToHashSet();
         (int X, int Y)[] corners = [(0,0), (1,0), (1,1), (0,1)];
         (int X, int Y)[] normals = [(0,-1), (1,0), (0,1), (-1,0)];
         bool Has(int x, int y) => x >= 0 && (uint)y < (uint)rows && owned.Contains(x * rows + y);
-        var spans = new List<Span>();
         foreach (int tile in tiles) {
             int x = tile / rows, y = tile % rows;
             for (int i = 0; i < 4; i++) {
@@ -65,7 +73,7 @@ public static class ForestBoundary
                 float start = Turn(-dx, -dy), end = Turn(dx, dy);
                 float ax = x+a.X-n.X*inset, ay = y+a.Y-n.Y*inset, bx = x+b.X-n.X*inset, by = y+b.Y-n.Y*inset;
                 float s0 = float.IsNaN(start) ? 0 : start + radius, s1 = float.IsNaN(end) ? 1 : 1 - end - radius;
-                Cut(spans, rows, ax+dx*s0, ay+dy*s0, ax+dx*s1, ay+dy*s1);
+                segment(ax+dx*s0, ay+dy*s0, ax+dx*s1, ay+dy*s1);
                 if (float.IsNaN(end)) continue;
                 // The arc to the next side: inward at a convex corner, outward at an inner one.
                 float qx = bx-dx*end, qy = by-dy*end, turn = end > 0 ? -1 : 1;
@@ -74,12 +82,116 @@ public static class ForestBoundary
                     float t = k/6f, u = 1-t;
                     float nx = u*u*(qx-dx*radius) + 2*u*t*qx + t*t*(qx+turn*n.X*radius);
                     float ny = u*u*(qy-dy*radius) + 2*u*t*qy + t*t*(qy+turn*n.Y*radius);
-                    Cut(spans, rows, px, py, nx, ny);
+                    segment(px, py, nx, ny);
                     px = nx; py = ny;
                 }
             }
         }
-        return spans;
+    }
+
+    /// <summary>
+    /// The ground inside TileOutline, for a fill that stops at the rounded line. Tiles whose whole 3×3 neighbourhood is owned
+    /// are full and absent from the result; every other owned tile maps to triangles in its own (u,v), six floats each.
+    /// An inner corner's arc bulges a little into the empty tile across it: that tile is in the result too, with its sliver.
+    /// shortcut: a hole's loop is not subtracted (compartments have a single perimeter); subtract hole loops if fields gain holes.
+    /// </summary>
+    public static Dictionary<int, float[]> InsetFill(int[] tiles, int rows, float inset = EdgeInset, float radius = CornerRadius)
+    {
+        var next = new Dictionary<(int, int), (float X, float Y)>();
+        static (int, int) Key(float x, float y) => ((int)MathF.Round(x * 1000), (int)MathF.Round(y * 1000));
+        Trace(tiles, rows, inset, radius, (ax, ay, bx, by) => next[Key(ax, ay)] = (bx, by));
+        var loops = new List<List<(float X, float Y)>>();
+        var seen = new HashSet<(int, int)>();
+        foreach (var start in next.Keys) {
+            if (seen.Contains(start)) continue;
+            var loop = new List<(float X, float Y)>();
+            for (var key = start; seen.Add(key) && next.TryGetValue(key, out var p); key = Key(p.X, p.Y)) loop.Add(p);
+            if (loop.Count >= 3) loops.Add(loop);
+        }
+        var owned = tiles.ToHashSet();
+        bool Has(int x, int y) => x >= 0 && (uint)y < (uint)rows && owned.Contains(x * rows + y);
+        var result = new Dictionary<int, float[]>();
+        var triangles = new List<float>();
+        foreach (int tile in tiles) {
+            int x = tile / rows, y = tile % rows;
+            bool full = true;
+            for (int i = -1; i <= 1 && full; i++) for (int j = -1; j <= 1; j++) full &= Has(x + i, y + j);
+            if (full) continue;
+            triangles.Clear();
+            foreach (var loop in loops) {
+                var piece = ClipToBox(loop, x, y, x + 1, y + 1);
+                if (piece.Count >= 3) EarClip(piece, triangles, x, y);
+            }
+            result[tile] = triangles.ToArray();
+        }
+        foreach (int tile in tiles) {
+            int x = tile / rows, y = tile % rows;
+            for (int i = -1; i <= 1; i += 2) for (int j = -1; j <= 1; j += 2) {
+                // The empty diagonal of an inner corner: both tiles beside it are owned, so it lies on the map.
+                if (Has(x + i, y + j) || !Has(x + i, y) || !Has(x, y + j)) continue;
+                int corner = (x + i) * rows + y + j;
+                if (result.ContainsKey(corner)) continue;
+                triangles.Clear();
+                foreach (var loop in loops) {
+                    var piece = ClipToBox(loop, x + i, y + j, x + i + 1, y + j + 1);
+                    if (piece.Count >= 3) EarClip(piece, triangles, x + i, y + j);
+                }
+                result[corner] = triangles.ToArray();
+            }
+        }
+        return result;
+    }
+
+    // Sutherland–Hodgman against an axis-aligned box: any polygon, convex window.
+    private static List<(float X, float Y)> ClipToBox(List<(float X, float Y)> polygon, float x0, float y0, float x1, float y1)
+    {
+        var result = polygon;
+        for (int side = 0; side < 4 && result.Count > 0; side++) {
+            float Inside((float X, float Y) p) => side switch { 0 => p.X - x0, 1 => x1 - p.X, 2 => p.Y - y0, _ => y1 - p.Y };
+            var input = result;
+            result = new List<(float X, float Y)>(input.Count + 4);
+            for (int i = 0; i < input.Count; i++) {
+                var a = input[i]; var b = input[(i + 1) % input.Count];
+                float da = Inside(a), db = Inside(b);
+                if (da >= 0) result.Add(a);
+                if (da >= 0 != db >= 0) { float t = da / (da - db); result.Add((a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t)); }
+            }
+        }
+        return result;
+    }
+
+    // Ear clipping of one simple polygon; collinear and repeated points drop out as zero-area ears.
+    private static void EarClip(List<(float X, float Y)> polygon, List<float> triangles, float originX, float originY)
+    {
+        static float Cross((float X, float Y) a, (float X, float Y) b, (float X, float Y) c) => (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+        float area = 0;
+        for (int i = 0; i < polygon.Count; i++) area += Cross((0, 0), polygon[i], polygon[(i + 1) % polygon.Count]);
+        if (MathF.Abs(area) < 1e-7f) return;
+        float sign = MathF.Sign(area);
+        var index = Enumerable.Range(0, polygon.Count).ToList();
+        void Emit(params (float X, float Y)[] points) { foreach (var p in points) { triangles.Add(p.X - originX); triangles.Add(p.Y - originY); } }
+        while (index.Count > 3) {
+            bool clipped = false;
+            for (int i = 0; i < index.Count && !clipped; i++) {
+                var a = polygon[index[(i + index.Count - 1) % index.Count]]; var b = polygon[index[i]]; var c = polygon[index[(i + 1) % index.Count]];
+                float turn = Cross(a, b, c) * sign;
+                if (turn < 0) continue;
+                if (turn > 1e-9f) {
+                    bool blocked = false;
+                    foreach (int k in index) {
+                        var p = polygon[k];
+                        if (p == a || p == b || p == c) continue;
+                        if (Cross(a, b, p) * sign > 0 && Cross(b, c, p) * sign > 0 && Cross(c, a, p) * sign > 0) { blocked = true; break; }
+                    }
+                    if (blocked) continue;
+                    Emit(a, b, c);
+                }
+                index.RemoveAt(i); clipped = true;
+            }
+            if (!clipped) break;
+        }
+        // A polygon with no ear left (numerical noise) closes as a fan rather than leaving a hole.
+        for (int i = 1; i + 1 < index.Count; i++) Emit(polygon[index[0]], polygon[index[i]], polygon[index[i + 1]]);
     }
 
     // One world-space segment, in tile units, cut where it crosses a tile edge.
@@ -148,9 +260,27 @@ public static class ForestBoundary
         void Visit(int id) { if (tiles.Contains(id) && reached.Add(id)) pending.Push(id); }
     }
 
+    /// <summary>Ends a boundary array that lists the tiles themselves instead of corner points: a free, brushed shape.</summary>
+    public const int TileListEnd = -1;
+    public const int MinTiles = 3;
+
+    /// <summary>The stored form of a footprint: its corner points when the convex hull gives back exactly these tiles, otherwise the tile list.</summary>
+    public static int[] Encode(IReadOnlyCollection<int> tiles, int columns, int rows)
+    {
+        var sorted = tiles.Order().ToArray();
+        var hull = ConvexHull(sorted, rows);
+        return TryFill(hull, columns, rows, out var filled) && filled.Order().SequenceEqual(sorted) ? hull : [.. sorted, TileListEnd];
+    }
+
     public static bool TryFill(int[] corners, int columns, int rows, out int[] tiles)
     {
         tiles = Array.Empty<int>();
+        if (corners is { Length: > MinTiles } && corners[^1] == TileListEnd) {
+            var listed = corners[..^1].ToHashSet();
+            if (listed.Count != corners.Length - 1 || listed.Any(t => (uint)t >= (uint)(columns * rows)) || !HasSinglePerimeter(listed, rows)) return false;
+            tiles = listed.Order().ToArray();
+            return true;
+        }
         if (corners == null || corners.Length < 3 || corners.Any(t => (uint)t >= (uint)(columns * rows)) ||
             corners.Distinct().Count() != corners.Length) return false;
         var p = corners.Select(t => (X: t / rows, Y: t % rows)).ToArray();

@@ -62,7 +62,6 @@ internal sealed class CompartmentPanel
     internal void MapOverlay(GameWorld world, Vec2 origin, float cell, int rows, int hovered, bool tracing)
     {
         var draw = ImGui.GetWindowDrawList();
-        Vec2 At(int id) => origin + new Vec2(id / rows + .5f, id % rows + .5f) * cell;
         void Lines(ForestBoundary.Span[] outline, uint tint, float width)
         {
             foreach (var line in outline) {
@@ -76,15 +75,9 @@ internal sealed class CompartmentPanel
             Lines(parcel == Selection.Parcel ? Selection.Outline : parcel.Outline, tint, parcel == Selection.Parcel ? 3 : 1);
         }
         if (!Selection.Drawing) return;
-        var corners = Selection.Corners;
-        if (hovered >= 0 && tracing) Selection.TracePoint(world, hovered, ImGui.IsMouseClicked(ImGuiMouseButton.Left));
+        if (hovered >= 0 && tracing) Selection.Paint(world, hovered, ImGui.IsMouseClicked(ImGuiMouseButton.Left));
         if (ImGui.IsMouseReleased(ImGuiMouseButton.Left)) Selection.ReleaseStroke(world);
         Lines(Selection.DraftOutline, 0xff80e4ff, 2);
-        for (int i = 0; i < corners.Count; i++) {
-            draw.AddCircleFilled(At(corners[i]), 3, 0xff80e4ff);
-            if (!Selection.BoundaryClosed && i > 0) draw.AddLine(At(corners[i - 1]), At(corners[i]), 0xff80e4ff, 2);
-        }
-        if (!Selection.BoundaryClosed && hovered >= 0 && corners.Count != 0) draw.AddLine(At(corners[^1]), At(hovered), 0xff80e4ff);
     }
 
     internal void Draw(GameWorld world, int selected, Action<int> select, Action<int[]> define = null, Action<int> reviewHarvest = null)
@@ -118,7 +111,7 @@ internal sealed class CompartmentPanel
         ImGui.SeparatorText("Erdőrészlet");
         if (!drawing) {
             if (ImGui.SmallButton("Új részlethatár")) Selection.BeginBoundary();
-            if (parcel != null && ImGui.SmallButton("Határ javítása")) Selection.EditBoundary(world);
+            if (parcel != null && ImGui.SmallButton("Határ szerkesztése")) Selection.EditBoundary(world);
         } else {
             DrawBoundaryTools(world, Selection, select, define);
         }
@@ -227,26 +220,21 @@ internal sealed class CompartmentPanel
 
     internal static void ConfirmBoundary(GameWorld world, CompartmentSelection selection, Action<int> select, Action<int[]> define = null)
     {
-        if (!selection.BoundaryClosed) { selection.CloseBoundary(world); return; }
         int tile = selection.FinishBoundary(world, define ?? world.QueueCompartment);
         if (tile >= 0) select(tile);
     }
 
     internal static void DrawBoundaryTools(GameWorld world, CompartmentSelection selection, Action<int> select, Action<int[]> define = null)
     {
-        if (selection.BoundaryClosed && selection.Error != null)
-            ImGui.TextWrapped("Javítandó határ. Húzd arrébb a sarokpontot, vagy vond vissza a módosítást.");
-        else if (selection.BoundaryClosed)
-            ImGui.TextWrapped($"Zárt terület · {selection.DraftTiles?.Count ?? 0} csempe. A sarokpontokat húzással javíthatod.");
-        else ImGui.TextWrapped($"Rajzolj körbe, vagy kattints a sarkokra. Lezárás a kezdőponttal vagy Enterrel · {selection.Corners.Count} pont");
-        ImGui.BeginDisabled(selection.DraftOutline.Length == 0);
-        if (ImGui.SmallButton(selection.BoundaryClosed ? "Részlet mentése · Enter" : "Határ lezárása · Enter"))
-            ConfirmBoundary(world, selection, select, define);
+        int count = selection.DraftTiles.Count;
+        ImGui.TextWrapped(count == 0 ? "Húzd az egeret a csempéken. Ha körberajzolsz egy területet, a belseje is bekerül."
+            : $"{count} csempe · {count * world.TileArea / 10000:0.##} ha. Kívülről húzva hozzáadsz, belülről húzva elveszel.");
+        ImGui.BeginDisabled(!selection.CanSave);
+        if (ImGui.SmallButton("Részlet mentése · Enter")) ConfirmBoundary(world, selection, select, define);
         ImGui.EndDisabled(); ImGui.SameLine();
-        if (ImGui.SmallButton("Visszavonás · Backspace")) selection.UndoPoint(world);
-        if (selection.BoundaryClosed && ImGui.SmallButton("Rajzolás folytatása")) selection.ReopenBoundary();
+        if (ImGui.SmallButton("Visszavonás · Backspace")) selection.UndoStroke(world);
         ImGui.SameLine();
-        if (ImGui.SmallButton("Mégse")) selection.EndBoundary();
+        if (ImGui.SmallButton("Mégse · Esc")) selection.EndBoundary();
         if (selection.Error != null) ImGui.TextWrapped(selection.Error);
     }
 

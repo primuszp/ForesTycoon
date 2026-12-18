@@ -223,7 +223,7 @@ public class ForestryOfficeTests
             Assert.All(p.Tiles, t => Assert.Null(world.Logistics.CompartmentAt(t)));
             Assert.All(p.Tiles, t => Assert.False(world.IsRoadTile(t)));
             Assert.All(p.Tiles, t => Assert.True(used.Add(t)));
-            Assert.True(CompartmentSelection.Convex(p.Corners, world.Map.Settings.TileRows));
+            Assert.True(CompartmentAndFreightTests.Convex(p.Corners, world.Map.Settings.TileRows));
             Assert.Contains(p.Tiles, world.Logistics.InOverland);
         }
         int before = world.Logistics.Compartments.Count;
@@ -250,7 +250,7 @@ public class ForestryOfficeTests
         Assert.All(pieces.SelectMany(p => p), t => Assert.Contains(t, l));
         foreach (var p in pieces) {
             var corners = ForestBoundary.ConvexHull(p, rows);
-            Assert.True(CompartmentSelection.Convex(corners, rows));
+            Assert.True(CompartmentAndFreightTests.Convex(corners, rows));
             Assert.True(ForestBoundary.TryFill(corners, 16, rows, out var filled));
             Assert.Equal(p.Order(), filled.Order());
         }
@@ -264,15 +264,36 @@ public class ForestryOfficeTests
         int[] tiles = [2 * rows + 2, 3 * rows + 2, 4 * rows + 2, 2 * rows + 3, 2 * rows + 4];
         var spans = ForestBoundary.TileOutline(tiles, rows).ToList();
         Assert.All(spans, s => Assert.True(s.U0 is >= 0 and <= 1 && s.V0 is >= 0 and <= 1 && s.U1 is >= 0 and <= 1 && s.V1 is >= 0 and <= 1));
-        Assert.All(spans, s => Assert.Contains(s.Tile, tiles));
+        // Spans stay in the owned tiles, but the inner arc bulges into the empty tile (3,3) across the L's bend.
+        Assert.All(spans, s => Assert.Contains(s.Tile, tiles.Append(3 * rows + 3)));
         // Every end meets exactly one other end: one closed loop.
         var ends = spans.SelectMany(s => new[] { (MathF.Round(s.Tile / rows + s.U0, 3), MathF.Round(s.Tile % rows + s.V0, 3)),
             (MathF.Round(s.Tile / rows + s.U1, 3), MathF.Round(s.Tile % rows + s.V1, 3)) }).ToList();
         Assert.All(ends.GroupBy(e => e), g => Assert.Equal(2, g.Count()));
-        // The line sits inside: nothing lies on the outer tile edges.
-        Assert.DoesNotContain(ends, e => e.Item1 is 2f or 5f || e.Item2 is 2f or 5f);
-        // Corners are arcs: the sharp inset corner of the L's outer bend is not on the line.
-        Assert.DoesNotContain(ends, e => Math.Abs(e.Item1 - 2.1f) < .01f && Math.Abs(e.Item2 - 2.1f) < .01f);
+        // The line runs on the tile edges; only an arc leaves them, by a quarter of its radius at most.
+        Assert.All(ends, e => Assert.True(Math.Min(Math.Abs(e.Item1 - MathF.Round(e.Item1)), Math.Abs(e.Item2 - MathF.Round(e.Item2))) < .042f));
+        // Corners are arcs: the sharp corner of the L's outer bend is not on the line.
+        Assert.DoesNotContain(ends, e => Math.Abs(e.Item1 - 2f) < .01f && Math.Abs(e.Item2 - 2f) < .01f);
+    }
+
+    [Theory]
+    // With inset ε = .002 and r = .15 each arc cuts or adds r²/6 = .00375.
+    // A 3×3 square: (3 - 2ε)² less four corner arcs. Its middle tile stays whole.
+    [InlineData(new[] { 0, 1, 2, 16, 17, 18, 32, 33, 34 }, 2.996 * 2.996 - 4 * .00375)]
+    // The L: a 2.996 × .996 bar and a .996 × 2 leg, five convex arcs cut, the inner arc adds one back.
+    [InlineData(new[] { 34, 50, 66, 35, 36 }, 2.996 * .996 + .996 * 2 - 5 * .00375 + .00375)]
+    public void InsetFillCoversExactlyTheGroundInsideTheRoundedLine(int[] tiles, double expected)
+    {
+        const int rows = 16;
+        var fill = ForestBoundary.InsetFill(tiles, rows);
+        double area = tiles.Length - fill.Keys.Count(tiles.Contains);
+        foreach (var triangles in fill.Values) {
+            Assert.All(triangles, c => Assert.InRange(c, -1e-4f, 1 + 1e-4f));
+            for (int t = 0; t < triangles.Length; t += 6)
+                area += Math.Abs((triangles[t+2] - triangles[t]) * (triangles[t+5] - triangles[t+1]) - (triangles[t+3] - triangles[t+1]) * (triangles[t+4] - triangles[t])) / 2;
+        }
+        // The arcs are six-piece polylines, a few thousandths short of the true curve.
+        Assert.Equal(expected, area, .002);
     }
 
     [Fact]

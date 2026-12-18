@@ -8,19 +8,23 @@ namespace ForesTycoon;
 internal sealed class CompartmentSelection
 {
     private ForestryLogistics owner;
-    internal readonly List<int> Corners = new();
     internal bool Drawing { get; private set; }
-    internal bool BoundaryClosed { get; private set; }
     internal ForestCompartment EditingBoundary { get; private set; }
-    private int strokeStart = -1, movingCorner = -1, movedFrom;
-    private bool strokeMoved;
-    private readonly Stack<(int Index, int Tile)> movedCorners = new();
+    /// <summary>Why the last stroke was taken back; the draft itself stays valid.</summary>
     internal string Error { get; private set; }
-    internal ForestBoundary.Span[] DraftOutline { get; private set; } = [];
+    /// <summary>Dims the ground around the selected compartment. Off where the pointer alone picks it.</summary>
+    internal bool Spotlight { get; init; } = true;
     internal ForestCompartment Parcel { get; private set; }
     internal ForestBoundary.Span[] Outline { get; private set; } = [];
     internal IReadOnlySet<int> SelectedTiles { get; private set; }
-    internal IReadOnlySet<int> DraftTiles { get; private set; }
+    // Replaced, never changed in place: the terrain caches its fill by the set itself.
+    internal HashSet<int> DraftTiles { get; private set; } = new();
+    internal ForestBoundary.Span[] DraftOutline { get; private set; } = [];
+    internal HashSet<int> StrokeBase { get; private set; }
+    internal bool CanSave => Drawing && StrokeBase == null && DraftTiles.Count >= ForestBoundary.MinTiles;
+    private readonly Stack<HashSet<int>> undo = new();
+    private bool strokeAdds;
+    private int strokeLast;
     internal CompartmentThinningPreview Preview { get; private set; }
     internal bool EditingStems => Preview != null || Computing;
     private WorkResult<CompartmentThinningPreview> pending;
@@ -53,119 +57,103 @@ internal sealed class CompartmentSelection
         if (Parcel == null) return;
         BeginBoundary();
         EditingBoundary = Parcel;
-        Corners.AddRange(Parcel.Corners); traced.AddRange(Parcel.Corners);
-        CloseBoundary(world);
+        SetDraft(world, Parcel.Tiles.ToHashSet());
     }
 
     internal void EndBoundary()
     {
-        Corners.Clear(); traced.Clear(); DraftOutline = []; DraftTiles = null; Error = null; Drawing = BoundaryClosed = false;
-        EditingBoundary = null; strokeStart = movingCorner = -1; movedCorners.Clear();
+        DraftTiles = new(); DraftOutline = []; StrokeBase = null; Error = null; Drawing = false;
+        EditingBoundary = null; undo.Clear();
     }
 
-    internal void TracePoint(GameWorld world, int tile, bool first)
+    private void SetDraft(GameWorld world, HashSet<int> tiles)
+    {
+        DraftTiles = tiles;
+        DraftOutline = Edges(tiles.ToArray(), world);
+    }
+
+    /// <summary>What the brush does on this tile: true adds, false takes away, null where another compartment owns it.</summary>
+    internal bool? BrushAt(GameWorld world, int tile) =>
+        world.Logistics.CompartmentAt(tile) is {} other && other != EditingBoundary ? null : StrokeBase != null ? strokeAdds : !DraftTiles.Contains(tile);
+
+    /// <summary>Paints while the button is down. A stroke begun outside the area adds tiles, one begun inside takes them away.</summary>
+    internal void Paint(GameWorld world, int tile, bool first)
     {
         if (!Drawing || tile < 0) return;
         if (first) {
-            if (!BoundaryClosed && Corners.Count >= 3 && tile == Corners[0]) {
-                CloseBoundary(world);
-                return;
+            Error = null;
+            strokeAdds = !DraftTiles.Contains(tile);
+            StrokeBase = DraftTiles; strokeLast = tile;
+        }
+        if (StrokeBase == null) return;
+        // A quick hand skips tiles between two frames: walk edge to edge so the stroke never breaks.
+        int rows = world.Map.Settings.TileRows;
+        int x = strokeLast / rows, y = strokeLast % rows, tx = tile / rows, ty = tile % rows;
+        int w = Math.Abs(tx - x), h = Math.Abs(ty - y), stepX = Math.Sign(tx - x), stepY = Math.Sign(ty - y);
+        HashSet<int> next = null;
+        for (int i = 0, j = 0; ; ) {
+            int id = x * rows + y;
+            if ((next ?? DraftTiles).Contains(id) != strokeAdds && BrushAt(world, id) != null) {
+                next ??= new(DraftTiles);
+                if (strokeAdds) next.Add(id); else next.Remove(id);
             }
-            strokeStart = tile; strokeMoved = false;
-            movingCorner = BoundaryClosed ? Corners.IndexOf(tile) : -1;
-            movedFrom = tile;
+            if (i == w && j == h) break;
+            if (j == h || i < w && (2 * i + 1) * h < (2 * j + 1) * w) { x += stepX; i++; } else { y += stepY; j++; }
         }
-        if (strokeStart < 0) return;
-        strokeMoved |= tile != strokeStart;
-        if (!BoundaryClosed) AddPoint(world, tile);
-        else if (movingCorner >= 0 && Corners[movingCorner] != tile) {
-            Corners[movingCorner] = tile;
-            UpdateBoundary(world);
-        }
+        strokeLast = tile;
+        if (next != null) SetDraft(world, next);
     }
 
-    internal bool ReleaseStroke(GameWorld world)
+    /// <summary>Ends the stroke: a drawn ring fills up; a stroke that would leave an invalid area is taken back with its reason.</summary>
+    internal void ReleaseStroke(GameWorld world)
     {
-        if (strokeStart < 0) return false;
-        if (movingCorner >= 0 && Corners[movingCorner] != movedFrom) movedCorners.Push((movingCorner, movedFrom));
-        strokeStart = movingCorner = -1;
-        return Drawing && !BoundaryClosed && strokeMoved && Corners.Count >= 3 && CloseBoundary(world);
-    }
-
-    internal bool CloseBoundary(GameWorld world)
-    {
-        UpdateBoundary(world);
-        if (DraftOutline.Length == 0) {
-            Error ??= "A lezáráshoz legalább három, területet közrefogó pont szükséges.";
-            return false;
-        }
-        BoundaryClosed = true;
-        return true;
-    }
-
-    internal void ReopenBoundary() { BoundaryClosed = false; movedCorners.Clear(); strokeStart = movingCorner = -1; }
-
-    internal void AddPoint(GameWorld world, int tile)
-    {
-        if (!Drawing || BoundaryClosed || tile < 0 || traced.Contains(tile)) return;
-        traced.Add(tile);
-        Rehull(world);
-    }
-
-    // A compartment is convex, so a wobbly hand stroke becomes the hull of everything it touched.
-    private readonly List<int> traced = new();
-    private void Rehull(GameWorld world)
-    {
+        if (StrokeBase is not {} before) return;
+        StrokeBase = null;
+        if (DraftTiles.SetEquals(before)) { SetDraft(world, before); return; }
         int rows = world.Map.Settings.TileRows;
-        Corners.Clear();
-        if (traced.Count > 0) {
-            var hull = ForestBoundary.ConvexHull(traced, rows);
-            int start = Math.Max(0, Array.IndexOf(hull, traced[0]));
-            for (int i = 0; i < hull.Length; i++) Corners.Add(hull[(start + i) % hull.Length]);
+        var holes = strokeAdds ? Holes(DraftTiles, rows) : [];
+        if (holes.Exists(t => BrushAt(world, t) == null)) Error = "A terület nem foghat közre másik részletet.";
+        else {
+            if (holes.Count > 0) SetDraft(world, DraftTiles.Concat(holes).ToHashSet());
+            if (DraftTiles.Count > 0 && !ForestBoundary.HasSinglePerimeter(DraftTiles, rows))
+                Error = strokeAdds ? "Az új rész nem ér össze a területtel. A széle mellől kezdd a festést."
+                    : "Ettől kettészakadna vagy kilyukadna a részlet.";
+            else if (EditingBoundary != null) Error = world.Logistics.BoundaryChangeProblem(EditingBoundary, DraftTiles.Order().ToArray());
         }
-        UpdateBoundary(world);
+        if (Error != null) SetDraft(world, before);
+        else undo.Push(before);
     }
 
-    internal void UndoPoint(GameWorld world)
+    // Free tiles that no path along tile edges connects to the outside of the area.
+    private static List<int> Holes(HashSet<int> tiles, int rows)
     {
-        if (movedCorners.TryPop(out var previous)) {
-            Corners[previous.Index] = previous.Tile; UpdateBoundary(world); return;
+        int x0 = tiles.Min(t => t / rows) - 1, x1 = tiles.Max(t => t / rows) + 1, y0 = tiles.Min(t => t % rows) - 1, y1 = tiles.Max(t => t % rows) + 1;
+        var outside = new HashSet<(int X, int Y)> { (x0, y0) };
+        var pending = new Stack<(int X, int Y)>(outside);
+        while (pending.TryPop(out var p)) {
+            Visit(p.X - 1, p.Y); Visit(p.X + 1, p.Y); Visit(p.X, p.Y - 1); Visit(p.X, p.Y + 1);
         }
-        if (Corners.Count == 0) return;
-        if (BoundaryClosed) { traced.Clear(); traced.AddRange(Corners); }
-        ReopenBoundary();
-        traced.RemoveAt(traced.Count - 1); Rehull(world);
+        var holes = new List<int>();
+        for (int x = x0 + 1; x < x1; x++) for (int y = y0 + 1; y < y1; y++)
+            if (!tiles.Contains(x * rows + y) && !outside.Contains((x, y))) holes.Add(x * rows + y);
+        return holes;
+        void Visit(int x, int y) {
+            // The ring around the area may lie off the map, where an id would name another tile.
+            bool inner = x > x0 && x < x1 && y > y0 && y < y1;
+            if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && !(inner && tiles.Contains(x * rows + y)) && outside.Add((x, y))) pending.Push((x, y));
+        }
     }
 
-    private void UpdateBoundary(GameWorld world)
+    internal void UndoStroke(GameWorld world)
     {
-        DraftOutline = []; DraftTiles = null;
         Error = null;
-        if (Corners.Count < 3) return;
-        int rows = world.Map.Settings.TileRows;
-        if (!ForestBoundary.TryFill(Corners.ToArray(), world.Map.Settings.TileColumns, rows, out var tiles)) {
-            Error = "A vonal önmagát metszi vagy nem zár közre területet."; return;
-        }
-        if (!Convex(Corners, rows)) {
-            Error = "Az erdőrészlet csak konvex lehet: minden sarok kifelé álljon."; return;
-        }
-        if (Array.Exists(tiles, t => world.Logistics.CompartmentAt(t) is {} owner && owner != EditingBoundary)) {
-            Error = "A határ átfed egy meglévő részlettel."; return;
-        }
-        if (EditingBoundary != null && world.Logistics.BoundaryChangeProblem(EditingBoundary, tiles) is {} problem) {
-            Error = problem; return;
-        }
-        var footprint = tiles.ToHashSet();
-        if (!ForestBoundary.HasSinglePerimeter(footprint, rows)) {
-            Error = "A keskeny átjárónál megszakad a részlethatár. Húzd kijjebb a vonalat, hogy egyetlen zárt területet kapj."; return;
-        }
-        DraftOutline = Edges(tiles, world);
-        DraftTiles = footprint;
+        if (StrokeBase is {} before) { StrokeBase = null; SetDraft(world, before); }
+        else if (undo.TryPop(out var previous)) SetDraft(world, previous);
     }
 
     /// <summary>
-    /// The two halves of a straight cut across the compartment's longer axis, at the median tile. A convex compartment
-    /// always gives two convex halves; null when a half would be too thin to stand alone or the parcel is not convex.
+    /// The two halves of a straight cut across the compartment's longer axis, at the median tile;
+    /// null when a half would be too small or fall apart.
     /// </summary>
     internal static (int[] Corners, int[] Tiles)[] Halves(ForestCompartment parcel, int columns, int rows)
     {
@@ -174,42 +162,21 @@ internal sealed class CompartmentSelection
         Func<int, int> along = Span(t => t / rows) >= Span(t => t % rows) ? t => t / rows : t => t % rows;
         int cut = tiles.Select(along).Order().ElementAt(tiles.Length / 2);
         var halves = new[] { tiles.Where(t => along(t) < cut).ToArray(), tiles.Where(t => along(t) >= cut).ToArray() };
-        var result = new (int[], int[])[2];
-        for (int i = 0; i < 2; i++) {
-            var corners = ForestBoundary.ConvexHull(halves[i], rows);
-            if (corners.Length < 3 || !ForestBoundary.TryFill(corners, columns, rows, out var filled) ||
-                filled.Length != halves[i].Length || !filled.All(halves[i].Contains)) return null;
-            result[i] = (corners, halves[i]);
-        }
-        return result;
+        if (halves.Any(h => h.Length < ForestBoundary.MinTiles || !ForestBoundary.HasSinglePerimeter(h.ToHashSet(), rows))) return null;
+        return halves.Select(h => (ForestBoundary.Encode(h, columns, rows), h)).ToArray();
     }
 
     internal static ForestBoundary.Span[] Edges(int[] tiles, GameWorld world) =>
         ForestBoundary.TileOutline(tiles, world.Map.Settings.TileRows).ToArray();
 
-    // Every turn goes the same way; straight-through corners are allowed. TryFill already rejected self-crossing.
-    internal static bool Convex(IReadOnlyList<int> corners, int rows)
-    {
-        int sign = 0;
-        for (int i = 0; i < corners.Count; i++) {
-            int a = corners[i], b = corners[(i + 1) % corners.Count], c = corners[(i + 2) % corners.Count];
-            long cross = (long)(b / rows - a / rows) * (c % rows - b % rows) - (long)(b % rows - a % rows) * (c / rows - b / rows);
-            int s = Math.Sign(cross);
-            if (s == 0) continue;
-            if (sign != 0 && s != sign) return false;
-            sign = s;
-        }
-        return true;
-    }
-
     internal int FinishBoundary(GameWorld world, Action<int[]> define)
     {
-        UpdateBoundary(world);
-        if (DraftOutline.Length == 0) return -1;
-        int anchor = Corners[0];
-        if (EditingBoundary != null) world.QueueBoundaryChange(EditingBoundary, Corners.ToArray());
-        else define(Corners.ToArray());
-        EndBoundary(); return anchor;
+        if (!CanSave) return -1;
+        var settings = world.Map.Settings;
+        var boundary = ForestBoundary.Encode(DraftTiles, settings.TileColumns, settings.TileRows);
+        if (EditingBoundary == null) define(boundary);
+        else if (!DraftTiles.SetEquals(EditingBoundary.Tiles)) world.QueueBoundaryChange(EditingBoundary, boundary);
+        EndBoundary(); return boundary[0];
     }
 
     internal void RequestPreview(GameWorld world, int tile, int percent, StemMarking marking = null, Action<StemMarking> onEdit = null)

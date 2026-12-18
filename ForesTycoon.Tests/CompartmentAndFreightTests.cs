@@ -3,27 +3,72 @@ namespace ForesTycoon.Tests;
 [SpeciesBook]
 public sealed class CompartmentAndFreightTests
 {
+    // Presses on the first tile, drags through the rest and lets go.
+    internal static void Stroke(CompartmentSelection selection, GameWorld world, params int[] tiles)
+    {
+        for (int i = 0; i < tiles.Length; i++) selection.Paint(world, tiles[i], i == 0);
+        selection.ReleaseStroke(world);
+    }
+
+    // Every turn goes the same way; straight-through corners are allowed.
+    internal static bool Convex(IReadOnlyList<int> corners, int rows)
+    {
+        var turns = Enumerable.Range(0, corners.Count).Select(i => {
+            int a = corners[i], b = corners[(i + 1) % corners.Count], c = corners[(i + 2) % corners.Count];
+            return Math.Sign((b / rows - a / rows) * (c % rows - b % rows) - (b % rows - a % rows) * (c / rows - b / rows));
+        });
+        return turns.Where(t => t != 0).Distinct().Count() == 1;
+    }
+
     [Fact]
-    public void ClickingStartClosesAnEditableBoundaryWithoutSaving()
+    public void BrushAddsFromOutsideTakesFromInsideAndUndoesWholeStrokes()
     {
         using var world = FoundationPersistenceTests.FlatWorld();
-        var selection = new CompartmentSelection();
-        selection.Select(world,-1);
-        selection.BeginBoundary();
-        foreach (int pt in new[]{34,98,102,38,34}) {
-            selection.TracePoint(world,pt,true);
-            selection.ReleaseStroke(world);
-        }
-        Assert.True(selection.BoundaryClosed);
-        Assert.Equal(4,selection.Corners.Count);
-        selection.TracePoint(world,34,true);
-        selection.TracePoint(world,35,false);
-        selection.ReleaseStroke(world);
-        Assert.Equal(35,selection.Corners[0]);
-        selection.UndoPoint(world);
-        Assert.Equal(34,selection.Corners[0]);
+        var s = new CompartmentSelection();
+        s.Select(world, -1); s.BeginBoundary();
+        // A quick stroke skips tiles between frames; a drawn ring fills up.
+        Stroke(s, world, 34, 98, 102, 38, 34);
+        Assert.Equal(25, s.DraftTiles.Count);
+        Stroke(s, world, 34);
+        Assert.Equal(24, s.DraftTiles.Count);
+        Stroke(s, world, 18, 22);                    // beside row 1: adds five tiles, the corner stays out
+        Assert.Null(s.Error); Assert.Equal(29, s.DraftTiles.Count); Assert.DoesNotContain(34, s.DraftTiles);
+        s.UndoStroke(world); Assert.Equal(24, s.DraftTiles.Count);
+        Stroke(s, world, 68); Assert.Contains("kilyukadna", s.Error); Assert.Contains(68, s.DraftTiles);
+        Stroke(s, world, 66, 70); Assert.Contains("kettészakadna", s.Error); Assert.Equal(24, s.DraftTiles.Count);
+        Stroke(s, world, 200); Assert.Contains("nem ér össze", s.Error); Assert.DoesNotContain(200, s.DraftTiles);
         world.ExecutePendingCommands();
         Assert.Empty(world.Logistics.Compartments);
+    }
+
+    [Fact]
+    public void FreeShapesSurviveSavingAndNeverTakeANeighboursTile()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        int rows = world.Map.Settings.TileRows;
+        var s = new CompartmentSelection();
+        s.Select(world, -1); s.BeginBoundary();
+        Stroke(s, world, 34, 98, 101);               // an L, one tile wide
+        int anchor = s.FinishBoundary(world, world.QueueCompartment); world.ExecutePendingCommands();
+        s.Select(world, anchor);
+        Assert.Equal([34, 50, 66, 82, 98, 99, 100, 101], s.Parcel.Tiles);
+        s.BeginBoundary();
+        Stroke(s, world, 35, 83, 82);                // runs onto the L: its tile is left out
+        Assert.Equal([35, 51, 67, 83], s.DraftTiles.Order());
+        s.FinishBoundary(world, world.QueueCompartment); world.ExecutePendingCommands();
+        Assert.Equal(2, world.Logistics.Compartments.Count);
+        // Brushing an existing one keeps its number; the merged free shape is one piece.
+        s.Select(world, anchor); s.EditBoundary(world); Stroke(s, world, 102);
+        s.FinishBoundary(world, _ => throw new Exception("An edit is not a new compartment")); world.ExecutePendingCommands();
+        Assert.Equal(1, world.Logistics.CompartmentAt(102).Number);
+        using var stream = new MemoryStream(); world.Save(stream); stream.Position = 0;
+        using var restored = FoundationPersistenceTests.FlatWorld(); restored.Load(stream);
+        Assert.Equal(world.Logistics.Compartments.Select(p => p.Tiles), restored.Logistics.Compartments.Select(p => p.Tiles));
+        world.QueueMerge(world.Logistics.Compartments[0], world.Logistics.Compartments[1]); world.ExecutePendingCommands();
+        Assert.Equal(13, Assert.Single(world.Logistics.Compartments).Tiles.Length);
+        Assert.False(ForestBoundary.TryFill([34, 34, 35, ForestBoundary.TileListEnd], rows, rows, out _));
+        Assert.False(ForestBoundary.TryFill([34, 35, 99999, ForestBoundary.TileListEnd], rows, rows, out _));
+        Assert.False(ForestBoundary.TryFill([34, 35, 200, ForestBoundary.TileListEnd], rows, rows, out _));
     }
 
     [Fact]
@@ -57,7 +102,7 @@ public sealed class CompartmentAndFreightTests
         var l = world.Logistics;
         Assert.Equal(3, l.Compartments.Count);
         Assert.Equal(parcel.Tiles.Length, l.Compartments[0].Tiles.Length + l.Compartments[2].Tiles.Length);
-        Assert.All(l.Compartments, p => Assert.True(CompartmentSelection.Convex(p.Corners, rows)));
+        Assert.All(l.Compartments, p => Assert.True(Convex(p.Corners, rows)));
 
         l.CompartmentNames[3] = "Fele";
         world.QueueMerge(l.Compartments[2], l.Compartments[1]);   // not touching: refused
@@ -109,42 +154,6 @@ public sealed class CompartmentAndFreightTests
         var due = world.DueWork(parcel);
         Assert.Equal(CompartmentWork.Plant, due.Work);
         Assert.Equal(CompartmentState.Due, world.StateOf(parcel, due));
-    }
-
-    [Fact]
-    public void FreehandSelectionClosesTheConcaveOutlineAndRejectsCrossingsAndOverlap()
-    {
-        using var world = FoundationPersistenceTests.FlatWorld();
-        var selection = new CompartmentSelection();
-        selection.Select(world,-1); selection.BeginBoundary();
-        foreach (int pt in new[]{34,50,66,82,98,99,100,84,68,69,70,54,38})
-            selection.AddPoint(world,pt);
-        // The wobbly L stroke becomes its convex hull.
-        Assert.Equal(new[]{34,98,100,70,38},selection.Corners);
-        Assert.Null(selection.Error);
-        selection.BeginBoundary();
-        foreach (int pt in new[]{34,98,100,36}) selection.AddPoint(world,pt);
-        Assert.Null(selection.Error);
-        Assert.DoesNotContain(85,selection.DraftTiles);
-        var edges = selection.DraftOutline;
-        // Every segment joins another in grid space.
-        (int,int) Point(int tile,float u,float v) => ((int)Math.Round((tile/16+u)*1000),(int)Math.Round((tile%16+v)*1000));
-        Assert.Equal(edges.Select(s=>Point(s.Tile,s.U0,s.V0)).Order(),edges.Select(s=>Point(s.Tile,s.U1,s.V1)).Order());
-        int anchor=selection.FinishBoundary(world,world.QueueCompartment);
-        world.ExecutePendingCommands(); selection.Select(world,anchor);
-        Assert.Equal(edges,selection.Outline);
-        selection.BeginBoundary();
-        foreach(int pt in new[]{34,51,50}) selection.AddPoint(world,pt);
-        Assert.Contains("átfed",selection.Error);
-        Assert.Equal(-1,selection.FinishBoundary(world,world.QueueCompartment));
-        selection.BeginBoundary();
-        foreach(int pt in new[]{136,170,138,168}) selection.AddPoint(world,pt);
-        Assert.Null(selection.Error); // the crossing order is untangled by the hull
-        Assert.Equal(4,selection.Corners.Count);
-        selection.UndoPoint(world);
-        Assert.NotEmpty(selection.DraftOutline);
-        selection.EndBoundary();
-        Assert.Single(world.Logistics.Compartments);
     }
 
     [Trait("Category", "Slow")]

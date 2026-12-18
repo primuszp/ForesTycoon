@@ -134,10 +134,9 @@ internal sealed partial class ForestryLogistics
         var keep = a.Number < b.Number ? a : b; var gone = keep == a ? b : a;
         int rows = terrain.Settings.TileRows;
         var union = a.Tiles.Concat(b.Tiles).ToHashSet();
-        corners = ForestBoundary.ConvexHull(union, rows);
-        if (corners.Length < 3 || !ForestBoundary.TryFill(corners, terrain.Settings.TileColumns, rows, out var filled) ||
-            filled.Length != union.Count || !filled.All(union.Contains))
-            return "Az összevont terület nem lenne konvex, vagy idegen csempét fogna közre.";
+        corners = ForestBoundary.Encode(union, terrain.Settings.TileColumns, rows);
+        if (!ForestBoundary.TryFill(corners, terrain.Settings.TileColumns, rows, out var filled))
+            return "Az összevont terület nem lenne egybefüggő, vagy idegen csempét fogna közre.";
         var last = Compartments[^1];
         return Busy(gone) ?? (last != gone ? Busy(last) : null) ?? BoundaryChangeProblem(keep, filled);
     }
@@ -238,7 +237,7 @@ partial class SimulationWorld
     internal void QueueCompartmentOrder(int tile, CompartmentWork work, int option = 0) => Enqueue(new CompartmentOrderCommand(tile, work, option));
     internal void QueueMerge(ForestCompartment parcel, ForestCompartment other) =>
         Enqueue(new CompartmentOrderCommand(parcel.Tiles[0], CompartmentWork.Merge, other.Number));
-    /// <summary>Splits a convex compartment by a straight line: the first half keeps the number, the second becomes a new compartment.</summary>
+    /// <summary>Splits a compartment by a straight line: the first half keeps the number, the second becomes a new compartment.</summary>
     internal void QueueSplit(ForestCompartment parcel, int[] keptCorners, int[] newCorners)
     {
         QueueBoundaryChange(parcel, keptCorners);

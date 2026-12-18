@@ -79,7 +79,8 @@ sealed partial class GameWorld : SimulationWorld, IWorldInteractionTarget
     /// <summary>Per-tile RGBA tint of the active management lens drawn onto the terrain; null clears it.</summary>
     internal void SetManagementOverlay(uint[] colours) => terrain?.SetManagementOverlay(colours);
     internal void SetParcelSelection(CompartmentSelection selection, int hover) {
-        if (terrain != null) { terrain.ParcelSelection = selection; terrain.BoundaryHover = hover; }
+        if (terrain != null) { terrain.ParcelSelection = selection; terrain.BoundaryHover = hover;
+            terrain.BoundaryBrush = selection?.Drawing == true && hover >= 0 ? selection.BrushAt(this, hover) : null; }
     }
     internal Vector3 SelectionPoint(int tile, float u, float v) => terrain.SelectionPoint(tile, u, v);
     internal List<Terrain.CompartmentPlate> CompartmentPlates => terrain?.CompartmentPlates;

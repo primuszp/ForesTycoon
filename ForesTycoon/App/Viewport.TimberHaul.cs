@@ -9,7 +9,7 @@ namespace ForesTycoon;
 sealed partial class Viewport
 {
     private readonly TimberHaulDraft haulDraft = new();
-    private readonly CompartmentSelection haulBoundary = new();
+    private readonly CompartmentSelection haulBoundary = new() { Spotlight = false };
     private readonly SlicedPreviewCache<TimberHaulOrder,TimberHaulPreview> haulPreviews = new(capacity:12, refreshFrames:180);
     private ForestryLogistics haulOwner;
     private TimberHaulPreview haulView;

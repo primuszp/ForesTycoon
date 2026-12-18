@@ -11,7 +11,7 @@ Ez a terv a meglévő [erdőrészlet-tervre](erdoreszlet-terv.hu.md), a [tevéke
 | Szabály | Miért | Állapot |
 |---|---|---|
 | Egy csempe legfeljebb egy részlethez tartozik. | Egy helyre egyszerre egy beavatkozás vonatkozik. | megvan |
-| A részlet konvex, a határa egyenes szakaszokból áll. | Terepen követhető, a gépnek egyszerű munkaterület, a kézi rajzolás nem esik szét. | megvan (kézi rajz: konvex burok) |
+| A részlet egybefüggő és lyuktalan, a határa csempeszélen fut. Kézzel bármilyen alak festhető, a javaslat konvex. | Követheti az utat és a vízpartot, mégis egyetlen munkaterület marad. | megvan (2026-12-18) |
 | Mérete 3 és 120 csempe között van. | Az apró folt nem ér egy gépvonulást, a túl nagy már nem egységes. | a javaslatnál megvan, a kézi rajznál bevezetendő |
 | Munkát csak úttal elért részletre lehet kiadni. | A gép és a fa a bejáraton megy ki és be. | megvan: bejárat nélkül a szimuláció elutasítja a megbízást |
 
@@ -21,6 +21,14 @@ Ez a terv a meglévő [erdőrészlet-tervre](erdoreszlet-terv.hu.md), a [tevéke
 
 - **(A)** A javasló konvex darabokra vágja a foltot, több kisebb részletet ad. Ez illik a „csak konvex” szabályhoz. Ezt javaslom.
 - **(B)** A konvexitás csak a kézi rajzra vonatkozik.
+
+**Döntés (2026-12-18): ecset és nyugodt terep.** A sarokpontok húzása kényelmetlen volt: egy sarok sok csempét mozdított, egyet viszont nem lehetett állítani, és a konvex szabály sok húzást elutasított.
+
+- **Ecset.** A területen kívül kezdett húzás csempéket ad hozzá, a belül kezdett elvesz. A körberajzolt terület belseje kitöltődik. Egy húzás egy visszavonható lépés. Idegen részlet csempéje kimarad. Ha a részlet kettészakadna, kilyukadna, vagy kerítésbe, munkaterületbe ütközne, az egész húzás visszaáll, és a játék megmondja, miért.
+- **Tárolás.** Ha a sarokpontok burka pontosan visszaadja a területet, a mentés sarokpontokat tárol, mint eddig. Különben a csempék listáját, a végén `-1` jellel. A régi mentések változatlanul betölthetők.
+- **Megosztás és összevonás.** Nem kell konvexnek lennie az eredménynek, csak egybefüggőnek és lyuktalannak.
+- **Megjelenés.** A részlet belseje nem színes: alaphelyzetben vékony vonal és név jelöli, az egér alatt a vonal vastagszik. A kijelölt részlet körül a terep sötétedik el. Színezés csak a teendőknél, a javaslatoknál és az eszköz téglalapjánál van, mert ott a szín jelent valamit.
+- **Elvetve:** konvex részlet, egész oldalak húzásával. Kisebb munka, de egyes csempéket nem lehet vele állítani.
 
 ## 2. Játékhurok
 
@@ -89,10 +97,10 @@ Alapelv: **minden részletjel a talajon fekszik.** A terepháromszögeket követ
 3. **Munkaeszköz előbb.** Ha a játékos előbb eszközt választ (például Gyérítést), csak az alkalmas és feltárt részletek világítanak, a többi elhalványul. Kattintásra jön az előnézet, Enterre a megbízás.
 4. **Részletlétrehozás.** Szabad erdőre kattintva a panel felajánl két utat:
    - „Javaslat ide”: a környék javaslata;
-   - „Kézi határ”: konvex rajz, amely megvan.
+   - „Kézi határ”: ecsettel festett, szabad alak, amely megvan.
 
    A talajon lévő javaslatra kattintva a játékos felveheti azt. Ehhez nem kell a listát nézni.
-5. **Megosztás és összevonás.** A kártyán indítható. Megosztásnál egy egyenes vonal kettévágja a konvex részletet, mindkét fél konvex marad. Összevonás csak akkor lehet, ha az eredmény konvex.
+5. **Megosztás és összevonás.** A kártyán indítható. Megosztásnál egy egyenes vonal vágja ketté a részletet. Mindkét félnek és az összevont részletnek is egybefüggőnek kell lennie.
 
 ## 5. Megvalósítási sorrend
 
