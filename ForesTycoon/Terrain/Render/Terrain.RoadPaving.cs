@@ -6,12 +6,11 @@ using OpenTK.Mathematics;
 namespace ForesTycoon
 {
     // Surface detail that tells the three road types apart at a glance, on every tile shape:
-    // asphalt carries a yellow centre line and white edge lines (also through bends and junctions),
+    // every road is a single lane, so asphalt carries only white edge lines (also through bends),
     // macadam a speckle of light and dark gravel, the earth road a full gravelly earth whose wheel ruts appear with the
     // first loads and deepen and multiply as the traffic wears it.
     partial class Terrain
     {
-        private static readonly Color CentreLine = Color.FromArgb(235, 214, 120);
         private static readonly Color EdgeLine = Color.FromArgb(222, 218, 206);
         private static readonly Color EarthRut = Color.FromArgb(104, 78, 50);
         private static readonly Color GravelLight = Color.FromArgb(196, 186, 162);
@@ -39,7 +38,6 @@ namespace ForesTycoon
                     switch (paving)
                     {
                         case RoadPaving.Asphalt:
-                            Band(edges, W, S, E, N, 0, RoadLaneWidth * .03f, CentreLine, dashed: true);
                             Band(edges, W, S, E, N, half * .86f, RoadLaneWidth * .022f, EdgeLine);
                             Band(edges, W, S, E, N, -half * .86f, RoadLaneWidth * .022f, EdgeLine);
                             break;
@@ -59,7 +57,7 @@ namespace ForesTycoon
         }
 
         /// <summary>A line parallel to the road axis at <paramref name="offset"/> (tile units, signed) on any tile shape.</summary>
-        private void Band(RoadEdge edges, Vector3 W, Vector3 S, Vector3 E, Vector3 N, float offset, float width, Color colour, bool dashed = false)
+        private void Band(RoadEdge edges, Vector3 W, Vector3 S, Vector3 E, Vector3 N, float offset, float width, Color colour)
         {
             DynamicPrimitiveBatch.Color4(colour);
             float side = Math.Min(DistXY(W, S), DistXY(W, N));
@@ -67,17 +65,7 @@ namespace ForesTycoon
             if (TerrainMap.CountEdges(edges) == 2 && TryCornerArc(edges, out float start))
             {
                 // A bend: concentric with the road arc round the shared tile corner.
-                if (!dashed) { RoadArcBand(W, S, E, N, start, .5f + offset - w, .5f + offset + w); return; }
-                float cu = start < 90f ? 0f : start < 270f ? 1f : 0f, cv = start < 180f ? 0f : 1f;
-                for (int i = 0; i < 6; i += 2)
-                {
-                    float a0 = MathHelper.DegreesToRadians(start + 90f * i / 6), a1 = MathHelper.DegreesToRadians(start + 90f * (i + 1) / 6);
-                    float r0 = .5f + offset - w, r1 = .5f + offset + w;
-                    DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, cu + r0 * MathF.Cos(a0), cv + r0 * MathF.Sin(a0)));
-                    DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, cu + r1 * MathF.Cos(a0), cv + r1 * MathF.Sin(a0)));
-                    DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, cu + r1 * MathF.Cos(a1), cv + r1 * MathF.Sin(a1)));
-                    DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, cu + r0 * MathF.Cos(a1), cv + r0 * MathF.Sin(a1)));
-                }
+                RoadArcBand(W, S, E, N, start, .5f + offset - w, .5f + offset + w);
                 return;
             }
             // Straight, end, T and cross: arms from the centre to each connected edge midpoint.
@@ -92,14 +80,9 @@ namespace ForesTycoon
                 // On a straight tile an edge line is one strip from edge to edge (drawn from the WS or SE arm).
                 float from = straight && offset != 0 ? -1 : 0;
                 if (straight && offset != 0 && (edge == RoadEdge.EN || edge == RoadEdge.NW)) continue;
-                int dashes = dashed ? 2 : 1;
-                for (int d = 0; d < dashes; d++)
-                {
-                    float t0 = dashed ? .1f + .5f * d : from, t1 = dashed ? .35f + .5f * d : 1;
-                    var a = TileUV(W, S, E, N, .5f + du * t0 + pu, .5f + dv * t0 + pv);
-                    var b = TileUV(W, S, E, N, .5f + du * t1 + pu, .5f + dv * t1 + pv);
-                    RoadArm(a, b, w * side * 2);
-                }
+                var a = TileUV(W, S, E, N, .5f + du * from + pu, .5f + dv * from + pv);
+                var b = TileUV(W, S, E, N, .5f + du + pu, .5f + dv + pv);
+                RoadArm(a, b, w * side * 2);
             }
         }
 

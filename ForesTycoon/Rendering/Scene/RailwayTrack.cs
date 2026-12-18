@@ -12,6 +12,9 @@ internal sealed class RailwayTrack
 {
     private const int Steps = 8;
     internal const float HalfGauge = .085f;
+    // The bed fills the tile: rail heads this high over the ground, a ballast crown and shoulders, then an earth bank
+    // down to the tile's edges (all in tiles, from the centreline and the rail head).
+    private const float Lift = .11f, Crown = .26f, CrownZ = -.045f, Shoulder = .33f, ShoulderZ = -.08f, Toe = .5f;
     private readonly float tile;
     private readonly int lastTile;
     private readonly Section[] sections;
@@ -84,9 +87,9 @@ internal sealed class RailwayTrack
                 }
                 // Keep both rails level on cross slopes. The ballast tapers down to the actual bank.
                 float z = Math.Max(Ground(0).Z, Math.Max(Ground(.16f).Z, Ground(-.16f).Z));
-                var head = new Vector3(xy.X, xy.Y, z + .068f * tile);
+                var head = new Vector3(xy.X, xy.Y, z + Lift * tile);
                 int k = i * Steps + j;
-                sections[k] = new(head, left, Ground(.23f), Ground(-.23f));
+                sections[k] = new(head, left, Ground(Toe), Ground(-Toe));
                 if (k > 0) distances[k] = distances[k - 1] + (head - sections[k - 1].Head).Length;
             }
         }
@@ -170,7 +173,7 @@ internal sealed class RailwayTrack
                 DynamicPrimitiveBatch.Vertex3(b.Head + b.Left * y1 + up * z); DynamicPrimitiveBatch.Vertex3(a.Head + a.Left * y1 + up * z);
             }
         }
-        Strip(-.215f, .215f, -.045f, bed);
+        Strip(-Shoulder, Shoulder, CrownZ, bed);
         DynamicPrimitiveBatch.Color4(sleeper);
         foreach (var frame in Ties())
         {
@@ -233,7 +236,8 @@ internal sealed class RailwayTrack
             var timber = ties.OrderBy(t => (t.Row3.Xyz - toe).LengthSquared).Skip(1).First();
             float side = -Math.Sign(Vector3.Dot(far - toe, timber.Row1.Xyz));
             float a = side * half, b = side * .36f;
-            Box(timber, new(-.023f, Math.Min(a, b), -.052f), new(.023f, Math.Max(a, b), -.021f), Color.FromArgb(92, 68, 50));
+            // Bedded into the shoulder, which falls away under it.
+            Box(timber, new(-.023f, Math.Min(a, b), -.095f), new(.023f, Math.Max(a, b), -.021f), Color.FromArgb(92, 68, 50));
             float m = side * .3f;
             Box(timber, new(-.03f, m - .045f, -.021f), new(.03f, m + .045f, .03f), Color.FromArgb(70, 74, 70));
             Box(timber, new(-.006f, side * .2f, -.005f), new(.006f, side * .255f, .002f), Color.FromArgb(150, 150, 140));
@@ -289,9 +293,9 @@ internal sealed class RailwayTrack
             if (OnRoad((a.Head + b.Head) * .5f))
             {
                 // A solid deck raised to the rail heads, ramped down to the road, with a dark flangeway inside each rail.
-                Strip(-.4f, -.068f, -.3f, -.003f, planks);
+                Strip(-Toe, -Lift, -.3f, -.003f, planks);
                 Strip(-.3f, -.003f, .3f, -.003f, planks);
-                Strip(.3f, -.003f, .4f, -.068f, planks);
+                Strip(.3f, -.003f, Toe, -Lift, planks);
                 foreach (float y in new[] { -HalfGauge + .02f, HalfGauge - .035f })
                     Strip(y, -.002f, y + .015f, -.002f, web);
                 Rails();
@@ -299,14 +303,14 @@ internal sealed class RailwayTrack
             }
             // Ballast bed: a flat crown between the sleepers' ends, then sloped shoulders a shade darker,
             // and the earth bank from the shoulder down to the toe.
-            Strip(-.16f, -.045f, .16f, -.045f, ballast);
-            Strip(.16f, -.045f, .215f, -.072f, ballastShoulder);
-            Strip(-.215f, -.072f, -.16f, -.045f, ballastShoulder);
+            Strip(-Crown, CrownZ, Crown, CrownZ, ballast);
+            Strip(Crown, CrownZ, Shoulder, ShoulderZ, ballastShoulder);
+            Strip(-Shoulder, ShoulderZ, -Crown, CrownZ, ballastShoulder);
             // A faint grain on the crown: two lighter bands of fresh stone either side of the track.
             Strip(-.15f, -.0445f, -.11f, -.0445f, ballastFresh);
             Strip(.11f, -.0445f, .15f, -.0445f, ballastFresh);
-            Quad(a.LeftToe, b.LeftToe, b.Head + b.Left * .215f - up * .072f - drop, a.Head + a.Left * .215f - up * .072f - drop, bank);
-            Quad(a.RightToe, b.RightToe, b.Head - b.Left * .215f - up * .072f - drop, a.Head - a.Left * .215f - up * .072f - drop, bank);
+            Quad(a.LeftToe, b.LeftToe, b.Head + b.Left * Shoulder + up * ShoulderZ - drop, a.Head + a.Left * Shoulder + up * ShoulderZ - drop, bank);
+            Quad(a.RightToe, b.RightToe, b.Head - b.Left * Shoulder + up * ShoulderZ - drop, a.Head - a.Left * Shoulder + up * ShoulderZ - drop, bank);
             Rails();
             void Rails()
             {
@@ -330,11 +334,11 @@ internal sealed class RailwayTrack
             Vector3 Cut(float y, float z) => end.Head + end.Left * y + up * z;
             if (OnRoad(end.Head))
             {
-                Quad(Cut(-.4f, -.068f), Cut(-.3f, -.003f), Cut(.3f, -.003f), Cut(.4f, -.068f), planks);
+                Quad(Cut(-Toe, -Lift), Cut(-.3f, -.003f), Cut(.3f, -.003f), Cut(Toe, -Lift), planks);
                 return;
             }
-            Quad(end.LeftToe, Cut(.215f, -.072f), Cut(-.215f, -.072f), end.RightToe, bank);
-            Quad(Cut(.215f, -.072f), Cut(.16f, -.045f), Cut(-.16f, -.045f), Cut(-.215f, -.072f), ballastShoulder);
+            Quad(end.LeftToe, Cut(Shoulder, ShoulderZ), Cut(-Shoulder, ShoulderZ), end.RightToe, bank);
+            Quad(Cut(Shoulder, ShoulderZ), Cut(Crown, CrownZ), Cut(-Crown, CrownZ), Cut(-Shoulder, ShoulderZ), ballastShoulder);
             foreach (float y in new[] { -HalfGauge, HalfGauge })
             {
                 Quad(Cut(y - .022f, -.0205f), Cut(y + .022f, -.0205f), Cut(y + .022f, -.045f), Cut(y - .022f, -.045f), web);
