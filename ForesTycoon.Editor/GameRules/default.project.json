@@ -235,7 +235,7 @@
     "BulldozeCostPerTile": 40,
     "RailFoundationCost": 150,
     "RailSwitchCost": 400,
-    "OverlandBuffer": 3,
+    "LandingBufferMetres": 50,
     "OverlandCost": 3,
     "SeasonalForestry": 0,
     "ForestWorkReach": 0,
@@ -34077,9 +34077,9 @@
         ]
       },
       {
-        "id": "default.world.tuning.OverlandBuffer",
-        "name": "OverlandBuffer",
-        "hook": "tuning.OverlandBuffer",
+        "id": "default.world.tuning.LandingBufferMetres",
+        "name": "LandingBufferMetres",
+        "hook": "tuning.LandingBufferMetres",
         "kind": "world",
         "objectId": null,
         "output": "native",

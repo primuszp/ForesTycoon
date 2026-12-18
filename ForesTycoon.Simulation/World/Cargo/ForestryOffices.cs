@@ -131,7 +131,7 @@ internal sealed partial class ForestryLogistics
     private int accessOffices = -1, accessCompartments = -1;
     private readonly Dictionary<int, CompartmentAccessInfo> accessCache = new();
 
-    /// <summary>Entrances: network tiles inside the compartment or sharing an edge with it, then roads and landings within the overland strip.</summary>
+    /// <summary>Entrances: network tiles inside the compartment or sharing an edge with it, or else the roads and landings whose buffer zone reaches it.</summary>
     internal List<int> Entrances(ForestCompartment parcel)
     {
         var seen = new HashSet<int>();
@@ -143,8 +143,10 @@ internal sealed partial class ForestryLogistics
             for (int i = 0; i < n; i++)
                 if (terrain.IsNetworkTile(next[i]) && seen.Add(next[i])) found.Add(next[i]);
         }
-        foreach (int tile in OverlandEntrances(parcel))
-            if (seen.Add(tile)) found.Add(tile);
+        // A road or trail at the boundary is where the machines go in; only without one do they come over open ground.
+        if (found.Count == 0)
+            foreach (int tile in OverlandEntrances(parcel))
+                if (seen.Add(tile)) found.Add(tile);
         return found;
     }
 

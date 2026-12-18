@@ -17,7 +17,7 @@ Három állítás tartja a tervet:
 **Gyors kör, a munkanap** (percek):
 
 1. **Feltárás.** A játékos utat, közelítőnyomot vagy sínt épít. Az előnézet mutatja, mennyi élőfakészlet és hány részlet válik elérhetővé. *(Az előnézet új.)*
-2. **Részlet.** A javaslat csak az út vagy rakodó körüli terepi sávban jelenik meg. *(Megvan.)*
+2. **Részlet.** A javaslat csak az út vagy rakodó pufferzónájában jelenik meg. *(Megvan.)*
 3. **Munka.** A gép a hálózaton át a bejárathoz megy, a fát a közelítőnyomon a sarangra hordja. *(Megvan.)*
 4. **Fuvar.** A rakodóról teherautó vagy vonat viszi a fát az üzembe, a forgalom a hálózaton torlódik. *(Megvan: követés, elsőbbség, egysávos szakaszok foglalása, sorompós kereszteződés.)*
 5. **Bevétel.** Az átvett fa pénzt hoz, a játékos visszaforgatja a hálózatba, gépekbe és üzemekbe.
@@ -35,11 +35,11 @@ Ma minden rendszer a maga módján nézi, mi van a hálózat mellett. A részlet
 | Osztály | Feltétel | Mit enged |
 |---|---|---|
 | Hálózaton | út-, nyom- vagy sínpályacsempe | építés, rakodó, állomás |
-| Terepi sáv (puffer) | legfeljebb 3 csempe egy úttól vagy rakodótól (`OverlandBuffer`) | részletfelvétel; a gép a terepen is átmehet, de háromszor lassabban (`OverlandCost`) |
+| Pufferzóna | az út burkolata szerinti pufferzónán belül (alapból 50 m, kb. 3 csempe), vagy a rakodó 50 m-es zónáján belül (`LandingBufferMetres`) | részletfelvétel; a gép a terepen is átmehet, de háromszor lassabban (`OverlandCost`) |
 | Erdészeti körzetben | az erdészettől legfeljebb 80 csempe a hálózaton | felmérés, munkairányítás |
 | Feltáratlan | egyik sem | csak megtekintés és feltárási terv |
 
-**Döntés (2026-12-18).** A vasút csak a rakodóállomásán tár fel: maga a sínpálya nem nyit sávot, csak az állomás rakodója. Minden út és minden rakodó körül van egy terepi sáv. A sávban a gép a hálózaton kívül, a száraz talajon is mozoghat, de lassabban, ezért több időbe és üzemanyagba kerül. A részlet bejárata a sávon belüli legközelebbi út vagy rakodó. **Kész:** a javasló, a bejárat, a gépek útkeresése és sebessége ezt használja (`ForestryLogistics.Overland.cs`).
+**Döntés (2026-12-18).** A vasút csak a rakodóállomásán tár fel: maga a sínpálya nem nyit zónát, csak az állomás rakodója. Minden út és minden rakodó körül pufferzóna van: az úté a meglévő, burkolatonként állítható pufferzóna, a rakodóé külön beállítás. A zónában a gép a hálózaton kívül, a száraz talajon is mozoghat, de lassabban, ezért több időbe és üzemanyagba kerül. A részlet bejárata a határán lévő út vagy nyom; ha ilyen nincs, az az út vagy rakodó, amelynek zónája eléri. **Kész:** a javasló, a bejárat, a gépek útkeresése és sebessége ezt használja (`ForestryLogistics.Overland.cs`), a menedzsmentnézet „Elérhetőség” lencséje pedig megmutatja (`ReachOf`).
 
 A térkép egy lencse is: a menedzsmentnézetben színezve mutatja az osztályokat. Útépítés közben élőben frissül, így a játékos azt látja, amit a vonal megnyit.
 
@@ -71,7 +71,7 @@ A térkép egy lencse is: a menedzsmentnézetben színezve mutatja az osztályok
 
 ## 6. Új mechanikák, fontossági sorrendben
 
-1. **Elérhetőségi térkép és lencse** (3. pont). Egy számítás szolgál ki minden rendszert, a játékos előre látja az építés hasznát.
+1. **Elérhetőségi térkép és lencse** (3. pont). **Kész** (a négy osztály: hálózat, sín, pufferzóna, feltáratlan; az erdészeti körzet még nem látszik a lencsén). Egy számítás szolgál ki minden rendszert, a játékos előre látja az építés hasznát.
 2. **Feltárás előnézete.** Építés közben megjelenik: „+3 részlet · +840 m³ élőfakészlet · átlagos közelítési út 9 → 5 csempe”. Ez teszi a hálózatépítést erdészeti döntéssé.
 3. **Gyűjtő–továbbító lánc.** A teherautó az erdei rakodóról a vasúti rakodóállomásra visz, onnan a vonat a malomba. Ez a Transport Tycoon csomóponti logikája. A vasút a távoli malomnál fizetődik ki, és a rakodóállomás a hálózat stratégiai pontja lesz. A vonat teherbírása ehhez 12 m³-ről legalább a teherautó 25 m³-ének kétszeresére nőjön. `[ASSUMPTION: 60 m³]`
 4. **Feltártsági mutató.** Birtokszinten méterben hektáronként (fm/ha), ahogy az erdészeti irodalom méri, mellette az átlagos közelítési távolság. A mutató célsávja a szabályprojektben szerkeszthető. `[ASSUMPTION: 15–25 fm/ha]`
@@ -89,4 +89,4 @@ A térkép egy lencse is: a menedzsmentnézetben színezve mutatja az osztályok
 
 ## Nyitott kérdés
 
-**A közelítőnyom feltár-e?** Ma a részlethez érő nyom is bejáratot ad, de sávot nem nyit. Javaslat: **(a)** maradjon így, a nyom a részleten belüli munka útja; (b) a nyom is nyisson sávot.
+**A közelítőnyom feltár-e?** Ma a részlethez érő nyom is bejáratot ad, de pufferzónát nem nyit (a meglévő 25 m-es nyompuffer csak a famennyiség-becslésben számít). Javaslat: **(a)** maradjon így, a nyom a részleten belüli munka útja; (b) a nyom is nyisson zónát.

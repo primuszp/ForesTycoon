@@ -2595,6 +2595,15 @@
           "min": 0,
           "max": 100000,
           "default": 400
+        },
+        {
+          "name": "Rakod\u00F3 pufferz\u00F3n\u00E1ja",
+          "value": 50,
+          "unit": "m",
+          "key": "LandingBufferMetres",
+          "min": 0,
+          "max": 500,
+          "default": 50
         }
       ],
       "x": 25,
@@ -2822,16 +2831,7 @@
           "default": 25
         },
         {
-          "name": "Terepi s\u00E1v az \u00FAt \u00E9s a rakod\u00F3 k\u00F6r\u00FCl",
-          "value": 3,
-          "unit": "csempe",
-          "key": "OverlandBuffer",
-          "min": 0,
-          "max": 12,
-          "default": 3
-        },
-        {
-          "name": "Terepi mozg\u00E1s lassul\u00E1sa a s\u00E1vban",
+          "name": "Terepi mozg\u00E1s lassul\u00E1sa a pufferz\u00F3n\u00E1ban",
           "value": 3,
           "unit": "\u00D7",
           "key": "OverlandCost",

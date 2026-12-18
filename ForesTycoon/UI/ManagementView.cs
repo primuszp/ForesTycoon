@@ -17,7 +17,7 @@ namespace ForesTycoon
     /// </summary>
     internal sealed class ManagementView
     {
-        internal enum Lens { Water, Soil, Health, Stand, Todo }
+        internal enum Lens { Water, Soil, Health, Stand, Todo, Reach }
 
         private static readonly string[][] Layers =
         {
@@ -25,11 +25,12 @@ namespace ForesTycoon
             new[] { "Talajtípus", "Termékenység", "Vízkapacitás" },
             new[] { "Vitalitás", "Limitáló tényező", "Elhalt fák aránya" },
             new[] { "Fafaj", "Érettség", "Fakészlet", "Sűrűség" },
-            new[] { "Javasolt beavatkozás" }
+            new[] { "Javasolt beavatkozás" },
+            new[] { "Feltártság" }
         };
-        private static readonly string[] LensNames = { "Víz", "Talaj", "Egészség", "Állomány", "Teendők" };
+        private static readonly string[] LensNames = { "Víz", "Talaj", "Egészség", "Állomány", "Teendők", "Elérhetőség" };
         internal bool ShowTable;
-        private static readonly GameIcon[] LensIcons = { GameIcon.Rain, GameIcon.Environment, GameIcon.Lightning, GameIcon.Forestry, GameIcon.Calendar };
+        private static readonly GameIcon[] LensIcons = { GameIcon.Rain, GameIcon.Environment, GameIcon.Lightning, GameIcon.Forestry, GameIcon.Calendar, GameIcon.Road };
         // Colour-blind safe ramps: purple–cream–green for vitality, brown–sand–blue for water.
         private static readonly NVec4[] WaterRamp = { new(.59f, .35f, .18f, 1), new(.88f, .80f, .59f, 1), new(.24f, .55f, .84f, 1), new(.10f, .27f, .63f, 1) };
         private static readonly NVec4[] VitalityRamp = { new(.55f, .16f, .62f, 1), new(.96f, .91f, .74f, 1), new(.13f, .48f, .27f, 1) };
@@ -148,6 +149,10 @@ namespace ForesTycoon
             for (int id = 0; id < survey.Length; id++)
             {
                 var s = survey[id];
+                if (lens == Lens.Reach) {
+                    if (!world.IsWaterTile(id)) overlay[id] = ImGui.ColorConvertFloat4ToU32(ReachColour(world, id) with { W = .5f });
+                    continue;
+                }
                 bool forestLens = lens is Lens.Health or Lens.Stand or Lens.Todo;
                 if (!s.Forestable && lens != Lens.Soil) continue;
                 if (forestLens && !s.IsForest && s.Issue == ManagementIssue.None) continue;
@@ -264,6 +269,16 @@ namespace ForesTycoon
             return Ramp(WaterRamp, 0.4f + 0.6f * reach * low);
         }
 
+        private static readonly (TileReach Reach, NVec4 Colour, string Name)[] ReachClasses =
+        {
+            (TileReach.Network, new(.30f, .32f, .36f, 1), "út, nyom, rakodó"),
+            (TileReach.Track, new(.62f, .56f, .50f, 1), "sín: csak az állomás rakodója tár fel"),
+            (TileReach.Overland, new(.36f, .68f, .38f, 1), "terepi sáv: feltárt, a gép lassan átmehet"),
+            (TileReach.Closed, new(.82f, .44f, .30f, 1), "feltáratlan: út vagy rakodó kell"),
+        };
+
+        private static NVec4 ReachColour(GameWorld world, int id) => ReachClasses[(int)world.Logistics.ReachOf(id)].Colour;
+
         private NVec4 Colour(GameWorld world, int id)
         {
             var s = survey[id];
@@ -302,6 +317,8 @@ namespace ForesTycoon
                         2 => Ramp(SequentialRamp, Math.Clamp(s.VolumeCubicMetres / 400, 0, 1)),
                         _ => Ramp(SequentialRamp, Math.Clamp(s.Stocking, 0, 1))
                     };
+                case Lens.Reach:
+                    return world.IsWaterTile(id) ? NoData : ReachColour(world, id);
                 default:
                     // Muted base so the issue markers carry the message.
                     if (!s.IsForest) return s.Forestable ? new(.86f, .85f, .80f, 1) : NoData;
@@ -329,6 +346,7 @@ namespace ForesTycoon
                     1 => null,
                     _ => "Zöld: nincs elhalt fa · bíbor: 25% fölött"
                 },
+                Lens.Reach => null,
                 Lens.Stand when layer == 0 => null,
                 Lens.Stand => layer switch
                 {
@@ -339,7 +357,9 @@ namespace ForesTycoon
                 _ => "Az ikon a csempe legsürgősebb teendőjét mutatja"
             };
             if (text != null) { ImGui.TextDisabled(text); return; }
-            if (lens == Lens.Soil)
+            if (lens == Lens.Reach)
+                foreach (var c in ReachClasses) Swatch(c.Colour, c.Name);
+            else if (lens == Lens.Soil)
                 foreach (var profile in soils.Definition.Catalog.Profiles) Swatch(ImGui.ColorConvertU32ToFloat4(profile.Color), profile.Name);
             else if (lens == Lens.Health)
                 foreach (var limit in new[] { ForestLimit.None, ForestLimit.Light, ForestLimit.Water, ForestLimit.Space })

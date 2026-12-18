@@ -64,10 +64,10 @@ public class ForestryOfficeTests
     }
 
     [Fact]
-    public void ACompartmentWithinTheOverlandStripOfARoadIsOpenedUp()
+    public void ACompartmentWithinTheBufferZoneOfARoadIsOpenedUp()
     {
         using var world = Estate();
-        // Three tiles from the road at y = 2: off the network, but inside the strip machines may cross.
+        // Three tiles (47 m) from the macadam road at y = 2: off the network, but inside its 50 m buffer zone.
         world.QueueCompartment(Rect(world, 12, 5, 14, 7));
         world.ExecutePendingCommands();
         var parcel = world.Logistics.Compartments[^1];
@@ -77,6 +77,10 @@ public class ForestryOfficeTests
         Assert.Equal(CompartmentLink.Connected, access.Link);
         Assert.True(world.Map.IsRoadTile(access.Entrance));
         Assert.False(world.Logistics.InOverland(Tile(world, 12, 9)));
+        // The reach lens reads the same zones.
+        Assert.Equal(TileReach.Network, world.Logistics.ReachOf(Tile(world, 12, 2)));
+        Assert.Equal(TileReach.Overland, world.Logistics.ReachOf(Tile(world, 12, 5)));
+        Assert.Equal(TileReach.Closed, world.Logistics.ReachOf(Tile(world, 12, 9)));
 
         world.QueueCompartmentOrder(parcel.Tiles[0], CompartmentWork.Plant, (int)ForestSpecies.Oak);
         world.ExecutePendingCommands();
@@ -103,8 +107,7 @@ public class ForestryOfficeTests
     {
         using var world = Estate();
         var project = world.RuleProjectDocument;
-        // The forester drives to the nearest road of the overland strip, two steps from the office's dock.
-        project.Tuning["ForesterReachTiles"] = 1;
+        project.Tuning["ForesterReachTiles"] = 2;
         world.QueueRuleProject(project);
         world.ExecutePendingCommands();
         Assert.Equal(CompartmentLink.TooFar, world.Logistics.AccessOf(world.Logistics.Compartments[0]).Link);
