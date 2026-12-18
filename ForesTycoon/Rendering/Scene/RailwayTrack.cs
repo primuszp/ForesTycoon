@@ -182,42 +182,53 @@ internal sealed class RailwayTrack
     }
 
     /// <summary>
-    /// A switch tile, timbered as modern European turnouts are: every timber square to the straight, its straight-side end in
-    /// line with the plain sleepers, lengthened only towards the diverging track to carry its rails, until the two tracks are
-    /// about one long timber apart. From there each track has its own sleepers, square to itself, cut short where they would
-    /// run into the other's. The point machine sits on a long timber at the toe, on the straight side. Each branch lies a hair
+    /// A switch tile: the straight keeps its plain sleepers, and the branch's rails run over them until the branch is clear of
+    /// them. From there the branch has its own sleepers, square to itself, each cut to the stretch clear of the straight's
+    /// rails and sleepers. The point machine sits on a long timber at the toe, on the straight side. Each branch lies a hair
     /// lower so the two ballast beds do not flicker.
     /// </summary>
     internal static void Switch(RailwayTrack main, IReadOnlyList<RailwayTrack> branches, int seed)
     {
-        // Half a plain sleeper (2.6 m) and the branch's offset where a 4.8 m timber no longer reaches both tracks, in tiles.
-        const float half = .152f, split = .26f, gap = .02f;
-        main.Body(false, false, seed, tieSpan: frame =>
+        const float half = .152f, gap = .015f;
+        var timbers = main.Ties().ToList();
+        main.Body(false, false, seed);
+        // A point clear of the straight's rails and of every timber, with a little gap.
+        bool Clear(Vector3 p)
         {
-            float from = -half, to = half;
-            foreach (var branch in branches)
+            if (main.Distance(p) < (HalfGauge + gap) * main.tile) return false;
+            foreach (var frame in timbers)
             {
-                if (branch.Crossing(frame) is not float y || Math.Abs(y) > split) continue;
-                if (y > 0) to = Math.Max(to, y + half); else from = Math.Min(from, y - half);
+                var d = p - frame.Row3.Xyz;
+                float along = Vector3.Dot(d, frame.Row0.Xyz) / (main.tile * main.tile);
+                float side = Vector3.Dot(d, frame.Row1.Xyz) / (main.tile * main.tile);
+                if (Math.Abs(along) < .046f + gap && Math.Abs(side) < half + gap) return false;
             }
-            return (from, to);
-        });
+            return true;
+        }
         foreach (var branch in branches)
         {
+            // Each branch sleeper keeps its longest clear stretch.
             branch.Body(false, false, seed + 1, sink: .003f, tieSpan: frame =>
             {
-                var centre = frame.Row3.Xyz;
-                if (main.Distance(centre) < split * main.tile) return null;
-                float from = -half, to = half;
-                bool Clear(float y) => main.Distance(centre + frame.Row1.Xyz * y) >= (half + gap) * main.tile;
-                while (to - from > .2f && !Clear(from)) from += .01f;
-                while (to - from > .2f && !Clear(to)) to -= .01f;
-                return to - from > .2f ? (from, to) : null;
+                (float From, float To) best = (0, 0);
+                float start = float.NaN;
+                for (float y = -half; y <= half + .001f; y += .01f)
+                {
+                    bool clear = y <= half && Clear(frame.Row3.Xyz + frame.Row1.Xyz * y);
+                    if (clear && float.IsNaN(start)) start = y;
+                    if ((!clear || y + .01f > half + .001f) && !float.IsNaN(start))
+                    {
+                        float end = clear ? y : y - .01f;
+                        if (end - start > best.To - best.From) best = (start, end);
+                        start = float.NaN;
+                    }
+                }
+                return best.To - best.From >= .2f ? best : null;
             });
             // The toe is the branch end still on the straight; the machine goes on the side away from the branch.
             var (toe, far) = main.Distance(branch.sections[0].Head) < main.Distance(branch.sections[^1].Head)
                 ? (branch.sections[0].Head, branch.sections[^1].Head) : (branch.sections[^1].Head, branch.sections[0].Head);
-            var ties = main.Ties().ToList();
+            var ties = timbers;
             if (ties.Count < 3) continue;
             var timber = ties.OrderBy(t => (t.Row3.Xyz - toe).LengthSquared).Skip(1).First();
             float side = -Math.Sign(Vector3.Dot(far - toe, timber.Row1.Xyz));
@@ -227,22 +238,6 @@ internal sealed class RailwayTrack
             Box(timber, new(-.03f, m - .045f, -.021f), new(.03f, m + .045f, .03f), Color.FromArgb(70, 74, 70));
             Box(timber, new(-.006f, side * .2f, -.005f), new(.006f, side * .255f, .002f), Color.FromArgb(150, 150, 140));
         }
-    }
-
-    /// <summary>Where this track's centreline crosses a sleeper's axis, as an offset along it in tiles; null if it does not.</summary>
-    private float? Crossing(Matrix4 frame)
-    {
-        var centre = frame.Row3.Xyz;
-        var forward = frame.Row0.Xyz / (tile * tile);
-        var left = frame.Row1.Xyz / (tile * tile);
-        for (int i = 1; i < sections.Length; i++)
-        {
-            float p = Vector3.Dot(sections[i - 1].Head - centre, forward), q = Vector3.Dot(sections[i].Head - centre, forward);
-            if (p * q > 0 || p == q) continue;
-            var at = Vector3.Lerp(sections[i - 1].Head, sections[i].Head, p / (p - q));
-            return Vector3.Dot(at - centre, left);
-        }
-        return null;
     }
 
     // Horizontal distance from the centreline.
@@ -271,7 +266,7 @@ internal sealed class RailwayTrack
     {
         var middle = sections[sections.Length / 2].Head;
         var along = (sections[^1].Head - sections[0].Head).Xy.Normalized();
-        bool OnRoad(Vector3 p) => MathF.Abs(Vector2.Dot((p - middle).Xy, along)) < road * tile;
+        bool OnRoad(Vector3 p) => road > 0 && MathF.Abs(Vector2.Dot((p - middle).Xy, along)) <= road * tile * 1.001f;
         var planks = Color.FromArgb(104, 88, 70);
         var up = Vector3.UnitZ * tile;
         var drop = up * sink;
@@ -293,12 +288,12 @@ internal sealed class RailwayTrack
             }
             if (OnRoad((a.Head + b.Head) * .5f))
             {
-                // The road's deck rises to the rail heads, leaving a flangeway inside each rail.
-                Strip(-.36f, -.068f, -.3f, -.004f, planks);
-                Strip(-.3f, -.004f, -HalfGauge - .02f, -.004f, planks);
-                Strip(-HalfGauge + .03f, -.004f, HalfGauge - .03f, -.004f, planks);
-                Strip(HalfGauge + .02f, -.004f, .3f, -.004f, planks);
-                Strip(.3f, -.004f, .36f, -.068f, planks);
+                // A solid deck raised to the rail heads, ramped down to the road, with a dark flangeway inside each rail.
+                Strip(-.4f, -.068f, -.3f, -.003f, planks);
+                Strip(-.3f, -.003f, .3f, -.003f, planks);
+                Strip(.3f, -.003f, .4f, -.068f, planks);
+                foreach (float y in new[] { -HalfGauge + .02f, HalfGauge - .035f })
+                    Strip(y, -.002f, y + .015f, -.002f, web);
                 Rails();
                 continue;
             }
@@ -333,6 +328,11 @@ internal sealed class RailwayTrack
         void Close(Section end)
         {
             Vector3 Cut(float y, float z) => end.Head + end.Left * y + up * z;
+            if (OnRoad(end.Head))
+            {
+                Quad(Cut(-.4f, -.068f), Cut(-.3f, -.003f), Cut(.3f, -.003f), Cut(.4f, -.068f), planks);
+                return;
+            }
             Quad(end.LeftToe, Cut(.215f, -.072f), Cut(-.215f, -.072f), end.RightToe, bank);
             Quad(Cut(.215f, -.072f), Cut(.16f, -.045f), Cut(-.16f, -.045f), Cut(-.215f, -.072f), ballastShoulder);
             foreach (float y in new[] { -HalfGauge, HalfGauge })

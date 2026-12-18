@@ -118,7 +118,14 @@ internal sealed class RailwayRenderer : IDisposable
                 // The straight road through a switch is the main track; the curve is the branch.
                 int main = Math.Max(0, through.FindIndex(m => m.From + m.To == 2 * tile));
                 var track = RailwayTrack.Piece(terrain, tile, through[main].From, through[main].To);
-                if (through.Count == 1) { track.Body(closeStart: false, closeEnd: false, tile, road: terrain.Map.IsRoadTile(tile) ? .31f : 0); continue; }
+                if (through.Count == 1)
+                {
+                    // A level crossing fills its tile; the ballast either side ends closed against it.
+                    var map = terrain.Map;
+                    bool crossing = map.IsRoadTile(tile);
+                    track.Body(crossing || map.IsRoadTile(through[0].From), crossing || map.IsRoadTile(through[0].To), tile, road: crossing ? .5f : 0);
+                    continue;
+                }
                 var branches = through.Where((_, i) => i != main).Select(m => RailwayTrack.Piece(terrain, tile, m.From, m.To)).ToList();
                 RailwayTrack.Switch(track, branches, tile);
             }
