@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using ForesTycoon.Map;
 using OpenTK.Mathematics;
 
 namespace ForesTycoon
@@ -42,22 +43,27 @@ namespace ForesTycoon
 
         private void DrawTileGrid(Tile tile, Color terrainLine)
         {
-            // A grid consists of all four tile boundaries, independent of material or triangulation.
-            DrawTileEdgesByMaterial(tile, GetTileSurface(tile), terrainLine);
+            // A grid consists of the tile boundaries, independent of material or triangulation. The edges a track runs across
+            // lie under its bed: a line there would show through it as a crack.
+            DrawTileEdgesByMaterial(tile, GetTileSurface(tile), terrainLine, map.RailEdges(tile.Id));
         }
+
+        /// <summary>How many tile edges the cached grid draws for a tile.</summary>
+        private int GridEdges(int id) => 4 - TerrainMap.CountEdges(map.RailEdges(id));
 
         private static Color EdgeLineColor(TileSurfaceMaterial material, Color terrainLine)
         {
             return material == TileSurfaceMaterial.Foundation ? RoadFoundationLineColor : terrainLine;
         }
 
-        private void DrawTileEdgesByMaterial(Tile tile, TileSurface visual, Color terrainLine)
+        private void DrawTileEdgesByMaterial(Tile tile, TileSurface visual, Color terrainLine, RoadEdge skip = RoadEdge.None)
         {
             map.GetSurfaceCorners(tile, out var w, out var s, out var e, out var n);
-            Edge(w,s,visual.EdgeWS); Edge(s,e,visual.EdgeSE);
-            Edge(e,n,visual.EdgeEN); Edge(n,w,visual.EdgeNW);
-            void Edge(Vector3 a, Vector3 b, TileSurfaceMaterial material)
+            Edge(w,s,visual.EdgeWS,RoadEdge.WS); Edge(s,e,visual.EdgeSE,RoadEdge.SE);
+            Edge(e,n,visual.EdgeEN,RoadEdge.EN); Edge(n,w,visual.EdgeNW,RoadEdge.NW);
+            void Edge(Vector3 a, Vector3 b, TileSurfaceMaterial material, RoadEdge edge)
             {
+                if ((skip & edge) != 0) return;
                 DynamicPrimitiveBatch.Color4(EdgeLineColor(material, terrainLine));
                 DynamicPrimitiveBatch.Vertex3(a); DynamicPrimitiveBatch.Vertex3(b);
             }

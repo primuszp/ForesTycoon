@@ -260,7 +260,7 @@ internal sealed class RailwayTrack
     /// <summary>
     /// The track itself into the open batch: ballast bed and banks, rails and sleepers, closed at the ends asked for.
     /// <paramref name="seed"/> varies the sleepers' timber and places a distance post on every fourth piece.
-    /// <paramref name="sink"/> lowers the whole piece (in tiles); <paramref name="tieSpan"/> gives each sleeper's ends across the
+    /// <paramref name="sink"/> lowers the bed (in tiles); <paramref name="tieSpan"/> gives each sleeper's ends across the
     /// track, or null to leave it out.
     /// </summary>
     /// <param name="road">Half the width of a road crossing the middle of a straight piece, in tiles: there the bed gives way
@@ -285,10 +285,12 @@ internal sealed class RailwayTrack
         {
             var a = sections[i - 1];
             var b = sections[i];
-            void Strip(float y0, float z0, float y1, float z1, Color colour)
+            // Only the bed sinks: rails and sleepers keep their height, so a branch's rails meet the next tile's without a step.
+            void Strip(float y0, float z0, float y1, float z1, Color colour, bool sunk = true)
             {
-                Quad(a.Head + a.Left * y0 + up * z0 - drop, b.Head + b.Left * y0 + up * z0 - drop,
-                    b.Head + b.Left * y1 + up * z1 - drop, a.Head + a.Left * y1 + up * z1 - drop, colour);
+                var d = sunk ? drop : Vector3.Zero;
+                Quad(a.Head + a.Left * y0 + up * z0 - d, b.Head + b.Left * y0 + up * z0 - d,
+                    b.Head + b.Left * y1 + up * z1 - d, a.Head + a.Left * y1 + up * z1 - d, colour);
             }
             if (OnRoad((a.Head + b.Head) * .5f))
             {
@@ -318,10 +320,10 @@ internal sealed class RailwayTrack
                 {
                     float y = HalfGauge * side;
                     // Flat-bottom rail: foot flange on the sleepers, web, and a bright running head.
-                    Strip(y - .022f, -.0205f, y + .022f, -.0205f, web);
-                    Strip(y - .017f, -.042f, y - .012f, 0, web);
-                    Strip(y + .017f, -.042f, y + .012f, 0, web);
-                    Strip(y - .012f, 0, y + .012f, 0, steel);
+                    Strip(y - .022f, -.0205f, y + .022f, -.0205f, web, false);
+                    Strip(y - .017f, -.042f, y - .012f, 0, web, false);
+                    Strip(y + .017f, -.042f, y + .012f, 0, web, false);
+                    Strip(y - .012f, 0, y + .012f, 0, steel, false);
                 }
             }
         }
@@ -351,7 +353,6 @@ internal sealed class RailwayTrack
         {
             var frame = ties[n];
             if (OnRoad(frame.Row3.Xyz) || (tieSpan == null ? (-.152f, .152f) : tieSpan(frame)) is not (float from, float to)) continue;
-            frame.Row3 -= new Vector4(drop, 0);
             int timber = (n + seed) % 3;
             Box(frame, new(-.023f, from, -.052f), new(.023f, to, -.021f),
                 timber == 0 ? Color.FromArgb(100, 72, 53) : timber == 1 ? Color.FromArgb(84, 61, 47) : Color.FromArgb(92, 68, 50));

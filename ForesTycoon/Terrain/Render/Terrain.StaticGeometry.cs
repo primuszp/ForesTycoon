@@ -213,7 +213,7 @@ namespace ForesTycoon
             {
                 int expected = 0;
                 foreach (int id in pair.Key.TileIds)
-                    if (!map.IsRoadTile(id) && !HasDynamicWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) expected += 8;
+                    if (!map.IsRoadTile(id) && !HasDynamicWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) expected += 2 * GridEdges(id);
                 if (pair.Value.Grid.CpuVertices.Length != expected) return false;
             }
             return true;
