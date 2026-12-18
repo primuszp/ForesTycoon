@@ -182,6 +182,7 @@ public class ForestryOfficeTests
             Assert.All(p.Tiles, t => Assert.False(world.IsRoadTile(t)));
             Assert.All(p.Tiles, t => Assert.True(used.Add(t)));
             Assert.True(CompartmentSelection.Convex(p.Corners, world.Map.Settings.TileRows));
+            Assert.NotEmpty(world.Logistics.Entrances(new ForestCompartment(0, p.Corners, p.Tiles, [])));
         }
         int before = world.Logistics.Compartments.Count;
         var first = proposals[0];

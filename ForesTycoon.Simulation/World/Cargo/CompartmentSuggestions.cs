@@ -20,7 +20,7 @@ internal sealed record CompartmentSuggestion(int[] Tiles, int[] Corners, int Sit
 /// Proposes compartments from stand and site data. Wooded tiles are grouped by their stand (main species, 20-year age
 /// class) whatever the site under them; open ground by site class (fertility × moisture). 4-neighbour region growing; patches below the minimum size join the
 /// neighbour they share most border with; spurs are trimmed and holes filled, so every proposal has one simple
-/// boundary that registers through the ordinary corner polygon.
+/// boundary that registers through the ordinary corner polygon. Only pieces a road touches are proposed.
 /// </summary>
 internal static class CompartmentSuggester
 {
@@ -102,6 +102,8 @@ internal static class CompartmentSuggester
                 var corners = ForestBoundary.ConvexHull(piece, rows);
                 var filled = piece.Order().ToArray();
                 var parcel = new ForestCompartment(0, corners, filled, Array.Empty<ForestBoundary.Span>());
+                // Only ground a road already reaches is worth a compartment.
+                if (l.Entrances(parcel).Count == 0) continue;
                 // A stand reports the site most of it grows on.
                 int site = key.Site >= 0 ? key.Site : filled.GroupBy(t => siteOf[t]).MaxBy(s => s.Count()).Key;
                 result.Add(new(filled, corners, site, key.Species, key.Age, l.ProbeAccess(parcel)));
