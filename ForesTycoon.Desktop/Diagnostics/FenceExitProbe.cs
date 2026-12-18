@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using OpenTK.Mathematics;
+using ForesTycoon.Engine;
 
 namespace ForesTycoon;
 
@@ -60,7 +61,7 @@ internal sealed class FenceExitProbe(string output, bool repair) : IWildlifeObse
         }
         for (int i = 0; i < 120; i++) {
             if (world.ForegroundPending || world.CommandPending) break;
-            world.Update(1d / 30);
+            world.Update(FixedStepClock.DefaultStepSeconds);
             ulong tick = world.SimulationTick;
             if (firstGap == 0 && parcel.Outline.Any(s => logistics.FenceWearClock >= logistics.BreachAt(parcel.Number, s.Tile))) firstGap = tick;
             var animal = world.Wildlife.Animals.Find(a => a.Id == animalId);

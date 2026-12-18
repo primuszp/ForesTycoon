@@ -182,6 +182,16 @@ public sealed class EditorSceneCommandsTests
     }
 
     [Fact]
+    public void TheDocumentUndoAlsoRevertsTheAuthoringLibrary()
+    {
+        var document = Open(); document.History.Checkpoint(force: true);
+        document.Library.Store(new BehaviorGraph { Id = "template", Name = "template" });
+        Assert.True(document.History.Checkpoint());
+        Assert.NotNull(document.History.Undo()); Assert.Empty(document.Library.Templates);
+        Assert.NotNull(document.History.Redo()); Assert.Single(document.Library.Templates);
+    }
+
+    [Fact]
     public void DynamicsCommandsGuardReferencesAndKeepTheRateGraphAttached()
     {
         var dynamics = new DynamicsEditorState(); string id = dynamics.CreateStock(); string flowId = dynamics.CreateFlow(id);

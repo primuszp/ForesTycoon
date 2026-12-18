@@ -14,8 +14,13 @@ namespace ForesTycoon.Map
         public bool IsNetworkTile(int tileId) => IsRoadTile(tileId) || IsSkidTrail(tileId);
 
         /// <summary>Relative travel cost of entering a tile: asphalt 1, macadam a little more, a skid trail much more.</summary>
-        public float NetworkCost(int tileId) =>
-            ForesTycoon.Rules.LogisticsRules.NetworkCost(IsRoadTile(tileId) ? roads.GetPaving(tileId) switch { RoadPaving.Asphalt => 1, RoadPaving.Macadam => 2, _ => 4 } : 3, IsRoadTile(tileId) ? 1 - GetRoadCondition(tileId) : GetSkidTrailWear(tileId));
+        /// <summary>The <c>route.surface</c> input of the route rules: 1 asphalt, 2 macadam, 4 dirt road, 3 skid trail, 0 bare ground.</summary>
+        public double RouteSurface(int tileId) => IsRoadTile(tileId)
+            ? roads.GetPaving(tileId) switch { RoadPaving.Asphalt => 1, RoadPaving.Macadam => 2, _ => 4 } : IsSkidTrail(tileId) ? 3 : 0;
+        /// <summary>The <c>route.damage</c> input: road wear, or the rut depth of a trail.</summary>
+        public double RouteDamage(int tileId) => IsRoadTile(tileId) ? 1 - GetRoadCondition(tileId) : GetSkidTrailWear(tileId);
+        /// <summary>Route cost under the built-in rules; the game prices routes with the project's own graph.</summary>
+        public float NetworkCost(int tileId) => ForesTycoon.Rules.LogisticsRules.NetworkCost(RouteSurface(tileId), RouteDamage(tileId));
 
         /// <summary>Visible arms, including the reciprocal road exits at trail junctions.</summary>
         public RoadEdge GetNetworkEdges(int tileId)

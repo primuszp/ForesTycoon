@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ForesTycoon.Rules;
 
 namespace ForesTycoon.Ecology
 {
@@ -98,9 +99,7 @@ namespace ForesTycoon.Ecology
         private static double Noise(int seed, int x, int y)
         {
             uint h = unchecked((uint)seed ^ (uint)x * 0x9e3779b9u ^ (uint)y * 0x85ebca6bu ^ 0x736f696cu);
-            h ^= h >> 16; h = unchecked(h * 0x7feb352du); h ^= h >> 15;
-            h = unchecked(h * 0x846ca68bu); h ^= h >> 16;
-            return h / (double)uint.MaxValue;
+            return Hash32.Mix(h) / (double)uint.MaxValue;
         }
     }
 

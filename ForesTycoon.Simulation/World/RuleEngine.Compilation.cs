@@ -101,6 +101,8 @@ internal sealed partial class RuleEngine
         foreach (var f in fields) {
             f.Validate();
             if (FindScope(f.Scope) == null) throw new InvalidDataException($"{f.Name}: ismeretlen hatókör.");
+            // Their members are addressed by position and a Remove shifts every later one, so a stored value would move to a neighbour.
+            if (f.Scope is "deadTree" or "stump") throw new InvalidDataException($"{f.Name}: a(z) {f.Scope} elemei eltávolíthatók, saját mező nem tárolható rajtuk.");
             if (!fieldNames.Add(f.Name) || FindScope(f.Scope).Fields.Any(x => x.Name == f.Name)) throw new InvalidDataException($"{f.Name}: ez a név már foglalt.");
         }
         var ids = new HashSet<string>(StringComparer.Ordinal);

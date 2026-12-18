@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using ForesTycoon.Rules;
 
 namespace ForesTycoon
 {
@@ -111,7 +112,7 @@ namespace ForesTycoon
                 "E = (0,12 + max(0,T) × 0,015) × sugárzás × (1 - 0,5 × pára) × (1 + 0,035 × szél)", execution: GameRuleExecution.EditableGraph);
 
             // The water balance is authored in the Editor project: every flow is an editable graph.
-            const string waterRules = "ForesTycoon.Editor/GameRules/default.project.json";
+            const string waterRules = RuleProject.DefaultProjectFile;
             Add("water.precipitation", "Csapadék, hóesés és források", "Vízháztartás", "Térképcella", "Szabálylépés", waterRules, "water.precipitation",
                 "weather.rain|weather.snowfall|climate.rainMultiplier|forest.canopy|water.canopy", "water.canopy|water.surface|water.snow",
                 "Áramlások kívülről: az eső a koronák borításuk és telítettségük szerint a lombkoronára, a többi a felszínre hull; a hó a hótakaróba, a források vize a felszínre kerül.",
@@ -166,12 +167,12 @@ namespace ForesTycoon
             Add("forest.initial", "Induló erdő eloszlása", "Erdő", "Térképcella / egyed", "Új világ", forest, "GenerateInitialForest",
                 "world.seed|terrain.height|terrain.moisture|soil.profile|forest.species", "forest.trees", "Termőhelyből és seedből induló természetes vagy választott erdőminta; egyedi életkor, méret, hely és változatosság.");
             Add("forest.initialSize", "Fák kezdő méretgörbéi", "Erdő", "Új faegyed", "Minden fa létrehozásakor",
-                "ForesTycoon.Editor/GameRules/default.project.json", "forest.initialHeight", "forest.species|forest.trees|world.seed", "forest.trees",
+                RuleProject.DefaultProjectFile, "forest.initialHeight", "forest.species|forest.trees|world.seed", "forest.trees",
                 "A projekt három gráfja adja az új fa magasságát, törzsátmérőjét és koronasugarát. Ugyanez fut a generálás, erdőfestés, ültetés és természetes újulat során, egyedenként szeletelve.", execution: GameRuleExecution.EditableGraph);
             Add("forest.site", "Termőhelyi alkalmasság", "Erdő", "Cella / fafaj", "Generálás, fajajánló, telepítés és rátafrissítés", "ForesTycoon.Rules/EcologyResponseProgram.cs", "Fitness",
                 "terrain.height|soil.fertility|forest.species", "forest.fitness", "Egy közös projektgráf adja a fafaj termőhelyi alkalmasságát minden hívónak. A nedvesség is beköthető; az alapgráf a termékenységet és a faj magasságigényét használja.", execution: GameRuleExecution.EditableGraph);
             Add("forest.competition", "Fény- és koronatér-versengés", "Erdő", "Faegyed és két szomszédsági gyűrű",
-                "Havi előkészítés / helyi beavatkozás", "ForesTycoon.Editor/GameRules/default.project.json", "forest.shading",
+                "Havi előkészítés / helyi beavatkozás", RuleProject.DefaultProjectFile, "forest.shading",
                 "forest.trees|weather.forcing|water.growthFactor|forest.species", "forest.resources",
                 "A projekt fapáronkénti árnyékolás- és térterhelésgráfjai, majd összesítő fény-, tér-, fajválasz- és erőforráskorlát-gráfjai. A motor csak a közös geometriapillanatképet és a sorrendtartó, szeletelt összegzést adja. Nincs külön gyökérverseny-büntetés.", execution: GameRuleExecution.EditableGraph);
             Add("forest.growth", "Fák növekedése", "Erdő", "Faegyed", "Havi és helyi rátafrissítés",
@@ -182,7 +183,7 @@ namespace ForesTycoon
                     "ForesTycoon.Rules/TreeVitalityRules.cs", "Defaults",
                     "forest.resources|forest.fitness|forest.species|forest.health|forest.stress|calendar.time",
                     vitality.Id == "forest.mortality" ? "forest.trees|forest.deadwood" : vitality.Id, vitality.Description, execution: GameRuleExecution.EditableGraph);
-            Add("forest.regeneration", "Természetes újulat", "Erdő", "Üres cella vagy lék és a magadó állományok", "Erdőhónap", "ForesTycoon.Editor/GameRules/default.project.json", "forest.germination",
+            Add("forest.regeneration", "Természetes újulat", "Erdő", "Üres cella vagy lék és a magadó állományok", "Erdőhónap", RuleProject.DefaultProjectFile, "forest.germination",
                 "forest.trees|forest.species|forest.fitness|world.seed|calendar.time|road.network|buildings.footprint", "forest.trees",
                 "A projekt gráfjai adják a magadó képességet, a megtelepedő faj pontszámát, a csírázást és az újulat kezdő állapotát. Szeletelt szomszédvizsgálat és determinisztikus sorsolás.", execution: GameRuleExecution.EditableGraph);
             Add("forest.canopy", "Lombborítás és vízigény visszacsatolása", "Erdő", "Térképcella", "Erdőrevízió-változás",
@@ -197,7 +198,7 @@ namespace ForesTycoon
                 "harvest.sites|forest.trees|machine.work", "forest.trees|forest.stumps|timber.localDepot",
                 "Egész fák kerülnek a helyi rönkdepóba. Részrakodás nem zsugorítja a megmaradt fákat; a fák térfogata és a tönk mérete megmarad.", "V = π × átmérő² / 4 × magasság × 0,45");
             Add("forest.stumps", "Tönkök lebomlása", "Erdészeti beavatkozás", "Kivágott fa helye", "Szabálylépés / megjelenítés",
-                "ForesTycoon.Editor/GameRules/default.project.json", "forest.stumps", "forest.stumps|terrain.moisture|calendar.time", "forest.stumps",
+                RuleProject.DefaultProjectFile, "forest.stumps", "forest.stumps|terrain.moisture|calendar.time", "forest.stumps",
                 "A nedvesség gyorsítja, az átmérő lassítja a lebomlást. A szerkeszthető gráf teljes lebomláskor távolítja el a tönköt; a telepítést nem akadályozza.", "megszűnik, ha decayProgress ≥ 1", GameRuleExecution.EditableExpressions);
 
             var build = Add("road.build", "Útépítés és hálózat", "Utak és nyomok", "Útvonal cellái", "Játékosparancs", game, "ExecuteRoadPath",
@@ -216,7 +217,7 @@ namespace ForesTycoon
             var trail = Add("trail.build", "Közelítőnyom kijelölése", "Utak és nyomok", "Útvonal cellái", "Játékosparancs", game, "ExecuteSkidTrailPath",
                 "commands|terrain.water|buildings.footprint|road.network|economy.result", "trail.network|economy.expenses", "Csak a hitelkereten belüli egyenlegnél indul. Ideiglenes nyom száraz, épület nélküli talajon, az úthálózathoz csatlakozva; a növényzet nem teljes útépítésként kezelődik.");
             var age = Add("trail.age", "Nyom regenerációja és benövése", "Utak és nyomok", "Nyomcsempe", "Út-időjárási frissítés",
-                "ForesTycoon.Editor/GameRules/default.project.json", "trail.age", "trail.wear|trail.idle|water.root|water.surface|calendar.time", "trail.wear|trail.idle|trail.network",
+                RuleProject.DefaultProjectFile, "trail.age", "trail.wear|trail.idle|water.root|water.surface|calendar.time", "trail.wear|trail.idle|trail.network",
                 "A vályú száraz talajon évente 0,4-et enyhül. Telített talajon a regeneráció a száraz ütem 8%-a. Pihent és kisimult nyomon visszanő a növényzet.",
                 "regeneráció = 0,4 × (1 − 0,92 × átnedvesedés) × eltelt erdőévek", GameRuleExecution.EditableExpressions);
             Add("route.find", "Hálózati útvonalkeresés", "Járművek", "Hálózat / forrás és cél", "Utasítás / hálózatváltozás",
@@ -369,7 +370,7 @@ namespace ForesTycoon
             foreach (var entry in GameplayRules.CatalogHooks) {
                 var rule = catalog.Rules.Single(r => r.Id == entry.Key);
                 rule.Execution = GameRuleExecution.EditableGraph;
-                rule.Sources.Add(new("ForesTycoon.Editor/GameRules/default.project.json", entry.Value[0]));
+                rule.Sources.Add(new(RuleProject.DefaultProjectFile, entry.Value[0]));
                 rule.Reads = rule.Reads.Append("rules.behaviors").Distinct().ToArray();
             }
             Add("vehicle.geometry", "Tehergépkocsi és pótkocsi tengelygeometriája", "Járművek", "Járműtípus", "Mozgási al-lépés",

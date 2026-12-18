@@ -1,3 +1,4 @@
+using ForesTycoon.Rules;
 namespace ForesTycoon.Ecology
 {
     /// <summary>
@@ -21,8 +22,7 @@ namespace ForesTycoon.Ecology
         private static float Corner(int seed, int x, int y)
         {
             uint h = unchecked((uint)seed * 0x9e3779b9u ^ (uint)x * 0x85ebca6bu ^ (uint)y * 0xc2b2ae35u ^ 0x77616c64u);
-            h ^= h >> 16; h = unchecked(h * 0x7feb352du); h ^= h >> 15; h = unchecked(h * 0x846ca68bu); h ^= h >> 16;
-            return h / (float)uint.MaxValue;
+            return Hash32.Mix(h) / (float)uint.MaxValue;
         }
     }
 }

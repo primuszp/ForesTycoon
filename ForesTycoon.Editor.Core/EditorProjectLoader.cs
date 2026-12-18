@@ -10,9 +10,7 @@ internal static class EditorProjectLoader
 {
     internal static RuleProject Prepare(RuleProject project)
     {
-        if (project == null || project.Schema != "forest-rule-project" || project.Version != RuleProject.CurrentVersion || project.Name == null
-            || project.Tuning == null
-            || project.Behaviors?.Graphs == null || project.Behaviors.Graphs.Count > 512 || project.Behaviors.Controllers == null || project.Behaviors.Controllers.Count > 512
+        if (project == null || !project.HasCurrentHeader() || project.Behaviors.Controllers == null || project.Behaviors.Controllers.Count > 512
             || project.Dynamics?.Stocks == null || project.Dynamics.Stocks.Count > 256 || project.Dynamics.Flows == null || project.Dynamics.Flows.Count > 512
             || project.Authoring != null && (project.Authoring.Entries == null || project.Authoring.Templates == null || project.Authoring.Entries.Count > 2048 || project.Authoring.Templates.Count > 1024
                 || project.Authoring.Entries.Any(e => e.Value == null || e.Value.Notes == null) || project.Authoring.Templates.Any(t => t == null || t.Name == null || t.Id == null || t.Graph == null && t.Controller == null)))

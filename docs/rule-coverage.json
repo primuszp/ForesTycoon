@@ -151,7 +151,7 @@
         "wildlife.forage",
         "wildlife.movement"
       ],
-      "editor": "Szabályok → Játékszabály gráfok; az alapdefiníció az Editor/GameRules/default.project.json dokumentumban.",
+      "editor": "Szabályok → Játékszabály gráfok; az alapdefiníció az Rules/GameRules/default.project.json dokumentumban.",
       "remaining": "A döntések projektgráfok. A motor végzi a geometriai érvényességet, a térfogat-érték megőrzését és az állapotváltozás végrehajtását. Új parancstípus és fizikai munkafázis továbbra is motorbővítést igényel.",
       "tests": [
         "ForesTycoon.Tests/GameplayAuthoringTests.cs",

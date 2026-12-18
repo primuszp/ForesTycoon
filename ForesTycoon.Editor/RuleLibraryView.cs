@@ -15,10 +15,6 @@ internal sealed class RuleLibraryView(RuleLibraryContext context)
     private string message { set => context.SetMessage(value); }
     private bool Try(Action action) => context.Try(action);
     private void ShowCommonRule(string key) => context.OpenRule(key);
-    private void AuthoringHistory(bool redo)
-    {
-        if (redo) context.Library.Redo(); else context.Library.Undo();
-    }
     private ulong? TargetScope(bool supportsObject)
     {
         if (!supportsObject) { state.TemplateSpecific = false; ImGui.TextWrapped("Hatókör: teljes világ / típusszabály."); return null; }
@@ -37,8 +33,6 @@ internal sealed class RuleLibraryView(RuleLibraryContext context)
         ImGui.TextWrapped("Aktív kötések és újrahasználható sablonok. A sablon másolásával nem keletkezik második, ütköző típusszabály.");
         ImGui.SetNextItemWidth(-1); ImGui.InputTextWithHint("##library-search", "Név, folyamat, típus vagy objektumazonosító", ref state.LibrarySearch, 160);
         bool Match(string value) => value.Contains(state.LibrarySearch, StringComparison.OrdinalIgnoreCase);
-        if (ImGui.Button("Besorolás / sablon visszavonása")) AuthoringHistory(false);
-        ImGui.SameLine(); if (ImGui.Button("Újra##library")) AuthoringHistory(true);
         if (ImGui.CollapsingHeader("Aktív képletek")) {
         foreach (var graph in behaviors.Document.Graphs.Where(g => Match(g.Name + " " + g.Hook + " " + g.Kind + " " + g.ObjectId)).ToArray()) {
             ImGui.PushID(graph.Id);

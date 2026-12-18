@@ -85,7 +85,7 @@ public static class AlgorithmBuild
                 if (relative.Split('/').Any(p => p is "obj" or "bin") || rendered.ContainsKey(relative)) continue;
                 hostHash.AppendData(Encoding.UTF8.GetBytes(relative + "\0" + File.ReadAllText(path)));
             }
-        foreach (string path in new[] { "Directory.Build.props", "Directory.Build.targets", "global.json", "NuGet.Config", "ForesTycoon.Editor/GameRules/default.project.json" })
+        foreach (string path in new[] { "Directory.Build.props", "Directory.Build.targets", "global.json", "NuGet.Config", RuleProject.DefaultProjectFile })
             if (File.Exists(Path.Combine(workspace, path))) hostHash.AppendData(File.ReadAllBytes(Path.Combine(workspace, path)));
         string hostRevision = Convert.ToHexString(hostHash.GetHashAndReset())[..16].ToLowerInvariant();
         string directory = Path.Combine(CacheRoot, reference.Revision + "-" + hostRevision);

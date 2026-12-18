@@ -48,6 +48,18 @@ public sealed class ProjectWorkflowTests
     }
 
     [Fact]
+    public async Task SaveAsMarksItsCapturedRevisionSavedSoExitWritesNoRecovery()
+    {
+        using var files = new Files(); using var flow = files.Workflow(); var source = Project();
+        string revision = EditorDocument.RevisionOf(source); flow.Versions.Observe("older"); flow.Versions.Observe(revision);
+        Assert.True(flow.Versions.Unsaved);
+        flow.BeginSceneSave(source, new Runtime(), files.PathFor("copy.json"));
+        await flow.SceneSave!;
+        Assert.Equal(ProjectOperationKind.SceneSaved, Assert.Single(flow.Poll()).Kind);
+        Assert.False(flow.Versions.Unsaved);
+    }
+
+    [Fact]
     public async Task FailedSaveAsKeepsTheActivePathAndReleasesTheBusyStateAfterPolling()
     {
         using var files = new Files(); using var flow = files.Workflow(); string original = flow.ScenePath;

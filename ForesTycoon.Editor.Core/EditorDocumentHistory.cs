@@ -11,12 +11,12 @@ namespace ForesTycoon.Editor.Core;
 
 internal sealed record EditorDocumentRestore(string Summary, bool RebuildWorld);
 
-/// <summary>The scene undo scope: map, tuning, rule book, behaviors and dynamics. Authoring retains its local history.</summary>
+/// <summary>The one undo scope of the editor: map, tuning, rule book, behaviors, dynamics and the authoring library.</summary>
 internal sealed class EditorDocumentHistory
 {
     private sealed record Snapshot(string Scenario, string Tuning, string Rules);
     private sealed record RuleBookState(List<WorldRule> Rules, List<RuleFieldDefinition> Fields, List<string> RemovedStarters,
-        BehaviorModel Behaviors, DynamicsModel Dynamics, PresentationBindings Presentation);
+        BehaviorModel Behaviors, DynamicsModel Dynamics, PresentationBindings Presentation, RuleAuthoring Authoring);
     private static readonly JsonSerializerOptions mapOptions = MapOptions();
     private readonly EditorDocument document;
     private readonly EditorHistoryService<Snapshot> history;
@@ -63,7 +63,7 @@ internal sealed class EditorDocumentHistory
         JsonSerializer.Serialize(new RuleProject { World = document.World }, mapOptions),
         JsonSerializer.Serialize(new SortedDictionary<string, double>(document.Tuning.Capture(), StringComparer.Ordinal)),
         JsonSerializer.Serialize(new RuleBookState(document.Rules, document.Fields, document.RemovedStarters,
-            document.Behaviors.Draft, document.Dynamics.Draft, document.Presentation)));
+            document.Behaviors.Draft, document.Dynamics.Draft, document.Presentation, document.Authoring)));
 
     private void Restore(Snapshot snapshot)
     {
@@ -81,6 +81,7 @@ internal sealed class EditorDocumentHistory
         if (Different(document.RemovedStarters, book.RemovedStarters)) document.RemovedStarters = book.RemovedStarters;
         if (Different(document.Behaviors.Draft, book.Behaviors)) document.Behaviors.LoadDraft(book.Behaviors);
         if (Different(document.Dynamics.Draft, book.Dynamics)) document.Dynamics.Load(book.Dynamics);
+        if (book.Authoring != null && Different(document.Authoring, book.Authoring)) document.Authoring = book.Authoring;
         document.Invalidate();
     }
 

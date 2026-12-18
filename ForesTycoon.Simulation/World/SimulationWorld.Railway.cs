@@ -41,7 +41,7 @@ partial class SimulationWorld
             Logistics.Status = current.Problem ?? "A nyomvonal vagy az ár megváltozott. Tervezd újra a kisvasutat.";
             yield break;
         }
-        if (!CanPay(current.Cost)) { Logistics.Status = Economy.NoFunds; yield break; }
+        if (!CanAfford(current.Cost)) { Logistics.Status = Economy.NoFunds; yield break; }
         foreach (int unit in Logistics.AddRailwayWork(current)) yield return unit;
         Expenses += current.Cost;
     }

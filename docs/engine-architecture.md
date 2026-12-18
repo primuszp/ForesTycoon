@@ -205,7 +205,7 @@ This separation keeps input responsive, makes commands replayable, and lets simu
 - Rendering may interpolate but must not mutate authoritative state.
 - Large map work should be chunk-dirty and incremental; avoid full terrain/hydrology rebuilds for local edits.
 - Add measurements before optimization: frame CPU time, simulation tick time, visible chunks, draw calls, uploaded bytes and GC allocations/frame.
-- CPU-heavy background jobs publish immutable results through `BackgroundJobScheduler` only at frame boundaries.
+- CPU-heavy background jobs run as `Task.Run` work that the sliced simulation polls through `SimulationWork.TaskPending`/`Wait`; results are applied by the polling work unit, never from the worker thread.
 - Saves serialize versioned DTOs and a tick-stamped command journal, never runtime objects.
 
 ## Review findings and next milestones

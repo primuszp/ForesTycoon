@@ -28,7 +28,7 @@
           "symbol": "VehicleTimeScale"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "wildlife.timeScale"
         }
       ],
@@ -773,7 +773,7 @@
       ],
       "sources": [
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "water.precipitation"
         }
       ],
@@ -801,7 +801,7 @@
       ],
       "sources": [
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "water.snowmelt"
         }
       ],
@@ -861,7 +861,7 @@
       ],
       "sources": [
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "water.infiltration"
         }
       ],
@@ -893,7 +893,7 @@
       ],
       "sources": [
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "water.evaporation"
         }
       ],
@@ -923,7 +923,7 @@
       ],
       "sources": [
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "water.uptake"
         }
       ],
@@ -952,7 +952,7 @@
       ],
       "sources": [
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "water.drainage"
         }
       ],
@@ -979,7 +979,7 @@
       ],
       "sources": [
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "water.bankSeepage"
         }
       ],
@@ -1007,7 +1007,7 @@
       ],
       "sources": [
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "water.runoff"
         }
       ],
@@ -1998,7 +1998,7 @@
           "symbol": "GenerateInitialForest"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "forest.initialAllow"
         }
       ],
@@ -2026,7 +2026,7 @@
       ],
       "sources": [
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "forest.initialHeight"
         }
       ],
@@ -2084,7 +2084,7 @@
       ],
       "sources": [
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "forest.shading"
         }
       ],
@@ -2273,7 +2273,7 @@
       ],
       "sources": [
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "forest.germination"
         }
       ],
@@ -2340,7 +2340,7 @@
           "symbol": "PlantInArea"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "forest.plantAllow"
         }
       ],
@@ -2409,7 +2409,7 @@
           "symbol": "Designate"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "forest.designateAllow"
         }
       ],
@@ -2444,7 +2444,7 @@
           "symbol": "FellIndividual"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "forest.fellAllow"
         }
       ],
@@ -2472,7 +2472,7 @@
       ],
       "sources": [
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "forest.stumps"
         }
       ],
@@ -2510,7 +2510,7 @@
           "symbol": "ExecuteRoadPath"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "economy.invest"
         }
       ],
@@ -2639,7 +2639,7 @@
           "symbol": "ExecuteRoadRepair"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "economy.invest"
         }
       ],
@@ -2807,7 +2807,7 @@
           "symbol": "ExecuteSkidTrailPath"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "economy.invest"
         }
       ],
@@ -2868,7 +2868,7 @@
       ],
       "sources": [
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "trail.age"
         }
       ],
@@ -3023,7 +3023,7 @@
           "symbol": "Resistance"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "trail.drivingCondition"
         }
       ],
@@ -3475,7 +3475,7 @@
           "symbol": "PlaceDepotWork"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "fleet.processorPrice"
         }
       ],
@@ -3998,7 +3998,7 @@
           "symbol": "Receive"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "economy.sale"
         }
       ],
@@ -4045,7 +4045,7 @@
           "symbol": "PlaceMill"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "mill.placeAllow"
         }
       ],
@@ -4078,7 +4078,7 @@
           "symbol": "TendPlantationWork"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "forest.careSeason"
         }
       ],
@@ -4292,7 +4292,7 @@
           "symbol": "FireWork"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "fire.fuelMoisture"
         }
       ],
@@ -4638,7 +4638,7 @@
           "symbol": "Process"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "industry.sawDiameter"
         }
       ],
@@ -4671,7 +4671,7 @@
           "symbol": "SupplyIndustryWork"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "industry.loadSize"
         }
       ],
@@ -4733,7 +4733,7 @@
           "symbol": "Burn"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "economy.fuelCost"
         }
       ],
@@ -4776,7 +4776,7 @@
           "symbol": "Balance"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "economy.balance"
         }
       ],
@@ -4820,7 +4820,7 @@
           "symbol": "CollectWildlifeSpots"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "wildlife.habitat"
         }
       ],
@@ -4854,7 +4854,7 @@
           "symbol": "Hunger"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "wildlife.food"
         }
       ],
@@ -4892,7 +4892,7 @@
           "symbol": "TargetTile"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "wildlife.stayScore"
         }
       ],
@@ -5372,7 +5372,7 @@
           "symbol": "AppendChunkFlowers"
         },
         {
-          "file": "ForesTycoon.Editor/GameRules/default.project.json",
+          "file": "ForesTycoon.Rules/GameRules/default.project.json",
           "symbol": "herb.patchDensity"
         }
       ],

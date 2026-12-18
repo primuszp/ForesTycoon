@@ -35,7 +35,7 @@ namespace ForesTycoon
         internal VehicleUpkeep(uint seed)
         {
             uint x = seed + 0x9E3779B9u;
-            x = (x ^ (x >> 16)) * 0x7FEB352Du; x = (x ^ (x >> 15)) * 0x846CA68Bu; x ^= x >> 16;
+            x = Hash32.Mix(x);
             Seed = x == 0 ? 0x9E3779B9u : x;
         }
 

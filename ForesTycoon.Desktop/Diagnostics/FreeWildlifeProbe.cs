@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using OpenTK.Mathematics;
+using ForesTycoon.Engine;
 
 namespace ForesTycoon;
 
@@ -55,7 +56,7 @@ internal sealed class FreeWildlifeProbe(string output, bool saveInside = false) 
             return false;
         }
         for (int step = 0; step < 120; step++) {
-            world.Update(1d / 30);
+            world.Update(FixedStepClock.DefaultStepSeconds);
             int previousCrossings = crossings.Count;
             ObserveAnimals(world);
             SurveyTrees(world, false);

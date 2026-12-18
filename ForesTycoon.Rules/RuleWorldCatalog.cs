@@ -23,4 +23,15 @@ public sealed class RuleWorldCatalog
     public Dictionary<string, double> Stocks { get; set; } = new();
     public string ToJson() => JsonSerializer.Serialize(this, RuleProject.JsonOptions);
     public static RuleWorldCatalog FromJson(string json) => JsonSerializer.Deserialize<RuleWorldCatalog>(json, RuleProject.JsonOptions);
+    /// <summary>The catalog the game publishes beside a project (<c>project.json.world.json</c>); null when none exists.</summary>
+    public static RuleWorldCatalog TryRead(string projectPath)
+    {
+        string path = projectPath + ".world.json";
+        if (!System.IO.File.Exists(path)) return null;
+        var catalog = FromJson(System.IO.File.ReadAllText(path));
+        if (catalog?.Schema != "forest-rule-world" || catalog.Version != 1 || catalog.Objects == null
+            || catalog.Objects.Exists(o => o == null) || catalog.Stocks == null || catalog.Fields == null)
+            throw new System.IO.InvalidDataException("Érvénytelen játékobjektum-katalógus.");
+        return catalog;
+    }
 }

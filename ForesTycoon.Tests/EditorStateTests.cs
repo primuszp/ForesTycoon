@@ -215,7 +215,7 @@ public sealed class EditorStateTests
         Assert.Equal(3, document.Dynamics.Draft.Flows[0].Rate.Nodes.Count);
         long version = document.Version;
         Assert.Equal(3, view.Document.Flows[0].Rate.Nodes.Count); Assert.Equal(version, document.Version);
-        Assert.True(view.EquationEditor.Undo()); Assert.Single(document.Dynamics.Draft.Flows[0].Rate.Nodes);
+        Assert.True(document.Dynamics.Equation.Undo()); Assert.Single(document.Dynamics.Draft.Flows[0].Rate.Nodes);
     }
 
     [Fact]

@@ -179,13 +179,13 @@ A projekt `authoring` mezőjében közös témabesorolások, jegyzetek és sablo
 tárolódnak. Az AI ezeket ugyanazzal az ID-val szerkeszti, mint a felület.
 A szerkesztői metaadatot a runtime nem hajtja végre és kihagyja saját lenyomatából.
 
-Egy verziózott, betölthető példa: [`feedback-project.json`](../ForesTycoon.Rules/Examples/feedback-project.json).
-Ebben az útkopási szorzó saját készlet, amely 0,1/s sebességgel nő, és az
+Betölthető példa: a `RuleEditorSmokeTest` minden futáskor az aktuális alapszabályokból generálja az
+`artifacts/rule-editor/feedback-project.json` fájlt, így nem tér el a szállított projekttől. Ebben az útkopási szorzó saját készlet, amely 0,1/s sebességgel nő, és az
 útkopás képlete a pillanatnyi készlettel szorozza az adapter eredményét.
 300 tick után a szorzó 1-ről 2-re nő; a modell az editorban tovább szerkeszthető:
 
 ```powershell
-dotnet run --project ForesTycoon.Editor -- --project ForesTycoon.Rules/Examples/feedback-project.json
+dotnet run --project ForesTycoon.Editor -- --project artifacts/rule-editor/feedback-project.json
 ```
 
 ## Futtatási és mentési szerződés

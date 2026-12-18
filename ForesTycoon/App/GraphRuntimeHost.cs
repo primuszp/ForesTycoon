@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using ForesTycoon.RuleCompiler;
+using ForesTycoon.Engine;
 
 namespace ForesTycoon;
 
@@ -34,9 +35,9 @@ internal static class GraphRuntimeHost
         ulong appliedTick = world.SimulationTick;
         var trace = new List<object>();
         for (int i = 0; i <= ticks; i++) {
-            if (i % 30 == 0 || i == ticks) trace.Add(new { tick = world.SimulationTick, seconds = i / 30d,
+            if (i % (int)FixedStepClock.DefaultTicksPerSecond == 0 || i == ticks) trace.Add(new { tick = world.SimulationTick, seconds = i / FixedStepClock.DefaultTicksPerSecond,
                 stocks = world.DynamicsValues.ToDictionary(p => p.Key, p => p.Value), fields = world.CaptureTrialFields() });
-            if (i < ticks) world.Update(1d / 30);
+            if (i < ticks) world.Update(FixedStepClock.DefaultStepSeconds);
             if (world.DynamicsError != null || world.BehaviorError != null) throw new InvalidDataException(world.DynamicsError ?? world.BehaviorError);
         }
         RuleProject.WriteAtomic(output, JsonSerializer.Serialize(new { revision = AlgorithmBuild.CurrentRevision, trace, world = world.ExportRuleWorld("Algoritmusgráf szimuláció") },
@@ -58,8 +59,20 @@ internal static class GraphRuntimeHost
             Console.WriteLine("A projekt algoritmusmásolatát figyelmen kívül hagyom (" + stale + "); a játék a lefordított kódjával indul.");
             return false;
         }
+        // Startup builds without asking, so only this checkout and a bundle stored beside a project may take part.
+        string workspace = AlgorithmBuild.FindWorkspace();
+        if (workspace == null || !string.Equals(Path.GetFullPath(project.Algorithms.WorkspaceRoot), workspace, StringComparison.OrdinalIgnoreCase)
+            || !Path.GetDirectoryName(Path.GetFullPath(project.Algorithms.BundlePath))!.EndsWith(".algorithms", StringComparison.OrdinalIgnoreCase)) {
+            Console.WriteLine("A projekt algoritmusmásolata idegen munkaterületre vagy mappára mutat; a játék a lefordított kódjával indul.");
+            return false;
+        }
         Console.WriteLine("Az editor algoritmusgráfjainak fordítása…");
-        var runtime = AlgorithmBuild.CompileAsync(project.Algorithms).GetAwaiter().GetResult();
+        AlgorithmBuildResult runtime;
+        try { runtime = AlgorithmBuild.CompileAsync(project.Algorithms).GetAwaiter().GetResult(); }
+        catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException) {
+            Console.WriteLine("Az algoritmusgráfok nem fordíthatók (" + error.Message + "); a játék a lefordított kódjával indul.");
+            return false;
+        }
         using var child = AlgorithmBuild.StartRuntime(runtime, args, RuleProject.DefaultPath);
         return true;
     }

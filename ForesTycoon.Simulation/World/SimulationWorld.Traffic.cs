@@ -36,8 +36,9 @@ partial class SimulationWorld
         roadMaintenance[tile] = new(traffic, year);
         float condition = map.GetRoadCondition(tile);
         float damage = 1 - condition;
-        if (!TerrainMap.NeedsRepair(condition, Tuning[Tune.MinimumServiceCondition]) || policy.Evaluate("road.maintain", damage, traffic, Environment.LiquidRainAt(tile)) < .5 || !Fundable()) return;
+        if (!TerrainMap.NeedsRepair(condition, Tuning[Tune.MinimumServiceCondition]) || policy.Evaluate("road.maintain", damage, traffic, Environment.LiquidRainAt(tile)) < .5) return;
         double cost = RoadTileRepairCost(tile, damage);
+        if (!Fundable(cost)) return;
         map.SetRoadCondition(tile, 1);
         Expenses += cost;
         RoadMaintained?.Invoke(tile, cost);

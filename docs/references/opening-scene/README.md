@@ -15,18 +15,18 @@ Ellenőrzés: `WorldLoaderTests` összeveti az induló világot a fenti lenyomat
 
 ## Második lépés: hordozható editor-jelenet
 
-Az `opening.project.json` már megnyitható jelenetprojekt. A `World.InitialState` verziózott, tömörített világállapotot tartalmaz; a projekt a terep-, erdő- és forrásfestést, valamint a szabályokat külön őrzi. Nem függ a mentést készítő gép elérési útjaitól, és nem ágyazza újra magába a korábbi projektek parancselőzményeit.
+A jelenetprojekt egyetlen példánya a `ForesTycoon/Content/Scenes/opening.project.json`; a korábbi archív másolat eltért tőle, ezért törölve. Az ott leírtak erre vonatkoznak. A `World.InitialState` verziózott, tömörített világállapotot tartalmaz; a projekt a terep-, erdő- és forrásfestést, valamint a szabályokat külön őrzi. Nem függ a mentést készítő gép elérési útjaitól, és nem ágyazza újra magába a korábbi projektek parancselőzményeit.
 
 Megnyitás az editorban:
 
 ```powershell
-dotnet run --project ForesTycoon.Editor -- --project docs/references/opening-scene/opening.project.json
+dotnet run --project ForesTycoon.Editor -- --project ForesTycoon/Content/Scenes/opening.project.json
 ```
 
 A játék ugyanennek a dokumentumnak a jelenetét és szabályait tölti be:
 
 ```powershell
-dotnet run --project ForesTycoon -- --scene-project docs/references/opening-scene/opening.project.json
+dotnet run --project ForesTycoon -- --scene-project ForesTycoon/Content/Scenes/opening.project.json
 ```
 
 Az editor Pálya lapján a **Nyitójelenet átvétele** visszahozza az eredeti kezdővilágot. A **Jelenet mentése** és **Megnyitás** a mellettük megadott fájlt használja. A normál Ctrl+S továbbra is a meglévő munkapéldány-mentés. Új referenciaprojekt a `--export-opening-scene <fájl>` editorparanccsal készíthető; az archivált referenciát nem kell felülírni.

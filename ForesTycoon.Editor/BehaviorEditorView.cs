@@ -46,8 +46,6 @@ namespace ForesTycoon.Editor
         internal void DrawEquation(GameWorld world)
         {
             Validate();
-            if (ImGui.Button("Vissza##equation")) Undo();
-            ImGui.SameLine(); if (ImGui.Button("Újra##equation")) Redo();
             ImGui.TextWrapped(error ?? "Válassz csomópontot az értéke és kapcsolatainak szerkesztéséhez.");
             var graph = model.Graphs.FirstOrDefault();
             if (graph == null) return;
@@ -109,14 +107,10 @@ namespace ForesTycoon.Editor
         {
             var edit = layoutEdit; layoutEdit = null; dragging = null; edit?.Cancel();
         }
-        internal bool Undo() => editorState.Undo();
-        internal bool Redo() => editorState.Redo();
         private void Validate() => editorState.Validate();
         internal void DrawEmbedded(GameWorld world)
         {
             Validate();
-            if (ImGui.Button("Visszavonás##embedded")) Undo();
-            ImGui.SameLine(); if (ImGui.Button("Újra##embedded")) Redo();
             if (error != null) ImGui.TextWrapped(error);
             var controller = model.Controllers.Find(c => c.Id == selectedController);
             var graph = model.Graphs.Find(g => g.Id == selectedGraph);

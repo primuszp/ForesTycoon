@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using ForesTycoon.Rules;
 
 namespace ForesTycoon
 {
@@ -17,7 +18,7 @@ namespace ForesTycoon
 
         internal static List<SoilTypeDefinition> EditableSoils(SoilCatalog catalog, bool rounded = false) =>
             catalog.Profiles.ToArray().Select(p => new SoilTypeDefinition {
-                Id = p.Id, Name = p.Name, Color = $"#{p.Color & 255:X2}{(p.Color >> 8) & 255:X2}{(p.Color >> 16) & 255:X2}",
+                Id = p.Id, Name = p.Name, Color = RgbHex.FromPackedAbgr(p.Color),
                 PreferredMoisture = p.PreferredMoisture, PreferredTexture = p.PreferredTexture,
                 Saturation = p.Properties.Saturation, FieldCapacity = p.Properties.FieldCapacity, WiltingPoint = p.Properties.WiltingPoint,
                 InfiltrationPerHour = p.Properties.InfiltrationPerHour, DrainagePerHour = p.Properties.DrainagePerHour,
@@ -101,7 +102,7 @@ namespace ForesTycoon
                 Properties = new SoilProperties(s.Saturation, s.FieldCapacity, s.WiltingPoint, s.InfiltrationPerHour, s.DrainagePerHour, (float)s.Fertility)
                     { BearingCapacity = s.BearingCapacity }
             }).ToArray() };
-            var catalog = new SoilCatalog(JsonSerializer.Serialize(data, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
+            var catalog = SoilCatalog.From(data);
             var index = scenario.SoilTypes.Select((s, i) => (s.Id, i)).ToDictionary(p => p.Id, p => (byte)p.i, StringComparer.Ordinal);
             return new SoilLandscapeDefinition(1, catalog, scenario.SoilPaint.ToDictionary(p => p.Key, p => index[p.Value]));
         }
@@ -281,10 +282,8 @@ namespace ForesTycoon
         internal double TileArea { get { var g = ((IForestHabitat)map).GetForestTileGeometry(0); return g.Width * g.Height; } }
         internal double TileSurfaceWater(int id) => Environment == null ? 0 : Environment.Cell(id).Surface;
         internal double TileWater(int id) => Environment == null ? 0 : Environment.Cell(id).Soil / Math.Max(1, Environment.Cell(id).Capacity);
-        internal (double Wetness, double Bearing) TileTrafficInputs(int id) => Environment?.Trafficability(id) ?? (0, 1);
         internal double TileForest(int id) => forest.TryGetStand(id, out var stand) && stand.Species != ForestSpecies.None ? ForestSystem.TimberCubicMetres(stand) : 0;
         internal bool IsUnpaved(int id) => !map.IsRoadTile(id);
         internal ForestSpecies TileSpecies(int id) => forest.TryGetStand(id, out var stand) ? stand.Species : ForestSpecies.None;
-        internal bool IsTrackTile(int id) => map.IsRoadTile(id) || map.IsSkidTrail(id);
     }
 }

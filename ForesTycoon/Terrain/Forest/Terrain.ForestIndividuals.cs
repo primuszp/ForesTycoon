@@ -709,9 +709,12 @@ namespace ForesTycoon
                 int limit = Math.Min(chunk.TileIds.Length, begin + tilesPerMeshBatch);
                 int end = begin;
                 var requests = new List<ForestMeshInput>();
+                // Ticks run while this batch builds; the second pass must see exactly the tiles and patches the requests came from.
+                var batch = new List<(int Id, ForestTreeStore.Patch Patch)>();
                 while (end < limit && requests.Count < meshesPerBatch) {
                     int id = chunk.TileIds[end++];
                     if (!TryGetPatch(id, out var patch)) continue;
+                    batch.Add((id, patch));
                     Tile tile = tiles[id];
                     forestGenerator.AppendMeshRequests(tile, patch, forest, snapshots, geometry.AnchorYear, lod, !coverage, requests);
                     yield return true;
@@ -720,9 +723,7 @@ namespace ForesTycoon
                 foreach (bool unit in TreeMeshBatch.Generate(requests, meshes, SynchronousForestBuilds)) yield return unit;
 
                 int nextMesh = 0;
-                for (int tileIndex = begin; tileIndex < end; tileIndex++) {
-                    int id = chunk.TileIds[tileIndex];
-                    if (!TryGetPatch(id, out var patch)) continue;
+                foreach (var (id, patch) in batch) {
                     restExtent = default;
                     meshMin = new(float.PositiveInfinity); meshMax = new(float.NegativeInfinity);
                     Vector3 floorMin = new(float.PositiveInfinity), floorMax = new(float.NegativeInfinity);

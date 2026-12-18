@@ -67,8 +67,7 @@ partial class SimulationWorld
     {
         ArgumentNullException.ThrowIfNull(project);
         var copy = project.Clone();
-        if (copy.Schema != "forest-rule-project" || copy.Version != RuleProject.CurrentVersion || string.IsNullOrWhiteSpace(copy.Name)
-            || copy.Tuning == null || copy.Behaviors?.Graphs == null || copy.Behaviors.Graphs.Count > 512) throw new InvalidDataException("Ismeretlen vagy hiányos szabályprojekt.");
+        if (!copy.HasCurrentHeader() || string.IsNullOrWhiteSpace(copy.Name)) throw new InvalidDataException("Ismeretlen vagy hiányos szabályprojekt.");
         if (copy.Algorithms is AlgorithmGraphReference algorithms && (algorithms.Revision?.Length != 64
             || !algorithms.Revision.All(char.IsAsciiHexDigit) || string.IsNullOrWhiteSpace(algorithms.BundlePath)
             || !Path.IsPathFullyQualified(algorithms.BundlePath) || string.IsNullOrWhiteSpace(algorithms.WorkspaceRoot)

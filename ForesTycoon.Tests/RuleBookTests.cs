@@ -96,4 +96,15 @@ public sealed class RuleBookTests
         var formula = With(new WorldRule { Id = "z", Name = "Hibás képlet", Scope = "trail", Effects = { new() { Target = "wear", Formula = "nincs_ilyen + 1" } } });
         Assert.Contains("Hibás képlet", Assert.Throws<InvalidDataException>(() => world.QueueRuleProject(formula)).Message);
     }
+
+    [Theory]
+    [InlineData("stump")]
+    [InlineData("deadTree")]
+    public void OwnFieldsAreRejectedOnScopesWhoseMembersShiftWhenOneIsRemoved(string scope)
+    {
+        using var world = World();
+        var project = world.RuleProjectDocument; project.Algorithms = null;
+        project.Fields.Add(new RuleFieldDefinition { Name = "saját.számláló", Scope = scope, Max = 100 });
+        Assert.Contains("saját.számláló", Assert.Throws<InvalidDataException>(() => world.QueueRuleProject(project)).Message);
+    }
 }

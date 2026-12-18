@@ -1,5 +1,6 @@
 using System;
 using OpenTK.Mathematics;
+using ForesTycoon.Rules;
 
 namespace ForesTycoon.TreeModels
 {
@@ -33,8 +34,7 @@ namespace ForesTycoon.TreeModels
             unchecked
             {
                 uint h = (uint)seed ^ (uint)x * 0x8da6b343u ^ (uint)y * 0xd8163841u ^ (uint)z * 0xcb1ab31fu;
-                h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
-                return (h & 0xffffff) * (2f / 0xffffff) - 1;
+                return (Hash32.Mix(h) & 0xffffff) * (2f / 0xffffff) - 1;
             }
         }
     }

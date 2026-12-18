@@ -92,7 +92,7 @@ public sealed class EditorHistoryServiceTests
     }
 
     [Fact]
-    public void DocumentTransactionsRestoreAllSceneDataAndLeaveAuthoringAndAlgorithmsInTheirOwnScope()
+    public void DocumentTransactionsRestoreSceneDataAndAuthoringButLeaveAlgorithmsInTheirOwnScope()
     {
         var document = Document(); var history = document.History;
         history.Edit("mixed", () => {
@@ -100,13 +100,17 @@ public sealed class EditorHistoryServiceTests
             document.Rules.Add(new() { Id = "rule" }); document.Behaviors.Draft.Graphs[0].Nodes[0].Value = 2;
             document.Dynamics.Draft.Stocks.Add(new() { Id = "stock" });
         });
-        document.RememberAuthoring(); document.Authoring.Entries["notes"] = new() { Notes = "keep" };
+        document.EditAuthoring(authoring => authoring.Entries["notes"] = new() { Notes = "keep" });
         document.Algorithms = new() { Revision = "keep" };
+        // Undo records the pending library edit first, so the first step only takes back the note.
+        var note = history.Undo(); Assert.NotNull(note); Assert.False(note.RebuildWorld);
+        Assert.False(document.Authoring.Entries.ContainsKey("notes")); Assert.Single(document.Rules);
         var restored = history.Undo(); Assert.NotNull(restored); Assert.True(restored.RebuildWorld);
         Assert.Empty(document.World!.SoilPaint); Assert.Empty(document.Tuning.Capture()); Assert.Empty(document.Rules);
         Assert.Equal(1, document.Behaviors.Draft.Graphs[0].Nodes[0].Value); Assert.Empty(document.Dynamics.Draft.Stocks);
-        Assert.Equal("keep", document.Authoring.Entries["notes"].Notes); Assert.Equal("keep", document.Algorithms.Revision);
+        Assert.Equal("keep", document.Algorithms.Revision);
         Assert.NotNull(history.Redo()); Assert.Equal(2, document.Behaviors.Draft.Graphs[0].Nodes[0].Value);
+        Assert.NotNull(history.Redo()); Assert.Equal("keep", document.Authoring.Entries["notes"].Notes);
         Assert.Equal(1.21, document.Tuning.Get("DieselPrice")); Assert.Single(document.Dynamics.Draft.Stocks);
     }
 

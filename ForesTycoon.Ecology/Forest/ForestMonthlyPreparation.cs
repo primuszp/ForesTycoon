@@ -52,8 +52,6 @@ namespace ForesTycoon.Ecology
             if (!published && revision == before) revision = after;
         }
 
-        internal void InvalidateLocal(IForestHabitat habitat, ulong before, ulong after, double targetYear, IEnumerable<int> changed)
-            => SimulationWork.Complete(InvalidateLocalWork(habitat, before, after, targetYear, changed));
         internal IEnumerable<int> InvalidateLocalWork(IForestHabitat habitat, ulong before, ulong after, double targetYear, IEnumerable<int> changed)
         {
             if (published || revision != before || year != targetYear) yield break;

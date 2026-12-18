@@ -80,7 +80,7 @@ partial class SimulationWorld
     {
         var plan = PlanBulldoze(start, end, filter);
         if (plan.Empty) { Logistics.Status = "A kijelölésen nincs mit lebontani."; yield break; }
-        if (!CanPay(plan.Cost)) { Logistics.Status = Economy.NoFunds; yield break; }
+        if (!CanAfford(plan.Cost)) { Logistics.Status = Economy.NoFunds; yield break; }
         var notes = new List<string>();
         // Trees first: their wood needs a landing beside the area, like road construction.
         if (plan.Trees.Length > 0) {

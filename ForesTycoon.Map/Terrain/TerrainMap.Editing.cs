@@ -13,10 +13,6 @@ namespace ForesTycoon.Map
         public int SelectedNodeId => actualNode?.Id ?? -1;
         internal Node SelectedNode => actualNode;
 
-        public void UpElevation() => RaiseOrLowerSelected(+1);
-
-        public void DownElevation() => RaiseOrLowerSelected(-1);
-
         /// <summary>
         /// Ecsetes terepszerkesztés a kijelölt (hover) node körül: korong alakú
         /// terület, sugár = radius (0 = csak a középpont), erősség = ismétlésszám.

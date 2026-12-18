@@ -61,7 +61,7 @@ internal static class ForestFollowup
                 Saturation = standard.WiltingPoint + capacity + standard.Saturation - standard.FieldCapacity };
             var data = new SoilCatalogData { Version = 1, Profiles = new[] { new SoilProfileData {
                 Id = "reference", Name = "Dudlesz", Color = "#846744", PreferredMoisture = .5, PreferredTexture = .5, Properties = soil } } };
-            var definition = new SoilLandscapeDefinition(1, new SoilCatalog(JsonSerializer.Serialize(data, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase })));
+            var definition = new SoilLandscapeDefinition(1, SoilCatalog.From(data));
             using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), forestYearSeconds: 120, soils: definition, enableRendering: false);
             var trees = world.Forest.IndividualTrees.Patches.OrderBy(p => p.Key)
                 .SelectMany(p => p.Value.Trees.Take(p.Value.Count)).Where(t => t.Species is ForestSpecies.Birch or ForestSpecies.Pine)

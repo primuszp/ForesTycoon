@@ -881,7 +881,7 @@ namespace ForesTycoon
             ImGui.SeparatorText("Erdőállomány");
             HudTheme.KeyValue("Állományok", $"{forest.StandCount} ({forest.MatureStandCount} érett)");
             HudTheme.KeyValue("Faegyedek", $"{world.ForestTreeCount}");
-            HudTheme.KeyValue("Élő törzskészlet (havi)", $"{forest.TotalBiomass * 100:F1} m³");
+            HudTheme.KeyValue("Élő törzskészlet (havi)", $"{forest.TotalTimber:F1} m³");
             HudTheme.KeyValue("Előző évi növedék", $"{world.LastAnnualForestGrowth:F2} m³");
             HudTheme.Meter("Átlagos egészség", forest.AverageHealth, $"{forest.AverageHealth:P0}",
                 forest.AverageHealth > 0.6f ? null : HudTheme.Bad);

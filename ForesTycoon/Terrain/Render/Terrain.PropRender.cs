@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using OpenTK.Mathematics;
+using ForesTycoon.Rules;
 
 namespace ForesTycoon
 {
@@ -56,11 +57,7 @@ namespace ForesTycoon
         private static uint TreeHash(int tileId, uint salt)
         {
             uint value = unchecked((uint)tileId * 0x9E3779B9u) ^ unchecked(salt * 0x85EBCA6Bu);
-            value ^= value >> 16;
-            value *= 0x7FEB352Du;
-            value ^= value >> 15;
-            value *= 0x846CA68Bu;
-            return value ^ (value >> 16);
+            return Hash32.Mix(value);
         }
     }
 }

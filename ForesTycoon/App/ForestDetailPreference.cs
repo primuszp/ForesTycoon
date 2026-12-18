@@ -24,20 +24,9 @@ namespace ForesTycoon
 
         internal static bool Save<T>(string path, T mode) where T : struct, Enum
         {
-            string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try {
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.WriteAllText(temporary, mode.ToString());
-                File.Move(temporary, path, overwrite: true);
-                return true;
-            }
+            try { ForesTycoon.Rules.RuleProject.WriteAtomic(path, mode.ToString()); return true; }
             catch (IOException) { return false; }
             catch (UnauthorizedAccessException) { return false; }
-            finally {
-                try { File.Delete(temporary); }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-            }
         }
     }
 }

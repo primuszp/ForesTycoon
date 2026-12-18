@@ -98,7 +98,7 @@ internal sealed partial class RuleEditorView
             if (sceneFile.Path != scenePath || sceneFile.Revision != revision) {
                 var file = RuleProjectFile.Read(scenePath);
                 if (file.Text == null) return null;
-                sceneFile = (scenePath, file.Revision, SceneKey(RuleProject.FromJson(file.Text)));
+                sceneFile = (scenePath, file.Revision, SceneKey(RuleProject.FromProjectJson(file.Text)));
             }
             return sceneFile.Key;
         } catch (Exception e) when (Expected(e)) { return null; }

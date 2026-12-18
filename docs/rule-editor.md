@@ -15,7 +15,7 @@ dotnet run --project ForesTycoon.Editor -- --project projekt.json
 A cél egy rendszerdinamikai modell: a talaj-, fafaj- és burkolattípusok a modell állandói,
 a **Térkép** a kezdőállapota (domborzat, víz, talaj, erdő), a **Szabályrendszer** az áramlásai
 (mi mit változtat, miből). A kiinduló szabályok az
-[`Editor/GameRules/default.project.json`](../ForesTycoon.Editor/GameRules/default.project.json)
+[`Rules/GameRules/default.project.json`](../ForesTycoon.Rules/GameRules/default.project.json)
 projektben vannak; ezt csomagolja a játék is. A 4-es projektverzióban a szabálykönyv
 pontos tartalma fut: törölt szabályt nem pótol vissza a motor. Az 1–3-as projektek
 első betöltéskor migrálódnak. Az aktuális, 5-ös verzió ezen felül az állatok
@@ -349,7 +349,7 @@ gyökérzóna-vize. A választó ezeket külön csoportban kínálja. A kódban 
 
 **A vízháztartás áramlásokkal.** A csempe vízkészletei (lombkorona-víz, felszíni víz, hó,
 gyökérzóna- és mélyvíz) csak a projekt induló szabályainak áramlásain keresztül változnak; a
-natív vízlépés már nem mozgat vizet. Átállított szabályok (`ForesTycoon.Editor/GameRules/default.project.json`):
+natív vízlépés már nem mozgat vizet. Átállított szabályok (`ForesTycoon.Rules/GameRules/default.project.json`):
 
 | Szabály | Áramlások |
 | --- | --- |

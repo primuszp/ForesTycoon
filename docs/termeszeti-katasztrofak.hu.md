@@ -1,6 +1,6 @@
 # Természeti katasztrófák: széldöntés, erdőtűz, rovargradáció
 
-Ez a dokumentum a `DisasterSystem` (`ForesTycoon.Simulation/World/Disasters`) mögötti szakirodalmat foglalja össze. Azt is leírja, hogy a szabálykönyv `disaster.*` és `vehicle.fireTruck` hangolási paraméterei honnan kapták az alapértéküket. A paraméterek a szabálykönyv `tuning` szakaszában és az Editorban szerkeszthetők (`ForesTycoon.Editor/GameRules/default.project.json`, `GameTuning.Specs`).
+Ez a dokumentum a `DisasterSystem` (`ForesTycoon.Simulation/World/Disasters`) mögötti szakirodalmat foglalja össze. Azt is leírja, hogy a szabálykönyv `disaster.*` és `vehicle.fireTruck` hangolási paraméterei honnan kapták az alapértéküket. A paraméterek a szabálykönyv `tuning` szakaszában és az Editorban szerkeszthetők (`ForesTycoon.Rules/GameRules/default.project.json`, `GameTuning.Specs`).
 
 ## Determinizmus
 

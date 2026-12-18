@@ -37,6 +37,7 @@ internal static class CompartmentSuggester
         double year = forest.ForestYear;
         var keys = new Key?[count];
         var siteOf = new int[count];
+        Span<int> counts = stackalloc int[256];   // one buffer: a stackalloc per tile overflows the stack on large maps
         for (int id = 0; id < count; id++) {
             if (l.CompartmentAt(id) != null || world.IsRoadTile(id) || world.IsWaterTile(id) || l.IsRail(id) ||
                 world.Map.IsBuildingTile(id) || !habitat.CanSupportForest(id)) continue;
@@ -44,7 +45,7 @@ internal static class CompartmentSuggester
             int site = siteOf[id] = (fertility < .35f ? 0 : fertility < .65f ? 1 : 2) * 3 + (moisture < .3f ? 0 : moisture < .6f ? 1 : 2);
             var species = ForestSpecies.None; int ageClass = 0;
             if (forest.IndividualTrees.TryGet(id, out var patch) && patch.Count > 0) {
-                Span<int> counts = stackalloc int[256];
+                counts.Clear();
                 double age = 0;
                 for (int i = 0; i < patch.Count; i++) { counts[(byte)patch.Trees[i].Species]++; age += patch.Trees[i].Age(year); }
                 int main = 0;

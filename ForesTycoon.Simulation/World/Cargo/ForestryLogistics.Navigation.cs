@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ForesTycoon.Engine;
 
 namespace ForesTycoon;
 
@@ -63,7 +64,7 @@ partial class ForestryLogistics
         int via = path.Length > 1 ? path[1] : from;
         var selected = new WorkResult<HaulRouteEstimate>();
         var other = new WorkResult<HaulRouteEstimate>();
-        const double dt = 1d / 30;
+        const double dt = FixedStepClock.DefaultStepSeconds;
         double pace = machine.Rule("machine.pace", dt);
         double speed = machine.Rule("machine.speed", pace) * pace / dt * Tuning[Tune.VehicleTimeScale];
         foreach (int unit in Estimate(path, selected)) yield return unit;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using OpenTK.Mathematics;
 
@@ -29,8 +30,8 @@ partial class SimulationWorld
     {
         if (!Logistics.FencedCompartments.Contains(parcel.Number)) { Logistics.Status = "Nincs javítható vadkerítés."; return; }
         if (Logistics.FenceDamage(parcel.Number) <= 0) { Logistics.Status = "A vadkerítés ép."; return; }
-        if (!Fundable()) return;
         double cost = Logistics.FenceRepairPrice(parcel.Number, Logistics.FenceLength(parcel));
+        if (!Fundable(cost)) return;
         Expenses += cost;
         Logistics.RestoreFence(parcel.Number);
         wildlife.InvalidateRules();
@@ -68,8 +69,8 @@ partial class SimulationWorld
             }
             if ((CompartmentWork)record.B == CompartmentWork.BuildFence) {
                 if (Logistics.FencedCompartments.Contains(parcel.Number)) { Logistics.Status = "A vadkerítés már áll."; yield break; }
-                if (!Fundable()) yield break;
                 double cost = Logistics.FenceLength(parcel) * Logistics.Gameplay.Evaluate("forest.fenceUnitCost");
+                if (!Fundable(cost)) yield break;
                 Expenses += cost;
                 Logistics.RestoreFence(parcel.Number);
                 wildlife.InvalidateRules();
@@ -212,7 +213,7 @@ partial class SimulationWorld
             case WorldCommandKind.PlaceForestryOffice:
                 {
                     double price = Tuning[Tune.ForestryOfficePrice];
-                    if (!CanPay(price)) { Logistics.Status = Economy.NoFunds; break; }
+                    if (!CanAfford(price)) { Logistics.Status = Economy.NoFunds; break; }
                     var placed = new WorkResult<bool>();
                     foreach (int unit in Logistics.PlaceOfficeWork(record.A, placed)) yield return unit;
                     if (!placed.Value) break;
@@ -229,7 +230,7 @@ partial class SimulationWorld
                     if (office == null) { Logistics.Status = "Nincs ilyen erdészet."; break; }
                     if (!Logistics.CanHire(office)) { Logistics.Status = $"{office.Name}: a létszám betelt."; break; }
                     double price = Tuning[Tune.ForesterHirePrice];
-                    if (!CanPay(price)) { Logistics.Status = Economy.NoFunds; break; }
+                    if (!CanAfford(price)) { Logistics.Status = Economy.NoFunds; break; }
                     Expenses += price;
                     Logistics.AddForester(office);
                     Logistics.Status = $"{office.Name}: új erdész terepjáróval · {office.Foresters.Count} fő.";
@@ -253,7 +254,7 @@ partial class SimulationWorld
                     var kind = (ForestIndustry)record.B;
                     if (!Enum.IsDefined(kind) || kind == ForestIndustry.EstateSawmill) break;
                     double price = Logistics.Gameplay.Evaluate("industry.buildPrice");
-                    if (!CanPay(price)) { Logistics.Status = Economy.NoFunds; break; }
+                    if (!CanAfford(price)) { Logistics.Status = Economy.NoFunds; break; }
                     var placed = new WorkResult<bool>();
                     foreach (int unit in Logistics.PlaceMillWork(record.A, placed, kind)) yield return unit;
                     if (!placed.Value) break;
@@ -490,6 +491,8 @@ partial class SimulationWorld
         var stroke = new WorkResult<int[]>(); var landing = new WorkResult<int> { Value = -1 }; bool needsLanding = false;
         if (!remove) {
             foreach (int unit in map.RoadStrokeTilesWork(start, end, stroke, bend)) yield return unit;
+            int changes = stroke.Value.Count(t => !map.IsRoadTile(t) || map.GetRoadPaving(t) != surface);
+            if (!startingEstate && changes > 0 && !Fundable(behaviorPolicy.Gameplay.Evaluate("road.buildCost", changes, RoadCosts.Build(surface, Tuning), (int)surface))) yield break;
             foreach (int tile in stroke.Value) {
                 needsLanding |= forest.AvailableTimber(tile) > 0 || forest.IndividualTrees.TryGet(tile, out var p) && p.DeadTrees?.Count > 0;
                 yield return 1;

@@ -40,7 +40,9 @@ internal sealed partial class RuleEditorView
         EditorStyle.Section("Másik fájl");
         ImGui.SetNextItemWidth(520);
         ImGui.InputText("##scene-path", ref scenePathEdit, 1024);
+        ImGui.BeginDisabled(unsaved);
         if (ImGui.Button("Megnyitás", new Vec2(140, 0))) { Try(() => OpenScene(world, scenePathEdit)); ImGui.CloseCurrentPopup(); }
+        ImGui.EndDisabled();
         ImGui.SameLine();
         if (ImGui.Button("Mentés másként", new Vec2(140, 0))) {
             Try(() => SaveScene(world, scenePathEdit));
@@ -58,6 +60,7 @@ internal sealed partial class RuleEditorView
         ImGui.EndDisabled();
 
         EditorStyle.Section("Kiindulás");
+        ImGui.BeginDisabled(unsaved);
         if (ImGui.Button("Új generált pálya", new Vec2(220, 0))) {
             Try(() => BeginNewScene(world, GameWorld.DefaultScenario()));
             ImGui.CloseCurrentPopup();
@@ -69,6 +72,7 @@ internal sealed partial class RuleEditorView
             ImGui.CloseCurrentPopup();
         }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("A beépített generátor kezdővilága, ahogy a szerkesztés előtt volt.");
+        ImGui.EndDisabled();
         ImGui.EndDisabled(); ImGui.EndPopup();
     }
 
@@ -95,9 +99,16 @@ internal sealed partial class RuleEditorView
         projectPath = scenePath = Path.Combine(directory, $"palya-{Guid.NewGuid():N}.project.json");
     }
 
+    // Replacing the document also resets its undo history, so unsaved edits would be lost for good.
+    private void RequireSavedScene()
+    {
+        statusFrame = -1000; RefreshStatus();
+        if (!statusCache.SceneSaved) throw new InvalidOperationException("Mentetlen módosítás: előbb mentsd a jelenetet.");
+    }
+
     private void BeginNewScene(GameWorld world, WorldScenario scenario)
     {
-        CompleteEdits();
+        CompleteEdits(); RequireSavedScene();
         var project = CollectProject();
         project.World = scenario;
         LoadProject(world, project);
@@ -114,7 +125,7 @@ internal sealed partial class RuleEditorView
 
     private void OpenScene(GameWorld world, string path)
     {
-        CompleteEdits();
+        CompleteEdits(); RequireSavedScene();
         var operation = workflow.OpenScene(path, Runtime(world), project => {
             ActivateProject(world, project);
             RequestPreviewBuild(world, EditorDocument.ForSandbox(project));

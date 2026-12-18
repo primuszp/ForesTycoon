@@ -70,12 +70,8 @@ internal sealed partial class RuleEditorView
             nextObjectRead = DateTime.UtcNow.AddSeconds(1);
             try
             {
-                if (File.Exists(projectPath + ".world.json"))
+                if (RuleWorldCatalog.TryRead(projectPath) is { } catalog)
                 {
-                    var catalog = RuleWorldCatalog.FromJson(File.ReadAllText(projectPath + ".world.json"));
-                    if (catalog?.Schema != "forest-rule-world" || catalog.Version != 1 || catalog.Objects == null
-                        || catalog.Objects.Any(o => o == null) || catalog.Stocks == null || catalog.Fields == null)
-                        throw new InvalidDataException("Érvénytelen játékobjektum-katalógus.");
                     liveObjects = catalog; liveStatus = $"{catalog.Source}: {catalog.Objects.Count} objektum · tick {catalog.Tick}";
                     if (DateTime.TryParse(catalog.PublishedUtc, out var published) && DateTime.UtcNow - published.ToUniversalTime() > TimeSpan.FromSeconds(15)) liveStatus += " · korábbi pillanatkép; frissítés kérhető";
                     if (catalog.Error != null) liveStatus += " · " + catalog.Error;

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using ForesTycoon.Rules;
 
 namespace ForesTycoon.Ecology
 {
@@ -7,7 +8,7 @@ namespace ForesTycoon.Ecology
     /// Deterministic individual-tree growth model. Simulation work is performed
     /// monthly rather than every render frame, so cost scales predictably with map size.
     /// </summary>
-    sealed partial class ForestSystem : IWorldSystem, IForestCanopy
+    sealed partial class ForestSystem : IForestCanopy
     {
         internal ForesTycoon.Rules.GameplayProgram Gameplay => Responses.Gameplay;
         internal const double DefaultSecondsPerYear = 30.0;
@@ -402,11 +403,7 @@ namespace ForesTycoon.Ecology
             uint value = unchecked((uint)seed) ^ unchecked((uint)tileId * 0x9E3779B9u);
             value ^= unchecked((uint)step * 0x85EBCA6Bu);
             value ^= unchecked((uint)(step >> 32) * 0xC2B2AE35u);
-            value ^= value >> 16;
-            value *= 0x7FEB352Du;
-            value ^= value >> 15;
-            value *= 0x846CA68Bu;
-            return value ^ (value >> 16);
+            return Hash32.Mix(value);
         }
     }
 }

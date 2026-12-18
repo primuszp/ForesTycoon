@@ -52,6 +52,20 @@ public sealed class RuleProject
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
     public static RuleProject FromJson(string json) =>
         JsonSerializer.Deserialize<RuleProject>(json, JsonOptions) ?? throw new InvalidDataException("Üres szabályprojekt.");
+    /// <summary>A whole project file: refuses other documents (template libraries, world catalogs) before parsing.</summary>
+    public static RuleProject FromProjectJson(string text)
+    {
+        using (var json = JsonDocument.Parse(text)) {
+            if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("schema", out var schema)
+                || schema.ValueKind != JsonValueKind.String) throw new InvalidDataException("Hiányzó projektséma.");
+            if (schema.GetString() != "forest-rule-project") throw new InvalidDataException("Nyiss meg egy teljes szabályprojektet.");
+        }
+        return FromJson(text);
+    }
+    public static RuleProject Read(string path) => FromProjectJson(File.ReadAllText(path));
+    /// <summary>The shape every reader requires: this schema and version, a name, tuning and a bounded graph list.</summary>
+    internal bool HasCurrentHeader() => Schema == "forest-rule-project" && Version == CurrentVersion && Name != null
+        && Tuning != null && Behaviors?.Graphs != null && Behaviors.Graphs.Count <= 512;
     public RuleProject Clone() => FromJson(ToJson());
     /// <summary>Stable document identity, independent of object/dictionary property order.</summary>
     public string ContentRevision()
@@ -74,17 +88,24 @@ public sealed class RuleProject
             writer.WriteStartArray(); foreach (var item in element.EnumerateArray()) WriteCanonical(writer, item); writer.WriteEndArray();
         } else element.WriteTo(writer);
     }
+    /// <summary>Repository path of the built-in rule project, as catalogs and the graph build name it.</summary>
+    public const string DefaultProjectFile = "ForesTycoon.Rules/GameRules/default.project.json";
     public static string DefaultPath => Path.GetFullPath(Environment.GetEnvironmentVariable("FORESTYCOON_RULE_PROJECT")
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ForesTycoon", "rules", "project.json"));
     public static void WriteAtomic(string path, string json) =>
         WriteAtomic(path, temporary => File.WriteAllText(temporary, json), overwrite: true);
 
+    /// <summary>The one atomic writer: the content reaches the disk beside the destination before it replaces the old file.</summary>
     internal static void WriteAtomic(string path, Action<string> writeTemporary, bool overwrite)
     {
         path = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try { writeTemporary(temporary); File.Move(temporary, path, overwrite); }
+        try {
+            writeTemporary(temporary);
+            using (var written = new FileStream(temporary, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) written.Flush(true);
+            File.Move(temporary, path, overwrite);
+        }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
 }

@@ -24,7 +24,11 @@ namespace ForesTycoon.Ecology
         int StandCount,
         int MatureStandCount,
         float TotalBiomass,
-        float AverageHealth);
+        float AverageHealth)
+    {
+        /// <summary>Standing timber in m³, the same conversion as <see cref="ForestSystem.TimberCubicMetres"/>.</summary>
+        public float TotalTimber => TotalBiomass * 100;
+    }
 
     readonly record struct ForestHarvest(
         ForestSpecies Species,

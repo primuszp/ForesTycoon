@@ -52,11 +52,13 @@ public class SimulationFrameRunnerTests
         SimulationFrameRunner runner = new SimulationFrameRunner(10);
         List<string> events = new();
 
-        SimulationFrameResult result = runner.Advance(0.1,
-            () => { events.Add("commands"); return 2; },
-            _ => events.Add("tick"));
+        int queued = 2;
+        SimulationFrameResult result = runner.AdvanceWork(0.1,
+            () => { events.Add("commands"); int n = queued; queued = 0; return n; },
+            _ => { events.Add("tick"); return true; });
 
-        Assert.Equal(new[] { "commands", "tick" }, events);
+        // The cooperative runner drains commands again before each tick; the first drain comes first.
+        Assert.Equal("commands", events[0]); Assert.Equal("tick", events[^1]);
         Assert.Equal(2, result.Commands);
         Assert.Equal(1, result.Ticks);
     }

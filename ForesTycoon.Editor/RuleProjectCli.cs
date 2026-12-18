@@ -83,7 +83,7 @@ internal static class RuleProjectCli
             var model = RuleWorkshopModel.SystemModel(CurrentGameRules.Build(), project.Dynamics, project.Behaviors.Graphs,
                 id => topics.TryGetValue(id, out var entry) ? entry.Topic : 5);
             object Loop(SystemLoop l) => new { variables = l.Variables, steps = l.Steps, subsystems = model.Span(l) };
-            var options = new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, Converters = { new JsonStringEnumConverter() } };
+            var options = RuleProject.JsonOptions;
             RuleProject.WriteAtomic(args[1], JsonSerializer.Serialize(new {
                 schema = "forest-system-model-analysis", version = 1,
                 note = "Edges are catalogued data access (reads -> writes), not execution order or proven sign. Extend the vocabulary in ForesTycoon.Rules/Catalog/system-model.json.",
@@ -96,7 +96,7 @@ internal static class RuleProjectCli
             Console.WriteLine($"{model.Variables.Count} mennyiség, {model.Processes.Count} folyamat, {model.KeyLoops.Count} fő kör: {Path.GetFullPath(args[1])}"); return true;
         }
         if (args[0] == "--export-rule-api" && args.Length == 2) {
-            var options = new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, Converters = { new JsonStringEnumConverter() } };
+            var options = RuleProject.JsonOptions;
             RuleProject.WriteAtomic(args[1], JsonSerializer.Serialize(new {
                 schema = "forest-rule-api", version = 1, projectPath = RuleProject.DefaultPath,
                 hooks = WorldBehaviorPolicy.Hooks, worldFields = GameWorld.RuleWorldFields,
@@ -141,7 +141,7 @@ internal static class RuleProjectCli
     }
     private static RuleProject ReadRuntimeProject(string file)
     {
-        var project = RuleProject.FromJson(File.ReadAllText(file));
+        var project = RuleProject.Read(file);
         if (project.Algorithms?.Revision == "draft") {
             var bundle = AlgorithmBundle.FromJson(File.ReadAllText(project.Algorithms.BundlePath));
             project.Algorithms = AlgorithmBuild.Store(bundle, project.Algorithms.WorkspaceRoot,

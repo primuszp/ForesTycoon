@@ -26,7 +26,10 @@ namespace ForesTycoon.Engine
             requestedTicks += ticks;
         }
 
-        public FixedStepClock(double ticksPerSecond = 30.0, int maxTicksPerFrame = 8)
+        /// <summary>The simulation's operational tick rate; hosts and probes step by <see cref="DefaultStepSeconds"/>.</summary>
+        public const double DefaultTicksPerSecond = 30.0;
+        public const double DefaultStepSeconds = 1.0 / DefaultTicksPerSecond;
+        public FixedStepClock(double ticksPerSecond = DefaultTicksPerSecond, int maxTicksPerFrame = 8)
         {
             if (!double.IsFinite(ticksPerSecond) || ticksPerSecond <= 0.0 || !double.IsFinite(1.0 / ticksPerSecond))
                 throw new ArgumentOutOfRangeException(nameof(ticksPerSecond));
@@ -54,7 +57,8 @@ namespace ForesTycoon.Engine
         public double DroppedSimulationSeconds { get; private set; }
         public double LastDroppedSimulationSeconds { get; private set; }
 
-        public int Advance(double elapsedSeconds, Action<double> update, Func<bool> canContinue = null)
+        /// <summary>Test driver only: drops whole-tick debt, unlike <see cref="AdvanceWork"/>, which every host runs.</summary>
+        internal int Advance(double elapsedSeconds, Action<double> update, Func<bool> canContinue = null)
         {
             if (update == null) throw new ArgumentNullException(nameof(update));
             ValidateSynchronousFrame(elapsedSeconds);

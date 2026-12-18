@@ -89,7 +89,6 @@ internal sealed partial class ForestryLogistics
     };
 
     internal ForestryOffice OfficeAt(int tile) => Offices.Find(o => Array.IndexOf(o.Footprint, tile) >= 0);
-    internal bool IsOfficeTile(int tile) => OfficeAt(tile) != null;
     internal IEnumerable<Forester> Foresters => Offices.SelectMany(o => o.Foresters);
 
     internal IEnumerable<int> PlaceOfficeWork(int id, WorkResult<bool> result)

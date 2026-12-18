@@ -104,20 +104,5 @@ namespace ForesTycoon.Engine
             return continuingTick(seconds);
         }
 
-        public SimulationFrameResult Advance(double elapsedSeconds, Func<int> executeCommands, Action<double> update)
-        {
-            if (executeCommands == null) throw new ArgumentNullException(nameof(executeCommands));
-            if (update == null) throw new ArgumentNullException(nameof(update));
-
-            if (advancing) throw new InvalidOperationException("A simulation frame cannot be advanced recursively.");
-            Clock.ValidateSynchronousFrame(elapsedSeconds);
-            advancing = true;
-            try {
-                BeginFrame();
-                int commands = executeCommands();
-                int ticks = Clock.Advance(elapsedSeconds, update, canContinue);
-                return new SimulationFrameResult(commands, ticks);
-            } finally { advancing = false; }
-        }
     }
 }

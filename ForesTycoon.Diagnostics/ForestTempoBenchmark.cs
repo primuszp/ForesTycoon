@@ -44,7 +44,7 @@ namespace ForesTycoon
                 long current = Stopwatch.GetTimestamp();
                 double dt = frame==0 ? 1.0/60 : Stopwatch.GetElapsedTime(previous,current).TotalSeconds;
                 previous = current;
-                runner.Advance(dt,world.ExecutePendingCommands,world.Update);
+                runner.AdvanceWork(dt,world);   // the policy the game window runs
                 Draw(frame+30);
                 maxFrameMs = Math.Max(maxFrameMs,Stopwatch.GetElapsedTime(current).TotalMilliseconds);
             }

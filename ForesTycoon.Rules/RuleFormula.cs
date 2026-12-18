@@ -492,7 +492,7 @@ public sealed class SoilHorizon
 
     private static string Shade(string hex, double factor)
     {
-        if (hex is not { Length: 7 } || !uint.TryParse(hex.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint rgb)) return "#7A5A3A";
+        if (!RgbHex.TryParse(hex, out uint rgb)) return "#7A5A3A";
         int C(int shift) => (int)Math.Round(((rgb >> shift) & 255) * factor);
         return $"#{C(16):X2}{C(8):X2}{C(0):X2}";
     }
@@ -722,8 +722,7 @@ public sealed class WorldScenario
         double Corner(int cx, int cy)
         {
             uint h = unchecked((uint)seed ^ (uint)cx * 0x9e3779b9u ^ (uint)cy * 0x85ebca6bu ^ 0x62696f6du);
-            h ^= h >> 16; h = unchecked(h * 0x7feb352du); h ^= h >> 15; h = unchecked(h * 0x846ca68bu); h ^= h >> 16;
-            return h / ((double)uint.MaxValue + 1);
+            return Hash32.Mix(h) / ((double)uint.MaxValue + 1);
         }
         double a = Corner(x, y), b = Corner(x + 1, y), c = Corner(x, y + 1), d = Corner(x + 1, y + 1);
         return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v;
@@ -751,7 +750,7 @@ public sealed class WorldScenario
     private static readonly GroundMaterialDefinition Fallback = GroundMaterialDefinition.Defaults()[0];
     private static int PatternIndex(GroundMaterialDefinition m) => Math.Max(0, Array.IndexOf(GroundMaterialDefinition.Patterns, m.Pattern));
     private static (float, float, float) Rgb(string hex) =>
-        hex is { Length: 7 } && uint.TryParse(hex.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint rgb)
+        RgbHex.TryParse(hex, out uint rgb)
             ? ((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f) : (.5f, .5f, .5f);
 
     // Older scenes can omit these collections. Drafts may still contain unfinished numeric edits.
@@ -799,7 +798,7 @@ public sealed class WorldScenario
             if (s.Horizons.Count > 8) throw new InvalidDataException($"{s.Name}: legfeljebb 8 talajszint lehet.");
             foreach (var h in s.Horizons)
                 if (h == null || string.IsNullOrWhiteSpace(h.Name) || !(h.Depth is > 0 and <= 5)
-                    || h.Color is not { Length: 7 } || h.Color[0] != '#' || !uint.TryParse(h.Color.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
+                    || !RgbHex.IsValid(h.Color))
                     throw new InvalidDataException($"{s.Name}: minden talajszintnek neve, 0–5 m vastagsága és #RRGGBB színe legyen.");
         }
         if (!(ProfileScale is >= 1 and <= 30)) throw new InvalidDataException("A talajszelvény nagyítása 1–30 legyen.");
@@ -808,7 +807,7 @@ public sealed class WorldScenario
             if (m == null || string.IsNullOrWhiteSpace(m.Id) || string.IsNullOrWhiteSpace(m.Name) || !materials.Add(m.Id))
                 throw new InvalidDataException("Minden felszínanyagnak egyedi azonosítója és neve legyen.");
             if (Array.IndexOf(GroundMaterialDefinition.Patterns, m.Pattern) < 0) throw new InvalidDataException($"{m.Name}: ismeretlen felszínminta ({m.Pattern}).");
-            if (m.Color is not { Length: 7 } || m.Color[0] != '#' || !uint.TryParse(m.Color.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
+            if (!RgbHex.IsValid(m.Color))
                 throw new InvalidDataException($"{m.Name}: a szín #RRGGBB legyen.");
         }
         if (Biomes.Count > 32) throw new InvalidDataException("Egy pályán legfeljebb 32 biom lehet.");
@@ -820,7 +819,7 @@ public sealed class WorldScenario
             if (!(b.Share is > 0 and <= 1000)) throw new InvalidDataException($"{b.Name}: a részarány pozitív szám legyen.");
             foreach (string ground in new[] { b.DryGround, b.WetGround, b.SteepGround })
                 if (!materials.Contains(ground)) throw new InvalidDataException($"{b.Name}: a felszíne a pálya egy felszínanyaga legyen ({ground}).");
-            if (b.Color is not { Length: 7 } || b.Color[0] != '#' || !uint.TryParse(b.Color.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
+            if (!RgbHex.IsValid(b.Color))
                 throw new InvalidDataException($"{b.Name}: a szín #RRGGBB legyen.");
         }
         var zones = new HashSet<string>(StringComparer.Ordinal);
@@ -830,7 +829,7 @@ public sealed class WorldScenario
                 throw new InvalidDataException("Minden magassági övnek egyedi azonosítója és neve legyen.");
             if (z.MaxLevel < 0 || i > 0 && z.MaxLevel <= ElevationZones[i - 1].MaxLevel)
                 throw new InvalidDataException($"{z.Name}: a magassági övek felső szintje alulról felfelé nőjön.");
-            if (z.Color is not { Length: 7 } || z.Color[0] != '#' || !uint.TryParse(z.Color.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _))
+            if (!RgbHex.IsValid(z.Color))
                 throw new InvalidDataException($"{z.Name}: a szín #RRGGBB legyen.");
         }
         var managedTiles = new HashSet<int>();

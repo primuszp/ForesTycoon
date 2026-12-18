@@ -117,34 +117,4 @@ public class LevelParams
             return fp.DoubleValue();
         throw new ParamException($"Bug: param {fn} not found!");
     }
-
-    internal void ToXml(System.IO.TextWriter w, bool leafLevelOnly)
-    {
-        w.WriteLine($"    <!-- level {Level} -->");
-        XmlParam(w, "nDownAngle",  NDownAngle);
-        XmlParam(w, "nDownAngleV", NDownAngleV);
-        XmlParam(w, "nRotate",     NRotate);
-        XmlParam(w, "nRotateV",    NRotateV);
-        if (!leafLevelOnly)
-        {
-            XmlParamI(w, "nBranches",     NBranches);
-            XmlParam(w,  "nBranchDist",   NBranchDist);
-            XmlParam(w,  "nLength",       NLength);
-            XmlParam(w,  "nLengthV",      NLengthV);
-            XmlParam(w,  "nTaper",        NTaper);
-            XmlParam(w,  "nSegSplits",    NSegSplits);
-            XmlParam(w,  "nSplitAngle",   NSplitAngle);
-            XmlParam(w,  "nSplitAngleV",  NSplitAngleV);
-            XmlParamI(w, "nCurveRes",     NCurveRes);
-            XmlParam(w,  "nCurve",        NCurve);
-            XmlParam(w,  "nCurveBack",    NCurveBack);
-            XmlParam(w,  "nCurveV",       NCurveV);
-        }
-    }
-
-    private void XmlParam(System.IO.TextWriter w, string n, double v) =>
-        w.WriteLine($"    <param name='{Level}{n[1..]}' value='{v.ToString(System.Globalization.CultureInfo.InvariantCulture)}'/>");
-
-    private void XmlParamI(System.IO.TextWriter w, string n, int v) =>
-        w.WriteLine($"    <param name='{Level}{n[1..]}' value='{v}'/>");
 }

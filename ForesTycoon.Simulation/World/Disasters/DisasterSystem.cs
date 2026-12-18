@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ForesTycoon.Ecology;
+using ForesTycoon.Rules;
 
 namespace ForesTycoon
 {
@@ -552,8 +553,7 @@ namespace ForesTycoon
         {
             uint value = unchecked((uint)Habitat.Seed * 0x27D4EB2Fu) ^ unchecked((uint)tile * 0x9E3779B9u) ^ stream * 0x165667B1u;
             value ^= unchecked((uint)salt * 0x85EBCA6Bu); value ^= unchecked((uint)(salt >> 32) * 0xC2B2AE35u);
-            value ^= value >> 16; value *= 0x7FEB352Du; value ^= value >> 15; value *= 0x846CA68Bu;
-            return value ^ (value >> 16);
+            return Hash32.Mix(value);
         }
         private static double Unit(uint value) => (value >> 8) * (1.0 / 16777216.0);
         private static double Gaussian(uint a, uint b) => Math.Sqrt(-2 * Math.Log(Math.Max(1e-9, Unit(a)))) * Math.Cos(2 * Math.PI * Unit(b));

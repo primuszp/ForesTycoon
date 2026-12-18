@@ -4,7 +4,7 @@
 szabálylista. Az Editorban közvetlenül megnyitható:
 
 ```powershell
-dotnet run --project ForesTycoon.Editor -- --project ForesTycoon.Editor/GameRules/default.project.json
+dotnet run --project ForesTycoon.Editor -- --project ForesTycoon.Rules/GameRules/default.project.json
 ```
 
 A Rules projekt erőforrásként csomagolja, ezért a játék és a grafika nélküli

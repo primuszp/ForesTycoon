@@ -24,15 +24,11 @@ public sealed class EngineConsolidationTests
         Assert.Equal(0UL,runner.Clock.Tick);
         Assert.Equal(3,runner.AdvanceWork(.1,target).Ticks);
     }
-    [Theory]
-    [InlineData(false)] [InlineData(true)]
-    public void InvalidFrameCannotExecuteQueuedCommands(bool cooperative)
+    [Fact]
+    public void InvalidFrameCannotExecuteQueuedCommands()
     {
         var runner = new SimulationFrameRunner(); int commands = 0;
-        Assert.Throws<ArgumentOutOfRangeException>(() => {
-            if (cooperative) runner.AdvanceWork(double.NaN, () => ++commands, _ => true);
-            else runner.Advance(double.NaN, () => ++commands, _ => { });
-        });
+        Assert.Throws<ArgumentOutOfRangeException>(() => runner.AdvanceWork(double.NaN, () => ++commands, _ => true));
         Assert.Equal(0, commands); Assert.Equal(0UL, runner.Clock.Tick);
     }
     [Fact] public void ClockAdaptersShareTickAccountingAndRejectAnIncompleteModeSwitch()

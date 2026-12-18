@@ -11,8 +11,7 @@ namespace ForesTycoon.Editor.Core;
 /// <summary>Local template-library commands. Import prepares every copy before changing the document.</summary>
 internal sealed class EditorAuthoringCommands(EditorDocument document)
 {
-    private static readonly JsonSerializerOptions options = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true, Converters = { new JsonStringEnumConverter() } };
+    private static JsonSerializerOptions options => RuleProject.JsonOptions;
     internal IReadOnlyList<RuleTemplate> Templates => document.Authoring.Templates.AsReadOnly();
     internal bool Undo() => document.UndoAuthoring();
     internal bool Redo() => document.RedoAuthoring();

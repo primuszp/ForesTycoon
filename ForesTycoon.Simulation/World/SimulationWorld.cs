@@ -244,7 +244,7 @@ namespace ForesTycoon
             var depot = Logistics.Depots.Find(d => d.TileId == tile);
             if (depot == null || !Enum.IsDefined(type) || type == FleetVehicleType.Train) { Logistics.Status = "Érvénytelen telephely vagy géptípus."; return; }
             double price = Logistics.PurchasePrice(type);
-            if (!CanPay(price)) {
+            if (!CanAfford(price)) {
                 Logistics.Status = Economy.NoFunds;
                 return;
             }
@@ -282,12 +282,11 @@ namespace ForesTycoon
         {
             if (Logistics.MillAt(tile) is not { Works: { } works } || !works.Operational || works.Condition >= 1) return;
             double cost = Logistics.Gameplay.Evaluate("industry.renovationCost") * (1 - works.Condition);
-            if (!CanPay(cost)) { Logistics.Status = Economy.NoFunds; return; }
+            if (!CanAfford(cost)) { Logistics.Status = Economy.NoFunds; return; }
             Expenses += cost;
             works.WorkRemaining = Logistics.Gameplay.Evaluate("industry.buildSeconds") * (1 - works.Condition);
             if (works.WorkRemaining == 0) works.Condition = 1;
         }
-        private bool CanPay(double cost) => behaviorPolicy.Gameplay.Evaluate("economy.invest", Balance - cost, Tuning[Tune.CreditLimit]) >= .5;
         public void QueuePlaceDepot(int tileId) => Enqueue(new PlaceDepotCommand(tileId));
         internal void QueueSendVehicle(int vehicleId, int tileId, int destination, bool truck) =>
             Enqueue(new SendVehicleCommand(vehicleId, tileId, destination, truck));
@@ -311,7 +310,6 @@ namespace ForesTycoon
             else { var m = Logistics.Machines.Find(x => x.Id == vehicleId); if (m != null) Logistics.SendHome(m); }
         }
         void IWorldCommandTarget.ExecutePlaceSawmill(int tileId) => ExecuteCommandSynchronously(new PlaceSawmillCommand(tileId));
-        public void QueueSpawnVehicle() => Enqueue(new SpawnVehicleCommand());
         internal void QueueWeather(WeatherPreset preset,int intensity,int duration) => Enqueue(new SetWeatherCommand(preset,intensity,duration));
         /// <summary>Sends a fire truck to the fire at <paramref name="target"/>, or the nearest fire with -1.</summary>
         internal void QueueDispatchFireTruck(int truck, int target = -1) => Enqueue(new DispatchFireTruckCommand(truck, target));
@@ -352,14 +350,15 @@ namespace ForesTycoon
         void IWorldCommandTarget.ExecuteRoadPath(int startTileId, int endTileId, bool remove) =>
             ((IWorldCommandTarget)this).ExecuteRoadPath(startTileId, endTileId, remove, RoadPaving.Asphalt);
 
-        /// <summary>The credit line gates new spending; the refusal is part of the deterministic command result.</summary>
         /// <summary>Whether a spend of <paramref name="cost"/> stays within the credit the build commands allow.</summary>
         internal bool CanAfford(double cost) =>
             behaviorPolicy.Gameplay.Evaluate("economy.invest", Balance - cost, Tuning[Tune.CreditLimit]) >= .5;
 
-        private bool Fundable()
+        /// <summary>The credit line gates new spending; the refusal is part of the deterministic command result.
+        /// Pass the cost when it is known before spending, so a large order cannot run past the limit.</summary>
+        private bool Fundable(double cost = 0)
         {
-            if (behaviorPolicy.Gameplay.Evaluate("economy.invest", Balance, Tuning[Tune.CreditLimit]) >= .5) return true;
+            if (CanAfford(cost)) return true;
             if (Logistics != null) Logistics.Status = Economy.NoFunds;
             return false;
         }

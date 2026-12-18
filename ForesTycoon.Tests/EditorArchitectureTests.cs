@@ -54,11 +54,11 @@ public sealed class EditorArchitectureTests
         state.Remember();
         if (controller) state.Draft.Controllers[0].States[0].Name = "Changed";
         else state.Draft.Graphs[0].Nodes[0].Value = 2;
-        Assert.True(view.Undo());
+        Assert.True(state.Undo());
         if (controller) view.SelectControllerById("controller"); else view.SelectGraph("formula");
         // A redundant checkpoint must also be harmless, including callers that have not yet adopted drag transactions.
         state.Remember();
-        Assert.True(view.Redo());
+        Assert.True(state.Redo());
         if (controller) Assert.Equal("Changed", state.Draft.Controllers[0].States[0].Name);
         else Assert.Equal(2, state.Draft.Graphs[0].Nodes[0].Value);
     }

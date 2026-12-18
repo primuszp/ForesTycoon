@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ForesTycoon.Rules;
 
 namespace ForesTycoon.Ecology
 {
@@ -40,6 +41,9 @@ namespace ForesTycoon.Ecology
         internal string Json { get; }
         internal string Hash { get; }
 
+        /// <summary>Compiles edited data; the catalog keeps its JSON form for hashing and saves.</summary>
+        internal static SoilCatalog From(SoilCatalogData data) => new(JsonSerializer.Serialize(data, options));
+
         internal SoilCatalog(string json)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(json);
@@ -58,8 +62,7 @@ namespace ForesTycoon.Ecology
                     !double.IsFinite(p.PreferredTexture) || p.PreferredTexture < 0 || p.PreferredTexture > 1)
                     throw new InvalidDataException("Soil generation preferences must be between 0 and 1.");
                 p.Properties.Validate();
-                if (p.Color == null || p.Color.Length != 7 || p.Color[0] != '#' ||
-                    !uint.TryParse(p.Color.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint rgb))
+                if (!RgbHex.TryParse(p.Color, out uint rgb))
                     throw new InvalidDataException("Soil color must be #RRGGBB.");
                 uint packed = 0xff000000u | ((rgb & 255) << 16) | (rgb & 0xff00) | (rgb >> 16);
                 profiles[i] = new(p.Id, p.Name, packed, p.PreferredMoisture, p.PreferredTexture, p.Properties);

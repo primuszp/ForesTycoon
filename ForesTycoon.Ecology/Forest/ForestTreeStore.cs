@@ -1,6 +1,7 @@
 using System;
 using System.Buffers;
 using System.Collections.Generic;
+using ForesTycoon.Rules;
 
 namespace ForesTycoon.Ecology
 {
@@ -183,9 +184,7 @@ namespace ForesTycoon.Ecology
 
         internal static uint Random(uint value)
         {
-            value ^= value >> 16; value *= 0x7FEB352Du;
-            value ^= value >> 15; value *= 0x846CA68Bu;
-            return value ^ (value >> 16);
+            return Hash32.Mix(value);
         }
         internal static float Unit(uint value) => (value >> 8) * (1f / 16777216f);
     }

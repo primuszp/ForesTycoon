@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;
+using ForesTycoon.Engine;
 
 namespace ForesTycoon;
 
@@ -71,7 +72,7 @@ internal static class OakHaulScenario
             // Save a live transfer so all runs start with real work and an imminent mill delivery.
             while (!logistics.Inventory.Trucks.Values.Any(load => load.Volume > .1f)) {
                 if (world.SimulationTick >= 9000) throw new InvalidDataException("No timber reached the road truck.");
-                world.Update(1d / 30);
+                world.Update(FixedStepClock.DefaultStepSeconds);
             }
             Console.WriteLine($"Haul checkpoint: {side}x{side}, {world.Forest.IndividualTreeCount} trees, tick {world.SimulationTick}.");
         }

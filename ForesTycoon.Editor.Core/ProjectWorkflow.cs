@@ -73,23 +73,15 @@ internal sealed class ProjectWorkflow : IDisposable
     internal RuleProject ReadSource(string file)
     {
         EnsureIdle();
-        return persistence.Read(file, ParseSource);
+        return persistence.Read(file, RuleProject.FromProjectJson);
     }
 
-    private static RuleProject ParseSource(string text)
-    {
-        using var json = JsonDocument.Parse(text);
-        if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("schema", out var schema)
-            || schema.ValueKind != JsonValueKind.String) throw new InvalidDataException("Hiányzó projektséma.");
-        return schema.GetString() == "forest-rule-project" ? RuleProject.FromJson(text)
-            : throw new InvalidDataException("Nyiss meg egy teljes szabályprojektet.");
-    }
 
     internal ProjectOperation OpenScene(string file, IProjectWorkflowRuntime runtime, Action<RuleProject> activate)
     {
         EnsureIdle(); string path = Path.GetFullPath(file);
         persistence.Read(path, text => {
-            var project = runtime.PrepareDocument(ParseSource(text));
+            var project = runtime.PrepareDocument(RuleProject.FromProjectJson(text));
             if (project.World == null) throw new InvalidDataException("A fájl nem tartalmaz jelenetet.");
             runtime.ValidatePreview(EditorDocument.ForSandbox(project));
             activate(project);
@@ -138,12 +130,14 @@ internal sealed class ProjectWorkflow : IDisposable
     internal ProjectOperation BeginSceneSave(RuleProject project, IProjectWorkflowRuntime runtime, string? destination = null)
     {
         EnsureIdle();
-        return BeginSceneSave(project, destination ?? scenePath, runtime.CaptureSceneValidation());
+        return BeginSceneSave(project, destination ?? scenePath, runtime.CaptureSceneValidation(), EditorDocument.RevisionOf(project));
     }
 
-    private ProjectOperation BeginSceneSave(RuleProject project, string path, Action<RuleProject> validate)
+    private string? savingSceneRevision;
+    private ProjectOperation BeginSceneSave(RuleProject project, string path, Action<RuleProject> validate, string revision)
     {
         persistence.BeginSceneSave(path, project, validate);
+        savingSceneRevision = revision;
         return new(ProjectOperationKind.SceneSaveStarted, Path.GetFullPath(path));
     }
 
@@ -178,7 +172,7 @@ internal sealed class ProjectWorkflow : IDisposable
         }
         Exception? sceneError = null; bool saving = false;
         if (!sharedFile && intent.ValidateScene != null) {
-            try { BeginSceneSave(intent.Project, intent.ScenePath, intent.ValidateScene); saving = true; }
+            try { BeginSceneSave(intent.Project, intent.ScenePath, intent.ValidateScene, intent.DocumentRevision); saving = true; }
             catch (Exception error) { sceneError = error; }
         }
         return new(ProjectOperationKind.Published, intent.Path, intent.DocumentRevision, PublishedProjectRevision,
@@ -203,7 +197,13 @@ internal sealed class ProjectWorkflow : IDisposable
 
     private ProjectOperation CompleteSceneSave()
     {
-        try { SetActiveScene(persistence.CompleteSceneSave()!); return new(ProjectOperationKind.SceneSaved, scenePath); }
+        string? revision = savingSceneRevision; savingSceneRevision = null;
+        try {
+            SetActiveScene(persistence.CompleteSceneSave()!);
+            // The scene file holds the whole document, so it counts as saved for exit recovery as well.
+            if (revision != null) Versions.MarkSaved(revision);
+            return new(ProjectOperationKind.SceneSaved, scenePath);
+        }
         catch (Exception error) { return new(ProjectOperationKind.SceneSaveFailed, Error: error); }
     }
 

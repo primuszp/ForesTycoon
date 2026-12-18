@@ -218,9 +218,9 @@ namespace ForesTycoon
         private void DrawLedger()
         {
             var forest = world.ForestStatistics;
-            SampleTrend(forest.TotalBiomass * 100);
+            SampleTrend(forest.TotalTimber);
             float gap = Math.Clamp((Width - 1060) * .08f, 16, 86);
-            Chip(GameIcon.Timber, "Élőfakészlet", $"{forest.TotalBiomass * 100:N0} m³", 0);
+            Chip(GameIcon.Timber, "Élőfakészlet", $"{forest.TotalTimber:N0} m³", 0);
             ImGui.SameLine(0, gap);
             var deliveredAt = ImGui.GetCursorScreenPos();
             Chip(GameIcon.Truck, "Leszállítva", HudTheme.Timber(world.DeliveredTimber), 1);
@@ -845,7 +845,7 @@ namespace ForesTycoon
             var (year, season, _, _) = Calendar();
             int index = year * 4 + season;
             var forest = world.ForestStatistics;
-            var now = (forest.TotalBiomass * 100, world.DeliveredTimber, forest.AverageHealth);
+            var now = (forest.TotalTimber, world.DeliveredTimber, forest.AverageHealth);
             if (lastSeason < 0) { lastSeason = index; seasonStart = now; return; }
             if (index == lastSeason) return;
             seasonReport = (now.Item1 - seasonStart.Stock, now.DeliveredTimber - seasonStart.Delivered, now.AverageHealth, season, year);

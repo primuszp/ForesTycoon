@@ -181,8 +181,7 @@ internal sealed partial class EditorSceneCommands
         });
     }
     internal void ResetSpeciesColours(SpeciesDefinition species) => Edit(species, value => value.Colours = null);
-    private static bool IsRgb(string value) => value.Length == 7 && value[0] == '#'
-        && int.TryParse(value.AsSpan(1), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out _);
+    private static bool IsRgb(string value) => RgbHex.IsValid(value);
     internal void RestoreSpecies(SpeciesDefinition species)
     {
         RequireTarget(species); var builtin = SimulationWorld.DefaultScenario().Species.Find(value => value.Id == species.Id);

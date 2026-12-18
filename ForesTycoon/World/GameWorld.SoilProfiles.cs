@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Globalization;
+using ForesTycoon.Rules;
 
 namespace ForesTycoon
 {
@@ -27,7 +28,7 @@ namespace ForesTycoon
                 sideLayers = new SideLayer[catalog.Profiles.Length][];
                 for (int i = 0; i < sideLayers.Length; i++) {
                     var soil = catalog[i];
-                    string colour = $"#{soil.Color & 255:X2}{(soil.Color >> 8) & 255:X2}{(soil.Color >> 16) & 255:X2}";
+                    string colour = RgbHex.FromPackedAbgr(soil.Color);
                     var horizons = scene.SoilTypes.Find(s => s.Id == soil.Id)?.Profile() ?? SoilHorizon.Defaults(soil.Id, colour);
                     sideLayers[i] = horizons.ConvertAll(h => new SideLayer((float)(h.Depth * scene.ProfileScale), Hex(h.Color))).ToArray();
                 }
@@ -38,7 +39,7 @@ namespace ForesTycoon
         }
 
         internal static Color Hex(string hex) =>
-            hex is { Length: 7 } && uint.TryParse(hex.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint rgb)
+            RgbHex.TryParse(hex, out uint rgb)
                 ? Color.FromArgb((int)(rgb >> 16 & 255), (int)(rgb >> 8 & 255), (int)(rgb & 255)) : Color.Gray;
     }
 }

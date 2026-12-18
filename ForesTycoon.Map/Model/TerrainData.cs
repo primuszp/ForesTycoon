@@ -179,17 +179,5 @@ namespace ForesTycoon.Map
         public static bool TileContainsNode(Tile tile, Node node) =>
             tile.W.Id == node.Id || tile.S.Id == node.Id ||
             tile.E.Id == node.Id || tile.N.Id == node.Id;
-
-        public int GetSharedTiles(Node a, Node b, Span<Tile> buffer)
-        {
-            int count = 0;
-            var cached = GetTilesByNode(a);
-            for (int i = 0; i < cached.Length; i++)
-            {
-                Tile tile = cached[i];
-                if (TileContainsNode(tile, b)) buffer[count++] = tile;
-            }
-            return count;
-        }
     }
 }

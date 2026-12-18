@@ -119,9 +119,7 @@ namespace ForesTycoon.Ecology
         private static double Noise(int seed, int x, int y, uint channel)
         {
             uint h = unchecked((uint)seed ^ (uint)x * 0x9e3779b9u ^ (uint)y * 0x85ebca6bu ^ channel);
-            h ^= h >> 16; h = unchecked(h * 0x7feb352du); h ^= h >> 15;
-            h = unchecked(h * 0x846ca68bu); h ^= h >> 16;
-            return h / (double)uint.MaxValue * 2 - 1;
+            return Hash32.Mix(h) / (double)uint.MaxValue * 2 - 1;
         }
     }
 }

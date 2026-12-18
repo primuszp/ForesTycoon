@@ -32,7 +32,7 @@ internal static class WorldEditorWidgets
     internal static Vec4 Mix(Vec4 a, Vec4 b, float t) { t = Math.Clamp(t, 0, 1); return a + (b - a) * t; }
     internal static Vec4 Colour(string hex)
     {
-        if (hex is { Length: 7 } && uint.TryParse(hex.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint rgb))
+        if (RgbHex.TryParse(hex, out uint rgb))
             return new((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, 1);
         return new(.5f, .5f, .5f, 1);
     }

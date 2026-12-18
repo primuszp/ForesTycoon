@@ -88,8 +88,7 @@ namespace ForesTycoon.Rules
             if (Gaps.Any(string.IsNullOrWhiteSpace))
                 throw new InvalidDataException("Hiányzó útkopási modell vagy érvénytelen hiánylista.");
         }
-        private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            PropertyNameCaseInsensitive = true, WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
+        private static JsonSerializerOptions Options => RuleProject.JsonOptions;
         public string ToJson() { Validate(); return JsonSerializer.Serialize(this, Options); }
 
         /// <summary>The tunable numbers that differ from the game's defaults, by key — what the world applies.</summary>
