@@ -92,7 +92,7 @@ public sealed class EditorHistoryServiceTests
     }
 
     [Fact]
-    public void DocumentTransactionsRestoreAllSceneDataAndLeaveAuthoringAndAlgorithmsInTheirOwnScope()
+    public void DocumentTransactionsRestoreAllSceneDataAndLeaveAuthoringInItsOwnScope()
     {
         var document = Document(); var history = document.History;
         history.Edit("mixed", () => {
@@ -101,11 +101,10 @@ public sealed class EditorHistoryServiceTests
             document.Dynamics.Draft.Stocks.Add(new() { Id = "stock" });
         });
         document.RememberAuthoring(); document.Authoring.Entries["notes"] = new() { Notes = "keep" };
-        document.Algorithms = new() { Revision = "keep" };
         var restored = history.Undo(); Assert.NotNull(restored); Assert.True(restored.RebuildWorld);
         Assert.Empty(document.World!.SoilPaint); Assert.Empty(document.Tuning.Capture()); Assert.Empty(document.Rules);
         Assert.Equal(1, document.Behaviors.Draft.Graphs[0].Nodes[0].Value); Assert.Empty(document.Dynamics.Draft.Stocks);
-        Assert.Equal("keep", document.Authoring.Entries["notes"].Notes); Assert.Equal("keep", document.Algorithms.Revision);
+        Assert.Equal("keep", document.Authoring.Entries["notes"].Notes);
         Assert.NotNull(history.Redo()); Assert.Equal(2, document.Behaviors.Draft.Graphs[0].Nodes[0].Value);
         Assert.Equal(1.21, document.Tuning.Get("DieselPrice")); Assert.Single(document.Dynamics.Draft.Stocks);
     }

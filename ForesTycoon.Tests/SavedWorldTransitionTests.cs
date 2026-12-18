@@ -13,7 +13,7 @@ public class SavedWorldTransitionTests
         var original = world.Map;
         Assert.False(world.ContinueUpdate(1d / 30, 1));
         var session = new WorldLoadSession();
-        Assert.True(session.Start(world, "cancel-before-read.save", SaveRuntimePolicy.RequireCurrent));
+        Assert.True(session.Start(world, "cancel-before-read.save"));
         var next = world.RequestScenario(SimulationWorld.DefaultScenario(seed: 42, size: 16));
         session.Cancel();
         Assert.True(session.TryFinish(world, out var outcome));
@@ -128,7 +128,7 @@ public class SavedWorldTransitionTests
             var project = world.RuleProjectDocument;
             project.Name = "Korábban közzétett szabály";
             File.WriteAllText(path, project.ToJson());
-            var link = new RuleProjectLink(path, bootstrapAlgorithms: false);
+            var link = new RuleProjectLink(path);
             link.Poll(world, 1, false);
             world.ExecutePendingCommands();
             Assert.Equal(project.Name, world.ActiveRuleProjectName);

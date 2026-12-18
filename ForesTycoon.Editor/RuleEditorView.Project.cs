@@ -19,7 +19,6 @@ internal sealed partial class RuleEditorView
     private string objectSourcePath;
     private readonly DynamicsEditorView dynamicsEditor;
     private readonly ProjectWorkflow workflow;
-    private bool publishing => workflow.IsPublishing;
     private bool savingScene => workflow.IsSavingScene;
     private static IProjectWorkflowRuntime Runtime(GameWorld world) => new SimulationProjectWorkflowRuntime(world);
 
@@ -152,12 +151,9 @@ internal sealed partial class RuleEditorView
             ProjectOperationKind.SceneSaveStarted => "A jelenet ellenőrzése és mentése folyamatban…",
             ProjectOperationKind.SceneSaved => "Jelenet és szabályok mentve: " + operation.Path,
             ProjectOperationKind.SceneSaveFailed => "A jelenet nem menthető: " + operation.Error?.Message,
-            ProjectOperationKind.PublishStarted => "Az algoritmusgráfok ellenőrzése és fordítása folyamatban. Az érvényes projekt fordítás után kerül a játékhoz.",
             ProjectOperationKind.Published when operation.Error != null => "A projekt közzétéve. A jelenet mentése nem indítható: " + operation.Error.Message,
             ProjectOperationKind.Published when operation.PreviewError != null => "A projekt közzétéve. A tesztvilág alkalmazása nem sikerült: " + operation.PreviewError.Message,
             ProjectOperationKind.Published => "A projekt közzétéve; a futó játék átveszi. " + (operation.SceneSaveStarted ? "A jelenet mentése folyamatban." : ""),
-            ProjectOperationKind.PublishCancelled => "A fordítás / közzététel megszakítva. A munkapéldány megmaradt.",
-            ProjectOperationKind.PublishFailed => operation.Error?.Message ?? "A közzététel nem sikerült.",
             ProjectOperationKind.SceneOpened => "Jelenet megnyitva: " + operation.Path,
             _ => message
         };

@@ -12,7 +12,7 @@ public sealed class RoadWeatherRuleTests
         using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
         for (int id = 0; id < world.Map.Tiles.Count - 1 && world.RoadCount == 0; id++) world.Map.BuildRoadTilePath(id, id + 1, paving);
         int tile = world.Map.RoadTiles.First();
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         foreach (var rule in project.Rules) rule.Enabled = rule.Id == "road.weather";
         world.QueueRuleProject(project); world.ExecutePendingCommands();
         var scope = RuleEngine.Scope("road");
@@ -34,14 +34,14 @@ public sealed class RoadWeatherRuleTests
     {
         using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
         for (int id = 0; id < 255 && world.RoadCount == 0; id++) world.Map.BuildRoadTilePath(id, id + 1, RoadPaving.Asphalt);
-        int tile = world.Map.RoadTiles.First(); var project = world.RuleProjectDocument; project.Algorithms = null;
+        int tile = world.Map.RoadTiles.First(); var project = world.RuleProjectDocument;
         var rule = project.Rules.Single(r => r.Id == "road.weather");
         rule.Effects[0].Influence.Terms = new() { new() { Name = "Authored weathering", Amount = .5 } };
         world.QueueRuleProject(project); world.ExecutePendingCommands();
         using var save = new MemoryStream(); world.Save(save); save.Position = 0;
         using var restored = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false); restored.Load(save);
         restored.RuleBook.Run(restored, .1, 0); Assert.Equal(.95, restored.Map.GetRoadCondition(tile), 6);
-        project = restored.RuleProjectDocument; project.Algorithms = null;
+        project = restored.RuleProjectDocument;
         project.Rules.Single(r => r.Id == "road.weather").Enabled = false;
         restored.QueueRuleProject(project); restored.ExecutePendingCommands();
         restored.RuleBook.Run(restored, 1, 0); Assert.Equal(.95, restored.Map.GetRoadCondition(tile), 6);

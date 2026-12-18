@@ -52,7 +52,7 @@ public sealed class EditorCoreArchitectureTests
         string root = Path.Combine(Path.GetTempPath(), "editor-core-cli-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(root);
         try {
             string source = Path.Combine(root, "source.json"), destination = Path.Combine(root, "published.json");
-            var project = SimulationWorld.DefaultRuleProject(); project.Algorithms = null;
+            var project = SimulationWorld.DefaultRuleProject();
             File.WriteAllText(source, project.ToJson());
             Assert.True(RuleProjectCli.Run(new[] { "--publish-project", source, destination, "--expected", "missing" }));
             Assert.Equal(SimulationWorld.NormalizeRuleProject(project).ContentRevision(), RuleProject.FromJson(File.ReadAllText(destination)).ContentRevision());

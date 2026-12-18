@@ -9,8 +9,8 @@ flowchart TD
     UI["Editor: ablak, oldalak, EditorUiState"] --> Core["Editor.Core: dokumentum, parancsok, előzmények, projektfolyamat"]
     CLI["RuleProjectCli"] --> Core
     UI --> Game["GameWorld: megjelenítési adapter"]
-    Core --> Port["IProjectWorkflowRuntime / IProjectCompiler"]
-    Core --> Simulation["Simulation / Rules / RuleCompiler / Engine"]
+    Core --> Port["IProjectWorkflowRuntime"]
+    Core --> Simulation["Simulation / Rules / Engine"]
     Game --> Simulation
 ```
 

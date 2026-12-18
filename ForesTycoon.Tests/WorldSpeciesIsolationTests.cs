@@ -8,7 +8,6 @@ public class WorldSpeciesIsolationTests
     private static RuleProject Project(double growth)
     {
         var project = GameWorld.DefaultRuleProject();
-        project.Algorithms = null;
         project.World = GameWorld.DefaultScenario(42, 16);
         foreach (var species in project.World.Species) species.AnnualGrowthRate = growth;
         return project;

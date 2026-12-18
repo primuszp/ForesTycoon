@@ -1,6 +1,5 @@
 using System.Reflection;
 using ForesTycoon.Editor;
-using ForesTycoon.RuleCompiler;
 
 namespace ForesTycoon.Tests;
 
@@ -8,12 +7,12 @@ namespace ForesTycoon.Tests;
 public sealed class ProjectWorkflowTests
 {
     [Fact]
-    public void PreviewNormalizesASandboxCopyAndDoesNotWriteOrChangeTheAuthoredAlgorithms()
+    public void PreviewNormalizesASandboxCopyAndDoesNotWrite()
     {
         using var files = new Files(); using var flow = files.Workflow(); var runtime = new Runtime(); var source = Project();
         var result = flow.ApplyPreview(source, runtime);
         Assert.Equal(ProjectOperationKind.PreviewApplied, result.Kind);
-        Assert.Null(Assert.Single(runtime.Previews).Algorithms); Assert.NotNull(source.Algorithms);
+        Assert.NotSame(source, Assert.Single(runtime.Previews));
         Assert.Equal(new[] { "normalize", "apply" }, runtime.Calls); Assert.Empty(Directory.GetFiles(files.Root));
         runtime.NormalizeError = new InvalidDataException("invalid");
         Assert.Throws<InvalidDataException>(() => flow.ApplyPreview(source, runtime)); Assert.Single(runtime.Previews);
@@ -76,73 +75,22 @@ public sealed class ProjectWorkflowTests
     }
 
     [Fact]
-    public async Task CurrentAlgorithmsPublishWithoutCompilationAndRemainInBothSavedFiles()
+    public async Task PublishWritesTheProjectAndTheScene()
     {
-        using var files = new Files(); var compiler = new Compiler { Required = false }; using var flow = files.Workflow(compiler);
+        using var files = new Files(); using var flow = files.Workflow();
         var runtime = new Runtime(); var source = Project();
         var result = flow.Publish(source, runtime);
-        Assert.Equal(ProjectOperationKind.Published, result.Kind); Assert.False(compiler.Started.Task.IsCompleted);
-        Assert.True(result.SceneSaveStarted); Assert.Null(Assert.Single(runtime.Previews).Algorithms);
+        Assert.Equal(ProjectOperationKind.Published, result.Kind);
+        Assert.True(result.SceneSaveStarted); Assert.Single(runtime.Previews);
         await flow.SceneSave!; flow.Poll();
-        Assert.Equal("custom", RuleProject.FromJson(File.ReadAllText(flow.ProjectPath)).Algorithms.Revision);
-        Assert.Equal("custom", RuleProject.FromJson(File.ReadAllText(flow.ScenePath)).Algorithms.Revision);
+        Assert.Equal("draft", RuleProject.FromJson(File.ReadAllText(flow.ProjectPath)).Name);
+        Assert.Equal("draft", RuleProject.FromJson(File.ReadAllText(flow.ScenePath)).Name);
         Assert.Equal(EditorDocument.RevisionOf(source), flow.Versions.Published);
     }
 
-    [Fact]
-    public async Task CompilationPublishesItsCapturedDocumentAndValidationContext()
-    {
-        using var files = new Files(); var compiler = new Compiler(); using var flow = files.Workflow(compiler);
-        int captured = 0; var runtime = new Runtime { SceneValidation = _ => captured++ }; var source = Project();
-        string revision = EditorDocument.RevisionOf(source);
-        Assert.Equal(ProjectOperationKind.PublishStarted, flow.Publish(source, runtime).Kind);
-        await compiler.Started.Task.WaitAsync(TimeSpan.FromSeconds(10)); Assert.False(File.Exists(flow.ProjectPath));
-        Assert.Throws<InvalidOperationException>(() => flow.ScenePath = files.PathFor("redirect.json"));
-        source.Name = "newer"; source.Algorithms.BundlePath = "newer";
-        flow.Versions.Observe(EditorDocument.RevisionOf(source)); runtime.SceneValidation = _ => throw new InvalidOperationException("wrong context");
-        compiler.Complete(); await flow.Compilation!; var results = flow.Poll();
-        Assert.Contains(results, r => r.Kind == ProjectOperationKind.Published && r.DocumentRevision == revision);
-        if (flow.SceneSave != null) { await flow.SceneSave; flow.Poll(); }
-        Assert.Equal(1, captured); Assert.Empty(runtime.Previews); Assert.False(flow.IsPublishing);
-        var saved = RuleProject.FromJson(File.ReadAllText(flow.ProjectPath));
-        Assert.Equal("draft", saved.Name); Assert.Equal("bundle.json", saved.Algorithms.BundlePath);
-        Assert.Equal(revision, flow.Versions.Published); Assert.NotEqual(flow.Versions.Current, flow.Versions.Published);
-    }
 
-    [Fact]
-    public async Task CompilationFailureDoesNotReplacePublishedDataOrStartASceneSave()
-    {
-        using var files = new Files(); File.WriteAllText(files.PathFor("published.json"), "original");
-        var compiler = new Compiler(); using var flow = files.Workflow(compiler); var source = Project();
-        flow.Publish(source, new Runtime()); compiler.Fail(new InvalidDataException("compile failed"));
-        await Assert.ThrowsAsync<InvalidDataException>(async () => await flow.Compilation!);
-        Assert.Equal(ProjectOperationKind.PublishFailed, Assert.Single(flow.Poll()).Kind);
-        Assert.Equal("original", File.ReadAllText(flow.ProjectPath)); Assert.Null(flow.Versions.Published);
-        Assert.Null(flow.SceneSave); Assert.False(flow.IsPublishing); Assert.Equal("custom", source.Algorithms.Revision);
-    }
 
-    [Fact]
-    public async Task ExternalEditsDuringCompilationAreProtectedAtPublicationTime()
-    {
-        using var files = new Files(); var compiler = new Compiler(); using var flow = files.Workflow(compiler);
-        flow.Publish(Project(), new Runtime()); File.WriteAllText(flow.ProjectPath, "external");
-        compiler.Complete(); await flow.Compilation!;
-        var result = Assert.Single(flow.Poll()); Assert.Equal(ProjectOperationKind.PublishFailed, result.Kind); Assert.IsType<IOException>(result.Error);
-        Assert.Equal("external", File.ReadAllText(flow.ProjectPath)); Assert.Null(flow.Versions.Published); Assert.Null(flow.SceneSave);
-    }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task StopNeverPublishesAnUnconsumedCompilation(bool completed)
-    {
-        using var files = new Files(); var compiler = new Compiler(); using var flow = files.Workflow(compiler);
-        flow.Publish(Project(), new Runtime()); await compiler.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        if (completed) { compiler.Complete(); await flow.Compilation!; }
-        Assert.Equal(ProjectOperationKind.PublishCancelled, Assert.Single(flow.Stop()).Kind);
-        Assert.False(flow.IsPublishing); Assert.False(File.Exists(flow.ProjectPath)); Assert.Empty(flow.Poll()); Assert.Empty(flow.Stop());
-        Assert.Throws<ObjectDisposedException>(() => flow.Publish(Project(), new Runtime()));
-    }
 
     [Fact]
     public async Task StopFinishesAnAcceptedSaveAsAndUpdatesTheActivePath()
@@ -212,7 +160,7 @@ public sealed class ProjectWorkflowTests
     [Fact]
     public async Task SwitchingAnExplicitProjectNeverPublishesOverThePreviousScene()
     {
-        using var files = new Files(); using var flow = files.Workflow(new Compiler { Required = false });
+        using var files = new Files(); using var flow = files.Workflow();
         var runtime = new Runtime();
         string original = flow.ProjectPath;
         flow.ScenePath = original;
@@ -235,7 +183,7 @@ public sealed class ProjectWorkflowTests
     [Fact]
     public void SharedSceneAndPublicationPathValidatesBeforeWritingOnce()
     {
-        using var files = new Files(); using var flow = files.Workflow(new Compiler { Required = false });
+        using var files = new Files(); using var flow = files.Workflow();
         flow.ScenePath = flow.ProjectPath;
         var runtime = new Runtime { SceneValidation = _ => throw new InvalidDataException("scene") };
         Assert.Throws<InvalidDataException>(() => flow.Publish(Project(), runtime));
@@ -253,9 +201,9 @@ public sealed class ProjectWorkflowTests
         using var files = new Files(); using var flow = files.Workflow(); var source = Project(); var runtime = new Runtime();
         string path = files.PathFor("open.json"); File.WriteAllText(path, source.ToJson());
         var result = flow.OpenScene(path, runtime, p => {
-            Assert.Equal(new[] { "prepare", "validate" }, runtime.Calls); Assert.NotNull(p.Algorithms);
+            Assert.Equal(new[] { "prepare", "validate" }, runtime.Calls);
         });
-        Assert.Equal(ProjectOperationKind.SceneOpened, result.Kind); Assert.Equal(path, flow.ScenePath); Assert.Null(runtime.Validated!.Algorithms);
+        Assert.Equal(ProjectOperationKind.SceneOpened, result.Kind); Assert.Equal(path, flow.ScenePath); Assert.NotNull(runtime.Validated);
     }
 
     [Theory]
@@ -271,7 +219,7 @@ public sealed class ProjectWorkflowTests
         var runtime = new Runtime { ValidateError = failure == "validation" ? new InvalidDataException("invalid") : null };
         bool activated = false;
         Assert.ThrowsAny<Exception>(() => flow.OpenScene(path, runtime, _ => { activated = true; throw new InvalidOperationException("activation"); }));
-        Assert.Equal(failure == "activation", activated); Assert.Equal(original, flow.ScenePath); Assert.False(flow.IsPublishing); Assert.False(flow.IsSavingScene);
+        Assert.Equal(failure == "activation", activated); Assert.Equal(original, flow.ScenePath); Assert.False(flow.IsSavingScene);
     }
 
     [Fact]
@@ -298,7 +246,7 @@ public sealed class ProjectWorkflowTests
     [Fact]
     public async Task APublishedFileRemainsPublishedWhenOnlyThePreviewApplicationFails()
     {
-        using var files = new Files(); using var flow = files.Workflow(new Compiler { Required = false });
+        using var files = new Files(); using var flow = files.Workflow();
         var source = Project(); var result = flow.Publish(source, new Runtime { ApplyError = new InvalidOperationException("preview") });
         Assert.Equal(ProjectOperationKind.Published, result.Kind); Assert.NotNull(result.PreviewError);
         Assert.Equal(EditorDocument.RevisionOf(source), flow.Versions.Published); Assert.True(File.Exists(flow.ProjectPath));
@@ -308,7 +256,7 @@ public sealed class ProjectWorkflowTests
     [Fact]
     public async Task SceneValidationFailureAfterPublicationReportsTheSeparateSceneFailure()
     {
-        using var files = new Files(); using var flow = files.Workflow(new Compiler { Required = false });
+        using var files = new Files(); using var flow = files.Workflow();
         var result = flow.Publish(Project(), new Runtime { SceneValidation = _ => throw new InvalidDataException("scene") });
         Assert.Equal(ProjectOperationKind.Published, result.Kind); Assert.Null(result.Error);
         await Assert.ThrowsAsync<InvalidDataException>(async () => await flow.SceneSave!);
@@ -342,8 +290,7 @@ public sealed class ProjectWorkflowTests
         Assert.False(File.Exists(flow.ProjectPath)); Assert.False(File.Exists(flow.ScenePath));
     }
 
-    private static RuleProject Project() => new() { Name = "draft", World = new() { Name = "scene" },
-        Algorithms = new() { Revision = "custom", BundlePath = "bundle.json", WorkspaceRoot = "workspace" } };
+    private static RuleProject Project() => new() { Name = "draft", World = new() { Name = "scene" } };
     private static void Wait(ManualResetEventSlim release)
     { if (!release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException(); }
     private static object? Invoke(object target, string name, params object?[] args) => target.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(target, args);
@@ -361,23 +308,12 @@ public sealed class ProjectWorkflowTests
         public void ApplyPreview(RuleProject project) { Calls.Add("apply"); if (ApplyError != null) throw ApplyError; Previews.Add(project.Clone()); }
         public Action<RuleProject> CaptureSceneValidation() => SceneValidation;
     }
-    private sealed class Compiler : IProjectCompiler
-    {
-        internal bool Required = true;
-        internal readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly TaskCompletionSource<AlgorithmBuildResult> result = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public bool RequiresCompilation(AlgorithmGraphReference reference) => Required;
-        public Task<AlgorithmBuildResult> CompileAsync(AlgorithmGraphReference reference, CancellationToken cancellation)
-        { Started.TrySetResult(); return result.Task.WaitAsync(cancellation); }
-        internal void Complete() => result.TrySetResult(new(new string('a', 64), "runtime.dll", "compiled"));
-        internal void Fail(Exception error) => result.TrySetException(error);
-    }
     private sealed class Files : IDisposable
     {
         internal string Root { get; } = Path.Combine(Path.GetTempPath(), "project-workflow-" + Guid.NewGuid().ToString("N"));
         internal Files() => Directory.CreateDirectory(Root);
         internal string PathFor(string name) => Path.Combine(Root, name);
-        internal ProjectWorkflow Workflow(IProjectCompiler? compiler = null) => new(PathFor("published.json"), PathFor("scene.json"), compiler);
+        internal ProjectWorkflow Workflow() => new(PathFor("published.json"), PathFor("scene.json"));
         public void Dispose() => Directory.Delete(Root, recursive: true);
     }
 }

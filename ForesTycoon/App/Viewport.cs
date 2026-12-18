@@ -59,7 +59,7 @@ namespace ForesTycoon
         private bool         nodeHovered  = false;
         private GameWorld    world        = null;
         private readonly RuleProjectLink ruleProjectLink;
-        private readonly string resumeWorld, runtimeAcknowledgement, handoffProjectPath;
+        private readonly string resumeWorld;
         private WorldInteractionController interaction;
 
         private bool         isLoaded     = false;
@@ -162,7 +162,7 @@ namespace ForesTycoon
 
         // ────────────────────────────────────────────────────────────────────
         public Viewport(ulong? smokeTestFrameLimit = null, string captureDirectory = null, bool visible = true, bool captureSeasons = false,
-            string resumeWorld = null, string runtimeAcknowledgement = null, string sceneProject = null, string handoffProjectPath = null,
+            string resumeWorld = null, string sceneProject = null,
             FrameProfileOptions profile = null, ForestDetailMode? forestDetailMode = null, bool captureOakTour = false) : base(
             new GameWindowSettings
             {
@@ -176,8 +176,7 @@ namespace ForesTycoon
             this.captureDirectory = captureDirectory;
             this.captureSeasons = captureSeasons;
             this.captureOakTour = captureOakTour;
-            this.resumeWorld = resumeWorld; this.runtimeAcknowledgement = runtimeAcknowledgement;
-            this.handoffProjectPath = handoffProjectPath;
+            this.resumeWorld = resumeWorld;
             this.sceneProject = sceneProject;
             if (profile != null) {
                 frameProfilePath = profile.Path;
@@ -190,11 +189,9 @@ namespace ForesTycoon
                 profileSpeed = profile.Speed;
             }
             startupForestDetailMode = forestDetailMode;
-            // No automatic whole-code graph bootstrap: the built code runs unless a project carries an edited algorithm bundle.
-            // A fresh start runs the opening scene, which the editor's Apply also saves: the published copy is adopted, not
-            // re-applied. A resumed save applies the frozen handoff project before its first poll.
-            ruleProjectLink = new(path: sceneProject, closeOldRuntime: Close, bootstrapAlgorithms: false, backgroundFileReads: true,
-                adoptRunning: sceneProject == null && handoffProjectPath == null && (resumeWorld != null || WorldLoader.OpeningScenePath() != null));
+            // A fresh start runs the opening scene, which the editor's Apply also saves: the published copy is adopted, not re-applied.
+            ruleProjectLink = new(path: sceneProject, backgroundFileReads: true,
+                adoptRunning: sceneProject == null && (resumeWorld != null || WorldLoader.OpeningScenePath() != null));
         }
 
         protected override void LoadScene()
@@ -387,7 +384,7 @@ namespace ForesTycoon
                 }
                 // Apply player commands and map handoffs before drawing. Background
                 // ticks can run while the GPU completes the submitted world and HUD.
-                bool foreground = world.ForegroundPending || world.CommandPending || ruleProjectLink.HandoffPending;
+                bool foreground = world.ForegroundPending || world.CommandPending;
                 if (foreground) AdvanceFrameSimulation();
                 SetupViewport();
                 UpdateForestBudget();
@@ -419,7 +416,7 @@ namespace ForesTycoon
             frameProfile?.Mark("viewport.simulation", true);
             performance.BeginSimulation();
             SimulationFrameResult result = default;
-            if (!worldLoad.AdvancePreparation() && !ruleProjectLink.HandoffPending &&
+            if (!worldLoad.AdvancePreparation() &&
                 !management.Selection.Advance(world, management.SelectedTile)) {
                 world.ForestStreamCapped = true;   // the game window is the one host that must never wait for the forest
                 result = simulation.AdvanceWork(frameClock.SimulationDeltaSeconds, world);
@@ -675,7 +672,7 @@ namespace ForesTycoon
             }
             try
             {
-                if (worldLoad.Start(world, file ?? SaveGamePath.Default, SaveRuntimePolicy.RequireCurrent))
+                if (worldLoad.Start(world, file ?? SaveGamePath.Default))
                     sceneInput.Reset(interaction);
             }
             catch (Exception ex)
@@ -787,7 +784,7 @@ namespace ForesTycoon
             SetupViewport();
         }
 
-        private bool SceneInputEnabled => isLoaded && !ruleProjectLink.HandoffPending && !worldLoad.Pending;
+        private bool SceneInputEnabled => isLoaded && !worldLoad.Pending;
         private bool UiCapturesPointer => imgui?.WantCaptureMouse == true;
 
         protected override void MouseMoveScene(MouseMoveEventArgs e)

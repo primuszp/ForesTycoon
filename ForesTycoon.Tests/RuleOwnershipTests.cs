@@ -27,14 +27,14 @@ public sealed class RuleOwnershipTests
     public void ADeletedStarterRuleStaysDeletedInTheProjectAndTheSave()
     {
         using var world = World();
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         project.Rules.RemoveAll(r => r.Id == "road.weather"); project.RemovedStarters.Add("road.weather");
         world.QueueRuleProject(project); world.ExecutePendingCommands();
         Assert.DoesNotContain(world.RuleProjectDocument.Rules, r => r.Id == "road.weather");
         Assert.Contains("road.weather", world.RuleProjectDocument.RemovedStarters);
 
         // The project file and a saved game both keep it deleted.
-        var reloaded = RuleProject.FromJson(world.RuleProjectDocument.ToJson()); reloaded.Algorithms = null;
+        var reloaded = RuleProject.FromJson(world.RuleProjectDocument.ToJson());
         using var other = World();
         other.QueueRuleProject(reloaded); other.ExecutePendingCommands();
         Assert.DoesNotContain(other.RuleProjectDocument.Rules, r => r.Id == "road.weather");

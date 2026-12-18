@@ -56,7 +56,7 @@ internal sealed partial class RuleEditorView
         MarkDocumentChanged();
         try {
             document.World.Validate();
-            var project = CollectProject(); project.Algorithms = null;
+            var project = CollectProject();
             RequestPreviewBuild(world, project);
             message = what + " A tesztvilág újraépítése folyamatban.";
         } catch (Exception e) when (e is System.IO.InvalidDataException or ArgumentException or InvalidOperationException) { message = e.Message; }

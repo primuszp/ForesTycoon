@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace ForesTycoon.Rules;
 
 /// <summary>Small, versioned game status message independent of the world object catalog.</summary>
-internal sealed record RuleProjectStatus(Guid SessionId, string? AppliedRevision, string? AlgorithmRevision,
+internal sealed record RuleProjectStatus(Guid SessionId, string? AppliedRevision,
     ulong? AppliedTick, string? RejectedRevision, string? Error, DateTimeOffset ObservedUtc)
 {
     public int Version { get; init; } = 1;

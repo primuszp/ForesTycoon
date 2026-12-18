@@ -77,13 +77,13 @@ internal static partial class WorldLoader
         } finally { if (!transferred) world.Dispose(); }
     }
 
-    internal static IEnumerable<int> CreateSavedWork(WorkResult<GameWorld> result, string path, SaveRuntimePolicy runtime,
+    internal static IEnumerable<int> CreateSavedWork(WorkResult<GameWorld> result, string path,
         bool enableRendering, Action<string> reportStage = null)
     {
         var world = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
         bool transferred = false;
         try {
-            var loaded = world.RequestLoad(path, runtime);
+            var loaded = world.RequestLoad(path);
             while (world.GenerationPending) {
                 world.ContinueGeneration(16);
                 reportStage?.Invoke(world.GenerationStage);

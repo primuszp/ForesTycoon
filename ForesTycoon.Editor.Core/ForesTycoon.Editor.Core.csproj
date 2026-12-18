@@ -7,7 +7,6 @@
   <ItemGroup>
     <ProjectReference Include="../ForesTycoon.Rules/ForesTycoon.Rules.csproj" />
     <ProjectReference Include="../ForesTycoon.Simulation/ForesTycoon.Simulation.csproj" />
-    <ProjectReference Include="../ForesTycoon.RuleCompiler/ForesTycoon.RuleCompiler.csproj" />
     <ProjectReference Include="../ForesTycoon.Engine/ForesTycoon.Engine.csproj" />
     <Using Include="ForesTycoon.Ecology" />
     <Using Include="ForesTycoon.Map" />

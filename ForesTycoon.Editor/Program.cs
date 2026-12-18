@@ -130,7 +130,7 @@ namespace ForesTycoon.Editor
         {
             VSync = VSyncMode.On;
             // The editor opens the scene the game starts from, missions and rules included.
-            startup = new(initialScenePath, worldFile, SaveRuntimePolicy.MigrateForeign, rendering: false);
+            startup = new(initialScenePath, worldFile, rendering: false);
             float pixelsPerPoint = (float)FramebufferSize.X / Math.Max(1, ClientSize.X);
             ui = new ImGuiController(ImGuiController.Authoring.Scaled(uiScale), rasterScale: MathF.Round(pixelsPerPoint));
             EditorStyle.Apply(); if (uiScale < 1) ImGui.GetStyle().ScaleAllSizes(uiScale);

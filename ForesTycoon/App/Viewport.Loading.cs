@@ -11,8 +11,6 @@ namespace ForesTycoon
         private StartupWorldLoad startup;
         private bool loadingPresented;
         private readonly string sceneProject;
-        private RuleProject handoffProject;
-        private SetRuleProjectCommand handoffCommand;
 
         private void RenderLoadingFrame()
         {
@@ -23,17 +21,12 @@ namespace ForesTycoon
             {
                 if (world == null)
                 {
-                    startup ??= new StartupWorldLoad(sceneProject, resumeWorld,
-                        handoffProjectPath == null ? SaveRuntimePolicy.RequireCurrent : SaveRuntimePolicy.Handoff, rendering: true);
+                    startup ??= new StartupWorldLoad(sceneProject, resumeWorld, rendering: true);
                     if (!startup.TryTake(out world)) { DrawLoadingScreen(); return; }
                     if (RememberDisplayPreferences)
                         world.Graphics.CurvedEstate = DisplayPreference.Read(DisplayPreference.TerrainFile, TerrainGeneration.Curved) == TerrainGeneration.Curved;
                     worldLoad.MapChanged(world);
                     world.Graphics.ForestQuality.Mode = captureDirectory == null ? ForestDetailMode.Adaptive : ForestDetailMode.Camera;
-                    if (handoffProjectPath != null) {
-                        handoffProject = RuleProject.FromJson(System.IO.File.ReadAllText(handoffProjectPath));
-                        handoffCommand = world.QueueRuleProject(handoffProject);
-                    }
                     simulationClock.Reset(world.SimulationTick);
                     if (Probe?.PausesOnLoad == true) simulationClock.IsPaused = true;
                     currentMapTiles = world.MapTileColumns;
@@ -72,14 +65,6 @@ namespace ForesTycoon
             else loadingPresented = true;
 
             DrawLoadingScreen();
-            if (isLoaded && handoffCommand != null) {
-                if (handoffCommand.AppliedTick is not ulong tick || world.BoundaryPending)
-                    throw new InvalidOperationException("Az átadott szabályprojekt alkalmazása nem fejeződött be.");
-                ruleProjectLink.AdoptHandoff(world, handoffProject, tick);
-                new RuntimeHandoffAcknowledgement(handoffProject.ContentRevision(), handoffProject.Algorithms?.Revision, tick)
-                    .Write(runtimeAcknowledgement);
-                handoffCommand = null; handoffProject = null;
-            }
         }
 
         private void DrawLoadingScreen()

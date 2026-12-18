@@ -72,7 +72,7 @@ public sealed class RuleSchemaDrivenTests
         Assert.Equal(RuleFieldKind.Bool, GameWorld.RuleObjects.Find("tile").Fields.Single(f => f.Name == "paved").Kind);
 
         using var world = World();
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         project.Fields.Add(new RuleFieldDefinition { Name = "saját.wet", Scope = "tile", Max = 100 });
         project.Rules.Add(new WorldRule { Id = "typed-fields", Name = "Typed fields", Scope = "tile",
             Condition = "rootWater > wiltingPoint", Effects = { new() { Target = "saját.wet", Mode = "set", Formula = "waterSupply + paved" } } });
@@ -108,7 +108,7 @@ public sealed class RuleSchemaDrivenTests
         Assert.Equal(RuleFieldKind.Enum, surface.Kind);
         Assert.Equal(new[] { ("asphalt", 0d), ("macadam", 1d), ("dirt", 2d) }, surface.Options.Select(o => (o.Name, o.Value)));
 
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         var rule = project.Rules.Single(r => r.Id == "road.weather");
         rule.Effects = new() { new() { Target = "condition", Mode = "add", Influence = new() { PerYear = false, Terms = {
             new() { Name = "Macadam only", Amount = .25, Conditions = { new() { Field = "surface", Comparison = "equal", Value = 1 } } } } } } };

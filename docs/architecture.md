@@ -14,7 +14,6 @@ flowchart TD
     Simulation --> Trees["TreeModels: CPU alakvalidálás"]
     Simulation --> Ecology["Ecology"]
     Simulation --> Rules["Rules"]
-    Desktop --> Compiler["RuleCompiler"]
     Simulation --> Engine["Engine"]
     Map --> Ecology
     Trees --> Ecology

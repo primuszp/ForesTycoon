@@ -36,7 +36,6 @@ public sealed class RuleProject
     public BehaviorModel Behaviors { get; set; } = new();
     public PresentationBindings Presentation { get; set; } = new();
     public DynamicsModel Dynamics { get; set; } = new();
-    public AlgorithmGraphReference Algorithms { get; set; }
     /// <summary>The world map and its soil types, authored in the world editor; used when a new world is created.</summary>
     public WorldScenario World { get; set; }
     /// <summary>The rule book: rules written as schedule + scope + condition + effects, run by the game in this order.</summary>
@@ -233,17 +232,6 @@ public sealed class RuleTemplate
     public string Name { get; set; } = "Szabálysablon";
     public BehaviorGraph Graph { get; set; }
     public BehaviorController Controller { get; set; }
-}
-
-/// <summary>Immutable graph bundle, compiled by the host before changing the running algorithms.</summary>
-public sealed class AlgorithmGraphReference
-{
-    internal AlgorithmGraphReference Clone() => (AlgorithmGraphReference)MemberwiseClone();
-    public string Revision { get; set; } = "";
-    public string BundlePath { get; set; } = "";
-    public string WorkspaceRoot { get; set; } = "";
-    public string HostVersion { get; set; } = "graph-host/1";
-    public string BaseRevision { get; set; } = "";
 }
 
 public sealed class DynamicsStock

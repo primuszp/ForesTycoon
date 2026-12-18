@@ -21,7 +21,7 @@ internal sealed partial class RuleEditorView
         if (ImGui.Button("Jelenet…") || ImGui.GetIO().KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.O)) { scenePathEdit = scenePath; ImGui.OpenPopup("scene-menu"); }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Megnyitás, mentés, mentés másként · Ctrl+O");
         if (!ImGui.BeginPopup("scene-menu")) return;
-        ImGui.BeginDisabled(savingScene || publishing);
+        ImGui.BeginDisabled(savingScene);
         string gameScene = WorldLoader.OpeningScenePath();
         EditorStyle.Section("Aktív jelenet");
         ImGui.TextUnformatted(Path.GetFullPath(scenePath));
@@ -74,7 +74,7 @@ internal sealed partial class RuleEditorView
 
     internal void OpenSavedPreview(GameWorld world, string path)
     {
-        if (!savedPreview.Start(world, path, SaveRuntimePolicy.MigrateForeign)) return;
+        if (!savedPreview.Start(world, path)) return;
         mapEditor.CancelMapGesture();
         message = "A mentett birtok betöltése folyamatban.";
     }
@@ -117,7 +117,7 @@ internal sealed partial class RuleEditorView
         CompleteEdits();
         var operation = workflow.OpenScene(path, Runtime(world), project => {
             ActivateProject(world, project);
-            RequestPreviewBuild(world, EditorDocument.ForSandbox(project));
+            RequestPreviewBuild(world, project.Clone());
         });
         scenarioBuilt = true;
         ApplyWorkflowResult(operation);

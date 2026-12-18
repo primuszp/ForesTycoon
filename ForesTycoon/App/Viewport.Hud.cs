@@ -50,7 +50,7 @@ namespace ForesTycoon
             imgui.Update(Width, Height, FramebufferWidth, FramebufferHeight, new NVec2(scale, scale), frameClock.DeltaTimeSeconds);
             (windowsOpenLastFrame, windowsOpenThisFrame) = (windowsOpenThisFrame, windowsOpenLastFrame);
             windowsOpenThisFrame.Clear();
-            ImGui.BeginDisabled(ruleProjectLink.HandoffPending || worldLoad.Pending);
+            ImGui.BeginDisabled(worldLoad.Pending);
             haulLabelObstacles.Clear();
             fieldTransform = modelView * projection;
 
@@ -117,7 +117,6 @@ namespace ForesTycoon
             }
             if (worldLoad.Pending) Notice("Birtok betöltése", world.GenerationPending ? world.GenerationStage : "Az aktuális szimulációs lépés befejezése",
                 world.GenerationCanCancel ? "Esc · megszakítás" : null);
-            if (ruleProjectLink.HandoffPending) Notice("Algoritmusok átadása", ruleProjectLink.Error);
 
             previousHudSize = ImGui.GetIO().DisplaySize;
             imgui.Render();

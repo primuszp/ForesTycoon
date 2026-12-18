@@ -73,7 +73,7 @@ internal sealed class TrialService : IDisposable
         (double[] Traffic, double[] Water, bool[] Unpaved, double Mean, double Soft, int Columns, int Rows) Run(RuleProject project) =>
             ForestSpeciesBook.WithContext<(double[] Traffic, double[] Water, bool[] Unpaved, double Mean, double Soft, int Columns, int Rows)>(null, () => {
             cancellation.ThrowIfCancellationRequested();
-            using var world = SimulationLoader.CreateProject(EditorDocument.ForSandbox(project));
+            using var world = SimulationLoader.CreateProject(project.Clone());
             // A zero-rain control must suppress natural weather as well. The weather command's
             // minimum event duration is 20 s; shorter trials sample only the requested prefix.
             world.QueueWeather(intensity == 0 ? ForesTycoon.Ecology.WeatherPreset.Sunny : ForesTycoon.Ecology.WeatherPreset.Rain,

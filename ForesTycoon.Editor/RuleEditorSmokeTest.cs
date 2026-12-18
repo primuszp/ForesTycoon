@@ -84,13 +84,13 @@ namespace ForesTycoon.Editor
                 string output = Path.GetFullPath("artifacts/rule-editor"); Directory.CreateDirectory(output);
                 FramebufferCapture.SavePng(Path.Combine(output, "editor.png"), width, height);
                 int forestTile = Enumerable.Range(0, world.Map.Tiles.Count).FirstOrDefault(id => world.DescribeTile(id).ContainsKey("forest.trees"));
-                var trialProject = editor.CollectProject(); trialProject.Algorithms = null;
+                var trialProject = editor.CollectProject();
                 trialProject.World ??= GameWorld.DefaultScenario(world.Map.Settings.Seed);
                 // A trial may have different species settings from the editor's live world.
                 trialProject.World.Species[0].TimberPrice = 777;
                 var trialSpecies = Enum.Parse<ForestSpecies>(trialProject.World.Species[0].Id);
                 float? livePrice = world.WithSpecies(() => ForestSpeciesBook.TimberPrice(trialSpecies));
-                var trialBase = GameWorld.DefaultRuleProject(); trialBase.Algorithms = null; trialBase.World = trialProject.World;
+                var trialBase = GameWorld.DefaultRuleProject(); trialBase.World = trialProject.World;
                 var rainTrial = RuleEditorView.RunWorldTrial(trialBase, trialProject, 30, 40);
                 Require(world.WithSpecies(() => ForestSpeciesBook.TimberPrice(trialSpecies)) == livePrice, "The rain trial changed the editor world's species catalog.");
                 foreach (var screen in new (Action Show, string Name)[] {
@@ -342,7 +342,7 @@ namespace ForesTycoon.Editor
                         trailWorld.Environment.SetWater(id, Ecology.EnvironmentSystem.WaterStore.Soil, 0);
                         trailWorld.Environment.SetWater(id, Ecology.EnvironmentSystem.WaterStore.Surface, 0);
                     }
-                    var trailProject = trailWorld.RuleProjectDocument; trailProject.World = null; trailProject.Algorithms = null;
+                    var trailProject = trailWorld.RuleProjectDocument; trailProject.World = null;
                     string trailPath = Path.Combine(output, "trail-regeneration.project.json");
                     RuleProject.WriteAtomic(trailPath, trailProject.ToJson());
                     using (var initial = File.Create(Path.Combine(output, "trail-regeneration.world.json"))) trailWorld.Save(initial);
@@ -374,7 +374,7 @@ namespace ForesTycoon.Editor
                 var stumpProject = GameWorld.DefaultRuleProject();
                 RuleEngine.AddMissingStarters(stumpProject.Rules, stumpProject.RemovedStarters);
                 stumpProject.Name = "Tönklebomlás – nedvesség és átmérő példa";
-                stumpProject.World = null; stumpProject.Algorithms = null;
+                stumpProject.World = null;
                 string stumpProjectPath = Path.Combine(output, "stump-decay-example.project.json");
                 RuleProject.WriteAtomic(stumpProjectPath, stumpProject.ToJson());
                 using (var stumpWorld = StumpRuleTrial.CreateWorld(stumpProject, "forest.stumps")) {
@@ -401,7 +401,7 @@ namespace ForesTycoon.Editor
                 }
                 // Two rules writing the same field: the overview flags it and the rule shows the run order.
                 var sharedProject = GameWorld.DefaultRuleProject(); RuleEngine.AddMissingStarters(sharedProject.Rules, sharedProject.RemovedStarters);
-                sharedProject.World = null; sharedProject.Algorithms = null;
+                sharedProject.World = null;
                 var copy = RuleEngine.Clone(new() { sharedProject.Rules.Single(r => r.Id == "road.weather") })[0];
                 copy.Id = "road.weather-copy"; copy.Name = "Útromlás – próbamásolat"; copy.Enabled = true;
                 sharedProject.Rules.Add(copy);

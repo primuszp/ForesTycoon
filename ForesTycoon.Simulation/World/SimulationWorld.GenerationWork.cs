@@ -63,7 +63,7 @@ partial class SimulationWorld
         {
             var project = definition?.Clone() ?? RuleProjectDocument;
             project.World = RuleProject.FromJson(new RuleProject { World = scenario }.ToJson()).World;
-            project = NormalizeRuleProject(project); RequireAlgorithmRuntime(project.Algorithms);
+            project = NormalizeRuleProject(project);
             return (Project: project, Soils: SoilModel(project.World));
         });
         while (SimulationWork.TaskPending(preparing)) yield return SimulationWork.Wait();

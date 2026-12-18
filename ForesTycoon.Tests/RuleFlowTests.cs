@@ -13,7 +13,7 @@ public sealed class RuleFlowTests
     /// <summary>A rule moving <paramref name="amount"/> per step (not per year) from one stock to another, on one tile only.</summary>
     private static void Flow(GameWorld world, int tile, string from, string to, double amount, string spread = "even", string level = "")
     {
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         // Only this flow runs, so the starter water rules do not move the stocks it is measured on.
         foreach (var r in project.Rules) r.Enabled = false;
         project.Rules.Add(new WorldRule { Id = "flow", Name = "Áramlás", Scope = "tile", Enabled = true, Condition = $"abs(index - {tile}) < 0,5",
@@ -101,7 +101,7 @@ public sealed class RuleFlowTests
         Assert.NotNull(Field("tree", "tile.rootWater").Write);
         int tile = (int)Field("tree", "tile.index").Read(world, 0);
         double before = Field("tile", "rootWater").Read(world, tile);
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         foreach (var r in project.Rules) r.Enabled = false;
         project.Rules.Add(new WorldRule { Id = "uptake", Name = "Felvétel", Scope = "tree", Enabled = true, Condition = "abs(index) < 0,5",
             Effects = { new() { Target = "tile.rootWater", Mode = "flow", To = "", FlowName = "párologtatás",

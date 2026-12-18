@@ -1,7 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Reflection;
 using ForesTycoon.Editor;
-using ForesTycoon.RuleCompiler;
 
 namespace ForesTycoon.Tests;
 
@@ -99,12 +98,12 @@ public sealed class EditorMaintenanceTests
         using var files = new TemporaryFiles();
         string file = files.PathFor(name);
         var persistence = new ProjectPersistence(); persistence.Observe(file);
-        var project = new RuleProject { Name = "first", Algorithms = new() { Revision = new string('a', 64), BundlePath = files.PathFor("bundle.json"), WorkspaceRoot = Path.GetTempPath() } };
+        var project = new RuleProject { Name = "first" };
         persistence.Save(file, project);
         string original = File.ReadAllText(file);
         project.Name = "second"; persistence.Save(file, project);
         Assert.Equal(original, File.ReadAllText(Assert.Single(Directory.GetFiles(file + ".history"))));
-        Assert.Equal(project.Algorithms.Revision, RuleProject.FromJson(File.ReadAllText(file)).Algorithms.Revision);
+        Assert.Equal("second", RuleProject.FromJson(File.ReadAllText(file)).Name);
         File.WriteAllText(file, "external");
         Assert.Throws<IOException>(() => persistence.Save(file, project));
         Assert.Equal("external", File.ReadAllText(file));
@@ -151,7 +150,7 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
-    public async Task PublishAndSaveAsPreserveAlgorithmsAndChangeTheActivePathOnlyAfterSuccess()
+    public async Task PublishAndSaveAsChangeTheActivePathOnlyAfterSuccess()
     {
         using var files = new TemporaryFiles();
         using var world = FoundationPersistenceTests.FlatWorld();
@@ -163,19 +162,15 @@ public sealed class EditorMaintenanceTests
         Invoke(editor, "ApplyProject", world, true);
         var workflow = Field<ProjectWorkflow>(editor, "workflow");
         await workflow.SceneSave!; Invoke(editor, "RefreshProjectOperations", world);
-        Assert.Equal(AlgorithmBuild.CurrentReference?.Revision,
-            RuleProject.FromJson(File.ReadAllText(files.PathFor("published.json"))).Algorithms?.Revision);
-        Assert.Equal(AlgorithmBuild.CurrentReference?.Revision,
-            RuleProject.FromJson(File.ReadAllText(files.PathFor("original-scene.json"))).Algorithms?.Revision);
+        Assert.True(File.Exists(files.PathFor("published.json"))); Assert.True(File.Exists(files.PathFor("original-scene.json")));
 
         string next = files.PathFor("save-as.json");
-        var custom = editor.CollectProject();
-        custom.Algorithms = new() { Revision = new string('a', 64), BundlePath = files.PathFor("bundle.json"), WorkspaceRoot = Path.GetTempPath() };
+        var custom = editor.CollectProject(); custom.Name = "saved as";
         Invoke(editor, "SaveScene", world, next, custom);
         Assert.Equal(files.PathFor("original-scene.json"), Field<string>(editor, "scenePath"));
         await workflow.SceneSave!; Invoke(editor, "RefreshProjectOperations", world);
         Assert.Equal(next, Field<string>(editor, "scenePath"));
-        Assert.Equal(custom.Algorithms.Revision, RuleProject.FromJson(File.ReadAllText(next)).Algorithms.Revision);
+        Assert.Equal("saved as", RuleProject.FromJson(File.ReadAllText(next)).Name);
 
         string rejected = files.PathFor("rejected.json");
         var invalid = editor.CollectProject(); invalid.Behaviors.Graphs[0].Output = "missing-output";
@@ -185,49 +180,18 @@ public sealed class EditorMaintenanceTests
         Assert.Equal(next, Field<string>(editor, "scenePath")); Assert.False(File.Exists(rejected));
     }
 
-    [Fact]
-    public async Task ACustomAlgorithmBundleMustCompileBeforePublication()
-    {
-        using var files = new TemporaryFiles();
-        using var world = FoundationPersistenceTests.FlatWorld();
-        var editor = new RuleEditorView();
-        string published = files.PathFor("published.json");
-        Set(editor, "projectPath", published);
-        Invoke(editor, "EnsureProject", world);
-        var project = editor.CollectProject();
-        project.Algorithms = new() { Revision = new string('a', 64), BundlePath = files.PathFor("missing-bundle.json"), WorkspaceRoot = Path.GetTempPath() };
-        Invoke(editor, "LoadProject", world, project);
-        Invoke(editor, "ApplyProject", world, true);
-        var build = Field<ProjectWorkflow>(editor, "workflow").Compilation!;
-        Assert.NotNull(build);
-        await Assert.ThrowsAsync<FileNotFoundException>(async () => await build);
-        Invoke(editor, "RefreshProjectOperations", world);
-        Assert.False(File.Exists(published));
-        Assert.Equal(project.Algorithms.Revision, editor.CollectProject().Algorithms.Revision);
-    }
 
-    [Fact]
-    public void SandboxProjectionLeavesTheAuthoredAlgorithmBundleIntact()
-    {
-        var authored = RuleProject.CreateDefault();
-        authored.Algorithms = new() { Revision = new string('a', 64), BundlePath = "custom.json" };
-        var preview = EditorDocument.ForSandbox(authored);
-        Assert.Null(preview.Algorithms);
-        Assert.Equal(new string('a', 64), authored.Algorithms.Revision);
-        preview.Behaviors.Graphs.Clear(); Assert.NotEmpty(authored.Behaviors.Graphs);
-    }
 
     [Fact]
     public void CapturedDocumentsDoNotShareMutableObjectsWithTheSourceOrTheEditor()
     {
         var source = RuleProject.CreateDefault();
-        source.Algorithms = new() { Revision = "original" };
         var document = new EditorDocument(); document.Load(source);
-        source.Algorithms.Revision = "external";
+        source.Rules.Clear();
         var captured = document.Capture();
-        Assert.Equal("original", captured.Algorithms.Revision);
-        captured.Algorithms.Revision = "changed"; captured.Rules.Clear();
-        Assert.Equal("original", document.Algorithms!.Revision); Assert.NotEmpty(document.Rules!);
+        Assert.NotEmpty(captured.Rules);
+        captured.Rules.Clear();
+        Assert.NotEmpty(document.Rules!);
     }
 
     [Fact]

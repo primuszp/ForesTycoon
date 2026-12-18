@@ -47,7 +47,7 @@ partial class SimulationWorld
     {
         var catalog = new RuleWorldCatalog {
             Source = source, Tick = SimulationTick, Seed = map.Settings.Seed,
-            AlgorithmRevision = algorithmGraphs?.Revision ?? "", ObjectModel = RuleModel,
+            ObjectModel = RuleModel,
             PublishedUtc = DateTime.UtcNow.ToString("O"), ProjectName = ruleProjectName,
             Error = error ?? DynamicsError ?? BehaviorError, Hooks = WorldBehaviorPolicy.Hooks.ToList()
         };
@@ -74,11 +74,11 @@ partial class SimulationWorld
         // Published program documents are immutable during simulation. Capture their owners, not the live world;
         // cloning, canonical hashing and JSON serialization can then run after this boundary has been released.
         var policy = behaviorPolicy; var model = dynamics; var engine = ruleEngine;
-        var scene = ruleProjectWorld; var tuning = Tuning.ToValues(); var algorithms = AlgorithmSnapshot();
+        var scene = ruleProjectWorld; var tuning = Tuning.ToValues();
         var presentation = Presentation;
         string name = ruleProjectName;
         string Revision() => new RuleProject {
-            Presentation = presentation.Capture(), Name = name, Tuning = tuning, Behaviors = policy.Document, Dynamics = model.Document, Algorithms = algorithms,
+            Presentation = presentation.Capture(), Name = name, Tuning = tuning, Behaviors = policy.Document, Dynamics = model.Document,
             Rules = RuleEngine.Clone(engine.Rules), RemovedStarters = engine.RemovedStarters.ToList(),
             Fields = RuleEngine.CloneFields(engine.Fields), World = scene
         }.ContentRevision();

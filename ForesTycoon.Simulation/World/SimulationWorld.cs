@@ -481,22 +481,19 @@ namespace ForesTycoon
             };
         }
 
-        public void Load(Stream source, bool allowAlgorithmMigration = false)
+        public void Load(Stream source)
         {
             EnsureAvailable(allowFaulted: true);
             VerifyPresentationAccess();
             var save = WorldSaveSerializer.Read(source);
-            using var candidate = RestoreCandidate(save, allowAlgorithmMigration, default);
+            using var candidate = RestoreCandidate(save, default);
             if (HasPresentation) candidate.SceneResources.Attach();
             AdoptRestored(candidate, preserveBoundaryActions: false);
         }
 
-        private SimulationWorld RestoreCandidate(WorldSaveData save, bool migrate, System.Threading.CancellationToken cancellation)
+        private SimulationWorld RestoreCandidate(WorldSaveData save, System.Threading.CancellationToken cancellation)
         {
             save.ValidateReplay();
-            if (!migrate) RequireAlgorithmRuntime(save.Checkpoint?.Algorithms);
-            else if (save.Checkpoint == null || save.Checkpoint.Tick != save.Tick || save.Checkpoint.PendingCommands != 0)
-                throw new InvalidOperationException("Algoritmusváltáshoz aktuális, függő parancs nélküli állapotmentés szükséges.");
             cancellation.ThrowIfCancellationRequested();
             var candidate = CreateCandidate(CreateMap(save.Terrain.ToSettings(), save.ForestYearSeconds),
                 save.ForestYearSeconds, save.SoilModel.ToDefinition(), save.Climate);
@@ -507,7 +504,6 @@ namespace ForesTycoon
                     candidate.RestoreCheckpoint(save.Checkpoint, cancellation);
                     candidate.ReplayTail(save, cancellation);
                 }
-                if (migrate) candidate.algorithmGraphs = AlgorithmRuntimeManifest.CurrentReference;
                 foreach (var record in save.Commands) candidate.commandJournal.Add(record);
                 candidate.LastLoadReplayedTicks = candidate.worldTick - (save.Checkpoint?.Tick ?? 0);
                 return candidate;
@@ -550,7 +546,6 @@ namespace ForesTycoon
             BindWorldQueries();
             ruleProjectName = candidate.ruleProjectName; ruleProjectWorld = candidate.ruleProjectWorld;
             SceneProblems.Clear(); SceneProblems.AddRange(candidate.SceneProblems);
-            algorithmGraphs = candidate.algorithmGraphs;
             Presentation = candidate.Presentation; MachineSoundSnapshot = candidate.MachineSoundSnapshot;
             worldSpecies = candidate.worldSpecies;
             worldSpeciesDefinitions = candidate.worldSpeciesDefinitions;

@@ -13,12 +13,12 @@ internal sealed class StartupWorldLoad : IDisposable
     internal string Stage { get; private set; } = "A táj létrehozása…";
     internal float GeometryProgress { get; private set; }
 
-    internal StartupWorldLoad(string project, string save, SaveRuntimePolicy policy, bool rendering)
+    internal StartupWorldLoad(string project, string save, bool rendering)
     {
         void Report(string value) { if (!string.IsNullOrEmpty(value)) Stage = value; }
         creation = (save == null
             ? WorldLoader.CreateStartWork(result, project, rendering, Report)
-            : WorldLoader.CreateSavedWork(result, save, policy, rendering, Report)).GetEnumerator();
+            : WorldLoader.CreateSavedWork(result, save, rendering, Report)).GetEnumerator();
     }
 
     internal bool TryTake(out GameWorld world)

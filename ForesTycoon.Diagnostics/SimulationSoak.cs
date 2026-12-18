@@ -86,7 +86,7 @@ internal static class SimulationSoak
 
     internal static SimulationWorld Create(int side, int seed)
     {
-        var project = SimulationWorld.DefaultRuleProject(); project.Algorithms = null;
+        var project = SimulationWorld.DefaultRuleProject();
         project.World = SimulationWorld.DefaultScenario(seed, side);
         for (int node = 0; node < (side + 1) * (side + 1); node++) project.World.HeightPaint[node] = 4;
         for (int x = 0; x < side; x++) for (int y = 0; y < side; y++)

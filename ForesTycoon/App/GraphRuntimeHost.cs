@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using ForesTycoon.RuleCompiler;
 
 namespace ForesTycoon;
 
@@ -15,23 +14,18 @@ internal static class GraphRuntimeHost
         if (!int.TryParse(args[2], out int ticks) || ticks < 0 || ticks > 100000) throw new ArgumentException("0–100000 tick szükséges.");
         var project = RuleProject.FromJson(File.ReadAllText(args[1]));
         bool fromSave = args.Length >= 6 && args[4] == "--world";
-        ulong appliedTick = Simulate(project, ticks, args[3], fromSave ? args[5] : null, args.Contains("--migrate"));
-        int acknowledgement = Array.IndexOf(args, "--ack");
-        if (acknowledgement >= 0)
-            new RuntimeHandoffAcknowledgement(project.ContentRevision(), AlgorithmBuild.CurrentRevision, appliedTick).Write(args[acknowledgement + 1]);
+        Simulate(project, ticks, args[3], fromSave ? args[5] : null);
         Console.WriteLine("Gráfszimuláció kész: " + Path.GetFullPath(args[3])); return true;
     }
 
-    internal static ulong Simulate(RuleProject project, int ticks, string output, string save, bool migrate = false)
+    internal static void Simulate(RuleProject project, int ticks, string output, string save)
     {
-        if (project.Algorithms != null && project.Algorithms.Revision != AlgorithmBuild.CurrentRevision) throw new InvalidDataException("A futtató algoritmusrevíziója eltér a projekttől.");
         using var world = save != null ? new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false)
             : WorldLoader.CreateProject(project);
         if (save != null) {
-            using var input = File.OpenRead(save); world.Load(input, allowAlgorithmMigration: migrate);
+            using var input = File.OpenRead(save); world.Load(input);
             world.QueueRuleProject(project); world.ExecutePendingCommands();
         }
-        ulong appliedTick = world.SimulationTick;
         var trace = new List<object>();
         for (int i = 0; i <= ticks; i++) {
             if (i % 30 == 0 || i == ticks) trace.Add(new { tick = world.SimulationTick, seconds = i / 30d,
@@ -39,29 +33,8 @@ internal static class GraphRuntimeHost
             if (i < ticks) world.Update(1d / 30);
             if (world.DynamicsError != null || world.BehaviorError != null) throw new InvalidDataException(world.DynamicsError ?? world.BehaviorError);
         }
-        RuleProject.WriteAtomic(output, JsonSerializer.Serialize(new { revision = AlgorithmBuild.CurrentRevision, trace, world = world.ExportRuleWorld("Algoritmusgráf szimuláció") },
+        RuleProject.WriteAtomic(output, JsonSerializer.Serialize(new { trace, world = world.ExportRuleWorld("Szabályprojekt-szimuláció") },
             new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
-        return appliedTick;
-    }
-    internal static bool DispatchProjectRuntime(string[] args)
-    {
-        if (!File.Exists(RuleProject.DefaultPath)) return false;
-        RuleProject project;
-        // An unreadable local project must not keep the game from starting; the rule link reports it in game.
-        try { project = RuleProject.FromJson(File.ReadAllText(RuleProject.DefaultPath)); }
-        catch (Exception error) when (error is InvalidDataException or JsonException or IOException) {
-            Console.WriteLine("A helyi szabályprojektet nem lehet betölteni (" + error.Message + "); a játék a lefordított kódjával indul.");
-            return false;
-        }
-        if (project.Algorithms == null || project.Algorithms.Revision == AlgorithmBuild.CurrentRevision) return false;
-        if (AlgorithmBuild.StaleReason(project.Algorithms) is string stale) {
-            Console.WriteLine("A projekt algoritmusmásolatát figyelmen kívül hagyom (" + stale + "); a játék a lefordított kódjával indul.");
-            return false;
-        }
-        Console.WriteLine("Az editor algoritmusgráfjainak fordítása…");
-        var runtime = AlgorithmBuild.CompileAsync(project.Algorithms).GetAwaiter().GetResult();
-        using var child = AlgorithmBuild.StartRuntime(runtime, args, RuleProject.DefaultPath);
-        return true;
     }
 }
 

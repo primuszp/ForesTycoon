@@ -30,15 +30,6 @@ public class ArchitectureTests
         Assert.DoesNotContain(References(Desktop), name => name is "ForesTycoon" or "ForesTycoon.Editor");
     }
 
-    [Fact]
-    public void SimulationRuntimeDoesNotRequireTheAlgorithmCompiler()
-    {
-        var simulation = typeof(SimulationWorld).Assembly;
-        Assert.DoesNotContain("ForesTycoon.RuleCompiler", References(simulation));
-        var project = System.Xml.Linq.XDocument.Load(Path.Combine(RepositoryRoot(), "ForesTycoon.Simulation", "ForesTycoon.Simulation.csproj"));
-        Assert.DoesNotContain(project.Descendants("ProjectReference"), item =>
-            ((string?)item.Attribute("Include"))?.Contains("RuleCompiler", StringComparison.Ordinal) == true);
-    }
 
     [Fact]
     public void EngineKnowsOnlyMathAndTheBaseLibrary() =>
