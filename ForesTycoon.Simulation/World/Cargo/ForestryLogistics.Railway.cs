@@ -252,6 +252,34 @@ internal sealed partial class ForestryLogistics
         return false;
     }
 
+    private readonly HashSet<int> closedCrossings = new();
+
+    /// <summary>Whether road traffic must stop before a level crossing: a train is on it, or a moving one is a tile away.</summary>
+    internal bool CrossingClosed(int tile) => closedCrossings.Contains(tile);
+
+    private void CloseCrossings()
+    {
+        closedCrossings.Clear();
+        const double body = TrainReach + .5;
+        foreach (var line in Railways) {
+            bool moving = line.Running && line.Dwell <= 0 && (line.Returning || line.Cargo > 0);
+            double from = line.Position - body - (moving && line.Returning ? 1 : 0);
+            double to = line.Position + body + (moving && !line.Returning ? 1 : 0);
+            for (int k = Math.Max(0, (int)Math.Ceiling(from)); k <= Math.Min(line.Tiles.Length - 1, (int)Math.Floor(to)); k++)
+                if (terrain.IsRoadTile(line.Tiles[k])) closedCrossings.Add(line.Tiles[k]);
+        }
+    }
+
+    /// <summary>A truck already past the stop line of a crossing the train is about to run onto holds the train back.</summary>
+    private bool CrossingTaken(RailLine line, double old, double next)
+    {
+        if (Vehicles == null) return false;
+        const double body = TrainReach + .5;
+        for (int k = Math.Max(0, (int)Math.Ceiling(next - body)); k <= Math.Min(line.Tiles.Length - 1, (int)Math.Floor(next + body)); k++)
+            if (Math.Abs(k - old) > body && terrain.IsRoadTile(line.Tiles[k]) && Vehicles.Occupies(line.Tiles[k])) return true;
+        return false;
+    }
+
     private void AdvanceTrain(RailLine line, double dt)
     {
         if (!line.Running) return;
@@ -268,7 +296,7 @@ internal sealed partial class ForestryLogistics
         double end = line.Tiles.Length - 1;
         double old = line.Position;
         double next = Math.Clamp(old + (line.Returning ? -.8 : .65) * dt, 0, end);
-        if (MustWait(line, next)) return;
+        if (MustWait(line, next) || CrossingTaken(line, old, next)) return;
         line.Position = next;
         RunningCosts += Gameplay.Evaluate("economy.fuelCost", Math.Abs(line.Position - old) * .35, Tuning[Tune.DieselPrice]);
         if (line.Returning && line.Position == 0) {

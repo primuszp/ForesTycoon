@@ -195,4 +195,41 @@ public sealed class RailBranchTests
         Assert.True(trunk.Delivered > 0 && branch.Delivered > 0);
         Assert.True(waited, "one train had to wait for the other");
     }
+
+    [Fact]
+    public void ATrainWaitsForATruckOnALevelCrossingThatThenStaysClosedForIt()
+    {
+        using var world = WithTrunk();
+        var l = world.Logistics;
+        world.QueueRoadPath(116, 120, false, RoadPaving.Macadam);
+        l.StackAt(TrunkLanding).Add(30, 450);
+        world.QueueRailService(TrunkLanding, true);
+        world.ExecutePendingCommands();
+        var train = l.Railways.Single();
+        const int crossing = 118, at = 4; // the trunk's index of the crossing
+        // A truck breaks down on the crossing.
+        var truck = l.Vehicles.SpawnTransit([116, 117, 118, 119, 120]);
+        for (int i = 0; i < 300 && !l.Vehicles.Occupies(crossing); i++) world.Update(1d / 30);
+        truck.Broken = true;
+        double reach = ForestryLogistics.TrainReach + .5;
+        for (int i = 0; i < 30 * 120; i++) {
+            world.Update(1d / 30);
+            Assert.True(at - train.Position > reach, $"the train ran onto the crossing at step {i}");
+        }
+        Assert.True(train.Cargo > 0 && l.CrossingClosed(crossing), "a loaded train stands closing the crossing");
+
+        // Repaired, the truck clears the crossing and the train runs over it; a second truck now stops before it.
+        truck.Broken = false;
+        Vehicle second = null;
+        bool stopped = false;
+        for (int i = 0; i < 30 * 600 && train.Delivered == 0; i++) {
+            world.Update(1d / 30);
+            if (second == null && truck.TransitArrived) second = l.Vehicles.SpawnTransit([120, 119, 118, 117, 116]);
+            bool covered = Math.Abs(at - train.Position) <= reach;
+            Assert.False(covered && l.Vehicles.Occupies(crossing), $"a truck and the train on the crossing at step {i}");
+            stopped |= second != null && covered && second.TrafficReason == "Zárt sorompó" && second.CurrentSpeed == 0;
+        }
+        Assert.True(train.Delivered > 0);
+        Assert.True(stopped, "the second truck waited at the closed crossing");
+    }
 }

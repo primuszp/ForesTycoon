@@ -18,6 +18,21 @@ sealed partial class VehicleSystem
     internal static bool InsideStopLine(double gap) => gap < StopLine - 1e-6;
     internal const double BendClearance = 2.7;
     internal Func<int, bool> IsJunction;
+    /// <summary>Level crossings a train has closed: trucks stop at their stop line, those already past it drive on.</summary>
+    internal Func<int, bool> CrossingClosed;
+
+    /// <summary>Whether a truck is past a tile's stop line and has not cleared it yet.</summary>
+    internal bool Occupies(int tile)
+    {
+        foreach (var truck in vehicles) {
+            int last = truck.Route.Length - 1;
+            if (last == 0 || truck.RoadRoute == null || truck.TransitArrived) continue;
+            double at = VehicleRoadRoute.Directed(truck.RoutePosition, last, out int sign);
+            for (int i = 0; i <= last; i++)
+                if (truck.Route[i] == tile && (i - at) * sign is var d && d > -RearClearance && d < StopLine - .01) return true;
+        }
+        return false;
+    }
 
     private IEnumerable<int> PlanTraffic()
     {
@@ -74,6 +89,13 @@ sealed partial class VehicleSystem
                 yield return group.Count;
             }
         }
+        if (CrossingClosed != null)
+            foreach (var (tile, index) in trafficIndex) {
+                if (!CrossingClosed(tile)) continue;
+                foreach (var a in traffic[index])
+                    if (a.Distance >= a.StopAt(false) - .01) Limit(a.Truck, a.Distance - a.StopAt(false), "Zárt sorompó", tile);
+                yield return traffic[index].Count;
+            }
         foreach (int unit in ReserveRoadSpace()) yield return unit;
         foreach (var (tile, index) in trafficIndex) {
             var group = traffic[index];

@@ -35,6 +35,25 @@ public sealed class RoadTrafficTests
     }
 
     [Fact]
+    public void ATruckStopsBeforeAClosedLevelCrossingAndGoesOnOnceItOpens()
+    {
+        var fleet = Fleet();
+        bool closed = true;
+        fleet.CrossingClosed = tile => closed && tile == East[6];
+        var a = fleet.SpawnTransit(East);
+        fleet.TimeScale = 8;
+        for (int i = 0; i < 300; i++) fleet.Update(1d / 30);
+        Assert.Equal(0, a.CurrentSpeed);
+        Assert.InRange(a.RoutePosition, 6 - VehicleSystem.StopLine - .1, 6 - VehicleSystem.StopLine + .01);
+        Assert.Equal("Zárt sorompó", a.TrafficReason);
+        Assert.False(fleet.Occupies(East[6]));
+        closed = false;
+        bool on = false;
+        for (int i = 0; i < 600 && !a.TransitArrived; i++) { fleet.Update(1d / 30); on |= fleet.Occupies(East[6]); }
+        Assert.True(on && a.TransitArrived);
+    }
+
+    [Fact]
     public void NarrowSectionOneTileFromSpawnHasOnlyOneOwner()
     {
         var fleet = Fleet();
