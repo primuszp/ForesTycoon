@@ -112,6 +112,8 @@ public class TransportNetworkTests
         map.BuildRoadTilePath(34, 66);
         map.BuildRoadTilePath(35, 67);
         var logistics = new ForestryLogistics(map, new ForestSystem(map, new ForestStand[256]));
+        // Without the overland strip the gap can only be crossed once the road is built.
+        logistics.Tuning = GameTuning.FromOverrides(new Dictionary<string, double> { ["OverlandBuffer"] = 0 });
         var machine = new ForestMachine { Path = new[] { 50, 51 }, State = ForestMachineState.Driving, Goal = ForestMachineState.Parked };
         logistics.Machines.Add(machine);
         logistics.Update(1);

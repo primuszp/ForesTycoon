@@ -235,6 +235,8 @@
     "BulldozeCostPerTile": 40,
     "RailFoundationCost": 150,
     "RailSwitchCost": 400,
+    "OverlandBuffer": 3,
+    "OverlandCost": 3,
     "SeasonalForestry": 0,
     "ForestWorkReach": 0,
     "MinimumServiceCondition": 0,
@@ -34056,6 +34058,50 @@
         "id": "default.world.tuning.RailSwitchCost",
         "name": "RailSwitchCost",
         "hook": "tuning.RailSwitchCost",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.OverlandBuffer",
+        "name": "OverlandBuffer",
+        "hook": "tuning.OverlandBuffer",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.OverlandCost",
+        "name": "OverlandCost",
+        "hook": "tuning.OverlandCost",
         "kind": "world",
         "objectId": null,
         "output": "native",

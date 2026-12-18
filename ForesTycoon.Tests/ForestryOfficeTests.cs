@@ -64,6 +64,28 @@ public class ForestryOfficeTests
     }
 
     [Fact]
+    public void ACompartmentWithinTheOverlandStripOfARoadIsOpenedUp()
+    {
+        using var world = Estate();
+        // Three tiles from the road at y = 2: off the network, but inside the strip machines may cross.
+        world.QueueCompartment(Rect(world, 12, 5, 14, 7));
+        world.ExecutePendingCommands();
+        var parcel = world.Logistics.Compartments[^1];
+        Assert.True(world.Logistics.InOverland(Tile(world, 12, 5)));
+        Assert.False(world.Map.IsRoadTile(Tile(world, 12, 4)));
+        var access = world.Logistics.AccessOf(parcel);
+        Assert.Equal(CompartmentLink.Connected, access.Link);
+        Assert.True(world.Map.IsRoadTile(access.Entrance));
+        Assert.False(world.Logistics.InOverland(Tile(world, 12, 9)));
+
+        world.QueueCompartmentOrder(parcel.Tiles[0], CompartmentWork.Plant, (int)ForestSpecies.Oak);
+        world.ExecutePendingCommands();
+        RunUntilReady(world);
+        world.ExecutePendingCommands();
+        Assert.Contains(parcel.Tiles, t => world.Forest.TryGetPlantation(t, out _));
+    }
+
+    [Fact]
     public void UnconnectedCompartmentIsRefusedWithTheReason()
     {
         using var world = Estate();
@@ -81,7 +103,8 @@ public class ForestryOfficeTests
     {
         using var world = Estate();
         var project = world.RuleProjectDocument;
-        project.Tuning["ForesterReachTiles"] = 2;
+        // The forester drives to the nearest road of the overland strip, two steps from the office's dock.
+        project.Tuning["ForesterReachTiles"] = 1;
         world.QueueRuleProject(project);
         world.ExecutePendingCommands();
         Assert.Equal(CompartmentLink.TooFar, world.Logistics.AccessOf(world.Logistics.Compartments[0]).Link);
@@ -179,9 +202,7 @@ public class ForestryOfficeTests
             Assert.All(p.Tiles, t => Assert.False(world.IsRoadTile(t)));
             Assert.All(p.Tiles, t => Assert.True(used.Add(t)));
             Assert.True(CompartmentSelection.Convex(p.Corners, world.Map.Settings.TileRows));
-            int rows = world.Map.Settings.TileRows;
-            Assert.Contains(p.Tiles, t => new[] { t - rows, t + rows, t - 1, t + 1 }.Any(n =>
-                n >= 0 && n < world.Map.Settings.TileColumns * rows && (world.IsRoadTile(n) || world.Logistics.IsRail(n))));
+            Assert.Contains(p.Tiles, world.Logistics.InOverland);
         }
         int before = world.Logistics.Compartments.Count;
         var first = proposals[0];

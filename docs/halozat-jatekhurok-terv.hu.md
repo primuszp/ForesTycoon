@@ -17,7 +17,7 @@ Három állítás tartja a tervet:
 **Gyors kör, a munkanap** (percek):
 
 1. **Feltárás.** A játékos utat, közelítőnyomot vagy sínt épít. Az előnézet mutatja, mennyi élőfakészlet és hány részlet válik elérhetővé. *(Az előnézet új.)*
-2. **Részlet.** A hálózat mellett jelenik meg a javaslat, és csak ott vehető fel. *(Megvan: a javaslat csak út vagy sín mellett jelenik meg.)*
+2. **Részlet.** A javaslat csak az út vagy rakodó körüli terepi sávban jelenik meg. *(Megvan.)*
 3. **Munka.** A gép a hálózaton át a bejárathoz megy, a fát a közelítőnyomon a sarangra hordja. *(Megvan.)*
 4. **Fuvar.** A rakodóról teherautó vagy vonat viszi a fát az üzembe, a forgalom a hálózaton torlódik. *(Megvan: követés, elsőbbség, egysávos szakaszok foglalása, sorompós kereszteződés.)*
 5. **Bevétel.** Az átvett fa pénzt hoz, a játékos visszaforgatja a hálózatba, gépekbe és üzemekbe.
@@ -32,13 +32,14 @@ Három állítás tartja a tervet:
 
 Ma minden rendszer a maga módján nézi, mi van a hálózat mellett. A részletjavasló az út vagy sín szomszédságát nézi. A megbízás a bejáratot (`Entrances`). Az erdész a 80 csempés hatótávot (`ForesterReachTiles`). A tűzoltás a minimális útállapotot (`MinimumServiceCondition`). Ehelyett **egyetlen elérhetőségi térkép** kell, amelyet minden rendszer olvas. A hálózat változásakor egyszer kell újraszámolni (`NavigationVersion`).
 
-| Osztály | Feltétel `[ASSUMPTION]` | Mit enged |
+| Osztály | Feltétel | Mit enged |
 |---|---|---|
 | Hálózaton | út-, nyom- vagy sínpályacsempe | építés, rakodó, állomás |
-| Feltárt | út vagy sín 4-szomszédja | részletfelvétel, sarang |
-| Közelítési távolságon belül | legfeljebb 6 csempe közelítőnyomon a rakodótól | gépmunka, kihordás |
+| Terepi sáv (puffer) | legfeljebb 3 csempe egy úttól vagy rakodótól (`OverlandBuffer`) | részletfelvétel; a gép a terepen is átmehet, de háromszor lassabban (`OverlandCost`) |
 | Erdészeti körzetben | az erdészettől legfeljebb 80 csempe a hálózaton | felmérés, munkairányítás |
 | Feltáratlan | egyik sem | csak megtekintés és feltárási terv |
+
+**Döntés (2026-12-18).** A vasút csak a rakodóállomásán tár fel: maga a sínpálya nem nyit sávot, csak az állomás rakodója. Minden út és minden rakodó körül van egy terepi sáv. A sávban a gép a hálózaton kívül, a száraz talajon is mozoghat, de lassabban, ezért több időbe és üzemanyagba kerül. A részlet bejárata a sávon belüli legközelebbi út vagy rakodó. **Kész:** a javasló, a bejárat, a gépek útkeresése és sebessége ezt használja (`ForestryLogistics.Overland.cs`).
 
 A térkép egy lencse is: a menedzsmentnézetben színezve mutatja az osztályokat. Útépítés közben élőben frissül, így a játékos azt látja, amit a vonal megnyit.
 
@@ -86,7 +87,6 @@ A térkép egy lencse is: a menedzsmentnézetben színezve mutatja az osztályok
 | 3 | Egy távoli malomhoz két változatot játszunk végig, ugyanabból a mentésből. Az egyikben teherautó viszi az egész utat. A másikban teherautó a vasúti rakodóállomásig, onnan vonat. A második olcsóbb tonnakilométerenként, és ez a mérlegből kiolvasható. |
 | 4 | Az éves hálózati mérleg összege megegyezik a könyvelt útépítési, javítási és fuvarköltséggel. |
 
-## Nyitott kérdések
+## Nyitott kérdés
 
-1. **Elég-e a sín a részlet feltárásához?** A javasló ma út vagy sín mellé is tesz részletet. A munka bejárata viszont csak útról vagy közelítőnyomról nyílik, ezért a csak sín melletti részletre nem adható munka. Javaslat: **(a)** a sín csak rakodóállomáson át tárjon fel; (b) a sín melletti csempe is feltárt legyen; (c) a javasló csak út mellé tegyen részletet.
-2. **A közelítőnyom feltár-e?** Ma a nyom is bejáratot ad. Javaslat: **(a)** igen, de csak a közelítési távolságon belül; (b) nem, csak az út.
+**A közelítőnyom feltár-e?** Ma a részlethez érő nyom is bejáratot ad, de sávot nem nyit. Javaslat: **(a)** maradjon így, a nyom a részleten belüli munka útja; (b) a nyom is nyisson sávot.

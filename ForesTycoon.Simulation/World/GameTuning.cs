@@ -79,6 +79,8 @@ namespace ForesTycoon
         BulldozeCostPerTile,
         RailFoundationCost,
         RailSwitchCost,
+        OverlandBuffer,
+        OverlandCost,
     }
 
     /// <summary>One tunable: which rule it belongs to, how it is shown and the range the game accepts.</summary>
@@ -281,6 +283,9 @@ namespace ForesTycoon
             new(Tune.RailFoundationCost, "road.build", "Vasúti alapozás (töltés)", "eFt/csempe", 150, 0, 100000),
             // Each branch leaves its trunk line through one switch.
             new(Tune.RailSwitchCost, "road.build", "Vasúti váltó", "eFt/db", 400, 0, 100000),
+            // Roads and landings open a strip of ground machines may cross off the network, slowly.
+            new(Tune.OverlandBuffer, "trail.build", "Terepi sáv az út és a rakodó körül", "csempe", 3, 0, 12),
+            new(Tune.OverlandCost, "trail.build", "Terepi mozgás lassulása a sávban", "×", 3, 1, 20),
         };
 
         private static readonly Dictionary<string, TuningSpec> byId = Specs.ToDictionary(s => s.Id, StringComparer.Ordinal);
