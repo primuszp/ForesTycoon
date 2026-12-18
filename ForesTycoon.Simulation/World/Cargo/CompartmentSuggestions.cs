@@ -17,7 +17,7 @@ internal sealed record CompartmentSuggestion(int[] Tiles, int[] Corners, int Sit
 }
 
 /// <summary>
-/// Proposes compartments from stand and site data. Wooded tiles are grouped by their stand (main species, 20-year age
+/// Proposes compartments bordering a road or a track, from stand and site data. Wooded tiles are grouped by their stand (main species, 20-year age
 /// class) whatever the site under them; open ground by site class (fertility × moisture). 4-neighbour region growing; patches below the minimum size join the
 /// neighbour they share most border with; spurs are trimmed and holes filled, so every proposal has one simple
 /// boundary that registers through the ordinary corner polygon.
@@ -99,6 +99,8 @@ internal static class CompartmentSuggester
             var tiles = Clean(groups[g].ToHashSet(), columns, rows, region, g);
             var key = groupKeys[g];
             foreach (var piece in ConvexPieces(tiles, columns, rows, minTiles)) {
+                // Only a compartment the transport network reaches can be worked: one bordering a road or a track.
+                if (!piece.Any(t => Neighbours(t, columns, rows).Any(n => world.IsRoadTile(n) || l.IsRail(n)))) continue;
                 var corners = ForestBoundary.ConvexHull(piece, rows);
                 var filled = piece.Order().ToArray();
                 var parcel = new ForestCompartment(0, corners, filled, Array.Empty<ForestBoundary.Span>());

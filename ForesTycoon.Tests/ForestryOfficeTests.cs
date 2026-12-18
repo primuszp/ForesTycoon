@@ -179,6 +179,9 @@ public class ForestryOfficeTests
             Assert.All(p.Tiles, t => Assert.False(world.IsRoadTile(t)));
             Assert.All(p.Tiles, t => Assert.True(used.Add(t)));
             Assert.True(CompartmentSelection.Convex(p.Corners, world.Map.Settings.TileRows));
+            int rows = world.Map.Settings.TileRows;
+            Assert.Contains(p.Tiles, t => new[] { t - rows, t + rows, t - 1, t + 1 }.Any(n =>
+                n >= 0 && n < world.Map.Settings.TileColumns * rows && (world.IsRoadTile(n) || world.Logistics.IsRail(n))));
         }
         int before = world.Logistics.Compartments.Count;
         var first = proposals[0];
