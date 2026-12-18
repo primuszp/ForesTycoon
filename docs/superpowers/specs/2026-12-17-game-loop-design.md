@@ -46,7 +46,7 @@ A számok forrása a kód és a `default.project.json`. A `[FELTEVÉS]` jelölé
 
    A fuvar, az üzemek, a javítás és a tűzoltás egész évben fut.
 4. **A pénz szab határt.** Ma a hitelkeret `Economy.UnlimitedCredit`: a kiadásnak nincs tétje, ezért a hurok gazdasági fele nem működik. Az új alapprojekt kezdőtőkét és véges hitelkeretet kap. Az előző tél bevétele dönti el, mennyit lehet ültetni.
-5. **A kereslet tesz értelmessé egy döntést.** Új hook: `industry.demand`, évi m³ üzemenként és választékonként. A kereslet fölötti átvétel ára az `economy.sale` gráfban csökken. Szerződés és ármozgás nincs.
+5. **A kereslet tesz értelmessé egy döntést.** Új hook: `industry.demand` (bemenete `mill.kind`), évi m³ üzemfajtánként; a fajta dönti el a választékot. Az alapprojektben fűrészmalom 500, hőerőmű 800 m³/év `[FELTEVÉS]`. A kereslet fölötti rész ára az `economy.sale` gráfban a felére esik (`market.surplus` bemenet). Az éves átvétel március 1-jén nullázódik. Szerződés és ármozgás nincs; a papírüzem saját termelés, kereslete nincs.
 
 ### Döntési pontok
 
@@ -59,6 +59,8 @@ A hurok két kártyára épül. Mindkettő a meglévő Erdőnaplóban jelenik me
 - **Vágási terv (november 30.).** A bekötött, esedékes részletek listája:
   - becsült m³ választékonként, és melyik üzem veszi a keresletén belül;
   - a jelölés egy kattintás.
+
+  A tél beköszöntekor (december 1.) részletenként egy naplósor: választékbecslés, kattintásra véghasználati kijelölés. Egy összesítő sor mondja meg, mennyit vesz még át teljes áron az egyes üzem. Gyérítés nem kerül a tervbe: annak erélyét a részletpanelen kell megadni.
 
 Az idény sosem csak színnel jelenik meg, mindig ikon és felirat is jár hozzá.
 
@@ -259,6 +261,7 @@ Az 1–5. lépés csak töröl és összevon. A 6–7. lépés adja a hurok hiá
 | 2026-12-17 | Az árszint a mért gépteljesítményhez igazodik; ritmuscél: a gépsor 3 év alatt térül meg, hitelkeret 15 000 eFt. | A régi áron a gyűjtés veszteséges volt, a beruházás pedig több száz évig térült volna meg. |
 | 2026-12-17 | A vágás téli munka; egy részlet 2–3 tél; az álló gép nem kerül pénzbe. | Egy téli részlethez 18-szoros tempó kellett volna; a 2–3 tél ötszörös időszorzóval és négyszeres munkarátával elérhető. |
 | 2026-12-17 | A `RuleCompiler` törlődik; egy szabályfuttató marad, a gráfértelmező. | Egy második motor, amelyet minden szabályváltozásnál két helyen kell karbantartani. |
+| 2026-12-18 | A kereslet üzemfajtánként él, a többlet ára felére esik; a két kártya naplóbejegyzés, nem külön ablak. | A választékot az üzemfajta már meghatározza; a napló a meglévő eseményfelület, új ablak nem kell. |
 
 ## Nem célok és anticélok
 

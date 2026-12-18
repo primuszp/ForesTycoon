@@ -10,7 +10,7 @@ internal enum MissionState { Active, Reached, Failed }
 
 internal readonly record struct MissionProgress(MissionGoal Goal, double Value, MissionState State, string Error = null);
 
-internal sealed record EstateYear(long Year, int PlantedTiles, int TendedTiles, double OpeningDeliveries);
+internal sealed record EstateYear(long Year, int PlantedTiles, int TendedTiles, double OpeningDeliveries, double OpeningIncome = 0, double OpeningBalance = 0);
 
 internal static class EstateGoals
 {
@@ -44,18 +44,24 @@ partial class SimulationWorld
 {
     private EstateYear estateYear = new(1, 0, 0, 0);
     private int connectedCompartments;
+    /// <summary>The estate year that closed on the last March 1 and the one it opened: the year-opening card reads both.</summary>
+    internal (EstateYear Closed, EstateYear Opened)? YearClosing { get; private set; }
 
     private void StartEstateYearIfDue()
     {
         long year = new ForestWorkCalendar(forest.ForestYear).YearNumber;
-        if (year != estateYear.Year) estateYear = new(year, 0, 0, DeliveredTimber);
+        if (year == estateYear.Year) return;
+        var opened = new EstateYear(year, 0, 0, DeliveredTimber, Income, Balance);
+        YearClosing = estateYear.Year == year - 1 ? (estateYear, opened) : null;
+        estateYear = opened;
+        foreach (var mill in Logistics?.Mills ?? new()) mill.YearReceived = 0;
     }
 
     // Old checkpoints contain only the lifetime amount. Begin measuring at the load boundary.
     private void RestoreEstateYear(EstateYear saved)
     {
         long year = new ForestWorkCalendar(forest.ForestYear).YearNumber;
-        estateYear = saved ?? new(year, 0, 0, DeliveredTimber);
+        estateYear = saved ?? new(year, 0, 0, DeliveredTimber, Income, Balance);
         CheckpointGuard.Require(estateYear.Year == year && estateYear.PlantedTiles >= 0 && estateYear.TendedTiles >= 0
             && estateYear.OpeningDeliveries >= 0 && estateYear.OpeningDeliveries <= DeliveredTimber, "estate year");
     }

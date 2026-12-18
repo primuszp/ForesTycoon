@@ -24,6 +24,7 @@ namespace ForesTycoon
                 roadMaintenance.Count == 0 ? null : new(roadMaintenance), disasters.Capture(),
                 Calendar == ForestCalendar.Default ? null : Calendar, forestDebtSeconds,
                 estateYear.PlantedTiles == 0 && estateYear.TendedTiles == 0 && estateYear.OpeningDeliveries == DeliveredTimber
+                    && estateYear.OpeningIncome == Income && estateYear.OpeningBalance == Balance
                     ? null : estateYear);
         }
 

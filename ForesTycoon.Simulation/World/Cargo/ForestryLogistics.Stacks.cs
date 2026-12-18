@@ -123,8 +123,11 @@ namespace ForesTycoon
                     mill.Received += volume;
                     mill.Stock += volume;
                     // Pulpwood transferred into our own production earns revenue when the paper is delivered.
-                    if (mill.Kind != ForestIndustry.PaperMill && mill.Works == null)
-                        Income += Gameplay.Evaluate("economy.sale", value, Tuning[Tune.TimberPriceFactor], volume);
+                    if (mill.Kind != ForestIndustry.PaperMill && mill.Works == null) {
+                        double surplus = Math.Clamp((mill.YearReceived + volume - Gameplay.Evaluate("industry.demand", (int)mill.Kind)) / volume, 0, 1);
+                        Income += Gameplay.Evaluate("economy.sale", value, Tuning[Tune.TimberPriceFactor], volume, surplus);
+                    }
+                    mill.YearReceived += volume;
                     Vehicles?.ReceiveAtMill(volume);
                     return;
                 }

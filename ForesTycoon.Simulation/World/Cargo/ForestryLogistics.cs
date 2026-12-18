@@ -26,6 +26,8 @@ namespace ForesTycoon
         internal Vector3 Position;
         // Lifetime totals and many small processing debits must retain double precision.
         internal double Received, Stock, Processed;
+        // Received since the estate year opened: above the mill's yearly demand the price falls.
+        internal double YearReceived;
     }
     internal sealed partial class ForestryLogistics
     {

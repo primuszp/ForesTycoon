@@ -22985,7 +22985,7 @@
         "hook": "economy.sale",
         "kind": "gameplay",
         "objectId": null,
-        "output": "f2",
+        "output": "f8",
         "nodes": [
           {
             "id": "f0",
@@ -23021,6 +23021,150 @@
             "b": "f1",
             "c": "",
             "x": 280,
+            "y": 30
+          },
+          {
+            "id": "f3",
+            "name": "market.surplus",
+            "operation": "Input",
+            "value": 0,
+            "key": "market.surplus",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 270
+          },          {
+            "id": "f4",
+            "name": "0.5",
+            "operation": "Constant",
+            "value": 0.5,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 390
+          },          {
+            "id": "f5",
+            "name": "szorzat",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "f3",
+            "b": "f4",
+            "c": "",
+            "x": 280,
+            "y": 270
+          },          {
+            "id": "f6",
+            "name": "1",
+            "operation": "Constant",
+            "value": 1,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 280,
+            "y": 390
+          },          {
+            "id": "f7",
+            "name": "k\u00FCl\u00F6nbs\u00E9g",
+            "operation": "Subtract",
+            "value": 0,
+            "key": "",
+            "a": "f6",
+            "b": "f5",
+            "c": "",
+            "x": 530,
+            "y": 270
+          },          {
+            "id": "f8",
+            "name": "szorzat",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "f2",
+            "b": "f7",
+            "c": "",
+            "x": 530,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.demand",
+        "name": "\u00DCzem \u00E9ves faanyag-kereslete",
+        "hook": "industry.demand",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "d4",
+        "nodes": [
+          {
+            "id": "d0",
+            "name": "mill.kind",
+            "operation": "Input",
+            "value": 0,
+            "key": "mill.kind",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          },          {
+            "id": "d1",
+            "name": "2.5",
+            "operation": "Constant",
+            "value": 2.5,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 150
+          },          {
+            "id": "d2",
+            "name": "h\u0151er\u0151m\u0171",
+            "operation": "Greater",
+            "value": 0,
+            "key": "",
+            "a": "d0",
+            "b": "d1",
+            "c": "",
+            "x": 280,
+            "y": 30
+          },          {
+            "id": "d3",
+            "name": "800",
+            "operation": "Constant",
+            "value": 800,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 280,
+            "y": 150
+          },          {
+            "id": "d5",
+            "name": "500",
+            "operation": "Constant",
+            "value": 500,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 280,
+            "y": 270
+          },          {
+            "id": "d4",
+            "name": "kereslet",
+            "operation": "Select",
+            "value": 0,
+            "key": "",
+            "a": "d2",
+            "b": "d3",
+            "c": "d5",
+            "x": 530,
             "y": 30
           }
         ]
