@@ -19,7 +19,8 @@ internal sealed class RoadNetworkPlan
     internal (Vector3 Min, Vector3 Max) Bounds { get; }
     internal int Junctions { get; }
     internal double Cost { get; }
-    internal readonly record struct Estimate(double Cost, double Timber, bool Connected, int InvalidTile, bool HasLanding);
+    internal readonly record struct Estimate(double Cost, double Timber, bool Connected, int InvalidTile, bool HasLanding,
+        ForestryLogistics.Opening Opens = default);
 
     internal static List<int> AccessTiles(SimulationWorld world, int site, bool extra)
     {
@@ -88,7 +89,8 @@ internal sealed class RoadNetworkPlan
             SimulationWork.Complete(world.Logistics.ConstructionLandingWork(steps.Select(s => s.TileId).ToArray(), landing));
             storage = landing.Value >= 0;
         }
-        return new(StrokeCost(world, changes.Length, paving), timber, steps.Any(s => map.JoinsNetwork(s)), map.FirstInvalidRoadTile(steps), storage);
+        return new(StrokeCost(world, changes.Length, paving), timber, steps.Any(s => map.JoinsNetwork(s)), map.FirstInvalidRoadTile(steps), storage,
+            world.Logistics.OpeningBy(changes.Select(s => s.TileId), paving));
     }
 
     private static double StrokeCost(SimulationWorld world, int changes, RoadPaving paving) => changes == 0 ? 0

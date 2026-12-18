@@ -68,11 +68,16 @@ sealed partial class Viewport
         bool afford = world.CanAfford(e.Cost);
         HudTheme.IconText(GameIcon.Road, $"{SurfaceName(interaction.RoadSurface)} · {StrokeLength(world.RoadPreviewCount)} · ~{e.Cost:N0} eFt · {HudTheme.Timber(e.Timber)} fa",
             afford ? null : HudTheme.Bad);
+        if (e.Opens.Tiles > 0) HudTheme.IconText(GameIcon.Forestry, OpeningText(e.Opens));
         if (e.InvalidTile >= 0) ImGui.TextWrapped($"Akadály a(z) #{e.InvalidTile} csempén. Fordítsd meg a kanyart (Tab), vagy módosítsd a nyomvonalat.");
         else if (!e.HasLanding) ImGui.TextWrapped("Nincs szabad saranghely a kitermelt fához.");
         else if (!afford) ImGui.TextWrapped("Nincs rá fedezet, a hitelkeret sem elég.");
         else ImGui.TextDisabled(e.Connected ? "Csatlakozik az úthálózathoz" : "Különálló útszakasz");
     }
+
+    /// <summary>What the stroke opens up: new ground in a buffer zone, its standing timber and compartments it gives an entrance.</summary>
+    private string OpeningText(ForestryLogistics.Opening o) =>
+        $"Feltár: +{o.Tiles * world.TileArea / 10000:0.#} ha · {HudTheme.Timber(o.Timber)} élőfa" + (o.Compartments > 0 ? $" · +{o.Compartments} részlet" : "");
 
     private static string SurfaceName(RoadPaving surface) => surface switch {
         RoadPaving.Asphalt => "Aszfaltút", RoadPaving.Dirt => "Földút", _ => "Makadámút"

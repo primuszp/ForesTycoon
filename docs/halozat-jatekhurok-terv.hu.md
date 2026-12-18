@@ -72,7 +72,7 @@ A térkép egy lencse is: a menedzsmentnézetben színezve mutatja az osztályok
 ## 6. Új mechanikák, fontossági sorrendben
 
 1. **Elérhetőségi térkép és lencse** (3. pont). **Kész** (a négy osztály: hálózat, sín, pufferzóna, feltáratlan; az erdészeti körzet még nem látszik a lencsén). Egy számítás szolgál ki minden rendszert, a játékos előre látja az építés hasznát.
-2. **Feltárás előnézete.** Építés közben megjelenik: „+3 részlet · +840 m³ élőfakészlet · átlagos közelítési út 9 → 5 csempe”. Ez teszi a hálózatépítést erdészeti döntéssé.
+2. **Feltárás előnézete.** Építés közben megjelenik: „Feltár: +1,2 ha · 840 m³ élőfa · +3 részlet”. Ez teszi a hálózatépítést erdészeti döntéssé. **Kész** (`OpeningBy`): az új pufferzóna területe, az ott álló fa és a bejáratot kapó részletek; az átlagos közelítési távolság még hiányzik.
 3. **Gyűjtő–továbbító lánc.** A teherautó az erdei rakodóról a vasúti rakodóállomásra visz, onnan a vonat a malomba. Ez a Transport Tycoon csomóponti logikája. A vasút a távoli malomnál fizetődik ki, és a rakodóállomás a hálózat stratégiai pontja lesz. A vonat teherbírása ehhez 12 m³-ről legalább a teherautó 25 m³-ének kétszeresére nőjön. `[ASSUMPTION: 60 m³]`
 4. **Feltártsági mutató.** Birtokszinten méterben hektáronként (fm/ha), ahogy az erdészeti irodalom méri, mellette az átlagos közelítési távolság. A mutató célsávja a szabályprojektben szerkeszthető. `[ASSUMPTION: 15–25 fm/ha]`
 5. **Éves hálózati mérleg.** Szakaszonként a forgalom, a kopás, a fenntartás költsége és a rajta kiszállított fa értéke. Kiderül belőle, melyik út térül meg, és melyiket érdemes elhagyni.

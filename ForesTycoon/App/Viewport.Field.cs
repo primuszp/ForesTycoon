@@ -147,6 +147,7 @@ sealed partial class Viewport
                 var estimate = RoadEstimate(from, end);
                 label = $"{SurfaceName(interaction.RoadSurface)} · {StrokeLength(count)} · ~{estimate.Cost:N0} eFt";
                 if (estimate.Timber > 0) label += $"\n{HudTheme.Timber(estimate.Timber)} fa kerül sarangra";
+                if (estimate.Opens.Tiles > 0) label += "\n" + OpeningText(estimate.Opens);
                 if (estimate.InvalidTile >= 0) {
                     FieldMarker(FieldPoint(estimate.InvalidTile), ImGui.GetColorU32(HudTheme.Bad), true);
                     PlaceWorldLabel(estimate.InvalidTile, "Akadály · Tab: másik kanyar", SelectionStyle.Clay, out _);

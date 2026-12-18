@@ -19,12 +19,37 @@ namespace ForesTycoon
         /// </summary>
         internal bool InOverland(int tile) => Overland().Contains(tile);
 
-        /// <summary>Roads and landings with the radius of their buffer zone, in tiles.</summary>
-        private IEnumerable<(int Tile, double Radius)> BufferSources()
+        private double MetresPerTile()
         {
             terrain.TryGetTileCenter(0, out var origin);
             terrain.TryGetTileCenter(terrain.Settings.TileRows, out var step);
-            double metresPerTile = (step - origin).Length / Engine.WorldScale.MetresToWorld;
+            return (step - origin).Length / Engine.WorldScale.MetresToWorld;
+        }
+
+        /// <summary>What a planned road would open up: ground newly inside a buffer zone, its standing timber, and compartments that gain an entrance.</summary>
+        internal readonly record struct Opening(int Tiles, double Timber, int Compartments);
+
+        internal Opening OpeningBy(IEnumerable<int> roadTiles, RoadPaving paving)
+        {
+            var current = Overland();
+            var road = new HashSet<int>(roadTiles);
+            double radius = RoadCosts.Buffer(paving, Tuning) / MetresPerTile();
+            var opened = new HashSet<int>();
+            foreach (int tile in road)
+                foreach (int near in Disc(tile, radius))
+                    if (!current.Contains(near) && !road.Contains(near) && !terrain.IsNetworkTile(near) && OverlandGround(near)) opened.Add(near);
+            double timber = 0;
+            foreach (int tile in opened) timber += forest.AvailableTimber(tile);
+            int parcels = 0;
+            foreach (var parcel in Compartments)
+                if (AccessOf(parcel).Entrance < 0 && Array.Exists(parcel.Tiles, t => opened.Contains(t) || road.Contains(t))) parcels++;
+            return new(opened.Count, timber, parcels);
+        }
+
+        /// <summary>Roads and landings with the radius of their buffer zone, in tiles.</summary>
+        private IEnumerable<(int Tile, double Radius)> BufferSources()
+        {
+            double metresPerTile = MetresPerTile();
             int count = terrain.Settings.TileRows * terrain.Settings.TileColumns;
             for (int id = 0; id < count; id++)
                 if (terrain.IsRoadTile(id)) yield return (id, RoadCosts.Buffer(terrain.GetRoadPaving(id), Tuning) / metresPerTile);

@@ -90,6 +90,25 @@ public class ForestryOfficeTests
     }
 
     [Fact]
+    public void TheRoadPreviewShowsTheGroundAndCompartmentsTheRoadOpensUp()
+    {
+        using var world = Estate();
+        var l = world.Logistics;
+        int count = world.Map.Settings.TileRows * world.Map.Settings.TileColumns;
+        var before = Enumerable.Range(0, count).Where(l.InOverland).ToHashSet();
+        // A dirt spur from the road at y = 2 to y = 9 reaches the far compartment at y = 10..13.
+        int from = Tile(world, 9, 2), to = Tile(world, 9, 9);
+        var opens = RoadNetworkPlan.Inspect(world, from, to, RoadPaving.Dirt).Opens;
+        Assert.Equal(1, opens.Compartments);
+        Assert.True(opens.Tiles > 0);
+
+        world.Map.BuildRoadTilePath(from, to, RoadPaving.Dirt);
+        var opened = Enumerable.Range(0, count).Where(t => l.InOverland(t) && !before.Contains(t) && l.ReachOf(t) == TileReach.Overland).ToList();
+        Assert.Equal(opens.Tiles, opened.Count);
+        Assert.True(l.AccessOf(l.Compartments[1]).Entrance >= 0);
+    }
+
+    [Fact]
     public void UnconnectedCompartmentIsRefusedWithTheReason()
     {
         using var world = Estate();
