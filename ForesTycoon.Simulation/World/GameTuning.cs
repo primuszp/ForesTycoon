@@ -78,6 +78,7 @@ namespace ForesTycoon
         ForesterWorkSeconds,
         BulldozeCostPerTile,
         RailFoundationCost,
+        RailSwitchCost,
     }
 
     /// <summary>One tunable: which rule it belongs to, how it is shown and the range the game accepts.</summary>
@@ -278,6 +279,8 @@ namespace ForesTycoon
             new(Tune.BulldozeCostPerTile, "road.build", "Buldózer bontás", "eFt/csempe", 40, 0, 100000),
             // OpenTTD charges a foundation where a track cannot sit on the ground; roads follow the ground and need none.
             new(Tune.RailFoundationCost, "road.build", "Vasúti alapozás (töltés)", "eFt/csempe", 150, 0, 100000),
+            // Each branch leaves its trunk line through one switch.
+            new(Tune.RailSwitchCost, "road.build", "Vasúti váltó", "eFt/db", 400, 0, 100000),
         };
 
         private static readonly Dictionary<string, TuningSpec> byId = Specs.ToDictionary(s => s.Id, StringComparer.Ordinal);

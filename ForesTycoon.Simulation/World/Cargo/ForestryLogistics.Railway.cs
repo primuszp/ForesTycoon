@@ -113,16 +113,45 @@ internal sealed partial class ForestryLogistics
     internal IEnumerable<int> AddRailwayWork(RailPlan plan)
     {
         if (plan.Edit is not { Station: true }) terrain.BuildRailBed(plan.Tiles);
-        if (plan.Edit is { } edit)
-            UnfinishedTracks.RemoveAll(p => p.OpenEnd(edit.Start) || !edit.Station && p.OpenEnd(edit.End));
+        if (plan.Edit is { } edit) {
+            var joined = new[] { OpenTrack(edit.Start), edit.Station ? null : OpenTrack(edit.End) };
+            UnfinishedTracks.RemoveAll(p => joined.Contains(p));
+        }
         var line = new RailLine { From = plan.From, To = plan.To, Tiles = plan.Tiles };
         (line.Complete ? Railways : UnfinishedTracks).Add(line);
+        var linked = LinkLines();
         if (plan.Edit is { Station: true }) terrain.InvalidateSurface();
         else foreach (int unit in terrain.RebuildFlippedDiagonalTilesWork()) yield return unit;
         InvalidateOrderPreviews();
-        Status = line.Complete ? $"Kisvasút elkészült · {plan.Tiles.Length} csempe. A járat indításra vár."
+        Status = line.Complete || linked != null ? $"Kisvasút elkészült · {(linked ?? line).Tiles.Length} csempe. A járat indításra vár."
             : plan.Edit.Station ? "Állomás elkészült. Jelöld ki a másik végállomást."
             : $"Pálya elkészült · {plan.Tiles.Length} csempe. Folytathatod a sínt vagy építhetsz állomást.";
+    }
+
+    /// <summary>
+    /// Turns every loading station the track network now joins to a receiving dock into a line of its own, over the shortest
+    /// way. Unfinished tracks the new route runs along end to end are part of it and go. Returns the last line made.
+    /// </summary>
+    private RailLine LinkLines()
+    {
+        RailLine made = null;
+        foreach (var landing in UnfinishedTracks.Where(p => p.From >= 0 && p.To < 0).ToList()) {
+            if (Railways.Any(r => r.From == landing.From) || RouteToMill(-1, landing.Tiles[0]) is not { } route) continue;
+            made = new RailLine { From = landing.From, To = MillDocks()[route[^1]], Tiles = route };
+            Railways.Add(made);
+            UnfinishedTracks.RemoveAll(p => Runs(p.Tiles, route));
+        }
+        return made;
+
+        static bool Runs(int[] part, int[] route)
+        {
+            int at = Array.IndexOf(route, part[0]);
+            if (at < 0) return false;
+            int step = at + 1 < route.Length && route[at + 1] == part[1] ? 1 : -1;
+            for (int k = 0; k < part.Length; k++, at += step)
+                if (at < 0 || at >= route.Length || route[at] != part[k]) return false;
+            return true;
+        }
     }
 
     private IEnumerable<int> RestoreRailwaysWork(RailCheckpoint[] saved)
@@ -147,11 +176,13 @@ internal sealed partial class ForestryLogistics
             CheckpointGuard.NonNegative(line.Value, "rail freight value");
             line.Grades.Validate(line.Cargo, line.Value);
             int previous = line.From;
+            var own = new HashSet<int>();
             foreach (int tile in line.Tiles) {
                 int count = previous < 0 ? 0 : terrain.GetTileNeighbours(previous, neighbours);
                 CheckpointGuard.Require(terrain.IsValidTileId(tile) && (previous < 0 || Array.IndexOf(neighbours, tile, 0, count) >= 0) &&
-                    !terrain.IsNetworkTile(tile) &&
-                    !terrain.IsBuildingTile(tile) && StackAt(tile) == null && track.Add(tile), "railway track");
+                    (!terrain.IsNetworkTile(tile) || terrain.IsRoadTile(tile)) &&
+                    !terrain.IsBuildingTile(tile) && StackAt(tile) == null && own.Add(tile), "railway track");
+                track.Add(tile);
                 previous = tile;
                 yield return 1;
             }
@@ -164,8 +195,61 @@ internal sealed partial class ForestryLogistics
                 Delivered = line.Delivered, Dwell = line.Dwell
             });
         }
+        foreach (int tile in track.Where(terrain.IsRoadTile))
+            CheckpointGuard.Require(terrain.LevelCrossingFits(tile, terrain.GetNetworkEdges(tile), terrain.RailEdges(tile)), "level crossing");
+        // Tracks may share tiles, but every tile must stay a plain track, a switch or a diamond crossing.
+        foreach (var (tile, ways) in TrackMoves()) {
+            CheckpointGuard.Require(JointProblem(tile, ways) == null, "railway switch");
+            yield return 1;
+        }
         if (track.Count > 0)
             foreach (int unit in terrain.RebuildFlippedDiagonalTilesWork()) yield return unit;
+    }
+
+    // For each line, per tile along its route: the block of track it shares with other lines there, or -1.
+    private readonly Dictionary<RailLine, int[]> sharedBlocks = new();
+
+    /// <summary>Tiles a train covers either side of its position, with the gap it keeps from a switch.</summary>
+    internal const double TrainReach = 1.5;
+
+    private void MarkSharedTrack()
+    {
+        sharedBlocks.Clear();
+        var users = new Dictionary<int, int>();
+        foreach (var line in Railways)
+            foreach (int tile in line.Tiles) users[tile] = users.GetValueOrDefault(tile) + 1;
+        // Shared tiles next to each other on a route form one block: a common trunk, or a lone crossing.
+        var root = users.Where(u => u.Value > 1).ToDictionary(u => u.Key, u => u.Key);
+        int Find(int t) => root[t] == t ? t : root[t] = Find(root[t]);
+        foreach (var line in Railways)
+            for (int k = 1; k < line.Tiles.Length; k++)
+                if (root.ContainsKey(line.Tiles[k - 1]) && root.ContainsKey(line.Tiles[k]))
+                    root[Find(line.Tiles[k])] = Find(line.Tiles[k - 1]);
+        foreach (var line in Railways)
+            sharedBlocks[line] = Array.ConvertAll(line.Tiles, t => root.ContainsKey(t) ? Find(t) : -1);
+    }
+
+    private IEnumerable<int> BlocksUnder(RailLine line, double position)
+    {
+        if (!sharedBlocks.TryGetValue(line, out var blocks)) yield break;
+        int from = (int)Math.Max(0, Math.Ceiling(position - TrainReach - .5));
+        int to = (int)Math.Min(blocks.Length - 1, Math.Floor(position + TrainReach + .5));
+        for (int k = from; k <= to; k++)
+            if (blocks[k] >= 0) yield return blocks[k];
+    }
+
+    /// <summary>
+    /// One train at a time on each block of shared track: another waits before it until it is clear, so trains neither
+    /// meet head-on on a single track nor collide on a crossing.
+    /// </summary>
+    // shortcut: two trains each holding a block the other needs next can wait for ever; fine while blocks stay apart on lines.
+    private bool MustWait(RailLine line, double position)
+    {
+        var now = BlocksUnder(line, line.Position).ToHashSet();
+        foreach (int block in BlocksUnder(line, position))
+            if (!now.Contains(block) && Railways.Any(other => other != line && BlocksUnder(other, other.Position).Contains(block)))
+                return true;
+        return false;
     }
 
     private void AdvanceTrain(RailLine line, double dt)
@@ -183,7 +267,9 @@ internal sealed partial class ForestryLogistics
         }
         double end = line.Tiles.Length - 1;
         double old = line.Position;
-        line.Position = Math.Clamp(old + (line.Returning ? -.8 : .65) * dt, 0, end);
+        double next = Math.Clamp(old + (line.Returning ? -.8 : .65) * dt, 0, end);
+        if (MustWait(line, next)) return;
+        line.Position = next;
         RunningCosts += Gameplay.Evaluate("economy.fuelCost", Math.Abs(line.Position - old) * .35, Tuning[Tune.DieselPrice]);
         if (line.Returning && line.Position == 0) {
             line.Returning = false;

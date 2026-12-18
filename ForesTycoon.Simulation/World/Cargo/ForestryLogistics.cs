@@ -370,6 +370,7 @@ namespace ForesTycoon
             foreach (int unit in BuildSupplyIndexWork(supply)) yield return unit;
             foreach(int unit in UpdateMachinesWork(seconds, supply)) yield return unit;
             if(Vehicles!=null) foreach(int unit in UpdateTrucksWork(seconds, supply)) yield return unit;
+            MarkSharedTrack();
             foreach (var line in Railways) { AdvanceTrain(line, seconds); yield return 1; }
             foreach (int unit in UpdateForestersWork(seconds)) yield return unit;
         }

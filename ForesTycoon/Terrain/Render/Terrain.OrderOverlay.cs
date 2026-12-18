@@ -91,63 +91,18 @@ namespace ForesTycoon
         }
 
         /// <summary>
-        /// The planned railway as a see-through track, as the road tool shows a ghost road: bed, sleepers and two rails
-        /// along the curve the train will run, red when the section cannot be built.
+        /// The planned railway as a see-through copy of the track it will build (same edges, curves, grades and sleepers),
+        /// red when the section cannot be built.
         /// </summary>
         private void DrawGhostTrack(int[] route, bool valid)
         {
             if (route.Length < 2) return;
-            var points = SmoothRoute(route);
-            // The track's measures are in tiles (RailwayTrack scales its cross-section by the tile).
-            float g = RailwayTrack.HalfGauge * Math.Min(tileSizeH, tileSizeV);
+            var track = new RailwayTrack(this, route, Orders.RailPreview?.Tiles == route ? Orders.RailPreview.BedHeights : null);
             Color bed = valid ? Color.FromArgb(165, 150, 141, 124) : Color.FromArgb(165, 196, 98, 82);
             Color sleeper = valid ? Color.FromArgb(205, 98, 72, 50) : Color.FromArgb(170, 120, 60, 50);
             Color rail = valid ? Color.FromArgb(235, 218, 220, 224) : Color.FromArgb(235, 244, 176, 164);
             using var overCanopy = RenderDevice.CreateStateScope().Disable(RenderCapability.DepthTest);
-            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
-            {
-                Vector3 Side(int i)
-                {
-                    Vector3 d = points[Math.Min(i + 1, points.Length - 1)] - points[Math.Max(i - 1, 0)];
-                    float l = d.Xy.Length;
-                    return l < 1e-5f ? Vector3.Zero : new Vector3(-d.Y, d.X, 0) / l;
-                }
-                Ribbon(0, g * 2.5f, bed);
-                DynamicPrimitiveBatch.Color4(sleeper);
-                float spacing = g * 1.9f, next = spacing * .5f, travelled = 0;
-                for (int i = 1; i < points.Length; i++)
-                {
-                    Vector3 a = points[i - 1], b = points[i];
-                    float length = (b - a).Xy.Length;
-                    if (length < 1e-6f) continue;
-                    Vector3 along = new Vector3(b.X - a.X, b.Y - a.Y, 0) / length;
-                    while (next <= travelled + length)
-                    {
-                        float t = (next - travelled) / length;
-                        Vector3 p = Vector3.Lerp(a, b, t), s = Vector3.Lerp(Side(i - 1), Side(i), t);
-                        if (s.LengthSquared > 1e-8f) s.Normalize();
-                        Vector3 across = s * g * 1.55f, width = along * g * .28f;
-                        DynamicPrimitiveBatch.Vertex3(p - across - width); DynamicPrimitiveBatch.Vertex3(p + across - width);
-                        DynamicPrimitiveBatch.Vertex3(p + across + width); DynamicPrimitiveBatch.Vertex3(p - across + width);
-                        next += spacing;
-                    }
-                    travelled += length;
-                }
-                Ribbon(g, g * .15f, rail);
-                Ribbon(-g, g * .15f, rail);
-
-                void Ribbon(float offset, float half, Color colour)
-                {
-                    DynamicPrimitiveBatch.Color4(colour);
-                    for (int i = 1; i < points.Length; i++)
-                    {
-                        Vector3 sa = Side(i - 1), sb = Side(i);
-                        Vector3 a = points[i - 1] + sa * offset, b = points[i] + sb * offset;
-                        DynamicPrimitiveBatch.Vertex3(a - sa * half); DynamicPrimitiveBatch.Vertex3(b - sb * half);
-                        DynamicPrimitiveBatch.Vertex3(b + sb * half); DynamicPrimitiveBatch.Vertex3(a + sa * half);
-                    }
-                }
-            });
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => track.Ghost(bed, sleeper, rail));
         }
 
         private void DrawTraffic(OrderOverlay o)
@@ -214,7 +169,6 @@ namespace ForesTycoon
         /// </summary>
         private Vector3[] SmoothRoute(int[] route)
         {
-            var heights = Orders.RailPreview?.Tiles == route ? Orders.RailPreview.BedHeights : null;
             var centres = new Vector2[route.Length];
             for (int i = 0; i < route.Length; i++) { map.TryGetTileCenter(route[i], out Vector3 c); centres[i] = c.Xy; }
             const int Steps = 8;
@@ -222,16 +176,13 @@ namespace ForesTycoon
             for (int k = 0; k < route.Length; k++)
             {
                 Vector2 c = centres[k];
-                var cell = tiles[route[k]];
                 Vector2 entry = k > 0 ? (centres[k - 1] + c) * 0.5f : c;
                 Vector2 exit = k + 1 < route.Length ? (centres[k + 1] + c) * 0.5f : c;
                 for (int s = k == 0 ? 0 : 1; s <= Steps; s++)
                 {
                     float t = s / (float)Steps;
                     Vector2 p = (1 - t) * (1 - t) * entry + 2 * t * (1 - t) * c + t * t * exit;
-                    float z = heights != null
-                        ? map.LockedSurfaceZ(cell, (p.X-cell.W.xPos)/tileSizeH, (p.Y-cell.W.yPos)/tileSizeV, heights)
-                        : TryGetVisualDrivingSurface(p.X, p.Y, out float ground) ? ground : 0;
+                    float z = TryGetVisualDrivingSurface(p.X, p.Y, out float ground) ? ground : 0;
                     points.Add(new Vector3(p.X, p.Y, z + 0.12f));
                 }
             }

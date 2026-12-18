@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Drawing;
 using OpenTK.Mathematics;
 using static ForesTycoon.VehicleCargoGeometry;
@@ -19,23 +21,50 @@ internal sealed class RailwayTrack
     internal readonly Matrix4 Shed;
     private readonly record struct Section(Vector3 Head, Vector3 Left, Vector3 LeftToe, Vector3 RightToe);
 
-    internal RailwayTrack(Terrain terrain, int[] tiles)
+    /// <param name="planned">Bed corner heights of a track not built yet, so its preview is the track it will be.</param>
+    internal RailwayTrack(Terrain terrain, int[] tiles, Dictionary<int, int> planned = null)
+        : this(terrain, Pieces(terrain, tiles), planned) { }
+
+    /// <summary>
+    /// One tile of the network: the rails come in from neighbour <paramref name="from"/> and go on to <paramref name="to"/>.
+    /// With <paramref name="to"/> = -1 the tile is a free end and runs straight to its far edge.
+    /// </summary>
+    internal static RailwayTrack Piece(Terrain terrain, int tileId, int from, int to)
     {
-        tile = Math.Min(terrain.TileWidth, terrain.TileHeight);
-        lastTile = tiles.Length - 1;
-        sections = new Section[tiles.Length * Steps + 1];
-        distances = new float[sections.Length];
-        Vector3 Centre(int i)
-        {
-            terrain.Map.TryGetTileCenter(tiles[i], out var p);
-            return p;
-        }
+        Vector2 c = Centre(terrain, tileId).Xy;
+        Vector2 entry = to < 0 ? Centre(terrain, from).Xy - c : c - Centre(terrain, from).Xy;
+        return new(terrain, [(tileId, entry, to < 0 ? entry : Centre(terrain, to).Xy - c)], null);
+    }
+
+    private static Vector3 Centre(Terrain terrain, int tileId)
+    {
+        terrain.Map.TryGetTileCenter(tileId, out var p);
+        return p;
+    }
+
+    private static (int Tile, Vector2 Entry, Vector2 Exit)[] Pieces(Terrain terrain, int[] tiles)
+    {
+        var pieces = new (int, Vector2, Vector2)[tiles.Length];
         for (int i = 0; i < tiles.Length; i++)
         {
-            var c = Centre(i);
-            var bed = terrain.Map.HasRailBed(tiles[i]) ? terrain.Map.Tiles[tiles[i]] : null;
-            Vector2 entry = i > 0 ? (c - Centre(i - 1)).Xy : (Centre(1) - c).Xy;
-            Vector2 exit = i + 1 < tiles.Length ? (Centre(i + 1) - c).Xy : entry;
+            var c = Centre(terrain, tiles[i]).Xy;
+            Vector2 entry = i > 0 ? c - Centre(terrain, tiles[i - 1]).Xy : Centre(terrain, tiles[1]).Xy - c;
+            pieces[i] = (tiles[i], entry, i + 1 < tiles.Length ? Centre(terrain, tiles[i + 1]).Xy - c : entry);
+        }
+        return pieces;
+    }
+
+    private RailwayTrack(Terrain terrain, (int Tile, Vector2 Entry, Vector2 Exit)[] pieces, Dictionary<int, int> planned)
+    {
+        tile = Math.Min(terrain.TileWidth, terrain.TileHeight);
+        lastTile = pieces.Length - 1;
+        sections = new Section[pieces.Length * Steps + 1];
+        distances = new float[sections.Length];
+        for (int i = 0; i < pieces.Length; i++)
+        {
+            var (id, entry, exit) = pieces[i];
+            var c = Centre(terrain, id);
+            var bed = planned != null || terrain.Map.HasRailBed(id) ? terrain.Map.Tiles[id] : null;
             for (int j = i == 0 ? 0 : 1; j <= Steps; j++)
             {
                 // A quarter ellipse is tangent to the adjoining straights at both tile edges.
@@ -50,7 +79,7 @@ internal sealed class RailwayTrack
                     var p = xy + left.Xy * side;
                     // At a free end the outer edge belongs to this bed, even if the next tile is lower.
                     if (bed != null) return new(p.X, p.Y, terrain.Map.LockedSurfaceZ(bed,
-                        (p.X - bed.W.xPos) / terrain.TileWidth, (p.Y - bed.W.yPos) / terrain.TileHeight));
+                        (p.X - bed.W.xPos) / terrain.TileWidth, (p.Y - bed.W.yPos) / terrain.TileHeight, planned));
                     return new Vector3(p.X, p.Y, terrain.TryGetVisualGround(p.X, p.Y, out var z) ? z : c.Z);
                 }
                 // Keep both rails level on cross slopes. The ballast tapers down to the actual bank.
@@ -63,8 +92,8 @@ internal sealed class RailwayTrack
         }
         Shed = Platform(Steps / 2);
         receivingDock = Platform(lastTile * Steps + Steps / 2);
-        landingGround = terrain.Map.Tiles[tiles[0]].Low * terrain.Map.TileSizeM;
-        receivingGround = terrain.Map.Tiles[tiles[^1]].Low * terrain.Map.TileSizeM;
+        landingGround = terrain.Map.Tiles[pieces[0].Tile].Low * terrain.Map.TileSizeM;
+        receivingGround = terrain.Map.Tiles[pieces[^1].Tile].Low * terrain.Map.TileSizeM;
     }
 
     private Vector3 Contact(float distance)
@@ -115,9 +144,137 @@ internal sealed class RailwayTrack
         return Frame(centre - axis, centre + axis);
     }
 
-    internal Vertex[] Geometry(bool simpleShed = true, bool loading = true, bool receiving = true) => DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () =>
+    /// <summary>Sleeper frames, a tenth of a tile apart along the rails, square to the track on curves and grades.</summary>
+    internal IEnumerable<Matrix4> Ties()
+    {
+        int ties = (int)Math.Round(distances[^1] / (.1f * tile));
+        for (int i = 0; i < ties; i++)
+        {
+            float d = distances[^1] * (i + .5f) / ties;
+            yield return Frame(Contact(d - tile * .025f), Contact(d + tile * .025f));
+        }
+    }
+
+    /// <summary>The planned track as flat see-through quads in the open batch: the built track's bed, sleepers and rails.</summary>
+    internal void Ghost(Color bed, Color sleeper, Color rail)
     {
         var up = Vector3.UnitZ * tile;
+        void Strip(float y0, float y1, float z, Color colour)
+        {
+            DynamicPrimitiveBatch.Color4(colour);
+            for (int i = 1; i < sections.Length; i++)
+            {
+                var a = sections[i - 1];
+                var b = sections[i];
+                DynamicPrimitiveBatch.Vertex3(a.Head + a.Left * y0 + up * z); DynamicPrimitiveBatch.Vertex3(b.Head + b.Left * y0 + up * z);
+                DynamicPrimitiveBatch.Vertex3(b.Head + b.Left * y1 + up * z); DynamicPrimitiveBatch.Vertex3(a.Head + a.Left * y1 + up * z);
+            }
+        }
+        Strip(-.215f, .215f, -.045f, bed);
+        DynamicPrimitiveBatch.Color4(sleeper);
+        foreach (var frame in Ties())
+        {
+            foreach (var (x, y) in new[] { (-.023f, -.152f), (-.023f, .152f), (.023f, .152f), (.023f, -.152f) })
+                DynamicPrimitiveBatch.Vertex3(Vector3.TransformPosition(new(x, y, -.021f), frame));
+        }
+        Strip(-HalfGauge - .012f, -HalfGauge + .012f, 0, rail);
+        Strip(HalfGauge - .012f, HalfGauge + .012f, 0, rail);
+    }
+
+    /// <summary>
+    /// A switch tile, timbered as modern European turnouts are: every timber square to the straight, its straight-side end in
+    /// line with the plain sleepers, lengthened only towards the diverging track to carry its rails, until the two tracks are
+    /// about one long timber apart. From there each track has its own sleepers, square to itself, cut short where they would
+    /// run into the other's. The point machine sits on a long timber at the toe, on the straight side. Each branch lies a hair
+    /// lower so the two ballast beds do not flicker.
+    /// </summary>
+    internal static void Switch(RailwayTrack main, IReadOnlyList<RailwayTrack> branches, int seed)
+    {
+        // Half a plain sleeper (2.6 m) and the branch's offset where a 4.8 m timber no longer reaches both tracks, in tiles.
+        const float half = .152f, split = .26f, gap = .02f;
+        main.Body(false, false, seed, tieSpan: frame =>
+        {
+            float from = -half, to = half;
+            foreach (var branch in branches)
+            {
+                if (branch.Crossing(frame) is not float y || Math.Abs(y) > split) continue;
+                if (y > 0) to = Math.Max(to, y + half); else from = Math.Min(from, y - half);
+            }
+            return (from, to);
+        });
+        foreach (var branch in branches)
+        {
+            branch.Body(false, false, seed + 1, sink: .003f, tieSpan: frame =>
+            {
+                var centre = frame.Row3.Xyz;
+                if (main.Distance(centre) < split * main.tile) return null;
+                float from = -half, to = half;
+                bool Clear(float y) => main.Distance(centre + frame.Row1.Xyz * y) >= (half + gap) * main.tile;
+                while (to - from > .2f && !Clear(from)) from += .01f;
+                while (to - from > .2f && !Clear(to)) to -= .01f;
+                return to - from > .2f ? (from, to) : null;
+            });
+            // The toe is the branch end still on the straight; the machine goes on the side away from the branch.
+            var (toe, far) = main.Distance(branch.sections[0].Head) < main.Distance(branch.sections[^1].Head)
+                ? (branch.sections[0].Head, branch.sections[^1].Head) : (branch.sections[^1].Head, branch.sections[0].Head);
+            var ties = main.Ties().ToList();
+            if (ties.Count < 3) continue;
+            var timber = ties.OrderBy(t => (t.Row3.Xyz - toe).LengthSquared).Skip(1).First();
+            float side = -Math.Sign(Vector3.Dot(far - toe, timber.Row1.Xyz));
+            float a = side * half, b = side * .36f;
+            Box(timber, new(-.023f, Math.Min(a, b), -.052f), new(.023f, Math.Max(a, b), -.021f), Color.FromArgb(92, 68, 50));
+            float m = side * .3f;
+            Box(timber, new(-.03f, m - .045f, -.021f), new(.03f, m + .045f, .03f), Color.FromArgb(70, 74, 70));
+            Box(timber, new(-.006f, side * .2f, -.005f), new(.006f, side * .255f, .002f), Color.FromArgb(150, 150, 140));
+        }
+    }
+
+    /// <summary>Where this track's centreline crosses a sleeper's axis, as an offset along it in tiles; null if it does not.</summary>
+    private float? Crossing(Matrix4 frame)
+    {
+        var centre = frame.Row3.Xyz;
+        var forward = frame.Row0.Xyz / (tile * tile);
+        var left = frame.Row1.Xyz / (tile * tile);
+        for (int i = 1; i < sections.Length; i++)
+        {
+            float p = Vector3.Dot(sections[i - 1].Head - centre, forward), q = Vector3.Dot(sections[i].Head - centre, forward);
+            if (p * q > 0 || p == q) continue;
+            var at = Vector3.Lerp(sections[i - 1].Head, sections[i].Head, p / (p - q));
+            return Vector3.Dot(at - centre, left);
+        }
+        return null;
+    }
+
+    // Horizontal distance from the centreline.
+    private float Distance(Vector3 point)
+    {
+        float best = float.MaxValue;
+        for (int i = 1; i < sections.Length; i++)
+        {
+            Vector2 a = sections[i - 1].Head.Xy, b = sections[i].Head.Xy, p = point.Xy, ab = b - a;
+            float t = Math.Clamp(Vector2.Dot(p - a, ab) / Math.Max(ab.LengthSquared, 1e-12f), 0, 1);
+            best = Math.Min(best, (p - (a + ab * t)).Length);
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// The track itself into the open batch: ballast bed and banks, rails and sleepers, closed at the ends asked for.
+    /// <paramref name="seed"/> varies the sleepers' timber and places a distance post on every fourth piece.
+    /// <paramref name="sink"/> lowers the whole piece (in tiles); <paramref name="tieSpan"/> gives each sleeper's ends across the
+    /// track, or null to leave it out.
+    /// </summary>
+    /// <param name="road">Half the width of a road crossing the middle of a straight piece, in tiles: there the bed gives way
+    /// to a plank deck level with the rails.</param>
+    internal void Body(bool closeStart, bool closeEnd, int seed = 0, float sink = 0, Func<Matrix4, (float From, float To)?> tieSpan = null,
+        float road = 0)
+    {
+        var middle = sections[sections.Length / 2].Head;
+        var along = (sections[^1].Head - sections[0].Head).Xy.Normalized();
+        bool OnRoad(Vector3 p) => MathF.Abs(Vector2.Dot((p - middle).Xy, along)) < road * tile;
+        var planks = Color.FromArgb(104, 88, 70);
+        var up = Vector3.UnitZ * tile;
+        var drop = up * sink;
         var ballast = Color.FromArgb(153, 143, 125);
         var bank = Color.FromArgb(110, 102, 87);
         var web = Color.FromArgb(62, 59, 54);
@@ -131,8 +288,19 @@ internal sealed class RailwayTrack
             var b = sections[i];
             void Strip(float y0, float z0, float y1, float z1, Color colour)
             {
-                Quad(a.Head + a.Left * y0 + up * z0, b.Head + b.Left * y0 + up * z0,
-                    b.Head + b.Left * y1 + up * z1, a.Head + a.Left * y1 + up * z1, colour);
+                Quad(a.Head + a.Left * y0 + up * z0 - drop, b.Head + b.Left * y0 + up * z0 - drop,
+                    b.Head + b.Left * y1 + up * z1 - drop, a.Head + a.Left * y1 + up * z1 - drop, colour);
+            }
+            if (OnRoad((a.Head + b.Head) * .5f))
+            {
+                // The road's deck rises to the rail heads, leaving a flangeway inside each rail.
+                Strip(-.36f, -.068f, -.3f, -.004f, planks);
+                Strip(-.3f, -.004f, -HalfGauge - .02f, -.004f, planks);
+                Strip(-HalfGauge + .03f, -.004f, HalfGauge - .03f, -.004f, planks);
+                Strip(HalfGauge + .02f, -.004f, .3f, -.004f, planks);
+                Strip(.3f, -.004f, .36f, -.068f, planks);
+                Rails();
+                continue;
             }
             // Ballast bed: a flat crown between the sleepers' ends, then sloped shoulders a shade darker,
             // and the earth bank from the shoulder down to the toe.
@@ -142,21 +310,27 @@ internal sealed class RailwayTrack
             // A faint grain on the crown: two lighter bands of fresh stone either side of the track.
             Strip(-.15f, -.0445f, -.11f, -.0445f, ballastFresh);
             Strip(.11f, -.0445f, .15f, -.0445f, ballastFresh);
-            Quad(a.LeftToe, b.LeftToe, b.Head + b.Left * .215f - up * .072f, a.Head + a.Left * .215f - up * .072f, bank);
-            Quad(a.RightToe, b.RightToe, b.Head - b.Left * .215f - up * .072f, a.Head - a.Left * .215f - up * .072f, bank);
-            for (int side = -1; side <= 1; side += 2)
+            Quad(a.LeftToe, b.LeftToe, b.Head + b.Left * .215f - up * .072f - drop, a.Head + a.Left * .215f - up * .072f - drop, bank);
+            Quad(a.RightToe, b.RightToe, b.Head - b.Left * .215f - up * .072f - drop, a.Head - a.Left * .215f - up * .072f - drop, bank);
+            Rails();
+            void Rails()
             {
-                float y = HalfGauge * side;
-                // Flat-bottom rail: foot flange on the sleepers, web, and a bright running head.
-                Strip(y - .022f, -.0205f, y + .022f, -.0205f, web);
-                Strip(y - .017f, -.042f, y - .012f, 0, web);
-                Strip(y + .017f, -.042f, y + .012f, 0, web);
-                Strip(y - .012f, 0, y + .012f, 0, steel);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float y = HalfGauge * side;
+                    // Flat-bottom rail: foot flange on the sleepers, web, and a bright running head.
+                    Strip(y - .022f, -.0205f, y + .022f, -.0205f, web);
+                    Strip(y - .017f, -.042f, y - .012f, 0, web);
+                    Strip(y + .017f, -.042f, y + .012f, 0, web);
+                    Strip(y - .012f, 0, y + .012f, 0, steel);
+                }
             }
         }
 
-        // Both ends of the line are closed: the bank, the ballast crown and each rail's section, so the hollow bed never shows.
-        foreach (var end in new[] { sections[0], sections[^1] })
+        // A free end is closed: the bank, the ballast crown and each rail's section, so the hollow bed never shows.
+        if (closeStart) Close(sections[0]);
+        if (closeEnd) Close(sections[^1]);
+        void Close(Section end)
         {
             Vector3 Cut(float y, float z) => end.Head + end.Left * y + up * z;
             Quad(end.LeftToe, Cut(.215f, -.072f), Cut(-.215f, -.072f), end.RightToe, bank);
@@ -168,23 +342,31 @@ internal sealed class RailwayTrack
             }
         }
 
-        int ties = (int)Math.Round(distances[^1] / (.1f * tile));
-        for (int i = 0; i < ties; i++)
+        var ties = new List<Matrix4>(Ties());
+        for (int n = 0; n < ties.Count; n++)
         {
-            float d = distances[^1] * (i + .5f) / ties;
-            var frame = Frame(Contact(d - tile * .025f), Contact(d + tile * .025f));
-            Box(frame, new(-.023f, -.152f, -.052f), new(.023f, .152f, -.021f),
-                i % 3 == 0 ? Color.FromArgb(100, 72, 53) : i % 3 == 1 ? Color.FromArgb(84, 61, 47) : Color.FromArgb(92, 68, 50));
+            var frame = ties[n];
+            if (OnRoad(frame.Row3.Xyz) || (tieSpan == null ? (-.152f, .152f) : tieSpan(frame)) is not (float from, float to)) continue;
+            frame.Row3 -= new Vector4(drop, 0);
+            int timber = (n + seed) % 3;
+            Box(frame, new(-.023f, from, -.052f), new(.023f, to, -.021f),
+                timber == 0 ? Color.FromArgb(100, 72, 53) : timber == 1 ? Color.FromArgb(84, 61, 47) : Color.FromArgb(92, 68, 50));
             // Tie plates under both rails.
             foreach (float y in new[] { -HalfGauge, HalfGauge })
                 Box(frame, new(-.02f, y - .03f, -.0215f), new(.02f, y + .03f, -.0195f), plate);
-            // A white distance post with a black cap on the shoulder every forty sleepers.
-            if (i % 40 == 20)
+            // A white distance post with a black cap on the shoulder of every fourth piece.
+            if (seed % 4 == 0 && n == ties.Count / 2)
             {
                 Box(frame, new(-.008f, .19f, -.07f), new(.008f, .206f, .06f), Color.FromArgb(236, 234, 226));
                 Box(frame, new(-.009f, .189f, .045f), new(.009f, .207f, .062f), Color.FromArgb(30, 30, 32));
             }
         }
+    }
+
+    /// <summary>The line's two stations: the loading deck with its shed, and the receiving dock with its stop board.</summary>
+    internal Vertex[] Geometry(bool simpleShed = true, bool loading = true, bool receiving = true) => DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () =>
+    {
+        var web = Color.FromArgb(62, 59, 54);
         if (loading) Deck(Shed, landingGround);
         if (simpleShed && loading)
         {
@@ -206,11 +388,12 @@ internal sealed class RailwayTrack
             Box(frame, new(-.405f, -.12f, -.038f), new(.405f, .12f, 0), Color.FromArgb(184, 164, 129));
             Box(frame, new(-.405f, -.122f, -.03f), new(.405f, -.104f, .003f), Color.FromArgb(232, 172, 65));
         }
-        static void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color colour)
-        {
-            DynamicPrimitiveBatch.Color4(colour);
-            DynamicPrimitiveBatch.Vertex3(a); DynamicPrimitiveBatch.Vertex3(b);
-            DynamicPrimitiveBatch.Vertex3(c); DynamicPrimitiveBatch.Vertex3(d);
-        }
     });
+
+    private static void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color colour)
+    {
+        DynamicPrimitiveBatch.Color4(colour);
+        DynamicPrimitiveBatch.Vertex3(a); DynamicPrimitiveBatch.Vertex3(b);
+        DynamicPrimitiveBatch.Vertex3(c); DynamicPrimitiveBatch.Vertex3(d);
+    }
 }

@@ -195,7 +195,7 @@ sealed partial class Viewport
 
     private int StationOptions(int tile, Span<int> targets)
     {
-        var line = world.Logistics.UnfinishedTracks.Find(p => p.OpenEnd(tile));
+        var line = world.Logistics.OpenTrack(tile);
         return line == null ? 0 : world.Logistics.StationTargets(tile,line.From,line.To,targets);
     }
 
@@ -232,8 +232,9 @@ sealed partial class Viewport
         int tile = stationChoice >= 0 ? stationChoice : imgui.WantCaptureMouse ? -1 : world.HoveredTileId;
         bool stations = interaction.ActiveTool == TerrainEditTool.RailStation;
         foreach (var line in l.UnfinishedTracks) {
-            MarkEnd(line.Tiles[0], line.From < 0, "Rakodóállomás");
-            MarkEnd(line.Tiles[^1], line.To < 0, "Fogadóállomás");
+            // An end on a switch is joined to the network, not a free end.
+            if (l.RailLinks(line.Tiles[0]) == 1) MarkEnd(line.Tiles[0], line.From < 0, "Rakodóállomás");
+            if (l.RailLinks(line.Tiles[^1]) == 1) MarkEnd(line.Tiles[^1], line.To < 0, "Fogadóállomás");
         }
         void MarkEnd(int id, bool free, string station) {
             if (free) world.Orders.Candidates.Add(id);

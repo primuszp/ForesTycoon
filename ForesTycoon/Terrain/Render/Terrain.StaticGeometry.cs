@@ -94,7 +94,7 @@ namespace ForesTycoon
                     geometry.DecorVersion = ulong.MaxValue;
                     geometry.Grid.SetData(DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Lines, () => {
                         foreach (int id in chunk.TileIds)
-                            if (!map.HasTransportSurface(id) && !HasDynamicWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) DrawTileGrid(tiles[id], GridLineColor);
+                            if (!map.IsRoadTile(id) && !HasDynamicWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) DrawTileGrid(tiles[id], GridLineColor);
                     }));
                     geometry.Version = chunk.SurfaceVersion;
                     StaticTerrainRebuilds++;
@@ -213,7 +213,7 @@ namespace ForesTycoon
             {
                 int expected = 0;
                 foreach (int id in pair.Key.TileIds)
-                    if (!map.HasTransportSurface(id) && !HasDynamicWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) expected += 8;
+                    if (!map.IsRoadTile(id) && !HasDynamicWater(tiles[id]) && !CanRenderFallbackRiver(tiles[id])) expected += 8;
                 if (pair.Value.Grid.CpuVertices.Length != expected) return false;
             }
             return true;

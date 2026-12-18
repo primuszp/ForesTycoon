@@ -2586,6 +2586,15 @@
           "min": 0,
           "max": 100000,
           "default": 150
+        },
+        {
+          "name": "Vas\u00FAti v\u00E1lt\u00F3",
+          "value": 400,
+          "unit": "eFt/db",
+          "key": "RailSwitchCost",
+          "min": 0,
+          "max": 100000,
+          "default": 400
         }
       ],
       "x": 25,

@@ -34,14 +34,15 @@ public class RailwayRenderingTests
         Assert.True(partial > empty);
         Assert.True(Draw(RailLine.Capacity) > partial);
         Assert.Equal(empty, Draw(0));
-        Assert.Equal(1, uploads);
+        Assert.Equal(2, uploads); // the network's track and this line's stations
+
         logistics.Railways.Clear();
         scene.DrawMills(terrain, logistics, classic);
         Assert.Equal(0, backend.LiveBuffers);
         logistics.UnfinishedTracks.Add(new RailLine { From = -1, To = -1, Tiles = [136,152] });
         scene.DrawMills(terrain, logistics, classic);
-        Assert.Equal(1, backend.LiveBuffers);
-        Assert.Equal(2, uploads);
+        Assert.Equal(1, backend.LiveBuffers); // no stations yet: only the track
+        Assert.Equal(3, uploads);
     }
 
     [Theory]
@@ -74,7 +75,7 @@ public class RailwayRenderingTests
         using var terrain = new Terrain(map, deferGeometry: true);
         // East, then north. The corner's entry and exit are (3, .5) and (5.5, 3).
         var track = new RailwayTrack(terrain, [136, 152, 153]);
-        var vertices = track.Geometry();
+        var vertices = RailwayRenderer.NetworkGeometry(terrain, [[136, 152, 153]]);
         Assert.All(vertices, v => Assert.True(float.IsFinite(v.Position.LengthSquared)));
         var start = vertices.Where(v => Math.Abs(v.Position.X + 2) < .001f).ToArray();
         var finish = vertices.Where(v => Math.Abs(v.Position.Y - 8) < .001f).ToArray();
@@ -87,6 +88,51 @@ public class RailwayRenderingTests
         Assert.True(engine.Row3.X > wagon.Row3.X && engine.Row3.Y > wagon.Row3.Y);
         Assert.InRange(engine.Row3.Z, 8.01f, 9);
         Assert.Equal(engine.Row3.Z, wagon.Row3.Z, 4);
+    }
+
+    // The track is laid tile by tile from the network; the sleepers stay where the line's own track had them.
+    [Fact]
+    public void NetworkPiecesLaySleepersAlongTheTrainsRails()
+    {
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
+        using var terrain = new Terrain(map, deferGeometry: true);
+        var line = new RailwayTrack(terrain, [136, 152, 153]).Ties().Select(t => t.Row3.Xyz).ToArray();
+        var straight = RailwayTrack.Piece(terrain, 136, 152, -1).Ties().ToArray();
+        var curve = RailwayTrack.Piece(terrain, 152, 136, 153).Ties().ToArray();
+        var end = RailwayTrack.Piece(terrain, 153, 152, -1).Ties().ToArray();
+        Assert.Equal(10, straight.Length);
+        Assert.Equal(8, curve.Length);
+        var pieces = straight.Concat(curve).Concat(end).Select(t => t.Row3.Xyz).ToArray();
+        Assert.Equal(line.Length, pieces.Length);
+        float tile = terrain.TileWidth;
+        Assert.All(pieces, p => Assert.True(line.Min(q => (q - p).Length) < .02f * tile));
+    }
+
+    // The preview used to stop at the end tiles' centres and bend on its own curve with its own sleepers.
+    [Fact]
+    public void PreviewIsTheTrackItBuildsSleeperForSleeperOverAFoundation()
+    {
+        using var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        world.Forest.Clear();
+        world.QueueElevationEdit(world.Map.GetNode(6, 6).Id, 1, 0, 1);
+        world.ExecutePendingCommands();
+        var map = world.Map;
+        var plan = world.Logistics.PlanTrack(map.GetTile(2, 5).Id, map.GetTile(9, 8).Id);
+        Assert.Null(plan.Problem);
+        Matrix4[] Ties(Dictionary<int, int> planned)
+        {
+            using var terrain = new Terrain(map, deferGeometry: true);
+            return new RailwayTrack(terrain, plan.Tiles, planned).Ties().ToArray();
+        }
+        var preview = Ties(plan.BedHeights);
+        world.QueueRailBuild(plan);
+        world.ExecutePendingCommands();
+        var built = Ties(null);
+        Assert.Equal(built.Length, preview.Length);
+        float rise = built.Max(t => t.Row3.Z) - built.Min(t => t.Row3.Z);
+        Assert.True(rise > 1, "the line climbs over the raised corner");
+        for (int i = 0; i < built.Length; i++)
+            Assert.True((built[i].Row3.Xyz - preview[i].Row3.Xyz).Length < 1e-4f, $"sleeper {i}");
     }
 
     [Fact]

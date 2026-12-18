@@ -21,6 +21,26 @@ namespace ForesTycoon.Map
         private RoadEdge SurfaceEdges(int id) => roads.Has(id) ? roads.GetEdges(id) : railEdges.GetValueOrDefault(id);
         public bool IsRoadTile(int tileId) => IsValidTileId(tileId) && roads.Has(tileId);
 
+        internal RoadEdge RailEdges(int id) => railEdges.GetValueOrDefault(id);
+
+        /// <summary>The two edges of <paramref name="id"/> a track or road passing from one neighbour to the other uses.</summary>
+        internal RoadEdge PassEdges(int previous, int id, int next)
+        {
+            int size = nodeRows - 1;
+            return EdgeToNeighbor(id / size, id % size, previous / size, previous % size) |
+                EdgeToNeighbor(id / size, id % size, next / size, next % size);
+        }
+
+        /// <summary>A road and a track cross on a tile only square on, as two straights over a level surface.</summary>
+        internal bool LevelCrossingFits(int id, RoadEdge road, RoadEdge rail)
+        {
+            static bool Straight(RoadEdge e) => e == (RoadEdge.WS | RoadEdge.EN) || e == (RoadEdge.SE | RoadEdge.NW);
+            if (!Straight(road) || !Straight(rail) || (road & rail) != 0) return false;
+            var t = tiles[id];
+            int Z(Node n) => roadSurfaceW.TryGetValue(n.Id, out int h) ? h : n.W;
+            return Z(t.W) == Z(t.S) && Z(t.S) == Z(t.E) && Z(t.E) == Z(t.N);
+        }
+
         public int[] FindDemoRoadRoute() => RoadPathfinder.FindDemoRoute(roads, nodeRows - 1);
 
         /// <summary>Centre and slope (dz/dx, dz/dy) of the frozen road surface of a road tile.</summary>
@@ -83,7 +103,11 @@ namespace ForesTycoon.Map
         private RoadPlacement AnalyzeRoadPlacement(Tile t, RoadEdge requestedEdges, Func<Node, int> heightOf,
             Dictionary<int, int> planned = null, RoadEdge earlier = RoadEdge.None, bool rail = false)
         {
-            if (t == null || IsBuildingTile(t.Id) || HasGroundReservation(t.Id) || !roads.Has(t.Id) && HasMobileObject(t.Id)) return RoadPlacement.Invalid;
+            if (t == null) return RoadPlacement.Invalid;
+            // A road may cross a plain straight track square on: a level crossing.
+            bool crossing = !rail && IsRail(t.Id) && GroundReserved?.Invoke(t.Id) != true &&
+                LevelCrossingFits(t.Id, earlier | requestedEdges | GetNetworkEdges(t.Id), railEdges[t.Id]);
+            if (IsBuildingTile(t.Id) || HasGroundReservation(t.Id) && !crossing || !roads.Has(t.Id) && HasMobileObject(t.Id)) return RoadPlacement.Invalid;
             if (hydro.ShouldDrawStandingWater(t)) return RoadPlacement.Invalid;
 
             RoadEdge mergedEdges = earlier | requestedEdges | GetNetworkEdges(t.Id);
@@ -568,7 +592,9 @@ namespace ForesTycoon.Map
             }
             if (apply) {
                 foreach (var (node, height) in heights) roadSurfaceW.TryAdd(node, height);
-                foreach (var (id, value) in edges) {
+                foreach (var (id, added) in edges) {
+                    // Lines share the trunk: a branch adds its side of the switch to the edges already there.
+                    var value = railEdges.GetValueOrDefault(id) | added;
                     if (railEdges.GetValueOrDefault(id) == value) continue;
                     railEdges[id] = value;
                     chunkIndex.MarkTileAndNeighboursDirty(id, ChunkDirtyFlags.Roads | ChunkDirtyFlags.Foundations);
@@ -588,10 +614,10 @@ namespace ForesTycoon.Map
         {
             // Old lines predate foundation locks. Keep even a legacy route that cannot be graded.
             if (Array.TrueForAll(path, id => TryGetFullLockedRoadSurface(tiles[id], out _, out _, out _, out _))) {
-                foreach (var step in RailSteps(path)) railEdges.Add(step.TileId, step.Edges);
+                foreach (var step in RailSteps(path)) railEdges[step.TileId] = railEdges.GetValueOrDefault(step.TileId) | step.Edges;
             }
             else if (PlanSurfaces(RailSteps(path), rail: true, apply: true) >= 0) {
-                foreach (int id in path) railEdges.Add(id, RoadEdge.None);
+                foreach (int id in path) railEdges.TryAdd(id, RoadEdge.None);
             }
         }
 

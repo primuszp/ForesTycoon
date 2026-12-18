@@ -146,7 +146,7 @@ public class ForestRailTests
         var track = Assert.Single(l.UnfinishedTracks);
         Assert.Equal(5,track.Tiles.Length);
         Assert.All(track.Tiles, id => Assert.True(world.Map.HasGroundReservation(id)));
-        Assert.NotNull(l.PlanTrack(147,149).Problem);
+        Assert.Null(l.PlanTrack(147,149).Problem); // a switch off the middle of the bare track
         Assert.NotNull(l.PlanTrack(115,179).Problem);
         Assert.Equal(5 * 1.5 * world.Tuning[Tune.MacadamBuild],world.Expenses,5);
     }

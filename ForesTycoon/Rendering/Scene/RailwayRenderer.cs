@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Drawing;
 using OpenTK.Mathematics;
 using static ForesTycoon.VehicleCargoGeometry;
@@ -9,7 +10,9 @@ namespace ForesTycoon;
 /// <summary>Shared by the estate, its shadow pass and the editor's live scene.</summary>
 internal sealed class RailwayRenderer : IDisposable
 {
-    private readonly List<(int[] Tiles, RailwayTrack Track, VertexBuffer Buffer)> tracks = new();
+    // Per line: the route the train runs and its stations. The track itself is one mesh for the whole network.
+    private readonly List<(int[] Tiles, RailwayTrack Track, VertexBuffer Stations)> tracks = new();
+    private VertexBuffer network;
     private (ulong Surface, ulong Navigation, bool Curved, bool Shed) revision;
     private ImportedSceneAsset engine, wagon, shed;
     private bool tried;
@@ -36,16 +39,17 @@ internal sealed class RailwayRenderer : IDisposable
         {
             i++;
             if (i < tracks.Count && tracks[i].Tiles != line.Tiles) ClearTracks(i);
-            if (i == tracks.Count)
-            {
-                var path = new RailwayTrack(terrain, line.Tiles);
-                var buffer = new VertexBuffer(PrimitiveTopology.Triangles);
-                try { buffer.SetData(path.Geometry(!showShed, line.From >= 0, line.To >= 0), retainCpuCopy: false); }
-                catch { buffer.Dispose(); throw; }
-                tracks.Add((line.Tiles, path, buffer));
-            }
-            var (_, track, mesh) = tracks[i];
-            mesh.DrawArray();
+            if (i < tracks.Count) continue;
+            var path = new RailwayTrack(terrain, line.Tiles);
+            tracks.Add((line.Tiles, path, Upload(path.Geometry(!showShed, line.From >= 0, line.To >= 0))));
+        }
+        if (network == null && tracks.Count > 0) network = Upload(NetworkGeometry(terrain, tracks.ConvertAll(t => t.Tiles)));
+        network?.DrawArray();
+        i = -1;
+        foreach (var line in logistics.AllTracks)
+        {
+            var (_, track, stations) = tracks[++i];
+            stations?.DrawArray();
             if (showShed && line.From >= 0) shed.Draw(Matrix4.CreateScale(1, 1, 1.65f) * track.Shed, settings);
             if (!line.Complete) continue;
             var (front, rear) = track.Train(line.Position);
@@ -66,6 +70,59 @@ internal sealed class RailwayRenderer : IDisposable
                 Timber(rear, line.Cargo / RailLine.Capacity);
             });
         }
+    }
+
+    private static VertexBuffer Upload(Vertex[] vertices)
+    {
+        if (vertices.Length == 0) return null;
+        var buffer = new VertexBuffer(PrimitiveTopology.Triangles);
+        try { buffer.SetData(vertices, retainCpuCopy: false); }
+        catch { buffer.Dispose(); throw; }
+        return buffer;
+    }
+
+    /// <summary>
+    /// Every track tile once, laid between the neighbours it is joined to, so lines that share or meet at a tile
+    /// share one bed and one set of sleepers there. A tile a branch leaves from becomes a switch.
+    /// </summary>
+    internal static Vertex[] NetworkGeometry(Terrain terrain, IEnumerable<int[]> paths)
+    {
+        var links = new Dictionary<int, List<int>>();
+        var moves = new Dictionary<int, List<(int From, int To)>>();
+        void Link(int a, int b)
+        {
+            if (!links.TryGetValue(a, out var list)) links[a] = list = new(2);
+            if (!list.Contains(b)) list.Add(b);
+        }
+        foreach (var path in paths)
+            for (int i = 1; i < path.Length; i++)
+            {
+                Link(path[i - 1], path[i]);
+                Link(path[i], path[i - 1]);
+                if (i + 1 == path.Length) continue;
+                // The way a train runs through the tile: a switch tile has two, the straight and the branch.
+                if (!moves.TryGetValue(path[i], out var through)) moves[path[i]] = through = new(1);
+                if (!through.Contains((path[i - 1], path[i + 1])) && !through.Contains((path[i + 1], path[i - 1])))
+                    through.Add((path[i - 1], path[i + 1]));
+            }
+        return DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () =>
+        {
+            foreach (var (tile, joined) in links)
+            {
+                if (!moves.TryGetValue(tile, out var through))
+                {
+                    // Track ends: one per neighbour, closed on the far side.
+                    foreach (int next in joined) RailwayTrack.Piece(terrain, tile, next, -1).Body(closeStart: true, closeEnd: false, tile);
+                    continue;
+                }
+                // The straight road through a switch is the main track; the curve is the branch.
+                int main = Math.Max(0, through.FindIndex(m => m.From + m.To == 2 * tile));
+                var track = RailwayTrack.Piece(terrain, tile, through[main].From, through[main].To);
+                if (through.Count == 1) { track.Body(closeStart: false, closeEnd: false, tile, road: terrain.Map.IsRoadTile(tile) ? .31f : 0); continue; }
+                var branches = through.Where((_, i) => i != main).Select(m => RailwayTrack.Piece(terrain, tile, m.From, m.To)).ToList();
+                RailwayTrack.Switch(track, branches, tile);
+            }
+        });
     }
 
     private static void Couple(Matrix4 engine, Matrix4 wagon)
@@ -127,8 +184,10 @@ internal sealed class RailwayRenderer : IDisposable
 
     private void ClearTracks(int first = 0)
     {
-        for (int i = first; i < tracks.Count; i++) tracks[i].Buffer.Dispose();
+        for (int i = first; i < tracks.Count; i++) tracks[i].Stations?.Dispose();
         tracks.RemoveRange(first, tracks.Count - first);
+        network?.Dispose();
+        network = null;
     }
 
     public void Dispose()
