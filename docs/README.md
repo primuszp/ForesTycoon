@@ -26,6 +26,8 @@
 
 ## Reviews and plans / Review-k és tervek
 
+[A szállítóhálózat mint a játékhurok középpontja (2026-12-18)](halozat-jatekhurok-terv.hu.md)
+
 [A szabály-, küldetés- és pályaszerkesztő vizsgálata (2026-12-15)](editor-review-2026-12-15.hu.md)
 
 [Faanyagfuvar A és B között, részrakomány és közúti forgalom (2026-12-15)](superpowers/specs/2026-12-15-timber-routes-design.md)
