@@ -110,7 +110,7 @@ internal static class SimulationSoak
         w.QueueWeather(month % 2 == 0 ? WeatherPreset.Storm : WeatherPreset.Sunny, month % 2 == 0 ? 20 : 0, 60);
         if (month == 0) {
             int source = Enumerable.Range(0, side * side).Last(t => w.Logistics.CanPlaceStack(t)
-                && w.Map.FindNetworkDocks(new[] { t }).Count > 0);
+                && w.Map.HasNetworkDock(t));
             w.QueueStackSite(source, false); w.ExecutePendingCommands();
             var stack = w.Logistics.StackAt(source);
             Require(stack != null, "missing source stack");

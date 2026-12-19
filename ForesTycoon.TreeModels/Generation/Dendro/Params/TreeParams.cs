@@ -1,10 +1,7 @@
 #nullable enable
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
+using System.Collections.Generic;
 
 using System.Xml.Linq;
 
@@ -29,40 +26,22 @@ public class TreeParams
     public readonly LevelParams[] LevelParamsArr = new LevelParams[4];
     public readonly Dictionary<string, AbstractParam> ParamDb = new(StringComparer.Ordinal);
 
-    public TreeRandom? Random;
-
-    public bool Preview;
-    public bool IgnoreVParams;
-    public int  StopLevel = -1;
-
     // Derived / prepared values
     public double ScaleTree;
-    public double MeshQuality;
-    public int    SmoothMeshLevel;
 
     // General params (populated by Prepare)
-    public string Species       = "default";
     public double LeafQuality;
-    public double Smooth;
     public int    Levels;
     public double Ratio;
     public double RatioPower;
     public int    Shape;
     public double BaseSize;
     public double Flare;
-    public int    Lobes;
-    public double LobeDepth;
     public int    Leaves;
-    public string LeafShape      = "0";
-    public double LeafScale;
-    public double LeafScaleX;
-    public double LeafStemLen;
-    public double LeafBend;
     public int    LeafDistrib;
     public double Scale;
     public double ScaleV;
     public double Scale0;
-    public double ScaleV0;
     public double AttractionUp;
     public double PruneRatio;
     public double PrunePowerLow;
@@ -78,23 +57,6 @@ public class TreeParams
         for (int l = 0; l < 4; l++)
             LevelParamsArr[l] = new LevelParams(l, ParamDb);
         RegisterParams();
-        EnableDisable();
-    }
-
-    public TreeParams(TreeParams other) : this()
-    {
-        IgnoreVParams = other.IgnoreVParams;
-        StopLevel     = other.StopLevel;
-        Species       = other.Species;
-        Smooth        = other.Smooth;
-
-        foreach (var kv in other.ParamDb)
-        {
-            if (ParamDb.TryGetValue(kv.Key, out var myP) && !kv.Value.IsEmpty())
-                myP.SetValue(kv.Value.GetValue());
-        }
-
-        EnableDisable();
     }
 
     public LevelParams GetLevelParams(int stemLevel) =>
@@ -105,31 +67,12 @@ public class TreeParams
         if (!ParamDb.TryGetValue(name, out var p))
             throw new ParamException($"Unknown parameter {name}!");
         p.SetValue(value);
-        EnableDisable();
-    }
-
-    public AbstractParam GetParam(string name)
-    {
-        if (ParamDb.TryGetValue(name, out var p)) return p;
-        throw new ParamException($"Parameter {name} not found!");
     }
 
     public void Prepare(int seed)
     {
         FromDb();
-        ValidateForGeneration();
-
-        if (IgnoreVParams)
-        {
-            ScaleV = 0;
-            for (int i = 1; i < 4; i++)
-            {
-                var lp = LevelParamsArr[i];
-                lp.NCurveV = 0; lp.NLengthV = 0;
-                lp.NSplitAngleV = 0; lp.NRotateV = 0;
-                if (lp.NDownAngle > 0) lp.NDownAngle = 0;
-            }
-        }
+        ParameterLimits.ValidateForGeneration(ParamDb);
 
         for (int l = 0; l < Math.Min(Levels, 4); l++)
         {
@@ -142,43 +85,9 @@ public class TreeParams
         for (int i = 1; i < 4; i++)
             rnd = LevelParamsArr[i].InitRandom(rnd);
 
-        Random = new TreeRandom(seed);
-
-        SmoothMeshLevel = Smooth <= 0.2 ? -1 : (int)(Levels * Smooth);
-        MeshQuality = Smooth;
-
-        LevelParamsArr[0].MeshPoints = 4;
-        LevelParamsArr[1].MeshPoints = 3;
-        LevelParamsArr[2].MeshPoints = 2;
-        LevelParamsArr[3].MeshPoints = 1;
-
-        if (Lobes > 0)
-        {
-            LevelParamsArr[0].MeshPoints =
-                (int)(Lobes * Math.Pow(2, (int)(1 + 2.5 * MeshQuality)));
-            LevelParamsArr[0].MeshPoints =
-                Math.Max(LevelParamsArr[0].MeshPoints, (int)(4 * (1 + 2 * MeshQuality)));
-        }
-        for (int i = 1; i < 4; i++)
-        {
-            LevelParamsArr[i].MeshPoints =
-                Math.Max(3, (int)(LevelParamsArr[i].MeshPoints * (1 + 1.5 * MeshQuality)));
-        }
-
-        if (StopLevel >= 0 && StopLevel <= Levels)
-        {
-            Levels = StopLevel;
-            Leaves = 0;
-        }
-
         ScaleTree = Scale + LevelParamsArr[0].Var(ScaleV);
         if (ScaleTree <= 0)
             throw new ParamException("Scale and ScaleV produced a non-positive tree scale for this seed.");
-    }
-
-    private void ValidateForGeneration()
-    {
-        ParameterLimits.ValidateForGeneration(ParamDb);
     }
 
     public double GetShapeRatio(double ratio) => GetShapeRatio(ratio, Shape);
@@ -203,26 +112,17 @@ public class TreeParams
     private void FromDb()
     {
         LeafQuality    = GetDbl("LeafQuality");
-        Smooth         = GetDbl("Smooth");
         Levels         = GetInt("Levels");
         Ratio          = GetDbl("Ratio");
         RatioPower     = GetDbl("RatioPower");
         Shape          = GetInt("Shape");
         BaseSize       = GetDbl("BaseSize");
         Flare          = GetDbl("Flare");
-        Lobes          = GetInt("Lobes");
-        LobeDepth      = GetDbl("LobeDepth");
         Leaves         = GetInt("Leaves");
-        LeafShape      = GetStr("LeafShape");
-        LeafScale      = GetDbl("LeafScale");
-        LeafScaleX     = GetDbl("LeafScaleX");
-        LeafStemLen    = GetDbl("LeafStemLen");
         LeafDistrib    = GetInt("LeafDistrib");
-        LeafBend       = GetDbl("LeafBend");
         Scale          = GetDbl("Scale");
         ScaleV         = GetDbl("ScaleV");
         Scale0         = GetDbl("0Scale");
-        ScaleV0        = GetDbl("0ScaleV");
         AttractionUp   = GetDbl("AttractionUp");
         PruneRatio     = GetDbl("PruneRatio");
         PrunePowerLow  = GetDbl("PrunePowerLow");
@@ -230,7 +130,6 @@ public class TreeParams
         PruneWidth     = GetDbl("PruneWidth");
         PruneWidthPeak = GetDbl("PruneWidthPeak");
         BaseSplits0    = GetInt("0BaseSplits");
-        Species        = GetStr("Species");
 
         for (int i = 0; i <= Math.Min(Levels, 3); i++)
             LevelParamsArr[i].FromDb(i == Levels);
@@ -238,7 +137,6 @@ public class TreeParams
 
     private int    GetInt(string n) => ((IntParam)ParamDb[n]).IntValue();
     private double GetDbl(string n) => ((FloatParam)ParamDb[n]).DoubleValue();
-    private string GetStr(string n) => ((StringParam)ParamDb[n]).StringValue();
 
     // -----------------------------------------------------------------------
     // XML I/O
@@ -263,83 +161,6 @@ public class TreeParams
                 }
             }
         }
-
-        EnableDisable();
-    }
-
-    public void EnableDisable()
-    {
-        bool enable;
-
-        enable = ((IntParam)GetParam("Levels")).IntValue() > 1;
-        GetParam("RatioPower").SetEnabled(enable);
-        GetParam("Leaves").SetEnabled(enable);
-
-        enable = ((IntParam)GetParam("Leaves")).IntValue() != 0
-            && ((IntParam)GetParam("Levels")).IntValue() > 1;
-        GetParam("LeafShape").SetEnabled(enable);
-        GetParam("LeafScale").SetEnabled(enable);
-        GetParam("LeafScaleX").SetEnabled(enable);
-        GetParam("LeafBend").SetEnabled(enable);
-        GetParam("LeafDistrib").SetEnabled(enable);
-        GetParam("LeafQuality").SetEnabled(enable);
-        GetParam("LeafStemLen").SetEnabled(enable);
-
-        enable = ((IntParam)GetParam("Shape")).IntValue() == Envelope
-            || ((FloatParam)GetParam("PruneRatio")).DoubleValue() > 0;
-        GetParam("PrunePowerHigh").SetEnabled(enable);
-        GetParam("PrunePowerLow").SetEnabled(enable);
-        GetParam("PruneWidth").SetEnabled(enable);
-        GetParam("PruneWidthPeak").SetEnabled(enable);
-
-        enable = ((IntParam)GetParam("Lobes")).IntValue() > 0;
-        GetParam("LobeDepth").SetEnabled(enable);
-
-        enable = ((IntParam)GetParam("Levels")).IntValue() > 2;
-        GetParam("AttractionUp").SetEnabled(enable);
-
-        int levels = ((IntParam)GetParam("Levels")).IntValue();
-        int leaves = ((IntParam)GetParam("Leaves")).IntValue();
-
-        for (int i = 0; i < 4; i++)
-        {
-            enable = i < levels;
-
-            GetParam($"{i}Length").SetEnabled(enable);
-            GetParam($"{i}LengthV").SetEnabled(enable);
-            GetParam($"{i}Taper").SetEnabled(enable);
-
-            GetParam($"{i}Curve").SetEnabled(enable);
-            GetParam($"{i}CurveV").SetEnabled(enable);
-            GetParam($"{i}CurveRes").SetEnabled(enable);
-            GetParam($"{i}CurveBack").SetEnabled(enable);
-
-            GetParam($"{i}SegSplits").SetEnabled(enable);
-            GetParam($"{i}SplitAngle").SetEnabled(enable);
-            GetParam($"{i}SplitAngleV").SetEnabled(enable);
-
-            GetParam($"{i}BranchDist").SetEnabled(enable);
-            GetParam($"{i}Branches").SetEnabled(enable);
-
-            bool leafLevel = leaves != 0 && i == levels;
-            GetParam($"{i}DownAngle").SetEnabled(enable || leafLevel);
-            GetParam($"{i}DownAngleV").SetEnabled(enable || leafLevel);
-            GetParam($"{i}Rotate").SetEnabled(enable || leafLevel);
-            GetParam($"{i}RotateV").SetEnabled(enable || leafLevel);
-        }
-
-        for (int i = 0; i < levels && i < 4; i++)
-        {
-            enable = ((FloatParam)GetParam($"{i}SegSplits")).DoubleValue() > 0
-                || (i == 0 && ((IntParam)GetParam("0BaseSplits")).IntValue() > 0);
-            GetParam($"{i}SplitAngle").SetEnabled(enable);
-            GetParam($"{i}SplitAngleV").SetEnabled(enable);
-
-            enable = ((IntParam)GetParam($"{i}CurveRes")).IntValue() > 1;
-            GetParam($"{i}Curve").SetEnabled(enable);
-            GetParam($"{i}CurveV").SetEnabled(enable);
-            GetParam($"{i}CurveBack").SetEnabled(enable);
-        }
     }
 
     // -----------------------------------------------------------------------
@@ -353,7 +174,7 @@ public class TreeParams
         _order = 1;
 
         Str("Species", "default", "SHAPE", "the tree's species", "");
-        Shape_("Shape", 0, 8, 0, "SHAPE", "general tree shape id", "");
+        Int("Shape", 0, 8, 0, "SHAPE", "general tree shape id", "");
         Int("Levels", 0, 9, 3, "SHAPE", "levels of recursion", "");
         Dbl("Scale", 1e-6, double.PositiveInfinity, 10, "SHAPE", "average tree size in meters", "");
         Dbl("ScaleV", 0, double.PositiveInfinity, 0, "SHAPE", "variation of tree size", "");
@@ -365,7 +186,7 @@ public class TreeParams
         Int("Lobes", 0, int.MaxValue, 0, "TRUNK", "sinusoidal cross-section variation", "");
         Dbl("LobeDepth", 0, double.PositiveInfinity, 0, "TRUNK", "amplitude of cross-section variation", "");
         Int("Leaves", int.MinValue, int.MaxValue, 0, "LEAVES", "number of leaves per stem", "");
-        Lsh("LeafShape", "0", "LEAVES", "leaf shape id", "");
+        Str("LeafShape", "0", "LEAVES", "leaf shape id", "");
         Dbl("LeafScale", 1e-6, double.PositiveInfinity, 0.2, "LEAVES", "leaf length", "");
         Dbl("LeafScaleX", 1e-6, double.PositiveInfinity, 0.5, "LEAVES", "fractional leaf width", "");
         Dbl("LeafBend", 0, 1, 0.3, "LEAVES", "leaf orientation toward light", "");
@@ -411,14 +232,6 @@ public class TreeParams
     private void Str(string name, string def, string grp, string sd, string ld)
     {
         ParamDb[name] = new StringParam(name, def, grp, AbstractParam.General, _order++, sd, ld);
-    }
-    private void Shape_(string name, int min, int max, int def, string grp, string sd, string ld)
-    {
-        ParamDb[name] = new ShapeParam(name, min, max, def, grp, AbstractParam.General, _order++, sd, ld);
-    }
-    private void Lsh(string name, string def, string grp, string sd, string ld)
-    {
-        ParamDb[name] = new LeafShapeParam(name, def, grp, AbstractParam.General, _order++, sd, ld);
     }
     private void Int4(string name, int min, int max, int d0, int d1, int d2, int d3, string grp, string sd, string ld)
     {

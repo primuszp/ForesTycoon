@@ -9,12 +9,6 @@ namespace ForesTycoon.Ecology
     {
         internal int LivingTreesOn(int tile) => IndividualTrees.TryGet(tile, out var patch) ? patch.Count : 0;
 
-        internal ForestTree LivingTree(int tile, int index)
-        {
-            IndividualTrees.TryGet(tile, out var patch);
-            return SettleIndividual(patch.Trees[index], ForestYear);
-        }
-
         /// <summary>Kills the living trees that <paramref name="select"/> picks; they stay as dead wood.</summary>
         internal int KillTrees(int tile, Func<ForestTree, bool> select, bool windthrown, bool snowBroken = false, bool burned = false)
         {

@@ -22,7 +22,6 @@ namespace ForesTycoon.Map
         // Kanyar belső sarokcsempe: a normál átló-irány rossz élt ad, ezért flip-verzióban rendereljük.
         private readonly HashSet<int> flippedDiagonalTiles = new HashSet<int>();
         private readonly HashSet<int> buildingTiles = new HashSet<int>();
-        private bool suppressHydrologyRebuild;
         private bool generatingTerrain;
         // Foundation-réteg: az út VEZETŐFELÜLETÉNEK befagyasztott magassága sarkonként
         // (nodeId → W az építés pillanatában). A terep alatta szabadon alakítható, de az
@@ -44,8 +43,6 @@ namespace ForesTycoon.Map
         private int nodeCols => data.NodeCols;
         private int tileSizeM => data.TileSizeM;
 
-        public TerrainMap() : this(TerrainSettings.Default) { }
-
         public TerrainMap(TerrainSettings settings, Func<int, int, int> initialHeight = null)
             : this(settings, new TerrainData(settings), initialHeight, false) { }
 
@@ -57,12 +54,12 @@ namespace ForesTycoon.Map
             chunkIndex = new TerrainChunkIndex(data, deferInitialization: deferred);
 
             if (deferred) return;
-            if (initialHeight == null) GenerateTerrain();
+            if (initialHeight == null) SimulationWork.Complete(GenerateTerrainWork());
             else
             {
                 foreach (Node node in nodes)
                     node.W = Math.Clamp(initialHeight(node.U, node.V), 0, settings.MaxHeight);
-                ApplyNodeChanges(new List<Node>(nodes));
+                SimulationWork.Complete(ApplyNodeChangesWork(new List<Node>(nodes)));
             }
         }
 
@@ -88,13 +85,8 @@ namespace ForesTycoon.Map
         public int TileHeight => data.TileSizeV;
         public int TileSizeM => tileSizeM;
         internal int TilesPerSide => nodeRows - 1;
-        public int TotalChunkCount => chunkIndex.Chunks.Count;
         internal IReadOnlySet<int> FlippedDiagonalTiles => flippedDiagonalTiles;
         internal bool IsDiagonalFlipped(int tileId) => flippedDiagonalTiles.Contains(tileId);
-        internal bool SuppressesRebuild => suppressHydrologyRebuild;
-
-        private Tile getTileByCoords(int u, int v) => data.GetTile(u, v);
-        private bool checkTile(int u, int v) => data.CheckTile(u, v);
         internal Node GetNode(int u, int v) => data.GetNode(u, v);
         internal Tile GetTile(int u, int v) => data.GetTile(u, v);
         internal bool CheckTile(int u, int v) => data.CheckTile(u, v);
@@ -102,8 +94,6 @@ namespace ForesTycoon.Map
         internal bool HasDynamicWater(Tile tile) => hydro.HasDynamicWater(tile);
         internal bool ShouldDrawStandingWater(Tile tile) => hydro.ShouldDrawStandingWater(tile);
         internal bool IsValidTileId(int tileId) => tileId >= 0 && tileId < tiles.Length;
-
-        private void GenerateTerrain() => SimulationWork.Complete(GenerateTerrainWork());
 
         private IEnumerable<int> GenerateTerrainWork()
         {
@@ -113,7 +103,6 @@ namespace ForesTycoon.Map
             var (targetW, isRiver) = generated.Value;
 
             // ── ElevationManager – szomszéd-meredekség szabály ────────────────
-            suppressHydrologyRebuild = true;
             generatingTerrain = true;
             try
             {
@@ -132,7 +121,6 @@ namespace ForesTycoon.Map
             finally
             {
                 generatingTerrain = false;
-                suppressHydrologyRebuild = false;
             }
 
             // ── River node-ok megjelölése ─────────────────────────────────────
@@ -171,8 +159,6 @@ namespace ForesTycoon.Map
         }
 
         /// <summary>Re-derives everything that depends on node heights after they changed.</summary>
-        private void ApplyNodeChanges(List<Node> changed) => SimulationWork.Complete(ApplyNodeChangesWork(changed));
-
         private IEnumerable<int> ApplyNodeChangesWork(List<Node> changed, float[] retainedDepths = null, IReadOnlyDictionary<int,float> savedInlets = null)
         {
             InvalidateSurface();
@@ -207,7 +193,7 @@ namespace ForesTycoon.Map
                 NodesChanged.Invoke(changed.GetRange(offset, Math.Min(16, changed.Count - offset)));
                 yield return 1;
             }
-            if (!suppressHydrologyRebuild)
+            if (!generatingTerrain && elevationEditTiles == null)
             {
                 EditsFlushed?.Invoke();
                 foreach (int unit in RebuildHydrologyWork(retainedDepths,savedInlets)) yield return unit;

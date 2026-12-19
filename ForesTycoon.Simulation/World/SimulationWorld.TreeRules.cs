@@ -27,7 +27,7 @@ partial class SimulationWorld
             ruleEngine.Begin(this, 0, year, "growth");
             foreach (int unit in ruleEngine.ContinueWork(this)) yield return unit;
         } finally {
-            binding.View.Trees = binding.Trees; binding.View.PreparedElements = binding.Elements;
+            binding.View.LocalTile = binding.Tile; binding.View.PreparedElements = binding.Elements;
             growthRuleActive = wasActive; treeRuleYear = previous;
         }
     }
@@ -47,8 +47,7 @@ partial class SimulationWorld
             ruleEngine.Begin(this, years, year, "month");
             foreach (int unit in ruleEngine.ContinueWork(this)) yield return unit;
             if (ruleEngine.NetworkChanged) {
-                Logistics?.TrailsChanged();
-                foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile, map.AreNetworkNeighbours)) yield return unit;
+                foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile)) yield return unit;
             }
         }
         finally { readingMonthlyHerd = false; treeRuleYear = previous; }

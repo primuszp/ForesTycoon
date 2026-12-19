@@ -146,16 +146,6 @@ namespace ForesTycoon.Editor
             else if (graph != null) Inspector(world, graph);
             ImGui.EndChild();
         }
-        /// <summary>
-        /// Makes a quantity influence a hook's result: result × max(0, 1 + strength × (quantity − reference)).
-        /// Creates the type graph when missing; the new constants stay editable nodes of the graph.
-        /// </summary>
-        internal void AddInfluence(BehaviorHook hook, string key, string name, double reference, double strength)
-        {
-            SelectHook(hook);
-            var graph = model.Graphs.Find(g => g.Id == selectedGraph);
-            selectedNode = graphs.AddInfluence(graph, key, name, reference, strength) ?? selectedNode;
-        }
         internal void AddOutputCurve()
         {
             var graph = model.Graphs.Find(g => g.Id == selectedGraph);

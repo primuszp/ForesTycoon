@@ -52,23 +52,23 @@ public sealed class EngineConsolidationTests
     }
     [Trait("Category", "Slow")]
     [Theory]
-    [InlineData(0)] [InlineData(1)] [InlineData(2)] [InlineData(3)] [InlineData(4)]
+    [InlineData(0)] [InlineData(1)] [InlineData(2)] [InlineData(3)] [InlineData(4)] [InlineData(5)]
     public void DirectAndQueuedCommandsUseOneWorldImplementation(int operation)
     {
         using var direct = new SimulationWorld(TerrainSettings.Default.WithNodeSize(9, 42));
         using var queued = new SimulationWorld(TerrainSettings.Default.WithNodeSize(9, 42));
-        var target = (IWorldCommandTarget)direct;
         switch (operation) {
-            case 0: target.ExecuteHarvestForestArea(10,20); queued.QueueHarvestForestArea(10,20); break;
-            case 1: target.ExecuteRoadPath(10,20,false,RoadPaving.Macadam); queued.QueueRoadPath(10,20,false,RoadPaving.Macadam); break;
-            case 2: target.ExecutePlaceDepot(10); queued.QueuePlaceDepot(10); break;
-            case 3: target.ExecuteSendVehicle(-1,10,-1,false); queued.QueueSendVehicle(-1,10,-1,false); break;
-            case 4: target.ExecutePlantForestArea(10,20,ForestSpecies.Birch); queued.QueuePlantForestArea(10,20,ForestSpecies.Birch); break;
+            case 0: direct.ExecuteCommandSynchronously(new HarvestForestAreaCommand(10,20)); queued.QueueHarvestForestArea(10,20); break;
+            case 1: direct.ExecuteCommandSynchronously(new RoadPathCommand(10,20,false,RoadPaving.Macadam)); queued.QueueRoadPath(10,20,false,RoadPaving.Macadam); break;
+            case 2: direct.ExecuteCommandSynchronously(new PlaceDepotCommand(10)); queued.QueuePlaceDepot(10); break;
+            case 3: direct.ExecuteCommandSynchronously(new SendVehicleCommand(-1,10,-1,false)); queued.QueueSendVehicle(-1,10,-1,false); break;
+            case 4: direct.ExecuteCommandSynchronously(new PlantForestAreaCommand(10,20,ForestSpecies.Birch)); queued.QueuePlantForestArea(10,20,ForestSpecies.Birch); break;
+            case 5: direct.ExecuteCommandSynchronously(new SetWeatherCommand(WeatherPreset.Rain, 70, 60)); queued.QueueWeather(WeatherPreset.Rain, 70, 60); break;
         }
         queued.ExecutePendingCommands();
         var directState = direct.CaptureCheckpoint(); var queuedState = queued.CaptureCheckpoint();
         Assert.Equal(0, directState.CommandCursor); Assert.Equal(1, queuedState.CommandCursor);
-        // Direct compatibility calls intentionally do not append to the input journal.
+        // Direct calls intentionally do not append to the input journal.
         Assert.Equal(JsonSerializer.Serialize(directState),JsonSerializer.Serialize(queuedState with { CommandCursor = 0 }));
     }
     [Fact] public void SynchronousUpdateRejectsForegroundWorkInsteadOfSpinningForever()
@@ -88,7 +88,7 @@ public sealed class EngineConsolidationTests
     {
         using var world = new SimulationWorld(TerrainSettings.Default.WithNodeSize(9,42));
         Assert.False(world.ContinueUpdate(1d/30,1));
-        Assert.Throws<InvalidOperationException>(()=>((IWorldCommandTarget)world).ExecuteHarvestForest(10));
+        Assert.Throws<InvalidOperationException>(()=>world.ExecuteCommandSynchronously(new HarvestForestCommand(10)));
         while(!world.ContinueUpdate(1d/30,64)) { }
         world.CaptureCheckpoint();
     }

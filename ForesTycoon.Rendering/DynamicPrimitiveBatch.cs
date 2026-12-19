@@ -14,8 +14,7 @@ namespace ForesTycoon.Rendering
             internal uint Color = 0xffffffff;
             internal bool Drawing;
         }
-        private static readonly object stateKey = new();
-        private static BatchState State => RenderDevice.GetState(stateKey, () => new BatchState());
+        private static BatchState State => RenderDevice.GetState(static () => new BatchState());
         private static List<ColoredVertex> source => State.Source;
         private static List<ColoredVertex> expanded => State.Expanded;
         private static uint currentColor { get => State.Color; set => State.Color = value; }

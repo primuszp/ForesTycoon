@@ -506,7 +506,7 @@ namespace ForesTycoon.Editor
                 behaviorView.Load(overrides); behaviorView.RestoreDefault(millType.Hook, millType.Kind, 7);
                 Require(behaviorView.Document.Graphs.Count(g => g.Hook == "mill.process") == 1, "Removing object override duplicated its type graph.");
                 _ = new WorldBehaviorPolicy(behaviorView.Document);
-                var starter = new BehaviorModel { Graphs = new() { WorldBehaviorPolicy.DefaultGraph(LogisticsRules.Hooks.Single(h => h.Id == "machine.pace" && h.Kind == "logisticsForwarder")) } };
+                var starter = new BehaviorModel { Graphs = new() { RuleProject.DefaultGraph(LogisticsRules.Hooks.Single(h => h.Id == "machine.pace" && h.Kind == "logisticsForwarder")) } };
                 behaviorView.Load(starter); behaviorView.AddOutputMultiplier();
                 var multiplied = behaviorView.Document;
                 Require(multiplied.Graphs[0].Nodes.Count == starter.Graphs[0].Nodes.Count + 2, "Starter multiplier did not create an independent connected graph.");
@@ -514,7 +514,7 @@ namespace ForesTycoon.Editor
                 multiplied.Graphs[0].Nodes.Single(n => n.Operation == BehaviorOperation.Constant).Value = 1.1;
                 Require(Math.Abs(new CompiledBehaviorModel(multiplied, WorldBehaviorPolicy.Hooks).Evaluate("machine.pace", "logisticsForwarder", 1, new(), LogisticsRules.Hooks.Single(h => h.Id == "machine.pace" && h.Kind == "logisticsForwarder").Inputs.Select(k => k == "step.seconds" ? 1d : k == "machine.pace" ? 2d : 0d).ToArray()) - 2.2) < 1e-10, "Editing starter scale did not change the real graph output.");
                 var behavior = new ForesTycoon.Rules.BehaviorModel();
-                behavior.Graphs.Add(WorldBehaviorPolicy.DefaultGraph(LogisticsRules.Hooks.Single(h => h.Id == "mill.process")));
+                behavior.Graphs.Add(RuleProject.DefaultGraph(LogisticsRules.Hooks.Single(h => h.Id == "mill.process")));
                 string millOutput = behavior.Graphs[0].Output;
                 behavior.Graphs[0].Nodes.Add(new() { Id = "scale", Name = "Termelési szorzó", Operation = BehaviorOperation.Constant, Value = 2, X = 30, Y = 190 });
                 behavior.Graphs[0].Nodes.Add(new() { Id = "result", Name = "Feldolgozott térfogat", Operation = BehaviorOperation.Multiply, A = millOutput, B = "scale", X = 300, Y = 120 });
@@ -541,7 +541,7 @@ namespace ForesTycoon.Editor
                 }
                 Require(GL.GetError() == ErrorCode.NoError, "Truck controller editor OpenGL error.");
                 FramebufferCapture.SavePng(Path.Combine(output, "truck-controller.png"), width, height);
-                var route = WorldBehaviorPolicy.DefaultGraph(LogisticsRules.Hooks.Single(h => h.Id == "route.cost" && h.Kind == "logisticsTruck"));
+                var route = RuleProject.DefaultGraph(LogisticsRules.Hooks.Single(h => h.Id == "route.cost" && h.Kind == "logisticsTruck"));
                 string routeOutput = route.Output;
                 route.Nodes.Add(new() { Id = "damage", Name = "Útsérültség", Operation = BehaviorOperation.Input, Key = "route.damage", X = 30, Y = 190 });
                 route.Nodes.Add(new() { Id = "cost", Name = "Költség + sérültség", Operation = BehaviorOperation.Add, A = routeOutput, B = "damage", X = 300, Y = 120 }); route.Output = "cost";

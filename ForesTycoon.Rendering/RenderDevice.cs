@@ -9,7 +9,7 @@ namespace ForesTycoon.Rendering
         [ThreadStatic] private static RenderEnvironment active;
         [ThreadStatic] private static RenderEnvironment defaultEnvironment;
         internal static RenderEnvironment Environment => active ?? (defaultEnvironment ??= new(new OpenGlGraphicsBackend()));
-        internal static T GetState<T>(object key, Func<T> create) where T : class => Environment.GetState(key, create);
+        internal static T GetState<T>(Func<T> create) where T : class => Environment.GetState(create);
         private static RenderTransformState transforms => Environment.Transforms;
         private static IGraphicsBackend backend { get => Environment.Backend; set => Environment.Backend = value; }
         private static bool backendLocked { get => Environment.BackendLocked; set => Environment.BackendLocked = value; }

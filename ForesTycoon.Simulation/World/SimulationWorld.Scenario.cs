@@ -151,7 +151,7 @@ namespace ForesTycoon
                 foreach (int unit in forest.FellForEditorWork(scenario.ForestFelling)) yield return unit;
                 foreach (int unit in BuildSceneStructuresWork(scenario)) yield return unit;
             }
-            var command = Task.Run(() => new SetRuleProjectCommand(project.ToJson()));
+            var command = Task.Run(() => new SetRuleProjectCommand(project));
             while (SimulationWork.TaskPending(command)) yield return SimulationWork.Wait();
             Enqueue(command.GetAwaiter().GetResult());
             do { ContinueCommands(16); yield return 16; } while (commands.WorkPending);
@@ -164,7 +164,6 @@ namespace ForesTycoon
         /// The scene's roads, sawmills and depots, built in that order like a player would, but free: they are the starting
         /// estate, not spending. Building footprints must be clear.
         /// </summary>
-
 
         private IEnumerable<int> BuildSceneStructuresWork(WorldScenario scenario)
         {
@@ -189,7 +188,7 @@ namespace ForesTycoon
                 foreach (int unit in RoadCommandWork(road.From, road.To, false, surface, startingEstate: true)) yield return unit;
                 foreach (var step in map.BuildRoadPlan(map.Tiles[road.From], map.Tiles[road.To])) {
                     yield return 1;
-                    if (map.HasRoadStep(step) && map.GetRoadPaving(step.TileId) == surface) continue;
+                    if (!map.ChangesRoad(step, surface)) continue;
                     SceneProblems.Add($"Az út #{road.From} → #{road.To} nem teljes. Első hiányzó csempe: #{step.TileId}.");
                     break;
                 }
@@ -275,7 +274,6 @@ namespace ForesTycoon
         internal float TileMoisture(int id) => ((IForestHabitat)map).GetMoisture(id);
         internal WorldScenario.GroundSurface TileGround(int id) =>
             (ruleProjectWorld ?? BuiltinZones).Ground(TileBiomeIndex(id), ((IForestHabitat)map).GetMoisture(id), (int)TileSlope(id));
-        internal BiomeDefinition TileBiome(int id) { int b = TileBiomeIndex(id); var scene = ruleProjectWorld ?? BuiltinZones; return b < 0 ? null : scene.Biomes[b]; }
         internal bool IsWaterTile(int id) => map.IsWaterTile(id);
         /// <summary>Game seconds per environment hour, and the area of one tile in square metres.</summary>
         internal double SecondsPerEnvironmentHour => Environment == null ? 45 : EnvironmentSystem.StepSeconds / Environment.HoursPerStep;

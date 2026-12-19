@@ -6,6 +6,10 @@ namespace ForesTycoon.Tests;
 
 public class RuleProjectTests
 {
+    [Fact]
+    public void MissingFileVersionCannotInheritTheCurrentProjectVersion() =>
+        Assert.Throws<InvalidDataException>(() => RuleProject.FromProjectJson("""{"schema":"forest-rule-project","road":{}}"""));
+
     private static GameWorld World() => new(TerrainSettings.Default.WithNodeSize(9, 42), enableRendering: false);
     private static RuleProject Project() {
         var project = GameWorld.DefaultRuleProject();
@@ -32,6 +36,7 @@ public class RuleProjectTests
         Assert.ThrowsAny<Exception>(() => world.QueueRuleProject(project));
         Assert.Equal(0, world.ExecutePendingCommands()); Assert.Equal(before, world.RuleProjectDocument.ToJson());
         project.Tuning.Clear(); world.QueueRuleProject(project);
+        project.Tuning["DieselPrice"] = -1; // Later edits must not change the validated command.
         Assert.Equal(before, world.RuleProjectDocument.ToJson()); Assert.Equal(1, world.ExecutePendingCommands());
         world.Update(1); Assert.Equal(2, world.DynamicsValues["speed"]);
         var active = new WorldBehaviorPolicy(world.BehaviorDocument, DynamicsRuntime.Keys(project.Dynamics, GameWorld.RuleWorldFields), world.ReadRuleValue);

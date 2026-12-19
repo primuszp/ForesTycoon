@@ -1,17 +1,14 @@
 #nullable enable
 using System;
+using OpenTK.Mathematics;
 using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 
 using ForesTycoon.TreeModels.Generation.Dendro.Geom;
 using ForesTycoon.TreeModels.Generation.Dendro.Params;
 
 namespace ForesTycoon.TreeModels.Generation.Dendro.Tree;
 
-internal sealed class StemImpl : IStem
+internal sealed class StemImpl
 {
     const double MinStemLen    = 0.00001;
     const double MinStemRadius = MinStemLen / 10.0;
@@ -21,76 +18,29 @@ internal sealed class StemImpl : IStem
     internal readonly LevelParams LPar;
 
     internal StemImpl?  Parent;
-    internal StemImpl?  ClonedFrom;
 
     public Transformation Transform { get; private set; }
 
     public int    Level  { get; }
     public double Length { get; private set; }
-    public bool   IsClone => ClonedFrom != null;
 
     internal double SegmentLength;
     internal int    SegmentCount;
     internal double _baseRadius;
-    public   double BaseRadius  => _baseRadius;
-    public   double PeakRadius  => Segments.Count > 0 ? Segments[^1].UpperRadius : 0;
 
     internal double LengthChildMax;
     internal double SubstemsPerSegment;
     internal double SubstemRotAngle;
     internal double LeavesPerSegment;
     internal double SplitCorrection;
-    internal int    StemIndex;
-    internal List<int> CloneIndex = new();
 
     internal readonly List<SegmentImpl> Segments;
     internal          List<StemImpl>?   Clones;
     internal          List<StemImpl>?   Substems;
-    internal          List<LeafImpl>?   Leaves;
+    internal          List<Vector3d>?   Leaves;
 
     private bool   _pruneTest;
-    private double _maxX, _maxY, _maxZ;
-    private double _minX, _minY, _minZ;
     private readonly double _offset;
-
-    public string TreePosition
-    {
-        get
-        {
-            var stem = this;
-            int lev  = Level;
-            string pos = "";
-            while (lev >= 0)
-            {
-                string cloneStr = stem.CloneIndex.Count > 0
-                    ? string.Concat(stem.CloneIndex.Select(c => "c" + c)) : "";
-                pos = stem.StemIndex + cloneStr + "." + pos;
-                if (lev > 0 && stem.Parent != null) stem = stem.Parent;
-                lev--;
-            }
-            return pos.TrimEnd('.');
-        }
-    }
-
-    public int CloneSectionOffset
-    {
-        get
-        {
-            if (ClonedFrom == null || Segments.Count == 0) return 0;
-            return ClonedFrom.GetSectionCountBelow(Segments[0].Index);
-        }
-    }
-
-    private int GetSectionCountBelow(int segIndex)
-    {
-        int count = 1; // base section of first segment
-        foreach (var seg in Segments)
-        {
-            if (seg.Index < segIndex) count += seg.Subsegments.Count;
-            else return count - 1;
-        }
-        return count - 1;
-    }
 
     public StemImpl(TreeImpl tree, StemImpl? growsOutOf, int level,
                     Transformation trf, double offset)
@@ -102,11 +52,7 @@ internal sealed class StemImpl : IStem
         Par       = tree.Params;
         LPar      = Par.GetLevelParams(level);
 
-        if (growsOutOf != null)
-        {
-            if (growsOutOf.Level < level) Parent = growsOutOf;
-            else { ClonedFrom = growsOutOf; Parent = growsOutOf.Parent; }
-        }
+        Parent = growsOutOf?.Level == level ? growsOutOf.Parent : growsOutOf;
 
         Segments = new List<SegmentImpl>(LPar.NCurveRes);
         if (LPar.NSegSplits > 0 || Par.BaseSplits0 > 0)
@@ -114,10 +60,7 @@ internal sealed class StemImpl : IStem
         if (level < Par.Levels - 1)
             Substems = new List<StemImpl>(Par.GetLevelParams(Math.Min(LPar.Level + 1, 3)).NBranches);
         if (level == Par.Levels - 1 && Par.Leaves != 0)
-            Leaves = new List<LeafImpl>(Math.Abs(Par.Leaves));
-
-        _maxX = _maxY = _maxZ = double.MinValue;
-        _minX = _minY = _minZ = double.MaxValue;
+            Leaves = new List<Vector3d>(Math.Abs(Par.Leaves));
     }
 
     public bool Make()
@@ -126,12 +69,6 @@ internal sealed class StemImpl : IStem
         Length        = StemLength();
         SegmentLength = Length / LPar.NCurveRes;
         _baseRadius   = StemBaseRadius();
-
-        if (Level == 0)
-        {
-            double bw = Math.Max(_baseRadius, StemRadius(0));
-            MinMaxTest(new Vector3d(bw, bw, 0));
-        }
 
         if (Level > 0 && Par.PruneRatio > 0) Pruning();
 
@@ -174,24 +111,21 @@ internal sealed class StemImpl : IStem
 
     private int MakeSegments(int startSeg, int endSeg)
     {
-        if (Level == 1) Tree.UpdateGenProgress();
         Transformation trf = Transform;
 
         for (int s = startSeg; s < endSeg; s++)
         {
             trf = NewDirection(trf, s);
-            double rad1 = StemRadius(s * SegmentLength);
-            double rad2 = StemRadius((s + 1) * SegmentLength);
-
-            var segment = new SegmentImpl(this, s, trf, rad1, rad2);
-            segment.Make();
+            var segment = new SegmentImpl(s, trf, SegmentLength, LPar.NCurveV);
+            Tree.IncludeHeight(segment.LowerPosition.Z);
+            Tree.IncludeHeight(segment.UpperPosition.Z);
             Segments.Add(segment);
 
             if (!_pruneTest && Level < Par.Levels - 1) MakeSubstems(segment);
             if (!_pruneTest && Level == Par.Levels - 1 && Par.Leaves != 0) MakeLeaves(segment);
 
-            trf = trf.Translate(trf.GetZ().Mul(SegmentLength));
-            if (_pruneTest && !IsInsideEnvelope(trf.GetT())) return s;
+            trf = trf.Translate(trf.Direction * SegmentLength);
+            if (_pruneTest && !IsInsideEnvelope(trf.Position)) return s;
 
             if (s < endSeg - 1)
             {
@@ -224,9 +158,9 @@ internal sealed class StemImpl : IStem
         }
         if (Par.AttractionUp != 0 && Level >= 1)
         {
-            double decl    = Math.Acos(Math.Max(-1, Math.Min(1, trf.GetZ().Z)));
+            double decl    = Math.Acos(Math.Max(-1, Math.Min(1, trf.Direction.Z)));
             double curveUp = Par.AttractionUp * Math.Abs(decl * Math.Sin(decl)) / LPar.NCurveRes;
-            var z = trf.GetZ();
+            var z = trf.Direction;
             trf = trf.RotAxis(-curveUp * 180 / Math.PI, new Vector3d(-z.Y, z.X, 0));
         }
         return trf;
@@ -289,8 +223,6 @@ internal sealed class StemImpl : IStem
 
         if (Level == 0)
         { substemCnt = stemsMax; SubstemsPerSegment = substemCnt / (double)SegmentCount / (1 - Par.BaseSize); }
-        else if (Par.Preview)
-        { substemCnt = stemsMax; SubstemsPerSegment = substemCnt / (double)SegmentCount; }
         else if (Level == 1)
         { substemCnt = (int)(stemsMax * (0.2 + 0.8 * Length / Parent!.Length / Parent.LengthChildMax));
           SubstemsPerSegment = substemCnt / (double)SegmentCount; }
@@ -340,8 +272,8 @@ internal sealed class StemImpl : IStem
             double offset = (segment.Index + where) * SegmentLength;
             Transformation trf = SubstemDirection(segment.Transform, offset);
             trf = segment.SubstemPosition(trf, where);
-            var substem = new StemImpl(Tree, this, Level + 1, trf, offset) { StemIndex = Substems!.Count };
-            if (substem.Make()) Substems.Add(substem);
+            var substem = new StemImpl(Tree, this, Level + 1, trf, offset);
+            if (substem.Make()) Substems!.Add(substem);
         }
     }
 
@@ -380,28 +312,24 @@ internal sealed class StemImpl : IStem
                 double where = offs + dist / 2 + s * dist + LPar.Var(dist / 2);
                 double loffs = (segment.Index + where) * SegmentLength;
                 Transformation trf = SubstemDirection(segment.Transform, loffs);
-                trf = trf.Translate(segment.Transform.GetZ().Mul(where * SegmentLength));
-                var leaf = new LeafImpl(trf); leaf.Make(Par); Leaves!.Add(leaf);
+                trf = trf.Translate(segment.Transform.Direction * (where * SegmentLength));
+                Leaves!.Add(trf.Position);
             }
         }
         else if (Par.Leaves < 0 && segment.Index == SegmentCount - 1)
         {
             var lpar1 = Par.GetLevelParams(Level + 1);
             int cnt   = (int)(LeavesPerBranch() + 0.5);
-            Transformation trf = segment.Transform.Translate(segment.Transform.GetZ().Mul(SegmentLength));
-            double distAngle = lpar1.NRotate / cnt;
-            double varAngle  = lpar1.NRotateV / cnt;
-            double downAngle = lpar1.NDownAngle;
-            double varDown   = lpar1.NDownAngleV;
-            double offsetAngle = cnt % 2 == 1 ? distAngle : distAngle / 2;
-            if (cnt % 2 == 1) { var lf = new LeafImpl(trf); lf.Make(Par); Leaves!.Add(lf); }
-            for (int s = 0; s < cnt / 2; s++)
-                for (int rot = 1; rot >= -1; rot -= 2)
-                {
-                    Transformation t1 = trf.RotY(rot * (offsetAngle + s * distAngle + lpar1.Var(varAngle)));
-                    t1 = t1.RotX(downAngle + lpar1.Var(varDown));
-                    var lf = new LeafImpl(t1); lf.Make(Par); Leaves!.Add(lf);
-                }
+            var tip = segment.UpperPosition;
+            // The skeleton samples positions only. Keep both angle draws per leaf so the
+            // next branch sees the same random sequence as the full orientation model.
+            if (cnt % 2 == 1) Leaves!.Add(tip);
+            for (int i = 0; i < cnt / 2 * 2; i++)
+            {
+                lpar1.Var(lpar1.NRotateV / cnt);
+                lpar1.Var(lpar1.NDownAngleV);
+                Leaves!.Add(tip);
+            }
         }
     }
 
@@ -420,7 +348,7 @@ internal sealed class StemImpl : IStem
 
         for (int i = 0; i < segSplitsEff; i++)
         {
-            var clone = CloneStem(trf, nseg + 1);
+            var clone = CloneStem(trf);
             clone.Transform = clone.Split(trf, sAngle * (1 + i), nseg, segSplitsEff);
             int segm = clone.MakeSegments(nseg + 1, clone.SegmentCount);
             if (segm >= 0) return segm;
@@ -430,14 +358,12 @@ internal sealed class StemImpl : IStem
         return -1;
     }
 
-    private StemImpl CloneStem(Transformation trf, int startSegm)
+    private StemImpl CloneStem(Transformation trf)
     {
         var c = new StemImpl(Tree, this, Level, trf, _offset)
         { SegmentLength = SegmentLength, SegmentCount = SegmentCount, Length = Length,
-          _pruneTest = _pruneTest, StemIndex = StemIndex, SplitCorrection = SplitCorrection };
+          _pruneTest = _pruneTest, SplitCorrection = SplitCorrection };
         c._baseRadius = _baseRadius;
-        c.CloneIndex.AddRange(CloneIndex);
-        c.CloneIndex.Add(Clones!.Count);
         if (!_pruneTest)
         { c.LengthChildMax = LengthChildMax; c.SubstemsPerSegment = SubstemsPerSegment;
           c.SubstemRotAngle = SubstemRotAngle + 180; c.LeavesPerSegment = LeavesPerSegment; }
@@ -447,7 +373,7 @@ internal sealed class StemImpl : IStem
     private Transformation Split(Transformation trf, double sAngle, int nseg, int nsplits)
     {
         int    remaining   = SegmentCount - nseg - 1;
-        double declination = Math.Acos(Math.Max(-1, Math.Min(1, trf.GetZ().Z))) * 180 / Math.PI;
+        double declination = Math.Acos(Math.Max(-1, Math.Min(1, trf.Direction.Z))) * 180 / Math.PI;
         double splitAngle  = Math.Max(0, LPar.NSplitAngle + LPar.Var(LPar.NSplitAngleV) - declination);
         trf = trf.RotX(splitAngle);
         if (remaining > 0) SplitCorrection -= splitAngle / remaining;
@@ -460,7 +386,7 @@ internal sealed class StemImpl : IStem
             else
             { sd = 20 + 0.75 * (30 + Math.Abs(declination - 90)) * Math.Pow((LPar.Var(1) + 1) / 2.0, 2);
               if (LPar.Var(1) >= 0) sd = -sd; }
-            trf = trf.RotAxis(sd, Vector3d.ZAxis);
+            trf = trf.RotAxis(sd, Vector3d.UnitZ);
         }
         if (!_pruneTest) SubstemsPerSegment /= (double)(nsplits + 1);
         return trf;
@@ -472,50 +398,4 @@ internal sealed class StemImpl : IStem
         double ratio = (Par.ScaleTree - v.Z) / (Par.ScaleTree * (1 - Par.BaseSize));
         return (r / Par.ScaleTree) < (Par.PruneWidth * Par.GetShapeRatio(ratio, TreeParams.Envelope));
     }
-
-    internal void MinMaxTest(Vector3d pt)
-    {
-        pt.SetMaxCoord(ref _maxX, ref _maxY, ref _maxZ);
-        pt.SetMinCoord(ref _minX, ref _minY, ref _minZ);
-        if (ClonedFrom != null) ClonedFrom.MinMaxTest(pt);
-        if (Parent  != null) Parent.MinMaxTest(pt);
-        else Tree.MinMaxTest(pt);
-    }
-
-    public bool TraverseTree(ITreeTraversal traversal)
-    {
-        if (traversal.EnterStem(this))
-        {
-            if (Leaves != null) foreach (var l in Leaves) if (!l.TraverseTree(traversal)) break;
-            if (Substems != null) foreach (var s in Substems) if (!s.TraverseTree(traversal)) break;
-            if (Clones != null) foreach (var c in Clones) if (!c.TraverseTree(traversal)) break;
-        }
-        return traversal.LeaveStem(this);
-    }
-
-    public IEnumerable<IStemSection> Sections()
-    {
-        foreach (var seg in Segments)
-        {
-            yield return seg;
-            foreach (var ss in seg.Subsegments)
-                yield return new SubsegmentSection(ss, seg);
-        }
-    }
-}
-
-internal sealed class SubsegmentSection : IStemSection
-{
-    private readonly SubsegmentImpl _ss;
-    private readonly SegmentImpl    _seg;
-    public SubsegmentSection(SubsegmentImpl ss, SegmentImpl seg) { _ss = ss; _seg = seg; }
-    public int            Index             => _seg.Index;
-    public double         Length            => _seg.Length;
-    public Transformation Transform         => _seg.Transform;
-    public double         LowerRadius       => _ss.Radius;
-    public double         UpperRadius       => _ss.Next?.Radius ?? _ss.Radius;
-    public Vector3d       LowerPosition     => _ss.Position;
-    public Vector3d       UpperPosition     => _ss.Next?.Position ?? _ss.Position;
-    public bool           IsLastStemSegment => _seg.IsLastStemSegment;
-    public Vector3d[]     GetSectionPoints() => _seg.GetSectionPointsAt(_ss.Radius, _ss.Position);
 }

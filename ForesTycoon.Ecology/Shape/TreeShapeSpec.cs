@@ -84,7 +84,7 @@ namespace ForesTycoon.Ecology
         {
             float d = Vigor switch { TreeVigorBand.Vigorous => 0f, TreeVigorBand.Reduced => 0.08f,
                 TreeVigorBand.Declining => 0.30f, _ => 0.60f };
-            if (Water == 0) d += 0.08f;
+            if (Drought) d += 0.08f;
             if (phase == TreeLifePhase.Senescent) d += 0.18f;
             else if (phase == TreeLifePhase.Old) d += 0.04f;
             return Math.Clamp(d, 0, 0.9f);

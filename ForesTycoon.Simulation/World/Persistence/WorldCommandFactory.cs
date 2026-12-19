@@ -7,9 +7,9 @@ namespace ForesTycoon
         public static IWorldCommand Create(WorldCommandRecord record) => record.Kind switch
         {
             WorldCommandKind.TrafficPassage => new TrafficPassageCommand(System.Text.Json.JsonSerializer.Deserialize<TrafficPassage>(record.RuleJson)),
-            WorldCommandKind.SetRuleProject => new SetRuleProjectCommand(record.RuleJson),
-            WorldCommandKind.SetBehaviors => new SetBehaviorsCommand(record.RuleJson),
-            WorldCommandKind.SetTuning => new SetTuningCommand(record.RuleJson),
+            WorldCommandKind.SetRuleProject => new SetRuleProjectCommand(RuleProject.FromJson(record.RuleJson)),
+            WorldCommandKind.SetBehaviors => new SetBehaviorsCommand(BehaviorModel.FromJson(record.RuleJson)),
+            WorldCommandKind.SetTuning => new SetTuningCommand(GameTuning.FromJson(record.RuleJson)),
             WorldCommandKind.EditElevation => new EditElevationCommand(record.A, record.B, record.C, record.D),
             // C carries the surface; old saves have 0, the asphalt every earlier road was built with.
             WorldCommandKind.RoadPath => new RoadPathCommand(record.A, record.B, record.Flag,

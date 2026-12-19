@@ -11,7 +11,8 @@ public sealed class EditorArchitectureTests
     {
         using var world = FoundationPersistenceTests.FlatWorld();
         var editor = Open(world);
-        editor.SetTuningForTest("DieselPrice", 1.20); Invoke(editor, "RecordHistory", world);
+        editor.SetTuningForTest("DieselPrice", 1.20);
+        Field<EditorDocument>(editor, "document").History.Checkpoint(force: true);
         editor.SetTuningForTest("DieselPrice", 1.21);
         editor.Undo(world); Assert.Equal(1.20, Price(editor));
         Assert.Equal(1.20, Parameter(Field<CurrentRulesView>(editor, "currentRules"), "DieselPrice"));
@@ -33,7 +34,8 @@ public sealed class EditorArchitectureTests
     {
         using var world = FoundationPersistenceTests.FlatWorld();
         var editor = Open(world);
-        editor.SetTuningForTest("DieselPrice", 1.20); Invoke(editor, "RecordHistory", world);
+        editor.SetTuningForTest("DieselPrice", 1.20);
+        Field<EditorDocument>(editor, "document").History.Checkpoint(force: true);
         editor.SetTuningForTest("DieselPrice", 1.21); editor.Undo(world);
         editor.SetTuningForTest("DieselPrice", 1.22); editor.Redo(world);
         Assert.Equal(1.22, Price(editor)); Assert.False(editor.CanRedo);

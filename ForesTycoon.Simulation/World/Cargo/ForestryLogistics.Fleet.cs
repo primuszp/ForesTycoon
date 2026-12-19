@@ -285,7 +285,7 @@ namespace ForesTycoon
                     case 2:
                         foreach (int unit in ReturnWork(truck, truck.Phase == TruckPhase.Working ? v.Route[0] : v.Route[^1])) yield return unit;
                         break;
-                    case 3 when v.TransitArrived && v.CargoAmount <= .0001f && terrain.FindNetworkDocks(truck.Home.Footprint).Contains(v.Route[^1]):
+                    case 3 when v.TransitArrived && v.CargoAmount <= .0001f && terrain.IsNetworkDock(v.Route[^1], truck.Home.Footprint):
                         Park(truck); // Releasing a physical vehicle cannot discard timber or teleport it.
                         break;
                 }

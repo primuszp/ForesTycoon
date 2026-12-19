@@ -304,7 +304,7 @@ namespace ForesTycoon
         {
             var truck=TruckOf(vehicle);
             if(truck!=null){
-                if (!AtDock(vehicle, terrain.FindNetworkDocks(new[] { truck.Source.Tile }))) return 0;
+                if (!AtDock(vehicle, [truck.Source.Tile])) return 0;
                 float limit = CargoRouting ? truck.PlannedLoad : vehicle.CargoCapacity;
                 float space = Math.Min(limit, IncomingSpace(truck, truck.Target)) - vehicle.CargoAmount;
                 requested = Math.Min(requested, Math.Max(0, space));
@@ -317,7 +317,7 @@ namespace ForesTycoon
         {
             var truck=TruckOf(vehicle);
             if(truck!=null){
-                if (MillAt(truck.Destination) is { AcceptsWood: false } || !AtDock(vehicle, DestinationDocks(truck.Destination))) {
+                if (MillAt(truck.Destination) is { AcceptsWood: false } || !AtDock(vehicle, DestinationFootprint(truck.Destination))) {
                     vehicle.Load(amount); vehicle.RouteBlocked = true; return;
                 }
                 // The share of the value goes with the share of the load (the vehicle already handed this amount over).
@@ -374,12 +374,6 @@ namespace ForesTycoon
             foreach (var line in Railways) { AdvanceTrain(line, seconds); yield return 1; }
             CloseCrossings();
             foreach (int unit in UpdateForestersWork(seconds)) yield return unit;
-        }
-        internal bool RouteConnected(Vehicle vehicle)
-        {
-            for(int i=1;i<vehicle.Route.Length;i++)
-                if(!terrain.AreNetworkNeighbours(vehicle.Route[i-1],vehicle.Route[i]))return false;
-            return true;
         }
     }
 }

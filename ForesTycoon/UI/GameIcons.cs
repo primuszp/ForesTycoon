@@ -27,7 +27,6 @@ namespace ForesTycoon
         internal static readonly uint Wood = Rgb(170, 118, 66);
         internal static readonly uint DarkWood = Rgb(110, 74, 44);
         internal static readonly uint Water = Rgb(92, 160, 220);
-        internal static readonly uint Warning = Rgb(232, 88, 70);
         internal static readonly uint Amber = Rgb(240, 186, 78);
         internal static readonly uint Earth = Rgb(150, 122, 82);
 
@@ -139,8 +138,6 @@ namespace ForesTycoon
 
 
 
-
-
         /// <summary>Unit-square drawing surface: every coordinate is a fraction of the icon size.</summary>
         private readonly struct Canvas
         {
@@ -160,13 +157,11 @@ namespace ForesTycoon
             internal void Line(float x0, float y0, float x1, float y1, uint color, float weight) =>
                 dl.AddLine(P(x0, y0), P(x1, y1), color, stroke * weight);
 
-
             internal void RectFilled(float x0, float y0, float x1, float y1, uint color, float rounding = 0f) =>
                 dl.AddRectFilled(P(x0, y0), P(x1, y1), color, rounding * size);
 
             internal void Circle(float x, float y, float r, uint color, float weight) =>
                 dl.AddCircle(P(x, y), r * size, color, 0, stroke * weight);
-
 
 
             /// <summary>Filled polygon from x,y pairs. Concave outlines are fanned from their centroid.</summary>

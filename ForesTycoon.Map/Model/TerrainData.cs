@@ -175,9 +175,5 @@ namespace ForesTycoon.Map
             int v = tile.Id % tilesPerColumn;
             return u == 0 || v == 0 || u == NodeCols - 2 || v == NodeRows - 2;
         }
-
-        public static bool TileContainsNode(Tile tile, Node node) =>
-            tile.W.Id == node.Id || tile.S.Id == node.Id ||
-            tile.E.Id == node.Id || tile.N.Id == node.Id;
     }
 }

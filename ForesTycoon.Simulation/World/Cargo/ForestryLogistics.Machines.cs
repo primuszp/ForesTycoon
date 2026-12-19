@@ -222,9 +222,6 @@ namespace ForesTycoon
             yield break;
         }
 
-        /// <summary>Skid trails changed. Paths are searched as machines move, so nothing is cached to rebuild.</summary>
-        internal void TrailsChanged() { }
-
         /// <summary>
         /// The processor's work: <paramref name="stack"/> is its receiving stack. It drives there, then fells the nearest
         /// reachable designated trees (any harvest site) and carries every load back to that stack.
@@ -792,7 +789,7 @@ namespace ForesTycoon
             {
                 int transferTile = machine.State == ForestMachineState.Loading ? source.Tile : machine.Destination;
                 if (machine.State == ForestMachineState.Unloading && MillAt(transferTile) is { AcceptsWood: false } ||
-                    !terrain.IsNetworkTile(machine.Tile) || !DestinationDocks(transferTile).Contains(machine.Tile)) {
+                    !terrain.IsNetworkDock(machine.Tile, DestinationFootprint(transferTile))) {
                     Status = "A forwarder rakodóhelye nem elérhető; a faanyag a gépnél marad."; yield break;
                 }
                 float space = machine.State == ForestMachineState.Unloading ? IncomingSpace(null, StackAt(machine.Destination)) : float.PositiveInfinity;

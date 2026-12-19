@@ -11,8 +11,7 @@ namespace ForesTycoon
             internal float OutlinePixelsPerUnit, TruckScale = 1;
             internal ITruckModel Model;
         }
-        private static readonly object stateKey = new();
-        private static FrameState State => RenderDevice.GetState(stateKey, () => new FrameState());
+        private static FrameState State => RenderDevice.GetState(static () => new FrameState());
         private static int outlineBudget { get => State.OutlineBudget; set => State.OutlineBudget = value; }
         private static float outlinePixelsPerUnit { get => State.OutlinePixelsPerUnit; set => State.OutlinePixelsPerUnit = value; }
         internal static void BeginFrame(RenderContext context, GraphicsSettings settings)

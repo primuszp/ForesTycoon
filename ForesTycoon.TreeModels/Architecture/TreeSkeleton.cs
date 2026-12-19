@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using ForesTycoon.TreeModels.Generation.Dendro.Tree;
 using OpenTK.Mathematics;
-using Vector3d = ForesTycoon.TreeModels.Generation.Dendro.Geom.Vector3d;
 
 namespace ForesTycoon.TreeModels
 {
@@ -139,41 +138,29 @@ namespace ForesTycoon.TreeModels
             internal List<int> Children = new();
         }
 
-        private sealed class Collector : DefaultTreeTraversal
+        private sealed class Collector
         {
             internal readonly List<RawStem> Raw = new();
             internal readonly List<Vector3> Leaves = new();
             internal readonly List<int> LeafOwner = new();
-            private readonly List<int> stack = new();
-            internal float Height;
-
-            public override bool EnterTree(ITree tree) { Height = (float)tree.Height; return true; }
-
-            public override bool EnterStem(IStem stem)
+            internal void Collect(StemImpl stem, int parent)
             {
-                var points = new List<Vector3>(); int index = -1;
-                foreach (var section in stem.Sections())
+                // A degenerate stem passes its own parent on to its children.
+                if (stem.Segments.Count > 0)
                 {
-                    if (index == section.Index) continue;
-                    index = section.Index;
-                    if (points.Count == 0) points.Add(Convert(section.LowerPosition));
-                    points.Add(Convert(section.UpperPosition));
+                    var points = new List<Vector3>(stem.Segments.Count + 1) { Convert(stem.Segments[0].LowerPosition) };
+                    foreach (var segment in stem.Segments) points.Add(Convert(segment.UpperPosition));
+                    int id = Raw.Count;
+                    Raw.Add(new RawStem { Parent = parent, Level = stem.Level, Points = points,
+                        Fork = parent >= 0 && Raw[parent].Level == stem.Level });
+                    if (parent >= 0) Raw[parent].Children.Add(id);
+                    parent = id;
                 }
-                int parent = stack.Count > 0 ? stack[^1] : -1;
-                if (points.Count < 2) { stack.Add(parent); return true; } // degenerate stem: its children adopt the grandparent
-                int id = Raw.Count;
-                Raw.Add(new RawStem { Parent = parent, Level = stem.Level, Points = points, Fork = parent >= 0 && Raw[parent].Level == stem.Level });
-                if (parent >= 0) Raw[parent].Children.Add(id);
-                stack.Add(id);
-                return true;
-            }
 
-            public override bool LeaveStem(IStem stem) { stack.RemoveAt(stack.Count - 1); return true; }
-
-            public override bool VisitLeaf(ILeaf leaf)
-            {
-                if (stack.Count > 0 && stack[^1] >= 0) { Leaves.Add(Convert(leaf.Transform.GetT())); LeafOwner.Add(stack[^1]); }
-                return true;
+                if (parent >= 0 && stem.Leaves != null)
+                    foreach (var leaf in stem.Leaves) { Leaves.Add(Convert(leaf)); LeafOwner.Add(parent); }
+                if (stem.Substems != null) foreach (var child in stem.Substems) Collect(child, parent);
+                if (stem.Clones != null) foreach (var clone in stem.Clones) Collect(clone, parent);
             }
 
             private static Vector3 Convert(Vector3d p) => new((float)p.X, (float)p.Y, (float)p.Z);
@@ -183,7 +170,7 @@ namespace ForesTycoon.TreeModels
         internal static TreeSkeleton From(TreeImpl tree, int variant, int maxLeaves, int maxLimbs = 70, int maxTwigs = 200)
         {
             var collector = new Collector();
-            tree.TraverseTree(collector);
+            foreach (var trunk in tree.Trunks) collector.Collect(trunk, -1);
             var raw = Prune(collector, maxLimbs, maxTwigs);
             int count = raw.Count;
             // 1. Give every parent a vertex exactly where each child leaves it.
@@ -233,7 +220,7 @@ namespace ForesTycoon.TreeModels
 
             // 1b. Rich parameter sets carry far more vertices than a low-poly mesh can show: keep the
             // vertices that bend the axis by more than a sliver and every vertex a child leaves from.
-            float tolerance = 0.012f * Math.Max(collector.Height, 1e-4f);
+            float tolerance = 0.012f * Math.Max((float)tree.Height, 1e-4f);
             for (int i = 0; i < count; i++)
             {
                 var source = points[i];
@@ -301,7 +288,7 @@ namespace ForesTycoon.TreeModels
             int top = Math.Min(keep, Math.Max(1, keep / 10));
             float leafRadius = 0;
             for (int i = keep - top; i < keep; i++) leafRadius += reach[i] / top;
-            float height = Math.Max(collector.Height, 1e-4f);
+            float height = Math.Max((float)tree.Height, 1e-4f);
             // 5. Dieback ranking: the upper, outer and (randomly) unlucky branches go first.
             var stems = new Stem[count];
             float maxReach = Math.Max(leafRadius, 1e-4f);

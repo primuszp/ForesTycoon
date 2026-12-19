@@ -222,6 +222,7 @@ public class WorldLifecycleTests
     [Theory]
     [InlineData(null)] [InlineData("")] [InlineData("forestycoon-simulation/future")]
     [InlineData("forestycoon-simulation/2026-10-31.4")] [InlineData("forestycoon-simulation/2026-12-12.3")]
+    [InlineData("forestycoon-simulation/2026-12-16.1")]
     public void IncompatibleRulesRuntimeIsRejectedWithoutChangingWorld(string? version)
     {
         using var world = Create(); world.Update(0.3); world.QueueWeather(WeatherPreset.Storm, 24, 20);

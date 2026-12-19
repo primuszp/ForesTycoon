@@ -175,7 +175,7 @@
       "sources": [
         {
           "file": "ForesTycoon.Simulation/World/SimulationWorld.Behaviors.cs",
-          "symbol": "ExecuteBehaviors"
+          "symbol": "ApplyBehaviorsWork"
         }
       ],
       "parameters": [],
@@ -361,8 +361,8 @@
       ],
       "sources": [
         {
-          "file": "ForesTycoon.Simulation/World/SimulationWorld.cs",
-          "symbol": "ExecuteElevationEdit"
+          "file": "ForesTycoon.Map/Terrain/TerrainMap.Editing.cs",
+          "symbol": "EditElevationAtNodeWork"
         }
       ],
       "parameters": [],
@@ -2506,8 +2506,8 @@
       ],
       "sources": [
         {
-          "file": "ForesTycoon.Simulation/World/SimulationWorld.cs",
-          "symbol": "ExecuteRoadPath"
+          "file": "ForesTycoon.Simulation/World/SimulationWorld.CommandWork.cs",
+          "symbol": "RoadCommandWork"
         },
         {
           "file": "ForesTycoon.Rules/GameRules/default.project.json",
@@ -2635,8 +2635,8 @@
       ],
       "sources": [
         {
-          "file": "ForesTycoon.Simulation/World/SimulationWorld.cs",
-          "symbol": "ExecuteRoadRepair"
+          "file": "ForesTycoon.Map/Terrain/TerrainMap.Roads.cs",
+          "symbol": "RepairRoadPathWork"
         },
         {
           "file": "ForesTycoon.Rules/GameRules/default.project.json",
@@ -2803,8 +2803,8 @@
       ],
       "sources": [
         {
-          "file": "ForesTycoon.Simulation/World/SimulationWorld.cs",
-          "symbol": "ExecuteSkidTrailPath"
+          "file": "ForesTycoon.Map/Terrain/TerrainMap.SkidTrails.cs",
+          "symbol": "MarkConnectedSkidTrailPathWork"
         },
         {
           "file": "ForesTycoon.Rules/GameRules/default.project.json",

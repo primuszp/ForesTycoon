@@ -64,7 +64,6 @@ namespace ForesTycoon.Ecology
                 p.Value.Loads.Take(p.Value.Count).ToArray(), p.Value.Ids.Take(p.Value.Count).ToArray(),
                 p.Value.Geometry.Take(p.Value.Count).ToArray(), p.Value.Stand)).ToArray(), revision, year, cursor, published,
             snapshotRepairs.ToArray(), resourceRepairs.ToArray());
-        internal void Restore(PreparationCheckpoint s, ForestTreeStore store, int tileCount) => SimulationWork.Complete(RestoreWork(s, store, tileCount));
 
         internal IEnumerable<int> RestoreWork(PreparationCheckpoint s, ForestTreeStore store, int tileCount)
         {

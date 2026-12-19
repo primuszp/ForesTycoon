@@ -11,7 +11,6 @@ namespace ForesTycoon
                 throw new ArgumentOutOfRangeException(nameof(preset));
             this.preset=preset;this.intensity=intensity;this.duration=duration;
         }
-        public void Execute(IWorldCommandTarget world)=>world.ExecuteWeather(preset,intensity,duration);
         public WorldCommandRecord ToRecord(ulong tick)=>new(tick,WorldCommandKind.SetWeather,(int)preset,intensity,duration,0,false);
     }
 }

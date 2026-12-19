@@ -1,10 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace ForesTycoon.TreeModels.Generation.Dendro.Params;
 
@@ -31,7 +27,6 @@ public class LevelParams
     public double NRotate;
     public double NRotateV;
 
-    public int    MeshPoints;
     public double SplitErrorValue;
     public double SubstemErrorValue;
 

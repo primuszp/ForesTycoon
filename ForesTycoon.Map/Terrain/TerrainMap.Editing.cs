@@ -13,63 +13,38 @@ namespace ForesTycoon.Map
         public int SelectedNodeId => actualNode?.Id ?? -1;
         internal Node SelectedNode => actualNode;
 
-        /// <summary>
-        /// Ecsetes terepszerkesztés a kijelölt (hover) node körül: korong alakú
-        /// terület, sugár = radius (0 = csak a középpont), erősség = ismétlésszám.
-        /// A hidrológiát csak egyszer, a végén építi újra.
-        /// </summary>
-        public int[] EditElevation(int delta, int radius, int strength) { var result = new WorkResult<int[]>(); SimulationWork.Complete(EditElevationWork(delta, radius, strength, result)); return result.Value; }
-
-        private IEnumerable<int> EditElevationWork(int delta, int radius, int strength, WorkResult<int[]> result)
+        public int[] EditElevationAtNode(int nodeId, int delta, int radius, int strength)
         {
-            result.Value = Array.Empty<int>();
-            if (actualNode == null || delta == 0 || radius < 0 || strength <= 0) yield break;
+            var result = new WorkResult<int[]>();
+            SimulationWork.Complete(EditElevationAtNodeWork(nodeId, delta, radius, strength, result));
+            return result.Value;
+        }
 
-            Node center = actualNode;
-            int cu = center.U, cv = center.V;
-
-            // Az ElevationManager kaszkádja tartja a TT-invariánst (szomszédos sarkok max 1
-            // eltérés) → a terep mindig érvényes. Az út alatt is alakítható a terep: a
-            // befagyasztott vezetőfelület (roadSurfaceW) a helyén marad, a rést a foundation
-            // tölti ki — ezért itt NINCS út-freeze.
+        // Brush edits and editor targets both flush once and return changed tile IDs in map order.
+        private IEnumerable<int> ApplyElevationWork(IEnumerable<int> edits, WorkResult<int[]> result, Node center = null)
+        {
             var changedTiles = new HashSet<int>();
             elevationEditTiles = changedTiles;
-            suppressHydrologyRebuild = true;
             try
             {
-                for (int du = -radius; du <= radius; du++)
-                    for (int dv = -radius; dv <= radius; dv++)
-                    {
-                        yield return 1;
-                        if ((long)du * du + (long)dv * dv > (long)radius * radius) continue;
-                        if (!data.CheckNode(cu + du, cv + dv)) continue;
-
-                        Node n = GetNode(cu + du, cv + dv);
-                        for (int s = 0; s < strength; s++)
-                            foreach (int unit in RaiseOrLowerWork(n, delta)) yield return unit;
-                    }
+                foreach (int unit in edits) yield return unit;
             }
             finally
             {
-                suppressHydrologyRebuild = false;
                 elevationEditTiles = null;
                 if (changedTiles.Count > 0) EditsFlushed?.Invoke();
             }
-
-            actualNode = center;
+            if (center != null) actualNode = center;
             if (changedTiles.Count == 0) yield break;
             foreach (int unit in RebuildHydrologyWork()) yield return unit;
-            // Walking IDs is bounded and gives the same sorted result without a full sort.
-            var ordered = new List<int>(changedTiles.Count);
-            for (int id = 0; id < tiles.Length; id++) { if (changedTiles.Contains(id)) ordered.Add(id); yield return 1; }
-            result.Value = ordered.ToArray();
-        }
-
-        public int[] EditElevationAtNode(int nodeId, int delta, int radius, int strength)
-        {
-            if (nodeId < 0 || nodeId >= nodes.Length) return Array.Empty<int>();
-            actualNode = nodes[nodeId];
-            return EditElevation(delta, radius, strength);
+            var ordered = new int[changedTiles.Count];
+            int index = 0;
+            for (int id = 0; id < tiles.Length; id++)
+            {
+                if (changedTiles.Contains(id)) ordered[index++] = id;
+                yield return 1;
+            }
+            result.Value = ordered;
         }
 
         /// <summary>Preview the same atomic one-corner step that the radius-zero brush commits.</summary>
@@ -87,14 +62,23 @@ namespace ForesTycoon.Map
             result.Value = Array.Empty<int>();
             if ((uint)nodeId >= (uint)nodes.Length) yield break;
             actualNode = nodes[nodeId];
-            // Clip traversal to the finite grid even for oversized brush requests.
+            if (delta == 0 || radius < 0 || strength <= 0) yield break;
             radius = Math.Min(radius, Math.Max(nodeCols, nodeRows) * 2);
-            foreach (int unit in EditElevationWork(delta, radius, strength, result)) yield return unit;
+            foreach (int unit in ApplyElevationWork(BrushWork(actualNode, delta, radius, strength), result, actualNode))
+                yield return unit;
         }
 
-        private void RaiseOrLowerSelected(int delta)
+        private IEnumerable<int> BrushWork(Node center, int delta, int radius, int strength)
         {
-            if (actualNode != null) RaiseOrLower(actualNode, delta);
+            for (int du = Math.Max(-radius, -center.U); du <= Math.Min(radius, nodeCols - 1 - center.U); du++)
+                for (int dv = Math.Max(-radius, -center.V); dv <= Math.Min(radius, nodeRows - 1 - center.V); dv++)
+                {
+                    yield return 1;
+                    if ((long)du * du + (long)dv * dv > (long)radius * radius) continue;
+                    Node node = GetNode(center.U + du, center.V + dv);
+                    for (int s = 0; s < strength; s++)
+                        foreach (int unit in RaiseOrLowerWork(node, delta)) yield return unit;
+                }
         }
 
         // OpenTTD-stílusú terraform (terraform_cmd.cpp): egy sarkot delta-val mozdít, és
@@ -102,8 +86,6 @@ namespace ForesTycoon.Map
         // szomszédos sarok eltérése ≤1 (a szemközti sarok 2-vel is → meredek, érvényes).
         // A változásokat előbb egy pending-térképbe gyűjti; ha bármelyik a [0, MaxHeight]
         // korláton kívülre esne, az EGÉSZ művelet elbukik és semmi nem változik (atomikus).
-        private void RaiseOrLower(Node corner, int delta) => SimulationWork.Complete(RaiseOrLowerWork(corner, delta));
-
         private IEnumerable<int> RaiseOrLowerWork(Node corner, int delta)
         {
             var planned = new WorkResult<Dictionary<int, int>>();
@@ -127,8 +109,6 @@ namespace ForesTycoon.Map
             if (!generatingTerrain) foreach (int unit in ApplyNodeChangesWork(changed)) yield return unit;
         }
 
-
-
         private IEnumerable<int> ValidateRoadsAgainstPendingTerrainWork(Dictionary<int, int> pending, WorkResult<bool> result, bool allowVegetation = false)
         {
             result.Value = true;
@@ -137,34 +117,18 @@ namespace ForesTycoon.Map
             int HeightOf(Node nd) => pending.TryGetValue(nd.Id, out int v) ? v : nd.W;
             Tile[] nodeTiles = new Tile[4];
 
-            // Út-csempe csomópontok (Node) magasságának módosítása tilos!
-            foreach (KeyValuePair<int, int> kv in pending)
-            {
-                yield return 1;
-                Node node = data.Nodes[kv.Key];
-                if (kv.Value != node.W)
-                {
-                    int nodeTileCount = data.GetTilesByNode(node, nodeTiles);
-                    for (int i = 0; i < nodeTileCount; i++)
-                    {
-                        Tile tile = nodeTiles[i];
-                        if (IsTerrainEditBlocked(tile.Id, allowVegetation))
-                        { result.Value = false; yield break; }
-                    }
-                }
-            }
-
-            HashSet<int> affectedRoadTiles = new HashSet<int>();
-
-            foreach (int nodeId in pending.Keys)
+            var affectedRoadTiles = new HashSet<int>();
+            foreach (var (nodeId, height) in pending)
             {
                 yield return 1;
                 Node node = data.Nodes[nodeId];
-                int nodeTileCount = data.GetTilesByNode(node, nodeTiles);
-                for (int i = 0; i < nodeTileCount; i++)
+                int count = data.GetTilesByNode(node, nodeTiles);
+                for (int i = 0; i < count; i++)
                 {
-                    Tile tile = nodeTiles[i];
-                    if (roads.Has(tile.Id)) affectedRoadTiles.Add(tile.Id);
+                    int id = nodeTiles[i].Id;
+                    if (node.W != height && IsTerrainEditBlocked(id, allowVegetation))
+                    { result.Value = false; yield break; }
+                    if (roads.Has(id)) affectedRoadTiles.Add(id);
                 }
             }
 

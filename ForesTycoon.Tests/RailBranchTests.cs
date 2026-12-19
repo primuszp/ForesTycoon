@@ -220,7 +220,7 @@ public sealed class RailBranchTests
 
         // Repaired, the truck clears the crossing and the train runs over it; a second truck now stops before it.
         truck.Broken = false;
-        Vehicle second = null;
+        Vehicle? second = null;
         bool stopped = false;
         for (int i = 0; i < 30 * 600 && train.Delivered == 0; i++) {
             world.Update(1d / 30);

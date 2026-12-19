@@ -7,33 +7,11 @@ public sealed record AlgorithmPort(string Name, string Owner, int Position, stri
 /// <summary>A lossless presentation of existing graph IDs. No inferred operation replaces the original graph.</summary>
 public static class AlgorithmSemantics
 {
-    private static readonly Dictionary<string, string> Names = new() {
-        ["Block"] = "Műveletek sorrendben", ["IfStatement"] = "Feltételes elágazás", ["ElseClause"] = "Különben",
-        ["ForStatement"] = "Számlálós ismétlés", ["ForEachStatement"] = "Objektumok bejárása", ["WhileStatement"] = "Ismétlés feltétellel",
-        ["DoStatement"] = "Ismétlés, majd ellenőrzés", ["ReturnStatement"] = "Eredmény visszaadása",
-        ["ExpressionStatement"] = "Művelet", ["InvocationExpression"] = "Eljárás meghívása", ["ArgumentList"] = "Hívás bemenetei",
-        ["Argument"] = "Bemeneti érték", ["SimpleAssignmentExpression"] = "Állapot / érték beállítása",
-        ["AddAssignmentExpression"] = "Érték növelése", ["SubtractAssignmentExpression"] = "Érték csökkentése", ["MultiplyAssignmentExpression"] = "Érték szorzása", ["DivideAssignmentExpression"] = "Érték osztása",
-        ["VariableDeclaration"] = "Változók", ["VariableDeclarator"] = "Változó létrehozása", ["EqualsValueClause"] = "Kezdőérték",
-        ["LocalDeclarationStatement"] = "Helyi változó", ["ArrowExpressionClause"] = "Eredmény képlete",
-        ["ConditionalExpression"] = "Választás feltétel alapján", ["IdentifierName"] = "Változó / adat", ["NumericLiteralExpression"] = "Szám",
-        ["StringLiteralExpression"] = "Szöveg", ["MemberAccessExpression"] = "Objektum adata / művelete",
-        ["SimpleMemberAccessExpression"] = "Objektum adata / művelete", ["ObjectCreationExpression"] = "Új objektum",
-        ["MethodDeclaration"] = "Eljárás", ["ClassDeclaration"] = "Objektumtípus", ["PropertyDeclaration"] = "Tulajdonság",
-        ["ParameterList"] = "Eljárás bemenetei", ["Parameter"] = "Bemenet", ["SwitchStatement"] = "Többágú döntés",
-        ["SwitchSection"] = "Döntési ág", ["TryStatement"] = "Művelet hibakezeléssel", ["CatchClause"] = "Hiba esetén",
-        ["JsonObject"] = "Adatdefiníció", ["JsonArray"] = "Adatlista", ["JsonProperty"] = "Adatmező", ["JsonNumber"] = "Számadat",
-        ["JsonString"] = "Szövegadat", ["JsonTrue"] = "Igaz", ["JsonFalse"] = "Hamis", ["JsonNull"] = "Üres adat",
-        ["AddExpression"] = "Összeg", ["SubtractExpression"] = "Különbség", ["MultiplyExpression"] = "Szorzat", ["DivideExpression"] = "Hányados",
-        ["GreaterThanExpression"] = "Nagyobb-e?", ["LessThanExpression"] = "Kisebb-e?", ["EqualsExpression"] = "Egyenlő-e?",
-        ["LogicalAndExpression"] = "Mindkét feltétel", ["LogicalOrExpression"] = "Legalább egy feltétel", ["ParenthesizedExpression"] = "Részképlet"
-    };
     private static readonly Dictionary<string, string> Binary = new() { ["+"] = "AddExpression", ["-"] = "SubtractExpression", ["*"] = "MultiplyExpression", ["/"] = "DivideExpression", ["%"] = "ModuloExpression",
         [">"] = "GreaterThanExpression", ["<"] = "LessThanExpression", [">="] = "GreaterThanOrEqualExpression", ["<="] = "LessThanOrEqualExpression", ["=="] = "EqualsExpression", ["!="] = "NotEqualsExpression",
         ["&&"] = "LogicalAndExpression", ["||"] = "LogicalOrExpression", ["&"] = "BitwiseAndExpression", ["|"] = "BitwiseOrExpression", ["^"] = "ExclusiveOrExpression", ["<<"] = "LeftShiftExpression", [">>"] = "RightShiftExpression", ["??"] = "CoalesceExpression" };
     private static readonly Dictionary<string, string> Assignments = new() { ["="] = "SimpleAssignmentExpression", ["+="] = "AddAssignmentExpression", ["-="] = "SubtractAssignmentExpression", ["*="] = "MultiplyAssignmentExpression", ["/="] = "DivideAssignmentExpression", ["%="] = "ModuloAssignmentExpression" };
     public static readonly string[] Types = { "double", "float", "int", "long", "bool", "string", "decimal", "object", "byte", "short", "uint", "ulong" };
-    public static string[] Operators(AlgorithmNode node) => Binary.ContainsValue(node.Kind) ? Binary.Keys.ToArray() : Assignments.ContainsValue(node.Kind) ? Assignments.Keys.ToArray() : Array.Empty<string>();
     public static void SetOperator(AlgorithmNode node, IReadOnlyDictionary<string, AlgorithmNode> index, string operation)
     {
         var options = Binary.ContainsValue(node.Kind) ? Binary : Assignments;
@@ -46,9 +24,6 @@ public static class AlgorithmSemantics
         if (node.Kind != "PredefinedType" || node.Children.Count != 1 || !Types.Contains(type)) throw new ArgumentException("Nem támogatott egyszerű típus.");
         var token = SyntaxFactory.ParseToken(type); var target = index[node.Children[0]]; target.Kind = token.Kind().ToString(); target.Text = type;
     }
-    public static string Name(AlgorithmNode node) => Names.TryGetValue(node.Kind, out var name) ? name
-        : node.Token ? node.Kind switch { "NumericLiteralToken" => "Szám", "IdentifierToken" => "Név", "StringLiteralToken" => "Szöveg", _ => "Jel / érték" }
-        : "Részletes művelet · " + node.Kind;
     public static AlgorithmPort[] Ports(AlgorithmNode node, IReadOnlyDictionary<string, AlgorithmNode> index)
     {
         var children = node.Children.Select((id, i) => new AlgorithmPort("", node.Id, i, id))
@@ -70,18 +45,6 @@ public static class AlgorithmSemantics
             : node.Kind == "JsonProperty" ? "Érték"
             : node.Kind.EndsWith("Expression") && children.Length == 2 ? (i == 0 ? "Bal oldali érték" : "Jobb oldali érték")
             : "Elem " + (i + 1) }).ToArray();
-    }
-    public static string Summary(string id, IReadOnlyDictionary<string, AlgorithmNode> index, int limit = 110)
-    {
-        var tokens = new List<string>(); var active = new HashSet<string>(); int count = 0;
-        void Visit(string target, int depth) {
-            if (depth > 40 || count++ > 80 || !active.Add(target) || !index.TryGetValue(target, out var node)) return;
-            if (node.Token || node.Kind.StartsWith("Json")) { if (node.Text.Length > 0) tokens.Add(node.Text); }
-            if (!node.Token) foreach (string child in node.Children) Visit(child, depth + 1);
-            active.Remove(target);
-        }
-        Visit(id, 0); string text = string.Join(" ", tokens).Replace('\n', ' ').Replace('\r', ' ');
-        return text.Length > limit ? text[..limit] + "…" : text;
     }
     public static AlgorithmNode[] Values(string id, IReadOnlyDictionary<string, AlgorithmNode> index)
     {

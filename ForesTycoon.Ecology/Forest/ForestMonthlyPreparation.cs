@@ -75,10 +75,6 @@ namespace ForesTycoon.Ecology
                 if (resourcePending.Add(observer)) resourceRepairs.Enqueue(observer);
         }
 
-        internal void Advance(IForestHabitat habitat, ForestTreeStore store, ulong currentRevision,
-            double targetYear, double secondsUntilMonth, ForesTycoon.Rules.EcologyResponseProgram rules = null)
-            => SimulationWork.Complete(AdvanceWork(habitat, store, currentRevision, targetYear, secondsUntilMonth, rules));
-
         internal IEnumerable<int> AdvanceWork(IForestHabitat habitat, ForestTreeStore store, ulong currentRevision,
             double targetYear, double secondsUntilMonth, ForesTycoon.Rules.EcologyResponseProgram rules = null)
         {

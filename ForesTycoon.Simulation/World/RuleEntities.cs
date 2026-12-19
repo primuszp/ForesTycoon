@@ -462,23 +462,15 @@ partial class SimulationWorld
                 for (int i = 0; i < count; i++) { neighbour.Bind(World, ids[i]); neighbour.Invalidate(); yield return neighbour; }
             }
         }
-        public IEnumerable<ITree> Trees
+        public IEnumerable<ITree> Trees => OnTile(trees ??= new());
+        public IEnumerable<IStump> Stumps => OnTile(stumps ??= new());
+
+        private IEnumerable<T> OnTile<T>(T view) where T : ForestView
         {
-            get {
-                if (World.forest == null || !World.forest.IndividualTrees.TryGet(Id, out var patch)) yield break;
-                trees ??= new(); int tile = Id;
-                trees.Trees = Enumerable.Range(0, patch.Count).Select(i => (tile, i)).ToArray();
-                for (int i = 0; i < trees.Trees.Length; i++) { trees.Bind(World, i); yield return trees; }
-            }
-        }
-        public IEnumerable<IStump> Stumps
-        {
-            get {
-                if (World.forest == null || !World.forest.IndividualTrees.TryGet(Id, out var patch) || patch.Stumps == null) yield break;
-                stumps ??= new(); int tile = Id;
-                stumps.Stumps = Enumerable.Range(0, patch.Stumps.Count).Select(i => (tile, i)).ToArray();
-                for (int i = 0; i < stumps.Stumps.Length; i++) { stumps.Bind(World, i); yield return stumps; }
-            }
+            if (World.forest == null || !World.forest.IndividualTrees.TryGet(Id, out var patch)) yield break;
+            view.LocalTile = Id;
+            int count = view.Count(patch);
+            for (int i = 0; i < count; i++) { view.Bind(World, i); yield return view; }
         }
     }
 
@@ -535,70 +527,95 @@ partial class SimulationWorld
         public ITile Tile { get { tile.Bind(World, Id); tile.Invalidate(); return tile; } }
     }
 
-    private sealed class RoadView : RuleView, IRoad
+    private abstract class NetworkView : RuleView
     {
         private readonly TileView tile = new();
-        internal override int[] Elements() => World.Map.RoadTiles.OrderBy(id => id).ToArray();
+        protected abstract bool Contains(int id);
+        protected abstract int Count { get; }
         internal override IEnumerable<int> PrepareElementsWork()
         {
-            if (World.Map.RoadCount == 0) { PreparedElements = Array.Empty<int>(); yield break; }
-            var ids = new List<int>();
+            if (Count == 0) { PreparedElements = Array.Empty<int>(); yield break; }
+            var ids = new int[Count];
+            int n = 0;
             for (int id = 0; id < World.Map.Tiles.Count; id++) {
-                if (World.Map.IsRoadTile(id)) ids.Add(id);
+                if (Contains(id)) ids[n++] = id;
                 yield return 1;
             }
-            PreparedElements = ids.ToArray();
+            PreparedElements = ids;
         }
         internal override int Size() => World.Map.Tiles.Count;
+        public ITile Tile { get { tile.Bind(World, Id); tile.Invalidate(); return tile; } }
+    }
+
+    private sealed class RoadView : NetworkView, IRoad
+    {
+        protected override bool Contains(int id) => World.Map.IsRoadTile(id);
+        protected override int Count => World.Map.RoadCount;
+        internal override int[] Elements() => World.Map.RoadTiles.Order().ToArray();
         public double Condition { get => World.Map.GetRoadCondition(Id); set => World.Map.SetRoadCondition(Id, (float)value); }
         public RoadPaving Surface => World.Map.GetRoadPaving(Id);
         public double RainIntensity => (float)Math.Clamp(World.Environment.LiquidRainAt(Id) / 20, 0, 1);
-        public ITile Tile { get { tile.Bind(World, Id); tile.Invalidate(); return tile; } }
     }
 
-    private sealed class TrailView : RuleView, ITrail
+    private sealed class TrailView : NetworkView, ITrail
     {
-        private readonly TileView tile = new();
-        internal override int[] Elements() => World.Map.SkidTrailTiles.OrderBy(id => id).ToArray();
-        internal override IEnumerable<int> PrepareElementsWork()
-        {
-            if (World.Map.SkidTrailCount == 0) { PreparedElements = Array.Empty<int>(); yield break; }
-            var ids = new List<int>();
-            for (int id = 0; id < World.Map.Tiles.Count; id++) {
-                if (World.Map.IsSkidTrail(id)) ids.Add(id);
-                yield return 1;
-            }
-            PreparedElements = ids.ToArray();
-        }
-        internal override int Size() => World.Map.Tiles.Count;
+        protected override bool Contains(int id) => World.Map.IsSkidTrail(id);
+        protected override int Count => World.Map.SkidTrailCount;
+        internal override int[] Elements() => World.Map.SkidTrailTiles.Order().ToArray();
         public double Wear { get => World.Map.GetSkidTrailWear(Id); set => World.Map.SetSkidTrailState(Id, (float)value, World.Map.GetSkidTrailIdle(Id)); }
         public double IdleYears { get => World.Map.GetSkidTrailIdle(Id); set => World.Map.SetSkidTrailState(Id, World.Map.GetSkidTrailWear(Id), (float)value); }
-        public ITile Tile { get { tile.Bind(World, Id); tile.Invalidate(); return tile; } }
         public bool Remove() => World.Map.RemoveSkidTrail(Id);
     }
 
-    private sealed class TopologyCache
+    // Whole-world rules visit tiles in order and each patch backwards so removals are safe.
+    // Tile summaries and growth already know the patch and address it directly in forward order.
+    private abstract class ForestView : RuleView
     {
-        private ForestTreeStore store;
-        private ulong storage, version;
-        internal bool Matches(ForestTreeStore current) => ReferenceEquals(store, current)
-            && storage == current.StorageEpoch && version == current.TopologyVersion;
-        internal void Remember(ForestTreeStore current) { store = current; storage = current.StorageEpoch; version = current.TopologyVersion; }
+        private readonly TileView tile = new();
+        private (ForestTreeStore Store, ulong Storage, ulong Version) topology;
+        private (int Tile, int Index)[] positions = [];
+        internal int LocalTile = -1;
+        protected (int Tile, int Index) Position => LocalTile >= 0 ? (LocalTile, Id) : positions[Id];
+        protected ForestTreeStore.Patch Patch {
+            get { World.forest.IndividualTrees.TryGet(Position.Tile, out var patch); return patch; }
+        }
+        public ITile Tile { get { tile.Bind(World, Position.Tile); return tile; } }
+        internal abstract int Count(ForestTreeStore.Patch patch);
+        protected virtual int? Total => null;
+        internal override int Size() => PreparedElements?.Length ?? 0;
+        internal override int[] Elements() { SimulationWork.Complete(PrepareElementsWork()); return PreparedElements; }
+
+        internal override IEnumerable<int> PrepareElementsWork()
+        {
+            var store = World.forest.IndividualTrees;
+            var revision = (store, store.StorageEpoch, store.TopologyVersion);
+            if (PreparedElements != null && topology == revision) { yield return 1; yield break; }
+            if (Total is not int count) {
+                count = 0;
+                foreach (var pair in store.Patches) { count += Count(pair.Value); yield return 1; }
+            }
+            var next = new (int, int)[count];
+            var elements = new int[count];
+            int n = 0;
+            for (int id = 0; id < World.Map.Tiles.Count; id++) {
+                yield return 1;
+                if (!store.TryGet(id, out var patch)) continue;
+                for (int i = Count(patch) - 1; i >= 0; i--) {
+                    next[n] = (id, i); elements[n] = n; n++; yield return 1;
+                }
+            }
+            positions = next;
+            PreparedElements = elements;
+            tile.Invalidate();
+            topology = revision;
+        }
     }
 
-    private sealed class TreeView : RuleView, ITree
+    private sealed class TreeView : ForestView, ITree
     {
-        private readonly TopologyCache topology = new();
-        internal (int Tile, int Index)[] Trees = Array.Empty<(int, int)>();
-        private readonly TileView tile = new();
-        private ref ForestTree Tree
-        {
-            get {
-                var (t, i) = Trees[Id];
-                World.forest.IndividualTrees.TryGet(t, out var patch);
-                return ref patch.Trees[i];
-            }
-        }
+        protected override int? Total => World.forest.IndividualTreeCount;
+        internal override int Count(ForestTreeStore.Patch patch) => patch.Count;
+        private ref ForestTree Tree => ref Patch.Trees[Position.Index];
         public double TreeId => Tree.Id;
         public double Age => Tree.Age(World.RuleEvaluationYear);
         public double Health {
@@ -607,16 +624,15 @@ partial class SimulationWorld
                 float next = (float)Math.Clamp(value, 0, 1);
                 if (Tree.Health == next) return;
                 Tree = Tree with { Health = next };
-                World.forest.NotifyCompetitionRuleEdit(Trees[Id].Tile);
+                World.forest.NotifyCompetitionRuleEdit(Position.Tile);
             }
         }
-        public ITile Tile { get { tile.Bind(World, Trees[Id].Tile); return tile; } }
         // Size is state anchored at a year; writing it re-anchors the tree there, and growth continues from the new size.
         public double Height { get => Tree.At(World.RuleEvaluationYear).Height; set => Resize(d => d with { Height = (float)Math.Max(0, value) }); }
         public double Diameter { get => Tree.At(World.RuleEvaluationYear).Diameter; set => Resize(d => d with { Diameter = (float)Math.Max(0, value) }); }
         private void Resize(Func<ForestTreeDimensions, ForestTreeDimensions> change)
         {
-            var (t, i) = Trees[Id];
+            var (t, i) = Position;
             if (!World.forest.IndividualTrees.TryGet(t, out var patch)) return;
             var settled = patch.Trees[i].Settle(World.RuleEvaluationYear);
             patch.Trees[i] = settled with { Dimensions = change(settled.Dimensions) };
@@ -629,7 +645,7 @@ partial class SimulationWorld
         public double Space => Tree.Resources.Space;
         public double LightResponse => Tree.Resources.LightResponse(Tree.Species, World.forest.ResponseRules);
         public double ResourceLimit => Tree.Resources.Limitation(Tree.Species, World.forest.ResponseRules);
-        public double Fitness => World.forest.SiteFitness(Tree.Species, Trees[Id].Tile);
+        public double Fitness => World.forest.SiteFitness(Tree.Species, Position.Tile);
         private readonly List<(float Diameter, float Height, uint Seed, ulong Id)> cohort = new();
         private readonly Dictionary<ulong, double> ranks = new();
         private ForestTreeStore.Patch rankedPatch;
@@ -638,7 +654,7 @@ partial class SimulationWorld
         public double RelativeAge => Age / ForestSpeciesProfile.For(Tree.Species).MatureAgeYears;
         public double PlantingRank {
             get {
-                int id = Trees[Id].Tile;
+                int id = Position.Tile;
                 var forest = World.forest;
                 if (!forest.TryGetPlantation(id, out var planting) || !planting.Contains(Tree)) return 0;
                 forest.IndividualTrees.TryGet(id, out var patch);
@@ -659,12 +675,12 @@ partial class SimulationWorld
             }
         }
         public double MaximumAge => ForestSpeciesProfile.For(Tree.Species).MaximumAgeYears;
-        public bool Die() { var (tile, index) = Trees[Id]; World.forest.KillIndividual(tile, index, World.RuleEvaluationYear); return false; }
+        public bool Die() { var (tile, index) = Position; World.forest.KillIndividual(tile, index, World.RuleEvaluationYear); return false; }
         public double DiameterGrowth { get => Tree.AnnualGrowth.Diameter; set => SetRate(d => d with { Diameter = (float)Math.Clamp(value, 0, 100) }); }
         public double HeightGrowth { get => Tree.AnnualGrowth.Height; set => SetRate(d => d with { Height = (float)Math.Clamp(value, 0, 100) }); }
         public double CrownGrowth { get => Tree.AnnualGrowth.CrownRadius; set => SetRate(d => d with { CrownRadius = (float)Math.Clamp(value, 0, 100) }); }
         private void SetRate(Func<ForestTreeDimensions, ForestTreeDimensions> change) {
-            var (t, i) = Trees[Id]; World.forest.SetIndividualRate(t, i, World.RuleEvaluationYear, change);
+            var (t, i) = Position; World.forest.SetIndividualRate(t, i, World.RuleEvaluationYear, change);
             if (!World.growthRuleActive) World.forest.NotifyCompetitionRuleEdit(t);
         }
         public double CrownRadius { get => Tree.At(World.RuleEvaluationYear).CrownRadius; set => Resize(d => d with { CrownRadius = (float)Math.Max(0, value) }); }
@@ -675,114 +691,58 @@ partial class SimulationWorld
         public double CrownSpread => ForestSpeciesTraits.For(Tree.Species).CrownSpread;
         public double YearFraction => World.RuleEvaluationYear - Math.Floor(World.RuleEvaluationYear);
         public double ShadeTolerance => ForestSpeciesProfile.For(Tree.Species).ShadeTolerance;
-
-        /// <summary>A fixed visiting order: tiles ascending, trees in reverse store order (safe deletion).</summary>
-        internal override int[] Elements() { SimulationWork.Complete(PrepareElementsWork()); return PreparedElements; }
-        internal override IEnumerable<int> PrepareElementsWork()
-        {
-            var store = World.forest.IndividualTrees;
-            if (PreparedElements != null && topology.Matches(store)) { yield return 1; yield break; }
-            Trees = new (int, int)[World.forest.IndividualTreeCount];
-            PreparedElements = new int[Trees.Length]; int n = 0;
-            for (int id = 0; id < World.Map.Tiles.Count; id++) {
-                yield return 1;
-                if (!World.forest.IndividualTrees.TryGet(id, out var patch)) continue;
-                for (int i = patch.Count - 1; i >= 0; i--) {
-                    Trees[n] = (id, i); PreparedElements[n] = n; n++; yield return 1;
-                }
-            }
-            tile.Invalidate(); topology.Remember(store);
-        }
-        internal override int Size() => Trees.Length;
     }
 
-    private readonly Dictionary<int, ((int Tile, int Index)[] Trees, int[] Elements)> growthBindings = new();
-    private (TreeView View, (int Tile, int Index)[] Trees, int[] Elements) BindGrowthPatch(int tile) {
+    private readonly Dictionary<int, int[]> growthBindings = new();
+    private (TreeView View, int Tile, int[] Elements) BindGrowthPatch(int tile)
+    {
         var view = (TreeView)View(this, typeof(TreeView));
-        var previous = (view, view.Trees, view.PreparedElements);
-        forest.IndividualTrees.TryGet(tile, out var p); int count = p?.Count ?? 0;
-        if (!growthBindings.TryGetValue(count, out var buffers)) {
-            buffers = (new (int, int)[count], new int[count]); growthBindings.Add(count, buffers);
-            for (int i = 0; i < count; i++) buffers.Elements[i] = i;
-        }
-        for (int i = 0; i < count; i++) buffers.Trees[i] = (tile, i);
-        view.Trees = buffers.Trees; view.PreparedElements = buffers.Elements;
+        var previous = (view, view.LocalTile, view.PreparedElements);
+        int count = forest.IndividualTrees.TryGet(tile, out var patch) ? patch.Count : 0;
+        if (!growthBindings.TryGetValue(count, out var ids))
+            growthBindings.Add(count, ids = Enumerable.Range(0, count).ToArray());
+        view.LocalTile = tile;
+        view.PreparedElements = ids;
         return previous;
     }
 
-    private sealed class DeadTreeView : RuleView, IDeadTree
+    private sealed class DeadTreeView : ForestView, IDeadTree
     {
-        private readonly TopologyCache topology = new();
-        private (int Tile, int Index)[] trees = System.Array.Empty<(int, int)>();
-        private readonly TileView tile = new();
-        private ForestDeadTree Tree { get { var (t, i) = trees[Id]; World.forest.IndividualTrees.TryGet(t, out var patch); return patch.DeadTrees[i]; } }
-        public double DeadYears => System.Math.Max(0, World.RuleEvaluationYear - Tree.DeathYear);
+        internal override int Count(ForestTreeStore.Patch patch) => patch.DeadTrees?.Count ?? 0;
+        private ForestDeadTree Tree => Patch.DeadTrees[Position.Index];
+        public double DeadYears => Math.Max(0, World.RuleEvaluationYear - Tree.DeathYear);
         public double TreeId => Tree.Tree.Id;
         public double Diameter => Tree.Tree.Dimensions.Diameter;
-        public ITile Tile { get { tile.Bind(World, trees[Id].Tile); return tile; } }
-        public bool Remove() { var (t, i) = trees[Id]; World.forest.IndividualTrees.TryGet(t, out var patch); patch.DeadTrees.RemoveAt(i); World.forest.IndividualTrees.NotifyTopologyChanged(patch); return false; }
-        internal override int Size() => trees.Length;
-        internal override int[] Elements() { SimulationWork.Complete(PrepareElementsWork()); return PreparedElements; }
-        internal override IEnumerable<int> PrepareElementsWork()
+        public bool Remove()
         {
-            var store = World.forest.IndividualTrees;
-            if (PreparedElements != null && topology.Matches(store)) { yield return 1; yield break; }
-            int count = 0;
-            for (int t = 0; t < World.Map.Tiles.Count; t++) {
-                if (World.forest.IndividualTrees.TryGet(t, out var p)) count += p.DeadTrees?.Count ?? 0;
-                yield return 1;
-            }
-            trees = new (int, int)[count]; PreparedElements = new int[count]; int n = 0;
-            for (int t = 0; t < World.Map.Tiles.Count; t++) {
-                yield return 1;
-                if (!World.forest.IndividualTrees.TryGet(t, out var patch) || patch.DeadTrees == null) continue;
-                for (int i = patch.DeadTrees.Count - 1; i >= 0; i--) {
-                    trees[n] = (t, i); PreparedElements[n] = n; n++; yield return 1;
-                }
-            }
-            tile.Invalidate(); topology.Remember(store);
+            var patch = Patch;
+            patch.DeadTrees.RemoveAt(Position.Index);
+            World.forest.IndividualTrees.NotifyTopologyChanged(patch);
+            return false;
         }
     }
 
-    private sealed class StumpView : RuleView, IStump
+    private sealed class StumpView : ForestView, IStump
     {
-        private readonly TopologyCache topology = new();
-        internal (int Tile, int Index)[] Stumps = Array.Empty<(int, int)>();
-        private readonly TileView tile = new();
-        private ForestTreeStump Stump { get { var (t, i) = Stumps[Id]; World.forest.IndividualTrees.TryGet(t, out var p); return p.Stumps[i]; } }
+        internal override int Count(ForestTreeStore.Patch patch) => patch.Stumps?.Count ?? 0;
+        private ForestTreeStump Stump => Patch.Stumps[Position.Index];
         public double DecayProgress {
             get => Stump.DecayProgress;
-            set { var (t, i) = Stumps[Id]; World.forest.IndividualTrees.TryGet(t, out var patch);
-                patch.Stumps[i] = patch.Stumps[i] with { DecayProgress = Math.Clamp(value, 0, 1) }; }
+            set {
+                var stumps = Patch.Stumps;
+                int index = Position.Index;
+                stumps[index] = stumps[index] with { DecayProgress = Math.Clamp(value, 0, 1) };
+            }
         }
         public double Age => Math.Max(0, World.RuleEvaluationYear - Stump.FelledYear);
         public double Diameter => Stump.Felled.Dimensions.Diameter;
-        public ITile Tile { get { tile.Bind(World, Stumps[Id].Tile); return tile; } }
         public bool Remove()
         {
-            var (t, i) = Stumps[Id];
-            World.forest.IndividualTrees.TryGet(t, out var patch);
-            patch.Stumps.RemoveAt(i); World.forest.IndividualTrees.NotifyTopologyChanged(patch);
-            return false; // vegetation only: the road network is unchanged
+            var patch = Patch;
+            patch.Stumps.RemoveAt(Position.Index);
+            World.forest.IndividualTrees.NotifyTopologyChanged(patch);
+            return false;
         }
-
-        /// <summary>Tiles ascending, stumps of a tile last to first: removing one never moves a stump still to be visited.</summary>
-        internal override int[] Elements() { SimulationWork.Complete(PrepareElementsWork()); return PreparedElements; }
-        internal override IEnumerable<int> PrepareElementsWork()
-        {
-            var store = World.forest.IndividualTrees;
-            if (PreparedElements != null && topology.Matches(store)) { yield return 1; yield break; }
-            var list = new List<(int, int)>();
-            for (int id = 0; id < World.Map.Tiles.Count; id++) {
-                yield return 1;
-                if (!World.forest.IndividualTrees.TryGet(id, out var patch) || patch.Stumps == null) continue;
-                for (int i = patch.Stumps.Count - 1; i >= 0; i--) { list.Add((id, i)); yield return 1; }
-            }
-            Stumps = list.ToArray(); tile.Invalidate();
-            PreparedElements = Enumerable.Range(0, Stumps.Length).ToArray();
-            topology.Remember(store);
-        }
-        internal override int Size() => Stumps.Length;
     }
 
     private sealed class TruckView : RuleView, ITruck
@@ -888,14 +848,14 @@ partial class SimulationWorld
             cached.View.Bind(w, id); return cached.View;
         }
         // A view may read some fields (and members) without being bound: its static DirectRead/DirectWrite/DirectMembers.
-        T Direct<T>(string method, string property) where T : Delegate =>
+        T Direct<T>(string method, string property) where T : class =>
             (T)viewType.GetMethod(method, System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)?.Invoke(null, new object[] { property });
         var fields = new List<RuleScopeField>();
         foreach (var f in entity.Fields) {
             var get = Getter(f.Property); var set = f.Writable ? Setter(f.Property) : null;
             var directGet = Direct<Func<SimulationWorld, int, double>>("DirectRead", f.Property.Name);
             var directSet = set == null ? null : Direct<Action<SimulationWorld, int, double>>("DirectWrite", f.Property.Name);
-            var stock = (RuleStockPlan)viewType.GetMethod("DirectStock", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)?.Invoke(null, new object[] { f.Property.Name });
+            var stock = Direct<RuleStockPlan>("DirectStock", f.Property.Name);
             fields.Add(new(f.Name, $"{f.Display}: {Help(f)}", directGet ?? ((w, id) => get(Bound(w, id))), set == null ? null
                 : directSet != null ? (w, id, v) => directSet(w, id, Math.Clamp(v, f.Min, f.Max)) : (w, id, v) => set(Bound(w, id), Math.Clamp(v, f.Min, f.Max))) {
                 Min = f.Min, Max = f.Max, LocalStock = stock,
@@ -926,7 +886,7 @@ partial class SimulationWorld
             var items = c.Property.GetMethod;
             return new RuleScopeCollection(c.Name, c.Target, Direct<Func<SimulationWorld, int, int[]>>("DirectMembers", c.Property.Name)
                 ?? ((w, id) => ((IEnumerable<object>)items.Invoke(Bound(w, id), null)).Select(m => m is IRuleInstance live ? live.RuleId : (int)((RuleView)m).Index).ToArray())) {
-                    BufferedMembers = (RuleScopeBufferedMembers)viewType.GetMethod("DirectBufferedMembers", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)?.Invoke(null, new object[] { c.Property.Name })
+                    BufferedMembers = Direct<RuleScopeBufferedMembers>("DirectBufferedMembers", c.Property.Name)
                 };
         }).ToArray();
         return new(entity.Id, entity.Name, entity.Element, w => View(w, viewType).Elements(), w => View(w, viewType).Size(), fields.ToArray(), actions) {

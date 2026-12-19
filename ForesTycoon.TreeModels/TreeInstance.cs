@@ -45,8 +45,5 @@ internal readonly struct TreeInstance
     /// <summary>Stems that cover few pixels do not deserve a full-detail lathe.</summary>
     public int Sides => Detail >= 2 ? 8 : Detail == 1 ? 6 : 5;
 
-    /// <summary>Limbs and side lobes only pay for themselves on the larger stems.</summary>
-    public bool IsFullDetail => Detail >= 2;
-
     public float TrunkTop(in TreeModel model) => BaseZ + model.TrunkHeight * TrunkHeightScale;
 }

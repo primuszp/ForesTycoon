@@ -58,8 +58,8 @@ public class ArchitectureTests
         Assert.Equal(new[] { "ForesTycoon.Engine", "ForesTycoon.Rules", "OpenTK.Mathematics" }, References(Ecology).OrderBy(n => n));
 
     [Fact]
-    public void TreeModelsContainTheGeneratorAndDependOnlyOnEcologyAndEngine() =>
-        Assert.Equal(new[] { "ForesTycoon.Ecology", "ForesTycoon.Engine", "OpenTK.Mathematics" },
+    public void TreeModelsContainTheGeneratorAndDependOnlyOnEcologyEngineAndRules() =>
+        Assert.Equal(new[] { "ForesTycoon.Ecology", "ForesTycoon.Engine", "ForesTycoon.Rules", "OpenTK.Mathematics" },
             References(TreeModels).OrderBy(n => n));
 
     [Fact]

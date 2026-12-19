@@ -47,7 +47,7 @@ public class ForestryLogisticsTests
         vehicles.Update(1);float cargo=truck.CargoAmount;
         Assert.Equal(0,vehicles.RemoveInvalidRoutes(id=>id!=2));Assert.True(truck.RouteBlocked);
         vehicles.Update(10);Assert.Equal(cargo,truck.CargoAmount);
-        vehicles.RefreshLogisticsRoutes(_=>true);Assert.False(truck.RouteBlocked);
+        Assert.Equal(0, vehicles.RemoveInvalidRoutes(_ => true));Assert.False(truck.RouteBlocked);
         vehicles.Update(1);Assert.True(truck.CargoAmount>cargo);
     }
 }

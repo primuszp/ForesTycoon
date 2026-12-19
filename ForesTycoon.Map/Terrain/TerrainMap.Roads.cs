@@ -5,9 +5,6 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon.Map
 {
-    /// <summary>Weathering of paved roads: condition loss per forest year when dry, and per unit of rain.</summary>
-
-
     internal sealed partial class TerrainMap
     {
         public int RoadCount => roads.Count;
@@ -287,40 +284,24 @@ namespace ForesTycoon.Map
             if (amount > 0) SetRoadCondition(tileId, roads.GetCondition(tileId) - amount);
         }
 
-        /// <summary>Restores the worn road tiles along the a → b path; returns each repaired tile and the condition it lacked.</summary>
-        public (int Tile, float Damage)[] RepairRoadTilePath(int startTileId, int endTileId, double minimumService = 0)
-        {
-            if (!IsValidTileId(startTileId) || !IsValidTileId(endTileId)) return Array.Empty<(int, float)>();
-            var repaired = new List<(int, float)>();
-            foreach (RoadPlanStep step in BuildRoadPlan(tiles[startTileId], tiles[endTileId]))
-            {
-                if (!roads.Has(step.TileId)) continue;
-                float condition = roads.GetCondition(step.TileId);
-                if (!NeedsRepair(condition, minimumService)) continue;
-                float damage = 1 - condition;
-                SetRoadCondition(step.TileId, 1); repaired.Add((step.TileId, damage));
-            }
-            return repaired.ToArray();
-        }
+        public (int Tile, float Damage)[] RepairRoadTilePath(int start, int end, double minimumService = 0) =>
+            RoadRepairs(start, end, minimumService, apply: true);
 
-        /// <summary>The a → b path's tiles that a repair would restore, with the condition they lack (preview and cost).</summary>
-        public (int Tile, float Damage)[] PlanRoadRepair(int startTileId, int endTileId, double minimumService = 0)
-        {
-            if (!IsValidTileId(startTileId) || !IsValidTileId(endTileId)) return Array.Empty<(int, float)>();
-            var worn = new List<(int, float)>();
-            foreach (RoadPlanStep step in BuildRoadPlan(tiles[startTileId], tiles[endTileId]))
-                if (roads.Has(step.TileId) && NeedsRepair(roads.GetCondition(step.TileId), minimumService))
-                    worn.Add((step.TileId, 1 - roads.GetCondition(step.TileId)));
-            return worn.ToArray();
-        }
+        public (int Tile, float Damage)[] PlanRoadRepair(int start, int end, double minimumService = 0) =>
+            RoadRepairs(start, end, minimumService, apply: false);
 
-        public int[] BuildRoadTilePath(Tile a, Tile b) => BuildRoadTilePath(a, b, RoadPaving.Asphalt);
+        private (int Tile, float Damage)[] RoadRepairs(int start, int end, double minimumService, bool apply)
+        {
+            var result = new WorkResult<(int Tile, float Damage)[]>();
+            SimulationWork.Complete(RepairRoadPathWork(start, end, result, minimumService, apply));
+            return result.Value;
+        }
 
         /// <summary>
         /// Builds the a → b road with the given surface. Road tiles already on the path that carry the other surface are
         /// resurfaced. Returns every tile newly built or resurfaced.
         /// </summary>
-        public int[] BuildRoadTilePath(Tile a, Tile b, RoadPaving surface) { var result = new WorkResult<int[]>(); SimulationWork.Complete(BuildRoadTilePathWork(a, b, surface, result)); return result.Value; }
+        public int[] BuildRoadTilePath(Tile a, Tile b, RoadPaving surface = RoadPaving.Asphalt) { var result = new WorkResult<int[]>(); SimulationWork.Complete(BuildRoadTilePathWork(a, b, surface, result)); return result.Value; }
 
         private IEnumerable<int> BuildRoadTilePathWork(Tile a, Tile b, RoadPaving surface, WorkResult<int[]> result, RoadBend bend = RoadBend.Natural)
         {
@@ -331,24 +312,21 @@ namespace ForesTycoon.Map
                 Tile tile = tiles[step.TileId];
                 RoadEdge edges = step.Edges | GetNetworkEdges(step.TileId);
                 RoadPlacement placement = AnalyzeRoadPlacement(tile, edges);
-                bool resurfaced = placement.IsValid && roads.Resurface(step.TileId, surface);
-                if (resurfaced && !roads.Add(step.TileId, edges, surface))
+                if (!placement.IsValid) continue;
+                bool resurfaced = roads.Resurface(step.TileId, surface);
+                bool added = roads.Add(step.TileId, edges, surface);
+                if (!resurfaced && !added) continue;
+                yield return 1;
+                changed.Add(step.TileId);
+                var dirty = ChunkDirtyFlags.Roads;
+                if (added)
                 {
-                    yield return 1;
-                    changed.Add(step.TileId);
-                    InvalidateSurface();
-                    chunkIndex.MarkTileAndNeighboursDirty(step.TileId, ChunkDirtyFlags.Roads);
-                    continue;
-                }
-                if (resurfaced || (placement.IsValid && roads.Add(step.TileId, edges, surface)))
-                {
-                    yield return 1;
                     skidTrails.Remove(step.TileId);
-                    changed.Add(step.TileId);
                     CaptureRoadSurface(tile, placement);
-                    InvalidateSurface();
-                    chunkIndex.MarkTileAndNeighboursDirty(step.TileId, ChunkDirtyFlags.Roads | ChunkDirtyFlags.Foundations);
+                    dirty |= ChunkDirtyFlags.Foundations;
                 }
+                InvalidateSurface();
+                chunkIndex.MarkTileAndNeighboursDirty(step.TileId, dirty);
             }
             if (changed.Count > 0) foreach (int unit in RebuildFlippedDiagonalTilesWork()) yield return unit;
             result.Value = changed.ToArray();
@@ -444,7 +422,7 @@ namespace ForesTycoon.Map
             result.Value = ids.ToArray();
         }
 
-        internal IEnumerable<int> RepairRoadPathWork(int start, int end, WorkResult<(int Tile, float Damage)[]> result, double minimumService)
+        internal IEnumerable<int> RepairRoadPathWork(int start, int end, WorkResult<(int Tile, float Damage)[]> result, double minimumService, bool apply = true)
         {
             result.Value = Array.Empty<(int, float)>();
             if (!IsValidTileId(start) || !IsValidTileId(end)) yield break;
@@ -456,15 +434,16 @@ namespace ForesTycoon.Map
                 float condition = roads.GetCondition(step.TileId);
                 if (!NeedsRepair(condition, minimumService)) continue;
                 float damage = 1 - condition;
-                SetRoadCondition(step.TileId, 1); repaired.Add((step.TileId, damage));
+                if (apply) SetRoadCondition(step.TileId, 1);
+                repaired.Add((step.TileId, damage));
             }
             result.Value = repaired.ToArray();
         }
 
         private void AddFlipTile(int iu, int iv)
         {
-            if (!checkTile(iu, iv)) return;
-            Tile inner = getTileByCoords(iu, iv);
+            if (!CheckTile(iu, iv)) return;
+            Tile inner = GetTile(iu, iv);
             if (HasTransportSurface(inner.Id)) return;
             flippedDiagonalTiles.Add(inner.Id);
         }
@@ -527,17 +506,7 @@ namespace ForesTycoon.Map
         internal Vector3 RoadCorner(Node n) => new Vector3(n.xPos, n.yPos, RoadSurfaceZ(n));
 
         // Csempe-útvonal bejárása a rácson (egyenes lépcsős út a → b között).
-        internal readonly struct RoadPlanStep
-        {
-            public readonly int TileId;
-            public readonly RoadEdge Edges;
-
-            public RoadPlanStep(int tileId, RoadEdge edges)
-            {
-                TileId = tileId;
-                Edges = edges;
-            }
-        }
+        internal readonly record struct RoadPlanStep(int TileId, RoadEdge Edges);
 
         internal List<RoadPlanStep> BuildRoadPlan(Tile a, Tile b, bool remove = false, RoadBend bend = RoadBend.Natural)
         {
@@ -622,6 +591,8 @@ namespace ForesTycoon.Map
         }
 
         internal bool CanBuildRoadStep(RoadPlanStep step) => AnalyzeRoadPlacement(tiles[step.TileId], step.Edges).IsValid;
+        internal bool ChangesRoad(RoadPlanStep step, RoadPaving surface) =>
+            !HasRoadStep(step) || GetRoadPaving(step.TileId) != surface;
         internal bool HasRoadStep(RoadPlanStep step) => (roads.GetEdges(step.TileId) & step.Edges) == step.Edges;
 
         /// <summary>The bend a stroke takes when the cursor first leaves <paramref name="start"/> for <paramref name="next"/>.</summary>
@@ -649,7 +620,7 @@ namespace ForesTycoon.Map
             return end / tpc != start / tpc && end % tpc != start % tpc;
         }
 
-        private IEnumerable<RoadPlanStep> RoadPlanSteps(Tile a, Tile b, RoadBend bend = RoadBend.Natural)
+        internal IEnumerable<RoadPlanStep> RoadPlanSteps(Tile a, Tile b, RoadBend bend = RoadBend.Natural)
         {
             if (a == null || b == null) yield break;
             int tpc = nodeRows - 1;
@@ -701,7 +672,7 @@ namespace ForesTycoon.Map
                 RoadEdge exit = nextU != u || nextV != v ? EdgeToNeighbor(u, v, nextU, nextV) : RoadEdge.None;
                 RoadEdge edges = previousEntry | exit;
                 if (edges != RoadEdge.None)
-                    yield return new RoadPlanStep(getTileByCoords(u, v).Id, edges);
+                    yield return new RoadPlanStep(GetTile(u, v).Id, edges);
 
                 if (u == endU && v == endV) break;
 
@@ -731,14 +702,6 @@ namespace ForesTycoon.Map
             return RoadEdge.None;
         }
 
-        internal static int CountEdges(RoadEdge edges)
-        {
-            int count = 0;
-            if ((edges & RoadEdge.WS) != 0) count++;
-            if ((edges & RoadEdge.SE) != 0) count++;
-            if ((edges & RoadEdge.EN) != 0) count++;
-            if ((edges & RoadEdge.NW) != 0) count++;
-            return count;
-        }
+        internal static int CountEdges(RoadEdge edges) => System.Numerics.BitOperations.PopCount((uint)edges & 15);
     }
 }

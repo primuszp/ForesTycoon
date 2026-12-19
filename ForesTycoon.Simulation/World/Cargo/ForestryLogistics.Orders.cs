@@ -68,7 +68,7 @@ namespace ForesTycoon
         {
             var stack = StackAt(tile);
             if (stack == null) { result.Value = "A forrás egy sarang legyen."; yield break; }
-            if (truck && terrain.FindNetworkDocks(new[] { tile }).Count == 0) { result.Value = "A teherautó csak úthoz vagy nyomhoz közeli sarangnál rakodhat."; yield break; }
+            if (truck && !terrain.HasNetworkDock(tile)) { result.Value = "A teherautó csak úthoz vagy nyomhoz közeli sarangnál rakodhat."; yield break; }
             if (truck && vehicleTile >= 0) {
                 if (unit != null && unit.Phase != TruckPhase.Parked) { result.Value = "A rönkszállító épp úton van: előbb hívd haza."; yield break; }
                 var starts = terrain.IsNetworkTile(vehicleTile) ? new System.Collections.Generic.List<int> { vehicleTile } : DestinationDocks(vehicleTile);

@@ -10,6 +10,5 @@ internal sealed class TrafficPassageCommand : IWorldCommand
     {
         System.ArgumentNullException.ThrowIfNull(passage); passage.Validate(); this.passage = passage;
     }
-    public void Execute(IWorldCommandTarget world) => world.ExecuteTrafficPassage(JsonSerializer.Serialize(passage));
     public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.TrafficPassage, 0, 0, 0, 0, false, JsonSerializer.Serialize(passage));
 }

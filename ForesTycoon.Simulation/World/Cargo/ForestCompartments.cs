@@ -197,33 +197,28 @@ internal sealed partial class ForestryLogistics
 internal sealed class DefineCompartmentCommand(int[] corners) : IWorldCommand
 {
     private readonly int[] points = (int[])corners.Clone();
-    public void Execute(IWorldCommandTarget world) => world.ExecuteDefineCompartment(points);
     public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.DefineCompartment, 0, 0, 0, 0, false, JsonSerializer.Serialize(points));
 }
 
 /// <summary>A compartment order. <paramref name="supervised"/>: a forester has prepared it, so it runs without waiting again.</summary>
 internal sealed class CompartmentOrderCommand(int tile, CompartmentWork work, int option, string previewMarks = null, bool supervised = false) : IWorldCommand
 {
-    public void Execute(IWorldCommandTarget world) => world.ExecuteCompartmentOrder(tile, work, option, previewMarks);
     public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.CompartmentOrder, tile, (int)work, option, 0, supervised, previewMarks);
 }
 
 internal sealed record PlaceForestryOfficeCommand(int Tile) : IWorldCommand
 {
-    public void Execute(IWorldCommandTarget world) => throw new NotSupportedException("Queue the office through the world command queue.");
     public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.PlaceForestryOffice, Tile, 0, 0, 0, false);
 }
 
 internal sealed record HireForesterCommand(int Office) : IWorldCommand
 {
-    public void Execute(IWorldCommandTarget world) => throw new NotSupportedException("Queue the hire through the world command queue.");
     public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.HireForester, Office, 0, 0, 0, false);
 }
 
 /// <summary>Asks the office that reaches the compartment for a stand survey.</summary>
 internal sealed record RequestSurveyCommand(int Tile) : IWorldCommand
 {
-    public void Execute(IWorldCommandTarget world) => throw new NotSupportedException("Queue the survey through the world command queue.");
     public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.RequestSurvey, Tile, 0, 0, 0, false);
 }
 
@@ -249,6 +244,4 @@ partial class SimulationWorld
     internal void QueuePreviewedThinning(CompartmentThinningPreview preview) =>
         Enqueue(new CompartmentOrderCommand(preview.Parcel.Corners[0], CompartmentWork.Thin, preview.Percent,
             JsonSerializer.Serialize(preview.Order())));
-    void IWorldCommandTarget.ExecuteDefineCompartment(int[] corners) => ExecuteCommandSynchronously(new DefineCompartmentCommand(corners));
-    void IWorldCommandTarget.ExecuteCompartmentOrder(int tile, CompartmentWork work, int option, string previewMarks) => ExecuteCommandSynchronously(new CompartmentOrderCommand(tile, work, option, previewMarks));
 }

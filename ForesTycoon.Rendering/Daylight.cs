@@ -93,8 +93,7 @@ namespace ForesTycoon.Rendering
 
         /// <summary>The light of the frame being drawn; every lit shader reads its tints from here.</summary>
         private sealed class FrameLight { internal DaylightState Current = Neutral; internal DaylightState? Override; }
-        private static readonly object lightKey = new();
-        private static FrameLight State => RenderDevice.GetState(lightKey, () => new FrameLight());
+        private static FrameLight State => RenderDevice.GetState(static () => new FrameLight());
         internal static DaylightState Current { get => State.Current; set => State.Current = value; }
         /// <summary>Diagnostics: a fixed light instead of the calendar's.</summary>
         internal static DaylightState? Override { get => State.Override; set => State.Override = value; }

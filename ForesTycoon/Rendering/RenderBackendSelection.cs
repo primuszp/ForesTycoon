@@ -22,12 +22,8 @@ namespace ForesTycoon
 
     internal static class RenderBackendSelection
     {
-        private sealed class WindowState { internal IRenderWindowPlatform Platform = new OpenGl.OpenGlWindowPlatform(); }
-        private static readonly object windowKey = new();
-        internal static IRenderWindowPlatform Window {
-            get => RenderDevice.GetState(windowKey, () => new WindowState()).Platform;
-            private set => RenderDevice.GetState(windowKey, () => new WindowState()).Platform = value;
-        }
+        internal static IRenderWindowPlatform Window =>
+            RenderDevice.GetState<IRenderWindowPlatform>(static () => new OpenGl.OpenGlWindowPlatform());
 
         internal static void UseOpenGl() => Configure(OpenGl.OpenGlRenderBackendBundle.Create());
         internal static RenderBackendBundle CreateWindowBundle() => OpenGl.OpenGlRenderBackendBundle.Create();
@@ -45,7 +41,7 @@ namespace ForesTycoon
             ModelRenderBackends.Create = bundle.Models;
             EffectRenderBackends.Current = bundle.Effects;
             SceneRenderBackends.Current = bundle.Scene;
-            Window = bundle.Window;
+            RenderDevice.Environment.SetState(bundle.Window);
         }
     }
 }

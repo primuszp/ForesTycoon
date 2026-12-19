@@ -110,7 +110,6 @@ namespace ForesTycoon.Ecology
         internal double BalanceError => StoredWater - (InitialWater + RainReceived - rainLeftToRules + springReceived + ruleExchanged - Evaporated - Transpired - Outflow);
         /// <summary>The weather's precipitation, which the rules let in (their own entries are booked in <see cref="RuleExchanged"/>).</summary>
         private double rainLeftToRules;
-        internal double RainLeftToRules => rainLeftToRules;
         /// <summary>Hours of the environment's clock in one forest year: converts the rules' hourly rates.</summary>
         internal static double HoursPerForestYear => HoursPerSecond * SecondsPerForestYear;
         /// <summary>The current weather as felt on a tile (regional climate): temperature, potential evaporation, rain share.</summary>

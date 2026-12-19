@@ -2,37 +2,50 @@ namespace ForesTycoon.Tests;
 
 public sealed class EconomyFeedbackTests
 {
-    private static GameWorld Create() => new(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
-
-    private static int BuildRoad(GameWorld world, int from = 0)
+    private static GameWorld Create()
     {
-        for (int id = from; id < world.Map.Tiles.Count - 1; id++) {
-            int before = world.RoadCount;
-            world.QueueRoadPath(id, id + 1, false); world.ExecutePendingCommands();
-            if (world.RoadCount > before) return id + 2;
-        }
-        throw new InvalidOperationException("Nincs építhető útszakasz.");
+        var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        world.Forest.Clear();
+        return world;
     }
 
     [Fact]
     public void DefaultCreditIsUnlimitedSoExistingPlayIsUnchanged()
     {
         using var world = Create();
-        int next = BuildRoad(world); BuildRoad(world, next);
+        world.QueueRoadPath(34, 50, false);
+        world.QueueRoadPath(50, 66, false);
+        world.ExecutePendingCommands();
+        Assert.Equal(3, world.RoadCount);
         Assert.True(world.Balance < 0);
         Assert.Equal(Economy.UnlimitedCredit, world.Tuning[Tune.CreditLimit]);
     }
 
     [Fact]
-    public void ExhaustedCreditStopsNewInvestmentUntilIncomeArrives()
+    public void CreditMustCoverTheWholeStrokeIncludingANewJunctionArm()
     {
         using var world = Create();
-        world.QueueTuning(new Dictionary<string, double> { ["CreditLimit"] = 0 }); world.ExecutePendingCommands();
-        int next = BuildRoad(world); // The first investment starts from a zero balance.
-        Assert.True(world.Balance < 0);
-        int roads = world.RoadCount; double expenses = world.Expenses;
-        for (int id = next; id < Math.Min(world.Map.Tiles.Count - 1, next + 40); id++) { world.QueueRoadPath(id, id + 1, false); world.ExecutePendingCommands(); }
-        Assert.Equal(roads, world.RoadCount); Assert.Equal(expenses, world.Expenses);
+        double price = world.Tuning[Tune.AsphaltBuild];
+        world.QueueTuning(new Dictionary<string, double> { ["CreditLimit"] = 3 * price });
+        world.QueueRoadPath(34, 50, false);
+        world.ExecutePendingCommands();
+        Assert.Equal(-2 * price, world.Balance);
+        var junction = RoadNetworkPlan.Inspect(world, 50, 51, RoadPaving.Asphalt);
+        Assert.Equal(2 * price, junction.Cost);
+        world.QueueRoadPath(50, 51, false);
+        world.ExecutePendingCommands();
+        Assert.Equal(Economy.NoFunds, world.Logistics.Status);
+        Assert.Equal(2, world.RoadCount);
+        Assert.Equal(RoadEdge.NW, world.Map.GetNetworkEdges(50));
+        Assert.Equal(2 * price, world.Expenses);
+
+        world.QueueRoadPath(66, 66, false);
+        world.ExecutePendingCommands();
+        Assert.Equal(3 * price, world.Expenses);
+        world.QueueRoadPath(82, 82, false);
+        world.ExecutePendingCommands();
+        Assert.Equal(3, world.RoadCount);
+        Assert.Equal(3 * price, world.Expenses);
         Assert.Equal(Economy.NoFunds, world.Logistics.Status);
     }
 
@@ -41,17 +54,21 @@ public sealed class EconomyFeedbackTests
     public void CreditLineCanBeAFormulaOfTheBalance()
     {
         // A credit line that shrinks as debt grows: a balancing loop authored in the editor, executed by the game.
+        const double limit = 3 * RoadCosts.AsphaltBuild;
         var project = GameWorld.DefaultRuleProject();
         var graph = project.Behaviors.Graphs.Single(g => g.Hook == "tuning.CreditLimit");
         graph.Nodes.Add(new BehaviorNode { Id = "balance", Name = "Egyenleg", Operation = BehaviorOperation.NamedValue, Key = "world.balance" });
-        graph.Nodes.Add(new BehaviorNode { Id = "limit", Name = "Keret", Operation = BehaviorOperation.Constant, Value = 1 });
+        graph.Nodes.Add(new BehaviorNode { Id = "limit", Name = "Keret", Operation = BehaviorOperation.Constant, Value = limit });
         graph.Nodes.Add(new BehaviorNode { Id = "credit", Name = "Hitelkeret", Operation = BehaviorOperation.Add, A = "balance", B = "limit" });
         graph.Output = "credit";
         using var world = Create();
         world.QueueRuleProject(project); world.ExecutePendingCommands();
-        Assert.Equal(1, world.Tuning[Tune.CreditLimit], 6);
-        BuildRoad(world);
+        Assert.Equal(limit, world.Tuning[Tune.CreditLimit], 6);
+        world.QueueRoadPath(34, 50, false);
+        world.ExecutePendingCommands();
+        Assert.Equal(2, world.RoadCount);
+        Assert.True(world.Balance < 0);
         // Spending lowered the balance, and with it the credit line evaluated from the same formula.
-        Assert.Equal(Math.Max(0, world.Balance + 1), world.Tuning[Tune.CreditLimit], 6);
+        Assert.Equal(Math.Max(0, world.Balance + limit), world.Tuning[Tune.CreditLimit], 6);
     }
 }

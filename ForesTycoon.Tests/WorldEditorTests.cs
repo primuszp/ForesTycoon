@@ -179,7 +179,7 @@ public sealed class GrowthWaterResponseTests
     public void GrowthWaterResponseHasAnExecutableGraphAndEnglishInputs()
     {
         foreach (var hook in WorldBehaviorPolicy.Hooks.Where(h => h.Id == "water.stress")) {
-            var graph = EcologyResponseProgram.DefaultGraph(hook);
+            var graph = RuleProject.DefaultGraph(hook);
             Assert.All(hook.Inputs!, input => Assert.Contains(".", input));
             Assert.DoesNotContain(graph.Nodes, n => n.Operation == BehaviorOperation.Native);
         }

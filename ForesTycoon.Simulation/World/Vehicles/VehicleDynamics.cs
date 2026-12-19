@@ -40,7 +40,6 @@ namespace ForesTycoon
 
         internal const float DefaultRollingAsphalt = 0.008f, DefaultRollingGravel = 0.02f, DefaultRollingDirt = 0.04f, DefaultRoughnessRolling = 1.5f;
 
-        internal static float RollingCoefficient(RoadSurface surface, float roughness) => RollingCoefficient(TruckSpec.Default, surface, roughness);
         internal static float RollingCoefficient(TruckSpec spec, RoadSurface surface, float roughness) =>
             (float)spec.Responses.Evaluate(VehicleResponse.Rolling,
                 [(int)surface, roughness, spec.RollingAsphalt, spec.RollingGravel, spec.RollingDirt, spec.RoughnessRolling]);

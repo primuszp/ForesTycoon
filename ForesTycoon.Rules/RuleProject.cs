@@ -59,6 +59,7 @@ public sealed class RuleProject
             if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("schema", out var schema)
                 || schema.ValueKind != JsonValueKind.String) throw new InvalidDataException("Hiányzó projektséma.");
             if (schema.GetString() != "forest-rule-project") throw new InvalidDataException("Nyiss meg egy teljes szabályprojektet.");
+            if (!json.RootElement.TryGetProperty("version", out _)) throw new InvalidDataException("Hiányzó projektverzió.");
         }
         return FromJson(text);
     }

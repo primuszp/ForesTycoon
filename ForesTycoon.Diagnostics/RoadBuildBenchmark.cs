@@ -59,7 +59,7 @@ namespace ForesTycoon
                     double command = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                     double f1 = Frame(); string firstPasses = lastPasses; double f2 = Frame(), f3 = Frame();
                     worst = Math.Max(worst, command + f1);
-                    Console.WriteLine($"road {a}->{b}: command {command:F1} ms, frames {f1:F1} / {f2:F1} / {f3:F1} ms  {world.LastRoadBuildProfile} first frame: {firstPasses}");
+                    Console.WriteLine($"road {a}->{b}: command {command:F1} ms, frames {f1:F1} / {f2:F1} / {f3:F1} ms  first frame: {firstPasses}");
                 }
                 Console.WriteLine($"Road build benchmark: worst edit frame {worst:F1} ms");
             }

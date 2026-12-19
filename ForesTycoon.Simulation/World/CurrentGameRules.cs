@@ -63,7 +63,7 @@ namespace ForesTycoon
                 "commands|rules.behaviors|machine.controllerState|calendar.time|forest.trees|water.root|water.snow|road.condition|vehicle.cargo|machine.grapple|economy.income", "save.snapshot",
                 "Aktív szabálymodell, talaj és klíma, készletek, egyedek, véletlengenerátorok és függő parancsok megőrzése; hibánál izolált betöltés.");
             Add("rules.behaviors", "Viselkedésgráfok és objektumkötések", "Idő és vezérlés", "Típus / stabil objektumazonosító", "Naplózott parancs; a kötött folyamat meghívásakor",
-                "ForesTycoon.Simulation/World/SimulationWorld.Behaviors.cs", "ExecuteBehaviors", "commands", "rules.behaviors",
+                "ForesTycoon.Simulation/World/SimulationWorld.Behaviors.cs", "ApplyBehaviorsWork", "commands", "rules.behaviors",
                 "Ellenőrzött számítási gráfok a támogatott folyamatkimenetekhez és hangolási paraméterekhez. Az egyedi kötés a típuskötés helyére lép; kötés nélkül az eredeti C# eredmény érvényes. Hibás számtan esetén a beépített érték marad, látható hibajelzéssel.");
             Add("machine.controller", "Gép- és teherautó-vezérlési állapotgráf", "Faanyag és logisztika", "Forwarder / processzor / teherautó típusa vagy egyedi flotta-ID", "Gép al-lépés; teherautó: logisztikai lépés",
                 "ForesTycoon.Rules/BehaviorController.cs", "CompiledBehaviorControllers", "rules.behaviors|machine.work|machine.cargo|vehicle.broken|vehicle.transportState|fleet.state",
@@ -79,7 +79,8 @@ namespace ForesTycoon
                 "world.seed|terrain.settings", "terrain.height|terrain.moisture|terrain.water", "Seedből induló domborzat és hidrológia. A térképi nedvesség nem azonos az ökológiai gyökérzónavíz-készlettel.");
             Add("terrain.hydrology", "Folyók, medencék és kifolyók", "Terep", "Térképrács", "Generálás / terepváltozás", "ForesTycoon.Map/Generation/Hydrology.cs", "Hydrology",
                 "terrain.height", "terrain.moisture|terrain.water|terrain.outlets", "Terepből származó állóvíz, folyók, nedvesség és a környezeti lefolyás határfeltételei.");
-            Add("terrain.edit", "Helyi terepszerkesztés", "Terep", "Érintett node-ok és cellák", "Játékosparancs", game, "ExecuteElevationEdit",
+            Add("terrain.edit", "Helyi terepszerkesztés", "Terep", "Érintett node-ok és cellák", "Játékosparancs",
+                "ForesTycoon.Map/Terrain/TerrainMap.Editing.cs", nameof(TerrainMap.EditElevationAtNodeWork),
                 "commands|terrain.height|buildings.footprint|road.network", "terrain.height|forest.trees|water.routing",
                 "Csak ténylegesen megváltozott cellák növényzete vész el, kitermelt készlet nélkül. Út- és épületmagasság védett; a többi erdő és a szimulációs idő megmarad.");
             var soilRule = Add("soil.catalog", "Talajprofilok és termőhely", "Talaj és klíma", "Térképcella", "Új világ", "ForesTycoon.Ecology/Soil/SoilLandscape.cs", "SoilLandscape",
@@ -201,10 +202,12 @@ namespace ForesTycoon
                 RuleProject.DefaultProjectFile, "forest.stumps", "forest.stumps|terrain.moisture|calendar.time", "forest.stumps",
                 "A nedvesség gyorsítja, az átmérő lassítja a lebomlást. A szerkeszthető gráf teljes lebomláskor távolítja el a tönköt; a telepítést nem akadályozza.", "megszűnik, ha decayProgress ≥ 1", GameRuleExecution.EditableExpressions);
 
-            var build = Add("road.build", "Útépítés és hálózat", "Utak és nyomok", "Útvonal cellái", "Játékosparancs", game, "ExecuteRoadPath",
+            var build = Add("road.build", "Útépítés és hálózat", "Utak és nyomok", "Útvonal cellái", "Játékosparancs",
+                "ForesTycoon.Simulation/World/SimulationWorld.CommandWork.cs", "RoadCommandWork",
                 "commands|terrain.height|terrain.water|buildings.footprint|economy.result", "road.network|economy.expenses|forest.trees|water.routing",
                 "Új építés csak a hitelkereten belüli egyenlegnél indul. Aszfalt-, makadám- és földút, rögzített úttestmagasság és kölcsönös csatlakozások. A kivágott élő és holt fák, valamint a helyszíni farakás faanyaga az út melletti sarangra kerül; foglalt sarangra vagy épületre út nem épül. A puffer sugara burkolatonként állítható; a hálózati faanyagbecslés az átfedéseket egyszer számolja. Csak ténylegesen létrehozott vagy módosított útcsempék növelik az építési költséget.");
-            Add("road.repair", "Útjavítás és automatikus útfenntartás", "Utak és nyomok", "Útvonal cellái", "Játékosparancs vagy áthaladás", game, "ExecuteRoadRepair",
+            Add("road.repair", "Útjavítás és automatikus útfenntartás", "Utak és nyomok", "Útvonal cellái", "Játékosparancs vagy áthaladás",
+                "ForesTycoon.Map/Terrain/TerrainMap.Roads.cs", nameof(TerrainMap.RepairRoadPathWork),
                 "commands|road.condition|road.network|vehicle.cargo|weather.rain|calendar.time|economy.result", "road.condition|economy.expenses",
                 "A kijelölt szakaszon minden áthaladás frissíti a közelmúlt forgalmát. A javítási gráf az útkár, a forgalom és az eső alapján dönt. A kézi és az automatikus javítás ugyanazt a hitelkeretet és díjszabást használja.", "javítás = építési ár × javítási hányad × sérülés");
             Add("road.weather", "Időjárási útromlás", "Utak és nyomok", "Közúti csempe", "Legalább 0,5 játék-s összegzése",
@@ -214,7 +217,8 @@ namespace ForesTycoon
             Add("traffic.wear", "Forgalmi út- és nyomkopás", "Utak és nyomok", "Áthaladás", "Csempére belépés",
                 "ForesTycoon.Rules/TrafficWearRule.cs", "Default", "vehicle.mass|vehicle.cargo|vehicle.position|machine.position|road.condition|trail.wear|soil.bearing|water.root|water.surface", "road.condition|trail.wear|trail.idle",
                 "A földút kopását az össztömeg, a teherbírás és a vízborítás alakítja. A közelítőnyomon a rakomány okozta mélyülés az átnedvesedéssel nő.", "", GameRuleExecution.EditableGraph);
-            var trail = Add("trail.build", "Közelítőnyom kijelölése", "Utak és nyomok", "Útvonal cellái", "Játékosparancs", game, "ExecuteSkidTrailPath",
+            var trail = Add("trail.build", "Közelítőnyom kijelölése", "Utak és nyomok", "Útvonal cellái", "Játékosparancs",
+                "ForesTycoon.Map/Terrain/TerrainMap.SkidTrails.cs", nameof(TerrainMap.MarkConnectedSkidTrailPathWork),
                 "commands|terrain.water|buildings.footprint|road.network|economy.result", "trail.network|economy.expenses", "Csak a hitelkereten belüli egyenlegnél indul. Ideiglenes nyom száraz, épület nélküli talajon, az úthálózathoz csatlakozva; a növényzet nem teljes útépítésként kezelődik.");
             var age = Add("trail.age", "Nyom regenerációja és benövése", "Utak és nyomok", "Nyomcsempe", "Út-időjárási frissítés",
                 RuleProject.DefaultProjectFile, "trail.age", "trail.wear|trail.idle|water.root|water.surface|calendar.time", "trail.wear|trail.idle|trail.network",

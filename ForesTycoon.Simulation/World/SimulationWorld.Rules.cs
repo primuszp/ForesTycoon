@@ -10,8 +10,7 @@ namespace ForesTycoon
         /// <summary>The world's tunable numbers (logistics, upkeep, roads, truck physics); changed only by a journaled command.</summary>
         internal GameTuning Tuning { get; private set; } = GameTuning.Default;
         internal void QueueTuning(IReadOnlyDictionary<string, double> overrides) =>
-            Enqueue(new SetTuningCommand(GameTuning.FromOverrides(overrides).ToJson()));
-        void IWorldCommandTarget.ExecuteTuning(string json) => ApplyTuning(GameTuning.FromJson(json));
+            Enqueue(new SetTuningCommand(GameTuning.FromOverrides(overrides)));
 
         private void ApplyTuning(GameTuning tuning, bool preserveTruck = false)
         {

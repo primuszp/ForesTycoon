@@ -4,8 +4,7 @@ namespace ForesTycoon.Editor;
 internal sealed partial class CurrentRulesView
 {
     private readonly VehicleGeometryView vehicles;
-    internal const int GeometryLayoutTab = VehicleGeometryView.GeometryLayoutTab, GeometryBindingTab = VehicleGeometryView.GeometryBindingTab,
-        GeometryTrialTab = VehicleGeometryView.GeometryTrialTab, GeometryOperatingTab = VehicleGeometryView.GeometryOperatingTab;
+    internal const int GeometryLayoutTab = VehicleGeometryView.GeometryLayoutTab, GeometryBindingTab = VehicleGeometryView.GeometryBindingTab;
     internal void SelectGeometryTabForTest(int kind, int tab) => vehicles.SelectGeometryTabForTest(kind, tab);
     internal void DrawVehicleGeometryPreview(GameWorld world) => vehicles.DrawVehicleGeometryPreview(world);
     internal void DrawVehicleWorkspace(GameWorld world, Func<string, bool> operatingRules, Action apply) => vehicles.DrawVehicleWorkspace(world, operatingRules, apply);

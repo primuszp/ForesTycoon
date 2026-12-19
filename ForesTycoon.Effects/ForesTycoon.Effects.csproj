@@ -4,27 +4,18 @@
     Visual effects: rain and snow particles, clouds, fog habitat rules, lightning. Action-feedback marker state belongs to Simulation; the game draws it. Built on the GPU core; it reads the weather state
     of the ecosystem and an abstract weather surface, never the terrain or forest directly.
   -->
-  <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <RootNamespace>ForesTycoon.Effects</RootNamespace>
-    <AssemblyName>ForesTycoon.Effects</AssemblyName>
-    <RollForward>Major</RollForward>
-  </PropertyGroup>
 
   <ItemGroup>
-    <Using Include="ForesTycoon.Engine" />
     <Using Include="ForesTycoon.Rendering" />
     <Using Include="ForesTycoon.Ecology" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../ForesTycoon.Engine/ForesTycoon.Engine.csproj" />
     <ProjectReference Include="../ForesTycoon.Rendering/ForesTycoon.Rendering.csproj" />
     <ProjectReference Include="../ForesTycoon.Ecology/ForesTycoon.Ecology.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="ForesTycoon" />
     <InternalsVisibleTo Include="ForesTycoon.Diagnostics" />
     <InternalsVisibleTo Include="ForesTycoon.Desktop" />
     <InternalsVisibleTo Include="ForesTycoon.Tests" />

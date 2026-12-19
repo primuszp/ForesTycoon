@@ -11,7 +11,6 @@ internal sealed record TimberHaulOrder(int Compartment, int StackId, int MillTil
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int[] AdditionalTrucks { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? Repeat { get; init; }
     internal bool Direct => Compartment == 0 && ProcessorId == -1 && Carrier == FleetVehicleType.Truck;
-    public void Execute(IWorldCommandTarget world) => world.ExecuteTimberHaul(this);
     public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.TimberHaul, 0, 0, 0, 0, false, JsonSerializer.Serialize(this));
 }
 
@@ -172,5 +171,4 @@ partial class ForestryLogistics
 partial class SimulationWorld
 {
     internal void QueueTimberHaul(TimberHaulOrder order) => Enqueue(order);
-    void IWorldCommandTarget.ExecuteTimberHaul(TimberHaulOrder order) => ExecuteCommandSynchronously(order);
 }

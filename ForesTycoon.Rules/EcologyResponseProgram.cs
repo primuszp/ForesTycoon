@@ -30,7 +30,6 @@ public sealed class EcologyResponseProgram
         or BehaviorOperation.Add or BehaviorOperation.Subtract or BehaviorOperation.Multiply or BehaviorOperation.Divide
         or BehaviorOperation.Minimum or BehaviorOperation.Maximum or BehaviorOperation.Greater or BehaviorOperation.Less
         or BehaviorOperation.Select or BehaviorOperation.Absolute or BehaviorOperation.Negate or BehaviorOperation.Exp or BehaviorOperation.Power or BehaviorOperation.Curve;
-    public static BehaviorGraph DefaultGraph(BehaviorHook hook) => RuleProject.DefaultGraph(hook);
     [ThreadStatic] private static EcologyResponseProgram defaults;
     public static EcologyResponseProgram Default => defaults ??= FromModel(RuleProject.CreateDefault().Behaviors);
     /// <summary>Compiles only the pure query graphs; unrelated world/stock bindings need no world during generation.</summary>

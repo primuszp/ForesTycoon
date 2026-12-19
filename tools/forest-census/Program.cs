@@ -11,7 +11,7 @@ Directory.CreateDirectory(folder);
 
 using var world = new SimulationWorld(TerrainSettings.Default.WithNodeSize(17, seed));
 world.QueueRuleProject(world.RuleProjectDocument);
-world.QueueCalendarSpeed(300);
+world.QueueCalendarSpeed(ForestCalendar.MaximumSpeed);
 world.ExecutePendingCommands();
 IForestHabitat terrain = world.Map;
 double[] hectares = Enumerable.Range(0, terrain.TileCount).Select(i =>
@@ -28,7 +28,8 @@ for (int year = 0; year <= years; year++)
 {
     if (year > 0)
     {
-        for (int tick = 0; tick < 90; tick++) world.Update(1d / 30);
+        // Advance exactly one forest day per update, including at the year boundary.
+        for (int day = 0; day < 360; day++) world.Update(world.DaySeconds / world.Calendar.Speed);
     }
     if (Math.Abs(world.Forest.ForestYear - year) > 1e-6) throw new Exception("Calendar drift");
     var diameters = new List<double>();

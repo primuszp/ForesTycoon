@@ -1,10 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- World state, transport, economy, rules and persistence. No presentation dependency. -->
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
     <RootNamespace>ForesTycoon</RootNamespace>
-    <AssemblyName>ForesTycoon.Simulation</AssemblyName>
-    <RollForward>Major</RollForward>
   </PropertyGroup>
   <ItemGroup>
     <Using Include="ForesTycoon.Engine" />
@@ -19,7 +16,7 @@
     <ProjectReference Include="../ForesTycoon.Rules/ForesTycoon.Rules.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="ForesTycoon" />
+    <InternalsVisibleTo Include="ForestCensus" />
     <InternalsVisibleTo Include="ForesTycoon.Diagnostics" />
     <InternalsVisibleTo Include="ForesTycoon.Desktop" />
     <InternalsVisibleTo Include="ForesTycoon.Editor" />

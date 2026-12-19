@@ -1,17 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <RootNamespace>ForesTycoon.Rules</RootNamespace>
-    <RollForward>Major</RollForward>
-  </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="GameRules/default.project.json" LogicalName="ForesTycoon.Rules.DefaultProject" />
     <EmbeddedResource Include="Catalog\system-model.json" LogicalName="ForesTycoon.Rules.Catalog.system-model.json" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ForesTycoon.Simulation" />
-    <InternalsVisibleTo Include="ForesTycoon" />
-    <InternalsVisibleTo Include="ForesTycoon.Diagnostics" />
     <InternalsVisibleTo Include="ForesTycoon.Desktop" />
     <InternalsVisibleTo Include="ForesTycoon.Editor" />
     <InternalsVisibleTo Include="ForesTycoon.Editor.Core" />

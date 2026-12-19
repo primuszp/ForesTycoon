@@ -7,7 +7,7 @@ namespace ForesTycoon.Rendering.OpenGl;
 internal sealed class OpenGlForestStateBinding
 {
     internal const int Unit = 7;
-    internal static OpenGlForestStateBinding Current => RenderDevice.GetState(typeof(OpenGlForestStateBinding), static () => new OpenGlForestStateBinding());
+    internal static OpenGlForestStateBinding Current => RenderDevice.GetState(static () => new OpenGlForestStateBinding());
     private int bound, fallback;
 
     internal void Use(int texture)

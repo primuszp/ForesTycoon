@@ -74,7 +74,6 @@ namespace ForesTycoon
         {
             for (int tile = 0; tile < defoliation.Length; tile++) if (defoliation[tile] > .2f) yield return tile;
         }
-        internal PestCell Pest(int tile) => (uint)tile < (uint)pests.Length ? pests[tile] : default;
 
         private GameTuning Tuning => world.Tuning;
         private ForestSystem Forest => world.Forest;

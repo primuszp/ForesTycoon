@@ -6,8 +6,7 @@ namespace ForesTycoon.Rendering
     static class RenderMetrics
     {
         private sealed class Counters { internal int DrawCalls, SubmittedVertices; }
-        private static readonly object stateKey = new();
-        private static Counters State => RenderDevice.GetState(stateKey, () => new Counters());
+        private static Counters State => RenderDevice.GetState(static () => new Counters());
 
         public static void BeginFrame()
         {

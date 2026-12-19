@@ -119,7 +119,7 @@ public class RailwayRenderingTests
         var map = world.Map;
         var plan = world.Logistics.PlanTrack(map.GetTile(2, 5).Id, map.GetTile(9, 8).Id);
         Assert.Null(plan.Problem);
-        Matrix4[] Ties(Dictionary<int, int> planned)
+        Matrix4[] Ties(Dictionary<int, int>? planned)
         {
             using var terrain = new Terrain(map, deferGeometry: true);
             return new RailwayTrack(terrain, plan.Tiles, planned).Ties().ToArray();

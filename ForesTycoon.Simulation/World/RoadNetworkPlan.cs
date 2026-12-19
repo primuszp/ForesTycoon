@@ -81,7 +81,7 @@ internal sealed class RoadNetworkPlan
     private static Estimate Inspect(SimulationWorld world, List<TerrainMap.RoadPlanStep> steps, RoadPaving paving)
     {
         var map = world.Map;
-        var changes = steps.Where(s => !map.HasRoadStep(s) || map.GetRoadPaving(s.TileId) != paving).ToArray();
+        var changes = steps.Where(s => map.ChangesRoad(s, paving)).ToArray();
         double timber = changes.Sum(s => (double)world.Forest.AvailableTimber(s.TileId));
         bool storage = true;
         if (timber > 0 || changes.Any(s => world.Forest.IndividualTrees.TryGet(s.TileId, out var patch) && patch.DeadTrees?.Count > 0)) {
@@ -93,7 +93,7 @@ internal sealed class RoadNetworkPlan
             world.Logistics.OpeningBy(changes.Select(s => s.TileId), paving));
     }
 
-    private static double StrokeCost(SimulationWorld world, int changes, RoadPaving paving) => changes == 0 ? 0
+    internal static double StrokeCost(SimulationWorld world, int changes, RoadPaving paving) => changes == 0 ? 0
         : world.Logistics.Gameplay.Evaluate("road.buildCost", changes, RoadCosts.Build(paving, world.Tuning), (int)paving);
 
     private RoadNetworkPlan(SimulationWorld world, RoadPaving paving, Stroke[] roads)
@@ -120,7 +120,7 @@ internal sealed class RoadNetworkPlan
         foreach (var (id, edges) in arms) {
             var tile = map.Tiles[id];
             Include(tile.W); Include(tile.S); Include(tile.E); Include(tile.N);
-            bool junction = System.Numerics.BitOperations.PopCount((uint)edges) >= 3;
+            bool junction = TerrainMap.CountEdges(edges) >= 3;
             if (junction) Junctions++;
             Overlay[id] = junction ? 0xDA37BFFF : 0xC0F2C538;
         }

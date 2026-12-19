@@ -109,8 +109,7 @@ namespace ForesTycoon.Map
                     if (!IsNetworkTile(next) && !planned.ContainsKey(next)) continue;
                     RoadEdge aEdge = EdgeToNeighbor(tile / (nodeRows - 1), tile % (nodeRows - 1), next / (nodeRows - 1), next % (nodeRows - 1));
                     RoadEdge Edges(int id) => IsRoadTile(id) ? roads.GetEdges(id) : planned.TryGetValue(id, out var edge) ? edge : GetSkidTrailEdges(id);
-                    if (!Connects(IsRoadTile(tile), !IsRoadTile(tile), Edges(tile), aEdge,
-                        IsRoadTile(next), !IsRoadTile(next), Edges(next), Opposite(aEdge))) continue;
+                    if (!Connects(false, Edges(tile), aEdge, IsRoadTile(next), Edges(next))) continue;
                     if (IsRoadTile(next)) { connected = true; break; }
                     if (seen.Add(next)) frontier.Enqueue(next);
                     yield return 1;
@@ -135,10 +134,10 @@ namespace ForesTycoon.Map
         public int GetTileNeighbours(int tileId, Span<int> result)
         {
             int tpc = nodeRows - 1, u = tileId / tpc, v = tileId % tpc, count = 0;
-            if (checkTile(u + 1, v)) result[count++] = (u + 1) * tpc + v;
-            if (checkTile(u - 1, v)) result[count++] = (u - 1) * tpc + v;
-            if (checkTile(u, v + 1)) result[count++] = u * tpc + v + 1;
-            if (checkTile(u, v - 1)) result[count++] = u * tpc + v - 1;
+            if (CheckTile(u + 1, v)) result[count++] = (u + 1) * tpc + v;
+            if (CheckTile(u - 1, v)) result[count++] = (u - 1) * tpc + v;
+            if (CheckTile(u, v + 1)) result[count++] = u * tpc + v + 1;
+            if (CheckTile(u, v - 1)) result[count++] = u * tpc + v - 1;
             return count;
         }
 

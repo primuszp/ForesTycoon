@@ -19,7 +19,6 @@ namespace ForesTycoon
         private readonly TerrainMap map;
         private readonly Dictionary<string, VertexBuffer> vbos = new Dictionary<string, VertexBuffer>();
 
-
         private static readonly Color RoadFoundationColor = Color.FromArgb(154, 120, 72);
         private static readonly Color RoadFoundationSlopeColor = Color.FromArgb(126, 88, 48);
         private static readonly Color RoadFoundationLineColor = Color.FromArgb(74, 43, 20);
@@ -56,15 +55,9 @@ namespace ForesTycoon
         private TileSurface GetTileSurface(Tile tile) => map.GetTileSurface(tile);
         private TileSurfaceMaterial GetTileSurfaceMaterial(Tile tile) => map.GetTileSurfaceMaterial(tile);
         private bool UseTileDiagonalWE(Tile tile, TileSurface visual) => map.UseTileDiagonalWE(tile, visual);
-        private Vector3 RoadCorner(Node n) => map.RoadCorner(n);
 
         /// <summary>The ground this scene draws.</summary>
         internal TerrainMap Map => map;
-
-        public Terrain()
-            : this(TerrainSettings.Default)
-        {
-        }
 
         public Terrain(TerrainSettings settings, Func<int, int, int> initialHeight = null)
             : this(new TerrainMap(settings, initialHeight))

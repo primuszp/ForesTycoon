@@ -34,9 +34,8 @@ public class BoundedWorkGuardTests
     public void ACommandCannotBypassItsBudgetByDrainingNestedWork()
     {
         var queue = new WorldCommandQueue();
-        using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(9, 42), enableRendering: false);
         queue.Enqueue(new SetWeatherCommand(WeatherPreset.Rain, 1, 20));
-        Assert.Throws<InvalidOperationException>(() => queue.Continue(world,
+        Assert.Throws<InvalidOperationException>(() => queue.Continue(
             _ => Unit(() => SimulationWork.Complete(Unit(() => { }))), 1));
     }
 

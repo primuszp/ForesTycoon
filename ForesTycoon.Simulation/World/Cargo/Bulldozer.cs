@@ -33,7 +33,6 @@ internal sealed record BulldozePlan(int[] Area, int[] Trees, int[] Roads, int[] 
 /// <summary>Demolishes a rectangle at once (no undo): trees go to a stack beside the area, roads and trails are cut.</summary>
 internal sealed record BulldozeCommand(int Start, int End, BulldozeFilter Filter) : IWorldCommand
 {
-    public void Execute(IWorldCommandTarget world) => throw new NotSupportedException("Queue bulldozing through the world command queue.");
     public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.Bulldoze, Start, End, (int)Filter, 0, false);
 }
 
@@ -117,7 +116,7 @@ partial class SimulationWorld
             notes.Add(dropped > 0 ? $"{office.Name} ({dropped} várakozó munka törölve)" : office.Name);
             yield return 1;
         }
-        foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile, map.AreNetworkNeighbours)) yield return unit;
+        foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile)) yield return unit;
         Expenses += plan.Cost;
         var kept = new List<string>();
         if (plan.KeptMills > 0) kept.Add("üzemet");

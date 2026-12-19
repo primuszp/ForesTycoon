@@ -220,9 +220,6 @@ public sealed class RuleSchema
             if (!byId.TryAdd(e.Id, e)) throw new InvalidOperationException("Ismétlődő szabály-objektum: " + e.Id);
     }
 
-    public static RuleSchema Discover(params Assembly[] assemblies) =>
-        Discover(assemblies.SelectMany(a => a.GetTypes()));
-
     /// <summary>Discovers the object model and shows it with <paramref name="texts"/> where it has an entry.</summary>
     public static RuleSchema Discover(RuleTexts texts, params Assembly[] assemblies) =>
         Discover(assemblies.SelectMany(a => a.GetTypes()), texts);

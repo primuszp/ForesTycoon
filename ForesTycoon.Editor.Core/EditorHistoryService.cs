@@ -45,7 +45,7 @@ internal sealed class EditorHistoryService<T> where T : notnull
     {
         // Loading a document abandons old handles without restoring their previous document.
         bool editing = active != null;
-        active = null; LastMove = null; history.Clear(); Record(capture(), "Megnyitás");
+        active = null; LastMove = null; history.Clear(); history.Record(capture(), "Megnyitás");
         if (editing) EditFinished?.Invoke(false);
     }
 
@@ -54,10 +54,11 @@ internal sealed class EditorHistoryService<T> where T : notnull
         if (IsEditing) return false;
         var next = capture();
         if (history.Current is { } unchanged && EqualityComparer<T>.Default.Equals(unchanged.State, next)) return false;
-        return Record(next, history.Current is { } current ? describe(current.State, next) : "Megnyitás");
+        return history.Record(next, history.Current is { } current ? describe(current.State, next) : "Megnyitás");
     }
 
-    internal EditorEdit BeginEdit(string summary)
+    internal EditorEdit BeginEdit(string summary) => StartEdit(summary);
+    private EditToken StartEdit(string summary)
     {
         if (IsEditing) throw new InvalidOperationException("Előbb zárd le a folyamatban lévő szerkesztést.");
         Checkpoint();
@@ -78,13 +79,10 @@ internal sealed class EditorHistoryService<T> where T : notnull
     /// <summary>Joins the current gesture, or records a standalone command when no gesture is open.</summary>
     internal void Execute(string summary, Action change)
     {
-        if (active != null) active.ApplyCommand(change);
-        else
-        {
-            using var edit = BeginEdit(summary);
-            ((EditToken)edit).ApplyCommand(change);
-            edit.Commit();
-        }
+        if (active != null) { active.ApplyCommand(change); return; }
+        using var edit = StartEdit(summary);
+        edit.ApplyCommand(change);
+        edit.Commit();
     }
 
     internal TResult Execute<TResult>(string summary, Func<TResult> change)
@@ -93,7 +91,6 @@ internal sealed class EditorHistoryService<T> where T : notnull
         Execute(summary, () => { result = change(); });
         return result;
     }
-
 
     internal bool Undo()
     {
@@ -106,12 +103,6 @@ internal sealed class EditorHistoryService<T> where T : notnull
         bool edited = CommitEdit();
         if (Checkpoint() || edited) return false;
         return history.CanRedo && Move(history.Index + 1, history[history.Index + 1].Summary);
-    }
-
-    private bool Record(T state, string summary)
-    {
-        if (!history.Record(state, summary)) return false;
-        return true;
     }
 
     private bool Move(int index, string summary)
@@ -129,7 +120,7 @@ internal sealed class EditorHistoryService<T> where T : notnull
         try
         {
             if (cancel && changed) restore(edit.Before);
-            else if (!cancel && changed) Record(after, edit.Summary);
+            else if (!cancel && changed) history.Record(after, edit.Summary);
         }
         catch { active = edit; throw; }
         EditFinished?.Invoke(cancel); return changed;

@@ -90,12 +90,10 @@ partial class SimulationWorld
     internal SetRuleProjectCommand QueueRuleProject(RuleProject project)
     {
         RequireAlgorithmRuntime(project.Algorithms);
-        ValidateRuleProject(project);
-        var command = new SetRuleProjectCommand(project.ToJson());
+        var command = new SetRuleProjectCommand(project);
         Enqueue(command);
         return command;
     }
-    void IWorldCommandTarget.ExecuteRuleProject(string json) => ExecuteCommandSynchronously(new SetRuleProjectCommand(json));
     private void ApplyRuleProject(RuleProject project)
     {
         RequireAlgorithmRuntime(project.Algorithms);

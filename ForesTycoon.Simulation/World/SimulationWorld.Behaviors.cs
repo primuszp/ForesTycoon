@@ -6,7 +6,8 @@ namespace ForesTycoon
 {
     internal sealed class WorldBehaviorPolicy : IBehaviorPolicy
     {
-        internal static readonly BehaviorHook[] Hooks = EcologyResponseProgram.Hooks.Concat(VehicleResponseRules.Hooks).Concat(LogisticsRules.Hooks).Concat(GameplayRules.Hooks).Concat(GameTuning.Specs.Where(s => !s.Presentation).Select(s => new BehaviorHook("tuning." + s.Id, s.Name, "world", s.Unit, s.Min, s.Max,
+        private static readonly BehaviorHook[] defaultHooks = EcologyResponseProgram.Hooks.Concat(VehicleResponseRules.Hooks).Concat(LogisticsRules.Hooks).Concat(GameplayRules.Hooks).ToArray();
+        internal static readonly BehaviorHook[] Hooks = defaultHooks.Concat(GameTuning.Specs.Where(s => !s.Presentation).Select(s => new BehaviorHook("tuning." + s.Id, s.Name, "world", s.Unit, s.Min, s.Max,
             "Nem használt", "Nem használt", "Paraméter lekérdezése; járműspecifikáció a fix tick járműfázisának elején", false))).ToArray();
         private readonly CompiledBehaviorModel model;
         internal CompiledBehaviorControllers Controllers { get; }
@@ -16,8 +17,8 @@ namespace ForesTycoon
         internal WorldBehaviorPolicy(BehaviorModel document, IReadOnlySet<string> keys = null, Func<string, double> read = null, bool prepareExecutables = true)
         {
             document = document.Clone();
-            foreach (var hook in EcologyResponseProgram.Hooks.Concat(VehicleResponseRules.Hooks).Concat(LogisticsRules.Hooks).Concat(GameplayRules.Hooks))
-                if (!document.Graphs.Any(g => g.Hook == hook.Id && g.Kind == hook.Kind && g.ObjectId == null)) document.Graphs.Add(DefaultGraph(hook));
+            foreach (var hook in defaultHooks)
+                if (!document.Graphs.Any(g => g.Hook == hook.Id && g.Kind == hook.Kind && g.ObjectId == null)) document.Graphs.Add(RuleProject.DefaultGraph(hook));
             foreach (var graph in document.Graphs.Where(g => g.Kind == "logisticsTruck" && g.Hook is "route.allow" or "route.cost")) {
                 TruckCargoRouting |= graph.Nodes.Any(n => n.Key == "machine.cargo");
                 TruckAccessRules |= graph.Hook == "route.allow" && !(graph.Nodes.Count == 1
@@ -28,7 +29,6 @@ namespace ForesTycoon
             Gameplay = Responses.Gameplay;
         }
 
-        internal static BehaviorGraph DefaultGraph(BehaviorHook hook) => RuleProject.DefaultGraph(hook);
         internal static BehaviorModel DefaultDocument() => RuleProject.CreateDefault().Behaviors;
         internal static BehaviorGraph InactiveGraph(BehaviorHook hook) => new() {
             Id = "inactive." + hook.Kind + "." + hook.Id, Name = hook.Name, Hook = hook.Id, Kind = hook.Kind,
@@ -83,8 +83,7 @@ namespace ForesTycoon
             }
         }
         internal static string[] RuleObjectKinds => WorldBehaviorPolicy.Hooks.Where(h => h.SupportsObjects).Select(h => LogisticsRules.IsKind(h.Kind) ? h.Kind[9..].ToLowerInvariant() : h.Kind).Concat(RuleEngine.Scopes.Select(s => s.Id)).Concat(new[] { "wildlife", "depot", "stack" }).Distinct().ToArray();
-        internal void QueueBehaviors(BehaviorModel model) => Enqueue(new SetBehaviorsCommand(model.ToJson()));
-        void IWorldCommandTarget.ExecuteBehaviors(string json) => ExecuteCommandSynchronously(new SetBehaviorsCommand(json));
+        internal void QueueBehaviors(BehaviorModel model) => Enqueue(new SetBehaviorsCommand(model));
         private IEnumerable<int> ApplyBehaviorsWork(string json)
         {
             var keys = DynamicsRuntime.Keys(dynamics.Document, RuleWorldFields);
@@ -111,9 +110,9 @@ namespace ForesTycoon
             Logistics.Behaviors = active;
             Logistics.Gameplay = wildlife.Gameplay = map.Gameplay = behaviorPolicy.Gameplay;
             wildlife.FenceBlocks = (target, origin, seed) => Logistics?.FenceBlocks(target, origin, seed) == true;
-            wildlife.RuleStep = WildlifeRuleWork;
-            wildlife.PopulationRuleStep = PopulationRuleWork;
-            wildlife.BirthRuleStep = ids => CreatedObjectsWork("animal", ids);
+            wildlife.RuleStep = seconds => ObjectRuleWork(seconds, "wildlife");
+            wildlife.PopulationRuleStep = seconds => ObjectRuleWork(seconds, "population");
+            wildlife.BirthRuleStep = ids => ObjectRuleWork(0, "birth", "animal", ids);
             Logistics.Controllers = behaviorPolicy.Controllers.HasControllers ? behaviorPolicy.Controllers : null;
         }
     }

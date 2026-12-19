@@ -28,7 +28,6 @@ internal sealed partial class CurrentRulesView : IDisposable
         inspector = new(navigation, tuningView, readNotes, writeNotes, rule => RuleTarget?.Invoke(rule));
         vehicles = new(new(this.tuning, vehicleUi ?? new(), () => Catalog, set, EnsureCatalog, UnappliedTuning, DrawTuning));
     }
-    internal string Message { get; set; } = "";
     internal GameRuleCatalog Catalog => session.Catalog;
     internal GameRuleIndex Index => session.Index;
     internal Func<GameRuleDefinition, Action> RuleTarget { get; set; }

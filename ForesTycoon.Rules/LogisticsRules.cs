@@ -109,7 +109,7 @@ public static class LogisticsRules
     public static float NetworkCost(double surface, double damage)
     {
         var hook = Hooks.Single(h => h.Id == "route.cost" && h.Kind == "logisticsTruck");
-        network ??= new(new() { Graphs = new() { DefaultGraph(hook) } }, new[] { hook });
+        network ??= new(new() { Graphs = new() { RuleProject.DefaultGraph(hook) } }, new[] { hook });
         networkInputs ??= new double[hook.Inputs.Length];
         networkInputs[Array.IndexOf(hook.Inputs, "route.surface")] = surface;
         networkInputs[Array.IndexOf(hook.Inputs, "route.damage")] = damage;
@@ -176,5 +176,4 @@ public static class LogisticsRules
         };
         return new(result, consumer + ". Egyedi kötés a típusszintű gráfot helyettesíti.", off, meaning, Array.Empty<string>());
     }
-    public static BehaviorGraph DefaultGraph(BehaviorHook hook) => RuleProject.DefaultGraph(hook);
 }

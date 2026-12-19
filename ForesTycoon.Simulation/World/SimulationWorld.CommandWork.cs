@@ -16,8 +16,8 @@ partial class SimulationWorld
     internal bool ForegroundPending => generationWork != null || RuleExportPending || (commands.Count > 0 || SupervisedReady) && !UpdatePending && !RulesBlockCommands && !ForestDayPending;
     internal bool BoundaryPending => UpdatePending || CommandPending || generationWork != null || RuleExportPending || trafficPassages.Count > 0;
 
-    // Direct compatibility calls and queued interactive commands share exactly this work implementation.
-    private void ExecuteCommandSynchronously(IWorldCommand command)
+    // Direct calls and queued interactive commands share exactly this work implementation.
+    internal void ExecuteCommandSynchronously(IWorldCommand command)
     {
         SimulationWork.RequireSynchronousContext(); EnsureAvailable(); VerifyPresentationAccess();
         if (BoundaryPending) throw new InvalidOperationException("Direct commands require a completed world boundary.");
@@ -41,8 +41,8 @@ partial class SimulationWorld
     // The only command dispatcher; callers choose a work budget, never a different gameplay implementation.
     private IEnumerable<int> ExecuteCommandWork(IWorldCommand command)
     {
-        if (command is ForestCalendarCommand) {
-            command.Execute(this);
+        if (command is ForestCalendarCommand calendar) {
+            ExecuteForestCalendar(calendar);
             yield break;
         }
         var record = command.ToRecord(worldTick);
@@ -372,8 +372,7 @@ partial class SimulationWorld
                     foreach (int unit in work) yield return unit;
                     if (changed.Value.Length == 0) break;
                     if (!record.Flag) Expenses += behaviorPolicy.Gameplay.Evaluate("trail.buildCost", changed.Value.Length, Tuning[Tune.TrailCost]);
-                    Logistics?.TrailsChanged();
-                    foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile, map.AreNetworkNeighbours)) yield return unit;
+                    foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile)) yield return unit;
                     if (map.TryGetTileCenter(record.B, out var position)) effects.Spawn(WorldEffectKind.RoadChanged, position);
                     break;
                 }
@@ -467,7 +466,18 @@ partial class SimulationWorld
                     Logistics.Status = status.Value;
                     break;
                 }
-            default: command.Execute(this); yield return 1; break;
+            case WorldCommandKind.RepeatHaul: ExecuteRepeatHaul(record.A, record.Flag); yield return 1; break;
+            case WorldCommandKind.SetLandingCapacity: ExecuteLandingCapacity(record.A, record.B); yield return 1; break;
+            case WorldCommandKind.BuyFleetVehicle: ExecuteBuyFleetVehicle(record.A, (FleetVehicleType)record.B); yield return 1; break;
+            case WorldCommandKind.ScheduleFleetService: ExecuteFleetService(record.A, record.Flag); yield return 1; break;
+            case WorldCommandKind.RenovateIndustrialPlant: ExecutePlantRenovation(record.A); yield return 1; break;
+            case WorldCommandKind.StackSite: ExecuteStackSite(record.A, record.Flag); yield return 1; break;
+            case WorldCommandKind.SendHome: ExecuteSendHome(record.A, record.Flag); yield return 1; break;
+            case WorldCommandKind.TriggerDisturbance: ExecuteDisturbance((DisturbanceTrigger)record.A, record.B); yield return 1; break;
+            case WorldCommandKind.SetWeather: Environment.ForceWeather((WeatherPreset)record.A, record.B, record.C); yield return 1; break;
+            case WorldCommandKind.SetTuning: ApplyTuning(GameTuning.FromJson(record.RuleJson)); yield return 1; break;
+            case WorldCommandKind.SpawnVehicle: ExecuteSpawnVehicle(); yield return 1; break;
+            default: throw new InvalidOperationException($"Unknown world command kind: {record.Kind}.");
         }
         if (!denied && workTiles != null && workTiles.Length < requested)
             Logistics.Status = $"Kezelve {lastForestryArea.Applied}/{requested} csempe. Útkapcsolat nélkül maradt {requested - workTiles.Length}.";
@@ -488,24 +498,29 @@ partial class SimulationWorld
     private IEnumerable<int> RoadCommandWork(int start, int end, bool remove, RoadPaving surface, bool startingEstate = false, RoadBend bend = RoadBend.Natural)
     {
         if (!remove && !startingEstate && !Fundable()) yield break;
-        var stroke = new WorkResult<int[]>(); var landing = new WorkResult<int> { Value = -1 }; bool needsLanding = false;
+        if (!map.IsValidTileId(start) || !map.IsValidTileId(end)) yield break;
+        var landing = new WorkResult<int> { Value = -1 };
+        bool needsLanding = false;
         if (!remove) {
-            foreach (int unit in map.RoadStrokeTilesWork(start, end, stroke, bend)) yield return unit;
-            int changes = stroke.Value.Count(t => !map.IsRoadTile(t) || map.GetRoadPaving(t) != surface);
-            if (!startingEstate && changes > 0 && !Fundable(behaviorPolicy.Gameplay.Evaluate("road.buildCost", changes, RoadCosts.Build(surface, Tuning), (int)surface))) yield break;
-            foreach (int tile in stroke.Value) {
+            var stroke = new List<int>();
+            int changes = 0;
+            foreach (var step in map.RoadPlanSteps(map.Tiles[start], map.Tiles[end], bend)) {
+                int tile = step.TileId;
+                stroke.Add(tile);
+                if (map.ChangesRoad(step, surface)) changes++;
                 needsLanding |= forest.AvailableTimber(tile) > 0 || forest.IndividualTrees.TryGet(tile, out var p) && p.DeadTrees?.Count > 0;
                 yield return 1;
             }
+            if (!startingEstate && changes > 0 && !Fundable(RoadNetworkPlan.StrokeCost(this, changes, surface))) yield break;
             if (needsLanding) {
-                foreach (int unit in Logistics.ConstructionLandingWork(stroke.Value, landing)) yield return unit;
+                foreach (int unit in Logistics.ConstructionLandingWork(stroke.ToArray(), landing)) yield return unit;
                 if (landing.Value < 0) { Logistics.Status = "Az útépítéshez nincs szabad saranghely a nyomvonal mellett. A faanyag megőrzéséhez hagyj szabad területet."; yield break; }
             }
         }
         var changed = new WorkResult<int[]>();
         foreach (int unit in map.RoadPathWork(start, end, remove, surface, changed, bend)) yield return unit;
         if (changed.Value.Length == 0) yield break;
-        if (!remove && !startingEstate) Expenses += behaviorPolicy.Gameplay.Evaluate("road.buildCost", changed.Value.Length, RoadCosts.Build(surface, Tuning), (int)surface);
+        if (!remove && !startingEstate) Expenses += RoadNetworkPlan.StrokeCost(this, changed.Value.Length, surface);
         var unavailable = new List<int>();
         foreach (int id in changed.Value) {
             if (remove && !map.IsRoadTile(id)) roadMaintenance.Remove(id);
@@ -521,7 +536,7 @@ partial class SimulationWorld
             foreach (var wood in cleared.Value) { Logistics.StoreConstructionTimber(landing.Value, wood); recovered += wood.Volume; yield return 1; }
             if (recovered > 0) Logistics.Status = $"Útépítés: {recovered:F1} m³ faanyag a #{landing.Value} sarangon.";
         } else foreach (int unit in forest.ClearTerrainTilesWork(unavailable.ToArray())) yield return unit;
-        foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile, map.AreNetworkNeighbours)) yield return unit;
+        foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile)) yield return unit;
         if (map.TryGetRoadTileCenter(end, out var position)) effects.Spawn(WorldEffectKind.RoadChanged, position);
     }
 
@@ -551,7 +566,7 @@ partial class SimulationWorld
             } catch { faulted = true; throw; }
             if (supervisedWork != null) return 0;
         }
-        try { completed = commands.Continue(this, ExecuteCommandWork, budget); }
+        try { completed = commands.Continue(ExecuteCommandWork, budget); }
         catch { faulted = true; throw; }
         if (!BoundaryPending) PublishBoundaryActions();
         return completed;

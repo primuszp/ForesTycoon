@@ -13,7 +13,6 @@ namespace ForesTycoon
             if (!Enum.IsDefined(kind) || tile < -1) throw new ArgumentOutOfRangeException(nameof(tile));
             this.kind = kind; this.tile = tile;
         }
-        public void Execute(IWorldCommandTarget world) => world.ExecuteDisturbance(kind, tile);
         public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.TriggerDisturbance, (int)kind, tile, 0, 0, false);
     }
 }

@@ -15,6 +15,20 @@ public class TerrainMapTests
         Assert.Equal(expected, ForesTycoon.TerrainMapBenchmark.Fingerprint(map));
     }
 
+    [Fact]
+    public void PickRayAndNodeSelectionUseTheSameDisplayedCamera()
+    {
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(9, 42), (_, _) => 4);
+        var node = map.GetNode(3, 5);
+        var camera = Matrix4d.CreateTranslation(-node.xPos + 8, -node.yPos - 4, -node.zPos)
+            * Matrix4d.CreateOrthographic(32, 16, -100, 100);
+        Assert.True(ForesTycoon.Viewport.TryPickRay(600, 100, 800, 400, camera, out var near, out var far));
+        Assert.True(map.TryRaycast(near, far, out _));
+        Assert.True(map.SearchScreenPoint(600, 100, 1, camera, 800, 400));
+        Assert.Equal(node.Id, map.SelectedNodeId);
+        Assert.False(ForesTycoon.Viewport.TryPickRay(600, 100, 800, 400, Matrix4d.Zero, out _, out _));
+    }
+
     private static void AssertTileGeometryMatchesNodes(TerrainMap map)
     {
         foreach (var tile in map.Tiles)

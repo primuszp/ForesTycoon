@@ -15,14 +15,14 @@ internal sealed class BehaviorGraphEditor(BehaviorEditorState owner)
         var existing = owner.Draft.Graphs.Find(g => g.Hook == hook.Id && g.Kind == hook.Kind && g.ObjectId == null);
         if (existing != null) return existing;
         var graph = WorldBehaviorPolicy.Hooks.Any(h => h.Id == hook.Id && h.Kind == hook.Kind)
-            ? WorldBehaviorPolicy.DefaultGraph(hook) : WorldBehaviorPolicy.InactiveGraph(hook);
+            ? RuleProject.DefaultGraph(hook) : WorldBehaviorPolicy.InactiveGraph(hook);
         owner.Remember(); owner.Draft.Graphs.Add(graph); return graph;
     }
 
     internal BehaviorGraph? RestoreDefault(string hook, string kind, ulong? objectId)
     {
         var replacement = EcologyResponseProgram.IsPureKind(kind) && !objectId.HasValue
-            ? WorldBehaviorPolicy.DefaultGraph(owner.Hooks.Single(h => h.Id == hook && h.Kind == kind)) : null;
+            ? RuleProject.DefaultGraph(owner.Hooks.Single(h => h.Id == hook && h.Kind == kind)) : null;
         owner.Remember();
         owner.Draft.Graphs.RemoveAll(g => g.Hook == hook && g.Kind == kind && g.ObjectId == objectId);
         if (replacement != null) owner.Draft.Graphs.Add(replacement);

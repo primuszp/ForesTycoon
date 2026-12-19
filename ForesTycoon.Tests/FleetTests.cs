@@ -34,7 +34,7 @@ public partial class FleetTests
         var logistics = new ForestryLogistics(map, forest);
         var cargo = new TimberCargoSystem();
         var vehicles = new VehicleSystem(cargo, route => VehicleRoadRoute.Create(map, route))
-        { SourceLoader = logistics.Load, DestinationReceiver = logistics.Deliver, RouteValidator = logistics.RouteConnected };
+        { SourceLoader = logistics.Load, DestinationReceiver = logistics.Deliver, AreConnected = map.AreNetworkNeighbours };
         vehicles.RoadRouteWorkFactory = (path, result) => VehicleRoadRoute.CreateWork(map, path, result);
         logistics.Vehicles = vehicles;
         Assert.True(logistics.PlaceMill(Mill), logistics.Status);

@@ -10,23 +10,13 @@ namespace ForesTycoon;
 
 partial class SimulationWorld
 {
-    private IEnumerable<int> CreatedObjectsWork(string family, int[] ids) {
-        return ObjectRuleWork(0, "birth", family, ids);
-    }
-    private IEnumerable<int> PopulationRuleWork(double seconds) {
-        return ObjectRuleWork(seconds, "population");
-    }
-    private IEnumerable<int> WildlifeRuleWork(double seconds) {
-        return ObjectRuleWork(seconds, "wildlife");
-    }
     private IEnumerable<int> ObjectRuleWork(double seconds, string schedule, string family = null, int[] ids = null) {
         ruleEngine.Begin(this, seconds, forest.ForestYear, schedule, eventScope: family, eventElements: ids);
         foreach (int unit in ruleEngine.ContinueWork(this)) yield return unit;
         bool networkChanged = ruleEngine.NetworkChanged;
         foreach (int unit in forest.CompleteRuleEditsWork(forest.ForestYear)) yield return unit;
         if (networkChanged || ruleEngine.NetworkChanged) {
-            Logistics?.TrailsChanged();
-            foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile, map.AreNetworkNeighbours)) yield return unit;
+            foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile)) yield return unit;
         }
     }
 

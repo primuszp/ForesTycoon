@@ -23,8 +23,6 @@ partial class SimulationWorld
     internal event Action<int, double> RoadMaintained;
     internal event Action<int, double, double> TrailTraversed;
     public void QueueRoadMaintenance(int start, int end, bool enabled) => Enqueue(new RoadMaintenanceCommand(start, end, enabled));
-    void IWorldCommandTarget.ExecuteRoadMaintenance(int start, int end, bool enabled) =>
-        ExecuteCommandSynchronously(new RoadMaintenanceCommand(start, end, enabled));
 
     private void MaintainRoadAfterPassage(TrafficPassage passage)
     {
@@ -47,35 +45,40 @@ partial class SimulationWorld
     private Queue<TrafficPassage> trafficPassages = new();
     private TrafficPassage activePassage;
     internal void QueuePassage(TrafficPassage passage) => Enqueue(new TrafficPassageCommand(passage));
-    void IWorldCommandTarget.ExecuteTrafficPassage(string json) => ExecuteCommandSynchronously(new TrafficPassageCommand(System.Text.Json.JsonSerializer.Deserialize<TrafficPassage>(json)));
     internal int PendingTrafficPassages => trafficPassages.Count;
     internal string LastRuleSample { get; private set; } = "Még nem történt áthaladás.";
     internal IReadOnlyList<RuleEngine.InfluencePreview> PreviewPassage(string ruleId, TrafficPassage passage)
     {
         if (BoundaryPending) throw new InvalidOperationException("Wait for the current world operation before previewing a passage.");
-        ArgumentNullException.ThrowIfNull(passage); passage.Validate();
-        if (!map.IsValidTileId(passage.TileId)) throw new ArgumentException("Invalid passage tile.");
+        ValidatePassage(passage);
         activePassage = passage;
         try { return ruleEngine.PreviewInfluences(this, ruleId, passage.TileId, 0); }
         finally { activePassage = null; }
     }
-    internal void RecordPassage(TrafficPassage passage)
+    private void ValidatePassage(TrafficPassage passage)
     {
         ArgumentNullException.ThrowIfNull(passage);
         passage.Validate();
         if (!map.IsValidTileId(passage.TileId)) throw new ArgumentException("Invalid passage tile.", nameof(passage));
-        if (map.IsRoadTile(passage.TileId) || map.IsSkidTrail(passage.TileId)) trafficPassages.Enqueue(passage);
     }
+
+    internal void RecordPassage(TrafficPassage passage)
+    {
+        ValidatePassage(passage);
+        if (map.IsNetworkTile(passage.TileId)) trafficPassages.Enqueue(passage);
+    }
+
+    private double SurfaceCondition(int id) => map.IsRoadTile(id) ? map.GetRoadCondition(id) : map.GetSkidTrailWear(id);
 
     /// <summary>Events stay in occurrence order. No snapshot or project replacement may overtake this work.</summary>
     internal IEnumerable<int> TrafficWork()
     {
         while (trafficPassages.TryPeek(out var passage)) {
             activePassage = passage;
-            double before = map.IsRoadTile(passage.TileId) ? map.GetRoadCondition(passage.TileId) : map.GetSkidTrailWear(passage.TileId);
+            double before = SurfaceCondition(passage.TileId);
             ruleEngine.Begin(this, 0, forest.ForestYear, "passage", passage.TileId);
             foreach (int unit in ruleEngine.ContinueWork(this)) yield return unit;
-            double after = map.IsRoadTile(passage.TileId) ? map.GetRoadCondition(passage.TileId) : map.GetSkidTrailWear(passage.TileId);
+            double after = SurfaceCondition(passage.TileId);
             LastRuleSample = $"Áthaladás: {passage.Kind} #{passage.VehicleId}, csempe {passage.TileId}; állapot {before:F4} → {after:F4}.";
             if (map.IsSkidTrail(passage.TileId)) TrailTraversed?.Invoke(passage.TileId, before, after);
             MaintainRoadAfterPassage(passage);

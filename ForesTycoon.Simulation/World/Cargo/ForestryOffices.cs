@@ -183,7 +183,7 @@ internal sealed partial class ForestryLogistics
         var distance = new Dictionary<int, (int Steps, int Office)>();
         var queue = new Queue<int>();
         foreach (var office in Offices.OrderBy(o => o.Id))
-            foreach (int dock in terrain.FindNetworkDocks(office.Footprint).Order())
+            foreach (int dock in terrain.FindNetworkDocks(office.Footprint))
                 if (ServiceOpen(dock) && distance.TryAdd(dock, (1, office.Id))) queue.Enqueue(dock);
         Span<int> next = stackalloc int[4];
         int reach = (int)Tuning[Tune.ForesterReachTiles];
@@ -267,7 +267,7 @@ internal sealed partial class ForestryLogistics
             if (parcel == null) { job.BlockedAt = version; job.Problem = "A részlet megszűnt."; continue; }
             var entrances = Entrances(parcel).Where(ServiceOpen).ToHashSet();
             var route = new WorkResult<int[]>();
-            foreach (int dock in terrain.FindNetworkDocks(forester.Office.Footprint).Order()) {
+            foreach (int dock in terrain.FindNetworkDocks(forester.Office.Footprint)) {
                 if (!ServiceOpen(dock)) continue;
                 foreach (int unit in FireRouteWork(dock, entrances.Contains, route)) yield return unit;
                 if (route.Value != null) break;

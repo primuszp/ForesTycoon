@@ -43,7 +43,7 @@ public class GameTuningTests
     [Fact]
     public void CommandJournalPreservesTuning()
     {
-        var command = new SetTuningCommand(GameTuning.FromOverrides(new Dictionary<string, double> { ["RepairSeconds"] = 90 }).ToJson());
+        var command = new SetTuningCommand(GameTuning.FromOverrides(new Dictionary<string, double> { ["RepairSeconds"] = 90 }));
         var record = command.ToRecord(7);
         Assert.Equal(WorldCommandKind.SetTuning, record.Kind);
         Assert.Equal(record, WorldCommandFactory.Create(record).ToRecord(7));

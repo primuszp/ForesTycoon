@@ -5,6 +5,9 @@ flowchart TD
     Editor["Editor: ablak és oldalnézetek"] --> EditorCore["Editor.Core: dokumentum és szerkesztési szolgáltatások"]
     Editor --> Desktop
     Game["Játék belépési pont"] --> Desktop
+    Diagnostics["Diagnosztika"] --> Desktop
+    Census["ForestCensus"] --> Simulation
+    EditorCore --> Compiler
     EditorCore --> Simulation
     EditorCore --> Rules
     EditorCore --> Engine
@@ -15,12 +18,18 @@ flowchart TD
     Simulation --> Ecology["Ecology"]
     Simulation --> Rules["Rules"]
     Desktop --> Compiler["RuleCompiler"]
+    Compiler --> Rules
     Simulation --> Engine["Engine"]
     Map --> Ecology
     Trees --> Ecology
+    Ecology --> Rules
     Ecology --> Engine
     Visual --> Engine
 ```
+
+Az ábra a fő függőségeket mutatja. A megoldás 16 projektje és a külön futtatható
+`tools/forest-census` a [közös fordítási beállításokat](../Directory.Build.props) használja.
+A modulok saját projektfájlja határozza meg a függőségeiket és a belső típusokhoz hozzáférő szerelvényeket.
 
 A `Simulation` függőségi láncában nincs játék-, editor-, GPU-, ablak- vagy UI-modul.
 Ezt a `SimulationModuleTests` tranzitívan, az `ArchitectureTests` a forrásokon is ellenőrzi.
@@ -33,6 +42,8 @@ ImGui-t. A komponensek és parancsok részletes szerződése:
 | Szerelvény | Névtér | Felelőssége | Nem tudhat |
 |---|---|---|---|
 | `ForesTycoon.Engine` | `ForesTycoon.Engine` | `FixedStepClock`, `SimulationFrameRunner`, `IWorldSystem`/`WorldSystemCollection`, `SimulationWork` (szeletelt munka és háttérfeladat-várakozás), `AnimationTimeline`, `Vertex` | erdő, terep, GL |
+| `ForesTycoon.Rules` | `ForesTycoon.Rules` | Szabályprojekt, sémák, képletek és viselkedési gráfok | világ, grafika, szerkesztő |
+| `ForesTycoon.RuleCompiler` | `ForesTycoon.RuleCompiler` | Az algoritmusgráfok fordítása és a futtatható változat azonosítása | játékfelület, grafika |
 | `ForesTycoon.Ecology` | `ForesTycoon.Ecology` | a természeti rendszer: időjárás, talaj, vízmérleg, fajok, erdőállomány és egyedek | terepháló, render, a játékvilág |
 | `ForesTycoon.TreeModels` | `ForesTycoon.TreeModels` | fa- és cserjemodellek fajszinten: Arbaro-készlet → váz → háló | a világ, a render, a GL |
 | `ForesTycoon.Map` | `ForesTycoon.Map` | a talaj mint adat és szabály: magasságrács, generálás, hidrológia, utak, szerkesztés, picking (`TerrainMap`); az erdő élőhelye (`IForestHabitat`) | GL, render, jármű, játékvilág |
@@ -41,7 +52,10 @@ ImGui-t. A komponensek és parancsok részletes szerződése:
 | `ForesTycoon.Effects` | `ForesTycoon.Effects` | vizuális effektek: `WeatherRenderer`, `CloudRenderer`, `FogHabitat`, `WeatherVisualState` | terep, erdő (csak `IWeatherSurface`-en át látja a talajt) |
 | `ForesTycoon.Simulation` | `ForesTycoon` (a meglévő belső típusnevek megőrzésével) | `SimulationWorld`, parancsok, logisztika, gazdaság, vadak, szabályfuttatás, mentés és akciójelző-állapot | render, ablak, UI, játékhost |
 | `ForesTycoon.Desktop` | `ForesTycoon` | A játék és az editor közös jelenete, `DesktopWorldScene`, grafikus erőforrások, géphang, interakció és ablakok | játék vagy editor belépési pontja |
-| `ForesTycoon` | `ForesTycoon` | A játék indítása, parancssori módok és futtatható diagnosztika | editor |
+| `ForesTycoon` | `ForesTycoon` | A játék indítása a Desktop modulon át | editor, diagnosztika |
+| `ForesTycoon.Diagnostics` | `ForesTycoon` | Teljesítménymérések, előnézetek és futáspróbák | editor |
+| `ForestCensus` | globális | Erdőleltár és éves CSV-kimutatás önálló szimulációból | Desktop, grafika, editor |
+| `ForesTycoon.Tests` | `ForesTycoon.Tests` | A modulok és együttműködésük ellenőrzése | Futó alkalmazás nem függhet tőle. |
 | `ForesTycoon.Editor.Core` | `ForesTycoon.Editor.Core` | dokumentum, szerkesztési parancsok, tranzakciók, előzmények, mentés és projektfolyamat | játékhost, render, ablak, ImGui |
 | `ForesTycoon.Editor` | `ForesTycoon.Editor` | oldalnézetek, UI-állapot, natív előnézetek és hostadapterek | a Core nem függhet tőle |
 
@@ -61,7 +75,7 @@ egyedek és versengés, telepítés, kitermelés, `IForestHabitat`), `Shape/` (`
 * **Belépési pont:** `Ecosystem`. Összeköti az erdőt és a víz/időjárás modellt, és a helyes többütemű sorrendben
   lépteti őket (víz → erdőhónap → összegzők törlése). A játék ezt példányosítja, nem a részeket.
 * **A világhoz kötés:** csak `IForestHabitat` (csempék, nedvesség, magasság, talaj, szomszédság,
-  kezdeti erdőminta). A `Terrain` ezt valósítja meg; tesztben bármilyen apró megvalósítás elég.
+  kezdeti erdőminta). A `TerrainMap` ezt valósítja meg, tesztben bármilyen apró megvalósítás elég.
 * **A két alrendszer egymás felé** interfészen át lát: az `EnvironmentSystem` a növényzetet az
   `IForestCanopy`-n át (interceptió, levélfelület, faj), az erdő a vizet és fényt az `IForestEnvironment`-en át
   (sugárzás, vízválasz). Így az időjárás- vagy vízmodell cserélhető anélkül, hogy az erdőhöz nyúlnánk.
@@ -108,6 +122,11 @@ Részletek: [tree-shape-system.md](tree-shape-system.md), [arbaro-parameter-sets
 
 * `ForesTycoon.Simulation/World/`: `SimulationWorld`, parancsok és visszajátszható mentés, járművek,
   rönkszállítás, gazdaság és vadállomány. A `SimulationLoader.CreateProject` önálló, grafika nélküli világot készít.
+* A parancsok végrehajtását a `SimulationWorld.ExecuteCommandWork` vezérli. A `WorldCommandQueue`
+  tartja a sorrendet és a lépésenkénti munkakeretet. A közvetlen hívás ugyanezt a műveletet
+  végzi el egyben, naplóbejegyzés nélkül. A mentésből a `WorldCommandFactory` állítja vissza a parancsot.
+* Az útvonalak érvényességét a `VehicleSystem` csempénként és az egymást követő csempék
+  kapcsolatain ellenőrzi. Az aktuális térképet a `ForestTransport` köti a járművekhez.
 * A játék `World/` mappájában a `GameWorld : SimulationWorld` megjelenítési adapter, a talajprofil
   színezése és a projektfájlokat figyelő `RuleProjectLink` marad. A host kezeli a `GraphicsSettings`, `Terrain`
   és `TerrainRenderer` erőforrásait. A szimuláció opcionális életciklus-hookokon át jelzi a pályacserét,

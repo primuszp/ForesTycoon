@@ -24,7 +24,6 @@ internal sealed record ForestCalendar(int Speed = 1, int FollowedTile = -1, int 
 
 internal sealed record ForestCalendarCommand(int Value, bool SelectTree = false, int Tree = 0) : IWorldCommand
 {
-    public void Execute(IWorldCommandTarget world) => world.ExecuteForestCalendar(this);
     public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.ForestCalendar, Value, Tree, 0, 0, SelectTree);
 }
 
@@ -34,7 +33,7 @@ partial class SimulationWorld
     internal void QueueCalendarSpeed(int speed) => Enqueue(new ForestCalendarCommand(speed));
     internal void QueueFollowTree(int tile, ulong tree) => Enqueue(new ForestCalendarCommand(tile, true, checked((int)tree)));
 
-    void IWorldCommandTarget.ExecuteForestCalendar(ForestCalendarCommand command)
+    private void ExecuteForestCalendar(ForestCalendarCommand command)
     {
         var next = command.SelectTree ? Calendar with { FollowedTile = command.Value, FollowedTree = command.Tree }
             : Calendar with { Speed = command.Value };

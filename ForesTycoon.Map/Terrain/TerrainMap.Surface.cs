@@ -88,8 +88,8 @@ namespace ForesTycoon.Map
 
         private bool HasBankAtEdge(int adjacentU, int adjacentV, Node sharedA, Node sharedB, RoadEdge edge)
         {
-            if (!checkTile(adjacentU, adjacentV)) return false;
-            Tile adjacent = getTileByCoords(adjacentU, adjacentV);
+            if (!CheckTile(adjacentU, adjacentV)) return false;
+            Tile adjacent = GetTile(adjacentU, adjacentV);
             return edge switch
             {
                 RoadEdge.WS => HasBank(adjacentU, adjacentV, sharedA, sharedB, adjacent.W, adjacent.S),
@@ -101,7 +101,7 @@ namespace ForesTycoon.Map
         }
 
         private bool HasBank(int u, int v, Node a, Node b, Node outerA, Node outerB) =>
-            checkTile(u, v) && !HasTransportSurface(getTileByCoords(u, v).Id) &&
+            CheckTile(u, v) && !HasTransportSurface(GetTile(u, v).Id) &&
             (RoadSurfaceZ(a) != RoadSurfaceZ(outerA) || RoadSurfaceZ(b) != RoadSurfaceZ(outerB));
 
         internal TileSurfaceMaterial GetTileSurfaceMaterial(Tile tile)
@@ -196,8 +196,8 @@ namespace ForesTycoon.Map
         // neighborFacingEdge: which RoadEdge of the neighbour tile points toward us.
         private TileSurfaceMaterial NeighborEdgeMaterial(int u, int v, Tile currentTile, int neighborU, int neighborV, RoadEdge neighborFacingEdge)
         {
-            if (!checkTile(neighborU, neighborV)) return TileSurfaceMaterial.Grass;
-            Tile neighbor = getTileByCoords(neighborU, neighborV);
+            if (!CheckTile(neighborU, neighborV)) return TileSurfaceMaterial.Grass;
+            Tile neighbor = GetTile(neighborU, neighborV);
             if (HasTransportSurface(neighbor.Id))
             {
                 return HasFoundationFaceTowardRoad(u, v, currentTile, neighbor, neighborFacingEdge)
@@ -331,8 +331,8 @@ namespace ForesTycoon.Map
 
         private bool HasDirectFoundationAtTile(int u, int v)
         {
-            if (!checkTile(u, v)) return false;
-            Tile tile = getTileByCoords(u, v);
+            if (!CheckTile(u, v)) return false;
+            Tile tile = GetTile(u, v);
             if (HasTransportSurface(tile.Id)) return false;
             return GetRoadFacingFoundationEdgesFromAdjacentRoads(u, v, tile) != RoadEdge.None;
         }
@@ -388,8 +388,8 @@ namespace ForesTycoon.Map
         private bool TryGetRoadTile(int u, int v, out Tile roadTile)
         {
             roadTile = null;
-            if (!checkTile(u, v)) return false;
-            roadTile = getTileByCoords(u, v);
+            if (!CheckTile(u, v)) return false;
+            roadTile = GetTile(u, v);
             return HasTransportSurface(roadTile.Id);
         }
 

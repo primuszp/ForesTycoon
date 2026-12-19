@@ -22,7 +22,7 @@ namespace ForesTycoon
         // An attached logistics system counts mill receipts at its shared receiving boundary.
         internal bool CountsDestinationReceipts { get; set; }
         internal void ReceiveAtMill(float amount) => timberCargo.Deliver(amount);
-        internal Func<Vehicle,bool> RouteValidator;
+        internal Func<int, int, bool> AreConnected;
         internal Func<Vehicle, bool> BehaviorPause, BehaviorDepart;
         internal Func<Vehicle, float> SourceStock;
         internal Func<Vehicle, string, double, double, double, double> BehaviorRule;
@@ -249,7 +249,7 @@ namespace ForesTycoon
             nextId = 1;
         }
 
-        internal IEnumerable<int> RemoveInvalidRoutesWork(Func<int, bool> isNetworkTile, Func<int, int, bool> connected)
+        internal IEnumerable<int> RemoveInvalidRoutesWork(Func<int, bool> isNetworkTile)
         {
             // Stable compaction preserves cargo accounting and fleet iteration order.
             int keep = 0, count = vehicles.Count;
@@ -258,7 +258,7 @@ namespace ForesTycoon
                 bool valid = true;
                 for (int r = 0; r < vehicle.Route.Length; r++) {
                     yield return 1;
-                    if (!isNetworkTile(vehicle.Route[r]) || r > 0 && !connected(vehicle.Route[r - 1], vehicle.Route[r])) { valid = false; break; }
+                    if (!isNetworkTile(vehicle.Route[r]) || r > 0 && AreConnected?.Invoke(vehicle.Route[r - 1], vehicle.Route[r]) == false) { valid = false; break; }
                 }
                 if (vehicle.LocalCargo || vehicle.Transit) {
                     vehicle.RouteBlocked = !valid;
@@ -275,34 +275,10 @@ namespace ForesTycoon
 
         public int RemoveInvalidRoutes(Func<int, bool> isRoadTile)
         {
-            if (isRoadTile == null) throw new ArgumentNullException(nameof(isRoadTile));
-            RefreshLogisticsRoutes(isRoadTile);
-            return vehicles.RemoveAll(vehicle =>
-            {
-                if(vehicle.LocalCargo||vehicle.Transit)return false;
-                for (int i = 0; i < vehicle.Route.Length; i++)
-                    if (!isRoadTile(vehicle.Route[i]))
-                    {
-                        timberCargo.AddHarvested(vehicle.Unload());
-                        membership.Remove(vehicle.Id); MembershipVersion++;
-                        return true;
-                    }
-                if (RouteValidator?.Invoke(vehicle) == false)
-                {
-                    timberCargo.AddHarvested(vehicle.Unload());
-                    membership.Remove(vehicle.Id); MembershipVersion++;
-                    return true;
-                }
-                return false;
-            });
-        }
-        internal void RefreshLogisticsRoutes(Func<int,bool> isRoadTile)
-        {
-            foreach(var vehicle in vehicles)if(vehicle.LocalCargo||vehicle.Transit){
-                vehicle.RouteBlocked=false;
-                foreach(int id in vehicle.Route)if(!isRoadTile(id)){vehicle.RouteBlocked=true;vehicle.Hold();break;}
-                if(!vehicle.RouteBlocked&&RouteValidator?.Invoke(vehicle)==false){vehicle.RouteBlocked=true;vehicle.Hold();}
-            }
+            ArgumentNullException.ThrowIfNull(isRoadTile);
+            int before = Count;
+            SimulationWork.Complete(RemoveInvalidRoutesWork(isRoadTile));
+            return before - Count;
         }
     }
 }

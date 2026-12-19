@@ -8,7 +8,7 @@ namespace ForesTycoon.Rendering
     {
         private readonly int threadId = Environment.CurrentManagedThreadId;
         private readonly Action validateNativeContext;
-        private readonly Dictionary<object, object> services = new();
+        private readonly Dictionary<Type, object> services = new();
         private bool disposed;
         internal IGraphicsBackend Backend;
         internal bool BackendLocked, Initialized, BackendReleased;
@@ -61,12 +61,17 @@ namespace ForesTycoon.Rendering
         }
         internal void VerifyThreadAccess() { VerifyThread(); ObjectDisposedException.ThrowIf(disposed, this); }
 
-        internal T GetState<T>(object key, Func<T> create) where T : class
+        internal T GetState<T>(Func<T> create) where T : class
         {
-            VerifyThread();
-            ObjectDisposedException.ThrowIf(disposed, this);
-            if (!services.TryGetValue(key, out var state)) services.Add(key, state = create());
+            VerifyThreadAccess();
+            if (!services.TryGetValue(typeof(T), out var state)) services.Add(typeof(T), state = create());
             return (T)state;
+        }
+
+        internal void SetState<T>(T value) where T : class
+        {
+            VerifyThreadAccess();
+            services[typeof(T)] = value ?? throw new ArgumentNullException(nameof(value));
         }
 
         internal void ReleaseResources()

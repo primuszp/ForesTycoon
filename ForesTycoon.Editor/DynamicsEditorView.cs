@@ -25,7 +25,6 @@ internal sealed class DynamicsEditorView
     internal IReadOnlyList<DynamicsStock> Stocks => editorState.Stocks;
     internal IReadOnlyList<DynamicsFlow> Flows => editorState.Flows;
     internal HashSet<string> NamedValues() => editorState.NamedValues();
-    internal void Load(DynamicsModel value) { editorState.Load(value); ResetSelection(); }
     internal void ResetSelection()
     {
         selectedStock = model.Stocks.FirstOrDefault()?.Id;

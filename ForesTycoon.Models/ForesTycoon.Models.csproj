@@ -4,12 +4,6 @@
     Model loading and drawing: glTF/GLB parsing, skinned animation sampling, imported scene assets and
     their GPU renderer. Game-agnostic; builds on the GPU core and knows no vehicles, forests or terrain.
   -->
-  <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <RootNamespace>ForesTycoon.Models</RootNamespace>
-    <AssemblyName>ForesTycoon.Models</AssemblyName>
-    <RollForward>Major</RollForward>
-  </PropertyGroup>
 
   <ItemGroup>
     <Using Include="ForesTycoon.Rendering" />
@@ -20,7 +14,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="ForesTycoon" />
     <InternalsVisibleTo Include="ForesTycoon.Diagnostics" />
     <InternalsVisibleTo Include="ForesTycoon.Desktop" />
     <InternalsVisibleTo Include="ForesTycoon.Editor" />

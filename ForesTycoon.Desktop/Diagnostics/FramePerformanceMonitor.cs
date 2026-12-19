@@ -19,7 +19,6 @@ namespace ForesTycoon
         public int Commands { get; private set; }
         public double DroppedSimulationSeconds { get; private set; }
         public int DrawCalls => RenderMetrics.DrawCalls;
-        public int SubmittedVertices => RenderMetrics.SubmittedVertices;
 
         public void BeginFrame()
         {

@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
     <RootNamespace>ForesTycoon</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
@@ -55,10 +54,10 @@
     <Content Include="../ForesTycoon/Assets/Licensed/**" Link="Assets/Licensed/%(RecursiveDir)%(Filename)%(Extension)" Exclude="../ForesTycoon/Assets/Licensed/Audio/**" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../ForesTycoon/Assets/Licensed')" />
     <Content Include="../ForesTycoon/Assets/Licensed/Audio/*.wav" Link="Assets/Licensed/Audio/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../ForesTycoon/Assets/Licensed/Audio/manifest.json" Link="Assets/Licensed/Audio/manifest.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('../ForesTycoon/Assets/Licensed/Audio/manifest.json')" />
-    <PackageReference Include="OpenTK.Audio.OpenAL" Version="4.9.4" />
-    <PackageReference Include="OpenTK.Graphics" Version="4.9.4" />
-    <PackageReference Include="OpenTK.Mathematics" Version="4.9.4" />
-    <PackageReference Include="OpenTK.Windowing.Desktop" Version="4.9.4" />
+    <PackageReference Include="OpenTK.Audio.OpenAL" Version="$(OpenTKVersion)" />
+    <PackageReference Include="OpenTK.Graphics" Version="$(OpenTKVersion)" />
+    <PackageReference Include="OpenTK.Mathematics" Version="$(OpenTKVersion)" />
+    <PackageReference Include="OpenTK.Windowing.Desktop" Version="$(OpenTKVersion)" />
     <PackageReference Include="ImGui.NET" Version="1.91.6.1" />
   </ItemGroup>
 

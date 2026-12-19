@@ -13,7 +13,6 @@ namespace ForesTycoon.Map
     {
         public bool IsNetworkTile(int tileId) => IsRoadTile(tileId) || IsSkidTrail(tileId);
 
-        /// <summary>Relative travel cost of entering a tile: asphalt 1, macadam a little more, a skid trail much more.</summary>
         /// <summary>The <c>route.surface</c> input of the route rules: 1 asphalt, 2 macadam, 4 dirt road, 3 skid trail, 0 bare ground.</summary>
         public double RouteSurface(int tileId) => IsRoadTile(tileId)
             ? roads.GetPaving(tileId) switch { RoadPaving.Asphalt => 1, RoadPaving.Macadam => 2, _ => 4 } : IsSkidTrail(tileId) ? 3 : 0;
@@ -25,8 +24,7 @@ namespace ForesTycoon.Map
         /// <summary>Visible arms, including the reciprocal road exits at trail junctions.</summary>
         public RoadEdge GetNetworkEdges(int tileId)
         {
-            if (!IsNetworkTile(tileId)) return RoadEdge.None;
-            RoadEdge edges = roads.Has(tileId) ? roads.GetEdges(tileId) : GetSkidTrailEdges(tileId);
+            if (!TryNetworkEdges(tileId, out _, out var edges)) return RoadEdge.None;
             Span<int> neighbours = stackalloc int[4];
             int count = GetNetworkNeighbours(tileId, neighbours), size = nodeRows - 1;
             for (int i = 0; i < count; i++)
@@ -37,22 +35,24 @@ namespace ForesTycoon.Map
         /// <summary>The network tiles a vehicle can drive to from <paramref name="tileId"/>.</summary>
         public int GetNetworkNeighbours(int tileId, Span<int> result)
         {
-            if (!IsValidTileId(tileId) || !IsNetworkTile(tileId)) return 0;
-            int tpc = nodeRows - 1, u = tileId / tpc, v = tileId % tpc, count = 0;
-            for (int k = 0; k < 4; k++)
-            {
-                var (du, dv, mine, theirs) = k switch
-                {
-                    0 => (0, -1, RoadEdge.WS, RoadEdge.EN),
-                    1 => (1, 0, RoadEdge.SE, RoadEdge.NW),
-                    2 => (0, 1, RoadEdge.EN, RoadEdge.WS),
-                    _ => (-1, 0, RoadEdge.NW, RoadEdge.SE)
-                };
-                if (!checkTile(u + du, v + dv)) continue;
-                int other = (u + du) * tpc + v + dv;
-                if (Connects(tileId, mine, other, theirs)) result[count++] = other;
-            }
+            if (!IsValidTileId(tileId) || !TryNetworkEdges(tileId, out bool road, out var edges)) return 0;
+            int size = nodeRows - 1, u = tileId / size, v = tileId % size, count = 0;
+            // Keep the WS, SE, EN, NW order for deterministic searches.
+            if (v > 0 && Connects(road, edges, RoadEdge.WS, tileId - 1)) result[count++] = tileId - 1;
+            if (u + 1 < nodeCols - 1 && Connects(road, edges, RoadEdge.SE, tileId + size)) result[count++] = tileId + size;
+            if (v + 1 < size && Connects(road, edges, RoadEdge.EN, tileId + 1)) result[count++] = tileId + 1;
+            if (u > 0 && Connects(road, edges, RoadEdge.NW, tileId - size)) result[count++] = tileId - size;
             return count;
+        }
+
+        private bool TryNetworkEdges(int id, out bool road, out RoadEdge edges)
+        {
+            edges = roads.GetEdges(id);
+            road = edges != RoadEdge.None;
+            if (road) return true;
+            if (!skidTrails.TryGetValue(id, out var trail)) return false;
+            edges = trail.Edges;
+            return true;
         }
 
         internal bool JoinsNetwork(RoadPlanStep step, int exclude = -1)
@@ -63,45 +63,35 @@ namespace ForesTycoon.Map
             int count = GetTileNeighbours(id, neighbours);
             for (int i = 0; i < count; i++) {
                 int other = neighbours[i];
-                if (other == exclude || !IsNetworkTile(other)) continue;
+                if (other == exclude) continue;
                 var edge = EdgeToNeighbor(id / size, id % size, other / size, other % size);
-                bool road = roads.Has(other);
-                if (Connects(true, false, step.Edges, edge, road, IsSkidTrail(other),
-                    road ? roads.GetEdges(other) : GetSkidTrailEdges(other), Opposite(edge))) return true;
+                if (Connects(true, step.Edges, edge, other)) return true;
             }
             return false;
         }
 
-        // Explicit arms join normally; a dead end also joins the network directly ahead of its open end.
-        // This lets separately drawn surface types meet without requiring a repainted overlap tile.
-        private bool Connects(int a, RoadEdge aEdge, int b, RoadEdge bEdge)
-        {
-            bool aRoad = roads.Has(a), bRoad = roads.Has(b), aTrail = IsSkidTrail(a), bTrail = IsSkidTrail(b);
-            if (!(aRoad || aTrail) || !(bRoad || bTrail)) return false;
-            RoadEdge aEdges = aRoad ? roads.GetEdges(a) : GetSkidTrailEdges(a);
-            RoadEdge bEdges = bRoad ? roads.GetEdges(b) : GetSkidTrailEdges(b);
-            return Connects(aRoad, aTrail, aEdges, aEdge, bRoad, bTrail, bEdges, bEdge);
-        }
+        private bool Connects(bool road, RoadEdge edges, RoadEdge exit, int other) =>
+            TryNetworkEdges(other, out bool otherRoad, out var otherEdges)
+            && Connects(road, edges, exit, otherRoad, otherEdges);
 
-        private static bool Connects(bool aRoad, bool aTrail, RoadEdge aEdges, RoadEdge aEdge,
-            bool bRoad, bool bTrail, RoadEdge bEdges, RoadEdge bEdge)
+        private static bool Connects(bool aRoad, RoadEdge a, RoadEdge exit, bool bRoad, RoadEdge b)
         {
-            if (aEdges == Opposite(aEdge) || bEdges == Opposite(bEdge)) return true;
-            if (aRoad && bRoad) return (aEdges & aEdge) != 0 && (bEdges & bEdge) != 0;
-            bool aHas = (aRoad || aTrail) && (aEdges & aEdge) != 0;
-            bool bHas = (bRoad || bTrail) && (bEdges & bEdge) != 0;
-            // A trail's loose end beside a road joins it too: the machines drive off the road onto it.
-            bool aLoose = aTrail && CountEdges(aEdges) <= 1 && bRoad;
-            bool bLoose = bTrail && CountEdges(bEdges) <= 1 && aRoad;
-            return aRoad ? bHas || bLoose : bRoad ? aHas || aLoose : aHas && bHas;
+            RoadEdge entry = Opposite(exit);
+            // A dead end joins the network straight ahead, even across separately drawn strokes.
+            if (a == entry || b == exit) return true;
+            if (aRoad == bRoad) return (a & exit) != 0 && (b & entry) != 0;
+            // A trail's loose end beside a road joins it too.
+            return aRoad ? (b & entry) != 0 || CountEdges(b) <= 1
+                         : (a & exit) != 0 || CountEdges(a) <= 1;
         }
 
         public bool AreNetworkNeighbours(int a, int b)
         {
-            Span<int> next = stackalloc int[4];
-            int count = IsNetworkTile(a) ? GetNetworkNeighbours(a, next) : 0;
-            for (int i = 0; i < count; i++) if (next[i] == b) return true;
-            return false;
+            if (!IsValidTileId(a) || !IsValidTileId(b)) return false;
+            int size = nodeRows - 1;
+            var edge = EdgeToNeighbor(a / size, a % size, b / size, b % size);
+            return edge != RoadEdge.None && TryNetworkEdges(a, out bool road, out var edges)
+                && Connects(road, edges, edge, b);
         }
 
         /// <summary>Cheapest path over the network (Dijkstra); empty when not connected.</summary>
@@ -146,13 +136,11 @@ namespace ForesTycoon.Map
         {
             result.Value = (Array.Empty<int>(), float.PositiveInfinity);
             if (ends?.Count == 0) yield break;
-            var cost = new Dictionary<int, float>();
-            var previous = new Dictionary<int, int>();
+            var best = new Dictionary<int, (float Cost, int Previous)>();
             // Tile id breaks equal-cost ties independently of heap implementation details.
             var open = new PriorityQueue<int, (float Cost, int Tile)>();
             void Seed(int tile) {
-                cost[tile] = 0;
-                previous[tile] = -1;
+                best[tile] = (0, -1);
                 open.Enqueue(tile, (0, tile));
             }
             if (starts == null) Seed(start);
@@ -162,11 +150,11 @@ namespace ForesTycoon.Map
             {
                 yield return 1;
                 float c = priority.Cost;
-                if (c > cost[tile]) continue;
+                if (c > best[tile].Cost) continue;
                 if (ends?.Contains(tile) ?? (tile == end))
                 {
                     var path = new List<int>();
-                    for (int t = tile; t >= 0; t = previous[t]) { path.Add(t); yield return 1; }
+                    for (int t = tile; t >= 0; t = best[t].Previous) { path.Add(t); yield return 1; }
                     var ordered = new int[path.Count];
                     for (int i = 0; i < ordered.Length; i++) { yield return 1; ordered[i] = path[path.Count - 1 - i]; }
                     result.Value = (ordered, c); yield break;
@@ -178,8 +166,9 @@ namespace ForesTycoon.Map
                     if (float.IsPositiveInfinity(step)) continue;
                     if (!float.IsFinite(step) || step <= 0) throw new InvalidOperationException("Route costs must be finite and positive, or positive infinity to forbid an edge.");
                     float nc = c + step;
-                    if (cost.TryGetValue(next[i], out float known) && known <= nc) continue;
-                    cost[next[i]] = nc; previous[next[i]] = tile; open.Enqueue(next[i], (nc, next[i]));
+                    if (best.TryGetValue(next[i], out var known) && known.Cost <= nc) continue;
+                    best[next[i]] = (nc, tile);
+                    open.Enqueue(next[i], (nc, next[i]));
                 }
             }
             yield break;
@@ -221,17 +210,35 @@ namespace ForesTycoon.Map
             return (w + (s - w) * fx) * (1 - fy) + (n + (e - n) * fx) * fy;
         }
 
-        /// <summary>Network tiles beside the given tiles (where a vehicle stops to work at them), sorted.</summary>
-        public List<int> FindNetworkDocks(IEnumerable<int> ids)
+        // A vehicle can work on a network tile or beside it. One footprint tile has at most five docks.
+        private int NetworkDocks(int id, Span<int> docks)
+        {
+            int neighbours = GetTileNeighbours(id, docks), count = 0;
+            for (int i = 0; i < neighbours; i++)
+                if (IsNetworkTile(docks[i])) docks[count++] = docks[i];
+            if (IsNetworkTile(id)) docks[count++] = id;
+            return count;
+        }
+
+        internal bool HasNetworkDock(int id) => NetworkDocks(id, stackalloc int[5]) > 0;
+
+        internal bool IsNetworkDock(int tile, ReadOnlySpan<int> footprint)
+        {
+            if (!IsNetworkTile(tile)) return false;
+            Span<int> neighbours = stackalloc int[4];
+            int count = GetTileNeighbours(tile, neighbours);
+            foreach (int id in footprint)
+                if (id == tile || neighbours[..count].Contains(id)) return true;
+            return false;
+        }
+
+        public List<int> FindNetworkDocks(ReadOnlySpan<int> ids)
         {
             var result = new List<int>();
-            Span<int> next = stackalloc int[4];
+            Span<int> docks = stackalloc int[5];
             foreach (int id in ids)
-            {
-                if (IsNetworkTile(id) && !result.Contains(id)) result.Add(id);
-                int count = GetTileNeighbours(id, next);
-                for (int i = 0; i < count; i++) if (IsNetworkTile(next[i]) && !result.Contains(next[i])) result.Add(next[i]);
-            }
+                foreach (int dock in docks[..NetworkDocks(id, docks)])
+                    if (!result.Contains(dock)) result.Add(dock);
             result.Sort();
             return result;
         }

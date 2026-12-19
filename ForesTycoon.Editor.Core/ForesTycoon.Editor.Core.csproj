@@ -1,9 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <RootNamespace>ForesTycoon.Editor.Core</RootNamespace>
-    <RollForward>Major</RollForward>
-  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../ForesTycoon.Rules/ForesTycoon.Rules.csproj" />
     <ProjectReference Include="../ForesTycoon.Simulation/ForesTycoon.Simulation.csproj" />

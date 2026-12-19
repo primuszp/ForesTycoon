@@ -66,9 +66,10 @@ namespace ForesTycoon
     }
     internal static class SceneRenderBackends
     {
-        private sealed class FactoryState { internal ISceneRenderBackendFactory Current = new OpenGl.OpenGlSceneBackendFactory(); }
-        private static readonly object factoryKey = new();
-        private static FactoryState State => RenderDevice.GetState(factoryKey, () => new FactoryState());
-        internal static ISceneRenderBackendFactory Current { get => State.Current; set => State.Current = value ?? throw new ArgumentNullException(nameof(value)); }
+        internal static ISceneRenderBackendFactory Current
+        {
+            get => RenderDevice.GetState<ISceneRenderBackendFactory>(static () => new OpenGl.OpenGlSceneBackendFactory());
+            set => RenderDevice.Environment.SetState(value);
+        }
     }
 }

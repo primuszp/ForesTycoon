@@ -24,9 +24,6 @@ namespace ForesTycoon.TreeModels
         }
         [ThreadStatic] private static WoodWorkspace idleWood;
 
-        internal static int LightBand(float light) => TreeShapeBands.LightBand(light);
-        internal static float BandLight(int band) => TreeShapeBands.BandLight(band);
-
         /// <summary>Legacy entry: a healthy, fully leaved tree in an average site at the given light.</summary>
         internal static Mesh Generate(ForestSpecies species, int seed, TreeLifeStage stage,
             float light, ForestTreeDimensions size, float yaw, ForestLod lod, bool includeCrown = true) =>

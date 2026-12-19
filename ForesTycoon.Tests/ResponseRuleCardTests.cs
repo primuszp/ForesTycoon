@@ -30,7 +30,7 @@ public class ResponseRuleCardTests
     [Fact]
     public void DisabledGraphReturnsExplicitConstantWithoutReadingOrRunningItsNodes() {
         var hook = EcologyResponseProgram.Hooks.Single(h => h.Id == "water.stress");
-        var graph = EcologyResponseProgram.DefaultGraph(hook);
+        var graph = RuleProject.DefaultGraph(hook);
         graph.Nodes = new() {
             new() { Id = "one", Name = "One", Operation = BehaviorOperation.Constant, Value = 1 },
             new() { Id = "zero", Name = "Zero", Operation = BehaviorOperation.Constant, Value = 0 },

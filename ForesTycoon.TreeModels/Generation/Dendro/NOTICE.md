@@ -11,6 +11,9 @@ imports were adapted to the host project. There is no separate DendroKit assembl
 The unused `Mesh` export layer was removed on 2026-10-19. The runtime uses the
 skeleton adapter and ForesTycoon's own meshing below; the recursive generator is retained.
 
+On 2026-12-19 the game integration dropped the remaining export geometry, UI state
+and traversal adapters. The skeleton reads stem segments and leaf positions directly.
+
 The source project's README declares GNU GPL version 2 and includes a
 version-2-or-later grant. The full GNU GPL v2 text is included in `LICENSE.txt`.
 Arbaro's source headers credit Wolfram Diestel (2002). DendroKit's README contains

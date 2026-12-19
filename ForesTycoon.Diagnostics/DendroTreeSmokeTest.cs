@@ -241,6 +241,7 @@ namespace ForesTycoon
             }
             Light(1); forest.NotifyIndividualVisualEdit();
             var graphics = new GraphicsSettings { Enhanced = false };
+            graphics.ForestQuality.Mode = ForestDetailMode.FixedHigh;
             var context = new RenderContext(0,0,0,0,0,0,false,false,1,-60,-45,-10000,-10000,10000,10000,12);
             terrain.UpdateVisibleTiles(context); terrain.WarmIndividualForest(forest, graphics);
             long before = terrain.TotalForestChunkRebuilds;
@@ -253,7 +254,7 @@ namespace ForesTycoon
             for (int frame = 0; frame < 1000 && terrain.HasPendingForestBuild; frame++)
                 terrain.DrawTrees(forest, context, graphics);
             Require(!terrain.HasPendingForestBuild && terrain.TotalForestChunkRebuilds - before == 8,
-                "Light changes did not replace exactly four Near and four adjacent Medium chunks.");
+                $"Expected four Near and four adjacent Medium replacements, got {terrain.TotalForestChunkRebuilds - before}, pending={terrain.HasPendingForestBuild}.");
             for (int frame = 0; frame < 3; frame++)
             {
                 terrain.DrawTrees(forest, context, graphics);

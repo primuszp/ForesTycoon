@@ -11,19 +11,19 @@ internal sealed record ForwarderRouteDecision(int From, int Via, int To, float C
 
 partial class ForestryLogistics
 {
-    private static bool AtDock(Vehicle vehicle, List<int> docks)
+    private bool AtDock(Vehicle vehicle, ReadOnlySpan<int> footprint)
     {
         vehicle.GetSegment(vehicle.RoutePosition, out int from, out int to, out float amount);
-        return amount < 1e-6f && docks.Contains(from) || amount > 1 - 1e-6f && docks.Contains(to);
+        return amount < 1e-6f && terrain.IsNetworkDock(from, footprint)
+            || amount > 1 - 1e-6f && terrain.IsNetworkDock(to, footprint);
     }
 
     private bool CanMachineTraverse(ForestMachine machine, int from, int to)
     {
         if (!terrain.IsValidTileId(from) || !terrain.IsValidTileId(to)) return false;
         Span<int> neighbours = stackalloc int[4];
-        int count = terrain.GetTileNeighbours(from, neighbours); bool adjacent = false;
-        for (int i = 0; i < count; i++) adjacent |= neighbours[i] == to;
-        if (!adjacent || !CanDriveBetween(from, to)) return false;
+        int count = terrain.GetTileNeighbours(from, neighbours);
+        if (!neighbours[..count].Contains(to) || !CanDriveBetween(from, to)) return false;
         if (machine.Kind == ForestMachineKind.Forwarder)
             return (terrain.IsNetworkTile(from) || IsDepotTile(from) || StackAt(from) != null)
                 && (terrain.IsNetworkTile(to) || IsDepotTile(to));
@@ -91,12 +91,16 @@ partial class ForestryLogistics
         }
     }
 
-    internal List<int> DestinationDocks(int destination)
+    private int[] DestinationFootprint(int destination)
     {
-        if (!terrain.IsValidTileId(destination)) return new List<int>();
-        var depot = Depots.Find(d => Array.IndexOf(d.Footprint, destination) >= 0);
-        return terrain.FindNetworkDocks(MillAt(destination)?.Footprint ?? depot?.Footprint ?? new[] { destination });
+        if (!terrain.IsValidTileId(destination)) return [];
+        if (MillAt(destination) is { } mill) return mill.Footprint;
+        foreach (var depot in Depots)
+            if (Array.IndexOf(depot.Footprint, destination) >= 0) return depot.Footprint;
+        return [destination];
     }
+
+    internal List<int> DestinationDocks(int destination) => terrain.FindNetworkDocks(DestinationFootprint(destination));
 
     private IEnumerable<int> BestTruckPathWork(FleetTruck truck, int from, IEnumerable<int> ends, WorkResult<(int[] Path, float Cost)> result)
     {
@@ -248,8 +252,8 @@ partial class ForestryLogistics
             }
             cached = (terrain.NavigationVersion, vehicle.Route, connected, Behaviors); truckNavigation[truck.Id] = cached;
         }
-        bool sourceEndpoint = vehicle.Transit || terrain.FindNetworkDocks(new[] { truck.Source.Tile }).Contains(vehicle.Route[0]);
-        bool destinationEndpoint = vehicle.Transit || DestinationDocks(truck.Destination).Contains(vehicle.Route[^1]);
+        bool sourceEndpoint = vehicle.Transit || terrain.IsNetworkDock(vehicle.Route[0], [truck.Source.Tile]);
+        bool destinationEndpoint = vehicle.Transit || terrain.IsNetworkDock(vehicle.Route[^1], DestinationFootprint(truck.Destination));
         // A loaded truck can finish delivery even when its source is no longer connected behind it.
         bool endpoints = vehicle.Transit || vehicle.TransportState switch {
             VehicleTransportState.Hauling or VehicleTransportState.Unloading => destinationEndpoint,
@@ -299,10 +303,9 @@ partial class ForestryLogistics
         if (between && !float.IsFinite(RouteCost("truck", truck.Id, vehicle.CargoAmount, vehicle.CargoCapacity, from, to, 1))) yield break;
         bool outbound = vehicle.TransportState is VehicleTransportState.Hauling or VehicleTransportState.Unloading
             || !vehicle.Transit && vehicle.TransportState is VehicleTransportState.Loading or VehicleTransportState.Waiting
-                && AtDock(vehicle, terrain.FindNetworkDocks(new[] { truck.Source.Tile }));
-        var targets = vehicle.Transit ? truck.Phase == TruckPhase.ToHome ? terrain.FindNetworkDocks(truck.Home.Footprint)
-            : terrain.FindNetworkDocks(new[] { truck.Source.Tile })
-            : outbound ? DestinationDocks(truck.Destination) : terrain.FindNetworkDocks(new[] { truck.Source.Tile });
+                && AtDock(vehicle, [truck.Source.Tile]);
+        var targets = vehicle.Transit && truck.Phase == TruckPhase.ToHome ? terrain.FindNetworkDocks(truck.Home.Footprint)
+            : !vehicle.Transit && outbound ? DestinationDocks(truck.Destination) : terrain.FindNetworkDocks([truck.Source.Tile]);
         var ahead = new WorkResult<(int[] Path, float Cost)>();
         int next = between ? to : from;
         // A road closure and a traffic detour must both preserve the committed direction.
@@ -344,7 +347,7 @@ partial class ForestryLogistics
             foreach (int tile in active) { route.Add(tile); yield return 1; }
         } else if (outbound) {
             int[] prefix = null; float best = float.PositiveInfinity;
-            foreach (int source in terrain.FindNetworkDocks(new[] { truck.Source.Tile })) {
+            foreach (int source in terrain.FindNetworkDocks([truck.Source.Tile])) {
                 var candidate = new WorkResult<(int[] Path, float Cost)>();
                 foreach (int unit in TruckPathWork(truck, source, from, candidate)) yield return unit;
                 if (candidate.Value.Path.Length > 0 && candidate.Value.Cost < best

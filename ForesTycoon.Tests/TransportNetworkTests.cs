@@ -8,6 +8,22 @@ public class TransportNetworkTests
     private static TerrainMap Flat() => new(Settings, (_, _) => 4);
 
     [Fact]
+    public void DockChecksMatchRoutingAtRoadAndTrailJunctions()
+    {
+        var map = Flat();
+        map.BuildRoadTilePath(34, 66);
+        map.MarkSkidTrailPath(51, 54);
+        int[] footprint = [34, 35, 51, 52];
+        var docks = map.FindNetworkDocks(footprint);
+        Assert.Equal([34, 50, 51, 52, 53], docks);
+        foreach (var tile in map.Tiles)
+        {
+            Assert.Equal(docks.Contains(tile.Id), map.IsNetworkDock(tile.Id, footprint));
+            Assert.Equal(map.FindNetworkDocks([tile.Id]).Count > 0, map.HasNetworkDock(tile.Id));
+        }
+    }
+
+    [Fact]
     public void SeparatelyDrawnRoadAndTrailEndpointsJoinInBothDirectionsAndRenderBothArms()
     {
         var map = Flat();
@@ -133,7 +149,7 @@ public class TransportNetworkTests
         map.BuildRoadTilePath(50, 51);
         var cargo = new TimberCargoSystem(); cargo.AddHarvested(25);
         var system = new VehicleSystem(cargo, path => VehicleRoadRoute.Create(map, path)) { UseCargoStops = false };
-        system.RouteValidator = vehicle => vehicle.Route.Zip(vehicle.Route.Skip(1), map.AreNetworkNeighbours).All(connected => connected);
+        system.AreConnected = map.AreNetworkNeighbours;
         system.Spawn(map.FindNetworkPath(34, 51));
         map.RemoveRoadTilePath(50, 51);
         Assert.True(map.IsRoadTile(50));

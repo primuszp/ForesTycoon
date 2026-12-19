@@ -6,7 +6,6 @@ namespace ForesTycoon.Rendering.OpenGl
     /// <summary>Shared indexed templates, positioned and shaded from individual tree data.</summary>
     internal sealed class OpenGlForestCoverageBuffer : IForestCoverageBuffer
     {
-        private static readonly object indicesKey = new();
         private static readonly byte[] indices = CreateIndices();
         private sealed class SharedIndices
         {
@@ -36,7 +35,7 @@ namespace ForesTycoon.Rendering.OpenGl
             if (vao == 0) {
                 vao = GL.GenVertexArray();
                 instances = GL.GenBuffer();
-                var elements = RenderDevice.GetState(indicesKey, () => new SharedIndices());
+                var elements = RenderDevice.GetState(static () => new SharedIndices());
                 GL.BindVertexArray(vao);
                 GL.BindBuffer(BufferTarget.ElementArrayBuffer, elements.Buffer);
                 for (int attribute = 6; attribute <= 12; attribute++) {

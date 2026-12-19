@@ -6,12 +6,6 @@
     meshes with levels of detail. Pure geometry: no OpenGL, terrain or game-world knowledge.
     Input is a TreeShapeSpec from the ecology; output is vertices and shape metrics.
   -->
-  <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <RootNamespace>ForesTycoon.TreeModels</RootNamespace>
-    <AssemblyName>ForesTycoon.TreeModels</AssemblyName>
-    <RollForward>Major</RollForward>
-  </PropertyGroup>
 
   <ItemGroup>
     <Using Include="ForesTycoon.Engine" />
@@ -21,12 +15,11 @@
   <ItemGroup>
     <ProjectReference Include="../ForesTycoon.Engine/ForesTycoon.Engine.csproj" />
     <ProjectReference Include="../ForesTycoon.Ecology/ForesTycoon.Ecology.csproj" />
-    <PackageReference Include="OpenTK.Mathematics" Version="4.9.4" />
+    <PackageReference Include="OpenTK.Mathematics" Version="$(OpenTKVersion)" />
     <EmbeddedResource Include="Architecture/Presets/*.xml" LogicalName="Trees.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="ForesTycoon" />
     <InternalsVisibleTo Include="ForesTycoon.Diagnostics" />
     <InternalsVisibleTo Include="ForesTycoon.Desktop" />
     <InternalsVisibleTo Include="ForesTycoon.Simulation" />

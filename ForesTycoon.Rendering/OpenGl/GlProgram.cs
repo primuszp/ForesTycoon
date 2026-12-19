@@ -7,13 +7,12 @@ namespace ForesTycoon.Rendering
 {
     internal static class GlProgram
     {
-        private static readonly object uniformKey = new();
         private sealed class ProgramCache
         {
             internal readonly Dictionary<(int Program, string Name), int> Uniforms = new();
             internal readonly Dictionary<int, OpenGlForestUniforms> Forests = new();
         }
-        private static ProgramCache Cache => RenderDevice.GetState(uniformKey, () => new ProgramCache());
+        private static ProgramCache Cache => RenderDevice.GetState(static () => new ProgramCache());
         internal static int Uniform(int program, string name)
         {
             RenderDevice.Environment.VerifyAccess();

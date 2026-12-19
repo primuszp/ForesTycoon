@@ -5,11 +5,10 @@ namespace ForesTycoon
 {
     sealed class WorldCommandQueue
     {
-        private readonly Queue<IWorldCommand> pending = new Queue<IWorldCommand>();
+        private readonly Queue<IWorldCommand> pending = new();
         private bool isExecuting;
 
         public int Count => pending.Count;
-        internal IWorldCommand[] Snapshot() => pending.ToArray();
 
         public void Enqueue(IWorldCommand command) =>
             pending.Enqueue(command ?? throw new ArgumentNullException(nameof(command)));
@@ -17,9 +16,9 @@ namespace ForesTycoon
         private IEnumerator<int> active;
         private int batchRemaining;
         internal bool WorkPending => active != null || batchRemaining > 0;
-        internal int Continue(IWorldCommandTarget world, Func<IWorldCommand, IEnumerable<int>> execute, int budget)
+        internal int Continue(Func<IWorldCommand, IEnumerable<int>> execute, int budget)
         {
-            ArgumentNullException.ThrowIfNull(world); ArgumentNullException.ThrowIfNull(execute);
+            ArgumentNullException.ThrowIfNull(execute);
             if (budget <= 0) throw new ArgumentOutOfRangeException(nameof(budget));
             if (isExecuting) throw new InvalidOperationException("World commands cannot be executed recursively.");
             if (!WorkPending) batchRemaining = pending.Count;

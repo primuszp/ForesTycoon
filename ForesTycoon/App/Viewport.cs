@@ -44,15 +44,11 @@ namespace ForesTycoon
         private int rotationPivotScreenY;
 
         // ── OpenGL mátrixok (koordináta-visszaszámításhoz) ───────────────────
-        private double[] projMatrix  = new double[16];
-        private double[] modelMatrix = new double[16];
-        private readonly double[] pickProjMatrix = new double[16];
-        private readonly double[] pickModelMatrix = new double[16];
-        private readonly int[] pickViewMatrix = new int[4];
+        private Matrix4d pickViewProjection;
+        private int pickWidth, pickHeight;
         private Matrix4 projection = Matrix4.Identity;
         private Matrix4 modelView = Matrix4.Identity;
         private bool pickMatricesReady;
-        private int[]    viewMatrix  = new int[4];
         private Vector3  worldPos    = new Vector3();
 
         // ── Játékállapot ─────────────────────────────────────────────────────
@@ -546,46 +542,29 @@ namespace ForesTycoon
             FrameCompactEstate();
         }
 
-        // ── OpenGL mátrixok kiolvasása (egér → világ koordináta) ────────────
+        // Keep the displayed frame's camera, even if input moves the next frame's camera.
         private void CapturePickMatrices()
         {
-            CopyMatrix(projection, projMatrix);
-            CopyMatrix(modelView, modelMatrix);
-            viewMatrix[0] = 0;
-            viewMatrix[1] = 0;
-            viewMatrix[2] = FramebufferWidth;
-            viewMatrix[3] = FramebufferHeight;
-            Array.Copy(projMatrix, pickProjMatrix, projMatrix.Length);
-            Array.Copy(modelMatrix, pickModelMatrix, modelMatrix.Length);
-            Array.Copy(viewMatrix, pickViewMatrix, viewMatrix.Length);
-            pickMatricesReady = pickViewMatrix[2] > 0 && pickViewMatrix[3] > 0;
+            static Matrix4d DoublePrecision(Matrix4 m) => new(m.Row0, m.Row1, m.Row2, m.Row3);
+            pickViewProjection = DoublePrecision(modelView) * DoublePrecision(projection);
+            pickWidth = FramebufferWidth;
+            pickHeight = FramebufferHeight;
+            pickMatricesReady = pickWidth > 0 && pickHeight > 0;
         }
 
-        private static void CopyMatrix(Matrix4 matrix, double[] destination)
+        internal static bool TryPickRay(int px, int py, int width, int height, in Matrix4d viewProjection,
+            out Vector3 near, out Vector3 far)
         {
-            destination[0] = matrix.M11; destination[1] = matrix.M12;
-            destination[2] = matrix.M13; destination[3] = matrix.M14;
-            destination[4] = matrix.M21; destination[5] = matrix.M22;
-            destination[6] = matrix.M23; destination[7] = matrix.M24;
-            destination[8] = matrix.M31; destination[9] = matrix.M32;
-            destination[10] = matrix.M33; destination[11] = matrix.M34;
-            destination[12] = matrix.M41; destination[13] = matrix.M42;
-            destination[14] = matrix.M43; destination[15] = matrix.M44;
-        }
-
-        private bool UpdateWorldPosition(int x, int y)
-        {
-            if (!pickMatricesReady) return false;
-
-            float scale = DpiScale;
-            int px = Math.Max(0, Math.Min(pickViewMatrix[2] - 1, (int)Math.Round(x * scale)));
-            int py = Math.Max(0, Math.Min(pickViewMatrix[3] - 1, (int)Math.Round(y * scale)));
-            int fy = pickViewMatrix[3] - 1 - py;
-
-            if (!CustomUnProject(new Vector3(px, fy, 0.0f), pickModelMatrix, pickProjMatrix, pickViewMatrix, out Vector3 rayNear)) return false;
-            if (!CustomUnProject(new Vector3(px, fy, 1.0f), pickModelMatrix, pickProjMatrix, pickViewMatrix, out Vector3 rayFar)) return false;
-
-            return world != null && world.PickDisplayedTerrain(rayNear, rayFar, out worldPos);
+            near = far = Vector3.Zero;
+            if (width <= 0 || height <= 0 || Math.Abs(viewProjection.Determinant) < 1e-12) return false;
+            var inverse = Matrix4d.Invert(viewProjection);
+            double x = (float)px / width * 2.0 - 1.0, y = (float)py / height * 2.0 - 1.0;
+            var a = Vector4d.TransformRow(new Vector4d(x, y, -1, 1), inverse);
+            var b = Vector4d.TransformRow(new Vector4d(x, y, 1, 1), inverse);
+            if (a.W == 0 || b.W == 0) return false;
+            near = (Vector3)(a.Xyz / a.W);
+            far = (Vector3)(b.Xyz / b.W);
+            return true;
         }
 
         private void UpdateHover(int x, int y)
@@ -603,13 +582,13 @@ namespace ForesTycoon
             }
 
             float scale = DpiScale;
-            int px = Math.Max(0, Math.Min(pickViewMatrix[2] - 1, (int)Math.Round(x * scale)));
-            int py = Math.Max(0, Math.Min(pickViewMatrix[3] - 1, (int)Math.Round(y * scale)));
-            int fy = pickViewMatrix[3] - 1 - py;
-            if (!UpdateWorldPosition(x, y))
+            int px = Math.Clamp((int)Math.Round(x * scale), 0, pickWidth - 1);
+            int fy = pickHeight - 1 - Math.Clamp((int)Math.Round(y * scale), 0, pickHeight - 1);
+            if (!TryPickRay(px, fy, pickWidth, pickHeight, pickViewProjection, out var near, out var far)
+                || !world.PickDisplayedTerrain(near, far, out worldPos))
                 world.ClearTileHover();
 
-            nodeHovered = world.SearchScreenPoint(px, fy, 14.0 * scale, pickModelMatrix, pickProjMatrix, pickViewMatrix);
+            nodeHovered = world.Map.SearchScreenPoint(px, fy, 14.0 * scale, pickViewProjection, pickWidth, pickHeight);
         }
 
         private void RegenerateTerrain(int? tileCount = null, ForestPattern? forestPattern = null)
@@ -681,50 +660,6 @@ namespace ForesTycoon
             {
                 ShowToast("Betöltési hiba: " + ex.Message, HudTheme.Bad);
             }
-        }
-
-        private bool CustomUnProject(Vector3 win, double[] model, double[] proj, int[] view, out Vector3 obj)
-        {
-            Matrix4d modelM = new Matrix4d(
-                model[0], model[1], model[2], model[3],
-                model[4], model[5], model[6], model[7],
-                model[8], model[9], model[10], model[11],
-                model[12], model[13], model[14], model[15]);
-
-            Matrix4d projM = new Matrix4d(
-                proj[0], proj[1], proj[2], proj[3],
-                proj[4], proj[5], proj[6], proj[7],
-                proj[8], proj[9], proj[10], proj[11],
-                proj[12], proj[13], proj[14], proj[15]);
-
-            Matrix4d viewProj = modelM * projM;
-            if (Math.Abs(viewProj.Determinant) < 1e-12)
-            {
-                obj = Vector3.Zero;
-                return false;
-            }
-
-            Matrix4d viewProjInv = Matrix4d.Invert(viewProj);
-
-            Vector4d pos = new Vector4d(
-                (win.X - view[0]) / view[2] * 2.0 - 1.0,
-                (win.Y - view[1]) / view[3] * 2.0 - 1.0,
-                win.Z * 2.0 - 1.0,
-                1.0);
-
-            double x = pos.X * viewProjInv.Row0.X + pos.Y * viewProjInv.Row1.X + pos.Z * viewProjInv.Row2.X + pos.W * viewProjInv.Row3.X;
-            double y = pos.X * viewProjInv.Row0.Y + pos.Y * viewProjInv.Row1.Y + pos.Z * viewProjInv.Row2.Y + pos.W * viewProjInv.Row3.Y;
-            double z = pos.X * viewProjInv.Row0.Z + pos.Y * viewProjInv.Row1.Z + pos.Z * viewProjInv.Row2.Z + pos.W * viewProjInv.Row3.Z;
-            double w = pos.X * viewProjInv.Row0.W + pos.Y * viewProjInv.Row1.W + pos.Z * viewProjInv.Row2.W + pos.W * viewProjInv.Row3.W;
-
-            if (w == 0.0)
-            {
-                obj = Vector3.Zero;
-                return false;
-            }
-
-            obj = new Vector3((float)(x / w), (float)(y / w), (float)(z / w));
-            return true;
         }
 
         protected override void RenderScene(FrameEventArgs e)

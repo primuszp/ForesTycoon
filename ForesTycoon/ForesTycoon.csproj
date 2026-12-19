@@ -2,14 +2,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <TargetFramework>net8.0</TargetFramework>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <Platforms>AnyCPU</Platforms>
-    <AssemblyName>ForesTycoon</AssemblyName>
-    <RootNamespace>ForesTycoon</RootNamespace>
-    <RollForward>Major</RollForward>
     <!-- Avoid mid-pan JIT promotion on the desktop Apple Silicon release. -->
     <TieredCompilation Condition="'$(Configuration)' == 'Release' and ('$(RuntimeIdentifier)' == 'osx-arm64' or ('$(RuntimeIdentifier)' == '' and $([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) == 'Arm64' and $([MSBuild]::IsOSPlatform('OSX'))))">false</TieredCompilation>
   </PropertyGroup>
@@ -17,13 +11,5 @@
   <ItemGroup>
     <ProjectReference Include="../ForesTycoon.Desktop/ForesTycoon.Desktop.csproj" />
     <Compile Include="App/Program.cs" />
-    <Using Include="ForesTycoon.Rules" />
-    <Using Include="ForesTycoon.Engine" />
-    <Using Include="ForesTycoon.Ecology" />
-    <Using Include="ForesTycoon.TreeModels" />
-    <Using Include="ForesTycoon.Rendering" />
-    <Using Include="ForesTycoon.Models" />
-    <Using Include="ForesTycoon.Effects" />
-    <Using Include="ForesTycoon.Map" />
   </ItemGroup>
 </Project>

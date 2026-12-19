@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace ForesTycoon.Map
 {
@@ -56,30 +55,18 @@ namespace ForesTycoon.Map
         {
             result.Value = Array.Empty<int>();
             if (targets == null || targets.Count == 0) yield break;
-            var changedTiles = new HashSet<int>();
-            elevationEditTiles = changedTiles;
-            suppressHydrologyRebuild = true;
-            try
+            foreach (int unit in ApplyElevationWork(HeightTargetsWork(targets), result)) yield return unit;
+        }
+
+        private IEnumerable<int> HeightTargetsWork(IReadOnlyDictionary<int, int> targets)
+        {
+            for (int id = 0; id < nodes.Length; id++)
             {
-                for (int id = 0; id < nodes.Length; id++)
-                {
-                    yield return 1;
-                    if (!targets.TryGetValue(id, out int target)) continue;
-                    int delta = Math.Clamp(target, 0, settings.MaxHeight) - nodes[id].W;
-                    if (delta != 0) foreach (int unit in RaiseOrLowerWork(nodes[id], delta)) yield return unit;
-                }
+                yield return 1;
+                if (!targets.TryGetValue(id, out int target)) continue;
+                int delta = Math.Clamp(target, 0, settings.MaxHeight) - nodes[id].W;
+                if (delta != 0) foreach (int unit in RaiseOrLowerWork(nodes[id], delta)) yield return unit;
             }
-            finally
-            {
-                suppressHydrologyRebuild = false;
-                elevationEditTiles = null;
-                if (changedTiles.Count > 0) EditsFlushed?.Invoke();
-            }
-            if (changedTiles.Count == 0) yield break;
-            foreach (int unit in RebuildHydrologyWork()) yield return unit;
-            var ordered = new List<int>(changedTiles.Count);
-            for (int id = 0; id < tiles.Length; id++) { if (changedTiles.Contains(id)) ordered.Add(id); yield return 1; }
-            result.Value = ordered.ToArray();
         }
     }
 }

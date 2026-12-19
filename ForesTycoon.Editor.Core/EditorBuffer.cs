@@ -18,20 +18,20 @@ internal sealed class EditorBuffer<T> where T : notnull
     internal EditorBuffer(T initial, Func<T, string> serialize, Func<string, T> deserialize, int historyLimit = 100)
     {
         this.serialize = serialize; this.deserialize = deserialize;
-        Value = deserialize(serialize(initial));
+        Value = Copy(initial);
         history = new(() => serialize(Value), Restore, changing: () => Changing?.Invoke(), limit: historyLimit);
         history.EditStarted += () => EditStarted?.Invoke();
         history.EditFinished += cancelled => EditFinished?.Invoke(cancelled);
         history.Reset();
     }
 
-    internal T Capture() => deserialize(serialize(Value));
+    private T Copy(T value) => deserialize(serialize(value));
+    internal T Capture() => Copy(Value);
 
     internal void Load(T value)
     {
         // Parsing must succeed before replacing either the model or its history.
-        var next = deserialize(serialize(value));
-        Value = next;
+        Value = Copy(value);
         history.Reset();
         Replaced?.Invoke();
     }

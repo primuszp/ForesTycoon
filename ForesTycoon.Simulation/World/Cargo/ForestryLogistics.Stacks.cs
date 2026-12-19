@@ -79,8 +79,7 @@ namespace ForesTycoon
         internal bool CanPlaceStack(int tile)
         {
             if (!terrain.IsValidTileId(tile) || terrain.IsNetworkTile(tile) || terrain.IsBuildingTile(tile) || forest.HasPhysicalObjects(tile) || terrain.HasMobileObject(tile)) return false;
-            if (!terrain.IsSkidTrail(tile) && !terrain.CanCarrySkidTrail(tile)) return false;
-            return terrain.IsSkidTrail(tile) || terrain.FindNetworkDocks(new[] { tile }).Count > 0;
+            return terrain.CanCarrySkidTrail(tile) && terrain.HasNetworkDock(tile);
         }
 
         /// <summary>Marks a stack site (Sarang tool). The processor carries its logs to the nearest one.</summary>

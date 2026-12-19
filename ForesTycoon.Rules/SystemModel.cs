@@ -118,11 +118,6 @@ public sealed class SystemVocabulary
     /// <summary>Index of the subsystem owning a catalog module; -1 for an unknown module.</summary>
     public int SubsystemOfModule(string module) => Subsystems.FindIndex(s => s.Modules.Contains(module));
     public static bool Endogenous(SystemVariableKind kind) => kind is SystemVariableKind.Stock or SystemVariableKind.Flow or SystemVariableKind.Auxiliary;
-    public static string KindName(SystemVariableKind kind) => kind switch {
-        SystemVariableKind.Stock => "Készlet", SystemVariableKind.Flow => "Áramlás", SystemVariableKind.Auxiliary => "Segédváltozó",
-        SystemVariableKind.Parameter => "Paraméter / adat", SystemVariableKind.Structure => "Térkép és szerkezet",
-        SystemVariableKind.Input => "Külső bemenet / óra", _ => "Megjelenítés"
-    };
 }
 
 /// <summary>A process of the model: a catalogued rule or a project-defined flow or formula.</summary>
@@ -155,7 +150,6 @@ public sealed class SystemModelAnalysis
 {
     private readonly Dictionary<string, SystemProcess> processes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, SystemVariable> variables = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, List<SystemProcess>> writers = new(StringComparer.Ordinal), readers = new(StringComparer.Ordinal);
     private readonly Dictionary<(string, string), List<string>> edges = new();
     private readonly Dictionary<string, List<string>> next = new(StringComparer.Ordinal);
     public SystemVocabulary Vocabulary { get; }
@@ -187,8 +181,6 @@ public sealed class SystemModelAnalysis
                     unclassified.Add(field);
                     variables[field] = new SystemVariable { Id = field, Name = field, Subsystem = p.Subsystem, Kind = SystemVariableKind.Auxiliary };
                 }
-            foreach (string field in p.Writes) Add(writers, field, p);
-            foreach (string field in p.Reads) Add(readers, field, p);
         }
         Unclassified = unclassified.ToArray();
         Processes = list;
@@ -216,9 +208,6 @@ public sealed class SystemModelAnalysis
     public string Name(string id) => Variable(id)?.Name ?? Process(id)?.Name ?? id;
     /// <summary>Number of subsystems a loop crosses.</summary>
     public int Span(SystemLoop loop) => loop.Variables.Select(v => Variable(v)?.Subsystem).Distinct().Count();
-    public IReadOnlyList<string> Via(string from, string to) => edges.TryGetValue((from, to), out var l) ? l : Array.Empty<string>();
-    public IReadOnlyList<SystemProcess> Writers(string variable) => writers.TryGetValue(variable, out var l) ? l : Array.Empty<SystemProcess>();
-    public IReadOnlyList<SystemProcess> Readers(string variable) => readers.TryGetValue(variable, out var l) ? l : Array.Empty<SystemProcess>();
     /// <summary>Stocks this process fills or drains: a process that writes a stock is one of its flows.</summary>
     public IReadOnlyList<SystemVariable> StocksChangedBy(string process) =>
         Process(process)?.Writes.Select(Variable).Where(v => v?.Kind == SystemVariableKind.Stock).ToArray() ?? Array.Empty<SystemVariable>();
@@ -278,12 +267,6 @@ public sealed class SystemModelAnalysis
             }
         }
         return null;
-    }
-
-    private static void Add(Dictionary<string, List<SystemProcess>> index, string key, SystemProcess p)
-    {
-        if (!index.TryGetValue(key, out var l)) index[key] = l = new();
-        if (!l.Contains(p)) l.Add(p);
     }
 
     /// <summary>Tarjan's strongly connected components, largest first.</summary>

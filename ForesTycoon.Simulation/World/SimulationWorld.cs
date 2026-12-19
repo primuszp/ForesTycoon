@@ -10,7 +10,7 @@ namespace ForesTycoon
     /// Owns deterministic world state, commands, transport, economy and persistence.
     /// Hosts attach presentation through optional lifecycle hooks.
     /// </summary>
-    partial class SimulationWorld : IDisposable, IWorldCommandTarget
+    partial class SimulationWorld : IDisposable
     {
         /// <summary>The ground model, independent of its presentation.</summary>
         private TerrainMap map;
@@ -108,7 +108,6 @@ namespace ForesTycoon
             SceneResources?.BindQueries();
         }
 
-        public Tile HoveredTile => map.HoveredTile;
         public int HoveredTileId => map.HoveredTile?.Id ?? -1;
         public int SelectedNodeId => map.SelectedNodeId;
         public int RoadCount => map.RoadCount;
@@ -119,7 +118,6 @@ namespace ForesTycoon
         internal WildlifeSystem Wildlife => wildlife;
         internal int ForestTreeCount => forest.IndividualTreeCount;
         internal float LastAnnualForestGrowth => forest.LastAnnualGrowthCubicMetres;
-        public float TimberStockpile => Logistics.Remaining;
         public double DeliveredTimber => timberCargo.Delivered;
         public ForestryActionResult LastForestryAction => lastForestryAction;
         public ForestryAreaSummary LastForestryArea => lastForestryArea;
@@ -185,9 +183,7 @@ namespace ForesTycoon
         }
         public void QueueElevationEdit(int nodeId, int delta, int radius, int strength) =>
             Enqueue(new EditElevationCommand(nodeId, delta, radius, strength));
-        public void QueueRoadPath(int startTileId, int endTileId, bool remove) =>
-            Enqueue(new RoadPathCommand(startTileId, endTileId, remove));
-        public void QueueRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface, bool measureTraffic = false) =>
+        public void QueueRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface = RoadPaving.Asphalt, bool measureTraffic = false) =>
             Enqueue(new RoadPathCommand(startTileId, endTileId, remove, surface) { MeasureTraffic = measureTraffic });
         public void QueueRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface, RoadBend bend) =>
             Enqueue(new RoadPathCommand(startTileId, endTileId, remove, surface, bend));
@@ -218,19 +214,16 @@ namespace ForesTycoon
         public void QueuePlaceIndustry(int tile, ForestIndustry kind) => Enqueue(new PlaceSawmillCommand(tile, kind));
         internal void QueueIndustrySupply(int tile, IndustrySupply cargo) => Enqueue(new SupplyIndustryCommand(tile, cargo));
         public void QueueTendPlantation(int from, int to) => Enqueue(new TendPlantationCommand(from, to));
-        void IWorldCommandTarget.ExecuteSupplyIndustry(int tile, IndustrySupply cargo) => ExecuteCommandSynchronously(new SupplyIndustryCommand(tile, cargo));
-        void IWorldCommandTarget.ExecuteTendPlantation(int from, int to) => ExecuteCommandSynchronously(new TendPlantationCommand(from, to));
-        void IWorldCommandTarget.ExecutePlaceSawmill(int tile, ForestIndustry kind) => ExecuteCommandSynchronously(new PlaceSawmillCommand(tile, kind));
         public void QueuePlaceSawmill(int tileId) => Enqueue(new PlaceSawmillCommand(tileId));
         internal void QueueRepeatHaul(int truck, bool repeat) => Enqueue(new RepeatHaulCommand(truck, repeat));
         internal void QueueLandingCapacity(int tile, int capacity) => Enqueue(new LandingCapacityCommand(tile, capacity));
-        void IWorldCommandTarget.ExecuteRepeatHaul(int id, bool repeat)
+        private void ExecuteRepeatHaul(int id, bool repeat)
         {
             var truck = Logistics.Trucks.Find(t => t.Id == id);
             if (truck == null || repeat && (truck.Source == null || truck.HomeRequested || truck.Phase == TruckPhase.ToHome)) return;
             truck.RepeatHaul = repeat;
         }
-        void IWorldCommandTarget.ExecuteLandingCapacity(int tile, int capacity)
+        private void ExecuteLandingCapacity(int tile, int capacity)
         {
             if (Logistics.StackAt(tile) is not { } stack || capacity < 0) return;
             if (capacity > 0 && capacity < stack.Volume) { Logistics.Status = "Előbb szállítsd el a kereten felüli készletet."; return; }
@@ -239,7 +232,7 @@ namespace ForesTycoon
         internal void QueuePurchase(int depot, FleetVehicleType type) => Enqueue(new BuyFleetVehicleCommand(depot, type));
         internal void QueueFleetService(int id, bool truck) => Enqueue(new ScheduleFleetServiceCommand(id, truck));
 
-        void IWorldCommandTarget.ExecuteBuyFleetVehicle(int tile, FleetVehicleType type)
+        private void ExecuteBuyFleetVehicle(int tile, FleetVehicleType type)
         {
             var depot = Logistics.Depots.Find(d => d.TileId == tile);
             if (depot == null || !Enum.IsDefined(type) || type == FleetVehicleType.Train) { Logistics.Status = "Érvénytelen telephely vagy géptípus."; return; }
@@ -254,7 +247,7 @@ namespace ForesTycoon
             Logistics.Status = $"Gép átvéve a #{tile} telephelyen · {price:N0} eFt.";
         }
 
-        void IWorldCommandTarget.ExecuteFleetService(int id, bool truck)
+        private void ExecuteFleetService(int id, bool truck)
         {
             var unit = truck ? Logistics.Trucks.Find(t => t.Id == id) : null;
             var machine = truck ? null : Logistics.Machines.Find(m => m.Id == id);
@@ -276,9 +269,7 @@ namespace ForesTycoon
 
         public void QueuePlantInvestment(int tile, ForestIndustry type) => Enqueue(new BuildIndustrialPlantCommand(tile, type));
         internal void QueuePlantRenovation(int tile) => Enqueue(new RenovateIndustrialPlantCommand(tile));
-        void IWorldCommandTarget.ExecutePlantInvestment(int tile, ForestIndustry type) =>
-            ExecuteCommandSynchronously(new BuildIndustrialPlantCommand(tile, type));
-        void IWorldCommandTarget.ExecutePlantRenovation(int tile)
+        private void ExecutePlantRenovation(int tile)
         {
             if (Logistics.MillAt(tile) is not { Works: { } works } || !works.Operational || works.Condition >= 1) return;
             double cost = Logistics.Gameplay.Evaluate("industry.renovationCost") * (1 - works.Condition);
@@ -291,7 +282,7 @@ namespace ForesTycoon
         internal void QueueSendVehicle(int vehicleId, int tileId, int destination, bool truck) =>
             Enqueue(new SendVehicleCommand(vehicleId, tileId, destination, truck));
         public void QueueStackSite(int tileId, bool remove) => Enqueue(new StackSiteCommand(tileId, remove));
-        void IWorldCommandTarget.ExecuteStackSite(int tileId, bool remove)
+        private void ExecuteStackSite(int tileId, bool remove)
         {
             if (remove) Logistics.RemoveStack(tileId); else Logistics.PlaceStack(tileId);
         }
@@ -301,31 +292,22 @@ namespace ForesTycoon
         internal double Spending => Expenses + (Logistics?.RunningCosts ?? 0);
         internal double Balance => behaviorPolicy.Gameplay.Evaluate("economy.balance", Income, Expenses, Logistics?.RunningCosts ?? 0);
         internal void QueueSendHome(int vehicleId, bool truck) => Enqueue(new SendHomeCommand(vehicleId, truck));
-        void IWorldCommandTarget.ExecutePlaceDepot(int tileId) => ExecuteCommandSynchronously(new PlaceDepotCommand(tileId));
-        void IWorldCommandTarget.ExecuteSendVehicle(int vehicleId, int tileId, int destination, bool truck) =>
-            ExecuteCommandSynchronously(new SendVehicleCommand(vehicleId, tileId, destination, truck));
-        void IWorldCommandTarget.ExecuteSendHome(int vehicleId, bool truck)
+        private void ExecuteSendHome(int vehicleId, bool truck)
         {
             if (truck) { var t = Logistics.Trucks.Find(x => x.Id == vehicleId); if (t != null) Logistics.SendHome(t); }
             else { var m = Logistics.Machines.Find(x => x.Id == vehicleId); if (m != null) Logistics.SendHome(m); }
         }
-        void IWorldCommandTarget.ExecutePlaceSawmill(int tileId) => ExecuteCommandSynchronously(new PlaceSawmillCommand(tileId));
         internal void QueueWeather(WeatherPreset preset,int intensity,int duration) => Enqueue(new SetWeatherCommand(preset,intensity,duration));
         /// <summary>Sends a fire truck to the fire at <paramref name="target"/>, or the nearest fire with -1.</summary>
         internal void QueueDispatchFireTruck(int truck, int target = -1) => Enqueue(new DispatchFireTruckCommand(truck, target));
-        void IWorldCommandTarget.ExecuteDispatchFireTruck(int truck, int target) => ExecuteCommandSynchronously(new DispatchFireTruckCommand(truck, target));
         internal void QueueDisturbance(DisturbanceTrigger kind, int tile) => Enqueue(new TriggerDisturbanceCommand(kind, tile));
-        void IWorldCommandTarget.ExecuteDisturbance(DisturbanceTrigger kind, int tile)
+        private void ExecuteDisturbance(DisturbanceTrigger kind, int tile)
         {
             switch (kind) {
                 case DisturbanceTrigger.Fire: Disasters.Ignite(tile, 1f); break;
                 case DisturbanceTrigger.SnowLoad: Disasters.ForceSnowLoad(Tuning[Tune.SnowbreakTestLoad]); break;
                 case DisturbanceTrigger.ClearEffects: Disasters.ClearEffects(); break;
             }
-        }
-        void IWorldCommandTarget.ExecuteWeather(WeatherPreset preset,int intensity,int duration)
-        {
-            Environment.ForceWeather(preset,intensity,duration);
         }
         public void QueuePlantForest(int tileId, ForestSpecies species) =>
             Enqueue(new PlantForestCommand(tileId, species));
@@ -344,12 +326,6 @@ namespace ForesTycoon
             commands.Enqueue(command);
         }
 
-        void IWorldCommandTarget.ExecuteElevationEdit(int nodeId, int delta, int radius, int strength) =>
-            ExecuteCommandSynchronously(new EditElevationCommand(nodeId, delta, radius, strength));
-
-        void IWorldCommandTarget.ExecuteRoadPath(int startTileId, int endTileId, bool remove) =>
-            ((IWorldCommandTarget)this).ExecuteRoadPath(startTileId, endTileId, remove, RoadPaving.Asphalt);
-
         /// <summary>Whether a spend of <paramref name="cost"/> stays within the credit the build commands allow.</summary>
         internal bool CanAfford(double cost) =>
             behaviorPolicy.Gameplay.Evaluate("economy.invest", Balance - cost, Tuning[Tune.CreditLimit]) >= .5;
@@ -363,15 +339,11 @@ namespace ForesTycoon
             return false;
         }
 
-        void IWorldCommandTarget.ExecuteRoadRepair(int startTileId, int endTileId) =>
-            ExecuteCommandSynchronously(new RoadRepairCommand(startTileId, endTileId));
-
-        /// <summary>Game seconds between rule steps; each logical step can suspend between bounded work units.</summary>
         /// <summary>One calendar day (360 per forest year): the rules step once a day, as in Transport Tycoon.</summary>
         internal double DaySeconds => ecosystem.ForestYearSeconds / 360;
         internal int RuleSteps { get; private set; }
 
-        /// <summary>Rain and wet ground wear the roads, and skid-trail ruts fade; applied twice a second of game time.</summary>
+        /// <summary>Apply daily weathering and finish any rule step suspended by the work budget.</summary>
         private IEnumerable<int> WeatherRoadsWork(double seconds)
         {
             roadWeatherSeconds += seconds;
@@ -386,39 +358,15 @@ namespace ForesTycoon
                 foreach (int unit in ruleEngine.ContinueWork(this)) yield return unit;
                 foreach (int unit in forest.CompleteRuleEditsWork(forest.ForestYear)) yield return unit;
                 if (ruleEngine.NetworkChanged) {
-                    Logistics?.TrailsChanged();
-                    foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile, map.AreNetworkNeighbours)) yield return unit;
+                    foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile)) yield return unit;
                 }
             }
         }
 
-        void IWorldCommandTarget.ExecuteSkidTrailPath(int startTileId, int endTileId, bool remove) =>
-            ExecuteCommandSynchronously(new SkidTrailPathCommand(startTileId, endTileId, remove));
-
-        void IWorldCommandTarget.ExecuteDigCanal(int startTileId, int endTileId) =>
-            ExecuteCommandSynchronously(new DigCanalCommand(startTileId, endTileId));
-
-        void IWorldCommandTarget.ExecuteRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface) =>
-            ExecuteCommandSynchronously(new RoadPathCommand(startTileId, endTileId, remove, surface));
-        void IWorldCommandTarget.ExecuteRoadPath(int startTileId, int endTileId, bool remove, RoadPaving surface, RoadBend bend) =>
-            ExecuteCommandSynchronously(new RoadPathCommand(startTileId, endTileId, remove, surface, bend));
-
-        void IWorldCommandTarget.ExecuteSpawnVehicle()
+        private void ExecuteSpawnVehicle()
         {
             Logistics.Status = "A rönkszállítót a Járművek ablakból küldd: forrás sarang, majd cél.";
         }
-
-        void IWorldCommandTarget.ExecutePlantForest(int tileId, ForestSpecies species) =>
-            ExecuteCommandSynchronously(new PlantForestCommand(tileId, species));
-
-        void IWorldCommandTarget.ExecuteHarvestForest(int tileId) => ExecuteCommandSynchronously(new HarvestForestCommand(tileId));
-
-        void IWorldCommandTarget.ExecutePlantForestArea(int startTileId, int endTileId, ForestSpecies species) =>
-            ExecuteCommandSynchronously(new PlantForestAreaCommand(startTileId, endTileId, species));
-
-        void IWorldCommandTarget.ExecuteThinForestArea(int start, int end, int percent) => ExecuteCommandSynchronously(new ThinForestAreaCommand(start, end, percent));
-        void IWorldCommandTarget.ExecuteHarvestForestArea(int startTileId, int endTileId) =>
-            ExecuteCommandSynchronously(new HarvestForestAreaCommand(startTileId, endTileId));
 
         /// <summary>
         /// One effect per area gesture. Spawning per tile would bury the effect system under a
@@ -434,14 +382,8 @@ namespace ForesTycoon
 
         public void GetWorldBounds(out Vector3 min, out Vector3 max) => map.GetWorldBounds(out min, out max);
         internal int TilesPerSide => map.TilesPerSide;
-        /// <summary>Per-step timings of the last road edit (diagnostics).</summary>
-        internal string LastRoadBuildProfile { get; private set; } = "";
-        public bool TryGetSurfaceZ(double x, double y, out float z) => map.TryGetSurfaceZ(x, y, out z);
         public bool TryRaycastTerrain(Vector3 rayNear, Vector3 rayFar, out Vector3 hit) =>
             map.TryRaycast(rayNear, rayFar, out hit);
-        public bool SearchScreenPoint(double x, double y, double radius, double[] model, double[] projection, int[] viewport) =>
-            map.SearchScreenPoint(x, y, radius, model, projection, viewport);
-        public bool SearchTile(double x, double y) => map.SearchTile(x, y);
         public void ClearHover() => map.ClearHover();
         public void ClearTileHover() => map.ClearTileHover();
         public void Regenerate(TerrainSettings settings) => Regenerate(settings, SoilLandscapeDefinition.Default);
@@ -576,7 +518,6 @@ namespace ForesTycoon
             publishedCoverage = candidate.publishedCoverage;
             connectedCompartments = candidate.connectedCompartments;
             LastUpdateProfile = default;
-            LastRoadBuildProfile = "";
             faulted = candidate.faulted;
         }
 

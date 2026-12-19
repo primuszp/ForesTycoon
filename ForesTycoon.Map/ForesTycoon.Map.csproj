@@ -6,12 +6,6 @@
     ground queries (picking, surface height). It is the habitat the ecosystem grows on (IForestHabitat)
     and the ground the renderer draws. Knows nothing about OpenGL, vehicles or the game world.
   -->
-  <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <RootNamespace>ForesTycoon.Map</RootNamespace>
-    <AssemblyName>ForesTycoon.Map</AssemblyName>
-    <RollForward>Major</RollForward>
-  </PropertyGroup>
 
   <ItemGroup>
     <Using Include="ForesTycoon.Engine" />
@@ -22,11 +16,11 @@
     <ProjectReference Include="../ForesTycoon.Engine/ForesTycoon.Engine.csproj" />
     <ProjectReference Include="../ForesTycoon.Ecology/ForesTycoon.Ecology.csproj" />
     <ProjectReference Include="../ForesTycoon.Rules/ForesTycoon.Rules.csproj" />
-    <PackageReference Include="OpenTK.Mathematics" Version="4.9.4" />
+    <PackageReference Include="OpenTK.Mathematics" Version="$(OpenTKVersion)" />
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="ForesTycoon" />
+    <InternalsVisibleTo Include="ForestCensus" />
     <InternalsVisibleTo Include="ForesTycoon.Diagnostics" />
     <InternalsVisibleTo Include="ForesTycoon.Desktop" />
     <InternalsVisibleTo Include="ForesTycoon.Simulation" />

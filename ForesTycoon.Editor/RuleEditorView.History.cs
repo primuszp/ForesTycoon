@@ -14,8 +14,6 @@ internal sealed partial class RuleEditorView
         history.Checkpoint();
     }
 
-    private void RecordHistory(GameWorld world) => history.Checkpoint(force: true);
-
     private void ApplyHistory(GameWorld world, EditorDocumentRestore restored, string verb)
     {
         if (restored == null) return;

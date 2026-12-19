@@ -186,6 +186,8 @@ namespace ForesTycoon
                     settings.ShowGrid = true;
                     settings.Shadows = false;
                     forest.Update(ForestSystem.DefaultSecondsPerYear * .35);
+                    // Publish the new growth before comparing the same crowns with contours on and off.
+                    terrain.WarmIndividualForest(forest, settings);
                     const int w = 1100, h = 800;
                     GL.Viewport(0, 0, w, h);
                     Require(terrain.Map.TryGetTileCenter(12 * 16 + 9, out var centre), "Missing crown map fixture.");
@@ -431,7 +433,7 @@ namespace ForesTycoon
                     GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
                     RenderDevice.SetCamera(matrix); RenderMetrics.BeginFrame();
                     renderer.Draw(new RenderContext(time, 0, 0, time, (ulong)(time * 30), 0, false, false, 1,
-                          -45, -45, -65, -43, 65, 51, pixelsPerWorldUnit));
+                          -45, -45, -65, -43, 65, 51, pixelsPerWorldUnit) { AnimationSeconds = time });
                     GL.Finish(); Require(GL.GetError() == ErrorCode.NoError, "Graphics/weather OpenGL error.");
                     if(name == null) return Array.Empty<byte>();
                     FramebufferCapture.SavePng(Path.Combine(output, name + ".png"), 1100, 800);

@@ -21,9 +21,10 @@ namespace ForesTycoon.Effects
     }
     internal static class EffectRenderBackends
     {
-        private sealed class FactoryState { internal IEffectRenderBackendFactory Current = new OpenGl.OpenGlEffectBackendFactory(); }
-        private static readonly object factoryKey = new();
-        private static FactoryState State => RenderDevice.GetState(factoryKey, () => new FactoryState());
-        internal static IEffectRenderBackendFactory Current { get => State.Current; set => State.Current = value ?? throw new ArgumentNullException(nameof(value)); }
+        internal static IEffectRenderBackendFactory Current
+        {
+            get => RenderDevice.GetState<IEffectRenderBackendFactory>(static () => new OpenGl.OpenGlEffectBackendFactory());
+            set => RenderDevice.Environment.SetState(value);
+        }
     }
 }

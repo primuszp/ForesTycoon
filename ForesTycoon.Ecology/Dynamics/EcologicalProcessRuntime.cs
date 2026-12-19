@@ -11,7 +11,6 @@ namespace ForesTycoon.Ecology
     internal readonly record struct EcologicalStep(ulong Index, double StartSeconds, double DeltaSeconds,
         EcologicalBoundary Boundaries)
     {
-        internal double EndSeconds => StartSeconds + DeltaSeconds;
         internal bool EndsAt(EcologicalBoundary boundary) => (Boundaries & boundary) != 0;
     }
 
@@ -65,7 +64,6 @@ namespace ForesTycoon.Ecology
         internal double StepSeconds { get; }
         internal ulong CompletedSteps { get; private set; }
         internal double TimeSeconds { get; private set; }
-        internal double PendingSeconds => remainder;
         internal bool IsFaulted => faulted;
         internal RuntimeCheckpoint Capture()
         {

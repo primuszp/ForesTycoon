@@ -85,16 +85,18 @@ public sealed class GameplayAuthoringTests
     [Fact]
     public void DeletedCostGraphDoesNotRestoreTheBuiltinPriceAndAuthoredPriceIsCharged()
     {
-        using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
+        using var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        world.Forest.Clear();
         var p = RuleProject.CreateDefault(); p.Behaviors.Graphs.RemoveAll(g => g.Hook == "road.buildCost");
         world.QueueRuleProject(p); world.ExecutePendingCommands();
-        for (int i = 0; i < world.Map.Tiles.Count - 1 && world.RoadCount == 0; i++) { world.QueueRoadPath(i, i + 1, false); world.ExecutePendingCommands(); }
-        Assert.True(world.RoadCount > 0); Assert.Equal(0, world.Expenses);
+        world.QueueRoadPath(34, 66, false); world.ExecutePendingCommands();
+        Assert.Equal(3, world.RoadCount); Assert.Equal(0, world.Expenses);
+
         p = world.RuleProjectDocument; Constant(p, "road.buildCost", 7);
         world.QueueRuleProject(p); world.ExecutePendingCommands();
-        int before = world.RoadCount;
-        for (int i = 0; i < world.Map.Tiles.Count - 1 && world.RoadCount == before; i++) { world.QueueRoadPath(i, i + 1, false); world.ExecutePendingCommands(); }
-        Assert.True(world.RoadCount > before); Assert.Equal(7, world.Expenses);
+        world.QueueRoadPath(66, 68, false); world.ExecutePendingCommands();
+        Assert.Equal(5, world.RoadCount); Assert.Equal(7, world.Expenses);
+        Assert.Equal([34, 50, 66, 67, 68], world.Map.FindNetworkPath(34, 68));
     }
 
     [Fact]

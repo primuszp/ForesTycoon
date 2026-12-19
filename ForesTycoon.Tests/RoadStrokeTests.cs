@@ -61,8 +61,8 @@ public sealed class RoadStrokeTests
         var map = world.Map;
         world.QueueRoadPath(Start, End, false, RoadPaving.Macadam, RoadBend.VFirst);
         world.ExecutePendingCommands();
-        Assert.Empty(map.BuildRoadPlan(map.Tiles[Start], map.Tiles[End], remove: true, bend: RoadBend.UFirst)
-            .Where(s => s.TileId == NaturalCorner));
+        Assert.DoesNotContain(map.BuildRoadPlan(map.Tiles[Start], map.Tiles[End], remove: true, bend: RoadBend.UFirst),
+            s => s.TileId == NaturalCorner);
         world.QueueRoadPath(Start, End, true, RoadPaving.Asphalt, RoadBend.VFirst);
         world.ExecutePendingCommands();
         Assert.Equal(0, world.Map.RoadCount);
