@@ -17,9 +17,9 @@ namespace ForesTycoon.Editor;
 /// </summary>
 internal sealed partial class RuleEditorView
 {
-    private string appliedScenario;
+    private string appliedScenario, appliedLook, rejectedLook;
     private TerrainMap appliedScenarioMap;
-    private (Task<TerrainMap> Completion, string Key) previewBuild;
+    private (Task<TerrainMap> Completion, string Key, string Look) previewBuild;
     private HashSet<int> stroke => ui.Map.Stroke;
 
 
@@ -64,7 +64,7 @@ internal sealed partial class RuleEditorView
 
     private void RequestPreviewBuild(GameWorld world, RuleProject project)
     {
-        previewBuild = (world.RequestScenario(project.World, project), document.PreviewMapKey());
+        previewBuild = (world.RequestScenario(project.World, project), document.PreviewMapKey(), document.PreviewLookKey());
         statusFrame = -1000;
     }
 
@@ -73,7 +73,7 @@ internal sealed partial class RuleEditorView
         if (appliedScenarioMap != world.Map) { appliedScenario = null; appliedScenarioMap = null; statusFrame = -1000; }
         if (previewBuild.Completion?.IsCompleted != true) return;
         if (previewBuild.Completion.GetAwaiter().GetResult() == world.Map) {
-            appliedScenario = previewBuild.Key;
+            appliedScenario = previewBuild.Key; appliedLook = previewBuild.Look;
             appliedScenarioMap = world.Map;
             message = world.SceneProblems.Count == 0 ? "A tesztvilág felépült."
                 : $"A tesztvilág felépült, {world.SceneProblems.Count} építési hibával. {world.SceneProblems[0]}";
@@ -82,6 +82,17 @@ internal sealed partial class RuleEditorView
         }
         previewBuild = default;
         statusFrame = -1000;
+    }
+
+    /// <summary>Colours, horizons, springs and missions reach the running test world without a rebuild.</summary>
+    private void RefreshLook(GameWorld world)
+    {
+        if (!PreviewCurrent() || world.BoundaryPending) return;
+        string look = document.PreviewLookKey();
+        if (look == appliedLook || look == rejectedLook) return;
+        string before = message;
+        if (Try(() => ApplyProject(world, false))) { if (assetError == null) message = before; }
+        else rejectedLook = look;
     }
 
     private bool PreviewCurrent() => previewBuild.Completion == null && appliedScenario == document.PreviewMapKey();
@@ -133,7 +144,7 @@ internal sealed partial class RuleEditorView
         // Check for external edits periodically. Only normalise changed documents.
         if (ImGui.GetFrameCount() - statusFrame > 30) {
             statusFrame = ImGui.GetFrameCount();
-            statusCache = (SceneFileKey() is string saved && saved == SceneDocumentKey(), PreviewCurrent());
+            statusCache = (SceneFileKey() is string saved && saved == SceneDocumentKey(), PreviewCurrent() && appliedLook == document.PreviewLookKey());
         }
     }
 

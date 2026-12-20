@@ -100,7 +100,7 @@ internal sealed partial class RuleEditorView
         pendingProject = project;
         workflow.ResetDocument(document.Revision());
         ruleWorkspace.Reset(project);
-        scenarioBuilt = false; appliedScenario = null; appliedScenarioMap = null; previewBuild = default;
+        scenarioBuilt = false; appliedScenario = appliedLook = rejectedLook = null; appliedScenarioMap = null; previewBuild = default;
         mapEditor.ResetMapSelection();
         if (document.World != null) ui.Map.Seed = document.World.Seed;
         dynamicsEditor.ResetSelection();
@@ -120,12 +120,21 @@ internal sealed partial class RuleEditorView
         }
         return dynamicsEditor.Read(world, key);
     }
+    private string assetError;
     private void ApplyProject(GameWorld world, bool publish)
     {
         MarkDocumentChanged();
         if (publish) CompleteEdits();
-        PresentationEditorView.ValidateAssets(new PresentationProfile(document.Presentation));
-        ApplyWorkflowResult(publish ? workflow.Publish(CollectProject(), Runtime(world)) : workflow.ApplyPreview(CollectProject(), Runtime(world)));
+        assetError = null;
+        // A missing file stops publication; the test world still runs the rules.
+        try { PresentationEditorView.ValidateAssets(new PresentationProfile(document.Presentation)); }
+        catch (Exception e) when (!publish && Expected(e)) { assetError = e.Message; }
+        var operation = publish ? workflow.Publish(CollectProject(), Runtime(world)) : workflow.ApplyPreview(CollectProject(), Runtime(world));
+        ApplyWorkflowResult(operation);
+        if (assetError != null) message = "A tesztvilág a szabályokat megkapta, de egy modell vagy hang hiányzik: " + assetError;
+        if (operation is { Kind: ProjectOperationKind.PreviewApplied } or { Kind: ProjectOperationKind.Published, PreviewError: null }) {
+            appliedLook = document.PreviewLookKey(); rejectedLook = null;
+        }
     }
     private void RefreshProjectOperations(GameWorld world)
     {

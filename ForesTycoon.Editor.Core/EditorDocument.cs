@@ -30,7 +30,7 @@ internal sealed class EditorDocument
     internal List<string> RemovedStarters { get; set; } = new();
     internal long Version { get; private set; }
     private string? revision;
-    private string? previewMapKey;
+    private string? previewMapKey, previewLookKey;
 
     internal EditorDocument()
     {
@@ -54,7 +54,7 @@ internal sealed class EditorDocument
     {
         Version++;
         revision = null;
-        previewMapKey = null;
+        previewMapKey = previewLookKey = null;
     }
 
     internal void Load(RuleProject project)
@@ -77,6 +77,11 @@ internal sealed class EditorDocument
     internal string PreviewMapKey() => previewMapKey ??= World == null
         ? new RuleProject().ToJson()
         : EditorDocumentHistory.MapPart(new RuleProject { World = World }.ToJson());
+
+    /// <summary>The scene parts the running world takes over without a rebuild; <see cref="EditorDocumentHistory.MapPart"/> leaves them out.</summary>
+    internal string PreviewLookKey() => previewLookKey ??= World == null ? "" : JsonSerializer.Serialize(new {
+        World.Missions, World.Springs, World.GroundMaterials, World.ProfileScale, World.ElevationZones, World.Biomes,
+        Horizons = World.SoilTypes.ConvertAll(s => s.Horizons) });
 
     internal RuleProject Capture() => CurrentProject().Clone();
 

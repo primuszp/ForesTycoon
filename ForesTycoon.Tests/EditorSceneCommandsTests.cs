@@ -5,6 +5,21 @@ namespace ForesTycoon.Tests;
 public sealed class EditorSceneCommandsTests
 {
     [Fact]
+    public void SoilProblemsNameTheField()
+    {
+        string? Problem(Action<SoilTypeDefinition> edit)
+        {
+            var soil = SimulationWorld.DefaultScenario(42, 16).SoilTypes[0]; edit(soil); return EditorSceneCommands.SoilProblem(soil);
+        }
+        Assert.Null(Problem(_ => { }));
+        Assert.Contains("Hervadáspont", Problem(s => s.WiltingPoint = s.FieldCapacity + 1));
+        Assert.Contains("Hervadáspont", Problem(s => s.WiltingPoint = -1));
+        Assert.Contains("Telítettség", Problem(s => s.Saturation = s.FieldCapacity));
+        Assert.Contains("Beszivárgás", Problem(s => s.InfiltrationPerHour = -1));
+        Assert.Contains("Drénezés", Problem(s => s.DrainagePerHour = double.NaN));
+    }
+
+    [Fact]
     public void StockDeletionChecksTheWholeDocumentAndIgnoresUnrelatedNames()
     {
         var document = new EditorDocument { World = new() };

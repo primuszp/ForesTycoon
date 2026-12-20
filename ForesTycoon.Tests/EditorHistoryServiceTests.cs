@@ -7,6 +7,21 @@ namespace ForesTycoon.Tests;
 public sealed class EditorHistoryServiceTests
 {
     [Fact]
+    public void LookChangesAreNoticedWithoutRequiringARebuild()
+    {
+        var changes = new Action<WorldScenario>[] {
+            w => w.GroundMaterials[0].Color = "#123456", w => w.ProfileScale = 9, w => w.Springs[3] = 50,
+            w => w.Missions.Add(new() { Id = "m" }), w => w.ElevationZones[0].Color = "#123456",
+            w => w.Biomes[0].DryGround = w.GroundMaterials[^1].Id + "x", w => w.SoilTypes[0].Horizons.Add(new() { Name = "A", Depth = 1 }) };
+        foreach (var change in changes) {
+            var document = new EditorDocument { World = SimulationWorld.DefaultScenario(42, 16) };
+            string map = document.PreviewMapKey(), look = document.PreviewLookKey();
+            document.History.Reset(); document.History.Edit("külső", () => change(document.World!));
+            Assert.Equal(map, document.PreviewMapKey()); Assert.NotEqual(look, document.PreviewLookKey());
+        }
+    }
+
+    [Fact]
     public void AnUnnamedGestureIsNamedAfterItsFirstCommandOrItsContent()
     {
         var document = Document(); document.History.BeginEdit("");

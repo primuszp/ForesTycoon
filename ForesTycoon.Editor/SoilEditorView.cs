@@ -92,7 +92,9 @@ internal sealed class SoilEditorView(EditorPageContext context)
             });
             ImGui.EndTable();
         }
-        if (changed) ApplyScenario(world, $"{type.Name} módosítva.");
+        string problem = EditorSceneCommands.SoilProblem(type);
+        if (problem != null) EditorStyle.Text(HudTheme.Bad, problem + " Addig a tesztvilág nem épül újra.");
+        else if (changed) ApplyScenario(world, $"{type.Name} módosítva.");
         DrawProfile(type);
         ImGui.Spacing();
         ImGui.PushTextWrapPos(0);

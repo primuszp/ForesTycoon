@@ -47,7 +47,7 @@ internal sealed partial class RuleWorkspaceView
         if (ui.Rules.CommonSelection == null || CommonPage(ui.Rules.CommonSelection) != target)
             ui.Rules.CommonSelection = target == EditorPage.Library ? "library" : lastCommon.GetValueOrDefault(target);
     }
-    internal void Reset(RuleProject project) { book.Reset(project); ui.Rules.ActiveCommonKey = null; pendingCommonChange = false; }
+    internal void Reset(RuleProject project) { book.Reset(project); ui.Rules.ActiveCommonKey = null; pendingCommonChange = false; rejectedRevision = null; }
     internal void ResetCalculation() { book.ResetCalculation(); ui.Rules.ActiveCommonKey = null; }
     internal void CommitEdits() { behaviors.CommitEdit(); book.CommitEdit(); dynamicsEditor.EquationEditor.CommitEdit(); }
     internal void StoreTemplate(BehaviorGraph graph) => context.Library.Store(graph);
@@ -55,7 +55,14 @@ internal sealed partial class RuleWorkspaceView
     internal void FlushChanges(GameWorld world)
     {
         if (!pendingCommonChange || world.BoundaryPending || ImGui.IsAnyItemActive()) return;
-        Try(() => ApplyProject(world, false)); pendingCommonChange = false;
+        ApplyPending(world);
+    }
+    private void ApplyPending(GameWorld world)
+    {
+        // A rejected document is tried again only after it changes, so its error stays readable.
+        if (context.Page.Revision() == rejectedRevision) return;
+        if (Try(() => ApplyProject(world, false))) { pendingCommonChange = false; rejectedRevision = null; }
+        else rejectedRevision = context.Page.Revision();
     }
     internal void Draw(GameWorld world)
     {

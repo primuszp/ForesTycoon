@@ -42,13 +42,18 @@ internal sealed partial class PresentationEditorView(PresentationSession session
     {
         string current = context.Revision();
         if (current != revision) {
-            snapshot = session.Read(); revision = current; modelPath = snapshot.WildlifeModel; rootName = snapshot.MotionRoot;
-            foreach (var p in snapshot.Animations) clipDrafts[p.Key] = p.Value.Clip;
+            var saved = snapshot; snapshot = session.Read(); revision = current;
+            // Another page's edit must not discard text typed here: only drafts whose saved value changed are replaced.
+            if (saved?.WildlifeModel != snapshot.WildlifeModel) modelPath = snapshot.WildlifeModel;
+            if (saved == null || saved.MotionRoot != snapshot.MotionRoot) rootName = snapshot.MotionRoot;
+            static void Keep(Dictionary<string, string> drafts, string key, string old, string next) { if (old != next || !drafts.ContainsKey(key)) drafts[key] = next; }
+            foreach (var p in snapshot.Animations) Keep(clipDrafts, p.Key, saved?.Animations.GetValueOrDefault(p.Key)?.Clip, p.Value.Clip);
             foreach (var p in snapshot.MachineSounds) {
-                machineDrafts[p.Key] = p.Value.File;
-                machineDrafts[p.Key + ".contact"] = p.Value.ContactFile ?? "";
+                var old = saved?.MachineSounds.GetValueOrDefault(p.Key);
+                Keep(machineDrafts, p.Key, old?.File, p.Value.File);
+                Keep(machineDrafts, p.Key + ".contact", old?.ContactFile ?? "", p.Value.ContactFile ?? "");
             }
-            foreach (var p in snapshot.Sounds) soundDrafts[p.Key] = p.Value.File;
+            foreach (var p in snapshot.Sounds) Keep(soundDrafts, p.Key, saved?.Sounds.GetValueOrDefault(p.Key)?.File, p.Value.File);
         }
         ImGui.TextWrapped("Az események a játék állapotát követik. A kötések a projektben és a játékmentésben is megmaradnak; az előnézet nem lépteti a szimulációt.");
         if (ImGui.Button("Kötések alkalmazása a tesztvilágban")) context.Try(() => context.ApplyProject(world, false));

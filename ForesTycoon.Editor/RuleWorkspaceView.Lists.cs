@@ -134,10 +134,10 @@ internal sealed partial class RuleWorkspaceView
     private string StockList(GameWorld world, string filter)
     {
         float half = (ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X) / 2;
-        if (ImGui.Button("+ Készlet", new Vec2(half, 0))) ShowCommonRule("stock:" + dynamicsEditor.CreateStock());
+        if (ImGui.Button("+ Készlet", new Vec2(half, 0))) { ShowCommonRule("stock:" + dynamicsEditor.CreateStock()); pendingCommonChange = true; }
         ImGui.SameLine();
         ImGui.BeginDisabled(dynamicsEditor.Stocks.Count == 0);
-        if (ImGui.Button("+ Áramlás", new Vec2(half, 0))) ShowCommonRule("flow:" + dynamicsEditor.CreateFlow());
+        if (ImGui.Button("+ Áramlás", new Vec2(half, 0))) { ShowCommonRule("flow:" + dynamicsEditor.CreateFlow()); pendingCommonChange = true; }
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Áramlás két készlet között; előbb készlet kell.");
         string first = null;

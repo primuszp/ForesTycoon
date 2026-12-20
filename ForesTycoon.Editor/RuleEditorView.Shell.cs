@@ -96,6 +96,7 @@ internal sealed partial class RuleEditorView
         ruleWorkspace.FlushChanges(world);
         if (!ImGui.IsMouseDown(ImGuiMouseButton.Left) && !ImGui.IsAnyItemActive()) CompleteEdits();
         TrackHistory(world);
+        if (!history.IsEditing && stroke.Count == 0) RefreshLook(world);
         if (world.GenerationCanCancel && ImGui.Button("Pályaépítés megszakítása")) world.CancelGeneration();
         if (!string.IsNullOrEmpty(world.GenerationError)) EditorStyle.Text(HudTheme.Bad, "A pályaépítés nem sikerült: " + world.GenerationError);
         ImGui.EndChild();
@@ -335,7 +336,7 @@ internal sealed partial class RuleEditorView
         if (EditorStyle.Chip(worldChip, statusCache.WorldCurrent ? HudTheme.Good : HudTheme.Info, "chip-world", canRebuild)
             && canRebuild) { ApplyScenario(world, ""); statusFrame = -1000; }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip(buildingPreview ? world.GenerationStage
-            : statusCache.WorldCurrent ? "A tesztvilág ebből a pályából épült." : "Kattintás: a tesztvilág újraépítése.");
+            : statusCache.WorldCurrent ? "A tesztvilág ebből a pályából épült." : "Kattintás: a tesztvilág újraépítése a szerkesztett pályából.");
         ImGui.SameLine(0, 8);
         EditorStyle.Chip(gameChip, running ? HudTheme.Good : rejected ? HudTheme.Bad : HudTheme.Muted, "chip-game");
         if (ImGui.IsItemHovered()) ImGui.SetTooltip(gameProjectStatus?.Error is string projectError ? projectError

@@ -11,6 +11,7 @@ namespace ForesTycoon.Editor;
 internal sealed partial class RuleWorkspaceView
 {
     private bool pendingCommonChange;
+    private string rejectedRevision;
     internal void ShowCommonRule(string key) { if (ui.Rules.CommonSelection != key) ui.Rules.ScrollRuleCard = true; ui.Rules.CommonSelection = key; ShowPage(CommonPage(key)); lastCommon[ui.Page] = key; }
     internal void AddResponseCurve(string hook)
     {
@@ -47,7 +48,7 @@ internal sealed partial class RuleWorkspaceView
         string after = new RuleProject { Behaviors = behaviors.Document, Dynamics = dynamicsEditor.Document }.ToJson();
         ui.Rules.ActiveCommonKey = key;
         pendingCommonChange |= before != after;
-        if (pendingCommonChange && !ImGui.IsAnyItemActive()) { Try(() => ApplyProject(world, false)); pendingCommonChange = false; }
+        FlushChanges(world);
         ImGui.EndChild();
     }
 

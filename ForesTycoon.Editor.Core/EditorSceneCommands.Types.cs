@@ -15,6 +15,13 @@ internal sealed partial class EditorSceneCommands
         Edit(source, _ => World.SoilTypes.Add(copy));
         return copy;
     }
+    /// <summary>Names the first field that keeps the soil out of the game, with the limits of <see cref="WorldScenario.Validate"/>.</summary>
+    internal static string? SoilProblem(SoilTypeDefinition type)
+        => !(type.WiltingPoint >= 0) ? "Hervadáspont: nem lehet negatív."
+            : !(type.FieldCapacity > type.WiltingPoint) ? "Hervadáspont: legyen kisebb a szabadföldi vízkapacitásnál."
+            : !(type.Saturation > type.FieldCapacity) ? "Telítettség: legyen nagyobb a szabadföldi vízkapacitásnál."
+            : !(type.InfiltrationPerHour >= 0) ? "Beszivárgás: nem lehet negatív."
+            : !(type.DrainagePerHour >= 0) ? "Drénezés: nem lehet negatív." : null;
     internal void DeleteSoil(SoilTypeDefinition soil, bool usedInRuntime)
     {
         if (World.SoilTypes.Count <= 1 || World.SoilPaint.ContainsValue(soil.Id) || usedInRuntime)

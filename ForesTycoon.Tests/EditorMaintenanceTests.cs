@@ -8,6 +8,70 @@ namespace ForesTycoon.Tests;
 [SpeciesBook]
 public sealed class EditorMaintenanceTests
 {
+    private static RuleEditorView BuiltEditor(GameWorld world)
+    {
+        var editor = new RuleEditorView(); Invoke(editor, "EnsureProject", world);
+        var project = editor.CollectProject(); project.World = GameWorld.DefaultScenario(71, 16);
+        Invoke(editor, "LoadProject", world, project); Invoke(editor, "ApplyScenario", world, ""); Build(world, editor);
+        return editor;
+    }
+    private static void Build(GameWorld world, RuleEditorView editor)
+    {
+        while (world.GenerationPending) world.ContinueGeneration(256);
+        Invoke(editor, "RefreshPreviewBuild", world);
+    }
+    private static void Recolour(RuleEditorView editor, string colour)
+    {
+        var document = Field<EditorDocument>(editor, "document");
+        document.History.Edit("szín", () => document.World!.GroundMaterials[0].Color = colour);
+    }
+
+    [Fact]
+    public void AColourReachesTheTestWorldWithoutARebuild()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world); var map = world.Map;
+        Invoke(editor, "RefreshLook", world); Assert.False(world.HasQueuedOrRunningCommands);
+        Recolour(editor, "#123456"); Invoke(editor, "RefreshLook", world); world.ExecutePendingCommands();
+        Assert.Equal("#123456", world.RuleProjectDocument.World.GroundMaterials[0].Color); Assert.Same(map, world.Map);
+        Invoke(editor, "RefreshLook", world); Assert.False(world.HasQueuedOrRunningCommands);
+    }
+
+    [Fact]
+    public void AColourChangedDuringABuildIsAppliedAfterwards()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        Invoke(editor, "ApplyScenario", world, ""); Recolour(editor, "#654321"); Invoke(editor, "RefreshLook", world);
+        Build(world, editor); Invoke(editor, "RefreshLook", world); world.ExecutePendingCommands();
+        Assert.Equal("#654321", world.RuleProjectDocument.World.GroundMaterials[0].Color);
+    }
+
+    [Fact]
+    public void ARejectedCommonRuleStaysPendingUntilItIsRepaired()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = new RuleEditorView(); Invoke(editor, "EnsureProject", world);
+        var document = Field<EditorDocument>(editor, "document"); var workspace = Field<RuleWorkspaceView>(editor, "ruleWorkspace");
+        var graph = document.Behaviors.Draft.Graphs[0]; string output = graph.Output;
+        document.Behaviors.Graphs.Edit(graph, g => g.Output = "missing"); Set(workspace, "pendingCommonChange", true);
+        Invoke(workspace, "ApplyPending", world); Assert.True(Field<bool>(workspace, "pendingCommonChange"));
+        Set(editor, "message", "más üzenet"); Invoke(workspace, "ApplyPending", world); Assert.Equal("más üzenet", Field<string>(editor, "message"));
+        document.Behaviors.Graphs.Edit(graph, g => { g.Output = output; g.Name = "Javítva"; });
+        Invoke(workspace, "ApplyPending", world); world.ExecutePendingCommands();
+        Assert.False(Field<bool>(workspace, "pendingCommonChange"));
+        Assert.Contains(world.RuleProjectDocument.Behaviors.Graphs, g => g.Name == "Javítva");
+    }
+
+    [Fact]
+    public void AMissingSoundBlocksPublishingButNotTheTestWorld()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = new RuleEditorView(); Invoke(editor, "EnsureProject", world);
+        var document = Field<EditorDocument>(editor, "document"); string id = document.Presentation.Sounds.Keys.First();
+        document.Presentation.Sounds[id] = document.Presentation.Sounds[id] with { Enabled = true, File = "nincs-ilyen.wav" };
+        Invoke(editor, "ApplyProject", world, false); Assert.True(world.HasQueuedOrRunningCommands);
+        Assert.Contains("nincs-ilyen.wav", Field<string>(editor, "message"));
+        var error = Assert.Throws<TargetInvocationException>(() => Invoke(editor, "ApplyProject", world, true));
+        Assert.Contains("nincs-ilyen.wav", error.InnerException!.Message);
+    }
+
     [Fact]
     public void PreviewBecomesCurrentOnlyAfterItsMapIsPublished()
     {
