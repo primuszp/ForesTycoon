@@ -2,7 +2,7 @@
 
 2026. december 20. · alap: `ce5777d` · `ForesTycoon.Editor` 12 191 sor, `ForesTycoon.Editor.Core` 2 859 sor
 
-Állapot: **a B megközelítés jóváhagyva. Az 1. szakasz (H1–H23) elkészült, a 2–8. szakasz hátravan.**
+Állapot: **a B megközelítés jóváhagyva. Az 1. szakasz (H1–H23) és a 2. szakasz (K2, K3, K5–K7, K10, K11) elkészült, a 3–8. szakasz hátravan.**
 
 ## 1. Összkép
 
@@ -89,16 +89,16 @@ Mind a 23 hiba javítva az `editor-11-oldal` ágon.
 | # | Párhuzamosság | Összevonás | Kockázat |
 |---|---|---|---|
 | K1 | **Két visszavonási rendszer.** A dokumentum előzménye mindent rögzít, mellette az `EditorBuffer` öt saját előzményt vezet. A felület csak az elsőt használja. | Csak a dokumentum előzménye marad. Kb. −130 sor. | közepes: sok teszt a helyi változatot ellenőrzi |
-| K2 | **Teljes JSON-másolat képkockánként** változásfigyeléshez és az oldalsáv számaihoz (kb. 780 KB gráf). | Olvasónézet és `document.Version`. Ez a H12-t is javítja. | alacsony |
-| K3 | **Négy számszerkesztő** eltérő egységgel, kerekítéssel, visszaállítással. | Egy `TuningField`: kapcsoló, lista, darabszám, szám. A H2-t is javítja. | alacsony |
+| K2 | **Teljes JSON-másolat képkockánként** változásfigyeléshez és az oldalsáv számaihoz (kb. 780 KB gráf). | Olvasónézet és `document.Version`. Ez a H12-t is javítja. | alacsony · **kész (2. szakasz)** |
+| K3 | **Négy számszerkesztő** eltérő egységgel, kerekítéssel, visszaállítással. | Egy `TuningField`: kapcsoló, lista, darabszám, szám. A H2-t is javítja. | alacsony · **kész (2. szakasz)** |
 | K4 | **Két szabályűrlap.** Név, ütemezés, hatókör, cél és hatásmód a hatásgráf és a számítás nézetben külön. | Egy űrlap, egy `SetMode`. A H11-et is javítja. | közepes |
-| K5 | **Öt lista+részletek váz** (talaj, biom, felszínanyag, fafaj, küldetés) és négy külön szabálylista. | Egy `ListDetail` és egy szabálysor. | alacsony |
-| K6 | Három azonos vászonkezelés (mozgatás, nagyítás, illesztés). | Egy közös segéd. | alacsony |
-| K7 | Színmező ×5, ecsetméret ×4, „saját érték + alap” ×3, burkolatnév ×4, fafajikon ×2, térképmagyarázat ×2. | Egy-egy közös elem. | alacsony |
+| K5 | **Öt lista+részletek váz** (talaj, biom, felszínanyag, fafaj, küldetés) és négy külön szabálylista. | Egy `ListDetail` és egy szabálysor. | alacsony · **kész (2. szakasz)** |
+| K6 | Három azonos vászonkezelés (mozgatás, nagyítás, illesztés). | Egy közös segéd. | alacsony · **kész (2. szakasz)** |
+| K7 | Színmező ×5, ecsetméret ×4, „saját érték + alap” ×3, burkolatnév ×4, fafajikon ×2, térképmagyarázat ×2. | Egy-egy közös elem. | alacsony · **kész (2. szakasz)** |
 | K8 | Elhelyezhetőségi vizsgálat az editorban és a szimulációban. | Egy közös „lehet-e, és ha nem, miért” lekérdezés. A H18-at is javítja. | közepes |
 | K9 | **Próbakód az éles ablakban:** öt diagnosztikai objektum, hét duplán kezelt kapcsoló. | Átkerül a `ForesTycoon.Diagnostics` projektbe. | közepes |
-| K10 | `WorldTab`, `TypeTab` az `EditorPage` mellett; `RuleBookSession` továbbító réteg; `CurrentRulesView.Vehicles`. | Egy navigációs enum, közvetlen hívás. | alacsony |
-| K11 | Csak tesztből hívott vagy halott tagok: `AddInfluence`, `Instantiate`, `TemplateId`, `WorkshopVersions.Tested` stb. | Törlés, a tesztjeikkel együtt. | alacsony |
+| K10 | `WorldTab`, `TypeTab` az `EditorPage` mellett; `RuleBookSession` továbbító réteg; `CurrentRulesView.Vehicles`. | Egy navigációs enum, közvetlen hívás. | alacsony · **kész (2. szakasz)** |
+| K11 | Csak tesztből hívott vagy halott tagok: `AddInfluence`, `Instantiate`, `TemplateId`, `WorkshopVersions.Tested` stb. | Törlés, a tesztjeikkel együtt. | alacsony · **kész (2. szakasz)** |
 | K12 | „Ki írja ezt?” két külön adatból: a kézi katalógusból és a mezőelemzésből. | Egy „mi használja” lekérdezés szabályokra, gráfokra, ciklusokra, készletekre, számokra. | közepes |
 
 ## 4. A terv
