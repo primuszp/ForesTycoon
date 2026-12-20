@@ -42,11 +42,10 @@ public sealed class RuleWorkshopTests
     {
         var versions = new WorkshopVersions(); versions.Observe("original");
         versions.Observe("trial-snapshot"); versions.MarkSaved("trial-snapshot");
-        versions.Observe("new-edit"); versions.CompleteTrial("trial-snapshot");
-        Assert.True(versions.Unsaved); Assert.NotEqual(versions.Current, versions.Tested); Assert.Null(versions.Published);
+        versions.Observe("new-edit");
+        Assert.True(versions.Unsaved); Assert.Null(versions.Published);
         versions.MarkPublished("trial-snapshot"); versions.Acknowledge("another-runtime-project");
         Assert.NotEqual(versions.Current, versions.Published); Assert.NotEqual(versions.Published, versions.Running);
-        versions.CompleteTrial("new-edit"); Assert.Equal(versions.Current, versions.Tested);
     }
     [Fact]
     public void ProjectIdentityIgnoresDictionaryOrderButDetectsRuleChanges()

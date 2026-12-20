@@ -32,15 +32,4 @@ public sealed class LayeredModelTests
         Assert.Contains(cross, c => c.From == "soil" && c.To == "vegetation");
         Assert.Contains(cross, c => c.From == "groundwater" && c.To == "vegetation");
     }
-
-    [Fact]
-    public void AddedInfluenceCompilesAndScalesTheResultByTheQuantity()
-    {
-        var document = WorldBehaviorPolicy.DefaultDocument();
-        AuthoringOperations.AddInfluence(document.Graphs.Single(g => g.Hook == "mill.process"), "world.rain", "Csapadék", 1, 0.5);
-        var compiled = new CompiledBehaviorModel(document, WorldBehaviorPolicy.Hooks, new HashSet<string>(GameWorld.RuleWorldFields), _ => 3);
-        // rain 3, reference 1: factor 1 + 0.5 × 2 = 2.
-        Assert.Equal(1.0, compiled.Evaluate("mill.process", "logisticsMill", 7, new BehaviorInputs(), LogisticsRules.Hooks.Single(h => h.Id == "mill.process").Inputs.Select(k => k == "step.seconds" ? 2d : 10d).ToArray()), 9);
-        Assert.True(compiled.Overrides("mill.process", "logisticsMill"));
-    }
 }

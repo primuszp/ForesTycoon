@@ -55,7 +55,7 @@ internal sealed class RuleLibraryView(RuleLibraryContext context)
         foreach (var template in context.Library.Templates.Where(t => Match(t.Name)).ToArray()) {
             ImGui.PushID(template.Id);
             string name = template.Name; ImGui.SetNextItemWidth(260); if (ImGui.InputText("##template-name", ref name, 120)) { context.Library.Rename(template, name); }
-            ImGui.SameLine(); if (ImGui.Button("Kötés létrehozása / cseréje")) { state.TemplateId = template.Id; state.TemplateSpecific = false; ImGui.OpenPopup("template-apply"); }
+            ImGui.SameLine(); if (ImGui.Button("Kötés létrehozása / cseréje")) { state.TemplateSpecific = false; ImGui.OpenPopup("template-apply"); }
             ImGui.SameLine(); if (ImGui.Button("Sablon törlése")) { context.Library.Delete(template); }
             if (ImGui.BeginPopup("template-apply")) {
                 bool local = template.Controller != null || WorldBehaviorPolicy.Hooks.FirstOrDefault(hook => hook.Id == template.Graph?.Hook && hook.Kind == template.Graph?.Kind)?.SupportsObjects == true;

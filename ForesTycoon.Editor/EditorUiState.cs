@@ -62,7 +62,7 @@ internal sealed class RuleWorkspaceUiState
     internal readonly Dictionary<string, string> FieldPickerObjects = new();
     internal RuleFieldDefinition NewField = new() { Name = "saját.", Scope = "tile" };
     internal bool TemplateSpecific;
-    internal string LibrarySearch = "", TemplateTarget = "", TemplateId;
+    internal string LibrarySearch = "", TemplateTarget = "";
     internal string TransferPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ForesTycoon", "rules", "sablonok.json");
     internal int SelectedBookRule;
     internal int? InitialBookSelection;

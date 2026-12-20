@@ -99,13 +99,6 @@ internal sealed class BehaviorGraphEditor(BehaviorEditorState owner)
         if (port == 0) node.A = source; else if (port == 1) node.B = source; else node.C = source;
     }
 
-    internal string? AddInfluence(BehaviorGraph graph, string key, string name, double reference, double strength)
-    {
-        Require(graph);
-        if (graph.Nodes.Count > NodeLimit - AuthoringOperations.InfluenceNodeCount || !graph.Nodes.Any(n => n.Id == graph.Output)) return null;
-        owner.Remember(); return AuthoringOperations.AddInfluence(graph, key, name, reference, strength);
-    }
-
     internal BehaviorNode? AddOutputCurve(BehaviorGraph graph)
     {
         Require(graph);

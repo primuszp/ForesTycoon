@@ -24,8 +24,6 @@ public sealed class SystemModelTests
     public void WorkshopTopicsAreTheVocabularySubsystems()
     {
         Assert.Equal(SystemVocabulary.Default.Subsystems.Select(s => s.Name), RuleWorkshopModel.Topics.Select(t => t.Name));
-        Assert.Equal("Gyökérzónavíz", RuleWorkshopModel.FieldName("water.root"));
-        Assert.Equal("Faállomány", RuleWorkshopModel.FieldName("world.treeCount"));
     }
 
     [Fact]

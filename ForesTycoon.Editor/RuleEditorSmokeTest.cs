@@ -650,7 +650,6 @@ namespace ForesTycoon.Editor
                 Require(world.RuleProjectDocument.ToJson() == beforeComparison && world.DynamicsValues["wearMultiplier"] == beforeStock,
                     "Comparison changed the editor world.");
                 Require(world.ExportRuleWorld("smoke").ProjectRevision == world.RuleProjectDocument.ContentRevision(), "Runtime did not identify its actual project.");
-                projectEditor.ShowWorkshopComparison(comparison);
                 for (int frame = 0; frame < 2; frame++) {
                     GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
                     Frame(() => projectEditor.Draw(world, ref open));

@@ -240,7 +240,7 @@ public sealed class EditorStateTests
         document.Behaviors.Remember(); document.Behaviors.Draft.Graphs[0].Nodes[0].Value = 3;
         Assert.NotEqual(original, Revision());
         Assert.True(document.Behaviors.Undo()); Assert.Equal(original, Revision());
-        document.RememberAuthoring(); document.Authoring.Entries["test"] = new() { Notes = "changed" };
+        document.EditAuthoring(a => a.Entries["test"] = new() { Notes = "changed" });
         Assert.NotEqual(original, Revision());
         Assert.True(document.UndoAuthoring()); Assert.Equal(original, Revision());
         Assert.True(document.RedoAuthoring()); Assert.NotEqual(original, Revision());
@@ -261,7 +261,7 @@ public sealed class EditorStateTests
     public void LoadingAProjectResetsAllLocalHistoriesAndCapturesTheOwnedModels()
     {
         var document = new EditorDocument(); document.Dynamics.Load(Dynamics().Capture());
-        document.RememberAuthoring(); document.Authoring.Entries["test"] = new();
+        document.EditAuthoring(a => a.Entries["test"] = new());
         document.Dynamics.Equation.Remember(); document.Dynamics.Equation.Draft.Graphs[0].Nodes[0].Value = 3;
         var replacement = document.Capture(); document.Load(replacement);
         Assert.False(document.Dynamics.Undo()); Assert.False(document.Dynamics.Equation.Undo());

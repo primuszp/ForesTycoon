@@ -28,8 +28,4 @@ internal sealed partial class RuleEditorView
         }
         workshopVersions.Acknowledge(gameProjectStatus?.AppliedRevision);
     }
-    internal void ShowWorkshopComparison(RuleTrialResult result)
-    {
-        workshopVersions.CompleteTrial(result.DraftRevision);
-    }
 }

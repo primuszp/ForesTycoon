@@ -45,7 +45,6 @@ internal sealed class EditorDocument
         Dynamics.Changing += Invalidate; Dynamics.Replaced += Invalidate;
     }
 
-    internal void RememberAuthoring() => authoring.Remember();
     internal void EditAuthoring(Action<RuleAuthoring> change) => authoring.Execute("sablontár módosítása", change);
     internal bool UndoAuthoring() => authoring.Undo();
     internal bool RedoAuthoring() => authoring.Redo();

@@ -75,19 +75,6 @@ public sealed class BehaviorAuthoringTests
     }
 
     [Fact]
-    public void InfluenceCommandProducesAMeasurableEffectAndIsUndoable()
-    {
-        var state = Graph(); var graph = state.Draft.Graphs[0];
-        state.Configure(state.Hooks, new() { "stock.level" }, _ => 3);
-        string strength = state.Graphs.AddInfluence(graph, "stock.level", "Level", 2, .2)!;
-        Assert.Equal(.2, graph.Nodes.Single(n => n.Id == strength).Value);
-        state.Validate(); Assert.Null(state.Error);
-        Assert.Equal(1.2, state.Compiled!.Evaluate(graph.Hook, graph.Kind, 1, default), 8);
-        Assert.True(state.Undo()); Assert.Single(state.Draft.Graphs[0].Nodes);
-        Assert.True(state.Redo()); Assert.Equal(11, state.Draft.Graphs[0].Nodes.Count);
-    }
-
-    [Fact]
     public void NodeCapacityIsCheckedBeforeChangingTheGraphOrItsHistory()
     {
         var state = Graph(); var source = state.Capture();
@@ -108,7 +95,6 @@ public sealed class BehaviorAuthoringTests
         var state = Graph(); var source = state.Capture(); source.Graphs[0].Output = "missing"; state.LoadDraft(source);
         var graph = state.Draft.Graphs[0]; string before = state.Capture().ToJson();
         Assert.Null(state.Graphs.AddOutputCurve(graph)); Assert.Null(state.Graphs.AddOutputMultiplier(graph));
-        Assert.Null(state.Graphs.AddInfluence(graph, "stock.level", "Level", 0, 1));
         Assert.Equal(before, state.Capture().ToJson()); Assert.False(state.Undo());
     }
 
