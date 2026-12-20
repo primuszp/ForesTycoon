@@ -56,7 +56,7 @@ namespace ForesTycoon.Editor
             tuningEditor = new(context, currentRules, new PresentationSession(document));
             behaviors = new(document.Behaviors, ui.Behaviors);
             dynamicsEditor = new(document.Dynamics, ui.Dynamics, ui.FlowEquation);
-            ruleWorkspace = new(new(context, new RuleBookSession(document), document.Library, behaviors, dynamicsEditor, () => projectInitialized, () => projectPath, () => liveStatus));
+            ruleWorkspace = new(new(context, document.RuleBook, document.Library, behaviors, dynamicsEditor, () => projectInitialized, () => projectPath, () => liveStatus));
             if (modelPath == null) return;
             string path = Path.GetFullPath(modelPath);
             projectPath = ProjectPaths.PublishedPath(path);

@@ -21,14 +21,14 @@ internal static class EditorMaintenanceBenchmark
             var project = CreateProject(count); var document = new EditorDocument(); document.Load(project);
             // Validate the stress fixture before measuring it; invalid drafts must not hide compilation regressions.
             _ = new RuleEngine(document.Rules, document.Fields, DynamicsRuntime.Keys(project.Dynamics, SimulationWorld.RuleWorldFields), _ => 0);
-            var book = new RuleBookSession(document); var scene = document.Scene;
+            var book = document.RuleBook; var scene = document.Scene;
             using var catalog = new RuleCatalogSession(document.Tuning, false); catalog.Load(CurrentGameRules.Build());
             var selected = book.Entries[0]; var sentence = RuleFieldCatalog.Sentences(null, selected.Scope);
             object DetailFrame()
             {
                 var effect = selected.Effects[0];
-                var lines = book.Describe(selected, sentence);
-                sink = book.DescribeTerm(effect, effect.Influence.Terms[0], sentence); return lines;
+                var lines = Array.AsReadOnly(sentence.Rule(selected).ToArray());
+                sink = sentence.Term(effect, effect.Influence.Terms[0]); return lines;
             }
             object ReadFrame()
             {

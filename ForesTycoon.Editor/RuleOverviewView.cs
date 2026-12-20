@@ -12,7 +12,7 @@ namespace ForesTycoon.Editor;
 /// flagged: the later one sees (or, when it sets the value, overwrites) the earlier one's result. Native causes come
 /// from the [RuleCause] declarations next to the fields the game computes itself.
 /// </summary>
-internal sealed class RuleOverviewView(RuleBookSession book, RuleWorkspaceUiState state, Action<int> openRule, Action openOverview)
+internal sealed class RuleOverviewView(RuleBookEditor book, RuleWorkspaceUiState state, Action<int> openRule, Action openOverview)
 {
 
 

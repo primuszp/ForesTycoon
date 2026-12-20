@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using ForesTycoon.Rules;
 using ImGuiNET;
 namespace ForesTycoon.Editor;
-internal sealed record RuleWorkspaceContext(EditorPageContext Page, RuleBookSession Book, EditorAuthoringCommands Library, BehaviorEditorView Behaviors, DynamicsEditorView Dynamics,
+internal sealed record RuleWorkspaceContext(EditorPageContext Page, RuleBookEditor Book, EditorAuthoringCommands Library, BehaviorEditorView Behaviors, DynamicsEditorView Dynamics,
     Func<bool> Initialized, Func<string> ProjectPath, Func<string> LiveStatus);
 
 /// <summary>Rule authoring workspace. Owns rule-ui.Page presentation and composes graph, controller and stock views.</summary>

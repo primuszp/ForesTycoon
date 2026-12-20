@@ -17,7 +17,7 @@ namespace ForesTycoon.Editor;
 internal sealed class RuleObjectBrowserView(RuleObjectBrowserContext context)
 {
     private RuleWorkspaceUiState state => context.State;
-    private RuleBookSession ruleBook => context.Book;
+    private RuleBookEditor ruleBook => context.Book;
     private void OpenRule(int index) => context.OpenRule(index);
 
     private (string Scope, int Frame, int Count) objectCount = (null, -1000, 0);

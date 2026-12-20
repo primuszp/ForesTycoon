@@ -9,11 +9,7 @@ using Vec4 = System.Numerics.Vector4;
 
 namespace ForesTycoon.Editor;
 
-/// <summary>
-/// The world pages: the generated and painted map, the types it is painted with (soil, species, surfaces), the vehicles'
-/// data and game parameters, and the rain trial. <see cref="WorldTab"/> and <see cref="TypeTab"/> remain the entry points
-/// other code uses to open a page.
-/// </summary>
+/// <summary>The vehicles, game parameters, presentation and road surface pages.</summary>
 internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesView currentRules, PresentationSession presentation) : IDisposable
 {
     private readonly PresentationEditorView presentationEditor = new(presentation, context);
@@ -29,7 +25,7 @@ internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesVi
     internal void VehiclesTab(GameWorld world)
     {
         EditorStyle.BeginPanel("vehicles", Vec2.Zero);
-        currentRules.DrawVehicleWorkspace(world, rule => IsVehicleRule(rule) && !rule.Contains("geometry", StringComparison.Ordinal) && rule != "vehicle.modelBinding",
+        currentRules.Vehicles.DrawVehicleWorkspace(world, rule => IsVehicleRule(rule) && !rule.Contains("geometry", StringComparison.Ordinal) && rule != "vehicle.modelBinding",
             () => Try(() => ApplyProject(world, false)));
         EditorStyle.EndPanel();
     }

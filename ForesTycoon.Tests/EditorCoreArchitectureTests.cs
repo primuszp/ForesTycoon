@@ -31,7 +31,7 @@ public sealed class EditorCoreArchitectureTests
                      typeof(BehaviorEditorState), typeof(BehaviorGraphEditor), typeof(BehaviorControllerEditor), typeof(DynamicsEditorState),
                      typeof(RuleBookEditor), typeof(RuleInfluenceEditor), typeof(EditorSceneCommands), typeof(EditorAuthoringCommands),
                      typeof(EditorTuning), typeof(PresentationSession), typeof(ProjectPersistence), typeof(ProjectWorkflow), typeof(EditorProjectLoader), typeof(SandboxSession),
-                     typeof(TrialService), typeof(WorldTrialResult), typeof(RuleBookSession), typeof(EditorSceneCommands), typeof(EditorAuthoringCommands),
+                     typeof(TrialService), typeof(WorldTrialResult), typeof(EditorSceneCommands), typeof(EditorAuthoringCommands),
                      typeof(RuleFieldAnalysis), typeof(RuleFieldCatalog) })
             Assert.Equal(core, type.Assembly);
     }

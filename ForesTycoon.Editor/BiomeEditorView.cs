@@ -9,11 +9,7 @@ using Vec4 = System.Numerics.Vector4;
 
 namespace ForesTycoon.Editor;
 
-/// <summary>
-/// The world pages: the generated and painted map, the types it is painted with (soil, species, surfaces), the vehicles'
-/// data and game parameters, and the rain trial. <see cref="WorldTab"/> and <see cref="TypeTab"/> remain the entry points
-/// other code uses to open a page.
-/// </summary>
+/// <summary>The biomes of the elevation zones and the ground materials they draw with.</summary>
 internal sealed class BiomeEditorView(EditorPageContext context, MapEditorView map)
 {
     private EditorSceneCommands scene => context.Scene;

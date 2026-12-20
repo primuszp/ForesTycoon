@@ -15,7 +15,7 @@ namespace ForesTycoon.Editor;
 /// </summary>
 internal sealed partial class RuleBookView
 {
-    private RuleBookSession ruleBook => context.Book;
+    private RuleBookEditor ruleBook => context.Book;
     private string ruleBookError;
     private RuleFieldDefinition newField => state.NewField;
 

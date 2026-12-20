@@ -37,10 +37,10 @@ internal sealed partial class RuleBookView
 
         // The rule read aloud: always derived from the saved data, so it follows every edit at once.
         var sentences = Sentences(world, rule.Scope);
-        InfluenceSentences = ruleBook.Describe(rule, sentences);
+        InfluenceSentences = Array.AsReadOnly(sentences.Rule(rule).ToArray());
         string current = null;
         if (rule.Effects.Count > 0 && rule.Effects[Math.Clamp(state.SelectedInfluence, 0, rule.Effects.Count - 1)] is { } shown && shown.Influence.Terms.Count > 0)
-            current = ruleBook.DescribeTerm(shown, shown.Influence.Terms[Math.Clamp(state.SelectedTerm, 0, shown.Influence.Terms.Count - 1)], sentences);
+            current = sentences.Term(shown, shown.Influence.Terms[Math.Clamp(state.SelectedTerm, 0, shown.Influence.Terms.Count - 1)]);
 
         EditorStyle.Tabs("rule-tab", new[] { "Kapcsolatok", rule.Schedule == "passage" ? "Áthaladás próbája" : "Próba", "Beállítások", "Leírás" }, ref state.RuleCardTab);
         switch (state.RuleCardTab)
@@ -206,7 +206,7 @@ internal sealed partial class RuleBookView
                                     ImGui.PushID("condition-" + c);
                                     var condition = term.Conditions[c];
                                     void EditCondition(Action<InfluenceCondition> edit) => influenceEditor.EditCondition(rule, effect, term, condition, edit);
-                                    if (ImGui.CollapsingHeader($"{c + 1}. ha {ruleBook.DescribeCondition(condition, sentences)}##condition-details"))
+                                    if (ImGui.CollapsingHeader($"{c + 1}. ha {sentences.Condition(condition)}##condition-details"))
                                     {
                                         changed |= Pick("Vizsgált tulajdonság", condition.Field, readable, v => influenceEditor.SetConditionField(rule, effect, term, condition, v, SchemaField(rule.Scope, v)?.Options ?? Array.Empty<RuleFieldOption>()));
                                         var options = SchemaField(rule.Scope, condition.Field)?.Options ?? Array.Empty<RuleFieldOption>();
@@ -261,7 +261,7 @@ internal sealed partial class RuleBookView
                                 var factor = term.Factors[f];
                                 ImGui.Separator();
                                 changed |= Pick("Mi hasson rá?", factor.Source, readable, v => influenceEditor.EditFactor(rule, effect, term, factor, f => f.Source = v));
-                                EditorStyle.Text(HudTheme.Muted, ruleBook.DescribeFactor(factor, sentences));
+                                EditorStyle.Text(HudTheme.Muted, sentences.Factor(factor));
                                 var curve = factor.ToCurve();
                                 bool finished = false;
                                 if (CurveEditor("factor-" + f, curve, rule.Scope, readable, ref finished, bindings: false)) influenceEditor.EditFactor(rule, effect, term, factor, f => f.SetCurve(curve));

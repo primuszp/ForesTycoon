@@ -7,6 +7,17 @@ namespace ForesTycoon.Tests;
 public sealed class EditorArchitectureTests
 {
     [Fact]
+    public void OnePageEnumOpensEveryPageAndItsItem()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = new RuleEditorView(); Invoke(editor, "EnsureProject", world);
+        editor.Show(EditorPage.Species, index: 2); var ui = Field<EditorUiState>(editor, "ui");
+        Assert.Equal(EditorPage.Species, ui.Page); Assert.Equal(2, ui.Species.Selected);
+        editor.Show(EditorPage.Map, MapLayer.Water, tile: 7); Assert.Equal(MapLayer.Water, ui.Map.Layer); Assert.Equal(7, ui.Map.SelectedTile);
+        Assert.Null(typeof(RuleEditorView).Assembly.GetType("ForesTycoon.Editor.WorldTab"));
+        Assert.Null(typeof(EditorDocument).Assembly.GetType("ForesTycoon.Editor.Core.RuleBookSession"));
+    }
+
+    [Fact]
     public void UndoCapturesAnEditMadeBetweenHistorySamplesAndRedoRestoresIt()
     {
         using var world = FoundationPersistenceTests.FlatWorld();
@@ -132,11 +143,11 @@ public sealed class EditorArchitectureTests
         var document = new EditorDocument(); document.Tuning.Set("DieselPrice", 1.20);
         var view = new CurrentRulesView(document.Tuning); view.Load(CurrentGameRules.Build());
         Assert.Equal(1.20, Parameter(view, "DieselPrice"));
-        view.SetGeometry("TruckWheelbase", 5);
+        view.Vehicles.SetGeometry("TruckWheelbase", 5);
         Assert.Equal(5, document.Tuning.Get("TruckWheelbase"));
         document.Tuning.Set("DieselPrice", 1.21); Assert.Equal(1.21, Parameter(view, "DieselPrice"));
         view.Load(CurrentGameRules.Build());
-        Assert.Equal(1.21, Parameter(view, "DieselPrice")); Assert.Equal(5, view.GetGeometry("TruckWheelbase"));
+        Assert.Equal(1.21, Parameter(view, "DieselPrice")); Assert.Equal(5, view.Vehicles.GetGeometry("TruckWheelbase"));
         var captured = view.TuningOverrides(null); captured["DieselPrice"] = 1.22;
         Assert.Equal(1.21, document.Tuning.Get("DieselPrice"));
     }

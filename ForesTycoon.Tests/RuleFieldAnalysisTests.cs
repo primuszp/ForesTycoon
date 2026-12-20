@@ -32,9 +32,9 @@ public sealed class RuleFieldAnalysisTests
         Assert.True(target.Writers[0].Enabled); Assert.False(changed.Single(use => use.Key == "road.condition").Writers[0].Enabled);
     }
 
-    private static (EditorDocument Document, RuleBookSession Session, WorldRule Rule) Open()
+    private static (EditorDocument Document, RuleBookEditor Session, WorldRule Rule) Open()
     {
-        var document = new EditorDocument(); var session = new RuleBookSession(document);
+        var document = new EditorDocument(); var session = document.RuleBook;
         var rule = session.CreateForTarget("road", "condition", "add", "Road"); return (document, session, rule);
     }
 }

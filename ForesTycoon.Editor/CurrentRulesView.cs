@@ -16,6 +16,8 @@ internal sealed partial class CurrentRulesView : IDisposable
     private readonly RuleCatalogMapView map;
     private readonly RuleCatalogInspectorView inspector;
     private readonly RuleTuningView tuningView;
+    private readonly VehicleGeometryView vehicles;
+    internal VehicleGeometryView Vehicles => vehicles;
     internal CurrentRulesView(EditorTuning tuning = null, Action<string, double> setValue = null, CurrentRulesUiState ui = null, VehicleGeometryUiState vehicleUi = null,
         Func<string, string> readNotes = null, Action<string, string> writeNotes = null)
     {

@@ -16,6 +16,25 @@ internal sealed class RuleBookEditor(EditorDocument owner)
     internal IReadOnlyList<WorldRule> Entries => Rules.AsReadOnly();
     internal IReadOnlyList<RuleFieldDefinition> CustomFields => Fields.AsReadOnly();
     internal int IndexOf(WorldRule rule) => Rules.IndexOf(rule);
+    private long analyzedVersion = -1;
+    private IReadOnlyList<RuleFieldUse>? fieldUses;
+
+    internal IReadOnlyList<FormulaName> ExpressionNames(string scope, IEnumerable<string> stocks) => RuleEngine.Names(scope, CustomFields, stocks);
+    internal string[] ReadableFields(RuleScope scope, IEnumerable<string> stocks) => scope.Fields.Select(field => field.Name)
+        .Concat(CustomFields.Where(field => field.Scope == scope.Id).Select(field => field.Name))
+        .Concat(scope.Id == "world" ? Array.Empty<string>() : SimulationWorld.RuleWorldFields)
+        .Concat(stocks.Select(id => "stock." + id)).Concat(GameTuning.Specs.Select(spec => "tuning." + spec.Id)).Distinct().ToArray();
+    internal string[] WritableFields(RuleScope scope) => scope.Fields.Where(field => field.Write != null).Select(field => field.Name)
+        .Concat(CustomFields.Where(field => field.Scope == scope.Id).Select(field => field.Name)).Distinct().ToArray();
+    /// <summary>Which rules read and write which fields; analysed again only after the document changes.</summary>
+    internal IReadOnlyList<RuleFieldUse> FieldUses()
+    {
+        if (fieldUses == null || analyzedVersion != owner.Version)
+        {
+            fieldUses = RuleFieldAnalysis.Build(RuleFieldCatalog.Objects, Entries, RuleFieldCatalog.KeyDisplay); analyzedVersion = owner.Version;
+        }
+        return fieldUses;
+    }
 
     internal void EditEffect(WorldRule rule, RuleEffect effect, Action<RuleEffect> change)
         => owner.History.Execute("hatás módosítása", () => {

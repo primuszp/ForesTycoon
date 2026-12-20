@@ -94,28 +94,28 @@ namespace ForesTycoon.Editor
                 var rainTrial = RuleEditorView.RunWorldTrial(trialBase, trialProject, 30, 40);
                 Require(world.WithSpecies(() => ForestSpeciesBook.TimberPrice(trialSpecies)) == livePrice, "The rain trial changed the editor world's species catalog.");
                 foreach (var screen in new (Action Show, string Name)[] {
-                    (() => editor.ShowWorld(WorldTab.Map, MapLayer.Soil, forestTile), "world-map-soil"),
-                    (() => { editor.AddSpring(world, forestTile, 20000, 12 * world.SecondsPerEnvironmentHour); editor.ShowWorld(WorldTab.Map, MapLayer.Water, forestTile); }, "world-map-water"),
-                    (() => editor.ShowWorld(WorldTab.Rules, tile: forestTile, rule: "water.infiltration|tile"), "world-rules-water"),
-                    (() => editor.ShowWorld(WorldTab.Map, MapLayer.Trafficability, forestTile), "world-map-traffic"),
-                    (() => editor.ShowWorld(WorldTab.Map, MapLayer.Elevation, forestTile), "world-map-elevation"),
-                    (() => editor.ShowWorld(WorldTab.Map, MapLayer.Zones, forestTile), "world-map-zones"),
-                    (() => editor.ShowWorld(WorldTab.Map, MapLayer.Biomes, forestTile), "world-map-biomes"),
+                    (() => editor.Show(EditorPage.Map, MapLayer.Soil, forestTile), "world-map-soil"),
+                    (() => { editor.AddSpring(world, forestTile, 20000, 12 * world.SecondsPerEnvironmentHour); editor.Show(EditorPage.Map, MapLayer.Water, forestTile); }, "world-map-water"),
+                    (() => editor.Show(EditorPage.Rules, MapLayer.Soil, forestTile), "world-rules-water"),
+                    (() => editor.Show(EditorPage.Map, MapLayer.Trafficability, forestTile), "world-map-traffic"),
+                    (() => editor.Show(EditorPage.Map, MapLayer.Elevation, forestTile), "world-map-elevation"),
+                    (() => editor.Show(EditorPage.Map, MapLayer.Zones, forestTile), "world-map-zones"),
+                    (() => editor.Show(EditorPage.Map, MapLayer.Biomes, forestTile), "world-map-biomes"),
                     (() => editor.ShowBiomes(2), "world-biomes"),
                     (() => editor.ShowBiomes(0, 1), "world-ground-materials"),
-                    (() => editor.ShowWorld(WorldTab.Map, MapLayer.Ground, forestTile), "world-map-ground"),
-                    (() => editor.ShowWorld(WorldTab.Map, MapLayer.Forest, forestTile), "world-map-forest"),
-                    (() => editor.ShowWorld(WorldTab.Map, MapLayer.Tracks, forestTile), "world-map-structures"),
-                    (() => editor.ShowWorld(WorldTab.Types), "world-types"),
+                    (() => editor.Show(EditorPage.Map, MapLayer.Ground, forestTile), "world-map-ground"),
+                    (() => editor.Show(EditorPage.Map, MapLayer.Forest, forestTile), "world-map-forest"),
+                    (() => editor.Show(EditorPage.Map, MapLayer.Tracks, forestTile), "world-map-structures"),
+                    (() => editor.Show(EditorPage.Soils, MapLayer.Soil), "world-types"),
                     (() => editor.ShowSoilProfileForTest(1), "world-types-soil-profile"),
-                    (() => editor.ShowWorldTypes(TypeTab.Species, 2), "world-types-species"),
-                    (() => editor.ShowWorldTypes(TypeTab.Surfaces), "world-types-surfaces"),
+                    (() => editor.Show(EditorPage.Species, index: 2), "world-types-species"),
+                    (() => editor.Show(EditorPage.Surfaces), "world-types-surfaces"),
                     (() => editor.ShowObject("tree"), "world-objects-tree"),
-                    (() => editor.ShowWorld(WorldTab.Rules, tile: forestTile), "world-rules"),
+                    (() => editor.Show(EditorPage.Rules, MapLayer.Soil, forestTile), "world-rules"),
                     (() => editor.ShowMissions(), "world-missions"),
                     (() => editor.ShowRuleBook(), "world-rulebook"),
-                    (() => editor.ShowWorldTypes(TypeTab.Vehicles), "world-vehicles"),
-                    (() => editor.ShowWorldTypes(TypeTab.Parameters), "world-parameters"),
+                    (() => editor.Show(EditorPage.Vehicles), "world-vehicles"),
+                    (() => editor.Show(EditorPage.Parameters), "world-parameters"),
                     (() => editor.ShowRuleBook(world.RuleProjectDocument.Rules.FindIndex(r => r.Id == "tree.drought")), "world-rulebook-curve"),
                     (() => editor.ShowRuleBook(world.RuleProjectDocument.Rules.FindIndex(r => r.Id == "road.weather")), "world-rule-influences"),
                     (() => editor.ShowRuleBook(world.RuleProjectDocument.Rules.FindIndex(r => r.Id == "forest.stumps")), "world-stump-influences"),
@@ -164,7 +164,7 @@ namespace ForesTycoon.Editor
                                         (() => editor.ShowRuleCalculation(world.RuleProjectDocument.Rules.FindIndex(r => r.Id == "forest.growth"), 0), "common-calculation"),
                     (() => editor.ShowRuleOverview(), "world-rule-overview"),
                     (() => editor.ShowSystemMap(), "world-system-map"),
-                    (() => { editor.ShowWorld(WorldTab.Trial); editor.ShowWorldTrial(rainTrial); }, "world-trial") }) {
+                    (() => { editor.Show(EditorPage.Trial, MapLayer.Soil); editor.ShowWorldTrial(rainTrial); }, "world-trial") }) {
                     screen.Show();
                     for (int frame = 0; frame < 3; frame++) {
                         Frame(() => editor.Draw(world, ref open));
@@ -459,38 +459,38 @@ namespace ForesTycoon.Editor
                 void GeometryFrames() {
                     for (int frame = 0; frame < 3; frame++) {
                         Frame(() => { ImGui.Begin("Járműgeometria", ImGuiWindowFlags.NoSavedSettings);
-                        catalogView.DrawVehicleGeometryPreview(world); ImGui.End(); }, 920);
+                        catalogView.Vehicles.DrawVehicleGeometryPreview(world); ImGui.End(); }, 920);
                     }
                     Require(GL.GetError() == ErrorCode.NoError, "Vehicle geometry preview OpenGL error.");
                 }
                 foreach (int kind in new[] { 0, 1, 2 })
-                foreach (int tab in new[] { CurrentRulesView.GeometryLayoutTab, CurrentRulesView.GeometryBindingTab }) {
-                    catalogView.SelectGeometryTabForTest(kind, tab); GeometryFrames();
-                    FramebufferCapture.SavePng(Path.Combine(output, $"vehicle-{(tab == CurrentRulesView.GeometryLayoutTab ? "layout" : "binding")}-{kind}.png"), width, height);
+                foreach (int tab in new[] { VehicleGeometryView.GeometryLayoutTab, VehicleGeometryView.GeometryBindingTab }) {
+                    catalogView.Vehicles.SelectGeometryTabForTest(kind, tab); GeometryFrames();
+                    FramebufferCapture.SavePng(Path.Combine(output, $"vehicle-{(tab == VehicleGeometryView.GeometryLayoutTab ? "layout" : "binding")}-{kind}.png"), width, height);
                 }
-                Require(catalogView.GeometryPresetProblemsForTest() is { Length: 0 }, "A vehicle template is not drivable: " + string.Join(" | ", catalogView.GeometryPresetProblemsForTest()));
-                catalogView.SelectGeometryTabForTest(0, CurrentRulesView.GeometryLayoutTab); GeometryFrames();
-                var handle = catalogView.GeometryHandleForTest("TruckWheelbase"); double wheelbase = catalogView.GetGeometry("TruckWheelbase");
+                Require(catalogView.Vehicles.GeometryPresetProblemsForTest() is { Length: 0 }, "A vehicle template is not drivable: " + string.Join(" | ", catalogView.Vehicles.GeometryPresetProblemsForTest()));
+                catalogView.Vehicles.SelectGeometryTabForTest(0, VehicleGeometryView.GeometryLayoutTab); GeometryFrames();
+                var handle = catalogView.Vehicles.GeometryHandleForTest("TruckWheelbase"); double wheelbase = catalogView.Vehicles.GetGeometry("TruckWheelbase");
                 ui.MouseMove((int)handle.X, (int)handle.Y); GeometryFrames();
                 ui.MouseButton(0, true); GeometryFrames();
                 ui.MouseMove((int)handle.X + 60, (int)handle.Y); GeometryFrames();
-                Require(catalogView.GetGeometry("TruckWheelbase") > wheelbase + .5, "Dragging the axle handle did not change the wheelbase.");
+                Require(catalogView.Vehicles.GetGeometry("TruckWheelbase") > wheelbase + .5, "Dragging the axle handle did not change the wheelbase.");
                 ui.MouseButton(0, false); GeometryFrames();
-                catalogView.SetGeometry("TruckWheelbase", wheelbase); ui.MouseMove(0, 0);
-                catalogView.SelectGeometryStudyForTest(0, StudyManoeuvre.QuarterTurn, 5); GeometryFrames();
-                Require(catalogView.GeometryStudyForTest?.Failure != null, "A too tight bend was not reported.");
+                catalogView.Vehicles.SetGeometry("TruckWheelbase", wheelbase); ui.MouseMove(0, 0);
+                catalogView.Vehicles.SelectGeometryStudyForTest(0, StudyManoeuvre.QuarterTurn, 5); GeometryFrames();
+                Require(catalogView.Vehicles.GeometryStudyForTest?.Failure != null, "A too tight bend was not reported.");
                 FramebufferCapture.SavePng(Path.Combine(output, "vehicle-trial-too-tight.png"), width, height);
-                catalogView.SelectGeometryStudyForTest(0, StudyManoeuvre.QuarterTurn); GeometryFrames();
-                float playhead = catalogView.GeometryPlayheadForTest; catalogView.PlayGeometryForTest(); GeometryFrames();
-                Require(catalogView.GeometryPlayheadForTest != playhead, "The trial playback did not advance.");
+                catalogView.Vehicles.SelectGeometryStudyForTest(0, StudyManoeuvre.QuarterTurn); GeometryFrames();
+                float playhead = catalogView.Vehicles.GeometryPlayheadForTest; catalogView.Vehicles.PlayGeometryForTest(); GeometryFrames();
+                Require(catalogView.Vehicles.GeometryPlayheadForTest != playhead, "The trial playback did not advance.");
                 foreach (int kind in new[] { 0, 1, 2 })
                 foreach (var manoeuvre in new[] { StudyManoeuvre.QuarterTurn, StudyManoeuvre.SCurve }) {
-                catalogView.SelectGeometryStudyForTest(kind, manoeuvre);
+                catalogView.Vehicles.SelectGeometryStudyForTest(kind, manoeuvre);
                 GeometryFrames();
-                Require(catalogView.GeometryStudyForTest?.Failure == null && catalogView.GeometryStudyForTest?.Samples.Length > 100, "Vehicle path study failed.");
+                Require(catalogView.Vehicles.GeometryStudyForTest?.Failure == null && catalogView.Vehicles.GeometryStudyForTest?.Samples.Length > 100, "Vehicle path study failed.");
                 string studyName = $"vehicle-geometry-{kind}-{manoeuvre}";
                 FramebufferCapture.SavePng(Path.Combine(output, studyName + ".png"), width, height);
-                File.WriteAllText(Path.Combine(output, studyName + ".svg"), catalogView.GeometryStudyForTest.ToSvg(3.5));
+                File.WriteAllText(Path.Combine(output, studyName + ".svg"), catalogView.Vehicles.GeometryStudyForTest.ToSvg(3.5));
                 }
                 Require(catalogView.UnappliedTuning(world) == 2, "Tuning edits were not tracked.");
                 world.QueueTuning(catalogView.TuningOverrides(world));

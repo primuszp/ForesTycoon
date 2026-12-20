@@ -6,9 +6,7 @@ using Vec2 = System.Numerics.Vector2;
 namespace ForesTycoon.Editor;
 
 internal enum EditorPage { Map, Soils, Biomes, Species, Surfaces, Missions, Vehicles, Parameters, Objects, Rules, Responses, Processes, Controllers, Stocks, Library, SystemMap, Overview, Trial }
-internal enum WorldTab { Map, Types, Objects, Missions, Rules, Trial }
 internal enum MapLayer { Soil, Elevation, Zones, Biomes, Ground, Water, GroundWater, Forest, Tracks, Trafficability }
-internal enum TypeTab { Soil, Species, Surfaces, Vehicles, Parameters }
 internal enum StructureTool { Macadam, Asphalt, Dirt, SkidTrail, Sawmill, Depot, Railway }
 
 /// <summary>Per-window presentation choices. None of these fields is part of a saved rule project.</summary>

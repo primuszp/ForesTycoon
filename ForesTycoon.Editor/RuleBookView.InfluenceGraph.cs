@@ -310,7 +310,7 @@ internal sealed partial class RuleBookView
             if (over)
             {
                 hoverNow = "term:" + i;
-                ImGui.SetTooltip(ruleBook.DescribeTerm(effect, t, Sentences(world, rule.Scope)) + "\nKattintás: beállítások. Forrás ráhúzása: új szorzó.");
+                ImGui.SetTooltip(Sentences(world, rule.Scope).Term(effect, t) + "\nKattintás: beállítások. Forrás ráhúzása: új szorzó.");
                 if (Clicked()) { changed |= ConnectSource(rule, pendingInfluenceSource, entry.Effect, entry.Term, ref state.SelectedInfluence, ref state.SelectedTerm); consumed = true; }
                 else if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) { state.SelectedInfluence = entry.Effect; state.SelectedTerm = entry.Term; }
                 if (Dropped()) changed |= ConnectSource(rule, draggingInfluenceSource, entry.Effect, entry.Term, ref state.SelectedInfluence, ref state.SelectedTerm);

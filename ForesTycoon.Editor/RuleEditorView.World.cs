@@ -10,11 +10,7 @@ using Vec4 = System.Numerics.Vector4;
 
 namespace ForesTycoon.Editor;
 
-/// <summary>
-/// The world pages: the generated and painted map, the types it is painted with (soil, species, surfaces), the vehicles'
-/// data and game parameters, and the rain trial. <see cref="WorldTab"/> and <see cref="TypeTab"/> remain the entry points
-/// other code uses to open a ui.Page.
-/// </summary>
+/// <summary>The world side of the editor: opening its pages and rebuilding the test world from the map.</summary>
 internal sealed partial class RuleEditorView
 {
     private string appliedScenario, appliedLook, rejectedLook;
@@ -26,12 +22,14 @@ internal sealed partial class RuleEditorView
     private TrialService trials => trialEditor.Service;
 
     internal void ShowWorldTrial(WorldTrialResult result) { ShowPage(EditorPage.Trial); trials.Show(result); }
-    internal void ShowWorld(WorldTab tab, MapLayer layer = MapLayer.Soil, int tile = -1, string rule = null)
+    /// <summary>Opens a page; on the map a layer and tile, on the soil and species pages the item at <paramref name="index"/>.</summary>
+    internal void Show(EditorPage page, MapLayer? layer = null, int tile = -1, int index = 0)
     {
-        ShowPage(tab switch {
-            WorldTab.Types => EditorPage.Soils, WorldTab.Objects => EditorPage.Objects, WorldTab.Missions => EditorPage.Missions,
-            WorldTab.Rules => EditorPage.Rules, WorldTab.Trial => EditorPage.Trial, _ => EditorPage.Map });
-        ui.Map.Layer = layer; if (tile >= 0) ui.Map.SelectedTile = tile;
+        ShowPage(page);
+        if (layer is { } shown) ui.Map.Layer = shown;
+        if (tile >= 0) ui.Map.SelectedTile = tile;
+        if (page == EditorPage.Soils) ui.Soils.Selected = index;
+        else if (page == EditorPage.Species) ui.Species.Selected = index;
     }
     /// <summary>A spring on the map, then some simulated time: shows where its water goes.</summary>
     internal void AddSpring(GameWorld world, int tile, double rate, double seconds)
@@ -39,15 +37,7 @@ internal sealed partial class RuleEditorView
         document.Scene.PaintSprings(new[] { tile }, rate); ApplyProject(world, false); world.ExecutePendingCommands();
         for (int i = 0; i < seconds * 30; i++) world.Update(1.0 / 30);
     }
-    internal void ShowSoilProfileForTest(int index) { ShowWorldTypes(TypeTab.Soil, index); ui.Soils.ScrollToProfile = true; }
-    internal void ShowWorldTypes(TypeTab tab, int index = 0)
-    {
-        ShowPage(tab switch {
-            TypeTab.Species => EditorPage.Species, TypeTab.Surfaces => EditorPage.Surfaces, TypeTab.Vehicles => EditorPage.Vehicles,
-            TypeTab.Parameters => EditorPage.Parameters, _ => EditorPage.Soils });
-        if (tab == TypeTab.Soil) ui.Soils.Selected = index;
-        else if (tab == TypeTab.Species) ui.Species.Selected = index;
-    }
+    internal void ShowSoilProfileForTest(int index) { Show(EditorPage.Soils, index: index); ui.Soils.ScrollToProfile = true; }
 
 
     /// <summary>The editor's test world is rebuilt from the map whenever the map or a type changes.</summary>
