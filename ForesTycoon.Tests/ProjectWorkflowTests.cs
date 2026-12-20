@@ -8,6 +8,39 @@ namespace ForesTycoon.Tests;
 public sealed class ProjectWorkflowTests
 {
     [Fact]
+    public async Task AnExternallyChangedDraftDoesNotBlockTheScene()
+    {
+        using var files = new Files(); using var flow = files.Workflow(); var source = Project(); string draft = flow.SaveDraft(source).Path!;
+        File.WriteAllText(draft, "external"); source.Name = "mine";
+        var started = flow.SaveAll(source, new Runtime());
+        Assert.Equal(ProjectOperationKind.SceneSaveStarted, started.Kind); Assert.IsType<IOException>(started.DraftError);
+        await flow.SceneSave!; var saved = Assert.Single(flow.Poll());
+        Assert.Equal(ProjectOperationKind.SceneSaved, saved.Kind); Assert.Same(started.DraftError, saved.DraftError);
+        Assert.Equal("mine", RuleProject.FromJson(File.ReadAllText(flow.ScenePath)).Name);
+        Assert.Equal("external", File.ReadAllText(draft)); Assert.True(flow.DraftConflict);
+    }
+
+    [Fact]
+    public void AcceptingTheExternalDraftArchivesItOnTheNextSave()
+    {
+        using var files = new Files(); using var flow = files.Workflow(); var source = Project(); string draft = flow.SaveDraft(source).Path!;
+        File.WriteAllText(draft, "external"); source.Name = "mine";
+        Assert.Throws<IOException>(() => flow.SaveDraft(source)); Assert.True(flow.DraftConflict);
+        flow.AcceptExternalDraft(); flow.SaveDraft(source);
+        Assert.False(flow.DraftConflict); Assert.Equal("mine", RuleProject.FromJson(File.ReadAllText(draft)).Name);
+        Assert.Contains("external", Directory.GetFiles(draft + ".history").Select(File.ReadAllText));
+    }
+
+    [Fact]
+    public void ASceneStoredInTheDraftItselfStillReportsTheConflict()
+    {
+        using var files = new Files(); using var flow = files.Workflow(); var source = Project(); string draft = flow.SaveDraft(source).Path!;
+        flow.ScenePath = draft; File.WriteAllText(draft, "external"); source.Name = "mine";
+        Assert.Throws<IOException>(() => flow.SaveAll(source, new Runtime()));
+        Assert.False(flow.IsSavingScene); Assert.Equal("external", File.ReadAllText(draft));
+    }
+
+    [Fact]
     public void PreviewNormalizesASandboxCopyAndDoesNotWriteOrChangeTheAuthoredAlgorithms()
     {
         using var files = new Files(); using var flow = files.Workflow(); var runtime = new Runtime(); var source = Project();

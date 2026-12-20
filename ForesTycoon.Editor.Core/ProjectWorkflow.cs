@@ -13,7 +13,7 @@ namespace ForesTycoon.Editor.Core;
 internal enum ProjectOperationKind { PreviewApplied, DraftSaved, SceneSaveStarted, SceneSaved, SceneSaveFailed,
     PublishStarted, Published, PublishFailed, PublishCancelled, SceneOpened, RecoverySaved }
 internal sealed record ProjectOperation(ProjectOperationKind Kind, string? Path = null, string? DocumentRevision = null,
-    string? RuntimeRevision = null, Exception? Error = null, bool SceneSaveStarted = false, Exception? PreviewError = null);
+    string? RuntimeRevision = null, Exception? Error = null, bool SceneSaveStarted = false, Exception? PreviewError = null, Exception? DraftError = null);
 internal sealed record PublicationOptions(bool SaveScene = true, bool VerifyAlgorithms = false, string? ExpectedFileRevision = null);
 
 /// <summary>Host-thread orchestration with owned snapshots for background work. Polling and shutdown need no UI.</summary>
@@ -30,6 +30,10 @@ internal sealed class ProjectWorkflow : IDisposable
     private string projectPath = "", scenePath = "";
     internal WorkshopVersions Versions { get; } = new();
     internal string? PublishedProjectRevision { get; private set; }
+    /// <summary>The draft on disk was changed by another program, so the last save left it alone.</summary>
+    internal bool DraftConflict { get; private set; }
+    /// <summary>The next save replaces the external draft; the write path archives it beside the file.</summary>
+    internal void AcceptExternalDraft() { EnsureIdle(); persistence.Observe(ProjectPaths.DraftPath(projectPath)); }
     internal bool IsPublishing => compilation != null;
     internal bool IsSavingScene => persistence.SceneSave != null;
     internal Task<AlgorithmBuildResult>? Compilation => compilation;
@@ -41,7 +45,7 @@ internal sealed class ProjectWorkflow : IDisposable
         set {
             EnsureIdle(); string path = System.IO.Path.GetFullPath(value);
             if (SamePath(projectPath, path)) return;
-            persistence.Observe(path); persistence.Observe(ProjectPaths.DraftPath(path)); projectPath = path;
+            persistence.Observe(path); persistence.Observe(ProjectPaths.DraftPath(path)); projectPath = path; DraftConflict = false;
         }
     }
     internal string ScenePath
@@ -97,7 +101,7 @@ internal sealed class ProjectWorkflow : IDisposable
         if (SamePath(projectPath, scenePath) && !SamePath(path, scenePath)) {
             projectPath = ProjectPaths.PublishedPath(path);
             persistence.Observe(ProjectPaths.DraftPath(projectPath));
-            PublishedProjectRevision = null;
+            PublishedProjectRevision = null; DraftConflict = false;
         }
         scenePath = path;
     }
@@ -115,7 +119,9 @@ internal sealed class ProjectWorkflow : IDisposable
     private ProjectOperation SaveDraftSnapshot(RuleProject snapshot)
     {
         string revision = EditorDocument.RevisionOf(snapshot);
-        string path = persistence.Save(ProjectPaths.DraftPath(projectPath), snapshot);
+        string path = ProjectPaths.DraftPath(projectPath);
+        try { persistence.Save(path, snapshot); DraftConflict = false; }
+        catch (IOException) { DraftConflict = persistence.ChangedOutside(path); throw; }
         Versions.Observe(revision); Versions.MarkSaved(revision);
         return new(ProjectOperationKind.DraftSaved, path, revision);
     }
@@ -123,8 +129,14 @@ internal sealed class ProjectWorkflow : IDisposable
     internal ProjectOperation SaveAll(RuleProject project, IProjectWorkflowRuntime runtime)
     {
         EnsureIdle(); var snapshot = project.Clone();
-        var draft = SaveDraftSnapshot(snapshot);
-        return snapshot.World == null || SamePath(scenePath, draft.Path!) ? draft : BeginSceneSave(snapshot, runtime);
+        bool separateScene = snapshot.World != null && !SamePath(scenePath, ProjectPaths.DraftPath(projectPath));
+        ProjectOperation? draft = null; Exception? draftError = null;
+        // The scene holds the whole document, so a blocked draft must not keep it from being saved.
+        try { draft = SaveDraftSnapshot(snapshot); }
+        catch (IOException error) when (separateScene) { draftError = error; }
+        if (!separateScene) return draft!;
+        var started = BeginSceneSave(snapshot, runtime) with { DraftError = draftError };
+        sceneDraftError = draftError; return started;
     }
 
     internal ProjectOperation BeginSceneSave(RuleProject project, IProjectWorkflowRuntime runtime, string? destination = null)
@@ -134,6 +146,7 @@ internal sealed class ProjectWorkflow : IDisposable
     }
 
     private string? savingSceneRevision;
+    private Exception? sceneDraftError;
     private ProjectOperation BeginSceneSave(RuleProject project, string path, Action<RuleProject> validate, string revision)
     {
         persistence.BeginSceneSave(path, project, validate);
@@ -198,11 +211,12 @@ internal sealed class ProjectWorkflow : IDisposable
     private ProjectOperation CompleteSceneSave()
     {
         string? revision = savingSceneRevision; savingSceneRevision = null;
+        var draftError = sceneDraftError; sceneDraftError = null;
         try {
             SetActiveScene(persistence.CompleteSceneSave()!);
             // The scene file holds the whole document, so it counts as saved for exit recovery as well.
             if (revision != null) Versions.MarkSaved(revision);
-            return new(ProjectOperationKind.SceneSaved, scenePath);
+            return new(ProjectOperationKind.SceneSaved, scenePath, DraftError: draftError);
         }
         catch (Exception error) { return new(ProjectOperationKind.SceneSaveFailed, Error: error); }
     }

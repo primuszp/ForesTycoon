@@ -144,7 +144,8 @@ internal sealed partial class RuleEditorView
             ProjectOperationKind.PreviewApplied => "A teljes szabályprojekt alkalmazása naplózva a tesztvilágban.",
             ProjectOperationKind.DraftSaved => "Munkapéldány mentve. A játékban futó szabályokat nem módosította. " + operation.Path,
             ProjectOperationKind.SceneSaveStarted => "A jelenet ellenőrzése és mentése folyamatban…",
-            ProjectOperationKind.SceneSaved => "Jelenet és szabályok mentve: " + operation.Path,
+            ProjectOperationKind.SceneSaved => "Jelenet és szabályok mentve: " + operation.Path
+                + (operation.DraftError == null ? "" : " · A munkapéldány nem mentődött: " + operation.DraftError.Message),
             ProjectOperationKind.SceneSaveFailed => "A jelenet nem menthető: " + operation.Error?.Message,
             ProjectOperationKind.PublishStarted => "Az algoritmusgráfok ellenőrzése és fordítása folyamatban. Az érvényes projekt fordítás után kerül a játékhoz.",
             ProjectOperationKind.Published when operation.Error != null => "A projekt közzétéve. A jelenet mentése nem indítható: " + operation.Error.Message,

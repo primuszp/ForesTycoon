@@ -80,6 +80,12 @@ internal sealed partial class RuleEditorView
             EditorStyle.Text(HudTheme.Muted, "A fájl megmaradt. A tesztvilág szabályait új jelenetbe mentheted.");
             ImGui.PopTextWrapPos();
         }
+        if (workflow.DraftConflict && !savingScene && !publishing) {
+            ImGui.AlignTextToFramePadding(); EditorStyle.Text(HudTheme.Bad, "A munkapéldányt más program módosította.");
+            ImGui.SameLine();
+            if (ImGui.Button("Mentés a sajátommal")) Try(() => { workflow.AcceptExternalDraft(); SaveAll(world); });
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("A külső változat megmarad a .history mappában.");
+        }
         if (savingScene) Waiting("Jelenet ellenőrzése és mentése…");
         else if (world.BoundaryPending) Waiting(world.GenerationPending ? world.GenerationStage + "…" : "Szimulációs vagy szerkesztési munka folyamatban…");
         else {

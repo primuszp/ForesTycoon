@@ -33,6 +33,12 @@ internal sealed class ProjectPersistence
         lock (gate) revisions[path] = RuleProjectFile.Revision(path);
     }
 
+    internal bool ChangedOutside(string file)
+    {
+        string path = Path.GetFullPath(file);
+        lock (gate) return RuleProjectFile.Revision(path) != ExpectedRevision(path);
+    }
+
     internal void RequireUnchanged(string file, string? expectedFileRevision)
     {
         string path = Path.GetFullPath(file);
