@@ -19,6 +19,14 @@ internal sealed class BehaviorGraphEditor(BehaviorEditorState owner)
         owner.Remember(); owner.Draft.Graphs.Add(graph); return graph;
     }
 
+    /// <summary>Gives one object an independent copy, or returns the graph it already has.</summary>
+    internal BehaviorGraph CopyForObject(BehaviorGraph source, ulong objectId)
+    {
+        Require(source);
+        return owner.Draft.Graphs.Find(g => g.Hook == source.Hook && g.Kind == source.Kind && g.ObjectId == objectId)
+            ?? owner.Instantiate(new RuleTemplate { Name = source.Name, Graph = source }, objectId).Graph!;
+    }
+
     internal BehaviorGraph? RestoreDefault(string hook, string kind, ulong? objectId)
     {
         var replacement = EcologyResponseProgram.IsPureKind(kind) && !objectId.HasValue

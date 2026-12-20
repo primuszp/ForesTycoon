@@ -17,10 +17,18 @@ namespace ForesTycoon.Editor
             "Gép állapota", "Belépés gépállapotba", "Feladatot kapott", "Feladat befejeződött", "Elromlott", "Megjavult" };
         private static readonly string[] MachineStateNames = { "Parkol", "Halad", "Kitermel", "Rakodik", "Lerakodik" };
         private static readonly string[] TruckStateNames = { "Telephelyen", "Forráshoz tart", "Rakodik", "Rakománnyal halad", "Lerakodik", "Üresen visszatér", "Hazafelé tart", "Készletre vár", "Útvonal megszakadt" };
-        internal void SelectController(string kind, bool useTransportCycle = false)
+        private void OpenController(BehaviorController controller)
         {
-            var controller = controllers.Ensure(kind, useTransportCycle);
-            selectedController = controller.Id; selectedState = controller.InitialState;
+            SelectControllerById(controller.Id); OpenRule?.Invoke("controllerId:" + controller.Id);
+        }
+        /// <summary>A machine without an authored cycle keeps its built-in control until the author asks for one.</summary>
+        internal void DrawControllerKind(string kind)
+        {
+            if (controllers.Find(kind) is { } existing) { OpenController(existing); return; }
+            EditorStyle.Section(RuleWorkshopModel.KindName(kind));
+            ImGui.TextWrapped("A gép a beépített vezérléssel dolgozik. Saját munkaciklus csak akkor készül, ha itt kiválasztod a kiindulását.");
+            if (kind is "truck" or "forwarder" && ImGui.Button("Teljes szállítási ciklus")) { OpenController(controllers.Create(kind, true)); return; }
+            if (ImGui.Button("Indulási késleltetés")) OpenController(controllers.Create(kind, false));
         }
         private void ControllerCanvas(BehaviorController controller, GameWorld world)
         {
@@ -83,21 +91,13 @@ namespace ForesTycoon.Editor
             ImGui.TextWrapped("Az állapot művelete minden géplépésben fut. Az első teljesülő átmenet nyer; lépésenként legfeljebb egy váltás történik.");
             string name = controller.Name;
             if (ImGui.InputText("Vezérlés neve", ref name, 120)) { controllers.Edit(controller, c => c.Name = name); }
-            bool specific = controller.ObjectId.HasValue;
-            if (ImGui.Checkbox("Egyedi gép", ref specific)) { controllers.Edit(controller, c => c.ObjectId = specific ? 0UL : null); }
-            if (specific) {
-                if (!ImGui.IsAnyItemActive()) targetId = controller.ObjectId.Value.ToString();
-                if (ImGui.InputText("Gépazonosító", ref targetId, 24) && ulong.TryParse(targetId, out ulong value)) { controllers.Edit(controller, c => c.ObjectId = value); }
-                if (ImGui.BeginCombo("Gépek", "Választás a világból")) {
-                    foreach (var target in (ObjectSource?.Invoke(controller.Kind) ?? world.BehaviorTargets(controller.Kind)).Take(200))
-                        if (ImGui.Selectable(target.Label)) { controllers.Edit(controller, c => c.ObjectId = target.Id); }
-                    ImGui.EndCombo();
-                }
-            }
+            ObjectVariant(world, controller.Kind, controller.ObjectId, id => OpenController(controllers.CopyForObject(controller, id)));
             if (ImGui.Button("Vezérlés másolása")) {
                 if (StoreControllerTemplate != null) StoreControllerTemplate(controller);
             }
-            if (ImGui.Button("Vezérlés törlése")) { controllers.Delete(controller); selectedController = null; return; }
+            if (ImGui.Button(controller.ObjectId.HasValue ? "Törlés, vissza a típusszabályra" : "Törlés, vissza a beépített vezérlésre")) {
+                controllers.Delete(controller); selectedController = null; OpenRule?.Invoke("controller:" + controller.Kind); return;
+            }
             StateChoice("Kezdőállapot", controller, controller.InitialState, value => controllers.SetInitialState(controller, value));
             if (AddButton("Új állapot", controllers.CanAddState(controller))) {
                 selectedState = controllers.AddState(controller).Id;

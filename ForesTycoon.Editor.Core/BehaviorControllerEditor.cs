@@ -8,10 +8,18 @@ namespace ForesTycoon.Editor.Core;
 /// <summary>Authors machine cycles and maintains their initial state, transition targets and priority order.</summary>
 internal sealed class BehaviorControllerEditor(BehaviorEditorState owner)
 {
-    internal BehaviorController Ensure(string kind, bool transportCycle)
+    /// <summary>The type-level cycle; null means the machine runs on its built-in control.</summary>
+    internal BehaviorController? Find(string kind) => owner.Draft.Controllers.Find(c => c.Kind == kind && c.ObjectId == null);
+    /// <summary>Gives one machine an independent copy, or returns the cycle it already has.</summary>
+    internal BehaviorController CopyForObject(BehaviorController source, ulong objectId)
     {
-        var existing = owner.Draft.Controllers.Find(c => c.Kind == kind && c.ObjectId == null);
-        if (existing != null) return existing;
+        Require(source);
+        return owner.Draft.Controllers.Find(c => c.Kind == source.Kind && c.ObjectId == objectId)
+            ?? owner.Instantiate(new RuleTemplate { Name = source.Name, Controller = source }, objectId).Controller!;
+    }
+    internal BehaviorController Create(string kind, bool transportCycle)
+    {
+        if (Find(kind) is { } existing) return existing;
         var controller = transportCycle && kind is "truck" or "forwarder" ? BehaviorController.TransportCycle(kind) : BehaviorController.TimedPause(kind);
         owner.Remember(); owner.Draft.Controllers.Add(controller); return controller;
     }

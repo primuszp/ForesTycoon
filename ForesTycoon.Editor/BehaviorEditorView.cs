@@ -21,7 +21,10 @@ namespace ForesTycoon.Editor
             editorState = state ?? new(); viewState = ui ?? new();
             editorState.Replaced += ReconcileSelection;
         }
-        internal Func<string, System.Collections.Generic.IEnumerable<(ulong Id, string Label)>> ObjectSource { get; set; }
+        /// <summary>The objects a rule kind can be bound to, with the name of the world they come from.</summary>
+        internal Func<string, (string Source, IEnumerable<(ulong Id, string Label)> Objects)> ObjectSource { get; set; }
+        /// <summary>Shows another rule by its common key after a copy or a deletion.</summary>
+        internal Action<string> OpenRule { get; set; }
         internal Action ApplyProject { get; set; }
         internal Func<string, string, string[], Action<string>, bool> PickField { get; set; }
         internal Func<string, string> SourceDisplay { get; set; }
@@ -58,7 +61,6 @@ namespace ForesTycoon.Editor
         private readonly BehaviorViewUiState viewState;
         private ref string selectedGraph => ref viewState.SelectedGraph;
         private ref string selectedNode => ref viewState.SelectedNode;
-        private ref string targetId => ref viewState.TargetId;
         private ref string dragging => ref viewState.Dragging;
         private ref string linking => ref viewState.Linking;
         private EditorEdit layoutEdit;
@@ -289,6 +291,28 @@ namespace ForesTycoon.Editor
             else if (!ImGui.IsMouseDown(ImGuiMouseButton.Left)) CommitEdit();
             draw.PopClipRect();
         }
+        /// <summary>Binding always copies: the type rule stays in force for every other object.</summary>
+        private void ObjectVariant(GameWorld world, string kind, ulong? bound, Action<ulong> copy)
+        {
+            if (bound.HasValue) ImGui.TextWrapped($"Ehhez kötve: {RuleWorkshopModel.KindName(kind)} #{bound}. Csak erre az objektumra érvényes, a többi a típusszabályt követi.");
+            if (ImGui.Button(bound.HasValue ? "Másolat másik objektumhoz…" : "Saját változat egy objektumhoz…")) { targetSearch = ""; ImGui.OpenPopup("object-variant"); }
+            if (!ImGui.BeginPopup("object-variant")) return;
+            var (source, objects) = ObjectSource?.Invoke(kind) ?? ("Tesztvilág", world.BehaviorTargets(kind));
+            EditorStyle.Text(HudTheme.Muted, "Forrás: " + source);
+            ImGui.SetNextItemWidth(320); ImGui.InputTextWithHint("##object-search", "Keresés név vagy azonosító szerint…", ref targetSearch, 120);
+            string search = targetSearch.Trim();
+            var found = objects.Where(t => search.Length == 0 || t.Label.Contains(search, StringComparison.OrdinalIgnoreCase)).Take(200).ToList();
+            ulong? picked = null;
+            ImGui.BeginChild("object-list", new Vec2(320, 240));
+            foreach (var target in found) if (ImGui.Selectable(target.Label + "##" + target.Id)) picked = target.Id;
+            // The target world can hold objects that neither list knows.
+            if (ulong.TryParse(search, out ulong id) && !found.Any(t => t.Id == id) && ImGui.Selectable("Azonosító: " + id)) picked = id;
+            else if (found.Count == 0) EditorStyle.Text(HudTheme.Muted, "Nincs találat.");
+            ImGui.EndChild();
+            if (picked.HasValue) ImGui.CloseCurrentPopup();
+            ImGui.EndPopup();
+            if (picked.HasValue) copy(picked.Value);
+        }
         /// <summary>Fields fill the panel up to a fixed label column, so labels on the right stay readable at the editor's text size.</summary>
         private void Inspector(GameWorld world, BehaviorGraph graph, bool equation = false)
         {
@@ -301,22 +325,19 @@ namespace ForesTycoon.Editor
             ImGui.TextWrapped(hook.Schedule + " · " + hook.Unit);
             string name = graph.Name;
             if (ImGui.InputText("Név", ref name, 120)) { graphs.Edit(graph, g => g.Name = name); }
-            bool specific = graph.ObjectId.HasValue;
-            if (hook.SupportsObjects && ImGui.Checkbox("Egyedi objektum", ref specific)) { graphs.Edit(graph, g => g.ObjectId = specific ? 0UL : null); targetId = graph.ObjectId?.ToString() ?? ""; }
-            if (specific) {
-                ImGui.InputText("Objektum keresése", ref targetSearch, 120);
-                if (!ImGui.IsAnyItemActive()) targetId = graph.ObjectId.Value.ToString();
-                if (ImGui.InputText("Objektumazonosító", ref targetId, 24) && ulong.TryParse(targetId, out ulong id)) { graphs.Edit(graph, g => g.ObjectId = id); }
-                if (ImGui.BeginCombo("Világ elemei", "Választás a tesztvilágból")) {
-                    foreach (var target in (ObjectSource?.Invoke(graph.Kind) ?? world.BehaviorTargets(graph.Kind)).Where(t => targetSearch.Length == 0 || t.Label.Contains(targetSearch, StringComparison.OrdinalIgnoreCase)).Take(200))
-                        if (ImGui.Selectable(target.Label)) { graphs.Edit(graph, g => g.ObjectId = target.Id); targetId = target.Id.ToString(); }
-                    ImGui.EndCombo();
+            if (hook.SupportsObjects) {
+                ObjectVariant(world, graph.Kind, graph.ObjectId, id => {
+                    var own = graphs.CopyForObject(graph, id); SelectGraph(own.Id); OpenRule?.Invoke("behavior:" + own.Id);
+                });
+                if (graph.ObjectId.HasValue && ImGui.Button("Törlés, vissza a típusszabályra")) {
+                    RestoreDefault(graph.Hook, graph.Kind, graph.ObjectId);
+                    if (selectedGraph != null) OpenRule?.Invoke("behavior:" + selectedGraph);
+                    return;
                 }
-                ImGui.TextWrapped("Az ID a célvilágra vonatkozik. Új elemhez külön kötés kell; a típusszintű gráf automatikusan érvényes az új elemekre is.");
             }
             if (!equation) {
                 if (StoreGraphTemplate != null) { if (ImGui.Button("Másolás a szabálytárba")) StoreGraphTemplate(graph); ImGui.SameLine(); }
-                if (graphs.CanDelete(graph) && ImGui.Button("Gráf törlése")) { graphs.Delete(graph); selectedGraph = null; return; }
+                if (graphs.CanDelete(graph) && !graph.ObjectId.HasValue && ImGui.Button("Gráf törlése")) { graphs.Delete(graph); selectedGraph = null; return; }
             }
             ImGui.Separator();
             if (ImGui.BeginCombo("Új csomópont", "Művelet választása")) {

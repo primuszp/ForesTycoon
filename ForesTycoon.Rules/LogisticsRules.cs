@@ -12,6 +12,8 @@ public static class LogisticsRules
         "mill" => "logisticsMill", "depot" => "logisticsDepot",
         _ => "logistics" + char.ToUpperInvariant(agent[0]) + agent[1..]
     };
+    /// <summary>The object type behind a logistics rule kind; every other kind names its own objects.</summary>
+    public static string Agent(string kind) => IsKind(kind) ? kind[9..].ToLowerInvariant() : kind;
     public static bool IsKind(string kind) => kind is "logisticsProcessor" or "logisticsForwarder" or "logisticsTruck" or "logisticsMill" or "logisticsDepot";
     private static BehaviorHook H(string id, string name, string kind, string unit, double min, double max, string state, string amount, string schedule) =>
         new(id, name, kind, unit, min, max, state, amount, schedule, true, InputKeys.Where(key => Available(id, kind, key)).ToArray());

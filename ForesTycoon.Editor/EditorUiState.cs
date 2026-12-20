@@ -108,7 +108,7 @@ internal sealed class CurrentRulesUiState
 internal sealed class VehicleGeometryUiState { internal int Kind, Tab; }
 internal sealed class BehaviorViewUiState
 {
-    internal string SelectedGraph, SelectedNode, SelectedController, SelectedState, TargetId = "", TargetSearch = "", Dragging, Linking;
+    internal string SelectedGraph, SelectedNode, SelectedController, SelectedState, TargetSearch = "", Dragging, Linking;
     internal Vec2 Pan = new(20, 20);
     internal float Zoom = .85f;
 }

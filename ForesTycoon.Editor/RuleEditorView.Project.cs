@@ -62,8 +62,11 @@ internal sealed partial class RuleEditorView
             };
         }
         behaviors.Configure(WorldBehaviorPolicy.Hooks, dynamicsEditor.NamedValues(), key => PreviewValue(world, key));
-        behaviors.ObjectSource = kind => useLiveObjects
-            ? liveObjects?.Objects.Where(o => o.Kind == kind).Select(o => (o.Id, o.Label)) ?? Enumerable.Empty<(ulong Id, string Label)>() : world.BehaviorTargets(kind);
+        behaviors.ObjectSource = kind => {
+            string agent = LogisticsRules.Agent(kind);
+            var live = useLiveObjects ? liveObjects?.Objects.Where(o => o.Kind == agent).Select(o => (o.Id, o.Label)).ToList() : null;
+            return live?.Count > 0 ? ("élő játék", live) : ("tesztvilág", world.BehaviorTargets(kind));
+        };
         if (objectSourcePath != projectPath || DateTime.UtcNow >= nextObjectRead)
         {
             objectSourcePath = projectPath;

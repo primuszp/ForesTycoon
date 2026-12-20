@@ -52,7 +52,7 @@ namespace ForesTycoon
         internal BehaviorControllerSnapshot[] BehaviorStates => behaviorPolicy.Controllers.Capture();
         internal IEnumerable<(ulong Id, string Label)> BehaviorTargets(string kind)
         {
-            if (LogisticsRules.IsKind(kind)) kind = kind[9..].ToLowerInvariant();
+            kind = LogisticsRules.Agent(kind);
             if (RuleObjects.Find(kind) is { Type.IsClass: true } entity && RuleEngine.Scope(kind) is { } scope) {
                 foreach (int id in scope.Elements(this)) yield return ((ulong)id, scope.Label?.Invoke(this, id) ?? entity.Name + " #" + id);
                 yield break;
@@ -82,7 +82,7 @@ namespace ForesTycoon
                     if (kind == "tile" || kind == "road" && map.IsRoadTile(i)) yield return ((ulong)i, $"{kind} #{i}");
             }
         }
-        internal static string[] RuleObjectKinds => WorldBehaviorPolicy.Hooks.Where(h => h.SupportsObjects).Select(h => LogisticsRules.IsKind(h.Kind) ? h.Kind[9..].ToLowerInvariant() : h.Kind).Concat(RuleEngine.Scopes.Select(s => s.Id)).Concat(new[] { "wildlife", "depot", "stack" }).Distinct().ToArray();
+        internal static string[] RuleObjectKinds => WorldBehaviorPolicy.Hooks.Where(h => h.SupportsObjects).Select(h => LogisticsRules.Agent(h.Kind)).Concat(RuleEngine.Scopes.Select(s => s.Id)).Concat(new[] { "wildlife", "depot", "stack" }).Distinct().ToArray();
         internal void QueueBehaviors(BehaviorModel model) => Enqueue(new SetBehaviorsCommand(model));
         private IEnumerable<int> ApplyBehaviorsWork(string json)
         {

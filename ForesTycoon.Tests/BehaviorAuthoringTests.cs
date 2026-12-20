@@ -5,6 +5,42 @@ namespace ForesTycoon.Tests;
 public sealed class BehaviorAuthoringTests
 {
     [Fact]
+    public void LookingAtAWorkCycleDoesNotCreateOne()
+    {
+        var state = new BehaviorEditorState();
+        Assert.Null(state.Controllers.Find("truck")); Assert.Empty(state.Draft.Controllers); Assert.False(state.Undo());
+        var created = state.Controllers.Create("truck", true);
+        Assert.Same(created, state.Controllers.Find("truck")); Assert.Same(created, state.Controllers.Create("truck", false));
+    }
+
+    [Fact]
+    public void BindingAWorkCycleToAMachineKeepsTheTypeRule()
+    {
+        var state = Controller(); var type = state.Draft.Controllers[0];
+        var own = state.Controllers.CopyForObject(type, 7);
+        Assert.Null(type.ObjectId); Assert.Equal(7UL, own.ObjectId); Assert.NotEqual(type.Id, own.Id);
+        Assert.Same(own, state.Controllers.CopyForObject(type, 7)); Assert.Equal(2, state.Draft.Controllers.Count);
+        own.States[0].Name = "Saját"; Assert.NotEqual("Saját", type.States[0].Name);
+    }
+
+    [Fact]
+    public void BindingAGraphToAnObjectKeepsTheTypeRule()
+    {
+        var state = Graph(); var type = state.Draft.Graphs[0];
+        var own = state.Graphs.CopyForObject(type, 7);
+        Assert.Null(type.ObjectId); Assert.Equal(7UL, own.ObjectId); Assert.NotEqual(type.Id, own.Id);
+        Assert.Same(own, state.Graphs.CopyForObject(type, 7)); Assert.Equal(2, state.Draft.Graphs.Count);
+        own.Nodes[0].Value = 9; Assert.Equal(1, type.Nodes[0].Value);
+    }
+
+    [Theory]
+    [InlineData("logisticsTruck", "truck")]
+    [InlineData("logisticsForwarder", "forwarder")]
+    [InlineData("truck", "truck")]
+    [InlineData("tree", "tree")]
+    public void LogisticsHooksListTheirMachines(string kind, string agent) => Assert.Equal(agent, LogisticsRules.Agent(kind));
+
+    [Fact]
     public void AControllerAtItsLimitsStillReopens()
     {
         var state = Controller(); var editor = state.Controllers; var controller = state.Draft.Controllers[0];
@@ -271,6 +307,6 @@ public sealed class BehaviorAuthoringTests
     private static BehaviorEditorState Controller()
     {
         var state = new BehaviorEditorState();
-        state.Controllers.Ensure("truck", false); state.LoadDraft(state.Capture()); return state;
+        state.Controllers.Create("truck", false); state.LoadDraft(state.Capture()); return state;
     }
 }

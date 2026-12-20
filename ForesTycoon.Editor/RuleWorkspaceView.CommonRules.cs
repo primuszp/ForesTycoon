@@ -39,7 +39,7 @@ internal sealed partial class RuleWorkspaceView
             }
             behaviors.DrawEmbedded(world);
         } else if (key.StartsWith("controller:", StringComparison.Ordinal)) {
-            if (ui.Rules.ActiveCommonKey != key) behaviors.SelectController(key[11..]); behaviors.DrawEmbedded(world);
+            behaviors.DrawControllerKind(key[11..]);
         } else {
             dynamicsEditor.EquationEditor.SourceDisplay = field => FieldTitle("world", field);
             dynamicsEditor.DrawSelected(world, key, name => dynamicsEditor.Read(world, name), (label, current, choices, set) => ObjectFieldPicker(label, "world", current, choices, set));

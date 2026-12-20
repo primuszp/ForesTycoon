@@ -5,6 +5,14 @@ namespace ForesTycoon.Tests;
 public sealed class EditorProjectLoaderTests
 {
     [Fact]
+    public void AnOldBindingToObjectZeroReopensUnchanged()
+    {
+        var source = RuleProject.CreateDefault(); source.Behaviors.Controllers.Add(BehaviorController.TimedPause("truck"));
+        source.Behaviors.Controllers[0].ObjectId = 0;
+        Assert.Equal(0UL, Assert.Single(EditorProjectLoader.Prepare(source).Behaviors.Controllers).ObjectId);
+    }
+
+    [Fact]
     public void ModernDraftKeepsDeletedRulesAndIncompleteExpressions()
     {
         var source = RuleProject.CreateDefault();
