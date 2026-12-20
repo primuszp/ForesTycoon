@@ -72,6 +72,14 @@ public sealed class RuleCurve
         }
     }
 
+    /// <summary>Moves one point and keeps it between its neighbours, so the curve stays a function of its input.</summary>
+    public void MovePoint(int index, double x, double y) 
+    {
+        double gap = Math.Max(1e-8, Math.Abs(Points[^1].X - Points[0].X) * .0001);
+        double low = index > 0 ? Points[index - 1].X : double.NegativeInfinity, high = index + 1 < Points.Count ? Points[index + 1].X : double.PositiveInfinity;
+        Points[index] = (high - low <= 2 * gap ? (low + high) / 2 : Math.Clamp(x, low + gap, high - gap), y);
+    }
+
     public void Validate()
     {
         if (Find(Family) == null || Points == null || Points.Count < (Family == "step" ? 1 : 2)

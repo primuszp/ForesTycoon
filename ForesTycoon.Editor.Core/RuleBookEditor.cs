@@ -75,7 +75,7 @@ internal sealed class RuleBookEditor(EditorDocument owner)
             // Restore the visual editor's authored fields without changing identity, group or run order.
             rule.Effects = starter.Effects; rule.Description = starter.Description;
             rule.Condition = starter.Condition; rule.ConditionGraph = starter.ConditionGraph;
-            rule.Enabled = true; rule.Scope = starter.Scope;
+            rule.Enabled = true; rule.Scope = starter.Scope; rule.Schedule = starter.Schedule;
             owner.Invalidate(); return true;
         });
 

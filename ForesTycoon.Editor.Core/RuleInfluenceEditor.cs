@@ -31,16 +31,24 @@ internal sealed class RuleInfluenceEditor(EditorDocument owner)
 
     internal void SetMode(WorldRule rule, RuleEffect effect, string mode, string flowName)
         => owner.History.Execute("hatás módosítása", () => {
-            Require(rule, effect);
-            if (mode is not ("add" or "set" or "flow" or "approach")) throw new ArgumentException("Ismeretlen hatásmód.", nameof(mode));
+            owner.RuleBook.Require(rule, effect);
+            if (!RuleEffect.Modes.Contains(mode)) throw new ArgumentException("Ismeretlen hatásmód.", nameof(mode));
             if (effect.Mode == mode) return;
+            if (mode == "action" || effect.Mode == "action") {
+                // An action and a value have different targets; keep the rule runnable.
+                var scope = RuleEngine.Scope(rule.Scope);
+                effect.Target = (mode == "action" ? scope?.Actions.FirstOrDefault()?.Name : scope?.Fields.FirstOrDefault(f => f.Write != null)?.Name
+                    ?? owner.Fields.Find(f => f.Scope == rule.Scope)?.Name) ?? throw new ArgumentException("Ehhez a hatásmódhoz nincs választható cél.", nameof(mode));
+            }
             if (mode == "flow") {
                 effect.To = ""; effect.FlowName = flowName;
-                foreach (var term in effect.Influence.Terms) term.Decrease = false;
+                foreach (var term in effect.Influence?.Terms ?? []) term.Decrease = false;
             }
             effect.Mode = mode;
-            effect.Influence.PerYear = rule.Schedule is not ("passage" or "growth") && mode is "add" or "flow";
-            effect.Influence.PerHour = false;
+            if (effect.Influence != null) {
+                effect.Influence.PerYear = rule.Schedule is not ("passage" or "growth") && mode is "add" or "flow";
+                effect.Influence.PerHour = false;
+            }
             owner.Invalidate();
         });
 

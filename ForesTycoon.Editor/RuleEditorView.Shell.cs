@@ -84,7 +84,7 @@ internal sealed partial class RuleEditorView
         else if (world.BoundaryPending) Waiting(world.GenerationPending ? world.GenerationStage + "…" : "Szimulációs vagy szerkesztési munka folyamatban…");
         else {
             if (!history.IsEditing && (ImGui.IsMouseDown(ImGuiMouseButton.Left) || ImGui.IsAnyItemActive()))
-                history.BeginEdit("szerkesztés");
+                history.BeginEdit("");
             PageBody(world, standalone);
         }
         ruleWorkspace.FlushChanges(world);

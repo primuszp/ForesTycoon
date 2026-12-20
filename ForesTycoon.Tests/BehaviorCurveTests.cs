@@ -29,6 +29,18 @@ public class BehaviorCurveTests
         Assert.Equal(before, document.ToJson()); // Compilation never replaces the authored curve with expanded nodes.
     }
 
+    [Theory]
+    [InlineData(50, 5, 10)]
+    [InlineData(-50, 0, 5)]
+    public void AMovedPointCannotPassItsNeighbours(double x, double low, double high)
+    {
+        var curve = new RuleCurve { Family = "points", Points = new() { (0, 1), (5, 2), (10, 3) } };
+        curve.MovePoint(1, x, 7);
+        Assert.InRange(curve.Points[1].X, low, high); Assert.Equal(7, curve.Points[1].Y);
+        Assert.Equal((0, 1), curve.Points[0]); Assert.Equal((10, 3), curve.Points[2]);
+        curve.Validate();
+    }
+
     [Fact]
     public void ConnectedCurvesUseTheirActualInputAndDecompileToTheSameProgram()
     {

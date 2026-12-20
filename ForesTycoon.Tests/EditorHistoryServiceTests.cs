@@ -7,6 +7,17 @@ namespace ForesTycoon.Tests;
 public sealed class EditorHistoryServiceTests
 {
     [Fact]
+    public void AnUnnamedGestureIsNamedAfterItsFirstCommandOrItsContent()
+    {
+        var document = Document(); document.History.BeginEdit("");
+        document.History.Execute("első", () => document.World!.SoilPaint[1] = "soil");
+        document.History.Execute("második", () => document.World!.SoilPaint[2] = "soil");
+        document.History.CommitEdit(); Assert.Equal("első", document.History.UndoSummary);
+        using (var edit = document.History.BeginEdit("")) { edit.Apply(() => document.World!.SoilPaint[3] = "soil"); edit.Commit(); }
+        Assert.Equal("talajfestés", document.History.UndoSummary);
+    }
+
+    [Fact]
     public void ManyUpdatesFormOneStepAndUndoClosesAnUnfinishedGesture()
     {
         int value = 0;

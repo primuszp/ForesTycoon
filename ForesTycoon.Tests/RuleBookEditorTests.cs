@@ -6,6 +6,28 @@ namespace ForesTycoon.Tests;
 public sealed class RuleBookEditorTests
 {
     [Fact]
+    public void ResetAlsoRestoresWhenTheRuleRuns()
+    {
+        var document = Document(); var starter = RuleEngine.StarterRules().Single(r => r.Id == "traffic.wear");
+        var rule = document.RuleBook.AddStarter(starter); document.RuleBook.SetScope(rule, "tile");
+        Assert.True(document.RuleBook.RestoreVisualRule(rule));
+        Assert.Equal((starter.Scope, starter.Schedule), (rule.Scope, rule.Schedule));
+        _ = Compile(document);
+    }
+
+    [Fact]
+    public void ACalculatedEffectCanChangeToEveryMode()
+    {
+        var document = Document(); var scope = RuleEngine.Scopes.First(s => s.Actions.Length > 0 && s.Fields.Any(f => f.Write != null));
+        var rule = document.RuleBook.CreateForTarget(scope.Id, scope.Fields.First(f => f.Write != null).Name, "add", "Rule");
+        var effect = document.RuleBook.AddCalculation(rule); var editor = document.RuleBook.Influences;
+        editor.SetMode(rule, effect, "flow", "Átadás"); Assert.Equal("Átadás", effect.FlowName);
+        editor.SetMode(rule, effect, "action", ""); Assert.Contains(scope.Actions, a => a.Name == effect.Target);
+        editor.SetMode(rule, effect, "set", ""); Assert.Contains(scope.Fields, f => f.Write != null && f.Name == effect.Target);
+        _ = Compile(document);
+    }
+
+    [Fact]
     public void EmptyRulesStartDisabledWithUniqueNamesAndAppendWithoutReorderingExistingRules()
     {
         var document = Document();

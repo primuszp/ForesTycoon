@@ -63,7 +63,10 @@ internal sealed partial class RuleBookView
                 effect.Mode == "action" ? scope.Actions.Select(a => a.Name).ToArray() : WritableFields(world, scope), v => ruleBook.EditEffect(rule, effect, value => value.Target = v));
             string[] modes = { "set", "add", "approach", "action", "flow" };
             int mode = Array.IndexOf(modes, effect.Mode);
-            if (ImGui.Combo("Hatás módja", ref mode, new[] { "Felülírja", "Hozzáad / levon", "Célértékhez közelít", "Művelet", "Készletátadás" }, 5)) { ruleBook.EditEffect(rule, effect, value => value.Mode = modes[mode]); changed = true; }
+            if (ImGui.Combo("Hatás módja", ref mode, new[] { "Felülírja", "Hozzáad / levon", "Célértékhez közelít", "Művelet", "Készletátadás" }, 5)) {
+                try { influenceEditor.SetMode(rule, effect, modes[mode], FieldDisplay(rule.Scope, effect.Target)); ruleBookError = null; changed = true; }
+                catch (ArgumentException e) { ruleBookError = e.Message; }
+            }
             if (effect.Mode == "approach") { double speed = effect.ApproachPerYear; if (CurveNumber("Közelítés / év", ref speed, 0, Math.Max(1, speed * 2), ref changed)) ruleBook.EditEffect(rule, effect, value => value.ApproachPerYear = speed); }
             if (effect.Mode == "flow") FlowSettings(world, rule, scope, effect, WritableFields(world, scope), ref changed);
         }

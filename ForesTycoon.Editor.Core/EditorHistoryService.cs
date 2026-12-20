@@ -79,7 +79,10 @@ internal sealed class EditorHistoryService<T> where T : notnull
     /// <summary>Joins the current gesture, or records a standalone command when no gesture is open.</summary>
     internal void Execute(string summary, Action change)
     {
-        if (active != null) { active.ApplyCommand(change); return; }
+        if (active != null) {
+            if (active.Summary.Length == 0) active.Summary = summary;
+            active.ApplyCommand(change); return;
+        }
         using var edit = StartEdit(summary);
         edit.ApplyCommand(change);
         edit.Commit();
@@ -120,7 +123,7 @@ internal sealed class EditorHistoryService<T> where T : notnull
         try
         {
             if (cancel && changed) restore(edit.Before);
-            else if (!cancel && changed) history.Record(after, edit.Summary);
+            else if (!cancel && changed) history.Record(after, edit.Summary.Length > 0 ? edit.Summary : describe(edit.Before, after));
         }
         catch { active = edit; throw; }
         EditFinished?.Invoke(cancel); return changed;
@@ -129,7 +132,8 @@ internal sealed class EditorHistoryService<T> where T : notnull
     private sealed class EditToken(EditorHistoryService<T> owner, T before, string summary) : EditorEdit
     {
         internal T Before { get; } = before;
-        internal string Summary { get; } = summary;
+        /// <summary>Empty until the first named command; otherwise the content names the step.</summary>
+        internal string Summary { get; set; } = summary;
         internal override bool IsActive => ReferenceEquals(owner.active, this);
         internal override void Apply(Action change)
         {

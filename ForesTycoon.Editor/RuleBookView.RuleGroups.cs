@@ -96,7 +96,7 @@ internal sealed partial class RuleBookView
             if (ImGui.IsItemHovered()) ImGui.SetTooltip(custom ? "Saját csoport. Jobb gomb: feloldás." : "Automatikus csoport: az ezen az objektumon futó szabályok.\nIde húzva egy szabály visszakerül az objektuma csoportjába.");
             if (ImGui.BeginDragDropTarget()) { DropRuleInto(rules, custom ? group : ""); ImGui.EndDragDropTarget(); }
             if (custom && ImGui.BeginPopupContextItem("group-menu-" + group)) {
-                if (ImGui.Selectable("Csoport feloldása")) { ruleBook.ClearGroups(members.Select(m => rules[m])); emptyRuleGroups.Remove(group); context.RequestApply(); }
+                if (ImGui.Selectable("Csoport feloldása")) { ruleBook.ClearGroups(all.Select(m => rules[m])); emptyRuleGroups.Remove(group); context.RequestApply(); }
                 ImGui.EndPopup();
             }
             if (!open) continue;

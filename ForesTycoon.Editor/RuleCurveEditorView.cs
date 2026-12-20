@@ -64,7 +64,7 @@ internal sealed class RuleCurveEditorView
             var (x, y) = curve.Points[i];
             bool edit = Number($"{(curve.Family == "step" ? "Küszöb" : $"{i + 1}. pont · bemenet")}##px{i}", ref x, xmin, xmax, ref finished);
             edit |= Number($"{(curve.Family == "step" ? "Küszöb alatt" : "Kimenet")}##py{i}", ref y, ymin, ymax, ref finished);
-            if (edit) { curve.Points[i] = (x, y); changed = true; }
+            if (edit) { curve.MovePoint(i, x, y); changed = true; }
         }
         if (curve.Family == "step") {
             double above = curve.Above;
@@ -84,7 +84,6 @@ internal sealed class RuleCurveEditorView
         if (ImGui.InputTextWithHint("##tail", "például: * lépés", ref tail, 400)) { curve.Tail = tail; changed = true; }
         finished |= ImGui.IsItemDeactivatedAfterEdit();
         }
-        if (curve.Family == "points") curve.Points.Sort((a, b) => a.X.CompareTo(b.X));
         ImGui.PopID();
         return changed;
     }
@@ -182,11 +181,7 @@ internal sealed class RuleCurveEditorView
             if (ImGui.IsItemActive() && draggedPoint >= 0 && draggedCurve == key) {
                 double nx = Math.Clamp(Xi(mouse.X), x0, x1), ny = Yi(mouse.Y);
                 if (draggedPoint < curve.Points.Count) {
-                    double eps = Math.Max(1e-8, (x1 - x0) * .0001);
-                    nx = Snap(nx, x1 - x0);
-                    if (draggedPoint > 0) nx = Math.Max(nx, curve.Points[draggedPoint - 1].X + eps);
-                    if (draggedPoint + 1 < curve.Points.Count) nx = Math.Min(nx, curve.Points[draggedPoint + 1].X - eps);
-                    curve.Points[draggedPoint] = (nx, Snap(ny, y1 - y0));
+                    curve.MovePoint(draggedPoint, Snap(nx, x1 - x0), Snap(ny, y1 - y0));
                 }
                 else curve.Above = Snap(ny, y1 - y0);
                 changed = true;
