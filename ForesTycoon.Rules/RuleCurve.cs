@@ -17,15 +17,15 @@ public sealed record RuleCurveFamily(string Id, string Name, string Help, int Ar
 public sealed class RuleCurve
 {
     public static readonly RuleCurveFamily[] Families = {
-        new("root", "Square root", "Strong initial response, then slower increase.", 4, "x0; y0; x1; y1"),
-        new("inverse", "Inverse", "Starts at A, approaches B asymptotically; x1 is the half-response distance.", 4, "x0; y0; x1; y1"),
-        new("linear", "Linear", "Straight between A and B, flat outside.", 4, "x0; y0; x1; y1"),
-        new("step", "Step", "Below the threshold one value, above it another.", 3, "küszöb; alatta; felette", OneX: true),
-        new("smooth", "S-curve", "Soft transition from A to B.", 4, "x0; y0; x1; y1"),
-        new("saturate", "Saturating", "Rises fast from A, levels off at B.", 4, "x0; y0; x1; y1"),
-        new("decay", "Decaying", "Falls fast from A towards B.", 4, "x0; y0; x1; y1"),
-        new("bell", "Optimum", "Largest at A, falls to B's level at B's distance on both sides.", 4, "csúcs x; csúcs; szélesség x; alap"),
-        new("points", "Points", "Straight lines through breakpoints, flat outside.", -1, "x1; y1; x2; y2; …"),
+        new("root", "Gyökös", "Eleinte erős hatás, utána lassuló növekedés.", 4, "x0; y0; x1; y1"),
+        new("inverse", "Fordított arányú", "A-ból indul és B-hez közelít; x1-nél a hatás fele érvényesül.", 4, "x0; y0; x1; y1"),
+        new("linear", "Egyenes", "A és B között egyenes, azon kívül állandó.", 4, "x0; y0; x1; y1"),
+        new("step", "Lépcső", "A küszöb alatt az egyik, fölötte a másik érték.", 3, "küszöb; alatta; felette", OneX: true),
+        new("smooth", "S-görbe", "Lágy átmenet A-ból B-be.", 4, "x0; y0; x1; y1"),
+        new("saturate", "Telítődő", "A-ból gyorsan emelkedik, B-nél kisimul.", 4, "x0; y0; x1; y1"),
+        new("decay", "Lecsengő", "A-ból gyorsan csökken B felé.", 4, "x0; y0; x1; y1"),
+        new("bell", "Optimum", "A-nál a legnagyobb, B távolságában mindkét oldalon B szintjére esik.", 4, "csúcs x; csúcs; szélesség x; alap"),
+        new("points", "Pontok", "Töréspontokat összekötő egyenesek, azokon kívül állandó.", -1, "x1; y1; x2; y2; …"),
     };
     public static RuleCurveFamily Find(string id) => Array.Find(Families, f => f.Id == id);
 

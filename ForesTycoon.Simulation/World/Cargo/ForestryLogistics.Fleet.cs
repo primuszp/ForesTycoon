@@ -81,19 +81,25 @@ namespace ForesTycoon
             var result = new WorkResult<bool>(); SimulationWork.Complete(PlaceDepotWork(id, result)); return result.Value;
         }
 
-        internal IEnumerable<int> PlaceDepotWork(int id, WorkResult<bool> result)
+        /// <summary>Why a depot cannot stand here, or null. The editor and the build command ask the same question.</summary>
+        internal string DepotProblem(int tile)
         {
-            if (!terrain.TryGetSawmillFootprint(id, out var footprint, out var position)) {
-                Status = "A telephelyhez 2×2 sík, száraz, szabad épülethely kell."; yield break;
+            var site = new WorkResult<DepotSite>(); SimulationWork.Complete(CheckDepotWork(tile, site)); return site.Value.Problem;
+        }
+        private readonly record struct DepotSite(string Problem, bool Trees = false, LogisticsInputs Inputs = default);
+        private IEnumerable<int> CheckDepotWork(int id, WorkResult<DepotSite> site)
+        {
+            if (!terrain.TryGetSawmillFootprint(id, out var footprint, out _)) {
+                site.Value = new("A telephelyhez 2×2 sík, száraz, szabad épülethely kell."); yield break;
             }
             bool trees = false, harvest = false;
             foreach (int tile in footprint) {
-                if (StackAt(tile) != null) { Status = "A területet sarang foglalja. Előbb szállítsd el a fát és szüntesd meg a sarangot."; yield break; }
-                if (forest.HasPhysicalObjects(tile)) { Status = "A telephely helyét fa, tuskó vagy faanyag foglalja."; yield break; }
+                if (StackAt(tile) != null) { site.Value = new("A területet sarang foglalja. Előbb szállítsd el a fát és szüntesd meg a sarangot."); yield break; }
+                if (forest.HasPhysicalObjects(tile)) { site.Value = new("A telephely helyét fa, tuskó vagy faanyag foglalja."); yield break; }
                 trees |= forest.TryGetStand(tile, out _); yield return 1;
             }
-            foreach (var site in Sites) {
-                foreach (int tile in site.Tiles) {
+            foreach (var harvestSite in Sites) {
+                foreach (int tile in harvestSite.Tiles) {
                     harvest |= Array.IndexOf(footprint, tile) >= 0; yield return 1;
                     if (harvest) break;
                 }
@@ -101,8 +107,18 @@ namespace ForesTycoon
             }
             var inputs = new LogisticsInputs(SiteForest: trees ? 1 : 0, SiteHarvest: harvest ? 1 : 0,
                 SiteRoadAccess: terrain.FindRoadDocks(footprint).Count > 0 ? 1 : 0, DepotCount: Depots.Count);
-            double Read(string hook) => rules.Evaluate(Behaviors, hook, "depot", (ulong)id, inputs);
-            if (Read("depot.allow") < .5) { Status = "A telephely építését a szabály nem engedélyezi (erdő, kitermelés vagy hiányzó útkapcsolat)."; yield break; }
+            bool allowed = rules.Evaluate(Behaviors, "depot.allow", "depot", (ulong)id, inputs) >= .5;
+            site.Value = new(allowed ? null : "A telephely építését a szabály nem engedélyezi (erdő, kitermelés vagy hiányzó útkapcsolat).", trees, inputs);
+        }
+
+        internal IEnumerable<int> PlaceDepotWork(int id, WorkResult<bool> result)
+        {
+            var site = new WorkResult<DepotSite>();
+            foreach (int unit in CheckDepotWork(id, site)) yield return unit;
+            if (site.Value.Problem != null) { Status = site.Value.Problem; yield break; }
+            terrain.TryGetSawmillFootprint(id, out var footprint, out var position);
+            bool trees = site.Value.Trees;
+            double Read(string hook) => rules.Evaluate(Behaviors, hook, "depot", (ulong)id, site.Value.Inputs);
             int Count(string hook) { double value = Read(hook); return double.IsFinite(value) ? (int)Math.Clamp(Math.Floor(value), 0, 1024) : 0; }
             int processors = Count("depot.processors"), forwarders = Count("depot.forwarders"), trucks = Count("depot.trucks");
             yield return 1;

@@ -312,7 +312,8 @@ public sealed class RuleSchema
     private static (RuleFieldKind, RuleFieldOption[]) Kind(Type type, string key, RuleTexts texts)
     {
         RuleFieldOption Option(string name, string display, double value) => new(name, texts.Find(key + "." + name)?.Name ?? display, value);
-        if (type == typeof(bool)) return (RuleFieldKind.Bool, new[] { Option("false", "No", 0), Option("true", "Yes", 1) });
+        string Word(string name, string fallback) => texts.Find("bool." + name)?.Name ?? fallback;
+        if (type == typeof(bool)) return (RuleFieldKind.Bool, new[] { Option("false", Word("false", "No"), 0), Option("true", Word("true", "Yes"), 1) });
         if (!type.IsEnum) return (RuleFieldKind.Number, Array.Empty<RuleFieldOption>());
         return (RuleFieldKind.Enum, Enum.GetValues(type).Cast<object>()
             .Select(v => Option(Camel(Enum.GetName(type, v)), Words(Enum.GetName(type, v)), Convert.ToDouble(v))).OrderBy(o => o.Value).ToArray());

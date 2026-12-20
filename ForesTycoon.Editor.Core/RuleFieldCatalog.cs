@@ -73,7 +73,7 @@ internal static class RuleFieldCatalog
     /// <summary>Help of a field in the designer's words, with the code name as a secondary hint.</summary>
     internal static string FieldHelp(string scope, string field)
     {
-        string help = field.StartsWith("tuning.", StringComparison.Ordinal) ? "Projektparaméter: a Típusok › Játékparaméterek lapon hangolható, több szabály is használhatja."
+        string help = field.StartsWith("tuning.", StringComparison.Ordinal) ? "Projektparaméter: a Játékparaméterek lapon hangolható, több szabály is használhatja."
             : SchemaField(scope, field)?.Help ?? Objects.Find(scope)?.Actions.FirstOrDefault(a => a.Name == field)?.Help ?? "";
         string range = FieldRange(scope, field);
         return FieldTitle(scope, field) + (range.Length > 0 ? $" ({range})" : "") + "\n" + help + "\nKód: " + field;

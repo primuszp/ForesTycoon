@@ -14,6 +14,35 @@ public sealed class EditorConstructionTests
         new ForestStand(ForestSpecies.Oak, 60, .7f, 1), world.Forest.ForestYear, 42, authoredCount: count);
 
     [Trait("Category", "Slow")]
+    private static SimulationWorld OccupiedWorld()
+    {
+        var world = EmptyWorld();
+        world.QueueRoadPath(34, 42, false, RoadPaving.Macadam); world.ExecutePendingCommands();
+        Assert.True(world.Logistics.PlaceMill(195), world.Logistics.Status); Assert.True(world.Logistics.PlaceStack(52), world.Logistics.Status);
+        world.Forest.IndividualTrees.Create(120, new ForestStand(ForestSpecies.Oak, 60, .7f, 1), world.Forest.ForestYear, 42, authoredCount: 2);
+        return world;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheEditorOffersExactlyTheTilesTheSimulationAccepts(bool depot)
+    {
+        using var world = OccupiedWorld(); var logistics = world.Logistics; string status = logistics.Status;
+        string? Problem(int tile) => depot ? logistics.DepotProblem(tile) : logistics.MillProblem(tile);
+        var problems = Enumerable.Range(0, 256).Select(Problem).ToArray();
+        Assert.Equal(status, logistics.Status); Assert.Contains(null, problems); Assert.True(problems.Distinct().Count() > 2);
+        // Rejections never change the world; only accepted tiles need a fresh one.
+        for (int tile = 0; tile < 256; tile++)
+            if (problems[tile] != null) {
+                Assert.False(depot ? logistics.PlaceDepot(tile) : logistics.PlaceMill(tile)); Assert.Equal(problems[tile], logistics.Status);
+            }
+        foreach (int tile in Enumerable.Range(0, 256).Where(t => problems[t] == null).Where((_, i) => i % 9 == 0)) {
+            using var fresh = OccupiedWorld();
+            Assert.True(depot ? fresh.Logistics.PlaceDepot(tile) : fresh.Logistics.PlaceMill(tile), fresh.Logistics.Status);
+        }
+    }
+
     [Theory]
     [InlineData((byte)RoadPaving.Dirt, "DirtBuild")]
     [InlineData((byte)RoadPaving.Macadam, "MacadamBuild")]

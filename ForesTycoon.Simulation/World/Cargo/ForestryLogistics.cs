@@ -270,23 +270,35 @@ namespace ForesTycoon
         internal IEnumerable<int> PlaceMillWork(int id, WorkResult<bool> result, ForestIndustry kind = ForestIndustry.EstateSawmill)
         {
             result.Value = false;
-            if (Gameplay.Evaluate("mill.placeAllow", Mills.Count) < .5) { Status = "A projekt szabálya nem engedélyezi a malom építését."; yield break; }
-            if (!terrain.TryGetSawmillFootprint(id, out var footprint, out var position)) {
-                Status = "A malomhoz 2×2 sík, száraz, üres csempe szükséges."; yield break;
-            }
-            foreach (int tile in footprint) {
-                yield return 1;
-                if (StackAt(tile) != null) { Status = "A területet sarang foglalja. Előbb szállítsd el a fát és szüntesd meg a sarangot."; yield break; }
-                if (forest.HasPhysicalObjects(tile)) { Status = "A malom helyét fa, tuskó vagy faanyag foglalja."; yield break; }
-                foreach (var mill in Mills) {
-                    yield return 1;
-                    if (Array.IndexOf(mill.Footprint, tile) >= 0) { Status = "Itt már áll egy malom."; yield break; }
-                }
-            }
+            var problem = new WorkResult<string>();
+            foreach (int unit in CheckMillWork(id, problem)) yield return unit;
+            if (problem.Value != null) { Status = problem.Value; yield break; }
+            terrain.TryGetSawmillFootprint(id, out var footprint, out var position);
             Mills.Add(new Sawmill { Kind = kind, Recipe = recipes[(int)kind], TileId = id, Footprint = footprint, Position = position });
             terrain.SetBuildingFootprint(footprint);
             Status = $"{kind.Label()} elhelyezve. Kösd az úthálózathoz.";
             result.Value = true;
+        }
+        /// <summary>Why a mill cannot stand here, or null. The editor and the build command ask the same question.</summary>
+        internal string MillProblem(int tile)
+        {
+            var problem = new WorkResult<string>(); SimulationWork.Complete(CheckMillWork(tile, problem)); return problem.Value;
+        }
+        private IEnumerable<int> CheckMillWork(int id, WorkResult<string> problem)
+        {
+            if (Gameplay.Evaluate("mill.placeAllow", Mills.Count) < .5) { problem.Value = "A projekt szabálya nem engedélyezi a malom építését."; yield break; }
+            if (!terrain.TryGetSawmillFootprint(id, out var footprint, out _)) {
+                problem.Value = "A malomhoz 2×2 sík, száraz, üres csempe szükséges."; yield break;
+            }
+            foreach (int tile in footprint) {
+                yield return 1;
+                if (StackAt(tile) != null) { problem.Value = "A területet sarang foglalja. Előbb szállítsd el a fát és szüntesd meg a sarangot."; yield break; }
+                if (forest.HasPhysicalObjects(tile)) { problem.Value = "A malom helyét fa, tuskó vagy faanyag foglalja."; yield break; }
+                foreach (var mill in Mills) {
+                    yield return 1;
+                    if (Array.IndexOf(mill.Footprint, tile) >= 0) { problem.Value = "Itt már áll egy malom."; yield break; }
+                }
+            }
         }
         private ForestIndustry? DestinationGrade(int tile) => MillAt(tile) is { Works: not null } mill ? mill.Kind : null;
         internal float AvailableFor(FleetTruck truck) => truck?.Source?.Available(DestinationGrade(truck.Destination)) ?? 0;

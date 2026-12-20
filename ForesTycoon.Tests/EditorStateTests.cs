@@ -7,6 +7,35 @@ namespace ForesTycoon.Tests;
 public sealed class EditorStateTests
 {
     [Fact]
+    public void AllPhasesShowsAMatureTree()
+    {
+        Assert.Equal(TreeLifePhase.Mature, TreeAppearancePresentation.Phase(0));
+        Assert.Equal(TreeLifePhase.Seedling, TreeAppearancePresentation.Phase(1)); Assert.Equal(TreeLifePhase.Senescent, TreeAppearancePresentation.Phase(6));
+    }
+
+    [Fact]
+    public void AuthorsReadHungarianTexts()
+    {
+        var english = new System.Text.RegularExpressions.Regex(@"\b(the|of|and|from|with|per|over|in|now|yes|no|by|years?|trees?|tile|road|growth|points|linear|step|curve|current|height|diameter|crown)\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var shown = new List<(string Key, string? Text)>();
+        foreach (var e in GameWorld.RuleObjects.Entities) {
+            shown.Add((e.Id, e.Name)); shown.Add((e.Id, e.Help));
+            foreach (var f in e.Fields) {
+                string key = f.DeclaredBy + "." + f.Name; shown.Add((key, f.Display)); shown.Add((key, f.Help));
+                foreach (var o in f.Options) shown.Add((key + "." + o.Name, o.Display));
+            }
+            foreach (var r in e.Relations) { shown.Add((e.Id + "." + r.Name, r.Display)); shown.Add((e.Id + "." + r.Name, r.Help)); }
+            foreach (var a in e.Actions) { shown.Add((e.Id + "." + a.Name, a.Display)); shown.Add((e.Id + "." + a.Name, a.Help)); }
+            foreach (var c in e.Collections) { shown.Add((e.Id + "." + c.Name, c.Display)); shown.Add((e.Id + "." + c.Name, c.Help)); }
+        }
+        foreach (var f in RuleCurve.Families) { shown.Add(("curve." + f.Id, f.Name)); shown.Add(("curve." + f.Id, f.Help)); }
+        string left = string.Join("\n", shown.Where(s => s.Text != null && english.IsMatch(s.Text)).Select(s => s.Key + " = " + s.Text).Distinct());
+        Assert.True(left.Length == 0, left);
+        Assert.DoesNotContain(shown, s => s.Text?.Contains("Típusok ›") == true);
+    }
+
+    [Fact]
     public void BeforeEditHistorySupportsUndoRedoBranchingAndIgnoresUnchangedSnapshots()
     {
         var buffer = Numbers();
