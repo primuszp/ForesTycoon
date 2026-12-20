@@ -2,7 +2,7 @@
 
 2026. december 20. · alap: `ce5777d` · `ForesTycoon.Editor` 12 191 sor, `ForesTycoon.Editor.Core` 2 859 sor
 
-Állapot: **a review kész, a terv jóváhagyásra vár. A kód nem változott.**
+Állapot: **a B megközelítés jóváhagyva. Az 1. szakasz (H1–H23) elkészült, a 2–8. szakasz hátravan.**
 
 ## 1. Összkép
 

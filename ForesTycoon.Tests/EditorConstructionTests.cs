@@ -13,7 +13,6 @@ public sealed class EditorConstructionTests
     private static void Trees(SimulationWorld world, int tile, int count = 2) => world.Forest.IndividualTrees.Create(tile,
         new ForestStand(ForestSpecies.Oak, 60, .7f, 1), world.Forest.ForestYear, 42, authoredCount: count);
 
-    [Trait("Category", "Slow")]
     private static SimulationWorld OccupiedWorld()
     {
         var world = EmptyWorld();
@@ -43,6 +42,7 @@ public sealed class EditorConstructionTests
         }
     }
 
+    [Trait("Category", "Slow")]
     [Theory]
     [InlineData((byte)RoadPaving.Dirt, "DirtBuild")]
     [InlineData((byte)RoadPaving.Macadam, "MacadamBuild")]

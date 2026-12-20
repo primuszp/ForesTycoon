@@ -27,6 +27,34 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void AnOpenColourPickerIsNotInterruptedByTheLookRefresh()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend()); bool open = true, picker = true;
+        void Frame() {
+            ui.Update(1360, 960, 1360, 960, System.Numerics.Vector2.One, 1f / 60f);
+            editor.Draw(world, ref open);
+            ImGuiNET.ImGui.Begin("picker owner");
+            if (picker) ImGuiNET.ImGui.OpenPopup("picker");
+            if (ImGuiNET.ImGui.BeginPopup("picker")) { if (!picker) ImGuiNET.ImGui.CloseCurrentPopup(); ImGuiNET.ImGui.Text("colour"); ImGuiNET.ImGui.EndPopup(); }
+            ImGuiNET.ImGui.End(); ui.Render();
+        }
+        Frame(); Frame(); Frame(); world.ExecutePendingCommands(); Recolour(editor, "#123456");
+        Frame(); Frame(); Assert.False(world.HasQueuedOrRunningCommands);
+        picker = false; Frame(); Frame(); Frame(); world.ExecutePendingCommands();
+        Assert.Equal("#123456", world.RuleProjectDocument.World.GroundMaterials[0].Color);
+    }
+
+
+    [Fact]
+    public void AnObjectVariantIsToldApartFromItsTypeRule()
+    {
+        Assert.Equal("Haladás", RuleWorkspaceView.BoundName("Haladás", null));
+        Assert.Equal("Haladás · #7", RuleWorkspaceView.BoundName("Haladás", 7));
+    }
+
+
+    [Fact]
     public void AColourReachesTheTestWorldWithoutARebuild()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world); var map = world.Map;

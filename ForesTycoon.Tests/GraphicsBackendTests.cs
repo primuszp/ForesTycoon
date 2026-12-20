@@ -241,7 +241,7 @@ public sealed class GraphicsBackendTests
         Assert.Equal(1, backend.Disposals);
     }
 
-    private sealed class RecordingUiBackend : IUiRenderBackend
+    internal sealed class RecordingUiBackend : IUiRenderBackend
     {
         internal bool Initialized;
         internal int Draws, Disposals;

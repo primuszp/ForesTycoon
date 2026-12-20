@@ -96,7 +96,8 @@ internal sealed partial class RuleEditorView
         ruleWorkspace.FlushChanges(world);
         if (!ImGui.IsMouseDown(ImGuiMouseButton.Left) && !ImGui.IsAnyItemActive()) CompleteEdits();
         TrackHistory(world);
-        if (!history.IsEditing && stroke.Count == 0) RefreshLook(world);
+        // Applying hides the page for a moment, which would close an open colour picker: wait until it is closed.
+        if (!history.IsEditing && stroke.Count == 0 && !ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopup)) RefreshLook(world);
         if (world.GenerationCanCancel && ImGui.Button("Pályaépítés megszakítása")) world.CancelGeneration();
         if (!string.IsNullOrEmpty(world.GenerationError)) EditorStyle.Text(HudTheme.Bad, "A pályaépítés nem sikerült: " + world.GenerationError);
         ImGui.EndChild();

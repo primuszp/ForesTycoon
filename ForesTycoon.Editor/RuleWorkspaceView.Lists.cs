@@ -64,6 +64,9 @@ internal sealed partial class RuleWorkspaceView
         _ => kind
     };
 
+    /// <summary>A rule bound to one object carries its number, so it is not mistaken for the type rule it was copied from.</summary>
+    internal static string BoundName(string name, ulong? objectId) => objectId.HasValue ? name + " · #" + objectId : name;
+
     private string ResponseList(GameWorld world, string filter)
     {
         string first = null;
@@ -77,7 +80,7 @@ internal sealed partial class RuleWorkspaceView
             first ??= "behavior:" + members[0].Id;
             if (!open) continue;
             foreach (var g in members)
-                RuleCardEntry("behavior:" + g.Id, g.Name + (g.ObjectId.HasValue ? " · #" + g.ObjectId : ""), "Értéket számol", ui.Rules.CommonSelection == "behavior:" + g.Id, !g.Disabled,
+                RuleCardEntry("behavior:" + g.Id, BoundName(g.Name, g.ObjectId), "Értéket számol", ui.Rules.CommonSelection == "behavior:" + g.Id, !g.Disabled,
                     () => ShowCommonRule("behavior:" + g.Id), enabled => RequestResponseAvailability(g, enabled),
                     g.Disabled ? "Fix eredményt ad. Kattintás: az összefüggés visszakapcsolása." : "Kikapcsoláskor te választod ki a helyettesítő eredményt.");
             ImGui.TreePop();
@@ -105,7 +108,7 @@ internal sealed partial class RuleWorkspaceView
         string first = null;
         foreach (var g in ProcessGraphs().Where(g => Matches(filter, g.Name, g.Hook))) {
             string key = "behavior:" + g.Id; first ??= key;
-            if (ImGui.Selectable(g.Name + "##common-" + key, ui.Rules.CommonSelection == key)) ShowCommonRule(key);
+            if (ImGui.Selectable(BoundName(g.Name, g.ObjectId) + "##common-" + key, ui.Rules.CommonSelection == key)) ShowCommonRule(key);
             if (ImGui.IsItemHovered()) ImGui.SetTooltip(g.Hook + " · " + g.Kind);
         }
         if (first == null) EditorStyle.Text(HudTheme.Muted, filter.Length > 0 ? "Nincs találat." : "Még nincs folyamatkapcsolat.");
@@ -118,7 +121,7 @@ internal sealed partial class RuleWorkspaceView
         var model = behaviors.Document;
         foreach (var c in model.Controllers.Where(c => Matches(filter, c.Name, c.Kind))) {
             string key = "controllerId:" + c.Id; first ??= key;
-            if (ImGui.Selectable(c.Name + (c.ObjectId.HasValue ? " · #" + c.ObjectId : "") + "##common-" + key, ui.Rules.CommonSelection == key)) ShowCommonRule(key);
+            if (ImGui.Selectable(BoundName(c.Name, c.ObjectId) + "##common-" + key, ui.Rules.CommonSelection == key)) ShowCommonRule(key);
         }
         var missing = new[] { "forwarder", "processor", "truck" }.Where(kind => !model.Controllers.Any(c => c.Kind == kind && c.ObjectId == null)).ToArray();
         if (missing.Length > 0) {
