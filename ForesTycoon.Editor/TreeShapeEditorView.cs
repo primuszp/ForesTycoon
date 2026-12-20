@@ -141,33 +141,30 @@ internal sealed class TreeShapeEditorView(EditorPageContext context) : IDisposab
         float labelWidth = Math.Max(EditorStyle.LabelWidth(), ImGui.CalcTextSize(e.Label).X + ImGui.GetStyle().ItemInnerSpacing.X);
         ImGui.SetNextItemWidth(Math.Max(60, ImGui.GetContentRegionAvail().X - labelWidth - resetWidth));
         bool changed = false;
-        ImGui.PushStyleColor(ImGuiCol.FrameBg, own ? EditorStyle.Fade(HudTheme.AmberAccent, .14f) : ImGui.GetStyle().Colors[(int)ImGuiCol.FrameBg]);
-        if (e.Options != null)
+        bool finished = Overridable(own, "alap", "Saját érték törlése: ismét az örökölt érték érvényes.", () =>
         {
-            int choice = Math.Clamp((int)Math.Round(value), 0, e.Options.Length - 1);
-            if (ImGui.Combo(e.Label, ref choice, e.Options, e.Options.Length)) { value = choice; changed = true; }
-        }
-        else if (e.Integer)
-        {
-            int v = (int)Math.Round(value);
-            if (ImGui.SliderInt(e.Label, ref v, (int)e.Min, (int)e.Max, "%d", ImGuiSliderFlags.AlwaysClamp)) { value = v; changed = true; }
-        }
-        else
-        {
-            float v = (float)value;
-            string format = Math.Abs(e.Max - e.Min) >= 20 ? "%.0f" : Math.Abs(e.Max - e.Min) >= 2 ? "%.2f" : "%.3f";
-            if (ImGui.SliderFloat(e.Label, ref v, (float)e.Min, (float)e.Max, format, ImGuiSliderFlags.AlwaysClamp)) { value = Math.Round(v, 4); changed = true; }
-        }
-        ImGui.PopStyleColor();
-        bool finished = ImGui.IsItemDeactivatedAfterEdit() || changed && e.Options != null;
-        if (ImGui.IsItemHovered()) hoveredShapeLevel = BranchLevel(e);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip(e.Help + (own ? "\n\nEbben a szintben saját érték." : "\n\nÖrökölt érték; módosításkor saját értékké válik."));
-        if (changed) scene.SetShapeParameter(sp, ShapePhaseKey, e.Name, value);
-        if (own)
-        {
-            ImGui.SameLine(0, 4);
-            if (EditorStyle.QuietButton("alap", "Saját érték törlése: ismét az örökölt érték érvényes.")) { scene.SetShapeParameter(sp, ShapePhaseKey, e.Name, null); finished = true; }
-        }
+            if (e.Options != null)
+            {
+                int choice = Math.Clamp((int)Math.Round(value), 0, e.Options.Length - 1);
+                if (ImGui.Combo(e.Label, ref choice, e.Options, e.Options.Length)) { value = choice; changed = true; }
+            }
+            else if (e.Integer)
+            {
+                int v = (int)Math.Round(value);
+                if (ImGui.SliderInt(e.Label, ref v, (int)e.Min, (int)e.Max, "%d", ImGuiSliderFlags.AlwaysClamp)) { value = v; changed = true; }
+            }
+            else
+            {
+                float v = (float)value;
+                string format = Math.Abs(e.Max - e.Min) >= 20 ? "%.0f" : Math.Abs(e.Max - e.Min) >= 2 ? "%.2f" : "%.3f";
+                if (ImGui.SliderFloat(e.Label, ref v, (float)e.Min, (float)e.Max, format, ImGuiSliderFlags.AlwaysClamp)) { value = Math.Round(v, 4); changed = true; }
+            }
+            bool done = ImGui.IsItemDeactivatedAfterEdit() || changed && e.Options != null;
+            if (ImGui.IsItemHovered()) hoveredShapeLevel = BranchLevel(e);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(e.Help + (own ? "\n\nEbben a szintben saját érték." : "\n\nÖrökölt érték; módosításkor saját értékké válik."));
+            if (changed) scene.SetShapeParameter(sp, ShapePhaseKey, e.Name, value);
+            return done;
+        }, () => scene.SetShapeParameter(sp, ShapePhaseKey, e.Name, null));
         ImGui.PopID();
         return finished;
     }
@@ -204,19 +201,16 @@ internal sealed class TreeShapeEditorView(EditorPageContext context) : IDisposab
             ImGui.PushID(label);
             bool own = Get(read) != null;
             var rgb = new System.Numerics.Vector3(current.R / 255f, current.G / 255f, current.B / 255f);
-            ImGui.BeginDisabled(!enabled);
-            ImGui.PushStyleColor(ImGuiCol.FrameBg, own ? EditorStyle.Fade(HudTheme.AmberAccent, .14f) : ImGui.GetStyle().Colors[(int)ImGuiCol.FrameBg]);
-            if (ImGui.ColorEdit3(label, ref rgb, ImGuiColorEditFlags.DisplayHex | ImGuiColorEditFlags.PickerHueWheel))
-                scene.SetSpeciesColour(sp, channel, Hex(new Vec4(rgb, 1)));
-            ImGui.PopStyleColor();
-            finished |= ImGui.IsItemDeactivatedAfterEdit();
-            ImGui.EndDisabled();
-            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(help + (own ? "\n\nSaját szín." : "\n\nBeépített szín; módosításkor saját színné válik."));
-            if (own)
+            finished |= Overridable(own, "alap", "Vissza a beépített színre.", () =>
             {
-                ImGui.SameLine(0, 4);
-                if (EditorStyle.QuietButton("alap", "Vissza a beépített színre.")) { scene.SetSpeciesColour(sp, channel, null); finished = true; }
-            }
+                ImGui.BeginDisabled(!enabled);
+                if (ImGui.ColorEdit3(label, ref rgb, ImGuiColorEditFlags.DisplayHex | ImGuiColorEditFlags.PickerHueWheel))
+                    scene.SetSpeciesColour(sp, channel, Hex(new Vec4(rgb, 1)));
+                bool done = ImGui.IsItemDeactivatedAfterEdit();
+                ImGui.EndDisabled();
+                if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(help + (own ? "\n\nSaját szín." : "\n\nBeépített szín; módosításkor saját színné válik."));
+                return done;
+            }, () => scene.SetSpeciesColour(sp, channel, null));
             ImGui.PopID();
         }
         ImGui.PushItemWidth(-EditorStyle.LabelWidth());
@@ -229,15 +223,13 @@ internal sealed class TreeShapeEditorView(EditorPageContext context) : IDisposab
         Row("Kéreg színe", "A törzs és az ágak színe; a minta erre rajzolódik.", shown.Bark, c => c.Bark, SpeciesColourChannel.Bark);
         int pattern = Math.Max(0, Array.IndexOf(BarkPatternCodes, traits.Pattern));
         bool ownPattern = colours?.BarkPattern != null;
-        ImGui.PushStyleColor(ImGuiCol.FrameBg, ownPattern ? EditorStyle.Fade(HudTheme.AmberAccent, .14f) : ImGui.GetStyle().Colors[(int)ImGuiCol.FrameBg]);
-        if (ImGui.Combo("Kéregminta", ref pattern, BarkPatternLabels, BarkPatternLabels.Length)) { scene.SetSpeciesColour(sp, SpeciesColourChannel.BarkPattern, TreeColoursDefinition.BarkPatterns[pattern]); finished = true; }
-        ImGui.PopStyleColor();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("A játék shaderében rajzolt kéregfelület. Közelről, nagyítva látszik a legjobban.");
-        if (ownPattern)
+        finished |= Overridable(ownPattern, "alap##pattern", "Vissza a beépített mintára.", () =>
         {
-            ImGui.SameLine(0, 4);
-            if (EditorStyle.QuietButton("alap##pattern", "Vissza a beépített mintára.")) { scene.SetSpeciesColour(sp, SpeciesColourChannel.BarkPattern, null); finished = true; }
-        }
+            bool picked = ImGui.Combo("Kéregminta", ref pattern, BarkPatternLabels, BarkPatternLabels.Length);
+            if (picked) scene.SetSpeciesColour(sp, SpeciesColourChannel.BarkPattern, TreeColoursDefinition.BarkPatterns[pattern]);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("A játék shaderében rajzolt kéregfelület. Közelről, nagyítva látszik a legjobban.");
+            return picked;
+        }, () => scene.SetSpeciesColour(sp, SpeciesColourChannel.BarkPattern, null));
         Row("Holtfa színe", "Az elpusztult, álló és kidőlt fa színe.", shown.Dead, c => c.Dead, SpeciesColourChannel.Dead);
         ImGui.PopItemWidth();
         ImGui.Spacing();

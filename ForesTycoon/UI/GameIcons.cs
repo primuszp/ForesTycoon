@@ -22,6 +22,15 @@ namespace ForesTycoon
     /// </summary>
     internal static class GameIcons
     {
+        /// <summary>The icon of a tree species, alike on the HUD and on the editor's forest map.</summary>
+        internal static GameIcon ForSpecies(ForesTycoon.Ecology.ForestSpecies species) => species switch
+        {
+            ForesTycoon.Ecology.ForestSpecies.Birch => GameIcon.Birch,
+            ForesTycoon.Ecology.ForestSpecies.Oak or ForesTycoon.Ecology.ForestSpecies.SessileOak or ForesTycoon.Ecology.ForestSpecies.TurkeyOak => GameIcon.Oak,
+            ForesTycoon.Ecology.ForestSpecies.Beech or ForesTycoon.Ecology.ForestSpecies.Maple or ForesTycoon.Ecology.ForestSpecies.Ash => GameIcon.Beech,
+            _ => ForesTycoon.Ecology.ForestSpeciesTraits.For(species).Conifer ? GameIcon.Spruce
+                : ForesTycoon.Ecology.ForestSpeciesTraits.For(species).Shrub ? GameIcon.Birch : GameIcon.Beech
+        };
         internal static readonly uint Leaf = Rgb(118, 176, 72);
         internal static readonly uint DarkLeaf = Rgb(62, 118, 58);
         internal static readonly uint Wood = Rgb(170, 118, 66);

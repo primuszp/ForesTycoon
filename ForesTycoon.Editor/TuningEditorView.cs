@@ -50,8 +50,8 @@ internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesVi
     }
 
     private static readonly (string Name, string Help)[] SurfaceNames = {
-        ("Aszfalt", "Burkolt út: drága, alig kopik és romlik."), ("Makadám", "Zúzottkő út: olcsóbb, esőben gyorsan romlik."),
-        ("Földút", "Épített földút: a járhatóságát a talaj és a talajvíz adja."), ("Közelítőnyom", "Ideiglenes nyom a gépeknek; a forgalom vájja, idővel benő.") };
+        (WorldEditorWidgets.PavingName("Asphalt"), "Burkolt út: drága, alig kopik és romlik."), (WorldEditorWidgets.PavingName("Macadam"), "Zúzottkő út: olcsóbb, esőben gyorsan romlik."),
+        (WorldEditorWidgets.PavingName("Dirt"), "Épített földút: a járhatóságát a talaj és a talajvíz adja."), (WorldEditorWidgets.PavingName("Trail"), "Ideiglenes nyom a gépeknek; a forgalom vájja, idővel benő.") };
     private static readonly (string Label, string Effect, string[] Keys)[] SurfaceRows = {
         ("Építési költség (eFt/csempe)", "Gazdaság: kiadás építéskor.", new[] { "AsphaltBuild", "MacadamBuild", "DirtBuild", "TrailCost" }),
         ("Romlás szárazon (állapot/év)", "Időjárási útromlás csapadék nélkül.", new[] { "AsphaltWeather", "MacadamWeather", "DirtWeather", null }),

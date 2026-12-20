@@ -520,14 +520,7 @@ namespace ForesTycoon
             }
         }
 
-        private static GameIcon SpeciesIcon(ForestSpecies species) => species switch
-        {
-            ForestSpecies.Birch => GameIcon.Birch,
-            ForestSpecies.Oak or ForestSpecies.SessileOak or ForestSpecies.TurkeyOak => GameIcon.Oak,
-            ForestSpecies.Beech or ForestSpecies.Maple or ForestSpecies.Ash => GameIcon.Beech,
-            _ => ForestSpeciesTraits.For(species).Conifer ? GameIcon.Spruce
-                : ForestSpeciesTraits.For(species).Shrub ? GameIcon.Birch : GameIcon.Beech
-        };
+        private static GameIcon SpeciesIcon(ForestSpecies species) => GameIcons.ForSpecies(species);
 
         private static string Capitalize(string text) => string.IsNullOrEmpty(text) ? text : char.ToUpper(text[0]) + text[1..];
 

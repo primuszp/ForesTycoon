@@ -63,8 +63,7 @@ internal sealed class SoilEditorView(EditorPageContext context)
                 Row("Név", "Megjelenik a térképen és a játékban.", () => { string n = type.Name; if (ImGui.InputText("##name", ref n, 80) && n.Trim().Length > 0) scene.Edit(type, edited => edited.Name = n.Trim()); Done(); });
                 Row("Szín", "A térkép színe.", () =>
                 {
-                    var c = Colour(type.Color); var rgb = new System.Numerics.Vector3(c.X, c.Y, c.Z);
-                    if (ImGui.ColorEdit3("##colour", ref rgb, ImGuiColorEditFlags.NoInputs)) scene.Edit(type, edited => edited.Color = Hex(new Vec4(rgb, 1))); Done();
+                    ColourField("##colour", type.Color, hex => scene.Edit(type, edited => edited.Color = hex)); Done();
                 });
                 Row("Teherbírás (0–1)", "Földút és közelítőnyom járhatósága átázva: talaj.teherbírás a járhatósági szabályban.", () => { Unit("##bearing", () => type.BearingCapacity, v => scene.Edit(type, edited => edited.BearingCapacity = v)); Done(); });
                 Row("Termékenység (0–1)", "Termőhelyi alkalmasság: a fák növekedése és egészsége.", () => { Unit("##fertility", () => type.Fertility, v => scene.Edit(type, edited => edited.Fertility = v)); Done(); });
@@ -132,8 +131,7 @@ internal sealed class SoilEditorView(EditorPageContext context)
         {
             var h = shown[i];
             ImGui.PushID("horizon" + i);
-            var c = Colour(h.Color); var rgb = new System.Numerics.Vector3(c.X, c.Y, c.Z);
-            if (ImGui.ColorEdit3("##colour", ref rgb, ImGuiColorEditFlags.NoInputs)) scene.SetHorizonColour(type, i, Hex(new Vec4(rgb, 1)));
+            ColourField("##colour", h.Color, hex => scene.SetHorizonColour(type, i, hex));
             ImGui.SameLine();
             string name = h.Name; ImGui.SetNextItemWidth(ImGui.GetFontSize() * 11);
             if (ImGui.InputText("##name", ref name, 40) && name.Trim().Length > 0) scene.SetHorizonName(type, i, name);

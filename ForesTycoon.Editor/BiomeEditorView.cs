@@ -63,8 +63,7 @@ internal sealed class BiomeEditorView(EditorPageContext context, MapEditorView m
                 Row("Név", "A térképen, a csempeadatoknál és a játékban.", () => { string n = biome.Name; if (ImGui.InputText("##name", ref n, 60) && n.Trim().Length > 0) scene.Edit(biome, edited => edited.Name = n.Trim()); });
                 Row("Szín", "A Biom térképréteg színe.", () =>
                 {
-                    var c = Colour(biome.Color); var rgb = new System.Numerics.Vector3(c.X, c.Y, c.Z);
-                    if (ImGui.ColorEdit3("##colour", ref rgb, ImGuiColorEditFlags.NoInputs)) scene.Edit(biome, edited => edited.Color = Hex(new Vec4(rgb, 1)));
+                    ColourField("##colour", biome.Color, hex => scene.Edit(biome, edited => edited.Color = hex));
                 });
                 Row("Magassági öv", "Ebben az övben fordul elő. Az övek határa a Térkép · Magassági övek rétegen állítható.", () =>
                 {
@@ -137,8 +136,7 @@ internal sealed class BiomeEditorView(EditorPageContext context, MapEditorView m
                 Row("Név", "A biomok felszínválasztójában.", () => { string n = material.Name; if (ImGui.InputText("##name", ref n, 60) && n.Trim().Length > 0) scene.Edit(material, edited => edited.Name = n.Trim()); });
                 Row("Szín", "A talaj alapszíne; a játék a szomszédos csempék színével keveri, és nagy foltokban kissé világosítja, sötétíti.", () =>
                 {
-                    var c = Colour(material.Color); var rgb = new System.Numerics.Vector3(c.X, c.Y, c.Z);
-                    if (ImGui.ColorEdit3("##colour", ref rgb, ImGuiColorEditFlags.NoInputs)) scene.Edit(material, edited => edited.Color = Hex(new Vec4(rgb, 1)));
+                    ColourField("##colour", material.Color, hex => scene.Edit(material, edited => edited.Color = hex));
                 });
                 Row("Minta", "A felszín apró részletei a játékban: fűszálak, homokfodrok, sziklarepedések, kavicsok…", () =>
                 {

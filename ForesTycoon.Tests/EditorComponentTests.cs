@@ -5,6 +5,20 @@ namespace ForesTycoon.Tests;
 public sealed class EditorComponentTests
 {
     [Fact]
+    public void EveryRoadSurfaceHasOneHungarianName()
+    {
+        Assert.Equal("Aszfalt", WorldEditorWidgets.PavingName("Asphalt")); Assert.Equal("Makadám", WorldEditorWidgets.PavingName("Macadam"));
+        Assert.Equal("Földút", WorldEditorWidgets.PavingName("Dirt")); Assert.Equal("Közelítőnyom", WorldEditorWidgets.PavingName("Trail"));
+    }
+
+    [Fact]
+    public void TheMapAndTheHudShowTheSameSpeciesIcon()
+    {
+        Assert.Equal(GameIcon.Spruce, GameIcons.ForSpecies(ForestSpecies.Larch)); Assert.Equal(GameIcon.Oak, GameIcons.ForSpecies(ForestSpecies.TurkeyOak));
+        Assert.Equal(GameIcon.Birch, GameIcons.ForSpecies(ForestSpecies.Birch)); Assert.Equal(GameIcon.Beech, GameIcons.ForSpecies(ForestSpecies.Ash));
+    }
+
+    [Fact]
     public void CatalogReloadInvalidatesSearchButDoesNotOverwriteDocumentTuning()
     {
         var tuning = new EditorTuning(); tuning.Set("DieselPrice", 1.2);

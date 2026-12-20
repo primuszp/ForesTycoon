@@ -36,6 +36,37 @@ internal static class WorldEditorWidgets
             return new((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, 1);
         return new(.5f, .5f, .5f, 1);
     }
+    /// <summary>A colour swatch that opens a picker; <paramref name="set"/> gets the new colour as #RRGGBB.</summary>
+    internal static bool ColourField(string id, string hex, Action<string> set)
+    {
+        var c = Colour(hex); var rgb = new System.Numerics.Vector3(c.X, c.Y, c.Z);
+        if (!ImGui.ColorEdit3(id, ref rgb, ImGuiColorEditFlags.NoInputs)) return false;
+        set(Hex(new Vec4(rgb, 1))); return true;
+    }
+    internal static string PavingName(string surface) => surface switch { "Asphalt" => "Aszfalt", "Macadam" => "Makadám", "Dirt" => "Földút", _ => "Közelítőnyom" };
+    /// <summary>
+    /// A field that may hold an own value over a built-in one: tinted while own, followed by a reset. Returns true when an
+    /// edit finished or the value was reset.
+    /// </summary>
+    internal static bool Overridable(bool own, string resetId, string resetHelp, Func<bool> field, Action reset)
+    {
+        ImGui.PushStyleColor(ImGuiCol.FrameBg, own ? EditorStyle.Fade(HudTheme.AmberAccent, .14f) : ImGui.GetStyle().Colors[(int)ImGuiCol.FrameBg]);
+        bool finished = field();
+        ImGui.PopStyleColor();
+        if (!own) return finished;
+        ImGui.SameLine(0, 4);
+        if (!EditorStyle.QuietButton(resetId, resetHelp)) return finished;
+        reset(); return true;
+    }
+    /// <summary>A colour ramp from <paramref name="low"/> to <paramref name="high"/>.</summary>
+    internal static void GradientLegend(string low, string high, Vec4 from, Vec4 to)
+    {
+        var draw = ImGui.GetWindowDrawList();
+        ImGui.TextUnformatted(low); ImGui.SameLine();
+        Vec2 at = ImGui.GetCursorScreenPos() + new Vec2(0, 3);
+        draw.AddRectFilledMultiColor(at, at + new Vec2(200, 14), EditorStyle.U(from), EditorStyle.U(to), EditorStyle.U(to), EditorStyle.U(from));
+        ImGui.Dummy(new Vec2(204, 20)); ImGui.SameLine(); ImGui.TextUnformatted(high);
+    }
     internal static string Hex(Vec4 c) => $"#{(int)(c.X * 255):X2}{(int)(c.Y * 255):X2}{(int)(c.Z * 255):X2}";
 
     /// <summary>A three-column parameter table: name, value, where it acts. Returns true when an edit was finished.</summary>
@@ -86,13 +117,6 @@ internal static class WorldEditorWidgets
         }
     }
 
-    internal static void MapLegendTraffic()
-    {
-        var draw = ImGui.GetWindowDrawList();
-        ImGui.TextUnformatted("nehezen járható (0)"); ImGui.SameLine();
-        Vec2 at = ImGui.GetCursorScreenPos() + new Vec2(0, 3);
-        draw.AddRectFilledMultiColor(at, at + new Vec2(200, 14), EditorStyle.U(TrafficColour(0)), EditorStyle.U(TrafficColour(1)), EditorStyle.U(TrafficColour(1)), EditorStyle.U(TrafficColour(0)));
-        ImGui.Dummy(new Vec2(204, 20)); ImGui.SameLine(); ImGui.TextUnformatted("jól járható (1) · szürke: burkolt út");
-    }
+    internal static void MapLegendTraffic() => GradientLegend("nehezen járható (0)", "jól járható (1) · szürke: burkolt út", TrafficColour(0), TrafficColour(1));
 
 }

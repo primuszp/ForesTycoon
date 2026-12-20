@@ -21,6 +21,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
     private ref MapLayer mapLayer => ref context.Ui.Map.Layer;
     private ref int brushSoil => ref context.Ui.Map.BrushSoil;
     private ref int brushSize => ref context.Ui.Map.BrushSize;
+    private void BrushSize() { ImGui.SetNextItemWidth(-60); ImGui.SliderInt("Méret", ref brushSize, 1, 6); }
     private ref int selectedTile => ref context.Ui.Map.SelectedTile;
     private ref int selectedSoilType => ref context.Ui.Soils.Selected;
     private ref int seedEdit => ref context.Ui.Map.Seed;
@@ -151,14 +152,14 @@ internal sealed partial class MapEditorView(EditorPageContext context)
                 var type = scene.World.SoilTypes[i];
                 if (SoilSwatch(type, i == brushSoil, "brush" + i)) brushSoil = i;
             }
-            ImGui.SetNextItemWidth(-60); ImGui.SliderInt("Méret", ref brushSize, 1, 6);
+            BrushSize();
         }
         else if (mapLayer == MapLayer.Elevation)
         {
             EditorStyle.Section("Ecset");
             ImGui.TextWrapped("Húzással egy lépcsőt emel vagy süllyeszt; a simítás az átlaghoz igazít. A szomszédos sarkok legfeljebb egy lépcsőnyire térnek el.");
             ImGui.RadioButton("Emelés", ref elevationTool, 0); ImGui.SameLine(); ImGui.RadioButton("Süllyesztés", ref elevationTool, 1); ImGui.SameLine(); ImGui.RadioButton("Simítás", ref elevationTool, 2);
-            ImGui.SetNextItemWidth(-60); ImGui.SliderInt("Méret", ref brushSize, 1, 6);
+            BrushSize();
         }
         else if (mapLayer == MapLayer.Zones) ZonePanel(world);
         else if (mapLayer == MapLayer.Water)
@@ -174,7 +175,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
                 ImGui.TextWrapped("A forrás folyamatosan vizet ad a csempe felszínéhez. A víz a szintkülönbség szerint folyik: lejtőn lefelé, sík terepen szétterül, árokban végigfolyik, felfelé soha; ha a meder nem győzi, kiönt.");
             }
             if (scene.World.Springs.Count > 0) EditorStyle.Text(HudTheme.Muted, $"{scene.World.Springs.Count} forrás a pályán (fehér pont).");
-            ImGui.SetNextItemWidth(-60); ImGui.SliderInt("Méret", ref brushSize, 1, 6);
+            BrushSize();
         }
         else if (mapLayer == MapLayer.Forest)
         {
@@ -202,7 +203,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
                     if (ImGui.Selectable("Kivágás (helyben maradó faanyag)", brushSpecies == -2)) brushSpecies = -2;
                     for (int i = 0; i < scene.World.Species.Count; i++)
                         if (ColourSwatch(scene.World.Species[i].Name, SpeciesColour(scene.World.Species[i].Id), i == brushSpecies, "species" + i)) brushSpecies = i;
-                    ImGui.SetNextItemWidth(-60); ImGui.SliderInt("Méret", ref brushSize, 1, 6);
+                    BrushSize();
                 }
             }
         }
@@ -455,8 +456,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         {
             var zone = zones[i];
             ImGui.PushID("zone" + i);
-            var c = Colour(zone.Color); var rgb = new System.Numerics.Vector3(c.X, c.Y, c.Z);
-            if (ImGui.ColorEdit3("##colour", ref rgb, ImGuiColorEditFlags.NoInputs)) scene.Edit(zone, edited => edited.Color = Hex(new Vec4(rgb, 1)));
+            ColourField("##colour", zone.Color, hex => scene.Edit(zone, edited => edited.Color = hex));
             ImGui.SameLine();
             string name = zone.Name; ImGui.SetNextItemWidth(zones.Count > 1 ? -(EditorStyle.ButtonWidth("Törlés") + 8) : -1);
             if (ImGui.InputText("##name", ref name, 40) && name.Trim().Length > 0) scene.Edit(zone, edited => edited.Name = name.Trim());
@@ -495,7 +495,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         }
         if (mapLayer == MapLayer.Tracks)
         {
-            Legend(new[] { (Macadam, "Makadám"), (Asphalt, "Aszfalt"), (Dirt, "Földút"), (Trail, "Közelítőnyom") });
+            Legend(new[] { (Macadam, PavingName("Macadam")), (Asphalt, PavingName("Asphalt")), (Dirt, PavingName("Dirt")), (Trail, PavingName("Trail")) });
             Legend(new[] { (RailColour, "Kisvasút"), (HudTheme.Good, "Rakodó"), (HudTheme.AmberAccent, "Üzem"), (HudTheme.Info, "Gépudvar") });
             return;
         }
@@ -535,10 +535,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
             MapLayer.Water => ("száraz", "100+ mm felszíni víz · sötétkék: tó", new Vec4(0.42f, 0.42f, 0.36f, 1), new Vec4(0.30f, 0.62f, 0.95f, 1)),
             _ => ("nehezen járható (0)", "jól járható (1)", TrafficColour(0), TrafficColour(1))
         };
-        ImGui.TextUnformatted(Low); ImGui.SameLine();
-        Vec2 at = ImGui.GetCursorScreenPos() + new Vec2(0, 3);
-        draw.AddRectFilledMultiColor(at, at + new Vec2(200, 14), EditorStyle.U(A), EditorStyle.U(B), EditorStyle.U(B), EditorStyle.U(A));
-        ImGui.Dummy(new Vec2(204, 20)); ImGui.SameLine(); ImGui.TextUnformatted(High);
+        GradientLegend(Low, High, A, B);
         if (mapLayer == MapLayer.Trafficability) { ImGui.SameLine(0, 18); EditorStyle.Text(HudTheme.Muted, "szürke: burkolt út"); }
     }
 

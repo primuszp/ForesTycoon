@@ -89,13 +89,7 @@ internal sealed partial class MapEditorView
             for (int tile = 0; tile < world.Map.Tiles.Count; tile++) {
                 var species = world.TileSpecies(tile);
                 if (species == ForestSpecies.None) continue;
-                var icon = species switch {
-                    ForestSpecies.Spruce or ForestSpecies.Fir or ForestSpecies.Pine or ForestSpecies.Larch => GameIcon.Spruce,
-                    ForestSpecies.Birch => GameIcon.Birch,
-                    ForestSpecies.Oak or ForestSpecies.SessileOak or ForestSpecies.TurkeyOak => GameIcon.Oak,
-                    _ => GameIcon.Beech
-                };
-                GameIcons.Draw(draw, icon, TileCentre(tile) - new Vec2(cell * .42f), cell * .84f, EditorStyle.U(1, 1, 1, .85f));
+                GameIcons.Draw(draw, GameIcons.ForSpecies(species), TileCentre(tile) - new Vec2(cell * .42f), cell * .84f, EditorStyle.U(1, 1, 1, .85f));
             }
         }
         foreach (int tile in world.Map.RoadTiles) DrawNetworkTile(world, draw, tile);
@@ -288,7 +282,7 @@ internal sealed partial class MapEditorView
         for (int i = 0; i < scene.World.Depots.Count; i++) Row("depot", i, $"Telephely #{scene.World.Depots[i]}" + (i == 0 ? " · járműpark" : ""));
         for (int i = 0; i < scene.World.Sawmills.Count; i++) Row("mill", i, $"{scene.World.IndustryKinds.GetValueOrDefault(scene.World.Sawmills[i]).Label()} #{scene.World.Sawmills[i]}");
         for (int i = 0; i < scene.World.Roads.Count; i++)
-            Row("road", i, $"{(scene.World.Roads[i].Surface switch { "Asphalt" => "Aszfalt", "Macadam" => "Makadám", "Dirt" => "Földút", _ => "Közelítőnyom" })} #{scene.World.Roads[i].From} → #{scene.World.Roads[i].To}");
+            Row("road", i, $"{PavingName(scene.World.Roads[i].Surface)} #{scene.World.Roads[i].From} → #{scene.World.Roads[i].To}");
         if (additions == 0) {
             ImGui.PushTextWrapPos(0);
             EditorStyle.Text(HudTheme.Muted, scene.World.InitialState != null ? "A rögzített utak és épületek megmaradnak. Itt vehetsz fel újakat." : "Még nincs út vagy épület.");
