@@ -6,6 +6,9 @@ namespace ForesTycoon.Editor.Core;
 
 internal enum TuningInputKind { Toggle, Choice, Count, Number }
 
+/// <summary>What one number field may store and how it is drawn. A null default draws no "changed" mark; a zero speed drags by the range.</summary>
+internal readonly record struct NumberSpec(double Min, double Max, double? Default, TuningInputKind Kind, string Format, string[] Choices, double Speed = 0);
+
 /// <summary>Which field edits a game number, and which values that field may store.</summary>
 internal static class TuningInput
 {
@@ -16,11 +19,13 @@ internal static class TuningInput
         "ProcessorSteeringModel" => ["Kerékkormányzás", "Alvázcsuklós kormányzás"],
         _ => []
     };
-    internal static double Accept(RuleParameter p, double value)
+    internal static NumberSpec Spec(RuleParameter p) => new(p.Min, p.Max, p.Default, Kind(p), "%.6g", Choices(p.Key));
+    internal static double Accept(RuleParameter p, double value) => Accept(Spec(p), value);
+    internal static double Accept(NumberSpec spec, double value)
     {
         // The slider works in single precision; returning to the default must not leave a rounding difference.
-        if (value == (float)p.Default) return p.Default;
-        if (Kind(p) != TuningInputKind.Number) value = Math.Round(value);
-        return Math.Clamp(value, p.Min, p.Max);
+        if (spec.Default is double exact && value == (float)exact) return exact;
+        if (spec.Kind != TuningInputKind.Number) value = Math.Round(value);
+        return Math.Clamp(value, spec.Min, spec.Max);
     }
 }

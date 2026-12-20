@@ -57,11 +57,12 @@ internal static class WorldEditorWidgets
     }
     internal static void Number(string id, Func<double> get, Action<double> set, double step, string format, double min = 0, double max = 1e9)
     {
-        double v = get(); if (ImGui.InputDouble(id, ref v, step, step * 10, format)) set(Math.Clamp(v, min, max));
+        // One step of the old +/- buttons is five pixels of drag.
+        EditorFields.Number(id, get(), new(min, max, null, TuningInputKind.Number, format, [], step / 5), set);
     }
     internal static void Unit(string id, Func<double> get, Action<double> set)
     {
-        float v = (float)get(); if (ImGui.SliderFloat(id, ref v, 0, 1, "%.2f")) set(Math.Round(v, 3));
+        EditorFields.Number(id, get(), new(0, 1, null, TuningInputKind.Number, "%.2f", [], .005), v => set(Math.Round(v, 3)));
     }
 
     internal static bool Matches(string filter, params string[] texts) => filter.Length == 0 || texts.Any(t => t.Contains(filter, StringComparison.OrdinalIgnoreCase));

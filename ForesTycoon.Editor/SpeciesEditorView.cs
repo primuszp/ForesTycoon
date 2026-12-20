@@ -60,7 +60,7 @@ internal sealed class SpeciesEditorView(EditorPageContext context, TreeShapeEdit
             Row("Szárazságérzékenység", "A vízválasz kitevője: kisebb érték, jobb aszálytűrés.", () => Number("##dry", () => sp.DrySensitivity, v => scene.Edit(sp, edited => edited.DrySensitivity = v), .05, "%.2f", .01, 5));
             Row("Érett magasság (m)", "A kifejlett fa jellemző magassága.", () => Number("##mh", () => sp.MatureHeight, v => scene.Edit(sp, edited => edited.MatureHeight = v), 1, "%.1f", .5, 100));
             Row("Legnagyobb magasság (m)", "Eddig nőhet; a növekedés itt áll meg.", () => Number("##xh", () => sp.MaxHeight, v => scene.Edit(sp, edited => edited.MaxHeight = v), 1, "%.1f", .5, 100));
-            Row("Egyedszám csempénként", "Ennyi fa fér el egy teljes állományban.", () => { int v = sp.Capacity; if (ImGui.InputInt("##cap", ref v)) scene.Edit(sp, edited => edited.Capacity = Math.Clamp(v, 1, 64)); });
+            Row("Egyedszám csempénként", "Ennyi fa fér el egy teljes állományban.", () => EditorFields.Number("##cap", sp.Capacity, new(1, 64, null, TuningInputKind.Count, "%d", [], .1), v => scene.Edit(sp, edited => edited.Capacity = (int)v)));
             Row("Fasűrűség", "Kinyerhető faanyag a fatömegből (lucfenyőhöz viszonyítva).", () => Number("##density", () => sp.WoodDensity, v => scene.Edit(sp, edited => edited.WoodDensity = v), .05, "%.2f", .01, 5));
         });
         if (changed)

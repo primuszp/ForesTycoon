@@ -36,31 +36,7 @@ internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
     private bool Input(GameRuleDefinition rule, int index, string id)
     {
         var p = rule.Parameters[index];
-        void Set(double value) => SetParameter(rule, index, TuningInput.Accept(p, value));
-        if (p.Changed) ImGui.PushStyleColor(ImGuiCol.Text, HudTheme.AmberAccent);
-        bool finished = false;
-        switch (TuningInput.Kind(p)) {
-            case TuningInputKind.Toggle:
-                bool on = p.Value >= .5;
-                if (finished = ImGui.Checkbox(id, ref on)) Set(on ? 1 : 0);
-                break;
-            case TuningInputKind.Choice:
-                string[] choices = TuningInput.Choices(p.Key); int choice = (int)Math.Round(p.Value);
-                if (finished = ImGui.Combo(id, ref choice, choices, choices.Length)) Set(choice);
-                break;
-            case TuningInputKind.Count:
-                int count = (int)Math.Round(p.Value);
-                if (ImGui.DragInt(id, ref count, .03f, (int)p.Min, (int)p.Max, "%d", ImGuiSliderFlags.AlwaysClamp)) Set(count);
-                finished = ImGui.IsItemDeactivatedAfterEdit();
-                break;
-            default:
-                float value = (float)p.Value, speed = (float)Math.Max(Math.Abs(p.Value) * 0.005, (p.Max - p.Min) * 0.0005);
-                if (ImGui.DragFloat(id, ref value, speed, (float)p.Min, (float)p.Max, "%.6g", ImGuiSliderFlags.AlwaysClamp)) Set(value);
-                finished = ImGui.IsItemDeactivatedAfterEdit();
-                break;
-        }
-        if (p.Changed) ImGui.PopStyleColor();
-        return finished;
+        return EditorFields.Number(id, p.Value, TuningInput.Spec(p), value => SetParameter(rule, index, value));
     }
     private static string InputHelp(RuleParameter p) => TuningInput.Kind(p) is TuningInputKind.Count or TuningInputKind.Number
         ? "Húzás: hangolás · Ctrl+kattintás: beírás" : "Kattints a módosításhoz.";

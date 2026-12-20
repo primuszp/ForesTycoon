@@ -65,31 +65,15 @@ internal sealed class SoilEditorView(EditorPageContext context)
                 var c = Colour(type.Color); var rgb = new System.Numerics.Vector3(c.X, c.Y, c.Z);
                 if (ImGui.ColorEdit3("##colour", ref rgb, ImGuiColorEditFlags.NoInputs)) scene.Edit(type, edited => edited.Color = Hex(new Vec4(rgb, 1))); Done();
             });
-            Row("Teherbírás (0–1)", "Földút és közelítőnyom járhatósága átázva: talaj.teherbírás a járhatósági szabályban.", () =>
-            {
-                float v = (float)type.BearingCapacity;
-                if (ImGui.SliderFloat("##bearing", ref v, 0, 1, "%.2f")) scene.Edit(type, edited => edited.BearingCapacity = Math.Round(v, 3)); Done();
-            });
-            Row("Termékenység (0–1)", "Termőhelyi alkalmasság: a fák növekedése és egészsége.", () =>
-            {
-                float v = (float)type.Fertility;
-                if (ImGui.SliderFloat("##fertility", ref v, 0, 1, "%.2f")) scene.Edit(type, edited => edited.Fertility = Math.Round(v, 3)); Done();
-            });
-            Row("Telítettség (mm)", "A talaj teljes víztartása; e fölött pangó víz.", () => { double v = type.Saturation; if (ImGui.InputDouble("##sat", ref v, 5, 20, "%.0f")) scene.Edit(type, edited => edited.Saturation = v); Done(); });
-            Row("Szabadföldi vízkapacitás (mm)", "E fölött a víz elszivárog a mélybe.", () => { double v = type.FieldCapacity; if (ImGui.InputDouble("##fc", ref v, 5, 20, "%.0f")) scene.Edit(type, edited => edited.FieldCapacity = v); Done(); });
-            Row("Hervadáspont (mm)", "Ez alatt a fák nem jutnak vízhez: aszály.", () => { double v = type.WiltingPoint; if (ImGui.InputDouble("##wp", ref v, 1, 10, "%.0f")) scene.Edit(type, edited => edited.WiltingPoint = v); Done(); });
-            Row("Beszivárgás (mm/óra)", "Milyen gyorsan nyeli el a csapadékot; a többi lefolyik.", () => { double v = type.InfiltrationPerHour; if (ImGui.InputDouble("##inf", ref v, 1, 5, "%.1f")) scene.Edit(type, edited => edited.InfiltrationPerHour = v); Done(); });
-            Row("Drénezés (mm/óra)", "Milyen gyorsan szivárog a többletvíz a mélybe.", () => { double v = type.DrainagePerHour; if (ImGui.InputDouble("##dr", ref v, .1, 1, "%.2f")) scene.Edit(type, edited => edited.DrainagePerHour = v); Done(); });
-            Row("Generálás: nedvesség (0–1)", "Hová teszi a generátor: nedvesebb vagy szárazabb helyekre.", () =>
-            {
-                float v = (float)type.PreferredMoisture;
-                if (ImGui.SliderFloat("##pm", ref v, 0, 1, "%.2f")) scene.Edit(type, edited => edited.PreferredMoisture = Math.Round(v, 3)); Done();
-            });
-            Row("Generálás: textúra (0–1)", "Durva (homok) vagy finom (agyag) foltokba kerül.", () =>
-            {
-                float v = (float)type.PreferredTexture;
-                if (ImGui.SliderFloat("##pt", ref v, 0, 1, "%.2f")) scene.Edit(type, edited => edited.PreferredTexture = Math.Round(v, 3)); Done();
-            });
+            Row("Teherbírás (0–1)", "Földút és közelítőnyom járhatósága átázva: talaj.teherbírás a járhatósági szabályban.", () => { Unit("##bearing", () => type.BearingCapacity, v => scene.Edit(type, edited => edited.BearingCapacity = v)); Done(); });
+            Row("Termékenység (0–1)", "Termőhelyi alkalmasság: a fák növekedése és egészsége.", () => { Unit("##fertility", () => type.Fertility, v => scene.Edit(type, edited => edited.Fertility = v)); Done(); });
+            Row("Telítettség (mm)", "A talaj teljes víztartása; e fölött pangó víz.", () => { Number("##sat", () => type.Saturation, v => scene.Edit(type, edited => edited.Saturation = v), 5, "%.0f"); Done(); });
+            Row("Szabadföldi vízkapacitás (mm)", "E fölött a víz elszivárog a mélybe.", () => { Number("##fc", () => type.FieldCapacity, v => scene.Edit(type, edited => edited.FieldCapacity = v), 5, "%.0f"); Done(); });
+            Row("Hervadáspont (mm)", "Ez alatt a fák nem jutnak vízhez: aszály.", () => { Number("##wp", () => type.WiltingPoint, v => scene.Edit(type, edited => edited.WiltingPoint = v), 1, "%.0f"); Done(); });
+            Row("Beszivárgás (mm/óra)", "Milyen gyorsan nyeli el a csapadékot; a többi lefolyik.", () => { Number("##inf", () => type.InfiltrationPerHour, v => scene.Edit(type, edited => edited.InfiltrationPerHour = v), 1, "%.1f"); Done(); });
+            Row("Drénezés (mm/óra)", "Milyen gyorsan szivárog a többletvíz a mélybe.", () => { Number("##dr", () => type.DrainagePerHour, v => scene.Edit(type, edited => edited.DrainagePerHour = v), .1, "%.2f"); Done(); });
+            Row("Generálás: nedvesség (0–1)", "Hová teszi a generátor: nedvesebb vagy szárazabb helyekre.", () => { Unit("##pm", () => type.PreferredMoisture, v => scene.Edit(type, edited => edited.PreferredMoisture = v)); Done(); });
+            Row("Generálás: textúra (0–1)", "Durva (homok) vagy finom (agyag) foltokba kerül.", () => { Unit("##pt", () => type.PreferredTexture, v => scene.Edit(type, edited => edited.PreferredTexture = v)); Done(); });
             ImGui.EndTable();
         }
         string problem = EditorSceneCommands.SoilProblem(type);

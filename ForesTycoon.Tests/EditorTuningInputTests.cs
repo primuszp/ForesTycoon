@@ -8,6 +8,23 @@ public sealed class EditorTuningInputTests
         CurrentGameRules.Build().Rules.SelectMany(r => r.Parameters).Where(p => p.Tunable).ToArray();
 
     [Fact]
+    public void ACountSpecRoundsAndClampsAndANumberSpecRestoresTheExactDefault()
+    {
+        var count = new NumberSpec(1, 10, 3, TuningInputKind.Count, "%d", []);
+        Assert.Equal(4, TuningInput.Accept(count, 3.6)); Assert.Equal(10, TuningInput.Accept(count, 99));
+        var number = new NumberSpec(0, 1, 0.1, TuningInputKind.Number, "%.6g", []);
+        Assert.Equal(0.1, TuningInput.Accept(number, (float)0.1)); Assert.Equal(0, TuningInput.Accept(number, -3));
+    }
+
+    [Fact]
+    public void EveryTunableNumberIsAcceptedTheSameThroughItsSpec()
+    {
+        foreach (var p in Tunable())
+            foreach (double raw in new[] { p.Min - 1, p.Max + 1, (p.Min + p.Max) / 2, (float)p.Default })
+                Assert.Equal(TuningInput.Accept(p, raw), TuningInput.Accept(TuningInput.Spec(p), raw));
+    }
+
+    [Fact]
     public void ANewStockReadsItsInitialValueUntilTheTestWorldKnowsIt()
     {
         var state = new DynamicsEditorState(); string id = state.CreateStock();
