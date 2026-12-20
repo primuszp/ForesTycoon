@@ -54,6 +54,36 @@ Négy részterületi átolvasás és a saját átnézésem fedte le a kódot. A 
 | H22 | A „Mind alapra” a szűrőn kívüli számokat is visszaállítja. A csoport feloldása keresés közben csak a látható szabályokra hat. | `RuleTuningView.cs:139`, `RuleBookView.RuleGroups.cs` |
 | H23 | A magyarázatok a már nem létező „Típusok › Játékparaméterek” menüre mutatnak. Kevert nyelv: „Square root”, „Canopy water”, „Snow”. | több helyen |
 
+## 2/a. A hibajavítások állapota (2026-12-20)
+
+Mind a 23 hiba javítva az `editor-11-oldal` ágon.
+
+| Hiba | Mi változott | Ellenőrzés |
+|---|---|---|
+| H1 | új készlet a kezdőértékét mutatja | `ANewStockReadsItsInitialValueUntilTheTestWorldKnowsIt` |
+| H2 | kapcsoló és egész léptékű mező | `EveryTunableNumberAcceptsWhatItsFieldCanProduce`, `TheFieldFollowsTheParameter` |
+| H3 | a hibás import egészében elutasítva | `AnImportThatCouldNotBeReopenedIsRejectedAsAWhole`, `AnImportedLibraryReopens` |
+| H4 | közös korlátok, letiltott gombok | `AControllerAtItsLimitsStillReopens` |
+| H5 | a jelenet elmentődik, a külső változat megmarad | `AnExternallyChangedDraftDoesNotBlockTheScene`, `AcceptingTheExternalDraftArchivesItOnTheNextSave` |
+| H6 | csak kérésre jön létre munkaciklus | `LookingAtAWorkCycleDoesNotCreateOne` |
+| H7 | az objektum másolatot kap | `BindingAWorkCycleToAMachineKeepsTheTypeRule`, `BindingAGraphToAnObjectKeepsTheTypeRule` |
+| H8 | figyelmeztető sáv „Újraépítés” gombbal | képernyőkép: `world-map-structures.png` |
+| H9 | a külső átkerül a tesztvilágba | `AColourReachesTheTestWorldWithoutARebuild`, `AColourChangedDuringABuildIsAppliedAfterwards` |
+| H10 | az ütemezés is visszaáll | `ResetAlsoRestoresWhenTheRuleRuns` |
+| H11 | egy közös módváltás | `ACalculatedEffectCanChangeToEveryMode` |
+| H12 | az új készlet azonnal alkalmazódik, a hiba megmarad | `ARejectedCommonRuleStaysPendingUntilItIsRepaired` |
+| H13 | a lista a tesztvilágból is feltöltődik | `LogisticsHooksListTheirMachines` |
+| H14 | csak a közzétételt állítja meg | `AMissingSoundBlocksPublishingButNotTheTestWorld` |
+| H15 | a be nem küldött szöveg megmarad | nincs önálló tesztje |
+| H16 | a pont a szomszédai között marad | `AMovedPointCannotPassItsNeighbours` |
+| H17 | érett fa látszik | `AllPhasesShowsAMatureTree` |
+| H18 | egy közös építési vizsgálat | `TheEditorOffersExactlyTheTilesTheSimulationAccepts` |
+| H19 | a hibás mező megnevezve | `SoilProblemsNameTheField` |
+| H20 | a halott sor törölve | `EverySurfaceRowNamesExistingParameters` |
+| H21 | a visszavonás megnevezi a változást | `AnUnnamedGestureIsNamedAfterItsFirstCommandOrItsContent` |
+| H22 | a szűrt számokra, illetve az egész csoportra hat | nincs önálló tesztje |
+| H23 | magyar szövegek, élő oldalnevek | `AuthorsReadHungarianTexts` |
+
 ## 3. Kódpárhuzamosság
 
 | # | Párhuzamosság | Összevonás | Kockázat |

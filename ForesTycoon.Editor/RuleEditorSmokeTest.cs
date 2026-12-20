@@ -263,6 +263,8 @@ namespace ForesTycoon.Editor
                 editor.ShowSpeciesAppearance(oakIndex, 4); PreviewFrames();
                 Require(editor.TreePreviewReady, "Tree preview was not built.");
                 FramebufferCapture.SavePng(Path.Combine(output, "species-appearance.png"), width, height);
+                editor.ShowSpeciesAppearance(oakIndex); PreviewFrames();
+                FramebufferCapture.SavePng(Path.Combine(output, "species-appearance-all.png"), width, height);
                 // Scots pine: the high, flat, clumpy crown on a clear bole, and how it grows out of the young cone.
                 int pineIndex = editor.EditedScenario.Species.FindIndex(x => x.Id == "Pine");
                 editor.ShowSpeciesAppearance(pineIndex, 4); PreviewFrames();
@@ -533,6 +535,12 @@ namespace ForesTycoon.Editor
                 }
                 Require(GL.GetError() == ErrorCode.NoError, "Controller editor OpenGL error.");
                 FramebufferCapture.SavePng(Path.Combine(output, "controllers.png"), width, height);
+                behaviorView.Load(new());
+                for (int frame = 0; frame < 3; frame++) {
+                    Frame(() => { ImGui.Begin("Munkaciklus", ImGuiWindowFlags.NoSavedSettings); behaviorView.DrawControllerKind("forwarder"); ImGui.End(); });
+                }
+                Require(GL.GetError() == ErrorCode.NoError && behaviorView.Document.Controllers.Count == 0, "Looking at a work cycle created one.");
+                FramebufferCapture.SavePng(Path.Combine(output, "controller-none.png"), width, height);
                 var transport = new BehaviorModel { Controllers = new() { BehaviorController.TransportCycle("truck"), BehaviorController.TransportCycle("forwarder") } };
                 File.WriteAllText(Path.Combine(output, "transport-behaviors.json"), transport.ToJson());
                 behaviorView.Load(transport);
@@ -591,6 +599,13 @@ namespace ForesTycoon.Editor
                 }
                 Require(GL.GetError() == ErrorCode.NoError, "Animal object fields OpenGL error.");
                 FramebufferCapture.SavePng(Path.Combine(output, "animal-fields.png"), width, height);
+                // A stock the running world does not know yet shows its initial value.
+                var withStock = RuleProject.FromJson(project.ToJson()); withStock.Dynamics.Stocks.Add(new() { Id = "fresh", Name = "Új készlet", Initial = 3, Maximum = 10 });
+                string stockFile = Path.Combine(output, "new-stock-project.json"); RuleProject.WriteAtomic(stockFile, withStock.ToJson());
+                var stockEditor = new RuleEditorView(stockFile); stockEditor.ShowDynamics(); stockEditor.ShowCommonRule("stock:fresh");
+                Frame(() => stockEditor.Draw(world, ref open)); Frame(() => stockEditor.Draw(world, ref open));
+                Require(GL.GetError() == ErrorCode.NoError, "New stock OpenGL error.");
+                FramebufferCapture.SavePng(Path.Combine(output, "new-stock.png"), width, height);
                 // Incomplete projects can be reopened for repair without mutating the running world.
                 project.Dynamics.Flows[0].Rate.Nodes.Clear();
                 string incompleteFile = Path.Combine(output, "feedback-draft.json"); RuleProject.WriteAtomic(incompleteFile, project.ToJson());
