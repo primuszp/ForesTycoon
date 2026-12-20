@@ -108,8 +108,7 @@ internal sealed partial class RuleWorkspaceView
         string first = null;
         foreach (var g in ProcessGraphs().Where(g => Matches(filter, g.Name, g.Hook))) {
             string key = "behavior:" + g.Id; first ??= key;
-            if (ImGui.Selectable(BoundName(g.Name, g.ObjectId) + "##common-" + key, ui.Rules.CommonSelection == key)) ShowCommonRule(key);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip(g.Hook + " · " + g.Kind);
+            CommonRow(key, BoundName(g.Name, g.ObjectId), g.Hook + " · " + g.Kind);
         }
         if (first == null) EditorStyle.Text(HudTheme.Muted, filter.Length > 0 ? "Nincs találat." : "Még nincs folyamatkapcsolat.");
         return first;
@@ -120,17 +119,23 @@ internal sealed partial class RuleWorkspaceView
         string first = null;
         foreach (var c in behaviors.Controllers.Where(c => Matches(filter, c.Name, c.Kind))) {
             string key = "controllerId:" + c.Id; first ??= key;
-            if (ImGui.Selectable(BoundName(c.Name, c.ObjectId) + "##common-" + key, ui.Rules.CommonSelection == key)) ShowCommonRule(key);
+            CommonRow(key, BoundName(c.Name, c.ObjectId));
         }
         var missing = new[] { "forwarder", "processor", "truck" }.Where(kind => !behaviors.Controllers.Any(c => c.Kind == kind && c.ObjectId == null)).ToArray();
         if (missing.Length > 0) {
             ImGui.Spacing(); EditorStyle.Section("Új munkaciklus");
             foreach (string kind in missing) {
-                string key = "controller:" + kind;
-                if (ImGui.Selectable("+ " + RuleWorkshopModel.KindName(kind) + " munkaciklusa##common-" + key, ui.Rules.CommonSelection == key)) ShowCommonRule(key);
+                CommonRow("controller:" + kind, "+ " + RuleWorkshopModel.KindName(kind) + " munkaciklusa");
             }
         }
         return first;
+    }
+
+    /// <summary>One row of a common rule list: selects and opens the rule.</summary>
+    private void CommonRow(string key, string label, string tooltip = null)
+    {
+        if (ImGui.Selectable(label + "##common-" + key, ui.Rules.CommonSelection == key)) ShowCommonRule(key);
+        if (tooltip != null && ImGui.IsItemHovered()) ImGui.SetTooltip(tooltip);
     }
 
     private string StockList(GameWorld world, string filter)
@@ -144,8 +149,7 @@ internal sealed partial class RuleWorkspaceView
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Áramlás két készlet között; előbb készlet kell.");
         string first = null;
         void Item(string key, string label) {
-            first ??= key;
-            if (ImGui.Selectable(label + "##common-" + key, ui.Rules.CommonSelection == key)) ShowCommonRule(key);
+            first ??= key; CommonRow(key, label);
         }
         var stocks = dynamicsEditor.Stocks.Where(s => Matches(filter, s.Name, s.Id)).ToList();
         var flows = dynamicsEditor.Flows.Where(f => Matches(filter, f.Name, f.Id)).ToList();

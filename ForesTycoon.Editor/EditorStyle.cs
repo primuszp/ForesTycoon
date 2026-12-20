@@ -73,6 +73,13 @@ namespace ForesTycoon.Editor
             return visible;
         }
         internal static void EndPanel() => ImGui.EndChild();
+        /// <summary>A list panel beside a detail panel; both close even when <paramref name="detail"/> returns early.</summary>
+        internal static void ListDetail(string listId, string formId, float listWidth, Action list, Action detail)
+        {
+            BeginPanel(listId, new Vec2(listWidth, 0)); list(); EndPanel();
+            ImGui.SameLine();
+            BeginPanel(formId, Vec2.Zero); detail(); EndPanel();
+        }
 
         /// <summary>The title row of a page: a heading and, on the same line, what the page is for.</summary>
         internal static void PageHeader(string title, string help)

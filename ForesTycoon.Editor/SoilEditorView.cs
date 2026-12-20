@@ -18,74 +18,75 @@ internal sealed class SoilEditorView(EditorPageContext context)
     private ref bool scrollToSoilProfile => ref context.Ui.Soils.ScrollToProfile;
     internal void Draw(GameWorld world)
     {
-        EditorStyle.BeginPanel("types-list", new Vec2(ImGui.GetFontSize() * 15.5f, 0));
-        EditorStyle.Section("Talajtípusok");
-        selectedSoilType = Math.Clamp(selectedSoilType, 0, scene.World.SoilTypes.Count - 1);
-        for (int i = 0; i < scene.World.SoilTypes.Count; i++)
-            if (SoilSwatch(scene.World.SoilTypes[i], i == selectedSoilType, "type" + i)) selectedSoilType = i;
-        ImGui.Spacing();
-        ImGui.BeginDisabled(scene.World.SoilTypes.Count >= WorldScenario.MaximumSoilTypes);
-        if (ImGui.Button("Új talajtípus", new Vec2(-1, 0)))
+        EditorStyle.ListDetail("types-list", "type-form", ImGui.GetFontSize() * 15.5f, () =>
         {
-            scene.CopySoil(scene.World.SoilTypes[selectedSoilType]); selectedSoilType = scene.World.SoilTypes.Count - 1;
-            message = "Új talajtípus. Festéssel kerül a térképre.";
-        }
-        ImGui.EndDisabled();
-        var type = scene.World.SoilTypes[selectedSoilType];
-        bool used = scene.World.SoilPaint.ContainsValue(type.Id) || (scene.World.InitialState != null &&
-            Enumerable.Range(0, world.Map.Tiles.Count).Any(t => world.Soils.Profile(t).Id == type.Id));
-        ImGui.BeginDisabled(scene.World.SoilTypes.Count == 1 || used);
-        if (ImGui.Button("Törlés", new Vec2(-1, 0))) { scene.DeleteSoil(type, used); selectedSoilType = 0; ApplyScenario(world, "Talajtípus törölve."); }
-        ImGui.EndDisabled();
-        if (used) ImGui.TextWrapped("Használatban van a térképen, ezért nem törölhető.");
-        EditorStyle.EndPanel(); ImGui.SameLine();
-
-        EditorStyle.BeginPanel("type-form", Vec2.Zero);
-        type = scene.World.SoilTypes[selectedSoilType];
-        EditorStyle.Title(type.Name);
-        int count = 0, tiles = world.TileGrid.Columns * world.TileGrid.Rows;
-        for (int t = 0; t < tiles; t++) if (world.SoilIndex(t) == selectedSoilType) count++;
-        EditorStyle.Text(HudTheme.Muted, $"A tesztvilágban {count} csempe ({100.0 * count / Math.Max(1, tiles):0}%) · azonosító: {type.Id}");
-        bool changed = false;
-        void Done() { if (ImGui.IsItemDeactivatedAfterEdit()) changed = true; }
-        if (ImGui.BeginTable("type-fields", 3, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.RowBg))
-        {
-            ImGui.TableSetupColumn("Paraméter", ImGuiTableColumnFlags.WidthFixed, 220);
-            ImGui.TableSetupColumn("Érték", ImGuiTableColumnFlags.WidthFixed, 260);
-            ImGui.TableSetupColumn("Hol hat");
-            void Row(string label, string effect, Action field)
+            EditorStyle.Section("Talajtípusok");
+            selectedSoilType = Math.Clamp(selectedSoilType, 0, scene.World.SoilTypes.Count - 1);
+            for (int i = 0; i < scene.World.SoilTypes.Count; i++)
+                if (SoilSwatch(scene.World.SoilTypes[i], i == selectedSoilType, "type" + i)) selectedSoilType = i;
+            ImGui.Spacing();
+            ImGui.BeginDisabled(scene.World.SoilTypes.Count >= WorldScenario.MaximumSoilTypes);
+            if (ImGui.Button("Új talajtípus", new Vec2(-1, 0)))
             {
-                ImGui.TableNextRow(); ImGui.TableSetColumnIndex(0); ImGui.AlignTextToFramePadding(); ImGui.TextUnformatted(label);
-                ImGui.TableSetColumnIndex(1); ImGui.SetNextItemWidth(-1); field();
-                ImGui.TableSetColumnIndex(2); ImGui.PushTextWrapPos(); EditorStyle.Text(HudTheme.Muted, effect); ImGui.PopTextWrapPos();
+                scene.CopySoil(scene.World.SoilTypes[selectedSoilType]); selectedSoilType = scene.World.SoilTypes.Count - 1;
+                message = "Új talajtípus. Festéssel kerül a térképre.";
             }
-            Row("Név", "Megjelenik a térképen és a játékban.", () => { string n = type.Name; if (ImGui.InputText("##name", ref n, 80) && n.Trim().Length > 0) scene.Edit(type, edited => edited.Name = n.Trim()); Done(); });
-            Row("Szín", "A térkép színe.", () =>
+            ImGui.EndDisabled();
+            var type = scene.World.SoilTypes[selectedSoilType];
+            bool used = scene.World.SoilPaint.ContainsValue(type.Id) || (scene.World.InitialState != null &&
+                Enumerable.Range(0, world.Map.Tiles.Count).Any(t => world.Soils.Profile(t).Id == type.Id));
+            ImGui.BeginDisabled(scene.World.SoilTypes.Count == 1 || used);
+            if (ImGui.Button("Törlés", new Vec2(-1, 0))) { scene.DeleteSoil(type, used); selectedSoilType = 0; ApplyScenario(world, "Talajtípus törölve."); }
+            ImGui.EndDisabled();
+            if (used) ImGui.TextWrapped("Használatban van a térképen, ezért nem törölhető.");
+        }, () =>
+        {
+
+            var type = scene.World.SoilTypes[selectedSoilType];
+            EditorStyle.Title(type.Name);
+            int count = 0, tiles = world.TileGrid.Columns * world.TileGrid.Rows;
+            for (int t = 0; t < tiles; t++) if (world.SoilIndex(t) == selectedSoilType) count++;
+            EditorStyle.Text(HudTheme.Muted, $"A tesztvilágban {count} csempe ({100.0 * count / Math.Max(1, tiles):0}%) · azonosító: {type.Id}");
+            bool changed = false;
+            void Done() { if (ImGui.IsItemDeactivatedAfterEdit()) changed = true; }
+            if (ImGui.BeginTable("type-fields", 3, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.RowBg))
             {
-                var c = Colour(type.Color); var rgb = new System.Numerics.Vector3(c.X, c.Y, c.Z);
-                if (ImGui.ColorEdit3("##colour", ref rgb, ImGuiColorEditFlags.NoInputs)) scene.Edit(type, edited => edited.Color = Hex(new Vec4(rgb, 1))); Done();
-            });
-            Row("Teherbírás (0–1)", "Földút és közelítőnyom járhatósága átázva: talaj.teherbírás a járhatósági szabályban.", () => { Unit("##bearing", () => type.BearingCapacity, v => scene.Edit(type, edited => edited.BearingCapacity = v)); Done(); });
-            Row("Termékenység (0–1)", "Termőhelyi alkalmasság: a fák növekedése és egészsége.", () => { Unit("##fertility", () => type.Fertility, v => scene.Edit(type, edited => edited.Fertility = v)); Done(); });
-            Row("Telítettség (mm)", "A talaj teljes víztartása; e fölött pangó víz.", () => { Number("##sat", () => type.Saturation, v => scene.Edit(type, edited => edited.Saturation = v), 5, "%.0f"); Done(); });
-            Row("Szabadföldi vízkapacitás (mm)", "E fölött a víz elszivárog a mélybe.", () => { Number("##fc", () => type.FieldCapacity, v => scene.Edit(type, edited => edited.FieldCapacity = v), 5, "%.0f"); Done(); });
-            Row("Hervadáspont (mm)", "Ez alatt a fák nem jutnak vízhez: aszály.", () => { Number("##wp", () => type.WiltingPoint, v => scene.Edit(type, edited => edited.WiltingPoint = v), 1, "%.0f"); Done(); });
-            Row("Beszivárgás (mm/óra)", "Milyen gyorsan nyeli el a csapadékot; a többi lefolyik.", () => { Number("##inf", () => type.InfiltrationPerHour, v => scene.Edit(type, edited => edited.InfiltrationPerHour = v), 1, "%.1f"); Done(); });
-            Row("Drénezés (mm/óra)", "Milyen gyorsan szivárog a többletvíz a mélybe.", () => { Number("##dr", () => type.DrainagePerHour, v => scene.Edit(type, edited => edited.DrainagePerHour = v), .1, "%.2f"); Done(); });
-            Row("Generálás: nedvesség (0–1)", "Hová teszi a generátor: nedvesebb vagy szárazabb helyekre.", () => { Unit("##pm", () => type.PreferredMoisture, v => scene.Edit(type, edited => edited.PreferredMoisture = v)); Done(); });
-            Row("Generálás: textúra (0–1)", "Durva (homok) vagy finom (agyag) foltokba kerül.", () => { Unit("##pt", () => type.PreferredTexture, v => scene.Edit(type, edited => edited.PreferredTexture = v)); Done(); });
-            ImGui.EndTable();
-        }
-        string problem = EditorSceneCommands.SoilProblem(type);
-        if (problem != null) EditorStyle.Text(HudTheme.Bad, problem + " Addig a tesztvilág nem épül újra.");
-        else if (changed) ApplyScenario(world, $"{type.Name} módosítva.");
-        DrawProfile(type);
-        ImGui.Spacing();
-        ImGui.PushTextWrapPos(0);
-        EditorStyle.Text(HudTheme.Muted, "A típusok új világ létrehozásakor kerülnek a játékba; a futó játék világa a régi talajjal fut tovább. A szerkesztőben a tesztvilág minden módosításkor újraépül.");
-        if (scene.World.InitialState != null) EditorStyle.Text(HudTheme.Muted, "A meglévő talajfoltok a helyükön maradnak; kisebb telítettségnél a többletvíz a felszínre kerül.");
-        ImGui.PopTextWrapPos();
-        EditorStyle.EndPanel();
+                ImGui.TableSetupColumn("Paraméter", ImGuiTableColumnFlags.WidthFixed, 220);
+                ImGui.TableSetupColumn("Érték", ImGuiTableColumnFlags.WidthFixed, 260);
+                ImGui.TableSetupColumn("Hol hat");
+                void Row(string label, string effect, Action field)
+                {
+                    ImGui.TableNextRow(); ImGui.TableSetColumnIndex(0); ImGui.AlignTextToFramePadding(); ImGui.TextUnformatted(label);
+                    ImGui.TableSetColumnIndex(1); ImGui.SetNextItemWidth(-1); field();
+                    ImGui.TableSetColumnIndex(2); ImGui.PushTextWrapPos(); EditorStyle.Text(HudTheme.Muted, effect); ImGui.PopTextWrapPos();
+                }
+                Row("Név", "Megjelenik a térképen és a játékban.", () => { string n = type.Name; if (ImGui.InputText("##name", ref n, 80) && n.Trim().Length > 0) scene.Edit(type, edited => edited.Name = n.Trim()); Done(); });
+                Row("Szín", "A térkép színe.", () =>
+                {
+                    var c = Colour(type.Color); var rgb = new System.Numerics.Vector3(c.X, c.Y, c.Z);
+                    if (ImGui.ColorEdit3("##colour", ref rgb, ImGuiColorEditFlags.NoInputs)) scene.Edit(type, edited => edited.Color = Hex(new Vec4(rgb, 1))); Done();
+                });
+                Row("Teherbírás (0–1)", "Földút és közelítőnyom járhatósága átázva: talaj.teherbírás a járhatósági szabályban.", () => { Unit("##bearing", () => type.BearingCapacity, v => scene.Edit(type, edited => edited.BearingCapacity = v)); Done(); });
+                Row("Termékenység (0–1)", "Termőhelyi alkalmasság: a fák növekedése és egészsége.", () => { Unit("##fertility", () => type.Fertility, v => scene.Edit(type, edited => edited.Fertility = v)); Done(); });
+                Row("Telítettség (mm)", "A talaj teljes víztartása; e fölött pangó víz.", () => { Number("##sat", () => type.Saturation, v => scene.Edit(type, edited => edited.Saturation = v), 5, "%.0f"); Done(); });
+                Row("Szabadföldi vízkapacitás (mm)", "E fölött a víz elszivárog a mélybe.", () => { Number("##fc", () => type.FieldCapacity, v => scene.Edit(type, edited => edited.FieldCapacity = v), 5, "%.0f"); Done(); });
+                Row("Hervadáspont (mm)", "Ez alatt a fák nem jutnak vízhez: aszály.", () => { Number("##wp", () => type.WiltingPoint, v => scene.Edit(type, edited => edited.WiltingPoint = v), 1, "%.0f"); Done(); });
+                Row("Beszivárgás (mm/óra)", "Milyen gyorsan nyeli el a csapadékot; a többi lefolyik.", () => { Number("##inf", () => type.InfiltrationPerHour, v => scene.Edit(type, edited => edited.InfiltrationPerHour = v), 1, "%.1f"); Done(); });
+                Row("Drénezés (mm/óra)", "Milyen gyorsan szivárog a többletvíz a mélybe.", () => { Number("##dr", () => type.DrainagePerHour, v => scene.Edit(type, edited => edited.DrainagePerHour = v), .1, "%.2f"); Done(); });
+                Row("Generálás: nedvesség (0–1)", "Hová teszi a generátor: nedvesebb vagy szárazabb helyekre.", () => { Unit("##pm", () => type.PreferredMoisture, v => scene.Edit(type, edited => edited.PreferredMoisture = v)); Done(); });
+                Row("Generálás: textúra (0–1)", "Durva (homok) vagy finom (agyag) foltokba kerül.", () => { Unit("##pt", () => type.PreferredTexture, v => scene.Edit(type, edited => edited.PreferredTexture = v)); Done(); });
+                ImGui.EndTable();
+            }
+            string problem = EditorSceneCommands.SoilProblem(type);
+            if (problem != null) EditorStyle.Text(HudTheme.Bad, problem + " Addig a tesztvilág nem épül újra.");
+            else if (changed) ApplyScenario(world, $"{type.Name} módosítva.");
+            DrawProfile(type);
+            ImGui.Spacing();
+            ImGui.PushTextWrapPos(0);
+            EditorStyle.Text(HudTheme.Muted, "A típusok új világ létrehozásakor kerülnek a játékba; a futó játék világa a régi talajjal fut tovább. A szerkesztőben a tesztvilág minden módosításkor újraépül.");
+            if (scene.World.InitialState != null) EditorStyle.Text(HudTheme.Muted, "A meglévő talajfoltok a helyükön maradnak; kisebb telítettségnél a többletvíz a felszínre kerül.");
+            ImGui.PopTextWrapPos();
+        });
     }
 
     /// <summary>

@@ -27,6 +27,26 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void EveryListAndDetailPageDrawsEvenWhenTheDetailStopsEarly()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend()); bool open = true;
+        var state = Field<EditorUiState>(editor, "ui");
+        // Species tabs 1 and 2 and the ground materials tab leave the detail early.
+        foreach (var (page, setup) in new (EditorPage, Action<EditorUiState>)[] {
+            (EditorPage.Soils, _ => { }), (EditorPage.Biomes, s => s.Biomes.Tab = 1), (EditorPage.Biomes, s => s.Biomes.Tab = 0),
+            (EditorPage.Species, s => s.Species.Tab = 1), (EditorPage.Species, s => s.Species.Tab = 2), (EditorPage.Species, s => s.Species.Tab = 0),
+            (EditorPage.Missions, _ => { }) }) {
+            Invoke(editor, "ShowPage", page); setup(state);
+            for (int frame = 0; frame < 2; frame++) {
+                ui.Update(1360, 960, 1360, 960, System.Numerics.Vector2.One, 1f / 60f);
+                editor.Draw(world, ref open); ui.Render();
+            }
+            Assert.Equal(page, state.Page);
+        }
+    }
+
+    [Fact]
     public void AnOpenColourPickerIsNotInterruptedByTheLookRefresh()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
