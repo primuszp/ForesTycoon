@@ -26,6 +26,9 @@ internal static class TuningInput
         // The slider works in single precision; returning to the default must not leave a rounding difference.
         if (spec.Default is double exact && value == (float)exact) return exact;
         if (spec.Kind != TuningInputKind.Number) value = Math.Round(value);
+        // A fixed "%.Nf" field saves what it shows, not the slider's single-precision noise.
+        else if (spec.Format.Length == 4 && spec.Format[0] == '%' && spec.Format[1] == '.' && spec.Format[3] == 'f' && char.IsDigit(spec.Format[2]))
+            value = Math.Round(value, spec.Format[2] - '0');
         return Math.Clamp(value, spec.Min, spec.Max);
     }
 }

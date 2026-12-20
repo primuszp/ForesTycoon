@@ -8,6 +8,15 @@ public sealed class EditorTuningInputTests
         CurrentGameRules.Build().Rules.SelectMany(r => r.Parameters).Where(p => p.Tunable).ToArray();
 
     [Fact]
+    public void AFixedDecimalFieldSavesWhatItShowsWithoutSinglePrecisionNoise()
+    {
+        var price = new NumberSpec(0, 1000, null, TuningInputKind.Number, "%.1f", []);
+        Assert.Equal(12.3, TuningInput.Accept(price, (float)12.3));
+        Assert.Equal(0.15, TuningInput.Accept(price with { Format = "%.2f" }, (float)0.15));
+        Assert.Equal(0.123456, TuningInput.Accept(price with { Format = "%.6g" }, 0.123456));
+    }
+
+    [Fact]
     public void ACountSpecRoundsAndClampsAndANumberSpecRestoresTheExactDefault()
     {
         var count = new NumberSpec(1, 10, 3, TuningInputKind.Count, "%d", []);
