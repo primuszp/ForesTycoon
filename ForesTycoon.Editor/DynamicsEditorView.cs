@@ -21,7 +21,7 @@ internal sealed class DynamicsEditorView
         editorState.Replaced += ResetSelection;
     }
     internal BehaviorEditorView EquationEditor => equation;
-    internal DynamicsModel Document => editorState.Capture();
+    internal long Version => editorState.Version;
     internal IReadOnlyList<DynamicsStock> Stocks => editorState.Stocks;
     internal IReadOnlyList<DynamicsFlow> Flows => editorState.Flows;
     internal double Read(GameWorld world, string key) => editorState.ReadStock(key, world.ReadRuleValue, world.DynamicsValues);

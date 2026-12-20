@@ -56,7 +56,7 @@ internal sealed partial class RuleEditorView
                 var rules = document.Rules;
                 int index = rules.FindIndex(r => r.Id == rule.Id || r.Template == rule.Id);
                 if (index >= 0) return () => ShowRuleBook(index);
-                var graph = behaviors.Document.Graphs.FirstOrDefault(g => !g.Hook.StartsWith("tuning.", StringComparison.Ordinal)
+                var graph = behaviors.Graphs.FirstOrDefault(g => !g.Hook.StartsWith("tuning.", StringComparison.Ordinal)
                     && WorldBehaviorPolicy.Hooks.Any(h => h.Id == g.Hook && h.Kind == g.Kind && RuleWorkshopModel.HookBelongsTo(h, rule)));
                 return graph == null ? null : () => ShowCommonRule("behavior:" + graph.Id);
             };

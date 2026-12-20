@@ -34,7 +34,7 @@ internal sealed class RuleLibraryView(RuleLibraryContext context)
         ImGui.SetNextItemWidth(-1); ImGui.InputTextWithHint("##library-search", "Név, folyamat, típus vagy objektumazonosító", ref state.LibrarySearch, 160);
         bool Match(string value) => value.Contains(state.LibrarySearch, StringComparison.OrdinalIgnoreCase);
         if (ImGui.CollapsingHeader("Aktív képletek")) {
-        foreach (var graph in behaviors.Document.Graphs.Where(g => Match(g.Name + " " + g.Hook + " " + g.Kind + " " + g.ObjectId)).ToArray()) {
+        foreach (var graph in behaviors.Graphs.Where(g => Match(g.Name + " " + g.Hook + " " + g.Kind + " " + g.ObjectId)).ToArray()) {
             ImGui.PushID(graph.Id);
             if (ImGui.Selectable(graph.Name + " · " + RuleWorkshopModel.KindName(graph.Kind) + (graph.ObjectId.HasValue ? " #" + graph.ObjectId : " · típus"))) OpenLibraryGraph(graph);
             if (ImGui.SmallButton("Sablonként másolom")) { context.Library.Store(graph); }
@@ -43,7 +43,7 @@ internal sealed class RuleLibraryView(RuleLibraryContext context)
         }
         }
         if (ImGui.CollapsingHeader("Aktív munkaciklusok")) {
-        foreach (var controller in behaviors.Document.Controllers.Where(c => Match(c.Name + " " + c.Kind + " " + c.ObjectId)).ToArray()) {
+        foreach (var controller in behaviors.Controllers.Where(c => Match(c.Name + " " + c.Kind + " " + c.ObjectId)).ToArray()) {
             ImGui.PushID(controller.Id);
             if (ImGui.Selectable(controller.Name + (controller.ObjectId.HasValue ? " #" + controller.ObjectId : " · típus"))) { behaviors.SelectControllerById(controller.Id); ShowCommonRule("controllerId:" + controller.Id); }
             if (ImGui.SmallButton("Sablonként másolom")) { context.Library.Store(controller); }
@@ -61,7 +61,7 @@ internal sealed class RuleLibraryView(RuleLibraryContext context)
                 bool local = template.Controller != null || WorldBehaviorPolicy.Hooks.FirstOrDefault(hook => hook.Id == template.Graph?.Hook && hook.Kind == template.Graph?.Kind)?.SupportsObjects == true;
                 var target = TargetScope(local); ImGui.TextWrapped("A célkötés meglévő szabályát ezzel a független másolattal helyettesíted. A többi objektum egyedi kötése megmarad.");
                 ImGui.BeginDisabled(state.TemplateSpecific && target == null);
-                if (ImGui.Button("Másolat kötése")) { behaviors.UseTemplate(new RuleProject { Authoring = new() { Templates = new() { template } } }.Clone().Authoring!.Templates[0], target); if (template.Graph != null) OpenLibraryGraph(behaviors.Document.Graphs.Last()); else ShowCommonRule("controllerId:" + behaviors.Document.Controllers.Last().Id); ImGui.CloseCurrentPopup(); }
+                if (ImGui.Button("Másolat kötése")) { behaviors.UseTemplate(new RuleProject { Authoring = new() { Templates = new() { template } } }.Clone().Authoring!.Templates[0], target); if (template.Graph != null) OpenLibraryGraph(behaviors.Graphs.Last()); else ShowCommonRule("controllerId:" + behaviors.Controllers.Last().Id); ImGui.CloseCurrentPopup(); }
                 ImGui.EndDisabled(); ImGui.EndPopup();
             }
             ImGui.PopID();

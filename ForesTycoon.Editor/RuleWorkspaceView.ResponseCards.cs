@@ -28,7 +28,7 @@ internal sealed partial class RuleWorkspaceView
         var hook = WorldBehaviorPolicy.Hooks.Single(h => h.Id == graph.Hook && h.Kind == graph.Kind);
         var info = ResponseRuleDescription.For(graph.Hook);
         var reads = ResponseRuleDescription.ConnectedInputs(graph).Select(f => FieldTitle(graph.Kind, f)).ToArray();
-        var downstream = info.GraphConsumers(behaviors.Document.Graphs.Where(g => g.Id != graph.Id));
+        var downstream = info.GraphConsumers(behaviors.Graphs.Where(g => g.Id != graph.Id));
         string consumers = "Bekötött szabályok: " + (downstream.Length == 0 ? "nincs" : string.Join("; ", downstream)) + ". Játékbeli felhasználás: " + info.Consumers;
         string when = LogisticsRules.IsKind(graph.Kind) ? hook.Schedule : graph.Kind switch {
             "gameplay" or "environment" or "vehicleResponse" => hook.Schedule,

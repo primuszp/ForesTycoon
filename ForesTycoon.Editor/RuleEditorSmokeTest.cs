@@ -506,11 +506,11 @@ namespace ForesTycoon.Editor
                 var millLocal = new BehaviorModel { Graphs = new() { millType } }.Clone().Graphs[0];
                 millLocal.Id = "local-mill"; millLocal.ObjectId = 7; overrides.Graphs.Add(millLocal);
                 behaviorView.Load(overrides); behaviorView.RestoreDefault(millType.Hook, millType.Kind, 7);
-                Require(behaviorView.Document.Graphs.Count(g => g.Hook == "mill.process") == 1, "Removing object override duplicated its type graph.");
-                _ = new WorldBehaviorPolicy(behaviorView.Document);
+                Require(behaviorView.CaptureForTest().Graphs.Count(g => g.Hook == "mill.process") == 1, "Removing object override duplicated its type graph.");
+                _ = new WorldBehaviorPolicy(behaviorView.CaptureForTest());
                 var starter = new BehaviorModel { Graphs = new() { RuleProject.DefaultGraph(LogisticsRules.Hooks.Single(h => h.Id == "machine.pace" && h.Kind == "logisticsForwarder")) } };
                 behaviorView.Load(starter); behaviorView.AddOutputMultiplier();
-                var multiplied = behaviorView.Document;
+                var multiplied = behaviorView.CaptureForTest();
                 Require(multiplied.Graphs[0].Nodes.Count == starter.Graphs[0].Nodes.Count + 2, "Starter multiplier did not create an independent connected graph.");
                 Require(new CompiledBehaviorModel(multiplied, WorldBehaviorPolicy.Hooks).Evaluate("machine.pace", "logisticsForwarder", 1, new(), LogisticsRules.Hooks.Single(h => h.Id == "machine.pace" && h.Kind == "logisticsForwarder").Inputs.Select(k => k == "step.seconds" ? 1d : k == "machine.pace" ? 2d : 0d).ToArray()) == 2, "Starter multiplier changed the default result.");
                 multiplied.Graphs[0].Nodes.Single(n => n.Operation == BehaviorOperation.Constant).Value = 1.1;
@@ -539,7 +539,7 @@ namespace ForesTycoon.Editor
                 for (int frame = 0; frame < 3; frame++) {
                     Frame(() => { ImGui.Begin("Munkaciklus", ImGuiWindowFlags.NoSavedSettings); behaviorView.DrawControllerKind("forwarder"); ImGui.End(); });
                 }
-                Require(GL.GetError() == ErrorCode.NoError && behaviorView.Document.Controllers.Count == 0, "Looking at a work cycle created one.");
+                Require(GL.GetError() == ErrorCode.NoError && behaviorView.CaptureForTest().Controllers.Count == 0, "Looking at a work cycle created one.");
                 FramebufferCapture.SavePng(Path.Combine(output, "controller-none.png"), width, height);
                 var transport = new BehaviorModel { Controllers = new() { BehaviorController.TransportCycle("truck"), BehaviorController.TransportCycle("forwarder") } };
                 File.WriteAllText(Path.Combine(output, "transport-behaviors.json"), transport.ToJson());

@@ -13,21 +13,21 @@ internal sealed partial class RuleWorkspaceView
         if (key == "library") return EditorPage.Library;
         if (key.StartsWith("controller", StringComparison.Ordinal)) return EditorPage.Controllers;
         if (key.StartsWith("stock:", StringComparison.Ordinal) || key.StartsWith("flow:", StringComparison.Ordinal)) return EditorPage.Stocks;
-        var graph = behaviors.Document.Graphs.FirstOrDefault(g => "behavior:" + g.Id == key);
+        var graph = behaviors.Graphs.FirstOrDefault(g => "behavior:" + g.Id == key);
         return graph != null && !EcologyResponseProgram.IsPureKind(graph.Kind) ? EditorPage.Processes : EditorPage.Responses;
     }
 
     /// <summary>Opens the graph bound to a hook, creating the type-level graph when the project has none yet.</summary>
     internal void OpenHook(BehaviorHook hook)
     {
-        var graph = behaviors.Document.Graphs.FirstOrDefault(g => g.Hook == hook.Id && g.Kind == hook.Kind && g.ObjectId == null);
-        if (graph == null) { behaviors.SelectHook(hook); graph = behaviors.Document.Graphs.Last(g => g.Hook == hook.Id && g.Kind == hook.Kind && g.ObjectId == null); }
+        var graph = behaviors.Graphs.FirstOrDefault(g => g.Hook == hook.Id && g.Kind == hook.Kind && g.ObjectId == null);
+        if (graph == null) { behaviors.SelectHook(hook); graph = behaviors.Graphs.Last(g => g.Hook == hook.Id && g.Kind == hook.Kind && g.ObjectId == null); }
         ShowCommonRule("behavior:" + graph.Id);
     }
 
     internal void OpenController(string kind)
     {
-        var controller = behaviors.Document.Controllers.FirstOrDefault(c => c.Kind == kind && c.ObjectId == null);
+        var controller = behaviors.Controllers.FirstOrDefault(c => c.Kind == kind && c.ObjectId == null);
         ShowCommonRule(controller != null ? "controllerId:" + controller.Id : "controller:" + kind);
     }
 
@@ -70,7 +70,7 @@ internal sealed partial class RuleWorkspaceView
     private string ResponseList(GameWorld world, string filter)
     {
         string first = null;
-        var groups = behaviors.Document.Graphs.Where(g => EcologyResponseProgram.IsPureKind(g.Kind) && Matches(filter, g.Name, g.Hook))
+        var groups = behaviors.Graphs.Where(g => EcologyResponseProgram.IsPureKind(g.Kind) && Matches(filter, g.Name, g.Hook))
             .GroupBy(g => ResponseFamily(g.Kind)).OrderBy(g => g.Key, StringComparer.CurrentCulture);
         foreach (var group in groups) {
             var members = group.ToList();
@@ -89,7 +89,7 @@ internal sealed partial class RuleWorkspaceView
         return first;
     }
 
-    private IEnumerable<BehaviorGraph> ProcessGraphs() => behaviors.Document.Graphs.Where(g => !EcologyResponseProgram.IsPureKind(g.Kind)
+    private IEnumerable<BehaviorGraph> ProcessGraphs() => behaviors.Graphs.Where(g => !EcologyResponseProgram.IsPureKind(g.Kind)
         && (!g.Hook.StartsWith("tuning.", StringComparison.Ordinal) || g.Nodes.Any(n => n.Operation != BehaviorOperation.Native)));
 
     private string ProcessList(GameWorld world, string filter)
@@ -100,7 +100,7 @@ internal sealed partial class RuleWorkspaceView
             foreach (var hook in WorldBehaviorPolicy.Hooks.Where(h => !h.Id.StartsWith("tuning.", StringComparison.Ordinal)))
                 if (ImGui.Selectable(hook.Name + " · " + hook.Kind)) {
                     behaviors.SelectHook(hook);
-                    ShowCommonRule("behavior:" + behaviors.Document.Graphs.Last(g => g.Hook == hook.Id && g.Kind == hook.Kind && g.ObjectId == null).Id);
+                    ShowCommonRule("behavior:" + behaviors.Graphs.Last(g => g.Hook == hook.Id && g.Kind == hook.Kind && g.ObjectId == null).Id);
                 }
             ImGui.EndPopup();
         }
@@ -118,12 +118,11 @@ internal sealed partial class RuleWorkspaceView
     private string ControllerList(GameWorld world, string filter)
     {
         string first = null;
-        var model = behaviors.Document;
-        foreach (var c in model.Controllers.Where(c => Matches(filter, c.Name, c.Kind))) {
+        foreach (var c in behaviors.Controllers.Where(c => Matches(filter, c.Name, c.Kind))) {
             string key = "controllerId:" + c.Id; first ??= key;
             if (ImGui.Selectable(BoundName(c.Name, c.ObjectId) + "##common-" + key, ui.Rules.CommonSelection == key)) ShowCommonRule(key);
         }
-        var missing = new[] { "forwarder", "processor", "truck" }.Where(kind => !model.Controllers.Any(c => c.Kind == kind && c.ObjectId == null)).ToArray();
+        var missing = new[] { "forwarder", "processor", "truck" }.Where(kind => !behaviors.Controllers.Any(c => c.Kind == kind && c.ObjectId == null)).ToArray();
         if (missing.Length > 0) {
             ImGui.Spacing(); EditorStyle.Section("Új munkaciklus");
             foreach (string kind in missing) {

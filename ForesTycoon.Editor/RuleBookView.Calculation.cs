@@ -94,11 +94,11 @@ internal sealed partial class RuleBookView
             }
             expressionEditor.SourceDisplay = field => FieldTitle(rule.Scope, field);
             expressionEditor.PickField = (label, current, choices, set) => ObjectFieldPicker(label, rule.Scope, current, choices, set);
-            string before = expressionEditor.Document.ToJson();
+            long before = expressionEditor.Version;
             expressionEditor.DrawEquation(world);
-            string after = expressionEditor.Document.ToJson();
+            long after = expressionEditor.Version;
             if (before != after || pendingExpressionChange) {
-                var graph = expressionEditor.Document.Graphs.Single();
+                var graph = expressionEditor.Graphs.Single();
                 ruleBook.SetCalculation(rule, effect, graph);
                 state.ExpressionSource = effect == null ? JsonSerializer.Serialize(new { rule.Condition, rule.ConditionGraph }) : JsonSerializer.Serialize(effect);
                 pendingExpressionChange = ImGui.IsAnyItemActive(); context.RequestApply();

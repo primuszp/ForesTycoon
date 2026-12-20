@@ -14,6 +14,7 @@ internal sealed class DynamicsEditorState
     private string? boundFlow;
     private EditorEdit? equationEdit;
     internal DynamicsModel Draft => buffer.Value;
+    internal long Version { get; private set; }
     internal IReadOnlyList<DynamicsStock> Stocks => Draft.Stocks;
     internal IReadOnlyList<DynamicsFlow> Flows => Draft.Flows;
     internal System.Collections.Generic.HashSet<string> NamedValues() => DynamicsRuntime.Keys(Draft, SimulationWorld.RuleWorldFields);
@@ -32,8 +33,9 @@ internal sealed class DynamicsEditorState
     internal DynamicsEditorState(Func<RuleProject>? currentProject = null)
     {
         project = currentProject ?? (() => new() { Dynamics = Draft });
-        buffer.Changing += () => Changing?.Invoke();
+        buffer.Changing += () => { Version++; Changing?.Invoke(); };
         buffer.Replaced += () => {
+            Version++;
             BindFlow(Draft.Flows.Any(f => f.Id == boundFlow) ? boundFlow : Draft.Flows.FirstOrDefault()?.Id);
             Replaced?.Invoke();
         };

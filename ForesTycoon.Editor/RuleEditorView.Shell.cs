@@ -226,11 +226,11 @@ internal sealed partial class RuleEditorView
                 var rules = document.Rules; return $"{rules.Count(r => r.Enabled)}/{rules.Count}";
             }
             case EditorPage.Responses: {
-                var graphs = behaviors.Document.Graphs.Where(g => EcologyResponseProgram.IsPureKind(g.Kind)).ToList();
+                var graphs = behaviors.Graphs.Where(g => EcologyResponseProgram.IsPureKind(g.Kind)).ToList();
                 return $"{graphs.Count(g => !g.Disabled)}/{graphs.Count}";
             }
             case EditorPage.Processes: return ruleWorkspace.ProcessCount.ToString();
-            case EditorPage.Controllers: return behaviors.Document.Controllers.Count.ToString();
+            case EditorPage.Controllers: return behaviors.Controllers.Count.ToString();
             case EditorPage.Stocks: return (dynamicsEditor.Stocks.Count + dynamicsEditor.Flows.Count).ToString();
             case EditorPage.Missions: return document.World?.Missions.Count.ToString();
             case EditorPage.Soils: return document.World?.SoilTypes.Count.ToString();

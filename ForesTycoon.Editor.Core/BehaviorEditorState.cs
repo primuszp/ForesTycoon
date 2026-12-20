@@ -11,8 +11,10 @@ internal sealed class BehaviorEditorState
 {
     private readonly EditorBuffer<BehaviorModel> buffer = new(new(), model => model.ToJson(), BehaviorModel.FromJson);
     private Func<string, double> read = _ => 0;
-    private string? validatedJson;
+    private long validatedVersion = -1;
     internal BehaviorModel Draft => buffer.Value;
+    /// <summary>Grows on every change and replacement, layout drags included; readers compare it instead of copying the draft.</summary>
+    internal long Version { get; private set; }
     internal BehaviorHook[] Hooks { get; private set; } = WorldBehaviorPolicy.Hooks;
     internal HashSet<string> NamedKeys { get; private set; } = new(SimulationWorld.RuleWorldFields);
     internal CompiledBehaviorModel? Compiled { get; private set; }
@@ -27,8 +29,8 @@ internal sealed class BehaviorEditorState
     internal BehaviorEditorState()
     {
         Graphs = new(this); Controllers = new(this);
-        buffer.Changing += () => Changing?.Invoke();
-        buffer.Replaced += () => { ClearValidation(); Replaced?.Invoke(); };
+        buffer.Changing += () => { Version++; Changing?.Invoke(); };
+        buffer.Replaced += () => { Version++; ClearValidation(); Replaced?.Invoke(); };
         buffer.EditStarted += () => EditStarted?.Invoke();
         buffer.EditFinished += cancelled => EditFinished?.Invoke(cancelled);
     }
@@ -64,13 +66,12 @@ internal sealed class BehaviorEditorState
 
     internal void Validate()
     {
-        // Layout drags update mutable nodes between Remember calls; compare content before reusing validation.
-        string json = Draft.ToJson();
-        if (validatedJson == json) return;
-        validatedJson = json;
+        // A layout drag announces itself through Changing as well, so the version covers every mutation.
+        if (validatedVersion == Version) return;
+        validatedVersion = Version;
         try { Compiled = new(Draft, Hooks, NamedKeys, key => read(key)); Error = null; }
         catch (Exception error) { Compiled = null; Error = error.Message; }
     }
 
-    private void ClearValidation() { validatedJson = null; Compiled = null; Error = null; }
+    private void ClearValidation() { validatedVersion = -1; Compiled = null; Error = null; }
 }

@@ -15,7 +15,7 @@ internal sealed partial class RuleWorkspaceView
     internal void ShowCommonRule(string key) { if (ui.Rules.CommonSelection != key) ui.Rules.ScrollRuleCard = true; ui.Rules.CommonSelection = key; ShowPage(CommonPage(key)); lastCommon[ui.Page] = key; }
     internal void AddResponseCurve(string hook)
     {
-        var graph = behaviors.Document.Graphs.Single(g => g.Hook == hook);
+        var graph = behaviors.Graphs.Single(g => g.Hook == hook);
         behaviors.SelectGraph(graph.Id); behaviors.AddOutputCurve();
         ShowCommonRule("behavior:" + graph.Id); pendingCommonChange = true;
     }
@@ -23,7 +23,7 @@ internal sealed partial class RuleWorkspaceView
     private void DrawCommonSelection(GameWorld world)
     {
         EditorStyle.BeginPanel("common-rule-workspace", Vec2.Zero);
-        string before = new RuleProject { Behaviors = behaviors.Document, Dynamics = dynamicsEditor.Document }.ToJson();
+        var before = (behaviors.Version, dynamicsEditor.Version);
         string key = ui.Rules.CommonSelection;
         if (key == "library") library.Draw();
         else if (key.StartsWith("controllerId:", StringComparison.Ordinal)) {
@@ -31,7 +31,7 @@ internal sealed partial class RuleWorkspaceView
         } else if (key.StartsWith("behavior:", StringComparison.Ordinal)) {
             behaviors.Configure(WorldBehaviorPolicy.Hooks, dynamicsEditor.NamedValues(), key => dynamicsEditor.Read(world, key));
             if (ui.Rules.ActiveCommonKey != key) behaviors.SelectGraph(key[9..]);
-            var selected = behaviors.Document.Graphs.FirstOrDefault(g => g.Id == key[9..]);
+            var selected = behaviors.Graphs.FirstOrDefault(g => g.Id == key[9..]);
             behaviors.SourceDisplay = field => FieldTitle(selected?.Kind ?? "world", field);
             behaviors.PickField = (label, current, choices, set) => ObjectFieldPicker(label, selected?.Kind ?? "world", current, choices, set);
             if (selected != null) {
@@ -45,7 +45,7 @@ internal sealed partial class RuleWorkspaceView
             dynamicsEditor.EquationEditor.SourceDisplay = field => FieldTitle("world", field);
             dynamicsEditor.DrawSelected(world, key, name => dynamicsEditor.Read(world, name), (label, current, choices, set) => ObjectFieldPicker(label, "world", current, choices, set));
         }
-        string after = new RuleProject { Behaviors = behaviors.Document, Dynamics = dynamicsEditor.Document }.ToJson();
+        var after = (behaviors.Version, dynamicsEditor.Version);
         ui.Rules.ActiveCommonKey = key;
         pendingCommonChange |= before != after;
         FlushChanges(world);

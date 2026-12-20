@@ -7,6 +7,41 @@ namespace ForesTycoon.Tests;
 public sealed class EditorStateTests
 {
     [Fact]
+    public void EveryBehaviorEditIncludingALayoutDragAdvancesTheVersion()
+    {
+        var (state, _) = Equation(); long start = state.Version;
+        using (var drag = state.BeginEdit("elrendezés")) { drag.Apply(() => state.Draft.Graphs[0].Nodes[0].X += 5); drag.Commit(); }
+        long dragged = state.Version; Assert.True(dragged > start);
+        Assert.True(state.Undo()); Assert.True(state.Version > dragged);
+        long undone = state.Version; state.LoadDraft(state.Capture()); Assert.True(state.Version > undone);
+    }
+
+    [Fact]
+    public void ValidationIsReusedUntilTheDraftChanges()
+    {
+        var (state, _) = Equation(); state.Validate(); var first = state.Compiled;
+        state.Validate(); Assert.Same(first, state.Compiled);
+        using (var drag = state.BeginEdit("elrendezés")) { drag.Apply(() => state.Draft.Graphs[0].Nodes[0].X += 5); drag.Commit(); }
+        state.Validate(); Assert.NotSame(first, state.Compiled);
+    }
+
+    [Fact]
+    public void StockAndEquationEditsAdvanceTheDynamicsVersion()
+    {
+        var state = Dynamics(); long start = state.Version;
+        state.EditStock(state.Stocks[0], s => s.Initial = 4); long stock = state.Version; Assert.True(stock > start);
+        state.Equation.Remember(); state.Equation.Draft.Graphs[0].Nodes[0].Value = 3; Assert.True(state.Version > stock);
+    }
+
+    [Fact]
+    public void RuleViewsHandOutNoDraftCopies()
+    {
+        const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+        Assert.Null(typeof(BehaviorEditorView).GetProperty("Document", all));
+        Assert.Null(typeof(DynamicsEditorView).GetProperty("Document", all));
+    }
+
+    [Fact]
     public void AllPhasesShowsAMatureTree()
     {
         Assert.Equal(TreeLifePhase.Mature, TreeAppearancePresentation.Phase(0));
@@ -137,9 +172,10 @@ public sealed class EditorStateTests
     {
         var (state, _) = Equation(); state.Validate();
         var compiled = state.Compiled;
-        state.Draft.Graphs[0].Output = "missing";
+        // Every editor command announces itself (Remember, Execute or a gesture's Apply) before it mutates the draft.
+        state.Remember(); state.Draft.Graphs[0].Output = "missing";
         state.Validate(); Assert.NotNull(state.Error); Assert.Null(state.Compiled);
-        state.Draft.Graphs[0].Output = "rate";
+        state.Remember(); state.Draft.Graphs[0].Output = "rate";
         state.Validate(); Assert.Null(state.Error); Assert.NotSame(compiled, state.Compiled);
     }
 
@@ -243,7 +279,7 @@ public sealed class EditorStateTests
         view.EquationEditor.AddOutputMultiplier();
         Assert.Equal(3, document.Dynamics.Draft.Flows[0].Rate.Nodes.Count);
         long version = document.Version;
-        Assert.Equal(3, view.Document.Flows[0].Rate.Nodes.Count); Assert.Equal(version, document.Version);
+        Assert.Equal(3, view.Flows[0].Rate.Nodes.Count); Assert.Equal(version, document.Version);
         Assert.True(document.Dynamics.Equation.Undo()); Assert.Single(document.Dynamics.Draft.Flows[0].Rate.Nodes);
     }
 

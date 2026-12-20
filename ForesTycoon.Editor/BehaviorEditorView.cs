@@ -75,7 +75,10 @@ namespace ForesTycoon.Editor
         private static readonly string[] Names = { "Állandó", "Beépített eredmény", "Időlépés", "Szimulációs idő", "Állapot", "Mennyiség",
             "Összeadás", "Kivonás", "Szorzás", "Osztás", "Minimum", "Maximum", "Nagyobb", "Kisebb", "Feltételes választás", "Abszolút érték", "Negálás",
             "Kapacitás", "Elérhető készlet", "Kiinduló csempe", "Célcsempe", "Burkolattípus", "Készlet / világmező", "Objektum tulajdonsága", "Exponenciális válasz", "Hatvány / gyökválasz", "Görbe" };
-        internal BehaviorModel Document => editorState.Capture();
+        internal long Version => editorState.Version;
+        internal BehaviorModel CaptureForTest() => editorState.Capture();
+        internal IReadOnlyList<BehaviorGraph> Graphs => model.Graphs.AsReadOnly();
+        internal IReadOnlyList<BehaviorController> Controllers => model.Controllers.AsReadOnly();
         internal void SetAvailability(string id, bool disabled, double? value = null) => graphs.SetAvailability(id, disabled, value);
         internal void LoadDraft(BehaviorModel value) { editorState.LoadDraft(value); ResetSelection(); }
         internal void ResetSelection()
