@@ -9,6 +9,7 @@ namespace ForesTycoon.Editor.Core;
 internal static class AuthoringOperations
 {
     internal const int GraphNodeLimit = 256;
+    internal const int ControllerStateLimit = 128, TransitionLimit = 64, ConditionLimit = 16, TemplateLimit = 1024;
     internal const int InfluenceNodeCount = 10;
     internal static RuleTemplate Template(BehaviorGraph graph) => new() { Id = Guid.NewGuid().ToString("N"), Name = graph.Name,
         Graph = new BehaviorModel { Graphs = new() { graph } }.Clone().Graphs[0] };

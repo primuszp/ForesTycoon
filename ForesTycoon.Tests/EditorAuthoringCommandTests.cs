@@ -8,6 +8,36 @@ public sealed class EditorAuthoringCommandTests
         project.World = SimulationWorld.DefaultScenario(42, 16); document.Load(project);
         return (document, document.Scene);
     }
+    private static string Library(params RuleTemplate[] templates) => System.Text.Json.JsonSerializer.Serialize(
+        new { schema = "forest-rule-template-library", version = 1, templates }, new System.Text.Json.JsonSerializerOptions {
+            PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase, Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } });
+    private static RuleTemplate GraphTemplate(int nodes) => new() { Id = "t", Name = "Sablon", Graph = new() { Id = "g", Name = "Gráf", Kind = "gameplay",
+        Hook = "wildlife.walkable", Output = "0", Nodes = Enumerable.Range(0, nodes).Select(i => new BehaviorNode { Id = i.ToString(), Name = "Érték", Operation = BehaviorOperation.Constant }).ToList() } };
+
+    [Theory]
+    [InlineData("nodes")]
+    [InlineData("name")]
+    [InlineData("missingNodes")]
+    [InlineData("controller")]
+    public void AnImportThatCouldNotBeReopenedIsRejectedAsAWhole(string defect)
+    {
+        var (document, _) = Open(); string before = document.Capture().ToJson();
+        var bad = GraphTemplate(defect == "nodes" ? 257 : 1);
+        if (defect == "name") bad.Name = null!;
+        if (defect == "missingNodes") bad.Graph!.Nodes = null!;
+        if (defect == "controller") { bad.Graph = null; bad.Controller = BehaviorController.TimedPause("truck"); bad.Controller.Kind = "wagon"; }
+        Assert.Throws<InvalidDataException>(() => document.Library.Import(Library(GraphTemplate(1), bad)));
+        Assert.Equal(before, document.Capture().ToJson()); Assert.False(document.History.Checkpoint());
+    }
+
+    [Fact]
+    public void AnImportedLibraryReopens()
+    {
+        var (document, _) = Open();
+        document.Library.Import(Library(GraphTemplate(256), new RuleTemplate { Id = "c", Name = "Ciklus", Controller = BehaviorController.TimedPause("truck") }));
+        Assert.Equal(new[] { "Sablon", "Ciklus" }, EditorProjectLoader.Prepare(document.Capture()).Authoring!.Templates.Select(t => t.Name));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

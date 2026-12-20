@@ -99,7 +99,7 @@ namespace ForesTycoon.Editor
             }
             if (ImGui.Button("Vezérlés törlése")) { controllers.Delete(controller); selectedController = null; return; }
             StateChoice("Kezdőállapot", controller, controller.InitialState, value => controllers.SetInitialState(controller, value));
-            if (ImGui.Button("Új állapot")) {
+            if (AddButton("Új állapot", controllers.CanAddState(controller))) {
                 selectedState = controllers.AddState(controller).Id;
             }
             var state = controller.States.Find(s => s.Id == selectedState);
@@ -136,18 +136,24 @@ namespace ForesTycoon.Editor
                         ImGui.PopID();
                         if (remove) { controllers.DeleteCondition(controller, state, transition, condition); break; }
                     }
-                    if (ImGui.SmallButton("ÉS feltétel")) { controllers.AddCondition(controller, state, transition); }
+                    if (AddButton("ÉS feltétel", controllers.CanAddCondition(transition))) { controllers.AddCondition(controller, state, transition); }
                     bool up = ImGui.SmallButton("Előrébb") && i > 0; ImGui.SameLine();
                     bool removeTransition = ImGui.SmallButton("Átmenet törlése"); ImGui.PopID();
                     if (up) { controllers.MoveTransitionUp(controller, state, transition); break; }
                     if (removeTransition) { controllers.DeleteTransition(controller, state, transition); break; }
                 }
-                if (ImGui.Button("Új átmenet")) { controllers.AddTransition(controller, state); }
+                if (AddButton("Új átmenet", controllers.CanAddTransition(state))) { controllers.AddTransition(controller, state); }
             }
             ImGui.Separator(); ImGui.TextUnformatted("Futó példányok");
             foreach (var runtime in world.BehaviorStates.Where(s => s.Controller == controller.Id))
                 ImGui.TextWrapped($"#{runtime.ObjectId}: {controller.States.Find(s => s.Id == runtime.State)?.Name ?? runtime.State} · {runtime.Elapsed:F2} s");
             ImGui.TextWrapped("Alkalmazáskor a megváltoztatott vezérlés kezdőállapotból indul. A változatlan vezérlés futó állapota megmarad.");
+        }
+        private static bool AddButton(string label, bool room)
+        {
+            ImGui.BeginDisabled(!room); bool clicked = ImGui.Button(label); ImGui.EndDisabled();
+            if (!room && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Elérte a legnagyobb megengedett számot.");
+            return clicked;
         }
         private void StateChoice(string label, BehaviorController controller, string selected, Action<string> set)
         {

@@ -5,6 +5,24 @@ namespace ForesTycoon.Tests;
 public sealed class BehaviorAuthoringTests
 {
     [Fact]
+    public void AControllerAtItsLimitsStillReopens()
+    {
+        var state = Controller(); var editor = state.Controllers; var controller = state.Draft.Controllers[0];
+        while (editor.CanAddState(controller)) editor.AddState(controller);
+        var source = controller.States[0];
+        while (editor.CanAddTransition(source)) editor.AddTransition(controller, source);
+        var transition = source.Transitions[0];
+        while (editor.CanAddCondition(transition)) editor.AddCondition(controller, source, transition);
+        Assert.Equal((128, 64, 16), (controller.States.Count, source.Transitions.Count, transition.Conditions.Count));
+        string full = state.Capture().ToJson();
+        Assert.Throws<InvalidOperationException>(() => { editor.AddState(controller); });
+        Assert.Throws<InvalidOperationException>(() => { editor.AddTransition(controller, source); });
+        Assert.Throws<InvalidOperationException>(() => { editor.AddCondition(controller, source, transition); });
+        Assert.Equal(full, state.Capture().ToJson());
+        _ = EditorProjectLoader.Prepare(new RuleProject { Behaviors = state.Capture() });
+    }
+
+    [Fact]
     public void OutputModifiersKeepTheOriginalExpressionAndUndoAsSingleOperations()
     {
         var state = Graph(); var graph = state.Draft.Graphs[0];

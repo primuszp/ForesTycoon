@@ -38,9 +38,13 @@ internal sealed class BehaviorControllerEditor(BehaviorEditorState owner)
         RequireTarget(controller, stateId); Edit(controller, c => c.InitialState = stateId);
     }
 
+    internal bool CanAddState(BehaviorController controller) => controller.States.Count < AuthoringOperations.ControllerStateLimit;
+    internal bool CanAddTransition(BehaviorState state) => state.Transitions.Count < AuthoringOperations.TransitionLimit;
+    internal bool CanAddCondition(BehaviorTransition transition) => transition.Conditions.Count < AuthoringOperations.ConditionLimit;
+
     internal BehaviorState AddState(BehaviorController controller)
     {
-        Require(controller);
+        Require(controller); RequireRoom(CanAddState(controller));
         var state = new BehaviorState { Id = Guid.NewGuid().ToString("N")[..8], Name = "Új állapot", X = 250, Y = 60 + controller.States.Count * 100 };
         owner.Remember(); controller.States.Add(state); return state;
     }
@@ -56,7 +60,7 @@ internal sealed class BehaviorControllerEditor(BehaviorEditorState owner)
 
     internal BehaviorTransition AddTransition(BehaviorController controller, BehaviorState state)
     {
-        Require(controller, state);
+        Require(controller, state); RequireRoom(CanAddTransition(state));
         var transition = new BehaviorTransition { Target = controller.States.First(s => s.Id != state.Id || controller.States.Count == 1).Id };
         owner.Remember(); state.Transitions.Add(transition); return transition;
     }
@@ -79,7 +83,7 @@ internal sealed class BehaviorControllerEditor(BehaviorEditorState owner)
     }
     internal BehaviorCondition AddCondition(BehaviorController controller, BehaviorState state, BehaviorTransition transition)
     {
-        Require(controller, state, transition);
+        Require(controller, state, transition); RequireRoom(CanAddCondition(transition));
         var condition = new BehaviorCondition(); owner.Remember(); transition.Conditions.Add(condition); return condition;
     }
     internal bool DeleteCondition(BehaviorController controller, BehaviorState state, BehaviorTransition transition, BehaviorCondition condition)
@@ -99,6 +103,10 @@ internal sealed class BehaviorControllerEditor(BehaviorEditorState owner)
         Require(controller, state, transition, condition); owner.Remember(); condition.Value = value;
     }
 
+    private static void RequireRoom(bool room)
+    {
+        if (!room) throw new InvalidOperationException("Elérte a legnagyobb megengedett számot.");
+    }
     private void RequireTarget(BehaviorController controller, string id)
     {
         Require(controller);

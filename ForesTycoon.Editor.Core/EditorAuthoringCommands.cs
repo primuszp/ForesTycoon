@@ -39,7 +39,7 @@ internal sealed class EditorAuthoringCommands(EditorDocument document)
     private void Add(IEnumerable<RuleTemplate> templates)
     {
         var prepared = templates.ToList();
-        if (prepared.Count + Templates.Count > 1024) throw new InvalidDataException("Túl sok sablon.");
+        if (prepared.Count + Templates.Count > AuthoringOperations.TemplateLimit) throw new InvalidDataException("Túl sok sablon.");
         document.EditAuthoring(authoring => authoring.Templates.AddRange(prepared));
     }
     internal string Export() => JsonSerializer.Serialize(new { schema = "forest-rule-template-library", version = 1, templates = Templates }, options);
@@ -50,7 +50,8 @@ internal sealed class EditorAuthoringCommands(EditorDocument document)
         List<RuleTemplate> templates;
         if (schema.GetString() == "forest-rule-template-library") {
             var source = JsonSerializer.Deserialize<List<RuleTemplate>>(parsed.RootElement.GetProperty("templates").GetRawText(), options);
-            if (source == null || source.Any(t => t == null || t.Graph == null && t.Controller == null)) throw new InvalidDataException("Hibás sablontár.");
+            if (source == null || !source.All(EditorProjectLoader.ValidTemplate))
+                throw new InvalidDataException("A sablontár egyik eleme hibás vagy túl nagy; semmi nem került a könyvtárba.");
             templates = source.Select(t => {
                 var copy = t.Graph != null ? AuthoringOperations.Template(t.Graph) : AuthoringOperations.Template(t.Controller!);
                 copy.Name = t.Name; return copy;
@@ -58,6 +59,9 @@ internal sealed class EditorAuthoringCommands(EditorDocument document)
         } else {
             var model = schema.GetString() == "forest-rule-project" ? RuleProject.FromJson(json).Behaviors
                 : throw new InvalidDataException("Nem támogatott sablonfájl.");
+            if (!model.Graphs.Select(g => new RuleTemplate { Id = "", Name = g?.Name, Graph = g })
+                    .Concat(model.Controllers.Select(c => new RuleTemplate { Id = "", Name = c?.Name, Controller = c })).All(EditorProjectLoader.ValidTemplate))
+                throw new InvalidDataException("A projekt egyik gráfja vagy munkaciklusa hibás; semmi nem került a könyvtárba.");
             templates = model.Graphs.Select(AuthoringOperations.Template).Concat(model.Controllers.Select(AuthoringOperations.Template)).ToList();
         }
         Add(templates);
