@@ -86,7 +86,7 @@ internal sealed partial class RuleBookView
                     new BehaviorGraph { Id = "rule.expression", Hook = hook.Id, Kind = hook.Kind, Name = rule.Name }, inputs)
                     : new BehaviorModel { Graphs = { existing } }.Clone().Graphs[0];
                 graph.Id = graph.Hook = hook.Id; graph.Kind = hook.Kind;
-                expressionEditor.Configure(new[] { hook }, context.NamedValues(), world.ReadRuleValue);
+                expressionEditor.Configure(new[] { hook }, context.NamedValues(), name => context.ReadValue(world, name));
                 expressionEditor.LoadDraft(new BehaviorModel { Graphs = { graph } }); pendingExpressionChange = false; state.ExpressionKey = key; state.ExpressionSource = source;
             }
             expressionEditor.SourceDisplay = field => FieldTitle(rule.Scope, field);

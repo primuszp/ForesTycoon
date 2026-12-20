@@ -1,0 +1,55 @@
+using ForesTycoon.Editor;
+
+namespace ForesTycoon.Tests;
+
+public sealed class EditorTuningInputTests
+{
+    private static RuleParameter[] Tunable() =>
+        CurrentGameRules.Build().Rules.SelectMany(r => r.Parameters).Where(p => p.Tunable).ToArray();
+
+    [Fact]
+    public void ANewStockReadsItsInitialValueUntilTheTestWorldKnowsIt()
+    {
+        var state = new DynamicsEditorState(); string id = state.CreateStock();
+        state.EditStock(state.Stocks[0], s => s.Initial = 12);
+        double World(string key) => key == "world.treeCount" ? 3 : throw new ArithmeticException(key);
+        Assert.Equal(12, state.ReadStock("stock." + id, World, new Dictionary<string, double>()));
+        Assert.Equal(5, state.ReadStock("stock." + id, World, new Dictionary<string, double> { [id] = 5 }));
+        Assert.Equal(3, state.ReadStock("world.treeCount", World, new Dictionary<string, double>()));
+    }
+
+    [Fact]
+    public void EveryTunableNumberAcceptsWhatItsFieldCanProduce()
+    {
+        foreach (var p in Tunable())
+            foreach (double raw in new[] { p.Min, p.Max, p.Min + (p.Max - p.Min) * .37, p.Min - 1, p.Max + 1 })
+                _ = GameTuning.FromOverrides(new Dictionary<string, double> { [p.Key] = TuningInput.Accept(p, raw) });
+    }
+
+    [Fact]
+    public void ReturningToTheDisplayedDefaultRestoresTheExactDefault()
+    {
+        var p = new RuleParameter("", 1, "", "key", 0, 1, .1);
+        Assert.Equal(.1, TuningInput.Accept(p, (float).1));
+    }
+
+    [Theory]
+    [InlineData("SeasonalForestry", "Toggle")]
+    [InlineData("ForestryOfficeRequired", "Toggle")]
+    [InlineData("TruckTrailerLayout", "Choice")]
+    [InlineData("ProcessorSteeringModel", "Choice")]
+    [InlineData("DieselPrice", "Number")]
+    public void TheFieldFollowsTheParameter(string key, string kind)
+    {
+        var p = Tunable().First(p => p.Key == key);
+        Assert.Equal(kind, TuningInput.Kind(p).ToString());
+        if (kind == "Choice") Assert.Equal(p.Max - p.Min + 1, TuningInput.Choices(key).Length);
+    }
+
+    [Fact]
+    public void EverySurfaceRowNamesExistingParameters()
+    {
+        var known = Tunable().Select(p => p.Key).ToHashSet();
+        Assert.All(TuningEditorView.SurfaceKeys, key => Assert.Contains(key, known));
+    }
+}

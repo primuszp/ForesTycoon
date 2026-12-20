@@ -115,12 +115,7 @@ internal sealed partial class RuleEditorView
             if (liveObjects.Fields.TryGetValue(key, out double field)) return field;
             return double.NaN;
         }
-        if (key.StartsWith("stock."))
-        {
-            if (world.DynamicsValues.TryGetValue(key[6..], out double value)) return value;
-            return dynamicsEditor.Stocks.FirstOrDefault(s => s.Id == key[6..])?.Initial ?? 0;
-        }
-        return world.ReadRuleValue(key);
+        return dynamicsEditor.Read(world, key);
     }
     private void ApplyProject(GameWorld world, bool publish)
     {

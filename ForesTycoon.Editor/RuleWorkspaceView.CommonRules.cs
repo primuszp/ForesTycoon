@@ -28,7 +28,7 @@ internal sealed partial class RuleWorkspaceView
         else if (key.StartsWith("controllerId:", StringComparison.Ordinal)) {
             if (ui.Rules.ActiveCommonKey != key) behaviors.SelectControllerById(key[13..]); behaviors.DrawEmbedded(world);
         } else if (key.StartsWith("behavior:", StringComparison.Ordinal)) {
-            behaviors.Configure(WorldBehaviorPolicy.Hooks, dynamicsEditor.NamedValues(), world.ReadRuleValue);
+            behaviors.Configure(WorldBehaviorPolicy.Hooks, dynamicsEditor.NamedValues(), key => dynamicsEditor.Read(world, key));
             if (ui.Rules.ActiveCommonKey != key) behaviors.SelectGraph(key[9..]);
             var selected = behaviors.Document.Graphs.FirstOrDefault(g => g.Id == key[9..]);
             behaviors.SourceDisplay = field => FieldTitle(selected?.Kind ?? "world", field);
@@ -42,7 +42,7 @@ internal sealed partial class RuleWorkspaceView
             if (ui.Rules.ActiveCommonKey != key) behaviors.SelectController(key[11..]); behaviors.DrawEmbedded(world);
         } else {
             dynamicsEditor.EquationEditor.SourceDisplay = field => FieldTitle("world", field);
-            dynamicsEditor.DrawSelected(world, key, world.ReadRuleValue, (label, current, choices, set) => ObjectFieldPicker(label, "world", current, choices, set));
+            dynamicsEditor.DrawSelected(world, key, name => dynamicsEditor.Read(world, name), (label, current, choices, set) => ObjectFieldPicker(label, "world", current, choices, set));
         }
         string after = new RuleProject { Behaviors = behaviors.Document, Dynamics = dynamicsEditor.Document }.ToJson();
         ui.Rules.ActiveCommonKey = key;

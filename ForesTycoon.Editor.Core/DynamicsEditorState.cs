@@ -17,6 +17,12 @@ internal sealed class DynamicsEditorState
     internal IReadOnlyList<DynamicsStock> Stocks => Draft.Stocks;
     internal IReadOnlyList<DynamicsFlow> Flows => Draft.Flows;
     internal System.Collections.Generic.HashSet<string> NamedValues() => DynamicsRuntime.Keys(Draft, SimulationWorld.RuleWorldFields);
+    /// <summary>A stock the running world does not know yet reads as its authored initial value.</summary>
+    internal double ReadStock(string key, Func<string, double> world, IReadOnlyDictionary<string, double> running)
+    {
+        if (!key.StartsWith("stock.", StringComparison.Ordinal)) return world(key);
+        return running.TryGetValue(key[6..], out double value) ? value : Draft.Stocks.Find(s => s.Id == key[6..])?.Initial ?? 0;
+    }
     internal BehaviorEditorState Equation { get; } = new();
     internal string? BoundFlow => boundFlow;
     internal event Action? Changing;

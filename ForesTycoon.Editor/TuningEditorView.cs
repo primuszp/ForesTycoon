@@ -54,13 +54,14 @@ internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesVi
         ("Földút", "Épített földút: a járhatóságát a talaj és a talajvíz adja."), ("Közelítőnyom", "Ideiglenes nyom a gépeknek; a forgalom vájja, idővel benő.") };
     private static readonly (string Label, string Effect, string[] Keys)[] SurfaceRows = {
         ("Építési költség (eFt/csempe)", "Gazdaság: kiadás építéskor.", new[] { "AsphaltBuild", "MacadamBuild", "DirtBuild", "TrailCost" }),
-        ("Forgalmi kopás szorzója", "Útkopás: mennyit veszít az állapotából áthaladásonként (nyomnál az útkopás többszöröse).", new[] { "AsphaltFactor", "MacadamFactor", null, "TrailLoadMultiplier" }),
         ("Romlás szárazon (állapot/év)", "Időjárási útromlás csapadék nélkül.", new[] { "AsphaltWeather", "MacadamWeather", "DirtWeather", null }),
         ("Romlás esőben (állapot/év/eső)", "Időjárási útromlás az eső erősségével.", new[] { "AsphaltRainWeather", "MacadamRainWeather", "DirtRainWeather", null }),
         ("Gördülési ellenállás (Crr)", "Jármű: menetellenállás és fogyasztás. A földút és a nyom közös értéke.", new[] { "RollingAsphalt", "RollingGravel", "RollingDirt", "RollingDirt" }),
         ("Javítás az építési ár arányában", "Gazdaság: útjavítás költsége teljes kárnál (minden épített útnál közös).", new[] { "RoadRepairShare", "RoadRepairShare", "RoadRepairShare", null }),
         ("Faanyag-elérési távolság (m)", "Vízszintes puffer: az elérhető lábonálló faanyag becslése, átfedésnél egyszer számolva.", new[] { "AsphaltBufferMetres", "MacadamBufferMetres", "DirtBufferMetres", "TrailBufferMetres" }),
         ("Benövési idő (erdőév)", "A használatlan nyom ennyi idő alatt nő be.", new[] { null, null, null, "SkidTrailOvergrowYears" }) };
+
+    internal static IEnumerable<string> SurfaceKeys => SurfaceRows.SelectMany(r => r.Keys).Where(k => k != null);
 
     internal void SurfacesTab(GameWorld world)
     {
