@@ -35,11 +35,7 @@ namespace ForesTycoon.Editor
             var origin = ImGui.GetCursorScreenPos(); var size = ImGui.GetContentRegionAvail(); var io = ImGui.GetIO();
             ImGui.InvisibleButton("controller-map", size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             bool hover = ImGui.IsItemHovered();
-            if (hover && ImGui.IsMouseDragging(ImGuiMouseButton.Right)) pan += io.MouseDelta;
-            if (hover && io.MouseWheel != 0) {
-                float next = Math.Clamp(zoom * (1 + io.MouseWheel * .1f), .3f, 1.8f);
-                pan = io.MousePos - origin - (io.MousePos - origin - pan) * next / zoom; zoom = next;
-            }
+            EditorStyle.PanZoom(hover, origin, ref pan, ref zoom, .3f, 1.8f);
             var draw = ImGui.GetWindowDrawList(); EditorStyle.Grid(draw, origin, size, pan, zoom);
             draw.PushClipRect(origin, origin + size, true);
             Vec2 Pos(BehaviorState state) => origin + pan + new Vec2(state.X, state.Y) * zoom;

@@ -214,11 +214,7 @@ namespace ForesTycoon.Editor
             }
             ImGui.InvisibleButton("behavior-map", size, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             bool hover = ImGui.IsItemHovered();
-            if (hover && ImGui.IsMouseDragging(ImGuiMouseButton.Right)) pan += io.MouseDelta;
-            if (hover && io.MouseWheel != 0) {
-                float next = Math.Clamp(zoom * (1 + io.MouseWheel * .1f), .15f, 1.8f);
-                pan = io.MousePos - origin - (io.MousePos - origin - pan) * next / zoom; zoom = next;
-            }
+            EditorStyle.PanZoom(hover, origin, ref pan, ref zoom, .15f, 1.8f);
             ImGui.GetWindowDrawList().AddRectFilled(origin, origin + size, EditorStyle.Canvas, 5);
             var draw = ImGui.GetWindowDrawList(); draw.PushClipRect(origin, origin + size, true);
             var connected = ResponseRuleDescription.ConnectedNodes(graph).Select(n => n.Id).ToHashSet();

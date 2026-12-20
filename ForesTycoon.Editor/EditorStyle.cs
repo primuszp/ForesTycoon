@@ -73,6 +73,14 @@ namespace ForesTycoon.Editor
             return visible;
         }
         internal static void EndPanel() => ImGui.EndChild();
+        /// <summary>Right drag pans, the wheel zooms around the mouse; for a canvas that is hovered.</summary>
+        internal static void PanZoom(bool hover, Vec2 origin, ref Vec2 pan, ref float zoom, float min, float max)
+        {
+            if (!hover) return;
+            var io = ImGui.GetIO();
+            if (ImGui.IsMouseDragging(ImGuiMouseButton.Right)) pan += io.MouseDelta;
+            if (io.MouseWheel != 0) (pan, zoom) = ForesTycoon.Editor.Core.CanvasZoom.Wheel(io.MousePos, origin, pan, zoom, io.MouseWheel, min, max);
+        }
         /// <summary>A list panel beside a detail panel; both close even when <paramref name="detail"/> returns early.</summary>
         internal static void ListDetail(string listId, string formId, float listWidth, Action list, Action detail)
         {
