@@ -43,7 +43,6 @@ internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
 
     private void SetParameter(GameRuleDefinition rule, int index, double value) => setTuningValue(rule.Parameters[index].Key, value);
 
-    internal int UnappliedTuning(GameWorld world) => navigation.Session.UnappliedTuning(world.Tuning);
 
     private static bool BeginParameterTable(string id, bool withDefault)
     {
@@ -100,14 +99,13 @@ internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
         if (catalog == null) ensureCatalog(world);
         include ??= _ => true;
         var all = catalog.Rules.Where(r => include(r.Id)).SelectMany(r => r.Parameters).Where(p => p.Tunable).ToList();
-        int changed = all.Count(p => p.Changed), unapplied = UnappliedTuning(world);
+        int changed = all.Count(p => p.Changed);
         ImGui.SetNextItemWidth(320);
         ImGui.InputTextWithHint("##tuning-search", "Keresés: paraméter, szabály, rendszer…", ref tuningSearch, 120);
         ImGui.SameLine(); ImGui.Checkbox("Csak a módosítottak", ref changedOnly);
         ImGui.SameLine(0, 18); ImGui.AlignTextToFramePadding();
         EditorStyle.Text(HudTheme.Muted, $"{all.Count} hangolható szám · ");
         ImGui.SameLine(0, 0); EditorStyle.Text(changed > 0 ? HudTheme.AmberAccent : HudTheme.Muted, $"{changed} eltér az alapértéktől");
-        if (unapplied > 0) { ImGui.SameLine(0, 0); EditorStyle.Text(HudTheme.Info, $" · {unapplied} még nincs alkalmazva"); }
         string query = tuningSearch.Trim();
         bool Match(GameRuleDefinition r, RuleParameter p) =>
             include(r.Id) && (!changedOnly || p.Changed) && (query.Length == 0 || p.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
@@ -116,7 +114,7 @@ internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
         if (changed > 0)
         {
             ImGui.SameLine(0, 18);
-            if (EditorStyle.QuietButton(query.Length > 0 ? "Láthatók alapra" : "Mind alapra", "A listában látható hangolt értékeket visszaállítja az alapértékre (alkalmazni külön kell)."))
+            if (EditorStyle.QuietButton(query.Length > 0 ? "Láthatók alapra" : "Mind alapra", "A listában látható hangolt értékeket visszaállítja az alapértékre."))
                 foreach (var rule in catalog.Rules)
                     for (int i = 0; i < rule.Parameters.Count; i++)
                         if (rule.Parameters[i].Changed && Match(rule, rule.Parameters[i])) SetParameter(rule, i, rule.Parameters[i].Default);

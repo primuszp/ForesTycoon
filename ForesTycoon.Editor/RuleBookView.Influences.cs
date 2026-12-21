@@ -384,7 +384,7 @@ internal sealed partial class RuleBookView
                 }
                 catch (System.IO.InvalidDataException e) { EditorStyle.Text(HudTheme.Bad, e.Message); }
             }
-            else ImGui.TextUnformatted("A szerkesztett szabály még nincs alkalmazva.");
+            else ImGui.TextUnformatted("A szerkesztett szabály még nem fut a tesztvilágban. Ha hibás, az oldal tetején lévő sáv megnevezi a hibát.");
         }
     }
 

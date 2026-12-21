@@ -16,7 +16,6 @@ internal sealed class TreeShapeEditorView(EditorPageContext context) : IDisposab
     private readonly TreeAppearancePreview preview = new(context.Scene, context.Ui.Tree);
     private EditorSceneCommands scene => context.Scene;
     private bool Try(Action action) => context.Try(action);
-    private void ApplyProject(GameWorld world, bool publish) => context.ApplyProject(world, publish);
     private string message { set => context.SetMessage(value); }
     private ref int shapePhase => ref context.Ui.Tree.Phase;
     private ref int? testShapeLevel => ref context.Ui.Tree.TestLevel;
@@ -72,7 +71,7 @@ internal sealed class TreeShapeEditorView(EditorPageContext context) : IDisposab
         ImGui.BeginChild("shape-preview", Vec2.Zero, ImGuiChildFlags.None, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
         preview.Draw(species, phase, dead, context, sp);
         ImGui.EndChild();
-        if (finished) { if (Try(() => ApplyProject(world, false))) message = sp.Name + ": megjelenés módosítva; a tesztvilág fái újraépülnek."; }
+        if (finished) message = sp.Name + ": megjelenés módosítva.";
     }
 
     private string ShapePhaseKey => shapePhase == 0 ? null : shapePhase == DeadTab
@@ -245,7 +244,7 @@ internal sealed class TreeShapeEditorView(EditorPageContext context) : IDisposab
         ImGui.BeginChild("colour-preview", Vec2.Zero, ImGuiChildFlags.None, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
         preview.Draw(species, TreeLifePhase.Mature, false, context, sp);
         ImGui.EndChild();
-        if (finished) { if (Try(() => ApplyProject(world, false))) message = sp.Name + ": színek módosítva; a tesztvilág fái újraszíneződnek."; }
+        if (finished) message = sp.Name + ": színek módosítva.";
     }
 
 }

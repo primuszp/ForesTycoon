@@ -28,7 +28,7 @@ internal sealed partial class CurrentRulesView : IDisposable
         sidebar = new(navigation); map = new(navigation);
         tuningView = new(navigation, set, EnsureCatalog, rule => RuleTarget?.Invoke(rule));
         inspector = new(navigation, tuningView, readNotes, writeNotes, rule => RuleTarget?.Invoke(rule));
-        vehicles = new(new(this.tuning, vehicleUi ?? new(), () => Catalog, set, EnsureCatalog, UnappliedTuning, DrawTuning));
+        vehicles = new(new(this.tuning, vehicleUi ?? new(), () => Catalog, set, EnsureCatalog, DrawTuning));
     }
     internal GameRuleCatalog Catalog => session.Catalog;
     internal GameRuleIndex Index => session.Index;
@@ -45,7 +45,6 @@ internal sealed partial class CurrentRulesView : IDisposable
         if (Catalog == null && ownsTuning && world != null) EnsureCatalog(world);
         return session.CaptureTuning();
     }
-    internal int UnappliedTuning(GameWorld world) => session.UnappliedTuning(world.Tuning);
     internal bool TuningField(string key, string id) => tuningView.Field(key, id);
     internal void DrawTuning(GameWorld world, Func<string, bool> include = null) => tuningView.Draw(world, include);
     public void Dispose() => session.Dispose();

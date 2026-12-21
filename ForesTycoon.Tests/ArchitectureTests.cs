@@ -91,6 +91,20 @@ public class ArchitectureTests
         Assert.Contains("ForesTycoon.Effects", names);
     }
 
+    [Fact]
+    public void NoEditorPageHasItsOwnTestWorldApplyButton()
+    {
+        string dir = Path.Combine(RepositoryRoot(), "ForesTycoon.Editor");
+        string[] banned = { "még nincs alkalmazva", "Paraméterek alkalmazása", "Kötések alkalmazása a tesztvilágban",
+            "\"Alkalmazás a tesztvilágban\"", "alkalmazni külön kell", "UnappliedTuning" };
+        foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories)
+                     .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")))
+        {
+            string text = File.ReadAllText(file);
+            foreach (string word in banned) Assert.False(text.Contains(word), $"{Path.GetFileName(file)} still has \"{word}\"");
+        }
+    }
+
     [Theory]
     [InlineData("ForesTycoon.Rendering")]
     [InlineData("ForesTycoon.Models")]

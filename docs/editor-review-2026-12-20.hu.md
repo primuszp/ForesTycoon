@@ -2,7 +2,7 @@
 
 2026. december 20. · alap: `ce5777d` · `ForesTycoon.Editor` 12 191 sor, `ForesTycoon.Editor.Core` 2 859 sor
 
-Állapot: **a B megközelítés jóváhagyva. Az 1. szakasz (H1–H23) és a 2. szakasz (K2, K3, K5–K7, K10, K11) elkészült, a 3–8. szakasz hátravan.**
+Állapot: **a B megközelítés jóváhagyva. Az 1. szakasz (H1–H23), a 2. szakasz (K2, K3, K5–K7, K10, K11) és a 3. szakasz (egységes alkalmazás, közös sáv) elkészült, a 4–8. szakasz hátravan.**
 
 ## 1. Összkép
 
@@ -227,7 +227,7 @@ Minden lépés külön fordítható és visszavonható, célzott tesztekkel és 
 
 1. **Hibák:** H1–H23, mindegyikhez bukó teszt, ahol lehet.
 2. **Összevonás a viselkedés változása nélkül:** K2, K3, K5–K7, K10, K11.
-3. **Egységes alkalmazás** és a közös figyelmeztető sáv.
+3. **Egységes alkalmazás** és a közös figyelmeztető sáv. · **kész**
 4. **Szabályok oldal:** K4, közös lista és kártya, Áttekintés, a hat régi oldal megszűnik.
 5. **Kapcsolatok és keresés:** K12.
 6. **Számok, Járművek, Térkép, típusoldalak, Küldetések, Próba.**

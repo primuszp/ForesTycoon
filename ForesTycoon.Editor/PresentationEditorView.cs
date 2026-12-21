@@ -56,7 +56,6 @@ internal sealed partial class PresentationEditorView(PresentationSession session
             foreach (var p in snapshot.Sounds) Keep(soundDrafts, p.Key, saved?.Sounds.GetValueOrDefault(p.Key)?.File, p.Value.File);
         }
         ImGui.TextWrapped("Az események a játék állapotát követik. A kötések a projektben és a játékmentésben is megmaradnak; az előnézet nem lépteti a szimulációt.");
-        if (ImGui.Button("Kötések alkalmazása a tesztvilágban")) context.Try(() => context.ApplyProject(world, false));
         bool wildlifeOpen = ImGui.CollapsingHeader("Szarvasanimációk", ImGuiTreeNodeFlags.DefaultOpen); Observe("wildlife.header");
         if (wildlifeOpen) {
             ImGui.InputText("GLB-modell", ref modelPath, 1024);

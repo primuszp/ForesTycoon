@@ -1,4 +1,4 @@
-﻿namespace ForesTycoon.Tests;
+namespace ForesTycoon.Tests;
 
 public sealed class PreviewSyncTests
 {

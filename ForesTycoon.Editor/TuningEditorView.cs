@@ -19,7 +19,6 @@ internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesVi
     internal void ShowPresentation() => parameterTab = 1;
     public void Dispose() => presentationEditor.Dispose();
     private bool Try(Action action) => context.Try(action);
-    private void ApplyProject(GameWorld world, bool publish) => context.ApplyProject(world, publish);
     private string message { set => context.SetMessage(value); }
     private static bool IsVehicleRule(string rule) =>
         rule.StartsWith("vehicle.", StringComparison.Ordinal) || rule.StartsWith("machine.", StringComparison.Ordinal) || rule.StartsWith("upkeep.", StringComparison.Ordinal);
@@ -27,8 +26,7 @@ internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesVi
     internal void VehiclesTab(GameWorld world)
     {
         EditorStyle.BeginPanel("vehicles", Vec2.Zero);
-        currentRules.Vehicles.DrawVehicleWorkspace(world, rule => IsVehicleRule(rule) && !rule.Contains("geometry", StringComparison.Ordinal) && rule != "vehicle.modelBinding",
-            () => Try(() => ApplyProject(world, false)));
+        currentRules.Vehicles.DrawVehicleWorkspace(world, rule => IsVehicleRule(rule) && !rule.Contains("geometry", StringComparison.Ordinal) && rule != "vehicle.modelBinding");
         EditorStyle.EndPanel();
     }
 
@@ -38,7 +36,6 @@ internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesVi
         EditorStyle.Tabs("parameter-pages", new[] { "Játékszámok", "Animációk és hangok" }, ref parameterTab);
         if (parameterTab == 0) {
             currentRules.DrawTuning(world, rule => !IsVehicleRule(rule));
-            if (currentRules.UnappliedTuning(world) > 0 && EditorStyle.PrimaryButton("Paraméterek alkalmazása")) Try(() => ApplyProject(world, false));
         } else presentationEditor.Draw(world);
         EditorStyle.EndPanel();
     }
@@ -61,7 +58,7 @@ internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesVi
     {
         EditorStyle.BeginPanel("surfaces", new Vec2(0, 0));
         EditorStyle.Title("Burkolatok");
-        ImGui.TextWrapped("Az utak és nyomok paraméterei. A futó játékra is azonnal hatnak az alkalmazás után. A földút járhatóságát a Szabályok › Földút járhatósága képlet adja a talaj és a talajvíz alapján.");
+        ImGui.TextWrapped("Az utak és nyomok paraméterei. A tesztvilágra azonnal hatnak, a futó játékra az „Alkalmazás a játékban” után. A földút járhatóságát a Szabályok › Földút járhatósága képlet adja a talaj és a talajvíz alapján.");
         bool changed = false;
         if (ImGui.BeginTable("surface-table", 6, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV)) {
             ImGui.TableSetupColumn("Paraméter", ImGuiTableColumnFlags.WidthFixed, 230);
@@ -84,7 +81,7 @@ internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesVi
             }
             ImGui.EndTable();
         }
-        if (changed) { if (Try(() => ApplyProject(world, false))) message = "Burkolat módosítva; a tesztvilágban már ez érvényes."; }
+        if (changed) message = "Burkolat módosítva.";
         ImGui.EndChild();
     }
 

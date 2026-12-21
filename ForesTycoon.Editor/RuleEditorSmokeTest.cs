@@ -492,12 +492,10 @@ namespace ForesTycoon.Editor
                 FramebufferCapture.SavePng(Path.Combine(output, studyName + ".png"), width, height);
                 File.WriteAllText(Path.Combine(output, studyName + ".svg"), catalogView.Vehicles.GeometryStudyForTest.ToSvg(3.5));
                 }
-                Require(catalogView.UnappliedTuning(world) == 2, "Tuning edits were not tracked.");
                 world.QueueTuning(catalogView.TuningOverrides(world));
                 Require(world.Tuning[Tune.DieselPrice] == ForestryLogistics.DieselPrice, "Tuning applied before its tick.");
                 world.ExecutePendingCommands();
                 Require(world.Tuning[Tune.DieselPrice] == 0.95 && world.Tuning.F(Tune.ForwarderCapacity) == 18f, "Tuning was not applied.");
-                Require(catalogView.UnappliedTuning(world) == 0, "Applied tuning still reported as pending.");
                 using var tunedSave = new MemoryStream(); world.Save(tunedSave); tunedSave.Position = 0; restored.Load(tunedSave);
                 Require(restored.Tuning.ToJson() == world.Tuning.ToJson(), "Save lost the tuning.");
                 var behaviorView = new BehaviorEditorView();

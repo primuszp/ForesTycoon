@@ -34,12 +34,6 @@ internal sealed class RuleCatalogSession : IDisposable
         return visibleRules;
     }
     internal Dictionary<string, double> CaptureTuning() => tuning.Capture();
-    internal int UnappliedTuning(GameTuning live)
-    {
-        int count = 0;
-        foreach (var spec in GameTuning.Specs) if (tuning.Get(spec.Id) != live[spec.Key]) count++;
-        return count;
-    }
     private void RefreshTuning()
     {
         foreach (var rule in Catalog?.Rules ?? new())

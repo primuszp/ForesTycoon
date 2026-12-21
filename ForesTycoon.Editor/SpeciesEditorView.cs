@@ -12,7 +12,6 @@ namespace ForesTycoon.Editor;
 internal sealed class SpeciesEditorView(EditorPageContext context, TreeShapeEditorView appearance)
 {
     private EditorSceneCommands scene => context.Scene;
-    private void ApplyProject(GameWorld world, bool publish) => context.ApplyProject(world, publish);
     private bool Try(Action action) => context.Try(action);
     private string message { set => context.SetMessage(value); }
     private ref int selectedSpecies => ref context.Ui.Species.Selected;
@@ -29,7 +28,7 @@ internal sealed class SpeciesEditorView(EditorPageContext context, TreeShapeEdit
             if (ImGui.Button("Alapértékek visszaállítása", new Vec2(-1, 0)))
             {
                 var builtin = GameWorld.DefaultScenario().Species.Find(x => x.Id == scene.World.Species[selectedSpecies].Id);
-                if (builtin != null) { scene.RestoreSpecies(scene.World.Species[selectedSpecies]); if (Try(() => ApplyProject(world, false))) message = builtin.Name + ": a beépített értékek."; }
+                if (builtin != null) { scene.RestoreSpecies(scene.World.Species[selectedSpecies]); message = builtin.Name + ": a beépített értékek."; }
             }
             ImGui.TextWrapped("Új fafajhoz famodell is kell; ezek a meglévő fajok paraméterei.");
         }, () =>
@@ -67,7 +66,7 @@ internal sealed class SpeciesEditorView(EditorPageContext context, TreeShapeEdit
             if (changed)
             {
                 scene.Edit(sp, edited => edited.MaxHeight = Math.Max(sp.MaxHeight, sp.MatureHeight)); scene.Edit(sp, edited => edited.MaximumAgeYears = Math.Max(sp.MaximumAgeYears, sp.MatureAgeYears + 1));
-                if (Try(() => ApplyProject(world, false))) message = sp.Name + " módosítva; a tesztvilág fái már ezzel nőnek.";
+                message = sp.Name + " módosítva.";
             }
             ImGui.Spacing();
             ImGui.TextWrapped("A fafajok paraméterei a futó világra is hatnak: a fák ezután ezekkel nőnek. A kezdő erdő kiosztása új világnál változik.");

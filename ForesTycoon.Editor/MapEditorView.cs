@@ -15,7 +15,6 @@ internal sealed partial class MapEditorView(EditorPageContext context)
     internal bool AdvanceThinningPreview(GameWorld world) => compartments.Selection.Advance(world, selectedTile);
     private EditorSceneCommands scene => context.Scene;
     private void ApplyScenario(GameWorld world, string text) => context.ApplyScenario(world, text);
-    private void ApplyProject(GameWorld world, bool publish) => context.ApplyProject(world, publish);
     private bool Try(Action action) => context.Try(action);
     private string message { set => context.SetMessage(value); }
     private ref MapLayer mapLayer => ref context.Ui.Map.Layer;
@@ -365,7 +364,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         if (mapLayer == MapLayer.Water && waterTool >= 2)
         {
             scene.PaintSprings(stroke, waterTool == 2 ? springRate : null);
-            if (Try(() => ApplyProject(world, false))) message = waterTool == 2 ? $"{tiles} forrás, {springRate:0} mm/óra. Indítsd a szimulációt, és nézd, merre folyik a víz." : $"{tiles} csempéről a forrás törölve.";
+            message = waterTool == 2 ? $"{tiles} forrás, {springRate:0} mm/óra. Indítsd a szimulációt, és nézd, merre folyik a víz." : $"{tiles} csempéről a forrás törölve.";
             return;
         }
         if (mapLayer == MapLayer.Water)

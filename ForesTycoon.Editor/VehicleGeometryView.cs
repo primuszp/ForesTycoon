@@ -24,12 +24,12 @@ internal sealed partial class VehicleGeometryView
 
     internal void SelectGeometryTabForTest(int kind, int tab) { geometryPreviewKind = kind; geometryTab = tab; geometrySurveys[kind] = null; geometrySurveyed[kind] = false; }
 
-    internal void DrawVehicleGeometryPreview(GameWorld world) => DrawVehicleWorkspace(world, _ => true, null);
+    internal void DrawVehicleGeometryPreview(GameWorld world) => DrawVehicleWorkspace(world, _ => true);
 
-    internal void DrawVehicleWorkspace(GameWorld world, Func<string, bool> operatingRules, Action apply)
+    internal void DrawVehicleWorkspace(GameWorld world, Func<string, bool> operatingRules)
     {
         context.EnsureCatalog(world);
-        DrawGeometryHeader(world, apply);
+        DrawGeometryHeader();
         if (geometryTab == GeometryOperatingTab) { context.DrawTuning(world, operatingRules); return; }
         var tuning = GeometryTuning(out string problem);
         RigProfile profile = null;
@@ -41,7 +41,7 @@ internal sealed partial class VehicleGeometryView
         else DrawGeometryTrial(profile);
     }
 
-    private void DrawGeometryHeader(GameWorld world, Action apply)
+    private void DrawGeometryHeader()
     {
         for (int i = 0; i < GeometryKinds.Length; i++) {
             if (i > 0) ImGui.SameLine(0, 4);
@@ -50,13 +50,8 @@ internal sealed partial class VehicleGeometryView
             if (ImGui.Button(GeometryKinds[i] + "##kind")) geometryPreviewKind = i;
             if (active) ImGui.PopStyleColor();
         }
-        int unapplied = context.Unapplied(world);
-        if (unapplied > 0) {
-            ImGui.SameLine(0, 18); ImGui.AlignTextToFramePadding();
-            EditorStyle.Text(HudTheme.Info, $"{unapplied} módosítás még nincs alkalmazva");
-            if (apply != null) { ImGui.SameLine(0, 10); if (EditorStyle.PrimaryButton("Alkalmazás a tesztvilágban")) apply(); }
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("A modellkötés azonnal látszik. Az új tengelyelrendezést a jármű\na következő szolgálatba álláskor kapja meg; a mozgó szerelvény nem alakul át menet közben.");
-        }
+        ImGui.SameLine(0, 18); ImGui.AlignTextToFramePadding(); ImGui.TextDisabled("(?)");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("A modellkötés azonnal látszik. Az új tengelyelrendezést a jármű\na következő szolgálatba álláskor kapja meg; a mozgó szerelvény nem alakul át menet közben.");
         EditorStyle.Tabs("geometry-tab", GeometryTabs, ref geometryTab);
     }
 
