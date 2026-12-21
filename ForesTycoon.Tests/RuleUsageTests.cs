@@ -1,0 +1,64 @@
+using System.Linq;
+using ForesTycoon;
+using ForesTycoon.Editor;
+using ForesTycoon.Editor.Core;
+using ForesTycoon.Rules;
+using Xunit;
+
+namespace ForesTycoon.Tests;
+
+public sealed class RuleUsageTests
+{
+    private static RuleUsage Usage(EditorDocument? d = null) =>
+        RuleUsage.Build(d ?? RuleDefaultsTests.Shipped(), CurrentGameRules.Build(), RuleWorkshopModel.CatalogRules);
+
+    [Fact]
+    public void ACatalogOnlyFieldListsTheEngineAsWriter()
+    {
+        var time = Usage().Field("calendar.time");
+        Assert.NotNull(time);
+        Assert.Contains(time.Writers, w => w.Kind == UserKind.Engine && w.Key == "catalog:time.world");
+    }
+
+    [Fact]
+    public void RuleBookWritersAndReadersKeepTheirListKeys()
+    {
+        var d = RuleDefaultsTests.Shipped();
+        var rule = d.Rules.First(r => r.Effects.Count > 0);
+        Assert.Contains(Usage(d).Fields, f => f.Writers.Any(w => w.Key == "rule:" + rule.Id && w.Kind == UserKind.Rule));
+    }
+
+    [Fact]
+    public void AGraphWritesWhatItsCatalogRuleWrites()
+    {
+        var d = RuleDefaultsTests.Shipped();
+        var catalog = CurrentGameRules.Build();
+        var graph = d.Behaviors.Draft.Graphs.First(g => RuleIndex.Listed(g)
+            && RuleWorkshopModel.CatalogRules(g).Any(id => catalog.Rules.First(r => r.Id == id).Writes.Length > 0));
+        string field = RuleWorkshopModel.CatalogRules(graph).Select(id => catalog.Rules.First(r => r.Id == id)).First(r => r.Writes.Length > 0).Writes[0];
+        Assert.Contains(Usage(d).Field(field)!.Writers, w => w.Key == "behavior:" + graph.Id && w.Kind == UserKind.Graph);
+    }
+
+    [Fact]
+    public void ADisabledWriterIsListedButNotShared()
+    {
+        var d = RuleDefaultsTests.Shipped();
+        var rule = d.Rules.First(r => r.Effects.Count > 0 && r.Effects[0].Mode != "action");
+        bool before = Usage(d).Fields.First(f => f.Writers.Any(w => w.Key == "rule:" + rule.Id)).Shared;
+        var copy = d.RuleBook.CreateForTarget(rule.Scope, rule.Effects[0].Target, "add", "Másik író");
+        var field = Usage(d).Fields.First(f => f.Writers.Any(w => w.Key == "rule:" + copy.Id));
+        Assert.Contains(field.Writers, w => w.Key == "rule:" + rule.Id);
+        Assert.Contains(field.Writers, w => w.Key == "rule:" + copy.Id && !w.Enabled);
+        Assert.Equal(before, field.Shared);
+    }
+
+    [Fact]
+    public void ATuningNumberIsUsedByItsCatalogRuleAndItsGraphs()
+    {
+        var spec = GameTuning.Specs.First(s => !s.Presentation);
+        Assert.Contains(Usage().NumberUsers(spec.Id), u => u.Key == "catalog:" + spec.Rule);
+    }
+
+    [Fact]
+    public void TheTruckIsNotWithoutRules() => Assert.True(Usage().ForObject("truck").Count >= 3);
+}

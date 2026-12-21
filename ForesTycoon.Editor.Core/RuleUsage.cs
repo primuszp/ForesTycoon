@@ -1,0 +1,109 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ForesTycoon.Rules;
+namespace ForesTycoon.Editor.Core;
+
+internal enum UserKind { Rule, Graph, Machine, Flow, Engine }
+/// <summary>One user of a field; <see cref="Key"/> is the Rules list key, or <c>catalog:{id}</c> for a rule the game runs itself.</summary>
+internal sealed record RuleUser(string Key, string Name, UserKind Kind, bool Enabled);
+internal sealed record FieldUsage(string Field, string Entity, IReadOnlyList<RuleUser> Writers, IReadOnlyList<RuleUser> Readers, IReadOnlyList<string> Native)
+{
+    /// <summary>More than one switched-on writer of the project; the game's own rules do not count.</summary>
+    public bool Shared => Writers.Where(w => w.Enabled && w.Kind != UserKind.Engine).Select(w => w.Key).Distinct().Skip(1).Any();
+}
+
+/// <summary>
+/// Who writes and who reads each field: the rule book, the game's catalog, graphs, work cycles and flows in one answer.
+/// Fields merge by their exact name; the catalog and the rule book share a name only where they mean the same field.
+/// </summary>
+internal sealed class RuleUsage
+{
+    private readonly Dictionary<string, FieldUsage> byKey;
+    private readonly Dictionary<string, List<RuleUser>> numberUsers;
+    private readonly List<(string Agent, RuleUser User)> agents;
+    internal IReadOnlyList<FieldUsage> Fields { get; }
+
+    private RuleUsage(IReadOnlyList<FieldUsage> fields, Dictionary<string, List<RuleUser>> numbers, List<(string, RuleUser)> agents)
+    {
+        Fields = fields; byKey = fields.ToDictionary(f => f.Field, StringComparer.Ordinal); numberUsers = numbers; this.agents = agents;
+    }
+
+    internal FieldUsage? Field(string key) => byKey.TryGetValue(key, out var f) ? f : null;
+
+    /// <summary>The game rule a number tunes and every graph that stands in for that rule.</summary>
+    internal IReadOnlyList<RuleUser> NumberUsers(string tuningId) =>
+        GameTuning.Spec(tuningId) is { } spec && numberUsers.TryGetValue(spec.Rule, out var users) ? users : Array.Empty<RuleUser>();
+
+    /// <summary>Everything that acts on one kind of object: users of its fields and the graphs and work cycles bound to it.</summary>
+    internal IReadOnlyList<RuleUser> ForObject(string entityId) =>
+        Fields.Where(f => f.Entity == entityId).SelectMany(f => f.Writers.Concat(f.Readers))
+            .Concat(agents.Where(a => a.Agent == entityId).Select(a => a.User))
+            .GroupBy(u => u.Key, StringComparer.Ordinal).Select(g => g.First()).ToList();
+
+    internal static RuleUsage Build(EditorDocument document, GameRuleCatalog catalog, Func<BehaviorGraph, string[]> catalogRules)
+    {
+        var rules = document.Rules;
+        var writers = new Dictionary<string, List<RuleUser>>(StringComparer.Ordinal);
+        var readers = new Dictionary<string, List<RuleUser>>(StringComparer.Ordinal);
+        var native = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        var order = new List<string>();
+        void Add(Dictionary<string, List<RuleUser>> into, string field, RuleUser user)
+        {
+            if (string.IsNullOrEmpty(field)) return;
+            if (!writers.ContainsKey(field) && !readers.ContainsKey(field)) order.Add(field);
+            if (!into.TryGetValue(field, out var list)) into[field] = list = new();
+            if (!list.Any(u => u.Key == user.Key)) list.Add(user);
+        }
+        foreach (var use in RuleFieldAnalysis.Build(RuleFieldCatalog.Objects, rules, RuleFieldCatalog.KeyDisplay)) {
+            foreach (var w in use.Writers) Add(writers, use.Key, new("rule:" + rules[w.Rule].Id, w.Name, UserKind.Rule, w.Enabled));
+            foreach (var r in use.Readers) Add(readers, use.Key, new("rule:" + rules[r.Rule].Id, r.Name, UserKind.Rule, r.Enabled));
+            if (!writers.ContainsKey(use.Key) && !readers.ContainsKey(use.Key)) order.Add(use.Key);
+            native[use.Key] = use.Native;
+        }
+        var byId = catalog.Rules.ToDictionary(r => r.Id, StringComparer.Ordinal);
+        foreach (var rule in catalog.Rules) {
+            var user = new RuleUser("catalog:" + rule.Id, rule.Name, UserKind.Engine, true);
+            foreach (var f in rule.Writes) Add(writers, f, user);
+            foreach (var f in rule.Reads) Add(readers, f, user);
+        }
+        var numbers = new Dictionary<string, List<RuleUser>>(StringComparer.Ordinal);
+        foreach (var rule in catalog.Rules) numbers[rule.Id] = new() { new("catalog:" + rule.Id, rule.Name, UserKind.Engine, true) };
+        var agents = new List<(string, RuleUser)>();
+        static IEnumerable<string> Inputs(BehaviorGraph graph) =>
+            graph.Nodes.Where(n => n.Operation is BehaviorOperation.Input or BehaviorOperation.NamedValue).Select(n => n.Key);
+        var draft = document.Behaviors.Draft;
+        foreach (var graph in draft.Graphs.Where(RuleIndex.Listed)) {
+            var user = new RuleUser("behavior:" + graph.Id, RuleIndex.BoundName(graph.Name, graph.ObjectId), UserKind.Graph, !graph.Disabled);
+            foreach (var id in catalogRules(graph)) {
+                if (!byId.TryGetValue(id, out var rule)) continue;
+                foreach (var f in rule.Writes) Add(writers, f, user);
+                if (numbers.TryGetValue(id, out var users) && !users.Any(u => u.Key == user.Key)) users.Add(user);
+            }
+            foreach (var key in Inputs(graph)) Add(readers, key, user);
+            agents.Add((LogisticsRules.Agent(graph.Kind), user));
+        }
+        // A work cycle drives what the rules that run work cycles write.
+        var cycleWrites = catalog.Rules.Where(r => r.Reads.Contains("machine.controllerState")).SelectMany(r => r.Writes).Distinct().ToArray();
+        foreach (var controller in draft.Controllers) {
+            var user = new RuleUser("controllerId:" + controller.Id, RuleIndex.BoundName(controller.Name, controller.ObjectId), UserKind.Machine, true);
+            foreach (var f in cycleWrites) Add(writers, f, user);
+            agents.Add((LogisticsRules.Agent(controller.Kind), user));
+        }
+        foreach (var flow in document.Dynamics.Flows) {
+            var user = new RuleUser("flow:" + flow.Id, flow.Name, UserKind.Flow, true);
+            foreach (var end in new[] { flow.From, flow.To }.Where(e => e.Length > 0)) Add(writers, "stock." + end, user);
+            foreach (var key in Inputs(flow.Rate)) Add(readers, key, user);
+        }
+        var fields = order.Distinct(StringComparer.Ordinal).Select(key => {
+            int dot = key.IndexOf('.');
+            return new FieldUsage(key, dot > 0 ? key[..dot] : key,
+                writers.TryGetValue(key, out var w) ? w.AsReadOnly() : Array.Empty<RuleUser>(),
+                readers.TryGetValue(key, out var r) ? r.AsReadOnly() : Array.Empty<RuleUser>(),
+                native.TryGetValue(key, out var n) ? n : Array.Empty<string>());
+        }).OrderByDescending(f => f.Shared).ThenBy(f => RuleFieldCatalog.Objects.Find(f.Entity)?.Name ?? f.Entity, StringComparer.CurrentCulture)
+            .ThenBy(f => f.Field, StringComparer.Ordinal).ToList();
+        return new(fields, numbers, agents);
+    }
+}
