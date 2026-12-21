@@ -16,6 +16,13 @@ internal sealed partial class RuleWorkspaceView
         ShowCommonRule("behavior:" + graph.Id);
     }
 
+    /// <summary>A hook named by id, from a page that has no hook catalogue: the Rules page when the id is unknown.</summary>
+    internal void OpenHook(string id)
+    {
+        if (WorldBehaviorPolicy.Hooks.FirstOrDefault(h => h.Id == id) is { } hook) OpenHook(hook);
+        else ShowPage(EditorPage.Rules);
+    }
+
     internal void OpenController(string kind)
     {
         var controller = behaviors.Controllers.FirstOrDefault(c => c.Kind == kind && c.ObjectId == null);

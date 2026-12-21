@@ -48,7 +48,7 @@ namespace ForesTycoon.Editor
             workflow = new(RuleProject.DefaultPath, WorldLoader.OpeningScenePath()
                 ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ForesTycoon", "scenes", "opening.json"));
             var context = new EditorPageContext(document.Scene, ui, ApplyScenario, ApplyProject, Try, text => message = text,
-                ShowPage, PreviewCurrent, document.Capture, document.Revision);
+                ShowPage, PreviewCurrent, document.Capture, document.Revision, hook => ruleWorkspace.OpenHook(hook));
             soilEditor = new(context); treeEditor = new(context); speciesEditor = new(context, treeEditor);
             mapEditor = new(context);
             biomeEditor = new(context, mapEditor); missionEditor = new(context); trialEditor = new(context, mapEditor);

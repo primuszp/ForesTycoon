@@ -31,17 +31,34 @@ internal sealed partial class MapEditorView(EditorPageContext context)
     private HashSet<int> stroke => context.Ui.Map.Stroke;
     private ref bool strokeCancelled => ref context.Ui.Map.StrokeCancelled;
     // ── Map ──────────────────────────────────────────────────────────────
+    // Editable layers first, then the ones that only show a result: Editable() splits the list in two.
     private static readonly (MapLayer Layer, string Name, string Help)[] Layers = {
-        (MapLayer.Tracks, "Utak és kisvasút", "Építs utat, kisvasutat, ipari üzemet vagy gépudvart. A rakodó és az üzem közé a játék tervezi meg a síneket."),
         (MapLayer.Soil, "Talaj", "Talajtípus csempénként. Festhető."),
         (MapLayer.Elevation, "Domborzat", "Magasság. Festhető: emelés, süllyesztés, simítás."),
         (MapLayer.Zones, "Magassági övek", "Tengerpart, síkság, dombvidék, hegyvidék a terep szintje szerint; a meredek csempe sötétebb. Az övek határa itt állítható."),
-        (MapLayer.Biomes, "Biom", "A csempe biomja: az öve és – ha az övben több biom van – a nagy foltokban váltakozó részarányuk szerint. A biomok a Biomok oldalon szerkeszthetők."),
-        (MapLayer.Ground, "Felszín", "A talaj felszíne, ahogy a játék rajzolja: a biom száraz, nedves és meredek felszínanyaga a csempe nedvessége és lejtése szerint."),
         (MapLayer.Water, "Víz", "Tavak és folyók. Festhető: a vízszint alá süllyesztett terep megtelik."),
-        (MapLayer.GroundWater, "Talajvíz", "Gyökérzóna telítettsége."),
         (MapLayer.Forest, "Erdő", "Fafaj és fatérfogat. Festhető: kezdő erdő fajjal, vagy irtás."),
+        (MapLayer.Tracks, "Utak és épületek", "Építs utat, kisvasutat, ipari üzemet vagy gépudvart. A rakodó és az üzem közé a játék tervezi meg a síneket."),
+        (MapLayer.Biomes, "Biom", "A csempe biomja: az öve és – ha az övben több biom van – a nagy foltokban váltakozó részarányuk szerint."),
+        (MapLayer.Ground, "Felszín", "A talaj felszíne, ahogy a játék rajzolja: a biom száraz, nedves és meredek felszínanyaga a csempe nedvessége és lejtése szerint."),
+        (MapLayer.GroundWater, "Talajvíz", "Gyökérzóna telítettsége."),
         (MapLayer.Trafficability, "Járhatóság", "A járhatósági szabály eredménye most, burkolatlan csempéken.") };
+
+    internal static bool Editable(MapLayer layer) => layer is MapLayer.Soil or MapLayer.Elevation or MapLayer.Zones or MapLayer.Water or MapLayer.Forest or MapLayer.Tracks;
+
+    /// <summary>A layer that only shows a result says where the result is edited.</summary>
+    private void ViewOnlyPanel()
+    {
+        EditorStyle.Section("Csak nézet");
+        var (text, link, open) = mapLayer switch {
+            MapLayer.Biomes => ("A biomok az övekben oszlanak el; a részarányuk és a színük a Biomok oldalon állítható.", "Biomok ›", (Action)(() => context.Navigate(EditorPage.Biomes))),
+            MapLayer.Ground => ("A felszínanyagot a csempe biomja adja.", "Biomok ›", () => context.Navigate(EditorPage.Biomes)),
+            MapLayer.GroundWater => ("A talajvíz a talajtípus és az időjárás eredménye.", "Talajtípusok ›", () => context.Navigate(EditorPage.Soils)),
+            _ => ("A járhatóság a járhatósági szabály eredménye.", "Járhatósági szabály ›", () => { if (context.OpenHook != null) context.OpenHook("trail.trafficability"); else context.Navigate(EditorPage.Rules); })
+        };
+        ImGui.TextWrapped(text);
+        if (ImGui.SmallButton(link)) open();
+    }
 
     private static readonly int[] MapSizes = { WorldScenario.MinimumSize, 32, 48, 64, 96, WorldScenario.MaximumSize };
 
@@ -51,9 +68,10 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         brushSpecies = Math.Clamp(brushSpecies, -2, scene.World.Species.Count - 1);
         float left = 250, right = 320;
         EditorStyle.BeginPanel("map-left", new Vec2(left, 0));
-        EditorStyle.Section("Réteg");
         foreach (var (layer, layerName, help) in Layers)
         {
+            if (layer == MapLayer.Soil) EditorStyle.Section("Szerkeszthető");
+            else if (layer == MapLayer.Biomes) EditorStyle.Section("Csak nézet");
             if (ImGui.Selectable(layerName, mapLayer == layer) && mapLayer != layer) {
                 CancelMapGesture(); mapLayer = layer;
             }
@@ -202,6 +220,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
             }
         }
         else if (mapLayer == MapLayer.Tracks) StructurePanel(world, current);
+        else ViewOnlyPanel();
         int shown = hovered >= 0 ? hovered : selectedTile;
         if (shown >= 0 && shown < world.Map.Tiles.Count) TileSection(world, shown, hovered >= 0 ? "A kurzor alatt" : "Kijelölt csempe");
         else { EditorStyle.Section("Csempe"); ImGui.TextWrapped("Mutass vagy kattints egy csempére: itt látod a rétegeit."); }
