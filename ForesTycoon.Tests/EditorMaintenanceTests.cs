@@ -47,6 +47,27 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void TheBannerAppearsOnEveryPageOnlyWhenTheTestWorldNeedsSomething()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend()); bool open = true;
+        var document = Field<EditorDocument>(editor, "document");
+        string Banner(EditorPage page) {
+            Invoke(editor, "ShowPage", page);
+            for (int frame = 0; frame < 2; frame++) {
+                ui.Update(1360, 960, 1360, 960, System.Numerics.Vector2.One, 1f / 60f);
+                editor.Draw(world, ref open); ui.Render();
+            }
+            return Field<string>(editor, "lastBanner") ?? "";
+        }
+        Assert.DoesNotContain("régebbi a pályánál", Banner(EditorPage.Soils));
+        Assert.DoesNotContain("régebbi a pályánál", Banner(EditorPage.Rules));
+        document.Scene.EditWorld(s => s.Seed++);
+        Assert.Contains("régebbi a pályánál", Banner(EditorPage.Soils));
+        Assert.Contains("régebbi a pályánál", Banner(EditorPage.Rules));
+    }
+
+    [Fact]
     public void AnOpenColourPickerIsNotInterruptedByTheLookRefresh()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
@@ -117,6 +138,17 @@ public sealed class EditorMaintenanceTests
         Invoke(editor, "SyncPreview", world); world.ExecutePendingCommands();
         Assert.Equal(0.95, world.Tuning[Tune.DieselPrice]);
         Invoke(editor, "SyncPreview", world); Assert.False(world.HasQueuedOrRunningCommands);
+    }
+
+    [Fact]
+    public void ARuleEditReachesTheTestWorldBeforeTheMapIsRebuilt()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        var document = Field<EditorDocument>(editor, "document");
+        document.Scene.EditWorld(s => s.Seed++);
+        document.History.Edit("szám", () => document.Tuning.Set("DieselPrice", 0.95));
+        Invoke(editor, "SyncPreview", world); world.ExecutePendingCommands();
+        Assert.Equal(0.95, world.Tuning[Tune.DieselPrice]);
     }
 
     [Fact]

@@ -54,6 +54,13 @@ public sealed class PreviewSyncTests
     }
 
     [Fact]
+    public void AFailureShowsEvenOnAStaleMap()
+    {
+        var sync = new PreviewSync(); sync.Rejected(1, "b", "hiba");
+        Assert.Equal(PreviewNeed.Failed, sync.Need(false, false, true, 1, () => "b"));
+    }
+
+    [Fact]
     public void WhileEditingTheStateIsReadWithoutHashing()
     {
         int calls = 0; var sync = new PreviewSync(); sync.Applied(1, "a");
@@ -85,7 +92,7 @@ public sealed class PreviewSyncTests
         Assert.Null(PreviewSync.Banner(PreviewNeed.None, null));
         Assert.Null(PreviewSync.Banner(PreviewNeed.Apply, null));
         Assert.Equal(("A tesztvilág épül…", (string?)null), PreviewSync.Banner(PreviewNeed.Building, null));
-        Assert.Equal(("A tesztvilág régebbi a pályánál. A festéshez és a módosítások kipróbálásához építsd újra.", "Újraépítés"),
+        Assert.Equal(("A tesztvilág régebbi a pályánál. A festéshez és a pálya módosításainak kipróbálásához építsd újra.", "Újraépítés"),
             PreviewSync.Banner(PreviewNeed.Rebuild, null));
         Assert.Equal(("A tesztvilág nem vette át a módosítást: Ismeretlen mező: x", "Ugrás oda"),
             PreviewSync.Banner(PreviewNeed.Failed, "Ismeretlen mező: x"));

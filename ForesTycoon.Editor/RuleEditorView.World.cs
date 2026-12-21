@@ -76,10 +76,10 @@ internal sealed partial class RuleEditorView
         statusFrame = -1000;
     }
 
-    /// <summary>Every finished edit reaches the running test world; a map change waits for the banner's rebuild.</summary>
+    /// <summary>Every finished edit reaches the running test world; only the map itself waits for the banner's rebuild.</summary>
     private void SyncPreview(GameWorld world)
     {
-        if (!PreviewCurrent() || world.BoundaryPending || !preview.Due(document.Version, document.Revision)) return;
+        if (previewBuild.Completion != null || world.BoundaryPending || !preview.Due(document.Version, document.Revision)) return;
         string before = message, summary = history.UndoSummary;
         if (Try(() => ApplyProject(world, false)) && assetError == null)
             message = string.IsNullOrEmpty(summary) ? before : summary + " · a tesztvilágban él";

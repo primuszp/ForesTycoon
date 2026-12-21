@@ -132,11 +132,6 @@ internal sealed partial class MapEditorView(EditorPageContext context)
 
         EditorStyle.BeginPanel("map-canvas", new Vec2(-right - 8, 0), ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
         bool current = context.WorldCurrent() && !world.GenerationPending;
-        if (world.GenerationPending) EditorStyle.Text(HudTheme.AmberAccent, "A tesztvilág épül…");
-        else if (!current) {
-            ImGui.AlignTextToFramePadding(); EditorStyle.Text(HudTheme.AmberAccent, "A tesztvilág régebbi a pályánál, ezért most nem festhetsz.");
-            ImGui.SameLine(); if (ImGui.Button("Újraépítés")) ApplyScenario(world, "");
-        }
         int hovered = DrawTiles(world, "pálya", TileColour(world), painting: current && (mapLayer is MapLayer.Soil or MapLayer.Elevation or MapLayer.Water || mapLayer == MapLayer.Forest && !inspectParcels && !context.Ui.Map.ThinningTrial && !inspectTrees));
         if (mapLayer == MapLayer.Tracks && current && mapGeometry.Rows > 0) StructureCanvas(world, hovered);
         MapLegend(world);

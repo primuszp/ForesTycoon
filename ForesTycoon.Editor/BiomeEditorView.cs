@@ -20,7 +20,6 @@ internal sealed class BiomeEditorView(EditorPageContext context, MapEditorView m
     internal void Draw(GameWorld world)
     {
         EditorStyle.Tabs("biome-tab", new[] { "Biomok", "Felszínanyagok" }, ref biomeTab);
-        if (!context.WorldCurrent() && ImGui.Button("Tesztvilág építése a pályából")) context.ApplyScenario(world, "");
         if (biomeTab == 1) { GroundMaterialsTab(world); return; }
         EditorStyle.ListDetail("biome-list", "biome-form", ImGui.GetFontSize() * 15.5f, () =>
         {

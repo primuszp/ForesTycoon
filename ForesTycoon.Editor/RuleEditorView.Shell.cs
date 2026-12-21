@@ -120,6 +120,7 @@ internal sealed partial class RuleEditorView
         var entry = Entry(ui.Page);
         EditorStyle.PageHeader(entry.Label, entry.Help);
         ImGui.Dummy(new Vec2(0, 2));
+        PreviewBanner(world);
         switch (ui.Page) {
             case EditorPage.Soils: soilEditor.Draw(world); break;
             case EditorPage.Biomes: biomeEditor.Draw(world); break;
@@ -135,6 +136,42 @@ internal sealed partial class RuleEditorView
             case EditorPage.Trial: trialEditor.Draw(world); break;
             default: mapEditor.Draw(world); break;
         }
+    }
+
+    private string lastBanner;   // what the banner said in the last frame; null when it was hidden
+
+    /// <summary>The one notice of the test world on every page: a rebuild, a rejected edit or a missing file, with the action that settles it.</summary>
+    private void PreviewBanner(GameWorld world)
+    {
+        var need = PreviewState(EditFinished());
+        var banner = PreviewSync.Banner(need, preview.Error);
+        EditorPage? target = need == PreviewNeed.Failed && failedPage != ui.Page ? failedPage : null;
+        bool asset = banner == null && need == PreviewNeed.None && assetError != null;
+        if (asset) { banner = ("Egy modell vagy hang hiányzik: " + assetError, "Ugrás oda"); target = EditorPage.Parameters; }
+        lastBanner = banner?.Text;
+        if (banner is not var (text, action)) return;
+        if (action == "Ugrás oda" && target == null) action = null;
+
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, EditorStyle.Fade(HudTheme.AmberAccent, .14f));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vec2(10, 4));
+        ImGui.BeginChild("preview-banner", new Vec2(0, ImGui.GetFrameHeight() + 8), ImGuiChildFlags.AlwaysUseWindowPadding, ImGuiWindowFlags.NoScrollbar);
+        ImGui.PopStyleVar(); ImGui.PopStyleColor();
+        float room = ImGui.GetContentRegionAvail().X - (action == null ? 0 : EditorStyle.ButtonWidth(action) + 12);
+        string shown = text;
+        if (ImGui.CalcTextSize(shown).X > room) {
+            while (shown.Length > 8 && ImGui.CalcTextSize(shown + "…").X > room) shown = shown[..^1];
+            shown = shown.TrimEnd() + "…";
+        }
+        ImGui.AlignTextToFramePadding(); EditorStyle.Text(HudTheme.AmberAccent, shown);
+        if (shown != text && ImGui.IsItemHovered()) ImGui.SetTooltip(text);
+        if (action != null) {
+            ImGui.SameLine(Math.Max(ImGui.GetCursorPosX(), ImGui.GetWindowWidth() - ImGui.GetStyle().WindowPadding.X - EditorStyle.ButtonWidth(action)));
+            if (ImGui.Button(action)) {
+                if (action == "Újraépítés") ApplyScenario(world, "");
+                else { ShowPage(target!.Value); if (asset) tuningEditor.ShowPresentation(); }
+            }
+        }
+        ImGui.EndChild();
     }
 
     // ── Project bar ──────────────────────────────────────────────────────

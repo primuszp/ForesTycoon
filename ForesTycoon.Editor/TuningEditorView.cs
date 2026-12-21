@@ -15,6 +15,8 @@ internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesVi
     private readonly PresentationEditorView presentationEditor = new(presentation, context);
     internal void StopAudition() => presentationEditor.StopAudio();
     internal void Poll() => presentationEditor.Poll();
+    private int parameterTab;
+    internal void ShowPresentation() => parameterTab = 1;
     public void Dispose() => presentationEditor.Dispose();
     private bool Try(Action action) => context.Try(action);
     private void ApplyProject(GameWorld world, bool publish) => context.ApplyProject(world, publish);
@@ -33,15 +35,11 @@ internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesVi
     internal void ParametersTab(GameWorld world)
     {
         EditorStyle.BeginPanel("parameters", Vec2.Zero);
-        if (ImGui.BeginTabBar("parameter-pages")) {
-            if (ImGui.BeginTabItem("Játékszámok")) {
-                currentRules.DrawTuning(world, rule => !IsVehicleRule(rule));
-                if (currentRules.UnappliedTuning(world) > 0 && EditorStyle.PrimaryButton("Paraméterek alkalmazása")) Try(() => ApplyProject(world, false));
-                ImGui.EndTabItem();
-            }
-            if (ImGui.BeginTabItem("Animációk és hangok")) { presentationEditor.Draw(world); ImGui.EndTabItem(); }
-            ImGui.EndTabBar();
-        }
+        EditorStyle.Tabs("parameter-pages", new[] { "Játékszámok", "Animációk és hangok" }, ref parameterTab);
+        if (parameterTab == 0) {
+            currentRules.DrawTuning(world, rule => !IsVehicleRule(rule));
+            if (currentRules.UnappliedTuning(world) > 0 && EditorStyle.PrimaryButton("Paraméterek alkalmazása")) Try(() => ApplyProject(world, false));
+        } else presentationEditor.Draw(world);
         EditorStyle.EndPanel();
     }
 

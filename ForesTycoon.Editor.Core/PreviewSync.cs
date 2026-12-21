@@ -38,16 +38,17 @@ internal sealed class PreviewSync
     internal PreviewNeed Need(bool building, bool mapCurrent, bool idle, long version, Func<string> revision)
     {
         if (building) return PreviewNeed.Building;
+        // A rejected edit is named even when the map also needs a rebuild: the rebuild would not fix it.
+        if (idle && !Current(version, revision) && Revision(version, revision) == rejected) return PreviewNeed.Failed;
         if (!mapCurrent) return PreviewNeed.Rebuild;
         if (!idle) return version == appliedVersion ? PreviewNeed.None : PreviewNeed.Apply;
-        if (Current(version, revision)) return PreviewNeed.None;
-        return Revision(version, revision) == rejected ? PreviewNeed.Failed : PreviewNeed.Apply;
+        return Current(version, revision) ? PreviewNeed.None : PreviewNeed.Apply;
     }
 
     internal static (string Text, string? Action)? Banner(PreviewNeed need, string? error) => need switch
     {
         PreviewNeed.Building => ("A tesztvilág épül…", null),
-        PreviewNeed.Rebuild => ("A tesztvilág régebbi a pályánál. A festéshez és a módosítások kipróbálásához építsd újra.", "Újraépítés"),
+        PreviewNeed.Rebuild => ("A tesztvilág régebbi a pályánál. A festéshez és a pálya módosításainak kipróbálásához építsd újra.", "Újraépítés"),
         PreviewNeed.Failed => ("A tesztvilág nem vette át a módosítást: " + error, "Ugrás oda"),
         _ => null
     };
