@@ -12,9 +12,16 @@ internal sealed partial class MapEditorView(EditorPageContext context)
 {
     private ref ForestMode forestMode => ref context.Ui.Map.ForestMode;
     /// <summary>A new forest mode drops any half-drawn stroke, parcel or road: one gesture never spans two modes.</summary>
-    internal void SetForestMode(ForestMode mode) { if (forestMode == mode) return; CancelMapGesture(); forestMode = mode; }
+    internal void SetForestMode(ForestMode mode)
+    {
+        if (forestMode == mode) return;
+        CancelMapGesture();
+        if (forestMode == ForestMode.Parcels) compartments.Selection.EndBoundary();
+        forestMode = mode;
+    }
     private readonly CompartmentPanel compartments = new();
     internal bool AdvanceThinningPreview(GameWorld world) => compartments.Selection.Advance(world, selectedTile);
+    internal CompartmentSelection ParcelSelection => compartments.Selection;
     private EditorSceneCommands scene => context.Scene;
     private void ApplyScenario(GameWorld world, string text) => context.ApplyScenario(world, text);
     private bool Try(Action action) => context.Try(action);
@@ -201,7 +208,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
                 ImGui.TextWrapped("A forrás folyamatosan vizet ad a csempe felszínéhez. A víz a szintkülönbség szerint folyik: lejtőn lefelé, sík terepen szétterül, árokban végigfolyik, felfelé soha; ha a meder nem győzi, kiönt.");
             }
             BrushSize();
-            ClearPaint(world, scene.World.Springs.Count, "forrás (fehér pont)", model => model.Springs.Clear());
+            ClearPaint(world, scene.World.Springs.Count, "forrás", model => model.Springs.Clear());
         }
         else if (mapLayer == MapLayer.Forest)
         {

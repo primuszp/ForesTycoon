@@ -274,11 +274,7 @@ internal sealed partial class MapEditorView
         if (ColourSwatch("Erdei kisvasút", RailColour, structureTool == StructureTool.Railway, "rail-tool"))
             BeginRailwayEdit(-1);
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("A rakodótól az üzemig külön pálya épül. Az erdőrészletek eléréséhez továbbra is út kell.");
-        if (structureTool == StructureTool.Sawmill && ImGui.BeginCombo("Üzemtípus", industry.Label())) {
-            foreach (var kind in Enum.GetValues<ForestIndustry>())
-                if (ImGui.Selectable(kind.Label(), kind == industry)) industry = kind;
-            ImGui.EndCombo();
-        }
+        if (structureTool == StructureTool.Sawmill) IndustryCombo();
         ImGui.PushTextWrapPos(0);
         if (!current) EditorStyle.Text(HudTheme.AmberAccent, world.GenerationPending ? "A tesztvilág épül…" : "Az építéshez frissítsd a tesztvilágot.");
         else if (structureTool == StructureTool.Select)
@@ -328,12 +324,21 @@ internal sealed partial class MapEditorView
         }
     }
 
+    private void IndustryCombo()
+    {
+        if (!ImGui.BeginCombo("Üzemtípus", industry.Label())) return;
+        foreach (var kind in Enum.GetValues<ForestIndustry>())
+            if (ImGui.Selectable(kind.Label(), kind == industry)) industry = kind;
+        ImGui.EndCombo();
+    }
+
     private void TestWorldEstate(GameWorld world)
     {
         ImGui.PushTextWrapPos(0);
         EditorStyle.Text(HudTheme.AmberAccent, "Ami itt történik, nem mentődik: csak a tesztvilágban próbálod ki.");
         ImGui.PopTextWrapPos();
         if (selectedTile < 0) EditorStyle.Text(HudTheme.Muted, "Jelölj ki egy csempét a térképen.");
+        IndustryCombo();
         if (industry != ForestIndustry.EstateSawmill && selectedTile >= 0 && ImGui.SmallButton("Saját üzem építése a kijelölt csempén"))
             world.QueuePlantInvestment(selectedTile, industry);
         if (selectedTile >= 0 && world.Logistics.StackAt(selectedTile) == null &&

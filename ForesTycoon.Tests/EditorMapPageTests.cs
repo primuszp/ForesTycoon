@@ -52,6 +52,16 @@ public sealed class EditorMapPageTests
     }
 
     [Fact]
+    public void LeavingTheParcelModeDropsAHalfDrawnBoundary()
+    {
+        var (_, map) = Page();
+        map.SetForestMode(ForestMode.Parcels);
+        map.ParcelSelection.BeginBoundary();
+        map.SetForestMode(ForestMode.Paint);
+        Assert.False(map.ParcelSelection.Drawing);
+    }
+
+    [Fact]
     public void TheMapOpensWithTheSelectTool() => Assert.Equal(StructureTool.Select, new EditorUiState().Map.StructureTool);
 
     [Fact]
