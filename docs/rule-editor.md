@@ -509,11 +509,15 @@ számítás, amit a képlet felülírhat vagy szorozhat.
 
 ## Próba
 
-Két világ épül ugyanabból a pályából: az egyik a játék alapszabályaival, a másik a
-tieiddel. Mindkettőre ugyanannyi eső esik (erősség, időtartam; 0 eső mellett csak a
-források folynak). Az eredmény: a felszíni víz (elöntés) és a két járhatósági térkép a
-próba végén, az átlagos járhatóság, a nehezen járható csempék aránya és az elöntött
-csempék száma.
+Két világ fut egymás mellett: az összehasonlítási alap és a te változatod. Az alap lehet
+az **Alapszabályok** (ugyanez a pálya a játék szabályaival) vagy a **Mentett változat**
+(a mentett jelenetfájl a saját pályájával; a két pálya mérete egyezzen). Mindkettőre
+ugyanannyi eső esik (erősség, időtartam; 0 eső mellett csak a források folynak).
+
+Az eredmény táblázat (alap, tiéd, különbség): az átlagos járhatóság, a nehezen járható
+csempék aránya és az elöntött csempék száma. Alatta a járhatóság vagy a felszíni víz
+térképpárja és különbségtérképe: zöld, ahol nálad jobb, piros, ahol rosszabb.
+Szerkesztés után az eredmény „Korábbi változat” jelzéssel megmarad.
 
 ## Mentés és alkalmazás
 

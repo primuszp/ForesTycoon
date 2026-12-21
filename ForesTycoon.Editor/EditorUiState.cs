@@ -105,7 +105,8 @@ internal sealed class RuleWorkspaceUiState
 }
 
 internal sealed class BiomeUiState { internal int Selected, Tab, Material; }
-internal sealed class TrialUiState { internal int Intensity = 25, Seconds = 60; }
+internal enum TrialBase { DefaultRules, Saved }
+internal sealed class TrialUiState { internal int Intensity = 25, Seconds = 60, Map; internal TrialBase Base; }
 
 internal sealed class CurrentRulesUiState
 {

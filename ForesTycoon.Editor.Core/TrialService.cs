@@ -1,5 +1,6 @@
 ﻿#nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -7,35 +8,49 @@ using ForesTycoon.Rules;
 
 namespace ForesTycoon.Editor.Core;
 
-internal sealed record WorldTrialResult(double[] Baseline, double[] Edited, double[] Water, bool[] Unpaved,
-    string Summary, int Columns, int Rows, string SourceRevision)
+/// <summary>One world at the end of a trial, tile by tile.</summary>
+internal sealed record TrialSide(double[] Traffic, double[] Water, bool[] Unpaved, bool[] Lake)
 {
-    internal bool Fits(int columns, int rows) => Columns == columns && Rows == rows
-        && Baseline.Length == (long)columns * rows && Edited.Length == Baseline.Length
-        && Water.Length == Baseline.Length && Unpaved.Length == Baseline.Length;
+    internal bool Holds(long tiles) => Traffic.Length == tiles && Water.Length == tiles && Unpaved.Length == tiles && Lake.Length == tiles;
 }
 
-/// <summary>Owns the rain comparison lifecycle; results cannot cross a document invalidation.</summary>
+/// <summary>One number of the comparison; NaN when the map has nothing to measure.</summary>
+internal sealed record TrialMetric(string Name, string Format, bool HigherIsBetter, double Baseline, double Edited)
+{
+    internal double Difference => Edited - Baseline;
+    private bool Visible => double.IsFinite(Difference) && Math.Abs(Difference).ToString(Format) != 0.0.ToString(Format);
+    /// <summary>1 better, -1 worse, 0 no difference the table would show.</summary>
+    internal int Verdict => !Visible ? 0 : Difference > 0 == HigherIsBetter ? 1 : -1;
+    internal string Show(double value) => double.IsNaN(value) ? "–" : value.ToString(Format);
+    internal string ShowDifference() => !double.IsFinite(Difference) ? "–" : !Visible ? "0" : (Difference > 0 ? "+" : "-") + Math.Abs(Difference).ToString(Format);
+}
+
+internal sealed record WorldTrialResult(TrialSide Baseline, TrialSide Edited, IReadOnlyList<TrialMetric> Metrics, string BaselineName,
+    int Intensity, int Seconds, int Columns, int Rows, string SourceRevision)
+{
+    internal bool Fits(int columns, int rows) => Columns == columns && Rows == rows
+        && Baseline.Holds((long)columns * rows) && Edited.Holds((long)columns * rows);
+}
+
+/// <summary>Owns the rain comparison lifecycle; an edit marks the result stale, another project drops it.</summary>
 internal sealed class TrialService : IDisposable
 {
     private Task<WorldTrialResult>? task;
     private CancellationTokenSource? cancellation;
     private long generation, runningGeneration;
-    private string? sourceRevision;
     internal bool IsBusy => task != null;
-    internal bool HasSource => !string.IsNullOrEmpty(sourceRevision);
     internal WorldTrialResult? Result { get; private set; }
     internal string? Error { get; private set; }
 
-    internal void Start(RuleProject baseline, RuleProject edited, int intensity, int seconds, string revision)
+    internal void Start(RuleProject baseline, RuleProject edited, int intensity, int seconds, string revision, string baselineName = "")
     {
         ValidateDuration(intensity, seconds);
         if (IsBusy) throw new InvalidOperationException("A próba már folyamatban van.");
+        if (baseline.World?.Size != edited.World?.Size) throw new InvalidOperationException(OtherSize);
         var before = baseline.Clone(); var after = edited.Clone();
         cancellation = new(); var token = cancellation.Token;
         runningGeneration = generation; Result = null; Error = null;
-        sourceRevision = revision;
-        task = Task.Run(() => Run(before, after, intensity, seconds, revision, token), token);
+        task = Task.Run(() => Run(before, after, intensity, seconds, revision, baselineName, token), token);
     }
 
     internal void Poll()
@@ -50,9 +65,10 @@ internal sealed class TrialService : IDisposable
     }
 
     internal WorldTrialResult? ResultFor(int columns, int rows) => Result?.Fits(columns, rows) == true ? Result : null;
-    internal void Show(WorldTrialResult result) { Invalidate(); Result = result; sourceRevision = result.SourceRevision; }
-    internal void ValidateSource(string revision) { if (HasSource && sourceRevision != revision) Invalidate(); }
-    internal void Invalidate() { generation++; Result = null; Error = null; sourceRevision = null; cancellation?.Cancel(); }
+    internal void Show(WorldTrialResult result) { Invalidate(); Result = result; }
+    /// <summary>The document has changed since the shown trial was started.</summary>
+    internal bool IsStale(string revision) => Result != null && Result.SourceRevision != revision;
+    internal void Invalidate() { generation++; Result = null; Error = null; cancellation?.Cancel(); }
     public void Dispose()
     {
         Invalidate();
@@ -66,12 +82,14 @@ internal sealed class TrialService : IDisposable
         if (seconds < 0 || seconds > 600) throw new ArgumentOutOfRangeException(nameof(seconds));
     }
 
-    /// <summary>Same map, same rain, two rule sets; trafficability of every unpaved tile at the end.</summary>
-    internal static WorldTrialResult Run(RuleProject baseline, RuleProject edited, int intensity, int seconds, string revision = "", CancellationToken cancellation = default)
+    private const string OtherSize = "Az összehasonlítási alap pályájának mérete más, ezért nem hasonlítható össze.";
+
+    /// <summary>Same rain on two projects; the state of every tile at the end.</summary>
+    internal static WorldTrialResult Run(RuleProject baseline, RuleProject edited, int intensity, int seconds, string revision = "",
+        string baselineName = "", CancellationToken cancellation = default)
     {
         ValidateDuration(intensity, seconds);
-        (double[] Traffic, double[] Water, bool[] Unpaved, double Mean, double Soft, int Columns, int Rows) Run(RuleProject project) =>
-            ForestSpeciesBook.WithContext<(double[] Traffic, double[] Water, bool[] Unpaved, double Mean, double Soft, int Columns, int Rows)>(null, () => {
+        (TrialSide Side, int Columns, int Rows) Run(RuleProject project) => ForestSpeciesBook.WithContext<(TrialSide, int, int)>(null, () => {
             cancellation.ThrowIfCancellationRequested();
             using var world = SimulationLoader.CreateProject(EditorDocument.ForSandbox(project));
             // A zero-rain control must suppress natural weather as well. The weather command's
@@ -81,19 +99,22 @@ internal sealed class TrialService : IDisposable
             world.ExecutePendingCommands();
             for (int i = 0; i < seconds * 30; i++) { cancellation.ThrowIfCancellationRequested(); world.Update(1.0 / 30); }
             var (columns, rows) = world.TileGrid; int n = columns * rows;
-            var traffic = new double[n]; var water = new double[n]; var unpaved = new bool[n];
-            for (int t = 0; t < n; t++) { unpaved[t] = world.IsUnpaved(t); traffic[t] = world.Trafficability(t); water[t] = world.TileSurfaceWater(t); }
-            var open = Enumerable.Range(0, n).Where(t => unpaved[t]).ToArray();
-            return (traffic, water, unpaved, open.Length == 0 ? double.NaN : open.Average(t => traffic[t]),
-                open.Length == 0 ? double.NaN : open.Count(t => traffic[t] < .5) / (double)open.Length, columns, rows);
+            var side = new TrialSide(new double[n], new double[n], new bool[n], new bool[n]);
+            for (int t = 0; t < n; t++) {
+                side.Traffic[t] = world.Trafficability(t); side.Water[t] = world.TileSurfaceWater(t);
+                side.Unpaved[t] = world.IsUnpaved(t); side.Lake[t] = world.IsWaterTile(t);
+            }
+            return (side, columns, rows);
         });
-        int Flooded(double[] water) => water.Count(w => w > 50);
         var a = Run(baseline); var b = Run(edited);
-        static string Format(double value, string format) => double.IsNaN(value) ? "nincs burkolatlan csempe" : value.ToString(format);
-        string summary = $"Átlagos járhatóság: alap {Format(a.Mean, "0.00")}, tiéd {Format(b.Mean, "0.00")}\n"
-            + $"Nehezen járható (< 0,5) burkolatlan csempe: alap {Format(a.Soft * 100, "0'%'")}, tiéd {Format(b.Soft * 100, "0'%'")}\n"
-            + $"Elöntött csempe (50 mm-nél több felszíni víz): alap {Flooded(a.Water)}, tiéd {Flooded(b.Water)}\n"
-            + $"Eső: {intensity}, {seconds} s. A térképek a próba végét mutatják.";
-        return new(a.Traffic, b.Traffic, b.Water, b.Unpaved, summary, b.Columns, b.Rows, revision);
+        if (a.Columns != b.Columns || a.Rows != b.Rows) throw new InvalidOperationException(OtherSize);
+        static double[] Open(TrialSide side) => side.Traffic.Where((_, t) => side.Unpaved[t]).ToArray();
+        TrialMetric Metric(string name, string format, bool higherIsBetter, Func<TrialSide, double> measure) =>
+            new(name, format, higherIsBetter, measure(a.Side), measure(b.Side));
+        var metrics = new[] {
+            Metric("Átlagos járhatóság", "0.00", true, s => Open(s).DefaultIfEmpty(double.NaN).Average()),
+            Metric("Nehezen járható burkolatlan csempe", "0'%'", false, s => Open(s) is { Length: > 0 } open ? 100.0 * open.Count(v => v < .5) / open.Length : double.NaN),
+            Metric("Elöntött csempe", "0", false, s => s.Water.Count(w => w > 50)) };
+        return new(a.Side, b.Side, metrics, baselineName, intensity, seconds, b.Columns, b.Rows, revision);
     }
 }

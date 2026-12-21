@@ -185,7 +185,9 @@ namespace ForesTycoon.Editor
                                         (() => editor.ShowRuleCalculation(world.RuleProjectDocument.Rules.FindIndex(r => r.Id == "forest.growth"), 0), "common-calculation"),
                     (() => editor.ShowRuleOverview(), "world-rule-overview"),
                     (() => editor.ShowSystemMap(), "world-system-map"),
-                    (() => { editor.Show(EditorPage.Trial, MapLayer.Soil); editor.ShowWorldTrial(rainTrial); }, "world-trial") }) {
+                    (() => { editor.Show(EditorPage.Trial, MapLayer.Soil); editor.ShowWorldTrial(rainTrial with { SourceRevision = EditorDocument.RevisionOf(editor.CollectProject()) }); }, "world-trial"),
+                    (() => editor.ShowTrialMapForTest(1), "world-trial-water"),
+                    (() => { editor.ShowTrialMapForTest(0); editor.ShowWorldTrial(rainTrial); }, "world-trial-stale") }) {
                     screen.Show();
                     for (int frame = 0; frame < 3; frame++) {
                         Frame(() => editor.Draw(world, ref open));
@@ -193,7 +195,7 @@ namespace ForesTycoon.Editor
                     Require(GL.GetError() == ErrorCode.NoError, "World editor OpenGL error: " + screen.Name);
                     FramebufferCapture.SavePng(Path.Combine(output, screen.Name + ".png"), width, height);
                 }
-                Require(rainTrial.Summary.Contains("járhatóság"), "World trial produced no result.");
+                Require(rainTrial.Metrics.Count == 3 && rainTrial.Fits(rainTrial.Columns, rainTrial.Rows), "World trial produced no result.");
                 // Undo/redo: a finished mission edit and a number edit are steps; undo restores both in order, redo replays.
                 void Frames(int n) {
                     for (int frame = 0; frame < n; frame++) {

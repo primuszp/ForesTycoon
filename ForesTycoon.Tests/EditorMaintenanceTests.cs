@@ -908,14 +908,15 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
-    public void TrialResultsSurviveTheSameRevisionButAreInvalidatedByAnotherDocumentRevision()
+    public void TrialResultsSurviveAnEditAndAreMarkedStale()
     {
         using var trials = new TrialService();
-        var result = new WorldTrialResult(new double[1], new double[1], new double[1], new bool[1], "captured", 1, 1, "revision");
-        trials.Show(result); trials.ValidateSource("revision");
+        Assert.False(trials.IsStale("revision"));
+        var side = new TrialSide(new double[1], new double[1], new bool[1], new bool[1]);
+        var result = new WorldTrialResult(side, side, [], "alap", 0, 0, 1, 1, "revision");
+        trials.Show(result);
+        Assert.False(trials.IsStale("revision")); Assert.True(trials.IsStale("different-revision"));
         Assert.Same(result, trials.ResultFor(1, 1));
-        trials.ValidateSource("different-revision");
-        Assert.Null(trials.ResultFor(1, 1));
     }
 
     [Fact]
@@ -938,13 +939,14 @@ public sealed class EditorMaintenanceTests
         using var world = FoundationPersistenceTests.FlatWorld();
         var editor = new RuleEditorView(); Invoke(editor, "EnsureProject", world);
         var trials = Field<TrialService>(editor, "trials");
-        var result = new WorldTrialResult(new double[256], new double[256], new double[256], new bool[256], "old", 16, 16, "old-revision");
+        var side = new TrialSide(new double[256], new double[256], new bool[256], new bool[256]);
+        var result = new WorldTrialResult(side, side, [], "alap", 0, 0, 16, 16, "old-revision");
         editor.ShowWorldTrial(result);
         Assert.Same(result, trials.ResultFor(16, 16)); Assert.Null(trials.ResultFor(32, 32));
         var project = editor.CollectProject(); project.World = GameWorld.DefaultScenario(42, 32);
         Invoke(editor, "LoadProject", world, project);
         Assert.Null(trials.ResultFor(16, 16)); Assert.Null(trials.ResultFor(32, 32));
-        Assert.False((result with { Water = new double[1] }).Fits(16, 16));
+        Assert.False((result with { Baseline = side with { Water = new double[1] } }).Fits(16, 16));
     }
 
     [Fact]

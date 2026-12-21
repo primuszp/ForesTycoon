@@ -158,7 +158,6 @@ internal sealed partial class RuleEditorView
         if (savedPreview.MapChanged(world)) mapEditor.CancelMapGesture();
         RefreshPreviewBuild(world);
         RefreshSavedPreview(world);
-        if (trials.HasSource) trials.ValidateSource(AuthoringRevision(world));
         trials.Poll(); tuningEditor.Poll();
         foreach (var operation in workflow.Poll()) ApplyWorkflowResult(operation);
     }

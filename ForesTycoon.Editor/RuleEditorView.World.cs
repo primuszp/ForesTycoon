@@ -23,6 +23,7 @@ internal sealed partial class RuleEditorView
 
     private TrialService trials => trialEditor.Service;
 
+    internal void ShowTrialMapForTest(int map) => ui.Trial.Map = map;
     internal void ShowWorldTrial(WorldTrialResult result) { ShowPage(EditorPage.Trial); trials.Show(result); }
     /// <summary>Opens a page; on the map a layer and tile, on the soil and species pages the item at <paramref name="index"/>.</summary>
     internal void Show(EditorPage page, MapLayer? layer = null, int tile = -1, int index = 0)
@@ -163,5 +164,5 @@ internal sealed partial class RuleEditorView
     internal void ShowMissions(int index = 0) => missionEditor.Show(index);
 
     internal static WorldTrialResult RunWorldTrial(RuleProject baseline, RuleProject edited, int intensity, int seconds)
-        => TrialService.Run(baseline, edited, intensity, seconds);
+        => TrialService.Run(baseline, edited, intensity, seconds, baselineName: "Alapszabályok");
 }
