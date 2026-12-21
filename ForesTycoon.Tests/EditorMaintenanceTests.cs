@@ -90,8 +90,8 @@ public sealed class EditorMaintenanceTests
     [Fact]
     public void AnObjectVariantIsToldApartFromItsTypeRule()
     {
-        Assert.Equal("Haladás", RuleWorkspaceView.BoundName("Haladás", null));
-        Assert.Equal("Haladás · #7", RuleWorkspaceView.BoundName("Haladás", 7));
+        Assert.Equal("Haladás", RuleIndex.BoundName("Haladás", null));
+        Assert.Equal("Haladás · #7", RuleIndex.BoundName("Haladás", 7));
     }
 
 
