@@ -37,11 +37,18 @@ internal sealed partial class RuleEditorView
     private void OpenNumber(string id)
     {
         var spec = GameTuning.Spec(id);
-        if (spec != null && NumberPlaces.Page(spec.Rule, spec.Id) == EditorPage.Vehicles) ShowPage(EditorPage.Vehicles);
+        if (spec != null && NumberPlaces.Page(spec.Rule, spec.Id) == EditorPage.Vehicles) {
+            ShowPage(EditorPage.Vehicles);
+            ui.Vehicles.Kind = NumberPlaces.VehicleKind(spec.Rule) ?? ui.Vehicles.Kind;
+            bool shape = spec.Rule.Contains("geometry", StringComparison.Ordinal) || spec.Rule == "vehicle.modelBinding";
+            ui.Vehicles.Tab = !shape ? VehicleGeometryView.GeometryOperatingTab
+                : spec.Rule == "vehicle.modelBinding" ? VehicleGeometryView.GeometryBindingTab : VehicleGeometryView.GeometryLayoutTab;
+        }
         else { ShowPage(EditorPage.Parameters); if (NumberPlaces.InRoadMatrix(id)) tuningEditor.ShowRoads(); }
         currentRules.FocusTuning(spec?.Name ?? id);
     }
     internal void ShowRoads(bool open = true) { ShowPage(EditorPage.Parameters); tuningEditor.ShowRoads(open); }
+    internal void ShowVehicle(int kind, int tab) { ShowPage(EditorPage.Vehicles); ui.Vehicles.Kind = kind; ui.Vehicles.Tab = tab; }
     /// <summary>Where a missing model or sound is fixed.</summary>
     private void ShowPresentationProblem() => ShowPage(EditorPage.Presentation);
     internal void ShowRuleBook(int index = 0) => ruleWorkspace.ShowRuleBook(index);

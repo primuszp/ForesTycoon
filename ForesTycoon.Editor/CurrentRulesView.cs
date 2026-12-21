@@ -18,6 +18,8 @@ internal sealed partial class CurrentRulesView : IDisposable
     private readonly RuleTuningView tuningView;
     private readonly VehicleGeometryView vehicles;
     internal VehicleGeometryView Vehicles => vehicles;
+    /// <summary>Records several edits as one undo step (the document's history); without it they apply one by one.</summary>
+    internal Action<string, Action> Batch { get; set; }
     internal CurrentRulesView(EditorTuning tuning = null, Action<string, double> setValue = null, CurrentRulesUiState ui = null, VehicleGeometryUiState vehicleUi = null,
         Func<string, string> readNotes = null, Action<string, string> writeNotes = null)
     {
@@ -28,7 +30,8 @@ internal sealed partial class CurrentRulesView : IDisposable
         sidebar = new(navigation); map = new(navigation);
         tuningView = new(navigation, set, EnsureCatalog, rule => RuleTarget?.Invoke(rule), () => Usage?.Invoke(), key => OpenUser?.Invoke(key));
         inspector = new(navigation, readNotes, writeNotes, rule => RuleTarget?.Invoke(rule), () => Usage?.Invoke(), key => OpenUser?.Invoke(key), name => OpenNumber?.Invoke(name));
-        vehicles = new(new(this.tuning, vehicleUi ?? new(), () => Catalog, set, EnsureCatalog, DrawTuning));
+        vehicles = new(new(this.tuning, vehicleUi ?? new(), () => Catalog, set, EnsureCatalog, DrawTuning,
+            (summary, change) => { if (Batch != null) Batch(summary, change); else change(); }, () => Usage?.Invoke(), key => OpenUser?.Invoke(key)));
     }
     internal GameRuleCatalog Catalog => session.Catalog;
     internal GameRuleIndex Index => session.Index;

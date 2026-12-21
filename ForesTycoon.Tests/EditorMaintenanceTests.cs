@@ -136,6 +136,36 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void AMachineNumberOpensItsOwnVehicle()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var state = Field<EditorUiState>(editor, "ui");
+        var spec = GameTuning.Specs.First(s => s.Rule == "machine.processor");
+        Invoke(editor, "OpenNumber", spec.Id); Frames(editor, world, ui);
+        Assert.Equal((EditorPage.Vehicles, 2, VehicleGeometryView.GeometryOperatingTab), (state.Page, state.Vehicles.Kind, state.Vehicles.Tab));
+        state.Vehicles.Kind = 3; state.Vehicles.Tab = VehicleGeometryView.GeometryLayoutTab; Frames(editor, world, ui);   // the fire truck has only operating data
+        Assert.Equal(VehicleGeometryView.GeometryOperatingTab, state.Vehicles.Tab);
+    }
+
+    [Fact]
+    public void LoadingAVehicleTemplateIsOneUndoStep()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var document = Field<EditorDocument>(editor, "document");
+        editor.Show(EditorPage.Vehicles); Frames(editor, world, ui);
+        var vehicles = Field<CurrentRulesView>(editor, "currentRules").Vehicles;
+        var before = document.Tuning.Capture();
+        int steps = document.History.Count;
+        vehicles.ApplyTemplate(VehicleGeometryView.TemplateCount(0) - 1);
+        Assert.NotEqual(before, document.Tuning.Capture());
+        Assert.Equal(steps + 1, document.History.Count);
+        document.History.Undo();
+        Assert.Equal(before, document.Tuning.Capture());
+    }
+
+    [Fact]
     public void AMissingSoundJumpsToTheSoundPage()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);

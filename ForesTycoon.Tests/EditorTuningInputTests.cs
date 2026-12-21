@@ -23,6 +23,17 @@ public sealed class EditorTuningInputTests
     }
 
     [Fact]
+    public void EveryVehicleNumberBelongsToOneVehicleOrToAll()
+    {
+        Assert.Equal(3, NumberPlaces.VehicleKind("vehicle.fireTruck"));
+        Assert.Equal(2, NumberPlaces.VehicleKind("machine.processor"));
+        Assert.Equal(1, NumberPlaces.VehicleKind("machine.geometry.forwarder"));
+        Assert.Equal(0, NumberPlaces.VehicleKind("vehicle.mass"));
+        Assert.Null(NumberPlaces.VehicleKind("machine.movement"));
+        Assert.Null(NumberPlaces.VehicleKind("upkeep.repair"));
+    }
+
+    [Fact]
     public void AFixedDecimalFieldSavesWhatItShowsWithoutSinglePrecisionNoise()
     {
         var price = new NumberSpec(0, 1000, null, TuningInputKind.Number, "%.1f", []);

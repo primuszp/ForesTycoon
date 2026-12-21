@@ -27,7 +27,7 @@ internal sealed partial class RuleEditorView
         }),
         ("Játék", new NavEntry[] {
             new(EditorPage.Missions, "Küldetések", GameIcon.Calendar, "A pálya céljai: amit a játék a futó világ értékeiből ellenőriz."),
-            new(EditorPage.Vehicles, "Járművek", GameIcon.Truck, "Tengelyelrendezés, modellkötés és pályapróba; a rönkszállító, a processzor és a forwarder üzemi adatai."),
+            new(EditorPage.Vehicles, "Járművek", GameIcon.Truck, "Járművenként: tengelyelrendezés, modellkötés, pályapróba és üzemi adatok; a tűzoltóautó üzemi adatai."),
             new(EditorPage.Parameters, "Számok", GameIcon.Speedometer, "Minden hangolható szám téma szerint, az utak burkolatmátrixával."),
             new(EditorPage.Presentation, "Hang és animáció", GameIcon.Graphics, "A modellek animációi és a játék hangjai: kötés, előnézet, hangerő."),
         }),

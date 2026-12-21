@@ -11,4 +11,15 @@ internal static class NumberPlaces
             ? EditorPage.Vehicles : EditorPage.Parameters;
 
     internal static bool InRoadMatrix(string key) => TuningEditorView.SurfaceKeys.Contains(key);
+    /// <summary>Which vehicle a Járművek number belongs to: 0 truck, 1 forwarder, 2 processor, 3 fire truck; null when every vehicle shares it.</summary>
+    internal static int? VehicleKind(string rule) => rule switch {
+        "vehicle.fireTruck" => 3,
+        "machine.processor" or "machine.geometry.processor" => 2,
+        "machine.forwarder" or "machine.geometry.forwarder" or "machine.logTransfer" => 1,
+        "vehicle.modelBinding" => null,
+        _ when rule.StartsWith("vehicle.", StringComparison.Ordinal) => 0,
+        _ => null };
+
+    /// <summary>The rule object each vehicle kind is, for "Mi hat rá?"; the fire truck has none.</summary>
+    internal static readonly string[] VehicleAgents = { "truck", "forwarder", "processor", null };
 }

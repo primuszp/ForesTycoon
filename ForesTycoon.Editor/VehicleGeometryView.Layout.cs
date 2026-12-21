@@ -73,6 +73,13 @@ internal sealed partial class VehicleGeometryView
         ImGui.EndChild();
     }
 
+    internal static int TemplateCount(int kind) => GeometryPresets[kind].Length;
+    internal void ApplyTemplate(int index)
+    {
+        var preset = GeometryPresets[geometryPreviewKind][index];
+        context.Batch("Sablon: " + preset.Name, () => { foreach (var (key, value) in preset.Values) SetGeometry(key, value); });
+    }
+
     private void DrawGeometryForm(RigProfile profile)
     {
         var presets = GeometryPresets[geometryPreviewKind];
@@ -80,7 +87,7 @@ internal sealed partial class VehicleGeometryView
         ImGui.SetNextItemWidth(-1);
         if (ImGui.BeginCombo("##geometry-preset", "Sablon betöltése…")) {
             foreach (var preset in presets) {
-                if (ImGui.Selectable(preset.Name)) foreach (var (key, value) in preset.Values) SetGeometry(key, value);
+                if (ImGui.Selectable(preset.Name)) ApplyTemplate(Array.IndexOf(presets, preset));
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip(preset.Help);
             }
             ImGui.EndCombo();

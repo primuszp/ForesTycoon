@@ -14,9 +14,11 @@ namespace ForesTycoon.Editor;
 internal sealed partial class VehicleGeometryView
 {
     internal const int GeometryLayoutTab = 0, GeometryBindingTab = 1, GeometryTrialTab = 2, GeometryOperatingTab = 3;
-    private static readonly string[] GeometryKinds = { "Tehergépkocsi", "Forwarder", "Harvester / processzor" };
+    private static readonly string[] GeometryKinds = { "Tehergépkocsi", "Forwarder", "Harvester / processzor", "Tűzoltóautó" };
+    internal const int FireTruckKind = 3;
     private static readonly string[] GeometryTabs = { "1 · Tengelyelrendezés", "2 · Modellkötés", "3 · Pályapróba", "Üzemi adatok" };
     private ref int geometryPreviewKind => ref context.Ui.Kind;
+    internal int Kind => context.Ui.Kind;
     private ref int geometryTab => ref context.Ui.Tab;
     private static readonly Vec4[] GeometryColours = {
         new(.42f,.76f,1,1), new(1,.72f,.28f,1), new(.62f,.88f,.47f,1), new(.85f,.58f,.95f,1),
@@ -29,7 +31,9 @@ internal sealed partial class VehicleGeometryView
     internal void DrawVehicleWorkspace(GameWorld world, Func<string, bool> operatingRules)
     {
         context.EnsureCatalog(world);
+        if (geometryPreviewKind == FireTruckKind) geometryTab = GeometryOperatingTab;   // no axle layout or model of its own
         DrawGeometryHeader();
+        WorkCycleLinks();
         if (geometryTab == GeometryOperatingTab) { context.DrawTuning(world, operatingRules); return; }
         var tuning = GeometryTuning(out string problem);
         RigProfile profile = null;
@@ -52,7 +56,23 @@ internal sealed partial class VehicleGeometryView
         }
         ImGui.SameLine(0, 18); ImGui.AlignTextToFramePadding(); ImGui.TextDisabled("(?)");
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("A modellkötés azonnal látszik. Az új tengelyelrendezést a jármű\na következő szolgálatba álláskor kapja meg; a mozgó szerelvény nem alakul át menet közben.");
-        EditorStyle.Tabs("geometry-tab", GeometryTabs, ref geometryTab);
+        if (geometryPreviewKind == FireTruckKind) { int only = 0; EditorStyle.Tabs("geometry-tab-fire", new[] { GeometryTabs[GeometryOperatingTab] }, ref only); }
+        else EditorStyle.Tabs("geometry-tab", GeometryTabs, ref geometryTab);
+    }
+
+    /// <summary>The vehicle's work cycle and the graphs bound to it, each opening where it is edited.</summary>
+    private void WorkCycleLinks()
+    {
+        if (NumberPlaces.VehicleAgents[geometryPreviewKind] is not { } agent || context.Usage() is not { } usage) return;
+        var users = usage.ForObject(agent).Where(u => u.Kind is ForesTycoon.Editor.Core.UserKind.Machine or ForesTycoon.Editor.Core.UserKind.Graph).ToList();
+        if (users.Count == 0) return;
+        ImGui.AlignTextToFramePadding(); EditorStyle.Text(HudTheme.Muted, "Munkaciklus és szabályok:");
+        foreach (var user in users) {
+            string label = RuleCatalogPresentation.UserLabel(user);
+            ImGui.SameLine(0, 6);
+            if (ImGui.GetContentRegionAvail().X < ImGui.CalcTextSize(label).X + ImGui.GetStyle().FramePadding.X * 2) ImGui.NewLine();
+            if (ImGui.SmallButton(label + "##wc" + user.Key)) context.OpenUser(user.Key);
+        }
     }
 
     private GameTuning GeometryTuning(out string problem)
@@ -94,6 +114,14 @@ internal sealed partial class VehicleGeometryView
         if (parameter.Changed) ImGui.GetWindowDrawList().AddCircleFilled(at + new Vec2(-6, ImGui.GetTextLineHeight() / 2 + 3), 2.5f, EditorStyle.Selection);
         ImGui.AlignTextToFramePadding(); ImGui.TextUnformatted(label);
         if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{help}\nAlapérték: {parameter.Default:G6} {parameter.Unit} · tartomány: {parameter.Min:G6} – {parameter.Max:G6}");
+        ResetButton(key, parameter);
+    }
+
+    private void ResetButton(string key, RuleParameter parameter)
+    {
+        if (!parameter.Changed) return;
+        ImGui.SameLine(0, 8);
+        if (EditorStyle.QuietButton("alap##" + key, $"Vissza az alapértékre: {parameter.Default:G6} {parameter.Unit}")) SetGeometry(key, parameter.Default);
     }
 
     private void GeometryNumber(string key, string label, string help, float speed = .02f)
@@ -120,6 +148,7 @@ internal sealed partial class VehicleGeometryView
     {
         FindGeometry(key, out var rule, out int index);
         int current = (int)Math.Round(rule.Parameters[index].Value);
+        ResetButton(key, rule.Parameters[index]);
         for (int i = 0; i < options.Length; i++) {
             if (ImGui.RadioButton(options[i] + "##" + key, current == i)) SetGeometry(key, i);
             if (ImGui.IsItemHovered()) ImGui.SetTooltip(help);
