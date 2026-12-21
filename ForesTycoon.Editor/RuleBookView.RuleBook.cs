@@ -48,7 +48,7 @@ internal sealed partial class RuleBookView
     }
     internal void ShowRuleBook(int index = 0)
     {
-        state.ScrollRuleCard = true; ShowPage(EditorPage.Rules); state.RuleCardTab = 0; state.SelectedBookRule = index; state.EditRuleCalculation = false;
+        state.ScrollRuleCard = true; ShowPage(EditorPage.Rules); state.RuleCardTab = (int)RuleCardTab.Graph; state.SelectedBookRule = index; state.EditRuleCalculation = false;
         if (!projectInitialized) state.InitialBookSelection = index;
         state.CommonSelection = index >= 0 && index < ruleBook.Entries.Count ? "rule:" + ruleBook.Entries[index].Id : null;
     }
@@ -80,14 +80,4 @@ internal sealed partial class RuleBookView
         ApplyRuleBook(world, entry.Name + (enabled ? ": bekapcsolva." : ": kikapcsolva."));
     }
 
-    /// <summary>The selected rule's card: its effect graph when every effect is an influence, its calculation otherwise.</summary>
-    internal void DrawRuleDetail(GameWorld world, int index)
-    {
-        state.SelectedBookRule = index;
-        var rule = RuleBookRules(world)[index];
-        if (rule.Effects.All(e => e.Influence != null) && !state.EditRuleCalculation) {
-            InfluenceArea(world, rule); return;
-        }
-        DrawRuleCalculation(world, rule);
-    }
 }

@@ -36,9 +36,7 @@ internal sealed partial class RuleBookView
 
     private void RuleCalculationBody(GameWorld world, WorldRule rule)
     {
-        bool changed = false, delete = false; string name = rule.Name;
-        RuleHeader(world, rule, ref changed, ref delete);
-        if (delete) { DeleteRule(world, rule); return; }
+        bool changed = false; string name = rule.Name;
         if (ImGui.InputText("Szabály neve", ref name, 120)) ruleBook.Edit(rule, r => r.Name = name); if (ImGui.IsItemDeactivatedAfterEdit()) { changed = true; }
         DrawSchedule(rule, ref changed); DrawCustomFields(world, rule.Scope);
         if (ImGui.BeginCombo("Mely objektumokon fusson?", ObjectDisplay(rule.Scope, rule.Scope))) {

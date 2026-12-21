@@ -32,13 +32,22 @@ internal sealed partial class RuleWorkspaceView
         ShowCommonRule("behavior:" + graph.Id);
     }
 
+    private static readonly (string, Action)[] NoMenu = Array.Empty<(string, Action)>();
+
+    /// <summary>The card of a non-rule-book item: a graph, a work cycle, a stock or flow; the library is drawn as it is.</summary>
     private void DrawCommonSelection(GameWorld world)
     {
         EditorStyle.BeginPanel("common-rule-workspace", Vec2.Zero);
         string key = ui.Rules.CommonSelection;
+        var card = cards.Card;
         if (key == "library") library.Draw();
         else if (key.StartsWith("controllerId:", StringComparison.Ordinal)) {
-            if (ui.Rules.ActiveCommonKey != key) behaviors.SelectControllerById(key[13..]); behaviors.DrawEmbedded(world);
+            if (ui.Rules.ActiveCommonKey != key) behaviors.SelectControllerById(key[13..]);
+            var controller = behaviors.Controllers.FirstOrDefault(c => c.Id == key[13..]);
+            if (controller != null)
+                card.Draw(() => CardHeader(RuleIndex.BoundName(controller.Name, controller.ObjectId), "Géplépés", true),
+                    () => EditorStyle.Text(HudTheme.Parchment, $"{RuleWorkshopModel.KindName(controller.Kind)} munkaciklusa: {controller.States.Count} állapot. A Gráf fülön az állapotok és az átmenetek szerkeszthetők."),
+                    () => behaviors.DrawEmbedded(world), null, new (string, Action)[] { ("Sablonként mentés", () => StoreTemplate(controller)) });
         } else if (key.StartsWith("behavior:", StringComparison.Ordinal)) {
             behaviors.Configure(WorldBehaviorPolicy.Hooks, dynamicsEditor.NamedValues(), key => dynamicsEditor.Read(world, key));
             if (ui.Rules.ActiveCommonKey != key) behaviors.SelectGraph(key[9..]);
@@ -46,15 +55,25 @@ internal sealed partial class RuleWorkspaceView
             behaviors.SourceDisplay = field => FieldTitle(selected?.Kind ?? "world", field);
             behaviors.PickField = (label, current, choices, set) => ObjectFieldPicker(label, selected?.Kind ?? "world", current, choices, set);
             if (selected != null) {
-                if (EcologyResponseProgram.IsPureKind(selected.Kind)) ResponseRuleCard(selected);
-                else ProcessRuleCard(selected);
+                bool pure = EcologyResponseProgram.IsPureKind(selected.Kind);
+                card.Draw(() => { if (pure) ResponseHeader(selected); else ProcessHeader(selected); },
+                    () => FactsTable(pure ? ResponseFacts(selected) : ProcessFacts(selected)),
+                    () => behaviors.DrawEmbedded(world), null, new (string, Action)[] {
+                        ("Sablonként mentés", () => StoreTemplate(selected)),
+                        ("Alap visszaállítása", () => behaviors.RestoreDefault(selected.Hook, selected.Kind, selected.ObjectId)) });
             }
-            behaviors.DrawEmbedded(world);
         } else if (key.StartsWith("controller:", StringComparison.Ordinal)) {
-            behaviors.DrawControllerKind(key[11..]);
+            string kind = key[11..];
+            card.Draw(() => CardHeader(RuleWorkshopModel.KindName(kind) + " · beépített vezérlés", "Géplépés", true),
+                () => EditorStyle.Text(HudTheme.Parchment, "A gép a beépített vezérléssel dolgozik."),
+                () => behaviors.DrawControllerKind(kind), null, NoMenu);
         } else {
             dynamicsEditor.EquationEditor.SourceDisplay = field => FieldTitle("world", field);
-            dynamicsEditor.DrawSelected(world, key, name => dynamicsEditor.Read(world, name), (label, current, choices, set) => ObjectFieldPicker(label, "world", current, choices, set));
+            bool stock = key.StartsWith("stock", StringComparison.Ordinal);
+            string name = stock ? dynamicsEditor.Stocks.FirstOrDefault(s => s.Id == key[6..])?.Name : dynamicsEditor.Flows.FirstOrDefault(f => f.Id == key[5..])?.Name;
+            card.Draw(() => CardHeader(name ?? key, stock ? "Készlet" : "Áramlás", true),
+                () => dynamicsEditor.DrawSelected(world, key, name => dynamicsEditor.Read(world, name), (label, current, choices, set) => ObjectFieldPicker(label, "world", current, choices, set)),
+                null, null, NoMenu);
         }
         ui.Rules.ActiveCommonKey = key;
         ImGui.EndChild();

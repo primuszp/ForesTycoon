@@ -105,6 +105,28 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void EveryRuleKindDrawsInTheCommonCard()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var state = Field<EditorUiState>(editor, "ui"); var document = Field<EditorDocument>(editor, "document");
+        Field<DynamicsEditorView>(editor, "dynamicsEditor").CreateStock();
+        var items = RuleIndex.Build(document, _ => 0);
+        var picks = Enum.GetValues<RuleKind>().Select(kind => items.First(i => i.Kind == kind))
+            .Append(items.First(i => i.Key.StartsWith("controller:"))).ToList();
+        foreach (var item in picks)
+            foreach (var tab in Enum.GetValues<RuleCardTab>()) {
+                editor.ShowCommonRule(item.Key); state.Rules.RuleCardTab = (int)tab;
+                Frames(editor, world, ui);
+                Assert.Equal(item.Key, state.Rules.CommonSelection);
+            }
+    }
+
+    [Fact]
+    public void TheRuleBookTabsAreTheCardTabs() =>
+        Assert.Equal(new[] { "Overview", "Graph", "Trial" }, Enum.GetNames<RuleCardTab>());
+
+    [Fact]
     public void TheBannerAppearsOnEveryPageOnlyWhenTheTestWorldNeedsSomething()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);

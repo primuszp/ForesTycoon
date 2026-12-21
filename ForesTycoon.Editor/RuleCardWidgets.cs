@@ -7,6 +7,7 @@ internal sealed class RuleCardWidgets(RuleWorkspaceUiState state)
 {
     internal const float ListWidth = 300;
     internal Dictionary<string, Vec2> Anchors { get; } = new();
+    internal RuleCardView Card { get; } = new(state);
     internal bool Entry(string id, string name, string kind, bool selected, bool enabled, Action select, Action<bool> enable, string tooltip)
     {
         ImGui.PushID(id);

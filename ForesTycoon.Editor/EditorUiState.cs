@@ -76,7 +76,7 @@ internal sealed class RuleWorkspaceUiState
     internal int SelectedTerm;
     internal int InfluencePreviewId = -1;
     internal float InfluencePreviewYears = .1f;
-    internal int RuleCardTab;
+    internal int RuleCardTab = (int)ForesTycoon.Editor.RuleCardTab.Graph;
     internal bool ScrollRuleCard;
     internal string RequestedResponseOff;
     internal double RequestedResponseValue;

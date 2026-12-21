@@ -7,39 +7,60 @@ using Vec2 = System.Numerics.Vector2;
 namespace ForesTycoon.Editor;
 internal sealed partial class RuleBookView
 {
-    /// <summary>A state rule's header: title and chips on the left, the rule's own commands on the right.</summary>
-    private void RuleHeader(GameWorld world, WorldRule rule, ref bool changed, ref bool delete)
+    /// <summary>A state rule's card: header, the description and facts, its graph or calculation, and its trial.</summary>
+    internal void DrawRuleDetail(GameWorld world, int index)
+    {
+        state.SelectedBookRule = index;
+        var rule = RuleBookRules(world)[index];
+        bool influences = rule.Effects.All(e => e.Influence != null) && !state.EditRuleCalculation, changed = false, delete = false;
+        EditorStyle.BeginPanel("rule-card", Vec2.Zero);
+        cards.Card.Draw(() => RuleHeader(world, rule), () => RuleOverview(world, rule, ref changed),
+            influences ? () => InfluenceArea(world, rule) : () => DrawRuleCalculation(world, rule),
+            influences ? () => { InfluencePreviewArea(world, rule, RuleEngine.Scope(rule.Scope)); StumpComparisonArea(world, rule); } : null,
+            RuleMenu(world, rule, () => delete = true));
+        EditorStyle.EndPanel();
+        if (changed) ApplyRuleBook(world, "Szabály módosítva.");
+        if (delete) DeleteRule(world, rule);
+    }
+
+    /// <summary>A state rule's header: its title and chips, why it is off, who else writes the same values, and its last error.</summary>
+    private void RuleHeader(GameWorld world, WorldRule rule)
     {
         var facts = WorldRuleFacts(world, rule);
-        string reset = "Visszaállítás a mintára", copy = "Másolat", remove = "Törlés";
-        var style = ImGui.GetStyle();
-        float actions = EditorStyle.ButtonWidth(copy) + EditorStyle.ButtonWidth(remove) + style.ItemSpacing.X
-            + (rule.Template.Length > 0 ? EditorStyle.ButtonWidth(reset) + style.ItemSpacing.X : 0);
-        float top = ImGui.GetCursorPosY(), edge = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
-        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + Math.Max(200, ImGui.GetContentRegionAvail().X - actions - 16));
         CardHeader(rule.Name, "Állapotot változtat", rule.Enabled,
             (ScheduleChip(rule.Schedule), EditorStyle.OperationKind, facts.When),
             (ObjectDisplay(rule.Scope, rule.Scope), EditorStyle.InputKind, "Ezen az objektumon fut: " + (Objects.Find(rule.Scope)?.Help ?? rule.Scope)),
             (string.IsNullOrWhiteSpace(rule.Group) ? null : rule.Group, HudTheme.AmberAccent, "Saját csoport a szabálylistában."));
-        ImGui.PopTextWrapPos();
-        float bottom = ImGui.GetCursorPosY();
-        ImGui.SetCursorPos(new Vec2(edge - actions, top));
-        if (rule.Template.Length > 0) {
-            if (EditorStyle.QuietButton(reset, "A szabály hatásai a minta szerinti változatra állnak vissza. Visszavonható.")) ResetVisualRule(world, rule.Id);
-            ImGui.SameLine();
-        }
-        if (ImGui.Button(copy)) {
-            var clone = ruleBook.Copy(rule);
-            state.SelectedBookRule = ruleBook.IndexOf(clone); changed = true;
-        }
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Kikapcsolt másolat a lista végén.");
-        ImGui.SameLine();
-        ImGui.PushStyleColor(ImGuiCol.Text, HudTheme.Bad);
-        if (ImGui.Button(remove)) delete = true;
-        ImGui.PopStyleColor();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("A szabály törlése. Ctrl+Z visszahozza.");
-        ImGui.SetCursorPosY(Math.Max(bottom, ImGui.GetCursorPosY()));
         if (!rule.Enabled) EditorStyle.Text(HudTheme.AmberAccent, facts.Off);
+        OtherWriters(world, rule);
+        if (ruleBookError != null) EditorStyle.Text(HudTheme.Bad, ruleBookError);
+        if (world.RuleBook.LastError != null) EditorStyle.Text(HudTheme.Bad, world.RuleBook.LastError);
+    }
+
+    /// <summary>The Áttekintés tab: what the rule does in words and facts.</summary>
+    private void RuleOverview(GameWorld world, WorldRule rule, ref bool changed)
+    {
+        ImGui.PushTextWrapPos(0);
+        EditorStyle.Section("A szabály szövegesen");
+        foreach (string line in Sentences(world, rule.Scope).Rule(rule)) EditorStyle.Text(HudTheme.Parchment, "• " + line);
+        if (!string.IsNullOrWhiteSpace(rule.Description)) EditorStyle.Text(HudTheme.Muted, rule.Description);
+        ImGui.Spacing();
+        FactsTable(WorldRuleFacts(world, rule));
+        // shortcut: the settings stay here until stage 4a Task 4 moves them into the "Beállítások…" form.
+        var scope = RuleEngine.Scope(rule.Scope);
+        if (scope != null) RuleSettings(world, rule, ref scope, ref changed);
+        ImGui.PopTextWrapPos();
+    }
+
+    /// <summary>The card's "…" menu for a state rule.</summary>
+    private List<(string, Action)> RuleMenu(GameWorld world, WorldRule rule, Action delete)
+    {
+        var menu = new List<(string, Action)> {
+            ("Másolat", () => { ShowRuleBook(ruleBook.IndexOf(ruleBook.Copy(rule))); ApplyRuleBook(world, rule.Name + ": kikapcsolt másolat a lista végén."); })
+        };
+        if (rule.Template.Length > 0) menu.Add(("Visszaállítás a mintára", () => ResetVisualRule(world, rule.Id)));
+        menu.Add(("Törlés", delete));
+        return menu;
     }
 
     private CardFacts WorldRuleFacts(GameWorld world, WorldRule rule)

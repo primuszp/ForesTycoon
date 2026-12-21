@@ -10,20 +10,13 @@ internal sealed partial class RuleBookView
 {
     private RuleInfluenceEditor influenceEditor => ruleBook.Influences;
 
-    // The rule card's tab: 0 the graph, 1 a trial, 2 the rule's settings, 3 its description.
-
+    /// <summary>The rule card's Gráf tab for a rule made of influences: the effect graph and its inspector.</summary>
     private void InfluenceArea(GameWorld world, WorldRule rule)
     {
-        EditorStyle.BeginPanel("influence-editor", Vec2.Zero);
         ImGui.PushTextWrapPos(0);
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vec2(8, 4));
-        bool changed = false, delete = false;
+        bool changed = false;
         var scope = RuleEngine.Scope(rule.Scope);
-        RuleHeader(world, rule, ref changed, ref delete);
-        OtherWriters(world, rule);
-        if (ruleBookError != null) EditorStyle.Text(HudTheme.Bad, ruleBookError);
-        if (world.RuleBook.LastError != null) EditorStyle.Text(HudTheme.Bad, world.RuleBook.LastError);
-        ImGui.Spacing();
         var readable = ReadableFields(world, scope);
         var writable = WritableFields(world, scope);
         bool Pick(string label, string current, string[] choices, Action<string> set, bool empty = false)
@@ -42,22 +35,9 @@ internal sealed partial class RuleBookView
         if (rule.Effects.Count > 0 && rule.Effects[Math.Clamp(state.SelectedInfluence, 0, rule.Effects.Count - 1)] is { } shown && shown.Influence.Terms.Count > 0)
             current = sentences.Term(shown, shown.Influence.Terms[Math.Clamp(state.SelectedTerm, 0, shown.Influence.Terms.Count - 1)]);
 
-        EditorStyle.Tabs("rule-tab", new[] { "Kapcsolatok", rule.Schedule == "passage" ? "Áthaladás próbája" : "Próba", "Beállítások", "Leírás" }, ref state.RuleCardTab);
-        switch (state.RuleCardTab)
-        {
-            case 1: InfluencePreviewArea(world, rule, scope); StumpComparisonArea(world, rule); break;
-            case 2: RuleSettings(world, rule, ref scope, ref changed); break;
-            case 3:
-                FactsTable(WorldRuleFacts(world, rule));
-                EditorStyle.Section("A szabály szövegesen");
-                foreach (string line in InfluenceSentences)
-                    EditorStyle.Text(line == current ? HudTheme.Parchment : HudTheme.Muted, (line == current ? "» " : "• ") + line);
-                break;
-            default: InfluenceLinks(); break;
-        }
+        InfluenceLinks();
         if (changed) ApplyRuleBook(world, "Hatások módosítva.");
-        ImGui.PopStyleVar(); ImGui.PopTextWrapPos(); EditorStyle.EndPanel();
-        if (delete) DeleteRule(world, rule);
+        ImGui.PopStyleVar(); ImGui.PopTextWrapPos();
 
         // ── The graph and its inspector ──────────────────────────────────
         void InfluenceLinks()

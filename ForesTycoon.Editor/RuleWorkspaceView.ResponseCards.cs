@@ -5,7 +5,7 @@ using ImGuiNET;
 namespace ForesTycoon.Editor;
 internal sealed partial class RuleWorkspaceView
 {
-    private void ProcessRuleCard(BehaviorGraph graph)
+    private RuleCardPresentation.CardFacts ProcessFacts(BehaviorGraph graph)
     {
         var hook = WorldBehaviorPolicy.Hooks.Single(h => h.Id == graph.Hook && h.Kind == graph.Kind);
         var nodes = ResponseRuleDescription.ConnectedNodes(graph);
@@ -17,13 +17,18 @@ internal sealed partial class RuleWorkspaceView
             BehaviorOperation.Constant => "Állandó: " + n.Value.ToString("G5"),
             _ => n.Name
         }).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToArray();
-        Facts(graph.Name, "Folyamatkapcsolat", hook.Schedule, reads, hook.Name + " · " + hook.Unit,
+        return new("Folyamatkapcsolat", hook.Schedule, reads, hook.Name + " · " + hook.Unit,
             "A kapcsolt " + ObjectDisplay(graph.Kind, graph.Kind) + " folyamat. Egyedi kötés esetén ez helyettesíti a típusszintű gráfot.", true,
             "A kötés törlése a típusszintű gráfra, annak hiányában a beépített alapfolyamatra áll vissza. Nem állítja le a teljes folyamatot.");
-        if (nodes.Any(n => n.Operation == BehaviorOperation.Native))
+    }
+    private void ProcessHeader(BehaviorGraph graph)
+    {
+        CardHeader(RuleIndexName(graph), "Folyamatkapcsolat", true);
+        if (ResponseRuleDescription.ConnectedNodes(graph).Any(n => n.Operation == BehaviorOperation.Native))
             ImGui.TextWrapped("Ez a gráf beépített alapfolyamat eredményét is használja. Az alapfolyamat teljes gráfos átvezetése még hátravan.");
     }
-    private void ResponseRuleCard(BehaviorGraph graph)
+    private static string RuleIndexName(BehaviorGraph graph) => ForesTycoon.Editor.Core.RuleIndex.BoundName(graph.Name, graph.ObjectId);
+    private RuleCardPresentation.CardFacts ResponseFacts(BehaviorGraph graph)
     {
         var hook = WorldBehaviorPolicy.Hooks.Single(h => h.Id == graph.Hook && h.Kind == graph.Kind);
         var info = ResponseRuleDescription.For(graph.Hook);
@@ -40,9 +45,16 @@ internal sealed partial class RuleWorkspaceView
             _ => graph.Hook == "forest.site" ? "Generálás, ültetés, újulat és a fák erőforrásainak frissítésekor"
                 : graph.Hook == "water.stress" ? "A fák pillanatnyi és havi vízválaszának lekérdezésekor" : "Környezeti frissítéskor, csempénként"
         };
-        Facts(graph.Name, "Értéket számol", when, graph.Disabled ? Array.Empty<string>() : reads, info.Result, consumers, !graph.Disabled,
+        return new("Értéket számol", when, graph.Disabled ? Array.Empty<string>() : reads, info.Result, consumers, !graph.Disabled,
             graph.Disabled ? $"Kikapcsolva: a gráf helyett mindig {(graph.DisabledValue ?? 0).ToString("G12", System.Globalization.CultureInfo.GetCultureInfo("hu-HU"))} {hook.Unit} az eredmény. {info.FixedMeaning}"
                 : "Kikapcsoláskor előbb kiválasztod a helyettesítő értéket. A gráf megmarad, visszakapcsoláskor ismét az összefüggése fut.");
+    }
+    /// <summary>A response's header; while it is being switched off, the choice of its fixed result sits right under it.</summary>
+    private void ResponseHeader(BehaviorGraph graph)
+    {
+        var hook = WorldBehaviorPolicy.Hooks.Single(h => h.Id == graph.Hook && h.Kind == graph.Kind);
+        var info = ResponseRuleDescription.For(graph.Hook);
+        CardHeader(RuleIndexName(graph), "Értéket számol", !graph.Disabled);
         if (ui.Rules.RequestedResponseOff == graph.Id) {
             ImGui.TextWrapped("Mi legyen az eredmény, amíg ez a szabály ki van kapcsolva?");
             ImGui.InputDouble("Fix eredmény" + (hook.Unit.Length > 0 ? " (" + hook.Unit + ")" : ""), ref ui.Rules.RequestedResponseValue, 0, 0, "%.12g");
