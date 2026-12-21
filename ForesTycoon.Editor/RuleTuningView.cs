@@ -155,10 +155,6 @@ internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
         ImGui.EndChild();
     }
 
-    internal void Parameters(GameRuleDefinition rule)
-    {
-        if (!BeginParameterTable("parameters", false)) return;
-        for (int i = 0; i < rule.Parameters.Count; i++) ParameterRow(rule, i, false);
-        ImGui.EndTable();
-    }
+    /// <summary>Opens the list on one number, by its name.</summary>
+    internal void Focus(string text) => tuningSearch = text;
 }

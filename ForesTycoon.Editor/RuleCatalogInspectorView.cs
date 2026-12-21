@@ -9,9 +9,9 @@ using Vec4 = System.Numerics.Vector4;
 using static ForesTycoon.Editor.RuleCatalogPresentation;
 namespace ForesTycoon.Editor;
 
-internal sealed class RuleCatalogInspectorView(RuleCatalogNavigation navigation, RuleTuningView tuning,
+internal sealed class RuleCatalogInspectorView(RuleCatalogNavigation navigation,
     Func<string, string> readNotes, Action<string, string> writeNotes, Func<GameRuleDefinition, Action> ruleTarget,
-    Func<ForesTycoon.Editor.Core.RuleUsage> usage, Action<string> openUser)
+    Func<ForesTycoon.Editor.Core.RuleUsage> usage, Action<string> openUser, Action<string> openNumber)
 {
     private string observedRule;
     private string[] observations = Array.Empty<string>();
@@ -137,7 +137,15 @@ internal sealed class RuleCatalogInspectorView(RuleCatalogNavigation navigation,
         {
             int tunable = rule.Parameters.Count(p => p.Tunable);
             EditorStyle.Section(tunable > 0 ? $"Játékparaméterek · {tunable} hangolható" : "Játékparaméterek");
-            tuning.Parameters(rule);
+            // Read here, edited on its own page: one number, one place.
+            for (int i = 0; i < rule.Parameters.Count; i++) {
+                var p = rule.Parameters[i];
+                EditorStyle.Text(p.Tunable ? HudTheme.Parchment : EditorStyle.Fade(HudTheme.Muted, 0.75f), $"{p.Name}: {p.Value:G4} {p.Unit}".TrimEnd());
+                if (!p.Tunable) continue;
+                ImGui.SameLine();
+                if (ImGui.SmallButton("Megnyitás##number" + i)) openNumber(p.Name);
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("A Játékparaméterek oldalon szerkeszthető.");
+            }
             if (rule.Parameters.Any(p => !p.Tunable))
                 EditorStyle.Text(EditorStyle.Fade(HudTheme.Muted, 0.75f), "Halvány érték: tájékoztató adat, a világ létrehozásakor rögzül.");
         }

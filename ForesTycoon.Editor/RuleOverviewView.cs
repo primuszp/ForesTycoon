@@ -33,13 +33,20 @@ internal sealed class RuleOverviewView(RuleBookEditor book, RuleWorkspaceUiState
         }
     }
 
+    /// <summary>The fields the last frame listed, after the object and the shared filter.</summary>
+    internal IReadOnlyList<ForesTycoon.Editor.Core.FieldUsage> Visible { get; private set; } = Array.Empty<ForesTycoon.Editor.Core.FieldUsage>();
     internal void Draw()
     {
         EditorStyle.BeginPanel("rule-overview", Vec2.Zero);
         ImGui.PushTextWrapPos(0);
         EditorStyle.Text(HudTheme.Muted, "Az azonos eseményre vagy időlépésre induló szabályok listasorrendben futnak. " +
             "Az áthaladási és időszakos szabályok a saját indításukkor futnak; a későbbi végrehajtás az addig kialakult állapotot látja.");
-        var uses = usage().Fields;
+        string only = state.FieldsOfObject;
+        if (only != null) {
+            if (ImGui.SmallButton($"Csak: {ForesTycoon.Editor.Core.RuleFieldCatalog.Objects.Find(only)?.Name ?? only}  ×##fields-object")) state.FieldsOfObject = only = null;
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Az Objektumok fülön kijelölt objektum mezői. Kattintás: minden mező.");
+        }
+        var uses = usage().Fields.Where(u => only == null || u.Entity == only).ToList();
         int shared = uses.Count(u => u.Shared);
         if (shared > 0) EditorStyle.Text(HudTheme.AmberAccent, $"Figyelem: {shared} mezőt több bekapcsolt szabály is ír.");
         else EditorStyle.Text(HudTheme.Good, "Minden mezőt legfeljebb egy bekapcsolt szabály ír.");
@@ -54,11 +61,14 @@ internal sealed class RuleOverviewView(RuleBookEditor book, RuleWorkspaceUiState
             ImGui.TableSetupColumn("Olvassa", ImGuiTableColumnFlags.WidthStretch, 1.2f);
             ImGui.TableSetupColumn("A játék maga számolja", ImGuiTableColumnFlags.WidthStretch, 1.3f);
             ImGui.TableHeadersRow();
-            foreach (var use in uses.Where(u => !state.OverviewOnlyShared || u.Shared)) {
+            Visible = uses.Where(u => !state.OverviewOnlyShared || u.Shared).ToList();
+            foreach (var use in Visible) {
                 ImGui.TableNextRow();
                 ImGui.TableNextColumn();
                 ImGui.PushTextWrapPos(0);
-                EditorStyle.Text(use.Shared ? HudTheme.AmberAccent : HudTheme.Parchment, (use.Shared ? "(!) " : "") + KeyDisplay(use.Field));
+                ImGui.PushStyleColor(ImGuiCol.Text, use.Shared ? HudTheme.AmberAccent : HudTheme.Parchment);
+                if (ImGui.Selectable((use.Shared ? "(!) " : "") + KeyDisplay(use.Field) + "##field" + use.Field, state.SelectedField == use.Field)) state.SelectedField = use.Field;
+                ImGui.PopStyleColor();
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip(FieldHelp(use.Entity, use.Field[(use.Field.IndexOf('.') + 1)..]));
                 ImGui.PopTextWrapPos();
                 ImGui.TableNextColumn();

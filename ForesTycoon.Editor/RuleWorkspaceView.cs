@@ -51,9 +51,7 @@ internal sealed partial class RuleWorkspaceView
     internal void Draw(GameWorld world)
     {
         switch (ui.Page) {
-            case EditorPage.Objects: objects.Draw(world); break;
             case EditorPage.Rules: RulesPage(world); break;
-            case EditorPage.Overview: overview.Draw(); break;
         }
     }
 }

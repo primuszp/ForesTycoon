@@ -5,7 +5,8 @@ using Vec2 = System.Numerics.Vector2;
 
 namespace ForesTycoon.Editor;
 
-internal enum EditorPage { Map, Soils, Biomes, Species, Surfaces, Missions, Vehicles, Parameters, Objects, Rules, SystemMap, Overview, Trial }
+internal enum EditorPage { Map, Soils, Biomes, Species, Surfaces, Missions, Vehicles, Parameters, Rules, Relations, Trial }
+internal enum RelationsTab { Map, Objects, Fields }
 internal enum MapLayer { Soil, Elevation, Zones, Biomes, Ground, Water, GroundWater, Forest, Tracks, Trafficability }
 internal enum StructureTool { Macadam, Asphalt, Dirt, SkidTrail, Sawmill, Depot, Railway }
 
@@ -23,9 +24,15 @@ internal sealed class EditorUiState
     internal readonly TrialUiState Trial = new();
     internal int SelectedMission;
     internal readonly RuleWorkspaceUiState Rules = new();
+    internal readonly RelationsUiState Relations = new();
     internal readonly SoilUiState Soils = new();
     internal readonly SpeciesUiState Species = new();
     internal readonly TreePreviewUiState Tree = new();
+}
+/// <summary>The Kapcsolatok page's open tab.</summary>
+internal sealed class RelationsUiState
+{
+    internal RelationsTab Tab;
 }
 internal sealed class MapUiState
 {
@@ -84,6 +91,8 @@ internal sealed class RuleWorkspaceUiState
     internal string SelectedObject;
     internal string ObjectFilter = "";
     internal bool OverviewOnlyShared;
+    /// <summary>Shared by the Kapcsolatok tabs: the field picked on Mezők, and the object whose fields Mezők shows.</summary>
+    internal string SelectedField, FieldsOfObject;
     internal string CommonFilter = "";
     internal ForesTycoon.Editor.Core.RuleKind? KindFilter;
     internal bool ChangedOnly;

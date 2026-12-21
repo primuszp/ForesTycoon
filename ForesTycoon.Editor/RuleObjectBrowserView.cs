@@ -96,6 +96,7 @@ internal sealed class RuleObjectBrowserView(RuleObjectBrowserContext context)
         }
         EditorStyle.Title(e.Name, true);
         if (e.Help.Length > 0) { ImGui.PushTextWrapPos(); EditorStyle.Text(HudTheme.Muted, e.Help); ImGui.PopTextWrapPos(); }
+        WhatActsOnIt(e);
         ImGui.Spacing();
         EditorStyle.Chip(e.Abstract ? "csoportosító" : "szabály futhat rajta", e.Abstract ? HudTheme.Muted : HudTheme.Good, "obj-kind");
         if (scope != null) {
@@ -144,6 +145,25 @@ internal sealed class RuleObjectBrowserView(RuleObjectBrowserContext context)
                 ImGui.SameLine(0, 10); ImGui.PushTextWrapPos(); EditorStyle.Text(HudTheme.Muted, a.Help); ImGui.PopTextWrapPos();
             }
         }
+    }
+
+    /// <summary>Every rule, calculation, work cycle and game rule that reads or writes this object, grouped by kind.</summary>
+    private void WhatActsOnIt(RuleEntitySchema e)
+    {
+        var users = context.Usage().ForObject(e.Id);
+        EditorStyle.Section($"Mi hat rá? · {users.Count}");
+        if (users.Count == 0) { EditorStyle.Text(HudTheme.Muted, "Semmi: a mezőit egy szabály sem olvassa vagy írja."); return; }
+        foreach (var group in users.GroupBy(u => u.Kind).OrderBy(g => g.Key)) {
+            float right = ImGui.GetContentRegionAvail().X + ImGui.GetCursorPosX();
+            bool first = true;
+            foreach (var u in group) {
+                string label = RuleCatalogPresentation.UserLabel(u);
+                if (!first) { ImGui.SameLine(); if (ImGui.GetCursorPosX() + ImGui.CalcTextSize(label).X + 20 > right) ImGui.NewLine(); }
+                first = false;
+                if (ImGui.SmallButton(label + "##acts" + u.Key)) context.OpenUser(u.Key);
+            }
+        }
+        ImGui.Spacing();
     }
 
     private void RelationRow(string display, string help, string target, string usage, string id, bool many = false)

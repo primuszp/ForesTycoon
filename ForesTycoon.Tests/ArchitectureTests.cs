@@ -116,6 +116,16 @@ public class ArchitectureTests
         }
     }
 
+    [Fact]
+    public void TheRelationPagesAreOne()
+    {
+        string[] banned = { "EditorPage.SystemMap", "EditorPage.Objects", "EditorPage.Overview", "\"Rendszertérkép\", GameIcon", "\"Mezőhasználat\", GameIcon", "\"Objektumok\", GameIcon" };
+        foreach (string file in EditorSources()) {
+            string text = File.ReadAllText(file);
+            foreach (string word in banned) Assert.False(text.Contains(word), $"{Path.GetFileName(file)} still has {word}");
+        }
+    }
+
     /// <summary>Who writes or reads a field comes from RuleUsage; only the rule book's own run order still reads its field analysis.</summary>
     [Fact]
     public void WhoWritesAFieldIsAskedInOnePlace()

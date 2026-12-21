@@ -111,6 +111,7 @@ namespace ForesTycoon.Editor
                     (() => editor.Show(EditorPage.Species, index: 2), "world-types-species"),
                     (() => editor.Show(EditorPage.Surfaces), "world-types-surfaces"),
                     (() => editor.ShowObject("tree"), "world-objects-tree"),
+                    (() => editor.ShowObject("truck"), "relations-truck"),
                     (() => editor.Show(EditorPage.Rules, MapLayer.Soil, forestTile), "world-rules"),
                     (() => editor.ShowMissions(), "world-missions"),
                     (() => editor.ShowRuleBook(), "world-rulebook"),

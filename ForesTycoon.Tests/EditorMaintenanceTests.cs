@@ -124,6 +124,33 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void TheOldRelationEntriesOpenTheirTab()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var state = Field<EditorUiState>(editor, "ui");
+        editor.ShowSystemMap(); Frames(editor, world, ui);
+        Assert.Equal((EditorPage.Relations, RelationsTab.Map), (state.Page, state.Relations.Tab));
+        editor.ShowObject("truck"); Frames(editor, world, ui);
+        Assert.Equal((EditorPage.Relations, RelationsTab.Objects), (state.Page, state.Relations.Tab));
+        Assert.Equal("truck", state.Rules.SelectedObject);
+        editor.ShowRuleOverview(); Frames(editor, world, ui);
+        Assert.Equal((EditorPage.Relations, RelationsTab.Fields), (state.Page, state.Relations.Tab));
+    }
+
+    [Fact]
+    public void AnObjectChosenOnOneTabFiltersTheFields()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        editor.ShowObject("truck"); Frames(editor, world, ui);
+        editor.ShowRelations(RelationsTab.Fields); Frames(editor, world, ui);
+        var visible = Field<RuleWorkspaceView>(editor, "ruleWorkspace").VisibleFields;
+        Assert.NotEmpty(visible);
+        Assert.All(visible, f => Assert.Equal("truck", f.Entity));
+    }
+
+    [Fact]
     public void AlapAlsoResetsTheRulesGameNumbers()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);

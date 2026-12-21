@@ -27,7 +27,7 @@ internal sealed partial class CurrentRulesView : IDisposable
         navigation = new(session, layout, ui ?? new());
         sidebar = new(navigation); map = new(navigation);
         tuningView = new(navigation, set, EnsureCatalog, rule => RuleTarget?.Invoke(rule));
-        inspector = new(navigation, tuningView, readNotes, writeNotes, rule => RuleTarget?.Invoke(rule), () => Usage?.Invoke(), key => OpenUser?.Invoke(key));
+        inspector = new(navigation, readNotes, writeNotes, rule => RuleTarget?.Invoke(rule), () => Usage?.Invoke(), key => OpenUser?.Invoke(key), name => OpenNumber?.Invoke(name));
         vehicles = new(new(this.tuning, vehicleUi ?? new(), () => Catalog, set, EnsureCatalog, DrawTuning));
     }
     internal GameRuleCatalog Catalog => session.Catalog;
@@ -36,6 +36,8 @@ internal sealed partial class CurrentRulesView : IDisposable
     /// <summary>Who uses each field; the inspector lists every kind of user from it.</summary>
     internal Func<ForesTycoon.Editor.Core.RuleUsage> Usage { get; set; }
     internal Action<string> OpenUser { get; set; }
+    internal Action<string> OpenNumber { get; set; }
+    internal void FocusTuning(string text) => tuningView.Focus(text);
     /// <summary>Selects a game rule; before the catalog loads, the selection waits for it.</summary>
     internal void SelectRule(string id) { if (session.Index != null) navigation.Navigate(id); else navigation.State.Selected = id; }
     internal void EnsureCatalog(GameWorld world) { if (Catalog == null) Load(world.DescribeCurrentRules()); }

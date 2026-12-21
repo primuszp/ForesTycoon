@@ -32,17 +32,15 @@ internal sealed partial class RuleEditorView
             new(EditorPage.Parameters, "Játékparaméterek", GameIcon.Speedometer, "Gazdaság, utak és egyéb alapértékek."),
         }),
         ("Szabályrendszer", new NavEntry[] {
-            new(EditorPage.Objects, "Objektumok", GameIcon.Inspect, "A játék kódjából felderített objektumok és mezőik; innen adsz nekik viselkedést."),
             new(EditorPage.Rules, "Szabályok", GameIcon.Forestry, "Minden szabály egy listában: változtat, számol, géplépés, készlet; téma szerint."),
+            new(EditorPage.Relations, "Kapcsolatok", GameIcon.Lightning, "Mi mire hat: rendszertérkép, objektumok és mezők, közös kijelöléssel."),
         }),
         ("Ellenőrzés", new NavEntry[] {
-            new(EditorPage.SystemMap, "Rendszertérkép", GameIcon.Lightning, "A játék rendszerei és kapcsolataik: mit végez a motor magától, mit futtat a projekt szabályaiból, és hol szerkeszthető."),
-            new(EditorPage.Overview, "Mezőhasználat", GameIcon.Graphics, "Melyik szabály melyik objektum melyik tulajdonságát olvassa és írja, és hol írja több szabály ugyanazt."),
             new(EditorPage.Trial, "Esős próba", GameIcon.Rain, "Ugyanaz a pálya, ugyanannyi eső: az alap és a szerkesztett szabályok összevetése."),
         }),
     };
 
-    internal void ShowSystemMap() => ShowPage(EditorPage.SystemMap);
+    internal void ShowSystemMap() => ShowRelations(RelationsTab.Map);
 
     private static NavEntry Entry(EditorPage p) => Navigation.SelectMany(g => g.Items).First(e => e.Page == p);
 
@@ -122,9 +120,8 @@ internal sealed partial class RuleEditorView
             case EditorPage.Missions: missionEditor.Draw(world); break;
             case EditorPage.Vehicles: tuningEditor.VehiclesTab(world); break;
             case EditorPage.Parameters: tuningEditor.ParametersTab(world); break;
-            case EditorPage.Objects or EditorPage.Rules or EditorPage.Overview:
-                ruleWorkspace.Draw(world); break;
-            case EditorPage.SystemMap: currentRules.Draw(world, ruleWorkspace.OpenHook, ruleWorkspace.OpenController); break;
+            case EditorPage.Rules: ruleWorkspace.Draw(world); break;
+            case EditorPage.Relations: RelationsPage(world); break;
             case EditorPage.Trial: trialEditor.Draw(world); break;
             default: mapEditor.Draw(world); break;
         }
