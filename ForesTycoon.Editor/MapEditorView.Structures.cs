@@ -132,6 +132,7 @@ internal sealed partial class MapEditorView
             CancelMapGesture();
             mapLayer = MapLayer.Tracks;
             structureTool = StructureTool.Macadam;
+            context.Ui.Map.TracksTab = 0;
             selectedTile = survey.IsolatedTile;
         }
         if (mapLayer != MapLayer.Tracks) return;
@@ -179,6 +180,7 @@ internal sealed partial class MapEditorView
         if (ImGui.IsKeyPressed(ImGuiKey.Escape) || ImGui.IsMouseClicked(ImGuiMouseButton.Right)) CancelMapGesture();
         if (structureTool == StructureTool.Railway) { RailwayCanvas(world, hovered, draw); return; }
         bool road = structureTool is StructureTool.Macadam or StructureTool.Asphalt or StructureTool.Dirt or StructureTool.SkidTrail;
+        bool building = structureTool is StructureTool.Sawmill or StructureTool.Depot;
         int blocked = -1;
         if (road && world.Map.IsValidTileId(roadStart)) {
             draw.AddCircleFilled(TileCentre(roadStart), Math.Max(3, mapGeometry.Cell * .4f), EditorStyle.Selection);
@@ -186,17 +188,24 @@ internal sealed partial class MapEditorView
         }
         if (hovered < 0) return;
         bool fits = false;
-        if (!road) {
+        if (building) {
             string problem = structureTool == StructureTool.Depot ? world.Logistics.DepotProblem(hovered) : world.Logistics.MillProblem(hovered);
             fits = problem == null;
             FootprintOutline(draw, hovered, EditorStyle.U(fits ? HudTheme.Good : HudTheme.Bad), 3);
             ImGui.SetTooltip(fits ? (structureTool == StructureTool.Depot ? "Telephely ide: kattints." : $"{industry.Label()} ide: kattints.")
                 : problem);
         }
-        else ImGui.SetTooltip(roadStart < 0 ? "Kattints az út kezdőcsempéjére."
+        else if (road) ImGui.SetTooltip(roadStart < 0 ? "Kattints az út kezdőcsempéjére."
             : blocked >= 0 ? $"A nyomvonal akadályba ütközik a #{blocked} csempén. Válassz másik végpontot."
             : "Kattints a végcsempére · jobb gomb / Esc: befejezés");
-        if (!ImGui.IsMouseClicked(ImGuiMouseButton.Left)) return;
+        if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) StructureClick(world, hovered, blocked, fits);
+    }
+
+    /// <summary>A click on the map with the current tool: select a tile, extend a road, or place a building where it fits.</summary>
+    internal void StructureClick(GameWorld world, int hovered, int blocked, bool fits)
+    {
+        if (structureTool == StructureTool.Select) { selectedTile = hovered; return; }
+        bool road = structureTool is StructureTool.Macadam or StructureTool.Asphalt or StructureTool.Dirt or StructureTool.SkidTrail;
         if (road) {
             if (roadStart < 0) { roadStart = hovered; return; }
             if (hovered == roadStart) return;
@@ -232,7 +241,19 @@ internal sealed partial class MapEditorView
         return blocked;
     }
 
+    /// <summary>Two tabs: what is saved with the map, and what only happens in the test world.</summary>
     private void StructurePanel(GameWorld world, bool current)
+    {
+        highlighted = null;
+        EditorStyle.Tabs("tracks-tabs", TracksTabs, ref context.Ui.Map.TracksTab);
+        if (context.Ui.Map.TracksTab == 0) { StartingEstate(world, current); return; }
+        // The test-world actions work on the selected tile, so this tab always selects.
+        if (structureTool != StructureTool.Select) { CancelMapGesture(); structureTool = StructureTool.Select; }
+        TestWorldEstate(world);
+    }
+    private static readonly string[] TracksTabs = { "Kezdőpálya", "Tesztvilág" };
+
+    private void StartingEstate(GameWorld world, bool current)
     {
         EditorStyle.Section("Építés a kezdőpályán");
         if (ImGui.BeginTable("structure-tools", 2, ImGuiTableFlags.SizingStretchSame)) {
@@ -241,6 +262,7 @@ internal sealed partial class MapEditorView
                 if (ImGui.Selectable(label, structureTool == tool)) { CancelMapGesture(); structureTool = tool; }
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip(help);
             }
+            Tool(StructureTool.Select, "Kijelölés", "Kattintással kijelölöd a csempét; nem épít.");
             Tool(StructureTool.Macadam, "Makadámút", "Olcsóbb, gyorsabban kopik.");
             Tool(StructureTool.Asphalt, "Aszfaltút", "Drágább, tartósabb.");
             Tool(StructureTool.Dirt, "Földút", "Olcsó épített út. Esőben a talaj korlátozza.");
@@ -259,6 +281,8 @@ internal sealed partial class MapEditorView
         }
         ImGui.PushTextWrapPos(0);
         if (!current) EditorStyle.Text(HudTheme.AmberAccent, world.GenerationPending ? "A tesztvilág épül…" : "Az építéshez frissítsd a tesztvilágot.");
+        else if (structureTool == StructureTool.Select)
+            EditorStyle.Text(HudTheme.Muted, "Kattints egy csempére: lent látod a rétegeit. Építéshez válassz eszközt.");
         else if (structureTool != StructureTool.Railway)
             EditorStyle.Text(HudTheme.Muted, structureTool is StructureTool.Sawmill or StructureTool.Depot
                 ? "A zöld keret szabad helyet jelez. Kattints az építéshez."
@@ -266,7 +290,6 @@ internal sealed partial class MapEditorView
         EditorStyle.Text(HudTheme.Muted, "A kezdő építmények ingyenesek.");
         ImGui.PopTextWrapPos();
 
-        highlighted = null;
         RailwayPanel(world, current);
         int additions = scene.World.Roads.Count + scene.World.Sawmills.Count + scene.World.Depots.Count;
         EditorStyle.Section($"Kezdőpályába mentve · utak és épületek ({additions})");
@@ -303,7 +326,14 @@ internal sealed partial class MapEditorView
             highlighted = null;
             ApplyScenario(world, "Építmény eltávolítva.");
         }
-        EditorStyle.Section("Csak a tesztvilágban");
+    }
+
+    private void TestWorldEstate(GameWorld world)
+    {
+        ImGui.PushTextWrapPos(0);
+        EditorStyle.Text(HudTheme.AmberAccent, "Ami itt történik, nem mentődik: csak a tesztvilágban próbálod ki.");
+        ImGui.PopTextWrapPos();
+        if (selectedTile < 0) EditorStyle.Text(HudTheme.Muted, "Jelölj ki egy csempét a térképen.");
         if (industry != ForestIndustry.EstateSawmill && selectedTile >= 0 && ImGui.SmallButton("Saját üzem építése a kijelölt csempén"))
             world.QueuePlantInvestment(selectedTile, industry);
         if (selectedTile >= 0 && world.Logistics.StackAt(selectedTile) == null &&

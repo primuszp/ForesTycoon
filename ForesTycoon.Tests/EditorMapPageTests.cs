@@ -52,6 +52,18 @@ public sealed class EditorMapPageTests
     }
 
     [Fact]
+    public void TheMapOpensWithTheSelectTool() => Assert.Equal(StructureTool.Select, new EditorUiState().Map.StructureTool);
+
+    [Fact]
+    public void ClickingWithTheSelectToolSelectsATileAndBuildsNothing()
+    {
+        var (ui, map) = Page();   // no scene: any build would throw
+        map.StructureClick(null, 7, blocked: -1, fits: true);
+        Assert.Equal(7, ui.Map.SelectedTile);
+        Assert.Equal(-1, ui.Map.RoadStart);
+    }
+
+    [Fact]
     public void TheTrafficabilityLinkNamesARealHook() =>
         Assert.Contains(ForesTycoon.WorldBehaviorPolicy.Hooks, hook => hook.Id == "trail.trafficability");
 }
