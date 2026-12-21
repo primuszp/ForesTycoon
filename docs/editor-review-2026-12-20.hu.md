@@ -2,7 +2,7 @@
 
 2026. december 20. · alap: `ce5777d` · `ForesTycoon.Editor` 12 191 sor, `ForesTycoon.Editor.Core` 2 859 sor
 
-Állapot: **a B megközelítés jóváhagyva. Az 1. szakasz (H1–H23), a 2. szakasz (K2, K3, K5–K7, K10, K11), a 3. szakasz (egységes alkalmazás, közös sáv) és a 4a szakasz (egy Szabályok oldal, K4) elkészült, a 4b és az 5–8. szakasz hátravan.**
+Állapot: **a B megközelítés jóváhagyva. Az 1. szakasz (H1–H23), a 2. szakasz (K2, K3, K5–K7, K10, K11), a 3. szakasz (egységes alkalmazás, közös sáv) a 4a szakasz (egy Szabályok oldal, K4) és a 4b szakasz (Számok, módosítottak, készletábra, objektumkötés) elkészült, az 5–8. szakasz hátravan.**
 
 ## 1. Összkép
 
@@ -228,7 +228,7 @@ Minden lépés külön fordítható és visszavonható, célzott tesztekkel és 
 1. **Hibák:** H1–H23, mindegyikhez bukó teszt, ahol lehet.
 2. **Összevonás a viselkedés változása nélkül:** K2, K3, K5–K7, K10, K11.
 3. **Egységes alkalmazás** és a közös figyelmeztető sáv. · **kész**
-4. **Szabályok oldal:** K4, közös lista és kártya, Áttekintés, a hat régi oldal megszűnik. · **4a kész** (egy oldal, közös kártya, egy űrlap, + Új); a Számok, a készletábra és az objektumkötés a 4b-ben
+4. **Szabályok oldal:** K4, közös lista és kártya, Áttekintés, a hat régi oldal megszűnik. · **4a kész** (egy oldal, közös kártya, egy űrlap, + Új); a Számok, a készletábra és az objektumkötés a 4b-ben · **4b kész** (Számok, csak módosított, alap gomb, készletábra, objektumkötés)
 5. **Kapcsolatok és keresés:** K12.
 6. **Számok, Járművek, Térkép, típusoldalak, Küldetések, Próba.**
 7. **Nagyobb szerkezeti összevonás:** K1, K8, K9.

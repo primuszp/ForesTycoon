@@ -291,11 +291,18 @@ namespace ForesTycoon.Editor
             draw.PopClipRect();
         }
         /// <summary>Binding always copies: the type rule stays in force for every other object.</summary>
-        private void ObjectVariant(GameWorld world, string kind, ulong? bound, Action<ulong> copy)
+        private bool variantRequested;
+        /// <summary>The card's menu asks; the next <see cref="ObjectVariant"/> opens the object picker on the card's own ID level.</summary>
+        internal void RequestObjectVariant() { variantRequested = true; targetSearch = ""; }
+        internal void CopyForObject(BehaviorGraph graph, ulong id) { var own = graphs.CopyForObject(graph, id); SelectGraph(own.Id); OpenRule?.Invoke("behavior:" + own.Id); }
+        internal void CopyForObject(BehaviorController controller, ulong id) => OpenController(controllers.CopyForObject(controller, id));
+
+        /// <summary>First the object, then the copy: the type rule stays as it is.</summary>
+        internal void ObjectVariant(GameWorld world, string kind, Action<ulong> copy)
         {
-            if (bound.HasValue) ImGui.TextWrapped($"Ehhez kötve: {RuleWorkshopModel.KindName(kind)} #{bound}. Csak erre az objektumra érvényes, a többi a típusszabályt követi.");
-            if (ImGui.Button(bound.HasValue ? "Másolat másik objektumhoz…" : "Saját változat egy objektumhoz…")) { targetSearch = ""; ImGui.OpenPopup("object-variant"); }
+            if (variantRequested) { variantRequested = false; ImGui.OpenPopup("object-variant"); }
             if (!ImGui.BeginPopup("object-variant")) return;
+            EditorStyle.Text(HudTheme.Parchment, "Melyik objektum kapjon saját változatot?");
             var (source, objects) = ObjectSource?.Invoke(kind) ?? ("Tesztvilág", world.BehaviorTargets(kind));
             EditorStyle.Text(HudTheme.Muted, "Forrás: " + source);
             ImGui.SetNextItemWidth(320); ImGui.InputTextWithHint("##object-search", "Keresés név vagy azonosító szerint…", ref targetSearch, 120);
@@ -324,16 +331,6 @@ namespace ForesTycoon.Editor
             ImGui.TextWrapped(hook.Schedule + " · " + hook.Unit);
             string name = graph.Name;
             if (ImGui.InputText("Név", ref name, 120)) { graphs.Edit(graph, g => g.Name = name); }
-            if (hook.SupportsObjects) {
-                ObjectVariant(world, graph.Kind, graph.ObjectId, id => {
-                    var own = graphs.CopyForObject(graph, id); SelectGraph(own.Id); OpenRule?.Invoke("behavior:" + own.Id);
-                });
-                if (graph.ObjectId.HasValue && ImGui.Button("Törlés, vissza a típusszabályra")) {
-                    RestoreDefault(graph.Hook, graph.Kind, graph.ObjectId);
-                    if (selectedGraph != null) OpenRule?.Invoke("behavior:" + selectedGraph);
-                    return;
-                }
-            }
             if (!equation) {
                 if (StoreGraphTemplate != null) { if (ImGui.Button("Másolás a szabálytárba")) StoreGraphTemplate(graph); ImGui.SameLine(); }
                 if (graphs.CanDelete(graph) && !graph.ObjectId.HasValue && ImGui.Button("Gráf törlése")) { graphs.Delete(graph); selectedGraph = null; return; }

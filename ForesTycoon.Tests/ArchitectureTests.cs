@@ -117,6 +117,10 @@ public class ArchitectureTests
     }
 
     [Fact]
+    public void ObjectVariantsAreMadeInOnePlace() =>
+        Assert.EndsWith("RuleWorkspaceView.CommonRules.cs", Assert.Single(EditorSources(), f => File.ReadAllText(f).Contains("\"Saját változat egy objektumhoz…\"")));
+
+    [Fact]
     public void TheEffectModeHasOneEditor() =>
         Assert.Single(EditorSources(), f => File.ReadAllText(f).Contains("SetMode("));
 

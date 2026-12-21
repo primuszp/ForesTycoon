@@ -19,6 +19,27 @@ internal sealed partial class RuleWorkspaceView
         RevealSelection();
         ShowPage(EditorPage.Rules);
     }
+    private static string VariantLabel(ulong? bound) => bound.HasValue ? "Másolat másik objektumhoz…" : "Saját változat egy objektumhoz…";
+
+    /// <summary>An object's own copy says so in its header, with the way back to the type rule.</summary>
+    private void BoundLine(GameWorld world, string key, string kind, ulong? bound)
+    {
+        if (!bound.HasValue) return;
+        ImGui.PushTextWrapPos(0);
+        EditorStyle.Text(HudTheme.Info, $"Ehhez kötve: {RuleWorkshopModel.KindName(kind)} #{bound}. Csak erre az objektumra érvényes, a többi a típusszabályt követi.");
+        ImGui.PopTextWrapPos();
+        if (ImGui.SmallButton("Vissza a típusszabályra")) RestoreItem(world, key);
+    }
+
+    /// <summary>Copies the selected graph or work cycle for one object and opens the copy; the type rule stays untouched.</summary>
+    private void CopyForObject(GameWorld world, string key, ulong objectId)
+    {
+        if (key.StartsWith("behavior:", StringComparison.Ordinal) && behaviors.Graphs.FirstOrDefault(g => "behavior:" + g.Id == key) is { } graph)
+            behaviors.CopyForObject(graph, objectId);
+        else if (key.StartsWith("controllerId:", StringComparison.Ordinal) && behaviors.Controllers.FirstOrDefault(c => "controllerId:" + c.Id == key) is { } controller)
+            behaviors.CopyForObject(controller, objectId);
+    }
+
     private void RevealSelection()
     {
         var item = Items.FirstOrDefault(i => i.Key == ui.Rules.CommonSelection);
@@ -44,10 +65,14 @@ internal sealed partial class RuleWorkspaceView
         else if (key.StartsWith("controllerId:", StringComparison.Ordinal)) {
             if (ui.Rules.ActiveCommonKey != key) behaviors.SelectControllerById(key[13..]);
             var controller = behaviors.Controllers.FirstOrDefault(c => c.Id == key[13..]);
-            if (controller != null)
-                card.Draw(() => CardHeader(RuleIndex.BoundName(controller.Name, controller.ObjectId), "Géplépés", true),
+            if (controller != null) {
+                card.Draw(() => { CardHeader(RuleIndex.BoundName(controller.Name, controller.ObjectId), "Géplépés", true); BoundLine(world, key, controller.Kind, controller.ObjectId); },
                     () => EditorStyle.Text(HudTheme.Parchment, $"{RuleWorkshopModel.KindName(controller.Kind)} munkaciklusa: {controller.States.Count} állapot. A Gráf fülön az állapotok és az átmenetek szerkeszthetők."),
-                    () => behaviors.DrawEmbedded(world), null, new (string, Action)[] { ("Sablonként mentés", () => StoreTemplate(controller)) });
+                    () => behaviors.DrawEmbedded(world), null, new (string, Action)[] {
+                        (VariantLabel(controller.ObjectId), behaviors.RequestObjectVariant),
+                        ("Sablonként mentés", () => StoreTemplate(controller)) });
+                behaviors.ObjectVariant(world, controller.Kind, id => CopyForObject(world, key, id));
+            }
         } else if (key.StartsWith("behavior:", StringComparison.Ordinal)) {
             behaviors.Configure(WorldBehaviorPolicy.Hooks, dynamicsEditor.NamedValues(), key => dynamicsEditor.Read(world, key));
             if (ui.Rules.ActiveCommonKey != key) behaviors.SelectGraph(key[9..]);
@@ -56,15 +81,19 @@ internal sealed partial class RuleWorkspaceView
             behaviors.PickField = (label, current, choices, set) => ObjectFieldPicker(label, selected?.Kind ?? "world", current, choices, set);
             if (selected != null) {
                 bool pure = EcologyResponseProgram.IsPureKind(selected.Kind);
-                card.Draw(() => { if (pure) ResponseHeader(selected); else ProcessHeader(selected); },
+                bool objects = WorldBehaviorPolicy.Hooks.Any(h => h.Id == selected.Hook && h.Kind == selected.Kind && h.SupportsObjects);
+                var menu = new System.Collections.Generic.List<(string, Action)>();
+                if (objects) menu.Add((VariantLabel(selected.ObjectId), behaviors.RequestObjectVariant));
+                menu.Add(("Sablonként mentés", () => StoreTemplate(selected)));
+                card.Draw(() => { if (pure) ResponseHeader(selected); else ProcessHeader(selected); BoundLine(world, key, selected.Kind, selected.ObjectId); },
                     () => {
                         var facts = pure ? ResponseFacts(selected) : ProcessFacts(selected);
                         OverviewColumns(facts.Reads, () => DrawNumbers(key, behaviors.CommitEdit), facts.Targets);
                         ImGui.Spacing();
                         if (ImGui.CollapsingHeader("Mikor fut, mire hat, ki használja?##rule-details")) FactsTable(facts);
                     },
-                    () => behaviors.DrawEmbedded(world), null, new (string, Action)[] {
-                        ("Sablonként mentés", () => StoreTemplate(selected)) });
+                    () => behaviors.DrawEmbedded(world), null, menu);
+                if (objects) behaviors.ObjectVariant(world, selected.Kind, id => CopyForObject(world, key, id));
             }
         } else if (key.StartsWith("controller:", StringComparison.Ordinal)) {
             string kind = key[11..];

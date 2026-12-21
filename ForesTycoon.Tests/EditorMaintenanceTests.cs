@@ -124,6 +124,27 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void AnObjectCopyLeavesTheTypeRuleUntouched()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var document = Field<EditorDocument>(editor, "document");
+        var workspace = Field<RuleWorkspaceView>(editor, "ruleWorkspace");
+        var state = Field<EditorUiState>(editor, "ui").Rules;
+        var type = document.Behaviors.Draft.Graphs.First(g => g.ObjectId == null && RuleIndex.Listed(g)
+            && WorldBehaviorPolicy.Hooks.Any(h => h.Id == g.Hook && h.Kind == g.Kind && h.SupportsObjects));
+        string before = System.Text.Json.JsonSerializer.Serialize(type);
+        editor.ShowCommonRule("behavior:" + type.Id); Frames(editor, world, ui);
+        Invoke(workspace, "CopyForObject", world, "behavior:" + type.Id, 4242UL); Frames(editor, world, ui);
+        var copy = document.Behaviors.Draft.Graphs.Single(g => g.ObjectId == 4242UL);
+        Assert.Equal(before, System.Text.Json.JsonSerializer.Serialize(document.Behaviors.Draft.Graphs.Single(g => g.Id == type.Id)));
+        Assert.Equal("behavior:" + copy.Id, state.CommonSelection);
+        Invoke(workspace, "RestoreItem", world, "behavior:" + copy.Id); Frames(editor, world, ui);
+        Assert.DoesNotContain(document.Behaviors.Draft.Graphs, g => g.ObjectId == 4242UL);
+        Assert.Equal("behavior:" + type.Id, state.CommonSelection);
+    }
+
+    [Fact]
     public void StockFlowsSplitIntoInAndOut()
     {
         var model = new ForesTycoon.Rules.DynamicsModel {

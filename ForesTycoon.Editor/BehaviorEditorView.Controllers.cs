@@ -87,12 +87,8 @@ namespace ForesTycoon.Editor
             ImGui.TextWrapped("Az állapot művelete minden géplépésben fut. Az első teljesülő átmenet nyer; lépésenként legfeljebb egy váltás történik.");
             string name = controller.Name;
             if (ImGui.InputText("Vezérlés neve", ref name, 120)) { controllers.Edit(controller, c => c.Name = name); }
-            ObjectVariant(world, controller.Kind, controller.ObjectId, id => OpenController(controllers.CopyForObject(controller, id)));
             if (ImGui.Button("Vezérlés másolása")) {
                 if (StoreControllerTemplate != null) StoreControllerTemplate(controller);
-            }
-            if (ImGui.Button(controller.ObjectId.HasValue ? "Törlés, vissza a típusszabályra" : "Törlés, vissza a beépített vezérlésre")) {
-                controllers.Delete(controller); selectedController = null; OpenRule?.Invoke("controller:" + controller.Kind); return;
             }
             StateChoice("Kezdőállapot", controller, controller.InitialState, value => controllers.SetInitialState(controller, value));
             if (AddButton("Új állapot", controllers.CanAddState(controller))) {
