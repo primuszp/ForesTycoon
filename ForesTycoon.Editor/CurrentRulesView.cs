@@ -53,6 +53,8 @@ internal sealed partial class CurrentRulesView : IDisposable
         return session.CaptureTuning();
     }
     internal bool TuningField(string key, string id) => tuningView.Field(key, id);
+    internal bool TuningChanged(string key) => tuningView.Changed(key);
+    internal void ResetTuning(string key) => tuningView.Reset(key);
     internal void DrawTuning(GameWorld world, Func<string, bool> include = null) => tuningView.Draw(world, include);
     public void Dispose() => session.Dispose();
     internal void Draw(GameWorld world, Action<BehaviorHook> editBehavior = null, Action<string> editController = null)

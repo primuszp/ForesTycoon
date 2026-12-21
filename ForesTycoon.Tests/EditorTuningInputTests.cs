@@ -8,6 +8,21 @@ public sealed class EditorTuningInputTests
         CurrentGameRules.Build().Rules.SelectMany(r => r.Parameters).Where(p => p.Tunable).ToArray();
 
     [Fact]
+    public void EveryNumberHasOnePlace()
+    {
+        Assert.False(Enum.IsDefined(typeof(EditorPage), "Surfaces"));
+        foreach (string key in TuningEditorView.SurfaceKeys) {
+            var spec = GameTuning.Spec(key);
+            Assert.NotNull(spec);
+            Assert.Equal(EditorPage.Parameters, NumberPlaces.Page(spec.Rule, key));
+        }
+        var upkeep = GameTuning.Specs.First(s => s.Rule.StartsWith("upkeep.", StringComparison.Ordinal));
+        Assert.Equal(EditorPage.Parameters, NumberPlaces.Page(upkeep.Rule, upkeep.Id));
+        var processor = GameTuning.Specs.First(s => s.Rule == "machine.processor");
+        Assert.Equal(EditorPage.Vehicles, NumberPlaces.Page(processor.Rule, processor.Id));
+    }
+
+    [Fact]
     public void AFixedDecimalFieldSavesWhatItShowsWithoutSinglePrecisionNoise()
     {
         var price = new NumberSpec(0, 1000, null, TuningInputKind.Number, "%.1f", []);

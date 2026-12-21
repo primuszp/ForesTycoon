@@ -24,14 +24,13 @@ internal sealed partial class RuleEditorView
             new(EditorPage.Soils, "Talajtípusok", GameIcon.Lower, "Amit a térkép fest: víztartás, termékenység, teherbírás."),
             new(EditorPage.Biomes, "Biomok", GameIcon.Environment, "Tájtípusok magassági övenként: tengerpart, ártér, dombság, hegyvidék."),
             new(EditorPage.Species, "Fafajok", GameIcon.Spruce, "Növekedés, termőhely, méret és faanyagár."),
-            new(EditorPage.Surfaces, "Utak és burkolatok", GameIcon.Macadam, "Utak és nyomok: költség, kopás, romlás, menetellenállás."),
         }),
-        ("Játékmenet", new NavEntry[] {
+        ("Játék", new NavEntry[] {
             new(EditorPage.Missions, "Küldetések", GameIcon.Calendar, "A pálya céljai: amit a játék a futó világ értékeiből ellenőriz."),
             new(EditorPage.Vehicles, "Járművek", GameIcon.Truck, "Tengelyelrendezés, modellkötés és pályapróba; a rönkszállító, a processzor és a forwarder üzemi adatai."),
-            new(EditorPage.Parameters, "Játékparaméterek", GameIcon.Speedometer, "Gazdaság, utak és egyéb alapértékek."),
+            new(EditorPage.Parameters, "Számok", GameIcon.Speedometer, "Minden hangolható szám téma szerint, az utak burkolatmátrixával."),
         }),
-        ("Szabályrendszer", new NavEntry[] {
+        ("Szabályok", new NavEntry[] {
             new(EditorPage.Rules, "Szabályok", GameIcon.Forestry, "Minden szabály egy listában: változtat, számol, géplépés, készlet; téma szerint."),
             new(EditorPage.Relations, "Kapcsolatok", GameIcon.Lightning, "Mi mire hat: rendszertérkép, objektumok és mezők, közös kijelöléssel."),
         }),
@@ -116,7 +115,6 @@ internal sealed partial class RuleEditorView
             case EditorPage.Soils: soilEditor.Draw(world); break;
             case EditorPage.Biomes: biomeEditor.Draw(world); break;
             case EditorPage.Species: speciesEditor.Draw(world); break;
-            case EditorPage.Surfaces: tuningEditor.SurfacesTab(world); break;
             case EditorPage.Missions: missionEditor.Draw(world); break;
             case EditorPage.Vehicles: tuningEditor.VehiclesTab(world); break;
             case EditorPage.Parameters: tuningEditor.ParametersTab(world); break;

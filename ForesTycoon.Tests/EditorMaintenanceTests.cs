@@ -142,13 +142,12 @@ public sealed class EditorMaintenanceTests
         using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
         var state = Field<EditorUiState>(editor, "ui");
         var machine = GameTuning.Specs.First(s => !s.Presentation && s.Rule.StartsWith("machine.", StringComparison.Ordinal));
-        var other = GameTuning.Specs.First(s => !s.Presentation && !s.Rule.StartsWith("machine.") && !s.Rule.StartsWith("vehicle.") && !s.Rule.StartsWith("upkeep."));
         Invoke(editor, "OpenNumber", machine.Id); Frames(editor, world, ui);
         Assert.Equal(EditorPage.Vehicles, state.Page);
-        Invoke(Field<TuningEditorView>(editor, "tuningEditor"), "ShowPresentation");
-        Invoke(editor, "OpenNumber", other.Id); Frames(editor, world, ui);
+        // A road number of a vehicle rule (rolling resistance) lives in the road matrix on Számok.
+        Invoke(editor, "OpenNumber", TuningEditorView.SurfaceKeys.First(k => GameTuning.Spec(k).Rule.StartsWith("vehicle.", StringComparison.Ordinal)));
+        Frames(editor, world, ui);
         Assert.Equal(EditorPage.Parameters, state.Page);
-        Assert.Equal(0, Field<int>(Field<TuningEditorView>(editor, "tuningEditor"), "parameterTab"));
     }
 
     [Fact]

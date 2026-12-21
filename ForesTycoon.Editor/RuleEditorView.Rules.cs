@@ -37,7 +37,7 @@ internal sealed partial class RuleEditorView
     private void OpenNumber(string id)
     {
         var spec = GameTuning.Spec(id);
-        if (spec != null && TuningEditorView.IsVehicleRule(spec.Rule)) ShowPage(EditorPage.Vehicles);
+        if (spec != null && NumberPlaces.Page(spec.Rule, spec.Id) == EditorPage.Vehicles) ShowPage(EditorPage.Vehicles);
         else { ShowPage(EditorPage.Parameters); tuningEditor.ShowNumbers(); }
         currentRules.FocusTuning(spec?.Name ?? id);
     }

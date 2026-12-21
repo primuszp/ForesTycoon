@@ -23,6 +23,10 @@ internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
             {
                 var p = rule.Parameters[i];
                 if (p.Key != key) continue;
+                if (p.Changed) {
+                    Vec2 at = ImGui.GetCursorScreenPos();
+                    ImGui.GetWindowDrawList().AddCircleFilled(at + new Vec2(-5, ImGui.GetFrameHeight() / 2), 2.5f, EditorStyle.Selection);
+                }
                 ImGui.SetNextItemWidth(-1);
                 bool finished = Input(rule, i, "##" + id);
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{p.Name}\nAlapérték: {p.Default:G6} {p.Unit}\n{InputHelp(p)}");
@@ -31,6 +35,18 @@ internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
         ImGui.TextDisabled("—");
         return false;
     }
+
+    private RuleParameter Find(string key, out GameRuleDefinition owner, out int at)
+    {
+        owner = null; at = -1;
+        if (catalog == null) return null;
+        foreach (var rule in catalog.Rules)
+            for (int i = 0; i < rule.Parameters.Count; i++)
+                if (rule.Parameters[i].Key == key) { owner = rule; at = i; return rule.Parameters[i]; }
+        return null;
+    }
+    internal bool Changed(string key) => Find(key, out _, out _)?.Changed == true;
+    internal void Reset(string key) { if (Find(key, out var rule, out int i) is { Changed: true } p) SetParameter(rule, i, p.Default); }
 
     /// <summary>The one field of a game number; returns true when an edit is complete.</summary>
     private bool Input(GameRuleDefinition rule, int index, string id)
@@ -108,7 +124,7 @@ internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
         ImGui.SameLine(0, 0); EditorStyle.Text(changed > 0 ? HudTheme.AmberAccent : HudTheme.Muted, $"{changed} eltér az alapértéktől");
         string query = tuningSearch.Trim();
         bool Match(GameRuleDefinition r, RuleParameter p) =>
-            include(r.Id) && (!changedOnly || p.Changed) && (query.Length == 0 || p.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            include(r.Id) && !NumberPlaces.InRoadMatrix(p.Key) && (!changedOnly || p.Changed) && (query.Length == 0 || p.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 p.Key.Contains(query, StringComparison.OrdinalIgnoreCase) || r.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 r.Module.Contains(query, StringComparison.OrdinalIgnoreCase));
         if (changed > 0)
@@ -120,7 +136,8 @@ internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
                         if (rule.Parameters[i].Changed && Match(rule, rule.Parameters[i])) SetParameter(rule, i, rule.Parameters[i].Default);
         }
         ImGui.Spacing();
-        ImGui.BeginChild("tuning-list", new Vec2(0, 0), ImGuiChildFlags.Borders);
+        // At least a readable height: above it the page may hold the road matrix, and then the page scrolls.
+        ImGui.BeginChild("tuning-list", new Vec2(0, Math.Max(ImGui.GetContentRegionAvail().Y, 420)), ImGuiChildFlags.Borders);
         bool any = false;
         foreach (var (domain, modules) in groups)
             foreach (string m in modules)

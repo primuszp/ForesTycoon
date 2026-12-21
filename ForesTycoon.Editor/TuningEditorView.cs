@@ -21,13 +21,11 @@ internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesVi
     public void Dispose() => presentationEditor.Dispose();
     private bool Try(Action action) => context.Try(action);
     private string message { set => context.SetMessage(value); }
-    internal static bool IsVehicleRule(string rule) =>
-        rule.StartsWith("vehicle.", StringComparison.Ordinal) || rule.StartsWith("machine.", StringComparison.Ordinal) || rule.StartsWith("upkeep.", StringComparison.Ordinal);
 
     internal void VehiclesTab(GameWorld world)
     {
         EditorStyle.BeginPanel("vehicles", Vec2.Zero);
-        currentRules.Vehicles.DrawVehicleWorkspace(world, rule => IsVehicleRule(rule) && !rule.Contains("geometry", StringComparison.Ordinal) && rule != "vehicle.modelBinding");
+        currentRules.Vehicles.DrawVehicleWorkspace(world, rule => NumberPlaces.Page(rule, "") == EditorPage.Vehicles && !rule.Contains("geometry", StringComparison.Ordinal) && rule != "vehicle.modelBinding");
         EditorStyle.EndPanel();
     }
 
@@ -36,7 +34,8 @@ internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesVi
         EditorStyle.BeginPanel("parameters", Vec2.Zero);
         EditorStyle.Tabs("parameter-pages", new[] { "Játékszámok", "Animációk és hangok" }, ref parameterTab);
         if (parameterTab == 0) {
-            currentRules.DrawTuning(world, rule => !IsVehicleRule(rule));
+            if (ImGui.CollapsingHeader("Utak és burkolatok", ImGuiTreeNodeFlags.DefaultOpen)) RoadMatrix();
+            currentRules.DrawTuning(world, rule => NumberPlaces.Page(rule, "") == EditorPage.Parameters);
         } else presentationEditor.Draw(world);
         EditorStyle.EndPanel();
     }
@@ -55,11 +54,13 @@ internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesVi
 
     internal static IEnumerable<string> SurfaceKeys => SurfaceRows.SelectMany(r => r.Keys).Where(k => k != null);
 
-    internal void SurfacesTab(GameWorld world)
+    /// <summary>The road theme of Számok: one row per quantity, one column per surface; a key shared by columns is edited once.</summary>
+    private void RoadMatrix()
     {
-        EditorStyle.BeginPanel("surfaces", new Vec2(0, 0));
-        EditorStyle.Title("Burkolatok");
-        ImGui.TextWrapped("Az utak és nyomok paraméterei. A tesztvilágra azonnal hatnak, a futó játékra az „Alkalmazás a játékban” után. A földút járhatóságát a Szabályok › Földút járhatósága képlet adja a talaj és a talajvíz alapján.");
+        ImGui.TextWrapped("Az utak és nyomok számai. A tesztvilágra azonnal hatnak, a futó játékra az „Alkalmazás a játékban” után.");
+        var usage = currentRules.Usage?.Invoke();
+        var wear = usage?.Field("road.condition")?.Writers.FirstOrDefault(w => w.Kind == ForesTycoon.Editor.Core.UserKind.Engine);
+        if (wear != null && EditorStyle.QuietButton("Útkopás szabálya ›", "Az a szabály, amely ezekből a számokból az utak állapotát számolja.")) currentRules.OpenUser?.Invoke(wear.Key);
         bool changed = false;
         if (ImGui.BeginTable("surface-table", 6, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV)) {
             ImGui.TableSetupColumn("Paraméter", ImGuiTableColumnFlags.WidthFixed, 230);
@@ -75,15 +76,24 @@ internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesVi
                 ImGui.TableNextRow(); ImGui.TableSetColumnIndex(0); ImGui.AlignTextToFramePadding(); ImGui.TextUnformatted(label);
                 for (int i = 0; i < keys.Length; i++) {
                     ImGui.TableSetColumnIndex(i + 1);
+                    int first = keys[i] == null ? -1 : Array.IndexOf(keys, keys[i]);
                     if (keys[i] == null) { ImGui.AlignTextToFramePadding(); ImGui.TextDisabled("—"); }
+                    else if (first < i) { ImGui.AlignTextToFramePadding(); EditorStyle.Text(HudTheme.Muted, "= " + SurfaceNames[first].Name); }
                     else if (currentRules.TuningField(keys[i], label + i)) changed = true;
                 }
-                ImGui.TableSetColumnIndex(5); ImGui.PushTextWrapPos(); EditorStyle.Text(HudTheme.Muted, effect); ImGui.PopTextWrapPos();
+                ImGui.TableSetColumnIndex(5);
+                if (keys.Any(k => k != null && currentRules.TuningChanged(k))) {
+                    if (EditorStyle.QuietButton("alap##" + label, "A sor értékei vissza az alapértékre.")) {
+                        foreach (string k in keys.Where(k => k != null).Distinct()) currentRules.ResetTuning(k);
+                        changed = true;
+                    }
+                    ImGui.SameLine();
+                }
+                ImGui.PushTextWrapPos(); EditorStyle.Text(HudTheme.Muted, effect); ImGui.PopTextWrapPos();
             }
             ImGui.EndTable();
         }
         if (changed) message = "Burkolat módosítva.";
-        ImGui.EndChild();
     }
 
 }

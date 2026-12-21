@@ -109,7 +109,7 @@ namespace ForesTycoon.Editor
                     (() => editor.Show(EditorPage.Soils, MapLayer.Soil), "world-types"),
                     (() => editor.ShowSoilProfileForTest(1), "world-types-soil-profile"),
                     (() => editor.Show(EditorPage.Species, index: 2), "world-types-species"),
-                    (() => editor.Show(EditorPage.Surfaces), "world-types-surfaces"),
+                    (() => editor.Show(EditorPage.Parameters), "world-types-surfaces"),
                     (() => editor.ShowObject("tree"), "world-objects-tree"),
                     (() => editor.ShowObject("truck"), "relations-truck"),
                     (() => editor.SearchForTest("teher"), "search-everywhere"),
