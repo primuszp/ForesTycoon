@@ -71,6 +71,17 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void AGraphOutsideTheListStaysOpen()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var document = Field<EditorDocument>(editor, "document");
+        string key = "behavior:" + document.Behaviors.Draft.Graphs.First(g => !RuleIndex.Listed(g)).Id;
+        editor.ShowCommonRule(key); Frames(editor, world, ui);
+        Assert.Equal(key, Field<EditorUiState>(editor, "ui").Rules.CommonSelection);
+    }
+
+    [Fact]
     public void OpeningARuleFromElsewhereShowsItEvenWhenTheFilterHidesIt()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);

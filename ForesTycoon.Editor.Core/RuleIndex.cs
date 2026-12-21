@@ -22,7 +22,7 @@ internal static class RuleIndex
         var items = new List<RuleItem>();
         items.AddRange(document.Rules.Select(r => new RuleItem("rule:" + r.Id, r.Name, RuleKind.Change, Topic(r.Id, ScopeTopic(r.Scope)), r.Enabled)));
         items.AddRange(draft.Graphs.Where(Listed).Select(g => new RuleItem("behavior:" + g.Id, BoundName(g.Name, g.ObjectId), RuleKind.Calculate,
-            Topic(g.Id, graphTopic(g) ?? 5), !g.Disabled)));
+            Topic(g.Id, graphTopic(g) ?? 5), EcologyResponseProgram.IsPureKind(g.Kind) ? !g.Disabled : null)));
         items.AddRange(draft.Controllers.Select(c => new RuleItem("controllerId:" + c.Id, BoundName(c.Name, c.ObjectId), RuleKind.Machine, Topic(c.Id, 2), null)));
         items.AddRange(MissingMachines(draft.Controllers).Select(kind => new RuleItem("controller:" + kind, (kindName ?? (k => k))(kind) + " · beépített vezérlés", RuleKind.Machine, 2, null)));
         items.AddRange(document.Dynamics.Stocks.Select(s => new RuleItem("stock:" + s.Id, s.Name, RuleKind.Stock, Topic("stock." + s.Id, 5), null)));
@@ -33,6 +33,13 @@ internal static class RuleIndex
     /// <summary>A tuning hook is listed only once someone replaced its built-in number with a calculation.</summary>
     internal static bool Listed(BehaviorGraph graph) => !graph.Hook.StartsWith("tuning.", StringComparison.Ordinal)
         || graph.Nodes.Any(n => n.Operation != BehaviorOperation.Native);
+
+    /// <summary>The item to show when the selected one is gone: the first visible authored one, else none (the card then invites "+ Új").</summary>
+    internal static string? Fallback(IReadOnlyList<RuleItem> items, RuleKind? kind, string query)
+    {
+        static bool Authored(RuleItem i) => !i.Key.StartsWith("controller:", StringComparison.Ordinal);
+        return Filter(items, kind, query.Trim()).FirstOrDefault(Authored)?.Key ?? items.FirstOrDefault(Authored)?.Key;
+    }
 
     internal static IEnumerable<string> MissingMachines(IEnumerable<BehaviorController> controllers) =>
         Machines.Where(kind => !controllers.Any(c => c.Kind == kind && c.ObjectId == null));

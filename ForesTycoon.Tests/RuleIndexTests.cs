@@ -39,6 +39,25 @@ public sealed class RuleIndexTests
         Assert.DoesNotContain(RuleIndex.Build(Document(_ => { }), _ => 0), i => !i.Key.StartsWith("controller:"));
 
     [Fact]
+    public void OnlyAResponseGetsASwitch()
+    {
+        var items = RuleIndex.Build(Document(p => {
+            p.Behaviors.Graphs.Add(new BehaviorGraph { Id = "r", Hook = "site.response", Kind = "site" });
+            p.Behaviors.Graphs.Add(new BehaviorGraph { Id = "p", Hook = "tree.process", Kind = "tree" });
+        }), _ => 0);
+        Assert.NotNull(items.Single(i => i.Key == "behavior:r").Enabled);
+        Assert.Null(items.Single(i => i.Key == "behavior:p").Enabled);
+    }
+
+    [Fact]
+    public void TheFallbackSkipsBuiltInsAndTrimsTheSearch()
+    {
+        Assert.Null(RuleIndex.Fallback(RuleIndex.Build(Document(_ => { }), _ => 0), null, ""));
+        var items = RuleIndex.Build(Document(p => { p.Rules.Add(new WorldRule { Id = "a", Name = "Alfa" }); p.Rules.Add(new WorldRule { Id = "b", Name = "Béta" }); }), _ => 0);
+        Assert.Equal("rule:b", RuleIndex.Fallback(items, null, "béta "));
+    }
+
+    [Fact]
     public void KeysOfDifferentKindsNeverCollide()
     {
         var items = RuleIndex.Build(Document(p => {

@@ -40,8 +40,9 @@ internal sealed partial class RuleWorkspaceView
     private void RulesPage(GameWorld world)
     {
         var items = Items; string key = ui.Rules.CommonSelection;
-        if (key != "library" && !items.Any(i => i.Key == key))
-            ui.Rules.CommonSelection = RuleIndex.Filter(items, ui.Rules.KindFilter, ui.Rules.CommonFilter).FirstOrDefault()?.Key ?? items.FirstOrDefault()?.Key;
+        // A graph the list leaves out (an untouched native tuning hook) still opens from the library; only a vanished item falls back.
+        if (key != "library" && !items.Any(i => i.Key == key) && !behaviors.Graphs.Any(g => "behavior:" + g.Id == key))
+            ui.Rules.CommonSelection = RuleIndex.Fallback(items, ui.Rules.KindFilter, ui.Rules.CommonFilter);
         EditorStyle.BeginPanel("rule-list", new Vec2(RuleListView.Width, 0));
         list.Draw(items, () => NewMenu(world), SelectItem, (item, enabled) => EnableItem(world, item, enabled), ItemGroup, ItemMenu);
         EditorStyle.EndPanel();
