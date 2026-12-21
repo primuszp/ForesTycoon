@@ -123,6 +123,19 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void TheSettingsFormRejectsAnEmptyName()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        var document = Field<EditorDocument>(editor, "document");
+        var book = Field<RuleBookView>(Field<RuleWorkspaceView>(editor, "ruleWorkspace"), "book");
+        var rule = document.Rules[0]; string before = rule.Name;
+        Assert.False((bool)Invoke(book, "TryRename", rule, "   ")!);
+        Assert.Equal(before, document.Rules[0].Name);
+        Assert.True((bool)Invoke(book, "TryRename", rule, "Új név")!);
+        Assert.Equal("Új név", document.Rules[0].Name);
+    }
+
+    [Fact]
     public void TheRuleBookTabsAreTheCardTabs() =>
         Assert.Equal(new[] { "Overview", "Graph", "Trial" }, Enum.GetNames<RuleCardTab>());
 

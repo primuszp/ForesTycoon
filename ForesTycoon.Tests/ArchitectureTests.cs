@@ -91,6 +91,24 @@ public class ArchitectureTests
         Assert.Contains("ForesTycoon.Effects", names);
     }
 
+    private static IEnumerable<string> EditorSources() => Directory.EnumerateFiles(Path.Combine(RepositoryRoot(), "ForesTycoon.Editor"), "*.cs", SearchOption.AllDirectories)
+        .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"));
+
+    [Fact]
+    public void RuleNameScopeAndScheduleAreEditedInOnePlace()
+    {
+        foreach (string file in EditorSources()) {
+            string text = File.ReadAllText(file), name = Path.GetFileName(file);
+            foreach (string field in new[] { "\"Szabály neve\"", "\"Mely objektumokon fusson?\"" })
+                Assert.False(text.Contains(field) && name != "RuleSettingsForm.cs", $"{name} edits {field} outside the settings form");
+            Assert.False(text.Contains("DrawSchedule(rule") && name is not ("RuleSettingsForm.cs" or "RuleBookView.Traffic.cs"), $"{name} edits the schedule outside the settings form");
+        }
+    }
+
+    [Fact]
+    public void TheEffectModeHasOneEditor() =>
+        Assert.Single(EditorSources(), f => File.ReadAllText(f).Contains("SetMode("));
+
     [Fact]
     public void NoEditorPageHasItsOwnTestWorldApplyButton()
     {

@@ -18,6 +18,7 @@ internal sealed partial class RuleBookView
             influences ? () => InfluenceArea(world, rule) : () => DrawRuleCalculation(world, rule),
             influences ? () => { InfluencePreviewArea(world, rule, RuleEngine.Scope(rule.Scope)); StumpComparisonArea(world, rule); } : null,
             RuleMenu(world, rule, () => delete = true));
+        RuleSettingsForm(world, rule, ref changed);
         EditorStyle.EndPanel();
         if (changed) ApplyRuleBook(world, "Szabály módosítva.");
         if (delete) DeleteRule(world, rule);
@@ -46,9 +47,7 @@ internal sealed partial class RuleBookView
         if (!string.IsNullOrWhiteSpace(rule.Description)) EditorStyle.Text(HudTheme.Muted, rule.Description);
         ImGui.Spacing();
         FactsTable(WorldRuleFacts(world, rule));
-        // shortcut: the settings stay here until stage 4a Task 4 moves them into the "Beállítások…" form.
-        var scope = RuleEngine.Scope(rule.Scope);
-        if (scope != null) RuleSettings(world, rule, ref scope, ref changed);
+        if (ImGui.Button("Beállítások…")) OpenSettings(rule);
         ImGui.PopTextWrapPos();
     }
 
@@ -56,6 +55,7 @@ internal sealed partial class RuleBookView
     private List<(string, Action)> RuleMenu(GameWorld world, WorldRule rule, Action delete)
     {
         var menu = new List<(string, Action)> {
+            ("Beállítások…", () => OpenSettings(rule)),
             ("Másolat", () => { ShowRuleBook(ruleBook.IndexOf(ruleBook.Copy(rule))); ApplyRuleBook(world, rule.Name + ": kikapcsolt másolat a lista végén."); })
         };
         if (rule.Template.Length > 0) menu.Add(("Visszaállítás a mintára", () => ResetVisualRule(world, rule.Id)));

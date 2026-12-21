@@ -36,14 +36,7 @@ internal sealed partial class RuleBookView
 
     private void RuleCalculationBody(GameWorld world, WorldRule rule)
     {
-        bool changed = false; string name = rule.Name;
-        if (ImGui.InputText("Szabály neve", ref name, 120)) ruleBook.Edit(rule, r => r.Name = name); if (ImGui.IsItemDeactivatedAfterEdit()) { changed = true; }
-        DrawSchedule(rule, ref changed); DrawCustomFields(world, rule.Scope);
-        if (ImGui.BeginCombo("Mely objektumokon fusson?", ObjectDisplay(rule.Scope, rule.Scope))) {
-            foreach (var candidate in RuleEngine.Scopes.Where(s => s.Fields.Any(f => f.Write != null) || s.Actions.Length > 0))
-                if (ImGui.Selectable(candidate.Name, candidate.Id == rule.Scope)) { SetRuleScope(rule, candidate.Id); state.ExpressionKey = null; changed = true; }
-            ImGui.EndCombo();
-        }
+        bool changed = false;
         var scope = RuleEngine.Scope(rule.Scope);
         if (scope == null) { ImGui.TextWrapped("A szabály hatóköre nem érhető el: " + rule.Scope); return; }
         if (rule.Effects.All(e => e.Influence != null) && ImGui.Button("Hatáskapcsolatok gráfja")) state.EditRuleCalculation = false;
@@ -59,12 +52,7 @@ internal sealed partial class RuleBookView
         if (effect != null) {
             changed |= ObjectFieldPicker("Mit változtasson?", rule.Scope, effect.Target,
                 effect.Mode == "action" ? scope.Actions.Select(a => a.Name).ToArray() : WritableFields(world, scope), v => ruleBook.EditEffect(rule, effect, value => value.Target = v));
-            string[] modes = { "set", "add", "approach", "action", "flow" };
-            int mode = Array.IndexOf(modes, effect.Mode);
-            if (ImGui.Combo("Hatás módja", ref mode, new[] { "Felülírja", "Hozzáad / levon", "Célértékhez közelít", "Művelet", "Készletátadás" }, 5)) {
-                try { influenceEditor.SetMode(rule, effect, modes[mode], FieldDisplay(rule.Scope, effect.Target)); ruleBookError = null; changed = true; }
-                catch (ArgumentException e) { ruleBookError = e.Message; }
-            }
+            changed |= EffectModeField(rule, effect, true);
             if (effect.Mode == "approach") { double speed = effect.ApproachPerYear; if (CurveNumber("Közelítés / év", ref speed, 0, Math.Max(1, speed * 2), ref changed)) ruleBook.EditEffect(rule, effect, value => value.ApproachPerYear = speed); }
             if (effect.Mode == "flow") FlowSettings(world, rule, scope, effect, WritableFields(world, scope), ref changed);
         }

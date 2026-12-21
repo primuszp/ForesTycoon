@@ -72,17 +72,7 @@ internal sealed partial class RuleBookView
                 if (effect.Mode == "action") ImGui.TextWrapped("Ha a kapcsolat teljesül, a művelet végrehajtódik. Eltávolítás után az objektum további hatásai leállnak.");
                 else
                 {
-                    ImGui.TextUnformatted("Hogyan hasson a célra?");
-                    int mode = effect.Mode switch { "set" => 1, "flow" => 2, "approach" => 3, _ => 0 };
-                    ImGui.RadioButton("Hozzáad vagy levon", ref mode, 0); ImGui.SameLine();
-                    ImGui.RadioButton("Felülírja", ref mode, 1);
-                    ImGui.RadioButton("Célértékhez közelít", ref mode, 3);
-                    ImGui.RadioButton("Áramoltat egyik készletből a másikba", ref mode, 2);
-                    if (ImGui.IsItemHovered()) ImGui.SetTooltip("Készletből készletbe visz át: amennyi az egyikből elfogy, annyi a másikba kerül.");
-                    if (mode != effect.Mode switch { "set" => 1, "flow" => 2, "approach" => 3, _ => 0 })
-                    {
-                        influenceEditor.SetMode(rule, effect, mode switch { 1 => "set", 2 => "flow", 3 => "approach", _ => "add" }, FieldDisplay(rule.Scope, effect.Target)); changed = true;
-                    }
+                    changed |= EffectModeField(rule, effect, false);
                     if (effect.Mode == "approach")
                     {
                         Number("Legnagyobb közelítés / erdőév", effect.ApproachPerYear, v => EditEffect(e => e.ApproachPerYear = v));
@@ -263,41 +253,24 @@ internal sealed partial class RuleBookView
         }
     }
 
-    /// <summary>The settings tab: name, scope, schedule, the rule's condition, own fields and the starter it came from.</summary>
-    private void RuleSettings(GameWorld world, WorldRule rule, ref RuleScope scope, ref bool changed)
+    private static readonly (string Mode, string Label)[] EffectModes = {
+        ("add", "Hozzáad vagy levon"), ("set", "Felülírja"), ("approach", "Célértékhez közelít"),
+        ("flow", "Áramoltat egyik készletből a másikba"), ("action", "Művelet") };
+
+    /// <summary>The one choice of how an effect acts on its target, for the effect graph and the calculation alike.</summary>
+    private bool EffectModeField(WorldRule rule, RuleEffect effect, bool actions)
     {
-        ImGui.PushItemWidth(-EditorStyle.LabelWidth());
-        EditorStyle.Section("Alapadatok");
-        string name = rule.Name;
-        if (ImGui.InputText("Szabály neve", ref name, 120) && !string.IsNullOrWhiteSpace(name)) ruleBook.Edit(rule, r => r.Name = name);
-        changed |= ImGui.IsItemDeactivatedAfterEdit();
-        if (ImGui.BeginCombo("Mely objektumokon fusson?", ObjectDisplay(rule.Scope, rule.Scope)))
-        {
-            foreach (var s in RuleEngine.Scopes.Where(s => s.Entity != null && (s.Fields.Any(f => f.Write != null) || s.Actions.Length > 0)))
-            {
-                if (ImGui.Selectable(ObjectDisplay(s.Id, s.Id) + "##" + s.Id, s.Id == rule.Scope) && s.Id != rule.Scope)
-                {
-                    SetRuleScope(rule, s.Id); scope = s;
-                    // Keep existing effects intact: incompatible bindings remain visible and require a deliberate replacement.
-                    changed = true;
-                }
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip((Objects.Find(s.Id)?.Help ?? "") + "\nKód: " + s.Id);
+        ImGui.TextUnformatted("Hogyan hasson a célra?");
+        bool changed = false;
+        foreach (var (mode, label) in EffectModes) {
+            if (mode == "action" && !actions) continue;
+            if (ImGui.RadioButton(label + "##mode-" + mode, effect.Mode == mode) && effect.Mode != mode) {
+                try { influenceEditor.SetMode(rule, effect, mode, FieldDisplay(rule.Scope, effect.Target)); ruleBookError = null; changed = true; }
+                catch (ArgumentException e) { ruleBookError = e.Message; }
             }
-            ImGui.EndCombo();
+            if (mode == "flow" && ImGui.IsItemHovered()) ImGui.SetTooltip("Készletből készletbe visz át: amennyi az egyikből elfogy, annyi a másikba kerül.");
         }
-        DrawSchedule(rule, ref changed);
-        ImGui.PopItemWidth();
-        EditorStyle.Section("Teljesülési feltétel");
-        EditorStyle.Text(HudTheme.Muted, rule.ConditionGraph != null || rule.Condition.Length > 0
-            ? "Ez a szabály csak akkor hat, ha a teljesülési feltétele igaz."
-            : "Nincs feltétel: a szabály minden futáskor hat. A kapcsolatoknak saját feltételeik is lehetnek.");
-        if (ImGui.Button("Feltétel és számítási csomópontok szerkesztése")) { state.EditRuleCalculation = true; state.SelectedCalculation = -1; }
-        DrawCustomFields(world, rule.Scope);
-        if (rule.Template.Length > 0)
-        {
-            EditorStyle.Section("Minta");
-            EditorStyle.Text(HudTheme.Muted, "Mintából készült: " + rule.Template + ". A fejléc „Visszaállítás a mintára” gombja a minta szerinti változatra állítja vissza.");
-        }
+        return changed;
     }
 
     /// <summary>The tile an element stands on, through its own index (roads, trails) or its tile relation; −1 when it has none.</summary>
