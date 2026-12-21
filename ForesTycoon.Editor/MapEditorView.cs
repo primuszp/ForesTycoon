@@ -44,6 +44,73 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         (MapLayer.GroundWater, "Talajvíz", "Gyökérzóna telítettsége."),
         (MapLayer.Trafficability, "Járhatóság", "A járhatósági szabály eredménye most, burkolatlan csempéken.") };
 
+    /// <summary>Name, size, seed and relief. A captured scene keeps its own terrain, so only the name stays editable.</summary>
+    private void MapSettings(GameWorld world)
+    {
+        bool captured = scene.World.InitialState != null;
+        ImGui.TextUnformatted("Pálya neve");
+        string name = scene.World.Name; ImGui.SetNextItemWidth(-1);
+        if (ImGui.InputText("##scenario-name", ref name, 80) && name.Trim().Length > 0) scene.EditWorld(scene => scene.Name = name.Trim());
+        if (captured) {
+            ImGui.PushTextWrapPos(0);
+            EditorStyle.Text(HudTheme.Muted, "Rögzített jelenet: a méret, a seed és a domborzat a rögzítéskor dőlt el. A talaj és a festés szerkeszthető; az eredeti terep és az érintetlen fák megmaradnak.");
+            ImGui.PopTextWrapPos();
+            return;
+        }
+        EditorStyle.Text(HudTheme.Muted, "A pálya seedből generálódik, utána festéssel alakítod.");
+        ImGui.TextUnformatted("Méret");
+        static string SizeLabel(int n) => $"{n} × {n} csempe";
+        ImGui.SetNextItemWidth(-1);
+        if (ImGui.BeginCombo("##size", SizeLabel(scene.World.Size)))
+        {
+            foreach (int size in MapSizes) {
+                bool selected = scene.World.Size == size;
+                if (ImGui.Selectable(SizeLabel(size), selected) && !selected) {
+                    scene.Resize(size);
+                    ResetMapSelection();
+                    ApplyScenario(world, $"A pálya mérete {SizeLabel(size)}. Az újraszámozás törölte a festést és az építményeket. Ctrl+Z visszaállítja őket.");
+                }
+                if (selected) ImGui.SetItemDefaultFocus();
+            }
+            ImGui.EndCombo();
+        }
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("A méretváltás törli a festést, a forrásokat és a kezdő építményeket. Ctrl+Z visszaállítja őket.");
+        ImGui.TextUnformatted("Seed");
+        ImGui.SetNextItemWidth(-1); ImGui.InputInt("##seed", ref seedEdit);
+        if (ImGui.Button("Új seed")) seedEdit = new Random().Next(1, 999999);
+        ImGui.SameLine();
+        if (ImGui.Button("Generálás")) { scene.EditWorld(scene => scene.Seed = seedEdit); ApplyScenario(world, $"Generálva a {seedEdit} seedből; a festés megmaradt."); }
+        ImGui.TextUnformatted("Domborzat");
+        int relief = context.Ui.Map.ReliefDraft ?? scene.World.MaxHeight;
+        ImGui.SetNextItemWidth(-1);
+        if (ImGui.SliderInt("##relief", ref relief, WorldScenario.MinimumRelief, WorldScenario.MaximumRelief, "%d szint"))
+            context.Ui.Map.ReliefDraft = relief;
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("A legmagasabb terepszint (szintenként 2 m). 6: alföldi, dombos táj; 10–16: dombság és hegyvidék, meredek oldalakkal.\nA magassági övek, ha az alapértékükön állnak, vele együtt igazodnak.");
+        if (ImGui.IsItemDeactivatedAfterEdit() && relief != scene.World.MaxHeight)
+        {
+            scene.SetRelief(relief);
+            ApplyScenario(world, $"A domborzat legfeljebb {relief} szint ({relief * 2} m).");
+        }
+        if (!ImGui.IsItemActive()) context.Ui.Map.ReliefDraft = null;
+        bool rolling = scene.World.RollingRelief;
+        if (ImGui.Checkbox("Lankás dombok", ref rolling))
+        {
+            scene.SetRollingRelief(rolling);
+            ApplyScenario(world, rolling ? "Lankás, íves dombok." : "Klasszikus, teraszos domborzat.");
+        }
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("Kikapcsolva a klasszikus, teraszos domborzat; bekapcsolva lekerekített dombok és völgyek.");
+    }
+
+    /// <summary>"N painted tiles · delete", shown on the layer the paint belongs to.</summary>
+    private void ClearPaint(GameWorld world, int count, string label, Action<WorldScenario> clear)
+    {
+        if (count == 0) return;
+        ImGui.AlignTextToFramePadding(); EditorStyle.Text(HudTheme.Muted, $"{count} {label}"); ImGui.SameLine();
+        if (ImGui.SmallButton("mind törlése##" + label)) { scene.EditWorld(clear); ApplyScenario(world, label + ": a festés törölve."); }
+    }
+
     internal static bool Editable(MapLayer layer) => layer is MapLayer.Soil or MapLayer.Elevation or MapLayer.Zones or MapLayer.Water or MapLayer.Forest or MapLayer.Tracks;
 
     /// <summary>A layer that only shows a result says where the result is edited.</summary>
@@ -79,72 +146,8 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         }
         if (mapLayer is MapLayer.Tracks or MapLayer.Forest && context.WorldCurrent() && !world.GenerationPending)
             EstatePanel(world);
-        EditorStyle.Section("Generálás");
-        bool captured = scene.World.InitialState != null;
-        ImGui.TextWrapped(captured ? "Rögzített jelenet: a talaj és a festés szerkeszthető; az eredeti terep és az érintetlen fák megmaradnak. A seed és a méret rögzített."
-            : "A pálya seedből generálódik, utána festéssel alakítod.");
-        ImGui.BeginDisabled(captured);
-        ImGui.SetNextItemWidth(-1); ImGui.InputInt("##seed", ref seedEdit);
-        if (ImGui.Button("Új seed")) seedEdit = new Random().Next(1, 999999);
-        ImGui.SameLine();
-        if (ImGui.Button("Generálás")) { scene.EditWorld(scene => scene.Seed = seedEdit); ApplyScenario(world, $"Generálva a {seedEdit} seedből; a festés megmaradt."); }
-        ImGui.EndDisabled();
-        foreach (var (count, label, clear) in new (int, string, Action<WorldScenario>)[] {
-            (scene.World.SoilPaint.Count, "festett talajcsempe", world => world.SoilPaint.Clear()),
-            (scene.World.HeightPaint.Count, "festett terepsarok", world => world.HeightPaint.Clear()),
-            (scene.World.ForestPaint.Count, "festett erdőcsempe", world => world.ForestPaint.Clear()),
-            (scene.World.ForestFelling.Count, "kivágott erdőcsempe", world => world.ForestFelling.Clear()),
-            (scene.World.Springs.Count, "forrás", world => world.Springs.Clear()) })
-        {
-            if (count == 0) continue;
-            ImGui.AlignTextToFramePadding(); ImGui.TextUnformatted($"{count} {label}"); ImGui.SameLine();
-            if (ImGui.SmallButton("törlés##" + label)) { scene.EditWorld(clear); ApplyScenario(world, label + ": a festés törölve."); }
-        }
-        EditorStyle.Section("Domborzat magassága");
-        ImGui.BeginDisabled(captured);
-        int relief = context.Ui.Map.ReliefDraft ?? scene.World.MaxHeight;
-        ImGui.SetNextItemWidth(-1);
-        if (ImGui.SliderInt("##relief", ref relief, WorldScenario.MinimumRelief, WorldScenario.MaximumRelief, "%d szint"))
-            context.Ui.Map.ReliefDraft = relief;
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            ImGui.SetTooltip("A legmagasabb terepszint (szintenként 2 m). 6: alföldi, dombos táj; 10–16: dombság és hegyvidék, meredek oldalakkal.\nA magassági övek, ha az alapértékükön állnak, vele együtt igazodnak.");
-        if (ImGui.IsItemDeactivatedAfterEdit() && relief != scene.World.MaxHeight)
-        {
-            scene.SetRelief(relief);
-            ApplyScenario(world, $"A domborzat legfeljebb {relief} szint ({relief * 2} m).");
-        }
-        if (!ImGui.IsItemActive()) context.Ui.Map.ReliefDraft = null;
-        bool rolling = scene.World.RollingRelief;
-        if (ImGui.Checkbox("Lankás dombok", ref rolling))
-        {
-            scene.SetRollingRelief(rolling);
-            ApplyScenario(world, rolling ? "Lankás, íves dombok." : "Klasszikus, teraszos domborzat.");
-        }
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            ImGui.SetTooltip("Kikapcsolva a klasszikus, teraszos domborzat; bekapcsolva lekerekített dombok és völgyek.");
-        ImGui.EndDisabled();
-        EditorStyle.Section("Méret");
-        ImGui.BeginDisabled(captured);
-        static string SizeLabel(int n) => $"{n} × {n} csempe";
-        ImGui.SetNextItemWidth(-1);
-        if (ImGui.BeginCombo("##size", SizeLabel(scene.World.Size)))
-        {
-            foreach (int size in MapSizes) {
-                bool selected = scene.World.Size == size;
-                if (ImGui.Selectable(SizeLabel(size), selected) && !selected) {
-                    scene.Resize(size);
-                    ResetMapSelection();
-                    ApplyScenario(world, $"A pálya mérete {SizeLabel(size)}. Az újraszámozás törölte a festést és az építményeket. Ctrl+Z visszaállítja őket.");
-                }
-                if (selected) ImGui.SetItemDefaultFocus();
-            }
-            ImGui.EndCombo();
-        }
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("A méretváltás törli a festést, a forrásokat és a kezdő építményeket. Ctrl+Z visszaállítja őket.");
-        ImGui.EndDisabled();
-        EditorStyle.Section("Pálya neve");
-        string name = scene.World.Name; ImGui.SetNextItemWidth(-1);
-        if (ImGui.InputText("##scenario-name", ref name, 80) && name.Trim().Length > 0) scene.EditWorld(scene => scene.Name = name.Trim());
+        ImGui.Spacing();
+        if (ImGui.CollapsingHeader("Pályabeállítások")) MapSettings(world);
         ImGui.EndChild(); ImGui.SameLine();
 
         EditorStyle.BeginPanel("map-canvas", new Vec2(-right - 8, 0), ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
@@ -165,6 +168,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
                 if (SoilSwatch(type, i == brushSoil, "brush" + i)) brushSoil = i;
             }
             BrushSize();
+            ClearPaint(world, scene.World.SoilPaint.Count, "festett talajcsempe", model => model.SoilPaint.Clear());
         }
         else if (mapLayer == MapLayer.Elevation)
         {
@@ -172,6 +176,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
             ImGui.TextWrapped("Húzással egy lépcsőt emel vagy süllyeszt; a simítás az átlaghoz igazít. A szomszédos sarkok legfeljebb egy lépcsőnyire térnek el.");
             ImGui.RadioButton("Emelés", ref elevationTool, 0); ImGui.SameLine(); ImGui.RadioButton("Süllyesztés", ref elevationTool, 1); ImGui.SameLine(); ImGui.RadioButton("Simítás", ref elevationTool, 2);
             BrushSize();
+            ClearPaint(world, scene.World.HeightPaint.Count, "festett terepsarok", model => model.HeightPaint.Clear());
         }
         else if (mapLayer == MapLayer.Zones) ZonePanel(world);
         else if (mapLayer == MapLayer.Water)
@@ -186,8 +191,8 @@ internal sealed partial class MapEditorView(EditorPageContext context)
                 EditorStyle.Text(HudTheme.Muted, $"= {springRate / 1000 * world.TileArea:0.#} m³/óra csempénként ({world.TileArea:0} m²)");
                 ImGui.TextWrapped("A forrás folyamatosan vizet ad a csempe felszínéhez. A víz a szintkülönbség szerint folyik: lejtőn lefelé, sík terepen szétterül, árokban végigfolyik, felfelé soha; ha a meder nem győzi, kiönt.");
             }
-            if (scene.World.Springs.Count > 0) EditorStyle.Text(HudTheme.Muted, $"{scene.World.Springs.Count} forrás a pályán (fehér pont).");
             BrushSize();
+            ClearPaint(world, scene.World.Springs.Count, "forrás (fehér pont)", model => model.Springs.Clear());
         }
         else if (mapLayer == MapLayer.Forest)
         {
@@ -216,6 +221,8 @@ internal sealed partial class MapEditorView(EditorPageContext context)
                     for (int i = 0; i < scene.World.Species.Count; i++)
                         if (ColourSwatch(scene.World.Species[i].Name, SpeciesColour(scene.World.Species[i].Id), i == brushSpecies, "species" + i)) brushSpecies = i;
                     BrushSize();
+                    ClearPaint(world, scene.World.ForestPaint.Count, "festett erdőcsempe", model => model.ForestPaint.Clear());
+                    ClearPaint(world, scene.World.ForestFelling.Count, "kivágott erdőcsempe", model => model.ForestFelling.Clear());
                 }
             }
         }
