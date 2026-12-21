@@ -68,7 +68,7 @@ public sealed class EditorMapPageTests
     public void ClickingWithTheSelectToolSelectsATileAndBuildsNothing()
     {
         var (ui, map) = Page();   // no scene: any build would throw
-        map.StructureClick(null, 7, blocked: -1, fits: true);
+        map.StructureClick(null, 7, problem: null);
         Assert.Equal(7, ui.Map.SelectedTile);
         Assert.Equal(-1, ui.Map.RoadStart);
     }

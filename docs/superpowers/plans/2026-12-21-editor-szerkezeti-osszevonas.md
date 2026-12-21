@@ -12,10 +12,10 @@
 
 ## Amit a felmérés kimutatott
 
-- **K8:** az épületeknél (üzem, telephely) és a kisvasútnál az editor már a szimulációt kérdezi. Az útnál és a közelítőnyomnál még nem. Az editor csempénként, egymástól függetlenül vizsgál, ezért három esetben zöldet mutat arra, amit a pálya felépítésekor a játék hiányosan épít meg vagy elutasít:
-  1. két szomszédos csempe alapozása egymást kizárja (`FirstInvalidRoadTile` ezt nézi, `CanBuildRoadStep` nem);
-  2. a kivágott fának nincs szabad saranghely az út mellett;
-  3. a közelítőnyom nem ér el utat.
+- **K8:** az épületeknél (üzem, telephely) és a kisvasútnál az editor már a szimulációt kérdezi. Az útnál és a közelítőnyomnál még nem. Az editor csempénként, egymástól függetlenül vizsgál, ezért két esetben zöldet mutat arra, amit a pálya felépítésekor a játék elutasít:
+  1. a kivágott fának nincs szabad saranghely az út mellett;
+  2. a közelítőnyom nem ér el utat.
+  - A tervben harmadikként szereplő eset (egymást kizáró alapozás) nem valós: az utak a talajt követik, és 1,3 millió vizsgált útvonalon a csempénkénti és a teljes vizsgálat mindig egyezett.
 - **K1:** a felület sehol nem hívja a `Behaviors`, `Dynamics` és `Library` saját `Undo`/`Redo` műveletét. Csak tesztek hívják.
 - **K9:** az `EditorWindow` öt próbaobjektumot, egy előnézeti próbát és a smoke menetét hordozza. A próbák nagy része már a közös `ForesTycoon.Desktop/Diagnostics` mappában van; a `ForesTycoon.Diagnostics` projekt még nem hivatkozik a szerkesztőre.
 

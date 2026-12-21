@@ -91,11 +91,20 @@ namespace ForesTycoon.Map
         internal IEnumerable<int> MarkConnectedSkidTrailPathWork(int start, int end, WorkResult<int[]> result)
         {
             result.Value = Array.Empty<int>();
+            var check = new WorkResult<(int Blocked, bool Connected)>();
+            foreach (int unit in CheckSkidTrailPathWork(start, end, check)) yield return unit;
+            if (check.Value.Connected) foreach (int unit in MarkSkidTrailPathWork(start, end, result)) yield return unit;
+        }
+
+        /// <summary>The first tile a trail cannot cross (-1: none), and whether the stroke reaches a road. Changes nothing.</summary>
+        internal IEnumerable<int> CheckSkidTrailPathWork(int start, int end, WorkResult<(int Blocked, bool Connected)> result)
+        {
+            result.Value = (-1, false);
             if (!IsValidTileId(start) || !IsValidTileId(end)) yield break;
             var frontier = new Queue<int>(); var seen = new HashSet<int>(); var planned = new Dictionary<int, RoadEdge>();
             foreach (var step in RoadPlanSteps(tiles[start], tiles[end])) {
                 yield return 1;
-                if (!IsRoadTile(step.TileId) && !CanCarrySkidTrail(step.TileId)) yield break;
+                if (!IsRoadTile(step.TileId) && !CanCarrySkidTrail(step.TileId)) { result.Value = (step.TileId, false); yield break; }
                 planned[step.TileId] = step.Edges | GetNetworkEdges(step.TileId);
                 if (seen.Add(step.TileId)) frontier.Enqueue(step.TileId);
             }
@@ -115,8 +124,7 @@ namespace ForesTycoon.Map
                     yield return 1;
                 }
             }
-            if (!connected) yield break;
-            foreach (int unit in MarkSkidTrailPathWork(start, end, result)) yield return unit;
+            result.Value = (-1, connected);
         }
 
         public int[] RemoveSkidTrailPath(int startTileId, int endTileId) { var result = new WorkResult<int[]>(); SimulationWork.Complete(RemoveSkidTrailPathWork(startTileId, endTileId, result)); return result.Value; }

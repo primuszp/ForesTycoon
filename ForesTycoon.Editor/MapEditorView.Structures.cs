@@ -168,7 +168,7 @@ internal sealed partial class MapEditorView
             float radius = Math.Max(2, mapGeometry.Cell * (lit ? .45f : .22f));
             draw.AddCircleFilled(TileCentre(r.From), radius, lit ? hot : end);
             draw.AddCircleFilled(TileCentre(r.To), radius, lit ? hot : end);
-            if (lit) DrawStructureRoute(world, r.From, r.To, r.Surface == nameof(StructureTool.SkidTrail), checkPlacement: false);
+            if (lit) DrawStructureRoute(world, r.From, r.To);
         }
         if (highlighted != null) {
             for (int i = 0; i < scene.World.Sawmills.Count; i++)
@@ -181,40 +181,42 @@ internal sealed partial class MapEditorView
         if (structureTool == StructureTool.Railway) { RailwayCanvas(world, hovered, draw); return; }
         bool road = structureTool is StructureTool.Macadam or StructureTool.Asphalt or StructureTool.Dirt or StructureTool.SkidTrail;
         bool building = structureTool is StructureTool.Sawmill or StructureTool.Depot;
-        int blocked = -1;
+        string problem = null;
         if (road && world.Map.IsValidTileId(roadStart)) {
             draw.AddCircleFilled(TileCentre(roadStart), Math.Max(3, mapGeometry.Cell * .4f), EditorStyle.Selection);
-            if (hovered >= 0) blocked = DrawStructureRoute(world, roadStart, hovered, structureTool == StructureTool.SkidTrail, checkPlacement: true);
+            if (hovered >= 0 && hovered != roadStart) {
+                var found = RouteProblem(world, roadStart, hovered);
+                DrawStructureRoute(world, roadStart, hovered, found);
+                problem = found?.Message;
+            }
         }
         if (hovered < 0) return;
-        bool fits = false;
         if (building) {
-            string problem = structureTool == StructureTool.Depot ? world.Logistics.DepotProblem(hovered) : world.Logistics.MillProblem(hovered);
-            fits = problem == null;
+            problem = structureTool == StructureTool.Depot ? world.Logistics.DepotProblem(hovered) : world.Logistics.MillProblem(hovered);
+            bool fits = problem == null;
             FootprintOutline(draw, hovered, EditorStyle.U(fits ? HudTheme.Good : HudTheme.Bad), 3);
             ImGui.SetTooltip(fits ? (structureTool == StructureTool.Depot ? "Telephely ide: kattints." : $"{industry.Label()} ide: kattints.")
                 : problem);
         }
         else if (road) ImGui.SetTooltip(roadStart < 0 ? "Kattints az út kezdőcsempéjére."
-            : blocked >= 0 ? $"A nyomvonal akadályba ütközik a #{blocked} csempén. Válassz másik végpontot."
-            : "Kattints a végcsempére · jobb gomb / Esc: befejezés");
-        if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) StructureClick(world, hovered, blocked, fits);
+            : problem ?? "Kattints a végcsempére · jobb gomb / Esc: befejezés");
+        if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) StructureClick(world, hovered, problem);
     }
 
     /// <summary>A click on the map with the current tool: select a tile, extend a road, or place a building where it fits.</summary>
-    internal void StructureClick(GameWorld world, int hovered, int blocked, bool fits)
+    internal void StructureClick(GameWorld world, int hovered, string problem)
     {
         if (structureTool == StructureTool.Select) { selectedTile = hovered; return; }
         bool road = structureTool is StructureTool.Macadam or StructureTool.Asphalt or StructureTool.Dirt or StructureTool.SkidTrail;
         if (road) {
             if (roadStart < 0) { roadStart = hovered; return; }
             if (hovered == roadStart) return;
-            if (blocked >= 0) { message = $"A nyomvonal nem építhető a #{blocked} csempén."; return; }
+            if (problem != null) { message = problem; return; }
             scene.EditWorld(scene => scene.Roads.Add(new RoadSegment { From = roadStart, To = hovered, Surface = structureTool.ToString() }));
             int from = roadStart; roadStart = hovered; // the next click continues the road from here
             ApplyScenario(world, $"Út: #{from} → #{hovered}. Kattints tovább a folytatáshoz; jobb gomb vagy Esc: befejezés.");
         }
-        else if (fits) {
+        else if (problem == null) {
             scene.EditWorld(scene => {
                 if (structureTool == StructureTool.Depot) scene.Depots.Add(hovered);
                 else { scene.Sawmills.Add(hovered); scene.IndustryKinds[hovered] = industry; }
@@ -224,21 +226,26 @@ internal sealed partial class MapEditorView
         }
     }
 
-    private int DrawStructureRoute(GameWorld world, int start, int end, bool trail, bool checkPlacement)
+    private void DrawStructureRoute(GameWorld world, int start, int end, RoadNetworkPlan.RouteProblem? problem = null)
     {
         var draw = ImGui.GetWindowDrawList();
-        int blocked = -1, previous = -1;
+        uint tint = problem == null ? EditorStyle.Selection : EditorStyle.U(HudTheme.Bad);
+        int previous = -1;
         foreach (var step in world.Map.BuildRoadPlan(world.Map.Tiles[start], world.Map.Tiles[end])) {
-            bool valid = !checkPlacement || (trail
-                ? world.Map.IsRoadTile(step.TileId) || world.Map.CanCarrySkidTrail(step.TileId)
-                : world.Map.CanBuildRoadStep(step));
-            if (!valid && blocked < 0) blocked = step.TileId;
-            uint tint = valid ? EditorStyle.Selection : EditorStyle.U(HudTheme.Bad);
             if (previous >= 0) draw.AddLine(TileCentre(previous), TileCentre(step.TileId), tint, 2);
-            if (!valid) draw.AddCircleFilled(TileCentre(step.TileId), Math.Max(2, mapGeometry.Cell * .25f), tint);
             previous = step.TileId;
         }
-        return blocked;
+        if (problem is { Tile: >= 0 } at) draw.AddCircleFilled(TileCentre(at.Tile), Math.Max(2, mapGeometry.Cell * .25f), tint);
+    }
+
+    private (object Key, RoadNetworkPlan.RouteProblem? Problem) route;
+    /// <summary>The simulation's own answer; asked again only when the stroke or the world changes.</summary>
+    private RoadNetworkPlan.RouteProblem? RouteProblem(GameWorld world, int from, int to)
+    {
+        var key = (world.Map, from, to, structureTool, world.Map.NavigationVersion, world.Forest.EditRevision, world.Logistics.OrderSiteVersion);
+        if (!key.Equals(route.Key)) route = (key, RoadNetworkPlan.Problem(world, from, to,
+            structureTool == StructureTool.SkidTrail ? null : Enum.Parse<RoadPaving>(structureTool.ToString())));
+        return route.Problem;
     }
 
     /// <summary>Two tabs: what is saved with the map, and what only happens in the test world.</summary>

@@ -42,6 +42,59 @@ public sealed class EditorConstructionTests
         }
     }
 
+    private static SimulationWorld HillyWorld()
+    {
+        int[] steps = { 4, 5, 6, 5, 5, 4, 5, 6, 6, 5, 4, 4, 5, 6, 5, 4, 5 };
+        var world = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (x, y) => Math.Max(steps[x], steps[(y * 3 + 2) % 17] - 1)));
+        world.Forest.Clear(); return world;
+    }
+
+    [Fact]
+    public void TheEditorOffersExactlyTheRoadsTheSimulationBuilds()
+    {
+        using var world = HillyWorld(); var map = world.Map;
+        int offered = 0, refused = 0;
+        for (int i = 0; i < 24; i++) {
+            int from = i * 37 % 256, to = Math.Clamp(from / 16 + i % 5 - 2, 0, 15) * 16 + Math.Clamp(from % 16 + i % 7 - 3, 0, 15);
+            if (from == to) continue;
+            var problem = RoadNetworkPlan.Problem(world, from, to, RoadPaving.Dirt);
+            using var fresh = HillyWorld();
+            fresh.QueueRoadPath(from, to, false, RoadPaving.Dirt); fresh.ExecutePendingCommands();
+            var plan = map.BuildRoadPlan(map.Tiles[from], map.Tiles[to]);
+            bool complete = plan.All(step => !fresh.Map.ChangesRoad(step, RoadPaving.Dirt));
+            Assert.True(complete == (problem == null), $"#{from} → #{to}: built {complete}, answer {problem?.Message ?? "none"}");
+            if (complete) offered++; else refused++;
+        }
+        Assert.True(offered > 3 && refused > 3, $"{offered} offered, {refused} refused");
+    }
+
+    [Fact]
+    public void ARoadWithoutALandingIsRefusedWithTheReason()
+    {
+        using var world = EmptyWorld(); Trees(world, 34);
+        Assert.Null(RoadNetworkPlan.Problem(world, 34, 34, RoadPaving.Dirt));
+        world.Map.GroundReserved = t => t is 18 or 33 or 35 or 50;
+        Assert.All(world.Map.BuildRoadPlan(world.Map.Tiles[34], world.Map.Tiles[34]), step => Assert.True(world.Map.CanBuildRoadStep(step)));   // the ground itself is fine
+        var problem = RoadNetworkPlan.Problem(world, 34, 34, RoadPaving.Dirt);
+        Assert.Contains("saranghely", problem!.Value.Message); Assert.Equal(-1, problem.Value.Tile);
+    }
+
+    [Fact]
+    public void ATrailIsOfferedOnlyWhereItReachesARoad()
+    {
+        using var world = EmptyWorld();
+        world.QueueRoadPath(34, 42, false, RoadPaving.Macadam); world.ExecutePendingCommands();
+        foreach (var (from, to) in new[] { (50, 98), (100, 104), (34, 98), (120, 200), (58, 61) }) {
+            using var fresh = EmptyWorld();
+            fresh.QueueRoadPath(34, 42, false, RoadPaving.Macadam); fresh.ExecutePendingCommands();
+            var marked = new WorkResult<int[]>(); SimulationWork.Complete(fresh.Map.MarkConnectedSkidTrailPathWork(from, to, marked));
+            Assert.Equal(marked.Value.Length > 0, RoadNetworkPlan.Problem(world, from, to, null) == null);
+        }
+        Assert.All(Enumerable.Range(100, 5), t => Assert.True(world.Map.CanCarrySkidTrail(t)));
+        Assert.Contains("nem ér el utat", RoadNetworkPlan.Problem(world, 100, 104, null)!.Value.Message);
+        Assert.Empty(world.Map.SkidTrailTiles);   // asking marks nothing
+    }
+
     [Trait("Category", "Slow")]
     [Theory]
     [InlineData((byte)RoadPaving.Dirt, "DirtBuild")]

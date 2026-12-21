@@ -514,7 +514,7 @@ partial class SimulationWorld
             if (!startingEstate && changes > 0 && !Fundable(RoadNetworkPlan.StrokeCost(this, changes, surface))) yield break;
             if (needsLanding) {
                 foreach (int unit in Logistics.ConstructionLandingWork(stroke.ToArray(), landing)) yield return unit;
-                if (landing.Value < 0) { Logistics.Status = "Az útépítéshez nincs szabad saranghely a nyomvonal mellett. A faanyag megőrzéséhez hagyj szabad területet."; yield break; }
+                if (landing.Value < 0) { Logistics.Status = RoadNetworkPlan.NoLanding; yield break; }
             }
         }
         var changed = new WorkResult<int[]>();

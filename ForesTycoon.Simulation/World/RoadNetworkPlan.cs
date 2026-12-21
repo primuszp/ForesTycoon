@@ -93,6 +93,28 @@ internal sealed class RoadNetworkPlan
             world.Logistics.OpeningBy(changes.Select(s => s.TileId), paving));
     }
 
+    internal const string NoLanding = "Az útépítéshez nincs szabad saranghely a nyomvonal mellett. A faanyag megőrzéséhez hagyj szabad területet.";
+
+    /// <summary>Why a stroke would not be built whole, and the tile that blocks it (-1: no single tile).</summary>
+    internal readonly record struct RouteProblem(int Tile, string Message);
+
+    /// <summary>The answer the road and trail commands act on, without changing the world. No paving asks about a skid trail; null means it can be built.</summary>
+    internal static RouteProblem? Problem(SimulationWorld world, int from, int to, RoadPaving? paving)
+    {
+        int blocked;
+        if (paving is { } surface) {
+            var estimate = Inspect(world, from, to, surface);
+            blocked = estimate.InvalidTile;
+            if (blocked < 0) return estimate.HasLanding ? null : new(-1, NoLanding);
+        } else {
+            var check = new WorkResult<(int Blocked, bool Connected)>();
+            SimulationWork.Complete(world.Map.CheckSkidTrailPathWork(from, to, check));
+            blocked = check.Value.Blocked;
+            if (blocked < 0) return check.Value.Connected ? null : new(-1, "A közelítőnyom nem ér el utat. Úthoz vagy úthoz kötött nyomhoz csatlakoztasd.");
+        }
+        return new(blocked, $"A nyomvonal nem építhető a #{blocked} csempén. Válassz másik végpontot.");
+    }
+
     internal static double StrokeCost(SimulationWorld world, int changes, RoadPaving paving) => changes == 0 ? 0
         : world.Logistics.Gameplay.Evaluate("road.buildCost", changes, RoadCosts.Build(paving, world.Tuning), (int)paving);
 
