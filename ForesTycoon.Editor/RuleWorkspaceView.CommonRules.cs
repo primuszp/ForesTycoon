@@ -88,7 +88,7 @@ internal sealed partial class RuleWorkspaceView
                 card.Draw(() => { if (pure) ResponseHeader(selected); else ProcessHeader(selected); BoundLine(world, key, selected.Kind, selected.ObjectId); },
                     () => {
                         var facts = pure ? ResponseFacts(selected) : ProcessFacts(selected);
-                        OverviewColumns(facts.Reads, () => DrawNumbers(key, behaviors.CommitEdit), facts.Targets);
+                        OverviewColumns(facts.Reads, () => DrawNumbers(key, () => { }), facts.Targets);
                         ImGui.Spacing();
                         if (ImGui.CollapsingHeader("Mikor fut, mire hat, ki használja?##rule-details")) FactsTable(facts);
                     },

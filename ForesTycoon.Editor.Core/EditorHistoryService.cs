@@ -24,7 +24,6 @@ internal sealed class EditorHistoryService<T> where T : notnull
     private readonly Func<T, T, string> describe;
     private readonly EditorHistory<T> history;
     private EditToken? active;
-    internal event Action? EditStarted;
     internal event Action<bool>? EditFinished;
     internal bool IsEditing => active != null;
     internal bool CanUndo => history.CanUndo;
@@ -65,8 +64,6 @@ internal sealed class EditorHistoryService<T> where T : notnull
         if (IsEditing) throw new InvalidOperationException("Előbb zárd le a folyamatban lévő szerkesztést.");
         Checkpoint();
         var edit = new EditToken(this, history.Current!.State, summary); active = edit;
-        try { EditStarted?.Invoke(); }
-        catch { active = null; throw; }
         return edit;
     }
 

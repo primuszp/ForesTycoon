@@ -15,10 +15,8 @@ internal sealed class EditorDocument
     internal WorldScenario? World { get; set; }
     internal PresentationBindings Presentation { get; set; } = new();
     internal EditorTuning Tuning { get; } = new();
-    private readonly EditorBuffer<RuleAuthoring> authoring = new(new(),
-        value => JsonSerializer.Serialize(value), json => JsonSerializer.Deserialize<RuleAuthoring>(json)!);
-    internal RuleAuthoring Authoring { get => authoring.Value; set => authoring.Load(value); }
-    internal BehaviorEditorState Behaviors { get; } = new();
+    internal RuleAuthoring Authoring { get; set; } = new();
+    internal BehaviorEditorState Behaviors { get; }
     internal DynamicsEditorState Dynamics { get; }
     internal RuleBookEditor RuleBook { get; }
     internal EditorDocumentHistory History { get; }
@@ -34,20 +32,19 @@ internal sealed class EditorDocument
 
     internal EditorDocument()
     {
-        Dynamics = new(CurrentProject);
+        void Execute(string summary, Action change) => History!.Execute(summary, change);
+        Behaviors = new(Execute);
+        Dynamics = new(CurrentProject, Execute);
         RuleBook = new(this);
         History = new(this);
         Scene = new(this);
         Library = new(this);
         Tuning.Changed += Invalidate;
-        authoring.Changing += Invalidate; authoring.Replaced += Invalidate;
         Behaviors.Changing += Invalidate; Behaviors.Replaced += Invalidate;
         Dynamics.Changing += Invalidate; Dynamics.Replaced += Invalidate;
     }
 
-    internal void EditAuthoring(Action<RuleAuthoring> change) => authoring.Execute("sablontár módosítása", change);
-    internal bool UndoAuthoring() => authoring.Undo();
-    internal bool RedoAuthoring() => authoring.Redo();
+    internal void EditAuthoring(Action<RuleAuthoring> change) => History.Execute("sablontár módosítása", () => { change(Authoring); Invalidate(); });
 
     internal void Invalidate()
     {

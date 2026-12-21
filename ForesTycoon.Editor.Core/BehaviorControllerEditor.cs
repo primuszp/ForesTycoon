@@ -21,25 +21,25 @@ internal sealed class BehaviorControllerEditor(BehaviorEditorState owner)
     {
         if (Find(kind) is { } existing) return existing;
         var controller = transportCycle && kind is "truck" or "forwarder" ? BehaviorController.TransportCycle(kind) : BehaviorController.TimedPause(kind);
-        owner.Remember(); owner.Draft.Controllers.Add(controller); return controller;
+        owner.Edit("munkaciklus létrehozása", () => owner.Draft.Controllers.Add(controller)); return controller;
     }
 
     internal void RestoreDefault(string kind, ulong? objectId)
     {
         if (!owner.Draft.Controllers.Any(c => c.Kind == kind && c.ObjectId == objectId)) return;
-        owner.Remember(); owner.Draft.Controllers.RemoveAll(c => c.Kind == kind && c.ObjectId == objectId);
+        owner.Edit("alapértelmezés visszaállítása", () => owner.Draft.Controllers.RemoveAll(c => c.Kind == kind && c.ObjectId == objectId));
     }
     internal void Delete(BehaviorController controller)
     {
-        Require(controller); owner.Remember(); owner.Draft.Controllers.Remove(controller);
+        Require(controller); owner.Edit("munkaciklus törlése", () => owner.Draft.Controllers.Remove(controller));
     }
     internal void Edit(BehaviorController controller, Action<BehaviorController> edit)
     {
-        Require(controller); owner.Remember(); edit(controller);
+        Require(controller); owner.Edit("munkaciklus módosítása", () => edit(controller));
     }
     internal void EditState(BehaviorController controller, BehaviorState state, Action<BehaviorState> edit)
     {
-        Require(controller, state); owner.Remember(); edit(state);
+        Require(controller, state); owner.Edit("állapot módosítása", () => edit(state));
     }
     internal void SetInitialState(BehaviorController controller, string stateId)
     {
@@ -54,15 +54,17 @@ internal sealed class BehaviorControllerEditor(BehaviorEditorState owner)
     {
         Require(controller); RequireRoom(CanAddState(controller));
         var state = new BehaviorState { Id = Guid.NewGuid().ToString("N")[..8], Name = "Új állapot", X = 250, Y = 60 + controller.States.Count * 100 };
-        owner.Remember(); controller.States.Add(state); return state;
+        owner.Edit("állapot hozzáadása", () => controller.States.Add(state)); return state;
     }
     internal bool DeleteState(BehaviorController controller, BehaviorState state)
     {
         Require(controller, state);
         if (controller.States.Count <= 1) return false;
-        owner.Remember(); controller.States.Remove(state);
-        foreach (var other in controller.States) other.Transitions.RemoveAll(t => t.Target == state.Id);
-        if (controller.InitialState == state.Id) controller.InitialState = controller.States[0].Id;
+        owner.Edit("állapot törlése", () => {
+            controller.States.Remove(state);
+            foreach (var other in controller.States) other.Transitions.RemoveAll(t => t.Target == state.Id);
+            if (controller.InitialState == state.Id) controller.InitialState = controller.States[0].Id;
+        });
         return true;
     }
 
@@ -70,45 +72,45 @@ internal sealed class BehaviorControllerEditor(BehaviorEditorState owner)
     {
         Require(controller, state); RequireRoom(CanAddTransition(state));
         var transition = new BehaviorTransition { Target = controller.States.First(s => s.Id != state.Id || controller.States.Count == 1).Id };
-        owner.Remember(); state.Transitions.Add(transition); return transition;
+        owner.Edit("átmenet hozzáadása", () => state.Transitions.Add(transition)); return transition;
     }
     internal void SetTarget(BehaviorController controller, BehaviorState state, BehaviorTransition transition, string target)
     {
         Require(controller, state, transition); RequireTarget(controller, target);
-        owner.Remember(); transition.Target = target;
+        owner.Edit("átmenet célja", () => transition.Target = target);
     }
     internal void DeleteTransition(BehaviorController controller, BehaviorState state, BehaviorTransition transition)
     {
-        Require(controller, state, transition); owner.Remember(); state.Transitions.Remove(transition);
+        Require(controller, state, transition); owner.Edit("átmenet törlése", () => state.Transitions.Remove(transition));
     }
     internal bool MoveTransitionUp(BehaviorController controller, BehaviorState state, BehaviorTransition transition)
     {
         Require(controller, state, transition);
         int index = state.Transitions.IndexOf(transition);
         if (index == 0) return false;
-        owner.Remember(); (state.Transitions[index - 1], state.Transitions[index]) = (state.Transitions[index], state.Transitions[index - 1]);
+        owner.Edit("átmenetek sorrendje", () => (state.Transitions[index - 1], state.Transitions[index]) = (state.Transitions[index], state.Transitions[index - 1]));
         return true;
     }
     internal BehaviorCondition AddCondition(BehaviorController controller, BehaviorState state, BehaviorTransition transition)
     {
         Require(controller, state, transition); RequireRoom(CanAddCondition(transition));
-        var condition = new BehaviorCondition(); owner.Remember(); transition.Conditions.Add(condition); return condition;
+        var condition = new BehaviorCondition(); owner.Edit("feltétel hozzáadása", () => transition.Conditions.Add(condition)); return condition;
     }
     internal bool DeleteCondition(BehaviorController controller, BehaviorState state, BehaviorTransition transition, BehaviorCondition condition)
     {
         Require(controller, state, transition, condition);
         if (transition.Conditions.Count <= 1) return false;
-        owner.Remember(); transition.Conditions.Remove(condition); return true;
+        owner.Edit("feltétel törlése", () => transition.Conditions.Remove(condition)); return true;
     }
     internal void SetTrigger(BehaviorController controller, BehaviorState state, BehaviorTransition transition, BehaviorCondition condition, BehaviorTrigger trigger)
     {
         Require(controller, state, transition, condition);
         if (!Enum.IsDefined(trigger)) throw new ArgumentOutOfRangeException(nameof(trigger));
-        owner.Remember(); condition.Trigger = trigger; condition.Value = 0;
+        owner.Edit("feltétel módosítása", () => { condition.Trigger = trigger; condition.Value = 0; });
     }
     internal void SetConditionValue(BehaviorController controller, BehaviorState state, BehaviorTransition transition, BehaviorCondition condition, double value)
     {
-        Require(controller, state, transition, condition); owner.Remember(); condition.Value = value;
+        Require(controller, state, transition, condition); owner.Edit("feltétel módosítása", () => condition.Value = value);
     }
 
     private static void RequireRoom(bool room)

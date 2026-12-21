@@ -254,17 +254,16 @@ public sealed class EditorSceneCommandsTests
     }
 
     [Fact]
-    public void LibraryImportsAreAtomicAndUseAnIndependentUndoScope()
+    public void LibraryImportsAreAtomicAndUndoable()
     {
         var document = Open(); var graph = new BehaviorGraph { Id = "template", Name = "template" };
         document.Library.Store(graph); graph.Name = "external change";
         string library = document.Library.Export(); Assert.Equal("template", document.Library.Templates[0].Name);
-        document.Scene.PaintSprings(new[] { 3 }, 300); document.History.Undo();
         document.Library.Import(library); Assert.Equal(2, document.Library.Templates.Count);
-        Assert.True(document.History.CanRedo); Assert.True(document.Library.Undo()); Assert.Single(document.Library.Templates);
+        Assert.NotNull(document.History.Undo()); Assert.Single(document.Library.Templates);
         string before = document.Revision();
         Assert.Throws<System.IO.InvalidDataException>(() => document.Library.Import("{\"schema\":\"forest-rule-template-library\",\"templates\":[{}]}"));
-        Assert.Equal(before, document.Revision()); Assert.True(document.Library.Redo()); Assert.Equal(2, document.Library.Templates.Count);
+        Assert.Equal(before, document.Revision()); Assert.NotNull(document.History.Redo()); Assert.Equal(2, document.Library.Templates.Count);
     }
 
     [Fact]
@@ -272,7 +271,7 @@ public sealed class EditorSceneCommandsTests
     {
         var document = Open(); document.History.Checkpoint(force: true);
         document.Library.Store(new BehaviorGraph { Id = "template", Name = "template" });
-        Assert.True(document.History.Checkpoint());
+        Assert.False(document.History.Checkpoint());   // the command was already its own step
         Assert.NotNull(document.History.Undo()); Assert.Empty(document.Library.Templates);
         Assert.NotNull(document.History.Redo()); Assert.Single(document.Library.Templates);
     }
@@ -280,12 +279,12 @@ public sealed class EditorSceneCommandsTests
     [Fact]
     public void DynamicsCommandsGuardReferencesAndKeepTheRateGraphAttached()
     {
-        var dynamics = new DynamicsEditorState(); string id = dynamics.CreateStock(); string flowId = dynamics.CreateFlow(id);
+        var document = Open(); var dynamics = document.Dynamics; string id = dynamics.CreateStock(); string flowId = dynamics.CreateFlow(id);
         var stock = dynamics.Draft.Stocks[0]; var flow = dynamics.Draft.Flows[0];
         Assert.Throws<InvalidOperationException>(() => dynamics.DeleteStock(stock));
         dynamics.EditFlow(flow, value => value.Name = "renamed");
         Assert.Same(flow.Rate, dynamics.Equation.Draft.Graphs[0]);
-        Assert.True(dynamics.Undo()); Assert.NotEqual("renamed", dynamics.Draft.Flows[0].Name);
+        Assert.NotNull(document.History.Undo()); Assert.NotEqual("renamed", dynamics.Draft.Flows[0].Name);
         Assert.Same(dynamics.Draft.Flows[0].Rate, dynamics.Equation.Draft.Graphs[0]);
         dynamics.DeleteFlow(flowId); stock = dynamics.Draft.Stocks[0]; dynamics.DeleteStock(stock); Assert.Empty(dynamics.Draft.Stocks);
         Assert.Throws<InvalidOperationException>(() => dynamics.EditStock(stock, value => value.Name = "stale"));
@@ -317,14 +316,14 @@ public sealed class EditorSceneCommandsTests
     }
 
     [Fact]
-    public void DesignerNotesAreSavedAsAuthoringAndUseTheLibraryHistory()
+    public void DesignerNotesAreSavedAsAuthoringAndUndoable()
     {
         var document = Open(); string revision = document.Revision();
         document.Library.SetNotes("rule", "design note");
         Assert.NotEqual(revision, document.Revision());
         Assert.Equal("design note", RuleProject.FromJson(document.Capture().ToJson()).Authoring!.Entries["rule"].Notes);
-        Assert.True(document.Library.Undo()); Assert.Equal("", document.Library.Notes("rule"));
-        Assert.True(document.Library.Redo()); Assert.Equal("design note", document.Library.Notes("rule"));
+        Assert.NotNull(document.History.Undo()); Assert.Equal("", document.Library.Notes("rule"));
+        Assert.NotNull(document.History.Redo()); Assert.Equal("design note", document.Library.Notes("rule"));
     }
 
     [Fact]

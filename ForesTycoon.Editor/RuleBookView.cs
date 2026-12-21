@@ -36,7 +36,7 @@ internal sealed partial class RuleBookView
     }
     internal void Reset(RuleProject project) { LoadRuleBook(project); ResetCalculation(); }
     internal void ResetCalculation() { ruleBookError = null; state.ExpressionKey = null; }
-    internal void CommitEdit() => expressionEditor.CommitEdit();
+    internal void EndDrag() => expressionEditor.EndDrag();
     private IReadOnlyList<RuleFieldUse> FieldUses(IReadOnlyList<WorldRule> rules) => context.Book.FieldUses();
     private void OtherWriters(GameWorld world, WorldRule rule) => overview.DrawSharedWriters(rule);
     private bool ObjectFieldPicker(string label, string scope, string current, string[] choices, Action<string> set, bool empty = false)

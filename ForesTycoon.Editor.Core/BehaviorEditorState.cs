@@ -6,7 +6,7 @@ using ForesTycoon.Rules;
 
 namespace ForesTycoon.Editor.Core;
 
-/// <summary>Owns behavior drafts, local history and validation. It has no dependency on a UI or a sandbox clock.</summary>
+/// <summary>Owns behavior drafts and validation; the document owns the history. It has no dependency on a UI or a sandbox clock.</summary>
 internal sealed class BehaviorEditorState
 {
     private readonly EditorBuffer<BehaviorModel> buffer = new(new(), model => model.ToJson(), BehaviorModel.FromJson);
@@ -23,16 +23,15 @@ internal sealed class BehaviorEditorState
     internal BehaviorControllerEditor Controllers { get; }
     internal event Action? Changing;
     internal event Action? Replaced;
-    internal event Action? EditStarted;
-    internal event Action<bool>? EditFinished;
+    private readonly Action<string, Action> execute;
 
-    internal BehaviorEditorState()
+    /// <param name="execute">Records a named step and rolls it back when it fails; without a document the change just runs.</param>
+    internal BehaviorEditorState(Action<string, Action>? execute = null)
     {
+        this.execute = execute ?? ((_, change) => change());
         Graphs = new(this); Controllers = new(this);
         buffer.Changing += () => { Version++; Changing?.Invoke(); };
         buffer.Replaced += () => { Version++; ClearValidation(); Replaced?.Invoke(); };
-        buffer.EditStarted += () => EditStarted?.Invoke();
-        buffer.EditFinished += cancelled => EditFinished?.Invoke(cancelled);
     }
 
     internal void Configure(BehaviorHook[] hooks, HashSet<string> keys, Func<string, double> reader)
@@ -51,17 +50,13 @@ internal sealed class BehaviorEditorState
         _ = new CompiledBehaviorModel(value, Hooks, NamedKeys, key => read(key));
         var copy = value.Clone(); copy.Version = 3; buffer.Load(copy);
     }
-    internal void Remember() => buffer.Remember();
-    internal bool Undo() => buffer.Undo();
-    internal bool Redo() => buffer.Redo();
-    internal EditorEdit BeginEdit(string summary) => buffer.BeginEdit(summary);
-    internal bool CommitEdit() => buffer.CommitEdit();
+    internal void Edit(string summary, Action change) => execute(summary, () => { change(); buffer.Touch(); });
 
     internal RuleTemplate Instantiate(RuleTemplate template, ulong? objectId)
     {
-        // Clone and check the template before changing the draft or discarding its redo history.
+        // Clone and check the template before changing the draft or discarding the redo history.
         var instance = AuthoringOperations.PrepareInstance(template, objectId);
-        Remember(); AuthoringOperations.InstallInstance(Draft, instance); return instance;
+        Edit("sablon beillesztése", () => AuthoringOperations.InstallInstance(Draft, instance)); return instance;
     }
 
     internal void Validate()

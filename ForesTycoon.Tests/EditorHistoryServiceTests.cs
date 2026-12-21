@@ -33,6 +33,48 @@ public sealed class EditorHistoryServiceTests
     }
 
     [Fact]
+    public void OnlyTheDocumentKeepsAHistory()
+    {
+        const BindingFlags all = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        var owners = typeof(EditorDocument).Assembly.GetTypes().Concat(typeof(RuleEditorView).Assembly.GetTypes())
+            .Where(type => type.GetFields(all).Any(f => f.FieldType.IsGenericType && f.FieldType.GetGenericTypeDefinition() == typeof(EditorHistoryService<>)))
+            .Where(type => !type.IsNested).Select(type => type.Name);
+        Assert.Equal(new[] { nameof(EditorDocumentHistory) }, owners);
+    }
+
+    [Fact]
+    public void ANodeDragIsOneDocumentStep()
+    {
+        var document = Document(); var graph = document.Behaviors.Draft.Graphs[0]; float start = graph.Nodes[0].X;
+        document.History.BeginEdit("");   // the mouse gesture of the page
+        for (int i = 1; i <= 30; i++) document.Behaviors.Graphs.EditNode(graph, graph.Nodes[0], n => n.X++);
+        document.History.CommitEdit(); Assert.Equal(2, document.History.Count);
+        Assert.NotNull(document.History.Undo()); Assert.Equal(start, document.Behaviors.Draft.Graphs[0].Nodes[0].X);
+        Assert.NotNull(document.History.Redo()); Assert.Equal(start + 30, document.Behaviors.Draft.Graphs[0].Nodes[0].X);
+    }
+
+    [Fact]
+    public void AFailedFlowEditLeavesTheModelUntouched()
+    {
+        var document = Document(); document.Dynamics.CreateStock(); document.Dynamics.CreateFlow(null); document.History.Checkpoint();
+        string before = document.Capture().ToJson(); int steps = document.History.Count;
+        Assert.Throws<InvalidOperationException>(() => document.Dynamics.EditFlow(document.Dynamics.Flows[0], flow => { flow.Name = "half"; throw new InvalidOperationException(); }));
+        Assert.Equal(before, document.Capture().ToJson()); Assert.Equal(steps, document.History.Count); Assert.False(document.History.IsEditing);
+    }
+
+    [Fact]
+    public void UndoingAnEquationEditKeepsTheBoundGraph()
+    {
+        var document = Document(); var dynamics = document.Dynamics; dynamics.CreateStock(); dynamics.CreateFlow(null);
+        string flow = dynamics.CreateFlow(null); document.History.Checkpoint();
+        var graph = dynamics.Equation.Draft.Graphs[0]; dynamics.Equation.Graphs.EditNode(graph, graph.Nodes[0], n => n.Value = 3);
+        Assert.NotNull(document.History.Undo()); Assert.Equal(flow, dynamics.BoundFlow);
+        Assert.Equal(1, dynamics.Draft.Flows[1].Rate.Nodes[0].Value); Assert.Same(dynamics.Draft.Flows[1].Rate, dynamics.Equation.Draft.Graphs[0]);
+        Assert.NotNull(document.History.Redo());
+        Assert.Equal(3, dynamics.Draft.Flows[1].Rate.Nodes[0].Value); Assert.Same(dynamics.Draft.Flows[1].Rate, dynamics.Equation.Draft.Graphs[0]);
+    }
+
+    [Fact]
     public void ManyUpdatesFormOneStepAndUndoClosesAnUnfinishedGesture()
     {
         int value = 0;
@@ -81,11 +123,12 @@ public sealed class EditorHistoryServiceTests
     [Fact]
     public void ReloadAbandonsStaleHandlesAndKeepsTheNewDocumentsValue()
     {
-        var buffer = Numbers(); using var old = buffer.BeginEdit("old"); old.Apply(() => buffer.Value.Add(1));
-        buffer.Load(new() { 9 });
+        int value = 0; var history = new EditorHistoryService<int>(() => value, v => value = v); history.Reset();
+        using var old = history.BeginEdit("old"); old.Apply(() => value = 1);
+        value = 9; history.Reset();
         Assert.False(old.IsActive); Assert.False(old.Cancel()); Assert.False(old.Commit());
-        Assert.Throws<InvalidOperationException>(() => old.Apply(() => buffer.Value.Add(2)));
-        Assert.Equal(new[] { 9 }, buffer.Value); Assert.False(buffer.Undo()); Assert.False(buffer.Redo());
+        Assert.Throws<InvalidOperationException>(() => old.Apply(() => value = 2));
+        Assert.Equal(9, value); Assert.False(history.Undo()); Assert.False(history.Redo());
     }
 
     [Fact]
@@ -141,15 +184,12 @@ public sealed class EditorHistoryServiceTests
     }
 
     [Fact]
-    public void CancellingOrUndoingMapEditsKeepsAnUnchangedGraphsLocalRedo()
+    public void CancellingOrUndoingMapEditsKeepsTheUnchangedGraphObject()
     {
         var document = Document(); var graph = document.Behaviors.Draft.Graphs[0];
-        document.Behaviors.Remember(); graph.Nodes[0].Value = 2; Assert.True(document.Behaviors.Undo());
-        graph = document.Behaviors.Draft.Graphs[0]; document.History.Reset();
         using (var edit = document.History.BeginEdit("cancel")) { edit.Apply(() => document.World!.SoilPaint[1] = "soil"); edit.Cancel(); }
         document.History.Edit("paint", () => document.World!.SoilPaint[2] = "soil");
         Assert.NotNull(document.History.Undo()); Assert.Same(graph, document.Behaviors.Draft.Graphs[0]);
-        Assert.True(document.Behaviors.Redo()); Assert.Equal(2, document.Behaviors.Draft.Graphs[0].Nodes[0].Value);
     }
 
     [Fact]
@@ -173,55 +213,15 @@ public sealed class EditorHistoryServiceTests
     }
 
     [Fact]
-    public void AFlowEquationGestureIsOneStepInBothItsEquationAndDynamicsHistory()
+    public void CancellingAnEquationGesturePreservesRedoAndTheLiveBinding()
     {
-        var dynamics = Dynamics(); string flow = dynamics.BoundFlow!;
-        using (var edit = dynamics.Equation.BeginEdit("drag")) {
-            for (int i = 1; i <= 30; i++) { int next = i; edit.Apply(() => dynamics.Equation.Draft.Graphs[0].Nodes[0].X = next); }
-            edit.Commit();
-        }
-        Assert.True(dynamics.Undo()); Assert.Equal(40, dynamics.Draft.Flows[0].Rate.Nodes[0].X);
-        Assert.True(dynamics.Redo()); Assert.Equal(30, dynamics.Draft.Flows[0].Rate.Nodes[0].X);
-        Assert.Equal(flow, dynamics.BoundFlow); Assert.Same(dynamics.Draft.Flows[0].Rate, dynamics.Equation.Draft.Graphs[0]);
-        Assert.True(dynamics.Undo()); Assert.True(dynamics.Undo()); Assert.Empty(dynamics.Draft.Flows);
-    }
-
-    [Fact]
-    public void CancellingAnEquationGesturePreservesParentRedoAndTheLiveBinding()
-    {
-        var dynamics = Dynamics(); var node = dynamics.Equation.Draft.Graphs[0].Nodes[0];
-        using (var edit = dynamics.Equation.BeginEdit("first")) { edit.Apply(() => node.Value = 2); edit.Commit(); }
-        Assert.True(dynamics.Undo());
-        using (var edit = dynamics.Equation.BeginEdit("cancel")) { edit.Apply(() => dynamics.Equation.Draft.Graphs[0].Nodes[0].Value = 9); edit.Cancel(); }
+        var document = Document(); var dynamics = document.Dynamics; dynamics.CreateStock(); dynamics.CreateFlow(null);
+        void Set(double value) => dynamics.Equation.Graphs.EditNode(dynamics.Equation.Draft.Graphs[0], dynamics.Equation.Draft.Graphs[0].Nodes[0], n => n.Value = value);
+        Set(2); Assert.Equal("csomópont módosítása", document.History.UndoSummary); Assert.NotNull(document.History.Undo());
+        using (var edit = document.History.BeginEdit("cancel")) { Set(9); edit.Cancel(); }
         Assert.Equal(1, dynamics.Draft.Flows[0].Rate.Nodes[0].Value);
-        Assert.True(dynamics.Redo()); Assert.Equal(2, dynamics.Draft.Flows[0].Rate.Nodes[0].Value);
+        Assert.NotNull(document.History.Redo()); Assert.Equal(2, dynamics.Draft.Flows[0].Rate.Nodes[0].Value);
         Assert.Same(dynamics.Draft.Flows[0].Rate, dynamics.Equation.Draft.Graphs[0]);
-    }
-
-    [Fact]
-    public void CreatingAnotherFlowClosesTheEquationGestureBeforeRecordingTheNewFlow()
-    {
-        var dynamics = Dynamics();
-        using var edit = dynamics.Equation.BeginEdit("rate");
-        edit.Apply(() => dynamics.Equation.Draft.Graphs[0].Nodes[0].Value = 3);
-        dynamics.CreateFlow(dynamics.Draft.Stocks[0].Id);
-        Assert.False(edit.IsActive); Assert.Equal(2, dynamics.Draft.Flows.Count);
-        Assert.True(dynamics.Undo()); Assert.Single(dynamics.Draft.Flows); Assert.Equal(3, dynamics.Draft.Flows[0].Rate.Nodes[0].Value);
-        Assert.True(dynamics.Undo()); Assert.Equal(1, dynamics.Draft.Flows[0].Rate.Nodes[0].Value);
-    }
-
-    [Fact]
-    public void ReloadingDynamicsDuringAnEquationGestureInvalidatesItsOldHandle()
-    {
-        var dynamics = Dynamics(); using var edit = dynamics.Equation.BeginEdit("old");
-        edit.Apply(() => dynamics.Equation.Draft.Graphs[0].Nodes[0].Value = 3);
-        var replacement = dynamics.Capture(); replacement.Flows[0].Rate.Nodes[0].Value = 9;
-        dynamics.Load(replacement);
-        Assert.False(edit.IsActive); Assert.False(edit.Cancel()); Assert.Equal(9, dynamics.Draft.Flows[0].Rate.Nodes[0].Value);
-        Assert.False(dynamics.Undo()); Assert.Same(dynamics.Draft.Flows[0].Rate, dynamics.Equation.Draft.Graphs[0]);
-        using var next = dynamics.Equation.BeginEdit("new");
-        next.Apply(() => dynamics.Equation.Draft.Graphs[0].Nodes[0].Value = 10); next.Commit();
-        Assert.True(dynamics.Undo()); Assert.Equal(9, dynamics.Draft.Flows[0].Rate.Nodes[0].Value);
     }
 
     [Fact]
@@ -250,7 +250,6 @@ public sealed class EditorHistoryServiceTests
         Assert.Equal(1.21, document.Tuning.Get("DieselPrice")); Assert.True(view.CanUndo);
     }
 
-    private static EditorBuffer<List<int>> Numbers() => new(new(), v => System.Text.Json.JsonSerializer.Serialize(v), s => System.Text.Json.JsonSerializer.Deserialize<List<int>>(s)!);
     private static EditorDocument Document()
     {
         var document = new EditorDocument();
@@ -258,8 +257,6 @@ public sealed class EditorHistoryServiceTests
             Id = "graph", Hook = "formula", Kind = "world", Output = "value", Nodes = new() { new() { Id = "value", Operation = BehaviorOperation.Constant, Value = 1 } } } } } });
         return document;
     }
-    private static DynamicsEditorState Dynamics()
-    { var state = new DynamicsEditorState(); string stock = state.CreateStock(); state.CreateFlow(stock); return state; }
     private static object? Invoke(object target, string name, params object[] args) => target.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(target, args);
     private static T Field<T>(object target, string name) {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;

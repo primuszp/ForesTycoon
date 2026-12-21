@@ -31,7 +31,7 @@ internal sealed partial class RuleEditorView
 
     private void CompleteEdits()
     {
-        ruleWorkspace.CommitEdits();
+        ruleWorkspace.EndDrag();
         history.CommitEdit();
     }
 

@@ -75,7 +75,7 @@ internal sealed class EditorDocumentHistory
         _ = GameTuning.FromOverrides(tuning);
         document.Presentation = book.Presentation.Clone();
         document.World = map; document.Tuning.Replace(tuning);
-        // Unrelated local histories and object references survive a map or tuning undo/cancel.
+        // Unrelated object references survive a map or tuning undo/cancel.
         bool Different<T>(T current, T saved) => JsonSerializer.Serialize(current) != JsonSerializer.Serialize(saved);
         if (Different(document.Rules, book.Rules)) document.Rules = book.Rules;
         if (Different(document.Fields, book.Fields)) document.Fields = book.Fields;

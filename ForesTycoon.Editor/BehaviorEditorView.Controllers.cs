@@ -10,7 +10,7 @@ namespace ForesTycoon.Editor
     {
         private ref string selectedController => ref viewState.SelectedController;
         private ref string selectedState => ref viewState.SelectedState;
-        internal void SelectControllerById(string id) { if (selectedController != id) CommitEdit(); selectedController = id; selectedGraph = null; selectedState = model.Controllers.Find(c => c.Id == id)?.InitialState; }
+        internal void SelectControllerById(string id) { if (selectedController != id) EndDrag(); selectedController = id; selectedGraph = null; selectedState = model.Controllers.Find(c => c.Id == id)?.InitialState; }
         internal void RestoreController(string kind, ulong? id) { controllers.RestoreDefault(kind, id); selectedController = null; }
         private static readonly string[] ActionNames = { "Automatikus munkavégzés", "Várakozás", "Hazatérés kérése", "Csak felrakodás", "Csak lerakodás", "Csak haladás", "Indulás a rakománnyal" };
         private static readonly string[] TriggerNames = { "Mindig", "Állapotban eltelt idő (s)", "Rakomány legalább (m³)", "Rakomány kisebb (m³)",
@@ -66,8 +66,9 @@ namespace ForesTycoon.Editor
                 bool over = hover && io.MousePos.X >= p.X && io.MousePos.Y >= p.Y && io.MousePos.X <= p.X + box.X && io.MousePos.Y <= p.Y + box.Y;
                 if (over && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) { selectedState = dragging = state.Id; }
                 if (dragging == state.Id && ImGui.IsMouseDragging(ImGuiMouseButton.Left) && io.MouseDelta != Vec2.Zero) {
-                    layoutEdit ??= editorState.BeginEdit("munkaciklus elrendezése");
-                    layoutEdit.Apply(() => { state.X += io.MouseDelta.X / zoom; state.Y += io.MouseDelta.Y / zoom; });
+                    float x = state.X, y = state.Y;
+                    undoDrag ??= () => { state.X = x; state.Y = y; };
+                    editorState.Edit("munkaciklus elrendezése", () => { state.X += io.MouseDelta.X / zoom; state.Y += io.MouseDelta.Y / zoom; });
                 }
                 draw.AddRectFilled(p, p + box, EditorStyle.NodeBodyHover, 5);
                 draw.AddRect(p, p + box, selectedState == state.Id ? EditorStyle.Selection : EditorStyle.U(HudTheme.Muted), 5, ImDrawFlags.None, active.Contains(state.Id) ? 3 : 1);
@@ -78,8 +79,8 @@ namespace ForesTycoon.Editor
                     (controller.InitialState == state.Id ? "KEZDŐ " : "") + (active.Contains(state.Id) ? " · FUT" : ""));
                 draw.PopClipRect();
             }
-            if (ImGui.IsKeyPressed(ImGuiKey.Escape)) CancelLayoutEdit();
-            else if (!ImGui.IsMouseDown(ImGuiMouseButton.Left)) CommitEdit();
+            if (ImGui.IsKeyPressed(ImGuiKey.Escape)) CancelDrag();
+            else if (!ImGui.IsMouseDown(ImGuiMouseButton.Left)) EndDrag();
             draw.PopClipRect();
         }
         private void ControllerInspector(BehaviorController controller, GameWorld world)

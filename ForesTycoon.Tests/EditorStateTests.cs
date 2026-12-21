@@ -10,10 +10,9 @@ public sealed class EditorStateTests
     public void EveryBehaviorEditIncludingALayoutDragAdvancesTheVersion()
     {
         var (state, _) = Equation(); long start = state.Version;
-        using (var drag = state.BeginEdit("elrendezés")) { drag.Apply(() => state.Draft.Graphs[0].Nodes[0].X += 5); drag.Commit(); }
+        state.Edit("elrendezés", () => state.Draft.Graphs[0].Nodes[0].X += 5);
         long dragged = state.Version; Assert.True(dragged > start);
-        Assert.True(state.Undo()); Assert.True(state.Version > dragged);
-        long undone = state.Version; state.LoadDraft(state.Capture()); Assert.True(state.Version > undone);
+        state.LoadDraft(state.Capture()); Assert.True(state.Version > dragged);
     }
 
     [Fact]
@@ -21,7 +20,7 @@ public sealed class EditorStateTests
     {
         var (state, _) = Equation(); state.Validate(); var first = state.Compiled;
         state.Validate(); Assert.Same(first, state.Compiled);
-        using (var drag = state.BeginEdit("elrendezés")) { drag.Apply(() => state.Draft.Graphs[0].Nodes[0].X += 5); drag.Commit(); }
+        state.Edit("elrendezés", () => state.Draft.Graphs[0].Nodes[0].X += 5);
         state.Validate(); Assert.NotSame(first, state.Compiled);
     }
 
@@ -30,7 +29,7 @@ public sealed class EditorStateTests
     {
         var state = Dynamics(); long start = state.Version;
         state.EditStock(state.Stocks[0], s => s.Initial = 4); long stock = state.Version; Assert.True(stock > start);
-        state.Equation.Remember(); state.Equation.Draft.Graphs[0].Nodes[0].Value = 3; Assert.True(state.Version > stock);
+        state.Equation.Edit("teszt", () => { state.Equation.Draft.Graphs[0].Nodes[0].Value = 3; }); Assert.True(state.Version > stock);
     }
 
     [Fact]
@@ -71,81 +70,51 @@ public sealed class EditorStateTests
     }
 
     [Fact]
-    public void BeforeEditHistorySupportsUndoRedoBranchingAndIgnoresUnchangedSnapshots()
+    public void CapturesAndLoadedModelsAreIndependentAndReadsAnnounceNoChange()
     {
-        var buffer = Numbers();
-        for (int i = 0; i < 10; i++) buffer.Remember();
-        Assert.False(buffer.Undo());
-        buffer.Remember(); buffer.Value.Add(1);
-        buffer.Remember(); buffer.Value.Add(2);
-        Assert.True(buffer.Undo()); Assert.Equal(new[] { 1 }, buffer.Value);
-        Assert.True(buffer.Redo()); Assert.Equal(new[] { 1, 2 }, buffer.Value);
-        Assert.True(buffer.Undo());
-        buffer.Remember(); buffer.Value.Add(3);
-        Assert.False(buffer.Redo());
-        Assert.True(buffer.Undo()); Assert.Equal(new[] { 1 }, buffer.Value);
-        Assert.True(buffer.Redo()); Assert.Equal(new[] { 1, 3 }, buffer.Value);
-    }
-
-    [Fact]
-    public void LocalHistoryIsBoundedAndLoadingAnotherDocumentClearsIt()
-    {
-        var buffer = Numbers(3);
-        for (int i = 1; i <= 10; i++) { buffer.Remember(); buffer.Value.Add(i); }
-        Assert.True(buffer.Undo()); Assert.Equal(9, buffer.Value.Count);
-        Assert.True(buffer.Undo()); Assert.Equal(8, buffer.Value.Count);
-        Assert.False(buffer.Undo());
-        buffer.Load(new() { 20 });
-        Assert.False(buffer.Undo()); Assert.False(buffer.Redo()); Assert.Equal(new[] { 20 }, buffer.Value);
-    }
-
-    [Fact]
-    public void CapturesAndLoadedModelsAreIndependentAndSnapshotReadsDoNotChangeHistory()
-    {
-        var buffer = Numbers(); var source = new List<int> { 1 };
+        var buffer = new EditorBuffer<List<int>>(new(), value => JsonSerializer.Serialize(value), json => JsonSerializer.Deserialize<List<int>>(json)!);
+        var source = new List<int> { 1 };
         buffer.Load(source); source.Add(2);
-        buffer.Remember(); buffer.Value.Add(3);
-        Assert.True(buffer.Undo());
         int changes = 0; buffer.Changing += () => changes++;
         var copy = buffer.Capture(); copy.Add(99);
         Assert.Equal(new[] { 1 }, buffer.Value); Assert.Equal(0, changes);
-        Assert.True(buffer.Redo()); Assert.Equal(new[] { 1, 3 }, buffer.Value);
+        buffer.Touch(); Assert.Equal(1, changes);
     }
 
     [Fact]
     public void RepairableGraphsCanBeLoadedEditedAndUndoneWithoutCompilingThem()
     {
-        var (state, _) = Equation();
+        var document = EquationDocument(); var state = document.Behaviors;
         var incomplete = state.Capture(); incomplete.Graphs[0].Output = "missing";
-        state.LoadDraft(incomplete);
-        state.Remember(); state.Draft.Graphs[0].Output = "rate";
-        Assert.True(state.Undo()); Assert.Equal("missing", state.Draft.Graphs[0].Output);
+        state.LoadDraft(incomplete); document.History.Reset();
+        state.Edit("teszt", () => { state.Draft.Graphs[0].Output = "rate"; });
+        Assert.NotNull(document.History.Undo()); Assert.Equal("missing", state.Draft.Graphs[0].Output);
         state.Validate(); Assert.NotNull(state.Error); Assert.Null(state.Compiled);
-        Assert.True(state.Redo()); state.Validate(); Assert.Null(state.Error); Assert.NotNull(state.Compiled);
+        Assert.NotNull(document.History.Redo()); state.Validate(); Assert.Null(state.Error); Assert.NotNull(state.Compiled);
     }
 
     [Fact]
     public void RejectedValidatedLoadPreservesTheWorkingGraphAndItsHistory()
     {
-        var (state, _) = Equation();
-        state.Remember(); state.Draft.Graphs[0].Nodes[0].Value = 3;
+        var document = EquationDocument(); var state = document.Behaviors;
+        state.Edit("teszt", () => { state.Draft.Graphs[0].Nodes[0].Value = 3; });
         var invalid = state.Capture(); invalid.Graphs[0].Output = "missing";
         Assert.Throws<InvalidDataException>(() => state.Load(invalid));
         Assert.Equal(3, state.Draft.Graphs[0].Nodes[0].Value);
-        Assert.True(state.Undo()); Assert.Equal(1, state.Draft.Graphs[0].Nodes[0].Value);
+        Assert.NotNull(document.History.Undo()); Assert.Equal(1, state.Draft.Graphs[0].Nodes[0].Value);
     }
 
     [Fact]
     public void BehaviorHistoryRestoresControllerTransitionsAndObjectSpecificBindings()
     {
-        var (state, _) = Equation();
+        var document = EquationDocument(); var state = document.Behaviors;
         var source = state.Capture();
         var controller = BehaviorController.TimedPause("truck"); controller.ObjectId = 7;
-        source.Controllers.Add(controller); state.LoadDraft(source);
+        source.Controllers.Add(controller); state.LoadDraft(source); document.History.Reset();
         string original = state.Capture().ToJson();
-        state.Remember(); state.Draft.Controllers.Clear(); state.Draft.Graphs[0].ObjectId = 42;
-        Assert.True(state.Undo()); Assert.Equal(original, state.Capture().ToJson());
-        Assert.True(state.Redo()); Assert.Empty(state.Draft.Controllers); Assert.Equal(42UL, state.Draft.Graphs[0].ObjectId);
+        state.Edit("teszt", () => { state.Draft.Controllers.Clear(); state.Draft.Graphs[0].ObjectId = 42; });
+        Assert.NotNull(document.History.Undo()); Assert.Equal(original, state.Capture().ToJson());
+        Assert.NotNull(document.History.Redo()); Assert.Empty(state.Draft.Controllers); Assert.Equal(42UL, state.Draft.Graphs[0].ObjectId);
     }
 
     [Fact]
@@ -172,48 +141,38 @@ public sealed class EditorStateTests
     {
         var (state, _) = Equation(); state.Validate();
         var compiled = state.Compiled;
-        // Every editor command announces itself (Remember, Execute or a gesture's Apply) before it mutates the draft.
-        state.Remember(); state.Draft.Graphs[0].Output = "missing";
+        // Every editor command announces itself with the change.
+        state.Edit("teszt", () => { state.Draft.Graphs[0].Output = "missing"; });
         state.Validate(); Assert.NotNull(state.Error); Assert.Null(state.Compiled);
-        state.Remember(); state.Draft.Graphs[0].Output = "rate";
+        state.Edit("teszt", () => { state.Draft.Graphs[0].Output = "rate"; });
         state.Validate(); Assert.Null(state.Error); Assert.NotSame(compiled, state.Compiled);
     }
 
     [Fact]
     public void FlowEquationEditsImmediatelyBelongToTheDocumentAndCaptureIsPure()
     {
-        var state = Dynamics();
-        state.Equation.Remember(); state.Equation.Draft.Graphs[0].Nodes[0].Value = 3;
+        var document = FlowDocument(); var state = document.Dynamics;
+        state.Equation.Edit("teszt", () => { state.Equation.Draft.Graphs[0].Nodes[0].Value = 3; });
         Assert.Same(state.Draft.Flows[0].Rate, state.Equation.Draft.Graphs[0]);
         int changes = 0; state.Changing += () => changes++;
         for (int i = 0; i < 5; i++) Assert.Equal(3, state.Capture().Flows[0].Rate.Nodes[0].Value);
         Assert.Equal(0, changes);
-        Assert.True(state.Undo()); Assert.Equal(1, state.Draft.Flows[0].Rate.Nodes[0].Value);
-        Assert.True(state.Redo()); Assert.Equal(3, state.Draft.Flows[0].Rate.Nodes[0].Value);
-        Assert.Same(state.Draft.Flows[0].Rate, state.Equation.Draft.Graphs[0]);
-    }
-
-    [Fact]
-    public void EquationUndoRedoReattachesTheRestoredGraphToItsFlow()
-    {
-        var state = Dynamics();
-        state.Equation.Remember(); state.Equation.Draft.Graphs[0].Nodes[0].Value = 3;
-        Assert.True(state.Equation.Undo()); Assert.Equal(1, state.Draft.Flows[0].Rate.Nodes[0].Value);
-        Assert.True(state.Equation.Redo()); Assert.Equal(3, state.Draft.Flows[0].Rate.Nodes[0].Value);
+        Assert.NotNull(document.History.Undo()); Assert.Equal(1, state.Draft.Flows[0].Rate.Nodes[0].Value);
+        Assert.NotNull(document.History.Redo()); Assert.Equal(3, state.Draft.Flows[0].Rate.Nodes[0].Value);
         Assert.Same(state.Draft.Flows[0].Rate, state.Equation.Draft.Graphs[0]);
     }
 
     [Fact]
     public void SwitchingFlowsKeepsTheirEditsSeparateAndDeletingTheBoundFlowCanBeUndone()
     {
-        var state = Dynamics();
+        var document = FlowDocument(); var state = document.Dynamics;
         string first = state.BoundFlow!;
-        state.Equation.Remember(); state.Equation.Draft.Graphs[0].Nodes[0].Value = 3;
+        state.Equation.Edit("teszt", () => { state.Equation.Draft.Graphs[0].Nodes[0].Value = 3; });
         string second = state.CreateFlow(state.Draft.Stocks[0].Id);
         Assert.Equal(1, state.Equation.Draft.Graphs[0].Nodes[0].Value);
         state.BindFlow(first); Assert.Equal(3, state.Equation.Draft.Graphs[0].Nodes[0].Value);
         state.DeleteFlow(first); Assert.Null(state.BoundFlow); Assert.Empty(state.Equation.Draft.Graphs);
-        Assert.True(state.Undo()); Assert.Contains(state.Draft.Flows, f => f.Id == first);
+        Assert.NotNull(document.History.Undo()); Assert.Contains(state.Draft.Flows, f => f.Id == first);
         state.BindFlow(first); Assert.Equal(3, state.Equation.Draft.Graphs[0].Nodes[0].Value);
         state.BindFlow(second); Assert.Equal(1, state.Equation.Draft.Graphs[0].Nodes[0].Value);
     }
@@ -222,50 +181,47 @@ public sealed class EditorStateTests
     public void ReloadingTheSameFlowIdCannotOverwriteTheNewDocumentWithAnOldEquation()
     {
         var state = Dynamics();
-        state.Equation.Remember(); state.Equation.Draft.Graphs[0].Nodes[0].Value = 3;
+        state.Equation.Edit("teszt", () => { state.Equation.Draft.Graphs[0].Nodes[0].Value = 3; });
         var replacement = state.Capture(); replacement.Flows[0].Rate.Nodes[0].Value = 9;
         state.Load(replacement);
         Assert.Equal(9, state.Equation.Draft.Graphs[0].Nodes[0].Value);
         Assert.Equal(9, state.Capture().Flows[0].Rate.Nodes[0].Value);
-        Assert.False(state.Undo()); Assert.False(state.Equation.Undo());
     }
 
     [Fact]
     public void BehaviorAndAuthoringUndoAutomaticallyInvalidateTheDocumentRevision()
     {
-        var document = new EditorDocument();
-        var (equation, _) = Equation(); document.Behaviors.LoadDraft(equation.Capture());
+        var document = EquationDocument();
         string Revision() => document.Revision();
         string original = Revision();
-        document.Behaviors.Remember(); document.Behaviors.Draft.Graphs[0].Nodes[0].Value = 3;
+        document.Behaviors.Edit("teszt", () => { document.Behaviors.Draft.Graphs[0].Nodes[0].Value = 3; });
         Assert.NotEqual(original, Revision());
-        Assert.True(document.Behaviors.Undo()); Assert.Equal(original, Revision());
+        Assert.NotNull(document.History.Undo()); Assert.Equal(original, Revision());
         document.EditAuthoring(a => a.Entries["test"] = new() { Notes = "changed" });
         Assert.NotEqual(original, Revision());
-        Assert.True(document.UndoAuthoring()); Assert.Equal(original, Revision());
-        Assert.True(document.RedoAuthoring()); Assert.NotEqual(original, Revision());
+        Assert.NotNull(document.History.Undo()); Assert.Equal(original, Revision());
+        Assert.NotNull(document.History.Redo()); Assert.NotEqual(original, Revision());
     }
 
     [Fact]
     public void DynamicsEquationEditsInvalidateTheDocumentWithoutReadingTheView()
     {
-        var document = new EditorDocument(); document.Dynamics.Load(Dynamics().Capture());
+        var document = FlowDocument();
         string Revision() => document.Revision();
         string original = Revision();
-        document.Dynamics.Equation.Remember(); document.Dynamics.Equation.Draft.Graphs[0].Nodes[0].Value = 3;
+        document.Dynamics.Equation.Edit("teszt", () => { document.Dynamics.Equation.Draft.Graphs[0].Nodes[0].Value = 3; });
         Assert.NotEqual(original, Revision());
-        Assert.True(document.Dynamics.Undo()); Assert.Equal(original, Revision());
+        Assert.NotNull(document.History.Undo()); Assert.Equal(original, Revision());
     }
 
     [Fact]
-    public void LoadingAProjectResetsAllLocalHistoriesAndCapturesTheOwnedModels()
+    public void LoadingAProjectResetsTheHistoryAndCapturesTheOwnedModels()
     {
-        var document = new EditorDocument(); document.Dynamics.Load(Dynamics().Capture());
+        var document = FlowDocument();
         document.EditAuthoring(a => a.Entries["test"] = new());
-        document.Dynamics.Equation.Remember(); document.Dynamics.Equation.Draft.Graphs[0].Nodes[0].Value = 3;
+        document.Dynamics.Equation.Edit("teszt", () => { document.Dynamics.Equation.Draft.Graphs[0].Nodes[0].Value = 3; });
         var replacement = document.Capture(); document.Load(replacement);
-        Assert.False(document.Dynamics.Undo()); Assert.False(document.Dynamics.Equation.Undo());
-        Assert.False(document.UndoAuthoring()); Assert.False(document.Behaviors.Undo());
+        Assert.Null(document.History.Undo());
         replacement.Dynamics.Flows[0].Rate.Nodes[0].Value = 99;
         Assert.Equal(3, document.Capture().Dynamics.Flows[0].Rate.Nodes[0].Value);
     }
@@ -273,14 +229,14 @@ public sealed class EditorStateTests
     [Fact]
     public void ViewsEditTheDocumentOwnedModelsAndTheirReadsDoNotChangeTheDocument()
     {
-        var document = new EditorDocument(); document.Dynamics.Load(Dynamics().Capture());
+        var document = FlowDocument();
         var view = new DynamicsEditorView(document.Dynamics);
         view.EquationEditor.SelectGraph(document.Dynamics.Equation.Draft.Graphs[0].Id);
         view.EquationEditor.AddOutputMultiplier();
         Assert.Equal(3, document.Dynamics.Draft.Flows[0].Rate.Nodes.Count);
         long version = document.Version;
         Assert.Equal(3, view.Flows[0].Rate.Nodes.Count); Assert.Equal(version, document.Version);
-        Assert.True(document.Dynamics.Equation.Undo()); Assert.Single(document.Dynamics.Draft.Flows[0].Rate.Nodes);
+        Assert.NotNull(document.History.Undo()); Assert.Single(document.Dynamics.Draft.Flows[0].Rate.Nodes);
     }
 
     [Fact]
@@ -306,8 +262,16 @@ public sealed class EditorStateTests
         Assert.False(other.IsPaused); Assert.True(sandbox.IsPaused);
     }
 
-    private static EditorBuffer<List<int>> Numbers(int limit = 100) => new(new(),
-        value => JsonSerializer.Serialize(value), json => JsonSerializer.Deserialize<List<int>>(json)!, limit);
+    private static EditorDocument FlowDocument()
+    {
+        var document = new EditorDocument(); document.Dynamics.Load(Dynamics().Capture()); document.History.Reset(); return document;
+    }
+    private static EditorDocument EquationDocument()
+    {
+        var (equation, hook) = Equation(); var document = new EditorDocument();
+        document.Behaviors.Configure(new[] { hook }, equation.NamedKeys, _ => 0);
+        document.Behaviors.LoadDraft(equation.Capture()); document.History.Reset(); return document;
+    }
     private static DynamicsEditorState Dynamics()
     {
         var state = new DynamicsEditorState();

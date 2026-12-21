@@ -13,8 +13,6 @@ internal sealed class EditorAuthoringCommands(EditorDocument document)
 {
     private static JsonSerializerOptions options => RuleProject.JsonOptions;
     internal IReadOnlyList<RuleTemplate> Templates => document.Authoring.Templates.AsReadOnly();
-    internal bool Undo() => document.UndoAuthoring();
-    internal bool Redo() => document.RedoAuthoring();
     internal string Notes(string id) => document.Authoring.Entries.TryGetValue(id, out var entry) ? entry.Notes : "";
     internal void SetNotes(string id, string notes) => EditEntry(id, entry => entry.Notes = notes);
     private void EditEntry(string id, Action<RulePresentation> edit) => document.EditAuthoring(authoring => {

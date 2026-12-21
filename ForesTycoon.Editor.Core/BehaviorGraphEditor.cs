@@ -5,7 +5,7 @@ using ForesTycoon.Rules;
 
 namespace ForesTycoon.Editor.Core;
 
-/// <summary>Graph authoring rules and their undo checkpoints. Screen selection and layout gestures belong to the view.</summary>
+/// <summary>Graph authoring rules; every command is one named step. Screen selection and layout gestures belong to the view.</summary>
 internal sealed class BehaviorGraphEditor(BehaviorEditorState owner)
 {
     internal const int NodeLimit = AuthoringOperations.GraphNodeLimit;
@@ -16,7 +16,7 @@ internal sealed class BehaviorGraphEditor(BehaviorEditorState owner)
         if (existing != null) return existing;
         var graph = WorldBehaviorPolicy.Hooks.Any(h => h.Id == hook.Id && h.Kind == hook.Kind)
             ? RuleProject.DefaultGraph(hook) : WorldBehaviorPolicy.InactiveGraph(hook);
-        owner.Remember(); owner.Draft.Graphs.Add(graph); return graph;
+        owner.Edit("összefüggés létrehozása", () => owner.Draft.Graphs.Add(graph)); return graph;
     }
 
     /// <summary>Gives one object an independent copy, or returns the graph it already has.</summary>
@@ -31,28 +31,29 @@ internal sealed class BehaviorGraphEditor(BehaviorEditorState owner)
     {
         var replacement = EcologyResponseProgram.IsPureKind(kind) && !objectId.HasValue
             ? RuleProject.DefaultGraph(owner.Hooks.Single(h => h.Id == hook && h.Kind == kind)) : null;
-        owner.Remember();
-        owner.Draft.Graphs.RemoveAll(g => g.Hook == hook && g.Kind == kind && g.ObjectId == objectId);
-        if (replacement != null) owner.Draft.Graphs.Add(replacement);
+        owner.Edit("alapértelmezés visszaállítása", () => {
+            owner.Draft.Graphs.RemoveAll(g => g.Hook == hook && g.Kind == kind && g.ObjectId == objectId);
+            if (replacement != null) owner.Draft.Graphs.Add(replacement);
+        });
         return replacement ?? owner.Draft.Graphs.FirstOrDefault(g => g.Hook == hook && g.Kind == kind && !g.ObjectId.HasValue);
     }
 
     /// <summary>Takes another graph's content in the same place, keeping its id, object binding and on/off state.</summary>
     internal void Replace(BehaviorGraph graph, BehaviorGraph with)
     {
-        Require(graph); owner.Remember();
+        Require(graph);
         with.Id = graph.Id; with.ObjectId = graph.ObjectId; with.Disabled = graph.Disabled; with.DisabledValue = graph.DisabledValue;
-        owner.Draft.Graphs[owner.Draft.Graphs.IndexOf(graph)] = with;
+        owner.Edit("összefüggés cseréje", () => owner.Draft.Graphs[owner.Draft.Graphs.IndexOf(graph)] = with);
     }
 
     internal void Edit(BehaviorGraph graph, Action<BehaviorGraph> edit)
     {
-        Require(graph); owner.Remember(); edit(graph);
+        Require(graph); owner.Edit("összefüggés módosítása", () => edit(graph));
     }
 
     internal void EditNode(BehaviorGraph graph, BehaviorNode node, Action<BehaviorNode> edit)
     {
-        Require(graph, node); owner.Remember(); edit(node);
+        Require(graph, node); owner.Edit("csomópont módosítása", () => edit(node));
     }
 
     internal void SetAvailability(string id, bool disabled, double? value)
@@ -66,7 +67,7 @@ internal sealed class BehaviorGraphEditor(BehaviorEditorState owner)
     {
         Require(graph);
         if (!CanDelete(graph)) throw new InvalidOperationException("Az összefüggést az alapgráf visszaállításával módosíthatod.");
-        owner.Remember(); owner.Draft.Graphs.Remove(graph);
+        owner.Edit("összefüggés törlése", () => owner.Draft.Graphs.Remove(graph));
     }
 
     internal bool CanAddNode(BehaviorGraph graph, BehaviorOperation operation) => graph.Nodes.Count < NodeLimit && Enum.IsDefined(operation)
@@ -81,14 +82,14 @@ internal sealed class BehaviorGraphEditor(BehaviorEditorState owner)
         var node = new BehaviorNode { Id = Guid.NewGuid().ToString("N")[..8], Name = name, Operation = operation, Value = 1,
             A = graph.Output, B = graph.Output, C = graph.Output, Key = operation == BehaviorOperation.Curve ? BehaviorCurves.Default : "",
             X = 260, Y = 40 + graph.Nodes.Count * 30 };
-        owner.Remember(); graph.Nodes.Add(node); return node;
+        owner.Edit("csomópont hozzáadása", () => graph.Nodes.Add(node)); return node;
     }
 
     internal void DeleteNode(BehaviorGraph graph, BehaviorNode node)
     {
         Require(graph, node);
         // Missing ports and outputs remain visible, repairable draft data; do not silently rewrite dependent formulas.
-        owner.Remember(); graph.Nodes.Remove(node);
+        owner.Edit("csomópont törlése", () => graph.Nodes.Remove(node));
     }
 
     internal void SetOutput(BehaviorGraph graph, string nodeId)
@@ -103,8 +104,7 @@ internal sealed class BehaviorGraphEditor(BehaviorEditorState owner)
         Require(graph, node);
         if (port < 0 || port >= BehaviorModel.Inputs(node.Operation)) throw new ArgumentOutOfRangeException(nameof(port));
         if (source.Length > 0 && !graph.Nodes.Any(n => n.Id == source)) throw new ArgumentException("Hiányzó bemeneti csomópont.", nameof(source));
-        owner.Remember();
-        if (port == 0) node.A = source; else if (port == 1) node.B = source; else node.C = source;
+        owner.Edit("csomópont bekötése", () => { if (port == 0) node.A = source; else if (port == 1) node.B = source; else node.C = source; });
     }
 
     internal BehaviorNode? AddOutputCurve(BehaviorGraph graph)
@@ -113,7 +113,7 @@ internal sealed class BehaviorGraphEditor(BehaviorEditorState owner)
         if (graph.Nodes.Count >= NodeLimit || !graph.Nodes.Any(n => n.Id == graph.Output)) return null;
         var node = new BehaviorNode { Id = "curve." + Guid.NewGuid().ToString("N")[..8], Name = "Válaszgörbe",
             Operation = BehaviorOperation.Curve, Key = BehaviorCurves.Default, A = graph.Output, X = 260, Y = 40 };
-        owner.Remember(); graph.Nodes.Add(node); graph.Output = node.Id; return node;
+        owner.Edit("válaszgörbe hozzáadása", () => { graph.Nodes.Add(node); graph.Output = node.Id; }); return node;
     }
 
     internal BehaviorNode? AddOutputMultiplier(BehaviorGraph graph)
@@ -123,7 +123,7 @@ internal sealed class BehaviorGraphEditor(BehaviorEditorState owner)
         if (output == null || graph.Nodes.Count > NodeLimit - 2) return null;
         var scale = new BehaviorNode { Id = Guid.NewGuid().ToString("N"), Name = "Szorzó · ezt az értéket állítsd", Operation = BehaviorOperation.Constant, Value = 1, X = output.X, Y = output.Y + 140 };
         var product = new BehaviorNode { Id = Guid.NewGuid().ToString("N"), Name = "Szorzott eredmény", Operation = BehaviorOperation.Multiply, A = output.Id, B = scale.Id, X = output.X + 250, Y = output.Y + 60 };
-        owner.Remember(); graph.Nodes.Add(scale); graph.Nodes.Add(product); graph.Output = product.Id; return scale;
+        owner.Edit("szorzó hozzáadása", () => { graph.Nodes.Add(scale); graph.Nodes.Add(product); graph.Output = product.Id; }); return scale;
     }
 
     private void Require(BehaviorGraph graph)

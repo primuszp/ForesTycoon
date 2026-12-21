@@ -32,7 +32,7 @@ namespace ForesTycoon.Editor
         internal Func<string, RuleCurve, bool> EditCurve { get; set; }
         internal Action<string, double, Action<double>> EditNumber { get; set; }
         internal Action<BehaviorController> StoreControllerTemplate { get; set; }
-        internal void SelectGraph(string id) { if (selectedGraph != id || selectedController != null) CommitEdit(); selectedController = null; selectedGraph = id; selectedNode = model.Graphs.Find(g => g.Id == id)?.Output; }
+        internal void SelectGraph(string id) { if (selectedGraph != id || selectedController != null) EndDrag(); selectedController = null; selectedGraph = id; selectedNode = model.Graphs.Find(g => g.Id == id)?.Output; }
         internal void RestoreDefault(string hook, string kind, ulong? id)
         {
             var graph = graphs.RestoreDefault(hook, kind, id);
@@ -63,7 +63,8 @@ namespace ForesTycoon.Editor
         private ref string selectedNode => ref viewState.SelectedNode;
         private ref string dragging => ref viewState.Dragging;
         private ref string linking => ref viewState.Linking;
-        private EditorEdit layoutEdit;
+        /// <summary>Puts a dragged box back; the drag itself is part of the page's mouse gesture.</summary>
+        private Action undoDrag;
         private ref string targetSearch => ref viewState.TargetSearch;
         private ref Vec2 pan => ref viewState.Pan;
         private ref float zoom => ref viewState.Zoom;
@@ -83,7 +84,7 @@ namespace ForesTycoon.Editor
         internal void ResetSelection()
         {
             selectedGraph = model.Graphs.FirstOrDefault()?.Id;
-            layoutEdit = null; selectedNode = selectedController = selectedState = dragging = linking = framedGraph = null;
+            undoDrag = null; selectedNode = selectedController = selectedState = dragging = linking = framedGraph = null;
         }
         private void ReconcileSelection()
         {
@@ -93,7 +94,7 @@ namespace ForesTycoon.Editor
             var controller = model.Controllers.Find(c => c.Id == selectedController);
             if (controller == null) selectedController = selectedState = null;
             else if (!controller.States.Any(s => s.Id == selectedState)) selectedState = controller.InitialState;
-            layoutEdit = null; dragging = linking = framedGraph = null;
+            undoDrag = null; dragging = linking = framedGraph = null;
         }
         internal void SelectHook(BehaviorHook hook) => SelectGraph(graphs.Ensure(hook).Id);
         internal void Load(BehaviorModel value)
@@ -102,14 +103,11 @@ namespace ForesTycoon.Editor
             selectedController = model.Graphs.Count == 0 ? model.Controllers.FirstOrDefault()?.Id : null;
             selectedState = model.Controllers.Find(c => c.Id == selectedController)?.InitialState;
         }
-        internal void CommitEdit()
+        internal void EndDrag() { undoDrag = null; dragging = null; }
+        private void CancelDrag()
         {
-            var edit = layoutEdit; layoutEdit = null; dragging = null;
-            edit?.Commit(); editorState.CommitEdit();
-        }
-        private void CancelLayoutEdit()
-        {
-            var edit = layoutEdit; layoutEdit = null; dragging = null; edit?.Cancel();
+            if (undoDrag != null) editorState.Edit("elrendezés", undoDrag);
+            EndDrag();
         }
         private void Validate() => editorState.Validate();
         internal void DrawEmbedded(GameWorld world)
@@ -251,8 +249,11 @@ namespace ForesTycoon.Editor
                 }
                 if (over && !portClicked && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) { selectedNode = dragging = n.Id; }
                 if (dragging == n.Id && ImGui.IsMouseDragging(ImGuiMouseButton.Left) && io.MouseDelta != Vec2.Zero) {
-                    layoutEdit ??= editorState.BeginEdit("gráf elrendezése");
-                    layoutEdit.Apply(() => {
+                    if (undoDrag == null) {
+                        var before = graph.Nodes.ConvertAll(node => (node, node.X, node.Y));
+                        undoDrag = () => { foreach (var (node, x, y) in before) { node.X = x; node.Y = y; } };
+                    }
+                    editorState.Edit("gráf elrendezése", () => {
                         if (processLayout) {
                             foreach (var item in graph.Nodes) { item.X = layout[item.Id].X; item.Y = layout[item.Id].Y; }
                             processLayout = false;
@@ -285,8 +286,8 @@ namespace ForesTycoon.Editor
             var linkFrom = graph.Nodes.Find(n => n.Id == linking);
             if (linkFrom != null) draw.AddLine(Pos(linkFrom) + new Vec2(nodeWidth, 32) * zoom, io.MousePos, EditorStyle.U(HudTheme.Info), 2);
             if (ImGui.IsKeyPressed(ImGuiKey.Escape) || ImGui.IsMouseClicked(ImGuiMouseButton.Right)) linking = null;
-            if (ImGui.IsKeyPressed(ImGuiKey.Escape)) CancelLayoutEdit();
-            else if (!ImGui.IsMouseDown(ImGuiMouseButton.Left)) CommitEdit();
+            if (ImGui.IsKeyPressed(ImGuiKey.Escape)) CancelDrag();
+            else if (!ImGui.IsMouseDown(ImGuiMouseButton.Left)) EndDrag();
             draw.PopClipRect();
         }
         /// <summary>Binding always copies: the type rule stays in force for every other object.</summary>

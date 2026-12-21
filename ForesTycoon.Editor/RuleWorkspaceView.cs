@@ -45,7 +45,7 @@ internal sealed partial class RuleWorkspaceView
     internal void ShowThematicStock(string id, int topic) { context.Library.SetTopic("stock." + id, topic); ShowCommonRule("stock:" + id); }
     internal void Reset(RuleProject project) { book.Reset(project); ui.Rules.ActiveCommonKey = null; }
     internal void ResetCalculation() { book.ResetCalculation(); ui.Rules.ActiveCommonKey = null; }
-    internal void CommitEdits() { behaviors.CommitEdit(); book.CommitEdit(); dynamicsEditor.EquationEditor.CommitEdit(); }
+    internal void EndDrag() { behaviors.EndDrag(); book.EndDrag(); dynamicsEditor.EquationEditor.EndDrag(); }
     internal void StoreTemplate(BehaviorGraph graph) => context.Library.Store(graph);
     internal void StoreTemplate(BehaviorController controller) => context.Library.Store(controller);
     internal void Draw(GameWorld world)

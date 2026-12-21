@@ -59,32 +59,20 @@ public sealed class EditorArchitectureTests
     [InlineData(true)]
     public void SelectingAGraphNodeOrControllerAfterUndoKeepsRedo(bool controller)
     {
-        var state = new BehaviorEditorState();
+        var document = new EditorDocument(); var state = document.Behaviors;
         state.LoadDraft(controller ? new BehaviorModel { Controllers = new() { new() { Id = "controller", Kind = "truck", InitialState = "state",
             States = new() { new() { Id = "state", Name = "Original" } } } } }
-            : new BehaviorModel { Graphs = new() { Constant(1) } });
+            : new BehaviorModel { Graphs = new() { Constant(1) } }); document.History.Reset();
         var view = new BehaviorEditorView(state);
-        state.Remember();
-        if (controller) state.Draft.Controllers[0].States[0].Name = "Changed";
-        else state.Draft.Graphs[0].Nodes[0].Value = 2;
-        Assert.True(state.Undo());
+        state.Edit("teszt", () => {
+            if (controller) state.Draft.Controllers[0].States[0].Name = "Changed";
+            else state.Draft.Graphs[0].Nodes[0].Value = 2;
+        });
+        Assert.NotNull(document.History.Undo());
         if (controller) view.SelectControllerById("controller"); else view.SelectGraph("formula");
-        // A redundant checkpoint must also be harmless, including callers that have not yet adopted drag transactions.
-        state.Remember();
-        Assert.True(state.Redo());
+        Assert.NotNull(document.History.Redo());
         if (controller) Assert.Equal("Changed", state.Draft.Controllers[0].States[0].Name);
         else Assert.Equal(2, state.Draft.Graphs[0].Nodes[0].Value);
-    }
-
-    [Fact]
-    public void ARealLocalEditAfterUndoBranchesHistoryEvenWhenRedoIsPressedImmediately()
-    {
-        var state = new BehaviorEditorState(); state.LoadDraft(new() { Graphs = new() { Constant(1) } });
-        state.Remember(); state.Draft.Graphs[0].Nodes[0].Value = 2;
-        Assert.True(state.Undo()); state.Remember(); state.Draft.Graphs[0].Nodes[0].Value = 3;
-        Assert.False(state.Redo()); Assert.Equal(3, state.Draft.Graphs[0].Nodes[0].Value);
-        Assert.True(state.Undo()); Assert.Equal(1, state.Draft.Graphs[0].Nodes[0].Value);
-        Assert.True(state.Redo()); Assert.Equal(3, state.Draft.Graphs[0].Nodes[0].Value);
     }
 
     [Fact]
