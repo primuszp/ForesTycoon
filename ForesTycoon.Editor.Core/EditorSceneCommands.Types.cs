@@ -5,8 +5,55 @@ using System.Linq;
 using ForesTycoon.Rules;
 namespace ForesTycoon.Editor.Core;
 
+internal enum SoilWaterLevel { WiltingPoint, FieldCapacity, Saturation }
+internal enum SpeciesPart { Life, Shape, Colours }
+
 internal sealed partial class EditorSceneCommands
 {
+    /// <summary>Sets one water level of a soil; it stops 1 mm from its neighbours, so the order never breaks.</summary>
+    internal void SetSoilWater(SoilTypeDefinition soil, SoilWaterLevel level, double value)
+    {
+        RequireTarget(soil);
+        if (!double.IsFinite(value)) throw new ArgumentException("A vízszint véges szám legyen.", nameof(value));
+        Edit(soil, s =>
+        {
+            // Lower bound last: a soil that was already broken is repaired from the bottom up.
+            if (level == SoilWaterLevel.WiltingPoint) s.WiltingPoint = Math.Max(0, Math.Min(value, s.FieldCapacity - 1));
+            else if (level == SoilWaterLevel.FieldCapacity) s.FieldCapacity = Math.Max(s.WiltingPoint + 1, Math.Min(value, s.Saturation - 1));
+            else s.Saturation = Math.Max(s.FieldCapacity + 1, value);
+        });
+    }
+
+    private static readonly Lazy<WorldScenario> builtIn = new(() => SimulationWorld.DefaultScenario());
+    internal static bool HasBuiltIn(SoilTypeDefinition soil) => builtIn.Value.SoilTypes.Any(s => s.Id == soil.Id);
+    internal static bool HasBuiltIn(BiomeDefinition biome) => builtIn.Value.Biomes.Any(b => b.Id == biome.Id);
+    internal void RestoreSoil(SoilTypeDefinition soil)
+    {
+        RequireTarget(soil);
+        var original = SimulationWorld.DefaultScenario().SoilTypes.Find(s => s.Id == soil.Id) ?? throw new InvalidOperationException("A talajtípusnak nincs beépített mintája.");
+        Edit(soil, _ => World.SoilTypes[World.SoilTypes.IndexOf(soil)] = original);
+    }
+    /// <summary>A zone or ground the map no longer has is replaced by one it has.</summary>
+    internal void RestoreBiome(BiomeDefinition biome)
+    {
+        RequireTarget(biome);
+        var original = SimulationWorld.DefaultScenario().Biomes.Find(b => b.Id == biome.Id) ?? throw new InvalidOperationException("A biomnak nincs beépített mintája.");
+        if (!World.ElevationZones.Any(z => z.Id == original.Zone))
+            original.Zone = World.ElevationZones.Any(z => z.Id == biome.Zone) ? biome.Zone : World.ElevationZones[0].Id;
+        ResolveGrounds(original);
+        Edit(biome, _ => World.Biomes[World.Biomes.IndexOf(biome)] = original);
+    }
+    /// <summary>Restores one tab of a species: its numbers and texts, its shape, or its colours.</summary>
+    internal void RestoreSpecies(SpeciesDefinition species, SpeciesPart part)
+    {
+        RequireTarget(species);
+        var original = SimulationWorld.DefaultScenario().Species.Find(s => s.Id == species.Id) ?? throw new InvalidOperationException("A fafajnak nincs beépített mintája.");
+        if (part == SpeciesPart.Shape) { Edit(species, s => s.Shape = original.Shape); return; }
+        if (part == SpeciesPart.Colours) { Edit(species, s => s.Colours = original.Colours); return; }
+        original.Shape = species.Shape; original.Colours = species.Colours;
+        Edit(species, _ => World.Species[World.Species.IndexOf(species)] = original);
+    }
+
     internal SoilTypeDefinition CopySoil(SoilTypeDefinition source)
     {
         if (World.SoilTypes.Count >= WorldScenario.MaximumSoilTypes) throw new InvalidOperationException($"Legfeljebb {WorldScenario.MaximumSoilTypes} talajtípus lehet.");

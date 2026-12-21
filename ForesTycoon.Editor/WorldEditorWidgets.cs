@@ -86,6 +86,25 @@ internal static class WorldEditorWidgets
         ImGui.EndTable();
         return changed;
     }
+    /// <summary>The rules that read a type's data, each opening where it is edited; closes every type page.</summary>
+    internal static void TypeUsersFooter(EditorPageContext context, params string[] prefixes)
+    {
+        if (context.TypeUsers == null) return;
+        EditorStyle.Section("Mi használja");
+        var users = context.TypeUsers(prefixes);
+        if (users.Count == 0) { EditorStyle.Text(HudTheme.Muted, "Egy szabály sem olvassa az adatait."); return; }
+        float right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
+        for (int i = 0; i < users.Count; i++)
+        {
+            string label = RuleCatalogPresentation.UserLabel(users[i]) + " ›";
+            if (i > 0)
+            {
+                ImGui.SameLine(0, 6);
+                if (ImGui.GetCursorScreenPos().X + ImGui.CalcTextSize(label).X + ImGui.GetStyle().FramePadding.X * 2 > right) ImGui.NewLine();
+            }
+            if (ImGui.SmallButton(label + "##user" + users[i].Key)) context.OpenUser(users[i].Key);
+        }
+    }
     internal static void Number(string id, Func<double> get, Action<double> set, double step, string format, double min = 0, double max = 1e9)
     {
         // One step of the old +/- buttons is five pixels of drag.

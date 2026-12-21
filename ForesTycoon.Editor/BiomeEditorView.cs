@@ -42,8 +42,19 @@ internal sealed class BiomeEditorView(EditorPageContext context, MapEditorView m
             }
             ImGui.EndDisabled();
             ImGui.BeginDisabled(scene.World.Biomes.Count == 0);
-            if (ImGui.Button("Törlés", new Vec2(-1, 0))) { scene.DeleteBiome(scene.World.Biomes[selectedBiome]); selectedBiome = 0; }
+            if (ImGui.Button("Törlés", new Vec2(-1, 0)))
+            {
+                if (BiomeReaders().Count > 0) ImGui.OpenPopup(DeleteTitle);
+                else DeleteSelected();
+            }
             ImGui.EndDisabled();
+            if (openDeleteForTest) { openDeleteForTest = false; ImGui.OpenPopup(DeleteTitle); }
+            DeleteWarning();
+            bool builtin = scene.World.Biomes.Count > 0 && EditorSceneCommands.HasBuiltIn(scene.World.Biomes[selectedBiome]);
+            ImGui.BeginDisabled(!builtin);
+            if (ImGui.Button("Alapértékek", new Vec2(-1, 0))) scene.RestoreBiome(scene.World.Biomes[selectedBiome]);
+            ImGui.EndDisabled();
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Csak a kiválasztott beépített biomot állítja vissza. Saját biomnak nincs alapja.");
             if (ImGui.Button("Alapértelmezett biomok", new Vec2(-1, 0))) { scene.ResetBiomes(); selectedBiome = 0; }
         }, () =>
         {
@@ -53,18 +64,35 @@ internal sealed class BiomeEditorView(EditorPageContext context, MapEditorView m
             EditorStyle.Title(biome.Name);
             var counts = map.BiomeCounts(world); int tiles = world.TileGrid.Columns * world.TileGrid.Rows;
             EditorStyle.Text(HudTheme.Muted, $"A tesztvilágban {counts[selectedBiome]} csempe ({100.0 * counts[selectedBiome] / Math.Max(1, tiles):0}%) · szabályokban: tile.biome = {selectedBiome} · azonosító: {biome.Id}");
-            ParameterTable("biome-fields", Row =>
+            EditorStyle.Section("Megjelenés");
+            ParameterTable("biome-look", Row =>
             {
                 Row("Név", "A térképen, a csempeadatoknál és a játékban.", () => { string n = biome.Name; if (ImGui.InputText("##name", ref n, 60) && n.Trim().Length > 0) scene.Edit(biome, edited => edited.Name = n.Trim()); });
                 Row("Szín", "A Biom térképréteg színe.", () =>
                 {
                     ColourField("##colour", biome.Color, hex => scene.Edit(biome, edited => edited.Color = hex));
                 });
+                Row("Leírás", "A táj jellege; a súgóban és a tervezésnél segít.", () =>
+                {
+                    string d = biome.Description ?? "";
+                    if (ImGui.InputTextMultiline("##description", ref d, 400, new Vec2(-1, ImGui.GetTextLineHeight() * 3.4f))) scene.Edit(biome, edited => edited.Description = d.Trim());
+                });
+            });
+            EditorStyle.Section("Előfordulás");
+            int zoneTiles = Enumerable.Range(0, scene.World.Biomes.Count).Where(i => scene.World.Biomes[i].Zone == biome.Zone).Sum(i => counts[i]);
+            ParameterTable("biome-place", Row =>
+            {
                 Row("Magassági öv", "Ebben az övben fordul elő. Az övek határa a Térkép · Magassági övek rétegen állítható.", () =>
                 {
                     int zone = Math.Max(0, scene.World.ElevationZones.FindIndex(z => z.Id == biome.Zone));
                     if (ImGui.Combo("##zone", ref zone, scene.World.ElevationZones.Select(z => z.Name).ToArray(), scene.World.ElevationZones.Count)) scene.SetBiomeZone(biome, scene.World.ElevationZones[zone].Id);
                 });
+                Row("Részarány", $"Most az öv {100.0 * counts[selectedBiome] / Math.Max(1, zoneTiles):0}%-a, a pálya {100.0 * counts[selectedBiome] / Math.Max(1, tiles):0}%-a. Ha az övben több biom van, ekkora súllyal osztoznak rajta, kb. 16 csempés foltokban.", () =>
+                    Number("##share", () => biome.Share, v => scene.Edit(biome, edited => edited.Share = v), .1, "%.2f", .01, 1000));
+            });
+            EditorStyle.Section("Felszín");
+            ParameterTable("biome-ground", Row =>
+            {
                 string[] names = scene.World.GroundMaterials.Select(m => m.Name).ToArray();
                 void Ground(string label, string help, Func<string> get, Action<string> set) => Row(label, help, () =>
                 {
@@ -74,20 +102,36 @@ internal sealed class BiomeEditorView(EditorPageContext context, MapEditorView m
                 Ground("Száraz felszín", "Ez borítja a biom csempéit, ahol a talaj száraz vagy átlagos.", () => biome.DryGround, v => scene.SetBiomeGround(biome, BiomeGroundKind.Dry, v));
                 Ground("Nedves felszín", "A nedves csempék (patak, mélyedés, tópart) felé erre vált át, fokozatosan.", () => biome.WetGround, v => scene.SetBiomeGround(biome, BiomeGroundKind.Wet, v));
                 Ground("Meredek felszín", "A lejtős csempéken ez keveredik be: enyhe lejtőn kicsit, meredeken teljesen.", () => biome.SteepGround, v => scene.SetBiomeGround(biome, BiomeGroundKind.Steep, v));
-                Row("Részarány", "Ha az övben több biom van, ekkora súllyal osztoznak rajta, kb. 16 csempés foltokban.", () =>
-                    Number("##share", () => biome.Share, v => scene.Edit(biome, edited => edited.Share = v), .1, "%.2f", .01, 1000));
-                Row("Leírás", "A táj jellege; a súgóban és a tervezésnél segít.", () =>
-                {
-                    string d = biome.Description ?? "";
-                    if (ImGui.InputTextMultiline("##description", ref d, 400, new Vec2(-1, ImGui.GetTextLineHeight() * 3.4f))) scene.Edit(biome, edited => edited.Description = d.Trim());
-                });
             });
             ImGui.Spacing();
             ImGui.PushTextWrapPos(0);
             EditorStyle.Text(HudTheme.Muted, "A biom a csempe övéből adódik, ezért terepszerkesztéskor vele együtt változik; tárolni nem kell. "
                 + "A szabályok a tile.zone, tile.biome és tile.slope mezőkből olvassák; a térképen a Biom réteg mutatja.");
             ImGui.PopTextWrapPos();
+            TypeUsersFooter(context, "tile.biome", "tile.zone");
         });
+    }
+
+    private bool openDeleteForTest;
+    internal void OpenDeleteForTest() => openDeleteForTest = true;
+    private const string DeleteTitle = "Biom törlése";
+    private IReadOnlyList<ForesTycoon.Editor.Core.RuleUser> BiomeReaders() => context.TypeUsers?.Invoke(new[] { "tile.biome" }) ?? Array.Empty<ForesTycoon.Editor.Core.RuleUser>();
+    private void DeleteSelected() { scene.DeleteBiome(scene.World.Biomes[selectedBiome]); selectedBiome = 0; }
+
+    /// <summary>Rules know a biome by its number, so a deletion renumbers what they compare with.</summary>
+    private void DeleteWarning()
+    {
+        if (!ImGui.BeginPopupModal(DeleteTitle, ImGuiWindowFlags.AlwaysAutoResize)) return;
+        if (selectedBiome >= scene.World.Biomes.Count || BiomeReaders().Count == 0) { ImGui.CloseCurrentPopup(); ImGui.EndPopup(); return; }
+        ImGui.PushTextWrapPos(ImGui.GetFontSize() * 28);
+        ImGui.TextUnformatted($"Ezek a szabályok a biom sorszámát olvassák (tile.biome). A(z) „{scene.World.Biomes[selectedBiome].Name}” sorszáma {selectedBiome}; törlés után a nagyobb sorszámok eggyel csökkennek, ezért nézd át a szabályokat:");
+        foreach (var user in BiomeReaders()) ImGui.TextUnformatted("  " + RuleCatalogPresentation.UserLabel(user));
+        ImGui.PopTextWrapPos();
+        ImGui.Spacing();
+        if (ImGui.Button("Törlés")) { DeleteSelected(); ImGui.CloseCurrentPopup(); }
+        ImGui.SameLine();
+        if (ImGui.Button("Mégse")) ImGui.CloseCurrentPopup();
+        ImGui.EndPopup();
     }
 
     private static readonly string[] PatternNames = { "Fű", "Talaj, avar", "Homok", "Szikla", "Moha", "Kőtörmelék", "Hó" };

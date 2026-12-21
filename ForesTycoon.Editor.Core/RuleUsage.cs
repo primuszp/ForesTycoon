@@ -50,6 +50,10 @@ internal sealed class RuleUsage
 
     internal FieldUsage? Field(string key) => byKey.TryGetValue(key, out var f) ? f : null;
 
+    /// <summary>Everything that reads a field whose key starts with one of the prefixes, each user once.</summary>
+    internal IReadOnlyList<RuleUser> ReadersOf(params string[] prefixes) =>
+        Fields.Where(f => prefixes.Any(p => f.Field.StartsWith(p, StringComparison.Ordinal))).SelectMany(f => f.Readers).DistinctBy(u => u.Key).ToList();
+
     /// <summary>The game rule a number tunes and every graph that stands in for that rule.</summary>
     internal IReadOnlyList<RuleUser> NumberUsers(string tuningId) =>
         GameTuning.Spec(tuningId) is { } spec && numberUsers.TryGetValue(spec.Rule, out var users) ? users : Array.Empty<RuleUser>();

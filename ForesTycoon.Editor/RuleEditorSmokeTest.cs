@@ -102,6 +102,8 @@ namespace ForesTycoon.Editor
                     (() => editor.Show(EditorPage.Map, MapLayer.Zones, forestTile), "world-map-zones"),
                     (() => editor.Show(EditorPage.Map, MapLayer.Biomes, forestTile), "world-map-biomes"),
                     (() => editor.ShowBiomes(2), "world-biomes"),
+                    (() => editor.ShowBiomeDeleteForTest(true), "world-biome-delete-warning"),
+                    (() => editor.ShowBiomeDeleteForTest(false), "world-biome-delete-closed"),
                     (() => editor.ShowBiomes(0, 1), "world-ground-materials"),
                     (() => editor.Show(EditorPage.Map, MapLayer.Ground, forestTile), "world-map-ground"),
                     (() => editor.Show(EditorPage.Map, MapLayer.Forest, forestTile), "world-map-forest"),
@@ -120,7 +122,12 @@ namespace ForesTycoon.Editor
                     (() => editor.SearchForTest(""), "search-cleared"),
                     (() => editor.Show(EditorPage.Rules, MapLayer.Soil, forestTile), "world-rules"),
                     (() => editor.ShowMissions(), "world-missions"),
-                    (() => editor.ShowRuleBook(), "world-rulebook"),
+                    (() => { editor.EditedScenario.Missions.AddRange(new MissionGoal[] {
+                        new() { Id = "proba-szallitas", Title = "Első szállítás", Metric = MissionGoal.Deliver, Target = 80, DeadlineYear = 3 },
+                        new() { Id = "proba-fak", Title = "Álló erdő", Metric = "world.treeCount", Target = 1 },
+                        new() { Id = "proba-keszlet", Title = "Ismeretlen készlet", Metric = "stock.nincs", Target = 1 } });
+                        editor.ShowMissions(); }, "world-missions-states"),
+                    (() => { editor.EditedScenario.Missions.RemoveAll(m => m.Id.StartsWith("proba-", StringComparison.Ordinal)); editor.ShowRuleBook(); }, "world-rulebook"),
                     (() => editor.Show(EditorPage.Vehicles), "world-vehicles"),
                     (() => editor.ShowVehicle(0, VehicleGeometryView.GeometryOperatingTab), "vehicle-operating-0"),
                     (() => editor.ShowVehicle(1, VehicleGeometryView.GeometryOperatingTab), "vehicle-operating-1"),

@@ -17,11 +17,12 @@ internal sealed class MissionEditorView(EditorPageContext context)
     internal void Draw(GameWorld world)
     {
         var missions = scene.World.Missions;
+        var progress = world.MissionStatus(missions).ToArray();
         EditorStyle.ListDetail("missions-left", "missions-body", 280, () =>
         {
             EditorStyle.Section("Küldetések");
             for (int i = 0; i < missions.Count; i++)
-                if (ImGui.Selectable($"{missions[i].Title}##mission{i}", selectedMission == i)) selectedMission = i;
+                if (MissionRow(progress[i], selectedMission == i, i)) selectedMission = i;
             if (missions.Count == 0) EditorStyle.Text(HudTheme.Muted, "Ennek a pályának még nincs küldetése.");
             ImGui.Spacing();
             if (ImGui.Button("Új küldetés") && missions.Count < 32)
@@ -46,53 +47,85 @@ internal sealed class MissionEditorView(EditorPageContext context)
                 return;
             }
             selectedMission = Math.Clamp(selectedMission, 0, missions.Count - 1);
-            var progress = world.MissionStatus(scene.World.Missions).ToArray();
+            if (progress.Length != missions.Count) progress = world.MissionStatus(missions).ToArray();   // added or deleted in the list just now
             if (missions.Any(m => MissionGoal.IsEstate(m.Metric))) DrawEstateGoals(world, progress);
             var goal = missions[selectedMission];
             EditorStyle.Section("Küldetés");
             float field = Math.Clamp(ImGui.GetContentRegionAvail().X - 115, 200, 765);
-            string title = goal.Title, description = goal.Description ?? "", id = goal.Id, metric = goal.Metric;
+            string title = goal.Title, description = goal.Description ?? "";
             ImGui.SetNextItemWidth(field); if (ImGui.InputText("Cím", ref title, 128) && title.Trim().Length > 0) scene.SetMissionTitle(goal, title);
-            ImGui.SetNextItemWidth(field); if (ImGui.InputText("Azonosító", ref id, 64) && id.Trim().Length > 0 && !missions.Any(m => m != goal && m.Id == id)) scene.RenameMission(goal, id);
             if (ImGui.InputTextMultiline("Leírás", ref description, 1024, new Vec2(field, 70))) scene.Edit(goal, edited => edited.Description = description);
 
             EditorStyle.Section("Feltétel");
-            string current = GameWorld.MissionMetrics.FirstOrDefault(m => m.Key == goal.Metric).Name ?? goal.Metric;
-            ImGui.SetNextItemWidth(260);
-            if (ImGui.BeginCombo("Mérőszám", current))
-            {
-                foreach (var (key, name) in GameWorld.MissionMetrics)
-                    if (ImGui.Selectable(name, goal.Metric == key)) context.Try(() => scene.SetMissionMetric(goal, key));
-                foreach (var (key, name) in scene.MissionStocks)
-                    if (ImGui.Selectable($"{name} ({key})", goal.Metric == key)) context.Try(() => scene.SetMissionMetric(goal, key));
-                ImGui.EndCombo();
-            }
-            if (field >= 590) ImGui.SameLine();
-            ImGui.SetNextItemWidth(Math.Min(field, 315));
-            if (ImGui.InputText("Kulcs", ref metric, 128) && (metric.StartsWith("world.", StringComparison.Ordinal) || metric.StartsWith("stock.", StringComparison.Ordinal)))
-                context.Try(() => scene.SetMissionMetric(goal, metric));
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Bármely world.* mező vagy a dinamika egy stock.* készlete.");
+            string metric = MetricName(goal.Metric);
+            var (_, unit) = MissionSentence.Split(metric);
+            ImGui.SetNextItemWidth(Math.Min(field, 330)); MetricCombo(goal, metric);
+            if (field >= 720) { ImGui.SameLine(); ImGui.AlignTextToFramePadding(); ImGui.TextUnformatted("legyen"); ImGui.SameLine(); }
             int comparison = Math.Max(0, Array.IndexOf(MissionGoal.Comparisons, goal.Comparison));
             ImGui.SetNextItemWidth(124);
             if (ImGui.Combo("##cmp", ref comparison, new[] { "legalább", "legfeljebb" }, 2))
                 context.Try(() => scene.SetMissionCondition(goal, MissionGoal.Comparisons[comparison], goal.Target));
-            ImGui.SameLine(); double target = goal.Target; ImGui.SetNextItemWidth(160);
-            if (ImGui.InputDouble("Cél", ref target, 0, 0, "%.3f"))
+            ImGui.SameLine(); double target = goal.Target; ImGui.SetNextItemWidth(130);
+            if (ImGui.InputDouble("##target", ref target, 0, 0, "%.3f"))
                 context.Try(() => scene.SetMissionCondition(goal, goal.Comparison, target));
-            double deadline = goal.DeadlineYear; ImGui.SetNextItemWidth(160);
-            if (ImGui.InputDouble("Határidő (erdőév, 0 = nincs)", ref deadline, 0, 0, "%.2f")) context.Try(() => scene.SetMissionDeadline(goal, deadline));
+            if (unit.Length > 0) { ImGui.SameLine(); ImGui.AlignTextToFramePadding(); ImGui.TextUnformatted(unit); }
+            double deadline = goal.DeadlineYear; ImGui.SetNextItemWidth(130);
+            if (ImGui.InputDouble("Határidő: ennyi erdőév (0 = nincs)", ref deadline, 0, 0, "%.2f")) context.Try(() => scene.SetMissionDeadline(goal, deadline));
+            ImGui.Spacing();
+            ImGui.TextWrapped(MissionSentence.Text(goal, metric));
 
             EditorStyle.Section("Most a tesztvilágban");
             try { goal.Validate(); } catch (System.IO.InvalidDataException e) { EditorStyle.Text(HudTheme.Bad, e.Message); }
             var status = progress[selectedMission];
             if (status.Error != null) EditorStyle.Text(HudTheme.Bad, status.Error);
             else {
-                string unit = EstateGoals.Unit(goal.Metric);
-                EditorStyle.Text(status.State switch { MissionState.Reached => HudTheme.Good, MissionState.Failed => HudTheme.Bad, _ => HudTheme.Muted },
-                    $"{EstateGoals.Value(goal.Metric, status.Value, goal.Target)} {unit} · cél {(goal.Comparison == "<=" ? "legfeljebb" : "legalább")} {EstateGoals.Value(goal.Metric, goal.Target)} {unit} · "
-                    + status.State switch { MissionState.Reached => "teljesül", MissionState.Failed => "lejárt", _ => "folyamatban" });
+                var (state, colour) = MissionSentence.State(status);
+                EditorStyle.Text(colour, $"{EstateGoals.Value(goal.Metric, status.Value, goal.Target)}{(unit.Length > 0 ? " " + unit : "")} · {new ForestWorkCalendar(world.Forest.ForestYear).YearNumber}. erdőév · {state}");
             }
+
+            ImGui.Spacing();
+            if (!ImGui.TreeNode("Haladó: nyers kulcs és azonosító")) return;
+            string id = goal.Id, key = goal.Metric;
+            ImGui.SetNextItemWidth(Math.Min(field, 330));
+            if (ImGui.InputText("Mérőszám kulcsa", ref key, 128) && (key.StartsWith("world.", StringComparison.Ordinal) || key.StartsWith("stock.", StringComparison.Ordinal)))
+                context.Try(() => scene.SetMissionMetric(goal, key));
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Bármely world.* mező vagy a dinamika egy stock.* készlete.");
+            ImGui.SetNextItemWidth(Math.Min(field, 330));
+            if (ImGui.InputText("Azonosító", ref id, 64) && id.Trim().Length > 0 && !missions.Any(m => m != goal && m.Id == id)) scene.RenameMission(goal, id);
+            ImGui.TreePop();
         });
+    }
+
+    private static bool MissionRow(MissionProgress progress, bool selected, int index)
+    {
+        float line = ImGui.GetTextLineHeight();
+        Vec2 at = ImGui.GetCursorScreenPos();
+        bool clicked = ImGui.Selectable("##mission" + index, selected, ImGuiSelectableFlags.None, new Vec2(0, line * 2 + 6));
+        var (state, colour) = MissionSentence.State(progress);
+        var draw = ImGui.GetWindowDrawList();
+        draw.AddText(at + new Vec2(6, 2), EditorStyle.TextBright, progress.Goal.Title);
+        draw.AddText(at + new Vec2(6, line + 3), EditorStyle.U(colour), state);
+        return clicked;
+    }
+
+    /// <summary>The metric's name with its unit; an own key the lists do not know stays as it is.</summary>
+    private string MetricName(string key) => GameWorld.MissionMetrics.Concat(scene.MissionStocks).FirstOrDefault(m => m.Key == key).Name ?? key;
+
+    private string metricFilter = "";
+    private void MetricCombo(MissionGoal goal, string current)
+    {
+        if (!ImGui.BeginCombo("##metric", current, ImGuiComboFlags.HeightLarge)) return;
+        if (ImGui.IsWindowAppearing()) { metricFilter = ""; ImGui.SetKeyboardFocusHere(); }
+        ImGui.SetNextItemWidth(-1); ImGui.InputTextWithHint("##metric-filter", "Keresés…", ref metricFilter, 60);
+        string filter = metricFilter.Trim(); bool any = false;
+        foreach (var (key, name) in GameWorld.MissionMetrics.Concat(scene.MissionStocks))
+        {
+            if (!Matches(filter, name, key)) continue;
+            any = true;
+            if (ImGui.Selectable(name + "##" + key, goal.Metric == key)) context.Try(() => scene.SetMissionMetric(goal, key));
+        }
+        if (!any) EditorStyle.Text(HudTheme.Muted, "Nincs ilyen mérőszám.");
+        ImGui.EndCombo();
     }
 
     private void DrawEstateGoals(GameWorld world, MissionProgress[] progress)
@@ -132,10 +165,9 @@ internal sealed class MissionEditorView(EditorPageContext context)
             }
             ImGui.TableNextColumn();
             bool done = current.State == MissionState.Reached;
-            bool failed = current.State == MissionState.Failed || current.Error != null;
             float ratio = EstateGoals.Fraction(current.State, m.Comparison, current.Value, m.Target);
-            ImGui.PushStyleColor(ImGuiCol.PlotHistogram, done ? HudTheme.Good : failed ? HudTheme.Bad : HudTheme.AmberAccent);
-            ImGui.ProgressBar(ratio, new Vec2(-1, ImGui.GetFrameHeight()), done ? "Kész" : failed ? "Lejárt" : $"{ratio:P0}");
+            ImGui.PushStyleColor(ImGuiCol.PlotHistogram, current.State == MissionState.Active && current.Error == null ? HudTheme.AmberAccent : MissionSentence.State(current).Colour);
+            ImGui.ProgressBar(ratio, new Vec2(-1, ImGui.GetFrameHeight()), done ? "Kész" : current.Error != null ? "Nem mérhető" : current.State == MissionState.Failed ? "Lejárt" : $"{ratio:P0}");
             ImGui.PopStyleColor();
             ImGui.PopID();
         }

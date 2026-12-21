@@ -39,6 +39,11 @@ internal sealed class SoilEditorView(EditorPageContext context)
             if (ImGui.Button("Törlés", new Vec2(-1, 0))) { scene.DeleteSoil(type, used); selectedSoilType = 0; ApplyScenario(world, "Talajtípus törölve."); }
             ImGui.EndDisabled();
             if (used) ImGui.TextWrapped("Használatban van a térképen, ezért nem törölhető.");
+            type = scene.World.SoilTypes[selectedSoilType];
+            ImGui.BeginDisabled(!EditorSceneCommands.HasBuiltIn(type));
+            if (ImGui.Button("Alapértékek", new Vec2(-1, 0))) { scene.RestoreSoil(type); ApplyScenario(world, type.Name + ": a beépített értékek."); }
+            ImGui.EndDisabled();
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("A kiválasztott beépített talajtípus minden adatát visszaállítja. Saját típusnak nincs alapja.");
         }, () =>
         {
 
@@ -47,35 +52,36 @@ internal sealed class SoilEditorView(EditorPageContext context)
             int count = 0, tiles = world.TileGrid.Columns * world.TileGrid.Rows;
             for (int t = 0; t < tiles; t++) if (world.SoilIndex(t) == selectedSoilType) count++;
             EditorStyle.Text(HudTheme.Muted, $"A tesztvilágban {count} csempe ({100.0 * count / Math.Max(1, tiles):0}%) · azonosító: {type.Id}");
-            bool changed = false;
-            void Done() { if (ImGui.IsItemDeactivatedAfterEdit()) changed = true; }
-            if (ImGui.BeginTable("type-fields", 3, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.RowBg))
+            EditorStyle.Section("Megjelenés");
+            bool changed = ParameterTable("soil-look", Row =>
             {
-                ImGui.TableSetupColumn("Paraméter", ImGuiTableColumnFlags.WidthFixed, 220);
-                ImGui.TableSetupColumn("Érték", ImGuiTableColumnFlags.WidthFixed, 260);
-                ImGui.TableSetupColumn("Hol hat");
-                void Row(string label, string effect, Action field)
-                {
-                    ImGui.TableNextRow(); ImGui.TableSetColumnIndex(0); ImGui.AlignTextToFramePadding(); ImGui.TextUnformatted(label);
-                    ImGui.TableSetColumnIndex(1); ImGui.SetNextItemWidth(-1); field();
-                    ImGui.TableSetColumnIndex(2); ImGui.PushTextWrapPos(); EditorStyle.Text(HudTheme.Muted, effect); ImGui.PopTextWrapPos();
-                }
-                Row("Név", "Megjelenik a térképen és a játékban.", () => { string n = type.Name; if (ImGui.InputText("##name", ref n, 80) && n.Trim().Length > 0) scene.Edit(type, edited => edited.Name = n.Trim()); Done(); });
-                Row("Szín", "A térkép színe.", () =>
-                {
-                    ColourField("##colour", type.Color, hex => scene.Edit(type, edited => edited.Color = hex)); Done();
-                });
-                Row("Teherbírás (0–1)", "Földút és közelítőnyom járhatósága átázva: talaj.teherbírás a járhatósági szabályban.", () => { Unit("##bearing", () => type.BearingCapacity, v => scene.Edit(type, edited => edited.BearingCapacity = v)); Done(); });
-                Row("Termékenység (0–1)", "Termőhelyi alkalmasság: a fák növekedése és egészsége.", () => { Unit("##fertility", () => type.Fertility, v => scene.Edit(type, edited => edited.Fertility = v)); Done(); });
-                Row("Telítettség (mm)", "A talaj teljes víztartása; e fölött pangó víz.", () => { Number("##sat", () => type.Saturation, v => scene.Edit(type, edited => edited.Saturation = v), 5, "%.0f"); Done(); });
-                Row("Szabadföldi vízkapacitás (mm)", "E fölött a víz elszivárog a mélybe.", () => { Number("##fc", () => type.FieldCapacity, v => scene.Edit(type, edited => edited.FieldCapacity = v), 5, "%.0f"); Done(); });
-                Row("Hervadáspont (mm)", "Ez alatt a fák nem jutnak vízhez: aszály.", () => { Number("##wp", () => type.WiltingPoint, v => scene.Edit(type, edited => edited.WiltingPoint = v), 1, "%.0f"); Done(); });
-                Row("Beszivárgás (mm/óra)", "Milyen gyorsan nyeli el a csapadékot; a többi lefolyik.", () => { Number("##inf", () => type.InfiltrationPerHour, v => scene.Edit(type, edited => edited.InfiltrationPerHour = v), 1, "%.1f"); Done(); });
-                Row("Drénezés (mm/óra)", "Milyen gyorsan szivárog a többletvíz a mélybe.", () => { Number("##dr", () => type.DrainagePerHour, v => scene.Edit(type, edited => edited.DrainagePerHour = v), .1, "%.2f"); Done(); });
-                Row("Generálás: nedvesség (0–1)", "Hová teszi a generátor: nedvesebb vagy szárazabb helyekre.", () => { Unit("##pm", () => type.PreferredMoisture, v => scene.Edit(type, edited => edited.PreferredMoisture = v)); Done(); });
-                Row("Generálás: textúra (0–1)", "Durva (homok) vagy finom (agyag) foltokba kerül.", () => { Unit("##pt", () => type.PreferredTexture, v => scene.Edit(type, edited => edited.PreferredTexture = v)); Done(); });
-                ImGui.EndTable();
-            }
+                Row("Név", "Megjelenik a térképen és a játékban.", () => { string n = type.Name; if (ImGui.InputText("##name", ref n, 80) && n.Trim().Length > 0) scene.Edit(type, edited => edited.Name = n.Trim()); });
+                Row("Szín", "A térkép színe.", () => ColourField("##colour", type.Color, hex => scene.Edit(type, edited => edited.Color = hex)));
+            });
+            EditorStyle.Section("Termőhely és teherbírás");
+            changed |= ParameterTable("soil-site", Row =>
+            {
+                Row("Teherbírás (0–1)", "Földút és közelítőnyom járhatósága átázva: talaj.teherbírás a járhatósági szabályban.", () => Unit("##bearing", () => type.BearingCapacity, v => scene.Edit(type, edited => edited.BearingCapacity = v)));
+                Row("Termékenység (0–1)", "Termőhelyi alkalmasság: a fák növekedése és egészsége.", () => Unit("##fertility", () => type.Fertility, v => scene.Edit(type, edited => edited.Fertility = v)));
+            });
+            EditorStyle.Section("Víz");
+            WaterBar(type);
+            changed |= ParameterTable("soil-water", Row =>
+            {
+                void Level(string label, string help, SoilWaterLevel level, Func<double> get, double step) =>
+                    Row(label, help, () => Number("##" + level, get, v => scene.SetSoilWater(type, level, v), step, "%.0f"));
+                Level("Hervadáspont (mm)", "Ez alatt a fák nem jutnak vízhez: aszály.", SoilWaterLevel.WiltingPoint, () => type.WiltingPoint, 1);
+                Level("Szabadföldi vízkapacitás (mm)", "E fölött a víz elszivárog a mélybe.", SoilWaterLevel.FieldCapacity, () => type.FieldCapacity, 5);
+                Level("Telítettség (mm)", "A talaj teljes víztartása; e fölött pangó víz.", SoilWaterLevel.Saturation, () => type.Saturation, 5);
+                Row("Beszivárgás (mm/óra)", "Milyen gyorsan nyeli el a csapadékot; a többi lefolyik.", () => Number("##inf", () => type.InfiltrationPerHour, v => scene.Edit(type, edited => edited.InfiltrationPerHour = v), 1, "%.1f"));
+                Row("Drénezés (mm/óra)", "Milyen gyorsan szivárog a többletvíz a mélybe.", () => Number("##dr", () => type.DrainagePerHour, v => scene.Edit(type, edited => edited.DrainagePerHour = v), .1, "%.2f"));
+            });
+            EditorStyle.Section("Generálás");
+            changed |= ParameterTable("soil-generation", Row =>
+            {
+                Row("Nedvesség (0–1)", "Hová teszi a generátor: nedvesebb vagy szárazabb helyekre.", () => Unit("##pm", () => type.PreferredMoisture, v => scene.Edit(type, edited => edited.PreferredMoisture = v)));
+                Row("Textúra (0–1)", "Durva (homok) vagy finom (agyag) foltokba kerül.", () => Unit("##pt", () => type.PreferredTexture, v => scene.Edit(type, edited => edited.PreferredTexture = v)));
+            });
             string problem = EditorSceneCommands.SoilProblem(type);
             if (problem != null) EditorStyle.Text(HudTheme.Bad, problem + " Addig a tesztvilág nem épül újra.");
             else if (changed) ApplyScenario(world, $"{type.Name} módosítva.");
@@ -85,7 +91,23 @@ internal sealed class SoilEditorView(EditorPageContext context)
             EditorStyle.Text(HudTheme.Muted, "A típusok új világ létrehozásakor kerülnek a játékba; a futó játék világa a régi talajjal fut tovább. A szerkesztőben a tesztvilág minden módosításkor újraépül.");
             if (scene.World.InitialState != null) EditorStyle.Text(HudTheme.Muted, "A meglévő talajfoltok a helyükön maradnak; kisebb telítettségnél a többletvíz a felszínre kerül.");
             ImGui.PopTextWrapPos();
+            TypeUsersFooter(context, "soil.");
         });
+    }
+
+    /// <summary>The three water levels on one scale: what the trees cannot reach, what they can, and what drains away.</summary>
+    private static void WaterBar(SoilTypeDefinition type)
+    {
+        double full = Math.Max(1, type.Saturation), wilting = Math.Clamp(type.WiltingPoint, 0, full), field = Math.Clamp(type.FieldCapacity, wilting, full);
+        Vec4 dry = new(.55f, .42f, .28f, 1), usable = new(.30f, .56f, .88f, 1), excess = new(.20f, .32f, .62f, 1);
+        var draw = ImGui.GetWindowDrawList();
+        Vec2 at = ImGui.GetCursorScreenPos(); float width = Math.Min(ImGui.GetContentRegionAvail().X, 620), height = ImGui.GetFrameHeight();
+        float X(double mm) => at.X + (float)(mm / full) * width;
+        void Part(double from, double to, Vec4 colour) => draw.AddRectFilled(new Vec2(X(from), at.Y), new Vec2(X(to), at.Y + height), EditorStyle.U(colour));
+        Part(0, wilting, dry); Part(wilting, field, usable); Part(field, full, excess);
+        foreach (double mark in new[] { wilting, field }) draw.AddLine(new Vec2(X(mark), at.Y - 3), new Vec2(X(mark), at.Y + height + 3), EditorStyle.U(1, 1, 1, .9f), 2);
+        ImGui.Dummy(new Vec2(width, height + 4));
+        Legend(new[] { (dry, $"nem felvehető: 0–{wilting:0} mm"), (usable, $"a fáké: {wilting:0}–{field:0} mm"), (excess, $"elszivárog: {field:0}–{full:0} mm") });
     }
 
     /// <summary>

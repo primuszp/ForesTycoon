@@ -19,6 +19,77 @@ public sealed class EditorSceneCommandsTests
         Assert.Contains("Drénezés", Problem(s => s.DrainagePerHour = double.NaN));
     }
 
+    private static (EditorDocument Document, WorldScenario World) Scene()
+    {
+        var document = new EditorDocument { World = SimulationWorld.DefaultScenario(42, 16) };
+        return (document, document.World);
+    }
+
+    [Fact]
+    public void SoilWaterLevelsStopAtTheirNeighbours()
+    {
+        var (document, world) = Scene(); var soil = world.SoilTypes[0];
+        soil.WiltingPoint = 50; soil.FieldCapacity = 100; soil.Saturation = 180;
+        document.Scene.SetSoilWater(soil, SoilWaterLevel.FieldCapacity, 500);
+        Assert.Equal(179, soil.FieldCapacity);
+        document.Scene.SetSoilWater(soil, SoilWaterLevel.WiltingPoint, 500);
+        Assert.Equal(178, soil.WiltingPoint);
+        document.Scene.SetSoilWater(soil, SoilWaterLevel.Saturation, 0);
+        Assert.Equal(180, soil.Saturation);
+        document.Scene.SetSoilWater(soil, SoilWaterLevel.WiltingPoint, -5);
+        Assert.Equal(0, soil.WiltingPoint);
+        Assert.Null(EditorSceneCommands.SoilProblem(soil));
+    }
+
+    [Fact]
+    public void ABrokenSoilIsRepairedByRaisingTheUpperLevel()
+    {
+        var (document, world) = Scene(); var soil = world.SoilTypes[0];
+        soil.WiltingPoint = 50; soil.FieldCapacity = 100; soil.Saturation = 80;
+        Assert.NotNull(EditorSceneCommands.SoilProblem(soil));
+        document.Scene.SetSoilWater(soil, SoilWaterLevel.Saturation, 90);
+        Assert.Equal(101, soil.Saturation);
+        Assert.Null(EditorSceneCommands.SoilProblem(soil));
+    }
+
+    [Fact]
+    public void RestoringOneSpeciesPartKeepsTheOthers()
+    {
+        var (document, world) = Scene();
+        SpeciesDefinition Changed()
+        {
+            var s = world.Species[0];
+            s.AnnualGrowthRate = .9; s.Shape = new() { All = new() { ["AttractionUp"] = 3 } }; s.Colours = new() { Summer = "#112233" };
+            return s;
+        }
+        var builtin = SimulationWorld.DefaultScenario().Species.Find(s => s.Id == world.Species[0].Id)!;
+        document.Scene.RestoreSpecies(Changed(), SpeciesPart.Life);
+        Assert.Equal(builtin.AnnualGrowthRate, world.Species[0].AnnualGrowthRate);
+        Assert.Equal(3, world.Species[0].Shape.All["AttractionUp"]); Assert.Equal("#112233", world.Species[0].Colours.Summer);
+        document.Scene.RestoreSpecies(Changed(), SpeciesPart.Shape);
+        Assert.Equal(.9, world.Species[0].AnnualGrowthRate); Assert.Equal("#112233", world.Species[0].Colours.Summer);
+        Assert.False(world.Species[0].Shape?.All.ContainsKey("AttractionUp") ?? false);
+        document.Scene.RestoreSpecies(Changed(), SpeciesPart.Colours);
+        Assert.Equal(.9, world.Species[0].AnnualGrowthRate); Assert.Equal(3, world.Species[0].Shape.All["AttractionUp"]);
+        Assert.NotEqual("#112233", world.Species[0].Colours?.Summer);
+    }
+
+    [Fact]
+    public void ABuiltInSoilAndBiomeCanBeRestoredButAnOwnOneCannot()
+    {
+        var (document, world) = Scene();
+        var soil = world.SoilTypes[1]; double fertility = soil.Fertility; soil.Fertility = .01;
+        document.Scene.RestoreSoil(soil);
+        Assert.Equal(fertility, world.SoilTypes[1].Fertility);
+        var biome = world.Biomes[1]; string name = biome.Name; biome.Name = "Más"; biome.Zone = "nincs";
+        document.Scene.RestoreBiome(biome);
+        Assert.Equal(name, world.Biomes[1].Name);
+        Assert.Contains(world.ElevationZones, z => z.Id == world.Biomes[1].Zone);
+        var own = document.Scene.CopySoil(world.SoilTypes[0]);
+        Assert.False(EditorSceneCommands.HasBuiltIn(own));
+        Assert.Throws<InvalidOperationException>(() => document.Scene.RestoreSoil(own));
+    }
+
     [Fact]
     public void StockDeletionChecksTheWholeDocumentAndIgnoresUnrelatedNames()
     {

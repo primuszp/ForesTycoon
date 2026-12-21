@@ -21,6 +21,27 @@ public sealed class RuleUsageTests
     }
 
     [Fact]
+    public void ARuleThatComparesTheBiomeNumberIsItsReader()
+    {
+        var d = RuleDefaultsTests.Shipped();
+        Assert.Empty(Usage(d).ReadersOf("tile.biome"));
+        d.Rules.Add(new() { Id = "biom-proba", Name = "Biom", Scope = "tile", Condition = "biome = 2" });
+        Assert.Contains(Usage(d).ReadersOf("tile.biome"), u => u.Key == "rule:biom-proba");
+    }
+
+    [Fact]
+    public void ReadersOfAPrefixListEachRuleOnce()
+    {
+        var usage = Usage();
+        var readers = usage.ReadersOf("soil.");
+        // Járhatósági átnedvesedés reads both water limits of the soil: one user all the same.
+        Assert.Single(readers, u => u.Key == "behavior:default.environment.soil.wetness");
+        Assert.Contains(readers, u => u.Key == "catalog:forest.site");
+        Assert.Equal(readers.Count, readers.Select(u => u.Key).Distinct().Count());
+        Assert.Empty(usage.ReadersOf("nincs."));
+    }
+
+    [Fact]
     public void RuleBookWritersAndReadersKeepTheirListKeys()
     {
         var d = RuleDefaultsTests.Shipped();

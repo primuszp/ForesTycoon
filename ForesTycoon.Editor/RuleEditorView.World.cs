@@ -153,6 +153,13 @@ internal sealed partial class RuleEditorView
     private bool scenarioBuilt;
 
     internal void ShowBiomes(int index = 0, int tab = 0) => biomeEditor.Show(index, tab);
+    /// <summary>A rule that compares the biome number appears and the deletion warning opens; without it the warning closes.</summary>
+    internal void ShowBiomeDeleteForTest(bool on)
+    {
+        document.Rules.RemoveAll(r => r.Id == "biom-proba");
+        if (on) { document.Rules.Add(new() { Id = "biom-proba", Name = "Biompróba", Scope = "tile", Condition = "biome = 2" }); biomeEditor.OpenDeleteForTest(); }
+        document.Invalidate(); ShowBiomes(2);
+    }
     internal void ShowMissions(int index = 0) => missionEditor.Show(index);
 
     internal static WorldTrialResult RunWorldTrial(RuleProject baseline, RuleProject edited, int intensity, int seconds)
