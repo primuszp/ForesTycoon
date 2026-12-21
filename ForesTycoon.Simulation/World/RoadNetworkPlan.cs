@@ -110,7 +110,13 @@ internal sealed class RoadNetworkPlan
             var check = new WorkResult<(int Blocked, bool Connected)>();
             SimulationWork.Complete(world.Map.CheckSkidTrailPathWork(from, to, check));
             blocked = check.Value.Blocked;
-            if (blocked < 0) return check.Value.Connected ? null : new(-1, "A közelítőnyom nem ér el utat. Úthoz vagy úthoz kötött nyomhoz csatlakoztasd.");
+            if (blocked < 0) {
+                var map = world.Map;
+                if (!check.Value.Connected) return new(-1, "A közelítőnyom nem ér el utat. Úthoz vagy úthoz kötött nyomhoz csatlakoztasd.");
+                return map.BuildRoadPlan(map.Tiles[from], map.Tiles[to]).Any(step => map.CanCarrySkidTrail(step.TileId)
+                    && (map.GetNetworkEdges(step.TileId) | step.Edges) != map.GetSkidTrailEdges(step.TileId))
+                    ? null : new(-1, "Itt már végig út vagy közelítőnyom van.");
+            }
         }
         return new(blocked, $"A nyomvonal nem építhető a #{blocked} csempén. Válassz másik végpontot.");
     }

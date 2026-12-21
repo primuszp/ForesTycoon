@@ -251,7 +251,8 @@ namespace ForesTycoon.Editor
                 if (dragging == n.Id && ImGui.IsMouseDragging(ImGuiMouseButton.Left) && io.MouseDelta != Vec2.Zero) {
                     if (undoDrag == null) {
                         var before = graph.Nodes.ConvertAll(node => (node, node.X, node.Y));
-                        undoDrag = () => { foreach (var (node, x, y) in before) { node.X = x; node.Y = y; } };
+                        bool process = processLayout;
+                        undoDrag = () => { foreach (var (node, x, y) in before) { node.X = x; node.Y = y; } processLayout = process; };
                     }
                     editorState.Edit("gráf elrendezése", () => {
                         if (processLayout) {

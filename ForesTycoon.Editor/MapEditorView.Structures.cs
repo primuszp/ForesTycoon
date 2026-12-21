@@ -239,10 +239,10 @@ internal sealed partial class MapEditorView
     }
 
     private (object Key, RoadNetworkPlan.RouteProblem? Problem) route;
-    /// <summary>The simulation's own answer; asked again only when the stroke or the world changes.</summary>
+    /// <summary>The simulation's own answer; asked again when the stroke, the world or (machines move) the tick changes.</summary>
     private RoadNetworkPlan.RouteProblem? RouteProblem(GameWorld world, int from, int to)
     {
-        var key = (world.Map, from, to, structureTool, world.Map.NavigationVersion, world.Forest.EditRevision, world.Logistics.OrderSiteVersion);
+        var key = (world.Map, from, to, structureTool, world.Map.NavigationVersion, world.Forest.EditRevision, world.Logistics.OrderSiteVersion, world.SimulationTick);
         if (!key.Equals(route.Key)) route = (key, RoadNetworkPlan.Problem(world, from, to,
             structureTool == StructureTool.SkidTrail ? null : Enum.Parse<RoadPaving>(structureTool.ToString())));
         return route.Problem;

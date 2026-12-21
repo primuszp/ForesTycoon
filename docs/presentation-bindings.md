@@ -58,7 +58,7 @@ a szimuláció tovább működik; hibás hangfájlt a betöltő naplóz és kiha
 migrációt, útvonalakat, világok függetlenségét, parancshatárt, checkpointot,
 projekt-exportot, közös animációmintavételt és a hangkeverő tényleges viselkedését.
 
-A natív `--presentation-bindings-smoke-test` valódi ImGui-bevitellel módosít
+A natív `ForesTycoon.Diagnostics --editor --presentation-bindings-smoke-test` valódi ImGui-bevitellel módosít
 jelölőnégyzetet, klipnevet és WAV-útvonalat, majd OpenAL-előhallgatást,
 alkalmazást és mentés–betöltést ellenőriz. A GL-előnézet két időpontban eltérő,
 szüneteltetve megismételhető és nem üres képet kell adjon.

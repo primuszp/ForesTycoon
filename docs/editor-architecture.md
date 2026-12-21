@@ -30,7 +30,7 @@ flowchart TD
 | `RuleObjectBrowserView`, `RuleOverviewView` | Objektumhierarchia és mezők böngészése / mezőhasználat és több író megjelenítése; navigáció parancsokon és visszahívásokon keresztül. |
 | `RuleLibraryView` | Sablontár és az aktív kötések felülete. A sablonok tárolását, átnevezését, importját és törlését a Core végzi. |
 | `RuleFieldPickerView`, `RuleCurveEditorView`, `RuleCardWidgets` | Újrahasználható beviteli és megjelenítési elemek. Saját gesztus-/megjelenítési állapotuk van, a munkadokumentumhoz nem férnek hozzá. |
-| `BehaviorEditorView`, `DynamicsEditorView` | Gráf-, vezérlő- és készletfelület; az adat és a helyi előzmény a Core megfelelő szerkesztési állapotában marad. |
+| `BehaviorEditorView`, `DynamicsEditorView` | Gráf-, vezérlő- és készletfelület; az adat a Core megfelelő szerkesztési állapotában marad, az előzmény a dokumentumé. |
 | `CurrentRulesView` | A katalógusoldal komponenseinek összeállítása és a külső belépési pontok továbbítása. |
 | Core `RuleCatalogSession` / `RuleCatalogLayout` / `RuleCatalogNavigation` | Index, keresési gyorsítótár és dokumentumtuning-projekció / katalóguselrendezés / ablakonkénti kijelölés és navigáció. |
 | `RuleCatalogSidebarView`, `RuleCatalogMapView`, `RuleCatalogInspectorView`, `RuleTuningView` | Oldalsáv, rendszertérkép, részletező panel és megosztott tuningmezők; külön példányok, a szülőnézetre mutató referencia nélkül. |

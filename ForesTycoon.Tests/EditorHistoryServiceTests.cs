@@ -63,6 +63,16 @@ public sealed class EditorHistoryServiceTests
     }
 
     [Fact]
+    public void AFailureInsideAGestureRollsTheWholeGestureBack()
+    {
+        var document = Document(); document.Dynamics.CreateStock(); document.Dynamics.CreateFlow(null);
+        string before = document.Capture().ToJson(); int steps = document.History.Count;
+        document.History.BeginEdit(""); document.Dynamics.EditStock(document.Dynamics.Stocks[0], stock => stock.Name = "first");
+        Assert.Throws<InvalidOperationException>(() => document.Dynamics.EditFlow(document.Dynamics.Flows[0], flow => { flow.Name = "half"; throw new InvalidOperationException(); }));
+        Assert.Equal(before, document.Capture().ToJson()); Assert.Equal(steps, document.History.Count); Assert.False(document.History.IsEditing);
+    }
+
+    [Fact]
     public void UndoingAnEquationEditKeepsTheBoundGraph()
     {
         var document = Document(); var dynamics = document.Dynamics; dynamics.CreateStock(); dynamics.CreateFlow(null);

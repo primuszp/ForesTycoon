@@ -93,6 +93,13 @@ public sealed class EditorConstructionTests
         Assert.All(Enumerable.Range(100, 5), t => Assert.True(world.Map.CanCarrySkidTrail(t)));
         Assert.Contains("nem ér el utat", RoadNetworkPlan.Problem(world, 100, 104, null)!.Value.Message);
         Assert.Empty(world.Map.SkidTrailTiles);   // asking marks nothing
+        Assert.Contains("Itt már", RoadNetworkPlan.Problem(world, 36, 40, null)!.Value.Message);   // all of it is road
+        for (int pass = 0; pass < 3; pass++) {   // the second pass still joins the first tile to the road beside it
+            var problem = RoadNetworkPlan.Problem(world, 50, 98, null);
+            int marked = world.Map.MarkSkidTrailPath(50, 98).Length;
+            Assert.Equal(marked > 0, problem == null);
+            if (pass == 2) Assert.Contains("Itt már", problem!.Value.Message);
+        }
     }
 
     [Trait("Category", "Slow")]
