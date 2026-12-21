@@ -37,7 +37,7 @@ internal sealed partial class RuleWorkspaceView
         book = new(new(context.Book, ui.Rules, ui.Expression, context.Page.Capture, context.Initialized, context.Page.ApplyProject,
             context.Page.SetMessage, context.Page.Navigate, () => System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(dynamicsEditor.Stocks, stock => stock.Id)),
             () => dynamicsEditor.NamedValues(), (world, name) => dynamicsEditor.Read(world, name)), fields, curves, overview, cards);
-        behaviors.OpenRule = ShowCommonRule;
+        behaviors.OpenRule = ShowCommonRule; dynamicsEditor.OpenItem = ShowCommonRule;
         curves.Bind(behaviors); curves.Bind(dynamicsEditor.EquationEditor);
     }
     internal void ShowRuleLibrary() => ShowCommonRule("library");

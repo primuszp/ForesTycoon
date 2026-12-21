@@ -124,6 +124,17 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void StockFlowsSplitIntoInAndOut()
+    {
+        var model = new ForesTycoon.Rules.DynamicsModel {
+            Stocks = { new() { Id = "s", Name = "S" }, new() { Id = "t", Name = "T" } },
+            Flows = { new() { Id = "a", Name = "Be", From = "", To = "s" }, new() { Id = "b", Name = "Ki", From = "s", To = "t" } } };
+        var (into, outOf) = DynamicsEditorView.StockFlows(model, "s");
+        Assert.Equal(new[] { ("a", "Környezet: Be") }, into);
+        Assert.Equal(new[] { ("b", "T: Ki") }, outOf);
+    }
+
+    [Fact]
     public void AGraphOutsideTheListStaysOpen()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);

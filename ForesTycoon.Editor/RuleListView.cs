@@ -51,9 +51,11 @@ internal sealed class RuleListView(RuleWorkspaceUiState state, RuleCardWidgets c
     private void Row(RuleItem item, Action<RuleItem> select, Action<RuleItem, bool> enable)
     {
         bool selected = state.CommonSelection == item.Key;
+        // The dot sits at the row's right end: the list's left edge is clipped.
         if (item.Modified) {
-            var at = ImGui.GetCursorScreenPos();
-            ImGui.GetWindowDrawList().AddCircleFilled(at + new System.Numerics.Vector2(-5, ImGui.GetFrameHeight() / 2), 3, EditorStyle.Selection);
+            var at = new System.Numerics.Vector2(ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X - 6, ImGui.GetCursorScreenPos().Y + ImGui.GetFrameHeight() / 2);
+            ImGui.GetWindowDrawList().AddCircleFilled(at, 3, EditorStyle.Selection);
+            if (ImGui.IsMouseHoveringRect(at - new System.Numerics.Vector2(5, 5), at + new System.Numerics.Vector2(5, 5))) ImGui.SetTooltip("Módosítva: eltér a szállított alapprojekttől.");
         }
         string tag = KindTags[(int)item.Kind], label = item.Name + "##" + item.Key;
         if (item.Enabled is bool on) {
