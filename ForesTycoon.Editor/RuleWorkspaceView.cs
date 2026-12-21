@@ -5,7 +5,8 @@ using ImGuiNET;
 namespace ForesTycoon.Editor;
 internal sealed record RuleWorkspaceContext(EditorPageContext Page, Func<IReadOnlyList<ForesTycoon.Editor.Core.RuleItem>> RuleItems, RuleBookEditor Book, EditorAuthoringCommands Library, BehaviorEditorView Behaviors, DynamicsEditorView Dynamics,
     Func<bool> Initialized, Func<string> ProjectPath, Func<string> LiveStatus, Func<string, bool> CanRestore, Action<string> Restore,
-    Func<string, IReadOnlyList<ForesTycoon.Editor.Core.RuleNumber>> Numbers, Action<string, string, double> SetNumber);
+    Func<string, IReadOnlyList<ForesTycoon.Editor.Core.RuleNumber>> Numbers, Action<string, string, double> SetNumber,
+    Func<ForesTycoon.Editor.Core.RuleUsage> Usage, Action<string> OpenUser);
 
 /// <summary>Rule authoring workspace. Owns rule-ui.Page presentation and composes graph, controller and stock views.</summary>
 internal sealed partial class RuleWorkspaceView
@@ -29,8 +30,8 @@ internal sealed partial class RuleWorkspaceView
         this.context = context;
         fields = new(ui.Rules);
         library = new(new(context.Library, behaviors, ui.Rules, ShowCommonRule, context.Page.Try, context.Page.SetMessage));
-        overview = new(context.Book, ui.Rules, ShowRuleBook, ShowRuleOverview);
-        objects = new(new(context.Book, ui.Rules, ShowRuleBook, () => Try(() => {
+        overview = new(context.Book, ui.Rules, ShowRuleOverview, context.Usage, context.OpenUser);
+        objects = new(new(context.Book, ui.Rules, ShowRuleBook, context.Usage, context.OpenUser, () => Try(() => {
             RuleProject.WriteAtomic(projectPath + ".world.request", "refresh"); message = "Játékpillanatkép kérése elküldve.";
         }), context.LiveStatus, context.Page.SetMessage));
         cards = new(ui.Rules); list = new(ui.Rules, cards);

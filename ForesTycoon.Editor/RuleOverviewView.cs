@@ -12,7 +12,8 @@ namespace ForesTycoon.Editor;
 /// flagged: the later one sees (or, when it sets the value, overwrites) the earlier one's result. Native causes come
 /// from the [RuleCause] declarations next to the fields the game computes itself.
 /// </summary>
-internal sealed class RuleOverviewView(RuleBookEditor book, RuleWorkspaceUiState state, Action<int> openRule, Action openOverview)
+internal sealed class RuleOverviewView(RuleBookEditor book, RuleWorkspaceUiState state, Action openOverview,
+    Func<ForesTycoon.Editor.Core.RuleUsage> usage, Action<string> openUser)
 {
 
 
@@ -38,17 +39,18 @@ internal sealed class RuleOverviewView(RuleBookEditor book, RuleWorkspaceUiState
         ImGui.PushTextWrapPos(0);
         EditorStyle.Text(HudTheme.Muted, "Az azonos eseményre vagy időlépésre induló szabályok listasorrendben futnak. " +
             "Az áthaladási és időszakos szabályok a saját indításukkor futnak; a későbbi végrehajtás az addig kialakult állapotot látja.");
-        var uses = book.FieldUses();
+        var uses = usage().Fields;
         int shared = uses.Count(u => u.Shared);
         if (shared > 0) EditorStyle.Text(HudTheme.AmberAccent, $"Figyelem: {shared} mezőt több bekapcsolt szabály is ír.");
         else EditorStyle.Text(HudTheme.Good, "Minden mezőt legfeljebb egy bekapcsolt szabály ír.");
+        EditorStyle.Text(HudTheme.Muted, "Sz: szabály · Gr: számítás · Gc: géplépés · Ár: áramlás · Játék: a játék saját szabálya.");
         ImGui.Checkbox("Csak a több szabály által írt mezők", ref state.OverviewOnlyShared);
         ImGui.PopTextWrapPos();
         var flags = ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.Resizable | ImGuiTableFlags.SizingStretchProp;
         if (ImGui.BeginTable("field-uses", 4, flags)) {
             ImGui.TableSetupScrollFreeze(0, 1);
             ImGui.TableSetupColumn("Objektum · tulajdonság", ImGuiTableColumnFlags.WidthStretch, 1.1f);
-            ImGui.TableSetupColumn("Írja (futási sorrendben)", ImGuiTableColumnFlags.WidthStretch, 1.4f);
+            ImGui.TableSetupColumn("Írja", ImGuiTableColumnFlags.WidthStretch, 1.4f);
             ImGui.TableSetupColumn("Olvassa", ImGuiTableColumnFlags.WidthStretch, 1.2f);
             ImGui.TableSetupColumn("A játék maga számolja", ImGuiTableColumnFlags.WidthStretch, 1.3f);
             ImGui.TableHeadersRow();
@@ -56,14 +58,14 @@ internal sealed class RuleOverviewView(RuleBookEditor book, RuleWorkspaceUiState
                 ImGui.TableNextRow();
                 ImGui.TableNextColumn();
                 ImGui.PushTextWrapPos(0);
-                EditorStyle.Text(use.Shared ? HudTheme.AmberAccent : HudTheme.Parchment, (use.Shared ? "(!) " : "") + KeyDisplay(use.Key));
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip(FieldHelp(use.Entity, use.Field));
+                EditorStyle.Text(use.Shared ? HudTheme.AmberAccent : HudTheme.Parchment, (use.Shared ? "(!) " : "") + KeyDisplay(use.Field));
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip(FieldHelp(use.Entity, use.Field[(use.Field.IndexOf('.') + 1)..]));
                 ImGui.PopTextWrapPos();
                 ImGui.TableNextColumn();
-                foreach (var w in use.Writers.OrderBy(w => w.Rule)) RuleLink(w.Rule, $"{w.Rule + 1}. {w.Name} · {ScheduleLabel(w.Schedule)} · {WriteMode(w.Mode)}", w.Enabled);
+                foreach (var w in use.Writers) UserLink(w, use.Field);
                 if (use.Writers.Count == 0) EditorStyle.Text(HudTheme.Muted, "—");
                 ImGui.TableNextColumn();
-                foreach (var r in use.Readers.OrderBy(r => r.Rule)) RuleLink(r.Rule, $"{r.Rule + 1}. {r.Name}", r.Enabled);
+                foreach (var r in use.Readers) UserLink(r, use.Field);
                 if (use.Readers.Count == 0) EditorStyle.Text(HudTheme.Muted, "—");
                 ImGui.TableNextColumn();
                 ImGui.PushTextWrapPos(0);
@@ -74,12 +76,12 @@ internal sealed class RuleOverviewView(RuleBookEditor book, RuleWorkspaceUiState
         }
         ImGui.EndChild();
 
-        void RuleLink(int index, string text, bool enabled)
+        void UserLink(ForesTycoon.Editor.Core.RuleUser user, string field)
         {
-            ImGui.PushStyleColor(ImGuiCol.Text, enabled ? HudTheme.Parchment : HudTheme.Muted);
-            if (ImGui.Selectable(text + (enabled ? "" : " (ki)") + "##link" + index + text)) openRule(index);
+            ImGui.PushStyleColor(ImGuiCol.Text, user.Enabled ? HudTheme.Parchment : HudTheme.Muted);
+            if (ImGui.Selectable(RuleCatalogPresentation.UserLabel(user) + "##link" + field + user.Key)) openUser(user.Key);
             ImGui.PopStyleColor();
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Kattintás: a szabály megnyitása.");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Kattintás: megnyitás.");
         }
     }
 }

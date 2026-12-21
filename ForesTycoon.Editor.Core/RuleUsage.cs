@@ -10,8 +10,9 @@ internal enum UserKind { Rule, Graph, Machine, Flow, Engine }
 internal sealed record RuleUser(string Key, string Name, UserKind Kind, bool Enabled);
 internal sealed record FieldUsage(string Field, string Entity, IReadOnlyList<RuleUser> Writers, IReadOnlyList<RuleUser> Readers, IReadOnlyList<string> Native)
 {
-    /// <summary>More than one switched-on writer of the project; the game's own rules do not count.</summary>
-    public bool Shared => Writers.Where(w => w.Enabled && w.Kind != UserKind.Engine).Select(w => w.Key).Distinct().Skip(1).Any();
+    /// <summary>More than one switched-on rule-book rule writes it: only there does the run order decide. A graph stands in
+    /// for a whole game rule, so it would mark every field of that rule.</summary>
+    public bool Shared => Writers.Where(w => w.Enabled && w.Kind == UserKind.Rule).Select(w => w.Key).Distinct().Skip(1).Any();
 }
 
 /// <summary>

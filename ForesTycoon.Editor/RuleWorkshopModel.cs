@@ -18,6 +18,7 @@ internal static class RuleWorkshopModel
     private static readonly Lazy<GameRuleCatalog> catalog = new(() => CurrentGameRules.Build());
     private static readonly Dictionary<(string Hook, string Kind), string[]> hookRules = new();
     /// <summary>The catalog rules whose numbers a graph's overview lists: those its hook belongs to (cached per hook).</summary>
+    internal static GameRuleCatalog Catalog => catalog.Value;
     internal static string[] CatalogRules(BehaviorGraph graph)
     {
         if (hookRules.TryGetValue((graph.Hook, graph.Kind), out var ids)) return ids;

@@ -52,14 +52,14 @@ namespace ForesTycoon.Editor
             soilEditor = new(context); treeEditor = new(context); speciesEditor = new(context, treeEditor);
             mapEditor = new(context);
             biomeEditor = new(context, mapEditor); missionEditor = new(context); trialEditor = new(context, mapEditor);
-            currentRules = new(document.Tuning, document.Scene.SetTuning, ui.SystemMap, ui.Vehicles, document.Library.Notes, document.Library.SetNotes);
+            currentRules = new(document.Tuning, document.Scene.SetTuning, ui.SystemMap, ui.Vehicles, document.Library.Notes, document.Library.SetNotes) { Usage = Usage, OpenUser = OpenUser };
             tuningEditor = new(context, currentRules, new PresentationSession(document));
             behaviors = new(document.Behaviors, ui.Behaviors);
             dynamicsEditor = new(document.Dynamics, ui.Dynamics, ui.FlowEquation);
             ruleWorkspace = new(new(context, RuleItems, document.RuleBook, document.Library, behaviors, dynamicsEditor, () => projectInitialized, () => projectPath, () => liveStatus,
                 key => RuleDefaults.CanRestore(document, key) || RuleNumbers.TuningChanged(document, CatalogRules(key)),
                 key => document.History.Execute("alapértelmezés visszaállítása", () => { RuleDefaults.Restore(document, key); RuleNumbers.ResetTuning(document, CatalogRules(key)); }),
-                Numbers, (key, id, value) => RuleNumbers.Set(document, key, id, value)));
+                Numbers, (key, id, value) => RuleNumbers.Set(document, key, id, value), Usage, OpenUser));
             if (modelPath == null) return;
             string path = Path.GetFullPath(modelPath);
             projectPath = ProjectPaths.PublishedPath(path);

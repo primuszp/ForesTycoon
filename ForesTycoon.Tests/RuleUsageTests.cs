@@ -53,6 +53,13 @@ public sealed class RuleUsageTests
     }
 
     [Fact]
+    public void OnlyTheRuleBookMakesAFieldShared()
+    {
+        var usage = Usage();
+        Assert.Equal(RuleDefaultsTests.Shipped().RuleBook.FieldUses().Count(u => u.Shared), usage.Fields.Count(f => f.Shared));
+    }
+
+    [Fact]
     public void ATuningNumberIsUsedByItsCatalogRuleAndItsGraphs()
     {
         var spec = GameTuning.Specs.First(s => !s.Presentation);

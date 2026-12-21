@@ -51,7 +51,7 @@ internal sealed class RuleObjectBrowserView(RuleObjectBrowserContext context)
         ImGui.TextWrapped(context.LiveStatus());
         state.SelectedObject ??= Objects.Entities.FirstOrDefault(e => RuleEngine.Scope(e.Id) != null)?.Id ?? Objects.Entities.FirstOrDefault()?.Id;
         var rules = ruleBook.Entries;
-        var uses = ruleBook.FieldUses().ToDictionary(u => u.Key, StringComparer.Ordinal);
+        var uses = context.Usage();
 
         EditorStyle.BeginPanel("objects-tree", new Vec2(300, 0));
         EditorStyle.Section("Objektumok a játékból");
@@ -84,7 +84,7 @@ internal sealed class RuleObjectBrowserView(RuleObjectBrowserContext context)
         ImGui.EndChild();
     }
 
-    private void ObjectCard(GameWorld world, RuleEntitySchema e, IReadOnlyList<WorldRule> rules, Dictionary<string, RuleFieldUse> uses)
+    private void ObjectCard(GameWorld world, RuleEntitySchema e, IReadOnlyList<WorldRule> rules, ForesTycoon.Editor.Core.RuleUsage uses)
     {
         var scope = RuleEngine.Scope(e.Id);
         // Breadcrumb: every ancestor is a link.
@@ -155,7 +155,7 @@ internal sealed class RuleObjectBrowserView(RuleObjectBrowserContext context)
     }
 
     private void FieldTable(GameWorld world, RuleEntitySchema e, RuleScope scope, List<RuleFieldSchema> fields, IReadOnlyList<WorldRule> rules,
-        Dictionary<string, RuleFieldUse> uses, string id)
+        ForesTycoon.Editor.Core.RuleUsage uses, string id)
     {
         if (!ImGui.BeginTable(id, 5, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.BordersInnerH)) return;
         ImGui.TableSetupColumn("Mező", ImGuiTableColumnFlags.WidthStretch, 2.2f);
@@ -174,7 +174,7 @@ internal sealed class RuleObjectBrowserView(RuleObjectBrowserContext context)
             ImGui.TableSetColumnIndex(2);
             if (f.Writable) EditorStyle.Text(HudTheme.Good, "igen"); else EditorStyle.Text(HudTheme.Muted, "–");
             ImGui.TableSetColumnIndex(3);
-            uses.TryGetValue(e.Id + "." + f.Name, out var use);
+            var use = uses.Field(e.Id + "." + f.Name);
             if (use == null || use.Writers.Count + use.Readers.Count + use.Native.Count == 0) EditorStyle.Text(HudTheme.Muted, "nem használt");
             else {
                 var parts = new List<string>();
@@ -183,8 +183,8 @@ internal sealed class RuleObjectBrowserView(RuleObjectBrowserContext context)
                 if (use.Native.Count > 0) parts.Add("beépített");
                 EditorStyle.Text(use.Shared ? HudTheme.AmberAccent : HudTheme.Parchment, string.Join(" · ", parts));
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip(string.Join("\n",
-                    use.Writers.Select(w => $"{w.Name}: {WriteMode(w.Mode)}{(w.Enabled ? "" : " (ki)")}")
-                    .Concat(use.Readers.Select(r => $"{r.Name}: olvassa{(r.Enabled ? "" : " (ki)")}")).Concat(use.Native))
+                    use.Writers.Select(w => RuleCatalogPresentation.UserLabel(w) + ": írja")
+                    .Concat(use.Readers.Select(r => RuleCatalogPresentation.UserLabel(r) + ": olvassa")).Concat(use.Native))
                     + (use.Shared ? "\nTöbb bekapcsolt szabály írja: a futási sorrend számít." : ""));
             }
             ImGui.TableSetColumnIndex(4);

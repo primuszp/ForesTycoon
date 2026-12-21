@@ -27,12 +27,17 @@ internal sealed partial class CurrentRulesView : IDisposable
         navigation = new(session, layout, ui ?? new());
         sidebar = new(navigation); map = new(navigation);
         tuningView = new(navigation, set, EnsureCatalog, rule => RuleTarget?.Invoke(rule));
-        inspector = new(navigation, tuningView, readNotes, writeNotes, rule => RuleTarget?.Invoke(rule));
+        inspector = new(navigation, tuningView, readNotes, writeNotes, rule => RuleTarget?.Invoke(rule), () => Usage?.Invoke(), key => OpenUser?.Invoke(key));
         vehicles = new(new(this.tuning, vehicleUi ?? new(), () => Catalog, set, EnsureCatalog, DrawTuning));
     }
     internal GameRuleCatalog Catalog => session.Catalog;
     internal GameRuleIndex Index => session.Index;
     internal Func<GameRuleDefinition, Action> RuleTarget { get; set; }
+    /// <summary>Who uses each field; the inspector lists every kind of user from it.</summary>
+    internal Func<ForesTycoon.Editor.Core.RuleUsage> Usage { get; set; }
+    internal Action<string> OpenUser { get; set; }
+    /// <summary>Selects a game rule; before the catalog loads, the selection waits for it.</summary>
+    internal void SelectRule(string id) { if (session.Index != null) navigation.Navigate(id); else navigation.State.Selected = id; }
     internal void EnsureCatalog(GameWorld world) { if (Catalog == null) Load(world.DescribeCurrentRules()); }
     internal void Load(GameRuleCatalog loaded, string file = null, GameRuleCatalog current = null)
     {

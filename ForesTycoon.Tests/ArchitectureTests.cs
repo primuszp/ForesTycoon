@@ -116,6 +116,18 @@ public class ArchitectureTests
         }
     }
 
+    /// <summary>Who writes or reads a field comes from RuleUsage; only the rule book's own run order still reads its field analysis.</summary>
+    [Fact]
+    public void WhoWritesAFieldIsAskedInOnePlace()
+    {
+        var core = Directory.EnumerateFiles(Path.Combine(RepositoryRoot(), "ForesTycoon.Editor.Core"), "*.cs")
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"));
+        var callers = EditorSources().Concat(core).Where(f => !f.EndsWith("RuleUsage.cs"))
+            .Where(f => System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(f), @"index\.(Writers|Readers)\(|\bRuleFieldAnalysis\.Build\(|\.FieldUses\(\)"))
+            .Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        Assert.Equal(new[] { "EditorMaintenanceBenchmark.cs", "RuleBookEditor.cs", "RuleBookView.cs", "RuleOverviewView.cs", "RuleWorkspaceView.Fields.cs" }, callers);
+    }
+
     [Fact]
     public void ObjectVariantsAreMadeInOnePlace() =>
         Assert.EndsWith("RuleWorkspaceView.CommonRules.cs", Assert.Single(EditorSources(), f => File.ReadAllText(f).Contains("\"Saját változat egy objektumhoz…\"")));

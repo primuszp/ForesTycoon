@@ -17,6 +17,21 @@ internal sealed partial class RuleEditorView
                 key => ForesTycoon.Editor.Core.RuleNumbers.TuningChanged(document, CatalogRules(key)), editing && ruleIndex.Version >= 0 ? ruleIndex.Items : null));
         return ruleIndex.Items;
     }
+    private (long Version, ForesTycoon.Editor.Core.RuleUsage Usage) usage = (-1, null);
+    /// <summary>Who uses each field, rebuilt only when the document changed.</summary>
+    private ForesTycoon.Editor.Core.RuleUsage Usage()
+    {
+        if (usage.Version != document.Version)
+            usage = (document.Version, ForesTycoon.Editor.Core.RuleUsage.Build(document, RuleWorkshopModel.Catalog, RuleWorkshopModel.CatalogRules));
+        return usage.Usage;
+    }
+    /// <summary>Opens a field user: a game rule on the system map, anything else as its rule card.</summary>
+    private void OpenUser(string key)
+    {
+        if (key.StartsWith("catalog:", StringComparison.Ordinal)) { ShowSystemMap(); currentRules.SelectRule(key[8..]); }
+        else if (key.StartsWith("rule:", StringComparison.Ordinal)) ShowRuleBook(Math.Max(0, document.Rules.FindIndex(r => "rule:" + r.Id == key)));
+        else ShowCommonRule(key);
+    }
     internal void ShowRuleBook(int index = 0) => ruleWorkspace.ShowRuleBook(index);
     internal void ShowRuleCardTabForTest(RuleCardTab tab) => ui.Rules.RuleCardTab = (int)tab;
     private string[] CatalogRules(string key) =>

@@ -10,7 +10,8 @@ using static ForesTycoon.Editor.RuleCatalogPresentation;
 namespace ForesTycoon.Editor;
 
 internal sealed class RuleCatalogInspectorView(RuleCatalogNavigation navigation, RuleTuningView tuning,
-    Func<string, string> readNotes, Action<string, string> writeNotes, Func<GameRuleDefinition, Action> ruleTarget)
+    Func<string, string> readNotes, Action<string, string> writeNotes, Func<GameRuleDefinition, Action> ruleTarget,
+    Func<ForesTycoon.Editor.Core.RuleUsage> usage, Action<string> openUser)
 {
     private string observedRule;
     private string[] observations = Array.Empty<string>();
@@ -125,11 +126,12 @@ internal sealed class RuleCatalogInspectorView(RuleCatalogNavigation navigation,
         }
 
         EditorStyle.Section($"Bemenetek · {rule.Reads.Length}");
+        var uses = usage();
         foreach (string field in rule.Reads)
-            FieldRow(field, index.Writers(field).Where(r => r.Id != rule.Id).ToArray(), "‹", "saját állapot vagy induló adat");
+            FieldRow(field, (uses?.Field(field)?.Writers ?? Array.Empty<ForesTycoon.Editor.Core.RuleUser>()).Where(u => u.Key != "catalog:" + rule.Id).ToArray(), "‹", "saját állapot vagy induló adat");
         EditorStyle.Section($"Kimenetek · {rule.Writes.Length}");
         foreach (string field in rule.Writes)
-            FieldRow(field, index.Readers(field).Where(r => r.Id != rule.Id).ToArray(), "›", "nincs olvasója");
+            FieldRow(field, (uses?.Field(field)?.Readers ?? Array.Empty<ForesTycoon.Editor.Core.RuleUser>()).Where(u => u.Key != "catalog:" + rule.Id).ToArray(), "›", "nincs olvasója");
 
         if (rule.Parameters.Count > 0)
         {
@@ -163,7 +165,7 @@ internal sealed class RuleCatalogInspectorView(RuleCatalogNavigation navigation,
         }
     }
 
-    private void FieldRow(string field, GameRuleDefinition[] others, string arrow, string empty)
+    private void FieldRow(string field, ForesTycoon.Editor.Core.RuleUser[] others, string arrow, string empty)
     {
         EditorStyle.Text(HudTheme.Parchment, field);
         ImGui.Indent(14);
@@ -172,14 +174,18 @@ internal sealed class RuleCatalogInspectorView(RuleCatalogNavigation navigation,
         for (int i = 0; i < others.Length; i++)
         {
             var other = others[i];
+            string label = UserLabel(other);
+            var engine = other.Kind == ForesTycoon.Editor.Core.UserKind.Engine ? index.Find(other.Key[8..]) : null;
             if (i > 0)
             {
-                float next = ImGui.CalcTextSize(other.Name).X + 30;
+                float next = ImGui.CalcTextSize(label).X + 30;
                 ImGui.SameLine();
                 if (ImGui.GetCursorPosX() + next > right) ImGui.NewLine();
             }
-            if (EditorStyle.Chip(other.Name, DomainOf(other.Module).Colour, field + arrow + other.Id, true)) Navigate(other.Id);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{other.Module} › {other.Name}\nKattintás: ugrás a szabályhoz");
+            if (EditorStyle.Chip(label, engine != null ? DomainOf(engine.Module).Colour : HudTheme.Info, field + arrow + other.Key, true)) {
+                if (engine != null) Navigate(engine.Id); else openUser(other.Key);
+            }
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip((engine != null ? $"{engine.Module} › {engine.Name}" : other.Name) + "\nKattintás: ugrás a szabályhoz");
         }
         ImGui.Unindent(14);
         ImGui.Spacing();
