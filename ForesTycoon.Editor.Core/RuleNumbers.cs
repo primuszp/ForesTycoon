@@ -28,14 +28,18 @@ internal static class RuleNumbers
                     for (int t = 0; t < effect.Influence.Terms.Count; t++) {
                         var term = effect.Influence.Terms[t];
                         if (term.AmountField.Length > 0) continue;
-                        double def = original?.Influence?.Terms.ElementAtOrDefault(t)?.Amount ?? double.NaN;
+                        // By name, since a term deleted or moved shifts every place after it; a name used twice has no sure default.
+                        var same = original?.Influence?.Terms.Where(s => s.Name == term.Name).ToList();
+                        double def = same is { Count: 1 } ? same[0].Amount : double.NaN;
                         numbers.Add(new($"term:{e}:{t}", term.Name, term.Amount, def, unit, 0, Limit));
                     }
                 if (effect.Mode == "approach")
                     numbers.Add(new($"approach:{e}", "Közelítés / év", effect.ApproachPerYear, original?.ApproachPerYear ?? double.NaN, "/ év", 0, Limit));
             }
         } else if (key.StartsWith("behavior:", StringComparison.Ordinal) && document.Behaviors.Draft.Graphs.FirstOrDefault(g => "behavior:" + g.Id == key) is { } graph) {
-            var shipped = RuleDefaults.ShippedGraph(graph);
+            // An object's copy goes back to the type rule as it is now (what "Vissza a típusszabályra" gives), a type rule to the shipped one.
+            var shipped = graph.ObjectId != null && document.Behaviors.Draft.Graphs.FirstOrDefault(g => g.Hook == graph.Hook && g.Kind == graph.Kind && g.ObjectId == null) is { } type
+                ? type : RuleDefaults.ShippedGraph(graph);
             foreach (var node in ResponseRuleDescription.ConnectedNodes(graph).Where(n => n.Operation == BehaviorOperation.Constant)) {
                 double def = shipped?.Nodes.FirstOrDefault(n => n.Id == node.Id && n.Operation == BehaviorOperation.Constant)?.Value ?? double.NaN;
                 numbers.Add(new("node:" + node.Id, node.Name.Length > 0 ? node.Name : "Állandó érték", node.Value, def, "", -Limit, Limit));

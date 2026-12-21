@@ -25,6 +25,7 @@ internal sealed partial class RuleEditorView
         ruleWorkspace.ResetCalculation();
         MarkDocumentChanged();
         if (restored.RebuildWorld) ApplyScenario(world, verb + ": " + restored.Summary + ".");
+        else if (!preview.Due(document.Version, document.Revision)) message = verb + ": " + restored.Summary + ".";   // back to what the test world runs
         else if (Try(() => ApplyProject(world, false))) message = verb + ": " + restored.Summary + ".";
     }
 

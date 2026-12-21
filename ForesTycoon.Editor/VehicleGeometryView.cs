@@ -120,8 +120,7 @@ internal sealed partial class VehicleGeometryView
     private void GeometryFieldLabel(string key, string label, string help, out RuleParameter parameter)
     {
         FindGeometry(key, out var rule, out int index); parameter = rule.Parameters[index];
-        var at = ImGui.GetCursorScreenPos();
-        if (parameter.Changed) ImGui.GetWindowDrawList().AddCircleFilled(at + new Vec2(-6, ImGui.GetTextLineHeight() / 2 + 3), 2.5f, EditorStyle.Selection);
+        EditorStyle.ChangedDot(parameter.Changed);
         ImGui.AlignTextToFramePadding(); ImGui.TextUnformatted(label);
         if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{help}\nAlapérték: {parameter.Default:G6} {parameter.Unit} · tartomány: {parameter.Min:G6} – {parameter.Max:G6}");
         ResetButton(key, parameter);

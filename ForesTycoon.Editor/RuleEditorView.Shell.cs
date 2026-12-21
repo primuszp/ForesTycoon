@@ -132,6 +132,7 @@ internal sealed partial class RuleEditorView
     /// <summary>The one notice of the test world on every page: a rebuild, a rejected edit or a missing file, with the action that settles it.</summary>
     private void PreviewBanner(GameWorld world)
     {
+        if (assetError != null && ImGui.GetTime() - assetsCheckedAt > 1) { assetsCheckedAt = ImGui.GetTime(); RecheckAssets(); }
         var need = PreviewState(EditFinished());
         var banner = PreviewSync.Banner(need, preview.Error);
         EditorPage? target = need == PreviewNeed.Failed && failedPage != ui.Page ? failedPage : null;

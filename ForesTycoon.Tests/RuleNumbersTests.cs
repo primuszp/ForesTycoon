@@ -25,6 +25,35 @@ public class RuleNumbersTests
     }
 
     [Fact]
+    public void ATermKeepsItsOwnDefaultWhenAnEarlierOneIsDeleted()
+    {
+        var d = RuleDefaultsTests.Shipped();
+        var rule = d.Rules.First(r => r.Effects.Any(e => e.Influence?.Terms.Count(t => t.AmountField.Length == 0) >= 2
+            && e.Influence.Terms.Select(t => t.Amount).Distinct().Count() > 1 && e.Influence.Terms.Select(t => t.Name).Distinct().Count() == e.Influence.Terms.Count));
+        int e = rule.Effects.FindIndex(x => x.Influence?.Terms.Count(t => t.AmountField.Length == 0) >= 2);
+        var terms = rule.Effects[e].Influence!.Terms;
+        int first = terms.FindIndex(t => t.AmountField.Length == 0);
+        var kept = terms.Skip(first + 1).First(t => t.AmountField.Length == 0);
+        double own = kept.Amount;
+        terms.RemoveAt(first);
+        var number = RuleNumbers.For(d, Key(rule), Array.Empty<string>()).Single(n => n.Name == kept.Name);
+        Assert.Equal(own, number.Default);
+    }
+
+    [Fact]
+    public void AnObjectsCopyDefaultsToTheTypeRuleAsItIsNow()
+    {
+        var d = RuleDefaultsTests.Shipped();
+        var type = d.Behaviors.Draft.Graphs.First(g => g.ObjectId == null && RuleIndex.Listed(g)
+            && ResponseRuleDescription.ConnectedNodes(g).Any(n => n.Operation == BehaviorOperation.Constant));
+        var node = ResponseRuleDescription.ConnectedNodes(type).First(n => n.Operation == BehaviorOperation.Constant);
+        node.Value += 7;
+        var copy = d.Behaviors.Graphs.CopyForObject(type, 42);
+        var number = RuleNumbers.For(d, "behavior:" + copy.Id, Array.Empty<string>()).Single(n => n.Id == "node:" + node.Id);
+        Assert.Equal(node.Value, number.Default);
+    }
+
+    [Fact]
     public void AGraphListsItsConnectedConstants()
     {
         var d = RuleDefaultsTests.Shipped();

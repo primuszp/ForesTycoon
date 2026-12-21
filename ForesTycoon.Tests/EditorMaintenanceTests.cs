@@ -320,6 +320,38 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void RestoringARuleFromTheListForgetsItsOldSelection()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        var document = Field<EditorDocument>(editor, "document");
+        var workspace = Field<RuleWorkspaceView>(editor, "ruleWorkspace");
+        var state = Field<EditorUiState>(editor, "ui");
+        var rule = document.Rules.First(r => r.Scope == "stump");
+        rule.Name += " (átírva)";
+        editor.ShowRuleBook(document.Rules.IndexOf(rule));
+        state.Rules.SelectedInfluence = 2; state.Rules.SelectedTerm = 1;
+        var book = Field<RuleBookView>(workspace, "book");
+        typeof(RuleBookView).GetField("stumpTrialError", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(book, "régi");
+        Invoke(workspace, "RestoreItem", world, "rule:" + rule.Id);
+        Assert.Equal((0, 0), (state.Rules.SelectedInfluence, state.Rules.SelectedTerm));
+        Assert.Null(Field<string>(book, "stumpTrialError"));
+    }
+
+    [Fact]
+    public void ARulesSavedFormIsMadeOncePerDocumentVersion()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        var document = Field<EditorDocument>(editor, "document");
+        var book = Field<RuleBookView>(Field<RuleWorkspaceView>(editor, "ruleWorkspace"), "book");
+        var rule = document.Rules[0];
+        string Revision() => (string)Invoke(book, "Revision", rule.Id, (Func<object>)(() => rule))!;
+        string first = Revision();
+        Assert.Same(first, Revision());
+        document.RuleBook.Edit(rule, r => r.Name += " (átírva)");
+        Assert.NotEqual(first, Revision());
+    }
+
+    [Fact]
     public void AlapAlsoResetsTheRulesGameNumbers()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
@@ -512,6 +544,64 @@ public sealed class EditorMaintenanceTests
         Recolour(editor, "#123456"); Invoke(editor, "SyncPreview", world); world.ExecutePendingCommands();
         Assert.Equal("#123456", world.RuleProjectDocument.World.GroundMaterials[0].Color); Assert.Same(map, world.Map);
         Invoke(editor, "SyncPreview", world); Assert.False(world.HasQueuedOrRunningCommands);
+    }
+
+    [Fact]
+    public void UndoingBackToWhatTheTestWorldRunsAppliesNothing()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        Recolour(editor, "#111111"); Invoke(editor, "SyncPreview", world); world.ExecutePendingCommands();
+        Recolour(editor, "#222222");
+        editor.Undo(world);
+        Assert.False(world.HasQueuedOrRunningCommands);
+        Assert.Contains("Visszavonva", Field<string>(editor, "message"));
+    }
+
+    [Fact]
+    public void AnAutomaticApplyNamesEachEditOnce()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        var document = Field<EditorDocument>(editor, "document");
+        Recolour(editor, "#111111"); Invoke(editor, "SyncPreview", world); world.ExecutePendingCommands();
+        Assert.StartsWith("szín", Field<string>(editor, "message"));
+        Set(editor, "message", "");
+        document.Invalidate(); Invoke(Field<PreviewSync>(editor, "preview"), "Reset");   // the same step reaches the world again, e.g. after a rebuild
+        Invoke(editor, "SyncPreview", world); world.ExecutePendingCommands();
+        Assert.DoesNotContain("szín", Field<string>(editor, "message"));
+    }
+
+    [Fact]
+    public void GoThereOpensThePageOfTheBrokenEditNotTheCurrentOne()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        var document = Field<EditorDocument>(editor, "document");
+        editor.Show(EditorPage.Rules);
+        document.Behaviors.Graphs.Edit(document.Behaviors.Draft.Graphs[0], g => g.Output = "missing");
+        Invoke(editor, "NoteStepPage");
+        editor.Show(EditorPage.Map);
+        Invoke(editor, "SyncPreview", world);
+        Assert.Equal(EditorPage.Rules, Field<EditorPage?>(editor, "failedPage"));
+    }
+
+    [Fact]
+    public void AFixedMissingFileClearsItsWarning()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        Set(editor, "assetError", "hiányzik: valami.glb");
+        Invoke(editor, "RecheckAssets");
+        Assert.Null(Field<string>(editor, "assetError"));
+    }
+
+    [Fact]
+    public void ANewMapsSpringsWaitForItsBuild()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        var document = Field<EditorDocument>(editor, "document");
+        int tile = Enumerable.Range(1, 50).First(t => !document.World!.Springs.ContainsKey(t));
+        document.History.Edit("pálya", () => document.World!.Seed++);   // a new map, not built
+        document.History.Edit("forrás", () => document.World!.Springs[tile] = 3);
+        Invoke(editor, "SyncPreview", world); world.ExecutePendingCommands();
+        Assert.False(world.RuleProjectDocument.World!.Springs.ContainsKey(tile));
     }
 
     [Fact]

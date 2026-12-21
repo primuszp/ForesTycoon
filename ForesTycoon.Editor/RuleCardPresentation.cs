@@ -71,10 +71,7 @@ internal static class RuleCardPresentation
         ImGui.TableSetupColumn("Alap", ImGuiTableColumnFlags.WidthFixed, 70);
         foreach (var n in numbers) {
             ImGui.PushID(n.Id); ImGui.TableNextRow(); ImGui.TableNextColumn();
-            if (n.Changed) {
-                var at = ImGui.GetCursorScreenPos();
-                ImGui.GetWindowDrawList().AddCircleFilled(at + new Vec2(-6, ImGui.GetFrameHeight() / 2), 3, EditorStyle.Selection);
-            }
+            EditorStyle.ChangedDot(n.Changed);
             ImGui.AlignTextToFramePadding(); ImGui.PushTextWrapPos(0); EditorStyle.Text(HudTheme.Parchment, n.Name); ImGui.PopTextWrapPos();
             ImGui.TableNextColumn(); ImGui.SetNextItemWidth(-1);
             if (EditorFields.Number("##value", n.Value, RuleNumbers.Spec(n), v => set(n.Id, v))) finished();

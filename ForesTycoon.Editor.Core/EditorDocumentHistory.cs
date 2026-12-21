@@ -26,6 +26,7 @@ internal sealed class EditorDocumentHistory
     internal int Count => history.Count;
     internal bool IsEditing => history.IsEditing;
     internal string UndoSummary => history.UndoSummary;
+    internal object? CurrentStep => history.CurrentStep;
     internal string RedoSummary => history.RedoSummary;
 
     internal EditorDocumentHistory(EditorDocument document, int limit = 100)

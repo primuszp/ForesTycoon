@@ -31,6 +31,8 @@ internal sealed class EditorHistoryService<T> where T : notnull
     internal bool CanRedo => history.CanRedo;
     internal int Count => history.Count;
     internal string UndoSummary => history.Current?.Summary ?? "";
+    /// <summary>The step undo would take back, to tell one step from another with the same summary.</summary>
+    internal object? CurrentStep => history.Current;
     internal string RedoSummary => history.CanRedo ? history[history.Index + 1].Summary : "";
     internal EditorHistoryMove<T>? LastMove { get; private set; }
 

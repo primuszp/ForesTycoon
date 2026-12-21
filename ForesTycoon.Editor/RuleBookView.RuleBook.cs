@@ -53,9 +53,15 @@ internal sealed partial class RuleBookView
         state.CommonSelection = index >= 0 && index < ruleBook.Entries.Count ? "rule:" + ruleBook.Entries[index].Id : null;
     }
 
-    /// <summary>Checks the whole book as the game will; on success the test world runs it at once.</summary>
-    internal void Restored(GameWorld world) => ApplyRuleBook(world, "Alapértelmezett szabály visszaállítva.");
+    /// <summary>A restored rule starts clean: no influence or term picked, no trial of the old version.</summary>
+    internal void Restored(GameWorld world)
+    {
+        state.SelectedInfluence = state.SelectedTerm = 0;
+        stumpTrial = null; stumpTrialError = null;
+        ApplyRuleBook(world, "Alapértelmezett szabály visszaállítva.");
+    }
 
+    /// <summary>Checks the whole book as the game will; on success the test world runs it at once.</summary>
     private void ApplyRuleBook(GameWorld world, string what)
     {
         try {

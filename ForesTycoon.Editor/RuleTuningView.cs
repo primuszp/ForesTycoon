@@ -24,10 +24,7 @@ internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
             {
                 var p = rule.Parameters[i];
                 if (p.Key != key) continue;
-                if (p.Changed) {
-                    Vec2 at = ImGui.GetCursorScreenPos();
-                    ImGui.GetWindowDrawList().AddCircleFilled(at + new Vec2(-5, ImGui.GetFrameHeight() / 2), 2.5f, EditorStyle.Selection);
-                }
+                EditorStyle.ChangedDot(p.Changed);
                 ImGui.SetNextItemWidth(-1);
                 bool finished = Input(rule, i, "##" + id);
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{p.Name}\nAlapérték: {p.Default:G6} {p.Unit}\n{InputHelp(p)}");
@@ -89,11 +86,7 @@ internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
         var p = rule.Parameters[index];
         ImGui.TableNextRow();
         ImGui.TableSetColumnIndex(0);
-        if (p.Changed)
-        {
-            Vec2 at = ImGui.GetCursorScreenPos();
-            ImGui.GetWindowDrawList().AddCircleFilled(at + new Vec2(-6, ImGui.GetTextLineHeight() / 2 + 3), 3, EditorStyle.Selection);
-        }
+        EditorStyle.ChangedDot(p.Changed);
         ImGui.AlignTextToFramePadding();
         ImGui.PushTextWrapPos(); EditorStyle.Text(p.Tunable ? HudTheme.Parchment : HudTheme.Muted, p.Name); ImGui.PopTextWrapPos();
         if (ImGui.IsItemHovered() && p.Tunable)

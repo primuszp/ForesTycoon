@@ -17,9 +17,8 @@ internal sealed partial class RuleBookView
         int index = Enumerable.Range(0, rules.Count).FirstOrDefault(index => rules[index].Id == ruleId, -1);
         if (index < 0) return;
         if (!ruleBook.RestoreVisualRule(rules[index])) return;
-        ShowRuleBook(index); state.SelectedInfluence = state.SelectedTerm = 0;
-        stumpTrial = null; stumpTrialError = null;
-        ApplyRuleBook(world, "Alapértelmezett szabály visszaállítva.");
+        ShowRuleBook(index);
+        Restored(world);
     }
 
     internal void RunStumpComparison(GameWorld world, WorldRule rule)
@@ -41,7 +40,7 @@ internal sealed partial class RuleBookView
         if (ImGui.Button("Összehasonlítás futtatása")) RunStumpComparison(world, rule);
         if (stumpTrialError != null) EditorStyle.Text(HudTheme.Bad, stumpTrialError);
         if (stumpTrial == null) return;
-        if (stumpTrialRevision != JsonSerializer.Serialize(rule))
+        if (stumpTrialRevision != Revision("rule:" + rule.Id, () => rule))
             EditorStyle.Text(HudTheme.AmberAccent, "A szabály megváltozott. Az eredmény frissítéséhez futtasd újra a próbát.");
         if (ImGui.BeginTable("stump-comparison", 4, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.RowBg)) {
             foreach (string heading in new[] { "Próbatönk", "Nedv. / átm.", "1 év után", "Eltűnés" }) ImGui.TableSetupColumn(heading);

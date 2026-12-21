@@ -308,6 +308,16 @@ namespace ForesTycoon.Editor
         }
 
         /// <summary>A quiet toolbar button (text only until hovered).</summary>
+        /// <summary>The changed-from-default dot, inside the cell it marks: a table clips anything drawn left of its cell.
+        /// The gap is kept when unchanged, so marked and unmarked rows line up.</summary>
+        internal static void ChangedDot(bool changed)
+        {
+            Vec2 at = ImGui.GetCursorScreenPos();
+            float h = ImGui.GetFrameHeight();
+            if (changed) ImGui.GetWindowDrawList().AddCircleFilled(at + new Vec2(4, h / 2), 3, Selection);
+            ImGui.Dummy(new Vec2(9, h)); ImGui.SameLine(0, 0);
+        }
+
         internal static bool QuietButton(string label, string tooltip = null)
         {
             ImGui.PushStyleColor(ImGuiCol.Button, new Vec4(0, 0, 0, 0));

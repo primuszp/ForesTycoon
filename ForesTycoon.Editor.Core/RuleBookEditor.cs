@@ -17,6 +17,7 @@ internal sealed class RuleBookEditor(EditorDocument owner)
     internal IReadOnlyList<RuleFieldDefinition> CustomFields => Fields.AsReadOnly();
     internal int IndexOf(WorldRule rule) => Rules.IndexOf(rule);
     private long analyzedVersion = -1;
+    internal long Version => owner.Version;
     private IReadOnlyList<RuleFieldUse>? fieldUses;
 
     internal IReadOnlyList<FormulaName> ExpressionNames(string scope, IEnumerable<string> stocks) => RuleEngine.Names(scope, CustomFields, stocks);

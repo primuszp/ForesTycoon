@@ -79,11 +79,21 @@ internal sealed partial class RuleEditorView
     /// <summary>Every finished edit reaches the running test world; only the map itself waits for the banner's rebuild.</summary>
     private void SyncPreview(GameWorld world)
     {
+        NoteStepPage();
         if (previewBuild.Completion != null || world.BoundaryPending || !preview.Due(document.Version, document.Revision)) return;
-        string before = message, summary = history.UndoSummary;
-        if (Try(() => ApplyProject(world, false)) && assetError == null)
+        // A step is named once: a later apply of the same content (after a rebuild or a failed build) keeps the message as it is.
+        object step = history.CurrentStep;
+        string before = message, summary = step != null && step != announcedStep ? history.UndoSummary : "";
+        if (Try(() => ApplyProject(world, false)) && assetError == null) {
             message = string.IsNullOrEmpty(summary) ? before : summary + " · a tesztvilágban él";
+            announcedStep = step;
+        }
     }
+    private object announcedStep;
+    // The page each undo step was made on: a change rejected later (after undo, or from another page) points back there.
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, object> stepPages = new();
+    private void NoteStepPage() { if (history.CurrentStep is { } step) stepPages.TryAdd(step, ui.Page); }
+    private EditorPage BrokenPage() => history.CurrentStep is { } step && stepPages.TryGetValue(step, out var page) ? (EditorPage)page : ui.Page;
     private PreviewNeed PreviewState(bool idle) => preview.Need(previewBuild.Completion != null, PreviewCurrent(), idle, document.Version, document.Revision);
 
     private bool PreviewCurrent() => previewBuild.Completion == null && appliedScenario == document.PreviewMapKey();

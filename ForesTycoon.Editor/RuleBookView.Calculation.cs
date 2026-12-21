@@ -64,8 +64,9 @@ internal sealed partial class RuleBookView
         if (changed) ApplyRuleBook(world, "Szabály módosítva.");
         try {
             effect = state.SelectedCalculation < 0 ? null : rule.Effects[state.SelectedCalculation];
-            string source = effect == null ? JsonSerializer.Serialize(new { rule.Condition, rule.ConditionGraph }) : JsonSerializer.Serialize(effect);
             string key = rule.Id + ":" + state.SelectedCalculation;
+            var part = effect;
+            string source = Revision("calc:" + key, () => part == null ? new { rule.Condition, rule.ConditionGraph } : part);
             var inputs = ruleBook.ExpressionNames(rule.Scope, context.StockIds());
             string[] fields = scope.Fields.Select(f => f.Name).Concat(RuleBookFields(world).Where(f => f.Scope == scope.Id).Select(f => f.Name)).ToArray();
             var hook = new BehaviorHook("rule.expression", rule.Name, "rule." + rule.Scope, "", -1e12, 1e12, "", "", "A kiválasztott hatás / feltétel", false, fields);

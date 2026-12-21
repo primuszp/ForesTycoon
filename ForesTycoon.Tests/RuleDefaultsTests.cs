@@ -19,6 +19,26 @@ public class RuleDefaultsTests
     }
 
     [Fact]
+    public void ARuleMadeFromATemplateIsUnmodifiedUntilEdited()
+    {
+        var d = Shipped();
+        var starter = RuleEngine.StarterRules().First();   // already in the book: the copy gets an id of its own
+        var rule = d.RuleBook.AddStarter(starter);
+        Assert.False(RuleDefaults.Modified(d, "rule:" + rule.Id));
+        rule.Description += " (átírva)";
+        Assert.True(RuleDefaults.Modified(d, "rule:" + rule.Id));
+    }
+
+    [Fact]
+    public void MovingANodeDoesNotChangeTheRule()
+    {
+        var d = Shipped();
+        var graph = d.Behaviors.Draft.Graphs.First(g => g.ObjectId == null && g.Nodes.Count > 0);
+        graph.Nodes[0].X += 40; graph.Nodes[0].Y -= 25;
+        Assert.False(RuleDefaults.Modified(d, "behavior:" + graph.Id));
+    }
+
+    [Fact]
     public void GroupAndSwitchAreNotModifications()
     {
         var d = Shipped(); var rule = d.Rules[0];

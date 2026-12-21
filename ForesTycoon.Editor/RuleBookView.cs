@@ -19,6 +19,16 @@ internal sealed partial class RuleBookView
     private void ApplyProject(GameWorld world, bool publish) => context.ApplyProject(world, publish);
     private static bool Expected(Exception error) => EditorErrors.Expected(error);
     private RuleProject CollectProject() => context.Capture();
+    private readonly Dictionary<string, string> revisions = new(StringComparer.Ordinal);
+    private long revisionsOf = -1;
+
+    /// <summary>A rule part's saved form, made once per document version: the card compares it every frame.</summary>
+    private string Revision(string key, Func<object> part)
+    {
+        if (revisionsOf != ruleBook.Version) { revisions.Clear(); revisionsOf = ruleBook.Version; }
+        if (!revisions.TryGetValue(key, out string json)) revisions[key] = json = System.Text.Json.JsonSerializer.Serialize(part());
+        return json;
+    }
     internal RuleBookView(RuleBookContext context, RuleFieldPickerView fields, RuleCurveEditorView curves, RuleOverviewView overview, RuleCardWidgets cards)
     {
         this.context = context; this.fields = fields; this.curves = curves; this.overview = overview; this.cards = cards;

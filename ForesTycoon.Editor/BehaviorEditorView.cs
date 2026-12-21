@@ -76,7 +76,6 @@ namespace ForesTycoon.Editor
             "Összeadás", "Kivonás", "Szorzás", "Osztás", "Minimum", "Maximum", "Nagyobb", "Kisebb", "Feltételes választás", "Abszolút érték", "Negálás",
             "Kapacitás", "Elérhető készlet", "Kiinduló csempe", "Célcsempe", "Burkolattípus", "Készlet / világmező", "Objektum tulajdonsága", "Exponenciális válasz", "Hatvány / gyökválasz", "Görbe" };
         internal long Version => editorState.Version;
-        internal BehaviorModel CaptureForTest() => editorState.Capture();
         internal IReadOnlyList<BehaviorGraph> Graphs => model.Graphs.AsReadOnly();
         internal IReadOnlyList<BehaviorController> Controllers => model.Controllers.AsReadOnly();
         internal void SetAvailability(string id, bool disabled, double? value = null) => graphs.SetAvailability(id, disabled, value);

@@ -25,7 +25,10 @@ internal static class RuleDefaults
             var rule = document.Rules.FirstOrDefault(r => "rule:" + r.Id == key);
             var original = rule == null ? null : ShippedRule(rule.Id);
             if (rule == null) return false;
-            if (original == null) return true;
+            if (original == null)   // a template copy differs only in what Alap would put back (RuleBookEditor.RestoreVisualRule)
+                return RuleEngine.StarterRules().Find(s => s.Id == rule.Template) is not { } starter
+                    || Json(new { rule.Effects, rule.Description, rule.Condition, rule.ConditionGraph, rule.Scope, rule.Schedule })
+                    != Json(new { starter.Effects, starter.Description, starter.Condition, starter.ConditionGraph, starter.Scope, starter.Schedule });
             var mine = Clone(rule); mine.Group = original.Group; mine.Enabled = original.Enabled;
             return Json(mine) != Json(original);
         }
@@ -36,6 +39,8 @@ internal static class RuleDefaults
             var original = shipped.Value.Behaviors.Graphs.FirstOrDefault(g => g.Id == graph.Id);
             if (original == null) return true;
             var mine = Clone(graph); mine.Disabled = original.Disabled; mine.DisabledValue = original.DisabledValue;
+            foreach (var node in mine.Nodes)   // where a node sits on the canvas is layout, not the rule
+                if (original.Nodes.FirstOrDefault(n => n.Id == node.Id) is { } was) { node.X = was.X; node.Y = was.Y; }
             return Json(mine) != Json(original);
         }
         if (key.StartsWith("controllerId:", StringComparison.Ordinal)) return document.Behaviors.Draft.Controllers.Any(c => "controllerId:" + c.Id == key);

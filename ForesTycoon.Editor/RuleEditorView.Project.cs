@@ -121,6 +121,14 @@ internal sealed partial class RuleEditorView
         return dynamicsEditor.Read(world, key);
     }
     private string assetError;
+    private double assetsCheckedAt;
+
+    /// <summary>A missing model or sound can be put in place outside the editor: the warning goes once the files are there.</summary>
+    private void RecheckAssets()
+    {
+        try { PresentationEditorView.ValidateAssets(new PresentationProfile(document.Presentation)); assetError = null; }
+        catch (Exception e) when (Expected(e)) { assetError = e.Message; }
+    }
     private void ApplyProject(GameWorld world, bool publish)
     {
         MarkDocumentChanged();
@@ -132,13 +140,19 @@ internal sealed partial class RuleEditorView
         ProjectOperation operation;
         if (publish) operation = workflow.Publish(CollectProject(), Runtime(world));
         else {
-            try { operation = workflow.ApplyPreview(CollectProject(), Runtime(world)); }
+            var project = CollectProject();
+            // Springs and missions sit on tiles of the map they were made for: until a new map is built the running one keeps its own.
+            if (!PreviewCurrent() && project.World != null && world.RuleProjectDocument?.World is { } live) {
+                var running = new RuleProject { World = live }.Clone().World!;   // a copy: the running world's own objects stay its own
+                project.World.Springs = running.Springs; project.World.Missions = running.Missions;
+            }
+            try { operation = workflow.ApplyPreview(project, Runtime(world)); }
             catch (Exception e) { PreviewRejected(e.Message); throw; }
         }
         ApplyWorkflowResult(operation);
         if (assetError != null) message = "A tesztvilág a szabályokat megkapta, de egy modell vagy hang hiányzik: " + assetError;
     }
-    private void PreviewRejected(string error) { preview.Rejected(document.Version, document.Revision(), error); failedPage = ui.Page; }
+    private void PreviewRejected(string error) { preview.Rejected(document.Version, document.Revision(), error); failedPage = BrokenPage(); }
     private void RefreshProjectOperations(GameWorld world)
     {
         if (savedPreview.MapChanged(world)) mapEditor.CancelMapGesture();
@@ -155,7 +169,7 @@ internal sealed partial class RuleEditorView
         if (operation.Kind == ProjectOperationKind.PreviewApplied) preview.Applied(document.Version, document.Revision());
         else if (operation is { Kind: ProjectOperationKind.Published, SandboxApplied: true }) preview.Applied(-1, operation.DocumentRevision!);
         else if (operation is { Kind: ProjectOperationKind.Published, PreviewError: Exception previewError }) {
-            preview.Rejected(-1, operation.DocumentRevision!, previewError.Message); failedPage = ui.Page;
+            preview.Rejected(-1, operation.DocumentRevision!, previewError.Message); failedPage = BrokenPage();
         }
         message = operation.Kind switch
         {
