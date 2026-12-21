@@ -8,7 +8,6 @@ namespace ForesTycoon.Editor;
 internal sealed partial class MapEditorView
 {
     private readonly ForestTreeHistory treeHistory = new();
-    private bool inspectTrees;
     private ulong inspectedTree;
     private int monthsBack;
     private ForestSystem inspectedForest;

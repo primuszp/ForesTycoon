@@ -33,6 +33,24 @@ public sealed class EditorMapPageTests
         Assert.Contains(3 * 10 + 5, tiles);
     }
 
+    private static (EditorUiState Ui, MapEditorView Map) Page()
+    {
+        var ui = new EditorUiState();
+        return (ui, new MapEditorView(new(null, ui, (_, _) => { }, (_, _) => { }, action => { action(); return true; },
+            _ => { }, _ => { }, () => true, () => null, () => "")));
+    }
+
+    [Fact]
+    public void SwitchingTheForestModeCancelsAHalfDrawnStroke()
+    {
+        var (ui, map) = Page();
+        Assert.Equal(ForestMode.Paint, ui.Map.ForestMode);
+        ui.Map.Stroke.Add(5);
+        map.SetForestMode(ForestMode.Parcels);
+        Assert.Equal(ForestMode.Parcels, ui.Map.ForestMode);
+        Assert.Empty(ui.Map.Stroke);
+    }
+
     [Fact]
     public void TheTrafficabilityLinkNamesARealHook() =>
         Assert.Contains(ForesTycoon.WorldBehaviorPolicy.Hooks, hook => hook.Id == "trail.trafficability");

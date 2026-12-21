@@ -10,7 +10,9 @@ namespace ForesTycoon.Editor;
 
 internal sealed partial class MapEditorView(EditorPageContext context)
 {
-    private bool inspectParcels;
+    private ref ForestMode forestMode => ref context.Ui.Map.ForestMode;
+    /// <summary>A new forest mode drops any half-drawn stroke, parcel or road: one gesture never spans two modes.</summary>
+    internal void SetForestMode(ForestMode mode) { if (forestMode == mode) return; CancelMapGesture(); forestMode = mode; }
     private readonly CompartmentPanel compartments = new();
     internal bool AdvanceThinningPreview(GameWorld world) => compartments.Selection.Advance(world, selectedTile);
     private EditorSceneCommands scene => context.Scene;
@@ -159,7 +161,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
 
         EditorStyle.BeginPanel("map-canvas", new Vec2(-right - 8, 0), ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
         bool current = context.WorldCurrent() && !world.GenerationPending;
-        int hovered = DrawTiles(world, "pálya", TileColour(world), painting: current && (mapLayer is MapLayer.Soil or MapLayer.Elevation or MapLayer.Water || mapLayer == MapLayer.Forest && !inspectParcels && !context.Ui.Map.ThinningTrial && !inspectTrees));
+        int hovered = DrawTiles(world, "pálya", TileColour(world), painting: current && (mapLayer is MapLayer.Soil or MapLayer.Elevation or MapLayer.Water || mapLayer == MapLayer.Forest && forestMode == ForestMode.Paint));
         if (mapLayer == MapLayer.Tracks && current && mapGeometry.Rows > 0) StructureCanvas(world, hovered);
         MapLegend(world);
         ImGui.EndChild(); ImGui.SameLine();
@@ -203,24 +205,27 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         }
         else if (mapLayer == MapLayer.Forest)
         {
-            ImGui.Checkbox("Erdőrészletek kezelése", ref inspectParcels);
-            if (inspectParcels) compartments.Draw(world, selectedTile, tile => selectedTile = tile, corners => {
-                scene.EditWorld(model => model.Compartments.Add(corners));
-                ApplyScenario(world, "Erdőrészlet rögzítve.");
-            });
-            else ImGui.Checkbox("Egyes fák vizsgálata", ref inspectTrees);
-            if (current && inspectParcels && world.Logistics.CompartmentAt(selectedTile) is { } parcel &&
-                ImGui.SmallButton("Mentett kezelési terv rögzítése a pályában")) {
-                var plan = world.Logistics.TreatmentAt(selectedTile);
-                scene.EditWorld(model => (model.StandTreatments ??= new())[parcel.Corners[0]] = plan);
-                message = $"#{parcel.Number} kezelési terve rögzítve a projektben.";
-            }
-            if (!inspectParcels && inspectTrees) DrawTreeHistory(world);
-            if (!inspectParcels && !inspectTrees) {
-                ImGui.Checkbox("Gyérítési próba a tesztvilágban", ref context.Ui.Map.ThinningTrial);
-                if (context.Ui.Map.ThinningTrial) {
-                    DrawThinningTrial(world);
-                } else {
+            EditorStyle.Section("Mód");
+            void Mode(ForestMode mode, string label) { if (ImGui.RadioButton(label, forestMode == mode)) SetForestMode(mode); }
+            Mode(ForestMode.Paint, "Festés"); ImGui.SameLine(); Mode(ForestMode.Parcels, "Erdőrészletek");
+            Mode(ForestMode.Trees, "Egyes fák"); ImGui.SameLine(); Mode(ForestMode.Thinning, "Gyérítési próba");
+            switch (forestMode)
+            {
+                case ForestMode.Parcels:
+                    compartments.Draw(world, selectedTile, tile => selectedTile = tile, corners => {
+                        scene.EditWorld(model => model.Compartments.Add(corners));
+                        ApplyScenario(world, "Erdőrészlet rögzítve.");
+                    });
+                    if (current && world.Logistics.CompartmentAt(selectedTile) is { } parcel &&
+                        ImGui.SmallButton("Mentett kezelési terv rögzítése a pályában")) {
+                        var plan = world.Logistics.TreatmentAt(selectedTile);
+                        scene.EditWorld(model => (model.StandTreatments ??= new())[parcel.Corners[0]] = plan);
+                        message = $"#{parcel.Number} kezelési terve rögzítve a projektben.";
+                    }
+                    break;
+                case ForestMode.Trees: DrawTreeHistory(world); break;
+                case ForestMode.Thinning: DrawThinningTrial(world); break;
+                default:
                     EditorStyle.Section("Ecset");
                     ImGui.TextWrapped("A kezdő erdő ecsete fajfoltot hoz létre. A tisztás üres, a kivágás faanyagot hagy a csempén.");
                     if (ImGui.Selectable("Tisztás (faanyag nélkül)", brushSpecies == -1)) brushSpecies = -1;
@@ -230,7 +235,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
                     BrushSize();
                     ClearPaint(world, scene.World.ForestPaint.Count, "festett erdőcsempe", model => model.ForestPaint.Clear());
                     ClearPaint(world, scene.World.ForestFelling.Count, "kivágott erdőcsempe", model => model.ForestFelling.Clear());
-                }
+                    break;
             }
         }
         else if (mapLayer == MapLayer.Tracks) StructurePanel(world, current);
@@ -307,12 +312,12 @@ internal sealed partial class MapEditorView(EditorPageContext context)
             if (painting && !strokeCancelled && active) ExtendStroke(c, r, radius, columns, rows);
             if (!painting && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
                 selectedTile = over;
-                if (inspectTrees && mapLayer == MapLayer.Forest)
+                if (forestMode == ForestMode.Trees && mapLayer == MapLayer.Forest)
                     SelectNearestTree(world, over, (mouse.X - at.X) / cell - c, (mouse.Y - at.Y) / cell - r);
             }
         }
         else if (painting) context.Ui.Map.LastBrushTile = -1;
-        if (id == "pálya" && mapLayer == MapLayer.Forest && inspectParcels)
+        if (id == "pálya" && mapLayer == MapLayer.Forest && forestMode == ForestMode.Parcels)
             compartments.MapOverlay(world, at, cell, rows, over, active && ImGui.IsMouseDown(ImGuiMouseButton.Left));
         if (id == "pálya") mapGeometry = (at, cell, rows);
         if (mapLayer == MapLayer.Water && id == "pálya")

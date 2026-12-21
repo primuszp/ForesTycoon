@@ -8,6 +8,7 @@ namespace ForesTycoon.Editor;
 internal enum EditorPage { Map, Soils, Biomes, Species, Missions, Vehicles, Parameters, Presentation, Rules, Relations, Trial }
 internal enum RelationsTab { Map, Objects, Fields }
 internal enum MapLayer { Soil, Elevation, Zones, Biomes, Ground, Water, GroundWater, Forest, Tracks, Trafficability }
+internal enum ForestMode { Paint, Parcels, Trees, Thinning }
 internal enum StructureTool { Macadam, Asphalt, Dirt, SkidTrail, Sawmill, Depot, Railway }
 
 /// <summary>Per-window presentation choices. None of these fields is part of a saved rule project.</summary>
@@ -37,7 +38,7 @@ internal sealed class RelationsUiState
 internal sealed class MapUiState
 {
     internal MapLayer Layer;
-    internal bool ThinningTrial;
+    internal ForestMode ForestMode;
     internal int ThinningPercent = 30;
     internal int BrushSoil = 1, BrushSize = 2, SelectedTile = -1, Seed, ElevationTool, WaterTool, BrushSpecies;
     internal float SpringRate = 300;
