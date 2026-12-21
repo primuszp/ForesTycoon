@@ -25,6 +25,25 @@ public sealed class MissionSentenceTests
     }
 
     [Fact]
+    public void ABlankMetricNameDoesNotBreakTheSentence()
+    {
+        Assert.Contains("stock.x", MissionSentence.Text(new() { Metric = "stock.x", Target = 1 }, ""));
+        Assert.Contains("mérőszám", MissionSentence.Text(new() { Metric = "", Target = 1 }, ""));
+    }
+
+    [Fact]
+    public void AStockMetricShowsItsUnitAndFallsBackToItsKey()
+    {
+        var document = new EditorDocument { World = new() };
+        string id = document.Dynamics.CreateStock();
+        var stock = document.Dynamics.Draft.Stocks.Single(s => s.Id == id);
+        stock.Name = "Rönk"; stock.Unit = "m³";
+        Assert.Equal("Rönk (m³)", document.Scene.MissionStocks.Single().Name);
+        stock.Name = " "; stock.Unit = "1";
+        Assert.Equal("stock." + id, document.Scene.MissionStocks.Single().Name);
+    }
+
+    [Fact]
     public void AnUnmeasurableGoalIsNotInProgress()
     {
         var goal = new MissionGoal { Title = "Cél", Metric = "stock.nincs", Target = 1 };
@@ -32,6 +51,7 @@ public sealed class MissionSentenceTests
         Assert.Equal("folyamatban", MissionSentence.State(new(goal, 0, MissionState.Active)).Text);
         Assert.Equal("kész", MissionSentence.State(new(goal, 2, MissionState.Reached)).Text);
         Assert.Equal("lejárt", MissionSentence.State(new(goal, 0, MissionState.Failed)).Text);
+        Assert.Equal("nem mérhető", MissionSentence.State(new(new() { Title = "Cél", Metric = MissionGoal.Plant, Target = -1 }, 0, MissionState.Reached)).Text);
         goal.Metric = "rossz";   // the scene cannot be saved like this
         Assert.Equal("nem mérhető", MissionSentence.State(new(goal, 0, MissionState.Active)).Text);
     }

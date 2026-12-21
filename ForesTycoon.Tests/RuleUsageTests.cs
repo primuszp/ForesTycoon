@@ -30,6 +30,13 @@ public sealed class RuleUsageTests
     }
 
     [Fact]
+    public void RuleBookRulesReadSoilAndSpeciesDataThroughTheTileAndTheTree()
+    {
+        Assert.Contains(Usage().ReadersOf("tile.bearingCapacity"), u => u.Key == "rule:traffic.wear");
+        Assert.Contains(Usage().ReadersOf("tree.maximumAge"), u => u.Key == "rule:forest.mortality");
+    }
+
+    [Fact]
     public void ReadersOfAPrefixListEachRuleOnce()
     {
         var usage = Usage();

@@ -43,7 +43,7 @@ internal sealed class SpeciesEditorView(EditorPageContext context, TreeShapeEdit
             EditorStyle.Tabs("species-tab", new[] { "Élettan és gazdaság", "Megjelenés", "Színek és kéreg" }, ref speciesTab);
             if (EditorStyle.QuietButton("A fül alapértékei", "Csak ennek a fülnek az adatait állítja vissza a beépített fafajra."))
             {
-                scene.RestoreSpecies(sp, (SpeciesPart)speciesTab); message = sp.Name + ": a fül beépített értékei.";
+                context.Try(() => { scene.RestoreSpecies(sp, (SpeciesPart)speciesTab); message = scene.World.Species[selectedSpecies].Name + ": a fül beépített értékei."; });
                 sp = scene.World.Species[selectedSpecies];
             }
             if (speciesTab == 1) { appearance.DrawShape(world, sp); return; }
@@ -93,7 +93,9 @@ internal sealed class SpeciesEditorView(EditorPageContext context, TreeShapeEdit
             }
             ImGui.Spacing();
             ImGui.TextWrapped("A fafajok paraméterei a futó világra is hatnak: a fák ezután ezekkel nőnek. A kezdő erdő kiosztása új világnál változik.");
-            TypeUsersFooter(context, "species.", "forest.species");
+            // Rule-book rules read the same data as fields of the tree.
+            TypeUsersFooter(context, "species.", "forest.species", "tree.maximumAge", "tree.relativeAge", "tree.relativeHeight", "tree.shadeTolerance",
+                "tree.radialRate", "tree.heightRate", "tree.crownRatio", "tree.crownSpread");
         });
     }
 

@@ -18,12 +18,12 @@ internal static class MissionSentence
 
     internal static string Text(MissionGoal goal, string metric)
     {
-        var (name, unit) = Split(metric);
+        var (name, unit) = Split(!string.IsNullOrWhiteSpace(metric) ? metric : !string.IsNullOrWhiteSpace(goal.Metric) ? goal.Metric : "mérőszám");
         name = char.ToLower(name[0]) + name[1..];
         string deadline = goal.DeadlineYear <= 0 ? ", határidő nélkül."
             : goal.DeadlineYear == Math.Truncate(goal.DeadlineYear) ? $" {YearArticle(goal.DeadlineYear)} {goal.DeadlineYear:0}. erdőév végéig."
             : $", {goal.DeadlineYear:0.##} erdőév elteltéig.";
-        return $"{("aáeéiíoóöőuúüű".Contains(name[0]) ? "Az" : "A")} {name} legyen {(goal.Comparison == "<=" ? "legfeljebb" : "legalább")} {goal.Target:0.####}{(unit.Length > 0 ? " " + unit : "")}{deadline}";
+        return $"{(RuleSentence.Article(name) == "az" ? "Az" : "A")} {name} legyen {(goal.Comparison == "<=" ? "legfeljebb" : "legalább")} {goal.Target:0.####}{(unit.Length > 0 ? " " + unit : "")}{deadline}";
     }
 
     // egy, öt, ötven…, ötszáz…, ezer take "az".

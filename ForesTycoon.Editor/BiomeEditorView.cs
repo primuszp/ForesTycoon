@@ -44,18 +44,24 @@ internal sealed class BiomeEditorView(EditorPageContext context, MapEditorView m
             ImGui.BeginDisabled(scene.World.Biomes.Count == 0);
             if (ImGui.Button("Törlés", new Vec2(-1, 0)))
             {
+                resetAll = false;
                 if (BiomeReaders().Count > 0) ImGui.OpenPopup(DeleteTitle);
                 else DeleteSelected();
             }
             ImGui.EndDisabled();
             if (openDeleteForTest) { openDeleteForTest = false; ImGui.OpenPopup(DeleteTitle); }
-            DeleteWarning();
             bool builtin = scene.World.Biomes.Count > 0 && EditorSceneCommands.HasBuiltIn(scene.World.Biomes[selectedBiome]);
             ImGui.BeginDisabled(!builtin);
             if (ImGui.Button("Alapértékek", new Vec2(-1, 0))) scene.RestoreBiome(scene.World.Biomes[selectedBiome]);
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Csak a kiválasztott beépített biomot állítja vissza. Saját biomnak nincs alapja.");
-            if (ImGui.Button("Alapértelmezett biomok", new Vec2(-1, 0))) { scene.ResetBiomes(); selectedBiome = 0; }
+            if (ImGui.Button("Alapértelmezett biomok", new Vec2(-1, 0)))
+            {
+                resetAll = true;
+                if (BiomeReaders().Count > 0) ImGui.OpenPopup(DeleteTitle);
+                else ResetAll();
+            }
+            DeleteWarning();
         }, () =>
         {
 
@@ -114,7 +120,9 @@ internal sealed class BiomeEditorView(EditorPageContext context, MapEditorView m
 
     private bool openDeleteForTest;
     internal void OpenDeleteForTest() => openDeleteForTest = true;
-    private const string DeleteTitle = "Biom törlése";
+    private bool resetAll;
+    private void ResetAll() { scene.ResetBiomes(); selectedBiome = 0; }
+    private const string DeleteTitle = "Biomok sorszáma változik";
     private IReadOnlyList<ForesTycoon.Editor.Core.RuleUser> BiomeReaders() => context.TypeUsers?.Invoke(new[] { "tile.biome" }) ?? Array.Empty<ForesTycoon.Editor.Core.RuleUser>();
     private void DeleteSelected() { scene.DeleteBiome(scene.World.Biomes[selectedBiome]); selectedBiome = 0; }
 
@@ -124,11 +132,14 @@ internal sealed class BiomeEditorView(EditorPageContext context, MapEditorView m
         if (!ImGui.BeginPopupModal(DeleteTitle, ImGuiWindowFlags.AlwaysAutoResize)) return;
         if (selectedBiome >= scene.World.Biomes.Count || BiomeReaders().Count == 0) { ImGui.CloseCurrentPopup(); ImGui.EndPopup(); return; }
         ImGui.PushTextWrapPos(ImGui.GetFontSize() * 28);
-        ImGui.TextUnformatted($"Ezek a szabályok a biom sorszámát olvassák (tile.biome). A(z) „{scene.World.Biomes[selectedBiome].Name}” sorszáma {selectedBiome}; törlés után a nagyobb sorszámok eggyel csökkennek, ezért nézd át a szabályokat:");
+        string name = scene.World.Biomes[selectedBiome].Name;
+        ImGui.TextUnformatted("Ezek a szabályok a biom sorszámát olvassák (tile.biome). " + (resetAll
+            ? "Az alapértelmezett biomok a teljes listát lecserélik, a sorszámok mást jelenthetnek"
+            : $"Most {RuleSentence.Article(name)} „{name}” sorszáma {selectedBiome}; törlés után a nagyobb sorszámok eggyel csökkennek") + ", ezért nézd át a szabályokat:");
         foreach (var user in BiomeReaders()) ImGui.TextUnformatted("  " + RuleCatalogPresentation.UserLabel(user));
         ImGui.PopTextWrapPos();
         ImGui.Spacing();
-        if (ImGui.Button("Törlés")) { DeleteSelected(); ImGui.CloseCurrentPopup(); }
+        if (ImGui.Button(resetAll ? "Lecserélés" : "Törlés")) { if (resetAll) ResetAll(); else DeleteSelected(); ImGui.CloseCurrentPopup(); }
         ImGui.SameLine();
         if (ImGui.Button("Mégse")) ImGui.CloseCurrentPopup();
         ImGui.EndPopup();

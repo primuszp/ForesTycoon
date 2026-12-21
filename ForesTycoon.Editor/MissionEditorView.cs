@@ -73,6 +73,9 @@ internal sealed class MissionEditorView(EditorPageContext context)
             if (ImGui.InputDouble("Határidő: ennyi erdőév (0 = nincs)", ref deadline, 0, 0, "%.2f")) context.Try(() => scene.SetMissionDeadline(goal, deadline));
             ImGui.Spacing();
             ImGui.TextWrapped(MissionSentence.Text(goal, metric));
+            ImGui.PushTextWrapPos(0);
+            EditorStyle.Text(HudTheme.Muted, "A játék a pillanatnyi értéket nézi: a cél kész, amíg a feltétel teljesül, akkor is, ha a határidő már elmúlt.");
+            ImGui.PopTextWrapPos();
 
             EditorStyle.Section("Most a tesztvilágban");
             try { goal.Validate(); } catch (System.IO.InvalidDataException e) { EditorStyle.Text(HudTheme.Bad, e.Message); }
@@ -164,10 +167,11 @@ internal sealed class MissionEditorView(EditorPageContext context)
                 selectedMission = i;
             }
             ImGui.TableNextColumn();
-            bool done = current.State == MissionState.Reached;
+            var (state, colour) = MissionSentence.State(current);
+            bool active = state == "folyamatban";
             float ratio = EstateGoals.Fraction(current.State, m.Comparison, current.Value, m.Target);
-            ImGui.PushStyleColor(ImGuiCol.PlotHistogram, current.State == MissionState.Active && current.Error == null ? HudTheme.AmberAccent : MissionSentence.State(current).Colour);
-            ImGui.ProgressBar(ratio, new Vec2(-1, ImGui.GetFrameHeight()), done ? "Kész" : current.Error != null ? "Nem mérhető" : current.State == MissionState.Failed ? "Lejárt" : $"{ratio:P0}");
+            ImGui.PushStyleColor(ImGuiCol.PlotHistogram, active ? HudTheme.AmberAccent : colour);
+            ImGui.ProgressBar(ratio, new Vec2(-1, ImGui.GetFrameHeight()), active ? $"{ratio:P0}" : char.ToUpper(state[0]) + state[1..]);
             ImGui.PopStyleColor();
             ImGui.PopID();
         }

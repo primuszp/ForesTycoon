@@ -41,7 +41,7 @@ internal sealed class SoilEditorView(EditorPageContext context)
             if (used) ImGui.TextWrapped("Használatban van a térképen, ezért nem törölhető.");
             type = scene.World.SoilTypes[selectedSoilType];
             ImGui.BeginDisabled(!EditorSceneCommands.HasBuiltIn(type));
-            if (ImGui.Button("Alapértékek", new Vec2(-1, 0))) { scene.RestoreSoil(type); ApplyScenario(world, type.Name + ": a beépített értékek."); }
+            if (ImGui.Button("Alapértékek", new Vec2(-1, 0))) { scene.RestoreSoil(type); ApplyScenario(world, scene.World.SoilTypes[selectedSoilType].Name + ": a beépített értékek."); }
             ImGui.EndDisabled();
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("A kiválasztott beépített talajtípus minden adatát visszaállítja. Saját típusnak nincs alapja.");
         }, () =>
@@ -91,13 +91,15 @@ internal sealed class SoilEditorView(EditorPageContext context)
             EditorStyle.Text(HudTheme.Muted, "A típusok új világ létrehozásakor kerülnek a játékba; a futó játék világa a régi talajjal fut tovább. A szerkesztőben a tesztvilág minden módosításkor újraépül.");
             if (scene.World.InitialState != null) EditorStyle.Text(HudTheme.Muted, "A meglévő talajfoltok a helyükön maradnak; kisebb telítettségnél a többletvíz a felszínre kerül.");
             ImGui.PopTextWrapPos();
-            TypeUsersFooter(context, "soil.");
+            // Rule-book rules read the same data as fields of the tile.
+            TypeUsersFooter(context, "soil.", "tile.fieldCapacity", "tile.wiltingPoint", "tile.saturation", "tile.infiltration", "tile.drainage", "tile.bearingCapacity");
         });
     }
 
     /// <summary>The three water levels on one scale: what the trees cannot reach, what they can, and what drains away.</summary>
     private static void WaterBar(SoilTypeDefinition type)
     {
+        if (!(type.WiltingPoint >= 0 && type.WiltingPoint < type.FieldCapacity && type.FieldCapacity < type.Saturation)) return;   // SoilProblem names the fault
         double full = Math.Max(1, type.Saturation), wilting = Math.Clamp(type.WiltingPoint, 0, full), field = Math.Clamp(type.FieldCapacity, wilting, full);
         Vec4 dry = new(.55f, .42f, .28f, 1), usable = new(.30f, .56f, .88f, 1), excess = new(.20f, .32f, .62f, 1);
         var draw = ImGui.GetWindowDrawList();

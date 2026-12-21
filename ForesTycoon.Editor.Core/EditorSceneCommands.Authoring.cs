@@ -122,7 +122,8 @@ internal sealed partial class EditorSceneCommands
         Edit(mission, value => value.Title = title);
     }
     internal IEnumerable<(string Key, string Name)> MissionStocks =>
-        document.Dynamics.Draft.Stocks.Select(s => ("stock." + s.Id, s.Name));
+        document.Dynamics.Draft.Stocks.Select(s => ("stock." + s.Id,
+            string.IsNullOrWhiteSpace(s.Name) ? "stock." + s.Id : s.Unit is "" or "1" ? s.Name : $"{s.Name} ({s.Unit})"));
     internal void SetMissionMetric(MissionGoal mission, string metric)
     {
         RequireTarget(mission);
