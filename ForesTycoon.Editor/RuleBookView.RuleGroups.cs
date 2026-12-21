@@ -61,7 +61,7 @@ internal sealed partial class RuleBookView
 
     private void MoveRuleToGroup(WorldRule rule, string group)
     {
-        ruleBook.MoveToGroup(rule, group); context.RequestApply();
+        ruleBook.MoveToGroup(rule, group);
         message = group.Length == 0 ? $"{rule.Name}: vissza az objektuma csoportjába." : $"{rule.Name} → {group}";
     }
 
@@ -96,7 +96,7 @@ internal sealed partial class RuleBookView
             if (ImGui.IsItemHovered()) ImGui.SetTooltip(custom ? "Saját csoport. Jobb gomb: feloldás." : "Automatikus csoport: az ezen az objektumon futó szabályok.\nIde húzva egy szabály visszakerül az objektuma csoportjába.");
             if (ImGui.BeginDragDropTarget()) { DropRuleInto(rules, custom ? group : ""); ImGui.EndDragDropTarget(); }
             if (custom && ImGui.BeginPopupContextItem("group-menu-" + group)) {
-                if (ImGui.Selectable("Csoport feloldása")) { ruleBook.ClearGroups(all.Select(m => rules[m])); emptyRuleGroups.Remove(group); context.RequestApply(); }
+                if (ImGui.Selectable("Csoport feloldása")) { ruleBook.ClearGroups(all.Select(m => rules[m])); emptyRuleGroups.Remove(group); }
                 ImGui.EndPopup();
             }
             if (!open) continue;

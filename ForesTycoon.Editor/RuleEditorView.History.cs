@@ -14,6 +14,9 @@ internal sealed partial class RuleEditorView
         history.Checkpoint();
     }
 
+    // No field is being edited, no stroke drawn: what changed is final and may reach the test world.
+    private bool EditFinished() => !history.IsEditing && stroke.Count == 0 && !ImGui.IsAnyItemActive() && !ImGui.IsMouseDown(ImGuiMouseButton.Left);
+
     private void ApplyHistory(GameWorld world, EditorDocumentRestore restored, string verb)
     {
         if (restored == null) return;

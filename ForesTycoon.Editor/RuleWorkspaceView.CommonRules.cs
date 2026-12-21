@@ -10,20 +10,17 @@ namespace ForesTycoon.Editor;
 /// <summary>One rule list and workspace for object effects, hook graphs, controllers, stocks and flows.</summary>
 internal sealed partial class RuleWorkspaceView
 {
-    private bool pendingCommonChange;
-    private string rejectedRevision;
     internal void ShowCommonRule(string key) { if (ui.Rules.CommonSelection != key) ui.Rules.ScrollRuleCard = true; ui.Rules.CommonSelection = key; ShowPage(CommonPage(key)); lastCommon[ui.Page] = key; }
     internal void AddResponseCurve(string hook)
     {
         var graph = behaviors.Graphs.Single(g => g.Hook == hook);
         behaviors.SelectGraph(graph.Id); behaviors.AddOutputCurve();
-        ShowCommonRule("behavior:" + graph.Id); pendingCommonChange = true;
+        ShowCommonRule("behavior:" + graph.Id);
     }
 
     private void DrawCommonSelection(GameWorld world)
     {
         EditorStyle.BeginPanel("common-rule-workspace", Vec2.Zero);
-        var before = (behaviors.Version, dynamicsEditor.Version);
         string key = ui.Rules.CommonSelection;
         if (key == "library") library.Draw();
         else if (key.StartsWith("controllerId:", StringComparison.Ordinal)) {
@@ -45,10 +42,7 @@ internal sealed partial class RuleWorkspaceView
             dynamicsEditor.EquationEditor.SourceDisplay = field => FieldTitle("world", field);
             dynamicsEditor.DrawSelected(world, key, name => dynamicsEditor.Read(world, name), (label, current, choices, set) => ObjectFieldPicker(label, "world", current, choices, set));
         }
-        var after = (behaviors.Version, dynamicsEditor.Version);
         ui.Rules.ActiveCommonKey = key;
-        pendingCommonChange |= before != after;
-        FlushChanges(world);
         ImGui.EndChild();
     }
 

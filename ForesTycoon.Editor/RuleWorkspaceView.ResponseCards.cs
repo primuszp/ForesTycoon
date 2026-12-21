@@ -51,7 +51,7 @@ internal sealed partial class RuleWorkspaceView
             if (!valid) ImGui.TextWrapped($"Az érték {RuleSentence.Number(hook.Min)} és {RuleSentence.Number(hook.Max)} közé essen.");
             ImGui.BeginDisabled(!valid);
             if (ImGui.Button("Kikapcsolás ezzel az eredménnyel")) {
-                behaviors.SetAvailability(graph.Id, true, ui.Rules.RequestedResponseValue); pendingCommonChange = true; ui.Rules.RequestedResponseOff = null;
+                behaviors.SetAvailability(graph.Id, true, ui.Rules.RequestedResponseValue); ui.Rules.RequestedResponseOff = null;
             }
             RuleCardAnchors["off.confirm"] = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
             ImGui.EndDisabled(); ImGui.SameLine(); if (ImGui.Button("Mégsem")) ui.Rules.RequestedResponseOff = null;
@@ -61,14 +61,14 @@ internal sealed partial class RuleWorkspaceView
         if (graph.Disabled) {
             double fixedValue = graph.DisabledValue ?? info.SuggestedOffValue;
             if (ImGui.InputDouble("Helyettesítő eredmény" + (hook.Unit.Length > 0 ? " (" + hook.Unit + ")" : ""), ref fixedValue, 0, 0, "%.12g") && double.IsFinite(fixedValue) && fixedValue >= hook.Min && fixedValue <= hook.Max) {
-                behaviors.SetAvailability(graph.Id, true, fixedValue); pendingCommonChange = true;
+                behaviors.SetAvailability(graph.Id, true, fixedValue);
             }
         }
     }
     private void RequestResponseAvailability(BehaviorGraph graph, bool enabled)
     {
         ShowCommonRule("behavior:" + graph.Id);
-        if (enabled) { behaviors.SetAvailability(graph.Id, false); pendingCommonChange = true; ui.Rules.RequestedResponseOff = null; }
+        if (enabled) { behaviors.SetAvailability(graph.Id, false); ui.Rules.RequestedResponseOff = null; }
         else { ui.Rules.RequestedResponseOff = graph.Id; ui.Rules.RequestedResponseValue = graph.DisabledValue ?? ResponseRuleDescription.For(graph.Hook).SuggestedOffValue; }
     }
 }

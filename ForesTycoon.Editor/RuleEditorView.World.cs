@@ -13,9 +13,11 @@ namespace ForesTycoon.Editor;
 /// <summary>The world side of the editor: opening its pages and rebuilding the test world from the map.</summary>
 internal sealed partial class RuleEditorView
 {
-    private string appliedScenario, appliedLook, rejectedLook;
+    private string appliedScenario;
     private TerrainMap appliedScenarioMap;
-    private (Task<TerrainMap> Completion, string Key, string Look) previewBuild;
+    private (Task<TerrainMap> Completion, string Key, long Version, string Revision) previewBuild;
+    private readonly PreviewSync preview = new();
+    private EditorPage? failedPage;
     private HashSet<int> stroke => ui.Map.Stroke;
 
 
@@ -54,7 +56,7 @@ internal sealed partial class RuleEditorView
 
     private void RequestPreviewBuild(GameWorld world, RuleProject project)
     {
-        previewBuild = (world.RequestScenario(project.World, project), document.PreviewMapKey(), document.PreviewLookKey());
+        previewBuild = (world.RequestScenario(project.World, project), document.PreviewMapKey(), document.Version, document.Revision());
         statusFrame = -1000;
     }
 
@@ -63,7 +65,7 @@ internal sealed partial class RuleEditorView
         if (appliedScenarioMap != world.Map) { appliedScenario = null; appliedScenarioMap = null; statusFrame = -1000; }
         if (previewBuild.Completion?.IsCompleted != true) return;
         if (previewBuild.Completion.GetAwaiter().GetResult() == world.Map) {
-            appliedScenario = previewBuild.Key; appliedLook = previewBuild.Look;
+            appliedScenario = previewBuild.Key; preview.Applied(previewBuild.Version, previewBuild.Revision);
             appliedScenarioMap = world.Map;
             message = world.SceneProblems.Count == 0 ? "A tesztvilág felépült."
                 : $"A tesztvilág felépült, {world.SceneProblems.Count} építési hibával. {world.SceneProblems[0]}";
@@ -74,16 +76,15 @@ internal sealed partial class RuleEditorView
         statusFrame = -1000;
     }
 
-    /// <summary>Colours, horizons, springs and missions reach the running test world without a rebuild.</summary>
-    private void RefreshLook(GameWorld world)
+    /// <summary>Every finished edit reaches the running test world; a map change waits for the banner's rebuild.</summary>
+    private void SyncPreview(GameWorld world)
     {
-        if (!PreviewCurrent() || world.BoundaryPending) return;
-        string look = document.PreviewLookKey();
-        if (look == appliedLook || look == rejectedLook) return;
-        string before = message;
-        if (Try(() => ApplyProject(world, false))) { if (assetError == null) message = before; }
-        else rejectedLook = look;
+        if (!PreviewCurrent() || world.BoundaryPending || !preview.Due(document.Version, document.Revision)) return;
+        string before = message, summary = history.UndoSummary;
+        if (Try(() => ApplyProject(world, false)) && assetError == null)
+            message = string.IsNullOrEmpty(summary) ? before : summary + " · a tesztvilágban él";
     }
+    private PreviewNeed PreviewState(bool idle) => preview.Need(previewBuild.Completion != null, PreviewCurrent(), idle, document.Version, document.Revision);
 
     private bool PreviewCurrent() => previewBuild.Completion == null && appliedScenario == document.PreviewMapKey();
 
@@ -104,7 +105,7 @@ internal sealed partial class RuleEditorView
             return sceneFile.Key;
         } catch (Exception e) when (Expected(e)) { return null; }
     }
-    private (bool SceneSaved, bool WorldCurrent) statusCache;
+    private bool sceneSaved;
     private int statusFrame = -1000;
 
     private string SceneDocumentKey()
@@ -134,7 +135,7 @@ internal sealed partial class RuleEditorView
         // Check for external edits periodically. Only normalise changed documents.
         if (ImGui.GetFrameCount() - statusFrame > 30) {
             statusFrame = ImGui.GetFrameCount();
-            statusCache = (SceneFileKey() is string saved && saved == SceneDocumentKey(), PreviewCurrent() && appliedLook == document.PreviewLookKey());
+            sceneSaved = SceneFileKey() is string saved && saved == SceneDocumentKey();
         }
     }
 

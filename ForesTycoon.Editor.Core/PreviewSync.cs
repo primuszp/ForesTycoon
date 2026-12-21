@@ -1,4 +1,4 @@
-#nullable enable
+﻿#nullable enable
 using System;
 
 namespace ForesTycoon.Editor.Core;
@@ -13,7 +13,11 @@ internal sealed class PreviewSync
     internal string? Error { get; private set; }
 
     internal void Applied(long version, string revision) { appliedVersion = version; applied = revision; rejected = null; Error = null; }
-    internal void Rejected(long version, string revision, string error) { rejected = revision; Error = error; }
+    internal void Rejected(long version, string revision, string error)
+    {
+        rejected = revision; Error = error;
+        if (revision == applied) { applied = null; appliedVersion = -1; }   // the newer outcome wins
+    }
     internal void Reset() { appliedVersion = checkedVersion = -1; applied = rejected = checkedRevision = Error = null; }
 
     // The revision is a hash of the whole document: read it once per version, never while an edit is in progress.

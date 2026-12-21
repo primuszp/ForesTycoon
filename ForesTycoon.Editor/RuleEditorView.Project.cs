@@ -100,7 +100,7 @@ internal sealed partial class RuleEditorView
         pendingProject = project;
         workflow.ResetDocument(document.Revision());
         ruleWorkspace.Reset(project);
-        scenarioBuilt = false; appliedScenario = appliedLook = rejectedLook = null; appliedScenarioMap = null; previewBuild = default;
+        scenarioBuilt = false; appliedScenario = null; appliedScenarioMap = null; previewBuild = default; preview.Reset(); failedPage = null;
         mapEditor.ResetMapSelection();
         if (document.World != null) ui.Map.Seed = document.World.Seed;
         dynamicsEditor.ResetSelection();
@@ -129,13 +129,16 @@ internal sealed partial class RuleEditorView
         // A missing file stops publication; the test world still runs the rules.
         try { PresentationEditorView.ValidateAssets(new PresentationProfile(document.Presentation)); }
         catch (Exception e) when (!publish && Expected(e)) { assetError = e.Message; }
-        var operation = publish ? workflow.Publish(CollectProject(), Runtime(world)) : workflow.ApplyPreview(CollectProject(), Runtime(world));
+        ProjectOperation operation;
+        if (publish) operation = workflow.Publish(CollectProject(), Runtime(world));
+        else {
+            try { operation = workflow.ApplyPreview(CollectProject(), Runtime(world)); }
+            catch (Exception e) { PreviewRejected(e.Message); throw; }
+        }
         ApplyWorkflowResult(operation);
         if (assetError != null) message = "A tesztvilág a szabályokat megkapta, de egy modell vagy hang hiányzik: " + assetError;
-        if (operation is { Kind: ProjectOperationKind.PreviewApplied } or { Kind: ProjectOperationKind.Published, PreviewError: null }) {
-            appliedLook = document.PreviewLookKey(); rejectedLook = null;
-        }
     }
+    private void PreviewRejected(string error) { preview.Rejected(document.Version, document.Revision(), error); failedPage = ui.Page; }
     private void RefreshProjectOperations(GameWorld world)
     {
         if (savedPreview.MapChanged(world)) mapEditor.CancelMapGesture();
@@ -148,6 +151,9 @@ internal sealed partial class RuleEditorView
     private void ApplyWorkflowResult(ProjectOperation operation)
     {
         statusFrame = -1000;
+        if (operation is { Kind: ProjectOperationKind.PreviewApplied } or { Kind: ProjectOperationKind.Published, PreviewError: null })
+            preview.Applied(document.Version, document.Revision());
+        else if (operation is { Kind: ProjectOperationKind.Published, PreviewError: Exception previewError }) PreviewRejected(previewError.Message);
         message = operation.Kind switch
         {
             ProjectOperationKind.PreviewApplied => "A teljes szabályprojekt alkalmazása naplózva a tesztvilágban.",

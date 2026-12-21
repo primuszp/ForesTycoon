@@ -26,7 +26,7 @@ internal sealed partial class RuleEditorView
         EditorStyle.Section("Aktív jelenet");
         ImGui.TextUnformatted(Path.GetFullPath(scenePath));
         if (EditingGameScene) EditorStyle.Text(HudTheme.Good, "Ez a játék indulójelenete: mentés után a játék ezt futtatja.");
-        bool unsaved = !statusCache.SceneSaved;
+        bool unsaved = !sceneSaved;
         if (unsaved) EditorStyle.Text(HudTheme.AmberAccent, "Mentetlen módosítás: megnyitás előtt mentsd, különben elvész.");
         ImGui.Spacing();
         if (ImGui.Button("Mentés · Ctrl+S", new Vec2(220, 0))) { Try(() => SaveAll(world)); ImGui.CloseCurrentPopup(); }
@@ -103,7 +103,7 @@ internal sealed partial class RuleEditorView
     private void RequireSavedScene()
     {
         statusFrame = -1000; RefreshStatus();
-        if (!statusCache.SceneSaved) throw new InvalidOperationException("Mentetlen módosítás: előbb mentsd a jelenetet.");
+        if (!sceneSaved) throw new InvalidOperationException("Mentetlen módosítás: előbb mentsd a jelenetet.");
     }
 
     private void BeginNewScene(GameWorld world, WorldScenario scenario)

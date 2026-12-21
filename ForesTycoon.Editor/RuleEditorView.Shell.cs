@@ -93,11 +93,10 @@ internal sealed partial class RuleEditorView
                 history.BeginEdit("");
             PageBody(world, standalone);
         }
-        ruleWorkspace.FlushChanges(world);
         if (!ImGui.IsMouseDown(ImGuiMouseButton.Left) && !ImGui.IsAnyItemActive()) CompleteEdits();
         TrackHistory(world);
         // Applying hides the page for a moment, which would close an open colour picker: wait until it is closed.
-        if (!history.IsEditing && stroke.Count == 0 && !ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopup)) RefreshLook(world);
+        if (EditFinished() && !ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopup)) SyncPreview(world);
         if (world.GenerationCanCancel && ImGui.Button("Pályaépítés megszakítása")) world.CancelGeneration();
         if (!string.IsNullOrEmpty(world.GenerationError)) EditorStyle.Text(HudTheme.Bad, "A pályaépítés nem sikerült: " + world.GenerationError);
         ImGui.EndChild();
@@ -169,8 +168,8 @@ internal sealed partial class RuleEditorView
         ImGui.SameLine(0, 12);
         float chipY = ImGui.GetCursorPosY();
         ImGui.SetCursorPosY(chipY + (frame - ImGui.GetTextLineHeight() - 6) / 2);
-        EditorStyle.Chip(statusCache.SceneSaved ? "mentve" : "mentetlen", statusCache.SceneSaved ? HudTheme.Good : HudTheme.AmberAccent, "chip-save");
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip(statusCache.SceneSaved ? "A jelenetfájl megegyezik a szerkesztett állapottal." : "Mentetlen módosítás. Ctrl+S menti a jelenetfájlba.");
+        EditorStyle.Chip(sceneSaved ? "mentve" : "mentetlen", sceneSaved ? HudTheme.Good : HudTheme.AmberAccent, "chip-save");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip(sceneSaved ? "A jelenetfájl megegyezik a szerkesztett állapottal." : "Mentetlen módosítás. Ctrl+S menti a jelenetfájlba.");
 
         // Actions, right-aligned: history, scene, save, apply.
         string apply = publishing ? "Alkalmazás folyamatban…" : "Alkalmazás a játékban";
@@ -304,8 +303,10 @@ internal sealed partial class RuleEditorView
         ImGui.Dummy(new Vec2(1, frame)); ImGui.SameLine(0, 16);
 
         // Chips on the right; the message gets the room in between.
-        bool buildingPreview = previewBuild.Completion != null;
-        string worldChip = buildingPreview ? "tesztvilág épül" : statusCache.WorldCurrent ? "tesztvilág naprakész" : "tesztvilág: újraépítés kell";
+        var need = PreviewState(EditFinished());
+        string worldChip = need switch {
+            PreviewNeed.None => "tesztvilág naprakész", PreviewNeed.Apply => "tesztvilág: alkalmazásra vár", PreviewNeed.Building => "tesztvilág épül",
+            PreviewNeed.Rebuild => "tesztvilág: újraépítés kell", _ => "tesztvilág: hiba" };
         bool running = publishedProjectRevision != null && workshopVersions.Running == publishedProjectRevision;
         bool rejected = publishedProjectRevision != null && gameProjectStatus?.RejectedRevision == publishedProjectRevision;
         string gameChip = running ? "játék: átvette" : rejected ? "játék: elutasította"
@@ -333,11 +334,11 @@ internal sealed partial class RuleEditorView
         ImGui.SameLine();
         ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX(), ImGui.GetWindowWidth() - 12 - chips));
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() + (frame - ImGui.GetTextLineHeight() - 6) / 2);
-        bool canRebuild = !statusCache.WorldCurrent && !buildingPreview;
-        if (EditorStyle.Chip(worldChip, statusCache.WorldCurrent ? HudTheme.Good : HudTheme.Info, "chip-world", canRebuild)
-            && canRebuild) { ApplyScenario(world, ""); statusFrame = -1000; }
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip(buildingPreview ? world.GenerationStage
-            : statusCache.WorldCurrent ? "A tesztvilág ebből a pályából épült." : "Kattintás: a tesztvilág újraépítése a szerkesztett pályából.");
+        EditorStyle.Chip(worldChip, need == PreviewNeed.None ? HudTheme.Good : need == PreviewNeed.Failed ? HudTheme.Bad : HudTheme.Info, "chip-world");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip(need switch {
+            PreviewNeed.Building => world.GenerationStage, PreviewNeed.None => "A tesztvilág a szerkesztett pályát és szabályokat futtatja.",
+            PreviewNeed.Failed => preview.Error, PreviewNeed.Apply => "A módosítás a szerkesztés befejezésekor kerül a tesztvilágba.",
+            _ => "A tesztvilág régebbi a pályánál: az oldal tetején lévő sáv újraépíti." });
         ImGui.SameLine(0, 8);
         EditorStyle.Chip(gameChip, running ? HudTheme.Good : rejected ? HudTheme.Bad : HudTheme.Muted, "chip-game");
         if (ImGui.IsItemHovered()) ImGui.SetTooltip(gameProjectStatus?.Error is string projectError ? projectError

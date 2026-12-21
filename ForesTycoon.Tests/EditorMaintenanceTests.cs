@@ -78,34 +78,55 @@ public sealed class EditorMaintenanceTests
     public void AColourReachesTheTestWorldWithoutARebuild()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world); var map = world.Map;
-        Invoke(editor, "RefreshLook", world); Assert.False(world.HasQueuedOrRunningCommands);
-        Recolour(editor, "#123456"); Invoke(editor, "RefreshLook", world); world.ExecutePendingCommands();
+        Invoke(editor, "SyncPreview", world); Assert.False(world.HasQueuedOrRunningCommands);
+        Recolour(editor, "#123456"); Invoke(editor, "SyncPreview", world); world.ExecutePendingCommands();
         Assert.Equal("#123456", world.RuleProjectDocument.World.GroundMaterials[0].Color); Assert.Same(map, world.Map);
-        Invoke(editor, "RefreshLook", world); Assert.False(world.HasQueuedOrRunningCommands);
+        Invoke(editor, "SyncPreview", world); Assert.False(world.HasQueuedOrRunningCommands);
     }
 
     [Fact]
     public void AColourChangedDuringABuildIsAppliedAfterwards()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
-        Invoke(editor, "ApplyScenario", world, ""); Recolour(editor, "#654321"); Invoke(editor, "RefreshLook", world);
-        Build(world, editor); Invoke(editor, "RefreshLook", world); world.ExecutePendingCommands();
+        Invoke(editor, "ApplyScenario", world, ""); Recolour(editor, "#654321"); Invoke(editor, "SyncPreview", world);
+        Build(world, editor); Invoke(editor, "SyncPreview", world); world.ExecutePendingCommands();
         Assert.Equal("#654321", world.RuleProjectDocument.World.GroundMaterials[0].Color);
     }
 
     [Fact]
-    public void ARejectedCommonRuleStaysPendingUntilItIsRepaired()
+    public void ARejectedChangeWaitsUntilItIsRepaired()
     {
-        using var world = FoundationPersistenceTests.FlatWorld(); var editor = new RuleEditorView(); Invoke(editor, "EnsureProject", world);
-        var document = Field<EditorDocument>(editor, "document"); var workspace = Field<RuleWorkspaceView>(editor, "ruleWorkspace");
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        var document = Field<EditorDocument>(editor, "document"); var sync = Field<PreviewSync>(editor, "preview");
         var graph = document.Behaviors.Draft.Graphs[0]; string output = graph.Output;
-        document.Behaviors.Graphs.Edit(graph, g => g.Output = "missing"); Set(workspace, "pendingCommonChange", true);
-        Invoke(workspace, "ApplyPending", world); Assert.True(Field<bool>(workspace, "pendingCommonChange"));
-        Set(editor, "message", "más üzenet"); Invoke(workspace, "ApplyPending", world); Assert.Equal("más üzenet", Field<string>(editor, "message"));
+        document.Behaviors.Graphs.Edit(graph, g => g.Output = "missing");
+        Invoke(editor, "SyncPreview", world); Assert.NotNull(sync.Error);
+        Set(editor, "message", "más üzenet"); Invoke(editor, "SyncPreview", world); Assert.Equal("más üzenet", Field<string>(editor, "message"));
         document.Behaviors.Graphs.Edit(graph, g => { g.Output = output; g.Name = "Javítva"; });
-        Invoke(workspace, "ApplyPending", world); world.ExecutePendingCommands();
-        Assert.False(Field<bool>(workspace, "pendingCommonChange"));
+        Invoke(editor, "SyncPreview", world); world.ExecutePendingCommands();
+        Assert.Null(sync.Error);
         Assert.Contains(world.RuleProjectDocument.Behaviors.Graphs, g => g.Name == "Javítva");
+    }
+
+    [Fact]
+    public void AnEditedNumberReachesTheTestWorldWithoutAnApplyButton()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        var document = Field<EditorDocument>(editor, "document");
+        document.History.Edit("szám", () => document.Tuning.Set("DieselPrice", 0.95));
+        Invoke(editor, "SyncPreview", world); world.ExecutePendingCommands();
+        Assert.Equal(0.95, world.Tuning[Tune.DieselPrice]);
+        Invoke(editor, "SyncPreview", world); Assert.False(world.HasQueuedOrRunningCommands);
+    }
+
+    [Fact]
+    public void APublishWhoseTestWorldFailedIsNotCurrent()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        var document = Field<EditorDocument>(editor, "document"); var sync = Field<PreviewSync>(editor, "preview");
+        Invoke(editor, "ApplyWorkflowResult", new ProjectOperation(ProjectOperationKind.Published, PreviewError: new InvalidOperationException("x")));
+        Assert.Equal(PreviewNeed.Failed, sync.Need(false, true, true, document.Version, document.Revision));
+        Assert.Equal("x", sync.Error);
     }
 
     [Fact]

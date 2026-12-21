@@ -1,4 +1,4 @@
-namespace ForesTycoon.Tests;
+﻿namespace ForesTycoon.Tests;
 
 public sealed class PreviewSyncTests
 {
@@ -35,6 +35,14 @@ public sealed class PreviewSyncTests
         Assert.Equal("hiba", sync.Error);
         Assert.True(sync.Due(2, () => "c"));
         sync.Applied(2, "c"); Assert.Null(sync.Error);
+    }
+
+    [Fact]
+    public void TheLatestOutcomeWinsForTheSameRevision()
+    {
+        var sync = new PreviewSync(); sync.Applied(1, "a"); sync.Rejected(2, "a", "hiba");
+        Assert.Equal(PreviewNeed.Failed, sync.Need(false, true, true, 2, () => "a"));
+        Assert.False(sync.Due(2, () => "a"));
     }
 
     [Fact]

@@ -101,7 +101,7 @@ internal sealed partial class RuleBookView
                 var graph = expressionEditor.Graphs.Single();
                 ruleBook.SetCalculation(rule, effect, graph);
                 state.ExpressionSource = effect == null ? JsonSerializer.Serialize(new { rule.Condition, rule.ConditionGraph }) : JsonSerializer.Serialize(effect);
-                pendingExpressionChange = ImGui.IsAnyItemActive(); context.RequestApply();
+                pendingExpressionChange = ImGui.IsAnyItemActive();
             }
         } catch (Exception e) when (Expected(e) || e is FormatException) { ImGui.TextWrapped(e.Message); }
         if (ruleBookError != null) ImGui.TextWrapped(ruleBookError);

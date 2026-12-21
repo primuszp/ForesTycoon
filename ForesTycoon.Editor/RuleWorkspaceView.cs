@@ -36,7 +36,7 @@ internal sealed partial class RuleWorkspaceView
         cards = new(ui.Rules);
         book = new(new(context.Book, ui.Rules, ui.Expression, context.Page.Capture, context.Initialized, context.Page.ApplyProject,
             context.Page.SetMessage, context.Page.Navigate, () => System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(dynamicsEditor.Stocks, stock => stock.Id)),
-            () => dynamicsEditor.NamedValues(), (world, name) => dynamicsEditor.Read(world, name), () => pendingCommonChange = true), fields, curves, overview, cards);
+            () => dynamicsEditor.NamedValues(), (world, name) => dynamicsEditor.Read(world, name)), fields, curves, overview, cards);
         behaviors.OpenRule = ShowCommonRule;
         curves.Bind(behaviors); curves.Bind(dynamicsEditor.EquationEditor);
     }
@@ -47,23 +47,11 @@ internal sealed partial class RuleWorkspaceView
         if (ui.Rules.CommonSelection == null || CommonPage(ui.Rules.CommonSelection) != target)
             ui.Rules.CommonSelection = target == EditorPage.Library ? "library" : lastCommon.GetValueOrDefault(target);
     }
-    internal void Reset(RuleProject project) { book.Reset(project); ui.Rules.ActiveCommonKey = null; pendingCommonChange = false; rejectedRevision = null; }
+    internal void Reset(RuleProject project) { book.Reset(project); ui.Rules.ActiveCommonKey = null; }
     internal void ResetCalculation() { book.ResetCalculation(); ui.Rules.ActiveCommonKey = null; }
     internal void CommitEdits() { behaviors.CommitEdit(); book.CommitEdit(); dynamicsEditor.EquationEditor.CommitEdit(); }
     internal void StoreTemplate(BehaviorGraph graph) => context.Library.Store(graph);
     internal void StoreTemplate(BehaviorController controller) => context.Library.Store(controller);
-    internal void FlushChanges(GameWorld world)
-    {
-        if (!pendingCommonChange || world.BoundaryPending || ImGui.IsAnyItemActive()) return;
-        ApplyPending(world);
-    }
-    private void ApplyPending(GameWorld world)
-    {
-        // A rejected document is tried again only after it changes, so its error stays readable.
-        if (context.Page.Revision() == rejectedRevision) return;
-        if (Try(() => ApplyProject(world, false))) { pendingCommonChange = false; rejectedRevision = null; }
-        else rejectedRevision = context.Page.Revision();
-    }
     internal void Draw(GameWorld world)
     {
         switch (ui.Page) {
