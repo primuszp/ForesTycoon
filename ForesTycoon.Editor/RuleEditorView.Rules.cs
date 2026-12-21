@@ -38,9 +38,10 @@ internal sealed partial class RuleEditorView
     {
         var spec = GameTuning.Spec(id);
         if (spec != null && NumberPlaces.Page(spec.Rule, spec.Id) == EditorPage.Vehicles) ShowPage(EditorPage.Vehicles);
-        else { ShowPage(EditorPage.Parameters); tuningEditor.ShowNumbers(); }
+        else { ShowPage(EditorPage.Parameters); tuningEditor.ShowNumbers(); if (NumberPlaces.InRoadMatrix(id)) tuningEditor.ShowRoads(); }
         currentRules.FocusTuning(spec?.Name ?? id);
     }
+    internal void ShowRoads(bool open = true) { ShowPage(EditorPage.Parameters); tuningEditor.ShowNumbers(); tuningEditor.ShowRoads(open); }
     internal void ShowRuleBook(int index = 0) => ruleWorkspace.ShowRuleBook(index);
     internal void ShowRuleCardTabForTest(RuleCardTab tab) => ui.Rules.RuleCardTab = (int)tab;
     private string[] CatalogRules(string key) =>

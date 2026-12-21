@@ -7,7 +7,8 @@ using Vec2 = System.Numerics.Vector2;
 namespace ForesTycoon.Editor;
 
 internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
-    Action<string, double> setTuningValue, Action<GameWorld> ensureCatalog, Func<GameRuleDefinition, Action> ruleTarget)
+    Action<string, double> setTuningValue, Action<GameWorld> ensureCatalog, Func<GameRuleDefinition, Action> ruleTarget,
+    Func<ForesTycoon.Editor.Core.RuleUsage> usage, Action<string> openUser)
 {
     private string tuningSearch = "";
     private bool changedOnly;
@@ -62,12 +63,13 @@ internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
 
     private static bool BeginParameterTable(string id, bool withDefault)
     {
-        if (!ImGui.BeginTable(id, withDefault ? 5 : 4, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.PadOuterX)) return false;
+        if (!ImGui.BeginTable(id, withDefault ? 6 : 5, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.PadOuterX)) return false;
         ImGui.TableSetupColumn("Paraméter", ImGuiTableColumnFlags.WidthStretch, 1.5f);
         ImGui.TableSetupColumn("Érték", ImGuiTableColumnFlags.WidthStretch, 1.0f);
         if (withDefault) ImGui.TableSetupColumn("Alap", ImGuiTableColumnFlags.WidthStretch, 0.55f);
         ImGui.TableSetupColumn("Egység", ImGuiTableColumnFlags.WidthStretch, 0.8f);
         ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, 44);
+        ImGui.TableSetupColumn("Használja", ImGuiTableColumnFlags.WidthStretch, 1.2f);
         if (withDefault) ImGui.TableHeadersRow();
         return true;
     }
@@ -105,6 +107,35 @@ internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
         if (p.Changed)
         {
             if (EditorStyle.QuietButton("alap##" + rule.Id + p.Key, $"Vissza az alapértékre: {p.Default:G6}")) SetParameter(rule, index, p.Default);
+        }
+        ImGui.TableNextColumn();
+        Users(p.Key);
+    }
+
+    /// <summary>The graph that computes the number instead, then whatever reads this very number; each opens where it is
+    /// edited, one per line. Users of the whole rule stand once beside the rule's name.</summary>
+    private void Users(string key)
+    {
+        if (usage?.Invoke() is not { } uses) return;
+        if (uses.NumberOverride(key) is { } over) {
+            ImGui.PushStyleColor(ImGuiCol.Text, HudTheme.AmberAccent);
+            if (ImGui.SmallButton("felülírja: " + RuleCatalogPresentation.UserLabel(over) + " ›##ov" + key)) openUser?.Invoke(over.Key);
+            ImGui.PopStyleColor();
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Ezt a számot egy számítás adja; az itt beállított érték csak akkor hat, ha a számítást kikapcsolod.");
+        }
+        foreach (var user in uses.Field("tuning." + key)?.Readers ?? Array.Empty<ForesTycoon.Editor.Core.RuleUser>())
+            if (ImGui.SmallButton(RuleCatalogPresentation.UserLabel(user) + "##" + key + user.Key)) openUser?.Invoke(user.Key);
+    }
+
+    /// <summary>The rule's other users (the graphs standing in for it) after its name, once per rule.</summary>
+    private void RuleUsers(GameRuleDefinition rule)
+    {
+        if (usage?.Invoke() is not { } uses || rule.Parameters.FirstOrDefault(p => p.Tunable) is not { } any) return;
+        foreach (var user in uses.NumberUsers(any.Key).Where(u => u.Key != "catalog:" + rule.Id)) {
+            string label = RuleCatalogPresentation.UserLabel(user);
+            ImGui.SameLine(0, 6);
+            if (ImGui.GetContentRegionAvail().X < ImGui.CalcTextSize(label).X + ImGui.GetStyle().FramePadding.X * 2) ImGui.NewLine();
+            if (ImGui.SmallButton(label + "##ru" + rule.Id + user.Key)) openUser?.Invoke(user.Key);
         }
     }
 
@@ -159,6 +190,7 @@ internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
                     else { ImGui.AlignTextToFramePadding(); ImGui.TextUnformatted(rule.Name); }
                     ImGui.PopStyleColor();
                     ImGui.SameLine(); ImGui.AlignTextToFramePadding(); EditorStyle.Text(EditorStyle.Fade(HudTheme.Muted, 0.8f), rule.Scope);
+                    RuleUsers(rule);
                     if (BeginParameterTable("tt" + rule.Id, true))
                     {
                         for (int i = 0; i < rule.Parameters.Count; i++)

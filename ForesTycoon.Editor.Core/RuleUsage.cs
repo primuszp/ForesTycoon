@@ -24,12 +24,18 @@ internal sealed class RuleUsage
     private readonly Dictionary<string, FieldUsage> byKey;
     private readonly Dictionary<string, List<RuleUser>> numberUsers;
     private readonly List<(string Agent, RuleUser User)> agents;
+    private readonly Dictionary<string, RuleUser> overrides;
     internal IReadOnlyList<FieldUsage> Fields { get; }
 
-    private RuleUsage(IReadOnlyList<FieldUsage> fields, Dictionary<string, List<RuleUser>> numbers, List<(string, RuleUser)> agents)
+    private RuleUsage(IReadOnlyList<FieldUsage> fields, Dictionary<string, List<RuleUser>> numbers, List<(string, RuleUser)> agents,
+        Dictionary<string, RuleUser> overrides)
     {
         Fields = fields; byKey = fields.ToDictionary(f => f.Field, StringComparer.Ordinal); numberUsers = numbers; this.agents = agents;
+        this.overrides = overrides;
     }
+
+    /// <summary>The switched-on graph that computes a number in place of its value, if any.</summary>
+    internal RuleUser? NumberOverride(string tuningId) => overrides.TryGetValue(tuningId, out var user) ? user : null;
 
     internal FieldUsage? Field(string key) => byKey.TryGetValue(key, out var f) ? f : null;
 
@@ -113,6 +119,10 @@ internal sealed class RuleUsage
                 native.TryGetValue(key, out var n) ? n : Array.Empty<string>());
         }).OrderByDescending(f => f.Shared).ThenBy(f => RuleFieldCatalog.Objects.Find(f.Entity)?.Name ?? f.Entity, StringComparer.CurrentCulture)
             .ThenBy(f => f.Field, StringComparer.Ordinal).ToList();
-        return new(fields, numbers, agents);
+        // A number's graph made only of the game's own step leaves the value as tuned; any other one computes it instead.
+        var overrides = new Dictionary<string, RuleUser>(StringComparer.Ordinal);
+        foreach (var graph in draft.Graphs.Where(g => !g.Disabled && g.Hook.StartsWith("tuning.", StringComparison.Ordinal) && RuleIndex.Listed(g)))
+            overrides.TryAdd(graph.Hook[7..], new RuleUser("behavior:" + graph.Id, RuleIndex.BoundName(graph.Name, graph.ObjectId), UserKind.Graph, true));
+        return new(fields, numbers, agents, overrides);
     }
 }

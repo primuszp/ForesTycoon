@@ -71,5 +71,19 @@ public sealed class RuleUsageTests
         Assert.Contains(Usage().ForObject("truck"), u => u.Kind == UserKind.Number && u.Key.StartsWith("number:"));
 
     [Fact]
+    public void AGraphOnANumberOverridesItOnlyWhileEnabled()
+    {
+        var d = RuleDefaultsTests.Shipped();
+        var spec = GameTuning.Specs.First(s => !s.Presentation);
+        var graph = d.Behaviors.Draft.Graphs.Single(g => g.Hook == "tuning." + spec.Id);   // shipped as the game's own value
+        Assert.Null(Usage(d).NumberOverride(spec.Id));
+        graph.Nodes = new() { new() { Id = "c", Name = "Saját érték", Operation = BehaviorOperation.Constant, Value = spec.Min } };
+        graph.Output = "c";
+        Assert.Equal(UserKind.Graph, Usage(d).NumberOverride(spec.Id)!.Kind);
+        graph.Disabled = true;
+        Assert.Null(Usage(d).NumberOverride(spec.Id));
+    }
+
+    [Fact]
     public void TheTruckIsNotWithoutRules() => Assert.True(Usage().ForObject("truck").Count >= 3);
 }

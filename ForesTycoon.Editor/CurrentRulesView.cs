@@ -26,7 +26,7 @@ internal sealed partial class CurrentRulesView : IDisposable
         session = new(this.tuning, ownsTuning);
         navigation = new(session, layout, ui ?? new());
         sidebar = new(navigation); map = new(navigation);
-        tuningView = new(navigation, set, EnsureCatalog, rule => RuleTarget?.Invoke(rule));
+        tuningView = new(navigation, set, EnsureCatalog, rule => RuleTarget?.Invoke(rule), () => Usage?.Invoke(), key => OpenUser?.Invoke(key));
         inspector = new(navigation, readNotes, writeNotes, rule => RuleTarget?.Invoke(rule), () => Usage?.Invoke(), key => OpenUser?.Invoke(key), name => OpenNumber?.Invoke(name));
         vehicles = new(new(this.tuning, vehicleUi ?? new(), () => Catalog, set, EnsureCatalog, DrawTuning));
     }

@@ -18,6 +18,9 @@ internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesVi
     private int parameterTab;
     internal void ShowPresentation() => parameterTab = 1;
     internal void ShowNumbers() => parameterTab = 0;
+    private bool? openRoads;
+    /// <summary>Opens (or closes) the road matrix on Számok; it starts closed so the number list stays in view.</summary>
+    internal void ShowRoads(bool open = true) => openRoads = open;
     public void Dispose() => presentationEditor.Dispose();
     private bool Try(Action action) => context.Try(action);
     private string message { set => context.SetMessage(value); }
@@ -34,7 +37,8 @@ internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesVi
         EditorStyle.BeginPanel("parameters", Vec2.Zero);
         EditorStyle.Tabs("parameter-pages", new[] { "Játékszámok", "Animációk és hangok" }, ref parameterTab);
         if (parameterTab == 0) {
-            if (ImGui.CollapsingHeader("Utak és burkolatok", ImGuiTreeNodeFlags.DefaultOpen)) RoadMatrix();
+            if (openRoads is { } open) { ImGui.SetNextItemOpen(open); openRoads = null; }
+            if (ImGui.CollapsingHeader("Utak és burkolatok · burkolatmátrix")) RoadMatrix();
             currentRules.DrawTuning(world, rule => NumberPlaces.Page(rule, "") == EditorPage.Parameters);
         } else presentationEditor.Draw(world);
         EditorStyle.EndPanel();
