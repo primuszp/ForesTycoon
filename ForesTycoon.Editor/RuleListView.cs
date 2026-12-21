@@ -24,13 +24,15 @@ internal sealed class RuleListView(RuleWorkspaceUiState state, RuleCardWidgets c
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Új szabály, folyamatkapcsolat, munkaciklus, készlet vagy áramlás; sablon a sablontárból.");
         if (ImGui.BeginPopup("rule-new")) { newMenu(); ImGui.EndPopup(); }
         string query = EditorStyle.Search("##common-filter", "Keresés…", ref state.CommonFilter);
+        ImGui.Checkbox("Csak módosított", ref state.ChangedOnly);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Csak a szállított alapprojekttől eltérő szabályok.");
         int tab = state.KindFilter is RuleKind kind ? (int)kind + 1 : 0;
         if (EditorStyle.Tabs("rule-kinds", KindTabs, ref tab)) state.KindFilter = tab == 0 ? null : (RuleKind)(tab - 1);
-        var visible = RuleIndex.Filter(items, state.KindFilter, query);
+        var visible = RuleIndex.Filter(items, state.KindFilter, query, state.ChangedOnly);
         ImGui.BeginChild("rule-list-scroll");
         if (items.Count(i => !i.Key.StartsWith("controller:", StringComparison.Ordinal)) == 0 && query.Length == 0)
             EditorStyle.Text(HudTheme.Muted, "Még nincs szabály. Az „+ Új” gombbal kezdhetsz.");
-        else if (visible.Count == 0) EditorStyle.Text(HudTheme.Muted, "Nincs találat.");
+        else if (visible.Count == 0) EditorStyle.Text(HudTheme.Muted, state.ChangedOnly && query.Length == 0 && state.KindFilter == null ? "Nincs módosított szabály." : "Nincs találat.");
         foreach (var topic in visible.GroupBy(i => i.Topic)) {
             string title = topic.Key < RuleWorkshopModel.Topics.Length ? RuleWorkshopModel.Topics[topic.Key].Name : "Egyéb";
             if (query.Length > 0 || topic.Any(i => i.Key == state.CommonSelection)) ImGui.SetNextItemOpen(true, query.Length > 0 ? ImGuiCond.Always : ImGuiCond.Once);
@@ -49,6 +51,10 @@ internal sealed class RuleListView(RuleWorkspaceUiState state, RuleCardWidgets c
     private void Row(RuleItem item, Action<RuleItem> select, Action<RuleItem, bool> enable)
     {
         bool selected = state.CommonSelection == item.Key;
+        if (item.Modified) {
+            var at = ImGui.GetCursorScreenPos();
+            ImGui.GetWindowDrawList().AddCircleFilled(at + new System.Numerics.Vector2(-5, ImGui.GetFrameHeight() / 2), 3, EditorStyle.Selection);
+        }
         string tag = KindTags[(int)item.Kind], label = item.Name + "##" + item.Key;
         if (item.Enabled is bool on) {
             cards.Entry(item.Key, tag + "  " + item.Name, "", selected, on, () => select(item), enabled => enable(item, enabled),

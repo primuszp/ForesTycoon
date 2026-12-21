@@ -54,6 +54,8 @@ internal sealed partial class RuleBookView
     }
 
     /// <summary>Checks the whole book as the game will; on success the test world runs it at once.</summary>
+    internal void Restored(GameWorld world) => ApplyRuleBook(world, "Alapértelmezett szabály visszaállítva.");
+
     private void ApplyRuleBook(GameWorld world, string what)
     {
         try {

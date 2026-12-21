@@ -71,6 +71,45 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void ChangedOnlyKeepsOnlyTheEditedRuleSelectable()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var document = Field<EditorDocument>(editor, "document");
+        var state = Field<EditorUiState>(editor, "ui").Rules;
+        var rule = document.Rules.First(r => !RuleDefaults.Modified(document, "rule:" + r.Id));
+        document.RuleBook.Edit(rule, r => r.Description += " (próba)");
+        Invoke(editor, "ShowPage", EditorPage.Rules);
+        state.CommonSelection = "stock:nincs-ilyen"; state.ChangedOnly = true;
+        Frames(editor, world, ui);
+        Assert.True(RuleDefaults.Modified(document, state.CommonSelection!));
+    }
+
+    [Fact]
+    public void OpeningAnUntouchedRuleClearsChangedOnly()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var document = Field<EditorDocument>(editor, "document");
+        var state = Field<EditorUiState>(editor, "ui").Rules; state.ChangedOnly = true;
+        int index = document.Rules.ToList().FindIndex(r => !RuleDefaults.Modified(document, "rule:" + r.Id));
+        editor.ShowRuleBook(index); Frames(editor, world, ui);
+        Assert.False(state.ChangedOnly);
+    }
+
+    [Fact]
+    public void AModifiedRuleOffersAlapInItsCard()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var document = Field<EditorDocument>(editor, "document");
+        int index = document.Rules.ToList().FindIndex(r => RuleDefaults.ShippedRule(r.Id) != null);
+        document.RuleBook.Edit(document.Rules[index], r => r.Description += " (próba)");
+        editor.ShowRuleBook(index); Frames(editor, world, ui);
+        Assert.Contains("alap", editor.RuleCardAnchors.Keys);
+    }
+
+    [Fact]
     public void AGraphOutsideTheListStaysOpen()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);

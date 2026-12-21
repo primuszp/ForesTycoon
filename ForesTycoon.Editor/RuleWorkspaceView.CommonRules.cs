@@ -22,8 +22,8 @@ internal sealed partial class RuleWorkspaceView
     private void RevealSelection()
     {
         var item = Items.FirstOrDefault(i => i.Key == ui.Rules.CommonSelection);
-        if (item != null && RuleIndex.Filter(new[] { item }, ui.Rules.KindFilter, ui.Rules.CommonFilter.Trim()).Count > 0) return;
-        ui.Rules.KindFilter = null; ui.Rules.CommonFilter = "";
+        if (item != null && RuleIndex.Filter(new[] { item }, ui.Rules.KindFilter, ui.Rules.CommonFilter.Trim(), ui.Rules.ChangedOnly).Count > 0) return;
+        ui.Rules.KindFilter = null; ui.Rules.CommonFilter = ""; ui.Rules.ChangedOnly = false;
     }
     internal void AddResponseCurve(string hook)
     {
@@ -59,8 +59,7 @@ internal sealed partial class RuleWorkspaceView
                 card.Draw(() => { if (pure) ResponseHeader(selected); else ProcessHeader(selected); },
                     () => FactsTable(pure ? ResponseFacts(selected) : ProcessFacts(selected)),
                     () => behaviors.DrawEmbedded(world), null, new (string, Action)[] {
-                        ("Sablonként mentés", () => StoreTemplate(selected)),
-                        ("Alap visszaállítása", () => behaviors.RestoreDefault(selected.Hook, selected.Kind, selected.ObjectId)) });
+                        ("Sablonként mentés", () => StoreTemplate(selected)) });
             }
         } else if (key.StartsWith("controller:", StringComparison.Ordinal)) {
             string kind = key[11..];

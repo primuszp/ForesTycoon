@@ -58,7 +58,6 @@ internal sealed partial class RuleBookView
             ("Beállítások…", () => OpenSettings(rule)),
             ("Másolat", () => { ShowRuleBook(ruleBook.IndexOf(ruleBook.Copy(rule))); ApplyRuleBook(world, rule.Name + ": kikapcsolt másolat a lista végén."); })
         };
-        if (rule.Template.Length > 0) menu.Add(("Visszaállítás a mintára", () => ResetVisualRule(world, rule.Id)));
         menu.Add(("Törlés", delete));
         return menu;
     }

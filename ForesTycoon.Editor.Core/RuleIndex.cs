@@ -38,10 +38,10 @@ internal static class RuleIndex
         || graph.Nodes.Any(n => n.Operation != BehaviorOperation.Native);
 
     /// <summary>The item to show when the selected one is gone: the first visible authored one, else none (the card then invites "+ Új").</summary>
-    internal static string? Fallback(IReadOnlyList<RuleItem> items, RuleKind? kind, string query)
+    internal static string? Fallback(IReadOnlyList<RuleItem> items, RuleKind? kind, string query, bool changedOnly = false)
     {
-        static bool Authored(RuleItem i) => !i.Key.StartsWith("controller:", StringComparison.Ordinal);
-        return Filter(items, kind, query.Trim()).FirstOrDefault(Authored)?.Key ?? items.FirstOrDefault(Authored)?.Key;
+        bool Authored(RuleItem i) => !i.Key.StartsWith("controller:", StringComparison.Ordinal) && (!changedOnly || i.Modified);
+        return Filter(items, kind, query.Trim(), changedOnly).FirstOrDefault(Authored)?.Key ?? items.FirstOrDefault(Authored)?.Key;
     }
 
     internal static IEnumerable<string> MissingMachines(IEnumerable<BehaviorController> controllers) =>

@@ -4,7 +4,7 @@ using ForesTycoon.Rules;
 using ImGuiNET;
 namespace ForesTycoon.Editor;
 internal sealed record RuleWorkspaceContext(EditorPageContext Page, Func<IReadOnlyList<ForesTycoon.Editor.Core.RuleItem>> RuleItems, RuleBookEditor Book, EditorAuthoringCommands Library, BehaviorEditorView Behaviors, DynamicsEditorView Dynamics,
-    Func<bool> Initialized, Func<string> ProjectPath, Func<string> LiveStatus);
+    Func<bool> Initialized, Func<string> ProjectPath, Func<string> LiveStatus, Func<string, bool> CanRestore, Action<string> Restore);
 
 /// <summary>Rule authoring workspace. Owns rule-ui.Page presentation and composes graph, controller and stock views.</summary>
 internal sealed partial class RuleWorkspaceView

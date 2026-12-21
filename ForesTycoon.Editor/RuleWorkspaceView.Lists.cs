@@ -42,12 +42,17 @@ internal sealed partial class RuleWorkspaceView
         var items = Items; string key = ui.Rules.CommonSelection;
         // A graph the list leaves out (an untouched native tuning hook) still opens from the library; only a vanished item falls back.
         if (key != "library" && !items.Any(i => i.Key == key) && !behaviors.Graphs.Any(g => "behavior:" + g.Id == key))
-            ui.Rules.CommonSelection = RuleIndex.Fallback(items, ui.Rules.KindFilter, ui.Rules.CommonFilter);
+            ui.Rules.CommonSelection = RuleIndex.Fallback(items, ui.Rules.KindFilter, ui.Rules.CommonFilter, ui.Rules.ChangedOnly);
         EditorStyle.BeginPanel("rule-list", new Vec2(RuleListView.Width, 0));
         list.Draw(items, () => NewMenu(world), SelectItem, (item, enabled) => EnableItem(world, item, enabled), ItemGroup, ItemMenu);
         EditorStyle.EndPanel();
         ImGui.SameLine();
         key = ui.Rules.CommonSelection;
+        cards.Card.Anchors = cards.Anchors;
+        if (key != null && items.FirstOrDefault(i => i.Key == key) is { Modified: true }) {
+            string restoring = key;
+            cards.Card.Status = (true, context.CanRestore(key) ? () => RestoreItem(world, restoring) : null);
+        }
         if (key == null) {
             EditorStyle.BeginPanel("rule-card-empty", Vec2.Zero);
             EditorStyle.Text(HudTheme.Muted, "Még nincs szabály. Az „+ Új” gombbal kezdhetsz.");
@@ -56,6 +61,20 @@ internal sealed partial class RuleWorkspaceView
             int rule = RuleIndexOf(key);
             if (rule >= 0) book.DrawRuleDetail(world, rule);
         } else DrawCommonSelection(world);
+    }
+
+    private void RestoreItem(GameWorld world, string key)
+    {
+        // An object's own copy or work cycle disappears; its card then shows the type rule it falls back to.
+        var graph = behaviors.Graphs.FirstOrDefault(g => "behavior:" + g.Id == key);
+        var controller = behaviors.Controllers.FirstOrDefault(c => "controllerId:" + c.Id == key);
+        context.Restore(key);
+        if (key.StartsWith("rule:", StringComparison.Ordinal)) book.Restored(world);
+        else if (graph?.ObjectId != null && behaviors.Graphs.FirstOrDefault(g => g.Hook == graph.Hook && g.Kind == graph.Kind && g.ObjectId == null) is { } type)
+            ShowCommonRule("behavior:" + type.Id);
+        else if (controller != null)
+            ShowCommonRule(controller.ObjectId != null && behaviors.Controllers.FirstOrDefault(c => c.Kind == controller.Kind && c.ObjectId == null) is { } typeCycle
+                ? "controllerId:" + typeCycle.Id : "controller:" + controller.Kind);
     }
 
     private int RuleIndexOf(string key) => context.Book.Entries.ToList().FindIndex(r => "rule:" + r.Id == key);

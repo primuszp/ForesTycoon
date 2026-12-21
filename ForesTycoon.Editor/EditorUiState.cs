@@ -86,6 +86,7 @@ internal sealed class RuleWorkspaceUiState
     internal bool OverviewOnlyShared;
     internal string CommonFilter = "";
     internal ForesTycoon.Editor.Core.RuleKind? KindFilter;
+    internal bool ChangedOnly;
     internal int PassageTile = -1;
     internal int PassageKind;
     internal float PassageMass = 36000;

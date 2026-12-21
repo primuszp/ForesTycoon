@@ -57,7 +57,7 @@ internal sealed partial class RuleBookView
             state.EditRuleCalculation = true; state.SelectedCalculation = -1; state.ExpressionKey = null;
             state.RuleCardTab = (int)RuleCardTab.Graph; ImGui.CloseCurrentPopup();
         }
-        if (rule.Template.Length > 0) EditorStyle.Text(HudTheme.Muted, "Mintából készült: " + rule.Template + ". A „…” menü „Visszaállítás a mintára” pontja a minta szerinti változatra állítja vissza.");
+        if (rule.Template.Length > 0) EditorStyle.Text(HudTheme.Muted, "Mintából készült: " + rule.Template + ". A fejléc „Alap” gombja a minta szerinti változatra állítja vissza.");
         ImGui.Spacing();
         if (ImGui.Button("Bezárás")) ImGui.CloseCurrentPopup();
         ImGui.PopTextWrapPos();
