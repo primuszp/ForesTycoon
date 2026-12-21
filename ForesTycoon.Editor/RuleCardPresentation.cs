@@ -77,11 +77,7 @@ internal static class RuleCardPresentation
             }
             ImGui.AlignTextToFramePadding(); ImGui.PushTextWrapPos(0); EditorStyle.Text(HudTheme.Parchment, n.Name); ImGui.PopTextWrapPos();
             ImGui.TableNextColumn(); ImGui.SetNextItemWidth(-1);
-            var spec = n.Id.StartsWith("tuning:", StringComparison.Ordinal)
-                ? TuningInput.Spec(new RuleParameter(n.Name, n.Value, n.Unit, n.Id[7..], n.Min, n.Max, n.Default))
-                : new NumberSpec(n.Min, n.Max, double.IsNaN(n.Default) ? null : n.Default, TuningInputKind.Number,
-                    "%.6g" + (n.Unit.Length > 0 && n.Unit != "0–1" ? " " + n.Unit.Replace("%", "%%") : ""), Array.Empty<string>(), Math.Max(Math.Abs(n.Value) * .005, .001));
-            if (EditorFields.Number("##value", n.Value, spec, v => set(n.Id, v))) finished();
+            if (EditorFields.Number("##value", n.Value, RuleNumbers.Spec(n), v => set(n.Id, v))) finished();
             anchors["number:" + n.Id] = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
             if (ImGui.IsItemHovered()) ImGui.SetTooltip(n.Name + (n.Unit.Length > 0 ? " (" + n.Unit + ")" : "") + "\nHúzás: hangolás · Ctrl+kattintás: beírás");
             ImGui.TableNextColumn(); ImGui.AlignTextToFramePadding();

@@ -124,6 +124,25 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void AlapAlsoResetsTheRulesGameNumbers()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var document = Field<EditorDocument>(editor, "document");
+        var workspace = Field<RuleWorkspaceView>(editor, "ruleWorkspace");
+        var graph = document.Behaviors.Draft.Graphs.First(g => RuleIndex.Listed(g)
+            && GameTuning.Specs.Any(s => !s.Presentation && RuleWorkshopModel.CatalogRules(g).Contains(s.Rule)));
+        var spec = GameTuning.Specs.First(s => !s.Presentation && RuleWorkshopModel.CatalogRules(graph).Contains(s.Rule));
+        string key = "behavior:" + graph.Id;
+        editor.ShowCommonRule(key); Frames(editor, world, ui);
+        document.Scene.SetTuning(spec.Id, spec.Default == spec.Max ? spec.Min : spec.Max); Frames(editor, world, ui);
+        Assert.True(workspace.Items.Single(i => i.Key == key).Modified);
+        Invoke(workspace, "RestoreItem", world, key); Frames(editor, world, ui);
+        Assert.Equal(spec.Default, document.Tuning.Get(spec.Id));
+        Assert.False(workspace.Items.Single(i => i.Key == key).Modified);
+    }
+
+    [Fact]
     public void AnObjectCopyLeavesTheTypeRuleUntouched()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);

@@ -7,13 +7,14 @@ namespace ForesTycoon.Editor;
 internal sealed partial class RuleEditorView
 {
     private readonly RuleWorkspaceView ruleWorkspace;
-    private (long Version, IReadOnlyList<ForesTycoon.Editor.Core.RuleItem> Items) ruleIndex = (-1, System.Array.Empty<ForesTycoon.Editor.Core.RuleItem>());
-    /// <summary>Every rule of the document for the Rules page, rebuilt only when the document changed.</summary>
+    private (long Version, bool Editing, IReadOnlyList<ForesTycoon.Editor.Core.RuleItem> Items) ruleIndex = (-1, false, System.Array.Empty<ForesTycoon.Editor.Core.RuleItem>());
+    /// <summary>Every rule of the document for the Rules page, rebuilt only when the document changed; the modified marks wait for the gesture's end.</summary>
     private IReadOnlyList<ForesTycoon.Editor.Core.RuleItem> RuleItems()
     {
-        if (ruleIndex.Version != document.Version)
-            ruleIndex = (document.Version, ForesTycoon.Editor.Core.RuleIndex.Build(document, RuleWorkshopModel.GraphTopic, RuleWorkshopModel.KindName,
-                key => ForesTycoon.Editor.Core.RuleNumbers.TuningChanged(document, CatalogRules(key))));
+        bool editing = document.History.IsEditing;
+        if (ruleIndex.Version != document.Version || ruleIndex.Editing != editing)
+            ruleIndex = (document.Version, editing, ForesTycoon.Editor.Core.RuleIndex.Build(document, RuleWorkshopModel.GraphTopic, RuleWorkshopModel.KindName,
+                key => ForesTycoon.Editor.Core.RuleNumbers.TuningChanged(document, CatalogRules(key)), editing && ruleIndex.Version >= 0 ? ruleIndex.Items : null));
         return ruleIndex.Items;
     }
     internal void ShowRuleBook(int index = 0) => ruleWorkspace.ShowRuleBook(index);

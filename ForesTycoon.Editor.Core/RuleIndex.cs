@@ -16,7 +16,7 @@ internal static class RuleIndex
 
     /// <param name="numbersChanged">True when one of the item's tunable numbers differs from its default (the catalog lives in the Editor).</param>
     internal static IReadOnlyList<RuleItem> Build(EditorDocument document, Func<BehaviorGraph, int?> graphTopic, Func<string, string>? kindName = null,
-        Func<string, bool>? numbersChanged = null)
+        Func<string, bool>? numbersChanged = null, IReadOnlyList<RuleItem>? reuse = null)
     {
         var entries = document.Authoring.Entries;
         int Topic(string id, int derived) => entries.TryGetValue(id, out var entry) ? entry.Topic : derived;
@@ -29,7 +29,10 @@ internal static class RuleIndex
         items.AddRange(MissingMachines(draft.Controllers).Select(kind => new RuleItem("controller:" + kind, (kindName ?? (k => k))(kind) + " · beépített vezérlés", RuleKind.Machine, 2, null)));
         items.AddRange(document.Dynamics.Stocks.Select(s => new RuleItem("stock:" + s.Id, s.Name, RuleKind.Stock, Topic("stock." + s.Id, 5), null)));
         items.AddRange(document.Dynamics.Flows.Select(f => new RuleItem("flow:" + f.Id, f.Name, RuleKind.Stock, Topic("flow." + f.Id, 5), null)));
-        return items.Select(i => i with { Modified = RuleDefaults.Modified(document, i.Key) || (numbersChanged?.Invoke(i.Key) ?? false) })
+        // During a gesture the earlier flags stand: comparing with the shipped project every frame of a drag is too slow.
+        var earlier = reuse?.ToDictionary(i => i.Key, i => i.Modified);
+        return items.Select(i => i with { Modified = earlier != null && earlier.TryGetValue(i.Key, out bool was) ? was
+                : RuleDefaults.Modified(document, i.Key) || (numbersChanged?.Invoke(i.Key) ?? false) })
             .OrderBy(i => i.Topic).ThenBy(i => i.Name, StringComparer.CurrentCulture).ToList();
     }
 

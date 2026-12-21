@@ -35,6 +35,20 @@ public class RuleNumbersTests
     }
 
     [Fact]
+    public void TheTableFieldKeepsAConstantAndRefusesAnOverflow()
+    {
+        var node = new RuleNumber("node:a", "Állandó érték", 1, 1, "", -1e12, 1e12);
+        Assert.Equal(5, TuningInput.Accept(RuleNumbers.Spec(node), 5));
+        Assert.Equal(-3, TuningInput.Accept(RuleNumbers.Spec(node), -3));
+        var d = RuleDefaultsTests.Shipped();
+        var rule = d.Rules.First(r => r.Effects.Any(e => e.Influence?.Terms.Any(t => t.AmountField.Length == 0) == true));
+        var term = RuleNumbers.For(d, Key(rule), Array.Empty<string>()).First(x => x.Id.StartsWith("term:"));
+        Assert.True(double.IsFinite(TuningInput.Accept(RuleNumbers.Spec(term), (double)float.PositiveInfinity)));
+        var constant = RuleNumbers.For(d, "behavior:" + d.Behaviors.Draft.Graphs.First(g => ResponseRuleDescription.ConnectedNodes(g).Any(n => n.Operation == BehaviorOperation.Constant)).Id, Array.Empty<string>()).First(x => x.Id.StartsWith("node:"));
+        Assert.Equal(constant.Value + 2, TuningInput.Accept(RuleNumbers.Spec(constant), constant.Value + 2));
+    }
+
+    [Fact]
     public void TuningNumbersComeFromTheCatalogRule()
     {
         var spec = GameTuning.Specs.First(s => !s.Presentation);

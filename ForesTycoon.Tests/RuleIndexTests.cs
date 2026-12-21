@@ -39,6 +39,20 @@ public sealed class RuleIndexTests
         Assert.DoesNotContain(RuleIndex.Build(Document(_ => { }), _ => 0), i => !i.Key.StartsWith("controller:"));
 
     [Fact]
+    public void ARebuildDuringAGestureKeepsTheEarlierModifiedFlags()
+    {
+        var d = RuleDefaultsTests.Shipped();
+        var before = RuleIndex.Build(d, _ => 0);
+        var rule = d.Rules[0];
+        d.RuleBook.Edit(rule, r => r.Description += " (húzás közben)");
+        var created = d.RuleBook.CreateEmpty();
+        var during = RuleIndex.Build(d, _ => 0, reuse: before);
+        Assert.False(during.Single(i => i.Key == "rule:" + rule.Id).Modified);
+        Assert.True(during.Single(i => i.Key == "rule:" + created.Id).Modified);
+        Assert.True(RuleIndex.Build(d, _ => 0).Single(i => i.Key == "rule:" + rule.Id).Modified);
+    }
+
+    [Fact]
     public void ChangedOnlyKeepsModifiedItems()
     {
         var items = new[] { new RuleItem("rule:a", "A", RuleKind.Change, 0, true, true), new RuleItem("rule:b", "B", RuleKind.Change, 0, true) };

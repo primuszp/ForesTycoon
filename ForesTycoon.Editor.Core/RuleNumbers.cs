@@ -29,16 +29,16 @@ internal static class RuleNumbers
                         var term = effect.Influence.Terms[t];
                         if (term.AmountField.Length > 0) continue;
                         double def = original?.Influence?.Terms.ElementAtOrDefault(t)?.Amount ?? double.NaN;
-                        numbers.Add(new($"term:{e}:{t}", term.Name, term.Amount, def, unit, 0, double.PositiveInfinity));
+                        numbers.Add(new($"term:{e}:{t}", term.Name, term.Amount, def, unit, 0, Limit));
                     }
                 if (effect.Mode == "approach")
-                    numbers.Add(new($"approach:{e}", "Közelítés / év", effect.ApproachPerYear, original?.ApproachPerYear ?? double.NaN, "/ év", 0, double.PositiveInfinity));
+                    numbers.Add(new($"approach:{e}", "Közelítés / év", effect.ApproachPerYear, original?.ApproachPerYear ?? double.NaN, "/ év", 0, Limit));
             }
         } else if (key.StartsWith("behavior:", StringComparison.Ordinal) && document.Behaviors.Draft.Graphs.FirstOrDefault(g => "behavior:" + g.Id == key) is { } graph) {
             var shipped = RuleDefaults.ShippedGraph(graph);
             foreach (var node in ResponseRuleDescription.ConnectedNodes(graph).Where(n => n.Operation == BehaviorOperation.Constant)) {
                 double def = shipped?.Nodes.FirstOrDefault(n => n.Id == node.Id && n.Operation == BehaviorOperation.Constant)?.Value ?? double.NaN;
-                numbers.Add(new("node:" + node.Id, node.Name.Length > 0 ? node.Name : "Állandó érték", node.Value, def, "", 0, 0));
+                numbers.Add(new("node:" + node.Id, node.Name.Length > 0 ? node.Name : "Állandó érték", node.Value, def, "", -Limit, Limit));
             }
         } else return numbers;
         foreach (var spec in Tuning(catalogRules))
@@ -47,6 +47,16 @@ internal static class RuleNumbers
     }
 
     /// <summary>True when a tunable game number of these catalog rules differs from its default; cheap enough for every list rebuild.</summary>
+    /// <summary>A finite bound for an own number: an overflow typed in must not become infinity, which the saved JSON cannot hold.</summary>
+    private const double Limit = 1e12;
+
+    /// <summary>Puts the item's game numbers back to their defaults; a game number shared with other rules resets for them too.</summary>
+    internal static void ResetTuning(EditorDocument document, IEnumerable<string> catalogRules)
+    {
+        foreach (var spec in Tuning(catalogRules).Where(spec => document.Tuning.Get(spec.Id) != spec.Default).ToList())
+            document.Scene.SetTuning(spec.Id, spec.Default);
+    }
+
     internal static bool TuningChanged(EditorDocument document, IEnumerable<string> catalogRules) =>
         Tuning(catalogRules).Any(spec => document.Tuning.Get(spec.Id) != spec.Default);
 
@@ -55,6 +65,12 @@ internal static class RuleNumbers
         var rules = catalogRules as ICollection<string> ?? catalogRules.ToHashSet();
         return rules.Count == 0 ? Enumerable.Empty<TuningSpec>() : GameTuning.Specs.Where(s => !s.Presentation && rules.Contains(s.Rule));
     }
+
+    /// <summary>The shared number field's settings for one number: a game number keeps its tuning kind and range.</summary>
+    internal static NumberSpec Spec(RuleNumber n) => n.Id.StartsWith("tuning:", StringComparison.Ordinal)
+        ? TuningInput.Spec(new RuleParameter(n.Name, n.Value, n.Unit, n.Id[7..], n.Min, n.Max, n.Default))
+        : new NumberSpec(n.Min, n.Max, double.IsNaN(n.Default) ? null : n.Default, TuningInputKind.Number,
+            "%.6g" + (n.Unit.Length > 0 && n.Unit != "0–1" ? " " + n.Unit.Replace("%", "%%") : ""), Array.Empty<string>(), Math.Max(Math.Abs(n.Value) * .005, .001));
 
     internal static void Set(EditorDocument document, string key, string numberId, double value)
     {
