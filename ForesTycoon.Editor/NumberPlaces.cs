@@ -31,6 +31,13 @@ internal static class NumberPlaces
         return current == 3 ? 0 : current;
     }
 
+    /// <summary>Whether a rule's operating numbers belong on one vehicle's "Üzemi adatok": its own rules, and a rule all
+    /// vehicles share for the machines when it is a machine rule and for the truck when it is a vehicle rule.</summary>
+    internal static bool ShowsOnVehicle(string rule, int kind) =>
+        Page(rule, "") == EditorPage.Vehicles && !rule.Contains("geometry", StringComparison.Ordinal) && rule != "vehicle.modelBinding"
+        && (VehicleKind(rule) is { } own ? own == kind
+            : kind != VehicleGeometryView.FireTruckKind && (kind == 0) == rule.StartsWith("vehicle.", StringComparison.Ordinal));
+
     /// <summary>The rule object each vehicle kind is, for "Mi hat rá?"; the fire truck has none.</summary>
     internal static readonly string[] VehicleAgents = { "truck", "forwarder", "processor", null };
 }

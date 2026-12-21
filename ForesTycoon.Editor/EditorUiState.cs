@@ -112,7 +112,7 @@ internal sealed class CurrentRulesUiState
     internal float Zoom = .85f;
     internal bool FitRequested = true;
 }
-internal sealed class VehicleGeometryUiState { internal int Kind, Tab; }
+internal sealed class VehicleGeometryUiState { internal int Kind, Tab, TabBeforeFireTruck; }
 internal sealed class BehaviorViewUiState
 {
     internal string SelectedGraph, SelectedNode, SelectedController, SelectedState, TargetSearch = "", Dragging, Linking;

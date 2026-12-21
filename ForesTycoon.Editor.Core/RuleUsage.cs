@@ -34,6 +34,17 @@ internal sealed class RuleUsage
         this.overrides = overrides;
     }
 
+    /// <summary>What reads this very number, apart from the graph that computes it.</summary>
+    internal IReadOnlyList<RuleUser> NumberReaders(string tuningId)
+    {
+        string? over = NumberOverride(tuningId)?.Key;
+        return (Field("tuning." + tuningId)?.Readers ?? Array.Empty<RuleUser>()).Where(u => u.Key != over).ToList();
+    }
+
+    /// <summary>A game rule and the graphs standing in for it: one rule, so none of them is another user of its fields.</summary>
+    internal IReadOnlyCollection<string> StandIns(string catalogId) =>
+        numberUsers.TryGetValue(catalogId, out var users) ? users.Select(u => u.Key).ToHashSet(StringComparer.Ordinal) : new HashSet<string> { "catalog:" + catalogId };
+
     /// <summary>The switched-on graph that computes a number in place of its value, if any.</summary>
     internal RuleUser? NumberOverride(string tuningId) => overrides.TryGetValue(tuningId, out var user) ? user : null;
 
@@ -46,18 +57,23 @@ internal sealed class RuleUsage
     /// <summary>Everything that acts on one kind of object: users of its fields and the graphs and work cycles bound to it.</summary>
     /// <summary>Everything that acts on one kind of object: users of its fields, the graphs and work cycles bound to it,
     /// and the game numbers those users read.</summary>
+    private readonly Dictionary<string, IReadOnlyList<RuleUser>> byObject = new(StringComparer.Ordinal);
+
+    /// <summary>Everything that acts on one object; worked out once, since a usage is never changed after it is built.</summary>
     internal IReadOnlyList<RuleUser> ForObject(string entityId)
     {
+        if (byObject.TryGetValue(entityId, out var known)) return known;
         var users = Fields.Where(f => f.Entity == entityId).SelectMany(f => f.Writers.Concat(f.Readers))
             .Concat(agents.Where(a => a.Agent == entityId).Select(a => a.User))
             .GroupBy(u => u.Key, StringComparer.Ordinal).Select(g => g.First()).ToList();
         var keys = users.Select(u => u.Key).ToHashSet(StringComparer.Ordinal);
         users.AddRange(GameTuning.Specs.Where(s => !s.Presentation && numberUsers.TryGetValue(s.Rule, out var by) && by.Any(u => keys.Contains(u.Key)))
             .Select(s => new RuleUser("number:" + s.Id, s.Name, UserKind.Number, true)));
-        return users;
+        return byObject[entityId] = users;
     }
 
-    internal static RuleUsage Build(EditorDocument document, GameRuleCatalog catalog, Func<BehaviorGraph, string[]> catalogRules)
+    internal static RuleUsage Build(EditorDocument document, GameRuleCatalog catalog, Func<BehaviorGraph, string[]> catalogRules,
+        Func<string, string>? kindName = null)
     {
         var rules = document.Rules;
         var writers = new Dictionary<string, List<RuleUser>>(StringComparer.Ordinal);
@@ -105,6 +121,12 @@ internal sealed class RuleUsage
             var user = new RuleUser("controllerId:" + controller.Id, RuleIndex.BoundName(controller.Name, controller.ObjectId), UserKind.Machine, true);
             foreach (var f in cycleWrites) Add(writers, f, user);
             agents.Add((LogisticsRules.Agent(controller.Kind), user));
+        }
+        // A machine without a work cycle of its own runs the built-in one; it acts on the machine all the same.
+        foreach (string kind in RuleIndex.MissingMachines(draft.Controllers)) {
+            var user = new RuleUser("controller:" + kind, (kindName ?? (k => k))(kind) + " · beépített vezérlés", UserKind.Machine, true);
+            foreach (var f in cycleWrites) Add(writers, f, user);
+            agents.Add((kind, user));
         }
         foreach (var flow in document.Dynamics.Flows) {
             var user = new RuleUser("flow:" + flow.Id, flow.Name, UserKind.Flow, true);

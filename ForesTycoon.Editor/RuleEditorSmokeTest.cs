@@ -111,7 +111,10 @@ namespace ForesTycoon.Editor
                     (() => editor.Show(EditorPage.Species, index: 2), "world-types-species"),
                     (() => editor.ShowRoads(), "world-types-surfaces"),
                     (() => editor.ShowRoads(false), "numbers-users"),
-                    (() => editor.ShowObject("tree"), "world-objects-tree"),
+                    (() => editor.ShowRelations(RelationsTab.Fields), "relations-fields"),
+                    (() => { var (drawn, listed) = editor.FieldRowsForTest;   // before an object narrows the list
+                        Require(drawn > 0 && drawn < listed, $"A mezőtábla {listed} sorából {drawn} rajzolódott ki: a látótéren kívülieket ki kell hagynia.");
+                        editor.ShowObject("tree"); }, "world-objects-tree"),
                     (() => editor.ShowObject("truck"), "relations-truck"),
                     (() => editor.SearchForTest("teher"), "search-everywhere"),
                     (() => editor.SearchForTest(""), "search-cleared"),

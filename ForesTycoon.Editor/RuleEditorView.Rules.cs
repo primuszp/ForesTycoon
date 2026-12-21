@@ -22,7 +22,7 @@ internal sealed partial class RuleEditorView
     private ForesTycoon.Editor.Core.RuleUsage Usage()
     {
         if (usage.Version != document.Version)
-            usage = (document.Version, ForesTycoon.Editor.Core.RuleUsage.Build(document, RuleWorkshopModel.Catalog, RuleWorkshopModel.CatalogRules));
+            usage = (document.Version, ForesTycoon.Editor.Core.RuleUsage.Build(document, RuleWorkshopModel.Catalog, RuleWorkshopModel.CatalogRules, RuleWorkshopModel.KindName));
         return usage.Usage;
     }
     /// <summary>Opens a field user: a game rule on the system map, anything else as its rule card.</summary>
@@ -30,7 +30,11 @@ internal sealed partial class RuleEditorView
     {
         if (key.StartsWith("catalog:", StringComparison.Ordinal)) { ShowSystemMap(); currentRules.SelectRule(key[8..]); }
         else if (key.StartsWith("number:", StringComparison.Ordinal)) OpenNumber(key[7..]);
-        else if (key.StartsWith("rule:", StringComparison.Ordinal)) ShowRuleBook(Math.Max(0, document.Rules.FindIndex(r => "rule:" + r.Id == key)));
+        else if (key.StartsWith("rule:", StringComparison.Ordinal)) {
+            int at = document.Rules.FindIndex(r => "rule:" + r.Id == key);
+            if (at >= 0) ShowRuleBook(at);
+            else message = "Ez a szabály már nem létezik.";   // a link drawn before the rule was deleted
+        }
         else ShowCommonRule(key);
     }
     /// <summary>A number opens where it is edited: a vehicle, machine or upkeep number on Járművek, any other on Játékszámok.</summary>

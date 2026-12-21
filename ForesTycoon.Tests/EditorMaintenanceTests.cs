@@ -192,6 +192,28 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void LeavingTheFireTruckRestoresTheTabYouWereOn()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        var state = Field<EditorUiState>(editor, "ui");
+        var vehicles = Field<CurrentRulesView>(editor, "currentRules").Vehicles;
+        state.Vehicles.Tab = VehicleGeometryView.GeometryBindingTab;
+        vehicles.SelectKind(VehicleGeometryView.FireTruckKind);
+        vehicles.SelectKind(1);
+        Assert.Equal(VehicleGeometryView.GeometryBindingTab, state.Vehicles.Tab);
+    }
+
+    [Fact]
+    public void ALinkToAGoneRuleOpensNothing()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        var state = Field<EditorUiState>(editor, "ui");
+        editor.Show(EditorPage.Parameters);
+        Invoke(editor, "OpenUser", "rule:nincs-ilyen");
+        Assert.Equal(EditorPage.Parameters, state.Page);
+    }
+
+    [Fact]
     public void AMissingSoundJumpsToTheSoundPage()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);

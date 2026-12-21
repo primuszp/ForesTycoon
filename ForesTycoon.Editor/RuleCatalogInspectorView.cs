@@ -127,11 +127,12 @@ internal sealed class RuleCatalogInspectorView(RuleCatalogNavigation navigation,
 
         EditorStyle.Section($"Bemenetek · {rule.Reads.Length}");
         var uses = usage();
+        var self = uses?.StandIns(rule.Id) ?? new[] { "catalog:" + rule.Id };   // the rule and the graphs standing in for it
         foreach (string field in rule.Reads)
-            FieldRow(field, (uses?.Field(field)?.Writers ?? Array.Empty<ForesTycoon.Editor.Core.RuleUser>()).Where(u => u.Key != "catalog:" + rule.Id).ToArray(), "‹", "saját állapot vagy induló adat");
+            FieldRow(field, (uses?.Field(field)?.Writers ?? Array.Empty<ForesTycoon.Editor.Core.RuleUser>()).Where(u => !self.Contains(u.Key)).ToArray(), "‹", "saját állapot vagy induló adat");
         EditorStyle.Section($"Kimenetek · {rule.Writes.Length}");
         foreach (string field in rule.Writes)
-            FieldRow(field, (uses?.Field(field)?.Readers ?? Array.Empty<ForesTycoon.Editor.Core.RuleUser>()).Where(u => u.Key != "catalog:" + rule.Id).ToArray(), "›", "nincs olvasója");
+            FieldRow(field, (uses?.Field(field)?.Readers ?? Array.Empty<ForesTycoon.Editor.Core.RuleUser>()).Where(u => !self.Contains(u.Key)).ToArray(), "›", "nincs olvasója");
 
         if (rule.Parameters.Count > 0)
         {

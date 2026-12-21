@@ -85,5 +85,45 @@ public sealed class RuleUsageTests
     }
 
     [Fact]
+    public void AnOverridingGraphIsNotAlsoListedAsAReader()
+    {
+        var d = RuleDefaultsTests.Shipped();
+        var spec = GameTuning.Specs.First(s => !s.Presentation);
+        var graph = d.Behaviors.Draft.Graphs.Single(g => g.Hook == "tuning." + spec.Id);
+        graph.Nodes = new() { new() { Id = "in", Name = "Saját", Operation = BehaviorOperation.NamedValue, Key = "tuning." + spec.Id },
+            new() { Id = "c", Name = "Fél", Operation = BehaviorOperation.Constant, Value = .5 },
+            new() { Id = "m", Name = "Szorzat", Operation = BehaviorOperation.Multiply, A = "in", B = "c" } };
+        graph.Output = "m";
+        var usage = Usage(d);
+        Assert.NotNull(usage.NumberOverride(spec.Id));
+        Assert.DoesNotContain(usage.NumberReaders(spec.Id), u => u.Key == "behavior:" + graph.Id);
+    }
+
+    [Fact]
+    public void AnObjectsUsersAreWorkedOutOncePerDocumentVersion()
+    {
+        var usage = Usage();
+        Assert.Same(usage.ForObject("truck"), usage.ForObject("truck"));
+    }
+
+    [Fact]
+    public void ABuiltInWorkCycleActsOnItsMachine()
+    {
+        var d = RuleDefaultsTests.Shipped();
+        foreach (string kind in RuleIndex.MissingMachines(d.Behaviors.Draft.Controllers))
+            Assert.Contains(Usage(d).ForObject(kind), u => u.Key == "controller:" + kind && u.Kind == UserKind.Machine);
+    }
+
+    [Fact]
+    public void AGraphStandingInForARuleIsItsStandIn()
+    {
+        var d = RuleDefaultsTests.Shipped();
+        var graph = d.Behaviors.Draft.Graphs.First(g => RuleIndex.Listed(g) && RuleWorkshopModel.CatalogRules(g).Length > 0);
+        string rule = RuleWorkshopModel.CatalogRules(graph)[0];
+        Assert.Contains("behavior:" + graph.Id, Usage(d).StandIns(rule));
+        Assert.Contains("catalog:" + rule, Usage(d).StandIns(rule));
+    }
+
+    [Fact]
     public void TheTruckIsNotWithoutRules() => Assert.True(Usage().ForObject("truck").Count >= 3);
 }

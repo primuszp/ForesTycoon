@@ -47,6 +47,17 @@ public sealed class EditorTuningInputTests
     }
 
     [Fact]
+    public void EachVehicleShowsOnlyItsOwnOperatingNumbers()
+    {
+        Assert.True(NumberPlaces.ShowsOnVehicle("vehicle.fireTruck", 3));
+        Assert.False(NumberPlaces.ShowsOnVehicle("vehicle.mass", 3));
+        Assert.False(NumberPlaces.ShowsOnVehicle("machine.movement", 0));
+        Assert.True(NumberPlaces.ShowsOnVehicle("machine.movement", 1));
+        Assert.False(NumberPlaces.ShowsOnVehicle("vehicle.geometry", 0));
+        Assert.False(NumberPlaces.ShowsOnVehicle("upkeep.repair", 0));
+    }
+
+    [Fact]
     public void AFixedDecimalFieldSavesWhatItShowsWithoutSinglePrecisionNoise()
     {
         var price = new NumberSpec(0, 1000, null, TuningInputKind.Number, "%.1f", []);

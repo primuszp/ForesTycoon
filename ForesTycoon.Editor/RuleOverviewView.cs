@@ -35,6 +35,8 @@ internal sealed class RuleOverviewView(RuleBookEditor book, RuleWorkspaceUiState
 
     /// <summary>The fields the last frame listed, after the object and the shared filter.</summary>
     internal IReadOnlyList<ForesTycoon.Editor.Core.FieldUsage> Visible { get; private set; } = Array.Empty<ForesTycoon.Editor.Core.FieldUsage>();
+    internal int DrawnRows { get; private set; }
+    private readonly Dictionary<string, float> rowHeights = new(StringComparer.Ordinal);
     internal void Draw()
     {
         EditorStyle.BeginPanel("rule-overview", Vec2.Zero);
@@ -58,6 +60,7 @@ internal sealed class RuleOverviewView(RuleBookEditor book, RuleWorkspaceUiState
         ImGui.Checkbox("Csak a több szabály által írt mezők", ref state.OverviewOnlyShared);
         ImGui.PopTextWrapPos();
         var flags = ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.Resizable | ImGuiTableFlags.SizingStretchProp;
+        DrawnRows = 0;
         if (ImGui.BeginTable("field-uses", 4, flags)) {
             ImGui.TableSetupScrollFreeze(0, 1);
             ImGui.TableSetupColumn("Objektum · tulajdonság", ImGuiTableColumnFlags.WidthStretch, 1.1f);
@@ -66,9 +69,18 @@ internal sealed class RuleOverviewView(RuleBookEditor book, RuleWorkspaceUiState
             ImGui.TableSetupColumn("A játék maga számolja", ImGuiTableColumnFlags.WidthStretch, 1.3f);
             ImGui.TableHeadersRow();
             Visible = uses.Where(u => !state.OverviewOnlyShared || u.Shared).ToList();
+            // Rows wrap to different heights, so no list clipper: a row out of view takes its height from the last frame it was drawn.
+            float top = ImGui.GetScrollY(), bottom = top + ImGui.GetWindowHeight();
+            string measuring = null; float measuredFrom = 0;
             foreach (var use in Visible) {
-                ImGui.TableNextRow();
+                bool known = rowHeights.TryGetValue(use.Field, out float h);
+                ImGui.TableNextRow(ImGuiTableRowFlags.None, known ? h : 0);
                 ImGui.TableNextColumn();
+                float y = ImGui.GetCursorPosY();   // the top of this row's first cell, so the bottom of the row before
+                if (measuring != null) rowHeights[measuring] = y - measuredFrom;
+                measuring = null;
+                if (known && (y + h < top || y > bottom)) continue;
+                measuring = use.Field; measuredFrom = y; DrawnRows++;
                 ImGui.PushTextWrapPos(0);
                 ImGui.PushStyleColor(ImGuiCol.Text, use.Shared ? HudTheme.AmberAccent : HudTheme.Parchment);
                 if (ImGui.Selectable((use.Shared ? "(!) " : "") + KeyDisplay(use.Field) + "##field" + use.Field, state.SelectedField == use.Field)) state.SelectedField = use.Field;
@@ -86,6 +98,7 @@ internal sealed class RuleOverviewView(RuleBookEditor book, RuleWorkspaceUiState
                 foreach (string n in use.Native) EditorStyle.Text(HudTheme.Muted, n);
                 ImGui.PopTextWrapPos();
             }
+            if (measuring != null) { ImGui.TableNextRow(); ImGui.TableNextColumn(); rowHeights[measuring] = ImGui.GetCursorPosY() - measuredFrom; }
             ImGui.EndTable();
         }
         ImGui.EndChild();

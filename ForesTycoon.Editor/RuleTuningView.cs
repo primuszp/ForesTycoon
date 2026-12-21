@@ -37,14 +37,23 @@ internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
         return false;
     }
 
+    private (GameRuleCatalog Of, Dictionary<string, (GameRuleDefinition Rule, int At)> Places) places;
+
+    /// <summary>A number's place in the catalog; the road matrix asks for every cell every frame, so the places are kept
+    /// until the catalog is replaced. The value itself is always read fresh.</summary>
     private RuleParameter Find(string key, out GameRuleDefinition owner, out int at)
     {
         owner = null; at = -1;
-        if (catalog == null) return null;
-        foreach (var rule in catalog.Rules)
-            for (int i = 0; i < rule.Parameters.Count; i++)
-                if (rule.Parameters[i].Key == key) { owner = rule; at = i; return rule.Parameters[i]; }
-        return null;
+        if (catalog == null || key == null) return null;   // a matrix cell with no number
+        if (!ReferenceEquals(places.Of, catalog)) {
+            var found = new Dictionary<string, (GameRuleDefinition, int)>(StringComparer.Ordinal);
+            foreach (var rule in catalog.Rules)
+                for (int i = 0; i < rule.Parameters.Count; i++) { if (rule.Parameters[i].Key is { } k) found.TryAdd(k, (rule, i)); }   // a fixed number has no key
+            places = (catalog, found);
+        }
+        if (!places.Places.TryGetValue(key, out var place)) return null;
+        owner = place.Rule; at = place.At;
+        return owner.Parameters[at];
     }
     internal bool Changed(string key) => Find(key, out _, out _)?.Changed == true;
     internal void Reset(string key) { if (Find(key, out var rule, out int i) is { Changed: true } p) SetParameter(rule, i, p.Default); }
@@ -123,7 +132,7 @@ internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
             ImGui.PopStyleColor();
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("Ezt a számot egy számítás adja; az itt beállított érték csak akkor hat, ha a számítást kikapcsolod.");
         }
-        foreach (var user in uses.Field("tuning." + key)?.Readers ?? Array.Empty<ForesTycoon.Editor.Core.RuleUser>())
+        foreach (var user in uses.NumberReaders(key))
             if (ImGui.SmallButton(RuleCatalogPresentation.UserLabel(user) + "##" + key + user.Key)) openUser?.Invoke(user.Key);
     }
 

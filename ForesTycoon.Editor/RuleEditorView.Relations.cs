@@ -8,6 +8,7 @@ namespace ForesTycoon.Editor;
 internal sealed partial class RuleEditorView
 {
     internal void ShowRelations(RelationsTab tab) => ruleWorkspace.ShowRelations(tab);
+    internal (int Drawn, int Listed) FieldRowsForTest => (ruleWorkspace.DrawnFieldRows, ruleWorkspace.VisibleFields.Count);
 
     private void RelationsPage(GameWorld world)
     {

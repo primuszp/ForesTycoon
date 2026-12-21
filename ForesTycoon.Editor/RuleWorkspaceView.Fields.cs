@@ -21,6 +21,7 @@ internal sealed partial class RuleWorkspaceView
     internal void DrawObjects(GameWorld world) { objects.Draw(world); ui.Rules.FieldsOfObject = ui.Rules.SelectedObject; }
     internal void DrawFields() => overview.Draw();
     internal IReadOnlyList<ForesTycoon.Editor.Core.FieldUsage> VisibleFields => overview.Visible;
+    internal int DrawnFieldRows => overview.DrawnRows;
     internal void ShowRuleBook(int index = 0) { book.ShowRuleBook(index); RevealSelection(); }
     internal void ShowRuleCalculation(int index, int effect = -1) { book.ShowRuleCalculation(index, effect); RevealSelection(); }
     internal void ResetVisualRule(GameWorld world, string ruleId) => book.ResetVisualRule(world, ruleId);

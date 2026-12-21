@@ -26,7 +26,7 @@ internal sealed partial class VehicleGeometryView
 
     internal void SelectGeometryTabForTest(int kind, int tab) { geometryPreviewKind = kind; geometryTab = tab; geometrySurveys[kind] = null; geometrySurveyed[kind] = false; }
 
-    internal void DrawVehicleGeometryPreview(GameWorld world) => DrawVehicleWorkspace(world, _ => true);
+    internal void DrawVehicleGeometryPreview(GameWorld world) => DrawVehicleWorkspace(world, rule => NumberPlaces.ShowsOnVehicle(rule, Kind));
 
     internal void DrawVehicleWorkspace(GameWorld world, Func<string, bool> operatingRules)
     {
@@ -49,6 +49,8 @@ internal sealed partial class VehicleGeometryView
     /// <summary>The fire truck has no axle layout or model of its own: picking it opens its operating data at once.</summary>
     internal void SelectKind(int kind)
     {
+        if (kind == FireTruckKind && geometryPreviewKind != FireTruckKind) context.Ui.TabBeforeFireTruck = geometryTab;
+        else if (kind != FireTruckKind && geometryPreviewKind == FireTruckKind) geometryTab = context.Ui.TabBeforeFireTruck;
         geometryPreviewKind = kind;
         if (kind == FireTruckKind) geometryTab = GeometryOperatingTab;
     }
@@ -156,11 +158,11 @@ internal sealed partial class VehicleGeometryView
     {
         FindGeometry(key, out var rule, out int index);
         int current = (int)Math.Round(rule.Parameters[index].Value);
-        ResetButton(key, rule.Parameters[index]);
         for (int i = 0; i < options.Length; i++) {
             if (ImGui.RadioButton(options[i] + "##" + key, current == i)) SetGeometry(key, i);
             if (ImGui.IsItemHovered()) ImGui.SetTooltip(help);
         }
+        ResetButton(key, rule.Parameters[index]);   // after the last choice, on its line
     }
 
     private static string GeometryUnitName(RigProfile profile, int unit)

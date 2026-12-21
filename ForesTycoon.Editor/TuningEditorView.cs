@@ -25,11 +25,7 @@ internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesVi
     internal void VehiclesTab(GameWorld world)
     {
         EditorStyle.BeginPanel("vehicles", Vec2.Zero);
-        int kind = currentRules.Vehicles.Kind;
-        currentRules.Vehicles.DrawVehicleWorkspace(world, rule => NumberPlaces.Page(rule, "") == EditorPage.Vehicles
-            && !rule.Contains("geometry", StringComparison.Ordinal) && rule != "vehicle.modelBinding"
-            && (NumberPlaces.VehicleKind(rule) is { } own ? own == kind     // shared rules: the machines' to both machines
-                : kind != VehicleGeometryView.FireTruckKind && (kind == 0) == rule.StartsWith("vehicle.", StringComparison.Ordinal)));
+        currentRules.Vehicles.DrawVehicleWorkspace(world, rule => NumberPlaces.ShowsOnVehicle(rule, currentRules.Vehicles.Kind));
         EditorStyle.EndPanel();
     }
 
