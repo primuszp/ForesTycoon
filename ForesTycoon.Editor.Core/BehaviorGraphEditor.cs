@@ -37,6 +37,14 @@ internal sealed class BehaviorGraphEditor(BehaviorEditorState owner)
         return replacement ?? owner.Draft.Graphs.FirstOrDefault(g => g.Hook == hook && g.Kind == kind && !g.ObjectId.HasValue);
     }
 
+    /// <summary>Takes another graph's content in the same place, keeping its id, object binding and on/off state.</summary>
+    internal void Replace(BehaviorGraph graph, BehaviorGraph with)
+    {
+        Require(graph); owner.Remember();
+        with.Id = graph.Id; with.ObjectId = graph.ObjectId; with.Disabled = graph.Disabled; with.DisabledValue = graph.DisabledValue;
+        owner.Draft.Graphs[owner.Draft.Graphs.IndexOf(graph)] = with;
+    }
+
     internal void Edit(BehaviorGraph graph, Action<BehaviorGraph> edit)
     {
         Require(graph); owner.Remember(); edit(graph);

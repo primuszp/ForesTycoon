@@ -39,6 +39,13 @@ public sealed class RuleIndexTests
         Assert.DoesNotContain(RuleIndex.Build(Document(_ => { }), _ => 0), i => !i.Key.StartsWith("controller:"));
 
     [Fact]
+    public void ChangedOnlyKeepsModifiedItems()
+    {
+        var items = new[] { new RuleItem("rule:a", "A", RuleKind.Change, 0, true, true), new RuleItem("rule:b", "B", RuleKind.Change, 0, true) };
+        Assert.Equal(new[] { "rule:a" }, RuleIndex.Filter(items, null, "", true).Select(i => i.Key));
+    }
+
+    [Fact]
     public void OnlyAResponseGetsASwitch()
     {
         var items = RuleIndex.Build(Document(p => {

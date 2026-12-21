@@ -6,7 +6,7 @@ using ForesTycoon.Rules;
 namespace ForesTycoon.Editor.Core;
 
 internal enum RuleKind { Change, Calculate, Machine, Stock }   // változtat, számol, géplépés, készlet
-internal sealed record RuleItem(string Key, string Name, RuleKind Kind, int Topic, bool? Enabled);
+internal sealed record RuleItem(string Key, string Name, RuleKind Kind, int Topic, bool? Enabled, bool Modified = false);
 
 /// <summary>Every rule of the document, of every kind, as one list of rows: the Rules page lists only this.</summary>
 internal static class RuleIndex
@@ -14,7 +14,9 @@ internal static class RuleIndex
     internal static readonly string[] KindLabels = { "Változtat", "Számol", "Géplépés", "Készlet" };
     internal static readonly string[] Machines = { "forwarder", "processor", "truck" };
 
-    internal static IReadOnlyList<RuleItem> Build(EditorDocument document, Func<BehaviorGraph, int?> graphTopic, Func<string, string>? kindName = null)
+    /// <param name="numbersChanged">True when one of the item's tunable numbers differs from its default (the catalog lives in the Editor).</param>
+    internal static IReadOnlyList<RuleItem> Build(EditorDocument document, Func<BehaviorGraph, int?> graphTopic, Func<string, string>? kindName = null,
+        Func<string, bool>? numbersChanged = null)
     {
         var entries = document.Authoring.Entries;
         int Topic(string id, int derived) => entries.TryGetValue(id, out var entry) ? entry.Topic : derived;
@@ -27,7 +29,8 @@ internal static class RuleIndex
         items.AddRange(MissingMachines(draft.Controllers).Select(kind => new RuleItem("controller:" + kind, (kindName ?? (k => k))(kind) + " · beépített vezérlés", RuleKind.Machine, 2, null)));
         items.AddRange(document.Dynamics.Stocks.Select(s => new RuleItem("stock:" + s.Id, s.Name, RuleKind.Stock, Topic("stock." + s.Id, 5), null)));
         items.AddRange(document.Dynamics.Flows.Select(f => new RuleItem("flow:" + f.Id, f.Name, RuleKind.Stock, Topic("flow." + f.Id, 5), null)));
-        return items.OrderBy(i => i.Topic).ThenBy(i => i.Name, StringComparer.CurrentCulture).ToList();
+        return items.Select(i => i with { Modified = RuleDefaults.Modified(document, i.Key) || (numbersChanged?.Invoke(i.Key) ?? false) })
+            .OrderBy(i => i.Topic).ThenBy(i => i.Name, StringComparer.CurrentCulture).ToList();
     }
 
     /// <summary>A tuning hook is listed only once someone replaced its built-in number with a calculation.</summary>
@@ -47,8 +50,8 @@ internal static class RuleIndex
     /// <summary>A rule bound to one object carries its number, so it is not mistaken for the type rule it was copied from.</summary>
     internal static string BoundName(string name, ulong? objectId) => objectId.HasValue ? name + " · #" + objectId : name;
 
-    internal static IReadOnlyList<RuleItem> Filter(IReadOnlyList<RuleItem> items, RuleKind? kind, string query) =>
-        items.Where(i => (kind == null || i.Kind == kind) && (query.Length == 0
+    internal static IReadOnlyList<RuleItem> Filter(IReadOnlyList<RuleItem> items, RuleKind? kind, string query, bool changedOnly = false) =>
+        items.Where(i => (kind == null || i.Kind == kind) && (!changedOnly || i.Modified) && (query.Length == 0
             || new[] { i.Name, i.Key, KindLabels[(int)i.Kind] }.Any(t => t.Contains(query, StringComparison.CurrentCultureIgnoreCase)))).ToList();
 
     private static readonly (string[] Stems, int Topic)[] ScopeTopics = {

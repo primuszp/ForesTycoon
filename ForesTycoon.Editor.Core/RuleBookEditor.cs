@@ -98,6 +98,14 @@ internal sealed class RuleBookEditor(EditorDocument owner)
             owner.Invalidate(); return true;
         });
 
+    /// <summary>Takes another rule's content in the same list place, keeping identity, group and the on/off switch.</summary>
+    internal void Replace(WorldRule rule, WorldRule with)
+        => owner.History.Execute("szabálykönyv módosítása", () => {
+            Require(rule);
+            with.Id = rule.Id; with.Group = rule.Group; with.Enabled = rule.Enabled;
+            Rules[Rules.IndexOf(rule)] = with; owner.Invalidate();
+        });
+
     internal void Edit(WorldRule rule, Action<WorldRule> edit)
         => owner.History.Execute("szabálykönyv módosítása", () => {
             Require(rule); edit(rule); owner.Invalidate();
