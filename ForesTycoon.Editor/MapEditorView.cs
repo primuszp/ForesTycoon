@@ -20,7 +20,14 @@ internal sealed partial class MapEditorView(EditorPageContext context)
     private ref MapLayer mapLayer => ref context.Ui.Map.Layer;
     private ref int brushSoil => ref context.Ui.Map.BrushSoil;
     private ref int brushSize => ref context.Ui.Map.BrushSize;
-    private void BrushSize() { ImGui.SetNextItemWidth(-60); ImGui.SliderInt("Méret", ref brushSize, 1, 6); }
+    // Stored as radius + 1, so the remembered UI default keeps its meaning.
+    private void BrushSize()
+    {
+        int radius = brushSize - 1;
+        ImGui.SetNextItemWidth(-60);
+        if (ImGui.SliderInt("Sugár", ref radius, 0, 5, radius == 0 ? "egy csempe" : "%d csempe")) brushSize = radius + 1;
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Az ecset sugara csempében. A kurzor körüli keret pontosan a festett foltot mutatja.");
+    }
     private ref int selectedTile => ref context.Ui.Map.SelectedTile;
     private ref int selectedSoilType => ref context.Ui.Soils.Selected;
     private ref int seedEdit => ref context.Ui.Map.Seed;
@@ -296,7 +303,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         if (over >= 0)
         {
             int c = over / rows, r = over % rows, radius = painting ? brushSize - 1 : 0;
-            draw.AddRect(at + new Vec2(c - radius, r - radius) * cell, at + new Vec2(c + radius + 1, r + radius + 1) * cell, EditorStyle.Selection, 2, ImDrawFlags.None, 2);
+            BrushOutline(draw, at, cell, c, r, radius, columns, rows);
             if (painting && !strokeCancelled && active) ExtendStroke(c, r, radius, columns, rows);
             if (!painting && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
                 selectedTile = over;
@@ -329,6 +336,33 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         return over;
     }
 
+    /// <summary>The tiles one dab of the brush paints: a disc of the given radius, clipped to the map.</summary>
+    internal static IEnumerable<int> BrushTiles(int column, int row, int radius, int columns, int rows)
+    {
+        for (int dc = -radius; dc <= radius; dc++)
+            for (int dr = -radius; dr <= radius; dr++)
+                if (dc * dc + dr * dr <= radius * radius + radius && column + dc >= 0 && column + dc < columns && row + dr >= 0 && row + dr < rows)
+                    yield return (column + dc) * rows + row + dr;
+    }
+
+    /// <summary>A tinted disc with a frame along its outer edges: exactly the tiles the brush will paint.</summary>
+    private static void BrushOutline(ImDrawListPtr draw, Vec2 at, float cell, int column, int row, int radius, int columns, int rows)
+    {
+        var tiles = BrushTiles(column, row, radius, columns, rows).ToHashSet();
+        var tint = ImGui.ColorConvertU32ToFloat4(EditorStyle.Selection); tint.W = .25f;
+        foreach (int tile in tiles)
+        {
+            int c = tile / rows, r = tile % rows;
+            Vec2 min = at + new Vec2(c, r) * cell, max = min + new Vec2(cell, cell);
+            if (radius > 0) draw.AddRectFilled(min, max, EditorStyle.U(tint));
+            void Edge(bool open, Vec2 a, Vec2 b) { if (open) draw.AddLine(a, b, EditorStyle.Selection, 2); }
+            Edge(c == 0 || !tiles.Contains(tile - rows), min, new Vec2(min.X, max.Y));
+            Edge(c == columns - 1 || !tiles.Contains(tile + rows), new Vec2(max.X, min.Y), max);
+            Edge(r == 0 || !tiles.Contains(tile - 1), min, new Vec2(max.X, min.Y));
+            Edge(r == rows - 1 || !tiles.Contains(tile + 1), new Vec2(min.X, max.Y), max);
+        }
+    }
+
     private void ExtendStroke(int column, int row, int radius, int columns, int rows)
     {
         int last = context.Ui.Map.LastBrushTile;
@@ -338,10 +372,7 @@ internal sealed partial class MapEditorView(EditorPageContext context)
         {
             int c = startColumn + (int)Math.Round((column - startColumn) * (step / (double)steps));
             int r = startRow + (int)Math.Round((row - startRow) * (step / (double)steps));
-            for (int dc = -radius; dc <= radius; dc++)
-                for (int dr = -radius; dr <= radius; dr++)
-                    if (dc * dc + dr * dr <= radius * radius + radius && c + dc >= 0 && c + dc < columns && r + dr >= 0 && r + dr < rows)
-                        stroke.Add((c + dc) * rows + r + dr);
+            foreach (int tile in BrushTiles(c, r, radius, columns, rows)) stroke.Add(tile);
         }
         context.Ui.Map.LastBrushTile = column * rows + row;
     }

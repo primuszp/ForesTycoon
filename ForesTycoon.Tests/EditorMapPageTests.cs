@@ -12,6 +12,28 @@ public sealed class EditorMapPageTests
     }
 
     [Fact]
+    public void ARadiusZeroBrushPaintsOneTile() =>
+        Assert.Equal(new[] { 3 * 10 + 4 }, MapEditorView.BrushTiles(3, 4, 0, 10, 10));
+
+    [Fact]
+    public void ABrushAtTheEdgeStaysOnTheMap()
+    {
+        var tiles = MapEditorView.BrushTiles(0, 0, 2, 10, 10).ToArray();
+        Assert.All(tiles, tile => Assert.True(tile / 10 <= 2 && tile % 10 <= 2));
+        Assert.Contains(0, tiles);
+        Assert.Equal(8, tiles.Length);   // the quarter of the 21-tile disc that is on the map
+    }
+
+    [Fact]
+    public void ARadiusTwoBrushIsADiscNotASquare()
+    {
+        var tiles = MapEditorView.BrushTiles(5, 5, 2, 10, 10).ToHashSet();
+        Assert.Equal(21, tiles.Count);
+        Assert.DoesNotContain(3 * 10 + 3, tiles);
+        Assert.Contains(3 * 10 + 5, tiles);
+    }
+
+    [Fact]
     public void TheTrafficabilityLinkNamesARealHook() =>
         Assert.Contains(ForesTycoon.WorldBehaviorPolicy.Hooks, hook => hook.Id == "trail.trafficability");
 }
