@@ -29,6 +29,7 @@ internal sealed partial class RuleEditorView
             new(EditorPage.Missions, "Küldetések", GameIcon.Calendar, "A pálya céljai: amit a játék a futó világ értékeiből ellenőriz."),
             new(EditorPage.Vehicles, "Járművek", GameIcon.Truck, "Tengelyelrendezés, modellkötés és pályapróba; a rönkszállító, a processzor és a forwarder üzemi adatai."),
             new(EditorPage.Parameters, "Számok", GameIcon.Speedometer, "Minden hangolható szám téma szerint, az utak burkolatmátrixával."),
+            new(EditorPage.Presentation, "Hang és animáció", GameIcon.Graphics, "A modellek animációi és a játék hangjai: kötés, előnézet, hangerő."),
         }),
         ("Szabályok", new NavEntry[] {
             new(EditorPage.Rules, "Szabályok", GameIcon.Forestry, "Minden szabály egy listában: változtat, számol, géplépés, készlet; téma szerint."),
@@ -118,6 +119,7 @@ internal sealed partial class RuleEditorView
             case EditorPage.Missions: missionEditor.Draw(world); break;
             case EditorPage.Vehicles: tuningEditor.VehiclesTab(world); break;
             case EditorPage.Parameters: tuningEditor.ParametersTab(world); break;
+            case EditorPage.Presentation: tuningEditor.PresentationTab(world); break;
             case EditorPage.Rules: ruleWorkspace.Draw(world); break;
             case EditorPage.Relations: RelationsPage(world); break;
             case EditorPage.Trial: trialEditor.Draw(world); break;
@@ -134,7 +136,7 @@ internal sealed partial class RuleEditorView
         var banner = PreviewSync.Banner(need, preview.Error);
         EditorPage? target = need == PreviewNeed.Failed && failedPage != ui.Page ? failedPage : null;
         bool asset = banner == null && need == PreviewNeed.None && assetError != null;
-        if (asset) { banner = ("Egy modell vagy hang hiányzik: " + assetError, "Ugrás oda"); target = EditorPage.Parameters; }
+        if (asset) { banner = ("Egy modell vagy hang hiányzik: " + assetError, "Ugrás oda"); target = EditorPage.Presentation; }
         lastBanner = banner?.Text;
         if (banner is not var (text, action)) return;
         if (action == "Ugrás oda" && target == null) action = null;
@@ -155,7 +157,8 @@ internal sealed partial class RuleEditorView
             ImGui.SameLine(Math.Max(ImGui.GetCursorPosX(), ImGui.GetWindowWidth() - ImGui.GetStyle().WindowPadding.X - EditorStyle.ButtonWidth(action)));
             if (ImGui.Button(action)) {
                 if (action == "Újraépítés") ApplyScenario(world, "");
-                else { ShowPage(target!.Value); if (asset) tuningEditor.ShowPresentation(); }
+                else if (asset) ShowPresentationProblem();
+                else ShowPage(target!.Value);
             }
         }
         ImGui.EndChild();

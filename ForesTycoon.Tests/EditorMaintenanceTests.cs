@@ -136,6 +136,15 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void AMissingSoundJumpsToTheSoundPage()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        var state = Field<EditorUiState>(editor, "ui");
+        Invoke(editor, "ShowPresentationProblem");
+        Assert.Equal(EditorPage.Presentation, state.Page);
+    }
+
+    [Fact]
     public void AVehicleNumberOpensOnTheVehiclesPage()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
