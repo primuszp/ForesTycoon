@@ -14,8 +14,8 @@ internal sealed partial class RuleWorkspaceView
     internal static IReadOnlyList<RuleFieldUse> FieldUses(IReadOnlyList<WorldRule> rules) => RuleFieldAnalysis.Build(Objects, rules, KeyDisplay);
     internal void ShowObject(string id) { ShowPage(EditorPage.Objects); ui.Rules.SelectedObject = id; }
     internal void ShowRuleOverview() => ShowPage(EditorPage.Overview);
-    internal void ShowRuleBook(int index = 0) => book.ShowRuleBook(index);
-    internal void ShowRuleCalculation(int index, int effect = -1) => book.ShowRuleCalculation(index, effect);
+    internal void ShowRuleBook(int index = 0) { book.ShowRuleBook(index); RevealSelection(); }
+    internal void ShowRuleCalculation(int index, int effect = -1) { book.ShowRuleCalculation(index, effect); RevealSelection(); }
     internal void ResetVisualRule(GameWorld world, string ruleId) => book.ResetVisualRule(world, ruleId);
     internal void RunStumpComparison(GameWorld world, WorldRule rule) => book.RunStumpComparison(world, rule);
     internal Dictionary<string, System.Numerics.Vector2> InfluenceGraphAnchors => book.InfluenceGraphAnchors;

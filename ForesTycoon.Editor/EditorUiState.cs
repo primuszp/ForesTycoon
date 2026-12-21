@@ -5,7 +5,7 @@ using Vec2 = System.Numerics.Vector2;
 
 namespace ForesTycoon.Editor;
 
-internal enum EditorPage { Map, Soils, Biomes, Species, Surfaces, Missions, Vehicles, Parameters, Objects, Rules, Responses, Processes, Controllers, Stocks, Library, SystemMap, Overview, Trial }
+internal enum EditorPage { Map, Soils, Biomes, Species, Surfaces, Missions, Vehicles, Parameters, Objects, Rules, SystemMap, Overview, Trial }
 internal enum MapLayer { Soil, Elevation, Zones, Biomes, Ground, Water, GroundWater, Forest, Tracks, Trafficability }
 internal enum StructureTool { Macadam, Asphalt, Dirt, SkidTrail, Sawmill, Depot, Railway }
 
@@ -14,7 +14,6 @@ internal sealed class EditorUiState
 {
     internal EditorPage Page;
     internal bool? NavigationCompact;
-    internal readonly Dictionary<EditorPage, string> LastCommon = new();
     internal readonly MapUiState Map = new();
     internal readonly CurrentRulesUiState SystemMap = new();
     internal readonly VehicleGeometryUiState Vehicles = new();
@@ -82,11 +81,11 @@ internal sealed class RuleWorkspaceUiState
     internal string RequestedResponseOff;
     internal double RequestedResponseValue;
     internal string NewRuleGroup = "";
-    internal int DraggedRule = -1;
     internal string SelectedObject;
     internal string ObjectFilter = "";
     internal bool OverviewOnlyShared;
     internal string CommonFilter = "";
+    internal ForesTycoon.Editor.Core.RuleKind? KindFilter;
     internal int PassageTile = -1;
     internal int PassageKind;
     internal float PassageMass = 36000;

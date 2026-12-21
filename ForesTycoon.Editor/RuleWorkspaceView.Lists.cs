@@ -8,16 +8,6 @@ using Vec2 = System.Numerics.Vector2;
 namespace ForesTycoon.Editor;
 internal sealed partial class RuleWorkspaceView
 {
-    /// <summary>The ui.Page that lists a common rule key ("behavior:…", "controller:…", "stock:…", "flow:…", "library").</summary>
-    private EditorPage CommonPage(string key)
-    {
-        if (key == "library") return EditorPage.Library;
-        if (key.StartsWith("controller", StringComparison.Ordinal)) return EditorPage.Controllers;
-        if (key.StartsWith("stock:", StringComparison.Ordinal) || key.StartsWith("flow:", StringComparison.Ordinal)) return EditorPage.Stocks;
-        var graph = behaviors.Graphs.FirstOrDefault(g => "behavior:" + g.Id == key);
-        return graph != null && !EcologyResponseProgram.IsPureKind(graph.Kind) ? EditorPage.Processes : EditorPage.Responses;
-    }
-
     /// <summary>Opens the graph bound to a hook, creating the type-level graph when the project has none yet.</summary>
     internal void OpenHook(BehaviorHook hook)
     {
@@ -32,27 +22,6 @@ internal sealed partial class RuleWorkspaceView
         ShowCommonRule(controller != null ? "controllerId:" + controller.Id : "controller:" + kind);
     }
 
-    // ── Pages listing the common rules: a list on the left, the selected item's workspace on the right ──
-    private const float ListWidth = RuleCardWidgets.ListWidth;
-
-    private void CommonListPage(GameWorld world, Func<GameWorld, string, string> list, string empty)
-    {
-        EditorStyle.BeginPanel("common-list", new Vec2(ListWidth, 0));
-        string filter = EditorStyle.Search("##common-filter", "Keresés…", ref ui.Rules.CommonFilter);
-        ImGui.Spacing();
-        // The list returns its first item, opened when nothing of this ui.Page is selected yet.
-        string first = list(world, filter);
-        EditorStyle.EndPanel();
-        if ((ui.Rules.CommonSelection == null || CommonPage(ui.Rules.CommonSelection) != ui.Page) && first != null) ShowCommonRule(first);
-        ImGui.SameLine();
-        if (ui.Rules.CommonSelection != null && CommonPage(ui.Rules.CommonSelection) == ui.Page) { DrawCommonSelection(world); return; }
-        EditorStyle.BeginPanel("common-empty", Vec2.Zero);
-        EditorStyle.Text(HudTheme.Muted, empty);
-        EditorStyle.EndPanel();
-    }
-
-    private static bool Matches(string filter, params string[] texts) => filter.Length == 0 || texts.Any(t => Contains(t, filter));
-
     internal static string ResponseFamily(string kind) => kind switch {
         "site" => "Termőhely és víz",
         "competition" or "competitionPair" or "resource" => "Verseny, fény és erőforrás",
@@ -65,94 +34,78 @@ internal sealed partial class RuleWorkspaceView
         _ => kind
     };
 
+    // ── The Rules page: one list of every kind of rule, the selected one's card beside it ──
+    internal IReadOnlyList<RuleItem> Items => context.RuleItems();
 
-    private string ResponseList(GameWorld world, string filter)
+    private void RulesPage(GameWorld world)
     {
-        string first = null;
-        var groups = behaviors.Graphs.Where(g => EcologyResponseProgram.IsPureKind(g.Kind) && Matches(filter, g.Name, g.Hook))
-            .GroupBy(g => ResponseFamily(g.Kind)).OrderBy(g => g.Key, StringComparer.CurrentCulture);
-        foreach (var group in groups) {
-            var members = group.ToList();
-            if (filter.Length > 0 || members.Any(g => ui.Rules.CommonSelection == "behavior:" + g.Id)) ImGui.SetNextItemOpen(true, filter.Length > 0 ? ImGuiCond.Always : ImGuiCond.Once);
-            bool open = ImGui.TreeNodeEx($"{group.Key}  ({members.Count(g => !g.Disabled)}/{members.Count})##family-{group.Key}",
-                ImGuiTreeNodeFlags.FramePadding | ImGuiTreeNodeFlags.SpanAvailWidth);
-            first ??= "behavior:" + members[0].Id;
-            if (!open) continue;
-            foreach (var g in members)
-                RuleCardEntry("behavior:" + g.Id, RuleIndex.BoundName(g.Name, g.ObjectId), "Értéket számol", ui.Rules.CommonSelection == "behavior:" + g.Id, !g.Disabled,
-                    () => ShowCommonRule("behavior:" + g.Id), enabled => RequestResponseAvailability(g, enabled),
-                    g.Disabled ? "Fix eredményt ad. Kattintás: az összefüggés visszakapcsolása." : "Kikapcsoláskor te választod ki a helyettesítő eredményt.");
-            ImGui.TreePop();
-        }
-        if (first == null) EditorStyle.Text(HudTheme.Muted, "Nincs találat.");
-        return first;
-    }
-
-    private IEnumerable<BehaviorGraph> ProcessGraphs() => behaviors.Graphs.Where(g => !EcologyResponseProgram.IsPureKind(g.Kind) && RuleIndex.Listed(g));
-
-    private string ProcessList(GameWorld world, string filter)
-    {
-        if (ImGui.Button("+ Új folyamatkapcsolat", new Vec2(-1, 0))) ImGui.OpenPopup("new-process");
-        if (ImGui.BeginPopup("new-process")) {
-            EditorStyle.Text(HudTheme.Muted, "Melyik folyamatba kössön?");
-            foreach (var hook in WorldBehaviorPolicy.Hooks.Where(h => !h.Id.StartsWith("tuning.", StringComparison.Ordinal)))
-                if (ImGui.Selectable(hook.Name + " · " + hook.Kind)) {
-                    behaviors.SelectHook(hook);
-                    ShowCommonRule("behavior:" + behaviors.Graphs.Last(g => g.Hook == hook.Id && g.Kind == hook.Kind && g.ObjectId == null).Id);
-                }
-            ImGui.EndPopup();
-        }
-        ImGui.Spacing();
-        string first = null;
-        foreach (var g in ProcessGraphs().Where(g => Matches(filter, g.Name, g.Hook))) {
-            string key = "behavior:" + g.Id; first ??= key;
-            CommonRow(key, RuleIndex.BoundName(g.Name, g.ObjectId), g.Hook + " · " + g.Kind);
-        }
-        if (first == null) EditorStyle.Text(HudTheme.Muted, filter.Length > 0 ? "Nincs találat." : "Még nincs folyamatkapcsolat.");
-        return first;
-    }
-
-    private string ControllerList(GameWorld world, string filter)
-    {
-        string first = null;
-        foreach (var c in behaviors.Controllers.Where(c => Matches(filter, c.Name, c.Kind))) {
-            string key = "controllerId:" + c.Id; first ??= key;
-            CommonRow(key, RuleIndex.BoundName(c.Name, c.ObjectId));
-        }
-        var missing = RuleIndex.MissingMachines(context.Document.Behaviors.Draft).ToArray();
-        if (missing.Length > 0) {
-            ImGui.Spacing(); EditorStyle.Section("Új munkaciklus");
-            foreach (string kind in missing) {
-                CommonRow("controller:" + kind, "+ " + RuleWorkshopModel.KindName(kind) + " munkaciklusa");
-            }
-        }
-        return first;
-    }
-
-    /// <summary>One row of a common rule list: selects and opens the rule.</summary>
-    private void CommonRow(string key, string label, string tooltip = null)
-    {
-        if (ImGui.Selectable(label + "##common-" + key, ui.Rules.CommonSelection == key)) ShowCommonRule(key);
-        if (tooltip != null && ImGui.IsItemHovered()) ImGui.SetTooltip(tooltip);
-    }
-
-    private string StockList(GameWorld world, string filter)
-    {
-        float half = (ImGui.GetContentRegionAvail().X - ImGui.GetStyle().ItemSpacing.X) / 2;
-        if (ImGui.Button("+ Készlet", new Vec2(half, 0))) { ShowCommonRule("stock:" + dynamicsEditor.CreateStock()); }
+        var items = Items; string key = ui.Rules.CommonSelection;
+        if (key != "library" && !items.Any(i => i.Key == key))
+            ui.Rules.CommonSelection = RuleIndex.Filter(items, ui.Rules.KindFilter, ui.Rules.CommonFilter).FirstOrDefault()?.Key ?? items.FirstOrDefault()?.Key;
+        EditorStyle.BeginPanel("rule-list", new Vec2(RuleListView.Width, 0));
+        list.Draw(items, () => NewMenu(world), SelectItem, (item, enabled) => EnableItem(world, item, enabled), ItemGroup, ItemMenu);
+        EditorStyle.EndPanel();
         ImGui.SameLine();
-        ImGui.BeginDisabled(dynamicsEditor.Stocks.Count == 0);
-        if (ImGui.Button("+ Áramlás", new Vec2(half, 0))) { ShowCommonRule("flow:" + dynamicsEditor.CreateFlow()); }
-        ImGui.EndDisabled();
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Áramlás két készlet között; előbb készlet kell.");
-        string first = null;
-        void Item(string key, string label) {
-            first ??= key; CommonRow(key, label);
+        key = ui.Rules.CommonSelection;
+        if (key == null) {
+            EditorStyle.BeginPanel("rule-card-empty", Vec2.Zero);
+            EditorStyle.Text(HudTheme.Muted, "Még nincs szabály. Az „+ Új” gombbal kezdhetsz.");
+            EditorStyle.EndPanel();
+        } else if (key.StartsWith("rule:", StringComparison.Ordinal)) {
+            int rule = RuleIndexOf(key);
+            if (rule >= 0) book.DrawRuleDetail(world, rule);
+        } else DrawCommonSelection(world);
+    }
+
+    private int RuleIndexOf(string key) => context.Book.Entries.ToList().FindIndex(r => "rule:" + r.Id == key);
+
+    private void SelectItem(RuleItem item)
+    {
+        if (item.Kind == RuleKind.Change) ShowRuleBook(RuleIndexOf(item.Key)); else ShowCommonRule(item.Key);
+    }
+
+    private void EnableItem(GameWorld world, RuleItem item, bool enabled)
+    {
+        if (item.Kind == RuleKind.Change) book.SetEnabled(world, RuleIndexOf(item.Key), enabled);
+        else if (behaviors.Graphs.FirstOrDefault(g => "behavior:" + g.Id == item.Key) is { } graph) RequestResponseAvailability(graph, enabled);
+    }
+
+    private string ItemGroup(RuleItem item)
+    {
+        if (item.Kind != RuleKind.Change) return "";
+        int rule = RuleIndexOf(item.Key);
+        return rule < 0 ? "" : context.Book.Entries[rule].Group?.Trim() ?? "";
+    }
+
+    private void ItemMenu(RuleItem item)
+    {
+        if (item.Kind == RuleKind.Change && RuleIndexOf(item.Key) is int rule and >= 0) book.RuleGroupMenu(context.Book.Entries[rule]);
+    }
+
+    // shortcut: the creations of the old pages side by side; Task 5 of stage 4a orders them into the final menu.
+    private void NewMenu(GameWorld world)
+    {
+        if (ImGui.Selectable("Üres szabály")) book.CreateEmptyRule();
+        if (ImGui.BeginMenu("Szabály mintából")) {
+            foreach (var template in RuleEngine.StarterRules()) {
+                if (ImGui.Selectable(template.Name + "##starter-" + template.Id)) book.AddStarterRule(world, template);
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip(template.Description);
+            }
+            ImGui.EndMenu();
         }
-        var stocks = dynamicsEditor.Stocks.Where(s => Matches(filter, s.Name, s.Id)).ToList();
-        var flows = dynamicsEditor.Flows.Where(f => Matches(filter, f.Name, f.Id)).ToList();
-        if (stocks.Count > 0) { EditorStyle.Section("Készletek"); foreach (var s in stocks) Item("stock:" + s.Id, s.Name); }
-        if (flows.Count > 0) { EditorStyle.Section("Áramlások"); foreach (var f in flows) Item("flow:" + f.Id, f.Name); }
-        return first;
+        if (ImGui.BeginMenu("Folyamatkapcsolat")) {
+            foreach (var hook in WorldBehaviorPolicy.Hooks.Where(h => !h.Id.StartsWith("tuning.", StringComparison.Ordinal)))
+                if (ImGui.Selectable(hook.Name + " · " + hook.Kind)) OpenHook(hook);
+            ImGui.EndMenu();
+        }
+        if (ImGui.BeginMenu("Munkaciklus", RuleIndex.MissingMachines(behaviors.Controllers).Any())) {
+            foreach (string kind in RuleIndex.MissingMachines(behaviors.Controllers))
+                if (ImGui.Selectable(RuleWorkshopModel.KindName(kind))) ShowCommonRule("controller:" + kind);
+            ImGui.EndMenu();
+        }
+        if (ImGui.Selectable("Készlet")) ShowCommonRule("stock:" + dynamicsEditor.CreateStock());
+        if (ImGui.Selectable("Áramlás", false, dynamicsEditor.Stocks.Count == 0 ? ImGuiSelectableFlags.Disabled : 0)) ShowCommonRule("flow:" + dynamicsEditor.CreateFlow());
+        ImGui.Separator();
+        if (ImGui.Selectable("Sablontár")) ShowCommonRule("library");
     }
 }

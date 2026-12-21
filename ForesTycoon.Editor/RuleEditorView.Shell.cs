@@ -33,12 +33,7 @@ internal sealed partial class RuleEditorView
         }),
         ("Szabályrendszer", new NavEntry[] {
             new(EditorPage.Objects, "Objektumok", GameIcon.Inspect, "A játék kódjából felderített objektumok és mezőik; innen adsz nekik viselkedést."),
-            new(EditorPage.Rules, "Szabályok", GameIcon.Forestry, "Állapotot változtató szabályok: mi hasson mire, milyen feltétellel és görbe szerint."),
-            new(EditorPage.Responses, "Összefüggések", GameIcon.Environment, "Értéket számoló gráfok, amelyeket a játék folyamatai kérdeznek le (termőhely, verseny, felújulás…)."),
-            new(EditorPage.Processes, "Folyamatkapcsolatok", GameIcon.Sawmill, "A játék beépített folyamataiba (szállítás, feldolgozás, eladás) kötött gráfok."),
-            new(EditorPage.Controllers, "Munkaciklusok", GameIcon.Forwarder, "Gépek vezérlése: mit csinál a forwarder, a processzor és a rönkszállító lépésről lépésre."),
-            new(EditorPage.Stocks, "Készletek és áramlások", GameIcon.Timber, "Saját rendszerdinamikai készletek és a köztük folyó áramlások."),
-            new(EditorPage.Library, "Szabálytár", GameIcon.Load, "Aktív kötések, egyedi felülírások és újrahasználható sablonok."),
+            new(EditorPage.Rules, "Szabályok", GameIcon.Forestry, "Minden szabály egy listában: változtat, számol, géplépés, készlet; téma szerint."),
         }),
         ("Ellenőrzés", new NavEntry[] {
             new(EditorPage.SystemMap, "Rendszertérkép", GameIcon.Lightning, "A játék rendszerei és kapcsolataik: mit végez a motor magától, mit futtat a projekt szabályaiból, és hol szerkeszthető."),
@@ -55,8 +50,6 @@ internal sealed partial class RuleEditorView
     {
         if (ui.Page != target) { CompleteEdits(); if (stroke.Count > 0) mapEditor.CancelStroke(); }
         ui.Page = target;
-        bool listPage = target is EditorPage.Responses or EditorPage.Processes or EditorPage.Controllers or EditorPage.Stocks or EditorPage.Library;
-        if (listPage) ruleWorkspace.RestorePageSelection(target);
     }
 
     // ── Frame ────────────────────────────────────────────────────────────
@@ -129,8 +122,7 @@ internal sealed partial class RuleEditorView
             case EditorPage.Missions: missionEditor.Draw(world); break;
             case EditorPage.Vehicles: tuningEditor.VehiclesTab(world); break;
             case EditorPage.Parameters: tuningEditor.ParametersTab(world); break;
-            case EditorPage.Objects or EditorPage.Rules or EditorPage.Responses or EditorPage.Processes
-                or EditorPage.Controllers or EditorPage.Stocks or EditorPage.Library or EditorPage.Overview:
+            case EditorPage.Objects or EditorPage.Rules or EditorPage.Overview:
                 ruleWorkspace.Draw(world); break;
             case EditorPage.SystemMap: currentRules.Draw(world, ruleWorkspace.OpenHook, ruleWorkspace.OpenController); break;
             case EditorPage.Trial: trialEditor.Draw(world); break;
@@ -258,16 +250,7 @@ internal sealed partial class RuleEditorView
     private string Badge(GameWorld world, EditorPage p)
     {
         switch (p) {
-            case EditorPage.Rules: {
-                var rules = document.Rules; return $"{rules.Count(r => r.Enabled)}/{rules.Count}";
-            }
-            case EditorPage.Responses: {
-                var graphs = behaviors.Graphs.Where(g => EcologyResponseProgram.IsPureKind(g.Kind)).ToList();
-                return $"{graphs.Count(g => !g.Disabled)}/{graphs.Count}";
-            }
-            case EditorPage.Processes: return ruleWorkspace.ProcessCount.ToString();
-            case EditorPage.Controllers: return behaviors.Controllers.Count.ToString();
-            case EditorPage.Stocks: return (dynamicsEditor.Stocks.Count + dynamicsEditor.Flows.Count).ToString();
+            case EditorPage.Rules: return ruleWorkspace.Items.Count(i => !i.Key.StartsWith("controller:", StringComparison.Ordinal)).ToString();
             case EditorPage.Missions: return document.World?.Missions.Count.ToString();
             case EditorPage.Soils: return document.World?.SoilTypes.Count.ToString();
             case EditorPage.Biomes: return document.World?.Biomes.Count.ToString();

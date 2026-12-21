@@ -24,7 +24,7 @@ internal static class RuleIndex
         items.AddRange(draft.Graphs.Where(Listed).Select(g => new RuleItem("behavior:" + g.Id, BoundName(g.Name, g.ObjectId), RuleKind.Calculate,
             Topic(g.Id, graphTopic(g) ?? 5), !g.Disabled)));
         items.AddRange(draft.Controllers.Select(c => new RuleItem("controllerId:" + c.Id, BoundName(c.Name, c.ObjectId), RuleKind.Machine, Topic(c.Id, 2), null)));
-        items.AddRange(MissingMachines(draft).Select(kind => new RuleItem("controller:" + kind, (kindName ?? (k => k))(kind) + " · beépített vezérlés", RuleKind.Machine, 2, null)));
+        items.AddRange(MissingMachines(draft.Controllers).Select(kind => new RuleItem("controller:" + kind, (kindName ?? (k => k))(kind) + " · beépített vezérlés", RuleKind.Machine, 2, null)));
         items.AddRange(document.Dynamics.Stocks.Select(s => new RuleItem("stock:" + s.Id, s.Name, RuleKind.Stock, Topic("stock." + s.Id, 5), null)));
         items.AddRange(document.Dynamics.Flows.Select(f => new RuleItem("flow:" + f.Id, f.Name, RuleKind.Stock, Topic("flow." + f.Id, 5), null)));
         return items.OrderBy(i => i.Topic).ThenBy(i => i.Name, StringComparer.CurrentCulture).ToList();
@@ -34,8 +34,8 @@ internal static class RuleIndex
     internal static bool Listed(BehaviorGraph graph) => !graph.Hook.StartsWith("tuning.", StringComparison.Ordinal)
         || graph.Nodes.Any(n => n.Operation != BehaviorOperation.Native);
 
-    internal static IEnumerable<string> MissingMachines(BehaviorModel model) =>
-        Machines.Where(kind => !model.Controllers.Any(c => c.Kind == kind && c.ObjectId == null));
+    internal static IEnumerable<string> MissingMachines(IEnumerable<BehaviorController> controllers) =>
+        Machines.Where(kind => !controllers.Any(c => c.Kind == kind && c.ObjectId == null));
 
     /// <summary>A rule bound to one object carries its number, so it is not mistaken for the type rule it was copied from.</summary>
     internal static string BoundName(string name, ulong? objectId) => objectId.HasValue ? name + " · #" + objectId : name;

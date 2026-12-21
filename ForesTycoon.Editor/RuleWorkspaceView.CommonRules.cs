@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Linq;
 using System.Text.Json;
+using ForesTycoon.Editor.Core;
 using ForesTycoon.Rules;
 using ImGuiNET;
 using Vec2 = System.Numerics.Vector2;
@@ -10,7 +11,20 @@ namespace ForesTycoon.Editor;
 /// <summary>One rule list and workspace for object effects, hook graphs, controllers, stocks and flows.</summary>
 internal sealed partial class RuleWorkspaceView
 {
-    internal void ShowCommonRule(string key) { if (ui.Rules.CommonSelection != key) ui.Rules.ScrollRuleCard = true; ui.Rules.CommonSelection = key; ShowPage(CommonPage(key)); lastCommon[ui.Page] = key; }
+    /// <summary>Opens an item of the Rules page from anywhere; a kind filter or search that would hide it is cleared.</summary>
+    internal void ShowCommonRule(string key)
+    {
+        if (ui.Rules.CommonSelection != key) ui.Rules.ScrollRuleCard = true;
+        ui.Rules.CommonSelection = key;
+        RevealSelection();
+        ShowPage(EditorPage.Rules);
+    }
+    private void RevealSelection()
+    {
+        var item = Items.FirstOrDefault(i => i.Key == ui.Rules.CommonSelection);
+        if (item != null && RuleIndex.Filter(new[] { item }, ui.Rules.KindFilter, ui.Rules.CommonFilter.Trim()).Count > 0) return;
+        ui.Rules.KindFilter = null; ui.Rules.CommonFilter = "";
+    }
     internal void AddResponseCurve(string hook)
     {
         var graph = behaviors.Graphs.Single(g => g.Hook == hook);

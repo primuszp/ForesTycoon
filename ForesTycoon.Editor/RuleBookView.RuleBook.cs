@@ -21,7 +21,10 @@ internal sealed partial class RuleBookView
 
     private void LoadRuleBook(RuleProject project)
     {
-        state.SelectedBookRule = Math.Clamp(state.InitialBookSelection ?? 0, 0, Math.Max(0, project.Rules.Count - 1)); state.InitialBookSelection = null; ruleBookError = null;
+        state.SelectedBookRule = Math.Clamp(state.InitialBookSelection ?? 0, 0, Math.Max(0, project.Rules.Count - 1)); ruleBookError = null;
+        // A rule opened before the project was there is selected once it is.
+        if (state.InitialBookSelection != null && project.Rules.Count > 0) state.CommonSelection = "rule:" + project.Rules[state.SelectedBookRule].Id;
+        state.InitialBookSelection = null;
     }
     private IReadOnlyList<WorldRule> RuleBookRules(GameWorld world) => ruleBook.Entries;
     private IReadOnlyList<RuleFieldDefinition> RuleBookFields(GameWorld world) => ruleBook.CustomFields;
@@ -36,14 +39,19 @@ internal sealed partial class RuleBookView
     }
 
     /// <summary>Adds a starter rule as a new own rule, with a fresh id when the starter's is taken.</summary>
-    private void AddStarterRule(GameWorld world, WorldRule starter)
+    internal void AddStarterRule(GameWorld world, WorldRule starter)
     {
         var rules = RuleBookRules(world);
         var added = ruleBook.AddStarter(starter);
-        state.SelectedBookRule = ruleBook.IndexOf(added); state.SelectedInfluence = state.SelectedTerm = 0; state.EditRuleCalculation = false; ShowPage(EditorPage.Rules);
+        ShowRuleBook(ruleBook.IndexOf(added)); state.SelectedInfluence = state.SelectedTerm = 0;
         ApplyRuleBook(world, added.Name + ": hozzáadva a mintából.");
     }
-    internal void ShowRuleBook(int index = 0) { state.ScrollRuleCard = true; ShowPage(EditorPage.Rules); state.RuleCardTab = 0; state.SelectedBookRule = index; state.EditRuleCalculation = false; if (!projectInitialized) state.InitialBookSelection = index; }
+    internal void ShowRuleBook(int index = 0)
+    {
+        state.ScrollRuleCard = true; ShowPage(EditorPage.Rules); state.RuleCardTab = 0; state.SelectedBookRule = index; state.EditRuleCalculation = false;
+        if (!projectInitialized) state.InitialBookSelection = index;
+        state.CommonSelection = index >= 0 && index < ruleBook.Entries.Count ? "rule:" + ruleBook.Entries[index].Id : null;
+    }
 
     /// <summary>Checks the whole book as the game will; on success the test world runs it at once.</summary>
     private void ApplyRuleBook(GameWorld world, string what)
@@ -58,45 +66,25 @@ internal sealed partial class RuleBookView
     private const string ScheduleHelp = "Időszakos: 0,5 játékmásodpercenként. Havi: erdőhónap végén. Áthaladási: jármű belépésekor. "
         + "Állati: állati lépésenként. Állomány: élőhelyfelmérés után. Létrehozáskor: az új egyedeken. Azonos indításnál fentről lefelé haladnak.";
 
-    internal void Draw(GameWorld world)
+    internal void CreateEmptyRule()
     {
-        var rules = RuleBookRules(world); var fields = RuleBookFields(world);
-        state.SelectedBookRule = Math.Clamp(state.SelectedBookRule, 0, Math.Max(0, rules.Count - 1));
+        var rule = ruleBook.CreateEmpty();
+        ShowRuleBook(ruleBook.IndexOf(rule));
+        message = "Új szabály: válaszd ki, hol fusson, és adj hozzá hatást.";
+    }
 
-        // ── Left: the book ───────────────────────────────────────────────
-        EditorStyle.BeginPanel("book-list", new Vec2(ListWidth, 0));
-        if (EditorStyle.PrimaryButton("+ Új szabály")) ImGui.OpenPopup("new-rule");
-        ImGui.SameLine();
-        RuleGroupsToolbar();
-        if (ImGui.BeginPopup("new-rule")) {
-            if (ImGui.Selectable("Üres szabály")) {
-                ruleBook.CreateEmpty();
-                state.SelectedBookRule = rules.Count - 1; state.EditRuleCalculation = false;
-                message = "Új szabály: válaszd ki, hol fusson, és adj hozzá hatást.";
-            }
-            ImGui.Separator();
-            EditorStyle.Text(HudTheme.Muted, "Mintából");
-            foreach (var template in RuleEngine.StarterRules()) {
-                if (ImGui.Selectable(template.Name + "##starter-" + template.Id)) AddStarterRule(world, template);
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip(template.Description);
-            }
-            ImGui.EndPopup();
-        }
-        string filter = EditorStyle.Search("##rule-filter", "Keresés: szabály vagy csoport…", ref state.RuleFilter);
-        ImGui.Spacing();
-        // The schedule note under the list keeps the room its wrapped text needs.
-        float note = ImGui.CalcTextSize(ScheduleHelp, false, ImGui.GetContentRegionAvail().X).Y + ImGui.GetStyle().ItemSpacing.Y * 2;
-        ImGui.BeginChild("book-scroll", new Vec2(0, -note));
-        GroupedRuleList(world, rules, filter);
-        if (rules.Count == 0) EditorStyle.Text(HudTheme.Muted, "Nincs szabály. Az „+ Új szabály” üresen vagy mintából indít egyet.");
-        ImGui.EndChild();
-        ImGui.PushTextWrapPos(0);
-        EditorStyle.Text(HudTheme.Muted, ScheduleHelp);
-        ImGui.PopTextWrapPos();
-        EditorStyle.EndPanel(); ImGui.SameLine();
+    internal void SetEnabled(GameWorld world, int index, bool enabled)
+    {
+        var entry = ruleBook.Entries[index];
+        ruleBook.Edit(entry, r => r.Enabled = enabled);
+        ApplyRuleBook(world, entry.Name + (enabled ? ": bekapcsolva." : ": kikapcsolva."));
+    }
 
-        if (rules.Count == 0) return;
-        var rule = rules[state.SelectedBookRule];
+    /// <summary>The selected rule's card: its effect graph when every effect is an influence, its calculation otherwise.</summary>
+    internal void DrawRuleDetail(GameWorld world, int index)
+    {
+        state.SelectedBookRule = index;
+        var rule = RuleBookRules(world)[index];
         if (rule.Effects.All(e => e.Influence != null) && !state.EditRuleCalculation) {
             InfluenceArea(world, rule); return;
         }

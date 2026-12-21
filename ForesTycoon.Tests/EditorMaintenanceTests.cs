@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Reflection;
 using ForesTycoon.Editor;
+using ForesTycoon.Editor.Core;
 using ForesTycoon.RuleCompiler;
 
 namespace ForesTycoon.Tests;
@@ -44,6 +45,63 @@ public sealed class EditorMaintenanceTests
             }
             Assert.Equal(page, state.Page);
         }
+    }
+
+    private static void Frames(RuleEditorView editor, GameWorld world, ImGuiController ui, int count = 2)
+    {
+        bool open = true;
+        for (int frame = 0; frame < count; frame++) {
+            ui.Update(1360, 960, 1360, 960, System.Numerics.Vector2.One, 1f / 60f);
+            editor.Draw(world, ref open); ui.Render();
+        }
+    }
+
+    [Fact]
+    public void OneRulesPageListsEveryKind()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var document = Field<EditorDocument>(editor, "document");
+        Field<DynamicsEditorView>(editor, "dynamicsEditor").CreateStock();
+        Invoke(editor, "ShowPage", EditorPage.Rules); Frames(editor, world, ui);
+        var items = RuleIndex.Build(document, _ => 0);
+        foreach (var kind in Enum.GetValues<RuleKind>()) Assert.Contains(items, i => i.Kind == kind);
+        Assert.False(Enum.IsDefined(typeof(EditorPage), "Responses"));
+        Assert.Equal(EditorPage.Rules, Field<EditorUiState>(editor, "ui").Page);
+    }
+
+    [Fact]
+    public void OpeningARuleFromElsewhereShowsItEvenWhenTheFilterHidesIt()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        var state = Field<EditorUiState>(editor, "ui"); var document = Field<EditorDocument>(editor, "document");
+        string key = "behavior:" + document.Behaviors.Draft.Graphs[0].Id;
+        state.Rules.KindFilter = RuleKind.Stock; state.Rules.CommonFilter = "nincs ilyen";
+        Invoke(editor, "ShowPage", EditorPage.Soils);
+        editor.ShowCommonRule(key);
+        Assert.Equal(EditorPage.Rules, state.Page); Assert.Null(state.Rules.KindFilter); Assert.Equal("", state.Rules.CommonFilter);
+        Assert.Equal(key, state.Rules.CommonSelection);
+    }
+
+    [Fact]
+    public void RemovingTheSelectedItemFallsBackToTheFirstVisibleOne()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var state = Field<EditorUiState>(editor, "ui"); var dynamics = Field<DynamicsEditorView>(editor, "dynamicsEditor");
+        string id = dynamics.CreateStock();
+        editor.ShowCommonRule("stock:" + id); Frames(editor, world, ui);
+        Field<EditorDocument>(editor, "document").Dynamics.DeleteStock(dynamics.Stocks.Single(s => s.Id == id)); Frames(editor, world, ui);
+        Assert.NotNull(state.Rules.CommonSelection); Assert.NotEqual("stock:" + id, state.Rules.CommonSelection);
+    }
+
+    [Fact]
+    public void TheRuleBookOpensThroughTheSameSelection()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        var state = Field<EditorUiState>(editor, "ui"); var document = Field<EditorDocument>(editor, "document");
+        editor.ShowRuleBook(1);
+        Assert.Equal(EditorPage.Rules, state.Page); Assert.Equal("rule:" + document.Rules[1].Id, state.Rules.CommonSelection);
     }
 
     [Fact]

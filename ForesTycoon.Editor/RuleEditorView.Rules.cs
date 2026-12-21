@@ -5,6 +5,14 @@ namespace ForesTycoon.Editor;
 internal sealed partial class RuleEditorView
 {
     private readonly RuleWorkspaceView ruleWorkspace;
+    private (long Version, IReadOnlyList<ForesTycoon.Editor.Core.RuleItem> Items) ruleIndex = (-1, System.Array.Empty<ForesTycoon.Editor.Core.RuleItem>());
+    /// <summary>Every rule of the document for the Rules page, rebuilt only when the document changed.</summary>
+    private IReadOnlyList<ForesTycoon.Editor.Core.RuleItem> RuleItems()
+    {
+        if (ruleIndex.Version != document.Version)
+            ruleIndex = (document.Version, ForesTycoon.Editor.Core.RuleIndex.Build(document, RuleWorkshopModel.GraphTopic, RuleWorkshopModel.KindName));
+        return ruleIndex.Items;
+    }
     internal void ShowRuleBook(int index = 0) => ruleWorkspace.ShowRuleBook(index);
     internal void ShowRuleCalculation(int index, int effect = -1) => ruleWorkspace.ShowRuleCalculation(index, effect);
     internal void ShowCommonRule(string key) => ruleWorkspace.ShowCommonRule(key);
