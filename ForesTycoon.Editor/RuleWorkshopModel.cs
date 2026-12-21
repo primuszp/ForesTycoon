@@ -16,6 +16,17 @@ internal static class RuleWorkshopModel
     internal static readonly WorkshopTopic[] Topics = SystemVocabulary.Default.Subsystems.Select(s => new WorkshopTopic(s.Name, s.Modules)).ToArray();
     internal static int Topic(GameRuleDefinition rule) => Math.Max(0, Array.FindIndex(Topics, t => t.Modules.Contains(rule.Module)));
     private static readonly Lazy<GameRuleCatalog> catalog = new(() => CurrentGameRules.Build());
+    private static readonly Dictionary<(string Hook, string Kind), string[]> hookRules = new();
+    /// <summary>The catalog rules whose numbers a graph's overview lists: those its hook belongs to (cached per hook).</summary>
+    internal static string[] CatalogRules(BehaviorGraph graph)
+    {
+        if (hookRules.TryGetValue((graph.Hook, graph.Kind), out var ids)) return ids;
+        var hook = WorldBehaviorPolicy.Hooks.FirstOrDefault(h => h.Id == graph.Hook && h.Kind == graph.Kind);
+        ids = hook == null ? Array.Empty<string>() : catalog.Value.Rules.Where(r => HookBelongsTo(hook, r)).Select(r => r.Id).ToArray();
+        return hookRules[(graph.Hook, graph.Kind)] = ids;
+    }
+    /// <summary>A rule-book rule lists the numbers of the catalog rule with its own id, if any.</summary>
+    internal static string[] CatalogRules(WorldRule rule) => catalog.Value.Rules.Any(r => r.Id == rule.Id) ? new[] { rule.Id } : Array.Empty<string>();
     /// <summary>The topic of the catalog rule a graph's hook belongs to, or null for a hook no catalog rule names.</summary>
     internal static int? GraphTopic(BehaviorGraph graph)
     {

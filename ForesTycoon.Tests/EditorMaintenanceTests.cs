@@ -110,6 +110,20 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void TheOverviewShowsNumbersWithoutOpeningTheGraph()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var document = Field<EditorDocument>(editor, "document");
+        int index = document.Rules.ToList().FindIndex(r => r.Effects.Any(e => e.Influence?.Terms.Any(t => t.AmountField.Length == 0) == true));
+        editor.ShowRuleBook(index);
+        Field<EditorUiState>(editor, "ui").Rules.RuleCardTab = (int)RuleCardTab.Overview;
+        Frames(editor, world, ui);
+        var n = RuleNumbers.For(document, "rule:" + document.Rules[index].Id, Array.Empty<string>()).First();
+        Assert.Contains("number:" + n.Id, editor.RuleCardAnchors.Keys);
+    }
+
+    [Fact]
     public void AGraphOutsideTheListStaysOpen()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);

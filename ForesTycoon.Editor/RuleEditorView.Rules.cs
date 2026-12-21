@@ -1,4 +1,6 @@
 ﻿using System.Collections.Generic;
+using System;
+using System.Linq;
 using ForesTycoon.Rules;
 using Vec2 = System.Numerics.Vector2;
 namespace ForesTycoon.Editor;
@@ -10,10 +12,17 @@ internal sealed partial class RuleEditorView
     private IReadOnlyList<ForesTycoon.Editor.Core.RuleItem> RuleItems()
     {
         if (ruleIndex.Version != document.Version)
-            ruleIndex = (document.Version, ForesTycoon.Editor.Core.RuleIndex.Build(document, RuleWorkshopModel.GraphTopic, RuleWorkshopModel.KindName));
+            ruleIndex = (document.Version, ForesTycoon.Editor.Core.RuleIndex.Build(document, RuleWorkshopModel.GraphTopic, RuleWorkshopModel.KindName,
+                key => ForesTycoon.Editor.Core.RuleNumbers.TuningChanged(document, CatalogRules(key))));
         return ruleIndex.Items;
     }
     internal void ShowRuleBook(int index = 0) => ruleWorkspace.ShowRuleBook(index);
+    internal void ShowRuleCardTabForTest(RuleCardTab tab) => ui.Rules.RuleCardTab = (int)tab;
+    private string[] CatalogRules(string key) =>
+        key.StartsWith("rule:", StringComparison.Ordinal) && document.Rules.FirstOrDefault(r => "rule:" + r.Id == key) is { } rule ? RuleWorkshopModel.CatalogRules(rule)
+        : key.StartsWith("behavior:", StringComparison.Ordinal) && document.Behaviors.Draft.Graphs.FirstOrDefault(g => "behavior:" + g.Id == key) is { } graph ? RuleWorkshopModel.CatalogRules(graph)
+        : Array.Empty<string>();
+    private IReadOnlyList<ForesTycoon.Editor.Core.RuleNumber> Numbers(string key) => ForesTycoon.Editor.Core.RuleNumbers.For(document, key, CatalogRules(key));
     internal void ShowRuleCalculation(int index, int effect = -1) => ruleWorkspace.ShowRuleCalculation(index, effect);
     internal void ShowCommonRule(string key) => ruleWorkspace.ShowCommonRule(key);
     internal void AddResponseCurve(string hook) => ruleWorkspace.AddResponseCurve(hook);

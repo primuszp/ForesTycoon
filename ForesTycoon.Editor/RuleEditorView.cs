@@ -57,7 +57,8 @@ namespace ForesTycoon.Editor
             behaviors = new(document.Behaviors, ui.Behaviors);
             dynamicsEditor = new(document.Dynamics, ui.Dynamics, ui.FlowEquation);
             ruleWorkspace = new(new(context, RuleItems, document.RuleBook, document.Library, behaviors, dynamicsEditor, () => projectInitialized, () => projectPath, () => liveStatus,
-                key => RuleDefaults.CanRestore(document, key), key => RuleDefaults.Restore(document, key)));
+                key => RuleDefaults.CanRestore(document, key), key => RuleDefaults.Restore(document, key),
+                Numbers, (key, id, value) => RuleNumbers.Set(document, key, id, value)));
             if (modelPath == null) return;
             string path = Path.GetFullPath(modelPath);
             projectPath = ProjectPaths.PublishedPath(path);

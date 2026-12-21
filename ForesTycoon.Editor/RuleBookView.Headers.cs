@@ -8,13 +8,14 @@ namespace ForesTycoon.Editor;
 internal sealed partial class RuleBookView
 {
     /// <summary>A state rule's card: header, the description and facts, its graph or calculation, and its trial.</summary>
-    internal void DrawRuleDetail(GameWorld world, int index)
+    /// <param name="numbers">Draws the rule's numbers in the overview; the page owns them because they reach the document.</param>
+    internal void DrawRuleDetail(GameWorld world, int index, Action<Action> numbers)
     {
         state.SelectedBookRule = index;
         var rule = RuleBookRules(world)[index];
         bool influences = rule.Effects.All(e => e.Influence != null) && !state.EditRuleCalculation, changed = false, delete = false;
         EditorStyle.BeginPanel("rule-card", Vec2.Zero);
-        cards.Card.Draw(() => RuleHeader(world, rule), () => RuleOverview(world, rule, ref changed),
+        cards.Card.Draw(() => RuleHeader(world, rule), () => RuleOverview(world, rule, ref changed, numbers),
             influences ? () => InfluenceArea(world, rule) : () => DrawRuleCalculation(world, rule),
             influences ? () => { InfluencePreviewArea(world, rule, RuleEngine.Scope(rule.Scope)); StumpComparisonArea(world, rule); } : null,
             RuleMenu(world, rule, () => delete = true));
@@ -39,14 +40,19 @@ internal sealed partial class RuleBookView
     }
 
     /// <summary>The Áttekintés tab: what the rule does in words and facts.</summary>
-    private void RuleOverview(GameWorld world, WorldRule rule, ref bool changed)
+    private void RuleOverview(GameWorld world, WorldRule rule, ref bool changed, Action<Action> numbers)
     {
+        var facts = WorldRuleFacts(world, rule);
+        bool edited = false;
+        OverviewColumns(facts.Reads, () => numbers(() => edited = true), facts.Targets);
+        changed |= edited;
+        ImGui.Spacing();
         ImGui.PushTextWrapPos(0);
         EditorStyle.Section("A szabály szövegesen");
         foreach (string line in Sentences(world, rule.Scope).Rule(rule)) EditorStyle.Text(HudTheme.Parchment, "• " + line);
         if (!string.IsNullOrWhiteSpace(rule.Description)) EditorStyle.Text(HudTheme.Muted, rule.Description);
         ImGui.Spacing();
-        FactsTable(WorldRuleFacts(world, rule));
+        if (ImGui.CollapsingHeader("Mikor fut, mire hat, ki használja?##rule-details")) FactsTable(facts);
         if (ImGui.Button("Beállítások…")) OpenSettings(rule);
         ImGui.PopTextWrapPos();
     }

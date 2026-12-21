@@ -57,7 +57,12 @@ internal sealed partial class RuleWorkspaceView
             if (selected != null) {
                 bool pure = EcologyResponseProgram.IsPureKind(selected.Kind);
                 card.Draw(() => { if (pure) ResponseHeader(selected); else ProcessHeader(selected); },
-                    () => FactsTable(pure ? ResponseFacts(selected) : ProcessFacts(selected)),
+                    () => {
+                        var facts = pure ? ResponseFacts(selected) : ProcessFacts(selected);
+                        OverviewColumns(facts.Reads, () => DrawNumbers(key, behaviors.CommitEdit), facts.Targets);
+                        ImGui.Spacing();
+                        if (ImGui.CollapsingHeader("Mikor fut, mire hat, ki használja?##rule-details")) FactsTable(facts);
+                    },
                     () => behaviors.DrawEmbedded(world), null, new (string, Action)[] {
                         ("Sablonként mentés", () => StoreTemplate(selected)) });
             }

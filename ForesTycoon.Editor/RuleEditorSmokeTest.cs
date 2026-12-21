@@ -117,6 +117,7 @@ namespace ForesTycoon.Editor
                     (() => editor.Show(EditorPage.Vehicles), "world-vehicles"),
                     (() => editor.Show(EditorPage.Parameters), "world-parameters"),
                     (() => editor.ShowRuleBook(world.RuleProjectDocument.Rules.FindIndex(r => r.Id == "tree.drought")), "world-rulebook-curve"),
+                    (() => { editor.ShowRuleBook(world.RuleProjectDocument.Rules.FindIndex(r => r.Id == "tree.drought")); editor.ShowRuleCardTabForTest(RuleCardTab.Overview); }, "rule-overview-numbers"),
                     (() => editor.ShowRuleBook(world.RuleProjectDocument.Rules.FindIndex(r => r.Id == "road.weather")), "world-rule-influences"),
                     (() => editor.ShowRuleBook(world.RuleProjectDocument.Rules.FindIndex(r => r.Id == "forest.stumps")), "world-stump-influences"),
                     (() => editor.ShowRuleBook(world.RuleProjectDocument.Rules.FindIndex(r => r.Id == "water.spread")), "world-flow"),

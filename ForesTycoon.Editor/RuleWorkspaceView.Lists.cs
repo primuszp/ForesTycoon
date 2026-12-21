@@ -59,9 +59,13 @@ internal sealed partial class RuleWorkspaceView
             EditorStyle.EndPanel();
         } else if (key.StartsWith("rule:", StringComparison.Ordinal)) {
             int rule = RuleIndexOf(key);
-            if (rule >= 0) book.DrawRuleDetail(world, rule);
+            if (rule >= 0) book.DrawRuleDetail(world, rule, finished => DrawNumbers(key, finished));
         } else DrawCommonSelection(world);
     }
+
+    /// <summary>The selected item's numbers; <paramref name="finished"/> runs when an edit is complete, so the caller applies it.</summary>
+    private void DrawNumbers(string key, Action finished) =>
+        NumbersTable(context.Numbers(key), (id, value) => context.SetNumber(key, id, value), finished, cards.Anchors);
 
     private void RestoreItem(GameWorld world, string key)
     {
