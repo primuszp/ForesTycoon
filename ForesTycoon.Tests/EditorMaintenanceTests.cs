@@ -124,6 +124,25 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void SearchingChangesNothingUntilAHitIsOpened()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var document = Field<EditorDocument>(editor, "document");
+        var state = Field<EditorUiState>(editor, "ui");
+        Frames(editor, world, ui);
+        long version = document.Version; var page = state.Page;
+        editor.SearchForTest("nincs-ilyen-szo"); Frames(editor, world, ui);
+        editor.SearchKeyForTest(ImGuiNET.ImGuiKey.Enter); Frames(editor, world, ui);
+        Assert.Equal(version, document.Version); Assert.Equal(page, state.Page);
+        editor.SearchForTest("ronkszallito"); Frames(editor, world, ui);   // the truck object is called Rönkszállító
+        editor.SearchKeyForTest(ImGuiNET.ImGuiKey.Enter); Frames(editor, world, ui);
+        Assert.Equal(EditorPage.Relations, state.Page);
+        Assert.Equal("truck", state.Rules.SelectedObject);
+        Assert.Equal(version, document.Version);
+    }
+
+    [Fact]
     public void TheOldRelationEntriesOpenTheirTab()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);

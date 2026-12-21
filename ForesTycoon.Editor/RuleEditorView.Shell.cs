@@ -196,12 +196,14 @@ internal sealed partial class RuleEditorView
         ImGui.SetCursorPosY(chipY + (frame - ImGui.GetTextLineHeight() - 6) / 2);
         EditorStyle.Chip(sceneSaved ? "mentve" : "mentetlen", sceneSaved ? HudTheme.Good : HudTheme.AmberAccent, "chip-save");
         if (ImGui.IsItemHovered()) ImGui.SetTooltip(sceneSaved ? "A jelenetfájl megegyezik a szerkesztett állapottal." : "Mentetlen módosítás. Ctrl+S menti a jelenetfájlba.");
-
         // Actions, right-aligned: history, scene, save, apply.
         string apply = publishing ? "Alkalmazás folyamatban…" : "Alkalmazás a játékban";
         var style = ImGui.GetStyle();
         float right = EditorStyle.ButtonWidth("Vissza") + EditorStyle.ButtonWidth("Újra") + EditorStyle.ButtonWidth("Jelenet…")
             + EditorStyle.ButtonWidth("Mentés") + EditorStyle.ButtonWidth(apply) + style.ItemSpacing.X * 3 + 4 + 20;
+        // The search takes what the actions leave, at most 260 px.
+        ImGui.SameLine(0, 24); ImGui.SetCursorPosY(chipY);
+        SearchField(Math.Clamp(ImGui.GetWindowWidth() - style.WindowPadding.X - right - ImGui.GetCursorPosX() - 24, 120, 260));
         ImGui.SameLine();
         ImGui.SetCursorPos(new Vec2(Math.Max(ImGui.GetCursorPosX(), ImGui.GetWindowWidth() - style.WindowPadding.X - right), chipY));
         UndoButtons(world);
