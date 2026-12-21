@@ -39,12 +39,13 @@ internal sealed partial class RuleEditorView
         var spec = GameTuning.Spec(id);
         if (spec != null && NumberPlaces.Page(spec.Rule, spec.Id) == EditorPage.Vehicles) {
             ShowPage(EditorPage.Vehicles);
-            ui.Vehicles.Kind = NumberPlaces.VehicleKind(spec.Rule) ?? ui.Vehicles.Kind;
+            ui.Vehicles.Kind = NumberPlaces.VehicleFor(spec.Rule, spec.Id, ui.Vehicles.Kind);
             bool shape = spec.Rule.Contains("geometry", StringComparison.Ordinal) || spec.Rule == "vehicle.modelBinding";
             ui.Vehicles.Tab = !shape ? VehicleGeometryView.GeometryOperatingTab
                 : spec.Rule == "vehicle.modelBinding" ? VehicleGeometryView.GeometryBindingTab : VehicleGeometryView.GeometryLayoutTab;
         }
-        else { ShowPage(EditorPage.Parameters); if (NumberPlaces.InRoadMatrix(id)) tuningEditor.ShowRoads(); }
+        else if (NumberPlaces.InRoadMatrix(id)) { ShowRoads(); return; }   // the matrix shows it; a search would only empty the list
+        else ShowPage(EditorPage.Parameters);
         currentRules.FocusTuning(spec?.Name ?? id);
     }
     internal void ShowRoads(bool open = true) { ShowPage(EditorPage.Parameters); tuningEditor.ShowRoads(open); }

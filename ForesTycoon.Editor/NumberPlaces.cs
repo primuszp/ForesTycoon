@@ -20,6 +20,17 @@ internal static class NumberPlaces
         _ when rule.StartsWith("vehicle.", StringComparison.Ordinal) => 0,
         _ => null };
 
+    /// <summary>The vehicle to show a Járművek number on: its own, the one its model binding names, or for a number all
+    /// machines share the selected machine (else the forwarder); never the fire truck for a number it does not have.</summary>
+    internal static int VehicleFor(string rule, string key, int current)
+    {
+        if (VehicleKind(rule) is { } own) return own;
+        if (rule == "vehicle.modelBinding")
+            return key.StartsWith("Forwarder", StringComparison.Ordinal) ? 1 : key.StartsWith("Processor", StringComparison.Ordinal) ? 2 : 0;
+        if (rule.StartsWith("machine.", StringComparison.Ordinal)) return current is 1 or 2 ? current : 1;
+        return current == 3 ? 0 : current;
+    }
+
     /// <summary>The rule object each vehicle kind is, for "Mi hat rá?"; the fire truck has none.</summary>
     internal static readonly string[] VehicleAgents = { "truck", "forwarder", "processor", null };
 }

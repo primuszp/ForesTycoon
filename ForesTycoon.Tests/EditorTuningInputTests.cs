@@ -34,6 +34,19 @@ public sealed class EditorTuningInputTests
     }
 
     [Fact]
+    public void ASharedVehicleNumberOpensOnAVehicleThatShowsIt()
+    {
+        string movement = GameTuning.Specs.First(s => s.Rule == "machine.movement").Id;
+        Assert.Equal(1, NumberPlaces.VehicleFor("vehicle.modelBinding", "ForwarderModelTrack", 0));
+        Assert.Equal(2, NumberPlaces.VehicleFor("vehicle.modelBinding", "ProcessorModelTrack", 3));
+        Assert.Equal(0, NumberPlaces.VehicleFor("vehicle.modelBinding", "TruckModelTrack", 1));
+        Assert.Equal(1, NumberPlaces.VehicleFor("machine.movement", movement, 0));
+        Assert.Equal(2, NumberPlaces.VehicleFor("machine.movement", movement, 2));
+        Assert.Equal(1, NumberPlaces.VehicleFor("machine.movement", movement, 3));
+        Assert.Equal(2, NumberPlaces.VehicleFor("machine.processor", "x", 0));
+    }
+
+    [Fact]
     public void AFixedDecimalFieldSavesWhatItShowsWithoutSinglePrecisionNoise()
     {
         var price = new NumberSpec(0, 1000, null, TuningInputKind.Number, "%.1f", []);

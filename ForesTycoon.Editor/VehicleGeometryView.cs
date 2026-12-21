@@ -33,6 +33,7 @@ internal sealed partial class VehicleGeometryView
         context.EnsureCatalog(world);
         if (geometryPreviewKind == FireTruckKind) geometryTab = GeometryOperatingTab;   // no axle layout or model of its own
         DrawGeometryHeader();
+        if (geometryPreviewKind == FireTruckKind) geometryTab = GeometryOperatingTab;   // whatever changed the kind this frame
         WorkCycleLinks();
         if (geometryTab == GeometryOperatingTab) { context.DrawTuning(world, operatingRules); return; }
         var tuning = GeometryTuning(out string problem);
@@ -45,13 +46,20 @@ internal sealed partial class VehicleGeometryView
         else DrawGeometryTrial(profile);
     }
 
+    /// <summary>The fire truck has no axle layout or model of its own: picking it opens its operating data at once.</summary>
+    internal void SelectKind(int kind)
+    {
+        geometryPreviewKind = kind;
+        if (kind == FireTruckKind) geometryTab = GeometryOperatingTab;
+    }
+
     private void DrawGeometryHeader()
     {
         for (int i = 0; i < GeometryKinds.Length; i++) {
             if (i > 0) ImGui.SameLine(0, 4);
             bool active = i == geometryPreviewKind;
             if (active) ImGui.PushStyleColor(ImGuiCol.Button, EditorStyle.Fade(HudTheme.AmberAccent, .3f));
-            if (ImGui.Button(GeometryKinds[i] + "##kind")) geometryPreviewKind = i;
+            if (ImGui.Button(GeometryKinds[i] + "##kind")) SelectKind(i);
             if (active) ImGui.PopStyleColor();
         }
         ImGui.SameLine(0, 18); ImGui.AlignTextToFramePadding(); ImGui.TextDisabled("(?)");

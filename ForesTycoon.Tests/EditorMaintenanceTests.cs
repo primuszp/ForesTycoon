@@ -166,6 +166,32 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void PickingTheFireTruckLeavesTheShapeTabsAtOnce()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        var state = Field<EditorUiState>(editor, "ui");
+        state.Vehicles.Tab = VehicleGeometryView.GeometryLayoutTab;
+        Field<CurrentRulesView>(editor, "currentRules").Vehicles.SelectKind(VehicleGeometryView.FireTruckKind);
+        Assert.Equal((3, VehicleGeometryView.GeometryOperatingTab), (state.Vehicles.Kind, state.Vehicles.Tab));
+    }
+
+    [Fact]
+    public void ARoadNumberOpensTheMatrixWithoutEmptyingTheList()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var document = Field<EditorDocument>(editor, "document");
+        editor.Show(EditorPage.Parameters); Frames(editor, world, ui);
+        string road = TuningEditorView.SurfaceKeys.First();
+        Invoke(editor, "OpenNumber", road); Frames(editor, world, ui);
+        var tuning = Field<RuleTuningView>(Field<CurrentRulesView>(editor, "currentRules"), "tuningView");
+        Assert.Equal("", Field<string>(tuning, "tuningSearch"));
+        var spec = GameTuning.Spec(road);
+        document.Scene.SetTuning(road, spec.Default == spec.Max ? spec.Min : spec.Max);
+        Assert.Equal(0, tuning.ChangedInList(rule => NumberPlaces.Page(rule, "") == EditorPage.Parameters));
+    }
+
+    [Fact]
     public void AMissingSoundJumpsToTheSoundPage()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);

@@ -145,7 +145,7 @@ internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
     {
         if (catalog == null) ensureCatalog(world);
         include ??= _ => true;
-        var all = catalog.Rules.Where(r => include(r.Id)).SelectMany(r => r.Parameters).Where(p => p.Tunable).ToList();
+        var all = Listed(include).ToList();
         int changed = all.Count(p => p.Changed);
         ImGui.SetNextItemWidth(320);
         ImGui.InputTextWithHint("##tuning-search", "Keresés: paraméter, szabály, rendszer…", ref tuningSearch, 120);
@@ -203,6 +203,11 @@ internal sealed class RuleTuningView(RuleCatalogNavigation navigation,
         if (!any) EditorStyle.Text(HudTheme.Muted, changedOnly ? "Nincs az alapértéktől eltérő szám." : "Nincs találat.");
         ImGui.EndChild();
     }
+
+    /// <summary>How many listed numbers differ from their default; the road matrix counts its own.</summary>
+    internal int ChangedInList(Func<string, bool> include) => Listed(include).Count(p => p.Changed);
+    private IEnumerable<RuleParameter> Listed(Func<string, bool> include) =>
+        catalog.Rules.Where(r => include(r.Id)).SelectMany(r => r.Parameters).Where(p => p.Tunable && !NumberPlaces.InRoadMatrix(p.Key));
 
     /// <summary>Opens the list on one number, by its name.</summary>
     internal void Focus(string text) => tuningSearch = text;
