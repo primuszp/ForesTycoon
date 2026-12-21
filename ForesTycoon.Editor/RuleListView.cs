@@ -9,6 +9,9 @@ namespace ForesTycoon.Editor;
 internal sealed class RuleListView(RuleWorkspaceUiState state, RuleCardWidgets cards)
 {
     internal const float Width = 360;
+    /// <summary>The "+ Új" menu: one item per kind of rule; ImGui marks the ones that open a submenu.</summary>
+    internal static readonly string[] NewMenuItems = { "Üres szabály", "Szabály mintából", "Folyamatkapcsolat", "Munkaciklus", "Készlet", "Áramlás",
+        "Sablontár és sablon importálása…" };
     private static readonly string[] KindTabs = new[] { "Mind" }.Concat(RuleIndex.KindLabels).ToArray();
     // shortcut: letter tags, the UI font has no glyphs for ↻ ƒ ⚙ ▤; switch when the font gains them.
     private static readonly string[] KindTags = { "V", "Sz", "G", "K" };
@@ -17,6 +20,8 @@ internal sealed class RuleListView(RuleWorkspaceUiState state, RuleCardWidgets c
         Func<RuleItem, string> group, Action<RuleItem> context)
     {
         if (EditorStyle.PrimaryButton("+ Új")) ImGui.OpenPopup("rule-new");
+        cards.Anchors["new"] = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Új szabály, folyamatkapcsolat, munkaciklus, készlet vagy áramlás; sablon a sablontárból.");
         if (ImGui.BeginPopup("rule-new")) { newMenu(); ImGui.EndPopup(); }
         string query = EditorStyle.Search("##common-filter", "Keresés…", ref state.CommonFilter);
         int tab = state.KindFilter is RuleKind kind ? (int)kind + 1 : 0;

@@ -82,30 +82,32 @@ internal sealed partial class RuleWorkspaceView
         if (item.Kind == RuleKind.Change && RuleIndexOf(item.Key) is int rule and >= 0) book.RuleGroupMenu(context.Book.Entries[rule]);
     }
 
-    // shortcut: the creations of the old pages side by side; Task 5 of stage 4a orders them into the final menu.
+    /// <summary>Every kind is created from here, one click each; the new item is selected.</summary>
     private void NewMenu(GameWorld world)
     {
-        if (ImGui.Selectable("Üres szabály")) book.CreateEmptyRule();
-        if (ImGui.BeginMenu("Szabály mintából")) {
+        var items = RuleListView.NewMenuItems;
+        if (ImGui.Selectable(items[0])) book.CreateEmptyRule();
+        if (ImGui.BeginMenu(items[1])) {
             foreach (var template in RuleEngine.StarterRules()) {
                 if (ImGui.Selectable(template.Name + "##starter-" + template.Id)) book.AddStarterRule(world, template);
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip(template.Description);
             }
             ImGui.EndMenu();
         }
-        if (ImGui.BeginMenu("Folyamatkapcsolat")) {
+        if (ImGui.BeginMenu(items[2])) {
             foreach (var hook in WorldBehaviorPolicy.Hooks.Where(h => !h.Id.StartsWith("tuning.", StringComparison.Ordinal)))
                 if (ImGui.Selectable(hook.Name + " · " + hook.Kind)) OpenHook(hook);
             ImGui.EndMenu();
         }
-        if (ImGui.BeginMenu("Munkaciklus", RuleIndex.MissingMachines(behaviors.Controllers).Any())) {
+        if (ImGui.BeginMenu(items[3], RuleIndex.MissingMachines(behaviors.Controllers).Any())) {
             foreach (string kind in RuleIndex.MissingMachines(behaviors.Controllers))
                 if (ImGui.Selectable(RuleWorkshopModel.KindName(kind))) ShowCommonRule("controller:" + kind);
             ImGui.EndMenu();
         }
-        if (ImGui.Selectable("Készlet")) ShowCommonRule("stock:" + dynamicsEditor.CreateStock());
-        if (ImGui.Selectable("Áramlás", false, dynamicsEditor.Stocks.Count == 0 ? ImGuiSelectableFlags.Disabled : 0)) ShowCommonRule("flow:" + dynamicsEditor.CreateFlow());
+        if (ImGui.Selectable(items[4])) ShowCommonRule("stock:" + dynamicsEditor.CreateStock());
+        if (ImGui.Selectable(items[5], false, dynamicsEditor.Stocks.Count == 0 ? ImGuiSelectableFlags.Disabled : 0)) ShowCommonRule("flow:" + dynamicsEditor.CreateFlow());
+        if (dynamicsEditor.Stocks.Count == 0 && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Áramlás két készlet között; előbb készlet kell.");
         ImGui.Separator();
-        if (ImGui.Selectable("Sablontár")) ShowCommonRule("library");
+        if (ImGui.Selectable(items[6])) ShowCommonRule("library");
     }
 }

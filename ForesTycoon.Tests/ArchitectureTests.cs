@@ -106,6 +106,17 @@ public class ArchitectureTests
     }
 
     [Fact]
+    public void TheOldRulePagesLeftNoTrace()
+    {
+        string[] banned = { "EditorPage.Responses", "EditorPage.Processes", "EditorPage.Controllers", "EditorPage.Stocks", "EditorPage.Library",
+            "LastCommon", "CommonListPage", "GroupedRuleList", "\"Összefüggések\"", "\"Folyamatkapcsolatok\"", "\"Munkaciklusok\"", "\"Készletek és áramlások\"" };
+        foreach (string file in EditorSources()) {
+            string text = File.ReadAllText(file);
+            foreach (string word in banned) Assert.False(text.Contains(word), $"{Path.GetFileName(file)} still has {word}");
+        }
+    }
+
+    [Fact]
     public void TheEffectModeHasOneEditor() =>
         Assert.Single(EditorSources(), f => File.ReadAllText(f).Contains("SetMode("));
 

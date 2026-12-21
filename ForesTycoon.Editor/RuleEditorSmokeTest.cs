@@ -230,6 +230,9 @@ namespace ForesTycoon.Editor
                 CardClick("off.confirm");
                 ui.MouseMove(0, 0); Frames(2);
                 FramebufferCapture.SavePng(Path.Combine(output, "response-card-off.png"), width, height);
+                CardClick("new");
+                FramebufferCapture.SavePng(Path.Combine(output, "rule-new-menu.png"), width, height);
+                ui.MouseMove(0, 0); ui.MouseButton(0, true); Frames(2); ui.MouseButton(0, false); Frames(4);
                 var responseOff = world.BehaviorDocument.Graphs.Single(g => g.Id == responseBefore.Id);
                 Require(responseOff.Disabled && responseOff.DisabledValue == 0, "Chosen off result was not applied to the game.");
                 Require(System.Text.Json.JsonSerializer.Serialize(responseOff.Nodes) == System.Text.Json.JsonSerializer.Serialize(responseBefore.Nodes), "Off replaced the saved graph.");

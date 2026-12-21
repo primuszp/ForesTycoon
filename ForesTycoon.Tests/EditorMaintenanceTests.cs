@@ -136,6 +136,11 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void TheNewMenuOffersEveryKindOnce() =>
+        Assert.Equal(new[] { "Üres szabály", "Szabály mintából", "Folyamatkapcsolat", "Munkaciklus", "Készlet", "Áramlás",
+            "Sablontár és sablon importálása…" }, RuleListView.NewMenuItems);
+
+    [Fact]
     public void TheRuleBookTabsAreTheCardTabs() =>
         Assert.Equal(new[] { "Overview", "Graph", "Trial" }, Enum.GetNames<RuleCardTab>());
 

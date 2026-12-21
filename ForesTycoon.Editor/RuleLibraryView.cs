@@ -30,7 +30,10 @@ internal sealed class RuleLibraryView(RuleLibraryContext context)
     }
     internal void Draw()
     {
-        ImGui.TextWrapped("Aktív kötések és újrahasználható sablonok. A sablon másolásával nem keletkezik második, ütköző típusszabály.");
+        EditorStyle.Title("Sablontár", true);
+        ImGui.PushTextWrapPos(0);
+        EditorStyle.Text(HudTheme.Muted, "Sablonból kötést a célfolyamat megnevezésével hozhatsz létre; importálás és exportálás lent. A sablon másolásával nem keletkezik második, ütköző típusszabály.");
+        ImGui.PopTextWrapPos();
         ImGui.SetNextItemWidth(-1); ImGui.InputTextWithHint("##library-search", "Név, folyamat, típus vagy objektumazonosító", ref state.LibrarySearch, 160);
         bool Match(string value) => value.Contains(state.LibrarySearch, StringComparison.OrdinalIgnoreCase);
         if (ImGui.CollapsingHeader("Aktív képletek")) {
