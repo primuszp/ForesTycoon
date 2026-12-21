@@ -14,7 +14,7 @@ internal static class RuleCatalogPresentation
     /// <summary>A field user as one short line: its kind, its name, and "(ki)" when switched off.</summary>
     internal static string UserLabel(ForesTycoon.Editor.Core.RuleUser u) => (u.Kind switch {
         ForesTycoon.Editor.Core.UserKind.Rule => "Sz", ForesTycoon.Editor.Core.UserKind.Graph => "Gr", ForesTycoon.Editor.Core.UserKind.Machine => "Gc",
-        ForesTycoon.Editor.Core.UserKind.Flow => "Ár", _ => "Játék" }) + " · " + u.Name + (u.Enabled ? "" : " (ki)");
+        ForesTycoon.Editor.Core.UserKind.Flow => "Ár", ForesTycoon.Editor.Core.UserKind.Number => "Szám", _ => "Játék" }) + " · " + u.Name + (u.Enabled ? "" : " (ki)");
 
     internal static Vec4 ExecutionColour(GameRuleExecution e) => e switch
     {

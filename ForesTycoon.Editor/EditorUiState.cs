@@ -92,7 +92,7 @@ internal sealed class RuleWorkspaceUiState
     internal string ObjectFilter = "";
     internal bool OverviewOnlyShared;
     /// <summary>Shared by the Kapcsolatok tabs: the field picked on Mezők, and the object whose fields Mezők shows.</summary>
-    internal string SelectedField, FieldsOfObject;
+    internal string SelectedField, FieldsOfObject, FieldSearch = "";
     internal string CommonFilter = "";
     internal ForesTycoon.Editor.Core.RuleKind? KindFilter;
     internal bool ChangedOnly;

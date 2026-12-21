@@ -30,7 +30,7 @@ internal sealed partial class RuleWorkspaceView
         this.context = context;
         fields = new(ui.Rules);
         library = new(new(context.Library, behaviors, ui.Rules, ShowCommonRule, context.Page.Try, context.Page.SetMessage));
-        overview = new(context.Book, ui.Rules, ShowRuleOverview, context.Usage, context.OpenUser);
+        overview = new(context.Book, ui.Rules, ShowRunOrder, context.Usage, context.OpenUser);
         objects = new(new(context.Book, ui.Rules, ShowRuleBook, context.Usage, context.OpenUser, () => Try(() => {
             RuleProject.WriteAtomic(projectPath + ".world.request", "refresh"); message = "Játékpillanatkép kérése elküldve.";
         }), context.LiveStatus, context.Page.SetMessage));

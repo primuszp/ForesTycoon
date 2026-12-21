@@ -29,8 +29,17 @@ internal sealed partial class RuleEditorView
     private void OpenUser(string key)
     {
         if (key.StartsWith("catalog:", StringComparison.Ordinal)) { ShowSystemMap(); currentRules.SelectRule(key[8..]); }
+        else if (key.StartsWith("number:", StringComparison.Ordinal)) OpenNumber(key[7..]);
         else if (key.StartsWith("rule:", StringComparison.Ordinal)) ShowRuleBook(Math.Max(0, document.Rules.FindIndex(r => "rule:" + r.Id == key)));
         else ShowCommonRule(key);
+    }
+    /// <summary>A number opens where it is edited: a vehicle, machine or upkeep number on Járművek, any other on Játékszámok.</summary>
+    private void OpenNumber(string id)
+    {
+        var spec = GameTuning.Spec(id);
+        if (spec != null && TuningEditorView.IsVehicleRule(spec.Rule)) ShowPage(EditorPage.Vehicles);
+        else { ShowPage(EditorPage.Parameters); tuningEditor.ShowNumbers(); }
+        currentRules.FocusTuning(spec?.Name ?? id);
     }
     internal void ShowRuleBook(int index = 0) => ruleWorkspace.ShowRuleBook(index);
     internal void ShowRuleCardTabForTest(RuleCardTab tab) => ui.Rules.RuleCardTab = (int)tab;

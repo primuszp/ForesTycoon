@@ -15,6 +15,8 @@ internal sealed partial class RuleWorkspaceView
     internal void ShowRelations(RelationsTab tab) { ShowPage(EditorPage.Relations); ui.Relations.Tab = tab; }
     internal void ShowObject(string id) { ShowRelations(RelationsTab.Objects); ui.Rules.SelectedObject = id; }
     internal void ShowRuleOverview() => ShowRelations(RelationsTab.Fields);
+    /// <summary>From a rule card: every field several rules write, with no object filter left over.</summary>
+    internal void ShowRunOrder() { ui.Rules.FieldsOfObject = null; ui.Rules.OverviewOnlyShared = true; ShowRuleOverview(); }
     /// <summary>The Objektumok tab; the object chosen here is what the Mezők tab then shows.</summary>
     internal void DrawObjects(GameWorld world) { objects.Draw(world); ui.Rules.FieldsOfObject = ui.Rules.SelectedObject; }
     internal void DrawFields() => overview.Draw();

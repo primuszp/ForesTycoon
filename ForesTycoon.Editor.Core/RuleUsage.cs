@@ -5,7 +5,7 @@ using System.Linq;
 using ForesTycoon.Rules;
 namespace ForesTycoon.Editor.Core;
 
-internal enum UserKind { Rule, Graph, Machine, Flow, Engine }
+internal enum UserKind { Rule, Graph, Machine, Flow, Engine, Number }
 /// <summary>One user of a field; <see cref="Key"/> is the Rules list key, or <c>catalog:{id}</c> for a rule the game runs itself.</summary>
 internal sealed record RuleUser(string Key, string Name, UserKind Kind, bool Enabled);
 internal sealed record FieldUsage(string Field, string Entity, IReadOnlyList<RuleUser> Writers, IReadOnlyList<RuleUser> Readers, IReadOnlyList<string> Native)
@@ -38,10 +38,18 @@ internal sealed class RuleUsage
         GameTuning.Spec(tuningId) is { } spec && numberUsers.TryGetValue(spec.Rule, out var users) ? users : Array.Empty<RuleUser>();
 
     /// <summary>Everything that acts on one kind of object: users of its fields and the graphs and work cycles bound to it.</summary>
-    internal IReadOnlyList<RuleUser> ForObject(string entityId) =>
-        Fields.Where(f => f.Entity == entityId).SelectMany(f => f.Writers.Concat(f.Readers))
+    /// <summary>Everything that acts on one kind of object: users of its fields, the graphs and work cycles bound to it,
+    /// and the game numbers those users read.</summary>
+    internal IReadOnlyList<RuleUser> ForObject(string entityId)
+    {
+        var users = Fields.Where(f => f.Entity == entityId).SelectMany(f => f.Writers.Concat(f.Readers))
             .Concat(agents.Where(a => a.Agent == entityId).Select(a => a.User))
             .GroupBy(u => u.Key, StringComparer.Ordinal).Select(g => g.First()).ToList();
+        var keys = users.Select(u => u.Key).ToHashSet(StringComparer.Ordinal);
+        users.AddRange(GameTuning.Specs.Where(s => !s.Presentation && numberUsers.TryGetValue(s.Rule, out var by) && by.Any(u => keys.Contains(u.Key)))
+            .Select(s => new RuleUser("number:" + s.Id, s.Name, UserKind.Number, true)));
+        return users;
+    }
 
     internal static RuleUsage Build(EditorDocument document, GameRuleCatalog catalog, Func<BehaviorGraph, string[]> catalogRules)
     {

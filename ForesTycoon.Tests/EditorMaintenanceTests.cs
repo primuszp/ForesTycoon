@@ -124,6 +124,70 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void AnEmptySearchDoesNotRebuildTheUsageOnANumberDrag()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var document = Field<EditorDocument>(editor, "document");
+        editor.Show(EditorPage.Map); Frames(editor, world, ui);
+        var spec = GameTuning.Specs.First(s => !s.Presentation);
+        document.Scene.SetTuning(spec.Id, spec.Default == spec.Max ? spec.Min : spec.Max); Frames(editor, world, ui);
+        Assert.NotEqual(document.Version, Field<(long Version, RuleUsage Usage)>(editor, "usage").Version);
+    }
+
+    [Fact]
+    public void AVehicleNumberOpensOnTheVehiclesPage()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var state = Field<EditorUiState>(editor, "ui");
+        var machine = GameTuning.Specs.First(s => !s.Presentation && s.Rule.StartsWith("machine.", StringComparison.Ordinal));
+        var other = GameTuning.Specs.First(s => !s.Presentation && !s.Rule.StartsWith("machine.") && !s.Rule.StartsWith("vehicle.") && !s.Rule.StartsWith("upkeep."));
+        Invoke(editor, "OpenNumber", machine.Id); Frames(editor, world, ui);
+        Assert.Equal(EditorPage.Vehicles, state.Page);
+        Invoke(Field<TuningEditorView>(editor, "tuningEditor"), "ShowPresentation");
+        Invoke(editor, "OpenNumber", other.Id); Frames(editor, world, ui);
+        Assert.Equal(EditorPage.Parameters, state.Page);
+        Assert.Equal(0, Field<int>(Field<TuningEditorView>(editor, "tuningEditor"), "parameterTab"));
+    }
+
+    [Fact]
+    public void TheRunOrderLinkShowsAllSharedFields()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var state = Field<EditorUiState>(editor, "ui");
+        editor.ShowObject("truck"); Frames(editor, world, ui);
+        Invoke(Field<RuleWorkspaceView>(editor, "ruleWorkspace"), "ShowRunOrder"); Frames(editor, world, ui);
+        Assert.Null(state.Rules.FieldsOfObject);
+        Assert.True(state.Rules.OverviewOnlyShared);
+        Assert.Equal((EditorPage.Relations, RelationsTab.Fields), (state.Page, state.Relations.Tab));
+    }
+
+    [Fact]
+    public void TheHitListHidesWhenTheFieldIsNotFocused()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        editor.SearchForTest("fa", focus: false); Frames(editor, world, ui);
+        Assert.False(Field<bool>(editor, "searchShown"));
+        editor.SearchForTest("fa"); Frames(editor, world, ui);
+        Assert.True(Field<bool>(editor, "searchShown"));
+    }
+
+    [Fact]
+    public void TheFieldSearchNarrowsTheTable()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        using var ui = new ImGuiController(new GraphicsBackendTests.RecordingUiBackend());
+        var state = Field<EditorUiState>(editor, "ui");
+        editor.ShowRuleOverview(); state.Rules.FieldsOfObject = null; state.Rules.FieldSearch = "ho"; Frames(editor, world, ui);
+        var visible = Field<RuleWorkspaceView>(editor, "ruleWorkspace").VisibleFields;
+        Assert.NotEmpty(visible);
+        Assert.All(visible, f => Assert.Contains("ho", EditorSearch.Plain(RuleFieldCatalog.KeyDisplay(f.Field) + " " + f.Field)));
+    }
+
+    [Fact]
     public void SearchingChangesNothingUntilAHitIsOpened()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);

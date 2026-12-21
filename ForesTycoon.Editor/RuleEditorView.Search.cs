@@ -36,22 +36,30 @@ internal sealed partial class RuleEditorView
     /// <summary>The field in the top bar and, under it while there is text, the hits; Ctrl+K focuses it.</summary>
     private void SearchField(float width)
     {
-        if (ImGui.GetIO().KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.K)) ImGui.SetKeyboardFocusHere();
+        if (ImGui.GetIO().KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.K)) searchFocus = true;
+        if (searchFocus) ImGui.SetKeyboardFocusHere();
         ImGui.SetNextItemWidth(width);
         string before = searchText;
-        bool enter = ImGui.InputTextWithHint("##everywhere", "Keresés mindenben… Ctrl+K", ref searchText, 120, ImGuiInputTextFlags.EnterReturnsTrue);
+        // An active InputText keeps its own copy of the text: a new id after a reset makes it read searchText again.
+        bool enter = ImGui.InputTextWithHint("##everywhere" + searchReset, "Keresés mindenben… Ctrl+K", ref searchText, 120, ImGuiInputTextFlags.EnterReturnsTrue);
         if (searchText != before) searchSelected = 0;
         bool active = ImGui.IsItemActive() || ImGui.IsItemDeactivated();
+        if (ImGui.IsItemActive()) searchFocus = false;
         Vec2 below = new(ImGui.GetItemRectMin().X, ImGui.GetItemRectMax().Y + 2);
         if (enter) SearchKey(ImGuiKey.Enter);
-        else if (active) foreach (var key in new[] { ImGuiKey.Escape, ImGuiKey.UpArrow, ImGuiKey.DownArrow })
+        else if (active) foreach (var key in new[] { ImGuiKey.UpArrow, ImGuiKey.DownArrow })
             if (ImGui.IsKeyPressed(key)) SearchKey(key);
+        if ((active || searchShown) && ImGui.IsKeyPressed(ImGuiKey.Escape)) SearchKey(ImGuiKey.Escape);
+        // The list belongs to the field: it shows while the field is in use or the pointer is on the list.
+        searchShown = searchText.Trim().Length > 0 && (active || searchFocus || searchHovered);
+        searchHovered = false;
+        if (!searchShown) return;
         var hits = SearchHits();
-        if (searchText.Trim().Length == 0) return;
         ImGui.SetNextWindowPos(below);
         ImGui.SetNextWindowSizeConstraints(new Vec2(360, 0), new Vec2(560, 420));
         ImGui.Begin("##search-hits", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoSavedSettings
             | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.Tooltip);
+        searchHovered = ImGui.IsWindowHovered();
         if (hits.Count == 0) EditorStyle.Text(HudTheme.Muted, "Nincs találat.");
         for (int i = 0; i < hits.Count; i++)
             if (ImGui.Selectable($"{hits[i].Kind} · {hits[i].Label}##hit{i}", i == searchSelected)) { searchSelected = i; SearchKey(ImGuiKey.Enter); }
@@ -63,13 +71,13 @@ internal sealed partial class RuleEditorView
     {
         var hits = SearchHits();
         switch (key) {
-            case ImGuiKey.Escape: searchText = ""; searchSelected = 0; break;
+            case ImGuiKey.Escape: searchText = ""; searchSelected = 0; searchReset++; break;
             case ImGuiKey.UpArrow: searchSelected = Math.Max(0, searchSelected - 1); break;
             case ImGuiKey.DownArrow: searchSelected = Math.Min(Math.Max(0, hits.Count - 1), searchSelected + 1); break;
             case ImGuiKey.Enter:
                 if (hits.Count == 0) return;
                 Open(hits[Math.Clamp(searchSelected, 0, hits.Count - 1)]);
-                searchText = ""; searchSelected = 0;
+                searchText = ""; searchSelected = 0; searchReset++;
                 break;
         }
     }
@@ -77,13 +85,15 @@ internal sealed partial class RuleEditorView
     private void Open(SearchHit hit)
     {
         string target = hit.Target;
-        if (target.StartsWith("number:", StringComparison.Ordinal)) { ShowPage(EditorPage.Parameters); currentRules.FocusTuning(hit.Label); }
+        if (target.StartsWith("number:", StringComparison.Ordinal)) OpenNumber(target[7..]);
         else if (target.StartsWith("field:", StringComparison.Ordinal)) { ui.Rules.SelectedField = target[6..]; ui.Rules.FieldsOfObject = null; ShowRelations(RelationsTab.Fields); }
         else if (target.StartsWith("object:", StringComparison.Ordinal)) ShowObject(target[7..]);
         else if (target.StartsWith("species:", StringComparison.Ordinal)) Show(EditorPage.Species, index: int.Parse(target[8..]));
         else OpenUser(target);
     }
 
-    internal void SearchForTest(string text) { searchText = text; searchSelected = 0; }
+    private bool searchShown, searchFocus, searchHovered;
+    private int searchReset;
+    internal void SearchForTest(string text, bool focus = true) { searchText = text; searchSelected = 0; searchFocus = focus; searchReset++; }
     internal void SearchKeyForTest(ImGuiKey key) => SearchKey(key);
 }

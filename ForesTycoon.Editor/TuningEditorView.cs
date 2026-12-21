@@ -17,10 +17,11 @@ internal sealed class TuningEditorView(EditorPageContext context, CurrentRulesVi
     internal void Poll() => presentationEditor.Poll();
     private int parameterTab;
     internal void ShowPresentation() => parameterTab = 1;
+    internal void ShowNumbers() => parameterTab = 0;
     public void Dispose() => presentationEditor.Dispose();
     private bool Try(Action action) => context.Try(action);
     private string message { set => context.SetMessage(value); }
-    private static bool IsVehicleRule(string rule) =>
+    internal static bool IsVehicleRule(string rule) =>
         rule.StartsWith("vehicle.", StringComparison.Ordinal) || rule.StartsWith("machine.", StringComparison.Ordinal) || rule.StartsWith("upkeep.", StringComparison.Ordinal);
 
     internal void VehiclesTab(GameWorld world)

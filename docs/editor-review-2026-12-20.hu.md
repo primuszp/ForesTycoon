@@ -172,7 +172,7 @@ Három nézet ugyanarról az adatról, közös kijelöléssel:
 
 - **Térkép:** a mostani rendszertérkép. Csak a kijelölt rendszer vonalai erősek. A részletek magyar nevet mutatnak, a számok itt nem szerkeszthetők, hanem megnyithatók.
 - **Objektumok:** objektumfa, mellette minden, ami az objektumra hat: szabály, számítás, munkaciklus, szám. Ma a teherautó szinte szabály nélkülinek látszik.
-- **Mezők:** ki írja, ki olvassa, hol ír több szabály ugyanoda. Keresővel, minden fajtára, a számok használóival együtt.
+- **Mezők:** ki írja, ki olvassa, hol ír több szabály ugyanoda. Keresővel, minden fajtára, a számok használóival együtt. *(5. szakasz: a számok az Objektumok fülön látszanak; a Mezők táblában a számok használói még hiányoznak.)*
 
 ### Számok
 

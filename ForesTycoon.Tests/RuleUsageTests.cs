@@ -67,5 +67,9 @@ public sealed class RuleUsageTests
     }
 
     [Fact]
+    public void AnObjectListsTheNumbersOfItsRules() =>
+        Assert.Contains(Usage().ForObject("truck"), u => u.Kind == UserKind.Number && u.Key.StartsWith("number:"));
+
+    [Fact]
     public void TheTruckIsNotWithoutRules() => Assert.True(Usage().ForObject("truck").Count >= 3);
 }
