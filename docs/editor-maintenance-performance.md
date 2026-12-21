@@ -11,7 +11,7 @@ nem ezek igazolják a támogatott dokumentumok teljesítményét.
 
 ```powershell
 dotnet build ForesTycoon.sln -c Release --artifacts-path artifacts/editor-next/final -warnaserror
-dotnet artifacts/editor-next/final/bin/ForesTycoon.Editor/release/ForesTycoon.Editor.dll --editor-maintenance-benchmark artifacts/editor-next/maintenance-final.json
+dotnet artifacts/editor-next/final/bin/ForesTycoon.Diagnostics/release/ForesTycoon.Diagnostics.dll --editor --editor-maintenance-benchmark artifacts/editor-next/maintenance-final.json
 ```
 
 A mérést érdemes a tesztek és a natív próbák befejezése után, önállóan futtatni.

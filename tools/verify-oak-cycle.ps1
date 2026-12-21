@@ -7,11 +7,13 @@ try {
     $stages = @('01-standing', '02-stump-and-ground', '03-processor', '04-forest-stack',
         '05-grapple', '06-forwarder', '07-road-stack', '08-truck', '09-mill')
     $traces = @{}
+    $diagnostics = 'ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll'
     foreach ($project in @('ForesTycoon', 'ForesTycoon.Editor')) {
         $directory = Join-Path $OutputDirectory $project
         $null = New-Item -ItemType Directory -Path $directory -Force
         $log = Join-Path $directory 'trace.log'
-        & dotnet "$project/bin/Release/net8.0/$project.dll" --verify-oak-cycle $directory > $log
+        $arguments = @(if ($project -eq 'ForesTycoon.Editor') { '--editor' }) + '--verify-oak-cycle', $directory
+        & dotnet $diagnostics @arguments > $log
         if ($LASTEXITCODE -ne 0) { throw "$project exited with code $LASTEXITCODE. See $log" }
         $rows = @(Get-Content -LiteralPath $log | Where-Object { $_ -match '^\d\d-\S+ tick=' })
         if ($rows.Count -ne $stages.Count) { throw "$project recorded $($rows.Count) stages. See $log" }

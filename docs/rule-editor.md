@@ -549,7 +549,7 @@ kódjával fut.
 
 ```powershell
 dotnet test ForesTycoon.Tests
-dotnet run --project ForesTycoon.Editor -- --smoke-test
+dotnet run --project ForesTycoon.Diagnostics -- --editor --smoke-test
 ```
 
 Képernyőképek: `artifacts/rule-editor/world-*.png`.

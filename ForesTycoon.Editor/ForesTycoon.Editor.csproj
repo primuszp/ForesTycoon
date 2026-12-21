@@ -10,6 +10,7 @@
     <Using Include="ForesTycoon.Editor.RuleCardPresentation" Static="true" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="ForesTycoon.Diagnostics" />
     <InternalsVisibleTo Include="ForesTycoon.Tests" />
   </ItemGroup>
   <ItemGroup>

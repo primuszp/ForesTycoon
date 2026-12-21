@@ -87,11 +87,10 @@ ellenőrzése külön lépés, így a szerkesztés nem írja felül csendben a h
 
 Az általános `EditorHistoryService<T>` adja a korlátos előzményt és a tranzakciós
 életciklust. A dokumentumelőzmény a pályát, tuningot, szabálykönyvet,
-viselkedéseket és dinamikát fogja össze. A sablontár külön helyi előzménnyel
-rendelkezik; a pálya Undo-ja nem törli a sablonokat. A változatlan gráf saját
-előzménye megmarad egy kizárólag térképet érintő visszaállításkor.
-Az áramlás egyenletszerkesztője az áramlás tényleges gráfjához kötődik, és a
-gráfgesztus a dinamika előzményében is egy lépés marad.
+viselkedéseket, dinamikát és a sablontárat fogja össze; más előzmény nincs. A gráf-,
+munkaciklus-, áramlás- és sablonparancsok ennek névvel ellátott lépései, hiba esetén
+visszagördülnek. Az áramlás egyenletszerkesztője az áramlás tényleges gráfjához
+kötődik, és egy húzás egy lépés marad.
 
 ## Revíziók, alkalmazás és fájlműveletek
 
@@ -144,8 +143,8 @@ az elavult és idegen kijelöléseket, a változatlan olvasások memóriaigény�
 ```powershell
 dotnet build ForesTycoon.sln -c Release --artifacts-path artifacts/editor-readmodels/final --no-restore -warnaserror
 dotnet test ForesTycoon.Tests/ForesTycoon.Tests.csproj -c Release --artifacts-path artifacts/editor-readmodels/final --no-build --no-restore
-dotnet artifacts/editor-readmodels/final/bin/ForesTycoon.Editor/release/ForesTycoon.Editor.dll --smoke-test
-dotnet artifacts/editor-readmodels/final/bin/ForesTycoon.Editor/release/ForesTycoon.Editor.dll --window-lifecycle-smoke-test
+dotnet artifacts/editor-readmodels/final/bin/ForesTycoon.Diagnostics/release/ForesTycoon.Diagnostics.dll --editor --smoke-test
+dotnet artifacts/editor-readmodels/final/bin/ForesTycoon.Diagnostics/release/ForesTycoon.Diagnostics.dll --editor --window-lifecycle-smoke-test
 ```
 
 A korábbi TRX-riportok az `artifacts/editor-refactor`, az olvasófelületekhez tartozó

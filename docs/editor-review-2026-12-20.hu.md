@@ -2,7 +2,7 @@
 
 2026. december 20. · alap: `ce5777d` · `ForesTycoon.Editor` 12 191 sor, `ForesTycoon.Editor.Core` 2 859 sor
 
-Állapot: **a B megközelítés jóváhagyva. Az 1. szakasz (H1–H23), a 2. szakasz (K2, K3, K5–K7, K10, K11), a 3. szakasz (egységes alkalmazás, közös sáv) a 4a szakasz (egy Szabályok oldal, K4) a 4b szakasz (Számok, módosítottak, készletábra, objektumkötés) az 5. szakasz (Kapcsolatok, keresés, K12) a 6a szakasz (Számok, Hang és animáció, Járművek), a 6b szakasz (Térkép), a 6c szakasz (típusoldalak, Küldetések) és a 6d szakasz (Próba) elkészült; a 7–8. szakasz hátravan.**
+Állapot: **a B megközelítés jóváhagyva. Az 1. szakasz (H1–H23), a 2. szakasz (K2, K3, K5–K7, K10, K11), a 3. szakasz (egységes alkalmazás, közös sáv) a 4a szakasz (egy Szabályok oldal, K4) a 4b szakasz (Számok, módosítottak, készletábra, objektumkötés) az 5. szakasz (Kapcsolatok, keresés, K12) a 6a szakasz (Számok, Hang és animáció, Járművek), a 6b szakasz (Térkép), a 6c szakasz (típusoldalak, Küldetések), a 6d szakasz (Próba) és a 7. szakasz (K1, K8, K9) elkészült; a 8. szakasz hátravan.**
 
 ## 1. Összkép
 
@@ -88,15 +88,15 @@ Mind a 23 hiba javítva az `editor-11-oldal` ágon.
 
 | # | Párhuzamosság | Összevonás | Kockázat |
 |---|---|---|---|
-| K1 | **Két visszavonási rendszer.** A dokumentum előzménye mindent rögzít, mellette az `EditorBuffer` öt saját előzményt vezet. A felület csak az elsőt használja. | Csak a dokumentum előzménye marad. Kb. −130 sor. | közepes: sok teszt a helyi változatot ellenőrzi |
+| K1 | **Két visszavonási rendszer.** A dokumentum előzménye mindent rögzít, mellette az `EditorBuffer` öt saját előzményt vezet. A felület csak az elsőt használja. | Csak a dokumentum előzménye marad. Kb. −130 sor. | közepes: sok teszt a helyi változatot ellenőrzi · **kész (7. szakasz)** |
 | K2 | **Teljes JSON-másolat képkockánként** változásfigyeléshez és az oldalsáv számaihoz (kb. 780 KB gráf). | Olvasónézet és `document.Version`. Ez a H12-t is javítja. | alacsony · **kész (2. szakasz)** |
 | K3 | **Négy számszerkesztő** eltérő egységgel, kerekítéssel, visszaállítással. | Egy `TuningField`: kapcsoló, lista, darabszám, szám. A H2-t is javítja. | alacsony · **kész (2. szakasz)** |
 | K4 | **Két szabályűrlap.** Név, ütemezés, hatókör, cél és hatásmód a hatásgráf és a számítás nézetben külön. | Egy űrlap, egy `SetMode`. A H11-et is javítja. | közepes |
 | K5 | **Öt lista+részletek váz** (talaj, biom, felszínanyag, fafaj, küldetés) és négy külön szabálylista. | Egy `ListDetail` és egy szabálysor. | alacsony · **kész (2. szakasz)** |
 | K6 | Három azonos vászonkezelés (mozgatás, nagyítás, illesztés). | Egy közös segéd. | alacsony · **kész (2. szakasz)** |
 | K7 | Színmező ×5, ecsetméret ×4, „saját érték + alap” ×3, burkolatnév ×4, fafajikon ×2, térképmagyarázat ×2. | Egy-egy közös elem. | alacsony · **kész (2. szakasz)** |
-| K8 | Elhelyezhetőségi vizsgálat az editorban és a szimulációban. | Egy közös „lehet-e, és ha nem, miért” lekérdezés. A H18-at is javítja. | közepes |
-| K9 | **Próbakód az éles ablakban:** öt diagnosztikai objektum, hét duplán kezelt kapcsoló. | Átkerül a `ForesTycoon.Diagnostics` projektbe. | közepes |
+| K8 | Elhelyezhetőségi vizsgálat az editorban és a szimulációban. | Egy közös „lehet-e, és ha nem, miért” lekérdezés. A H18-at is javítja. | közepes · **kész (7. szakasz)** |
+| K9 | **Próbakód az éles ablakban:** öt diagnosztikai objektum, hét duplán kezelt kapcsoló. | Átkerül a `ForesTycoon.Diagnostics` projektbe. | közepes · **kész (7. szakasz)** |
 | K10 | `WorldTab`, `TypeTab` az `EditorPage` mellett; `RuleBookSession` továbbító réteg; `CurrentRulesView.Vehicles`. | Egy navigációs enum, közvetlen hívás. | alacsony · **kész (2. szakasz)** |
 | K11 | Csak tesztből hívott vagy halott tagok: `AddInfluence`, `Instantiate`, `TemplateId`, `WorkshopVersions.Tested` stb. | Törlés, a tesztjeikkel együtt. | alacsony · **kész (2. szakasz)** |
 | K12 | „Ki írja ezt?” két külön adatból: a kézi katalógusból és a mezőelemzésből. | Egy „mi használja” lekérdezés szabályokra, gráfokra, ciklusokra, készletekre, számokra. | közepes |
@@ -231,7 +231,7 @@ Minden lépés külön fordítható és visszavonható, célzott tesztekkel és 
 4. **Szabályok oldal:** K4, közös lista és kártya, Áttekintés, a hat régi oldal megszűnik. · **4a kész** (egy oldal, közös kártya, egy űrlap, + Új); a Számok, a készletábra és az objektumkötés a 4b-ben · **4b kész** (Számok, csak módosított, alap gomb, készletábra, objektumkötés)
 5. **Kapcsolatok és keresés:** K12. · **kész**
 6. **Számok, Járművek, Térkép, típusoldalak, Küldetések, Próba.** · **6a kész** (Számok a burkolatmátrixszal, „Használja” és gráffelülírás, Hang és animáció külön oldal, Járművek járművenként a tűzoltóautóval) · **6b kész** (csoportosított rétegek, Pályabeállítások, sugár csempében, erdő módválasztó, utak két fülön Kijelöléssel) · **6c kész** (csoportosított típusoldalak „Mi használja” sorral és alapértékekkel, talaj-vízsáv, biomtörlés figyelmeztetéssel, fatömeggörbe, küldetés mondatként és állapottal) · **6d kész** (választható összehasonlítási alap, eredménytáblázat, térképpár és különbségtérkép, a szerkesztés után megmaradó eredmény)
-7. **Nagyobb szerkezeti összevonás:** K1, K8, K9.
+7. **Nagyobb szerkezeti összevonás:** K1, K8, K9. **Kész.**
 8. Az elavult editorleírások frissítése vagy törlése.
 
 ## 7. Nem cél

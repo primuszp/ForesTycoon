@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../ForesTycoon.Desktop/ForesTycoon.Desktop.csproj" />
+    <ProjectReference Include="../ForesTycoon.Editor/ForesTycoon.Editor.csproj" />
     <Using Include="ForesTycoon.Rules" />
     <Using Include="ForesTycoon.Engine" />
     <Using Include="ForesTycoon.Ecology" />

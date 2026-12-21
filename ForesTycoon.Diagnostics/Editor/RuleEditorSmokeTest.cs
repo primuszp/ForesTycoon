@@ -1,4 +1,8 @@
 ﻿using System;
+using ForesTycoon.Editor.Core;
+using static ForesTycoon.Editor.WorldEditorWidgets;
+using static ForesTycoon.Editor.Core.RuleFieldCatalog;
+using static ForesTycoon.Editor.RuleCardPresentation;
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;

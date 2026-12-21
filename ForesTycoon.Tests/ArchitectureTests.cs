@@ -135,7 +135,17 @@ public class ArchitectureTests
         var callers = EditorSources().Concat(core).Where(f => !f.EndsWith("RuleUsage.cs"))
             .Where(f => System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(f), @"index\.(Writers|Readers)\(|\bRuleFieldAnalysis\.Build\(|\.FieldUses\(\)"))
             .Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal).ToArray();
-        Assert.Equal(new[] { "EditorMaintenanceBenchmark.cs", "RuleBookEditor.cs", "RuleBookView.cs", "RuleOverviewView.cs", "RuleWorkspaceView.Fields.cs" }, callers);
+        Assert.Equal(new[] { "RuleBookEditor.cs", "RuleBookView.cs", "RuleOverviewView.cs", "RuleWorkspaceView.Fields.cs" }, callers);
+    }
+
+    [Fact]
+    public void TheEditorWindowCarriesNoDiagnostics()
+    {
+        Assert.DoesNotContain(typeof(ForesTycoon.Editor.RuleEditorView).Assembly.GetTypes().Select(type => type.Name),
+            name => name != "IEditorProbe" && (name.EndsWith("SmokeTest") || name.EndsWith("Benchmark") || name.EndsWith("Probe")));
+        foreach (string probe in new[] { "--smoke-test", "--verify-oak-cycle", "--window-lifecycle-smoke-test" })
+            Assert.StartsWith("Ismeretlen kapcsoló: " + probe, Assert.Throws<ArgumentException>(() => ForesTycoon.Editor.Program.Options(new[] { probe })).Message);
+        Assert.Equal(("a.json", "b.json", true), ForesTycoon.Editor.Program.Options(new[] { "--project", "a.json", "--world", "b.json" }));
     }
 
     [Fact]

@@ -1,6 +1,4 @@
 ﻿using System;
-using System.Linq;
-using ForesTycoon.Rules;
 using ImGuiNET;
 using OpenTK.Graphics.OpenGL;
 using OpenTK.Windowing.Common;
@@ -19,32 +17,19 @@ internal sealed class EditorWindow : RenderGameWindow
     private StartupWorldLoad startup;
     private readonly RuleEditorView editor;
     private bool open = true;
-    private readonly bool smoke;
-    private readonly bool accelerateSmoke;
-    internal bool VerifyForestYear { get; init; }
-    private readonly EditorWorldPreviewProbe previewProbe;
-    internal IWildlifeObservation WildlifeProbe { get; init; }
-    internal FencePassageProbe FenceProbe { get; init; }
-    internal ProcessorPickupProbe PickupProbe { get; init; }
-    internal PaperFreightProbe PaperProbe { get; init; }
-    internal OakHaulCycleProbe HaulCycle { get; init; }
-    private double? smokeTargetYear;
-    private readonly System.Diagnostics.Stopwatch smokeTimer = new();
-    private int frames;
+    internal IEditorProbe Probe { get; init; }
     private readonly string worldFile;
-    private TerrainMap savedSmokeMap;
     private readonly string initialScenePath;
-    private System.Collections.Generic.SortedDictionary<string, string> openingReference;
-    internal EditorWindow(string file, bool smoke = false, bool visible = true, string worldFile = null, bool explicitProject = false, bool accelerateSmoke = false, bool previewSmoke = false) : base(GameWindowSettings.Default, new NativeWindowSettings
+    internal EditorWindow(string file, bool visible = true, string worldFile = null, bool explicitProject = false) : base(GameWindowSettings.Default, new NativeWindowSettings
     {
         Title = "ForesTycoon – Világszerkesztő",
         ClientSize = new(1600, 960),
         API = ContextAPI.OpenGL,
         APIVersion = new(3, 3),
         Profile = ContextProfile.Core,
-        StartVisible = !smoke && visible
+        StartVisible = visible
     })
-    { editor = new RuleEditorView(file, explicitProject); initialScenePath = editor.InitialScenePath; this.smoke = smoke; this.accelerateSmoke = accelerateSmoke; previewProbe = previewSmoke ? new() : null; this.worldFile = worldFile; if (!smoke) FitToScreen(); }
+    { editor = new RuleEditorView(file, explicitProject); initialScenePath = editor.InitialScenePath; this.worldFile = worldFile; if (visible) FitToScreen(); }
 
     // A laptop screen (e.g. a 1512×982 pt MacBook) cannot hold the 1600×960 window: open inside the work area, and
     // shrink text and spacing a little so the panels and previews keep their room.
@@ -74,9 +59,7 @@ internal sealed class EditorWindow : RenderGameWindow
         {
             if (startup.TryTake(out sandbox)) {
                 if (worldFile != null) editor.UseWorldFile(sandbox, worldFile);
-                if (VerifyForestYear) editor.Show(EditorPage.Map, MapLayer.Tracks);
-                if (FenceProbe != null || WildlifeProbe != null) { editor.ShowWorldPreview = true; editor.Simulation.Clock.IsPaused = true; }
-                if (smoke) openingReference = OpeningSceneReference.Fingerprints(sandbox);
+                Probe?.Opened(ProbeFrame(1));
             }
             else
             {
@@ -90,20 +73,8 @@ internal sealed class EditorWindow : RenderGameWindow
         ui.Update(ClientSize.X, ClientSize.Y, FramebufferSize.X, FramebufferSize.Y, scale, (float)Math.Max(0.001, args.Time));
         if (editor.ShowWorldPreview) {
             preview ??= new EditorWorldPreview();
-            bool ready = sandbox.WithSpecies(() => preview.Draw(sandbox, editor.Simulation.Clock, FramebufferSize, scale.X, args.Time, IsFocused || previewProbe != null));
-            if (ready && previewProbe?.Check(preview, sandbox, editor.Simulation, FramebufferSize, VerifyForestYear) == true) Close();
-            if (ready && WildlifeProbe?.Check(sandbox, editor.Simulation.Clock, FramebufferSize.X, FramebufferSize.Y,
-                p => preview.FocusOnPickup(p, 60)) == true) Close();
-            if (ready && FenceProbe != null && FenceProbe.Check(sandbox, FramebufferSize.X, FramebufferSize.Y,
-                p => preview.FocusOnPickup(p, FencePassageProbe.PixelsPerWorldUnit))) Close();
-            if (ready && PickupProbe != null) {
-                if (PickupProbe.Check(sandbox, preview.Frame, FramebufferSize.X, FramebufferSize.Y, editor.Simulation.Clock, p => preview.FocusOnPickup(p, 75 * scale.X))) Close();
-            }
-            if (ready && PaperProbe?.Check(sandbox, preview.Frame, FramebufferSize.X, FramebufferSize.Y, editor.Simulation.Clock) == true) Close();
-            if (ready && HaulCycle != null) {
-                if (HaulCycle.Check(sandbox, preview.Frame, FramebufferSize.X, FramebufferSize.Y, editor.Simulation.Clock,
-                    p => preview.FocusOnPickup(p, OakHaulCycleProbe.InspectionScale))) Close();
-            }
+            bool ready = sandbox.WithSpecies(() => preview.Draw(sandbox, editor.Simulation.Clock, FramebufferSize, scale.X, args.Time, IsFocused || Probe?.KeepsSound == true));
+            if (ready && Probe?.Preview(ProbeFrame(scale.X)) == true) Close();
             if (!ready) ClearEditorFrame();
             editor.DrawPreviewControls(sandbox, preview, ready);
         } else {
@@ -114,65 +85,10 @@ internal sealed class EditorWindow : RenderGameWindow
             ClearEditorFrame();
         }
         ui.Render();
-        if (smoke && !sandbox.BoundaryPending && ++frames == 3)
-        {
-            var actual = OpeningSceneReference.Fingerprints(sandbox);
-            foreach (string field in new[] { "Terrain", "Ecology", "Graphics" })
-                if (openingReference[field] != actual[field]) throw new InvalidOperationException("Editor changed opening scene: " + field);
-            if (worldFile == null && sandbox.RuleProjectDocument.World?.InitialState == null)
-                throw new InvalidOperationException("Editor did not retain the opening scene snapshot.");
-            if (initialScenePath != null) {
-                var authored = RuleProject.FromJson(System.IO.File.ReadAllText(initialScenePath));
-                if (authored.World.Name != sandbox.RuleProjectDocument.World.Name
-                    || authored.World.InitialState != sandbox.RuleProjectDocument.World.InitialState)
-                    throw new InvalidOperationException("Editor sandbox differs from the requested scene.");
-                Console.WriteLine($"Editor sandbox opened {authored.World.Name}.");
-            }
-            GL.Finish();
-            if (GL.GetError() != OpenTK.Graphics.OpenGL.ErrorCode.NoError) throw new InvalidOperationException("Standalone editor OpenGL error.");
-            string capture = System.IO.Path.GetFullPath("artifacts/rule-editor/standalone.png");
-            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(capture));
-            FramebufferCapture.SavePng(capture, FramebufferSize.X, FramebufferSize.Y);
-            Console.WriteLine("Standalone editor window smoke passed: " + capture);
-            if (accelerateSmoke) {
-                smokeTargetYear = sandbox.Forest.ForestYear + 2;
-                smokeTimer.Start();
-                editor.RunSandboxAt(256);
-            } else if (worldFile != null) {
-                savedSmokeMap = sandbox.Map;
-                editor.OpenSavedPreview(sandbox, worldFile);
-            } else if (VerifyForestYear && sandbox.Missions.Any(m => MissionGoal.IsEstate(m.Metric))) {
-                editor.ShowMissions(sandbox.Missions.ToList().FindIndex(m => MissionGoal.IsEstate(m.Metric)));
-            } else if (previewProbe != null || HaulCycle != null || PaperProbe != null || PickupProbe != null) editor.ShowWorldPreview = true;
-            else Close();
-        }
-        if (VerifyForestYear && frames == 7 && !editor.ShowWorldPreview) {
-            GL.Finish();
-            if (GL.GetError() != OpenTK.Graphics.OpenGL.ErrorCode.NoError) throw new InvalidOperationException("Estate goals OpenGL error.");
-            string path = System.IO.Path.GetFullPath("artifacts/rule-editor/estate-goals.png");
-            FramebufferCapture.SavePng(path, FramebufferSize.X, FramebufferSize.Y);
-            Console.WriteLine("Annual estate goals: " + path);
-            editor.ShowWorldPreview = true;
-        }
-        if (savedSmokeMap != null && !sandbox.GenerationPending) {
-            if (savedSmokeMap == sandbox.Map || sandbox.GenerationError != null)
-                throw new InvalidOperationException(sandbox.GenerationError ?? "A szerkesztő nem váltott a mentett világra.");
-            var restored = OpeningSceneReference.Fingerprints(sandbox);
-            foreach (var field in openingReference)
-                if (field.Value != restored[field.Key]) throw new InvalidOperationException("A mentés újranyitásakor eltért: " + field.Key);
-            savedSmokeMap = null;
-            editor.ShowWorldPreview = true;
-            Console.WriteLine($"Saved estate reopened in the editor at tick {sandbox.SimulationTick}.");
-        }
-        if (smokeTargetYear is double target) {
-            if (smokeTimer.Elapsed.TotalMinutes > 4) throw new InvalidOperationException("Editor fast-forward timed out.");
-            if (sandbox.Forest.ForestYear >= target) {
-                Console.WriteLine($"Editor at 256× advanced two forest years to tick {sandbox.SimulationTick}.");
-                Close();
-            }
-        }
+        if (Probe?.Frame(ProbeFrame(scale.X)) == true) Close();
         SwapBuffers(); if (!open) Close();
     }
+    private EditorProbeFrame ProbeFrame(float pixelScale) => new(sandbox, editor, preview, initialScenePath, FramebufferSize, pixelScale);
     private void ClearEditorFrame()
     {
         GL.Viewport(0, 0, FramebufferSize.X, FramebufferSize.Y);

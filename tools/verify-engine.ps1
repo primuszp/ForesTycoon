@@ -29,8 +29,8 @@ try {
             '--seasonal-weather-smoke-test', '--tree-growth-smoke-test', '--dendro-tree-smoke-test', '--material-alpha-smoke-test', '--truck-smoke-test', '--wildlife-smoke-test', '--ui-font-smoke-test', '--smoke-test')) {
             Invoke-DotNet @($gameAssembly, $smoke)
         }
-        Invoke-DotNet @('ForesTycoon.Editor/bin/Release/net8.0/ForesTycoon.Editor.dll', '--smoke-test')
-        Invoke-DotNet @('ForesTycoon.Editor/bin/Release/net8.0/ForesTycoon.Editor.dll', '--window-lifecycle-smoke-test')
+        Invoke-DotNet @($gameAssembly, '--editor', '--smoke-test')
+        Invoke-DotNet @($gameAssembly, '--editor', '--window-lifecycle-smoke-test')
         & (Join-Path $PSScriptRoot 'verify-oak-cycle.ps1')
     }
 }

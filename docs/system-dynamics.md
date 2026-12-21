@@ -306,7 +306,7 @@ algoritmusgráfokat is külön `.algorithms.draft.json` fájlban tartja meg.
 
 ```powershell
 dotnet test ForesTycoon.sln
-dotnet run --project ForesTycoon.Editor -- --smoke-test
+dotnet run --project ForesTycoon.Diagnostics -- --editor --smoke-test
 ```
 
 A tesztek ellenőrzik a versengő átadások korlátait és készletmegőrzését,
