@@ -90,7 +90,9 @@ namespace ForesTycoon.Editor
                 trialProject.World.Species[0].TimberPrice = 777;
                 var trialSpecies = Enum.Parse<ForestSpecies>(trialProject.World.Species[0].Id);
                 float? livePrice = world.WithSpecies(() => ForestSpeciesBook.TimberPrice(trialSpecies));
-                var trialBase = GameWorld.DefaultRuleProject(); trialBase.Algorithms = null; trialBase.World = trialProject.World;
+                var trialBase = GameWorld.DefaultRuleProject(); trialBase.Algorithms = null; trialBase.World = trialProject.Clone().World;
+                // Soils changed both ways, so the difference map shows both of its colours.
+                for (int s = 0; s < trialProject.World.SoilTypes.Count; s++) trialProject.World.SoilTypes[s].InfiltrationPerHour *= s % 2 == 0 ? 8 : .1;
                 var rainTrial = RuleEditorView.RunWorldTrial(trialBase, trialProject, 30, 40);
                 Require(world.WithSpecies(() => ForestSpeciesBook.TimberPrice(trialSpecies)) == livePrice, "The rain trial changed the editor world's species catalog.");
                 foreach (var screen in new (Action Show, string Name)[] {

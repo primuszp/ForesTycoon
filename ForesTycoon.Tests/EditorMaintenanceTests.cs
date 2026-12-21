@@ -916,7 +916,7 @@ public sealed class EditorMaintenanceTests
         var result = new WorldTrialResult(side, side, [], "alap", 0, 0, 1, 1, "revision");
         trials.Show(result);
         Assert.False(trials.IsStale("revision")); Assert.True(trials.IsStale("different-revision"));
-        Assert.Same(result, trials.ResultFor(1, 1));
+        Assert.Same(result, trials.Result);
     }
 
     [Fact]
@@ -942,10 +942,10 @@ public sealed class EditorMaintenanceTests
         var side = new TrialSide(new double[256], new double[256], new bool[256], new bool[256]);
         var result = new WorldTrialResult(side, side, [], "alap", 0, 0, 16, 16, "old-revision");
         editor.ShowWorldTrial(result);
-        Assert.Same(result, trials.ResultFor(16, 16)); Assert.Null(trials.ResultFor(32, 32));
+        Assert.Same(result, trials.Result); Assert.True(result.Fits(16, 16)); Assert.False(result.Fits(32, 32));
         var project = editor.CollectProject(); project.World = GameWorld.DefaultScenario(42, 32);
         Invoke(editor, "LoadProject", world, project);
-        Assert.Null(trials.ResultFor(16, 16)); Assert.Null(trials.ResultFor(32, 32));
+        Assert.Null(trials.Result);
         Assert.False((result with { Baseline = side with { Water = new double[1] } }).Fits(16, 16));
     }
 

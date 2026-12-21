@@ -15,14 +15,16 @@ internal sealed record TrialSide(double[] Traffic, double[] Water, bool[] Unpave
 }
 
 /// <summary>One number of the comparison; NaN when the map has nothing to measure.</summary>
-internal sealed record TrialMetric(string Name, string Format, bool HigherIsBetter, double Baseline, double Edited)
+internal sealed record TrialMetric(string Name, int Decimals, string Unit, bool HigherIsBetter, double Baseline, double Edited)
 {
-    internal double Difference => Edited - Baseline;
-    private bool Visible => double.IsFinite(Difference) && Math.Abs(Difference).ToString(Format) != 0.0.ToString(Format);
+    private double Shown(double value) => Math.Round(value, Decimals, MidpointRounding.AwayFromZero);
+    /// <summary>Between the values as the table shows them, so the row always adds up.</summary>
+    internal double Difference => Math.Round(Shown(Edited) - Shown(Baseline), Decimals);
     /// <summary>1 better, -1 worse, 0 no difference the table would show.</summary>
-    internal int Verdict => !Visible ? 0 : Difference > 0 == HigherIsBetter ? 1 : -1;
-    internal string Show(double value) => double.IsNaN(value) ? "–" : value.ToString(Format);
-    internal string ShowDifference() => !double.IsFinite(Difference) ? "–" : !Visible ? "0" : (Difference > 0 ? "+" : "-") + Math.Abs(Difference).ToString(Format);
+    internal int Verdict => double.IsNaN(Difference) || Difference == 0 ? 0 : Difference > 0 == HigherIsBetter ? 1 : -1;
+    internal string Show(double value) => double.IsNaN(value) ? "–" : Shown(value).ToString("F" + Decimals) + Unit;
+    internal string ShowDifference() => double.IsNaN(Difference) ? "–" : Difference == 0 ? "0"
+        : (Difference > 0 ? "+" : "") + Difference.ToString("F" + Decimals) + (Unit == "%" ? "%-pont" : Unit);
 }
 
 internal sealed record WorldTrialResult(TrialSide Baseline, TrialSide Edited, IReadOnlyList<TrialMetric> Metrics, string BaselineName,
@@ -64,11 +66,12 @@ internal sealed class TrialService : IDisposable
         finally { task = null; cancellation?.Dispose(); cancellation = null; }
     }
 
-    internal WorldTrialResult? ResultFor(int columns, int rows) => Result?.Fits(columns, rows) == true ? Result : null;
     internal void Show(WorldTrialResult result) { Invalidate(); Result = result; }
     /// <summary>The document has changed since the shown trial was started.</summary>
     internal bool IsStale(string revision) => Result != null && Result.SourceRevision != revision;
     internal void Invalidate() { generation++; Result = null; Error = null; cancellation?.Cancel(); }
+    /// <summary>The run of a project that is no longer open is still winding down.</summary>
+    internal bool IsStopping => IsBusy && runningGeneration != generation;
     public void Dispose()
     {
         Invalidate();
@@ -109,12 +112,12 @@ internal sealed class TrialService : IDisposable
         var a = Run(baseline); var b = Run(edited);
         if (a.Columns != b.Columns || a.Rows != b.Rows) throw new InvalidOperationException(OtherSize);
         static double[] Open(TrialSide side) => side.Traffic.Where((_, t) => side.Unpaved[t]).ToArray();
-        TrialMetric Metric(string name, string format, bool higherIsBetter, Func<TrialSide, double> measure) =>
-            new(name, format, higherIsBetter, measure(a.Side), measure(b.Side));
+        TrialMetric Metric(string name, int decimals, string unit, bool higherIsBetter, Func<TrialSide, double> measure) =>
+            new(name, decimals, unit, higherIsBetter, measure(a.Side), measure(b.Side));
         var metrics = new[] {
-            Metric("Átlagos járhatóság", "0.00", true, s => Open(s).DefaultIfEmpty(double.NaN).Average()),
-            Metric("Nehezen járható burkolatlan csempe", "0'%'", false, s => Open(s) is { Length: > 0 } open ? 100.0 * open.Count(v => v < .5) / open.Length : double.NaN),
-            Metric("Elöntött csempe", "0", false, s => s.Water.Count(w => w > 50)) };
+            Metric("Átlagos járhatóság", 2, "", true, s => Open(s).DefaultIfEmpty(double.NaN).Average()),
+            Metric("Nehezen járható burkolatlan csempe", 0, "%", false, s => Open(s) is { Length: > 0 } open ? 100.0 * open.Count(v => v < .5) / open.Length : double.NaN),
+            Metric("Elöntött csempe", 0, "", false, s => s.Water.Count(w => w > 50)) };
         return new(a.Side, b.Side, metrics, baselineName, intensity, seconds, b.Columns, b.Rows, revision);
     }
 }

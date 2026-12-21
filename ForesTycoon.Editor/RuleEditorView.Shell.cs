@@ -36,7 +36,7 @@ internal sealed partial class RuleEditorView
             new(EditorPage.Relations, "Kapcsolatok", GameIcon.Lightning, "Mi mire hat: rendszertérkép, objektumok és mezők, közös kijelöléssel."),
         }),
         ("Ellenőrzés", new NavEntry[] {
-            new(EditorPage.Trial, "Esős próba", GameIcon.Rain, "Ugyanaz a pálya, ugyanannyi eső: az alap és a szerkesztett szabályok összevetése."),
+            new(EditorPage.Trial, "Esős próba", GameIcon.Rain, "Ugyanannyi eső két változatra: miben tér el a tiéd a választott alaptól."),
         }),
     };
 

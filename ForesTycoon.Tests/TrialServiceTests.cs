@@ -25,13 +25,16 @@ public sealed class TrialServiceTests
     [Fact]
     public void AMissingValueIsADashAndTheDirectionDecidesWhatIsBetter()
     {
-        var none = new TrialMetric("Átlagos járhatóság", "0.00", true, double.NaN, .5);
+        var none = new TrialMetric("Átlagos járhatóság", 2, "", true, double.NaN, .5);
         Assert.Equal("–", none.Show(none.Baseline)); Assert.Equal("–", none.ShowDifference()); Assert.Equal(0, none.Verdict);
-        Assert.Equal(1, new TrialMetric("x", "0.00", true, .4, .5).Verdict);
-        Assert.Equal(-1, new TrialMetric("x", "0", false, 4, 5).Verdict);
-        Assert.Equal("+1", new TrialMetric("x", "0", false, 4, 5).ShowDifference());
-        var hidden = new TrialMetric("x", "0.00", true, .5, .5001);   // reads 0.00, so it is no verdict either
+        Assert.Equal(1, new TrialMetric("x", 2, "", true, .4, .5).Verdict);
+        Assert.Equal(-1, new TrialMetric("x", 0, "", false, 4, 5).Verdict);
+        Assert.Equal("+1", new TrialMetric("x", 0, "", false, 4, 5).ShowDifference());
+        var hidden = new TrialMetric("x", 2, "", true, .5, .5001);   // reads 0.00, so it is no verdict either
         Assert.Equal("0", hidden.ShowDifference()); Assert.Equal(0, hidden.Verdict);
+        TrialMetric Percent(double a, double b) => new("x", 0, "%", false, a, b);   // the row adds up as shown
+        Assert.Equal("+1%-pont", Percent(12.4, 12.6).ShowDifference()); Assert.Equal(-1, Percent(12.4, 12.6).Verdict);
+        Assert.Equal("0", Percent(12.6, 13.4).ShowDifference()); Assert.Equal(0, Percent(12.6, 13.4).Verdict);
     }
 
     [Fact]
@@ -42,7 +45,10 @@ public sealed class TrialServiceTests
         Assert.True(Gain(Side(.4, 60), Side(.6, 20), false) > 0); Assert.True(Gain(Side(.4, 60), Side(.6, 20), true) > 0);
         Assert.True(Gain(Side(.6, 20), Side(.4, 60), false) < 0); Assert.True(Gain(Side(.6, 20), Side(.4, 60), true) < 0);
         Assert.Equal(0, Gain(Side(.5, 20), Side(.505, 20.5), false)); Assert.Equal(0, Gain(Side(.5, 20), Side(.505, 20.5), true));
-        Assert.Equal(0, Gain(Side(.1, 0), Side(.9, 0, unpaved: false), false));
+        // A road or a lake on one side only is a change, just not a better or worse one.
+        Assert.True(double.IsNaN(Gain(Side(.1, 0), Side(.9, 0, unpaved: false), false)));
+        Assert.True(double.IsNaN(Gain(Side(.1, 0), Side(.1, 0) with { Lake = [true] }, true)));
+        Assert.Equal(0, Gain(Side(.1, 0, unpaved: false), Side(.9, 0, unpaved: false), false));
     }
 
     [Fact]
@@ -76,6 +82,6 @@ public sealed class TrialServiceTests
         trials.Start(Project(), Project(), 0, 0, "before");
         var timeout = Stopwatch.StartNew();
         while (trials.IsBusy && timeout.Elapsed < TimeSpan.FromSeconds(30)) { trials.Poll(); await Task.Delay(10); }
-        Assert.NotNull(trials.Result); Assert.True(trials.IsStale("after")); Assert.False(trials.IsStale("before"));
+        Assert.False(trials.IsStopping); Assert.NotNull(trials.Result); Assert.True(trials.IsStale("after")); Assert.False(trials.IsStale("before"));
     }
 }

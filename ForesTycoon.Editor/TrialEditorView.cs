@@ -37,8 +37,8 @@ internal sealed class TrialEditorView(EditorPageContext context, MapEditorView m
             ImGui.EndCombo();
         }
         ImGui.PushTextWrapPos(0);
-        EditorStyle.Text(HudTheme.Muted, chosen == TrialBase.Saved ? "A mentett fájl a saját pályájával és szabályaival fut, mellette a mostani."
-            : "Ugyanez a pálya fut a játék alapszabályaival, mellette a tieiddel.");
+        EditorStyle.Text(HudTheme.Muted, chosen == TrialBase.Saved ? $"A lemezen lévő {Path.GetFileName(saved)} fut a saját pályájával és szabályaival, mellette a mostani."
+            : "Ugyanez a pálya fut a játék alapszabályaival, mellette a tieiddel. A talajok, fafajok és biomok mindkettőben a tieid.");
         ImGui.PopTextWrapPos();
         ImGui.Spacing();
         ImGui.SetNextItemWidth(-90); ImGui.SliderInt("Eső", ref trialIntensity, 0, 40);
@@ -51,10 +51,8 @@ internal sealed class TrialEditorView(EditorPageContext context, MapEditorView m
         ImGui.EndChild(); ImGui.SameLine();
 
         EditorStyle.BeginPanel("trial-result", new Vec2(0, 0));
-        var (columns, rows) = world.TileGrid;
-        if (trials.ResultFor(columns, rows) is { } result) Result(world, result);
-        else ImGui.TextWrapped(busy ? "A próba fut…"
-            : trials.Result != null ? "Az eredmény más méretű pályához tartozik, mint a mostani tesztvilág. Építsd újra a tesztvilágot, vagy futtasd újra a próbát."
+        if (trials.Result is { } result) Result(world, result);
+        else ImGui.TextWrapped(trials.IsStopping ? "Az előző projekt próbája leáll…" : busy ? "A próba fut…"
             : "Indítsd el a próbát: itt jelenik meg, miben tér el a te változatod az alaptól az eső végén.");
         ImGui.EndChild();
     }
@@ -63,7 +61,8 @@ internal sealed class TrialEditorView(EditorPageContext context, MapEditorView m
         var project = context.Capture();
         var chosen = context.Ui.Trial.Base;
         trials.Start(chosen == TrialBase.Saved ? SavedProject(context.SavedPath()) : DefaultRules(project), project,
-            trialIntensity, trialSeconds, context.Revision(), BaseNames[(int)chosen]);
+            trialIntensity, trialSeconds, context.Revision(),
+            chosen == TrialBase.Saved ? $"Mentett változat ({Path.GetFileName(context.SavedPath())}, ahogy a próba indításakor volt)" : BaseNames[0]);
     });
     private static RuleProject DefaultRules(RuleProject project) { var rules = GameWorld.DefaultRuleProject(); rules.World = project.World; return rules; }
 
@@ -86,6 +85,7 @@ internal sealed class TrialEditorView(EditorPageContext context, MapEditorView m
             ImGui.AlignTextToFramePadding(); EditorStyle.Text(HudTheme.AmberAccent, "Korábbi változat: azóta módosítottad a projektet.");
             ImGui.SameLine(Math.Max(ImGui.GetCursorPosX(), ImGui.GetWindowWidth() - ImGui.GetStyle().WindowPadding.X - EditorStyle.ButtonWidth("Próba újra")));
             if (ImGui.Button("Próba újra")) Start();
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("A bal oldali beállításokkal fut.");
             ImGui.EndChild();
         }
         EditorStyle.Section("Eredmény");
@@ -108,6 +108,13 @@ internal sealed class TrialEditorView(EditorPageContext context, MapEditorView m
         ImGui.Spacing();
         EditorStyle.Text(HudTheme.Muted, "Nehezen járható: 0,5 alatti járhatóság. Elöntött: 50 mm-nél több felszíni víz.");
         ImGui.Spacing();
+        var (columns, rows) = world.TileGrid;
+        if (!result.Fits(columns, rows))
+        {
+            ImGui.TextWrapped("A térképek nem rajzolhatók ki: a próba pályája más méretű, mint a tesztvilág. "
+                + (context.WorldCurrent() ? "Futtasd újra a próbát." : "Építsd újra a tesztvilágot."));
+            return;
+        }
         EditorStyle.Tabs("trial-map", new[] { "Járhatóság", "Felszíni víz" }, ref context.Ui.Trial.Map);
         bool water = context.Ui.Trial.Map == 1;
         float width = (ImGui.GetContentRegionAvail().X - 20) / 3;
@@ -122,21 +129,22 @@ internal sealed class TrialEditorView(EditorPageContext context, MapEditorView m
         Panel("Tiéd", Side(result.Edited), "trial-edit"); ImGui.SameLine(0, 10);
         Panel("Különbség", t => DifferenceColour(Gain(result, t, water)), "trial-difference");
         if (water) Legend(new[] { (Dry, "száraz"), (Flooded, "100 mm vagy több"), (Lake, "tó, folyó") }); else MapLegendTraffic();
-        Legend(new[] { (Better, "nálad jobb"), (Worse, "nálad rosszabb"), (Same, "nincs érdemi eltérés") });
+        Legend(new[] { (Better, "nálad jobb"), (Worse, "nálad rosszabb"), (Same, "nincs érdemi eltérés"), (OneSided, water ? "csak az egyikben tó vagy folyó" : "csak az egyikben burkolt") });
     }
 
     private static readonly Vec4 Paved = new(.45f, .45f, .45f, 1), Same = new(.30f, .31f, .30f, 1), Better = new(.30f, .75f, .35f, 1), Worse = new(.85f, .28f, .22f, 1),
-        Lake = new(.25f, .50f, .90f, 1), Dry = new(.30f, .27f, .20f, 1), Flooded = new(.30f, .62f, .95f, 1);
+        OneSided = new(.62f, .45f, .80f, 1), Lake = new(.10f, .20f, .50f, 1), Dry = new(.30f, .27f, .20f, 1), Flooded = new(.30f, .62f, .95f, 1);
     private static Vec4 WaterColour(TrialSide side, int t) => side.Lake[t] ? Lake
         : Mix(Dry, Flooded, (float)Math.Sqrt(Math.Clamp((side.Water[t] - .5) / 100, 0, 1)));
 
-    /// <summary>How much better the edited side is on a tile, -1 to 1; less water counts as better. Tiles only one side can measure are 0.</summary>
+    /// <summary>How much better the edited side is on a tile, -1 to 1; less water counts as better. NaN where only one side has a road or open water.</summary>
     internal static double Gain(WorldTrialResult result, int t, bool water)
     {
         var (a, b) = (result.Baseline, result.Edited);
-        if (water) return a.Lake[t] || b.Lake[t] || Math.Abs(b.Water[t] - a.Water[t]) < 1 ? 0 : Math.Clamp((a.Water[t] - b.Water[t]) / 50, -1, 1);
-        return !a.Unpaved[t] || !b.Unpaved[t] || Math.Abs(b.Traffic[t] - a.Traffic[t]) < .01 ? 0 : Math.Clamp((b.Traffic[t] - a.Traffic[t]) / .5, -1, 1);
+        if (water ? a.Lake[t] != b.Lake[t] : a.Unpaved[t] != b.Unpaved[t]) return double.NaN;
+        if (water) return a.Lake[t] || Math.Abs(b.Water[t] - a.Water[t]) < 1 ? 0 : Math.Clamp((a.Water[t] - b.Water[t]) / 50, -1, 1);
+        return !a.Unpaved[t] || Math.Abs(b.Traffic[t] - a.Traffic[t]) < .01 ? 0 : Math.Clamp((b.Traffic[t] - a.Traffic[t]) / .5, -1, 1);
     }
     // A real difference starts well away from grey, so a small one is still seen.
-    private static Vec4 DifferenceColour(double gain) => gain == 0 ? Same : Mix(Same, gain > 0 ? Better : Worse, .35f + .65f * (float)Math.Abs(gain));
+    private static Vec4 DifferenceColour(double gain) => double.IsNaN(gain) ? OneSided : gain == 0 ? Same : Mix(Same, gain > 0 ? Better : Worse, .35f + .65f * (float)Math.Abs(gain));
 }

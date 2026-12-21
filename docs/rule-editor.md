@@ -511,12 +511,15 @@ számítás, amit a képlet felülírhat vagy szorozhat.
 
 Két világ fut egymás mellett: az összehasonlítási alap és a te változatod. Az alap lehet
 az **Alapszabályok** (ugyanez a pálya a játék szabályaival) vagy a **Mentett változat**
-(a mentett jelenetfájl a saját pályájával; a két pálya mérete egyezzen). Mindkettőre
-ugyanannyi eső esik (erősség, időtartam; 0 eső mellett csak a források folynak).
+(a mentett jelenetfájl a saját pályájával; a két pálya mérete egyezzen). A talajok, fafajok
+és biomok a pályához tartoznak, ezért módosításuk csak a mentett változathoz mérve látszik.
+Mindkettő ugyanazt az esőkérést kapja (erősség, időtartam; 0 eső mellett csak a források
+folynak); a módosított időjárási szabályok a tényleges esőt megváltoztathatják.
 
 Az eredmény táblázat (alap, tiéd, különbség): az átlagos járhatóság, a nehezen járható
 csempék aránya és az elöntött csempék száma. Alatta a járhatóság vagy a felszíni víz
-térképpárja és különbségtérképe: zöld, ahol nálad jobb, piros, ahol rosszabb.
+térképpárja és különbségtérképe: zöld, ahol nálad jobb, piros, ahol rosszabb, lila, ahol csak
+az egyik pályán van burkolt út, illetve tó vagy folyó.
 Szerkesztés után az eredmény „Korábbi változat” jelzéssel megmarad.
 
 ## Mentés és alkalmazás
