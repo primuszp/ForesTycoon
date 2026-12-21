@@ -8,17 +8,17 @@ internal enum PreviewNeed { None, Apply, Building, Rebuild, Failed }
 /// <summary>What the editor's test world still needs from the edited document: one record for every way an edit reaches it.</summary>
 internal sealed class PreviewSync
 {
-    private long appliedVersion = -1, checkedVersion = -1;
+    private long appliedVersion = -1, rejectedVersion = -1, checkedVersion = -1;
     private string? applied, rejected, checkedRevision;
     internal string? Error { get; private set; }
 
     internal void Applied(long version, string revision) { appliedVersion = version; applied = revision; rejected = null; Error = null; }
     internal void Rejected(long version, string revision, string error)
     {
-        rejected = revision; Error = error;
+        rejected = revision; rejectedVersion = version; Error = error;
         if (revision == applied) { applied = null; appliedVersion = -1; }   // the newer outcome wins
     }
-    internal void Reset() { appliedVersion = checkedVersion = -1; applied = rejected = checkedRevision = Error = null; }
+    internal void Reset() { appliedVersion = rejectedVersion = checkedVersion = -1; applied = rejected = checkedRevision = Error = null; }
 
     // The revision is a hash of the whole document: read it once per version, never while an edit is in progress.
     private bool Current(long version, Func<string> revision)
@@ -39,7 +39,8 @@ internal sealed class PreviewSync
     {
         if (building) return PreviewNeed.Building;
         // A rejected edit is named even when the map also needs a rebuild: the rebuild would not fix it.
-        if (idle && !Current(version, revision) && Revision(version, revision) == rejected) return PreviewNeed.Failed;
+        // While the mouse is down the hash is not read, but an unchanged rejected version still counts: its banner must stay clickable.
+        if (idle ? !Current(version, revision) && Revision(version, revision) == rejected : version == rejectedVersion && version >= 0) return PreviewNeed.Failed;
         if (!mapCurrent) return PreviewNeed.Rebuild;
         if (!idle) return version == appliedVersion ? PreviewNeed.None : PreviewNeed.Apply;
         return Current(version, revision) ? PreviewNeed.None : PreviewNeed.Apply;

@@ -151,9 +151,12 @@ internal sealed partial class RuleEditorView
     private void ApplyWorkflowResult(ProjectOperation operation)
     {
         statusFrame = -1000;
-        if (operation is { Kind: ProjectOperationKind.PreviewApplied } or { Kind: ProjectOperationKind.Published, PreviewError: null })
-            preview.Applied(document.Version, document.Revision());
-        else if (operation is { Kind: ProjectOperationKind.Published, PreviewError: Exception previewError }) PreviewRejected(previewError.Message);
+        // A publication reports on its own snapshot; a compiled one leaves the test world as it was.
+        if (operation.Kind == ProjectOperationKind.PreviewApplied) preview.Applied(document.Version, document.Revision());
+        else if (operation is { Kind: ProjectOperationKind.Published, SandboxApplied: true }) preview.Applied(-1, operation.DocumentRevision!);
+        else if (operation is { Kind: ProjectOperationKind.Published, PreviewError: Exception previewError }) {
+            preview.Rejected(-1, operation.DocumentRevision!, previewError.Message); failedPage = ui.Page;
+        }
         message = operation.Kind switch
         {
             ProjectOperationKind.PreviewApplied => "A teljes szabályprojekt alkalmazása naplózva a tesztvilágban.",

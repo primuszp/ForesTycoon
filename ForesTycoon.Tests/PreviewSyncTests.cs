@@ -54,6 +54,13 @@ public sealed class PreviewSyncTests
     }
 
     [Fact]
+    public void AFailureStaysVisibleWhileTheMouseIsDown()
+    {
+        var sync = new PreviewSync(); sync.Rejected(1, "b", "hiba");
+        Assert.Equal(PreviewNeed.Failed, sync.Need(false, true, false, 1, () => throw new InvalidOperationException("hashed")));
+    }
+
+    [Fact]
     public void AFailureShowsEvenOnAStaleMap()
     {
         var sync = new PreviewSync(); sync.Rejected(1, "b", "hiba");

@@ -152,11 +152,24 @@ public sealed class EditorMaintenanceTests
     }
 
     [Fact]
+    public void OnlyAPublishThatReachedTheTestWorldMakesItCurrent()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
+        var document = Field<EditorDocument>(editor, "document"); var sync = Field<PreviewSync>(editor, "preview");
+        var graph = document.Behaviors.Draft.Graphs[0];
+        document.Behaviors.Graphs.Edit(graph, g => g.Output = "missing"); Invoke(editor, "SyncPreview", world);
+        Invoke(editor, "ApplyWorkflowResult", new ProjectOperation(ProjectOperationKind.Published, DocumentRevision: document.Revision()));
+        Assert.Equal(PreviewNeed.Failed, sync.Need(false, true, true, document.Version, document.Revision));
+        Invoke(editor, "ApplyWorkflowResult", new ProjectOperation(ProjectOperationKind.Published, DocumentRevision: document.Revision(), SandboxApplied: true));
+        Assert.Equal(PreviewNeed.None, sync.Need(false, true, true, document.Version, document.Revision));
+    }
+
+    [Fact]
     public void APublishWhoseTestWorldFailedIsNotCurrent()
     {
         using var world = FoundationPersistenceTests.FlatWorld(); var editor = BuiltEditor(world);
         var document = Field<EditorDocument>(editor, "document"); var sync = Field<PreviewSync>(editor, "preview");
-        Invoke(editor, "ApplyWorkflowResult", new ProjectOperation(ProjectOperationKind.Published, PreviewError: new InvalidOperationException("x")));
+        Invoke(editor, "ApplyWorkflowResult", new ProjectOperation(ProjectOperationKind.Published, DocumentRevision: document.Revision(), PreviewError: new InvalidOperationException("x")));
         Assert.Equal(PreviewNeed.Failed, sync.Need(false, true, true, document.Version, document.Revision));
         Assert.Equal("x", sync.Error);
     }

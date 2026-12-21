@@ -13,7 +13,8 @@ namespace ForesTycoon.Editor.Core;
 internal enum ProjectOperationKind { PreviewApplied, DraftSaved, SceneSaveStarted, SceneSaved, SceneSaveFailed,
     PublishStarted, Published, PublishFailed, PublishCancelled, SceneOpened, RecoverySaved }
 internal sealed record ProjectOperation(ProjectOperationKind Kind, string? Path = null, string? DocumentRevision = null,
-    string? RuntimeRevision = null, Exception? Error = null, bool SceneSaveStarted = false, Exception? PreviewError = null, Exception? DraftError = null);
+    string? RuntimeRevision = null, Exception? Error = null, bool SceneSaveStarted = false, Exception? PreviewError = null, Exception? DraftError = null,
+    bool SandboxApplied = false);
 internal sealed record PublicationOptions(bool SaveScene = true, bool VerifyAlgorithms = false, string? ExpectedFileRevision = null);
 
 /// <summary>Host-thread orchestration with owned snapshots for background work. Polling and shutdown need no UI.</summary>
@@ -189,7 +190,7 @@ internal sealed class ProjectWorkflow : IDisposable
             catch (Exception error) { sceneError = error; }
         }
         return new(ProjectOperationKind.Published, intent.Path, intent.DocumentRevision, PublishedProjectRevision,
-            sceneError, saving, previewError);
+            sceneError, saving, previewError, SandboxApplied: !compiled && previewError == null);
     }
 
     internal IReadOnlyList<ProjectOperation> Poll()
