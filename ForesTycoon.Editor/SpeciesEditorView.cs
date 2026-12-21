@@ -58,7 +58,6 @@ internal sealed class SpeciesEditorView(EditorPageContext context, TreeShapeEdit
             changed |= ParameterTable("species-economy", Row =>
             {
                 Row("Faanyagár (eFt/m³)", "Gazdaság: ennyit ér a kitermelt fa a malomban (a piaci árszorzóval).", () => Number("##price", () => sp.TimberPrice, v => scene.Edit(sp, edited => edited.TimberPrice = v), 1, "%.1f", 0, 10000));
-                Row("Fasűrűség", "Kinyerhető faanyag a fatömegből (lucfenyőhöz viszonyítva).", () => Number("##density", () => sp.WoodDensity, v => scene.Edit(sp, edited => edited.WoodDensity = v), .05, "%.2f", .01, 5));
             });
             EditorStyle.Section("Növekedés");
             changed |= ParameterTable("species-growth", Row =>
@@ -66,14 +65,11 @@ internal sealed class SpeciesEditorView(EditorPageContext context, TreeShapeEdit
                 Row("Legnagyobb fatömeg", "Ennyi fatömeget érhet el egy teljes állomány (relatív egység).", () => Number("##biomass", () => sp.MaximumBiomass, v => scene.Edit(sp, edited => edited.MaximumBiomass = v), .05, "%.2f", .01, 10));
                 Row("Érett kor (év)", "Ekkortól termel magot és ad kitermelhető fát.", () => Number("##mature", () => sp.MatureAgeYears, v => scene.Edit(sp, edited => edited.MatureAgeYears = v), 1, "%.0f", 1, 1999));
                 Row("Legnagyobb kor (év)", "Elöregedés és elhalás.", () => Number("##maxage", () => sp.MaximumAgeYears, v => scene.Edit(sp, edited => edited.MaximumAgeYears = v), 5, "%.0f", 2, 2000));
-                Row("Éves növekedési ráta", "Jelenleg semmi sem olvassa. A növekedést a „Fák növekedése” szabály számolja.", () => Number("##growth", () => sp.AnnualGrowthRate, v => scene.Edit(sp, edited => edited.AnnualGrowthRate = v), .005, "%.3f", .001, 1));
             });
             GrowthCurve(world, sp);
             EditorStyle.Section("Termőhely");
             changed |= ParameterTable("species-site", Row =>
             {
-                Row("Kedvelt nedvesség (0–1)", "Termőhelyi alkalmasság: a talaj nedvessége szerint.", () => Unit("##pm", () => sp.PreferredMoisture, v => scene.Edit(sp, edited => edited.PreferredMoisture = v)));
-                Row("Nedvességtűrés (0–1)", "Mennyire tér el a kedvelttől, amit még elvisel.", () => Unit("##mt", () => sp.MoistureTolerance, v => scene.Edit(sp, edited => edited.MoistureTolerance = Math.Max(.01, v))));
                 Row("Kedvelt magasság (0–1)", "Termőhelyi alkalmasság: síkság vagy hegyvidék.", () => Unit("##pe", () => sp.PreferredElevation, v => scene.Edit(sp, edited => edited.PreferredElevation = v)));
                 Row("Magasságtűrés (0–1)", "Mennyire tér el a kedvelttől, amit még elvisel.", () => Unit("##et", () => sp.ElevationTolerance, v => scene.Edit(sp, edited => edited.ElevationTolerance = Math.Max(.01, v))));
                 Row("Árnyéktűrés (0–1)", "Fény- és koronatér-versengés: 0 fényigényes úttörő, 1 zárt lomb alatt is újul.", () => Unit("##shade", () => sp.ShadeTolerance, v => scene.Edit(sp, edited => edited.ShadeTolerance = v)));

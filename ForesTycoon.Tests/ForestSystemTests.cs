@@ -282,7 +282,7 @@ public class ForestSystemTests
             Assert.True(profile.MatureAgeYears > 0f);
             Assert.True(profile.MaximumAgeYears > profile.MatureAgeYears);
             Assert.True(profile.MaximumBiomass > 0f);
-            Assert.True(profile.MoistureTolerance > 0f && profile.ElevationTolerance > 0f);
+            Assert.True(profile.ElevationTolerance > 0f);
             Assert.InRange(profile.ShadeTolerance, 0f, 1f);
             Assert.True(shapes.Add(profile.CrownShape), $"{value} reuses another species' crown shape.");
         }

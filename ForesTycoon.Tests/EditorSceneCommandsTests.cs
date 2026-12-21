@@ -59,18 +59,18 @@ public sealed class EditorSceneCommandsTests
         SpeciesDefinition Changed()
         {
             var s = world.Species[0];
-            s.AnnualGrowthRate = .9; s.Shape = new() { All = new() { ["AttractionUp"] = 3 } }; s.Colours = new() { Summer = "#112233" };
+            s.ShadeTolerance = .9; s.Shape = new() { All = new() { ["AttractionUp"] = 3 } }; s.Colours = new() { Summer = "#112233" };
             return s;
         }
         var builtin = SimulationWorld.DefaultScenario().Species.Find(s => s.Id == world.Species[0].Id)!;
         document.Scene.RestoreSpecies(Changed(), SpeciesPart.Life);
-        Assert.Equal(builtin.AnnualGrowthRate, world.Species[0].AnnualGrowthRate);
+        Assert.Equal(builtin.ShadeTolerance, world.Species[0].ShadeTolerance);
         Assert.Equal(3, world.Species[0].Shape.All["AttractionUp"]); Assert.Equal("#112233", world.Species[0].Colours.Summer);
         document.Scene.RestoreSpecies(Changed(), SpeciesPart.Shape);
-        Assert.Equal(.9, world.Species[0].AnnualGrowthRate); Assert.Equal("#112233", world.Species[0].Colours.Summer);
+        Assert.Equal(.9, world.Species[0].ShadeTolerance); Assert.Equal("#112233", world.Species[0].Colours.Summer);
         Assert.False(world.Species[0].Shape?.All.ContainsKey("AttractionUp") ?? false);
         document.Scene.RestoreSpecies(Changed(), SpeciesPart.Colours);
-        Assert.Equal(.9, world.Species[0].AnnualGrowthRate); Assert.Equal(3, world.Species[0].Shape.All["AttractionUp"]);
+        Assert.Equal(.9, world.Species[0].ShadeTolerance); Assert.Equal(3, world.Species[0].Shape.All["AttractionUp"]);
         Assert.NotEqual("#112233", world.Species[0].Colours?.Summer);
     }
 

@@ -195,9 +195,9 @@ létrehozásakor kerülnek a játékba; a futó játék világa a régi talajjal
 
 ### Fafajok
 
-A 16 játszható faj: faanyagár (eFt/m³, a malomban), növekedési ráta, legnagyobb fatömeg,
-érett és legnagyobb kor, kedvelt nedvesség és magasság tűréssel, árnyéktűrés,
-szárazságérzékenység, érett és legnagyobb magasság, egyedszám csempénként, fasűrűség.
+A 16 játszható faj: faanyagár (eFt/m³, a malomban), legnagyobb fatömeg,
+érett és legnagyobb kor, kedvelt magasság tűréssel, árnyéktűrés,
+szárazságérzékenység, érett és legnagyobb magasság, egyedszám csempénként.
 A futó világra is hatnak: a fák ezután ezekkel nőnek, a fa ezen az áron kel el. Az
 **Alapértékek visszaállítása** a beépített számokat adja vissza. Új fajhoz famodell is kell,
 ezért egyelőre a meglévő fajok paraméterei szerkeszthetők.

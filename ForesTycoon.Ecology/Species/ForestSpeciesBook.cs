@@ -8,9 +8,9 @@ namespace ForesTycoon.Ecology
     /// <summary>Editable numbers of one species; null keeps the built-in value.</summary>
     internal sealed record ForestSpeciesEdit(
         string Name = null, string Description = null,
-        float? MaximumAgeYears = null, float? MatureAgeYears = null, float? MaximumBiomass = null, float? AnnualGrowthRate = null,
-        float? PreferredMoisture = null, float? MoistureTolerance = null, float? PreferredElevation = null, float? ElevationTolerance = null,
-        float? ShadeTolerance = null, float? WoodDensity = null, float? DrySensitivity = null, float? MatureHeight = null,
+        float? MaximumAgeYears = null, float? MatureAgeYears = null, float? MaximumBiomass = null,
+        float? PreferredElevation = null, float? ElevationTolerance = null,
+        float? ShadeTolerance = null, float? DrySensitivity = null, float? MatureHeight = null,
         float? MaxHeight = null, int? Capacity = null, float? TimberPrice = null, TreeShapeOverride Shape = null, TreeLook Look = null);
 
     /// <summary>
@@ -157,10 +157,9 @@ namespace ForesTycoon.Ecology
                 var p = profiles[(int)s];
                 profiles[(int)s] = p with {
                     MaximumAgeYears = e.MaximumAgeYears ?? p.MaximumAgeYears, MatureAgeYears = e.MatureAgeYears ?? p.MatureAgeYears,
-                    MaximumBiomass = e.MaximumBiomass ?? p.MaximumBiomass, AnnualGrowthRate = e.AnnualGrowthRate ?? p.AnnualGrowthRate,
-                    PreferredMoisture = e.PreferredMoisture ?? p.PreferredMoisture, MoistureTolerance = e.MoistureTolerance ?? p.MoistureTolerance,
+                    MaximumBiomass = e.MaximumBiomass ?? p.MaximumBiomass,
                     PreferredElevation = e.PreferredElevation ?? p.PreferredElevation, ElevationTolerance = e.ElevationTolerance ?? p.ElevationTolerance,
-                    ShadeTolerance = e.ShadeTolerance ?? p.ShadeTolerance, WoodDensity = e.WoodDensity ?? p.WoodDensity };
+                    ShadeTolerance = e.ShadeTolerance ?? p.ShadeTolerance };
                 var t = traits[(int)s];
                 if (t.Preset != null)
                     traits[(int)s] = t with {

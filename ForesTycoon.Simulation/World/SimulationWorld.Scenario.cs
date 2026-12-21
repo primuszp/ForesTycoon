@@ -32,10 +32,9 @@ namespace ForesTycoon
             return new SpeciesDefinition {
                 Id = s.ToString(), Name = t.Name, Description = t.Description,
                 MaximumAgeYears = p.MaximumAgeYears, MatureAgeYears = p.MatureAgeYears, MaximumBiomass = Math.Round(p.MaximumBiomass, 3),
-                AnnualGrowthRate = Math.Round(p.AnnualGrowthRate, 4), PreferredMoisture = Math.Round(p.PreferredMoisture, 3),
-                MoistureTolerance = Math.Round(p.MoistureTolerance, 3), PreferredElevation = Math.Round(p.PreferredElevation, 3),
+                PreferredElevation = Math.Round(p.PreferredElevation, 3),
                 ElevationTolerance = Math.Round(p.ElevationTolerance, 3), ShadeTolerance = Math.Round(p.ShadeTolerance, 3),
-                WoodDensity = Math.Round(p.WoodDensity, 3), DrySensitivity = Math.Round(t.DrySensitivity, 3),
+                DrySensitivity = Math.Round(t.DrySensitivity, 3),
                 MatureHeight = Math.Round(t.MatureHeight, 2), MaxHeight = Math.Round(t.MaxHeight, 2), Capacity = t.Capacity,
                 TimberPrice = ForestryLogistics.BuiltinTimberPrice(s) };
         }
@@ -84,9 +83,8 @@ namespace ForesTycoon
                 float? F(double edited, double builtin) => Math.Abs(edited - builtin) > 1e-9 ? (float)edited : null;
                 var edit = new ForestSpeciesEdit(d.Name != b.Name ? d.Name : null, d.Description != b.Description ? d.Description : null,
                     F(d.MaximumAgeYears, b.MaximumAgeYears), F(d.MatureAgeYears, b.MatureAgeYears), F(d.MaximumBiomass, b.MaximumBiomass),
-                    F(d.AnnualGrowthRate, b.AnnualGrowthRate), F(d.PreferredMoisture, b.PreferredMoisture), F(d.MoistureTolerance, b.MoistureTolerance),
                     F(d.PreferredElevation, b.PreferredElevation), F(d.ElevationTolerance, b.ElevationTolerance), F(d.ShadeTolerance, b.ShadeTolerance),
-                    F(d.WoodDensity, b.WoodDensity), F(d.DrySensitivity, b.DrySensitivity), F(d.MatureHeight, b.MatureHeight), F(d.MaxHeight, b.MaxHeight),
+                    F(d.DrySensitivity, b.DrySensitivity), F(d.MatureHeight, b.MatureHeight), F(d.MaxHeight, b.MaxHeight),
                     d.Capacity != b.Capacity ? d.Capacity : null, F(d.TimberPrice, b.TimberPrice), ShapeOverride(d), Look(d.Colours));
                 if (edit != new ForestSpeciesEdit()) edits[s] = edit;
             }

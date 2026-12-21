@@ -45,9 +45,9 @@ internal static class EditorCoverage
             ["Name"] = "Talajtípusok · Rétegrend", ["Depth"] = "Talajtípusok · Rétegrend", ["Color"] = "Talajtípusok · Rétegrend" },
         [typeof(SpeciesDefinition)] = new Dictionary<string, string> {
             ["Id"] = "Fafajok (beépített faj)", ["Name"] = "Fafajok · Élettan", ["Description"] = "Fafajok · Élettan", ["MaximumAgeYears"] = "Fafajok · Élettan",
-            ["MatureAgeYears"] = "Fafajok · Élettan", ["MaximumBiomass"] = "Fafajok · Élettan", ["AnnualGrowthRate"] = "Fafajok · Élettan",
-            ["PreferredMoisture"] = "Fafajok · Élettan", ["MoistureTolerance"] = "Fafajok · Élettan", ["PreferredElevation"] = "Fafajok · Élettan",
-            ["ElevationTolerance"] = "Fafajok · Élettan", ["ShadeTolerance"] = "Fafajok · Élettan", ["WoodDensity"] = "Fafajok · Élettan",
+            ["MatureAgeYears"] = "Fafajok · Élettan", ["MaximumBiomass"] = "Fafajok · Élettan",
+            ["PreferredElevation"] = "Fafajok · Élettan",
+            ["ElevationTolerance"] = "Fafajok · Élettan", ["ShadeTolerance"] = "Fafajok · Élettan",
             ["DrySensitivity"] = "Fafajok · Élettan", ["MatureHeight"] = "Fafajok · Élettan", ["MaxHeight"] = "Fafajok · Élettan",
             ["Capacity"] = "Fafajok · Élettan", ["TimberPrice"] = "Fafajok · Élettan", ["Shape"] = "Fafajok · Megjelenés", ["Colours"] = "Fafajok · Színek és kéreg" },
         [typeof(TreeShapeDefinition)] = new Dictionary<string, string> { ["All"] = "Fafajok · Megjelenés · Minden fázis", ["Phases"] = "Fafajok · Megjelenés · fázisfülek" },

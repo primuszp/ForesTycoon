@@ -5,12 +5,12 @@ namespace ForesTycoon.Tests;
 [SpeciesBook]
 public class WorldSpeciesIsolationTests
 {
-    private static RuleProject Project(double growth)
+    private static RuleProject Project(double shade)
     {
         var project = GameWorld.DefaultRuleProject();
         project.Algorithms = null;
         project.World = GameWorld.DefaultScenario(42, 16);
-        foreach (var species in project.World.Species) species.AnnualGrowthRate = growth;
+        foreach (var species in project.World.Species) species.ShadeTolerance = shade;
         return project;
     }
 
@@ -44,8 +44,8 @@ public class WorldSpeciesIsolationTests
         }
         Assert.Null(actual.GenerationError); Assert.Null(other.GenerationError);
         Assert.Equal(JsonSerializer.Serialize(expected.CaptureCheckpoint()), JsonSerializer.Serialize(actual.CaptureCheckpoint()));
-        Assert.Equal(.01f, actual.WithSpecies(() => ForestSpeciesProfile.For(ForestSpecies.Oak).AnnualGrowthRate), 5);
-        Assert.Equal(.2f, other.WithSpecies(() => ForestSpeciesProfile.For(ForestSpecies.Oak).AnnualGrowthRate), 5);
+        Assert.Equal(.01f, actual.WithSpecies(() => ForestSpeciesProfile.For(ForestSpecies.Oak).ShadeTolerance), 5);
+        Assert.Equal(.2f, other.WithSpecies(() => ForestSpeciesProfile.For(ForestSpecies.Oak).ShadeTolerance), 5);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public class WorldSpeciesIsolationTests
         using var save = new MemoryStream(); original.Save(save); save.Position = 0;
         using var restored = WorldLoader.CreateProject(Project(.2));
         restored.Load(save);
-        Assert.Equal(.01f, restored.WithSpecies(() => ForestSpeciesProfile.For(ForestSpecies.Oak).AnnualGrowthRate), 5);
+        Assert.Equal(.01f, restored.WithSpecies(() => ForestSpeciesProfile.For(ForestSpecies.Oak).ShadeTolerance), 5);
         using var other = WorldLoader.CreateProject(Project(.2));
         for (int i = 0; i < 90; i++) { original.Update(1); restored.Update(1); other.Update(1); }
         Assert.Equal(JsonSerializer.Serialize(original.CaptureCheckpoint()), JsonSerializer.Serialize(restored.CaptureCheckpoint()));

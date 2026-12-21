@@ -529,15 +529,11 @@ public sealed class SpeciesDefinition
     public double MaximumAgeYears { get; set; } = 200;
     public double MatureAgeYears { get; set; } = 35;
     public double MaximumBiomass { get; set; } = 1;
-    public double AnnualGrowthRate { get; set; } = .06;
-    /// <summary>Site the species prefers and how far from it it still thrives (0–1).</summary>
-    public double PreferredMoisture { get; set; } = .6;
-    public double MoistureTolerance { get; set; } = .3;
+    /// <summary>Relative elevation the species prefers and how far from it it still thrives (0–1).</summary>
     public double PreferredElevation { get; set; } = .5;
     public double ElevationTolerance { get; set; } = .4;
     /// <summary>0 = light-demanding pioneer, 1 = regenerates under a closed canopy.</summary>
     public double ShadeTolerance { get; set; } = .5;
-    public double WoodDensity { get; set; } = 1;
     /// <summary>Exponent on the water supply: lower is more drought tolerant.</summary>
     public double DrySensitivity { get; set; } = .85;
     public double MatureHeight { get; set; } = 30;
@@ -560,9 +556,8 @@ public sealed class SpeciesDefinition
         if (string.IsNullOrWhiteSpace(Id) || string.IsNullOrWhiteSpace(Name) || Description == null)
             throw new InvalidDataException("Minden fafajnak azonosítója és neve legyen.");
         if (!(MatureAgeYears > 0 && MaximumAgeYears > MatureAgeYears && MaximumAgeYears <= 2000 && MaximumBiomass is > 0 and <= 10
-              && AnnualGrowthRate is > 0 and <= 1 && Unit(PreferredMoisture) && Unit(MoistureTolerance) && MoistureTolerance > 0
               && Unit(PreferredElevation) && Unit(ElevationTolerance) && ElevationTolerance > 0 && Unit(ShadeTolerance)
-              && WoodDensity is > 0 and <= 5 && DrySensitivity is > 0 and <= 5 && MatureHeight > 0 && MaxHeight >= MatureHeight
+              && DrySensitivity is > 0 and <= 5 && MatureHeight > 0 && MaxHeight >= MatureHeight
               && MaxHeight <= 100 && Capacity is >= 1 and <= 64 && TimberPrice is >= 0 and <= 10000))
             throw new InvalidDataException($"{Name}: érvénytelen paraméter (kor, magasság, arányok 0–1, ár nem negatív).");
     }

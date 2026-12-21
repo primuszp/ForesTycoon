@@ -38,11 +38,11 @@ public sealed class MemoryPerformanceTests
     {
         object previous = ForestSpeciesBook.CaptureContext();
         var context = ForestSpeciesBook.Compose(new Dictionary<ForestSpecies, ForestSpeciesEdit> {
-            [ForestSpecies.Oak] = new(AnnualGrowthRate: .123f)
+            [ForestSpecies.Oak] = new(ShadeTolerance: .123f)
         });
         Task<float> worker;
         using (ForestSpeciesBook.EnterContext(context)) {
-            worker = Task.Run(() => ForestSpeciesProfile.For(ForestSpecies.Oak).AnnualGrowthRate);
+            worker = Task.Run(() => ForestSpeciesProfile.For(ForestSpecies.Oak).ShadeTolerance);
             Assert.Throws<InvalidOperationException>((Action)(() => {
                 using var nested = ForestSpeciesBook.EnterContext(null);
                 throw new InvalidOperationException();

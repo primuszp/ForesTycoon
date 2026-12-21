@@ -130,27 +130,37 @@ public sealed class WorldPaintingTests
     }
 
     [Fact]
-    public void EditedSpeciesNumbersReachGrowthAndTheTimberPriceAndResetWithTheProject()
+    public void AProjectSavedWithRetiredSpeciesFieldsStillLoads()
+    {
+        var project = GameWorld.DefaultRuleProject(); project.World = GameWorld.DefaultScenario(5, 32);
+        string old = project.ToJson().Replace("\"maximumBiomass\":",
+            "\"annualGrowthRate\": 0.065, \"preferredMoisture\": 0.7, \"moistureTolerance\": 0.34, \"woodDensity\": 0.92, \"maximumBiomass\":");
+        Assert.Contains("woodDensity", old);
+        Assert.Equal(project.ToJson(), RuleProject.FromProjectJson(old).ToJson());
+    }
+
+    [Fact]
+    public void EditedSpeciesNumbersReachTheProfileAndTheTimberPriceAndResetWithTheProject()
     {
         var scenario = GameWorld.DefaultScenario(5, 32);
         var oak = scenario.Species.Single(s => s.Id == "Oak");
-        double growth = oak.AnnualGrowthRate, price = oak.TimberPrice;
-        oak.AnnualGrowthRate = growth * 2; oak.TimberPrice = 99;
+        double biomass = oak.MaximumBiomass, price = oak.TimberPrice;
+        oak.MaximumBiomass = biomass * 2; oak.TimberPrice = 99;
         using var world = Create(scenario);
         try {
             world.StartScenario(scenario);
-            Assert.Equal((float)(growth * 2), world.WithSpecies(() => ForestSpeciesProfile.For(ForestSpecies.Oak).AnnualGrowthRate), 5);
+            Assert.Equal((float)(biomass * 2), world.WithSpecies(() => ForestSpeciesProfile.For(ForestSpecies.Oak).MaximumBiomass), 5);
             Assert.Equal(99, world.WithSpecies(() => ForestryLogistics.TimberPrice(ForestSpecies.Oak)));
             Assert.Equal(ForestSpeciesTraits.Builtin(ForestSpecies.Beech).Name, world.WithSpecies(() => ForestSpeciesTraits.For(ForestSpecies.Beech).Name));
             Assert.Single(GameWorld.SpeciesEdits(scenario));
             world.QueueRuleProject(GameWorld.DefaultRuleProject()); world.ExecutePendingCommands();
-            Assert.Equal((float)(growth * 2), world.WithSpecies(() => ForestSpeciesProfile.For(ForestSpecies.Oak).AnnualGrowthRate), 5);
+            Assert.Equal((float)(biomass * 2), world.WithSpecies(() => ForestSpeciesProfile.For(ForestSpecies.Oak).MaximumBiomass), 5);
             Assert.Equal(99, world.WithSpecies(() => ForestryLogistics.TimberPrice(ForestSpecies.Oak)));
             var reset = GameWorld.DefaultRuleProject();
             reset.World = world.RuleProjectDocument.World;
             reset.World.Species.Clear();
             world.QueueRuleProject(reset); world.ExecutePendingCommands();
-            Assert.Equal((float)growth, world.WithSpecies(() => ForestSpeciesProfile.For(ForestSpecies.Oak).AnnualGrowthRate), 5);
+            Assert.Equal((float)biomass, world.WithSpecies(() => ForestSpeciesProfile.For(ForestSpecies.Oak).MaximumBiomass), 5);
             Assert.Equal(price, world.WithSpecies(() => ForestryLogistics.TimberPrice(ForestSpecies.Oak)));
         } finally { ForestSpeciesBook.Apply(null); }
     }

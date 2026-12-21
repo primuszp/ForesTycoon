@@ -78,7 +78,7 @@ internal sealed class BiomeEditorView(EditorPageContext context, MapEditorView m
                 {
                     ColourField("##colour", biome.Color, hex => scene.Edit(biome, edited => edited.Color = hex));
                 });
-                Row("Leírás", "A táj jellege; a súgóban és a tervezésnél segít.", () =>
+                Row("Leírás", "Jegyzet a pálya készítőjének; a játékban nem jelenik meg.", () =>
                 {
                     string d = biome.Description ?? "";
                     if (ImGui.InputTextMultiline("##description", ref d, 400, new Vec2(-1, ImGui.GetTextLineHeight() * 3.4f))) scene.Edit(biome, edited => edited.Description = d.Trim());
