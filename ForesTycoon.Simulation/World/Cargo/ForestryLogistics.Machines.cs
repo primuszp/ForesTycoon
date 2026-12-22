@@ -724,7 +724,7 @@ namespace ForesTycoon
                             machine.ProcessorStem = target;
                             if (!reached) { Fuel(machine, machine.Rule("machine.fuel", dt)); yield break; }
                             if (target.Standing) {
-                                double elapsed = Math.Min(ProcessorStem.CutSeconds, target.GripTime + dt / OutdoorWorkTimeFactor(tile));
+                                double elapsed = Math.Min(ProcessorStem.CutSeconds, target.GripTime + dt * ProcessorStem.CutSeconds / (Tuning[Tune.ProcessorCutTime] * OutdoorWorkTimeFactor(tile)));
                                 machine.ProcessorStem = target with { GripTime = elapsed };
                                 if (elapsed >= ProcessorStem.CutSeconds) {
                                     var cut = new WorkResult<bool>();

@@ -26,6 +26,7 @@ namespace ForesTycoon
                 foreach (float progress in terrain.PrepareForestView(forest, graphics, view)) yield return progress;
             MapGeometryPrepared = true;
         }
+        internal bool CraneOutOfReach => machines.CraneOutOfReach;
         private readonly VehicleSystem vehicles;
         private readonly WorldEffectSystem effects;
         private readonly ForestSystem forest;

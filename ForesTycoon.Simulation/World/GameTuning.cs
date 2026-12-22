@@ -81,6 +81,11 @@ namespace ForesTycoon
         RailSwitchCost,
         LandingBufferMetres,
         OverlandCost,
+        ProcessorCutTime,
+        TrainLoadedSpeed,
+        TrainEmptySpeed,
+        TimberSway,
+        TimberSwayDamping,
     }
 
     /// <summary>One tunable: which rule it belongs to, how it is shown and the range the game accepts.</summary>
@@ -286,6 +291,12 @@ namespace ForesTycoon
             // Like a road's buffer zone, a landing's opens ground machines may cross off the network, slowly.
             new(Tune.LandingBufferMetres, "road.build", "Rakodó pufferzónája", "m", 50, 0, 500),
             new(Tune.OverlandCost, "trail.build", "Terepi mozgás lassulása a pufferzónában", "×", 3, 1, 20),
+            new(Tune.ProcessorCutTime, "machine.processor", "Megfogás és vágás ideje", "jármű-s", 2.2, 0.5, 20),
+            new(Tune.TrainLoadedSpeed, "vehicle.train", "Rakott sebesség", "csempe/jármű-s", 0.65, 0.05, 5),
+            new(Tune.TrainEmptySpeed, "vehicle.train", "Üres sebesség", "csempe/jármű-s", 0.8, 0.05, 5),
+            // How far a held log swings behind the crane tip and how soon it settles, in real crane seconds.
+            new(Tune.TimberSway, "machine.logTransfer", "Rönk kilengése a markolóban", "×", 1, 0, 3, true),
+            new(Tune.TimberSwayDamping, "machine.logTransfer", "Kilengés csillapodása", "1/s", 0.8, 0.05, 5, true),
         };
 
         private static readonly Dictionary<string, TuningSpec> byId = Specs.ToDictionary(s => s.Id, StringComparer.Ordinal);

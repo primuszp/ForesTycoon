@@ -3722,6 +3722,15 @@
           "min": 0.02,
           "max": 5,
           "default": 0.44999998807907104
+        },
+        {
+          "name": "Megfog\u00E1s \u00E9s v\u00E1g\u00E1s ideje",
+          "value": 2.2,
+          "unit": "j\u00E1rm\u0171-s",
+          "key": "ProcessorCutTime",
+          "min": 0.5,
+          "max": 20,
+          "default": 2.2
         }
       ],
       "x": 515,
@@ -3874,6 +3883,24 @@
           "min": 0,
           "max": 0,
           "default": 0
+        },
+        {
+          "name": "R\u00F6nk kileng\u00E9se a markol\u00F3ban",
+          "value": 1,
+          "unit": "\u00D7",
+          "key": "TimberSway",
+          "min": 0,
+          "max": 3,
+          "default": 1
+        },
+        {
+          "name": "Kileng\u00E9s csillapod\u00E1sa",
+          "value": 0.8,
+          "unit": "1/s",
+          "key": "TimberSwayDamping",
+          "min": 0.05,
+          "max": 5,
+          "default": 0.8
         }
       ],
       "x": 270,
@@ -4612,6 +4639,57 @@
         }
       ],
       "x": 270,
+      "y": 290
+    },
+    {
+      "id": "vehicle.train",
+      "name": "Kisvas\u00FAti szerelv\u00E9ny menete",
+      "module": "J\u00E1rm\u0171vek",
+      "scope": "Kisvas\u00FAt",
+      "schedule": "J\u00E1rm\u0171id\u0151",
+      "execution": "NativeCode",
+      "description": "A rakod\u00F3n\u00E1l felveszi a f\u00E1t, a v\u00E1lt\u00F3kon \u00E9s keresztez\u00E9seken \u00E1t az \u00FCzemhez viszi, majd \u00FCresen visszat\u00E9r. Foglalt v\u00E1g\u00E1nyszakasz vagy \u00FAt\u00E1tj\u00E1r\u00F3 el\u0151tt meg\u00E1ll.",
+      "formula": "",
+      "notes": "",
+      "reads": [
+        "timber.stacks",
+        "mill.stock",
+        "vehicle.time",
+        "rules.behaviors"
+      ],
+      "writes": [
+        "vehicle.route",
+        "timber.stacks",
+        "mill.stock",
+        "economy.expenses"
+      ],
+      "sources": [
+        {
+          "file": "ForesTycoon.Simulation/World/Cargo/ForestryLogistics.Railway.cs",
+          "symbol": "AdvanceTrain"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "Rakott sebess\u00E9g",
+          "value": 0.65,
+          "unit": "csempe/j\u00E1rm\u0171-s",
+          "key": "TrainLoadedSpeed",
+          "min": 0.05,
+          "max": 5,
+          "default": 0.65
+        },
+        {
+          "name": "\u00DCres sebess\u00E9g",
+          "value": 0.8,
+          "unit": "csempe/j\u00E1rm\u0171-s",
+          "key": "TrainEmptySpeed",
+          "min": 0.05,
+          "max": 5,
+          "default": 0.8
+        }
+      ],
+      "x": 515,
       "y": 290
     },
     {
@@ -5532,8 +5610,8 @@
           "default": 75
         }
       ],
-      "x": 515,
-      "y": 290
+      "x": 25,
+      "y": 420
     },
     {
       "id": "machine.geometry.forwarder",
@@ -5642,7 +5720,7 @@
           "default": 1.4
         }
       ],
-      "x": 25,
+      "x": 270,
       "y": 420
     },
     {
@@ -5770,7 +5848,7 @@
           "default": 3.2326
         }
       ],
-      "x": 270,
+      "x": 515,
       "y": 420
     },
     {
@@ -5917,8 +5995,8 @@
           "default": 0.7
         }
       ],
-      "x": 515,
-      "y": 420
+      "x": 25,
+      "y": 550
     }
   ],
   "gaps": [

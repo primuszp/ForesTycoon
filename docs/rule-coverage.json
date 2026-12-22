@@ -3,7 +3,7 @@
   "groups": [
     {
       "status": "mixed",
-      "ids": ["disaster.windthrow", "disaster.insects", "disaster.snowbreak", "vehicle.fireTruck"],
+      "ids": ["disaster.windthrow", "disaster.insects", "disaster.snowbreak", "vehicle.fireTruck", "vehicle.train"],
       "editor": "A Szabályok lapon hangolhatók a széldöntés, a hótörés, a rovargradáció és a tűzoltóautó katalógusparaméterei.",
       "remaining": "A ForestGALES-szerű széldöntés, a hótörés és a gazda–ellenség modell képletei, a determinisztikus sorsolás, valamint a tűzoltóautó útkeresése, állapotgépe és vízfelhasználása motorkód.",
       "tests": ["ForesTycoon.Tests/NaturalDisasterTests.cs"]

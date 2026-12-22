@@ -265,11 +265,14 @@ namespace ForesTycoon
             });
         }
 
+        /// <summary>Whether the last frame had a log the model's own crane could not reach; the stand-in arm drew it.</summary>
+        internal bool CraneOutOfReach { get; private set; }
+
         internal void Draw(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings, float alpha, ForesTycoon.Rules.PresentationProfile profile = null, WorldPresentationFrame frame = null)
         {
             profile ??= ForesTycoon.Rules.PresentationProfile.Default;
             if (logistics == null) return;
-            frameSettings = settings;
+            frameSettings = settings; CraneOutOfReach = false;
             var probe = RenderPipeline.PassProbe;
             probe?.Invoke("forest-machines.depots", true);
             DrawDepots(terrain, logistics, settings);
@@ -507,7 +510,7 @@ namespace ForesTycoon
                 solved = model.Rig.Error <= .025f;
                 if (!solved) {
                     // A long pile may extend past the imported boom. Keep a single continuous telescopic arm.
-                    model.Rig.Hide(model.Pose);
+                    model.Rig.Hide(model.Pose); CraneOutOfReach = true;
                 }
                 if (machine.Kinematics != null)
                     foreach (int wheel in model.Wheels) model.Pose.World[wheel] = Matrix4.CreateScale(0);

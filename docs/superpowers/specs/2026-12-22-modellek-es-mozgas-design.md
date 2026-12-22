@@ -24,3 +24,9 @@ Modellszerkesztő, kulcskockás animációszerkesztő, új járművek, új fák.
 
 ## Ellenőrizendő
 Régi mentés betöltése; 180°-os visszafordulás; egycsempés út; hiányzó licencelt modell; próba közbeni szabályváltozás.
+
+## Méretarányok (a felhasználó kérése, 2026-12-22)
+
+A saját modellek méretaránya a megadott mappa művészek készítette modelljeihez igazodik, nem a valós méterekhez. Játék ez:
+az út, a jármű és a fa látszódjon jól, a nagy üzem ne nyomja el őket. Tökéletes méretarány nem cél. Új modell előtt a mappa
+hasonló darabjának befoglaló méretét és részletességét kell megmérni, és ahhoz viszonyítani.

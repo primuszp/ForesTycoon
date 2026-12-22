@@ -237,6 +237,11 @@
     "RailSwitchCost": 400,
     "LandingBufferMetres": 50,
     "OverlandCost": 3,
+    "ProcessorCutTime": 2.2,
+    "TrainLoadedSpeed": 0.65,
+    "TrainEmptySpeed": 0.8,
+    "TimberSway": 1,
+    "TimberSwayDamping": 0.8,
     "SeasonalForestry": 0,
     "ForestWorkReach": 0,
     "MinimumServiceCondition": 0,
@@ -34642,6 +34647,72 @@
         "id": "default.world.tuning.OverlandCost",
         "name": "OverlandCost",
         "hook": "tuning.OverlandCost",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ProcessorCutTime",
+        "name": "ProcessorCutTime",
+        "hook": "tuning.ProcessorCutTime",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.TrainLoadedSpeed",
+        "name": "TrainLoadedSpeed",
+        "hook": "tuning.TrainLoadedSpeed",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.TrainEmptySpeed",
+        "name": "TrainEmptySpeed",
+        "hook": "tuning.TrainEmptySpeed",
         "kind": "world",
         "objectId": null,
         "output": "native",

@@ -13,6 +13,7 @@ internal sealed class MotionTrialRenderer : IDisposable
     private SimulationWorld shown;
     private ulong frames;
     internal int Texture => colour;
+    internal bool CraneOutOfReach => scene?.CraneOutOfReach == true;
 
     internal void Render(MotionTrial trial, Vector2i pixels, Vector3 focus, float yaw, float tilt, float halfHeight)
     {
