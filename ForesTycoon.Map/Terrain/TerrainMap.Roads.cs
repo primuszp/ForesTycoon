@@ -102,7 +102,7 @@ namespace ForesTycoon.Map
         {
             if (t == null) return RoadPlacement.Invalid;
             // A road may cross a plain straight track square on: a level crossing.
-            bool crossing = !rail && IsRail(t.Id) && GroundReserved?.Invoke(t.Id) != true &&
+            bool crossing = !rail && IsRail(t.Id) && GroundReserved?.Invoke(t.Id) != true && (roads.Has(t.Id) || CrossingRefused?.Invoke(t.Id) != true) &&
                 LevelCrossingFits(t.Id, earlier | requestedEdges | GetNetworkEdges(t.Id), railEdges[t.Id]);
             if (IsBuildingTile(t.Id) || HasGroundReservation(t.Id) && !crossing || !roads.Has(t.Id) && HasMobileObject(t.Id)) return RoadPlacement.Invalid;
             if (hydro.ShouldDrawStandingWater(t)) return RoadPlacement.Invalid;

@@ -13,6 +13,8 @@ internal sealed record RailPlan(int From, int To, int[] Tiles, double Cost, stri
     // Derived only for the cursor preview. Queued and restored commands replan before spending.
     internal Dictionary<int, int> BedHeights { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] internal int Obstacle { get; init; } = -1;
+    /// <summary>The switches and diamond crossings the stroke makes, for the cursor preview.</summary>
+    internal (int Tile, bool Diamond)[] Junctions { get; init; } = [];
 }
 
 /// <summary>One dedicated shuttle, with its own single track between a landing and a mill.</summary>
@@ -24,6 +26,8 @@ internal sealed class RailLine
     internal bool Complete => From >= 0 && To >= 0;
     internal bool OpenEnd(int tile) => From < 0 && Tiles[0] == tile || To < 0 && Tiles[^1] == tile;
     internal bool Running, Returning;
+    /// <summary>Held before shared track another train is on. Not saved.</summary>
+    internal bool Waiting;
     internal double Position, Value, Delivered, Dwell;
     internal float Cargo;
     internal TimberGrades Grades;
@@ -225,6 +229,14 @@ internal sealed partial class ForestryLogistics
             for (int k = 1; k < line.Tiles.Length; k++)
                 if (root.ContainsKey(line.Tiles[k - 1]) && root.ContainsKey(line.Tiles[k]))
                     root[Find(line.Tiles[k])] = Find(line.Tiles[k - 1]);
+        // Own track shorter than a train between two shared stretches belongs to them: a train waiting there for the one
+        // ahead would still stand on the one behind, and two trains could hold each other up for ever.
+        foreach (var line in Railways)
+            for (int k = 0, last = -1; k < line.Tiles.Length; k++) {
+                if (!root.ContainsKey(line.Tiles[k])) continue;
+                if (last >= 0 && k - last - 1 < 2 * TrainReach + 1) root[Find(line.Tiles[k])] = Find(line.Tiles[last]);
+                last = k;
+            }
         foreach (var line in Railways)
             sharedBlocks[line] = Array.ConvertAll(line.Tiles, t => root.ContainsKey(t) ? Find(t) : -1);
     }
@@ -242,7 +254,6 @@ internal sealed partial class ForestryLogistics
     /// One train at a time on each block of shared track: another waits before it until it is clear, so trains neither
     /// meet head-on on a single track nor collide on a crossing.
     /// </summary>
-    // shortcut: two trains each holding a block the other needs next can wait for ever; fine while blocks stay apart on lines.
     private bool MustWait(RailLine line, double position)
     {
         var now = BlocksUnder(line, line.Position).ToHashSet();
@@ -257,12 +268,25 @@ internal sealed partial class ForestryLogistics
     /// <summary>Whether road traffic must stop before a level crossing: a train is on it, or a moving one is a tile away.</summary>
     internal bool CrossingClosed(int tile) => closedCrossings.Contains(tile);
 
+    // How far each barrier has swung down; only for the eye, so it is not saved.
+    private readonly Dictionary<int, float> barriers = new();
+
+    /// <summary>0 open … 1 closed.</summary>
+    internal float BarrierClosure(int tile) => barriers.GetValueOrDefault(tile);
+
+    private void SwingBarriers(double seconds)
+    {
+        foreach (int tile in closedCrossings) barriers[tile] = Math.Min(1, BarrierClosure(tile) + (float)seconds);
+        foreach (int tile in barriers.Keys.Where(t => !closedCrossings.Contains(t)).ToArray())
+            if ((barriers[tile] -= (float)seconds) <= 0) barriers.Remove(tile);
+    }
+
     private void CloseCrossings()
     {
         closedCrossings.Clear();
         const double body = TrainReach + .5;
         foreach (var line in Railways) {
-            bool moving = line.Running && line.Dwell <= 0 && (line.Returning || line.Cargo > 0);
+            bool moving = line.Running && !line.Waiting && line.Dwell <= 0 && (line.Returning || line.Cargo > 0);
             double from = line.Position - body - (moving && line.Returning ? 1 : 0);
             double to = line.Position + body + (moving && !line.Returning ? 1 : 0);
             for (int k = Math.Max(0, (int)Math.Ceiling(from)); k <= Math.Min(line.Tiles.Length - 1, (int)Math.Floor(to)); k++)
@@ -270,18 +294,19 @@ internal sealed partial class ForestryLogistics
         }
     }
 
-    /// <summary>A truck already past the stop line of a crossing the train is about to run onto holds the train back.</summary>
+    /// <summary>A truck already past the stop line of a crossing the train is about to run onto, or a forest machine on it, holds the train back.</summary>
     private bool CrossingTaken(RailLine line, double old, double next)
     {
-        if (Vehicles == null) return false;
         const double body = TrainReach + .5;
         for (int k = Math.Max(0, (int)Math.Ceiling(next - body)); k <= Math.Min(line.Tiles.Length - 1, (int)Math.Floor(next + body)); k++)
-            if (Math.Abs(k - old) > body && terrain.IsRoadTile(line.Tiles[k]) && Vehicles.Occupies(line.Tiles[k])) return true;
+            if (Math.Abs(k - old) > body && terrain.IsRoadTile(line.Tiles[k]) && (Vehicles?.Occupies(line.Tiles[k]) == true ||
+                Machines.Exists(m => m.Path is { Length: > 0 } && m.Tile == line.Tiles[k]))) return true;
         return false;
     }
 
     private void AdvanceTrain(RailLine line, double dt)
     {
+        line.Waiting = false;
         if (!line.Running) return;
         if (line.Dwell > 0) { line.Dwell = Math.Max(0, line.Dwell - dt); return; }
         var mill = MillAt(line.To);
@@ -296,7 +321,8 @@ internal sealed partial class ForestryLogistics
         double end = line.Tiles.Length - 1;
         double old = line.Position;
         double next = Math.Clamp(old + (line.Returning ? -.8 : .65) * dt, 0, end);
-        if (MustWait(line, next) || CrossingTaken(line, old, next)) return;
+        if (line.Waiting = MustWait(line, next)) return;
+        if (CrossingTaken(line, old, next)) return;
         line.Position = next;
         RunningCosts += Gameplay.Evaluate("economy.fuelCost", Math.Abs(line.Position - old) * .35, Tuning[Tune.DieselPrice]);
         if (line.Returning && line.Position == 0) {

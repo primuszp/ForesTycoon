@@ -232,4 +232,111 @@ public sealed class RailBranchTests
         Assert.True(train.Delivered > 0);
         Assert.True(stopped, "the second truck waited at the closed crossing");
     }
+
+    // Two stretches shared head-on, with less than a train's length of own track between them.
+    [Fact]
+    public void TrainsMeetingBetweenTwoSharedStretchesDoNotWaitForEachOtherForEver()
+    {
+        using var world = Estate();
+        var l = world.Logistics;
+        RailLine Line(int landing, params int[] tiles)
+        {
+            l.StackAt(landing).Add(30, 450);
+            var line = new RailLine { From = landing, To = Mill, Tiles = tiles, Running = true };
+            l.Railways.Add(line);
+            return line;
+        }
+        var a = Line(TrunkLanding, 84, 85, 86, 87, 88, 89, 90, 91, 92);
+        var b = Line(BranchLanding, 137, 121, 105, 89, 73, 72, 71, 87, 103, 119, 135);
+        bool waited = false;
+        for (int i = 0; i < 30 * 200 && (a.Delivered == 0 || b.Delivered == 0); i++) {
+            world.Update(1d / 30);
+            waited |= a.Waiting || b.Waiting;
+        }
+        Assert.True(a.Delivered > 0 && b.Delivered > 0, $"stuck at {a.Position} and {b.Position}");
+        Assert.True(waited);
+    }
+
+    // A train waiting for timber stands over the first three tiles and would keep a crossing there closed all that time.
+    [Fact]
+    public void ALevelCrossingKeepsClearOfTheStations()
+    {
+        using var world = WithTrunk();
+        var l = world.Logistics;
+        // Over the trunk at (5, 5), one tile from the landing, and at (12, 6), next to the mill's dock.
+        world.QueueRoadPath(69, 101, false, RoadPaving.Macadam);
+        world.QueueRoadPath(119, 117, false, RoadPaving.Macadam);
+        world.ExecutePendingCommands();
+        Assert.False(world.Map.IsRoadTile(85));
+        Assert.True(world.Map.IsRoadTile(118)); // four tiles from the landing
+
+        // A track over the estate road at (10, 2) with a landing beside its end.
+        Assert.True(l.PlaceStack(177), l.Status);
+        Build(world, l.PlanTrack(161, 163));
+        Assert.Contains("átjáró", l.PlanStation(161, 177).Problem);
+        // Extending a track that has its landing over the road is refused as well.
+        Assert.True(l.PlaceStack(145), l.Status);
+        Build(world, l.PlanTrack(129, 128));
+        Build(world, l.PlanStation(129, 145));
+        var over = l.PlanTrack(128, 160);
+        Assert.True(over.Problem == null || !over.Tiles.Any(world.Map.IsRoadTile));
+    }
+
+    [Fact]
+    public void TheBarrierSwingsDownForATrainAndUpAgainAndStaysUpForOneHeldForTrack()
+    {
+        using var world = WithTrunk();
+        var l = world.Logistics;
+        world.QueueRoadPath(116, 120, false, RoadPaving.Macadam);
+        l.StackAt(TrunkLanding).Add(6, 90);
+        world.QueueRailService(TrunkLanding, true);
+        world.ExecutePendingCommands();
+        const int crossing = 118;
+        Assert.Equal(0, l.BarrierClosure(crossing));
+        bool between = false, down = false;
+        for (int i = 0; i < 30 * 200 && !(down && l.BarrierClosure(crossing) == 0); i++) {
+            world.Update(1d / 30);
+            float closure = l.BarrierClosure(crossing);
+            Assert.InRange(closure, 0, 1);
+            between |= closure is > 0 and < 1;
+            down |= closure == 1;
+        }
+        Assert.True(between && down);
+        Assert.Equal(0, l.BarrierClosure(crossing));
+    }
+
+    [Fact]
+    public void AStationBesideACompartmentPlacesItsLanding()
+    {
+        using var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        world.Forest.Clear();
+        var l = world.Logistics;
+        Assert.True(l.DefineCompartment([164, 180, 181, 165]), l.Status);
+        var (tile, end, beyond) = l.Compartments[0].Tiles.SelectMany(t => new[] { 1, -1 }.Select(d => (t, t + d, t + 2 * d)))
+            .First(c => l.CompartmentAt(c.Item2) == null && l.CompartmentAt(c.Item3) == null && c.Item3 / 16 == c.t / 16);
+        Build(world, l.PlanTrack(end, beyond));
+        var plan = l.PlanStation(end, tile);
+        Assert.Equal(tile, plan.From);
+        Assert.Null(l.StackAt(tile));
+        Build(world, plan);
+        Assert.NotNull(l.StackAt(tile));
+        Assert.Equal(tile, Assert.Single(l.UnfinishedTracks).From);
+
+        using var save = new MemoryStream();
+        world.Save(save);
+        save.Position = 0;
+        world.Load(save);
+        world.ExecutePendingCommands();
+        Assert.Equal(tile, Assert.Single(world.Logistics.UnfinishedTracks).From);
+    }
+
+    [Fact]
+    public void ThePlanNamesItsSwitchesAndDiamonds()
+    {
+        using var world = WithTrunk();
+        var l = world.Logistics;
+        Assert.Equal([(Switch, false)], l.PlanTrack(Switch, 147).Junctions);
+        Assert.Equal([(118, true)], l.PlanTrack(116, 121).Junctions);
+        Assert.Empty(l.PlanTrack(161, 164).Junctions);
+    }
 }

@@ -131,6 +131,15 @@ internal sealed partial class ForestryLogistics
         AllTracks.Any(l => l.From >= 0 && Array.IndexOf(l.Tiles, tile) is int k && k >= 0 && k < SwitchClearance)
             ? "A váltó és a keresztezés legalább három csempére legyen a rakodó állomástól." : null;
 
+    internal const string CrossingNearStation = "Vasúti átjáró legalább három csempére legyen az állomástól.";
+
+    // A train standing at a station covers this much of its track; a level crossing there would stay closed all that time.
+    private static bool AtStation(int[] tiles, int from, int to, int k) =>
+        k >= 0 && (from >= 0 && k < SwitchClearance || to >= 0 && k >= tiles.Length - SwitchClearance);
+
+    /// <summary>Whether a track tile lies under a train standing at a station.</summary>
+    internal bool NearStation(int tile) => AllTracks.Any(l => AtStation(l.Tiles, l.From, l.To, Array.IndexOf(l.Tiles, tile)));
+
     internal RailPlan PlanTrack(int start, int end, RoadBend bend = RoadBend.Natural)
     {
         int[] stroke = [];
@@ -143,6 +152,7 @@ internal sealed partial class ForestryLogistics
         if (left != null && left == right) return Reject("A pálya nem zárható hurokká.");
         var moves = TrackMoves();
         int joinStart = -1, joinEnd = -1, switches = 0, added = 0;
+        var junctions = new List<(int, bool)>();
         for (int i = 0; i < stroke.Length; i++) {
             int tile = stroke[i];
             bool first = i == 0, last = i == stroke.Length - 1;
@@ -174,6 +184,7 @@ internal sealed partial class ForestryLogistics
             }
             problem ??= NearLanding(tile);
             if (problem != null) return Reject(problem, tile);
+            junctions.Add((tile, !first && !last));
         }
         if (added == 0) return Reject("Ez a szakasz már megvan.");
         bool extends = left != null || right != null;
@@ -190,12 +201,15 @@ internal sealed partial class ForestryLogistics
         if (left is { From: >= 0 } && right is { From: >= 0 } || left is { To: >= 0 } && right is { To: >= 0 })
             return Reject("Két azonos típusú állomás nem köthető össze.");
         if (left is { To: >= 0 } || right is { From: >= 0 }) tiles.Reverse();
+        var laid = tiles.ToArray();
+        int from = Math.Max(left?.From ?? -1, right?.From ?? -1), to = Math.Max(left?.To ?? -1, right?.To ?? -1);
+        foreach (int tile in stroke)
+            if (terrain.IsRoadTile(tile) && AtStation(laid, from, to, Array.IndexOf(laid, tile))) return Reject(CrossingNearStation, tile);
         var heights = new Dictionary<int, int>();
         int obstacle = terrain.FirstInvalidRailTile(tiles, heights);
         if (obstacle >= 0) return Reject(IsRail(obstacle) ? "A meglévő sín ágyazata ezt a csatlakozást nem engedi." : "Ide nem építhető töltés. Válassz másik nyomvonalat.", obstacle);
         int foundations = terrain.FoundationTiles(stroke.Where(t => !IsRail(t)), heights);
-        return new(Math.Max(left?.From ?? -1, right?.From ?? -1), Math.Max(left?.To ?? -1, right?.To ?? -1),
-            tiles.ToArray(), RailCost(added,0) + foundations * Tuning[Tune.RailFoundationCost] + switches * Tuning[Tune.RailSwitchCost], Edit: new(start,end,false,bend)) { BedHeights = heights };
+        return new(from, to, laid, RailCost(added,0) + foundations * Tuning[Tune.RailFoundationCost] + switches * Tuning[Tune.RailSwitchCost], Edit: new(start,end,false,bend)) { BedHeights = heights, Junctions = junctions.ToArray() };
     }
 
     internal double StationCost => RailCost(0,1);
@@ -207,6 +221,9 @@ internal sealed partial class ForestryLogistics
         for (int i = 0; i < n; i++) {
             int tile = targets[i];
             if (from < 0 && StackAt(tile) != null && RailGradeAllowed(endpoint,tile) && !AllTracks.Any(p => p.From == tile))
+                targets[count++] = tile;
+            // A compartment beside the track: the station marks its landing there.
+            else if (from < 0 && StackAt(tile) == null && CompartmentAt(tile) != null && RailGradeAllowed(endpoint,tile) && CanPlaceStack(tile, railAccess: true))
                 targets[count++] = tile;
             else if (to < 0 && MillAt(tile) is { AcceptsWood: true } mill && !targets[..count].Contains(mill.TileId))
                 targets[count++] = mill.TileId;
@@ -222,11 +239,13 @@ internal sealed partial class ForestryLogistics
         Span<int> options = stackalloc int[4];
         int n = StationTargets(endpoint, line.From, line.To, options);
         facility = MillAt(facility)?.TileId ?? facility;
-        if (!options[..n].Contains(facility)) return Reject("A pályavég mellé szabad sarang vagy fát fogadó üzem kell.");
-        bool loading = StackAt(facility) != null;
+        if (!options[..n].Contains(facility)) return Reject("A pályavég mellé szabad sarang, erdőrészlet vagy fát fogadó üzem kell.");
+        bool loading = MillAt(facility) == null;
         if (loading && (endpoint == line.Tiles[0] ? line.Tiles : line.Tiles.Reverse()).Take(SwitchClearance).Any(t => RailLinks(t) > 2))
             return Reject("A rakodó állomás legalább három csempére legyen a váltótól.");
         var tiles = (endpoint == line.Tiles[0]) == loading ? line.Tiles.ToArray() : line.Tiles.Reverse().ToArray();
+        for (int k = 0; k < tiles.Length; k++)
+            if (terrain.IsRoadTile(tiles[k]) && AtStation(tiles, loading ? facility : -1, loading ? -1 : facility, k)) return Reject(CrossingNearStation);
         return new(loading ? facility : line.From, loading ? line.To : facility, tiles, StationCost,
             Edit: new(endpoint,facility,true));
     }

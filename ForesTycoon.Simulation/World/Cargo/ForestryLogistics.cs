@@ -41,6 +41,7 @@ namespace ForesTycoon
             Gameplay = GameplayProgram.Default;
             this.terrain=terrain;this.forest=forest;
             terrain.GroundReserved = id => StackAt(id) != null;
+            terrain.CrossingRefused = NearStation;
             terrain.VegetationOccupied = forest.HasPhysicalObjects;
             terrain.MobileOccupied = id => Machines.Exists(m => m.Path is { Length: > 0 } && m.Tile == id)
                 || Vehicles?.Vehicles.Any(v => { v.GetSegment(v.RoutePosition, out int from, out int to, out float fraction); return (fraction < .5f ? from : to) == id; }) == true;
@@ -385,6 +386,7 @@ namespace ForesTycoon
             MarkSharedTrack();
             foreach (var line in Railways) { AdvanceTrain(line, seconds); yield return 1; }
             CloseCrossings();
+            SwingBarriers(seconds);
             foreach (int unit in UpdateForestersWork(seconds)) yield return unit;
         }
     }

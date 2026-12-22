@@ -118,7 +118,7 @@ sealed partial class Viewport
         ImGui.PushID(line.From);
         var stack = logistics.StackAt(line.From);
         ImGui.SeparatorText($"Rakodó #{stack.Id} → Üzem #{line.To}");
-        string status = !line.Running ? "Szünetel" : line.Returning ? "Vissza a rakodóra" :
+        string status = !line.Running ? "Szünetel" : line.Waiting ? "Vár a szabad pályára" : line.Returning ? "Vissza a rakodóra" :
             line.Cargo == 0 ? "Rakományra vár" : line.Position == 0 ? "Rakodás" :
             line.Position == line.Tiles.Length - 1 ? "Átvételre vár" : "Szállítás";
         ImGui.TextColored(line.Running ? HudTheme.Good : HudTheme.AmberAccent, status);
@@ -186,12 +186,13 @@ sealed partial class Viewport
             }
             if (ImGui.Button("Mégse")) stationChoice = -1;
         } else ImGui.TextWrapped(stations
-            ? "Kattints egy szabad pályavégre a sarang vagy a faanyagot fogadó üzem mellett."
+            ? "Kattints egy szabad pályavégre a sarang, az erdőrészlet vagy a faanyagot fogadó üzem mellett."
             : "Húzd a sínt szabad terepen: a következő szakasz az előző végéből indul. Tab: másik kanyar · Esc vagy jobb klikk: lánc vége.");
     }
 
     private string StationName(int id) => world.Logistics.StackAt(id) is { } stack
-        ? $"Rakodóállomás · Sarang #{stack.Id}" : $"Fogadóállomás · Üzem #{id}";
+        ? $"Rakodóállomás · Sarang #{stack.Id}"
+        : world.Logistics.CompartmentAt(id) is { } parcel ? $"Rakodóállomás · Erdőrészlet #{parcel.Number} új sarangja" : $"Fogadóállomás · Üzem #{id}";
 
     private int StationOptions(int tile, Span<int> targets)
     {
@@ -210,7 +211,7 @@ sealed partial class Viewport
         int count = StationOptions(end,targets);
         stationChoice = count > 1 ? end : -1;
         if (count == 1) QueueRailEdit(world.Logistics.PlanStation(end,targets[0]));
-        else if (count == 0) ShowToast("Szabad pályavéget válassz egy megfelelő sarang vagy üzem mellett.", HudTheme.Bad, end);
+        else if (count == 0) ShowToast("Szabad pályavéget válassz egy sarang, erdőrészlet vagy fát fogadó üzem mellett.", HudTheme.Bad, end);
     }
 
     private void QueueRailEdit(RailPlan plan)
@@ -254,7 +255,7 @@ sealed partial class Viewport
             bool valid = count > 0;
             world.Orders.Hover = tile;
             world.Orders.HoverState = valid ? OrderTargetState.Valid : OrderTargetState.Invalid;
-            string hint = !valid ? "Szabad pályavég és szomszédos sarang vagy üzem kell" :
+            string hint = !valid ? "Szabad pályavég és szomszédos sarang, erdőrészlet vagy üzem kell" :
                 $"{(count == 1 ? StationName(targets[0]) : "Állomás kiválasztása")} · {l.StationCost:N0} eFt";
             PlaceWorldLabel(tile, hint, valid ? SelectionStyle.Sand : SelectionStyle.Clay, out _);
             return;
@@ -283,6 +284,8 @@ sealed partial class Viewport
             plan.Problem is { } problem ? (plan.Obstacle >= 0 ? problem + "\nTab: másik kanyar" : problem)
                 : $"Sínpálya · {StrokeLength(plan.Tiles.Length)} · {plan.Cost:N0} eFt", tint, out _);
         if (plan.Problem != null) return;
+        foreach (var (junction, diamond) in plan.Junctions)
+            if (junction != tile) PlaceWorldLabel(junction, diamond ? "Vágánykeresztezés" : "Kitérő", TruckColour, out _);
         if (plan.From < 0) ShowConnection(plan.Tiles[0]);
         if (plan.To < 0) ShowConnection(plan.Tiles[^1]);
 

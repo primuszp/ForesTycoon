@@ -116,6 +116,9 @@ internal sealed class RailwayTrack
             new Vector4(Vector3.Cross(forward, left) * tile, 0), new Vector4((front + rear) * .5f, 1));
     }
 
+    /// <summary>At the rail heads in the middle of tile <paramref name="i"/>: X along the rails, Y along the crossing road.</summary>
+    internal Matrix4 Crossing(int i) => Frame(sections[i * Steps + Steps / 2 - 1].Head, sections[i * Steps + Steps / 2 + 1].Head);
+
     internal (Matrix4 Engine, Matrix4 Wagon) Train(double position)
     {
         // Reserve room for the two overhangs at both buffer stops. The locomotive pulls
