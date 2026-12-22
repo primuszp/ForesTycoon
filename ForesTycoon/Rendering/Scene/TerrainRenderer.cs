@@ -209,10 +209,6 @@ namespace ForesTycoon
         {
             pipeline.Add(RenderLayer.TerrainBase, "terrain-base", _ => DrawSurface(SurfaceKind.Ground, terrain.DrawTerrainBase));
             pipeline.Add(RenderLayer.TerrainSkirts, "terrain-skirts", _ => DrawSurface(SurfaceKind.Skirt, terrain.DrawSkirts));
-            pipeline.Add(RenderLayer.CloudBackdrop, "clouds", _ => {
-                if (graphics.Enhanced && graphics.Weather && graphics.Clouds)
-                    clouds.Draw(weatherSurface, weather, graphics);
-            });
             pipeline.Add(RenderLayer.Fish, "fish", context => content.DrawFish(terrain, graphics, context));
             pipeline.Add(RenderLayer.WaterSurface, "water-surface", context => DrawSurface(SurfaceKind.Water, () => terrain.DrawWater(context, ShowTileGrid)));
             pipeline.Add(RenderLayer.WaterWalls, "water-walls", context => DrawSurface(SurfaceKind.Water, () => terrain.DrawWaterWalls(context)));
@@ -275,7 +271,7 @@ namespace ForesTycoon
                 }));
             pipeline.Add(RenderLayer.Effects, "cloud-wisps", _ => {
                 if (graphics.Enhanced && graphics.Weather && graphics.Clouds)
-                    clouds.DrawOverScene(weatherSurface, weather, graphics);
+                    clouds.Draw(weatherSurface, weather, graphics);
             }, writesDepth: false);
             pipeline.Add(RenderLayer.Weather, "weather", context =>
             {

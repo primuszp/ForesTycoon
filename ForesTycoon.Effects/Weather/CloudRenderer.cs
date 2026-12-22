@@ -12,8 +12,6 @@ namespace ForesTycoon.Effects
         internal CloudRenderer(ICloudRenderBackend backend = null) => this.backend = backend ?? EffectRenderBackends.Current.CreateClouds();
         internal void Draw(IWeatherSurface surface, WeatherVisualState weather, IWeatherSettings settings) =>
             Measure(settings, () => backend.Draw(surface, weather, settings));
-        internal void DrawOverScene(IWeatherSurface surface, WeatherVisualState weather, IWeatherSettings settings) =>
-            Measure(settings, () => backend.DrawOverScene(surface, weather, settings));
         private void Measure(IWeatherSettings settings, Action draw) {
             ObjectDisposedException.ThrowIf(disposed, this);
             ArgumentNullException.ThrowIfNull(settings);

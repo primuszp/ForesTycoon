@@ -14,9 +14,7 @@ namespace ForesTycoon.Effects.OpenGl
         private bool disposed;
         private int steps;
         public EffectMetrics Metrics => new(0, steps, 0, 0, 0);
-        public void Draw(IWeatherSurface surface, WeatherVisualState weather, IWeatherSettings settings) => Draw(surface, weather, settings, false);
-        public void DrawOverScene(IWeatherSurface surface, WeatherVisualState weather, IWeatherSettings settings) => Draw(surface, weather, settings, true);
-        private void Draw(IWeatherSurface surface, WeatherVisualState weather, IWeatherSettings settings, bool overScene)
+        public void Draw(IWeatherSurface surface, WeatherVisualState weather, IWeatherSettings settings)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             owner.Check();
@@ -36,16 +34,11 @@ namespace ForesTycoon.Effects.OpenGl
             GL.Uniform2(GlProgram.Uniform(program, "cloud_offset"), weather.CloudOffset);
             using(RenderDevice.CreateStateScope().Enable(RenderCapability.DepthTest).Disable(RenderCapability.CullFace).AlphaBlend().DepthWrite(false))
             {
-                // Opaque terrain already populated the depth buffer. Only uncovered
-                // backdrop samples need the full cloud integration, including at MSAA edges.
                 GL.GetInteger(GetPName.DepthFunc, out int previousDepth);
-                GL.DepthFunc(DepthFunction.Equal);
+                // The grid lies on the far plane: clouds drift over the model only, never over the empty backdrop.
+                GL.DepthFunc(DepthFunction.Greater);
                 try {
                     GL.BindVertexArray(vao);
-                    // Over the scene: low clouds drifting across the diorama itself, the same field thinned to scattered
-                    // translucent wisps so the table stays readable; denser and darker in storms.
-                    if (overScene) GL.DepthFunc(DepthFunction.Always);
-                    GL.Uniform1(GlProgram.Uniform(program, "over_scene"), overScene ? 1f : 0f);
                     // Integrate the low-frequency volume on a grid. The depth test still
                     // clips its interpolated colour against every covered terrain sample.
                     GL.GetInteger(GetPName.Viewport, viewport);
@@ -72,7 +65,7 @@ uniform vec2 grid;
 out vec4 cloud;
 uniform mat4 inverse_camera;
 uniform vec4 climate;
-uniform float height, over_scene;
+uniform float height;
 uniform vec2 cloud_offset;
 uniform int steps;
 float hash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -104,7 +97,8 @@ void main(){
         q.xy-=cloud_offset/42.0;
         // The same coverage field drives the ground shadow shader.
         float coverage=cloudNoise2(q.xy)*0.65+cloudNoise2(q.xy*2.03)*0.25+cloudNoise2(q.xy*4.1)*0.1;
-        float threshold=mix(0.28,0.6-0.12*climate.y,over_scene);
+        // Scattered translucent wisps keep the model readable; denser and darker in storms.
+        float threshold=0.6-0.12*climate.y;
         if(coverage<=threshold) continue;
         float n=cloudNoise3(q)*0.65+cloudNoise3(q*2.03)*0.25+cloudNoise3(q*4.1)*0.1;
         float density=smoothstep(threshold,0.72,coverage)*(0.65+0.35*n)*climate.x;
@@ -118,10 +112,9 @@ void main(){
 }", @"#version 330 core
 in vec4 cloud;
 uniform vec4 climate;
-uniform float over_scene;
 out vec4 output_color;
 void main(){
-    output_color=vec4(cloud.rgb/max(cloud.a,0.001),cloud.a*mix(0.72,0.34+0.2*climate.y,over_scene));
+    output_color=vec4(cloud.rgb/max(cloud.a,0.001),cloud.a*(0.34+0.2*climate.y));
 }");
             vao=GL.GenVertexArray();
         }
