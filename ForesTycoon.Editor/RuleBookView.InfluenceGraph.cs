@@ -68,7 +68,7 @@ internal sealed partial class RuleBookView
         if (effect.Mode == "set") return "= " + amount + (t.AmountScale != 1 ? " × " + RuleSentence.Number(t.AmountScale) : "");
         if (effect.Mode == "approach") return "Cél: " + (t.Decrease ? "− " : "+ ") + amount;
         string unit = FieldUnit(scope, effect.Target);
-        return (t.Decrease ? "– " : "+ ") + amount + (unit.Length == 0 || unit == "0–1" ? "" : " " + unit) + (scope == "passage" ? " / áthaladás" : effect.Influence.PerYear ? " / év" : " / lépés");
+        return (t.Decrease ? "– " : "+ ") + amount + (unit.Length == 0 || unit == "0–1" ? "" : " " + unit) + (scope == "passage" ? " / áthaladás" : RuleSentence.Per(effect.Influence.Pace));
     }
 
     /// <summary>
@@ -321,7 +321,7 @@ internal sealed partial class RuleBookView
             var p = Target(i); var effect = rule.Effects[i];
             string mode = effect.Mode == "action" ? "művelet" : effect.Mode == "approach" ? $"közelít · {RuleSentence.Number(effect.ApproachPerYear)} / év" : effect.Mode == "set" ? "beállítja"
                 : effect.Mode == "flow" ? "áramlás › " + (effect.To.Length == 0 ? "ki a rendszerből" : FieldTitle(rule.Scope, effect.To))
-                : rule.Schedule == "passage" ? "változtatja / áthaladás" : effect.Influence.PerYear ? "változtatja / év" : "változtatja / lépés";
+                : rule.Schedule == "passage" ? "változtatja / áthaladás" : "változtatja" + RuleSentence.Per(effect.Influence.Pace);
             string range = effect.Mode is "action" or "flow" ? "" : FieldRange(rule.Scope, effect.Target);
             bool over = Hit(p, TargetSize(i)), dropping = over && (dragging || pending);
             Box(p, TargetSize(i), dropping ? EditorStyle.Selection : EditorStyle.U(EditorStyle.OutputKind), ObjectDisplay(rule.Scope, FieldObject(rule.Scope, effect.Target)), EditorStyle.TextMuted,

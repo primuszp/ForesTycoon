@@ -37,6 +37,9 @@ public sealed class RuleSentence
     public static string Number(double v) =>
         Math.Abs(v) >= 100 ? v.ToString("#,0.#", Hu) : Math.Abs(v) >= 1 ? v.ToString("0.##", Hu) : v.ToString("0.####", Hu);
 
+    /// <summary>“ / óra”: the time a strength is given for, after its unit.</summary>
+    public static string Per(InfluencePace pace) => pace switch { InfluencePace.Year => " / év", InfluencePace.Hour => " / óra", _ => " / lépés" };
+
     /// <summary>“a” or “az”, as the following word needs.</summary>
     public static string Article(string next)
     {
@@ -107,8 +110,9 @@ public sealed class RuleSentence
         t.AmountField.Length > 0 ? Parameter(t.AmountField) + (t.AmountScale != 1 ? $" × {Number(t.AmountScale)}" : "") : Value(t.Amount, target);
 
     /// <summary>The connection, without the “Minden út esetén” opening.</summary>
-    public string Clause(RuleEffect effect, InfluenceTerm t, bool perYear)
+    public string Clause(RuleEffect effect, InfluenceTerm t, InfluencePace pace)
     {
+        string often = pace switch { InfluencePace.Year => "évente", InfluencePace.Hour => "óránként", _ => occurrence };
         var parts = new List<string>();
         string target = The(effect.Target);
         if (effect.Mode == "action") parts.Add($"megtörténik {target}");
@@ -118,9 +122,9 @@ public sealed class RuleSentence
             // “a felszíni vízből évente 5 mm áramlik a szomszéd csempék gyökérzóna vizébe”
             string from = effect.Target.Length == 0 ? "kívülről" : $"{The(effect.Target)} készletéből";
             string into = effect.To.Length == 0 ? "a rendszeren kívülre" : $"{The(effect.To)} készletébe" + (effect.Spread == "downhill" ? " (lejtés szerint elosztva)" : "");
-            parts.Add($"{from} {(perYear ? "évente" : occurrence)} {Amount(t, effect.Target.Length > 0 ? effect.Target : effect.To)} {(t.Decrease ? "kevesebb" : "")} áramlik {into}".Replace("  ", " "));
+            parts.Add($"{from} {often} {Amount(t, effect.Target.Length > 0 ? effect.Target : effect.To)} {(t.Decrease ? "kevesebb" : "")} áramlik {into}".Replace("  ", " "));
         }
-        else parts.Add($"{target} {(perYear ? "évente" : occurrence)} {Amount(t, effect.Target)} értékkel {(t.Decrease ? "csökken" : "nő")}");
+        else parts.Add($"{target} {often} {Amount(t, effect.Target)} értékkel {(t.Decrease ? "csökken" : "nő")}");
         // Conditions that gate the whole connection read last, as “ha …”; factors read as manners.
         var gates = t.Factors.Where(f => f.Shape == "step").Select(Factor).ToList();
         parts.AddRange(t.Factors.Where(f => f.Shape != "step").Select(Factor));
@@ -132,7 +136,7 @@ public sealed class RuleSentence
 
     /// <summary>One connection as a full sentence.</summary>
     public string Term(RuleEffect effect, InfluenceTerm t) =>
-        (t.Enabled ? "" : "(Kikapcsolva) ") + Capital($"minden {element} esetén {Clause(effect, t, effect.Influence?.PerYear ?? false)}.");
+        (t.Enabled ? "" : "(Kikapcsolva) ") + Capital($"minden {element} esetén {Clause(effect, t, effect.Influence?.Pace ?? InfluencePace.Step)}.");
 
     /// <summary>The whole rule: one line per connection, then how they combine.</summary>
     public IReadOnlyList<string> Rule(WorldRule rule)

@@ -93,10 +93,12 @@ internal sealed partial class RuleBookView
                 else if (rule.Schedule != "growth" && effect.Mode is ("add" or "flow"))
                 {
                     ImGui.TextUnformatted("Mennyi idő alatt?");
-                    int pace = influence.PerYear ? 0 : 1;
-                    ImGui.RadioButton("Egy erdőév alatt", ref pace, 0); ImGui.SameLine(); ImGui.RadioButton("Minden lépésben", ref pace, 1);
-                    if (pace != (influence.PerYear ? 0 : 1)) { EditEffect(e => e.Influence.PerYear = pace == 0); changed = true; }
-                    EditorStyle.Text(HudTheme.Muted, influence.PerYear
+                    int pace = (int)influence.Pace;
+                    ImGui.RadioButton("Egy erdőév alatt", ref pace, 0); ImGui.RadioButton("Egy óra alatt", ref pace, 1); ImGui.RadioButton("Minden lépésben", ref pace, 2);
+                    if (pace != (int)influence.Pace) { EditEffect(e => e.Influence.Pace = (InfluencePace)pace); changed = true; }
+                    EditorStyle.Text(HudTheme.Muted, influence.Pace == InfluencePace.Hour
+                        ? "Az erősség a környezet órájának egy órájára vonatkozik, mint az eső vagy a párolgás mértéke; a játék az eltelt idővel arányos részét alkalmazza."
+                        : influence.Pace == InfluencePace.Year
                         ? "Az erősség egy teljes erdőévre vonatkozik; a játék minden lépésben az eltelt idővel arányos részét alkalmazza. Ajánlott: így a játék sebessége nem változtat a hatáson."
                         : "Az erősség minden szabálylépésben (0,5 játékmásodperc) teljes egészében hat. Csak számlálókhoz és kapcsolókhoz ajánlott.");
                 }
@@ -154,7 +156,7 @@ internal sealed partial class RuleBookView
                                 else
                                 {
                                     string unit = FieldUnit(rule.Scope, effect.Target);
-                                    string per = effect.Mode == "add" ? rule.Schedule == "passage" ? " / áthaladás" : influence.PerYear ? " / erdőév" : " / lépés" : "";
+                                    string per = effect.Mode is "add" or "flow" ? rule.Schedule == "passage" ? " / áthaladás" : RuleSentence.Per(influence.Pace) : "";
                                     Number((effect.Mode == "action" ? "Súly" : "Mennyiség" + (unit.Length > 0 && unit != "0–1" ? $" ({unit}{per})" : per)) + "##amount", term.Amount, v => EditTerm(t => t.Amount = Math.Max(0, v)));
                                     if (effect.Mode == "add" && rule.Schedule != "passage" && FieldRange(rule.Scope, effect.Target) == "0–1")
                                     {
@@ -163,7 +165,7 @@ internal sealed partial class RuleBookView
                                         foreach (var (label, amount) in new[] { ("20 év", .05), ("10 év", .1), ("5 év", .2), ("2 év", .5), ("1 év", 1.0) })
                                         {
                                             ImGui.SameLine();
-                                            if (ImGui.SmallButton(label + "##preset")) { EditTerm(t => t.Amount = amount); EditEffect(e => e.Influence.PerYear = true); changed = true; }
+                                            if (ImGui.SmallButton(label + "##preset")) { EditTerm(t => t.Amount = amount); EditEffect(e => e.Influence.Pace = InfluencePace.Year); changed = true; }
                                         }
                                     }
                                 }

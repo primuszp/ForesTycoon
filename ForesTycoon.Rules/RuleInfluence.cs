@@ -6,6 +6,9 @@ using System.Linq;
 
 namespace ForesTycoon.Rules;
 
+/// <summary>What time a strength is given for.</summary>
+public enum InfluencePace { Year, Hour, Step }
+
 /// <summary>Composable, formula-free effect. The compiler and the editor share this saved representation.</summary>
 public sealed class RuleInfluence
 {
@@ -13,6 +16,13 @@ public sealed class RuleInfluence
     public bool PerYear { get; set; } = true;
     /// <summary>The strength is per hour of the environment's clock (rain, evaporation and other water rates are hourly).</summary>
     public bool PerHour { get; set; }
+    /// <summary>The two saved flags as one choice; the hourly flag wins, as in <see cref="Compile"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public InfluencePace Pace
+    {
+        get => PerHour ? InfluencePace.Hour : PerYear ? InfluencePace.Year : InfluencePace.Step;
+        set { PerHour = value == InfluencePace.Hour; PerYear = value != InfluencePace.Step; }
+    }
     public List<InfluenceTerm> Terms { get; set; } = new();
     internal static string Number(double v) => v.ToString("0.###############################", CultureInfo.InvariantCulture);
     internal static string Field(string name)
@@ -30,7 +40,7 @@ public sealed class RuleInfluence
         string result = terms.Count == 0 ? "0" : Combine == "sum" ? string.Join(" + ", terms.Select(t => t.Compile()))
             : terms.Select(t => t.Compile()).Aggregate((a, b) => $"{(Combine == "maximum" ? "max" : "min")}({a}; {b})");
         return "(" + result + ")"
-            + (PerHour ? " * deltaYears * world.hoursPerYear" : PerYear ? " * deltaYears" : "");
+            + Pace switch { InfluencePace.Hour => " * deltaYears * world.hoursPerYear", InfluencePace.Year => " * deltaYears", _ => "" };
     }
 }
 

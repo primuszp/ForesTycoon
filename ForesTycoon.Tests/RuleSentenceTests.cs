@@ -23,6 +23,16 @@ public sealed class RuleSentenceTests
             Road.Term(effect, effect.Influence.Terms[0]));
     }
 
+    [Theory]
+    [InlineData("add", "Minden út esetén az állapot óránként 0,05 értékkel csökken.")]
+    [InlineData("flow", "Minden út esetén az állapot készletéből óránként 0,05 kevesebb áramlik a rendszeren kívülre.")]
+    public void AnHourlyStrengthReadsAsHourly(string mode, string expected)
+    {
+        // The shipped water rules store both flags; the hourly one decides.
+        var effect = new RuleEffect { Target = "condition", Mode = mode, Influence = new() { PerYear = true, PerHour = true, Terms = { new() { Amount = .05 } } } };
+        Assert.Equal(expected, Road.Term(effect, effect.Influence.Terms[0]));
+    }
+
     [Fact]
     public void ParametersScaledFactorsAndTheWholeRuleAreNamed()
     {

@@ -19,6 +19,20 @@ public class RuleInfluenceTests
         return r;
     }
 
+    [Theory]
+    [InlineData(InfluencePace.Year, "(0) * deltaYears")]
+    [InlineData(InfluencePace.Hour, "(0) * deltaYears * world.hoursPerYear")]
+    [InlineData(InfluencePace.Step, "(0)")]
+    public void ChoosingAPaceAlwaysTakesEffectAndIsSavedInTheTwoFlagsOnly(InfluencePace pace, string compiled)
+    {
+        var influence = new RuleInfluence { PerYear = true, PerHour = true };
+        Assert.Equal(InfluencePace.Hour, influence.Pace);
+        influence.Pace = pace;
+        Assert.Equal(pace, influence.Pace); Assert.Equal(compiled, influence.Compile());
+        string json = JsonSerializer.Serialize(influence);
+        Assert.DoesNotContain("Pace", json); Assert.Equal(pace, JsonSerializer.Deserialize<RuleInfluence>(json)!.Pace);
+    }
+
     [Fact]
     public void StumpGraphAccumulatesChosenSourcePersistsAndRemovesOnlyAtChosenThreshold()
     {

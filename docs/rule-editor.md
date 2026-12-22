@@ -206,7 +206,9 @@ forwarderre; a **Vissza a típusszabályra** megszünteti.
 | **Áramoltat egyik készletből a másikba** | Amennyi az egyikből elfogy, annyi a másikba kerül. |
 
 **Mennyi idő alatt?** Az **Egy erdőév alatt** az ajánlott: a játék minden lépésben az eltelt idővel arányos
-részt alkalmazza. A **Minden lépésben** a teljes erősséget adja lépésenként, számlálókhoz való.
+részt alkalmazza. Az **Egy óra alatt** ugyanígy arányos, de a környezet órájának egy órájára szól; a
+vízháztartás szabályai ezt használják. A **Minden lépésben** a teljes erősséget adja lépésenként,
+számlálókhoz való. Váltáskor a szám nem számolódik át.
 
 **Erősség és feltétel.** Az erősség **Saját szám** vagy egy **Tulajdonságból** olvasott érték. Egy
 kapcsolat legfeljebb nyolc feltételt kaphat, és mindegyiknek teljesülnie kell; „vagy” esetén vegyél fel
@@ -274,7 +276,7 @@ A csempe vízkészletei csak ezeken az áramlásokon keresztül változnak:
 | Mélybe szivárgás és alaplefolyás | gyökérzóna → mélyvíz → ki |
 | Felszíni lefolyás | felszín → alacsonyabb szomszédok, a pálya szélén ki |
 
-Ezeknek a szabályoknak az erőssége **óránkénti**, bár a szerkesztő jelenleg erdőévet ír melléjük.
+Ezeknek a szabályoknak az erőssége **óránkénti**.
 A szél általi hóhordást a motor végzi. A vízmérleg zárt: minden be- és kilépő mennyiség könyvelődik.
 
 ### Témák részletesen
