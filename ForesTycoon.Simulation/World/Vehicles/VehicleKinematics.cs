@@ -155,7 +155,7 @@ internal sealed class VehicleKinematics
             double ds = distance / steps;
             var step = way * (ds / way.Length);
             for (int i = 0; i < steps; i++) {
-                double turn = Math.Clamp(Wrap(heading - pose[lead].Yaw), -TurnPerMetre * ds, TurnPerMetre * ds);
+                double turn = Math.Clamp(Wrap(heading - pose[lead].Yaw) / (steps - i), -TurnPerMetre * ds, TurnPerMetre * ds);
                 bend += turn;
                 pose[lead] = new(pose[lead].Axle + step, Wrap(pose[lead].Yaw + turn));
                 if (articulated) Trail(pose, lead);
