@@ -72,7 +72,8 @@ internal sealed class RailwayRenderer : IDisposable
                 if (!textured || engine == null) StandIn(front, locomotive: true);
                 if (!textured || wagon == null) StandIn(rear, locomotive: false);
                 Couple(front, rear);
-                Timber(rear, line.Cargo / RailLine.Capacity);
+                Timber(rear, line.Timber / RailLine.Capacity);
+                if (line.Supply is { } goods) Pallets(rear, -.33f, .33f, .125f, .148f, .16f, line.Cargo / RailLine.Capacity, Tint(goods));
             });
         }
     }

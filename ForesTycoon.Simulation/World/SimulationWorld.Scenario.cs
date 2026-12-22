@@ -217,7 +217,7 @@ namespace ForesTycoon
             foreach (var rail in scenario.Railways) {
                 var plan = new WorkResult<RailPlan>();
                 foreach (int unit in Logistics.PlanRailwayWork(rail.From, rail.To, plan, allowNewStack: true)) yield return unit;
-                if (plan.Value.Problem != null || Logistics.StackAt(rail.From) == null && !Logistics.PlaceStack(rail.From)) {
+                if (plan.Value.Problem != null || Logistics.StackAt(rail.From) == null && Logistics.DepotAt(rail.From) == null && !Logistics.PlaceStack(rail.From)) {
                     SceneProblems.Add($"Kisvasút #{rail.From} → #{rail.To} · {plan.Value.Problem ?? Logistics.Status}");
                     continue;
                 }

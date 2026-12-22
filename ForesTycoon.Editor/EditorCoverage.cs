@@ -58,7 +58,7 @@ internal static class EditorCoverage
             ["Id"] = "Küldetések", ["Title"] = "Küldetések", ["Description"] = "Küldetések", ["Metric"] = "Küldetések",
             ["Comparison"] = "Küldetések", ["Target"] = "Küldetések", ["DeadlineYear"] = "Küldetések" },
         [typeof(RoadSegment)] = new Dictionary<string, string> { ["From"] = "Térkép · Utak és kisvasút", ["To"] = "Térkép · Utak és kisvasút", ["Surface"] = "Térkép · Utak és kisvasút" },
-        [typeof(RailwayConnection)] = new Dictionary<string, string> { ["From"] = "Térkép · Utak és kisvasút · Rakodó", ["To"] = "Térkép · Utak és kisvasút · Fogadóüzem" },
+        [typeof(RailwayConnection)] = new Dictionary<string, string> { ["From"] = "Térkép · Utak és kisvasút · Rakodó vagy telephely", ["To"] = "Térkép · Utak és kisvasút · Üzem" },
     };
 
     private static int CheckScene(List<string> gaps)

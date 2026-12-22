@@ -14,6 +14,9 @@ internal sealed partial class ForestryLogistics
             foreach (var truck in Vehicles.Vehicles)
                 if (truck.Freight is { } order && order.Mill == mill && order.Cargo == cargo)
                     total += (int)truck.CargoAmount;
+        foreach (var train in Railways)
+            // Supplies the plant had no room for ride back without counting.
+            if (train.To == mill && train.Supply == cargo && train.Returning == (cargo == IndustrySupply.Export)) total += (int)train.Cargo;
         return total;
     }
 

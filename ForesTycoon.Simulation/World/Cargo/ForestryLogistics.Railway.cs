@@ -17,7 +17,7 @@ internal sealed record RailPlan(int From, int To, int[] Tiles, double Cost, stri
     internal (int Tile, bool Diamond)[] Junctions { get; init; } = [];
 }
 
-/// <summary>One dedicated shuttle, with its own single track between a landing and a mill.</summary>
+/// <summary>One dedicated shuttle: timber from a landing to a mill, or supplies from a depot to a plant and its product back.</summary>
 internal sealed class RailLine
 {
     internal const float Capacity = 12;
@@ -31,6 +31,9 @@ internal sealed class RailLine
     internal double Position, Value, Delivered, Dwell;
     internal float Cargo;
     internal TimberGrades Grades;
+    /// <summary>What a depot's train carries, in units; null for timber or an empty wagon. <see cref="IndustrySupply.Export"/> is the product on its way to be sold.</summary>
+    internal IndustrySupply? Supply;
+    internal float Timber => Supply == null ? Cargo : 0;
 }
 
 internal sealed partial class ForestryLogistics
@@ -50,20 +53,23 @@ internal sealed partial class ForestryLogistics
     internal IEnumerable<int> PlanRailwayWork(int from, int to, WorkResult<RailPlan> result,
         bool allowNewStack = false, int ignoreFrom = -1)
     {
+        var depot = DepotAt(from);
+        if (depot != null) from = depot.TileId;
+        int[] starts = depot?.Footprint ?? [from];
         RailPlan Reject(string message) => new(from, to, Array.Empty<int>(), 0, message);
         var previousLine = Railways.Find(r => r.From == ignoreFrom);
-        if (StackAt(from) == null && (!allowNewStack || !CanPlaceStack(from))) {
-            result.Value = Reject("Válassz út melletti rakodót."); yield break;
+        if (depot == null && StackAt(from) == null && (!allowNewStack || !CanPlaceStack(from))) {
+            result.Value = Reject("Válassz út melletti rakodót vagy telephelyet."); yield break;
         }
         if (Railways.Count + UnfinishedTracks.Count >= 32 && previousLine == null || AllTracks.Any(r => r.From == from && r != previousLine)) {
-            result.Value = Reject("A rakodón már van járat, vagy elérted a 32 vonalas határt."); yield break;
+            result.Value = Reject("Innen már indul járat, vagy elérted a 32 vonalas határt."); yield break;
         }
         var mill = MillAt(to);
-        if (mill == null || !mill.AcceptsWood) {
-            result.Value = Reject("Válassz faanyagot fogadó üzemet."); yield break;
+        if (mill == null || !Serves(from, mill)) {
+            result.Value = Reject(depot == null ? "Válassz faanyagot fogadó üzemet." : "Válassz ellátást igénylő ipari üzemet."); yield break;
         }
         var replace = previousLine?.Tiles.ToHashSet();
-        bool Free(int t) => t != from && FreeRailTile(t, replace);
+        bool Free(int t) => !starts.Contains(t) && FreeRailTile(t, replace);
 
         var neighbours = new int[4];
         var docks = new HashSet<int>();
@@ -76,14 +82,16 @@ internal sealed partial class ForestryLogistics
         var costs = new Dictionary<(int, int), int>();
         var parent = new Dictionary<(int, int), (int, int)>();
         int order = 0;
-        open.Enqueue((from, 0), (0, order++));
-        costs[(from, 0)] = 0;
+        foreach (int start in starts) {
+            open.Enqueue((start, 0), (0, order++));
+            costs[(start, 0)] = 0;
+        }
         while (open.TryDequeue(out var here, out var priority)) {
             yield return 1;
             if (priority.Cost != costs[here]) continue;
-            if (here.Tile != from && docks.Contains(here.Tile) && parent[here].Item1 != from) {
+            if (!starts.Contains(here.Tile) && docks.Contains(here.Tile) && !starts.Contains(parent[here].Item1)) {
                 var tiles = new List<int>();
-                while (here.Tile != from) {
+                while (!starts.Contains(here.Tile)) {
                     tiles.Add(here.Tile);
                     here = parent[here];
                     yield return 1;
@@ -140,8 +148,8 @@ internal sealed partial class ForestryLogistics
     {
         RailLine made = null;
         foreach (var landing in UnfinishedTracks.Where(p => p.From >= 0 && p.To < 0).ToList()) {
-            if (Railways.Any(r => r.From == landing.From) || RouteToMill(-1, landing.Tiles[0]) is not { } route) continue;
-            made = new RailLine { From = landing.From, To = MillDocks()[route[^1]], Tiles = route };
+            if (Railways.Any(r => r.From == landing.From) || RouteToMill(-1, landing.Tiles[0], landing.From) is not { } route) continue;
+            made = new RailLine { From = landing.From, To = MillDocks(landing.From)[route[^1]], Tiles = route };
             Railways.Add(made);
             UnfinishedTracks.RemoveAll(p => Runs(p.Tiles, route));
         }
@@ -166,20 +174,29 @@ internal sealed partial class ForestryLogistics
         if (saved == null) yield break;
         CheckpointGuard.Require(saved.Length <= 32, "railway count");
         var neighbours = new int[4];
+        bool Beside(int tile, int[] footprint)
+        {
+            int count = terrain.GetTileNeighbours(tile, neighbours);
+            return footprint.Any(t => Array.IndexOf(neighbours, t, 0, count) >= 0);
+        }
         foreach (var line in saved) {
+            var depot = line == null ? null : DepotAt(line.From);
             CheckpointGuard.Require(line?.Tiles is { Length: >= 2 } && line.Tiles.Length <= terrain.Tiles.Count &&
                 line.UnderConstruction == (line.From == -1 || line.To == -1) &&
-                (line.From == -1 || StackAt(line.From) != null && !AllTracks.Any(r => r.From == line.From)) &&
+                (line.From == -1 || (StackAt(line.From) != null || depot?.TileId == line.From) && !AllTracks.Any(r => r.From == line.From)) &&
                 (line.To == -1 || MillAt(line.To)?.TileId == line.To) &&
                 (!line.UnderConstruction || !line.Running && !line.Returning && line.Position == 0 && line.Cargo == 0 &&
                     line.Delivered == 0 && line.Value == 0 && line.Dwell == 0) &&
                 line.Position >= 0 && line.Position <= line.Tiles.Length - 1 &&
-                line.Cargo is >= 0 and <= RailLine.Capacity && (!line.Returning || line.Cargo == 0) &&
-                (line.Position == 0 || line.Returning || line.Cargo > 0) && line.Dwell is >= 0 and <= 1.5, "rail shuttle");
+                line.Cargo is >= 0 and <= RailLine.Capacity && (depot != null || !line.Returning || line.Cargo == 0) &&
+                (depot != null || line.Position == 0 || line.Returning || line.Cargo > 0) && line.Dwell is >= 0 and <= 1.5, "rail shuttle");
+            CheckpointGuard.Require(depot == null ? line.Supply == null : (line.Supply != null) == line.Cargo > 0 && line.Cargo == (int)line.Cargo &&
+                (line.Supply is null or IndustrySupply.ConstructionMaterials || Array.IndexOf(railSupplies, line.Supply.Value) >= 0 ||
+                    line.Supply == IndustrySupply.Export && line.Returning), "rail supply");
             CheckpointGuard.NonNegative(line.Delivered, "rail deliveries");
             CheckpointGuard.NonNegative(line.Value, "rail freight value");
             line.Grades.Validate(line.Cargo, line.Value);
-            int previous = line.From;
+            int previous = -1;
             var own = new HashSet<int>();
             foreach (int tile in line.Tiles) {
                 int count = previous < 0 ? 0 : terrain.GetTileNeighbours(previous, neighbours);
@@ -190,13 +207,13 @@ internal sealed partial class ForestryLogistics
                 previous = tile;
                 yield return 1;
             }
-            int n = terrain.GetTileNeighbours(previous, neighbours);
-            CheckpointGuard.Require(line.To < 0 || MillAt(line.To).Footprint.Any(t => Array.IndexOf(neighbours, t, 0, n) >= 0), "rail terminal");
+            CheckpointGuard.Require((line.From < 0 || Beside(line.Tiles[0], depot?.Footprint ?? [line.From])) &&
+                (line.To < 0 || Beside(previous, MillAt(line.To).Footprint)), "rail terminal");
             terrain.RestoreRailBed(line.Tiles);
             (line.UnderConstruction ? UnfinishedTracks : Railways).Add(new RailLine {
                 From = line.From, To = line.To, Tiles = line.Tiles.ToArray(), Position = line.Position, Cargo = line.Cargo,
                 Running = line.Running, Returning = line.Returning, Value = line.Value, Grades = line.Grades,
-                Delivered = line.Delivered, Dwell = line.Dwell
+                Delivered = line.Delivered, Dwell = line.Dwell, Supply = line.Supply
             });
         }
         foreach (int tile in track.Where(terrain.IsRoadTile))
@@ -286,7 +303,7 @@ internal sealed partial class ForestryLogistics
         closedCrossings.Clear();
         const double body = TrainReach + .5;
         foreach (var line in Railways) {
-            bool moving = line.Running && !line.Waiting && line.Dwell <= 0 && (line.Returning || line.Cargo > 0);
+            bool moving = line.Running && !line.Waiting && line.Dwell <= 0 && (line.Returning || line.Cargo > 0 || line.Position > 0);
             double from = line.Position - body - (moving && line.Returning ? 1 : 0);
             double to = line.Position + body + (moving && !line.Returning ? 1 : 0);
             for (int k = Math.Max(0, (int)Math.Ceiling(from)); k <= Math.Min(line.Tiles.Length - 1, (int)Math.Floor(to)); k++)
@@ -310,7 +327,13 @@ internal sealed partial class ForestryLogistics
         if (!line.Running) return;
         if (line.Dwell > 0) { line.Dwell = Math.Max(0, line.Dwell - dt); return; }
         var mill = MillAt(line.To);
-        if (!line.Returning && line.Cargo == 0) {
+        bool supplies = DepotAt(line.From) != null;
+        if (supplies && !line.Returning && line.Position == 0 && line.Cargo == 0) {
+            LoadSupply(line, mill);
+            if (line.Cargo > 0) { line.Dwell = 1.5; return; }
+            // With nothing to bring, only a product waiting to be fetched is worth the trip.
+            if (UnsoldProduct(mill) < 1) return;
+        } else if (!supplies && !line.Returning && line.Cargo == 0) {
             if (mill?.AcceptsWood != true || mill.Works is { Operational: false }) return;
             var stack = StackAt(line.From);
             if (stack == null || stack.Available(mill.Kind) <= .0001f) return;
@@ -326,7 +349,12 @@ internal sealed partial class ForestryLogistics
         line.Position = next;
         RunningCosts += Gameplay.Evaluate("economy.fuelCost", Math.Abs(line.Position - old) * .35, Tuning[Tune.DieselPrice]);
         if (line.Returning && line.Position == 0) {
+            if (supplies) SellAtDepot(line, mill);
             line.Returning = false;
+        } else if (supplies && !line.Returning && line.Position == end) {
+            ExchangeAtPlant(line, mill);
+            line.Returning = true;
+            line.Dwell = 1.5;
         } else if (!line.Returning && line.Position == end && mill?.AcceptsWood == true && mill.Works is not { Operational: false }) {
             Receive(line.To, line.Cargo, line.Value, line.Grades);
             line.Delivered += line.Cargo;

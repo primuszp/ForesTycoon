@@ -29,6 +29,31 @@ public sealed class EditorRailwayTests
         return (document, map);
     }
 
+    [Fact]
+    public void ALineCanStartAtAnyTileOfADepot()
+    {
+        using var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        world.Forest.Clear();
+        world.Map.BuildRoadTilePath(34, 210, RoadPaving.Macadam);
+        world.QueuePlaceDepot(67);
+        world.QueuePlaceIndustry(195, ForestIndustry.PowerPlant); // takes coal, no timber
+        world.ExecutePendingCommands();
+        var (document, map) = Open(world);
+        map.RailwayClick(world, 84);
+        var preview = map.PreviewRailway(world, 196);
+        Assert.NotNull(preview);
+        Assert.Null(preview.Problem);
+        map.RailwayClick(world, 196);
+        Assert.Empty(world.SceneProblems);
+        var line = Assert.Single(world.Logistics.Railways);
+        Assert.Equal((67, 195), (line.From, line.To));
+        Assert.Empty(world.Logistics.Stacks);
+        var saved = Assert.Single(document.Capture().World.Railways);
+        Assert.Equal((67, 195), (saved.From, saved.To));
+        map.RailwayClick(world, 68); // one line per depot
+        Assert.True(document.Capture().World.Railways.Count == 1);
+    }
+
     [Trait("Category", "Slow")]
     [Fact]
     public void ClickingAnyMillTileBuildsThePreviewedTrackAndRemovalSurvivesReopening()

@@ -8,7 +8,7 @@ namespace ForesTycoon
     {
         internal LogisticsCheckpoint Capture() => new(
             Sites.Select(s => new HarvestCheckpoint((int[])s.Tiles.Clone(), s.InitialVolume, MarkedTrees: s.MarkedTrees?.OrderBy(id => id).ToArray(), Food: s.Food, LastFedDay: s.LastFedDay, CompartmentNumber: s.CompartmentNumber, ExtractedVolume: s.ExtractedVolume, Thinning: s.Thinning)).ToArray(),
-            Mills.Select(m => new MillCheckpoint(m.TileId, (int[])m.Footprint.Clone(), new(m.Position), m.Received, m.Stock, m.Processed, m.Kind, m.Labour, m.Kaolin, m.Chemicals, m.Coal, m.Progress, m.Output, m.Shipped, m.Kind == ForestIndustry.PaperMill || m.Works != null ? m.Accounts : null,
+            Mills.Select(m => new MillCheckpoint(m.TileId, (int[])m.Footprint.Clone(), new(m.Position), m.Received, m.Stock, m.Processed, m.Kind, m.Labour, m.Kaolin, m.Chemicals, m.Coal, m.Progress, m.Output, m.Shipped, m.Kind == ForestIndustry.PaperMill || m.Works != null || m.Accounts != new IndustryAccounts() ? m.Accounts : null,
                 m.Works is { } works ? works with { } : null)).ToArray(), Status,
             Machines.Select(m => new ForestMachineCheckpoint(m.Id, m.Kind, m.Site == null ? -1 : Sites.IndexOf(m.Site), (int[])m.Path.Clone(), m.PathPosition,
                 m.PreviousPathPosition, m.State, m.Goal, m.Cargo, m.WorkTime, m.Home == null ? -1 : Depots.IndexOf(m.Home), m.HomeRequested,
@@ -26,7 +26,7 @@ namespace ForesTycoon
             Plans.Count == 0 ? null : new(Plans), PlanTemplates.Count == 0 ? null : new(PlanTemplates),
             CompartmentNames.Count == 0 ? null : new(CompartmentNames),
             Railways.Count + UnfinishedTracks.Count == 0 ? null : AllTracks.Select(r => new RailCheckpoint(r.From, r.To, r.Tiles.ToArray(),
-                r.Running, r.Returning, r.Position, r.Cargo, r.Value, r.Grades, r.Delivered, r.Dwell, !r.Complete)).ToArray(),
+                r.Running, r.Returning, r.Position, r.Cargo, r.Value, r.Grades, r.Delivered, r.Dwell, !r.Complete, r.Supply)).ToArray(),
             CaptureOffices(), Surveys.Count == 0 ? null : Surveys.ToDictionary(p => p.Key, p => p.Value.ToArray()),
             SurveyedYear == int.MinValue ? null : SurveyedYear);
 

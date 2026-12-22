@@ -69,19 +69,19 @@ internal sealed partial class ForestryLogistics
             ? null : "Itt csak váltó vagy merőleges keresztezés lehet.";
     }
 
-    /// <summary>The receiving dock at the end of each track that has one, with its mill.</summary>
-    private Dictionary<int, int> MillDocks() =>
-        AllTracks.Where(t => t.To >= 0).GroupBy(t => t.Tiles[^1]).ToDictionary(g => g.Key, g => g.First().To);
+    /// <summary>The receiving dock at the end of each track that has one, with its mill; only those a train from <paramref name="origin"/> serves.</summary>
+    private Dictionary<int, int> MillDocks(int origin = -1) =>
+        AllTracks.Where(t => t.To >= 0 && (origin < 0 || Serves(origin, MillAt(t.To)))).GroupBy(t => t.Tiles[^1]).ToDictionary(g => g.Key, g => g.First().To);
 
     /// <summary>
     /// The shortest way over the track from <paramref name="start"/>, entered from <paramref name="previous"/> (-1 at a free
     /// end), to a receiving dock; null when none is reachable. A route never uses a tile twice.
     /// </summary>
-    private int[] RouteToMill(int previous, int start)
+    private int[] RouteToMill(int previous, int start, int origin = -1)
     {
         var links = TrackLinks();
         var moves = TrackMoves();
-        var docks = MillDocks();
+        var docks = MillDocks(origin);
         var parent = new Dictionary<(int, int), (int, int)>();
         var queue = new Queue<(int Prev, int Tile)>();
         queue.Enqueue((previous, start));
@@ -203,6 +203,8 @@ internal sealed partial class ForestryLogistics
         if (left is { To: >= 0 } || right is { From: >= 0 }) tiles.Reverse();
         var laid = tiles.ToArray();
         int from = Math.Max(left?.From ?? -1, right?.From ?? -1), to = Math.Max(left?.To ?? -1, right?.To ?? -1);
+        if (from >= 0 && to >= 0 && !Serves(from, MillAt(to)))
+            return Reject("A két állomás között nincs mit szállítani: rakodóról fát fogadó üzembe, telephelyről ipari üzembe jár vonat.");
         foreach (int tile in stroke)
             if (terrain.IsRoadTile(tile) && AtStation(laid, from, to, Array.IndexOf(laid, tile))) return Reject(CrossingNearStation, tile);
         var heights = new Dictionary<int, int>();
@@ -220,12 +222,16 @@ internal sealed partial class ForestryLogistics
         int n = terrain.GetTileNeighbours(endpoint, targets), count = 0;
         for (int i = 0; i < n; i++) {
             int tile = targets[i];
-            if (from < 0 && StackAt(tile) != null && RailGradeAllowed(endpoint,tile) && !AllTracks.Any(p => p.From == tile))
+            bool origin = from < 0 && (to < 0 || Serves(tile, MillAt(to)));
+            if (origin && StackAt(tile) != null && RailGradeAllowed(endpoint,tile) && !AllTracks.Any(p => p.From == tile))
                 targets[count++] = tile;
+            else if (origin && DepotAt(tile) is { } depot) {
+                if (!AllTracks.Any(p => p.From == depot.TileId) && !targets[..count].Contains(depot.TileId)) targets[count++] = depot.TileId;
+            }
             // A compartment beside the track: the station marks its landing there.
-            else if (from < 0 && StackAt(tile) == null && CompartmentAt(tile) != null && RailGradeAllowed(endpoint,tile) && CanPlaceStack(tile, railAccess: true))
+            else if (origin && StackAt(tile) == null && CompartmentAt(tile) != null && RailGradeAllowed(endpoint,tile) && CanPlaceStack(tile, railAccess: true))
                 targets[count++] = tile;
-            else if (to < 0 && MillAt(tile) is { AcceptsWood: true } mill && !targets[..count].Contains(mill.TileId))
+            else if (to < 0 && MillAt(tile) is { } mill && (from < 0 || Serves(from, mill)) && !targets[..count].Contains(mill.TileId))
                 targets[count++] = mill.TileId;
         }
         return count;
@@ -238,11 +244,11 @@ internal sealed partial class ForestryLogistics
         if (line == null) return Reject("Válassz szabad pályavéget.");
         Span<int> options = stackalloc int[4];
         int n = StationTargets(endpoint, line.From, line.To, options);
-        facility = MillAt(facility)?.TileId ?? facility;
-        if (!options[..n].Contains(facility)) return Reject("A pályavég mellé szabad sarang, erdőrészlet vagy fát fogadó üzem kell.");
+        facility = MillAt(facility)?.TileId ?? DepotAt(facility)?.TileId ?? facility;
+        if (!options[..n].Contains(facility)) return Reject("A pályavég mellé szabad sarang, erdőrészlet, telephely vagy a másik állomáshoz illő üzem kell.");
         bool loading = MillAt(facility) == null;
         if (loading && (endpoint == line.Tiles[0] ? line.Tiles : line.Tiles.Reverse()).Take(SwitchClearance).Any(t => RailLinks(t) > 2))
-            return Reject("A rakodó állomás legalább három csempére legyen a váltótól.");
+            return Reject("A kiinduló állomás legalább három csempére legyen a váltótól.");
         var tiles = (endpoint == line.Tiles[0]) == loading ? line.Tiles.ToArray() : line.Tiles.Reverse().ToArray();
         for (int k = 0; k < tiles.Length; k++)
             if (terrain.IsRoadTile(tiles[k]) && AtStation(tiles, loading ? facility : -1, loading ? -1 : facility, k)) return Reject(CrossingNearStation);
