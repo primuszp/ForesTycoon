@@ -23,8 +23,9 @@ sealed partial class VehicleSystem
         requests.Clear();
         reservations.Clear();
         loadingApproach.Clear();
+        foreach (var (tile, owner) in claimedBays) reservations[tile] = owner;
         foreach (var v in vehicles) {
-            if (v.RoadRoute == null || v.TransitArrived) continue;
+            if (v.RoadRoute == null || v.TransitArrived || v.DockQueued) continue;
             yield return 1;
             int last = v.Route.Length - 1;
             double at = VehicleRoadRoute.Directed(v.RoutePosition, last, out int sign);
@@ -104,21 +105,12 @@ sealed partial class VehicleSystem
                 Limit(v, gap - StopLine, "A szűkület kijárata foglalt", tile);
                 continue;
             }
-            bool noSpace = dock && gap > 0 && v.TransportState == VehicleTransportState.Hauling &&
-                v.FleetOwner?.Target is {} target && target.FreeSpace < v.CargoAmount;
+            bool noSpace = dock && gap > 0 && NoSpace(v);
             bool machine = dock && !inside && ForwarderAt?.Invoke(tile) == true;
             if (blocker != null || noSpace || machine) {
                 // Old saves may already have opposing traffic inside. Let those rigs clear on their original lanes.
                 if (!dock && inside) continue;
-                double setback = StopLine;
-                if (dock && gap > 0) {
-                    // A trailer waiting for this bay must leave the approach bend free for the departing rig.
-                    int step = first == 0 ? 1 : -1;
-                    for (int d = 1; d <= StopLine + BendClearance && d < v.Route.Length - 1; d++)
-                        if (v.RoadRoute.IsCorner(first + step * d) || IsJunction?.Invoke(v.Route[first + step * d]) == true)
-                            setback = d + BendClearance;
-                }
-                Limit(v, gap - setback, noSpace ? "A fogadó sarang megtelt" :
+                Limit(v, gap - StopLine, noSpace ? "A fogadó sarang megtelt" :
                     dock ? "Rakodóra vár" : "Kitér a szűkület előtt", tile, blocker);
                 if (dock && gap == 0 && v.LocalCargo) v.DockQueued = true;
                 continue;

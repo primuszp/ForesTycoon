@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+
+namespace ForesTycoon;
+
+// Bends, junctions and narrow tiles too close together to stop between form one zone. A truck enters
+// a zone only when it can reach the free road or the bay behind it: a rig that stops inside holds the
+// very space another one needs, and such a circle never opens. Claims follow from positions alone.
+sealed partial class VehicleSystem
+{
+    private const double Spacing = 1.15, ClaimAhead = 3;
+
+    // Distances are tiles from the end of the route the truck departed from.
+    private sealed class ZonePass
+    {
+        internal Vehicle Truck;
+        internal int Start, Sign, Last, First = -1, Final;
+        internal double At, Gate, Clear, Room;
+        /// <summary>The zone reaches the bay, so the bay has to be free as well.</summary>
+        internal bool Bay, Claimed;
+        internal int Tile(int k) => k < 0 || k > Last ? -1 : Truck.Route[Start + Sign * k];
+        internal bool Corner(int k) => Truck.RoadRoute.IsCorner(Start + Sign * k);
+        internal bool Stopped => Truck.Broken || Truck.RouteBlocked;
+    }
+
+    private readonly List<ZonePass> passages = new();
+    private readonly HashSet<(int Tile, int Side)> bendSides = new();
+    private readonly HashSet<int> usedBays = new();
+    private readonly Dictionary<int, Vehicle> claimedBays = new();
+    /// <summary>Trucks held at the entrance of a zone, with the distance of its first tile.</summary>
+    private readonly Dictionary<Vehicle, double> waiting = new();
+
+    private static bool Transferring(Vehicle v) => !v.Transit && (v.LocalCargo || v.CargoStopsEnabled) &&
+        v.TransportState is not (VehicleTransportState.Hauling or VehicleTransportState.Returning);
+    private static bool LeavesBay(Vehicle v) => v.LocalCargo && !v.Transit || v.FleetOwner?.Phase == TruckPhase.ToHome;
+    private static bool NeedsBay(Vehicle v) => (v.LocalCargo || v.FleetOwner != null) && v.FleetOwner?.Phase != TruckPhase.ToHome;
+    private static bool NoSpace(Vehicle v) => v.TransportState == VehicleTransportState.Hauling &&
+        v.FleetOwner?.Target is {} target && target.FreeSpace < v.CargoAmount;
+    // An empty rig, or one waiting for more wood, lets the others use the bay.
+    private bool Working(Vehicle v) => v.TransportState == VehicleTransportState.Unloading ||
+        v.CargoAmount > 0 && !(SourceStock?.Invoke(v) <= 0);
+
+    private IEnumerable<int> ClaimZones()
+    {
+        passages.Clear(); bendSides.Clear(); usedBays.Clear(); claimedBays.Clear(); waiting.Clear();
+        foreach (var v in vehicles) {
+            int last = v.Route.Length - 1;
+            if (v.RoadRoute == null || v.TransitArrived) continue;
+            if (Transferring(v)) {
+                if (v.LocalCargo && Working(v)) usedBays.Add(v.Route[v.TransportState == VehicleTransportState.Unloading ? last : 0]);
+            }
+            else if (last > 0) {
+                double at = VehicleRoadRoute.Directed(v.RoutePosition, last, out int sign);
+                int start = sign > 0 ? 0 : last;
+                passages.Add(new() { Truck = v, Start = start, Sign = sign, Last = last, At = Math.Abs(at - start) });
+            }
+            for (int i = 1; i < last; i++)
+                if (v.RoadRoute.IsCorner(i)) {
+                    bendSides.Add((v.Route[i], v.Route[i - 1]));
+                    bendSides.Add((v.Route[i], v.Route[i + 1]));
+                }
+            yield return 1;
+        }
+        foreach (var p in passages) {
+            FindZone(p);
+            if (NeedsBay(p.Truck) && InsideStopLine(p.Last - p.At)) usedBays.Add(p.Tile(p.Last));
+            // Already past the entrance: it can only be let out.
+            if (p.First >= 0 && p.At > p.Gate + .01) Claim(p);
+            yield return 1;
+        }
+        passages.Sort(static (a, b) => (-a.Truck.TrafficWait, a.Gate - a.At, a.Truck.Id)
+            .CompareTo((-b.Truck.TrafficWait, b.Gate - b.At, b.Truck.Id)));
+        foreach (var p in passages) {
+            if (p.First < 0) continue;
+            Vehicle blocker = null;
+            if (!p.Claimed && !p.Stopped && p.Gate - p.At <= ClaimAhead && CanPass(p, out blocker)) Claim(p);
+            if (!p.Claimed) {
+                waiting.Add(p.Truck, p.First - p.At);
+                Limit(p.Truck, p.Gate - p.At, "Szabad útra vár", p.Tile(p.First), blocker);
+            }
+            else if (!p.Bay && p.Room < p.Last - StopLine) Limit(p.Truck, p.Room - p.At, "Szabad útra vár", p.Tile(p.Final));
+            yield return passages.Count;
+        }
+        // A rig still standing in its bay makes room for the one working there or leaving the road.
+        foreach (var p in passages)
+            if (waiting.ContainsKey(p.Truck) && p.At <= .01 && LeavesBay(p.Truck) &&
+                (claimedBays.TryGetValue(p.Tile(0), out var owner) | usedBays.Contains(p.Tile(0)))) {
+                Limit(p.Truck, 0, "Rakodóra vár", p.Tile(0), owner);
+                p.Truck.DockQueued = true;
+            }
+    }
+
+    private void Claim(ZonePass p)
+    {
+        p.Claimed = true;
+        if (p.Bay) claimedBays.TryAdd(p.Tile(p.Last), p.Truck);
+        if (p.At < RearClearance && LeavesBay(p.Truck)) claimedBays.TryAdd(p.Tile(0), p.Truck);
+    }
+
+    private void FindZone(ZonePass p)
+    {
+        p.Room = NeedsBay(p.Truck) ? p.Last - StopLine : double.PositiveInfinity;
+        for (int k = Math.Max(1, (int)Math.Ceiling(p.At - BendClearance)); k < p.Last; k++) {
+            if (p.First < 0 && k > p.At + 9) return;
+            int tile = p.Tile(k);
+            bool bend = bendSides.Contains((tile, p.Tile(k - 1))) || bendSides.Contains((tile, p.Tile(k + 1)));
+            if (!bend && IsJunction?.Invoke(tile) != true && !Narrow(tile)) continue;
+            double line = k - (bend ? BendClearance : StopLine), clear = k + (bend ? BendClearance : RearClearance);
+            if (clear <= p.At) continue;
+            if (p.First < 0) { p.First = k; p.Gate = Math.Max(0, line); }
+            else if (line >= p.Clear - 1e-6) { p.Room = line; break; }
+            p.Final = k; p.Clear = clear;
+        }
+        if (p.First >= 0 && NeedsBay(p.Truck) && p.Room >= p.Last - StopLine - 1e-6 && p.Clear > p.Room + 1e-6) p.Bay = true;
+    }
+
+    private bool CanPass(ZonePass p, out Vehicle blocker)
+    {
+        blocker = null;
+        if (p.At <= .01 && LeavesBay(p.Truck) && (usedBays.Contains(p.Tile(0)) || claimedBays.ContainsKey(p.Tile(0)))) return false;
+        int bay = p.Tile(p.Last);
+        if (p.Bay && (usedBays.Contains(bay) || claimedBays.TryGetValue(bay, out blocker) ||
+            ForwarderAt?.Invoke(bay) == true || NoSpace(p.Truck))) return false;
+        int ahead = 0, moving = 0;
+        double stopped = double.PositiveInfinity;
+        foreach (var other in passages) {
+            if (other == p) continue;
+            blocker = other.Truck;
+            if (other.Claimed && Conflict(p, other)) return false;
+            double at = PositionOn(p, other);
+            if (at > p.At + 1e-6 && at < p.Room) {
+                if (!other.Claimed && at < p.First) return false;
+                ahead++;
+                if (other.Stopped || !other.Claimed && other.At <= .01) stopped = Math.Min(stopped, at); else moving++;
+            } else if (other.Claimed && other.Tile(other.Final) == p.Tile(p.Final) && other.Tile(other.Final + 1) == p.Tile(p.Final + 1)) {
+                ahead++; moving++;
+            }
+        }
+        blocker = null;
+        // Everyone ahead may have to queue between this zone and the next one.
+        return p.Bay || p.Clear <= Math.Min(p.Room - Spacing * ahead, stopped - Spacing * (1 + moving)) + 1e-6;
+    }
+
+    /// <summary>Where the other truck stands along this truck's way ahead, or -1.</summary>
+    private static double PositionOn(ZonePass p, ZonePass other)
+    {
+        int tile = Math.Min((int)other.At, other.Last - 1);
+        for (int k = (int)p.At; k < p.Last && k <= p.Clear + 9; k++)
+            if (p.Tile(k) == other.Tile(tile) && p.Tile(k + 1) == other.Tile(tile + 1)) return k + other.At - tile;
+        return -1;
+    }
+
+    private bool Conflict(ZonePass a, ZonePass b)
+    {
+        for (int i = a.First; i <= a.Final; i++)
+            for (int j = b.First; j <= b.Final; j++) {
+                if (a.Tile(i) != b.Tile(j)) continue;
+                int from = a.Tile(i - 1), to = a.Tile(i + 1), otherFrom = b.Tile(j - 1), otherTo = b.Tile(j + 1);
+                if (from == otherFrom || to == otherTo) continue;
+                bool facing = from == otherTo || to == otherFrom, bend = facing && (a.Corner(i) || b.Corner(j));
+                if (facing && !bend && !Narrow(a.Tile(i))) continue;
+                if (j + (bend ? BendClearance : RearClearance) > b.At) return true;
+            }
+        return false;
+    }
+}

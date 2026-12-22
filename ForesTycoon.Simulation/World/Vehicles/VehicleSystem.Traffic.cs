@@ -39,14 +39,15 @@ sealed partial class VehicleSystem
         trafficIndex.Clear();
         cargoDocks.Clear();
         crossings.Clear();
+        foreach (var truck in vehicles) truck.BeginTrafficStep();
+        foreach (int unit in ClaimZones()) yield return unit;
         foreach (var truck in vehicles) {
-            truck.BeginTrafficStep();
             int last = truck.Route.Length - 1;
             if (truck.LocalCargo && !truck.Transit) {
                 cargoDocks.Add(truck.Route[0]);
                 cargoDocks.Add(truck.Route[last]);
             }
-            if (last == 0 || truck.RoadRoute == null || truck.TransitArrived) continue;
+            if (last == 0 || truck.RoadRoute == null || truck.TransitArrived || truck.DockQueued) continue;
             if (!truck.Transit && truck.CargoStopsEnabled &&
                 truck.TransportState is not (VehicleTransportState.Hauling or VehicleTransportState.Returning)) {
                 // A transfer can end mid-tick. Wait for arbitration before moving off the bay.
@@ -82,6 +83,8 @@ sealed partial class VehicleSystem
                     // A leader that cleared a fork cannot block the other branch via its old approach.
                     if (a.Truck == b.Truck || b.Distance < -RearClearance || !SameLane(a, b) || !Ahead(b, a)) continue;
                     if (a.Truck.Passing?.Obstacle == b.Truck.Id) continue;
+                    // A rig waiting on the side road does not hold up the one let through before it.
+                    if (!waiting.ContainsKey(a.Truck) && waiting.TryGetValue(b.Truck, out double zone) && b.Distance > zone - 1e-6) continue;
                     double gap = a.Distance - b.Distance;
                     if (b.Truck.Broken && TryPassing(a.Truck, b.Truck, gap)) continue;
                     Limit(a.Truck, gap - 1.15, "Követési távolság", tile, b.Truck);
