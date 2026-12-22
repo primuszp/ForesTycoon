@@ -44,6 +44,7 @@ internal sealed partial class VehicleGeometryView
         float height = Math.Max(420, ImGui.GetContentRegionAvail().Y), width = Math.Clamp(ImGui.GetContentRegionAvail().X * .42f, 400, 540);
         ImGui.BeginChild("binding-form", new Vec2(width, height), ImGuiChildFlags.Borders);
         DrawBindingModelCard(profile, survey);
+        DrawBindingBones();
         DrawBindingTable(rows);
         DrawBindingAxleGroups(profile, survey);
         ImGui.EndChild(); ImGui.SameLine();
@@ -67,7 +68,7 @@ internal sealed partial class VehicleGeometryView
         else EditorStyle.Text(HudTheme.AmberAccent, $"Nincs telepítve modell ({(geometryPreviewKind == 1 ? "forwarder" : "harvester")}.glb), ezért a játék egyszerű helyettesítő gépet rajzol. A kötés értékei a modell telepítésekor lépnek életbe.");
         EditorStyle.Text(HudTheme.Muted, geometryPreviewKind == 0 ?
             "Modellcsere: Assets/Licensed/log-truck-textured.glb, csomópontok: wheel_front*, wheel_*, trailer, trailer_wheel_*, cargo_*." :
-            $"Modellcsere: Assets/Licensed/{(geometryPreviewKind == 1 ? "forwarder" : "harvester")}.glb, csomópontok: wheel*.L, wheel*.R, trailer (a hátsó váz gyökere).");
+            "Más modell alább választható. A kerekeket a wheel kezdetű csontok adják; a .L végű a bal oldali.");
         ImGui.PopTextWrapPos();
         if (EditorStyle.QuietButton("Modell újraolvasása", "A modellfájl újbóli felmérése, például csere után.")) geometrySurveyed[geometryPreviewKind] = false;
     }
@@ -123,7 +124,7 @@ internal sealed partial class VehicleGeometryView
         int kind = geometryPreviewKind;
         if (geometrySurveyed[kind]) return geometrySurveys[kind];
         geometrySurveyed[kind] = true; geometrySurveyErrors[kind] = null; geometrySurveys[kind] = null;
-        try { geometrySurveys[kind] = kind == 0 ? VehicleModelSurvey.Truck() : VehicleModelSurvey.Machine(kind == 1 ? ForestMachineKind.Forwarder : ForestMachineKind.Harvester); }
+        try { geometrySurveys[kind] = kind == 0 ? VehicleModelSurvey.Truck() : VehicleModelSurvey.Machine(kind == 1 ? ForestMachineKind.Forwarder : ForestMachineKind.Harvester, EditedPresentation()); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException or JsonException or InvalidOperationException or System.Collections.Generic.KeyNotFoundException) {
             geometrySurveyErrors[kind] = "A modell nem olvasható: " + ex.Message;
         }

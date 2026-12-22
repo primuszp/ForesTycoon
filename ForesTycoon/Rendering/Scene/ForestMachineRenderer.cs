@@ -37,13 +37,12 @@ namespace ForesTycoon
         }
 
         private readonly MachineModel[] models = new MachineModel[2];
-        private bool loaded;
+        private string loadedModels;
 
-        private static MachineModel Load(string file)
+        private static MachineModel Load(ForestMachineKind kind, ForesTycoon.Rules.PresentationProfile profile)
         {
-            string path = Path.Combine(AppContext.BaseDirectory, "Assets", "Licensed", file);
-            if (!File.Exists(path)) return null;
-            var model = AnimatedGlbModel.Load(path);
+            var model = MachineModelFile.Load(kind, profile);
+            if (model == null) return null;
             var wheels = new List<int>(); var left = new List<bool>();
             int crane = -1, boom = -1, trailer = -1;
             for (int i = 0; i < model.Nodes.Length; i++)
@@ -289,11 +288,13 @@ namespace ForesTycoon
             probe?.Invoke("forest-machines.timber", false);
             if (logistics.Machines.Count == 0) return;
             probe?.Invoke("forest-machines.vehicles", true);
-            if (!loaded)
+            if (loadedModels != profile.ModelRevision)
             {
-                loaded = true;
-                models[(int)ForestMachineKind.Harvester] = Load("harvester.glb");
-                models[(int)ForestMachineKind.Forwarder] = Load("forwarder.glb");
+                loadedModels = profile.ModelRevision;
+                foreach (var kind in new[] { ForestMachineKind.Harvester, ForestMachineKind.Forwarder }) {
+                    models[(int)kind]?.Dispose(); models[(int)kind] = null;
+                    models[(int)kind] = Load(kind, profile);
+                }
             }
             float tile = terrain.Map.TileWidth;
             float poseAlpha = alpha; alpha = Math.Clamp(alpha, 0, 1);
@@ -923,7 +924,7 @@ namespace ForesTycoon
             logRenderer?.Dispose(); logRenderer=null;logModel=null;logPose=null;logTried=false;
             depotModel?.Dispose(); depotModel = null; depotTried = false;
             Array.Clear(models); Array.Clear(stacks); Array.Clear(stackRenderers); Array.Clear(stackPoses); Array.Clear(stackTried);
-            loaded = false;
+            loadedModels = null;
         }
     }
 }

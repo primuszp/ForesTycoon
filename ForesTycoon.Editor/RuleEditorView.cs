@@ -53,7 +53,7 @@ namespace ForesTycoon.Editor
             soilEditor = new(context); treeEditor = new(context); speciesEditor = new(context, treeEditor);
             mapEditor = new(context);
             biomeEditor = new(context, mapEditor); missionEditor = new(context); trialEditor = new(context, mapEditor);
-            currentRules = new(document.Tuning, document.Scene.SetTuning, ui.SystemMap, ui.Vehicles, document.Library.Notes, document.Library.SetNotes) { Usage = Usage, OpenUser = OpenUser, Draft = document.Capture, Revision = document.Revision, Batch = (summary, change) => document.History.Execute(summary, change), OpenNumber = name => OpenNumber(GameTuning.Specs.FirstOrDefault(s => s.Name == name)?.Id ?? name) };
+            currentRules = new(document.Tuning, document.Scene.SetTuning, ui.SystemMap, ui.Vehicles, document.Library.Notes, document.Library.SetNotes) { Usage = Usage, OpenUser = OpenUser, Draft = document.Capture, Revision = document.Revision, EditPresentation = change => Try(() => new PresentationSession(document).Edit(change)), Batch = (summary, change) => document.History.Execute(summary, change), OpenNumber = name => OpenNumber(GameTuning.Specs.FirstOrDefault(s => s.Name == name)?.Id ?? name) };
             tuningEditor = new(context, currentRules, new PresentationSession(document));
             behaviors = new(document.Behaviors, ui.Behaviors);
             dynamicsEditor = new(document.Dynamics, ui.Dynamics, ui.FlowEquation);

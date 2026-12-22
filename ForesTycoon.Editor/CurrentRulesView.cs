@@ -31,7 +31,7 @@ internal sealed partial class CurrentRulesView : IDisposable
         tuningView = new(navigation, set, EnsureCatalog, rule => RuleTarget?.Invoke(rule), () => Usage?.Invoke(), key => OpenUser?.Invoke(key));
         inspector = new(navigation, readNotes, writeNotes, rule => RuleTarget?.Invoke(rule), () => Usage?.Invoke(), key => OpenUser?.Invoke(key), name => OpenNumber?.Invoke(name));
         vehicles = new(new(this.tuning, vehicleUi ?? new(), () => Catalog, set, EnsureCatalog, DrawTuning,
-            (summary, change) => { if (Batch != null) Batch(summary, change); else change(); }, () => Usage?.Invoke(), key => OpenUser?.Invoke(key), () => Draft?.Invoke(), () => Revision?.Invoke()));
+            (summary, change) => { if (Batch != null) Batch(summary, change); else change(); }, () => Usage?.Invoke(), key => OpenUser?.Invoke(key), () => Draft?.Invoke(), () => Revision?.Invoke(), change => { EditPresentation?.Invoke(change); return EditPresentation != null; }));
     }
     internal GameRuleCatalog Catalog => session.Catalog;
     internal GameRuleIndex Index => session.Index;
@@ -42,6 +42,7 @@ internal sealed partial class CurrentRulesView : IDisposable
     /// <summary>The edited project and its revision: the motion trial runs under these rules before they are applied.</summary>
     internal Func<RuleProject> Draft { get; set; }
     internal Func<string> Revision { get; set; }
+    internal Action<Action<PresentationBindings>> EditPresentation { get; set; }
     internal Action<string> OpenNumber { get; set; }
     internal void FocusTuning(string text) => tuningView.Focus(text);
     /// <summary>Selects a game rule; before the catalog loads, the selection waits for it.</summary>
