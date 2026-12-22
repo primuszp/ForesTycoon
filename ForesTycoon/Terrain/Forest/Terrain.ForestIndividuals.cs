@@ -787,7 +787,9 @@ namespace ForesTycoon
                                 root, dead.Windthrown ? dead.DeathYear - 2 : dead.DeathYear, dead.Tree.Dimensions.Diameter * TreeScale.MetresToWorld, stem.Yaw), mesh.Trunk.Length + mesh.Branches.Length);
                             yield return true;
                         }
-                    if (patch.Stumps != null) foreach (var stump in patch.Stumps) {
+                    // By index: ticks between two units rewrite the decay of a stump in place, which would end an enumerator.
+                    for (int s = 0; s < (patch.Stumps?.Count ?? 0); s++) {
+                        var stump = patch.Stumps[s];
                         geometry.NextStageYear = Math.Min(geometry.NextStageYear, geometry.AnchorYear + 1.0 / 12);
                         TreeInstance stem = ForestIndividualGenerator.IndividualStem(tile, stump.Felled, stump.FelledYear, ContactPoint);
                         var wood = DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () => DrawStump(stem, (float)stump.DecayProgress));

@@ -29,11 +29,10 @@ public sealed class SolidModelTests
     }
 
     [Fact]
-    public void BoxesRoofsCylindersAndWheelsAreClosed()
+    public void BoxesCylindersAndWheelsAreClosed()
     {
         var frame = Matrix4.CreateRotationZ(.4f) * Matrix4.CreateTranslation(3, -2, 1);
         AssertClosed(() => VehicleCargoGeometry.Box(frame, new(-.3f, -.1f, .2f), new(.4f, .2f, .5f), Paint));
-        AssertClosed(() => VehicleCargoGeometry.Gable(frame, new(-.3f, -.1f, .5f), new(.4f, .2f, .7f), Paint));
         AssertClosed(() => VehicleCargoGeometry.Cylinder(frame, new(0, 0, .1f), .05f, .2f, Paint));
         // A railway wheel lies on its side: both of its faces must be there.
         AssertClosed(() => VehicleCargoGeometry.Cylinder(Matrix4.CreateRotationX(MathF.PI / 2) * frame, Vector3.Zero, .052f, .053f, Paint));

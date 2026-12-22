@@ -37150,7 +37150,7 @@
                 "name": "Olvad\u00E1s fokonk\u00E9nt",
                 "enabled": true,
                 "decrease": false,
-                "amount": 0.5,
+                "amount": 6,
                 "amountField": "",
                 "amountScale": 1,
                 "factors": [

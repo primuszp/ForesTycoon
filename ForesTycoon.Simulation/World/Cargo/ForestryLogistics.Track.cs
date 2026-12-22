@@ -165,7 +165,8 @@ internal sealed partial class ForestryLogistics
                 continue;
             }
             if (!IsRail(tile)) {
-                if (!FreeRailTile(tile)) return Reject("Szabad, száraz terület kell a sínhez.", tile);
+                if (!FreeRailTile(tile)) return Reject(forest.HasPhysicalObjects(tile) ? "Fa, tuskó vagy faanyag áll a sín útjában: előbb tisztítsd meg a területet."
+                    : !terrain.IsDryForestFloor(tile) ? "A sínhez száraz terep kell." : "Szabad terület kell a sínhez.", tile);
                 added++;
                 continue;
             }

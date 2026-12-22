@@ -418,6 +418,7 @@ namespace ForesTycoon
             if (!worldLoad.AdvancePreparation() && !ruleProjectLink.HandoffPending &&
                 !management.Selection.Advance(world, management.SelectedTile)) {
                 world.ForestStreamCapped = true;   // the game window is the one host that must never wait for the forest
+                if (simulationClock.IsPaused) world.CompleteForestDayForCommands();
                 result = simulation.AdvanceWork(frameClock.SimulationDeltaSeconds, world);
             }
             if (worldLoad.TryFinish(world, out var load)) {
@@ -533,6 +534,7 @@ namespace ForesTycoon
             world.Graphics.InspectGrid = tool == TerrainEditTool.Inspect;
             world.Graphics.WorkGrid = world.Tuning[Tune.ForestWorkReach] > 0 && !world.Graphics.InspectGrid;
             world.Graphics.SawmillPreview = tool is TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceForestryOffice;
+            world.Graphics.RoadsidePreview = tool is TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceForestryOffice;
         }
 
         private void ResetCamera()
@@ -751,6 +753,8 @@ namespace ForesTycoon
             if (!SceneInputEnabled) return;
             bool terrainClick = e.Button == MouseButton.Left && sceneInput.Button == e.Button &&
                 !sceneInput.Captured && !UiCapturesPointer;
+            if (terrainClick && world.HoveredTileId >= 0 && interaction.ActiveTool is TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot
+                or TerrainEditTool.PlaceForestryOffice or TerrainEditTool.PlaceStack) placed = (world.HoveredTileId, PlacedCount());
             sceneInput.Up(interaction, e.Button, (int)Math.Round(MousePosition.X), (int)Math.Round(MousePosition.Y), nodeHovered, UiCapturesPointer);
             if (terrainClick && interaction.ActiveTool == TerrainEditTool.Inspect && (MousePosition - inspectDown).LengthSquared < 16) {
                 if (showInfo) pinnedTile = world.HoveredTileId;

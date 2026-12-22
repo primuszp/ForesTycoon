@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using OpenTK.Mathematics;
 using OpenTK.Windowing.Common;
 using OpenTK.Windowing.GraphicsLibraryFramework;
@@ -55,6 +56,7 @@ namespace ForesTycoon
             fieldTransform = modelView * projection;
 
             TrackForestryResult();
+            TrackPlacement();
             TrackSeason();
             TrackMissions(); TrackWater(); TrackIssues(); TrackStalls();
             DrawStatusBar();
@@ -246,8 +248,9 @@ namespace ForesTycoon
                     if (interaction.StrokeAnchor >= 0 && world.Map.IsValidTileId(world.HoveredTileId) && accessSite < 0) {
                         DrawRoadEstimate(interaction.StrokeAnchor, world.HoveredTileId);
                         DrawStrokeHints(interaction.IsChaining);
+                        break;
                     }
-                    else if (networkPlan == null && accessSite < 0) {
+                    if (networkPlan == null && accessSite < 0) {
                         HudTheme.IconText(GameIcon.Road, $"{world.RoadCount} csempe út  ·  Húzással építhetsz, a következő szakasz a végéről folytatódik.");
                         ImGui.SameLine(0, 24);
                         bool chain = interaction.ChainRoads;
@@ -430,6 +433,17 @@ namespace ForesTycoon
             bool accepted = ForestryActionSucceeded(world.LastForestryAction);
             ShowToast(text, accepted ? HudTheme.Good : HudTheme.Bad, forestryReleaseTile);
             if (accepted) Confirm(forestryReleaseTile);
+        }
+
+        // A building or landing click answers at the pointer too: the refusal used to stand only in the fleet panels.
+        private (int Tile, int Count)? placed;
+        private int PlacedCount() => world.Logistics.Mills.Count + world.Logistics.Depots.Count + world.Logistics.Offices.Count + world.Logistics.Stacks.Count;
+
+        private void TrackPlacement()
+        {
+            if (placed is not { } click || world.HasQueuedOrRunningCommands) return;
+            placed = null;
+            ShowToast(world.Logistics.Status, PlacedCount() > click.Count ? HudTheme.Good : HudTheme.Bad, click.Tile);
         }
 
         // ── Hover inspector ──────────────────────────────────────────────────
@@ -660,7 +674,7 @@ namespace ForesTycoon
         {
             float fill = vehicle.CargoCapacity > 0 ? (float)(vehicle.CargoAmount / vehicle.CargoCapacity) : 0f;
             ImGui.PushStyleColor(ImGuiCol.PlotHistogram, new NVec4(0.67f, 0.47f, 0.26f, 1f));
-            ImGui.ProgressBar(fill, new NVec2(-1, 12), $"{HudTheme.Timber(vehicle.CargoAmount)} / {vehicle.CargoCapacity:F0} m³");
+            ImGui.ProgressBar(fill, new NVec2(-1, ImGui.GetTextLineHeight()), $"{HudTheme.Timber(vehicle.CargoAmount)} / {vehicle.CargoCapacity:F0} m³");
             ImGui.PopStyleColor();
         }
 
@@ -691,7 +705,7 @@ namespace ForesTycoon
             ImGui.SameLine();
             StatusLine(machine.Upkeep, home, state, home ? HudTheme.Muted : MachineWaitReason(machine) != null ? HudTheme.AmberAccent : HudTheme.Good);
             if (machine.Cargo > 0.01f)
-                ImGui.ProgressBar(machine.CargoFill, new NVec2(-1, 12), $"{HudTheme.Timber(machine.Cargo)} / {machine.Capacity:F0} m³");
+                ImGui.ProgressBar(machine.CargoFill, new NVec2(-1, ImGui.GetTextLineHeight()), $"{HudTheme.Timber(machine.Cargo)} / {machine.Capacity:F0} m³");
             string order = processor
                 ? (machine.Target != null ? $"Kijelölt fák → sarang #{machine.Target.Id}" : "")
                 : (machine.Source != null ? $"Sarang #{machine.Source.Id} → {DestinationName(machine.Destination)}" : "");
@@ -793,7 +807,8 @@ namespace ForesTycoon
             if (machine.Kind == ForestMachineKind.Harvester) {
                 if (machine.State != ForestMachineState.Parked) return null;
                 if (machine.Target is { FreeSpace: <= 0 } full) return $"vár: megtelt a #{full.Id} sarang";
-                return machine.HasWork ? "vár" : "vár: nincs elérhető jelölt fa";
+                return ClosedSeason() is {} month ? $"vár: a vágási idény zárva (nyitás: {month})"
+                    : machine.HasWork ? "vár" : "vár: nincs elérhető jelölt fa";
             }
             var destination = logistics.StackAt(machine.Destination);
             if (destination is { FreeSpace: <= 0 } && machine.State is ForestMachineState.Parked or ForestMachineState.Unloading)
@@ -802,6 +817,35 @@ namespace ForesTycoon
             if (machine.Source.Available(machine.DestinationGrade) > 0) return "vár";
             return machine.SourceFed ? $"vár, amíg gyűlik a fa a #{machine.Source.Id} sarangon"
                 : $"vár: a #{machine.Source.Id} sarangra nem hord fát senki";
+        }
+
+        /// <summary>The month the marked trees may next be cut, while no marked site is in season; null when felling is open.</summary>
+        private string ClosedSeason()
+        {
+            var (_, _, thin, fell) = ForestYearSurvey.Seasons(world);
+            if (world.Logistics.Sites.Count == 0 || world.Logistics.Sites.Exists(s => (s.Thinning ? thin : fell).Open)) return null;
+            int month = (world.Logistics.Sites[0].Thinning ? thin : fell).NextMonth;
+            return month == 0 ? "nincs" : MonthNames[month - 1];
+        }
+
+        // Refreshed with the stall check: a sandbox estate has no forest-year advice, so the first load gets its own.
+        private string firstLoadStep;
+        private string FirstLoadStep()
+        {
+            var l = world.Logistics;
+            if (world.Tuning[Tune.ForestWorkReach] > 0) return null;
+            bool felled = l.Stacks.Exists(s => s.Volume > 1);
+            string closed = !felled && ClosedSeason() is {} month ? $"A vágási idény zárva (nyitás: {month}). Addig építs utat, vagy telepíts erdőt." : null;
+            if (world.DeliveredTimber > 0) return closed;   // later on only the long wait needs a word
+            if (l.Mills.Count == 0) return "Építs fűrészmalmot út mellé: Épít · Ipari üzem.";
+            if (l.Depots.Count == 0) return "A gépeknek telephely kell út mellé: Épít · Telephely.";
+            if (l.Stacks.Count == 0) return "Jelölj ki sarangot az út mellett: Termel · Sarang.";
+            if (l.Sites.Count == 0 && !felled) return "Jelöld ki a kivágandó fákat: Termel · Kitermelés.";
+            if (!felled && !l.Machines.Exists(m => m.Kind == ForestMachineKind.Harvester && m.Working))
+                return "Küldd a processzort egy saranghoz: Szállít · Járműpark · Utasítás.";
+            if (closed != null) return closed;
+            if (!l.Trucks.Exists(t => t.OnHaul)) return "Indíts teherautót a sarangtól a malomhoz: Szállít · A–B járat.";
+            return null;
         }
 
         // ── Stalls: a truck waiting or cut off for a minute of game time gets one journal row until it moves again ──
@@ -816,6 +860,8 @@ namespace ForesTycoon
             double now = frameClock.TotalTimeSeconds;
             if (now < nextStallCheck || world.Environment == null || world.Logistics == null) return;
             nextStallCheck = now + 2;
+            firstLoadStep = FirstLoadStep();
+            TrackFire();
             double time = world.Environment.Time;
             // True once the row has stood still for a minute; a moving one loses its journal row.
             bool Stalled(int id, string key, bool stalled)
@@ -841,6 +887,22 @@ namespace ForesTycoon
                 string name = machine.Kind == ForestMachineKind.Harvester ? "Processzor" : "Forwarder";
                 AddJournal($"{name} #{machine.Id} · {reason}", HudTheme.AmberAccent, machine.Tile, key);
             }
+        }
+
+        /// <summary>A burning forest keeps one row at the top of the journal; clicking it sends the parked fire engine.</summary>
+        private void TrackFire()
+        {
+            const string key = "fire";
+            var fires = world.Disasters.Fires;
+            if (fires.Count == 0 || journal.FindIndex(e => e.Key == key) > 0) journal.RemoveAll(e => e.Key == key);
+            if (fires.Count == 0) return;
+            var trucks = world.Disasters.Trucks;
+            bool working = trucks.Any(t => t.Phase is FireTruckPhase.Driving or FireTruckPhase.Fighting);
+            var parked = working ? null : trucks.FirstOrDefault(t => t.Phase == FireTruckPhase.Parked);
+            string next = working ? "a tűzoltó dolgozik." : parked != null ? "kattints a tűzoltó riasztásához!"
+                : trucks.Count > 0 ? "a tűzoltó visszatér a telephelyre." : "tűzoltóautó kell: Szállít · Járműpark.";
+            AddJournal($"Erdőtűz · {fires.Count} égő csempe · {next}", HudTheme.Bad, fires.Keys.First(), key,
+                act: parked == null ? null : () => world.QueueDispatchFireTruck(parked.Id));
         }
 
         // ── Accepted orders: a check and one widening ring on the target, gone after a moment ──

@@ -241,7 +241,7 @@ namespace ForesTycoon
                 surfaces.Kind = SurfaceKind.Plain;
                 terrain.DrawForestryPreview();
                 terrain.DrawParcelGround();
-                content.DrawBuildingPreview(terrain, forest, logistics, graphics.SawmillPreview);
+                content.DrawBuildingPreview(terrain, forest, logistics, graphics.SawmillPreview, graphics.RoadsidePreview);
             }));
             pipeline.Add(RenderLayer.DecalEnd, "decal-state-end", _ => EndDecals());
             pipeline.Add(RenderLayer.Props, "ground-decor", _ => terrain.DrawGroundDecor());

@@ -9,7 +9,7 @@ Writes ForesTycoon/Assets/Models/<name>.glb and, for CAD programs, tools/cad/ste
 import json, math, struct, sys
 from pathlib import Path
 import numpy as np
-from build123d import (Axis, Box, Color, Compound, Cone, Cylinder, Location, Plane, Polygon, Pos, RegularPolygon, Rot, Sphere, chamfer, export_step, extrude, fillet)
+from build123d import (Axis, Box, Color, Compound, Cone, Cylinder, Location, Plane, Polygon, Pos, RegularPolygon, Rot, Sphere, chamfer, export_step, extrude, fillet, loft)
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT, STEP = ROOT / 'ForesTycoon/Assets/Models', Path(__file__).parent / 'step'
@@ -30,6 +30,15 @@ def across(x, y, z, r, w): return Pos(x, y, z) * Rot(90, 0, 0) * Cylinder(r, w)
 def prism(points, y0, y1):
     """A side profile (x, z) pushed across the model."""
     return extrude(Plane((0, y1, 0), x_dir=(1, 0, 0), z_dir=(0, -1, 0)) * Polygon(*points, align=None), y1 - y0)
+def slab(corners, t):
+    """A flat pane through four corners, t thick, centred on them."""
+    p = [np.array(c, float) for c in corners]; x = (p[1] - p[0]) / np.linalg.norm(p[1] - p[0]); n = np.cross(x, p[3] - p[0]); n /= np.linalg.norm(n); y = np.cross(n, x)
+    flat = [(float(np.dot(q - p[0], x)), float(np.dot(q - p[0], y))) for q in p]
+    return extrude(Plane(tuple(p[0] - n * t / 2), x_dir=tuple(x), z_dir=tuple(n)) * Polygon(*flat, align=None), t)
+def loft_box(low, high):
+    """A block between two level rectangles (x0, x1, y0, y1, z)."""
+    face = lambda r: Plane((0, 0, r[4])) * Polygon((r[0], r[2]), (r[1], r[2]), (r[1], r[3]), (r[0], r[3]), align=None)
+    return loft([face(low), face(high)])
 def ring(points, x0, x1):
     """A cross-section (y, z) pushed along the model."""
     return extrude(Plane((x0, 0, 0), x_dir=(0, 1, 0), z_dir=(1, 0, 0)) * Polygon(*points, align=None), x1 - x0)
@@ -279,15 +288,23 @@ def fire_truck():  # X forward, metres
     def cut(shape):
         for a in arch: shape = shape - a
         return shape
-    body = [(cut(box(-L, cab - .08, -W, W, r * 1.05, roof, .05)), red), (cut(prism([(cab, r * 1.05), (L, r * 1.05), (L, belt), (L - .22, roof), (cab, roof)], -W, W)), red)]
+    nose = prism([(cab, r * 1.05), (L, r * 1.05), (L, belt), (L - .22, roof), (cab, roof)], -W, W)
+    nose = fillet([e for e in nose.edges() if e.center().X > L - .25 and e.center().Z > r * 1.1 and abs(e.center().Y) > W - .01] + nose.edges().filter_by(Axis.Y).group_by(Axis.Z)[-1].sort_by(Axis.X)[-1:], .1)
+    body = [(cut(box(-L, cab - .08, -W, W, r * 1.05, roof, .05)), red), (cut(nose), red)]
     body += [(box(-L + .1, L - .15, -W * .7, W * .7, r * .6, r * 1.3), BLACK), (box(L - .12, L + .02, -W, W, r * .75, r * 1.7, .04), white)]
     tilt = lambda z: L - .22 * (z - belt) / (roof - belt)
     body += [(prism([(tilt(belt + .08) - .1, belt + .08), (tilt(belt + .08) + .02, belt + .08), (tilt(roof - .12) + .02, roof - .12), (tilt(roof - .12) - .1, roof - .12)], -W * .88, W * .88), GLASS)]
-    body += [(box(L - .06, L + .03, -W * .5, W * .5, r * 1.9, belt - .08), BLACK)] + [(box(L - .06, L + .04, s * W * .78 - .13, s * W * .78 + .13, r * 1.95, r * 1.95 + .2), WHITE) for s in (-1, 1)]
+    body += [(box(L - .06, L + .03, -W * .5, W * .5, r * 1.9, belt - .08), BLACK)] + [(Pos(L, s * W * .74, r * 2.2) * Rot(0, 90, 0) * Cylinder(R, d), c) for s in (-1, 1) for R, d, c in ((.15, .08, STEEL), (.12, .12, WHITE))]
+    body += [(box(L - .04, L + .02, s * W * .9 - .06, s * W * .9 + .06, r * 1.95, r * 2.4), '#f0a030') for s in (-1, 1)] + [(box(L, L + .05, -W * .45, W * .45, z, z + .035), STEEL) for z in np.linspace(r * 2, belt - .16, 4)]
+    body += [(box(L + .01, L + .04, -.3, .3, r * 1.05, r * 1.05 + .13), WHITE)] + [(bar((L - .1, y, belt + .1), (L - .2, y + .5, belt + .3), .03), BLACK) for y in (-.75, .15)]
     for s in (-1, 1):
         side = lambda x0, x1, z0, z1, d=.02: box(x0, x1, s * W - d, s * W + d, z0, z1)
         body += [(side(cab + .95, L - .3, belt + .04, roof - .14), GLASS), (side(cab + .12, cab + .82, belt + .04, roof - .14), GLASS)]
         body += [(side(cab + .875, cab + .895, r * 1.3, roof - .1, .03), '#8d1914'), (side(cab + .7, cab + .82, belt - .12, belt - .07, .05), BLACK), (side(L - .5, L - .38, belt - .12, belt - .07, .05), BLACK)]
+        for x in axles:  # trims follow the wheel arches, mud flaps hang behind the wheels
+            trim = across(x, s * W, r, r * 1.36, .07) - across(x, s * W, r, r * 1.22, .2) - box(x - 2, x + 2, -W - 1, W + 1, -1, r * 1.05)
+            body += [(trim, BLACK), (box(x - r * 1.3, x - r * 1.3 + .04, s * (W - .2) - .17, s * (W - .2) + .17, r * .35, r * 1.1), RUBBER)]
+        body += [(box(cab + .2, cab + .75, s * (W - .02) - .1, s * (W - .02) + .1, r * .62, r * .72), STEEL)]  # the step under the crew door
         n = 3; wide = (cab - .25 + L - .1) / n
         for i in range(n):  # roller shutters with their slats and bar
             x0 = -L + .12 + i * wide; low = r * 2.45 if x0 - .2 < axles[0] < x0 + wide + .2 else r * 1.35
@@ -299,38 +316,79 @@ def fire_truck():  # X forward, metres
         body += [(bar((-L + .15, s * .26, roof + .16), (cab + .35, s * .26, roof + .16), .07), '#d8dad4')]
     body += [(box(x - .03, x + .03, -.26, .26, roof + .13, roof + .19), '#d8dad4') for x in np.arange(-L + .35, cab + .3, .34)] + [(box(x - .05, x + .05, -.4, .4, roof, roof + .13), IRON) for x in (-L + .7, cab - .6)]
     body += [(box(-L - .025, -L + .02, -W * .72, W * .72, r * 1.35, roof - .2), blind), (rod(-L * .2, W * .62, roof, roof + .3, .12), IRON), (bar((-L * .2, W * .62, roof + .28), (-L * .2 + .75, W * .62, roof + .4), .1), RED)]
+    body += [(box(cab + .78, cab + 1.02, -W * .8, W * .8, roof - .01, roof + .07), IRON)]
     for x in axles:
         for s in (-1, 1):
             tyre = across(x, s * (W - .17), r, r, .32) - across(x, s * (W + .02), r, r * .6, .2)
-            body += [(tyre, RUBBER), (across(x, s * (W - .1), r, r * .58, .1), STEEL), (across(x, s * (W - .03), r, r * .2, .12), IRON_LIGHT)]
-    return {'body': body, 'lamp': [(box(cab + .75, cab + 1.05, -W * .72, W * .72, roof, H), WHITE)]}
+            body += [(chamfer([e for e in tyre.edges() if abs(e.length - 2 * math.pi * r) < .01], .05), RUBBER), (across(x, s * (W - .1), r, r * .58, .1), STEEL), (across(x, s * (W - .03), r, r * .2, .12), IRON_LIGHT)]
+            body += [(across(x + r * .38 * math.cos(a), s * (W - .04), r + r * .38 * math.sin(a), .03, .06), IRON) for a in np.arange(0, 2 * math.pi, math.pi / 4)]
+    return {'body': body, 'lamp': [(chamfer(box(cab + .72, cab + 1.08, s * W * .5 - .32, s * W * .5 + .32, roof + .06, H).edges().group_by(Axis.Z)[-1], .08), WHITE) for s in (-1, 1)]}
 
 # --- The foresters' car, metres ---------------------------------------------------------------------------------------
 def forester_car():
-    body = [(prism([(-2.15, .5), (-1.95, .42), (1.95, .42), (2.2, .55), (2.2, .95), (2.05, 1.12), (.95, 1.24), (-2.15, 1.24)], -.9, .9), GREEN)]
-    body.append((ring([(-.86, 1.24), (.86, 1.24), (.74, 1.98), (-.74, 1.98)], -2.05, .55) + prism([(.55, 1.24), (.95, 1.24), (.55, 1.98)], -.74, .74), '#38684a'))
-    body += [(prism([(.6, 1.3), (.96, 1.3), (.62, 1.92)], -.68, .68), GLASS), (box(-2.09, -2, -.62, .62, 1.38, 1.88), GLASS)]
+    paint, light, dark, trim = GREEN, '#38684a', '#1f3f28', '#24332a'
+    axles, r = (1.35, -1.35), .42
+    wells = [across(x, 0, r, .54, 3) for x in axles]
+    def cut(shape):
+        for w in wells: shape = shape - w
+        return shape
+    # Tub, bonnet and cabin are drawn as side profiles, rounded along the length, then opened for the wheels.
+    tub = prism([(-2.15, .5), (-2.05, .4), (2.0, .4), (2.18, .52), (2.2, .9), (2.1, 1.08), (.95, 1.2), (.95, 1.24), (-2.15, 1.24)], -.9, .9)
+    tub = fillet([e for e in tub.edges().filter_by(lambda e: abs(abs(e.center().Y) - .9) < 1e-6) if e.center().Z > .95], .07)
+    body = [(cut(tub), paint), (cut(box(-1.95, 2.0, -.72, .72, .36, .6)), BLACK)]
+    cabin = loft_box((-2.08, .92, -.86, .86, 1.2), (-1.98, .5, -.72, .72, 1.96))
+    body.append((cabin, light))
+    body.append((box(-1.99, .5, -.71, .71, 1.95, 2.0, .02), paint))
+    body += [(slab([(.9, -.72, 1.29), (.9, .72, 1.29), (.555, .64, 1.89), (.555, -.64, 1.89)], .05), GLASS), (slab([(-2.075, .62, 1.36), (-2.075, -.62, 1.36), (-1.995, -.56, 1.86), (-1.995, .56, 1.86)], .05), GLASS)]
+    body += [(bar((.885, y, 1.31), (.72, y + .34, 1.33 + .27), .025), BLACK) for y in (-.6, .06)]  # wipers
     for s in (-1, 1):
-        for a, b in ((-1.9, -1.0), (-.88, -.2), (-.08, .5)):
-            pane = Plane((0, s * .805, 1.61), x_dir=(1, 0, 0), z_dir=(0, s * math.cos(.16), math.sin(.16))) * Pos((a + b) / 2, 0, 0) * Box(b - a, .5, .03)
-            body.append((pane, GLASS))
-        body += [(box(x - .55, x + .55, s * .9 - .09, s * .9 + .09, .62, .98, .06), '#24332a') for x in (-1.35, 1.35)]
-        body += [(box(2.15, 2.24, s * .62 - .14, s * .62 + .14, .76, .98), WHITE), (box(-2.2, -2.13, s * .72 - .09, s * .72 + .09, .72, 1), RED), (box(.62, .74, s * .98 - .12, s * .98 + .12, 1.26, 1.44), BLACK)]
-    body += [(box(2.12, 2.34, -.88, .88, .42, .62, .04), BLACK), (box(-2.34, -2.1, -.88, .88, .42, .62, .04), BLACK), (box(2.16, 2.23, -.42, .42, .72, 1), BLACK)]
-    body += [(bar((x, -.66, 2.08), (x, .66, 2.08), .06), BLACK) for x in (-1.8, -1.2, -.6, 0, .4)] + [(bar((-1.85, s * .66, 2.08), (.45, s * .66, 2.08), .07), BLACK) for s in (-1, 1)]
-    body += [(box(x - .03, x + .03, s * .64 - .03, s * .64 + .03, 1.95, 2.08), BLACK) for x in (-1.7, .3) for s in (-1, 1)]
-    body += [(Pos(-2.28, 0, 1.02) * Rot(0, 90, 0) * Cylinder(.36, .2), RUBBER)]
-    for s in (-1, 1):
-        body += [(box(x - .012, x + .012, s * .9 - .01, s * .9 + .012, .56, 1.24), '#1f3f28') for x in (-.82, -.12, .62)]
-        body += [(box(x - .09, x + .09, s * .9 - .01, s * .9 + .035, 1.08, 1.13), BLACK) for x in (-.3, .4)]
-        body += [(box(-.8, .8, s * .93 - .07, s * .93 + .07, .4, .46), BLACK)]
-    body += [(bar((.8, -.86, 1.2), (.62, -.8, 1.98), .07), BLACK), (box(.55, .69, -.86, -.74, 1.95, 2.1), BLACK), (box(1.0, 1.9, -.5, .5, 1.12, 1.2, .03), '#38684a')]
-    nodes = {'body': body, 'beacon': [(rod(0, 0, 2.05, 2.3, .13), '#f0aa28')]}
-    tyre = across(0, 0, 0, .42, .26) - across(0, 0, 0, .25, .3)
-    hub = across(0, 0, 0, .25, .2) - Compound([Rot(0, a, 0) * Pos(.16, 0, 0) * Box(.08, .4, .08) for a in range(0, 360, 72)])
+        flank = lambda x, z: (x, s * (.86 - .14 * (z - 1.2) / .76), z)
+        for x0, x1, x2, x3 in ((-1.92, -1.08, -1.08, -1.88), (-.98, -.22, -.22, -.98), (-.12, .72, .47, -.12)):
+            body.append((slab([flank(x0, 1.31), flank(x1, 1.31), flank(x2, 1.85), flank(x3, 1.85)], .04), GLASS))
+        for x in axles:  # flares follow the wheel arch
+            flare = across(x, s * .92, r, .63, .12) - across(x, s * .92, r, .54, .2) - box(x - 1, x + 1, -2, 2, -1, .42)
+            body.append((flare, trim))
+            body.append((box(x - .62, x - .57, s * .82 - .11, s * .82 + .11, .26, .5), RUBBER))
+        body += [(box(x - .012, x + .012, s * .9 - .01, s * .9 + .012, .56, 1.18), dark) for x in (-.74, -.17, .72)]
+        body += [(box(-.74, .72, s * .905 - .012, s * .905 + .012, .74, .78), dark)]
+        body += [(box(x - .09, x + .09, s * .9 - .01, s * .9 + .035, 1.06, 1.1), BLACK) for x in (-.32, .5)]
+        body += [(bar((-.72, s * .96, .36), (.72, s * .96, .36), .1, .05), BLACK)] + [(bar((x, s * .7, .42), (x, s * .96, .36), .05), BLACK) for x in (-.5, .5)]
+        body += [(fillet(box(.6, .76, s * 1.03 - .11, s * 1.03 + .11, 1.24, 1.44).edges().filter_by(Axis.Y), .04), BLACK), (bar((.68, s * .84, 1.27), (.68, s * .98, 1.3), .04), BLACK)]
+        lamp = Pos(2.19, s * .62, .84) * Rot(0, 90, 0)
+        body += [(lamp * Cylinder(.135, .06), BLACK), (lamp * Pos(0, 0, .03) * Cylinder(.11, .05), WHITE), (box(2.16, 2.215, s * .62 - .1, s * .62 + .1, .62, .68), '#f0a030')]
+        body += [(box(-2.2, -2.13, s * .78 - .07, s * .78 + .07, .86, 1.12), RED), (box(-2.2, -2.13, s * .78 - .07, s * .78 + .07, .78, .85), '#f0a030')]
+        body += [(Pos(2.33, s * .74, .55) * Rot(0, 90, 0) * Cylinder(.05, .03), '#f7ecc0')]
+    body += [(box(2.17, 2.215, -.45, .45, .7, .98), BLACK)] + [(box(2.2, 2.235, y - .025, y + .025, .72, .96), STEEL) for y in np.linspace(-.36, .36, 7)]
+    for x0, x1 in ((2.12, 2.33), (-2.33, -2.12)):
+        bumper = box(x0, x1, -.88, .88, .44, .64)
+        body.append((fillet(bumper.edges().filter_by(Axis.Z), .07), BLACK))
+    body += [(box(2.32, 2.345, -.24, .24, .5, .6), WHITE), (box(-2.345, -2.32, .3, .72, .5, .6), WHITE)]
+    body += [(chamfer(prism([(1.02, 1.17), (1.92, 1.07), (1.92, 1.125), (1.02, 1.225)], -.42, .42).edges().group_by(Axis.Z)[-1], .015), light)]  # bonnet bulge
+    body += [(box(1.05, 1.95, s * .79 - .008, s * .79 + .008, 1.06, 1.13), dark) for s in (-1, 1)]
+    # Snorkel along the windscreen pillar, roof rack with its feet, spare wheel on the tail gate.
+    body += [(bar((1.2, -.9, 1.05), (.94, -.93, 1.24), .08), BLACK), (bar((.94, -.93, 1.22), (.6, -.8, 1.98), .08), BLACK), (box(.56, .72, -.86, -.74, 1.95, 2.1, .02), BLACK)]
+    body += [(bar((x, -.62, 2.1), (x, .62, 2.1), .04), BLACK) for x in np.linspace(-1.8, .35, 7)] + [(bar((-1.85, s * .64, z), (.4, s * .64, z), .045), BLACK) for s in (-1, 1) for z in (2.1, 2.2)]
+    body += [(bar((x, -.64, 2.2), (x, .64, 2.2), .045), BLACK) for x in (-1.85, .4)] + [(box(x - .025, x + .025, s * .64 - .025, s * .64 + .025, 1.97, 2.22), BLACK) for x in (-1.7, -.7, .3) for s in (-1, 1)]
+    spare = Pos(-2.28, 0, .98) * Rot(0, 90, 0)
+    body += [(spare * (chamfer(Cylinder(.38, .22).edges(), .05) - Pos(0, 0, -.1) * Cylinder(.22, .12)), RUBBER), (spare * Pos(0, 0, -.03) * Cylinder(.21, .06), STEEL)]
+    nodes = {'body': body, 'beacon': [(rod(.25, 0, 2.0, 2.26, .05), BLACK), (chamfer(rod(.25, 0, 2.24, 2.44, .12).edges().group_by(Axis.Z)[-1], .05), '#f0aa28')]}
+    tyre = chamfer(across(0, 0, 0, r, .27).edges(), .045) - across(0, 0, 0, .25, .3)
+    lugs = [(Rot(0, a, 0) * Pos(r - .012, y, 0) * Box(.05, .1, .05), '#17181a') for k, a in enumerate(range(0, 360, 30)) for y in ((-.07, .07)[k % 2],)]
+    hub = across(0, 0, 0, .25, .16) - Compound([Rot(0, a, 0) * Pos(.165, 0, 0) * Box(.075, .4, .075) for a in range(0, 360, 60)])
     for n, (x, y) in {'wheel_fl': (1.35, .82), 'wheel_fr': (1.35, -.82), 'wheel_rl': (-1.35, .82), 'wheel_rr': (-1.35, -.82)}.items():
-        nodes[n] = ([(tyre, RUBBER), (hub, STEEL)], (x, y, .42))
+        nodes[n] = ([(tyre, RUBBER), (hub, STEEL), (across(0, 0, 0, .07, .24), IRON_LIGHT)] + lugs, (x, y, r))
     return nodes
+
+# --- A site's roof truss, tiles: it spans Y about the middle of the wall crown ----------------------------------------
+def roof_truss():
+    half, rise, w = .53, .2, .022
+    foot = lambda y: rise * (1 - abs(y) / half)
+    parts = [(bar((0, -half, .012), (0, half, .012), w, .024), '#b88654')]
+    for s in (-1, 1):
+        parts.append((bar((0, s * (half + .03), foot(half + .03) + .012), (0, 0, rise + .012), w, .026), '#b88654'))
+        parts += [(bar((0, s * .18, .02), (0, s * .34, foot(.34) + .005), w * .8, .016), LARCH), (bar((0, s * .18, .02), (0, s * .015, rise - .005), w * .8, .016), LARCH)]
+        parts.append((box(-.015, .015, s * .5 - .025, s * .5 + .025, .004, .03), STEEL))  # nail plates over the joints
+    return {'truss': parts + [(box(-.015, .015, -.022, .022, rise - .03, rise + .012), STEEL)]}
 
 MODELS = {  # name: (maker, stored size of one drawing unit, surface tolerance in drawing units, angle tolerance in radians)
     'fence-post': (fence_post, 1, .02, 1), 'fence-panel': (fence_panel, 1, .02, 1), 'fence-fallen': (fence_fallen, 1, .02, 1),
@@ -340,7 +398,7 @@ MODELS = {  # name: (maker, stored size of one drawing unit, surface tolerance i
     'rail-engine': (rail_engine, .01, .12, .45), 'rail-wagon': (rail_wagon, .01, .12, .45),
     'forestry-office': (forestry_office, .1, .06, .9), 'depot-shed': (depot_shed, .1, .05, .9),
     'power-plant': (power_plant, .1, .05, .5), 'paper-mill': (paper_mill, .1, .05, .5),
-    'forester-car': (forester_car, 1, .02, .8), 'fire-truck': (fire_truck, 1 / np.array(FIRE_TRUCK), .02, .5) }
+    'roof-truss': (roof_truss, 1, .002, 1), 'forester-car': (forester_car, 1, .02, .7), 'fire-truck': (fire_truck, 1 / np.array(FIRE_TRUCK), .02, .8) }
 
 def mesh(shape, scale, tolerance, angle):
     points, faces = shape.tessellate(tolerance, angle)

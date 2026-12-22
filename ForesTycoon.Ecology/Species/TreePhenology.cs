@@ -5,28 +5,29 @@ namespace ForesTycoon.Ecology
 {
     /// <summary>
     /// Leaf phenology as a pure function of the forest year fraction and the tree seed, so that it
-    /// replays exactly. The year starts in spring: 0.25 is mid-summer, 0.75 the coldest point
+    /// replays exactly. The year starts on March 1: 0.375 is mid-summer, 0.875 the coldest point
     /// (matching <see cref="WeatherSystem"/>'s temperature curve).
     /// </summary>
     internal static class TreePhenology
     {
         internal static bool Evergreen(ForestSpecies species) => ForestSpeciesTraits.For(species).Evergreen;
 
+        // Start: the first birches and hazels green at the end of March, oaks in April, ash at the end of April.
         // Segment ends within the cycle that starts at bud burst: budding, full, autumn colour, leaf fall.
         internal readonly record struct Calendar(float Start, float Budding, float Full, float Autumn, float Falling);
         private static Calendar For(ForestSpecies species) => species switch
         {
-            ForestSpecies.Birch => new(0.95f, 0.07f, 0.49f, 0.60f, 0.69f),
-            ForestSpecies.Oak or ForestSpecies.SessileOak => new(0.97f, 0.07f, 0.49f, 0.59f, 0.67f),
-            ForestSpecies.TurkeyOak => new(0.99f, 0.07f, 0.53f, 0.64f, 0.72f),
-            ForestSpecies.Maple => new(0.96f, 0.07f, 0.50f, 0.60f, 0.68f),
+            ForestSpecies.Birch => new(0.075f, 0.07f, 0.49f, 0.60f, 0.69f),
+            ForestSpecies.Oak or ForestSpecies.SessileOak => new(0.095f, 0.07f, 0.49f, 0.59f, 0.67f),
+            ForestSpecies.TurkeyOak => new(0.115f, 0.07f, 0.53f, 0.64f, 0.72f),
+            ForestSpecies.Maple => new(0.085f, 0.07f, 0.50f, 0.60f, 0.68f),
             // Ash breaks bud late and drops its leaves early, often still green.
-            ForestSpecies.Ash => new(0.04f, 0.08f, 0.46f, 0.54f, 0.62f),
-            ForestSpecies.Larch => new(0.95f, 0.08f, 0.52f, 0.64f, 0.72f),
-            ForestSpecies.Hazel => new(0.93f, 0.07f, 0.50f, 0.60f, 0.68f),
-            ForestSpecies.Hawthorn or ForestSpecies.Blackthorn => new(0.95f, 0.07f, 0.52f, 0.62f, 0.69f),
-            ForestSpecies.Elder => new(0.92f, 0.07f, 0.52f, 0.62f, 0.69f),
-            _ => new(0.98f, 0.07f, 0.52f, 0.62f, 0.69f)
+            ForestSpecies.Ash => new(0.165f, 0.08f, 0.46f, 0.54f, 0.62f),
+            ForestSpecies.Larch => new(0.075f, 0.08f, 0.52f, 0.64f, 0.72f),
+            ForestSpecies.Hazel => new(0.055f, 0.07f, 0.50f, 0.60f, 0.68f),
+            ForestSpecies.Hawthorn or ForestSpecies.Blackthorn => new(0.075f, 0.07f, 0.52f, 0.62f, 0.69f),
+            ForestSpecies.Elder => new(0.045f, 0.07f, 0.52f, 0.62f, 0.69f),
+            _ => new(0.105f, 0.07f, 0.52f, 0.62f, 0.69f)
         };
 
         // Individuals differ by a few days; the offset is part of the tree, not of the weather.

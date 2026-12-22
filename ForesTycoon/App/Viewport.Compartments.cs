@@ -288,8 +288,8 @@ sealed partial class Viewport
         ImGui.SameLine();
         if (HudTheme.LabeledIconButton("Határ szerkesztése", GameIcon.Inspect, false, 26f, "Kívülről húzva csempéket adsz a részlethez, belülről húzva elveszel."))
             { selection.EditBoundary(world); return; }
+        // Suggestions make new parcels: with one selected the strip stays low, so the order card fits above it at 720p.
         if (selection.Preview != null || selection.Computing) DrawParcelPreviewTools();
-        DrawSuggestionTools();
     }
 
     private void DrawParcelPreviewTools()

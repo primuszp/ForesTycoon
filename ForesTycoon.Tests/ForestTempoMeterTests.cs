@@ -15,4 +15,14 @@ public class ForestTempoMeterTests
         Assert.True(ForestTempoMeter.Lagging(meter.Speed, 48));
         Assert.False(ForestTempoMeter.Lagging(47, 48));
     }
+
+    [Fact]
+    public void AWindowWithoutAFinishedDayIsNotLag()
+    {
+        var meter = new ForestTempoMeter();
+        double day = 900d / 360;   // ten real seconds at 1x
+        meter.Sample(0, 0, day, 1);
+        meter.Sample(2, 0, day, 1);
+        Assert.Equal(1, meter.Speed);
+    }
 }

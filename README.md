@@ -12,7 +12,7 @@ ForesTycoon is in active development, with a **paid game release planned**. GitH
 | --- | --- |
 | ![Solid autumn crowns with species-specific colors](images/preview/current-autumn.png) | ![Bare deciduous trees, snowy evergreens, and a gray grid](images/preview/current-winter.png) |
 
-These screenshots come from the actual game window, using the same close-up view at 256× simulation speed. Diorama rendering is enabled.
+These screenshots come from the actual game window, using the same close-up view. Diorama rendering is enabled.
 
 ## Current gameplay and simulation
 
@@ -25,7 +25,7 @@ These screenshots come from the actual game window, using the same close-up view
 - **Wildlife:** deer movement adapted to habitat, walking and grazing animations, and fish swimming in the water.
 - **Observation and saves:** estate map, management views, environmental data, game saves, and deterministic simulation continuation.
 
-At the default 1× speed, deer and vehicles move at a natural pace. In a new world, one forest year spans 900 simulated seconds: approximately one real hour at the game's 1× calendar pace, or a theoretical 14.06 seconds at 256×. Actual progress can also depend on machine load.
+At the default 1× speed, deer and vehicles move at a natural pace. In a new world, one forest year spans 900 simulated seconds: approximately one real hour at 1×, or a theoretical 75 seconds at 48×. The speed steps are 1×, 4×, 16× and 48×, and every scene sets its own year length. Actual progress can also depend on machine load.
 
 Close-up views retain detailed tree models while background geometry is prepared. Seasonal colors and leaflessness follow the calendar on the GPU. The recorded `0caaa28` check kept all visible chunks at Near detail for two years and 1,633 frames at 256×; it did not exercise mesh rebuilds. Actual model-transition checks are included in the [generator replacement plan](docs/own-tree-generator-plan.md).
 
@@ -47,7 +47,7 @@ You can also open the solution in Visual Studio. Purchased models installed loca
 | Rotate camera in observation mode | Left-drag; left/right arrow |
 | Pan / zoom | Right-drag / mouse wheel |
 | Camera tilt / reset view | Up/down arrow / Home |
-| Pause / simulation speed | Space / HUD speed selector, 1×–256× |
+| Pause / simulation speed | Space / HUD speed selector, 1×, 4×, 16×, 48× |
 | Observe / tend / build | Q / W / R |
 | Produce / transport | E / T |
 | Vehicles / forestry | V / F |
@@ -108,10 +108,10 @@ Run the complete validation suite in PowerShell:
 ./tools/verify-engine.ps1 -Native
 ```
 
-The actual in-game seasonal check runs for two forest years at 256× in close-up, verifies detail every frame, and saves screenshots:
+The actual in-game seasonal check runs for two forest years at 48× in close-up, verifies detail every frame, and saves screenshots:
 
 ```sh
-dotnet run --project ForesTycoon -c Release -- --capture-seasons artifacts/seasonal-256x
+dotnet run --project ForesTycoon -c Release -- --capture-seasons artifacts/seasonal-48x
 ```
 
 The recorded `0caaa28` validation on 2026-10-10 passed **1,589 unit tests and the Windows native suite**, with no Release build warnings or errors. For later revisions, use the linked CI runs and the commands above. A performance-gate run with an otherwise idle GPU remains pending.

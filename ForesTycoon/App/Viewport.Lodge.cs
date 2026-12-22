@@ -162,7 +162,7 @@ namespace ForesTycoon
             if (Math.Abs(change) < threshold) return;
             last = value;
             double now = ImGui.GetTime();
-            var open = ledgerFloaters.Find(f => f.Key == key && now - f.Started < .6 && Math.Sign(f.Value) == Math.Sign(change));
+            var open = ledgerFloaters.Find(f => f.Key == key && now - f.Started < FloaterSeconds && Math.Sign(f.Value) == Math.Sign(change));
             if (open != null) { open.Value += change; open.Started = now; open.Anchor = anchor; return; }
             ledgerFloaters.Add(new LedgerFloater { Key = key, Value = change, Started = now, Anchor = anchor, Text = text });
         }
@@ -201,7 +201,7 @@ namespace ForesTycoon
         /// <summary>A thin line under a ledger value: rising moss, falling clay, flat muted.</summary>
         private void Sparkline(int series)
         {
-            const float W = 86, H = 12;
+            const float W = 72, H = 12;   // the ledger and its buttons share one row from 1280 px up
             var p = ImGui.GetCursorScreenPos();
             ImGui.Dummy(new NVec2(W, H));
             float Value(int i) => series switch { 0 => trend[i].Stock, 1 => trend[i].Delivered, _ => trend[i].Balance };
@@ -272,7 +272,7 @@ namespace ForesTycoon
                 ImGui.BeginGroup();
                 ImGui.TextColored(HudTheme.Muted, label);
                 ImGui.TextUnformatted(value);
-                if (trend.Count > 1) Sparkline(series);
+                Sparkline(series);   // from the first month on: a line appearing later would move the whole bar
                 ImGui.EndGroup();
                 ImGui.EndGroup();
                 if (ImGui.IsItemHovered() && trend.Count > 1 && series != 2)
@@ -430,6 +430,13 @@ namespace ForesTycoon
                     ImGui.TextColored(current.Error == null ? HudTheme.Parchment : HudTheme.Bad, current.Error ?? GoalNumbers(current));
                     if (current.Error == null && current.Goal.Comparison == ">=")
                         ImGui.ProgressBar(EstateGoals.Fraction(current.State, current.Goal.Comparison, current.Value, current.Goal.Target), new(-1, 7), "");
+                    if (firstLoadStep != null) {
+                        ImGui.PushTextWrapPos(0);
+                        ImGui.TextColored(HudTheme.AmberAccent, "Következő lépés");
+                        ImGui.TextUnformatted(firstLoadStep);
+                        ImGui.PopTextWrapPos();
+                        ImGui.Spacing();
+                    }
                 }
             } else {
                 float bottom = Math.Min(minimapTop, toolsTop);
@@ -460,13 +467,13 @@ namespace ForesTycoon
                 {
                     ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 16);
                     ImGui.TextColored(entry.Tile >= 0 ? HudTheme.AmberAccent : HudTheme.Muted,
-                        entry.When + (entry.Tile < 0 ? "" : (entry.When.Length > 0 ? " · " : "") + (entry.Act != null ? "kijelölöm" : "megnézem")));
+                        entry.When + (entry.Tile < 0 ? "" : (entry.When.Length > 0 ? " · " : "") + (entry.Act == null ? "megnézem" : entry.Key == "fire" ? "riasztom" : "kijelölöm")));
                 }
                 ImGui.EndGroup();
                 if (entry.Tile >= 0 && ImGui.IsItemHovered())
                 {
                     ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                    ImGui.SetTooltip((entry.Hint == null ? "" : entry.Hint + "\n") + (entry.Act != null ? "Kattintás: kijelölöm." : "Kattintás: a kamera a helyszínre repül."));
+                    ImGui.SetTooltip((entry.Hint == null ? "" : entry.Hint + "\n") + (entry.Act != null ? entry.Key == "fire" ? "Kattintás: a tűzoltó riasztása." : "Kattintás: kijelölöm." : "Kattintás: a kamera a helyszínre repül."));
                     if (ImGui.IsMouseClicked(ImGuiMouseButton.Left) && entry.Act != null) {
                         entry.Act();
                         journal.RemoveAt(i);
@@ -505,7 +512,8 @@ namespace ForesTycoon
             var dl = ImGui.GetWindowDrawList();
             dl.AddRectFilled(p + new NVec2(0, 4), p + new NVec2(110, 9), ImGui.ColorConvertFloat4ToU32(new NVec4(0.17f, 0.21f, 0.18f, 1)), 3f);
             dl.AddRectFilled(p + new NVec2(0, 4), p + new NVec2(110 * part, 9), ImGui.ColorConvertFloat4ToU32(SeasonColours[season]), 3f);
-            ImGui.Dummy(new NVec2(110, 12));
+            // Reserve the longest label: the verb dock beside it must not move with the date or the measured speed.
+            ImGui.Dummy(new NVec2(ImGui.CalcTextSize("48× · tényleges ~25× · 88. év márc. 28.").X, 12));
             ImGui.EndGroup();
             tempoRight = ImGui.GetWindowPos().X + ImGui.GetWindowSize().X;
             EndPanel();
@@ -556,6 +564,7 @@ namespace ForesTycoon
             var layout = RuntimeHud.Layout(Width, tempoRight, minimapLeft);
             BeginPanel("##verbs", new NVec2(layout.DockCentre, Height - Edge), new NVec2(0.5f, 1));
             float width = MathF.Floor((layout.DockWidth - ImGui.GetStyle().WindowPadding.X * 2 - ImGui.GetStyle().ItemSpacing.X * 4) / 5);
+            bool badges = width >= ImGui.CalcTextSize("Megfigyel").X + 68; // the longest label decides for all five
             void VerbButton(Verb which, GameIcon icon, string label, string key, string tip)
             {
                 if (which != Verb.Observe) ImGui.SameLine();
@@ -567,8 +576,8 @@ namespace ForesTycoon
                 HudTheme.ButtonSkin(dl, label, p, p + size, 8, hovered, verb == which, ImGui.IsItemActive());
                 bool withLabel = width >= 100;
                 GameIcons.Draw(dl, icon, p + new NVec2(withLabel ? 5 : (size.X - 26) / 2, 10), 26, GameIcons.Color(HudTheme.Parchment));
-                if (withLabel) dl.AddText(p + new NVec2(34, 14), GameIcons.Color(HudTheme.Parchment), label);
-                if (width >= ImGui.CalcTextSize(label).X + 68 && withLabel) {
+                if (withLabel) dl.AddText(p + new NVec2(34, badges ? 14 : 20), GameIcons.Color(HudTheme.Parchment), label);
+                if (badges) {
                     var badge = p + new NVec2(size.X - 28, 12);
                     dl.AddRect(badge, badge + new NVec2(21, 22), GameIcons.Color(HudTheme.Muted with { W = .45f }), 4);
                     dl.AddText(badge + new NVec2(5, 2), GameIcons.Color(HudTheme.Muted), key);

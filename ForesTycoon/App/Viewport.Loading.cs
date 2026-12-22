@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using ImGuiNET;
 using OpenTK.Mathematics;
 using NVec2 = System.Numerics.Vector2;
@@ -17,6 +18,7 @@ namespace ForesTycoon
         private void RenderLoadingFrame()
         {
             isLoaded = false;
+            if (startup == null && !modelsPrepared) { modelsPrepared = true; PrepareModels(); }
             // Present once before constructing the world so the very first expensive
             // initialization is covered too. GPU preparation remains on its owner thread.
             if (loadingPresented)
@@ -80,6 +82,15 @@ namespace ForesTycoon
                     .Write(runtimeAcknowledgement);
                 handoffCommand = null; handoffProject = null;
             }
+        }
+
+        private bool modelsPrepared;
+        // The heavy files that would otherwise be decoded mid-game, when the first elk, mill, truck or log comes into view.
+        private static void PrepareModels()
+        {
+            string[] files = { "Wildlife/elk.glb", "Buildings/sawmill.glb", "Licensed/log-001.glb", "Licensed/harvester.glb", "Licensed/forwarder.glb" };
+            ForesTycoon.Models.AnimatedGlbModel.Prepare(files.Select(f => System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", f)).Append(VehicleRenderer.ModelPath())
+                .Concat(Enumerable.Range(0, ForestMachineRenderer.PileShapes.Length).Select(ForestMachineRenderer.PilePath)));
         }
 
         private void DrawLoadingScreen()

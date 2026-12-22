@@ -212,4 +212,18 @@ public partial class FleetTests
         // Waiting for the season must not search the whole map in every step.
         Assert.InRange(closed.Logistics.UpdateWork(1.0 / 30).Count(), 1, 60);
     }
+
+    [Fact]
+    public void ACutOutlastingTheShiftIsFinishedInsteadOfRestartedEveryOtherDay()
+    {
+        var s = Build();
+        s.Logistics.Tuning = GameTuning.FromOverrides(new Dictionary<string, double> { ["SeasonalForestry"] = 1 });
+        double day = ForestSystem.DefaultSecondsPerYear / 360;
+        s.Forest.Update(day * 270.5); // December 1, an even shift
+        var site = Assert.Single(s.Logistics.Sites);
+        Assert.True(s.Logistics.CampOpen(site));
+        Assert.True(s.Logistics.AssignProcessor(Processor(s), s.Logistics.StackAt(ForestStack)));
+        for (int i = 0; i < 100; i++) { Run(s, 1); s.Forest.Update(day); }
+        Assert.True(site.ExtractedVolume > 0);
+    }
 }

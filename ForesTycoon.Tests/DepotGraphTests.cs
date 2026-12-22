@@ -9,10 +9,15 @@ public partial class FleetTests
     public void DepotDenialDoesNotMutateAndObjectGraphControlsActualStartingFleet()
     {
         var scene = Build();
+        int remote = Enumerable.Range(0, scene.Map.Tiles.Count).First(t => scene.Map.TryGetSawmillFootprint(t, out var area, out _) && scene.Map.FindRoadDocks(area).Count == 0
+            && !area.Any(scene.Forest.HasPhysicalObjects));
+        Assert.False(scene.Logistics.PlaceDepot(remote));
+        Assert.Equal("A telephelynek közvetlenül út mellé kell kerülnie.", scene.Logistics.Status);
         var allow = TransportConstant("depot.allow", "depot", 0);
         SetTransportModel(scene, new() { Graphs = new() { allow } });
         string before = JsonSerializer.Serialize(scene.Logistics.Capture() with { Status = "" });
         Assert.False(scene.Logistics.PlaceDepot(99));
+        Assert.Equal("A telephely építését a pálya szabálya nem engedélyezi.", scene.Logistics.Status);
         Assert.Equal(before, JsonSerializer.Serialize(scene.Logistics.Capture() with { Status = "" }));
         allow.Nodes[0].Value = 1;
         SetTransportModel(scene, new() { Graphs = new() { allow,

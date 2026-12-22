@@ -17,6 +17,7 @@ partial class SimulationWorld
     {
         EnsureAvailable(); ArgumentNullException.ThrowIfNull(ready);
         if (BoundaryPending || ForegroundPending) throw new InvalidOperationException("An editor snapshot requires a completed world boundary.");
+        CompleteForestDay();   // the export holds the ticks that would finish a day in flight: neither could go on
         ruleExportReady = ready;
         ruleExportWork = CaptureRuleWorldWork(source, error, (catalog, revision) =>
             ready(Task.Run(() => { catalog.ProjectRevision = revision(); return catalog.ToJson(); }))).GetEnumerator();

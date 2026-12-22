@@ -117,6 +117,19 @@ public class SavedWorldTransitionTests
     }
 
     [Fact]
+    public async Task SavingWaitsForAReaderThatIsAboutToFinish()
+    {
+        string path = Path.GetTempFileName();
+        try {
+            var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            var release = Task.Run(async () => { await Task.Delay(60); reader.Dispose(); });
+            SaveGameFile.Write(path, stream => stream.WriteByte(42));
+            await release;
+            Assert.Equal(new byte[] { 42 }, File.ReadAllBytes(path));
+        } finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void RestoredEstateKeepsItsRulesUntilANewEditorPublication()
     {
         string directory = Directory.CreateTempSubdirectory("estate-rules-").FullName;

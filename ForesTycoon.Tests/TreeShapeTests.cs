@@ -58,10 +58,11 @@ public class TreeShapeTests
         }
         Assert.Equal(5, seen.Count);
         // Mid-summer is leafed, the coldest point of the year is bare.
-        Assert.Equal(LeafState.Full, TreePhenology.At(species, 7, 0.25));
-        Assert.Equal(LeafState.Bare, TreePhenology.At(species, 7, 0.78));
+        Assert.Equal(LeafState.Full, TreePhenology.At(species, 7, 0.375));
+        Assert.Equal(LeafState.Bare, TreePhenology.At(species, 7, 0.875));
+        Assert.Equal(LeafState.Bare, TreePhenology.At(species, 7, 0));   // March 1 may still lie under snow
         // Individuals do not all change on the same day.
-        var days = Enumerable.Range(0, 40).Select(seed => Enumerable.Range(576, 720).First(d => TreePhenology.At(species, (uint)seed, d / 720.0) != LeafState.Bare)).Distinct();
+        var days = Enumerable.Range(0, 40).Select(seed => Enumerable.Range(630, 720).First(d => TreePhenology.At(species, (uint)seed, d / 720.0) != LeafState.Bare)).Distinct();
         Assert.True(days.Count() > 3);
     }
 

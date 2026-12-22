@@ -109,7 +109,13 @@ public sealed class RuleProject
         try {
             writeTemporary(temporary);
             using (var written = new FileStream(temporary, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) written.Flush(true);
-            File.Move(temporary, path, overwrite);
+            for (int attempt = 0; ; attempt++) {
+                try { File.Move(temporary, path, overwrite); break; }
+                // Windows refuses to replace a file someone is still reading: a cancelled load, a virus scanner.
+                catch (Exception error) when (overwrite && attempt < 5 && error is (IOException or UnauthorizedAccessException)) {
+                    System.Threading.Thread.Sleep(40);
+                }
+            }
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }

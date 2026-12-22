@@ -22,7 +22,7 @@ internal static class EstateGoals
     internal static string Value(string metric, double value, double? target = null)
     {
         string format = metric switch {
-            Plant or Tend => "0.####", Deliver or "world.deliveredTimber" => "0.0#", _ => "0.##"
+            Plant or Tend => "0.####", Deliver or "world.deliveredTimber" => Math.Abs(target ?? value) is > 0 and < .1 ? "0.0##" : "0.0#", _ => "0.##"
         };
         string text = value.ToString(format);
         if (target is double goal && value != goal && text == goal.ToString(format))

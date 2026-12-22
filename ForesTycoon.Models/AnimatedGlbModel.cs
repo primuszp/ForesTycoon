@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
+using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Text.Json;
 using OpenTK.Mathematics;
@@ -37,15 +39,31 @@ namespace ForesTycoon.Models
         internal int[] Order;
         internal static Vector4 QuaternionVector(Quaternion q)=>new(q.X,q.Y,q.Z,q.W);
         internal Pose CreatePose()=>new(this);
-        internal static AnimatedGlbModel Load(string path)
+        private static readonly ConcurrentDictionary<string, Task<AnimatedGlbModel>> prepared = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Decodes the files in the background, so their first appearance does not hold up a frame. Each result serves one
+        /// <see cref="Load"/>, as callers may change their model; only the decoded pictures are shared between files.
+        /// </summary>
+        internal static void Prepare(IEnumerable<string> paths)
+        {
+            var pictures = new ConcurrentDictionary<string, Lazy<PngImage>>();
+            foreach (string path in paths)
+                if (File.Exists(path)) prepared.TryAdd(Path.GetFullPath(path), Task.Run(() => Read(path, pictures)));
+        }
+
+        internal static AnimatedGlbModel Load(string path) =>
+            prepared.TryRemove(Path.GetFullPath(path), out var ready) ? ready.GetAwaiter().GetResult() : Read(path, null);
+
+        private static AnimatedGlbModel Read(string path, ConcurrentDictionary<string, Lazy<PngImage>> pictures)
         {
             using var document = GlbDocument.Load(path);
-            try { return LoadCore(document); }
+            try { return LoadCore(document, pictures); }
             catch (Exception error) when (error is JsonException or EndOfStreamException or KeyNotFoundException or InvalidOperationException
                 or ArgumentException or IndexOutOfRangeException or OverflowException)
             { throw new InvalidDataException("Malformed GLB structure or values.", error); }
         }
-        private static AnimatedGlbModel LoadCore(GlbDocument document)
+        private static AnimatedGlbModel LoadCore(GlbDocument document, ConcurrentDictionary<string, Lazy<PngImage>> pictures)
         {
             byte[] bytes = document.Bytes;
             int binaryStart = document.BinaryOffset, binarySize = bytes.Length - binaryStart;
@@ -132,7 +150,9 @@ namespace ForesTycoon.Models
                 int height = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(binaryStart + offset + 20, 4));
                 if (width < 1 || height < 1 || width > 4096 || height > 4096) throw new InvalidDataException("Image dimensions.");
                 ReservePayload((long)width * height * 8 + size); // RGBA result plus bounded decoder scratch and source.
-                imageList.Add(PngImage.Decode(bytes.AsSpan(binaryStart+offset,size).ToArray()));
+                var png = bytes.AsSpan(binaryStart+offset,size).ToArray();
+                imageList.Add(pictures == null ? PngImage.Decode(png)
+                    : pictures.GetOrAdd(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(png)), _ => new(() => PngImage.Decode(png))).Value);
             }
             model.Images=imageList.ToArray();var meshList=new List<Mesh>();
             for(int i=0;i<model.Nodes.Length;i++)if((activeNodes == null || activeNodes.Contains(i)) && nodes[i].TryGetProperty("mesh",out var meshId))foreach(var primitive in root.GetProperty("meshes")[meshId.GetInt32()].GetProperty("primitives").EnumerateArray()) {

@@ -60,16 +60,23 @@ partial class ForestryLogistics
             if (Consider(log.Tree.Id, butt, log.Tree.Species, log.Tree.Dimensions.Diameter, direction: direction)) yield break;
         }
         if (patch.UnattributedTimber > 0) Consider(0, centre, ForestSpecies.None);
-        if (result.Value.HasValue || Tuning[Tune.SeasonalForestry] >= .5 && !CampOpen(site)) yield break;
+        if (result.Value.HasValue) yield break;
+        ulong started = StartedStem(machine);
+        bool open = Tuning[Tune.SeasonalForestry] < .5 || CampOpen(site);
+        if (!open && started == 0) yield break;
         for (int i = 0; i < patch.Count; i++) {
             yield return 1;
             var tree = patch.Trees[i];
-            if (site.MarkedTrees != null && !site.MarkedTrees.Contains(tree.Id) || !forest.CanFell(tree)) continue;
+            if (!open && tree.Id != started || site.MarkedTrees != null && !site.MarkedTrees.Contains(tree.Id) || !forest.CanFell(tree)) continue;
             TerrainMap.SurfacePoint(tile, tree.U, tree.V, out float x, out float y, out float z);
             if (Consider(tree.Id, new(x, y, z + ProcessorStem.GripHeight), tree.Species,
                 tree.At(forest.ForestYear).Diameter, standing: true)) yield break;
         }
     }
+
+    /// <summary>The standing tree this processor has begun: a shift gates only the start of a cut, a calendar day can be shorter than the cut itself.</summary>
+    private static ulong StartedStem(ForestMachine machine) =>
+        machine.State == ForestMachineState.Felling && machine.ProcessorStem is { Standing: true } stem ? stem.Id : 0;
 
     internal string FellingSeason(bool thinning) =>
         thinning && Tuning[Tune.ForestWorkReach] > 0 ? "forest.careSeason" : "forest.fellSeason";

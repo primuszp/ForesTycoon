@@ -12,7 +12,7 @@ A ForesTycoon aktív fejlesztés alatt álló, később **fizetős játéknak te
 | --- | --- |
 | ![Fafajonként eltérő, tömör őszi koronák](images/preview/current-autumn.png) | ![Csupasz lombhullatók, havas örökzöldek és szürke rács](images/preview/current-winter.png) |
 
-A képek a valódi játékablakból, ugyanarról a közeli nézetről származnak, 256× időgyorsítás mellett. A dioráma megjelenítése aktív.
+A képek a valódi játékablakból, ugyanarról a közeli nézetről származnak. A dioráma megjelenítése aktív.
 
 ## Jelenlegi játék és szimuláció
 
@@ -25,7 +25,7 @@ A képek a valódi játékablakból, ugyanarról a közeli nézetről származna
 - **Vadállatok:** élőhelyhez igazodó szarvasmozgás, járási és legelési animáció; a vízben úszó halak.
 - **Megfigyelés és mentés:** birtoktérkép, gazdálkodási nézetek, környezeti adatok, játékmentés és determinisztikus szimulációs folytatás.
 
-Az alap 1× időben a szarvasok és járművek természetes mozgási ütemet kapnak. Új világban egy erdőév 900 szimulációs másodperc: a játék 1× naptárórájával ez körülbelül egy valós óra, 256× mellett elméletileg 14,06 másodperc. A tényleges előrehaladást a gép terhelése is befolyásolhatja.
+Az alap 1× időben a szarvasok és járművek természetes mozgási ütemet kapnak. Új világban egy erdőév 900 szimulációs másodperc: 1×-en ez körülbelül egy valós óra, 48×-on elméletileg 75 másodperc. A sebesség 1×, 4×, 16× vagy 48× lehet, az évhosszt minden pálya maga adja meg. A tényleges előrehaladást a gép terhelése is befolyásolhatja.
 
 Közeli nézetben a háttérben készülő geometria mellett is megmaradnak a részletes famodellek. Az évszakos lombszín és lombtalanság a GPU-n követi a naptárat. A `0caaa28` revízió rögzített próbája két év és 1633 képkocka alatt minden látható chunkot Near részletességen tartott 256× mellett, de nem történt közben háló-újraépítés. A tényleges modellváltások próbája szerepel a [generátorkiváltási tervben](docs/own-tree-generator-plan.md).
 
@@ -157,7 +157,7 @@ Területméret-próbához a `--compare-oak-area` kapcsoló után a kimeneti mapp
 dotnet run --project ForesTycoon.Diagnostics -c Release -- --compare-oak-area artifacts/oak-area/paired-5 5
 ```
 
-Az editorban a `--project ForesTycoon/Content/Scenes/tolgyes-fuvar.project.json` kapcsoló nyitja meg ugyanezt a birtokot. Az alsó állapotsávban a tesztvilág óráját 1× és 256× között állíthatod.
+Az editorban a `--project ForesTycoon/Content/Scenes/tolgyes-fuvar.project.json` kapcsoló nyitja meg ugyanezt a birtokot. Az alsó állapotsávban a tesztvilág óráját 1× és 48× között állíthatod.
 
 A Grafika ablakban a **Famodell** külön beállítás. Az Adaptív mód terhelés alapján választ, a Rögzített magas kérését a videomemória-keret korlátozhatja. A panel mutatja a célszintet, a betöltés állását és az aktív GPU-t. A játék megjegyzi a menüben választott famodellmódot.
 
@@ -170,7 +170,7 @@ A megvásárolt, helyileg telepített modellek opcionálisak. A játék a repób
 | Kamera forgatása megfigyelő módban | Bal egérhúzás; bal/jobb nyíl |
 | Kamera mozgatása / nagyítás | Jobb egérhúzás / egérgörgő |
 | Kameradöntés / alapnézet | Fel/le nyíl / Home |
-| Szünet / időgyorsítás | Space / a HUD sebességválasztója, 1×–256× |
+| Szünet / időgyorsítás | Space / a HUD sebességválasztója, 1×, 4×, 16×, 48× |
 | Megfigyelés / gondozás / építés | Q / W / R |
 | Termelés / szállítás | E / T |
 | Járművek / erdészet | V / F |
@@ -231,10 +231,10 @@ PowerShellben a teljes ellenőrzőcsomag:
 ./tools/verify-engine.ps1 -Native
 ```
 
-A közeli, két erdőéves, valódi 256× játékbeli évszakpróba képkockánként ellenőrzi a részletességet és képeket ment:
+A közeli, két erdőéves, valódi 48× játékbeli évszakpróba képkockánként ellenőrzi a részletességet és képeket ment:
 
 ```sh
-dotnet run --project ForesTycoon -c Release -- --capture-seasons artifacts/seasonal-256x
+dotnet run --project ForesTycoon -c Release -- --capture-seasons artifacts/seasonal-48x
 ```
 
 A `0caaa28` revízió 2026. október 10-i ellenőrzésében **1589 egységteszt és a Windows natív csomag sikeres**, a Release build figyelmeztetés és hiba nélkül készült. Az újabb revízióknál a hivatkozott CI-futások és a fenti parancsok mérvadók. A tiszta GPU-n futó új teljesítménykapu-mérés még hátralévő feladat.

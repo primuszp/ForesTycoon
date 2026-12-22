@@ -273,6 +273,7 @@ sealed partial class Viewport
         }
         if (!interaction.IsRoadDragging && !interaction.IsChaining) return;
         int start = interaction.StrokeAnchor;
+        if (tile == start && !interaction.IsRoadDragging) return;   // the last stroke just ended here: nothing is wrong yet
         var key = (l, start, tile, world.Map.SurfaceVersion, world.Map.NavigationVersion, l.OrderSiteVersion,
             world.Forest.EditRevision, l.StationCost, interaction.Bend);
         // Refresh mobile obstacles even when the pointer stays on one tile.

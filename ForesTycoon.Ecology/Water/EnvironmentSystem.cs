@@ -297,6 +297,9 @@ namespace ForesTycoon.Ecology
                 foreach (int work in RedistributeSnowWork(interval.Forcing, hours)) yield return work;
         }
 
+        /// <summary>Snow water (mm) by which a drift can outgrow the ground it is blown from.</summary>
+        private const double FullDrift = 40;
+
         // Conserved downwind transport; cover and upwind relief shelter retained snow.
         // Inspired by SnowTran-3D's terrain/vegetation coupling, with gameplay coefficients.
         private IEnumerable<int> RedistributeSnowWork(WeatherForcing forcing, double hours)
@@ -322,6 +325,7 @@ namespace ForesTycoon.Ecology
                     if (downwind > best) { best = downwind; target = next; }
                 }
                 if (target < 0) continue; // Closed map edge: retain the snow, never discard water.
+                if (snow[target] > snow[id] + FullDrift) continue; // A drift that has filled its shelter catches no more.
                 double shelter = Responses.Environment(EnvironmentResponse.SnowShelter, [vegetation[id].Cover, lee]);
                 var step = new SurfaceRunoffStep(Responses.Environment(EnvironmentResponse.SnowRetention, [shelter]),
                     Responses.Environment(EnvironmentResponse.SnowRelease, [forcing.Temperature, forcing.Wind, shelter, hours, snow[id]]));

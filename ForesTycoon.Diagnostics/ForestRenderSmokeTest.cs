@@ -30,10 +30,11 @@ namespace ForesTycoon
                 if (strokesOnly) { CheckScreenLineWidth(); return; }
                 CheckZoomTransitions();
                 CheckResidentForestCoverage();
+                CheckStumpDecayDuringBuild();
                 CheckResidentCrownSilhouettes();
                 CheckAdaptiveForestQuality();
                 if (lodOnly) return;
-                terrain = new Terrain(TerrainSettings.Default.WithNodeSize(33, 42));
+                terrain = new Terrain(TerrainSettings.Default.WithNodeSize(49, 42));
                 var forest = new ForestSystem(terrain.Map);
                 Require(forest.Count > 0, "Test map has no forest.");
                 RenderDevice.SetCamera(Matrix4.Identity);
@@ -57,7 +58,7 @@ namespace ForesTycoon
                 Draw(terrain, forest, CloseScale, 1f / 60);
                 Require(terrain.ForestLodFadeCount > 0 && terrain.ForestLodFadeCount < terrain.VisibleChunkCount &&
                     terrain.ForestLodOverlapVertices <= Terrain.ForestLodOverlapBudget,
-                    "A dense forest started all its overlaps at once or exceeded the transition budget.");
+                    $"A dense forest started all its overlaps at once or exceeded the transition budget ({terrain.ForestLodFadeCount} of {terrain.VisibleChunkCount} chunks, {terrain.ForestLodOverlapVertices} vertices).");
                 Draw(terrain, forest, CloseScale, 1f / 60);
                 Require(terrain.ForestLodOverlapVertices <= Terrain.ForestLodOverlapBudget,
                     "Existing fades exceeded the next frame's transition budget.");
@@ -188,10 +189,10 @@ namespace ForesTycoon
                     stands[id] = new(ForestSpecies.Spruce, 60, .75f, 1);
                     treeTiles.Add(id);
                 }
-            int roadTile = treeTiles[^1], neighbouringOak = roadTile + 3, neighbouringSpruce = roadTile + 5;
-            stands[neighbouringOak] = new(ForestSpecies.Oak, 60, .75f, 1);
+            int roadTile = treeTiles[^1], neighbouringJuniper = roadTile + 3, neighbouringSpruce = roadTile + 5;
+            stands[neighbouringJuniper] = new(ForestSpecies.Juniper, 60, .75f, 1); // The standard crown that is evergreen: broadleaves are bare on March 1.
             stands[neighbouringSpruce] = new(ForestSpecies.Spruce, 60, .75f, 1);
-            treeTiles.Add(neighbouringOak);
+            treeTiles.Add(neighbouringJuniper);
             treeTiles.Add(neighbouringSpruce);
             var forest = new ForestSystem(terrain.Map, stands);
             var graphics = new GraphicsSettings { Enhanced = false, Weather = false, Fog = false, Wildlife = false };
@@ -228,11 +229,11 @@ namespace ForesTycoon
                     instances += patch.Count;
             Require(instances > 0 && RenderMetrics.SubmittedVertices == instances * ForestCoverageInstance.IndicesPerPart * 2
                 && RenderMetrics.DrawCalls == 16 * 2 + 1,
-                "Resident coverage did not batch the two crown shapes separately within the mixed chunk at the original geometry cost.");
+                $"Resident coverage did not batch the two crown shapes separately within the mixed chunk at the original geometry cost ({instances} trees, {RenderMetrics.SubmittedVertices} vertices, {RenderMetrics.DrawCalls} calls).");
 
             Require(terrain.Map.BuildRoadTilePath(roadTile, roadTile + 1).Length > 0, "Coverage fixture failed to place a road.");
             var afterRoad = Capture(wide);
-            Require(!TreeVisible(afterRoad, roadTile) && TreeVisible(afterRoad, neighbouringOak) && TreeVisible(afterRoad, neighbouringSpruce),
+            Require(!TreeVisible(afterRoad, roadTile) && TreeVisible(afterRoad, neighbouringJuniper) && TreeVisible(afterRoad, neighbouringSpruce),
                 "Road clearing did not preserve the standard and whorled instance ranges in the same chunk.");
             graphics.ForestQuality.Mode = ForestDetailMode.FixedMedium;
             foreach (var _ in terrain.PrepareForestView(forest, graphics, close)) { }
@@ -851,6 +852,27 @@ namespace ForesTycoon
             for (int frame = 0; frame < 5; frame++)
                 Require(Draw(terrain, forest, CloseScale) == 0, "Cancelled build reintroduced old trees.");
             Console.WriteLine("Deferred forest geometry: stage publication and cancellation after clear passed.");
+        }
+
+        /// <summary>The distant forest reads the live stumps over many frames, while every tick rewrites their decay.</summary>
+        private static void CheckStumpDecayDuringBuild()
+        {
+            using var terrain = new Terrain(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
+            var forest = new ForestSystem(terrain.Map);
+            forest.Clear(); forest.Plant(34, ForestSpecies.Oak);
+            forest.IndividualTrees.TryGet(34, out var patch);
+            terrain.StreamGeometry = true;
+            foreach (var _ in terrain.PrepareMapGeometry(forest, new GraphicsSettings { Enhanced = false })) { }
+            patch.Stumps = new(System.Linq.Enumerable.Repeat(new ForestTreeStump(patch.Trees[0], 0), 6000));
+            forest.IndividualTrees.NotifyTopologyChanged(patch);
+            forest.NotifyIndividualVisualEdit();
+            long before = terrain.TotalForestChunkRebuilds; int frames = 0;
+            for (; frames < 5000 && terrain.TotalForestChunkRebuilds == before; frames++) {
+                Draw(terrain, forest, 1);
+                patch.Stumps[0] = patch.Stumps[0] with { DecayProgress = frames / 5000d };
+            }
+            Require(frames > 2 && terrain.TotalForestChunkRebuilds > before, "The stump build did not span frames and publish.");
+            Console.WriteLine($"Stump decay during a coverage build of {frames} frames passed.");
         }
 
         private static void CheckDeadTreeLodState()

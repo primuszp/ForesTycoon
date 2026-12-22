@@ -98,6 +98,35 @@ public class ForestDayStreamTests
         Assert.True(world.Forest.IndividualTrees.TryGet(tile, out _));
     }
 
+    [Fact]
+    public void EditorSnapshotAskedForDuringADayDoesNotHoldTheGameForever()
+    {
+        using var world = InFlight();
+        System.Threading.Tasks.Task<string> catalog = null;
+        world.RequestRuleWorldExport("teszt", null, task => catalog = task);
+        for (int i = 0; i < 100_000 && world.RuleExportPending; i++) world.ContinueCommands(256);
+        Assert.False(world.RuleExportPending);
+        Assert.NotNull(catalog);
+        ulong tick = world.SimulationTick;
+        for (int i = 0; i < 100 && world.SimulationTick == tick; i++) world.ContinueUpdate(1d / 30, int.MaxValue);
+        Assert.True(world.SimulationTick > tick);
+    }
+
+    [Fact]
+    public void OrdersGivenWhilePausedRunWithoutATick()
+    {
+        using var world = InFlight();
+        int tile = Enumerable.Range(0, world.Map.Tiles.Count).First(world.Forest.Habitat.CanPlantForest);
+        ulong tick = world.SimulationTick;
+        world.CompleteForestDayForCommands();
+        Assert.True(world.ForestDayPending); // Without an order the day may wait.
+        world.QueuePlantForest(tile, ForestSpecies.Oak);
+        world.CompleteForestDayForCommands();
+        for (int i = 0; i < 1000 && world.HasQueuedOrRunningCommands; i++) world.ContinueCommands(256);
+        Assert.True(world.Forest.IndividualTrees.TryGet(tile, out _));
+        Assert.Equal(tick, world.SimulationTick);
+    }
+
     [Trait("Category", "Slow")]
     [Fact]
     public void NoStemMovesWhileADayIsInFlight()

@@ -766,7 +766,8 @@ namespace ForesTycoon
             ("logs_015.glb", 8.79f, 12.76f, 3.89f, .46f) };
         private sealed record PileModel(AnimatedModelRenderer Renderer, AnimatedGlbModel.Pose Pose, Vector3 Base);
         private readonly PileModel[] pileModels = new PileModel[PileShapes.Length];
-        private bool pilesTried;
+        private readonly bool[] pilesTried = new bool[PileShapes.Length];
+        internal static string PilePath(int shape) => Path.Combine(AppContext.BaseDirectory, "Assets", "Licensed", PileShapes[shape].File);
         private const int BayLogs = 21;
 
         /// <summary>The pile shape for a finished bay: its trunks as thick as the felled trees, about as wide as a bay; the seed varies equals.</summary>
@@ -785,28 +786,29 @@ namespace ForesTycoon
             return chosen;
         }
 
+        /// <summary>The model of one pile shape, uploaded when a finished bay first needs it; null when it is not installed.</summary>
+        private PileModel Pile(int shape)
+        {
+            if (pilesTried[shape]) return pileModels[shape];
+            pilesTried[shape] = true;
+            if (!File.Exists(PilePath(shape))) return null;
+            var model = AnimatedGlbModel.Load(PilePath(shape)); var pose = model.CreatePose(); pose.Evaluate(null, 0);
+            Vector3 lo = new(float.MaxValue), hi = new(float.MinValue);
+            foreach (var mesh in model.Meshes)
+                for (int v = 0; v < mesh.Vertices.Length; v += 16) {
+                    var p = Vector3.TransformPosition(new Vector3(mesh.Vertices[v], mesh.Vertices[v + 1], mesh.Vertices[v + 2]), pose.World[mesh.Node]);
+                    lo = Vector3.ComponentMin(lo, p); hi = Vector3.ComponentMax(hi, p);
+                }
+            return pileModels[shape] = new(new AnimatedModelRenderer(model), pose, new((lo.X + hi.X) * .5f, lo.Y, (lo.Z + hi.Z) * .5f));
+        }
+
         private void DrawPile(Matrix4 placement, float volume, float diameter, int seed, bool yard = false)
         {
-            if (!pilesTried) {
-                pilesTried = true;
-                for (int i = 0; i < PileShapes.Length; i++) {
-                    string path = Path.Combine(AppContext.BaseDirectory, "Assets", "Licensed", PileShapes[i].File);
-                    if (!File.Exists(path)) continue;
-                    var model = AnimatedGlbModel.Load(path); var pose = model.CreatePose(); pose.Evaluate(null, 0);
-                    Vector3 lo = new(float.MaxValue), hi = new(float.MinValue);
-                    foreach (var mesh in model.Meshes)
-                        for (int v = 0; v < mesh.Vertices.Length; v += 16) {
-                            var p = Vector3.TransformPosition(new Vector3(mesh.Vertices[v], mesh.Vertices[v + 1], mesh.Vertices[v + 2]), pose.World[mesh.Node]);
-                            lo = Vector3.ComponentMin(lo, p); hi = Vector3.ComponentMax(hi, p);
-                        }
-                    pileModels[i] = new(new AnimatedModelRenderer(model), pose, new((lo.X + hi.X) * .5f, lo.Y, (lo.Z + hi.Z) * .5f));
-                }
-            }
             int count = Math.Min(126, ForwarderLoading.Count(volume)), first = 0;
             // Finished bays are whole models; the bay the cranes work on keeps its separate logs.
             for (int bay = 0; bay < (count - 1) / BayLogs; bay++, first += BayLogs) {
                 int shape = PileShape(diameter, seed + bay, out float across);
-                if (pileModels[shape] is not { } pile) break;
+                if (Pile(shape) is not { } pile) break;
                 pile.Renderer.Draw(pile.Pose, Matrix4.CreateTranslation(-pile.Base) * Axis * Matrix4.CreateScale(5 / PileShapes[shape].Length * MetreScale, across * MetreScale, across * MetreScale)
                     * Matrix4.CreateTranslation((ForwarderLoading.Slot(first, false, yard) - ForwarderLoading.Slot(0, false)) * MetreScale) * placement, frameSettings, sourceMaterial: true);
             }
@@ -936,7 +938,7 @@ namespace ForesTycoon
                 if (progress > .8f) {
                     float roof = (progress - .8f) / .2f;
                     for (float x = lo.X; x <= lo.X + (hi.X - lo.X) * roof; x += .185f)
-                        Gable(frame, new(x, lo.Y - .03f, h), new(x + .025f, hi.Y + .03f, h + .2f), Lumber);
+                        ModelParts.Put(Matrix4.CreateTranslation(x + .0125f, (lo.Y + hi.Y) / 2, h) * frame, "roof-truss");
                 }
             });
         }
@@ -956,7 +958,7 @@ namespace ForesTycoon
             foreach (var pile in pileModels) pile?.Renderer.Dispose();
             logRenderer?.Dispose(); logRenderer=null;logModel=null;logPose=null;logTried=false;
             depotModel?.Dispose(); depotModel = null; depotTried = false;
-            Array.Clear(models); Array.Clear(pileModels); pilesTried = false;
+            Array.Clear(models); Array.Clear(pileModels); Array.Clear(pilesTried);
             loadedModels = null;
         }
     }

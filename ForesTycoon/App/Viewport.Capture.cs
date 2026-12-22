@@ -514,7 +514,7 @@ namespace ForesTycoon
                     throw new System.InvalidOperationException("No seasonal capture forest centre.");
                 FocusOn(centre + new OpenTK.Mathematics.Vector3(0, 0, 2), 45);
             }
-            if (frameClock.TotalTimeSeconds > 180)
+            if (frameClock.TotalTimeSeconds > 60 + world.Environment.ForestYearSeconds) // a large estate reaches a fraction of 48x
                 throw new System.InvalidOperationException("Seasonal viewport capture timed out.");
             int visible = world.VisibleChunkCount, near = world.ReadyVisibleForestChunks(ForestLod.Near);
             if (!seasonalCaptureStarted)

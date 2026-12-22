@@ -709,7 +709,7 @@ namespace ForesTycoon
                 float volume = forest.AvailableTimber(tile, site.MarkedTrees);
                 if (volume <= 0) return 0;
                 if (access != null && !access.Serves(tile)) { deferred = true; return 0; }
-                if (Tuning[Tune.SeasonalForestry] < .5 || CampOpen(site)) return volume;
+                if (Tuning[Tune.SeasonalForestry] < .5 || CampOpen(site) || tile == machine.Tile && StartedStem(machine) != 0) return volume;
                 deferred = true;
                 return forest.IndividualTrees.TryGet(tile, out var patch) ? patch.Depot : 0;
             }

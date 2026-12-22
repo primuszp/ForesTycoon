@@ -5,7 +5,7 @@ namespace ForesTycoon;
 internal sealed record ForestCalendar(int Speed = 1, int FollowedTile = -1, int FollowedTree = 0)
 {
     internal const double OperationalPace = 0.25;
-    // Transport Tycoon steps: 1x follows the work, 48x watches the forest grow (a year in ~20 s, a season in ~5 s).
+    // Transport Tycoon steps: 1x follows the work, 48x watches the forest grow (a 900 s year in 75 s if the machine keeps up).
     internal const int MaximumSpeed = 48;
     internal static readonly int[] Speeds = [1, 4, 16, 48];
     internal static readonly ForestCalendar Default = new();

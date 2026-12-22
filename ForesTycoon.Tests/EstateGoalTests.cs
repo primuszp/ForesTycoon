@@ -111,6 +111,8 @@ public sealed class EstateGoalTests
         const double planted = .09765625, target = .098;
         Assert.NotEqual(EstateGoals.Value(Planted, target), EstateGoals.Value(Planted, planted));
         Assert.StartsWith("<", EstateGoals.Value(Delivered, 3.99997, 4));
+        Assert.Equal(0.001.ToString("0.000"), EstateGoals.Value(Delivered, .001));
+        Assert.DoesNotContain("<", EstateGoals.Value(Delivered, 0, .001));
         Assert.True(EstateGoals.Fraction(MissionState.Active, ">=", planted, target) <= .99f);
         Assert.Equal(1, EstateGoals.Fraction(MissionState.Reached, ">=", target, target));
     }

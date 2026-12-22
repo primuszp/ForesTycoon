@@ -62,18 +62,15 @@ sealed partial class Viewport
         return strokeEstimate;
     }
 
+    /// <summary>One line: length, cost and opened ground already stand at the pointer, and a taller panel would cover the stroke.</summary>
     private void DrawRoadEstimate(int from, int to)
     {
         var e = RoadEstimate(from, to);
-        bool afford = world.CanAfford(e.Cost);
-        HudTheme.IconText(GameIcon.Road, $"{SurfaceName(interaction.RoadSurface)} · {StrokeLength(world.RoadPreviewCount)} · ~{e.Cost:N0} eFt · {HudTheme.Timber(e.Timber)} fa",
-            afford ? null : HudTheme.Bad);
-        if (e.Opens.Tiles > 0) HudTheme.IconText(GameIcon.Forestry, OpeningText(e.Opens));
         if (e.InvalidTile >= 0 && world.Map.IsRail(e.InvalidTile) && world.Logistics.NearStation(e.InvalidTile)) ImGui.TextWrapped(ForestryLogistics.CrossingNearStation);
         else if (e.InvalidTile >= 0) ImGui.TextWrapped($"Akadály a(z) #{e.InvalidTile} csempén. Fordítsd meg a kanyart (Tab), vagy módosítsd a nyomvonalat.");
         else if (!e.HasLanding) ImGui.TextWrapped("Nincs szabad saranghely a kitermelt fához.");
-        else if (!afford) ImGui.TextWrapped("Nincs rá fedezet, a hitelkeret sem elég.");
-        else ImGui.TextDisabled(e.Connected ? "Csatlakozik az úthálózathoz" : "Különálló útszakasz");
+        else if (!world.CanAfford(e.Cost)) ImGui.TextWrapped("Nincs rá fedezet, a hitelkeret sem elég.");
+        else { ImGui.TextUnformatted(e.Connected ? "Csatlakozik az úthálózathoz" : "Különálló útszakasz"); ImGui.SameLine(0, 24); }
     }
 
     /// <summary>What the stroke opens up: new ground in a buffer zone, its standing timber and compartments it gives an entrance.</summary>

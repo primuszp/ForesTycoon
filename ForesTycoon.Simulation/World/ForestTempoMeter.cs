@@ -15,7 +15,10 @@ internal sealed class ForestTempoMeter
         double elapsed = realSeconds - windowStart;
         if (elapsed < WindowSeconds) return;
         // One day lasts daySeconds / OperationalPace real seconds at 1x.
-        Speed = (daysRun - daysAtStart) * daySeconds / ForestCalendar.OperationalPace / elapsed;
+        double dayLength = daySeconds / ForestCalendar.OperationalPace;
+        int days = daysRun - daysAtStart;
+        // Only whole days are counted, so a window short of the request by less than one day is on time (at 1x it may hold none).
+        Speed = (days + 1) * dayLength > elapsed * requested ? requested : days * dayLength / elapsed;
         windowStart = realSeconds; daysAtStart = daysRun;
     }
 

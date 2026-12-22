@@ -176,6 +176,17 @@ sealed partial class Viewport
             ImGui.SameLine();
             if (ImGui.Button("Gépek kiválasztása")) ImGui.OpenPopup("##haul-crew");
             if (ImGui.BeginPopup("##haul-crew")) { DrawHaulCrew(); ImGui.EndPopup(); }
+            if (haulDraft.Next == HaulStop.Review) {
+                // Beside the other buttons: under the crew lines it fell below the edge of the strip at 720p.
+                var crew = haulDraft.Order;
+                bool ready = viewedHaul == crew && haulView?.Ready == true;
+                ImGui.SameLine();
+                ImGui.BeginDisabled(!ready || world.HasQueuedOrRunningCommands);
+                if (HudTheme.PrimaryButton("Fuvar indítása")) {
+                    world.QueueTimberHaul(crew); haulQueued = true; haulFeedback = null;
+                }
+                ImGui.EndDisabled();
+            }
         }
         if (haulDraft.Next == HaulStop.Review) {
             var crew = haulDraft.Order;
@@ -196,14 +207,7 @@ sealed partial class Viewport
                     if (leg.LimitTile >= 0) ImGui.TextWrapped($"Korlátozó útszakasz · #{leg.LimitTile}");
                 }
             }
-            if (!haulIssued) {
-                bool ready = viewedHaul == crew && haulView?.Ready == true;
-                ImGui.BeginDisabled(haulQueued || !ready || world.HasQueuedOrRunningCommands);
-                if (HudTheme.PrimaryButton("Fuvar indítása")) {
-                    world.QueueTimberHaul(crew); haulQueued = true; haulFeedback = null;
-                }
-                ImGui.EndDisabled();
-            } else {
+            if (haulIssued) {
                 if (haulOwner.TruckForHaul(order) is {} truck) {
                     if (HudTheme.PrimaryButton("Járat követése")) { ShowTraffic(truck); return; }
                     ImGui.SameLine();
@@ -216,7 +220,7 @@ sealed partial class Viewport
         else if (haulIssued && haulView is { Delivery:null, Problem: {} problem }) message = problem;
         if (message == null && viewedHaul != null && haulView == null) message = CheckingRoute;
         if (!string.IsNullOrEmpty(message)) {
-            if (haulDraft.Next == HaulStop.Review && ImGui.CalcTextSize(message).X < ImGui.GetWindowWidth() - 320) {
+            if (haulIssued && haulDraft.Next == HaulStop.Review && ImGui.CalcTextSize(message).X < ImGui.GetWindowWidth() - 320) {
                 ImGui.SameLine(0, 18);
                 ImGui.AlignTextToFramePadding();
             }

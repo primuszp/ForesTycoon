@@ -205,6 +205,12 @@ partial class SimulationWorld
     }
 
     /// <summary>Saves hold whole days: finish the day in flight. A save therefore moves that day's end a little earlier.</summary>
+    /// <summary>Lets orders given while paused run: no tick comes to finish the day they wait for.</summary>
+    internal void CompleteForestDayForCommands()
+    {
+        if (commands.Count > 0 && !BoundaryPending) CompleteForestDay();
+    }
+
     private void CompleteForestDay()
     {
         if (forestWork == null) return;

@@ -129,8 +129,8 @@ public class ForestSpeciesCatalogTests
         Assert.False(TreePhenology.Evergreen(species));
         var states = Enumerable.Range(0, 360).Select(d => TreePhenology.At(species, 5, d / 360.0)).Distinct().ToArray();
         Assert.Equal(5, states.Length);
-        Assert.Equal(LeafState.Bare, TreePhenology.At(species, 5, 0.8));
-        Assert.Equal(LeafState.Full, TreePhenology.At(species, 5, 0.25));
+        Assert.Equal(LeafState.Bare, TreePhenology.At(species, 5, 0.875));
+        Assert.Equal(LeafState.Full, TreePhenology.At(species, 5, 0.375));
     }
 
     [Fact]

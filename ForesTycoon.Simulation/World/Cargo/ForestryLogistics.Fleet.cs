@@ -108,7 +108,9 @@ namespace ForesTycoon
             var inputs = new LogisticsInputs(SiteForest: trees ? 1 : 0, SiteHarvest: harvest ? 1 : 0,
                 SiteRoadAccess: terrain.FindRoadDocks(footprint).Count > 0 ? 1 : 0, DepotCount: Depots.Count);
             bool allowed = rules.Evaluate(Behaviors, "depot.allow", "depot", (ulong)id, inputs) >= .5;
-            site.Value = new(allowed ? null : "A telephely építését a szabály nem engedélyezi (erdő, kitermelés vagy hiányzó útkapcsolat).", trees, inputs);
+            site.Value = new(allowed ? null : inputs.SiteRoadAccess < .5 ? "A telephelynek közvetlenül út mellé kell kerülnie."
+                : harvest ? "Kijelölt kitermelési területre nem épülhet telephely." : trees ? "Erdővel borított helyre nem épülhet telephely."
+                : "A telephely építését a pálya szabálya nem engedélyezi.", trees, inputs);
         }
 
         internal IEnumerable<int> PlaceDepotWork(int id, WorkResult<bool> result)

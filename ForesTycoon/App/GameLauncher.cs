@@ -73,7 +73,7 @@ namespace ForesTycoon
             {
                 using var game = new Viewport(profileFrames >= 0 ? profileFrameCount : smokeTest ? 120UL : null,
                     captureSeasons >= 0 ? args[captureSeasons + 1] : captureFrame >= 0 ? args[captureFrame + 1] : null,
-                    visible: !network, captureSeasons: captureSeasons >= 0, resumeWorld: handoff >= 0 ? args[handoff + 1] : savedWorld >= 0 ? args[savedWorld + 1] : null,
+                    visible: !network && captureSeasons < 0, captureSeasons: captureSeasons >= 0, resumeWorld: handoff >= 0 ? args[handoff + 1] : savedWorld >= 0 ? args[savedWorld + 1] : null,
                     runtimeAcknowledgement: handoff >= 0 ? args[handoff + 2] : null,
                     sceneProject: scenePath,
                     handoffProjectPath: handoff >= 0 ? args[handoff + 3] : null,
