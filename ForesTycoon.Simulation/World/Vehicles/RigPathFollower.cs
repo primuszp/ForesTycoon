@@ -11,6 +11,13 @@ internal sealed class RigPathFollower
     internal double TravelledDistance { get; private set; }
     private int gear;
     internal long Leg { get; private set; }
+    /// <summary>Chooses the driving direction of a machine: back the way it came in reverse, otherwise as before.</summary>
+    internal bool Reversing(double heading)
+    {
+        double along = Math.Cos(heading - Rig.Units[0].Yaw);
+        if (Math.Abs(along) > .3 || gear == 0) gear = along < -.3 ? -1 : 1;
+        return gear < 0;
+    }
     internal RigPathFollower(VehicleKinematics rig, int gear = 0, long leg = 0) { Rig = rig; this.gear = gear; Leg = leg; }
     internal RigState Capture() => Rig.Capture() with { DriveGear = gear, DriveLeg = Leg };
     internal void NewLeg(long leg = 0) { gear = 0; Leg = leg; BlockedReason = null; }

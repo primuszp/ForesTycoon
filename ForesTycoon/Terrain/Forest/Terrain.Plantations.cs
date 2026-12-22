@@ -9,17 +9,18 @@ namespace ForesTycoon
     {
         private sealed class PlantationGeometry : IDisposable
         {
-            internal readonly VertexBuffer Lines = new(PrimitiveTopology.Lines);
+            internal readonly VertexBuffer Lines = new(PrimitiveTopology.Lines), Fences = new(PrimitiveTopology.Triangles);
             internal ulong DesignationVersion, TerrainVersion;
             internal int CompartmentCount, FenceRevision;
             internal double NextBreach;
             internal bool ShowMarkers;
             internal double NextRowChange = double.PositiveInfinity;
-            internal bool Ready;
-            public void Dispose() { Lines.Dispose(); }
+            internal bool Ready, Fenced;
+            public void Dispose() { Lines.Dispose(); Fences.Dispose(); }
         }
         private readonly Dictionary<TerrainChunk, PlantationGeometry> plantationGeometry = new();
         private readonly List<Vertex> plantationLines = new();
+        private readonly List<(Matrix4 Frame, string Model)> fenceParts = new();
         internal int PlantationMeshRebuilds { get; private set; }
 
         internal void DrawPlantations(ForestSystem forest, GraphicsSettings graphics, ForestryLogistics logistics)
@@ -34,6 +35,7 @@ namespace ForesTycoon
                 if (!mesh.Ready || mesh.ShowMarkers != graphics.ShowPlantations || mesh.FenceRevision != (logistics?.FenceRevision ?? 0) || logistics?.FenceWearClock >= mesh.NextBreach || forest.ForestYear >= mesh.NextRowChange || mesh.CompartmentCount != (logistics?.Compartments.Count ?? 0) || mesh.DesignationVersion != forest.PlantationRevision || mesh.TerrainVersion != chunk.PropVersion)
                 {
                     plantationLines.Clear();
+                    fenceParts.Clear();
                     mesh.NextBreach = double.PositiveInfinity;
                     mesh.NextRowChange = double.PositiveInfinity;
                     foreach (int id in chunk.TileIds)
@@ -76,6 +78,10 @@ namespace ForesTycoon
                         if (!SameArea(u - 1, vTile, plot.AreaId)) Line(tile, 0, 1, 0, 0, edge);
                     }
                     mesh.Lines.SetData(plantationLines.ToArray(), false);
+                    mesh.Fenced = fenceParts.Count > 0;
+                    mesh.Fences.SetData(DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () => {
+                        foreach (var (frame, model) in fenceParts) ModelParts.Put(frame, model);
+                    }), false);
                     mesh.ShowMarkers = graphics.ShowPlantations;
                     mesh.FenceRevision = logistics?.FenceRevision ?? 0;
                     mesh.CompartmentCount = logistics?.Compartments.Count ?? 0;
@@ -83,26 +89,30 @@ namespace ForesTycoon
                     PlantationMeshRebuilds++;
                 }
                 mesh.Lines.DrawArray();
+                if (!mesh.Fenced) continue;
+                // Upright and solid, unlike the ground decals it is drawn among.
+                using var solid = RenderDevice.CreateStateScope().Enable(RenderCapability.DepthTest).DepthWrite(true).PolygonOffset(0, 0);
+                mesh.Fences.DrawArray();
             }
             bool SameArea(int u, int v, int area) => data.CheckTile(u, v)
                 && forest.TryGetPlantation(data.GetTile(u, v).Id, out var plot) && plot.AreaId == area;
             void Line(Tile tile, float u1, float v1, float u2, float v2, Color color)
             { Point(plantationLines, tile, u1, v1, color); Point(plantationLines, tile, u2, v2, color); }
+            // Game fence: a post every four metres or so and a mesh panel from post to post, pushed over where game broke through.
             void Fence(Tile tile, ForestBoundary.Span span, bool intact)
             {
-                const float height = 2f * WorldScale.MetresToWorld;
-                float du = span.U1 - span.U0, dv = span.V1 - span.V0;
-                var wire = Color.FromArgb(165, 86, 82, 71);
-                for (int rail = 1; intact && rail <= 3; rail++) {
-                    Point(plantationLines, tile, span.U0, span.V0, wire, height * rail / 3);
-                    Point(plantationLines, tile, span.U1, span.V1, wire, height * rail / 3);
+                const float metre = WorldScale.MetresToWorld;
+                Vector3 Ground(float t) {
+                    ContactPoint(tile, span.U0 + t * (span.U1 - span.U0), span.V0 + t * (span.V1 - span.V0), out float x, out float y, out float z);
+                    return new(x, y, z);
                 }
-                double length = Math.Sqrt(Math.Pow(du * map.TileWidth, 2) + Math.Pow(dv * map.TileHeight, 2)) / WorldScale.MetresToWorld;
-                int posts = (int)Math.Ceiling(length / 4);
-                for (int i = 0; i < posts; i++) {
-                    float t = (float)i / posts, u = span.U0 + t * du, v = span.V0 + t * dv;
-                    Point(plantationLines, tile, u, v, Color.SaddleBrown);
-                    Point(plantationLines, tile, u, v, Color.SaddleBrown, height * 1.05f);
+                int bays = Math.Max(1, (int)Math.Ceiling((Ground(1) - Ground(0)).Xy.Length / metre / 4 - .01f));
+                for (int i = 0; i < bays; i++) {
+                    Vector3 from = Ground((float)i / bays), along = Ground((i + 1f) / bays) - from;
+                    var side = new Vector3(-along.Y, along.X, 0).Normalized() * metre;
+                    fenceParts.Add((Matrix4.CreateScale(metre) * Matrix4.CreateTranslation(from), "fence-post"));
+                    // Upright wires on a slope: the panel leans along the ground, never sideways.
+                    fenceParts.Add((new(new Vector4(along, 0), new Vector4(side, 0), new Vector4(0, 0, metre, 0), new Vector4(from, 1)), intact ? "fence-panel" : "fence-fallen"));
                 }
             }
             void Point(List<Vertex> target, Tile tile, float u, float v, Color color, float lift = 0)
@@ -118,7 +128,7 @@ namespace ForesTycoon
         private IEnumerable<int> DisposePlantationsWork()
         {
             foreach (var geometry in plantationGeometry.Values) { geometry.Dispose(); yield return 1; }
-            plantationGeometry.Clear(); plantationLines.Clear();
+            plantationGeometry.Clear(); plantationLines.Clear(); fenceParts.Clear();
         }
     }
 }

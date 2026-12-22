@@ -32,12 +32,13 @@ internal sealed record VehicleModelSurvey(string File, bool Licensed, bool Joint
         return path.EndsWith("-textured.glb", StringComparison.Ordinal) ? TexturedTruck(path) : FlatTruck(path);
     }
 
-    internal static VehicleModelSurvey Machine(ForestMachineKind kind)
+    internal static VehicleModelSurvey Machine(ForestMachineKind kind, ForesTycoon.Rules.PresentationProfile profile = null)
     {
-        string name = kind == ForestMachineKind.Forwarder ? "forwarder.glb" : "harvester.glb";
-        string path = Path.Combine(AppContext.BaseDirectory, "Assets", "Licensed", name);
-        if (!System.IO.File.Exists(path)) return null;
-        var model = AnimatedGlbModel.Load(path); var pose = model.CreatePose(); pose.Evaluate(null, 0);
+        profile ??= ForesTycoon.Rules.PresentationProfile.Default;
+        string file = profile.MachineModels[MachineModelFile.Key(kind)].File;
+        var model = MachineModelFile.Load(kind, profile);
+        if (model == null) return null;
+        var pose = model.CreatePose(); pose.Evaluate(null, 0);
         int trailer = Array.FindIndex(model.Nodes, n => n.Name == "trailer");
         bool Rear(int node) { for (int p = node; p >= 0; p = model.Nodes[p].Parent) if (p == trailer && trailer >= 0) return true; return false; }
         var wheels = new List<SurveyedWheel>();
@@ -46,7 +47,7 @@ internal sealed record VehicleModelSurvey(string File, bool Licensed, bool Joint
                 var at = pose.World[i].Row3.Xyz; // glTF axes: X forward, Y up, Z sideways
                 wheels.Add(new(model.Nodes[i].Name, at.X, at.Z, at.Y, Rear(i) ? 1 : 0));
             }
-        return new(name, true, trailer >= 0, wheels.ToArray(), trailer >= 0 ? pose.World[trailer].Row3.X : null);
+        return new(Path.GetFileName(file), file.StartsWith("Assets/Licensed/", StringComparison.Ordinal), trailer >= 0, wheels.ToArray(), trailer >= 0 ? pose.World[trailer].Row3.X : null);
     }
 
     private static VehicleModelSurvey FlatTruck(string path)

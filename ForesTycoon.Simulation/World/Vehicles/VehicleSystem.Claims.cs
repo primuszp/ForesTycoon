@@ -106,7 +106,8 @@ sealed partial class VehicleSystem
             bool bend = bendSides.Contains((tile, p.Tile(k - 1))) || bendSides.Contains((tile, p.Tile(k + 1)));
             if (!bend && IsJunction?.Invoke(tile) != true && !Narrow(tile)) continue;
             double line = k - (bend ? BendClearance : StopLine), clear = k + (bend ? BendClearance : RearClearance);
-            if (clear <= p.At) continue;
+            // A rig stops up to 1e-5 short of its limit; held right where this zone ends, it has left the zone.
+            if (clear <= p.At + 1e-4) continue;
             if (p.First < 0) { p.First = k; p.Gate = Math.Max(0, line); }
             else if (line >= p.Clear - 1e-6) { p.Room = line; break; }
             p.Final = k; p.Clear = clear;

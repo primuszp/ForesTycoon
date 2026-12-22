@@ -93,6 +93,8 @@ namespace ForesTycoon.Rendering
                 for (int i = 0; i < source.Count; i += 4)
                 {
                     expanded.Add(source[i]); expanded.Add(source[i + 1]); expanded.Add(source[i + 2]);
+                    // A triangle comes as a quad with its last corner repeated.
+                    if (source[i + 2].Position == source[i + 3].Position) continue;
                     expanded.Add(source[i]); expanded.Add(source[i + 2]); expanded.Add(source[i + 3]);
                 }
                 return;

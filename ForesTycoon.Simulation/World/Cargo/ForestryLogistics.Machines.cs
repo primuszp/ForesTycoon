@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -463,8 +463,8 @@ namespace ForesTycoon
 
         private void Drive(ForestMachine machine, int[] path, ForestMachineState goal)
         {
-            machine.WorkDeparture = path.Length > 1 && machine.Kind == ForestMachineKind.Harvester &&
-                machine.State is ForestMachineState.Felling or ForestMachineState.Unloading && machine.Kinematics != null
+            machine.WorkDeparture = path.Length > 1 &&
+                machine.State is ForestMachineState.Felling or ForestMachineState.Loading or ForestMachineState.Unloading && machine.Kinematics != null
                 ? machine.Kinematics.Units[0].Axle : null;
             machine.EnteredRut = null;
             machine.Path = path; machine.PathPosition = machine.PreviousPathPosition = 0;
@@ -543,21 +543,43 @@ namespace ForesTycoon
                 if (machine.Kind == ForestMachineKind.Harvester && machine.Goal == ForestMachineState.Unloading &&
                     segment == machine.Path.Length - 2)
                     (end, facing) = ProcessorLanding(machine, to);
-                var delta = end - start;
+                if (machine.Kind == ForestMachineKind.Forwarder && segment == machine.Path.Length - 2 &&
+                    machine.Goal is ForestMachineState.Loading or ForestMachineState.Unloading &&
+                    ForwarderLanding(machine, machine.Goal, machine.Kinematics?.Units[0].Yaw ?? Math.Atan2(end.Y - start.Y, end.X - start.X)) is { } dock)
+                    (end, facing) = dock;
+                // A straight run-in to the landing keeps to its side of the road, so the trailer ends up in line as well.
+                var pullOver = PullOver(machine);
+                if (segment == machine.Path.Length - 3) end += pullOver;
+                if (segment == machine.Path.Length - 2 && (segment > 0 || machine.WorkDeparture == null)) start += pullOver;
+                PlanPoint Guide(int i) {
+                    if (i == segment) return start;
+                    if (i == segment + 1) return end;
+                    var centre = DrivingCentre(machine.Path[i]);
+                    var at = new PlanPoint(centre.X / scale, centre.Y / scale);
+                    return i == machine.Path.Length - 2 ? at + pullOver : at;
+                }
+                double metresPerTile = (end - start).Length;
                 if (machine.SteeringDriver == null) {
-                    var axle = start + delta * (machine.PathPosition - segment);
-                    var profile = VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind);
-                    machine.SteeringDriver = new(new VehicleKinematics(profile, axle, Math.Atan2(delta.Y, delta.X)));
+                    var (axle, heading) = MachineGuide.Sample(Guide, machine.Path.Length, machine.PathPosition);
+                    machine.SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind), axle, heading));
                     machine.PreviousRigPose = machine.Kinematics.CapturePresentation();
                 }
                 machine.PathPosition = distance == toBoundary ? segment + 1 : machine.PathPosition + distance;
                 double fraction = machine.PathPosition - segment;
+                var (point, direction) = MachineGuide.Sample(Guide, machine.Path.Length, Math.Min(machine.PathPosition, segment + 1 - 1e-9));
+                // The road is billed by the tile line, whatever arc the axles take through a bend.
+                double metres = metresPerTile * distance, step = distance / segmentSpeed;
+                bool reverse = machine.SteeringDriver.Reversing(direction);
+                if (reverse && machine.Kinematics.Profile is { Steering: SteeringGeometry.Articulated } profile)
+                    (point, direction) = MachineGuide.Sample(Guide, machine.Path.Length,
+                        machine.PathPosition + (profile.FrontLength + profile.RearLength) / Math.Max(1, metresPerTile));
                 if (facing is double yaw) {
-                    double approach = Math.Atan2(delta.Y, delta.X);
-                    facing = approach + Math.IEEERemainder(yaw - approach, Math.Tau) * TimberHandlingPose.Ease((float)fraction);
+                    if (reverse) direction += Math.PI;
+                    direction += VehicleKinematics.Wrap(yaw - direction) * TimberHandlingPose.Ease((float)fraction);
+                    if (reverse) direction += Math.PI;
                 }
-                double metres = machine.Kinematics.MoveOnTrack(start + delta * fraction, facing);
-                double step = distance / segmentSpeed;
+                // A machine that starts off its line closes on it as it drives instead of jumping there.
+                machine.Kinematics.Follow(point, direction, reverse, metres * 1.5, step);
                 var (surface, condition) = MachineSurface(to);
                 float mass = (float)machine.Rule("machine.mass", step);
                 double traction = VehicleDynamics.TractionFuel(Tuning.Truck, mass, grade, surface, condition, metres);
@@ -638,6 +660,8 @@ namespace ForesTycoon
 
         // The processor still owns the lifted piece until the head opens above the landing.
         internal const double ProcessorDropSeconds = 2.4;
+        /// <summary>Lining up beside a stack or a tree: metres and radians per second of machine time.</summary>
+        private const double SettleSpeed = 3, SettleTurn = 1.6;
         private bool UnloadStep(ForestMachine machine, int destination, double dt)
         {
             if (machine.LogCycleDuration <= 0) {
@@ -645,7 +669,7 @@ namespace ForesTycoon
                 var (axle, yaw) = ProcessorLanding(machine, destination);
                 if (machine.SteeringDriver == null)
                     machine.SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind), axle, yaw));
-                else machine.Kinematics.MoveOnTrack(axle, yaw);
+                else if (!machine.Kinematics.Settle(axle, yaw, SettleSpeed * dt, SettleTurn * dt)) return false;
                 machine.LogCycleDuration = ProcessorDropSeconds * OutdoorWorkTimeFactor(destination);
                 machine.WorkTime = 0;
             }
@@ -710,12 +734,13 @@ namespace ForesTycoon
                             machine.ProcessorStem = target;
                             if (!reached) { Fuel(machine, machine.Rule("machine.fuel", dt)); yield break; }
                             if (target.Standing) {
-                                double elapsed = Math.Min(ProcessorStem.CutSeconds, target.GripTime + dt / OutdoorWorkTimeFactor(tile));
+                                double elapsed = Math.Min(ProcessorStem.CutSeconds, target.GripTime + dt * ProcessorStem.CutSeconds / (Tuning[Tune.ProcessorCutTime] * OutdoorWorkTimeFactor(tile)));
                                 machine.ProcessorStem = target with { GripTime = elapsed };
                                 if (elapsed >= ProcessorStem.CutSeconds) {
                                     var cut = new WorkResult<bool>();
                                     var away = target.Metres - machine.Kinematics.Units[0].Axle;
-                                    float angle = (float)Math.Atan2(away.Y, away.X);
+                                    // Felled across the front, tops to the left: the stem is then drawn through the head past the machine, not into it.
+                                    float angle = (float)Math.Atan2(away.Y, away.X) + ProcessorStem.SideFall;
                                     if (!FindClearFall(machine, target, ref angle)) yield break;
                                     foreach (int unit in forest.CutStemWork(tile, target.Id, site.MarkedTrees, angle, cut)) yield return unit;
                                     if (cut.Value) {
@@ -810,6 +835,13 @@ namespace ForesTycoon
                         Drive(machine, retreat, ForestMachineState.Parked);
                     }
                     Status = "A kihordó a megtelt rakodó ürítésére vár.";
+                    yield break;
+                }
+                // Creep along to the next bay as the stack grows or empties.
+                if (machine.LogCycleDuration <= 0 && machine.WorkTime == 0 && machine.Kinematics is { } rig &&
+                    ForwarderLanding(machine, machine.State, rig.Units[0].Yaw) is { } dock &&
+                    !rig.Settle(dock.Axle, dock.Yaw, SettleSpeed * dt, SettleTurn * dt, straighten: true)) {
+                    Fuel(machine, machine.Rule("machine.fuel", dt));
                     yield break;
                 }
                 bool done = ForwarderLoading.Step(machine, dt, (amount, value) => Receive(machine.Destination, amount, value, machine.GrappleGrades), space);

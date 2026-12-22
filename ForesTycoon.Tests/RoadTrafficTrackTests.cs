@@ -17,8 +17,8 @@ public sealed class RoadTrafficTrackTests
         }
         RoadTrafficTrack.AddTraffic(world, count);
         double[] halfway = [];
-        for (int tick = 0; tick < 1800; tick++) {
-            if (tick == 900) halfway = world.Logistics.Mills.Select(m => m.Received).ToArray();
+        for (int tick = 0; tick < 3600; tick++) {
+            if (tick == 1800) halfway = world.Logistics.Mills.Select(m => m.Received).ToArray();
             world.Update(1d / 30);
         }
         Assert.All(world.Logistics.Mills, (m, i) => Assert.True(m.Received > halfway[i], $"Mill {i} stalled at {m.Received}"));

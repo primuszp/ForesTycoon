@@ -616,9 +616,9 @@
             },
             {
               "id": "f3",
-              "name": "3",
+              "name": "32",
               "operation": "Constant",
-              "value": 3,
+              "value": 32,
               "key": "",
               "a": "",
               "b": "",
@@ -686,9 +686,9 @@
             },
             {
               "id": "f3",
-              "name": "3",
+              "name": "12",
               "operation": "Constant",
-              "value": 3,
+              "value": 12,
               "key": "",
               "a": "",
               "b": "",

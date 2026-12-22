@@ -139,6 +139,9 @@ namespace ForesTycoon.Editor
                     (() => editor.ShowVehicle(1, VehicleGeometryView.GeometryOperatingTab), "vehicle-operating-1"),
                     (() => editor.ShowVehicle(2, VehicleGeometryView.GeometryOperatingTab), "vehicle-operating-2"),
                     (() => editor.ShowVehicle(3, VehicleGeometryView.GeometryLayoutTab), "vehicle-operating-3"),
+                    (() => editor.ShowVehicle(4, VehicleGeometryView.GeometryMotionTab), "vehicle-motion-train"),
+                    (() => editor.ShowVehicle(1, VehicleGeometryView.GeometryBindingTab), "vehicle-binding-1"),
+                    (() => editor.ShowVehicle(2, VehicleGeometryView.GeometryBindingTab), "vehicle-binding-2"),
                     (() => editor.ShowVehicle(0, VehicleGeometryView.GeometryLayoutTab), "vehicle-layout-reset"),
                     (() => editor.Show(EditorPage.Parameters), "world-parameters"),
                     (() => editor.Show(EditorPage.Presentation), "world-presentation"),
@@ -517,6 +520,12 @@ namespace ForesTycoon.Editor
                 foreach (int tab in new[] { VehicleGeometryView.GeometryLayoutTab, VehicleGeometryView.GeometryBindingTab }) {
                     catalogView.Vehicles.SelectGeometryTabForTest(kind, tab); GeometryFrames();
                     FramebufferCapture.SavePng(Path.Combine(output, $"vehicle-{(tab == VehicleGeometryView.GeometryLayoutTab ? "layout" : "binding")}-{kind}.png"), width, height);
+                }
+                foreach (var (kind, motion) in new[] { (0, TrialMotion.Curve), (1, TrialMotion.Loading), (2, TrialMotion.Felling), (4, TrialMotion.Switch) }) {
+                    catalogView.Vehicles.SelectMotionForTest(kind, motion); catalogView.Vehicles.CompareMotionForTest(kind == 1); GeometryFrames();
+                    catalogView.Vehicles.MotionForTest.Seek(catalogView.Vehicles.MotionForTest.Duration * .4); GeometryFrames();
+                    Require(catalogView.Vehicles.MotionForTest?.Time > 0, "The motion trial did not run.");
+                    FramebufferCapture.SavePng(Path.Combine(output, $"vehicle-motion-{kind}.png"), width, height);
                 }
                 Require(catalogView.Vehicles.GeometryPresetProblemsForTest() is { Length: 0 }, "A vehicle template is not drivable: " + string.Join(" | ", catalogView.Vehicles.GeometryPresetProblemsForTest()));
                 catalogView.Vehicles.SelectGeometryTabForTest(0, VehicleGeometryView.GeometryLayoutTab); GeometryFrames();

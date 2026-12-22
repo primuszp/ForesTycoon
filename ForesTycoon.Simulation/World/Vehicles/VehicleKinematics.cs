@@ -118,8 +118,7 @@ internal sealed class VehicleKinematics
         AlignUnits(axle, yaw);
     }
 
-    // Forestry machines turn in place on the tile network. Keep the rig and wheel poses
-    // authoritative for presentation, saves and the next tree approach.
+    // Puts the whole rig down in a straight line; driving goes through Follow and Settle.
     internal double MoveOnTrack(PlanPoint next, double? facing = null)
     {
         var delta = next - units[0].Axle;
@@ -134,6 +133,95 @@ internal sealed class VehicleKinematics
             rolls[2 * i + 1] = Wrap(rolls[2 * i + 1] + angle);
         }
         return distance;
+    }
+
+    /// <summary>The sharpest turn of the leading frame, radians per metre: a machine leaving at an angle swings onto its line.</summary>
+    internal const double TurnPerMetre = .35;
+
+    /// <summary>
+    /// Leads the rig along a guide without wheel slip on the following frame, the construction VehiclePathStudy draws.
+    /// Forwards the front frame leads; in reverse the rear one does, so a machine can shuttle without turning round.
+    /// </summary>
+    internal void Follow(PlanPoint next, double heading, bool reverse, double maxStep, double dt)
+    {
+        bool articulated = Profile.Steering == SteeringGeometry.Articulated;
+        int lead = reverse && articulated ? 1 : 0;
+        if (reverse) heading += Math.PI;
+        var pose = (RigUnitPose[])units.Clone();
+        var way = next - pose[lead].Axle;
+        double distance = Math.Min(way.Length, maxStep), bend = 0;
+        if (distance > 1e-12) {
+            int steps = Math.Max(1, (int)Math.Ceiling(distance / .1));
+            double ds = distance / steps;
+            var step = way * (ds / way.Length);
+            for (int i = 0; i < steps; i++) {
+                double turn = Math.Clamp(Wrap(heading - pose[lead].Yaw) / (steps - i), -TurnPerMetre * ds, TurnPerMetre * ds);
+                bend += turn;
+                pose[lead] = new(pose[lead].Axle + step, Wrap(pose[lead].Yaw + turn));
+                if (articulated) Trail(pose, lead);
+            }
+        }
+        Publish(pose);
+        if (articulated) Steer = Wrap(units[0].Yaw - units[1].Yaw);
+        else if (distance > 1e-9) {
+            double wanted = Math.Atan(Profile.FrontLength * bend / distance * (reverse ? -1 : 1));
+            wanted = Math.Clamp(wanted, -Profile.EquivalentSteerLimit, Profile.EquivalentSteerLimit);
+            Steer += Math.Clamp(wanted - Steer, -Profile.SteerRate * dt, Profile.SteerRate * dt);
+        }
+    }
+
+    /// <summary>Works its way to a standing place: turns no faster than the given rate while it moves. True once there,
+    /// and with <paramref name="straighten"/> once the trailer stands in line as well.</summary>
+    internal bool Settle(PlanPoint axle, double yaw, double maxStep, double maxTurn, bool straighten = false)
+    {
+        var way = axle - units[0].Axle;
+        double turn = Wrap(yaw - units[0].Yaw);
+        bool there = way.Length <= maxStep + 1e-9 && Math.Abs(turn) <= maxTurn + 1e-9;
+        var pose = (RigUnitPose[])units.Clone();
+        pose[0] = there ? new(axle, Wrap(yaw)) :
+            new(way.Length <= maxStep ? axle : pose[0].Axle + way * (maxStep / way.Length), Wrap(pose[0].Yaw + Math.Clamp(turn, -maxTurn, maxTurn)));
+        if (Profile.Steering == SteeringGeometry.Articulated) {
+            Trail(pose, 0);
+            if (straighten) {
+                double bend = Wrap(pose[0].Yaw - pose[1].Yaw);
+                there &= Math.Abs(bend) <= maxTurn + 1e-9;
+                double rear = Wrap(pose[1].Yaw + Math.Clamp(bend, -maxTurn, maxTurn));
+                pose[1] = new(pose[0].Axle - PlanPoint.Forward(pose[0].Yaw) * Profile.FrontLength - PlanPoint.Forward(rear) * Profile.RearLength, rear);
+            }
+            Publish(pose); Steer = Wrap(units[0].Yaw - units[1].Yaw);
+        }
+        else { Publish(pose); Steer = 0; }
+        return there;
+    }
+
+    // The other frame is pulled at the joint: its axle rolls only along its own heading, up to the joint's stop.
+    private void Trail(RigUnitPose[] pose, int lead)
+    {
+        if (lead == 0) {
+            var joint = pose[0].Axle - PlanPoint.Forward(pose[0].Yaw) * Profile.FrontLength;
+            var pull = joint - pose[1].Axle;
+            double yaw = Wrap(pose[0].Yaw - Math.Clamp(Wrap(pose[0].Yaw - Math.Atan2(pull.Y, pull.X)), -Profile.MaxSteer, Profile.MaxSteer));
+            pose[1] = new(joint - PlanPoint.Forward(yaw) * Profile.RearLength, yaw);
+        } else {
+            var joint = pose[1].Axle + PlanPoint.Forward(pose[1].Yaw) * Profile.RearLength;
+            var pull = pose[0].Axle - joint;
+            double yaw = Wrap(pose[1].Yaw + Math.Clamp(Wrap(Math.Atan2(pull.Y, pull.X) - pose[1].Yaw), -Profile.MaxSteer, Profile.MaxSteer));
+            pose[0] = new(joint + PlanPoint.Forward(yaw) * Profile.FrontLength, yaw);
+        }
+    }
+
+    private void Publish(RigUnitPose[] pose)
+    {
+        for (int i = 0; i < Profile.Axles.Length; i++) {
+            var a = Profile.Axles[i]; var from = units[a.Unit]; var to = pose[a.Unit];
+            for (int side = 0; side < 2; side++) {
+                double y = (side == 0 ? 1 : -1) * a.Track * .5;
+                PlanPoint Hub(RigUnitPose u) => u.Axle + PlanPoint.Forward(u.Yaw) * a.X + PlanPoint.Left(u.Yaw) * y;
+                double rolled = (Hub(to) - Hub(from)).Dot(PlanPoint.Forward(from.Yaw + Wrap(to.Yaw - from.Yaw) * .5));
+                rolls[i * 2 + side] = Wrap(rolls[i * 2 + side] + rolled / a.Radius);
+            }
+        }
+        units = pose; Jackknifed = false;
     }
 
     private void AlignUnits(PlanPoint axle, double yaw)

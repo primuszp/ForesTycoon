@@ -11,9 +11,6 @@ namespace ForesTycoon
         private readonly ConditionalWeakTable<int[], HashSet<int>> parcelTiles = new();
         private readonly List<HarvestSite> activeHarvestSites = new();
 
-        // Forestry marking: white stakes with a red band, as foresters tape a felling boundary.
-        private static readonly Color StakeWood = Color.FromArgb(214, 206, 188), StakeBand = Color.FromArgb(196, 62, 48);
-
         internal void DrawHarvestSites(ForestryLogistics logistics, TimberInventory inventory = null)
         {
             if (logistics == null) return;
@@ -65,8 +62,7 @@ namespace ForesTycoon
             var a = new Vector3(start.xPos, start.yPos, start.zPos);
             float edge = (new Vector3(end.xPos, end.yPos, end.zPos) - a).Length;
             float w = edge * .018f, h = edge * .16f;
-            VehicleCargoGeometry.Box(Matrix4.Identity, a - new Vector3(w, w, 0), a + new Vector3(w, w, h), StakeWood);
-            VehicleCargoGeometry.Box(Matrix4.Identity, a + new Vector3(-w * 1.15f, -w * 1.15f, h * .62f), a + new Vector3(w * 1.15f, w * 1.15f, h * .82f), StakeBand);
+            ModelParts.Put(Matrix4.CreateScale(w, w, h) * Matrix4.CreateTranslation(a), "harvest-stake");
         }
 
         private static void Dash(Node start, Node end)

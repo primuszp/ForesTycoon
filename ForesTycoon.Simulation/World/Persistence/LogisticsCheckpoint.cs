@@ -8,8 +8,8 @@ namespace ForesTycoon
     {
         internal LogisticsCheckpoint Capture() => new(
             Sites.Select(s => new HarvestCheckpoint((int[])s.Tiles.Clone(), s.InitialVolume, MarkedTrees: s.MarkedTrees?.OrderBy(id => id).ToArray(), Food: s.Food, LastFedDay: s.LastFedDay, CompartmentNumber: s.CompartmentNumber, ExtractedVolume: s.ExtractedVolume, Thinning: s.Thinning)).ToArray(),
-            Mills.Select(m => new MillCheckpoint(m.TileId, (int[])m.Footprint.Clone(), new(m.Position), m.Received, m.Stock, m.Processed, m.Kind, m.Labour, m.Kaolin, m.Chemicals, m.Coal, m.Progress, m.Output, m.Shipped, m.Kind == ForestIndustry.PaperMill || m.Works != null || m.Accounts != new IndustryAccounts() ? m.Accounts : null,
-                m.Works is { } works ? works with { } : null, m.YearReceived)).ToArray(), Status,
+            Mills.Select(m => new MillCheckpoint(m.TileId, (int[])m.Footprint.Clone(), new(m.Position), m.Received, m.Stock, m.Processed, m.Kind, m.Labour, m.Kaolin, m.Chemicals, m.Coal, m.Progress, m.Output, m.Shipped, m.Kind == ForestIndustry.PaperMill || m.Works != null ? m.Accounts : null,
+                m.Works is { } works ? works with { } : null, m.LogDiameter, m.YearReceived)).ToArray(), Status,
             Machines.Select(m => new ForestMachineCheckpoint(m.Id, m.Kind, m.Site == null ? -1 : Sites.IndexOf(m.Site), (int[])m.Path.Clone(), m.PathPosition,
                 m.PreviousPathPosition, m.State, m.Goal, m.Cargo, m.WorkTime, m.Home == null ? -1 : Depots.IndexOf(m.Home), m.HomeRequested,
                 m.Source?.Id ?? -1, m.Target?.Id ?? -1, m.Destination, m.CargoValue, m.FuelUsed, m.UnitPrice, Capture(m.Upkeep), m.HasWork, m.LogTransferVolume, m.LogTransferValue, m.LogCycleDuration, m.LogGripPhase, m.LogReleasePhase, m.SteeringDriver?.Capture(), m.ProcessorStem, m.WorkDeparture, m.Grades, m.GrappleGrades, m.EnteredRut, m.LastLoadedRoute, m.LastHaulActual, m.Haul, m.FollowedTreeInLoad)).ToArray(), nextMachineId,
@@ -96,6 +96,7 @@ namespace ForesTycoon
                     CheckpointGuard.Unit(m.Works.Condition, "plant condition");
                 }
                 mills.Add(new Sawmill { Works = m.Works is { } restoredWorks ? restoredWorks with { } : null, TileId = m.TileId, Footprint = (int[])m.Footprint.Clone(), Position = m.Position.Vector,
+                    LogDiameter = float.IsFinite(m.LogDiameter) ? Math.Clamp(m.LogDiameter, 0, 1.5f) : 0,
                     Received = m.Received, YearReceived = m.YearReceived, Stock = m.Stock, Processed = m.Processed, Kind = m.Kind, Recipe = recipes[(int)m.Kind], Labour = m.Labour,
                     Kaolin = m.Kaolin, Chemicals = m.Chemicals, Coal = m.Coal, Progress = m.Progress, Output = m.Output ?? m.Processed, Shipped = m.Shipped, Accounts = m.Accounts ?? new() });
                 if (m.Accounts != null) {
@@ -168,7 +169,7 @@ namespace ForesTycoon
                 }
                 m.GrappleGrades.Validate(m.LogTransferVolume, m.LogTransferValue);
                 if (m.WorkDeparture is { } origin)
-                    CheckpointGuard.Require(double.IsFinite(origin.X) && double.IsFinite(origin.Y) && m.Kind == ForestMachineKind.Harvester, "work departure");
+                    CheckpointGuard.Require(double.IsFinite(origin.X) && double.IsFinite(origin.Y), "work departure");
                 if (m.ProcessorStem is { } stem)
                     CheckpointGuard.Require(m.Kind == ForestMachineKind.Harvester && stem.Id < (ulong)forest.IndividualTrees.StateSize &&
                         Enum.IsDefined(stem.Species) && float.IsFinite(stem.X) && float.IsFinite(stem.Y) && float.IsFinite(stem.Z) &&
@@ -284,6 +285,7 @@ namespace ForesTycoon
                 truck.Vehicle = vehicles.Find(id);
                 CheckpointGuard.Require(truck.Vehicle != null && truck.Vehicle.Transit == (truck.Phase != TruckPhase.Working), "fleet truck vehicle");
                 truck.Grades.Validate(truck.Vehicle.CargoAmount, truck.CargoValue);
+                truck.Vehicle.LogDiameter = truck.Grades.Total.MeanDiameter;
             }
             foreach (var carrier in vehicles.Vehicles) {
                 if (carrier.Freight is { } order)

@@ -1,0 +1,387 @@
+"""The game's own small models, made with OpenCascade (build123d) and stored as GLB; the game only assembles them.
+
+    D:/Programming/OpenCascade/.venv/Scripts/python.exe tools/cad/build_models.py [name ...]
+
+Frame: X forward (along the fence or track), Y left, Z up. Track parts are drawn in hundredths of a tile and stored in
+tiles, everything else in metres. Proportions follow the artists' library: a 1.7 m fence post, a 4.5 m car, a 16 m engine.
+Writes ForesTycoon/Assets/Models/<name>.glb and, for CAD programs, tools/cad/step/<name>.step.
+"""
+import json, math, struct, sys
+from pathlib import Path
+import numpy as np
+from build123d import (Axis, Box, Color, Compound, Cone, Cylinder, Location, Plane, Polygon, Pos, RegularPolygon, Rot, Sphere, chamfer, export_step, extrude, fillet)
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT, STEP = ROOT / 'ForesTycoon/Assets/Models', Path(__file__).parent / 'step'
+
+def box(x0, x1, y0, y1, z0, z1, edge=0.0):
+    s = Pos((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2) * Box(x1 - x0, y1 - y0, z1 - z0)
+    return chamfer(s.edges(), edge) if edge else s
+
+def bar(a, b, w, h=None):
+    """A square bar from a to b."""
+    a, b = np.array(a, float), np.array(b, float); d = b - a; n = float(np.linalg.norm(d))
+    up = (0, 0, 1) if abs(d[2]) < .9 * n else (1, 0, 0)
+    y = np.cross(up, d / n)
+    return Plane(tuple((a + b) / 2), x_dir=tuple(d / n), z_dir=tuple(np.cross(d / n, y / np.linalg.norm(y)))) * Box(n, w, h or w)
+
+def rod(x, y, z0, z1, r): return Pos(x, y, (z0 + z1) / 2) * Cylinder(r, z1 - z0)
+def across(x, y, z, r, w): return Pos(x, y, z) * Rot(90, 0, 0) * Cylinder(r, w)
+def prism(points, y0, y1):
+    """A side profile (x, z) pushed across the model."""
+    return extrude(Plane((0, y1, 0), x_dir=(1, 0, 0), z_dir=(0, -1, 0)) * Polygon(*points, align=None), y1 - y0)
+def ring(points, x0, x1):
+    """A cross-section (y, z) pushed along the model."""
+    return extrude(Plane((x0, 0, 0), x_dir=(0, 1, 0), z_dir=(1, 0, 0)) * Polygon(*points, align=None), x1 - x0)
+
+def seams(eave, ridge, x0, x1, step, w=.09):
+    """Standing seams of a sheet roof, up one slope from the eave (y, z) to the ridge."""
+    n = round((x1 - x0) / step)
+    return [bar((x0 + i * (x1 - x0) / n, *eave), (x0 + i * (x1 - x0) / n, *ridge), w) for i in range(n + 1)]
+def gutter(x0, x1, y, z, ground, side):
+    """A half-round gutter under the eave with a downpipe at both ends, on the wall side."""
+    return [box(x0, x1, y - .1, y + .1, z - .1, z + .08)] + [rod(x, y - side * .02, ground, z, .07) for x in (x0 + .25, x1 - .25)]
+
+LARCH, LARCH_DARK, CUT = '#7d5636', '#5f4129', '#c79c69'
+IRON, IRON_LIGHT, STEEL, BRASS = '#33383a', '#5a6062', '#b9bdb6', '#eba933'
+RED, WHITE, BLACK = '#ce2c24', '#f0eee6', '#1f2022'
+GLASS, RUBBER, GREEN, STONE = '#6f97a8', '#222325', '#2e5c3a', '#8b867b'
+
+# --- Game fence, metres -----------------------------------------------------------------------------------------------
+def fence_post():  # split larch, eight-sided
+    return {'post': [(Pos(0, 0, -.25) * extrude(RegularPolygon(.1, 8), 2.5), LARCH), (Pos(0, 0, 2.25) * extrude(RegularPolygon(.08, 8), .04), CUT)]}
+
+WIRES = (.1, .4, .8, 1.3, 1.9)
+def fence_panel():  # one metre long: the fencing algorithm stretches it from post to post
+    wire = [box(0, 1, -.02, .02, z - .02, z + .02) for z in WIRES]
+    stays = [box(x - .004, x + .004, -.015, .015, WIRES[0], WIRES[-1]) for x in np.linspace(.1, .9, 5)]
+    return {'mesh': [(s, '#8f9189') for s in wire + stays], 'rail': [(box(0, 1, -.045, .045, 1.98, 2.07), LARCH)]}
+
+def fence_fallen():  # a panel pushed over by game, one metre long
+    parts = [box(0, 1, .1 + z * .9 - .02, .1 + z * .9 + .02, .05 + .05 * (i % 2), .09 + .05 * (i % 2)) for i, z in enumerate(WIRES)]
+    return {'mesh': [(p, '#8f9189') for p in parts], 'rail': [(bar((0, 0, 2.0), (.42, .5, .1), .09), LARCH), (bar((.5, 1.7, .08), (1, 2.0, .06), .09), LARCH)]}
+
+# --- Track parts, hundredths of a tile --------------------------------------------------------------------------------
+GAUGE = 8.5
+def rail_sleeper():  # laid by the thousand: a bevelled timber and two tie plates, nothing more
+    timber = prism([(-2.3, -5.2), (2.3, -5.2), (2.3, -2.7), (1.7, -2.1), (-1.7, -2.1), (-2.3, -2.7)], -15.2, 15.2)
+    return {'timber': [(timber, WHITE)],  # the game tints the timber and cuts it to length
+            'plates': [(box(-2, 2, s * GAUGE - 3, s * GAUGE + 3, -2.15, -1.9), IRON) for s in (-1, 1)]}
+
+def rail_distance_post():
+    return {'post': [(box(-.8, .8, -.8, .8, -7, 4.6), WHITE), (chamfer(box(-.95, .95, -.95, .95, 4.6, 6.4).edges().group_by(Axis.Z)[-1], .6), BLACK)]}
+
+def rail_barrier():
+    post = [(chamfer(box(-3.4, 3.4, -3.4, 3.4, -2, 3).edges().group_by(Axis.Z)[-1], .8), STONE), (rod(0, 0, 3, 34, 1.25), WHITE),
+            (box(-2.6, 2.6, -1.6, 4.2, 8.2, 13.6, .5), IRON_LIGHT), (chamfer(box(-7.5, 7.5, 1.2, 2.2, 17, 23).edges().filter_by(Axis.Y), 1.4), BLACK)]
+    for s in (-1, 1):  # hoods over the two lamps
+        post.append((Pos(s * 4.5, 3, 20) * Rot(90, 0, 0) * (Cylinder(2.3, 1.8) - Pos(0, 0, -.3) * Cylinder(1.95, 1.8) - Pos(0, 2.2, 0) * Box(5, 2.6, 3)), BLACK))
+        board = Pos(0, 1.6, 28.5) * Rot(0, s * 45, 0) * Box(13, .6, 2.6)
+        post += [(board, RED), (Pos(0, 2, 28.5) * Rot(0, s * 45, 0) * Box(11.8, .5, 1.5), WHITE)]
+    arm = []
+    for k in range(5):
+        a, b = 2 + k * 11, 13 + k * 11
+        h0, h1 = 1.6 - .12 * k, 1.6 - .12 * (k + 1)
+        arm.append((prism([(a, -h0), (b, -h1), (b, h1), (a, h0)], -.8, .8), RED if k % 2 == 0 else WHITE))
+    arm += [(box(-7, 2, -.8, .8, -1, 1), IRON_LIGHT), (box(-9.5, -6, -1.6, 1.6, -2, 2, .4), IRON)]
+    lamp = [(Pos(0, 0, 0) * Rot(-90, 0, 0) * Cone(1.85, 1.3, .9), WHITE)]
+    return {'post': post, 'arm': arm, 'lamp': lamp}
+
+def rail_point_machine():
+    case = [(chamfer(box(-3, 3, -4.5, 4.5, -2.1, 3).edges().group_by(Axis.Z)[-1], .8), '#464a46'), (box(-2, 2, -3, 3, 3, 3.5), IRON),
+            (rod(0, 3.2, 3, 8.5, .45), IRON_LIGHT), (Pos(0, 3.2, 8.6) * Sphere(1), WHITE)]
+    return {'case': case, 'rod': [(box(-.6, .6, 0, 1, -.5, .2), STEEL)]}  # the rod is one hundredth long, stretched to the blades
+
+def rail_stop():
+    return {'stop': [(box(-1, 1, -1, 1, 0, 29), IRON), (bar((-7, 0, 1), (0, 0, 17), 1.2), IRON), (box(-7, 7, .9, 1.9, 19.6, 28.6, .3), RED), (box(-5.5, 5.5, 1.8, 2.2, 23, 25), WHITE)]}
+
+def rail_platform():
+    planks = [(box(-40.5 + i * 8.1 + .15, -40.5 + (i + 1) * 8.1 - .15, -12, 12, -3.4, 0), '#b8a481' if i % 3 else '#a8936f') for i in range(10)]
+    return {'deck': planks + [(box(-40.5, 40.5, -12.2, -10.6, -2.8, .3), BRASS)], 'foot': [(box(-39, 39, -10.8, 10.8, -1, 0), '#6e6150')]}  # the foot is stretched down to the ground
+
+def rail_shed():
+    parts = [(box(-29, 29, -8.4, 8.4, 0, 12), '#c9c19f')]
+    parts += [(ring([(-10.6, 11.4), (0, 18.2), (10.6, 11.4), (10.6, 12.4), (0, 19.4), (-10.6, 12.4)], -31.5, 31.5), '#34684e')]
+    parts += [(ring([(-8.4, 12), (8.4, 12), (0, 17.6)], -28.9, 28.9), '#b9b08c')]
+    parts += [(box(-8.4, 8.4, -8.9, -8, 0, 10.6), '#4c4438'), (box(-.4, .4, -9.1, -8.4, 0, 10.6), IRON)]
+    for x in (-19, 19):
+        parts += [(box(x - 4, x + 4, -8.8, -8.2, 4.2, 9.2), WHITE), (box(x - 3.3, x + 3.3, -9, -8.4, 4.9, 8.5), GLASS)]
+    return {'shed': parts}
+
+# --- Rolling stock, hundredths of a tile; the rail heads are at Z = 0 --------------------------------------------------
+WHEEL = 5.2
+def wheelset():
+    parts = [(across(0, 0, 0, .9, 2 * GAUGE), IRON_LIGHT)]
+    for s in (-1, 1):
+        windows = Compound([Rot(0, a, 0) * Pos(3, s * GAUGE, 0) * Box(1.7, 4, 1.7) for a in range(0, 360, 72)])
+        parts += [(across(0, s * GAUGE, 0, WHEEL, 2.2) - windows, IRON), (across(0, s * (GAUGE - 1.4), 0, WHEEL + .7, .6), IRON),
+                  (across(0, s * (GAUGE + 1.1), 0, WHEEL - .1, .3) - across(0, s * (GAUGE + 1.1), 0, WHEEL - 1, .4), STEEL), (across(0, s * (GAUGE + 1.2), 0, 1.5, .8), IRON_LIGHT)]
+    return parts
+
+AXLE = 5.35
+def bogie():
+    frame = []
+    for s in (-1, 1):
+        y = s * (GAUGE + 3.1)
+        frame.append((prism([(-9.6, 5), (-8.4, 3.6), (-3.4, 3.6), (-2.2, 2.2), (2.2, 2.2), (3.4, 3.6), (8.4, 3.6), (9.6, 5), (9, 7.6), (-9, 7.6)], y - .9, y + .9), IRON))
+        frame += [(box(x - 1.7, x + 1.7, min(y, y + s * 1.6), max(y, y + s * 1.6), 3.4, 7), IRON_LIGHT) for x in (-AXLE, AXLE)]
+    return frame + [(box(-2.4, 2.4, -GAUGE - 3, GAUGE + 3, 5.4, 9), IRON)]
+
+def car(body, pivot):
+    """The body with its running gear: the game turns 'bogie*' about its pivot and rolls 'wheelset*' about its axle."""
+    nodes = {'body': body}
+    for i, x in enumerate((pivot, -pivot)):
+        nodes[f'bogie{i}'] = (bogie(), (x, 0, 0))
+        for k, a in enumerate((AXLE, -AXLE)): nodes[f'wheelset{i}{k}'] = (wheelset(), (x + a, 0, WHEEL))
+    return nodes
+
+def rail_engine():
+    red, cream, belt = '#ce3d2b', '#eedeb5', BRASS
+    body = [(box(-36, 36, -14.3, 14.3, 9.2, 13.1, .5), IRON), (box(-36.2, 36.2, -14.9, 14.9, 13.1, 14.8), belt),
+            (chamfer(box(-34.5, -13, -11.4, 11.4, 14.8, 27).edges().group_by(Axis.Z)[-1], 1.2), red),
+            (chamfer(box(10.5, 35.8, -11.4, 11.4, 14.8, 25).edges().group_by(Axis.Z)[-1], 1.2), red),
+            (box(-13, 10.5, -14.6, 14.6, 14.8, 28.5), red), (box(-12.4, 9.9, -14.4, 14.4, 28.5, 37), GLASS),
+            (ring([(-16.4, 37), (16.4, 37), (15.2, 39), (0, 40.6), (-15.2, 39)], -14.6, 12.6), cream)]
+    for x in (-12.9, -2, 9.2): body += [(box(x, x + 1.2, s * 14.1 - .5, s * 14.1 + .5, 28.5, 37), red) for s in (-1, 1)]
+    for y in (-13.9, -.6, 12.7): body += [(box(x, x + .8, y, y + 1.2, 28.5, 37), red) for x in (-12.8, 9.5)]
+    body += [(rod(24.6, 0, 25, 33.5, 2.1), IRON), (rod(24.6, 0, 33.5, 34.6, 2.7), IRON_LIGHT)]
+    body += [(box(-31.4 + i * 4, -29 + i * 4, -9, 9, 27, 27.6), IRON) for i in range(4)]
+    body += [(box(13 + i * 3, 14.6 + i * 3, s * 11.5 - .3, s * 11.5 + .3, 16.5, 22.5), '#8f2a1f') for i in range(6) for s in (-1, 1)]
+    for s in (-1, 1):
+        body += [(Pos(36.2, s * 8, 20.6) * Rot(0, 90, 0) * Cylinder(1.9, 1.2), belt), (Pos(36.9, s * 8, 20.6) * Rot(0, 90, 0) * Cylinder(1.4, .6), WHITE)]
+        body += [(Pos(e * 37.2, s * 9, 11.2) * Rot(0, 90, 0) * Cylinder(1.7, 1.2), IRON_LIGHT) for e in (-1, 1)]
+        body += [(box(-20 + 26 * k, -14 + 26 * k, s * 15 - .5, s * 15 + .5, z, z + .7), IRON_LIGHT) for k in (0, 1) for z in (4.4, 7.4)]
+        body += [(bar((x, s * 14, 14.8), (x, s * 14, 22), .5), belt) for x in (13, 24, 34.5)] + [(bar((13, s * 14, 22), (34.5, s * 14, 22), .5), belt)]
+    body.append((box(-9, 9, -9, 9, 3.4, 9.2, .8), IRON))
+    return car(body, 24)
+
+def rail_wagon():
+    wood, body = '#8f6843', [(box(-36, 36, -3.4, 3.4, 8.6, 13.1), IRON), (box(-36, -34, -14.3, 14.3, 10, 14.8), IRON_LIGHT), (box(34, 36, -14.3, 14.3, 10, 14.8), IRON_LIGHT)]
+    for s in (-1, 1):
+        body.append((box(-36, 36, s * 14 - .8, s * 14 + .8, 10.4, 14.8), IRON))
+        body += [(Pos(e * 37.2, s * 9, 11.2) * Rot(0, 90, 0) * Cylinder(1.7, 1.2), IRON_LIGHT) for e in (-1, 1)]
+        for e in (-1, 1):
+            x = e * 21.5
+            body += [(prism([(x - 1.7, 12), (x + 1.7, 12), (x + 1.1, 39.2), (x - 1.1, 39.2)], s * 14 - 1, s * 14 + 1), IRON), (box(x - 1.5, x + 1.5, s * 14 - 1.3, s * 14 + 1.3, 36.5, 39, .3), BRASS)]
+    body += [(box(-34 + i * 6.8 + .2, -34 + (i + 1) * 6.8 - .2, -13.2, 13.2, 13.1, 14.8), wood if i % 2 else '#7e5a38') for i in range(10)]
+    return car(body, 22)
+
+# --- Buildings, tiles times ten (the lodge) or metres -------------------------------------------------------------------
+def forestry_office():
+    log, dark, roof, trim = '#96683e', '#7c5432', '#34603a', '#d6e2be'
+    parts = [(box(-6.2, 6.2, -3.6, 3.6, 0, .8, .1), STONE)]
+    for i in range(7):  # round logs with crossed corners
+        z = 1.05 + i * .5
+        parts += [(Pos(0, s * 3.2, z) * Rot(0, 90, 0) * Cylinder(.27, 12.4), log if i % 2 else dark) for s in (-1, 1)]
+        parts += [(across(s * 5.7, 0, z + .02, .27, 7), dark if i % 2 else log) for s in (-1, 1)]
+    parts.append((box(-5.6, 5.6, -3.1, 3.1, .8, 4.3), dark))
+    parts.append((ring([(-3.2, 4.2), (3.2, 4.2), (0, 6.2)], -5.7, 5.7), log))
+    parts.append((ring([(-4.5, 3.75), (0, 6.35), (4.5, 3.75), (4.5, 4.05), (0, 6.75), (-4.5, 4.05)], -6.7, 6.7), roof))
+    parts += [(ring([(-4.5, 3.7), (0, 6.3), (4.5, 3.7), (4.5, 4.12), (0, 6.82), (-4.5, 4.12)], x - .1, x + .1), trim) for x in (-6.7, 6.7)]
+    parts += [(box(3, 4, .5, 1.5, 4.6, 7.4), '#6e6862'), (box(2.85, 4.15, .35, 1.65, 7.4, 7.7), STONE)]
+    parts += [(box(-.7, .7, -3.6, -3.3, .8, 3.3), '#46301e'), (box(-.85, .85, -3.55, -3.3, .8, 3.5), trim)]
+    for x in (-3.5, 3.5):
+        parts += [(box(x - 1.05, x + 1.05, -3.58, -3.3, 1.9, 3.5), trim), (box(x - .9, x + .9, -3.64, -3.3, 2.05, 3.35), GLASS), (box(x - .05, x + .05, -3.68, -3.3, 2.05, 3.35), trim)]
+        parts += [(box(x + s * 1.35 - .27, x + s * 1.35 + .27, -3.6, -3.35, 1.9, 3.5), roof) for s in (-1, 1)]
+        parts += [(box(x - 1, x + 1, -3.95, -3.5, 1.55, 1.85), dark), (box(x - .9, x + .9, -3.9, -3.55, 1.85, 2.05), '#b8453c')]
+    parts += [(box(-1.9, 1.9, -5, -3.5, .3, .8), CUT), (ring([(-5.3, 3.2), (-3.4, 3.9), (-3.4, 4.1), (-5.3, 3.4)], -2.1, 2.1), roof)]
+    parts += [(box(x - .12, x + .12, -5, -4.76, .8, 3.35), log) for x in (-1.7, 1.7)] + [(box(-1.1, 1.1, -5.5, -5, 0, .4), STONE)]
+    parts += [(box(-9.5, 9.5, -13.5, -4.5, 0, .2), '#968d7a'), (rod(8.15, -9.05, 0, 9, .14), WHITE), (box(8.3, 10.5, -9.1, -9, 7.2, 8.6), '#3c8c46')]
+    for s in (-1, 1):  # shingle courses and the ridge board
+        for i in range(1, 8):
+            y, z = s * (4.5 - i * .5625), 4.05 + i * .3375
+            parts.append((bar((-6.75, y, z), (6.75, y, z), .1), '#2a4e30'))
+    parts.append((box(-6.8, 6.8, -.16, .16, 6.68, 6.86), '#2a4e30'))
+    parts += [(Pos(-6.75, 1.1 + k * .42 + (r % 2) * .21, 1.0 + r * .36) * Rot(0, 90, 0) * Cylinder(.2, .9), CUT if (r + k) % 3 else log) for r in range(4) for k in range(6 - r % 2)]  # firewood under the gable
+    parts += [(rod(8.15, -9.05, 9, 9.25, .24), BRASS), (box(1.0, 1.25, -3.75, -3.6, 2.75, 3.15), BRASS)]
+    parts += [(rod(x, -5.3, .2, 1.1, .1), log) for x in (-5.4, -4.2, -3)] + [(bar((-5.4, -5.3, z), (-3, -5.3, z), .12), log) for z in (.65, 1.0)]
+    parts += [(box(3.2, 5, -5.7, -5.2, .62, .74), CUT), (box(3.3, 3.45, -5.65, -5.25, .2, .62), dark), (box(4.75, 4.9, -5.65, -5.25, .2, .62), dark)]
+    return {'lodge': parts}
+
+def depot_shed():
+    wall, roof = '#b2b0aa', '#783e2e'
+    parts = [(box(-8.6, 8.6, -4.1, 4.1, 0, .3), STONE), (box(-8.4, 8.4, -4, 4, .3, 3.9), wall), (ring([(-4, 3.9), (4, 3.9), (0, 5.4)], -8.4, 8.4), wall)]
+    parts.append((ring([(-4.6, 3.65), (0, 5.4), (4.6, 3.65), (4.6, 3.95), (0, 5.75), (-4.6, 3.95)], -8.9, 8.9), roof))
+    for x in (-5, 0, 5):
+        parts += [(box(x - 1.9, x + 1.9, -4.1, -3.9, 0, 3.3), '#e0ddd2'), (box(x - 1.65, x + 1.65, -4.16, -3.9, 0, 3.05), '#3b3d40')]
+        parts += [(box(x - 1.65, x + 1.65, -4.2, -4.1, z, z + .06), IRON_LIGHT) for z in (.75, 1.5, 2.25)]
+    parts += [(box(s * 8.42 - .05, s * 8.42 + .05, -1.6, 1.6, 1.8, 3), GLASS) for s in (-1, 1)]
+    dark = '#63321f'
+    for s in (-1, 1):
+        parts += [(p, dark) for p in seams((s * 4.6, 3.97), (0, 5.77), -8.7, 8.7, 1.16)] + [(p, IRON_LIGHT) for p in gutter(-8.8, 8.8, s * 4.62, 3.72, .1, s)]
+    parts.append((box(-8.95, 8.95, -.18, .18, 5.68, 5.88), dark))
+    for x in (-5, 0, 5):  # a lamp over each door, a skylight in the roof, protective kerbs
+        parts += [(box(x - .22, x + .22, -4.45, -4.05, 3.36, 3.52), BRASS), (ring([(-3.3, 4.38), (-2, 4.89), (-2, 5.07), (-3.3, 4.56)], x + 1.4, x + 2.8), GLASS)]
+        parts += [(box(x + s * 2.05 - .1, x + s * 2.05 + .1, -4.45, -4.2, 0, .9), BRASS) for s in (-1, 1)]
+    return {'shed': parts}
+
+def stack_stake():
+    return {'stake': [(chamfer(rod(0, 0, -.2, 1.45, .08).edges().sort_by(Axis.Z)[-1], .03), '#967046'), (rod(0, 0, 1.4, 1.7, .1), '#f08c28')]}
+
+def harvest_stake():  # a sawn stake with a painted band round the felling site; one unit wide, stretched to size
+    return {'stake': [(chamfer(box(-1, 1, -1, 1, 0, 1).edges().group_by(Axis.Z)[-1], .12), '#e6e0d2')], 'band': [(box(-1.15, 1.15, -1.15, 1.15, .62, .82), '#c23a2c')]}
+
+def power_plant():
+    brick, slate, plaster, concrete = '#9e5c46', '#4d555c', '#bcb096', '#a8a49a'
+    parts = [(box(-9.1, 9.1, -8.8, 8.8, 0, .3), '#968d7a'), (box(-7.8, .5, -2, 5.8, .3, 6.2), brick), (ring([(-2, 6.2), (5.8, 6.2), (1.9, 7.6)], -7.8, .5), brick)]
+    parts += [(ring([(-2.5, 6), (1.9, 7.6), (6.3, 6), (6.3, 6.3), (1.9, 7.95), (-2.5, 6.3)], -8.2, .9), slate), (box(-5.4, -1.9, 1.1, 2.7, 7.4, 8.5), slate)]
+    parts += [(box(.5, 6.2, -.5, 5, .3, 3.6), plaster), (ring([(-.9, 3.6), (5.4, 3.6), (2.25, 4.6)], .5, 6.5), slate)]
+    for x in (-7.8, -5.1, -2.4, .1): parts.append((box(x, x + .4, -2.25, -1.9, .3, 6.2), '#87493a'))
+    for x in (-6.4, -3.7, -1.05): parts += [(box(x - .75, x + .75, -2.12, -1.9, 2.9, 5.1), GLASS), (box(x - .9, x + .9, -2.2, -1.9, 2.6, 2.9), concrete)]
+    for x in (1.7, 3.4, 5.1): parts.append((box(x - .5, x + .5, -.6, -.4, 1.5, 2.8), GLASS))
+    parts += [(box(-5, -2.8, -2.12, -1.9, .3, 2.2), '#3b3d40'), (box(6.1, 6.32, 1.4, 3.2, .3, 2.6), '#3b3d40')]
+    parts += [(Pos(4.2, 7, 7.9) * Cone(.95, .62, 15.2), '#a66850'), (rod(4.2, 7, .3, 1.2, 1.2), concrete)]
+    parts += [(rod(4.2, 7, z, z + .55, r), c) for z, r, c in ((11.4, .8, WHITE), (13, .76, WHITE), (15.3, .72, '#3e3c3a'))]
+    parts += [(Pos(-4, -5.6, 1.6) * Cone(3.2, .3, 2.6), '#a8804e'), (Pos(-6.6, -6.2, 1) * Cone(1.8, .2, 1.4), '#b98f5a')]
+    parts += [(bar((-1.9, -5.4, .7), (-.4, -1.6, 5.6), .7, .35), IRON_LIGHT), (bar((-1.2, -3.7, .3), (-1.2, -3.7, 2.8), .22), IRON_LIGHT)]
+    parts += [(across(2.4, -4.4, 1.7, 1.1, 4.4), '#c4c6c0'), (box(1.8, 3, -6.1, -5.6, .3, 1.2), concrete), (box(1.8, 3, -3.2, -2.7, .3, 1.2), concrete)]
+    parts += [(bar((4.2, 6.2, 3), (4.2, 4.6, 3), .7), IRON_LIGHT)]
+    for eave, x0, x1, r in (((-2.5, 6.32), -8.1, .8, (1.9, 7.97)), ((6.3, 6.32), -8.1, .8, (1.9, 7.97)), ((-.9, 3.62), .7, 6.4, (2.25, 4.62))):
+        parts += [(p, '#3d444a') for p in seams(eave, r, x0, x1, .9)]
+    parts += [(p, IRON_LIGHT) for p in gutter(-8.1, .8, -2.52, 6.1, .3, -1)]
+    parts += [(box(x - .04, x + .04, -2.16, -1.95, 2.9, 5.1), concrete) for x in (-6.4, -3.7, -1.05)] + [(box(x - .75, x + .75, -2.16, -1.95, 3.96, 4.04), concrete) for x in (-6.4, -3.7, -1.05)]
+    parts += [(bar((4.2 + s * .22, 5.93 + .02 * 1, 1.2), (4.2 + s * .22, 6.28, 14.8), .07), IRON) for s in (-1, 1)] + [(box(3.98, 4.42, 5.95 + (z - 1.2) * .0243 - .04, 5.95 + (z - 1.2) * .0243 + .04, z, z + .06), IRON) for z in np.arange(1.6, 14.6, .8)]  # the climbing irons
+    parts += [(across(2.4, y, 1.7, 1.15, .14), IRON_LIGHT) for y in (-5.9, -4.4, -2.9)] + [(rod(2.4, -4.4, 2.7, 3.3, .3), IRON_LIGHT)]
+    parts += [(box(-2.05, -.95, -4.05, -3.95, z, z + .08), IRON) for z in (.5, 1.5)]
+    parts += [(Pos(-6, 4.4, 7.6) * Cylinder(.35, 1.6), IRON_LIGHT), (Pos(-6, 4.4, 8.5) * Cone(.55, .1, .35), IRON)]
+    return {'plant': parts}
+
+def paper_mill():
+    plaster, slate, low = '#d2c8ae', '#4d555c', '#c6ba9c'
+    parts = [(box(-9.1, 9.1, -8.8, 8.8, 0, .3), '#968d7a'), (box(-8.2, 3.8, -1, 6, .3, 4.6), plaster), (ring([(-1, 4.6), (6, 4.6), (2.5, 6.1)], -8.2, 3.8), plaster)]
+    parts += [(ring([(-1.5, 4.4), (2.5, 6.1), (6.5, 4.4), (6.5, 4.7), (2.5, 6.45), (-1.5, 4.7)], -8.6, 4.2), slate)]
+    parts += [(box(x - .7, x + .7, 1.9, 3.1, 6, 7), '#8f989a') for x in (-6.4, -2.2, 2)]
+    parts += [(box(-8.2, -1, -6.2, -1, .3, 2.8), low), (ring([(-6.6, 2.7), (-3.6, 3.7), (-.8, 2.7), (-.8, 3), (-3.6, 4), (-6.6, 3)], -8.5, -.7), slate), (ring([(-6.2, 2.8), (-1, 2.8), (-3.6, 3.7)], -8.2, -1), low)]
+    for x in (-6.6, -3.8, -1, 1.8): parts += [(box(x - .75, x + .75, -1.12, -.9, 2.95 if x < -.5 else 1.8, 4), GLASS)]
+    for x in (-6.9, -4.6, -2.3): parts += [(box(x - .85, x + .85, -6.35, -6.1, .3, 2.2), '#52544f'), (box(x - 1, x + 1, -7, -6.2, .3, .75), '#a8a49a')]
+    for x in (2, 4.6):
+        parts += [(rod(x, -4.2, .3, 7.5, 1.1), '#c4c6c0'), (Pos(x, -4.2, 7.85) * Cone(1.15, .3, .7), '#969c98')] + [(rod(x, -4.2, z, z + .15, 1.18), IRON_LIGHT) for z in (2.6, 5)]
+    parts += [(box(1.6, 5, -4.5, -3.9, 8, 8.25), IRON_LIGHT), (bar((3.3, -4.2, 8), (3.3, 0, 4.4), .4), IRON_LIGHT), (rod(6.2, 5.2, .3, 10.8, .6), '#b0aaa0'), (rod(6.2, 5.2, 9, 9.8, .66), '#e8862c')]
+    parts += [(rod(6.6, -.6, .3, 2.6, 1.5), '#8fa3a0'), (rod(6.6, -.6, 2.6, 2.75, 1.6), IRON_LIGHT)]
+    for eave, x0, x1, r in (((-1.5, 4.72), -8.5, 4.1, (2.5, 6.47)), ((6.5, 4.72), -8.5, 4.1, (2.5, 6.47)), ((-6.6, 3.02), -8.4, -.8, (-3.6, 4.02)), ((-.8, 3.02), -8.4, -.8, (-3.6, 4.02))):
+        parts += [(p, '#3d444a') for p in seams(eave, r, x0, x1, .9)]
+    parts += [(p, IRON_LIGHT) for p in gutter(-8.4, -.8, -6.62, 2.8, .3, -1)]
+    parts += [(box(x - .5, x + .5, 1.86, 3.14, z, z + .07), IRON) for x in (-6.4, -2.2, 2) for z in (6.3, 6.55, 6.8)]  # louvres
+    for x in (2, 4.6):  # ladders up the towers
+        parts += [(box(x + s * .22 - .035, x + s * .22 + .035, -5.5, -5.42, .3, 7.6), IRON) for s in (-1, 1)] + [(box(x - .22, x + .22, -5.5, -5.42, z, z + .06), IRON) for z in np.arange(.7, 7.5, .6)]
+    parts += [(bar((5.6, -4.2, 1), (6.6, -2, 1), .3), IRON_LIGHT), (box(6.45, 6.75, -2.15, -1.85, .3, 1.15), IRON_LIGHT)]
+    parts += [(Pos(x, y, .85) * Rot(0, 90, 0) * Cylinder(.5, 1.1), WHITE) for x, y in ((-7.6, -8), (-6.3, -8), (-5, -8))] + [(Pos(-6.95, -8, 1.72) * Rot(0, 90, 0) * Cylinder(.5, 1.1), WHITE)]  # rolls of paper waiting
+    parts += [(box(3.75, 3.9, 1.6, 3.6, .3, 2.9), '#3b3d40')]
+    return {'plant': parts}
+
+FIRE_TRUCK = (4.5, 1.3, 3.2)  # the game stretches one unit to these, metres
+def fire_truck():  # X forward, metres
+    red, white, blind = '#c4241e', '#ece8e0', '#c3c7c4'
+    L, W, H = FIRE_TRUCK
+    cab, roof, belt, r = L - 2.15, H * .9, H * .47, H * .165
+    axles = (-L * .52, L * .66)
+    arch = [across(x, 0, r, r * 1.22, 2 * W + 1) for x in axles]
+    def cut(shape):
+        for a in arch: shape = shape - a
+        return shape
+    body = [(cut(box(-L, cab - .08, -W, W, r * 1.05, roof, .05)), red), (cut(prism([(cab, r * 1.05), (L, r * 1.05), (L, belt), (L - .22, roof), (cab, roof)], -W, W)), red)]
+    body += [(box(-L + .1, L - .15, -W * .7, W * .7, r * .6, r * 1.3), BLACK), (box(L - .12, L + .02, -W, W, r * .75, r * 1.7, .04), white)]
+    tilt = lambda z: L - .22 * (z - belt) / (roof - belt)
+    body += [(prism([(tilt(belt + .08) - .1, belt + .08), (tilt(belt + .08) + .02, belt + .08), (tilt(roof - .12) + .02, roof - .12), (tilt(roof - .12) - .1, roof - .12)], -W * .88, W * .88), GLASS)]
+    body += [(box(L - .06, L + .03, -W * .5, W * .5, r * 1.9, belt - .08), BLACK)] + [(box(L - .06, L + .04, s * W * .78 - .13, s * W * .78 + .13, r * 1.95, r * 1.95 + .2), WHITE) for s in (-1, 1)]
+    for s in (-1, 1):
+        side = lambda x0, x1, z0, z1, d=.02: box(x0, x1, s * W - d, s * W + d, z0, z1)
+        body += [(side(cab + .95, L - .3, belt + .04, roof - .14), GLASS), (side(cab + .12, cab + .82, belt + .04, roof - .14), GLASS)]
+        body += [(side(cab + .875, cab + .895, r * 1.3, roof - .1, .03), '#8d1914'), (side(cab + .7, cab + .82, belt - .12, belt - .07, .05), BLACK), (side(L - .5, L - .38, belt - .12, belt - .07, .05), BLACK)]
+        n = 3; wide = (cab - .25 + L - .1) / n
+        for i in range(n):  # roller shutters with their slats and bar
+            x0 = -L + .12 + i * wide; low = r * 2.45 if x0 - .2 < axles[0] < x0 + wide + .2 else r * 1.35
+            body += [(side(x0, x0 + wide - .1, low, roof - .2, .025), blind), (side(x0, x0 + wide - .1, low + .02, low + .08, .05), BLACK)]
+            body += [(side(x0, x0 + wide - .1, z, z + .02, .035), '#979c99') for z in np.arange(low + .22, roof - .25, .16)]
+        body += [(side(cab + .02, L - .02, belt - .32, belt - .2, .025), white)]
+        body += [(box(L - .2, L - .08, s * (W + .16) - .1, s * (W + .16) + .1, belt + .1, belt + .5), BLACK), (bar((L - .14, s * W * .95, belt + .42), (L - .14, s * (W + .1), belt + .42), .05), BLACK)]
+        body += [(box(-L - .03, -L + .03, s * W * .85 - .1, s * W * .85 + .1, r * 1.4, r * 1.4 + .3), RED), (box(-L + .1, cab - .2, s * W * .96 - .03, s * W * .96 + .03, roof, roof + .07), blind)]
+        body += [(bar((-L + .15, s * .26, roof + .16), (cab + .35, s * .26, roof + .16), .07), '#d8dad4')]
+    body += [(box(x - .03, x + .03, -.26, .26, roof + .13, roof + .19), '#d8dad4') for x in np.arange(-L + .35, cab + .3, .34)] + [(box(x - .05, x + .05, -.4, .4, roof, roof + .13), IRON) for x in (-L + .7, cab - .6)]
+    body += [(box(-L - .025, -L + .02, -W * .72, W * .72, r * 1.35, roof - .2), blind), (rod(-L * .2, W * .62, roof, roof + .3, .12), IRON), (bar((-L * .2, W * .62, roof + .28), (-L * .2 + .75, W * .62, roof + .4), .1), RED)]
+    for x in axles:
+        for s in (-1, 1):
+            tyre = across(x, s * (W - .17), r, r, .32) - across(x, s * (W + .02), r, r * .6, .2)
+            body += [(tyre, RUBBER), (across(x, s * (W - .1), r, r * .58, .1), STEEL), (across(x, s * (W - .03), r, r * .2, .12), IRON_LIGHT)]
+    return {'body': body, 'lamp': [(box(cab + .75, cab + 1.05, -W * .72, W * .72, roof, H), WHITE)]}
+
+# --- The foresters' car, metres ---------------------------------------------------------------------------------------
+def forester_car():
+    body = [(prism([(-2.15, .5), (-1.95, .42), (1.95, .42), (2.2, .55), (2.2, .95), (2.05, 1.12), (.95, 1.24), (-2.15, 1.24)], -.9, .9), GREEN)]
+    body.append((ring([(-.86, 1.24), (.86, 1.24), (.74, 1.98), (-.74, 1.98)], -2.05, .55) + prism([(.55, 1.24), (.95, 1.24), (.55, 1.98)], -.74, .74), '#38684a'))
+    body += [(prism([(.6, 1.3), (.96, 1.3), (.62, 1.92)], -.68, .68), GLASS), (box(-2.09, -2, -.62, .62, 1.38, 1.88), GLASS)]
+    for s in (-1, 1):
+        for a, b in ((-1.9, -1.0), (-.88, -.2), (-.08, .5)):
+            pane = Plane((0, s * .805, 1.61), x_dir=(1, 0, 0), z_dir=(0, s * math.cos(.16), math.sin(.16))) * Pos((a + b) / 2, 0, 0) * Box(b - a, .5, .03)
+            body.append((pane, GLASS))
+        body += [(box(x - .55, x + .55, s * .9 - .09, s * .9 + .09, .62, .98, .06), '#24332a') for x in (-1.35, 1.35)]
+        body += [(box(2.15, 2.24, s * .62 - .14, s * .62 + .14, .76, .98), WHITE), (box(-2.2, -2.13, s * .72 - .09, s * .72 + .09, .72, 1), RED), (box(.62, .74, s * .98 - .12, s * .98 + .12, 1.26, 1.44), BLACK)]
+    body += [(box(2.12, 2.34, -.88, .88, .42, .62, .04), BLACK), (box(-2.34, -2.1, -.88, .88, .42, .62, .04), BLACK), (box(2.16, 2.23, -.42, .42, .72, 1), BLACK)]
+    body += [(bar((x, -.66, 2.08), (x, .66, 2.08), .06), BLACK) for x in (-1.8, -1.2, -.6, 0, .4)] + [(bar((-1.85, s * .66, 2.08), (.45, s * .66, 2.08), .07), BLACK) for s in (-1, 1)]
+    body += [(box(x - .03, x + .03, s * .64 - .03, s * .64 + .03, 1.95, 2.08), BLACK) for x in (-1.7, .3) for s in (-1, 1)]
+    body += [(Pos(-2.28, 0, 1.02) * Rot(0, 90, 0) * Cylinder(.36, .2), RUBBER)]
+    for s in (-1, 1):
+        body += [(box(x - .012, x + .012, s * .9 - .01, s * .9 + .012, .56, 1.24), '#1f3f28') for x in (-.82, -.12, .62)]
+        body += [(box(x - .09, x + .09, s * .9 - .01, s * .9 + .035, 1.08, 1.13), BLACK) for x in (-.3, .4)]
+        body += [(box(-.8, .8, s * .93 - .07, s * .93 + .07, .4, .46), BLACK)]
+    body += [(bar((.8, -.86, 1.2), (.62, -.8, 1.98), .07), BLACK), (box(.55, .69, -.86, -.74, 1.95, 2.1), BLACK), (box(1.0, 1.9, -.5, .5, 1.12, 1.2, .03), '#38684a')]
+    nodes = {'body': body, 'beacon': [(rod(0, 0, 2.05, 2.3, .13), '#f0aa28')]}
+    tyre = across(0, 0, 0, .42, .26) - across(0, 0, 0, .25, .3)
+    hub = across(0, 0, 0, .25, .2) - Compound([Rot(0, a, 0) * Pos(.16, 0, 0) * Box(.08, .4, .08) for a in range(0, 360, 72)])
+    for n, (x, y) in {'wheel_fl': (1.35, .82), 'wheel_fr': (1.35, -.82), 'wheel_rl': (-1.35, .82), 'wheel_rr': (-1.35, -.82)}.items():
+        nodes[n] = ([(tyre, RUBBER), (hub, STEEL)], (x, y, .42))
+    return nodes
+
+MODELS = {  # name: (maker, stored size of one drawing unit, surface tolerance in drawing units, angle tolerance in radians)
+    'fence-post': (fence_post, 1, .02, 1), 'fence-panel': (fence_panel, 1, .02, 1), 'fence-fallen': (fence_fallen, 1, .02, 1),
+    'stack-stake': (stack_stake, 1, .02, 1), 'harvest-stake': (harvest_stake, 1, .02, 1),
+    'rail-sleeper': (rail_sleeper, .01, .2, 1), 'rail-distance-post': (rail_distance_post, .01, .2, 1), 'rail-barrier': (rail_barrier, .01, .15, .8),
+    'rail-point-machine': (rail_point_machine, .01, .15, .8), 'rail-stop': (rail_stop, .01, .2, 1), 'rail-platform': (rail_platform, .01, .2, 1), 'rail-shed': (rail_shed, .01, .2, 1),
+    'rail-engine': (rail_engine, .01, .12, .45), 'rail-wagon': (rail_wagon, .01, .12, .45),
+    'forestry-office': (forestry_office, .1, .06, .9), 'depot-shed': (depot_shed, .1, .05, .9),
+    'power-plant': (power_plant, .1, .05, .5), 'paper-mill': (paper_mill, .1, .05, .5),
+    'forester-car': (forester_car, 1, .02, .8), 'fire-truck': (fire_truck, 1 / np.array(FIRE_TRUCK), .02, .5) }
+
+def mesh(shape, scale, tolerance, angle):
+    points, faces = shape.tessellate(tolerance, angle)
+    p = np.array([(v.X, v.Y, v.Z) for v in points]) * scale
+    t = p[np.array(faces, int)]
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); size = np.linalg.norm(n, axis=1); keep = size > 1e-14
+    return t[keep], n[keep] / size[keep, None]
+
+def write(name, maker, scale, tolerance, angle):
+    nodes, blob, views, accessors, gltf_nodes, meshes, colours, solids, triangles = maker(), bytearray(), [], [], [], [], [], [], 0
+    def accessor(data, kind, component, limits=False):
+        while len(blob) % 4: blob.append(0)
+        views.append({'buffer': 0, 'byteOffset': len(blob), 'byteLength': data.nbytes}); blob.extend(data.tobytes())
+        a = {'bufferView': len(views) - 1, 'componentType': component, 'count': len(data), 'type': kind}
+        if limits: a |= {'min': data.min(0).tolist(), 'max': data.max(0).tolist()}
+        accessors.append(a); return len(accessors) - 1
+    for node, parts in nodes.items():
+        parts, origin = parts if isinstance(parts, tuple) else (parts, (0, 0, 0))
+        groups = {}
+        for shape, colour in parts:
+            assert shape.is_valid and shape.volume > 0, (name, node, colour)
+            groups.setdefault(colour, []).append(mesh(shape, scale, tolerance, angle))
+            solid = Pos(*origin) * shape; solid.color = Color(colour); solid.label = node; solids.append(solid)
+        primitives = []
+        for colour, items in groups.items():
+            t = np.concatenate([i[0] for i in items]); n = np.repeat(np.concatenate([i[1] for i in items]), 3, axis=0); triangles += len(t)
+            up = lambda v: np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1).astype('<f4')  # glTF is Y up
+            if colour not in colours: colours.append(colour)
+            primitives.append({'attributes': {'POSITION': accessor(up(t.reshape(-1, 3)), 'VEC3', 5126, True), 'NORMAL': accessor(up(n), 'VEC3', 5126)},
+                               'indices': accessor(np.arange(len(t) * 3, dtype='<u4'), 'SCALAR', 5125), 'material': colours.index(colour)})
+        meshes.append({'name': node, 'primitives': primitives})
+        gltf_nodes.append({'name': node, 'mesh': len(meshes) - 1, 'translation': [float(k) for k in (origin * np.ones(3) * scale)[[0, 2, 1]] * (1, 1, -1)]})
+    materials = [{'name': c, 'pbrMetallicRoughness': {'baseColorFactor': [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)] + [1], 'metallicFactor': 0, 'roughnessFactor': .9}} for c in colours]
+    while len(blob) % 4: blob.append(0)
+    text = json.dumps({'asset': {'version': '2.0', 'generator': 'ForesTycoon tools/cad/build_models.py'}, 'scene': 0, 'scenes': [{'nodes': list(range(len(gltf_nodes)))}],
+                       'nodes': gltf_nodes, 'meshes': meshes, 'materials': materials, 'accessors': accessors, 'bufferViews': views, 'buffers': [{'byteLength': len(blob)}]}, separators=(',', ':')).encode()
+    text += b' ' * (-len(text) % 4)
+    OUT.mkdir(parents=True, exist_ok=True); STEP.mkdir(exist_ok=True)
+    (OUT / f'{name}.glb').write_bytes(struct.pack('<III', 0x46546C67, 2, 28 + len(text) + len(blob)) + struct.pack('<II', len(text), 0x4E4F534A) + text + struct.pack('<II', len(blob), 0x004E4942) + blob)
+    export_step(Compound(children=solids, label=name), str(STEP / f'{name}.step'))
+    print(f'{name}: {triangles} triangles, {(OUT / f"{name}.glb").stat().st_size // 1024} KB')
+
+if __name__ == '__main__':
+    for name in sys.argv[1:] or MODELS: write(name, *MODELS[name])

@@ -47,10 +47,13 @@ internal readonly record struct TimberFrames(Matrix4 Front, Matrix4 Trailer, Mat
             var last = rig.Units[^1];
             rear = new((float)Math.Cos(last.Yaw), (float)Math.Sin(last.Yaw));
         } else if (!processor && work.CycleDuration > 0) {
-            direction = rear = pile.Row0.Xy.Normalized();
-            var across = pile.Row3.Xy - at;
-            if (across.LengthSquared > .01f) across.Normalize();
-            at += direction * (1.2f + ForwarderLoading.Slot(TimberHandlingPose.StackIndex(work), false).X * k) + across * .35f;
+            direction = pile.Row0.Xy.Normalized();
+            if (work.MillPosition != null) {
+                var across = pile.Row3.Xy - at;
+                if (across.LengthSquared > .01f) across.Normalize();
+                at += direction * (1.2f + ForwarderLoading.Slot(TimberHandlingPose.StackIndex(work), false, true).X * k) + across * .35f;
+            } else (at, direction) = Dock(map, work.StackTile, TimberHandlingPose.StackIndex(work), direction);
+            rear = direction;
         }
         Matrix4 front = Surface(map, at, direction, processor ? 1.4f : 2.2f);
         if (processor) return new(front, front, pile);
@@ -73,6 +76,18 @@ internal readonly record struct TimberFrames(Matrix4 Front, Matrix4 Trailer, Mat
         return Math.Abs(Vector2.Dot(preferred, alongU)) >= Math.Abs(Vector2.Dot(preferred, alongV)) ? alongU : alongV;
     }
 
+    /// <summary>Where a forwarder's front axle stands to work a stack: on the landing, between the road and the pile, with the
+    /// crane beside the bay in hand. The lifted log stays over the landing.</summary>
+    internal static (Vector2 At, Vector2 Heading) Dock(TerrainMap map, int tile, int index, Vector2 travel)
+    {
+        StackPlace(map, tile, out var at, out var heading);
+        var away = new Vector2(-heading.Y, heading.X);
+        at += heading * (ForwarderLoading.Slot(index, false).X * TimberHandlingPose.Scale) - away * (.3f * map.TileWidth);
+        if (Vector2.Dot(travel, heading) < 0) heading = -heading;
+        return (at + heading * 1.2f, heading);
+    }
+
+    /// <summary>The middle of the first bay and the direction of its logs; the left of the heading points away from the road.</summary>
     internal static void StackPlace(TerrainMap map, int tile, out Vector2 at, out Vector2 heading)
     {
         map.TryGetTileCenter(tile, out Vector3 centre);
@@ -89,7 +104,9 @@ internal readonly record struct TimberFrames(Matrix4 Front, Matrix4 Trailer, Mat
             {
                 Vector2 across = (other.Xy - centre.Xy).Normalized();
                 heading = NetworkHeading(map, next[i], new Vector2(-across.Y, across.X));
-                at = centre.Xy + across * .58f * map.TileWidth;
+                if (Vector2.Dot(new(-heading.Y, heading.X), across) > 0) heading = -heading;
+                // The whole pile lies on the landing, with room for a forwarder between it and the road's edge.
+                at = centre.Xy + across * (.14f * map.TileWidth) - heading * (2.7f * TimberHandlingPose.Scale);
                 return;
             }
         // Unconnected sites have no road axis yet; keep a deterministic orientation.

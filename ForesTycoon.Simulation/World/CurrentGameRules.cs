@@ -305,6 +305,9 @@ namespace ForesTycoon
             Add("vehicle.fireTruck", "Tűzoltóautó kivonulása", "Járművek", "Tűzoltóautó", "Járműidő",
                 "ForesTycoon.Simulation/World/Disasters/DisasterSystem.cs", "TruckWork", "commands|road.network|forest.trees", "forest.trees|economy.expenses",
                 "A depóból útvonalon halad a tűzhöz, oltási hatótávolságán belül vízzel csökkenti a tűz intenzitását, majd üres tartállyal visszatér.");
+            Add("vehicle.train", "Kisvasúti szerelvény menete", "Járművek", "Kisvasút", "Járműidő",
+                "ForesTycoon.Simulation/World/Cargo/ForestryLogistics.Railway.cs", "AdvanceTrain", "timber.stacks|mill.stock|vehicle.time", "vehicle.route|timber.stacks|mill.stock|economy.expenses",
+                "A rakodónál felveszi a fát, a váltókon és keresztezéseken át az üzemhez viszi, majd üresen visszatér. Foglalt vágányszakasz vagy útátjáró előtt megáll.");
             Add("industry.recipe", "Üzemi receptek és kihozatal", "Faanyag és logisztika", "Üzem", "Termelési adag",
                 "ForesTycoon.Simulation/World/Cargo/ForestIndustryProduction.cs", "Process", "mill.stock|vehicle.time", "mill.processed",
                 "A projekt adja az adagonkénti alapanyag- és munkaerőigényt, a javítóanyagok mennyiségét és a késztermék kihozatalát.");

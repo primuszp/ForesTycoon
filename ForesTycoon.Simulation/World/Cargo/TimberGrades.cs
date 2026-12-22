@@ -6,11 +6,15 @@ namespace ForesTycoon;
 
 // Each fraction keeps its original species value. Unclassified legacy wood is the
 // difference between the historical total and the three measured fractions.
-internal readonly record struct TimberLot(double Volume, double Value)
+/// <param name="Girth">Volume times trunk diameter (m), so mixed lots keep their mean diameter. Zero for wood of unknown trees.</param>
+internal readonly record struct TimberLot(double Volume, double Value,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] double Girth = 0)
 {
-    public static TimberLot operator +(TimberLot a, TimberLot b) => new(a.Volume + b.Volume, a.Value + b.Value);
-    public static TimberLot operator -(TimberLot a, TimberLot b) => new(a.Volume - b.Volume, a.Value - b.Value);
-    public static TimberLot operator *(TimberLot a, double f) => new(a.Volume * f, a.Value * f);
+    /// <summary>Mean diameter of the trees the wood came from, metres; 0 when unknown.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] internal float MeanDiameter => Volume > .0001 && Girth > 0 ? (float)Math.Clamp(Girth / Volume, .05, 1.5) : 0;
+    public static TimberLot operator +(TimberLot a, TimberLot b) => new(a.Volume + b.Volume, a.Value + b.Value, a.Girth + b.Girth);
+    public static TimberLot operator -(TimberLot a, TimberLot b) => new(a.Volume - b.Volume, a.Value - b.Value, a.Girth - b.Girth);
+    public static TimberLot operator *(TimberLot a, double f) => new(a.Volume * f, a.Value * f, a.Girth * f);
 }
 
 internal readonly record struct TimberGrades(TimberLot Sawlog, TimberLot Pulp, TimberLot Fuel)
@@ -23,6 +27,7 @@ internal readonly record struct TimberGrades(TimberLot Sawlog, TimberLot Pulp, T
         foreach (var lot in new[] { Sawlog, Pulp, Fuel }) {
             CheckpointGuard.NonNegative(lot.Volume, "timber assortment volume");
             CheckpointGuard.NonNegative(lot.Value, "timber assortment value");
+            CheckpointGuard.Require(double.IsFinite(lot.Girth), "timber assortment diameter");
         }
         // Vehicle quantities are floats; assortments accumulate the same transfers in doubles.
         CheckpointGuard.Require(Total.Volume <= volume + .0001 * Math.Max(1, volume) &&
@@ -47,7 +52,7 @@ internal sealed partial class ForestryLogistics
     private TimberGrades Classify(float diameter, float volume, double price)
     {
         if (diameter <= 0 || volume <= 0) return default;
-        var lot = new TimberLot(volume, volume * price);
+        var lot = new TimberLot(volume, volume * price, volume * diameter);
         if (diameter >= Gameplay.Evaluate("industry.sawDiameter")) return new(lot, default, default);
         if (diameter >= Gameplay.Evaluate("industry.pulpDiameter")) return new(default, lot, default);
         return new(default, default, lot);

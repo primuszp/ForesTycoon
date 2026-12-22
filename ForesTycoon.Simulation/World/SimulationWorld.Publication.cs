@@ -10,7 +10,7 @@ partial class SimulationWorld
     private readonly record struct CoverageVersion(ulong Network, ulong Wear, int Depots, int Parcels, int Boundaries, double Reach, double Minimum);
     private CoverageVersion? publishedCoverage;
 
-    private IEnumerable<int> PublishPresentationWork()
+    internal IEnumerable<int> PublishPresentationWork()
     {
         foreach (int unit in Logistics.PrepareInventoryWork()) yield return unit;
         // Keep the last complete count visible until the whole road survey has finished.

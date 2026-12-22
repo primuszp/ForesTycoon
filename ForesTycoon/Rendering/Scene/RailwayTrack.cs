@@ -119,18 +119,27 @@ internal sealed class RailwayTrack
     /// <summary>At the rail heads in the middle of tile <paramref name="i"/>: X along the rails, Y along the crossing road.</summary>
     internal Matrix4 Crossing(int i) => Frame(sections[i * Steps + Steps / 2 - 1].Head, sections[i * Steps + Steps / 2 + 1].Head);
 
-    internal (Matrix4 Engine, Matrix4 Wagon) Train(double position)
+    /// <summary>A car on the rails: its body, its front and rear bogie at their pivots, and how far along the line its middle is.</summary>
+    internal readonly record struct CarPose(Matrix4 Body, Matrix4 Front, Matrix4 Rear, float Distance);
+
+    internal (CarPose Engine, CarPose Wagon) Train(double position)
     {
         // Reserve room for the two overhangs at both buffer stops. The locomotive pulls
         // towards the mill and pushes the wagon back without flipping at either end.
         float progress = (float)Math.Clamp(position / lastTile, 0, 1);
         float centre = .92f * tile + progress * (distances[^1] - 1.84f * tile);
-        Matrix4 Car(float offset, float halfBase) => Frame(Contact(centre + (offset - halfBase) * tile),
-            Contact(centre + (offset + halfBase) * tile));
+        // The body spans its two pivots; each bogie follows the rail between its own two axles.
+        CarPose Car(float offset, float halfBase)
+        {
+            float middle = centre + offset * tile, axle = .054f * tile;
+            Matrix4 Bogie(float at) => Frame(Contact(at - axle), Contact(at + axle));
+            return new(Frame(Contact(middle - halfBase * tile), Contact(middle + halfBase * tile)),
+                Bogie(middle + halfBase * tile), Bogie(middle - halfBase * tile), middle);
+        }
         var engine = Car(.41f, .24f);
         var wagon = Car(-.46f, .22f);
         // Open the coupling on tight bends so the inner corners of the cars clear each other.
-        float bend = 1 - Vector3.Dot(engine.Row0.Xyz, wagon.Row0.Xyz) / (tile * tile);
+        float bend = 1 - Vector3.Dot(engine.Body.Row0.Xyz, wagon.Body.Row0.Xyz) / (tile * tile);
         if (bend > .001f)
         {
             engine = Car(.41f + .085f * bend, .24f);
@@ -241,9 +250,9 @@ internal sealed class RailwayTrack
             float a = side * half, b = side * .36f;
             // Bedded into the shoulder, which falls away under it.
             Box(timber, new(-.023f, Math.Min(a, b), -.095f), new(.023f, Math.Max(a, b), -.021f), Color.FromArgb(92, 68, 50));
-            float m = side * .3f;
-            Box(timber, new(-.03f, m - .045f, -.021f), new(.03f, m + .045f, .03f), Color.FromArgb(70, 74, 70));
-            Box(timber, new(-.006f, side * .2f, -.005f), new(.006f, side * .255f, .002f), Color.FromArgb(150, 150, 140));
+            var machine = (side < 0 ? Matrix4.CreateRotationZ(MathF.PI) : Matrix4.Identity) * timber;
+            ModelParts.Put(Matrix4.CreateTranslation(0, .3f, 0) * machine, "rail-point-machine", "case");
+            ModelParts.Put(Matrix4.CreateScale(1, 5.5f, 1) * Matrix4.CreateTranslation(0, .2f, 0) * machine, "rail-point-machine", "rod");
         }
     }
 
@@ -283,7 +292,6 @@ internal sealed class RailwayTrack
         var steel = Color.FromArgb(220, 222, 211);
         var ballastShoulder = Color.FromArgb(132, 123, 108);
         var ballastFresh = Color.FromArgb(171, 163, 147);
-        var plate = Color.FromArgb(48, 46, 43);
         for (int i = 1; i < sections.Length; i++)
         {
             var a = sections[i - 1];
@@ -357,44 +365,29 @@ internal sealed class RailwayTrack
             var frame = ties[n];
             if (OnRoad(frame.Row3.Xyz) || (tieSpan == null ? (-.152f, .152f) : tieSpan(frame)) is not (float from, float to)) continue;
             int timber = (n + seed) % 3;
-            Box(frame, new(-.023f, from, -.052f), new(.023f, to, -.021f),
+            ModelParts.Put(Matrix4.CreateScale(1, (to - from) / .304f, 1) * Matrix4.CreateTranslation(0, (from + to) * .5f, 0) * frame, "rail-sleeper", "timber",
                 timber == 0 ? Color.FromArgb(100, 72, 53) : timber == 1 ? Color.FromArgb(84, 61, 47) : Color.FromArgb(92, 68, 50));
-            // Tie plates under both rails.
-            foreach (float y in new[] { -HalfGauge, HalfGauge })
-                Box(frame, new(-.02f, y - .03f, -.0215f), new(.02f, y + .03f, -.0195f), plate);
+            ModelParts.Put(frame, "rail-sleeper", "plates");
             // A white distance post with a black cap on the shoulder of every fourth piece.
-            if (seed % 4 == 0 && n == ties.Count / 2)
-            {
-                Box(frame, new(-.008f, .19f, -.07f), new(.008f, .206f, .06f), Color.FromArgb(236, 234, 226));
-                Box(frame, new(-.009f, .189f, .045f), new(.009f, .207f, .062f), Color.FromArgb(30, 30, 32));
-            }
+            if (seed % 4 == 0 && n == ties.Count / 2) ModelParts.Put(Matrix4.CreateTranslation(0, .198f, 0) * frame, "rail-distance-post");
         }
     }
 
     /// <summary>The line's two stations: the loading deck with its shed, and the receiving dock with its stop board.</summary>
     internal Vertex[] Geometry(bool simpleShed = true, bool loading = true, bool receiving = true) => DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () =>
     {
-        var web = Color.FromArgb(62, 59, 54);
         if (loading) Deck(Shed, landingGround);
-        if (simpleShed && loading)
-        {
-            Box(Shed, new(-.29f, -.084f, 0), new(.29f, .084f, .12f), Color.FromArgb(201, 193, 159));
-            Gable(Shed, new(-.31f, -.10f, .12f), new(.31f, .10f, .185f), Color.FromArgb(52, 104, 78));
-            Box(Shed, new(-.084f, -.086f, 0), new(.084f, -.08f, .106f), web);
-        }
+        if (simpleShed && loading) ModelParts.Put(Shed, "rail-shed");
         if (!receiving) return;
         Deck(receivingDock, receivingGround);
-        // A red and white stop board at the receiving dock.
-        Box(receivingDock, new(.26f, -.02f, 0), new(.28f, 0, .282f), web);
-        Box(receivingDock, new(.20f, -.036f, .196f), new(.34f, -.012f, .286f), Color.FromArgb(211, 59, 39));
-        Box(receivingDock, new(.215f, -.04f, .23f), new(.325f, -.01f, .25f), Color.FromArgb(242, 232, 199));
+        ModelParts.Put(Matrix4.CreateRotationZ(MathF.PI) * Matrix4.CreateTranslation(.27f, -.01f, 0) * receivingDock, "rail-stop");
 
         void Deck(Matrix4 frame, float ground)
         {
+            ModelParts.Put(frame, "rail-platform", "deck");
             float foot = (ground - frame.Row3.Z) / tile - .02f;
-            Box(frame, new(-.39f, -.108f, foot), new(.39f, .108f, -.034f), Color.FromArgb(110, 97, 80));
-            Box(frame, new(-.405f, -.12f, -.038f), new(.405f, .12f, 0), Color.FromArgb(184, 164, 129));
-            Box(frame, new(-.405f, -.122f, -.03f), new(.405f, -.104f, .003f), Color.FromArgb(232, 172, 65));
+            // The foundation, one hundredth high in the file, reaches down to the ground.
+            ModelParts.Put(Matrix4.CreateScale(1, 1, (-.034f - foot) / .01f) * Matrix4.CreateTranslation(0, 0, -.034f) * frame, "rail-platform", "foot");
         }
     });
 

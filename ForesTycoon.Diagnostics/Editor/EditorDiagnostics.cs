@@ -9,6 +9,7 @@ internal static class EditorDiagnostics
     {
         string mode = args.Length > 0 ? args[0] : "";
         if (args.Length == 1 && mode == "--presentation-bindings-smoke-test") { PresentationBindingsSmokeTest.Run(); return; }
+        if (args.Length >= 4 && mode == "--motion-trial") { MotionTrialPreview.Run(args[1..]); return; }
         if (args.Length is 1 or 2 && mode == "--editor-maintenance-benchmark") {
             EditorMaintenanceBenchmark.Run(args.Length == 2 ? args[1] : "artifacts/editor-next/maintenance-benchmark.json"); return;
         }

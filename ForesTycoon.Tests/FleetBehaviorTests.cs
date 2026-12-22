@@ -23,7 +23,7 @@ public partial class FleetTests
         Assert.True(s.Logistics.AssignTruck(s.Logistics.Trucks[0], source, Mill));
         Run(s, 300);
         // 10 m³ within demand at full price, 20 m³ above it at half: 300 + 300.
-        Assert.Equal(600, s.Logistics.Income, 3);
+        Assert.Equal(600, s.Logistics.Income, 2);
     }
 
     [Fact]

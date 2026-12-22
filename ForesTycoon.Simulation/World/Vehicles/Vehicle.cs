@@ -61,6 +61,8 @@ namespace ForesTycoon
         public double RoutePosition { get; private set; }
         public float CargoCapacity { get; }
         public float CargoAmount { get; private set; }
+        /// <summary>Mean trunk diameter of the logs on board, metres; 0 when unknown. Only drawn.</summary>
+        internal float LogDiameter;
         public float CargoFill => CargoAmount / CargoCapacity;
         internal bool CargoStopsEnabled;
         internal int[] SourceTiles;

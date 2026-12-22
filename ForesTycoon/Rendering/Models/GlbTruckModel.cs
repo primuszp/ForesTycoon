@@ -126,7 +126,7 @@ namespace ForesTycoon
             return model;
         }
         private static bool Finite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
-        public void Draw(Matrix4 transform,float cargoFill,float wheelAngle,float curvature=0,float scale=1,Matrix4? suspension=null,float outlineWidth=0,float articulation=0,float trailerPitch=0,RigModelFrames rigFrames=null)
+        public void Draw(Matrix4 transform,float cargoFill,float wheelAngle,float curvature=0,float scale=1,Matrix4? suspension=null,float outlineWidth=0,float articulation=0,float trailerPitch=0,RigModelFrames rigFrames=null,float logRadius=0)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             owner.Check();

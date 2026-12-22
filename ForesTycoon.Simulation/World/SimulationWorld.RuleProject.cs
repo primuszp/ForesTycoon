@@ -129,6 +129,16 @@ partial class SimulationWorld
         LastRuleSample = "Szabályprojekt alkalmazva; a következő események ezt futtatják.";
     }
 
+    /// <summary>A fresh estate under this world's compiled rules, for a trial that starts over; only one of the two may run on.</summary>
+    internal SimulationWorld Restarted(TerrainMap map, GameTuning tuning = null)
+    {
+        var next = new SimulationWorld(map, EcologyTime.DefaultGameSecondsPerYear, SoilLandscapeDefinition.Default, ClimateDefinition.Default, deferRules: true) {
+            Presentation = Presentation, dynamics = dynamics, behaviorPolicy = behaviorPolicy, ruleEngine = ruleEngine,
+            ruleProjectName = ruleProjectName, algorithmGraphs = algorithmGraphs };
+        next.BindBehaviors(); next.ApplyTuning(tuning ?? Tuning);
+        return next;
+    }
+
     private IEnumerable<int> ApplyRuleProjectWork(RuleProject project) => CompileProjectWork(() => project);
     private IEnumerable<int> ApplyRuleProjectJsonWork(string json) => CompileProjectWork(() => RuleProject.FromJson(json));
     private IEnumerable<int> CompileProjectWork(Func<RuleProject> source)

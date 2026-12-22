@@ -5,6 +5,8 @@ internal sealed record RigPresentationSample(RigState State, bool Moving);
 internal readonly record struct WorkAnimationSample(double Time, ForestMachineState State)
 {
     internal float Cargo { get; private init; }
+    /// <summary>Mean trunk diameter of the wood carried and held, metres; 0 when unknown.</summary>
+    internal float LogDiameter { get; private init; }
     internal ProcessorStem? ProcessorStem { get; private init; }
     internal float HeldVolume { get; private init; }
     internal bool Held => HeldVolume > 0;
@@ -19,7 +21,7 @@ internal readonly record struct WorkAnimationSample(double Time, ForestMachineSt
 
     internal static WorkAnimationSample Capture(ForestMachine machine, ForestryLogistics logistics)
     {
-        var sample = new WorkAnimationSample(machine.WorkTime, machine.State) { Cargo = machine.Cargo, ProcessorStem = machine.ApproachingStem ? null : machine.ProcessorStem };
+        var sample = new WorkAnimationSample(machine.WorkTime, machine.State) { Cargo = machine.Cargo, LogDiameter = (machine.Grades.Total + machine.GrappleGrades.Total).MeanDiameter, ProcessorStem = machine.ApproachingStem ? null : machine.ProcessorStem };
         if (machine.Kind == ForestMachineKind.Harvester && machine.State == ForestMachineState.Unloading && machine.Target != null) {
             double duration = machine.LogCycleDuration > 0 ? machine.LogCycleDuration : ForestryLogistics.ProcessorDropSeconds;
             bool held = machine.WorkTime >= duration * ForwarderLoading.Grip && machine.WorkTime < duration * ForwarderLoading.Release;

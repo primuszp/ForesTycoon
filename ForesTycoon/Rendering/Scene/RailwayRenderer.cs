@@ -14,10 +14,11 @@ internal sealed class RailwayRenderer : IDisposable
     private readonly List<(int[] Tiles, RailwayTrack Track, VertexBuffer Stations)> tracks = new();
     private VertexBuffer network;
     private (ulong Surface, ulong Navigation, bool Curved, bool Shed) revision;
-    private ImportedSceneAsset engine, wagon, shed;
+    private RailCar engine, wagon, ownEngine, ownWagon;
+    private ImportedSceneAsset shed;
     private readonly HashSet<int> crossings = new();
     private bool tried;
-    private static readonly Color Iron = Color.FromArgb(51, 56, 58), Brass = Color.FromArgb(235, 169, 51);
+    private static readonly Color Iron = Color.FromArgb(51, 56, 58);
 
     internal void Draw(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings, double seconds = 0)
     {
@@ -26,8 +27,8 @@ internal sealed class RailwayRenderer : IDisposable
         bool textured = settings.Enhanced && settings.Textures;
         if (textured && !tried)
         {
-            engine = WorldContentRenderer.LoadLocal("locomotive_002.glb", .84f);
-            wagon = WorldContentRenderer.LoadLocal("train_platform_001.glb", .773f);
+            engine = Bought("locomotive_002.glb");
+            wagon = Bought("train_platform_003.glb");
             shed = WorldContentRenderer.LoadLocal("building_004.glb", .61f);
             tried = true;
         }
@@ -59,30 +60,38 @@ internal sealed class RailwayRenderer : IDisposable
             if (!line.Complete) continue;
             var (front, rear) = track.Train(line.Position);
             if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(
-                (front.Row3.Xyz + rear.Row3.Xyz) * .5f, terrain.TileWidth * 1.15f)) continue;
+                (front.Body.Row3.Xyz + rear.Body.Row3.Xyz) * .5f, terrain.TileWidth * 1.15f)) continue;
 
-            // Width chosen from the .83 m wheel offsets in both source models. Put the
-            // bogie midpoint (slightly behind each mesh centre) on the sampled chord.
-            if (textured && engine != null)
-                engine.Draw(Matrix4.CreateScale(1, 1.98f, 1.45f) * Matrix4.CreateTranslation(.028f, 0, 0) * front, settings);
-            if (textured && wagon != null)
-                wagon.Draw(Matrix4.CreateScale(1, 1.98f, 1.45f) * Matrix4.CreateTranslation(.013f, 0, 0) * rear, settings);
+            ((textured ? engine : null) ?? (ownEngine ??= Own("rail-engine"))).Draw(front, settings);
+            ((textured ? wagon : null) ?? (ownWagon ??= Own("rail-wagon"))).Draw(rear, settings);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
-                if (!textured || engine == null) StandIn(front, locomotive: true);
-                if (!textured || wagon == null) StandIn(rear, locomotive: false);
-                Couple(front, rear);
-                Timber(rear, line.Timber / RailLine.Capacity);
-                if (line.Supply is { } goods) Pallets(rear, -.33f, .33f, .125f, .148f, .16f, line.Cargo / RailLine.Capacity, Tint(goods));
+                Couple(front.Body, rear.Body);
+                Timber(rear.Body, line.Timber / RailLine.Capacity, line.Grades.Total.MeanDiameter);
+                if (line.Supply is { } goods) Pallets(rear.Body, -.33f, .33f, .125f, .148f, .16f, line.Cargo / RailLine.Capacity, Tint(goods));
             });
+        }
+    }
+
+    private static readonly Matrix4 Axis = Matrix4.CreateRotationX(MathF.PI / 2);
+    private static RailCar Own(string model) => new(ModelParts.PathOf(model), Axis);
+
+    // The bought cars are 5.17 hundredths of a tile to the metre, widened so that their wheels stand on the game's rails.
+    private static RailCar Bought(string file)
+    {
+        string path = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "Licensed", file);
+        if (!System.IO.File.Exists(path)) return null;
+        try { return new(path, Axis * Matrix4.CreateScale(.0517f, .0517f * 1.98f, .0517f * 1.45f)); }
+        catch (Exception e) when (e is System.IO.IOException or System.IO.InvalidDataException or NotSupportedException)
+        {
+            System.Diagnostics.Trace.WriteLine($"Skipping optional model {file}: {e.Message}");
+            return null;
         }
     }
 
     private static void Barriers(Matrix4 crossing, float closure, double seconds, float tileWidth)
     {
         if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(crossing.Row3.Xyz, tileWidth * .8f)) return;
-        var red = Color.FromArgb(206, 44, 36);
-        var white = Color.FromArgb(240, 238, 230);
         bool flash = closure > 0, phase = seconds % 1 < .5;
         DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
         {
@@ -91,22 +100,12 @@ internal sealed class RailwayRenderer : IDisposable
             for (int s = -1; s <= 1; s += 2)
             {
                 var post = Matrix4.CreateRotationZ(s > 0 ? MathF.PI : 0) * Matrix4.CreateTranslation(s * .4f, -s * .27f, 0) * crossing;
-                Box(post, new(-.015f, -.015f, -.02f), new(.015f, .015f, .33f), white);
-                Box(post, new(-.075f, .012f, .17f), new(.075f, .016f, .23f), Color.FromArgb(28, 28, 30));
+                ModelParts.Put(post, "rail-barrier", "post");
                 for (int lamp = -1; lamp <= 1; lamp += 2)
-                    Box(post, new(lamp * .045f - .018f, .016f, .182f), new(lamp * .045f + .018f, .03f, .218f),
+                    ModelParts.Put(Matrix4.CreateTranslation(lamp * .045f, .024f, .2f) * post, "rail-barrier", "lamp",
                         flash && phase == lamp < 0 ? Color.FromArgb(255, 52, 36) : Color.FromArgb(70, 24, 22));
-                // St Andrew's cross: white boards edged red.
-                for (int d = -1; d <= 1; d += 2)
-                {
-                    var board = Matrix4.CreateRotationY(d * MathF.PI / 4) * Matrix4.CreateTranslation(0, .016f, .285f) * post;
-                    Box(board, new(-.062f, 0, -.012f), new(.062f, .005f, .012f), red);
-                    Box(board, new(-.056f, .005f, -.007f), new(.056f, .007f, .007f), white);
-                }
                 // Hinged in front of the post: vertical when open, level across the lane when closed.
-                var arm = Matrix4.CreateRotationY(-(1 - closure) * MathF.PI / 2) * Matrix4.CreateTranslation(0, .045f, .11f) * post;
-                for (int k = 0; k < 5; k++)
-                    Box(arm, new(.02f + k * .11f, -.012f, -.012f), new(.13f + k * .11f, .012f, .012f), k % 2 == 0 ? red : white);
+                ModelParts.Put(Matrix4.CreateRotationY(-(1 - closure) * MathF.PI / 2) * Matrix4.CreateTranslation(0, .045f, .11f) * post, "rail-barrier", "arm");
             }
         });
     }
@@ -180,52 +179,18 @@ internal sealed class RailwayRenderer : IDisposable
         Box(frame, new(0, -.024f, -.017f), new(1, .024f, .017f), Iron);
     }
 
-    private static void Timber(Matrix4 frame, float fill)
+    private static void Timber(Matrix4 frame, float fill, float diameter)
     {
         const float deck = .148f;
-        for (int end = -1; end <= 1; end += 2)
-        for (int side = -1; side <= 1; side += 2)
-        {
-            float x = end * .215f, y = side * .14f;
-            Box(frame, new(x - .015f, y - .011f, .12f), new(x + .015f, y + .011f, .392f), Iron);
-            Box(frame, new(x - .016f, y - .012f, .365f), new(x + .016f, y + .012f, .39f), Brass);
-        }
-        // Alternating rows of four and three, with the smaller load nestled in the row below.
-        int count = (int)Math.Ceiling(14 * fill);
+        const float nominal = .032f;
+        float ratio = diameter > 0 ? diameter * WorldScale.MetresToWorld * .5f / (nominal * frame.Row1.Xyz.Length) : 1;
+        int count = (int)Math.Ceiling(LogBundle.Trunks(14, ratio, out float size) * fill);
         for (int i = 0; i < count; i++)
         {
-            int row = i / 7 * 2 + (i % 7 >= 4 ? 1 : 0);
-            float y = (i % 7 < 4 ? i % 7 - 1.5f : i % 7 - 5) * .064f;
-            float z = deck + .032f + row * .055f;
-            float end = .32f - .009f * (i % 3);
-            ForestMachineRenderer.RoundLog(frame, new(-end, y, z), new(end, y, z), .032f, i);
+            var at = LogBundle.Packed(8 * nominal, nominal * size, i);
+            float end = .302f - .009f * (i % 3); // inside the end walls
+            ForestMachineRenderer.RoundLog(frame, new(-end, at.X, deck + at.Y), new(end, at.X, deck + at.Y), nominal * size, i);
         }
-    }
-
-    private static void StandIn(Matrix4 frame, bool locomotive)
-    {
-        for (int end = -1; end <= 1; end += 2)
-        for (int side = -1; side <= 1; side += 2)
-        for (int axle = 0; axle < 2; axle++)
-        {
-            var wheel = Matrix4.CreateRotationX(-side * MathF.PI / 2)
-                * Matrix4.CreateTranslation(end * (.165f + axle * .107f), side * (RailwayTrack.HalfGauge - .025f), .052f) * frame;
-            Cylinder(wheel, Vector3.Zero, .052f, .053f, Iron);
-            Cylinder(wheel, new(0, 0, .053f), .021f, .005f, Color.FromArgb(146, 151, 145));
-        }
-        Box(frame, new(-.36f, -.143f, .077f), new(.36f, .143f, .131f), Iron);
-        Box(frame, new(-.36f, -.149f, .131f), new(.36f, .149f, .148f), locomotive ? Brass : Color.FromArgb(143, 104, 67));
-        if (!locomotive) return;
-        var red = Color.FromArgb(206, 61, 43);
-        Box(frame, new(-.345f, -.124f, .148f), new(.358f, .124f, .26f), red);
-        Box(frame, new(-.125f, -.153f, .148f), new(.105f, .153f, .29f), red);
-        Box(frame, new(-.125f, -.154f, .29f), new(.105f, .154f, .374f), Color.FromArgb(64, 90, 100));
-        Box(frame, new(-.146f, -.17f, .374f), new(.126f, .17f, .402f), Color.FromArgb(238, 222, 181));
-        Box(frame, new(.226f, -.026f, .26f), new(.269f, .026f, .348f), Iron);
-        for (int i = 0; i < 4; i++)
-            Box(frame, new(-.313f + i * .04f, -.093f, .26f), new(-.288f + i * .04f, .093f, .268f), Iron);
-        for (int side = -1; side <= 1; side += 2)
-            Box(frame, new(.355f, side * .08f - .02f, .185f), new(.368f, side * .08f + .02f, .226f), Brass);
     }
 
     private void ClearTracks(int first = 0)
@@ -241,6 +206,8 @@ internal sealed class RailwayRenderer : IDisposable
         ClearTracks();
         engine?.Dispose();
         wagon?.Dispose();
+        ownEngine?.Dispose();
+        ownWagon?.Dispose();
         shed?.Dispose();
     }
 }

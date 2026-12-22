@@ -201,7 +201,8 @@ namespace ForesTycoon
                         vehicle.Hold();float delivered=vehicle.TakeCargo((float)TransferRule(vehicle, "unloading.amount", dt));
                         DestinationReceiver?.Invoke(vehicle,delivered);
                         if (!CountsDestinationReceipts) timberCargo.Deliver(delivered);
-                        if (vehicle.CargoAmount <= 0) {
+                        // A landing filled to the brim leaves a rounding crumb: the truck keeps it and clears the bay.
+                        if (vehicle.CargoAmount <= .0001f) {
                             vehicle.TransportState = VehicleTransportState.Returning;
                             if (vehicle.FleetOwner != null) return;
                         }

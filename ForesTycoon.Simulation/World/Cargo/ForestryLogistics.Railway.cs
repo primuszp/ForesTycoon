@@ -343,7 +343,7 @@ internal sealed partial class ForestryLogistics
         }
         double end = line.Tiles.Length - 1;
         double old = line.Position;
-        double next = Math.Clamp(old + (line.Returning ? -.8 : .65) * dt, 0, end);
+        double next = Math.Clamp(old + (line.Returning ? -Tuning[Tune.TrainEmptySpeed] : Tuning[Tune.TrainLoadedSpeed]) * dt, 0, end);
         if (line.Waiting = MustWait(line, next)) return;
         if (CrossingTaken(line, old, next)) return;
         line.Position = next;

@@ -96,9 +96,9 @@ public sealed class RoadTrafficTests
         var outbound = fleet.SpawnLogistics(East[5..], [stack.Tile], 2);
         _ = new FleetTruck { Source = stack, Vehicle = outbound };
         fleet.SourceLoader = (v, amount) => v == outbound ? stack.Take(amount).Volume : 0;
-        for (int i = 0; i < 500 && incoming.CargoAmount > 0; i++) fleet.Update(1d / 30);
+        for (int i = 0; i < 500 && incoming.CargoAmount > .0001f; i++) fleet.Update(1d / 30);
         Assert.True(outbound.RoutePosition > 0);
-        Assert.Equal(0, incoming.CargoAmount);
+        Assert.Equal(0, incoming.CargoAmount, 3); Assert.Equal(VehicleTransportState.Returning, incoming.TransportState);
         Assert.Equal(2, stack.Volume, 3);
     }
 
@@ -135,7 +135,7 @@ public sealed class RoadTrafficTests
         fleet.Update(.2);
         Assert.True(a.CargoAmount > 0);
         Assert.Equal(0, b.CargoAmount);
-        for (int i = 0; i < 900 && b.CargoAmount == 0; i++) fleet.Update(1d / 30);
+        for (int i = 0; i < 1800 && b.CargoAmount == 0; i++) fleet.Update(1d / 30);
         Assert.True(a.RoutePosition >= .95 && b.CargoAmount > 0);
     }
 

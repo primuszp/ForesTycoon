@@ -18,9 +18,10 @@ namespace ForesTycoon
         float TrailerAxle => 0;
         bool Articulated => Kingpin > TrailerAxle;
         /// <param name="articulation">Trailer yaw relative to the tractor about the kingpin, radians (+ = to the left).</param>
+        /// <param name="logRadius">Trunk radius of the load in model units; 0 keeps the model's own logs.</param>
         /// <param name="trailerPitch">Trailer pitch relative to the tractor, radians (+ = kingpin above the trailer axle).</param>
         void Draw(Matrix4 transform, float cargoFill, float wheelAngle, float curvature = 0, float scale = 1,
-            Matrix4? suspension = null, float outlineWidth = 0, float articulation = 0, float trailerPitch = 0, RigModelFrames rigFrames = null);
+            Matrix4? suspension = null, float outlineWidth = 0, float articulation = 0, float trailerPitch = 0, RigModelFrames rigFrames = null, float logRadius = 0);
     }
 
     /// <summary>
@@ -41,7 +42,9 @@ namespace ForesTycoon
         private readonly Kind[] kinds;
         private readonly int cargoCount;
         private readonly int[] cargoOrder;
-        private readonly float[] cargoCentreX;
+        private readonly Vector3[] cargoCentre;
+        private readonly float cargoRadius;
+        private readonly int[][] cargoBays;
 
         public float Radius { get; }
         public float Width { get; }
@@ -95,34 +98,38 @@ namespace ForesTycoon
             WheelRadius = frontHeight > .001f ? frontHeight / frontCount : .23f;
             if (trailer && trailerCount > 0 && trailerAxle / trailerCount < kingpin) { Kingpin = kingpin; TrailerAxle = trailerAxle / trailerCount; }
             float minY = float.MaxValue, maxY = float.MinValue, radius = 0, couplingHeight = 0;
-            var cargoMin = new float[kinds.Length];
-            var cargoMax = new float[kinds.Length];
-            Array.Fill(cargoMin, float.PositiveInfinity);
-            Array.Fill(cargoMax, float.NegativeInfinity);
+            var cargoMin = new Vector3[kinds.Length];
+            var cargoMax = new Vector3[kinds.Length];
+            Array.Fill(cargoMin, Vector3.PositiveInfinity);
+            Array.Fill(cargoMax, Vector3.NegativeInfinity);
             foreach (var mesh in model.Meshes)
                 for (int v = 0; v < mesh.Vertices.Length; v += 16)
                 {
                     var p = Vector3.TransformPosition(new Vector3(mesh.Vertices[v], mesh.Vertices[v + 1], mesh.Vertices[v + 2]), rest[mesh.Node]);
                     minY = Math.Min(minY, p.Y); maxY = Math.Max(maxY, p.Y); radius = Math.Max(radius, p.Length);
                     if (kinds[mesh.Node] == Kind.Cargo) {
-                        cargoMin[mesh.Node] = Math.Min(cargoMin[mesh.Node], p.X);
-                        cargoMax[mesh.Node] = Math.Max(cargoMax[mesh.Node], p.X);
+                        cargoMin[mesh.Node] = Vector3.ComponentMin(cargoMin[mesh.Node], p);
+                        cargoMax[mesh.Node] = Vector3.ComponentMax(cargoMax[mesh.Node], p);
                     }
                     if (kinds[mesh.Node] == Kind.Body && Math.Abs(p.X - Kingpin) < Wheelbase * .12f && Math.Abs(p.Y) < WheelTrack * .4f)
                         couplingHeight = Math.Max(couplingHeight, p.Z);
                 }
             Width = maxY - minY; Radius = radius;
-            cargoCentreX = new float[cargoCount];
+            cargoCentre = new Vector3[cargoCount];
             for (int i = 0; i < cargoCount; i++) {
                 int node = cargoOrder[i];
-                cargoCentreX[i] = float.IsFinite(cargoMin[node]) ? (cargoMin[node] + cargoMax[node]) * .5f : rest[node].Row3.X;
+                bool drawn = float.IsFinite(cargoMin[node].X);
+                cargoCentre[i] = drawn ? (cargoMin[node] + cargoMax[node]) * .5f : rest[node].Row3.Xyz;
+                if (drawn) cargoRadius = Math.Max(cargoRadius, (cargoMax[node].Y - cargoMin[node].Y) * .5f);
             }
+            cargoBays = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(System.Linq.Enumerable.GroupBy(
+                System.Linq.Enumerable.Range(0, cargoCount), k => (int)MathF.Round(cargoCentre[k].X / Math.Max(.001f, cargoRadius * 4))), g => System.Linq.Enumerable.ToArray(g)));
             KingpinHeight = couplingHeight > WheelRadius ? couplingHeight : WheelRadius * 2;
             if (!float.IsFinite(Width) || Width <= 0) throw new System.IO.InvalidDataException("Invalid truck width.");
         }
 
         public void Draw(Matrix4 transform, float cargoFill, float wheelAngle, float curvature = 0, float scale = 1,
-            Matrix4? suspension = null, float outlineWidth = 0, float articulation = 0, float trailerPitch = 0, RigModelFrames rigFrames = null)
+            Matrix4? suspension = null, float outlineWidth = 0, float articulation = 0, float trailerPitch = 0, RigModelFrames rigFrames = null, float logRadius = 0)
         {
             float loaded = Math.Clamp(cargoFill, 0, 1) * cargoCount;
             int visible = (int)MathF.Ceiling(loaded);
@@ -167,17 +174,51 @@ namespace ForesTycoon
                         rest[i] * (trailer ? rigFrames.Trailer : rigFrames.Tractor);
                 }
             }
-            if (visible > 0 && loaded < visible) {
-                int last = cargoOrder[visible - 1];
-                float length = loaded - visible + 1;
-                var shorten = Matrix4.CreateScale(length, 1, 1) * Matrix4.CreateTranslation(cargoCentreX[visible - 1] * (1 - length), 0, 0);
-                // Apply in model coordinates before the trailer articulates.
-                pose.World[last] = rest[last] * shorten * cargoSupport;
+            // Logs pop into their places one by one, about their own centres and before the trailer articulates.
+            // Trunks as thick as the felled trees fill the space between the stakes, bay after bay.
+            bool known = logRadius > 0 && cargoRadius > 0;
+            float thickness = 1; int trunks = 0, passes = 1;
+            if (known) foreach (var bay in cargoBays) {
+                int n = LogBundle.Trunks(bay.Length, logRadius / cargoRadius, out thickness);
+                trunks += n; passes = Math.Max(passes, (n + bay.Length - 1) / bay.Length);
             }
-            // Logs beyond the current load collapse to a point instead of being drawn.
-            for (int k = visible; k < cargoCount; k++) pose.World[cargoOrder[k]] = Matrix4.CreateScale(0);
+            float standing = Math.Clamp(cargoFill, 0, 1) * trunks;
+            void Logs(int pass)
+            {
+                if (!known) {
+                    for (int k = 0; k < cargoCount; k++)
+                        Place(k, k >= visible ? 0 : k == visible - 1 ? LogBundle.Pop(loaded - k) : 1, cargoCentre[k]);
+                    return;
+                }
+                int before = 0;
+                foreach (var bay in cargoBays) {
+                    int n = LogBundle.Trunks(bay.Length, logRadius / cargoRadius, out _);
+                    float low = float.MaxValue, high = float.MinValue, deck = float.MaxValue;
+                    foreach (int k in bay) {
+                        low = Math.Min(low, cargoCentre[k].Y - cargoRadius); high = Math.Max(high, cargoCentre[k].Y + cargoRadius);
+                        deck = Math.Min(deck, cargoCentre[k].Z - cargoRadius);
+                    }
+                    for (int s = 0; s < bay.Length; s++) {
+                        int trunk = pass * bay.Length + s;
+                        float left = standing - before - trunk;
+                        var at = LogBundle.Packed(high - low, thickness * cargoRadius, trunk);
+                        Place(bay[s], trunk >= n || left <= 0 ? 0 : LogBundle.Pop(left), new(cargoCentre[bay[s]].X, (low + high) * .5f + at.X, deck + at.Y));
+                    }
+                    before += n;
+                }
+            }
+            void Place(int k, float pop, Vector3 at) => pose.World[cargoOrder[k]] = pop <= 0 ? Matrix4.CreateScale(0) :
+                rest[cargoOrder[k]] * Matrix4.CreateTranslation(-cargoCentre[k]) * Matrix4.CreateScale(pop, thickness * pop, thickness * pop)
+                * Matrix4.CreateTranslation(at) * cargoSupport;
+            Logs(0);
             var settings = Settings ?? new GraphicsSettings();
             renderer.Draw(pose, transform, settings, outlineWidth * scale, sourceMaterial: true);
+            if (passes == 1 || visible == 0) return;
+            for (int i = 0; i < kinds.Length; i++) if (kinds[i] != Kind.Cargo) pose.World[i] = Matrix4.CreateScale(0);
+            for (int pass = 1; pass < passes; pass++) {
+                Logs(pass);
+                renderer.Draw(pose, transform, settings, outlineWidth * scale, sourceMaterial: true);
+            }
         }
 
         public void Dispose() => renderer.Dispose();

@@ -31,7 +31,7 @@ internal sealed partial class CurrentRulesView : IDisposable
         tuningView = new(navigation, set, EnsureCatalog, rule => RuleTarget?.Invoke(rule), () => Usage?.Invoke(), key => OpenUser?.Invoke(key));
         inspector = new(navigation, readNotes, writeNotes, rule => RuleTarget?.Invoke(rule), () => Usage?.Invoke(), key => OpenUser?.Invoke(key), name => OpenNumber?.Invoke(name));
         vehicles = new(new(this.tuning, vehicleUi ?? new(), () => Catalog, set, EnsureCatalog, DrawTuning,
-            (summary, change) => { if (Batch != null) Batch(summary, change); else change(); }, () => Usage?.Invoke(), key => OpenUser?.Invoke(key)));
+            (summary, change) => { if (Batch != null) Batch(summary, change); else change(); }, () => Usage?.Invoke(), key => OpenUser?.Invoke(key), () => Draft?.Invoke(), () => Revision?.Invoke(), change => { EditPresentation?.Invoke(change); return EditPresentation != null; }));
     }
     internal GameRuleCatalog Catalog => session.Catalog;
     internal GameRuleIndex Index => session.Index;
@@ -39,6 +39,10 @@ internal sealed partial class CurrentRulesView : IDisposable
     /// <summary>Who uses each field; the inspector lists every kind of user from it.</summary>
     internal Func<ForesTycoon.Editor.Core.RuleUsage> Usage { get; set; }
     internal Action<string> OpenUser { get; set; }
+    /// <summary>The edited project and its revision: the motion trial runs under these rules before they are applied.</summary>
+    internal Func<RuleProject> Draft { get; set; }
+    internal Func<string> Revision { get; set; }
+    internal Action<Action<PresentationBindings>> EditPresentation { get; set; }
     internal Action<string> OpenNumber { get; set; }
     internal void FocusTuning(string text) => tuningView.Focus(text);
     /// <summary>Selects a game rule; before the catalog loads, the selection waits for it.</summary>
@@ -59,7 +63,7 @@ internal sealed partial class CurrentRulesView : IDisposable
     internal bool TuningChanged(string key) => tuningView.Changed(key);
     internal void ResetTuning(string key) => tuningView.Reset(key);
     internal void DrawTuning(GameWorld world, Func<string, bool> include = null) => tuningView.Draw(world, include);
-    public void Dispose() => session.Dispose();
+    public void Dispose() { vehicles.Dispose(); session.Dispose(); }
     internal void Draw(GameWorld world, Action<BehaviorHook> editBehavior = null, Action<string> editController = null)
     {
         EnsureCatalog(world);
