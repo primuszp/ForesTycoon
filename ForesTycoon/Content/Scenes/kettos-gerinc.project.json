@@ -1501,7 +1501,8 @@
         "default.world.tuning.ForesterWorkSeconds",
         "default.world.tuning.BulldozeCostPerTile",
         "default.world.tuning.RailFoundationCost",
-        "default.world.tuning.RailSwitchCost"
+        "default.world.tuning.RailSwitchCost",
+        "default.gameplay.industry.demand"
       ]
     }
   },

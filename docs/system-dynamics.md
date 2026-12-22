@@ -111,6 +111,19 @@ A mérés megismételhető; a végén `Kulcs=érték` párokkal más árszint is
 dotnet run --project ForesTycoon.Diagnostics -c Release -- --measure-estate-year ForesTycoon/Content/Scenes/tolgyes-fuvar.project.json merleg.csv CreditLimit=20000
 ```
 
+### Éves üzemi kereslet
+
+Az uradalmi fűrészmalom évente 200 m³ fát vesz át teljes áron, a kereslet fölötti
+részért fele árat ad. Ez két gépsor éves teljesítménye. A keret március 1-jén
+újraindul. A keretet az `industry.demand`, a többlet árát az `economy.sale` szabály
+`market.surplus` bemenete (a szállítmány kereten felüli aránya, 0–1) adja meg,
+mindkettő szerkeszthető. A saját termelésű üzemekre nem vonatkozik: ott a
+késztermék eladása hoz bevételt.
+
+Az Erdőnaplóba március 1-jén bekerül az előző erdőév mérlege, a tél első napján
+pedig a vágási terv: az esedékes véghasználatok választékbecsléssel (a sorra
+kattintva kijelölhetők), és az, hogy mennyit vesznek még át teljes áron.
+
 ## AI-ügynök felülete
 
 Ezek a parancsok grafika nélkül, ugyanazzal a fordítóval és GameWorlddel futnak:

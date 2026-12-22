@@ -24,6 +24,10 @@ internal static class IndustryPanel
         if (mill.Works != null && mill.AcceptsWood)
             ImGui.TextUnformatted(mill.Kind switch { ForestIndustry.Sawmill => "Átvett választék · fűrészrönk", ForestIndustry.PaperMill => "Átvett választék · papírfa", _ => "Átvett választék · energetikai fa" });
         if (mill.AcceptsWood) ImGui.TextUnformatted($"Átvett rönk {HudTheme.Timber(stock.Received)} · készleten {HudTheme.Timber(stock.Stock)} · feldolgozva {HudTheme.Timber(stock.Processed)}");
+        if (world.Logistics.YearlyDemand(mill) is double demand and > 0) {
+            ImGui.TextUnformatted($"Idén átvett {HudTheme.Timber(stock.YearReceived)} · teljes áron évente {HudTheme.Timber(demand)}");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Az éves kereslet fölötti fát az üzem olcsóbban veszi át. A keret március 1-jén újraindul.");
+        }
         string product = ProductName(mill.Kind);
         ImGui.TextUnformatted($"{product} · {stock.Output:F1} egység");
         foreach (var cargo in Enum.GetValues<IndustrySupply>()) {

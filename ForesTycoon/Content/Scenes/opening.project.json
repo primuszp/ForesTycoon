@@ -1772,7 +1772,8 @@
         "default.world.tuning.RailFoundationCost",
         "default.world.tuning.RailSwitchCost",
         "default.world.tuning.LandingBufferMetres",
-        "default.world.tuning.OverlandCost"
+        "default.world.tuning.OverlandCost",
+        "default.gameplay.industry.demand"
       ]
     }
   },

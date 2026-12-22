@@ -208,6 +208,7 @@ public sealed class EstateGoalTests
         for (int i = 0; i < 300 && line.Delivered == 0; i++) w.Update(1d / 30);
         Reload(w);
         Assert.Equal(6, w.MissionValue(Delivered), 4);
+        Assert.Equal(6, w.Logistics.Mills.Sum(m => m.YearReceived), 4);
         Assert.Equal(4 * w.TileArea / 10000, w.MissionValue(Planted), 8);
         Assert.Equal(w.MissionValue(Planted), w.MissionValue(Tended));
         w.QueueCalendarSpeed(ForestCalendar.MaximumSpeed);
@@ -215,7 +216,16 @@ public sealed class EstateGoalTests
         for (int i = 0; i < 3600 && new ForestWorkCalendar(w.Forest.ForestYear).YearNumber == 1; i++)
             w.Update(1d / 30);
         Assert.Equal(2, new ForestWorkCalendar(w.Forest.ForestYear).YearNumber);
+        var (closed, opened) = w.YearClosing!.Value;
+        Assert.Equal((1L, 2L), (closed.Year, opened.Year));
+        Assert.Equal(4, closed.PlantedTiles);
+        Assert.Equal(6, opened.OpeningDeliveries - closed.OpeningDeliveries, 4);
+        Assert.All(w.Logistics.Mills, m => Assert.Equal(0, m.YearReceived));
+        Assert.True(w.Expenses > 0);
+        // Nothing happened yet this year, so the save leaves the year out; its opening balance is then read back from the money.
+        Assert.Null(w.CaptureCheckpoint().EstateYear);
         Reload(w);
+        Assert.Null(w.CaptureCheckpoint().EstateYear);
         Assert.Equal(0, w.MissionValue(Planted));
         Assert.Equal(0, w.MissionValue(Tended));
         Assert.Equal(0, w.MissionValue(Delivered));

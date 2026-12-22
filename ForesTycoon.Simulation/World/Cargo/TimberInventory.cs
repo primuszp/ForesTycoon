@@ -22,7 +22,7 @@ internal readonly record struct TruckLoad(float Amount, float Fill, IndustryFrei
     internal float Volume => Freight == null ? Amount : 0;
 }
 internal readonly record struct MillTimber(double Received, double Stock, double Processed, double Output = 0, long Shipped = 0,
-    int Labour = 0, int Kaolin = 0, int Chemicals = 0, int Coal = 0, IndustryAccounts Accounts = null)
+    int Labour = 0, int Kaolin = 0, int Chemicals = 0, int Coal = 0, IndustryAccounts Accounts = null, double YearReceived = 0)
 {
     internal int SupplyLevel(IndustrySupply cargo) => cargo switch {
         IndustrySupply.Labour => Labour, IndustrySupply.Kaolin => Kaolin, IndustrySupply.Chemicals => Chemicals, IndustrySupply.Coal => Coal,

@@ -515,7 +515,7 @@ namespace ForesTycoon
             worldTick = candidate.worldTick;
             lastForestryAction = candidate.lastForestryAction;
             lastForestryArea = candidate.lastForestryArea;
-            estateYear = candidate.estateYear;
+            estateYear = candidate.estateYear; YearClosing = candidate.YearClosing;
             publishedCoverage = candidate.publishedCoverage;
             connectedCompartments = candidate.connectedCompartments;
             LastUpdateProfile = default;

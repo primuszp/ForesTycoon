@@ -24,6 +24,8 @@ namespace ForesTycoon
         internal Vector3 Position;
         // Lifetime totals and many small processing debits must retain double precision.
         internal double Received, Stock, Processed;
+        /// <summary>Received since the estate year opened: above the yearly demand the price falls.</summary>
+        internal double YearReceived;
     }
     internal sealed partial class ForestryLogistics
     {
@@ -69,7 +71,7 @@ namespace ForesTycoon
                     yield return 1;
                 }
             foreach (var mill in Mills) {
-                staging.Mills.Add(mill.TileId, new(mill.Received, mill.Stock, mill.Processed, mill.Output, mill.Shipped, mill.Labour, mill.Kaolin, mill.Chemicals, mill.Coal, mill.Accounts));
+                staging.Mills.Add(mill.TileId, new(mill.Received, mill.Stock, mill.Processed, mill.Output, mill.Shipped, mill.Labour, mill.Kaolin, mill.Chemicals, mill.Coal, mill.Accounts, mill.YearReceived));
                 yield return 1;
             }
         }

@@ -15,6 +15,18 @@ public partial class FleetTests
     }
 
     [Fact]
+    public void TimberAboveTheMillsYearlyDemandSellsAtHalfPrice()
+    {
+        var s = Build(); var source = s.Logistics.StackAt(RoadStack); source.Add(30, 900);
+        var mill = s.Logistics.Mills[0];
+        mill.YearReceived = s.Logistics.YearlyDemand(mill)!.Value - 10;
+        Assert.True(s.Logistics.AssignTruck(s.Logistics.Trucks[0], source, Mill));
+        Run(s, 300);
+        // 10 m³ within demand at full price, 20 m³ above it at half: 300 + 300.
+        Assert.Equal(600, s.Logistics.Income, 3);
+    }
+
+    [Fact]
     public void TruckControllerWaitsWithCargoAndResumesWithoutChangingValue()
     {
         var s = Build(); var source = s.Logistics.StackAt(RoadStack); source.Add(30, 900);

@@ -23448,7 +23448,7 @@
         "hook": "economy.sale",
         "kind": "gameplay",
         "objectId": null,
-        "output": "f2",
+        "output": "f8",
         "nodes": [
           {
             "id": "f0",
@@ -23483,6 +23483,136 @@
             "a": "f0",
             "b": "f1",
             "c": "",
+            "x": 280,
+            "y": 30
+          },
+          {
+            "id": "f3",
+            "name": "market.surplus",
+            "operation": "Input",
+            "value": 0,
+            "key": "market.surplus",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 270
+          },
+          {
+            "id": "f4",
+            "name": "t\u00F6bblet \u00E1rengedm\u00E9nye",
+            "operation": "Constant",
+            "value": 0.5,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 390
+          },
+          {
+            "id": "f5",
+            "name": "engedm\u00E9ny",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "f3",
+            "b": "f4",
+            "c": "",
+            "x": 280,
+            "y": 270
+          },
+          {
+            "id": "f6",
+            "name": "teljes \u00E1r",
+            "operation": "Constant",
+            "value": 1,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 280,
+            "y": 390
+          },
+          {
+            "id": "f7",
+            "name": "k\u00FCl\u00F6nbs\u00E9g",
+            "operation": "Subtract",
+            "value": 0,
+            "key": "",
+            "a": "f6",
+            "b": "f5",
+            "c": "",
+            "x": 530,
+            "y": 270
+          },
+          {
+            "id": "f8",
+            "name": "bev\u00E9tel",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "f2",
+            "b": "f7",
+            "c": "",
+            "x": 780,
+            "y": 30
+          }
+        ]
+      },
+      {
+        "id": "default.gameplay.industry.demand",
+        "name": "\u00DCzem \u00E9ves faanyag-kereslete teljes \u00E1ron",
+        "hook": "industry.demand",
+        "kind": "gameplay",
+        "objectId": null,
+        "output": "d3",
+        "nodes": [
+          {
+            "id": "d0",
+            "name": "industry.power",
+            "operation": "Input",
+            "value": 0,
+            "key": "industry.power",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 30
+          },
+          {
+            "id": "d1",
+            "name": "h\u0151er\u0151m\u0171 \u00E9ves kereslete",
+            "operation": "Constant",
+            "value": 320,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 150
+          },
+          {
+            "id": "d2",
+            "name": "f\u0171r\u00E9sz\u00FCzem \u00E9ves kereslete",
+            "operation": "Constant",
+            "value": 200,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 270
+          },
+          {
+            "id": "d3",
+            "name": "kereslet",
+            "operation": "Select",
+            "value": 0,
+            "key": "",
+            "a": "d0",
+            "b": "d1",
+            "c": "d2",
             "x": 280,
             "y": 30
           }

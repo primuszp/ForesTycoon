@@ -109,6 +109,10 @@ namespace ForesTycoon
             return true;
         }
 
+        /// <summary>What a mill that buys timber takes in a year at full price; null for a plant that works for the estate.</summary>
+        internal double? YearlyDemand(Sawmill mill) => mill.Kind == ForestIndustry.PaperMill || mill.Works != null ? null
+            : Gameplay.Evaluate("industry.demand", mill.Kind == ForestIndustry.PowerPlant ? 1 : 0);
+
         /// <summary>Wood arriving at a destination tile: at a sawmill it is sold, elsewhere it goes on (or starts) the stack there.</summary>
         private void Receive(int tile, float volume, double value, TimberGrades grades = default)
         {
@@ -119,8 +123,10 @@ namespace ForesTycoon
                     mill.Received += volume;
                     mill.Stock += volume;
                     // Pulpwood transferred into our own production earns revenue when the paper is delivered.
-                    if (mill.Kind != ForestIndustry.PaperMill && mill.Works == null)
-                        Income += Gameplay.Evaluate("economy.sale", value, Tuning[Tune.TimberPriceFactor], volume);
+                    if (YearlyDemand(mill) is double demand)
+                        Income += Gameplay.Evaluate("economy.sale", value, Tuning[Tune.TimberPriceFactor], volume,
+                            Math.Clamp((mill.YearReceived + volume - demand) / volume, 0, 1));
+                    mill.YearReceived += volume;
                     Vehicles?.ReceiveAtMill(volume);
                     return;
                 }
