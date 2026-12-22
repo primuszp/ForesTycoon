@@ -116,6 +116,8 @@ namespace ForesTycoon
             foreach (var mill in Mills)
                 if (Array.IndexOf(mill.Footprint, tile) >= 0 || mill.TileId == tile)
                 {
+                    if (grades.Total.MeanDiameter is > 0 and var d)
+                        mill.LogDiameter = mill.LogDiameter > 0 ? (float)((mill.LogDiameter * mill.Stock + d * volume) / (mill.Stock + volume)) : d;
                     mill.Received += volume;
                     mill.Stock += volume;
                     // Pulpwood transferred into our own production earns revenue when the paper is delivered.

@@ -729,7 +729,8 @@ namespace ForesTycoon
                                 if (elapsed >= ProcessorStem.CutSeconds) {
                                     var cut = new WorkResult<bool>();
                                     var away = target.Metres - machine.Kinematics.Units[0].Axle;
-                                    float angle = (float)Math.Atan2(away.Y, away.X);
+                                    // Felled across the front, tops to the left: the stem is then drawn through the head past the machine, not into it.
+                                    float angle = (float)Math.Atan2(away.Y, away.X) + ProcessorStem.SideFall;
                                     if (!FindClearFall(machine, target, ref angle)) yield break;
                                     foreach (int unit in forest.CutStemWork(tile, target.Id, site.MarkedTrees, angle, cut)) yield return unit;
                                     if (cut.Value) {

@@ -129,7 +129,10 @@ internal sealed class MotionTrial : IDisposable
         while (Time < time - Step * .5) Run();
     }
 
-    private void Run() { Tick(); tick++; }
+    private void Run() { Tick(); tick++; Publish(); }
+
+    /// <summary>The renderer animates what a finished tick published, as in the game.</summary>
+    private void Publish() => SimulationWork.Complete(world.PublishPresentationWork());
 
     private void Tick() { world.Logistics.Update(Step); world.Logistics.Vehicles.Update(Step); }
 
@@ -163,6 +166,7 @@ internal sealed class MotionTrial : IDisposable
         try {
             world.Forest.Clear();
             Arrange(map, world.Logistics);
+            Publish(); Publish();
         } catch { Dispose(); throw; }
     }
 
@@ -173,7 +177,7 @@ internal sealed class MotionTrial : IDisposable
             for (int i = 0; i < 9000; i++) { if (reached()) return; Tick(); }
             throw new InvalidOperationException("A gép ezekkel a szabályokkal nem jut el a kiválasztott mozdulatig. " + logistics.Status);
         }
-        void Fill(TimberStack stack, float volume) => stack.Add(volume, volume * 80);
+        void Fill(TimberStack stack, float volume) => stack.Add(volume, volume * 80, new(new(volume, volume * 80, volume * .36), default, default));
         if (Kind == Train) { ArrangeTrain(map, logistics, Need, Fill); return; }
 
         int[] corners = Motion == TrialMotion.SCurve ? [18, 130, 134, 182, 189] : [18, 178, 189];
@@ -194,7 +198,7 @@ internal sealed class MotionTrial : IDisposable
             Need(logistics.PlaceMill(MillTile)); Need(logistics.PlaceStack(FarStack));
             bool full = loaded || Motion is TrialMotion.Loading or TrialMotion.Unloading;
             var source = full ? near : logistics.StackAt(FarStack);
-            Fill(source, 20);
+            Fill(source, 45);
             Need(logistics.AssignTruck(logistics.Trucks[0], source, MillTile));
             if (Motion == TrialMotion.Loading) Until(() => Vehicle?.TransportState == VehicleTransportState.Loading);
             else if (Motion == TrialMotion.Unloading) Until(() => Vehicle?.TransportState == VehicleTransportState.Unloading);
@@ -208,6 +212,10 @@ internal sealed class MotionTrial : IDisposable
             Until(() => Machine.State == (Motion == TrialMotion.Loading ? ForestMachineState.Loading : ForestMachineState.Unloading));
         } else {
             world.Forest.PaintInitialForest(Stand.ToDictionary(id => id, _ => ForestSpecies.Spruce));
+            // A few trees are enough to show the work; a closed canopy would hide the machine.
+            foreach (int id in Stand)
+                if (world.Forest.IndividualTrees.TryGet(id, out var patch)) { patch.Count = Math.Min(patch.Count, 2); patch.Revision++; }
+            world.Forest.NotifyIndividualVisualEdit();
             logistics.Designate(Stand);
             Need(logistics.AssignProcessor(Machine, near));
             Until(() => Machine.State == ForestMachineState.Felling);

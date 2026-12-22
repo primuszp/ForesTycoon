@@ -15,7 +15,7 @@ public class VehiclePresentationTests
         public float WheelTrack => .4f;
         public float WheelRadius => .12f;
         public void Draw(Matrix4 transform, float cargoFill, float wheelAngle, float curvature = 0, float scale = 1,
-            Matrix4? suspension = null, float outlineWidth = 0, float articulation = 0, float trailerPitch = 0, RigModelFrames? rigFrames = null) { }
+            Matrix4? suspension = null, float outlineWidth = 0, float articulation = 0, float trailerPitch = 0, RigModelFrames? rigFrames = null, float logRadius = 0) { }
         public void Dispose() { }
     }
 

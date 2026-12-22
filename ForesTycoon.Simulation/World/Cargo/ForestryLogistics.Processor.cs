@@ -8,6 +8,8 @@ internal readonly record struct ProcessorStem(ulong Id, float X, float Y, float 
     float Diameter = 0, double GripTime = 0, double FallRemaining = 0, float DirectionX = 1, float DirectionY = 0)
 {
     internal const double ReachSeconds = 1.2, CloseSeconds = .45, CutSeconds = 2.2, FallSeconds = 1.7;
+    /// <summary>Preferred felling direction, turned left from straight ahead (radians).</summary>
+    internal const float SideFall = 1.2f;
     internal const float GripHeight = .7f * WorldScale.MetresToWorld;
     internal Vector3 Point => new(X, Y, Z);
     internal PlanPoint Metres => new(X / WorldScale.MetresToWorld, Y / WorldScale.MetresToWorld);

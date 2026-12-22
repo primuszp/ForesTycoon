@@ -102,8 +102,11 @@ partial class ForestryLogistics
         if (index < 0) return false;
         var tree = patch.Trees[index].Settle(forest.ForestYear);
         GatherTimber(m, target.Id, standing: true);
-        for (int i = 0; i < 17; i++) {
-            float candidate = angle + ((i + 1) / 2) * (i % 2 == 0 ? 1 : -1) * MathF.PI / 18;
+        // Nearest free direction to the preferred one, anywhere in the half circle ahead of the machine.
+        for (int i = 0; i < 31; i++) {
+            float turn = ((i + 1) / 2) * (i % 2 == 0 ? 1 : -1) * MathF.PI / 18;
+            if (Math.Abs(ProcessorStem.SideFall + turn) > MathF.PI / 2) continue;
+            float candidate = angle + turn;
             var log = new GroundTimber(tree, ForestTree.Volume(tree.Dimensions), candidate);
             var falling = target with { DirectionX = MathF.Cos(candidate), DirectionY = MathF.Sin(candidate) };
             if (!ClearFall(falling, terrain.GroundLogPlacement(terrain.Tiles[m.Tile], log), ProcessorStem.FallSeconds, 0)) continue;

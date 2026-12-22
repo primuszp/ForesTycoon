@@ -24,6 +24,8 @@ namespace ForesTycoon
         internal Vector3 Position;
         // Lifetime totals and many small processing debits must retain double precision.
         internal double Received, Stock, Processed;
+        /// <summary>Mean trunk diameter of the logs in the yard, metres; 0 when unknown.</summary>
+        internal float LogDiameter;
     }
     internal sealed partial class ForestryLogistics
     {
@@ -322,7 +324,7 @@ namespace ForesTycoon
                 float space = Math.Min(limit, IncomingSpace(truck, truck.Target)) - vehicle.CargoAmount;
                 requested = Math.Min(requested, Math.Max(0, space));
                 var (taken,value)=truck.Source.Take(requested, DestinationGrade(truck.Destination), out var moved);
-                truck.Grades += moved; truck.CargoValue+=value;return taken;
+                truck.Grades += moved; vehicle.LogDiameter = truck.Grades.Total.MeanDiameter; truck.CargoValue+=value;return taken;
             }
             return 0;
         }

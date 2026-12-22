@@ -62,7 +62,7 @@ namespace ForesTycoon
             return new(yaw, shoulder - Bearing(upper), elbow - (Bearing(lower) - Bearing(upper)));
         }
 
-        internal Vector3 Solve(AnimatedGlbModel.Pose pose, Vector3 logCenter, float jaw, float twist=0)
+        internal Vector3 Solve(AnimatedGlbModel.Pose pose, Vector3 logCenter, float jaw, float twist=0, Vector3 lean=default)
         {
             if(!Available){pose.Evaluate(null,0);Error=float.PositiveInfinity;return logCenter;}
             Vector3 target=logCenter+new Vector3(0,.6f,0);
@@ -70,6 +70,11 @@ namespace ForesTycoon
             if (twist != 0) {
                 var rotate = Matrix4.CreateTranslation(-pivot) * Matrix4.CreateRotationY(twist) * Matrix4.CreateTranslation(pivot);
                 for (int i = 4; i <= 6; i++) pose.World[joints[i]] *= rotate;
+            }
+            // The grapple leans with the hanging log; the arm above it does not.
+            if (lean.LengthSquared > 1e-10f) {
+                var turn = Matrix4.CreateTranslation(-pivot) * Matrix4.CreateFromAxisAngle(lean.Normalized(), lean.Length) * Matrix4.CreateTranslation(pivot);
+                for (int i = 4; i <= 6; i++) pose.World[joints[i]] *= turn;
             }
             Vector3 result = pivot - new Vector3(0,.6f,0);
             Error = (result - logCenter).Length;
