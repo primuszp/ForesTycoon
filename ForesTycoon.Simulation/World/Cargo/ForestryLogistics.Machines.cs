@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace ForesTycoon
@@ -542,21 +542,34 @@ namespace ForesTycoon
                 if (machine.Kind == ForestMachineKind.Harvester && machine.Goal == ForestMachineState.Unloading &&
                     segment == machine.Path.Length - 2)
                     (end, facing) = ProcessorLanding(machine, to);
-                var delta = end - start;
+                PlanPoint Guide(int i) {
+                    if (i == segment) return start;
+                    if (i == segment + 1) return end;
+                    var centre = DrivingCentre(machine.Path[i]);
+                    return new(centre.X / scale, centre.Y / scale);
+                }
+                double metresPerTile = (end - start).Length;
                 if (machine.SteeringDriver == null) {
-                    var axle = start + delta * (machine.PathPosition - segment);
-                    var profile = VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind);
-                    machine.SteeringDriver = new(new VehicleKinematics(profile, axle, Math.Atan2(delta.Y, delta.X)));
+                    var (axle, heading) = MachineGuide.Sample(Guide, machine.Path.Length, machine.PathPosition);
+                    machine.SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind), axle, heading));
                     machine.PreviousRigPose = machine.Kinematics.CapturePresentation();
                 }
                 machine.PathPosition = distance == toBoundary ? segment + 1 : machine.PathPosition + distance;
                 double fraction = machine.PathPosition - segment;
+                var (point, direction) = MachineGuide.Sample(Guide, machine.Path.Length, Math.Min(machine.PathPosition, segment + 1 - 1e-9));
+                // The road is billed by the tile line, whatever arc the axles take through a bend.
+                double metres = metresPerTile * distance, step = distance / segmentSpeed;
+                bool reverse = machine.SteeringDriver.Reversing(direction);
+                if (reverse && machine.Kinematics.Profile is { Steering: SteeringGeometry.Articulated } profile)
+                    (point, direction) = MachineGuide.Sample(Guide, machine.Path.Length,
+                        machine.PathPosition + (profile.FrontLength + profile.RearLength) / Math.Max(1, metresPerTile));
                 if (facing is double yaw) {
-                    double approach = Math.Atan2(delta.Y, delta.X);
-                    facing = approach + Math.IEEERemainder(yaw - approach, Math.Tau) * TimberHandlingPose.Ease((float)fraction);
+                    if (reverse) direction += Math.PI;
+                    direction += VehicleKinematics.Wrap(yaw - direction) * TimberHandlingPose.Ease((float)fraction);
+                    if (reverse) direction += Math.PI;
                 }
-                double metres = machine.Kinematics.MoveOnTrack(start + delta * fraction, facing);
-                double step = distance / segmentSpeed;
+                // A machine that starts off its line closes on it as it drives instead of jumping there.
+                machine.Kinematics.Follow(point, direction, reverse, metres * 1.5, step);
                 var (surface, condition) = MachineSurface(to);
                 float mass = (float)machine.Rule("machine.mass", step);
                 double traction = VehicleDynamics.TractionFuel(Tuning.Truck, mass, grade, surface, condition, metres);
@@ -637,6 +650,8 @@ namespace ForesTycoon
 
         // The processor still owns the lifted piece until the head opens above the landing.
         internal const double ProcessorDropSeconds = 2.4;
+        /// <summary>Lining up beside a stack or a tree: metres and radians per second of machine time.</summary>
+        private const double SettleSpeed = 3, SettleTurn = 1.6;
         private bool UnloadStep(ForestMachine machine, int destination, double dt)
         {
             if (machine.LogCycleDuration <= 0) {
@@ -644,7 +659,7 @@ namespace ForesTycoon
                 var (axle, yaw) = ProcessorLanding(machine, destination);
                 if (machine.SteeringDriver == null)
                     machine.SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind), axle, yaw));
-                else machine.Kinematics.MoveOnTrack(axle, yaw);
+                else if (!machine.Kinematics.Settle(axle, yaw, SettleSpeed * dt, SettleTurn * dt)) return false;
                 machine.LogCycleDuration = ProcessorDropSeconds * OutdoorWorkTimeFactor(destination);
                 machine.WorkTime = 0;
             }

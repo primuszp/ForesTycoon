@@ -132,7 +132,7 @@ partial class ForestryLogistics
         double speed = machine.Rule("machine.speed", dt) * terrain.TileWidth / scale;
         double correction = length - Math.Clamp(length, ProcessorStandOff, ProcessorReach);
         double travel = Math.Clamp(correction, -speed * dt, speed * dt);
-        machine.Kinematics.MoveOnTrack(start + PlanPoint.Forward(facing) * travel, facing);
-        return Math.Abs(correction - travel) < .00001;
+        return machine.Kinematics.Settle(start + PlanPoint.Forward(facing) * travel, facing, speed * dt, SettleTurn * dt) &&
+            Math.Abs(correction - travel) < .00001;
     }
 }
