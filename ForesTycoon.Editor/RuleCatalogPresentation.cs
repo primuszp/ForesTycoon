@@ -35,10 +35,10 @@ internal static class RuleCatalogPresentation
     internal static string StatusHelp(GameRuleExecution execution) => execution switch
     {
         GameRuleExecution.EditableGraph => "A projekt gráfja fut a játékban; a „Megnyitás szerkesztésre” gomb viszi oda.",
-        GameRuleExecution.EditableController => "A projekt munkaciklusa vezérli a gépet; a Munkaciklusok oldalon módosítható.",
-        GameRuleExecution.EditableExpressions => "A folyamat döntéseit és mennyiségeit a projekt gráfjai adják (Összefüggések, Folyamatkapcsolatok).",
+        GameRuleExecution.EditableController => "A projekt munkaciklusa vezérli a gépet; a Szabályok oldalon módosítható.",
+        GameRuleExecution.EditableExpressions => "A folyamat döntéseit és mennyiségeit a projekt gráfjai adják (Szabályok oldal).",
         GameRuleExecution.Presentation => "Csak megjelenítés: a szimuláció állapotát olvassa, nem változtatja.",
-        _ => "A játék motorja végzi. A logikája itt nem szerkeszthető; a számai a Játékparaméterek oldalon hangolhatók."
+        _ => "A játék motorja végzi. A logikája itt nem szerkeszthető; a számai a Számok és a Járművek oldalon hangolhatók."
     };
 
 }

@@ -2,7 +2,7 @@
 
 2026. december 20. · alap: `ce5777d` · `ForesTycoon.Editor` 12 191 sor, `ForesTycoon.Editor.Core` 2 859 sor
 
-Állapot: **a B megközelítés jóváhagyva. Az 1. szakasz (H1–H23), a 2. szakasz (K2, K3, K5–K7, K10, K11), a 3. szakasz (egységes alkalmazás, közös sáv) a 4a szakasz (egy Szabályok oldal, K4) a 4b szakasz (Számok, módosítottak, készletábra, objektumkötés) az 5. szakasz (Kapcsolatok, keresés, K12) a 6a szakasz (Számok, Hang és animáció, Járművek), a 6b szakasz (Térkép), a 6c szakasz (típusoldalak, Küldetések), a 6d szakasz (Próba) és a 7. szakasz (K1, K8, K9) elkészült; a 8. szakasz hátravan.**
+Állapot: **a B megközelítés jóváhagyva. Az 1. szakasz (H1–H23), a 2. szakasz (K2, K3, K5–K7, K10, K11), a 3. szakasz (egységes alkalmazás, közös sáv) a 4a szakasz (egy Szabályok oldal, K4) a 4b szakasz (Számok, módosítottak, készletábra, objektumkötés) az 5. szakasz (Kapcsolatok, keresés, K12) a 6a szakasz (Számok, Hang és animáció, Járművek), a 6b szakasz (Térkép), a 6c szakasz (típusoldalak, Küldetések), a 6d szakasz (Próba) a 7. szakasz (K1, K8, K9) és a 8. szakasz (leírások) elkészült.**
 
 ## 1. Összkép
 
@@ -232,7 +232,7 @@ Minden lépés külön fordítható és visszavonható, célzott tesztekkel és 
 5. **Kapcsolatok és keresés:** K12. · **kész**
 6. **Számok, Járművek, Térkép, típusoldalak, Küldetések, Próba.** · **6a kész** (Számok a burkolatmátrixszal, „Használja” és gráffelülírás, Hang és animáció külön oldal, Járművek járművenként a tűzoltóautóval) · **6b kész** (csoportosított rétegek, Pályabeállítások, sugár csempében, erdő módválasztó, utak két fülön Kijelöléssel) · **6c kész** (csoportosított típusoldalak „Mi használja” sorral és alapértékekkel, talaj-vízsáv, biomtörlés figyelmeztetéssel, fatömeggörbe, küldetés mondatként és állapottal) · **6d kész** (választható összehasonlítási alap, eredménytáblázat, térképpár és különbségtérkép, a szerkesztés után megmaradó eredmény)
 7. **Nagyobb szerkezeti összevonás:** K1, K8, K9. **Kész.**
-8. Az elavult editorleírások frissítése vagy törlése.
+8. Az elavult editorleírások frissítése vagy törlése. · **kész** (egyetlen útmutató, hat meghaladott terv törölve)
 
 ## 7. Nem cél
 

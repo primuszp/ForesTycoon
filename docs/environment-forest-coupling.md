@@ -66,7 +66,7 @@ pillanatnyi diagnózis továbbra is az adott időpont készletéből számol.
 A régi hónapközi mentésben az eltelt hónaprész felvehetővíz-összegét a
 betöltő az ott tárolt gyökérzónavízből becsüli. Az új mentés az összeget is tárolja.
 
-Az editor **Pálya → Erdő → Egyes fák vizsgálata** nézetében a nagyított
+Az editor **Térkép → Erdő → Egyes fák** nézetében a nagyított
 csempe pontjai a törzsek. Kattintással vagy azonosítóval választható fa.
 A vízválasz és a stressz grafikonján kívül a hónapválasztóval leolvasható
 a vízkészlet, a fény, a rendelkezésre álló növőtér, az egészség és a

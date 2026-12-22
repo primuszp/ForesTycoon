@@ -207,7 +207,7 @@ C# és .NET 8, OpenTK 4.9.4, OpenGL 3.3 core, GLSL és ImGui.NET. A fix lépése
 dotnet run --project ForesTycoon.Editor -c Release
 ```
 
-Az editor [alap-szabályprojektjét](ForesTycoon.Rules/GameRules/default.project.json) a játék is futtatja. A 29 objektumszabály és 281 számítási gráf szerkeszthető: többek között az erdő, víz, szállítás, építési költségek, faeladás, vadállomány és küldetések döntései. A 4-es projektverzióból törölt szabály nem tér vissza betöltéskor; a mentés a teljes szabálykönyvet és mind a 114 hangolási értéket megőrzi. Új állatosztály mezői, megjelenítési neve és állományvezérlése automatikusan felismerhetők. A játékban **F12 → Szabálymodell → Szabálymodell alkalmazása** tölti be a projektet. [Editor használata és a kódból felismert objektummodell](docs/rule-editor.md).
+Az editor [alap-szabályprojektjét](ForesTycoon.Rules/GameRules/default.project.json) a játék is futtatja. Az objektumszabályok és a számítási gráfok szerkeszthetők: többek között az erdő, víz, szállítás, építési költségek, faeladás, vadállomány és küldetések döntései. A törölt szabály nem tér vissza betöltéskor; a mentés a teljes szabálykönyvet és minden hangolási értéket megőriz. Új állatosztály mezői, megjelenítési neve és állományvezérlése automatikusan felismerhetők. A játékban **F12 → Fejlesztői eszközök → Szabálymodell → Szabálymodell alkalmazása** tölti be a projektet. [Editor használata és a kódból felismert objektummodell](docs/rule-editor.md).
 
 ## Ellenőrzés és dokumentáció
 

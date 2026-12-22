@@ -135,7 +135,7 @@ internal sealed partial class RuleBookView
                                 ImGui.TextUnformatted("Erősség");
                                 int strength = term.AmountField.Length > 0 ? 1 : 0;
                                 ImGui.RadioButton("Saját szám", ref strength, 0); ImGui.SameLine(); ImGui.RadioButton("Tulajdonságból", ref strength, 1);
-                                if (ImGui.IsItemHovered()) ImGui.SetTooltip("A játékparaméterek a Játékparaméterek lapon hangolhatók. Több szabály is használhatja ugyanazt.");
+                                if (ImGui.IsItemHovered()) ImGui.SetTooltip("A játékparaméterek a Számok és a Járművek oldalon hangolhatók. Több szabály is használhatja ugyanazt.");
                                 if (strength != (term.AmountField.Length > 0 ? 1 : 0))
                                 {
                                     EditTerm(t =>
@@ -149,7 +149,7 @@ internal sealed partial class RuleBookView
                                     Number("Forrásérték szorzója", term.AmountScale, v => EditTerm(t => t.AmountScale = Math.Max(0, v)));
                                     changed |= Pick("Melyik tulajdonság?", term.AmountField, readable, v => EditTerm(t => t.AmountField = v));
                                     if (term.AmountField.StartsWith("tuning.", StringComparison.Ordinal) && GameTuning.Spec(term.AmountField[7..]) is { } now)
-                                        EditorStyle.Text(HudTheme.Muted, $"Most: {RuleSentence.Number(world.Tuning[now.Key])} {now.Unit}. A Játékparaméterek lapon módosítható.");
+                                        EditorStyle.Text(HudTheme.Muted, $"Most: {RuleSentence.Number(world.Tuning[now.Key])} {now.Unit}. A Számok vagy a Járművek oldalon módosítható.");
                                 }
                                 else
                                 {

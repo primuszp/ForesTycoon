@@ -1,6 +1,6 @@
 # Animációk és hangesemények szerkesztése
 
-Az editor **Játékparaméterek → Animációk és hangok** lapja ugyanazt a
+Az editor **Hang és animáció** oldala ugyanazt a
 `RuleProject.Presentation` adatot szerkeszti, amelyet a játék megjelenítése használ.
 A módosítások visszavonhatók és újra végrehajthatók; projektmentés, tesztvilágra
 alkalmazás és játékmentés után is megmaradnak. A 9-es projektverzió előtti

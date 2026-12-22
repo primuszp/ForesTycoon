@@ -1,87 +1,48 @@
 # Közös szabályprojekt és rendszerdinamika
 
-> A felület leírása: [Világszerkesztő](rule-editor.md). Az alábbi, a szabályműhelyre hivatkozó UI-részek elavultak; a projektformátum, a futtatás és a CLI érvényes.
+A játék, az editor és az AI ugyanazt a `forest-rule-project` JSON-dokumentumot használja. Ez a leírás a
+projektfájlról, a készletek számításáról és a parancssorról szól; a felületet az
+[editor útmutató](rule-editor.md) írja le.
 
+| Mező | Tartalom |
+| --- | --- |
+| `world` | A pálya: seed, méret, talajok, biomok, fafajok, festés, építmények, küldetések. |
+| `rules`, `fields` | Az állapotot változtató szabályok és a saját tulajdonságok. |
+| `behaviors` | A számítási gráfok és a gépek munkaciklusai. |
+| `dynamics` | A globális készletek és áramlások. |
+| `tuning` | A hangolható számok. |
+| `presentation` | Az animációk és hangok kötései. |
+| `authoring` | Témabesorolások, jegyzetek, sablonok. A játék nem futtatja. |
+| `algorithms` | Hivatkozás a teljes algoritmusgráfok csomagjára, ha van. |
 
-A játék, a grafikus editor és az AI ugyanazt a `forest-rule-project` JSON-dokumentumot
-használja. A projekt együtt tartalmazza az útkopási gráfot (`road`), a hangolási
-értékeket (`tuning`), az objektumokhoz kapcsolható képlet- és gépvezérlési gráfokat
-(`behaviors`), a készleteket és áramlásokat (`dynamics`), valamint a teljes
-algoritmusgráfok ellenőrzött csomagjára mutató hivatkozást (`algorithms`).
+## A közös fájl
 
-## Indítás és mindennapi szerkesztés
+Alaphelye `%LOCALAPPDATA%/ForesTycoon/rules/project.json`; a `FORESTYCOON_RULE_PROJECT` környezeti
+változóval a játék és az editor együtt más fájlra állítható. Ha a fájl hiányzik, a játék hozza létre a
+futó világ szabályaiból. Algoritmuscsomag nélkül a játék a saját lefordított kódját futtatja.
 
-```powershell
-dotnet run --project ForesTycoon
-dotnet run --project ForesTycoon.Editor
-```
+Az editor **Mentés** gombja a `.draft.json` munkapéldányt és a jelenetfájlt írja. Az **Alkalmazás a
+játékban** ellenőrzi és atomikusan közzéteszi a teljes projektet. Megváltozott algoritmusgráfoknál előbb
+háttérben fordít, és csak siker után ír a közös fájlba.
 
-A közös fájl alaphelye `%LOCALAPPDATA%/ForesTycoon/rules/project.json`.
-A `FORESTYCOON_RULE_PROJECT` környezeti változóval mindkét program ugyanahhoz a másik
-projekthez kapcsolható. A játék első használatkor az aktív világ szabályaiból hozza
-létre a hiányzó fájlt; az editor induláskor a létező közös projektet nyitja meg.
-A normál játék első használatkor a munkaterület teljes alap-algoritmusait is
-gráfokba olvassa és lefordítja. A régi, `algorithms` nélküli projekteket ugyanígy
-kiegészíti. Az editor a hiányzó algoritmusokat szerkesztési példányként olvassa be.
+A futó játék fél másodpercenként nézi a fájlt. Egy változás egyetlen naplózott `SetRuleProject` parancs:
+a szabályok, a számok és a készletek együtt lépnek érvénybe, szünetben is. Hibás fájl nem módosítja az
+aktív szabályokat; az ok az F12-re nyíló **Fejlesztői eszközök → Szabálymodell** alatt és az editor
+állapotsorában látszik. Javítás után a kapcsolat magától folytatódik.
 
-Az editor tematikus **Szabályműhely** felületének használatát az
-[editor útmutató](rule-editor.md) írja le. A **Mentés / Ctrl+S** kizárólag külön
-munkapéldányt készít; nem publikál a játékhoz. A felső sáv **3 · Játék** lépése → **Alkalmazás
-a játékban** ellenőrzi és atomikusan közzéteszi a teljes projektet.
-A képlet- és dinamikai változásokat a tesztvilágban is alkalmazza.
-A teljes algoritmusgráf-változás előbb háttérben fordul; csak sikeres fordítás után
-kerül a közös fájlba. A futó játék fél másodpercenként
-ellenőrzi a fájlt. Egy változás egyetlen `SetRuleProject` parancsként kerül a
-parancsnaplóba; a szabályok, hangolás és dinamika együtt lépnek érvénybe a következő
-parancsvégrehajtási határon, szüneteltetéskor is. A hibás fájl nem módosítja az aktív
-szabályokat, a betöltési hiba az F12-panelen és az editor kapcsolatjelzésében látható.
-Javítás után a kapcsolat magától újrapróbálkozik.
+## A futó világ katalógusa
 
-A **Próba → Helyi tesztvilág és gyors ellenőrzés → Projekt alkalmazása csak a
-tesztvilágban** csak az elkülönített tesztvilágot módosítja.
-A **Mentés** a `.draft.json` példányt írja: hiányzó képletkapcsolatokkal
-is menthető és újranyitható, a játékhoz kapcsolt fájl változatlan marad.
-A hangolásoknak és az alap dokumentumszerkezetnek megnyitáskor is érvényesnek kell lenniük.
+A `project.json.world.json` a futó játék objektumait és azonosítóikat, a világmezőket, a készleteket és a
+projekt lenyomatát tartalmazza. A játék az editor **Futó játék adatainak frissítése** kérésére, illetve
+szüneteltetve magától írja ki, mert a teljes világ felmérése játék közben megakasztaná a képet.
 
-## Objektumok a játékból
-
-A játék három másodpercenként publikálja a `project.json.world.json` katalógust.
-Ez a tényleges világ fa-, út-, csempe-, malom-, forwarder-, processzor- és
-teherautó-, vad-, telephely- és rakat-azonosítóit, a támogatott folyamatokat, összesített világmezőket és
-az aktív dinamikai készleteket és a tényleges projekt tartalmi lenyomatát tartalmazza.
-Az editor az **Objektum kiválasztása** munkatérben
-kereshető listát mutat. Az első 200 keresési találat látható, a keresés az egész
-katalógusban dolgozik. Leállított játéknál a legutóbbi katalógus megmarad, a
-kapcsolatjelzés 15 másodperc után jelzi a szünetelő kapcsolatot.
-
-Az objektum kijelölése után az **Egyedi felülírás létrehozása és szerkesztése** az adott folyamat
-egyedi gráfját nyitja meg. Ha még nincs ilyen, a típusszintű gráfból készül
-független másolat. Az egyedi gráf helyettesíti a típusszintűt; a típusszintű
-szabály az újonnan létrejövő objektumokra is érvényes. A közös **Szerkesztés** lépésben
-csomópontok, kapcsolatok, feltételek és kimenet, továbbá gépvezérlési állapotok
-és átmenetek szerkeszthetők. Van húzás, vászonmozgatás, nagyítás, visszavonás,
-újra és próbaszámítás.
-
-A **Világ beolvasása** valódi játékmentést tölt a tesztvilágba, az eredeti
-objektumazonosítókkal. A **Világ szabályainak átvétele** külön művelet: egy világ
-beolvasása nem írja felül a szerkesztés alatt álló projektet. Ugyanez indításkor:
-
-```powershell
-dotnet run --project ForesTycoon.Editor -- --world mentés.json --project projekt.json
-```
-
-A **Tesztvilág mentése** a megadott játékmentés-útvonalhoz `.editor.json` utótagot
-fűz, így a betöltött játékmentés külön megmarad.
-
-Az objektum-ID csak a hozzá tartozó világban értelmezhető. Más seed vagy egy
-újonnan generált világ objektumait ne tekintsük az előző világ egyedeinek.
-Az élő katalógus megfigyelés, nem teljes világmentés; a tesztvilág nem követi
-automatikusan a futó játék összes állapotváltozását. A teszt és a játék külön
-futtatja a közös projektet.
+Az objektumazonosító csak a hozzá tartozó világban érvényes. A katalógus megfigyelés, nem mentés; a
+tesztvilág nem követi a futó játék állapotát. Valódi játékmentést a **Jelenet… → Mentett birtok
+megnyitása** vagy a `--world` kapcsoló tölt a tesztvilágba.
 
 ## Készletek, áramlások, visszacsatolás
 
-A **További eszközök → Saját készletek és áramlások** alatt egy készletnek stabil ID-ja, neve, egysége, kezdőértéke,
+Az editor **Szabályok** oldalán a **Készlet** fajta alatt egy készletnek stabil ID-ja, neve, egysége, kezdőértéke,
 minimuma és maximuma van. Egy áramlásnak forrása, célja és szerkeszthető
 rátaképlete van. Az üres végpont a környezet: külső forrás vagy nyelő.
 Két készlet közötti átadásnál az egységeknek egyezniük kell.
@@ -91,12 +52,12 @@ Az áramlási ráta **készletegység / szimuláció-másodperc**; nem erdőév 
 járműmásodperc. A `Delta` az aktuális lépés hossza, a `Time` az eltelt
 szimulációs idő másodpercben. A gráfkimenet 0–10¹² közé korlátozott ráta.
 
-Az új **Készlet / világmező** (`NamedValue`) csomópont `key` mezője például
+A **Készlet / világmező** (`NamedValue`) csomópont `key` mezője például
 `stock.wearMultiplier`, `world.rain`, `world.treeCount` vagy `world.balance`.
 A fordító csak az adott projektben létező készletet és a játék által deklarált
 világmezőt engedi. Ugyanez a csomópont a viselkedési képletekben is használható,
 így a saját dinamika közvetlenül szabályozhatja például a növekedési tényezőt,
-az útkopást, a rakodást vagy a gépek tempóját. A világmezők megfigyelések;
+a rakodást vagy a gépek tempóját. A világmezők megfigyelések;
 `world.time` erdőév, a többi mező a játék eredeti egységében értendő.
 A képletek nem végeznek automatikus mértékegység-átváltást.
 
@@ -116,8 +77,9 @@ optimalizáló. A forrásból elvett mennyiség pontosan a célhoz adott mennyis
 a lebegőpontos kerekítés szokásos pontosságán belül.
 
 Számítási hibánál a dinamika teljes tickje megtartja a korábbi készleteket,
-és hibát jelez. A viselkedési képletek a meglévő biztonsági szabály szerint
-az adapter beépített eredményére térnek vissza, diagnosztikával. A készlet
+és hibát jelez. A tiszta számítási gráfok ilyenkor korlátozott biztonsági
+értéket adnak, a többi (például a hangolási) kötés a beépített eredményt tartja
+meg; mindkettő diagnosztikát ír. A készlet
 állapota projektcserekor azonos ID és egység mellett megmarad, az új
 határokhoz korlátozva; új készlet a kezdőértékével indul.
 
@@ -152,7 +114,7 @@ dotnet run --project ForesTycoon.Editor -- --project-file-revision projekt.json
 dotnet run --project ForesTycoon.Editor -- --publish-project projekt.json.draft.json projekt.json --expected <fájlrevízió>
 ```
 
-A szerkesztő `--simulate-project` és a játék `--run-rule-project` parancsa azonos
+Az editor `--simulate-project` és a játék `--run-rule-project` parancsa azonos
 formátumú idősorba (`trace`) menti a világmezőket (`fields`) és a készleteket
 (`stocks`). A kezdőállapot után minden 30. lépésről és az utolsó állapotról készül minta.
 
@@ -196,52 +158,25 @@ a játékablakban végzi a fájlfigyelést és a katalóguspublikálást. A head
 tesztek és a visszajátszás ettől függetlenek.
 
 A projekt minden támogatott folyamatához explicit típusszintű gráfot fordítunk.
-A változatlan alapszabály egy `Native` csomópont; ezt lehet lecserélni saját
+A változatlan hangolási kötés egy `Native` csomópont; ezt lehet lecserélni saját
 képletre. A futtató független, ellenőrzött pillanatképet használ. A dokumentum
 utólagos módosítása nem változtatja meg az aktív világot.
 
-A 17-es mentés a teljes aktív dokumentumot, projektnevet és dinamikai készleteket
+A mentés a teljes aktív dokumentumot, projektnevet és dinamikai készleteket
 is rögzíti. A checkpoint utáni függő projektváltás függőben marad. Checkpoint
 nélküli visszajátszáskor a naplóban rögzített projektváltások az eredeti tickben
 történnek; a külső fájl nem szól bele. Az élő játékban betöltés után a közös
-projekt ismét naplózott váltással kerül alkalmazásra. A 4–16-os mentések
-továbbra is betölthetők, hiányzó dinamika esetén üres készletmodellel.
+projekt ismét naplózott váltással kerül alkalmazásra. A játék csak a saját
+mentésverzióját tölti be; más verziónál érthető hibát ad.
 
 ## Teljes algoritmusgráfok
 
-A szabály **Szerkesztés** lépésének belső algoritmuskötése, illetve a
-**További eszközök → Összes belső algoritmusgráf** a játékmenet teljes belső szerkezetét nyitja meg:
-ökológia, erdőbiológia, klíma és víz, vadak, terep, járműfizika, útkeresés,
-logisztika, pénzügyek, mentési eljárások és a kapcsolódó könyvtárak algoritmusai.
-A talajprofilok és a klímadefiníciók is adatgráfok. Nincs forráskódszerkesztő.
-A fordító a szerkezeti gráfokból állítja elő a programot; a teljes
-algoritmuscsomagból nem hiányozhat a munkaterület egyik játékmeneti fájlja sem.
-Az editor, a fordító, a programindítás és a projektkapcsolat képezi a stabil
-infrastruktúrát. Ezek nem szerkeszthető játékszabályok.
-
-A fájlok és eljárások kereshetők; az áttekintés forráshivatkozásánál az
-**Algoritmusgráf szerkesztése** közvetlenül az eljárás blokkjaiba lép.
-Az aktív fájl csomópontjai ID, művelet és érték szerint is kereshetők.
-Dupla kattintás bontja ki a részgráfot, **Vissza** lép a szülőhöz. Középső
-egérgomb mozgatja a vásznat, görgő nagyít, a csomópontok húzhatók.
-
-A terminálok egyetlen számot, szövegértéket, nevet vagy operátort tartalmaznak.
-Az összetett csomópontok rendezett portjai fejezik ki az operandusokat,
-feltételt, ciklustörzset, hívásparamétereket és az utasítások sorrendjét.
-A **Kapcsolat forrásának kijelölése**, majd **Csere** vagy **Forrás csatolása**
-módosít kapcsolatot. Blokknál a csatolás a zárójel elé teszi az utasítást.
-Portot fel/le mozgatni és törölni is lehet. A **Részgráf másolása** új,
-független azonosítókat hoz létre. Sablonok vannak feltételhez, ciklushoz,
-bejáráshoz, értékadáshoz, híváshoz, változóhoz és képlethez; az összes további
-szerkezeti művelet külön is létrehozható. Visszavonás és újra fájlonként működik.
-Az adatgráfok mezői és skalárjai szerkeszthetők, részgráfjaik másolhatók.
-
-Ezek a gráfok közvetlenül módosíthatják a valódi objektumállapotokat és belső
-algoritmusokat. A könnyű, egyedi képletkötésekhez továbbra is a 72
-`BehaviorHook` használható; a teljes algoritmusok szerkesztését nem korlátozza
-ez a lista. Vadaknál, telephelyeknél és rakatoknál az objektumböngésző közvetlen
-algoritmusgráf-gombot ad. Egyedi belső algoritmushoz az eljárásban hozzáférhető
-objektumazonosító feltételként használható.
+A játékmenet teljes forrása (ökológia, víz, terep, járműfizika, útkeresés, logisztika, mentés) gráfcsomaggá
+alakítható, amelyből a fordító újra előállítja a programot. Ez a parancssorból és AI-val szerkeszthető; az
+editorban nincs hozzá felület. Az editor, a fordító, az indítás és a projektkapcsolat nem része a csomagnak.
+A terminálcsomópontok egy számot, szöveget, nevet vagy operátort tartalmaznak, az összetett csomópontok
+rendezett portjai az operandusokat, a feltételt, a ciklustörzset és az utasítások sorrendjét. Egy szabály
+módosításához erre nincs szükség: arra a szabályok és a számítási gráfok valók.
 
 ### Fordítás és állapotátadás
 
@@ -272,14 +207,9 @@ lennie a mentett állapottal; új állapotsémához saját gráfos migráció sz
 
 A beépített editor-tesztvilág az editorhoz fordított algoritmusverziót futtatja.
 Más algoritmusrevízió teljes próbáját a külön gráffuttató és a CLI szimuláció
-végzi. Az editor **Próba → Összehasonlító próba indítása** ugyanazt a futtatót indítja,
-választható tick-számmal, a tesztvilág pillanatfelvételéből vagy a megadott
-játékmentésből. Két futás indul ugyanabból a checkpointból: az alapváltozat
-annak aktív projektje, a másik a munkapéldány pillanatfelvétele. Mindkettőhöz
-idősor, végső világkatalógus és revízió tartozik; a `comparison.json` a közös
-mérési mezők alapértékét és szerkesztett értékét tárolja. A felület témánként
-szűrt vagy teljes eredménytáblát és külön eltérést mutat. A próba fájljainak
-helye a Próba részleteiben látszik. A mérés nem lépteti előre az editor világát.
+végzi. A `--compare-project` ugyanabból a mentésből két futást indít: az alap a mentés saját projektje, a
+másik a megadott munkapéldány. Mindkettőhöz idősor, végső világkatalógus és revízió készül; a
+`comparison.json` a közös mérési mezők két értékét tárolja.
 A fordítás nem garantálja egy saját algoritmus biológiai vagy fizikai
 helyességét; a szimuláció eredményeit is ellenőrizni kell.
 
@@ -299,8 +229,7 @@ A teljes gráfszimuláció eredménye a revíziót, világmezőket, készleteket
 objektumkatalógust is tartalmazza. Meglévő világ `--world mentés.json` opcióval
 próbálható, az eredeti algoritmusrevízióval. Tudatos migrációra a lefordított
 játék `--run-rule-project projekt.json 300 eredmény.json --world mentés.json --migrate`
-kapcsolója szolgál. A szerkesztési mentés a teljes, akár hibás vagy hiányos
-algoritmusgráfokat is külön `.algorithms.draft.json` fájlban tartja meg.
+kapcsolója szolgál.
 
 ## Ellenőrzés
 
@@ -317,4 +246,4 @@ kapcsolatmódosítást, másolást, valódi fordítást, gráfból módosított 
 képletet, állapotmigrációt, élő futtatóátadást és hibás fordítás elutasítását
 is ellenőrzik. A grafikus próba készletet integrál, visszatölti, majd az editor
 képletvásznát és inspectorát is kirajzolja. A lokális példa és képek:
-`artifacts/rule-editor/feedback-project.json`, `dynamics.png`, `algorithms.png`.
+`artifacts/rule-editor/feedback-project.json`, `dynamics.png`.

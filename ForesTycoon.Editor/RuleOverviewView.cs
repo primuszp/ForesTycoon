@@ -29,7 +29,7 @@ internal sealed class RuleOverviewView(RuleBookEditor book, RuleWorkspaceUiState
         if (ImGui.IsItemClicked()) openOverview();
         if (ImGui.IsItemHovered()) {
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-            ImGui.SetTooltip(string.Join("\n", orders) + "\n\nAzonos indításnál listasorrendben futnak; külön eseményeknél a tényleges időrend dönt.\nKattintás: Kapcsolatok › Mezők.");
+            ImGui.SetTooltip(string.Join("\n", orders) + "\n\nAzonos indításnál a szabálykönyv sorrendjében futnak; külön eseményeknél a tényleges időrend dönt.\nKattintás: Kapcsolatok › Mezők.");
         }
     }
 
@@ -41,7 +41,7 @@ internal sealed class RuleOverviewView(RuleBookEditor book, RuleWorkspaceUiState
     {
         EditorStyle.BeginPanel("rule-overview", Vec2.Zero);
         ImGui.PushTextWrapPos(0);
-        EditorStyle.Text(HudTheme.Muted, "Az azonos eseményre vagy időlépésre induló szabályok listasorrendben futnak. " +
+        EditorStyle.Text(HudTheme.Muted, "Az azonos eseményre vagy időlépésre induló szabályok a szabálykönyv sorrendjében futnak. " +
             "Az áthaladási és időszakos szabályok a saját indításukkor futnak; a későbbi végrehajtás az addig kialakult állapotot látja.");
         string only = state.FieldsOfObject;
         if (only != null) {

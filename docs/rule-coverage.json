@@ -60,7 +60,7 @@
         "soil.catalog",
         "forest.species"
       ],
-      "editor": "Típusok; katalógusadatok.",
+      "editor": "Talajtípusok, Fafajok; katalógusadatok.",
       "remaining": "Szerkeszthető típusadat, nem futó gráfszabály. Az erre épülő döntések külön tételek.",
       "tests": [
         "ForesTycoon.Tests/CurrentGameRulesTests.cs",
@@ -72,7 +72,7 @@
       "ids": [
         "machine.controller"
       ],
-      "editor": "Szabályok → Gépek munkaciklusai / Folyamatkapcsolatok.",
+      "editor": "Szabályok → Géplépés / Számol.",
       "remaining": "A vezérlő állapotgépe szerkeszthető. A control.allow, control.home, control.upkeep, supply.active és workflow gráfok adják a végrehajtási döntéseket; az értelmező és a fizikai műveletek motorfeladatok.",
       "tests": [
         "ForesTycoon.Tests/TransportRuleTests.cs",
@@ -485,7 +485,7 @@
       "ids": [
         "visual.animals"
       ],
-      "editor": "Játékparaméterek → Animációk és hangok → Szarvasanimációk.",
+      "editor": "Hang és animáció → Szarvasanimációk.",
       "remaining": "A GLB, mozgási gyökér, nyugalmi/járási klip, sebesség és letiltás projektadat; közös játék/editor mintavétel és natív előnézet. Morph target animáció és további szereplők eseményei külön fejlesztés.",
       "tests": [
         "ForesTycoon.Tests/CurrentGameRulesTests.cs",
@@ -614,7 +614,7 @@
       "ids": [
         "audio.ambience"
       ],
-      "editor": "Játékparaméterek → Játékszámok / Animációk és hangok.",
+      "editor": "Számok; Hang és animáció.",
       "remaining": "Környezeti és kilenc térbeli géphangkötés, előhallgatás, korlátos forráskészlet, projekt/mentés integráció kész. Doppler, akadályok miatti hangárnyékolás és visszhang külön fejlesztés.",
       "tests": [
         "ForesTycoon.Tests/AmbientAudioTests.cs",

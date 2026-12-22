@@ -145,7 +145,7 @@ internal sealed class RuleCatalogInspectorView(RuleCatalogNavigation navigation,
                 if (!p.Tunable) continue;
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Megnyitás##number" + i)) openNumber(p.Name);
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip("A Játékparaméterek oldalon szerkeszthető.");
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("A Számok vagy a Járművek oldalon szerkeszthető.");
             }
             if (rule.Parameters.Any(p => !p.Tunable))
                 EditorStyle.Text(EditorStyle.Fade(HudTheme.Muted, 0.75f), "Halvány érték: tájékoztató adat, a világ létrehozásakor rögzül.");

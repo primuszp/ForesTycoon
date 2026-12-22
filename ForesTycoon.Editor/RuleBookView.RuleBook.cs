@@ -72,7 +72,7 @@ internal sealed partial class RuleBookView
     }
 
     private const string ScheduleHelp = "Időszakos: 0,5 játékmásodpercenként. Havi: erdőhónap végén. Áthaladási: jármű belépésekor. "
-        + "Állati: állati lépésenként. Állomány: élőhelyfelmérés után. Létrehozáskor: az új egyedeken. Azonos indításnál fentről lefelé haladnak.";
+        + "Állati: állati lépésenként. Állomány: élőhelyfelmérés után. Létrehozáskor: az új egyedeken. Azonos indításnál a szabálykönyv sorrendjében futnak.";
 
     internal void CreateEmptyRule()
     {

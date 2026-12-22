@@ -7,7 +7,7 @@ namespace ForesTycoon.Rules;
 
 /// <summary>
 /// A game rule as data: when it runs (schedule), where (scope: every element of an entity set), if what holds (condition)
-/// and what changes (effects). The game runs it; no C# is needed to add or change one. See docs/rule-building-blocks.md.
+/// and what changes (effects). The game runs it; no C# is needed to add or change one. See docs/rule-editor.md.
 /// </summary>
 public sealed class WorldRule
 {

@@ -1,5 +1,7 @@
 # Nyitójelenet-referencia – 2026-10-12
 
+Az editor oldalnevei itt az akkori felület nevei; a mostaniakat az [editor útmutató](../../rule-editor.md) írja le.
+
 A közös betöltő bevezetése **előtt** rögzített, jó nyitójelenet. Kiinduló Git HEAD: `f3826bc`; a munkapéldány tartalmazta a korábbi ImGui buffer-/átméretezési javításokat is.
 
 - `fingerprints.json`: a checkpoint részeinek és az összes grafikai beállításmezőnek SHA-256 lenyomata. Csak az algoritmusok fordítási revíziója és gépfüggő elérési útjai maradnak ki az összehasonlításból.

@@ -26,7 +26,7 @@ internal sealed partial class RuleBookView
         ImGui.TextWrapped("Válassz utat vagy nyomot és egy járművet. Az előnézet egy áthaladás hatását mutatja; a próbagomb a tesztvilágot is megváltoztatja.");
         if (!world.Map.IsRoadTile(state.PassageTile) && !world.Map.IsSkidTrail(state.PassageTile))
             state.PassageTile = world.Map.RoadTiles.Concat(world.Map.SkidTrailTiles).FirstOrDefault(-1);
-        if (state.PassageTile < 0) { ImGui.TextWrapped("A Pálya lapon építs utat vagy jelölj ki közelítőnyomot a próbához."); return; }
+        if (state.PassageTile < 0) { ImGui.TextWrapped("A Térkép oldalon építs utat vagy jelölj ki közelítőnyomot a próbához."); return; }
         string Label(int tile) => (world.Map.IsRoadTile(tile) ? "Út" : "Nyom") + " · csempe " + tile;
         if (ImGui.BeginCombo("Hely", Label(state.PassageTile))) {
             foreach (int tile in world.Map.RoadTiles.Concat(world.Map.SkidTrailTiles).Take(400))

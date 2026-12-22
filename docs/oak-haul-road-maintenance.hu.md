@@ -4,7 +4,7 @@ A 8×6-os tölgyes mentett, 0%-os makadámútján az 50% alatt javító stratég
 
 ## Mit lehet hangolni az editorban?
 
-A **Burkolatok** táblázatban a makadám száraz romlási együtthatója 0,10-ről 0,02-re, az esőintenzitással szorzott együtthatója 1,60-ról 0,21-re változott. A szerkeszthető útromlási gráf továbbra is figyelembe veszi a nedvességet. A tömegfüggő áthaladási kopás is működik. A javítási díj közös alapértéke az építési ár 0,5%-a teljes kárnál, az előző érték 80% volt. A díj burkolati egységárral és csempénként a tényleges sérüléssel arányos. A vizsgált négy, teljesen leromlott csempe javítása így 640 helyett 4 eFt. Ez játékegyensúlyi beállítás.
+A **Számok** oldal burkolatmátrixában a makadám száraz romlási együtthatója 0,10-ről 0,02-re, az esőintenzitással szorzott együtthatója 1,60-ról 0,21-re változott. A szerkeszthető útromlási gráf továbbra is figyelembe veszi a nedvességet. A tömegfüggő áthaladási kopás is működik. A javítási díj közös alapértéke az építési ár 0,5%-a teljes kárnál, az előző érték 80% volt. A díj burkolati egységárral és csempénként a tényleges sérüléssel arányos. A vizsgált négy, teljesen leromlott csempe javítása így 640 helyett 4 eFt. Ez játékegyensúlyi beállítás.
 
 ## Összehasonlítás az eredeti mentés útállapotán
 

@@ -10,12 +10,10 @@
 | Erdőgazdasági motor és mentett birtokok | [Képességek, üzemi ellenőrzés és nyitott kiadási feltételek](motor-allapot-2026-11-28.hu.md) |
 | Műszaki motorfelülvizsgálat | [Réteghatárok, tick, világcsere és ellenőrzés](motor-keretrendszer.hu.md) |
 | Engine systems / Motorrendszerek | [Engine architecture](engine-architecture.md) |
-| World editor / Világszerkesztő | [Editor guide](rule-editor.md) |
+| World editor / Világszerkesztő | [Editor guide / Útmutató](rule-editor.md) |
 | Játékfelület és játékosélmény | [A meglévő HUD olvashatósága, terepi kijelölések és figyelmeztetések](jatekfelulet-terv.hu.md) |
 | Editor architecture / Editor architektúra | [Komponensek, szerkesztési parancsok és ellenőrzés](editor-architecture.md) |
-| Editable world rules / Szerkeszthető világszabályok | [Értékelés, átállási terv és útromlási minta](editor-rule-migration-plan.md) |
 | Executable rule project / Futtatható szabályprojekt | [System dynamics and AI interface](system-dynamics.md) |
-| System model (superseded UI) / Rendszermodell | [Assessment, vocabulary](editor-system-model.md) |
 | Model import / Modellimport | [Import contract](model-import-contract.md), [animation](animated-models.md) |
 | Local purchased assets / Helyi megvásárolt modellek | [Asset guide](logging-facility-assets.md) |
 | Tree models / Famodellek | [Shape system](tree-shape-system.md), [generation literature](tree-generation-literature.md) |

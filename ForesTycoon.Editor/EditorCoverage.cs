@@ -81,8 +81,8 @@ internal static class EditorCoverage
         var gaps = new List<string>();
         var catalog = world.DescribeCurrentRules();
 
-        // Hooks: a pure response is listed under a named topic on Összefüggések; other hooks on Folyamatkapcsolatok,
-        // except the native-only tuning hooks, whose number is on Járművek / Játékparaméterek.
+        // Hooks: a pure response needs a named topic in the Szabályok list,
+        // except the native-only tuning hooks, whose number is on Járművek / Számok.
         foreach (var hook in WorldBehaviorPolicy.Hooks)
             if (EcologyResponseProgram.IsPureKind(hook.Kind) && RuleEditorView.ResponseFamily(hook.Kind) == hook.Kind)
                 gaps.Add($"Összefüggés témacsoport nélkül: {hook.Id} ({hook.Kind})");
@@ -97,7 +97,7 @@ internal static class EditorCoverage
         foreach (string mode in RuleEffect.Modes)
             if (!RuleEditorView.EditableModes.Contains(mode)) gaps.Add("Hatásmód szerkesztő nélkül: " + mode);
 
-        // Every tunable number appears on Járművek or Játékparaméterek.
+        // Every tunable number appears on Járművek or Számok.
         var tunable = catalog.Rules.SelectMany(r => r.Parameters).Where(p => p.Tunable).Select(p => p.Key).ToHashSet(StringComparer.Ordinal);
         foreach (var spec in GameTuning.Specs)
             if (!tunable.Contains(spec.Id)) gaps.Add($"Hangolható szám, amely egyik oldalon sem jelenik meg: {spec.Id} ({spec.Name})");

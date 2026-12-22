@@ -141,7 +141,7 @@ internal sealed partial class MapEditorView
         if (survey.WorstRoad >= 0 && ImGui.SmallButton($"Leggyengébb út · {Math.Floor(100 * survey.Condition)}%"))
             selectedTile = survey.WorstRoad;
         ImGui.Checkbox("Elérhető faanyag", ref showStructureBuffers);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Az út és a közelítőnyom körüli élő faanyag. Az átfedések egyszer számítanak. A távolságok a Burkolatok lapon állíthatók.");
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Az út és a közelítőnyom körüli élő faanyag. Az átfedések egyszer számítanak. A távolságok a Számok oldalon állíthatók.");
         if (showStructureBuffers && structureSurvey != null)
             EditorStyle.Text(HudTheme.Good, HudTheme.Timber(structureSurvey.TotalTimber));
     }
