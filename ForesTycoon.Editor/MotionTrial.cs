@@ -8,6 +8,25 @@ namespace ForesTycoon.Editor;
 
 internal enum TrialMotion { Curve, SCurve, Slope, Loading, Unloading, Felling, Switch }
 
+/// <summary>Rules compiled once for any number of trials: compiling takes far longer than running a trial.</summary>
+internal sealed class MotionRules : IDisposable
+{
+    private readonly SimulationWorld compiled;
+    internal GameTuning Tuning => compiled.Tuning;
+
+    internal MotionRules(RuleProject project)
+    {
+        var rules = project.Clone(); rules.World = null; rules.Algorithms = null;
+        compiled = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(9, 42), (_, _) => 4), EcologyTime.DefaultGameSecondsPerYear,
+            SoilLandscapeDefinition.Default, ClimateDefinition.Default, deferRules: true);
+        try { compiled.QueueRuleProject(rules); compiled.ExecutePendingCommands(); }
+        catch { compiled.Dispose(); throw; }
+    }
+
+    internal SimulationWorld World(TerrainMap map, GameTuning tuning) => compiled.Restarted(map, tuning);
+    public void Dispose() => compiled.Dispose();
+}
+
 /// <summary>
 /// A small real estate where one machine shows one motion under the given rules. It runs the game's own simulation, so
 /// what it shows is what the game does; going back in time runs the same steps again.
@@ -19,10 +38,10 @@ internal sealed class MotionTrial : IDisposable
     // Tiles are u * 16 + v. The road runs along v = 2 from the yard, then turns up towards the mill.
     private const int DepotTile = 35, NearStack = 99, FarStack = 172, MillTile = 203;
     private static readonly int[] Stand = [131, 132, 147, 148];
-    private readonly RuleProject project;
+    private readonly MotionRules rules;
+    private readonly GameTuning tuning;
     private readonly bool loaded;
-    // Compiling the rules takes far longer than running the trial, so every restart shares the first world's.
-    private SimulationWorld world, compiled;
+    private SimulationWorld world;
     private int tick;
 
     internal static string Name(TrialMotion motion) => motion switch {
@@ -47,10 +66,10 @@ internal sealed class MotionTrial : IDisposable
     internal IReadOnlyList<(double Time, string Text)> Warnings { get; }
     internal int Generation { get; private set; }
 
-    internal MotionTrial(int kind, TrialMotion motion, RuleProject project, bool loaded = true)
+    internal MotionTrial(int kind, TrialMotion motion, MotionRules rules, bool loaded = true, GameTuning tuning = null)
     {
         if (!Motions(kind).Contains(motion)) throw new ArgumentOutOfRangeException(nameof(motion));
-        Kind = kind; Motion = motion; this.project = project; this.loaded = loaded;
+        Kind = kind; Motion = motion; this.rules = rules; this.loaded = loaded; this.tuning = tuning;
         Build();
         var steering = new List<float>(); var warnings = new List<(double, string)>();
         void Note(string text) { if (!warnings.Exists(w => w.Item2 == text)) warnings.Add((Time, text)); }
@@ -137,17 +156,11 @@ internal sealed class MotionTrial : IDisposable
 
     private void Build()
     {
-        if (world != compiled) world?.Dispose();
-        world = null; tick = 0; Generation++;
+        world?.Dispose(); world = null; tick = 0; Generation++;
         bool slope = Motion == TrialMotion.Slope;
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, v) => 4 + (slope ? Math.Clamp(v - 5, 0, 5) : 0));
-        world = compiled?.Restarted(map) ?? new SimulationWorld(map, EcologyTime.DefaultGameSecondsPerYear, SoilLandscapeDefinition.Default, ClimateDefinition.Default, deferRules: true);
+        world = rules.World(map, tuning);
         try {
-            if (compiled == null) {
-                var rules = project.Clone(); rules.World = null;
-                world.QueueRuleProject(rules); world.ExecutePendingCommands();
-                compiled = world;
-            }
             world.Forest.Clear();
             Arrange(map, world.Logistics);
         } catch { Dispose(); throw; }
@@ -236,5 +249,5 @@ internal sealed class MotionTrial : IDisposable
         Rails.Running = true;
     }
 
-    public void Dispose() { if (world != compiled) world?.Dispose(); compiled?.Dispose(); world = compiled = null; }
+    public void Dispose() { world?.Dispose(); world = null; }
 }
