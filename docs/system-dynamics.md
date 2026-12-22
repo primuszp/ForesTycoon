@@ -90,20 +90,28 @@ A **Hitelkeret** (`CreditLimit`, eFt) és a **Faanyag piaci árszorzó**
 `tuning.TimberPriceFactor`). Ha az egyenleg túllépte a hitelkeretet, új út,
 közelítőnyom és útjavítás nem indul; a parancs determinisztikusan elutasítódik,
 a játék „Nincs fedezet” üzenetet ad. Az árszorzó a malomnál elszámolt bevételt
-szorozza. Az alapérték 15 000 eFt keret és 1-es szorzó. A képletek olvashatják a `world.balance`, `world.income`, `world.expenses`
+szorozza. Az alapérték 30 000 eFt keret és 1-es szorzó. A képletek olvashatják a `world.balance`, `world.income`, `world.expenses`
 mezőket és saját készleteket, így a piac vagy az adósság készlet–áramlás
 modellként is felépíthető. A hitelkeret-képlet olyan visszacsatolás, amelyben
 a kiadás csökkenti a keretet, amely a további kiadást korlátozza.
 
-Az árszint mért erdőévhez igazodik. A tölgyes-fuvar pályán, két erdőév alatt egy
-gépsor 191 m³-t szállított le:
+A véghasználat téli munka (december–március), és a telepítésnek is idénye van
+(`SeasonalForestry` = 1). A gépek ezért gyorsabbak: a járműidő szorzója 16
+(korábban 4), a döntés, a processzor lerakodása és a kihordó rakodása négyszeres.
+Egy 1,34 ha-os, 594 m³-es tölgyes egy gépsorral három tél alatt fogy el.
+Az üzemek kopása és fenntartása is a járműidőt követi, ezért a másodpercre
+vetített értékük arányosan kisebb lett.
 
-| | Régi árszint | Mostani árszint |
+Az árszint mért erdőévhez igazodik. A tölgyes-fuvar pályán egy gépsor egy teljes
+év alatt (áprilistól márciusig):
+
+| | Egész éves vágás, régi tempó | Téli vágás |
 |---|---|---|
-| bevétel | 10 505 eFt (55 eFt/m³) | 10 505 eFt |
-| gépköltség | 13 215 eFt (69 eFt/m³) | 3410 eFt (18 eFt/m³) |
-| eredmény | −2710 eFt | +7095 eFt |
-| gépsor ára | 155 000 eFt | 10 500 eFt, kb. 3 év alatt térül meg |
+| szállított fa | kb. 95 m³ | 204 m³ |
+| bevétel | kb. 5250 eFt | 11 250 eFt |
+| gépköltség | kb. 1700 eFt (18 eFt/m³) | 3150 eFt (15 eFt/m³) |
+| eredmény | kb. 3550 eFt | kb. 8100 eFt |
+| gépsor ára | 10 500 eFt | 21 000 eFt, kb. 2,6 év alatt térül meg |
 
 A mérés megismételhető; a végén `Kulcs=érték` párokkal más árszint is kipróbálható:
 
@@ -113,7 +121,7 @@ dotnet run --project ForesTycoon.Diagnostics -c Release -- --measure-estate-year
 
 ### Éves üzemi kereslet
 
-Az uradalmi fűrészmalom évente 200 m³ fát vesz át teljes áron, a kereslet fölötti
+Az uradalmi fűrészmalom évente 400 m³ fát vesz át teljes áron, a kereslet fölötti
 részért fele árat ad. Ez két gépsor éves teljesítménye. A keret március 1-jén
 újraindul. A keretet az `industry.demand`, a többlet árát az `economy.sale` szabály
 `market.surplus` bemenete (a szállítmány kereten felüli aránya, 0–1) adja meg,

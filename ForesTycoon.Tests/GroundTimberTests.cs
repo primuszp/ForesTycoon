@@ -9,7 +9,7 @@ public sealed class GroundTimberTests
     [InlineData(2)]
     public void PickupAtEitherStemDebitsOnlyThatSourceAndResumesAfterLoad(int index)
     {
-        using var world = WorldLoader.CreateStart(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath), enableRendering: false);
+        using var world = ClassicPace.Apply(WorldLoader.CreateStart(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath), enableRendering: false));
         ProcessorPickupProbe.Prepare(world);
         ForestMachine Machine() => world.Logistics.Machines.Single(m => m.Kind == ForestMachineKind.Harvester);
         int tile = Machine().Tile;
@@ -55,7 +55,7 @@ public sealed class GroundTimberTests
     [Fact]
     public void DepartureFromAnOffCentreStemResumesOnTheSamePhysicalPath()
     {
-        using var world = WorldLoader.CreateStart(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath), enableRendering: false);
+        using var world = ClassicPace.Apply(WorldLoader.CreateStart(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath), enableRendering: false));
         ProcessorPickupProbe.Prepare(world);
         ForestMachine Machine() => world.Logistics.Machines.Single(m => m.Kind == ForestMachineKind.Harvester);
         for (int i = 0; i < 1800 && !(Machine().State == ForestMachineState.Driving && Machine().PathPosition > .05); i++)
@@ -79,7 +79,7 @@ public sealed class GroundTimberTests
     [Fact]
     public void LegacyCellBalanceMigratesOnceAndTimberOutlivesItsStump()
     {
-        using var world = WorldLoader.CreateStart(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath), enableRendering: false);
+        using var world = ClassicPace.Apply(WorldLoader.CreateStart(WorldLoader.ResolveSceneProjectPath(OakHaulScenario.ScenePath), enableRendering: false));
         ProcessorPickupProbe.Prepare(world);
         int tile = world.Logistics.Machines.Single(m => m.Kind == ForestMachineKind.Harvester).Tile;
         var store = world.Forest.IndividualTrees;

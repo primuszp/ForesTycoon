@@ -359,7 +359,7 @@ public sealed class CompartmentAndFreightTests
         static int Tile(int x, int y) => x * size + y;
         using var world = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(size + 1, 42), (_, _) => 4));
         world.Forest.Clear();
-        world.QueueTuning(new Dictionary<string, double> { ["CreditLimit"] = Economy.UnlimitedCredit }); // earthworks, not money
+        world.QueueTuning(new Dictionary<string, double>(ClassicPace.Overrides) { ["CreditLimit"] = Economy.UnlimitedCredit }); // earthworks, not money or pace
         int start = Tile(3, 6), end = Tile(55, 6), mill = Tile(53, 7);
         world.QueueRoadPath(start, end, false);
         world.QueuePlaceDepot(Tile(5, 7));

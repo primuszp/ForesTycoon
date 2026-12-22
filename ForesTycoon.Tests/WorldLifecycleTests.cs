@@ -45,7 +45,7 @@ public class WorldLifecycleTests
     }
 
     private static readonly TerrainSettings Settings = TerrainSettings.Default.WithNodeSize(17, 42);
-    private static GameWorld Create() => new(Settings, enableRendering: false);
+    private static GameWorld Create() => ClassicPace.Apply(new GameWorld(Settings, enableRendering: false));
     private static byte[] Save(GameWorld world)
     {
         using var stream = new MemoryStream(); world.Save(stream); return stream.ToArray();

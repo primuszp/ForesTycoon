@@ -42,11 +42,11 @@ namespace ForesTycoon
         /// <summary>Audio events and positions published together at the last completed tick boundary.</summary>
         internal System.Collections.Generic.IReadOnlyList<ActorSoundSample> MachineSoundSnapshot { get; private set; } = System.Array.Empty<ActorSoundSample>();
         /// <summary>
-        /// Vehicle time per calendar time. As in Transport Tycoon, vehicles move at a natural pace whatever the calendar
-        /// does: at the viewport's slow 1× (a quarter simulated second per real second, a year an hour) they still drive in
-        /// real time, while the year runs slowly enough to plan.
+        /// Vehicle time per calendar time. As in Transport Tycoon, vehicles outrun the calendar: a year lasts an hour at the
+        /// viewport's slow 1× (a quarter simulated second per real second), and at 16 one fleet still clears an ordinary
+        /// compartment in three winters. Vehicles then move at four times real speed on the screen.
         /// </summary>
-        internal const double VehicleTimeScale = 4;
+        internal const double VehicleTimeScale = 16;
         private ForestryAreaSummary lastForestryArea;
         internal TerrainMap Map => map;
         internal bool HasPresentation => SceneResources?.Attached == true;

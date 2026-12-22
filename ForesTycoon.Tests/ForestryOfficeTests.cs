@@ -155,7 +155,7 @@ public class ForestryOfficeTests
     [Fact]
     public void SaveWithAForesterOnTheRoadRestoresTheSameState()
     {
-        using var world = Estate();
+        using var world = ClassicPace.Apply(Estate());
         var parcel = world.Logistics.Compartments[0];
         world.QueueCompartmentOrder(parcel.Tiles[0], CompartmentWork.Plant, (int)ForestSpecies.Oak);
         world.QueueHireForester(world.Logistics.Offices[0].Id);

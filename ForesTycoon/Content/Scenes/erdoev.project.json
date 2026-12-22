@@ -4,7 +4,6 @@
   "base": "default",
   "name": "Erd\u0151\u00E9v \u2013 a hegyaljai birtok",
   "tuning": {
-    "SeasonalForestry": 1,
     "ForestWorkReach": 3,
     "MinimumServiceCondition": 0.3,
     "VehicleTimeScale": 8

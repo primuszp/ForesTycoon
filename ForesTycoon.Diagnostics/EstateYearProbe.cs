@@ -12,7 +12,7 @@ internal static class EstateYearProbe
     /// <param name="tuning">Key=value tuning overrides, for trying a price level before it goes into the project.</param>
     internal static void Run(string scene, string output, params string[] tuning)
     {
-        string path = WorldLoader.ResolveSceneProjectPath(scene), trial = path + ".trial.json";
+        string path = WorldLoader.ResolveSceneProjectPath(scene), trial = path + "." + Guid.NewGuid().ToString("N") + ".trial.json";
         var document = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
         foreach (var pair in tuning.Select(t => t.Split('=')))
             (document["tuning"] ??= new System.Text.Json.Nodes.JsonObject())[pair[0]] = double.Parse(pair[1], System.Globalization.CultureInfo.InvariantCulture);
@@ -32,7 +32,7 @@ internal static class EstateYearProbe
             booked[key] = booked.GetValueOrDefault(key) + cost;
         };
         using var csv = File.CreateText(output);
-        csv.WriteLine("year,month,income,expenses,running,balance,delivered,sites,event");
+        csv.WriteLine("year,month,income,expenses,running,balance,delivered,standing,sites,event");
         for (int m = 0; m < 24; m++) {
             var calendar = new ForestWorkCalendar(world.Forest.ForestYear);
             bool Open(string hook) => calendar.Allows(world.Forest.Gameplay, hook);
@@ -49,7 +49,7 @@ internal static class EstateYearProbe
             double income = world.Income, running = l.RunningCosts;
             for (int step = 0; step < ticksPerMonth; step++) { world.Update(1d / 30); lowest = Math.Min(lowest, world.Balance); }
             if (felled && !planted) { winterIncome += world.Income - income; winterRunning += l.RunningCosts - running; }
-            csv.WriteLine(FormattableString.Invariant($"{calendar.YearNumber},{calendar.Month},{world.Income:F1},{world.Expenses:F1},{l.RunningCosts:F1},{world.Balance:F1},{world.DeliveredTimber:F2},{l.Sites.Count},{note.Replace(',', ';')}"));
+            csv.WriteLine(FormattableString.Invariant($"{calendar.YearNumber},{calendar.Month},{world.Income:F1},{world.Expenses:F1},{l.RunningCosts:F1},{world.Balance:F1},{world.DeliveredTimber:F2},{parcel.Tiles.Sum(t => world.Forest.AvailableTimber(t)):F1},{l.Sites.Count},{note.Replace(',', ';')}"));
         }
         double net = winterIncome - winterRunning;
         Console.WriteLine(FormattableString.Invariant(
