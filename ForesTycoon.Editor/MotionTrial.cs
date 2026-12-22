@@ -212,9 +212,12 @@ internal sealed class MotionTrial : IDisposable
             Until(() => Machine.State == (Motion == TrialMotion.Loading ? ForestMachineState.Loading : ForestMachineState.Unloading));
         } else {
             world.Forest.PaintInitialForest(Stand.ToDictionary(id => id, _ => ForestSpecies.Spruce));
-            // A few trees are enough to show the work; a closed canopy would hide the machine.
+            // One grown tree is enough to show the work; more crowns would hide the machine.
             foreach (int id in Stand)
-                if (world.Forest.IndividualTrees.TryGet(id, out var patch)) { patch.Count = Math.Min(patch.Count, 2); patch.Revision++; }
+                if (world.Forest.IndividualTrees.TryGet(id, out var patch)) {
+                    Array.Sort(patch.Trees, 0, patch.Count, Comparer<ForestTree>.Create((a, b) => b.Dimensions.Diameter.CompareTo(a.Dimensions.Diameter)));
+                    patch.Count = id == Stand[0] ? Math.Min(patch.Count, 1) : 0; patch.Revision++;
+                }
             world.Forest.NotifyIndividualVisualEdit();
             logistics.Designate(Stand);
             Need(logistics.AssignProcessor(Machine, near));
