@@ -53,6 +53,81 @@ public sealed class RoadTrafficTrackTests
             $"Single access {original}, expanded with 3 trucks {three}, with 12 trucks {twelve}");
     }
 
+    // The same distance at both paces: long enough for every truck to meet every other one on the way.
+    [Trait("Category", "Slow")]
+    [Theory]
+    [InlineData(4, false, 12)]
+    [InlineData(16, false, 12)]
+    [InlineData(4, true, 12)]
+    [InlineData(16, true, 12)]
+    [InlineData(16, false, 20)] // Detours planned in a bay have to turn the rig as well.
+    public void CrowdedTrackKeepsServingBothMillsThroughALongRun(int pace, bool expanded, int count)
+    {
+        using var world = RoadTrafficTrack.Create();
+        world.QueueTuning(new Dictionary<string, double> { ["VehicleTimeScale"] = pace });
+        world.ExecutePendingCommands();
+        var logistics = world.Logistics;
+        foreach (var stack in logistics.Stacks) stack.Add(1000, 100000);
+        if (expanded) RoadTrafficTrack.Expand(world);
+        else
+            foreach (var (a, b) in new[] { (5, 7), (7, 199) }) {
+                world.QueueRoadPath(a, b, false, RoadPaving.Macadam);
+                world.ExecutePendingCommands();
+            }
+        RoadTrafficTrack.AddTraffic(world, count);
+        double Timber() => logistics.Stacks.Sum(s => (double)s.Volume) + world.DeliveredTimber +
+            logistics.Trucks.Sum(t => (double)(t.Vehicle?.CargoAmount ?? 0)) + logistics.Machines.Sum(m => (double)m.Cargo) -
+            logistics.Sites.Sum(s => (double)s.ExtractedVolume);
+        double timber = Timber();
+        int ticks = 28800 / pace, part = ticks / 6;
+        var received = logistics.Mills.Select(m => m.Received).ToArray();
+        for (int tick = 1; tick <= ticks; tick++) {
+            world.Update(1d / 30);
+            var road = logistics.Trucks.Select(t => t.Vehicle).Where(OnTheRoad).ToArray();
+            for (int i = 0; i < road.Length; i++)
+                for (int j = 0; j < i; j++)
+                    Assert.False(Touch(road[i], road[j]), $"Trucks {road[i].Id} and {road[j].Id} overlap in tick {tick}");
+            if (tick % part != 0) continue;
+            Assert.All(logistics.Mills, (m, i) => Assert.True(m.Received > received[i], $"Mill {i} stalled at {m.Received} before tick {tick}"));
+            received = logistics.Mills.Select(m => m.Received).ToArray();
+        }
+        Assert.Equal(timber, Timber(), 1);
+    }
+
+    // Rigs in or just leaving a bay stand beside the road.
+    private static bool OnTheRoad(Vehicle v)
+    {
+        if (v?.Kinematics == null || v.TransitArrived || v.DockQueued) return false;
+        double leg = v.RoutePosition % (v.Route.Length - 1);
+        return leg >= 1 && leg <= v.Route.Length - 2;
+    }
+
+    private static bool Touch(Vehicle a, Vehicle b)
+    {
+        foreach (var one in Boxes(a))
+            foreach (var other in Boxes(b))
+                if (!Apart(one, other) && !Apart(other, one)) return true;
+        return false;
+        static IEnumerable<(PlanPoint Centre, double Yaw, double Length, double Width)> Boxes(Vehicle v)
+        {
+            var profile = v.Kinematics.Profile;
+            for (int unit = 0; unit < v.Kinematics.Units.Count; unit++) {
+                var axles = profile.Axles.Where(x => x.Unit == unit).ToArray();
+                double rear = axles.Min(x => x.X - x.Radius), front = axles.Max(x => x.X + x.Radius);
+                var (axle, yaw) = v.Kinematics.Units[unit];
+                if (unit > 0) front = profile.Trailers[unit - 1].Length;
+                yield return (axle + PlanPoint.Forward(yaw) * ((rear + front) / 2), yaw, front - rear, axles[0].Track);
+            }
+        }
+        static bool Apart((PlanPoint Centre, double Yaw, double Length, double Width) a, (PlanPoint Centre, double Yaw, double Length, double Width) b)
+        {
+            PlanPoint f = PlanPoint.Forward(a.Yaw), l = PlanPoint.Left(a.Yaw), d = b.Centre - a.Centre;
+            double c = Math.Abs(Math.Cos(a.Yaw - b.Yaw)), s = Math.Abs(Math.Sin(a.Yaw - b.Yaw));
+            return Math.Abs(d.Dot(f)) >= (a.Length + b.Length * c + b.Width * s) / 2 ||
+                Math.Abs(d.Dot(l)) >= (a.Width + b.Length * s + b.Width * c) / 2;
+        }
+    }
+
     [Fact]
     public void YieldingTruckKeepsItsOrderAfterReload()
     {

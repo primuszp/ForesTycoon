@@ -104,9 +104,11 @@ namespace ForesTycoon
         {
             if (route == null || route.Length < (LocalCargo || Transit ? 1 : 2) || geometry != null && geometry.Last != route.Length - 1)
                 throw new ArgumentException("Replacement route geometry does not match.");
+            bool inBay = LocalCargo && RoutePosition % Math.Max(1, Route.Length - 1) == 0;
             Route = route; RoadRoute = geometry;
             Passing = null;
-            SteeringDriver?.NewLeg((long)Math.Floor(position / Math.Max(1, route.Length - 1)));
+            // Another leg number makes a rig in its bay turn to the new way out before it departs.
+            SteeringDriver?.NewLeg((long)Math.Floor(position / Math.Max(1, route.Length - 1)) + (inBay ? 1 : 0));
             RoutePosition = PreviousRoutePosition = position;
             RouteBlocked = false; wornTile = -1; Hold();
         }
