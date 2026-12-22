@@ -36,3 +36,5 @@ ForesTycoon/Assets/Licensed/
 # Downloaded Nature Sound FX archives must also stay private.
 **/[Nn]ature*[Ss]ound*[Ff][Xx]*.zip
 **/[Nn]ature*[Ss]ound*[Ff][Xx]*.unitypackage
+# Regenerated with the models in Assets/Models by tools/cad/build_models.py
+tools/cad/step/

@@ -12,9 +12,33 @@ namespace ForesTycoon
     // and 95 % of its build time, and the finished paper mill and biomass power plant. Review shots for their models.
     internal static class IndustryGalleryPreview
     {
+        // The rest of the game's own models, the small ones enlarged.
+        private static void Model(int i, Matrix4 at)
+        {
+            switch (i)
+            {
+                case 6: ModelParts.Put(at, "forestry-office"); break;
+                case 7: ModelParts.Put(at, "depot-shed"); break;
+                case 8: ModelParts.Put(Matrix4.CreateScale(.35f) * at, "forester-car"); break;
+                case 9: ModelParts.Put(Matrix4.CreateScale(.85f, .32f, .4f) * at, "fire-truck"); break;
+                case 10:
+                    for (int bay = 0; bay < 3; bay++)
+                    {
+                        var post = Matrix4.CreateScale(.2f) * Matrix4.CreateTranslation(-.9f + bay * .6f, 0, 0) * at;
+                        ModelParts.Put(post, "fence-post");
+                        ModelParts.Put(Matrix4.CreateScale(3, 1, 1) * post, bay == 2 ? "fence-fallen" : "fence-panel");
+                    }
+                    break;
+                default:
+                    foreach (string part in new[] { "post", "arm" })
+                        ModelParts.Put((part == "arm" ? Matrix4.CreateTranslation(0, .045f, .11f) : Matrix4.Identity) * Matrix4.CreateScale(2.4f) * at, "rail-barrier", part);
+                    break;
+            }
+        }
+
         internal static void Run(string name)
         {
-            const int width = 2100, height = 560;
+            const int width = 3000, height = 420;
             using var window = new NativeWindow(new NativeWindowSettings { StartVisible = false,
                 ClientSize = new(width, height), NumberOfSamples = 4, API = ContextAPI.OpenGL,
                 APIVersion = new(3, 3), Profile = ContextProfile.Core });
@@ -24,7 +48,7 @@ namespace ForesTycoon
                 GL.Viewport(0, 0, width, height); GL.Enable(EnableCap.DepthTest);
                 GL.ClearColor(0.86f, 0.82f, 0.74f, 1);
                 GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
-                string[] labels = { "Anyagra vár", "Épül 30%", "Épül 70%", "Épül 95%", "Papírgyár", "Erőmű" };
+                string[] labels = { "Anyagra vár", "Épül 30%", "Épül 70%", "Épül 95%", "Papírgyár", "Erőmű", "Erdészet", "Telephely", "Terepjáró", "Tűzoltóautó", "Vadkerítés", "Sorompó" };
                 const float spacing = 2.4f;
                 // The in-game isometric view: yaw 45 degrees, tilted down.
                 var view = Matrix4.CreateRotationZ(-MathF.PI / 4) * Matrix4.CreateRotationX(-MathF.PI / 3.2f);
@@ -41,6 +65,7 @@ namespace ForesTycoon
                 {
                     Vector3 at = along * i;
                     if (i < 4) ForestMachineRenderer.DrawWorks(at, 1, i > 0, i switch { 1 => .3f, 2 => .7f, 3 => .95f, _ => 0 });
+                    else if (i > 5) DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => Model(i, Matrix4.CreateTranslation(at)));
                     else ForestMachineRenderer.DrawIndustrialBuilding(new Sawmill { Position = at,
                         Kind = i == 4 ? ForestIndustry.PaperMill : ForestIndustry.PowerPlant }, 1);
                 }

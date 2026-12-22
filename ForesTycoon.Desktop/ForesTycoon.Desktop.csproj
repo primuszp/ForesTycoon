@@ -48,6 +48,7 @@
     <Content Include="../ForesTycoon/Assets/Audio/estate/*.wav" Link="Assets/Audio/estate/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../ForesTycoon/Assets/Wildlife/fish.glb" Link="Assets/Wildlife/fish.glb" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../ForesTycoon/Assets/Buildings/sawmill.glb" Link="Assets/Buildings/sawmill.glb" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../ForesTycoon/Assets/Models/*.glb" Link="Assets/Models/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../ForesTycoon/Assets/Wildlife/elk.glb" Link="Assets/Wildlife/elk.glb" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../ForesTycoon/Assets/Vehicles/log-truck.glb" Link="Assets/Vehicles/log-truck.glb" CopyToOutputDirectory="PreserveNewest" />
     <!-- Locally installed purchased models (git-ignored); optional, the game falls back without them. -->

@@ -146,14 +146,8 @@ namespace ForesTycoon
                 if (depotModel != null) { using var state = depotModel.BeginBatch(); depotModel.DrawStatic(hall, settings, state); }
                 else
                 {
-                    // Stand-in: a long shed with a dark gable roof and an open door toward the yard.
-                    Matrix4 frame = Matrix4.CreateTranslation(hall);
-                    DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
-                    {
-                        Box(frame, new Vector3(-tile * 0.85f, -tile * 0.4f, 0), new Vector3(tile * 0.85f, tile * 0.4f, tile * 0.38f), Color.FromArgb(178, 176, 170));
-                        Box(frame, new Vector3(-tile * 0.88f, -tile * 0.44f, tile * 0.38f), new Vector3(tile * 0.88f, tile * 0.44f, tile * 0.5f), Color.FromArgb(120, 62, 46));
-                        Box(frame, new Vector3(-tile * 0.3f, -tile * 0.41f, 0), new Vector3(tile * 0.3f, -tile * 0.39f, tile * 0.3f), Color.FromArgb(48, 48, 50));
-                    });
+                    Matrix4 frame = Matrix4.CreateScale(tile) * Matrix4.CreateTranslation(hall);
+                    DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => ModelParts.Put(frame, "depot-shed"));
                 }
                 // The yard: a gravel apron in front of the hall.
                 Matrix4 yard = Matrix4.CreateTranslation(depot.Position + new Vector3(0, -tile * 0.5f, 0.01f));
@@ -173,23 +167,9 @@ namespace ForesTycoon
             float tile = terrain.Map.TileWidth;
             foreach (var office in logistics.Offices)
             {
-                Matrix4 lodge = Matrix4.CreateTranslation(office.Position + new Vector3(0, tile * 0.4f, 0));
-                Matrix4 yard = Matrix4.CreateTranslation(office.Position + new Vector3(0, -tile * 0.5f, 0.01f));
-                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
-                {
-                    // Log walls, a stone plinth, a two-step green roof, the chimney and a white-green flag.
-                    Box(lodge, new Vector3(-tile * 0.62f, -tile * 0.36f, 0), new Vector3(tile * 0.62f, tile * 0.36f, tile * 0.08f), Color.FromArgb(128, 124, 116));
-                    Box(lodge, new Vector3(-tile * 0.6f, -tile * 0.34f, tile * 0.08f), new Vector3(tile * 0.6f, tile * 0.34f, tile * 0.42f), Color.FromArgb(150, 104, 62));
-                    Box(lodge, new Vector3(-tile * 0.68f, -tile * 0.42f, tile * 0.42f), new Vector3(tile * 0.68f, tile * 0.42f, tile * 0.5f), Color.FromArgb(52, 96, 58));
-                    Box(lodge, new Vector3(-tile * 0.5f, -tile * 0.26f, tile * 0.5f), new Vector3(tile * 0.5f, tile * 0.26f, tile * 0.6f), Color.FromArgb(44, 84, 50));
-                    Box(lodge, new Vector3(tile * 0.3f, tile * 0.05f, tile * 0.5f), new Vector3(tile * 0.4f, tile * 0.15f, tile * 0.72f), Color.FromArgb(110, 104, 98));
-                    Box(lodge, new Vector3(-tile * 0.12f, -tile * 0.35f, tile * 0.08f), new Vector3(tile * 0.12f, -tile * 0.33f, tile * 0.32f), Color.FromArgb(70, 46, 30));
-                    Box(lodge, new Vector3(-tile * 0.45f, -tile * 0.35f, tile * 0.2f), new Vector3(-tile * 0.25f, -tile * 0.33f, tile * 0.32f), Color.FromArgb(214, 226, 190));
-                    Box(lodge, new Vector3(tile * 0.25f, -tile * 0.35f, tile * 0.2f), new Vector3(tile * 0.45f, -tile * 0.33f, tile * 0.32f), Color.FromArgb(214, 226, 190));
-                    Box(yard, new Vector3(tile * 0.8f, -tile * 0.02f, 0), new Vector3(tile * 0.83f, tile * 0.01f, tile * 0.9f), Color.FromArgb(220, 220, 214));
-                    Box(yard, new Vector3(tile * 0.83f, -tile * 0.01f, tile * 0.72f), new Vector3(tile * 1.05f, tile * 0.0f, tile * 0.86f), Color.FromArgb(60, 140, 70));
-                    Box(yard, new Vector3(-tile * 0.95f, -tile * 0.45f, 0), new Vector3(tile * 0.95f, tile * 0.45f, 0.01f), Color.FromArgb(150, 141, 122));
-                });
+                Matrix4 lodge = Matrix4.CreateScale(tile) * Matrix4.CreateTranslation(office.Position + new Vector3(0, tile * 0.4f, 0));
+                if (RenderDevice.Visuals?.ShadowPass == true || RenderDevice.Visibility.SphereVisible(lodge.Row3.Xyz, tile * 1.6f))
+                    DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => ModelParts.Put(lodge, "forestry-office"));
                 int bay = 0;
                 foreach (var forester in office.Foresters)
                 {
@@ -220,21 +200,19 @@ namespace ForesTycoon
             return true;
         }
 
-        // A small dark-green four-by-four: body, cab glass, a roof rack and an amber beacon while working on site.
+        private static readonly string[] CarParts = ["body", "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "beacon"];
+
+        // The beacon is on only while the forester works on site; the wheels turn with the way covered.
         private static void DrawOffRoadCar(Vector3 at, Vector3 heading, bool working)
         {
             float s = MetreScale, angle = MathF.Atan2(heading.Y, heading.X);
-            Matrix4 frame = Matrix4.CreateRotationZ(angle) * Matrix4.CreateTranslation(at);
+            if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(at, 3 * s)) return;
+            Matrix4 frame = Matrix4.CreateScale(s) * Matrix4.CreateRotationZ(angle) * Matrix4.CreateTranslation(at);
+            float roll = Vector3.Dot(at, heading) / (.42f * s) % MathF.Tau;
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
-                Box(frame, new Vector3(-2.2f, -0.9f, 0.45f) * s, new Vector3(2.2f, 0.9f, 1.25f) * s, Color.FromArgb(46, 92, 58));
-                Box(frame, new Vector3(-1.6f, -0.85f, 1.25f) * s, new Vector3(1.0f, 0.85f, 1.95f) * s, Color.FromArgb(58, 108, 70));
-                Box(frame, new Vector3(0.6f, -0.86f, 1.3f) * s, new Vector3(1.02f, 0.86f, 1.85f) * s, Color.FromArgb(160, 196, 214));
-                Box(frame, new Vector3(-1.5f, -0.7f, 1.95f) * s, new Vector3(0.8f, 0.7f, 2.05f) * s, Color.FromArgb(40, 40, 42));
-                foreach (float x in new[] { -1.4f, 1.4f })
-                    foreach (float y in new[] { -0.95f, 0.75f })
-                        Box(frame, new Vector3(x - 0.42f, y, 0) * s, new Vector3(x + 0.42f, y + 0.2f, 0.84f) * s, Color.FromArgb(30, 30, 32));
-                if (working) Box(frame, new Vector3(-0.2f, -0.2f, 2.05f) * s, new Vector3(0.2f, 0.2f, 2.35f) * s, Color.FromArgb(240, 170, 40));
+                foreach (string part in CarParts)
+                    if (working || part != "beacon") ModelParts.Put(frame, "forester-car", part, roll: part[0] == 'w' ? roll : 0);
             });
         }
 
@@ -733,10 +711,7 @@ namespace ForesTycoon
             {
                 foreach (float x in new[] { -2.2f, 2.2f })
                     foreach (float y in new[] { -1.1f, 1.1f })
-                    {
-                        Box(placement, new Vector3(x - 0.07f, y - 0.07f, 0) * s, new Vector3(x + 0.07f, y + 0.07f, 1.4f) * s, Color.FromArgb(150, 112, 70));
-                        Box(placement, new Vector3(x - 0.09f, y - 0.09f, 1.4f) * s, new Vector3(x + 0.09f, y + 0.09f, 1.7f) * s, Color.FromArgb(240, 140, 40));
-                    }
+                        ModelParts.Put(Matrix4.CreateScale(s) * Matrix4.CreateTranslation(x * s, y * s, 0) * placement, "stack-stake");
             });
         }
 
@@ -937,41 +912,10 @@ namespace ForesTycoon
         /// <summary>Paper mill (plaster halls, pulp silos) or biomass power plant (brick boiler house, stack, chip heap).</summary>
         internal static void DrawIndustrialBuilding(Sawmill plant, float tile)
         {
-            bool power = plant.Kind == ForestIndustry.PowerPlant;
             var frame = Matrix4.CreateScale(tile) * Matrix4.CreateTranslation(plant.Position);
-            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
-                Box(frame, new(-.91f, -.88f, 0), new(.91f, .88f, .03f), Apron);
-                if (power) {
-                    // Boiler house with a turbine hall annex.
-                    Box(frame, new(-.78f, -.2f, .03f), new(.05f, .58f, .62f), Brick);
-                    Gable(frame, new(-.82f, -.24f, .62f), new(.09f, .62f, .78f), Slate);
-                    Box(frame, new(.05f, -.05f, .03f), new(.62f, .5f, .36f), Color.FromArgb(188, 176, 150));
-                    Gable(frame, new(.03f, -.09f, .36f), new(.66f, .54f, .46f), Slate);
-                    for (int i = 0; i < 3; i++) Box(frame, new(-.66f + .26f * i, -.205f, .3f), new(-.56f + .26f * i, -.2f, .48f), Color.FromArgb(70, 76, 80));
-                    // Tall stack with a light band and a soot cap.
-                    Cylinder(frame, new(.42f, .7f, .03f), .09f, 1.55f, Color.FromArgb(166, 104, 80), .065f);
-                    Cylinder(frame, new(.42f, .7f, 1.3f), .074f, .12f, Color.FromArgb(226, 216, 196), .07f);
-                    Cylinder(frame, new(.42f, .7f, 1.56f), .066f, .04f, Color.FromArgb(62, 60, 58), .066f);
-                    // Wood-chip heap fed by a conveyor.
-                    Cylinder(frame, new(-.4f, -.58f, .03f), .32f, .26f, Color.FromArgb(168, 128, 78), .02f, 12);
-                    Box(frame, new(-.16f, -.48f, .22f), new(.04f, -.42f, .25f), Steel);
-                    Box(frame, new(.0f, -.46f, .03f), new(.02f, -.44f, .24f), Steel);
-                } else {
-                    // Paper machine hall, a lower finishing hall and the pulp silos.
-                    Box(frame, new(-.82f, -.1f, .03f), new(.38f, .6f, .46f), Plaster);
-                    Gable(frame, new(-.86f, -.14f, .46f), new(.42f, .64f, .62f), Slate);
-                    for (int i = 0; i < 4; i++) Box(frame, new(-.72f + .28f * i, -.105f, .2f), new(-.6f + .28f * i, -.1f, .36f), Color.FromArgb(96, 120, 124));
-                    Box(frame, new(-.82f, -.62f, .03f), new(-.1f, -.1f, .28f), Color.FromArgb(198, 186, 156));
-                    Gable(frame, new(-.85f, -.65f, .28f), new(-.07f, -.07f, .38f), Slate);
-                    Box(frame, new(-.6f, -.625f, .03f), new(-.36f, -.62f, .22f), Color.FromArgb(82, 84, 82));
-                    for (int i = 0; i < 2; i++) {
-                        Cylinder(frame, new(.2f + .26f * i, -.42f, .03f), .11f, .72f, Color.FromArgb(196, 198, 192), .11f);
-                        Cylinder(frame, new(.2f + .26f * i, -.42f, .75f), .11f, .06f, Color.FromArgb(150, 156, 152), .02f);
-                    }
-                    Cylinder(frame, new(.62f, .52f, .03f), .06f, 1.05f, Color.FromArgb(176, 170, 160), .05f);
-                    Cylinder(frame, new(.62f, .52f, .9f), .055f, .08f, SafetyOrange, .052f);
-                }
-            });
+            if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(plant.Position, tile * 2)) return;
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
+                ModelParts.Put(frame, plant.Kind == ForestIndustry.PowerPlant ? "power-plant" : "paper-mill"));
         }
 
         public void Dispose()

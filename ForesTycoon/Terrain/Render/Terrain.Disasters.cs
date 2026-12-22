@@ -144,31 +144,13 @@ namespace ForesTycoon
                 heading = next - position; position = Vector3.Lerp(position, next, progress);
                 if (heading.LengthSquared > 1e-6f) heading = heading.Normalized();
             }
-            var right = new Vector3(-heading.Y, heading.X, 0);
-            var forward = heading * (TruckLengthMetres * metre * .5f);
-            right *= TruckWidthMetres * metre * .5f;
-            float height = TruckHeightMetres * metre;
-            Box(position, forward, right, height, Color.FromArgb(255, 196, 36, 30));
-            // The cab's white stripe and the blue light on top, blinking on the way to a fire.
-            Box(position + forward * .7f + new Vector3(0, 0, height * .55f), forward * .25f, right * 1.01f, height * .2f, Color.FromArgb(255, 236, 232, 224));
-            if (truck.Phase == FireTruckPhase.Driving && (int)(time * 3) % 2 == 0)
-                Box(position + new Vector3(0, 0, height), forward * .12f, right * .3f, height * .18f, Color.FromArgb(255, 70, 140, 255));
-        }
-
-        private static void Box(Vector3 bottom, Vector3 forward, Vector3 right, float height, Color colour)
-        {
-            var up = new Vector3(0, 0, height);
-            Vector3 a = bottom - forward - right, b = bottom + forward - right, c = bottom + forward + right, d = bottom - forward + right;
-            DynamicPrimitiveBatch.Color4(colour);
-            Quad(a + up, b + up, c + up, d + up);
-            DynamicPrimitiveBatch.Color4(Color.FromArgb(colour.A, colour.R * 3 / 4, colour.G * 3 / 4, colour.B * 3 / 4));
-            Quad(a, b, b + up, a + up); Quad(b, c, c + up, b + up); Quad(c, d, d + up, c + up); Quad(d, a, a + up, d + up);
-            // Closed underneath too: the stripe and the blue light sit above the ground.
-            Quad(a, d, c, b);
-            static void Quad(Vector3 p, Vector3 q, Vector3 r, Vector3 s)
-            {
-                DynamicPrimitiveBatch.Vertex3(p); DynamicPrimitiveBatch.Vertex3(q); DynamicPrimitiveBatch.Vertex3(r); DynamicPrimitiveBatch.Vertex3(s);
-            }
+            var frame = new Matrix4(new Vector4(heading * (TruckLengthMetres * metre * .5f), 0),
+                new Vector4(new Vector3(-heading.Y, heading.X, 0).Normalized() * (TruckWidthMetres * metre * .5f), 0),
+                new Vector4(0, 0, TruckHeightMetres * metre, 0), new Vector4(position, 1));
+            ModelParts.Put(frame, "fire-truck", "body");
+            // The light on top blinks on the way to a fire.
+            bool lit = truck.Phase == FireTruckPhase.Driving && (int)(time * 3) % 2 == 0;
+            ModelParts.Put(frame, "fire-truck", "lamp", lit ? Color.FromArgb(70, 140, 255) : Color.FromArgb(48, 72, 112));
         }
     }
 }

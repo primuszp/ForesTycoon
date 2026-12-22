@@ -13,6 +13,7 @@ public class RailwayRenderingTests
         var environment = new RenderEnvironment(backend);
         using var active = environment.Activate();
         using var resources = environment;
+        Models.ModelRenderBackends.Create = _ => new NoModels();
         RenderDevice.Initialize();
         RenderDevice.SetCamera(Matrix4.CreateScale(.02f));
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
@@ -53,7 +54,7 @@ public class RailwayRenderingTests
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
         using var terrain = new Terrain(map, deferGeometry: true);
         var track = new RailwayTrack(terrain, [136, bend, 153]);
-        var wagon = track.Train(0).Wagon.Row3.Xyz;
+        var wagon = track.Train(0).Wagon.Body.Row3.Xyz;
         var view = new IsometricCamera().CreateViewMatrix();
         Assert.True(Vector3.TransformPosition(track.Shed.Row3.Xyz, view).Z < Vector3.TransformPosition(wagon, view).Z);
     }
@@ -80,14 +81,14 @@ public class RailwayRenderingTests
         var start = vertices.Where(v => Math.Abs(v.Position.X + 2) < .001f).ToArray();
         var finish = vertices.Where(v => Math.Abs(v.Position.Y - 8) < .001f).ToArray();
         var (engine, wagon) = track.Train(1);
-        Assert.Contains(start, v => v.Position.Y < .5f && v.Position.Z == wagon.Row3.Z);
-        Assert.Contains(start, v => v.Position.Y > .5f && v.Position.Z == wagon.Row3.Z);
-        Assert.Contains(finish, v => v.Position.X < 5.5f && v.Position.Z == engine.Row3.Z);
-        Assert.Contains(finish, v => v.Position.X > 5.5f && v.Position.Z == engine.Row3.Z);
-        Assert.True(engine.Row0.Y > engine.Row0.X && wagon.Row0.X > wagon.Row0.Y);
-        Assert.True(engine.Row3.X > wagon.Row3.X && engine.Row3.Y > wagon.Row3.Y);
-        Assert.InRange(engine.Row3.Z, 8.01f, 9);
-        Assert.Equal(engine.Row3.Z, wagon.Row3.Z, 4);
+        Assert.Contains(start, v => v.Position.Y < .5f && v.Position.Z == wagon.Body.Row3.Z);
+        Assert.Contains(start, v => v.Position.Y > .5f && v.Position.Z == wagon.Body.Row3.Z);
+        Assert.Contains(finish, v => v.Position.X < 5.5f && v.Position.Z == engine.Body.Row3.Z);
+        Assert.Contains(finish, v => v.Position.X > 5.5f && v.Position.Z == engine.Body.Row3.Z);
+        Assert.True(engine.Body.Row0.Y > engine.Body.Row0.X && wagon.Body.Row0.X > wagon.Body.Row0.Y);
+        Assert.True(engine.Body.Row3.X > wagon.Body.Row3.X && engine.Body.Row3.Y > wagon.Body.Row3.Y);
+        Assert.InRange(engine.Body.Row3.Z, 8.01f, 9);
+        Assert.Equal(engine.Body.Row3.Z, wagon.Body.Row3.Z, 4);
     }
 
     // The track is laid tile by tile from the network; the sleepers stay where the line's own track had them.
@@ -143,11 +144,18 @@ public class RailwayRenderingTests
         var track = new RailwayTrack(terrain, [136, 137]);
         var start = track.Train(0);
         var finish = track.Train(1);
-        Assert.True(start.Wagon.Row3.Y < finish.Wagon.Row3.Y);
-        Assert.True(start.Engine.Row3.Y < finish.Engine.Row3.Y);
-        Assert.InRange(start.Wagon.Row3.Y, 0, 1);
-        Assert.InRange(finish.Engine.Row3.Y, 5, 6);
-        Assert.InRange(start.Engine.Row3.Y - start.Wagon.Row3.Y, 3.9f, 5);
-        Assert.Equal(start.Engine.Row3.Y - start.Wagon.Row3.Y, finish.Engine.Row3.Y - finish.Wagon.Row3.Y, 4);
+        Assert.True(start.Wagon.Body.Row3.Y < finish.Wagon.Body.Row3.Y);
+        Assert.True(start.Engine.Body.Row3.Y < finish.Engine.Body.Row3.Y);
+        Assert.InRange(start.Wagon.Body.Row3.Y, 0, 1);
+        Assert.InRange(finish.Engine.Body.Row3.Y, 5, 6);
+        Assert.InRange(start.Engine.Body.Row3.Y - start.Wagon.Body.Row3.Y, 3.9f, 5);
+        Assert.Equal(start.Engine.Body.Row3.Y - start.Wagon.Body.Row3.Y, finish.Engine.Body.Row3.Y - finish.Wagon.Body.Row3.Y, 4);
+    }
+
+    private sealed class NoModels : Models.IModelRenderBackend
+    {
+        public Models.IModelRenderBatch BeginBatch() => null!;
+        public void Draw(Models.AnimatedGlbModel.Pose pose, Matrix4 transform, in Models.ModelRenderFrame frame, ReadOnlySpan<int> order, Models.IModelRenderBatch batch) { }
+        public void Dispose() { }
     }
 }
