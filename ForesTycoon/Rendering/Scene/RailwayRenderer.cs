@@ -181,19 +181,14 @@ internal sealed class RailwayRenderer : IDisposable
     private static void Timber(Matrix4 frame, float fill, float diameter)
     {
         const float deck = .148f;
-        // Alternating rows of four and three, with the smaller load nestled in the row below.
-        int count = (int)Math.Ceiling(14 * fill);
-        float size = LogBundle.Size(diameter * WorldScale.MetresToWorld * .5f / (.032f * frame.Row1.Xyz.Length), out int bundle);
+        const float nominal = .032f;
+        float ratio = diameter > 0 ? diameter * WorldScale.MetresToWorld * .5f / (nominal * frame.Row1.Xyz.Length) : 1;
+        int count = (int)Math.Ceiling(LogBundle.Trunks(14, ratio, out float size) * fill);
         for (int i = 0; i < count; i++)
         {
-            int row = i / 7 * 2 + (i % 7 >= 4 ? 1 : 0);
-            float y = (i % 7 < 4 ? i % 7 - 1.5f : i % 7 - 5) * .064f;
-            float z = deck + .032f + row * .055f;
+            var at = LogBundle.Packed(8 * nominal, nominal * size, i);
             float end = .302f - .009f * (i % 3); // inside the end walls
-            for (int piece = 0; piece < bundle; piece++) {
-                var o = LogBundle.Offset(bundle, piece) * .032f;
-                ForestMachineRenderer.RoundLog(frame, new(-end, y + o.Y, z + o.Z), new(end, y + o.Y, z + o.Z), .032f * size, i + piece);
-            }
+            ForestMachineRenderer.RoundLog(frame, new(-end, at.X, deck + at.Y), new(end, at.X, deck + at.Y), nominal * size, i);
         }
     }
 

@@ -22,6 +22,27 @@ internal static class LogBundle
         return new(0, MathF.Cos(angle) * distance, MathF.Sin(angle) * distance);
     }
 
+    /// <summary>A trunk of a load between stakes: rows from the deck up, each lying in the hollows of the one below.</summary>
+    /// <returns>Sideways place from the middle, and height of the centre above the deck.</returns>
+    internal static Vector2 Packed(float width, float radius, int index)
+    {
+        int full = Math.Max(1, (int)(width / (2 * radius) + .001f));
+        // A row that has a trunk's half to spare holds as many as the one below it, shifted.
+        int second = width >= (2 * full + 1) * radius ? full : Math.Max(1, full - 1);
+        int pair = index / (full + second), place = index % (full + second), row = pair * 2 + (place >= full ? 1 : 0);
+        if (place >= full) place -= full;
+        float shift = second == full && full > 1 ? row % 2 == 0 ? -.5f : .5f : 0;
+        float middle = ((row % 2 == 0 ? full : second) - 1) * .5f;
+        return new((place - middle + shift) * 2 * radius, radius + row * radius * (full > 1 ? MathF.Sqrt(3) : 2));
+    }
+
+    /// <summary>Trunk radius to draw and how many trunks make up the wood of <paramref name="places"/> nominal logs.</summary>
+    internal static int Trunks(int places, float ratio, out float size)
+    {
+        size = Math.Clamp(ratio, .3f, 1.2f);
+        return Math.Max(1, (int)MathF.Round(places / (size * size)));
+    }
+
     /// <summary>Size of a log that pops into its place: it grows fast, overshoots a little and settles.</summary>
     internal static float Pop(float progress)
     {

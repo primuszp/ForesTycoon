@@ -112,6 +112,29 @@ partial class ForestryLogistics
         return (new PlanPoint(axle.X / WorldScale.MetresToWorld, axle.Y / WorldScale.MetresToWorld), Math.Atan2(facing.Y, facing.X));
     }
 
+    // Beside the stack on the landing, never on the road: the crane swings between the pile and its own deck.
+    private (PlanPoint Axle, double Yaw)? ForwarderLanding(ForestMachine machine, ForestMachineState work, double travel)
+    {
+        var stack = work == ForestMachineState.Loading ? machine.Source : StackAt(machine.Destination);
+        if (stack == null) return null;
+        int index = ForwarderLoading.Count(stack.Volume) - (work == ForestMachineState.Loading ? 1 : 0);
+        var (at, heading) = TimberFrames.Dock(terrain, stack.Tile, Math.Clamp(index, 0, 125), new((float)Math.Cos(travel), (float)Math.Sin(travel)));
+        return (new PlanPoint(at.X / WorldScale.MetresToWorld, at.Y / WorldScale.MetresToWorld), Math.Atan2(heading.Y, heading.X));
+    }
+
+    /// <summary>Half the way over to the landing on the tile before it, when the road runs straight up to it.</summary>
+    private PlanPoint PullOver(ForestMachine machine)
+    {
+        int n = machine.Path.Length;
+        if (n < 3 || machine.Kind != ForestMachineKind.Forwarder || machine.Goal is not (ForestMachineState.Loading or ForestMachineState.Unloading) ||
+            machine.Path[n - 1] - machine.Path[n - 2] != machine.Path[n - 2] - machine.Path[n - 3] || !terrain.IsRoadTile(machine.Path[n - 2])) return default;
+        Vector2 last = DrivingCentre(machine.Path[n - 1]).Xy, along = (last - DrivingCentre(machine.Path[n - 2]).Xy).Normalized();
+        if (ForwarderLanding(machine, machine.Goal, Math.Atan2(along.Y, along.X)) is not { } dock) return default;
+        var aside = new Vector2((float)dock.Axle.X, (float)dock.Axle.Y) * WorldScale.MetresToWorld - last;
+        aside -= along * Vector2.Dot(aside, along);
+        return new PlanPoint(aside.X, aside.Y) * (.5 / WorldScale.MetresToWorld);
+    }
+
     private bool ReachProcessorStem(ForestMachine machine, ProcessorStem target, double dt)
     {
         const double scale = WorldScale.MetresToWorld;

@@ -293,12 +293,15 @@ namespace ForesTycoon
                 if (visualRig == null && machine.Kind == ForestMachineKind.Forwarder && work.State is ForestMachineState.Loading or ForestMachineState.Unloading)
                 {
                     int stackTile = work.StackTile;
-                    StackPlace(terrain.Map, stackTile, out Vector2 stackAt, out heading);
-                    terrain.Map.TryGetTileCenter(machine.Tile, out Vector3 dock);
-                    Vector2 across = stackAt - dock.Xy;
-                    if (across.LengthSquared > .01f) across.Normalize();
-                    float pileOffset = ForwarderLoading.Slot(TimberHandlingPose.StackIndex(work), false).X * MetreScale;
-                    point = dock.Xy + heading * (1.2f + pileOffset) + across * .35f;
+                    if (work.MillPosition == null) (point, heading) = TimberFrames.Dock(terrain.Map, stackTile, TimberHandlingPose.StackIndex(work), Vector2.UnitX);
+                    else {
+                        StackPlace(terrain.Map, stackTile, out Vector2 stackAt, out heading);
+                        terrain.Map.TryGetTileCenter(machine.Tile, out Vector3 dock);
+                        Vector2 across = stackAt - dock.Xy;
+                        if (across.LengthSquared > .01f) across.Normalize();
+                        float pileOffset = ForwarderLoading.Slot(TimberHandlingPose.StackIndex(work), false, true).X * MetreScale;
+                        point = dock.Xy + heading * (1.2f + pileOffset) + across * .35f;
+                    }
                 }
                 Matrix4 placement = Placement(terrain, point, heading, machine.Kind == ForestMachineKind.Forwarder ? 2.2f : 1.4f);
                 frame?.Place(machine.Id, placement.Row3.Xyz);
@@ -332,7 +335,7 @@ namespace ForesTycoon
                 if (visualRig != null) RigRenderer.Wheels(visualRig, terrain.Map, displayPose, animationScale: ActorAnimationEvents.Time(profile, ActorAnimationEvents.Wheels(machine.Kind), 1));
                 if (machine.Upkeep.Broken) BreakdownSign(placement.Row3.Xyz, (float)machine.Upkeep.RepairLeft);
                 if (machine.Kind == ForestMachineKind.Harvester) DrawProcessorLoad(work.BunkVolume, TimberHandlingPose.ProcessorLoadFrame(placement, work.State),
-                    work.State == ForestMachineState.Felling && work.ProcessorStem is { Standing: false, FallRemaining: <= 0 }, work.LogDiameter);
+                    work.State == ForestMachineState.Felling && work.ProcessorStem is { Standing: false, FallRemaining: <= 0 } fed ? fed.Id : null, work.LogDiameter);
                 else DrawLoad(work.BunkVolume, trailer, work.LogDiameter);
             }
             probe?.Invoke("forest-machines.vehicles", false);
@@ -508,6 +511,8 @@ namespace ForesTycoon
 
         private readonly Dictionary<ulong, (ProcessorStem Stem, float Bunk)> movingStems = new();
         private readonly Dictionary<ulong, TimberHandlingPose> groundGrips = new();
+        /// <summary>The piece just cut off, on its way from the saw to the pile beside the machine.</summary>
+        private readonly Dictionary<ulong, (Vector3 Centre, Vector3 Axis, float Progress)> cutPieces = new();
 
         private void DrawProcessorHead(Terrain terrain, Matrix4 front, ProcessorStem stem, MachineModel model = null, float time = 0)
         {
@@ -596,6 +601,9 @@ namespace ForesTycoon
             for (int i = 0; i < ForwarderLoading.Count(volume); i++) DrawLog(trailer, ForwarderLoading.Slot(i, true), ForwarderLoading.LogFraction(volume, i), diameter);
         }
 
+        /// <summary>The share of the next piece's feeding time in which the last one reaches the pile.</summary>
+        private const float PieceRoll = .45f;
+
         /// <summary>How much of the log now passing through the head has come out, 0-1.</summary>
         internal static float FedPiece(float bunk) => ForwarderLoading.Count(bunk) is var count && count == 0 ? 0
             : ForwarderLoading.LogFraction(bunk, count - 1) is var part && part < 1 ? part : 0;
@@ -605,6 +613,7 @@ namespace ForesTycoon
         {
             var size = tree.Dimensions; var axis = tip - butt; float remaining = axis.Length; axis /= remaining;
             float length = Math.Min(remaining * .92f, size.Height * .55f * WorldScale.MetresToWorld), whole = size.Height * .55f * WorldScale.MetresToWorld;
+            tip += axis * (whole * .1f);   // the leader stands out beyond the topmost usable wood
             float radius = Math.Min(size.CrownRadius * .8f * WorldScale.MetresToWorld, .5f * whole);
             bool conifer = tree.Species is ForestSpecies.Spruce or ForestSpecies.Pine or ForestSpecies.Larch;
             var colour = conifer ? Color.FromArgb(38, 70, 40) : Color.FromArgb(74, 104, 46);
@@ -627,11 +636,24 @@ namespace ForesTycoon
             }
         }
 
-        private void DrawProcessorLoad(float volume, Matrix4 chassis, bool feeding, float diameter)
+        private void DrawProcessorLoad(float volume, Matrix4 chassis, ulong? feeding, float diameter)
         {
-            for (int i = 0; i < ForwarderLoading.Count(volume); i++) {
-                if (feeding && ForwarderLoading.LogFraction(volume, i) < 1) break;
+            int count = ForwarderLoading.Count(volume);
+            if (feeding != null && count > 0 && ForwarderLoading.LogFraction(volume, count - 1) < 1) count--;
+            for (int i = 0; i < count; i++) {
                 var slot = TimberHandlingPose.ProcessorSlot(i);
+                if (i == count - 1 && feeding is { } stem && cutPieces.TryGetValue(stem, out var piece)) {
+                    // It drops from the head, turns and rolls up to the others.
+                    float t = TimberHandlingPose.Ease(piece.Progress);
+                    var rest = chassis.Row0.Xyz;
+                    if (Vector3.Dot(rest, piece.Axis) < 0) rest = -rest;
+                    var axis = Vector3.Lerp(piece.Axis, rest, t).Normalized();
+                    var side = Vector3.Cross(Vector3.UnitZ, axis).Normalized();
+                    var centre = Vector3.Lerp(piece.Centre, Vector3.TransformPosition(slot * MetreScale, chassis), t)
+                        + Vector3.UnitZ * (.35f * MetreScale * MathF.Sin(MathF.PI * t));
+                    DrawLog(new(new Vector4(axis, 0), new Vector4(side, 0), new Vector4(Vector3.Cross(axis, side), 0), new Vector4(centre, 1)), Vector3.Zero, 1, diameter);
+                    continue;
+                }
                 DrawLog(chassis, slot, ForwarderLoading.LogFraction(volume, i), diameter);
             }
         }
@@ -641,6 +663,7 @@ namespace ForesTycoon
         {
             movingStems.Clear();
             groundGrips.Clear();
+            cutPieces.Clear();
             foreach (var m in logistics.Machines)
                 if (m.WorkPresentation.Current is { State: ForestMachineState.Felling, ProcessorStem: { Standing: false } stem })
                     movingStems[stem.Id] = (stem, m.WorkPresentation.Current.Value.BunkVolume);
@@ -653,7 +676,7 @@ namespace ForesTycoon
             foreach (var mill in logistics.Mills) {
                 double stock = inventory == null ? mill.Stock : inventory.Mills.GetValueOrDefault(mill.TileId).Stock;
                 if (stock <= .0001) continue;
-                DrawPile(MillPile(terrain, mill.Position), (float)stock, mill.LogDiameter, mill.TileId);
+                DrawPile(MillPile(terrain, mill.Position), (float)stock, mill.LogDiameter, mill.TileId, yard: true);
             }
             void DrawStack(int tile, float volume)
             {
@@ -689,9 +712,15 @@ namespace ForesTycoon
                             // The head strips the branches: they stay only on the part it has not reached.
                             StemCrown(log.Tree, butt, tip);
                             // The piece being measured off comes out behind the head, until it is cut and laid on the pile.
-                            if (stem.FallRemaining <= 0) butt -= along * (FedPiece(moving.Bunk) * 5 * MetreScale);
+                            if (stem.FallRemaining <= 0) {
+                                float fed = FedPiece(moving.Bunk);
+                                // Only a piece this stem has finished rolls away; one carried over from the last tree already lies there.
+                                if (fed < PieceRoll && ForestTree.Volume(log.Tree.Dimensions) - log.Volume > fed * ForwarderLoading.LogVolume + .001f)
+                                    cutPieces[stem.Id] = (butt - along * (2.5f * MetreScale), along, fed / PieceRoll);
+                                butt -= along * (fed * 5 * MetreScale);
+                            }
                         }
-                        if (tip != butt) RoundLog(Matrix4.Identity, butt, tip, radius, unchecked((int)log.Tree.Seed));
+                        if (tip != butt) RoundLog(Matrix4.Identity, butt, tip, radius, unchecked((int)log.Tree.Seed), .4f);
                     }
                 });
             if (patch.UnattributedTimber > 0) {
@@ -709,8 +738,8 @@ namespace ForesTycoon
             float s = MetreScale;
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
-                foreach (float x in new[] { -2.2f, 2.2f })
-                    foreach (float y in new[] { -1.1f, 1.1f })
+                foreach (float x in new[] { -2.7f, 8.1f })
+                    foreach (float y in new[] { -1.45f, 1.45f })
                         ModelParts.Put(Matrix4.CreateScale(s) * Matrix4.CreateTranslation(x * s, y * s, 0) * placement, "stack-stake");
             });
         }
@@ -752,11 +781,11 @@ namespace ForesTycoon
                 if (Misfit(i) <= best + .25f && (chosen < 0 || draw < pick)) { chosen = i; pick = draw; }
             }
             // Never wider than the bay's own ground, so neighbours and the road stay clear.
-            across = Math.Min(trunk / PileShapes[chosen].Diameter, 3.1f / PileShapes[chosen].Width);
+            across = Math.Min(trunk / PileShapes[chosen].Diameter, 2.55f / PileShapes[chosen].Width);
             return chosen;
         }
 
-        private void DrawPile(Matrix4 placement, float volume, float diameter, int seed)
+        private void DrawPile(Matrix4 placement, float volume, float diameter, int seed, bool yard = false)
         {
             if (!pilesTried) {
                 pilesTried = true;
@@ -779,20 +808,20 @@ namespace ForesTycoon
                 int shape = PileShape(diameter, seed + bay, out float across);
                 if (pileModels[shape] is not { } pile) break;
                 pile.Renderer.Draw(pile.Pose, Matrix4.CreateTranslation(-pile.Base) * Axis * Matrix4.CreateScale(5 / PileShapes[shape].Length * MetreScale, across * MetreScale, across * MetreScale)
-                    * Matrix4.CreateTranslation(bay * 5.4f * MetreScale, 0, 0) * placement, frameSettings, sourceMaterial: true);
+                    * Matrix4.CreateTranslation((ForwarderLoading.Slot(first, false, yard) - ForwarderLoading.Slot(0, false)) * MetreScale) * placement, frameSettings, sourceMaterial: true);
             }
-            for(int i=first;i<count;i++) DrawLog(placement, ForwarderLoading.Slot(i, false), ForwarderLoading.LogFraction(volume, i), diameter);
+            for(int i=first;i<count;i++) DrawLog(placement, ForwarderLoading.Slot(i, false, yard), ForwarderLoading.LogFraction(volume, i), diameter);
         }
 
         /// <summary>A round log: an eight-sided bark mantle with light cut ends, from <paramref name="a"/> to <paramref name="b"/>.</summary>
-        internal static void RoundLog(Matrix4 frame, Vector3 a, Vector3 b, float radius, int seed)
+        internal static void RoundLog(Matrix4 frame, Vector3 a, Vector3 b, float radius, int seed, float taper = 1)
         {
             Vector3 axis = (b - a).Normalized();
             Vector3 u = Vector3.Cross(axis, Vector3.UnitZ).LengthSquared > 1e-6f ? Vector3.Cross(axis, Vector3.UnitZ).Normalized() : Vector3.UnitY;
             Vector3 v = Vector3.Cross(u, axis);
             Vector3 P(Vector3 p) => Vector3.TransformPosition(p, frame);
-            Color bark = (seed % 3) switch { 0 => Color.FromArgb(104, 74, 48), 1 => Color.FromArgb(92, 64, 42), _ => Color.FromArgb(116, 84, 54) };
-            Color wood = (seed % 2) == 0 ? Color.FromArgb(222, 184, 132) : Color.FromArgb(208, 166, 112);
+            Color bark = (seed % 3) switch { 0 => Color.FromArgb(112, 70, 46), 1 => Color.FromArgb(102, 64, 42), _ => Color.FromArgb(122, 78, 52) };
+            Color wood = (seed % 2) == 0 ? Color.FromArgb(230, 158, 120) : Color.FromArgb(218, 146, 108);
             const int Sides = 8;
             for (int i = 0; i < Sides; i++)
             {
@@ -801,21 +830,24 @@ namespace ForesTycoon
                 // Faces toward the sky are lighter: simple shading without normals.
                 float light = 0.75f + 0.3f * Vector3.Dot(((o0 + o1) * 0.5f).Normalized(), Vector3.UnitZ);
                 DynamicPrimitiveBatch.Color4(Color.FromArgb((int)Math.Min(255, bark.R * light), (int)Math.Min(255, bark.G * light), (int)Math.Min(255, bark.B * light)));
-                DynamicPrimitiveBatch.Vertex3(P(a + o0)); DynamicPrimitiveBatch.Vertex3(P(b + o0));
-                DynamicPrimitiveBatch.Vertex3(P(b + o1)); DynamicPrimitiveBatch.Vertex3(P(a + o1));
+                DynamicPrimitiveBatch.Vertex3(P(a + o0)); DynamicPrimitiveBatch.Vertex3(P(b + o0 * taper));
+                DynamicPrimitiveBatch.Vertex3(P(b + o1 * taper)); DynamicPrimitiveBatch.Vertex3(P(a + o1));
             }
             DynamicPrimitiveBatch.Color4(wood);
-            foreach (var end in new[] { a, b })
+            float rim = radius;
+            foreach (var end in new[] { a, b }) {
                 for (int i = 0; i < Sides; i += 2)
                 {
                     float a0 = i * MathF.Tau / Sides, a1 = (i + 1) * MathF.Tau / Sides, a2 = (i + 2) * MathF.Tau / Sides;
                     // The cut face meets the bark ring exactly: an offset cap leaves a seam to look into.
                     Vector3 c = end;
                     DynamicPrimitiveBatch.Vertex3(P(c));
-                    DynamicPrimitiveBatch.Vertex3(P(c + (u * MathF.Cos(a0) + v * MathF.Sin(a0)) * radius));
-                    DynamicPrimitiveBatch.Vertex3(P(c + (u * MathF.Cos(a1) + v * MathF.Sin(a1)) * radius));
-                    DynamicPrimitiveBatch.Vertex3(P(c + (u * MathF.Cos(a2) + v * MathF.Sin(a2)) * radius));
+                    DynamicPrimitiveBatch.Vertex3(P(c + (u * MathF.Cos(a0) + v * MathF.Sin(a0)) * rim));
+                    DynamicPrimitiveBatch.Vertex3(P(c + (u * MathF.Cos(a1) + v * MathF.Sin(a1)) * rim));
+                    DynamicPrimitiveBatch.Vertex3(P(c + (u * MathF.Cos(a2) + v * MathF.Sin(a2)) * rim));
                 }
+                rim = radius * taper;
+            }
         }
 
         private static void Wheel(Matrix4 frame, Vector3 centre, float radius, float halfWidth, Color colour) =>

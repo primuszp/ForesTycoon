@@ -58,8 +58,10 @@ namespace ForesTycoon
                             Billboard(at, mote);
                         }
                     }
-                foreach (var truck in disasters.Trucks) Truck(truck, metre, time);
             });
+            // Solid, unlike the rest: its far side must not show through.
+            using (RenderDevice.CreateStateScope().DepthWrite(true))
+                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => { foreach (var truck in disasters.Trucks) Truck(truck, metre, time); });
             DisasterElementsDrawn = disasters.Fires.Count + swarms + disasters.Trucks.Count;
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () => {
                 DynamicPrimitiveBatch.Color4(Color.FromArgb(200, 176, 214, 240));
@@ -134,15 +136,30 @@ namespace ForesTycoon
             }
         }
 
+        /// <summary>Place and heading between two tiles of a path; bends are rounded from one tile edge to the next.</summary>
+        private (Vector3 At, Vector3 Heading) Along(int[] path, int index, float progress)
+        {
+            Vector3 Centre(int i) => map.TryGetTileCenter(path[Math.Clamp(i, 0, path.Length - 1)], out var c) ? c : Vector3.Zero;
+            int bend = progress < .5f ? index : index + 1;
+            float t = progress < .5f ? progress + .5f : progress - .5f;
+            var middle = Centre(bend);
+            // At either end of the path the missing neighbour is the mirror image of the other one.
+            var before = bend > 0 ? Centre(bend - 1) : 2 * middle - Centre(bend + 1);
+            var after = bend < path.Length - 1 ? Centre(bend + 1) : 2 * middle - Centre(bend - 1);
+            Vector3 a = (before + middle) * .5f, b = (middle + after) * .5f;
+            var heading = Vector3.Lerp(middle - a, b - middle, t);
+            return (Vector3.Lerp(Vector3.Lerp(a, middle, t), Vector3.Lerp(middle, b, t), t),
+                heading.LengthSquared > 1e-6f ? heading.Normalized() : Vector3.UnitX);
+        }
+
         private void Truck(FireTruck truck, float metre, float time)
         {
             if (!map.TryGetTileCenter(truck.Tile, out var position)) return;
             var heading = Vector3.UnitX;
             bool moving = truck.Phase is FireTruckPhase.Driving or FireTruckPhase.Returning && truck.PathIndex < truck.Path.Length - 1;
-            if (moving && map.TryGetTileCenter(truck.Path[truck.PathIndex + 1], out var next)) {
-                float progress = (float)Math.Clamp(truck.Progress, 0, 1);
-                heading = next - position; position = Vector3.Lerp(position, next, progress);
-                if (heading.LengthSquared > 1e-6f) heading = heading.Normalized();
+            if (moving) {
+                var way = Along(truck.Path, truck.PathIndex, (float)Math.Clamp(truck.Progress, 0, 1));
+                position = way.At; heading = way.Heading;
             }
             var frame = new Matrix4(new Vector4(heading * (TruckLengthMetres * metre * .5f), 0),
                 new Vector4(new Vector3(-heading.Y, heading.X, 0).Normalized() * (TruckWidthMetres * metre * .5f), 0),

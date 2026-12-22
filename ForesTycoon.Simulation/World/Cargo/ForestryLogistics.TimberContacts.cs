@@ -57,7 +57,7 @@ partial class ForestryLogistics
             if (stock > 0) AddPieces(TimberFrames.Stack(terrain, stack.Tile), stock, false, false, picking && actor.Source == stack);
         }
         foreach (var mill in Mills)
-            if (mill.Stock > 0) AddPieces(TimberFrames.Yard(terrain, mill.Position), (float)mill.Stock, false, false, false);
+            if (mill.Stock > 0) AddPieces(TimberFrames.Yard(terrain, mill.Position), (float)mill.Stock, false, false, false, yard: true);
         foreach (var m in Machines) {
             if (m != actor && m.Kinematics == null && m.State == ForestMachineState.Parked) continue;
             var work = WorkAnimationSample.Capture(m, this);
@@ -72,12 +72,12 @@ partial class ForestryLogistics
         }
     }
 
-    private void AddPieces(Matrix4 frame, float volume, bool deck, bool processor, bool skipTop)
+    private void AddPieces(Matrix4 frame, float volume, bool deck, bool processor, bool skipTop, bool yard = false)
     {
         int count = ForwarderLoading.Count(volume) - (skipTop ? 1 : 0);
         if (!deck) count = Math.Min(126, count);
         for (int i = 0; i < count; i++) {
-            var slot = processor ? TimberHandlingPose.ProcessorSlot(i) : ForwarderLoading.Slot(i, deck);
+            var slot = processor ? TimberHandlingPose.ProcessorSlot(i) : ForwarderLoading.Slot(i, deck, yard);
             contacts.Add(TimberBody.Piece(Vector3.TransformPosition(slot * ToolScale, frame),
                 frame.Row0.Xyz, ForwarderLoading.LogFraction(volume, i)));
         }
@@ -103,17 +103,30 @@ partial class ForestryLogistics
         var tree = patch.Trees[index].Settle(forest.ForestYear);
         GatherTimber(m, target.Id, standing: true);
         // Nearest free direction to the preferred one, anywhere in the half circle ahead of the machine.
+        // A stem lying across the road is the last resort.
+        foreach (bool road in new[] { false, true })
         for (int i = 0; i < 31; i++) {
             float turn = ((i + 1) / 2) * (i % 2 == 0 ? 1 : -1) * MathF.PI / 18;
             if (Math.Abs(ProcessorStem.SideFall + turn) > MathF.PI / 2) continue;
             float candidate = angle + turn;
             var log = new GroundTimber(tree, ForestTree.Volume(tree.Dimensions), candidate);
             var falling = target with { DirectionX = MathF.Cos(candidate), DirectionY = MathF.Sin(candidate) };
-            if (!ClearFall(falling, terrain.GroundLogPlacement(terrain.Tiles[m.Tile], log), ProcessorStem.FallSeconds, 0)) continue;
+            var lying = terrain.GroundLogPlacement(terrain.Tiles[m.Tile], log);
+            if (LiesOnRoad(lying.Butt, lying.Tip) != road || !ClearFall(falling, lying, ProcessorStem.FallSeconds, 0)) continue;
             angle = candidate;
             return true;
         }
         return Obstructed(m);
+    }
+
+    private bool LiesOnRoad(Vector3 butt, Vector3 tip)
+    {
+        int steps = Math.Max(1, (int)Math.Ceiling((tip - butt).Length / terrain.TileWidth * 4));
+        for (int i = 0; i <= steps; i++) {
+            var at = Vector3.Lerp(butt, tip, (float)i / steps);
+            if (terrain.TryGetTileCoordinates(at.X, at.Y, out int u, out int v, out _, out _) && terrain.IsRoadTile(u * terrain.TilesPerSide + v)) return true;
+        }
+        return false;
     }
 
     private bool CanLowerStem(ForestMachine m, ProcessorStem stem, double dt)

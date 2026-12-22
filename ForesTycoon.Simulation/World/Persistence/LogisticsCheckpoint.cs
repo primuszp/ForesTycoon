@@ -169,7 +169,7 @@ namespace ForesTycoon
                 }
                 m.GrappleGrades.Validate(m.LogTransferVolume, m.LogTransferValue);
                 if (m.WorkDeparture is { } origin)
-                    CheckpointGuard.Require(double.IsFinite(origin.X) && double.IsFinite(origin.Y) && m.Kind == ForestMachineKind.Harvester, "work departure");
+                    CheckpointGuard.Require(double.IsFinite(origin.X) && double.IsFinite(origin.Y), "work departure");
                 if (m.ProcessorStem is { } stem)
                     CheckpointGuard.Require(m.Kind == ForestMachineKind.Harvester && stem.Id < (ulong)forest.IndividualTrees.StateSize &&
                         Enum.IsDefined(stem.Species) && float.IsFinite(stem.X) && float.IsFinite(stem.Y) && float.IsFinite(stem.Z) &&

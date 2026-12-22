@@ -110,7 +110,7 @@ internal sealed class MotionTrial : IDisposable
                 int from = Math.Min((int)line.Position, line.Tiles.Length - 2);
                 world.Map.TryGetTileCenter(line.Tiles[from], out var a); world.Map.TryGetTileCenter(line.Tiles[from + 1], out var b);
                 at = Vector2.Lerp(a.Xy, b.Xy, (float)(line.Position - from));
-            } else { world.Map.TryGetTileCenter(Kind == Truck ? NearStack : DepotTile, out var centre); at = centre.Xy; }
+            } else { world.Map.TryGetTileCenter(Kind != Truck ? DepotTile : Vehicle is { } v ? v.Route[(int)v.RoutePosition] : NearStack, out var centre); at = centre.Xy; }
             world.Map.TryGetSurfaceZ(at.X, at.Y, out float z);
             return new(at.X, at.Y, z + .5f);
         }

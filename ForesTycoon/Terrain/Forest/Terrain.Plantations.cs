@@ -90,7 +90,8 @@ namespace ForesTycoon
                 }
                 mesh.Lines.DrawArray();
                 if (!mesh.Fenced) continue;
-                using var solid = RenderDevice.CreateStateScope().DepthWrite(true).PolygonOffset(0, 0);
+                // Upright and solid, unlike the ground decals it is drawn among.
+                using var solid = RenderDevice.CreateStateScope().Enable(RenderCapability.DepthTest).DepthWrite(true).PolygonOffset(0, 0);
                 mesh.Fences.DrawArray();
             }
             bool SameArea(int u, int v, int area) => data.CheckTile(u, v)

@@ -462,8 +462,8 @@ namespace ForesTycoon
 
         private void Drive(ForestMachine machine, int[] path, ForestMachineState goal)
         {
-            machine.WorkDeparture = path.Length > 1 && machine.Kind == ForestMachineKind.Harvester &&
-                machine.State is ForestMachineState.Felling or ForestMachineState.Unloading && machine.Kinematics != null
+            machine.WorkDeparture = path.Length > 1 &&
+                machine.State is ForestMachineState.Felling or ForestMachineState.Loading or ForestMachineState.Unloading && machine.Kinematics != null
                 ? machine.Kinematics.Units[0].Axle : null;
             machine.EnteredRut = null;
             machine.Path = path; machine.PathPosition = machine.PreviousPathPosition = 0;
@@ -542,11 +542,20 @@ namespace ForesTycoon
                 if (machine.Kind == ForestMachineKind.Harvester && machine.Goal == ForestMachineState.Unloading &&
                     segment == machine.Path.Length - 2)
                     (end, facing) = ProcessorLanding(machine, to);
+                if (machine.Kind == ForestMachineKind.Forwarder && segment == machine.Path.Length - 2 &&
+                    machine.Goal is ForestMachineState.Loading or ForestMachineState.Unloading &&
+                    ForwarderLanding(machine, machine.Goal, machine.Kinematics?.Units[0].Yaw ?? Math.Atan2(end.Y - start.Y, end.X - start.X)) is { } dock)
+                    (end, facing) = dock;
+                // A straight run-in to the landing keeps to its side of the road, so the trailer ends up in line as well.
+                var pullOver = PullOver(machine);
+                if (segment == machine.Path.Length - 3) end += pullOver;
+                if (segment == machine.Path.Length - 2 && (segment > 0 || machine.WorkDeparture == null)) start += pullOver;
                 PlanPoint Guide(int i) {
                     if (i == segment) return start;
                     if (i == segment + 1) return end;
                     var centre = DrivingCentre(machine.Path[i]);
-                    return new(centre.X / scale, centre.Y / scale);
+                    var at = new PlanPoint(centre.X / scale, centre.Y / scale);
+                    return i == machine.Path.Length - 2 ? at + pullOver : at;
                 }
                 double metresPerTile = (end - start).Length;
                 if (machine.SteeringDriver == null) {
@@ -821,6 +830,13 @@ namespace ForesTycoon
                         Drive(machine, retreat, ForestMachineState.Parked);
                     }
                     Status = "A kihordó a megtelt rakodó ürítésére vár.";
+                    yield break;
+                }
+                // Creep along to the next bay as the stack grows or empties.
+                if (machine.LogCycleDuration <= 0 && machine.WorkTime == 0 && machine.Kinematics is { } rig &&
+                    ForwarderLanding(machine, machine.State, rig.Units[0].Yaw) is { } dock &&
+                    !rig.Settle(dock.Axle, dock.Yaw, SettleSpeed * dt, SettleTurn * dt, straighten: true)) {
+                    Fuel(machine, machine.Rule("machine.fuel", dt));
                     yield break;
                 }
                 bool done = ForwarderLoading.Step(machine, dt, (amount, value) => Receive(machine.Destination, amount, value, machine.GrappleGrades), space);

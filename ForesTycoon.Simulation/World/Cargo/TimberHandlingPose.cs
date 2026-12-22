@@ -19,7 +19,8 @@ internal readonly record struct TimberHandlingPose(Vector3 Contact, Vector3 Axis
     internal static Matrix4 ProcessorLoadFrame(Matrix4 front, ForestMachineState state)
     {
         if (state == ForestMachineState.Felling)
-            return Matrix4.CreateTranslation((1.4f - CarryCentre) * Scale, -2.9f * Scale, 0) * front;
+            // Behind the line on which the next pieces leave the head.
+            return Matrix4.CreateTranslation((-1.2f - CarryCentre) * Scale, -2.9f * Scale, 0) * front;
         if (state == ForestMachineState.Driving) return Matrix4.CreateTranslation(0, 0, CarryLift * Scale) * front;
         return front;
     }
@@ -44,7 +45,7 @@ internal readonly record struct TimberHandlingPose(Vector3 Contact, Vector3 Axis
         Matrix4 deck = work.ProcessorDrop ? front : trailer;
         var inverse = front.Inverted();
         Vector3 Local(Vector3 p, Matrix4 frame) => Vector3.TransformPosition(p * Scale, frame * inverse) / Scale;
-        Vector3 ground = Local(ForwarderLoading.Slot(StackIndex(work), false), pile);
+        Vector3 ground = Local(ForwarderLoading.Slot(StackIndex(work), false, work.MillPosition != null), pile);
         Vector3 bunk = Local(slot, deck);
         float phase = physicalPhase ?? work.TransferPhase(time);
         // Capacity and custom loading rules can split the top piece. Grip the cut end,

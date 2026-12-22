@@ -237,6 +237,7 @@ namespace ForesTycoon
             pipeline.Add(RenderLayer.ForestryPreview, "forestry-preview", _ => DrawSurface(SurfaceKind.Plain, () =>
             {
                 terrain.DrawManagementOverlay();
+                terrain.DrawScorchedGround(Disasters, forest.ForestYear, Disasters?.ScorchFadeYears ?? 1);
                 terrain.DrawPlantations(forest, graphics, logistics);
                 terrain.DrawHarvestSites(logistics, activeFrame?.Timber);
                 surfaces.Kind = SurfaceKind.Macadam;
@@ -244,7 +245,6 @@ namespace ForesTycoon
                 surfaces.Kind = SurfaceKind.Plain;
                 terrain.DrawForestryPreview();
                 terrain.DrawParcelGround();
-                terrain.DrawScorchedGround(Disasters, forest.ForestYear, Disasters?.ScorchFadeYears ?? 1);
                 content.DrawBuildingPreview(terrain, forest, logistics, graphics.SawmillPreview);
             }));
             pipeline.Add(RenderLayer.DecalEnd, "decal-state-end", _ => EndDecals());

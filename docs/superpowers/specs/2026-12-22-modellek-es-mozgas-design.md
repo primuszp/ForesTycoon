@@ -36,6 +36,13 @@ hasonló darabjának befoglaló méretét és részletességét kell megmérni, 
 - A nem önrakodó jármű (nyerges, kamion, tehergépkocsi) mellé nem kerül külön rakodó: a rönkök felpattanva töltik a rakteret.
 - A rönk átmérője a kivágott fáké; a vékony fa kötegben jelenik meg. A kész máglyák a megvett rönkmodellek alakjait viselik.
 
+## Rakodó és út (a felhasználó kérése, 2026-12-22)
+
+- Egy rönk sem ér az út padkája fölé, amíg a rakodón dolgoznak vele: sem a máglyán, sem a daruban (`LandingClearanceTests`).
+- A máglya az út felőli sorral kezdődik, két rekeszben az út mentén, a további sorok az úttól távolodnak (`ForwarderLoading.Slot`).
+- A kihordó a máglya és az út között áll (`TimberFrames.Dock`), rakodás előtt az utánfutójával együtt beegyenesedik.
+- Közelítőnyomon lévő máglyánál a gép a nyomon áll. A processzor csak akkor dönt az útra, ha más szabad irány nincs.
+
 ## Kódból épített modellek leltára
 
 | Volt | Lett |

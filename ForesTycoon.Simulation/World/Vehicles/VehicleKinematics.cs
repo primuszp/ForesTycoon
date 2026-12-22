@@ -170,8 +170,9 @@ internal sealed class VehicleKinematics
         }
     }
 
-    /// <summary>Works its way to a standing place: turns no faster than the given rate while it moves. True once there.</summary>
-    internal bool Settle(PlanPoint axle, double yaw, double maxStep, double maxTurn)
+    /// <summary>Works its way to a standing place: turns no faster than the given rate while it moves. True once there,
+    /// and with <paramref name="straighten"/> once the trailer stands in line as well.</summary>
+    internal bool Settle(PlanPoint axle, double yaw, double maxStep, double maxTurn, bool straighten = false)
     {
         var way = axle - units[0].Axle;
         double turn = Wrap(yaw - units[0].Yaw);
@@ -179,7 +180,16 @@ internal sealed class VehicleKinematics
         var pose = (RigUnitPose[])units.Clone();
         pose[0] = there ? new(axle, Wrap(yaw)) :
             new(way.Length <= maxStep ? axle : pose[0].Axle + way * (maxStep / way.Length), Wrap(pose[0].Yaw + Math.Clamp(turn, -maxTurn, maxTurn)));
-        if (Profile.Steering == SteeringGeometry.Articulated) { Trail(pose, 0); Publish(pose); Steer = Wrap(units[0].Yaw - units[1].Yaw); }
+        if (Profile.Steering == SteeringGeometry.Articulated) {
+            Trail(pose, 0);
+            if (straighten) {
+                double bend = Wrap(pose[0].Yaw - pose[1].Yaw);
+                there &= Math.Abs(bend) <= maxTurn + 1e-9;
+                double rear = Wrap(pose[1].Yaw + Math.Clamp(bend, -maxTurn, maxTurn));
+                pose[1] = new(pose[0].Axle - PlanPoint.Forward(pose[0].Yaw) * Profile.FrontLength - PlanPoint.Forward(rear) * Profile.RearLength, rear);
+            }
+            Publish(pose); Steer = Wrap(units[0].Yaw - units[1].Yaw);
+        }
         else { Publish(pose); Steer = 0; }
         return there;
     }

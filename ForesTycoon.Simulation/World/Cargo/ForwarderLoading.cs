@@ -7,6 +7,7 @@ namespace ForesTycoon
     internal static class ForwarderLoading
     {
         internal const float LogVolume = MathF.PI * .2f * .2f * 5;
+        internal const float RowPitch = 2.6f;
         internal const double Grip = .32, Release = .77;
         internal static int Count(float volume) => volume <= .0001f ? 0 : (int)Math.Ceiling((volume - .00001f) / LogVolume);
         // Round only the top piece, not the combined volume of all the logs below it.
@@ -14,14 +15,17 @@ namespace ForesTycoon
             (float)Math.Clamp(volume - Math.Max(0, Count((float)volume) - 1) * (double)LogVolume, 0, LogVolume);
         internal static float LogFraction(float volume, int index) =>
             Math.Clamp(volume / LogVolume - index, 0, 1);
-        internal static Vector3 Slot(int index, bool cargo)
+        /// <summary>Place of a log on the deck or in a pile. A roadside stack fills its own landing: two bays along the road, then
+        /// further rows away from it (+Y); the long pile of a mill <paramref name="yard"/> only grows along.</summary>
+        internal static Vector3 Slot(int index, bool cargo, bool yard = false)
         {
             index = Math.Max(0, index);
-            int pile = cargo ? 0 : index / 21;
+            int pile = cargo ? 0 : index / 21, row = yard ? 0 : pile / 2;
+            if (!yard) pile %= 2;
             if (!cargo) index %= 21;
             int layer = 0, width = cargo ? 5 : 6;
             while (index >= width) { index -= width; layer++; width = cargo ? (layer % 2 == 0 ? 5 : 4) : Math.Max(1, 6 - layer); }
-            return new Vector3(cargo ? -5.9f : pile * 5.4f, -.06f + (index - (width - 1) * .5f) * .4f,
+            return new Vector3(cargo ? -5.9f : pile * 5.4f, row * RowPitch - .06f + (index - (width - 1) * .5f) * .4f,
                 (cargo ? 2.2f : .2f) + layer * .2f * MathF.Sqrt(3));
         }
         internal static double Duration(ForestMachine m) => m.LogCycleDuration > 0 ? m.LogCycleDuration : m.Rule("loading.cycleSeconds");

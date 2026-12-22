@@ -60,6 +60,7 @@ namespace ForesTycoon
             world.QueueDispatchFireTruck(world.Disasters.Trucks[0].Id); world.ExecutePendingCommands();
             output.WriteLine("# " + world.Logistics.Status);
             bool fought = false;
+            for (int i = 0; i < 3; i++) { Advance("fire", .2); Capture("truck-" + i, world.Disasters.Trucks[0].Tile, 5); }
             for (int i = 0; i < 20 && !fought; i++) { Advance("fire", 1); fought = world.Disasters.Trucks[0].Phase == FireTruckPhase.Fighting; }
             Require(fought, "The fire truck did not reach the fire.");
             Require(world.Disasters.Fires.Count + world.Disasters.BurnedTiles > 1, "The fire did not spread.");
@@ -73,7 +74,13 @@ namespace ForesTycoon
             int defoliated = plantable.Count(t => world.Disasters.Defoliation(t) > 0);
             Require(defoliated > 0, "The outbreak defoliated nothing.");
             Capture("outbreak");
-            output.WriteLine($"# Disaster smoke passed: {world.Disasters.WindthrownTrees} windthrown trees, {world.Disasters.BurnedTiles} burned tiles, {defoliated} defoliated tiles.");
+            int burned = world.Disasters.BurnedTiles, thrown = world.Disasters.WindthrownTrees;
+            // A fence half worn, on cleared ground: whole and trampled panels side by side.
+            world.Forest.Clear();
+            Require(world.Logistics.DefineCompartment([164, 180, 181, 165]), world.Logistics.Status);
+            world.Logistics.RestoreFence(1); world.Logistics.AdvanceFenceWear(.5 / world.Logistics.Gameplay.Evaluate("forest.fenceWear"));
+            Capture("fence", 164, 5);
+            output.WriteLine($"# Disaster smoke passed: {thrown} windthrown trees, {burned} burned tiles, {defoliated} defoliated tiles.");
             if (render) output.WriteLine("# Captures: " + captures);
 
             void Advance(string stage, double span)
@@ -85,16 +92,16 @@ namespace ForesTycoon
                     $"{stage},{seconds:F0},{world.Forest.ForestYear:F3},{world.Environment.WindSpeed:F1},{d.WindthrownTrees},{d.Fires.Count},{d.BurnedTiles},{d.Trucks.Count(t => t.Phase == FireTruckPhase.Fighting)},{plantable.Count(t => d.Defoliation(t) > 0)},{d.InsectKilledTrees}"));
             }
 
-            void Capture(string name, int focus = -1)
+            void Capture(string name, int focus = -1, float half = 22)
             {
                 if (!render) return;
                 Matrix4 camera = Matrix4.CreateRotationZ(-MathF.PI / 4) * Matrix4.CreateRotationX(-MathF.PI / 4) * Matrix4.CreateOrthographicOffCenter(-62, 62, -42, 48, -1000, 1000);
                 if (focus >= 0 && world.TryGetTileCenter(focus, out var centre))
-                    camera = Matrix4.CreateTranslation(-centre) * Matrix4.CreateRotationZ(-MathF.PI / 4) * Matrix4.CreateRotationX(-MathF.PI / 4) * Matrix4.CreateOrthographicOffCenter(-22, 22, -14, 18, -1000, 1000);
+                    camera = Matrix4.CreateTranslation(-centre) * Matrix4.CreateRotationZ(-MathF.PI / 4) * Matrix4.CreateRotationX(-MathF.PI / 4) * Matrix4.CreateOrthographicOffCenter(-half, half, -half * 7 / 11, half * 9 / 11, -1000, 1000);
                 var view = new RenderContext(seconds, 0, 0, seconds, (ulong)(seconds * TickRate), 1, false, false, 1, -45, -45, -1000, -1000, 1000, 1000, 8);
                 RenderDevice.SetCamera(camera);
                 // Tree chunks rebuild in the background after the disturbance edits; draw until the visible ones are ready.
-                for (int frame = 0; frame < 2000; frame++) {
+                for (int frame = 0; frame < (focus < 0 ? 2000 : 300); frame++) {
                     GL.ClearColor(0.17f, 0.21f, 0.25f, 1); GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
                     world.Draw(view); GL.Finish();
                     if (frame > 2 && world.ReadyVisibleForestChunks(ForestLod.Near) == world.VisibleChunkCount) break;
