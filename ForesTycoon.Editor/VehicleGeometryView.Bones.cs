@@ -47,7 +47,7 @@ internal sealed partial class VehicleGeometryView
         if (bones == null) { EditorStyle.Text(HudTheme.AmberAccent, "Ez a modell nincs telepítve ezen a gépen."); return; }
         var parts = MachineModels.Parts[machine]; int[] paired = MachineModels.Pair(machine, binding, bones);
         if (ImGui.BeginTable("machine-bones", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.PadOuterX)) {
-            foreach (string label in new[] { "Rész", "Csont a modellben", "Ez mozgatja" }) ImGui.TableSetupColumn(label);
+            foreach (var (label, share) in new[] { ("Rész", 1.25f), ("Csont a modellben", 1.15f), ("Ez mozgatja", .95f) }) ImGui.TableSetupColumn(label, ImGuiTableColumnFlags.WidthStretch, share);
             ImGui.TableHeadersRow();
             for (int i = 0; i < parts.Count; i++) {
                 var part = parts[i]; bool chosen = binding.Bones.ContainsKey(part.Bone), shared = paired[i] >= 0 && paired.Count(b => b == paired[i]) > 1;
@@ -55,7 +55,7 @@ internal sealed partial class VehicleGeometryView
                 EditorStyle.Text(paired[i] < 0 || shared ? HudTheme.Bad : HudTheme.Parchment, part.Name);
                 if (shared && ImGui.IsItemHovered()) ImGui.SetTooltip("Ugyanezt a csontot egy másik rész is használja.");
                 ImGui.TableNextColumn(); ImGui.SetNextItemWidth(-1);
-                string shown = paired[i] >= 0 ? bones[paired[i]] + (chosen ? "" : "  (név alapján)") : "hiányzik: válassz csontot";
+                string shown = paired[i] >= 0 ? bones[paired[i]] + (chosen ? "" : " · auto") : "hiányzik: válassz csontot";
                 if (ImGui.BeginCombo("##bone-" + part.Bone, shown)) {
                     if (ImGui.Selectable("Név alapján", !chosen) && chosen)
                         Edit(b => b with { Bones = b.Bones.Where(p => p.Key != part.Bone).ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal) });

@@ -20,7 +20,7 @@ public static class MachineModels
 {
     public static IReadOnlyDictionary<string, IReadOnlyList<ModelPart>> Parts { get; } = new Dictionary<string, IReadOnlyList<ModelPart>>(StringComparer.Ordinal) {
         ["forwarder"] = new ModelPart[] {
-            new("trailer", "Hátsó váz a derékcsuklónál", "Csuklókormányzás"),
+            new("trailer", "Hátsó váz", "Csuklókormányzás"),
             new("knee_1", "Daruoszlop", "Daru: forgás"), new("knee_2", "Főgém", "Daru: emelés"), new("knee_3", "Külső gém", "Daru: kinyúlás"),
             new("knee_4", "Függesztés a gém végén", "Daru: függőlegesen tartja a markolót"), new("knee_5", "Forgató a markoló felett", "Daru: a rönk iránya és kilengése"),
             new("calw.L", "Bal markolókar", "Daru: megfogás", "claw.L", "claw_L"), new("claw,R", "Jobb markolókar", "Daru: megfogás", "claw.R", "claw_R") },
