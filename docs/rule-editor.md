@@ -330,6 +330,8 @@ megmarad, és a **Próba újra** frissíti.
   `--scene-project` kapcsolóval indítva követi.
 - Ha a munkapéldányt közben más program írta, a **Mentés a sajátommal** a te változatodat menti; a külső a
   `.history` mappában megmarad.
+- A jelenetfájl csak azt tárolja, amiben eltér a gyári szabályoktól (`"base": "default"`). Ha egy gyári szabály javul,
+  a javítás minden olyan jelenetbe eljut, amely azt a szabályt nem írta át. A régi, teljes jelenetfájl is megnyitható.
 - A gyári indulójelenetet mentve a játék legközelebb azt indítja; saját változathoz használd a
   **Mentés másként** gombot.
 

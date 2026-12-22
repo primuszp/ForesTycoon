@@ -28701,10 +28701,22 @@
             "value": 0,
             "key": "",
             "a": "f20",
-            "b": "f21",
+            "b": "f29",
             "c": "f26",
             "x": 780,
             "y": 150
+          },
+          {
+            "id": "f29",
+            "name": "parkol\u00F3 g\u00E9p nem kopik",
+            "operation": "Select",
+            "value": 0,
+            "key": "",
+            "a": "f5",
+            "b": "f15",
+            "c": "f21",
+            "x": 640,
+            "y": 210
           },
           {
             "id": "f28",
@@ -29977,10 +29989,22 @@
             "value": 0,
             "key": "",
             "a": "f20",
-            "b": "f21",
+            "b": "f29",
             "c": "f26",
             "x": 780,
             "y": 150
+          },
+          {
+            "id": "f29",
+            "name": "parkol\u00F3 g\u00E9p nem kopik",
+            "operation": "Select",
+            "value": 0,
+            "key": "",
+            "a": "f5",
+            "b": "f15",
+            "c": "f21",
+            "x": 640,
+            "y": 210
           },
           {
             "id": "f28",

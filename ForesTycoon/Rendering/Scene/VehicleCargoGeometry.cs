@@ -34,7 +34,7 @@ internal static class VehicleCargoGeometry
     internal static void Box(Matrix4 frame, Vector3 min, Vector3 max, Color colour)
     {
         Vector3 P(float x, float y, float z) => Vector3.TransformPosition(new Vector3(x, y, z), frame);
-        Color Shade(float f) => Color.FromArgb(colour.A, (int)(colour.R * f), (int)(colour.G * f), (int)(colour.B * f));
+        Color Shade(float f) => Color.FromArgb(colour.A, (int)Math.Min(255, colour.R * f), (int)Math.Min(255, colour.G * f), (int)Math.Min(255, colour.B * f));
         void Face(Color c, Vector3 a, Vector3 b, Vector3 d, Vector3 e)
         {
             DynamicPrimitiveBatch.Color4(c);

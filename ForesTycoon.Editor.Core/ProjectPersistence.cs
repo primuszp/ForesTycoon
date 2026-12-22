@@ -66,7 +66,7 @@ internal sealed class ProjectPersistence
             var snapshot = project.Clone();
             SceneSave = Task.Run(() => {
                 validate(snapshot);
-                string json = snapshot.ToJson();
+                string json = snapshot.ToSceneJson();
                 lock (gate) return Write(path, json, expected);
             });
         }

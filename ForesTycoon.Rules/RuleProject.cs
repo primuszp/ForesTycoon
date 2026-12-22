@@ -18,7 +18,7 @@ public sealed class RuleProject
         return reader.ReadToEnd();
     });
     /// <summary>The authored Editor document, copied for each caller. Never synthesizes gameplay in the engine.</summary>
-    public static RuleProject CreateDefault() => FromJson(ShippedDocument.Value);
+    public static RuleProject CreateDefault() => ReadFull(ShippedDocument.Value);
     private static readonly Lazy<Dictionary<(string Hook, string Kind), BehaviorGraph>> ShippedGraphs = new(() =>
         CreateDefault().Behaviors.Graphs.Where(g => !g.ObjectId.HasValue).ToDictionary(g => (g.Hook, g.Kind)));
     /// <summary>A fresh authoring template from the Editor document, also used during legacy migration.</summary>
@@ -50,7 +50,11 @@ public sealed class RuleProject
         Converters = { new JsonStringEnumConverter() }
     };
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
-    public static RuleProject FromJson(string json) =>
+    /// <summary>A scene file: only what differs from the shipped project, so a fix to the shipped rules reaches every scene.</summary>
+    public string ToSceneJson() => SceneDifferences.Write(this);
+    /// <summary>Reads a full project, or a scene that stores only its differences from the shipped project.</summary>
+    public static RuleProject FromJson(string json) => SceneDifferences.Read(json) ?? ReadFull(json);
+    private static RuleProject ReadFull(string json) =>
         JsonSerializer.Deserialize<RuleProject>(json, JsonOptions) ?? throw new InvalidDataException("Üres szabályprojekt.");
     /// <summary>A whole project file: refuses other documents (template libraries, world catalogs) before parsing.</summary>
     public static RuleProject FromProjectJson(string text)
@@ -67,7 +71,7 @@ public sealed class RuleProject
     /// <summary>The shape every reader requires: this schema and version, a name, tuning and a bounded graph list.</summary>
     internal bool HasCurrentHeader() => Schema == "forest-rule-project" && Version == CurrentVersion && Name != null
         && Tuning != null && Behaviors?.Graphs != null && Behaviors.Graphs.Count <= 512;
-    public RuleProject Clone() => FromJson(ToJson());
+    public RuleProject Clone() => ReadFull(ToJson());
     /// <summary>Stable document identity, independent of object/dictionary property order.</summary>
     public string ContentRevision()
     {
