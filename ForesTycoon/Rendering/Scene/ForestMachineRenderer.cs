@@ -175,7 +175,7 @@ namespace ForesTycoon
                 {
                     Vector3 at; Vector3 heading = Vector3.UnitX;
                     if (forester.Phase == ForesterPhase.Parked)
-                        at = office.Position + new Vector3((bay++ - (office.Foresters.Count - 1) * .5f) * tile * 0.32f, -tile * 0.55f, 0);
+                        at = office.Position + new Vector3((bay++ - (office.Foresters.Count - 1) * .5f) * tile * 0.44f, -tile * 0.55f, 0);
                     else if (!ForesterPose(terrain, forester, out at, out heading)) continue;
                     if (terrain.TryGetVisualGround(at.X, at.Y, out float z)) at.Z = z + 0.02f;
                     DrawOffRoadCar(at, heading, forester.Phase == ForesterPhase.Working);

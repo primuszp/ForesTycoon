@@ -30,3 +30,24 @@ Régi mentés betöltése; 180°-os visszafordulás; egycsempés út; hiányzó 
 A saját modellek méretaránya a megadott mappa művészek készítette modelljeihez igazodik, nem a valós méterekhez. Játék ez:
 az út, a jármű és a fa látszódjon jól, a nagy üzem ne nyomja el őket. Tökéletes méretarány nem cél. Új modell előtt a mappa
 hasonló darabjának befoglaló méretét és részletességét kell megmérni, és ahhoz viszonyítani.
+
+## Rakodás és rönkök (a felhasználó döntése, 2026-12-22)
+
+- A nem önrakodó jármű (nyerges, kamion, tehergépkocsi) mellé nem kerül külön rakodó: a rönkök felpattanva töltik a rakteret.
+- A rönk átmérője a kivágott fáké; a vékony fa kötegben jelenik meg. A kész máglyák a megvett rönkmodellek alakjait viselik.
+
+## Kódból épített modellek leltára
+
+| Volt | Lett |
+| --- | --- |
+| vadkerítés vonalakból | `fence-post`, `fence-panel`, `fence-fallen`; a kerítő algoritmus rakja és nyújtja őket |
+| talpfa, távolságkő, sorompó, váltóállító, ütközőtábla, rakodó, pályaudvari ház | `rail-*`; a pálya algoritmusa rakja őket |
+| helyettesítő mozdony és vagon | `rail-engine`, `rail-wagon`, forgóvázzal és kerekekkel |
+| papírgyár, erőmű, erdészet, telephely, terepjáró, tűzoltóautó, máglya- és vágásjelző karó | azonos nevű fájlok |
+
+Marad kódban, mert az algoritmus adja az alakját: sínszál, ágyazat és rézsű, vonókészülék, az épülő üzem (a készültséggel
+nő), a rönkök, a rakomány ládái, valamint a gépek helyettesítő rajza, ha a megvett modell hiányzik.
+
+A megvett, egy darabból álló mozdonyt és vagont a `RailCar` betöltéskor laza darabjai szerint bontja testre, forgóvázra és
+kerékpárra; a fájl változatlan. Átalakítás: `tools/cad/build_models.py` (a GLB mellé `tools/cad/step/` alá STEP-et is ír,
+ez nem kerül a tárba).

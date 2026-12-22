@@ -140,6 +140,8 @@ namespace ForesTycoon.Editor
                     (() => editor.ShowVehicle(2, VehicleGeometryView.GeometryOperatingTab), "vehicle-operating-2"),
                     (() => editor.ShowVehicle(3, VehicleGeometryView.GeometryLayoutTab), "vehicle-operating-3"),
                     (() => editor.ShowVehicle(4, VehicleGeometryView.GeometryMotionTab), "vehicle-motion-train"),
+                    (() => editor.ShowVehicle(1, VehicleGeometryView.GeometryBindingTab), "vehicle-binding-1"),
+                    (() => editor.ShowVehicle(2, VehicleGeometryView.GeometryBindingTab), "vehicle-binding-2"),
                     (() => editor.ShowVehicle(0, VehicleGeometryView.GeometryLayoutTab), "vehicle-layout-reset"),
                     (() => editor.Show(EditorPage.Parameters), "world-parameters"),
                     (() => editor.Show(EditorPage.Presentation), "world-presentation"),

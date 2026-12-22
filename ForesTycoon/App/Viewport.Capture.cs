@@ -236,7 +236,13 @@ namespace ForesTycoon
                 case 641: showCompartmentRegister = true; break;
                 case 660: Save("20-compartment-register"); break;
                 case 661:
+                    // Both compartments behind game fence, close enough to see posts and mesh.
                     showCompartmentRegister = false; SelectTool(TerrainEditTool.Inspect);
+                    foreach (var parcel in world.Logistics.Compartments) world.Logistics.RestoreFence(parcel.Number);
+                    if (world.TryGetTileCenter(world.Map.GetTile(captureU + 3, captureV).Id, out var fence)) FocusOn(fence, 45);
+                    break;
+                case 680: Save("20-game-fence"); break;
+                case 681:
                     world.Graphics.CurvedEstate = true; ResetCamera();
                     break;
                 case 700: Save("21-curved-estate"); break;
