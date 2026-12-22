@@ -24,7 +24,7 @@ public class ForwarderLoadingTests
         Assert.Equal(value, receivedValue + m.Source.Value, 4);
     }
     private static ForestMachine Machine(float logs) => new() {Kind=ForestMachineKind.Forwarder,State=ForestMachineState.Loading,
-        Source=new TimberStack{Volume=logs*ForwarderLoading.LogVolume,Value=logs*100},Tuning=GameTuning.Default};
+        Source=new TimberStack{Volume=logs*ForwarderLoading.LogVolume,Value=logs*100},Tuning=ClassicPace.Tuning};
     [Theory] [InlineData(2)] [InlineData(3)] [InlineData(10)]
     public void DurationCountsLogsAndConservesVolumeAndValue(int logs)
     {

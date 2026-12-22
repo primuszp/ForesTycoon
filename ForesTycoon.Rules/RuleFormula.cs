@@ -906,7 +906,7 @@ public sealed class MissionGoal
     }
 }
 
-/// <summary>Source landing and destination mill. The engine routes the track when building the scene.</summary>
+/// <summary>Source landing or depot and destination plant. The engine routes the track when building the scene.</summary>
 public sealed class RailwayConnection
 {
     public int From { get; set; }

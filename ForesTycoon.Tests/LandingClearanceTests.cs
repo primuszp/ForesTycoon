@@ -29,7 +29,7 @@ public sealed class LandingClearanceTests
         for (int i = 0; i < 126; i++)
             Clear(Vector3.TransformPosition(ForwarderLoading.Slot(i, false) * k, pile), pile.Row0.Xyz, $"log {i}");
         foreach (int logs in new[] { 1, 21, 22, 43, 84, 126 }) {
-            var m = new ForestMachine { Kind = ForestMachineKind.Forwarder, State = ForestMachineState.Loading, Path = [stack], Tuning = GameTuning.Default,
+            var m = new ForestMachine { Kind = ForestMachineKind.Forwarder, State = ForestMachineState.Loading, Path = [stack], Tuning = ClassicPace.Tuning,
                 Source = new TimberStack { Tile = stack, Volume = logs * ForwarderLoading.LogVolume, Value = 1 } };
             ForwarderLoading.Step(m, 2.57, (_, _) => throw new Exception());
             Assert.True(m.LogTransferVolume > 0);

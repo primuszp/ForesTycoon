@@ -1,8 +1,15 @@
 # Vasútállomás bármilyen létesítménynél — terv
 
-> Állapot (2026-12-22): az erdőrészlet-állomás kész. A telephely ↔ üzem járat (alapanyag oda, késztermék vissza) még nincs
-> megírva, ezért telephelyhez és fát nem fogadó üzemhez még nem köthető állomás. A terv az `engine-slim` ág vasútjára
-> készült; a `main` ágon a járat a `RailLine`, a hálózat a `LinkLines`.
+> Állapot (2026-12-22): az erdőrészlet-állomás és a telephely ↔ üzem járat is kész (`ForestryLogistics.DepotTrain.cs`).
+> A terv az `engine-slim` ág vasútjára készült; a `main` ágon a járat a `RailLine`, a hálózat a `LinkLines`. Eltérések:
+>
+> - A visszafelé vitt késztermék `Supply` mezője `Export`, nem üres. Így az `InTransit` ezt is beszámítja, és a teherautó
+>   nem adhatja el még egyszer. A `Supply` telephely-járatnál pontosan akkor van megadva, ha `Cargo > 0`.
+> - Odafelé a `Value` nulla; a beszerzési ár az üzem elszámolásában (`Accounts.Purchases`) látszik.
+> - Ha az üzem tárolói tele vannak, de van eladható késztermék, a vonat üresen megy érte.
+> - Fedezet nélkül (hitelkeret) a vonat nem vásárol.
+> - A vagonon az alapanyag és a késztermék raklapként látszik, a teherautókéval közös rajzolással.
+> - A szerkesztőben is felvehető telephelyről induló vonal a jelenetbe.
 
 ## Cél és indok
 

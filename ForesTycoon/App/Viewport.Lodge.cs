@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using ForesTycoon.Rules;
 using ImGuiNET;
 using NVec2 = System.Numerics.Vector2;
 using NVec4 = System.Numerics.Vector4;
@@ -20,7 +22,7 @@ namespace ForesTycoon
         private float tempoRight = 340f, minimapLeft = float.MaxValue, minimapTop = float.MaxValue;
         private const int JournalLimit = 40;
 
-        private readonly record struct JournalEntry(string Text, NVec4 Color, double Born, string When, int Tile, string Key = null, string Hint = null);
+        private readonly record struct JournalEntry(string Text, NVec4 Color, double Born, string When, int Tile, string Key = null, string Hint = null, Action Act = null);
         private readonly List<JournalEntry> journal = new();
 
         private int lastSeason = -1;
@@ -389,14 +391,15 @@ namespace ForesTycoon
         // ── Forest journal ───────────────────────────────────────────────────
         /// <param name="tile">Where it happened; the entry then takes the camera there when clicked (−1: nowhere).</param>
         /// <param name="key">A standing notice: a later entry with the same key rewrites it in place instead of adding a row.</param>
-        private void AddJournal(string text, NVec4 colour, int tile = -1, string key = null, string hint = null)
+        /// <param name="act">One-click action of the entry (instead of the camera flight); the entry is spent once clicked.</param>
+        private void AddJournal(string text, NVec4 colour, int tile = -1, string key = null, string hint = null, Action act = null)
         {
             int existing = key == null ? -1 : journal.FindIndex(e => e.Key == key);
             if (existing >= 0) {
-                journal[existing] = journal[existing] with { Text = text, Tile = tile, Hint = hint };
+                journal[existing] = journal[existing] with { Text = text, Tile = tile, Hint = hint, Act = act };
                 return;
             }
-            journal.Insert(0, new(text, colour, frameClock.TotalTimeSeconds, world.Environment != null ? CalendarText() : "", tile, key, hint));
+            journal.Insert(0, new(text, colour, frameClock.TotalTimeSeconds, world.Environment != null ? CalendarText() : "", tile, key, hint, act));
             if (journal.Count > JournalLimit) journal.RemoveAt(journal.Count - 1);
         }
 
@@ -457,13 +460,18 @@ namespace ForesTycoon
                 {
                     ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 16);
                     ImGui.TextColored(entry.Tile >= 0 ? HudTheme.AmberAccent : HudTheme.Muted,
-                        entry.When + (entry.Tile < 0 ? "" : entry.When.Length > 0 ? " · megnézem" : "megnézem"));
+                        entry.When + (entry.Tile < 0 ? "" : (entry.When.Length > 0 ? " · " : "") + (entry.Act != null ? "kijelölöm" : "megnézem")));
                 }
                 ImGui.EndGroup();
                 if (entry.Tile >= 0 && ImGui.IsItemHovered())
                 {
                     ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                    ImGui.SetTooltip((entry.Hint == null ? "" : entry.Hint + "\n") + "Kattintás: a kamera a helyszínre repül.");
+                    ImGui.SetTooltip((entry.Hint == null ? "" : entry.Hint + "\n") + (entry.Act != null ? "Kattintás: kijelölöm." : "Kattintás: a kamera a helyszínre repül."));
+                    if (ImGui.IsMouseClicked(ImGuiMouseButton.Left) && entry.Act != null) {
+                        entry.Act();
+                        journal.RemoveAt(i);
+                        break;
+                    }
                     if (ImGui.IsMouseClicked(ImGuiMouseButton.Left) && world.TryGetTileCenter(entry.Tile, out var centre))
                         FocusOn(centre, Math.Max(zoom, 30));
                 }
@@ -839,9 +847,16 @@ namespace ForesTycoon
         }
 
         // ── Season summary ───────────────────────────────────────────────────
+        private EstateYear yearCardShown;
+
         private void TrackSeason()
         {
             if (world.Environment == null) return;
+            // March 1: the estate year closes in the simulation; its balance and this year's frame go into the journal once.
+            if (world.YearClosing is { } closing && closing.Opened != yearCardShown) {
+                yearCardShown = closing.Opened;
+                AddYearCard(closing.Closed, closing.Opened);
+            }
             var (year, season, _, _) = Calendar();
             int index = year * 4 + season;
             var forest = world.ForestStatistics;
@@ -852,11 +867,46 @@ namespace ForesTycoon
             seasonStart = now;
             lastSeason = index;
             AddJournal($"Beköszöntött {SeasonArrived[season]}.", SeasonColours[season]);
+            if (season == 3) AddFellingPlan();
             // Scripted captures and smoke tests must never stop on a card.
             if (!seasonCards || captureDirectory != null || smokeTestFrameLimit.HasValue || GameSpeed > 16) return;
             showSeasonCard = true;
             resumeAfterSeasonCard = !simulationClock.IsPaused;
             simulationClock.IsPaused = true;
+        }
+
+        private void AddYearCard(EstateYear closed, EstateYear opened)
+        {
+            double income = (opened.OpeningIncome - closed.OpeningIncome) ?? 0;
+            double spent = income - ((opened.OpeningBalance - closed.OpeningBalance) ?? 0);
+            double planted = closed.PlantedTiles * world.TileArea / 10000;
+            string goals = annualProgress.Count == 0 ? "" : "\nIdei célok: " + string.Join("; ", annualProgress.Select(m => m.Goal.Title));
+            AddJournal($"{closed.Year}. erdőév mérlege: bevétel {income:N0} eFt, kiadás {spent:N0} eFt, {HudTheme.Timber(opened.OpeningDeliveries - closed.OpeningDeliveries)} leszállítva, {planted:0.##} ha telepítve." +
+                $"\nIdei keret: egyenleg {world.Balance:N0} eFt, hitelkeret {world.Tuning[Tune.CreditLimit]:N0} eFt.{goals}", HudTheme.AmberAccent);
+        }
+
+        // Winter opens felling: one row per connected compartment due for final felling, each marked with one click.
+        private void AddFellingPlan()
+        {
+            var l = world.Logistics;
+            if (l == null) return;
+            int count = 0, unsurveyed = 0;
+            foreach (var parcel in l.Compartments) {
+                var due = world.DueWork(parcel);
+                var state = world.StateOf(parcel, due);
+                if (state == CompartmentState.NeedsSurvey) unsurveyed++;
+                if (due.Work != CompartmentWork.Harvest || state != CompartmentState.Due) continue;
+                var g = l.GradeEstimate(parcel.Tiles);
+                int tile = parcel.Tiles.First();
+                AddJournal($"Vágási terv · {l.CompartmentName(parcel.Number)}: fűrészrönk {g.Sawlog.Volume:N0}, papírfa {g.Pulp.Volume:N0}, tűzifa {g.Fuel.Volume:N0} m³.",
+                    HudTheme.AmberAccent, tile, "fell:" + parcel.Number, due.Reason, () => world.QueueCompartmentOrder(tile, CompartmentWork.Harvest));
+                count++;
+            }
+            var demand = l.Mills.Where(m => l.YearlyDemand(m) > 0)
+                .Select(m => $"{m.Kind.Label()} {Math.Max(0, l.YearlyDemand(m).Value - m.YearReceived):N0} m³").ToList();
+            AddJournal((count == 0 ? "Vágási terv: nincs úthoz kötött, esedékes véghasználat." : $"Vágási terv: {count} részlet esedékes, a sorára kattintva kijelölöd.") +
+                (unsurveyed == 0 ? "" : $" Felmérésre vár: {unsurveyed} részlet.") +
+                (demand.Count == 0 ? "" : $"\nTeljes áron még átveszik: {string.Join(", ", demand)}."), HudTheme.Info);
         }
 
         private void DrawSeasonCard()

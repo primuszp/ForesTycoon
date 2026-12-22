@@ -10,7 +10,7 @@ public sealed class EconomyFeedbackTests
     }
 
     [Fact]
-    public void DefaultCreditIsUnlimitedSoExistingPlayIsUnchanged()
+    public void DefaultCreditLetsTheEstateStartOnALoan()
     {
         using var world = Create();
         world.QueueRoadPath(34, 50, false);
@@ -18,7 +18,7 @@ public sealed class EconomyFeedbackTests
         world.ExecutePendingCommands();
         Assert.Equal(3, world.RoadCount);
         Assert.True(world.Balance < 0);
-        Assert.Equal(Economy.UnlimitedCredit, world.Tuning[Tune.CreditLimit]);
+        Assert.Equal(Economy.StartingCredit, world.Tuning[Tune.CreditLimit]);
     }
 
     [Fact]
@@ -70,5 +70,21 @@ public sealed class EconomyFeedbackTests
         Assert.True(world.Balance < 0);
         // Spending lowered the balance, and with it the credit line evaluated from the same formula.
         Assert.Equal(Math.Max(0, world.Balance + limit), world.Tuning[Tune.CreditLimit], 6);
+    }
+
+    [Theory]
+    [InlineData("erdoev")]
+    [InlineData("kettos-gerinc")]
+    [InlineData("opening")]
+    [InlineData("tolgyes-fuvar")]
+    [InlineData("tolgyes-telepites")]
+    public void AShippedSceneChargesForEveryInvestment(string scene)
+    {
+        // A finite credit line means nothing where an office, planting or a switch is free.
+        using var world = WorldLoader.CreateStart(
+            Path.Combine(AppContext.BaseDirectory, "Content/Scenes", scene + ".project.json"), enableRendering: false);
+        Assert.All(new[] { Tune.ForestryOfficePrice, Tune.ForesterHirePrice, Tune.ForesterWagePerHour, Tune.PlantingCostPerHa, Tune.TendingCostPerHa,
+            Tune.BulldozeCostPerTile, Tune.RailFoundationCost, Tune.RailSwitchCost, Tune.FireTruckPrice },
+            key => Assert.True(world.Tuning[key] > 0, key.ToString()));
     }
 }

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using ForesTycoon.Ecology;
 
 namespace ForesTycoon;
 
@@ -54,5 +56,19 @@ internal sealed partial class ForestryLogistics
         if (diameter >= Gameplay.Evaluate("industry.sawDiameter")) return new(lot, default, default);
         if (diameter >= Gameplay.Evaluate("industry.pulpDiameter")) return new(default, lot, default);
         return new(default, default, lot);
+    }
+
+    /// <summary>Fellable standing timber of the tiles by assortment, graded as the processor would grade it today (no value).</summary>
+    internal TimberGrades GradeEstimate(IEnumerable<int> tiles)
+    {
+        TimberGrades sum = default;
+        foreach (int id in tiles)
+            if (forest.IndividualTrees.TryGet(id, out var patch))
+                for (int i = 0; i < patch.Count; i++) {
+                    if (!forest.CanFell(patch.Trees[i])) continue;
+                    var size = patch.Trees[i].At(forest.ForestYear);
+                    sum += Classify(size.Diameter, ForestTree.Volume(size), 0);
+                }
+        return sum;
     }
 }

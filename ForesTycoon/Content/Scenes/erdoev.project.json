@@ -4,7 +4,6 @@
   "base": "default",
   "name": "Erd\u0151\u00E9v \u2013 a hegyaljai birtok",
   "tuning": {
-    "SeasonalForestry": 1,
     "ForestWorkReach": 3,
     "MinimumServiceCondition": 0.3,
     "VehicleTimeScale": 8
@@ -260,18 +259,6 @@
         }
       ],
       "$remove": [
-        "default.world.tuning.ForestryOfficeRequired",
-        "default.world.tuning.ForestryOfficePrice",
-        "default.world.tuning.ForestryOfficeForesters",
-        "default.world.tuning.ForestryOfficeMaxForesters",
-        "default.world.tuning.ForesterHirePrice",
-        "default.world.tuning.ForesterWagePerHour",
-        "default.world.tuning.ForesterReachTiles",
-        "default.world.tuning.ForesterSpeed",
-        "default.world.tuning.ForesterWorkSeconds",
-        "default.world.tuning.BulldozeCostPerTile",
-        "default.world.tuning.RailFoundationCost",
-        "default.world.tuning.RailSwitchCost",
         "default.world.tuning.LandingBufferMetres",
         "default.world.tuning.OverlandCost"
       ]

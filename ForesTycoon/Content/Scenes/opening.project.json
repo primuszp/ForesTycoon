@@ -616,9 +616,9 @@
             },
             {
               "id": "f3",
-              "name": "8",
+              "name": "32",
               "operation": "Constant",
-              "value": 8,
+              "value": 32,
               "key": "",
               "a": "",
               "b": "",
@@ -686,9 +686,9 @@
             },
             {
               "id": "f3",
-              "name": "3",
+              "name": "12",
               "operation": "Constant",
-              "value": 3,
+              "value": 12,
               "key": "",
               "a": "",
               "b": "",
@@ -1772,7 +1772,8 @@
         "default.world.tuning.RailFoundationCost",
         "default.world.tuning.RailSwitchCost",
         "default.world.tuning.LandingBufferMetres",
-        "default.world.tuning.OverlandCost"
+        "default.world.tuning.OverlandCost",
+        "default.gameplay.industry.demand"
       ]
     }
   },

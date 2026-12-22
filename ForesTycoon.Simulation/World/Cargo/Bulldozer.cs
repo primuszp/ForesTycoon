@@ -68,7 +68,7 @@ partial class SimulationWorld
                 else if (filter.HasFlag(BulldozeFilter.Offices)) offices.Add(office);
             }
             if (l.MillAt(id) is { } mill && seenMills.Add(mill)) mills++;
-            if (l.Depots.Find(d => Array.IndexOf(d.Footprint, id) >= 0) is { } depot && seenDepots.Add(depot)) depots++;
+            if (l.DepotAt(id) is { } depot && seenDepots.Add(depot)) depots++;
         }
         var plan = new BulldozePlan(tiles, trees.ToArray(), roads.ToArray(), trails.ToArray(), stacks.ToArray(), offices.ToArray(),
             timber, mills, depots, full, busy, 0);

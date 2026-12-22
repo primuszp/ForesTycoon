@@ -321,6 +321,10 @@ internal sealed partial class MapEditorView
                 message = "Előbb helyezd át vagy töröld az üzemhez tartozó kisvasutat.";
                 return;
             }
+            if (removeKind == "depot" && scene.World.Railways.Any(line => line.From == scene.World.Depots[remove])) {
+                message = "Előbb helyezd át vagy töröld a telephelyről induló kisvasutat.";
+                return;
+            }
             scene.EditWorld(scene => {
                 if (removeKind == "road") scene.Roads.RemoveAt(remove);
                 else if (removeKind == "mill") { scene.IndustryKinds.Remove(scene.Sawmills[remove]); scene.Sawmills.RemoveAt(remove); }

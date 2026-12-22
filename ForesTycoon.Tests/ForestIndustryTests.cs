@@ -207,5 +207,9 @@ public partial class FleetTests
         Run(closed, 180);
         Assert.Equal(retained, closed.Forest.IndividualTreeCount);
         Assert.True(closed.Logistics.StackAt(ForestStack).Volume > 0);
+        Assert.Equal(ForestMachineState.Parked, Processor(closed).State);
+        Assert.True(Processor(closed).HasWork);
+        // Waiting for the season must not search the whole map in every step.
+        Assert.InRange(closed.Logistics.UpdateWork(1.0 / 30).Count(), 1, 60);
     }
 }

@@ -341,7 +341,7 @@ partial class SimulationWorld
             case WorldCommandKind.RailService:
                 if (Logistics.Railways.Find(r => r.From == record.A) is { } line) {
                     line.Running = record.Flag;
-                    Logistics.Status = line.Running ? "Kisvasút elindítva. A járat a rakodóról szállít." : "A kisvasút szünetel. A rakomány megmaradt.";
+                    Logistics.Status = line.Running ? "Kisvasút elindítva. A járat a kiinduló állomásról szállít." : "A kisvasút szünetel. A rakomány megmaradt.";
                 } else Logistics.Status = "A kiválasztott vasútvonal már nem létezik.";
                 break;
             case WorldCommandKind.RoadMaintenance:

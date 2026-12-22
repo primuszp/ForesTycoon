@@ -26,6 +26,8 @@ namespace ForesTycoon
         internal double Received, Stock, Processed;
         /// <summary>Mean trunk diameter of the logs in the yard, metres; 0 when unknown.</summary>
         internal float LogDiameter;
+        /// <summary>Received since the estate year opened: above the yearly demand the price falls.</summary>
+        internal double YearReceived;
     }
     internal sealed partial class ForestryLogistics
     {
@@ -53,7 +55,7 @@ namespace ForesTycoon
         internal float DesignatedTimber(int tile) => SiteAt(tile) is { } site ? forest.AvailableTimber(tile, site.MarkedTrees) : 0;
 
         /// <summary>Timber not yet at a mill: standing in the sites, in stacks and on the machines, m³.</summary>
-        internal float Remaining {get {float sum=0;foreach(var site in Sites)sum+=Volume(site);foreach(var s in Stacks)sum+=s.Volume;foreach(var m in Machines)sum+=m.Cargo+m.LogTransferVolume;foreach(var t in Trucks)sum+=t.Vehicle?.CargoAmount??0;foreach(var train in Railways)sum+=train.Cargo;return sum;}}
+        internal float Remaining {get {float sum=0;foreach(var site in Sites)sum+=Volume(site);foreach(var s in Stacks)sum+=s.Volume;foreach(var m in Machines)sum+=m.Cargo+m.LogTransferVolume;foreach(var t in Trucks)sum+=t.Vehicle?.CargoAmount??0;foreach(var train in Railways)sum+=train.Timber;return sum;}}
         /// <summary>Last complete inventory publication. Presentation reads this without traversing the world.</summary>
         private TimberInventory staging = new();
         internal TimberInventory Inventory { get; private set; } = new();
@@ -71,7 +73,7 @@ namespace ForesTycoon
                     yield return 1;
                 }
             foreach (var mill in Mills) {
-                staging.Mills.Add(mill.TileId, new(mill.Received, mill.Stock, mill.Processed, mill.Output, mill.Shipped, mill.Labour, mill.Kaolin, mill.Chemicals, mill.Coal, mill.Accounts));
+                staging.Mills.Add(mill.TileId, new(mill.Received, mill.Stock, mill.Processed, mill.Output, mill.Shipped, mill.Labour, mill.Kaolin, mill.Chemicals, mill.Coal, mill.Accounts, mill.YearReceived));
                 yield return 1;
             }
         }
@@ -262,7 +264,7 @@ namespace ForesTycoon
             }
             foreach (var machine in Machines) { sum += machine.Cargo + machine.LogTransferVolume; yield return 1; }
             foreach (var truck in Trucks) { sum += truck.Vehicle?.CargoAmount ?? 0; yield return 1; }
-            foreach (var line in Railways) { sum += line.Cargo; yield return 1; }
+            foreach (var line in Railways) { sum += line.Timber; yield return 1; }
             result.Value = sum;
         }
 

@@ -24,7 +24,8 @@ internal sealed partial class Sawmill
     internal long Shipped;
     internal IndustryAccounts Accounts = new();
     internal IndustryRecipe Recipe;
-    internal bool AcceptsWood => (Works?.Operational ?? true) && (Kind == ForestIndustry.EstateSawmill || Recipe.Wood > 0 || Works != null && Kind == ForestIndustry.PowerPlant && Recipe.Coal > 0);
+    internal bool TakesWood => Kind == ForestIndustry.EstateSawmill || Recipe.Wood > 0 || Works != null && Kind == ForestIndustry.PowerPlant && Recipe.Coal > 0;
+    internal bool AcceptsWood => (Works?.Operational ?? true) && TakesWood;
     internal bool Accepts(IndustrySupply cargo) => Works is { Operational: false } ? cargo == IndustrySupply.ConstructionMaterials && Works.MaterialNeeded > 0 : Kind != ForestIndustry.EstateSawmill && cargo switch {
         IndustrySupply.Labour => Recipe.Labour > 0,
         IndustrySupply.Kaolin => Recipe.Kaolin > 0,

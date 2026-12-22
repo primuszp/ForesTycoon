@@ -67,7 +67,8 @@ internal sealed class RailwayRenderer : IDisposable
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
                 Couple(front.Body, rear.Body);
-                Timber(rear.Body, line.Cargo / RailLine.Capacity, line.Grades.Total.MeanDiameter);
+                Timber(rear.Body, line.Timber / RailLine.Capacity, line.Grades.Total.MeanDiameter);
+                if (line.Supply is { } goods) Pallets(rear.Body, -.33f, .33f, .125f, .148f, .16f, line.Cargo / RailLine.Capacity, Tint(goods));
             });
         }
     }

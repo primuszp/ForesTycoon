@@ -10,24 +10,31 @@ internal static class VehicleCargoGeometry
     {
         if (kind == null || fill <= 0) return;
         // Palletised paper, bulk bags and sealed chemical containers travel on the load deck.
-        var colour = kind switch {
-            IndustrySupply.Export => Color.FromArgb(232, 224, 195),
-            IndustrySupply.Kaolin => Color.FromArgb(196, 178, 151),
-            IndustrySupply.Chemicals => Color.FromArgb(89, 144, 160),
-            _ => Color.FromArgb(105, 133, 116)
-        };
+        var colour = Tint(kind.Value);
         float w = model.Width * .40f;
         float rear = model.Articulated ? model.TrailerAxle - w : -model.Wheelbase * .6f;
         float front = model.Articulated ? model.Kingpin : model.AxleMidpoint;
-        float pitch = (front - rear) / 4, deck = model.KingpinHeight * 1.2f;
-        DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
-            for (int n = 0; n < 4 && n < fill * 4; n++) {
-                float x = rear + n * pitch;
-                float top = deck + w * Math.Min(1, fill * 4 - n);
-                Box(frame, new(x, -w, deck), new(x + .88f * pitch, w, top), colour);
-                Box(frame, new(x + .4f * pitch, -w, top), new(x + .45f * pitch, w, top + .015f), Color.FromArgb(93, 90, 76));
-            }
-        });
+        float deck = model.KingpinHeight * 1.2f;
+        DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => Pallets(frame, rear, front, w, deck, w, fill, colour));
+    }
+
+    internal static Color Tint(IndustrySupply kind) => kind switch {
+        IndustrySupply.Export => Color.FromArgb(232, 224, 195),
+        IndustrySupply.Kaolin => Color.FromArgb(196, 178, 151),
+        IndustrySupply.Chemicals => Color.FromArgb(89, 144, 160),
+        _ => Color.FromArgb(105, 133, 116)
+    };
+
+    // Four strapped pallets along the deck, filled from the rear.
+    internal static void Pallets(Matrix4 frame, float rear, float front, float halfWidth, float deck, float height, float fill, Color colour)
+    {
+        float pitch = (front - rear) / 4;
+        for (int n = 0; n < 4 && n < fill * 4; n++) {
+            float x = rear + n * pitch;
+            float top = deck + height * Math.Min(1, fill * 4 - n);
+            Box(frame, new(x, -halfWidth, deck), new(x + .88f * pitch, halfWidth, top), colour);
+            Box(frame, new(x + .4f * pitch, -halfWidth, top), new(x + .45f * pitch, halfWidth, top + .015f), Color.FromArgb(93, 90, 76));
+        }
     }
     // An axis-aligned box in the machine frame: top lit, sides shaded, end faces showing the light cut wood. Closed on all
     // six sides: raised boxes (car bodies, cabs, posts) must not open to a low camera.
