@@ -495,7 +495,8 @@ partial class SimulationWorld
         Array.Resize(ref ids, count); return ids;
     }
 
-    private IEnumerable<int> RoadCommandWork(int start, int end, bool remove, RoadPaving surface, bool startingEstate = false, RoadBend bend = RoadBend.Natural)
+    private IEnumerable<int> RoadCommandWork(int start, int end, bool remove, RoadPaving surface, bool startingEstate = false, RoadBend bend = RoadBend.Natural,
+        HashSet<int> reserved = null)
     {
         if (!remove && !startingEstate && !Fundable()) yield break;
         if (!map.IsValidTileId(start) || !map.IsValidTileId(end)) yield break;
@@ -513,7 +514,10 @@ partial class SimulationWorld
             }
             if (!startingEstate && changes > 0 && !Fundable(RoadNetworkPlan.StrokeCost(this, changes, surface))) yield break;
             if (needsLanding) {
-                foreach (int unit in Logistics.ConstructionLandingWork(stroke.ToArray(), landing)) yield return unit;
+                foreach (int unit in Logistics.ConstructionLandingWork(stroke.ToArray(), landing, reserved)) yield return unit;
+                // With no other place left the road still gets its landing; what it displaces is reported when its turn comes.
+                if (landing.Value < 0 && reserved != null)
+                    foreach (int unit in Logistics.ConstructionLandingWork(stroke.ToArray(), landing)) yield return unit;
                 if (landing.Value < 0) { Logistics.Status = RoadNetworkPlan.NoLanding; yield break; }
             }
         }

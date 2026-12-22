@@ -77,14 +77,20 @@ internal sealed partial class RuleBookView
                     : new BehaviorModel { Graphs = { existing } }.Clone().Graphs[0];
                 graph.Id = graph.Hook = hook.Id; graph.Kind = hook.Kind;
                 expressionEditor.Configure(new[] { hook }, context.NamedValues(), name => context.ReadValue(world, name));
-                expressionEditor.LoadDraft(new BehaviorModel { Graphs = { graph } }); pendingExpressionChange = false; state.ExpressionKey = key; state.ExpressionSource = source;
+                expressionEditor.LoadDraft(new BehaviorModel { Graphs = { graph } }); storedExpression = ExpressionJson(); pendingExpressionChange = false; state.ExpressionKey = key; state.ExpressionSource = source;
             }
             expressionEditor.SourceDisplay = field => FieldTitle(rule.Scope, field);
             expressionEditor.PickField = (label, current, choices, set) => ObjectFieldPicker(label, rule.Scope, current, choices, set);
             long before = expressionEditor.Version;
             expressionEditor.DrawEquation(world);
             long after = expressionEditor.Version;
-            if (before != after || pendingExpressionChange) {
+            InfluenceGraphAnchors["calculation"] = expressionEditor.OutputAnchor;
+            // A drag is stored when it ends, so one taken back with Escape leaves the formula or the connections as they were.
+            bool dragging = expressionEditor.DraggingBox;
+            string edited = !dragging && (before != after || pendingExpressionChange) ? ExpressionJson() : storedExpression;
+            if (edited == storedExpression) pendingExpressionChange = dragging || pendingExpressionChange && ImGui.IsAnyItemActive();
+            else {
+                storedExpression = edited;
                 var graph = expressionEditor.Graphs.Single();
                 ruleBook.SetCalculation(rule, effect, graph);
                 state.ExpressionSource = effect == null ? JsonSerializer.Serialize(new { rule.Condition, rule.ConditionGraph }) : JsonSerializer.Serialize(effect);
@@ -94,4 +100,6 @@ internal sealed partial class RuleBookView
         if (ruleBookError != null) ImGui.TextWrapped(ruleBookError);
     }
     private bool pendingExpressionChange;
+    private string storedExpression;
+    private string ExpressionJson() => JsonSerializer.Serialize(expressionEditor.Graphs.Single());
 }

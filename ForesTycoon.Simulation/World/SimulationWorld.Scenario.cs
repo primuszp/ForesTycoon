@@ -181,9 +181,17 @@ namespace ForesTycoon
             }
             if (scenario.Roads.Count + scenario.Sawmills.Count + scenario.Depots.Count + scenario.Railways.Count == 0) yield break;
             string status = Logistics?.Status;
+            // Timber felled for a road is stacked beside it: not where a later road, trail or building of the scene goes.
+            var reserved = new HashSet<int>();
+            foreach (var road in scenario.Roads)
+                foreach (var step in map.RoadPlanSteps(map.Tiles[road.From], map.Tiles[road.To])) { reserved.Add(step.TileId); yield return 1; }
+            foreach (int tile in scenario.Sawmills.Concat(scenario.Depots)) {
+                yield return 1;
+                if (map.TryGetSawmillFootprint(tile, out var footprint, out _)) reserved.UnionWith(footprint);
+            }
             foreach (var road in scenario.Roads.Where(r => r.Surface != "SkidTrail")) {
                 var surface = Enum.Parse<RoadPaving>(road.Surface);
-                foreach (int unit in RoadCommandWork(road.From, road.To, false, surface, startingEstate: true)) yield return unit;
+                foreach (int unit in RoadCommandWork(road.From, road.To, false, surface, startingEstate: true, reserved: reserved)) yield return unit;
                 foreach (var step in map.BuildRoadPlan(map.Tiles[road.From], map.Tiles[road.To])) {
                     yield return 1;
                     if (!map.ChangesRoad(step, surface)) continue;

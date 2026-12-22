@@ -62,19 +62,19 @@ public sealed class RuleInfluenceEditorTests
     }
 
     [Theory]
-    [InlineData("step", "flow", true)]
-    [InlineData("step", "add", true)]
-    [InlineData("step", "set", false)]
-    [InlineData("step", "approach", false)]
-    [InlineData("passage", "flow", false)]
-    [InlineData("growth", "add", false)]
-    public void ModeChangesRetainTimeScalingAndFlowConversionRules(string schedule, string mode, bool perYear)
+    [InlineData("step", "flow", InfluencePace.Hour)] // add → flow keeps the author's choice
+    [InlineData("step", "add", InfluencePace.Year)]  // set → add starts with the recommended one
+    [InlineData("step", "set", InfluencePace.Step)]
+    [InlineData("step", "approach", InfluencePace.Step)]
+    [InlineData("passage", "flow", InfluencePace.Step)]
+    [InlineData("growth", "add", InfluencePace.Step)]
+    public void ModeChangesRetainTimeScalingAndFlowConversionRules(string schedule, string mode, InfluencePace pace)
     {
         var (document, rule, effect) = Setup(mode == "add" ? "set" : "add"); var editor = document.RuleBook.Influences;
         rule.Schedule = schedule; effect.To = "oldDestination"; effect.Influence.PerHour = true;
         var term = editor.AddTerm(rule, effect)!; term.Decrease = true;
         editor.SetMode(rule, effect, mode, "Flow title");
-        Assert.Equal(mode, effect.Mode); Assert.Equal(perYear, effect.Influence.PerYear); Assert.False(effect.Influence.PerHour);
+        Assert.Equal(mode, effect.Mode); Assert.Equal(pace, effect.Influence.Pace);
         Assert.Equal(mode != "flow", term.Decrease);
         Assert.Equal(mode == "flow" ? "" : "oldDestination", effect.To);
         if (mode == "flow") Assert.Equal("Flow title", effect.FlowName);

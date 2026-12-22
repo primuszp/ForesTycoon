@@ -240,6 +240,24 @@ namespace ForesTycoon.Editor
                 Require(world.RuleProjectDocument.Rules.Single(r => r.Id == "road.weather").Effects[0].Influence.Terms.Count == connectionCount, "Undo did not remove the clicked relationship.");
                 Require(RuleEditorView.FieldUses(world.RuleProjectDocument.Rules).Any(u => u.Key == "road.condition" && u.Writers.Count > 0) && RuleEditorView.FieldUses(world.RuleProjectDocument.Rules).Any(u => u.Key == "tile.moisture" && u.Readers.Count > 0),
                     "Overview does not list the road condition rule.");
+                // Dragging a box of a text formula: Escape leaves the formula alone, releasing stores the graph as one undo step.
+                WorldRule Calculated() => editor.CollectProject().Rules.Single(r => r.Id == "forest.growth");
+                Require(Calculated().ConditionGraph == null, "The calculation fixture already is a graph.");
+                editor.ShowRuleCalculation(world.RuleProjectDocument.Rules.FindIndex(r => r.Id == "forest.growth")); ui.MouseMove(0, 0); Frames(12);
+                FramebufferCapture.SavePng(Path.Combine(output, "calculation-condition.png"), width, height);
+                void DragBox(bool cancel) {
+                    var box = editor.InfluenceGraphAnchors["calculation"];
+                    ui.MouseMove((int)box.X, (int)box.Y); Frames(2); ui.MouseButton(0, true); Frames(2);
+                    ui.MouseMove((int)box.X + 30, (int)box.Y + 20); Frames(2); ui.MouseMove((int)box.X + 40, (int)box.Y + 30); Frames(2);
+                    if (cancel) { ImGui.GetIO().AddKeyEvent(ImGuiKey.Escape, true); Frames(2); ImGui.GetIO().AddKeyEvent(ImGuiKey.Escape, false); Frames(2); }
+                    ui.MouseButton(0, false); Frames(12); ui.MouseMove(0, 0); Frames(2);
+                }
+                DragBox(true);
+                Require(Calculated().ConditionGraph == null, "A cancelled drag turned the formula into a graph.");
+                DragBox(false);
+                Require(Calculated().ConditionGraph != null, "A finished drag did not store the moved box.");
+                editor.Undo(world); world.ExecutePendingCommands(); Frames(12);
+                Require(Calculated().ConditionGraph == null, "One undo did not take the finished drag back.");
                 // Response cards use a real checkbox and an explicit off-result choice, preserving the authored graph.
                 var responseBefore = editor.CollectProject().Behaviors.Graphs.Single(g => g.Hook == "forest.shading");
                 string responseKey = "behavior:" + responseBefore.Id;

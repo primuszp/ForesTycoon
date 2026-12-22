@@ -44,11 +44,12 @@ internal sealed class RuleInfluenceEditor(EditorDocument owner)
                 effect.To = ""; effect.FlowName = flowName;
                 foreach (var term in effect.Influence?.Terms ?? []) term.Decrease = false;
             }
+            bool timed = effect.Mode is "add" or "flow";
             effect.Mode = mode;
-            if (effect.Influence != null) {
-                effect.Influence.PerYear = rule.Schedule is not ("passage" or "growth") && mode is "add" or "flow";
-                effect.Influence.PerHour = false;
-            }
+            // Between the two timed modes the author's choice stays; otherwise a timed effect starts with the recommended one.
+            if (effect.Influence != null)
+                effect.Influence.Pace = rule.Schedule is "passage" or "growth" || mode is not ("add" or "flow") ? InfluencePace.Step
+                    : timed ? effect.Influence.Pace : InfluencePace.Year;
             owner.Invalidate();
         });
 

@@ -123,6 +123,23 @@ public sealed class SceneStructureTests
     }
 
     [Fact]
+    public void TheLandingOfASceneRoadLeavesThePlannedTrailFree()
+    {
+        var project = Scene(out _, out _);
+        var road = project.World.Roads[0]; int rows = 32, middle = (road.From + road.To) / 2;
+        project.World.Depots.Clear(); project.World.Sawmills.Clear();
+        project.World.ForestPaint[middle] = "Oak";
+        using var plain = WorldLoader.CreateProject(project);
+        int landing = Assert.Single(plain.Logistics.Stacks).Tile; // the road's felled timber lies here when nothing else needs the tile
+        int side = Math.Sign(landing / rows - middle / rows) * rows;
+        project.World.Roads.Add(new() { From = landing - side, To = landing + side, Surface = "SkidTrail" });
+        using var world = WorldLoader.CreateProject(project);
+        Assert.Empty(world.SceneProblems);
+        Assert.Contains(landing, world.Map.SkidTrailTiles);
+        Assert.NotEqual(landing, Assert.Single(world.Logistics.Stacks).Tile);
+    }
+
+    [Fact]
     public void SceneStructuresLoadDeterministicallyAndReportBadPlacements()
     {
         var project = Scene(out _, out _);

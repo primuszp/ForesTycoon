@@ -53,9 +53,10 @@ namespace ForesTycoon.Editor
             var graph = model.Graphs.FirstOrDefault();
             if (graph == null) return;
             float inspectorWidth = Math.Min(300, ImGui.GetContentRegionAvail().X * .43f);
-            ImGui.BeginChild("flow-canvas", new Vec2(Math.Max(100, ImGui.GetContentRegionAvail().X - inspectorWidth - 8), 0), ImGuiChildFlags.Borders, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+            float height = Math.Max(320, ImGui.GetContentRegionAvail().Y); // the page scrolls rather than squeezing the graph away
+            ImGui.BeginChild("flow-canvas", new Vec2(Math.Max(100, ImGui.GetContentRegionAvail().X - inspectorWidth - 8), height), ImGuiChildFlags.Borders, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
             Canvas(graph); ImGui.EndChild(); ImGui.SameLine();
-            ImGui.BeginChild("flow-inspector", new Vec2(0, 0), ImGuiChildFlags.Borders);
+            ImGui.BeginChild("flow-inspector", new Vec2(0, height), ImGuiChildFlags.Borders);
             Inspector(world, graph, true); ImGui.EndChild();
         }
         private readonly BehaviorViewUiState viewState;
@@ -103,6 +104,9 @@ namespace ForesTycoon.Editor
             selectedController = model.Graphs.Count == 0 ? model.Controllers.FirstOrDefault()?.Id : null;
             selectedState = model.Controllers.Find(c => c.Id == selectedController)?.InitialState;
         }
+        internal bool DraggingBox => undoDrag != null;
+        /// <summary>The middle of the result box on screen; the smoke test drags it.</summary>
+        internal Vec2 OutputAnchor { get; private set; }
         internal void EndDrag() { undoDrag = null; dragging = null; }
         private void CancelDrag()
         {
@@ -263,6 +267,7 @@ namespace ForesTycoon.Editor
                     });
                 }
                 bool result = graph.Output == n.Id;
+                if (result) OutputAnchor = p + box / 2;
                 bool inactive = graph.Disabled || !connected.Contains(n.Id);
                 bool sourceNode = BehaviorModel.Inputs(n.Operation) == 0 && n.Operation != BehaviorOperation.Constant;
                 uint tone = inactive ? EditorStyle.TextMuted : result ? EditorStyle.Selection
