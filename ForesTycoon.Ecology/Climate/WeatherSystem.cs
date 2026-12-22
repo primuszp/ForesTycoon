@@ -119,7 +119,8 @@ namespace ForesTycoon.Ecology
             // Keep the seeded stream's draw count stable: dry events have no intensity draw.
             double peak = next is WeatherPreset.Snow or WeatherPreset.Storm or WeatherPreset.Rain
                 ? Responses.Environment(EnvironmentResponse.EventPeak, [Season, (int)next, Random()]) : 0;
-            StartEvent(next, Math.Min(Math.Max(0.001, duration) * timeScale, boundary - Time), peak);
+            // A drought outlasts the season it began in; every other event ends with it.
+            StartEvent(next, Math.Min(Math.Max(0.001, duration) * timeScale, next == WeatherPreset.Drought ? double.PositiveInfinity : boundary - Time), peak);
         }
 
         private double RateAt(double time) => PeakRain * Math.Clamp(

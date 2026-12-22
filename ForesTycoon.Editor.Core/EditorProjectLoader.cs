@@ -23,6 +23,8 @@ internal static class EditorProjectLoader
 
     internal static RuleProject Prepare(RuleProject project)
     {
+        if (project != null && project.Schema == "forest-rule-project" && project.Version < RuleProject.CurrentVersion)
+            throw new InvalidDataException($"A projekt régebbi formátumú ({project.Version}. verzió, a mostani a {RuleProject.CurrentVersion}.), ezért ez a program nem tudja megnyitni.");
         if (project == null || !project.HasCurrentHeader() || project.Behaviors.Controllers == null || project.Behaviors.Controllers.Count > 512
             || project.Dynamics?.Stocks == null || project.Dynamics.Stocks.Count > 256 || project.Dynamics.Flows == null || project.Dynamics.Flows.Count > 512
             || project.Authoring != null && (project.Authoring.Entries == null || project.Authoring.Templates == null || project.Authoring.Entries.Count > 2048 || project.Authoring.Templates.Count > AuthoringOperations.TemplateLimit

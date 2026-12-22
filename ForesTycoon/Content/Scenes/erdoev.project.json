@@ -6518,7 +6518,7 @@
         "hook": "weather.eventType",
         "kind": "environment",
         "objectId": null,
-        "output": "f58",
+        "output": "d_result",
         "nodes": [
           {
             "id": "f0",
@@ -7218,7 +7218,7 @@
           },
           {
             "id": "f58",
-            "name": "K\u00F6vetkez\u0151 id\u0151j\u00E1r\u00E1s",
+            "name": "egy\u00E9b id\u0151j\u00E1r\u00E1s",
             "operation": "Select",
             "value": 0,
             "key": "",
@@ -7226,6 +7226,126 @@
             "b": "f16",
             "c": "f57",
             "x": 1780,
+            "y": 30
+          },
+          {
+            "id": "d_one",
+            "name": "ny\u00E1r",
+            "operation": "Constant",
+            "value": 1,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 3750
+          },
+          {
+            "id": "d_diff",
+            "name": "elt\u00E9r\u00E9s a ny\u00E1rt\u00F3l",
+            "operation": "Subtract",
+            "value": 0,
+            "key": "",
+            "a": "f0",
+            "b": "d_one",
+            "c": "",
+            "x": 280,
+            "y": 3750
+          },
+          {
+            "id": "d_abs",
+            "name": "abszol\u00FAt \u00E9rt\u00E9k",
+            "operation": "Absolute",
+            "value": 0,
+            "key": "",
+            "a": "d_diff",
+            "b": "",
+            "c": "",
+            "x": 530,
+            "y": 3750
+          },
+          {
+            "id": "d_half",
+            "name": "0.5",
+            "operation": "Constant",
+            "value": 0.5,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 3870
+          },
+          {
+            "id": "d_summer",
+            "name": "ny\u00E1r van?",
+            "operation": "Less",
+            "value": 0,
+            "key": "",
+            "a": "d_abs",
+            "b": "d_half",
+            "c": "",
+            "x": 780,
+            "y": 3750
+          },
+          {
+            "id": "d_chance",
+            "name": "asz\u00E1ly es\u00E9lye ny\u00E1ri v\u00E1lt\u00E1skor",
+            "operation": "Constant",
+            "value": 0.035,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 3990
+          },
+          {
+            "id": "d_draw",
+            "name": "asz\u00E1lyt h\u00FAz?",
+            "operation": "Less",
+            "value": 0,
+            "key": "",
+            "a": "f3",
+            "b": "d_chance",
+            "c": "",
+            "x": 280,
+            "y": 3990
+          },
+          {
+            "id": "d_type",
+            "name": "asz\u00E1ly (5)",
+            "operation": "Constant",
+            "value": 5,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 4110
+          },
+          {
+            "id": "d_pick",
+            "name": "ny\u00E1ri h\u00FAz\u00E1s",
+            "operation": "Select",
+            "value": 0,
+            "key": "",
+            "a": "d_draw",
+            "b": "d_type",
+            "c": "f58",
+            "x": 2030,
+            "y": 3750
+          },
+          {
+            "id": "d_result",
+            "name": "K\u00F6vetkez\u0151 id\u0151j\u00E1r\u00E1s",
+            "operation": "Select",
+            "value": 0,
+            "key": "",
+            "a": "d_summer",
+            "b": "d_pick",
+            "c": "f58",
+            "x": 2280,
             "y": 30
           }
         ]
@@ -7236,7 +7356,7 @@
         "hook": "weather.eventDuration",
         "kind": "environment",
         "objectId": null,
-        "output": "f64",
+        "output": "d_result",
         "nodes": [
           {
             "id": "f0",
@@ -8008,7 +8128,7 @@
           },
           {
             "id": "f64",
-            "name": "Id\u0151j\u00E1r\u00E1si esem\u00E9ny hossza",
+            "name": "egy\u00E9b id\u0151j\u00E1r\u00E1s",
             "operation": "Select",
             "value": 0,
             "key": "",
@@ -8016,6 +8136,90 @@
             "b": "f7",
             "c": "f63",
             "x": 2030,
+            "y": 30
+          },
+          {
+            "id": "d_limit",
+            "name": "4.5",
+            "operation": "Constant",
+            "value": 4.5,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 3510
+          },
+          {
+            "id": "d_is",
+            "name": "asz\u00E1ly?",
+            "operation": "Greater",
+            "value": 0,
+            "key": "",
+            "a": "f0",
+            "b": "d_limit",
+            "c": "",
+            "x": 280,
+            "y": 3510
+          },
+          {
+            "id": "d_base",
+            "name": "asz\u00E1ly legr\u00F6videbb",
+            "operation": "Constant",
+            "value": 150,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 3630
+          },
+          {
+            "id": "d_span",
+            "name": "asz\u00E1ly sz\u00F3r\u00E1sa",
+            "operation": "Constant",
+            "value": 150,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 3750
+          },
+          {
+            "id": "d_part",
+            "name": "v\u00E9letlen r\u00E9sz",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "f4",
+            "b": "d_span",
+            "c": "",
+            "x": 280,
+            "y": 3630
+          },
+          {
+            "id": "d_value",
+            "name": "asz\u00E1ly hossza",
+            "operation": "Add",
+            "value": 0,
+            "key": "",
+            "a": "d_base",
+            "b": "d_part",
+            "c": "",
+            "x": 530,
+            "y": 3630
+          },
+          {
+            "id": "d_result",
+            "name": "Id\u0151j\u00E1r\u00E1si esem\u00E9ny hossza",
+            "operation": "Select",
+            "value": 0,
+            "key": "",
+            "a": "d_is",
+            "b": "d_value",
+            "c": "f64",
+            "x": 2280,
             "y": 30
           }
         ]
@@ -8504,7 +8708,7 @@
         "hook": "weather.forcedDuration",
         "kind": "environment",
         "objectId": null,
-        "output": "f12",
+        "output": "d_result",
         "nodes": [
           {
             "id": "f0",
@@ -8652,7 +8856,7 @@
           },
           {
             "id": "f12",
-            "name": "K\u00E9rt id\u0151j\u00E1r\u00E1s alapideje",
+            "name": "egy\u00E9b id\u0151j\u00E1r\u00E1s",
             "operation": "Select",
             "value": 0,
             "key": "",
@@ -8660,6 +8864,54 @@
             "b": "f3",
             "c": "f11",
             "x": 1280,
+            "y": 30
+          },
+          {
+            "id": "d_limit",
+            "name": "4.5",
+            "operation": "Constant",
+            "value": 4.5,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 870
+          },
+          {
+            "id": "d_is",
+            "name": "asz\u00E1ly?",
+            "operation": "Greater",
+            "value": 0,
+            "key": "",
+            "a": "f0",
+            "b": "d_limit",
+            "c": "",
+            "x": 280,
+            "y": 870
+          },
+          {
+            "id": "d_value",
+            "name": "asz\u00E1ly hossza",
+            "operation": "Constant",
+            "value": 225,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 990
+          },
+          {
+            "id": "d_result",
+            "name": "K\u00E9rt id\u0151j\u00E1r\u00E1s alapideje",
+            "operation": "Select",
+            "value": 0,
+            "key": "",
+            "a": "d_is",
+            "b": "d_value",
+            "c": "f12",
+            "x": 1530,
             "y": 30
           }
         ]
@@ -8942,7 +9194,7 @@
         "hook": "weather.temperature",
         "kind": "environment",
         "objectId": null,
-        "output": "f18",
+        "output": "d_result",
         "nodes": [
           {
             "id": "f0",
@@ -9162,7 +9414,7 @@
           },
           {
             "id": "f18",
-            "name": "Id\u0151j\u00E1r\u00E1s h\u0151m\u00E9rs\u00E9klete",
+            "name": "egy\u00E9b id\u0151j\u00E1r\u00E1s",
             "operation": "Select",
             "value": 0,
             "key": "",
@@ -9170,6 +9422,66 @@
             "b": "f13",
             "c": "f17",
             "x": 1030,
+            "y": 30
+          },
+          {
+            "id": "d_limit",
+            "name": "4.5",
+            "operation": "Constant",
+            "value": 4.5,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 1110
+          },
+          {
+            "id": "d_is",
+            "name": "asz\u00E1ly?",
+            "operation": "Greater",
+            "value": 0,
+            "key": "",
+            "a": "f0",
+            "b": "d_limit",
+            "c": "",
+            "x": 280,
+            "y": 1110
+          },
+          {
+            "id": "d_heat",
+            "name": "h\u0151hull\u00E1m (\u00B0C)",
+            "operation": "Constant",
+            "value": 8,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 1230
+          },
+          {
+            "id": "d_value",
+            "name": "\u00E9vszak \u002B h\u0151hull\u00E1m",
+            "operation": "Add",
+            "value": 0,
+            "key": "",
+            "a": "f18",
+            "b": "d_heat",
+            "c": "",
+            "x": 1030,
+            "y": 1230
+          },
+          {
+            "id": "d_result",
+            "name": "Id\u0151j\u00E1r\u00E1s h\u0151m\u00E9rs\u00E9klete",
+            "operation": "Select",
+            "value": 0,
+            "key": "",
+            "a": "d_is",
+            "b": "d_value",
+            "c": "f18",
+            "x": 1280,
             "y": 30
           }
         ]
@@ -9180,7 +9492,7 @@
         "hook": "weather.humidity",
         "kind": "environment",
         "objectId": null,
-        "output": "f5",
+        "output": "d_result",
         "nodes": [
           {
             "id": "f0",
@@ -9244,7 +9556,7 @@
           },
           {
             "id": "f5",
-            "name": "Id\u0151j\u00E1r\u00E1s p\u00E1ratartalma",
+            "name": "egy\u00E9b id\u0151j\u00E1r\u00E1s",
             "operation": "Select",
             "value": 0,
             "key": "",
@@ -9252,6 +9564,54 @@
             "b": "f3",
             "c": "f4",
             "x": 530,
+            "y": 30
+          },
+          {
+            "id": "d_limit",
+            "name": "4.5",
+            "operation": "Constant",
+            "value": 4.5,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 510
+          },
+          {
+            "id": "d_is",
+            "name": "asz\u00E1ly?",
+            "operation": "Greater",
+            "value": 0,
+            "key": "",
+            "a": "f0",
+            "b": "d_limit",
+            "c": "",
+            "x": 280,
+            "y": 510
+          },
+          {
+            "id": "d_value",
+            "name": "asz\u00E1lyos leveg\u0151",
+            "operation": "Constant",
+            "value": 0.2,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 630
+          },
+          {
+            "id": "d_result",
+            "name": "Id\u0151j\u00E1r\u00E1s p\u00E1ratartalma",
+            "operation": "Select",
+            "value": 0,
+            "key": "",
+            "a": "d_is",
+            "b": "d_value",
+            "c": "f5",
+            "x": 780,
             "y": 30
           }
         ]
@@ -9616,7 +9976,7 @@
             "operation": "Less",
             "value": 0,
             "key": "",
-            "a": "f1",
+            "a": "d_sky",
             "b": "f2",
             "c": "",
             "x": 280,
@@ -9652,7 +10012,7 @@
             "operation": "Less",
             "value": 0,
             "key": "",
-            "a": "f1",
+            "a": "d_sky",
             "b": "f5",
             "c": "",
             "x": 280,
@@ -10089,6 +10449,54 @@
             "c": "",
             "x": 2280,
             "y": 30
+          },
+          {
+            "id": "d_limit",
+            "name": "4.5",
+            "operation": "Constant",
+            "value": 4.5,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 2430
+          },
+          {
+            "id": "d_clear",
+            "name": "der\u00FClt",
+            "operation": "Constant",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 2550
+          },
+          {
+            "id": "d_is",
+            "name": "asz\u00E1ly?",
+            "operation": "Greater",
+            "value": 0,
+            "key": "",
+            "a": "f1",
+            "b": "d_limit",
+            "c": "",
+            "x": 280,
+            "y": 2430
+          },
+          {
+            "id": "d_sky",
+            "name": "\u00E9gbolt t\u00EDpusa",
+            "operation": "Select",
+            "value": 0,
+            "key": "",
+            "a": "d_is",
+            "b": "d_clear",
+            "c": "f1",
+            "x": 530,
+            "y": 2430
           }
         ]
       },
@@ -10168,7 +10576,7 @@
         "hook": "weather.evaporation",
         "kind": "environment",
         "objectId": null,
-        "output": "f20",
+        "output": "d_result",
         "nodes": [
           {
             "id": "f0",
@@ -10412,7 +10820,7 @@
           },
           {
             "id": "f20",
-            "name": "Leveg\u0151 p\u00E1rologtat\u00F3 k\u00E9pess\u00E9ge",
+            "name": "p\u00E1rologtat\u00E1s szok\u00E1sos leveg\u0151ben",
             "operation": "Multiply",
             "value": 0,
             "key": "",
@@ -10420,6 +10828,114 @@
             "b": "f19",
             "c": "",
             "x": 1530,
+            "y": 30
+          },
+          {
+            "id": "d_limit",
+            "name": "asz\u00E1lyos leveg\u0151 hat\u00E1ra",
+            "operation": "Constant",
+            "value": 0.4,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 1350
+          },
+          {
+            "id": "d_gap",
+            "name": "hi\u00E1ny a hat\u00E1rhoz",
+            "operation": "Subtract",
+            "value": 0,
+            "key": "",
+            "a": "d_limit",
+            "b": "f10",
+            "c": "",
+            "x": 280,
+            "y": 1350
+          },
+          {
+            "id": "d_zero",
+            "name": "0",
+            "operation": "Constant",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 1470
+          },
+          {
+            "id": "d_dry",
+            "name": "sz\u00E1raz leveg\u0151",
+            "operation": "Maximum",
+            "value": 0,
+            "key": "",
+            "a": "d_zero",
+            "b": "d_gap",
+            "c": "",
+            "x": 530,
+            "y": 1350
+          },
+          {
+            "id": "d_gain",
+            "name": "sz\u00E1r\u00EDt\u00F3 hat\u00E1s",
+            "operation": "Constant",
+            "value": 30,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 1590
+          },
+          {
+            "id": "d_more",
+            "name": "t\u00F6bblet",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "d_dry",
+            "b": "d_gain",
+            "c": "",
+            "x": 780,
+            "y": 1350
+          },
+          {
+            "id": "d_one",
+            "name": "1",
+            "operation": "Constant",
+            "value": 1,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 1710
+          },
+          {
+            "id": "d_factor",
+            "name": "szorz\u00F3",
+            "operation": "Add",
+            "value": 0,
+            "key": "",
+            "a": "d_one",
+            "b": "d_more",
+            "c": "",
+            "x": 1030,
+            "y": 1350
+          },
+          {
+            "id": "d_result",
+            "name": "Leveg\u0151 p\u00E1rologtat\u00F3 k\u00E9pess\u00E9ge",
+            "operation": "Multiply",
+            "value": 0,
+            "key": "",
+            "a": "f20",
+            "b": "d_factor",
+            "c": "",
+            "x": 1780,
             "y": 30
           }
         ]
@@ -39153,11 +39669,11 @@
       ]
     },
     {
+      "group": "",
       "id": "tree.drought",
       "name": "Asz\u00E1lyk\u00E1r a f\u00E1kon",
-      "description": "Kisz\u00E1radt talajon a fa eg\u00E9szs\u00E9ge romlik; az \u00E1rny\u00E9kt\u0171r\u0151 fajok jobban b\u00EDrj\u00E1k. Opcion\u00E1lis saj\u00E1t hat\u00E1s az eg\u00E9szs\u00E9ggr\u00E1f mellett.",
-      "group": "",
-      "enabled": false,
+      "description": "Kisz\u00E1radt talajon a fa eg\u00E9szs\u00E9ge romlik; az \u00E1rny\u00E9kt\u0171r\u0151 fajok jobban b\u00EDrj\u00E1k. A sek\u00E9ly gy\u00F6ker\u0171 csemete gyorsan gy\u0171jti a stressz\u00E9veket, ez\u00E9rt asz\u00E1lyban el\u0151bb pusztul el, mint az id\u0151s fa.",
+      "enabled": true,
       "template": "tree.drought",
       "scope": "tree",
       "schedule": "month",
@@ -39203,6 +39719,63 @@
                     "inputHigh": 1,
                     "outputLow": 1,
                     "outputHigh": 0.5,
+                    "breakpoints": null
+                  }
+                ],
+                "conditions": []
+              }
+            ]
+          },
+          "computation": null
+        },
+        {
+          "target": "stressYears",
+          "to": "",
+          "flowName": "",
+          "spread": "even",
+          "level": "",
+          "isFlow": false,
+          "mode": "add",
+          "approachPerYear": 0.42,
+          "formula": "",
+          "influence": {
+            "combine": "sum",
+            "perYear": true,
+            "perHour": false,
+            "terms": [
+              {
+                "name": "A csemete gy\u00F6kere nem \u00E9ri el a m\u00E9lyebb vizet",
+                "enabled": true,
+                "decrease": false,
+                "amount": 40,
+                "amountField": "",
+                "amountScale": 1,
+                "factors": [
+                  {
+                    "source": "tile.waterSupply",
+                    "shape": "linear",
+                    "inputLow": 0.2,
+                    "inputHigh": 0.6,
+                    "outputLow": 1,
+                    "outputHigh": 0,
+                    "breakpoints": null
+                  },
+                  {
+                    "source": "tile.potentialEvaporation",
+                    "shape": "linear",
+                    "inputLow": 1,
+                    "inputHigh": 3,
+                    "outputLow": 0,
+                    "outputHigh": 1,
+                    "breakpoints": null
+                  },
+                  {
+                    "source": "age",
+                    "shape": "linear",
+                    "inputLow": 0,
+                    "inputHigh": 6,
+                    "outputLow": 1,
+                    "outputHigh": 0,
                     "breakpoints": null
                   }
                 ],

@@ -112,6 +112,29 @@ public class NaturalDisasterTests
     }
 
     [Fact]
+    public void ACalledFireTruckRefillsAndReturnsUntilTheFireIsOut()
+    {
+        using var world = ForestWorld(ForestSpecies.Pine, roads: true);
+        var project = world.RuleProjectDocument;
+        project.Tuning["FireTruckWater"] = .5; project.Tuning["FireIgnitionPerYear"] = 0; project.Tuning["FireBurnHours"] = 200;
+        project.Tuning["FireSpreadMetresPerMinute"] = 0;
+        world.QueueRuleProject(project); world.QueueWeather(WeatherPreset.Drought, 0, 600); world.ExecutePendingCommands();
+        Assert.True(world.Disasters.Ignite(FireTile, 1));
+        world.QueuePurchase(Depot, FleetVehicleType.FireTruck); world.ExecutePendingCommands();
+        var truck = world.Disasters.Trucks[0];
+        world.QueueDispatchFireTruck(truck.Id); world.ExecutePendingCommands();
+        int trips = 0; var before = FireTruckPhase.Driving;
+        for (int step = 0; step < 1200 && (world.Disasters.Fires.Count > 0 || truck.Phase != FireTruckPhase.Parked); step++) {
+            Run(world, .1);
+            if (truck.Phase == FireTruckPhase.Fighting && before != FireTruckPhase.Fighting) trips++;
+            before = truck.Phase;
+        }
+        Assert.True(trips > 1, $"{trips} trips, {world.Disasters.Fires.Count} burning");
+        Assert.Empty(world.Disasters.Fires);
+        Assert.Equal(FireTruckPhase.Parked, truck.Phase);
+    }
+
+    [Fact]
     public void HostEnemyModelCyclesEveryEightToTwelveYears()
     {
         double x = .001, y = 0; var series = new List<double>();

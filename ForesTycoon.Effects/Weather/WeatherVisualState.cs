@@ -76,7 +76,7 @@ namespace ForesTycoon.Effects
             if (CloudOffset.X > 4096 || CloudOffset.Y > 4096) CloudOffset -= new OpenTK.Mathematics.Vector2(MathF.Floor(CloudOffset.X / 4096) * 4096, MathF.Floor(CloudOffset.Y / 4096) * 4096);
             WeatherPreset preset = settings.AutomaticWeather ? AutomaticPreset(simulationTime) : settings.Preset;
             if (preset == WeatherPreset.Snow && !settings.ExperimentalSnow) preset = WeatherPreset.Cloudy;
-            float cloud = settings.Weather && preset != WeatherPreset.Sunny ? 1 : 0;
+            float cloud = settings.Weather && preset is not (WeatherPreset.Sunny or WeatherPreset.Drought) ? 1 : 0;
             float rain = settings.Weather && (preset == WeatherPreset.Rain || preset == WeatherPreset.Storm) ? 1 : 0;
             float snow = settings.Weather && preset == WeatherPreset.Snow ? 1 : 0;
             float blend = 1 - MathF.Exp(-(float)elapsed * 0.7f);

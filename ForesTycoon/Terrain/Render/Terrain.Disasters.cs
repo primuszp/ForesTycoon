@@ -95,13 +95,13 @@ namespace ForesTycoon
         }
 
         /// <summary>Flame, smoke, ember and dust emitters of the disturbances for the GPU particle pass.</summary>
-        internal void CollectDisturbanceParticles(DisasterSystem disasters, Vector3 focus, System.Collections.Generic.List<ParticleSource> into)
+        internal void CollectDisturbanceParticles(DisasterSystem disasters, int calendarSpeed, Vector3 focus, System.Collections.Generic.List<ParticleSource> into)
         {
             into.Clear();
             if (disasters == null) return;
             particleFalls.Clear();
             foreach (var (tile, step) in disasters.RecentFalls)
-                particleFalls.Add((tile, (float)((disasters.CurrentStep - step) * DisasterSystem.StepSeconds)));
+                particleFalls.Add((tile, (float)((disasters.CurrentStep - step) * DisasterSystem.StepSeconds / calendarSpeed)));
             ParticleSourceCollector.Collect(disasters.Fires, particleFalls,
                 id => map.TryGetTileCenter(id, out var centre) ? (centre, TileSpan(id)) : null, focus, into);
         }

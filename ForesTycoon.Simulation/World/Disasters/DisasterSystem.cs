@@ -63,6 +63,9 @@ namespace ForesTycoon
         // Test-button snow load (kg/m²) on every crown; it thaws to zero over a day of game time.
         private double forcedSnowLoad;
         internal int BurnedTiles { get; private set; }
+        /// <summary>Stem volume (m³) of the trees that burned, and its worth (eFt) at the species' timber price.</summary>
+        internal double BurnedVolume { get; private set; }
+        internal double BurnedValue { get; private set; }
         internal int InsectKilledTrees { get; private set; }
         /// <summary>Revision of everything the renderer draws; it changes whenever a fire, scorch or pest map changes.</summary>
         internal ulong Revision { get; private set; }
@@ -87,18 +90,24 @@ namespace ForesTycoon
         {
             if (!double.IsFinite(fixedDeltaSeconds) || fixedDeltaSeconds < 0) throw new ArgumentOutOfRangeException(nameof(fixedDeltaSeconds));
             EnsureSize();
-            accumulated += fixedDeltaSeconds;
+            // Storm, snow, fire and the fire engines run on the forest calendar like the weather that drives them, so a
+            // disaster ends the same way at every calendar speed.
+            // shortcut: a computer that cannot keep up with 48x slows the weather, not the disasters; feed the days actually run if that shows.
+            int speed = world.EffectiveCalendarSpeed;
+            accumulated += fixedDeltaSeconds * speed;
             // Wind, snow, fire and insects change the tree lists a forest day in flight is still walking: they wait for
             // the day to end and then catch up on the accumulated time, so nothing is lost.
-            // shortcut: fire trucks wait with them (at most a few ticks at 48x); split TruckWork out if that shows.
             if (world.ForestDayPending) yield break;
             while (accumulated >= StepSeconds) {
                 accumulated -= StepSeconds;
                 step++;
                 double hours = world.Environment.HoursPerStep / EnvironmentSystem.StepSeconds * StepSeconds;
                 bool changed = false;
-                foreach (int unit in WindWork(hours, r => changed |= r)) yield return unit;
-                foreach (int unit in SnowWork(hours, r => changed |= r)) yield return unit;
+                // Wind and snow walk the whole forest: once per operational step whatever the speed, with the hours of all of them.
+                if (step % (ulong)speed == 0) {
+                    foreach (int unit in WindWork(hours * speed, r => changed |= r)) yield return unit;
+                    foreach (int unit in SnowWork(hours * speed, r => changed |= r)) yield return unit;
+                }
                 foreach (int unit in FireWork(hours, r => changed |= r)) yield return unit;
                 foreach (int unit in TruckWork(hours)) yield return unit;
                 foreach (int unit in InsectWork(r => changed |= r)) yield return unit;
@@ -111,7 +120,7 @@ namespace ForesTycoon
             fires.Clear(); scorched.Clear(); trucks.Clear(); recentFalls.Clear();
             pests = Array.Empty<PestCell>(); defoliation = Array.Empty<float>();
             accumulated = 0; step = 0; insectYear = int.MinValue; nextTruckId = 1;
-            WindthrownTrees = BurnedTiles = InsectKilledTrees = SnowBrokenTrees = 0; forcedSnowLoad = 0;
+            WindthrownTrees = BurnedTiles = InsectKilledTrees = SnowBrokenTrees = 0; BurnedVolume = BurnedValue = forcedSnowLoad = 0;
             Revision++;
         }
 
@@ -277,8 +286,12 @@ namespace ForesTycoon
             scorched[tile] = Forest.ForestYear;
             var rules = Rules;
             double tune = Tuning[Tune.FireMortality];
-            Forest.KillTrees(tile, tree => Unit(Hash(tile, tree.Id, 5)) < rules.Evaluate("fire.mortality", (int)tree.Species, tree.Dimensions.Diameter, tune),
-                windthrown: false, burned: true);
+            Forest.KillTrees(tile, tree => {
+                if (Unit(Hash(tile, tree.Id, 5)) >= rules.Evaluate("fire.mortality", (int)tree.Species, tree.Dimensions.Diameter, tune)) return false;
+                double volume = ForestTree.Volume(tree.Dimensions);
+                BurnedVolume += volume; BurnedValue += volume * ForestryLogistics.TimberPrice(tree.Species);
+                return true;
+            }, windthrown: false, burned: true);
             BurnedTiles++; Revision++;
         }
 
@@ -296,7 +309,8 @@ namespace ForesTycoon
             return Rules.Evaluate("fire.fuelMoisture", humidity, soil, rain);
         }
 
-        private double Dryness(int tile) => Rules.Evaluate("fire.dryness", FuelMoisture(tile), Tuning[Tune.FireExtinctionMoisture]);
+        /// <summary>How readily a tile (or the world mean with -1) burns, 0..1; it scales ignition and spread.</summary>
+        internal double Dryness(int tile) => Rules.Evaluate("fire.dryness", FuelMoisture(tile), Tuning[Tune.FireExtinctionMoisture]);
         /// <summary>The editable fire graphs (<c>fire.*</c>) of the world's rule project.</summary>
         private GameplayProgram Rules => world.Logistics.Gameplay ?? GameplayProgram.Default;
 
@@ -407,6 +421,10 @@ namespace ForesTycoon
                 if (truck.Phase == FireTruckPhase.Returning) {
                     truck.Phase = FireTruckPhase.Parked;
                     truck.Water = Tuning[Tune.FireTruckWater];
+                    // One call lasts until no reachable tile burns: a refilled truck sets out again.
+                    var route = new WorkResult<(int Target, int[] Path)>();
+                    foreach (int unit in FirePathWork(truck.Tile, -1, route)) yield return unit;
+                    if (route.Value.Path != null) SetRoute(truck, FireTruckPhase.Driving, route.Value.Target, route.Value.Path);
                 } else truck.Phase = FireTruckPhase.Fighting;
                 Revision++;
             }
@@ -516,13 +534,13 @@ namespace ForesTycoon
             Enumerable.Range(0, pests.Length).Where(t => pests[t] != new PestCell((float)Endemic, 0) || defoliation[t] != 0)
                 .Select(t => new PestCheckpoint(t, pests[t].Density, pests[t].Enemies, defoliation[t])).ToArray(),
             trucks.Select(t => new FireTruckCheckpoint(t.Id, t.Home, t.Tile, t.Target, t.PathIndex, t.Path.ToArray(), t.Progress, t.Water, t.Phase)).ToArray(),
-            WindthrownTrees, BurnedTiles, InsectKilledTrees, SnowBrokenTrees, forcedSnowLoad);
+            WindthrownTrees, BurnedTiles, InsectKilledTrees, SnowBrokenTrees, forcedSnowLoad, BurnedVolume, BurnedValue);
 
         internal void Restore(DisasterCheckpoint state)
         {
             Clear();
             if (state == null) return;
-            CheckpointGuard.Require(double.IsFinite(state.Accumulated) && state.Accumulated >= 0 && state.Accumulated < StepSeconds, "disaster clock");
+            CheckpointGuard.Require(double.IsFinite(state.Accumulated) && state.Accumulated >= 0, "disaster clock");
             accumulated = state.Accumulated; step = state.Step; insectYear = state.InsectYear; nextTruckId = state.NextTruckId;
             EnsureSize();
             foreach (var f in state.Fires) {
@@ -544,6 +562,8 @@ namespace ForesTycoon
             WindthrownTrees = state.WindthrownTrees; BurnedTiles = state.BurnedTiles; InsectKilledTrees = state.InsectKilledTrees;
             CheckpointGuard.Require(double.IsFinite(state.ForcedSnowLoad) && state.ForcedSnowLoad >= 0, "snow load");
             SnowBrokenTrees = state.SnowBrokenTrees; forcedSnowLoad = state.ForcedSnowLoad;
+            CheckpointGuard.Require(double.IsFinite(state.BurnedVolume) && state.BurnedVolume >= 0 && double.IsFinite(state.BurnedValue) && state.BurnedValue >= 0, "burned timber");
+            BurnedVolume = state.BurnedVolume; BurnedValue = state.BurnedValue;
         }
 
         // ---------------------------------------------------------------- deterministic draws

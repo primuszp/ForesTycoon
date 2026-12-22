@@ -7,5 +7,6 @@ namespace ForesTycoon
     /// <summary>Natural disturbances. Pest cells at the endemic level are omitted and restored to it.</summary>
     internal sealed record DisasterCheckpoint(double Accumulated, ulong Step, int InsectYear, int NextTruckId,
         FireCheckpoint[] Fires, ScorchCheckpoint[] Scorched, PestCheckpoint[] Pests, FireTruckCheckpoint[] Trucks,
-        int WindthrownTrees, int BurnedTiles, int InsectKilledTrees, int SnowBrokenTrees = 0, double ForcedSnowLoad = 0);
+        int WindthrownTrees, int BurnedTiles, int InsectKilledTrees, int SnowBrokenTrees = 0, double ForcedSnowLoad = 0,
+        double BurnedVolume = 0, double BurnedValue = 0);
 }

@@ -36,7 +36,7 @@ namespace ForesTycoon
             new(0.498f, 0.616f, 0.690f, 1)  // winter #7F9DB0
         };
         private static readonly string[] SeasonNames = { "tavasz", "nyár", "ősz", "tél" };
-        private static readonly string[] MonthNames = { "jan.", "febr.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec." };
+        internal static readonly string[] MonthNames = { "jan.", "febr.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec." };
 
         /// <summary>The calendar date: the forest year starts with spring (March); twelve 30-day months.</summary>
         private string DateText()

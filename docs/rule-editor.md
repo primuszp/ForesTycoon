@@ -33,7 +33,10 @@ munkapéldányba kerül, és egy visszavonási lépés; egy ecsetvonás vagy hú
 | **« Összecsukás** | A bal sáv ikonokra csukása. |
 
 Az állapotsorban a **tesztvilág** órája van: **Indítás** / **Szünet**, a sebesség, **+1 óra** és
-**+1 nap**. Az **Élő dioráma** a tesztvilágot a játék 3D-s képével mutatja. A tesztvilág a
+**+1 nap**. Az **Élő dioráma** a tesztvilágot a játék 3D-s képével mutatja, mellette
+a környezet állapotával: időjárás, talajvíz, aszálystressz, tűzveszély, fák és csemeték száma, égett
+fakészlet. Gombjai: **Aszály**, **Eső**, **Vihar**, **Hóvihar**, **Hótörés**, **Tűz**, **Tűzoltó
+riasztása** (autó híján **Tűzoltóautó vásárlása**; gépudvar kell hozzá) és **Törlés**. A tesztvilág a
 szerkesztett pályát és szabályokat futtatja: a szerkesztés befejezésekor magától frissül.
 Ha hiba miatt nem tud, az oldal tetején egy sáv megnevezi az okot, és az **Ugrás oda** vagy az
 **Újraépítés** gombbal segít. Jobb szélen látszik, naprakész-e a tesztvilág, és átvette-e a

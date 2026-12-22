@@ -269,7 +269,7 @@ namespace ForesTycoon
                     terrain.DrawDisasterEffects(Disasters, context.AnimationSeconds, forest.ForestYear);
                     if (particles == null) return;
                     var focus = new OpenTK.Mathematics.Vector3((float)(context.ViewMinX + context.ViewMaxX) / 2, (float)(context.ViewMinY + context.ViewMaxY) / 2, 0);
-                    terrain.CollectDisturbanceParticles(Disasters, focus, particleSources);
+                    terrain.CollectDisturbanceParticles(Disasters, CalendarSpeed?.Invoke() ?? 1, focus, particleSources);
                     var basis = FogParticleMotion.CameraBasis(context.CameraYaw, context.CameraTilt);
                     particles.Draw(particleSources, basis.Right, basis.Up, weather.Wind, (float)context.AnimationSeconds);
                 }));

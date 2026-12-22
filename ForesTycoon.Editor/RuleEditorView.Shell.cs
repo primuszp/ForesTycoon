@@ -260,6 +260,7 @@ internal sealed partial class RuleEditorView
         }
     }
 
+    private readonly EnvironmentPanel environmentPanel = new();
     internal void DrawPreviewControls(GameWorld world, EditorWorldPreview preview, bool ready)
     {
         ImGui.SetNextWindowPos(new Vec2(12, 12), ImGuiCond.Always);
@@ -271,6 +272,7 @@ internal sealed partial class RuleEditorView
             ImGui.SameLine();
             bool muted = preview.Muted;
             if (ImGui.Checkbox("Némítás", ref muted)) preview.Muted = muted;
+            environmentPanel.Draw(world);
             if (world.Logistics.Mills.Exists(m => m.Kind == ForestIndustry.PaperMill) && ImGui.CollapsingHeader("Papírüzemi fuvarok"))
                 foreach (var mill in world.Logistics.Mills)
                     if (mill.Kind == ForestIndustry.PaperMill) IndustryPanel.Draw(world, mill);

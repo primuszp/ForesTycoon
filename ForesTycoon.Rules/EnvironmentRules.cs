@@ -20,8 +20,8 @@ public static class EnvironmentRules
     private static BehaviorHook H(string id, string name, double min, double max, string schedule, params string[] inputs) =>
         new(id, name, "environment", "", min, max, "", "", schedule, false, inputs);
     public static readonly BehaviorHook[] Hooks = {
-        H("weather.eventType", "Következő időjárás", 0, 4, "Időjárási esemény végén; 0 napos, 1 felhős, 2 eső, 3 hó, 4 vihar", "calendar.season", "event.random"),
-        H("weather.eventDuration", "Időjárási esemény hossza", .001, 3600, "Új esemény kezdetén; alaptempójú másodperc, évszakhatáron lezárva", "calendar.season", "event.type", "event.random"),
+        H("weather.eventType", "Következő időjárás", 0, 5, "Időjárási esemény végén; 0 napos, 1 felhős, 2 eső, 3 hó, 4 vihar, 5 aszály", "calendar.season", "event.random"),
+        H("weather.eventDuration", "Időjárási esemény hossza", .001, 3600, "Új esemény kezdetén; alaptempójú másodperc, évszakhatáron lezárva, az aszály átnyúlhat rajta", "calendar.season", "event.type", "event.random"),
         H("weather.eventPeak", "Csapadék csúcsintenzitása", 0, 100, "Új csapadékesemény kezdetén", "calendar.season", "event.type", "event.random"),
         H("weather.forcedDuration", "Kért időjárás alapideje", .001, 3600, "Időjárási parancsnál, ha nincs külön időtartam", "event.type"),
         H("weather.forcedPeak", "Kért csapadék alapintenzitása", 0, 100, "Időjárási parancsnál, ha nincs külön intenzitás", "event.type"),
@@ -47,7 +47,7 @@ public static class EnvironmentRules
         H("snow.release", "Szél által elmozdított hó aránya", 0, 1, "Hóátrendezéskor, csempénként; csak a visszatartott készleten felül", "weather.temperature", "weather.wind", "snow.shelter", "step.hours", "tile.snow"),
         H("soil.wetness", "Járhatósági átnedvesedés", 0, 1, "Burkolatlan csempe járhatóságának lekérdezésekor", "tile.soilWater", "tile.surfaceWater", "soil.fieldCapacity", "soil.saturation"),
         H("trail.trafficability", "Földút járhatósága", 0, 1, "Burkolatlan csempén haladás és útvonaltervezés", "tile.wetness", "soil.bearingCapacity"),
-        H("weather.initialType", "Induló időjárás", 0, 4, "Új világ létrehozásakor; 0 napos, 1 felhős, 2 eső, 3 hó, 4 vihar"),
+        H("weather.initialType", "Induló időjárás", 0, 5, "Új világ létrehozásakor; 0 napos, 1 felhős, 2 eső, 3 hó, 4 vihar, 5 aszály"),
         H("weather.initialDuration", "Induló időjárás hossza", .001, 3600, "Új világ létrehozásakor; alaptempójú másodperc"),
         H("weather.initialPeak", "Induló csapadék erőssége", 0, 100, "Új világ létrehozásakor; csak csapadékos induló időjárásnál"),
         H("soil.bearing", "Talaj teherbírási válasza", 0, 1, "Járhatóság és áthaladási kopás lekérdezésekor", "soil.bearingCapacity", "soil.bearingDefined", "soil.drainage")

@@ -26,7 +26,7 @@ namespace ForesTycoon
         private string ruleImportStatus = "";
         private int ecologyRasterLayer, ecologyRasterSelection = -1;
         private int environmentPreset, environmentIntensity = 12, environmentDuration = 90;
-        private string disturbanceStatus = "";
+        private readonly EnvironmentPanel environmentPanel = new();
         private float toolbarBottom = 60f, toolsTop;
         private NVec2 previousHudSize;
         // Room kept free above the bottom edge for the tempo panel, verb dock and minimap.
@@ -394,18 +394,19 @@ namespace ForesTycoon
             ImGui.PopItemWidth();
         }
 
-        private static string WeatherName(WeatherPreset preset) => preset switch
+        internal static string WeatherName(WeatherPreset preset) => preset switch
         {
             WeatherPreset.Sunny => "Napos",
             WeatherPreset.Cloudy => "Borult",
             WeatherPreset.Rain => "Eső",
             WeatherPreset.Snow => "Havazás",
+            WeatherPreset.Drought => "Aszály",
             _ => "Vihar"
         };
 
         private static GameIcon WeatherIcon(WeatherPreset preset) => preset switch
         {
-            WeatherPreset.Sunny => GameIcon.Sun,
+            WeatherPreset.Sunny or WeatherPreset.Drought => GameIcon.Sun,
             WeatherPreset.Cloudy => GameIcon.Cloud,
             WeatherPreset.Rain => GameIcon.Rain,
             WeatherPreset.Snow => GameIcon.Cloud,
@@ -1160,49 +1161,15 @@ namespace ForesTycoon
             ImGui.End();
         }
 
-        // Test triggers for natural disturbances, always on screen while testing. Each goes through the command
-        // journal, so saves replay it.
+        // The state of the living world and its test events, always on screen while testing.
         private bool showDisturbanceTest;
         private void DrawDisturbanceTestWindow()
         {
             if (!showDisturbanceTest) return;
-            var g = world.Graphics;
             ImGui.SetNextWindowPos(new NVec2(Width - 12, toolbarBottom + 10), ImGuiCond.FirstUseEver, new NVec2(1, 0));
-            if (ImGui.Begin("Zavarás teszt", ref showDisturbanceTest, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse))
+            if (ImGui.Begin("Környezet", ref showDisturbanceTest, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoCollapse))
             {
-                if (ImGui.Button("Tűz"))
-                {
-                    int tile = world.VisibleForestTileNearestCentre();
-                    if (tile >= 0) world.QueueDisturbance(DisturbanceTrigger.Fire, tile);
-                    disturbanceStatus = tile >= 0 ? "Tűz a nézet közepén." : "Nincs erdő a nézetben.";
-                }
-                ImGui.SameLine();
-                if (ImGui.Button("Vihar"))
-                {
-                    world.QueueWeather(WeatherPreset.Storm, 60, 120); g.AutomaticWeather = true;
-                    disturbanceStatus = "Vihar: a fák hajlanak, a karcsúak kidőlnek.";
-                }
-                ImGui.SameLine();
-                void Snow() { g.ExperimentalSnow = true; world.QueueWeather(WeatherPreset.Snow, 60, 120); g.AutomaticWeather = true; }
-                if (ImGui.Button("Hóvihar"))
-                {
-                    Snow();
-                    disturbanceStatus = "Hóvihar.";
-                }
-                ImGui.SameLine();
-                if (ImGui.Button("Hótörés"))
-                {
-                    Snow();
-                    world.QueueDisturbance(DisturbanceTrigger.SnowLoad, -1);
-                    disturbanceStatus = "Nehéz hó a koronákon: a karcsú fenyők törnek.";
-                }
-                ImGui.SameLine();
-                if (ImGui.Button("Törlés"))
-                {
-                    world.QueueDisturbance(DisturbanceTrigger.ClearEffects, -1); world.QueueWeather(WeatherPreset.Sunny, 0, 20);
-                    disturbanceStatus = "Tüzek eloltva, derült idő.";
-                }
-                if (disturbanceStatus.Length > 0) ImGui.TextDisabled(disturbanceStatus);
+                environmentPanel.Draw(world);
                 HudTheme.KeyValue("Részecskék", $"{world.DisturbanceParticleCount}");
             }
             ImGui.End();
@@ -1213,7 +1180,7 @@ namespace ForesTycoon
         {
             if (!BeginGameWindow("Fejlesztői eszközök", ref showDeveloper, new NVec2(12, toolbarBottom + 10), 380)) return;
             var g = world.Graphics;
-            ImGui.Checkbox("Zavarás tesztablaka", ref showDisturbanceTest);
+            ImGui.Checkbox("Környezet: állapot és próbaesemények", ref showDisturbanceTest);
             if (ImGui.CollapsingHeader("Szabálymodell"))
             {
                 ImGui.TextWrapped("Az editor közös szabályprojektje automatikusan frissül; minden váltás naplózott parancs.");
@@ -1269,7 +1236,7 @@ namespace ForesTycoon
                 ImGui.Checkbox("Szimulált időjárás látványa", ref g.AutomaticWeather);
                 ImGui.TextDisabled("Kikapcsolva a lenti képválasztás érvényes (csak látvány).");
                 int preset = (int)g.Preset;
-                if (ImGui.Combo("Időjárási kép", ref preset, "Napsütés\0Borult\0Eső\0Havazás\0Vihar\0"))
+                if (ImGui.Combo("Időjárási kép", ref preset, "Napsütés\0Borult\0Eső\0Havazás\0Vihar\0Aszály\0"))
                 {
                     g.Preset = (WeatherPreset)preset;
                     g.ExperimentalSnow = true;
@@ -1282,7 +1249,7 @@ namespace ForesTycoon
                 }
 
                 ImGui.SeparatorText("Környezeti esemény (menthető)");
-                ImGui.Combo("Esemény", ref environmentPreset, "Napos\0Borult\0Eső\0Havazás\0Vihar\0");
+                ImGui.Combo("Esemény", ref environmentPreset, "Napos\0Borult\0Eső\0Havazás\0Vihar\0Aszály\0");
                 ImGui.SliderInt("Csúcsintenzitás", ref environmentIntensity, 0, 60, "%d mm/óra");
                 ImGui.SliderInt("Időtartam", ref environmentDuration, 20, 300, "%d s");
                 ImGui.TextDisabled("Módosítja a vízkészletet, a mentés visszajátssza.");

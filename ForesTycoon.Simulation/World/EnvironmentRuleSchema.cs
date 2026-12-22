@@ -24,7 +24,7 @@ internal interface IEnvironmentQuery
 [RuleEntity("environmentEvent", Abstract = true, Display = "Időjárási esemény")]
 internal interface IEnvironmentEvent
 {
-    [RuleField("0 napos, 1 felhős, 2 eső, 3 hó, 4 vihar", Display = "Időjárás típusa")] WeatherPreset Type { get; }
+    [RuleField("0 napos, 1 felhős, 2 eső, 3 hó, 4 vihar, 5 aszály", Display = "Időjárás típusa")] WeatherPreset Type { get; }
     [RuleField("Az eseményhez sorban kapott, mentett generátorból származó szám", Display = "Seedelt sorsolás", Min = 0, Max = 1)] double Random { get; }
     [RuleField("A megkezdett esemény teljes időtartama", Display = "Teljes időtartam", Unit = "s", Min = 0)] double Seconds { get; }
     [RuleField("Az esemény kezdete óta eltelt idő", Display = "Eltelt idő", Unit = "s", Min = 0)] double Elapsed { get; }

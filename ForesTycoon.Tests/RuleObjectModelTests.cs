@@ -26,11 +26,11 @@ public sealed class RuleObjectModelTests
     }
 
     [Fact]
-    public void TheDroughtSampleIsOffByDefaultAndATreeRuleWritesHealthThroughTheModel()
+    public void TheDroughtRuleIsOnByDefaultAndATreeRuleWritesHealthThroughTheModel()
     {
         using var world = World();
         var sample = Assert.Single(world.RuleProjectDocument.Rules, r => r.Id == "tree.drought");
-        Assert.False(sample.Enabled); Assert.Equal("tree", sample.Scope);
+        Assert.True(sample.Enabled); Assert.Equal("tree", sample.Scope);
 
         var scope = RuleEngine.Scope("tree");
         Assert.True(scope.Elements(world).Length > 0);
@@ -76,8 +76,8 @@ public sealed class RuleObjectModelTests
     {
         using var world = World();
         var map = RuleCausalMap.Build(GameWorld.RuleObjects, world.RuleProjectDocument.Rules);
-        // The drought sample: a rising curve of the tile's water supply → health moves with it.
-        var drought = Assert.Single(map.Edges, e => e.Rule == "tree.drought" && e.From == "tile.waterSupply");
+        // The drought rule: a rising curve of the tile's water supply → health moves with it.
+        var drought = Assert.Single(map.Edges, e => e.Rule == "tree.drought" && e.From == "tile.waterSupply" && e.To == "tree.health");
         Assert.Equal(("tree.health", 0, false), (drought.To, drought.Sign, drought.Native));
         // The modifier's input influences too, with a sign that depends on the curve.
         Assert.Contains(map.Edges, e => e.Rule == "tree.drought" && e.From == "tree.shadeTolerance" && e.Sign == 0);

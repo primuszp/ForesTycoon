@@ -5,7 +5,7 @@ Ez a dokumentum a `DisasterSystem` (`ForesTycoon.Simulation/World/Disasters`) m�
 ## Determinizmus
 
 - **Sorsolások:** minden véletlen döntés a világ seedjéből, a csempe azonosítójából és a lépésszámból képzett hash. Egy fánál a fa azonosítója is beleszámít, a rovaroknál pedig az év. Nincs `Random` állapot.
-- **Lépésköz:** a rendszer fix, 0,25 szimulált másodperces lépésekben halad.
+- **Lépésköz:** a rendszer fix, 0,25 szimulált másodperces lépésekben halad. A lépések az erdő naptárát követik, mint az időjárás: a tűz, a szél, a hó és a tűzoltás minden naptársebességnél ugyanúgy zajlik.
 - **Mentés:** a teljes állapot bekerül a mentésbe (`DisasterCheckpoint`). A tűzoltóautó kiküldése naplózott parancs (`DispatchFireTruck`), a vásárlás a meglévő `BuyFleetVehicle` parancson megy át, `FireTruck` típussal.
 - **Visszajátszás:** ugyanaz a seed és parancsnapló bitre ugyanazt a katasztrófa-lefolyást adja. Ezt a `NaturalDisasterTests.DisastersReplayIdenticallyAndSurviveSaveAndLoad` teszt ellenőrzi.
 
@@ -53,12 +53,16 @@ Ez a dokumentum a `DisasterSystem` (`ForesTycoon.Simulation/World/Disasters`) m�
 - **Oltás:**
   - Az eső `FireRainQuench · mm/h` mértékben csökkenti az intenzitást, ezért az eső eloltja a tüzet.
   - A tűzoltóautó `FireTruckSuppression` mértékben oltja a hatótávján (`FireTruckReach`, alapból 3 csempe, kb. 47 m tömlő) belüli csempéket.
+- **Aszály:** a nyári időjárásváltások egy része aszályt hoz (`weather.eventType`, 5-ös típus): hőhullám, 20% páratartalom, eső nélkül, 150–300 alaptempójú másodpercig; az évszakon is átnyúlhat.
+  - A levegő sokszorosan szárítja a talajt (`weather.evaporation`), ezért kisebb a tüzelőanyag nedvessége, nagyobb a gyulladás esélye és gyorsabb a terjedés.
+  - A `tree.drought` szabály száraz talajon rontja a fák egészségét. A 6 évnél fiatalabb csemeték gyorsan gyűjtik a stresszéveket, ezért sokkal nagyobb arányban pusztulnak, mint az idős fák.
+- **Égett fakészlet:** a tűzben elpusztult törzsek térfogata (m³) és faanyagáron számolt értéke (eFt) összegződik, és a mentésbe is bekerül.
 - **Leégés:** a teljesen leégett csempén a fák `FireMortality` aránya elpusztul. Az égett talaj `ScorchFadeYears` év alatt gyógyul be.
 
 **Tűzoltóautó**
 - **Beszerzés és kiküldés:** a telephelyen vásárolható (`FleetVehicleType.FireTruck`). A „Kiküldés a legközelebbi tűzhöz” gomb a `DispatchFireTruck` parancsot adja ki.
 - **Útvonal:** a meglévő logisztikai útkeresővel (`ForestryLogistics.FireRouteWork`) halad az út- és közelítőnyom-hálózaton.
-- **Oltás és visszatérés:** a tűz közelében olt, amíg van víz. Ezután a következő tűzhöz indul, vagy visszatér a telephelyre tölteni.
+- **Oltás és visszatérés:** a tűz közelében olt, amíg van víz. Ezután a következő tűzhöz indul, vagy visszatér a telephelyre tölteni. Feltöltés után magától újra kiindul, amíg elérhető csempe ég.
 
 ## 3. Rovargradáció
 
