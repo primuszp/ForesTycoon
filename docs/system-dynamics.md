@@ -90,11 +90,26 @@ A **Hitelkeret** (`CreditLimit`, eFt) és a **Faanyag piaci árszorzó**
 `tuning.TimberPriceFactor`). Ha az egyenleg túllépte a hitelkeretet, új út,
 közelítőnyom és útjavítás nem indul; a parancs determinisztikusan elutasítódik,
 a játék „Nincs fedezet” üzenetet ad. Az árszorzó a malomnál elszámolt bevételt
-szorozza. Az alapértékek (korlátlan keret, 1-es szorzó) a korábbi játékmenetet
-adják. A képletek olvashatják a `world.balance`, `world.income`, `world.expenses`
+szorozza. Az alapérték 15 000 eFt keret és 1-es szorzó. A képletek olvashatják a `world.balance`, `world.income`, `world.expenses`
 mezőket és saját készleteket, így a piac vagy az adósság készlet–áramlás
 modellként is felépíthető. A hitelkeret-képlet olyan visszacsatolás, amelyben
 a kiadás csökkenti a keretet, amely a további kiadást korlátozza.
+
+Az árszint mért erdőévhez igazodik. A tölgyes-fuvar pályán, két erdőév alatt egy
+gépsor 191 m³-t szállított le:
+
+| | Régi árszint | Mostani árszint |
+|---|---|---|
+| bevétel | 10 505 eFt (55 eFt/m³) | 10 505 eFt |
+| gépköltség | 13 215 eFt (69 eFt/m³) | 3410 eFt (18 eFt/m³) |
+| eredmény | −2710 eFt | +7095 eFt |
+| gépsor ára | 155 000 eFt | 10 500 eFt, kb. 3 év alatt térül meg |
+
+A mérés megismételhető; a végén `Kulcs=érték` párokkal más árszint is kipróbálható:
+
+```powershell
+dotnet run --project ForesTycoon.Diagnostics -c Release -- --measure-estate-year ForesTycoon/Content/Scenes/tolgyes-fuvar.project.json merleg.csv CreditLimit=20000
+```
 
 ## AI-ügynök felülete
 

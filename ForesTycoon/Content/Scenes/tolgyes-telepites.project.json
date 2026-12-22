@@ -6,18 +6,6 @@
   "behaviors": {
     "graphs": {
       "$remove": [
-        "default.world.tuning.ForestryOfficeRequired",
-        "default.world.tuning.ForestryOfficePrice",
-        "default.world.tuning.ForestryOfficeForesters",
-        "default.world.tuning.ForestryOfficeMaxForesters",
-        "default.world.tuning.ForesterHirePrice",
-        "default.world.tuning.ForesterWagePerHour",
-        "default.world.tuning.ForesterReachTiles",
-        "default.world.tuning.ForesterSpeed",
-        "default.world.tuning.ForesterWorkSeconds",
-        "default.world.tuning.BulldozeCostPerTile",
-        "default.world.tuning.RailFoundationCost",
-        "default.world.tuning.RailSwitchCost",
         "default.world.tuning.LandingBufferMetres",
         "default.world.tuning.OverlandCost"
       ],
@@ -411,7 +399,19 @@
         "default.world.tuning.SnowbreakCriticalLoad",
         "default.world.tuning.SnowbreakSpread",
         "default.world.tuning.SnowbreakHazardPerHour",
-        "default.world.tuning.SnowbreakTestLoad"
+        "default.world.tuning.SnowbreakTestLoad",
+        "default.world.tuning.ForestryOfficeRequired",
+        "default.world.tuning.ForestryOfficePrice",
+        "default.world.tuning.ForestryOfficeForesters",
+        "default.world.tuning.ForestryOfficeMaxForesters",
+        "default.world.tuning.ForesterHirePrice",
+        "default.world.tuning.ForesterWagePerHour",
+        "default.world.tuning.ForesterReachTiles",
+        "default.world.tuning.ForesterSpeed",
+        "default.world.tuning.ForesterWorkSeconds",
+        "default.world.tuning.BulldozeCostPerTile",
+        "default.world.tuning.RailFoundationCost",
+        "default.world.tuning.RailSwitchCost"
       ]
     }
   },

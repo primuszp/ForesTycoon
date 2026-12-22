@@ -3376,21 +3376,21 @@
         },
         {
           "name": "Alapk\u00F6lts\u00E9g",
-          "value": 150,
+          "value": 40,
           "unit": "eFt",
           "key": "RepairBaseCost",
           "min": 0,
           "max": 10000,
-          "default": 150
+          "default": 40
         },
         {
           "name": "Kop\u00E1sk\u00F6lts\u00E9g",
-          "value": 300,
+          "value": 75,
           "unit": "eFt/teljes kop\u00E1s",
           "key": "RepairWearCost",
           "min": 0,
           "max": 10000,
-          "default": 300
+          "default": 75
         }
       ],
       "x": 515,
@@ -3434,12 +3434,12 @@
         },
         {
           "name": "Kop\u00E1segys\u00E9g \u00E1ra",
-          "value": 200,
+          "value": 50,
           "unit": "eFt",
           "key": "ServiceCostPerWear",
           "min": 0,
           "max": 10000,
-          "default": 200
+          "default": 50
         }
       ],
       "x": 25,
@@ -3525,12 +3525,12 @@
         },
         {
           "name": "Erd\u00E9szet \u00E9p\u00EDt\u00E9si \u00E1ra",
-          "value": 30000,
+          "value": 2000,
           "unit": "eFt",
           "key": "ForestryOfficePrice",
           "min": 0,
           "max": 10000000,
-          "default": 30000
+          "default": 2000
         },
         {
           "name": "Kezd\u0151 erd\u00E9szl\u00E9tsz\u00E1m",
@@ -3552,12 +3552,12 @@
         },
         {
           "name": "Erd\u00E9sz felv\u00E9tele terepj\u00E1r\u00F3val",
-          "value": 9000,
+          "value": 600,
           "unit": "eFt",
           "key": "ForesterHirePrice",
           "min": 0,
           "max": 10000000,
-          "default": 9000
+          "default": 600
         },
         {
           "name": "Erd\u00E9sz b\u00E9re",
@@ -3707,12 +3707,12 @@
         },
         {
           "name": "V\u00E1g\u00E1si \u00FCzemanyag",
-          "value": 1,
+          "value": 0.25,
           "unit": "l/j\u00E1rm\u0171-s",
           "key": "FuelFelling",
           "min": 0,
           "max": 10,
-          "default": 1
+          "default": 0.25
         },
         {
           "name": "Halad\u00E1si sebess\u00E9g",
@@ -3913,30 +3913,30 @@
       "parameters": [
         {
           "name": "\u00DCres menet \u00FCzemanyaga",
-          "value": 0.5,
+          "value": 0.125,
           "unit": "l/j\u00E1rm\u0171-s",
           "key": "FuelDriving",
           "min": 0,
           "max": 10,
-          "default": 0.5
+          "default": 0.125
         },
         {
           "name": "Rakott menet \u00FCzemanyaga",
-          "value": 0.8,
+          "value": 0.2,
           "unit": "l/j\u00E1rm\u0171-s",
           "key": "FuelDrivingLoaded",
           "min": 0,
           "max": 10,
-          "default": 0.8
+          "default": 0.2
         },
         {
           "name": "Darumunka \u00FCzemanyaga",
-          "value": 0.35,
+          "value": 0.09,
           "unit": "l/j\u00E1rm\u0171-s",
           "key": "FuelCrane",
           "min": 0,
           "max": 10,
-          "default": 0.35
+          "default": 0.09
         }
       ],
       "x": 515,
@@ -4558,12 +4558,12 @@
       "parameters": [
         {
           "name": "T\u0171zolt\u00F3aut\u00F3 \u00E1ra",
-          "value": 45000,
+          "value": 3000,
           "unit": "eFt",
           "key": "FireTruckPrice",
           "min": 0,
           "max": 10000000,
-          "default": 45000
+          "default": 3000
         },
         {
           "name": "Halad\u00E1si sebess\u00E9g",
@@ -4783,12 +4783,12 @@
       "parameters": [
         {
           "name": "Hitelkeret",
-          "value": 1000000000,
+          "value": 15000,
           "unit": "eFt",
           "key": "CreditLimit",
           "min": 0,
           "max": 1000000000,
-          "default": 1000000000
+          "default": 15000
         }
       ],
       "x": 270,

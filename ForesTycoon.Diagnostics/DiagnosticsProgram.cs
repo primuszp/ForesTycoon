@@ -62,6 +62,7 @@ namespace ForesTycoon
                 OakFinalHarvest.Compare(args[1], int.Parse(args[2]), args.Length == 4 ? args[3] : OakHaulScenario.PlantingScenePath);
                 return;
             }
+            if (args.Length >= 3 && args[0] == "--measure-estate-year") { EstateYearProbe.Run(args[1], args[2], args[3..]); return; }
             if (args.Length is 2 or 3 && args[0] == "--play-oak-rotation") { OakPlayerRotation.Run(args[1], args.Length == 3 ? args[2] : OakHaulScenario.PlantingScenePath); return; }
             if (args.Length is 1 or 2 && args[0] == "--verify-oak-lifetimes") { OakLifetimeProbe.Run(args.Length == 2 ? args[1] : null); return; }
             if (args.Length == 2 && args[0] == "--export-traffic-track") { RoadTrafficTrack.Export(args[1]); return; }

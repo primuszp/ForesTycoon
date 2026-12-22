@@ -53,7 +53,7 @@ A térkép egy lencse is: a menedzsmentnézetben színezve mutatja az osztályok
 | Aszfalt | 650 eFt/csempe | Nagy forgalmú főút a malomig. | Drága, keveset kopik. |
 | Vasút | a makadám 1,5-szerese, lejtőn +150 eFt alapozás | Tömeges, nagy távolságú fuvar a rakodóállomástól a malomig. | Csak állomástól állomásig visz. Váltó 400 eFt. Szintbeni kereszteződésnél vár. |
 | Rakodó, sarang | — | A hálózat csomópontja, ahol a közelítés és a fuvar találkozik. | Véges hely. Ha megtelik, a kihordó vár. |
-| Erdészet | 30 000 eFt | Körzetet ad a hálózaton. | Az úthálózaton mért 80 csempés hatótáv. |
+| Erdészet | 2000 eFt | Körzetet ad a hálózaton. | Az úthálózaton mért 80 csempés hatótáv. |
 | Üzem | — | A hálózat végpontja, ahol a fa pénzzé válik. | Átvételi recept, készlet. |
 
 ## 5. Minden művelet a hálózathoz kötve
