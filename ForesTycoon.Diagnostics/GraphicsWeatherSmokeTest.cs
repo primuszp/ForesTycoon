@@ -212,6 +212,10 @@ namespace ForesTycoon
                                 RenderDevice.CheckErrors("crown projection");
                                 return pixels;
                             }
+                            // A new month rebuilds the herbs over several frames, starting with the first one drawn: compare settled pictures.
+                            int frames = 0;
+                            do Capture(false); while (terrain.HerbRebuildPending && ++frames < 1000);
+                            Require(!terrain.HerbRebuildPending, "The seasonal herbs never finished building.");
                             var before = Capture(false);
                             var depth = new float[w * h];
                             GL.ReadPixels(0, 0, w, h, PixelFormat.DepthComponent, PixelType.Float, depth);
