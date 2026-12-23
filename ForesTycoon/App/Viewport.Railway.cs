@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using ImGuiNET;
 using Vec2 = System.Numerics.Vector2;
@@ -243,12 +244,16 @@ sealed partial class Viewport
         var l = world.Logistics;
         int tile = stationChoice >= 0 ? stationChoice : imgui.WantCaptureMouse ? -1 : world.HoveredTileId;
         bool stations = interaction.ActiveTool == TerrainEditTool.RailStation;
+        // Lines that share an end get one label there; a station's name goes before a free end.
+        var marked = new HashSet<int>();
+        foreach (bool freeEnds in new[] { false, true })
         foreach (var line in l.UnfinishedTracks) {
             // An end on a switch is joined to the network, not a free end.
-            if (l.RailLinks(line.Tiles[0]) == 1) MarkEnd(line.Tiles[0], line.From < 0, l.DepotAt(line.From) == null ? "Rakodóállomás" : "Telephely-állomás");
-            if (l.RailLinks(line.Tiles[^1]) == 1) MarkEnd(line.Tiles[^1], line.To < 0, "Fogadóállomás");
+            if (line.From < 0 == freeEnds && l.RailLinks(line.Tiles[0]) == 1) MarkEnd(line.Tiles[0], line.From < 0, l.DepotAt(line.From) == null ? "Rakodóállomás" : "Telephely-állomás");
+            if (line.To < 0 == freeEnds && l.RailLinks(line.Tiles[^1]) == 1) MarkEnd(line.Tiles[^1], line.To < 0, "Fogadóállomás");
         }
         void MarkEnd(int id, bool free, string station) {
+            if (!marked.Add(id)) return;
             if (free) world.Orders.Candidates.Add(id);
             if (stations && id == tile || interaction.IsRoadDragging || interaction.IsChaining) return;
             string label = free ? "Szabad pályavég" : station;

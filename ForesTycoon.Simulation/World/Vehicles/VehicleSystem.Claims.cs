@@ -8,7 +8,11 @@ namespace ForesTycoon;
 // very space another one needs, and such a circle never opens. Claims follow from positions alone.
 sealed partial class VehicleSystem
 {
-    private const double Spacing = 1.15, ClaimAhead = 3;
+    // Between the reference axles of two trucks in a queue: a truck is two tiles long.
+    private const double Spacing = 2.15, ClaimAhead = 3;
+    /// <summary>A rig in a bay, or one that has not drawn its trailer out of it yet, keeps the next one this far away.</summary>
+    internal const double BayLine = Spacing;
+    internal static bool InsideBayLine(double gap) => gap < BayLine - 1e-6;
 
     // Distances are tiles from the end of the route the truck departed from.
     private sealed class ZonePass
@@ -26,6 +30,8 @@ sealed partial class VehicleSystem
     private readonly List<ZonePass> passages = new();
     private readonly HashSet<(int Tile, int Side)> bendSides = new();
     private readonly HashSet<int> usedBays = new();
+    /// <summary>Bays where an empty rig waits for wood: no second one comes for it, but wood and leaving rigs pass.</summary>
+    private readonly HashSet<int> emptyBays = new();
     private readonly Dictionary<int, Vehicle> claimedBays = new();
     /// <summary>Trucks held at the entrance of a zone, with the distance of its first tile.</summary>
     private readonly Dictionary<Vehicle, double> waiting = new();
@@ -36,18 +42,23 @@ sealed partial class VehicleSystem
     private static bool NeedsBay(Vehicle v) => (v.LocalCargo || v.FleetOwner != null) && v.FleetOwner?.Phase != TruckPhase.ToHome;
     private static bool NoSpace(Vehicle v) => v.TransportState == VehicleTransportState.Hauling &&
         v.FleetOwner?.Target is {} target && target.FreeSpace < v.CargoAmount;
-    // An empty rig, or one waiting for more wood, lets the others use the bay.
+    // An empty rig that could load, or one waiting for more wood, lets the others use the bay.
     private bool Working(Vehicle v) => v.TransportState == VehicleTransportState.Unloading ||
         v.CargoAmount > 0 && !(SourceStock?.Invoke(v) <= 0);
 
+    /// <summary>An empty rig on the apron of an empty landing: it stands there until wood comes or it is sent home.</summary>
+    private bool HoldsEmptyBay(Vehicle v) => v.FleetOwner != null && v.CargoAmount == 0 && v.TransportState != VehicleTransportState.Unloading &&
+        SourceStock?.Invoke(v) <= 0 && (v.TransportState == VehicleTransportState.Waiting || v.RoutePosition > 0 || v.Broken);
+
     private IEnumerable<int> ClaimZones()
     {
-        passages.Clear(); bendSides.Clear(); usedBays.Clear(); claimedBays.Clear(); waiting.Clear();
+        passages.Clear(); bendSides.Clear(); usedBays.Clear(); emptyBays.Clear(); claimedBays.Clear(); waiting.Clear();
         foreach (var v in vehicles) {
             int last = v.Route.Length - 1;
             if (v.RoadRoute == null || v.TransitArrived) continue;
             if (Transferring(v)) {
                 if (v.LocalCargo && Working(v)) usedBays.Add(v.Route[v.TransportState == VehicleTransportState.Unloading ? last : 0]);
+                else if (v.LocalCargo && HoldsEmptyBay(v)) emptyBays.Add(v.Route[0]);
             }
             else if (last > 0) {
                 double at = VehicleRoadRoute.Directed(v.RoutePosition, last, out int sign);
@@ -63,7 +74,10 @@ sealed partial class VehicleSystem
         }
         foreach (var p in passages) {
             FindZone(p);
-            if (NeedsBay(p.Truck) && InsideStopLine(p.Last - p.At)) usedBays.Add(p.Tile(p.Last));
+            // At the stop line of a junction right before the bay it is still outside.
+            if (NeedsBay(p.Truck) && InsideBayLine(p.Last - p.At) && (p.First < 0 || p.At > p.Gate + .01)) usedBays.Add(p.Tile(p.Last));
+            // Two rigs that stopped half out of each other's bays (older saves) must not wait for ever.
+            if (LeavesBay(p.Truck) && p.At > .01 && InsideBayLine(p.At) && p.Truck.TrafficWait < 20) usedBays.Add(p.Tile(0));
             // Already past the entrance: it can only be let out.
             if (p.First >= 0 && p.At > p.Gate + .01) Claim(p);
             yield return 1;
@@ -76,9 +90,11 @@ sealed partial class VehicleSystem
             if (!p.Claimed && !p.Stopped && p.Gate - p.At <= ClaimAhead && CanPass(p, out blocker)) Claim(p);
             if (!p.Claimed) {
                 waiting.Add(p.Truck, p.First - p.At);
-                Limit(p.Truck, p.Gate - p.At, "Szabad útra vár", p.Tile(p.First), blocker);
+                // A rig leaves its bay only when it can draw its trailer out as well.
+                double gate = p.At <= .01 && LeavesBay(p.Truck) && InsideBayLine(p.Gate) ? 0 : p.Gate;
+                Limit(p.Truck, gate - p.At, "Szabad útra vár", p.Tile(p.First), blocker);
             }
-            else if (!p.Bay && p.Room < p.Last - StopLine) Limit(p.Truck, p.Room - p.At, "Szabad útra vár", p.Tile(p.Final));
+            else if (!p.Bay && p.Room < p.Last - BayLine) Limit(p.Truck, p.Room - p.At, "Szabad útra vár", p.Tile(p.Final));
             yield return passages.Count;
         }
         // A rig still standing in its bay makes room for the one working there or leaving the road.
@@ -94,12 +110,12 @@ sealed partial class VehicleSystem
     {
         p.Claimed = true;
         if (p.Bay) claimedBays.TryAdd(p.Tile(p.Last), p.Truck);
-        if (p.At < RearClearance && LeavesBay(p.Truck)) claimedBays.TryAdd(p.Tile(0), p.Truck);
+        if (InsideBayLine(p.At) && LeavesBay(p.Truck)) claimedBays.TryAdd(p.Tile(0), p.Truck);
     }
 
     private void FindZone(ZonePass p)
     {
-        p.Room = NeedsBay(p.Truck) ? p.Last - StopLine : double.PositiveInfinity;
+        p.Room = NeedsBay(p.Truck) ? p.Last - BayLine : double.PositiveInfinity;
         for (int k = Math.Max(1, (int)Math.Ceiling(p.At - BendClearance)); k < p.Last; k++) {
             if (p.First < 0 && k > p.At + 9) return;
             int tile = p.Tile(k);
@@ -112,7 +128,7 @@ sealed partial class VehicleSystem
             else if (line >= p.Clear - 1e-6) { p.Room = line; break; }
             p.Final = k; p.Clear = clear;
         }
-        if (p.First >= 0 && NeedsBay(p.Truck) && p.Room >= p.Last - StopLine - 1e-6 && p.Clear > p.Room + 1e-6) p.Bay = true;
+        if (p.First >= 0 && NeedsBay(p.Truck) && p.Room >= p.Last - BayLine - 1e-6 && p.Clear > p.Room + 1e-6) p.Bay = true;
     }
 
     private bool CanPass(ZonePass p, out Vehicle blocker)
@@ -120,7 +136,7 @@ sealed partial class VehicleSystem
         blocker = null;
         if (p.At <= .01 && LeavesBay(p.Truck) && (usedBays.Contains(p.Tile(0)) || claimedBays.ContainsKey(p.Tile(0)))) return false;
         int bay = p.Tile(p.Last);
-        if (p.Bay && (usedBays.Contains(bay) || claimedBays.TryGetValue(bay, out blocker) ||
+        if (p.Bay && (usedBays.Contains(bay) || p.Truck.CargoAmount == 0 && emptyBays.Contains(bay) || claimedBays.TryGetValue(bay, out blocker) ||
             ForwarderAt?.Invoke(bay) == true || NoSpace(p.Truck))) return false;
         int ahead = 0, moving = 0;
         double stopped = double.PositiveInfinity;

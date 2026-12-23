@@ -21,7 +21,7 @@ partial class ForestryLogistics
     }
 
     // Include neighbouring tiles: a stem can reach across a stand boundary.
-    private void GatherTimber(ForestMachine actor, ulong exclude = 0, bool standing = false)
+    private void GatherTimber(ForestMachine actor, ulong exclude = 0, bool standing = false, bool lying = true)
     {
         contacts.Clear();
         int n = terrain.TilesPerSide, x = actor.Tile % n, y = actor.Tile / n;
@@ -30,7 +30,7 @@ partial class ForestryLogistics
                 int id = u * n + v;
                 if (!forest.IndividualTrees.TryGet(id, out var patch)) continue;
                 var tile = terrain.Tiles[id];
-                if (patch.Logs != null) foreach (var log in patch.Logs) {
+                if (lying && patch.Logs != null) foreach (var log in patch.Logs) {
                     if (log.Tree.Id == exclude) continue;
                     var ground = terrain.GroundLogPlacement(tile, log);
                     var body = new TimberBody(ground.Butt, ground.Tip, ground.Radius);
@@ -169,11 +169,12 @@ partial class ForestryLogistics
             if (move.StackTile == work.StackTile && progress >= .15f && progress < (float)ForwarderLoading.Release &&
                 (from < .15f || other.Id < m.Id && !work.Held)) return Obstructed(m);
         }
-        GatherTimber(m);
+        // Only the processor clears felled stems: one lying across its landing must not stop the delivery for good.
+        GatherTimber(m, lying: m.Kind != ForestMachineKind.Harvester);
         var frames = TimberFrames.For(terrain, m, work);
         TimberBody At(float phase) {
             var grip = TimberHandlingPose.Transfer(work, work.Time, frames.Front, frames.Trailer, frames.Pile, phase);
-            return phase < (float)ForwarderLoading.Grip ? new(grip.Contact, grip.Contact, .075f) :
+            return phase < (float)ForwarderLoading.Grip ? new(grip.Contact, grip.Contact, .178f * ToolScale) :
                 TimberBody.Piece(grip.Contact, grip.Axis, ForwarderLoading.LogFraction(volume, 0));
         }
         float phase = Math.Max(.15f, from);

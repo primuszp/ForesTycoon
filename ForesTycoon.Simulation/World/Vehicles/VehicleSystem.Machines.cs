@@ -1,0 +1,86 @@
+using System;
+using System.Collections.Generic;
+
+namespace ForesTycoon;
+
+// Trucks and forest machines share the road. Every decision follows from present positions alone, so none is saved.
+sealed partial class VehicleSystem
+{
+    /// <summary>The forest machines of the estate, which move before the trucks in every tick.</summary>
+    internal IReadOnlyList<ForestMachine> Machines;
+
+    /// <summary>Lateral distance, in tiles, at which a truck and a machine touch, with a hand's breadth to spare.</summary>
+    internal const double MachineWidth = .34;
+    /// <summary>A truck stops this far from the point where it would touch a machine.</summary>
+    private const double MachineGap = .7;
+    private const double MachineStep = .1;
+
+    private IEnumerable<int> MeetMachines()
+    {
+        foreach (var truck in vehicles) truck.Aside = null;
+        if (Machines == null || Machines.Count == 0) yield break;
+        foreach (var truck in vehicles) {
+            yield return 1;
+            if (truck.RoadRoute == null || truck.Route.Length < 2 || truck.TransitArrived || truck.Broken || truck.RouteBlocked ||
+                truck.DockQueued || !(truck.LocalCargo || truck.Transit) || Transferring(truck)) continue;
+            foreach (var machine in Machines) {
+                if (machine.Kinematics == null || machine.YieldsTo == truck.Id) continue;
+                var (contact, nearest) = Contact(truck, machine);
+                yield return 1;
+                if (double.IsNaN(contact)) continue;
+                bool driving = machine.State == ForestMachineState.Driving && !machine.Standing && machine.YieldsTo < 0;
+                if (!driving && TryAside(truck, nearest)) continue;
+                // shortcut: a machine that idles where there is no room to go round is driven past; give it a lay-by if that shows too often.
+                // Nor does a working machine hold a rig for ever: its stack may be full until that very rig has been served.
+                if (contact > 0 && (driving || machine.Transferring && truck.TrafficWait < 20 && contact >= MachineGap - 1e-6))
+                    Limit(truck, contact - MachineGap, "Munkagépre vár", machine.Tile);
+            }
+        }
+    }
+
+    /// <summary>Tiles to the first point of the truck's lane where it would touch the machine, NaN when it does not, and to the nearest one.</summary>
+    private static (double First, double Nearest) Contact(Vehicle truck, ForestMachine machine)
+    {
+        double tile = truck.MetresPerTile, reach = MachineWidth * tile;
+        var units = machine.Kinematics.Units;
+        if ((units[0].Axle - truck.BodyPoint(0)).Length > 6 * tile) return (double.NaN, 0);
+        double end = (Math.Floor(truck.RoutePosition / truck.RoadRoute.Last) + 1) * truck.RoadRoute.Last;
+        // A fixed grid along the road keeps the contact with a standing machine where it is while the truck draws near.
+        double first = Math.Floor((truck.RoutePosition - PassingMove.HalfLength) / MachineStep);
+        double contact = double.NaN, nearest = 0, best = double.MaxValue;
+        for (double k = first; k * MachineStep <= Math.Min(end, truck.RoutePosition + 5); k++) {
+            double ahead = k * MachineStep - truck.RoutePosition;
+            var at = truck.LanePoint(-ahead);
+            foreach (var unit in units) {
+                double distance = (unit.Axle - at).Length;
+                if (distance < reach && double.IsNaN(contact)) contact = ahead;
+                if (distance < best) { best = distance; nearest = ahead; }
+            }
+        }
+        return (contact, nearest);
+    }
+
+    private bool TryAside(Vehicle truck, double gap)
+    {
+        if (truck.Passing != null || truck.Aside != null) return false;
+        double centre = truck.RoutePosition + gap;
+        var pass = new PassingMove(0, centre);
+        int middle = (int)Math.Round(VehicleRoadRoute.Directed(centre, truck.Route.Length - 1, out _));
+        if (middle < 4 || middle + 4 >= truck.Route.Length) return false;
+        for (int i = middle - 3; i <= middle + 3; i++)
+            if (truck.RoadRoute.IsCorner(i) || Narrow(truck.Route[i])) return false;
+        if (pass.Offset(truck.RoutePosition) > .25) {
+            // Too near to swing out, unless it is doing so already.
+            if ((truck.Kinematics.Units[0].Axle - truck.LanePoint(0)).Length < .05 * truck.MetresPerTile) return false;
+        } else
+            for (int i = middle - 4; i <= middle + 4; i++) {
+                // The marks of the previous tick, this truck's own among them.
+                if (passingLane.TryGetValue(truck.Route[i], out var driver) && driver != truck) return false;
+                if (!trafficIndex.TryGetValue(truck.Route[i], out int group)) continue;
+                foreach (var a in traffic[group])
+                    if (a.Truck != truck && Math.Abs(a.Distance) < Spacing) return false;
+            }
+        truck.Aside = pass;
+        return true;
+    }
+}

@@ -17,17 +17,23 @@ internal enum BulldozeFilter
     SkidTrails = 4,
     Stacks = 8,
     Offices = 16,
-    All = Trees | Roads | SkidTrails | Stacks | Offices
+    Mills = 32,
+    Depots = 64,
+    Rails = 128,
+    All = Trees | Roads | SkidTrails | Stacks | Offices | Mills | Depots | Rails
 }
 
-/// <summary>What one bulldozer stroke would remove, and what it leaves because it may not.</summary>
+/// <summary>What one bulldozer stroke would remove.</summary>
 internal sealed record BulldozePlan(int[] Area, int[] Trees, int[] Roads, int[] SkidTrails, int[] Stacks, ForestryOffice[] Offices,
-    float Timber, int KeptMills, int KeptDepots, int KeptFullStacks, int KeptBusyOffices, double Cost)
+    Sawmill[] Mills, Depot[] Depots, int[] Rails, float Timber, float Stored, double Cost)
 {
-    internal int Tiles => Trees.Concat(Roads).Concat(SkidTrails).Concat(Stacks).Concat(Offices.SelectMany(o => o.Footprint)).Distinct().Count();
+    internal int Tiles => Trees.Concat(Roads).Concat(SkidTrails).Concat(Stacks).Concat(Rails).Concat(Offices.SelectMany(o => o.Footprint))
+        .Concat(Mills.SelectMany(m => m.Footprint)).Concat(Depots.SelectMany(d => d.Footprint)).Distinct().Count();
+    internal bool FacilityGone(int tile) => Stacks.Contains(tile) || Mills.Any(m => m.TileId == tile) || Depots.Any(d => d.TileId == tile);
+    internal bool Cleared(int tile) => Roads.Contains(tile) || SkidTrails.Contains(tile);
     internal bool Empty => Tiles == 0;
-    /// <summary>Roads, offices or a large patch of standing forest: worth a confirmation before it goes.</summary>
-    internal bool Risky => Roads.Length > 0 || Offices.Length > 0 || Timber >= 20;
+    /// <summary>Roads, track, buildings, stored wood or a large patch of standing forest: worth a confirmation before it goes.</summary>
+    internal bool Risky => Roads.Length + Rails.Length + Offices.Length + Mills.Length + Depots.Length > 0 || Stored > 0 || Timber >= 20;
 }
 
 /// <summary>Demolishes a rectangle at once (no undo): trees go to a stack beside the area, roads and trails are cut.</summary>
@@ -47,10 +53,8 @@ partial class SimulationWorld
         var tiles = area.AsSpan(0, count).ToArray();
         var l = Logistics;
         var trees = new List<int>(); var roads = new List<int>(); var trails = new List<int>(); var stacks = new List<int>();
-        var offices = new HashSet<ForestryOffice>();
-        int mills = 0, depots = 0, full = 0, busy = 0;
-        float timber = 0;
-        var seenMills = new HashSet<object>(); var seenDepots = new HashSet<object>(); var seenBusy = new HashSet<ForestryOffice>();
+        var offices = new HashSet<ForestryOffice>(); var mills = new HashSet<Sawmill>(); var depots = new HashSet<Depot>(); var rails = new List<int>();
+        float timber = 0, stored = 0;
         foreach (int id in tiles) {
             if (filter.HasFlag(BulldozeFilter.Trees) && forest.HasPhysicalObjects(id)) {
                 trees.Add(id);
@@ -59,19 +63,14 @@ partial class SimulationWorld
             }
             if (filter.HasFlag(BulldozeFilter.Roads) && map.IsRoadTile(id)) roads.Add(id);
             if (filter.HasFlag(BulldozeFilter.SkidTrails) && map.IsSkidTrail(id)) trails.Add(id);
-            if (l.StackAt(id) is { } stack) {
-                if (stack.Volume > 0) full++;
-                else if (filter.HasFlag(BulldozeFilter.Stacks)) stacks.Add(id);
-            }
-            if (l.OfficeAt(id) is { } office) {
-                if (office.Foresters.Any(f => f.Phase != ForesterPhase.Parked)) { if (seenBusy.Add(office)) busy++; }
-                else if (filter.HasFlag(BulldozeFilter.Offices)) offices.Add(office);
-            }
-            if (l.MillAt(id) is { } mill && seenMills.Add(mill)) mills++;
-            if (l.DepotAt(id) is { } depot && seenDepots.Add(depot)) depots++;
+            if (filter.HasFlag(BulldozeFilter.Stacks) && l.StackAt(id) is { } stack) { stacks.Add(id); stored += stack.Volume; }
+            if (filter.HasFlag(BulldozeFilter.Offices) && l.OfficeAt(id) is { } office) offices.Add(office);
+            if (filter.HasFlag(BulldozeFilter.Mills) && l.MillAt(id) is { } mill) mills.Add(mill);
+            if (filter.HasFlag(BulldozeFilter.Depots) && l.DepotAt(id) is { } depot) depots.Add(depot);
+            if (filter.HasFlag(BulldozeFilter.Rails) && map.IsRail(id)) rails.Add(id);
         }
         var plan = new BulldozePlan(tiles, trees.ToArray(), roads.ToArray(), trails.ToArray(), stacks.ToArray(), offices.ToArray(),
-            timber, mills, depots, full, busy, 0);
+            mills.ToArray(), depots.ToArray(), rails.ToArray(), timber, stored, 0);
         return plan with { Cost = plan.Tiles * Tuning[Tune.BulldozeCostPerTile] };
     }
 
@@ -80,11 +79,18 @@ partial class SimulationWorld
         var plan = PlanBulldoze(start, end, filter);
         if (plan.Empty) { Logistics.Status = "A kijelölésen nincs mit lebontani."; yield break; }
         if (!CanAfford(plan.Cost)) { Logistics.Status = Economy.NoFunds; yield break; }
+        if (Logistics.CutTracks(plan.Rails.ToHashSet(), plan.FacilityGone) == null) {
+            Logistics.Status = "Ez a bontás túl sok darabra vágná a sínhálózatot. Bontsd kisebb részletekben."; yield break;
+        }
         var notes = new List<string>();
-        // Trees first: their wood needs a landing beside the area, like road construction.
+        // Wood that loses its place needs a landing beside the area, like road construction.
+        var landing = new WorkResult<int> { Value = -1 };
+        foreach (int unit in Logistics.ConstructionLandingWork(plan.Area, landing)) yield return unit;
+        if (plan.Stored > 0 && landing.Value < 0) {
+            Logistics.Status = "A sarang fájának nincs szabad hely a terület mellett. Hagyj szabad, járható csempét a szélén.";
+            yield break;
+        }
         if (plan.Trees.Length > 0) {
-            var landing = new WorkResult<int> { Value = -1 };
-            foreach (int unit in Logistics.ConstructionLandingWork(plan.Area, landing)) yield return unit;
             bool wood = plan.Trees.Any(t => forest.AvailableTimber(t) > 0 || forest.IndividualTrees.TryGet(t, out var p) && (p.Count > 0 || p.DeadTrees?.Count > 0 || p.Logs?.Count > 0));
             if (wood && landing.Value < 0) {
                 Logistics.Status = "A kivágott fának nincs szabad saranghely a terület mellett. Hagyj szabad, járható csempét a szélén.";
@@ -108,9 +114,18 @@ partial class SimulationWorld
             foreach (int id in plan.SkidTrails) { map.RemoveSkidTrail(id); yield return 1; }
             notes.Add($"{plan.SkidTrails.Length} közelítő nyom");
         }
-        int stacksGone = 0;
-        foreach (int id in plan.Stacks) { if (Logistics.RemoveStack(id)) stacksGone++; yield return 1; }
-        if (stacksGone > 0) notes.Add($"{stacksGone} üres sarang");
+        foreach (int unit in Logistics.DemolishWork(plan, landing.Value)) yield return unit;
+        if (landing.Value >= 0 && Logistics.StackAt(landing.Value) != null && forest.HasPhysicalObjects(landing.Value))
+        {
+            var cleared = new WorkResult<ForestClearance[]>();
+            foreach (int unit in forest.ClearForConstructionWork([landing.Value], cleared)) yield return unit;
+            foreach (var item in cleared.Value) { Logistics.StoreConstructionTimber(landing.Value, item); yield return 1; }
+        }
+        foreach (var depot in plan.Depots) disasters.LoseHome(depot, Logistics.Depots);
+        if (plan.Rails.Length > 0) notes.Add($"{plan.Rails.Length} síncsempe");
+        if (plan.Stacks.Length > 0) notes.Add($"{plan.Stacks.Length} sarang" + (plan.Stored > 0 ? $" ({plan.Stored:F1} m³ átrakva)" : ""));
+        if (plan.Mills.Length > 0) notes.Add($"{plan.Mills.Length} üzem");
+        if (plan.Depots.Length > 0) notes.Add($"{plan.Depots.Length} telephely");
         foreach (var office in plan.Offices) {
             int dropped = Logistics.RemoveOffice(office);
             notes.Add(dropped > 0 ? $"{office.Name} ({dropped} várakozó munka törölve)" : office.Name);
@@ -118,26 +133,7 @@ partial class SimulationWorld
         }
         foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile)) yield return unit;
         Expenses += plan.Cost;
-        var kept = new List<string>();
-        if (plan.KeptMills > 0) kept.Add("üzemet");
-        if (plan.KeptDepots > 0) kept.Add("telephelyet");
-        if (plan.KeptFullStacks > 0) kept.Add("teli sarangot");
-        if (plan.KeptBusyOffices > 0) kept.Add("terepen dolgozó erdészetet");
-        Logistics.Status = $"Bontás · {string.Join(", ", notes)} · {plan.Cost:N0} eFt" + (kept.Count > 0 ? $". Nem bontható: {string.Join(", ", kept)}." : ".");
+        Logistics.Status = $"Bontás · {string.Join(", ", notes)} · {plan.Cost:N0} eFt.";
         if (map.TryGetTileCenter(plan.Area[plan.Area.Length / 2], out var position)) effects.Spawn(WorldEffectKind.TerrainChanged, position);
-    }
-}
-
-internal sealed partial class ForestryLogistics
-{
-    /// <summary>Takes an idle office down; its waiting jobs are dropped. Returns how many jobs went with it.</summary>
-    internal int RemoveOffice(ForestryOffice office)
-    {
-        if (!Offices.Contains(office) || office.Foresters.Any(f => f.Phase != ForesterPhase.Parked)) return 0;
-        int dropped = ForesterJobs.RemoveAll(j => j.OfficeId == office.Id);
-        Offices.Remove(office);
-        terrain.ClearBuildingFootprint(office.Footprint);
-        OfficeRevision++;
-        return dropped;
     }
 }

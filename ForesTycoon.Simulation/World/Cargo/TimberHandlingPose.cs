@@ -6,7 +6,7 @@ namespace ForesTycoon;
 /// <summary>World-space contact shared by the grapple, the held piece and the two resting poses.</summary>
 internal readonly record struct TimberHandlingPose(Vector3 Contact, Vector3 Axis, float Jaw)
 {
-    internal const float Scale = .42f, CarryLift = .48f, Shoulder = 1.856f, SwingRadius = 4.5f;
+    internal const float Scale = WorldScale.ModelMetre, CarryLift = .48f, Shoulder = 1.856f, SwingRadius = 4.5f;
     internal const float CarryCentre = Shoulder + SwingRadius;
     internal static Vector3 ProcessorSlot(int index)
     {

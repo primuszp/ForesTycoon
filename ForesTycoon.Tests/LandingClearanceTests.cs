@@ -17,7 +17,7 @@ public sealed class LandingClearanceTests
         map.TryGetTileCenter(stack, out var landing);
         var across = (landing.Xy - middle.Xy).Normalized();
         const float k = TimberHandlingPose.Scale, half = 2.5f * k, radius = .2f * k;
-        float shoulder = .42f * map.TileWidth, boundary = (landing.Xy - middle.Xy).Length * 1.5f;
+        float shoulder = .5f * map.TileWidth, boundary = (landing.Xy - middle.Xy).Length * 1.5f;
         void Clear(Vector3 centre, Vector3 axis, string what)
         {
             for (int side = -1; side <= 1; side += 2) {

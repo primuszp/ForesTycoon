@@ -40,6 +40,10 @@ namespace ForesTycoon
 
         internal const float DefaultRollingAsphalt = 0.008f, DefaultRollingGravel = 0.02f, DefaultRollingDirt = 0.04f, DefaultRoughnessRolling = 1.5f;
 
+        /// <summary>The share of the cruising speed a truck dares on a surface in good condition.</summary>
+        internal static double SurfacePace(RoadSurface surface) => surface switch {
+            RoadSurface.Asphalt => 1.15, RoadSurface.Dirt => .45, _ => .75 };
+
         internal static float RollingCoefficient(TruckSpec spec, RoadSurface surface, float roughness) =>
             (float)spec.Responses.Evaluate(VehicleResponse.Rolling,
                 [(int)surface, roughness, spec.RollingAsphalt, spec.RollingGravel, spec.RollingDirt, spec.RoughnessRolling]);

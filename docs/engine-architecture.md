@@ -819,8 +819,16 @@ Rerouted geometry and one-tile cargo routes use the existing checkpoint fields. 
 
 The current driving corridor is the cleared network cell, including its verge. Full swept-body collision checks, lane-width widening and general multi-point manoeuvre planning remain separate work. The researched equations, editor fields and limitations are documented in [vehicle-kinematics-model.md](vehicle-kinematics-model.md). Rule-project version 7 adds the geometry settings; runtime version `2026-10-31.4` separates the new vehicle motion from historical replay tails.
 
-Vehicle bodies keep their previous uniform diorama scales: forest machines use 0.42; trucks use the existing 0.62 lane-fill ratio. `RigVisualPose` adapts physical angles and axle positions to that presentation without stretching body meshes. Roads retain a single shared centreline. Skid-trail rut spacing follows the displayed forwarder track, sampled from the active rig where available; these are reference ruts, not a persisted history of each vehicle footprint.
+Land and trees use `WorldScale.MetresToWorld` (0.32). A road, shoulders included, fills its 5-unit tile. Trucks, the fire truck and the forester's car use `WorldScale.RoadMetre` (0.8), so two 2.55 m wide trucks just pass each other. Forest machines and logs use the smaller `WorldScale.ModelMetre` (0.45), the largest size at which they can still work between the trees and beside a landing. The elk is drawn a little larger still (0.55). `RigVisualPose` adapts physical angles and axle positions to that presentation without stretching body meshes. Roads retain a single shared centreline. Skid-trail rut spacing follows the displayed forwarder track, sampled from the active rig where available; these are reference ruts, not a persisted history of each vehicle footprint.
 
+
+### Road manners, surfaces and demolition
+
+A truck occupies two tiles: queues keep `Spacing`, and bays are approached and left behind `BayLine`, not the junction `StopLine`. A rig leaves its bay only when it can draw its trailer out. Trucks and forest machines avoid each other in `VehicleSystem.Machines` and `ForestryLogistics.RoadManners`; both derive every decision from present positions, so nothing about it is saved. `VehicleDynamics.SurfacePace` sets the share of cruising speed a surface allows, and surface and wear also drive the body motion.
+
+The bulldozer (`BulldozeWork`, `DemolishWork`) removes everything the estate built. Stored and carried wood moves to a landing beside the area, vehicles of a removed depot move to the nearest one left or are given up with the last, and orders that lost an end are dropped. The stock of a removed plant is lost.
+
+Known limit: two bays on neighbouring tiles of one landing or mill are shorter than the rigs in them, so those can still overlap in dense traffic.
 
 ## Közös motorvégrehajtás – 2026-11-13
 

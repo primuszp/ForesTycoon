@@ -1,16 +1,15 @@
 namespace ForesTycoon.Rendering
 {
     /// <summary>
-    /// One shared size table for everything placed on the terrain. The world is a diorama,
-    /// not a survey: nothing is to scale, but the order of sizes must still read correctly.
-    /// A tile is 5 world units; the log truck defines "about a metre" per unit.
+    /// One shared size table for everything placed on the terrain. Land and trees use
+    /// <see cref="WorldScale.MetresToWorld"/> (a tile is 5 world units); road vehicles use
+    /// <see cref="WorldScale.RoadMetre"/>, forest machines and logs <see cref="WorldScale.ModelMetre"/>.
     ///
-    ///   elk (≈1.7 tall, ≈1.6 long)  &lt;  truck (≈1.9 tall, ≈5.8 long)
+    ///   elk (≈1.3 tall)  &lt;  truck (2.04 wide, two pass on a road)  &lt;  road = tile (5)
     ///   truck  &lt;  sawmill (building ≈8 × 7, roof ≈6, chimney ≈10; yard props fill the 2×2 tiles)
-    ///   sawmill roof  ≈  mature trees (≈7–8 tall)
+    ///   sawmill roof  ≈  mature trees (≈6–8 tall)
     ///
-    /// Animals and vehicles are drawn larger than true scale so they stay readable from the
-    /// default camera, but never so large that a truck rivals the building it delivers to.
+    /// Only animals are drawn a little larger, to stay visible from the default camera.
     /// </summary>
     internal static class DioramaScale
     {
@@ -18,14 +17,20 @@ namespace ForesTycoon.Rendering
         internal const float TileGridPixels = 1.08f;
         internal const float ToolOutlinePoints = 1.5f, ParcelBoundaryPoints = 1f;
 
-        /// <summary>Truck width as a share of the paved lane. Wheelbase, wheel spin and steering follow from it.</summary>
-        internal const float TruckLaneFill = 0.62f;
+        /// <summary>World size of one unit of a truck model that is <paramref name="modelWidth"/> wide: a road truck is 2.55 m.</summary>
+        internal static float Truck(float modelWidth) => 2.55f * WorldScale.RoadMetre / modelWidth;
+
+        /// <summary>Rails and trains as a share of the tile-wide drawing they were modelled in.</summary>
+        internal const float Railway = 1f;
 
         /// <summary>
         /// Longest side of the sawmill building (not its scattered yard props) as a share of the
         /// 2×2 tile footprint. The log piles around it are pulled inside the footprint edge.
         /// </summary>
-        internal const float SawmillFootprintFill = 0.80f;
+        internal const float SawmillFootprintFill = 0.90f;
+
+        /// <summary>Upward stretch of the sawmill: its plot cannot grow, but it has to stand well above a truck.</summary>
+        internal const float SawmillHeight = 1.3f;
 
         /// <summary>Uniform scale applied to the imported elk (raw model: ≈2.3 long, ≈2.4 tall).</summary>
         internal const float Elk = WildlifeSystem.BodyScale;

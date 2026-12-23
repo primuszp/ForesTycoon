@@ -13,7 +13,9 @@ internal sealed class RigVisualPose
     internal PlanPoint[] Hitches { get; }
     internal RigWheelPose[] Wheels { get; }
 
-    internal RigVisualPose(VehicleKinematics rig, RigAppearance appearance)
+    /// <param name="trailerYaw">The drawn trailer is longer than the simulated one: given its hitch, drawn length and simulated
+    /// heading, the heading that keeps its axle on the road behind.</param>
+    internal RigVisualPose(VehicleKinematics rig, RigAppearance appearance, Func<PlanPoint, double, double, double> trailerYaw = null)
     {
         Appearance = appearance;
         Units = new RigUnitPose[rig.Units.Count];
@@ -32,12 +34,14 @@ internal sealed class RigVisualPose
             Hitches[j - 1] = Units[j - 1].Axle + PlanPoint.Forward(Units[j - 1].Yaw) *
                 (trailer.HitchX * appearance.LongScale + (i == 0 ? appearance.HitchBias : 0));
             float scale = i == rig.Profile.Trailers.Length - 1 && appearance.TrailerLengthScale > 0 ? appearance.TrailerLengthScale : appearance.LongScale;
-            Units[j] = new(Hitches[j - 1] - PlanPoint.Forward(rig.Units[j].Yaw) * (trailer.Length * scale), rig.Units[j].Yaw);
+            double yaw = rig.Units[j].Yaw;
+            if (trailerYaw != null) yaw = trailerYaw(Hitches[j - 1], trailer.Length * scale, yaw);
+            Units[j] = new(Hitches[j - 1] - PlanPoint.Forward(yaw) * (trailer.Length * scale), yaw);
         }
         Wheels = rig.Wheels();
         for (int i = 0; i < Wheels.Length; i++) {
             var axle = rig.Profile.Axles[i / 2]; var unit = Units[axle.Unit];
-            Wheels[i] = Wheels[i] with { Position = unit.Axle + PlanPoint.Forward(unit.Yaw) * (axle.X * appearance.LongScale) +
+            Wheels[i] = Wheels[i] with { Yaw = Wheels[i].Yaw + unit.Yaw - rig.Units[axle.Unit].Yaw, Position = unit.Axle + PlanPoint.Forward(unit.Yaw) * (axle.X * appearance.LongScale) +
                 PlanPoint.Left(unit.Yaw) * ((Wheels[i].Left ? 1 : -1) * axle.Track * .5 * appearance.TrackScale) };
         }
     }

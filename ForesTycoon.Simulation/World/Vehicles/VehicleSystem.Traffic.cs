@@ -73,6 +73,7 @@ sealed partial class VehicleSystem
             yield return 1;
         }
 
+        foreach (int unit in MeetMachines()) yield return unit;
         foreach (int unit in ProtectPassingLane()) yield return unit;
         // Calculate headway first so a queue at the exit also blocks entry.
         foreach (var (tile, index) in trafficIndex) {
@@ -87,7 +88,7 @@ sealed partial class VehicleSystem
                     if (!waiting.ContainsKey(a.Truck) && waiting.TryGetValue(b.Truck, out double zone) && b.Distance > zone - 1e-6) continue;
                     double gap = a.Distance - b.Distance;
                     if (b.Truck.Broken && TryPassing(a.Truck, b.Truck, gap)) continue;
-                    Limit(a.Truck, gap - 1.15, "Követési távolság", tile, b.Truck);
+                    Limit(a.Truck, gap - Spacing, "Követési távolság", tile, b.Truck);
                 }
                 yield return group.Count;
             }

@@ -170,10 +170,50 @@ namespace ForesTycoon
         private PlanPoint GuidePoint(double position)
         {
             double directed = VehicleRoadRoute.Directed(position, RoadRoute.Last, out _);
-            var p = LocalCargo || Transit ? RoadRoute.LaneSample(directed, (long)(RoutePosition / RoadRoute.Last), Passing?.Offset(position) ?? 0)
+            var p = LocalCargo || Transit ? RoadRoute.LaneSample(directed, (long)(RoutePosition / RoadRoute.Last), AsideAt(position))
                 : RoadRoute.Sample(directed);
             return new(p.X / Engine.WorldScale.MetresToWorld, p.Y / Engine.WorldScale.MetresToWorld);
         }
+        /// <summary>The way round a forest machine standing in the lane. Decided anew in every tick, so it is not saved.</summary>
+        internal PassingMove Aside;
+        private double AsideAt(double position) => Math.Max(Passing?.Offset(position) ?? 0, Aside?.Offset(position) ?? 0);
+
+        /// <summary>The middle of the truck's body <paramref name="behind"/> tiles behind its reference axle, metres.</summary>
+        internal PlanPoint BodyPoint(double behind)
+        {
+            var p = RoadRoute.LaneBehind(RoutePosition, behind, AsideAt(RoutePosition - behind));
+            return new(p.X / Engine.WorldScale.MetresToWorld, p.Y / Engine.WorldScale.MetresToWorld);
+        }
+
+        /// <summary>The same on its plain lane, without any swing.</summary>
+        internal PlanPoint LanePoint(double behind)
+        {
+            var p = RoadRoute.LaneBehind(RoutePosition, behind);
+            return new(p.X / Engine.WorldScale.MetresToWorld, p.Y / Engine.WorldScale.MetresToWorld);
+        }
+
+        /// <summary>Heading of a drawn trailer, world units long, whose axle rolls along the lane behind the truck.</summary>
+        internal double TrailerYaw(double position, PlanPoint hitch, double length, double yaw)
+        {
+            if (RoadRoute == null || RoadRoute.Last == 0) return yaw;
+            double behind = length / RoadRoute.TileLength;
+            PlanPoint way = default;
+            for (int i = 0; i < 6; i++) {
+                var p = RoadRoute.LaneBehind(position, behind, AsideAt(position - behind));
+                way = hitch - new PlanPoint(p.X, p.Y);
+                behind = Math.Max(.1, behind + (length - way.Length) / RoadRoute.TileLength);
+            }
+            if (way.Length < 1e-6) return yaw;
+            // The way a rig came to the start of its leg is unknown: there the simulated heading fades into the road's.
+            double known = Math.Clamp(position % RoadRoute.Last / behind, 0, 1);
+            return yaw + VehicleKinematics.Wrap(Math.Atan2(way.Y, way.X) - yaw) * known;
+        }
+
+        /// <summary>The surface and wear under the truck, for its body motion.</summary>
+        internal float RoadShake => Shake(roadSurface, RoadDamage);
+        internal static float Shake(RoadSurface surface, float damage) => Math.Clamp(
+            (surface switch { ForesTycoon.RoadSurface.Asphalt => 0, ForesTycoon.RoadSurface.Dirt => .35f, _ => .12f }) + damage * .65f, 0, 1);
+        private RoadSurface roadSurface = ForesTycoon.RoadSurface.Gravel;
         private void EnsureSteeringDriver()
         {
             long leg = (long)Math.Floor(RoutePosition / (Route.Length - 1));
@@ -217,7 +257,7 @@ namespace ForesTycoon
                 var (surface, damage) = RoadUnderTruck();
                 // A worn road is driven slower and rolls heavier: potholes add to the geometric roughness.
                 double target = Spec.Responses.Evaluate(ForesTycoon.Rules.VehicleResponse.TargetSpeed,
-                    [RoadRoute.TargetSpeed(RoutePosition, SpeedTilesPerSecond, CargoFill, Spec.Responses), damage, Spec.Braking, metres, remaining]);
+                    [RoadRoute.TargetSpeed(RoutePosition, SpeedTilesPerSecond, CargoFill, Spec.Responses) * VehicleDynamics.SurfacePace(surface), damage, Spec.Braking, metres, remaining]);
                 double before = CurrentSpeed;
                 var (speed, fuel) = VehicleDynamics.Step(Spec, Mass, (float)(CurrentSpeed * metres), (float)(target * metres),
                     RoadRoute.Grade(RoutePosition), surface, Math.Max(RoadRoute.Roughness(RoutePosition, 1f), damage), (float)dt);
@@ -248,6 +288,7 @@ namespace ForesTycoon
             if (RoadState == null) { RoadDamage = 0; return (RoadRoute.Surface, 0); }
             var (surface, condition) = RoadState(tile);
             RoadDamage = Math.Clamp(1 - condition, 0, 1);
+            roadSurface = surface;
             return (surface, RoadDamage);
         }
 

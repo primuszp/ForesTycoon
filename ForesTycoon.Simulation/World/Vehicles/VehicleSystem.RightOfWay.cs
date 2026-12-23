@@ -49,7 +49,7 @@ sealed partial class VehicleSystem
                 if (!engaged && v.FleetOwner != null && SourceStock?.Invoke(v) <= 0) {
                     // A rig already on the apron must clear it physically. Unstarted
                     // orders at the same depot stay off-road until stock exists.
-                    if (v.TransportState == VehicleTransportState.Waiting || v.RoutePosition > 0 || v.Broken) {
+                    if (HoldsEmptyBay(v)) {
                         v.TransportState = VehicleTransportState.Waiting;
                         requests.Add(new(v, dock, dock, 0, true, true));
                     } else v.DockQueued = true;
@@ -59,12 +59,10 @@ sealed partial class VehicleSystem
                 continue;
             }
             if (v.LocalCargo || v.FleetOwner != null) {
-                // Two tiles between a dock and a stop line leave exactly RearClearance.
-                // Rounding the return position down must not lock both ends of that link.
-                if ((v.LocalCargo || v.FleetOwner?.Phase == TruckPhase.ToHome) && Math.Abs(at - start) < RearClearance - 1e-6)
+                if ((v.LocalCargo || v.FleetOwner?.Phase == TruckPhase.ToHome) && InsideBayLine(Math.Abs(at - start)))
                     requests.Add(new(v, start, start, 0, true, true));
                 double gap = Math.Abs(end - at);
-                if (gap <= 9 && v.FleetOwner?.Phase != TruckPhase.ToHome) requests.Add(new(v, end, end, gap, InsideStopLine(gap), true));
+                if (gap <= 9 && v.FleetOwner?.Phase != TruckPhase.ToHome) requests.Add(new(v, end, end, gap, InsideBayLine(gap), true));
             }
             // A short wide island or junction cannot hold a full articulated truck.
             int first = Math.Clamp((int)Math.Ceiling(sign * at - RearClearance) * sign, 0, last);
@@ -110,7 +108,7 @@ sealed partial class VehicleSystem
             if (blocker != null || noSpace || machine) {
                 // Old saves may already have opposing traffic inside. Let those rigs clear on their original lanes.
                 if (!dock && inside) continue;
-                Limit(v, gap - StopLine, noSpace ? "A fogadó sarang megtelt" :
+                Limit(v, gap - (dock ? BayLine : StopLine), noSpace ? "A fogadó sarang megtelt" :
                     dock ? "Rakodóra vár" : "Kitér a szűkület előtt", tile, blocker);
                 if (dock && gap == 0 && v.LocalCargo) v.DockQueued = true;
                 continue;

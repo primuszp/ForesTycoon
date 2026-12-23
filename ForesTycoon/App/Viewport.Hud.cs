@@ -314,10 +314,11 @@ namespace ForesTycoon
                             ImGui.SameLine();
                         }
                         Flag("Fák", BulldozeFilter.Trees); Flag("Utak", BulldozeFilter.Roads); Flag("Nyomok", BulldozeFilter.SkidTrails);
-                        Flag("Üres sarangok", BulldozeFilter.Stacks); Flag("Erdészetek", BulldozeFilter.Offices);
+                        Flag("Sarangok", BulldozeFilter.Stacks); Flag("Sín", BulldozeFilter.Rails);
+                        Flag("Üzemek", BulldozeFilter.Mills); Flag("Telephelyek", BulldozeFilter.Depots); Flag("Erdészetek", BulldozeFilter.Offices);
                         ImGui.NewLine();
                         interaction.BulldozeFilter = filter;
-                        ImGui.TextDisabled($"Húzással jelölj ki téglalapot · {world.Tuning[Tune.BulldozeCostPerTile]:N0} eFt/csempe · a kivágott fa sarangra kerül · üzemet, telephelyet és teli sarangot nem bont · nem vonható vissza");
+                        ImGui.TextDisabled($"Húzással jelölj ki téglalapot · {world.Tuning[Tune.BulldozeCostPerTile]:N0} eFt/csempe · a fa a terület melletti sarangra kerül · az utolsó telephellyel a járművei is elvesznek · nem vonható vissza");
                         break;
                     }
                 case TerrainEditTool.PlaceForestryOffice:

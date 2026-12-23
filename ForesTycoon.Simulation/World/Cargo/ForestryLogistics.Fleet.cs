@@ -71,6 +71,7 @@ namespace ForesTycoon
                 value.BehaviorRule = TruckRule;
                 value.BehaviorDepart = null; // Departure is entirely evaluated by loading.depart, including controller requests.
                 value.ForwarderAt = ForwarderAt;
+                value.Machines = Machines;
                 value.SourceStock = v => AvailableFor(TruckOf(v));
             }
         }

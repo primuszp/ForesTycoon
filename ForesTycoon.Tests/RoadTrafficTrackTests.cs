@@ -94,6 +94,27 @@ public sealed class RoadTrafficTrackTests
         Assert.Equal(timber, Timber(), 1);
     }
 
+    // A truck is drawn two tiles long: the next one waits behind its trailer, at the bays as well.
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(0)] // the landings run empty and rigs stand there waiting for wood
+    public void DrawnTrucksDoNotOverlapWhileTheyQueueForTheBays(int stock)
+    {
+        using var world = RoadTrafficTrack.Create();
+        world.QueueTuning(new Dictionary<string, double> { ["VehicleTimeScale"] = 4 });
+        world.ExecutePendingCommands();
+        if (stock > 0) foreach (var stack in world.Logistics.Stacks) stack.Add(stock, 100000);
+        RoadTrafficTrack.AddTraffic(world, 6);
+        for (int tick = 1; tick <= 3600; tick++) {
+            world.Update(1d / 30);
+            var drawn = world.Vehicles.Where(v => v.Kinematics != null && !v.TransitArrived && !(v.DockQueued && v.TrafficReason != null)).ToArray();
+            for (int i = 0; i < drawn.Length; i++)
+                for (int j = 0; j < i; j++)
+                    Assert.False(DrawnRig.Touch(drawn[i], drawn[j]), $"Trucks {drawn[i].Id} and {drawn[j].Id} overlap in tick {tick}");
+        }
+        Assert.True(world.DeliveredTimber >= (stock > 0 ? 250 : 75), $"only {world.DeliveredTimber} m³ delivered");
+    }
+
     // Rigs in or just leaving a bay stand beside the road.
     private static bool OnTheRoad(Vehicle v)
     {

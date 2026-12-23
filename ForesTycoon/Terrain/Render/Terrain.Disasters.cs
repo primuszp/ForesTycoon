@@ -61,14 +61,14 @@ namespace ForesTycoon
             });
             // Solid, unlike the rest: its far side must not show through.
             using (RenderDevice.CreateStateScope().DepthWrite(true))
-                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => { foreach (var truck in disasters.Trucks) Truck(truck, metre, time); });
+                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => { foreach (var truck in disasters.Trucks) Truck(truck, WorldScale.RoadMetre, time); });
             DisasterElementsDrawn = disasters.Fires.Count + swarms + disasters.Trucks.Count;
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () => {
                 DynamicPrimitiveBatch.Color4(Color.FromArgb(200, 176, 214, 240));
                 foreach (var truck in disasters.Trucks) {
                     if (truck.Phase != FireTruckPhase.Fighting || truck.Water <= 0 || truck.Target < 0) continue;
                     if (!map.TryGetTileCenter(truck.Tile, out var from) || !map.TryGetTileCenter(truck.Target, out var to)) continue;
-                    from.Z += TruckHeightMetres * metre;
+                    from.Z += TruckHeightMetres * WorldScale.RoadMetre;
                     // A water jet as an arc: the parabola peaks a third of the span above the line between nozzle and fire.
                     Vector3 last = from;
                     for (int s = 1; s <= 12; s++) {

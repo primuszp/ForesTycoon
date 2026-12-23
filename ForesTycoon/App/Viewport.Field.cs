@@ -52,7 +52,10 @@ sealed partial class Viewport
         if (plan.Trees.Length > 0) parts.Add($"{plan.Trees.Length} csempe erdő ({plan.Timber:0.#} m³ sarangra)");
         if (plan.Roads.Length > 0) parts.Add($"{plan.Roads.Length} útcsempe");
         if (plan.SkidTrails.Length > 0) parts.Add($"{plan.SkidTrails.Length} nyom");
-        if (plan.Stacks.Length > 0) parts.Add($"{plan.Stacks.Length} üres sarang");
+        if (plan.Stacks.Length > 0) parts.Add($"{plan.Stacks.Length} sarang" + (plan.Stored > 0 ? $" ({plan.Stored:0.#} m³ átrakva)" : ""));
+        if (plan.Rails.Length > 0) parts.Add($"{plan.Rails.Length} síncsempe");
+        if (plan.Mills.Length > 0) parts.Add($"{plan.Mills.Length} üzem a készletével");
+        if (plan.Depots.Length > 0) parts.Add(plan.Depots.Length == world.Logistics.Depots.Count ? "AZ UTOLSÓ TELEPHELY, minden járművével" : $"{plan.Depots.Length} telephely");
         foreach (var office in plan.Offices) parts.Add(office.Name);
         return $"{string.Join(" · ", parts)} · {plan.Cost:N0} eFt";
     }

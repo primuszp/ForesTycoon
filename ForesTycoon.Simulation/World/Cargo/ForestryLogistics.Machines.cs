@@ -107,6 +107,15 @@ namespace ForesTycoon
         internal bool HasWork;
         /// <summary>The last route search or the segment ahead found no passable way; cleared once it drives on. Not saved: the next step finds it again.</summary>
         internal bool PathBlocked;
+        /// <summary>Stands on its way: waits for a bay or a missing road. Like <see cref="YieldsTo"/> found again in every tick, so not saved.</summary>
+        internal bool Standing;
+        /// <summary>The truck it lets through, or -1.</summary>
+        internal int YieldsTo = -1;
+        private float cargoAtTickStart;
+        internal void BeginTrafficStep() { Standing = false; YieldsTo = -1; cargoAtTickStart = Cargo; }
+        /// <summary>Handles wood right now, rather than waiting beside a full or an empty stack.</summary>
+        internal bool Transferring => State is ForestMachineState.Loading or ForestMachineState.Unloading &&
+            (Kind == ForestMachineKind.Forwarder ? LogCycleDuration > 0 : Cargo != cargoAtTickStart);
         internal bool Working => Source != null || (Kind == ForestMachineKind.Harvester && Target != null);
     }
 
@@ -400,7 +409,7 @@ namespace ForesTycoon
             // Share the current road survey across processors and their substeps in this update.
             ForestAccess access = null;
             // Drawing interpolates across the whole tick (all substeps); a new path resets the start to 0.
-            foreach (var machine in Machines) { machine.PreviousPathPosition = machine.PathPosition; machine.PreviousRigPose = machine.Kinematics?.CapturePresentation(); yield return 1; }
+            foreach (var machine in Machines) { machine.BeginTrafficStep(); machine.PreviousPathPosition = machine.PathPosition; machine.PreviousRigPose = machine.Kinematics?.CapturePresentation(); yield return 1; }
             while (seconds > 1e-9)
             {
                 double dt = Math.Min(seconds, 1.0 / 30); seconds -= dt;
@@ -490,8 +499,8 @@ namespace ForesTycoon
                 if (t.Vehicle is not {} v || v.TransitArrived) continue;
                 double at = VehicleRoadRoute.Directed(v.RoutePosition, v.Route.Length - 1, out _);
                 double gap = v.Route[0] == tile ? at : v.Route[^1] == tile ? v.Route.Length - 1 - at : double.PositiveInfinity;
-                if (VehicleSystem.InsideStopLine(gap)) return true;
-                if (gap <= VehicleSystem.StopLine + 1e-6 && !v.Broken && !v.RouteBlocked &&
+                if (VehicleSystem.InsideBayLine(gap)) return true;
+                if (gap <= VehicleSystem.BayLine + 1e-6 && !v.Broken && !v.RouteBlocked &&
                     (t.Phase == TruckPhase.ToWork || v.TransportState == VehicleTransportState.Returning ? AvailableFor(t) > 0 :
                         v.TransportState == VehicleTransportState.Hauling && (t.Target == null || t.Target.FreeSpace >= v.CargoAmount)) &&
                     VehicleSystem.BayOrder(v, gap).CompareTo((-machine.WorkTime, 1d, machine.Id, 1)) < 0) return true;
@@ -503,6 +512,9 @@ namespace ForesTycoon
         {
             float speed = (float)machine.Rule("machine.speed", dt);
             double remainingSeconds = dt;
+            machine.Standing = false; machine.YieldsTo = -1;
+            double aside = 0;
+            if (!machine.Arrived && speed > 0 && MustYield(machine, out aside)) yield break;
             do {
                 yield return 1;
                 int segment = Math.Min((int)Math.Floor(machine.PathPosition), machine.Path.Length - 2);
@@ -514,7 +526,7 @@ namespace ForesTycoon
                         if (replacement.Value != null) { Drive(machine, replacement.Value, machine.Goal); yield break; }
                     }
                     Status = "Az útvonal megszakadt; a gép rakománnyal együtt vár az úthálózat helyreállítására.";
-                    machine.PathBlocked = true;
+                    machine.PathBlocked = machine.Standing = true;
                     yield break;
                 }
                 machine.PathBlocked = false;
@@ -527,6 +539,7 @@ namespace ForesTycoon
                     machine.PathPosition <= segment && BayUnavailable(machine, to)) {
                     // Drive resets this saved clock both on dispatch and arrival.
                     machine.WorkTime += dt;
+                    machine.Standing = true;
                     yield break;
                 }
                 var first = DrivingCentre(from);
@@ -570,9 +583,11 @@ namespace ForesTycoon
                 // The road is billed by the tile line, whatever arc the axles take through a bend.
                 double metres = metresPerTile * distance, step = distance / segmentSpeed;
                 bool reverse = machine.SteeringDriver.Reversing(direction);
+                double sampled = Math.Min(machine.PathPosition, segment + 1 - 1e-9);
                 if (reverse && machine.Kinematics.Profile is { Steering: SteeringGeometry.Articulated } profile)
                     (point, direction) = MachineGuide.Sample(Guide, machine.Path.Length,
-                        machine.PathPosition + (profile.FrontLength + profile.RearLength) / Math.Max(1, metresPerTile));
+                        sampled = machine.PathPosition + (profile.FrontLength + profile.RearLength) / Math.Max(1, metresPerTile));
+                point -= PlanPoint.Left(direction) * (LaneOffset(machine, sampled, aside) * TileMetres);
                 if (facing is double yaw) {
                     if (reverse) direction += Math.PI;
                     direction += VehicleKinematics.Wrap(yaw - direction) * TimberHandlingPose.Ease((float)fraction);
@@ -599,10 +614,18 @@ namespace ForesTycoon
         {
             if (Vehicles?.RoadState != null) return Vehicles.RoadState(tile);
             if (!terrain.IsRoadTile(tile)) return (RoadSurface.Dirt, 1 - terrain.GetSkidTrailWear(tile));
-            return (terrain.GetRoadPaving(tile) switch {
-                RoadPaving.Asphalt => RoadSurface.Asphalt, RoadPaving.Macadam => RoadSurface.Gravel, _ => RoadSurface.Dirt
-            }, terrain.GetRoadCondition(tile));
+            return (PavedSurface(tile), terrain.GetRoadCondition(tile));
         }
+
+        /// <summary>How much the ground rocks a machine that drives over it, 0 … 1.</summary>
+        internal float RoadShake(int tile)
+        {
+            var (surface, condition) = MachineSurface(tile);
+            return Vehicle.Shake(surface, 1 - condition);
+        }
+
+        private RoadSurface PavedSurface(int tile) => terrain.GetRoadPaving(tile) switch {
+            RoadPaving.Asphalt => RoadSurface.Asphalt, RoadPaving.Macadam => RoadSurface.Gravel, _ => RoadSurface.Dirt };
 
         private double uphillDelay, surfaceDelay, loadedRutDelay, rainDelay, snowGripLoss;
         internal Func<int, double> SnowCover;
@@ -630,8 +653,9 @@ namespace ForesTycoon
 
         private double TravelTimeFactor(int tile, float grade, float forwarderFill, float rut)
         {
+            double paving = !terrain.IsRoadTile(tile) ? 1 : PavedSurface(tile) switch { RoadSurface.Asphalt => 1.15, RoadSurface.Dirt => .8, _ => 1 };
             double rutPenalty = loadedRutDelay * forwarderFill * rut;
-            double factor = 1 + uphillDelay * Math.Max(0, grade) + (surfaceDelay + rutPenalty) * SurfaceLoss(tile, rut);
+            double factor = (1 + uphillDelay * Math.Max(0, grade) + (surfaceDelay + rutPenalty) * SurfaceLoss(tile, rut)) / paving;
             return OverlandOnly(tile) ? factor * Tuning[Tune.OverlandCost] : factor;
         }
 

@@ -151,6 +151,8 @@ namespace ForesTycoon.Rules
             _ => false
         };
         public BehaviorControllerSnapshot[] Capture() => instances.Values.OrderBy(s => s.Kind, StringComparer.Ordinal).ThenBy(s => s.ObjectId).ToArray();
+        /// <summary>Drops the state of an actor that no longer exists.</summary>
+        public void Forget(string kind, ulong id) => instances.Remove((kind, id));
         public static int MaximumState(string kind) => kind == "truck" ? 8 : 4;
         public void PreserveUnchanged(CompiledBehaviorControllers previous)
         {

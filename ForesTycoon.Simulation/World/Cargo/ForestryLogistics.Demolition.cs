@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ForesTycoon;
+
+// Taking down what the estate has built. Wood on its way to a place that is gone returns to a stack; the vehicles
+// that worked for it go home, and those of a demolished yard move to the nearest one left or are given up.
+internal sealed partial class ForestryLogistics
+{
+    /// <summary>The network left once the given facilities and tiles are gone; null when more than 32 pieces would remain.</summary>
+    internal List<RailLine> CutTracks(IReadOnlySet<int> gone, Func<int, bool> facilityGone)
+    {
+        var kept = new List<RailLine>();
+        foreach (var line in AllTracks) {
+            int from = line.From >= 0 && facilityGone(line.From) ? -1 : line.From, to = line.To >= 0 && facilityGone(line.To) ? -1 : line.To;
+            if (from == line.From && to == line.To && !line.Tiles.Any(gone.Contains)) { kept.Add(line); continue; }
+            for (int start = 0, i = 0; i <= line.Tiles.Length; i++) {
+                if (i < line.Tiles.Length && !gone.Contains(line.Tiles[i])) continue;
+                if (i - start >= 2)
+                    kept.Add(new RailLine { From = start == 0 ? from : -1, To = i == line.Tiles.Length ? to : -1, Tiles = line.Tiles[start..i] });
+                start = i + 1;
+            }
+        }
+        // Lines share trunks: a bare piece that another line covers is no track of its own.
+        for (int i = kept.Count - 1; i >= 0; i--)
+            if (kept[i] is { From: < 0, To: < 0 } bare && kept.Exists(other => other != bare && Covers(other.Tiles, bare.Tiles))) kept.RemoveAt(i);
+        return kept.Count <= 32 ? kept : null;
+
+        static bool Covers(int[] whole, int[] part)
+        {
+            int at = Array.IndexOf(whole, part[0]);
+            if (at < 0) return false;
+            int step = at + 1 < whole.Length && whole[at + 1] == part[1] ? 1 : -1;
+            return part.Select((tile, k) => (tile, at: at + step * k)).All(p => p.at >= 0 && p.at < whole.Length && whole[p.at] == p.tile);
+        }
+    }
+
+    /// <summary>Removes the plan's buildings, stacks and track. <paramref name="landing"/> takes the wood that has no other place, or is -1.</summary>
+    internal IEnumerable<int> DemolishWork(BulldozePlan plan, int landing)
+    {
+        var mills = plan.Mills.ToHashSet(); var depots = plan.Depots.ToHashSet();
+        var stacks = plan.Stacks.Select(StackAt).Where(s => s != null).ToHashSet();
+        var tracks = CutTracks(plan.Rails.ToHashSet(), plan.FacilityGone);
+        foreach (var stack in stacks) Stacks.Remove(stack);
+
+        void Return(float volume, double value, TimberGrades grades, TimberStack preferred)
+        {
+            if (volume <= 0) return;
+            var stack = preferred != null && Stacks.Contains(preferred) ? preferred : landing < 0 ? null : StackAt(landing);
+            if (stack == null && landing >= 0) Stacks.Add(stack = new TimberStack { Id = nextStackId++, Tile = landing });
+            stack?.Add(volume, value, grades);
+        }
+        foreach (var stack in stacks) Return(stack.Volume, stack.Value, stack.Grades, null);
+
+        // Trains stop where the track is cut: their wood goes back.
+        foreach (var line in Railways.Where(l => !tracks.Contains(l)))
+            Return(line.Timber, line.Value, line.Grades, line.From >= 0 ? StackAt(line.From) : null);
+        if (!tracks.SequenceEqual(AllTracks)) {
+            Railways.Clear(); UnfinishedTracks.Clear();
+            foreach (var line in tracks) (line.Complete ? Railways : UnfinishedTracks).Add(line);
+            foreach (int unit in terrain.ReplaceRailsWork(tracks.Select(l => l.Tiles).ToArray())) yield return unit;
+            LinkLines();
+        }
+
+        foreach (var mill in mills) { Mills.Remove(mill); terrain.ClearBuildingFootprint(mill.Footprint); yield return 1; }
+        foreach (var depot in depots) { Depots.Remove(depot); terrain.ClearBuildingFootprint(depot.Footprint); yield return 1; }
+
+        if (Vehicles != null)
+            foreach (var carrier in Vehicles.Vehicles.Where(v => v.Freight is { } order &&
+                (mills.Any(m => m.TileId == order.Mill) || depots.Any(d => d.TileId == order.Depot) || Stranded(v))).ToArray())
+                Vehicles.Remove(carrier);
+
+        foreach (var truck in Trucks.ToArray()) {
+            yield return 1;
+            bool homeless = depots.Contains(truck.Home);
+            var home = homeless ? Nearest(truck.Home) : truck.Home;
+            if (home != null) truck.Home = home;
+            if (home != null && !stacks.Contains(truck.Source) && !stacks.Contains(truck.Target) &&
+                !mills.Any(m => m.TileId == truck.Destination) && (truck.Vehicle == null || !Stranded(truck.Vehicle) && !(homeless && truck.Phase == TruckPhase.ToHome))) continue;
+            Return(truck.Vehicle?.TakeCargo(truck.Vehicle.CargoAmount) ?? 0, truck.CargoValue, truck.Grades, truck.Source);
+            truck.CargoValue = 0; truck.Grades = default;
+            Park(truck);
+            if (home != null) continue;
+            Trucks.Remove(truck);
+            Controllers?.Forget("truck", (ulong)truck.Id);
+        }
+        foreach (var machine in Machines.ToArray()) {
+            yield return 1;
+            bool atHome = machine.Home != null && machine.State == ForestMachineState.Parked && machine.Tile == machine.Home.TileId;
+            bool homeless = depots.Contains(machine.Home), stranded = machine.Path is { Length: > 0 } && plan.Cleared(machine.Tile) && !Passable(machine.Site, machine.Tile);
+            var home = homeless ? Nearest(machine.Home) : machine.Home;
+            if (machine.Haul is { } haul && (mills.Any(m => m.TileId == haul.MillTile) || stacks.Any(s => s.Id == haul.StackId) ||
+                haul.Carrier == FleetVehicleType.Train && !Railways.Exists(r => StackAt(r.From)?.Id == haul.StackId && r.To == haul.MillTile))) machine.Haul = null;
+            bool lost = stacks.Contains(machine.Source) || stacks.Contains(machine.Target) || machine.Destination >= 0 && mills.Any(m => Array.IndexOf(m.Footprint, machine.Destination) >= 0);
+            if (homeless) machine.Home = home;
+            if (!lost && !stranded && !homeless) continue;
+            if (homeless && home != null && !lost && !stranded && !atHome) {
+                // At work it simply returns to its new yard later; on the way home it plans the way again.
+                if (!machine.Working) foreach (int unit in GoHomeWork(machine)) yield return unit;
+                continue;
+            }
+            StowGrapple(machine);
+            Return(machine.Cargo, machine.CargoValue, machine.Grades, machine.Kind == ForestMachineKind.Harvester ? machine.Target : machine.Source);
+            machine.Cargo = 0; machine.CargoValue = 0; machine.Grades = default;
+            if (home == null) {
+                Machines.Remove(machine);
+                Controllers?.Forget(machine.Kind == ForestMachineKind.Harvester ? "processor" : "forwarder", (ulong)machine.Id);
+                continue;
+            }
+            if (lost && !stranded && !atHome) {
+                foreach (int unit in GoHomeWork(machine)) yield return unit;
+                if (!machine.HomeRequested) continue;
+                stranded = true; // No way home is left.
+            }
+            Release(machine);
+            machine.Path = new[] { home.TileId }; machine.PathPosition = machine.PreviousPathPosition = 0;
+            machine.State = machine.Goal = ForestMachineState.Parked; machine.WorkTime = 0; machine.WorkDeparture = null;
+            machine.SteeringDriver = null; machine.PreviousRigPose = null; machine.Presentation.Reset();
+        }
+        InvalidateOrderPreviews();
+
+        Depot Nearest(Depot old) => Depots.OrderBy(d => (d.Position - old.Position).LengthSquared).FirstOrDefault();
+        bool Stranded(Vehicle v) => v.Route.Any(t => !terrain.IsNetworkTile(t)) &&
+            v.Route[Math.Clamp((int)Math.Round(VehicleRoadRoute.Directed(v.RoutePosition, v.Route.Length - 1, out _)), 0, v.Route.Length - 1)] is var tile && !terrain.IsNetworkTile(tile);
+    }
+
+    /// <summary>Takes an office down with its foresters; its waiting jobs are dropped. Returns how many jobs went with it.</summary>
+    internal int RemoveOffice(ForestryOffice office)
+    {
+        if (!Offices.Remove(office)) return 0;
+        int dropped = ForesterJobs.RemoveAll(j => j.OfficeId == office.Id) + office.Foresters.Count(f => f.Job != null);
+        terrain.ClearBuildingFootprint(office.Footprint);
+        OfficeRevision++;
+        return dropped;
+    }
+}

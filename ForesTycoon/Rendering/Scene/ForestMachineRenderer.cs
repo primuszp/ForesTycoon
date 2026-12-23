@@ -118,13 +118,13 @@ namespace ForesTycoon
         private ImportedSceneAsset depotModel;
         private bool depotTried;
 
-        /// <summary>Where a parked vehicle of a depot stands: the yard in front of the hangar, one bay per vehicle.</summary>
+        /// <summary>Where a parked vehicle of a depot stands in the yard in front of the hangar: two machines and one truck.</summary>
         internal static Vector3 ParkingBay(Terrain terrain, Depot depot, int bay)
         {
             float tile = terrain.Map.TileWidth;
             // Machines side by side next to the hall; the truck lengthwise along the front of the yard.
             var p = depot.Position + (bay < 2 ? new Vector3((bay - 0.5f) * tile * 0.9f, -tile * 0.28f, 0)
-                : new Vector3(0, -tile * (0.72f + 0.2f * (bay - 2)), 0));
+                : new Vector3(0, -tile * 0.74f, 0));
             if (terrain.TryGetVisualGround(p.X, p.Y, out float z)) p.Z = z + 0.02f;
             return p;
         }
@@ -138,7 +138,7 @@ namespace ForesTycoon
             {
                 depotTried = true;
                 if (File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "Licensed", "depot.glb")))
-                    depotModel = new ImportedSceneAsset("Assets/Licensed/depot.glb", tile * 1.7f);
+                    depotModel = new ImportedSceneAsset("Assets/Licensed/depot.glb", tile * 1.9f, height: 1.9f); // a truck fits through the door
             }
             foreach (var depot in logistics.Depots)
             {
@@ -153,10 +153,9 @@ namespace ForesTycoon
                 Matrix4 yard = Matrix4.CreateTranslation(depot.Position + new Vector3(0, -tile * 0.5f, 0.01f));
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
                     Box(yard, new Vector3(-tile * 0.95f, -tile * 0.45f, 0), new Vector3(tile * 0.95f, tile * 0.45f, 0.01f), Color.FromArgb(150, 141, 122)));
-                int truckBay = 2;
-                foreach (var truck in logistics.Trucks)
-                    if (truck.Home == depot && truck.Phase == TruckPhase.Parked)
-                        VehicleRenderer.DrawParked(terrain, ParkingBay(terrain, depot, truckBay++), 0);
+                // One truck fills the front of the yard; the others are in the hall.
+                if (logistics.Trucks.Exists(truck => truck.Home == depot && truck.Phase == TruckPhase.Parked))
+                    VehicleRenderer.DrawParked(terrain, ParkingBay(terrain, depot, 2), 0);
             }
         }
 
@@ -174,8 +173,10 @@ namespace ForesTycoon
                 foreach (var forester in office.Foresters)
                 {
                     Vector3 at; Vector3 heading = Vector3.UnitX;
-                    if (forester.Phase == ForesterPhase.Parked)
+                    if (forester.Phase == ForesterPhase.Parked) {
+                        heading = Vector3.UnitY;
                         at = office.Position + new Vector3((bay++ - (office.Foresters.Count - 1) * .5f) * tile * 0.44f, -tile * 0.55f, 0);
+                    }
                     else if (!ForesterPose(terrain, forester, out at, out heading)) continue;
                     if (terrain.TryGetVisualGround(at.X, at.Y, out float z)) at.Z = z + 0.02f;
                     DrawOffRoadCar(at, heading, forester.Phase == ForesterPhase.Working);
@@ -205,7 +206,7 @@ namespace ForesTycoon
         // The beacon is on only while the forester works on site; the wheels turn with the way covered.
         private static void DrawOffRoadCar(Vector3 at, Vector3 heading, bool working)
         {
-            float s = MetreScale, angle = MathF.Atan2(heading.Y, heading.X);
+            float s = WorldScale.RoadMetre, angle = MathF.Atan2(heading.Y, heading.X);
             if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(at, 3 * s)) return;
             Matrix4 frame = Matrix4.CreateScale(s) * Matrix4.CreateRotationZ(angle) * Matrix4.CreateTranslation(at);
             float roll = Vector3.Dot(at, heading) / (.42f * s) % MathF.Tau;
@@ -318,6 +319,12 @@ namespace ForesTycoon
                         RigRenderer.Frame(new(displayPose.Hitches[0], yaw), terrain.Map, 1);
                     placement = AtJoint(displayPose.Units[0].Yaw);
                     trailer = AtJoint(displayPose.Units[1].Yaw);
+                }
+                if (work.State == ForestMachineState.Driving && !machine.Standing && machine.YieldsTo < 0) {
+                    double travelled = position * tile;
+                    float shake = logistics.RoadShake(machine.Tile), pace = machine.Kind == ForestMachineKind.Harvester ? .2f : .25f;
+                    placement = VehicleVisualMotion.Suspension(travelled, pace, shake, machine.CargoFill) * placement;
+                    trailer = VehicleVisualMotion.Suspension(travelled - .5 * tile, pace, shake, machine.CargoFill) * trailer;
                 }
                 if (model != null && !(machine.Kind == ForestMachineKind.Harvester && visualRig?.Profile.Steering == SteeringGeometry.Articulated))
                     DrawModel(model, machine, position, placement, trailer, articulation, settings, terrain, work, displayPose,

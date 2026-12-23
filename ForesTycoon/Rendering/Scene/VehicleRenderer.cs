@@ -36,7 +36,7 @@ namespace ForesTycoon
             double wheelScale = ActorAnimationEvents.Time(profile, "truck.wheels", 1);
             if (vehicles.Count == 0) return;
             EnsureModel();
-            float scale=terrain.RoadLaneWidth*DioramaScale.TruckLaneFill/importedModel.Width;
+            float scale=DioramaScale.Truck(importedModel.Width);
 
             {
                 foreach (Vehicle vehicle in vehicles.Vehicles)
@@ -47,7 +47,13 @@ namespace ForesTycoon
                         frame.Timber.Trucks.TryGetValue(vehicle.Id, out var load) ? load.Fill : 0;
                     if (vehicle.Kinematics != null) {
                         var pose = vehicle.Presentation.Sample(interpolationAlpha) ?? vehicle.Kinematics.Interpolated(vehicle.PreviousRigPose, interpolationAlpha);
-                        var frames = RigRenderer.TruckFrames(pose, importedModel, terrain.Map, scale, vehicles.Spec.ModelBinding);
+                        var frames = RigRenderer.TruckFrames(pose, importedModel, terrain.Map, scale, vehicles.Spec.ModelBinding,
+                            (hitch, length, yaw) => vehicle.TrailerYaw(vehicle.InterpolatedRoutePosition(interpolationAlpha), hitch, length, yaw));
+                        // The bodies rock on their springs; the wheels stay on the road.
+                        double travelled = vehicle.InterpolatedRoutePosition(interpolationAlpha) * vehicle.RoadRoute.TileLength;
+                        frames = frames with {
+                            Tractor = VehicleVisualMotion.Suspension(travelled, (float)vehicle.CurrentSpeed, vehicle.RoadShake, vehicle.CargoFill) * frames.Tractor,
+                            Trailer = VehicleVisualMotion.Suspension(travelled - vehicle.RoadRoute.TileLength, (float)vehicle.CurrentSpeed, vehicle.RoadShake, vehicle.CargoFill) * frames.Trailer };
                         frame?.Place(ActorPresentationEvents.TruckId(vehicle), frames.Tractor.Row3.Xyz);
                         importedModel.Draw(Matrix4.Identity, vehicle.Freight == null ? cargo : 0, 0, rigFrames: frames, logRadius: vehicle.LogDiameter * WorldScale.MetresToWorld * .5f / scale);
                         VehicleCargoGeometry.Draw(importedModel, vehicle.Freight?.Cargo, cargo, frames.HasTrailer ? frames.Trailer : frames.Tractor);
@@ -145,7 +151,7 @@ namespace ForesTycoon
         internal static void DrawParked(Terrain terrain, Vector3 position, float yaw)
         {
             EnsureModel();
-            float scale = terrain.RoadLaneWidth * DioramaScale.TruckLaneFill / importedModel.Width;
+            float scale = DioramaScale.Truck(importedModel.Width);
             DrawTruck(new VehicleTransform(position, yaw, 0), 0, scale);
         }
 

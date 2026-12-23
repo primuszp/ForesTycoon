@@ -323,6 +323,19 @@ namespace ForesTycoon
             return truck;
         }
 
+        /// <summary>The yard is gone: its engines move to the nearest one left, or are given up.</summary>
+        internal void LoseHome(Depot gone, List<Depot> left)
+        {
+            var home = left.OrderBy(d => (d.Position - gone.Position).LengthSquared).FirstOrDefault();
+            if (home == null) trucks.RemoveAll(t => t.Home == gone.TileId);
+            foreach (var truck in trucks.Where(t => t.Home == gone.TileId)) {
+                truck.Home = home.TileId;
+                if (truck.Phase == FireTruckPhase.Parked) truck.Tile = home.TileId;
+                else if (truck.Phase == FireTruckPhase.Returning) truck.Path = Array.Empty<int>();
+            }
+            Revision++;
+        }
+
         // Search the road network once, stopping at the first usable hose position.
         // A fire closer in a straight line may have no route from this depot.
         internal IEnumerable<int> FirePathWork(int from, int target, WorkResult<(int Target, int[] Path)> result,
@@ -380,6 +393,12 @@ namespace ForesTycoon
                 }
             }
             var home = world.Logistics.Depots.Find(d => d.TileId == truck.Home);
+            if (home != null && !world.Map.IsNetworkTile(truck.Tile) && Array.IndexOf(home.Footprint, truck.Tile) < 0) {
+                // The road under it was demolished: it is towed home.
+                SetRoute(truck, FireTruckPhase.Parked, -1, null);
+                truck.Tile = home.TileId;
+                yield break;
+            }
             var path = new WorkResult<int[]>();
             if (home != null)
                 foreach (int unit in world.Logistics.FireRouteWork(truck.Tile, t => Array.IndexOf(home.Footprint, t) >= 0, path)) yield return unit;

@@ -579,6 +579,27 @@ namespace ForesTycoon.Map
             InvalidateSurface();
         }
 
+        /// <summary>Leaves only the given track; the ground under the rest is released.</summary>
+        internal IEnumerable<int> ReplaceRailsWork(IReadOnlyList<int[]> paths)
+        {
+            var before = new Dictionary<int, RoadEdge>(railEdges);
+            railEdges.Clear();
+            foreach (var path in paths)
+                foreach (var step in RailSteps(path)) {
+                    // An old line without a bed of its own stays so.
+                    railEdges[step.TileId] = before[step.TileId] == RoadEdge.None ? RoadEdge.None : railEdges.GetValueOrDefault(step.TileId) | step.Edges;
+                    yield return 1;
+                }
+            foreach (var (id, edges) in before) {
+                if (railEdges.TryGetValue(id, out var left) && left == edges) continue;
+                if (!railEdges.ContainsKey(id)) ReleaseRoadSurface(tiles[id]);
+                chunkIndex.MarkTileAndNeighboursDirty(id, ChunkDirtyFlags.Roads | ChunkDirtyFlags.Foundations);
+                yield return 1;
+            }
+            InvalidateSurface();
+            foreach (int unit in RebuildFlippedDiagonalTilesWork()) yield return unit;
+        }
+
         internal void RestoreRailBed(int[] path)
         {
             // Old lines predate foundation locks. Keep even a legacy route that cannot be graded.

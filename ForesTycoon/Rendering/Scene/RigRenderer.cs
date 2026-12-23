@@ -24,10 +24,12 @@ internal static class RigRenderer
         return new(new Vector4(forward, 0), new Vector4(left, 0), new Vector4(up, 0), new Vector4(x, y, z + .025f, 1));
     }
 
-    internal static RigModelFrames TruckFrames(VehicleKinematics rig, ITruckModel model, TerrainMap map, float legacyScale, RigModelBinding binding = null)
-        => TruckFrames(rig, model, legacyScale, (x, y) => { map.TryGetDrivingSurfaceZ(x, y, out float z); return z; }, binding);
+    internal static RigModelFrames TruckFrames(VehicleKinematics rig, ITruckModel model, TerrainMap map, float legacyScale, RigModelBinding binding = null,
+        Func<PlanPoint, double, double, double> trailerYaw = null)
+        => TruckFrames(rig, model, legacyScale, (x, y) => { map.TryGetDrivingSurfaceZ(x, y, out float z); return z; }, binding, trailerYaw);
 
-    internal static RigModelFrames TruckFrames(VehicleKinematics rig, ITruckModel model, float legacyScale, Func<float, float, float> height, RigModelBinding binding = null)
+    internal static RigModelFrames TruckFrames(VehicleKinematics rig, ITruckModel model, float legacyScale, Func<float, float, float> height, RigModelBinding binding = null,
+        Func<PlanPoint, double, double, double> trailerYaw = null)
     {
         binding ??= VehicleGeometryProfiles.TruckBinding(GameTuning.Default);
         float rear = model.AxleMidpoint - model.Wheelbase * .5f;
@@ -36,7 +38,7 @@ internal static class RigRenderer
             model.WheelRadius * legacyScale / (float)binding.WheelRadius,
             model.Articulated ? (model.Kingpin - model.TrailerAxle) * legacyScale / (float)binding.TrailerLength : longScale,
             model.Articulated ? (model.Kingpin - rear) * legacyScale - (float)binding.Hitch * longScale : 0);
-        var visual = new RigVisualPose(rig, appearance);
+        var visual = new RigVisualPose(rig, appearance, trailerYaw);
         return TruckGroundAlignment.Align(rig, model, appearance, visual, height, binding);
     }
 

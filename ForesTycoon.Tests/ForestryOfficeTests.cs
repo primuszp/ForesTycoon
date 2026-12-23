@@ -297,7 +297,7 @@ public class ForestryOfficeTests
     }
 
     [Fact]
-    public void BulldozerFellsToAStackCutsRoadsAndSparesDepots()
+    public void BulldozerFellsToAStackCutsRoadsAndDemolishesTheDepot()
     {
         using var world = Estate(office: false);
         world.QueuePlaceDepot(67);
@@ -306,21 +306,23 @@ public class ForestryOfficeTests
         int treeTile = Tile(world, 5, 8);
         world.Forest.IndividualTrees.Create(treeTile, new ForestStand(ForestSpecies.Oak, 60, .7f, 1), 0, 42, authoredCount: 1);
         Assert.True(world.Forest.HasPhysicalObjects(treeTile));
-        int depots = world.Logistics.Depots.Count;
         double before = world.Expenses;
 
         var plan = world.PlanBulldoze(Tile(world, 4, 1), Tile(world, 13, 8), BulldozeFilter.All);
         Assert.True(plan.Risky);
         Assert.Contains(treeTile, plan.Trees);
         Assert.NotEmpty(plan.Roads);
-        Assert.Equal(1, plan.KeptDepots);
+        Assert.Single(plan.Depots);
 
         world.QueueBulldoze(Tile(world, 4, 1), Tile(world, 13, 8), BulldozeFilter.All);
         world.ExecutePendingCommands();
         Assert.False(world.Forest.HasPhysicalObjects(treeTile));
         Assert.Contains(world.Logistics.Stacks, s => s.Volume > 0);
         Assert.DoesNotContain(plan.Roads, world.IsRoadTile);
-        Assert.Equal(depots, world.Logistics.Depots.Count);
+        Assert.Empty(world.Logistics.Depots);
+        Assert.Empty(world.Logistics.Trucks);
+        Assert.Empty(world.Logistics.Machines);
+        Assert.All(plan.Depots[0].Footprint, t => Assert.False(world.Map.IsBuildingTile(t)));
         Assert.True(world.Expenses > before);
 
         var onlyTrees = world.PlanBulldoze(Tile(world, 0, 0), Tile(world, 16, 16), BulldozeFilter.Trees);

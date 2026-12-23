@@ -6,8 +6,8 @@ namespace ForesTycoon
 {
     partial class Terrain
     {
-        private const float RoadShoulderWidthFactor = 0.84f;
-        private const float RoadSurfaceWidthFactor = 0.62f;
+        private const float RoadShoulderWidthFactor = 1f;
+        private const float RoadSurfaceWidthFactor = 0.86f;
         internal float RoadLaneWidth => Math.Min(tileSizeH,tileSizeV)*RoadSurfaceWidthFactor;
 
         internal void DrawRoads()

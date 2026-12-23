@@ -99,7 +99,7 @@ internal sealed class RailwayRenderer : IDisposable
             // turned so the arm closes across that lane (+X locally) and the lights face the oncoming traffic (+Y).
             for (int s = -1; s <= 1; s += 2)
             {
-                var post = Matrix4.CreateRotationZ(s > 0 ? MathF.PI : 0) * Matrix4.CreateTranslation(s * .4f, -s * .27f, 0) * crossing;
+                var post = Matrix4.CreateRotationZ(s > 0 ? MathF.PI : 0) * Matrix4.CreateTranslation(s * .47f, -s * .27f, 0) * crossing;
                 ModelParts.Put(post, "rail-barrier", "post");
                 for (int lamp = -1; lamp <= 1; lamp += 2)
                     ModelParts.Put(Matrix4.CreateTranslation(lamp * .045f, .024f, .2f) * post, "rail-barrier", "lamp",
@@ -161,7 +161,7 @@ internal sealed class RailwayRenderer : IDisposable
                     // A level crossing fills its tile; the ballast either side ends closed against it.
                     var map = terrain.Map;
                     bool crossing = map.IsRoadTile(tile);
-                    track.Body(crossing || map.IsRoadTile(through[0].From), crossing || map.IsRoadTile(through[0].To), tile, road: crossing ? .5f : 0);
+                    track.Body(crossing || map.IsRoadTile(through[0].From), crossing || map.IsRoadTile(through[0].To), tile, road: crossing ? .5f / DioramaScale.Railway : 0);
                     continue;
                 }
                 var branches = through.Where((_, i) => i != main).Select(m => RailwayTrack.Piece(terrain, tile, m.From, m.To)).ToList();

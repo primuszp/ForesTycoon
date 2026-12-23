@@ -51,7 +51,7 @@ internal readonly record struct TimberFrames(Matrix4 Front, Matrix4 Trailer, Mat
             if (work.MillPosition != null) {
                 var across = pile.Row3.Xy - at;
                 if (across.LengthSquared > .01f) across.Normalize();
-                at += direction * (1.2f + ForwarderLoading.Slot(TimberHandlingPose.StackIndex(work), false, true).X * k) + across * .35f;
+                at += direction * ((2.86f + ForwarderLoading.Slot(TimberHandlingPose.StackIndex(work), false, true).X) * k) + across * .35f;
             } else (at, direction) = Dock(map, work.StackTile, TimberHandlingPose.StackIndex(work), direction);
             rear = direction;
         }
@@ -82,9 +82,9 @@ internal readonly record struct TimberFrames(Matrix4 Front, Matrix4 Trailer, Mat
     {
         StackPlace(map, tile, out var at, out var heading);
         var away = new Vector2(-heading.Y, heading.X);
-        at += heading * (ForwarderLoading.Slot(index, false).X * TimberHandlingPose.Scale) - away * (.3f * map.TileWidth);
+        at += heading * (ForwarderLoading.Slot(index, false).X * TimberHandlingPose.Scale) - away * (3.57f * TimberHandlingPose.Scale);
         if (Vector2.Dot(travel, heading) < 0) heading = -heading;
-        return (at + heading * 1.2f, heading);
+        return (at + heading * (2.86f * TimberHandlingPose.Scale), heading);
     }
 
     /// <summary>The middle of the first bay and the direction of its logs; the left of the heading points away from the road.</summary>
@@ -106,7 +106,7 @@ internal readonly record struct TimberFrames(Matrix4 Front, Matrix4 Trailer, Mat
                 heading = NetworkHeading(map, next[i], new Vector2(-across.Y, across.X));
                 if (Vector2.Dot(new(-heading.Y, heading.X), across) > 0) heading = -heading;
                 // The whole pile lies on the landing, with room for a forwarder between it and the road's edge.
-                at = centre.Xy + across * (.14f * map.TileWidth) - heading * (2.7f * TimberHandlingPose.Scale);
+                at = centre.Xy + across * (.075f * map.TileWidth) - heading * (2.7f * TimberHandlingPose.Scale);
                 return;
             }
         // Unconnected sites have no road axis yet; keep a deterministic orientation.

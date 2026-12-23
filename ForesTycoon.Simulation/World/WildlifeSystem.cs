@@ -11,7 +11,7 @@ internal sealed partial class WildlifeSystem
     internal Func<int, int, uint, bool> FenceBlocks;
     internal Func<double, IEnumerable<int>> RuleStep;
     // Shared by the host model scale and motion calibration.
-    internal const float BodyScale = 0.7f;
+    internal const float BodyScale = 0.55f;
     internal const float WalkingSpeed = 1.5f * BodyScale / 1.3f;
     internal const float TurningRadius = 3.2f * BodyScale / 1.3f;
     internal const float WalkingClipSpeed = 1.568f * BodyScale / 1.333333f;

@@ -24,7 +24,7 @@ public class VehiclePresentationTests
     {
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
         var profile = VehicleGeometryProfiles.Truck(GameTuning.Default);
-        var model = new Model(); float legacyScale = 3.1f * DioramaScale.TruckLaneFill / model.Width;
+        var model = new Model(); float legacyScale = DioramaScale.Truck(model.Width);
         var rig = new VehicleKinematics(profile, default, .3);
         var first = RigRenderer.TruckFrames(rig, model, map, legacyScale);
         var custom = GameTuning.FromOverrides(new Dictionary<string, double> {

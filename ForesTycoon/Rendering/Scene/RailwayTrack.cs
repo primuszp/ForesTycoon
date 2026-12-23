@@ -13,8 +13,8 @@ internal sealed class RailwayTrack
     private const int Steps = 8;
     internal const float HalfGauge = .085f;
     // The bed fills the tile: rail heads this high over the ground, a ballast crown and shoulders, then an earth bank
-    // down to the tile's edges (all in tiles, from the centreline and the rail head).
-    private const float Lift = .11f, Crown = .26f, CrownZ = -.045f, Shoulder = .33f, ShoulderZ = -.08f, Toe = .5f;
+    // down to the tile's edges (all in drawing units, DioramaScale.Railway of a tile, from the centreline and the rail head).
+    private const float Lift = .11f, Crown = .26f, CrownZ = -.045f, Shoulder = .33f, ShoulderZ = -.08f, Toe = .5f / DioramaScale.Railway;
     private readonly float tile;
     private readonly int lastTile;
     private readonly Section[] sections;
@@ -59,7 +59,7 @@ internal sealed class RailwayTrack
 
     private RailwayTrack(Terrain terrain, (int Tile, Vector2 Entry, Vector2 Exit)[] pieces, Dictionary<int, int> planned)
     {
-        tile = Math.Min(terrain.TileWidth, terrain.TileHeight);
+        tile = Math.Min(terrain.TileWidth, terrain.TileHeight) * DioramaScale.Railway;
         lastTile = pieces.Length - 1;
         sections = new Section[pieces.Length * Steps + 1];
         distances = new float[sections.Length];
@@ -124,10 +124,11 @@ internal sealed class RailwayTrack
 
     internal (CarPose Engine, CarPose Wagon) Train(double position)
     {
-        // Reserve room for the two overhangs at both buffer stops. The locomotive pulls
+        // The wagon loads beside the platform in the middle of the first tile; the far end keeps room for the overhang. The locomotive pulls
         // towards the mill and pushes the wagon back without flipping at either end.
         float progress = (float)Math.Clamp(position / lastTile, 0, 1);
-        float centre = .92f * tile + progress * (distances[^1] - 1.84f * tile);
+        float start = (.46f + .5f / DioramaScale.Railway) * tile;
+        float centre = start + progress * (distances[^1] - start - .92f * tile);
         // The body spans its two pivots; each bogie follows the rail between its own two axles.
         CarPose Car(float offset, float halfBase)
         {
@@ -200,7 +201,7 @@ internal sealed class RailwayTrack
     /// A switch tile: the straight keeps its plain sleepers, and the branch's rails run over them until the branch is clear of
     /// them. From there the branch has its own sleepers, square to itself, each cut to the stretch clear of the straight's
     /// rails and sleepers. The point machine sits on a long timber at the toe, on the straight side. Each branch lies a hair
-    /// lower so the two ballast beds do not flicker.
+    /// lower so the two ballast beds do not flicker, and rises to the next tile's bed where it leaves the switch.
     /// </summary>
     internal static void Switch(RailwayTrack main, IReadOnlyList<RailwayTrack> branches, int seed)
     {
@@ -223,7 +224,7 @@ internal sealed class RailwayTrack
         foreach (var branch in branches)
         {
             // Each branch sleeper keeps its longest clear stretch.
-            branch.Body(false, false, seed + 1, sink: .003f, tieSpan: frame =>
+            branch.Body(false, false, seed + 1, under: main, tieSpan: frame =>
             {
                 (float From, float To) best = (0, 0);
                 float start = float.NaN;
@@ -272,12 +273,12 @@ internal sealed class RailwayTrack
     /// <summary>
     /// The track itself into the open batch: ballast bed and banks, rails and sleepers, closed at the ends asked for.
     /// <paramref name="seed"/> varies the sleepers' timber and places a distance post on every fourth piece.
-    /// <paramref name="sink"/> lowers the bed (in tiles); <paramref name="tieSpan"/> gives each sleeper's ends across the
+    /// <paramref name="under"/> is the straight this branch's bed lies a hair below; <paramref name="tieSpan"/> gives each sleeper's ends across the
     /// track, or null to leave it out.
     /// </summary>
     /// <param name="road">Half the width of a road crossing the middle of a straight piece, in tiles: there the bed gives way
     /// to a plank deck level with the rails.</param>
-    internal void Body(bool closeStart, bool closeEnd, int seed = 0, float sink = 0, Func<Matrix4, (float From, float To)?> tieSpan = null,
+    internal void Body(bool closeStart, bool closeEnd, int seed = 0, RailwayTrack under = null, Func<Matrix4, (float From, float To)?> tieSpan = null,
         float road = 0)
     {
         var middle = sections[sections.Length / 2].Head;
@@ -285,7 +286,9 @@ internal sealed class RailwayTrack
         bool OnRoad(Vector3 p) => road > 0 && MathF.Abs(Vector2.Dot((p - middle).Xy, along)) <= road * tile * 1.001f;
         var planks = Color.FromArgb(104, 88, 70);
         var up = Vector3.UnitZ * tile;
-        var drop = up * sink;
+        // An end away from the straight meets the next tile's bed: sunk there, the ground would show through the step.
+        Vector3 Drop(int i) => under == null || (i == 0 || i == sections.Length - 1) && under.Distance(sections[i].Head) > Shoulder * tile
+            ? Vector3.Zero : up * .003f;
         var ballast = Color.FromArgb(153, 143, 125);
         var bank = Color.FromArgb(110, 102, 87);
         var web = Color.FromArgb(62, 59, 54);
@@ -296,12 +299,13 @@ internal sealed class RailwayTrack
         {
             var a = sections[i - 1];
             var b = sections[i];
+            Vector3 dropA = Drop(i - 1), dropB = Drop(i);
             // Only the bed sinks: rails and sleepers keep their height, so a branch's rails meet the next tile's without a step.
             void Strip(float y0, float z0, float y1, float z1, Color colour, bool sunk = true)
             {
-                var d = sunk ? drop : Vector3.Zero;
-                Quad(a.Head + a.Left * y0 + up * z0 - d, b.Head + b.Left * y0 + up * z0 - d,
-                    b.Head + b.Left * y1 + up * z1 - d, a.Head + a.Left * y1 + up * z1 - d, colour);
+                Vector3 da = sunk ? dropA : Vector3.Zero, db = sunk ? dropB : Vector3.Zero;
+                Quad(a.Head + a.Left * y0 + up * z0 - da, b.Head + b.Left * y0 + up * z0 - db,
+                    b.Head + b.Left * y1 + up * z1 - db, a.Head + a.Left * y1 + up * z1 - da, colour);
             }
             if (OnRoad((a.Head + b.Head) * .5f))
             {
@@ -322,8 +326,8 @@ internal sealed class RailwayTrack
             // A faint grain on the crown: two lighter bands of fresh stone either side of the track.
             Strip(-.15f, -.0445f, -.11f, -.0445f, ballastFresh);
             Strip(.11f, -.0445f, .15f, -.0445f, ballastFresh);
-            Quad(a.LeftToe, b.LeftToe, b.Head + b.Left * Shoulder + up * ShoulderZ - drop, a.Head + a.Left * Shoulder + up * ShoulderZ - drop, bank);
-            Quad(a.RightToe, b.RightToe, b.Head - b.Left * Shoulder + up * ShoulderZ - drop, a.Head - a.Left * Shoulder + up * ShoulderZ - drop, bank);
+            Quad(a.LeftToe, b.LeftToe, b.Head + b.Left * Shoulder + up * ShoulderZ - dropB, a.Head + a.Left * Shoulder + up * ShoulderZ - dropA, bank);
+            Quad(a.RightToe, b.RightToe, b.Head - b.Left * Shoulder + up * ShoulderZ - dropB, a.Head - a.Left * Shoulder + up * ShoulderZ - dropA, bank);
             Rails();
             void Rails()
             {

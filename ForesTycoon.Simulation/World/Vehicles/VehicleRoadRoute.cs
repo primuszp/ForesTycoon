@@ -90,19 +90,34 @@ namespace ForesTycoon
         internal Vector3 LaneSample(double d, long leg, double passing = 0)
         {
             var p = Sample(d);
-            // Ease onto the centre arc before a bend to preserve the turning radius.
+            if (Last == 0) return p;
+            // A left turn keeps to its own wide arc. A right turn swings out to the centre to preserve the turning radius.
             int nearest = (int)Math.Round(d);
             double blend = 1;
             for (int i = nearest - 2; i <= nearest + 2; i++)
-                if (IsCorner(i)) blend = Math.Min(blend, Math.Clamp((Math.Abs(d - i) - .5) / 1.5, 0, 1));
+                if (IsCorner(i) && TurnsLeft(i) != ((leg & 1) == 0)) blend = Math.Min(blend, Math.Clamp((Math.Abs(d - i) - .5) / 1.5, 0, 1));
             if (blend == 0) return p;
-            int edge = Math.Clamp((int)d, 0, Last - 1);
-            var tangent = centers[edge + 1] - centers[edge];
-            // The displayed truck is 0.62 × 0.62 tiles wide. Both lanes use the cleared verge.
-            float right = (float)(.2 * blend * blend * (3 - 2 * blend) * (1 - 2 * passing)) * ((leg & 1) == 0 ? 1 : -1);
+            var tangent = Sample(d + .01) - Sample(d - .01);
+            tangent *= TileLength / Math.Max(1e-6f, tangent.Xy.Length);
+            // The displayed truck is 0.41 tiles wide: two just pass, each using its shoulder.
+            float right = (float)(.235 * blend * blend * (3 - 2 * blend) * (1 - 2 * passing)) * ((leg & 1) == 0 ? 1 : -1);
             p.X += tangent.Y * right;
             p.Y -= tangent.X * right;
             return p;
+        }
+
+        /// <summary>Whether a corner bends left when driven from the first tile towards the last.</summary>
+        private bool TurnsLeft(int i)
+        {
+            Vector2 a = (centers[i] - centers[i - 1]).Xy, b = (centers[i + 1] - centers[i]).Xy;
+            return a.X * b.Y - a.Y * b.X > 0;
+        }
+
+        /// <summary>The lane point <paramref name="behind"/> tiles behind a truck; before the start of its leg the road is extended.</summary>
+        internal Vector3 LaneBehind(double position, double behind, double passing = 0)
+        {
+            double d = Directed(position, Last, out int sign);
+            return LaneSample(d - sign * behind, sign > 0 ? 0 : 1, passing);
         }
 
         public bool IsCorner(int i) => i > 0 && i < Last &&

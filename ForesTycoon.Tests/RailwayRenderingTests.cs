@@ -65,7 +65,7 @@ public class RailwayRenderingTests
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, v) => v <= 8 ? 5 : 4);
         using var terrain = new Terrain(map, deferGeometry: true);
         var track = new RailwayTrack(terrain, [136, 152]);
-        var outerFace = track.Geometry().Select(v => v.Position).Where(p => p.X < 3 && p.Y > 2.6f);
+        var outerFace = track.Geometry().Select(v => v.Position).Where(p => p.X < 3 && p.Y > 1.7f);
         Assert.Contains(outerFace, p => terrain.TryGetVisualGround(p.X, p.Y, out var z) && p.Z <= z);
     }
 
@@ -101,12 +101,33 @@ public class RailwayRenderingTests
         var straight = RailwayTrack.Piece(terrain, 136, 152, -1).Ties().ToArray();
         var curve = RailwayTrack.Piece(terrain, 152, 136, 153).Ties().ToArray();
         var end = RailwayTrack.Piece(terrain, 153, 152, -1).Ties().ToArray();
-        Assert.Equal(10, straight.Length);
-        Assert.Equal(8, curve.Length);
+        Assert.Equal((int)Math.Round(10 / DioramaScale.Railway), straight.Length);
+        Assert.Equal((int)Math.Round(7.85f / DioramaScale.Railway), curve.Length); // a quarter circle is π/4 of the straight
         var pieces = straight.Concat(curve).Concat(end).Select(t => t.Row3.Xyz).ToArray();
-        Assert.Equal(line.Length, pieces.Length);
+        // Each piece rounds its own number of sleepers, so the two layouts may drift by part of a sleeper's spacing.
+        Assert.InRange(pieces.Length, line.Length - 1, line.Length + 1);
         float tile = terrain.TileWidth;
-        Assert.All(pieces, p => Assert.True(line.Min(q => (q - p).Length) < .02f * tile));
+        Assert.All(pieces, p => Assert.True(line.Min(q => (q - p).Length) < .035f * tile));
+    }
+
+    // The branch's bed lies lower inside the switch; at the tile's edge a step would let the grass show through.
+    [Fact]
+    public void BranchBedMeetsTheNextTileWithoutAStep()
+    {
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
+        using var terrain = new Terrain(map, deferGeometry: true);
+        int[][] network = [[120, 136, 152, 168], [120, 136, 137, 138]];
+        float tile = terrain.TileWidth * DioramaScale.Railway;
+        map.TryGetTileCenter(136, out var from);
+        map.TryGetTileCenter(137, out var to);
+        var edge = (from + to) * .5f;
+        var across = (to - from).Normalized();
+        float head = RailwayTrack.Piece(terrain, 137, 136, 138).Ties().First().Row3.Z;
+        var depths = RailwayRenderer.NetworkGeometry(terrain, network).Select(v => v.Position)
+            .Where(p => Math.Abs(Vector3.Dot(p - edge, across)) < 1e-3f * tile && (p - edge).Xy.Length < .4f * tile)
+            .Select(p => (head - p.Z) / tile).ToArray();
+        Assert.Contains(depths, d => Math.Abs(d - .045f) < 2e-4f);
+        Assert.DoesNotContain(depths, d => d is > .046f and < .0795f or > .081f and < .09f);
     }
 
     // The preview used to stop at the end tiles' centres and bend on its own curve with its own sleepers.
@@ -148,7 +169,7 @@ public class RailwayRenderingTests
         Assert.True(start.Engine.Body.Row3.Y < finish.Engine.Body.Row3.Y);
         Assert.InRange(start.Wagon.Body.Row3.Y, 0, 1);
         Assert.InRange(finish.Engine.Body.Row3.Y, 5, 6);
-        Assert.InRange(start.Engine.Body.Row3.Y - start.Wagon.Body.Row3.Y, 3.9f, 5);
+        Assert.InRange(start.Engine.Body.Row3.Y - start.Wagon.Body.Row3.Y, 3.9f * DioramaScale.Railway, 5 * DioramaScale.Railway);
         Assert.Equal(start.Engine.Body.Row3.Y - start.Wagon.Body.Row3.Y, finish.Engine.Body.Row3.Y - finish.Wagon.Body.Row3.Y, 4);
     }
 

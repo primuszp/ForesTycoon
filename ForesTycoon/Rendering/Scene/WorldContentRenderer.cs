@@ -14,7 +14,7 @@ namespace ForesTycoon
         {
             string path = Path.Combine("Assets", "Licensed", file);
             if (!File.Exists(Path.Combine(AppContext.BaseDirectory, path))) return null;
-            try { return new ImportedSceneAsset(path, width, footprint: footprint); }
+            try { return new ImportedSceneAsset(path, width, footprint: footprint, height: DioramaScale.SawmillHeight); }
             catch (Exception e) when (e is IOException or InvalidDataException or NotSupportedException)
             {
                 System.Diagnostics.Trace.WriteLine($"Skipping optional model {file}: {e.Message}");
@@ -72,7 +72,7 @@ namespace ForesTycoon
             }
             var model = detailed ? localMill : null;
             model ??= mill ??= new ImportedSceneAsset("Assets/Buildings/sawmill.glb", width,
-                footprint: footprint, omitNodes: millStockProps);
+                footprint: footprint, omitNodes: millStockProps, height: DioramaScale.SawmillHeight);
             using var state = model.BeginBatch();
             foreach(var building in logistics.Mills){
                 if (building.Kind is (ForestIndustry.Sawmill or ForestIndustry.EstateSawmill) && building.Works is not { Operational: false, Condition: >= 1 })

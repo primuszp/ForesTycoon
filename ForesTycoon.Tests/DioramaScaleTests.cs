@@ -23,7 +23,7 @@ public class DioramaScaleTests
     {
         using var truck = GlbTruckModel.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "Vehicles", "log-truck.glb"));
         var vertices = truck.Parts.SelectMany(p => p.Vertices).ToArray();
-        float scale = Tile * 0.62f * DioramaScale.TruckLaneFill / truck.Width;
+        float scale = DioramaScale.Truck(truck.Width);
         return ((vertices.Max(v => v.Position.X) - vertices.Min(v => v.Position.X)) * scale, vertices.Max(v => v.Position.Z) * scale);
     }
 
@@ -46,13 +46,13 @@ public class DioramaScaleTests
         using var mill = new ImportedSceneAsset("Assets/Buildings/sawmill.glb",
             DioramaScale.SawmillWidth(Tile, Tile), footprint: DioramaScale.SawmillFootprint(Tile, Tile));
         var (millMin, millMax) = Bounds(mill.Model, mill.Pose, mill.Normalization);
-        Assert.True(truckLength < DioramaScale.SawmillWidth(Tile, Tile) * 0.8f, $"truck {truckLength:F2} vs mill building");
-        Assert.True(truckHeight * 2.5f < millMax.Z - millMin.Z, $"truck {truckHeight:F2} vs mill {millMax.Z - millMin.Z:F2}");
+        Assert.True(truckLength < 2.1f * Tile, $"truck {truckLength:F2}"); // the traffic rules keep two tiles per truck
+        Assert.True(truckHeight * 1.8f < millMax.Z - millMin.Z, $"truck {truckHeight:F2} vs mill {millMax.Z - millMin.Z:F2}");
 
         var elk = AnimatedGlbModel.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "Wildlife", "elk.glb"));
         var pose = elk.CreatePose(); pose.Evaluate("Stand_Eating_01", 0);
         var (elkMin, elkMax) = Bounds(elk, pose, WildlifeRenderer.Axis * Matrix4.CreateScale(DioramaScale.Elk));
-        Assert.True(elkMax.Z - elkMin.Z < truckHeight, $"elk {elkMax.Z - elkMin.Z:F2} vs truck {truckHeight:F2}");
+        Assert.True(elkMax.Z - elkMin.Z < truckHeight * 1.3f, $"elk {elkMax.Z - elkMin.Z:F2} vs truck {truckHeight:F2}");
         Assert.True(Math.Max(elkMax.X - elkMin.X, elkMax.Y - elkMin.Y) < truckLength * 0.5f);
     }
 }

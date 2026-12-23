@@ -53,7 +53,7 @@ public sealed class OwnModelTests
         var pose = track.Train(1).Wagon;
         Assert.True(Vector3.Dot(pose.Front.Row0.Xyz.Normalized(), pose.Rear.Row0.Xyz.Normalized()) < .999f, "the bogies turn apart on the curve");
         Assert.True(Vector3.Dot(pose.Front.Row0.Xyz.Normalized(), pose.Body.Row0.Xyz.Normalized()) < .9999f, "a bogie turns under its body");
-        float tile = terrain.TileWidth, step = .01f * tile;
+        float tile = terrain.TileWidth, step = .006f * tile;
         var before = Pose(pose with { Distance = 0 });
         var after = Pose(pose with { Distance = step });
         for (int n = 0; n < car.Gears.Length; n++)
