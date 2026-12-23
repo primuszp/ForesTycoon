@@ -49,6 +49,21 @@ public sealed class EconomyFeedbackTests
         Assert.Equal(Economy.NoFunds, world.Logistics.Status);
     }
 
+    [Fact]
+    public void ALoadedEstateChecksItsOwnBalanceForTrainPurchases()
+    {
+        using var world = Create();
+        double price = world.Tuning[Tune.AsphaltBuild];
+        world.QueueTuning(new Dictionary<string, double> { ["CreditLimit"] = 3 * price });
+        world.ExecutePendingCommands();
+        using var save = new MemoryStream(); world.Save(save); save.Position = 0; world.Load(save);
+        Assert.True(world.Logistics.CanAfford(2 * price));
+        world.QueueRoadPath(34, 50, false);
+        world.ExecutePendingCommands();
+        Assert.Equal(-2 * price, world.Balance);
+        Assert.False(world.Logistics.CanAfford(2 * price));
+    }
+
     [Trait("Category", "Slow")]
     [Fact]
     public void CreditLineCanBeAFormulaOfTheBalance()

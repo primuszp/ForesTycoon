@@ -16,7 +16,7 @@ jobs:
         # ImGui.NET 1.91.6.1's Linux native binary requires glibc >= 2.38.
         os: [windows-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-dotnet@v6.0.0

@@ -50,6 +50,7 @@ namespace ForesTycoon
             vehicles.RoadState = DrivingSurface;
             vehicles.Passage = RecordPassage;
             Logistics.Passage = RecordPassage;
+            Logistics.CanAfford = CanAfford;
             Logistics.GroundTrafficability = Trafficability;
             Logistics.SnowCover = tile => Environment?.SnowCoverAt(tile) ?? 0;
             Logistics.RainIntensity = tile => Environment?.LiquidRainAt(tile) ?? 0;

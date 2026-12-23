@@ -120,11 +120,13 @@ public sealed class PresentationProfile
     {
         if (source == null) throw new InvalidDataException("Hiányzó megjelenítési kötések.");
         source.Validate(); data = source.Clone();
-        foreach (var (key, sound) in ActorBindingDefaults.AddedSounds()) data.MachineSounds.TryAdd(key, sound);
+        // The document itself stays as written: its revision must survive a round trip through a world.
+        var machineSounds = new Dictionary<string, SpatialSoundBinding>(data.MachineSounds, StringComparer.Ordinal);
+        foreach (var (key, sound) in ActorBindingDefaults.AddedSounds()) machineSounds.TryAdd(key, sound);
         Animations = new ReadOnlyDictionary<string, AnimationEventBinding>(data.Animations);
         Sounds = new ReadOnlyDictionary<string, SoundEventBinding>(data.Sounds);
         ActorAnimations = new ReadOnlyDictionary<string, ActorAnimationBinding>(data.ActorAnimations);
-        MachineSounds = new ReadOnlyDictionary<string, SpatialSoundBinding>(data.MachineSounds);
+        MachineSounds = new ReadOnlyDictionary<string, SpatialSoundBinding>(machineSounds);
         MachineModels = new ReadOnlyDictionary<string, MachineModelBinding>(data.MachineModels);
         SceneModels = new ReadOnlyDictionary<string, SceneModelBinding>(data.SceneModels);
         EventSounds = new ReadOnlyDictionary<string, EventSoundBinding>(GameSounds.Events.ToDictionary(e => e.Key,
@@ -133,7 +135,7 @@ public sealed class PresentationProfile
         MusicRevision = JsonSerializer.Serialize(new { Settings = data.Music with { Moods = new() }, Moods = data.Music.Moods.OrderBy(p => p.Key, StringComparer.Ordinal) });
         ModelRevision = JsonSerializer.Serialize(data.MachineModels.OrderBy(p => p.Key, StringComparer.Ordinal)
             .Select(p => new { p.Key, p.Value.File, Bones = p.Value.Bones.OrderBy(b => b.Key, StringComparer.Ordinal) }));
-        SpatialRevision = JsonSerializer.Serialize(new { data.SpatialVoiceLimit, Sounds = data.MachineSounds.OrderBy(p => p.Key, StringComparer.Ordinal) });
+        SpatialRevision = JsonSerializer.Serialize(new { data.SpatialVoiceLimit, Sounds = machineSounds.OrderBy(p => p.Key, StringComparer.Ordinal) });
         AnimationRevision = JsonSerializer.Serialize(new { data.WildlifeModel, data.MotionRoot,
             Animations = data.Animations.OrderBy(p => p.Key, StringComparer.Ordinal) });
         SoundRevision = JsonSerializer.Serialize(data.Sounds.OrderBy(p => p.Key, StringComparer.Ordinal));

@@ -33,8 +33,8 @@ internal sealed partial class PresentationEditorView
     private void AuditionSpatial(string id, GameWorld world)
     {
         StopAudio(); error = null;
-        var data = session.Read().Capture();
-        foreach (string key in new List<string>(data.MachineSounds.Keys)) if (key != id) data.MachineSounds[key] = data.MachineSounds[key] with { Enabled = false };
+        var profile = session.Read(); var data = profile.Capture();
+        foreach (var (key, binding) in profile.MachineSounds) if (key != id) data.MachineSounds[key] = binding with { Enabled = false };
         spatialAudition = OpenAlAudioOutput.TryCreateSpatial(AudioRoot, text => error = text, new(data));
         if (spatialAudition == null) { error ??= "Nincs betölthető géphang vagy hangeszköz."; return; }
         var forwarder = world?.Logistics.Machines.Find(m => m.Kind == ForestMachineKind.Forwarder);

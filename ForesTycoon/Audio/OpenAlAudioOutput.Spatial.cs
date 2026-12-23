@@ -71,8 +71,8 @@ internal sealed partial class OpenAlAudioOutput
                 CheckError();
             }
             var effective = profile.Capture();
-            foreach (string key in new List<string>(effective.MachineSounds.Keys))
-                if (!waves.ContainsKey(key)) effective.MachineSounds[key] = effective.MachineSounds[key] with { Enabled = false };
+            foreach (var (key, binding) in profile.MachineSounds)
+                if (!waves.ContainsKey(key)) effective.MachineSounds[key] = binding with { Enabled = false };
             return new(output, new(effective));
         } catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or DllNotFoundException or EntryPointNotFoundException or TypeInitializationException or InvalidOperationException) {
             output?.Dispose(); log("Machine audio disabled: " + e.Message); return null;

@@ -114,6 +114,7 @@ public sealed class GameSoundTests
         Assert.Equal(GameSounds.Events.Count, profile.EventSounds.Count);
         Assert.Contains("train.driving", profile.MachineSounds.Keys);
         Assert.DoesNotContain("train.driving", data.MachineSounds.Keys);
+        Assert.DoesNotContain("train.driving", profile.Capture().MachineSounds.Keys);
 
         data.EventSounds[GameSounds.Click] = new() { Files = new[] { "Library/sound_fx/own.wav" } };
         data.Music.Moods["rain"] = new() { Tracks = new[] { "Library/sound_fx/Music/own.wav" } };

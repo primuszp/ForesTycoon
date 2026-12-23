@@ -222,7 +222,7 @@ internal sealed class ContentLibraryView(PresentationSession session, EditorPage
             string file = selected;
             if (context.Try(() => session.Edit(p => {
                 if (ambient) p.Sounds[id] = p.Sounds[id] with { File = file, Enabled = true };
-                else p.MachineSounds[id] = p.MachineSounds[id] with { File = file, Enabled = true };
+                else p.MachineSounds[id] = profile.MachineSounds[id] with { File = file, Enabled = true };
             }))) context.SetMessage($"{SoundBookView.LoopNames.GetValueOrDefault(id, id)}: {Path.GetFileName(file)}");
         }
         void Append(string key, string name, string[] now, Action<PresentationBindings, string[]> write)

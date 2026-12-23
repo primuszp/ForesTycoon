@@ -163,9 +163,10 @@ public sealed class TerrainWeatherGameplayTests(ITestOutputHelper output)
         world.Forest.Clear();
         var map = world.Map;
         map.BuildRoadTilePath(34, 226, RoadPaving.Dirt);
-        map.BuildRoadTilePath(34, 35, RoadPaving.Asphalt);
-        map.BuildRoadTilePath(35, 227, RoadPaving.Asphalt);
-        map.BuildRoadTilePath(227, 226, RoadPaving.Asphalt);
+        // Machines are faster on asphalt, so only a long detour loses to the dry dirt road.
+        map.BuildRoadTilePath(34, 38, RoadPaving.Asphalt);
+        map.BuildRoadTilePath(38, 230, RoadPaving.Asphalt);
+        map.BuildRoadTilePath(230, 226, RoadPaving.Asphalt);
         var forwarder = new ForestMachine { Id = 10, Kind = ForestMachineKind.Forwarder };
         var dry = world.Logistics.PreviewMachinePath(34, 225, forwarder);
         Assert.Contains(114, dry);
@@ -175,7 +176,7 @@ public sealed class TerrainWeatherGameplayTests(ITestOutputHelper output)
         }
         var wet = world.Logistics.PreviewMachinePath(34, 225, forwarder);
         Assert.DoesNotContain(114, wet);
-        Assert.Contains(115, wet);
+        Assert.Contains(118, wet);
     }
 
     [Fact]

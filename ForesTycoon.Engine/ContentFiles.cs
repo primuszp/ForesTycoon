@@ -22,7 +22,8 @@ internal static class ContentFiles
     /// <summary>The full path of a content file. It may not exist: callers decide whether the file is optional.</summary>
     internal static string Find(string file, string root)
     {
-        if (Path.IsPathRooted(file) || file.Split('/', '\\').Contains("..")) throw new InvalidDataException("Relatív tartalomútvonal szükséges: " + file);
+        // A drive letter is only a rooted path on Windows; refuse it everywhere.
+        if (Path.IsPathRooted(file) || file.Contains(':') || file.Split('/', '\\').Contains("..")) throw new InvalidDataException("Relatív tartalomútvonal szükséges: " + file);
         string shipped = Path.Combine(AppContext.BaseDirectory, file);
         if (root == null) return shipped;
         if (file.StartsWith(Library, StringComparison.Ordinal)) return Path.Combine(root, file[Library.Length..]);
