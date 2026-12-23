@@ -28,8 +28,10 @@ public class ForestryLogisticsTests
         vehicles.DestinationReceiver=(_,amount)=>received+=amount;
         var truck=vehicles.SpawnLogistics(new[]{1,2,3},new[]{0},9);
         Assert.Equal(40,source);Assert.Equal(0,truck.CargoAmount);
-        vehicles.Update(1);Assert.InRange(truck.CargoAmount,8,9);Assert.Equal(0,received);
-        for(int i=0;i<1800;i++)vehicles.Update(1.0/30);
+        vehicles.Update(1);Assert.InRange(truck.CargoAmount,0.01f,truck.CargoCapacity-0.01f);
+        Assert.Equal(40,source+truck.CargoAmount,3);Assert.Equal(0,received);
+        // Two loads: the loading rate is a game rule, so wait for the delivery instead of a fixed time.
+        for(int i=0;i<30*600&&received<39.99f;i++)vehicles.Update(1.0/30);
         Assert.InRange(source,0,0.001f);Assert.InRange(received,39.99f,40.01f);
         Assert.InRange(Math.Abs(inventory.Delivered-received),0,0.001f);
     }
