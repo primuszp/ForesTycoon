@@ -102,7 +102,7 @@ public class ForestDayStreamTests
     public void EditorSnapshotAskedForDuringADayDoesNotHoldTheGameForever()
     {
         using var world = InFlight();
-        System.Threading.Tasks.Task<string> catalog = null;
+        System.Threading.Tasks.Task<string>? catalog = null;
         world.RequestRuleWorldExport("teszt", null, task => catalog = task);
         for (int i = 0; i < 100_000 && world.RuleExportPending; i++) world.ContinueCommands(256);
         Assert.False(world.RuleExportPending);
