@@ -4,9 +4,10 @@
 
 Frame: X forward (along the fence or track), Y left, Z up. Track parts are drawn in hundredths of a tile and stored in
 tiles, everything else in metres. Proportions follow the artists' library: a 1.7 m fence post, a 4.5 m car, a 16 m engine.
-Writes ForesTycoon/Assets/Models/<name>.glb and, for CAD programs, tools/cad/step/<name>.step.
+Writes ForesTycoon/Assets/Models/<name>.glb and, for CAD programs, tools/cad/step/<name>.step;
+both are copied to own/ of the content library when FORESTYCOON_CONTENT_DIR is set.
 """
-import json, math, struct, sys
+import json, math, os, shutil, struct, sys
 from pathlib import Path
 import numpy as np
 from build123d import (Axis, Box, Color, Compound, Cone, Cylinder, Location, Plane, Polygon, Pos, RegularPolygon, Rot, Sphere, chamfer, export_step, extrude, fillet, loft)
@@ -439,6 +440,9 @@ def write(name, maker, scale, tolerance, angle):
     OUT.mkdir(parents=True, exist_ok=True); STEP.mkdir(exist_ok=True)
     (OUT / f'{name}.glb').write_bytes(struct.pack('<III', 0x46546C67, 2, 28 + len(text) + len(blob)) + struct.pack('<II', len(text), 0x4E4F534A) + text + struct.pack('<II', len(blob), 0x004E4942) + blob)
     export_step(Compound(children=solids, label=name), str(STEP / f'{name}.step'))
+    if library := os.environ.get('FORESTYCOON_CONTENT_DIR'):  # the game reads this copy first, so it must not fall behind
+        for file, folder in ((OUT / f'{name}.glb', 'models'), (STEP / f'{name}.step', 'step')):
+            (Path(library) / 'own' / folder).mkdir(parents=True, exist_ok=True); shutil.copyfile(file, Path(library) / 'own' / folder / file.name)
     print(f'{name}: {triangles} triangles, {(OUT / f"{name}.glb").stat().st_size // 1024} KB')
 
 if __name__ == '__main__':

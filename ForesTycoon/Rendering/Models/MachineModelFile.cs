@@ -11,7 +11,7 @@ namespace ForesTycoon;
 internal static class MachineModelFile
 {
     internal static string Key(ForestMachineKind kind) => kind == ForestMachineKind.Forwarder ? "forwarder" : "harvester";
-    internal static string FullPath(string file) => Path.Combine(AppContext.BaseDirectory, file);
+    internal static string FullPath(string file) => ContentFiles.Find(file);
 
     /// <summary>The bone names of a model, read without its meshes and pictures.</summary>
     internal static string[] Bones(string file)
@@ -26,7 +26,8 @@ internal static class MachineModelFile
     }
 
     /// <summary>Installed models with enough bones to be a machine.</summary>
-    internal static string[] Candidates() => new[] { "Assets/Licensed", "Assets/Models", "Assets/Vehicles" }.Where(d => Directory.Exists(FullPath(d)))
+    internal static string[] Candidates() => new[] { "Assets/Licensed", "Assets/Models", "Assets/Vehicles",
+            ContentFiles.Library + ContentFiles.BoughtModels, ContentFiles.Library + ContentFiles.DerivedModels, ContentFiles.Library + ContentFiles.OwnModels }.Where(d => Directory.Exists(FullPath(d)))
         .SelectMany(d => Directory.GetFiles(FullPath(d), "*.glb").Select(f => d + "/" + Path.GetFileName(f)))
         .Where(f => { try { return Bones(f).Count(n => n.StartsWith("wheel", StringComparison.Ordinal)) >= 2; } catch (Exception e) when (e is IOException or InvalidDataException or JsonException) { return false; } })
         .Order(StringComparer.Ordinal).ToArray();

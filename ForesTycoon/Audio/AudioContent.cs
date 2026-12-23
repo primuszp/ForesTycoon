@@ -16,7 +16,8 @@ internal static class AudioContent
     internal static PcmWave Read(string root, string relative)
     {
         PresentationBindings.ValidateAssetPath(relative, ".wav");
-        string path = Path.Combine(root, relative);
+        // "Library/…" sounds come from the content library, whatever the audio folder is.
+        string path = relative.StartsWith(ContentFiles.Library, StringComparison.Ordinal) ? ContentFiles.Find(relative) : Path.Combine(root, relative);
         if (!File.Exists(path) && relative.StartsWith("estate/", StringComparison.Ordinal))
             path = Path.Combine(AppContext.BaseDirectory, "Assets", "Audio", relative);
         using var stream = File.OpenRead(path);

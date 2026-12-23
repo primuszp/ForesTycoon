@@ -47,7 +47,8 @@ internal sealed record VehicleModelSurvey(string File, bool Licensed, bool Joint
                 var at = pose.World[i].Row3.Xyz; // glTF axes: X forward, Y up, Z sideways
                 wheels.Add(new(model.Nodes[i].Name, at.X, at.Z, at.Y, Rear(i) ? 1 : 0));
             }
-        return new(Path.GetFileName(file), file.StartsWith("Assets/Licensed/", StringComparison.Ordinal), trailer >= 0, wheels.ToArray(), trailer >= 0 ? pose.World[trailer].Row3.X : null);
+        return new(Path.GetFileName(file), file.StartsWith("Assets/Licensed/", StringComparison.Ordinal)
+            || file.StartsWith(ContentFiles.Library, StringComparison.Ordinal) && !file.StartsWith(ContentFiles.Library + ContentFiles.OwnModels, StringComparison.Ordinal), trailer >= 0, wheels.ToArray(), trailer >= 0 ? pose.World[trailer].Row3.X : null);
     }
 
     private static VehicleModelSurvey FlatTruck(string path)

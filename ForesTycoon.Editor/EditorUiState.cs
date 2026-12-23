@@ -5,7 +5,7 @@ using Vec2 = System.Numerics.Vector2;
 
 namespace ForesTycoon.Editor;
 
-internal enum EditorPage { Map, Soils, Biomes, Species, Missions, Vehicles, Parameters, Presentation, Rules, Relations, Trial }
+internal enum EditorPage { Map, Soils, Biomes, Species, Missions, Vehicles, Parameters, Presentation, Content, Rules, Relations, Trial }
 internal enum RelationsTab { Map, Objects, Fields }
 internal enum MapLayer { Soil, Elevation, Zones, Biomes, Ground, Water, GroundWater, Forest, Tracks, Trafficability }
 internal enum ForestMode { Paint, Parcels, Trees, Thinning }

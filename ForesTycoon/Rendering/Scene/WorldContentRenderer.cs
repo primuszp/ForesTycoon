@@ -10,10 +10,11 @@ namespace ForesTycoon
         private ImportedSceneAsset mill, localMill, fish;
         private bool checkedLocalMill;
         private readonly RailwayRenderer railways = new();
+        private readonly BoundSceneModels bound = new();
         internal static ImportedSceneAsset LoadLocal(string file, float width, float footprint = 0)
         {
-            string path = Path.Combine("Assets", "Licensed", file);
-            if (!File.Exists(Path.Combine(AppContext.BaseDirectory, path))) return null;
+            string path = "Assets/Licensed/" + file;
+            if (!File.Exists(ContentFiles.Find(path))) return null;
             try { return new ImportedSceneAsset(path, width, footprint: footprint, height: DioramaScale.SawmillHeight); }
             catch (Exception e) when (e is IOException or InvalidDataException or NotSupportedException)
             {
@@ -48,22 +49,25 @@ namespace ForesTycoon
                 fish.Draw(Matrix4.CreateRotationZ((float)phase+MathF.PI/2)*Matrix4.CreateTranslation(position),settings,state);index++;
             }
         }
-        internal void DrawMills(Terrain terrain,ForestryLogistics logistics,GraphicsSettings settings,double seconds=0)
+        internal void DrawMills(Terrain terrain,ForestryLogistics logistics,GraphicsSettings settings,double seconds=0,ForesTycoon.Rules.PresentationProfile profile=null)
         {
             if (logistics == null) return;
-            railways.Draw(terrain, logistics, settings, seconds);
+            railways.Draw(terrain, logistics, settings, seconds, profile);
+            float width = DioramaScale.SawmillWidth(terrain.TileWidth, terrain.TileHeight);
             bool sawmills = false;
             foreach (var building in logistics.Mills) {
                 if (building.Works is { Operational: false } works) {
                     ForestMachineRenderer.DrawWorks(building.Position, terrain.TileWidth, works.MaterialNeeded == 0, BuildProgress(logistics, works));
                     if (works.Condition >= 1) continue;
                 }
+                string role = building.Kind switch { ForestIndustry.PaperMill => ForesTycoon.Rules.SceneModels.PaperMill,
+                    ForestIndustry.PowerPlant => ForesTycoon.Rules.SceneModels.PowerPlant, _ => ForesTycoon.Rules.SceneModels.Sawmill };
+                if (bound.Draw(profile, role, building.Position, new Vector2(width), settings) > 0) continue;
                 if (building.Kind is ForestIndustry.PaperMill or ForestIndustry.PowerPlant)
                     ForestMachineRenderer.DrawIndustrialBuilding(building, terrain.TileWidth);
                 else sawmills = true;
             }
             if (!sawmills) return;
-            float width = DioramaScale.SawmillWidth(terrain.TileWidth, terrain.TileHeight);
             float footprint = DioramaScale.SawmillFootprint(terrain.TileWidth, terrain.TileHeight);
             bool detailed = settings.Enhanced && settings.Textures;
             if (detailed && !checkedLocalMill) {
@@ -110,6 +114,6 @@ namespace ForesTycoon
                 }
             });
         }
-        public void Dispose(){fish?.Dispose();mill?.Dispose();localMill?.Dispose();railways.Dispose();}
+        public void Dispose(){fish?.Dispose();mill?.Dispose();localMill?.Dispose();bound.Dispose();railways.Dispose();}
     }
 }

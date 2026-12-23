@@ -25,6 +25,7 @@ namespace ForesTycoon.Editor
         private readonly MissionEditorView missionEditor;
         private readonly TuningEditorView tuningEditor;
         private readonly TrialEditorView trialEditor;
+        private readonly ContentLibraryView libraryEditor;
         private string message = "";
         private string projectLoadError;
         internal string ProjectLoadError => projectLoadError;
@@ -54,7 +55,7 @@ namespace ForesTycoon.Editor
             mapEditor = new(context);
             biomeEditor = new(context, mapEditor); missionEditor = new(context); trialEditor = new(context, mapEditor);
             currentRules = new(document.Tuning, document.Scene.SetTuning, ui.SystemMap, ui.Vehicles, document.Library.Notes, document.Library.SetNotes) { Usage = Usage, OpenUser = OpenUser, Draft = document.Capture, Revision = document.Revision, EditPresentation = change => Try(() => new PresentationSession(document).Edit(change)), Batch = (summary, change) => document.History.Execute(summary, change), OpenNumber = name => OpenNumber(GameTuning.Specs.FirstOrDefault(s => s.Name == name)?.Id ?? name) };
-            tuningEditor = new(context, currentRules, new PresentationSession(document));
+            tuningEditor = new(context, currentRules, new PresentationSession(document)); libraryEditor = new(new PresentationSession(document), context);
             behaviors = new(document.Behaviors, ui.Behaviors);
             dynamicsEditor = new(document.Dynamics, ui.Dynamics, ui.FlowEquation);
             ruleWorkspace = new(new(context, RuleItems, document.RuleBook, document.Library, behaviors, dynamicsEditor, () => projectInitialized, () => projectPath, () => liveStatus,

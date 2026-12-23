@@ -115,6 +115,7 @@ namespace ForesTycoon
             return true;
         }
 
+        private readonly BoundSceneModels bound = new();
         private ImportedSceneAsset depotModel;
         private bool depotTried;
 
@@ -130,44 +131,53 @@ namespace ForesTycoon
         }
 
         // The hangar on the back half of the 2×2 yard; parked vehicles on the front half.
-        private void DrawDepots(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings)
+        private void DrawDepots(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings, ForesTycoon.Rules.PresentationProfile profile)
         {
             if (logistics.Depots.Count == 0) return;
             float tile = terrain.Map.TileWidth;
             if (!depotTried)
             {
                 depotTried = true;
-                if (File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "Licensed", "depot.glb")))
+                if (File.Exists(ContentFiles.Find("Assets/Licensed/depot.glb")))
                     depotModel = new ImportedSceneAsset("Assets/Licensed/depot.glb", tile * 1.9f, height: 1.9f); // a truck fits through the door
             }
             foreach (var depot in logistics.Depots)
             {
                 Vector3 hall = depot.Position + new Vector3(0, tile * 0.45f, 0);
-                if (depotModel != null) { using var state = depotModel.BeginBatch(); depotModel.DrawStatic(hall, settings, state); }
+                if (bound.Draw(profile, ForesTycoon.Rules.SceneModels.Depot, hall, new Vector2(1.9f, .95f) * tile, settings) > 0) { }
+                else if (depotModel != null) { using var state = depotModel.BeginBatch(); depotModel.DrawStatic(hall, settings, state); }
                 else
                 {
                     Matrix4 frame = Matrix4.CreateScale(tile) * Matrix4.CreateTranslation(hall);
                     DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => ModelParts.Put(frame, "depot-shed"));
                 }
                 // The yard: a gravel apron in front of the hall.
-                Matrix4 yard = Matrix4.CreateTranslation(depot.Position + new Vector3(0, -tile * 0.5f, 0.01f));
-                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
-                    Box(yard, new Vector3(-tile * 0.95f, -tile * 0.45f, 0), new Vector3(tile * 0.95f, tile * 0.45f, 0.01f), Color.FromArgb(150, 141, 122)));
+                Yard(depot.Position, tile);
                 // One truck fills the front of the yard; the others are in the hall.
                 if (logistics.Trucks.Exists(truck => truck.Home == depot && truck.Phase == TruckPhase.Parked))
                     VehicleRenderer.DrawParked(terrain, ParkingBay(terrain, depot, 2), 0);
             }
         }
 
+        private static void Yard(Vector3 position, float tile)
+        {
+            Matrix4 yard = Matrix4.CreateTranslation(position + new Vector3(0, -tile * 0.5f, 0.01f));
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
+                Box(yard, new Vector3(-tile * 0.95f, -tile * 0.45f, 0), new Vector3(tile * 0.95f, tile * 0.45f, 0.01f), Color.FromArgb(150, 141, 122)));
+        }
+
         // The forestry office: a timber lodge with a green roof, a gravel yard and the foresters' cars.
-        private static void DrawOffices(Terrain terrain, ForestryLogistics logistics)
+        private void DrawOffices(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings, ForesTycoon.Rules.PresentationProfile profile)
         {
             if (logistics.Offices.Count == 0) return;
             float tile = terrain.Map.TileWidth;
             foreach (var office in logistics.Offices)
             {
                 Matrix4 lodge = Matrix4.CreateScale(tile) * Matrix4.CreateTranslation(office.Position + new Vector3(0, tile * 0.4f, 0));
-                if (RenderDevice.Visuals?.ShadowPass == true || RenderDevice.Visibility.SphereVisible(lodge.Row3.Xyz, tile * 1.6f))
+                // The game's own lodge brings its yard with it.
+                if (bound.Draw(profile, ForesTycoon.Rules.SceneModels.Office, office.Position + new Vector3(0, tile * .45f, 0), new Vector2(1.9f, .95f) * tile, settings) > 0)
+                    Yard(office.Position, tile);
+                else if (RenderDevice.Visuals?.ShadowPass == true || RenderDevice.Visibility.SphereVisible(lodge.Row3.Xyz, tile * 1.6f))
                     DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => ModelParts.Put(lodge, "forestry-office"));
                 int bay = 0;
                 foreach (var forester in office.Foresters)
@@ -179,7 +189,7 @@ namespace ForesTycoon
                     }
                     else if (!ForesterPose(terrain, forester, out at, out heading)) continue;
                     if (terrain.TryGetVisualGround(at.X, at.Y, out float z)) at.Z = z + 0.02f;
-                    DrawOffRoadCar(at, heading, forester.Phase == ForesterPhase.Working);
+                    DrawOffRoadCar(at, heading, forester.Phase == ForesterPhase.Working, settings, profile);
                 }
             }
         }
@@ -204,11 +214,18 @@ namespace ForesTycoon
         private static readonly string[] CarParts = ["body", "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "beacon"];
 
         // The beacon is on only while the forester works on site; the wheels turn with the way covered.
-        private static void DrawOffRoadCar(Vector3 at, Vector3 heading, bool working)
+        private void DrawOffRoadCar(Vector3 at, Vector3 heading, bool working, GraphicsSettings settings, ForesTycoon.Rules.PresentationProfile profile)
         {
             float s = WorldScale.RoadMetre, angle = MathF.Atan2(heading.Y, heading.X);
             if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(at, 3 * s)) return;
             Matrix4 frame = Matrix4.CreateScale(s) * Matrix4.CreateRotationZ(angle) * Matrix4.CreateTranslation(at);
+            float height = bound.Draw(profile, ForesTycoon.Rules.SceneModels.ForesterCar, at, new Vector2(4.74f, 2.28f) * s, settings, angle);
+            if (height > 0)
+            {
+                // The beacon sits 2 m up on the game's own car.
+                if (working) DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => ModelParts.Put(Matrix4.CreateTranslation(0, 0, height / s - 2) * frame, "forester-car", "beacon"));
+                return;
+            }
             float roll = Vector3.Dot(at, heading) / (.42f * s) % MathF.Tau;
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
@@ -245,8 +262,8 @@ namespace ForesTycoon
             frameSettings = settings; CraneOutOfReach = false;
             var probe = RenderPipeline.PassProbe;
             probe?.Invoke("forest-machines.depots", true);
-            DrawDepots(terrain, logistics, settings);
-            DrawOffices(terrain, logistics);
+            DrawDepots(terrain, logistics, settings, profile);
+            DrawOffices(terrain, logistics, settings, profile);
             probe?.Invoke("forest-machines.depots", false);
             foreach (var truck in logistics.Trucks)
                 if (truck.Upkeep.Broken && truck.Vehicle != null)
@@ -469,7 +486,7 @@ namespace ForesTycoon
         {
             float size = LogBundle.Size(diameter * WorldScale.MetresToWorld * .5f / (.2f * MetreScale), out int count);
             if(!logTried) {
-                logTried=true;string path=Path.Combine(AppContext.BaseDirectory,"Assets","Licensed","log-001.glb");
+                logTried=true;string path=ContentFiles.Find("Assets/Licensed/log-001.glb");
                 if(File.Exists(path)) {logModel=AnimatedGlbModel.Load(path);logRenderer=new AnimatedModelRenderer(logModel);logPose=logModel.CreatePose();logPose.Evaluate(null,0);}
             }
             for (int i = 0; i < count; i++) {
@@ -774,7 +791,7 @@ namespace ForesTycoon
         private sealed record PileModel(AnimatedModelRenderer Renderer, AnimatedGlbModel.Pose Pose, Vector3 Base);
         private readonly PileModel[] pileModels = new PileModel[PileShapes.Length];
         private readonly bool[] pilesTried = new bool[PileShapes.Length];
-        internal static string PilePath(int shape) => Path.Combine(AppContext.BaseDirectory, "Assets", "Licensed", PileShapes[shape].File);
+        internal static string PilePath(int shape) => ContentFiles.Find("Assets/Licensed/" + PileShapes[shape].File);
         private const int BayLogs = 21;
 
         /// <summary>The pile shape for a finished bay: its trunks as thick as the felled trees, about as wide as a bay; the seed varies equals.</summary>
@@ -964,7 +981,7 @@ namespace ForesTycoon
             foreach (var m in models) m?.Dispose();
             foreach (var pile in pileModels) pile?.Renderer.Dispose();
             logRenderer?.Dispose(); logRenderer=null;logModel=null;logPose=null;logTried=false;
-            depotModel?.Dispose(); depotModel = null; depotTried = false;
+            bound.Dispose(); depotModel?.Dispose(); depotModel = null; depotTried = false;
             Array.Clear(models); Array.Clear(pileModels); Array.Clear(pilesTried);
             loadedModels = null;
         }

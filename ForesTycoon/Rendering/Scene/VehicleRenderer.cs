@@ -195,8 +195,8 @@ namespace ForesTycoon
         /// </summary>
         internal static string ModelPath()
         {
-            string licensed = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "Licensed", "log-truck-textured.glb");
-            return System.IO.File.Exists(licensed) ? licensed : System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "Vehicles", "log-truck.glb");
+            string licensed = ContentFiles.Find("Assets/Licensed/log-truck-textured.glb");
+            return System.IO.File.Exists(licensed) ? licensed : ContentFiles.Find("Assets/Vehicles/log-truck.glb");
         }
         internal static void DisposeImportedModel(){importedModel?.Dispose(); importedModel=null;}
 

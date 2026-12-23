@@ -11,6 +11,8 @@ namespace ForesTycoon.Models
         internal readonly AnimatedGlbModel.Pose Pose;
         private readonly AnimatedModelRenderer renderer;
         internal readonly Matrix4 Normalization;
+        /// <summary>Length, width and height after normalisation.</summary>
+        internal readonly Vector3 Size;
         private readonly Vector3 restCentre;
         private readonly float restRadius;
         private readonly bool opaqueRigid;
@@ -27,7 +29,7 @@ namespace ForesTycoon.Models
         {
             if (!float.IsFinite(width) || width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
             if (!float.IsFinite(footprint) || footprint < 0) throw new ArgumentOutOfRangeException(nameof(footprint));
-            Model=AnimatedGlbModel.Load(Path.Combine(AppContext.BaseDirectory,path));
+            Model=AnimatedGlbModel.Load(ContentFiles.Find(path));
             if (omitNodes != null) {
                 var omitted = new bool[Model.Nodes.Length];
                 foreach (int i in Model.Order) {
@@ -84,6 +86,7 @@ namespace ForesTycoon.Models
                 }
             }
             Normalization=axis*Matrix4.CreateTranslation(-center)*Matrix4.CreateScale(scale,scale,scale*height);
+            Size = (max - min) * scale * new Vector3(1, 1, height);
             restCentre = ((min + max) * .5f - center) * scale * new Vector3(1, 1, height);
             restRadius = ((max - min) * new Vector3(1, 1, height)).Length * .5f * scale + .05f;
             if(centerHeight&&max.Y-min.Y>max.X-min.X) {

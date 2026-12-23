@@ -158,7 +158,7 @@ internal sealed partial class RuleEditorView
         if (savedPreview.MapChanged(world)) mapEditor.CancelMapGesture();
         RefreshPreviewBuild(world);
         RefreshSavedPreview(world);
-        trials.Poll(); tuningEditor.Poll();
+        trials.Poll(); tuningEditor.Poll(); libraryEditor.Poll();
         foreach (var operation in workflow.Poll()) ApplyWorkflowResult(operation);
     }
     private void ApplyWorkflowResult(ProjectOperation operation)
@@ -195,7 +195,7 @@ internal sealed partial class RuleEditorView
             if (operation.Error != null) Console.Error.WriteLine(operation.Error.Message);
         mapEditor.Observe(null);
         trials.Dispose();
-        treeEditor.Dispose(); tuningEditor.Dispose();
+        treeEditor.Dispose(); tuningEditor.Dispose(); libraryEditor.Dispose();
         currentRules.Dispose();
         if (world == null || !projectInitialized) return;
         document.Invalidate();

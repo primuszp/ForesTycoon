@@ -15,20 +15,21 @@ internal sealed class RailwayRenderer : IDisposable
     private VertexBuffer network;
     private (ulong Surface, ulong Navigation, bool Curved, bool Shed) revision;
     private RailCar engine, wagon, ownEngine, ownWagon;
+    private (ForesTycoon.Rules.SceneModelBinding From, RailCar Car) boundEngine, boundWagon;
     private ImportedSceneAsset shed;
     private readonly HashSet<int> crossings = new();
     private bool tried;
     private static readonly Color Iron = Color.FromArgb(51, 56, 58);
 
-    internal void Draw(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings, double seconds = 0)
+    internal void Draw(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings, double seconds = 0, ForesTycoon.Rules.PresentationProfile profile = null)
     {
         int count = logistics.Railways.Count + logistics.UnfinishedTracks.Count;
         if (count == 0 && tracks.Count == 0) return;
         bool textured = settings.Enhanced && settings.Textures;
         if (textured && !tried)
         {
-            engine = Bought("locomotive_002.glb");
-            wagon = Bought("train_platform_003.glb");
+            engine = Bought("Assets/Licensed/locomotive_002.glb");
+            wagon = Bought("Assets/Licensed/train_platform_003.glb");
             shed = WorldContentRenderer.LoadLocal("building_004.glb", .61f);
             tried = true;
         }
@@ -62,8 +63,8 @@ internal sealed class RailwayRenderer : IDisposable
             if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(
                 (front.Body.Row3.Xyz + rear.Body.Row3.Xyz) * .5f, terrain.TileWidth * 1.15f)) continue;
 
-            ((textured ? engine : null) ?? (ownEngine ??= Own("rail-engine"))).Draw(front, settings);
-            ((textured ? wagon : null) ?? (ownWagon ??= Own("rail-wagon"))).Draw(rear, settings);
+            (Bound(ref boundEngine, profile, ForesTycoon.Rules.SceneModels.RailEngine) ?? (textured ? engine : null) ?? (ownEngine ??= Own("rail-engine"))).Draw(front, settings);
+            (Bound(ref boundWagon, profile, ForesTycoon.Rules.SceneModels.RailWagon) ?? (textured ? wagon : null) ?? (ownWagon ??= Own("rail-wagon"))).Draw(rear, settings);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
                 Couple(front.Body, rear.Body);
@@ -77,16 +78,32 @@ internal sealed class RailwayRenderer : IDisposable
     private static RailCar Own(string model) => new(ModelParts.PathOf(model), Axis);
 
     // The bought cars are 5.17 hundredths of a tile to the metre, widened so that their wheels stand on the game's rails.
-    private static RailCar Bought(string file)
+    private static RailCar Bought(string file, float scale = 1)
     {
-        string path = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "Licensed", file);
+        string path = ContentFiles.Find(file);
         if (!System.IO.File.Exists(path)) return null;
-        try { return new(path, Axis * Matrix4.CreateScale(.0517f, .0517f * 1.98f, .0517f * 1.45f)); }
-        catch (Exception e) when (e is System.IO.IOException or System.IO.InvalidDataException or NotSupportedException)
+        try
+        {
+            // The game's own cars name their bogies and are already in tiles.
+            bool own = Array.Exists(MachineModelFile.Bones(file), n => n?.StartsWith("bogie") == true);
+            return new(path, Axis * (own ? Matrix4.CreateScale(scale) : Matrix4.CreateScale(.0517f * scale, .0517f * 1.98f * scale, .0517f * 1.45f * scale)));
+        }
+        catch (Exception e) when (e is System.IO.IOException or System.IO.InvalidDataException or NotSupportedException or System.Text.Json.JsonException)
         {
             System.Diagnostics.Trace.WriteLine($"Skipping optional model {file}: {e.Message}");
             return null;
         }
+    }
+
+    private static RailCar Bound(ref (ForesTycoon.Rules.SceneModelBinding From, RailCar Car) slot, ForesTycoon.Rules.PresentationProfile profile, string role)
+    {
+        var binding = profile?.SceneModels.GetValueOrDefault(role);
+        if (binding != slot.From)
+        {
+            slot.Car?.Dispose();
+            slot = (binding, binding == null ? null : Bought(binding.File, (float)binding.Scale));
+        }
+        return slot.Car;
     }
 
     private static void Barriers(Matrix4 crossing, float closure, double seconds, float tileWidth)
@@ -204,7 +221,7 @@ internal sealed class RailwayRenderer : IDisposable
     public void Dispose()
     {
         ClearTracks();
-        engine?.Dispose();
+        engine?.Dispose(); boundEngine.Car?.Dispose(); boundWagon.Car?.Dispose(); boundEngine = boundWagon = default;
         wagon?.Dispose();
         ownEngine?.Dispose();
         ownWagon?.Dispose();

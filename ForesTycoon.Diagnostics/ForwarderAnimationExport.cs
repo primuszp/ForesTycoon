@@ -7,7 +7,7 @@ namespace ForesTycoon
     {
         internal static void Run(string output)
         {
-            string source=Path.Combine(AppContext.BaseDirectory,"Assets","Licensed","forwarder.glb");
+            string source=ContentFiles.Find("Assets/Licensed/forwarder.glb");
             var model=AnimatedGlbModel.Load(source);var rig=new ForwarderCraneRig(model);
             if(!rig.Available)throw new InvalidOperationException("Forwarder crane rig is missing.");
             float maxError=0;

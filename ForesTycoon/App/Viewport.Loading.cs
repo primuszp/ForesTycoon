@@ -89,7 +89,7 @@ namespace ForesTycoon
         private static void PrepareModels()
         {
             string[] files = { "Wildlife/elk.glb", "Buildings/sawmill.glb", "Licensed/log-001.glb", "Licensed/harvester.glb", "Licensed/forwarder.glb" };
-            ForesTycoon.Models.AnimatedGlbModel.Prepare(files.Select(f => System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", f)).Append(VehicleRenderer.ModelPath())
+            ForesTycoon.Models.AnimatedGlbModel.Prepare(files.Select(f => ContentFiles.Find("Assets/" + f)).Append(VehicleRenderer.ModelPath())
                 .Concat(Enumerable.Range(0, ForestMachineRenderer.PileShapes.Length).Select(ForestMachineRenderer.PilePath)));
         }
 

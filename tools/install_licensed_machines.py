@@ -1,10 +1,12 @@
-"""Copies the licensed harvester (processor), forwarder and log stacks (sarangok) and the depot hangar into ForesTycoon/Assets/Licensed (git-ignored).
+"""Copies the licensed harvester (processor), forwarder and log stacks (sarangok) and the depot hangar into the content
+library's derived folder (FORESTYCOON_CONTENT_DIR), or without one into ForesTycoon/Assets/Licensed (git-ignored).
 
 The purchased models must never be committed (their licence forbids redistribution). Without them the game draws
 simple stand-in machines.
 
 Usage (repo root): python tools/install_licensed_machines.py <Logging_Facility_glb/Separate_assets_glb>
 """
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -12,7 +14,8 @@ from pathlib import Path
 if len(sys.argv) != 2:
     raise SystemExit(__doc__)
 source = Path(sys.argv[1])
-dest = Path('ForesTycoon/Assets/Licensed')
+library = os.environ.get('FORESTYCOON_CONTENT_DIR')
+dest = Path(library) / 'derived' if library else Path('ForesTycoon/Assets/Licensed')
 dest.mkdir(parents=True, exist_ok=True)
 # Stacks smallest to largest: the game picks one by the stacked timber volume.
 files = [('harvester_vehicle_001.glb', 'harvester.glb'), ('forestry_vehicle_001.glb', 'forwarder.glb'),

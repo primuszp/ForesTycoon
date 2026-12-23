@@ -55,6 +55,8 @@ internal sealed partial class RuleEditorView
     internal void ShowRoads(bool open = true) { ShowPage(EditorPage.Parameters); tuningEditor.ShowRoads(open); }
     internal void ShowVehicle(int kind, int tab) { ShowPage(EditorPage.Vehicles); ui.Vehicles.Kind = kind; ui.Vehicles.Tab = tab; }
     /// <summary>Where a missing model or sound is fixed.</summary>
+    /// <returns>Why the file cannot be shown; null when it can.</returns>
+    internal string ShowLibrary(ContentGroup group, string file = null) { ShowPage(EditorPage.Content); libraryEditor.Show(group, file); return libraryEditor.Error; }
     private void ShowPresentationProblem() => ShowPage(EditorPage.Presentation);
     internal void ShowRuleBook(int index = 0) => ruleWorkspace.ShowRuleBook(index);
     internal void ShowRuleCardTabForTest(RuleCardTab tab) => ui.Rules.RuleCardTab = (int)tab;

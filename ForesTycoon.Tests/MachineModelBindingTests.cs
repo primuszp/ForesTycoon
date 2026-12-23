@@ -24,4 +24,33 @@ public sealed class MachineModelBindingTests
         copy.Presentation.MachineModels["forwarder"].Bones["knee_2"] = "oszlop";
         Assert.Throws<InvalidDataException>(copy.Presentation.Validate);
     }
+
+    [Fact]
+    public void ABuildingRoleSurvivesSavingAndOlderProjectsHaveNone()
+    {
+        var project = RuleProject.CreateDefault();
+        Assert.Empty(project.Presentation.SceneModels);
+        project.Presentation.SceneModels[SceneModels.Office] = new() { File = "Library/models/glb/cabin_001.glb", Turn = 90, Scale = 1.5 };
+        var copy = RuleProject.FromJson(project.ToJson());
+        Assert.Equal(project.Presentation.SceneModels[SceneModels.Office], new PresentationProfile(copy.Presentation).SceneModels[SceneModels.Office]);
+        Assert.NotEqual(PresentationProfile.Default.Revision, new PresentationProfile(copy.Presentation).Revision);
+        var old = System.Text.Json.Nodes.JsonNode.Parse(project.ToJson())!;
+        Assert.True(old["presentation"]!.AsObject().Remove("sceneModels"));
+        Assert.Empty(RuleProject.FromJson(old.ToJsonString()).Presentation.SceneModels);
+    }
+
+    [Theory]
+    [InlineData("castle", "a.glb", 0, 1)]
+    [InlineData("office", "../a.glb", 0, 1)]
+    [InlineData("office", "a.glb", double.NaN, 1)]
+    [InlineData("office", "a.glb", 0, 0)]
+    [InlineData("office", "a.glb", 0, double.NaN)]
+    public void ABrokenBuildingRoleIsRefused(string role, string file, double turn, double scale) =>
+        Assert.Throws<InvalidDataException>(new PresentationBindings { SceneModels = new() { [role] = new() { File = file, Turn = turn, Scale = scale } } }.Validate);
+
+    [Theory]
+    [InlineData(0, 1)]      // 10 deep in a place 10 deep
+    [InlineData(90, 2)]     // lying along the place, 20 wide
+    public void ABoundModelStaysInsideItsPlace(float degrees, float fit) =>
+        Assert.Equal(fit, BoundSceneModels.Fit(new(5, 10, 3), new(20, 10), OpenTK.Mathematics.MathHelper.DegreesToRadians(degrees)), 3);
 }

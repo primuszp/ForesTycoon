@@ -10,8 +10,9 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "ForesTycoon/Assets/Licensed"
-MODELS = ("locomotive_002.glb", "train_platform_001.glb", "building_004.glb", "building_009.glb")
+MODELS = ("locomotive_002.glb", "train_platform_003.glb", "building_004.glb", "building_009.glb")
 CUES = {
+    "Wind": "Weather/Gentle_Wind_Loop.wav",
     "Rain": "Weather/Light_Rain_Loop_v1.wav",
     "Spring": "Forest/Forest_Ambience_Day_Loop_v1.wav",
     "Summer": "Forest/Forest_Ambience_Day_Loop_v2.wav",

@@ -145,6 +145,11 @@ namespace ForesTycoon.Editor
                     (() => editor.ShowVehicle(0, VehicleGeometryView.GeometryLayoutTab), "vehicle-layout-reset"),
                     (() => editor.Show(EditorPage.Parameters), "world-parameters"),
                     (() => editor.Show(EditorPage.Presentation), "world-presentation"),
+                    (() => Require(editor.ShowLibrary(ContentGroup.Own, "Assets/Models/rail-engine.glb") == null, "Library model failed."), "library-own"),
+                    (() => { string file = ContentLibrary.Files(ContentGroup.Bought, ContentFiles.Root).FirstOrDefault(f => f.EndsWith("/harvester_vehicle_001.glb", StringComparison.Ordinal));
+                        Require(editor.ShowLibrary(ContentGroup.Bought, file) == null, "Library machine failed."); }, "library-bought"),
+                    (() => editor.ShowLibrary(ContentGroup.Textures, ContentLibrary.Files(ContentGroup.Textures, ContentFiles.Root).LastOrDefault()), "library-textures"),
+                    (() => editor.ShowLibrary(ContentGroup.Sounds, ContentLibrary.Files(ContentGroup.Sounds, ContentFiles.Root).FirstOrDefault()), "library-sounds"),
                     (() => editor.ShowRuleBook(world.RuleProjectDocument.Rules.FindIndex(r => r.Id == "tree.drought")), "world-rulebook-curve"),
                     (() => { editor.ShowRuleBook(world.RuleProjectDocument.Rules.FindIndex(r => r.Id == "tree.drought")); editor.ShowRuleCardTabForTest(RuleCardTab.Overview); }, "rule-overview-numbers"),
                     (() => editor.ShowRuleBook(world.RuleProjectDocument.Rules.FindIndex(r => r.Id == "road.weather")), "world-rule-influences"),

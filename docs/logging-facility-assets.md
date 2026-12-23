@@ -54,3 +54,13 @@ tisztázva, a modelleket nem tesszük a repóba: a játék a helyi könyvtárbó
 **Rönkszállító (kész, 2026-10-08):** `python tools/convert_licensed_truck.py <Separate_assets_glb>` a `truck_001` + `truck_trailer_004` + `log_002` modellekből elkészíti a textúrás `ForesTycoon/Assets/Licensed/log-truck-textured.glb`-t (git-ignored; eredeti UV és atlaszok, külön kerék- és rönkcsomópontok, `TexturedTruckModel`). A játék ezt használja, ha megvan; különben az `Assets/Vehicles/log-truck.glb`-t.
 
 **Harveszter és forwarder (kész, 2026-10-09):** `python tools/install_licensed_machines.py <Separate_assets_glb>` a `harvester_vehicle_001` és `forestry_vehicle_001` modellt a git-ignored `ForesTycoon/Assets/Licensed/` mappába másolja (`harvester.glb`, `forwarder.glb`). A játék forgatja a kerekeket és mozgatja a darut; a modellek hiányában egyszerű helyettesítő gépeket rajzol.
+
+## Külső tartalomkönyvtár
+
+A `FORESTYCOON_CONTENT_DIR` környezeti változó a csomag mappájára mutat (`models/`, `sound_fx/`, `derived/`, `own/`). Ha be van állítva, a játék és az editor közvetlenül onnan olvas; ami ott nincs, az a játék mellől jön. A projektekben a `Library/...` kezdetű útvonal a könyvtár egy fájlját jelenti.
+
+- `own/models`, `own/step`: a `tools/cad/build_models.py` ide is ír, a repó mellett.
+- `own/textures`: `dotnet run --project ForesTycoon.Diagnostics -- --export-textures <könyvtár>/own/textures`. A 256×256-os `surface-NN.png` fájlok felülírják a kódból készült felületeket.
+- `derived`: az átalakító szkriptek kimenete.
+
+Az editor Könyvtár oldalán modell köthető a fűrésztelephez, papírgyárhoz, erőműhöz, erdészethez, telephelyhez, az erdész autójához, a mozdonyhoz és a vasúti kocsihoz. A kötés a projekt `presentation.sceneModels` mezője (`file`, `turn` fokban, `scale` szorzó). A játék a modellt a szerep helyére illeszti; ha a fájl hiányzik, az alapmodellt rajzolja.

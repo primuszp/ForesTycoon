@@ -14,7 +14,7 @@ and texture atlases are kept.
 Usage (repo root): python tools/convert_licensed_truck.py <Logging_Facility_glb/Separate_assets_glb>
 Needs numpy.
 """
-import json, struct, sys
+import json, os, struct, sys
 from pathlib import Path
 import numpy as np
 
@@ -199,6 +199,7 @@ out = {'asset': {'version': '2.0', 'generator': 'ForesTycoon licensed log truck 
        'buffers': [{'byteLength': len(payload)}], 'bufferViews': views, 'accessors': accessors}
 j = json.dumps(out, separators=(',', ':')).encode(); j += b' ' * ((-len(j)) % 4); payload += b'\0' * ((-len(payload)) % 4)
 glb = struct.pack('<III', 0x46546c67, 2, 12 + 8 + len(j) + 8 + len(payload)) + struct.pack('<II', len(j), 0x4e4f534a) + j + struct.pack('<II', len(payload), 0x004e4942) + payload
-dest = Path('ForesTycoon/Assets/Licensed/log-truck-textured.glb'); dest.parent.mkdir(parents=True, exist_ok=True); dest.write_bytes(glb)
+library = os.environ.get('FORESTYCOON_CONTENT_DIR')
+dest = (Path(library) / 'derived' if library else Path('ForesTycoon/Assets/Licensed')) / 'log-truck-textured.glb'; dest.parent.mkdir(parents=True, exist_ok=True); dest.write_bytes(glb)
 print(f'Licensed textured log truck: {len(nodes)} nodes ({len(cargo)} logs, {len(textures)} textures), '
       f'{sum(len(i) // 3 for _, prims in groups for _, _, i, _, _ in prims)} triangles, {len(glb)} bytes -> {dest}')

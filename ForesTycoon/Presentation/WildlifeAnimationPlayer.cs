@@ -11,7 +11,7 @@ internal sealed class WildlifeAnimationPlayer
     internal PresentationProfile Profile { get; }
     private readonly int motionRoot;
     internal WildlifeAnimationPlayer(PresentationProfile profile, string contentRoot = null)
-        : this(profile, AnimatedGlbModel.Load(Path.Combine(contentRoot ?? AppContext.BaseDirectory, profile.WildlifeModel))) { }
+        : this(profile, AnimatedGlbModel.Load(contentRoot == null ? ContentFiles.Find(profile.WildlifeModel) : Path.Combine(contentRoot, profile.WildlifeModel))) { }
 
     internal WildlifeAnimationPlayer(PresentationProfile profile, AnimatedGlbModel model)
     {

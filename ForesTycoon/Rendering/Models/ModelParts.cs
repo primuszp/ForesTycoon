@@ -18,7 +18,10 @@ internal static class ModelParts
     private sealed record Part(string Name, Vector3 Origin, Face[] Faces);
     private static readonly ConcurrentDictionary<string, Part[]> models = new();
 
-    internal static string PathOf(string model) => Path.Combine(AppContext.BaseDirectory, "Assets", "Models", model + ".glb");
+    internal static string PathOf(string model) => ContentFiles.Find("Assets/Models/" + model + ".glb");
+
+    /// <summary>The next drawing reads the files again.</summary>
+    internal static void Reload() => models.Clear();
 
     /// <summary>Puts a model, or one named part of it, into the open quad batch.</summary>
     /// <param name="roll">Turns the part about its own cross axle, forwards.</param>

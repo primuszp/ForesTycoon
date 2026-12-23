@@ -14,6 +14,13 @@ namespace ForesTycoon
             RenderDevice.ReadPixels(x, bottom, width, height, pixels);
             // The review image is opaque, even where scene effects blended into framebuffer alpha.
             for (int i = 3; i < pixels.Length; i += 4) pixels[i] = 255;
+            byte[] rows = new byte[pixels.Length];   // the framebuffer starts at the bottom, a picture at the top
+            for (int y = 0; y < height; y++) pixels.AsSpan((height - 1 - y) * width * 4, width * 4).CopyTo(rows.AsSpan(y * width * 4));
+            WritePng(path, rows, width, height);
+        }
+        /// <param name="pixels">RGBA rows, the top one first.</param>
+        internal static void WritePng(string path, ReadOnlySpan<byte> pixels, int width, int height)
+        {
             using var output = File.Create(path);
             output.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
             byte[] header = new byte[13];
@@ -23,10 +30,10 @@ namespace ForesTycoon
             Chunk(output, "IHDR", header);
             using var compressed = new MemoryStream();
             using (var zlib = new ZLibStream(compressed, CompressionLevel.Fastest, true))
-                for (int y = height - 1; y >= 0; y--)
+                for (int y = 0; y < height; y++)
                 {
                     zlib.WriteByte(0);
-                    zlib.Write(pixels, y * width * 4, width * 4);
+                    zlib.Write(pixels.Slice(y * width * 4, width * 4));
                 }
             Chunk(output, "IDAT", compressed.ToArray());
             Chunk(output, "IEND", Array.Empty<byte>());

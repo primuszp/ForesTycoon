@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using OpenTK.Graphics.OpenGL;
 
@@ -14,7 +15,28 @@ namespace ForesTycoon.Rendering
         /// <summary>The texture layer of a ground pattern, in the order of <c>GroundMaterialDefinition.Patterns</c>.</summary>
         internal static int GroundLayer(int pattern) => pattern switch { 0 => 0, 1 => 1, _ => 20 + pattern };
 
-        private static readonly Lazy<Task<byte[]>> pixels = new(() => Task.Run(Build));
+        private static readonly Lazy<Task<byte[]>> pixels = new(() => Task.Run(() => WithOwn(Build(), ContentFiles.Find(ContentFiles.Library + ContentFiles.OwnTextures))));
+
+        internal static string FileName(int layer) => $"surface-{layer:00}.png";
+
+        /// <summary>Replaces the layers that have a readable picture of the right size in the folder.</summary>
+        internal static byte[] WithOwn(byte[] data, string folder)
+        {
+            for (int layer = 0; layer < Layers; layer++)
+            {
+                string path = Path.Combine(folder, FileName(layer));
+                if (!File.Exists(path)) continue;
+                try
+                {
+                    var image = PngImage.Decode(File.ReadAllBytes(path));
+                    if (image.Width != Size || image.Height != Size) throw new InvalidDataException($"{Size}×{Size} pixels expected.");
+                    image.Pixels.CopyTo(data, layer * Size * Size * 4);
+                }
+                catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+                { System.Diagnostics.Trace.WriteLine($"Skipping surface texture {path}: {e.Message}"); }
+            }
+            return data;
+        }
 
         internal static byte[] Build()
         {

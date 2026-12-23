@@ -134,7 +134,7 @@ internal sealed partial class PresentationEditorView(PresentationSession session
         try {
             snapshot = session.Read();
             // Read the clip list even when the current authored clip is invalid, so it can be repaired.
-            var asset = AnimatedGlbModel.Load(Path.Combine(AppContext.BaseDirectory, snapshot.WildlifeModel));
+            var asset = AnimatedGlbModel.Load(ContentFiles.Find(snapshot.WildlifeModel));
             clips = asset.Clips.Keys.Order(StringComparer.Ordinal).ToArray();
             var player = new WildlifeAnimationPlayer(snapshot, asset);
             var next = new AnimationPreviewRenderer(player);

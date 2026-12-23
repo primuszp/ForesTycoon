@@ -32,6 +32,8 @@ public sealed class PresentationBindings
     public int SpatialVoiceLimit { get; set; } = 16;
     /// <summary>The model and bones each forest machine is drawn with.</summary>
     public Dictionary<string, MachineModelBinding> MachineModels { get; set; } = Rules.MachineModels.Defaults();
+    /// <summary>Role → model, for the buildings and vehicles the project draws differently from the game.</summary>
+    public Dictionary<string, SceneModelBinding> SceneModels { get; set; } = new(StringComparer.Ordinal);
     public string WildlifeModel { get; set; } = "Assets/Wildlife/elk.glb";
     public string MotionRoot { get; set; } = "RigRoot_01";
     public Dictionary<string, AnimationEventBinding> Animations { get; set; } = new(StringComparer.Ordinal) {
@@ -45,7 +47,7 @@ public sealed class PresentationBindings
     public PresentationBindings Clone() => new() { WildlifeModel = WildlifeModel, MotionRoot = MotionRoot,
         Animations = new(Animations, StringComparer.Ordinal), Sounds = new(Sounds, StringComparer.Ordinal),
         ActorAnimations = new(ActorAnimations, StringComparer.Ordinal), MachineSounds = new(MachineSounds, StringComparer.Ordinal), SpatialVoiceLimit = SpatialVoiceLimit,
-        MachineModels = Rules.MachineModels.Copy(MachineModels) };
+        MachineModels = Rules.MachineModels.Copy(MachineModels), SceneModels = new(SceneModels, StringComparer.Ordinal) };
 
     private static readonly HashSet<string> animationKeys = new(new PresentationBindings().Animations.Keys, StringComparer.Ordinal);
     private static readonly HashSet<string> soundKeys = new(new PresentationBindings().Sounds.Keys, StringComparer.Ordinal);
@@ -54,6 +56,7 @@ public sealed class PresentationBindings
     {
         ActorBindingDefaults.Validate(this);
         Rules.MachineModels.Validate(MachineModels);
+        Rules.SceneModels.Validate(SceneModels);
         ValidateAssetPath(WildlifeModel, ".glb");
         if (MotionRoot == null || MotionRoot.Length > 256) throw new InvalidDataException("Hibás animációs gyökérnév.");
         if (Animations == null || Sounds == null || Animations.Count != animationKeys.Count || Sounds.Count != soundKeys.Count
@@ -96,6 +99,7 @@ public sealed class PresentationProfile
     public IReadOnlyDictionary<string, SpatialSoundBinding> MachineSounds { get; }
     public int SpatialVoiceLimit => data.SpatialVoiceLimit;
     public IReadOnlyDictionary<string, MachineModelBinding> MachineModels { get; }
+    public IReadOnlyDictionary<string, SceneModelBinding> SceneModels { get; }
     public string ModelRevision { get; }
     public string SpatialRevision { get; }
     public string Revision { get; }
@@ -110,13 +114,14 @@ public sealed class PresentationProfile
         ActorAnimations = new ReadOnlyDictionary<string, ActorAnimationBinding>(data.ActorAnimations);
         MachineSounds = new ReadOnlyDictionary<string, SpatialSoundBinding>(data.MachineSounds);
         MachineModels = new ReadOnlyDictionary<string, MachineModelBinding>(data.MachineModels);
+        SceneModels = new ReadOnlyDictionary<string, SceneModelBinding>(data.SceneModels);
         ModelRevision = JsonSerializer.Serialize(data.MachineModels.OrderBy(p => p.Key, StringComparer.Ordinal)
             .Select(p => new { p.Key, p.Value.File, Bones = p.Value.Bones.OrderBy(b => b.Key, StringComparer.Ordinal) }));
         SpatialRevision = JsonSerializer.Serialize(new { data.SpatialVoiceLimit, Sounds = data.MachineSounds.OrderBy(p => p.Key, StringComparer.Ordinal) });
         AnimationRevision = JsonSerializer.Serialize(new { data.WildlifeModel, data.MotionRoot,
             Animations = data.Animations.OrderBy(p => p.Key, StringComparer.Ordinal) });
         SoundRevision = JsonSerializer.Serialize(data.Sounds.OrderBy(p => p.Key, StringComparer.Ordinal));
-        Revision = AnimationRevision + SoundRevision + SpatialRevision + ModelRevision + JsonSerializer.Serialize(data.ActorAnimations.OrderBy(p => p.Key, StringComparer.Ordinal));
+        Revision = AnimationRevision + SoundRevision + SpatialRevision + ModelRevision + JsonSerializer.Serialize(data.SceneModels.OrderBy(p => p.Key, StringComparer.Ordinal)) + JsonSerializer.Serialize(data.ActorAnimations.OrderBy(p => p.Key, StringComparer.Ordinal));
     }
     public PresentationBindings Capture() => data.Clone();
     public static PresentationProfile Default { get; } = new(new());

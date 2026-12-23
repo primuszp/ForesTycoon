@@ -36,6 +36,13 @@ namespace ForesTycoon
             if (args.Length == 5 && args[0] == "--simulation-soak") {
                 SimulationSoak.Run(int.Parse(args[1]), int.Parse(args[2]), int.Parse(args[3]), args[4]); return;
             }
+            if (args.Length == 2 && args[0] == "--export-textures") {
+                System.IO.Directory.CreateDirectory(args[1]);
+                byte[] data = ProceduralSurfaceTextures.Build(); int size = ProceduralSurfaceTextures.Size, layer = size * size * 4;
+                for (int i = 0; i < ProceduralSurfaceTextures.Layers; i++)
+                    FramebufferCapture.WritePng(System.IO.Path.Combine(args[1], ProceduralSurfaceTextures.FileName(i)), data.AsSpan(i * layer, layer), size, size);
+                Console.WriteLine($"{ProceduralSurfaceTextures.Layers} surface textures: {System.IO.Path.GetFullPath(args[1])}"); return;
+            }
             if (args.Length == 1 && args[0] == "--skirt-smoke-test") { SkirtRenderSmokeTest.Run(); return; }
             if ((args.Length == 2 || args.Length == 3 && args[2] is ("--fenced" or "--maintained")) && args[0] == "--verify-wildlife-browsing") { CompartmentRotationProbe.SaveBrowsedEstate(args[1], args.Length == 3, args.Length == 3 && args[2] == "--maintained"); return; }
             if (args.Length == 2 && args[0] == "--export-oak-planting") { OakHaulScenario.Export(args[1], planting: true); return; }
