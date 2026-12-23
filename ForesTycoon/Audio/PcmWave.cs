@@ -8,10 +8,10 @@ internal sealed record PcmWave(short[] Samples, int Channels, int SampleRate)
 {
     // Bounds keep optional local content from exhausting memory. This MVP preloads short loops.
     internal const int MaxFileBytes = 32 * 1024 * 1024;
-    internal static PcmWave Read(Stream stream)
+    internal static PcmWave Read(Stream stream, int limit = MaxFileBytes)
     {
-        if (!stream.CanSeek || stream.Length < 12 || stream.Length > MaxFileBytes)
-            throw new InvalidDataException("Expected a seekable WAV of at most 32 MiB.");
+        if (!stream.CanSeek || stream.Length < 12 || stream.Length > limit)
+            throw new InvalidDataException($"Expected a seekable WAV of at most {limit >> 20} MiB.");
         using var r = new BinaryReader(stream, Encoding.ASCII, leaveOpen: true);
         string Tag() => Encoding.ASCII.GetString(r.ReadBytes(4));
         if (Tag() != "RIFF") throw new InvalidDataException("Expected RIFF WAV.");

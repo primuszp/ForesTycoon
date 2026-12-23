@@ -160,6 +160,7 @@ namespace ForesTycoon
                 }
             return map.TryGetTileCenter(bestU * rows + bestV, out centre);
         }
+        internal WorldEffectSystem PresentedEffects => effects;
         public int ActiveMarkerCount => effects.Count;
         public long DroppedMarkers => effects.DroppedEffects;
         public int TotalChunkCount => map.Chunks.Chunks.Count;

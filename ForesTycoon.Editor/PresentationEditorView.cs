@@ -153,7 +153,9 @@ internal sealed partial class PresentationEditorView(PresentationSession session
     internal static void ValidateAssets(PresentationProfile profile)
     {
         _ = new WildlifeAnimationPlayer(profile);
-        foreach (var binding in profile.MachineSounds.Values.Where(b => b.Enabled && b.File.Length > 0)) {
+        // A shipped default may name a file of the library this computer lacks; it stays silent, like missing event sounds and music.
+        var shipped = ActorBindingDefaults.AddedSounds();
+        foreach (var binding in profile.MachineSounds.Where(p => p.Value.Enabled && p.Value.File.Length > 0 && p.Value.File != shipped.GetValueOrDefault(p.Key)?.File).Select(p => p.Value)) {
             _ = AudioContent.Read(AudioRoot, binding.File);
             if (!string.IsNullOrEmpty(binding.ContactFile)) _ = AudioContent.Read(AudioRoot, binding.ContactFile);
         }

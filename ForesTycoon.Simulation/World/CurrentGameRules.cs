@@ -341,6 +341,8 @@ namespace ForesTycoon
                 "ForesTycoon/Audio/AmbientSoundscape.cs", "AmbientSoundscape", "weather.rain|weather.forcing|calendar.time|wildlife.state|machine.state|vehicle.position", "audio.output",
                 "Projektből szerkeszthető környezeti és térbeli géphangkötések, hangerő, távolság és korlátos forráskészlet. A hang a publikált gépállapotot követi; nem lépteti a szimulációt.", "", GameRuleExecution.Presentation);
             audioPresentation.Sources.Add(new("ForesTycoon/Audio/SpatialMachineAudio.cs", "SpatialMachineAudio"));
+            audioPresentation.Sources.Add(new("ForesTycoon/Audio/MusicDirector.cs", "MusicDirector"));
+            audioPresentation.Sources.Add(new("ForesTycoon/Presentation/WorldEventWatcher.cs", "WorldEventWatcher"));
             audioPresentation.Sources.Add(new("ForesTycoon.Simulation/World/Vehicles/ActorPresentationEvents.cs", "ActorPresentationEvents"));
             Add("visual.weather", "Időjárási látvány", "Megjelenítés", "Világ / felület", "Renderképkocka",
                 "ForesTycoon/Rendering/Scene/TerrainRenderer.cs", "TerrainRenderer", "weather.rain|weather.snowfall|weather.forcing|water.snow|water.surface|forest.trees|road.condition", "visual.weather",

@@ -52,6 +52,20 @@ hangcsomag újratöltődik, a játékos hangerő/némítás megmarad. Animáció
 nem indítja újra a hangot. Hiányzó opcionális hangcsomag vagy hangeszköz mellett
 a szimuláció tovább működik; hibás hangfájlt a betöltő naplóz és kihagy.
 
+## Hangok és zene
+
+A **Hangok és zene** oldal minden hangot egy listában mutat: zenei hangulatok,
+játékesemények, járművek, környezet. Itt választható ki a könyvtárból, melyik
+fájl szóljon. A projekt csak a módosított kötést tárolja (`eventSounds`, `music`);
+a többi alapértéke a [GameSounds.cs](../ForesTycoon.Rules/GameSounds.cs) fájlban van.
+
+- **Esemény:** több fájl közül véletlenszerűen szól egy, a megadott szünettel.
+- **Zene:** hangulatonként egy lista. Sorrend: dráma (tűz vagy tömeges
+  viharkár), vihar, eső, évszak. Üres listánál a következő érvényes hangulat jön.
+- A fájlok a `FORESTYCOON_CONTENT_DIR` könyvtárból jönnek, WAV formátumban. Hiányzó
+  fájlnál az esemény vagy a szám kimarad; a közzétételt nem állítja meg.
+- A játékos hangerői a játék Környezet ablakában állíthatók, és megmaradnak.
+
 ## Ellenőrzés
 
 `PresentationBindingTests` ellenőrzi a dokumentum tranzakcióját, Undo/Redo-t,
@@ -73,8 +87,9 @@ Ugyanezen a lapon két új panel érhető el:
   kikapcsolható; a kerékmozgás és a harvester munkamozgásának sebessége is
   állítható. A forwarder rakodási sebessége rögzített: a megfogás és elengedés
   a szimuláció tényleges anyagátadási fázisához kötött.
-- **Térbeli géphangok:** kilenc ismétlődő WAV-esemény a három járműtípus
-  vezetési és munkaállapotaihoz. Fájlnév, engedélyezés, hangerő,
+- **Térbeli géphangok:** ismétlődő WAV-események a három járműtípus
+  vezetési és munkaállapotaihoz, a vonathoz, a tűzoltóautóhoz, a dolgozó üzemhez
+  és az égő erdőhöz. Fájlnév, engedélyezés, hangerő,
   referencia-távolság, hallhatósági határ és az egyidejű hangok száma állítható.
   A „Térhangpróba” legfeljebb öt másodpercig szól; a próba távolsága és iránya
   közben is változtatható.
@@ -86,9 +101,8 @@ klipanimációt. A kerék engedélyezése a forgást szabályozza, nem a kerék
 láthatóságát. Az állapotok pontos kulcsai az editorban és a szállított
 `default.project.json` dokumentumban láthatók.
 
-A géphangok alapértelmezett fájlkötése üres (néma). Saját, jogtisztán használható
-WAV-okat kell megadni az audio tartalomkönyvtárában. Nem szállítunk új
-kereskedelmi hangcsomagot. A térbeli lejátszás a sztereó fájlt a két csatorna
+A géphangok alapértelmezett kötése a játékkal szállított `estate/…` hang; az égő
+erdőé a külső könyvtárból jön. Kereskedelmi hangcsomagot nem szállítunk. A térbeli lejátszás a sztereó fájlt a két csatorna
 átlagával mono jellé alakítja, mert a térbeli irányt a hangforrás helye határozza
 meg. Az előhallgatás és a játék ugyanazt a betöltőt, keverőt és natív kimenetet
 használja. A mentés a kötéseket tárolja, a hangfájlokat nem.

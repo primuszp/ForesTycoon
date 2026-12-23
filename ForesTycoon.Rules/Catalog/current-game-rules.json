@@ -5069,6 +5069,14 @@
           "symbol": "SpatialMachineAudio"
         },
         {
+          "file": "ForesTycoon/Audio/MusicDirector.cs",
+          "symbol": "MusicDirector"
+        },
+        {
+          "file": "ForesTycoon/Presentation/WorldEventWatcher.cs",
+          "symbol": "WorldEventWatcher"
+        },
+        {
           "file": "ForesTycoon.Simulation/World/Vehicles/ActorPresentationEvents.cs",
           "symbol": "ActorPresentationEvents"
         }

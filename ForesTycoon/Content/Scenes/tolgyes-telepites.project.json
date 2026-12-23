@@ -420,37 +420,6 @@
     }
   },
   "presentation": {
-    "machineSounds": {
-      "truck.driving": {
-        "file": "estate/diesel.wav"
-      },
-      "truck.loading": {
-        "file": "estate/hydraulics.wav"
-      },
-      "truck.unloading": {
-        "file": "estate/hydraulics.wav"
-      },
-      "harvester.driving": {
-        "file": "estate/diesel.wav"
-      },
-      "harvester.felling": {
-        "file": "estate/saw.wav"
-      },
-      "harvester.unloading": {
-        "file": "estate/hydraulics.wav"
-      },
-      "forwarder.driving": {
-        "file": "estate/diesel.wav"
-      },
-      "forwarder.loading": {
-        "file": "estate/hydraulics.wav",
-        "contactFile": "estate/timber.wav"
-      },
-      "forwarder.unloading": {
-        "file": "estate/hydraulics.wav",
-        "contactFile": "estate/timber.wav"
-      }
-    },
     "sounds": {
       "Wind": {
         "file": "estate/canopy.wav"

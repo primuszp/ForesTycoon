@@ -13,15 +13,22 @@ internal static class AudioContent
             return string.IsNullOrWhiteSpace(configured) ? Path.Combine(AppContext.BaseDirectory, "Assets", "Licensed", "Audio") : configured;
         }
     }
-    internal static PcmWave Read(string root, string relative)
+    /// <summary>Music is streamed to the device, so a track may be longer than a preloaded effect.</summary>
+    internal const int MaxTrackBytes = 256 * 1024 * 1024;
+    internal static bool Exists(string root, string relative) => File.Exists(Locate(root, relative));
+    internal static PcmWave Read(string root, string relative, int limit = PcmWave.MaxFileBytes)
+    {
+        using var stream = File.OpenRead(Locate(root, relative));
+        return PcmWave.Read(stream, limit);
+    }
+    private static string Locate(string root, string relative)
     {
         PresentationBindings.ValidateAssetPath(relative, ".wav");
         // "Library/…" sounds come from the content library, whatever the audio folder is.
         string path = relative.StartsWith(ContentFiles.Library, StringComparison.Ordinal) ? ContentFiles.Find(relative) : Path.Combine(root, relative);
         if (!File.Exists(path) && relative.StartsWith("estate/", StringComparison.Ordinal))
             path = Path.Combine(AppContext.BaseDirectory, "Assets", "Audio", relative);
-        using var stream = File.OpenRead(path);
-        return PcmWave.Read(stream);
+        return path;
     }
     internal static PcmWave TryRead(string root, string relative, string eventId, Action<string> log)
     {

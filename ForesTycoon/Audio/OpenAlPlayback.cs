@@ -29,6 +29,26 @@ internal sealed class OpenAlPlayback(bool keepCurrent = false) : IDisposable
         catch { Close(); throw; }
     }
 
+    internal static void CheckError()
+    {
+        var error = AL.GetError();
+        if (error != ALError.NoError) throw new InvalidOperationException($"OpenAL: {error}");
+    }
+
+    internal readonly struct ContextLease(ALContext previous, bool changed) : IDisposable
+    {
+        public void Dispose() { if (changed) ALC.MakeContextCurrent(previous); }
+    }
+
+    internal ContextLease Activate()
+    {
+        CheckThread();
+        var previous = ALC.GetCurrentContext();
+        bool changed = previous != Context;
+        if (changed && !ALC.MakeContextCurrent(Context)) throw new InvalidOperationException("Cannot activate audio context.");
+        return new(previous, changed);
+    }
+
     private void CheckThread()
     {
         if (Environment.CurrentManagedThreadId != thread) throw new InvalidOperationException("Audio belongs to the window thread.");

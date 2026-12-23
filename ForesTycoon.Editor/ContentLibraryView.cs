@@ -15,11 +15,6 @@ namespace ForesTycoon.Editor;
 /// <summary>The Könyvtár page: browse the content library, look at a model, listen to a sound and give it a role in the game.</summary>
 internal sealed class ContentLibraryView(PresentationSession session, EditorPageContext context) : IDisposable
 {
-    private static readonly Dictionary<string, string> SoundNames = new(StringComparer.Ordinal) {
-        ["Wind"] = "Szél", ["Rain"] = "Eső", ["Spring"] = "Tavasz", ["Summer"] = "Nyár", ["Autumn"] = "Ősz", ["Winter"] = "Tél", ["Thunder"] = "Mennydörgés", ["Deer"] = "Szarvas",
-        ["truck.driving"] = "Teherautó: menet", ["truck.loading"] = "Teherautó: rakodás", ["truck.unloading"] = "Teherautó: ürítés",
-        ["harvester.driving"] = "Harveszter: menet", ["harvester.felling"] = "Harveszter: fakitermelés", ["harvester.unloading"] = "Harveszter: lerakás",
-        ["forwarder.driving"] = "Forwarder: menet", ["forwarder.loading"] = "Forwarder: rakodás", ["forwarder.unloading"] = "Forwarder: ürítés" };
     private static readonly (string Key, string Name)[] Machines = { ("harvester", "Harveszter"), ("forwarder", "Forwarder") };
 
     private int group;
@@ -223,13 +218,21 @@ internal sealed class ContentLibraryView(PresentationSession session, EditorPage
         foreach (string id in profile.Sounds.Keys.Concat(profile.MachineSounds.Keys)) {
             bool ambient = profile.Sounds.ContainsKey(id);
             string now = ambient ? profile.Sounds[id].File : profile.MachineSounds[id].File;
-            if (!ImGui.Selectable($"{SoundNames.GetValueOrDefault(id, id)}  ({(now.Length == 0 ? "alap" : Path.GetFileName(now))})", now == selected)) continue;
+            if (!ImGui.Selectable($"{SoundBookView.LoopNames.GetValueOrDefault(id, id)}  ({(now.Length == 0 ? "alap" : Path.GetFileName(now))})", now == selected)) continue;
             string file = selected;
             if (context.Try(() => session.Edit(p => {
                 if (ambient) p.Sounds[id] = p.Sounds[id] with { File = file, Enabled = true };
                 else p.MachineSounds[id] = p.MachineSounds[id] with { File = file, Enabled = true };
-            }))) context.SetMessage($"{SoundNames.GetValueOrDefault(id, id)}: {Path.GetFileName(file)}");
+            }))) context.SetMessage($"{SoundBookView.LoopNames.GetValueOrDefault(id, id)}: {Path.GetFileName(file)}");
         }
+        void Append(string key, string name, string[] now, Action<PresentationBindings, string[]> write)
+        {
+            string file = selected;
+            if (ImGui.Selectable($"{name}  ({now.Length} fájl)##{key}", now.Contains(file)) && !now.Contains(file) && context.Try(() => session.Edit(p => write(p, now.Append(file).ToArray()))))
+                context.SetMessage($"{name}: hozzáadva {Path.GetFileName(file)}");
+        }
+        foreach (var e in GameSounds.Events) Append(e.Key, e.Name, profile.EventSounds[e.Key].Files, (p, files) => p.EventSounds[e.Key] = profile.EventSounds[e.Key] with { Files = files, Enabled = true });
+        foreach (var m in MusicMoods.All) Append("music:" + m.Key, "Zene: " + m.Name, profile.Music.Mood(m.Key).Tracks, (p, files) => p.Music.Moods[m.Key] = profile.Music.Mood(m.Key) with { Tracks = files, Enabled = true });
         ImGui.EndCombo();
     }
 

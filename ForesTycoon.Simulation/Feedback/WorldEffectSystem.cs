@@ -10,6 +10,8 @@ namespace ForesTycoon.Effects
         private readonly WorldEffect[] active = new WorldEffect[MaxActiveEffects];
         private readonly IReadOnlyList<WorldEffect> view;
         private int start, count;
+        /// <summary>Every effect since the world started; presentation tells the new ones by it.</summary>
+        internal long Spawned { get; private set; }
         internal long DroppedEffects { get; private set; }
         internal long CpuPayloadBytes => (long)active.Length * System.Runtime.CompilerServices.Unsafe.SizeOf<WorldEffect>();
         internal WorldEffectSystem() => view = new ActiveView(this);
@@ -40,7 +42,7 @@ namespace ForesTycoon.Effects
         {
             if (!Enum.IsDefined(kind)) throw new ArgumentOutOfRangeException(nameof(kind));
             if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z)) throw new ArgumentOutOfRangeException(nameof(position));
-            var effect = new WorldEffect(kind, position, lifetimeSeconds);
+            var effect = new WorldEffect(kind, position, lifetimeSeconds); Spawned++;
             if (count == MaxActiveEffects) { active[start] = effect; start = (start + 1) % MaxActiveEffects; DroppedEffects++; }
             else { active[(start + count) % MaxActiveEffects] = effect; count++; }
         }

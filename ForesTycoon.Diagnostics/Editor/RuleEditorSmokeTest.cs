@@ -145,6 +145,10 @@ namespace ForesTycoon.Editor
                     (() => editor.ShowVehicle(0, VehicleGeometryView.GeometryLayoutTab), "vehicle-layout-reset"),
                     (() => editor.Show(EditorPage.Parameters), "world-parameters"),
                     (() => editor.Show(EditorPage.Presentation), "world-presentation"),
+                    (() => editor.ShowSounds("drama"), "sounds-drama"),
+                    (() => editor.ShowSounds("forest.treefall"), "sounds-treefall"),
+                    (() => editor.ShowSounds("truck.driving"), "sounds-truck"),
+                    (() => editor.ShowSounds(SoundBookView.MusicSettings), "sounds-music"),
                     (() => Require(editor.ShowLibrary(ContentGroup.Own, "Assets/Models/rail-engine.glb") == null, "Library model failed."), "library-own"),
                     (() => { string file = ContentLibrary.Files(ContentGroup.Bought, ContentFiles.Root).FirstOrDefault(f => f.EndsWith("/harvester_vehicle_001.glb", StringComparison.Ordinal));
                         Require(editor.ShowLibrary(ContentGroup.Bought, file) == null, "Library machine failed."); }, "library-bought"),

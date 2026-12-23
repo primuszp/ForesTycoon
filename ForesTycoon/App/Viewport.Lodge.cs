@@ -366,7 +366,7 @@ namespace ForesTycoon
                 else missionProgress.Add(m);
                 if (missionStates.TryGetValue(m.Goal.Id, out var before) && before != m.State && m.State != MissionState.Active)
                     AddJournal((m.State == MissionState.Reached ? "Küldetés teljesítve: " : "Küldetés lejárt: ") + m.Goal.Title,
-                        m.State == MissionState.Reached ? HudTheme.Good : HudTheme.Bad);
+                        m.State == MissionState.Reached ? HudTheme.Good : HudTheme.Bad, sound: m.State == MissionState.Reached ? GameSounds.MissionReached : GameSounds.MissionFailed);
                 missionStates[m.Goal.Id] = m.State;
             }
         }
@@ -392,13 +392,16 @@ namespace ForesTycoon
         /// <param name="tile">Where it happened; the entry then takes the camera there when clicked (−1: nowhere).</param>
         /// <param name="key">A standing notice: a later entry with the same key rewrites it in place instead of adding a row.</param>
         /// <param name="act">One-click action of the entry (instead of the camera flight); the entry is spent once clicked.</param>
-        private void AddJournal(string text, NVec4 colour, int tile = -1, string key = null, string hint = null, Action act = null)
+        private void AddJournal(string text, NVec4 colour, int tile = -1, string key = null, string hint = null, Action act = null, string sound = null)
         {
             int existing = key == null ? -1 : journal.FindIndex(e => e.Key == key);
             if (existing >= 0) {
                 journal[existing] = journal[existing] with { Text = text, Tile = tile, Hint = hint, Act = act };
                 return;
             }
+            // A standing notice sounds when it first appears; a fire has its own sound.
+            if (sound == null && key != null && key != "fire") sound = GameSounds.Notice;
+            if (sound != null) presenter.Audio.Raise(sound);
             journal.Insert(0, new(text, colour, frameClock.TotalTimeSeconds, world.Environment != null ? CalendarText() : "", tile, key, hint, act));
             if (journal.Count > JournalLimit) journal.RemoveAt(journal.Count - 1);
         }

@@ -29,7 +29,8 @@ internal sealed partial class RuleEditorView
             new(EditorPage.Missions, "Küldetések", GameIcon.Calendar, "A pálya céljai: amit a játék a futó világ értékeiből ellenőriz."),
             new(EditorPage.Vehicles, "Járművek", GameIcon.Truck, "Járművenként: tengelyelrendezés, modellkötés, pályapróba és üzemi adatok; a tűzoltóautó üzemi adatai."),
             new(EditorPage.Parameters, "Számok", GameIcon.Speedometer, "Minden hangolható szám téma szerint, az utak burkolatmátrixával."),
-            new(EditorPage.Presentation, "Hang és animáció", GameIcon.Graphics, "A modellek animációi és a játék hangjai: kötés, előnézet, hangerő."),
+            new(EditorPage.Sounds, "Hangok és zene", GameIcon.Play, "Melyik eseményre, járműre és hangulatra mi szóljon: hangok és háttérzenei listák."),
+            new(EditorPage.Presentation, "Hang és animáció", GameIcon.Graphics, "A modellek animációi, a hangok távolsága és időzítése."),
             new(EditorPage.Content, "Könyvtár", GameIcon.Load, "A külső tartalomkönyvtár: modellek, textúrák és hangok megnézése, meghallgatása és kötése."),
         }),
         ("Szabályok", new NavEntry[] {
@@ -121,6 +122,7 @@ internal sealed partial class RuleEditorView
             case EditorPage.Vehicles: tuningEditor.VehiclesTab(world); break;
             case EditorPage.Parameters: tuningEditor.ParametersTab(world); break;
             case EditorPage.Presentation: tuningEditor.PresentationTab(world); break;
+            case EditorPage.Sounds: soundEditor.Draw(); break;
             case EditorPage.Content: libraryEditor.Draw(); break;
             case EditorPage.Rules: ruleWorkspace.Draw(world); break;
             case EditorPage.Relations: RelationsPage(world); break;
@@ -307,7 +309,7 @@ internal sealed partial class RuleEditorView
         Vec2 origin = ImGui.GetWindowPos();
         draw.AddLine(origin, origin + new Vec2(ImGui.GetWindowWidth(), 0), EditorStyle.U(EditorStyle.Hairline));
 
-        if (ImGui.Button("Élő dioráma")) { tuningEditor.StopAudition(); libraryEditor.StopAudio(); ShowWorldPreview = true; }
+        if (ImGui.Button("Élő dioráma")) { tuningEditor.StopAudition(); libraryEditor.StopAudio(); soundEditor.StopAudio(); ShowWorldPreview = true; }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Nagyítás a görgővel, pásztázás a középső gombbal.");
         ImGui.SameLine(0, 8);
         // Test world clock.

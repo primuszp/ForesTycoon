@@ -63,25 +63,8 @@ internal sealed partial class OpenAlAudioOutput : IAmbientOutput, ISpatialOutput
         }
     }
 
-    private static void CheckError()
-    {
-        var error = AL.GetError();
-        if (error != ALError.NoError) throw new InvalidOperationException($"OpenAL: {error}");
-    }
-
-    private readonly struct ContextLease(ALContext previous, bool changed) : IDisposable
-    {
-        public void Dispose() { if (changed) ALC.MakeContextCurrent(previous); }
-    }
-
-    private ContextLease Activate()
-    {
-        if (Environment.CurrentManagedThreadId != thread) throw new InvalidOperationException("Audio belongs to the window thread.");
-        var previous = ALC.GetCurrentContext();
-        bool changed = previous != context;
-        if (changed && !ALC.MakeContextCurrent(context)) throw new InvalidOperationException("Cannot activate audio context.");
-        return new(previous, changed);
-    }
+    private static void CheckError() => OpenAlPlayback.CheckError();
+    private OpenAlPlayback.ContextLease Activate() => playback.Activate();
 
     public void SetLoop(AmbientCue cue, float gain) => SetEventGain(cue, gain);
     public void SetEventGain(AmbientCue cue, float gain)

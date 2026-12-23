@@ -44,10 +44,14 @@ public sealed class PresentationBindings
         ["Autumn"] = new(), ["Winter"] = new(), ["Thunder"] = new(),
         ["Deer"] = new() { MinimumDelay = 20, DelayRange = 45 }
     };
+    /// <summary>Game event → one-shot sounds, for the events the project changes.</summary>
+    public Dictionary<string, EventSoundBinding> EventSounds { get; set; } = new(StringComparer.Ordinal);
+    public MusicBinding Music { get; set; } = new();
     public PresentationBindings Clone() => new() { WildlifeModel = WildlifeModel, MotionRoot = MotionRoot,
         Animations = new(Animations, StringComparer.Ordinal), Sounds = new(Sounds, StringComparer.Ordinal),
         ActorAnimations = new(ActorAnimations, StringComparer.Ordinal), MachineSounds = new(MachineSounds, StringComparer.Ordinal), SpatialVoiceLimit = SpatialVoiceLimit,
-        MachineModels = Rules.MachineModels.Copy(MachineModels), SceneModels = new(SceneModels, StringComparer.Ordinal) };
+        MachineModels = Rules.MachineModels.Copy(MachineModels), SceneModels = new(SceneModels, StringComparer.Ordinal),
+        EventSounds = new(EventSounds, StringComparer.Ordinal), Music = Music with { Moods = new(Music.Moods, StringComparer.Ordinal) } };
 
     private static readonly HashSet<string> animationKeys = new(new PresentationBindings().Animations.Keys, StringComparer.Ordinal);
     private static readonly HashSet<string> soundKeys = new(new PresentationBindings().Sounds.Keys, StringComparer.Ordinal);
@@ -57,6 +61,8 @@ public sealed class PresentationBindings
         ActorBindingDefaults.Validate(this);
         Rules.MachineModels.Validate(MachineModels);
         Rules.SceneModels.Validate(SceneModels);
+        GameSounds.Validate(EventSounds);
+        (Music ?? throw new InvalidDataException("Hiányzó zenebeállítás.")).Validate();
         ValidateAssetPath(WildlifeModel, ".glb");
         if (MotionRoot == null || MotionRoot.Length > 256) throw new InvalidDataException("Hibás animációs gyökérnév.");
         if (Animations == null || Sounds == null || Animations.Count != animationKeys.Count || Sounds.Count != soundKeys.Count
@@ -100,6 +106,11 @@ public sealed class PresentationProfile
     public int SpatialVoiceLimit => data.SpatialVoiceLimit;
     public IReadOnlyDictionary<string, MachineModelBinding> MachineModels { get; }
     public IReadOnlyDictionary<string, SceneModelBinding> SceneModels { get; }
+    /// <summary>Every game event, with the shipped sounds where the project has none of its own.</summary>
+    public IReadOnlyDictionary<string, EventSoundBinding> EventSounds { get; }
+    public MusicBinding Music => data.Music;
+    public string EventRevision { get; }
+    public string MusicRevision { get; }
     public string ModelRevision { get; }
     public string SpatialRevision { get; }
     public string Revision { get; }
@@ -109,19 +120,24 @@ public sealed class PresentationProfile
     {
         if (source == null) throw new InvalidDataException("Hiányzó megjelenítési kötések.");
         source.Validate(); data = source.Clone();
+        foreach (var (key, sound) in ActorBindingDefaults.AddedSounds()) data.MachineSounds.TryAdd(key, sound);
         Animations = new ReadOnlyDictionary<string, AnimationEventBinding>(data.Animations);
         Sounds = new ReadOnlyDictionary<string, SoundEventBinding>(data.Sounds);
         ActorAnimations = new ReadOnlyDictionary<string, ActorAnimationBinding>(data.ActorAnimations);
         MachineSounds = new ReadOnlyDictionary<string, SpatialSoundBinding>(data.MachineSounds);
         MachineModels = new ReadOnlyDictionary<string, MachineModelBinding>(data.MachineModels);
         SceneModels = new ReadOnlyDictionary<string, SceneModelBinding>(data.SceneModels);
+        EventSounds = new ReadOnlyDictionary<string, EventSoundBinding>(GameSounds.Events.ToDictionary(e => e.Key,
+            e => data.EventSounds.GetValueOrDefault(e.Key, e.Default), StringComparer.Ordinal));
+        EventRevision = JsonSerializer.Serialize(data.EventSounds.OrderBy(p => p.Key, StringComparer.Ordinal));
+        MusicRevision = JsonSerializer.Serialize(new { Settings = data.Music with { Moods = new() }, Moods = data.Music.Moods.OrderBy(p => p.Key, StringComparer.Ordinal) });
         ModelRevision = JsonSerializer.Serialize(data.MachineModels.OrderBy(p => p.Key, StringComparer.Ordinal)
             .Select(p => new { p.Key, p.Value.File, Bones = p.Value.Bones.OrderBy(b => b.Key, StringComparer.Ordinal) }));
         SpatialRevision = JsonSerializer.Serialize(new { data.SpatialVoiceLimit, Sounds = data.MachineSounds.OrderBy(p => p.Key, StringComparer.Ordinal) });
         AnimationRevision = JsonSerializer.Serialize(new { data.WildlifeModel, data.MotionRoot,
             Animations = data.Animations.OrderBy(p => p.Key, StringComparer.Ordinal) });
         SoundRevision = JsonSerializer.Serialize(data.Sounds.OrderBy(p => p.Key, StringComparer.Ordinal));
-        Revision = AnimationRevision + SoundRevision + SpatialRevision + ModelRevision + JsonSerializer.Serialize(data.SceneModels.OrderBy(p => p.Key, StringComparer.Ordinal)) + JsonSerializer.Serialize(data.ActorAnimations.OrderBy(p => p.Key, StringComparer.Ordinal));
+        Revision = AnimationRevision + SoundRevision + EventRevision + MusicRevision + SpatialRevision + ModelRevision + JsonSerializer.Serialize(data.SceneModels.OrderBy(p => p.Key, StringComparer.Ordinal)) + JsonSerializer.Serialize(data.ActorAnimations.OrderBy(p => p.Key, StringComparer.Ordinal));
     }
     public PresentationBindings Capture() => data.Clone();
     public static PresentationProfile Default { get; } = new(new());

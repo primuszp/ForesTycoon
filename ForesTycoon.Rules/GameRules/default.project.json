@@ -45,63 +45,65 @@
     },
     "machineSounds": {
       "truck.driving": {
-        "file": "",
+        "file": "estate/diesel.wav",
         "enabled": true,
         "gain": 0.5,
         "referenceDistance": 5,
         "maxDistance": 150
       },
       "truck.loading": {
-        "file": "",
+        "file": "estate/hydraulics.wav",
         "enabled": true,
         "gain": 0.5,
         "referenceDistance": 5,
         "maxDistance": 150
       },
       "truck.unloading": {
-        "file": "",
+        "file": "estate/hydraulics.wav",
         "enabled": true,
         "gain": 0.5,
         "referenceDistance": 5,
         "maxDistance": 150
       },
       "harvester.driving": {
-        "file": "",
+        "file": "estate/diesel.wav",
         "enabled": true,
         "gain": 0.5,
         "referenceDistance": 5,
         "maxDistance": 150
       },
       "harvester.felling": {
-        "file": "",
+        "file": "estate/saw.wav",
         "enabled": true,
         "gain": 0.5,
         "referenceDistance": 5,
         "maxDistance": 150
       },
       "harvester.unloading": {
-        "file": "",
+        "file": "estate/hydraulics.wav",
         "enabled": true,
         "gain": 0.5,
         "referenceDistance": 5,
         "maxDistance": 150
       },
       "forwarder.driving": {
-        "file": "",
+        "file": "estate/diesel.wav",
         "enabled": true,
         "gain": 0.5,
         "referenceDistance": 5,
         "maxDistance": 150
       },
       "forwarder.loading": {
-        "file": "",
+        "file": "estate/hydraulics.wav",
+        "contactFile": "estate/timber.wav",
         "enabled": true,
         "gain": 0.5,
         "referenceDistance": 5,
         "maxDistance": 150
       },
       "forwarder.unloading": {
-        "file": "",
+        "file": "estate/hydraulics.wav",
+        "contactFile": "estate/timber.wav",
         "enabled": true,
         "gain": 0.5,
         "referenceDistance": 5,

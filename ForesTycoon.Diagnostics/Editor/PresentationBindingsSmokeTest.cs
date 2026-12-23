@@ -112,6 +112,8 @@ internal static class PresentationBindingsSmokeTest
             Require(!document.Presentation.ActorAnimations["truck.wheels"].Enabled, "Actor checkbox did not persist.");
             Click("actors.header"); Click("spatial.header"); Click("spatial.truck.driving");
             Click("spatial.truck.driving.file");
+            Draw(() => { ImGui.GetIO().AddKeyEvent(selectModifier, true); ImGui.GetIO().AddKeyEvent(ImGuiKey.A, true); });
+            Draw(() => { ImGui.GetIO().AddKeyEvent(ImGuiKey.A, false); ImGui.GetIO().AddKeyEvent(selectModifier, false); });
             foreach (char c in "preview.wav") Draw(() => ImGui.GetIO().AddInputCharacter(c));
             Draw(() => ImGui.GetIO().AddKeyEvent(ImGuiKey.Enter, true));
             Draw(() => ImGui.GetIO().AddKeyEvent(ImGuiKey.Enter, false));

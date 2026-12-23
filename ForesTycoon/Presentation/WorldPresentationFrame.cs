@@ -18,6 +18,8 @@ internal sealed class WorldPresentationFrame
     internal GameTuning Tuning { get; private set; }
     internal EnvironmentSample Environment { get; private set; }
     internal AmbientState Ambience { get; private set; }
+    /// <summary>Set by the presenter once the frame's events are known.</summary>
+    internal bool Drama { get; set; }
     internal Vector3 Listener { get; private set; }
     internal Matrix4 Orientation { get; private set; }
     internal RenderContext View { get; private set; }
@@ -40,6 +42,7 @@ internal sealed class WorldPresentationFrame
         if (Map.TryGetDrivingSurfaceZ(at.X, at.Y, out float z))
             at = origin + direction * ((z - origin.Z) / direction.Z);
         Listener = at;
+        WorldEventWatcher.Collect(world, at, emitters);
         Environment = world.PresentationEnvironment;
         Ambience = new(Environment.WindSpeed, Environment.LiquidRainRate, Environment.Preset == WeatherPreset.Storm,
             Environment.YearFraction, world.PresentationDeer,

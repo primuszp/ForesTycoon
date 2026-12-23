@@ -12,6 +12,13 @@ internal static class ContentLibrary
 {
     internal static readonly string[] Labels = { "Megvásárolt modellek", "Átalakított modellek", "Saját modellek", "Saját textúrák", "Hangok" };
 
+    /// <summary>The game's own machine and forest sounds, shipped beside it.</summary>
+    internal static string[] OwnSounds()
+    {
+        string folder = ContentFiles.Find("Assets/Audio/estate", null);
+        return Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*.wav").Select(f => "estate/" + Path.GetFileName(f)).Order(StringComparer.Ordinal).ToArray() : Array.Empty<string>();
+    }
+
     /// <summary>The files of a group in name order. A file the library lacks is listed from beside the game.</summary>
     internal static string[] Files(ContentGroup group, string root)
     {

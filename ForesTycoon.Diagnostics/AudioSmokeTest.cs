@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using ForesTycoon.Audio;
 
@@ -80,9 +81,53 @@ internal static class AudioSmokeTest
             }
             if (OpenTK.Audio.OpenAL.ALC.GetCurrentContext() != previousContext)
                 throw new InvalidOperationException("Closing the shared mixer changed the previous context.");
+            Music(root);
             Thread.Sleep(150);
-            Console.WriteLine("Audio smoke passed: eight ambient cues, spatial pool, stable loops, pause/resume, interleaved contexts and cleanup.");
+            Console.WriteLine("Audio smoke passed: eight ambient cues, spatial pool, stable loops, pause/resume, interleaved contexts, music, event sounds and cleanup.");
         }
         finally { Directory.Delete(root, recursive: true); }
+    }
+
+    /// <summary>Real streaming: a track ends, a missing one is reported, a pause holds it, and an event sounds once read.</summary>
+    private static void Music(string root)
+    {
+        static void Require(bool ok, string what) { if (!ok) throw new InvalidOperationException(what); }
+        static bool Until(Func<bool> done, Action step) { for (int i = 0; i < 200; i++) { step(); if (done()) return true; Thread.Sleep(10); } return false; }
+        using var playback = new OpenAlPlayback(keepCurrent: true);
+        using (var music = new OpenAlMusicOutput(playback, root, _ => { })) {
+            void Step() => music.Update(.01, .2f, true);
+            music.Play("tone.wav", 1, 0); Require(music.Playing, "Music did not start.");
+            for (int i = 0; i < 30; i++) { music.Update(.01, .2f, false); Thread.Sleep(10); }
+            Require(music.Playing, "Paused music ran on.");
+            Require(Until(() => !music.Playing, Step) && music.Failed == null, "A finished track kept playing.");
+            music.Play("missing.wav", 1, 0);
+            Require(Until(() => music.Failed == "missing.wav", Step) && !music.Playing, "A missing track was not reported.");
+        }
+        using (var shots = new OpenAlOneShotOutput(playback, root, _ => { })) {
+            shots.Play("tone.wav", .1f, null); shots.Play("tone.wav", .1f, new(3, 0, 0));
+            Require(shots.Busy && Until(() => !shots.Busy, shots.Update), "Event sounds did not finish.");
+            shots.Play("missing.wav", .1f, null);
+            Require(Until(() => shots.Problem != null, shots.Update) && !shots.Busy, "A missing event sound was not skipped.");
+        }
+        if (ContentFiles.Root == null) { Console.WriteLine("No content library: the shipped sound list was not checked."); return; }
+        var profile = Rules.PresentationProfile.Default; var missing = new List<string>();
+        foreach (string file in profile.EventSounds.Values.SelectMany(e => e.Files).Concat(Rules.MusicMoods.All.SelectMany(m => m.Default.Tracks))
+            .Concat(profile.MachineSounds.Values.Select(m => m.File).Where(f => f.Length > 0)).Distinct())
+            try { AudioContent.Read(root, file, AudioContent.MaxTrackBytes); }
+            catch (Exception e) when (e is IOException or InvalidDataException) { missing.Add($"{file}: {e.Message}"); }
+        Require(missing.Count == 0, "Shipped sounds the library lacks: " + string.Join("; ", missing));
+        using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(9, 42), enableRendering: false);
+        using var player = new WorldAudioPlayer(playsMusic: true) { Master = .05f };
+        var camera = new IsometricCamera(); var frame = new WorldPresentationFrame();
+        frame.Capture(world, new RenderContext(0, 1f / 60, 0, 0, 0, 0, false, false, 0, camera.Tilt, camera.Yaw, -20, -20, 20, 20), camera.CreateViewMatrix(), false);
+        void Mix() => player.Update(frame, .02, true);
+        Mix(); Require(player.NowPlaying is { Mood: not "drama" }, "The game started without music.");
+        Console.WriteLine("Calm: " + player.NowPlaying);
+        for (int i = 0; i < 40; i++) { Mix(); Thread.Sleep(20); }
+        frame.Drama = true; player.Raise(Rules.GameSounds.FireStarts);
+        Require(Until(() => player.NowPlaying is { Mood: "drama" }, Mix), "A fire did not change the music.");
+        for (int i = 0; i < 40; i++) { Mix(); Thread.Sleep(20); }
+        Console.WriteLine("Fire: " + player.NowPlaying);
+        Console.WriteLine("Every shipped event sound and music track reads from the content library.");
     }
 }

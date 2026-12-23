@@ -40,6 +40,7 @@ namespace ForesTycoon
         private void ShowToast(string text, NVec4 color, int tile = -1)
         {
             AddJournal(text, color, tile);
+            if (color == HudTheme.Bad) presenter.Audio.Raise(GameSounds.Refused);
             recentToast = journal[0];
         }
 
@@ -48,7 +49,10 @@ namespace ForesTycoon
             if (imgui == null) return;
 
             float scale = DpiScale;
+            // Last frame's hovered control: ImGui knows it before this frame is laid out.
+            bool overControl = ImGui.IsAnyItemHovered();
             imgui.Update(Width, Height, FramebufferWidth, FramebufferHeight, new NVec2(scale, scale), frameClock.DeltaTimeSeconds);
+            if (overControl && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) presenter.Audio.Raise(GameSounds.Click);
             (windowsOpenLastFrame, windowsOpenThisFrame) = (windowsOpenThisFrame, windowsOpenLastFrame);
             windowsOpenThisFrame.Clear();
             ImGui.BeginDisabled(ruleProjectLink.HandoffPending || worldLoad.Pending);
