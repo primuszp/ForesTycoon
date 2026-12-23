@@ -262,6 +262,7 @@ uniform mat4 model, camera, light_matrix;
 uniform float outline_width;
 out vec3 world, smooth_normal;
 out vec4 tint, light_position;
+flat out vec3 eye;
 " + OpenGlForestGrowthShader.Shader + @"
 void main() {
 #if SURFACE_KIND == 1 || SURFACE_KIND == 2 || SURFACE_KIND == 8
@@ -273,7 +274,7 @@ void main() {
     smooth_normal = mat3(transpose(inverse(model))) * n;
     tint = forestTint(color);
 #endif
-    world = p.xyz; light_position = light_matrix * p;
+    world = p.xyz; light_position = light_matrix * p; eye = " + OpenGlModelSurface.Eye + @";
     gl_Position = camera * p;
 #if SURFACE_KIND == 6
     // Every crown triangle belongs to one individual. Reject a bare crown
@@ -285,6 +286,7 @@ void main() {
 " + OpenGlForestGrowthShader.FragmentShader + OpenGlForestGrowthShader.LodMaskShader + @"
 in vec3 world, smooth_normal;
 in vec4 tint, light_position;
+flat in vec3 eye;
 out vec4 output_color;
 uniform sampler2DArray materials;
 uniform sampler2DShadow shadow_map;
@@ -326,7 +328,7 @@ float shadow(vec3 n) {
         + left.x * right.y * texture(shadow_map, vec3(a.x, b.y, z))
         + right.x * right.y * texture(shadow_map, vec3(b, z))) / 9.0;
 }
-" + OpenGlBarkShader.Noise + OpenGlWeatherShading.Functions + OpenGlBarkShader.Pattern + @"
+" + OpenGlBarkShader.Noise + OpenGlWeatherShading.Functions + OpenGlBarkShader.Pattern + OpenGlModelSurface.Functions + @"
 vec3 foliagePattern(int code, vec3 c, vec3 w, vec3 n){
     // Species-specific, mipmapped leaf/needle clusters. Triplanar sampling follows the
     // whole rounded crown without UV seams; geometry keeps its original silhouette.
@@ -375,7 +377,7 @@ void main() {
     vec3 n = length(face)>0.000001 ? normalize(face) : vec3(0,0,1);
     if(!gl_FrontFacing) n = -n;
     if((kind == 5 || kind == 6 || kind == 4 || kind == 9 || kind == 10 || (kind == 1 && curved_ground != 0)) && length(smooth_normal)>0.1) n = normalize(smooth_normal);
-    if(kind == 1 || kind == 3 || kind == 7 || kind == 8 || kind >= 11) { if(n.z<0) n=-n; }
+    if(kind == 1 || kind == 3 || kind == 7 || kind == 8 || (kind >= 11 && kind != 16)) { if(n.z<0) n=-n; }
     vec3 base = pow(max(tint.rgb,vec3(0)),vec3(2.2));
     int species_code = (kind == 5 || kind == 6) ? int(tint.a*255.0 + 0.5) - 246 : 0;
     int crown_species = kind == 6 ? int(tint.a*255.0 + 0.5) - 224 : 0;
@@ -390,7 +392,7 @@ void main() {
         if(kind == 1 && ground_active != 0) detail = groundDetail(uv) / 0.84;
         detail *= 0.94 + materialPatch * 0.1;
         if(kind == 6) detail = 0.94 + 0.1 * texture(materials,vec3(world.xy/2.5,0)).r;
-        if(kind == 4 || kind == 9) detail = 1;
+        if(kind == 4 || kind == 9 || kind == 16) detail = 1;
         if(kind == 10) detail = 0.88 + 0.16*surfaceNoise2(vec2(world.x+world.y,world.z)*12);
         if(kind == 2) detail *= 0.92 + 0.08*sin(world.z*1.8 + materialPatch*2);
         // Gravel pebbles read at road scale: a finer repeat than the generic ground patterns.
@@ -408,6 +410,10 @@ void main() {
         }
     }
     base *= detail;
+    // Vehicles move through the world, so only what stands still can carry a pattern laid out in it.
+    ModelMaterial material = ModelMaterial(0.0,0.0,0.0);
+    bool crafted = textured != 0 && (kind == 4 || kind == 16);
+    if(crafted) base = modelDetail(base, world, n, kind == 16 ? 1.0 : 0.0, 1.0, material);
     // Rounded banks: the sward thins and dries on the steeper faces, so a slope reads as a bank, not a shadow band.
     bool rounded = kind == 1 && curved_ground != 0;
     if(rounded) base = mix(base, base*vec3(1.16,1.0,0.74), smoothstep(0.95,0.72,n.z)*(0.35+0.3*materialPatch));
@@ -449,7 +455,7 @@ void main() {
         if(kind == 12) snow *= 0.48;
         puddle *= 1-snow;
         vec3 snowColor=mix(vec3(0.70,0.79,0.86),vec3(0.91,0.94,0.97),clamp(depth*0.5,0,1));
-        if(kind==1||kind==3||kind==8||kind>=11){
+        if(kind==1||kind==3||kind==8||(kind>=11&&kind!=16)){
             float ripple=dot(world.xy,vec2(-0.35,1))*1.5+surfaceNoise2(world.xy*0.12)*4;
             n=normalize(n+vec3(0.35,-1,0)*cos(ripple)*snow*min(depth,2)*0.28);
             snowColor*=0.93+0.07*cos(ripple);
@@ -461,7 +467,9 @@ void main() {
         vec3 ambient = mix(vec3(0.62,0.70,0.79),vec3(0.76,0.81,0.88),climate.x);
         // Wrapped sun and a sky that sees less of a steep face: soft, modelled light on the rounded relief.
         if(rounded) { direct = max((dot(n,sun)+0.3)/1.3,0); ambient *= 0.84+0.16*n.z; }
-        vec3 sunlight = mix(vec3(0.62,0.55,0.43),vec3(0.13,0.14,0.15),climate.x);
+        // The colours of these faces come with a little shade of their own.
+        if(crafted) ambient *= modelAmbient(n) * 1.25;
+        vec3 sunlight = mix(vec3(0.62,0.55,0.43),vec3(0.13,0.14,0.15),climate.x) * (crafted ? 1.3 : 1.0);
         // Beer-Lambert transmittance of a moving, layered coverage field.
         if (direct > 0) {
             float transmission = weatherCloudTransmission(world, sun, climate.x, storm);
@@ -469,9 +477,15 @@ void main() {
             direct *= (rounded ? mix(1.0, shadow(n), 0.7) : shadow(n)) * transmission;
         }
         base *= ambient * sky_tint * weatherStormAmbient(storm) + sunlight * sun_tint * direct;
+        if(crafted) {
+            // Rain adds a shine; snow covers it.
+            material.gloss = clamp(material.gloss + wetness*0.25, 0.0, 1.0) * (1.0-snow); material.glass *= 1.0-snow;
+            float open = dot(n,sun) > 0 ? direct / max(dot(n,sun),0.001) : 0.0;
+            base = modelShine(base, material, kind == 16 ? world : vec3(0), n, eye, sun, sunlight * sun_tint * open, ambient * sky_tint * weatherStormAmbient(storm));
+        }
         base += vec3(0.65,0.75,1) * flash * (0.35+max(n.z,0)*0.65);
     }
-    if(lit != 0 && (kind == 4 || kind == 9 || kind == 10)) {
+    if(lit != 0 && !crafted && (kind == 4 || kind == 9 || kind == 10)) {
         // Readable form without applying terrain texture to the vehicle paint.
         float edge = pow(1-abs(dot(n,normalize(vec3(0,-0.7,0.7)))),3);
         base += edge * vec3(0.025,0.032,0.04);

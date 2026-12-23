@@ -104,6 +104,19 @@ public class ModelRenderBackendTests
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]    // the Textures option switches the material effects too
+    [InlineData(false, true, false)]    // animals and logs keep their own look
+    public void OnlyCraftedModelsGetAMaterial(bool crafted, bool textures, bool expected)
+    {
+        var model = Model(); var backend = new RecordingBackend();
+        using var renderer = new AnimatedModelRenderer(model, backend) { Crafted = crafted };
+        using var active = new RenderEnvironment(new GraphicsBackendTests.RecordingGraphicsBackend()).Activate();
+        renderer.Draw(model.CreatePose(), Matrix4.Identity, new GraphicsSettings { Textures = textures });
+        Assert.Equal(expected, backend.Frame.Scene.Crafted);
+    }
+
     private static ModelRenderFrame Frame() => new(new ModelSceneParameters(Matrix4.Identity,
         Matrix4.Identity, new Vector4(0.2f), 30, 45, true, false, false, true), true, 0.01f);
 

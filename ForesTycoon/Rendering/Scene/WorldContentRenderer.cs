@@ -52,6 +52,7 @@ namespace ForesTycoon
         internal void DrawMills(Terrain terrain,ForestryLogistics logistics,GraphicsSettings settings,double seconds=0,ForesTycoon.Rules.PresentationProfile profile=null)
         {
             if (logistics == null) return;
+            ForestMachineRenderer.SetKind(SurfaceKind.Structure);
             railways.Draw(terrain, logistics, settings, seconds, profile);
             float width = DioramaScale.SawmillWidth(terrain.TileWidth, terrain.TileHeight);
             bool sawmills = false;

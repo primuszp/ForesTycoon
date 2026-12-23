@@ -53,7 +53,7 @@ namespace ForesTycoon
                 else if (name == "knee_2") boom = i;
                 else if (name == "trailer") trailer = i;
             }
-            var result = new MachineModel { Model = model, Renderer = new AnimatedModelRenderer(model), Pose = model.CreatePose(),
+            var result = new MachineModel { Model = model, Renderer = new AnimatedModelRenderer(model) { Crafted = true }, Pose = model.CreatePose(),
                 Rig = new ForwarderCraneRig(model), Processor = new ProcessorHeadRig(model), Wheels = wheels.ToArray(), LeftWheel = left.ToArray(), Crane = crane, Boom = boom, Trailer = trailer,
                 RearNodes = new bool[model.Nodes.Length] };
             result.Pose.Evaluate(null, 0);
@@ -155,9 +155,15 @@ namespace ForesTycoon
                 Yard(depot.Position, tile);
                 // One truck fills the front of the yard; the others are in the hall.
                 if (logistics.Trucks.Exists(truck => truck.Home == depot && truck.Phase == TruckPhase.Parked))
+                {
+                    SetKind(SurfaceKind.Vehicle);
                     VehicleRenderer.DrawParked(terrain, ParkingBay(terrain, depot, 2), 0);
+                    SetKind(SurfaceKind.Structure);
+                }
             }
         }
+
+        internal static void SetKind(SurfaceKind kind) { if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = kind; }
 
         private static void Yard(Vector3 position, float tile)
         {
@@ -189,8 +195,10 @@ namespace ForesTycoon
                     }
                     else if (!ForesterPose(terrain, forester, out at, out heading)) continue;
                     if (terrain.TryGetVisualGround(at.X, at.Y, out float z)) at.Z = z + 0.02f;
+                    SetKind(SurfaceKind.Vehicle);
                     DrawOffRoadCar(at, heading, forester.Phase == ForesterPhase.Working, settings, profile);
                 }
+                SetKind(SurfaceKind.Structure);
             }
         }
 
@@ -262,8 +270,10 @@ namespace ForesTycoon
             frameSettings = settings; CraneOutOfReach = false;
             var probe = RenderPipeline.PassProbe;
             probe?.Invoke("forest-machines.depots", true);
+            SetKind(SurfaceKind.Structure);
             DrawDepots(terrain, logistics, settings, profile);
             DrawOffices(terrain, logistics, settings, profile);
+            SetKind(SurfaceKind.Vehicle);
             probe?.Invoke("forest-machines.depots", false);
             foreach (var truck in logistics.Trucks)
                 if (truck.Upkeep.Broken && truck.Vehicle != null)

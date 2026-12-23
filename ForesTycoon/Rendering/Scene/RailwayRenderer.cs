@@ -65,12 +65,15 @@ internal sealed class RailwayRenderer : IDisposable
 
             (Bound(ref boundEngine, profile, ForesTycoon.Rules.SceneModels.RailEngine) ?? (textured ? engine : null) ?? (ownEngine ??= Own("rail-engine"))).Draw(front, settings);
             (Bound(ref boundWagon, profile, ForesTycoon.Rules.SceneModels.RailWagon) ?? (textured ? wagon : null) ?? (ownWagon ??= Own("rail-wagon"))).Draw(rear, settings);
+            // The load moves with the wagon.
+            ForestMachineRenderer.SetKind(SurfaceKind.Vehicle);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
                 Couple(front.Body, rear.Body);
                 Timber(rear.Body, line.Timber / RailLine.Capacity, line.Grades.Total.MeanDiameter);
                 if (line.Supply is { } goods) Pallets(rear.Body, -.33f, .33f, .125f, .148f, .16f, line.Cargo / RailLine.Capacity, Tint(goods));
             });
+            ForestMachineRenderer.SetKind(SurfaceKind.Structure);
         }
     }
 

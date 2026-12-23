@@ -9,6 +9,8 @@ namespace ForesTycoon.Models
         private readonly IModelRenderBackend backend;
         private readonly ModelDrawOrder drawOrder;
         private bool disposed;
+        /// <summary>A building or a machine: its plain colours are drawn as wood, metal, paint and glass.</summary>
+        internal bool Crafted { get; init; }
 
         // Ownership of an injected backend transfers to this renderer.
         internal AnimatedModelRenderer(AnimatedGlbModel model, IModelRenderBackend backend = null)
@@ -35,7 +37,7 @@ namespace ForesTycoon.Models
             var scene = new ModelSceneParameters(shadow ? visuals.ShadowCamera : RenderDevice.ViewProjection,
                 visuals?.ShadowCamera ?? Matrix4.Identity, visuals?.Atmosphere ?? Vector4.Zero,
                 settings.SunAzimuth, settings.SunElevation, settings.Enhanced && settings.Lighting,
-                !shadow && visuals?.ShadowsReady == true, shadow, sourceMaterial, visuals?.WeatherMotion ?? Vector4.Zero);
+                !shadow && visuals?.ShadowsReady == true, shadow, sourceMaterial, visuals?.WeatherMotion ?? Vector4.Zero, Crafted && settings.Textures);
             var frame = new ModelRenderFrame(scene, settings.Enhanced && settings.Textures,
                 !shadow && settings.Enhanced && settings.ModelOutlines ? outlineWorldWidth : 0);
             Draw(pose, transform, frame, sharedState);

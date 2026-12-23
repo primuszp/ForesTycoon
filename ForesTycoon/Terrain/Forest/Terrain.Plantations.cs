@@ -92,7 +92,9 @@ namespace ForesTycoon
                 if (!mesh.Fenced) continue;
                 // Upright and solid, unlike the ground decals it is drawn among.
                 using var solid = RenderDevice.CreateStateScope().Enable(RenderCapability.DepthTest).DepthWrite(true).PolygonOffset(0, 0);
+                ForestMachineRenderer.SetKind(SurfaceKind.Structure);
                 mesh.Fences.DrawArray();
+                ForestMachineRenderer.SetKind(SurfaceKind.Plain);
             }
             bool SameArea(int u, int v, int area) => data.CheckTile(u, v)
                 && forest.TryGetPlantation(data.GetTile(u, v).Id, out var plot) && plot.AreaId == area;

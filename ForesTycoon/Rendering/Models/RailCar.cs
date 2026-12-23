@@ -34,7 +34,7 @@ internal sealed class RailCar : IDisposable
             if (axles.Length > 0) pivots[i] = Vector3.TransformPosition(new(axles.Average(), 0, 0), shape).X;
         }
         pose = Model.CreatePose();
-        renderer = new AnimatedModelRenderer(Model);
+        renderer = new AnimatedModelRenderer(Model) { Crafted = true };
     }
 
     internal void Draw(in RailwayTrack.CarPose car, GraphicsSettings settings)

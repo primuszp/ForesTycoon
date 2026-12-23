@@ -95,7 +95,7 @@ namespace ForesTycoon.Models
                 restCentre = Vector3.TransformPosition(restCentre, turn);
             }
             opaqueRigid = Array.TrueForAll(Model.Meshes, m => m.Skin < 0 && m.Alpha == AnimatedGlbModel.AlphaMode.Opaque);
-            renderer=new AnimatedModelRenderer(Model);
+            renderer=new AnimatedModelRenderer(Model) { Crafted = !centerHeight }; // everything but the fish stands on the ground
         }
         internal IModelRenderBatch BeginBatch()=>renderer.BeginBatch();
         internal void Draw(Matrix4 placement,IShadingSettings settings,IModelRenderBatch sharedState=null)

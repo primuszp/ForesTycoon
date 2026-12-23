@@ -139,7 +139,7 @@ internal sealed class ContentLibraryView(PresentationSession session, EditorPage
             Matrix4 camera = Matrix4.CreateTranslation(-(low + high) * .5f) * Matrix4.CreateScale(scale) * Matrix4.CreateRotationZ(yaw)
                 * Matrix4.CreateRotationX(pitch - MathF.PI / 2) * Matrix4.CreateOrthographic(2.1f * PreviewTarget.Width / PreviewTarget.Height / zoom, 2.1f / zoom, -10, 10);
             target.Render(() => renderer.Draw(pose, Matrix4.CreateRotationX(MathF.PI / 2),
-                new ModelRenderFrame(new(camera, Matrix4.Identity, Vector4.Zero, 45, 55, true, false, false, true), true, 0)));
+                new ModelRenderFrame(new(camera, Matrix4.Identity, Vector4.Zero, 45, 55, true, false, false, true, Crafted: true), true, 0)));
         }
         catch (Exception e) when (e is InvalidOperationException or NotSupportedException) { error = e.Message; return; }
         Vec2 room = ImGui.GetContentRegionAvail();

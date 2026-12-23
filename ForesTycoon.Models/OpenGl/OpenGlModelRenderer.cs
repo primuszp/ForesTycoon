@@ -66,6 +66,7 @@ namespace ForesTycoon.Models.OpenGl
                 GL.Uniform3(GlProgram.Uniform(shader,"sun_tint"),ForesTycoon.Rendering.Daylight.Current.SunTint);
                 GL.Uniform3(GlProgram.Uniform(shader,"sky_tint"),ForesTycoon.Rendering.Daylight.Current.SkyTint);
                 GL.Uniform1(GlProgram.Uniform(shader,"lit"),scene.Lit?1:0);
+                GL.Uniform1(GlProgram.Uniform(shader,"crafted"),scene.Crafted?1:0);
                 GL.Uniform1(GlProgram.Uniform(shader,"shadowed"),scene.Shadowed?1:0);
                 GL.Uniform1(GlProgram.Uniform(shader,"shadow_map"),1);
                 GL.Uniform1(GlProgram.Uniform(shader,"albedo"),4);

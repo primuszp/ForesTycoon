@@ -61,7 +61,11 @@ namespace ForesTycoon
             });
             // Solid, unlike the rest: its far side must not show through.
             using (RenderDevice.CreateStateScope().DepthWrite(true))
+            {
+                ForestMachineRenderer.SetKind(SurfaceKind.Vehicle);
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => { foreach (var truck in disasters.Trucks) Truck(truck, WorldScale.RoadMetre, time); });
+                ForestMachineRenderer.SetKind(SurfaceKind.Plain);
+            }
             DisasterElementsDrawn = disasters.Fires.Count + swarms + disasters.Trucks.Count;
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () => {
                 DynamicPrimitiveBatch.Color4(Color.FromArgb(200, 176, 214, 240));

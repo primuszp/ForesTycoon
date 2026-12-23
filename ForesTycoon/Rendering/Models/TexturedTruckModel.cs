@@ -66,7 +66,7 @@ namespace ForesTycoon
         internal TexturedTruckModel(string path)
         {
             model = AnimatedGlbModel.Load(path);
-            renderer = new AnimatedModelRenderer(model);
+            renderer = new AnimatedModelRenderer(model) { Crafted = true };
             pose = model.CreatePose();
             pose.Evaluate(null, 0);
             rest = (Matrix4[])pose.World.Clone();

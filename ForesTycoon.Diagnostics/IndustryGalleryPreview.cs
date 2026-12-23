@@ -57,8 +57,9 @@ namespace ForesTycoon
                 const float span = columns * spacing, tall = span / 2 * rowHeight / width;
                 using var visuals = new SurfaceVisualRenderer(new GraphicsSettings {
                     Shadows = false, Weather = false, Fog = false, Textures = true }, new WeatherVisualState());
-                RenderDevice.Visuals = visuals; visuals.BeginFrame();
-                visuals.Kind = SurfaceKind.Plain;
+                RenderDevice.Visuals = visuals; foreach (int _ in visuals.PrepareWork()) { }
+                visuals.BeginFrame();
+                visuals.Kind = SurfaceKind.Structure;
                 for (int i = 0; i < labels.Length; i++)
                 {
                     Vector3 at = along * (i % columns);
