@@ -29,9 +29,6 @@ namespace ForesTycoon.Rendering
         /// </summary>
         internal const float SawmillFootprintFill = 0.90f;
 
-        /// <summary>Upward stretch of the sawmill: its plot cannot grow, but it has to stand well above a truck.</summary>
-        internal const float SawmillHeight = 1.3f;
-
         /// <summary>Uniform scale applied to the imported elk (raw model: ≈2.3 long, ≈2.4 tall).</summary>
         internal const float Elk = WildlifeSystem.BodyScale;
 

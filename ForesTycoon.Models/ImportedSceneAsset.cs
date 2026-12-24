@@ -24,8 +24,7 @@ namespace ForesTycoon.Models
         /// the tall core of the model (the building itself), not to low props scattered around
         /// it, and those props are pulled inward so nothing spills onto neighbouring tiles.
         /// </param>
-        /// <param name="height">Stretches the model upwards.</param>
-        public ImportedSceneAsset(string path,float width,bool centerHeight=false,float footprint=0, IReadOnlySet<string> omitNodes=null, float height=1)
+        public ImportedSceneAsset(string path,float width,bool centerHeight=false,float footprint=0, IReadOnlySet<string> omitNodes=null)
         {
             if (!float.IsFinite(width) || width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
             if (!float.IsFinite(footprint) || footprint < 0) throw new ArgumentOutOfRangeException(nameof(footprint));
@@ -85,10 +84,10 @@ namespace ForesTycoon.Models
                     max = Vector3.ComponentMax(max, b.Max + delta);
                 }
             }
-            Normalization=axis*Matrix4.CreateTranslation(-center)*Matrix4.CreateScale(scale,scale,scale*height);
-            Size = (max - min) * scale * new Vector3(1, 1, height);
-            restCentre = ((min + max) * .5f - center) * scale * new Vector3(1, 1, height);
-            restRadius = ((max - min) * new Vector3(1, 1, height)).Length * .5f * scale + .05f;
+            Normalization=axis*Matrix4.CreateTranslation(-center)*Matrix4.CreateScale(scale);   // one scale on every axis: a model keeps its own proportions
+            Size = (max - min) * scale;
+            restCentre = ((min + max) * .5f - center) * scale;
+            restRadius = (max - min).Length * .5f * scale + .05f;
             if(centerHeight&&max.Y-min.Y>max.X-min.X) {
                 var turn = Matrix4.CreateRotationZ(-MathF.PI/2);
                 Normalization *= turn;

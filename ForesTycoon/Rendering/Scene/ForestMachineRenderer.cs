@@ -139,7 +139,7 @@ namespace ForesTycoon
             {
                 depotTried = true;
                 if (File.Exists(ContentFiles.Find("Assets/Licensed/depot.glb")))
-                    depotModel = new ImportedSceneAsset(ContentFiles.Find("Assets/Licensed/depot.glb"), tile * 1.9f, height: 1.9f); // a truck fits through the door
+                    depotModel = new ImportedSceneAsset(ContentFiles.Find("Assets/Licensed/depot.glb"), tile * 1.9f);
             }
             foreach (var depot in logistics.Depots)
             {
