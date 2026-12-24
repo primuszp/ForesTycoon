@@ -651,9 +651,10 @@ namespace ForesTycoon
             return 1 - WithSnow(tile, Math.Clamp(condition, 0, 1));
         }
 
-        private double TravelTimeFactor(int tile, float grade, float forwarderFill, float rut)
+        // The extraction road (dirt) is the forest machine's own ground, as good to it as a trail; a truck crawls on it.
+        private double TravelTimeFactor(int tile, float grade, float forwarderFill, float rut, bool truck = false)
         {
-            double paving = !terrain.IsRoadTile(tile) ? 1 : PavedSurface(tile) switch { RoadSurface.Asphalt => 1.15, RoadSurface.Dirt => .8, _ => 1 };
+            double paving = !terrain.IsRoadTile(tile) ? 1 : PavedSurface(tile) switch { RoadSurface.Asphalt => 1.15, RoadSurface.Dirt => truck ? .8 : 1, _ => 1 };
             double rutPenalty = loadedRutDelay * forwarderFill * rut;
             double factor = (1 + uphillDelay * Math.Max(0, grade) + (surfaceDelay + rutPenalty) * SurfaceLoss(tile, rut)) / paving;
             return OverlandOnly(tile) ? factor * Tuning[Tune.OverlandCost] : factor;

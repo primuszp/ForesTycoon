@@ -634,7 +634,7 @@ namespace ForesTycoon
             }
             if (tool == TerrainEditTool.Road) {
                 if (panelWidth > 640) ImGui.SameLine(panelWidth - 330);
-                SurfaceButton(RoadPaving.Dirt, GameIcon.DirtRoad, "Földút",
+                SurfaceButton(RoadPaving.Dirt, GameIcon.DirtRoad, "Kiszállítóút (földút)",
                     $"Két keréknyom, középen fű. Építés: {RoadCosts.Build(RoadPaving.Dirt, world.Tuning):0} eFt/csempe; esőben a talaj korlátozza.");
                 ImGui.SameLine();
                 SurfaceButton(RoadPaving.Macadam, GameIcon.Macadam, "Makadám",
@@ -698,7 +698,7 @@ namespace ForesTycoon
                     CompartmentToolButton();
                     break;
                 case Verb.Produce:
-                    ToolIcon(GameIcon.Harvest, TerrainEditTool.HarvestForest, "Kitermelés", "7", "Kattintással a teljes erdőrészletet, húzással téglalapot jelölsz ki. A processzor dönt és sarangol, a forwarder a rakodóra hord; nyom kell az útig.");
+                    ToolIcon(GameIcon.Harvest, TerrainEditTool.HarvestForest, "Kitermelés", "7", "Kattintással a teljes erdőrészletet, húzással téglalapot jelölsz ki. A processzor kivágja és a legközelebbi rakásra hordja a fát. Nyom mellől forwarder viszi ki az út melletti felső rakodóra, onnan teherautó az üzembe.");
                     ToolIcon(GameIcon.SkidTrail, TerrainEditTool.SkidTrail, "Közelítő nyom", "0",
                         "Húzással jelöld ki a nyomot az úttól a vágásig: ezen jár a processzor és a forwarder. Csak keréknyom: használat nélkül benő.");
                     ToolIcon(GameIcon.SkidTrailRemove, TerrainEditTool.SkidTrailRemove, "Nyom törlése", "", "Húzással megszünteti a közelítő nyomot.");

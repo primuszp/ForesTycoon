@@ -78,7 +78,7 @@ sealed partial class Viewport
         $"Feltár: +{o.Tiles * world.TileArea / 10000:0.#} ha · {HudTheme.Timber(o.Timber)} élőfa" + (o.Compartments > 0 ? $" · +{o.Compartments} részlet" : "");
 
     private static string SurfaceName(RoadPaving surface) => surface switch {
-        RoadPaving.Asphalt => "Aszfaltút", RoadPaving.Dirt => "Földút", _ => "Makadámút"
+        RoadPaving.Asphalt => "Aszfaltút", RoadPaving.Dirt => "Kiszállítóút", _ => "Makadámút"
     };
 
     /// <summary>Tiles as the player thinks of them: metres along the stroke.</summary>

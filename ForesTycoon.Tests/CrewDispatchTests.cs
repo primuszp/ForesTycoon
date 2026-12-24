@@ -276,6 +276,7 @@ public sealed class CrewDispatchTests
         Assert.False(l.IsRoadLanding(pile.Tile));
 
         Assert.True(l.AssignTruck(l.Trucks.Single(), pile, l.Mills[0].TileId), l.Status);
+        Assert.Contains("forwarderrel", l.Status);   // told, not forbidden
         Assert.True(l.Trucks.Single().OnHaul);
         Assert.False(l.PileAwaitsForwarder);
     }

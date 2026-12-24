@@ -15,7 +15,7 @@ namespace ForesTycoon
             float fill = kind == "forwarder" && capacity > 0 ? Math.Clamp(cargo / capacity, 0, 1) : 0;
             // A level crossing may make the driver wait for a train: it costs like a detour of three more tiles.
             float crossing = terrain.RailEdges(to) != RoadEdge.None ? 4 : 1;
-            return (float)(cost * crossing * TravelTimeFactor(to, grade, fill, terrain.IsRoadTile(to) ? 0 : (float)damage));
+            return (float)(cost * crossing * TravelTimeFactor(to, grade, fill, terrain.IsRoadTile(to) ? 0 : (float)damage, kind == "truck"));
         }
         internal System.Collections.Generic.IEnumerable<int> TruckPathWork(FleetTruck truck, int from, int to, WorkResult<(int[] Path, float Cost)> result, float load = 0, System.Collections.Generic.HashSet<int> delayed = null)
             => terrain.FindNetworkPathWork(from, to, result,
