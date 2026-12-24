@@ -9,6 +9,10 @@ namespace ForesTycoon
     {
         private ImportedSceneAsset mill, localMill, fish;
         private bool checkedLocalMill;
+        // The library's models for the source plants, in the order of their kinds: pit, chemical works, mine.
+        private static readonly string[] sourceFiles = ["crusher_001.glb", "liquid_storage_001.glb", "loading_belt_001.glb"];
+        private readonly ImportedSceneAsset[] sourceModels = new ImportedSceneAsset[3];
+        private readonly bool[] sourceTried = new bool[3];
         private readonly RailwayRenderer railways = new();
         private readonly BoundSceneModels bound = new();
         internal static ImportedSceneAsset LoadLocal(string file, float width, float footprint = 0)
@@ -62,9 +66,18 @@ namespace ForesTycoon
                     if (works.Condition >= 1) continue;
                 }
                 string role = building.Kind switch { ForestIndustry.PaperMill => ForesTycoon.Rules.SceneModels.PaperMill,
-                    ForestIndustry.PowerPlant => ForesTycoon.Rules.SceneModels.PowerPlant, _ => ForesTycoon.Rules.SceneModels.Sawmill };
+                    ForestIndustry.PowerPlant => ForesTycoon.Rules.SceneModels.PowerPlant, ForestIndustry.KaolinPit => ForesTycoon.Rules.SceneModels.KaolinPit,
+                    ForestIndustry.ChemicalWorks => ForesTycoon.Rules.SceneModels.ChemicalWorks, ForestIndustry.CoalMine => ForesTycoon.Rules.SceneModels.CoalMine,
+                    _ => ForesTycoon.Rules.SceneModels.Sawmill };
                 if (bound.Draw(profile, role, building.Position, new Vector2(width), settings) > 0) continue;
-                if (building.Kind is ForestIndustry.PaperMill or ForestIndustry.PowerPlant)
+                if (building.Product != null) {
+                    int kind = building.Kind - ForestIndustry.KaolinPit;
+                    bool library = settings.Enhanced && settings.Textures;
+                    if (library && !sourceTried[kind]) { sourceModels[kind] = LoadLocal(sourceFiles[kind], width); sourceTried[kind] = true; }
+                    if (library && sourceModels[kind] is { } source) { using var batch = source.BeginBatch(); source.DrawStatic(building.Position, settings, batch); }
+                    else ForestMachineRenderer.DrawIndustrialBuilding(building, terrain.TileWidth);
+                }
+                else if (building.Kind is ForestIndustry.PaperMill or ForestIndustry.PowerPlant)
                     ForestMachineRenderer.DrawIndustrialBuilding(building, terrain.TileWidth);
                 else sawmills = true;
             }
@@ -115,6 +128,6 @@ namespace ForesTycoon
                 }
             });
         }
-        public void Dispose(){fish?.Dispose();mill?.Dispose();localMill?.Dispose();bound.Dispose();railways.Dispose();}
+        public void Dispose(){fish?.Dispose();mill?.Dispose();localMill?.Dispose();foreach(var source in sourceModels)source?.Dispose();bound.Dispose();railways.Dispose();}
     }
 }

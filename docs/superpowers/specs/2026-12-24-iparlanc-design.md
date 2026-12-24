@@ -12,21 +12,21 @@ el kell hordani. Ez a kör a forrást teszi a térképre; a meglévő ellátás 
 1. **Három forrásüzem** új üzemfajtaként: Kaolinbánya, Vegyiüzem, Szénbánya. A pályaszerkesztő lerakhatja,
    a játékos megépítheti (a meglévő üzemépítéssel: ár, építőanyag, építési idő, fenntartás).
 2. **Termelés véges készletig.** A forrás idővel termel a tárolási határig (`industry.storageLimit`); ha nem
-   hordják el, megáll. Az ütem hangolható (`SourceOutput`, egység/s).
+   hordják el, megáll. Az ütem egyelőre rögzített érték a kódban (`SourceOutput`, egység/s).
 3. **A közúti ellátás a forrásból indul**, ha van olyan működő forrás, amelynek készlete fedezi a rendelést:
    a fuvar a forrás rakodójától megy, a beszerzési ár elmarad, csak a fuvardíj marad. Ha nincs ilyen forrás,
    minden a régi: a telephelyről jön, beszerzési áron.
 4. **Kisvasút a forrástól az üzemig.** Forrásüzem mellől indított vonal a forrás áruját viszi annak az üzemnek,
    amelynek receptje kéri; ingyen rakodik, a be nem fért maradék visszakerül a forrás készletébe. Készterméket
    nem hoz vissza (az a telephelyi vonat dolga).
-5. **Látszik:** az üzempanel mutatja a forrás készletét és ütemét, a fogadó üzem gombja megmondja, honnan jön
+5. **Látszik:** az üzempanel mutatja a forrás készletét és azt, ha megtelt, a fogadó üzem gombja megmondja, honnan jön
    az áru; a forrás saját modellt kap a modellkönyvtárból, tartalékformával.
 
 ## Nem cél
 
 - Térképi vevők a késztermékre (C változat), saját flotta tetszőleges áruval (B változat).
 - A forrás kimerülése, több termék egy forrásból, árváltozás.
-- Új szabályképlet (hook): a meglévő `industry.*` képletek és egy új hangolóérték elég.
+- Új szabályképlet (hook): a meglévő `industry.*` képletek elegek. Hangolóérték sem készül: egy új kulcs öt helyen kérne bejegyzést.
 
 ## Kudarc volna
 

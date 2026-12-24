@@ -17,7 +17,8 @@ internal static class ContentManifest
 
     /// <summary>Purchased files the renderers ask for by name; a test keeps this in step with the literals in the code.</summary>
     internal static IReadOnlyList<string> NamedInCode { get; } = new[] {
-            "depot.glb", "log-001.glb", "locomotive_002.glb", "train_platform_003.glb", "log-truck-textured.glb", "building_004.glb", "building_009.glb" }
+            "depot.glb", "log-001.glb", "locomotive_002.glb", "train_platform_003.glb", "log-truck-textured.glb", "building_004.glb", "building_009.glb",
+            "crusher_001.glb", "liquid_storage_001.glb", "loading_belt_001.glb" }
         .Concat(ForestMachineRenderer.PileShapes.Select(shape => shape.File)).Select(file => Licensed + file)
         // The ambient sound pack: the package script also takes the clips this manifest names.
         .Append(Licensed + "Audio/manifest.json").ToArray();

@@ -7,7 +7,8 @@ internal static class IndustryPanel
 {
     internal static string CargoName(IndustrySupply cargo) => cargo switch { IndustrySupply.ConstructionMaterials => "Építőanyag", IndustrySupply.Labour => "Munkaerő",
         IndustrySupply.Kaolin => "Kaolin", IndustrySupply.Chemicals => "Vegyszer", _ => "Szén" };
-    internal static string ProductName(ForestIndustry kind) => kind switch { ForestIndustry.PaperMill => "Papír", ForestIndustry.PowerPlant => "Erőművi teljesítés", _ => "Fűrészáru" };
+    internal static string ProductName(ForestIndustry kind) => kind switch { ForestIndustry.PaperMill => "Papír", ForestIndustry.PowerPlant => "Erőművi teljesítés",
+        ForestIndustry.KaolinPit => "Kaolin", ForestIndustry.ChemicalWorks => "Vegyszer", ForestIndustry.CoalMine => "Szén", _ => "Fűrészáru" };
 
     internal static void Draw(SimulationWorld world, Sawmill mill)
     {
@@ -29,7 +30,13 @@ internal static class IndustryPanel
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("Az éves kereslet fölötti fát az üzem olcsóbban veszi át. A keret március 1-jén újraindul.");
         }
         string product = ProductName(mill.Kind);
-        ImGui.TextUnformatted($"{product} · {stock.Output:F1} egység");
+        int storage = (int)world.Logistics.Gameplay.Evaluate("industry.storageLimit");
+        if (mill.Product != null) {
+            int held = (int)Math.Floor(stock.Output - stock.Shipped);
+            ImGui.TextUnformatted($"{product} · készlet {held} / {storage} egység{(held >= storage ? " · megtelt, a termelés áll" : "")}");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("A készletet bérfuvar vagy innen induló kisvasút viszi az árut használó üzembe. Beszerzési ára nincs, csak a fuvar kerül pénzbe.");
+        }
+        else ImGui.TextUnformatted($"{product} · {stock.Output:F1} egység");
         foreach (var cargo in Enum.GetValues<IndustrySupply>()) {
             if (!mill.Accepts(cargo)) continue;
             if (cargo == IndustrySupply.Export) {
@@ -37,7 +44,9 @@ internal static class IndustryPanel
                 continue;
             }
             if (ImGui.SmallButton($"{CargoName(cargo)} +{world.Logistics.ContractSize} ({(cargo == IndustrySupply.ConstructionMaterials ? mill.Works.MaterialNeeded : stock.SupplyLevel(cargo))})")) world.QueueIndustrySupply(mill.TileId, cargo);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Szerződéses közúti ellátás a telephelyről. A beszerzési árat és a fuvardíjat a szabályprojekt számolja.");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(world.Logistics.Mills.Exists(m => m.Product == cargo && m.SourceStock >= world.Logistics.ContractSize)
+                ? "A térképi forrásüzemből jön, ha út vezet onnan: beszerzési ára nincs, csak a fuvardíj."
+                : "Szerződéses közúti ellátás a telephelyről. A beszerzési árat és a fuvardíjat a szabályprojekt számolja.");
         }
         if (mill.Kind == ForestIndustry.PaperMill || mill.Works != null) {
             ImGui.TextUnformatted($"Átadott késztermék {stock.Shipped} · egyenleg {world.Balance:F1} eFt");

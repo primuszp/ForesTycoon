@@ -963,13 +963,13 @@ namespace ForesTycoon
             });
         }
 
-        /// <summary>Paper mill (plaster halls, pulp silos) or biomass power plant (brick boiler house, stack, chip heap).</summary>
+        /// <summary>Paper mill (plaster halls, pulp silos) or biomass power plant (brick boiler house, stack, chip heap). A source plant without its library model borrows one of the two.</summary>
         internal static void DrawIndustrialBuilding(Sawmill plant, float tile)
         {
             var frame = Matrix4.CreateScale(tile) * Matrix4.CreateTranslation(plant.Position);
             if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(plant.Position, tile * 2)) return;
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
-                ModelParts.Put(frame, plant.Kind == ForestIndustry.PowerPlant ? "power-plant" : "paper-mill"));
+                ModelParts.Put(frame, plant.Kind is ForestIndustry.PowerPlant or ForestIndustry.CoalMine ? "power-plant" : "paper-mill"));
         }
 
         public void Dispose()

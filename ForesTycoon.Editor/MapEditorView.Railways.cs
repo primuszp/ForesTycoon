@@ -26,8 +26,8 @@ internal sealed partial class MapEditorView
         railwayEdit = index;
     }
 
-    private static int RailwayStart(GameWorld world, int tile) => world.Logistics.DepotAt(tile)?.TileId ?? tile;
-    private static string StartName(GameWorld world, int tile) => $"{(world.Logistics.DepotAt(tile) != null ? "Telephely" : "Rakodó")} #{tile}";
+    private static int RailwayStart(GameWorld world, int tile) => world.Logistics.SupplyYard(tile)?.TileId ?? tile;
+    private static string StartName(GameWorld world, int tile) => $"{world.Logistics.SourceAt(tile)?.Kind.Label() ?? (world.Logistics.DepotAt(tile) != null ? "Telephely" : "Rakodó")} #{tile}";
 
     private string RailwayStartProblem(GameWorld world, int tile)
     {
@@ -38,7 +38,7 @@ internal sealed partial class MapEditorView
         if (index >= 0 && index != railwayEdit) return "Innen már indul kisvasút. Áthelyezéshez válaszd ki a vonalat a listán.";
         if (index < 0 && world.Logistics.Railways.Exists(line => line.From == tile))
             return "Ezt a kiindulópontot a rögzített jelenet egyik vonala használja.";
-        if (world.Logistics.DepotAt(tile) == null && world.Logistics.StackAt(tile) == null && !world.Logistics.CanPlaceStack(tile))
+        if (world.Logistics.SupplyYard(tile) == null && world.Logistics.StackAt(tile) == null && !world.Logistics.CanPlaceStack(tile))
             return "Válassz telephelyet, rakodót vagy szabad csempét egy út vagy közelítőnyom mellett.";
         return null;
     }
@@ -151,7 +151,7 @@ internal sealed partial class MapEditorView
             DrawTrain(draw, line);
             if (!lit) continue;
             FootprintOutline(draw, line.To, EditorStyle.TextBright, 3);
-            if (world.Logistics.DepotAt(line.From) != null) FootprintOutline(draw, line.From, EditorStyle.TextBright, 3);
+            if (world.Logistics.SupplyYard(line.From) != null) FootprintOutline(draw, line.From, EditorStyle.TextBright, 3);
         }
         foreach (var stack in world.Logistics.Stacks) {
             Vec2 p = TileCentre(stack.Tile);
@@ -171,7 +171,7 @@ internal sealed partial class MapEditorView
         if (railwayStart < 0) {
             problem = RailwayStartProblem(world, hovered);
             int start = RailwayStart(world, hovered);
-            bool existing = world.Logistics.StackAt(start) != null || world.Logistics.DepotAt(start) != null;
+            bool existing = world.Logistics.StackAt(start) != null || world.Logistics.SupplyYard(start) != null;
             ImGui.SetTooltip(problem ?? (existing ? $"{StartName(world, start)} · Kattints a kijelöléshez." : $"Új rakodó #{hovered} · Kattints a kijelöléshez."));
         } else {
             var mill = world.Logistics.MillAt(hovered);

@@ -17,13 +17,13 @@ public sealed record SceneModelBinding
 
 public static class SceneModels
 {
-    public const string Sawmill = "sawmill", PaperMill = "paper-mill", PowerPlant = "power-plant", Office = "office", Depot = "depot",
+    public const string Sawmill = "sawmill", PaperMill = "paper-mill", PowerPlant = "power-plant", KaolinPit = "kaolin-pit", ChemicalWorks = "chemical-works", CoalMine = "coal-mine", Office = "office", Depot = "depot",
         ForesterCar = "forester-car", RailEngine = "rail-engine", RailWagon = "rail-wagon";
     public const double SmallestScale = .25, LargestScale = 4;
 
     /// <summary>A role without a binding keeps the game's own drawing.</summary>
     public static IReadOnlyList<(string Key, string Name)> Roles { get; } = new[] {
-        (Sawmill, "Fűrésztelep"), (PaperMill, "Papírgyár"), (PowerPlant, "Erőmű"), (Office, "Erdészet"), (Depot, "Telephely"),
+        (Sawmill, "Fűrésztelep"), (PaperMill, "Papírgyár"), (PowerPlant, "Erőmű"), (KaolinPit, "Kaolinbánya"), (ChemicalWorks, "Vegyiüzem"), (CoalMine, "Szénbánya"), (Office, "Erdészet"), (Depot, "Telephely"),
         (ForesterCar, "Erdész autója"), (RailEngine, "Mozdony"), (RailWagon, "Vasúti kocsi") };
 
     /// <summary>Railway vehicles always face along the rails.</summary>

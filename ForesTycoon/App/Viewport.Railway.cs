@@ -204,6 +204,7 @@ sealed partial class Viewport
     private string StationName(int id) => world.Logistics.StackAt(id) is { } stack
         ? $"Rakodóállomás · Sarang #{stack.Id}"
         : world.Logistics.DepotAt(id) != null ? $"Telephely-állomás · #{id}"
+        : world.Logistics.SourceAt(id) is { } source ? $"Forrásállomás · {source.Kind.Label()} #{id}"
         : world.Logistics.CompartmentAt(id) is { } parcel ? $"Rakodóállomás · Erdőrészlet #{parcel.Number} új sarangja" : $"Fogadóállomás · Üzem #{id}";
 
     private int StationOptions(int tile, Span<int> targets)
