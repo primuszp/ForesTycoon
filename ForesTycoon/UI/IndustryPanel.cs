@@ -8,7 +8,7 @@ internal static class IndustryPanel
     internal static string CargoName(IndustrySupply cargo) => cargo switch { IndustrySupply.ConstructionMaterials => "Építőanyag", IndustrySupply.Labour => "Munkaerő",
         IndustrySupply.Kaolin => "Kaolin", IndustrySupply.Chemicals => "Vegyszer", _ => "Szén" };
     internal static string ProductName(ForestIndustry kind) => kind switch { ForestIndustry.PaperMill => "Papír", ForestIndustry.PowerPlant => "Erőművi teljesítés",
-        ForestIndustry.KaolinPit => "Kaolin", ForestIndustry.ChemicalWorks => "Vegyszer", ForestIndustry.CoalMine => "Szén", _ => "Fűrészáru" };
+        ForestIndustry.KaolinPit => "Kaolin", ForestIndustry.ChemicalWorks => "Vegyszer", ForestIndustry.CoalMine => "Szén", ForestIndustry.PrintWorks => "Papír", _ => "Fűrészáru" };
 
     internal static void Draw(SimulationWorld world, Sawmill mill)
     {
@@ -36,11 +36,18 @@ internal static class IndustryPanel
             ImGui.TextUnformatted($"{product} · készlet {held} / {storage} egység{(held >= storage ? " · megtelt, a termelés áll" : "")}");
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("A készletet bérfuvar vagy innen induló kisvasút viszi az árut használó üzembe. Beszerzési ára nincs, csak a fuvar kerül pénzbe.");
         }
+        else if (mill.Buys != null) {
+            int open = (int)Math.Floor(stock.Output - stock.Shipped);
+            ImGui.TextUnformatted($"{product} · még {open} / {storage} egységet vesz át{(open == 0 ? " · most nem vásárol" : "")}");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Az eladási bérfuvar ide hozza a terméket, ha a kereslet fedezi a szállítmányt. A vevő {ForestryLogistics.BuyerPremium - 1:P0} felárat fizet a telephelyi árhoz képest.");
+        }
         else ImGui.TextUnformatted($"{product} · {stock.Output:F1} egység");
         foreach (var cargo in Enum.GetValues<IndustrySupply>()) {
             if (!mill.Accepts(cargo)) continue;
             if (cargo == IndustrySupply.Export) {
                 if (ImGui.SmallButton($"Eladás · {world.Logistics.ContractSize} egység (szabad {stock.Output - stock.Shipped - world.Logistics.InTransit(mill.TileId, IndustrySupply.Export):F0})")) world.QueueIndustrySupply(mill.TileId, cargo);
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip(world.Logistics.Mills.Exists(m => m.Buys == mill.Kind && m.SourceStock >= world.Logistics.ContractSize)
+                    ? "A térképi vevőhöz megy felárral, ha út vezet oda." : "A telephelyen kel el, alapáron.");
                 continue;
             }
             if (ImGui.SmallButton($"{CargoName(cargo)} +{world.Logistics.ContractSize} ({(cargo == IndustrySupply.ConstructionMaterials ? mill.Works.MaterialNeeded : stock.SupplyLevel(cargo))})")) world.QueueIndustrySupply(mill.TileId, cargo);

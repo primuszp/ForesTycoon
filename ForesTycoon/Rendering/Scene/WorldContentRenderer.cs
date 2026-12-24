@@ -9,10 +9,10 @@ namespace ForesTycoon
     {
         private ImportedSceneAsset mill, localMill, fish;
         private bool checkedLocalMill;
-        // The library's models for the source plants, in the order of their kinds: pit, chemical works, mine.
-        private static readonly string[] sourceFiles = ["crusher_001.glb", "liquid_storage_001.glb", "loading_belt_001.glb"];
-        private readonly ImportedSceneAsset[] sourceModels = new ImportedSceneAsset[3];
-        private readonly bool[] sourceTried = new bool[3];
+        // The library's models for the plants that only trade, in the order of their kinds: pit, chemical works, mine, merchant, print works.
+        private static readonly string[] sourceFiles = ["crusher_001.glb", "liquid_storage_001.glb", "loading_belt_001.glb", "hangar_001.glb", "factory_005.glb"];
+        private readonly ImportedSceneAsset[] sourceModels = new ImportedSceneAsset[sourceFiles.Length];
+        private readonly bool[] sourceTried = new bool[sourceFiles.Length];
         private readonly RailwayRenderer railways = new();
         private readonly BoundSceneModels bound = new();
         internal static ImportedSceneAsset LoadLocal(string file, float width, float footprint = 0)
@@ -68,9 +68,10 @@ namespace ForesTycoon
                 string role = building.Kind switch { ForestIndustry.PaperMill => ForesTycoon.Rules.SceneModels.PaperMill,
                     ForestIndustry.PowerPlant => ForesTycoon.Rules.SceneModels.PowerPlant, ForestIndustry.KaolinPit => ForesTycoon.Rules.SceneModels.KaolinPit,
                     ForestIndustry.ChemicalWorks => ForesTycoon.Rules.SceneModels.ChemicalWorks, ForestIndustry.CoalMine => ForesTycoon.Rules.SceneModels.CoalMine,
+                    ForestIndustry.TimberMerchant => ForesTycoon.Rules.SceneModels.TimberMerchant, ForestIndustry.PrintWorks => ForesTycoon.Rules.SceneModels.PrintWorks,
                     _ => ForesTycoon.Rules.SceneModels.Sawmill };
                 if (bound.Draw(profile, role, building.Position, new Vector2(width), settings) > 0) continue;
-                if (building.Product != null) {
+                if (building.Trades) {
                     int kind = building.Kind - ForestIndustry.KaolinPit;
                     bool library = settings.Enhanced && settings.Textures;
                     if (library && !sourceTried[kind]) { sourceModels[kind] = LoadLocal(sourceFiles[kind], width); sourceTried[kind] = true; }
