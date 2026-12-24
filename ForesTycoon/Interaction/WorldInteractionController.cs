@@ -216,7 +216,8 @@ namespace ForesTycoon
             }
             if (ActiveTool == TerrainEditTool.PlaceSawmill) {
                 if (world.HoveredTileId >= 0) {
-                    if (BuildOwnedPlant && Industry != ForestIndustry.EstateSawmill) world.QueuePlantInvestment(world.HoveredTileId, Industry);
+                    // A source gives its cargo for nothing, so in play it is always paid for and built.
+                    if ((BuildOwnedPlant || Industry >= ForestIndustry.KaolinPit) && Industry != ForestIndustry.EstateSawmill) world.QueuePlantInvestment(world.HoveredTileId, Industry);
                     else world.QueuePlaceIndustry(world.HoveredTileId, Industry);
                 }
                 return true;

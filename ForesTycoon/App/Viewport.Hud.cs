@@ -345,7 +345,7 @@ namespace ForesTycoon
                         interaction.BuildOwnedPlant = owned;
                         if (owned && interaction.Industry == ForestIndustry.EstateSawmill) interaction.Industry = ForestIndustry.Sawmill;
                     }
-                    if (owned) ImGui.TextUnformatted($"Építés {world.Logistics.Gameplay.Evaluate("industry.buildPrice"):N0} eFt · {world.Logistics.Gameplay.Evaluate("industry.buildMaterials")} egység építőanyag · száraz időben {world.Logistics.Gameplay.Evaluate("industry.buildSeconds"):N0} s");
+                    if (owned || interaction.Industry >= ForestIndustry.KaolinPit) ImGui.TextUnformatted($"Építés {world.Logistics.Gameplay.Evaluate("industry.buildPrice"):N0} eFt · {world.Logistics.Gameplay.Evaluate("industry.buildMaterials")} egység építőanyag · száraz időben {world.Logistics.Gameplay.Evaluate("industry.buildSeconds"):N0} s");
                     if (ImGui.BeginCombo("Üzem", interaction.Industry.Label())) {
                         foreach (var kind in Enum.GetValues<ForestIndustry>())
                             if ((!owned || kind != ForestIndustry.EstateSawmill) && ImGui.Selectable(kind.Label(), interaction.Industry == kind)) interaction.Industry = kind;

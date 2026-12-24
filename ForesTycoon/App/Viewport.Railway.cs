@@ -119,8 +119,9 @@ sealed partial class Viewport
         ImGui.PushID(line.From);
         var stack = logistics.StackAt(line.From);
         var mill = logistics.MillAt(line.To);
-        ImGui.SeparatorText($"{(stack == null ? $"Telephely #{line.From}" : $"Rakodó #{stack.Id}")} → {(stack == null ? mill.Kind.Label() : "Üzem")} #{line.To}");
-        string status = !line.Running ? "Szünetel" : line.Waiting ? "Vár a szabad pályára" : line.Returning ? (stack == null ? "Vissza a telephelyre" : "Vissza a rakodóra") :
+        var source = logistics.SourceAt(line.From);
+        ImGui.SeparatorText($"{(source != null ? $"{source.Kind.Label()} #{line.From}" : stack == null ? $"Telephely #{line.From}" : $"Rakodó #{stack.Id}")} → {(stack == null ? mill.Kind.Label() : "Üzem")} #{line.To}");
+        string status = !line.Running ? "Szünetel" : line.Waiting ? "Vár a szabad pályára" : line.Returning ? (source != null ? "Vissza a forráshoz" : stack == null ? "Vissza a telephelyre" : "Vissza a rakodóra") :
             line.Cargo == 0 && line.Position > 0 ? "Üresen a késztermékért" : line.Cargo == 0 ? "Rakományra vár" : line.Position == 0 ? "Rakodás" :
             line.Position == line.Tiles.Length - 1 ? "Átvételre vár" : "Szállítás";
         ImGui.TextColored(line.Running ? HudTheme.Good : HudTheme.AmberAccent, status);
@@ -250,7 +251,7 @@ sealed partial class Viewport
         foreach (bool freeEnds in new[] { false, true })
         foreach (var line in l.UnfinishedTracks) {
             // An end on a switch is joined to the network, not a free end.
-            if (line.From < 0 == freeEnds && l.RailLinks(line.Tiles[0]) == 1) MarkEnd(line.Tiles[0], line.From < 0, l.DepotAt(line.From) == null ? "Rakodóállomás" : "Telephely-állomás");
+            if (line.From < 0 == freeEnds && l.RailLinks(line.Tiles[0]) == 1) MarkEnd(line.Tiles[0], line.From < 0, l.SourceAt(line.From) != null ? "Forrásállomás" : l.DepotAt(line.From) == null ? "Rakodóállomás" : "Telephely-állomás");
             if (line.To < 0 == freeEnds && l.RailLinks(line.Tiles[^1]) == 1) MarkEnd(line.Tiles[^1], line.To < 0, "Fogadóállomás");
         }
         void MarkEnd(int id, bool free, string station) {
