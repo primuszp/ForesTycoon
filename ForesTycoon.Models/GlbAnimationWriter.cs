@@ -6,7 +6,7 @@ using OpenTK.Mathematics;
 namespace ForesTycoon.Models
 {
     // Appends ordinary glTF TRS channels to the original asset. Blender and the game read the same GLB.
-    internal static class GlbAnimationWriter
+    public static class GlbAnimationWriter
     {
         // Largest-diagonal conversion remains stable at the wrist's near-180-degree rotations.
         private static Quaternion Rotation(Matrix4 m, Vector3 scale)
@@ -20,7 +20,7 @@ namespace ForesTycoon.Models
             else{s=MathF.Sqrt(1+m.M33-m.M11-m.M22)*2;q=new((m.M13+m.M31)/s,(m.M23+m.M32)/s,s/4,(m.M12-m.M21)/s);}
             return q.Normalized();
         }
-        internal static void Write(string source, string output, string name, AnimatedGlbModel model,
+        public static void Write(string source, string output, string name, AnimatedGlbModel model,
             float duration, int fps, Action<AnimatedGlbModel.Pose,float> sample, bool append = false)
         {
             byte[] bytes=File.ReadAllBytes(source);int jsonSize=BitConverter.ToInt32(bytes,12),binStart=28+jsonSize;

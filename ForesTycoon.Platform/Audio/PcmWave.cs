@@ -4,11 +4,11 @@ using System.Text;
 
 namespace ForesTycoon.Platform.Audio;
 
-internal sealed record PcmWave(short[] Samples, int Channels, int SampleRate)
+public sealed record PcmWave(short[] Samples, int Channels, int SampleRate)
 {
     // Bounds keep optional local content from exhausting memory. This MVP preloads short loops.
-    internal const int MaxFileBytes = 32 * 1024 * 1024;
-    internal static PcmWave Read(Stream stream, int limit = MaxFileBytes)
+    public const int MaxFileBytes = 32 * 1024 * 1024;
+    public static PcmWave Read(Stream stream, int limit = MaxFileBytes)
     {
         if (!stream.CanSeek || stream.Length < 12 || stream.Length > limit)
             throw new InvalidDataException($"Expected a seekable WAV of at most {limit >> 20} MiB.");
@@ -60,7 +60,7 @@ internal sealed record PcmWave(short[] Samples, int Channels, int SampleRate)
     }
 
     /// <summary>One channel: spatial sound needs it.</summary>
-    internal short[] Mono()
+    public short[] Mono()
     {
         if (Channels == 1) return Samples;
         var mono = new short[Samples.Length / 2];

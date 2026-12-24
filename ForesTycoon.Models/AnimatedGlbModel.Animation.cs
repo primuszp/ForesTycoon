@@ -4,16 +4,16 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon.Models
 {
-    internal sealed partial class AnimatedGlbModel
+    public sealed partial class AnimatedGlbModel
     {
-        internal enum AnimationPath { Translation, Rotation, Scale }
-        internal enum AnimationInterpolation { Linear, Step, CubicSpline }
-        internal sealed class Channel {
-            internal int Node, Arity;
-            internal AnimationPath Path;
-            internal AnimationInterpolation Interpolation;
-            internal float[] Times, Values;
-            internal Vector4 Sample(float time) {
+        public enum AnimationPath { Translation, Rotation, Scale }
+        public enum AnimationInterpolation { Linear, Step, CubicSpline }
+        public sealed class Channel {
+            public int Node, Arity;
+            public AnimationPath Path;
+            public AnimationInterpolation Interpolation;
+            public float[] Times, Values;
+            public Vector4 Sample(float time) {
                 if (!float.IsFinite(time)) throw new ArgumentOutOfRangeException(nameof(time));
                 int index=Array.BinarySearch(Times,time); if(index<0) index=Math.Max(0,~index-1);
                 int next=Math.Min(index+1,Times.Length-1);
@@ -49,19 +49,19 @@ namespace ForesTycoon.Models
                     (float)(value.Z / norm), (float)(value.W / norm));
             }
         }
-        internal sealed class Pose
+        public sealed class Pose
         {
-            internal readonly Matrix4[] World;
+            public readonly Matrix4[] World;
             private readonly Vector3[] translations,scales,otherTranslations,otherScales;
             private readonly Quaternion[] rotations,otherRotations;
             private readonly AnimatedGlbModel model;
-            internal AnimatedGlbModel Model => model;
-            internal Pose(AnimatedGlbModel model) {
+            public AnimatedGlbModel Model => model;
+            public Pose(AnimatedGlbModel model) {
                 this.model=model;int n=model.Nodes.Length;World=new Matrix4[n];
                 translations=new Vector3[n];scales=new Vector3[n];rotations=new Quaternion[n];
                 otherTranslations=new Vector3[n];otherScales=new Vector3[n];otherRotations=new Quaternion[n];
             }
-            internal void Evaluate(string clip,double time,string other=null,double otherTime=0,float blend=0,int inPlaceRoot=-1) {
+            public void Evaluate(string clip,double time,string other=null,double otherTime=0,float blend=0,int inPlaceRoot=-1) {
                 if (!double.IsFinite(time)) throw new ArgumentOutOfRangeException(nameof(time));
                 if (!double.IsFinite(otherTime)) throw new ArgumentOutOfRangeException(nameof(otherTime));
                 if (!float.IsFinite(blend) || blend < 0 || blend > 1) throw new ArgumentOutOfRangeException(nameof(blend));
@@ -98,7 +98,7 @@ namespace ForesTycoon.Models
                     else s[channel.Node]=v.Xyz;
                 }
             }
-            internal Matrix4 JointMatrix(int skin,int joint)=>model.Skins[skin].InverseBind[joint]*World[model.Skins[skin].Joints[joint]];
+            public Matrix4 JointMatrix(int skin,int joint)=>model.Skins[skin].InverseBind[joint]*World[model.Skins[skin].Joints[joint]];
         }
     }
 }

@@ -6,14 +6,14 @@ using OpenTK.Mathematics;
 namespace ForesTycoon.Rendering.OpenGl;
 
 /// <summary>Projects retained or streamed world segments before CadStroke expands them in framebuffer pixels.</summary>
-internal sealed class OpenGlScreenLineProgram : IDisposable
+public sealed class OpenGlScreenLineProgram : IDisposable
 {
     private int program, cameraLocation, modelLocation, viewportLocation, widthLocation, colorLocation, biasLocation, capLocation;
     private readonly int[] viewport = new int[4];
 
-    internal const float DefaultDepthBias = 0.00001f;
+    public const float DefaultDepthBias = 0.00001f;
 
-    internal void Use(float widthPixels, Vector4 colorOverride, float depthBias = DefaultDepthBias)
+    public void Use(float widthPixels, Vector4 colorOverride, float depthBias = DefaultDepthBias)
     {
         if (!float.IsFinite(depthBias) || depthBias < 0 || depthBias > 0.01f) throw new ArgumentOutOfRangeException(nameof(depthBias));
         if (!float.IsFinite(widthPixels) || widthPixels <= 0) throw new ArgumentOutOfRangeException(nameof(widthPixels));

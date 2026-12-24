@@ -4,7 +4,7 @@ using OpenTK.Windowing.Desktop;
 
 namespace ForesTycoon.Platform
 {
-    internal interface IRenderWindowPlatform
+    public interface IRenderWindowPlatform
     {
         NativeWindowSettings CreateSettings(string title, Vector2i size, bool visible, int drawableSamples = 4);
         void MakeCurrent(GameWindow window);
@@ -16,5 +16,5 @@ namespace ForesTycoon.Platform
     }
 
     /// <summary>What one window draws with. <paramref name="Install"/> runs once, inside the window's own context, before its scene loads.</summary>
-    internal sealed record WindowBackend(IGraphicsBackend Graphics, IRenderWindowPlatform Window, Action Install);
+    public sealed record WindowBackend(IGraphicsBackend Graphics, IRenderWindowPlatform Window, Action Install);
 }

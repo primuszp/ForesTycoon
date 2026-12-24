@@ -26,7 +26,6 @@
     <InternalsVisibleTo Include="ForesTycoon.Editor" />
     <InternalsVisibleTo Include="ForesTycoon.Models" />
     <InternalsVisibleTo Include="ForesTycoon.Platform" />
-    <InternalsVisibleTo Include="ForesTycoon.EngineSample" />
     <InternalsVisibleTo Include="ForesTycoon.Effects" />
     <InternalsVisibleTo Include="ForesTycoon.Tests" />
   </ItemGroup>

@@ -196,7 +196,7 @@ namespace ForesTycoon.OpenGl
             GL.VertexAttribPointer(5, 1, VertexAttribPointerType.Float, false, ForestVertexGrowth.Stride, 6 * sizeof(float));
         }
 
-        private protected override void UseDrawProgram(bool selectProgram)
+        protected override void UseDrawProgram(bool selectProgram)
         {
             if (selectProgram) OpenGlForestPlainProgram.UseScene();
             GL.GetInteger(GetPName.CurrentProgram, out int program);

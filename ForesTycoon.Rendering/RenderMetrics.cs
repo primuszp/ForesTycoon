@@ -3,9 +3,9 @@ using System.Threading;
 namespace ForesTycoon.Rendering
 {
     /// <summary>Low-overhead counters populated by renderer entry points.</summary>
-    static class RenderMetrics
+    public static class RenderMetrics
     {
-        private sealed class Counters { internal int DrawCalls, SubmittedVertices; }
+        private sealed class Counters { public int DrawCalls, SubmittedVertices; }
         private static Counters State => RenderDevice.GetState(static () => new Counters());
 
         public static void BeginFrame()

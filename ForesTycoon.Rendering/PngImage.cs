@@ -5,9 +5,9 @@ using System.Buffers.Binary;
 namespace ForesTycoon.Rendering
 {
     // Embedded non-interlaced PNG textures, including palette/tRNS alpha.
-    internal readonly record struct PngImage(int Width, int Height, byte[] Pixels)
+    public readonly record struct PngImage(int Width, int Height, byte[] Pixels)
     {
-        internal static PngImage Decode(byte[] png)
+        public static PngImage Decode(byte[] png)
         {
             if (png.Length < 33 || !png.AsSpan(0,8).SequenceEqual(new byte[] {137,80,78,71,13,10,26,10}))
                 throw new InvalidDataException("Invalid PNG.");

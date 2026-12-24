@@ -16,7 +16,7 @@ namespace ForesTycoon.Rendering.OpenGl
     /// A studio backdrop replaces the flat clear colour so the terrain slab reads as a model
     /// standing on a table. Purely visual: nothing here feeds back into simulation or picking.
     /// </summary>
-    internal sealed class OpenGlPostProcess : IPostProcessBackend, ISceneDepthSource
+    public sealed class OpenGlPostProcess : IPostProcessBackend, ISceneDepthSource
     {
         private readonly RenderResourceOwner owner = new();
         private bool disposed;
@@ -32,13 +32,13 @@ namespace ForesTycoon.Rendering.OpenGl
         private int outputReadFramebuffer, outputDrawFramebuffer;
         private readonly int[] outputViewport = new int[4];
         private SceneDepth depthResource;
-        internal sealed record SceneDepth(int Texture) : ISceneDepthTexture;
+        public sealed record SceneDepth(int Texture) : ISceneDepthTexture;
 
         public bool Active => active;
         public ISceneDepthSource DepthSource => composeDiorama ? this : null;
         private static readonly bool DebugOcclusion = Environment.GetEnvironmentVariable("FORES_DEBUG_AO") == "1";
 
-        internal static bool Enabled(IPostProcessSettings settings) => settings.Enhanced && settings.Diorama;
+        public static bool Enabled(IPostProcessSettings settings) => settings.Enhanced && settings.Diorama;
 
         /// <summary>Redirects drawing into the offscreen target. Returns false when the effect is off.</summary>
         public bool Begin(IPostProcessSettings settings, int framebufferWidth, int framebufferHeight, bool multisampleScene)

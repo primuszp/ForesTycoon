@@ -7,7 +7,7 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon.Platform.Audio;
 
-internal interface IOneShotOutput : IDisposable
+public interface IOneShotOutput : IDisposable
 {
     void Prepare(IEnumerable<string> files);
     /// <param name="at">Listener space, metres; null plays the recording as it is.</param>
@@ -18,7 +18,7 @@ internal interface IOneShotOutput : IDisposable
 }
 
 /// <summary>A small pool of voices. A sound that is still being read starts as soon as it is ready.</summary>
-internal sealed class OpenAlOneShotOutput : IOneShotOutput
+public sealed class OpenAlOneShotOutput : IOneShotOutput
 {
     private const int Voices = 12;
     private readonly OpenAlPlayback playback;
@@ -32,7 +32,7 @@ internal sealed class OpenAlOneShotOutput : IOneShotOutput
     private int oldest;
     private bool disposed;
 
-    internal OpenAlOneShotOutput(OpenAlPlayback playback, Func<string, PcmWave> read, Action<string> log)
+    public OpenAlOneShotOutput(OpenAlPlayback playback, Func<string, PcmWave> read, Action<string> log)
     {
         this.playback = playback; this.read = read; this.log = log;
         playback.Open();
@@ -45,9 +45,9 @@ internal sealed class OpenAlOneShotOutput : IOneShotOutput
     }
 
     private static ALSourceState State(int source) { AL.GetSource(source, ALGetSourcei.SourceState, out int state); return (ALSourceState)state; }
-    internal string Problem { get; private set; }
+    public string Problem { get; private set; }
     /// <summary>Something sounds or is about to.</summary>
-    internal bool Busy {
+    public bool Busy {
         get {
             if (disposed) return false;
             if (waiting.Count > 0) return true;

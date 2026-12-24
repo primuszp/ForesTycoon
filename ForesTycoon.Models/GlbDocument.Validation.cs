@@ -5,12 +5,12 @@ using System.Text.Json;
 
 namespace ForesTycoon.Models
 {
-    internal sealed partial class GlbDocument
+    public sealed partial class GlbDocument
     {
-        internal const long MaxAssetBytes = 128L * 1024 * 1024;
-        internal const long MaxDecodedAssetBytes = 256L * 1024 * 1024;
+        public const long MaxAssetBytes = 128L * 1024 * 1024;
+        public const long MaxDecodedAssetBytes = 256L * 1024 * 1024;
 
-        internal static void ValidateDocument(JsonElement root, int binarySize)
+        public static void ValidateDocument(JsonElement root, int binarySize)
         {
             void Require(bool valid, string field) { if (!valid) throw new InvalidDataException("Invalid GLB " + field + "."); }
             JsonElement At(JsonElement array, int index, string field)

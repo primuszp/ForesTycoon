@@ -4,23 +4,23 @@ using OpenTK.Mathematics;
 namespace ForesTycoon.Models
 {
     /// <summary>Prepares model submissions; the selected backend owns all GPU work.</summary>
-    internal sealed class AnimatedModelRenderer : IDisposable
+    public sealed class AnimatedModelRenderer : IDisposable
     {
         private readonly IModelRenderBackend backend;
         private readonly ModelDrawOrder drawOrder;
         private bool disposed;
         /// <summary>A building or a machine: its plain colours are drawn as wood, metal, paint and glass.</summary>
-        internal bool Crafted { get; init; }
+        public bool Crafted { get; init; }
 
         // Ownership of an injected backend transfers to this renderer.
-        internal AnimatedModelRenderer(AnimatedGlbModel model, IModelRenderBackend backend = null)
+        public AnimatedModelRenderer(AnimatedGlbModel model, IModelRenderBackend backend = null)
         {
             ArgumentNullException.ThrowIfNull(model);
             drawOrder = new ModelDrawOrder(model);
             this.backend = backend ?? ModelRenderBackends.Create(model);
         }
 
-        internal IModelRenderBatch BeginBatch()
+        public IModelRenderBatch BeginBatch()
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             return backend.BeginBatch();
@@ -28,7 +28,7 @@ namespace ForesTycoon.Models
 
         // Adapter for the current scene's camera and shading state. New backends can
         // use the explicit-frame overload without depending on the global RenderDevice.
-        internal void Draw(AnimatedGlbModel.Pose pose, Matrix4 transform, IShadingSettings settings,
+        public void Draw(AnimatedGlbModel.Pose pose, Matrix4 transform, IShadingSettings settings,
             float outlineWorldWidth = 0, bool sourceMaterial = false, IModelRenderBatch sharedState = null)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
@@ -43,7 +43,7 @@ namespace ForesTycoon.Models
             Draw(pose, transform, frame, sharedState);
         }
 
-        internal void Draw(AnimatedGlbModel.Pose pose, Matrix4 transform, in ModelRenderFrame frame,
+        public void Draw(AnimatedGlbModel.Pose pose, Matrix4 transform, in ModelRenderFrame frame,
             IModelRenderBatch batch = null)
         {
             ObjectDisposedException.ThrowIf(disposed, this);

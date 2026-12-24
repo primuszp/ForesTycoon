@@ -5,14 +5,14 @@ using OpenTK.Mathematics;
 using ForesTycoon.Engine;
 namespace ForesTycoon.Models
 {
-    internal sealed class ImportedSceneAsset : IDisposable
+    public sealed class ImportedSceneAsset : IDisposable
     {
-        internal readonly AnimatedGlbModel Model;
-        internal readonly AnimatedGlbModel.Pose Pose;
+        public readonly AnimatedGlbModel Model;
+        public readonly AnimatedGlbModel.Pose Pose;
         private readonly AnimatedModelRenderer renderer;
-        internal readonly Matrix4 Normalization;
+        public readonly Matrix4 Normalization;
         /// <summary>Length, width and height after normalisation.</summary>
-        internal readonly Vector3 Size;
+        public readonly Vector3 Size;
         private readonly Vector3 restCentre;
         private readonly float restRadius;
         private readonly bool opaqueRigid;
@@ -25,7 +25,7 @@ namespace ForesTycoon.Models
         /// it, and those props are pulled inward so nothing spills onto neighbouring tiles.
         /// </param>
         /// <param name="height">Stretches the model upwards.</param>
-        internal ImportedSceneAsset(string path,float width,bool centerHeight=false,float footprint=0, IReadOnlySet<string> omitNodes=null, float height=1)
+        public ImportedSceneAsset(string path,float width,bool centerHeight=false,float footprint=0, IReadOnlySet<string> omitNodes=null, float height=1)
         {
             if (!float.IsFinite(width) || width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
             if (!float.IsFinite(footprint) || footprint < 0) throw new ArgumentOutOfRangeException(nameof(footprint));
@@ -97,10 +97,10 @@ namespace ForesTycoon.Models
             opaqueRigid = Array.TrueForAll(Model.Meshes, m => m.Skin < 0 && m.Alpha == AnimatedGlbModel.AlphaMode.Opaque);
             renderer=new AnimatedModelRenderer(Model) { Crafted = !centerHeight }; // everything but the fish stands on the ground
         }
-        internal IModelRenderBatch BeginBatch()=>renderer.BeginBatch();
-        internal void Draw(Matrix4 placement,IShadingSettings settings,IModelRenderBatch sharedState=null)
+        public IModelRenderBatch BeginBatch()=>renderer.BeginBatch();
+        public void Draw(Matrix4 placement,IShadingSettings settings,IModelRenderBatch sharedState=null)
             =>renderer.Draw(Pose,Normalization*placement,settings,sharedState:sharedState);
-        internal void DrawStatic(Vector3 position, IShadingSettings settings, IModelRenderBatch batch)
+        public void DrawStatic(Vector3 position, IShadingSettings settings, IModelRenderBatch batch)
         {
             if (RenderDevice.Visuals?.ShadowPass == true && opaqueRigid) {
                 shadowMesh ??= BuildStaticShadow();

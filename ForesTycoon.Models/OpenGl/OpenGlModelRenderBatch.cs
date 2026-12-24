@@ -3,14 +3,14 @@ using ForesTycoon.Rendering.OpenGl;
 
 namespace ForesTycoon.Models.OpenGl
 {
-    internal sealed class OpenGlModelRenderBatch : OpenGlRenderStateScope, IModelRenderBatch
+    public sealed class OpenGlModelRenderBatch : OpenGlRenderStateScope, IModelRenderBatch
     {
-        internal OpenGlModelRenderBatch()
+        public OpenGlModelRenderBatch()
         {
             Enable(RenderCapability.DepthTest);
             Disable(RenderCapability.CullFace);
         }
 
-        internal void ThrowIfDisposed() => VerifyAccess();
+        public void ThrowIfDisposed() => VerifyAccess();
     }
 }

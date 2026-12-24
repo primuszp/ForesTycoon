@@ -4,12 +4,12 @@ namespace ForesTycoon.Rendering
     /// Gives plain-coloured buildings and machines a material: the colour and the face's direction tell wood, brick, plaster,
     /// sheet metal, paint and glass apart. Shared by the scene shader and the model shader; needs surfaceNoise2.
     /// </summary>
-    internal static class OpenGlModelSurface
+    public static class OpenGlModelSurface
     {
         /// <summary>Toward the viewer of an orthographic camera, for the vertex stage.</summary>
-        internal const string Eye = "-normalize(vec3(camera[0][2],camera[1][2],camera[2][2]))";
+        public const string Eye = "-normalize(vec3(camera[0][2],camera[1][2],camera[2][2]))";
 
-        internal const string Functions = @"
+        public const string Functions = @"
 struct ModelMaterial { float gloss, metal, glass; };
 // Detail finer than a pixel fades out instead of shimmering.
 float modelFade(vec2 q){ vec2 w=fwidth(q); return clamp(1.6-1.6*max(w.x,w.y),0.0,1.0); }

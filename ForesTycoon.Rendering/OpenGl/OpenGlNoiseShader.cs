@@ -1,11 +1,11 @@
 namespace ForesTycoon.Rendering
 {
     /// <summary>The value noise every procedural surface builds on.</summary>
-    internal static class OpenGlNoiseShader
+    public static class OpenGlNoiseShader
     {
-        internal const string Hash = @"float hash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+        public const string Hash = @"float hash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 ";
-        internal const string Noise = Hash + @"float surfaceNoise2(vec2 p){
+        public const string Noise = Hash + @"float surfaceNoise2(vec2 p){
     vec2 i=floor(p), f=fract(p); f=f*f*(3-2*f);
 #ifdef SURFACE_NOISE_LAYER
     ivec2 size = textureSize(materials,0).xy;

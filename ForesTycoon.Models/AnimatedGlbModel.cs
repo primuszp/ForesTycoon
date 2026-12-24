@@ -8,51 +8,51 @@ using OpenTK.Mathematics;
 namespace ForesTycoon.Models
 {
     // CPU asset/pose layer. One AnimatedModelRenderer shares its GPU buffers across poses.
-    internal sealed partial class AnimatedGlbModel
+    public sealed partial class AnimatedGlbModel
     {
-        internal enum AlphaMode { Opaque, Mask, Blend }
-        internal sealed class Node {
-            internal string Name;
-            internal Vector3 Translation, Scale=Vector3.One;
-            internal Quaternion Rotation=Quaternion.Identity;
-            internal Matrix4? Matrix;
-            internal int Parent=-1;
+        public enum AlphaMode { Opaque, Mask, Blend }
+        public sealed class Node {
+            public string Name;
+            public Vector3 Translation, Scale=Vector3.One;
+            public Quaternion Rotation=Quaternion.Identity;
+            public Matrix4? Matrix;
+            public int Parent=-1;
         }
-        internal sealed class Mesh {
-            internal int Node, Skin=-1, Image=-1;
-            internal float[] Vertices; // position3, normal3, uv2, joints4, weights4
-            internal uint[] Indices;
-            internal Vector4 Color=Vector4.One;
-            internal AlphaMode Alpha;
-            internal float AlphaCutoff=0.5f;
-            internal bool DoubleSided;
-            internal Vector3 Center;
-            internal Vector3? FlatColor;
+        public sealed class Mesh {
+            public int Node, Skin=-1, Image=-1;
+            public float[] Vertices; // position3, normal3, uv2, joints4, weights4
+            public uint[] Indices;
+            public Vector4 Color=Vector4.One;
+            public AlphaMode Alpha;
+            public float AlphaCutoff=0.5f;
+            public bool DoubleSided;
+            public Vector3 Center;
+            public Vector3? FlatColor;
         }
-        internal sealed class Skin { internal int[] Joints; internal Matrix4[] InverseBind; }
-        internal sealed class Clip { internal string Name; internal float Duration; internal Channel[] Channels; }
-        internal Node[] Nodes;
-        internal Skin[] Skins;
-        internal Mesh[] Meshes;
-        internal PngImage[] Images;
-        internal readonly Dictionary<string,Clip> Clips=new(StringComparer.Ordinal);
-        internal int[] Order;
-        internal static Vector4 QuaternionVector(Quaternion q)=>new(q.X,q.Y,q.Z,q.W);
-        internal Pose CreatePose()=>new(this);
+        public sealed class Skin { public int[] Joints; public Matrix4[] InverseBind; }
+        public sealed class Clip { public string Name; public float Duration; public Channel[] Channels; }
+        public Node[] Nodes;
+        public Skin[] Skins;
+        public Mesh[] Meshes;
+        public PngImage[] Images;
+        public readonly Dictionary<string,Clip> Clips=new(StringComparer.Ordinal);
+        public int[] Order;
+        public static Vector4 QuaternionVector(Quaternion q)=>new(q.X,q.Y,q.Z,q.W);
+        public Pose CreatePose()=>new(this);
         private static readonly ConcurrentDictionary<string, Task<AnimatedGlbModel>> prepared = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
         /// Decodes the files in the background, so their first appearance does not hold up a frame. Each result serves one
         /// <see cref="Load"/>, as callers may change their model; only the decoded pictures are shared between files.
         /// </summary>
-        internal static void Prepare(IEnumerable<string> paths)
+        public static void Prepare(IEnumerable<string> paths)
         {
             var pictures = new ConcurrentDictionary<string, Lazy<PngImage>>();
             foreach (string path in paths)
                 if (File.Exists(path)) prepared.TryAdd(Path.GetFullPath(path), Task.Run(() => Read(path, pictures)));
         }
 
-        internal static AnimatedGlbModel Load(string path) =>
+        public static AnimatedGlbModel Load(string path) =>
             prepared.TryRemove(Path.GetFullPath(path), out var ready) ? ready.GetAwaiter().GetResult() : Read(path, null);
 
         private static AnimatedGlbModel Read(string path, ConcurrentDictionary<string, Lazy<PngImage>> pictures)

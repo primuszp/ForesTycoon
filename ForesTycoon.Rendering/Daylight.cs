@@ -10,19 +10,19 @@ namespace ForesTycoon.Rendering
     /// <param name="SkyTint">Multiplier on the ambient sky light.</param>
     /// <param name="GroundTint">Multiplier on green ground: fresh in spring, deep in summer, straw in autumn, faded in winter.</param>
     /// <param name="Night">0 by day … 1 deep night.</param>
-    internal readonly record struct DaylightState(float Azimuth, float Elevation, Vector3 SunTint, Vector3 SkyTint, Vector3 GroundTint, float Night);
+    public readonly record struct DaylightState(float Azimuth, float Elevation, Vector3 SunTint, Vector3 SkyTint, Vector3 GroundTint, float Night);
 
     /// <summary>The light of the frame being drawn. The game works out what it is; lit shaders read it here.</summary>
-    internal static class Daylight
+    public static class Daylight
     {
-        internal static readonly DaylightState Neutral =
+        public static readonly DaylightState Neutral =
             new(135, 48, Vector3.One, Vector3.One, Vector3.One, 0);
 
         /// <summary>The light of the frame being drawn; every lit shader reads its tints from here.</summary>
-        private sealed class FrameLight { internal DaylightState Current = Neutral; internal DaylightState? Override; }
+        private sealed class FrameLight { public DaylightState Current = Neutral; public DaylightState? Override; }
         private static FrameLight State => RenderDevice.GetState(static () => new FrameLight());
-        internal static DaylightState Current { get => State.Current; set => State.Current = value; }
+        public static DaylightState Current { get => State.Current; set => State.Current = value; }
         /// <summary>Diagnostics: a fixed light instead of the calendar's.</summary>
-        internal static DaylightState? Override { get => State.Override; set => State.Override = value; }
+        public static DaylightState? Override { get => State.Override; set => State.Override = value; }
     }
 }

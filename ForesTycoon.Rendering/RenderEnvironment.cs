@@ -4,18 +4,18 @@ using System.Collections.Generic;
 namespace ForesTycoon.Rendering
 {
     /// <summary>One thread-owned graphics device, its frame state and render services.</summary>
-    internal sealed class RenderEnvironment : IDisposable
+    public sealed class RenderEnvironment : IDisposable
     {
         private readonly int threadId = Environment.CurrentManagedThreadId;
         private readonly Action validateNativeContext;
         private readonly Dictionary<Type, object> services = new();
         private bool disposed;
-        internal IGraphicsBackend Backend;
-        internal bool BackendLocked, Initialized, BackendReleased;
-        internal readonly RenderTransformState Transforms = new();
+        public IGraphicsBackend Backend;
+        public bool BackendLocked, Initialized, BackendReleased;
+        public readonly RenderTransformState Transforms = new();
         private OpenTK.Mathematics.Matrix4 visibilityCamera = OpenTK.Mathematics.Matrix4.Identity;
         private RenderVisibility visibility = new(OpenTK.Mathematics.Matrix4.Identity);
-        internal ref readonly RenderVisibility Visibility
+        public ref readonly RenderVisibility Visibility
         {
             get
             {
@@ -27,28 +27,28 @@ namespace ForesTycoon.Rendering
                 return ref visibility;
             }
         }
-        internal OpenTK.Mathematics.Vector2 LodRange = new(0, 1);
+        public OpenTK.Mathematics.Vector2 LodRange = new(0, 1);
         // Ambient linework defaults to a one-device-pixel hairline.
-        internal float PixelScale = 1, StrokeWidthPixels = 1;
+        public float PixelScale = 1, StrokeWidthPixels = 1;
         // Round segment ends join the short pieces of a curved ground line without notches. Opaque strokes only: overlaps double alpha.
-        internal bool RoundStrokeCaps;
-        internal ISurfaceVisuals Visuals;
-        internal Action Disposing;
+        public bool RoundStrokeCaps;
+        public ISurfaceVisuals Visuals;
+        public Action Disposing;
 
-        internal RenderEnvironment(IGraphicsBackend backend, Action validateNativeContext = null)
+        public RenderEnvironment(IGraphicsBackend backend, Action validateNativeContext = null)
         {
             Backend = backend ?? throw new ArgumentNullException(nameof(backend));
             this.validateNativeContext = validateNativeContext;
         }
 
-        internal IDisposable Activate()
+        public IDisposable Activate()
         {
             VerifyThreadAccess();
             validateNativeContext?.Invoke();
             return RenderDevice.Activate(this);
         }
 
-        internal void VerifyAccess()
+        public void VerifyAccess()
         {
             VerifyThread();
             ObjectDisposedException.ThrowIf(disposed, this);
@@ -56,22 +56,22 @@ namespace ForesTycoon.Rendering
                 throw new InvalidOperationException("The resource's render environment must be active.");
             validateNativeContext?.Invoke();
         }
-        internal void VerifyThreadAccess() { VerifyThread(); ObjectDisposedException.ThrowIf(disposed, this); }
+        public void VerifyThreadAccess() { VerifyThread(); ObjectDisposedException.ThrowIf(disposed, this); }
 
-        internal T GetState<T>(Func<T> create) where T : class
+        public T GetState<T>(Func<T> create) where T : class
         {
             VerifyThreadAccess();
             if (!services.TryGetValue(typeof(T), out var state)) services.Add(typeof(T), state = create());
             return (T)state;
         }
 
-        internal void SetState<T>(T value) where T : class
+        public void SetState<T>(T value) where T : class
         {
             VerifyThreadAccess();
             services[typeof(T)] = value ?? throw new ArgumentNullException(nameof(value));
         }
 
-        internal void ReleaseResources()
+        public void ReleaseResources()
         {
             VerifyAccess();
             // Cleanup callbacks run with the owning native context still current.

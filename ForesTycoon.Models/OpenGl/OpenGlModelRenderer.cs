@@ -3,7 +3,7 @@ using OpenTK.Graphics.OpenGL;
 using OpenTK.Mathematics;
 namespace ForesTycoon.Models.OpenGl
 {
-    internal sealed class OpenGlModelRenderer : IModelRenderBackend
+    public sealed class OpenGlModelRenderer : IModelRenderBackend
     {
         private readonly RenderResourceOwner owner = new();
         private readonly AnimatedGlbModel model;
@@ -11,16 +11,16 @@ namespace ForesTycoon.Models.OpenGl
         private readonly float[] palette=new float[64*16];
         private int program, unshadowedProgram, depthProgram, boneBuffer;
         private bool disposed;
-        internal bool HasGpuResources => program != 0 || boneBuffer != 0 || Array.Exists(vaos, id => id != 0)
+        public bool HasGpuResources => program != 0 || boneBuffer != 0 || Array.Exists(vaos, id => id != 0)
             || Array.Exists(vbos, id => id != 0) || Array.Exists(ebos, id => id != 0) || Array.Exists(textures, id => id != 0);
         // Explicit diagnostic snapshot; ordinary draws allocate no handle arrays.
-        internal (int Program, int BoneBuffer, int[] VertexArrays, int[] VertexBuffers, int[] IndexBuffers, int[] Textures) CaptureResources()
+        public (int Program, int BoneBuffer, int[] VertexArrays, int[] VertexBuffers, int[] IndexBuffers, int[] Textures) CaptureResources()
             => (program, boneBuffer, (int[])vaos.Clone(), (int[])vbos.Clone(), (int[])ebos.Clone(), (int[])textures.Clone());
         private ModelSceneParameters? sceneUniforms;
         private readonly record struct MaterialUniforms(AnimatedGlbModel.AlphaMode Alpha, float Cutoff,
             bool HasAlbedo, bool Skinned, Vector4 Tint, Vector3 FlatColor, bool Textured);
         private MaterialUniforms? materialUniforms;
-        internal OpenGlModelRenderer(AnimatedGlbModel model)
+        public OpenGlModelRenderer(AnimatedGlbModel model)
         {
             this.model=model;vaos=new int[model.Meshes.Length];vbos=new int[vaos.Length];ebos=new int[vaos.Length];
             // A material can omit its image even when other meshes in the same model have one.

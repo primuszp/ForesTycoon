@@ -4,7 +4,7 @@ namespace ForesTycoon.Rendering
 {
     public sealed class RenderPass
     {
-        internal RenderPass(RenderLayer layer, string name, Action<RenderContext> draw, bool writesDepth, Predicate<RenderContext> enabled)
+        public RenderPass(RenderLayer layer, string name, Action<RenderContext> draw, bool writesDepth, Predicate<RenderContext> enabled)
         {
             Layer = layer;
             Name = name ?? throw new ArgumentNullException(nameof(name));
@@ -16,7 +16,7 @@ namespace ForesTycoon.Rendering
         public RenderLayer Layer { get; }
         public string Name { get; }
         public Action<RenderContext> Draw { get; }
-        internal bool WritesDepth { get; }
-        internal Predicate<RenderContext> Enabled { get; }
+        public bool WritesDepth { get; }
+        public Predicate<RenderContext> Enabled { get; }
     }
 }

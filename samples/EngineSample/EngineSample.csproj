@@ -8,5 +8,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../ForesTycoon.Platform/ForesTycoon.Platform.csproj" />
+    <ProjectReference Include="../../ForesTycoon.Models/ForesTycoon.Models.csproj" />
+    <!-- The game's own files, linked rather than copied into the repository twice. -->
+    <Content Include="../../ForesTycoon/Assets/Models/rail-engine.glb" Link="rail-engine.glb" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../ForesTycoon/Assets/Audio/estate/saw.wav" Link="saw.wav" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

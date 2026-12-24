@@ -336,7 +336,7 @@ public sealed class GraphicsBackendTests
     private sealed class RecordingStateScope : RenderStateScope
     {
         private bool disposed;
-        internal override bool IsDisposed => disposed;
+        public override bool IsDisposed => disposed;
         private RenderStateScope Alive() { ObjectDisposedException.ThrowIf(disposed, this); return this; }
         public override RenderStateScope Enable(RenderCapability capability) => Alive();
         public override RenderStateScope Disable(RenderCapability capability) => Alive();

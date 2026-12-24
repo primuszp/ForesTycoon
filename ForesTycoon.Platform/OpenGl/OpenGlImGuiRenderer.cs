@@ -5,7 +5,7 @@ using OpenTK.Graphics.OpenGL;
 using OpenTK.Mathematics;
 namespace ForesTycoon.Platform.OpenGl
 {
-    internal sealed class OpenGlImGuiRenderer(UiImageSheet sheet = null) : IUiRenderBackend
+    public sealed class OpenGlImGuiRenderer(UiImageSheet sheet = null) : IUiRenderBackend
     {
         private readonly RenderResourceOwner owner = new();
         private bool disposed;

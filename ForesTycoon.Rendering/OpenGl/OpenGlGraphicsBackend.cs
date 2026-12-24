@@ -4,7 +4,7 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon.Rendering.OpenGl
 {
-    internal sealed class OpenGlGraphicsBackend : IGraphicsBackend
+    public sealed class OpenGlGraphicsBackend : IGraphicsBackend
     {
         private readonly RenderResourceOwner owner = new();
         private readonly OpenGlGeometryProgram geometry = new();

@@ -9,7 +9,7 @@ namespace ForesTycoon.Platform
     /// <summary>
     /// Dear ImGui context, font selection and input bridge; rendering belongs to the selected backend.
     /// </summary>
-    sealed class ImGuiController : IDisposable
+    public sealed class ImGuiController : IDisposable
     {
         private readonly RenderResourceOwner owner = new();
         private bool frameBegun;
@@ -22,23 +22,23 @@ namespace ForesTycoon.Platform
         private readonly record struct TitleFonts(ImFontPtr Title, ImFontPtr Large);
         [ThreadStatic] private static System.Collections.Generic.Dictionary<IntPtr, TitleFonts> titleFonts;
         private static TitleFonts CurrentTitleFonts => titleFonts != null && titleFonts.TryGetValue(ImGui.GetCurrentContext(), out var fonts) ? fonts : default;
-        internal bool IsDisposed => disposed;
-        internal IntPtr Context => context;
-        internal void MakeCurrent() => SelectContext();
+        public bool IsDisposed => disposed;
+        public IntPtr Context => context;
+        public void MakeCurrent() => SelectContext();
         /// <summary>Text sizes of one UI: the game's compact HUD, or the editor's larger, sans-serif authoring face.</summary>
-        internal sealed record FontProfile(float Body, float Title, float LargeTitle, bool SansTitles)
+        public sealed record FontProfile(float Body, float Title, float LargeTitle, bool SansTitles)
         {
             /// <summary>The same profile at another UI size, e.g. a smaller one on a laptop screen.</summary>
-            internal FontProfile Scaled(float scale) => this with { Body = Body * scale, Title = Title * scale, LargeTitle = LargeTitle * scale };
+            public FontProfile Scaled(float scale) => this with { Body = Body * scale, Title = Title * scale, LargeTitle = LargeTitle * scale };
         }
-        internal static readonly FontProfile Hud = new(18f, 24f, 34f, false);
-        internal static readonly FontProfile Authoring = new(18f, 22f, 30f, true);
+        public static readonly FontProfile Hud = new(18f, 24f, 34f, false);
+        public static readonly FontProfile Authoring = new(18f, 22f, 30f, true);
         private readonly FontProfile profile;
         // Glyphs are rasterised at this many pixels per point (2 on Retina) and drawn back at point size, so text stays sharp.
         private readonly float rasterScale;
 
         public ImGuiController(IUiRenderBackend backend) : this(Hud, backend) { }
-        internal ImGuiController(FontProfile profile, IUiRenderBackend backend, float rasterScale = 1)
+        public ImGuiController(FontProfile profile, IUiRenderBackend backend, float rasterScale = 1)
         {
             this.profile = profile; this.rasterScale = Math.Max(1, rasterScale);
             this.backend = backend ?? throw new ArgumentNullException(nameof(backend));
@@ -79,11 +79,11 @@ namespace ForesTycoon.Platform
             largeTitleFont = io.Fonts.AddFontFromFileTTF(title, profile.LargeTitle * rasterScale, IntPtr.Zero, glyphRangeHandle.AddrOfPinnedObject());
         }
 
-        internal static unsafe bool HasTitleFonts => TitleFont.NativePtr != null;
+        public static unsafe bool HasTitleFonts => TitleFont.NativePtr != null;
 
         /// <summary>Serif title fonts; null pointers when only ImGui's default font is available.</summary>
-        internal static ImFontPtr TitleFont => CurrentTitleFonts.Title;
-        internal static ImFontPtr LargeTitleFont => CurrentTitleFonts.Large;
+        public static ImFontPtr TitleFont => CurrentTitleFonts.Title;
+        public static ImFontPtr LargeTitleFont => CurrentTitleFonts.Large;
 
         private static string FindTitleFont()
         {

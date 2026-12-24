@@ -6,8 +6,8 @@ namespace ForesTycoon.Rendering
     public sealed class RenderPipeline
     {
         private readonly List<RenderPass> passes = new List<RenderPass>();
-        private sealed class ProbeState { internal Action<string, bool> Callback; }
-        internal static Action<string, bool> PassProbe {
+        private sealed class ProbeState { public Action<string, bool> Callback; }
+        public static Action<string, bool> PassProbe {
             get => RenderDevice.GetState(static () => new ProbeState()).Callback;
             set => RenderDevice.GetState(static () => new ProbeState()).Callback = value;
         }
@@ -15,7 +15,7 @@ namespace ForesTycoon.Rendering
         public void Add(RenderLayer layer, string name, Action<RenderContext> draw)
             => Add(layer, name, draw, writesDepth: true);
 
-        internal void Add(RenderLayer layer, string name, Action<RenderContext> draw, bool writesDepth, Predicate<RenderContext> enabled = null)
+        public void Add(RenderLayer layer, string name, Action<RenderContext> draw, bool writesDepth, Predicate<RenderContext> enabled = null)
         {
             for (int i = 0; i < passes.Count; i++)
             {

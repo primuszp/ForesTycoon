@@ -6,7 +6,7 @@ using OpenTK.Windowing.GraphicsLibraryFramework;
 
 namespace ForesTycoon.Platform.OpenGl
 {
-    internal sealed class OpenGlWindowPlatform : IRenderWindowPlatform
+    public sealed class OpenGlWindowPlatform : IRenderWindowPlatform
     {
         public NativeWindowSettings CreateSettings(string title, Vector2i size, bool visible, int drawableSamples = 4) => new() {
             Title = title, ClientSize = size, StartVisible = visible, WindowState = WindowState.Normal,
@@ -25,7 +25,7 @@ namespace ForesTycoon.Platform.OpenGl
         {
             private readonly Window* previous;
             private bool disposed;
-            internal ContextSnapshot() { GLFWProvider.EnsureInitialized(); previous = GLFW.GetCurrentContext(); }
+            public ContextSnapshot() { GLFWProvider.EnsureInitialized(); previous = GLFW.GetCurrentContext(); }
             public void Dispose() { if (disposed) return; GLFW.MakeContextCurrent(previous); disposed = true; }
         }
         private sealed unsafe class ContextScope : IDisposable
@@ -33,7 +33,7 @@ namespace ForesTycoon.Platform.OpenGl
             private readonly Window* previous;
             private readonly Window* selected;
             private bool disposed;
-            internal ContextScope(GameWindow window) {
+            public ContextScope(GameWindow window) {
                 previous = GLFW.GetCurrentContext(); window.Context.MakeCurrent(); selected = GLFW.GetCurrentContext();
             }
             public void Dispose() {

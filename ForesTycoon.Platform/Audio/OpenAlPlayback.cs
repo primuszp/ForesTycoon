@@ -4,14 +4,14 @@ using OpenTK.Audio.OpenAL;
 namespace ForesTycoon.Platform.Audio;
 
 /// <summary>A window's native mixer. Its ambient and spatial outputs own their respective sources.</summary>
-internal sealed class OpenAlPlayback(bool keepCurrent = false) : IDisposable
+public sealed class OpenAlPlayback(bool keepCurrent = false) : IDisposable
 {
     private readonly int thread = Environment.CurrentManagedThreadId;
-    internal ALDevice Device { get; private set; }
-    internal ALContext Context { get; private set; }
+    public ALDevice Device { get; private set; }
+    public ALContext Context { get; private set; }
     private bool disposed;
 
-    internal void Open()
+    public void Open()
     {
         CheckThread();
         ObjectDisposedException.ThrowIf(disposed, this);
@@ -29,18 +29,18 @@ internal sealed class OpenAlPlayback(bool keepCurrent = false) : IDisposable
         catch { Close(); throw; }
     }
 
-    internal static void CheckError()
+    public static void CheckError()
     {
         var error = AL.GetError();
         if (error != ALError.NoError) throw new InvalidOperationException($"OpenAL: {error}");
     }
 
-    internal readonly struct ContextLease(ALContext previous, bool changed) : IDisposable
+    public readonly struct ContextLease(ALContext previous, bool changed) : IDisposable
     {
         public void Dispose() { if (changed) ALC.MakeContextCurrent(previous); }
     }
 
-    internal ContextLease Activate()
+    public ContextLease Activate()
     {
         CheckThread();
         var previous = ALC.GetCurrentContext();

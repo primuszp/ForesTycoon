@@ -7,12 +7,12 @@ using OpenTK.Windowing.GraphicsLibraryFramework;
 
 namespace ForesTycoon.Platform;
 
-internal sealed class DisplayUnavailableException() : Exception(
+public sealed class DisplayUnavailableException() : Exception(
     "A GLFW nem talál aktív kijelzőt. A grafikus ablak kijelző csatlakoztatása vagy felébresztése után nyitható meg.");
 
-internal static class WindowDisplay
+public static class WindowDisplay
 {
-    internal static unsafe bool TryGetWorkArea(out int x, out int y, out int width, out int height)
+    public static unsafe bool TryGetWorkArea(out int x, out int y, out int width, out int height)
     {
         x = y = width = height = 0;
         var monitor = GLFW.GetPrimaryMonitor();
@@ -21,7 +21,7 @@ internal static class WindowDisplay
         return width > 0 && height > 0;
     }
 
-    internal static IntPtr SelectMonitor(ReadOnlySpan<IntPtr> connected, IntPtr requested)
+    public static IntPtr SelectMonitor(ReadOnlySpan<IntPtr> connected, IntPtr requested)
     {
         IntPtr first = IntPtr.Zero;
         foreach (IntPtr monitor in connected) {
@@ -34,7 +34,7 @@ internal static class WindowDisplay
 
     // NativeWindow queries the selected monitor's video mode even for hidden, windowed contexts.
     // A null monitor in that native call can terminate the process on Cocoa.
-    internal static unsafe NativeWindowSettings Resolve(NativeWindowSettings settings)
+    public static unsafe NativeWindowSettings Resolve(NativeWindowSettings settings)
     {
         var timer = Stopwatch.StartNew();
         do {

@@ -6,13 +6,13 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon.Rendering
 {
-    internal static class DynamicPrimitiveBatch
+    public static class DynamicPrimitiveBatch
     {
         private sealed class BatchState
         {
-            internal readonly List<ColoredVertex> Source = new(4096), Expanded = new(6144);
-            internal uint Color = 0xffffffff;
-            internal bool Drawing;
+            public readonly List<ColoredVertex> Source = new(4096), Expanded = new(6144);
+            public uint Color = 0xffffffff;
+            public bool Drawing;
         }
         private static BatchState State => RenderDevice.GetState(static () => new BatchState());
         private static List<ColoredVertex> source => State.Source;
@@ -21,7 +21,7 @@ namespace ForesTycoon.Rendering
         private static bool drawing { get => State.Drawing; set => State.Drawing = value; }
 
         // Capture the existing procedural emitters without a GL context or a draw call.
-        internal static Vertex[] BuildGeometry(PrimitiveTopology primitiveType, Action draw)
+        public static Vertex[] BuildGeometry(PrimitiveTopology primitiveType, Action draw)
         {
             var owner = RenderDevice.Environment;
             var state = State;
@@ -77,7 +77,7 @@ namespace ForesTycoon.Rendering
 
         public static void Color3(Color color) => currentColor = Pack(Color.FromArgb(255, color.R, color.G, color.B));
         public static void Color4(Color color) => currentColor = Pack(color);
-        internal static void ColorPacked(uint color) => currentColor = color;
+        public static void ColorPacked(uint color) => currentColor = color;
         public static void Vertex3(float x, float y, float z) => Vertex3(new Vector3(x, y, z));
         public static void Vertex3(Vector3 position)
         {

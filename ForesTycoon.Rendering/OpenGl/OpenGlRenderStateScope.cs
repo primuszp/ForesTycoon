@@ -3,7 +3,7 @@ using OpenTK.Graphics.OpenGL;
 
 namespace ForesTycoon.Rendering.OpenGl
 {
-    internal class OpenGlRenderStateScope : RenderStateScope
+    public class OpenGlRenderStateScope : RenderStateScope
     {
         private readonly RenderResourceOwner owner = new();
         private readonly bool depthTest;
@@ -20,7 +20,7 @@ namespace ForesTycoon.Rendering.OpenGl
         private bool disposed;
         private bool cullModeCaptured;
         private int cullMode;
-        internal override bool IsDisposed => disposed;
+        public override bool IsDisposed => disposed;
 
         public OpenGlRenderStateScope()
         {
@@ -130,7 +130,7 @@ namespace ForesTycoon.Rendering.OpenGl
             if (polygonOffsetCaptured) GL.PolygonOffset(polygonOffsetFactor, polygonOffsetUnits);
         }
 
-        internal void VerifyAccess() { ObjectDisposedException.ThrowIf(disposed, this); owner.Check(); }
+        public void VerifyAccess() { ObjectDisposedException.ThrowIf(disposed, this); owner.Check(); }
         private static void Restore(EnableCap cap, bool enabled)
         {
             if (enabled) GL.Enable(cap);

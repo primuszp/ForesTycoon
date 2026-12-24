@@ -1,8 +1,8 @@
 namespace ForesTycoon.Models.OpenGl
 {
-    internal static class OpenGlModelShaders
+    public static class OpenGlModelShaders
     {
-        internal const string Vertex = @"#version 330 core
+        public const string Vertex = @"#version 330 core
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec2 texcoord;
@@ -31,7 +31,7 @@ void main(){
     eye=" + ForesTycoon.Rendering.OpenGlModelSurface.Eye + @";
     gl_Position=camera*p;
 }";
-        internal const string DepthFragment = @"#version 330 core
+        public const string DepthFragment = @"#version 330 core
 in vec2 uv;
 uniform sampler2D albedo;
 uniform int alpha_mode,has_albedo;
@@ -43,8 +43,8 @@ void main(){
     if(alpha < (alpha_mode==1?alpha_cutoff:0.5)) discard;
 }";
 
-        internal const string Fragment = "#version 330 core\n#define RECEIVE_SHADOW\n" + Surface;
-        internal const string UnshadowedFragment = "#version 330 core\n" + Surface;
+        public const string Fragment = "#version 330 core\n#define RECEIVE_SHADOW\n" + Surface;
+        public const string UnshadowedFragment = "#version 330 core\n" + Surface;
         // Models share the scene's weather shading: cloud shadows, storm light and the blizzard veil.
         private const string Surface = ForesTycoon.Rendering.OpenGlNoiseShader.Noise + ForesTycoon.Rendering.OpenGlWeatherShading.Functions + ForesTycoon.Rendering.OpenGlModelSurface.Functions + @"
 in vec2 uv;

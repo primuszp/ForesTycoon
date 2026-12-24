@@ -6,9 +6,9 @@ namespace ForesTycoon.Rendering
     /// <see cref="OpenGlNoiseShader.Noise"/> (surfaceNoise2) earlier in the source. Inputs: <c>weather_motion</c> =
     /// (blizzard 0-1, cloud drift x, cloud drift y, cloud shadows on), see <see cref="ISurfaceVisuals.WeatherMotion"/>.
     /// </summary>
-    internal static class OpenGlWeatherShading
+    public static class OpenGlWeatherShading
     {
-        internal const string Functions = @"
+        public const string Functions = @"
 uniform vec4 weather_motion;
 // The drifting cloud coverage, matching the backdrop clouds (same scale, same drift).
 float weatherCloudDensity(vec2 p){

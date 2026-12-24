@@ -1,9 +1,9 @@
 using System;
 namespace ForesTycoon.Rendering
 {
-    internal abstract class RenderStateScope : IDisposable
+    public abstract class RenderStateScope : IDisposable
     {
-        internal abstract bool IsDisposed { get; }
+        public abstract bool IsDisposed { get; }
         public abstract RenderStateScope Enable(RenderCapability capability);
         public abstract RenderStateScope Disable(RenderCapability capability);
         public abstract RenderStateScope AlphaBlend();

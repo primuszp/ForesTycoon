@@ -3,11 +3,11 @@ using OpenTK.Graphics.OpenGL;
 using OpenTK.Mathematics;
 namespace ForesTycoon.Rendering.OpenGl
 {
-    internal sealed class OpenGlGeometryProgram : IDisposable
+    public sealed class OpenGlGeometryProgram : IDisposable
     {
         private int shader, viewProjectionLocation, modelLocation;
         private bool initialized;
-        internal void Initialize()
+        public void Initialize()
         {
             if (initialized) return;
             string vertexSource = @"#version 330 core
@@ -35,7 +35,7 @@ void main()
             modelLocation = GlProgram.Uniform(shader, "model");
             initialized = true;
         }
-        internal void Use()
+        public void Use()
         {
             if (!initialized) throw new InvalidOperationException("Graphics backend is not initialized.");
             if (RenderDevice.Visuals?.Active == true) { RenderDevice.Visuals.Use(); return; }

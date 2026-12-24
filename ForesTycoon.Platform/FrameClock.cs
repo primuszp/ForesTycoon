@@ -3,7 +3,7 @@ using System.Diagnostics;
 
 namespace ForesTycoon.Platform
 {
-    sealed class FrameClock
+    public sealed class FrameClock
     {
         private readonly Stopwatch stopwatch = Stopwatch.StartNew();
         private double lastTimeSeconds;
@@ -23,7 +23,7 @@ namespace ForesTycoon.Platform
 
         public void Tick() => RecordTime(stopwatch.Elapsed.TotalSeconds);
 
-        internal void RecordTime(double now)
+        public void RecordTime(double now)
         {
             double delta = Math.Max(0.0, now - lastTimeSeconds);
             lastTimeSeconds = now;

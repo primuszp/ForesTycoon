@@ -6,19 +6,19 @@ using OpenTK.Mathematics;
 namespace ForesTycoon.Rendering
 {
     public enum PrimitiveTopology { Triangles, Quads, Lines, LineLoop }
-    internal enum RenderCapability { DepthTest, Blend, CullFace, PolygonOffsetFill }
-    internal enum RenderCullFace { Front, Back }
+    public enum RenderCapability { DepthTest, Blend, CullFace, PolygonOffsetFill }
+    public enum RenderCullFace { Front, Back }
 
     [StructLayout(LayoutKind.Sequential)]
-    internal readonly struct ColoredVertex
+    public readonly struct ColoredVertex
     {
-        internal const int Stride = 4 * sizeof(float);
-        internal readonly Vector3 Position;
-        internal readonly uint Color;
-        internal ColoredVertex(Vector3 position, uint color) { Position = position; Color = color; }
+        public const int Stride = 4 * sizeof(float);
+        public readonly Vector3 Position;
+        public readonly uint Color;
+        public ColoredVertex(Vector3 position, uint color) { Position = position; Color = color; }
     }
 
-    internal interface IGeometryBufferBackend : IDisposable
+    public interface IGeometryBufferBackend : IDisposable
     {
         ReadOnlySpan<Vertex> CpuVertices { get; }
         void SetData(Vertex[] data, bool retainCpuCopy);
@@ -35,7 +35,7 @@ namespace ForesTycoon.Rendering
     }
 
     /// <summary>Core GPU operations grouped by resource and pass ownership, never individual native calls.</summary>
-    internal interface IGraphicsBackend : IDisposable
+    public interface IGraphicsBackend : IDisposable
     {
         string RendererName => null;
         void Initialize();
@@ -59,14 +59,14 @@ namespace ForesTycoon.Rendering
     }
 
     // A borrowed backend resource, valid only inside the colour pass that resolved it.
-    internal interface ISceneDepthTexture { }
-    internal interface ISceneDepthSource
+    public interface ISceneDepthTexture { }
+    public interface ISceneDepthSource
     {
         ISceneDepthTexture Resolve(int x, int y, int width, int height);
         void Invalidate();
     }
 
-    internal interface IPostProcessBackend : IDisposable
+    public interface IPostProcessBackend : IDisposable
     {
         bool Active { get; }
         ISceneDepthSource DepthSource { get; }

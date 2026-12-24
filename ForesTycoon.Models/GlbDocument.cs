@@ -6,16 +6,16 @@ using System.Text.Json;
 namespace ForesTycoon.Models
 {
     /// <summary>Validated GLB container and accessor layout shared by all model importers.</summary>
-    internal sealed partial class GlbDocument : IDisposable
+    public sealed partial class GlbDocument : IDisposable
     {
         private readonly JsonDocument json;
         private readonly Accessor[] accessors;
-        internal byte[] Bytes { get; }
-        internal int BinaryOffset { get; }
-        internal JsonElement Root => json.RootElement;
-        internal readonly record struct Accessor(int Offset, int Count, int Stride, int Type, int Arity, bool Normalized);
+        public byte[] Bytes { get; }
+        public int BinaryOffset { get; }
+        public JsonElement Root => json.RootElement;
+        public readonly record struct Accessor(int Offset, int Count, int Stride, int Type, int Arity, bool Normalized);
 
-        internal static GlbDocument Load(string path)
+        public static GlbDocument Load(string path)
         {
             if (new FileInfo(path).Length > MaxAssetBytes) throw new NotSupportedException("GLB exceeds the 128 MiB asset budget.");
             try { return new GlbDocument(File.ReadAllBytes(path)); }
@@ -59,7 +59,7 @@ namespace ForesTycoon.Models
             catch { json.Dispose(); throw; }
         }
 
-        internal Accessor AccessorAt(int id, int minimumArity = 0)
+        public Accessor AccessorAt(int id, int minimumArity = 0)
         {
             var accessor = accessors[id];
             if (accessor.Arity < minimumArity) throw new InvalidDataException("Invalid accessor arity.");

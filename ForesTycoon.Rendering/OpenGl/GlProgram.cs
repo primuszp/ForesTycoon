@@ -4,15 +4,15 @@ using OpenTK.Graphics.OpenGL;
 
 namespace ForesTycoon.Rendering
 {
-    internal static class GlProgram
+    public static class GlProgram
     {
         private sealed class ProgramCache
         {
-            internal readonly Dictionary<(int Program, string Name), int> Uniforms = new();
-            internal readonly Dictionary<(int Program, Type Kind), object> States = new();
+            public readonly Dictionary<(int Program, string Name), int> Uniforms = new();
+            public readonly Dictionary<(int Program, Type Kind), object> States = new();
         }
         private static ProgramCache Cache => RenderDevice.GetState(static () => new ProgramCache());
-        internal static int Uniform(int program, string name)
+        public static int Uniform(int program, string name)
         {
             RenderDevice.Environment.VerifyAccess();
             var uniforms = Cache.Uniforms;
@@ -22,14 +22,14 @@ namespace ForesTycoon.Rendering
             return location;
         }
         /// <summary>What a host remembers about one program (its uniform locations and last values), dropped with the program.</summary>
-        internal static T State<T>(int program, Func<int, T> create) where T : class
+        public static T State<T>(int program, Func<int, T> create) where T : class
         {
             RenderDevice.Environment.VerifyAccess();
             var states = Cache.States;
             if (!states.TryGetValue((program, typeof(T)), out var state)) states.Add((program, typeof(T)), state = create(program));
             return (T)state;
         }
-        internal static void Delete(int program)
+        public static void Delete(int program)
         {
             RenderDevice.Environment.VerifyAccess();
             // GL names can be reused after deletion; never retain old locations.
@@ -42,7 +42,7 @@ namespace ForesTycoon.Rendering
             if (current == program) GL.UseProgram(0); // Bound programs otherwise remain alive after deletion.
             GL.DeleteProgram(program);
         }
-        internal static int Create(string vertexSource, string fragmentSource, string geometrySource = null)
+        public static int Create(string vertexSource, string fragmentSource, string geometrySource = null)
         {
             RenderDevice.Environment.VerifyAccess();
             int vertex = 0, fragment = 0, geometry = 0, program = 0;

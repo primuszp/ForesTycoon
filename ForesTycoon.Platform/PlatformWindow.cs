@@ -7,18 +7,18 @@ using OpenTK.Windowing.Desktop;
 namespace ForesTycoon.Platform
 {
     /// <summary>Each application window owns its backend bundle and runs every callback in its context.</summary>
-    internal abstract class PlatformWindow : GameWindow
+    public abstract class PlatformWindow : GameWindow
     {
         private readonly WindowBackend bundle;
         private readonly RenderEnvironment environment;
         private bool loaded, released;
         protected virtual ImGuiController UiController => null;
-        internal RenderEnvironment OwnedEnvironment => environment;
+        public RenderEnvironment OwnedEnvironment => environment;
         private sealed class ConstructionState : IDisposable
         {
-            internal readonly WindowBackend Bundle;
+            public readonly WindowBackend Bundle;
             private readonly IDisposable nativeSnapshot;
-            internal ConstructionState(WindowBackend backend) {
+            public ConstructionState(WindowBackend backend) {
                 Bundle = backend;
                 ArgumentNullException.ThrowIfNull(Bundle); ArgumentNullException.ThrowIfNull(Bundle.Graphics);
                 ArgumentNullException.ThrowIfNull(Bundle.Window);
@@ -26,7 +26,7 @@ namespace ForesTycoon.Platform
             }
             public void Dispose() => nativeSnapshot.Dispose();
         }
-        private protected PlatformWindow(GameWindowSettings game, NativeWindowSettings native, WindowBackend backend) : this(game, WindowDisplay.Resolve(native), new ConstructionState(backend)) { }
+        protected PlatformWindow(GameWindowSettings game, NativeWindowSettings native, WindowBackend backend) : this(game, WindowDisplay.Resolve(native), new ConstructionState(backend)) { }
         private PlatformWindow(GameWindowSettings game, NativeWindowSettings native, ConstructionState construction) : base(game, native)
         {
             try {
@@ -123,17 +123,17 @@ namespace ForesTycoon.Platform
             io.AddKeyEvent(ImGuiKey.ModSuper, KeyboardState.IsKeyDown(Keys.LeftSuper) || KeyboardState.IsKeyDown(Keys.RightSuper));
         }
         // Diagnostics use the actual callback dispatch without entering three nested event loops.
-        internal void LoadForSmoke() => OnLoad();
-        internal void FrameForSmoke() => OnRenderFrame(new FrameEventArgs(1.0 / 60));
-        internal void UnloadForSmoke() => OnUnload();
-        internal void InspectForSmoke(Action callback) => Dispatch(callback);
-        internal void KeyForSmoke(Keys key, bool down)
+        public void LoadForSmoke() => OnLoad();
+        public void FrameForSmoke() => OnRenderFrame(new FrameEventArgs(1.0 / 60));
+        public void UnloadForSmoke() => OnUnload();
+        public void InspectForSmoke(Action callback) => Dispatch(callback);
+        public void KeyForSmoke(Keys key, bool down)
         {
             var args = new KeyboardKeyEventArgs(key, 0, 0, false);
             if (down) OnKeyDown(args); else OnKeyUp(args);
         }
 
-        internal void InputForSmoke() {
+        public void InputForSmoke() {
             OnMouseMove(new MouseMoveEventArgs(4, 5, 1, 1)); OnMouseWheel(new MouseWheelEventArgs(0, 1));
             OnMouseDown(new MouseButtonEventArgs(MouseButton.Right, InputAction.Press, 0));
             OnMouseUp(new MouseButtonEventArgs(MouseButton.Right, InputAction.Release, 0));

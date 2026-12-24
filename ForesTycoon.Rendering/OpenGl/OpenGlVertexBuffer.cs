@@ -3,25 +3,25 @@ using OpenTK.Graphics.OpenGL;
 
 namespace ForesTycoon.Rendering.OpenGl
 {
-    internal class OpenGlVertexBuffer : IGeometryBufferBackend
+    public class OpenGlVertexBuffer : IGeometryBufferBackend
     {
         private readonly RenderResourceOwner owner = new();
         private int vboId;
         private int eboId;
         private int vaoId;
         private bool disposed;
-        private protected int indexCount;
-        private protected Vertex[] vertices;
-        private protected int vertexCount;
+        protected int indexCount;
+        protected Vertex[] vertices;
+        protected int vertexCount;
         /// <summary>Stored vertices when equal ones are shared through the index buffer; ranges then count indices.</summary>
-        private protected int packedVertices;
+        protected int packedVertices;
         private PrimitiveType mode = PrimitiveType.Triangles;
         public ReadOnlySpan<Vertex> CpuVertices => vertices;
 
-        private protected int VboId { get { ThrowIfDisposed(); return vboId != 0 ? vboId : vboId = GL.GenBuffer(); } }
-        private protected int EboId { get { ThrowIfDisposed(); return eboId != 0 ? eboId : eboId = GL.GenBuffer(); } }
+        protected int VboId { get { ThrowIfDisposed(); return vboId != 0 ? vboId : vboId = GL.GenBuffer(); } }
+        protected int EboId { get { ThrowIfDisposed(); return eboId != 0 ? eboId : eboId = GL.GenBuffer(); } }
 
-        private protected int VaoId
+        protected int VaoId
         {
             get
             {
@@ -31,7 +31,7 @@ namespace ForesTycoon.Rendering.OpenGl
             }
         }
 
-        internal OpenGlVertexBuffer(PrimitiveTopology topology)
+        public OpenGlVertexBuffer(PrimitiveTopology topology)
         {
             this.mode = OpenGlConversions.Topology(topology);
         }
@@ -62,7 +62,7 @@ namespace ForesTycoon.Rendering.OpenGl
         }
 
         // A derived mesh uploading in pages must use the same shader layout.
-        private protected static void ConfigureVertexAttributes()
+        protected static void ConfigureVertexAttributes()
         {
             GL.EnableVertexAttribArray(0);
             GL.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, Vertex.Stride, 0);
@@ -134,7 +134,7 @@ namespace ForesTycoon.Rendering.OpenGl
             vertexCount = indexCount = packedVertices = 0;
         }
 
-        private protected virtual void UseDrawProgram(bool selectProgram)
+        protected virtual void UseDrawProgram(bool selectProgram)
         {
             if (mode == PrimitiveType.Lines) {
                 if (selectProgram) RenderDevice.UseScreenLineShader(RenderDevice.Environment.StrokeWidthPixels);
@@ -162,7 +162,7 @@ namespace ForesTycoon.Rendering.OpenGl
             for (int i = 0; i < indices.Length; i++) destination[i] = packed[indices[i]];
         }
 
-        private protected void ThrowIfDisposed()
+        protected void ThrowIfDisposed()
         {
             if (disposed) throw new ObjectDisposedException(nameof(VertexBuffer));
             owner.Check();

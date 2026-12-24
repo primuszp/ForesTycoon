@@ -90,6 +90,15 @@ public class ArchitectureTests
         Assert.Contains(Desktop.GetTypes(), type => type.Name is "ProceduralSurfaceTextures");
     }
 
+    // The sample is the outsider: it gets the engine's public surface and nothing else.
+    [Theory]
+    [InlineData("ForesTycoon.Engine")]
+    [InlineData("ForesTycoon.Rendering")]
+    [InlineData("ForesTycoon.Platform")]
+    [InlineData("ForesTycoon.Models")]
+    public void TheSampleUsesTheEngineLikeAnOutsider(string project) =>
+        Assert.DoesNotContain("ForesTycoon.EngineSample", File.ReadAllText(Path.Combine(RepositoryRoot(), project, project + ".csproj")));
+
     [Fact]
     public void TheMapIsGameCodeOverEngineEcologyAndRules() =>
         Assert.Empty(References(typeof(TerrainMap).Assembly).Where(name => name.StartsWith("ForesTycoon.", StringComparison.Ordinal))

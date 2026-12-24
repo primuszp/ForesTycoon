@@ -5,7 +5,7 @@ using OpenTK.Audio.OpenAL;
 
 namespace ForesTycoon.Platform.Audio;
 
-internal interface IMusicOutput : IDisposable
+public interface IMusicOutput : IDisposable
 {
     /// <summary>A track is loading or sounding (one that fades out does not count).</summary>
     bool Playing { get; }
@@ -17,7 +17,7 @@ internal interface IMusicOutput : IDisposable
 }
 
 /// <summary>Two decks that crossfade. Files are read off the window thread and reach the device in short pieces.</summary>
-internal sealed class OpenAlMusicOutput : IMusicOutput
+public sealed class OpenAlMusicOutput : IMusicOutput
 {
     private const int Pieces = 6;
     private const double PieceSeconds = .5;
@@ -25,15 +25,15 @@ internal sealed class OpenAlMusicOutput : IMusicOutput
 
     private sealed class Deck
     {
-        internal int Source;
-        internal readonly int[] Buffers = new int[Pieces];
-        internal Task<(PcmWave Wave, float Level)> Loading;
-        internal PcmWave Wave;
-        internal string File;
-        internal int Position;
-        internal float Gain, Fade, Target;
-        internal double FadeSeconds;
-        internal bool Busy => Loading != null || Wave != null;
+        public int Source;
+        public readonly int[] Buffers = new int[Pieces];
+        public Task<(PcmWave Wave, float Level)> Loading;
+        public PcmWave Wave;
+        public string File;
+        public int Position;
+        public float Gain, Fade, Target;
+        public double FadeSeconds;
+        public bool Busy => Loading != null || Wave != null;
     }
 
     private readonly OpenAlPlayback playback;
@@ -43,7 +43,7 @@ internal sealed class OpenAlMusicOutput : IMusicOutput
     private int current;
     private bool paused, disposed;
 
-    internal OpenAlMusicOutput(OpenAlPlayback playback, Func<string, PcmWave> read, Action<string> log)
+    public OpenAlMusicOutput(OpenAlPlayback playback, Func<string, PcmWave> read, Action<string> log)
     {
         this.playback = playback; this.read = read; this.log = log;
         playback.Open();
@@ -75,7 +75,7 @@ internal sealed class OpenAlMusicOutput : IMusicOutput
     public void Stop(double fade) { decks[current].Target = 0; decks[current].FadeSeconds = fade; }
 
     /// <summary>The gain that brings a track to the common loudness without clipping.</summary>
-    internal static float Level(short[] samples)
+    public static float Level(short[] samples)
     {
         double sum = 0;
         foreach (short s in samples) sum += (double)s * s;

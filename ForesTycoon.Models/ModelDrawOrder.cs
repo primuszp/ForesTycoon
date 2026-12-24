@@ -4,13 +4,13 @@ using OpenTK.Mathematics;
 namespace ForesTycoon.Models
 {
     /// <summary>CPU ordering shared by every backend, with reusable scratch storage.</summary>
-    internal sealed class ModelDrawOrder
+    public sealed class ModelDrawOrder
     {
         private readonly AnimatedGlbModel model;
         private readonly int[] indices;
         private readonly float[] depths;
 
-        internal ModelDrawOrder(AnimatedGlbModel model)
+        public ModelDrawOrder(AnimatedGlbModel model)
         {
             this.model = model;
             indices = new int[model.Meshes.Length];
@@ -18,7 +18,7 @@ namespace ForesTycoon.Models
         }
 
         // Returned span is valid until the next preparation on this instance.
-        internal ReadOnlySpan<int> Prepare(AnimatedGlbModel.Pose pose, Matrix4 transform,
+        public ReadOnlySpan<int> Prepare(AnimatedGlbModel.Pose pose, Matrix4 transform,
             Matrix4 camera, bool shadow)
         {
             ArgumentNullException.ThrowIfNull(pose);

@@ -2,22 +2,22 @@ using System;
 using OpenTK.Mathematics;
 namespace ForesTycoon.Rendering
 {
-    internal sealed class DioramaPostProcess : IDisposable
+    public sealed class DioramaPostProcess : IDisposable
     {
         private readonly IPostProcessBackend backend;
         private readonly bool multisampleScene;
-        internal DioramaPostProcess(IPostProcessBackend backend = null, bool multisampleScene = false)
+        public DioramaPostProcess(IPostProcessBackend backend = null, bool multisampleScene = false)
         {
             this.backend = backend ?? RenderDevice.Backend.CreatePostProcess();
             this.multisampleScene = multisampleScene;
         }
-        internal bool Active => backend.Active;
-        internal ISceneDepthSource DepthSource => Active ? backend.DepthSource : null;
-        internal bool Begin(IPostProcessSettings settings, int width, int height) => backend.Begin(settings, width, height, multisampleScene);
-        internal void DrawBackdrop(IPostProcessSettings settings, Vector3 color) => backend.DrawBackdrop(settings, color);
-        internal void End(IPostProcessSettings settings, float pixelsPerWorldUnit, float dpiScale, float time)
+        public bool Active => backend.Active;
+        public ISceneDepthSource DepthSource => Active ? backend.DepthSource : null;
+        public bool Begin(IPostProcessSettings settings, int width, int height) => backend.Begin(settings, width, height, multisampleScene);
+        public void DrawBackdrop(IPostProcessSettings settings, Vector3 color) => backend.DrawBackdrop(settings, color);
+        public void End(IPostProcessSettings settings, float pixelsPerWorldUnit, float dpiScale, float time)
             => backend.End(settings, pixelsPerWorldUnit, dpiScale, time);
-        internal void Abort() => backend.Abort();
+        public void Abort() => backend.Abort();
         public void Dispose() => backend.Dispose();
     }
 }
