@@ -3,6 +3,7 @@ using ForesTycoon.Audio;
 
 namespace ForesTycoon.Tests;
 
+[Collection("missing sounds")]   // shares the count of absent sound files
 public sealed class AmbientAudioTests
 {
     private sealed class Output : IAmbientOutput
@@ -174,7 +175,8 @@ public sealed class AmbientAudioTests
             File.WriteAllText(Path.Combine(root, "manifest.json"), "{\"Wind\":\"../private.wav\"}");
             Assert.Throws<InvalidDataException>(() => AudioManifest.Load(root, _ => { }));
             File.WriteAllText(Path.Combine(root, "manifest.json"), "{\"Wind\":\"missing.wav\"}");
-            var messages = new List<string>(); Assert.Empty(AudioManifest.Load(root, messages.Add)); Assert.Single(messages);
+            var messages = new List<string>(); Assert.Empty(AudioManifest.Load(root, messages.Add)); Assert.Empty(messages);
+            Assert.EndsWith("hangfájl hiányzik; a játék nélkülük fut.", AudioContent.TakeMissingSummary());
             using (var wave = Wave(24)) File.WriteAllBytes(Path.Combine(root, "wind.wav"), wave.ToArray());
             File.WriteAllText(Path.Combine(root, "manifest.json"), "{\"Wind\":\"wind.wav\"}");
             Assert.Single(AudioManifest.Load(root, _ => { }));

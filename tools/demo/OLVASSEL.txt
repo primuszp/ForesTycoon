@@ -1,0 +1,48 @@
+ForesTycoon – játszható demó
+============================
+
+Erdőgazdálkodási szimulátor: erdőrészleteket jelölsz ki, telepítesz, gondozol, gyérítesz, kitermelsz,
+utat és kisvasutat építesz, a fát pedig üzembe szállítod. Közben az időjárás, a tűz, a vihar és a talaj is alakítja az erdőt.
+
+Indítás
+-------
+Csomagold ki a teljes mappát, és indítsd a ForesTycoon.exe fájlt. Telepíteni nem kell semmit.
+Windows 10 vagy 11 (64 bites) és OpenGL 3.3-at tudó videokártya kell hozzá.
+Az első indításkor a Windows megkérdezheti, hogy futtathatja-e az ismeretlen kiadótól származó programot.
+
+Az első játék
+-------------
+A főmenüben az Új játék alatt az „Erdőév” az ajánlott kezdés: itt a bal alsó „Első lépések” kártya hat lépésben
+végigvezet az első úton, telepítésen, gyérítésen, fuvaron és mentésen. A kártya bezárható, az Esc menüből újra megnyitható.
+
+Irányítás
+---------
+Esc                 menü (szünet), mentés, betöltés, beállítások
+Ctrl+S, Ctrl+L      gyorsmentés, gyorsbetöltés
+Q, W, E, R, T       Megfigyel, Gondoz, Termel, Épít, Szállít
+M                   birtoktérkép
+Bal alsó gombok     szünet és játéksebesség
+Egér                bal gomb: kijelölés és építés; görgő: nagyítás
+
+Mentések
+--------
+Három névvel ellátható mentési hely, egy gyorsmentés és egy havonkénti automatikus mentés van.
+A mentések helye: %LOCALAPPDATA%\ForesTycoon
+Minden mentés mellett van egy .session.json fájl is: ez tartja az évzárások és az első lépések állását.
+Ha mentést másolsz, vidd mindkettőt.
+
+Évzárás és csőd
+---------------
+A tétre menő pályákon minden erdőév végén értékelést kapsz. Ha az egyenleg a hitelkeret aljára ér, előbb felszólítást
+kapsz; ha a következő évzáráskor is ott áll, a birtok csődbe megy. Innen betölthetsz, újrakezdhetsz, vagy tét nélkül
+folytathatod. A szabad játékos pályákon nincs csőd.
+
+Ha valami nem működik
+---------------------
+Nincs hang: a játék a mappájában lévő openal32.dll-t használja; ne töröld és ne nevezd át.
+Egyszerűbb gépmodellek, kevés hang és nincs zene: az alapcsomag nem tartalmazza a megvásárolt modelleket és hangokat.
+A játék nélkülük is teljes értékűen játszható.
+
+Változat, licencek
+------------------
+A változatszám a főmenü Névjegy oldalán látható. A felhasznált összetevők jegyzéke: THIRD-PARTY-NOTICES.md és a Licenses mappa.

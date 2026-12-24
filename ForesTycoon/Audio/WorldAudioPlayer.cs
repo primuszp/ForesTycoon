@@ -102,6 +102,7 @@ internal sealed class WorldAudioPlayer(bool keepCurrent = false, bool playsMusic
             musicRevision = profile.MusicRevision;
             music = Create("Music", () => new MusicDirector(new OpenAlMusicOutput(playback, file => AudioContent.Read(AudioContent.Root, file, AudioContent.MaxTrackBytes), Console.Error.WriteLine), profile.Music, Exists));
         }
+        if (AudioContent.TakeMissingSummary() is { } absent) Console.Error.WriteLine(absent);
     }
 
     public void Dispose() { events?.Dispose(); music?.Dispose(); ambient?.Dispose(); machines?.Dispose(); playback.Dispose(); }

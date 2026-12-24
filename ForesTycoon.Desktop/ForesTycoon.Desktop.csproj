@@ -46,6 +46,7 @@
     <ProjectReference Include="../ForesTycoon.Map/ForesTycoon.Map.csproj" />
     <Content Include="../ForesTycoon.TreeModels/Generation/Dendro/LICENSE.txt" Link="Licenses/DendroKit-GPL-2.0.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../ForesTycoon.TreeModels/Generation/Dendro/NOTICE.md" Link="Licenses/DendroKit-NOTICE.md" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../ForesTycoon/Content/Scenes/*.json" Link="Content/Scenes/%(RecursiveDir)%(Filename)%(Extension)" Exclude="../ForesTycoon/Content/Scenes/*.project-status.json;../ForesTycoon/Content/Scenes/*.world.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../ForesTycoon/Assets/Audio/estate/*.wav" Link="Assets/Audio/estate/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../ForesTycoon/Assets/Wildlife/fish.glb" Link="Assets/Wildlife/fish.glb" CopyToOutputDirectory="PreserveNewest" />

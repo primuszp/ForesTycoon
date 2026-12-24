@@ -19,6 +19,11 @@ namespace ForesTycoon
             if (args.Length > 0 && args[0] == "--oak-haul")
                 args = new[] { "--scene-project", OakHaulScenario.ScenePath }.Concat(args.Skip(1)).ToArray();
             if (GraphRuntimeHost.RunHeadless(args)) return;
+            // The package script asks which purchased files a complete package needs; no window opens.
+            if (Array.IndexOf(args, "--list-content") >= 0) {
+                foreach (string file in ContentManifest.Shipped()) Console.WriteLine(file);
+                return;
+            }
             // The menu's own smoke test: a plain launch that draws every menu page and exits.
             bool menuSmoke = Array.IndexOf(args, "--menu-smoke-test") >= 0;
             if (menuSmoke) args = args.Where(argument => argument != "--menu-smoke-test").ToArray();
