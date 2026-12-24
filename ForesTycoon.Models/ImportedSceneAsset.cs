@@ -29,7 +29,7 @@ namespace ForesTycoon.Models
         {
             if (!float.IsFinite(width) || width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
             if (!float.IsFinite(footprint) || footprint < 0) throw new ArgumentOutOfRangeException(nameof(footprint));
-            Model=AnimatedGlbModel.Load(ContentFiles.Find(path));
+            Model=AnimatedGlbModel.Load(path);
             if (omitNodes != null) {
                 var omitted = new bool[Model.Nodes.Length];
                 foreach (int i in Model.Order) {

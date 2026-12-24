@@ -30,7 +30,7 @@ public class DioramaScaleTests
     [Fact]
     public void SawmillFillsButNeverLeavesItsTwoByTwoFootprint()
     {
-        using var mill = new ImportedSceneAsset("Assets/Buildings/sawmill.glb",
+        using var mill = new ImportedSceneAsset(ContentFiles.Find("Assets/Buildings/sawmill.glb"),
             DioramaScale.SawmillWidth(Tile, Tile), footprint: DioramaScale.SawmillFootprint(Tile, Tile));
         var (min, max) = Bounds(mill.Model, mill.Pose, mill.Normalization);
         Assert.All(new[] { min.X, min.Y }, value => Assert.True(value >= -Tile - 0.01f));
@@ -43,7 +43,7 @@ public class DioramaScaleTests
     public void TruckIsClearlySmallerThanTheSawmillAndLargerThanTheElk()
     {
         var (truckLength, truckHeight) = Truck();
-        using var mill = new ImportedSceneAsset("Assets/Buildings/sawmill.glb",
+        using var mill = new ImportedSceneAsset(ContentFiles.Find("Assets/Buildings/sawmill.glb"),
             DioramaScale.SawmillWidth(Tile, Tile), footprint: DioramaScale.SawmillFootprint(Tile, Tile));
         var (millMin, millMax) = Bounds(mill.Model, mill.Pose, mill.Normalization);
         Assert.True(truckLength < 2.1f * Tile, $"truck {truckLength:F2}"); // the traffic rules keep two tiles per truck

@@ -15,7 +15,7 @@ namespace ForesTycoon
         {
             string path = "Assets/Licensed/" + file;
             if (!File.Exists(ContentFiles.Find(path))) return null;
-            try { return new ImportedSceneAsset(path, width, footprint: footprint, height: DioramaScale.SawmillHeight); }
+            try { return new ImportedSceneAsset(ContentFiles.Find(path), width, footprint: footprint, height: DioramaScale.SawmillHeight); }
             catch (Exception e) when (e is IOException or InvalidDataException or NotSupportedException)
             {
                 System.Diagnostics.Trace.WriteLine($"Skipping optional model {file}: {e.Message}");
@@ -35,7 +35,7 @@ namespace ForesTycoon
         {
             if(fishRevision!=terrain.WeatherSurfaceRevision){terrain.Map.CollectFishHabitats(habitats, node => terrain.NodeWaterZ(node, 0));fishRevision=terrain.WeatherSurfaceRevision;}
             if(habitats.Count==0)return;
-            fish??=new ImportedSceneAsset("Assets/Wildlife/fish.glb",DioramaScale.FishLength,true);
+            fish??=new ImportedSceneAsset(ContentFiles.Find("Assets/Wildlife/fish.glb"),DioramaScale.FishLength,true);
             // All fish share one asset and draw consecutively: capture/restore GL state
             // once for the pass instead of querying it again for every instance.
             using var state=fish.BeginBatch();
@@ -76,7 +76,7 @@ namespace ForesTycoon
                 checkedLocalMill = true;
             }
             var model = detailed ? localMill : null;
-            model ??= mill ??= new ImportedSceneAsset("Assets/Buildings/sawmill.glb", width,
+            model ??= mill ??= new ImportedSceneAsset(ContentFiles.Find("Assets/Buildings/sawmill.glb"), width,
                 footprint: footprint, omitNodes: millStockProps, height: DioramaScale.SawmillHeight);
             using var state = model.BeginBatch();
             foreach(var building in logistics.Mills){

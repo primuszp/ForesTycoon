@@ -39,7 +39,7 @@ internal sealed class BoundSceneModels : IDisposable
 
     private static ImportedSceneAsset Load(string file)
     {
-        try { return new ImportedSceneAsset(file, 1); }
+        try { return new ImportedSceneAsset(ContentFiles.Find(file), 1); }
         catch (Exception e) when (e is IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException) {
             System.Diagnostics.Trace.WriteLine($"Skipping bound model {file}: {e.Message}");
             return null;

@@ -97,8 +97,8 @@ namespace ForesTycoon
             for (int x = region.Left; x < region.Right; x++)
             {
                 var g = GroundOf?.Invoke(x * settings.TileRows + y) ?? default;
-                rgba[offset] = (byte)Rendering.ProceduralSurfaceTextures.GroundLayer(g.Pattern);
-                rgba[offset + 1] = (byte)Rendering.ProceduralSurfaceTextures.GroundLayer(g.SteepPattern);
+                rgba[offset] = (byte)ProceduralSurfaceTextures.GroundLayer(g.Pattern);
+                rgba[offset + 1] = (byte)ProceduralSurfaceTextures.GroundLayer(g.SteepPattern);
                 rgba[offset + 2] = (byte)Math.Clamp((int)(g.Steep * 255), 0, 255); rgba[offset + 3] = 255;
                 offset += 4;
             }

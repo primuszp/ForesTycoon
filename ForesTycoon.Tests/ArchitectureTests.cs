@@ -70,12 +70,30 @@ public class ArchitectureTests
         Assert.Equal(new[] { "ForesTycoon.Engine", "ForesTycoon.Rendering" },
             References(typeof(PlatformWindow).Assembly).Where(n => n.StartsWith("ForesTycoon")).Append("ForesTycoon.Engine").Distinct().OrderBy(n => n));
 
+    private static readonly string[] GameWords = ["Forest", "Tree", "Bark", "Species", "Timber", "Mill", "Truck", "Harvest"];
+
+    // Whole words of the type name, so Milliseconds or Street stay free for the engine.
     [Fact]
     public void TheEngineModulesNameNothingOfTheForest()
     {
-        foreach (var assembly in new[] { Engine, Renderer, typeof(PlatformWindow).Assembly })
-            Assert.DoesNotContain(assembly.GetTypes(), t => t.Name.Contains("Forest") || t.Name.Contains("Tree") || t.Name.Contains("Bark"));
+        foreach (var assembly in new[] { Engine, Renderer, typeof(PlatformWindow).Assembly, Models })
+            Assert.DoesNotContain(assembly.GetTypes().Where(type => !type.Name.StartsWith('<')),
+                type => System.Text.RegularExpressions.Regex.Split(type.Name, "(?<=[a-z0-9])(?=[A-Z])").Intersect(GameWords).Any());
     }
+
+    [Fact]
+    public void ContentPathsAndLeafPatternsBelongToTheGame()
+    {
+        Assert.DoesNotContain(Engine.GetTypes(), type => type.Name == "ContentFiles");
+        Assert.DoesNotContain(Renderer.GetTypes(), type => type.Name == "ProceduralSurfaceTextures");
+        Assert.Contains(Desktop.GetTypes(), type => type.Name is "ContentFiles");
+        Assert.Contains(Desktop.GetTypes(), type => type.Name is "ProceduralSurfaceTextures");
+    }
+
+    [Fact]
+    public void TheMapIsGameCodeOverEngineEcologyAndRules() =>
+        Assert.Empty(References(typeof(TerrainMap).Assembly).Where(name => name.StartsWith("ForesTycoon.", StringComparison.Ordinal))
+            .Except(["ForesTycoon.Engine", "ForesTycoon.Ecology", "ForesTycoon.Rules"]));
 
     [Fact]
     public void ModelLoadingBuildsOnTheGpuCoreAloneAndEffectsAddOnlyTheEcosystemWeather()

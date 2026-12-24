@@ -4,7 +4,7 @@ using System.IO;
 using System.Threading.Tasks;
 using OpenTK.Graphics.OpenGL;
 
-namespace ForesTycoon.Rendering
+namespace ForesTycoon
 {
     // Seamless, fixed-seed material detail. No downloads or asset licence dependencies.
     internal static class ProceduralSurfaceTextures
@@ -208,7 +208,7 @@ void main() {
     vec2 i = floor(gl_FragCoord.xy) - float(side/2);
     corners = vec4(hash2(i),hash2(i+vec2(1,0)),hash2(i+vec2(0,1)),hash2(i+vec2(1)));
 }");
-                using var state = new OpenGl.OpenGlRenderStateScope().Disable(RenderCapability.DepthTest)
+                using var state = new ForesTycoon.Rendering.OpenGl.OpenGlRenderStateScope().Disable(RenderCapability.DepthTest)
                     .Disable(RenderCapability.Blend).Disable(RenderCapability.CullFace);
                 GL.Disable(EnableCap.ScissorTest); GL.Disable(EnableCap.Dither); GL.ColorMask(true,true,true,true);
                 GL.UseProgram(program); GL.Uniform1(GlProgram.Uniform(program,"side"),Size);

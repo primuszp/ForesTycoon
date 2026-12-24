@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 
-namespace ForesTycoon.Engine;
+namespace ForesTycoon;
 
 /// <summary>
 /// Where content files are. A private library outside the repository (<see cref="Variable"/>) comes first, then the files beside
