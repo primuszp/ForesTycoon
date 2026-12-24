@@ -84,6 +84,11 @@ namespace ForesTycoon
                     PlaceScreenLabel(screen, $"{Capitalize(ForestSpeciesName(tree.Species))} #{tree.Id} · {state}", SelectionStyle.Amber, out _);
                 }
             }
+            // A held-up truck shows where and why on the ground itself; one label a tile.
+            var delays = new System.Collections.Generic.HashSet<int>();
+            foreach (var truck in world.Logistics.Trucks)
+                if (truck.Vehicle is { RoadDelay: true } held && delays.Add(held.TrafficTile))
+                    PlaceWorldLabel(held.TrafficTile, $"Fennakadás · {held.TrafficReason ?? "áll a forgalom"} · {held.TrafficWait:0} s", SelectionStyle.Amber, out _);
             DrawStackLabels();
             DrawConfirmations();
             DrawForestryWindow();

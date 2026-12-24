@@ -77,6 +77,32 @@ public sealed class TransportMotionTests
         return (world, Assert.Single(l.Railways));
     }
 
+    // Feeder and trunk: the truck brings the forest landing's wood to the rail station, the train takes it on to the mill.
+    [Fact]
+    public void ATruckFeedsTheRailStationAndTheTrainTakesItToTheMill()
+    {
+        var (world, line) = Railway(false);
+        using (world) {
+            var l = world.Logistics;
+            const int station = 5 * 32 + 8, landing = 3 * 32 + 8;
+            l.StackAt(station).Take(60);
+            Assert.True(l.PlaceStack(landing), l.Status);
+            l.StackAt(landing).Add(20, 300);
+            world.QueuePlaceDepot(3 * 32 + 5);
+            world.ExecutePendingCommands();
+            if (l.Trucks.Count == 0) l.AddFleetVehicle(Assert.Single(l.Depots), FleetVehicleType.Truck);
+            var truck = l.Trucks[0];
+            Assert.True(l.AssignTruck(truck, l.StackAt(landing), station), l.Status);
+            var mill = Assert.Single(l.Mills);
+            for (int i = 0; i < 40000 && mill.Received < 19.99; i++) world.Update(1d / 30);
+            Assert.Equal(20, mill.Received, 2);
+            Assert.Equal(0, truck.Ledger.Earned);
+            Assert.Equal(20, truck.Ledger.Moved, 2);
+            Assert.Equal(20, line.Ledger.Moved, 2);
+            Assert.True(line.Ledger.Earned > 0 && line.Ledger.Cost > 0);
+        }
+    }
+
     [Fact]
     public void ATrainGathersSpeedBrakesForItsStationAndIsDrawnBetweenSteps()
     {

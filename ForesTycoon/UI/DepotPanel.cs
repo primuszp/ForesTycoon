@@ -54,6 +54,19 @@ internal static class DepotPanel
     {
         var disasters = world.Disasters;
         DrawHauls(world, select: select);
+        var fleet = world.Logistics;
+        if (fleet.Trucks.Count + fleet.Railways.Count > 0 && ImGui.TreeNode("Járatok eredménye")) {
+            // Supply trains are left out: their product is the plant's sale, not the haul's.
+            var rows = fleet.Trucks.Select(t => (Name: $"Rönkszállító #{t.Id}", Account: t.Ledger))
+                .Concat(fleet.Railways.Where(r => fleet.StackAt(r.From) != null).Select(r => (Name: $"Kisvasút · sarang #{fleet.StackAt(r.From).Id}", Account: r.Ledger)));
+            foreach (var (name, a) in rows.OrderByDescending(r => r.Account.Profit)) {
+                bool feeder = a.Earned == 0 && a.Moved > 0;
+                ImGui.TextColored(feeder ? HudTheme.Muted : a.Profit < 0 ? HudTheme.Bad : HudTheme.Parchment, feeder
+                    ? $"{name} · gyűjtőjárat · {a.Moved:0.#} m³ · költség {a.Cost:N0} eFt"
+                    : $"{name} · idén {a.Profit:N0} eFt · {a.Moved:0.#} m³ · tavaly {a.LastProfit:N0} eFt");
+            }
+            ImGui.TreePop();
+        }
         if (disasters.Fires.Count > 0)
             ImGui.TextColored(new System.Numerics.Vector4(1f, .55f, .2f, 1f), $"Erdőtűz · {disasters.Fires.Count} csempe ég, {disasters.BurnedTiles} leégett");
         if (world.Logistics.Offices.Count > 0 && ImGui.TreeNode("Erdészetek és erdészek")) {
@@ -133,7 +146,7 @@ internal static class DepotPanel
                             world.QueueSendVehicle(id, source.Tile, -1, false);
                     } else if (ImGui.TreeNode($"Berakás · #{source.Tile} ({source.Volume:F1} m³)")) {
                         foreach (var target in world.Logistics.Stacks)
-                            if (target != source && ImGui.SmallButton($"Lerakás · #{target.Tile}"))
+                            if (target != source && ImGui.SmallButton($"Lerakás · #{target.Tile}" + (world.Logistics.Railways.Exists(r => r.From == target.Tile) ? " · kisvasút → üzem" : "")))
                                 world.QueueSendVehicle(id, source.Tile, target.Tile, truck);
                         foreach (var mill in world.Logistics.Mills)
                             if (mill.AcceptsWood && ImGui.SmallButton($"{mill.Kind.Label()} · #{mill.TileId}"))
