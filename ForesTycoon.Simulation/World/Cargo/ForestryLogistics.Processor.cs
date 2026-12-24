@@ -162,9 +162,8 @@ partial class ForestryLogistics
         if (machine.ProcessorStem?.Id != target.Id || machine.SteeringDriver.Leg != (long)target.Id)
             machine.SteeringDriver.NewLeg((long)target.Id);
         double speed = machine.Rule("machine.speed", dt) * terrain.TileWidth / scale;
-        double correction = length - Math.Clamp(length, ProcessorStandOff, ProcessorReach);
-        double travel = Math.Clamp(correction, -speed * dt, speed * dt);
-        return machine.Kinematics.Settle(start + PlanPoint.Forward(facing) * travel, facing, speed * dt, SettleTurn * dt) &&
-            Math.Abs(correction - travel) < .00001;
+        // The standing place is the nearest point of the reach band on the line to the tree, facing it.
+        return machine.SteeringDriver.Park(at - PlanPoint.Forward(facing) * Math.Clamp(length, ProcessorStandOff, ProcessorReach),
+            facing, speed * dt, SettleTurn * dt, dt);
     }
 }

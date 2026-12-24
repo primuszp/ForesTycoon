@@ -586,19 +586,13 @@ namespace ForesTycoon
                 var (point, direction) = MachineGuide.Sample(Guide, machine.Path.Length, Math.Min(machine.PathPosition, segment + 1 - 1e-9));
                 // The road is billed by the tile line, whatever arc the axles take through a bend.
                 double metres = metresPerTile * distance, step = distance / segmentSpeed;
-                bool reverse = machine.SteeringDriver.Reversing(direction);
                 double sampled = Math.Min(machine.PathPosition, segment + 1 - 1e-9);
-                if (reverse && machine.Kinematics.Profile is { Steering: SteeringGeometry.Articulated } profile)
-                    (point, direction) = MachineGuide.Sample(Guide, machine.Path.Length,
-                        sampled = machine.PathPosition + (profile.FrontLength + profile.RearLength) / Math.Max(1, metresPerTile));
                 point -= PlanPoint.Left(direction) * (LaneOffset(machine, sampled, aside) * TileMetres);
-                if (facing is double yaw) {
-                    if (reverse) direction += Math.PI;
-                    direction += VehicleKinematics.Wrap(yaw - direction) * TimberHandlingPose.Ease((float)fraction);
-                    if (reverse) direction += Math.PI;
-                }
-                // A machine that starts off its line closes on it as it drives instead of jumping there.
-                machine.Kinematics.Follow(point, direction, reverse, metres * 1.5, step);
+                if (facing is double yaw) direction += VehicleKinematics.Wrap(yaw - direction) * TimberHandlingPose.Ease((float)fraction);
+                // A machine that starts off its line steers back onto it as it drives instead of jumping there.
+                machine.Kinematics.Follow(point, direction, metres * 1.5, step);
+                // On the road again: the next standing place starts its parking afresh.
+                machine.SteeringDriver.NewLeg();
                 var (surface, condition) = MachineSurface(to);
                 float mass = (float)machine.Rule("machine.mass", step);
                 double traction = VehicleDynamics.TractionFuel(Tuning.Truck, mass, grade, surface, condition, metres);
@@ -697,7 +691,7 @@ namespace ForesTycoon
                 var (axle, yaw) = ProcessorLanding(machine, destination);
                 if (machine.SteeringDriver == null)
                     machine.SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind), axle, yaw));
-                else if (!machine.Kinematics.Settle(axle, yaw, SettleSpeed * dt, SettleTurn * dt)) return false;
+                else if (!machine.SteeringDriver.Park(axle, yaw, SettleSpeed * dt, SettleTurn * dt, dt)) return false;
                 machine.LogCycleDuration = ProcessorDropSeconds * OutdoorWorkTimeFactor(destination);
                 machine.WorkTime = 0;
             }
@@ -868,7 +862,7 @@ namespace ForesTycoon
                 // Creep along to the next bay as the stack grows or empties.
                 if (machine.LogCycleDuration <= 0 && machine.WorkTime == 0 && machine.Kinematics is { } rig &&
                     ForwarderLanding(machine, machine.State, rig.Units[0].Yaw) is { } dock &&
-                    !rig.Settle(dock.Axle, dock.Yaw, SettleSpeed * dt, SettleTurn * dt, straighten: true)) {
+                    !machine.SteeringDriver.Park(dock.Axle, dock.Yaw, SettleSpeed * dt, SettleTurn * dt, dt, straighten: true)) {
                     Fuel(machine, machine.Rule("machine.fuel", dt));
                     yield break;
                 }

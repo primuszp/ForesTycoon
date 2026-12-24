@@ -91,7 +91,8 @@ public sealed class MachineContactTests
         float volume = m.Cargo;
         double value = m.CargoValue;
         float last = volume - (ForwarderLoading.Count(volume) - 1) * ForwarderLoading.LogVolume;
-        for (int i = 0; i < 9; i++) w.Update(1d / 30);
+        // It first drives round to stand beside the landing; then the head takes the top log.
+        for (int i = 0; i < 300 && m.WorkPresentation.Current is not { Held: true }; i++) w.Update(1d / 30);
         Assert.Equal(0, m.Target.Volume);
         var grasp = Assert.IsType<WorkAnimationSample>(m.WorkPresentation.Current);
         Assert.Equal(last, grasp.HeldVolume, 4);

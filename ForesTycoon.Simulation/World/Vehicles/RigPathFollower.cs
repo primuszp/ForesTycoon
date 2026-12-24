@@ -11,16 +11,39 @@ internal sealed class RigPathFollower
     internal double TravelledDistance { get; private set; }
     private int gear;
     internal long Leg { get; private set; }
-    /// <summary>Chooses the driving direction of a machine: back the way it came in reverse, otherwise as before.</summary>
-    internal bool Reversing(double heading)
-    {
-        double along = Math.Cos(heading - Rig.Units[0].Yaw);
-        if (Math.Abs(along) > .3 || gear == 0) gear = along < -.3 ? -1 : 1;
-        return gear < 0;
-    }
     internal RigPathFollower(VehicleKinematics rig, int gear = 0, long leg = 0) { Rig = rig; this.gear = gear; Leg = leg; }
     internal RigState Capture() => Rig.Capture() with { DriveGear = gear, DriveLeg = Leg };
     internal void NewLeg(long leg = 0) { gear = 0; Leg = leg; BlockedReason = null; }
+
+    /// <summary>
+    /// Parks a forestry machine on a standing place the way a driver does. It rolls forwards onto the line through the
+    /// place; when it arrives askew it backs off, straightening up, until there is room to come in again; a place
+    /// behind it gets the turn on the spot. Once lined up it creeps straight onto it. The gear counts the
+    /// passes and is saved with the rig: after three tries back and forth the machine is simply put in place.
+    /// </summary>
+    internal const int ParkingPasses = 6;
+    internal bool Park(PlanPoint place, double yaw, double step, double turn, double dt, bool straighten = false)
+    {
+        var unit = Rig.Units[0];
+        var way = place - unit.Axle;
+        double along = way.Dot(PlanPoint.Forward(yaw)), side = way.Dot(PlanPoint.Left(yaw)), error = VehicleKinematics.Wrap(yaw - unit.Yaw);
+        // Lined up with the place, the rest is a straight creep to it, forwards or back.
+        if (Math.Abs(gear) > ParkingPasses || Math.Abs(side) <= .15 && Math.Abs(error) <= .15) {
+            if (!Rig.Settle(place, yaw, step, turn, straighten)) return false;
+            gear = 0; return true;
+        }
+        if (Math.Cos(error) < -.3) { Rig.TurnRound(); return false; }
+        // The run-up an S-bend of this width takes at the machine's turning circle.
+        double room = 2.6 * Math.Sqrt(Math.Abs(side) / VehicleKinematics.TurnPerMetre) + .5;
+        if (gear == 0) gear = along > 1 ? 1 : -1;
+        else if (gear > 0 && along < .3) gear = -gear - 1;
+        else if (gear < 0 && (along >= room && Math.Abs(error) <= .1 || along >= room + 6)) gear = -gear + 1;
+        if (gear < 0) { Rig.Roll(-step, error, dt); return false; }
+        const double lookahead = 2.5;
+        var aim = place - PlanPoint.Forward(yaw) * Math.Max(0, along - lookahead) - unit.Axle;
+        Rig.Roll(Math.Min(step, Math.Max(along, .05)), aim.Length < 1e-6 ? 0 : VehicleKinematics.Wrap(Math.Atan2(aim.Y, aim.X) - unit.Yaw), dt);
+        return false;
+    }
 
     internal double Advance(Func<double, PlanPoint> sample, double position, double end, double metresPerPosition,
         double distance, double dt, double maxPosition = double.PositiveInfinity, double manoeuvreRoom = 0)

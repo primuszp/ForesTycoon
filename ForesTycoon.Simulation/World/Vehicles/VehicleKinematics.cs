@@ -138,40 +138,78 @@ internal sealed class VehicleKinematics
     /// <summary>The sharpest turn of the leading frame, radians per metre: a machine leaving at an angle swings onto its line.</summary>
     internal const double TurnPerMetre = .35;
 
+    /// <summary>How far ahead of its guide point the leading frame aims, and how far off it may fall before it is put back, metres.</summary>
+    private const double Lookahead = 2.5, Lost = 20;
+
     /// <summary>
-    /// Leads the rig along a guide without wheel slip on the following frame, the construction VehiclePathStudy draws.
-    /// Forwards the front frame leads; in reverse the rear one does, so a machine can shuttle without turning round.
+    /// Drives the rig after a guide point on its line. The leading frame rolls only along its own heading and steers
+    /// for a point ahead on the line; the following frame is pulled at the joint. A rig facing away from the line turns
+    /// round on the spot, the game's one licence, and then drives forwards: it never backs along a road.
     /// </summary>
-    internal void Follow(PlanPoint next, double heading, bool reverse, double maxStep, double dt)
+    internal void Follow(PlanPoint next, double heading, double maxStep, double dt)
     {
-        bool articulated = Profile.Steering == SteeringGeometry.Articulated;
-        int lead = reverse && articulated ? 1 : 0;
-        if (reverse) heading += Math.PI;
+        if ((next - units[0].Axle).Length > Lost) { MoveOnTrack(next, heading); return; }
+        if (Math.Cos(heading - units[0].Yaw) < -.3) TurnRound();
         var pose = (RigUnitPose[])units.Clone();
-        var way = next - pose[lead].Axle;
-        double distance = Math.Min(way.Length, maxStep), bend = 0;
+        var aim = next + PlanPoint.Forward(heading) * Lookahead;
+        // It drives only as far as its guide point has got ahead of it: one behind it is waited for, not circled back to.
+        double distance = Math.Clamp((next - pose[0].Axle).Dot(PlanPoint.Forward(heading)), 0, maxStep), bend = 0;
         if (distance > 1e-12) {
             int steps = Math.Max(1, (int)Math.Ceiling(distance / .1));
             double ds = distance / steps;
-            var step = way * (ds / way.Length);
             for (int i = 0; i < steps; i++) {
-                double turn = Math.Clamp(Wrap(heading - pose[lead].Yaw) / (steps - i), -TurnPerMetre * ds, TurnPerMetre * ds);
+                var to = aim - pose[0].Axle;
+                double turn = Math.Clamp(Wrap(Math.Atan2(to.Y, to.X) - pose[0].Yaw), -TurnPerMetre * ds, TurnPerMetre * ds);
                 bend += turn;
-                pose[lead] = new(pose[lead].Axle + step, Wrap(pose[lead].Yaw + turn));
-                if (articulated) Trail(pose, lead);
+                pose[0] = Rolled(pose[0], ds, turn);
+                if (Profile.Steering == SteeringGeometry.Articulated) Trail(pose, 0);
             }
         }
         Publish(pose);
-        if (articulated) Steer = Wrap(units[0].Yaw - units[1].Yaw);
-        else if (distance > 1e-9) {
-            double wanted = Math.Atan(Profile.FrontLength * bend / distance * (reverse ? -1 : 1));
-            wanted = Math.Clamp(wanted, -Profile.EquivalentSteerLimit, Profile.EquivalentSteerLimit);
+        Steered(bend, distance, dt);
+    }
+
+    // One step along an arc: the axle moves along the mean heading of the step, never across it.
+    private static RigUnitPose Rolled(RigUnitPose unit, double ds, double turn) =>
+        new(unit.Axle + PlanPoint.Forward(unit.Yaw + turn * .5) * ds, Wrap(unit.Yaw + turn));
+
+    private void Steered(double bend, double distance, double dt)
+    {
+        if (Profile.Steering == SteeringGeometry.Articulated) Steer = Wrap(units[0].Yaw - units[1].Yaw);
+        else if (Math.Abs(distance) > 1e-9) {
+            double wanted = Math.Clamp(Math.Atan(Profile.FrontLength * bend / distance), -Profile.EquivalentSteerLimit, Profile.EquivalentSteerLimit);
             Steer += Math.Clamp(wanted - Steer, -Profile.SteerRate * dt, Profile.SteerRate * dt);
         }
     }
 
-    /// <summary>Works its way to a standing place: turns no faster than the given rate while it moves. True once there,
-    /// and with <paramref name="straighten"/> once the trailer stands in line as well.</summary>
+    /// <summary>The rig swaps ends where it stands: the game's one licence, in place of a turn in a tight spot.</summary>
+    internal void TurnRound()
+    {
+        var front = units[0];
+        // The far end of the body becomes the leading axle, so the machine covers the same ground afterwards.
+        if (Profile.Steering == SteeringGeometry.Articulated) AlignUnits(units[1].Axle, units[1].Yaw + Math.PI);
+        else AlignUnits(front.Axle + PlanPoint.Forward(front.Yaw) * Profile.FrontLength, front.Yaw + Math.PI);
+        Steer = 0;
+    }
+
+    /// <summary>Rolls the leading axle <paramref name="ds"/> metres along its heading, backwards when negative, while the
+    /// heading turns by <paramref name="turn"/>; the turn is held to what the steering can do over that distance.</summary>
+    internal void Roll(double ds, double turn, double dt)
+    {
+        var pose = (RigUnitPose[])units.Clone();
+        int steps = Math.Max(1, (int)Math.Ceiling(Math.Abs(ds) / .1));
+        turn = Math.Clamp(turn, -TurnPerMetre * Math.Abs(ds), TurnPerMetre * Math.Abs(ds));
+        for (int i = 0; i < steps; i++) {
+            pose[0] = Rolled(pose[0], ds / steps, turn / steps);
+            if (Profile.Steering == SteeringGeometry.Articulated) Trail(pose, 0);
+        }
+        Publish(pose);
+        Steered(ds < 0 ? -turn : turn, Math.Abs(ds), dt);
+    }
+
+    /// <summary>Puts the rig on its standing place over the last step or two: a rolling wheel never ends exactly on a
+    /// mark. Getting near is <see cref="RigPathFollower.Park"/>'s work. True once there, and with
+    /// <paramref name="straighten"/> once the trailer stands in line as well.</summary>
     internal bool Settle(PlanPoint axle, double yaw, double maxStep, double maxTurn, bool straighten = false)
     {
         var way = axle - units[0].Axle;
@@ -339,10 +377,17 @@ internal sealed class VehicleKinematics
         alpha = Math.Clamp(alpha, 0, maximumAlpha);
         // The published state is exact: re-closing its joints would only add rounding to a vehicle at rest.
         if (alpha == 1) return this;
+        // A turn on the spot is one cut, not a spin through the frames between.
+        if (Math.Abs(Wrap(units[0].Yaw - previous.Units[0].Yaw)) > 2) return this;
         double Angle(double a, double b) => Wrap(a + Wrap(b - a) * alpha);
         var result = new VehicleKinematics(new RigState(Profile, new RigUnitPose[units.Length], 0, new double[rolls.Length]));
         result.Steer = Math.Clamp(previous.Steer + (Steer - previous.Steer) * alpha, -Profile.EquivalentSteerLimit, Profile.EquivalentSteerLimit);
-        result.units[0] = new(previous.Units[0].Axle * (1 - alpha) + units[0].Axle * alpha, Angle(previous.Units[0].Yaw, units[0].Yaw));
+        // Between two published poses the axle follows the arc that joins them, so the body points the way it travels.
+        var chord = units[0].Axle - previous.Units[0].Axle;
+        double turn = Wrap(units[0].Yaw - previous.Units[0].Yaw);
+        var axle = Math.Abs(turn) < 1e-4 ? previous.Units[0].Axle + chord * alpha : previous.Units[0].Axle +
+            PlanPoint.Forward(Math.Atan2(chord.Y, chord.X) + turn * (alpha - 1) * .5) * (chord.Length * Math.Sin(alpha * turn * .5) / Math.Sin(turn * .5));
+        result.units[0] = new(axle, Angle(previous.Units[0].Yaw, units[0].Yaw));
         int start = 1;
         if (Profile.Steering == SteeringGeometry.Articulated) {
             double yaw = Wrap(result.units[0].Yaw - result.Steer);
@@ -361,7 +406,7 @@ internal sealed class VehicleKinematics
     }
     internal static VehicleKinematics Restore(RigState state)
     {
-        if (state == null || state.Profile == null || state.Units == null || state.Rolls == null || state.DriveGear is < -1 or > 1 || state.DriveLeg < 0) throw new ArgumentException("Missing vehicle geometry state.");
+        if (state == null || state.Profile == null || state.Units == null || state.Rolls == null || state.DriveGear is < -RigPathFollower.ParkingPasses - 1 or > RigPathFollower.ParkingPasses + 1 || state.DriveLeg < 0) throw new ArgumentException("Missing vehicle geometry state.");
         state.Profile.Validate();
         var rig = new VehicleKinematics(state.Profile, default, 0);
         if (state.Units.Length != rig.units.Length || state.Rolls.Length != rig.rolls.Length || !double.IsFinite(state.Steer) || Math.Abs(state.Steer) > state.Profile.EquivalentSteerLimit + 1e-12 ||
