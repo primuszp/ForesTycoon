@@ -68,7 +68,8 @@ sealed partial class Viewport
     /// <summary>New game, load and exit ask first when the simulation has stepped since the last save.</summary>
     private void Guarded(Action action)
     {
-        if (HasUnsavedProgress && !startMenu) { menuPending = action; menuPage = MenuPage.Unsaved; }
+        // A bankrupt estate has nothing worth a warning.
+        if (HasUnsavedProgress && !startMenu && yearReview?.Outcome != YearOutcome.Bankrupt) { menuPending = action; menuPage = MenuPage.Unsaved; }
         else action();
     }
 
@@ -80,13 +81,17 @@ sealed partial class Viewport
     {
         if (menuAtStart && isLoaded) { menuAtStart = false; OpenMenu(atStart: true); }
         if (afterSave != null && !quickSaveQueued && quickSaveWrite == null) { var next = afterSave; afterSave = null; next(); }
-        if (menuPage == MenuPage.Closed) return;
-        // The smoke test draws every page once: a page that breaks the panel fails the run instead of a player's evening.
-        if (menuSmoke) menuPage = MenuPage.Main + menuSmokeFrames++ / 4 % 7;
-        menuPagesDrawn |= 1 << (int)menuPage;
-
         const string id = "##main-menu";
-        if (!ImGui.IsPopupOpen(id)) ImGui.OpenPopup(id);
+        // The smoke test draws every page once and then each review card: a page that breaks fails the run, not a player's evening.
+        if (menuSmoke && isLoaded) {
+            int step = menuSmokeFrames++ / 4;
+            menuPage = step < 7 ? MenuPage.Main + step : MenuPage.Closed;
+            if (step >= 7) yearReview = new(3, 5200, 6100, -30400, 42.5, 0.27, -180, step % 4 == 3 ? 5 : 2, 5, (YearOutcome)(step % 4 % 3), step % 4 == 3,
+                EstateStakes.Verdict(step % 4 == 3 ? 5 : 2, 5, -900, (YearOutcome)(step % 4 % 3)), 30000);
+        }
+        if (menuPage == MenuPage.Closed && !ImGui.IsPopupOpen(id)) return;
+        menuPagesDrawn |= 1 << (int)menuPage;
+        if (menuPage != MenuPage.Closed && !ImGui.IsPopupOpen(id)) ImGui.OpenPopup(id);
         float width = menuPage is MenuPage.Main or MenuPage.Unsaved ? 420 : 640;
         ImGui.SetNextWindowPos(new NVec2(Width * 0.5f, Height * 0.5f), ImGuiCond.Always, new NVec2(0.5f, 0.5f));
         ImGui.SetNextWindowSize(new NVec2(Math.Min(width, Width - 24f), 0), ImGuiCond.Always);
@@ -105,7 +110,7 @@ sealed partial class Viewport
                 case MenuPage.About: DrawAboutPage(); break;
                 case MenuPage.Unsaved: DrawUnsavedPage(); break;
             }
-            if (menuPage == MenuPage.Closed) ImGui.CloseCurrentPopup();
+            if (menuPage == MenuPage.Closed) ImGui.CloseCurrentPopup();   // closed by a button here or by Esc since the last frame
             ImGui.EndPopup();
         }
         ImGui.PopStyleColor();

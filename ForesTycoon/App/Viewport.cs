@@ -262,10 +262,11 @@ namespace ForesTycoon
             if (captureDirectory != null)
                 RunCaptureScript();
             // The menu smoke test can leave a picture of each page for a person (or a reviewer) to look at.
-            if (menuSmoke && menuPage != MenuPage.Closed && menuSmokeFrames % 4 == 2 &&
+            if (menuSmoke && menuSmokeFrames % 4 == 2 &&
                 Environment.GetEnvironmentVariable("FORESTYCOON_MENU_PICTURES") is { Length: > 0 } pictures) {
                 System.IO.Directory.CreateDirectory(pictures);
-                FramebufferCapture.SavePng(System.IO.Path.Combine(pictures, menuPage + ".png"), FramebufferWidth, FramebufferHeight);
+                FramebufferCapture.SavePng(System.IO.Path.Combine(pictures, (menuPage != MenuPage.Closed ? menuPage.ToString() : "Review-" + (yearReview.Completed ? "Completed" : yearReview.Outcome)) + ".png"),
+                    FramebufferWidth, FramebufferHeight);
             }
         }
 
@@ -419,6 +420,7 @@ namespace ForesTycoon
                 quickSaveQueued = false;   // a world swap or reset drops the queued tick-boundary save with the other actions
                 if (!restored) session = new();   // a generated world is free play; a loaded one brought its own session
                 savedTick = world.SimulationTick; autosaveMonth = -1;
+                yearReview = null; yearStartStock = null;
                 world.Graphics.ForestQuality.Reset();
                 forestFrameTiming?.Discard();
                 nextForestMemorySample = 0;
@@ -688,8 +690,8 @@ namespace ForesTycoon
                 {
                     // The package trial reads this: a development machine's own sound library would hide a package without one.
                     if (menuSmoke) {
-                        Console.WriteLine($"Menu smoke: pages drawn={System.Numerics.BitOperations.PopCount((uint)menuPagesDrawn)} of 7");
-                        if (menuPagesDrawn != 0b11111110) Environment.ExitCode = 1;
+                        Console.WriteLine($"Menu smoke: pages drawn={System.Numerics.BitOperations.PopCount((uint)menuPagesDrawn & 0b11111110)} of 7, frames={menuSmokeFrames}");
+                        if ((menuPagesDrawn & 0b11111110) != 0b11111110 || menuSmokeFrames < 44) Environment.ExitCode = 1;   // seven pages, then four review cards
                     }
                     Console.WriteLine("Game smoke: sound library=" + (System.Linq.Enumerable.FirstOrDefault(System.Linq.Enumerable.Cast<System.Diagnostics.ProcessModule>(System.Diagnostics.Process.GetCurrentProcess().Modules),
                         module => module.ModuleName.StartsWith("openal32", StringComparison.OrdinalIgnoreCase))?.FileName ?? "none"));

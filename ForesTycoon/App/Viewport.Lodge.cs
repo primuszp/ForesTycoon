@@ -227,7 +227,7 @@ namespace ForesTycoon
             Chip(GameIcon.Truck, "Leszállítva", HudTheme.Timber(world.DeliveredTimber), 1);
             ImGui.SameLine(0, gap);
             var balanceAt = ImGui.GetCursorScreenPos();
-            Chip(GameIcon.Timber, "Egyenleg", $"{world.Balance:N0} eFt", 2);
+            Chip(GameIcon.Timber, session.Warned ? "Egyenleg · felszólítás" : "Egyenleg", $"{world.Balance:N0} eFt", 2);
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip($"Bevétel a malmokból: {world.Income:N3} eFt\nÉpítés és beszerzés: {world.Expenses:N0} eFt\nÜzemanyag, javítás, szerződéses fuvardíj: {world.Logistics?.RunningCosts ?? 0:N0} eFt");
             ImGui.SameLine(0, gap);
@@ -867,6 +867,7 @@ namespace ForesTycoon
             if (world.YearClosing is { } closing && closing.Opened != yearCardShown) {
                 yearCardShown = closing.Opened;
                 AddYearCard(closing.Closed, closing.Opened);
+                ReviewYear(closing.Closed, closing.Opened);
             }
             var (year, season, _, _) = Calendar();
             int index = year * 4 + season;

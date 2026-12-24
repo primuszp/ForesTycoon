@@ -112,6 +112,7 @@ namespace ForesTycoon
             DrawDisturbanceTestWindow();
             DrawHelpWindow();
             DrawSeasonCard();
+            DrawYearReview();
             DrawMenu();
             ImGui.EndDisabled();
             void Notice(string title, string text, string hint = null)
