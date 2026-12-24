@@ -112,6 +112,7 @@ namespace ForesTycoon
             DrawDisturbanceTestWindow();
             DrawHelpWindow();
             DrawSeasonCard();
+            DrawMenu();
             ImGui.EndDisabled();
             void Notice(string title, string text, string hint = null)
             {
@@ -1113,11 +1114,10 @@ namespace ForesTycoon
                 }
         }
 
-        private void DrawGraphicsWindow()
+        // Picture quality and tree detail: the graphics window and the menu's settings page show the same two controls.
+        private void DrawDetailControls()
         {
-            if (!BeginGameWindow("Grafika", ref showGraphics, new NVec2(Width * 0.5f - 180, toolbarBottom + 60), 360)) return;
             var g = world.Graphics;
-
             int quality = (int)g.Quality;
             if (ImGui.Combo("Minőség", ref quality, "Alacsony\0Közepes\0Magas\0")) g.Quality = (GraphicsQuality)quality;
             int forestDetail = (int)g.ForestQuality.Mode;
@@ -1127,6 +1127,14 @@ namespace ForesTycoon
             }
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip("Az adaptív mód tartós GPU-terhelés alapján vált. A magas szinthez elegendő grafikus memória szükséges.");
+        }
+
+        private void DrawGraphicsWindow()
+        {
+            if (!BeginGameWindow("Grafika", ref showGraphics, new NVec2(Width * 0.5f - 180, toolbarBottom + 60), 360)) return;
+            var g = world.Graphics;
+
+            DrawDetailControls();
             if (g.ForestQuality.Mode == ForestDetailMode.Adaptive) {
                 ImGui.Checkbox("Adaptív effektminőség", ref g.AdaptiveEffects);
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip("Nagy GPU-terhelésnél kevesebb mintával rajzol. A kép felbontása változatlan.");

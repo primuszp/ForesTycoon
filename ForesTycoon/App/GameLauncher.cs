@@ -19,12 +19,17 @@ namespace ForesTycoon
             if (args.Length > 0 && args[0] == "--oak-haul")
                 args = new[] { "--scene-project", OakHaulScenario.ScenePath }.Concat(args.Skip(1)).ToArray();
             if (GraphRuntimeHost.RunHeadless(args)) return;
+            // The menu's own smoke test: a plain launch that draws every menu page and exits.
+            bool menuSmoke = Array.IndexOf(args, "--menu-smoke-test") >= 0;
+            if (menuSmoke) args = args.Where(argument => argument != "--menu-smoke-test").ToArray();
             string profileScene = Environment.GetEnvironmentVariable("FORESTYCOON_SCENE_PROJECT");
             if (string.IsNullOrWhiteSpace(profileScene)) profileScene = null;
             RenderBackendSelection.UseOpenGl();
             AppDomain.CurrentDomain.UnhandledException += (_, args) =>
                 Console.Error.WriteLine(args.ExceptionObject?.ToString() ?? "Unknown fatal error");
-            bool smokeTest = Array.Exists(args, argument =>
+            bool plain = StartMenu.ShowsAtStart(args, haulCycle != null || pickup != null || paper != null || oakTour || profileScene != null);
+            bool menu = plain;
+            bool smokeTest = menuSmoke || Array.Exists(args, argument =>
                 string.Equals(argument, "--smoke-test", StringComparison.OrdinalIgnoreCase));
             int captureFrame = Array.FindIndex(args, argument => argument == "--capture-frame");
             if (captureFrame >= 0 && captureFrame + 1 >= args.Length) throw new ArgumentException("--capture-frame requires an output directory.");
@@ -76,6 +81,8 @@ namespace ForesTycoon
                         Array.IndexOf(args, "--profile-frame-only") >= 0, profileSpeed,
                         Array.IndexOf(args, "--profile-pipelined") >= 0, Array.IndexOf(args, "--profile-cpu-passes") >= 0, network),
                     forestDetailMode: forestDetail, captureOakTour: oakTour);
+                if (plain) game.StartPlain(scenePath, menu, menuSmoke);
+                menu = false;   // a scenario started from the menu goes straight into play
                 game.HaulCycle = haulCycle;
                 game.PickupProbe = pickup;
                 game.PaperProbe = paper;

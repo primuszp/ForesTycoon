@@ -261,6 +261,12 @@ namespace ForesTycoon
                 ValidateSmokeFramebuffer();
             if (captureDirectory != null)
                 RunCaptureScript();
+            // The menu smoke test can leave a picture of each page for a person (or a reviewer) to look at.
+            if (menuSmoke && menuPage != MenuPage.Closed && menuSmokeFrames % 4 == 2 &&
+                Environment.GetEnvironmentVariable("FORESTYCOON_MENU_PICTURES") is { Length: > 0 } pictures) {
+                System.IO.Directory.CreateDirectory(pictures);
+                FramebufferCapture.SavePng(System.IO.Path.Combine(pictures, menuPage + ".png"), FramebufferWidth, FramebufferHeight);
+            }
         }
 
 
@@ -681,6 +687,10 @@ namespace ForesTycoon
                 if (frameIndex >= smokeTestFrameLimit.Value && !worldLoad.Pending)
                 {
                     // The package trial reads this: a development machine's own sound library would hide a package without one.
+                    if (menuSmoke) {
+                        Console.WriteLine($"Menu smoke: pages drawn={System.Numerics.BitOperations.PopCount((uint)menuPagesDrawn)} of 7");
+                        if (menuPagesDrawn != 0b11111110) Environment.ExitCode = 1;
+                    }
                     Console.WriteLine("Game smoke: sound library=" + (System.Linq.Enumerable.FirstOrDefault(System.Linq.Enumerable.Cast<System.Diagnostics.ProcessModule>(System.Diagnostics.Process.GetCurrentProcess().Modules),
                         module => module.ModuleName.StartsWith("openal32", StringComparison.OrdinalIgnoreCase))?.FileName ?? "none"));
                     Console.WriteLine($"Game smoke: smoothed full frame={performance.FrameMilliseconds:F2}ms, render={performance.RenderMilliseconds:F2}ms, simulation={performance.SimulationMilliseconds:F2}ms");
@@ -712,7 +722,7 @@ namespace ForesTycoon
             SetupViewport();
         }
 
-        private bool SceneInputEnabled => isLoaded && !worldLoad.Pending;
+        private bool SceneInputEnabled => isLoaded && !worldLoad.Pending && menuPage == MenuPage.Closed;
         private bool UiCapturesPointer => imgui?.WantCaptureMouse == true;
 
         protected override void MouseMoveScene(MouseMoveEventArgs e)
@@ -762,6 +772,10 @@ namespace ForesTycoon
         protected override void KeyDownScene(KeyboardKeyEventArgs e)
         {
             if (e.Key == Keys.Escape && worldLoad.Pending) { worldLoad.Cancel(); return; }
+            if (menuPage != MenuPage.Closed) {
+                if (e.Key == Keys.Escape && !e.IsRepeat && !ImGui.GetIO().WantTextInput) MenuBack();
+                return;
+            }
             if (!SceneInputEnabled || imgui != null && ImGui.GetIO().WantTextInput) return;
             if (interaction.Pending != null && !management.Selection.Drawing && !management.Selection.EditingStems &&
                 e.Key is Keys.Enter or Keys.KeyPadEnter or Keys.Escape) {
@@ -786,6 +800,11 @@ namespace ForesTycoon
                     else if (e.Key == Keys.Escape) management.Selection.EndBoundary();
                     else CompartmentPanel.ConfirmBoundary(world, management.Selection, management.SelectTile);
                 }
+                return;
+            }
+            // Esc with nothing left to cancel opens the pause menu (a switch-started game keeps Esc as the inspect key).
+            if (plainLaunch && e.Key == Keys.Escape && !e.IsRepeat && interaction.ActiveTool == TerrainEditTool.Inspect && verb == Verb.None) {
+                OpenMenu();
                 return;
             }
             if (!HandleShortcut(GameShortcuts.Resolve(e.Key, e.Modifiers))) sceneInput.CameraKey(e.Key);

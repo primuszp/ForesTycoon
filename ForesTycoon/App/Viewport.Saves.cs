@@ -10,11 +10,8 @@ namespace ForesTycoon
         private (SaveKind Kind, string Name) saving;
         private string loadingFile;
         private ulong? savedTick;
-        private bool autosave = true;
+        private bool autosave = true, yearReviews = true;
         private long autosaveMonth = -1;
-
-        /// <summary>A plain launch (no scene, world or diagnostic switch): only such a game shows the menu, autosaves and has stakes.</summary>
-        internal bool PlainLaunch { get; init; }
 
         private static string SaveDirectory => Path.GetDirectoryName(SaveGamePath.Default);
 
@@ -27,7 +24,7 @@ namespace ForesTycoon
         {
             if (!isLoaded || world?.Environment == null || worldLoad.Pending) return;
             savedTick ??= world.SimulationTick;   // the first frame of a started estate has nothing to lose
-            if (!PlainLaunch || !autosave) return;
+            if (!plainLaunch || !autosave || smokeTestFrameLimit.HasValue) return;
             long month = new ForesTycoon.Ecology.ForestWorkCalendar(ForestYears).Day / 30;
             if (autosaveMonth < 0) { autosaveMonth = month; return; }
             if (month == autosaveMonth) return;

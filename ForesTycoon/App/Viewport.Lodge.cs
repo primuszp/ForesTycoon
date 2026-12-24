@@ -104,7 +104,7 @@ namespace ForesTycoon
             ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new NVec2(8, 2));
             if (HudTheme.IconButton("game", GameIcon.GameMenu, 30, ImGui.IsPopupOpen("game-menu"), "Játék menü",
                     null, "Új térkép, mentés, betöltés, beállítások és kilépés."))
-                ImGui.OpenPopup("game-menu");
+                if (plainLaunch) OpenMenu(); else ImGui.OpenPopup("game-menu");   // a switch-started game keeps its corner menu
             DrawGameMenuPopup();
             ImGui.SameLine(0, 10);
             ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 2);

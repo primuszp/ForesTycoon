@@ -15,7 +15,11 @@ sealed partial class Viewport
 
     private void DrawAudioControls()
     {
-        if (!ImGui.CollapsingHeader("Hangok és zene")) return;
+        if (ImGui.CollapsingHeader("Hangok és zene")) DrawAudioLevels();
+    }
+
+    private void DrawAudioLevels()
+    {
         var audio = presenter.Audio;
         if (!audio.Available) { ImGui.TextDisabled("Nincs telepített hangcsomag vagy hangeszköz."); return; }
         bool changed = ImGui.Checkbox("Némítás", ref audio.Muted);
