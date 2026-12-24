@@ -45,8 +45,11 @@ A hatótávok tehát a számokban már benne vannak: a forwarder beiktatása 6,4
 
 ### 1. kör — Három szakasz a brigádban
 
-1. **A teherautó nem megy közelítőnyomra.** A tiltás a kódban él (a teherautó útkeresése és dokkválasztása nem fogad el nyomcsempét), nem csak a szabálygráfban, mert a mentések a saját gráfjukat hordozzák. A nyom a gépeké. Ha egy régi mentésben a teherautó megbízása nyom melletti sarangra szól, a megbízás üzenettel megszűnik, az autó hazamegy.
-2. **Kétféle sarang, új mentésmező nélkül.** *Felső rakodó*: van úti dokkja, teherautó eléri. *Erdei rakás*: csak nyom mellett áll. A fajta a terepből számolódik (a sarang hálózati dokkjai között van-e útcsempe), a felületen a sarang neve mutatja. A vasúti rakodó sarangja marad, ami volt.
+1. **Terel, nem tilt.** A játék az irodalmi munkarendszert kínálja fel és azt teszi olcsóvá; a játékos kézi megbízással mást is kérhet, csak drágább lesz.
+   - A teherautó kézi megbízással továbbra is bemehet közelítőnyomra (lassan, nagy kopással, a nyomot rongálva, mint ma). A brigád magától nem küldi oda.
+   - A processzor kézi megbízással az üzemig is elviheti a rönköt (új: a processzor lerakodási célja üzem is lehet). 3 m³-es rakománnyal ez nagyon drága; a becslés és a mérleg megmutatja.
+   - Tiltó üzenet egyik esetben sincs; a megbízás visszajelzése kiírja a várható eFt/m³-t és az olcsóbb láncot (a 2. körtől számmal, az 1. körben szöveggel).
+2. **Kétféle sarang, új mentésmező nélkül.** *Felső rakodó*: van úti dokkja, a teherautó úton éri el. *Erdei rakás*: csak nyom mellett áll. A fajta a terepből számolódik (a sarang hálózati dokkjai között van-e útcsempe), a felületen a sarang neve mutatja. A vasúti rakodó sarangja marad, ami volt.
 3. **A brigád a hálózatból rakja össze a láncot.**
    - Ha a vágáshoz legközelebbi sarangszél **út mellett** van: processzor → felső rakodó → teherautó (két szakasz összevonva, mint ma).
    - Ha **nyom mellett** van: processzor → erdei rakás; a brigád felső rakodót tesz (vagy újrahasznál) oda, ahol a nyom az útba torkollik, és szabad forwardert küld az erdei rakás és a felső rakodó közé (a meglévő `AssignForwarderWork` sarang → sarang megbízással, nem `TimberHaulOrder`-rel); a teherautó a felső rakodót hordja.
@@ -74,7 +77,8 @@ A hatótávok tehát a számokban már benne vannak: a forwarder beiktatása 6,4
 
 ## Ami kudarc lenne
 
-- Régi mentés nem tölt be, vagy olyan teherautós megbízás marad benne, amely nyom melletti sarangra szól, és ettől a jármű elakad vagy a játék hibát dob. Elvárt: a megbízás üzenettel leáll, a fa a sarangon marad, a javaslat forwardert kér.
+- Régi mentés nem tölt be, vagy egy benne lévő megbízás (például teherautó nyom melletti sarangra) a kör után nem működik tovább.
+- A játék megtilt valamit, ami eddig ment: teherautó a nyomon, processzor hosszú hordása. A rossz választás drága legyen, ne lehetetlen.
 - A brigád egy kattintásra ezután nem indul el ott, ahol eddig elindult (kezdő gépudvar: egy processzor, egy forwarder, egy teherautó).
 - A birtok a kezdő felállással veszteségessé válik az üzemóra-költségtől.
 - A becslés sík, ép pályán 15%-nál jobban eltér attól, amit a mérleg ugyanarra a munkára üzemanyagból és üzemórából könyvel.
@@ -90,19 +94,18 @@ A hatótávok tehát a számokban már benne vannak: a forwarder beiktatása 6,4
 
 **A. Csak megmutatni.** A lánc marad (a processzor hord), a gépek mérleget és üzemóra-költséget kapnak. Olcsó, de a forwarder továbbra is áll, és a teherautó a nyomon jár: az elvek 1., 3. és 7. pontja nem teljesül.
 
-**B. Három szakasz, rakodókkal — ezt választom.** A brigád a hálózat alapján beiktatja a forwardert, a teherautó csak úton jár, a sarang kétféle; utána a költség láthatóvá válik. Szinte mindent meglévő részből rak össze (a forwarder ma is hord sarangról sarangra), és a hatótávok a mostani számokból adódnak, nem kemény tiltásból. A játékos döntése az lesz, amit Kosztka leír: nyomot húzok (olcsó, a forwarder hosszan hord), vagy utat építek közelebb (drága, de a teherautó veszi át).
+**B. Három szakasz, rakodókkal — ezt választom.** A brigád a hálózat alapján beiktatja a forwardert és a teherautót úton tartja, a sarang kétféle; kézi megbízással minden más is megy, drágábban; utána a költség láthatóvá válik. Szinte mindent meglévő részből rak össze (a forwarder ma is hord sarangról sarangra), és a hatótávok a mostani számokból adódnak, nem kemény tiltásból. A játékos döntése az lesz, amit Kosztka leír: nyomot húzok (olcsó, a forwarder hosszan hord), vagy utat építek közelebb (drága, de a teherautó veszi át).
 
 **C. Teljes feltárási szimuláció.** B, plusz lejtőhatárok, kötélpálya, időjárási útlezárás, forgalom szerinti útosztály, kitérők. A leghűbb, de több független rendszer egyszerre; a „Nem cél" lista ezeket külön körökre hagyja.
 
-Kemény hatótáv-tiltást (a processzor nem mehet 80 m-nél messzebb) elvetettem: önkényes, és az elv is költségről szól, nem tiltásról.
+Kemény tiltást (a processzor nem mehet 80 m-nél messzebb, a teherautó nem mehet nyomra) nem alkalmazunk: az elv költségről szól, és a megrendelő döntése (2026-12-25), hogy a játék tereljen, ne korlátozzon.
 
 ## A kivitelezőre marad
 
 - Az üzenetek pontos szövege és a mérlegsorok elrendezése a meglévő lista mintájára.
-- A régi, nyom melletti sarangra szóló teherautós megbízás leállításának helye a kódban.
 
 ## Ellenőrzés
 
-- **Próbák:** (1) nyom melletti vágásnál a brigád erdei rakást, felső rakodót, forwardert és teherautót állít, és a fa megérkezik az üzembe; (2) út melletti vágásnál nincs forwarder; (3) teherautó nem kap útvonalat nyom melletti sarangra; (4) nincs szabad forwarder: üzenet, a fa az erdei rakáson marad; (5) a költségfüggvény a kezdő hangolással 3 csempén a processzort, 10 csempén a forwarderes láncot adja olcsóbbnak; (6) mentés–visszatöltés után a gépek mérlege azonos; régi mentés betölt.
+- **Próbák:** (1) nyom melletti vágásnál a brigád erdei rakást, felső rakodót, forwardert és teherautót állít, és a fa megérkezik az üzembe; (2) út melletti vágásnál nincs forwarder; (3) kézi megbízással a teherautó nyom melletti sarangot is hord, és a processzor üzembe is lerak; (4) nincs szabad forwarder: üzenet, a fa az erdei rakáson marad; (5) a költségfüggvény a kezdő hangolással 3 csempén a processzort, 10 csempén a forwarderes láncot adja olcsóbbnak; (6) mentés–visszatöltés után a gépek mérlege azonos; régi mentés betölt.
 - **Próbajáték:** a 10 éves bot a kettős gerincen. Mérce: a legutóbbi 544 m³ és +19 503 eFt; a kör után a leszállított fa ne legyen kevesebb, az eredmény maradjon pozitív. Az üzemóra-költséget ehhez igazítjuk.
 - Fordítás figyelmeztetés nélkül, füstpróba hibátlan.
