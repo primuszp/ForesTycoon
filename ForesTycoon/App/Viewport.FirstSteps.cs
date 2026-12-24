@@ -8,22 +8,26 @@ namespace ForesTycoon;
 // The first-steps card on the forest-year estate: six steps read from the world, each with a button that shows where to act.
 sealed partial class Viewport
 {
-    private int? firstStepsStartConnected;
     private bool savedByPlayer;
 
     private bool FirstStepsEstate => plainLaunch && session.Scene == Scenarios.All[0].Title && world?.Logistics != null;
 
-    private FirstStepsFacts ReadFirstSteps()
+    /// <summary>Every frame, card open or closed: a step done while the card is closed still counts.</summary>
+    private void TrackFirstSteps()
     {
-        firstStepsStartConnected ??= FirstSteps.Connected(world);
-        return FirstSteps.Read(world, firstStepsStartConnected.Value, savedByPlayer);
+        if (!FirstStepsEstate || session.FirstStepsDone >= FirstSteps.Count) return;
+        // The count the estate started with travels in the session: after a load it is not taken again.
+        if (session.FirstStepsStart < 0) session = session with { FirstStepsStart = FirstSteps.Connected(world) };
+        int seen = FirstSteps.Seen(session.FirstStepsSeen, FirstSteps.Read(world, session.FirstStepsStart, savedByPlayer));
+        int done = Math.Max(session.FirstStepsDone, FirstSteps.Done(seen));
+        if (seen != session.FirstStepsSeen || done != session.FirstStepsDone) session = session with { FirstStepsSeen = seen, FirstStepsDone = done };
     }
 
     private void DrawFirstSteps()
     {
+        TrackFirstSteps();
         if (!FirstStepsEstate || session.FirstStepsClosed || menuPage != MenuPage.Closed || yearReview != null) return;
-        int done = FirstSteps.Done(session.FirstStepsDone, ReadFirstSteps());
-        if (done != session.FirstStepsDone) session = session with { FirstStepsDone = done };
+        int done = session.FirstStepsDone;
 
         BeginPanel("##first-steps", new NVec2(Edge, Height - Edge - 76), new NVec2(0, 1), 330);
         ImGui.TextColored(HudTheme.AmberAccent, $"ELSŐ LÉPÉSEK   {done}/{FirstSteps.Count}");

@@ -417,10 +417,10 @@ namespace ForesTycoon
                 focusedActor = null;
                 FrameCompactEstate();
                 simulationClock.Reset(world.SimulationTick); frameClock.Reset();
-                quickSaveQueued = false;   // a world swap or reset drops the queued tick-boundary save with the other actions
+                quickSaveQueued = false; afterSave = null;   // a world swap or reset drops the queued tick-boundary save with the other actions
                 if (!restored) session = new();   // a generated world is free play; a loaded one brought its own session
                 savedTick = world.SimulationTick; autosaveMonth = -1;
-                yearReview = null; yearStartStock = null; firstStepsStartConnected = null; savedByPlayer = false;
+                yearReview = null; yearStartStock = null; savedByPlayer = false;
                 world.Graphics.ForestQuality.Reset();
                 forestFrameTiming?.Discard();
                 nextForestMemorySample = 0;
@@ -594,12 +594,17 @@ namespace ForesTycoon
 
         private void QuickSave() => Save(SaveKind.Quick);
 
-        private void Save(SaveKind kind, string name = null)
+        /// <summary>False when nothing was started: another save is still being written.</summary>
+        private bool Save(SaveKind kind, string name = null)
         {
-            if (quickSaveQueued || quickSaveWrite != null) return;
+            if (quickSaveQueued || quickSaveWrite != null) {
+                if (kind != SaveKind.Auto) ShowToast("Egy mentés még folyamatban van; próbáld újra.", HudTheme.Info);
+                return false;
+            }
             saving = (kind, name);
             quickSaveQueued = true;
             world.AtTickBoundary(QuickSaveAtBoundary);
+            return true;
         }
 
         private void QuickSaveAtBoundary()
@@ -616,11 +621,12 @@ namespace ForesTycoon
                     SaveGameFile.Write(path, stream => WorldSaveSerializer.Write(stream, snapshot));
                     written.Write(path);
                 });
-                savedTick = world.SimulationTick; savedByPlayer |= saving.Kind != SaveKind.Auto;
+                savingTick = world.SimulationTick;
                 if (saving.Kind != SaveKind.Auto) ShowToast("Mentés folyamatban…", HudTheme.Info);
             }
             catch (Exception ex)
             {
+                afterSave = null;
                 ShowToast("Mentési hiba: " + ex.Message, HudTheme.Bad);
             }
         }
@@ -628,13 +634,32 @@ namespace ForesTycoon
         private void CompleteQuickSave(bool wait = false)
         {
             if (quickSaveWrite == null || !wait && !quickSaveWrite.IsCompleted) return;
+            var write = quickSaveWrite; quickSaveWrite = null;
             try {
-                quickSaveWrite.GetAwaiter().GetResult();
-                ShowToast(saving.Kind == SaveKind.Quick ? $"Mentve: {SaveGamePath.Default}" : SaveSlots.Title(saving.Kind) + " kész.", HudTheme.Good);
+                write.GetAwaiter().GetResult();
             } catch (Exception error) {
+                // Nothing counts as saved: the unsaved-progress question stays, and what waited for the save does not happen.
+                afterSave = null;
                 ShowToast("Mentési hiba: " + error.Message, HudTheme.Bad);
                 if (wait) Console.Error.WriteLine(error.Message);
-            } finally { quickSaveWrite = null; }
+                return;
+            }
+            savedTick = savingTick; savedByPlayer |= saving.Kind != SaveKind.Auto;
+            ShowToast(saving.Kind == SaveKind.Quick ? $"Mentve: {SaveGamePath.Default}" : SaveSlots.Title(saving.Kind) + " kész.", HudTheme.Good);
+            var next = afterSave; afterSave = null;
+            next?.Invoke();
+        }
+
+        /// <summary>The window's own close button asks like the menu's Exit does; the menu's answer then closes for good.</summary>
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            if (plainLaunch && !menuSmoke && !smokeTestFrameLimit.HasValue && isLoaded && menuPage != MenuPage.Unsaved && AsksBeforeLeaving) {
+                e.Cancel = true;
+                OpenMenu();
+                Guarded(Close);
+                return;
+            }
+            base.OnClosing(e);
         }
 
         private readonly WorldLoadSession worldLoad = new();

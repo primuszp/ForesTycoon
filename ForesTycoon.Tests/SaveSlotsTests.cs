@@ -2,6 +2,17 @@ namespace ForesTycoon.Tests;
 
 public class SaveSlotsTests
 {
+    // Saving before a load must not replace the very file about to be loaded.
+    [Fact]
+    public void TheSaveAboutToBeLoadedIsNotOverwritten()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "saves");
+        Assert.False(SaveSlots.MayOverwrite(folder, SaveKind.Quick, SaveSlots.File(folder, SaveKind.Quick)));
+        Assert.False(SaveSlots.MayOverwrite(folder, SaveKind.Slot2, Path.Combine(folder, "SAVE-2.JSON")));
+        Assert.True(SaveSlots.MayOverwrite(folder, SaveKind.Slot1, SaveSlots.File(folder, SaveKind.Quick)));
+        Assert.True(SaveSlots.MayOverwrite(folder, SaveKind.Slot1, null));
+    }
+
     private static string Folder() => Directory.CreateTempSubdirectory("ft-saves").FullName;
 
     [Fact]

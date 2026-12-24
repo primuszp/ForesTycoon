@@ -35,18 +35,20 @@ internal static class FirstSteps
             world.DeliveredTimber, saved);
     }
 
-    /// <summary>The steps done so far never go back: a step counts once its fact is true and every earlier one is done.</summary>
-    internal static int Done(int doneBefore, FirstStepsFacts facts)
+    /// <summary>
+    /// The steps whose fact has been true at some time, one bit each. The facts pass (planted hectares reset on March 1, a thinning
+    /// site lasts until the work is done), so a step done early has to be remembered until the earlier ones are done.
+    /// </summary>
+    internal static int Seen(int seenBefore, FirstStepsFacts facts) => seenBefore
+        | (facts.ConnectedCompartments > facts.StartConnected ? 1 : 0) | (facts.PlantedTiles > 0 ? 2 : 0) | (facts.ThinningApproved ? 4 : 0)
+        // Delivered timber was hauled, whether or not a haul is in service this frame.
+        | (facts.HaulOrdered || facts.Delivered >= 1 ? 8 : 0) | (facts.Delivered >= 1 ? 16 : 0) | (facts.Saved ? 32 : 0);
+
+    /// <summary>The steps done, in order: the card never skips ahead.</summary>
+    internal static int Done(int seen)
     {
-        int done = doneBefore;
-        while (done < Count && done switch {
-            0 => facts.ConnectedCompartments > facts.StartConnected,
-            1 => facts.PlantedTiles > 0,
-            2 => facts.ThinningApproved,
-            3 => facts.HaulOrdered,
-            4 => facts.Delivered >= 1,
-            _ => facts.Saved
-        }) done++;
+        int done = 0;
+        while (done < Count && (seen >> done & 1) != 0) done++;
         return done;
     }
 }

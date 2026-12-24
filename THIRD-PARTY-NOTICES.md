@@ -12,6 +12,8 @@ a tulajdonosnak kell döntenie. A projekt saját kódjának licencéről a `LICE
 | Arbaro faparaméterek és a belőlük származtatott fafajkészletek | GNU GPL 2 | https://github.com/wdiestel/arbaro |
 | OpenTK 4.9.4 (ablak, OpenGL, OpenAL-kötés) | MIT | https://github.com/opentk/opentk |
 | ImGui.NET 1.91.6.1 és Dear ImGui (kezelőfelület) | MIT | https://github.com/ImGuiNET/ImGui.NET, https://github.com/ocornut/imgui |
+| GLFW (`glfw3.dll`, az OpenTK ablakkezelője) | zlib/libpng | https://www.glfw.org |
+| cimgui (`cimgui.dll`, a Dear ImGui C-kötése) | MIT | https://github.com/cimgui/cimgui |
 | OpenAL Soft (`soft_oal.dll`, `openal32.dll`; a Silk.NET.OpenAL.Soft.Native 1.23.1 csomagból) | GNU LGPL 2 vagy későbbi | https://openal-soft.org – a két fájl ugyanaz a könyvtár, a játék mappájában kicserélhető. |
 | .NET 8 futtatókörnyezet | MIT | https://github.com/dotnet/runtime |
 | CadStroke árnyalórészletek (`shaders/common`, `cca2ed94` változat) | tisztázandó | A tároló a forrás változatát rögzíti, a licencét nem. |

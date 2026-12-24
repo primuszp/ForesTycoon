@@ -43,6 +43,11 @@ Nincs hang: a játék a mappájában lévő openal32.dll-t használja; ne törö
 Egyszerűbb gépmodellek, kevés hang és nincs zene: az alapcsomag nem tartalmazza a megvásárolt modelleket és hangokat.
 A játék nélkülük is teljes értékűen játszható.
 
+Hibajelentés
+------------
+https://github.com/primuszp/ForesTycoon/issues
+Írd meg az operációs rendszert, a videokártyát és a Névjegy oldalon látható változatszámot.
+
 Változat, licencek
 ------------------
 A változatszám a főmenü Névjegy oldalán látható. A felhasznált összetevők jegyzéke: THIRD-PARTY-NOTICES.md és a Licenses mappa.

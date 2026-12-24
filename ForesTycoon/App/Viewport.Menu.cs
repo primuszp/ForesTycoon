@@ -19,6 +19,7 @@ sealed partial class Viewport
     private bool plainLaunch, menuAtStart, startMenu, resumeAfterMenu, menuSmoke;
     private int menuSmokeFrames, menuPagesDrawn;
     private Action menuPending, afterSave;
+    private string menuPendingLoad;   // the save the pending action loads, if it loads one
     private IReadOnlyList<SaveEntry> menuSaves = Array.Empty<SaveEntry>();
     private readonly string[] slotNames = ["", "", ""];
     private int menuMapTiles;
@@ -69,18 +70,20 @@ sealed partial class Viewport
     private void Guarded(Action action)
     {
         // A bankrupt estate has nothing worth a warning.
-        if (HasUnsavedProgress && !startMenu && yearReview?.Outcome != YearOutcome.Bankrupt) { menuPending = action; menuPage = MenuPage.Unsaved; }
+        if (AsksBeforeLeaving) { menuPending = action; menuPage = MenuPage.Unsaved; }
         else action();
     }
 
-    private void StartScenario(Scenario scenario) => Guarded(() => { NextSceneProject = scenario.Path(); Close(); });
+    // A bankrupt estate has nothing worth a warning.
+    private bool AsksBeforeLeaving => HasUnsavedProgress && !startMenu && yearReview?.Outcome != YearOutcome.Bankrupt;
 
-    private void LoadFromMenu(string file) => Guarded(() => { CloseMenu(); QuickLoad(file); });
+    private void StartScenario(Scenario scenario) { menuPendingLoad = null; Guarded(() => { NextSceneProject = scenario.Path(); Close(); }); }
+
+    private void LoadFromMenu(string file) { menuPendingLoad = file; Guarded(() => { CloseMenu(); QuickLoad(file); }); }
 
     private void DrawMenu()
     {
         if (menuAtStart && isLoaded) { menuAtStart = false; OpenMenu(atStart: true); }
-        if (afterSave != null && !quickSaveQueued && quickSaveWrite == null) { var next = afterSave; afterSave = null; next(); }
         const string id = "##main-menu";
         // The smoke test draws every page once and then each review card: a page that breaks fails the run, not a player's evening.
         if (menuSmoke && isLoaded) {
@@ -162,7 +165,7 @@ sealed partial class Viewport
             session = session with { FirstStepsClosed = false };
             CloseMenu();
         }
-        if (MenuButton("Kilépés")) Guarded(Close);
+        if (MenuButton("Kilépés")) { menuPendingLoad = null; Guarded(Close); }
         ImGui.Spacing();
         ImGui.TextDisabled("v" + GameVersion.Text);
     }
@@ -249,10 +252,15 @@ sealed partial class Viewport
             ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - 130);
             ImGui.InputText("##name", ref slotNames[i], 40);
             ImGui.SameLine();
-            if (ImGui.Button(entry == null ? "Mentés ide" : "Felülírás", new NVec2(120, 0))) {
-                Save(kind, string.IsNullOrWhiteSpace(slotNames[i]) ? null : slotNames[i].Trim());
-                CloseMenu();
+            bool loadsThis = menuPending != null && !SaveSlots.MayOverwrite(SaveDirectory, kind, menuPendingLoad);
+            ImGui.BeginDisabled(loadsThis);
+            if (ImGui.Button(entry == null ? "Mentés ide" : "Felülírás", new NVec2(120, 0)) && Save(kind, string.IsNullOrWhiteSpace(slotNames[i]) ? null : slotNames[i].Trim())) {
+                // Coming from the unsaved-progress question, what the player asked for goes on once the save is written.
+                if (menuPending != null) { afterSave = menuPending; menuPending = null; ShowMenuPage(MenuPage.Main); }
+                else CloseMenu();
             }
+            ImGui.EndDisabled();
+            if (loadsThis) ImGui.TextColored(HudTheme.Muted, "Ezt az állást készülsz betölteni.");
             ImGui.Separator();
             ImGui.PopID();
         }
@@ -303,7 +311,8 @@ sealed partial class Viewport
         ImGui.PopTextWrapPos();
         ImGui.Spacing();
         var pending = menuPending;
-        if (MenuButton("Mentés és folytatás")) { Save(SaveKind.Quick); afterSave = pending; menuPending = null; ShowMenuPage(MenuPage.Main); }
+        // The player picks the slot: a silent quick save here could replace another estate's, or the very save being loaded.
+        if (MenuButton("Mentés…")) ShowMenuPage(MenuPage.Save);
         if (MenuButton("Folytatás mentés nélkül")) { menuPending = null; pending?.Invoke(); }
         if (MenuButton("Mégse")) MenuBack();
     }

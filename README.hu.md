@@ -41,7 +41,7 @@ A szerkesztő **Szabályok** lapján az **Üzemi receptek és kihozatal**, **Üz
 
 ## Játszható demó
 
-Kapcsoló nélkül indítva a játék **főmenüvel** nyit: Folytatás, Új játék, Betöltés, Beállítások, Névjegy, Kilépés. Az Új játék öt pályát kínál rövid leírással; az ajánlott kezdés az **Erdőév**, ahol a bal alsó **Első lépések** kártya hat lépésben végigvezet az első úton, telepítésen, gyérítésen, fuvaron és mentésen. Játék közben az **Esc** a szünetmenüt nyitja. Kapcsolóval (`--scene`, `--smoke-test` és társai) a játék menü nélkül, a korábbi módon indul.
+Kapcsoló nélkül indítva a játék **főmenüvel** nyit: Folytatás, Új játék, Betöltés, Beállítások, Névjegy, Kilépés. Az Új játék öt pályát kínál rövid leírással; az ajánlott kezdés az **Erdőév**, ahol a bal alsó **Első lépések** kártya hat lépésben végigvezet az első úton, telepítésen, gyérítésen, fuvaron és mentésen. Játék közben az **Esc** a szünetmenüt nyitja. Kapcsolóval (`--scene-project`, `--smoke-test` és társai) a játék menü nélkül, a korábbi módon indul.
 
 - **Mentés:** három névvel ellátható hely, a gyorsmentés (Ctrl+S, Ctrl+L) és egy havonkénti automatikus mentés, a `%LOCALAPPDATA%\ForesTycoon` mappában. Minden mentés mellett egy `.session.json` leírófájl tartja a pálya nevét, az évzárások és az első lépések állását; e nélkül a mentés szabad játékként töltődik be.
 - **Évzárás:** a tétre menő pályákon minden erdőév végén értékelő kártya mutatja a pénzügyi eredményt, a leszállított fát, az élőfakészlet változását és a teljesített célokat. Ha az egyenleg a hitelkeret aljára ér, a birtok felszólítást kap; ha a következő évzáráskor is ott áll, csődbe megy. Innen betölthető egy mentés, újrakezdhető a pálya, vagy tét nélkül folytatható. Minden birtokcél teljesítése után a játék szabadon folytatódik.

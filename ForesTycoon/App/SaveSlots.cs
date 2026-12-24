@@ -16,6 +16,10 @@ internal static class SaveSlots
         SaveKind.Quick => "quicksave.json", SaveKind.Auto => "autosave.json", _ => $"save-{kind - SaveKind.Slot1 + 1}.json"
     });
 
+    /// <summary>False for the slot whose file is about to be loaded: saving first must not replace it.</summary>
+    internal static bool MayOverwrite(string directory, SaveKind kind, string aboutToLoad) => aboutToLoad == null
+        || !string.Equals(Path.GetFullPath(File(directory, kind)), Path.GetFullPath(aboutToLoad), StringComparison.OrdinalIgnoreCase);
+
     internal static string Title(SaveKind kind) => kind switch {
         SaveKind.Quick => "Gyorsmentés", SaveKind.Auto => "Automatikus mentés", _ => $"{kind - SaveKind.Slot1 + 1}. mentési hely"
     };

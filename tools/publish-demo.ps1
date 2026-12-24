@@ -14,6 +14,10 @@ $version = "$(([xml](Get-Content (Join-Path $root 'Directory.Build.props'))).Pro
 $name = "ForesTycoon-$version-win-x64" + $(if ($WithLibrary) { '-library' } else { '' })
 $out = if ($Output) { $Output } else { Join-Path $root 'artifacts/demo' }
 $package = Join-Path $out $name
+# The package takes its scenes, models and sounds from the working tree: only what git holds may go out.
+$strays = @(git -C $root status --porcelain -- ForesTycoon/Content ForesTycoon/Assets)
+if ($LASTEXITCODE -ne 0) { throw 'git status failed; the package content cannot be checked against git.' }
+if ($strays.Count -gt 0) { throw "Content that is not committed would go into the package:`n$($strays -join "`n")" }
 if (Test-Path $package) { Remove-Item -Recurse -Force $package }
 if (Test-Path "$package.zip") { Remove-Item -Force "$package.zip" }
 

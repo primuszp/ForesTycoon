@@ -7,7 +7,7 @@ namespace ForesTycoon;
 /// <summary>What the game keeps about an estate beside its save: the row in the load list, the stakes and the first-steps card.</summary>
 internal sealed record EstateSession(string Scene = null, string Name = null, long Year = 0, int Month = 0, double Balance = 0,
     DateTime SavedUtc = default, bool FreePlay = true, bool Warned = false, bool CompletedShown = false,
-    int FirstStepsDone = 0, bool FirstStepsClosed = false, long StakesYear = 0)
+    int FirstStepsDone = 0, bool FirstStepsClosed = false, long StakesYear = 0, int FirstStepsSeen = 0, int FirstStepsStart = -1)
 {
     private static string Beside(string saveFile) => saveFile + ".session.json";
 
