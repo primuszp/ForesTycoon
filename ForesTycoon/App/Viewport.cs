@@ -394,9 +394,10 @@ namespace ForesTycoon
                 if (simulationClock.IsPaused) world.CompleteForestDayForCommands();
                 result = simulation.AdvanceWork(frameClock.SimulationDeltaSeconds, world);
             }
+            bool restored = false;
             if (worldLoad.TryFinish(world, out var load)) {
-                bool loaded = load.Applied;
-                if (loaded) ruleProjectLink.ResumeCheckpoint(world);
+                bool loaded = restored = load.Applied;
+                if (loaded) { ruleProjectLink.ResumeCheckpoint(world); session = EstateSession.Read(loadingFile); }
                 ShowToast(loaded ? "Birtok betöltve." : load.Error ?? "Betöltés megszakítva.",
                     loaded ? HudTheme.Good : HudTheme.Info);
                 frameClock.Reset();
@@ -410,6 +411,8 @@ namespace ForesTycoon
                 FrameCompactEstate();
                 simulationClock.Reset(world.SimulationTick); frameClock.Reset();
                 quickSaveQueued = false;   // a world swap or reset drops the queued tick-boundary save with the other actions
+                if (!restored) session = new();   // a generated world is free play; a loaded one brought its own session
+                savedTick = world.SimulationTick; autosaveMonth = -1;
                 world.Graphics.ForestQuality.Reset();
                 forestFrameTiming?.Discard();
                 nextForestMemorySample = 0;
@@ -581,9 +584,12 @@ namespace ForesTycoon
         private System.Threading.Tasks.Task quickSaveWrite;
         private bool quickSaveQueued;
 
-        private void QuickSave()
+        private void QuickSave() => Save(SaveKind.Quick);
+
+        private void Save(SaveKind kind, string name = null)
         {
             if (quickSaveQueued || quickSaveWrite != null) return;
+            saving = (kind, name);
             quickSaveQueued = true;
             world.AtTickBoundary(QuickSaveAtBoundary);
         }
@@ -593,11 +599,17 @@ namespace ForesTycoon
             quickSaveQueued = false;
             try
             {
-                string path = SaveGamePath.Default;
+                string path = SaveSlots.File(SaveDirectory, saving.Kind);
                 var snapshot = world.CaptureSaveData(1.0 / simulationClock.StepSeconds);
-                quickSaveWrite = System.Threading.Tasks.Task.Run(() =>
-                    SaveGameFile.Write(path, stream => WorldSaveSerializer.Write(stream, snapshot)));
-                ShowToast("Mentés folyamatban…", HudTheme.Info);
+                var calendar = new ForesTycoon.Ecology.ForestWorkCalendar(ForestYears);
+                var written = session = session with { Name = saving.Name ?? session.Name, Year = calendar.YearNumber, Month = calendar.Month,
+                    Balance = world.Balance, SavedUtc = DateTime.UtcNow };
+                quickSaveWrite = System.Threading.Tasks.Task.Run(() => {
+                    SaveGameFile.Write(path, stream => WorldSaveSerializer.Write(stream, snapshot));
+                    written.Write(path);
+                });
+                savedTick = world.SimulationTick;
+                if (saving.Kind != SaveKind.Auto) ShowToast("Mentés folyamatban…", HudTheme.Info);
             }
             catch (Exception ex)
             {
@@ -610,7 +622,7 @@ namespace ForesTycoon
             if (quickSaveWrite == null || !wait && !quickSaveWrite.IsCompleted) return;
             try {
                 quickSaveWrite.GetAwaiter().GetResult();
-                ShowToast($"Mentve: {SaveGamePath.Default}", HudTheme.Good);
+                ShowToast(saving.Kind == SaveKind.Quick ? $"Mentve: {SaveGamePath.Default}" : SaveSlots.Title(saving.Kind) + " kész.", HudTheme.Good);
             } catch (Exception error) {
                 ShowToast("Mentési hiba: " + error.Message, HudTheme.Bad);
                 if (wait) Console.Error.WriteLine(error.Message);
@@ -628,7 +640,8 @@ namespace ForesTycoon
             }
             try
             {
-                if (worldLoad.Start(world, file ?? SaveGamePath.Default))
+                loadingFile = file ?? SaveGamePath.Default;
+                if (worldLoad.Start(world, loadingFile))
                     sceneInput.Reset(interaction);
             }
             catch (Exception ex)
@@ -640,7 +653,7 @@ namespace ForesTycoon
         protected override void RenderScene(FrameEventArgs e)
         {
             frameProfile?.EnterCallback();
-            CompleteQuickSave(); ReadAudioLevels();
+            CompleteQuickSave(); ReadAudioLevels(); AutosaveIfDue();
             // Loading ends when the loading frame finishes its own preparation pass and sets isLoaded. The renderer may already
             // report its geometry prepared (a generated world arrives prepared); skipping the loading frame then left the game
             // on the loading screen for good whenever that last pass needed more than one 4 ms slice.
