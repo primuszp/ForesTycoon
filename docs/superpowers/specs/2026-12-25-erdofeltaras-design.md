@@ -1,0 +1,108 @@
+# Erdőfeltárás: három szállítási szakasz, rakodókkal összekötve
+
+2026-12-25 · a [hálózat-játékhurok terv](../../halozat-jatekhurok-terv.hu.md) folytatása; a [fuvarszervezés](2026-12-24-fuvarszervezes-design.md) kör kihagyott tételét (gépek mérlege) is pótolja.
+
+## Szándék
+
+A fának három különböző úton kell kijutnia az erdőből, és mindegyiken más gép a jó. A processzor kivágja a fát, és rövid távon maga is kiviszi. A forwarder (kihordó) hosszabban visz, de nagyon hosszan már nem. A teherautó terepen rossz, úton jó. A játékban ma ez a munkamegosztás nem látszik és nem is működik: a brigád processzora hord mindent, a forwarder áll, a teherautó a közelítőnyomra is bemegy. A cél, hogy a lánc az erdőfeltárás elvei szerint álljon össze, és a játékos a hálózat építésével döntsön arról, melyik gép mekkora távon dolgozik.
+
+## Az elvek (Kosztka, Péterfalvi)
+
+Forrás: Kosztka M.: *Erdőfeltárás a természetközeli, többcélú, többtulajdonosú erdőgazdálkodás feltételei között* (Sopron, 2000; lektor Péterfalvi J.) és a *Segédlet erdészeti utak tervezéséhez* (MMK, 2015; témavezető Péterfalvi J.). A zárójelben a fejezet.
+
+1. **Három szakasz** (Kosztka 5.2, 9.1): *közelítés* a termőterületen, *kiszállítás* időjárásfüggő pályán, *szállítás* időjárástól független pályán. A közelítés fajlagos költsége a legnagyobb, a forgalma a legkisebb, ezért a feltárás ezt a szakaszt rövidíti.
+2. **Három hálózati szint** (9.1): fő feltáróhálózat (feltáróutak), mellék feltáróhálózat (kiszállítóutak), finom feltárás (közelítőnyom, épített közelítőnyom, kötélpálya). A kiépítés színvonala a forgalommal arányos.
+3. **Rakodók kötik össze a szakaszokat** (9.2). Minden átrakás idő és pénz, ezért szakaszt össze lehet vonni, de csak két szomszédosat. Terepi géppel burkolt úton hosszan szállítani ugyanúgy hiba, mint közúti autóval a termőterületre menni.
+4. **Pálya vagy vontatás** (6.2.2): az olcsó vontatást drága pálya adja. Pályát addig érdemes építeni, amíg a terepi mozgatás fajlagos költsége nagyobb, mint az úti szállítás és az útépítés fajlagos költségének összege; ez a kihozott fatömegtől függ.
+5. **Nincs egyetlen optimális útsűrűség** (8.2): feltárási egységenként egyensúly. Viszonyítás: Magyarország 8,86 fm/ha, Ausztria 30–60 fm/ha.
+6. **Útosztályok** (9.3.1.1, Segédlet 1.2.5): I. osztályú feltáróút 25 000 m³/év fölött, két sáv, egész évben járható; II. osztályú 5 000–25 000 m³/év, egy sáv kitérőkkel (300–500 m-enként); kiszállítóút tervezési sebesség nélkül („akár lépésben"), 3,5–4 m korona, földút vagy javított földút, forgalma a fahasználat idejére esik.
+7. **A közelítőnyom nem út** (9.3.1.2): a termőterület része, a közelítőeszközé. A nyom és az út csatlakozását úgy kell kialakítani, hogy felső rakodó is legyen (Segédlet 1.3).
+8. **Lejtő** (9.3): 25% alatt a kerekes gép szabadon jár, 25–45% között épített közelítőnyom kell, 45% fölött kötélpálya.
+
+## Mit talált a felmérés
+
+| Elv | A játék ma |
+|---|---|
+| Három szakasz, három gép | A brigád processzora vág és maga hord a sarangig; a forwardert a brigád nem használja, és csak sarangról sarangra tud hordani a hálózaton. |
+| A nyom a gépeké, az út az autóé | A teherautó a közelítőnyomon is jár (lassan). A gépnek a földút lassabb (0,8), mint a nyom (1,0). |
+| Rakodó köti össze a szakaszokat | Egyféle sarang van, út vagy nyom mellett, ingyen. Nem látszik, melyik erdei rakás és melyik úti rakodó. |
+| A közelítés a legdrágább, ezt rövidítjük | Sehol sem látszik távolságfüggő költség. A gépeknek nincs mérlege, a gépidőnek nincs ára (csak üzemanyag és kopás). Az évzáró fm/ha-t mutat, átlagos közelítési távolságot nem. |
+| Útosztály a forgalom szerint | A három burkolat megvan (aszfalt 650, makadám 200, földút 70 eFt/csempe), a földút és a nyom egysávos. Forgalmi tanács nincs. |
+| Lejtőhatárok | Nincs lejtőhatár. Az állományban a gép nem károsít talajt. |
+
+A mostani hangolásból számolt fajlagos menetidő (oda-vissza, m³-re és csempére; 1 csempe ≈ 15,6 m):
+
+| Gép | Rakomány | s / m³·csempe | Átrakás, s/m³ |
+|---|---|---|---|
+| Processzor | 3 m³ | 1,48 | 3,8 (lerakás) |
+| Forwarder | 14 m³ | 0,30 | 6,4 (fel- és lerakás) |
+| Teherautó, földúton | 25 m³ | 0,12 | 1,8 |
+| Teherautó, makadámon / aszfalton | 25 m³ | 0,07 / 0,05 | 1,8 |
+
+A hatótávok tehát a számokban már benne vannak: a forwarder beiktatása 6,4 s/m³ átrakásba kerül és csempénként 1,18 s/m³-t hoz, vagyis nagyjából **5 csempe (80 m) fölött** éri meg. Ami hiányzik: a lánc, amely ezt kihasználja, és a felület, amely megmutatja.
+
+## Célok
+
+### 1. kör — Három szakasz a brigádban
+
+1. **A teherautó nem megy közelítőnyomra.** A tiltás a kódban él (a teherautó útkeresése és dokkválasztása nem fogad el nyomcsempét), nem csak a szabálygráfban, mert a mentések a saját gráfjukat hordozzák. A nyom a gépeké. Ha egy régi mentésben a teherautó megbízása nyom melletti sarangra szól, a megbízás üzenettel megszűnik, az autó hazamegy.
+2. **Kétféle sarang, új mentésmező nélkül.** *Felső rakodó*: van úti dokkja, teherautó eléri. *Erdei rakás*: csak nyom mellett áll. A fajta a terepből számolódik (a sarang hálózati dokkjai között van-e útcsempe), a felületen a sarang neve mutatja. A vasúti rakodó sarangja marad, ami volt.
+3. **A brigád a hálózatból rakja össze a láncot.**
+   - Ha a vágáshoz legközelebbi sarangszél **út mellett** van: processzor → felső rakodó → teherautó (két szakasz összevonva, mint ma).
+   - Ha **nyom mellett** van: processzor → erdei rakás; a brigád felső rakodót tesz (vagy újrahasznál) oda, ahol a nyom az útba torkollik, és szabad forwardert küld az erdei rakás és a felső rakodó közé (a meglévő `AssignForwarderWork` sarang → sarang megbízással, nem `TimberHaulOrder`-rel); a teherautó a felső rakodót hordja.
+   - A torkolat a forwarder hálózati útján az első útcsempe; a felső rakodó az ehhez legközelebbi sarangnak alkalmas csempe az út mentén. Ha 8 csempén belül nincs ilyen, a brigád nem indul, az üzenet helyet kér az út mellett.
+   - Nincs szabad forwarder: a processzor dolgozik, a fa az erdei rakáson marad, az üzenet megmondja, mi hiányzik; a „Brigád indítása" később ugyanúgy pótolja, mint ma a teherautót.
+4. **A földút a kiszállítóút.** A felületen „Kiszállítóút (földút)" néven; erdei gépnek ugyanolyan gyors, mint a nyom (0,8 → 1,0, csak a gépekre; a teherautó útköltsége nem változik).
+5. **Figyelmeztetés hosszú processzoros hordásra.** Ha a vágás közepe és a sarang között a processzor útja 5 csempénél hosszabb, a brigád üzenete kiírja a távot, és azt, hogy közelebb húzott nyom vagy út rövidítené. Nem tiltás.
+6. A Kitermelés súgószövege azt írja, ami történik (ma forwardert említ, miközben a processzor hord).
+
+### 2. kör — A költség látszik
+
+7. **Üzemóra-költség.** Processzor, forwarder és teherautó munkaidejének ára van (kezelő és amortizáció), géptípusonként egy hangolható érték; a futó költségek közé könyvelődik. Akkor jár, amikor a gép megbízáson van a gépudvaron kívül és nem áll meghibásodva; a várakozás is munkaidő. Kezdőérték: processzor 0,5, forwarder 0,3, teherautó 0,2 eFt/jármű-s — *az én becslésem*, a 10 éves próbajátékhoz kell igazítani (lásd Ellenőrzés).
+8. **Gépek mérlege.** A „Járatok eredménye" listában a processzor és a forwarder is sort kap: idei m³, átlagos hordási táv (m), költség eFt/m³ (üzemanyag, javítás, szerviz, üzemóra). Bevétele nincs, „közelítés" felirattal áll, ahogy a gyűjtőjárat. A gép saját mérleget kap (a `HaulLedger` mintájára, távval kiegészítve), a gépköltség könyvelése ehhez gépazonosítót visz; az évzáró „Fuvar eredménye" sorába nem számít bele.
+9. **Becslés a brigád indításakor.** Az üzenet három sorban kiírja a láncot: szakasz, gép, táv, várható eFt/m³, alatta az összeg a fa árához mérve. Egy tiszta függvény adja (gépfajta, táv, burkolat → eFt/m³), amely üzemanyagot és üzemórát számol sík, ép pályán; a javítás, a lejtő, a keréknyom és a várakozás csak a mérlegben jelenik meg.
+10. **Évzáró.** Új sor a Feltártság mellett: **átlagos közelítési távolság** (m), a gépek mérlegéből, m³-rel súlyozva.
+
+## Nem cél (későbbi körök, ebben a sorrendben javaslom)
+
+- Lejtőkategóriák (25% / 45%), épített közelítőnyom, kötélpálya.
+- A földút időjárási lezárása, olvadási korlátozás.
+- Útosztály-tanács a szakasz éves forgalmából (5 000 és 25 000 m³/év), kitérők és fordulók.
+- Talajkár az állományban, nyomon kívüli mozgás büntetése.
+- A nyom- és útelőnézetben a közelítési távolság várható változása.
+- A teherautó apró fuvarjai (`loading.depart`): a forwarder 14 m³-es adagjai várhatóan javítanak rajta; a 2. kör mérése után döntünk.
+
+## Ami kudarc lenne
+
+- Régi mentés nem tölt be, vagy olyan teherautós megbízás marad benne, amely nyom melletti sarangra szól, és ettől a jármű elakad vagy a játék hibát dob. Elvárt: a megbízás üzenettel leáll, a fa a sarangon marad, a javaslat forwardert kér.
+- A brigád egy kattintásra ezután nem indul el ott, ahol eddig elindult (kezdő gépudvar: egy processzor, egy forwarder, egy teherautó).
+- A birtok a kezdő felállással veszteségessé válik az üzemóra-költségtől.
+- A becslés sík, ép pályán 15%-nál jobban eltér attól, amit a mérleg ugyanarra a munkára üzemanyagból és üzemórából könyvel.
+
+## Megkötések
+
+- A meglévő rendszer marad: `TimberStack`, a forwarder sarang → sarang megbízása, `HaulLedger`, a szabálygráfok. Új gépfajta, új építmény nem készül.
+- Új mentésmezők elhagyhatók (`WhenWritingDefault`); a sarang fajtája nem mentett adat.
+- A szimuláció a `ForesTycoon.Simulation`-ben, a lista és az üzenetek a `ForesTycoon/UI` és `ForesTycoon/App` alatt; a felület magyar.
+- Célzott tesztek `--filter`-rel; `dotnet build -c Release -warnaserror` és `--smoke-test` hibátlan.
+
+## Megközelítések
+
+**A. Csak megmutatni.** A lánc marad (a processzor hord), a gépek mérleget és üzemóra-költséget kapnak. Olcsó, de a forwarder továbbra is áll, és a teherautó a nyomon jár: az elvek 1., 3. és 7. pontja nem teljesül.
+
+**B. Három szakasz, rakodókkal — ezt választom.** A brigád a hálózat alapján beiktatja a forwardert, a teherautó csak úton jár, a sarang kétféle; utána a költség láthatóvá válik. Szinte mindent meglévő részből rak össze (a forwarder ma is hord sarangról sarangra), és a hatótávok a mostani számokból adódnak, nem kemény tiltásból. A játékos döntése az lesz, amit Kosztka leír: nyomot húzok (olcsó, a forwarder hosszan hord), vagy utat építek közelebb (drága, de a teherautó veszi át).
+
+**C. Teljes feltárási szimuláció.** B, plusz lejtőhatárok, kötélpálya, időjárási útlezárás, forgalom szerinti útosztály, kitérők. A leghűbb, de több független rendszer egyszerre; a „Nem cél" lista ezeket külön körökre hagyja.
+
+Kemény hatótáv-tiltást (a processzor nem mehet 80 m-nél messzebb) elvetettem: önkényes, és az elv is költségről szól, nem tiltásról.
+
+## A kivitelezőre marad
+
+- Az üzenetek pontos szövege és a mérlegsorok elrendezése a meglévő lista mintájára.
+- A régi, nyom melletti sarangra szóló teherautós megbízás leállításának helye a kódban.
+
+## Ellenőrzés
+
+- **Próbák:** (1) nyom melletti vágásnál a brigád erdei rakást, felső rakodót, forwardert és teherautót állít, és a fa megérkezik az üzembe; (2) út melletti vágásnál nincs forwarder; (3) teherautó nem kap útvonalat nyom melletti sarangra; (4) nincs szabad forwarder: üzenet, a fa az erdei rakáson marad; (5) a költségfüggvény a kezdő hangolással 3 csempén a processzort, 10 csempén a forwarderes láncot adja olcsóbbnak; (6) mentés–visszatöltés után a gépek mérlege azonos; régi mentés betölt.
+- **Próbajáték:** a 10 éves bot a kettős gerincen. Mérce: a legutóbbi 544 m³ és +19 503 eFt; a kör után a leszállított fa ne legyen kevesebb, az eredmény maradjon pozitív. Az üzemóra-költséget ehhez igazítjuk.
+- Fordítás figyelmeztetés nélkül, füstpróba hibátlan.
