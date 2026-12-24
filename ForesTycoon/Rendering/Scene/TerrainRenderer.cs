@@ -128,7 +128,7 @@ namespace ForesTycoon
                 }
                 else if (graphics.TimeOfDay && environment != null)
                 {
-                    var light = Daylight.At(yearFraction);
+                    var light = SeasonLight.At(yearFraction);
                     // The shadow map follows the sun in whole-degree steps: a light that turns a little every frame makes
                     // shadow edges crawl. Colours change smoothly; only the direction is stepped.
                     light = light with { Azimuth = MathF.Round(light.Azimuth), Elevation = MathF.Round(light.Elevation) };

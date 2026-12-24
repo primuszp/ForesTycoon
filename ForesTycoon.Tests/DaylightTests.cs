@@ -6,10 +6,10 @@ public class DaylightTests
 {
     // Mid-season visible day at the given hour of the day (0 midnight, 0.5 noon).
     private static DaylightState At(int season, float hour) =>
-        Daylight.At((System.Math.Floor((season * 0.25 + 0.125) * Daylight.DaysPerYear) + hour - Daylight.StartHour) / Daylight.DaysPerYear);
+        SeasonLight.At((System.Math.Floor((season * 0.25 + 0.125) * SeasonLight.DaysPerYear) + hour - SeasonLight.StartHour) / SeasonLight.DaysPerYear);
 
     [Fact]
-    public void ANewGameOpensInTheMorning() => Assert.Equal(0, Daylight.At(0).Night, 3);
+    public void ANewGameOpensInTheMorning() => Assert.Equal(0, SeasonLight.At(0).Night, 3);
 
     [Fact]
     public void NoonIsHighAndBrightDawnLowAndWarmNightBlue()

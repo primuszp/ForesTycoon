@@ -30,8 +30,8 @@ namespace ForesTycoon
                     {
                         // Mid-season, the chosen hour of a visible day.
                         double year = s * 0.25 + 0.125;
-                        double visibleDay = Math.Floor(year * Daylight.DaysPerYear) + day - Daylight.StartHour;
-                        Daylight.Override = Daylight.At(visibleDay / Daylight.DaysPerYear);
+                        double visibleDay = Math.Floor(year * SeasonLight.DaysPerYear) + day - SeasonLight.StartHour;
+                        Daylight.Override = SeasonLight.At(visibleDay / SeasonLight.DaysPerYear);
                         for (int frame = 0; frame < 3; frame++)
                         {
                             var context = new RenderContext(frame, 1f / 30, (ulong)frame, frame, 0, 0, false, false, 1, -60, -45, -60, -34, 60, 34, 8);

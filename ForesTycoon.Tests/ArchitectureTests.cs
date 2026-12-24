@@ -58,6 +58,14 @@ public class ArchitectureTests
         Assert.Equal(new[] { "ForesTycoon.Engine", "OpenTK" }, References(Renderer).Where(n => !n.StartsWith("OpenTK.")).Append("OpenTK").Distinct().OrderBy(n => n).ToArray());
 
     [Fact]
+    public void TheGpuCoreHoldsTheLightButNotTheCalendar()
+    {
+        var daylight = Renderer.GetType("ForesTycoon.Rendering.Daylight", true)!;
+        Assert.DoesNotContain(daylight.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic), m => m.Name == "At");
+        Assert.Null(daylight.GetField("DaysPerYear", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic));
+    }
+
+    [Fact]
     public void ThePlatformLayerKnowsNothingOfTheGame() =>
         Assert.Equal(new[] { "ForesTycoon.Engine", "ForesTycoon.Rendering" },
             References(typeof(PlatformWindow).Assembly).Where(n => n.StartsWith("ForesTycoon")).Append("ForesTycoon.Engine").Distinct().OrderBy(n => n));
