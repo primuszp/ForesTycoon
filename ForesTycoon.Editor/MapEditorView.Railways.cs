@@ -27,7 +27,7 @@ internal sealed partial class MapEditorView
     }
 
     private static int RailwayStart(GameWorld world, int tile) => world.Logistics.SupplyYard(tile)?.TileId ?? tile;
-    private static string StartName(GameWorld world, int tile) => $"{world.Logistics.SourceAt(tile)?.Kind.Label() ?? (world.Logistics.DepotAt(tile) != null ? "Telephely" : "Rakodó")} #{tile}";
+    private static string StartName(GameWorld world, int tile) => $"{world.Logistics.MillAt(tile)?.Kind.Label() ?? (world.Logistics.DepotAt(tile) != null ? "Telephely" : "Rakodó")} #{tile}";
 
     private string RailwayStartProblem(GameWorld world, int tile)
     {

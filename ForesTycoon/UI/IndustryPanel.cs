@@ -39,7 +39,7 @@ internal static class IndustryPanel
         else if (mill.Buys != null) {
             int open = (int)Math.Floor(stock.Output - stock.Shipped);
             ImGui.TextUnformatted($"{product} · még {open} / {storage} egységet vesz át{(open == 0 ? " · most nem vásárol" : "")}");
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Az eladási bérfuvar ide hozza a terméket, ha a kereslet fedezi a szállítmányt. A vevő {ForestryLogistics.BuyerPremium - 1:P0} felárat fizet a telephelyi árhoz képest.");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Az eladási bérfuvar és az üzemtől ide vezetett kisvasút hozza a terméket, amíg van rá kereslet. A vevő {ForestryLogistics.BuyerPremium - 1:P0} felárat fizet a telephelyi árhoz képest.");
         }
         else ImGui.TextUnformatted($"{product} · {stock.Output:F1} egység");
         foreach (var cargo in Enum.GetValues<IndustrySupply>()) {

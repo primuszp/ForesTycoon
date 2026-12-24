@@ -108,4 +108,100 @@ public sealed class IndustryBuyerTests
         world.Save(save); save.Position = 0;
         restored.Load(save);
     }
+
+    private static void Run(GameWorld world, Func<bool> until)
+    {
+        for (int i = 0; i < 30 * 120 && !until(); i++) world.Logistics.Update(1d / 30);
+        Assert.True(until(), "the train did not get there");
+    }
+
+    private static (GameWorld World, RailLine Line, Sawmill Plant, Sawmill Printer) PaperLine()
+    {
+        var world = Estate(ForestIndustry.PaperMill, ForestIndustry.PrintWorks);
+        var l = world.Logistics;
+        var plan = l.PlanRailway(Plant, Buyer);
+        Assert.Null(plan.Problem);
+        SimulationWork.Complete(l.AddRailwayWork(plan));
+        var line = Assert.Single(l.Railways);
+        Assert.Equal((Plant, Buyer), (line.From, line.To));
+        line.Running = true;
+        l.MillAt(Plant).Output = l.MillAt(Buyer).Output = 30;
+        return (world, line, l.MillAt(Plant), l.MillAt(Buyer));
+    }
+
+    [Fact]
+    public void ATrainSellsThePlantsProductAtTheBuyerForThePremium()
+    {
+        var (world, line, plant, printer) = PaperLine();
+        using var _ = world;
+        var l = world.Logistics;
+        Assert.Empty(l.TimberLines);
+        Run(world, () => line.Cargo > 0);
+        int load = (int)line.Cargo;
+        Assert.Equal((IndustrySupply.Export, 30 - load, 30 - load), (line.Supply, printer.SourceStock, (int)(plant.Output - plant.Shipped)));
+        // The product on the train is no longer the plant's to sell by road.
+        Assert.Equal(0, l.InTransit(Plant, IndustrySupply.Export));
+        double due = line.Value, before = l.Income;
+        Assert.True(due > 0);
+        Run(world, () => line.Returning);
+        Assert.Equal(due, l.Income - before, 9);
+        Assert.Equal(due, plant.Accounts.Sales, 9);
+        Assert.Equal((null, 0f, 0d), (line.Supply, line.Cargo, line.Value));
+    }
+
+    [Fact]
+    public void OnlyThePlantABuyerBuysFromPairsWithIt()
+    {
+        using var world = Estate(ForestIndustry.PaperMill, ForestIndustry.PrintWorks);
+        var l = world.Logistics;
+        Assert.Null(l.PlanRailway(Plant, Buyer).Problem);
+        Assert.NotNull(l.PlanRailway(Buyer, Plant).Problem);
+        Assert.NotNull(l.PlanRailway(Depot, Buyer).Problem);
+        Assert.True(l.PlaceStack(99), l.Status);
+        Assert.NotNull(l.PlanRailway(99, Buyer).Problem);
+        Assert.Null(l.PlanRailway(99, Plant).Problem);
+        using var sawing = Estate(ForestIndustry.Sawmill, ForestIndustry.PrintWorks);
+        Assert.NotNull(sawing.Logistics.PlanRailway(Plant, Buyer).Problem);
+    }
+
+    // Track along v = 4 between the two buildings: (10,4) beside the buyer, (11,4) beside the plant.
+    [Fact]
+    public void TheBuyersStationIsPickedFirstAndAPlantAloneStaysAReceivingStation()
+    {
+        using var world = Estate(ForestIndustry.PaperMill, ForestIndustry.PrintWorks);
+        var l = world.Logistics;
+        void Build(RailPlan plan) { Assert.Null(plan.Problem); world.QueueRailBuild(plan); world.ExecutePendingCommands(); }
+        Build(l.PlanTrack(164, 180));
+        var first = l.PlanStation(180, 196);
+        Assert.Equal((-1, Plant), (first.From, first.To));
+        Build(l.PlanStation(164, 148));
+        Assert.Equal((-1, Buyer), (l.UnfinishedTracks[0].From, l.UnfinishedTracks[0].To));
+        Build(l.PlanStation(180, 196));
+        var line = Assert.Single(l.Railways);
+        Assert.Equal((Plant, Buyer), (line.From, line.To));
+        Assert.Equal(new[] { 180, 164 }, line.Tiles);
+    }
+
+    [Fact]
+    public void ALoadedProductLineSurvivesASaveAndTheBuyersDemolition()
+    {
+        var (world, line, plant, _) = PaperLine();
+        using var __ = world;
+        Run(world, () => line.Cargo > 0 && line.Position > 0);
+        using var save = new MemoryStream();
+        world.Save(save); save.Position = 0;
+        using var restored = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
+        restored.Load(save);
+        var loaded = Assert.Single(restored.Logistics.Railways);
+        Assert.Equal((Plant, Buyer, IndustrySupply.Export, line.Cargo, line.Value), (loaded.From, loaded.To, loaded.Supply, loaded.Cargo, loaded.Value));
+
+        world.QueueBulldoze(Buyer, Buyer, BulldozeFilter.Mills);
+        world.ExecutePendingCommands();
+        Assert.Null(world.Logistics.MillAt(Buyer));
+        Assert.Empty(world.Logistics.Railways);
+        save.SetLength(0);
+        world.Save(save); save.Position = 0;
+        restored.Load(save);
+        Assert.Equal(Plant, Assert.Single(restored.Logistics.UnfinishedTracks).From);
+    }
 }

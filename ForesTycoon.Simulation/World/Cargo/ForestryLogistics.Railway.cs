@@ -200,7 +200,7 @@ internal sealed partial class ForestryLogistics
                 (supplies || line.Position == 0 || line.Returning || line.Cargo > 0) && line.Dwell is >= 0 and <= 1.5, "rail shuttle");
             CheckpointGuard.Require(!supplies ? line.Supply == null : (line.Supply != null) == line.Cargo > 0 && line.Cargo == (int)line.Cargo &&
                 (line.Supply is null or IndustrySupply.ConstructionMaterials || Array.IndexOf(railSupplies, line.Supply.Value) >= 0 ||
-                    line.Supply == IndustrySupply.Export && line.Returning), "rail supply");
+                    line.Supply == IndustrySupply.Export && (line.Returning || MillAt(line.To)?.Buys != null)), "rail supply");
             CheckpointGuard.NonNegative(line.Delivered, "rail deliveries");
             CheckpointGuard.NonNegative(line.Value, "rail freight value");
             CheckpointGuard.Require(line.Ledger.Valid, "rail ledger");

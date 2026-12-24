@@ -119,9 +119,9 @@ sealed partial class Viewport
         ImGui.PushID(line.From);
         var stack = logistics.StackAt(line.From);
         var mill = logistics.MillAt(line.To);
-        var source = logistics.SourceAt(line.From);
+        var source = logistics.MillAt(line.From);
         ImGui.SeparatorText($"{(source != null ? $"{source.Kind.Label()} #{line.From}" : stack == null ? $"Telephely #{line.From}" : $"Rakodó #{stack.Id}")} → {(stack == null ? mill.Kind.Label() : "Üzem")} #{line.To}");
-        string status = !line.Running ? "Szünetel" : line.Waiting ? "Vár a szabad pályára" : line.Returning ? (source != null ? "Vissza a forráshoz" : stack == null ? "Vissza a telephelyre" : "Vissza a rakodóra") :
+        string status = !line.Running ? "Szünetel" : line.Waiting ? "Vár a szabad pályára" : line.Returning ? (source != null ? "Vissza az üzemhez" : stack == null ? "Vissza a telephelyre" : "Vissza a rakodóra") :
             line.Cargo == 0 && line.Position > 0 ? "Üresen a késztermékért" : line.Cargo == 0 ? "Rakományra vár" : line.Position == 0 ? "Rakodás" :
             line.Position == line.Tiles.Length - 1 ? "Átvételre vár" : "Szállítás";
         ImGui.TextColored(line.Running ? HudTheme.Good : HudTheme.AmberAccent, status);

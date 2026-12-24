@@ -15,12 +15,14 @@ internal sealed partial class ForestryLogistics
 
     /// <summary>Whether a train from this station has anything to carry to the plant: timber from a landing, supplies from a depot.</summary>
     private bool Serves(int origin, Sawmill mill) =>
+        // A buyer is reached only from the plant whose product it takes; a plant as origin carries nothing anywhere else.
+        mill.Buys is { } made ? MillAt(origin)?.Kind == made :
         SourceAt(origin) is { } source ? mill.Kind != ForestIndustry.EstateSawmill && mill.Uses(source.Product.Value) :
-        DepotAt(origin) != null ? mill.Kind != ForestIndustry.EstateSawmill && !mill.Trades : mill.TakesWood;
+        DepotAt(origin) != null ? mill.Kind != ForestIndustry.EstateSawmill && !mill.Trades : MillAt(origin) == null && mill.TakesWood;
 
-    /// <summary>The depot or source plant a supply line starts from, or null: a line from anywhere else carries timber.</summary>
+    /// <summary>The depot, source or plant a line of supplies or products starts from, or null: a line from anywhere else carries timber.</summary>
     internal (int TileId, int[] Footprint)? SupplyYard(int tile) => DepotAt(tile) is { } depot ? (depot.TileId, depot.Footprint) :
-        SourceAt(tile) is { } source ? (source.TileId, source.Footprint) : null;
+        MillAt(tile) is { } plant ? (plant.TileId, plant.Footprint) : null;
 
     private int SupplyRoom(Sawmill mill, IndustrySupply cargo) => !mill.Accepts(cargo) ? 0 :
         cargo == IndustrySupply.ConstructionMaterials ? mill.Works.MaterialNeeded :
@@ -32,6 +34,16 @@ internal sealed partial class ForestryLogistics
     /// <summary>Buys the supply the plant has least of, on the way included. Loads nothing when it all fits no more or there are no funds.</summary>
     private void LoadSupply(RailLine line, Sawmill mill)
     {
+        if (mill.Buys != null) {
+            // The product leaves the plant and takes up the buyer's demand here; the money comes at the buyer.
+            var plant = MillAt(line.From);
+            int sold = Math.Min(Math.Min((int)RailLine.SupplyCapacity, UnsoldProduct(plant)), mill.SourceStock);
+            if (sold < 1) return;
+            plant.Shipped += sold;
+            mill.Shipped += sold;
+            (line.Supply, line.Cargo, line.Value) = (IndustrySupply.Export, sold, Payout(plant, sold) * BuyerPremium);
+            return;
+        }
         if (SourceAt(line.From) is { } source) {
             // A source gives what it has, for nothing.
             var product = source.Product.Value;
@@ -63,6 +75,12 @@ internal sealed partial class ForestryLogistics
     /// <summary>At the plant: unloads what fits, and loads the product once the wagon is empty.</summary>
     private void ExchangeAtPlant(RailLine line, Sawmill mill)
     {
+        if (mill.Buys != null) {
+            Income += line.Value;
+            if (MillAt(line.From) is { } plant) plant.Accounts = plant.Accounts with { Sales = plant.Accounts.Sales + line.Value };
+            (line.Supply, line.Cargo, line.Value) = (null, 0, 0);
+            return;
+        }
         if (line.Supply is { } cargo) {
             int units = Math.Min((int)line.Cargo, SupplyRoom(mill, cargo));
             mill.Restock(cargo, units);
