@@ -6,7 +6,6 @@ using ForesTycoon.Audio;
 using ForesTycoon.Models;
 using ForesTycoon.Rules;
 using ImGuiNET;
-using OpenTK.Graphics.OpenGL;
 using OpenTK.Mathematics;
 using Vec2 = System.Numerics.Vector2;
 
@@ -72,7 +71,7 @@ internal sealed class ContentLibraryView(PresentationSession session, EditorPage
     private void Clear()
     {
         StopAudio(); renderer?.Dispose(); renderer = null; model = null; pose = null; selected = null; error = null;
-        if (texture != 0) { GL.DeleteTexture(texture); texture = 0; }
+        if (texture != 0) { PanelPicture.Delete(texture); texture = 0; }
     }
 
     private void Select(string file)
@@ -104,12 +103,7 @@ internal sealed class ContentLibraryView(PresentationSession session, EditorPage
     private void Upload(PngImage image)
     {
         if (!RenderDevice.Ready) return;
-        GL.GetInteger(GetPName.TextureBinding2D, out int bound);
-        texture = GL.GenTexture(); GL.BindTexture(TextureTarget.Texture2D, texture);
-        GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.Rgba8, image.Width, image.Height, 0, PixelFormat.Rgba, PixelType.UnsignedByte, image.Pixels);
-        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
-        GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
-        GL.BindTexture(TextureTarget.Texture2D, bound); textureSize = new(image.Width, image.Height);
+        texture = PanelPicture.Upload(image.Width, image.Height, image.Pixels); textureSize = new(image.Width, image.Height);
     }
 
     private void Detail()

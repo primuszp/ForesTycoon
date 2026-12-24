@@ -271,6 +271,7 @@ public class ArchitectureTests
     [InlineData("ForesTycoon/App")]
     [InlineData("ForesTycoon/Terrain")]
     [InlineData("ForesTycoon/Rendering")]
+    [InlineData("ForesTycoon.Editor")]
     public void NativeGraphicsStayInsideBackendImplementations(string sourceDirectory)
     {
         string directory = Path.Combine(RepositoryRoot(), sourceDirectory);

@@ -1,6 +1,5 @@
 using System;
 using ImGuiNET;
-using OpenTK.Graphics.OpenGL;
 using OpenTK.Windowing.Common;
 using OpenTK.Windowing.Desktop;
 using Vec2 = System.Numerics.Vector2;
@@ -20,15 +19,8 @@ internal sealed class EditorWindow : RenderGameWindow
     internal IEditorProbe Probe { get; init; }
     private readonly string worldFile;
     private readonly string initialScenePath;
-    internal EditorWindow(string file, bool visible = true, string worldFile = null, bool explicitProject = false) : base(GameWindowSettings.Default, new NativeWindowSettings
-    {
-        Title = "ForesTycoon – Világszerkesztő",
-        ClientSize = new(1600, 960),
-        API = ContextAPI.OpenGL,
-        APIVersion = new(3, 3),
-        Profile = ContextProfile.Core,
-        StartVisible = visible
-    })
+    internal EditorWindow(string file, bool visible = true, string worldFile = null, bool explicitProject = false) : base(GameWindowSettings.Default,
+        RenderBackendSelection.Window.CreateSettings("ForesTycoon – Világszerkesztő", new(1600, 960), visible, drawableSamples: 0))
     { editor = new RuleEditorView(file, explicitProject); initialScenePath = editor.InitialScenePath; this.worldFile = worldFile; if (visible) FitToScreen(); }
 
     // A laptop screen (e.g. a 1512×982 pt MacBook) cannot hold the 1600×960 window: open inside the work area, and
@@ -65,7 +57,7 @@ internal sealed class EditorWindow : RenderGameWindow
             {
                 ui.Update(ClientSize.X, ClientSize.Y, FramebufferSize.X, FramebufferSize.Y, Vec2.One, (float)Math.Max(.001, args.Time));
                 ImGui.Begin("Pálya előkészítése"); ImGui.TextUnformatted("A tesztvilág szakaszosan épül fel…"); ImGui.End();
-                GL.Clear(ClearBufferMask.ColorBufferBit); ui.Render(); return;
+                ClearEditorFrame(); ui.Render(); return;
             }
         }
         sandbox.WithSpecies(() => { editor.AdvanceSandbox(sandbox, args.Time); return 0; });
@@ -86,13 +78,13 @@ internal sealed class EditorWindow : RenderGameWindow
         }
         ui.Render();
         if (Probe?.Frame(ProbeFrame(scale.X)) == true) Close();
-        SwapBuffers(); if (!open) Close();
+        RenderBackendSelection.Window.Present(this); if (!open) Close();
     }
     private EditorProbeFrame ProbeFrame(float pixelScale) => new(sandbox, editor, preview, initialScenePath, FramebufferSize, pixelScale);
     private void ClearEditorFrame()
     {
-        GL.Viewport(0, 0, FramebufferSize.X, FramebufferSize.Y);
-        GL.ClearColor(.08f, .1f, .12f, 1); GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
+        RenderDevice.SetViewport(FramebufferSize.X, FramebufferSize.Y);
+        RenderDevice.Clear(new(.08f, .1f, .12f, 1));
     }
     protected override void UnloadScene()
     {
