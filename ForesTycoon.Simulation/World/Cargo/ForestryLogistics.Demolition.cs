@@ -70,7 +70,7 @@ internal sealed partial class ForestryLogistics
 
         if (Vehicles != null)
             foreach (var carrier in Vehicles.Vehicles.Where(v => v.Freight is { } order &&
-                (mills.Any(m => m.TileId == order.Mill) || depots.Any(d => d.TileId == order.Depot) || Stranded(v))).ToArray())
+                (mills.Any(m => m.TileId == order.Mill || m.TileId == order.Depot) || depots.Any(d => d.TileId == order.Depot) || Stranded(v))).ToArray())
                 Vehicles.Remove(carrier);
 
         foreach (var truck in Trucks.ToArray()) {

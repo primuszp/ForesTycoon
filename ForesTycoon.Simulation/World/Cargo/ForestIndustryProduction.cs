@@ -24,6 +24,11 @@ internal sealed partial class Sawmill
     internal long Shipped;
     internal IndustryAccounts Accounts = new();
     internal IndustryRecipe Recipe;
+    /// <summary>What a source plant gives; null for a plant that works wood up.</summary>
+    internal IndustrySupply? Product => Kind switch { ForestIndustry.KaolinPit => IndustrySupply.Kaolin,
+        ForestIndustry.ChemicalWorks => IndustrySupply.Chemicals, ForestIndustry.CoalMine => IndustrySupply.Coal, _ => null };
+    /// <summary>Whole units a source has to give. Nothing while it is being built.</summary>
+    internal int SourceStock => Product == null || Works is { Operational: false } ? 0 : (int)Math.Floor(Output - Shipped);
     internal bool TakesWood => Kind == ForestIndustry.EstateSawmill || Recipe.Wood > 0 || Works != null && Kind == ForestIndustry.PowerPlant && Recipe.Coal > 0;
     internal bool AcceptsWood => (Works?.Operational ?? true) && TakesWood;
     internal bool Accepts(IndustrySupply cargo) => Works is { Operational: false } ? cargo == IndustrySupply.ConstructionMaterials && Works.MaterialNeeded > 0 : Kind != ForestIndustry.EstateSawmill && cargo switch {
@@ -98,6 +103,8 @@ internal readonly record struct IndustryRecipe(int Wood, int Coal, int Labour, i
 {
     internal static IndustryRecipe Read(GameplayProgram rules, ForestIndustry kind)
     {
+        // A source takes nothing in.
+        if (kind is ForestIndustry.KaolinPit or ForestIndustry.ChemicalWorks or ForestIndustry.CoalMine) return default;
         int paper = kind == ForestIndustry.PaperMill ? 1 : 0, power = kind == ForestIndustry.PowerPlant ? 1 : 0;
         double Yield(int kaolin, int chemicals) => rules.Evaluate("industry.yield", paper, power, kaolin, chemicals);
         return new((int)rules.Evaluate("industry.batchInput", paper, power), (int)rules.Evaluate("industry.coalInput", power), (int)rules.Evaluate("industry.labour", paper, power),
@@ -123,6 +130,10 @@ internal sealed partial class ForestryLogistics
             foreach (var plant in Mills) plant.Recipe = recipes[(int)plant.Kind];
         }
     }
+    // shortcut: one fixed output for every source, make it a tuning value when sources need balancing.
+    internal const double SourceOutput = .05;
+    internal Sawmill SourceAt(int tile) => MillAt(tile) is { Product: not null } source ? source : null;
+    private Sawmill LoadedAt(List<Sawmill> sources, int dock) => sources.Find(s => terrain.FindNetworkDocks(s.Footprint).Contains(dock));
     internal int ContractSize => (int)Gameplay.Evaluate("industry.loadSize");
     private double Payout(Sawmill plant, double amount) => Gameplay.Evaluate("industry.payout", amount,
         plant.Kind == ForestIndustry.PaperMill ? 1 : 0, plant.Kind == ForestIndustry.PowerPlant ? 1 : 0);
@@ -161,21 +172,34 @@ internal sealed partial class ForestryLogistics
                 if (Allowed(start)) starts.Add(start);
             yield return 1;
         }
+        // A source on the map that holds the load and has a way to the plant gives it: nothing is bought, only carried.
+        List<Sawmill> sources = null;
+        var route = new WorkResult<(int[] Path, float Cost)>();
+        float Cost(int a, int b, float cost) => Allowed(b) ? RouteCost("truck", -1, units, units, a, b, cost) : float.PositiveInfinity;
+        if (plant != null && !export) {
+            var stocked = Mills.FindAll(m => m.Product == cargo && m.SourceStock >= units);
+            var loading = new HashSet<int>();
+            foreach (var source in stocked) {
+                foreach (int dock in terrain.FindNetworkDocks(source.Footprint)) if (Allowed(dock)) loading.Add(dock);
+                yield return 1;
+            }
+            if (loading.Count > 0) foreach (int unit in terrain.FindNetworkPathWork(loading, docks, route, Cost)) yield return unit;
+            if (route.Value.Path is { Length: > 0 }) (starts, sources) = (loading, stocked);
+        }
         if (plant?.Kind == ForestIndustry.PaperMill || plant?.Works != null) {
-            foreach (int unit in DispatchIndustrialFreightWork(plant, cargo, units, export ? docks : starts, export ? starts : docks, Allowed, expense)) yield return unit;
+            foreach (int unit in DispatchIndustrialFreightWork(plant, cargo, units, export ? docks : starts, export ? starts : docks, Allowed, expense, sources)) yield return unit;
             yield break;
         }
-        var route = new WorkResult<(int[] Path, float Cost)>();
         // The product leaves the plant. Directed road policies may price or forbid the return direction.
-        foreach (int unit in terrain.FindNetworkPathWork(export ? docks : starts, export ? starts : docks, route,
-            (a, b, cost) => Allowed(b) ? RouteCost("truck", -1, units, units, a, b, cost) : float.PositiveInfinity))
-            yield return unit;
+        if (sources == null)
+            foreach (int unit in terrain.FindNetworkPathWork(export ? docks : starts, export ? starts : docks, route, Cost)) yield return unit;
         float best = route.Value.Cost;
         if (!float.IsFinite(best)) { Status = "A telephelytől a célhoz nincs a projekt szabályai szerint járható útvonal."; yield break; }
         double fee = Gameplay.Evaluate("industry.freightCost", best);
-        double purchase = export ? 0 : Gameplay.Evaluate("industry.purchaseCost", units, (int)cargo);
+        double purchase = export || sources != null ? 0 : Gameplay.Evaluate("industry.purchaseCost", units, (int)cargo);
         if (!CanAfford(fee + purchase)) { Status = Economy.NoFunds; yield break; }
         expense.Value = fee + purchase;
+        if (sources != null) LoadedAt(sources, route.Value.Path[0]).Shipped += units;
         if (export) {
             plant.Shipped += units;
             Income += Payout(plant, units);

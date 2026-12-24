@@ -24,7 +24,7 @@ internal sealed partial class ForestryLogistics
         ? RouteCost("truck", -1, load, Vehicle.StandardCapacity, from, to, 1) : float.PositiveInfinity;
 
     private IEnumerable<int> DispatchIndustrialFreightWork(Sawmill mill, IndustrySupply cargo, int units, HashSet<int> starts,
-        HashSet<int> ends, Func<int, bool> allowed, WorkResult<double> expense)
+        HashSet<int> ends, Func<int, bool> allowed, WorkResult<double> expense, List<Sawmill> sources = null)
     {
         if (Vehicles == null) { Status = "A járműrendszer nem elérhető."; yield break; }
         bool export = cargo == IndustrySupply.Export;
@@ -39,11 +39,12 @@ internal sealed partial class ForestryLogistics
             foreach (int unit in terrain.FindNetworkPathWork(starts, ends, path, (a, b, _) => ContractEdgeCost(load, a, b, allowed))) yield return unit;
             if (path.Value.Path.Length == 0) { Status = "A szállítmányhoz nincs engedélyezett útvonal."; yield break; }
             int dock = export ? path.Value.Path[^1] : path.Value.Path[0];
-            var depot = Depots.Find(d => terrain.FindRoadDocks(d.Footprint).Contains(dock));
+            // A load from a source names the source where one from the yard names the depot.
+            int origin = sources == null ? Depots.Find(d => terrain.FindRoadDocks(d.Footprint).Contains(dock)).TileId : LoadedAt(sources, dock).TileId;
             double fee = Gameplay.Evaluate("industry.freightCost", path.Value.Cost) * load / units;
-            plans.Add(load, (path.Value.Path, depot.TileId, fee));
+            plans.Add(load, (path.Value.Path, origin, fee));
         }
-        double purchase = export ? 0 : Gameplay.Evaluate("industry.purchaseCost", units, (int)cargo);
+        double purchase = export || sources != null ? 0 : Gameplay.Evaluate("industry.purchaseCost", units, (int)cargo);
         if (!CanAfford(purchase)) { Status = Economy.NoFunds; yield break; }
         for (int remaining = units; remaining > 0;) {
             int load = Math.Min(remaining, Vehicle.StandardCapacity);
@@ -52,6 +53,7 @@ internal sealed partial class ForestryLogistics
             foreach (int unit in Vehicles.SpawnFleetWork(plan.Route, null, -1, true, carrier)) yield return unit;
             carrier.Value.Load(load);
             carrier.Value.Freight = new(mill.TileId, cargo, plan.Fee, sale * load / units, plan.Depot);
+            if (sources != null) MillAt(plan.Depot).Shipped += load;
             remaining -= load;
         }
         if (!export) {

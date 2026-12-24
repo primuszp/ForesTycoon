@@ -110,7 +110,7 @@ namespace ForesTycoon
         }
 
         /// <summary>What a mill that buys timber takes in a year at full price; null for a plant that works for the estate.</summary>
-        internal double? YearlyDemand(Sawmill mill) => mill.Kind == ForestIndustry.PaperMill || mill.Works != null ? null
+        internal double? YearlyDemand(Sawmill mill) => mill.Kind == ForestIndustry.PaperMill || mill.Works != null || mill.Product != null ? null
             : Gameplay.Evaluate("industry.demand", mill.Kind == ForestIndustry.PowerPlant ? 1 : 0);
 
         /// <summary>
