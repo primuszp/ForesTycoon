@@ -21,8 +21,6 @@ namespace ForesTycoon
     sealed partial class Viewport : RenderGameWindow
     {
         // ── Vetítési paraméterek ─────────────────────────────────────────────
-        private const double Z_NEAR = -1000.0;
-        private const double Z_FAR  = +1000.0;
 
         // ── Kamera állapot ───────────────────────────────────────────────────
         private readonly IsometricCamera camera = new IsometricCamera();
@@ -224,15 +222,8 @@ namespace ForesTycoon
 
             int fbWidth = FramebufferWidth;
             int fbHeight = FramebufferHeight;
-            float wc = (Width  - 1.0f) / zoom;
-            float hc = (Height - 1.0f) / zoom;
-            float pc = 0.5f / zoom;
-
             RenderDevice.SetViewport(fbWidth, fbHeight);
-            projection = Matrix4.CreateOrthographicOffCenter(
-                (float)(screenX - pc), (float)(screenX + wc + pc),
-                (float)(screenY - pc), (float)(screenY + hc + pc),
-                (float)Z_NEAR, (float)Z_FAR);
+            projection = WorldView.Projection(camera, Width, Height, pixelCentred: true);
         }
 
         // ── Rajzolás ─────────────────────────────────────────────────────────
@@ -306,23 +297,8 @@ namespace ForesTycoon
                 tempoMeter.Sample(animationSeconds, world.DaysRun, world.DaySeconds, world.EffectiveCalendarSpeed);
                 world.MeasuredCalendarSpeed = tempoMeter.Speed;
             }
-            return new RenderContext(
-                frameClock.TotalTimeSeconds,
-                frameClock.DeltaTimeSeconds,
-                frameIndex,
-                simulationClock.PresentationTimeSeconds,
-                simulationClock.Tick,
-                simulationClock.InterpolationAlpha,
-                isTerrainEditTool,
-                showTileHighlight,
-                nodeMarkerRadius,
-                rotx,
-                roty,
-                screenX,
-                screenY,
-                screenX + Width / zoom,
-                screenY + Height / zoom,
-                zoom * FramebufferWidth / Math.Max(1, Width), simulationClock.MotionInterpolationAlpha) { AnimationSeconds = animationSeconds };
+            return WorldView.Context(frameClock.TotalTimeSeconds, frameClock.DeltaTimeSeconds, frameIndex, simulationClock, camera, Width, Height,
+                zoom * FramebufferWidth / Math.Max(1, Width), isTerrainEditTool, showTileHighlight, nodeMarkerRadius) with { AnimationSeconds = animationSeconds };
         }
 
         private void ValidateSmokeFramebuffer()

@@ -45,11 +45,7 @@ internal sealed class EditorWorldPreview : IDisposable
         }
         if (!mapChanged && preparation == null) Navigate(size, dpi, (float)dt);
         elapsed += dt;
-        float left = (float)camera.ScreenX, bottom = (float)camera.ScreenY;
-        float right = left + size.X / camera.Zoom, top = bottom + size.Y / camera.Zoom;
-        var view = new RenderContext(elapsed, (float)dt, ++frameNumber, clock.PresentationTimeSeconds, clock.Tick,
-            clock.InterpolationAlpha, false, false, 0, camera.Tilt, camera.Yaw, left, bottom, right, top,
-            camera.Zoom, clock.MotionInterpolationAlpha);
+        var view = WorldView.Context(elapsed, (float)dt, ++frameNumber, clock, camera, size.X, size.Y, camera.Zoom);
         if (mapChanged)
             preparation = world.PrepareScenePresentation(view).GetEnumerator();
         if (preparation != null) {
@@ -64,7 +60,7 @@ internal sealed class EditorWorldPreview : IDisposable
         var orientation = camera.CreateViewMatrix();
         RenderDevice.InitializeFrameState();
         RenderDevice.SetViewport(size.X, size.Y);
-        RenderDevice.SetCamera(orientation * Matrix4.CreateOrthographicOffCenter(left, right, bottom, top, -1000, 1000));
+        RenderDevice.SetCamera(orientation * WorldView.Projection(camera, size.X, size.Y, pixelCentred: false));
         var sky = new Vector3(44, 53, 64) / 255 * Daylight.Current.SkyTint;
         presenter.Present(world, view, orientation, new(diorama, size.X, size.Y, dpi, new Vector4(sky, 1)),
             clock.IsPaused, focused, dt);
