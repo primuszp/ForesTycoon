@@ -463,8 +463,10 @@ partial class SimulationWorld
                     {
                         var machine = Logistics.Machines.Find(m => m.Id == record.A);
                         if (machine == null) break;
-                        if (source == null) { Logistics.Status = machine.Kind == ForestMachineKind.Harvester ? "A processzort egy sarangra küldd: oda hordja a fát." : "A forwarder forrása egy sarang legyen."; break; }
-                        var work = machine.Kind == ForestMachineKind.Harvester ? Logistics.AssignProcessorWork(machine, source, result)
+                        bool harvester = machine.Kind == ForestMachineKind.Harvester;
+                        int mill = harvester && source == null ? Logistics.MillAt(record.B)?.TileId ?? -1 : -1;
+                        if (source == null && mill < 0) { Logistics.Status = harvester ? "A processzort egy sarangra küldd: oda hordja a fát." : "A forwarder forrása egy sarang legyen."; break; }
+                        var work = harvester ? Logistics.AssignProcessorWork(machine, source, result, mill)
                             : Logistics.AssignForwarderWork(machine, source, record.C - 1, result);
                         foreach (int unit in work) yield return unit;
                     }

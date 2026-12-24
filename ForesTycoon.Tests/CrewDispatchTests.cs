@@ -280,4 +280,25 @@ public sealed class CrewDispatchTests
         Assert.True(l.Trucks.Single().OnHaul);
         Assert.False(l.PileAwaitsForwarder);
     }
+
+    // Steered, not forbidden: the processor may carry its own loads all the way to the mill, three cubic metres a trip.
+    [Fact]
+    public void AProcessorSentToTheMillDeliversThereItselfWithoutAnyStack()
+    {
+        using var world = Mountain();
+        var l = world.Logistics;
+        MarkFelling(world);
+        var processor = l.Machines.Single(m => m.Kind == ForestMachineKind.Harvester);
+        Assert.Null(l.CheckProcessorStack(processor, l.Mills[0].TileId));
+        world.QueueSendVehicle(processor.Id, l.Mills[0].TileId, -1, false);
+        world.ExecutePendingCommands();
+
+        Assert.Contains("legdrágább", l.Status);
+        Assert.True(processor.Working && processor.Target == null, l.Status);
+        Assert.Empty(l.Stacks);
+        int month = (int)Math.Round(world.Environment.ForestYearSeconds * 30 / 12);
+        for (int step = 0; step < 4 * month && world.DeliveredTimber < 4; step++) world.Update(1d / 30);
+        Assert.True(world.DeliveredTimber >= 4, $"{world.DeliveredTimber:F1} m3 delivered, processor {processor.State} with {processor.Cargo:F1} m3, {l.Status}");
+        Assert.Empty(l.Stacks);
+    }
 }

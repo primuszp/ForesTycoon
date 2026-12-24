@@ -119,7 +119,7 @@ namespace ForesTycoon
         /// <summary>Handles wood right now, rather than waiting beside a full or an empty stack.</summary>
         internal bool Transferring => State is ForestMachineState.Loading or ForestMachineState.Unloading &&
             (Kind == ForestMachineKind.Forwarder ? LogCycleDuration > 0 : Cargo != cargoAtTickStart);
-        internal bool Working => Source != null || (Kind == ForestMachineKind.Harvester && Target != null);
+        internal bool Working => Source != null || (Kind == ForestMachineKind.Harvester && (Target != null || Destination >= 0));
     }
 
     /// <summary>
@@ -241,25 +241,31 @@ namespace ForesTycoon
         /// </summary>
         internal bool AssignProcessor(ForestMachine machine, TimberStack stack) { var result = new WorkResult<bool>(); SimulationWork.Complete(AssignProcessorWork(machine, stack, result)); return result.Value; }
 
-        internal IEnumerable<int> AssignProcessorWork(ForestMachine machine, TimberStack stack, WorkResult<bool> result)
+        /// <summary>Without a stack the processor carries every load to <paramref name="mill"/> itself: allowed, and the dearest way.</summary>
+        internal IEnumerable<int> AssignProcessorWork(ForestMachine machine, TimberStack stack, WorkResult<bool> result, int mill = -1)
         {
+            var drop = ProcessorDrop(stack, mill);
             var path = new WorkResult<int[]>();
-            foreach (int unit in FindPathWork(null, OrderOrigin(machine), t => t == stack.Tile, path, agent: machine)) yield return unit;
+            foreach (int unit in FindPathWork(null, OrderOrigin(machine), drop.Contains, path, agent: machine)) yield return unit;
             if (path.Value == null) { Status = ProcessorAccessHint; yield break; }
-            foreach (int unit in FindPathWork(null, stack.Tile, t => DesignatedTimber(t) > 0, path, agent: machine)) yield return unit;
+            foreach (int unit in FindPathWork(null, path.Value[^1], t => DesignatedTimber(t) > 0, path, agent: machine)) yield return unit;
             bool hasTimber = path.Value != null;
-            string rejection = MachineOrderRejection(machine, stack, hasTimber: hasTimber);
+            string rejection = MachineOrderRejection(machine, stack, stack == null, hasTimber);
             yield return 1;
             if (rejection != null) { Status = rejection; yield break; }
-            StartProcessorOrder(machine, stack, hasTimber, null);
-            Status = $"A processzor a #{stack.Id} saranghoz indult, onnan termel.";
+            StartProcessorOrder(machine, stack, hasTimber, null, stack == null ? mill : -1);
+            Status = stack != null ? $"A processzor a #{stack.Id} saranghoz indult, onnan termel."
+                : "A processzor maga hordja a fát az üzembe. Kis rakománnyal ez a legdrágább út: rakás, forwarder és teherautó olcsóbb.";
             result.Value = true;
         }
 
-        private static void StartProcessorOrder(ForestMachine machine, TimberStack stack, bool hasTimber, TimberHaulOrder haul)
+        /// <summary>Where the processor puts its load down: on its stack, or at the road-side docks of its mill.</summary>
+        private List<int> ProcessorDrop(TimberStack stack, int mill) => stack != null ? [stack.Tile] : DestinationDocks(mill);
+
+        private static void StartProcessorOrder(ForestMachine machine, TimberStack stack, bool hasTimber, TimberHaulOrder haul, int mill = -1)
         {
             Release(machine);
-            machine.Target = stack; machine.HasWork = hasTimber; machine.Haul = haul;
+            machine.Target = stack; machine.Destination = mill; machine.HasWork = hasTimber; machine.Haul = haul;
             Restart(machine);
         }
 
@@ -691,10 +697,12 @@ namespace ForesTycoon
         {
             if (machine.LogCycleDuration <= 0) {
                 if (machine.Cargo <= .0001f) return true;
-                var (axle, yaw) = ProcessorLanding(machine, destination);
-                if (machine.SteeringDriver == null)
-                    machine.SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind), axle, yaw));
-                else if (!machine.SteeringDriver.Park(axle, yaw, SettleSpeed * dt, SettleTurn * dt, dt)) return false;
+                if (MillAt(destination) == null) {   // at a mill it unloads from the dock, where it stands
+                    var (axle, yaw) = ProcessorLanding(machine, destination);
+                    if (machine.SteeringDriver == null)
+                        machine.SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind), axle, yaw));
+                    else if (!machine.SteeringDriver.Park(axle, yaw, SettleSpeed * dt, SettleTurn * dt, dt)) return false;
+                }
                 machine.LogCycleDuration = ProcessorDropSeconds * OutdoorWorkTimeFactor(destination);
                 machine.WorkTime = 0;
             }
@@ -795,7 +803,7 @@ namespace ForesTycoon
             }
             else if (machine.State == ForestMachineState.Unloading)
             {
-                if (!UnloadStep(machine, machine.Tile, dt)) yield break;
+                if (!UnloadStep(machine, machine.Target != null ? machine.Tile : machine.Destination, dt)) yield break;
             }
             // The project decides whether to continue locally or request a topology query.
             deferred = false;
@@ -817,17 +825,17 @@ namespace ForesTycoon
             {
                 // Keep the processor out of the forwarder's swept loading area until it leaves.
                 // Waiting at the trees also keeps the last shared road segment free.
-                if (machine.Target.Volume > .0001f && Machines.Exists(other => other.Source == machine.Target &&
+                if (machine.Target is { Volume: > .0001f } && Machines.Exists(other => other.Source == machine.Target &&
                     (other.State == ForestMachineState.Loading ||
                      other.State == ForestMachineState.Driving && other.Goal == ForestMachineState.Loading))) {
                     Status = "A processzor megvárja, amíg a kihordó befejezi a rakodást.";
                     yield break;
                 }
                 var stackResult = new WorkResult<int[]>();
-                foreach (int unit in FindPathWork(null, machine.Tile, t => t == machine.Target.Tile, stackResult, agent: machine)) yield return unit;
+                foreach (int unit in FindPathWork(null, machine.Tile, ProcessorDrop(machine.Target, machine.Destination).Contains, stackResult, agent: machine)) yield return unit;
                 int[] toStack = stackResult.Value;
                 if (toStack != null) { Drive(machine, toStack, ForestMachineState.Unloading); yield break; }
-                Status = $"{MachineName(machine)} nem jut vissza a sarangjához.";
+                Status = $"{MachineName(machine)} nem jut vissza a {(machine.Target != null ? "sarangjához" : "üzemhez")}.";
                 machine.State = ForestMachineState.Parked; machine.PathBlocked = true;
                 yield break;
             }

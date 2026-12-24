@@ -37,7 +37,7 @@ partial class ForestryLogistics
             int target = machine.Goal == ForestMachineState.Loading ? machine.Source?.Tile ?? -1 : machine.Destination;
             foreach (int unit in ForwarderPathWork(machine, from, target, result)) yield return unit;
         } else {
-            int target = machine.Goal == ForestMachineState.Unloading ? machine.Target?.Tile ?? -1 : machine.Path[^1];
+            int target = machine.Goal == ForestMachineState.Unloading && machine.Target != null ? machine.Target.Tile : machine.Path[^1];
             foreach (int unit in FindPathWork(machine.Site, from, t => t == target, result,
                 networkOnly: machine.Kind == ForestMachineKind.Forwarder, agent: machine)) yield return unit;
         }
