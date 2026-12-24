@@ -23,7 +23,7 @@ namespace ForesTycoon
                 using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(65, 42));
                 // A few forest years, so stands compete, dry out and mature.
                 for (int step = 0; step < 600; step++) world.Update(1);
-                using var ui = new ImGuiController();
+                using var ui = GameIconAtlas.CreateUi();
                 string output = Path.GetFullPath("artifacts/management-view"); Directory.CreateDirectory(output);
                 var view = new ManagementView();
                 var survey = world.BuildManagementSurvey();

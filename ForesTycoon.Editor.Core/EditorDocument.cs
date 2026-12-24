@@ -22,7 +22,6 @@ internal sealed class EditorDocument
     internal EditorDocumentHistory History { get; }
     internal EditorSceneCommands Scene { get; }
     internal EditorAuthoringCommands Library { get; }
-    internal AlgorithmGraphReference? Algorithms { get; set; }
     internal List<WorldRule> Rules { get; set; } = new();
     internal List<RuleFieldDefinition> Fields { get; set; } = new();
     internal List<string> RemovedStarters { get; set; } = new();
@@ -62,7 +61,7 @@ internal sealed class EditorDocument
         Presentation = copy.Presentation.Clone();
         Name = copy.Name; World = copy.World; Authoring = copy.Authoring ?? new();
         Tuning.Replace(copy.Tuning);
-        Algorithms = copy.Algorithms; Rules = copy.Rules; Fields = copy.Fields; RemovedStarters = copy.RemovedStarters;
+        Rules = copy.Rules; Fields = copy.Fields; RemovedStarters = copy.RemovedStarters;
         Behaviors.LoadDraft(copy.Behaviors); Dynamics.Load(copy.Dynamics);
         Invalidate();
         History.Reset();
@@ -90,7 +89,6 @@ internal sealed class EditorDocument
             Tuning = Tuning.Capture(),
             Behaviors = Behaviors.Draft,
             Dynamics = Dynamics.Draft,
-            Algorithms = Algorithms,
             Rules = Rules,
             Fields = Fields,
             RemovedStarters = RemovedStarters,
@@ -101,9 +99,4 @@ internal sealed class EditorDocument
     internal static string RevisionOf(RuleProject project) => project.ContentRevision() + ":"
         + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(project.Authoring ?? new()))));
 
-    /// <summary>Only the preview uses the editor's compiled algorithms. The authored document keeps its reference.</summary>
-    internal static RuleProject ForSandbox(RuleProject project)
-    {
-        var sandbox = project.Clone(); sandbox.Algorithms = null; return sandbox;
-    }
 }

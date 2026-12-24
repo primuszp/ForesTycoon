@@ -16,7 +16,7 @@ namespace ForesTycoon
                 commands.Count, map.Capture(), ecosystem.Capture(), wildlife.Capture(), Logistics.Capture(), vehicles.Capture(),
                 timberCargo.Available, timberCargo.Delivered, effects.Capture(), lastForestryAction, lastForestryArea, Expenses,
                 Tuning.ToValues(), roadWeatherSeconds, BehaviorDocument, BehaviorStates,
-                dynamics.Document, dynamics.Capture(), ruleProjectName, AlgorithmSnapshot(), ruleEngine.Capture(), ruleEngine.CaptureStep(), pendingForestRateRefresh,
+                dynamics.Document, dynamics.Capture(), ruleProjectName, ruleEngine.Capture(), ruleEngine.CaptureStep(), pendingForestRateRefresh,
                 worldSpeciesDefinitions != null && SpeciesEdits(new WorldScenario { Species = worldSpeciesDefinitions.ToList() }).Count > 0
                     ? RuleProject.FromJson(new RuleProject { World = new WorldScenario { Species = worldSpeciesDefinitions.ToList() } }.ToJson()).World.Species.ToArray() : null,
                 ruleProjectWorld?.CloneContent(),
@@ -92,7 +92,6 @@ namespace ForesTycoon
             foreach (int unit in ruleEngine.MigrateCustomValuesWork(this)) yield return unit;
             ruleProjectName = s.RuleProjectName ?? "ForesTycoon szabályrendszer";
             foreach (int unit in ruleEngine.RestoreStepWork(this, s.RuleStep)) yield return unit;
-            algorithmGraphs = s.Algorithms;
             foreach (var state in BehaviorStates)
             {
                 yield return 1; CheckpointGuard.Require(state.Kind == "truck" ? Logistics.Trucks.Exists(t => (ulong)t.Id == state.ObjectId)

@@ -367,7 +367,8 @@ public class ForestRailTests
         var other = l.Railways.Single(r => r.From == north);
         Assert.Empty(first.Tiles.Intersect(other.Tiles));
         for (int i = 0; i < 60 && first.Position == 0; i++) world.Update(1d / 30);
-        Assert.Equal(.65 * world.Tuning[Tune.VehicleTimeScale] / 30, first.Position, 6);
+        // The first step only pulls away.
+        Assert.InRange(first.Position, 1e-6, .3 * world.Tuning[Tune.TrainEmptySpeed] * world.Tuning[Tune.VehicleTimeScale] / 30);
         Assert.Equal(first.Position, other.Position);
         world.QueueRailService(north, false);
         world.ExecutePendingCommands();

@@ -21,7 +21,6 @@ namespace ForesTycoon
             if (GraphRuntimeHost.RunHeadless(args)) return;
             string profileScene = Environment.GetEnvironmentVariable("FORESTYCOON_SCENE_PROJECT");
             if (string.IsNullOrWhiteSpace(profileScene)) profileScene = null;
-            if (args.Length == 0 && profileScene == null && GraphRuntimeHost.DispatchProjectRuntime(args)) return;
             RenderBackendSelection.UseOpenGl();
             AppDomain.CurrentDomain.UnhandledException += (_, args) =>
                 Console.Error.WriteLine(args.ExceptionObject?.ToString() ?? "Unknown fatal error");
@@ -58,25 +57,21 @@ namespace ForesTycoon
                     "zoom" => ForestDetailMode.Camera,
                     _ => throw new ArgumentException("--forest-detail requires adaptive, medium, high or zoom.")
                 } : throw new ArgumentException("--forest-detail requires a mode.");
-            int handoff = Array.IndexOf(args, "--algorithm-handoff");
             int savedWorld = Array.IndexOf(args, "--world");
             int sceneProject = Array.IndexOf(args, "--scene-project");
-            if (savedWorld >= 0 && (savedWorld + 1 >= args.Length || args[savedWorld + 1].StartsWith("--") || handoff >= 0 || sceneProject >= 0))
+            if (savedWorld >= 0 && (savedWorld + 1 >= args.Length || args[savedWorld + 1].StartsWith("--") || sceneProject >= 0))
                 throw new ArgumentException("--world mentés.json önálló kezdővilágot ad meg.");
-            if (sceneProject >= 0 && (sceneProject + 1 >= args.Length || handoff >= 0))
-                throw new ArgumentException("--scene-project jelenetprojekt.json szükséges; algoritmusátadással együtt nem használható.");
-            if (handoff >= 0 && handoff + 3 >= args.Length) throw new ArgumentException("Az algoritmusátadás mentést, nyugtázási útvonalat és rögzített projektet kér.");
+            if (sceneProject >= 0 && sceneProject + 1 >= args.Length)
+                throw new ArgumentException("--scene-project jelenetprojekt.json szükséges.");
             if (captureSeasons >= 0 && captureSeasons + 1 >= args.Length) throw new ArgumentException("--capture-seasons requires an output directory.");
             string requestedScene = sceneProject >= 0 ? args[sceneProject + 1] : profileScene;
-            string scenePath = handoff >= 0 || savedWorld >= 0 ? null : WorldLoader.ResolveSceneProjectPath(requestedScene);
+            string scenePath = savedWorld >= 0 ? null : WorldLoader.ResolveSceneProjectPath(requestedScene);
             do
             {
                 using var game = new Viewport(profileFrames >= 0 ? profileFrameCount : smokeTest ? 120UL : null,
                     captureSeasons >= 0 ? args[captureSeasons + 1] : captureFrame >= 0 ? args[captureFrame + 1] : null,
-                    visible: !network && captureSeasons < 0, captureSeasons: captureSeasons >= 0, resumeWorld: handoff >= 0 ? args[handoff + 1] : savedWorld >= 0 ? args[savedWorld + 1] : null,
-                    runtimeAcknowledgement: handoff >= 0 ? args[handoff + 2] : null,
+                    visible: !network && captureSeasons < 0, captureSeasons: captureSeasons >= 0, resumeWorld: savedWorld >= 0 ? args[savedWorld + 1] : null,
                     sceneProject: scenePath,
-                    handoffProjectPath: handoff >= 0 ? args[handoff + 3] : null,
                     profile: profileFrames < 0 ? null : new(args[profileFrames + 1], Array.IndexOf(args, "--profile-pan") >= 0, haulPan,
                         Array.IndexOf(args, "--profile-frame-only") >= 0, profileSpeed,
                         Array.IndexOf(args, "--profile-pipelined") >= 0, Array.IndexOf(args, "--profile-cpu-passes") >= 0, network),
@@ -86,7 +81,7 @@ namespace ForesTycoon
                 game.PaperProbe = paper;
                 game.Run();
                 scenePath = game.NextSceneProject;
-                handoff = savedWorld = -1;
+                savedWorld = -1;
             } while (scenePath != null);
         }
     }

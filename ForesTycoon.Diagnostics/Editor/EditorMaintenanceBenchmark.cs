@@ -68,7 +68,7 @@ internal static class EditorMaintenanceBenchmark
     }
     internal static RuleProject CreateProject(int rules)
     {
-        var project = SimulationWorld.DefaultRuleProject(); project.Algorithms = null;
+        var project = SimulationWorld.DefaultRuleProject();
         using (var world = new SimulationWorld(TerrainSettings.Default.WithNodeSize(rules >= 256 ? 129 : 17, 42)))
         {
             world.Forest.Clear(); project.World = SimulationLoader.CaptureScenario(world);

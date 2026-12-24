@@ -63,7 +63,7 @@ namespace ForesTycoon
                 wood.SetData(woody.ToArray()); crown.SetData(foliage.ToArray());
                 visuals.Kind = SurfaceKind.Wood; RenderDevice.UseGeometryShader(); wood.DrawArray(false);
                 material.Use(); crown.DrawArray(false);
-                using var ui = new ImGuiController();
+                using var ui = GameIconAtlas.CreateUi();
                 ui.Update(width, height, width, height, System.Numerics.Vector2.One, 1f / 60);
                 var draw = ImGui.GetBackgroundDrawList();
                 string[] headings = { "Szabadon álló", "Zárt állomány", "Állományszél" };

@@ -173,7 +173,7 @@ namespace ForesTycoon
         }
 
         // The forestry office: a timber lodge with a green roof, a gravel yard and the foresters' cars.
-        private void DrawOffices(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings, ForesTycoon.Rules.PresentationProfile profile)
+        private void DrawOffices(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings, ForesTycoon.Rules.PresentationProfile profile, float alpha)
         {
             if (logistics.Offices.Count == 0) return;
             float tile = terrain.Map.TileWidth;
@@ -193,30 +193,16 @@ namespace ForesTycoon
                         heading = Vector3.UnitY;
                         at = office.Position + new Vector3((bay++ - (office.Foresters.Count - 1) * .5f) * tile * 0.44f, -tile * 0.55f, 0);
                     }
-                    else if (!ForesterPose(terrain, forester, out at, out heading)) continue;
+                    else {
+                        if (!ForestryLogistics.CarPose(terrain.Map, forester, alpha, out at, out heading)) continue;
+                        heading.Z = 0;
+                    }
                     if (terrain.TryGetVisualGround(at.X, at.Y, out float z)) at.Z = z + 0.02f;
                     SetKind(SurfaceKind.Vehicle);
                     DrawOffRoadCar(at, heading, forester.Phase == ForesterPhase.Working, settings, profile);
                 }
                 SetKind(SurfaceKind.Structure);
             }
-        }
-
-        /// <summary>Where the car of a forester on the move stands: between the two tiles it is driving.</summary>
-        internal static bool ForesterPose(Terrain terrain, Forester forester, out Vector3 at, out Vector3 heading)
-        {
-            heading = Vector3.UnitX;
-            if (!terrain.Map.TryGetTileCenter(forester.Tile, out at)) return false;
-            if (forester.PathIndex < forester.Path.Length - 1 && terrain.Map.TryGetTileCenter(forester.Path[forester.PathIndex + 1], out var next))
-            {
-                heading = next - at;
-                at = Vector3.Lerp(at, next, (float)Math.Clamp(forester.Progress, 0, 1));
-                heading.Z = 0;
-                if (heading.LengthSquared > 1e-8f) heading.Normalize(); else heading = Vector3.UnitX;
-            }
-            // Keep to the right-hand side of the road.
-            at += new Vector3(heading.Y, -heading.X, 0) * terrain.Map.TileWidth * 0.12f;
-            return true;
         }
 
         private static readonly string[] CarParts = ["body", "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr", "beacon"];
@@ -272,7 +258,7 @@ namespace ForesTycoon
             probe?.Invoke("forest-machines.depots", true);
             SetKind(SurfaceKind.Structure);
             DrawDepots(terrain, logistics, settings, profile);
-            DrawOffices(terrain, logistics, settings, profile);
+            DrawOffices(terrain, logistics, settings, profile, alpha);
             SetKind(SurfaceKind.Vehicle);
             probe?.Invoke("forest-machines.depots", false);
             foreach (var truck in logistics.Trucks)

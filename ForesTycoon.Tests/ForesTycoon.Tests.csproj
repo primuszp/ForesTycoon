@@ -23,6 +23,8 @@
     <Using Include="ForesTycoon.Ecology" />
     <Using Include="ForesTycoon.TreeModels" />
     <Using Include="ForesTycoon.Rendering" />
+    <Using Include="ForesTycoon.Platform" />
+    <Using Include="ForesTycoon.Platform.Audio" />
     <Using Include="ForesTycoon.Models" />
     <Using Include="ForesTycoon.Effects" />
     <Using Include="ForesTycoon.Map" />

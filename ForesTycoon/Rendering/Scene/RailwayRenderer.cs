@@ -21,7 +21,7 @@ internal sealed class RailwayRenderer : IDisposable
     private bool tried;
     private static readonly Color Iron = Color.FromArgb(51, 56, 58);
 
-    internal void Draw(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings, double seconds = 0, ForesTycoon.Rules.PresentationProfile profile = null)
+    internal void Draw(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings, double seconds = 0, ForesTycoon.Rules.PresentationProfile profile = null, float alpha = 1)
     {
         int count = logistics.Railways.Count + logistics.UnfinishedTracks.Count;
         if (count == 0 && tracks.Count == 0) return;
@@ -55,11 +55,11 @@ internal sealed class RailwayRenderer : IDisposable
             var (_, track, stations) = tracks[++i];
             for (int t = 0; t < line.Tiles.Length; t++)
                 if (terrain.Map.IsRoadTile(line.Tiles[t]) && crossings.Add(line.Tiles[t]))
-                    Barriers(track.Crossing(t), logistics.BarrierClosure(line.Tiles[t]), seconds, terrain.TileWidth);
+                    Barriers(track.Crossing(t), logistics.BarrierClosure(line.Tiles[t], alpha), seconds, terrain.TileWidth);
             stations?.DrawArray();
             if (showShed && line.From >= 0) shed.Draw(Matrix4.CreateScale(1, 1, 1.65f) * track.Shed, settings);
             if (!line.Complete) continue;
-            var (front, rear) = track.Train(line.Position);
+            var (front, rear) = track.Train(line.Motion.At(alpha));
             if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(
                 (front.Body.Row3.Xyz + rear.Body.Row3.Xyz) * .5f, terrain.TileWidth * 1.15f)) continue;
 
@@ -67,11 +67,12 @@ internal sealed class RailwayRenderer : IDisposable
             (Bound(ref boundWagon, profile, ForesTycoon.Rules.SceneModels.RailWagon) ?? (textured ? wagon : null) ?? (ownWagon ??= Own("rail-wagon"))).Draw(rear, settings);
             // The load moves with the wagon.
             ForestMachineRenderer.SetKind(SurfaceKind.Vehicle);
+            float capacity = logistics.TrainCapacity(line);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
                 Couple(front.Body, rear.Body);
-                Timber(rear.Body, line.Timber / RailLine.Capacity, line.Grades.Total.MeanDiameter);
-                if (line.Supply is { } goods) Pallets(rear.Body, -.33f, .33f, .125f, .148f, .16f, line.Cargo / RailLine.Capacity, Tint(goods));
+                Timber(rear.Body, Math.Min(1, line.Timber / capacity), line.Grades.Total.MeanDiameter);
+                if (line.Supply is { } goods) Pallets(rear.Body, -.33f, .33f, .125f, .148f, .16f, line.Cargo / capacity, Tint(goods));
             });
             ForestMachineRenderer.SetKind(SurfaceKind.Structure);
         }

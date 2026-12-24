@@ -8,7 +8,7 @@ partial class SimulationWorld
     private readonly List<(RigPresentation Target, RigPresentationSample Sample)> motion = new();
     private readonly List<(WorkAnimationPresentation Target, WorkAnimationSample Sample)> workAnimations = new();
     private readonly record struct CoverageVersion(ulong Network, ulong Wear, int Depots, int Parcels, int Boundaries, double Reach, double Minimum);
-    private CoverageVersion? publishedCoverage;
+    private ref CoverageVersion? publishedCoverage => ref state.PublishedCoverage;
 
     internal IEnumerable<int> PublishPresentationWork()
     {

@@ -4687,6 +4687,33 @@
           "min": 0.05,
           "max": 5,
           "default": 0.8
+        },
+        {
+          "name": "Teherb\u00EDr\u00E1s",
+          "value": 45,
+          "unit": "m\u00B3",
+          "key": "TrainCapacity",
+          "min": 4,
+          "max": 200,
+          "default": 45
+        },
+        {
+          "name": "Gyorsul\u00E1s \u00FCresen",
+          "value": 0.16,
+          "unit": "csempe/j\u00E1rm\u0171-s\u00B2",
+          "key": "TrainAcceleration",
+          "min": 0.01,
+          "max": 5,
+          "default": 0.16
+        },
+        {
+          "name": "Lassul\u00E1s \u00FCresen",
+          "value": 0.2,
+          "unit": "csempe/j\u00E1rm\u0171-s\u00B2",
+          "key": "TrainBraking",
+          "min": 0.01,
+          "max": 5,
+          "default": 0.2
         }
       ],
       "x": 515,

@@ -6,23 +6,21 @@ using System.Threading.Tasks;
 
 namespace ForesTycoon;
 
-internal enum SaveRuntimePolicy { RequireCurrent, MigrateForeign, Handoff }
-
 partial class SimulationWorld
 {
     // After the worker transfers ownership, graphics preparation and retirement belong to the host thread.
     private SimulationWorld loadCandidate;
 
-    internal Task<TerrainMap> RequestLoad(string path, SaveRuntimePolicy runtime = SaveRuntimePolicy.RequireCurrent) =>
-        BeginLoad(path, runtime).Completion;
+    internal Task<TerrainMap> RequestLoad(string path) =>
+        BeginLoad(path).Completion;
 
-    internal WorldReplacement BeginLoad(string path, SaveRuntimePolicy runtime = SaveRuntimePolicy.RequireCurrent)
+    internal WorldReplacement BeginLoad(string path)
     {
         EnsureAvailable(allowFaulted: true);
-        return RequestReplacement(LoadFileWork(Path.GetFullPath(path), runtime));
+        return RequestReplacement(LoadFileWork(Path.GetFullPath(path)));
     }
 
-    private IEnumerable<int> LoadFileWork(string path, SaveRuntimePolicy runtime)
+    private IEnumerable<int> LoadFileWork(string path)
     {
         GenerationStage = "Mentés olvasása és a szimuláció visszaállítása";
         var cancellation = new CancellationTokenSource();
@@ -32,9 +30,7 @@ partial class SimulationWorld
             WorldSaveData save;
             using (var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
                 save = WorldSaveSerializer.Read(input);
-            bool migrate = runtime == SaveRuntimePolicy.Handoff || runtime == SaveRuntimePolicy.MigrateForeign && save.Checkpoint?.Algorithms is { } reference
-                && reference.Revision != AlgorithmRuntimeManifest.CurrentRevision;
-            return RestoreCandidate(save, migrate, cancellation.Token);
+            return RestoreCandidate(save, cancellation.Token);
         });
         try {
             while (SimulationWork.TaskPending(restoring)) yield return SimulationWork.Wait();

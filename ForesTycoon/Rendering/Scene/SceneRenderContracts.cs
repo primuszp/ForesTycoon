@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using ImGuiNET;
 using ForesTycoon.Rendering;
 
 namespace ForesTycoon
@@ -47,12 +46,6 @@ namespace ForesTycoon
     }
     internal readonly record struct ForestWeatherMetrics(int FogParticles, int LightningSegments, long CpuPayloadBytes,
         long GpuPayloadBytes, double CpuMilliseconds, bool DepthFallback);
-    // DrawData and font texture IDs are ImGui's opaque API types; the controller does not interpret them.
-    internal interface IUiRenderBackend : IDisposable
-    {
-        void Initialize(ImGuiIOPtr io);
-        void Draw(ImDrawDataPtr data);
-    }
     internal interface ISceneRenderBackendFactory
     {
         ISurfaceRenderBackend CreateSurface(GraphicsSettings settings, WeatherVisualState weather,
@@ -60,6 +53,8 @@ namespace ForesTycoon
         IForestMaterialBackend CreateForestMaterial();
         IForestFrameTiming CreateForestFrameTiming();
         IForestCoverageBuffer CreateForestCoverageBuffer();
+        IForestMeshBackend CreateForestMesh();
+        IForestStateBuffer CreateForestState();
         IForestWeatherBackend CreateForestWeather();
         IUiRenderBackend CreateUi();
         IParticleBackend CreateParticles() => null;

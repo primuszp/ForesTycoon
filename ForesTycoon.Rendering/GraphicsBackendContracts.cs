@@ -18,22 +18,13 @@ namespace ForesTycoon.Rendering
         internal ColoredVertex(Vector3 position, uint color) { Position = position; Color = color; }
     }
 
-    internal interface IForestStateBuffer : IDisposable
-    {
-        void SetData(Vector4[] data, int count);
-    }
-
     internal interface IGeometryBufferBackend : IDisposable
     {
         ReadOnlySpan<Vertex> CpuVertices { get; }
-        float ForestElapsedYears { get; set; }
-        float ForestCurrentYear { get; set; }
-        IForestStateBuffer ForestState { get; set; }
         void SetData(Vertex[] data, bool retainCpuCopy);
         void SetElements(uint[] data);
-        long? ForestUploadBytes => null;
-        void SetForestGrowth(ForestVertexGrowth[] data);
-        IEnumerable<bool> UploadForestPages(MeshPages<Vertex> data, ForestGrowthRuns growth);
+        /// <summary>Real size on the GPU when equal vertices are stored once; null when every vertex is stored.</summary>
+        long? PackedBytes => null;
         void DrawArray(bool useGeometryShader);
         void DrawRange(int first, int count, bool useGeometryShader);
         void DrawRanges(int[] starts, int[] lengths, int ranges, bool useGeometryShader) {
@@ -53,7 +44,6 @@ namespace ForesTycoon.Rendering
         /// traced on (the terrain grid over a deep orthographic depth range).</summary>
         void UseScreenLineShader(float widthPixels, Vector4 colorOverride = default, float depthBias = OpenGl.OpenGlScreenLineProgram.DefaultDepthBias);
         IGeometryBufferBackend CreateGeometryBuffer(PrimitiveTopology topology);
-        IForestStateBuffer CreateForestStateBuffer();
         RenderStateScope CreateStateScope();
         IPostProcessBackend CreatePostProcess();
         // Borrowed vertices must be consumed or copied before this call returns.

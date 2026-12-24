@@ -156,7 +156,7 @@ namespace ForesTycoon
         }
 
         /// <summary>What the scene asked for but the map did not allow, e.g. a mill on a slope; shown in the editor.</summary>
-        internal List<string> SceneProblems { get; } = new();
+        internal List<string> SceneProblems => state.SceneProblems;
 
         /// <summary>
         /// The scene's roads, sawmills and depots, built in that order like a player would, but free: they are the starting
@@ -267,11 +267,6 @@ namespace ForesTycoon
         {
             int level = map.Tiles[id].Low, rows = map.Settings.TileRows;
             return (scene.ZoneOf(level), scene.BiomeOf(level, id / rows, id % rows));
-        }
-        internal ElevationZoneDefinition TileZone(int id)
-        {
-            var zones = ruleProjectWorld ?? BuiltinZones;
-            return zones.ElevationZones[zones.ZoneOf(TileLevel(id))];
         }
         private static readonly WorldScenario BuiltinZones = new();
         /// <summary>The index of a tile's biome in the running world's biomes (the built-in ones before a scene sets them); -1 for none.</summary>

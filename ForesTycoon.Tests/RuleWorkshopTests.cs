@@ -1,5 +1,4 @@
 using ForesTycoon.Editor;
-using ForesTycoon.RuleCompiler;
 
 namespace ForesTycoon.Tests;
 

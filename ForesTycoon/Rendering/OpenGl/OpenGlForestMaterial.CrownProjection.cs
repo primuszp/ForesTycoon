@@ -89,6 +89,7 @@ internal sealed partial class OpenGlForestMaterial
             GL.Viewport(savedViewport[0], savedViewport[1], savedViewport[2], savedViewport[3]);
             state.Enable(RenderCapability.DepthTest).AlphaBlend().DepthWrite(false).PolygonOffset(-1, -2);
             GL.UseProgram(mapProgram);
+            OpenGlForestUniforms.Neutral(mapProgram);
             var camera = RenderDevice.ViewProjection;
             GL.UniformMatrix4(GlProgram.Uniform(mapProgram, "camera"), false, ref camera);
             GL.Uniform3(GlProgram.Uniform(mapProgram, "mapping"), mapping);

@@ -23,7 +23,7 @@ namespace ForesTycoon
                 GL.Disable(EnableCap.Blend); GL.Disable(EnableCap.CullFace);
                 RenderDevice.SetCamera(Matrix4.Identity);
                 uint green = (uint)Terrain.SurfaceSpeciesCode(ForestSpecies.Oak) << 24 | 0x0040c020;
-                using var quad = new VertexBuffer(PrimitiveTopology.Triangles);
+                using var quad = new ForestMesh();
                 quad.SetData(new[] {
                     V(-1,-1), V(1,-1), V(1,1), V(-1,-1), V(1,1), V(-1,1) });
                 var settings = new GraphicsSettings { Enhanced = true, Textures = true,
@@ -124,8 +124,8 @@ namespace ForesTycoon
         private static void CheckSeasonalGpuCrowns()
         {
             const int size = 256;
-            using var quad = new VertexBuffer(PrimitiveTopology.Triangles);
-            using var state = RenderDevice.CreateForestStateBuffer();
+            using var quad = new ForestMesh();
+            using var state = SceneRenderBackends.Current.CreateForestState();
             using var material = new ForestMaterial();
             var settings = new GraphicsSettings { Weather = false, Lighting = false, Shadows = true,
                 Quality = GraphicsQuality.Low, Textures = true };
@@ -143,15 +143,15 @@ namespace ForesTycoon
                     uint colour = new TreeForm(spec).CrownColor;
                     Vertex V(float x, float y) => new(new Vector3(x, y, 0), Vector3.UnitZ, colour);
                     quad.SetData(new[] { V(-1, -1), V(1, -1), V(1, 1), V(-1, -1), V(1, 1), V(-1, 1) });
-                    quad.SetForestGrowth(Enumerable.Repeat(new ForestVertexGrowth(Vector3.Zero, new Vector3(-1, 0, 0), 0), 6).ToArray());
+                    quad.SetGrowth(Enumerable.Repeat(new ForestVertexGrowth(Vector3.Zero, new Vector3(-1, 0, 0), 0), 6).ToArray());
                     var season = ForestSeasonRenderState.Create(spec);
                     state.SetData(new[] { Vector4.One, new Vector4(0, 0, 0, 1), season.Tint, season.Bounds }, 4);
-                    quad.ForestState = state;
+                    quad.State = state;
                     byte[] summer = Frame(.3f, true);
-                    byte[] autumn = Frame(.56f, true);
                     bool evergreen = TreePhenology.Evergreen(species);
                     var calendar = TreePhenology.RenderCalendar(species, 42);
                     float Cycle(float phase) => (calendar.Start + phase + 1) % 1;
+                    byte[] autumn = Frame(evergreen ? .56f : Cycle(calendar.Autumn), true);
                     // Sample both partial budding and partial leaf fall. Every interior pixel
                     // must remain opaque: normal phenology is not insect damage.
                     foreach (float phase in new[] { .1f, .5f, .9f })
@@ -185,7 +185,7 @@ namespace ForesTycoon
                         evergreen ? .65f : Cycle((calendar.Autumn + calendar.Falling) * .5f) })
                     {
                         settings.Enhanced = true; settings.Lighting = true; visuals.BeginFrame();
-                        quad.ForestCurrentYear = shadowYear;
+                        quad.CurrentYear = shadowYear;
                         int shadowPixels = -1;
                         visuals.RenderShadows(terrain, _ => {
                             RenderDevice.SetModel(visuals.ShadowCamera.Inverted());
@@ -214,7 +214,7 @@ namespace ForesTycoon
             byte[] Frame(float year, bool enhanced)
             {
                 settings.Enhanced = enhanced; settings.Lighting = false; visuals.BeginFrame();
-                quad.ForestCurrentYear = year; GL.Viewport(0, 0, size, size);
+                quad.CurrentYear = year; GL.Viewport(0, 0, size, size);
                 RenderDevice.Clear(new Vector4(0, 0, 0, 1)); material.Use(); quad.DrawArray(false);
                 var pixels = new byte[size * size * 4];
                 GL.ReadPixels(0, 0, size, size, PixelFormat.Rgba, PixelType.UnsignedByte, pixels);

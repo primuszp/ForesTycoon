@@ -65,7 +65,7 @@ public sealed class SpatialMachineAudioTests
     }
     [Fact] public void StereoDownmixDoesNotOverflow()
     {
-        Assert.Equal(new short[]{32767,-32768,0},AudioContent.Mono(new([32767,32767,-32768,-32768,1000,-1000],2,48000)));
+        Assert.Equal(new short[]{32767,-32768,0},new PcmWave([32767,32767,-32768,-32768,1000,-1000],2,48000).Mono());
     }
     [Fact] public void AnimationEventsRespectEnabledSpeedAndTransferSynchronization()
     {

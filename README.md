@@ -74,6 +74,7 @@ C# and .NET 8, OpenTK 4.9.4, OpenGL 3.3 core, GLSL, and ImGui.NET. The fixed-ste
 | [ForesTycoon.Map](ForesTycoon.Map) | Terrain data, generation, hydrology, roads, and editing rules |
 | [ForesTycoon.TreeModels](ForesTycoon.TreeModels) | Species-specific skeletons, trunks, crowns, and levels of detail |
 | [ForesTycoon.Rendering](ForesTycoon.Rendering) | GPU devices, shaders, buffers, and rendering environments |
+| [ForesTycoon.Platform](ForesTycoon.Platform) | Window, frame clock, UI bridge and audio playback; runs without the game ([sample](samples/EngineSample)) |
 | [ForesTycoon.Models](ForesTycoon.Models) | glTF/GLB models, skeletons, animation, and rendering |
 | [ForesTycoon.Effects](ForesTycoon.Effects) | Precipitation, clouds, fog, lightning, and visual effects |
 | [ForesTycoon.Rules](ForesTycoon.Rules) | Versioned rule catalog and editable rule models |

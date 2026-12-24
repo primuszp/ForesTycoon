@@ -76,22 +76,6 @@ public sealed class WorldScenarioTests
         Assert.DoesNotContain("bearing", SoilCatalog.Default.Json, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void ABundleOlderThanTheCodeIsIgnoredInsteadOfBlockingTheGame()
-    {
-        string folder = Path.Combine(Path.GetTempPath(), "forest-stale-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(folder);
-        try {
-            string workspace = ForesTycoon.RuleCompiler.AlgorithmBuild.FindWorkspace()!;
-            var bundle = new ForesTycoon.RuleCompiler.AlgorithmBundle();
-            bundle.Files.Add(ForesTycoon.RuleCompiler.AlgorithmBundle.Import("ForesTycoon.Simulation/World/Economy.cs", File.ReadAllText(Path.Combine(workspace, "ForesTycoon.Simulation/World/Economy.cs"))));
-            var reference = ForesTycoon.RuleCompiler.AlgorithmBuild.Store(bundle, workspace, Path.Combine(folder, "project.json"));
-            string? reason = ForesTycoon.RuleCompiler.AlgorithmBuild.StaleReason(reference);
-            Assert.NotNull(reason);
-            Assert.Contains("hiányzik", reason);
-            Assert.Null(ForesTycoon.RuleCompiler.AlgorithmBuild.StaleReason(null));
-        } finally { Directory.Delete(folder, recursive: true); }
-    }
 }
 
 /// <summary>Gives each test its own species book, so worlds in parallel tests never install edits into each other.</summary>

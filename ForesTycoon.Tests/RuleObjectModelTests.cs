@@ -34,7 +34,7 @@ public sealed class RuleObjectModelTests
 
         var scope = RuleEngine.Scope("tree");
         Assert.True(scope.Elements(world).Length > 0);
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         var rule = project.Rules.Single(r => r.Id == "tree.drought");
         // Same rule, a condition every tile meets: the tile relation is read and the tree's health written.
         rule.Schedule = "step"; rule.Enabled = true; rule.Condition = "tile.waterSupply > -1";
@@ -60,7 +60,7 @@ public sealed class RuleObjectModelTests
         Assert.True(RuleCurve.TryParse(formula, out var curve));
         Assert.Equal(formula, curve.ToFormula());
         using var world = World();
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         project.Rules.Add(new WorldRule { Id = "curve-test", Name = "Curve test", Scope = "tree",
             Effects = { new() { Target = "health", Mode = "set", Formula = formula } } });
         world.QueueRuleProject(project); world.ExecutePendingCommands();
@@ -102,7 +102,7 @@ public sealed class RuleObjectModelTests
         Run(world, 1);
         Assert.Equal(felled, stumps.Elements(world).Length);
         // Move the completion threshold to zero: the rule removes every one of them.
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         project.Rules.Single(r => r.Id == "forest.stumps").Effects[1].Influence.Terms[0].Factors[0].InputHigh = 0;
         world.QueueRuleProject(project); world.ExecutePendingCommands();
         Run(world, 1);
@@ -119,7 +119,7 @@ public sealed class RuleObjectModelTests
         Assert.Null(RuleCausalMap.NameIn(schema, "tree", "truck.cargo"));
         // What the editor stores for "Root water → Stress years": a rule on the tree with a curve of the relation field.
         using var world = World();
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         var curve = new RuleCurve { Input = "tile.rootWater", Points = new() { (0, 0.5), (200, 0) }, Tail = " * lépés" };
         project.Rules.Add(new WorldRule { Id = "drawn", Name = "Root water › Stress years", Scope = "tree",
             Effects = { new() { Target = "stressYears", Mode = "add", Formula = curve.ToFormula() } } });

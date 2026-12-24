@@ -252,6 +252,9 @@
     "ProcessorCutTime": 2.2,
     "TrainLoadedSpeed": 0.65,
     "TrainEmptySpeed": 0.8,
+    "TrainCapacity": 45,
+    "TrainAcceleration": 0.16,
+    "TrainBraking": 0.2,
     "TimberSway": 1,
     "TimberSwayDamping": 0.8,
     "SeasonalForestry": 1,
@@ -16737,7 +16740,7 @@
             "operation": "Add",
             "value": 0,
             "key": "",
-            "a": "f7",
+            "a": "f17",
             "b": "f10",
             "c": "",
             "x": 530,
@@ -16766,6 +16769,54 @@
             "c": "f12",
             "x": 1030,
             "y": 30
+          },
+          {
+            "id": "f14",
+            "name": "3.5",
+            "operation": "Constant",
+            "value": 3.5,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 990
+          },
+          {
+            "id": "f15",
+            "name": "1.5",
+            "operation": "Constant",
+            "value": 1.5,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 1110
+          },
+          {
+            "id": "f16",
+            "name": "kisebb",
+            "operation": "Less",
+            "value": 0,
+            "key": "",
+            "a": "f0",
+            "b": "f14",
+            "c": "",
+            "x": 280,
+            "y": 990
+          },
+          {
+            "id": "f17",
+            "name": "ha",
+            "operation": "Select",
+            "value": 0,
+            "key": "",
+            "a": "f16",
+            "b": "f7",
+            "c": "f15",
+            "x": 530,
+            "y": 990
           }
         ]
       },
@@ -34874,6 +34925,72 @@
         ]
       },
       {
+        "id": "default.world.tuning.TrainCapacity",
+        "name": "TrainCapacity",
+        "hook": "tuning.TrainCapacity",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.TrainAcceleration",
+        "name": "TrainAcceleration",
+        "hook": "tuning.TrainAcceleration",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.TrainBraking",
+        "name": "TrainBraking",
+        "hook": "tuning.TrainBraking",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
         "id": "default.world.tuning.SeasonalForestry",
         "name": "SeasonalForestry",
         "hook": "tuning.SeasonalForestry",
@@ -36867,7 +36984,6 @@
     "stocks": [],
     "flows": []
   },
-  "algorithms": null,
   "world": null,
   "rules": [
     {

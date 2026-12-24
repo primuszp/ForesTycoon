@@ -16,7 +16,7 @@ internal sealed class SimulationProjectWorkflowRuntime(SimulationWorld? world = 
     {
         object? species = world?.WithSpecies(ForestSpeciesBook.CaptureContext);
         return project => ForestSpeciesBook.WithContext(species, () => {
-            using var validation = SimulationLoader.CreateProject(EditorDocument.ForSandbox(project));
+            using var validation = SimulationLoader.CreateProject(project.Clone());
             if (validation.SceneProblems.Count > 0)
                 throw new InvalidDataException(string.Join(Environment.NewLine, validation.SceneProblems));
             return 0;

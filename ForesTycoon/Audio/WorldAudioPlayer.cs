@@ -63,10 +63,12 @@ internal sealed class WorldAudioPlayer(bool keepCurrent = false, bool playsMusic
         catch (InvalidOperationException e) { Console.Error.WriteLine(e.Message); ambient.Dispose(); ambient = null; }
     }
 
+    private bool silenced;
     private void UpdateEvents(WorldPresentationFrame frame, double elapsed, bool active)
     {
         if (events == null) return;
         events.Update(elapsed);
+        if (Muted != silenced && (silenced = Muted)) events.Silence();
         if (active) foreach (var (key, at) in raised) events.Raise(key, at, frame.Listener, frame.Orientation, Master * Effects);
     }
 
@@ -93,12 +95,12 @@ internal sealed class WorldAudioPlayer(bool keepCurrent = false, bool playsMusic
         if (eventRevision != profile.EventRevision) {
             events?.Dispose();
             eventRevision = profile.EventRevision;
-            events = Create("Event sounds", () => new EventSoundPlayer(new OpenAlOneShotOutput(playback, AudioContent.Root, Console.Error.WriteLine), profile, Exists));
+            events = Create("Event sounds", () => new EventSoundPlayer(new OpenAlOneShotOutput(playback, file => AudioContent.Read(AudioContent.Root, file), Console.Error.WriteLine), profile, Exists));
         }
         if (playsMusic && musicRevision != profile.MusicRevision) {
             music?.Dispose();
             musicRevision = profile.MusicRevision;
-            music = Create("Music", () => new MusicDirector(new OpenAlMusicOutput(playback, AudioContent.Root, Console.Error.WriteLine), profile.Music, Exists));
+            music = Create("Music", () => new MusicDirector(new OpenAlMusicOutput(playback, file => AudioContent.Read(AudioContent.Root, file, AudioContent.MaxTrackBytes), Console.Error.WriteLine), profile.Music, Exists));
         }
     }
 

@@ -72,7 +72,7 @@ namespace ForesTycoon
                         Kind = i == 4 ? ForestIndustry.PaperMill : ForestIndustry.PowerPlant }, 1);
                 }
                 GL.Viewport(0, 0, width, height);
-                using var ui = new ImGuiController();
+                using var ui = GameIconAtlas.CreateUi();
                 ui.Update(width, height, width, height, System.Numerics.Vector2.One, 1f / 60);
                 var draw = ImGui.GetBackgroundDrawList();
                 for (int i = 0; i < labels.Length; i++)

@@ -7,7 +7,7 @@ public class ShaderSourceAsciiTests
     [Fact]
     public void SharedForestShaderSourcesAreAscii()
     {
-        foreach (var field in typeof(OpenGlForestGrowthShader).GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public))
+        foreach (var field in typeof(ForesTycoon.OpenGl.OpenGlForestGrowthShader).GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public))
             if (field.IsLiteral && field.GetValue(null) is string source)
                 Assert.Empty(source.Where(c => c >= 128).Select(c => $"{field.Name}: '{c}'"));
     }

@@ -33,7 +33,7 @@ internal sealed partial class VehicleGeometryView
             Trial?.Dispose(); Trial = null;
             try {
                 var tuning = GameTuning.FromOverrides(project.Tuning);
-                var bare = project.Clone(); bare.Tuning.Clear(); bare.World = null; bare.Algorithms = null;
+                var bare = project.Clone(); bare.Tuning.Clear(); bare.World = null;
                 string next = bare.ToJson();
                 if (rules == null || next != rulesKey) { rules?.Dispose(); rules = null; rules = new(bare); rulesKey = next; }
                 Trial = new(kind, motion, rules, loaded, tuning);
@@ -76,7 +76,7 @@ internal sealed partial class VehicleGeometryView
             (MotionTrial.Harvester, true) => new[] { Tune.ProcessorMaxSteer, Tune.ProcessorSteerRate, Tune.ProcessorFrontLength, Tune.ProcessorRearLength, Tune.HarvesterSpeed },
             (MotionTrial.Harvester, false) when motion == TrialMotion.Felling => new[] { Tune.ProcessorCutTime, Tune.FellingRate },
             (MotionTrial.Harvester, false) => sway.Prepend(Tune.ProcessorUnloadRate).ToArray(),
-            _ => new[] { Tune.TrainLoadedSpeed, Tune.TrainEmptySpeed } };
+            _ => new[] { Tune.TrainLoadedSpeed, Tune.TrainEmptySpeed, Tune.TrainAcceleration, Tune.TrainBraking, Tune.TrainCapacity } };
     }
 
     private void DrawMotionTrial(GameWorld world)

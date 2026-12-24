@@ -43,6 +43,8 @@ internal sealed partial class ForestryLogistics
             double fee = Gameplay.Evaluate("industry.freightCost", path.Value.Cost) * load / units;
             plans.Add(load, (path.Value.Path, depot.TileId, fee));
         }
+        double purchase = export ? 0 : Gameplay.Evaluate("industry.purchaseCost", units, (int)cargo);
+        if (!CanAfford(purchase)) { Status = Economy.NoFunds; yield break; }
         for (int remaining = units; remaining > 0;) {
             int load = Math.Min(remaining, Vehicle.StandardCapacity);
             var plan = plans[load];
@@ -53,7 +55,7 @@ internal sealed partial class ForestryLogistics
             remaining -= load;
         }
         if (!export) {
-            expense.Value = Gameplay.Evaluate("industry.purchaseCost", units, (int)cargo);
+            expense.Value = purchase;
             mill.Accounts = mill.Accounts with { Purchases = mill.Accounts.Purchases + expense.Value };
         }
         Status = $"A fuvar elindult · {units} egység.";

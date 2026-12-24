@@ -96,7 +96,8 @@ namespace ForesTycoon
     internal sealed record RailCheckpoint(int From, int To, int[] Tiles, bool Running, bool Returning,
         double Position, float Cargo, double Value, TimberGrades Grades, double Delivered, double Dwell,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool UnderConstruction = false,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IndustrySupply? Supply = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IndustrySupply? Supply = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double Speed = 0);
     internal sealed record LogisticsCheckpoint(HarvestCheckpoint[] Sites, MillCheckpoint[] Mills, string Status,
         ForestMachineCheckpoint[] Machines = null, int NextMachineId = 1,
         DepotCheckpoint[] Depots = null, TruckCheckpoint[] Trucks = null, int NextTruckId = 1,
@@ -116,7 +117,7 @@ namespace ForesTycoon
     internal sealed record ForesterJobCheckpoint(int Id, ForesterJobKind Kind, int Compartment, int OfficeId, int Tile, int Work, int Option,
         string Payload, double QueuedYear, string Problem, ulong BlockedAt = ulong.MaxValue);
     internal sealed record ForesterCheckpoint(int Id, ForesterPhase Phase, int Tile, int[] Path, int PathIndex, double Progress, double WorkLeft,
-        ForesterJobCheckpoint Job, ulong BlockedAt);
+        ForesterJobCheckpoint Job, ulong BlockedAt, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double Speed = 0);
     internal sealed record OfficeCheckpoint(int Id, int TileId, int[] Footprint, CheckpointPosition Position, ForesterCheckpoint[] Foresters);
     internal sealed record ForestryOfficesCheckpoint(OfficeCheckpoint[] Offices, ForesterJobCheckpoint[] Jobs, SupervisedOrder[] Ready,
         int NextOffice, int NextForester, int NextJob);
@@ -126,7 +127,7 @@ namespace ForesTycoon
         ForestryActionResult LastAction, ForestryAreaSummary LastArea, double Expenses = 0,
         Dictionary<string, double> Tuning = null, double RoadWeatherSeconds = 0, BehaviorModel Behaviors = null,
         BehaviorControllerSnapshot[] BehaviorStates = null, DynamicsModel Dynamics = null,
-        Dictionary<string, double> DynamicsValues = null, string RuleProjectName = null, AlgorithmGraphReference Algorithms = null,
+        Dictionary<string, double> DynamicsValues = null, string RuleProjectName = null,
         // Null: the built-in rule book with no custom fields, so older saves and the opening reference stay unchanged.
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         RuleBookCheckpoint RuleBook = null,

@@ -1,20 +1,8 @@
 using System;
-using OpenTK.Mathematics;
-using OpenTK.Windowing.Desktop;
+using ForesTycoon.Platform.OpenGl;
 
 namespace ForesTycoon
 {
-    internal interface IRenderWindowPlatform
-    {
-        NativeWindowSettings CreateSettings(string title, Vector2i size, bool visible, int drawableSamples = 4);
-        void MakeCurrent(GameWindow window);
-        void SetSwapInterval(GameWindow window, int interval);
-        void Present(GameWindow window);
-        IDisposable Activate(GameWindow window);
-        void VerifyCurrent(GameWindow window);
-        IDisposable PreserveCurrentContext();
-    }
-
     /// <summary>One coherent graphics implementation, installed before constructing any render resources.</summary>
     internal sealed record RenderBackendBundle(IGraphicsBackend Graphics,
         Func<AnimatedGlbModel, IModelRenderBackend> Models,
@@ -23,10 +11,14 @@ namespace ForesTycoon
     internal static class RenderBackendSelection
     {
         internal static IRenderWindowPlatform Window =>
-            RenderDevice.GetState<IRenderWindowPlatform>(static () => new OpenGl.OpenGlWindowPlatform());
+            RenderDevice.GetState<IRenderWindowPlatform>(static () => new OpenGlWindowPlatform());
 
         internal static void UseOpenGl() => Configure(OpenGl.OpenGlRenderBackendBundle.Create());
-        internal static RenderBackendBundle CreateWindowBundle() => OpenGl.OpenGlRenderBackendBundle.Create();
+        internal static WindowBackend CreateWindowBackend()
+        {
+            var bundle = OpenGl.OpenGlRenderBackendBundle.Create();
+            return new(bundle.Graphics, bundle.Window, () => Configure(bundle));
+        }
 
         internal static void Configure(RenderBackendBundle bundle)
         {

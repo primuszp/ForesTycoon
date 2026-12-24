@@ -1,6 +1,7 @@
 using ForesTycoon.Rendering.OpenGl;
 using ForesTycoon.Models.OpenGl;
 using ForesTycoon.Effects.OpenGl;
+using ForesTycoon.Platform.OpenGl;
 
 namespace ForesTycoon.OpenGl
 {

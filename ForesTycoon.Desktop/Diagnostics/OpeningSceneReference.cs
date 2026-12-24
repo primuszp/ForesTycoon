@@ -16,8 +16,6 @@ internal static class OpeningSceneReference
         using var checkpoint = JsonDocument.Parse(JsonSerializer.Serialize(world.CaptureCheckpoint()));
         foreach (var field in checkpoint.RootElement.EnumerateObject())
         {
-            // The compiled source revision changes when the loader is refactored, without changing the scene.
-            if (field.Name == "Algorithms") continue;
             result[field.Name] = Hash(field.Value.GetRawText());
         }
         result["Graphics"] = Hash(JsonSerializer.Serialize(typeof(GraphicsSettings)

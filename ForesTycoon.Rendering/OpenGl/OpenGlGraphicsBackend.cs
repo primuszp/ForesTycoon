@@ -18,7 +18,6 @@ namespace ForesTycoon.Rendering.OpenGl
         { owner.Check(); screenLines.Use(widthPixels, colorOverride, depthBias); }
         public IGeometryBufferBackend CreateGeometryBuffer(PrimitiveTopology topology)
             { owner.Check(); return new OpenGlVertexBuffer(topology); }
-        public IForestStateBuffer CreateForestStateBuffer() { owner.Check(); return new OpenGlForestStateBuffer(); }
         public RenderStateScope CreateStateScope() { owner.Check(); return new OpenGlRenderStateScope(); }
         public IPostProcessBackend CreatePostProcess() { owner.Check(); return new OpenGlPostProcess(); }
         public void SubmitPendingDraws() { owner.Check(); GL.Flush(); }
@@ -61,13 +60,9 @@ namespace ForesTycoon.Rendering.OpenGl
                     stroke?.DepthBias ?? OpenGlScreenLineProgram.DefaultDepthBias);
             else {
                 geometry.Use();
-                GlProgram.ApplyForestState();
-                // Array draws leave the current values of enabled attributes unspecified.
-                // The stream supplies only position and colour, even after a skinned or forest draw.
+                // Array draws leave the current values of enabled attributes unspecified,
+                // and this stream supplies only position and colour.
                 GL.VertexAttrib3(2, 0f, 0f, 0f);
-                GL.VertexAttrib3(3, 0f, 0f, 0f);
-                GL.VertexAttrib3(4, 0f, 0f, 0f);
-                GL.VertexAttrib1(5, -1f);
             }
             GL.BindVertexArray(vao); GL.BindBuffer(BufferTarget.ArrayBuffer, buffer);
             // Water triangles, grid segments and walls can all be in flight at once.

@@ -415,7 +415,10 @@
         "default.gameplay.industry.demand",
         "default.world.tuning.ProcessorCutTime",
         "default.world.tuning.TrainLoadedSpeed",
-        "default.world.tuning.TrainEmptySpeed"
+        "default.world.tuning.TrainEmptySpeed",
+        "default.world.tuning.TrainCapacity",
+        "default.world.tuning.TrainAcceleration",
+        "default.world.tuning.TrainBraking"
       ]
     }
   },

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
   </PropertyGroup>
@@ -22,5 +22,7 @@
     <Using Include="ForesTycoon.Ecology" />
     <Using Include="ForesTycoon.Map" />
     <Using Include="ForesTycoon.Rendering" />
+    <Using Include="ForesTycoon.Platform" />
+    <Using Include="ForesTycoon.Platform.Audio" />
   </ItemGroup>
 </Project>

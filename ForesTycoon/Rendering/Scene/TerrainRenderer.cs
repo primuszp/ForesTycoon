@@ -112,8 +112,8 @@ namespace ForesTycoon
                 // A restored or newly attached view samples the same canopy pose at the same game time.
                 double gustPhase = animation * 1.7 % Math.Tau;
                 var bend = graphics.Weather ? ForestWindBend.Lean(weather.Wind) : default;
-                owner.ForestWind = new(bend.X, bend.Y, (float)gustPhase);
-                owner.ForestFallYears = ForestFall.Years(CalendarSpeed?.Invoke() ?? 1, environment?.ForestYearSeconds ?? ForesTycoon.Ecology.EcologyTime.DefaultGameSecondsPerYear);
+                ForestShaderFrame.Current.Wind = new(bend.X, bend.Y, (float)gustPhase);
+                ForestShaderFrame.Current.FallYears = ForestFall.Years(CalendarSpeed?.Invoke() ?? 1, environment?.ForestYearSeconds ?? ForesTycoon.Ecology.EcologyTime.DefaultGameSecondsPerYear);
                 terrain.GroundDecor = graphics.GroundDecor;
                 if (environment != null) {
                     double iceStep = Math.Clamp(context.SimulationTimeSeconds - lastIceTime, 0, 1);
@@ -152,7 +152,7 @@ namespace ForesTycoon
                 else DrawEstateFrame(context, output, frame);
             }
             catch { output.Abort(); throw; }
-            finally { activeFrame = null; EndDecals(); RenderDevice.Visuals = previous; owner.ForestWind = default; }
+            finally { activeFrame = null; EndDecals(); RenderDevice.Visuals = previous; ForestShaderFrame.Current.Wind = default; }
 
             try { output.Compose(graphics, context); }
             catch { output.Abort(); throw; }
@@ -186,9 +186,10 @@ namespace ForesTycoon
                     terrain.DrawTerrainBase();
                     terrain.DrawGroundDecor();
                     terrain.DrawTrees(forest, shadowContext, graphics);
-                    content.DrawMills(terrain, logistics, graphics, profile: activeFrame?.Profile ?? Presentation?.Invoke());
+                    content.DrawMills(terrain, logistics, graphics, profile: activeFrame?.Profile ?? Presentation?.Invoke(), alpha: context.MotionInterpolationAlpha);
                     wildlife.Draw(terrain, forest, graphics, context);
                     VehicleRenderer.Draw(vehicles, terrain, context.MotionInterpolationAlpha, Presentation?.Invoke(), frame);
+                    machines.Draw(terrain, logistics, graphics, context.MotionInterpolationAlpha, activeFrame?.Profile ?? Presentation?.Invoke(), frame);
                 });
             }
             finally { RenderPipeline.PassProbe?.Invoke("shadow-map", false); }
@@ -210,7 +211,7 @@ namespace ForesTycoon
         {
             pipeline.Add(RenderLayer.TerrainBase, "terrain-base", _ => DrawSurface(SurfaceKind.Ground, terrain.DrawTerrainBase));
             pipeline.Add(RenderLayer.TerrainSkirts, "terrain-skirts", _ => DrawSurface(SurfaceKind.Skirt, terrain.DrawSkirts));
-            pipeline.Add(RenderLayer.Fish, "fish", context => content.DrawFish(terrain, graphics, context));
+            pipeline.Add(RenderLayer.Underwater, "fish", context => content.DrawFish(terrain, graphics, context));
             pipeline.Add(RenderLayer.WaterSurface, "water-surface", context => DrawSurface(SurfaceKind.Water, () => terrain.DrawWater(context, ShowTileGrid)));
             pipeline.Add(RenderLayer.WaterWalls, "water-walls", context => DrawSurface(SurfaceKind.Water, () => terrain.DrawWaterWalls(context)));
             pipeline.Add(RenderLayer.RiverFallback, "river-fallback", context => DrawSurface(SurfaceKind.Water, () => terrain.DrawRivers(context, ShowTileGrid)));
@@ -224,13 +225,13 @@ namespace ForesTycoon
                     DrawSurface(SurfaceKind.Plain, () => terrain.DrawTerrainDecals(context, winter || weather.SnowCover > .05f, graphics.InspectGrid));
             });
             pipeline.Add(RenderLayer.Roads, "roads", _ => DrawSurface(SurfaceKind.Road, terrain.DrawRoads));
-            pipeline.Add(RenderLayer.Roads, "skid-trails", _ => DrawSurface(SurfaceKind.SkidTrail, terrain.DrawSkidTrails));
+            pipeline.Add(RenderLayer.Roads, "skid-trails", _ => DrawSurface(SurfaceKind.Track, terrain.DrawSkidTrails));
             pipeline.Add(RenderLayer.HoverOverlay, "hover-overlay", context =>
             {
                 surfaces.Kind = SurfaceKind.Plain;
                 if (context.ShowTileHighlight) terrain.DrawHoveredTile();
             });
-            pipeline.Add(RenderLayer.ForestryPreview, "forestry-preview", _ => DrawSurface(SurfaceKind.Plain, () =>
+            pipeline.Add(RenderLayer.PlacementPreview, "forestry-preview", _ => DrawSurface(SurfaceKind.Plain, () =>
             {
                 terrain.DrawManagementOverlay();
                 terrain.DrawScorchedGround(Disasters, forest.ForestYear, Disasters?.ScorchFadeYears ?? 1);
@@ -251,8 +252,8 @@ namespace ForesTycoon
                 terrain.DrawTrees(forest, context, graphics, deferMaintenance: true);
                 timing?.MarkForest(false);
             });
-            pipeline.Add(RenderLayer.Buildings, "buildings", context => content.DrawMills(terrain, logistics, graphics, context.AnimationSeconds, activeFrame?.Profile ?? Presentation?.Invoke()));
-            pipeline.Add(RenderLayer.Wildlife, "wildlife", context => wildlife.Draw(terrain, forest, graphics, context));
+            pipeline.Add(RenderLayer.Buildings, "buildings", context => content.DrawMills(terrain, logistics, graphics, context.AnimationSeconds, activeFrame?.Profile ?? Presentation?.Invoke(), context.MotionInterpolationAlpha));
+            pipeline.Add(RenderLayer.Animals, "wildlife", context => wildlife.Draw(terrain, forest, graphics, context));
             pipeline.Add(RenderLayer.Vehicles, "vehicles", context =>
                 DrawSurface(SurfaceKind.Vehicle, () => VehicleRenderer.Draw(vehicles, terrain, context.MotionInterpolationAlpha, activeFrame?.Profile ?? Presentation?.Invoke(), activeFrame)));
             pipeline.Add(RenderLayer.Vehicles, "forest-machines", context =>
@@ -263,7 +264,7 @@ namespace ForesTycoon
                 DrawSurface(SurfaceKind.Plain, () => { MarkerRenderedCount = EffectRenderer.Draw(effects, context.InterpolationAlpha, graphics.MarkerBudget); }));
             pipeline.Add(RenderLayer.Effects, "disasters", context =>
                 DrawSurface(SurfaceKind.Plain, () => {
-                    terrain.DrawDisasterEffects(Disasters, context.AnimationSeconds, forest.ForestYear);
+                    terrain.DrawDisasterEffects(Disasters, context.AnimationSeconds, forest.ForestYear, context.MotionInterpolationAlpha);
                     if (particles == null) return;
                     var focus = new OpenTK.Mathematics.Vector3((float)(context.ViewMinX + context.ViewMaxX) / 2, (float)(context.ViewMinY + context.ViewMaxY) / 2, 0);
                     terrain.CollectDisturbanceParticles(Disasters, CalendarSpeed?.Invoke() ?? 1, focus, particleSources);

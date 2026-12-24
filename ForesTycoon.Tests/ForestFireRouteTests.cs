@@ -53,7 +53,7 @@ public class ForestFireRouteTests
         world.QueueDispatchFireTruck(first.Id, 195);
         world.ExecutePendingCommands();
         world.Map.SetRoadCondition(130, .01f);
-        NaturalDisasterTests.Run(world, 5);
+        NaturalDisasterTests.Run(world, 7);
         Assert.Empty(first.Path);
         Assert.Equal(new ForestTask(ForestJob.Dispatch, 99, spare.Id), ForestYearTests.Read(world).Next);
         world.QueueDispatchFireTruck(spare.Id, 99);

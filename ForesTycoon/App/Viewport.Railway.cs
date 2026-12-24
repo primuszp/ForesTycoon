@@ -139,12 +139,12 @@ sealed partial class Viewport
         RailIcon(train - new Vec2(11), 22);
         ImGui.Dummy(new Vec2(w + 24, 28));
         if (stack != null) {
-            HudTheme.Meter("Vagon", line.Cargo / RailLine.Capacity, $"{line.Cargo:N1} / {RailLine.Capacity:0} m³", HudTheme.Info);
+            HudTheme.Meter("Vagon", line.Cargo / logistics.TrainCapacity(line), $"{line.Cargo:N1} / {logistics.TrainCapacity(line):0} m³", HudTheme.Info);
             HudTheme.KeyValue("Rakodón", HudTheme.Timber(stack.Volume));
             HudTheme.KeyValue("Átvett fa", HudTheme.Timber(line.Delivered));
         } else {
             string cargo = line.Supply switch { null => "üres", IndustrySupply.Export => IndustryPanel.ProductName(mill.Kind), var supply => IndustryPanel.CargoName(supply.Value) };
-            HudTheme.Meter("Vagon", line.Cargo / RailLine.Capacity, $"{cargo} · {line.Cargo:0} / {RailLine.Capacity:0} egység", HudTheme.Info);
+            HudTheme.Meter("Vagon", line.Cargo / RailLine.SupplyCapacity, $"{cargo} · {line.Cargo:0} / {RailLine.SupplyCapacity:0} egység", HudTheme.Info);
             if (line.Value > 0) HudTheme.KeyValue("Eladáskor", $"{line.Value:N1} eFt");
             HudTheme.KeyValue("Az üzem beszerzése", $"{mill.Accounts.Purchases:N1} eFt");
             HudTheme.KeyValue("Az üzem árbevétele", $"{mill.Accounts.Sales:N1} eFt");

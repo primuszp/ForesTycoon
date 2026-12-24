@@ -32,7 +32,7 @@ namespace ForesTycoon.Ecology
             Gameplay.Evaluate("forest.careAllow", ForestYear - planting.PlantedYear,
                 planting.LastCareYear == 1 + (int)Math.Floor(ForestYear) ? 1 : 0) >= .5;
 
-        internal IEnumerable<int> TendPlantationWork(int[] tiles, WorkResult<int> tended)
+        internal IEnumerable<int> TendPlantationWork(int[] tiles, WorkResult<int> tended, Func<int, bool> affordable = null)
         {
             double year = ForestYear;
             if (!new ForestWorkCalendar(year).Allows(Gameplay, "forest.careSeason")) yield break;
@@ -40,6 +40,7 @@ namespace ForesTycoon.Ecology
             foreach (int tile in tiles) {
                 yield return 1;
                 if (!CareDue(tile, out var planting) || !IndividualTrees.TryGet(tile, out var patch)) continue;
+                if (affordable?.Invoke(tended.Value) == false) break;
                 bool living = false;
                 for (int i = 0; i < patch.Count; i++) {
                     yield return 1;

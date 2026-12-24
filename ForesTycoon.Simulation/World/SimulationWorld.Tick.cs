@@ -15,7 +15,7 @@ partial class SimulationWorld
     public void Update(double fixedDeltaSeconds)
     {
         SimulationWork.RequireSynchronousContext(); EnsureAvailable();
-        if (generationWork != null || commands.WorkPending || RuleExportPending)
+        if (generationWork != null || CommandPending || RuleExportPending)
             throw new InvalidOperationException("Finish foreground work before using synchronous Update; interactive hosts must use ContinueUpdate.");
         using var context = ForestSpeciesBook.EnterContext(worldSpecies);
         while (!ContinueUpdate(fixedDeltaSeconds, 256)) { }
@@ -30,7 +30,7 @@ partial class SimulationWorld
     internal bool PresentationDeer => UpdatePending ? tickStartDeer : wildlife.Animals.Exists(a => a is WildlifeSystem.Deer && !a.Removed);
     private double updateDelta;
     private readonly TickProfiler tickProfiler = new(TimeProvider.System);
-    private bool pendingForestRateRefresh;
+    private ref bool pendingForestRateRefresh => ref state.PendingForestRateRefresh;
     internal string ActiveWorkProcess => tickProfiler.PhaseName;
     internal bool UpdatePending => updateWork != null;
     private readonly Queue<Action> tickBoundaryActions = new();
@@ -50,7 +50,7 @@ partial class SimulationWorld
             throw new ArgumentOutOfRangeException(nameof(fixedDeltaSeconds));
         if (updateWork != null && fixedDeltaSeconds != updateDelta)
             throw new InvalidOperationException("A pending tick must retain its time step.");
-        if (generationWork != null || commands.WorkPending || RuleExportPending) return false;
+        if (generationWork != null || CommandPending || RuleExportPending) return false;
         updateDelta = fixedDeltaSeconds;
         if (updateWork == null) {
             forest.BeginHarvestPresentation();
@@ -134,7 +134,7 @@ partial class SimulationWorld
     // with hash-set iteration order, so a lagging game is not bit-reproducible (saves are full snapshots, uncapped runs
     // are exact); upgrade to double-buffered forest state if a rule ever needs a whole-day snapshot.
     private IEnumerator<int> forestWork;
-    private double forestDebtSeconds;
+    private ref double forestDebtSeconds => ref state.ForestDebtSeconds;
     private Func<bool> structureHeld;
     internal int DaysRun { get; private set; }
     internal long ForestUnitsRun { get; private set; }

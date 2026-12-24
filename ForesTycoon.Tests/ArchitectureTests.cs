@@ -30,15 +30,6 @@ public class ArchitectureTests
         Assert.DoesNotContain(References(Desktop), name => name is "ForesTycoon" or "ForesTycoon.Editor");
     }
 
-    [Fact]
-    public void SimulationRuntimeDoesNotRequireTheAlgorithmCompiler()
-    {
-        var simulation = typeof(SimulationWorld).Assembly;
-        Assert.DoesNotContain("ForesTycoon.RuleCompiler", References(simulation));
-        var project = System.Xml.Linq.XDocument.Load(Path.Combine(RepositoryRoot(), "ForesTycoon.Simulation", "ForesTycoon.Simulation.csproj"));
-        Assert.DoesNotContain(project.Descendants("ProjectReference"), item =>
-            ((string?)item.Attribute("Include"))?.Contains("RuleCompiler", StringComparison.Ordinal) == true);
-    }
 
     [Fact]
     public void EngineKnowsOnlyMathAndTheBaseLibrary() =>
@@ -65,6 +56,18 @@ public class ArchitectureTests
     [Fact]
     public void TheGpuCoreDependsOnlyOnTheEngineAndOpenTk() =>
         Assert.Equal(new[] { "ForesTycoon.Engine", "OpenTK" }, References(Renderer).Where(n => !n.StartsWith("OpenTK.")).Append("OpenTK").Distinct().OrderBy(n => n).ToArray());
+
+    [Fact]
+    public void ThePlatformLayerKnowsNothingOfTheGame() =>
+        Assert.Equal(new[] { "ForesTycoon.Engine", "ForesTycoon.Rendering" },
+            References(typeof(PlatformWindow).Assembly).Where(n => n.StartsWith("ForesTycoon")).Append("ForesTycoon.Engine").Distinct().OrderBy(n => n));
+
+    [Fact]
+    public void TheEngineModulesNameNothingOfTheForest()
+    {
+        foreach (var assembly in new[] { Engine, Renderer, typeof(PlatformWindow).Assembly })
+            Assert.DoesNotContain(assembly.GetTypes(), t => t.Name.Contains("Forest") || t.Name.Contains("Tree") || t.Name.Contains("Bark"));
+    }
 
     [Fact]
     public void ModelLoadingBuildsOnTheGpuCoreAloneAndEffectsAddOnlyTheEcosystemWeather()

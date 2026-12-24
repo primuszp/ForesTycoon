@@ -39,10 +39,10 @@ internal static class EstateGoals
 /// <summary>The active scene's missions, evaluated from the current world: the game runs what the editor authored.</summary>
 partial class SimulationWorld
 {
-    private EstateYear estateYear = new(1, 0, 0, 0, 0, 0);
-    private int connectedCompartments;
+    private ref EstateYear estateYear => ref state.EstateYear;
+    private ref int connectedCompartments => ref state.ConnectedCompartments;
     /// <summary>The estate year that closed on the last March 1 and the one it opened; the journal writes the balance from both.</summary>
-    internal (EstateYear Closed, EstateYear Opened)? YearClosing { get; private set; }
+    internal (EstateYear Closed, EstateYear Opened)? YearClosing { get => state.YearClosing; private set => state.YearClosing = value; }
 
     private void StartEstateYearIfDue()
     {

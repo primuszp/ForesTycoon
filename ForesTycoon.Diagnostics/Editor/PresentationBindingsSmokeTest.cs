@@ -69,7 +69,7 @@ internal static class PresentationBindingsSmokeTest
             var context = new EditorPageContext(document.Scene, new(), (_, _) => { },
                 (w, _) => { w.QueueRuleProject(document.Capture()); w.ExecutePendingCommands(); },
                 action => { action(); return true; }, _ => { }, _ => { }, () => true, document.Capture, document.Revision);
-            using var ui = new ImGuiController(ImGuiController.Authoring); EditorStyle.Apply();
+            using var ui = GameIconAtlas.CreateUi(ImGuiController.Authoring); EditorStyle.Apply();
             using var view = new PresentationEditorView(session, context);
             var controls = new Dictionary<string, Vec2>(); view.ObserveControl = (key, min, max) => controls[key] = (min + max) / 2;
             void Draw(Action input = null) {

@@ -38,13 +38,12 @@ namespace ForesTycoon
             new(0.498f, 0.616f, 0.690f, 1)  // winter #7F9DB0
         };
         private static readonly string[] SeasonNames = { "tavasz", "nyár", "ősz", "tél" };
-        internal static readonly string[] MonthNames = { "jan.", "febr.", "márc.", "ápr.", "máj.", "jún.", "júl.", "aug.", "szept.", "okt.", "nov.", "dec." };
 
         /// <summary>The calendar date: the forest year starts with spring (March); twelve 30-day months.</summary>
         private string DateText()
         {
             var date = new ForestWorkCalendar(world.Forest.ForestYear);
-            return $"{date.YearNumber}. év {MonthNames[date.Month - 1]} {date.DayOfMonth}.";
+            return $"{date.YearNumber}. év {WorkSeasons.MonthNames[date.Month - 1]} {date.DayOfMonth}.";
         }
         private static readonly string[] SeasonArrived = { "a tavasz", "a nyár", "az ősz", "a tél" };
         private static readonly string[] SeasonAdverb = { "Tavasszal", "Nyáron", "Ősszel", "Télen" };

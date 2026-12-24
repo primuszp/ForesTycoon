@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The engine's host layer: application window, clock, user-interface bridge and audio playback.
+    Knows nothing about the game; the game hands it its renderers, pictures and sounds.
+  -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="ForesTycoon.Rendering" />
+    <ProjectReference Include="../ForesTycoon.Rendering/ForesTycoon.Rendering.csproj" />
+    <PackageReference Include="OpenTK.Audio.OpenAL" Version="$(OpenTKVersion)" />
+    <PackageReference Include="OpenTK.Graphics" Version="$(OpenTKVersion)" />
+    <PackageReference Include="OpenTK.Mathematics" Version="$(OpenTKVersion)" />
+    <PackageReference Include="OpenTK.Windowing.Desktop" Version="$(OpenTKVersion)" />
+    <PackageReference Include="ImGui.NET" Version="1.91.6.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ForesTycoon.EngineSample" />
+    <InternalsVisibleTo Include="ForesTycoon.Diagnostics" />
+    <InternalsVisibleTo Include="ForesTycoon.Desktop" />
+    <InternalsVisibleTo Include="ForesTycoon.Editor" />
+    <InternalsVisibleTo Include="ForesTycoon.Tests" />
+  </ItemGroup>
+
+</Project>

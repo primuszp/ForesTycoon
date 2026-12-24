@@ -72,116 +72,14 @@ public class SystemDynamicsTests
     }
 
     [Fact]
-    public void CompetingFlowsShareSupplyAndCannotSpendIncomingStock()
-    {
-        var n = new StockFlowNetwork("mm");
-        var a = n.AddStock("soil", 100); var b = n.AddStock("roots", 0); var c = n.AddStock("drainage", 0);
-        n.BeginStep(1); n.Transfer(a, b, 80); n.Transfer(a, c, 80); n.Transfer(b, c, 50);
-        var balance = n.Commit();
-        Assert.Equal(0, n.Quantity(a)); Assert.Equal(50, n.Quantity(b)); Assert.Equal(50, n.Quantity(c));
-        Assert.Equal(0, balance.Error);
-    }
-
-    [Fact]
-    public void CapacityRejectionKeepsWaterAtItsSourceAndExternalFlowsAreAccounted()
-    {
-        var n = new StockFlowNetwork("mm");
-        var a = n.AddStock("source", 100); var b = n.AddStock("bounded", 0, 10);
-        var c = n.AddStock("other", 0);
-        n.BeginStep(1); n.Transfer(a, b, 80); n.Transfer(a, c, 80); n.Inflow(c, 7);
-        var balance = n.Commit();
-        Assert.Equal(40, n.Quantity(a), 10); Assert.Equal(10, n.Quantity(b), 10); Assert.Equal(57, n.Quantity(c), 10);
-        Assert.Equal(7, balance.Inflow); Assert.InRange(Math.Abs(balance.Error), 0, 1e-12);
-        n.BeginStep(1); n.Outflow(c, 100); balance = n.Commit();
-        Assert.Equal(57, balance.Outflow, 10); Assert.InRange(Math.Abs(balance.Error), 0, 1e-12);
-    }
-
-    [Fact]
-    public void FailedCommitDoesNotPublishAndForeignStockHandlesAreRejected()
-    {
-        var n = new StockFlowNetwork("kg"); var a = n.AddStock("a", 10);
-        var other = new StockFlowNetwork("kg"); var foreign = other.AddStock("a", 10);
-        n.BeginStep(1);
-        Assert.Throws<ArgumentException>(() => n.Transfer(a, foreign, 1));
-        n.Outflow(a, double.MaxValue); n.Outflow(a, double.MaxValue);
-        Assert.Throws<InvalidOperationException>(() => n.Commit());
-        Assert.Equal(10, n.Quantity(a)); n.CancelStep();
-        n.BeginStep(1); n.Outflow(a, 2); n.Commit(); Assert.Equal(8, n.Quantity(a));
-    }
-
-    private sealed class Reservoir : IEcologicalProcess
-    {
-        internal readonly StockFlowNetwork Network = new("mm");
-        internal readonly StockHandle Water;
-        internal double BalanceError;
-        public EcologicalProcessDescriptor Descriptor { get; } = new("reservoir", EcologicalPhase.Environment);
-        internal Reservoir() => Water = Network.AddStock("water", 0);
-        public IEnumerable<int> AdvanceWork(EcologicalStep step) { Advance(step); yield return 1; }
-        public void Advance(in EcologicalStep step)
-        {
-            double water = Network.Quantity(Water);
-            Network.BeginStep(step.DeltaSeconds);
-            Network.Inflow(Water, 10);
-            Network.Outflow(Water, .5 * water);
-            BalanceError += Math.Abs(Network.Commit().Error);
-        }
-    }
-
-    [Fact]
-    public void FeedbackReservoirConvergesToTheAnalyticalSolutionAsStepShrinks()
-    {
-        double exact = 20 * (1 - Math.Exp(-5));
-        double Run(double dt)
-        {
-            var process = new Reservoir();
-            var runtime = new EcologicalProcessRuntime(dt, new IEcologicalProcess[] { process });
-            runtime.Update(10);
-            Assert.InRange(process.BalanceError, 0, 1e-10);
-            return Math.Abs(process.Network.Quantity(process.Water) - exact);
-        }
-        Assert.True(Run(.05) < Run(.1));
-        Assert.InRange(Run(.05), 0, .01);
-    }
-
-    [Fact]
     public void WarmSlicedRuntimeAllocationsAreBounded()
     {
-        var process = new Reservoir();
+        var process = new Process("idle", EcologicalPhase.Environment);
         var runtime = new EcologicalProcessRuntime(.5, new IEcologicalProcess[] { process });
         for (int i = 0; i < 100; i++) runtime.Update(.5);
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 1000; i++) runtime.Update(.5);
         Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 256000);
-    }
-
-    [Fact]
-    public void WarmStockNetworkCommitDoesNotAllocate()
-    {
-        var network = new StockFlowNetwork("mm"); var stock = network.AddStock("water", 0);
-        for (int i = 0; i < 100; i++) { network.BeginStep(.5); network.Inflow(stock, 1); network.Commit(); }
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 1000; i++) { network.BeginStep(.5); network.Inflow(stock, 1); network.Commit(); }
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
-    }
-
-    [Fact]
-    public void RandomCompetingFlowsPreserveMassAndBoundsAcrossManySteps()
-    {
-        var random = new Random(1729); var n = new StockFlowNetwork("mm");
-        var handles = Enumerable.Range(0, 20).Select(i => n.AddStock($"cell{i}", 50, 100)).ToArray();
-        for (int step = 0; step < 100; step++)
-        {
-            n.BeginStep(.5);
-            for (int j = 0; j < 150; j++)
-            {
-                int a = random.Next(handles.Length), b = random.Next(handles.Length);
-                if (a != b) n.Transfer(handles[a], handles[b], random.NextDouble() * 200);
-            }
-            n.Inflow(handles[0], 10); n.Outflow(handles[1], 10);
-            var balance = n.Commit();
-            Assert.InRange(Math.Abs(balance.Error), 0, 1e-10);
-            foreach (double quantity in n.Stocks) Assert.InRange(quantity, 0, 100);
-        }
     }
 
     private sealed class Habitat : IForestHabitat
@@ -249,19 +147,9 @@ public class SystemDynamicsTests
     }
 
     [Fact]
-    public void AggregateOverflowCannotPublishAnInvalidBalance()
+    public void InvalidInputDoesNotFaultTheRuntime()
     {
-        var n = new StockFlowNetwork("kg");
-        var a = n.AddStock("a", double.MaxValue); n.AddStock("b", double.MaxValue);
-        n.BeginStep(1); n.Outflow(a, 1);
-        Assert.Throws<InvalidOperationException>(() => n.Commit());
-        Assert.Equal(double.MaxValue, n.Quantity(a));
-    }
-
-    [Fact]
-    public void InvalidInputDoesNotFaultTheRuntimeOrMutateStocks()
-    {
-        var process = new Reservoir();
+        var process = new Process("idle", EcologicalPhase.Environment);
         var runtime = new EcologicalProcessRuntime(.5, new IEcologicalProcess[] { process });
         Assert.Throws<ArgumentOutOfRangeException>(() => runtime.Update(double.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => runtime.Update(-1));

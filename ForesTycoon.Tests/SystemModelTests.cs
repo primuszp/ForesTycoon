@@ -57,7 +57,6 @@ public sealed class SystemModelTests
         // Vehicles wear the roads they drive on, and the road condition changes how they drive.
         Assert.Contains(model.LoopsThroughProcess("traffic.wear"), l => l.Variables.Contains("road.condition"));
         Assert.Contains(model.StocksChangedBy("water.drainage"), v => v.Id == "water.root");
-        Assert.True(model.ReadsOwnStock("water.drainage"));
         Assert.DoesNotContain(all, l => l.Variables.Any(v => v.StartsWith("visual.")));
         Assert.Equal(model.KeyLoops.Count, model.KeyLoops.Select(l => l.Key).Distinct().Count());
     }

@@ -95,6 +95,48 @@ public class ForestCycleTests
         Assert.True(world.Forest.PlantationTileCount > 0);
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(1, 2)]
+    public void ThePanelRefusesPlantingExactlyWhenTheOrderWould(int seasonal, int reach)
+    {
+        foreach (bool open in new[] { false, true }) {
+            using var world = Estate();
+            var project = world.RuleProjectDocument;
+            project.Tuning["SeasonalForestry"] = seasonal;
+            project.Tuning["ForestWorkReach"] = reach;
+            var plant = project.Behaviors.Graphs.Single(g => g.Hook == "forest.plantSeason");
+            plant.Disabled = true; plant.DisabledValue = open ? 1 : 0;
+            world.QueueRuleProject(project);
+            world.ExecutePendingCommands();
+            world.Map.MarkSkidTrailPath(162, 164);
+            Assert.True(world.Logistics.DefineCompartment([164, 180, 181, 165]));
+            string blocked = CompartmentPanel.Blocked(world, world.Logistics.CompartmentAt(164), CompartmentWork.Plant);
+            world.QueueCompartmentOrder(164, CompartmentWork.Plant, (int)ForestSpecies.Oak);
+            world.ExecutePendingCommands();
+            Assert.Equal(seasonal > 0 && !open, blocked != null);
+            Assert.Equal(blocked == null ? ForestryActionResult.Planted : ForestryActionResult.OutOfSeason, world.LastForestryAction);
+        }
+    }
+
+    [Fact]
+    public void AParcelWithoutAnyRoadSaysSo()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        world.Forest.Clear();
+        Assert.True(world.Logistics.DefineCompartment([164, 180, 181, 165]));
+        Assert.Contains("Nincs út", CompartmentPanel.Blocked(world, world.Logistics.CompartmentAt(164), CompartmentWork.Tend));
+    }
+
+    [Fact]
+    public void AnOldProjectWithAnAlgorithmBundleStillOpens()
+    {
+        string json = RuleProject.CreateDefault().ToJson();
+        string old = json.Insert(json.IndexOf('{') + 1, "\"algorithms\": { \"file\": \"old.json\" },");
+        Assert.Equal(json, RuleProject.FromProjectJson(old).ToJson());
+    }
+
     [Fact]
     public void IsolatedForestCannotBeMarkedForThinningOrFinalHarvest()
     {

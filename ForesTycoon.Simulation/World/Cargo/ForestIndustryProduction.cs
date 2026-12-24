@@ -173,14 +173,15 @@ internal sealed partial class ForestryLogistics
         float best = route.Value.Cost;
         if (!float.IsFinite(best)) { Status = "A telephelytől a célhoz nincs a projekt szabályai szerint járható útvonal."; yield break; }
         double fee = Gameplay.Evaluate("industry.freightCost", best);
-        expense.Value = fee;
+        double purchase = export ? 0 : Gameplay.Evaluate("industry.purchaseCost", units, (int)cargo);
+        if (!CanAfford(fee + purchase)) { Status = Economy.NoFunds; yield break; }
+        expense.Value = fee + purchase;
         if (export) {
             plant.Shipped += units;
             Income += Payout(plant, units);
         } else {
             if (camp != null) camp.Food += units;
             else plant.Restock(cargo, units);
-            expense.Value += Gameplay.Evaluate("industry.purchaseCost", units, (int)cargo);
         }
         Status = $"Szerződéses ellátás teljesítve · {expense.Value:F1} eFt.";
     }

@@ -191,7 +191,7 @@ public sealed class RuleInfluenceEditorTests
         editor.EditFactor(rule, effect, term, term.Factors[0], f => { f.OutputLow = 1; f.OutputHigh = 0; });
         var condition = editor.AddCondition(rule, effect, term, "condition")!;
         editor.EditCondition(rule, effect, term, condition, c => { c.Comparison = "less"; c.Value = .6; });
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         project.Rules = RuleProject.FromJson(document.Capture().ToJson()).Rules;
         world.QueueRuleProject(project); world.ExecutePendingCommands();
         var row = Assert.Single(world.RuleBook.PreviewInfluences(world, rule.Id, road, .5));

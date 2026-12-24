@@ -3,7 +3,7 @@ namespace ForesTycoon.Rendering
     /// <summary>
     /// Weather shading shared by every lit shader of the scene (terrain, trees and imported models), so a vehicle or a
     /// building sits in the same cloud shadow, storm light and blizzard veil as the ground beneath it. Needs
-    /// <see cref="OpenGlBarkShader.Noise"/> (surfaceNoise2) earlier in the source. Inputs: <c>weather_motion</c> =
+    /// <see cref="OpenGlNoiseShader.Noise"/> (surfaceNoise2) earlier in the source. Inputs: <c>weather_motion</c> =
     /// (blizzard 0-1, cloud drift x, cloud drift y, cloud shadows on), see <see cref="ISurfaceVisuals.WeatherMotion"/>.
     /// </summary>
     internal static class OpenGlWeatherShading

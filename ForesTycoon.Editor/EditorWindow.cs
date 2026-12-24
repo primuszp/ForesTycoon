@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using ImGuiNET;
 using OpenTK.Graphics.OpenGL;
 using OpenTK.Windowing.Common;
@@ -48,9 +48,9 @@ internal sealed class EditorWindow : RenderGameWindow
     {
         VSync = VSyncMode.On;
         // The editor opens the scene the game starts from, missions and rules included.
-        startup = new(initialScenePath, worldFile, SaveRuntimePolicy.MigrateForeign, rendering: false);
+        startup = new(initialScenePath, worldFile, rendering: false);
         float pixelsPerPoint = (float)FramebufferSize.X / Math.Max(1, ClientSize.X);
-        ui = new ImGuiController(ImGuiController.Authoring.Scaled(uiScale), rasterScale: MathF.Round(pixelsPerPoint));
+        ui = GameIconAtlas.CreateUi(ImGuiController.Authoring.Scaled(uiScale), rasterScale: MathF.Round(pixelsPerPoint));
         EditorStyle.Apply(); if (uiScale < 1) ImGui.GetStyle().ScaleAllSizes(uiScale);
     }
     protected override void RenderScene(FrameEventArgs args)

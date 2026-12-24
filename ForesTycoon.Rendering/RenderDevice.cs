@@ -15,6 +15,8 @@ namespace ForesTycoon.Rendering
         private static bool backendLocked { get => Environment.BackendLocked; set => Environment.BackendLocked = value; }
         internal static IGraphicsBackend Backend { get { Environment.VerifyAccess(); backendLocked = true; Environment.BackendReleased = false; return backend; } }
         private static bool initialized { get => Environment.Initialized; set => Environment.Initialized = value; }
+        /// <summary>False when no window has been opened: layout still runs, drawing must not.</summary>
+        internal static bool Ready => initialized;
         public static Matrix4 ViewProjection => transforms.ViewProjection;
         internal static ref readonly RenderVisibility Visibility => ref Environment.Visibility;
         public static Matrix4 Model => transforms.Model;
@@ -59,7 +61,6 @@ namespace ForesTycoon.Rendering
         internal static void SetModel(Matrix4 model) => transforms.SetModel(model);
         public static void Translate(float x, float y, float z) => transforms.Translate(x, y, z);
         internal static RenderStateScope CreateStateScope() => Backend.CreateStateScope();
-        internal static IForestStateBuffer CreateForestStateBuffer() => Backend.CreateForestStateBuffer();
         internal static void InitializeFrameState() => Backend.InitializeFrameState();
         internal static void SetViewport(int width, int height) => Backend.SetViewport(width, height);
         internal static void Clear(Vector4 color) => Backend.Clear(color);

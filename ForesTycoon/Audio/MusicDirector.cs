@@ -7,17 +7,6 @@ namespace ForesTycoon.Audio;
 
 internal readonly record struct MusicState(bool Drama, bool Storm, double RainMillimetresPerHour, double YearFraction);
 
-internal interface IMusicOutput : IDisposable
-{
-    /// <summary>A track is loading or sounding (one that fades out does not count).</summary>
-    bool Playing { get; }
-    /// <summary>The track the last <see cref="Play"/> could not read; null when it was fine.</summary>
-    string Failed { get; }
-    void Play(string file, float gain, double fade);
-    void Stop(double fade);
-    void Update(double seconds, float volume, bool active);
-}
-
 /// <summary>Chooses the background music: the first mood that applies and has a track. Reads the world, never changes it.</summary>
 internal sealed class MusicDirector(IMusicOutput output, MusicBinding music, Func<string, bool> exists, Random random = null) : IDisposable
 {

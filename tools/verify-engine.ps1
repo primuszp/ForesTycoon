@@ -26,9 +26,11 @@ try {
     if ($Native) {
         $gameAssembly = 'ForesTycoon.Diagnostics/bin/Release/net8.0/ForesTycoon.Diagnostics.dll'
         foreach ($smoke in @('--render-environment-smoke-test', '--checkpoint-smoke-test', '--forest-smoke-test', '--graphics-smoke-test',
-            '--seasonal-weather-smoke-test', '--tree-growth-smoke-test', '--dendro-tree-smoke-test', '--material-alpha-smoke-test', '--truck-smoke-test', '--wildlife-smoke-test', '--ui-font-smoke-test', '--smoke-test')) {
+            '--seasonal-weather-smoke-test', '--tree-growth-smoke-test', '--dendro-tree-smoke-test', '--material-alpha-smoke-test', '--truck-smoke-test', '--wildlife-smoke-test', '--ui-font-smoke-test', '--ui-render-smoke-test',
+            '--forest-icon-smoke-test', '--flood-render-smoke-test', '--forest-machine-smoke-test', '--smoke-test')) {
             Invoke-DotNet @($gameAssembly, $smoke)
         }
+        Invoke-DotNet @('samples/EngineSample/bin/Release/net8.0/ForesTycoon.EngineSample.dll', '--smoke-test')
         Invoke-DotNet @($gameAssembly, '--editor', '--smoke-test')
         Invoke-DotNet @($gameAssembly, '--editor', '--window-lifecycle-smoke-test')
         & (Join-Path $PSScriptRoot 'verify-oak-cycle.ps1')

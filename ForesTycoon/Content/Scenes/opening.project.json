@@ -402,7 +402,7 @@
               "operation": "Add",
               "value": 0,
               "key": "",
-              "a": "f7",
+              "a": "f17",
               "b": "f10",
               "c": "",
               "x": 530,
@@ -431,6 +431,54 @@
               "c": "f12",
               "x": 1030,
               "y": 30
+            },
+            {
+              "id": "f14",
+              "name": "3.5",
+              "operation": "Constant",
+              "value": 3.5,
+              "key": "",
+              "a": "",
+              "b": "",
+              "c": "",
+              "x": 30,
+              "y": 990
+            },
+            {
+              "id": "f15",
+              "name": "1.5",
+              "operation": "Constant",
+              "value": 1.5,
+              "key": "",
+              "a": "",
+              "b": "",
+              "c": "",
+              "x": 30,
+              "y": 1110
+            },
+            {
+              "id": "f16",
+              "name": "kisebb",
+              "operation": "Less",
+              "value": 0,
+              "key": "",
+              "a": "f0",
+              "b": "f14",
+              "c": "",
+              "x": 280,
+              "y": 990
+            },
+            {
+              "id": "f17",
+              "name": "ha",
+              "operation": "Select",
+              "value": 0,
+              "key": "",
+              "a": "f16",
+              "b": "f7",
+              "c": "f15",
+              "x": 530,
+              "y": 990
             }
           ]
         },
@@ -1776,7 +1824,10 @@
         "default.gameplay.industry.demand",
         "default.world.tuning.ProcessorCutTime",
         "default.world.tuning.TrainLoadedSpeed",
-        "default.world.tuning.TrainEmptySpeed"
+        "default.world.tuning.TrainEmptySpeed",
+        "default.world.tuning.TrainCapacity",
+        "default.world.tuning.TrainAcceleration",
+        "default.world.tuning.TrainBraking"
       ]
     }
   },

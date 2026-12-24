@@ -89,7 +89,7 @@ public sealed class SceneRulesTests
     [Fact]
     public void SceneTuningRunsAndTheLocalLinkOnlyTakesLaterPublications()
     {
-        var scene = GameWorld.DefaultRuleProject(); scene.Algorithms = null;
+        var scene = GameWorld.DefaultRuleProject();
         scene.World = GameWorld.DefaultScenario(11, 16);
         scene.World.Springs[0] = 2;
         scene.World.Species[0].TimberPrice = 777;
@@ -101,7 +101,7 @@ public sealed class SceneRulesTests
         string directory = Path.Combine(Path.GetTempPath(), "forestycoon-scene-" + Guid.NewGuid()); Directory.CreateDirectory(directory);
         try {
             string file = Path.Combine(directory, "project.json");
-            var local = GameWorld.DefaultRuleProject(); local.Algorithms = null; local.Name = "helyi";
+            var local = GameWorld.DefaultRuleProject(); local.Name = "helyi";
             RuleProject.WriteAtomic(file, local.ToJson());
             var link = new RuleProjectLink(file, adoptRunning: true);
             link.Poll(world, 1); Assert.Equal(0, world.ExecutePendingCommands());

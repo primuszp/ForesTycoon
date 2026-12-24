@@ -46,7 +46,7 @@ namespace ForesTycoon
     }
     partial class SimulationWorld
     {
-        private WorldBehaviorPolicy behaviorPolicy = new(WorldBehaviorPolicy.DefaultDocument());
+        private ref WorldBehaviorPolicy behaviorPolicy => ref state.Behaviors;
         internal BehaviorModel BehaviorDocument => behaviorPolicy.Document;
         internal string BehaviorError => behaviorPolicy.LastError;
         internal BehaviorControllerSnapshot[] BehaviorStates => behaviorPolicy.Controllers.Capture();

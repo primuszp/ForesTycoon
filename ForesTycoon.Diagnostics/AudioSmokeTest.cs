@@ -94,7 +94,7 @@ internal static class AudioSmokeTest
         static void Require(bool ok, string what) { if (!ok) throw new InvalidOperationException(what); }
         static bool Until(Func<bool> done, Action step) { for (int i = 0; i < 200; i++) { step(); if (done()) return true; Thread.Sleep(10); } return false; }
         using var playback = new OpenAlPlayback(keepCurrent: true);
-        using (var music = new OpenAlMusicOutput(playback, root, _ => { })) {
+        using (var music = new OpenAlMusicOutput(playback, file => AudioContent.Read(root, file, AudioContent.MaxTrackBytes), _ => { })) {
             void Step() => music.Update(.01, .2f, true);
             music.Play("tone.wav", 1, 0); Require(music.Playing, "Music did not start.");
             for (int i = 0; i < 30; i++) { music.Update(.01, .2f, false); Thread.Sleep(10); }
@@ -103,9 +103,11 @@ internal static class AudioSmokeTest
             music.Play("missing.wav", 1, 0);
             Require(Until(() => music.Failed == "missing.wav", Step) && !music.Playing, "A missing track was not reported.");
         }
-        using (var shots = new OpenAlOneShotOutput(playback, root, _ => { })) {
+        using (var shots = new OpenAlOneShotOutput(playback, file => AudioContent.Read(root, file), _ => { })) {
             shots.Play("tone.wav", .1f, null); shots.Play("tone.wav", .1f, new(3, 0, 0));
             Require(shots.Busy && Until(() => !shots.Busy, shots.Update), "Event sounds did not finish.");
+            shots.Play("tone.wav", .1f, null); shots.Silence();
+            Require(!shots.Busy, "Muting left an event sound playing.");
             shots.Play("missing.wav", .1f, null);
             Require(Until(() => shots.Problem != null, shots.Update) && !shots.Busy, "A missing event sound was not skipped.");
         }

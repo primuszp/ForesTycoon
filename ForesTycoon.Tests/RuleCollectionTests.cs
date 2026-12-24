@@ -37,7 +37,7 @@ public sealed class RuleCollectionTests
     public void ARuleCanUseASummaryAsASource()
     {
         using var world = World();
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         project.Rules.Add(new WorldRule { Id = "stand", Name = "Állomány", Scope = "tree", Enabled = true,
             Effects = { new() { Target = "stressYears", Mode = "set", Formula = "tile.trees.count" } } });
         world.QueueRuleProject(project); world.ExecutePendingCommands();

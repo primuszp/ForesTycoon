@@ -7,7 +7,7 @@ public sealed class InitialForestCoverTests
     [InlineData(42, 6)] [InlineData(7, 6)] [InlineData(42, 16)] [InlineData(7, 16)]
     public void AGeneratedMapGrowsWoodsAndClearingsOnLowlandsAndHillsAlike(int seed, int relief)
     {
-        var project = GameWorld.DefaultRuleProject(); project.Algorithms = null;
+        var project = GameWorld.DefaultRuleProject();
         project.World = GameWorld.DefaultScenario(seed, 64); project.World.MaxHeight = relief;
         project.World.ElevationZones = ElevationZoneDefinition.Defaults(relief);
         using var world = WorldLoader.CreateProject(project);
@@ -31,7 +31,7 @@ public sealed class InitialForestCoverTests
     [InlineData(42)] [InlineData(3)]
     public void ZonesShapeTheNaturalInitialForest(int seed)
     {
-        var project = GameWorld.DefaultRuleProject(); project.Algorithms = null;
+        var project = GameWorld.DefaultRuleProject();
         project.World = GameWorld.DefaultScenario(seed, 64); project.World.MaxHeight = 16;
         project.World.ElevationZones = ElevationZoneDefinition.Defaults(16);
         using var world = WorldLoader.CreateProject(project);

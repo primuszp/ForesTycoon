@@ -65,10 +65,12 @@ namespace ForesTycoon.Editor
                 Numbers, (key, id, value) => RuleNumbers.Set(document, key, id, value), Usage, OpenUser));
             if (modelPath == null) return;
             string path = Path.GetFullPath(modelPath);
-            projectPath = ProjectPaths.PublishedPath(path);
+            // The game's opening scene keeps the separate link to the running game's rules.
+            bool openingScene = !explicitProject && path == scenePath;
+            if (!openingScene) projectPath = ProjectPaths.PublishedPath(path);
             try {
             pendingProject = workflow.ReadSource(path);
-            if (explicitProject) {
+            if (explicitProject || openingScene) {
                 pendingProject.World ??= GameWorld.DefaultScenario();
                 pendingScenePath = path;
             }

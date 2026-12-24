@@ -246,7 +246,7 @@ sealed partial class Viewport
         foreach (var line in haulOwner.Railways)
             if (!order.Direct && haulOwner.StackAt(line.From) is { } stop && (order.StackId <= 0 || order.StackId == stop.Id) &&
                 (order.MillTile < 0 || order.MillTile == line.To))
-                Carrier(FleetVehicleType.Train, stop.Id, $"→ #{line.To} · {RailLine.Capacity:0} m³");
+                Carrier(FleetVehicleType.Train, stop.Id, $"→ #{line.To} · {haulOwner.TrainCapacity(line):0} m³");
         if (haulOwner.Trucks.Count == 0 && haulOwner.Railways.Count == 0 && !haulOwner.Machines.Exists(m => m.Kind == ForestMachineKind.Forwarder))
             ImGui.TextDisabled("A telephelyen vásárolhatsz szállítójárművet.");
         foreach (var t in haulOwner.Trucks)

@@ -13,44 +13,45 @@ namespace ForesTycoon
     partial class SimulationWorld : IDisposable
     {
         /// <summary>The ground model, independent of its presentation.</summary>
-        private TerrainMap map;
-        private WildlifeSystem wildlife = new WildlifeSystem();
-        private ForestTransport transport;
+        private ref TerrainMap map => ref state.Map;
+        private ref WildlifeSystem wildlife => ref state.Wildlife;
+        private ref ForestTransport transport => ref state.Transport;
         internal ForestryLogistics Logistics => transport?.Logistics;
-        private WorldCommandQueue commands = new WorldCommandQueue();
-        private WorldSystemCollection systems = new WorldSystemCollection();
-        private List<WorldCommandRecord> commandJournal = new List<WorldCommandRecord>();
+        private ref WorldCommandQueue commands => ref state.Commands;
+        private ref WorldSystemCollection systems => ref state.Systems;
+        private ref List<WorldCommandRecord> commandJournal => ref state.Journal;
         private VehicleSystem vehicles => transport.Vehicles;
-        private WorldEffectSystem effects;
-        private DisasterSystem disasters;
+        private ref WorldEffectSystem effects => ref state.Effects;
+        private ref DisasterSystem disasters => ref state.Disasters;
         /// <summary>Storm windthrow, forest fire, insect outbreaks and the fire trucks.</summary>
         internal DisasterSystem Disasters => disasters;
-        private Ecosystem ecosystem;
+        private ref Ecosystem ecosystem => ref state.Ecosystem;
         // Immutable species snapshot used by this world's update and presentation.
-        private object worldSpecies;
-        private ForesTycoon.Rules.SpeciesDefinition[] worldSpeciesDefinitions;
+        private ref object worldSpecies => ref state.Species;
+        private ref ForesTycoon.Rules.SpeciesDefinition[] worldSpeciesDefinitions => ref state.SpeciesDefinitions;
         internal T WithSpecies<T>(Func<T> action) => ForestSpeciesBook.WithContext(worldSpecies, action);
         private ForestSystem forest => ecosystem.Forest;
         private TimberCargoSystem timberCargo => transport.Cargo;
-        private ulong worldTick;
+        private ref ulong worldTick => ref state.Tick;
         internal EnvironmentSystem Environment => ecosystem.Environment;
         internal SoilLandscape Soils => ecosystem.Soils;
-        private ForestryActionResult lastForestryAction;
+        private ref ForestryActionResult lastForestryAction => ref state.LastForestryAction;
         /// <summary>Money spent on building and repairing, thousand forints.</summary>
-        internal double Expenses { get; private set; }
-        private double roadWeatherSeconds;
+        internal double Expenses { get => state.Expenses; private set => state.Expenses = value; }
+        private ref double roadWeatherSeconds => ref state.RoadWeatherSeconds;
         /// <summary>Audio events and positions published together at the last completed tick boundary.</summary>
-        internal System.Collections.Generic.IReadOnlyList<ActorSoundSample> MachineSoundSnapshot { get; private set; } = System.Array.Empty<ActorSoundSample>();
+        internal IReadOnlyList<ActorSoundSample> MachineSoundSnapshot { get => state.MachineSounds; private set => state.MachineSounds = value; }
         /// <summary>
         /// Vehicle time per calendar time. As in Transport Tycoon, vehicles outrun the calendar: a year lasts an hour at the
         /// viewport's slow 1× (a quarter simulated second per real second), and at 16 one fleet still clears an ordinary
         /// compartment in three winters. Vehicles then move at four times real speed on the screen.
         /// </summary>
         internal const double VehicleTimeScale = 16;
-        private ForestryAreaSummary lastForestryArea;
+        private ref ForestryAreaSummary lastForestryArea => ref state.LastForestryArea;
         internal TerrainMap Map => map;
         internal bool HasPresentation => SceneResources?.Attached == true;
-        private bool disposed, faulted;
+        private bool disposed;
+        private ref bool faulted => ref state.Faulted;
         internal bool IsFaulted => faulted;
 
         protected void EnsureAvailable(bool allowFaulted = false)
@@ -168,7 +169,7 @@ namespace ForesTycoon
         public int MapTileColumns => map.Settings.TileColumns;
         public ForestPattern InitialForestPattern => map.Settings.ForestPattern;
         public ulong SimulationTick => worldTick;
-        internal ulong LastLoadReplayedTicks { get; private set; }
+        internal ulong LastLoadReplayedTicks { get => state.ReplayedTicks; private set => state.ReplayedTicks = value; }
         public int ExecutePendingCommands()
         {
             SimulationWork.RequireSynchronousContext();
@@ -357,8 +358,10 @@ namespace ForesTycoon
             }
             if (ruleEngine.StepPending) {
                 foreach (int unit in ruleEngine.ContinueWork(this)) yield return unit;
+                // Completing the forest edits can start event rules, which clear the engine's flag.
+                bool networkChanged = ruleEngine.NetworkChanged;
                 foreach (int unit in forest.CompleteRuleEditsWork(forest.ForestYear)) yield return unit;
-                if (ruleEngine.NetworkChanged) {
+                if (networkChanged || ruleEngine.NetworkChanged) {
                     foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile)) yield return unit;
                 }
             }
@@ -400,7 +403,6 @@ namespace ForesTycoon
             if (HasPresentation) candidate.SceneResources.Attach();
             Adopt(candidate);
             LastRuleSample = "Még nem történt közúti áthaladás.";
-            LastLoadReplayedTicks = 0;
         }
 
         public void Save(Stream destination, double tickRate = 30.0) =>
@@ -423,22 +425,19 @@ namespace ForesTycoon
             };
         }
 
-        public void Load(Stream source, bool allowAlgorithmMigration = false)
+        public void Load(Stream source)
         {
             EnsureAvailable(allowFaulted: true);
             VerifyPresentationAccess();
             var save = WorldSaveSerializer.Read(source);
-            using var candidate = RestoreCandidate(save, allowAlgorithmMigration, default);
+            using var candidate = RestoreCandidate(save, default);
             if (HasPresentation) candidate.SceneResources.Attach();
             AdoptRestored(candidate, preserveBoundaryActions: false);
         }
 
-        private SimulationWorld RestoreCandidate(WorldSaveData save, bool migrate, System.Threading.CancellationToken cancellation)
+        private SimulationWorld RestoreCandidate(WorldSaveData save, System.Threading.CancellationToken cancellation)
         {
             save.ValidateReplay();
-            if (!migrate) RequireAlgorithmRuntime(save.Checkpoint?.Algorithms);
-            else if (save.Checkpoint == null || save.Checkpoint.Tick != save.Tick || save.Checkpoint.PendingCommands != 0)
-                throw new InvalidOperationException("Algoritmusváltáshoz aktuális, függő parancs nélküli állapotmentés szükséges.");
             cancellation.ThrowIfCancellationRequested();
             var candidate = CreateCandidate(CreateMap(save.Terrain.ToSettings(), save.ForestYearSeconds),
                 save.ForestYearSeconds, save.SoilModel.ToDefinition(), save.Climate);
@@ -449,7 +448,6 @@ namespace ForesTycoon
                     candidate.RestoreCheckpoint(save.Checkpoint, cancellation);
                     candidate.ReplayTail(save, cancellation);
                 }
-                if (migrate) candidate.algorithmGraphs = AlgorithmRuntimeManifest.CurrentReference;
                 foreach (var record in save.Commands) candidate.commandJournal.Add(record);
                 candidate.LastLoadReplayedTicks = candidate.worldTick - (save.Checkpoint?.Tick ?? 0);
                 return candidate;
@@ -460,13 +458,16 @@ namespace ForesTycoon
         {
             Adopt(candidate, preserveBoundaryActions);
             LastRuleSample = "Betöltött szabálymodell; várakozás a következő áthaladásra.";
-            LastLoadReplayedTicks = candidate.LastLoadReplayedTicks;
         }
 
+        /// <summary>
+        /// Takes over the candidate's whole state in one step; the candidate leaves with the old one and disposes it.
+        /// What stays with the world is its host: presentation, queued requests and event subscribers.
+        /// </summary>
         private void Adopt(SimulationWorld candidate, bool preserveBoundaryActions = false)
         {
             CancelRuleExport();
-            updateWork?.Dispose(); updateWork = null;
+            DropRunningWork();
             if (!preserveBoundaryActions) {
                 DisposeGenerationWork();
                 generationInputs.Clear();
@@ -476,50 +477,17 @@ namespace ForesTycoon
                 CancelQueuedGenerationRequests();
                 activeGenerationRequest?.Complete(null);
             }
-            (map, candidate.map) = (candidate.map, map);
+            (state, candidate.state) = (candidate.state, state);
             SceneResources?.ExchangeResources(candidate.SceneResources);
-            (ecosystem, candidate.ecosystem) = (candidate.ecosystem, ecosystem);
-            (wildlife, candidate.wildlife) = (candidate.wildlife, wildlife);
-            (transport, candidate.transport) = (candidate.transport, transport);
-            (effects, candidate.effects) = (candidate.effects, effects);
-            (disasters, candidate.disasters) = (candidate.disasters, disasters);
             disasters.Owner = this; candidate.disasters.Owner = candidate;
-            (systems, candidate.systems) = (candidate.systems, systems);
-            (commands, candidate.commands) = (candidate.commands, commands);
-            (commandJournal, candidate.commandJournal) = (candidate.commandJournal, commandJournal);
-            (trafficPassages, candidate.trafficPassages) = (candidate.trafficPassages, trafficPassages);
-            (activePassage, candidate.activePassage) = (candidate.activePassage, activePassage);
+            ruleValues.World = this; candidate.ruleValues.World = candidate;
             BindWorldQueries();
-            ruleProjectName = candidate.ruleProjectName; ruleProjectWorld = candidate.ruleProjectWorld;
-            SceneProblems.Clear(); SceneProblems.AddRange(candidate.SceneProblems);
-            algorithmGraphs = candidate.algorithmGraphs;
-            Presentation = candidate.Presentation; MachineSoundSnapshot = candidate.MachineSoundSnapshot;
-            worldSpecies = candidate.worldSpecies;
-            worldSpeciesDefinitions = candidate.worldSpeciesDefinitions;
-            ruleEngine = candidate.ruleEngine;
-            dynamics = candidate.dynamics;
-            behaviorPolicy = candidate.behaviorPolicy;
-            ruleValues = candidate.ruleValues; ruleValues.World = this;
             BindBehaviors();
-            Expenses = candidate.Expenses;
-            roadMaintenance = candidate.roadMaintenance;
-            roadWeatherSeconds = candidate.roadWeatherSeconds;
-            // A freshly restored candidate never has a day in flight; its enumerator would close over the candidate anyway.
-            forestWork?.Dispose(); forestWork = null; forestDebtSeconds = candidate.forestDebtSeconds;
-            pendingForestRateRefresh = candidate.pendingForestRateRefresh;
             ClearRuleViews();
             BindRoadRules();
-            ApplyTuning(candidate.Tuning, preserveTruck: true);
+            ApplyTuning(Tuning, preserveTruck: true);
             foreach (var vehicle in vehicles.Vehicles) { vehicle.RoadState = vehicles.RoadState; vehicle.Passage = vehicles.Passage; }
-            Calendar = candidate.Calendar;
-            worldTick = candidate.worldTick;
-            lastForestryAction = candidate.lastForestryAction;
-            lastForestryArea = candidate.lastForestryArea;
-            estateYear = candidate.estateYear; YearClosing = candidate.YearClosing;
-            publishedCoverage = candidate.publishedCoverage;
-            connectedCompartments = candidate.connectedCompartments;
             LastUpdateProfile = default;
-            faulted = candidate.faulted;
         }
 
         private void Replay(WorldSaveData save, System.Threading.CancellationToken cancellation)
@@ -548,7 +516,7 @@ namespace ForesTycoon
             if (disposed) yield break;
             VerifyPresentationAccess();
             CancelRuleExport();
-            updateWork?.Dispose(); updateWork = null; tickBoundaryActions.Clear();
+            DropRunningWork(); tickBoundaryActions.Clear();
             DisposeGenerationWork(); commands.Clear();
             CancelQueuedGenerationRequests();
             activeGenerationRequest?.Complete(null);

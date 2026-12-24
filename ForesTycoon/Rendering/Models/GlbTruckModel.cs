@@ -153,7 +153,7 @@ namespace ForesTycoon
                     RenderDevice.SetModel(local*(rigFrames?.Tractor ?? transform));
                     var visuals = RenderDevice.Visuals;
                     SurfaceKind previousKind = visuals?.Kind ?? SurfaceKind.Vehicle;
-                    if (visuals != null) visuals.Kind = part.Category == "cargo" ? SurfaceKind.LogCargo : part.Category == "wheel" ? SurfaceKind.Rubber : SurfaceKind.Vehicle;
+                    if (visuals != null) visuals.Kind = part.Category == "cargo" ? SurfaceKind.Cargo : part.Category == "wheel" ? SurfaceKind.Rubber : SurfaceKind.Vehicle;
                     try {
                         part.Buffer.DrawArray();
                         if (outlineWidth > 0 && visuals?.Active == true && !visuals.ShadowPass)

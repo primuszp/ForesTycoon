@@ -157,8 +157,8 @@ public sealed class GraphicsBackendTests
         var backend = new RecordingGraphicsBackend();
         var a = new RenderEnvironment(backend); var b = new RenderEnvironment(new RecordingGraphicsBackend());
         using (a.Activate()) {
-            using var buffer = new VertexBuffer(PrimitiveTopology.Triangles);
-            using var pages = buffer.UploadForestPages(new(), new()).GetEnumerator();
+            using var buffer = new ForestMesh(new RecordingForestMesh(backend));
+            using var pages = buffer.UploadPages(new(), new()).GetEnumerator();
             Assert.True(pages.MoveNext()); Assert.Equal(1, backend.UploadedPages);
             using (b.Activate()) {
                 Assert.Throws<InvalidOperationException>(() => pages.MoveNext());
@@ -374,22 +374,18 @@ public sealed class GraphicsBackendTests
         { Topology = topology; Vertices = vertices.ToArray(); }
         public IGeometryBufferBackend CreateGeometryBuffer(PrimitiveTopology topology)
         { BufferRequest = topology; LiveBuffers++; return new RecordingGeometryBuffer(this); }
-        public IForestStateBuffer CreateForestStateBuffer() => new RecordingForestStateBuffer();
         public RenderStateScope CreateStateScope() => new RecordingStateScope();
         public IPostProcessBackend CreatePostProcess() => throw new NotSupportedException();
         public void Dispose() => Disposals++;
     }
 
-    private sealed class RecordingGeometryBuffer : IGeometryBufferBackend
+    private class RecordingGeometryBuffer : IGeometryBufferBackend
     {
-        private readonly RecordingGraphicsBackend owner;
+        private protected readonly RecordingGraphicsBackend owner;
         private bool disposed;
         internal RecordingGeometryBuffer(RecordingGraphicsBackend owner) => this.owner = owner;
         private Vertex[] vertices = [];
         public ReadOnlySpan<Vertex> CpuVertices => vertices;
-        public float ForestElapsedYears { get; set; }
-        public float ForestCurrentYear { get; set; }
-        public IForestStateBuffer ForestState { get; set; } = null!;
         public void SetData(Vertex[] data, bool retainCpuCopy)
         {
             if (owner.FailUploads) throw new IOException("Injected resource allocation failure.");
@@ -397,15 +393,6 @@ public sealed class GraphicsBackendTests
             vertices = retainCpuCopy ? data.ToArray() : [];
         }
         public void SetElements(uint[] data) { }
-        public void SetForestGrowth(ForestVertexGrowth[] data) { }
-        public IEnumerable<bool> UploadForestPages(MeshPages<Vertex> data, ForestGrowthRuns growth)
-        {
-            if (owner.FailUploads) throw new IOException("Injected resource allocation failure.");
-            owner.UploadedPages++;
-            yield return true;
-            owner.UploadedPages++;
-            yield return true;
-        }
         public void DrawArray(bool useGeometryShader) { }
         public void DrawRange(int first, int count, bool useGeometryShader) => owner.RangeVerticesDrawn += count;
         public void DrawElements() { }
@@ -417,9 +404,19 @@ public sealed class GraphicsBackendTests
         }
     }
 
-    private sealed class RecordingForestStateBuffer : IForestStateBuffer
+    private sealed class RecordingForestMesh : RecordingGeometryBuffer, IForestMeshBackend
     {
-        public void SetData(Vector4[] data, int count) { }
-        public void Dispose() { }
+        internal RecordingForestMesh(RecordingGraphicsBackend owner) : base(owner) { }
+        public float ElapsedYears { get; set; }
+        public float CurrentYear { get; set; }
+        public IForestStateBuffer State { get; set; } = null!;
+        public void SetGrowth(ForestVertexGrowth[] data) { }
+        public IEnumerable<bool> UploadPages(MeshPages<Vertex> data, ForestGrowthRuns growth)
+        {
+            owner.UploadedPages++;
+            yield return true;
+            owner.UploadedPages++;
+            yield return true;
+        }
     }
 }

@@ -16,7 +16,7 @@ internal sealed class MotionRules : IDisposable
 
     internal MotionRules(RuleProject project)
     {
-        var rules = project.Clone(); rules.World = null; rules.Algorithms = null;
+        var rules = project.Clone(); rules.World = null;
         compiled = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(9, 42), (_, _) => 4), EcologyTime.DefaultGameSecondsPerYear,
             SoilLandscapeDefinition.Default, ClimateDefinition.Default, deferRules: true);
         try { compiled.QueueRuleProject(rules); compiled.ExecutePendingCommands(); }
@@ -255,7 +255,7 @@ internal sealed class MotionTrial : IDisposable
         Rail(logistics.PlanTrack(84, 198, RoadBend.VFirst)); Rail(logistics.PlanTrack(198, 197));
         Rail(logistics.PlanStation(84, landing)); Rail(logistics.PlanStation(197, mill));
         if (Motion == TrialMotion.Switch) { Rail(logistics.PlanTrack(150, 147)); Rail(logistics.PlanStation(147, branch)); }
-        if (loaded) fill(logistics.StackAt(Rails.From), RailLine.Capacity);
+        if (loaded) fill(logistics.StackAt(Rails.From), logistics.TrainCapacity(Rails));
         else Rails.Returning = true;
         Rails.Running = true;
     }

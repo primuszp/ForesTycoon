@@ -17,7 +17,7 @@ public sealed class RuleWorldExportTests
             string statusPath = path + ".project-status.json";
             var project = world.RuleProjectDocument;
             RuleProject.WriteAtomic(path, project.ToJson());
-            var link = new RuleProjectLink(path, adoptRunning: true, bootstrapAlgorithms: false);
+            var link = new RuleProjectLink(path, adoptRunning: true);
             link.Poll(world, 0, allowAutomaticWorldExport: false);
 
             project.Name = "Applied publication";
@@ -65,7 +65,7 @@ public sealed class RuleWorldExportTests
         try {
             using var world = World(); string path = Path.Combine(directory, "project.json");
             RuleProject.WriteAtomic(path, world.RuleProjectDocument.ToJson());
-            var link = new RuleProjectLink(path, adoptRunning: true, bootstrapAlgorithms: false);
+            var link = new RuleProjectLink(path, adoptRunning: true);
             // Cross several of the old three-second automatic export deadlines.
             for (int second = 0; second < 12; second++) {
                 link.Poll(world, 1, allowAutomaticWorldExport: false);
@@ -120,7 +120,7 @@ public sealed class RuleWorldExportTests
         try {
             using var world = World(); string path = Path.Combine(directory, "project.json");
             RuleProject.WriteAtomic(path, world.RuleProjectDocument.ToJson());
-            var link = new RuleProjectLink(path, adoptRunning: true, bootstrapAlgorithms: false);
+            var link = new RuleProjectLink(path, adoptRunning: true);
             link.Poll(world, 0);
             Assert.True(world.RuleExportPending); Assert.True(link.ExportPending);
             Assert.False(File.Exists(path + ".world.json"));
@@ -141,7 +141,7 @@ public sealed class RuleWorldExportTests
         try {
             using var world = World(); string path = Path.Combine(directory, "project.json");
             RuleProject.WriteAtomic(path, world.RuleProjectDocument.ToJson());
-            var link = new RuleProjectLink(path, adoptRunning: true, bootstrapAlgorithms: false);
+            var link = new RuleProjectLink(path, adoptRunning: true);
             link.Poll(world, 0); world.ContinueCommands(1); Assert.True(world.RuleExportPending);
             world.Regenerate(TerrainSettings.Default.WithNodeSize(17, 43));
             Assert.False(world.RuleExportPending);
@@ -170,7 +170,7 @@ public sealed class RuleWorldExportTests
             using var world = World(); string path = Path.Combine(directory, "project.json");
             RuleProject.WriteAtomic(path, world.RuleProjectDocument.ToJson());
             Directory.CreateDirectory(path + ".world.json");
-            var link = new RuleProjectLink(path, adoptRunning: true, bootstrapAlgorithms: false);
+            var link = new RuleProjectLink(path, adoptRunning: true);
             link.Poll(world, 0); await FinishExport(world, link);
             Assert.NotNull(link.Error); Assert.False(world.IsFaulted);
             Assert.Empty(Directory.GetFiles(directory, "*.tmp"));

@@ -15,11 +15,10 @@ namespace ForesTycoon
     /// <summary>Insect population of a tile, relative to the defoliation threshold, and its natural enemies.</summary>
     internal readonly record struct PestCell(float Density, float Enemies);
 
-    internal sealed class FireTruck
+    internal sealed class FireTruck : ServiceCar
     {
-        internal int Id, Home, Tile, Target = -1, PathIndex;
-        internal int[] Path = Array.Empty<int>();
-        internal double Progress, Water;
+        internal int Id, Home, Target = -1;
+        internal double Water;
         internal FireTruckPhase Phase;
     }
 
@@ -49,6 +48,10 @@ namespace ForesTycoon
         internal IReadOnlyDictionary<int, FireCell> Fires => fires;
         internal IReadOnlyDictionary<int, double> Scorched => scorched;
         internal IReadOnlyList<FireTruck> Trucks => trucks;
+        /// <summary>The share of the running operational step that has passed; the fire engines are drawn and met there.</summary>
+        internal float StepPhase(double ahead = 0) => (float)Math.Clamp((accumulated + ahead * world.EffectiveCalendarSpeed) / StepSeconds, 0, 1);
+        internal IEnumerable<(ServiceCar Car, float Phase)> EnginesUnderWay() =>
+            from truck in trucks where truck.Phase is FireTruckPhase.Driving or FireTruckPhase.Returning && truck.Path.Length > 1 select ((ServiceCar)truck, StepPhase());
         internal int WindthrownTrees { get; private set; }
         internal int SnowBrokenTrees { get; private set; }
         // Presentation only: where trees fell lately, for the dust puff. Not saved; a reload simply shows no dust.
@@ -358,9 +361,7 @@ namespace ForesTycoon
 
         private void SetRoute(FireTruck truck, FireTruckPhase phase, int target, int[] path)
         {
-            truck.Path = path ?? Array.Empty<int>();
-            truck.PathIndex = 0;
-            truck.Progress = 0;
+            truck.Follow(path);
             truck.Target = target;
             truck.Phase = phase;
             Revision++;
@@ -410,6 +411,7 @@ namespace ForesTycoon
         {
             foreach (var truck in trucks) {
                 yield return 1;
+                truck.Motion.Begin();
                 if (truck.Phase == FireTruckPhase.Parked) continue;
                 if (truck.Phase == FireTruckPhase.Fighting) {
                     double reach = Tuning[Tune.FireTruckReach] + .5;
@@ -425,18 +427,11 @@ namespace ForesTycoon
                     foreach (int unit in ReplanWork(truck)) yield return unit;
                     continue;
                 }
-                truck.Progress += Tuning[Tune.FireTruckSpeed] * StepSeconds * Tuning[Tune.VehicleTimeScale];
-                while (truck.PathIndex < truck.Path.Length - 1) {
-                    if (!world.Logistics.FireLinkOpen(truck.Tile, truck.Path[truck.PathIndex + 1])) {
-                        foreach (int unit in ReplanWork(truck)) yield return unit;
-                        break;
-                    }
-                    if (truck.Progress < 1) break;
-                    truck.Progress -= 1;
-                    truck.Tile = truck.Path[++truck.PathIndex];
+                if (!world.Logistics.DriveCar(truck, Tuning[Tune.FireTruckSpeed], StepSeconds * Tuning[Tune.VehicleTimeScale], world.Logistics.FireLinkOpen)) {
+                    foreach (int unit in ReplanWork(truck)) yield return unit;
+                    continue;
                 }
-                if (truck.Path.Length == 0 || truck.PathIndex < truck.Path.Length - 1) continue;
-                truck.Progress = 0;
+                if (!truck.AtEnd) continue;
                 if (truck.Phase == FireTruckPhase.Returning) {
                     truck.Phase = FireTruckPhase.Parked;
                     truck.Water = Tuning[Tune.FireTruckWater];
@@ -552,7 +547,7 @@ namespace ForesTycoon
             scorched.Select(s => new ScorchCheckpoint(s.Key, s.Value)).ToArray(),
             Enumerable.Range(0, pests.Length).Where(t => pests[t] != new PestCell((float)Endemic, 0) || defoliation[t] != 0)
                 .Select(t => new PestCheckpoint(t, pests[t].Density, pests[t].Enemies, defoliation[t])).ToArray(),
-            trucks.Select(t => new FireTruckCheckpoint(t.Id, t.Home, t.Tile, t.Target, t.PathIndex, t.Path.ToArray(), t.Progress, t.Water, t.Phase)).ToArray(),
+            trucks.Select(t => new FireTruckCheckpoint(t.Id, t.Home, t.Tile, t.Target, t.PathIndex, t.Path.ToArray(), t.Progress, t.Water, t.Phase, t.Motion.Speed)).ToArray(),
             WindthrownTrees, BurnedTiles, InsectKilledTrees, SnowBrokenTrees, forcedSnowLoad, BurnedVolume, BurnedValue);
 
         internal void Restore(DisasterCheckpoint state)
@@ -574,9 +569,9 @@ namespace ForesTycoon
             }
             foreach (var t in state.Trucks) {
                 CheckpointGuard.Require(t.Path != null && t.PathIndex >= 0 && t.PathIndex <= Math.Max(0, t.Path.Length - 1) && Enum.IsDefined(t.Phase)
-                    && (uint)t.Tile < (uint)TileCount && double.IsFinite(t.Water) && t.Water >= 0, "fire truck");
-                trucks.Add(new FireTruck { Id = t.Id, Home = t.Home, Tile = t.Tile, Target = t.Target, PathIndex = t.PathIndex, Path = t.Path.ToArray(),
-                    Progress = t.Progress, Water = t.Water, Phase = t.Phase });
+                    && (uint)t.Tile < (uint)TileCount && double.IsFinite(t.Water) && t.Water >= 0 && t.Progress is >= 0 and <= 1 && t.Speed is >= 0 and <= 10, "fire truck");
+                trucks.Add(new FireTruck { Id = t.Id, Home = t.Home, Tile = t.Tile, Target = t.Target, Path = t.Path.ToArray(),
+                    Motion = new() { Position = t.PathIndex + t.Progress, Previous = t.PathIndex + t.Progress, Speed = t.Speed }, Water = t.Water, Phase = t.Phase });
             }
             WindthrownTrees = state.WindthrownTrees; BurnedTiles = state.BurnedTiles; InsectKilledTrees = state.InsectKilledTrees;
             CheckpointGuard.Require(double.IsFinite(state.ForcedSnowLoad) && state.ForcedSnowLoad >= 0, "snow load");

@@ -72,6 +72,7 @@ namespace ForesTycoon
                 value.BehaviorDepart = null; // Departure is entirely evaluated by loading.depart, including controller requests.
                 value.ForwarderAt = ForwarderAt;
                 value.Machines = Machines;
+                value.ServiceCars = ServiceCarPoints;
                 value.SourceStock = v => AvailableFor(TruckOf(v));
             }
         }

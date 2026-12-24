@@ -62,7 +62,7 @@ internal sealed class SoundBookView(PresentationSession session, EditorPageConte
         StopAudio(); error = null;
         try {
             playback = new OpenAlPlayback();
-            player = new OpenAlOneShotOutput(playback, AudioContent.Root, _ => { }, AudioContent.MaxTrackBytes);
+            player = new OpenAlOneShotOutput(playback, file => AudioContent.Read(AudioContent.Root, file, AudioContent.MaxTrackBytes), _ => { });
             player.Play(file, (float)gain * .7f, null); playing = file;
         }
         catch (Exception e) when (e is InvalidOperationException or DllNotFoundException or EntryPointNotFoundException or TypeInitializationException) { StopAudio(); error = "Nincs hangeszköz: " + e.Message; }

@@ -10,7 +10,7 @@ namespace ForesTycoon.Editor;
 internal sealed partial class RuleEditorView
 {
     private string scenePath { get => workflow.ScenePath; set => workflow.ScenePath = value; }
-    private string scenePathEdit;
+    private string scenePathEdit, overwriteScene;
     private readonly WorldLoadSession savedPreview = new();
 
     private bool EditingGameScene => WorldLoader.OpeningScenePath() is string game && Path.GetFullPath(scenePath) == Path.GetFullPath(game);
@@ -18,10 +18,10 @@ internal sealed partial class RuleEditorView
     /// <summary>The Jelenet button and its menu; Ctrl+O opens it.</summary>
     private void SceneMenu(GameWorld world)
     {
-        if (ImGui.Button("Jelenet…") || ImGui.GetIO().KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.O)) { scenePathEdit = scenePath; ImGui.OpenPopup("scene-menu"); }
+        if (ImGui.Button("Jelenet…") || ImGui.GetIO().KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.O)) { scenePathEdit = scenePath; overwriteScene = null; ImGui.OpenPopup("scene-menu"); }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Megnyitás, mentés, mentés másként · Ctrl+O");
         if (!ImGui.BeginPopup("scene-menu")) return;
-        ImGui.BeginDisabled(savingScene || publishing);
+        ImGui.BeginDisabled(savingScene);
         string gameScene = WorldLoader.OpeningScenePath();
         EditorStyle.Section("Aktív jelenet");
         ImGui.TextUnformatted(Path.GetFullPath(scenePath));
@@ -45,9 +45,11 @@ internal sealed partial class RuleEditorView
         ImGui.EndDisabled();
         ImGui.SameLine();
         if (ImGui.Button("Mentés másként", new Vec2(140, 0))) {
-            Try(() => SaveScene(world, scenePathEdit));
-            ImGui.CloseCurrentPopup();
+            if (OverwritesOtherScene(scenePathEdit) && overwriteScene != scenePathEdit) overwriteScene = scenePathEdit;
+            else { overwriteScene = null; Try(() => SaveScene(world, scenePathEdit)); ImGui.CloseCurrentPopup(); }
         }
+        if (overwriteScene != null && overwriteScene == scenePathEdit)
+            EditorStyle.Text(HudTheme.AmberAccent, "Ezen a helyen már van egy másik jelenet. A felülíráshoz nyomd meg újra a „Mentés másként” gombot.");
 
         EditorStyle.Section("Játékmentés a tesztvilágban");
         ImGui.SetNextItemWidth(520);
@@ -78,7 +80,7 @@ internal sealed partial class RuleEditorView
 
     internal void OpenSavedPreview(GameWorld world, string path)
     {
-        if (!savedPreview.Start(world, path, SaveRuntimePolicy.MigrateForeign)) return;
+        if (!savedPreview.Start(world, path)) return;
         mapEditor.CancelMapGesture();
         message = "A mentett birtok betöltése folyamatban.";
     }
@@ -117,6 +119,10 @@ internal sealed partial class RuleEditorView
         ApplyScenario(world, "Új jelenet. A Jelenet menüben választhatsz mentési helyet.");
     }
 
+    /// <summary>Saving here would replace a file that is not the open scene.</summary>
+    internal bool OverwritesOtherScene(string path) => !string.IsNullOrWhiteSpace(path) && File.Exists(path) &&
+        !string.Equals(Path.GetFullPath(path), Path.GetFullPath(scenePath), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
     private void SaveScene(GameWorld world, string destination = null, RuleProject snapshot = null)
     {
         CompleteEdits();
@@ -128,7 +134,7 @@ internal sealed partial class RuleEditorView
         CompleteEdits(); RequireSavedScene();
         var operation = workflow.OpenScene(path, Runtime(world), project => {
             ActivateProject(world, project);
-            RequestPreviewBuild(world, EditorDocument.ForSandbox(project));
+            RequestPreviewBuild(world, project.Clone());
         });
         scenarioBuilt = true;
         ApplyWorkflowResult(operation);

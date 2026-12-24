@@ -139,6 +139,7 @@ namespace ForesTycoon.OpenGl
             int shader = ShadowPass ? depthProgram :
                 RenderDevice.LodRange == Vector2.UnitY && materialPrograms.TryGetValue(materialKind, out int material) ? material : program;
             GL.UseProgram(shader);
+            OpenGlForestUniforms.Neutral(shader);
             if (shader == program) GL.Uniform2(GlProgram.Uniform(shader, "lod_range"), RenderDevice.LodRange);
             Matrix4 model = RenderDevice.Model;
             Matrix4 camera = ShadowPass ? lightMatrix : RenderDevice.ViewProjection;
@@ -328,7 +329,7 @@ float shadow(vec3 n) {
         + left.x * right.y * texture(shadow_map, vec3(a.x, b.y, z))
         + right.x * right.y * texture(shadow_map, vec3(b, z))) / 9.0;
 }
-" + OpenGlBarkShader.Noise + OpenGlWeatherShading.Functions + OpenGlBarkShader.Pattern + OpenGlModelSurface.Functions + @"
+" + OpenGlNoiseShader.Noise + OpenGlWeatherShading.Functions + OpenGlBarkShader.Pattern + OpenGlModelSurface.Functions + @"
 vec3 foliagePattern(int code, vec3 c, vec3 w, vec3 n){
     // Species-specific, mipmapped leaf/needle clusters. Triplanar sampling follows the
     // whole rounded crown without UV seams; geometry keeps its original silhouette.

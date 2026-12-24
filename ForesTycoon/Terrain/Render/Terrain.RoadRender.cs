@@ -40,7 +40,7 @@ namespace ForesTycoon
 
                 foreach (RoadPaving paving in new[] { RoadPaving.Asphalt, RoadPaving.Macadam, RoadPaving.Dirt })
                 {
-                    if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = paving == RoadPaving.Asphalt ? SurfaceKind.Road : paving == RoadPaving.Macadam ? SurfaceKind.Macadam : SurfaceKind.SkidTrail;
+                    if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = paving == RoadPaving.Asphalt ? SurfaceKind.Road : paving == RoadPaving.Macadam ? SurfaceKind.Macadam : SurfaceKind.Track;
                     DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
                     {
                         foreach (Tile tile in VisibleNetwork.Roads)
@@ -53,7 +53,7 @@ namespace ForesTycoon
                 }
 
                 // Potholes and ruts on worn tiles: darker patches that grow with the damage.
-                if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = SurfaceKind.SkidTrail;
+                if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = SurfaceKind.Track;
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
                 {
                     foreach (Tile tile in VisibleNetwork.Roads)

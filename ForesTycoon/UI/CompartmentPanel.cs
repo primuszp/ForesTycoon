@@ -80,6 +80,40 @@ internal sealed class CompartmentPanel
         Lines(Selection.DraftOutline, 0xff80e4ff, 2);
     }
 
+    /// <summary>Why a compartment order cannot be given now, or null. The card on the terrain and this panel both ask here,
+    /// with the seasons and rest the command itself checks. Felling seasons only bind a guided estate.</summary>
+    internal static string Blocked(GameWorld world, ForestCompartment parcel, CompartmentWork work)
+    {
+        var l = world.Logistics;
+        var access = l.AccessOf(parcel);
+        if (access.Entrance < 0) return "Nincs út a részlethez · építs utat vagy közelítőnyomot a határáig";
+        if (l.SupervisionActive && !access.Connected) return "Az erdész ezen az úton nem éri el a részletet.";
+        bool guided = world.Tuning[Tune.ForestWorkReach] > 0;
+        var seasons = ForestYearSurvey.Seasons(world);
+        string Felling(WorkSeason season) => guided ? WorkSeasons.Closed(season) : null;
+        switch (work) {
+            case CompartmentWork.Plant: return WorkSeasons.Closed(seasons.Plant);
+            case CompartmentWork.Tend: return WorkSeasons.Closed(seasons.Care);
+            case CompartmentWork.Thin or CompartmentWork.ApplyTreatment:
+                double next = l.NextSelection(parcel);
+                return l.TreatmentAt(parcel.Tiles[0]).ContinuousCover && world.Forest.ForestYear < next
+                    ? $"Visszatérés a {next:F1}. erdőévben" : Felling(seasons.Thin);
+            case CompartmentWork.Harvest:
+                return l.TreatmentAt(parcel.Tiles[0]).ContinuousCover ? "Örökerdőben nincs tarvágás" : Felling(seasons.Fell);
+            default: return null;
+        }
+    }
+
+    /// <summary>A small order button; while <see cref="Blocked"/> says no it is disabled and its tooltip tells why.</summary>
+    private static bool OrderButton(string label, string blocked)
+    {
+        ImGui.BeginDisabled(blocked != null);
+        bool clicked = ImGui.SmallButton(label);
+        ImGui.EndDisabled();
+        if (blocked != null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(blocked);
+        return clicked;
+    }
+
     internal void Draw(GameWorld world, int selected, Action<int> select, Action<int[]> define = null, Action<int> reviewHarvest = null)
     {
         Selection.Select(world, selected);
@@ -172,11 +206,9 @@ internal sealed class CompartmentPanel
             ImGui.EndCombo();
         }
         ImGui.TextWrapped($"Telepítés {world.Tuning[Tune.PlantingCostPerHa]:N0} eFt/ha · ápolás {world.Tuning[Tune.TendingCostPerHa]:N0} eFt/ha");
-        ImGui.BeginDisabled(unreachable);
-        if (ImGui.SmallButton("Telepítés")) world.QueueCompartmentOrder(selected, CompartmentWork.Plant, (int)species);
+        if (OrderButton("Telepítés", Blocked(world, parcel, CompartmentWork.Plant))) world.QueueCompartmentOrder(selected, CompartmentWork.Plant, (int)species);
         ImGui.SameLine();
-        if (ImGui.SmallButton("Ápolás")) world.QueueCompartmentOrder(selected, CompartmentWork.Tend);
-        ImGui.EndDisabled();
+        if (OrderButton("Ápolás", Blocked(world, parcel, CompartmentWork.Tend))) world.QueueCompartmentOrder(selected, CompartmentWork.Tend);
         ImGui.SeparatorText("Üzemmód és alapértelmezett gyérítés");
         if (ImGui.RadioButton("Vágásos", !continuous)) { continuous = false; conversion = false; }
         ImGui.SameLine();
@@ -200,17 +232,15 @@ internal sealed class CompartmentPanel
             ImGui.SetScrollFromPosY(mapTop, 0);
         }
         ImGui.EndDisabled();
-        double nextYear = world.Logistics.NextSelection(parcel);
-        bool resting = plan.ContinuousCover && world.Forest.ForestYear < nextYear;
-        if (resting) ImGui.TextUnformatted($"A következő visszatérés a {nextYear:F1}. erdőévben esedékes.");
-        ImGui.BeginDisabled(resting || Selection.Computing || Selection.PlanningPreview || Selection.Preview?.CanIssue == false);
-        if (ImGui.SmallButton(plan.Conversion ? "Átalakító beavatkozás kijelölése" : plan.ContinuousCover ? "Szálalás kijelölése" : "Gyérítés kijelölése")) {
+        ImGui.BeginDisabled(Selection.Computing || Selection.PlanningPreview || Selection.Preview?.CanIssue == false);
+        if (OrderButton(plan.Conversion ? "Átalakító beavatkozás kijelölése" : plan.ContinuousCover ? "Szálalás kijelölése" : "Gyérítés kijelölése",
+            Blocked(world, parcel, CompartmentWork.ApplyTreatment))) {
             if (Selection.Preview is {} viewed) world.QueuePreviewedThinning(viewed);
             else world.QueueCompartmentOrder(selected, CompartmentWork.ApplyTreatment);
             Selection.ClearPreview();
         }
         ImGui.EndDisabled();
-        if (!plan.ContinuousCover && ImGui.SmallButton("Véghasználat kijelölése")) {
+        if (!plan.ContinuousCover && OrderButton("Véghasználat kijelölése", Blocked(world, parcel, CompartmentWork.Harvest))) {
             if (reviewHarvest != null) reviewHarvest(selected);
             else world.QueueCompartmentOrder(selected, CompartmentWork.Harvest);
         }

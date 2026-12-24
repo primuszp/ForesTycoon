@@ -8,7 +8,7 @@ vízmérleget megtartjuk. A cél játékmodell, szakirodalmi folyamatokkal és k
 ## Megvalósított első rendszer-dinamikai alap
 
 Az `Ecology/Dynamics` modulban működik az `EcologicalProcessRuntime`, az `IEcologicalProcess`
-folyamat-interfész, valamint a `StockFlowNetwork` készlet–áramlás számítás. Nincs új külső függőség.
+folyamat-interfész. Nincs új külső függőség.
 A játék meglévő `ForestEnvironmentCoordinator` osztálya már ezt a futtatót használja:
 előkészítés → víz/időjárás → növényzet → havi környezeti integrálok lezárása.
 
@@ -18,16 +18,6 @@ előkészítés → víz/időjárás → növényzet → havi környezeti integr
   fázison belül stabil. A konstruktor elutasítja a hiányzó bemenetet, az ismétlődő azonosítót és az
   azonos fázisban ugyanarra a mezőre író két folyamatot. A mezőnevek függőségi metaadatok;
   még nem típusos raszterregiszter és nem automatikus függőségi gráfrendezés.
-- A `StockFlowNetwork` egyetlen deklarált mértékegységű készleteket kezel. A folyamat a lépés eleji
-  készletből számolja a nemnegatív egység/másodperc áramlási igényeket; a hálózat együtt alkalmazza
-  őket. A donorhiány és a fogadó szabad kapacitása arányosan korlátozza az áramlásokat. Az új befolyás
-  és a kiáramlással felszabadított hely csak a következő lépésben használható. A visszautasított áramlást
-  nem osztja újra más igényeknek. Külön hálózatok készletazonosítói nem keverhetők.
-- Külső be- és kiáramlás külön mérlegbe kerül. A `Commit` minden állapot ellenőrzése után publikál;
-  hibás lépés megszakítható állapotvesztés nélkül. A véges kapacitásnál fellépő néhány ulp kerekítést
-  korlátozza, ennek maradéka is látszik a mérleg hibájában. A kölcsönzött `Stocks` span a következő
-  sikeres commitig érvényes. A hálózat explicit Euler szemléletű; lépésfinomítással ellenőrizni kell
-  minden új folyamat pontosságát és stabilitását.
 - A meglévő vízmodell továbbra is az eredeti szekvenciális egyenleteket használja, már közös,
   korlátos `StockFlows` műveletekkel. A teljes vízmodell egyidejű hálózatra váltása megváltoztatná
   az eredményt és a régi mentések visszajátszását; ez külön modellverzióhoz kötött jövőbeli munka.

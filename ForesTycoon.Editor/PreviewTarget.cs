@@ -14,6 +14,7 @@ internal sealed class PreviewTarget : IDisposable
 
     internal void Render(Action drawScene)
     {
+        if (!RenderDevice.Ready) return;
         GL.GetInteger(GetPName.DrawFramebufferBinding, out int draw);
         GL.GetInteger(GetPName.ReadFramebufferBinding, out int read);
         GL.GetInteger(GetPName.Viewport, viewport);

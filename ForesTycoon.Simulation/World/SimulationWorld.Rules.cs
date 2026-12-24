@@ -8,7 +8,7 @@ namespace ForesTycoon
             Environment.Climate.Definition, Soils.Definition, Tuning);
 
         /// <summary>The world's tunable numbers (logistics, upkeep, roads, truck physics); changed only by a journaled command.</summary>
-        internal GameTuning Tuning { get; private set; } = GameTuning.Default;
+        internal GameTuning Tuning { get => state.Tuning; private set => state.Tuning = value; }
         internal void QueueTuning(IReadOnlyDictionary<string, double> overrides) =>
             Enqueue(new SetTuningCommand(GameTuning.FromOverrides(overrides)));
 
@@ -52,6 +52,7 @@ namespace ForesTycoon
             Logistics.Passage = RecordPassage;
             Logistics.CanAfford = CanAfford;
             Logistics.GroundTrafficability = Trafficability;
+            Logistics.FireEngines = () => Disasters.EnginesUnderWay();
             Logistics.SnowCover = tile => Environment?.SnowCoverAt(tile) ?? 0;
             Logistics.RainIntensity = tile => Environment?.LiquidRainAt(tile) ?? 0;
         }

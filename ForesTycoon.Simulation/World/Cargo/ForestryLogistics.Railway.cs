@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ForesTycoon.Engine;
 
 namespace ForesTycoon;
 
@@ -20,7 +21,8 @@ internal sealed record RailPlan(int From, int To, int[] Tiles, double Cost, stri
 /// <summary>One dedicated shuttle: timber from a landing to a mill, or supplies from a depot to a plant and its product back.</summary>
 internal sealed class RailLine
 {
-    internal const float Capacity = 12;
+    /// <summary>Supplies and products travel in units, so many of them to a train.</summary>
+    internal const float SupplyCapacity = 12;
     internal int From, To;
     internal int[] Tiles;
     internal bool Complete => From >= 0 && To >= 0;
@@ -28,7 +30,12 @@ internal sealed class RailLine
     internal bool Running, Returning;
     /// <summary>Held before shared track another train is on. Not saved.</summary>
     internal bool Waiting;
-    internal double Position, Value, Delivered, Dwell;
+    internal RouteMotion Motion;
+    /// <summary>Along the tiles, in tiles from the landing or depot. Setting it puts the train there at a standstill.</summary>
+    internal double Position { get => Motion.Position; set => Motion.Place(value); }
+    /// <summary>How far ahead of itself the train closes level crossings. Not saved.</summary>
+    internal double Warning;
+    internal double Value, Delivered, Dwell;
     internal float Cargo;
     internal TimberGrades Grades;
     /// <summary>What a depot's train carries, in units; null for timber or an empty wagon. <see cref="IndustrySupply.Export"/> is the product on its way to be sold.</summary>
@@ -188,7 +195,7 @@ internal sealed partial class ForestryLogistics
                 (!line.UnderConstruction || !line.Running && !line.Returning && line.Position == 0 && line.Cargo == 0 &&
                     line.Delivered == 0 && line.Value == 0 && line.Dwell == 0) &&
                 line.Position >= 0 && line.Position <= line.Tiles.Length - 1 &&
-                line.Cargo is >= 0 and <= RailLine.Capacity && (depot != null || !line.Returning || line.Cargo == 0) &&
+                line.Cargo is >= 0 and <= 200 && line.Speed is >= 0 and <= 5 && (depot != null || !line.Returning || line.Cargo == 0) &&
                 (depot != null || line.Position == 0 || line.Returning || line.Cargo > 0) && line.Dwell is >= 0 and <= 1.5, "rail shuttle");
             CheckpointGuard.Require(depot == null ? line.Supply == null : (line.Supply != null) == line.Cargo > 0 && line.Cargo == (int)line.Cargo &&
                 (line.Supply is null or IndustrySupply.ConstructionMaterials || Array.IndexOf(railSupplies, line.Supply.Value) >= 0 ||
@@ -215,6 +222,7 @@ internal sealed partial class ForestryLogistics
                 Running = line.Running, Returning = line.Returning, Value = line.Value, Grades = line.Grades,
                 Delivered = line.Delivered, Dwell = line.Dwell, Supply = line.Supply
             });
+            if (!line.UnderConstruction) Railways[^1].Motion.Speed = line.Speed;
         }
         foreach (int tile in track.Where(terrain.IsRoadTile))
             CheckpointGuard.Require(terrain.LevelCrossingFits(tile, terrain.GetNetworkEdges(tile), terrain.RailEdges(tile)), "level crossing");
@@ -233,8 +241,13 @@ internal sealed partial class ForestryLogistics
     /// <summary>Tiles a train covers either side of its position, with the gap it keeps from a switch.</summary>
     internal const double TrainReach = 1.5;
 
+    private readonly List<int[]> marked = new();
+
     private void MarkSharedTrack()
     {
+        // The tiles of a line never change; only building and demolition bring new ones.
+        if (marked.Count == Railways.Count && !Railways.Where((line, i) => marked[i] != line.Tiles || !sharedBlocks.ContainsKey(line)).Any()) return;
+        marked.Clear(); marked.AddRange(Railways.Select(line => line.Tiles));
         sharedBlocks.Clear();
         var users = new Dictionary<int, int>();
         foreach (var line in Railways)
@@ -258,73 +271,115 @@ internal sealed partial class ForestryLogistics
             sharedBlocks[line] = Array.ConvertAll(line.Tiles, t => root.ContainsKey(t) ? Find(t) : -1);
     }
 
-    private IEnumerable<int> BlocksUnder(RailLine line, double position)
+    /// <summary>The blocks of shared track a train holds: those under it and those it could no longer stop before.</summary>
+    private IEnumerable<int> BlocksHeld(RailLine line, double ahead)
     {
         if (!sharedBlocks.TryGetValue(line, out var blocks)) yield break;
-        int from = (int)Math.Max(0, Math.Ceiling(position - TrainReach - .5));
-        int to = (int)Math.Min(blocks.Length - 1, Math.Floor(position + TrainReach + .5));
+        int from = (int)Math.Max(0, Math.Ceiling(line.Position - TrainBody - (line.Returning ? ahead : 0)));
+        int to = (int)Math.Min(blocks.Length - 1, Math.Floor(line.Position + TrainBody + (line.Returning ? 0 : ahead)));
         for (int k = from; k <= to; k++)
             if (blocks[k] >= 0) yield return blocks[k];
     }
 
+    private const double TrainBody = TrainReach + .5, StopMargin = .01;
+
     /// <summary>
-    /// One train at a time on each block of shared track: another waits before it until it is clear, so trains neither
-    /// meet head-on on a single track nor collide on a crossing.
+    /// One train at a time on each block of shared track: another stops before it until it is clear, so trains neither
+    /// meet head-on on a single track nor collide on a crossing. Returns the free way to the first block another train holds.
     /// </summary>
-    private bool MustWait(RailLine line, double position)
+    private double FreeTrack(RailLine line)
     {
-        var now = BlocksUnder(line, line.Position).ToHashSet();
-        foreach (int block in BlocksUnder(line, position))
-            if (!now.Contains(block) && Railways.Any(other => other != line && BlocksUnder(other, other.Position).Contains(block)))
-                return true;
-        return false;
+        if (!sharedBlocks.TryGetValue(line, out var blocks) || Array.TrueForAll(blocks, b => b < 0)) return double.PositiveInfinity;
+        var taken = Railways.Where(other => other != line).SelectMany(other =>
+            BlocksHeld(other, RouteMotion.StoppingDistance(other.Motion.Speed, TrainBraking(other)))).ToHashSet();
+        taken.ExceptWith(BlocksHeld(line, 0));
+        return DistanceToFirst(line, k => blocks[k] >= 0 && taken.Contains(blocks[k]));
+    }
+
+    /// <summary>Free way ahead of the train to the first tile it may not touch.</summary>
+    private static double DistanceToFirst(RailLine line, Func<int, bool> closed)
+    {
+        int step = line.Returning ? -1 : 1;
+        for (int k = step > 0 ? (int)Math.Floor(line.Position + TrainBody) + 1 : (int)Math.Ceiling(line.Position - TrainBody) - 1;
+             k >= 0 && k < line.Tiles.Length; k += step)
+            if (closed(k)) return Math.Max(0, (k - line.Position) * step - TrainBody - StopMargin);
+        return double.PositiveInfinity;
     }
 
     private readonly HashSet<int> closedCrossings = new();
 
-    /// <summary>Whether road traffic must stop before a level crossing: a train is on it, or a moving one is a tile away.</summary>
+    /// <summary>Whether road traffic must stop before a level crossing: a train is on it, or will be within moments.</summary>
     internal bool CrossingClosed(int tile) => closedCrossings.Contains(tile);
 
-    // How far each barrier has swung down; only for the eye, so it is not saved.
-    private readonly Dictionary<int, float> barriers = new();
+    /// <summary>Road traffic stops this far from the middle of a closed level crossing.</summary>
+    private const double CrossingStop = .8;
+    /// <summary>The barrier goes down so many seconds before a train under way reaches the crossing.</summary>
+    private const double CrossingWarning = 5;
+
+    // How far each barrier has swung down, now and a step ago; only for the eye, so it is not saved.
+    private readonly Dictionary<int, (float Now, float Before)> barriers = new();
 
     /// <summary>0 open … 1 closed.</summary>
-    internal float BarrierClosure(int tile) => barriers.GetValueOrDefault(tile);
+    internal float BarrierClosure(int tile, float alpha = 1) =>
+        barriers.TryGetValue(tile, out var arm) ? arm.Before + (arm.Now - arm.Before) * Math.Clamp(alpha, 0, 1) : 0;
 
     private void SwingBarriers(double seconds)
     {
-        foreach (int tile in closedCrossings) barriers[tile] = Math.Min(1, BarrierClosure(tile) + (float)seconds);
-        foreach (int tile in barriers.Keys.Where(t => !closedCrossings.Contains(t)).ToArray())
-            if ((barriers[tile] -= (float)seconds) <= 0) barriers.Remove(tile);
+        foreach (int tile in closedCrossings) barriers.TryAdd(tile, default);
+        foreach (int tile in barriers.Keys.ToArray()) {
+            float now = barriers[tile].Now, next = Math.Clamp(now + (float)(closedCrossings.Contains(tile) ? seconds : -seconds), 0, 1);
+            if (now == 0 && next == 0) barriers.Remove(tile); else barriers[tile] = (next, now);
+        }
     }
 
     private void CloseCrossings()
     {
         closedCrossings.Clear();
-        const double body = TrainReach + .5;
         foreach (var line in Railways) {
-            bool moving = line.Running && !line.Waiting && line.Dwell <= 0 && (line.Returning || line.Cargo > 0 || line.Position > 0);
-            double from = line.Position - body - (moving && line.Returning ? 1 : 0);
-            double to = line.Position + body + (moving && !line.Returning ? 1 : 0);
+            double from = line.Position - TrainBody - (line.Returning ? line.Warning : 0);
+            double to = line.Position + TrainBody + (line.Returning ? 0 : line.Warning);
             for (int k = Math.Max(0, (int)Math.Ceiling(from)); k <= Math.Min(line.Tiles.Length - 1, (int)Math.Floor(to)); k++)
                 if (terrain.IsRoadTile(line.Tiles[k])) closedCrossings.Add(line.Tiles[k]);
         }
     }
 
-    /// <summary>A truck already past the stop line of a crossing the train is about to run onto, or a forest machine on it, holds the train back.</summary>
-    private bool CrossingTaken(RailLine line, double old, double next)
+    /// <summary>A truck past the stop line of a crossing, or a machine or service car on it, holds a train back.</summary>
+    private bool CrossingTaken(int tile) => terrain.IsRoadTile(tile) && (Vehicles?.Occupies(tile) == true ||
+        Machines.Exists(m => m.Path is { Length: > 0 } && (m.Tile == tile ||
+            m.PathPosition % 1 > 1e-9 && m.Path[Math.Min((int)m.PathPosition + 1, m.Path.Length - 1)] == tile)) ||
+        ServiceCars().Any(s => Enumerable.Range(s.Car.PathIndex, 2).Any(i => i < s.Car.Path.Length && s.Car.Path[i] == tile &&
+            Math.Abs(i - s.Car.Motion.Position) < CrossingStop - StopMargin)));
+
+    /// <summary>What a train can carry: cubic metres of timber, or units of supplies.</summary>
+    internal float TrainCapacity(RailLine line) => DepotAt(line.From) != null ? RailLine.SupplyCapacity : (float)Tuning[Tune.TrainCapacity];
+    private double TrainFill(RailLine line) => Math.Clamp(line.Cargo / TrainCapacity(line), 0, 1);
+    // The locomotive weighs about as much as a full wagon carries; the wagon brakes along with it.
+    private double TrainBraking(RailLine line) => Tuning[Tune.TrainBraking] / (1 + .5 * TrainFill(line));
+
+    /// <summary>The speed the track allows here: less uphill, less in a bend, and already less on the way to one.</summary>
+    private double TrackSpeed(RailLine line, double target, double braking)
     {
-        const double body = TrainReach + .5;
-        for (int k = Math.Max(0, (int)Math.Ceiling(next - body)); k <= Math.Min(line.Tiles.Length - 1, (int)Math.Floor(next + body)); k++)
-            if (Math.Abs(k - old) > body && terrain.IsRoadTile(line.Tiles[k]) && (Vehicles?.Occupies(line.Tiles[k]) == true ||
-                Machines.Exists(m => m.Path is { Length: > 0 } && m.Tile == line.Tiles[k]))) return true;
-        return false;
+        int step = line.Returning ? -1 : 1, last = line.Tiles.Length - 1;
+        int from = Math.Clamp(step > 0 ? (int)Math.Floor(line.Position) : (int)Math.Ceiling(line.Position), 0, last), to = from + step;
+        if (to >= 0 && to <= last)
+            target /= 1 + uphillDelay * (1 + TrainFill(line)) * Math.Max(0, SegmentGrade(DrivingCentre(line.Tiles[from]), DrivingCentre(line.Tiles[to])));
+        const double bend = .7;
+        double limit = target;
+        for (int k = 1; k < last; k++) {
+            if (line.Tiles[k] - line.Tiles[k - 1] == line.Tiles[k + 1] - line.Tiles[k]) continue;
+            double away = (k - line.Position) * step - 1;
+            if (away > -2) limit = Math.Min(limit, RouteMotion.SpeedFor(target * bend, away, braking));
+        }
+        return limit;
     }
 
     private void AdvanceTrain(RailLine line, double dt)
     {
+        line.Motion.Begin();
         line.Waiting = false;
-        if (!line.Running) return;
+        line.Warning = 0;
+        // A train called off on the way brakes instead of stopping dead.
+        if (!line.Running && line.Motion.Speed <= 0) return;
         if (line.Dwell > 0) { line.Dwell = Math.Max(0, line.Dwell - dt); return; }
         var mill = MillAt(line.To);
         bool supplies = DepotAt(line.From) != null;
@@ -337,17 +392,21 @@ internal sealed partial class ForestryLogistics
             if (mill?.AcceptsWood != true || mill.Works is { Operational: false }) return;
             var stack = StackAt(line.From);
             if (stack == null || stack.Available(mill.Kind) <= .0001f) return;
-            (line.Cargo, line.Value) = stack.Take(RailLine.Capacity, mill.Kind, out line.Grades);
+            (line.Cargo, line.Value) = stack.Take(TrainCapacity(line), mill.Kind, out line.Grades);
             line.Dwell = 1.5;
             return;
         }
-        double end = line.Tiles.Length - 1;
-        double old = line.Position;
-        double next = Math.Clamp(old + (line.Returning ? -Tuning[Tune.TrainEmptySpeed] : Tuning[Tune.TrainLoadedSpeed]) * dt, 0, end);
-        if (line.Waiting = MustWait(line, next)) return;
-        if (CrossingTaken(line, old, next)) return;
-        line.Position = next;
-        RunningCosts += Gameplay.Evaluate("economy.fuelCost", Math.Abs(line.Position - old) * .35, Tuning[Tune.DieselPrice]);
+        double end = line.Tiles.Length - 1, old = line.Position, fill = TrainFill(line), braking = TrainBraking(line);
+        double cruise = Tuning[Tune.TrainEmptySpeed] + (Tuning[Tune.TrainLoadedSpeed] - Tuning[Tune.TrainEmptySpeed]) * fill;
+        double target = line.Running ? TrackSpeed(line, cruise, braking) : 0;
+        double way = line.Returning ? old : end - old, track = FreeTrack(line);
+        double crossing = DistanceToFirst(line, k => CrossingTaken(line.Tiles[k]));
+        double covered = line.Motion.Step(target, Math.Min(way, Math.Min(track, crossing)), Tuning[Tune.TrainAcceleration] / (1 + fill), braking, dt);
+        line.Motion.Position = covered >= way - 1e-9 ? line.Returning ? 0 : end : old + (line.Returning ? -covered : covered);
+        line.Waiting = line.Running && line.Motion.Speed == 0 && track - covered <= StopMargin && covered < way;
+        if (line.Running || line.Motion.Speed > 0)
+            line.Warning = Math.Min(track, RouteMotion.StoppingDistance(line.Motion.Speed, braking) + CrossingWarning * cruise);
+        RunningCosts += Gameplay.Evaluate("economy.fuelCost", covered * .35, Tuning[Tune.DieselPrice]);
         if (line.Returning && line.Position == 0) {
             if (supplies) SellAtDepot(line, mill);
             line.Returning = false;

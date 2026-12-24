@@ -202,8 +202,6 @@ public sealed class RailBranchTests
         using var world = WithTrunk();
         var l = world.Logistics;
         world.QueueRoadPath(116, 120, false, RoadPaving.Macadam);
-        l.StackAt(TrunkLanding).Add(30, 450);
-        world.QueueRailService(TrunkLanding, true);
         world.ExecutePendingCommands();
         var train = l.Railways.Single();
         const int crossing = 118, at = 4; // the trunk's index of the crossing
@@ -211,6 +209,9 @@ public sealed class RailBranchTests
         var truck = l.Vehicles.SpawnTransit([116, 117, 118, 119, 120]);
         for (int i = 0; i < 300 && !l.Vehicles.Occupies(crossing); i++) world.Update(1d / 30);
         truck.Broken = true;
+        l.StackAt(TrunkLanding).Add(30, 450);
+        world.QueueRailService(TrunkLanding, true);
+        world.ExecutePendingCommands();
         double reach = ForestryLogistics.TrainReach + .5;
         for (int i = 0; i < 30 * 120; i++) {
             world.Update(1d / 30);

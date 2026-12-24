@@ -54,7 +54,7 @@ namespace ForesTycoon
                 wood.SetData(woodVertices.ToArray()); crown.SetData(crownVertices.ToArray());
                 visuals.Kind = SurfaceKind.Wood; RenderDevice.UseGeometryShader(); wood.DrawArray(false);
                 material.Use(); crown.DrawArray(false);
-                using var ui = new ImGuiController();
+                using var ui = GameIconAtlas.CreateUi();
                 ui.Update(width, height, width, height, System.Numerics.Vector2.One, 1f / 60);
                 var draw = ImGui.GetBackgroundDrawList();
                 for (int col = 0; col < 3; col++)

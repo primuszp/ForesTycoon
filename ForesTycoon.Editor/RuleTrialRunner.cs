@@ -6,7 +6,6 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using ForesTycoon.Rules;
-using ForesTycoon.RuleCompiler;
 
 namespace ForesTycoon.Editor;
 
@@ -44,11 +43,13 @@ internal static class RuleTrialRunner
     private static async Task<string> RunOne(RuleProject project, string projectFile, string name, string save, string folder,
         int ticks, CancellationToken cancellation)
     {
-        var runtime = project.Algorithms != null ? await AlgorithmBuild.CompileAsync(project.Algorithms, cancellation)
-            : new AlgorithmBuildResult(AlgorithmBuild.CurrentRevision, typeof(Program).Assembly.Location, "");
         string output = Path.Combine(folder, name + ".trace.json");
-        using var process = AlgorithmBuild.StartRuntime(runtime, new[] { "--run-rule-project", projectFile,
-            ticks.ToString(System.Globalization.CultureInfo.InvariantCulture), output, "--world", save, "--migrate" }, projectFile);
+        string assembly = typeof(Program).Assembly.Location;
+        var info = new System.Diagnostics.ProcessStartInfo("dotnet") { WorkingDirectory = Path.GetDirectoryName(assembly)!, UseShellExecute = false, CreateNoWindow = true };
+        foreach (string arg in new[] { assembly, "--run-rule-project", projectFile, ticks.ToString(System.Globalization.CultureInfo.InvariantCulture), output, "--world", save })
+            info.ArgumentList.Add(arg);
+        info.Environment["FORESTYCOON_RULE_PROJECT"] = Path.GetFullPath(projectFile);
+        using var process = System.Diagnostics.Process.Start(info) ?? throw new IOException("A próbafuttatás nem indult el.");
         try {
             await process.WaitForExitAsync(cancellation);
             if (process.ExitCode != 0) throw new InvalidDataException($"A {name} próba sikertelen (kód: {process.ExitCode}). Eredménykönyvtár: {folder}");

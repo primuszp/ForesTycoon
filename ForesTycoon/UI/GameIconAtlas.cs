@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using ImGuiNET;
 using V2 = System.Numerics.Vector2;
 
@@ -9,9 +10,11 @@ namespace ForesTycoon
     // Explicit source regions prevent neighbouring symbols bleeding into small toolbar icons.
     internal static class GameIconAtlas
     {
-        internal const int IconCount = 50;
         private static readonly Dictionary<IntPtr, IntPtr> textures = new();
         private static readonly (V2 Min, V2 Max)[] regions = BuildRegions();
+
+        /// <summary>The first icons are painted; the later ones only exist as vectors.</summary>
+        internal static int PaintedCount => regions.Length;
 
         private static (V2, V2)[] BuildRegions()
         {
@@ -40,8 +43,23 @@ namespace ForesTycoon
             return result;
         }
 
-        internal static void Register(IntPtr context, IntPtr texture) => textures[context] = texture;
-        internal static void Unregister(IntPtr context) => textures.Remove(context);
+        internal static readonly UiImageSheet Sheet = new(Load, (context, texture) => textures[context] = texture, context => textures.Remove(context));
+
+        private static PngImage Load()
+        {
+            using var stream = typeof(GameIconAtlas).Assembly.GetManifestResourceStream("ForesTycoon.ForestIconsTransport.png")
+                ?? throw new InvalidOperationException("Missing forest icon artwork.");
+            using var data = new MemoryStream();
+            stream.CopyTo(data);
+            var image = PngImage.Decode(data.ToArray());
+            if (image.Width != 1448 || image.Height != 1086)
+                throw new InvalidOperationException("Forest icon artwork dimensions do not match the source regions.");
+            return image;
+        }
+
+        /// <summary>A user interface with the game's icons.</summary>
+        internal static ImGuiController CreateUi(ImGuiController.FontProfile profile = null, float rasterScale = 1) =>
+            new(profile ?? ImGuiController.Hud, SceneRenderBackends.Current.CreateUi(), rasterScale);
 
         internal static bool Draw(ImDrawListPtr draw, GameIcon icon, V2 origin, float size, uint ink)
         {

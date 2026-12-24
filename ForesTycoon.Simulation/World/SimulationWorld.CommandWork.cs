@@ -285,9 +285,10 @@ partial class SimulationWorld
                 {
                     int[] tiles = workTiles;
                     var tended = new WorkResult<int>();
-                    foreach (int unit in forest.TendPlantationWork(tiles, tended)) yield return unit;
+                    double perTended = TileArea / 10000 * Tuning[Tune.TendingCostPerHa];
+                    foreach (int unit in forest.TendPlantationWork(tiles, tended, done => perTended == 0 || Fundable((done + 1) * perTended))) yield return unit;
                     if (tended.Value > 0) estateYear = estateYear with { TendedTiles = estateYear.TendedTiles + tended.Value };
-                    Expenses += tended.Value * TileArea / 10000 * Tuning[Tune.TendingCostPerHa];
+                    Expenses += tended.Value * perTended;
                     lastForestryArea = new(requested, tended.Value, 0);
                     if (parcel != null) Logistics.Status = tended.Value > 0
                         ? $"#{parcel.Number} · ápolás elvégezve {tended.Value}/{requested} csempén."
@@ -357,16 +358,26 @@ partial class SimulationWorld
                 break;
             case WorldCommandKind.RoadRepair:
                 {
-                    if (!Fundable()) break;
                     var repaired = new WorkResult<(int Tile, float Damage)[]>();
+                    foreach (int unit in map.RepairRoadPathWork(record.A, record.B, repaired, Tuning[Tune.MinimumServiceCondition], apply: false)) yield return unit;
+                    double repairCost = 0;
+                    foreach (var (tile, damage) in repaired.Value) { repairCost += RoadTileRepairCost(tile, damage); yield return 1; }
+                    if (!Fundable(repairCost)) break;
                     foreach (int unit in map.RepairRoadPathWork(record.A, record.B, repaired, Tuning[Tune.MinimumServiceCondition])) yield return unit;
-                    foreach (var (tile, damage) in repaired.Value) { Expenses += RoadTileRepairCost(tile, damage); yield return 1; }
+                    Expenses += repairCost;
                     if (map.TryGetRoadTileCenter(record.B, out var position)) effects.Spawn(WorldEffectKind.RoadChanged, position);
                     break;
                 }
             case WorldCommandKind.SkidTrailPath:
                 {
-                    if (!record.Flag && !Fundable()) break;
+                    if (!record.Flag && map.IsValidTileId(record.A) && map.IsValidTileId(record.B)) {
+                        int fresh = 0;
+                        foreach (var step in map.RoadPlanSteps(map.Tiles[record.A], map.Tiles[record.B])) {
+                            if (map.CanCarrySkidTrail(step.TileId) && !map.IsSkidTrail(step.TileId)) fresh++;
+                            yield return 1;
+                        }
+                        if (!Fundable(fresh == 0 ? 0 : behaviorPolicy.Gameplay.Evaluate("trail.buildCost", fresh, Tuning[Tune.TrailCost]))) break;
+                    }
                     var changed = new WorkResult<int[]>();
                     var work = record.Flag ? map.RemoveSkidTrailPathWork(record.A, record.B, changed) : map.MarkConnectedSkidTrailPathWork(record.A, record.B, changed);
                     foreach (int unit in work) yield return unit;
@@ -391,15 +402,17 @@ partial class SimulationWorld
             case WorldCommandKind.PlantForestArea:
                 {
                     int[] ids = workTiles; int planted = 0, area = forest.AllocatePlantationId();
+                    double perTile = TileArea / 10000 * Tuning[Tune.PlantingCostPerHa];
                     foreach (int id in ids)
                     {
+                        if (perTile > 0 && !Fundable((planted + 1) * perTile)) break;
                         var result = new WorkResult<ForestryActionResult>();
                         foreach (int unit in forest.PlantInAreaWork(id, (ForestSpecies)record.C, area, result)) yield return unit;
                         lastForestryAction = result.Value;
                         if (lastForestryAction == ForestryActionResult.Planted) planted++;
                         yield return 1;
                     }
-                    Expenses += planted * TileArea / 10000 * Tuning[Tune.PlantingCostPerHa];
+                    Expenses += planted * perTile;
                     if (planted > 0) estateYear = estateYear with { PlantedTiles = estateYear.PlantedTiles + planted };
                     lastForestryArea = new(requested, planted, 0f);
                     if (parcel != null) Logistics.Status = $"#{parcel.Number} · telepített csempék {planted}/{requested}.";

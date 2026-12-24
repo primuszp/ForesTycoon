@@ -24,7 +24,7 @@ public sealed class GameSoundTests
         internal readonly List<(string File, float Gain, Vector3? At)> Played = new();
         public void Prepare(IEnumerable<string> files) { }
         public void Play(string file, float gain, Vector3? at) => Played.Add((file, gain, at));
-        public void Update() { }
+        public void Update() { }  public void Silence() => Played.Clear();
         public void Dispose() { }
     }
 

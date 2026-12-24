@@ -15,7 +15,7 @@ public class ForegroundWorkTests
     public void StartupWorkPublishesExactSceneAndReportsTheActiveStages(bool captured)
     {
         using var source = World();
-        var project = GameWorld.DefaultRuleProject(); project.Algorithms = null;
+        var project = GameWorld.DefaultRuleProject();
         project.World = captured ? WorldLoader.CaptureScenario(source) : GameWorld.DefaultScenario(42, 16);
         string path = Path.Combine(Path.GetTempPath(), "forestycoon-startup-" + Guid.NewGuid().ToString("N") + ".json");
         var result = new WorkResult<GameWorld>();
@@ -223,7 +223,7 @@ public class ForegroundWorkTests
     public void InteractiveRegenerationCanRecoverAFaultedWorld()
     {
         using var world = World();
-        var systems = (WorldSystemCollection)typeof(SimulationWorld).GetField("systems",
+        var systems = (WorldSystemCollection)typeof(SimulationWorld).GetProperty("systems",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(world)!;
         systems.Add(new FailingSystem());
         Assert.Throws<IOException>(() => world.Update(1d / 30));

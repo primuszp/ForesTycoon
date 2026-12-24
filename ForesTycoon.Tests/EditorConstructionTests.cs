@@ -209,7 +209,6 @@ public sealed class EditorConstructionTests
         Assert.False(world.Map.IsRoadTile(195)); Assert.False(world.Forest.HasPhysicalObjects(195));
         Assert.Empty(world.Logistics.Mills); Assert.Empty(world.Logistics.Depots);
         Assert.Equal(heights, corners.Select(world.Map.NodeHeight)); Assert.Equal(10, world.Logistics.StackAt(195).Volume);
-        Assert.False(world.Map.CanEditNode(corners[0]));
     }
 
     [Theory]
@@ -291,7 +290,6 @@ public sealed class EditorConstructionTests
     {
         using var world = EmptyWorld(); Trees(world, 179);
         int node = world.Map.GetNode(10, 3).Id;
-        Assert.True(world.Map.CanEditNode(node));
         var before = world.Map.Capture().Heights;
         Assert.False(world.Map.CanApplyHeightTargets(new Dictionary<int, int> { [node] = 6 }));
         Assert.True(world.Map.CanApplyHeightTargets(new Dictionary<int, int> { [node] = world.Map.NodeHeight(node) }));

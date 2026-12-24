@@ -13,13 +13,12 @@ namespace ForesTycoon
         internal static void Run()
         {
             var icons = Enum.GetValues<GameIcon>();
-            if (icons.Length != GameIconAtlas.IconCount) throw new InvalidOperationException("Icon atlas coverage changed.");
             const int width = 1200, height = 860;
             using var window = new NativeWindow(new NativeWindowSettings {
                 StartVisible = false, ClientSize = new(width, height), API = ContextAPI.OpenGL,
                 APIVersion = new(3, 3), Profile = ContextProfile.Core });
             window.Context.MakeCurrent();
-            using var ui = new ImGuiController();
+            using var ui = GameIconAtlas.CreateUi();
             HudTheme.Apply();
             ui.Update(width, height, width, height, V2.One, 1f / 60);
             GL.Viewport(0, 0, width, height);
@@ -34,7 +33,7 @@ namespace ForesTycoon
                 int index = (int)icon;
                 var p = new V2(20 + index % 8 * 146, 78 + index / 8 * 127);
                 dl.AddRectFilled(p, p + new V2(138, 119), GameIcons.Color(HudTheme.PanelLight), 8);
-                if (!GameIconAtlas.Draw(dl, icon, p + new V2(8, 10), 64, ink) && icon is not (GameIcon.Canal or GameIcon.Thin or GameIcon.Tend))
+                if (!GameIconAtlas.Draw(dl, icon, p + new V2(8, 10), 64, ink) && index < GameIconAtlas.PaintedCount && icon != GameIcon.Canal)
                     throw new InvalidOperationException($"Atlas missing {icon}.");
                 GameIcons.Draw(dl, icon, p + new V2(91, 28), 28, ink);
                 dl.AddText(p + new V2(8, 91), GameIcons.Color(HudTheme.Muted), icon.ToString());

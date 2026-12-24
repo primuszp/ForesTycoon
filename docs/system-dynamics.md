@@ -13,17 +13,15 @@ projektfájlról, a készletek számításáról és a parancssorról szól; a f
 | `tuning` | A hangolható számok. |
 | `presentation` | Az animációk és hangok kötései. |
 | `authoring` | Témabesorolások, jegyzetek, sablonok. A játék nem futtatja. |
-| `algorithms` | Hivatkozás a teljes algoritmusgráfok csomagjára, ha van. |
 
 ## A közös fájl
 
 Alaphelye `%LOCALAPPDATA%/ForesTycoon/rules/project.json`; a `FORESTYCOON_RULE_PROJECT` környezeti
 változóval a játék és az editor együtt más fájlra állítható. Ha a fájl hiányzik, a játék hozza létre a
-futó világ szabályaiból. Algoritmuscsomag nélkül a játék a saját lefordított kódját futtatja.
+futó világ szabályaiból.
 
 Az editor **Mentés** gombja a `.draft.json` munkapéldányt és a jelenetfájlt írja. Az **Alkalmazás a
-játékban** ellenőrzi és atomikusan közzéteszi a teljes projektet. Megváltozott algoritmusgráfoknál előbb
-háttérben fordít, és csak siker után ír a közös fájlba.
+játékban** ellenőrzi és atomikusan közzéteszi a teljes projektet.
 
 A futó játék fél másodpercenként nézi a fájlt. Egy változás egyetlen naplózott `SetRuleProject` parancs:
 a szabályok, a számok és a készletek együtt lépnek érvénybe, szünetben is. Hibás fájl nem módosítja az
@@ -167,9 +165,7 @@ menti. Nincs tetszőleges C#- vagy szkriptvégrehajtás a gráfban.
 A szimuláció 30 Hz-en fut, másodpercenként és a végén készletidősort exportál,
 a végső világkatalógussal együtt. Hiba esetén a parancs hibával tér vissza.
 
-A validálás, fordítás és összehasonlítás az editor `draft` algoritmushivatkozását
-is kezeli: külön, immutábilis futtatási példány készül, az aktív projekt változatlan
-marad. A publikálás fordítás után ismét ellenőrzi a célfájl revízióját. Eltérésnél
+A publikálás írás előtt ismét ellenőrzi a célfájl revízióját. Eltérésnél
 nem publikál. A revízió itt a fájl bájtjainak SHA-256 lenyomata; külön fogalom a
 játék által visszaigazolt, normalizált runtime projekt tartalmi lenyomatától.
 
@@ -205,68 +201,6 @@ történnek; a külső fájl nem szól bele. Az élő játékban betöltés utá
 projekt ismét naplózott váltással kerül alkalmazásra. A játék csak a saját
 mentésverzióját tölti be; más verziónál érthető hibát ad.
 
-## Teljes algoritmusgráfok
-
-A játékmenet teljes forrása (ökológia, víz, terep, járműfizika, útkeresés, logisztika, mentés) gráfcsomaggá
-alakítható, amelyből a fordító újra előállítja a programot. Ez a parancssorból és AI-val szerkeszthető; az
-editorban nincs hozzá felület. Az editor, a fordító, az indítás és a projektkapcsolat nem része a csomagnak.
-A terminálcsomópontok egy számot, szöveget, nevet vagy operátort tartalmaznak, az összetett csomópontok
-rendezett portjai az operandusokat, a feltételt, a ciklustörzset és az utasítások sorrendjét. Egy szabály
-módosításához erre nincs szükség: arra a szabályok és a számítási gráfok valók.
-
-### Fordítás és állapotátadás
-
-A `forest-algorithm-graphs` csomag fájlonként stabil csomópontazonosítókat és
-rendezett kapcsolatokat tárol. A fordítás hiányzó kapcsolatot, ciklust,
-szintaktikai és típushibát is jelez. A csomag SHA-256 revízióját az előállított
-algoritmusok határozzák meg; a vászonpozíció nem változtatja a futtatási revíziót.
-A mentett csomag neve a szerkesztési tartalom lenyomatát is tartalmazza, ezért
-a pozíciók megmaradnak, és a korábbi csomagok változatlanok maradnak.
-
-Fordításhoz a teljes ForesTycoon munkaterület és .NET SDK kell. A generált
-források, erőforrások, obj/bin állományok és napló a
-`%LOCALAPPDATA%/ForesTycoon/algorithm-runtime` külön mappájába kerülnek.
-A munkaterület eredeti fájljai és az editor futó binárisai nem változnak.
-A gyorsítótár a grafikus algoritmusrevíziót és az infrastruktúra tartalmát
-együtt figyeli. Azonos revízió párhuzamos fordítását fájlzár sorosítja.
-
-A játék sikeres fordítás után végrehajtja a függő parancsokat, aktuális
-checkpointot ment, majd betöltésre elindítja az új futtatót. Az átadás idejére
-a régi világ szimulációja és kezelőszervei szünetelnek. Az új játék a
-projektet alkalmazza, előkészíti a pályát, és nyugtázza a betöltést. Csak ekkor
-zárul be a régi játék. Fordítási vagy betöltési hiba esetén a régi játék marad.
-Az eredeti checkpoint külön fájlként megmarad. A mentéshez csatolt algoritmus-
-revízió eltérését a szokásos betöltés elutasítja; tudatos algoritmusváltás csak
-aktuális, függő parancs nélküli checkpointból migrálhat, korábbi tickeket
-eltérő algoritmussal nem játszik újra. A változtatásnak kompatibilisnek kell
-lennie a mentett állapottal; új állapotsémához saját gráfos migráció szükséges.
-
-A beépített editor-tesztvilág az editorhoz fordított algoritmusverziót futtatja.
-Más algoritmusrevízió teljes próbáját a külön gráffuttató és a CLI szimuláció
-végzi. A `--compare-project` ugyanabból a mentésből két futást indít: az alap a mentés saját projektje, a
-másik a megadott munkapéldány. Mindkettőhöz idősor, végső világkatalógus és revízió készül; a
-`comparison.json` a közös mérési mezők két értékét tárolja.
-A fordítás nem garantálja egy saját algoritmus biológiai vagy fizikai
-helyességét; a szimuláció eredményeit is ellenőrizni kell.
-
-### AI és parancssori használat
-
-```powershell
-dotnet run --project ForesTycoon.Editor -- --new-project projekt.json
-dotnet run --project ForesTycoon.Editor -- --export-algorithm-graphs C:/Projects/ForesTycoon algoritmusok.json
-# Az AI a csomópontokat és kapcsolataikat szerkeszti a JSON-ban.
-dotnet run --project ForesTycoon.Editor -- --attach-algorithm-graphs projekt.json algoritmusok.json C:/Projects/ForesTycoon
-dotnet run --project ForesTycoon.Editor -- --validate-project projekt.json
-dotnet run --project ForesTycoon.Editor -- --compile-project projekt.json
-dotnet run --project ForesTycoon.Editor -- --simulate-project projekt.json 300 eredmény.json
-```
-
-A teljes gráfszimuláció eredménye a revíziót, világmezőket, készleteket és
-objektumkatalógust is tartalmazza. Meglévő világ `--world mentés.json` opcióval
-próbálható, az eredeti algoritmusrevízióval. Tudatos migrációra a lefordított
-játék `--run-rule-project projekt.json 300 eredmény.json --world mentés.json --migrate`
-kapcsolója szolgál.
-
 ## Ellenőrzés
 
 ```powershell
@@ -277,9 +211,6 @@ dotnet run --project ForesTycoon.Diagnostics -- --editor --smoke-test
 A tesztek ellenőrzik a versengő átadások korlátait és készletmegőrzését,
 a visszacsatolást, az élő mezőolvasást, a hibás modell elutasítását, az
 atomikus projektcserét, a fájlkapcsolat helyreállását és a mentési/visszajátszási
-útvonalakat. Az algoritmustesztek a teljes import veszteségmentességét,
-kapcsolatmódosítást, másolást, valódi fordítást, gráfból módosított gazdasági
-képletet, állapotmigrációt, élő futtatóátadást és hibás fordítás elutasítását
-is ellenőrzik. A grafikus próba készletet integrál, visszatölti, majd az editor
+útvonalakat. A grafikus próba készletet integrál, visszatölti, majd az editor
 képletvásznát és inspectorát is kirajzolja. A lokális példa és képek:
 `artifacts/rule-editor/feedback-project.json`, `dynamics.png`.

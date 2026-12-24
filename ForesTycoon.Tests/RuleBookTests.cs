@@ -52,7 +52,7 @@ public sealed class RuleBookTests
 
         using var frozen = World();
         int tile = MarkTrail(frozen)[0];
-        var project = frozen.RuleProjectDocument; project.Algorithms = null;
+        var project = frozen.RuleProjectDocument;
         project.Rules.Single(r => r.Id == "trail.age").Enabled = false;
         frozen.QueueRuleProject(project); frozen.ExecutePendingCommands();
         frozen.Map.SetSkidTrailState(tile, 0.5f, 0);
@@ -64,7 +64,7 @@ public sealed class RuleBookTests
     public void ANewRuleWithItsOwnFieldRunsOnTilesAndSurvivesSaveAndLoad()
     {
         using var world = World();
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         project.Fields.Add(new RuleFieldDefinition { Name = "saját.nedves_idő", Scope = "tile", Unit = "erdőév", Min = 0, Max = 100 });
         project.Rules.Add(new WorldRule { Id = "nedves", Name = "Nedves idő számlálása", Scope = "tile",
             Condition = "rootWater > 0", Effects = { new() { Target = "saját.nedves_idő", Mode = "add", Formula = "lépés" } } });
@@ -88,7 +88,7 @@ public sealed class RuleBookTests
     public void InvalidRulesAreRejectedWithTheRuleNamed()
     {
         using var world = World();
-        RuleProject With(WorldRule rule) { var p = world.RuleProjectDocument; p.Algorithms = null; p.Rules.Add(rule); return p; }
+        RuleProject With(WorldRule rule) { var p = world.RuleProjectDocument; p.Rules.Add(rule); return p; }
         var readOnly = With(new WorldRule { Id = "x", Name = "Csak olvasható", Scope = "tile", Effects = { new() { Target = "vízellátottság", Formula = "1" } } });
         Assert.Contains("Csak olvasható", Assert.Throws<InvalidDataException>(() => world.QueueRuleProject(readOnly)).Message);
         var action = With(new WorldRule { Id = "y", Name = "Ismeretlen művelet", Scope = "tile", Effects = { new() { Target = "missing.action", Mode = "action" } } });
@@ -103,7 +103,7 @@ public sealed class RuleBookTests
     public void OwnFieldsAreRejectedOnScopesWhoseMembersShiftWhenOneIsRemoved(string scope)
     {
         using var world = World();
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         project.Fields.Add(new RuleFieldDefinition { Name = "saját.számláló", Scope = scope, Max = 100 });
         Assert.Contains("saját.számláló", Assert.Throws<InvalidDataException>(() => world.QueueRuleProject(project)).Message);
     }

@@ -334,7 +334,7 @@ namespace ForesTycoon
             void Capture(int first, ForestCoveragePart part, float year = 0)
             {
                 RenderDevice.Clear(new(0, 0, 0, 1));
-                RenderDevice.UseGeometryShader();
+                ForesTycoon.OpenGl.OpenGlForestPlainProgram.UseScene();
                 coverage.Draw(first, 1, part, 0, year);
                 RenderDevice.ReadPixels(0, 0, size, size, pixels);
             }
@@ -1120,14 +1120,14 @@ namespace ForesTycoon
                     vertices.Add(new Vertex(origin + corner, Vector3.UnitZ, 0xff0077aau + (uint)(triangle % 64)));
                     growth.Add(new(origin, new Vector3(.15f, .1f, .05f)));
                 }
-                using var direct = new VertexBuffer(PrimitiveTopology.Triangles);
-                using var paged = new VertexBuffer(PrimitiveTopology.Triangles);
-                direct.SetData(vertices.ToArray(), false); direct.SetForestGrowth(growth.ToArray());
+                using var direct = new ForestMesh();
+                using var paged = new ForestMesh();
+                direct.SetData(vertices.ToArray(), false); direct.SetGrowth(growth.ToArray());
                 var vertexPages = new MeshPages<Vertex>();
                 var growthPages = new ForestGrowthRuns();
                 vertexPages.AddRange(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(vertices));
                 foreach (var item in growth) growthPages.Repeat(item, 1);
-                using var work = paged.UploadForestPages(vertexPages, growthPages).GetEnumerator();
+                using var work = paged.UploadPages(vertexPages, growthPages).GetEnumerator();
                 int steps = 0;
                 while (work.MoveNext())
                 {
@@ -1143,7 +1143,7 @@ namespace ForesTycoon
                     System.Runtime.InteropServices.MemoryMarshal.AsBytes(readback.AsSpan())), "Paged vertex bytes differ from source.");
                 foreach (float elapsed in new[] { 0f, .7f, 1.5f })
                 {
-                    direct.ForestElapsedYears = paged.ForestElapsedYears = elapsed;
+                    direct.ElapsedYears = paged.ElapsedYears = elapsed;
                     Require(Frame(direct).AsSpan().SequenceEqual(Frame(paged)), "Paged geometry/growth pixels differ from direct upload.");
                 }
             }

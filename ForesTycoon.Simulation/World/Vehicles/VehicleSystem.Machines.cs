@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ForesTycoon;
 
@@ -8,6 +9,8 @@ sealed partial class VehicleSystem
 {
     /// <summary>The forest machines of the estate, which move before the trucks in every tick.</summary>
     internal IReadOnlyList<ForestMachine> Machines;
+    /// <summary>Where the fire engines and foresters' cars on the road are, in metres.</summary>
+    internal Func<IEnumerable<PlanPoint>> ServiceCars;
 
     /// <summary>Lateral distance, in tiles, at which a truck and a machine touch, with a hand's breadth to spare.</summary>
     internal const double MachineWidth = .34;
@@ -18,14 +21,20 @@ sealed partial class VehicleSystem
     private IEnumerable<int> MeetMachines()
     {
         foreach (var truck in vehicles) truck.Aside = null;
-        if (Machines == null || Machines.Count == 0) yield break;
+        var cars = ServiceCars?.Invoke().ToArray() ?? [];
+        if (cars.Length == 0 && (Machines == null || Machines.Count == 0)) yield break;
         foreach (var truck in vehicles) {
             yield return 1;
             if (truck.RoadRoute == null || truck.Route.Length < 2 || truck.TransitArrived || truck.Broken || truck.RouteBlocked ||
                 truck.DockQueued || !(truck.LocalCargo || truck.Transit) || Transferring(truck)) continue;
-            foreach (var machine in Machines) {
+            foreach (var car in cars) {
+                double contact = Contact(truck, [car]).First;
+                yield return 1;
+                if (contact > 0) Limit(truck, contact - MachineGap, "Szolgálati autóra vár", -1);
+            }
+            if (Machines != null) foreach (var machine in Machines) {
                 if (machine.Kinematics == null || machine.YieldsTo == truck.Id) continue;
-                var (contact, nearest) = Contact(truck, machine);
+                var (contact, nearest) = Contact(truck, machine.Kinematics.Units.Select(unit => unit.Axle).ToArray());
                 yield return 1;
                 if (double.IsNaN(contact)) continue;
                 bool driving = machine.State == ForestMachineState.Driving && !machine.Standing && machine.YieldsTo < 0;
@@ -38,12 +47,11 @@ sealed partial class VehicleSystem
         }
     }
 
-    /// <summary>Tiles to the first point of the truck's lane where it would touch the machine, NaN when it does not, and to the nearest one.</summary>
-    private static (double First, double Nearest) Contact(Vehicle truck, ForestMachine machine)
+    /// <summary>Tiles to the first point of the truck's lane where it would touch one of the points, NaN when it does not, and to the nearest one.</summary>
+    private static (double First, double Nearest) Contact(Vehicle truck, PlanPoint[] points)
     {
         double tile = truck.MetresPerTile, reach = MachineWidth * tile;
-        var units = machine.Kinematics.Units;
-        if ((units[0].Axle - truck.BodyPoint(0)).Length > 6 * tile) return (double.NaN, 0);
+        if ((points[0] - truck.BodyPoint(0)).Length > 6 * tile) return (double.NaN, 0);
         double end = (Math.Floor(truck.RoutePosition / truck.RoadRoute.Last) + 1) * truck.RoadRoute.Last;
         // A fixed grid along the road keeps the contact with a standing machine where it is while the truck draws near.
         double first = Math.Floor((truck.RoutePosition - PassingMove.HalfLength) / MachineStep);
@@ -51,8 +59,8 @@ sealed partial class VehicleSystem
         for (double k = first; k * MachineStep <= Math.Min(end, truck.RoutePosition + 5); k++) {
             double ahead = k * MachineStep - truck.RoutePosition;
             var at = truck.LanePoint(-ahead);
-            foreach (var unit in units) {
-                double distance = (unit.Axle - at).Length;
+            foreach (var point in points) {
+                double distance = (point - at).Length;
                 if (distance < reach && double.IsNaN(contact)) contact = ahead;
                 if (distance < best) { best = distance; nearest = ahead; }
             }

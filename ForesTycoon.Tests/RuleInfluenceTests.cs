@@ -15,7 +15,6 @@ public class RuleInfluenceTests
     {
         var r = p.Rules.Single(r => r.Id == "road.weather");
         r.Effects = new() { new() { Target = "condition", Mode = "add", Influence = new() } };
-        p.Algorithms = null;
         return r;
     }
 
@@ -38,7 +37,7 @@ public class RuleInfluenceTests
     {
         using var w = World(); Assert.True(w.DiagnosticFellForestBlock(out _));
         var scope = RuleEngine.Scope("stump"); int count = scope.Elements(w).Length;
-        var project = w.RuleProjectDocument; project.Algorithms = null;
+        var project = w.RuleProjectDocument;
         var rule = project.Rules.Single(r => r.Id == "forest.stumps");
         Assert.All(rule.Effects, e => Assert.NotNull(e.Influence));
         var decay = rule.Effects[0]; decay.Mode = "add"; decay.Influence.PerYear = true;
@@ -146,7 +145,7 @@ public class RuleInfluenceTests
     [Fact]
     public void SameEditorModelSupportsDifferentTargetsAndReportsInvalidBindings()
     {
-        using var w = World(); var p = w.RuleProjectDocument; p.Algorithms = null;
+        using var w = World(); var p = w.RuleProjectDocument;
         var r = new WorldRule { Id = "new-rule", Name = "Water stress", Scope = "tree",
             Effects = new() { new() { Target = "stressYears", Mode = "add", Influence = new() { Terms = new() {
                 new() { Name = "Stress", Amount = .5, Decrease = false, Factors = new() { new() { Source = "tile.waterSupply", OutputLow = 1, OutputHigh = 1 } } }

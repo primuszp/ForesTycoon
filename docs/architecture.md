@@ -7,7 +7,6 @@ flowchart TD
     Game["Játék belépési pont"] --> Desktop
     Diagnostics["Diagnosztika"] --> Desktop
     Census["ForestCensus"] --> Simulation
-    EditorCore --> Compiler
     EditorCore --> Simulation
     EditorCore --> Rules
     EditorCore --> Engine
@@ -17,13 +16,13 @@ flowchart TD
     Simulation --> Trees["TreeModels: CPU alakvalidálás"]
     Simulation --> Ecology["Ecology"]
     Simulation --> Rules["Rules"]
-    Desktop --> Compiler["RuleCompiler"]
-    Compiler --> Rules
     Simulation --> Engine["Engine"]
     Map --> Ecology
     Trees --> Ecology
     Ecology --> Rules
     Ecology --> Engine
+    Desktop --> Platform["Platform · ablak, óra, felület, hangkimenet"]
+    Platform --> Visual
     Visual --> Engine
 ```
 
@@ -43,11 +42,11 @@ ImGui-t. A komponensek és parancsok részletes szerződése:
 |---|---|---|---|
 | `ForesTycoon.Engine` | `ForesTycoon.Engine` | `FixedStepClock`, `SimulationFrameRunner`, `IWorldSystem`/`WorldSystemCollection`, `SimulationWork` (szeletelt munka és háttérfeladat-várakozás), `AnimationTimeline`, `Vertex` | erdő, terep, GL |
 | `ForesTycoon.Rules` | `ForesTycoon.Rules` | Szabályprojekt, sémák, képletek és viselkedési gráfok | világ, grafika, szerkesztő |
-| `ForesTycoon.RuleCompiler` | `ForesTycoon.RuleCompiler` | Az algoritmusgráfok fordítása és a futtatható változat azonosítása | játékfelület, grafika |
 | `ForesTycoon.Ecology` | `ForesTycoon.Ecology` | a természeti rendszer: időjárás, talaj, vízmérleg, fajok, erdőállomány és egyedek | terepháló, render, a játékvilág |
 | `ForesTycoon.TreeModels` | `ForesTycoon.TreeModels` | fa- és cserjemodellek fajszinten: Arbaro-készlet → váz → háló | a világ, a render, a GL |
 | `ForesTycoon.Map` | `ForesTycoon.Map` | a talaj mint adat és szabály: magasságrács, generálás, hidrológia, utak, szerkesztés, picking (`TerrainMap`); az erdő élőhelye (`IForestHabitat`) | GL, render, jármű, játékvilág |
 | `ForesTycoon.Rendering` | `ForesTycoon.Rendering` | a render GPU-magja: `RenderDevice`, `GlProgram`, `RenderPipeline`/pass-ok, `VertexBuffer`, `DynamicPrimitiveBatch`, `DioramaPostProcess`, `RenderMetrics`, `ISurfaceVisuals` | erdő, terep, modellek, effektek |
+| `ForesTycoon.Platform` | `ForesTycoon.Platform` | ablak (`PlatformWindow`), képkockaóra, ImGui-híd és OpenAL-lejátszás; a játék adja át neki a rajzolóit, ikonjait és hangfájljait. A [motorminta](../samples/EngineSample/Program.cs) a játék nélkül fut rajta | játék, erdő, jármű |
 | `ForesTycoon.Models` | `ForesTycoon.Models` | modellbetöltés és -rajzolás: `AnimatedGlbModel` (glTF/GLB), `AnimatedModelRenderer`, `ImportedSceneAsset` | járművek, erdő, terep |
 | `ForesTycoon.Effects` | `ForesTycoon.Effects` | vizuális effektek: `WeatherRenderer`, `CloudRenderer`, `FogHabitat`, `WeatherVisualState` | terep, erdő (csak `IWeatherSurface`-en át látja a talajt) |
 | `ForesTycoon.Simulation` | `ForesTycoon` (a meglévő belső típusnevek megőrzésével) | `SimulationWorld`, parancsok, logisztika, gazdaság, vadak, szabályfuttatás, mentés és akciójelző-állapot | render, ablak, UI, játékhost |
@@ -174,13 +173,6 @@ a jelölt világ betöltése megszakad, mielőtt átvenné a futó világ helyé
 Az áramlási előnézet a `Transfer` átadási számítást elkülönített készletmásolatokon futtatja.
 Így a fogadó kapacitása és a szomszédok közötti elosztás is része az eredménynek;
 a következő hatás az előző hatás módosított másolatát látja. Az élő készletek és a főkönyv változatlanok.
-
-Az algoritmuscsomag és a rá mutató hivatkozás `BaseRevision` mezője az importáláskor használt
-forrásalapot rögzíti. A forráshash a fájlokat stabil sorrendben, egységes sorvégekkel kezeli.
-A szerkesztés és a klónozás megtartja ezt az eredetet. Megváltozott forrásalap esetén a korábbi
-csomag automatikus indítása és újrafordítása is elutasításra kerül: a szerkesztéseket az új
-forrásra kell átvezetni. A régi, eredetadat nélküli és a jelenlegi forrástól eltérő csomagokra
-ugyanez vonatkozik; a tárolt gráffájlok megmaradnak.
 
 ## 5. A terep felelősségi köre: `ForesTycoon.Map` és a `Terrain` jelenet
 

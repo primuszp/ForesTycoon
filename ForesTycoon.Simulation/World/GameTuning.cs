@@ -86,6 +86,9 @@ namespace ForesTycoon
         TrainEmptySpeed,
         TimberSway,
         TimberSwayDamping,
+        TrainCapacity,
+        TrainAcceleration,
+        TrainBraking,
     }
 
     /// <summary>One tunable: which rule it belongs to, how it is shown and the range the game accepts.</summary>
@@ -297,6 +300,9 @@ namespace ForesTycoon
             // How far a held log swings behind the crane tip and how soon it settles, in real crane seconds.
             new(Tune.TimberSway, "machine.logTransfer", "Rönk kilengése a markolóban", "×", 1, 0, 3, true),
             new(Tune.TimberSwayDamping, "machine.logTransfer", "Kilengés csillapodása", "1/s", 0.8, 0.05, 5, true),
+            new(Tune.TrainCapacity, "vehicle.train", "Teherbírás", "m³", 45, 4, 200),
+            new(Tune.TrainAcceleration, "vehicle.train", "Gyorsulás üresen", "csempe/jármű-s²", 0.16, 0.01, 5),
+            new(Tune.TrainBraking, "vehicle.train", "Lassulás üresen", "csempe/jármű-s²", 0.2, 0.01, 5),
         };
 
         private static readonly Dictionary<string, TuningSpec> byId = Specs.ToDictionary(s => s.Id, StringComparer.Ordinal);

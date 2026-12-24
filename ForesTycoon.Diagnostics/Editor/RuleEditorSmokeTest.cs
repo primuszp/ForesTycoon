@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using ForesTycoon.Editor.Core;
 using static ForesTycoon.Editor.WorldEditorWidgets;
 using static ForesTycoon.Editor.Core.RuleFieldCatalog;
@@ -71,7 +71,7 @@ namespace ForesTycoon.Editor
                     "Moving truck did not execute the edited rule.");
                 var coverage = EditorCoverage.Check(world, world.BehaviorDocument);
                 Require(coverage.Gaps.Count == 0, "The editor does not reach everything the engine runs:\n" + EditorCoverage.Format(coverage));
-                using var ui = new ImGuiController(ImGuiController.Authoring); EditorStyle.Apply(); var editor = new RuleEditorView(); bool open = true;
+                using var ui = GameIconAtlas.CreateUi(ImGuiController.Authoring); EditorStyle.Apply(); var editor = new RuleEditorView(); bool open = true;
                 void Frame(Action draw, int windowHeight = 900)
                 {
                     ui.Update(width, height, width, height, Vec2.One, 1f / 60);
@@ -88,13 +88,13 @@ namespace ForesTycoon.Editor
                 string output = Path.GetFullPath("artifacts/rule-editor"); Directory.CreateDirectory(output);
                 FramebufferCapture.SavePng(Path.Combine(output, "editor.png"), width, height);
                 int forestTile = Enumerable.Range(0, world.Map.Tiles.Count).FirstOrDefault(id => world.DescribeTile(id).ContainsKey("forest.trees"));
-                var trialProject = editor.CollectProject(); trialProject.Algorithms = null;
+                var trialProject = editor.CollectProject();
                 trialProject.World ??= GameWorld.DefaultScenario(world.Map.Settings.Seed);
                 // A trial may have different species settings from the editor's live world.
                 trialProject.World.Species[0].TimberPrice = 777;
                 var trialSpecies = Enum.Parse<ForestSpecies>(trialProject.World.Species[0].Id);
                 float? livePrice = world.WithSpecies(() => ForestSpeciesBook.TimberPrice(trialSpecies));
-                var trialBase = GameWorld.DefaultRuleProject(); trialBase.Algorithms = null; trialBase.World = trialProject.Clone().World;
+                var trialBase = GameWorld.DefaultRuleProject(); trialBase.World = trialProject.Clone().World;
                 // Soils changed both ways, so the difference map shows both of its colours.
                 for (int s = 0; s < trialProject.World.SoilTypes.Count; s++) trialProject.World.SoilTypes[s].InfiltrationPerHour *= s % 2 == 0 ? 8 : .1;
                 var rainTrial = RuleEditorView.RunWorldTrial(trialBase, trialProject, 30, 40);
@@ -406,7 +406,7 @@ namespace ForesTycoon.Editor
                         trailWorld.Environment.SetWater(id, Ecology.EnvironmentSystem.WaterStore.Soil, 0);
                         trailWorld.Environment.SetWater(id, Ecology.EnvironmentSystem.WaterStore.Surface, 0);
                     }
-                    var trailProject = trailWorld.RuleProjectDocument; trailProject.World = null; trailProject.Algorithms = null;
+                    var trailProject = trailWorld.RuleProjectDocument; trailProject.World = null;
                     string trailPath = Path.Combine(output, "trail-regeneration.project.json");
                     RuleProject.WriteAtomic(trailPath, trailProject.ToJson());
                     using (var initial = File.Create(Path.Combine(output, "trail-regeneration.world.json"))) trailWorld.Save(initial);
@@ -438,7 +438,7 @@ namespace ForesTycoon.Editor
                 var stumpProject = GameWorld.DefaultRuleProject();
                 RuleEngine.AddMissingStarters(stumpProject.Rules, stumpProject.RemovedStarters);
                 stumpProject.Name = "Tönklebomlás – nedvesség és átmérő példa";
-                stumpProject.World = null; stumpProject.Algorithms = null;
+                stumpProject.World = null;
                 string stumpProjectPath = Path.Combine(output, "stump-decay-example.project.json");
                 RuleProject.WriteAtomic(stumpProjectPath, stumpProject.ToJson());
                 using (var stumpWorld = StumpRuleTrial.CreateWorld(stumpProject, "forest.stumps")) {
@@ -465,7 +465,7 @@ namespace ForesTycoon.Editor
                 }
                 // Two rules writing the same field: the overview flags it and the rule shows the run order.
                 var sharedProject = GameWorld.DefaultRuleProject(); RuleEngine.AddMissingStarters(sharedProject.Rules, sharedProject.RemovedStarters);
-                sharedProject.World = null; sharedProject.Algorithms = null;
+                sharedProject.World = null;
                 var copy = RuleEngine.Clone(new() { sharedProject.Rules.Single(r => r.Id == "road.weather") })[0];
                 copy.Id = "road.weather-copy"; copy.Name = "Útromlás – próbamásolat"; copy.Enabled = true;
                 sharedProject.Rules.Add(copy);

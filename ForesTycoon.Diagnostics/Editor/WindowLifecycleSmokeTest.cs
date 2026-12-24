@@ -82,7 +82,7 @@ namespace ForesTycoon.Editor
             protected override ImGuiController UiController => ui;
             internal FailedLoadWindow() : base(GameWindowSettings.Default, RenderBackendSelection.Window.CreateSettings("Failure fixture", new Vector2i(32), false)) { }
             protected override void LoadScene() {
-                ui = new ImGuiController(); buffer = new VertexBuffer(PrimitiveTopology.Triangles);
+                ui = GameIconAtlas.CreateUi(); buffer = new VertexBuffer(PrimitiveTopology.Triangles);
                 buffer.SetData(new[] { new Vertex(Vector3.Zero, Vector3.UnitZ, 0xffffffff) });
                 RenderDevice.UseGeometryShader(); GL.GetInteger(GetPName.CurrentProgram, out Program);
                 throw new ApplicationException("Injected scene-load failure.");

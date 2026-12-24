@@ -62,7 +62,7 @@ public sealed class WaterRulesTests
     {
         using var world = World();
         // Only the runoff moves water here, so where the water ends up is the runoff's doing.
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         foreach (var r in project.Rules.Where(r => r.Id.StartsWith("water.") && r.Id != "water.runoff")) r.Enabled = false;
         world.QueueRuleProject(project); world.ExecutePendingCommands();
         var level = Field("waterLevel"); var surface = Field("surfaceWater"); var neighbours = new int[4];
@@ -109,7 +109,7 @@ public sealed class WaterRulesTests
         var snow = Field("snow");
         for (int t = 0; t < world.Map.Tiles.Count; t++) snow.Write(world, t, 20);
         // No snowfall, only wind: the precipitation rule is switched off for this test.
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         project.Rules.Single(r => r.Id == "water.precipitation").Enabled = false;
         project.Rules.Single(r => r.Id == "water.snowmelt").Enabled = false;
         world.QueueRuleProject(project); world.ExecutePendingCommands();

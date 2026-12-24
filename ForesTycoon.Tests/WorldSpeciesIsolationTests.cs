@@ -8,7 +8,6 @@ public class WorldSpeciesIsolationTests
     private static RuleProject Project(double shade)
     {
         var project = GameWorld.DefaultRuleProject();
-        project.Algorithms = null;
         project.World = GameWorld.DefaultScenario(42, 16);
         foreach (var species in project.World.Species) species.ShadeTolerance = shade;
         return project;

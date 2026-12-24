@@ -18,7 +18,7 @@ internal static class UiRenderSmokeTest
             APIVersion = new(3, 3), Profile = ContextProfile.Core });
         window.Context.MakeCurrent();
         RenderDevice.Initialize();
-        using var ui = new ImGuiController();
+        using var ui = GameIconAtlas.CreateUi();
         using var post = new DioramaPostProcess();
         var graphics = new GraphicsSettings();
         byte[] reference = null;

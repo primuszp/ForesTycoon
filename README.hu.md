@@ -197,6 +197,7 @@ C# és .NET 8, OpenTK 4.9.4, OpenGL 3.3 core, GLSL és ImGui.NET. A fix lépése
 | [ForesTycoon.Map](ForesTycoon.Map) | Terepadatok, generálás, hidrológia, utak és szerkesztési szabályok |
 | [ForesTycoon.TreeModels](ForesTycoon.TreeModels) | Fafajspecifikus ágváz, törzs, korona és részletességi szintek |
 | [ForesTycoon.Rendering](ForesTycoon.Rendering) | GPU-eszközök, shaderek, bufferek és renderelési környezetek |
+| [ForesTycoon.Platform](ForesTycoon.Platform) | Ablak, képkockaóra, felület és hanglejátszás; a játék nélkül is fut ([minta](samples/EngineSample)) |
 | [ForesTycoon.Models](ForesTycoon.Models) | glTF/GLB modellek, csontvázak, animáció és megjelenítés |
 | [ForesTycoon.Effects](ForesTycoon.Effects) | Csapadék, felhőzet, köd, villámlás és vizuális effektek |
 | [ForesTycoon.Rules](ForesTycoon.Rules) | Verziózott szabálykatalógus és szerkeszthető szabálymodellek |

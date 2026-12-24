@@ -18,7 +18,7 @@ namespace ForesTycoon
                 StartVisible = false, ClientSize = new(width, height), API = ContextAPI.OpenGL,
                 APIVersion = new(3, 3), Profile = ContextProfile.Core });
             window.Context.MakeCurrent();
-            using var ui = new ImGuiController();
+            using var ui = GameIconAtlas.CreateUi();
             ui.Update(width, height, width, height, Vector2.One, 1f / 60);
             var font = ImGui.GetFont();
             const string accents = "áéíóöőúüűÁÉÍÓÖŐÚÜŰ";

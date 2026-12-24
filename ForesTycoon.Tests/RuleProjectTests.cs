@@ -61,32 +61,13 @@ public class RuleProjectTests
         Assert.True(world.CaptureCheckpoint().Ecology.Forest.Trees.Patches.SelectMany(p => p.Trees).Single(t => t.Id == target.Id).AnnualGrowth.Height > 0);
     }
     [Fact]
-    public void FileLinkRejectsProjectWithUnreadableAlgorithmBundleAsAWhole()
-    {
-        string directory = Path.Combine(Path.GetTempPath(), "forestycoon-stale-project-" + Guid.NewGuid());
-        Directory.CreateDirectory(directory);
-        try {
-            using var world = World();
-            string original = world.RuleProjectDocument.Name;
-            string file = Path.Combine(directory, "project.json");
-            var project = Project(); project.Name = "must not install";
-            project.Algorithms = new() { Revision = new string('a', 64), BundlePath = Path.Combine(directory, "missing.json"), WorkspaceRoot = directory };
-            RuleProject.WriteAtomic(file, project.ToJson());
-            var link = new RuleProjectLink(file, bootstrapAlgorithms: false);
-            link.Poll(world, 1);
-            Assert.Contains("nem lett alkalmazva", link.Error);
-            Assert.Equal(0, world.ExecutePendingCommands());
-            Assert.Equal(original, world.RuleProjectDocument.Name);
-        } finally { Directory.Delete(directory, true); }
-    }
-    [Fact]
     public void FileLinkWaitsForUnstartedInputWithoutExecutingItOnThePollingFrame()
     {
         string directory = Path.Combine(Path.GetTempPath(), "forestycoon-project-pending-" + Guid.NewGuid()); Directory.CreateDirectory(directory);
         try {
             using var world = World(); string file = Path.Combine(directory, "project.json");
             var project = Project(); project.Name = "After input"; RuleProject.WriteAtomic(file, project.ToJson());
-            var link = new RuleProjectLink(file, bootstrapAlgorithms: false);
+            var link = new RuleProjectLink(file);
             world.QueueWeather(WeatherPreset.Storm, 30, 20);
             link.Poll(world, 1);
             Assert.Equal(1, world.CaptureCheckpoint().PendingCommands);
@@ -106,7 +87,7 @@ public class RuleProjectTests
         try {
             using var world = World();
             string path = Path.Combine(directory, "project.json");
-            var link = new RuleProjectLink(path, bootstrapAlgorithms: false);
+            var link = new RuleProjectLink(path);
             string valid = Project().ToJson();
             File.WriteAllText(path, valid);
             link.Poll(world, 1, false);

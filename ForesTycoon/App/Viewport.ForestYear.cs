@@ -126,7 +126,7 @@ sealed partial class Viewport
             float slot = width / 4;
             float x = origin.X + slot * i;
             var colour = status.Open ? HudTheme.Good : HudTheme.Muted;
-            string detail = status.Open ? "nyitva" : status.NextMonth > 0 ? MonthNames[status.NextMonth - 1] : "zárva";
+            string detail = WorkSeasons.State(status);
             float centre = x + (slot - 3) * .5f;
             draw.AddRectFilled(new Vec2(x, origin.Y + 10), new Vec2(x + slot - 3, origin.Y + 2 * line + 19),
                 GameIcons.Color(colour with { W = status.Open ? .10f : .04f }), 6);

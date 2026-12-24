@@ -6,7 +6,6 @@ namespace ForesTycoon.Rules;
 public sealed record RuleWorldObject(string Kind, ulong Id, string Label);
 public sealed class RuleWorldCatalog
 {
-    public string AlgorithmRevision { get; set; } = "";
     public string ProjectRevision { get; set; } = "";
     public string Schema { get; set; } = "forest-rule-world";
     public int Version { get; set; } = 1;

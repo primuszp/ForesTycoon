@@ -40,7 +40,7 @@ flat in int pattern;
 uniform vec3 sun;
 uniform float alpha;
 out vec4 fragment;
-" + ForesTycoon.Rendering.OpenGlBarkShader.Noise + ForesTycoon.Rendering.OpenGlBarkShader.Pattern + @"
+" + ForesTycoon.Rendering.OpenGlNoiseShader.Noise + ForesTycoon.OpenGl.OpenGlBarkShader.Pattern + @"
 void main()
 {
     vec3 n = length(normal) > 1e-4 ? normalize(normal) : vec3(0.0, 0.0, 1.0);
@@ -63,7 +63,8 @@ void main()
     /// </summary>
     internal void Render(IReadOnlyList<(DendroTreeGenerator.Mesh Mesh, Vector3 Offset, float Scale)> trees, Vector2i pixels, Matrix4 viewProjection, float crownAlpha)
     {
-        if (pixels.X < 4 || pixels.Y < 4) return;
+        // Pages are also laid out without a window (tests): a mesh finished in the background must not reach OpenGL there.
+        if (!ForesTycoon.Rendering.RenderDevice.Ready || pixels.X < 4 || pixels.Y < 4) return;
         if (program == 0) Create();
         Resize(pixels);
         Upload(trees);

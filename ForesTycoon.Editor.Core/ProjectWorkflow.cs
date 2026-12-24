@@ -6,16 +6,15 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using ForesTycoon.Rules;
-using ForesTycoon.RuleCompiler;
 
 namespace ForesTycoon.Editor.Core;
 
 internal enum ProjectOperationKind { PreviewApplied, DraftSaved, SceneSaveStarted, SceneSaved, SceneSaveFailed,
-    PublishStarted, Published, PublishFailed, PublishCancelled, SceneOpened, RecoverySaved }
+    Published, SceneOpened, RecoverySaved }
 internal sealed record ProjectOperation(ProjectOperationKind Kind, string? Path = null, string? DocumentRevision = null,
     string? RuntimeRevision = null, Exception? Error = null, bool SceneSaveStarted = false, Exception? PreviewError = null, Exception? DraftError = null,
     bool SandboxApplied = false);
-internal sealed record PublicationOptions(bool SaveScene = true, bool VerifyAlgorithms = false, string? ExpectedFileRevision = null);
+internal sealed record PublicationOptions(bool SaveScene = true, string? ExpectedFileRevision = null);
 
 /// <summary>Host-thread orchestration with owned snapshots for background work. Polling and shutdown need no UI.</summary>
 internal sealed class ProjectWorkflow : IDisposable
@@ -23,10 +22,6 @@ internal sealed class ProjectWorkflow : IDisposable
     private sealed record Publication(RuleProject Project, string Path, string ScenePath, string DocumentRevision,
         IProjectWorkflowRuntime Runtime, Action<RuleProject>? ValidateScene);
     private readonly ProjectPersistence persistence;
-    private readonly IProjectCompiler compiler;
-    private Task<AlgorithmBuildResult>? compilation;
-    private CancellationTokenSource? cancellation;
-    private Publication? publication;
     private bool stopped;
     private string projectPath = "", scenePath = "";
     internal WorkshopVersions Versions { get; } = new();
@@ -35,9 +30,7 @@ internal sealed class ProjectWorkflow : IDisposable
     internal bool DraftConflict { get; private set; }
     /// <summary>The next save replaces the external draft; the write path archives it beside the file.</summary>
     internal void AcceptExternalDraft() { EnsureIdle(); persistence.Observe(ProjectPaths.DraftPath(projectPath)); }
-    internal bool IsPublishing => compilation != null;
     internal bool IsSavingScene => persistence.SceneSave != null;
-    internal Task<AlgorithmBuildResult>? Compilation => compilation;
     internal Task<string>? SceneSave => persistence.SceneSave;
 
     internal string ProjectPath
@@ -61,16 +54,15 @@ internal sealed class ProjectWorkflow : IDisposable
         }
     }
 
-    internal ProjectWorkflow(string projectPath, string scenePath, IProjectCompiler? compiler = null, ProjectPersistence? persistence = null)
+    internal ProjectWorkflow(string projectPath, string scenePath, ProjectPersistence? persistence = null)
     {
-        this.persistence = persistence ?? new(); this.compiler = compiler ?? new AlgorithmProjectCompiler();
+        this.persistence = persistence ?? new();
         ProjectPath = projectPath; ScenePath = scenePath;
     }
 
     internal void EnsureIdle()
     {
         ThrowIfStopped(); persistence.EnsureSceneIdle();
-        if (IsPublishing) throw new InvalidOperationException("A közzététel befejezése előtt nem indítható új mentés vagy megnyitás.");
     }
     internal void ResetDocument(string revision)
     { EnsureIdle(); Versions.Reset(); Versions.Observe(revision); PublishedProjectRevision = null; }
@@ -88,7 +80,7 @@ internal sealed class ProjectWorkflow : IDisposable
         persistence.Read(path, text => {
             var project = runtime.PrepareDocument(RuleProject.FromProjectJson(text));
             if (project.World == null) throw new InvalidDataException("A fájl nem tartalmaz jelenetet.");
-            runtime.ValidatePreview(EditorDocument.ForSandbox(project));
+            runtime.ValidatePreview(project.Clone());
             activate(project);
             return project;
         });
@@ -110,7 +102,7 @@ internal sealed class ProjectWorkflow : IDisposable
     internal ProjectOperation ApplyPreview(RuleProject project, IProjectWorkflowRuntime runtime)
     {
         ThrowIfStopped();
-        runtime.ApplyPreview(runtime.Normalize(EditorDocument.ForSandbox(project)));
+        runtime.ApplyPreview(runtime.Normalize(project.Clone()));
         return new(ProjectOperationKind.PreviewApplied);
     }
 
@@ -163,50 +155,30 @@ internal sealed class ProjectWorkflow : IDisposable
         var validated = runtime.Normalize(snapshot);
         var intent = new Publication(validated, projectPath, scenePath, revision, runtime,
             !options.SaveScene || validated.World == null ? null : runtime.CaptureSceneValidation());
-        if (validated.Algorithms != null && (options.VerifyAlgorithms || compiler.RequiresCompilation(validated.Algorithms))) {
-            cancellation = new(); var token = cancellation.Token;
-            publication = intent;
-            compilation = Task.Run(() => compiler.CompileAsync(intent.Project.Algorithms!, token), token);
-            return new(ProjectOperationKind.PublishStarted, intent.Path, revision);
-        }
-        return CommitPublication(intent, compiled: false);
+        return CommitPublication(intent);
     }
 
-    private ProjectOperation CommitPublication(Publication intent, bool compiled)
+    private ProjectOperation CommitPublication(Publication intent)
     {
         bool sharedFile = SamePath(intent.Path, intent.ScenePath);
         if (sharedFile) intent.ValidateScene?.Invoke(intent.Project);
         persistence.Save(intent.Path, intent.Project);
         Versions.MarkPublished(intent.DocumentRevision); PublishedProjectRevision = intent.Project.ContentRevision();
-        // A compiled publication is handed over to the game. Its independently editable sandbox stays on its current draft.
         Exception? previewError = null;
-        if (!compiled) {
-            try { intent.Runtime.ApplyPreview(EditorDocument.ForSandbox(intent.Project)); }
-            catch (Exception error) { previewError = error; }
-        }
+        try { intent.Runtime.ApplyPreview(intent.Project.Clone()); }
+        catch (Exception error) { previewError = error; }
         Exception? sceneError = null; bool saving = false;
         if (!sharedFile && intent.ValidateScene != null) {
             try { BeginSceneSave(intent.Project, intent.ScenePath, intent.ValidateScene, intent.DocumentRevision); saving = true; }
             catch (Exception error) { sceneError = error; }
         }
         return new(ProjectOperationKind.Published, intent.Path, intent.DocumentRevision, PublishedProjectRevision,
-            sceneError, saving, previewError, SandboxApplied: !compiled && previewError == null);
+            sceneError, saving, previewError, SandboxApplied: previewError == null);
     }
 
     internal IReadOnlyList<ProjectOperation> Poll()
     {
-        if (compilation?.IsCompleted != true && persistence.SceneSave?.IsCompleted != true) return Array.Empty<ProjectOperation>();
-        var results = new List<ProjectOperation>();
-        if (compilation?.IsCompleted == true) {
-            try {
-                var build = compilation.GetAwaiter().GetResult(); cancellation!.Token.ThrowIfCancellationRequested();
-                results.Add(CommitPublication(publication!, compiled: true));
-            } catch (OperationCanceledException) { results.Add(new(ProjectOperationKind.PublishCancelled)); }
-            catch (Exception error) { results.Add(new(ProjectOperationKind.PublishFailed, Error: error)); }
-            finally { ClearPublication(); }
-        }
-        if (persistence.SceneSave?.IsCompleted == true) results.Add(CompleteSceneSave());
-        return results;
+        return persistence.SceneSave?.IsCompleted == true ? new[] { CompleteSceneSave() } : Array.Empty<ProjectOperation>();
     }
 
     private ProjectOperation CompleteSceneSave()
@@ -222,19 +194,11 @@ internal sealed class ProjectWorkflow : IDisposable
         catch (Exception error) { return new(ProjectOperationKind.SceneSaveFailed, Error: error); }
     }
 
-    /// <summary>Cancel publication, observe its result, and finish any already accepted scene write before closing the host.</summary>
+    /// <summary>Finish any already accepted scene write before closing the host.</summary>
     internal IReadOnlyList<ProjectOperation> Stop()
     {
         stopped = true;
-        var results = new List<ProjectOperation>(); cancellation?.Cancel();
-        if (compilation != null) {
-            try { _ = compilation.GetAwaiter().GetResult(); results.Add(new(ProjectOperationKind.PublishCancelled)); }
-            catch (OperationCanceledException) { results.Add(new(ProjectOperationKind.PublishCancelled)); }
-            catch (Exception error) { results.Add(new(ProjectOperationKind.PublishFailed, Error: error)); }
-            finally { ClearPublication(); }
-        }
-        if (persistence.SceneSave != null) results.Add(CompleteSceneSave());
-        return results;
+        return persistence.SceneSave != null ? new[] { CompleteSceneSave() } : Array.Empty<ProjectOperation>();
     }
 
     internal ProjectOperation SaveRecovery(RuleProject project)
@@ -244,8 +208,6 @@ internal sealed class ProjectWorkflow : IDisposable
         return new(ProjectOperationKind.RecoverySaved, path);
     }
 
-    private void ClearPublication()
-    { compilation = null; publication = null; cancellation?.Dispose(); cancellation = null; }
     private void ThrowIfStopped() { if (stopped) throw new ObjectDisposedException(nameof(ProjectWorkflow)); }
     private static bool SamePath(string a, string b) => string.Equals(a, b, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
     public void Dispose() => Stop();

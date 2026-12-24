@@ -45,7 +45,7 @@ internal sealed partial class OpenAlAudioOutput
             using var lease = output.Activate();
             foreach (var (key, wave) in waves) {
                 int buffer = AL.GenBuffer(); output.spatialBuffers.Add(key, buffer);
-                var mono = AudioContent.Mono(wave);
+                var mono = wave.Mono();
                 AL.BufferData(buffer, ALFormat.Mono16, mono, wave.SampleRate); CheckError();
             }
             if (profile.SpatialVoiceLimit > 1) foreach (var (key, binding) in profile.MachineSounds) {
@@ -53,7 +53,7 @@ internal sealed partial class OpenAlAudioOutput
                 var contact = AudioContent.TryRead(root, binding.ContactFile, key, log);
                 if (contact == null) continue;
                 int buffer = AL.GenBuffer(); output.contactBuffers.Add(key, buffer);
-                AL.BufferData(buffer, ALFormat.Mono16, AudioContent.Mono(contact), contact.SampleRate);
+                AL.BufferData(buffer, ALFormat.Mono16, contact.Mono(), contact.SampleRate);
                 CheckError();
             }
             if (output.contactBuffers.Count != 0) {

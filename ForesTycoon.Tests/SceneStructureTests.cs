@@ -8,7 +8,7 @@ public sealed class SceneStructureTests
     /// <summary>A road across a generated map, then a mill and a depot on dry 2×2 spots beside it.</summary>
     private static RuleProject Scene(out int depot, out int mill)
     {
-        var project = GameWorld.DefaultRuleProject(); project.Algorithms = null;
+        var project = GameWorld.DefaultRuleProject();
         project.World = GameWorld.DefaultScenario(7, 32);
         // Authored buildings require an explicitly cleared starting estate.
         for (int tile = 0; tile < 32 * 32; tile++) project.World.ForestPaint[tile] = "";

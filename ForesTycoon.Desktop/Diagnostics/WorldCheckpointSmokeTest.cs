@@ -16,7 +16,7 @@ namespace ForesTycoon
 
         private void CheckSavedWorldSmoke()
         {
-            if (resumeWorld == null || handoffProjectPath != null || frameProfilePath != null || smokeReloaded) return;
+            if (resumeWorld == null || frameProfilePath != null || smokeReloaded) return;
             if (smokeOriginalMap == null) {
                 smokeOriginalMap = world.Map;
                 using var stream = File.OpenRead(resumeWorld);

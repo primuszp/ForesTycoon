@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using OpenTK.Graphics.OpenGL;
-using ForesTycoon.Rendering.OpenGl;
 
 namespace ForesTycoon.Rendering
 {
@@ -10,7 +9,7 @@ namespace ForesTycoon.Rendering
         private sealed class ProgramCache
         {
             internal readonly Dictionary<(int Program, string Name), int> Uniforms = new();
-            internal readonly Dictionary<int, OpenGlForestUniforms> Forests = new();
+            internal readonly Dictionary<(int Program, Type Kind), object> States = new();
         }
         private static ProgramCache Cache => RenderDevice.GetState(static () => new ProgramCache());
         internal static int Uniform(int program, string name)
@@ -22,20 +21,20 @@ namespace ForesTycoon.Rendering
                 uniforms.Add(key, location = GL.GetUniformLocation(program, name));
             return location;
         }
-        internal static void ApplyForestState(float elapsed = 0, float year = 0, int texture = 0, int coveragePart = 0)
+        /// <summary>What a host remembers about one program (its uniform locations and last values), dropped with the program.</summary>
+        internal static T State<T>(int program, Func<int, T> create) where T : class
         {
             RenderDevice.Environment.VerifyAccess();
-            GL.GetInteger(GetPName.CurrentProgram, out int current);
-            var states = Cache.Forests;
-            if (!states.TryGetValue(current, out var state)) states.Add(current, state = new OpenGlForestUniforms(current));
-            state.Apply(elapsed, year, texture, RenderDevice.Environment.ForestSpringTints, coveragePart);
+            var states = Cache.States;
+            if (!states.TryGetValue((program, typeof(T)), out var state)) states.Add((program, typeof(T)), state = create(program));
+            return (T)state;
         }
         internal static void Delete(int program)
         {
             RenderDevice.Environment.VerifyAccess();
             // GL names can be reused after deletion; never retain old locations.
             var cache = Cache;
-            cache.Forests.Remove(program);
+            foreach (var key in new List<(int Program, Type Kind)>(cache.States.Keys)) if (key.Program == program) cache.States.Remove(key);
             var keys = new List<(int Program, string Name)>();
             foreach (var key in cache.Uniforms.Keys) if (key.Program == program) keys.Add(key);
             foreach (var key in keys) cache.Uniforms.Remove(key);

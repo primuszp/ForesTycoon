@@ -13,7 +13,7 @@ public sealed class ManagementInvestmentTests
         if (editor) {
             var document = new EditorDocument();
             document.Load(EditorProjectLoader.Prepare(project));
-            project = EditorDocument.ForSandbox(document.Capture());
+            project = document.Capture().Clone();
         }
         var world = WorldLoader.CreateProject(project);
         world.Forest.Clear();

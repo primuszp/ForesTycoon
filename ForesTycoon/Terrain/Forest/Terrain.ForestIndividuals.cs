@@ -17,9 +17,9 @@ namespace ForesTycoon
         private readonly record struct ForestDraw(IndividualForestChunk Geometry, Vector2 LodRange);
         private sealed class IndividualForestChunk : IDisposable
         {
-            internal readonly VertexBuffer Wood = new(PrimitiveTopology.Triangles);
-            internal readonly VertexBuffer Crowns = new(PrimitiveTopology.Triangles);
-            internal readonly VertexBuffer Floor = new(PrimitiveTopology.Triangles);
+            internal readonly ForestMesh Wood = new();
+            internal readonly ForestMesh Crowns = new();
+            internal readonly ForestMesh Floor = new();
             internal readonly ulong[] TileRevisions;
             internal readonly List<ForestGpuTree> Trees = new();
             internal IForestCoverageBuffer Coverage;
@@ -373,8 +373,8 @@ namespace ForesTycoon
                 {
                     if (!individualForestChunks.TryGetValue((chunk, lod), out var geometry) || geometry.Coverage != null
                         || !IsFresh(geometry, chunk, forest, graphics)) continue;
-                    if (geometry.Wood.ForestCurrentYear != (float)forest.ForestYear ||
-                        Math.Abs(geometry.GrowthYear + geometry.Wood.ForestElapsedYears - forest.ForestYear) > 1e-6)
+                    if (geometry.Wood.CurrentYear != (float)forest.ForestYear ||
+                        Math.Abs(geometry.GrowthYear + geometry.Wood.ElapsedYears - forest.ForestYear) > 1e-6)
                         throw new InvalidOperationException("LOD uses an outdated growth/phenology clock.");
                     if (basis == null) { basis = geometry; continue; }
                     if (!ReferenceEquals(basis.Snapshot, geometry.Snapshot) || basis.AnchorYear != geometry.AnchorYear ||
@@ -566,9 +566,9 @@ namespace ForesTycoon
         private static void SetIndividualForestElapsed(IndividualForestChunk geometry, double year)
         {
             float elapsed = (float)Math.Max(0, year - geometry.GrowthYear);
-            geometry.Wood.ForestElapsedYears = geometry.Crowns.ForestElapsedYears = elapsed;
-            geometry.Wood.ForestCurrentYear = geometry.Crowns.ForestCurrentYear = (float)year;
-            geometry.Floor.ForestElapsedYears = 0;
+            geometry.Wood.ElapsedYears = geometry.Crowns.ElapsedYears = elapsed;
+            geometry.Wood.CurrentYear = geometry.Crowns.CurrentYear = (float)year;
+            geometry.Floor.ElapsedYears = 0;
         }
 
         private void CancelForestBuild()
@@ -653,9 +653,9 @@ namespace ForesTycoon
             }
             geometry.GrowthYear = forest.ForestYear;
             if (count == 0) return;
-            geometry.StateResource ??= RenderDevice.CreateForestStateBuffer();
+            geometry.StateResource ??= SceneRenderBackends.Current.CreateForestState();
             geometry.StateResource.SetData(geometry.State, count);
-            geometry.Wood.ForestState = geometry.Crowns.ForestState = geometry.StateResource;
+            geometry.Wood.State = geometry.Crowns.State = geometry.StateResource;
         }
 
         private static float MaxAbs(Vector3 v) => Math.Max(Math.Abs(v.X), Math.Max(Math.Abs(v.Y), Math.Abs(v.Z)));
@@ -828,9 +828,9 @@ namespace ForesTycoon
                 }
                 measuredNearMeshes[chunk] = (actual, false);
             }
-            foreach (var page in geometry.Wood.UploadForestPages(individualWood, individualWoodGrowth)) yield return page;
-            foreach (var page in geometry.Crowns.UploadForestPages(individualCrowns, individualCrownGrowth)) yield return page;
-            foreach (var page in geometry.Floor.UploadForestPages(individualFloor, individualFloorGrowth)) yield return page;
+            foreach (var page in geometry.Wood.UploadPages(individualWood, individualWoodGrowth)) yield return page;
+            foreach (var page in geometry.Crowns.UploadPages(individualCrowns, individualCrownGrowth)) yield return page;
+            foreach (var page in geometry.Floor.UploadPages(individualFloor, individualFloorGrowth)) yield return page;
 
             bool TryGetPatch(int id, out ForestTreeStore.Patch patch)
             {
@@ -867,7 +867,7 @@ namespace ForesTycoon
 
         private void DrawIndividualTrees(ForestSystem forest, RenderContext context, GraphicsSettings graphics, bool deferMaintenance)
         {
-            RenderDevice.Environment.ForestSpringTints = GetSpringTints();
+            ForestShaderFrame.Current.SpringTints = GetSpringTints();
             graphics ??= defaultPineGraphics;
             bool shadow = RenderDevice.Visuals?.ShadowPass == true;
             drawnForestChunks.Clear();
@@ -1075,7 +1075,7 @@ namespace ForesTycoon
             var bounds = visibleRegion.View;
             var view = new IsometricView(bounds.Tilt, bounds.Yaw);
             bool cull = !groundProjection && CullForestRanges && geometry.Coverage == null && RenderDevice.Visuals?.ShadowPass != true;
-            float deviation = geometry.ScaleDeviation + geometry.MaxRate * Math.Max(0, geometry.Wood.ForestElapsedYears);
+            float deviation = geometry.ScaleDeviation + geometry.MaxRate * Math.Max(0, geometry.Wood.ElapsedYears);
             bool Outside(ForestTileRange range)
             {
                 if (part == 2) {
@@ -1112,7 +1112,7 @@ namespace ForesTycoon
             DrawVisibleRanges(0, buffer.VertexCount);
 
             void DrawCoverage(int first, int count, ForestCoveragePart coveragePart) =>
-                geometry.Coverage.Draw(first, count, coveragePart, geometry.Wood.ForestElapsedYears, geometry.Wood.ForestCurrentYear);
+                geometry.Coverage.Draw(first, count, coveragePart, geometry.Wood.ElapsedYears, geometry.Wood.CurrentYear);
 
             void DrawVisibleRanges(int offset, int length, ForestCoveragePart? coveragePart = null, bool whorledRange = false)
             {

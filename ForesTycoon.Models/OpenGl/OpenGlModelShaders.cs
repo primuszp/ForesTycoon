@@ -46,7 +46,7 @@ void main(){
         internal const string Fragment = "#version 330 core\n#define RECEIVE_SHADOW\n" + Surface;
         internal const string UnshadowedFragment = "#version 330 core\n" + Surface;
         // Models share the scene's weather shading: cloud shadows, storm light and the blizzard veil.
-        private const string Surface = ForesTycoon.Rendering.OpenGlBarkShader.Noise + ForesTycoon.Rendering.OpenGlWeatherShading.Functions + ForesTycoon.Rendering.OpenGlModelSurface.Functions + @"
+        private const string Surface = ForesTycoon.Rendering.OpenGlNoiseShader.Noise + ForesTycoon.Rendering.OpenGlWeatherShading.Functions + ForesTycoon.Rendering.OpenGlModelSurface.Functions + @"
 in vec2 uv;
 in vec3 world,local,local_n;
 flat in vec3 eye;

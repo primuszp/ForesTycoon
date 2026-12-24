@@ -9,8 +9,8 @@ flowchart TD
     UI["Editor: ablak, oldalak, EditorUiState"] --> Core["Editor.Core: dokumentum, parancsok, előzmények, projektfolyamat"]
     CLI["RuleProjectCli"] --> Core
     UI --> Game["GameWorld: megjelenítési adapter"]
-    Core --> Port["IProjectWorkflowRuntime / IProjectCompiler"]
-    Core --> Simulation["Simulation / Rules / RuleCompiler / Engine"]
+    Core --> Port["IProjectWorkflowRuntime"]
+    Core --> Simulation["Simulation / Rules / Engine"]
     Game --> Simulation
 ```
 
@@ -108,12 +108,11 @@ megvalósítást használja. A grafikus host a `GameWorld` példányt annak
 `SimulationWorld` alaptípusán keresztül adja át; a Core a megjelenítési adaptert
 nem ismeri. A `--publish-project`
 ugyanazt a `ProjectWorkflow.Publish` folyamatot hívja meg, elvárt fájlrevízióval.
-A CLI megőrzi a korábbi viselkedését: ellenőrzi a fordítást, és nem hoz létre
-külön jelenetfájlt. A szerkesztői próba saját másolatából hagyja ki az algoritmus-
-hivatkozást; az eredeti dokumentum és mentés megtartja azt.
+A CLI megőrzi a korábbi viselkedését: nem hoz létre
+külön jelenetfájlt.
 
 A host a rejtett ablak mellett is pollolja az eredményeket. Leállításkor lezárja
-a szerkesztést, megszakítja az át nem vett fordítást, befejezi az elfogadott
+a szerkesztést, befejezi az elfogadott
 jelenetmentést és szükség esetén helyreállítási munkapéldányt ír.
 
 ## Bővítési szabály és ellenőrzés

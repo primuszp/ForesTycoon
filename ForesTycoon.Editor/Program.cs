@@ -40,7 +40,9 @@ namespace ForesTycoon.Editor
             try { (file, worldFile, explicitProject) = Options(args); }
             catch (ArgumentException error) { Console.Error.WriteLine(error.Message); Environment.ExitCode = 1; return; }
             RenderBackendSelection.UseOpenGl();
-            if (file == null && worldFile == null && System.IO.File.Exists(RuleProject.DefaultPath)) file = RuleProject.DefaultPath;
+            // The scene holds the whole document and every save writes it; the published rules may be older.
+            if (file == null && worldFile == null)
+                file = WorldLoader.OpeningScenePath() ?? (System.IO.File.Exists(RuleProject.DefaultPath) ? RuleProject.DefaultPath : null);
             using var window = new EditorWindow(file, worldFile: worldFile, explicitProject: explicitProject); window.Run();
         }
 

@@ -531,6 +531,7 @@ namespace ForesTycoon
                 }
                 machine.PathBlocked = false;
                 if (machine.Arrived || remainingSeconds <= 0 || speed <= 0) break;
+                if (machine.PathPosition == segment && CrossingClosed(machine.Path[segment + 1]) && !CrossingClosed(machine.Path[segment])) { machine.Standing = true; yield break; }
                 double toBoundary = segment + 1 - machine.PathPosition;
                 int before = machine.Tile;
                 int from = machine.Path[segment], to = machine.Path[segment + 1];

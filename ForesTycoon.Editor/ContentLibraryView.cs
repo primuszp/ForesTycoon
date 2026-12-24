@@ -103,6 +103,7 @@ internal sealed class ContentLibraryView(PresentationSession session, EditorPage
 
     private void Upload(PngImage image)
     {
+        if (!RenderDevice.Ready) return;
         GL.GetInteger(GetPName.TextureBinding2D, out int bound);
         texture = GL.GenTexture(); GL.BindTexture(TextureTarget.Texture2D, texture);
         GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.Rgba8, image.Width, image.Height, 0, PixelFormat.Rgba, PixelType.UnsignedByte, image.Pixels);

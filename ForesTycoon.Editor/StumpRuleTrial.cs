@@ -42,7 +42,7 @@ internal static class StumpRuleTrial
                 data.Checkpoint.Terrain.Moisture[patch.TileId] = Cases[c].Moisture;
             }
             stream.SetLength(0); WorldSaveSerializer.Write(stream, data); stream.Position = 0; world.Load(stream);
-            var project = source.Clone(); project.World = null; project.Algorithms = null;
+            var project = source.Clone(); project.World = null;
             foreach (var rule in project.Rules) rule.Enabled = rule.Id == ruleId;
             if (!project.Rules.Any(r => r.Id == ruleId && r.Scope == "stump")) throw new InvalidDataException("Válassz tönkszabályt a próbához.");
             world.QueueRuleProject(project); world.ExecutePendingCommands();

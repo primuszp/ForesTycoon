@@ -29,7 +29,7 @@ internal sealed record ForestCalendarCommand(int Value, bool SelectTree = false,
 
 partial class SimulationWorld
 {
-    internal ForestCalendar Calendar { get; private set; } = ForestCalendar.Default;
+    internal ForestCalendar Calendar { get => state.Calendar; private set => state.Calendar = value; }
     internal void QueueCalendarSpeed(int speed) => Enqueue(new ForestCalendarCommand(speed));
     internal void QueueFollowTree(int tile, ulong tree) => Enqueue(new ForestCalendarCommand(tile, true, checked((int)tree)));
 

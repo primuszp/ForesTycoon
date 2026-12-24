@@ -202,7 +202,7 @@ namespace ForesTycoon.Rendering
                     throw new InvalidOperationException("Could not attach the material noise layer.");
                 program = GlProgram.Create(@"#version 330 core
 void main() { vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2-1,0,1); }",
-                    "#version 330 core\n" + OpenGlBarkShader.Hash + @"out vec4 corners;
+                    "#version 330 core\n" + OpenGlNoiseShader.Hash + @"out vec4 corners;
 uniform int side;
 void main() {
     vec2 i = floor(gl_FragCoord.xy) - float(side/2);

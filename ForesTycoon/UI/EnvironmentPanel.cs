@@ -41,7 +41,7 @@ internal sealed class EnvironmentPanel
         var env = world.Environment; var disasters = world.Disasters;
         var date = new ForestWorkCalendar(world.Forest.ForestYear);
         string rain = env.RainRate > .05 ? $" · {env.RainRate:F0} mm/óra" : "";
-        HudTheme.KeyValue("Dátum", $"{date.YearNumber}. év {Viewport.MonthNames[date.Month - 1]} {date.DayOfMonth}.");
+        HudTheme.KeyValue("Dátum", $"{date.YearNumber}. év {WorkSeasons.MonthNames[date.Month - 1]} {date.DayOfMonth}.");
         HudTheme.KeyValue("Időjárás", $"{Viewport.WeatherName(env.Preset)} · {env.Temperature:F0} °C{rain}");
         HudTheme.KeyValue("Talaj vízellátása", $"{census.Supply:P0}");
         HudTheme.KeyValue("Aszálystressz", $"{census.Drought:P0}");

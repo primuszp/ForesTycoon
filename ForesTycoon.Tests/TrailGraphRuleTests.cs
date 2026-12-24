@@ -48,7 +48,7 @@ public sealed class TrailGraphRuleTests
     {
         using var world = World(); var ids = Trails(world);
         var terrain = world.Map.Capture(); terrain.Moisture[ids[0]] = .2f; terrain.Moisture[ids[1]] = .8f; world.Map.Restore(terrain);
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         var rule = project.Rules.Single(r => r.Id == "trail.age");
         var regeneration = rule.Effects[0].Influence.Terms.Single();
         var factor = new InfluenceFactor { Source = "tile.moisture", OutputLow = 1.5, OutputHigh = .5 };
@@ -92,7 +92,7 @@ public sealed class TrailGraphRuleTests
     public void VisualComparisonsHonorEquality(string comparison, bool expected)
     {
         using var world = World(); int id = Trails(world)[0];
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         var rule = project.Rules.Single(r => r.Id == "trail.age"); rule.Effects.RemoveRange(0, 2);
         rule.Effects[0].Influence.Terms[0].Conditions = new() { new() { Field = "wear", Comparison = comparison, Value = .5 } };
         world.QueueRuleProject(project); world.ExecutePendingCommands(); world.Map.SetSkidTrailState(id, .5f, 0);
@@ -103,7 +103,7 @@ public sealed class TrailGraphRuleTests
     public void LinkedOvergrowthTimeAndEditedConditionsSurviveSaveAndMachinePassResetsIdleTime()
     {
         using var world = World(); int id = Trails(world)[0];
-        var project = world.RuleProjectDocument; project.Algorithms = null;
+        var project = world.RuleProjectDocument;
         project.Tuning["SkidTrailOvergrowYears"] = 10;
         world.QueueRuleProject(project); world.ExecutePendingCommands(); world.Map.SetSkidTrailState(id, 0, 4);
         world.RuleBook.Run(world, 0, 0); Assert.True(world.Map.IsSkidTrail(id));

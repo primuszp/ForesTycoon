@@ -37,7 +37,7 @@ internal sealed partial class ForestryLogistics
             }
             if (lowest == int.MaxValue) return;
         }
-        int units = Math.Min((int)RailLine.Capacity, SupplyRoom(mill, cargo) - InTransit(mill.TileId, cargo));
+        int units = Math.Min((int)RailLine.SupplyCapacity, SupplyRoom(mill, cargo) - InTransit(mill.TileId, cargo));
         if (units < 1) return;
         double cost = Gameplay.Evaluate("industry.purchaseCost", units, (int)cargo);
         if (!CanAfford(cost)) return;
@@ -56,7 +56,7 @@ internal sealed partial class ForestryLogistics
             if (line.Cargo > 0) return;
             line.Supply = null;
         }
-        int product = Math.Min((int)RailLine.Capacity, UnsoldProduct(mill));
+        int product = Math.Min((int)RailLine.SupplyCapacity, UnsoldProduct(mill));
         if (product < 1) return;
         (line.Supply, line.Cargo, line.Value) = (IndustrySupply.Export, product, Payout(mill, product));
     }

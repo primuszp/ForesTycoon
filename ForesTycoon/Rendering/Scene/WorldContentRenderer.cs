@@ -49,11 +49,11 @@ namespace ForesTycoon
                 fish.Draw(Matrix4.CreateRotationZ((float)phase+MathF.PI/2)*Matrix4.CreateTranslation(position),settings,state);index++;
             }
         }
-        internal void DrawMills(Terrain terrain,ForestryLogistics logistics,GraphicsSettings settings,double seconds=0,ForesTycoon.Rules.PresentationProfile profile=null)
+        internal void DrawMills(Terrain terrain,ForestryLogistics logistics,GraphicsSettings settings,double seconds=0,ForesTycoon.Rules.PresentationProfile profile=null,float alpha=1)
         {
             if (logistics == null) return;
             ForestMachineRenderer.SetKind(SurfaceKind.Structure);
-            railways.Draw(terrain, logistics, settings, seconds, profile);
+            railways.Draw(terrain, logistics, settings, seconds, profile, alpha);
             float width = DioramaScale.SawmillWidth(terrain.TileWidth, terrain.TileHeight);
             bool sawmills = false;
             foreach (var building in logistics.Mills) {

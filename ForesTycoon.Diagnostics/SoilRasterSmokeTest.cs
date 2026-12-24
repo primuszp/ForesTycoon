@@ -20,7 +20,7 @@ namespace ForesTycoon
             try
             {
                 using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(65, 42));
-                using var ui = new ImGuiController();
+                using var ui = GameIconAtlas.CreateUi();
                 string output = Path.GetFullPath("artifacts/soil-raster"); Directory.CreateDirectory(output);
                 var indices = world.Soils.ProfileIndices.ToArray();
                 double time = world.Environment.Time, stored = world.Environment.StoredWater;

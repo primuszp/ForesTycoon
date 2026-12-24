@@ -55,7 +55,7 @@ namespace ForesTycoon
             if (overControl && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) presenter.Audio.Raise(GameSounds.Click);
             (windowsOpenLastFrame, windowsOpenThisFrame) = (windowsOpenThisFrame, windowsOpenLastFrame);
             windowsOpenThisFrame.Clear();
-            ImGui.BeginDisabled(ruleProjectLink.HandoffPending || worldLoad.Pending);
+            ImGui.BeginDisabled(worldLoad.Pending);
             haulLabelObstacles.Clear();
             fieldTransform = modelView * projection;
 
@@ -123,7 +123,6 @@ namespace ForesTycoon
             }
             if (worldLoad.Pending) Notice("Birtok betöltése", world.GenerationPending ? world.GenerationStage : "Az aktuális szimulációs lépés befejezése",
                 world.GenerationCanCancel ? "Esc · megszakítás" : null);
-            if (ruleProjectLink.HandoffPending) Notice("Algoritmusok átadása", ruleProjectLink.Error);
 
             previousHudSize = ImGui.GetIO().DisplaySize;
             imgui.Render();
@@ -830,7 +829,7 @@ namespace ForesTycoon
             var (_, _, thin, fell) = ForestYearSurvey.Seasons(world);
             if (world.Logistics.Sites.Count == 0 || world.Logistics.Sites.Exists(s => (s.Thinning ? thin : fell).Open)) return null;
             int month = (world.Logistics.Sites[0].Thinning ? thin : fell).NextMonth;
-            return month == 0 ? "nincs" : MonthNames[month - 1];
+            return month == 0 ? "nincs" : WorkSeasons.MonthNames[month - 1];
         }
 
         // Refreshed with the stall check: a sandbox estate has no forest-year advice, so the first load gets its own.

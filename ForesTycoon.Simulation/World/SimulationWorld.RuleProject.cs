@@ -16,31 +16,27 @@ partial class SimulationWorld
         internal double ReadWorld(string key) => World.ReadWorldValue(key);
         internal double ReadRule(string key) => World.ReadRuleValue(key);
     }
-    private RuleValueBinding ruleValues;
+    private ref RuleValueBinding ruleValues => ref state.RuleValues;
 
-    internal PresentationProfile Presentation { get; private set; } = PresentationProfile.Default;
-    private DynamicsRuntime dynamics;
-    private RuleEngine ruleEngine;
+    internal PresentationProfile Presentation { get => state.Presentation; private set => state.Presentation = value; }
+    private ref DynamicsRuntime dynamics => ref state.Dynamics;
+    private ref RuleEngine ruleEngine => ref state.RuleEngine;
     internal RuleEngine RuleBook => ruleEngine;
-    private string ruleProjectName = "ForesTycoon szabályrendszer";
+    private ref string ruleProjectName => ref state.RuleProjectName;
     internal string ActiveRuleProjectName => ruleProjectName;
-    private AlgorithmGraphReference algorithmGraphs;
     internal RuleProject RuleProjectDocument => new() { Name = ruleProjectName,
-        Presentation = Presentation.Capture(), Tuning = Tuning.ToValues(), Behaviors = BehaviorDocument, Dynamics = dynamics.Document, Algorithms = AlgorithmSnapshot(),
+        Presentation = Presentation.Capture(), Tuning = Tuning.ToValues(), Behaviors = BehaviorDocument, Dynamics = dynamics.Document,
         Rules = RuleEngine.Clone(ruleEngine.Rules), RemovedStarters = ruleEngine.RemovedStarters.ToList(), Fields = RuleEngine.CloneFields(ruleEngine.Fields),
         World = ruleProjectWorld == null ? null : RuleProject.FromJson(new RuleProject { World = ruleProjectWorld }.ToJson()).World };
     /// <summary>The world map of the active project: used by the next new world, never applied to the running one.</summary>
-    private WorldScenario ruleProjectWorld;
-    private AlgorithmGraphReference AlgorithmSnapshot() => algorithmGraphs?.Clone();
+    private ref WorldScenario ruleProjectWorld => ref state.Scene;
     internal IReadOnlyDictionary<string, double> DynamicsValues => dynamics.Values;
     internal string DynamicsError => dynamics.LastError;
     internal double ReadRuleValue(string key) => key.StartsWith("stock.", StringComparison.Ordinal) ? dynamics.Read(key)
         : key.StartsWith("tuning.", StringComparison.Ordinal) && GameTuning.Spec(key[7..]) is TuningSpec spec ? Tuning[spec.Key] : ReadWorldValue(key);
     internal static RuleProject DefaultRuleProject()
     {
-        var project = RuleProject.CreateDefault();
-        project.Algorithms = AlgorithmRuntimeManifest.CurrentReference;
-        return project;
+        return RuleProject.CreateDefault();
     }
     internal static void ValidateRuleProject(RuleProject project)
     {
@@ -68,10 +64,6 @@ partial class SimulationWorld
         ArgumentNullException.ThrowIfNull(project);
         var copy = project.Clone();
         if (!copy.HasCurrentHeader() || string.IsNullOrWhiteSpace(copy.Name)) throw new InvalidDataException("Ismeretlen vagy hiányos szabályprojekt.");
-        if (copy.Algorithms is AlgorithmGraphReference algorithms && (algorithms.Revision?.Length != 64
-            || !algorithms.Revision.All(char.IsAsciiHexDigit) || string.IsNullOrWhiteSpace(algorithms.BundlePath)
-            || !Path.IsPathFullyQualified(algorithms.BundlePath) || string.IsNullOrWhiteSpace(algorithms.WorkspaceRoot)
-            || !Path.IsPathFullyQualified(algorithms.WorkspaceRoot))) throw new InvalidDataException("Hibás algoritmusgráf-hivatkozás.");
         copy.World?.Validate();
         foreach (var species in copy.World?.Species ?? new()) _ = ShapeOverride(species);
         CompleteRuleProject(copy, forRuntime: true);
@@ -89,14 +81,12 @@ partial class SimulationWorld
     }
     internal SetRuleProjectCommand QueueRuleProject(RuleProject project)
     {
-        RequireAlgorithmRuntime(project.Algorithms);
         var command = new SetRuleProjectCommand(project);
         Enqueue(command);
         return command;
     }
     private void ApplyRuleProject(RuleProject project)
     {
-        RequireAlgorithmRuntime(project.Algorithms);
         var next = PrepareRuleProject(project, ruleValues.ReadWorld, ruleValues.ReadRule);
         SimulationWork.Complete(next.Engine.PreserveWork(ruleEngine, this));
         InstallRuleProject(next);
@@ -123,7 +113,6 @@ partial class SimulationWorld
         refresh |= !ReferenceEquals(previousSpecies, worldSpecies);
         // Springs are part of the hydrology the rules run: a project change moves, adds or stops them at once.
         Environment.Springs = ruleProjectWorld?.Springs;
-        algorithmGraphs = next.Document.Algorithms ?? AlgorithmRuntimeManifest.CurrentReference;
         BindBehaviors(); ApplyTuning(next.Tuning);
         if (refresh) { pendingForestRateRefresh = true; Environment.InvalidateVegetation(); }
         LastRuleSample = "Szabályprojekt alkalmazva; a következő események ezt futtatják.";
@@ -132,9 +121,11 @@ partial class SimulationWorld
     /// <summary>A fresh estate under this world's compiled rules, for a trial that starts over; only one of the two may run on.</summary>
     internal SimulationWorld Restarted(TerrainMap map, GameTuning tuning = null)
     {
-        var next = new SimulationWorld(map, EcologyTime.DefaultGameSecondsPerYear, SoilLandscapeDefinition.Default, ClimateDefinition.Default, deferRules: true) {
-            Presentation = Presentation, dynamics = dynamics, behaviorPolicy = behaviorPolicy, ruleEngine = ruleEngine,
-            ruleProjectName = ruleProjectName, algorithmGraphs = algorithmGraphs };
+        var next = new SimulationWorld(map, EcologyTime.DefaultGameSecondsPerYear, SoilLandscapeDefinition.Default, ClimateDefinition.Default, deferRules: true);
+        next.Presentation = Presentation; next.dynamics = dynamics; next.behaviorPolicy = behaviorPolicy; next.ruleEngine = ruleEngine;
+        next.ruleProjectName = ruleProjectName;
+        // The compiled programs read values through this binding, so it goes along and points at the running world.
+        next.ruleValues = ruleValues; ruleValues.World = next;
         next.BindBehaviors(); next.ApplyTuning(tuning ?? Tuning);
         return next;
     }
@@ -144,7 +135,7 @@ partial class SimulationWorld
     private IEnumerable<int> CompileProjectWork(Func<RuleProject> source)
     {
         var preparing = Task.Run(() => {
-            var project = source(); RequireAlgorithmRuntime(project.Algorithms);
+            var project = source();
             return PrepareRuleProject(project, ruleValues.ReadWorld, ruleValues.ReadRule);
         });
         while (SimulationWork.TaskPending(preparing)) yield return SimulationWork.Wait();
@@ -160,10 +151,5 @@ partial class SimulationWorld
     {
         dynamics = new(new DynamicsModel(), RuleWorldFields, ruleValues.ReadWorld);
         ApplyRuleProject(DefaultRuleProject());
-    }
-    private static void RequireAlgorithmRuntime(AlgorithmGraphReference reference)
-    {
-        if (reference != null && reference.Revision != AlgorithmRuntimeManifest.CurrentRevision)
-            throw new InvalidDataException("Az algoritmusgráf revíziója másik futtatót igényel; a projektkapcsolat előbb lefordítja és elindítja azt.");
     }
 }

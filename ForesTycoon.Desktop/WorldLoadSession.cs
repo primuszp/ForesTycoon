@@ -20,11 +20,11 @@ internal sealed class WorldLoadSession
 
     internal bool Pending => request != null;
 
-    internal bool Start(SimulationWorld world, string file, SaveRuntimePolicy policy)
+    internal bool Start(SimulationWorld world, string file)
     {
         if (Pending || world.GenerationPending) return false;
         string fullPath = Path.GetFullPath(file);
-        request = world.BeginLoad(fullPath, policy);
+        request = world.BeginLoad(fullPath);
         owner = world;
         path = fullPath;
         return true;

@@ -1,0 +1,144 @@
+using ForesTycoon.Engine;
+using Xunit;
+
+namespace ForesTycoon.Tests;
+
+public sealed class TransportMotionTests
+{
+    [Theory]
+    [InlineData(5, .53)]
+    [InlineData(5, .033)]
+    [InlineData(.02, .53)]
+    public void MotionStopsExactlyAtTheEndOfItsWayWithoutBrakingHarderThanItCan(double way, double dt)
+    {
+        var motion = new RouteMotion();
+        double left = way;
+        for (int i = 0; i < 10000 && left > 0; i++) {
+            double before = motion.Speed, covered = motion.Step(.65, left, .16, .2, dt);
+            Assert.InRange(motion.Speed, covered >= left ? 0 : before - .2 * dt - 1e-9, before + .16 * dt + 1e-9);
+            left = covered >= left ? 0 : left - covered;
+            Assert.True(RouteMotion.StoppingDistance(motion.Speed, .2) <= left + 1e-9);
+        }
+        Assert.Equal(0, left);
+        Assert.Equal(0, motion.Speed);
+    }
+
+    private static GameWorld Flat()
+    {
+        var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(33, 42), (_, _) => 4));
+        world.Forest.Clear();
+        return world;
+    }
+
+    // Tiles are u * 32 + v. The router's price of a road and the time a truck needs on it must tell the same story.
+    [Fact]
+    public void RoutePriceFollowsTheTimeATruckNeeds()
+    {
+        (double Cost, double Seconds) Road(RoadPaving paving)
+        {
+            using var world = Flat();
+            int[] route = Enumerable.Range(3, 24).Select(u => u * 32 + 8).ToArray();
+            world.QueueRoadPath(route[0], route[^1], false, paving);
+            world.ExecutePendingCommands();
+            var cost = new WorkResult<(int[] Path, float Cost)>();
+            SimulationWork.Complete(world.Logistics.TruckPathWork(null, route[0], route[^1], cost));
+            var truck = world.Logistics.Vehicles.SpawnTransit(route);
+            int ticks = 0;
+            for (; ticks < 6000 && !truck.TransitArrived; ticks++) world.Update(1d / 30);
+            Assert.True(truck.TransitArrived);
+            return (cost.Value.Cost, ticks);
+        }
+        var asphalt = Road(RoadPaving.Asphalt);
+        foreach (var paving in new[] { RoadPaving.Macadam, RoadPaving.Dirt }) {
+            var other = Road(paving);
+            double time = other.Seconds / asphalt.Seconds, price = other.Cost / asphalt.Cost;
+            // Sparing the poorer road may weigh in, but never more than half as much again.
+            Assert.InRange(price / time, 1, 1.6);
+        }
+    }
+
+    private static (GameWorld World, RailLine Line) Railway(bool crossing)
+    {
+        var world = Flat();
+        var l = world.Logistics;
+        const int from = 5 * 32 + 8, mill = 25 * 32 + 8;
+        world.QueueRoadPath(3 * 32 + 7, 6 * 32 + 7, false, RoadPaving.Macadam);
+        world.QueueRoadPath(24 * 32 + 7, 28 * 32 + 7, false, RoadPaving.Macadam);
+        world.ExecutePendingCommands();
+        Assert.True(l.PlaceStack(from), l.Status);
+        Assert.True(l.PlaceMill(mill), l.Status);
+        world.ExecutePendingCommands();
+        world.QueueRailBuild(l.PlanRailway(from, mill));
+        world.ExecutePendingCommands();
+        if (crossing) { world.QueueRoadPath(15 * 32 + 5, 15 * 32 + 12, false, RoadPaving.Macadam); world.ExecutePendingCommands(); }
+        l.StackAt(from).Add(60, 900);
+        world.QueueRailService(from, true);
+        world.ExecutePendingCommands();
+        return (world, Assert.Single(l.Railways));
+    }
+
+    [Fact]
+    public void ATrainGathersSpeedBrakesForItsStationAndIsDrawnBetweenSteps()
+    {
+        var (world, line) = Railway(false);
+        using (world) {
+            double dt = world.Tuning[Tune.VehicleTimeScale] / 30, top = 0;
+            Assert.True(world.Logistics.TrainCapacity(line) > Vehicle.StandardCapacity);
+            for (int i = 0; i < 3000 && line.Delivered == 0; i++) {
+                double speed = line.Motion.Speed, at = line.Position;
+                world.Update(1d / 30);
+                Assert.InRange(line.Motion.Speed - speed, -world.Tuning[Tune.TrainBraking] * dt - 1e-9, world.Tuning[Tune.TrainAcceleration] * dt + 1e-9);
+                Assert.Equal(at, line.Motion.At(0), 9);
+                Assert.Equal((at + line.Position) / 2, line.Motion.At(.5f), 6);
+                top = Math.Max(top, line.Motion.Speed);
+            }
+            Assert.Equal(world.Tuning[Tune.TrainCapacity], line.Delivered, 3);
+            Assert.InRange(top, .9 * world.Tuning[Tune.TrainLoadedSpeed], world.Tuning[Tune.TrainLoadedSpeed] + 1e-9);
+        }
+    }
+
+    [Fact]
+    public void TheBarrierIsDownWellBeforeTheTrainArrives()
+    {
+        var (world, line) = Railway(true);
+        using (world) {
+            var l = world.Logistics;
+            int at = Array.FindIndex(line.Tiles, world.Map.IsRoadTile);
+            Assert.True(at > 3, $"crossing at {at} of {line.Tiles.Length}");
+            int closed = -1, reached = -1;
+            for (int i = 0; i < 3000 && reached < 0; i++) {
+                world.Update(1d / 30);
+                if (closed < 0 && l.BarrierClosure(line.Tiles[at]) == 1) closed = i;
+                if (line.Position + ForestryLogistics.TrainReach >= at - .5) reached = i;
+            }
+            Assert.True(closed >= 0 && reached >= 0);
+            Assert.True((reached - closed) * world.Tuning[Tune.VehicleTimeScale] / 30 > 2, $"closed at {closed}, train there at {reached}");
+        }
+    }
+
+    private sealed class Car : ServiceCar;
+
+    [Fact]
+    public void AServiceCarFollowsAMovingTruckAndPassesABrokenOne()
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        int[] route = Enumerable.Range(3, 24).Select(u => u * 32 + 8).ToArray();
+        world.QueueRoadPath(route[0], route[^1], false, RoadPaving.Macadam);
+        world.ExecutePendingCommands();
+        var truck = l.Vehicles.SpawnTransit(route);
+        for (int i = 0; i < 60 && truck.RoutePosition < 3; i++) world.Update(1d / 30);
+        var car = new Car { Tile = route[0] };
+        car.Follow(route);
+        double dt = world.Tuning[Tune.VehicleTimeScale] / 30;
+        for (int i = 0; i < 12; i++) {
+            world.Update(1d / 30);
+            Assert.True(l.DriveCar(car, 5, dt, (_, _) => true));
+            Assert.True(car.Motion.Position < truck.RoutePosition - 1.4, $"{car.Motion.Position} runs into {truck.RoutePosition}");
+        }
+        truck.Broken = true;
+        double aside = 0;
+        for (int i = 0; i < 200 && !car.AtEnd; i++) { l.DriveCar(car, 1.5, dt / 8, (_, _) => true); aside = Math.Max(aside, car.Aside); }
+        Assert.True(car.AtEnd && aside > .9);
+    }
+}

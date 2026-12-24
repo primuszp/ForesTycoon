@@ -22,7 +22,7 @@ internal static partial class SimulationLoader
             TickRate = source.TickRate, ForestYearSeconds = source.ForestYearSeconds,
             SoilModel = source.SoilModel, Climate = source.Climate, Tick = source.Tick, Terrain = source.Terrain,
             // The outer scene owns authored content; keep the embedded state independent of it.
-            Checkpoint = source.Checkpoint with { CommandCursor = 0, PendingCommands = 0, Algorithms = null, Scene = null }
+            Checkpoint = source.Checkpoint with { CommandCursor = 0, PendingCommands = 0, Scene = null }
         };
         using var packed = new MemoryStream();
         using (var gzip = new GZipStream(packed, CompressionLevel.Optimal, leaveOpen: true)) WorldSaveSerializer.Write(gzip, initial);

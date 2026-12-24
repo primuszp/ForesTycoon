@@ -211,18 +211,8 @@ public sealed class SystemModelAnalysis
     /// <summary>Stocks this process fills or drains: a process that writes a stock is one of its flows.</summary>
     public IReadOnlyList<SystemVariable> StocksChangedBy(string process) =>
         Process(process)?.Writes.Select(Variable).Where(v => v?.Kind == SystemVariableKind.Stock).ToArray() ?? Array.Empty<SystemVariable>();
-    /// <summary>The stock limits its own change (for example drainage depends on the stored water).</summary>
-    public bool ReadsOwnStock(string process) => Process(process) is SystemProcess p && p.Writes.Any(w => p.Reads.Contains(w) && Variable(w)?.Kind == SystemVariableKind.Stock);
     /// <summary>A quantity drawn in a layer: it has one, and it is not a clock, command or picture.</summary>
     public static bool OnLayer(SystemVariable v) => v.Layer.Length > 0 && v.Kind is not (SystemVariableKind.Input or SystemVariableKind.Presentation);
-    /// <summary>Rules whose inputs and outputs lie in different layers, by (from, to) layer pair in stack order.</summary>
-    public IEnumerable<(string From, string To, SystemProcess[] Processes)> CrossLayerRules() =>
-        Processes.SelectMany(p => p.Reads.Select(Variable).Where(v => v != null && OnLayer(v)).Select(v => v.Layer).Distinct()
-                .SelectMany(from => p.Writes.Select(Variable).Where(v => v != null && OnLayer(v)).Select(v => v.Layer).Distinct()
-                    .Where(to => to != from).Select(to => (From: from, To: to, Process: p))))
-            .GroupBy(x => (x.From, x.To))
-            .OrderBy(g => Vocabulary.LayerIndex(g.Key.From)).ThenBy(g => Vocabulary.LayerIndex(g.Key.To))
-            .Select(g => (g.Key.From, g.Key.To, g.Select(x => x.Process).Distinct().ToArray()));
     public IReadOnlyList<string> CoupledGroupOf(string variable) => CoupledGroups.FirstOrDefault(g => g.Contains(variable));
 
     /// <summary>For each quantity this one influences, the shortest way back to it; shortest loops first.</summary>

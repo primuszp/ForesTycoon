@@ -4,7 +4,7 @@ public sealed class ReliefTests
 {
     private static GameWorld Build(int maxHeight)
     {
-        var project = GameWorld.DefaultRuleProject(); project.Algorithms = null;
+        var project = GameWorld.DefaultRuleProject();
         project.World = GameWorld.DefaultScenario(42, 64);
         project.World.MaxHeight = maxHeight;
         project.World.ElevationZones = ElevationZoneDefinition.Defaults(maxHeight);

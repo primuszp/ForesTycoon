@@ -40,6 +40,6 @@ public sealed class ElevationZoneTests
         var zones = new WorldScenario();
         int tiles = world.TileGrid.Columns * world.TileGrid.Rows;
         for (int tile = 0; tile < tiles; tile++)
-            Assert.Equal(zones.ElevationZones[zones.ZoneOf(world.TileLevel(tile))].Id, world.TileZone(tile).Id);
+            Assert.Equal(zones.ZoneOf(world.TileLevel(tile)), world.TileZoneIndex(tile));
     }
 }

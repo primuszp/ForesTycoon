@@ -26,6 +26,8 @@
     <Using Include="ForesTycoon.Ecology" />
     <Using Include="ForesTycoon.TreeModels" />
     <Using Include="ForesTycoon.Rendering" />
+    <Using Include="ForesTycoon.Platform" />
+    <Using Include="ForesTycoon.Platform.Audio" />
     <Using Include="ForesTycoon.Models" />
     <Using Include="ForesTycoon.Effects" />
     <Using Include="ForesTycoon.Map" />
@@ -33,12 +35,12 @@
 
   <ItemGroup>
     <ProjectReference Include="../ForesTycoon.Simulation/ForesTycoon.Simulation.csproj" />
-    <ProjectReference Include="../ForesTycoon.RuleCompiler/ForesTycoon.RuleCompiler.csproj" />
     <ProjectReference Include="../ForesTycoon.Engine/ForesTycoon.Engine.csproj" />
     <ProjectReference Include="../ForesTycoon.Rules/ForesTycoon.Rules.csproj" />
     <ProjectReference Include="../ForesTycoon.Ecology/ForesTycoon.Ecology.csproj" />
     <ProjectReference Include="../ForesTycoon.TreeModels/ForesTycoon.TreeModels.csproj" />
     <ProjectReference Include="../ForesTycoon.Rendering/ForesTycoon.Rendering.csproj" />
+    <ProjectReference Include="../ForesTycoon.Platform/ForesTycoon.Platform.csproj" />
     <ProjectReference Include="../ForesTycoon.Models/ForesTycoon.Models.csproj" />
     <ProjectReference Include="../ForesTycoon.Effects/ForesTycoon.Effects.csproj" />
     <ProjectReference Include="../ForesTycoon.Map/ForesTycoon.Map.csproj" />

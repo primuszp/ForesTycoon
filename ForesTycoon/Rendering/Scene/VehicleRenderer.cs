@@ -55,7 +55,8 @@ namespace ForesTycoon
                             Tractor = VehicleVisualMotion.Suspension(travelled, (float)vehicle.CurrentSpeed, vehicle.RoadShake, vehicle.CargoFill) * frames.Tractor,
                             Trailer = VehicleVisualMotion.Suspension(travelled - vehicle.RoadRoute.TileLength, (float)vehicle.CurrentSpeed, vehicle.RoadShake, vehicle.CargoFill) * frames.Trailer };
                         frame?.Place(ActorPresentationEvents.TruckId(vehicle), frames.Tractor.Row3.Xyz);
-                        importedModel.Draw(Matrix4.Identity, vehicle.Freight == null ? cargo : 0, 0, rigFrames: frames, logRadius: vehicle.LogDiameter * WorldScale.MetresToWorld * .5f / scale);
+                        if (Culled(frames.HasTrailer ? (frames.Tractor.Row3.Xyz + frames.Trailer.Row3.Xyz) * .5f : frames.Tractor.Row3.Xyz, scale)) continue;
+                        importedModel.Draw(Matrix4.Identity, vehicle.Freight == null ? cargo : 0, 0, outlineWidth: TakeOutline(scale), rigFrames: frames, logRadius: vehicle.LogDiameter * WorldScale.MetresToWorld * .5f / scale);
                         VehicleCargoGeometry.Draw(importedModel, vehicle.Freight?.Cargo, cargo, frames.HasTrailer ? frames.Trailer : frames.Tractor);
                         RigRenderer.Wheels(pose, terrain.Map, frames.Visual, importedModel.Articulated ? int.MaxValue : 1, animationScale: wheelScale);
                         continue;

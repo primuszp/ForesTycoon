@@ -17,7 +17,7 @@ internal sealed record RoadMaintenanceState(double Traffic, double Year);
 
 partial class SimulationWorld
 {
-    private Dictionary<int, RoadMaintenanceState> roadMaintenance = new();
+    private ref Dictionary<int, RoadMaintenanceState> roadMaintenance => ref state.RoadMaintenance;
     internal int MaintainedRoadCount => roadMaintenance.Count;
     internal bool IsMaintainedRoad(int tile) => roadMaintenance.ContainsKey(tile);
     internal event Action<int, double> RoadMaintained;
@@ -42,8 +42,8 @@ partial class SimulationWorld
         RoadMaintained?.Invoke(tile, cost);
     }
 
-    private Queue<TrafficPassage> trafficPassages = new();
-    private TrafficPassage activePassage;
+    private ref Queue<TrafficPassage> trafficPassages => ref state.Passages;
+    private ref TrafficPassage activePassage => ref state.ActivePassage;
     internal void QueuePassage(TrafficPassage passage) => Enqueue(new TrafficPassageCommand(passage));
     internal int PendingTrafficPassages => trafficPassages.Count;
     internal string LastRuleSample { get; private set; } = "Még nem történt áthaladás.";

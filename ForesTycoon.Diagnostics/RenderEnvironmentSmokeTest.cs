@@ -73,7 +73,7 @@ namespace ForesTycoon
             private readonly WeatherRenderer rain;
             private readonly CloudRenderer clouds;
             private readonly DioramaPostProcess post = new();
-            private readonly ImGuiController ui = new();
+            private readonly ImGuiController ui = GameIconAtlas.CreateUi();
             private readonly Surface surface = new();
             private readonly WeatherVisualState weather = new();
             private readonly RenderPassProfiler profiler = new();
@@ -174,9 +174,9 @@ namespace ForesTycoon
             StartVisible = false, ClientSize = new Vector2i(32, 32), API = ContextAPI.OpenGL,
             APIVersion = new Version(3, 3), Profile = ContextProfile.Core
         });
-        private static VertexBuffer Buffer(uint color)
+        private static ForestMesh Buffer(uint color)
         {
-            var buffer = new VertexBuffer(PrimitiveTopology.Triangles);
+            var buffer = new ForestMesh();
             buffer.SetData(new[] {
                 new Vertex(new Vector3(-1, -1, 0), Vector3.UnitZ, color),
                 new Vertex(new Vector3(1, -1, 0), Vector3.UnitZ, color),
@@ -190,7 +190,7 @@ namespace ForesTycoon
             var pixels = new byte[4]; RenderDevice.ReadPixels(16, 16, 1, 1, pixels);
             Require(pixels[channel] >= 250 && pixels[1 - channel] <= 5 && pixels[2] <= 5, "An environment drew another environment's pixels.");
         }
-        private static (int Texture, int Buffer) CheckForestSampler(VertexBuffer mesh, int channel)
+        private static (int Texture, int Buffer) CheckForestSampler(ForestMesh mesh, int channel)
         {
             (int Texture, int Buffer) Binding(bool dynamic)
             {
@@ -209,23 +209,23 @@ namespace ForesTycoon
             }
 
             var neutral = Binding(false);
-            using var state = RenderDevice.CreateForestStateBuffer();
+            using var state = SceneRenderBackends.Current.CreateForestState();
             var texels = new[] { Vector4.One, Vector4.Zero, Vector4.One, Vector4.Zero };
             state.SetData(texels, texels.Length);
-            mesh.ForestState = state;
+            mesh.State = state;
             Draw(mesh, channel);
             var tree = Binding(true);
             Require(tree != neutral, "Dynamic trees used the neutral sampler.");
-            mesh.ForestState = null;
+            mesh.State = null;
             Draw(mesh, channel);
             Require(Binding(false) == neutral, "Static geometry retained the last tree's sampler.");
             state.SetData(texels, 0);
-            mesh.ForestState = state;
+            mesh.State = state;
             Draw(mesh, channel);
             Require(Binding(false) == neutral && !GL.IsTexture(tree.Texture), "Empty forest retained its texture.");
             state.SetData(texels, texels.Length);
             Draw(mesh, channel); tree = Binding(true);
-            mesh.ForestState = null;
+            mesh.State = null;
             state.Dispose();
             Draw(mesh, channel);
             Require(Binding(false) == neutral && !GL.IsTexture(tree.Texture) && !GL.IsBuffer(tree.Buffer),

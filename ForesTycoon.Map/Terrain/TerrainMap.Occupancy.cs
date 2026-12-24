@@ -14,12 +14,4 @@ partial class TerrainMap
     internal bool HasMobileObject(int id) => MobileOccupied?.Invoke(id) == true;
     internal bool IsTerrainEditBlocked(int id, bool allowVegetation = false) => IsRoadTile(id) || IsBuildingTile(id) || IsSkidTrail(id)
         || HasGroundReservation(id) || HasMobileObject(id) || !allowVegetation && VegetationOccupied?.Invoke(id) == true;
-
-    internal bool CanEditNode(int nodeId)
-    {
-        if ((uint)nodeId >= (uint)data.Nodes.Length) return false;
-        foreach (var tile in data.GetTilesByNode(data.Nodes[nodeId]))
-            if (IsTerrainEditBlocked(tile.Id)) return false;
-        return true;
-    }
 }

@@ -39,11 +39,4 @@ internal static class AudioContent
             log($"Audio cue {eventId} skipped: {e.Message}"); return null;
         }
     }
-    internal static short[] Mono(PcmWave wave)
-    {
-        if (wave.Channels == 1) return wave.Samples;
-        var mono = new short[wave.Samples.Length / 2];
-        for (int i = 0; i < mono.Length; i++) mono[i] = (short)(((int)wave.Samples[i * 2] + wave.Samples[i * 2 + 1]) / 2);
-        return mono;
-    }
 }

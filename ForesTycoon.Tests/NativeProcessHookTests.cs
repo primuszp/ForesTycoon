@@ -27,9 +27,5 @@ public sealed class LayeredModelTests
         var rule = model.Process("trail.trafficability")!;
         Assert.Contains("soil.bearing", rule.Reads); Assert.Contains("water.root", rule.Reads);
         Assert.Contains("trail.trafficability", model.Process("vehicle.resistance")!.Reads);
-        var cross = model.CrossLayerRules().ToArray();
-        Assert.Contains(cross, c => c.From == "soil" && c.To == "surface" && c.Processes.Any(p => p.Id == "trail.trafficability"));
-        Assert.Contains(cross, c => c.From == "soil" && c.To == "vegetation");
-        Assert.Contains(cross, c => c.From == "groundwater" && c.To == "vegetation");
     }
 }

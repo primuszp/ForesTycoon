@@ -165,7 +165,6 @@ namespace ForesTycoon
             int largeBenchmark = Array.FindIndex(args, argument => argument == "--large-world-benchmark");
             if (largeBenchmark >= 0) { LargeWorldBenchmark.Run(args, largeBenchmark); return; }
             if (Array.Exists(args, a => a == "--render-environment-smoke-test")) { RenderEnvironmentSmokeTest.Run(); return; }
-            if (Array.Exists(args, a => a == "--terrain-study-preview")) { TerrainStudyPreview.Run(); return; }
             if (Array.Exists(args, a => a == "--oak-study-preview")) { OakStudyPreview.Run(Array.Exists(args, a => a == "--before")); return; }
             if (Array.Exists(args, a => a == "--broadleaf-canopy-preview")) { BroadleafCanopyPreview.Run(Array.Exists(args, a => a == "--before")); return; }
             int gallery = Array.FindIndex(args, a => a == "--tree-gallery");
@@ -181,7 +180,6 @@ namespace ForesTycoon
             if (Array.Exists(args, a => a == "--ui-font-smoke-test")) { UiFontSmokeTest.Run(); return; }
             if (Array.Exists(args, a => a == "--ui-render-smoke-test")) { UiRenderSmokeTest.Run(); return; }
             if (Array.Exists(args, a => a == "--forest-icon-smoke-test")) { ForestIconSmokeTest.Run(); return; }
-            if (Array.Exists(args, a => a == "--tycoon-icon-preview")) { TycoonIconPreview.Run(); return; }
             if (Array.Exists(args, a => a == "--vegetation-preview")) { VegetationPreview.Run(); return; }
             if (Array.Exists(args, a => a == "--vegetation-benchmark")) { VegetationBenchmark.Run(Array.Exists(args, a => a == "--before") ? "before" : "after"); return; }
             if (Array.Exists(args, argument => argument == "--forest-tempo-benchmark")) { ForestTempoBenchmark.Run(); return; }

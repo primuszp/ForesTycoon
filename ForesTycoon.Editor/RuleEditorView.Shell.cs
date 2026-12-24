@@ -73,7 +73,7 @@ internal sealed partial class RuleEditorView
             EditorStyle.Text(HudTheme.Muted, "A fájl megmaradt. A tesztvilág szabályait új jelenetbe mentheted.");
             ImGui.PopTextWrapPos();
         }
-        if (workflow.DraftConflict && !savingScene && !publishing) {
+        if (workflow.DraftConflict && !savingScene) {
             ImGui.AlignTextToFramePadding(); EditorStyle.Text(HudTheme.Bad, "A munkapéldányt más program módosította.");
             ImGui.SameLine();
             if (ImGui.Button("Mentés a sajátommal")) Try(() => { workflow.AcceptExternalDraft(); SaveAll(world); });
@@ -203,7 +203,7 @@ internal sealed partial class RuleEditorView
         EditorStyle.Chip(sceneSaved ? "mentve" : "mentetlen", sceneSaved ? HudTheme.Good : HudTheme.AmberAccent, "chip-save");
         if (ImGui.IsItemHovered()) ImGui.SetTooltip(sceneSaved ? "A jelenetfájl megegyezik a szerkesztett állapottal." : "Mentetlen módosítás. Ctrl+S menti a jelenetfájlba.");
         // Actions, right-aligned: history, scene, save, apply.
-        string apply = publishing ? "Alkalmazás folyamatban…" : "Alkalmazás a játékban";
+        string apply = "Alkalmazás a játékban";
         var style = ImGui.GetStyle();
         float right = EditorStyle.ButtonWidth("Vissza") + EditorStyle.ButtonWidth("Újra") + EditorStyle.ButtonWidth("Jelenet…")
             + EditorStyle.ButtonWidth("Mentés") + EditorStyle.ButtonWidth(apply) + style.ItemSpacing.X * 3 + 4 + 20;
@@ -216,13 +216,13 @@ internal sealed partial class RuleEditorView
         ImGui.SameLine(0, 20);
         SceneMenu(world);
         ImGui.SameLine();
-        ImGui.BeginDisabled(savingScene || publishing);
+        ImGui.BeginDisabled(savingScene);
         if (ImGui.Button("Mentés")) Try(() => SaveAll(world));
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Ctrl+S · menti a munkapéldányt és a jelenetfájlt (pálya, küldetések, szabályok):\n" + scenePath);
-        if (!savingScene && !publishing && ImGui.GetIO().KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.S)) Try(() => SaveAll(world));
+        if (!savingScene && ImGui.GetIO().KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.S)) Try(() => SaveAll(world));
         ImGui.EndDisabled();
         ImGui.SameLine();
-        if (EditorStyle.PrimaryButton(apply, !publishing && !savingScene,
+        if (EditorStyle.PrimaryButton(apply, !savingScene,
             "Menti a jelenetet, és a futó játék azonnal átveszi a szabályokat; a következő indulás is ezt futtatja.")) Try(() => ApplyProject(world, true));
         ImGui.EndChild();
     }

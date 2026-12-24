@@ -33,7 +33,7 @@ public class RailwayRenderingTests
         Assert.True(empty > 0);
         int partial = Draw(3);
         Assert.True(partial > empty);
-        Assert.True(Draw(RailLine.Capacity) > partial);
+        Assert.True(Draw(logistics.TrainCapacity(line)) > partial);
         Assert.Equal(empty, Draw(0));
         Assert.Equal(2, uploads); // the network's track and this line's stations
 
