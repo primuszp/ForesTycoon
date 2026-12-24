@@ -40,6 +40,36 @@ public sealed class RailBranchTests
     }
 
     [Fact]
+    public void TrackThroughAPlantationChargesTheClearingOnTopOfTheTrack()
+    {
+        using var world = Estate();
+        var l = world.Logistics;
+        double open = l.PlanTrack(84, 86).Cost;
+        Assert.Equal(ForestryActionResult.Planted, world.Forest.Plant(85, ForestSpecies.Oak));
+        var plan = l.PlanTrack(84, 86);
+        Assert.Equal(open + world.Tuning[Tune.BulldozeCostPerTile], plan.Cost, 6);
+        Build(world, plan);
+        Assert.True(world.Map.IsRail(85), l.Status);
+        Assert.False(world.Forest.HasPhysicalObjects(85));
+        Assert.Equal(plan.Cost, world.Expenses, 6);
+    }
+
+    [Fact]
+    public void TrackThroughStandingForestFellsItOntoALandingBesideTheLine()
+    {
+        using var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        var l = world.Logistics;
+        var plan = Enumerable.Range(0, 256).Where(t => t % 16 < 13 && world.Forest.AvailableTimber(t + 1) > 0)
+            .Select(t => l.PlanTrack(t, t + 2)).First(p => p.Problem == null);
+        Build(world, plan);
+        Assert.All(plan.Tiles, t => { Assert.True(world.Map.IsRail(t), l.Status); Assert.False(world.Forest.HasPhysicalObjects(t)); });
+        var landing = Assert.Single(l.Stacks);
+        Assert.True(landing.Volume > 0);
+        Assert.DoesNotContain(landing.Tile, plan.Tiles);
+        Assert.Contains("sarangon", l.Status);
+    }
+
+    [Fact]
     public void ABranchLeavesTheTrunkThroughASwitchAndRunsOnToTheSameMill()
     {
         using var world = WithTrunk();

@@ -201,7 +201,7 @@ sealed partial class Viewport
             if (ImGui.Button("Mégse")) stationChoice = -1;
         } else ImGui.TextWrapped(stations
             ? "Kattints egy szabad pályavégre a sarang, az erdőrészlet, a telephely vagy az üzem mellett."
-            : "Húzd a sínt szabad terepen: a következő szakasz az előző végéből indul. Tab: másik kanyar · Esc vagy jobb klikk: lánc vége.");
+            : "Húzd a sínt: az útjába eső fát az építés kivágja és sarangra rakja. A következő szakasz az előző végéből indul. Tab: másik kanyar · Esc vagy jobb klikk: lánc vége.");
     }
 
     private string StationName(int id) => world.Logistics.StackAt(id) is { } stack

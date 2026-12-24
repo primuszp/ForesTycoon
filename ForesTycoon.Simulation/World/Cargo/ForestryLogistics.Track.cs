@@ -6,10 +6,11 @@ namespace ForesTycoon;
 
 internal sealed partial class ForestryLogistics
 {
-    private bool FreeRailTile(int tile, HashSet<int> replacing = null) =>
+    /// <param name="wooded">Trees may stand on it: laying track fells them onto a landing, as road building does.</param>
+    private bool FreeRailTile(int tile, HashSet<int> replacing = null, bool wooded = false) =>
         !terrain.IsNetworkTile(tile) && !terrain.IsBuildingTile(tile) &&
         (!terrain.HasGroundReservation(tile) || replacing?.Contains(tile) == true) && !terrain.HasMobileObject(tile) &&
-        CompartmentAt(tile) == null && !forest.HasPhysicalObjects(tile) && terrain.IsDryForestFloor(tile);
+        CompartmentAt(tile) == null && (wooded || !forest.HasPhysicalObjects(tile)) && terrain.IsDryForestFloor(tile);
 
     private bool RailGradeAllowed(int from, int to)
     {
@@ -151,7 +152,7 @@ internal sealed partial class ForestryLogistics
         var right = OpenTrack(end);
         if (left != null && left == right) return Reject("A pálya nem zárható hurokká.");
         var moves = TrackMoves();
-        int joinStart = -1, joinEnd = -1, switches = 0, added = 0;
+        int joinStart = -1, joinEnd = -1, switches = 0, added = 0, wooded = 0;
         var junctions = new List<(int, bool)>();
         for (int i = 0; i < stroke.Length; i++) {
             int tile = stroke[i];
@@ -165,8 +166,9 @@ internal sealed partial class ForestryLogistics
                 continue;
             }
             if (!IsRail(tile)) {
-                if (!FreeRailTile(tile)) return Reject(forest.HasPhysicalObjects(tile) ? "Fa, tuskó vagy faanyag áll a sín útjában: előbb tisztítsd meg a területet."
-                    : !terrain.IsDryForestFloor(tile) ? "A sínhez száraz terep kell." : "Szabad terület kell a sínhez.", tile);
+                if (!FreeRailTile(tile, wooded: true)) return Reject(!terrain.IsDryForestFloor(tile) ? "A sínhez száraz terep kell."
+                    : CompartmentAt(tile) != null ? "Bejegyzett erdőrészleten át nem vezethet sín: vidd a határa mentén." : "Szabad terület kell a sínhez.", tile);
+                if (forest.HasPhysicalObjects(tile)) wooded++;
                 added++;
                 continue;
             }
@@ -212,7 +214,7 @@ internal sealed partial class ForestryLogistics
         int obstacle = terrain.FirstInvalidRailTile(tiles, heights);
         if (obstacle >= 0) return Reject(IsRail(obstacle) ? "A meglévő sín ágyazata ezt a csatlakozást nem engedi." : "Ide nem építhető töltés. Válassz másik nyomvonalat.", obstacle);
         int foundations = terrain.FoundationTiles(stroke.Where(t => !IsRail(t)), heights);
-        return new(from, to, laid, RailCost(added,0) + foundations * Tuning[Tune.RailFoundationCost] + switches * Tuning[Tune.RailSwitchCost], Edit: new(start,end,false,bend)) { BedHeights = heights, Junctions = junctions.ToArray() };
+        return new(from, to, laid, RailCost(added,0) + foundations * Tuning[Tune.RailFoundationCost] + switches * Tuning[Tune.RailSwitchCost] + wooded * Tuning[Tune.BulldozeCostPerTile], Edit: new(start,end,false,bend)) { BedHeights = heights, Junctions = junctions.ToArray() };
     }
 
     internal double StationCost => RailCost(0,1);
