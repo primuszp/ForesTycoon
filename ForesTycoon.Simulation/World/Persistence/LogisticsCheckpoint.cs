@@ -290,7 +290,7 @@ namespace ForesTycoon
             }
             foreach (var carrier in vehicles.Vehicles) {
                 if (carrier.Freight is { } order)
-                    CheckpointGuard.Require(MillAt(order.Mill) is { } plant && (plant.Kind == ForestIndustry.PaperMill || plant.Works != null) && (Depots.Exists(d => d.TileId == order.Depot) || order.Cargo != IndustrySupply.Export && SourceAt(order.Depot)?.TileId == order.Depot) && !assigned.Contains(carrier.Id), "freight destination");
+                    CheckpointGuard.Require(MillAt(order.Mill) is { } plant && (plant.Kind == ForestIndustry.PaperMill || plant.Works != null) && (Depots.Exists(d => d.TileId == order.Depot) || MillAt(order.Depot) is { } partner && partner.TileId == order.Depot && (order.Cargo == IndustrySupply.Export ? partner.Buys == plant.Kind : partner.Product == order.Cargo)) && !assigned.Contains(carrier.Id), "freight destination");
                 yield return 1;
             }
             pendingTruckVehicles.Clear();

@@ -16,7 +16,7 @@ internal sealed partial class ForestryLogistics
     /// <summary>Whether a train from this station has anything to carry to the plant: timber from a landing, supplies from a depot.</summary>
     private bool Serves(int origin, Sawmill mill) =>
         SourceAt(origin) is { } source ? mill.Kind != ForestIndustry.EstateSawmill && mill.Uses(source.Product.Value) :
-        DepotAt(origin) != null ? mill.Kind != ForestIndustry.EstateSawmill && mill.Product == null : mill.TakesWood;
+        DepotAt(origin) != null ? mill.Kind != ForestIndustry.EstateSawmill && !mill.Trades : mill.TakesWood;
 
     /// <summary>The depot or source plant a supply line starts from, or null: a line from anywhere else carries timber.</summary>
     internal (int TileId, int[] Footprint)? SupplyYard(int tile) => DepotAt(tile) is { } depot ? (depot.TileId, depot.Footprint) :

@@ -28,7 +28,7 @@ internal sealed partial class ForestryLogistics
     {
         if (Vehicles == null) { Status = "A járműrendszer nem elérhető."; yield break; }
         bool export = cargo == IndustrySupply.Export;
-        double sale = export ? Payout(mill, units) : 0;
+        double sale = export ? Payout(mill, units) * (sources != null ? BuyerPremium : 1) : 0;
         var plans = new Dictionary<int, (int[] Route, int Depot, double Fee)>();
         // Validate both payload sizes before committing any part of a split order.
         for (int remaining = units; remaining > 0;) {
@@ -39,7 +39,7 @@ internal sealed partial class ForestryLogistics
             foreach (int unit in terrain.FindNetworkPathWork(starts, ends, path, (a, b, _) => ContractEdgeCost(load, a, b, allowed))) yield return unit;
             if (path.Value.Path.Length == 0) { Status = "A szállítmányhoz nincs engedélyezett útvonal."; yield break; }
             int dock = export ? path.Value.Path[^1] : path.Value.Path[0];
-            // A load from a source names the source where one from the yard names the depot.
+            // A load from a source or for a buyer names that plant where one through the yard names the depot.
             int origin = sources == null ? Depots.Find(d => terrain.FindRoadDocks(d.Footprint).Contains(dock)).TileId : LoadedAt(sources, dock).TileId;
             double fee = Gameplay.Evaluate("industry.freightCost", path.Value.Cost) * load / units;
             plans.Add(load, (path.Value.Path, origin, fee));
@@ -112,7 +112,7 @@ internal sealed partial class ForestryLogistics
         if (between && (!terrain.AreNetworkNeighbours(from, start) || !float.IsFinite(Cost(from, start, 1)))) yield break;
         var next = new WorkResult<(int[] Path, float Cost)>();
         var destinations = truck.Freight.Cargo == IndustrySupply.Export
-            ? terrain.FindRoadDocks(Depots.Find(d => d.TileId == truck.Freight.Depot).Footprint)
+            ? Depots.Find(d => d.TileId == truck.Freight.Depot) is { } yard ? terrain.FindRoadDocks(yard.Footprint) : terrain.FindNetworkDocks(MillAt(truck.Freight.Depot).Footprint)
             : terrain.FindNetworkDocks(MillAt(truck.Freight.Mill).Footprint);
         var ends = new HashSet<int>();
         foreach (int dock in destinations) if (Allowed(dock)) ends.Add(dock);

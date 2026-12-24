@@ -382,8 +382,8 @@ namespace ForesTycoon
                     works.Condition = Math.Max(0, works.Condition - seconds * Gameplay.Evaluate("industry.deteriorationRate"));
                     cut *= works.Condition;
                 }
-                if (mill.Product != null) {
-                    // A source stops when its store is full.
+                if (mill.Trades) {
+                    // A source stops when its store is full; a buyer's demand opens the same way.
                     mill.Output = Math.Max(mill.Output, Math.Min(mill.Output + seconds * SourceOutput * (mill.Works?.Condition ?? 1),
                         mill.Shipped + Gameplay.Evaluate("industry.storageLimit")));
                     continue;

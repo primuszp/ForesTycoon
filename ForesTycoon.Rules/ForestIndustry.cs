@@ -1,8 +1,9 @@
 namespace ForesTycoon.Rules;
 
 // Zero is the self-staffed sawmill stored by existing projects and command journals.
-// The last three are source plants: they give a supply instead of working wood up. Append only: saves store the number.
-public enum ForestIndustry { EstateSawmill, Sawmill, PaperMill, PowerPlant, KaolinPit, ChemicalWorks, CoalMine }
+// From KaolinPit on come the plants that only trade: three sources that give a supply, then two buyers that take a product.
+// Append only: saves store the number.
+public enum ForestIndustry { EstateSawmill, Sawmill, PaperMill, PowerPlant, KaolinPit, ChemicalWorks, CoalMine, TimberMerchant, PrintWorks }
 
 public static class ForestIndustryNames
 {
@@ -14,6 +15,8 @@ public static class ForestIndustryNames
         ForestIndustry.KaolinPit => "Kaolinbánya",
         ForestIndustry.ChemicalWorks => "Vegyiüzem",
         ForestIndustry.CoalMine => "Szénbánya",
+        ForestIndustry.TimberMerchant => "Fatelep",
+        ForestIndustry.PrintWorks => "Nyomda",
         _ => throw new System.ArgumentOutOfRangeException(nameof(kind))
     };
 }
