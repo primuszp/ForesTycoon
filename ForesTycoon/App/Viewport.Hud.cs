@@ -61,6 +61,7 @@ namespace ForesTycoon
 
             TrackForestryResult();
             TrackPlacement();
+            TrackCrewOrder();
             TrackSeason();
             TrackMissions(); TrackWater(); TrackIssues(); TrackStalls();
             DrawStatusBar();
@@ -366,7 +367,7 @@ namespace ForesTycoon
         {
             var waiting = world.Logistics.Sites.Find(world.Logistics.AwaitsCrew);
             if (waiting == null && !world.Logistics.LandingAwaitsTruck) return;
-            if (HudTheme.PrimaryButton("Brigád indítása")) world.QueueDispatchCrew(waiting?.Tiles[0] ?? -1);
+            if (HudTheme.PrimaryButton("Brigád indítása")) { crewAsked = CrewBusy(); world.QueueDispatchCrew(waiting?.Tiles[0] ?? -1); }
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("A kijelölt vágáshoz szabad processzort, út menti sarangot és teherautót küld. A fa a legközelebbi fát fogadó üzembe megy. Ha a brigád teherautó nélkül ment ki, a felszabadult kocsit küldi utána.");
         }
 
@@ -463,6 +464,17 @@ namespace ForesTycoon
         // A building or landing click answers at the pointer too: the refusal used to stand only in the fleet panels.
         private (int Tile, int Count)? placed;
         private int PlacedCount() => world.Logistics.Mills.Count + world.Logistics.Depots.Count + world.Logistics.Offices.Count + world.Logistics.Stacks.Count;
+
+        // The crew order answers on screen too: what went out, or what is missing (a trail, a free machine).
+        private int? crewAsked;
+        private int CrewBusy() => world.Logistics.Machines.Count(m => m.Working) + world.Logistics.Trucks.Count(t => t.OnHaul);
+
+        private void TrackCrewOrder()
+        {
+            if (crewAsked is not { } before || world.HasQueuedOrRunningCommands) return;
+            crewAsked = null;
+            ShowToast(world.Logistics.Status, CrewBusy() > before ? HudTheme.Good : HudTheme.Bad);
+        }
 
         private void TrackPlacement()
         {

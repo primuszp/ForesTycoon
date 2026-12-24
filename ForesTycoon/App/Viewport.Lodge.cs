@@ -432,13 +432,14 @@ namespace ForesTycoon
                     ImGui.TextColored(current.Error == null ? HudTheme.Parchment : HudTheme.Bad, current.Error ?? GoalNumbers(current));
                     if (current.Error == null && current.Goal.Comparison == ">=")
                         ImGui.ProgressBar(EstateGoals.Fraction(current.State, current.Goal.Comparison, current.Value, current.Goal.Target), new(-1, 7), "");
-                    if (firstLoadStep != null) {
-                        ImGui.PushTextWrapPos(0);
-                        ImGui.TextColored(HudTheme.AmberAccent, "Következő lépés");
-                        ImGui.TextUnformatted(firstLoadStep);
-                        ImGui.PopTextWrapPos();
-                        ImGui.Spacing();
-                    }
+                }
+                // Free play has no goal, and still needs the next step.
+                if (firstLoadStep != null) {
+                    ImGui.PushTextWrapPos(0);
+                    ImGui.TextColored(HudTheme.AmberAccent, "Következő lépés");
+                    ImGui.TextUnformatted(firstLoadStep);
+                    ImGui.PopTextWrapPos();
+                    ImGui.Spacing();
                 }
             } else {
                 float bottom = Math.Min(minimapTop, toolsTop);

@@ -40,7 +40,7 @@ partial class ForestryLogistics
     // Include neighbouring tiles: a stem can reach across a stand boundary.
     // ownBody false: the stem in the processor's own head. On a slope a thick standing stem already touches the
     // pitched chassis box, and no direction would ever be free; the half circle ahead keeps the fall off the machine.
-    private void GatherTimber(ForestMachine actor, ulong exclude = 0, bool standing = false, bool lying = true, bool ownBody = true)
+    private void GatherTimber(ForestMachine actor, ulong exclude = 0, bool standing = false, bool lying = true, bool ownBody = true, int ownPile = -1)
     {
         contacts.Clear();
         int n = terrain.TilesPerSide, x = actor.Tile % n, y = actor.Tile / n;
@@ -71,6 +71,7 @@ partial class ForestryLogistics
 
         bool picking = actor.State == ForestMachineState.Loading && actor.LogTransferVolume == 0;
         foreach (var stack in Stacks) {
+            if (stack.Tile == ownPile) continue;
             // Keep the landing clear even before the processor delivers its first load.
             float stock = standing ? Math.Max(stack.Volume, 6 * ForwarderLoading.LogVolume) : stack.Volume;
             if (stock > 0) AddPieces(TimberFrames.Stack(terrain, stack.Tile), stock, false, false, picking && actor.Source == stack);
@@ -193,7 +194,9 @@ partial class ForestryLogistics
                 (from < .15f || other.Id < m.Id && !work.Held)) return Obstructed(m);
         }
         // Only the processor clears felled stems: one lying across its landing must not stop the delivery for good.
-        GatherTimber(m, lying: m.Kind != ForestMachineKind.Harvester);
+        // The pile a machine is adding to never stops its own next log: on a slope the tilted pile and the machine's
+        // frame drift a few centimetres apart, and the second log then touched the first for good.
+        GatherTimber(m, lying: m.Kind != ForestMachineKind.Harvester, ownPile: unloading ? work.StackTile : -1);
         var frames = TimberFrames.For(terrain, m, work);
         TimberBody At(float phase) {
             var grip = TimberHandlingPose.Transfer(work, work.Time, frames.Front, frames.Trailer, frames.Pile, phase);

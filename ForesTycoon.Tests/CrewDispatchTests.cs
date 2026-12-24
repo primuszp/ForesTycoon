@@ -102,6 +102,46 @@ public sealed class CrewDispatchTests
         Assert.Empty(l.Stacks);
     }
 
+    // The richest stand of the map lies up a slope, eighteen tiles from the road. Its landing is tilted, and the
+    // second log on the pile used to touch the first for good: one log went down per truck round, 14 m3 a year.
+    [Fact]
+    public void ACrewKeepsStackingOnASlopedLanding()
+    {
+        using var world = Mountain();
+        var l = world.Logistics;
+        int rows = world.TileGrid.Rows, n = world.Map.Tiles.Count;
+        double Fellable(int tile)
+        {
+            double volume = 0;
+            if (world.Forest.IndividualTrees.TryGet(tile, out var patch))
+                for (int i = 0; i < patch.Count; i++)
+                    if (world.Forest.CanFell(patch.Trees[i])) volume += ForestTree.Volume(patch.Trees[i].At(world.Forest.ForestYear));
+            return volume;
+        }
+        var centres = from u in Enumerable.Range(0, (rows - 7) / 7 + 1) from v in Enumerable.Range(0, (rows - 7) / 7 + 1) select (U: 3 + 7 * u, V: 3 + 7 * v);
+        var (cu, cv) = centres.MaxBy(c => Enumerable.Range(-3, 7).Sum(du => Enumerable.Range(-3, 7).Sum(dv => Fellable((c.U + du) * rows + c.V + dv))));
+        world.QueueHarvestForestArea((cu - 3) * rows + cv - 3, (cu + 3) * rows + cv + 3);
+        world.ExecutePendingCommands();
+        var site = Assert.Single(l.Sites);
+        int Steps(int a, int b) => Math.Abs(a / rows - b / rows) + Math.Abs(a % rows - b % rows);
+        int Road(int tile) => Enumerable.Range(0, n).Where(world.Map.IsRoadTile).MinBy(road => Steps(road, tile));
+        int target = site.Tiles.Where(tile => l.DesignatedTimber(tile) > 0).MinBy(tile => Steps(Road(tile), tile));
+        // The player's own order of moves: the crew, the refusal, the trail it asks for, the crew again.
+        world.QueueDispatchCrew(site.Tiles[0]);
+        world.ExecutePendingCommands();
+        Assert.Contains("közelítőnyom", l.Status);
+        world.QueueSkidTrailPath(Road(target), target, false);
+        world.QueueDispatchCrew(site.Tiles[0]);
+        world.ExecutePendingCommands();
+        Assert.Contains("Brigád kiküldve", l.Status);
+
+        int month = (int)Math.Round(world.Environment.ForestYearSeconds * 30 / 12);
+        for (int step = 0; step < 4 * month; step++) world.Update(1d / 30);
+
+        double moved = world.DeliveredTimber + l.Stacks.Sum(stack => stack.Volume);
+        Assert.True(moved >= 15, $"{moved:F1} m3 reached the landing in four months");
+    }
+
     [Fact]
     public void ATruckThatComesFreeLaterIsSentAfterTheCrewByTheSameOrder()
     {
