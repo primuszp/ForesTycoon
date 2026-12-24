@@ -18,7 +18,9 @@ internal sealed partial class ForestryLogistics
             for (int start = 0, i = 0; i <= line.Tiles.Length; i++) {
                 if (i < line.Tiles.Length && !gone.Contains(line.Tiles[i])) continue;
                 if (i - start >= 2)
-                    kept.Add(new RailLine { From = start == 0 ? from : -1, To = i == line.Tiles.Length ? to : -1, Tiles = line.Tiles[start..i] });
+                    // The piece that keeps the landing keeps the line's account.
+                    kept.Add(new RailLine { From = start == 0 ? from : -1, To = i == line.Tiles.Length ? to : -1, Tiles = line.Tiles[start..i],
+                        Ledger = start == 0 && from >= 0 ? line.Ledger : default });
                 start = i + 1;
             }
         }

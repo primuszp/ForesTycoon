@@ -157,7 +157,7 @@ internal sealed partial class ForestryLogistics
         RailLine made = null;
         foreach (var landing in UnfinishedTracks.Where(p => p.From >= 0 && p.To < 0).ToList()) {
             if (Railways.Any(r => r.From == landing.From) || RouteToMill(-1, landing.Tiles[0], landing.From) is not { } route) continue;
-            made = new RailLine { From = landing.From, To = MillDocks(landing.From)[route[^1]], Tiles = route };
+            made = new RailLine { From = landing.From, To = MillDocks(landing.From)[route[^1]], Tiles = route, Ledger = landing.Ledger };
             Railways.Add(made);
             UnfinishedTracks.RemoveAll(p => Runs(p.Tiles, route));
         }

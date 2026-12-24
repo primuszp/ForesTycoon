@@ -83,4 +83,28 @@ public partial class FleetTests
         Assert.Equal(expected, s.Logistics.OpeningDensity(), 3);
         Assert.True(expected > 0);
     }
+
+    [Fact]
+    public void OnlyTimberHaulsCountAndACutLineKeepsItsYear()
+    {
+        var l = Build().Logistics;
+        var year = new HaulLedger(0, 0, 0, 9, 4, 20);
+        // A supply train from the depot burns fuel but sells for its plant: it is no timber haul.
+        l.Railways.Add(new RailLine { From = Depot, To = Mill, Tiles = [1, 2, 3], Ledger = year });
+        Assert.Equal(0, l.LastHaulProfit);
+        l.Railways.Add(new RailLine { From = RoadStack, To = Mill, Tiles = [5, 6, 7, 8, 9, 10], Ledger = year });
+        Assert.Equal(5, l.LastHaulProfit);
+        var cut = l.CutTracks(new HashSet<int> { 8 }, _ => false);
+        Assert.Equal(year, cut.Single(piece => piece.From == RoadStack).Ledger);
+        Assert.Equal(default, cut.Single(piece => piece.From == -1 && piece.To == Mill).Ledger);
+    }
+
+    [Fact]
+    public void ASavedLedgerHoldsOnlyWhatWasBooked()
+    {
+        var ledger = new HaulLedger(1, 2, 3, 4, 5, 6);
+        string json = JsonSerializer.Serialize(ledger);
+        Assert.DoesNotContain("Profit", json);
+        Assert.Equal(ledger, JsonSerializer.Deserialize<HaulLedger>(json));
+    }
 }

@@ -34,7 +34,7 @@ A Transport Tycoon magja, hogy a játékos látja, melyik járműve és járata 
 ## Ami kudarc lenne
 
 - Régi mentés nem tölt be, vagy a mentés–visszatöltés után más a mérleg, mint megszakítás nélkül.
-- A járatmérlegek összege nem vezethető vissza a birtok könyvelt bevételére és flottaköltségére.
+- A járatmérlegek összege nem vezethető vissza a könyvelt tételekre. (Saját üzemnél a mérleg a fa könyv szerinti értékét mutatja, ezért ott a fuvar eredménye meghaladhatja a birtok bevételét; a kihordók lerakodása egyik mérlegben sincs.)
 
 ## Megkötések
 

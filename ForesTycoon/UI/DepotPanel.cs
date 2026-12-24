@@ -58,7 +58,7 @@ internal static class DepotPanel
         if (fleet.Trucks.Count + fleet.Railways.Count > 0 && ImGui.TreeNode("Járatok eredménye")) {
             // Supply trains are left out: their product is the plant's sale, not the haul's.
             var rows = fleet.Trucks.Select(t => (Name: $"Rönkszállító #{t.Id}", Account: t.Ledger))
-                .Concat(fleet.Railways.Where(r => fleet.StackAt(r.From) != null).Select(r => (Name: $"Kisvasút · sarang #{fleet.StackAt(r.From).Id}", Account: r.Ledger)));
+                .Concat(fleet.TimberLines.Select(r => (Name: $"Kisvasút · sarang #{fleet.StackAt(r.From).Id}", Account: r.Ledger)));
             foreach (var (name, a) in rows.OrderByDescending(r => r.Account.Profit)) {
                 bool feeder = a.Earned == 0 && a.Moved > 0;
                 ImGui.TextColored(feeder ? HudTheme.Muted : a.Profit < 0 ? HudTheme.Bad : HudTheme.Parchment, feeder
