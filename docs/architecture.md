@@ -38,6 +38,8 @@ Az Editor szerkesztési szolgáltatásai az önálló `ForesTycoon.Editor.Core` 
 ImGui-t. A komponensek és parancsok részletes szerződése:
 [Editor-architektúra](editor-architecture.md).
 
+**A motor négy projekt:** `ForesTycoon.Engine`, `ForesTycoon.Rendering`, `ForesTycoon.Platform` és `ForesTycoon.Models`. A `Rendering`, a `Platform` és a `Models` felülete nyilvános; a [mintaprogram](../samples/EngineSample) a játék nélkül, belső hozzáférés nélkül nyit ablakot, rajzol modellt és játszik le hangot. Minden más projekt a játék része, a `Map` és az `Effects` is. Az évszakfény számítása (`SeasonLight`), a fafajok levélmintái és a tartalomútvonalak (`ContentFiles`) a játéknál vannak; a határt az `ArchitectureTests` rögzíti. [Terv](superpowers/specs/2026-12-24-egyseges-motor-design.md)
+
 | Szerelvény | Névtér | Felelőssége | Nem tudhat |
 |---|---|---|---|
 | `ForesTycoon.Engine` | `ForesTycoon.Engine` | `FixedStepClock`, `SimulationFrameRunner`, `IWorldSystem`/`WorldSystemCollection`, `SimulationWork` (szeletelt munka és háttérfeladat-várakozás), `AnimationTimeline`, `Vertex` | erdő, terep, GL |
