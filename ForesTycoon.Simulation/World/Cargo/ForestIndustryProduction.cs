@@ -40,6 +40,10 @@ internal sealed partial class Sawmill
         _ => false
     };
 
+    /// <summary>Whether the recipe takes this supply, built and running or not.</summary>
+    internal bool Uses(IndustrySupply cargo) => cargo switch { IndustrySupply.Kaolin => Recipe.Kaolin > 0,
+        IndustrySupply.Chemicals => Recipe.Chemicals > 0, IndustrySupply.Coal => Recipe.Coal > 0, _ => false };
+
     internal int SupplyLevel(IndustrySupply cargo) => cargo switch {
         IndustrySupply.Labour => Labour, IndustrySupply.Kaolin => Kaolin,
         IndustrySupply.Chemicals => Chemicals, IndustrySupply.Coal => Coal, IndustrySupply.ConstructionMaterials => 0,

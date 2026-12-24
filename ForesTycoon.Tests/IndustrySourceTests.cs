@@ -96,4 +96,70 @@ public sealed class IndustrySourceTests
         world.Save(save); save.Position = 0;
         restored.Load(save);
     }
+
+    private static RailLine Line(GameWorld world, int from)
+    {
+        var l = world.Logistics;
+        var plan = l.PlanRailway(from, Plant);
+        Assert.Null(plan.Problem);
+        SimulationWork.Complete(l.AddRailwayWork(plan));
+        var line = Assert.Single(l.Railways);
+        line.Running = true;
+        return line;
+    }
+
+    private static void Run(GameWorld world, Func<bool> until)
+    {
+        for (int i = 0; i < 30 * 120 && !until(); i++) world.Logistics.Update(1d / 30);
+        Assert.True(until(), "the train did not get there");
+    }
+
+    [Fact]
+    public void ATrainCarriesTheSourcesCargoToThePlantForFree()
+    {
+        using var world = Estate(ForestIndustry.PowerPlant, ForestIndustry.CoalMine);
+        var l = world.Logistics;
+        var (mine, plant) = (l.SourceAt(Source), l.MillAt(Plant));
+        mine.Output = 30;
+        var line = Line(world, Source + 1);
+        Assert.Equal((mine.TileId, Plant), (line.From, line.To));
+        Assert.Empty(l.TimberLines);
+        Run(world, () => line.Cargo > 0);
+        Assert.Equal(IndustrySupply.Coal, line.Supply);
+        Assert.Equal(30, mine.SourceStock + (int)line.Cargo);
+        Run(world, () => plant.Coal > 0);
+        Run(world, () => line.Returning);
+        Assert.Equal((null, 0f), (line.Supply, line.Cargo));
+        Assert.Equal(0, plant.Accounts.Purchases);
+    }
+
+    [Fact]
+    public void OnlyAPlantThatUsesItsCargoPairsWithASource()
+    {
+        using var world = Estate(ForestIndustry.PowerPlant, ForestIndustry.CoalMine);
+        var l = world.Logistics;
+        Assert.NotNull(l.PlanRailway(Depot, Source).Problem);
+        Assert.True(l.PlaceStack(99), l.Status);
+        Assert.NotNull(l.PlanRailway(99, Source).Problem);
+        Assert.Null(l.PlanRailway(Source, Plant).Problem);
+        using var sawing = Estate(ForestIndustry.Sawmill, ForestIndustry.CoalMine);
+        Assert.NotNull(sawing.Logistics.PlanRailway(Source, Plant).Problem);
+    }
+
+    [Fact]
+    public void ALoadedSourceLineSurvivesASave()
+    {
+        using var world = Estate(ForestIndustry.PowerPlant, ForestIndustry.CoalMine);
+        var mine = world.Logistics.SourceAt(Source);
+        mine.Output = 30;
+        var line = Line(world, Source);
+        Run(world, () => line.Cargo > 0 && line.Position > 0);
+        using var save = new MemoryStream();
+        world.Save(save); save.Position = 0;
+        using var restored = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
+        restored.Load(save);
+        var loaded = Assert.Single(restored.Logistics.Railways);
+        Assert.Equal((mine.TileId, IndustrySupply.Coal, line.Cargo), (loaded.From, loaded.Supply, loaded.Cargo));
+        Assert.Equal(mine.SourceStock, restored.Logistics.SourceAt(Source).SourceStock);
+    }
 }
