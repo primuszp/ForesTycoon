@@ -14,6 +14,19 @@ partial class ForestryLogistics
         return false;
     }
 
+    // Machine substeps of 1/30 s: a blocked stem is looked at again once a second and waits ten at most.
+    private const int StemRetry = 30, StemPatience = 300;
+
+    /// <summary>
+    /// The processor waits for a free move with the stem in its head. A wait that cannot end is worse than a stem
+    /// brushing past a lying one: a felled stem at the foot of the next tree is only picked up from its own tile.
+    /// </summary>
+    private bool Waited(ForestMachine m)
+    {
+        Obstructed(m);
+        return ++m.StemWait > StemPatience;
+    }
+
     private static TimberBody AtFall(ProcessorStem stem, (Vector3 Butt, Vector3 Tip, float Radius) log, double remaining)
     {
         var (butt, tip) = TimberHandlingPose.Falling(stem with { FallRemaining = remaining }, log.Butt, log.Tip, log.Radius);
@@ -21,7 +34,9 @@ partial class ForestryLogistics
     }
 
     // Include neighbouring tiles: a stem can reach across a stand boundary.
-    private void GatherTimber(ForestMachine actor, ulong exclude = 0, bool standing = false, bool lying = true)
+    // ownBody false: the stem in the processor's own head. On a slope a thick standing stem already touches the
+    // pitched chassis box, and no direction would ever be free; the half circle ahead keeps the fall off the machine.
+    private void GatherTimber(ForestMachine actor, ulong exclude = 0, bool standing = false, bool lying = true, bool ownBody = true)
     {
         contacts.Clear();
         int n = terrain.TilesPerSide, x = actor.Tile % n, y = actor.Tile / n;
@@ -62,7 +77,7 @@ partial class ForestryLogistics
             if (m != actor && m.Kinematics == null && m.State == ForestMachineState.Parked) continue;
             var work = WorkAnimationSample.Capture(m, this);
             var frames = TimberFrames.For(terrain, m, work);
-            contacts.Machine(m.Kind, frames.Front, frames.Trailer);
+            if (m != actor || ownBody) contacts.Machine(m.Kind, frames.Front, frames.Trailer);
             bool processor = m.Kind == ForestMachineKind.Harvester;
             bool taking = m == actor && work.State == ForestMachineState.Unloading && !work.Held;
             AddPieces(processor ? TimberHandlingPose.ProcessorLoadFrame(frames.Front, m.State) : frames.Trailer, work.BunkVolume, true, processor, taking);
@@ -101,11 +116,15 @@ partial class ForestryLogistics
         int index = Array.FindIndex(patch.Trees, 0, patch.Count, t => t.Id == target.Id);
         if (index < 0) return false;
         var tree = patch.Trees[index].Settle(forest.ForestYear);
-        GatherTimber(m, target.Id, standing: true);
         // Nearest free direction to the preferred one, anywhere in the half circle ahead of the machine.
-        // A stem lying across the road is the last resort.
+        // A stem lying across the road is the last resort. In a closed stand no direction is free of standing
+        // crowns: the stem then brushes past them, but still never falls on a machine or on lying timber.
+        // Waiting, the search runs once a second: it walks every stem of the surrounding tiles.
+        if (m.StemWait % StemRetry == 0)
+        foreach (bool crowns in new[] { true, false })
         foreach (bool road in new[] { false, true })
         for (int i = 0; i < 31; i++) {
+            if (i == 0 && !road) GatherTimber(m, target.Id, standing: crowns, ownBody: false);
             float turn = ((i + 1) / 2) * (i % 2 == 0 ? 1 : -1) * MathF.PI / 18;
             if (Math.Abs(ProcessorStem.SideFall + turn) > MathF.PI / 2) continue;
             float candidate = angle + turn;
@@ -116,7 +135,7 @@ partial class ForestryLogistics
             angle = candidate;
             return true;
         }
-        return Obstructed(m);
+        return Waited(m);
     }
 
     private bool LiesOnRoad(Vector3 butt, Vector3 tip)
@@ -134,9 +153,9 @@ partial class ForestryLogistics
         if (!forest.IndividualTrees.TryGet(m.Tile, out var patch) || patch.Logs == null) return true;
         foreach (var log in patch.Logs) {
             if (log.Tree.Id != stem.Id) continue;
-            GatherTimber(m, stem.Id);
+            GatherTimber(m, stem.Id, ownBody: false);
             return ClearFall(stem, terrain.GroundLogPlacement(terrain.Tiles[m.Tile], log), stem.FallRemaining,
-                Math.Max(0, stem.FallRemaining - dt)) || Obstructed(m);
+                Math.Max(0, stem.FallRemaining - dt)) || Waited(m);
         }
         return true;
     }
@@ -148,7 +167,7 @@ partial class ForestryLogistics
         float radius = Math.Max(.04f, stem.Diameter * WorldScale.MetresToWorld * .5f);
         var centre = stem.Point + new Vector3(stem.DirectionX, stem.DirectionY, 0) * Math.Max(.05f, ProcessorStem.GripHeight - radius);
         return !contacts.BlocksSweep(new(centre + Vector3.UnitZ * .4f, centre + Vector3.UnitZ * .4f, radius),
-            new(centre, centre, radius)) || Obstructed(m);
+            new(centre, centre, radius)) || Waited(m);
     }
 
     internal bool CanMoveTimber(ForestMachine m, double dt)

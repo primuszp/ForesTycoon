@@ -120,8 +120,8 @@ namespace ForesTycoon
                 prescription ??= new();
                 prescription.Value = reviewed?.Survey ?? new(thinningPercent, 0, 0, 0, 0);
             }
-            bool unrestricted = thinningPercent == 0 && compartmentNumber == 0 && Tuning[Tune.ForestWorkReach] <= 0;
-            var marked = reviewed?.Marks ?? (unrestricted ? null : new HashSet<ulong>());
+            // Every felling freezes its fellable stems: saplings too thin to cut never keep a job open.
+            var marked = reviewed?.Marks ?? new HashSet<ulong>();
             var selected = new List<int>(); float volume = 0;
             foreach (int id in ids) {
                 yield return 1;

@@ -105,6 +105,8 @@ namespace ForesTycoon
         internal float CargoFill => Math.Clamp(Cargo / Capacity, 0, 1);
         /// <summary>Processor: whether designated timber is still reachable from its stack (set at each decision).</summary>
         internal bool HasWork;
+        /// <summary>Substeps the processor has waited for a free move with its current stem; not saved, a load starts the wait again.</summary>
+        internal int StemWait;
         /// <summary>The last route search or the segment ahead found no passable way; cleared once it drives on. Not saved: the next step finds it again.</summary>
         internal bool PathBlocked;
         /// <summary>Stands on its way: waits for a bay or a missing road. Like <see cref="YieldsTo"/> found again in every tick, so not saved.</summary>
@@ -784,6 +786,7 @@ namespace ForesTycoon
                             double price = machine.UnitPrice > 0 ? machine.UnitPrice : TimberPrice(ForestSpecies.None);
                             if (FollowedTreeId != 0 && target.Id == FollowedTreeId && extracted.Value > 0)
                                 machine.FollowedTreeInLoad = target.Id;
+                            if (extracted.Value > 0) machine.StemWait = 0;
                             site.ExtractedVolume += extracted.Value;
                             machine.Cargo += extracted.Value;
                             machine.CargoValue += extracted.Value * price;

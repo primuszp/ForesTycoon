@@ -308,6 +308,10 @@ namespace ForesTycoon
                     }
                     if (ImGui.IsItemHovered()) ImGui.SetTooltip("Csempénként a megadott körlapösszeg-hányadig jelöli ki a vékonyabb fákat. A vágást a processzor végzi.");
                     DrawParcelPreviewTools();
+                    DrawCrewButton();
+                    break;
+                case TerrainEditTool.HarvestForest:
+                    DrawCrewButton();
                     break;
                 case TerrainEditTool.Compartment:
                     DrawCompartmentTools();
@@ -355,6 +359,15 @@ namespace ForesTycoon
                 case TerrainEditTool.TendPlantation:
                     break;
             }
+        }
+
+        /// <summary>One click for a marked felling nobody works on: processor, landing, truck and mill are picked for the player.</summary>
+        private void DrawCrewButton()
+        {
+            var waiting = world.Logistics.Sites.Find(world.Logistics.AwaitsCrew);
+            if (waiting == null && !world.Logistics.LandingAwaitsTruck) return;
+            if (HudTheme.PrimaryButton("Brigád indítása")) world.QueueDispatchCrew(waiting?.Tiles[0] ?? -1);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("A kijelölt vágáshoz szabad processzort, út menti sarangot és teherautót küld. A fa a legközelebbi fát fogadó üzembe megy. Ha a brigád teherautó nélkül ment ki, a felszabadult kocsit küldi utána.");
         }
 
         /// <summary>What a forestry click or drag would take, read before the click.</summary>
@@ -848,13 +861,15 @@ namespace ForesTycoon
             if (world.Tuning[Tune.ForestWorkReach] > 0) return null;
             bool felled = l.Stacks.Exists(s => s.Volume > 1);
             string closed = !felled && ClosedSeason() is {} month ? $"A vágási idény zárva (nyitás: {month}). Addig építs utat, vagy telepíts erdőt." : null;
-            if (world.DeliveredTimber > 0) return closed;   // later on only the long wait needs a word
             if (l.Mills.Count == 0) return "Építs fűrészmalmot út mellé: Épít · Ipari üzem.";
             if (l.Depots.Count == 0) return "A gépeknek telephely kell út mellé: Épít · Telephely.";
-            if (l.Stacks.Count == 0) return "Jelölj ki sarangot az út mellett: Termel · Sarang.";
+            if (l.Sites.Exists(l.AwaitsCrew)) return "Indítsd el a munkát: Termel · Kitermelés · Brigád indítása.";
+            if (l.LandingAwaitsTruck) return "Felszabadult egy teherautó, a sarang fuvarra vár: Termel · Kitermelés · Brigád indítása.";
+            // Later on only the long wait and an idle crew need a word.
+            if (world.DeliveredTimber > 0)
+                return closed ?? (felled || l.Machines.Exists(m => m.Working) || l.Trucks.Exists(t => t.OnHaul) ? null
+                    : "A brigád végzett. Telepítsd újra a tarvágást (Gondoz · Ültetés), és jelöld ki a következő vágást (Termel · Kitermelés).");
             if (l.Sites.Count == 0 && !felled) return "Jelöld ki a kivágandó fákat: Termel · Kitermelés.";
-            if (!felled && !l.Machines.Exists(m => m.Kind == ForestMachineKind.Harvester && m.Working))
-                return "Küldd a processzort egy saranghoz: Szállít · Járműpark · Utasítás.";
             if (closed != null) return closed;
             if (!l.Trucks.Exists(t => t.OnHaul)) return "Indíts teherautót a sarangtól a malomhoz: Szállít · A–B járat.";
             return null;

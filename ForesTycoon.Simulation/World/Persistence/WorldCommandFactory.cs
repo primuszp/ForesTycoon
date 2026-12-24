@@ -26,6 +26,7 @@ namespace ForesTycoon
             WorldCommandKind.BuyFleetVehicle => new BuyFleetVehicleCommand(record.A, (FleetVehicleType)record.B),
             WorldCommandKind.ScheduleFleetService => new ScheduleFleetServiceCommand(record.A, record.Flag),
             WorldCommandKind.RepeatHaul => new RepeatHaulCommand(record.A, record.Flag),
+            WorldCommandKind.DispatchCrew => new DispatchCrewCommand(record.A),
             WorldCommandKind.TimberHaul => System.Text.Json.JsonSerializer.Deserialize<TimberHaulOrder>(record.RuleJson)
                 ?? throw new InvalidOperationException("Missing timber haul order."),
             WorldCommandKind.SetLandingCapacity => new LandingCapacityCommand(record.A, record.B),

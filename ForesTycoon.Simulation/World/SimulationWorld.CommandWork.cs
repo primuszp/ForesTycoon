@@ -480,6 +480,7 @@ partial class SimulationWorld
                     break;
                 }
             case WorldCommandKind.RepeatHaul: ExecuteRepeatHaul(record.A, record.Flag); yield return 1; break;
+            case WorldCommandKind.DispatchCrew: foreach (int unit in Logistics.DispatchCrewWork(record.A)) yield return unit; break;
             case WorldCommandKind.SetLandingCapacity: ExecuteLandingCapacity(record.A, record.B); yield return 1; break;
             case WorldCommandKind.BuyFleetVehicle: ExecuteBuyFleetVehicle(record.A, (FleetVehicleType)record.B); yield return 1; break;
             case WorldCommandKind.ScheduleFleetService: ExecuteFleetService(record.A, record.Flag); yield return 1; break;

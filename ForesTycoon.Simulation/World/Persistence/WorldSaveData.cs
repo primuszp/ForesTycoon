@@ -47,7 +47,8 @@ namespace ForesTycoon
         PlaceForestryOffice,
         HireForester,
         RequestSurvey,
-        Bulldoze
+        Bulldoze,
+        DispatchCrew
     }
 
     readonly record struct WorldCommandRecord(

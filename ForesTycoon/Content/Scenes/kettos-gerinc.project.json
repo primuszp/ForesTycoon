@@ -3,6 +3,10 @@
   "version": 23,
   "base": "default",
   "name": "K\u0151ris-patak \u00E9s a Kett\u0151s-gerinc",
+  "tuning": {
+    "SeasonalForestry": 0,
+    "TimberPriceFactor": 2
+  },
   "behaviors": {
     "graphs": {
       "$items": [
