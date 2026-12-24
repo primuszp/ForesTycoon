@@ -70,15 +70,15 @@ public class ArchitectureTests
         Assert.Equal(new[] { "ForesTycoon.Engine", "ForesTycoon.Rendering" },
             References(typeof(PlatformWindow).Assembly).Where(n => n.StartsWith("ForesTycoon")).Append("ForesTycoon.Engine").Distinct().OrderBy(n => n));
 
-    private static readonly string[] GameWords = ["Forest", "Tree", "Bark", "Species", "Timber", "Mill", "Truck", "Harvest"];
+    private static readonly string[] GameWords = ["Forest", "Tree", "Bark", "Species", "Timber", "Truck", "Harvest"];
 
-    // Whole words of the type name, so Milliseconds or Street stay free for the engine.
     [Fact]
     public void TheEngineModulesNameNothingOfTheForest()
     {
         foreach (var assembly in new[] { Engine, Renderer, typeof(PlatformWindow).Assembly, Models })
             Assert.DoesNotContain(assembly.GetTypes().Where(type => !type.Name.StartsWith('<')),
-                type => System.Text.RegularExpressions.Regex.Split(type.Name, "(?<=[a-z0-9])(?=[A-Z])").Intersect(GameWords).Any());
+                // "Mill" only as a whole word, so Milliseconds stays free for the engine.
+                type => GameWords.Any(type.Name.Contains) || System.Text.RegularExpressions.Regex.IsMatch(type.Name, "Mill(?![a-z])"));
     }
 
     [Fact]
