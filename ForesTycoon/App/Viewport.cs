@@ -265,7 +265,7 @@ namespace ForesTycoon
             if (menuSmoke && menuSmokeFrames % 4 == 2 &&
                 Environment.GetEnvironmentVariable("FORESTYCOON_MENU_PICTURES") is { Length: > 0 } pictures) {
                 System.IO.Directory.CreateDirectory(pictures);
-                FramebufferCapture.SavePng(System.IO.Path.Combine(pictures, (menuPage != MenuPage.Closed ? menuPage.ToString() : "Review-" + (yearReview.Completed ? "Completed" : yearReview.Outcome)) + ".png"),
+                FramebufferCapture.SavePng(System.IO.Path.Combine(pictures, (menuPage != MenuPage.Closed ? menuPage.ToString() : yearReview == null ? "FirstSteps-" + session.FirstStepsDone : "Review-" + (yearReview.Completed ? "Completed" : yearReview.Outcome)) + ".png"),
                     FramebufferWidth, FramebufferHeight);
             }
         }
@@ -420,7 +420,7 @@ namespace ForesTycoon
                 quickSaveQueued = false;   // a world swap or reset drops the queued tick-boundary save with the other actions
                 if (!restored) session = new();   // a generated world is free play; a loaded one brought its own session
                 savedTick = world.SimulationTick; autosaveMonth = -1;
-                yearReview = null; yearStartStock = null;
+                yearReview = null; yearStartStock = null; firstStepsStartConnected = null; savedByPlayer = false;
                 world.Graphics.ForestQuality.Reset();
                 forestFrameTiming?.Discard();
                 nextForestMemorySample = 0;
@@ -616,7 +616,7 @@ namespace ForesTycoon
                     SaveGameFile.Write(path, stream => WorldSaveSerializer.Write(stream, snapshot));
                     written.Write(path);
                 });
-                savedTick = world.SimulationTick;
+                savedTick = world.SimulationTick; savedByPlayer |= saving.Kind != SaveKind.Auto;
                 if (saving.Kind != SaveKind.Auto) ShowToast("Mentés folyamatban…", HudTheme.Info);
             }
             catch (Exception ex)
@@ -691,7 +691,7 @@ namespace ForesTycoon
                     // The package trial reads this: a development machine's own sound library would hide a package without one.
                     if (menuSmoke) {
                         Console.WriteLine($"Menu smoke: pages drawn={System.Numerics.BitOperations.PopCount((uint)menuPagesDrawn & 0b11111110)} of 7, frames={menuSmokeFrames}");
-                        if ((menuPagesDrawn & 0b11111110) != 0b11111110 || menuSmokeFrames < 44) Environment.ExitCode = 1;   // seven pages, then four review cards
+                        if ((menuPagesDrawn & 0b11111110) != 0b11111110 || menuSmokeFrames < 56) Environment.ExitCode = 1;   // seven pages, four review cards, three states of the first-steps card
                     }
                     Console.WriteLine("Game smoke: sound library=" + (System.Linq.Enumerable.FirstOrDefault(System.Linq.Enumerable.Cast<System.Diagnostics.ProcessModule>(System.Diagnostics.Process.GetCurrentProcess().Modules),
                         module => module.ModuleName.StartsWith("openal32", StringComparison.OrdinalIgnoreCase))?.FileName ?? "none"));
