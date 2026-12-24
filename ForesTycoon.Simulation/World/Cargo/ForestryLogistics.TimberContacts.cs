@@ -20,10 +20,14 @@ partial class ForestryLogistics
     /// <summary>
     /// The processor waits for a free move with the stem in its head. A wait that cannot end is worse than a stem
     /// brushing past a lying one: a felled stem at the foot of the next tree is only picked up from its own tile.
+    /// The patience belongs to one stem: once it runs out, that stem is felled, lowered and fed without waiting again.
     /// </summary>
-    private bool Waited(ForestMachine m)
+    // shortcut: an impatient stem ignores every contact, machines included (visual overlap only); upgrade by sending
+    // the processor to clear the lying stem first if overlaps show in play.
+    private bool Waited(ForestMachine m, ulong stem)
     {
         Obstructed(m);
+        if (m.StemWaitStem != stem) { m.StemWaitStem = stem; m.StemWait = 0; }
         return ++m.StemWait > StemPatience;
     }
 
@@ -118,9 +122,9 @@ partial class ForestryLogistics
         var tree = patch.Trees[index].Settle(forest.ForestYear);
         // Nearest free direction to the preferred one, anywhere in the half circle ahead of the machine.
         // A stem lying across the road is the last resort. In a closed stand no direction is free of standing
-        // crowns: the stem then brushes past them, but still never falls on a machine or on lying timber.
+        // crowns: the stem then brushes past them, clear of machines and lying timber.
         // Waiting, the search runs once a second: it walks every stem of the surrounding tiles.
-        if (m.StemWait % StemRetry == 0)
+        if (m.StemWaitStem != target.Id || m.StemWait % StemRetry == 0)
         foreach (bool crowns in new[] { true, false })
         foreach (bool road in new[] { false, true })
         for (int i = 0; i < 31; i++) {
@@ -135,7 +139,7 @@ partial class ForestryLogistics
             angle = candidate;
             return true;
         }
-        return Waited(m);
+        return Waited(m, target.Id);
     }
 
     private bool LiesOnRoad(Vector3 butt, Vector3 tip)
@@ -155,7 +159,7 @@ partial class ForestryLogistics
             if (log.Tree.Id != stem.Id) continue;
             GatherTimber(m, stem.Id, ownBody: false);
             return ClearFall(stem, terrain.GroundLogPlacement(terrain.Tiles[m.Tile], log), stem.FallRemaining,
-                Math.Max(0, stem.FallRemaining - dt)) || Waited(m);
+                Math.Max(0, stem.FallRemaining - dt)) || Waited(m, stem.Id);
         }
         return true;
     }
@@ -167,7 +171,7 @@ partial class ForestryLogistics
         float radius = Math.Max(.04f, stem.Diameter * WorldScale.MetresToWorld * .5f);
         var centre = stem.Point + new Vector3(stem.DirectionX, stem.DirectionY, 0) * Math.Max(.05f, ProcessorStem.GripHeight - radius);
         return !contacts.BlocksSweep(new(centre + Vector3.UnitZ * .4f, centre + Vector3.UnitZ * .4f, radius),
-            new(centre, centre, radius)) || Waited(m);
+            new(centre, centre, radius)) || Waited(m, stem.Id);
     }
 
     internal bool CanMoveTimber(ForestMachine m, double dt)

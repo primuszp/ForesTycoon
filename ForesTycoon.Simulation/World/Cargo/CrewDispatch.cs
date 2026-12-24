@@ -22,7 +22,8 @@ partial class ForestryLogistics
     internal bool AwaitsCrew(HarvestSite site) => WorkingProcessor == null && site.Tiles.Any(t => DesignatedTimber(t) > 0);
 
     /// <summary>The crew went out while every truck was busy, and one stands free now: the same order sends it.</summary>
-    internal bool LandingAwaitsTruck => WorkingProcessor?.Target is { } landing && FreeTruck != null && !Carried(landing);
+    internal bool LandingAwaitsTruck => WorkingProcessor?.Target is { } landing && FreeTruck != null && !Carried(landing) && Mills.Exists(TakesTimber);
+    private static bool TakesTimber(Sawmill mill) => mill.TakesWood && mill.Works is not { Operational: false };
 
     private bool Carried(TimberStack landing) => Trucks.Exists(t => t.Source == landing) ||
         Machines.Exists(m => m.Source == landing) || AllTracks.Any(line => line.From == landing.Tile);
@@ -43,9 +44,7 @@ partial class ForestryLogistics
         if (processor == null) { Status = "Nincs szabad processzor a gépudvaron: vegyél egyet a telephelyen, vagy várd meg, amíg a másik munka véget ér."; yield break; }
         int centre = site.Tiles[site.Tiles.Length / 2];
         double Distance(int other) => terrain.TryGetTileCenter(centre, out var a) && terrain.TryGetTileCenter(other, out var b) ? (b - a).Length : double.MaxValue;
-        double tileSize = Distance(centre + 1);
-
-        var stack = Stacks.Where(s => Distance(s.Tile) <= CrewLandingReach * tileSize).MinBy(s => Distance(s.Tile));
+        var stack = Stacks.Where(s => Distance(s.Tile) <= CrewLandingReach * terrain.TileWidth).MinBy(s => Distance(s.Tile));
         bool placed = stack == null;
         if (placed) {
             int best = -1;
@@ -73,7 +72,7 @@ partial class ForestryLogistics
     private IEnumerable<int> SendCrewTruckWork(TimberStack landing, WorkResult<string> result)
     {
         double Distance(Sawmill mill) => terrain.TryGetTileCenter(landing.Tile, out var a) && terrain.TryGetTileCenter(mill.TileId, out var b) ? (b - a).Length : double.MaxValue;
-        var mill = Mills.Where(m => m.TakesWood && m.Works is not { Operational: false }).MinBy(Distance);
+        var mill = Mills.Where(TakesTimber).MinBy(Distance);
         var truck = FreeTruck;
         result.Value = mill == null ? "nincs fát fogadó üzem, a fa a sarangon marad"
             : Carried(landing) ? "a sarangot már hordják"

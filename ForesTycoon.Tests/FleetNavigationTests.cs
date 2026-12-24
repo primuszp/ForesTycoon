@@ -252,7 +252,7 @@ public partial class FleetTests
         fixture.Map.BuildRoadTilePath(146, 145); fixture.Map.BuildRoadTilePath(145, 193); fixture.Map.BuildRoadTilePath(193, 194);
         fixture.Map.BuildRoadTilePath(162, 161); fixture.Map.RemoveRoadTilePath(162, 194);
         using var world = new GameWorld(Settings, enableRendering: false);
-        world.Map.Restore(fixture.Map.Capture()); world.Forest.Clear();
+        world.Map.Restore(fixture.Map.Capture()); world.Forest.Clear(); fixture.Logistics.Sites.Clear();   // no forest here: frozen marks would name missing stems
         world.Logistics.Restore(fixture.Logistics.Capture()); world.VehicleState.Restore(fixture.Vehicles.Capture(), world.Map.Tiles.Count);
         world.Logistics.BindVehicles(world.VehicleState);
         using (var work = world.Logistics.UpdateWork(1d / 30).GetEnumerator()) {
