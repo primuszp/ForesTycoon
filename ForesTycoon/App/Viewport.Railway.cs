@@ -147,8 +147,10 @@ sealed partial class Viewport
             string cargo = line.Supply switch { null => "üres", IndustrySupply.Export => IndustryPanel.ProductName(mill.Kind), var supply => IndustryPanel.CargoName(supply.Value) };
             HudTheme.Meter("Vagon", line.Cargo / RailLine.SupplyCapacity, $"{cargo} · {line.Cargo:0} / {RailLine.SupplyCapacity:0} egység", HudTheme.Info);
             if (line.Value > 0) HudTheme.KeyValue("Eladáskor", $"{line.Value:N1} eFt");
-            HudTheme.KeyValue("Az üzem beszerzése", $"{mill.Accounts.Purchases:N1} eFt");
-            HudTheme.KeyValue("Az üzem árbevétele", $"{mill.Accounts.Sales:N1} eFt");
+            // A line to a buyer earns for the plant it starts at.
+            var books = (mill.Buys != null ? source : mill).Accounts;
+            HudTheme.KeyValue("Az üzem beszerzése", $"{books.Purchases:N1} eFt");
+            HudTheme.KeyValue("Az üzem árbevétele", $"{books.Sales:N1} eFt");
         }
         ImGui.BeginDisabled(world.HasQueuedOrRunningCommands);
         if (ImGui.Button(line.Running ? "Szünet" : "Járat indítása")) world.QueueRailService(line.From, !line.Running);
@@ -206,6 +208,7 @@ sealed partial class Viewport
         ? $"Rakodóállomás · Sarang #{stack.Id}"
         : world.Logistics.DepotAt(id) != null ? $"Telephely-állomás · #{id}"
         : world.Logistics.SourceAt(id) is { } source ? $"Forrásállomás · {source.Kind.Label()} #{id}"
+        : world.Logistics.MillAt(id) is { Buys: not null } buyer ? $"Vevőállomás · {buyer.Kind.Label()} #{id}"
         : world.Logistics.CompartmentAt(id) is { } parcel ? $"Rakodóállomás · Erdőrészlet #{parcel.Number} új sarangja" : $"Fogadóállomás · Üzem #{id}";
 
     private int StationOptions(int tile, Span<int> targets)
