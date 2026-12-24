@@ -366,7 +366,7 @@ namespace ForesTycoon
         private void DrawCrewButton()
         {
             var waiting = world.Logistics.Sites.Find(world.Logistics.AwaitsCrew);
-            if (waiting == null && !world.Logistics.LandingAwaitsTruck) return;
+            if (waiting == null && !world.Logistics.LandingAwaitsTruck && !world.Logistics.PileAwaitsForwarder) return;
             if (HudTheme.PrimaryButton("Brigád indítása")) { crewAsked = CrewBusy(); world.QueueDispatchCrew(waiting?.Tiles[0] ?? -1); }
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("A kijelölt vágáshoz szabad processzort, út menti sarangot és teherautót küld. A fa a legközelebbi fát fogadó üzembe megy. Ha a brigád teherautó nélkül ment ki, a felszabadult kocsit küldi utána.");
         }
@@ -790,7 +790,7 @@ namespace ForesTycoon
             var logistics = world.Logistics;
             if (logistics.MillAt(tile) != null) return "fűrészmalom";
             var stack = logistics.StackAt(tile);
-            return stack != null ? $"sarang #{stack.Id}" : "új sarang";
+            return stack != null ? world.Logistics.StackName(stack) : "új sarang";
         }
 
         // Vehicles without a fleet truck, such as the industry freight carriers.
@@ -876,6 +876,7 @@ namespace ForesTycoon
             if (l.Mills.Count == 0) return "Építs fűrészmalmot út mellé: Épít · Ipari üzem.";
             if (l.Depots.Count == 0) return "A gépeknek telephely kell út mellé: Épít · Telephely.";
             if (l.Sites.Exists(l.AwaitsCrew)) return "Indítsd el a munkát: Termel · Kitermelés · Brigád indítása.";
+            if (l.PileAwaitsForwarder) return "Felszabadult egy forwarder, az erdei rakás kihordásra vár: Termel · Kitermelés · Brigád indítása.";
             if (l.LandingAwaitsTruck) return "Felszabadult egy teherautó, a sarang fuvarra vár: Termel · Kitermelés · Brigád indítása.";
             // Later on only the long wait and an idle crew need a word.
             if (world.DeliveredTimber > 0)

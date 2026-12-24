@@ -35,6 +35,9 @@ public sealed class CrewDispatchTests
         Assert.True(processor.Working && processor.Target == landing, l.Status);
         Assert.True(truck.OnHaul && truck.Source == landing, l.Status);
         Assert.Contains("Brigád", l.Status);
+        Assert.True(l.IsRoadLanding(landing.Tile));
+        Assert.StartsWith("felső rakodó", l.StackName(landing));
+        Assert.DoesNotContain(l.Machines, m => m.Kind == ForestMachineKind.Forwarder && m.Working);   // beside a road no forwarder is needed
 
         int month = (int)Math.Round(world.Environment.ForestYearSeconds * 30 / 12);
         for (int step = 0; step < month && world.DeliveredTimber == 0; step++) world.Update(1d / 30);
@@ -182,5 +185,98 @@ public sealed class CrewDispatchTests
 
         var record = new DispatchCrewCommand(site).ToRecord(7);
         Assert.Equal(site, Assert.IsType<DispatchCrewCommand>(WorldCommandFactory.Create(record)).Tile);
+    }
+
+    // The richest stand lies eighteen tiles up a slope from the road: the player draws a skid trail to it.
+    private static int MarkFellingOnATrail(GameWorld world)
+    {
+        var l = world.Logistics;
+        int rows = world.TileGrid.Rows, n = world.Map.Tiles.Count;
+        double Fellable(int tile)
+        {
+            double volume = 0;
+            if (world.Forest.IndividualTrees.TryGet(tile, out var patch))
+                for (int i = 0; i < patch.Count; i++)
+                    if (world.Forest.CanFell(patch.Trees[i])) volume += ForestTree.Volume(patch.Trees[i].At(world.Forest.ForestYear));
+            return volume;
+        }
+        var centres = from u in Enumerable.Range(0, (rows - 7) / 7 + 1) from v in Enumerable.Range(0, (rows - 7) / 7 + 1) select (U: 3 + 7 * u, V: 3 + 7 * v);
+        var (cu, cv) = centres.MaxBy(c => Enumerable.Range(-3, 7).Sum(du => Enumerable.Range(-3, 7).Sum(dv => Fellable((c.U + du) * rows + c.V + dv))));
+        world.QueueHarvestForestArea((cu - 3) * rows + cv - 3, (cu + 3) * rows + cv + 3);
+        world.ExecutePendingCommands();
+        var site = Assert.Single(l.Sites);
+        int Steps(int a, int b) => Math.Abs(a / rows - b / rows) + Math.Abs(a % rows - b % rows);
+        int Road(int tile) => Enumerable.Range(0, n).Where(world.Map.IsRoadTile).MinBy(road => Steps(road, tile));
+        int target = site.Tiles.Where(tile => l.DesignatedTimber(tile) > 0).MinBy(tile => Steps(Road(tile), tile));
+        world.QueueSkidTrailPath(Road(target), target, false);
+        world.ExecutePendingCommands();
+        return site.Tiles[0];
+    }
+
+    [Fact]
+    public void AFellingOnASkidTrailGetsAForwarderBetweenThePileAndTheRoadLanding()
+    {
+        using var world = Mountain();
+        var l = world.Logistics;
+        world.QueueDispatchCrew(MarkFellingOnATrail(world));
+        world.ExecutePendingCommands();
+
+        Assert.Contains("Brigád kiküldve", l.Status);
+        Assert.Equal(2, l.Stacks.Count);
+        var processor = l.Machines.Single(m => m.Kind == ForestMachineKind.Harvester);
+        var forwarder = l.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder);
+        var pile = processor.Target;
+        var landing = l.Stacks.Single(s => s != pile);
+        Assert.False(l.IsRoadLanding(pile.Tile));
+        Assert.StartsWith("erdei rakás", l.StackName(pile));
+        Assert.True(l.IsRoadLanding(landing.Tile));
+        Assert.True(forwarder.Working && forwarder.Source == pile && forwarder.Destination == landing.Tile, l.Status);
+        Assert.True(l.Trucks.Single().OnHaul && l.Trucks.Single().Source == landing, l.Status);
+
+        int month = (int)Math.Round(world.Environment.ForestYearSeconds * 30 / 12);
+        for (int step = 0; step < 4 * month && world.DeliveredTimber == 0; step++) world.Update(1d / 30);
+        Assert.True(world.DeliveredTimber > 0, $"pile {pile.Volume:F1}, landing {landing.Volume:F1}, forwarder {forwarder.State} {forwarder.Cargo:F1}, {l.Status}");
+    }
+
+    [Fact]
+    public void WithoutAFreeForwarderThePileWaitsAndTheSameOrderSendsItLater()
+    {
+        using var world = Mountain();
+        var l = world.Logistics;
+        int site = MarkFellingOnATrail(world);
+        var forwarder = l.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder);
+        l.Machines.Remove(forwarder);   // out on another job
+        world.QueueDispatchCrew(site);
+        world.ExecutePendingCommands();
+
+        Assert.Contains("nincs szabad forwarder", l.Status);
+        Assert.True(l.Machines.Single().Working, l.Status);
+        Assert.False(l.Trucks.Single().OnHaul);
+        Assert.False(l.PileAwaitsForwarder);
+
+        l.Machines.Add(forwarder);
+        Assert.True(l.PileAwaitsForwarder);
+        world.QueueDispatchCrew(-1);
+        world.ExecutePendingCommands();
+        Assert.True(forwarder.Working && l.Trucks.Single().OnHaul, l.Status);
+        Assert.False(l.PileAwaitsForwarder);
+    }
+
+    // The game steers, it does not forbid: the player may still send the truck up the trail.
+    [Fact]
+    public void AManualTruckOrderToAForestPileStillHauls()
+    {
+        using var world = Mountain();
+        var l = world.Logistics;
+        int site = MarkFellingOnATrail(world);
+        l.Machines.RemoveAll(m => m.Kind == ForestMachineKind.Forwarder);
+        world.QueueDispatchCrew(site);
+        world.ExecutePendingCommands();
+        var pile = l.Machines.Single().Target;
+        Assert.False(l.IsRoadLanding(pile.Tile));
+
+        Assert.True(l.AssignTruck(l.Trucks.Single(), pile, l.Mills[0].TileId), l.Status);
+        Assert.True(l.Trucks.Single().OnHaul);
+        Assert.False(l.PileAwaitsForwarder);
     }
 }

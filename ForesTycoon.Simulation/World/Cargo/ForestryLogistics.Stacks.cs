@@ -77,6 +77,11 @@ namespace ForesTycoon
 
         /// <summary>A stack stands on open ground beside the network (or on a trail): not on a road, building, water or felling.</summary>
         internal bool CanPlaceStack(int tile) => CanPlaceStack(tile, false);
+
+        /// <summary>A stack a truck reaches by road: an upper landing. Beside a trail only it is a forest pile, the forwarder's to clear.</summary>
+        internal bool IsRoadLanding(int tile) => terrain.FindNetworkDocks([tile]).Exists(terrain.IsRoadTile);
+        internal string StackName(TimberStack stack) => IsRoadLanding(stack.Tile) ? $"felső rakodó #{stack.Id}"
+            : terrain.HasNetworkDock(stack.Tile) ? $"erdei rakás #{stack.Id}" : $"sarang #{stack.Id}";
         internal bool CanPlaceStack(int tile, bool railAccess)
         {
             if (!terrain.IsValidTileId(tile) || terrain.IsNetworkTile(tile) || terrain.IsBuildingTile(tile) || forest.HasPhysicalObjects(tile) || terrain.HasMobileObject(tile)) return false;
