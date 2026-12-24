@@ -4857,6 +4857,126 @@
       "y": 30
     },
     {
+      "id": "economy.machineTime",
+      "name": "G\u00E9pid\u0151 \u00E1ra \u00E9s gazdas\u00E1gos hord\u00E1si t\u00E1v",
+      "module": "Gazdas\u00E1g",
+      "scope": "Flottaj\u00E1rm\u0171 / v\u00E1llalat",
+      "schedule": "Munk\u00E1n t\u00F6lt\u00F6tt j\u00E1rm\u0171-id\u0151",
+      "execution": "NativeCode",
+      "description": "A munk\u00E1n l\u00E9v\u0151 g\u00E9p ideje p\u00E9nzbe ker\u00FCl (kezel\u0151, amortiz\u00E1ci\u00F3), az \u00FCzemanyagon \u00E9s a jav\u00EDt\u00E1son fel\u00FCl; a meghib\u00E1sodott \u00E9s a g\u00E9pudvaron \u00E1ll\u00F3 g\u00E9p nem fizet. Ebb\u0151l ad\u00F3dik, melyik g\u00E9p meddig gazdas\u00E1gos: a processzor 3 m\u00B3-rel csak r\u00F6vid t\u00E1von, a forwarder nagy rakom\u00E1nnyal k\u00F6zepes t\u00E1von, a teheraut\u00F3 \u00FAton messzire. Szakirodalmi viszony\u00EDt\u00E1s: a harveszter g\u00E9p\u00F3r\u00E1ja kb. m\u00E1sf\u00E9lszerese a forwarder\u00E9nek (81 \u00E9s 53 USD/g\u00E9p\u00F3ra, USDA CTL-m\u00E9r\u00E9s); a forwarder 500 m \u00E1tlagos t\u00E1von 16\u201323 m\u00B3/g\u00E9p\u00F3r\u00E1t visz, tov\u00E1bbi 200 m kb. 6%-kal cs\u00F6kkenti (Cadei \u00E9s mtsai 2020); gazdas\u00E1gos kihord\u00E1si t\u00E1vja kb. 600 m, a vonszol\u00E1s\u00E9 kb. 300 m; az optim\u00E1lis forwarderes \u00FAtt\u00E1vols\u00E1g Ausztri\u00E1ban 600\u2013740 m (Ghaffarian \u00E9s mtsai 2007); az \u00E1tlagos k\u00F6zel\u00EDt\u00E9si t\u00E1v az \u00FAtt\u00E1vols\u00E1g negyede (FAO); a harveszteres k\u00F6zel\u00EDt\u0151nyomok 20\u201330 m-re futnak egym\u00E1st\u00F3l (Horv\u00E1th A. L. 2010). A j\u00E1t\u00E9k t\u00E9rk\u00E9pe \u00E9s ideje s\u0171r\u00EDtett, ez\u00E9rt a v\u00E1lt\u00F3pontok az al\u00E1bbi sz\u00E1m\u00EDtott \u00E9rt\u00E9kek; a hangol\u00E1ssal egy\u00FCtt v\u00E1ltoznak.",
+      "formula": "eFt/m\u00B3 = \u00E1trak\u00E1s \u00D7 g\u00E9pid\u0151 \u00E1ra \u002B t\u00E1v \u00D7 (oda-vissza menetid\u0151 \u00D7 (g\u00E9pid\u0151 \u00E1ra \u002B \u00FCzemanyag)) / rakom\u00E1ny",
+      "notes": "",
+      "reads": [
+        "machine.work",
+        "fleet.state",
+        "vehicle.time",
+        "rules.behaviors"
+      ],
+      "writes": [
+        "economy.runningCosts"
+      ],
+      "sources": [
+        {
+          "file": "ForesTycoon.Simulation/World/Cargo/HaulEconomics.cs",
+          "symbol": "HaulEconomics"
+        }
+      ],
+      "parameters": [
+        {
+          "name": "Forwarder meg\u00E9ri a rak\u00E1st\u00F3l ekkora t\u00E1von t\u00FAl",
+          "value": 3.2,
+          "unit": "csempe",
+          "key": null,
+          "min": 0,
+          "max": 0,
+          "default": 0
+        },
+        {
+          "name": "Processzor hord\u00E1sa 10 csemp\u00E9n",
+          "value": 9,
+          "unit": "eFt/m\u00B3",
+          "key": null,
+          "min": 0,
+          "max": 0,
+          "default": 0
+        },
+        {
+          "name": "Forwarder kihord\u00E1sa 10 csemp\u00E9n",
+          "value": 3.2,
+          "unit": "eFt/m\u00B3",
+          "key": null,
+          "min": 0,
+          "max": 0,
+          "default": 0
+        },
+        {
+          "name": "Forwarder kihord\u00E1sa 30 csemp\u00E9n",
+          "value": 5.7,
+          "unit": "eFt/m\u00B3",
+          "key": null,
+          "min": 0,
+          "max": 0,
+          "default": 0
+        },
+        {
+          "name": "Teheraut\u00F3 30 csemp\u00E9n makad\u00E1mon",
+          "value": 0.6,
+          "unit": "eFt/m\u00B3",
+          "key": null,
+          "min": 0,
+          "max": 0,
+          "default": 0
+        },
+        {
+          "name": "Kisz\u00E1ll\u00EDt\u00F3\u00FAt megt\u00E9r\u00FCl ennyi fa ut\u00E1n",
+          "value": 383,
+          "unit": "m\u00B3/csempe",
+          "key": null,
+          "min": 0,
+          "max": 0,
+          "default": 0
+        },
+        {
+          "name": "Makad\u00E1m\u00FAt megt\u00E9r\u00FCl ennyi fa ut\u00E1n",
+          "value": 1523,
+          "unit": "m\u00B3/csempe",
+          "key": null,
+          "min": 0,
+          "max": 0,
+          "default": 0
+        },
+        {
+          "name": "Processzor g\u00E9pideje",
+          "value": 0.3,
+          "unit": "eFt/j\u00E1rm\u0171-s",
+          "key": "ProcessorHourCost",
+          "min": 0,
+          "max": 5,
+          "default": 0.3
+        },
+        {
+          "name": "Forwarder g\u00E9pideje",
+          "value": 0.2,
+          "unit": "eFt/j\u00E1rm\u0171-s",
+          "key": "ForwarderHourCost",
+          "min": 0,
+          "max": 5,
+          "default": 0.2
+        },
+        {
+          "name": "Teheraut\u00F3 g\u00E9pideje",
+          "value": 0.15,
+          "unit": "eFt/j\u00E1rm\u0171-s",
+          "key": "TruckHourCost",
+          "min": 0,
+          "max": 5,
+          "default": 0.15
+        }
+      ],
+      "x": 270,
+      "y": 30
+    },
+    {
       "id": "economy.balance",
       "name": "Bev\u00E9tel, kiad\u00E1s \u00E9s eredm\u00E9ny",
       "module": "Gazdas\u00E1g",
@@ -4896,7 +5016,7 @@
           "default": 30000
         }
       ],
-      "x": 270,
+      "x": 515,
       "y": 30
     },
     {

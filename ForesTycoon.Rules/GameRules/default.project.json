@@ -255,6 +255,9 @@
     "TrainCapacity": 45,
     "TrainAcceleration": 0.16,
     "TrainBraking": 0.2,
+    "ProcessorHourCost": 0.3,
+    "ForwarderHourCost": 0.2,
+    "TruckHourCost": 0.15,
     "TimberSway": 1,
     "TimberSwayDamping": 0.8,
     "SeasonalForestry": 1,
@@ -34972,6 +34975,72 @@
         "id": "default.world.tuning.TrainBraking",
         "name": "TrainBraking",
         "hook": "tuning.TrainBraking",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ProcessorHourCost",
+        "name": "ProcessorHourCost",
+        "hook": "tuning.ProcessorHourCost",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ForwarderHourCost",
+        "name": "ForwarderHourCost",
+        "hook": "tuning.ForwarderHourCost",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.TruckHourCost",
+        "name": "TruckHourCost",
+        "hook": "tuning.TruckHourCost",
         "kind": "world",
         "objectId": null,
         "output": "native",

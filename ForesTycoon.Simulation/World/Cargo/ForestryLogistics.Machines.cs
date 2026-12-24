@@ -456,6 +456,8 @@ namespace ForesTycoon
             var control = Controllers?.Step(machine.Kind == ForestMachineKind.Harvester ? "processor" : "forwarder",
                 (ulong)machine.Id, new(dt, machine.Cargo, (int)machine.State, machine.Working, machine.Upkeep.Broken)) ?? BehaviorAction.Autonomous;
             machine.Control = control;
+            if (machine.Working && !machine.Upkeep.Broken)
+                BookFleetCost(machine.Kind, dt * Tuning[machine.Kind == ForestMachineKind.Harvester ? Tune.ProcessorHourCost : Tune.ForwarderHourCost]);
             if (machine.Rule("control.home", dt) >= .5) SendHome(machine);
             bool wait = machine.Rule("control.allow", dt) < .5;
             int upkeep = (int)machine.Rules.Evaluate(machine.Behaviors, "control.upkeep",

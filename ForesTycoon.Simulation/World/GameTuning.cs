@@ -89,6 +89,7 @@ namespace ForesTycoon
         TrainCapacity,
         TrainAcceleration,
         TrainBraking,
+        ProcessorHourCost, ForwarderHourCost, TruckHourCost,
     }
 
     /// <summary>One tunable: which rule it belongs to, how it is shown and the range the game accepts.</summary>
@@ -303,6 +304,10 @@ namespace ForesTycoon
             new(Tune.TrainCapacity, "vehicle.train", "Teherbírás", "m³", 45, 4, 200),
             new(Tune.TrainAcceleration, "vehicle.train", "Gyorsulás üresen", "csempe/jármű-s²", 0.16, 0.01, 5),
             new(Tune.TrainBraking, "vehicle.train", "Lassulás üresen", "csempe/jármű-s²", 0.2, 0.01, 5),
+            // Operator and depreciation while the machine is out on a job, on top of fuel and repairs.
+            new(Tune.ProcessorHourCost, "economy.machineTime", "Processzor gépideje", "eFt/jármű-s", 0.3, 0, 5),
+            new(Tune.ForwarderHourCost, "economy.machineTime", "Forwarder gépideje", "eFt/jármű-s", 0.2, 0, 5),
+            new(Tune.TruckHourCost, "economy.machineTime", "Teherautó gépideje", "eFt/jármű-s", 0.15, 0, 5),
         };
 
         private static readonly Dictionary<string, TuningSpec> byId = Specs.ToDictionary(s => s.Id, StringComparer.Ordinal);

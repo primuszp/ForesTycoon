@@ -369,7 +369,7 @@ public partial class FleetTests
     {
         var s = Build();
         s.Logistics.Tuning = GameTuning.FromOverrides(new Dictionary<string, double>
-        { ["WearPerSecond"] = 0, ["BreakdownHazard"] = 0, ["WearFuelPenalty"] = 0 });
+        { ["WearPerSecond"] = 0, ["BreakdownHazard"] = 0, ["WearFuelPenalty"] = 0, ["TruckHourCost"] = 0 });
         var truck = s.Logistics.Trucks[0];
         var source = s.Logistics.StackAt(RoadStack)!; source.Add(20, 20 * 30);
         Assert.True(s.Logistics.AssignTruck(truck, source, Mill), s.Logistics.Status);

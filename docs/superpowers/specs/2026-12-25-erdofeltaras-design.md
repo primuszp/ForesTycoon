@@ -41,6 +41,29 @@ A mostani hangolásból számolt fajlagos menetidő (oda-vissza, m³-re és csem
 
 A hatótávok tehát a számokban már benne vannak: a forwarder beiktatása 6,4 s/m³ átrakásba kerül és csempénként 1,18 s/m³-t hoz, vagyis nagyjából **5 csempe (80 m) fölött** éri meg. Ami hiányzik: a lánc, amely ezt kihasználja, és a felület, amely megmutatja.
 
+## Gépadatok a szakirodalomból (2026-12-25)
+
+| Gép | Mit tud | Meddig gazdaságos | Költség | Forrás |
+|---|---|---|---|---|
+| Harveszter (processzor) | Dönt, gallyaz, darabol; 20–30 m³/gépóra gyérítésben, tarvágásban ennél több. Nem hordógép. | A nyomról 10 m körüli gémkinyúlással dolgozik; a harveszteres közelítőnyomok 20–30 m-re futnak egymástól. | kb. 81 USD/gépóra (USDA CTL-mérés), új gép 500 000 EUR fölött; 3–11 EUR/m³ | USDA; Horváth A. L. 2010; MDPI Forests |
+| Forwarder (kihordó) | 10–15 t rakomány; 500 m átlagos távon 16–23 m³/gépóra, +200 m kb. −6%; 1 780 m-en 10 m³/gépóra | kb. 600 m-ig, elszórtan 1 200 m-ig; optimális úttávolság 600–740 m | kb. 53 USD/gépóra; 2,55–6,72 EUR/m³ | Cadei és mtsai 2020; Ghaffarian és mtsai 2007; Lakehead |
+| Vonszoló (csörlős, markolós) | Hosszúfát húz | kb. 300 m-ig | — | Lakehead |
+| Rönkszállító teherautó | kb. 27 t rakomány; a sebességet az ív és a burkolat érdessége szabja meg | Úton korlátlan; a rakodás és a várakozás állandó költség | A költség egy része állandó (törlesztés, biztosítás), más része távfüggő | BBER 2023; Svensson–Fjeld 2016 |
+
+Az átlagos közelítési táv az úttávolság negyede (FAO). Magyar mért Ft/m³ adatot forwarderre nem találtam; a hazai források a harveszter teljesítményét és a nyomtávolságot adják meg.
+
+**A játékban.** A térkép és az idő sűrített (egy csempe 15,6 m, a pálya 1 km), ezért a valós méterek nem vihetők át egy az egyben; az arányokat vittem át. A gépidő ára: processzor 0,30, forwarder 0,20, teherautó 0,15 eFt/jármű-s (a 81:53 arány szerint). Ezekkel a szabálykönyv „Gépidő ára és gazdaságos hordási táv" bejegyzése számolja:
+
+| | Érték a kezdő hangolással |
+|---|---|
+| A forwarder megéri a rakástól | 3,2 csempe (50 m) fölött |
+| Processzor hordása 10 csempén | 9,0 eFt/m³ |
+| Forwarder kihordása 10 / 30 csempén | 3,2 / 5,7 eFt/m³ (a fa árának 3–6%-a, az irodalmi 2,55–6,72 EUR/m³ sávjában) |
+| Teherautó 30 csempén makadámon | 0,6 eFt/m³ (üzemanyag nélkül) |
+| Kiszállítóút / makadámút megtérül | 383 / 1 523 m³ fa után csempénként |
+
+Egy teljes brigádmunkán (18,9 m³, út melletti vágás) a gépidő árával a futó költség 268 eFt az 1 814 eFt bevételből.
+
 ## Célok
 
 ### 1. kör — Három szakasz a brigádban
@@ -61,7 +84,7 @@ A hatótávok tehát a számokban már benne vannak: a forwarder beiktatása 6,4
 
 ### 2. kör — A költség látszik
 
-7. **Üzemóra-költség.** Processzor, forwarder és teherautó munkaidejének ára van (kezelő és amortizáció), géptípusonként egy hangolható érték; a futó költségek közé könyvelődik. Akkor jár, amikor a gép megbízáson van a gépudvaron kívül és nem áll meghibásodva; a várakozás is munkaidő. Kezdőérték: processzor 0,5, forwarder 0,3, teherautó 0,2 eFt/jármű-s — *az én becslésem*, a 10 éves próbajátékhoz kell igazítani (lásd Ellenőrzés).
+7. **Üzemóra-költség (kész, 2026-12-25).** Processzor, forwarder és teherautó munkaidejének ára van (kezelő és amortizáció), géptípusonként egy hangolható érték; a futó költségek közé könyvelődik. Akkor jár, amikor a gép megbízáson van a gépudvaron kívül és nem áll meghibásodva; a várakozás is munkaidő. Kezdőérték: processzor 0,5, forwarder 0,3, teherautó 0,2 eFt/jármű-s — *az én becslésem*, a 10 éves próbajátékhoz kell igazítani (lásd Ellenőrzés).
 8. **Gépek mérlege.** A „Járatok eredménye" listában a processzor és a forwarder is sort kap: idei m³, átlagos hordási táv (m), költség eFt/m³ (üzemanyag, javítás, szerviz, üzemóra). Bevétele nincs, „közelítés" felirattal áll, ahogy a gyűjtőjárat. A gép saját mérleget kap (a `HaulLedger` mintájára, távval kiegészítve), a gépköltség könyvelése ehhez gépazonosítót visz; az évzáró „Fuvar eredménye" sorába nem számít bele.
 9. **Becslés a brigád indításakor.** Az üzenet három sorban kiírja a láncot: szakasz, gép, táv, várható eFt/m³, alatta az összeg a fa árához mérve. Egy tiszta függvény adja (gépfajta, táv, burkolat → eFt/m³), amely üzemanyagot és üzemórát számol sík, ép pályán; a javítás, a lejtő, a keréknyom és a várakozás csak a mérlegben jelenik meg.
 10. **Évzáró.** Új sor a Feltártság mellett: **átlagos közelítési távolság** (m), a gépek mérlegéből, m³-rel súlyozva.
