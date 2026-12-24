@@ -39,6 +39,14 @@ Az **Erdészet → Idényhez kötött telepítés és fakitermelés** kapcsolóv
 
 A szerkesztő **Szabályok** lapján az **Üzemi receptek és kihozatal**, **Üzemi ellátás és értékesítés**, **Fiatal telepítés ápolása**, valamint a telepítés és fakivágás szabályainál módosíthatod ezeket. A szerkesztő előnézete és a játék ugyanazt a projektgráfot futtatja. A motor feladata a csempe, a faegyed, a jármű és a készlet nyilvántartása, az útkeresés és a megengedett művelet végrehajtása.
 
+## Játszható demó
+
+Kapcsoló nélkül indítva a játék **főmenüvel** nyit: Folytatás, Új játék, Betöltés, Beállítások, Névjegy, Kilépés. Az Új játék öt pályát kínál rövid leírással; az ajánlott kezdés az **Erdőév**, ahol a bal alsó **Első lépések** kártya hat lépésben végigvezet az első úton, telepítésen, gyérítésen, fuvaron és mentésen. Játék közben az **Esc** a szünetmenüt nyitja. Kapcsolóval (`--scene`, `--smoke-test` és társai) a játék menü nélkül, a korábbi módon indul.
+
+- **Mentés:** három névvel ellátható hely, a gyorsmentés (Ctrl+S, Ctrl+L) és egy havonkénti automatikus mentés, a `%LOCALAPPDATA%\ForesTycoon` mappában. Minden mentés mellett egy `.session.json` leírófájl tartja a pálya nevét, az évzárások és az első lépések állását; e nélkül a mentés szabad játékként töltődik be.
+- **Évzárás:** a tétre menő pályákon minden erdőév végén értékelő kártya mutatja a pénzügyi eredményt, a leszállított fát, az élőfakészlet változását és a teljesített célokat. Ha az egyenleg a hitelkeret aljára ér, a birtok felszólítást kap; ha a következő évzáráskor is ott áll, csődbe megy. Innen betölthető egy mentés, újrakezdhető a pálya, vagy tét nélkül folytatható. Minden birtokcél teljesítése után a játék szabadon folytatódik.
+- **Csomag:** a `tools/publish-demo.ps1` önálló Windows-csomagot készít az `artifacts/demo` mappába (.NET telepítése nélkül fut), majd a tárolón kívül kicsomagolva ki is próbálja. Az alapcsomagba csak a gitben lévő tartalom kerül. A `-WithLibrary` kapcsoló külön `-library` csomagot készít, amelybe a megvásárolt modellek és hangok közül pontosan az kerül, amit a játék a `--list-content` kapcsolóra felsorol. A script semmit nem tölt fel. A felhasznált összetevőket a [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) sorolja fel; a „tisztázandó” sorokról a kiadás előtt dönteni kell.
+
 ## Fejlesztői indítás
 
 Szükséges: **.NET 8 SDK**, OpenGL 3.3 core megjelenítés és Windows, Linux vagy macOS. Linuxon a használt ImGui.NET natív könyvtárhoz glibc 2.38 vagy újabb kell, például Ubuntu 24.04. A jelenlegi automatizált platformellenőrzések Windowsra és Linuxra készülnek.

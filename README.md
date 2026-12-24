@@ -29,6 +29,14 @@ At the default 1× speed, deer and vehicles move at a natural pace. In a new wor
 
 Close-up views retain detailed tree models while background geometry is prepared. Seasonal colors and leaflessness follow the calendar on the GPU. The recorded `0caaa28` check kept all visible chunks at Near detail for two years and 1,633 frames at 256×; it did not exercise mesh rebuilds. Actual model-transition checks are included in the [generator replacement plan](docs/own-tree-generator-plan.md).
 
+## Playable demo
+
+Started without a switch, the game opens with a **main menu**: Continue, New game, Load, Settings, About, Quit. New game offers five scenarios with short descriptions; the recommended start is **Erdőév** (Forest year), where the **First steps** card at the lower left leads through the first road, planting, thinning, haul and save in six steps. In play, **Esc** opens the pause menu. With a switch (`--scene`, `--smoke-test` and the like) the game starts without the menu, as before. The game's own text is Hungarian.
+
+- **Saves:** three named slots, the quick save (Ctrl+S, Ctrl+L) and a monthly autosave, in `%LOCALAPPDATA%\ForesTycoon`. A `.session.json` file beside each save keeps the scenario's name and the state of the yearly reviews and first steps; without it the save loads as free play.
+- **Yearly review:** in scenarios with stakes, a card at the end of each forest year shows the financial result, delivered timber, the change in growing stock and the goals met. When the balance reaches the bottom of the credit line the estate is warned; if it is still there at the next year's close, it goes bankrupt. From there the player loads a save, restarts, or carries on without stakes. Once every estate goal is met, play continues freely.
+- **Package:** `tools/publish-demo.ps1` builds a self-contained Windows package in `artifacts/demo` (no .NET install needed) and tries it unpacked outside the repository. The base package holds only content that is in git. `-WithLibrary` builds a separate `-library` package with exactly those purchased models and sounds the game lists for `--list-content`. The script uploads nothing. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists the third-party parts; its "tisztázandó" (to be clarified) rows need a decision before any release.
+
 ## Development setup
 
 Requirements: **.NET 8 SDK**, OpenGL 3.3 core support, and Windows, Linux, or macOS. On Linux, the bundled ImGui.NET native library requires glibc 2.38 or newer, for example Ubuntu 24.04. Current automated platform checks target Windows and Linux.
