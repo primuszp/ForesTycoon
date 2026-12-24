@@ -667,6 +667,9 @@ namespace ForesTycoon
                 CheckSavedWorldSmoke();
                 if (frameIndex >= smokeTestFrameLimit.Value && !worldLoad.Pending)
                 {
+                    // The package trial reads this: a development machine's own sound library would hide a package without one.
+                    Console.WriteLine("Game smoke: sound library=" + (System.Linq.Enumerable.FirstOrDefault(System.Linq.Enumerable.Cast<System.Diagnostics.ProcessModule>(System.Diagnostics.Process.GetCurrentProcess().Modules),
+                        module => module.ModuleName.StartsWith("openal32", StringComparison.OrdinalIgnoreCase))?.FileName ?? "none"));
                     Console.WriteLine($"Game smoke: smoothed full frame={performance.FrameMilliseconds:F2}ms, render={performance.RenderMilliseconds:F2}ms, simulation={performance.SimulationMilliseconds:F2}ms");
                     Close();
                 }

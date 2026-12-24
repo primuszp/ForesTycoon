@@ -3,5 +3,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <RollForward>Major</RollForward>
     <OpenTKVersion>4.9.4</OpenTKVersion>
+    <!-- The game's version: shown in the menu and used in the package name. -->
+    <Version>0.1.0</Version>
   </PropertyGroup>
 </Project>

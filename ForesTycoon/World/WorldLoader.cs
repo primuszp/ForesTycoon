@@ -33,7 +33,9 @@ internal static partial class WorldLoader
     /// </summary>
     internal static string OpeningScenePath()
     {
-        for (var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent) {
+        // Only a build output (…/bin/…) plays the checkout's source copy; a packaged game stands alone wherever it is unpacked.
+        bool build = Array.IndexOf(AppContext.BaseDirectory.Split('\\', '/'), "bin") >= 0;
+        for (var dir = build ? new System.IO.DirectoryInfo(AppContext.BaseDirectory) : null; dir != null; dir = dir.Parent) {
             string source = System.IO.Path.Combine(dir.FullName, "ForesTycoon", OpeningSceneFile);
             if (System.IO.File.Exists(source)) return source;
         }

@@ -54,10 +54,12 @@
     <Content Include="../ForesTycoon/Assets/Wildlife/elk.glb" Link="Assets/Wildlife/elk.glb" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../ForesTycoon/Assets/Vehicles/log-truck.glb" Link="Assets/Vehicles/log-truck.glb" CopyToOutputDirectory="PreserveNewest" />
     <!-- Locally installed purchased models (git-ignored); optional, the game falls back without them. -->
-    <Content Include="../ForesTycoon/Assets/Licensed/**" Link="Assets/Licensed/%(RecursiveDir)%(Filename)%(Extension)" Exclude="../ForesTycoon/Assets/Licensed/Audio/**" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../ForesTycoon/Assets/Licensed')" />
-    <Content Include="../ForesTycoon/Assets/Licensed/Audio/*.wav" Link="Assets/Licensed/Audio/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="../ForesTycoon/Assets/Licensed/Audio/manifest.json" Link="Assets/Licensed/Audio/manifest.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('../ForesTycoon/Assets/Licensed/Audio/manifest.json')" />
+    <Content Include="../ForesTycoon/Assets/Licensed/**" Link="Assets/Licensed/%(RecursiveDir)%(Filename)%(Extension)" Exclude="../ForesTycoon/Assets/Licensed/Audio/**" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../ForesTycoon/Assets/Licensed') and '$(PackLicensed)' != 'false'" />
+    <Content Include="../ForesTycoon/Assets/Licensed/Audio/*.wav" Link="Assets/Licensed/Audio/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="'$(PackLicensed)' != 'false'" />
+    <Content Include="../ForesTycoon/Assets/Licensed/Audio/manifest.json" Link="Assets/Licensed/Audio/manifest.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('../ForesTycoon/Assets/Licensed/Audio/manifest.json') and '$(PackLicensed)' != 'false'" />
     <PackageReference Include="OpenTK.Audio.OpenAL" Version="$(OpenTKVersion)" />
+    <!-- The sound library itself (OpenAL Soft, LGPL): a clean machine has none. The package script puts it beside the game. -->
+    <PackageReference Include="Silk.NET.OpenAL.Soft.Native" Version="1.23.1" />
     <PackageReference Include="OpenTK.Graphics" Version="$(OpenTKVersion)" />
     <PackageReference Include="OpenTK.Mathematics" Version="$(OpenTKVersion)" />
     <PackageReference Include="OpenTK.Windowing.Desktop" Version="$(OpenTKVersion)" />
