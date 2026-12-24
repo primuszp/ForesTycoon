@@ -113,10 +113,13 @@ namespace ForesTycoon
         internal double? YearlyDemand(Sawmill mill) => mill.Kind == ForestIndustry.PaperMill || mill.Works != null ? null
             : Gameplay.Evaluate("industry.demand", mill.Kind == ForestIndustry.PowerPlant ? 1 : 0);
 
-        /// <summary>Wood arriving at a destination tile: at a sawmill it is sold, elsewhere it goes on (or starts) the stack there.</summary>
-        private void Receive(int tile, float volume, double value, TimberGrades grades = default)
+        /// <summary>
+        /// Wood arriving at a destination tile: at a sawmill it is sold, elsewhere it goes on (or starts) the stack there.
+        /// Returns what the delivery is worth to its carrier: the sale, the wood's value at the estate's own plant, nothing at a stack.
+        /// </summary>
+        private double Receive(int tile, float volume, double value, TimberGrades grades = default)
         {
-            if (volume <= 0) return;
+            if (volume <= 0) return 0;
             foreach (var mill in Mills)
                 if (Array.IndexOf(mill.Footprint, tile) >= 0 || mill.TileId == tile)
                 {
@@ -125,16 +128,18 @@ namespace ForesTycoon
                     mill.Received += volume;
                     mill.Stock += volume;
                     // Pulpwood transferred into our own production earns revenue when the paper is delivered.
+                    double earned = value;
                     if (YearlyDemand(mill) is double demand)
-                        Income += Gameplay.Evaluate("economy.sale", value, Tuning[Tune.TimberPriceFactor], volume,
+                        Income += earned = Gameplay.Evaluate("economy.sale", value, Tuning[Tune.TimberPriceFactor], volume,
                             Math.Clamp((mill.YearReceived + volume - demand) / volume, 0, 1));
                     mill.YearReceived += volume;
                     Vehicles?.ReceiveAtMill(volume);
-                    return;
+                    return earned;
                 }
             var stack = StackAt(tile);
             if (stack == null) { stack = new TimberStack { Id = nextStackId++, Tile = tile }; Stacks.Add(stack); InvalidateOrderPreviews(); }
             stack.Add(volume, value, grades);
+            return 0;
         }
 
         internal Sawmill MillAt(int tile) => Mills.Find(m => Array.IndexOf(m.Footprint, tile) >= 0);

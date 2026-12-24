@@ -350,7 +350,8 @@ namespace ForesTycoon
                 truck.CargoValue-=value;if(vehicle.CargoAmount<=1e-6f)truck.CargoValue=0;
                 var moved = truck.Grades.Share(amount, carried);
                 truck.Grades -= moved;
-                Receive(truck.Destination,amount,value,moved);
+                truck.Ledger.Earned += Receive(truck.Destination,amount,value,moved);
+                truck.Ledger.Moved += amount;
                 truck.DeliveredOnOrder += amount;
                 return;
             }

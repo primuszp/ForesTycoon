@@ -84,7 +84,8 @@ namespace ForesTycoon
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] float PlannedLoad = 0,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double DeliveredOnOrder = 0,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool YieldingBay = false,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double BayPriority = 0);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double BayPriority = 0,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HaulLedger Ledger = default);
     internal sealed record StackCheckpoint(int Id, int Tile, double Volume, double Value,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Capacity = 0,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] TimberGrades Grades = default);
@@ -97,7 +98,8 @@ namespace ForesTycoon
         double Position, float Cargo, double Value, TimberGrades Grades, double Delivered, double Dwell,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool UnderConstruction = false,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IndustrySupply? Supply = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double Speed = 0);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double Speed = 0,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HaulLedger Ledger = default);
     internal sealed record LogisticsCheckpoint(HarvestCheckpoint[] Sites, MillCheckpoint[] Mills, string Status,
         ForestMachineCheckpoint[] Machines = null, int NextMachineId = 1,
         DepotCheckpoint[] Depots = null, TruckCheckpoint[] Trucks = null, int NextTruckId = 1,

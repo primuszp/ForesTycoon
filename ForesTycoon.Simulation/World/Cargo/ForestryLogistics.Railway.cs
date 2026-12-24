@@ -40,6 +40,7 @@ internal sealed class RailLine
     internal TimberGrades Grades;
     /// <summary>What a depot's train carries, in units; null for timber or an empty wagon. <see cref="IndustrySupply.Export"/> is the product on its way to be sold.</summary>
     internal IndustrySupply? Supply;
+    internal HaulLedger Ledger;
     internal float Timber => Supply == null ? Cargo : 0;
 }
 
@@ -202,6 +203,7 @@ internal sealed partial class ForestryLogistics
                     line.Supply == IndustrySupply.Export && line.Returning), "rail supply");
             CheckpointGuard.NonNegative(line.Delivered, "rail deliveries");
             CheckpointGuard.NonNegative(line.Value, "rail freight value");
+            CheckpointGuard.Require(line.Ledger.Valid, "rail ledger");
             line.Grades.Validate(line.Cargo, line.Value);
             int previous = -1;
             var own = new HashSet<int>();
@@ -220,7 +222,7 @@ internal sealed partial class ForestryLogistics
             (line.UnderConstruction ? UnfinishedTracks : Railways).Add(new RailLine {
                 From = line.From, To = line.To, Tiles = line.Tiles.ToArray(), Position = line.Position, Cargo = line.Cargo,
                 Running = line.Running, Returning = line.Returning, Value = line.Value, Grades = line.Grades,
-                Delivered = line.Delivered, Dwell = line.Dwell, Supply = line.Supply
+                Delivered = line.Delivered, Dwell = line.Dwell, Supply = line.Supply, Ledger = line.Ledger
             });
             if (!line.UnderConstruction) Railways[^1].Motion.Speed = line.Speed;
         }
@@ -406,7 +408,9 @@ internal sealed partial class ForestryLogistics
         line.Waiting = line.Running && line.Motion.Speed == 0 && track - covered <= StopMargin && covered < way;
         if (line.Running || line.Motion.Speed > 0)
             line.Warning = Math.Min(track, RouteMotion.StoppingDistance(line.Motion.Speed, braking) + CrossingWarning * cruise);
-        RunningCosts += Gameplay.Evaluate("economy.fuelCost", covered * .35, Tuning[Tune.DieselPrice]);
+        double fuel = Gameplay.Evaluate("economy.fuelCost", covered * .35, Tuning[Tune.DieselPrice]);
+        RunningCosts += fuel;
+        line.Ledger.Cost += fuel;
         if (line.Returning && line.Position == 0) {
             if (supplies) SellAtDepot(line, mill);
             line.Returning = false;
@@ -415,7 +419,8 @@ internal sealed partial class ForestryLogistics
             line.Returning = true;
             line.Dwell = 1.5;
         } else if (!line.Returning && line.Position == end && mill?.AcceptsWood == true && mill.Works is not { Operational: false }) {
-            Receive(line.To, line.Cargo, line.Value, line.Grades);
+            line.Ledger.Earned += Receive(line.To, line.Cargo, line.Value, line.Grades);
+            line.Ledger.Moved += line.Cargo;
             line.Delivered += line.Cargo;
             line.Cargo = 0;
             line.Value = 0;

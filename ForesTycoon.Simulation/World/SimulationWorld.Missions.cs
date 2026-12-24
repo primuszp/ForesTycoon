@@ -52,6 +52,7 @@ partial class SimulationWorld
         YearClosing = estateYear.Year == year - 1 ? (estateYear, opened) : null;
         estateYear = opened;
         if (Logistics != null) foreach (var mill in Logistics.Mills) mill.YearReceived = 0;
+        Logistics?.CloseHaulYear();
     }
 
     // Old checkpoints contain only the lifetime amount. Begin measuring at the load boundary.

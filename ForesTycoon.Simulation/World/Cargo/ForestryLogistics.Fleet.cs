@@ -50,6 +50,7 @@ namespace ForesTycoon
         /// <summary>Fuel already charged to the running costs, litres (the vehicle counts what it burns).</summary>
         internal double FuelCharged;
         internal VehicleUpkeep Upkeep = new(0);
+        internal HaulLedger Ledger;
         internal BehaviorAction Control;
     }
 
@@ -221,12 +222,18 @@ namespace ForesTycoon
 
         private static FleetTruck TruckOf(Vehicle vehicle) => vehicle?.FleetOwner;
 
+        private void TruckCost(FleetTruck truck, double cost)
+        {
+            BookFleetCost(null, cost);
+            truck.Ledger.Cost += cost;
+        }
+
         private void ChargeTruckFuel(FleetTruck truck)
         {
             if (truck.Vehicle == null) return;
             double used = truck.Vehicle.FuelUsed;
             double burnt = (used - truck.FuelCharged) * truck.Upkeep.Fuel(Tuning);
-            if (burnt > 0) Burn(null, burnt);
+            if (burnt > 0) TruckCost(truck, Gameplay.Evaluate("economy.fuelCost", burnt, Tuning[Tune.DieselPrice]));
             truck.FuelCharged = used;
         }
 
@@ -241,7 +248,7 @@ namespace ForesTycoon
                 bool wait = TruckWait(truck);
                 int upkeep = (int)rules.Evaluate(Behaviors, "control.upkeep", "truck", (ulong)truck.Id,
                     TruckInputs(truck, seconds) with { DecisionAllow = wait ? 0 : 1 });
-                if (upkeep == 1 && WorkshopAvailable(truck.Home, truck.Upkeep)) BookFleetCost(null, truck.Upkeep.Service(seconds, Tuning));
+                if (upkeep == 1 && WorkshopAvailable(truck.Home, truck.Upkeep)) TruckCost(truck, truck.Upkeep.Service(seconds, Tuning));
                 if (truck.Vehicle != null)
                 {
                     ChargeTruckFuel(truck);
@@ -252,7 +259,7 @@ namespace ForesTycoon
                         road.GetSegment(road.RoutePosition, out int from, out _, out _);
                         float strain = (float)Tuning.VehicleRules.Evaluate(ForesTycoon.Rules.VehicleResponse.Strain, [0, road.CargoFill, 0, RoughForUpkeep(from)]);
                         bool running = truck.Upkeep.Operate(seconds, strain, out double repair, Tuning);
-                        if (repair > 0) { BookFleetCost(null, repair); Status = $"A rönkszállító #{truck.Id} megjavítva ({repair:N0} eFt)."; }
+                        if (repair > 0) { TruckCost(truck, repair); Status = $"A rönkszállító #{truck.Id} megjavítva ({repair:N0} eFt)."; }
                         if (!running && !road.Broken) Status = $"A rönkszállító #{truck.Id} elromlott: a szerelő úton van.";
                         road.Broken = !running;
                     }

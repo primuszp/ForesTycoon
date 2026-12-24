@@ -16,7 +16,7 @@ namespace ForesTycoon
             Depots.Select(d => new DepotCheckpoint(d.TileId, (int[])d.Footprint.Clone(), new(d.Position))).ToArray(),
             Trucks.Select(t => new TruckCheckpoint(t.Id, Depots.IndexOf(t.Home), t.Phase, t.Vehicle?.Id ?? -1, t.Source?.Id ?? -1, t.Destination,
                 t.HomeRequested, t.Target?.Id ?? -1, t.CargoValue, t.FuelCharged, Capture(t.Upkeep), t.RepeatHaul, t.Grades,
-                t.PlannedLoad, t.DeliveredOnOrder, t.YieldingBay, t.BayPriority)).ToArray(), nextTruckId,
+                t.PlannedLoad, t.DeliveredOnOrder, t.YieldingBay, t.BayPriority, t.Ledger)).ToArray(), nextTruckId,
             Stacks.Select(s => new StackCheckpoint(s.Id, s.Tile, s.StoredVolume, s.Value, s.Capacity, s.Grades)).ToArray(), nextStackId, Income, RunningCosts, Compartments.Count == 0 ? null : Compartments.Select(p => (int[])p.Corners.Clone()).ToArray(),
             FencedCompartments.Count == 0 ? null : FencedCompartments.Order().ToArray(), FenceWearClock,
             fenceServicedAt.Count == 0 ? null : new Dictionary<int, double>(fenceServicedAt),
@@ -26,7 +26,7 @@ namespace ForesTycoon
             Plans.Count == 0 ? null : new(Plans), PlanTemplates.Count == 0 ? null : new(PlanTemplates),
             CompartmentNames.Count == 0 ? null : new(CompartmentNames),
             Railways.Count + UnfinishedTracks.Count == 0 ? null : AllTracks.Select(r => new RailCheckpoint(r.From, r.To, r.Tiles.ToArray(),
-                r.Running, r.Returning, r.Position, r.Cargo, r.Value, r.Grades, r.Delivered, r.Dwell, !r.Complete, r.Supply, r.Motion.Speed)).ToArray(),
+                r.Running, r.Returning, r.Position, r.Cargo, r.Value, r.Grades, r.Delivered, r.Dwell, !r.Complete, r.Supply, r.Motion.Speed, r.Ledger)).ToArray(),
             CaptureOffices(), Surveys.Count == 0 ? null : Surveys.ToDictionary(p => p.Key, p => p.Value.ToArray()),
             SurveyedYear == int.MinValue ? null : SurveyedYear);
 
@@ -127,9 +127,10 @@ namespace ForesTycoon
                 CheckpointGuard.Require(t.PlannedLoad is >= 0 and <= Vehicle.StandardCapacity, "truck loading limit");
                 CheckpointGuard.NonNegative(t.DeliveredOnOrder, "truck receipts");
                 CheckpointGuard.NonNegative(t.BayPriority, "bay priority");
+                CheckpointGuard.Require(t.Ledger.Valid, "truck ledger");
                 var truck = new FleetTruck { Id = t.Id, Home = depots[t.Home], Phase = t.Phase, Source = Stack(t.Source), Destination = t.Destination,
                     Target = Stack(t.Target), Grades = t.Grades, RepeatHaul = t.RepeatHaul, HomeRequested = t.HomeRequested, CargoValue = t.CargoValue, FuelCharged = t.FuelCharged,
-                    PlannedLoad = t.PlannedLoad, DeliveredOnOrder = t.DeliveredOnOrder, YieldingBay = t.YieldingBay, BayPriority = t.BayPriority,
+                    PlannedLoad = t.PlannedLoad, DeliveredOnOrder = t.DeliveredOnOrder, YieldingBay = t.YieldingBay, BayPriority = t.BayPriority, Ledger = t.Ledger,
                     Upkeep = Restore(t.Upkeep, (uint)t.Id * 2246822519u + 1) };
                 if (t.Vehicle < 0) t.Grades.Validate(0, 0);
                 trucks.Add(truck);
