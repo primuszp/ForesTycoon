@@ -28,7 +28,9 @@ A 2026. október 8-án áttekintett helyi csomag 387 fájlt tartalmaz, összesen
 | **Gondoz** / erdő | `deadwood_009..031`, `stone_*`, `bush_*`, `grass_*`, `reed_*`, `water_lily_*` | Holtfa a pusztuló állományokba (`ForestDeadTree`) és viharkárhoz; kövek, nád és tavirózsa a pangóvizes/vizes élőhelyekhez; cserjék és fű a tisztásokra. |
 | Kellékek | `chainsaw`, `axe`, `barrel_*`, `box_*`, `pallet`, `generator`, `liquid_storage_*` | Díszítés a telephelyeken; nem játékmenet-elem. |
 | Nem kell | `tree_*`, `pine_tree_*`, `fir_*` | A saját eljárásos fáink jobban illeszkednek a szimulációhoz (kor, egészség, koronatér). Legfeljebb távoli háttérerdőnek. |
-| Nem illik | `car_*`, `excavator`, `bulldozer`, `dump_truck`, `wheeldozer`, `building_013/014` lakóépületek | Városi/bányászati elemek; esetleg későbbi útépítés-animációhoz (`bulldozer`). |
+| Látvány – útépítés | `bulldozer_001`, `dump_truck_001`, `road_cone_001` | Friss út végén rövid ideig állnak (lásd lent). Nem játékelem. |
+| Látvány – üzemudvar | `wheeldozer_002` (rönkmarkolós homlokrakodó), `forklift_001` | Minden fűrészüzem mellett állnak. Nem játékelem. |
+| Nem illik | `car_*`, `excavator_001/002`, `building_013/014` lakóépületek | Városi elemek. A két `excavator` valójában lánctalpas döntőgép döntőfejjel; kanalas kotró nincs a csomagban. |
 
 ## Javasolt sorrend
 
@@ -54,6 +56,10 @@ tisztázva, a modelleket nem tesszük a repóba: a játék a helyi könyvtárbó
 **Rönkszállító (kész, 2026-10-08):** `python tools/convert_licensed_truck.py <Separate_assets_glb>` a `truck_001` + `truck_trailer_004` + `log_002` modellekből elkészíti a textúrás `ForesTycoon/Assets/Licensed/log-truck-textured.glb`-t (git-ignored; eredeti UV és atlaszok, külön kerék- és rönkcsomópontok, `TexturedTruckModel`). A játék ezt használja, ha megvan; különben az `Assets/Vehicles/log-truck.glb`-t.
 
 **Harveszter és forwarder (kész, 2026-10-09):** `python tools/install_licensed_machines.py <Separate_assets_glb>` a `harvester_vehicle_001` és `forestry_vehicle_001` modellt a git-ignored `ForesTycoon/Assets/Licensed/` mappába másolja (`harvester.glb`, `forwarder.glb`). A játék forgatja a kerekeket és mozgatja a darut; a modellek hiányában egyszerű helyettesítő gépeket rajzol.
+
+**Vonszoló traktor (kész, 2026-12-25):** ugyanez a szkript a `tractor_001` modellt `skidder.glb` néven másolja be. A vonszoló a kihordó egy változata: a darus markolóval egy fogásra rakodik, három rönköt húz a földön, a hátsó bogie kerekei nem látszanak. A modell hiányában a kihordó helyettesítő gépe rajzolódik.
+
+**Látványgépek (kész, 2026-12-25):** a szkript a `wheeldozer_002`, `forklift_001`, `bulldozer_001`, `dump_truck_001` és `road_cone_001` modellt is bemásolja. A rönkrakodó és a targonca minden fűrészüzem mellett áll. A dózer, a billencs és két bója kb. 8 másodpercre megjelenik ott, ahol egy új út három egyenes, friss csempében végződik, és követi az út lejtését; az út ettől függetlenül azonnal elkészül. Modell hiányában egyik sem rajzolódik. A nyitott hibákat az [ismert hibák](ismert-hibak.hu.md) sorolja fel.
 
 ## Külső tartalomkönyvtár
 

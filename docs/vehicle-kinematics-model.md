@@ -18,11 +18,11 @@ Megvalósított kinematikai alap és továbbfejlesztési követelmények, 2026-1
 
 A modellfájl típusonként rögzített: `Assets/Licensed/log-truck-textured.glb`, `forwarder.glb`, `harvester.glb`, ezek hiányában a repó teherautója, illetve helyettesítő gép. A repó `log-truck.glb` modellje egyetlen merev test: a pótkocsi fizikailag csuklik, de ez a mesh nem követi. Tetszőleges modell típushoz rendelése vagy kerékcsomópontok kézi kijelölése nincs megvalósítva; a csomópontokat a névkonvenció azonosítja.
 
-### Megőrzött játékméretek és egy sávos utak
+### Megőrzött játékméretek és útosztályok
 
 A karosszériákat nem méretezzük át a fizikai tengelyadatokból. Az erdészeti gépek eredeti 0,42-es rajzolási skálája, illetve a teherautó eddigi, a sávszélesség 62%-ából számított egységes modellskálája marad. Tengelytáv vagy nyomtáv szerkesztése nem nyújtja meg a karosszéria meshét. A `RigVisualPose` a dioráma megjelenítési méretezésében, a szimulációból kapott szögekkel zárja a látható csuklókat; a fizikai SI-állapotot nem módosítja.
 
-Minden út továbbra is egy sávos, közös középvonallal. A közelítőnyom vályútávolsága a kirajzolt forwarder-nyomtávból készül, beleértve az aktív gép mintázott profilját is. Ez közös referencia-vályúpár, nem minden korábbi jármű külön mentett talajlenyomata.
+Az aszfaltúton két nyerges szerelvény elfér egymás mellett. A makadám- (3,5 m) és a földút (3 m) egysávos az 5 m-es koronán, a szélesebb úthoz tölcsérrel csatlakozik; a tehergépkocsi egyedül az út közepén megy, forgalomnál a saját oldalára húzódik. Az erdei gép az álló kamiont ott is kikerüli, ahol éppen letérne az útról. A közelítőnyom vályútávolsága a kirajzolt forwarder-nyomtávból készül, beleértve az aktív gép mintázott profilját is. Ez közös referencia-vályúpár, nem minden korábbi jármű külön mentett talajlenyomata.
 
 ### A jelenlegi határ
 

@@ -20,8 +20,8 @@ These screenshots come from the actual game window, using the same close-up view
 - **Seasonal diorama:** species-specific crowns and surface patterns, with distinct gold, ochre, copper, and reddish autumn colors. Healthy spring and autumn crowns remain solid; foliage disappears when leaf fall finishes, revealing detailed winter branches. Evergreens retain their needles; larch is deciduous.
 - **Weather and snow:** more frequent, sustained autumn rain; brief summer showers and severe storms; drifting, gently falling winter snowflakes. Snow storage varies by tile, wind redistributes snow, and meltwater enters the water system.
 - **Terrain and water:** procedural maps, rivers and standing water, local soils and climate, and terrain editing. The tile grid is enabled by default and turns cool gray in winter and on snowy terrain.
-- **Forestry and transport:** designated harvesting areas, row plantations, log depots, sawmills, loading, and truck transport. Vehicles follow the actual road network and retain their cargo if a route breaks.
-- **Roads:** asphalt, gravel, and skid trails; connections, wear and repair, and wet and snowy road surfaces.
+- **Forestry and transport:** designated harvesting areas, row plantations, log stacks and landings, sawmills. The processor fells and bucks, the skidding tractor drags three logs over short distances, the forwarder carries over longer ones and the truck hauls on roads; none is forbidden elsewhere, only dearer. A narrow-gauge railway, source plants, processing plants and customers on the map form the industry chain. Vehicles follow the actual road network and retain their cargo if a route breaks.
+- **Roads:** two-lane asphalt, single-lane macadam (3.5 m) and dirt road (3 m) on the 5 m crown, and skid trails; connections, wear and repair, and wet and snowy road surfaces. A dirt road is as quick as macadam for a forest machine and slower for a truck.
 - **Wildlife:** deer movement adapted to habitat, walking and grazing animations, and fish swimming in the water.
 - **Observation and saves:** estate map, management views, environmental data, game saves, and deterministic simulation continuation.
 

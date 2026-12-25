@@ -146,7 +146,6 @@
         "timber.deliver",
         "mill.place",
         "economy.fuel",
-        "economy.machineTime",
         "economy.balance",
         "wildlife.habitat",
         "wildlife.forage",
@@ -580,6 +579,17 @@
       "remaining": "A bekötés, a sor és a terepjáró mozgása motorfeladat.",
       "tests": [
         "ForesTycoon.Tests/ForestryOfficeTests.cs"
+      ]
+    },
+    {
+      "status": "engine",
+      "ids": [
+        "economy.machineTime"
+      ],
+      "editor": "Számok: a processzor, a kihordó, a vonszoló és a tehergépkocsi óradíja; a vonszoló rakománya és rakodási tempója.",
+      "remaining": "A gépidő elszámolása és a közelítés költségének összevetése motorfeladat.",
+      "tests": [
+        "ForesTycoon.Tests/HaulEconomicsTests.cs"
       ]
     },
     {

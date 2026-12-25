@@ -68,6 +68,10 @@ indítása”) helyébe lép.
    Most tervezzük meg, vagy előbb a telephely és az utasítások készüljenek el pénz nélkül?
 3. **Kiürült vágás:** a gép automatikusan hazamenjen, vagy álljon meg a helyszínen új utasításra várva?
 
+## Vonszoló traktor (2026-12-25)
+
+A telephelyen negyedik gépként **vonszoló traktor** vehető (3 000 eFt; a kihordó 7 000). A kihordó változata, ugyanúgy küldhető sarangról sarangra. Egy fordulóban 2 m³-t, azaz három rönköt húz a földön, és kétszer olyan gyorsan rakodik, mert egy fogással markolja a köteget. Az alapértékekkel kb. 2,5 csempéig olcsóbb a kihordónál, utána drágább; a játék nem tiltja, csak tereli. A rakomány, az óradíj, a rakodási tempó és az ár a szabályszerkesztő Számok oldalán állítható (`SkidderCapacity`, `SkidderHourCost`, `SkidderHandling`, `SkidderPrice`). Forrás: mért vonszolt rakomány 1,9–3,4 m³ fordulónként (balkáni és lengyel időtanulmányok).
+
 ## Megvalósítva (2026-10-09)
 
 - **Egységes úthálózat:** a közelítő nyom a legolcsóbb úttípus (30 eFt/csempe, csak keréknyom). Az útkereső a jó

@@ -20,8 +20,8 @@ A képek a valódi játékablakból, ugyanarról a közeli nézetről származna
 - **Évszakos dioráma:** fafajspecifikus koronák és felületi minták, eltérő arany, okker, réz és vöröses őszi lombszínek. Az egészséges tavaszi és őszi korona tömör marad; lombhullás végén eltűnik a lomb, télen a részletes ágrendszer látszik. Az örökzöldek megtartják tűleveleiket, a vörösfenyő lombhullató.
 - **Időjárás és hó:** ősszel gyakoribb, tartós eső; nyáron rövid záporok és erős viharok; télen szállingózó, széllel sodródó hópelyhek. Csempénként változó hókészlet, szél által átrendezett hó és olvadásból származó víz.
 - **Terep és víz:** procedurális térkép, folyók és állóvizek, helyi talaj- és klímaviszonyok, terepszerkesztés. A csemperács alapból bekapcsolt, télen és havas tájon hűvös szürke.
-- **Erdészet és szállítás:** kitermelési terület kijelölése, soros telepítések, rönkdepók, fűrészmalom, rakodás és teherautós szállítás. A járművek a valódi úthálózaton haladnak; útmegszakadáskor megőrzik rakományukat.
-- **Utak:** aszfalt, makadám és közelítő nyom, csatlakozások, kopás és javítás, nedves és havas útfelületek.
+- **Erdészet és szállítás:** kitermelési terület kijelölése, soros telepítések, sarangok és rakodók, fűrészmalom. A processzor dönt és darabol, a vonszoló traktor rövid távon három rönköt húz, a kihordó (forwarder) hosszabb távon hord, a tehergépkocsi úton szállít; egyik sincs tiltva máshol, csak drágább. Kisvasút, forrásüzemek, feldolgozók és térképi vevők alkotják az iparláncot. A járművek a valódi úthálózaton haladnak; útmegszakadáskor megőrzik rakományukat.
+- **Utak:** kétsávos aszfalt, egysávos makadám (3,5 m) és földút (3 m) az 5 m-es koronán, közelítő nyom; csatlakozások, kopás és javítás, nedves és havas útfelületek. Az erdei gépnek a földút olyan gyors, mint a makadám, a tehergépkocsinak lassabb.
 - **Vadállatok:** élőhelyhez igazodó szarvasmozgás, járási és legelési animáció; a vízben úszó halak.
 - **Megfigyelés és mentés:** birtoktérkép, gazdálkodási nézetek, környezeti adatok, játékmentés és determinisztikus szimulációs folytatás.
 
@@ -107,6 +107,8 @@ A saját csomagodból a következő paranccsal telepítheted a modelleket és a 
 ```sh
 python tools/install-forest-pack.py "<helyi csomag mappája>"
 ```
+
+A gépeket (processzor, kihordó, vonszoló traktor), a sarangokat, a telephelyet és a látványgépeket külön szkript másolja be: `python tools/install_licensed_machines.py "<csomag>/models/glb/Separate_assets_glb"`. Részletek: [modellútmutató](docs/logging-facility-assets.md); a nyitott hibák: [ismert hibák](docs/ismert-hibak.hu.md).
 
 A telepítő a Git által figyelmen kívül hagyott `ForesTycoon/Assets/Licensed` mappába másol. A projektfájlhoz nem kell mellékelni a csomagot. Nélküle is látszik a sín, a mozdony, a vagon és a rakomány.
 

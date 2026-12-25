@@ -16,6 +16,7 @@
 | Executable rule project / Futtatható szabályprojekt | [System dynamics and AI interface](system-dynamics.md) |
 | Model import / Modellimport | [Import contract](model-import-contract.md), [animation](animated-models.md) |
 | Local purchased assets / Helyi megvásárolt modellek | [Asset guide](logging-facility-assets.md) |
+| Known issues / Ismert hibák | [Nyitott hibák és nem ellenőrzött területek](ismert-hibak.hu.md) |
 | Tree models / Famodellek | [Shape system](tree-shape-system.md), [generation literature](tree-generation-literature.md) |
 | Forest and environment / Erdő és környezet | [Forest implementation](tree-individual-implementation.md), [environment coupling](environment-forest-coupling.md) |
 | Weather / Időjárás | [Rain, storms and snow research](rain-storm-cloud-research.md) |
