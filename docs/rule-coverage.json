@@ -146,6 +146,7 @@
         "timber.deliver",
         "mill.place",
         "economy.fuel",
+        "economy.machineTime",
         "economy.balance",
         "wildlife.habitat",
         "wildlife.forage",

@@ -30,12 +30,12 @@ public class WorldEffectSystemTests
     public void RoadWorksKeepTheirHeadingThroughUpdateAndRestore()
     {
         var effects = new WorldEffectSystem();
-        effects.Spawn(WorldEffectKind.RoadWorks, new(1, 2, 3), WorldEffectSystem.RoadWorksSeconds, new(0, 1));
+        effects.Spawn(WorldEffectKind.RoadWorks, new(1, 2, 3), WorldEffectSystem.RoadWorksSeconds, new(0, 1, .1f));
         effects.Update(1);
-        Assert.Equal(new Vector2(0, 1), effects.Active[0].Heading);
+        Assert.Equal(new Vector3(0, 1, .1f), effects.Active[0].Heading);
         var clone = new WorldEffectSystem();
         clone.Restore(System.Text.Json.JsonSerializer.Deserialize<EffectCheckpoint[]>(System.Text.Json.JsonSerializer.Serialize(effects.Capture())));
-        Assert.Equal(new Vector2(0, 1), clone.Active[0].Heading);
+        Assert.Equal(new Vector3(0, 1, .1f), clone.Active[0].Heading);
         effects.Update(WorldEffectSystem.RoadWorksSeconds);
         Assert.Equal(0, effects.Count);
     }

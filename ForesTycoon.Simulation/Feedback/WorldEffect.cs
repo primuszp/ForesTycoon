@@ -13,7 +13,7 @@ namespace ForesTycoon.Effects
         ForestryRejected,
         /// <summary>A building, depot or industrial plot was placed.</summary>
         StructurePlaced,
-        /// <summary>Road builders at the end of a fresh road for a while; <see cref="WorldEffect.Heading"/> is the road's direction there.</summary>
+        /// <summary>Road builders at the end of a fresh road for a while; <see cref="WorldEffect.Heading"/> is the road's direction there (unit length on the map) with its rise in Z.</summary>
         RoadWorks
     }
 
@@ -29,7 +29,7 @@ namespace ForesTycoon.Effects
         public WorldEffectKind Kind { get; }
         public Vector3 Position { get; }
         public AnimationTimeline Timeline { get; }
-        public Vector2 Heading { get; init; }
+        public Vector3 Heading { get; init; }
         public double LifetimeSeconds => Timeline.DurationSeconds;
         public double AgeSeconds => Timeline.ElapsedSeconds;
         public bool IsExpired => Timeline.IsComplete;

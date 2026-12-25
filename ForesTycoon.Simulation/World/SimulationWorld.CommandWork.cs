@@ -560,12 +560,16 @@ partial class SimulationWorld
         if (!map.TryGetRoadTileCenter(end, out var position)) yield break;
         effects.Spawn(WorldEffectKind.RoadChanged, position);
         if (remove || startingEstate) yield break;
-        // The builders stand at the end of the new road, facing the way it was laid: from its nearest fresh tile.
-        Vector2 from = default; float nearest = float.MaxValue;
-        foreach (int id in changed.Value)
-            if (id != end && map.TryGetRoadTileCenter(id, out var c) && (c.Xy - position.Xy).LengthSquared < nearest) { nearest = (c.Xy - position.Xy).LengthSquared; from = c.Xy; }
-        if (nearest < float.MaxValue && nearest > 0)
-            effects.Spawn(WorldEffectKind.RoadWorks, position, WorldEffectSystem.RoadWorksSeconds, (position.Xy - from).Normalized());
+        // The builders need room: they come when the new road ends in three fresh tiles in a line, and stand along them.
+        foreach (int id in changed.Value) {
+            if (id == end || !map.TryGetRoadTileCenter(id, out var back)) continue;
+            var leg = position - back;
+            if (Math.Abs(leg.Xy.Length - 2 * map.TileWidth) > .1f * map.TileWidth) continue;
+            var middle = position - leg * .5f;
+            if (!changed.Value.Any(other => map.TryGetRoadTileCenter(other, out var c) && (c.Xy - middle.Xy).Length < .1f * map.TileWidth)) continue;
+            effects.Spawn(WorldEffectKind.RoadWorks, position, WorldEffectSystem.RoadWorksSeconds, leg / leg.Xy.Length);
+            break;
+        }
     }
 
     internal int ContinueCommands(int budget = 16)

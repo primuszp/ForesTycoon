@@ -128,7 +128,9 @@ public sealed class RoadMannersTests
             }).ToArray();
         var truck = Ticks(s => { var v = s.Item2.SpawnTransit(Road); return () => v.TransitArrived; });
         var machine = Ticks(s => { var m = Machine(s.Item1, Road); return () => m.Arrived; });
-        foreach (var t in new[] { truck, machine }) Assert.True(t[0] < t[1] && t[1] < t[2] * .9 && t[2] < 3000, string.Join(" ", t));
+        Assert.True(truck[0] < truck[1] && truck[1] < truck[2] * .9 && truck[2] < 3000, string.Join(" ", truck));
+        // The extraction (dirt) road is the forest machine's own ground: as quick to it as macadam, only asphalt is quicker.
+        Assert.True(machine[0] < machine[1] && machine[1] == machine[2] && machine[2] < 3000, string.Join(" ", machine));
         Assert.True(Vehicle.Shake(RoadSurface.Asphalt, 0) < Vehicle.Shake(RoadSurface.Gravel, 0) &&
             Vehicle.Shake(RoadSurface.Gravel, 0) < Vehicle.Shake(RoadSurface.Gravel, .8f));
     }

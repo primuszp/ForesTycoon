@@ -43,7 +43,7 @@ public sealed class RoadStrokeTests
         map.TryGetRoadTileCenter(End, out var end); map.TryGetRoadTileCenter(CrossCorner, out var corner);
         var works = world.PresentedEffects.Active.Single(e => e.Kind == ForesTycoon.Effects.WorldEffectKind.RoadWorks);
         Assert.Equal(end, works.Position);
-        Assert.True(OpenTK.Mathematics.Vector2.Dot(works.Heading, (end.Xy - corner.Xy).Normalized()) > .99f);
+        Assert.True(OpenTK.Mathematics.Vector2.Dot(works.Heading.Xy, (end.Xy - corner.Xy).Normalized()) > .99f);
         world.QueueRoadPath(Start, End, true, RoadPaving.Macadam, RoadBend.VFirst);
         world.ExecutePendingCommands();
         Assert.Single(world.PresentedEffects.Active, e => e.Kind == ForesTycoon.Effects.WorldEffectKind.RoadWorks);

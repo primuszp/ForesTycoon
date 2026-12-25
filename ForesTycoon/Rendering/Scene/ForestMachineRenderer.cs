@@ -169,7 +169,7 @@ namespace ForesTycoon
         }
 
         // Scenery only: the yard loaders stand by every sawmill and the road builders by a fresh road; none of them is a game piece.
-        // shortcut: they stand level and still (the dozer only creeps), give them rigs and work cycles once they do a job in the rules.
+        // shortcut: they stand still (the dozer only creeps) and the yard pair stands level, give them rigs and work cycles once they do a job in the rules.
         private ImportedSceneAsset loaderModel, forkliftModel, dozerModel, tipperModel, coneModel;
         private bool yardTried;
         private void DrawYardMachines(Terrain terrain, ForestryLogistics logistics, ForesTycoon.Effects.WorldEffectSystem effects, GraphicsSettings settings, float alpha)
@@ -193,19 +193,20 @@ namespace ForesTycoon
                 if (effect.Kind != ForesTycoon.Effects.WorldEffectKind.RoadWorks) continue;
                 // They pop in and out over a third of a second; the dozer creeps up to the road's end meanwhile.
                 float size = (float)Math.Clamp(Math.Min(effect.AgeSeconds, effect.LifetimeSeconds - effect.AgeSeconds) / .3, 0, 1);
-                var ahead = new Vector3(effect.Heading.X, effect.Heading.Y, 0) * tile; var side = new Vector3(-ahead.Y, ahead.X, 0);
-                float angle = MathF.Atan2(ahead.Y, ahead.X);
+                // The heading carries the road's rise, so the machines climb with it.
+                var ahead = effect.Heading * tile; var side = new Vector3(-ahead.Y, ahead.X, 0);
+                float angle = MathF.Atan2(ahead.Y, ahead.X), climb = MathF.Atan(effect.Heading.Z);
                 var end = effect.Position + new Vector3(0, 0, .02f);
-                Put(dozerModel, end - ahead * (.6f * (1 - effect.Timeline.SampleProgress(alpha))), angle, size);
-                Put(tipperModel, end - ahead * 2.1f, angle, size);
+                Put(dozerModel, end - ahead * (.5f * (1 - effect.Timeline.SampleProgress(alpha))), angle, size, climb);
+                Put(tipperModel, end - ahead * 1.9f, angle, size, climb);
                 Put(coneModel, end + ahead * .45f + side * .3f, angle, size);
                 Put(coneModel, end + ahead * .45f - side * .3f, angle, size);
             }
-            void Put(ImportedSceneAsset model, Vector3 at, float angle, float size)
+            void Put(ImportedSceneAsset model, Vector3 at, float angle, float size, float climb = 0)
             {
                 if (model == null || size <= 0) return;
                 using var state = model.BeginBatch();
-                model.Draw(Matrix4.CreateScale(size) * Matrix4.CreateRotationZ(angle) * Matrix4.CreateTranslation(at), settings, state);
+                model.Draw(Matrix4.CreateScale(size) * Matrix4.CreateRotationY(-climb) * Matrix4.CreateRotationZ(angle) * Matrix4.CreateTranslation(at), settings, state);
             }
         }
 
