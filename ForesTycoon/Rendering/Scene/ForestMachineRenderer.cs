@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using static ForesTycoon.VehicleCargoGeometry;
 using System.Collections.Generic;
 using System.Drawing;
@@ -116,7 +116,7 @@ namespace ForesTycoon
         }
 
         private readonly BoundSceneModels bound = new();
-        private ImportedSceneAsset depotModel;
+        private ImportedSceneAsset depotModel, cabinModel;
         private bool depotTried;
 
         /// <summary>Where a parked vehicle of a depot stands in the yard in front of the hangar: two machines and one truck.</summary>
@@ -140,6 +140,7 @@ namespace ForesTycoon
                 depotTried = true;
                 if (File.Exists(ContentFiles.Find("Assets/Licensed/depot.glb")))
                     depotModel = new ImportedSceneAsset(ContentFiles.Find("Assets/Licensed/depot.glb"), tile * 1.9f);
+                cabinModel = WorldContentRenderer.LoadLocal("cabin_002.glb", tile * .32f);
             }
             foreach (var depot in logistics.Depots)
             {
@@ -153,6 +154,8 @@ namespace ForesTycoon
                 }
                 // The yard: a gravel apron in front of the hall.
                 Yard(depot.Position, tile);
+                // The crew's cabin in the yard's corner, clear of the parking bays.
+                if (cabinModel != null) { using var state = cabinModel.BeginBatch(); cabinModel.DrawStatic(depot.Position + new Vector3(-tile * .85f, -tile * .3f, .02f), settings, state); }
                 // One truck fills the front of the yard; the others are in the hall.
                 if (logistics.Trucks.Exists(truck => truck.Home == depot && truck.Phase == TruckPhase.Parked))
                 {
@@ -995,7 +998,7 @@ namespace ForesTycoon
             foreach (var m in models) m?.Dispose();
             foreach (var pile in pileModels) pile?.Renderer.Dispose();
             logRenderer?.Dispose(); logRenderer=null;logModel=null;logPose=null;logTried=false;
-            bound.Dispose(); depotModel?.Dispose(); depotModel = null; depotTried = false;
+            bound.Dispose(); depotModel?.Dispose(); depotModel = null; cabinModel?.Dispose(); cabinModel = null; depotTried = false;
             Array.Clear(models); Array.Clear(pileModels); Array.Clear(pilesTried);
             loadedModels = null;
         }
