@@ -10,7 +10,7 @@ namespace ForesTycoon
         private ImportedSceneAsset mill, localMill, fish;
         private bool checkedLocalMill;
         // The library's models for the plants that only trade, in the order of their kinds: pit, chemical works, mine, merchant, print works.
-        private static readonly string[] sourceFiles = ["crusher_001.glb", "liquid_storage_001.glb", "loading_belt_001.glb", "hangar_001.glb", "factory_005.glb"];
+        private static readonly string[] sourceFiles = ["factory_007.glb", "liquid_storage_001.glb", "factory_010.glb", "hangar_001.glb", "building_010.glb"];
         private readonly ImportedSceneAsset[] sourceModels = new ImportedSceneAsset[sourceFiles.Length];
         private readonly bool[] sourceTried = new bool[sourceFiles.Length];
         private readonly RailwayRenderer railways = new();
