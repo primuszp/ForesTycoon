@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 namespace ForesTycoon;
 
@@ -15,7 +15,10 @@ internal sealed partial class ForestryLogistics
         int last = machine.Path.Length - 1, i = Math.Clamp((int)Math.Floor(position), 0, last - 1);
         double t = Math.Clamp(position - i, 0, 1);
         double a = LaneWeight(machine, i), b = LaneWeight(machine, i + 1);
-        return RoadLane * (a + (b - a) * t * t * (3 - 2 * t)) * (1 - 2 * aside);
+        // Going round takes the other side of the road even where the machine itself has left its lane for the middle,
+        // as it does before it turns off the road.
+        double own = a + (b - a) * t * t * (3 - 2 * t);
+        return RoadLane * (own * (1 - aside) - aside);
     }
 
     private double LaneWeight(ForestMachine machine, int i)
@@ -59,11 +62,10 @@ internal sealed partial class ForestryLogistics
         var forward = LanePoint(machine, Math.Min(last, machine.PathPosition + .05), 0) - LanePoint(machine, Math.Max(0, machine.PathPosition - .05), 0);
         if (forward.Length < 1e-9) return false;
         forward *= 1 / forward.Length;
-        bool straight = StraightAhead(machine, segment);
 
         if (Vehicles != null) {
             foreach (var truck in Vehicles.Vehicles) {
-                if (truck.RoadRoute == null || truck.DockQueued || !Stands(truck) || !straight || !Near(truck)) continue;
+                if (truck.RoadRoute == null || truck.DockQueued || !Stands(truck) || !Near(truck)) continue;
                 var way = truck.BodyPoint(.45) - here;
                 double ahead = way.Dot(forward) / tile, right = -way.Dot(PlanPoint.Left(Math.Atan2(forward.Y, forward.X))) / tile;
                 double offset = new PassingMove(0, 0).Offset(ahead);
@@ -97,14 +99,6 @@ internal sealed partial class ForestryLogistics
                 if ((truck.BodyPoint(behind) - at).Length < touch) return true;
             return false;
         }
-    }
-
-    private bool StraightAhead(ForestMachine machine, int segment)
-    {
-        int step = machine.Path[segment + 1] - machine.Path[segment];
-        for (int i = segment + 1; i < Math.Min(machine.Path.Length, segment + 4); i++)
-            if (machine.Path[i] - machine.Path[i - 1] != step || !terrain.IsRoadTile(machine.Path[i])) return false;
-        return true;
     }
 
     private bool LaneFree(ForestMachine machine, Vehicle standing, PlanPoint forward)

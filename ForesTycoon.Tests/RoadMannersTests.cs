@@ -1,4 +1,4 @@
-namespace ForesTycoon.Tests;
+﻿namespace ForesTycoon.Tests;
 
 /// <summary>Trucks and forest machines share a road without driving through each other; the surface sets the pace.</summary>
 public sealed class RoadMannersTests
@@ -95,6 +95,23 @@ public sealed class RoadMannersTests
         var idle = Machine(s.Logistics, Road[..8]);
         for (int i = 0; i < 1500 && !idle.Arrived; i++) s.Logistics.Update(4d / 30);
         Assert.InRange(Drive(s, s.Fleet.SpawnTransit(Road), idle), .3, 1);
+    }
+
+    [Fact]
+    public void AMachineTurningOffTheRoadGoesRoundATruckStandingAtTheTurn()
+    {
+        var s = Build();
+        var standing = s.Fleet.SpawnTransit(Road);
+        for (int i = 0; i < 400 && standing.RoutePosition < 10.6; i++) s.Fleet.Update(1d / 30);
+        standing.Broken = true;
+        var machine = Machine(s.Logistics, Road[..11].Concat(Cross[7..16]).ToArray());
+        double closest = 9;
+        for (int i = 0; i < 1500 && !machine.Arrived; i++) {
+            s.Logistics.Update(4d / 30); s.Fleet.Update(1d / 30);
+            closest = Math.Min(closest, Gap(standing, machine));
+        }
+        Assert.True(machine.Arrived);
+        Assert.True(closest >= .3, $"closest {closest:F2}");
     }
 
     [Fact]
