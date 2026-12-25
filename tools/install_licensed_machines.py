@@ -22,7 +22,10 @@ files = [('harvester_vehicle_001.glb', 'harvester.glb'), ('forestry_vehicle_001.
          ('logs_012.glb', 'stack-1.glb'), ('logs_002.glb', 'stack-2.glb'), ('logs_001.glb', 'stack-3.glb'),
          ('logs_004.glb', 'stack-4.glb'), ('logs_005.glb', 'stack-5.glb'), ('hangar_001.glb', 'depot.glb'),
          # The crew cabin in the depot yard and the tank car of the chemicals train.
-         ('cabin_002.glb', 'cabin_002.glb'), ('tank_001.glb', 'tank_001.glb'), ('tractor_001.glb', 'skidder.glb')]
+         ('cabin_002.glb', 'cabin_002.glb'), ('tank_001.glb', 'tank_001.glb'), ('tractor_001.glb', 'skidder.glb'),
+         # Scenery: the sawmill yard's loader and forklift, and the road builders.
+         ('wheeldozer_002.glb', 'wheeldozer_002.glb'), ('forklift_001.glb', 'forklift_001.glb'), ('bulldozer_001.glb', 'bulldozer_001.glb'),
+         ('dump_truck_001.glb', 'dump_truck_001.glb'), ('road_cone_001.glb', 'road_cone_001.glb')]
 for original, name in files:
     shutil.copyfile(source / original, dest / name)
     print(f'{original} -> {dest / name}')

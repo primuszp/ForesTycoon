@@ -39,6 +39,14 @@ public sealed class RoadStrokeTests
         Assert.False(map.IsRoadTile(NaturalCorner));
         // The corner joins both legs: one curve, no stubs.
         Assert.Equal(2, System.Numerics.BitOperations.PopCount((uint)map.GetNetworkEdges(CrossCorner)));
+        // The builders stand at the road's end, looking along its last leg; taking a road away brings none.
+        map.TryGetRoadTileCenter(End, out var end); map.TryGetRoadTileCenter(CrossCorner, out var corner);
+        var works = world.PresentedEffects.Active.Single(e => e.Kind == ForesTycoon.Effects.WorldEffectKind.RoadWorks);
+        Assert.Equal(end, works.Position);
+        Assert.True(OpenTK.Mathematics.Vector2.Dot(works.Heading, (end.Xy - corner.Xy).Normalized()) > .99f);
+        world.QueueRoadPath(Start, End, true, RoadPaving.Macadam, RoadBend.VFirst);
+        world.ExecutePendingCommands();
+        Assert.Single(world.PresentedEffects.Active, e => e.Kind == ForesTycoon.Effects.WorldEffectKind.RoadWorks);
     }
 
     [Fact]

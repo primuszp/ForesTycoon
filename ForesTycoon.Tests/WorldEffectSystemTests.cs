@@ -27,6 +27,20 @@ public class WorldEffectSystemTests
     }
 
     [Fact]
+    public void RoadWorksKeepTheirHeadingThroughUpdateAndRestore()
+    {
+        var effects = new WorldEffectSystem();
+        effects.Spawn(WorldEffectKind.RoadWorks, new(1, 2, 3), WorldEffectSystem.RoadWorksSeconds, new(0, 1));
+        effects.Update(1);
+        Assert.Equal(new Vector2(0, 1), effects.Active[0].Heading);
+        var clone = new WorldEffectSystem();
+        clone.Restore(System.Text.Json.JsonSerializer.Deserialize<EffectCheckpoint[]>(System.Text.Json.JsonSerializer.Serialize(effects.Capture())));
+        Assert.Equal(new Vector2(0, 1), clone.Active[0].Heading);
+        effects.Update(WorldEffectSystem.RoadWorksSeconds);
+        Assert.Equal(0, effects.Count);
+    }
+
+    [Fact]
     public void FullRingSpawnDoesNotAllocateAndInvalidSpawnPreservesFeedback()
     {
         _ = Enum.GetNames<WorldEffectKind>(); // Include lazy names metadata before the allocation measurement.

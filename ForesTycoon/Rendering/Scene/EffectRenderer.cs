@@ -25,6 +25,7 @@ namespace ForesTycoon.Effects
 
         private static void DrawPulse(WorldEffect effect, float interpolationAlpha)
         {
+            if (effect.Kind == WorldEffectKind.RoadWorks) return; // drawn as machines, not as a ring
             // The shared selection palette (docs/ui-ux-design.md §8): moss confirms, sand reshapes, amber marks timber,
             // clay refuses; vehicles keep the info blue of the HUD.
             Color color = effect.Kind switch

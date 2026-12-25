@@ -12,7 +12,9 @@ namespace ForesTycoon.Effects
         ForestHarvested,
         ForestryRejected,
         /// <summary>A building, depot or industrial plot was placed.</summary>
-        StructurePlaced
+        StructurePlaced,
+        /// <summary>Road builders at the end of a fresh road for a while; <see cref="WorldEffect.Heading"/> is the road's direction there.</summary>
+        RoadWorks
     }
 
     readonly struct WorldEffect
@@ -27,12 +29,13 @@ namespace ForesTycoon.Effects
         public WorldEffectKind Kind { get; }
         public Vector3 Position { get; }
         public AnimationTimeline Timeline { get; }
+        public Vector2 Heading { get; init; }
         public double LifetimeSeconds => Timeline.DurationSeconds;
         public double AgeSeconds => Timeline.ElapsedSeconds;
         public bool IsExpired => Timeline.IsComplete;
         public float Progress => Timeline.SampleProgress(1f);
 
-        public WorldEffect Advance(double deltaSeconds) => new WorldEffect(Kind, Position, Timeline.Advance(deltaSeconds));
+        public WorldEffect Advance(double deltaSeconds) => new WorldEffect(Kind, Position, Timeline.Advance(deltaSeconds)) { Heading = Heading };
 
         internal WorldEffect(WorldEffectKind kind, Vector3 position, AnimationTimeline timeline)
         {

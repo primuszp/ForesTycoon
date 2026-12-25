@@ -557,7 +557,15 @@ partial class SimulationWorld
             if (recovered > 0) Logistics.Status = $"Útépítés: {recovered:F1} m³ faanyag a #{landing.Value} sarangon.";
         } else foreach (int unit in forest.ClearTerrainTilesWork(unavailable.ToArray())) yield return unit;
         foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile)) yield return unit;
-        if (map.TryGetRoadTileCenter(end, out var position)) effects.Spawn(WorldEffectKind.RoadChanged, position);
+        if (!map.TryGetRoadTileCenter(end, out var position)) yield break;
+        effects.Spawn(WorldEffectKind.RoadChanged, position);
+        if (remove || startingEstate) yield break;
+        // The builders stand at the end of the new road, facing the way it was laid: from its nearest fresh tile.
+        Vector2 from = default; float nearest = float.MaxValue;
+        foreach (int id in changed.Value)
+            if (id != end && map.TryGetRoadTileCenter(id, out var c) && (c.Xy - position.Xy).LengthSquared < nearest) { nearest = (c.Xy - position.Xy).LengthSquared; from = c.Xy; }
+        if (nearest < float.MaxValue && nearest > 0)
+            effects.Spawn(WorldEffectKind.RoadWorks, position, WorldEffectSystem.RoadWorksSeconds, (position.Xy - from).Normalized());
     }
 
     internal int ContinueCommands(int budget = 16)

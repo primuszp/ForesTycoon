@@ -168,6 +168,47 @@ namespace ForesTycoon
             }
         }
 
+        // Scenery only: the yard loaders stand by every sawmill and the road builders by a fresh road; none of them is a game piece.
+        // shortcut: they stand level and still (the dozer only creeps), give them rigs and work cycles once they do a job in the rules.
+        private ImportedSceneAsset loaderModel, forkliftModel, dozerModel, tipperModel, coneModel;
+        private bool yardTried;
+        private void DrawYardMachines(Terrain terrain, ForestryLogistics logistics, ForesTycoon.Effects.WorldEffectSystem effects, GraphicsSettings settings, float alpha)
+        {
+            if (!yardTried) {
+                yardTried = true;
+                loaderModel = WorldContentRenderer.LoadLocal("wheeldozer_002.glb", 7 * MetreScale);
+                forkliftModel = WorldContentRenderer.LoadLocal("forklift_001.glb", 3.5f * MetreScale);
+                dozerModel = WorldContentRenderer.LoadLocal("bulldozer_001.glb", 6 * MetreScale);
+                tipperModel = WorldContentRenderer.LoadLocal("dump_truck_001.glb", 8 * MetreScale);
+                coneModel = WorldContentRenderer.LoadLocal("road_cone_001.glb", .6f * MetreScale);
+            }
+            float tile = terrain.Map.TileWidth;
+            foreach (var mill in logistics.Mills) {
+                // The log loader by the log yard, the forklift on the far side where the sawn timber leaves.
+                Put(loaderModel, mill.Position + new Vector3(1.2f * tile, -.6f * tile, .02f), 0, 1);
+                Put(forkliftModel, mill.Position + new Vector3(-1.2f * tile, -.6f * tile, .02f), 0, 1);
+            }
+            if (effects == null) return;
+            foreach (var effect in effects.Active) {
+                if (effect.Kind != ForesTycoon.Effects.WorldEffectKind.RoadWorks) continue;
+                // They pop in and out over a third of a second; the dozer creeps up to the road's end meanwhile.
+                float size = (float)Math.Clamp(Math.Min(effect.AgeSeconds, effect.LifetimeSeconds - effect.AgeSeconds) / .3, 0, 1);
+                var ahead = new Vector3(effect.Heading.X, effect.Heading.Y, 0) * tile; var side = new Vector3(-ahead.Y, ahead.X, 0);
+                float angle = MathF.Atan2(ahead.Y, ahead.X);
+                var end = effect.Position + new Vector3(0, 0, .02f);
+                Put(dozerModel, end - ahead * (.6f * (1 - effect.Timeline.SampleProgress(alpha))), angle, size);
+                Put(tipperModel, end - ahead * 2.1f, angle, size);
+                Put(coneModel, end + ahead * .45f + side * .3f, angle, size);
+                Put(coneModel, end + ahead * .45f - side * .3f, angle, size);
+            }
+            void Put(ImportedSceneAsset model, Vector3 at, float angle, float size)
+            {
+                if (model == null || size <= 0) return;
+                using var state = model.BeginBatch();
+                model.Draw(Matrix4.CreateScale(size) * Matrix4.CreateRotationZ(angle) * Matrix4.CreateTranslation(at), settings, state);
+            }
+        }
+
         internal static void SetKind(SurfaceKind kind) { if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = kind; }
 
         private static void Yard(Vector3 position, float tile)
@@ -254,7 +295,7 @@ namespace ForesTycoon
         /// <summary>Whether the last frame had a log the model's own crane could not reach; the stand-in arm drew it.</summary>
         internal bool CraneOutOfReach { get; private set; }
 
-        internal void Draw(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings, float alpha, ForesTycoon.Rules.PresentationProfile profile = null, WorldPresentationFrame frame = null)
+        internal void Draw(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings, float alpha, ForesTycoon.Rules.PresentationProfile profile = null, WorldPresentationFrame frame = null, ForesTycoon.Effects.WorldEffectSystem effects = null)
         {
             profile ??= ForesTycoon.Rules.PresentationProfile.Default;
             if (logistics == null) return;
@@ -263,6 +304,7 @@ namespace ForesTycoon
             probe?.Invoke("forest-machines.depots", true);
             SetKind(SurfaceKind.Structure);
             DrawDepots(terrain, logistics, settings, profile);
+            DrawYardMachines(terrain, logistics, effects, settings, alpha);
             DrawOffices(terrain, logistics, settings, profile, alpha);
             SetKind(SurfaceKind.Vehicle);
             probe?.Invoke("forest-machines.depots", false);
@@ -1007,6 +1049,8 @@ namespace ForesTycoon
             foreach (var pile in pileModels) pile?.Renderer.Dispose();
             logRenderer?.Dispose(); logRenderer=null;logModel=null;logPose=null;logTried=false;
             bound.Dispose(); depotModel?.Dispose(); depotModel = null; cabinModel?.Dispose(); cabinModel = null; depotTried = false;
+            foreach (var model in new[] { loaderModel, forkliftModel, dozerModel, tipperModel, coneModel }) model?.Dispose();
+            loaderModel = forkliftModel = dozerModel = tipperModel = coneModel = null; yardTried = false;
             Array.Clear(models); Array.Clear(pileModels); Array.Clear(pilesTried);
             loadedModels = null;
         }

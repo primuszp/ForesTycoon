@@ -65,7 +65,7 @@ internal sealed class WorldEventWatcher
         if (fresh || added <= 0) return;
         var active = system.Active;
         for (int i = (int)Math.Max(0, active.Count - added); i < active.Count; i++)
-            raise(active[i].Kind switch {
+            if (active[i].Kind != WorldEffectKind.RoadWorks) raise(active[i].Kind switch {
                 WorldEffectKind.TerrainChanged => GameSounds.Terrain, WorldEffectKind.RoadChanged => GameSounds.Road,
                 WorldEffectKind.VehicleSpawned => GameSounds.NewVehicle, WorldEffectKind.TreePlanted => GameSounds.Plant,
                 WorldEffectKind.ForestHarvested => GameSounds.Harvest, WorldEffectKind.StructurePlaced => GameSounds.Build,
