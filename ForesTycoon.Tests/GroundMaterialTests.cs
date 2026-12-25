@@ -15,7 +15,7 @@ public sealed class GroundMaterialTests
 
         var wet = scene.Ground(mountain, moisture: .95, slope: 0);
         Assert.Equal(Layer("moss"), wet.Pattern);
-        Assert.Equal(0x4E / 255f, wet.R, 3);                        // moss
+        Assert.Equal(0x3F / 255f, wet.R, 3);                        // moss
 
         var gentle = scene.Ground(mountain, .2, 1); var steep = scene.Ground(mountain, .2, 2);
         Assert.Equal(.35f, gentle.Steep); Assert.Equal(1, steep.Steep);

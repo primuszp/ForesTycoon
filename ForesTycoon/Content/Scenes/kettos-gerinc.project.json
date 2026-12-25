@@ -1620,25 +1620,25 @@
       {
         "id": "meadow",
         "name": "V\u00F6lgyi gyep",
-        "color": "#78A34B",
+        "color": "#5FA83A",
         "pattern": "grass"
       },
       {
         "id": "wet-meadow",
         "name": "Nyirkos parti gyep",
-        "color": "#538448",
+        "color": "#4A9040",
         "pattern": "moss"
       },
       {
         "id": "forest-floor",
         "name": "Erd\u0151talaj \u00E9s avar",
-        "color": "#746044",
-        "pattern": "soil"
+        "color": "#4E9434",
+        "pattern": "grass"
       },
       {
         "id": "moss",
         "name": "Moh\u00E1s hegyoldal",
-        "color": "#4E743D",
+        "color": "#3F8A3A",
         "pattern": "moss"
       },
       {
@@ -1656,7 +1656,7 @@
       {
         "id": "dry-grass",
         "name": "Sz\u00E1raz gerincgyep",
-        "color": "#A3A064",
+        "color": "#8FAE48",
         "pattern": "grass"
       }
     ],

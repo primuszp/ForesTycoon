@@ -418,11 +418,11 @@ public sealed class GroundMaterialDefinition
     public string Pattern { get; set; } = "grass";
 
     public static List<GroundMaterialDefinition> Defaults() => new() {
-        new() { Id = "meadow", Name = "Rét", Color = "#6FA53A", Pattern = "grass" },
-        new() { Id = "dry-grass", Name = "Száraz gyep", Color = "#A3A04E", Pattern = "grass" },
-        new() { Id = "wet-meadow", Name = "Nedves rét", Color = "#4F8E3C", Pattern = "moss" },
-        new() { Id = "forest-floor", Name = "Avar", Color = "#6B5A3A", Pattern = "soil" },
-        new() { Id = "moss", Name = "Moha", Color = "#4E7438", Pattern = "moss" },
+        new() { Id = "meadow", Name = "Rét", Color = "#5FA83A", Pattern = "grass" },
+        new() { Id = "dry-grass", Name = "Száraz gyep", Color = "#8FAE48", Pattern = "grass" },
+        new() { Id = "wet-meadow", Name = "Nedves rét", Color = "#4A9040", Pattern = "moss" },
+        new() { Id = "forest-floor", Name = "Avar", Color = "#4E9434", Pattern = "grass" },
+        new() { Id = "moss", Name = "Moha", Color = "#3F8A3A", Pattern = "moss" },
         new() { Id = "dune", Name = "Parti homok", Color = "#D8C690", Pattern = "sand" },
         new() { Id = "wet-sand", Name = "Nedves homok", Color = "#B3A274", Pattern = "sand" },
         new() { Id = "gravel", Name = "Kőtörmelék", Color = "#9A9488", Pattern = "gravel" },

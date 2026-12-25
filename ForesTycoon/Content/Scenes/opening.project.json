@@ -1930,31 +1930,31 @@
       {
         "id": "meadow",
         "name": "R\u00E9t",
-        "color": "#6FA53A",
+        "color": "#5FA83A",
         "pattern": "grass"
       },
       {
         "id": "dry-grass",
         "name": "Sz\u00E1raz gyep",
-        "color": "#A3A04E",
+        "color": "#8FAE48",
         "pattern": "grass"
       },
       {
         "id": "wet-meadow",
         "name": "Nedves r\u00E9t",
-        "color": "#4F8E3C",
+        "color": "#4A9040",
         "pattern": "moss"
       },
       {
         "id": "forest-floor",
         "name": "Avar",
-        "color": "#6B5A3A",
-        "pattern": "soil"
+        "color": "#4E9434",
+        "pattern": "grass"
       },
       {
         "id": "moss",
         "name": "Moha",
-        "color": "#4E7438",
+        "color": "#3F8A3A",
         "pattern": "moss"
       },
       {
