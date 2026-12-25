@@ -119,6 +119,7 @@ namespace ForesTycoon
         /// <summary>Handles wood right now, rather than waiting beside a full or an empty stack.</summary>
         internal bool Transferring => State is ForestMachineState.Loading or ForestMachineState.Unloading &&
             (Kind == ForestMachineKind.Forwarder ? LogCycleDuration > 0 : Cargo != cargoAtTickStart);
+        internal HaulLedger Ledger;
         internal bool AtHome => Home != null && State == ForestMachineState.Parked && Tile == Home.TileId;
         internal bool Working => Source != null || (Kind == ForestMachineKind.Harvester && (Target != null || Destination >= 0));
     }
@@ -268,6 +269,13 @@ namespace ForesTycoon
             if (path.Value == null) { result.Value = (ProcessorAccessHint, false); yield break; }
             foreach (int unit in FindPathWork(null, path.Value[^1], t => DesignatedTimber(t) > 0, path, agent: machine)) yield return unit;
             result.Value = (MachineOrderRejection(machine, stack, stack == null, path.Value != null), path.Value != null);
+        }
+
+        // The load came the length of the machine's last drive: its path still holds it while it unloads.
+        private static void BookCarry(ForestMachine machine, float amount)
+        {
+            machine.Ledger.Moved += amount;
+            machine.Ledger.Work += amount * (machine.Path.Length - 1);
         }
 
         /// <summary>The processor and the forwarder give way to each other only this close to their shared pile, in tiles:
@@ -485,19 +493,19 @@ namespace ForesTycoon
             machine.Control = control;
             // Time costs while the machine moves or handles timber; waiting for the rest of the crew is free.
             if (machine.State != ForestMachineState.Parked && !machine.Upkeep.Broken)
-                BookFleetCost(machine.Kind, dt * Tuning[machine.Kind == ForestMachineKind.Harvester ? Tune.ProcessorHourCost : Tune.ForwarderHourCost]);
+                MachineCost(machine, dt * Tuning[machine.Kind == ForestMachineKind.Harvester ? Tune.ProcessorHourCost : Tune.ForwarderHourCost]);
             if (machine.Rule("control.home", dt) >= .5) SendHome(machine);
             bool wait = machine.Rule("control.allow", dt) < .5;
             int upkeep = (int)machine.Rules.Evaluate(machine.Behaviors, "control.upkeep",
                 machine.Kind == ForestMachineKind.Harvester ? "processor" : "forwarder", (ulong)machine.Id,
                 machine.RuleInputs(dt) with { DecisionAllow = wait ? 0 : 1 });
-            if (upkeep == 1 && WorkshopAvailable(machine.Home, machine.Upkeep)) BookFleetCost(machine.Kind, machine.Upkeep.Service(dt, Tuning));
+            if (upkeep == 1 && WorkshopAvailable(machine.Home, machine.Upkeep)) MachineCost(machine, machine.Upkeep.Service(dt, Tuning));
             // Wear and breakdowns: rough trails and loads strain the machine; broken, it waits for the mechanic.
             if (upkeep != 2) return !wait;
             float rough = RoughForUpkeep(machine.Tile);
             float strain = (float)Tuning.VehicleRules.Evaluate(ForesTycoon.Rules.VehicleResponse.Strain, [(int)machine.Kind + 1, machine.CargoFill, machine.State == ForestMachineState.Felling ? 1 : 0, rough]);
             bool running = machine.Upkeep.Operate(dt, strain, out double repair, Tuning);
-            if (repair > 0) { BookFleetCost(machine.Kind, repair); Status = $"{MachineName(machine)} megjavítva ({repair:N0} eFt)."; }
+            if (repair > 0) { MachineCost(machine, repair); Status = $"{MachineName(machine)} megjavítva ({repair:N0} eFt)."; }
             if (!running && machine.Upkeep.RepairLeft >= Tuning[Tune.RepairSeconds] - dt)
                 Status = $"{MachineName(machine)} elromlott: a szerelő úton van.";
             return running && !wait;
@@ -707,7 +715,8 @@ namespace ForesTycoon
         private void Fuel(ForestMachine machine, double litres)
         {
             litres *= machine.Upkeep.Fuel(Tuning) / machine.Upkeep.Pace(Tuning);   // a worn machine burns more for the same work
-            machine.FuelUsed += litres; Burn(machine.Kind, litres);
+            machine.FuelUsed += litres;
+            if (litres > 0) MachineCost(machine, Gameplay.Evaluate("economy.fuelCost", litres, Tuning[Tune.DieselPrice]));
         }
 
         internal static string MachineName(ForestMachine machine) =>
@@ -744,6 +753,7 @@ namespace ForesTycoon
                 machine.Grades -= grades;
                 machine.Cargo -= amount; machine.CargoValue -= value;
                 Receive(destination, amount, value, grades);
+                BookCarry(machine, amount);
                 machine.LogContacts++;
             }
             Fuel(machine, machine.Rule("machine.fuel", dt));
@@ -902,7 +912,7 @@ namespace ForesTycoon
                     Fuel(machine, machine.Rule("machine.fuel", dt));
                     yield break;
                 }
-                bool done = ForwarderLoading.Step(machine, dt, (amount, value) => Receive(machine.Destination, amount, value, machine.GrappleGrades), space);
+                bool done = ForwarderLoading.Step(machine, dt, (amount, value) => { Receive(machine.Destination, amount, value, machine.GrappleGrades); BookCarry(machine, amount); }, space);
                 Fuel(machine, machine.Rule("machine.fuel", dt));
                 if (!done) yield break;
             }

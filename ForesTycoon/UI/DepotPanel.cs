@@ -55,7 +55,7 @@ internal static class DepotPanel
         var disasters = world.Disasters;
         DrawHauls(world, select: select);
         var fleet = world.Logistics;
-        if (fleet.Trucks.Count + fleet.Railways.Count > 0 && ImGui.TreeNode("Járatok eredménye")) {
+        if (fleet.Trucks.Count + fleet.Railways.Count + fleet.Machines.Count > 0 && ImGui.TreeNode("Járatok eredménye")) {
             // Supply trains are left out: their product is the plant's sale, not the haul's.
             var rows = fleet.Trucks.Select(t => (Name: $"Rönkszállító #{t.Id}", Account: t.Ledger))
                 .Concat(fleet.TimberLines.Select(r => (Name: $"Kisvasút · sarang #{fleet.StackAt(r.From).Id}", Account: r.Ledger)));
@@ -64,6 +64,14 @@ internal static class DepotPanel
                 ImGui.TextColored(feeder ? HudTheme.Muted : a.Profit < 0 ? HudTheme.Bad : HudTheme.Parchment, feeder
                     ? $"{name} · gyűjtőjárat · {a.Moved:0.#} m³ · költség {a.Cost:N0} eFt"
                     : $"{name} · idén {a.Profit:N0} eFt · {a.Moved:0.#} m³ · tavaly {a.LastProfit:N0} eFt");
+            }
+            // Forest machines sell nothing: their row is what the extraction cost and how far it carried.
+            foreach (var m in fleet.Machines) {
+                var a = m.Ledger;
+                string name = $"{(m.Kind == ForestMachineKind.Harvester ? "Processzor" : "Forwarder")} #{m.Id} · közelítés";
+                ImGui.TextColored(HudTheme.Muted, a.Moved > 0
+                    ? $"{name} · {a.Moved:0.#} m³ · átlag {a.MeanCarry * fleet.TileMetres:0} m · {a.Cost / a.Moved:0.#} eFt/m³"
+                    : $"{name} · idén még nem hordott · költség {a.Cost:N0} eFt");
             }
             ImGui.TreePop();
         }

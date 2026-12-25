@@ -316,7 +316,7 @@ namespace ForesTycoon
                 "A gráfok szabják meg a rakományméretet, a tárolási határt, a beszerzési árat, a fuvardíjat és a bevételt.");
             Add("mill.process", "Fűrészmalom feldolgozása", "Faanyag és logisztika", "Malom", "Járműidő", logistics, "Processed",
                 "mill.stock|vehicle.time", "mill.stock|mill.processed", "Az átviteli ráta a műszak feldolgozási kerete. Az ipari recept a készleten lévő alapanyagból termel.", "feldolgozás = min(készlet, 0,25 × jármű-s) m³", execution: GameRuleExecution.EditableGraph);
-            var diesel = Add("economy.fuel", "Üzemanyag-költség", "Gazdaság", "Flottajármű / vállalat", "Gépmunka vagy teherautó elszámolás", stacks, "Burn",
+            var diesel = Add("economy.fuel", "Üzemanyag-költség", "Gazdaság", "Flottajármű / vállalat", "Gépmunka vagy teherautó elszámolás", stacks, "MachineCost",
                 "vehicle.fuel|machine.fuel|economy.fuelFactor", "economy.runningCosts", "A tényleges fogyasztás és a kopási szorzó alapján költséget számol; a modellnek jelenleg nincs külön üzemanyagkészlete.", "költség += liter × dízelár");
             var hours = Add("economy.machineTime", "Gépidő ára és gazdaságos hordási táv", "Gazdaság", "Flottajármű / vállalat", "Menetben és rakodásban töltött jármű-idő",
                 "ForesTycoon.Simulation/World/Cargo/HaulEconomics.cs", "HaulEconomics", "machine.work|fleet.state|vehicle.time", "economy.runningCosts",

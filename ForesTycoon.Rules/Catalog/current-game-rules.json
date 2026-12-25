@@ -4835,7 +4835,7 @@
       "sources": [
         {
           "file": "ForesTycoon.Simulation/World/Cargo/ForestryLogistics.Stacks.cs",
-          "symbol": "Burn"
+          "symbol": "MachineCost"
         },
         {
           "file": "ForesTycoon.Rules/GameRules/default.project.json",

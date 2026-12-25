@@ -158,9 +158,11 @@ namespace ForesTycoon
             RunningCosts += cost;
             if (cost != 0) FleetCostBooked?.Invoke(kind, cost);
         }
-        private void Burn(ForestMachineKind? kind, double litres)
+        /// <summary>A forest machine's running cost: the company pays it, and the machine's own yearly account shows it.</summary>
+        private void MachineCost(ForestMachine machine, double cost)
         {
-            if (litres > 0) BookFleetCost(kind, Gameplay.Evaluate("economy.fuelCost", litres, Tuning[Tune.DieselPrice]));
+            BookFleetCost(machine.Kind, cost);
+            machine.Ledger.Cost += cost;
         }
     }
 }

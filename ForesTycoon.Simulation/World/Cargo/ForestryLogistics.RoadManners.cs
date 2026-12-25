@@ -7,7 +7,7 @@ namespace ForesTycoon;
 internal sealed partial class ForestryLogistics
 {
     private const double RoadLane = .235, MachineLookAhead = .9;
-    private double TileMetres => terrain.TileWidth / Engine.WorldScale.MetresToWorld;
+    internal double TileMetres => terrain.TileWidth / Engine.WorldScale.MetresToWorld;
 
     /// <summary>How far right of the middle of the road the machine drives, in tiles; <paramref name="aside"/> 1 takes the other lane.</summary>
     private double LaneOffset(ForestMachine machine, double position, double aside)

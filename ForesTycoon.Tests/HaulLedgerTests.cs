@@ -107,4 +107,31 @@ public partial class FleetTests
         Assert.DoesNotContain("Profit", json);
         Assert.Equal(ledger, JsonSerializer.Deserialize<HaulLedger>(json));
     }
+
+    // A forest machine sells nothing: its account is what the extraction cost and how far it carried each cubic metre.
+    [Fact]
+    public void AForestMachineKeepsItsOwnYearOfCostVolumeAndCarry()
+    {
+        var s = Build();
+        var l = s.Logistics;
+        var forwarder = Forwarder(s);
+        l.StackAt(ForestStack)!.Add(20, 20 * 30);
+        Assert.True(l.AssignForwarder(forwarder, l.StackAt(ForestStack), Mill), l.Status);
+        Run(s, 800);
+
+        var year = forwarder.Ledger;
+        Assert.Equal(20, year.Moved, 2);
+        Assert.Equal(0, year.Earned);
+        Assert.True(year.Cost > 0 && year.MeanCarry >= 1, $"cost {year.Cost:F1}, mean carry {year.MeanCarry:F1} tiles");
+        Assert.Equal(l.RunningCosts, l.Machines.Sum(m => m.Ledger.Cost) + l.Trucks.Sum(t => t.Ledger.Cost), 6);
+
+        var copy = Build();
+        copy.Logistics.Restore(l.Capture());
+        Assert.Equal(year, Forwarder(copy).Ledger);
+
+        l.CloseHaulYear();
+        Assert.Equal(new HaulLedger(0, 0, 0, 0, year.Cost, year.Moved, 0, year.Work), forwarder.Ledger);
+        Assert.Equal(year.MeanCarry * l.TileMetres, l.LastExtractionMetres, 6);
+        Assert.Equal(0, l.LastHaulProfit);   // extraction is no haul: the year review's haul result leaves it out
+    }
 }

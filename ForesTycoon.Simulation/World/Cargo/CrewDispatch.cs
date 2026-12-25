@@ -95,8 +95,27 @@ partial class ForestryLogistics
         // The processor's small bunk makes every tile to the pile dear: the pile belongs inside the stand, on a trail drawn into it.
         double carry = site.Tiles.Where(t => DesignatedTimber(t) > 0).Select(t => (double)TilesApart(stack.Tile, t)).DefaultIfEmpty(0).Average();
         string far = carry <= ProcessorCarryTiles ? "" :
-            $" A processzor átlag {carry * terrain.TileWidth / Engine.WorldScale.MetresToWorld:0} m-t hord a rakásig, ez lassú és drága: húzd a közelítőnyomot az állomány közepéig, és a rakás oda kerül.";
-        Status = $"Brigád kiküldve · #{processor.Id} processzor → {StackName(stack)} · {carrier.Value}.{far}";
+            $" A processzor átlag {carry * TileMetres:0} m-t hord a rakásig, ez lassú és drága: húzd a közelítőnyomot az állomány közepéig, és a rakás oda kerül.";
+        Status = $"Brigád kiküldve · #{processor.Id} processzor → {StackName(stack)} · {carrier.Value}.{far} {CrewEstimate(carry, stack, landing)}";
+    }
+
+    // What the chain should cost before it starts: machine time and fuel on flat, sound ground (HaulEconomics).
+    // shortcut: legs are measured as the crow flies, so a winding trail or road costs more than this says; use the planned routes if the estimate has to be closer
+    private string CrewEstimate(double carry, TimberStack pile, TimberStack landing)
+    {
+        double processor = HaulEconomics.Processor(Tuning, carry), total = processor;
+        string text = $"Várható költség: processzor {carry * TileMetres:0} m · {processor:0.#}";
+        if (landing != pile) {
+            int leg = TilesApart(pile.Tile, landing.Tile);
+            double forwarder = HaulEconomics.Forwarder(Tuning, leg);
+            total += forwarder; text += $" + forwarder {leg * TileMetres:0} m · {forwarder:0.#}";
+        }
+        if (Mills.Where(TakesTimber).MinBy(m => TilesApart(landing.Tile, m.TileId)) is { } mill) {
+            int leg = TilesApart(landing.Tile, mill.TileId);
+            double truck = HaulEconomics.Truck(Tuning, leg, RoadSurface.Gravel);
+            total += truck; text += $" + teherautó {leg * TileMetres:0} m · {truck:0.#}";
+        }
+        return $"{text} = {total:0.#} eFt/m³, a fa árának {100 * total / TimberPrice(ForestSpecies.None):0}%-a (javítás, lejtő és keréknyom nélkül).";
     }
 
     /// <summary>A mean carry longer than this, in tiles, and the crew says so, and goes.</summary>

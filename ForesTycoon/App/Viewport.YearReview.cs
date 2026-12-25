@@ -32,7 +32,7 @@ sealed partial class Viewport
         yearReview = new(closed.Year, income, income - change, balance, opened.OpeningDeliveries - closed.OpeningDeliveries,
             closed.PlantedTiles * world.TileArea / 10000, stockChange, reached, missions.Length, outcome, completed,
             EstateStakes.Verdict(reached, missions.Length, change, outcome), creditLimit,
-            world.Logistics.OpeningDensity(), world.Logistics.LastHaulProfit);
+            world.Logistics.OpeningDensity(), world.Logistics.LastHaulProfit, world.Logistics.LastExtractionMetres);
         resumeAfterReview = !simulationClock.IsPaused;
     }
 
@@ -64,6 +64,7 @@ sealed partial class Viewport
         if (review.StockChange is double stock) Row("Élőfakészlet", $"{(stock >= 0 ? "+" : "")}{stock:N0} m³", stock >= 0 ? HudTheme.Good : HudTheme.AmberAccent);
         Row("Fuvar eredménye", $"{review.HaulProfit:N0} eFt", review.HaulProfit >= 0 ? HudTheme.Good : HudTheme.Bad);
         Row("Feltártság", $"{review.OpeningDensity:0.#} fm/ha", HudTheme.Parchment);
+        if (review.ExtractionMetres > 0) Row("Átlagos közelítési táv", $"{review.ExtractionMetres:0} m", HudTheme.Parchment);
         if (review.Goals > 0) Row("Célok", $"{review.GoalsReached} / {review.Goals}", review.GoalsReached == review.Goals ? HudTheme.Good : HudTheme.Parchment);
         ImGui.Spacing();
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + 480);
