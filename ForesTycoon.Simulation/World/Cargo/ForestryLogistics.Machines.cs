@@ -51,6 +51,9 @@ namespace ForesTycoon
         internal bool ApproachingStem => State == ForestMachineState.Felling && ProcessorStem is { } target &&
             Kinematics != null && (target.Metres - Kinematics.Units[0].Axle).Length is > ForestryLogistics.ProcessorReach + .00001 or < ForestryLogistics.ProcessorStandOff - .00001;
         internal ulong FollowedTreeInLoad;
+        /// <summary>The trunk diameter of each piece on the processor's bunk, bottom first: every piece shows the tree it was cut from.</summary>
+        // Replaced, never changed in place: the renderer reads it while the simulation runs.
+        internal float[] PieceDiameters = [];
         internal float Cargo;
         internal double CargoValue;
         internal TimberGrades Grades, GrappleGrades;
@@ -809,8 +812,8 @@ namespace ForesTycoon
                                     var away = target.Metres - machine.Kinematics.Units[0].Axle;
                                     // Felled across the front, tops to the left: the stem is then drawn through the head past the machine, not into it.
                                     float angle = (float)Math.Atan2(away.Y, away.X) + ProcessorStem.SideFall;
-                                    if (!FindClearFall(machine, target, ref angle)) yield break;
-                                    foreach (int unit in forest.CutStemWork(tile, target.Id, site.MarkedTrees, angle, cut)) yield return unit;
+                                    if (!FindClearFall(machine, target, ref angle, out float carryX, out float carryY)) yield break;
+                                    foreach (int unit in forest.CutStemWork(tile, target.Id, site.MarkedTrees, angle, cut, carryX, carryY)) yield return unit;
                                     if (cut.Value) {
                                         machine.ProcessorStem = target with { Standing = false, GripTime = 0, FallRemaining = ProcessorStem.FallSeconds,
                                             DirectionX = MathF.Cos(angle), DirectionY = MathF.Sin(angle) };
@@ -829,6 +832,12 @@ namespace ForesTycoon
                                 machine.FollowedTreeInLoad = target.Id;
                             site.ExtractedVolume += extracted.Value;
                             machine.Cargo += extracted.Value;
+                            int pieces = ForwarderLoading.Count(machine.Cargo);
+                            if (machine.PieceDiameters.Length != pieces) {
+                                var sizes = new float[pieces];
+                                for (int i = 0; i < pieces; i++) sizes[i] = i < machine.PieceDiameters.Length ? machine.PieceDiameters[i] : target.Diameter;
+                                machine.PieceDiameters = sizes;
+                            }
                             machine.CargoValue += extracted.Value * price;
                             machine.Grades += Classify(target.Diameter, extracted.Value, price);
                         } else machine.ProcessorStem = null;

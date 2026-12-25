@@ -46,6 +46,12 @@ public sealed class MachineContactTests
         var down = Assert.IsType<ProcessorStem>(m.ProcessorStem);
         var initial = TimberHandlingPose.Falling(down with { FallRemaining = ProcessorStem.FallSeconds }, butt, tip, radius);
         Assert.Equal(initial.Butt.Xy, initial.Tip.Xy);
+        // Cut, the stem is carried upright to the working place nearer the machine, and tips over only there.
+        float fromStump = (butt.Xy - new Vector2(x, y)).Length, working = (butt.Xy - new Vector2((float)axle.X, (float)axle.Y) * WorldScale.MetresToWorld).Length;
+        Assert.True(working <= (ForestryLogistics.ProcessorWorkPlace + .5) * WorldScale.MetresToWorld, $"the stem lies {working / WorldScale.MetresToWorld:F1} m from the machine");
+        var carried = TimberHandlingPose.Falling(down with { FallRemaining = ProcessorStem.FallSeconds * .5 }, butt, tip, radius);
+        Assert.InRange((carried.Tip.Xy - carried.Butt.Xy).Length, 0, .001f);
+        Assert.True((carried.Butt.Xy - new Vector2(x, y)).Length > fromStump * .5f, "the stem was not carried while upright");
         var final = TimberHandlingPose.Falling(down with { FallRemaining = 0 }, butt, tip, radius);
         Assert.InRange((tip - final.Tip).Length, 0, .001f);
         Assert.Equal(0, m.Cargo);

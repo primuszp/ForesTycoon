@@ -115,8 +115,12 @@ partial class ForestryLogistics
         return true;
     }
 
-    private bool FindClearFall(ForestMachine m, ProcessorStem target, ref float angle)
+    private bool FindClearFall(ForestMachine m, ProcessorStem target, ref float angle, out float carryX, out float carryY)
     {
+        // The head brings the stem straight in along the boom to the working place.
+        var away = target.Metres - m.Kinematics.Units[0].Axle;
+        double far = away.Length, pull = far > ProcessorWorkPlace ? (ProcessorWorkPlace - far) / far * WorldScale.MetresToWorld : 0;
+        carryX = (float)(away.X * pull); carryY = (float)(away.Y * pull);
         if (!forest.IndividualTrees.TryGet(m.Tile, out var patch)) return false;
         int index = Array.FindIndex(patch.Trees, 0, patch.Count, t => t.Id == target.Id);
         if (index < 0) return false;
@@ -133,7 +137,7 @@ partial class ForestryLogistics
             float turn = ((i + 1) / 2) * (i % 2 == 0 ? 1 : -1) * MathF.PI / 18;
             if (Math.Abs(ProcessorStem.SideFall + turn) > MathF.PI / 2) continue;
             float candidate = angle + turn;
-            var log = new GroundTimber(tree, ForestTree.Volume(tree.Dimensions), candidate);
+            var log = new GroundTimber(tree, ForestTree.Volume(tree.Dimensions), candidate, carryX, carryY);
             var falling = target with { DirectionX = MathF.Cos(candidate), DirectionY = MathF.Sin(candidate) };
             var lying = terrain.GroundLogPlacement(terrain.Tiles[m.Tile], log);
             if (LiesOnRoad(lying.Butt, lying.Tip) != road || !ClearFall(falling, lying, ProcessorStem.FallSeconds, 0)) continue;

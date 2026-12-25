@@ -460,4 +460,20 @@ public partial class FleetTests
         Assert.IsType<StackSiteCommand>(WorldCommandFactory.Create(new StackSiteCommand(9, true).ToRecord(1)));
         Assert.IsType<SendHomeCommand>(WorldCommandFactory.Create(new SendHomeCommand(1, false).ToRecord(1)));
     }
+
+    [Fact]
+    public void EveryPieceOnTheProcessorsBunkKeepsItsOwnTreesDiameter()
+    {
+        var s = Build();
+        var l = s.Logistics;
+        var machine = Processor(s);
+        Assert.True(l.AssignProcessor(machine, l.StackAt(ForestStack)!), l.Status);
+        for (int i = 0; i < 90 * 30 && ForwarderLoading.Count(machine.Cargo) < 2; i++) Run(s, 1d / 30);
+        Assert.Equal(ForwarderLoading.Count(machine.Cargo), machine.PieceDiameters.Length);
+        Assert.All(machine.PieceDiameters, d => Assert.True(d > 0));
+
+        var copy = Build();
+        copy.Logistics.Restore(l.Capture());
+        Assert.Equal(machine.PieceDiameters, Processor(copy).PieceDiameters);
+    }
 }

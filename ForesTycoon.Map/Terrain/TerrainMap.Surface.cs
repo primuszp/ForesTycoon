@@ -401,7 +401,7 @@ namespace ForesTycoon.Map
             float angle = log.FallAngle ?? (ForestTreeStore.Unit(ForestTreeStore.Random(tree.Seed + 11)) * MathF.Tau);
             direction = new(MathF.Cos(angle), MathF.Sin(angle));
             radius = tree.Dimensions.Diameter * WorldScale.MetresToWorld * .5f;
-            var butt = new Vector2(x, y) + direction * (radius * 3);
+            var butt = new Vector2(x + log.CarryX, y + log.CarryY) + direction * (radius * 3);
             if (TryGetSurfaceZ(butt.X, butt.Y, out float ground)) z = ground;
             return new(butt.X, butt.Y, z + radius);
         }
