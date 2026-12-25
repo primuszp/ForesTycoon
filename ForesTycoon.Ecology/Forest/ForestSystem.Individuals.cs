@@ -294,10 +294,10 @@ namespace ForesTycoon.Ecology
             return settled;
         }
 
-        private void FellIndividual(ForestTreeStore.Patch patch, int index, float? fallAngle = null)
+        private void FellIndividual(ForestTreeStore.Patch patch, int index, float? fallAngle = null, float carryX = 0, float carryY = 0)
         {
             ForestTree tree = SettleIndividual(patch.Trees[index], ForestYear) with { AnnualGrowth = default };
-            patch.AddLog(tree, fallAngle);
+            patch.AddLog(tree, fallAngle, carryX, carryY);
             (patch.Stumps ??= new List<ForestTreeStump>()).Add(new(tree, ForestYear));
             IndividualTrees.RemoveLiving(patch, index);
         }
@@ -342,7 +342,7 @@ namespace ForesTycoon.Ecology
         internal Func<bool> StructureHeld { get; set; }
 
         // A live processor cuts one named tree, leaving all its wood in a ground log until feeding starts.
-        internal IEnumerable<int> CutStemWork(int id, ulong target, IReadOnlySet<ulong> marked, float fallAngle, WorkResult<bool> cut)
+        internal IEnumerable<int> CutStemWork(int id, ulong target, IReadOnlySet<ulong> marked, float fallAngle, WorkResult<bool> cut, float carryX = 0, float carryY = 0)
         {
             if (StructureHeld?.Invoke() == true || !IndividualTrees.TryGet(id, out var patch) ||
                 marked != null && !marked.Contains(target)) yield break;
@@ -351,7 +351,7 @@ namespace ForesTycoon.Ecology
                 var tree = patch.Trees[i];
                 if (tree.Id != target || !CanFell(tree)) continue;
                 PreserveHarvestPatch(id, patch);
-                FellIndividual(patch, i, fallAngle);
+                FellIndividual(patch, i, fallAngle, carryX, carryY);
                 yield return 1;
                 foreach (int unit in RefreshFellingWork(id)) yield return unit;
                 cut.Value = true;

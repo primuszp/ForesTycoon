@@ -355,7 +355,8 @@ namespace ForesTycoon
                 if (visualRig != null) RigRenderer.Wheels(visualRig, terrain.Map, displayPose, animationScale: ActorAnimationEvents.Time(profile, ActorAnimationEvents.Wheels(machine.Kind), 1));
                 if (machine.Upkeep.Broken) BreakdownSign(placement.Row3.Xyz, (float)machine.Upkeep.RepairLeft);
                 if (machine.Kind == ForestMachineKind.Harvester) DrawProcessorLoad(work.BunkVolume, TimberHandlingPose.ProcessorLoadFrame(placement, work.State),
-                    work.State == ForestMachineState.Felling && work.ProcessorStem is { Standing: false, FallRemaining: <= 0 } fed ? fed.Id : null, work.LogDiameter);
+                    work.State == ForestMachineState.Felling && work.ProcessorStem is { Standing: false, FallRemaining: <= 0 } fed ? fed.Id : null,
+                    piece => machine.PieceDiameters is var sizes && piece < sizes.Length && sizes[piece] > 0 ? sizes[piece] : work.LogDiameter);
                 else DrawLoad(work.BunkVolume, trailer, work.LogDiameter);
             }
             probe?.Invoke("forest-machines.vehicles", false);
@@ -656,7 +657,7 @@ namespace ForesTycoon
             }
         }
 
-        private void DrawProcessorLoad(float volume, Matrix4 chassis, ulong? feeding, float diameter)
+        private void DrawProcessorLoad(float volume, Matrix4 chassis, ulong? feeding, Func<int, float> diameter)
         {
             int count = ForwarderLoading.Count(volume);
             if (feeding != null && count > 0 && ForwarderLoading.LogFraction(volume, count - 1) < 1) count--;
@@ -671,10 +672,10 @@ namespace ForesTycoon
                     var side = Vector3.Cross(Vector3.UnitZ, axis).Normalized();
                     var centre = Vector3.Lerp(piece.Centre, Vector3.TransformPosition(slot * MetreScale, chassis), t)
                         + Vector3.UnitZ * (.35f * MetreScale * MathF.Sin(MathF.PI * t));
-                    DrawLog(new(new Vector4(axis, 0), new Vector4(side, 0), new Vector4(Vector3.Cross(axis, side), 0), new Vector4(centre, 1)), Vector3.Zero, 1, diameter);
+                    DrawLog(new(new Vector4(axis, 0), new Vector4(side, 0), new Vector4(Vector3.Cross(axis, side), 0), new Vector4(centre, 1)), Vector3.Zero, 1, diameter(i));
                     continue;
                 }
-                DrawLog(chassis, slot, ForwarderLoading.LogFraction(volume, i), diameter);
+                DrawLog(chassis, slot, ForwarderLoading.LogFraction(volume, i), diameter(i));
             }
         }
 

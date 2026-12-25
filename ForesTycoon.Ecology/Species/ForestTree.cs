@@ -26,7 +26,10 @@ namespace ForesTycoon.Ecology
 
     internal readonly record struct GroundTimber(ForestTree Tree, float Volume,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        float? FallAngle = null);
+        float? FallAngle = null,
+        // Where the processor carried the cut stem before laying it down: the butt's offset from the stump, world units.
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] float CarryX = 0,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] float CarryY = 0);
 
     internal readonly record struct ForestTreeStump(ForestTree Felled, double FelledYear)
     {

@@ -26,10 +26,10 @@ namespace ForesTycoon.Ecology
                     return total;
                 }
             }
-            internal void AddLog(ForestTree tree, float? fallAngle = null)
+            internal void AddLog(ForestTree tree, float? fallAngle = null, float carryX = 0, float carryY = 0)
             {
                 float volume = ForestTree.Volume(tree.Dimensions);
-                if (volume > 0) (Logs ??= new()).Add(new(tree, volume, fallAngle));
+                if (volume > 0) (Logs ??= new()).Add(new(tree, volume, fallAngle, carryX, carryY));
             }
             internal float TakeLog(int index, float requested)
             {

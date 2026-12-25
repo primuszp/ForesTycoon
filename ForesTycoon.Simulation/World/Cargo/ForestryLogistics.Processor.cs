@@ -7,7 +7,7 @@ namespace ForesTycoon;
 internal readonly record struct ProcessorStem(ulong Id, float X, float Y, float Z, ForestSpecies Species, bool Standing = false,
     float Diameter = 0, double GripTime = 0, double FallRemaining = 0, float DirectionX = 1, float DirectionY = 0)
 {
-    internal const double ReachSeconds = 1.2, CloseSeconds = .45, CutSeconds = 2.2, FallSeconds = 1.7;
+    internal const double ReachSeconds = 1.2, CloseSeconds = .45, CutSeconds = 2.2, FallSeconds = 2.4;
     /// <summary>Preferred felling direction, turned left from straight ahead (radians).</summary>
     internal const float SideFall = 1.2f;
     internal const float GripHeight = .7f * WorldScale.MetresToWorld;
@@ -19,6 +19,9 @@ partial class ForestryLogistics
 {
     // Horizontal working reach from the processor's reference axle, in physical metres.
     internal const double ProcessorReach = 8, ProcessorStandOff = 7;
+    // The cut stem is carried upright to this distance ahead of the machine and laid down there (metres).
+    // shortcut: straight in along the boom and no nearer, closer the stem meets the machine's own body; swing it sideways to the trail side if the carry has to read longer
+    internal const double ProcessorWorkPlace = 6;
 
     private IEnumerable<int> FindProcessorStemWork(ForestMachine machine, HarvestSite site, WorkResult<ProcessorStem?> result)
     {
@@ -163,7 +166,7 @@ partial class ForestryLogistics
             machine.SteeringDriver.NewLeg((long)target.Id);
         double speed = machine.Rule("machine.speed", dt) * terrain.TileWidth / scale;
         // The standing place is the nearest point of the reach band on the line to the tree, facing it.
-        return machine.SteeringDriver.Park(at - PlanPoint.Forward(facing) * Math.Clamp(length, ProcessorStandOff, ProcessorReach),
+        return machine.SteeringDriver.Park(at - PlanPoint.Forward(facing) * Math.Clamp(length, target.Standing ? ProcessorStandOff : ProcessorWorkPlace, ProcessorReach),
             facing, speed * dt, SettleTurn * dt, dt);
     }
 }

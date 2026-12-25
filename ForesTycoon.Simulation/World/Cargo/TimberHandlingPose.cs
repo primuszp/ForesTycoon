@@ -109,12 +109,12 @@ internal readonly record struct TimberHandlingPose(Vector3 Contact, Vector3 Axis
     {
         float progress = (float)(1 - stem.FallRemaining / ProcessorStem.FallSeconds);
         Vector3 origin = stem.Point - Vector3.UnitZ * (ProcessorStem.GripHeight - radius);
-        // Lift the cut end just clear of the stump before translating or tipping it.
-        float lift = Ease(progress / .16f) * (1 - Ease((progress - .78f) / .22f));
-        Vector3 butt = Vector3.Lerp(origin, groundButt, Ease((progress - .16f) / .69f))
+        // Lifted clear of the stump, carried upright to the working place, tipped over only there.
+        float lift = Ease(progress / .12f) * (1 - Ease((progress - .78f) / .22f));
+        Vector3 butt = Vector3.Lerp(origin, groundButt, Ease((progress - .12f) / .43f))
             + Vector3.UnitZ * (.28f * WorldScale.MetresToWorld * lift);
         Vector3 delta = groundTip - groundButt;
-        float angle = MathF.Atan2(delta.Xy.Length, delta.Z) * Ease((progress - .16f) / .82f);
+        float angle = MathF.Atan2(delta.Xy.Length, delta.Z) * Ease((progress - .55f) / .45f);
         Vector3 axis = new(stem.DirectionX * MathF.Sin(angle), stem.DirectionY * MathF.Sin(angle), MathF.Cos(angle));
         return (butt, butt + axis * delta.Length);
     }
