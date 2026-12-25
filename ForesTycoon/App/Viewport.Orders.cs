@@ -167,7 +167,7 @@ namespace ForesTycoon
             var logistics = world.Logistics;
             int hover = world.HoveredTileId;
             ImGui.BeginTooltip();
-            string who = sendTruck ? $"Rönkszállító #{sendVehicleId}" : SendMachine?.Kind == ForestMachineKind.Harvester ? $"Processzor #{sendVehicleId}" : $"Forwarder #{sendVehicleId}";
+            string who = sendTruck ? $"Rönkszállító #{sendVehicleId}" : $"{SendMachine?.Name ?? "Forwarder"} #{sendVehicleId}";
             string step = !sendNeedsDestination ? "Fogadó sarang" : sendSource < 0 ? "1/2 · Forrás sarang" : "2/2 · Cél: sarang vagy fűrészmalom";
             ImGui.TextColored(HudTheme.AmberAccent, $"{who} — {step}");
             if (hover >= 0)
@@ -227,7 +227,7 @@ namespace ForesTycoon
             foreach (var machine in world.Logistics.Machines)
             {
                 if (!Shown(-machine.Id - 1) || MachineWaitReason(machine) is not {} reason) continue;
-                string name = machine.Kind == ForestMachineKind.Harvester ? "Processzor" : "Forwarder";
+                string name = machine.Name;
                 PlaceWorldLabel(machine.Tile, $"{name} #{machine.Id} · {reason}", machine.PathBlocked ? ProblemColour : ProcessorColour, out _);
             }
         }

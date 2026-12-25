@@ -36,7 +36,7 @@ internal sealed record VehicleModelSurvey(string File, bool Licensed, bool Joint
     {
         profile ??= ForesTycoon.Rules.PresentationProfile.Default;
         string file = profile.MachineModels[MachineModelFile.Key(kind)].File;
-        var model = MachineModelFile.Load(kind, profile);
+        var model = MachineModelFile.Load(MachineModelFile.Key(kind), profile);
         if (model == null) return null;
         var pose = model.CreatePose(); pose.Evaluate(null, 0);
         int trailer = Array.FindIndex(model.Nodes, n => n.Name == "trailer");

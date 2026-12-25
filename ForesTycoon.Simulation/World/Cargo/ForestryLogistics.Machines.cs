@@ -14,11 +14,15 @@ namespace ForesTycoon
     /// </summary>
     internal sealed class ForestMachine
     {
-        internal const float ForwarderCapacity = 14f;
+        internal const float ForwarderCapacity = 14f, SkidderCapacity = 2f; // three logs
         /// <summary>What the processor carries in its grapple and bunk between felling and the stack, m³.</summary>
         internal const float ProcessorCapacity = 3f;
         internal int Id;
         internal ForestMachineKind Kind;
+        /// <summary>A skidding tractor: works as a forwarder, with a small dragged load and a cheap hour.</summary>
+        internal bool Skidder;
+        private double HandlingPace => Skidder ? Tuning[Tune.SkidderHandling] : 1;
+        internal string Name => Kind == ForestMachineKind.Harvester ? "Processzor" : Skidder ? "Vonszoló" : "Forwarder";
         /// <summary>Processor: the site it fells. Null while at (or on the way to) its depot.</summary>
         internal HarvestSite Site;
         // Zero retains the original stack-only order, which can use any designated timber.
@@ -72,8 +76,8 @@ namespace ForesTycoon
             StepSeconds: dt, MachineKind: (int)Kind, MachineState: (int)State, MachineCargo: Cargo, MachineCapacity: Capacity,
             MachineWear: Upkeep.Wear, MachinePace: Upkeep.Pace(Tuning), MachineHomeRequested: HomeRequested ? 1 : 0,
             SourceStock: Source?.Available(DestinationGrade) ?? 0, SourceFed: SourceFed ? 1 : 0, SourceAvailableTimber: availableTimber, SourceReachable: reachable ? 1 : 0,
-            SpecFellingRate: Tuning[Tune.FellingRate], SpecUnloadRate: Tuning[Kind == ForestMachineKind.Harvester ? Tune.ProcessorUnloadRate : Tune.ForwarderUnloadRate],
-            SpecLoadRate: Tuning[Tune.ForwarderLoadRate], SpecSpeed: Tuning[Kind == ForestMachineKind.Harvester ? Tune.HarvesterSpeed : Tune.ForwarderSpeed],
+            SpecFellingRate: Tuning[Tune.FellingRate], SpecUnloadRate: Tuning[Kind == ForestMachineKind.Harvester ? Tune.ProcessorUnloadRate : Tune.ForwarderUnloadRate] * HandlingPace,
+            SpecLoadRate: Tuning[Tune.ForwarderLoadRate] * HandlingPace, SpecSpeed: Tuning[Kind == ForestMachineKind.Harvester ? Tune.HarvesterSpeed : Tune.ForwarderSpeed],
             SpecLoadedSpeed: Tuning[Kind == ForestMachineKind.Harvester ? Tune.HarvesterSpeed : Tune.ForwarderLoadedSpeed],
             SpecFuelDriving: Tuning[Tune.FuelDriving], SpecFuelLoaded: Tuning[Tune.FuelDrivingLoaded], SpecFuelCrane: Tuning[Tune.FuelCrane], SpecFuelFelling: Tuning[Tune.FuelFelling],
             SpecEmptyMass: Tuning[Kind == ForestMachineKind.Harvester ? Tune.ProcessorMass : Tune.ForwarderMass], SpecTimberDensity: Tuning[Tune.TimberDensity],
@@ -103,7 +107,7 @@ namespace ForesTycoon
         internal GameTuning Tuning { get => TuningSource?.Tuning ?? tuning; set => tuning = value ?? GameTuning.Default; }
         internal int Tile => Path[Math.Clamp((int)Math.Round(PathPosition), 0, Path.Length - 1)];
         internal bool Arrived => PathPosition >= Path.Length - 1 - 1e-9;
-        internal float Capacity => Tuning.F(Kind == ForestMachineKind.Forwarder ? Tune.ForwarderCapacity : Tune.ProcessorCapacity);
+        internal float Capacity => Tuning.F(Skidder ? Tune.SkidderCapacity : Kind == ForestMachineKind.Forwarder ? Tune.ForwarderCapacity : Tune.ProcessorCapacity);
         // Existing loads survive capacity reductions; no new timber may be loaded until there is room.
         internal float CargoFill => Math.Clamp(Cargo / Capacity, 0, 1);
         /// <summary>Processor: whether designated timber is still reachable from its stack (set at each decision).</summary>
@@ -496,7 +500,7 @@ namespace ForesTycoon
             machine.Control = control;
             // Time costs while the machine moves or handles timber; waiting for the rest of the crew is free.
             if (machine.State != ForestMachineState.Parked && !machine.Upkeep.Broken)
-                MachineCost(machine, dt * Tuning[machine.Kind == ForestMachineKind.Harvester ? Tune.ProcessorHourCost : Tune.ForwarderHourCost]);
+                MachineCost(machine, dt * Tuning[machine.Skidder ? Tune.SkidderHourCost : machine.Kind == ForestMachineKind.Harvester ? Tune.ProcessorHourCost : Tune.ForwarderHourCost]);
             if (machine.Rule("control.home", dt) >= .5) SendHome(machine);
             bool wait = machine.Rule("control.allow", dt) < .5;
             int upkeep = (int)machine.Rules.Evaluate(machine.Behaviors, "control.upkeep",
@@ -621,7 +625,7 @@ namespace ForesTycoon
                 double metresPerTile = (end - start).Length;
                 if (machine.SteeringDriver == null) {
                     var (axle, heading) = MachineGuide.Sample(Guide, machine.Path.Length, machine.PathPosition);
-                    machine.SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind), axle, heading));
+                    machine.SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind, machine.Skidder), axle, heading));
                     machine.PreviousRigPose = machine.Kinematics.CapturePresentation();
                 }
                 machine.PathPosition = distance == toBoundary ? segment + 1 : machine.PathPosition + distance;
@@ -723,7 +727,7 @@ namespace ForesTycoon
         }
 
         internal static string MachineName(ForestMachine machine) =>
-            (machine.Kind == ForestMachineKind.Harvester ? "A processzor #" : "A forwarder #") + machine.Id;
+            (machine.Kind == ForestMachineKind.Harvester ? "A processzor #" : machine.Skidder ? "A vonszoló #" : "A forwarder #") + machine.Id;
 
         // The processor still owns the lifted piece until the head opens above the landing.
         internal const double ProcessorDropSeconds = 2.4;
@@ -737,7 +741,7 @@ namespace ForesTycoon
                 if (MillAt(destination) == null) {   // at a mill it unloads from the dock, where it stands
                     var (axle, yaw) = ProcessorLanding(machine, destination);
                     if (machine.SteeringDriver == null)
-                        machine.SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind), axle, yaw));
+                        machine.SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind, machine.Skidder), axle, yaw));
                     else if (!machine.SteeringDriver.Park(axle, yaw, SettleSpeed * dt, SettleTurn * dt, dt)) return false;
                 }
                 machine.LogCycleDuration = ProcessorDropSeconds * OutdoorWorkTimeFactor(destination);

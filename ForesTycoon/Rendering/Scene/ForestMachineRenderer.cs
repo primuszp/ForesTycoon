@@ -36,10 +36,12 @@ namespace ForesTycoon
             void IDisposable.Dispose() => Dispose();
         }
 
-        private readonly MachineModel[] models = new MachineModel[2];
+        // One per machine kind, then the skidding tractor, which is a forwarder in everything but its looks.
+        private readonly MachineModel[] models = new MachineModel[3];
+        private const int SkidderModel = 2;
         private string loadedModels;
 
-        private static MachineModel Load(ForestMachineKind kind, ForesTycoon.Rules.PresentationProfile profile)
+        private static MachineModel Load(string kind, ForesTycoon.Rules.PresentationProfile profile)
         {
             var model = MachineModelFile.Load(kind, profile);
             if (model == null) return null;
@@ -278,9 +280,10 @@ namespace ForesTycoon
             if (loadedModels != profile.ModelRevision)
             {
                 loadedModels = profile.ModelRevision;
-                foreach (var kind in new[] { ForestMachineKind.Harvester, ForestMachineKind.Forwarder }) {
-                    models[(int)kind]?.Dispose(); models[(int)kind] = null;
-                    models[(int)kind] = Load(kind, profile);
+                string[] keys = { MachineModelFile.Key(ForestMachineKind.Harvester), MachineModelFile.Key(ForestMachineKind.Forwarder), MachineModelFile.Skidder };
+                for (int i = 0; i < models.Length; i++) {
+                    models[i]?.Dispose(); models[i] = null;
+                    models[i] = Load(keys[i], profile);
                 }
             }
             float tile = terrain.Map.TileWidth;
@@ -290,7 +293,7 @@ namespace ForesTycoon
                 var work = machine.WorkPresentation.Current ?? WorkAnimationSample.Capture(machine, logistics);
                 var visualRig = machine.Kinematics == null ? null :
                     machine.Presentation.Sample(poseAlpha) ?? machine.Kinematics.Interpolated(machine.PreviousRigPose, alpha);
-                var model = models[(int)machine.Kind];
+                var model = models[machine.Skidder ? SkidderModel : (int)machine.Kind];
                 var displayPose = visualRig == null ? null : new RigVisualPose(visualRig, Appearance(visualRig, VehicleGeometryProfiles.MachineBinding(machine.Tuning, machine.Kind), model));
                 double position = machine.PreviousPathPosition + (machine.PathPosition - machine.PreviousPathPosition) * alpha;
                 if (!TrySample(terrain.Map, machine.Path, position, out Vector2 point, out Vector2 heading)) continue;
@@ -304,7 +307,7 @@ namespace ForesTycoon
                 if (visualRig == null && machine.Site == null && machine.Home != null && work.State == ForestMachineState.Parked && machine.Tile == machine.Home.TileId)
                 {
                     // At home: in its bay in the yard, facing the hall.
-                    point = ParkingBay(terrain, machine.Home, machine.Kind == ForestMachineKind.Harvester ? 0 : 1).Xy;
+                    point = ParkingBay(terrain, machine.Home, machine.Skidder ? -1 : machine.Kind == ForestMachineKind.Harvester ? 0 : 1).Xy;
                     heading = Vector2.UnitY;
                 }
                 if (visualRig == null && machine.Kind == ForestMachineKind.Forwarder && work.State is ForestMachineState.Loading or ForestMachineState.Unloading)
@@ -336,6 +339,8 @@ namespace ForesTycoon
                     placement = AtJoint(displayPose.Units[0].Yaw);
                     trailer = AtJoint(displayPose.Units[1].Yaw);
                 }
+                // The skidder has no bunk: its stems lie where the bunk would be, on the ground, butts lifted towards the tractor.
+                if (machine.Skidder) trailer = SkidFrame * trailer;
                 if (work.State == ForestMachineState.Driving && !machine.Standing && machine.YieldsTo < 0) {
                     double travelled = position * tile;
                     float shake = logistics.RoadShake(machine.Tile), pace = machine.Kind == ForestMachineKind.Harvester ? .2f : .25f;
@@ -355,7 +360,7 @@ namespace ForesTycoon
                         DrawCraneTransfer(null, machine, placement, trailer, terrain, work,
                             ActorAnimationEvents.Time(profile, cue, machine.WorkPresentation.Sample(machine.WorkTime, alpha)));
                 }
-                if (visualRig != null) RigRenderer.Wheels(visualRig, terrain.Map, displayPose, animationScale: ActorAnimationEvents.Time(profile, ActorAnimationEvents.Wheels(machine.Kind), 1));
+                if (visualRig != null) RigRenderer.Wheels(visualRig, terrain.Map, displayPose, machine.Skidder ? 1 : int.MaxValue, animationScale: ActorAnimationEvents.Time(profile, ActorAnimationEvents.Wheels(machine.Kind), 1));
                 if (machine.Upkeep.Broken) BreakdownSign(placement.Row3.Xyz, (float)machine.Upkeep.RepairLeft);
                 if (machine.Kind == ForestMachineKind.Harvester) DrawProcessorLoad(work.BunkVolume, TimberHandlingPose.ProcessorLoadFrame(placement, work.State),
                     work.State == ForestMachineState.Felling && work.ProcessorStem is { Standing: false, FallRemaining: <= 0 } fed ? fed.Id : null,
@@ -364,6 +369,9 @@ namespace ForesTycoon
             }
             probe?.Invoke("forest-machines.vehicles", false);
         }
+
+        /// <summary>Lowers the forwarder's bunk frame to the ground for the skidder's dragged stems. shortcut: a fixed drop and tilt, read the bunk height from the load layout when the stakes move.</summary>
+        private static readonly Matrix4 SkidFrame = Matrix4.CreateTranslation(0, 0, -1.05f * MetreScale) * Matrix4.CreateRotationY(-.06f);
 
         // Ground-following frame: heading along the path, pitch and roll from the terrain under the machine.
         private static Matrix4 Placement(Terrain terrain, Vector2 point, Vector2 heading, float halfLength)

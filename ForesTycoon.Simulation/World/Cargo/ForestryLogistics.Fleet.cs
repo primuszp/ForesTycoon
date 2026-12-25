@@ -143,12 +143,13 @@ namespace ForesTycoon
                 Trucks.Add(new FleetTruck { Id = id, Home = depot, Upkeep = new VehicleUpkeep((uint)id * 2246822519u + 1) });
             } else {
                 int id = nextMachineId++;
-                Machines.Add(new ForestMachine { Id = id, Kind = type == FleetVehicleType.Processor ? ForestMachineKind.Harvester : ForestMachineKind.Forwarder,
+                Machines.Add(new ForestMachine { Id = id, Kind = type == FleetVehicleType.Processor ? ForestMachineKind.Harvester : ForestMachineKind.Forwarder, Skidder = type == FleetVehicleType.Skidder,
                     Home = depot, Path = new[] { depot.TileId }, Upkeep = new VehicleUpkeep((uint)id * 2654435761u), TuningSource = this });
             }
         }
 
-        internal double PurchasePrice(FleetVehicleType type) => type == FleetVehicleType.FireTruck ? Tuning[Tune.FireTruckPrice] : Gameplay.Evaluate(type switch {
+        internal double PurchasePrice(FleetVehicleType type) => type == FleetVehicleType.FireTruck ? Tuning[Tune.FireTruckPrice] :
+            type == FleetVehicleType.Skidder ? Tuning[Tune.SkidderPrice] : Gameplay.Evaluate(type switch {
             FleetVehicleType.Processor => "fleet.processorPrice", FleetVehicleType.Forwarder => "fleet.forwarderPrice",
             FleetVehicleType.Truck => "fleet.truckPrice", _ => throw new ArgumentOutOfRangeException(nameof(type)) });
 

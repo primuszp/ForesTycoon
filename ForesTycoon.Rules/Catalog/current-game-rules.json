@@ -3479,7 +3479,17 @@
           "symbol": "fleet.processorPrice"
         }
       ],
-      "parameters": [],
+      "parameters": [
+        {
+          "name": "Vonszol\u00F3 traktor \u00E1ra",
+          "value": 3000,
+          "unit": "eFt",
+          "key": "SkidderPrice",
+          "min": 0,
+          "max": 10000000,
+          "default": 3000
+        }
+      ],
       "x": 515,
       "y": 30
     },
@@ -3821,6 +3831,24 @@
           "min": 0.02,
           "max": 5,
           "default": 0.4000000059604645
+        },
+        {
+          "name": "Vonszol\u00F3: egy vonszolt rakom\u00E1ny",
+          "value": 2,
+          "unit": "m\u00B3",
+          "key": "SkidderCapacity",
+          "min": 1,
+          "max": 60,
+          "default": 2
+        },
+        {
+          "name": "Vonszol\u00F3: a rakod\u00E1s gyorsas\u00E1ga a forwarder\u00E9hez k\u00E9pest",
+          "value": 2,
+          "unit": "szorz\u00F3",
+          "key": "SkidderHandling",
+          "min": 0.2,
+          "max": 10,
+          "default": 2
         }
       ],
       "x": 25,
@@ -4863,7 +4891,7 @@
       "scope": "Flottaj\u00E1rm\u0171 / v\u00E1llalat",
       "schedule": "Menetben \u00E9s rakod\u00E1sban t\u00F6lt\u00F6tt j\u00E1rm\u0171-id\u0151",
       "execution": "NativeCode",
-      "description": "A g\u00E9p ideje p\u00E9nzbe ker\u00FCl (kezel\u0151, amortiz\u00E1ci\u00F3), az \u00FCzemanyagon \u00E9s a jav\u00EDt\u00E1son fel\u00FCl, am\u00EDg halad, d\u00F6nt vagy rakodik; a v\u00E1rakoz\u00F3, a meghib\u00E1sodott \u00E9s a g\u00E9pudvaron \u00E1ll\u00F3 g\u00E9p nem fizet. Ebb\u0151l ad\u00F3dik, melyik g\u00E9p meddig gazdas\u00E1gos: a processzor 3 m\u00B3-rel csak r\u00F6vid t\u00E1von, a forwarder nagy rakom\u00E1nnyal k\u00F6zepes t\u00E1von, a teheraut\u00F3 \u00FAton messzire. Szakirodalmi viszony\u00EDt\u00E1s: a harveszter g\u00E9p\u00F3r\u00E1ja kb. m\u00E1sf\u00E9lszerese a forwarder\u00E9nek (81 \u00E9s 53 USD/g\u00E9p\u00F3ra, USDA CTL-m\u00E9r\u00E9s); a forwarder 500 m \u00E1tlagos t\u00E1von 16\u201323 m\u00B3/g\u00E9p\u00F3r\u00E1t visz, tov\u00E1bbi 200 m kb. 6%-kal cs\u00F6kkenti (Cadei \u00E9s mtsai 2020); gazdas\u00E1gos kihord\u00E1si t\u00E1vja kb. 600 m, a vonszol\u00E1s\u00E9 kb. 300 m; az optim\u00E1lis forwarderes \u00FAtt\u00E1vols\u00E1g Ausztri\u00E1ban 600\u2013740 m (Ghaffarian \u00E9s mtsai 2007); az \u00E1tlagos k\u00F6zel\u00EDt\u00E9si t\u00E1v az \u00FAtt\u00E1vols\u00E1g negyede (FAO); a harveszteres k\u00F6zel\u00EDt\u0151nyomok 20\u201330 m-re futnak egym\u00E1st\u00F3l (Horv\u00E1th A. L. 2010). A j\u00E1t\u00E9k t\u00E9rk\u00E9pe \u00E9s ideje s\u0171r\u00EDtett, ez\u00E9rt a v\u00E1lt\u00F3pontok az al\u00E1bbi sz\u00E1m\u00EDtott \u00E9rt\u00E9kek; a hangol\u00E1ssal egy\u00FCtt v\u00E1ltoznak.",
+      "description": "A g\u00E9p ideje p\u00E9nzbe ker\u00FCl (kezel\u0151, amortiz\u00E1ci\u00F3), az \u00FCzemanyagon \u00E9s a jav\u00EDt\u00E1son fel\u00FCl, am\u00EDg halad, d\u00F6nt vagy rakodik; a v\u00E1rakoz\u00F3, a meghib\u00E1sodott \u00E9s a g\u00E9pudvaron \u00E1ll\u00F3 g\u00E9p nem fizet. Ebb\u0151l ad\u00F3dik, melyik g\u00E9p meddig gazdas\u00E1gos: a processzor 3 m\u00B3-rel csak r\u00F6vid t\u00E1von, a vonszol\u00F3 traktor olcs\u00F3 g\u00E9pid\u0151vel \u00E9s kis vonszolt rakom\u00E1nnyal a t\u0151 k\u00F6zel\u00E9ben, a forwarder nagy rakom\u00E1nnyal k\u00F6zepes t\u00E1von, a teheraut\u00F3 \u00FAton messzire. Szakirodalmi viszony\u00EDt\u00E1s: a harveszter g\u00E9p\u00F3r\u00E1ja kb. m\u00E1sf\u00E9lszerese a forwarder\u00E9nek (81 \u00E9s 53 USD/g\u00E9p\u00F3ra, USDA CTL-m\u00E9r\u00E9s); a forwarder 500 m \u00E1tlagos t\u00E1von 16\u201323 m\u00B3/g\u00E9p\u00F3r\u00E1t visz, tov\u00E1bbi 200 m kb. 6%-kal cs\u00F6kkenti (Cadei \u00E9s mtsai 2020); gazdas\u00E1gos kihord\u00E1si t\u00E1vja kb. 600 m, a vonszol\u00E1s\u00E9 kb. 300 m; az optim\u00E1lis forwarderes \u00FAtt\u00E1vols\u00E1g Ausztri\u00E1ban 600\u2013740 m (Ghaffarian \u00E9s mtsai 2007); az \u00E1tlagos k\u00F6zel\u00EDt\u00E9si t\u00E1v az \u00FAtt\u00E1vols\u00E1g negyede (FAO); a harveszteres k\u00F6zel\u00EDt\u0151nyomok 20\u201330 m-re futnak egym\u00E1st\u00F3l (Horv\u00E1th A. L. 2010). A j\u00E1t\u00E9k t\u00E9rk\u00E9pe \u00E9s ideje s\u0171r\u00EDtett, ez\u00E9rt a v\u00E1lt\u00F3pontok az al\u00E1bbi sz\u00E1m\u00EDtott \u00E9rt\u00E9kek; a hangol\u00E1ssal egy\u00FCtt v\u00E1ltoznak.",
       "formula": "eFt/m\u00B3 = \u00E1trak\u00E1s \u00D7 g\u00E9pid\u0151 \u00E1ra \u002B t\u00E1v \u00D7 (oda-vissza menetid\u0151 \u00D7 (g\u00E9pid\u0151 \u00E1ra \u002B \u00FCzemanyag)) / rakom\u00E1ny",
       "notes": "",
       "reads": [
@@ -4912,6 +4940,33 @@
         {
           "name": "Forwarder kihord\u00E1sa 30 csemp\u00E9n",
           "value": 5.7,
+          "unit": "eFt/m\u00B3",
+          "key": null,
+          "min": 0,
+          "max": 0,
+          "default": 0
+        },
+        {
+          "name": "Vonszol\u00F3 olcs\u00F3bb a forwardern\u00E9l eddig a t\u00E1vig",
+          "value": 2.5,
+          "unit": "csempe",
+          "key": null,
+          "min": 0,
+          "max": 0,
+          "default": 0
+        },
+        {
+          "name": "Vonszol\u00F3 k\u00F6zel\u00EDt\u00E9se 5 csemp\u00E9n",
+          "value": 3.9,
+          "unit": "eFt/m\u00B3",
+          "key": null,
+          "min": 0,
+          "max": 0,
+          "default": 0
+        },
+        {
+          "name": "Vonszol\u00F3 k\u00F6zel\u00EDt\u00E9se 30 csemp\u00E9n",
+          "value": 20.1,
           "unit": "eFt/m\u00B3",
           "key": null,
           "min": 0,
@@ -4971,6 +5026,15 @@
           "min": 0,
           "max": 5,
           "default": 0.15
+        },
+        {
+          "name": "Vonszol\u00F3 g\u00E9pideje",
+          "value": 0.1,
+          "unit": "eFt/j\u00E1rm\u0171-s",
+          "key": "SkidderHourCost",
+          "min": 0,
+          "max": 5,
+          "default": 0.1
         }
       ],
       "x": 270,

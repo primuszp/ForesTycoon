@@ -100,6 +100,27 @@ public partial class FleetTests
     }
 
     [Fact]
+    public void ASkidderHaulsLikeAForwarderInThreeLogTurnsAndSurvivesASave()
+    {
+        var s = Build();
+        var l = s.Logistics;
+        Assert.True(l.PlaceStack(163));
+        var source = l.StackAt(ForestStack);
+        source.Add(4, 400);
+        l.AddFleetVehicle(l.Depots[0], FleetVehicleType.Skidder);
+        var skidder = l.Machines[^1];
+        Assert.True(skidder.Skidder && skidder.Kind == ForestMachineKind.Forwarder && skidder.Name == "Vonszoló");
+        Assert.True(l.PurchasePrice(FleetVehicleType.Skidder) < l.PurchasePrice(FleetVehicleType.Forwarder));
+        Assert.True(l.AssignForwarder(skidder, source, 163));
+        float most = 0;
+        for (int i = 0; i < 900 && l.StackAt(163).Volume < 3.99f; i++) { Run(s, 1); most = Math.Max(most, skidder.Cargo); }
+        Assert.Equal(4, l.StackAt(163).Volume, 2);
+        Assert.InRange(most, 1.5f, skidder.Capacity + .001f);
+        var copy = Build(stacks: false); copy.Logistics.Restore(l.Capture());
+        Assert.True(copy.Logistics.Machines.Single(m => m.Id == skidder.Id).Skidder);
+    }
+
+    [Fact]
     public void ClosedRetreatHoldsBayUntilRoadReopens()
     {
         var s = Build();

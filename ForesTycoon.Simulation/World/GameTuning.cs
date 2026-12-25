@@ -90,6 +90,7 @@ namespace ForesTycoon
         TrainAcceleration,
         TrainBraking,
         ProcessorHourCost, ForwarderHourCost, TruckHourCost,
+        SkidderCapacity, SkidderHourCost, SkidderPrice, SkidderHandling,
     }
 
     /// <summary>One tunable: which rule it belongs to, how it is shown and the range the game accepts.</summary>
@@ -308,6 +309,13 @@ namespace ForesTycoon
             new(Tune.ProcessorHourCost, "economy.machineTime", "Processzor gépideje", "eFt/jármű-s", 0.3, 0, 5),
             new(Tune.ForwarderHourCost, "economy.machineTime", "Forwarder gépideje", "eFt/jármű-s", 0.2, 0, 5),
             new(Tune.TruckHourCost, "economy.machineTime", "Teherautó gépideje", "eFt/jármű-s", 0.15, 0, 5),
+            // The skidding tractor is the forwarder's cheap small relative. Measured turns are 1.9–3.4 m³, two to four stems
+            // (Balkan and Polish time studies), and it grabs its bunch in one go where the forwarder lifts piece by piece:
+            // quick at the pile, costly over distance.
+            new(Tune.SkidderCapacity, "machine.forwarder", "Vonszoló: egy vonszolt rakomány", "m³", ForestMachine.SkidderCapacity, 1, 60),
+            new(Tune.SkidderHourCost, "economy.machineTime", "Vonszoló gépideje", "eFt/jármű-s", 0.1, 0, 5),
+            new(Tune.SkidderPrice, "fleet.depot", "Vonszoló traktor ára", "eFt", 3000, 0, 10000000),
+            new(Tune.SkidderHandling, "machine.forwarder", "Vonszoló: a rakodás gyorsasága a forwarderéhez képest", "szorzó", 2, 0.2, 10),
         };
 
         private static readonly Dictionary<string, TuningSpec> byId = Specs.ToDictionary(s => s.Id, StringComparer.Ordinal);

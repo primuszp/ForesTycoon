@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -11,6 +11,7 @@ namespace ForesTycoon;
 internal static class MachineModelFile
 {
     internal static string Key(ForestMachineKind kind) => kind == ForestMachineKind.Forwarder ? "forwarder" : "harvester";
+    internal const string Skidder = "skidder";
     internal static string FullPath(string file) => ContentFiles.Find(file);
 
     /// <summary>The bone names of a model, read without its meshes and pictures.</summary>
@@ -33,9 +34,9 @@ internal static class MachineModelFile
         .Order(StringComparer.Ordinal).ToArray();
 
     /// <summary>Null when the model is not installed.</summary>
-    internal static AnimatedGlbModel Load(ForestMachineKind kind, PresentationProfile profile)
+    internal static AnimatedGlbModel Load(string machine, PresentationProfile profile)
     {
-        string machine = Key(kind); var binding = profile.MachineModels[machine];
+        var binding = profile.MachineModels.TryGetValue(machine, out var bound) ? bound : MachineModels.Defaults()[machine];
         if (!File.Exists(FullPath(binding.File))) return null;
         var model = AnimatedGlbModel.Load(FullPath(binding.File));
         var parts = MachineModels.Parts[machine];

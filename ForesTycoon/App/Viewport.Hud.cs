@@ -738,7 +738,7 @@ namespace ForesTycoon
                     ForestMachineState.Unloading => MachineWaitReason(machine) ?? (processor && machine.Target == null ? "lerak az üzemnél" : "lerak a sarangra"),
                     _ => MachineWaitReason(machine) ?? "vár"
                 };
-            HudTheme.IconText(processor ? GameIcon.Harvest : GameIcon.Forwarder, $"{(processor ? "Processzor" : "Forwarder")} #{machine.Id}");
+            HudTheme.IconText(processor ? GameIcon.Harvest : GameIcon.Forwarder, $"{machine.Name} #{machine.Id}");
             ImGui.SameLine();
             StatusLine(machine.Upkeep, home, state, home ? HudTheme.Muted : MachineWaitReason(machine) != null ? HudTheme.AmberAccent : HudTheme.Good);
             if (machine.Cargo > 0.01f)
@@ -924,7 +924,7 @@ namespace ForesTycoon
                 string key = "stall:m" + machine.Id, reason = MachineWaitReason(machine);
                 // Machines share the table with trucks under negative ids.
                 if (!Stalled(-machine.Id - 1, key, reason != null)) continue;
-                string name = machine.Kind == ForestMachineKind.Harvester ? "Processzor" : "Forwarder";
+                string name = machine.Name;
                 AddJournal($"{name} #{machine.Id} · {reason}", HudTheme.AmberAccent, machine.Tile, key);
             }
         }

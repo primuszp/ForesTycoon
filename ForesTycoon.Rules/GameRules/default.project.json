@@ -258,6 +258,10 @@
     "ProcessorHourCost": 0.3,
     "ForwarderHourCost": 0.2,
     "TruckHourCost": 0.15,
+    "SkidderCapacity": 2,
+    "SkidderHandling": 2,
+    "SkidderHourCost": 0.1,
+    "SkidderPrice": 3000,
     "TimberSway": 1,
     "TimberSwayDamping": 0.8,
     "SeasonalForestry": 1,
@@ -35041,6 +35045,94 @@
         "id": "default.world.tuning.TruckHourCost",
         "name": "TruckHourCost",
         "hook": "tuning.TruckHourCost",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.SkidderCapacity",
+        "name": "SkidderCapacity",
+        "hook": "tuning.SkidderCapacity",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.SkidderHourCost",
+        "name": "SkidderHourCost",
+        "hook": "tuning.SkidderHourCost",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.SkidderPrice",
+        "name": "SkidderPrice",
+        "hook": "tuning.SkidderPrice",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.SkidderHandling",
+        "name": "SkidderHandling",
+        "hook": "tuning.SkidderHandling",
         "kind": "world",
         "objectId": null,
         "output": "native",

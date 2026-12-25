@@ -24,6 +24,11 @@ public static class MachineModels
             new("knee_1", "Daruoszlop", "Daru: forgás"), new("knee_2", "Főgém", "Daru: emelés"), new("knee_3", "Külső gém", "Daru: kinyúlás"),
             new("knee_4", "Függesztés a gém végén", "Daru: függőlegesen tartja a markolót"), new("knee_5", "Forgató a markoló felett", "Daru: a rönk iránya és kilengése"),
             new("calw.L", "Bal markolókar", "Daru: megfogás", "claw.L", "claw_L"), new("claw,R", "Jobb markolókar", "Daru: megfogás", "claw.R", "claw_R") },
+        // The skidding tractor carries the forwarder's crane on a rigid frame: no rear unit, the stems drag behind it.
+        ["skidder"] = new ModelPart[] {
+            new("knee_1", "Daruoszlop", "Daru: forgás"), new("knee_2", "Főgém", "Daru: emelés"), new("knee_3", "Külső gém", "Daru: kinyúlás"),
+            new("knee_4", "Függesztés a gém végén", "Daru: függőlegesen tartja a markolót"), new("knee_5", "Forgató a markoló felett", "Daru: a rönk iránya és kilengése"),
+            new("calw.L", "Bal markolókar", "Daru: megfogás", "claw.L", "claw_L"), new("claw,R", "Jobb markolókar", "Daru: megfogás", "claw.R", "claw_R") },
         ["harvester"] = new ModelPart[] {
             new("knee_1", "Főgém", "Gém: nyúlás a fához"), new("knee_2", "Külső gém", "Gém: nyúlás a fához"),
             new("knee_3", "Fejfüggesztés", "Gém: a fej tartása"), new("knee_4", "Processzorfej", "Megfogás, vágás, döntés"),
@@ -31,7 +36,8 @@ public static class MachineModels
             new("disk.L", "Bal előtoló görgő", "Áthúzás a fejen", "disk_L"), new("disk.R", "Jobb előtoló görgő", "Áthúzás a fejen", "disk_R") } };
 
     public static Dictionary<string, MachineModelBinding> Defaults() => new(StringComparer.Ordinal) {
-        ["forwarder"] = new() { File = "Assets/Licensed/forwarder.glb" }, ["harvester"] = new() { File = "Assets/Licensed/harvester.glb" } };
+        ["forwarder"] = new() { File = "Assets/Licensed/forwarder.glb" }, ["harvester"] = new() { File = "Assets/Licensed/harvester.glb" },
+        ["skidder"] = new() { File = "Assets/Licensed/skidder.glb" } };
 
     /// <summary>The bone index that plays each part of a machine, −1 where the model has none.</summary>
     public static int[] Pair(string machine, MachineModelBinding binding, IReadOnlyList<string> bones)
@@ -45,7 +51,9 @@ public static class MachineModels
 
     internal static void Validate(Dictionary<string, MachineModelBinding> models)
     {
-        if (models == null || models.Count != Parts.Count || models.Keys.Any(key => !Parts.ContainsKey(key))) throw new InvalidDataException("Ismeretlen vagy hiányzó gépmodellkötés.");
+        if (models == null || models.Keys.Any(key => !Parts.ContainsKey(key))) throw new InvalidDataException("Ismeretlen vagy hiányzó gépmodellkötés.");
+        // A project saved before a machine existed gets that machine's usual model.
+        foreach (var (machine, model) in Defaults()) models.TryAdd(machine, model);
         foreach (var (machine, model) in models) {
             if (model?.Bones == null) throw new InvalidDataException("Hibás gépmodellkötés: " + machine);
             PresentationBindings.ValidateAssetPath(model.File, ".glb");

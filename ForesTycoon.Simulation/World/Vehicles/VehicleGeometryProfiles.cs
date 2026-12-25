@@ -43,7 +43,11 @@ internal static class VehicleGeometryProfiles
             V(Tune.TruckSteerRate) * Degrees, axles.ToArray(), trailers.ToArray());
     }
 
-    internal static RigProfile Machine(GameTuning tuning, ForestMachineKind kind)
+    /// <summary>The skidding tractor's two axles, metres apart. shortcut: read off the bought tractor model, make it a tunable when another model is bound.</summary>
+    private const double SkidderWheelbase = 2.5;
+
+    /// <summary>A skidder is the forwarder's rig with the tractor's two axles in front; its rear unit is the dragged load.</summary>
+    internal static RigProfile Machine(GameTuning tuning, ForestMachineKind kind, bool skidder = false)
     {
         bool forwarder = kind == ForestMachineKind.Forwarder;
         double V(Tune f, Tune p) => tuning[forwarder ? f : p];
@@ -58,7 +62,8 @@ internal static class VehicleGeometryProfiles
             return new(SteeringGeometry.Axle, length, 0, tuning[Tune.ProcessorMaxSteer] * Degrees,
                 tuning[Tune.ProcessorSteerRate] * Degrees, axles.ToArray(), []);
         }
-        Group(axles, "front", 0, 0, (int)Math.Round(V(Tune.ForwarderFrontAxles, Tune.ProcessorFrontAxles)), spacing, track, radius);
+        if (skidder) Group(axles, "front", 0, 0, 2, SkidderWheelbase, track, radius);
+        else Group(axles, "front", 0, 0, (int)Math.Round(V(Tune.ForwarderFrontAxles, Tune.ProcessorFrontAxles)), spacing, track, radius);
         Group(axles, "rear", 1, 0, (int)Math.Round(V(Tune.ForwarderRearAxles, Tune.ProcessorRearAxles)), spacing, track, radius);
         return new(SteeringGeometry.Articulated, V(Tune.ForwarderFrontLength, Tune.ProcessorFrontLength),
             V(Tune.ForwarderRearLength, Tune.ProcessorRearLength), V(Tune.ForwarderMaxSteer, Tune.ProcessorMaxSteer) * Degrees,

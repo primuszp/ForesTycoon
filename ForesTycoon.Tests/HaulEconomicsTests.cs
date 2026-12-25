@@ -20,6 +20,17 @@ public sealed class HaulEconomicsTests
     }
 
     [Fact]
+    public void TheSkidderIsCheapNearThePileAndTheForwarderOverDistance()
+    {
+        double change = HaulEconomics.SkidderPaysUpToTiles(T);
+        Assert.InRange(change, 1, 8);   // a short drag, not the estate
+        Assert.True(HaulEconomics.Skidder(T, 1) < HaulEconomics.Forwarder(T, 1));
+        Assert.True(HaulEconomics.Skidder(T, 12) > HaulEconomics.Forwarder(T, 12));
+        // Two to four stems a turn (measured 1.9–3.4 m³), and far cheaper to buy than the forwarder.
+        Assert.InRange(T[Tune.SkidderCapacity] / ForwarderLoading.LogVolume, 2, 4.01);
+    }
+
+    [Fact]
     public void ARoadPaysOnlyAfterEnoughTimberAndADearerRoadNeedsMore()
     {
         double dirt = HaulEconomics.RoadPaysFromVolume(T, RoadPaving.Dirt), macadam = HaulEconomics.RoadPaysFromVolume(T, RoadPaving.Macadam);

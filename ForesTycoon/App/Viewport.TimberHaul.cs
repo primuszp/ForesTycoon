@@ -252,7 +252,7 @@ sealed partial class Viewport
         foreach (var t in haulOwner.Trucks)
             Carrier(FleetVehicleType.Truck,t.Id,t.Phase == TruckPhase.Parked ? "szabad" : "fuvarban");
         foreach (var m in haulOwner.Machines)
-            if (!order.Direct && m.Kind == ForestMachineKind.Forwarder) Carrier(FleetVehicleType.Forwarder,m.Id,m.Working ? "fuvarban" : "szabad");
+            if (!order.Direct && m.Kind == ForestMachineKind.Forwarder) Carrier(FleetVehicleType.Forwarder,m.Id,m.Working ? "fuvarban" : "szabad",m.Skidder ? "Vonszoló" : null);
         if (order.Carrier == FleetVehicleType.Truck && haulOwner.Trucks.Count > 1) {
             ImGui.SeparatorText("További rönkszállítók");
             foreach (var t in haulOwner.Trucks) {
@@ -263,8 +263,8 @@ sealed partial class Viewport
                 ImGui.EndDisabled();
             }
         }
-        void Carrier(FleetVehicleType kind, int id, string state) {
-            if (ImGui.Selectable($"{HaulCarrierName(kind)} #{id} · {state}",order.Carrier == kind && order.CarrierId == id)) {
+        void Carrier(FleetVehicleType kind, int id, string state, string name = null) {
+            if (ImGui.Selectable($"{name ?? HaulCarrierName(kind)} #{id} · {state}",order.Carrier == kind && order.CarrierId == id)) {
                 haulDraft.SelectCarrier(kind,id); ForgetHaulCheck();
             }
         }

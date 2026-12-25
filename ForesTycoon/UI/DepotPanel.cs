@@ -68,7 +68,7 @@ internal static class DepotPanel
             // Forest machines sell nothing: their row is what the extraction cost and how far it carried.
             foreach (var m in fleet.Machines) {
                 var a = m.Ledger;
-                string name = $"{(m.Kind == ForestMachineKind.Harvester ? "Processzor" : "Forwarder")} #{m.Id} · közelítés";
+                string name = $"{m.Name} #{m.Id} · közelítés";
                 ImGui.TextColored(HudTheme.Muted, a.Moved > 0
                     ? $"{name} · {a.Moved:0.#} m³ · átlag {a.MeanCarry * fleet.TileMetres:0} m · {a.Cost / a.Moved:0.#} eFt/m³"
                     : $"{name} · idén még nem hordott · költség {a.Cost:N0} eFt");
@@ -83,12 +83,12 @@ internal static class DepotPanel
         }
         foreach (var depot in world.Logistics.Depots) {
             if (!ImGui.TreeNode($"Gépbeszerzés és szerviz · telephely #{depot.TileId}")) continue;
-            foreach (var (type, name) in new[] { (FleetVehicleType.Processor, "Processzor"), (FleetVehicleType.Forwarder, "Kihordó"), (FleetVehicleType.Truck, "Rönkszállító"), (FleetVehicleType.FireTruck, "Tűzoltóautó") })
+            foreach (var (type, name) in new[] { (FleetVehicleType.Processor, "Processzor"), (FleetVehicleType.Forwarder, "Kihordó"), (FleetVehicleType.Skidder, "Vonszoló traktor"), (FleetVehicleType.Truck, "Rönkszállító"), (FleetVehicleType.FireTruck, "Tűzoltóautó") })
                 if (ImGui.SmallButton($"{name} vásárlása · {world.Logistics.PurchasePrice(type):N0} eFt"))
                     world.QueuePurchase(depot.TileId, type);
             foreach (var m in world.Logistics.Machines)
                 if (m.Home == depot) {
-                    Service(m.Id, false, m.Kind == ForestMachineKind.Harvester ? "Processzor" : "Kihordó", m.Upkeep);
+                    Service(m.Id, false, m.Kind == ForestMachineKind.Harvester ? "Processzor" : m.Skidder ? "Vonszoló" : "Kihordó", m.Upkeep);
                     if (m.LastLoadedRoute is { } route && ImGui.TreeNode($"Legutóbbi rakott út · #{m.Id}")) {
                         ImGui.TextWrapped($"Indulás #{route.From}, érkezés #{route.To} · {route.Cargo:F1} m³");
                         ImGui.TextWrapped($"Választott ág · köztes csempe #{route.Via} · {Estimate(route.Selected)}");

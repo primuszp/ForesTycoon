@@ -16,6 +16,16 @@ namespace ForesTycoon
         /// <summary>The forwarder's leg: loading from a pile, the trip and unloading.</summary>
         internal static double Forwarder(GameTuning t, double tiles) => ForwarderHandling(t) + ForwarderPerTile(t) * tiles;
 
+        /// <summary>The skidding tractor's leg: the forwarder's work with a small dragged load and a cheap hour.</summary>
+        internal static double Skidder(GameTuning t, double tiles) => SkidderHandling(t) + ForwarderPerTile(t, Tune.SkidderHourCost, Tune.SkidderCapacity) * tiles;
+
+        /// <summary>Up to this many tiles the skidder is the cheaper of the two; beyond it the forwarder's big load wins.</summary>
+        internal static double SkidderPaysUpToTiles(GameTuning t)
+        {
+            double lost = ForwarderPerTile(t, Tune.SkidderHourCost, Tune.SkidderCapacity) - ForwarderPerTile(t), saved = ForwarderHandling(t) - SkidderHandling(t);
+            return lost > 0 ? Math.Max(0, saved / lost) : double.PositiveInfinity;
+        }
+
         /// <summary>The truck's leg on a road of the given paving. shortcut: time only, the truck's fuel comes from its engine model; add it when the estimate has to match the ledger.</summary>
         internal static double Truck(GameTuning t, double tiles, RoadSurface surface) =>
             (TruckLoadSeconds + TruckUnloadSeconds) / Vehicle.StandardCapacity * t[Tune.TruckHourCost] + TruckPerTile(t, surface) * tiles;
@@ -40,12 +50,14 @@ namespace ForesTycoon
         private static double ProcessorPerTile(GameTuning t) =>
             2 / t[Tune.HarvesterSpeed] * (t[Tune.ProcessorHourCost] + (t[Tune.FuelDriving] + t[Tune.FuelDrivingLoaded]) / 2 * t[Tune.DieselPrice]) / t[Tune.ProcessorCapacity];
 
-        private static double ForwarderPerTile(GameTuning t) =>
-            ((t[Tune.ForwarderHourCost] + t[Tune.FuelDriving] * t[Tune.DieselPrice]) / t[Tune.ForwarderSpeed] +
-             (t[Tune.ForwarderHourCost] + t[Tune.FuelDrivingLoaded] * t[Tune.DieselPrice]) / t[Tune.ForwarderLoadedSpeed]) / t[Tune.ForwarderCapacity];
+        private static double ForwarderPerTile(GameTuning t, Tune hour = Tune.ForwarderHourCost, Tune capacity = Tune.ForwarderCapacity) =>
+            ((t[hour] + t[Tune.FuelDriving] * t[Tune.DieselPrice]) / t[Tune.ForwarderSpeed] +
+             (t[hour] + t[Tune.FuelDrivingLoaded] * t[Tune.DieselPrice]) / t[Tune.ForwarderLoadedSpeed]) / t[capacity];
 
-        private static double ForwarderHandling(GameTuning t) =>
-            (1 / t[Tune.ForwarderLoadRate] + 1 / t[Tune.ForwarderUnloadRate]) * (t[Tune.ForwarderHourCost] + t[Tune.FuelCrane] * t[Tune.DieselPrice]);
+        private static double ForwarderHandling(GameTuning t, Tune hour = Tune.ForwarderHourCost) =>
+            (1 / t[Tune.ForwarderLoadRate] + 1 / t[Tune.ForwarderUnloadRate]) * (t[hour] + t[Tune.FuelCrane] * t[Tune.DieselPrice]);
+
+        private static double SkidderHandling(GameTuning t) => ForwarderHandling(t, Tune.SkidderHourCost) / t[Tune.SkidderHandling];
 
         private static double TruckPerTile(GameTuning t, RoadSurface surface) =>
             2 / (TruckCruise * VehicleDynamics.SurfacePace(surface)) * t[Tune.TruckHourCost] / Vehicle.StandardCapacity;

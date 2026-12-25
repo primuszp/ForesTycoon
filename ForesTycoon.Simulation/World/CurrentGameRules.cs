@@ -320,13 +320,16 @@ namespace ForesTycoon
                 "vehicle.fuel|machine.fuel|economy.fuelFactor", "economy.runningCosts", "A tényleges fogyasztás és a kopási szorzó alapján költséget számol; a modellnek jelenleg nincs külön üzemanyagkészlete.", "költség += liter × dízelár");
             var hours = Add("economy.machineTime", "Gépidő ára és gazdaságos hordási táv", "Gazdaság", "Flottajármű / vállalat", "Menetben és rakodásban töltött jármű-idő",
                 "ForesTycoon.Simulation/World/Cargo/HaulEconomics.cs", "HaulEconomics", "machine.work|fleet.state|vehicle.time", "economy.runningCosts",
-                "A gép ideje pénzbe kerül (kezelő, amortizáció), az üzemanyagon és a javításon felül, amíg halad, dönt vagy rakodik; a várakozó, a meghibásodott és a gépudvaron álló gép nem fizet. Ebből adódik, melyik gép meddig gazdaságos: a processzor 3 m³-rel csak rövid távon, a forwarder nagy rakománnyal közepes távon, a teherautó úton messzire. " +
+                "A gép ideje pénzbe kerül (kezelő, amortizáció), az üzemanyagon és a javításon felül, amíg halad, dönt vagy rakodik; a várakozó, a meghibásodott és a gépudvaron álló gép nem fizet. Ebből adódik, melyik gép meddig gazdaságos: a processzor 3 m³-rel csak rövid távon, a vonszoló traktor olcsó gépidővel és kis vonszolt rakománnyal a tő közelében, a forwarder nagy rakománnyal közepes távon, a teherautó úton messzire. " +
                 "Szakirodalmi viszonyítás: a harveszter gépórája kb. másfélszerese a forwarderének (81 és 53 USD/gépóra, USDA CTL-mérés); a forwarder 500 m átlagos távon 16–23 m³/gépórát visz, további 200 m kb. 6%-kal csökkenti (Cadei és mtsai 2020); gazdaságos kihordási távja kb. 600 m, a vonszolásé kb. 300 m; az optimális forwarderes úttávolság Ausztriában 600–740 m (Ghaffarian és mtsai 2007); az átlagos közelítési táv az úttávolság negyede (FAO); a harveszteres közelítőnyomok 20–30 m-re futnak egymástól (Horváth A. L. 2010). A játék térképe és ideje sűrített, ezért a váltópontok az alábbi számított értékek; a hangolással együtt változnak.",
                 "eFt/m³ = átrakás × gépidő ára + táv × (oda-vissza menetidő × (gépidő ára + üzemanyag)) / rakomány");
             Param(hours, "Forwarder megéri a rakástól ekkora távon túl", Math.Round(HaulEconomics.ForwarderPaysFromTiles(tuning), 1), "csempe");
             Param(hours, "Processzor hordása 10 csempén", Math.Round(HaulEconomics.Processor(tuning, 10), 1), "eFt/m³");
             Param(hours, "Forwarder kihordása 10 csempén", Math.Round(HaulEconomics.Forwarder(tuning, 10), 1), "eFt/m³");
             Param(hours, "Forwarder kihordása 30 csempén", Math.Round(HaulEconomics.Forwarder(tuning, 30), 1), "eFt/m³");
+            Param(hours, "Vonszoló olcsóbb a forwardernél eddig a távig", Math.Round(HaulEconomics.SkidderPaysUpToTiles(tuning), 1), "csempe");
+            Param(hours, "Vonszoló közelítése 5 csempén", Math.Round(HaulEconomics.Skidder(tuning, 5), 1), "eFt/m³");
+            Param(hours, "Vonszoló közelítése 30 csempén", Math.Round(HaulEconomics.Skidder(tuning, 30), 1), "eFt/m³");
             Param(hours, "Teherautó 30 csempén makadámon", Math.Round(HaulEconomics.Truck(tuning, 30, RoadSurface.Gravel), 1), "eFt/m³");
             Param(hours, "Kiszállítóút megtérül ennyi fa után", Math.Round(HaulEconomics.RoadPaysFromVolume(tuning, RoadPaving.Dirt)), "m³/csempe");
             Param(hours, "Makadámút megtérül ennyi fa után", Math.Round(HaulEconomics.RoadPaysFromVolume(tuning, RoadPaving.Macadam)), "m³/csempe");

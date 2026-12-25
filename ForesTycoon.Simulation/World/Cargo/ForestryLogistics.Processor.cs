@@ -115,7 +115,7 @@ partial class ForestryLogistics
         // Once the first bay is full, approach subsequent bays from their far end.
         float end = slot.X == 0 ? -1 : 1;
         var facing = (normal - along * (end * .08f)).Normalized();
-        var profile = machine.Kinematics?.Profile ?? VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind);
+        var profile = machine.Kinematics?.Profile ?? VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind, machine.Skidder);
         float offset = profile.Steering == SteeringGeometry.Axle ? (float)profile.FrontLength * .5f : 0;
         var axle = centre + (along * (slot.X + end * TimberHandlingPose.SwingRadius)
             + new Vector2(-along.Y, along.X) * slot.Y - facing * (TimberHandlingPose.Shoulder + offset)) * ToolScale;
@@ -153,7 +153,7 @@ partial class ForestryLogistics
             terrain.TryGetTileCenter(machine.Tile, out var centre);
             var axle = new PlanPoint(centre.X / scale, centre.Y / scale);
             var to = at - axle;
-            machine.SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind),
+            machine.SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind, machine.Skidder),
                 axle, Math.Atan2(to.Y, to.X)));
             machine.PreviousRigPose = machine.Kinematics.CapturePresentation();
         }
