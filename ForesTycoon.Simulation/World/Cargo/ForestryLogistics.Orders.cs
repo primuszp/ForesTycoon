@@ -51,14 +51,9 @@ namespace ForesTycoon
         }
         internal IEnumerable<int> CheckProcessorStackWork(ForestMachine machine, int tile, WorkResult<string> result)
         {
-            var stack = StackAt(tile);
-            if (stack == null && MillAt(tile) == null) { result.Value = "Ez nem sarang. A processzort egy sarang helyére küldd: oda hordja a fát."; yield break; }
-            var drop = ProcessorDrop(stack, tile);
-            var path = new WorkResult<int[]>();
-            foreach (int unit in FindPathWork(null, OrderOrigin(machine), drop.Contains, path, agent: machine)) yield return unit;
-            if (path.Value == null) { result.Value = ProcessorAccessHint; yield break; }
-            foreach (int unit in FindPathWork(null, path.Value[^1], t => DesignatedTimber(t) > 0, path, agent: machine)) yield return unit;
-            result.Value = MachineOrderRejection(machine, stack, stack == null, path.Value != null);
+            var check = new WorkResult<(string Problem, bool HasTimber)>();
+            foreach (int unit in CheckProcessorOrderWork(machine, StackAt(tile), tile, check)) yield return unit;
+            result.Value = check.Value.Problem;
         }
 
         internal string CheckSource(int tile, bool truck, int vehicleTile, ForestMachine machine = null, FleetTruck unit = null)

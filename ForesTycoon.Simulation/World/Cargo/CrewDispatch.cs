@@ -15,7 +15,9 @@ partial class ForestryLogistics
     /// <summary>A landing further than this from the felling is not reused: a new one goes beside the nearest road or trail.</summary>
     private const int CrewLandingReach = 8;
 
-    private ForestMachine WorkingProcessor => Machines.Find(m => m.Kind == ForestMachineKind.Harvester && m.Working && !m.HomeRequested);
+    // A processor carrying straight to a mill has no stack and needs no crew behind it.
+    private ForestMachine WorkingProcessor => Machines.Find(m => m.Kind == ForestMachineKind.Harvester && m.Target != null && !m.HomeRequested);
+    private ForestMachine FreeMachine(ForestMachineKind kind) => Machines.Find(m => m.Kind == kind && !m.Working && !m.HomeRequested && !m.Upkeep.Broken);
     private FleetTruck FreeTruck => Trucks.Find(t => t.Phase == TruckPhase.Parked && t.Source == null && !t.Upkeep.Broken);
 
     /// <summary>A marked felling no processor works for: the estate offers it a crew. Further crews are sent from the fleet list.</summary>
@@ -23,10 +25,9 @@ partial class ForestryLogistics
 
     /// <summary>The crew went out while every truck was busy, and one stands free now: the same order sends it.</summary>
     internal bool LandingAwaitsTruck => CrewLanding is { } landing && FreeTruck != null && !Carried(landing) && Mills.Exists(TakesTimber);
-    private ForestMachine FreeForwarder => Machines.Find(m => m.Kind == ForestMachineKind.Forwarder && !m.Working && !m.HomeRequested && !m.Upkeep.Broken);
+    private ForestMachine FreeForwarder => FreeMachine(ForestMachineKind.Forwarder);
     /// <summary>The processor piles beside a trail, nothing clears the pile, and a forwarder stands free: the same order sends it.</summary>
     internal bool PileAwaitsForwarder => WorkingProcessor?.Target is { } pile && IsForestPile(pile) && !Carried(pile) && FreeForwarder != null;
-    private bool IsForestPile(TimberStack stack) => terrain.HasNetworkDock(stack.Tile) && !IsRoadLanding(stack.Tile);
     /// <summary>The stack the crew's truck serves: the processor's own beside a road, else the one its forwarder carries to.</summary>
     private TimberStack CrewLanding => WorkingProcessor?.Target is not { } pile ? null : !IsForestPile(pile) ? pile
         : Machines.Find(m => m.Source == pile) is { } forwarder ? StackAt(forwarder.Destination) : null;
@@ -40,10 +41,10 @@ partial class ForestryLogistics
         var carrier = new WorkResult<string>();
         if (PileAwaitsForwarder) {
             var pile = WorkingProcessor.Target;
-            var upper = new WorkResult<TimberStack>();
+            var upper = new WorkResult<(TimberStack Landing, bool Placed)>();
             foreach (int unit in UpperLandingWork(pile, upper)) yield return unit;
-            if (upper.Value == null) { Status = NoUpperLanding; yield break; }
-            foreach (int unit in SendCrewForwarderWork(pile, upper.Value, carrier)) yield return unit;
+            if (upper.Value.Landing == null) yield break;
+            foreach (int unit in SendCrewForwarderWork(pile, upper.Value.Landing, upper.Value.Placed, carrier)) yield return unit;
             Status = $"{StackName(pile)} · {carrier.Value}.";
             yield break;
         }
@@ -56,18 +57,16 @@ partial class ForestryLogistics
         var site = Sites.Find(s => Array.IndexOf(s.Tiles, tile) >= 0);
         if (site == null && CompartmentAt(tile) is { } parcel) site = Sites.Find(s => s.CompartmentNumber == parcel.Number);
         if (site == null) { Status = "Itt nincs kijelölt kitermelés."; yield break; }
-        var processor = Machines.Find(m => m.Kind == ForestMachineKind.Harvester && !m.Working && !m.HomeRequested && !m.Upkeep.Broken);
+        var processor = FreeMachine(ForestMachineKind.Harvester);
         if (processor == null) { Status = "Nincs szabad processzor a gépudvaron: vegyél egyet a telephelyen, vagy várd meg, amíg a másik munka véget ér."; yield break; }
         int centre = site.Tiles[site.Tiles.Length / 2];
         double Distance(int other) => terrain.TryGetTileCenter(centre, out var a) && terrain.TryGetTileCenter(other, out var b) ? (b - a).Length : double.MaxValue;
         var stack = Stacks.Where(s => Distance(s.Tile) <= CrewLandingReach * terrain.TileWidth).MinBy(s => Distance(s.Tile));
         bool placed = stack == null;
         if (placed) {
-            int best = -1;
-            for (int t = 0; t < terrain.Tiles.Count; t++) {
-                if (CanPlaceStack(t) && (best < 0 || Distance(t) < Distance(best))) best = t;
-                if ((t & 63) == 0) yield return 1;
-            }
+            var nearest = new WorkResult<int>();
+            foreach (int unit in NearestStackTileWork(Distance, CanPlaceStack, nearest)) yield return unit;
+            int best = nearest.Value;
             if (best < 0 || !PlaceStack(best)) { Status = "Nincs hely sarangnak út vagy közelítő nyom mellett. Építs utat a vágás közelébe."; yield break; }
             stack = StackAt(best);
         }
@@ -76,14 +75,13 @@ partial class ForestryLogistics
         foreach (int unit in FindPathWork(null, stack.Tile, t => Array.IndexOf(site.Tiles, t) >= 0 && DesignatedTimber(t) > 0, reach, agent: processor)) yield return unit;
         // Beside a trail the pile is the forwarder's: the truck's landing goes where the trail meets the road.
         TimberStack landing = stack;
-        int stacksBefore = Stacks.Count;
+        bool landingPlaced = false;
         if (reach.Value != null && IsForestPile(stack)) {
-            var upper = new WorkResult<TimberStack>();
+            var upper = new WorkResult<(TimberStack Landing, bool Placed)>();
             foreach (int unit in UpperLandingWork(stack, upper)) yield return unit;
-            if (upper.Value == null) { if (placed) RemoveStack(stack.Tile); Status = NoUpperLanding; yield break; }
-            landing = upper.Value;
+            if (upper.Value.Landing == null) { if (placed) RemoveStack(stack.Tile); yield break; }
+            (landing, landingPlaced) = upper.Value;
         }
-        bool landingPlaced = landing != stack && Stacks.Count > stacksBefore;
         var sent = new WorkResult<bool>();
         if (reach.Value != null) foreach (int unit in AssignProcessorWork(processor, stack, sent)) yield return unit;
         if (!sent.Value) {
@@ -93,7 +91,7 @@ partial class ForestryLogistics
             yield break;   // otherwise the status says what keeps the processor from the landing
         }
         if (landing == stack) foreach (int unit in SendCrewTruckWork(stack, carrier)) yield return unit;
-        else foreach (int unit in SendCrewForwarderWork(stack, landing, carrier)) yield return unit;
+        else foreach (int unit in SendCrewForwarderWork(stack, landing, landingPlaced, carrier)) yield return unit;
         int carry = reach.Value.Length - 1;
         string far = carry <= ProcessorCarryTiles ? "" :
             $" A processzor {carry * terrain.TileWidth / Engine.WorldScale.MetresToWorld:0} m-t hord a rakásig: közelebb húzott közelítőnyom vagy út rövidítené.";
@@ -102,30 +100,40 @@ partial class ForestryLogistics
 
     /// <summary>Further than this the processor's small bunk makes the carry dear; the crew says so, and goes.</summary>
     private const int ProcessorCarryTiles = 5;
-    private const string NoUpperLanding = "A közelítőnyom torkolatánál nincs hely felső rakodónak az út mellett. Tisztíts helyet az út mellett, aztán indítsd újra a brigádot.";
+
+    // The free tile nearest by the caller's measure where a stack may stand; -1 when there is none.
+    private IEnumerable<int> NearestStackTileWork(Func<int, double> distance, Func<int, bool> fits, WorkResult<int> result)
+    {
+        result.Value = -1;
+        for (int t = 0; t < terrain.Tiles.Count; t++) {
+            if (distance(t) < (result.Value < 0 ? double.MaxValue : distance(result.Value)) && fits(t)) result.Value = t;
+            if ((t & 63) == 0) yield return 1;
+        }
+    }
 
     // Where the pile's trail runs into a road, the nearest landing a truck reaches: one that stands there, or a new one.
-    private IEnumerable<int> UpperLandingWork(TimberStack pile, WorkResult<TimberStack> result)
+    private IEnumerable<int> UpperLandingWork(TimberStack pile, WorkResult<(TimberStack Landing, bool Placed)> result)
     {
         var path = new WorkResult<int[]>();
         foreach (int dock in DestinationDocks(pile.Tile)) {
             foreach (int unit in FindPathWork(null, dock, terrain.IsRoadTile, path, networkOnly: true)) yield return unit;
             if (path.Value != null) break;
         }
-        if (path.Value == null || !terrain.TryGetTileCenter(path.Value[^1], out var junction)) yield break;
+        if (path.Value == null || !terrain.TryGetTileCenter(path.Value[^1], out var junction)) {
+            Status = "Az erdei rakás nyoma nem ér ki útra. Kösd a közelítőnyomot úthoz, aztán indítsd újra a brigádot.";
+            yield break;
+        }
         double reach = CrewLandingReach * terrain.TileWidth;
         double Distance(int tile) => terrain.TryGetTileCenter(tile, out var at) ? (at - junction).Length : double.MaxValue;
-        result.Value = Stacks.Where(s => s != pile && Distance(s.Tile) <= reach && IsRoadLanding(s.Tile)).MinBy(s => Distance(s.Tile));
-        if (result.Value != null) yield break;
-        int best = -1;
-        for (int t = 0; t < terrain.Tiles.Count; t++) {
-            if (Distance(t) <= reach && (best < 0 || Distance(t) < Distance(best)) && CanPlaceStack(t) && IsRoadLanding(t)) best = t;
-            if ((t & 63) == 0) yield return 1;
-        }
-        if (best >= 0 && PlaceStack(best)) result.Value = StackAt(best);
+        result.Value = (Stacks.Where(s => s != pile && Distance(s.Tile) <= reach && IsRoadLanding(s.Tile)).MinBy(s => Distance(s.Tile)), false);
+        if (result.Value.Landing != null) yield break;
+        var nearest = new WorkResult<int>();
+        foreach (int unit in NearestStackTileWork(Distance, t => Distance(t) <= reach && CanPlaceStack(t) && IsRoadLanding(t), nearest)) yield return unit;
+        if (nearest.Value >= 0 && PlaceStack(nearest.Value)) result.Value = (StackAt(nearest.Value), true);
+        else Status = "A közelítőnyom torkolatánál nincs hely felső rakodónak az út mellett. Tisztíts helyet az út mellett, aztán indítsd újra a brigádot.";
     }
 
-    private IEnumerable<int> SendCrewForwarderWork(TimberStack pile, TimberStack landing, WorkResult<string> result)
+    private IEnumerable<int> SendCrewForwarderWork(TimberStack pile, TimberStack landing, bool landingPlaced, WorkResult<string> result)
     {
         var forwarder = FreeForwarder;
         if (forwarder == null) {
@@ -134,7 +142,11 @@ partial class ForestryLogistics
         }
         var sent = new WorkResult<bool>();
         foreach (int unit in AssignForwarderWork(forwarder, pile, landing.Tile, sent)) yield return unit;
-        if (!sent.Value) { result.Value = "a forwarder nem indult: " + Status; yield break; }
+        if (!sent.Value) {
+            if (landingPlaced) RemoveStack(landing.Tile);   // no orphan landing a forwarder cannot reach
+            result.Value = "a forwarder nem indult: " + Status;
+            yield break;
+        }
         var truck = new WorkResult<string>();
         foreach (int unit in SendCrewTruckWork(landing, truck)) yield return unit;
         result.Value = $"#{forwarder.Id} forwarder → {StackName(landing)} · {truck.Value}";

@@ -179,7 +179,7 @@ namespace ForesTycoon
             if (plan.Problem != null) { Status = plan.Problem; yield break; }
             foreach (int unit in StartTruckOrderWork(truck, source, destination, mill, plan.Delivery, plan.TruckApproach)) yield return unit;
             Status = (mill ? "A rönkszállító a sarangtól a malomba fuvaroz." : "A rönkszállító áthordja a sarangot.") +
-                (terrain.HasNetworkDock(source.Tile) && !IsRoadLanding(source.Tile) ? " Közelítőnyomon a teherautó lassú és rongálja a nyomot: forwarderrel a felső rakodóig olcsóbb." : "");
+                (IsForestPile(source) ? " Közelítőnyomon a teherautó lassú és rongálja a nyomot: forwarderrel a felső rakodóig olcsóbb." : "");
             result.Value = true;
         }
 

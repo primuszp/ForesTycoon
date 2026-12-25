@@ -34,6 +34,7 @@ namespace ForesTycoon
             return saved > 0 ? (RoadCosts.Build(paving, t) - t[Tune.TrailCost]) / saved : double.PositiveInfinity;
         }
 
+        // shortcut: the truck's crane times and cruise speed are repeated here, read them from the vehicle model once it names them
         private const double TruckLoadSeconds = 32, TruckUnloadSeconds = 12, TruckCruise = 1.5;
 
         private static double ProcessorPerTile(GameTuning t) =>

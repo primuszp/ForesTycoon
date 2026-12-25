@@ -289,6 +289,10 @@ public sealed class CrewDispatchTests
         var l = world.Logistics;
         MarkFelling(world);
         var processor = l.Machines.Single(m => m.Kind == ForestMachineKind.Harvester);
+        // A works that stands still takes no logs: the order is refused, like a forwarder's or a truck's.
+        l.Mills[0].Works = new() { MaterialNeeded = 1 };
+        Assert.Equal(ForestryLogistics.WoodRejected, l.CheckProcessorStack(processor, l.Mills[0].TileId));
+        l.Mills[0].Works = null;
         Assert.Null(l.CheckProcessorStack(processor, l.Mills[0].TileId));
         world.QueueSendVehicle(processor.Id, l.Mills[0].TileId, -1, false);
         world.ExecutePendingCommands();

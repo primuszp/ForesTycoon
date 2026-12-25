@@ -119,6 +119,7 @@ namespace ForesTycoon
         /// <summary>Handles wood right now, rather than waiting beside a full or an empty stack.</summary>
         internal bool Transferring => State is ForestMachineState.Loading or ForestMachineState.Unloading &&
             (Kind == ForestMachineKind.Forwarder ? LogCycleDuration > 0 : Cargo != cargoAtTickStart);
+        internal bool AtHome => Home != null && State == ForestMachineState.Parked && Tile == Home.TileId;
         internal bool Working => Source != null || (Kind == ForestMachineKind.Harvester && (Target != null || Destination >= 0));
     }
 
@@ -244,19 +245,29 @@ namespace ForesTycoon
         /// <summary>Without a stack the processor carries every load to <paramref name="mill"/> itself: allowed, and the dearest way.</summary>
         internal IEnumerable<int> AssignProcessorWork(ForestMachine machine, TimberStack stack, WorkResult<bool> result, int mill = -1)
         {
-            var drop = ProcessorDrop(stack, mill);
-            var path = new WorkResult<int[]>();
-            foreach (int unit in FindPathWork(null, OrderOrigin(machine), drop.Contains, path, agent: machine)) yield return unit;
-            if (path.Value == null) { Status = ProcessorAccessHint; yield break; }
-            foreach (int unit in FindPathWork(null, path.Value[^1], t => DesignatedTimber(t) > 0, path, agent: machine)) yield return unit;
-            bool hasTimber = path.Value != null;
-            string rejection = MachineOrderRejection(machine, stack, stack == null, hasTimber);
+            var check = new WorkResult<(string Problem, bool HasTimber)>();
+            foreach (int unit in CheckProcessorOrderWork(machine, stack, mill, check)) yield return unit;
             yield return 1;
-            if (rejection != null) { Status = rejection; yield break; }
-            StartProcessorOrder(machine, stack, hasTimber, null, stack == null ? mill : -1);
+            if (check.Value.Problem != null) { Status = check.Value.Problem; yield break; }
+            StartProcessorOrder(machine, stack, check.Value.HasTimber, null, stack == null ? mill : -1);
             Status = stack != null ? $"A processzor a #{stack.Id} saranghoz indult, onnan termel."
                 : "A processzor maga hordja a fát az üzembe. Kis rakománnyal ez a legdrágább út: rakás, forwarder és teherautó olcsóbb.";
             result.Value = true;
+        }
+
+        // The one test of a processor order, for the preview under the cursor and for the order itself.
+        private IEnumerable<int> CheckProcessorOrderWork(ForestMachine machine, TimberStack stack, int mill, WorkResult<(string Problem, bool HasTimber)> result)
+        {
+            if (stack == null && MillAt(mill) is not { AcceptsWood: true }) {
+                result.Value = (MillAt(mill) == null ? "Ez nem sarang. A processzort egy sarang helyére vagy egy üzemre küldd: oda hordja a fát." : WoodRejected, false);
+                yield break;
+            }
+            var drop = ProcessorDrop(stack, mill);
+            var path = new WorkResult<int[]>();
+            foreach (int unit in FindPathWork(null, OrderOrigin(machine), drop.Contains, path, agent: machine)) yield return unit;
+            if (path.Value == null) { result.Value = (ProcessorAccessHint, false); yield break; }
+            foreach (int unit in FindPathWork(null, path.Value[^1], t => DesignatedTimber(t) > 0, path, agent: machine)) yield return unit;
+            result.Value = (MachineOrderRejection(machine, stack, stack == null, path.Value != null), path.Value != null);
         }
 
         /// <summary>Where the processor puts its load down: on its stack, or at the road-side docks of its mill.</summary>
@@ -462,7 +473,7 @@ namespace ForesTycoon
             var control = Controllers?.Step(machine.Kind == ForestMachineKind.Harvester ? "processor" : "forwarder",
                 (ulong)machine.Id, new(dt, machine.Cargo, (int)machine.State, machine.Working, machine.Upkeep.Broken)) ?? BehaviorAction.Autonomous;
             machine.Control = control;
-            if (machine.Working && !machine.Upkeep.Broken)
+            if (machine.Working && !machine.AtHome && !machine.Upkeep.Broken)
                 BookFleetCost(machine.Kind, dt * Tuning[machine.Kind == ForestMachineKind.Harvester ? Tune.ProcessorHourCost : Tune.ForwarderHourCost]);
             if (machine.Rule("control.home", dt) >= .5) SendHome(machine);
             bool wait = machine.Rule("control.allow", dt) < .5;
@@ -566,7 +577,7 @@ namespace ForesTycoon
                 var end = new PlanPoint(last.X / scale, last.Y / scale);
                 double? facing = null;
                 if (machine.Kind == ForestMachineKind.Harvester && machine.Goal == ForestMachineState.Unloading &&
-                    segment == machine.Path.Length - 2)
+                    machine.Target != null && segment == machine.Path.Length - 2)
                     (end, facing) = ProcessorLanding(machine, to);
                 if (machine.Kind == ForestMachineKind.Forwarder && segment == machine.Path.Length - 2 &&
                     machine.Goal is ForestMachineState.Loading or ForestMachineState.Unloading &&
@@ -697,6 +708,7 @@ namespace ForesTycoon
         {
             if (machine.LogCycleDuration <= 0) {
                 if (machine.Cargo <= .0001f) return true;
+                if (MillAt(destination) is { AcceptsWood: false }) { Status = WoodRejected; return false; }
                 if (MillAt(destination) == null) {   // at a mill it unloads from the dock, where it stands
                     var (axle, yaw) = ProcessorLanding(machine, destination);
                     if (machine.SteeringDriver == null)

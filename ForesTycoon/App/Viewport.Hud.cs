@@ -735,7 +735,7 @@ namespace ForesTycoon
                     ForestMachineState.Driving => machine.HomeRequested ? "hazahívva" : machine.Cargo > 0.01f ? "visz a célhoz" : processor ? "úton a fához" : "úton a saranghoz",
                     ForestMachineState.Felling => "dönt és darabol",
                     ForestMachineState.Loading => "rakodik",
-                    ForestMachineState.Unloading => MachineWaitReason(machine) ?? "lerak a sarangra",
+                    ForestMachineState.Unloading => MachineWaitReason(machine) ?? (processor && machine.Target == null ? "lerak az üzemnél" : "lerak a sarangra"),
                     _ => MachineWaitReason(machine) ?? "vár"
                 };
             HudTheme.IconText(processor ? GameIcon.Harvest : GameIcon.Forwarder, $"{(processor ? "Processzor" : "Forwarder")} #{machine.Id}");
@@ -744,7 +744,7 @@ namespace ForesTycoon
             if (machine.Cargo > 0.01f)
                 ImGui.ProgressBar(machine.CargoFill, new NVec2(-1, ImGui.GetTextLineHeight()), $"{HudTheme.Timber(machine.Cargo)} / {machine.Capacity:F0} m³");
             string order = processor
-                ? (machine.Target != null ? $"Kijelölt fák → sarang #{machine.Target.Id}" : "")
+                ? (machine.Target != null ? $"Kijelölt fák → {world.Logistics.StackName(machine.Target)}" : machine.Destination >= 0 ? $"Kijelölt fák → {DestinationName(machine.Destination)}" : "")
                 : (machine.Source != null ? $"Sarang #{machine.Source.Id} → {DestinationName(machine.Destination)}" : "");
             ImGui.TextDisabled((order.Length > 0 ? order + " · " : "") + $"{machine.FuelUsed:F0} l gázolaj");
             Vector3? at = world.TryGetTileCenter(machine.Tile, out var c) ? c : null;
@@ -838,7 +838,7 @@ namespace ForesTycoon
             var logistics = world.Logistics;
             if (machine.PathBlocked)
                 return machine.State == ForestMachineState.Driving ? "vár: megszakadt előtte a nyom vagy az út"
-                    : machine.Kind == ForestMachineKind.Harvester ? $"vár: nem jut vissza a #{machine.Target?.Id} sarangjához"
+                    : machine.Kind == ForestMachineKind.Harvester ? (machine.Target != null ? $"vár: nem jut vissza a #{machine.Target.Id} sarangjához" : "vár: nem jut el az üzemhez")
                     : machine.Cargo > 0.01f ? $"vár: nincs járható út ide: {DestinationName(machine.Destination)}"
                     : $"vár: nincs járható út a #{machine.Source.Id} sarangig";
             if (machine.Kind == ForestMachineKind.Harvester) {

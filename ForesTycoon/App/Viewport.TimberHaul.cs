@@ -236,7 +236,7 @@ sealed partial class Viewport
             if (!haulOwner.Machines.Exists(m => m.Kind == ForestMachineKind.Harvester)) ImGui.TextDisabled("A telephelyen vásárolhatsz processzort.");
             foreach (var m in haulOwner.Machines) {
                 if (m.Kind != ForestMachineKind.Harvester) continue;
-                string task = m.Target == null ? "szabad" : $"jelenleg → #{m.Target.Id} sarang";
+                string task = m.Target != null ? $"jelenleg → #{m.Target.Id} sarang" : m.Working ? "jelenleg → üzem" : "szabad";
                 if (ImGui.Selectable($"Processzor #{m.Id} · {task}",order.ProcessorId == m.Id)) {
                     haulDraft.SelectProcessor(m.Id); ForgetHaulCheck();
                 }

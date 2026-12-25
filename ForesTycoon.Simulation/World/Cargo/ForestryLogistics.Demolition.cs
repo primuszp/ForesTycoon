@@ -89,7 +89,7 @@ internal sealed partial class ForestryLogistics
         }
         foreach (var machine in Machines.ToArray()) {
             yield return 1;
-            bool atHome = machine.Home != null && machine.State == ForestMachineState.Parked && machine.Tile == machine.Home.TileId;
+            bool atHome = machine.AtHome;
             bool homeless = depots.Contains(machine.Home), stranded = machine.Path is { Length: > 0 } && plan.Cleared(machine.Tile) && !Passable(machine.Site, machine.Tile);
             var home = homeless ? Nearest(machine.Home) : machine.Home;
             if (machine.Haul is { } haul && (mills.Any(m => m.TileId == haul.MillTile) || stacks.Any(s => s.Id == haul.StackId) ||
