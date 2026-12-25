@@ -62,7 +62,17 @@ Az átlagos közelítési táv az úttávolság negyede (FAO). Magyar mért Ft/m
 | Teherautó 30 csempén makadámon | 0,6 eFt/m³ (üzemanyag nélkül) |
 | Kiszállítóút / makadámút megtérül | 383 / 1 523 m³ fa után csempénként |
 
-Egy teljes brigádmunkán (18,9 m³, út melletti vágás) a gépidő árával a futó költség 268 eFt az 1 814 eFt bevételből.
+Egy teljes brigádmunkán (18,9 m³, út melletti vágás) a gépidő árával a futó költség 274 eFt az 1 814 eFt bevételből (15%).
+
+**Próbajáték egy évig, 137 m³-es állomány 18 csempére az úttól (2026-12-25).**
+
+| Munkarendszer | Behozott fa | Költség a bevételhez |
+|---|---|---|
+| Brigád, a nyom az állomány közepéig ér (processzor → erdei rakás → forwarder → felső rakodó → teherautó) | 107 m³ + 25 m³ a rakodón | 66% |
+| Brigád, a nyom csak az állomány széléig ér | 75 m³ | 69% |
+| A processzor maga hord az üzembe | 42 m³ | 89% |
+
+A mérés két hibát hozott ki, mindkettő javítva: a processzor az ideje felében arra várt, hogy a még úton lévő forwarder „befejezze a rakodást" (most csak a rakás 3 csempés körzetében adnak utat egymásnak, és a forwarder egy csempével a rakás előtt várja ki a processzor lerakását); a várakozó gép is fizette a gépidőt. A brigád szól, ha a processzor átlagos hordása a rakásig 4 csempénél hosszabb.
 
 ## Célok
 
@@ -84,7 +94,7 @@ Egy teljes brigádmunkán (18,9 m³, út melletti vágás) a gépidő árával a
 
 ### 2. kör — A költség látszik
 
-7. **Üzemóra-költség (kész, 2026-12-25).** Processzor, forwarder és teherautó munkaidejének ára van (kezelő és amortizáció), géptípusonként egy hangolható érték; a futó költségek közé könyvelődik. Akkor jár, amikor a gép megbízáson van a gépudvaron kívül és nem áll meghibásodva; a várakozás is munkaidő. Kezdőérték: processzor 0,5, forwarder 0,3, teherautó 0,2 eFt/jármű-s — *az én becslésem*, a 10 éves próbajátékhoz kell igazítani (lásd Ellenőrzés).
+7. **Üzemóra-költség (kész, 2026-12-25).** Processzor, forwarder és teherautó munkaidejének ára van (kezelő és amortizáció), géptípusonként egy hangolható érték; a futó költségek közé könyvelődik. Akkor jár, amikor a gép halad, dönt vagy rakodik; a várakozás ingyenes (a próbajáték szerint a rakodónál álló teherautó és a rakásra váró forwarder fizetése a játékost büntette olyasmiért, amit nem ő irányít). Kezdőérték: processzor 0,5, forwarder 0,3, teherautó 0,2 eFt/jármű-s — *az én becslésem*, a 10 éves próbajátékhoz kell igazítani (lásd Ellenőrzés).
 8. **Gépek mérlege.** A „Járatok eredménye" listában a processzor és a forwarder is sort kap: idei m³, átlagos hordási táv (m), költség eFt/m³ (üzemanyag, javítás, szerviz, üzemóra). Bevétele nincs, „közelítés" felirattal áll, ahogy a gyűjtőjárat. A gép saját mérleget kap (a `HaulLedger` mintájára, távval kiegészítve), a gépköltség könyvelése ehhez gépazonosítót visz; az évzáró „Fuvar eredménye" sorába nem számít bele.
 9. **Becslés a brigád indításakor.** Az üzenet három sorban kiírja a láncot: szakasz, gép, táv, várható eFt/m³, alatta az összeg a fa árához mérve. Egy tiszta függvény adja (gépfajta, táv, burkolat → eFt/m³), amely üzemanyagot és üzemórát számol sík, ép pályán; a javítás, a lejtő, a keréknyom és a várakozás csak a mérlegben jelenik meg.
 10. **Évzáró.** Új sor a Feltártság mellett: **átlagos közelítési távolság** (m), a gépek mérlegéből, m³-rel súlyozva.

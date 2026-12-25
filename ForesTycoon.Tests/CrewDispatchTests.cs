@@ -37,6 +37,7 @@ public sealed class CrewDispatchTests
         Assert.Contains("Brigád", l.Status);
         Assert.True(l.IsRoadLanding(landing.Tile));
         Assert.StartsWith("felső rakodó", l.StackName(landing));
+        Assert.DoesNotContain("állomány közepéig", l.Status);
         Assert.DoesNotContain(l.Machines, m => m.Kind == ForestMachineKind.Forwarder && m.Working);   // beside a road no forwarder is needed
 
         int month = (int)Math.Round(world.Environment.ForestYearSeconds * 30 / 12);
@@ -222,6 +223,7 @@ public sealed class CrewDispatchTests
         world.ExecutePendingCommands();
 
         Assert.Contains("Brigád kiküldve", l.Status);
+        Assert.Contains("állomány közepéig", l.Status);   // the trail stops at the edge of the stand: the crew goes, and says what would be better
         Assert.Equal(2, l.Stacks.Count);
         var processor = l.Machines.Single(m => m.Kind == ForestMachineKind.Harvester);
         var forwarder = l.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder);

@@ -92,14 +92,15 @@ partial class ForestryLogistics
         }
         if (landing == stack) foreach (int unit in SendCrewTruckWork(stack, carrier)) yield return unit;
         else foreach (int unit in SendCrewForwarderWork(stack, landing, landingPlaced, carrier)) yield return unit;
-        int carry = reach.Value.Length - 1;
+        // The processor's small bunk makes every tile to the pile dear: the pile belongs inside the stand, on a trail drawn into it.
+        double carry = site.Tiles.Where(t => DesignatedTimber(t) > 0).Select(t => (double)TilesApart(stack.Tile, t)).DefaultIfEmpty(0).Average();
         string far = carry <= ProcessorCarryTiles ? "" :
-            $" A processzor {carry * terrain.TileWidth / Engine.WorldScale.MetresToWorld:0} m-t hord a rakásig: közelebb húzott közelítőnyom vagy út rövidítené.";
+            $" A processzor átlag {carry * terrain.TileWidth / Engine.WorldScale.MetresToWorld:0} m-t hord a rakásig, ez lassú és drága: húzd a közelítőnyomot az állomány közepéig, és a rakás oda kerül.";
         Status = $"Brigád kiküldve · #{processor.Id} processzor → {StackName(stack)} · {carrier.Value}.{far}";
     }
 
-    /// <summary>Further than this the processor's small bunk makes the carry dear; the crew says so, and goes.</summary>
-    private const int ProcessorCarryTiles = 5;
+    /// <summary>A mean carry longer than this, in tiles, and the crew says so, and goes.</summary>
+    private const int ProcessorCarryTiles = 4;
 
     // The free tile nearest by the caller's measure where a stack may stand; -1 when there is none.
     private IEnumerable<int> NearestStackTileWork(Func<int, double> distance, Func<int, bool> fits, WorkResult<int> result)

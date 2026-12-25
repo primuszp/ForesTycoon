@@ -250,7 +250,7 @@ namespace ForesTycoon
                 int upkeep = (int)rules.Evaluate(Behaviors, "control.upkeep", "truck", (ulong)truck.Id,
                     TruckInputs(truck, seconds) with { DecisionAllow = wait ? 0 : 1 });
                 if (upkeep == 1 && WorkshopAvailable(truck.Home, truck.Upkeep)) TruckCost(truck, truck.Upkeep.Service(seconds, Tuning));
-                if (truck.OnHaul && !truck.Upkeep.Broken) TruckCost(truck, seconds * Tuning[Tune.TruckHourCost]);
+                if (truck.Vehicle is { TransportState: not VehicleTransportState.Waiting } && !truck.Upkeep.Broken) TruckCost(truck, seconds * Tuning[Tune.TruckHourCost]);
                 if (truck.Vehicle != null)
                 {
                     ChargeTruckFuel(truck);

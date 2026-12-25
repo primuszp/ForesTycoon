@@ -270,6 +270,16 @@ namespace ForesTycoon
             result.Value = (MachineOrderRejection(machine, stack, stack == null, path.Value != null), path.Value != null);
         }
 
+        /// <summary>The processor and the forwarder give way to each other only this close to their shared pile, in tiles:
+        /// over a long forwarding leg neither stands idle while the other is still far off.</summary>
+        private const int PileClearance = 3;
+        private static Predicate<ForestMachine> DeliversTo(TimberStack pile) => other =>
+            other.Kind == ForestMachineKind.Harvester && other.Target == pile && other.Cargo > .0001f &&
+            (other.State == ForestMachineState.Unloading || other.State == ForestMachineState.Driving && other.Goal == ForestMachineState.Unloading);
+        private static bool NearPathEnd(ForestMachine machine) => machine.Path.Length - 1 - machine.PathPosition <= PileClearance;
+        private int TilesApart(int a, int b) => terrain.TryGetTileCenter(a, out var from) && terrain.TryGetTileCenter(b, out var to)
+            ? (int)Math.Round((to - from).Length / terrain.TileWidth) : int.MaxValue;
+
         /// <summary>Where the processor puts its load down: on its stack, or at the road-side docks of its mill.</summary>
         private List<int> ProcessorDrop(TimberStack stack, int mill) => stack != null ? [stack.Tile] : DestinationDocks(mill);
 
@@ -473,7 +483,8 @@ namespace ForesTycoon
             var control = Controllers?.Step(machine.Kind == ForestMachineKind.Harvester ? "processor" : "forwarder",
                 (ulong)machine.Id, new(dt, machine.Cargo, (int)machine.State, machine.Working, machine.Upkeep.Broken)) ?? BehaviorAction.Autonomous;
             machine.Control = control;
-            if (machine.Working && !machine.AtHome && !machine.Upkeep.Broken)
+            // Time costs while the machine moves or handles timber; waiting for the rest of the crew is free.
+            if (machine.State != ForestMachineState.Parked && !machine.Upkeep.Broken)
                 BookFleetCost(machine.Kind, dt * Tuning[machine.Kind == ForestMachineKind.Harvester ? Tune.ProcessorHourCost : Tune.ForwarderHourCost]);
             if (machine.Rule("control.home", dt) >= .5) SendHome(machine);
             bool wait = machine.Rule("control.allow", dt) < .5;
@@ -517,6 +528,8 @@ namespace ForesTycoon
         {
             if (machine.Goal == ForestMachineState.Unloading && IncomingSpace(null, StackAt(machine.Destination)) <= 0) return true;
             if (Machines.Exists(other => other != machine && UsesBay(other, tile))) return true;
+            // The processor's delivery comes first: the forwarder waits one tile short until the pile is its own.
+            if (machine.Goal == ForestMachineState.Loading && Machines.Exists(DeliversTo(machine.Source))) return true;
             foreach (var t in Trucks) {
                 if (t.Vehicle is not {} v || v.TransitArrived) continue;
                 double at = VehicleRoadRoute.Directed(v.RoutePosition, v.Route.Length - 1, out _);
@@ -839,7 +852,7 @@ namespace ForesTycoon
                 // Waiting at the trees also keeps the last shared road segment free.
                 if (machine.Target is { Volume: > .0001f } && Machines.Exists(other => other.Source == machine.Target &&
                     (other.State == ForestMachineState.Loading ||
-                     other.State == ForestMachineState.Driving && other.Goal == ForestMachineState.Loading))) {
+                     other.State == ForestMachineState.Driving && other.Goal == ForestMachineState.Loading && NearPathEnd(other)))) {
                     Status = "A processzor megvárja, amíg a kihordó befejezi a rakodást.";
                     yield break;
                 }
@@ -901,10 +914,8 @@ namespace ForesTycoon
             if (operation is MachineWorkflowOperation.Deliver or MachineWorkflowOperation.GoToWork)
             {
                 bool delivering = operation == MachineWorkflowOperation.Deliver;
-                if (!delivering && source.FreeSpace > .0001f && Machines.Exists(other =>
-                    other.Kind == ForestMachineKind.Harvester && other.Target == source && other.Cargo > .0001f &&
-                    (other.State == ForestMachineState.Unloading ||
-                     other.State == ForestMachineState.Driving && other.Goal == ForestMachineState.Unloading))) {
+                if (!delivering && source.FreeSpace > .0001f && Machines.Exists(DeliversTo(source)) &&
+                    TilesApart(machine.Tile, source.Tile) <= PileClearance) {
                     machine.State = ForestMachineState.Parked;
                     yield break;
                 }
