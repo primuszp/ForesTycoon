@@ -629,15 +629,21 @@ namespace ForesTycoon
         internal static float FedPiece(float bunk) => ForwarderLoading.Count(bunk) is var count && count == 0 ? 0
             : ForwarderLoading.LogFraction(bunk, count - 1) is var part && part < 1 ? part : 0;
 
-        // Simple tiers of branches; a bare broadleaf crown in winter is not told apart.
-        private static void StemCrown(in ForestTree tree, Vector3 butt, Vector3 tip)
+        // The felled crown is the tree that was cut: a conifer keeps its dark tiers, a broadleaf shows its branches,
+        // bare in winter and carrying the season's leaves otherwise.
+        private static void StemCrown(in ForestTree tree, Vector3 butt, Vector3 tip, double year)
         {
             var size = tree.Dimensions; var axis = tip - butt; float remaining = axis.Length; axis /= remaining;
             float length = Math.Min(remaining * .92f, size.Height * .55f * WorldScale.MetresToWorld), whole = size.Height * .55f * WorldScale.MetresToWorld;
             tip += axis * (whole * .1f);   // the leader stands out beyond the topmost usable wood
             float radius = Math.Min(size.CrownRadius * .8f * WorldScale.MetresToWorld, .5f * whole);
             bool conifer = tree.Species is ForestSpecies.Spruce or ForestSpecies.Pine or ForestSpecies.Larch;
-            var colour = conifer ? Color.FromArgb(38, 70, 40) : Color.FromArgb(74, 104, 46);
+            var leaf = TreePhenology.At(tree.Species, tree.Seed, year);
+            bool bare = leaf == LeafState.Bare;
+            var colour = conifer ? Color.FromArgb(38, 70, 40) : leaf switch {
+                LeafState.Budding => Color.FromArgb(150, 175, 80), LeafState.Autumn => Color.FromArgb(196, 150, 48),
+                LeafState.Falling => Color.FromArgb(170, 105, 45), _ => Color.FromArgb(112, 146, 52) };
+            float thick = Math.Max(.03f * WorldScale.MetresToWorld, radius * .035f);
             var u = Vector3.Cross(axis, Math.Abs(axis.Z) < .9f ? Vector3.UnitZ : Vector3.UnitY).Normalized(); var v = Vector3.Cross(u, axis);
             const int tiers = 5, sides = 8;
             for (int t = 0; t < tiers; t++) {
@@ -646,6 +652,17 @@ namespace ForesTycoon
                 if (near > length) break;
                 float w = conifer ? radius * (t + 1) / tiers : radius * MathF.Sin(MathF.PI * (t + 1f) / (tiers + 1));
                 Vector3 low = tip - axis * near, high = tip - axis * far;
+                if (!conifer || bare) {
+                    DynamicPrimitiveBatch.Color4(Color.FromArgb(92, 68, 46));
+                    for (int k = 0; k < 4; k++) {
+                        float a = (k + t * .37f) * MathF.Tau / 4;
+                        Vector3 end = low + (u * MathF.Cos(a) + v * MathF.Sin(a)) * (w * 1.15f) + axis * (w * .6f);
+                        Vector3 side = Vector3.Cross(end - low, axis).Normalized() * thick;
+                        DynamicPrimitiveBatch.Vertex3(low - side); DynamicPrimitiveBatch.Vertex3(low + side);
+                        DynamicPrimitiveBatch.Vertex3(end + side * .4f); DynamicPrimitiveBatch.Vertex3(end - side * .4f);
+                    }
+                    if (bare) continue;
+                }
                 for (int i = 0; i < sides; i++) {
                     Vector3 Rim(int k) { float a = (k + t * .5f) * MathF.Tau / sides; return low + (u * MathF.Cos(a) + v * MathF.Sin(a)) * (w * (k % 2 == 0 ? 1 : .8f)); }
                     Vector3 a0 = Rim(i), a1 = Rim((i + 1) % sides == 0 ? 0 : i + 1);
@@ -688,7 +705,7 @@ namespace ForesTycoon
             foreach (var m in logistics.Machines)
                 if (m.WorkPresentation.Current is { State: ForestMachineState.Felling, ProcessorStem: { Standing: false } stem })
                     movingStems[stem.Id] = (stem, m.WorkPresentation.Current.Value.BunkVolume);
-            terrain.VisitGroundTimber(logistics.Forest, (tile, patch) => DrawGroundTimber(terrain, tile, patch));
+            terrain.VisitGroundTimber(logistics.Forest, (tile, patch) => DrawGroundTimber(terrain, tile, patch, logistics.Forest.ForestYear));
             if (inventory == null) {
                 foreach (var stack in logistics.Stacks) DrawStack(stack.Tile, stack.Volume);
             } else {
@@ -709,7 +726,7 @@ namespace ForesTycoon
         private static Matrix4 MillPile(Terrain terrain, Vector3 position) =>
             TimberFrames.Yard(terrain.Map, position);
 
-        private void DrawGroundTimber(Terrain terrain, Tile tile, ForestTreeStore.Patch patch)
+        private void DrawGroundTimber(Terrain terrain, Tile tile, ForestTreeStore.Patch patch, double year)
         {
             var map = terrain.Map;
             if (patch.Logs?.Count > 0)
@@ -731,7 +748,7 @@ namespace ForesTycoon
                             float offset = Math.Min((tip - butt).Length * .5f, Math.Max(.05f, ProcessorStem.GripHeight - radius));
                             groundGrips[stem.Id] = new(butt + along * offset, along, 0);
                             // The head strips the branches: they stay only on the part it has not reached.
-                            StemCrown(log.Tree, butt, tip);
+                            StemCrown(log.Tree, butt, tip, year);
                             // The piece being measured off comes out behind the head, until it is cut and laid on the pile.
                             if (stem.FallRemaining <= 0) {
                                 float fed = FedPiece(moving.Bunk);
