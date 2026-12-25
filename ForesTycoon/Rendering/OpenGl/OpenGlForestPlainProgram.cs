@@ -45,7 +45,7 @@ void main() {
 " + OpenGlForestGrowthShader.FragmentShader + OpenGlForestGrowthShader.LodMaskShader + @"
 in vec4 tint;
 out vec4 output_color;
-void main() { forestLodMask(); forestLeafMask();
+void main() { forestLodMask(); forestLeafMask(); forestReveal();
     output_color = vec4(tint.rgb,1); }";
             program = GlProgram.Create(vertexSource, fragmentSource);
             matrixLocation = GlProgram.Uniform(program, "matrix");

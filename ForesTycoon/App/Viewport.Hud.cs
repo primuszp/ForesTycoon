@@ -1245,6 +1245,7 @@ namespace ForesTycoon
             ImGui.SameLine(170);
             ImGui.Checkbox("Csemperács", ref g.ShowGrid);
             ImGui.Checkbox("Kövek, vadvirágok, füvek és cserjék", ref g.GroundDecor);
+            ImGui.Checkbox("Átlátszó lomb az utak, sínek és dolgozó gépek fölött", ref g.CanopyReveal);
             ImGui.Checkbox("Telepítések és erdőrészlethatárok", ref g.ShowPlantations);
             ImGui.Checkbox("Járműkontúrok", ref g.VehicleOutlines);
             ImGui.SameLine(170);

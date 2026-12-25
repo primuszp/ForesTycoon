@@ -1,4 +1,5 @@
-using System;
+﻿using System;
+using OpenTK.Mathematics;
 
 namespace ForesTycoon
 {
@@ -93,6 +94,34 @@ namespace ForesTycoon
         private WorldPresentationFrame activeFrame;
         private double yearFraction;
 
+        private byte[] canopyReveal;
+        /// <summary>Marks the tiles of roads, tracks and working machines: trees that hide them from the camera are drawn thinned.</summary>
+        private void UpdateCanopyReveal(RenderContext context)
+        {
+            var shader = ForestShaderFrame.Current;
+            var map = terrain.Map;
+            int columns = map.Settings.TileColumns, rows = map.Settings.TileRows;
+            if (!graphics.CanopyReveal || logistics == null || columns < 2 || rows < 2) { shader.Reveal = null; return; }
+            if (canopyReveal == null || canopyReveal.Length != columns * rows) canopyReveal = new byte[columns * rows];
+            // shortcut: the whole mask is rebuilt and uploaded every frame, upgrade to dirty tracking if large maps show it in the frame time.
+            Array.Clear(canopyReveal);
+            void Mark(int tile) { if ((uint)tile < (uint)canopyReveal.Length) canopyReveal[tile % rows * columns + tile / rows] = 255; }
+            for (int tile = 0; tile < canopyReveal.Length; tile++) if (map.IsRoadTile(tile)) Mark(tile);
+            foreach (var line in logistics.AllTracks) foreach (int tile in line.Tiles) Mark(tile);
+            foreach (var machine in logistics.Machines)
+                if (machine.State != ForestMachineState.Parked && machine.Path is { Length: > 0 }) Mark(machine.Tile);
+            static Vector2 Centre(Tile t) => new((t.W.xPos + t.S.xPos + t.E.xPos + t.N.xPos) * .25f, (t.W.yPos + t.S.yPos + t.E.yPos + t.N.yPos) * .25f);
+            Vector2 origin = Centre(map.GetTile(0, 0)), du = Centre(map.GetTile(1, 0)) - origin, dv = Centre(map.GetTile(0, 1)) - origin;
+            float det = du.X * dv.Y - du.Y * dv.X;
+            if (MathF.Abs(det) < 1e-6f) { shader.Reveal = null; return; }
+            Vector2 u = new Vector2(dv.Y, -dv.X) / det, v = new Vector2(-du.Y, du.X) / det;
+            shader.RevealU = new Vector3(u.X, u.Y, .5f - Vector2.Dot(u, origin)) / columns;
+            shader.RevealV = new Vector3(v.X, v.Y, .5f - Vector2.Dot(v, origin)) / rows;
+            double yaw = context.CameraYaw * Math.PI / 180, tilt = context.CameraTilt * Math.PI / 180;
+            shader.View = new((float)(Math.Sin(tilt) * Math.Sin(yaw)), (float)(Math.Sin(tilt) * Math.Cos(yaw)), (float)Math.Cos(tilt));
+            shader.Reveal = canopyReveal; shader.RevealColumns = columns; shader.RevealRows = rows; shader.RevealRevision++;
+        }
+
         public void Draw(RenderContext context, SceneFrameOutput output = default, WorldPresentationFrame frame = null)
         {
             VerifyAccess();
@@ -113,6 +142,7 @@ namespace ForesTycoon
                 double gustPhase = animation * 1.7 % Math.Tau;
                 var bend = graphics.Weather ? ForestWindBend.Lean(weather.Wind) : default;
                 ForestShaderFrame.Current.Wind = new(bend.X, bend.Y, (float)gustPhase);
+                UpdateCanopyReveal(context);
                 ForestShaderFrame.Current.FallYears = ForestFall.Years(CalendarSpeed?.Invoke() ?? 1, environment?.ForestYearSeconds ?? ForesTycoon.Ecology.EcologyTime.DefaultGameSecondsPerYear);
                 terrain.GroundDecor = graphics.GroundDecor;
                 if (environment != null) {

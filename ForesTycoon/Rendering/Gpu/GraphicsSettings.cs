@@ -1,4 +1,4 @@
-namespace ForesTycoon
+﻿namespace ForesTycoon
 {
 
     // Display options never change forestry, transport, or replay state.
@@ -38,6 +38,8 @@ namespace ForesTycoon
         [System.NonSerialized] internal bool CurvedEstate;
         /// <summary>Boulders, bank stones and wildflower patches on the terrain.</summary>
         internal bool GroundDecor = true;
+        /// <summary>Thin the canopy over roads, rails and working machines.</summary>
+        internal bool CanopyReveal = true;
         [System.NonSerialized] internal bool InspectGrid;
         [System.NonSerialized] internal bool WorkGrid;
         internal bool Weather = true;

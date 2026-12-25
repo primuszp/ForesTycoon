@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenTK.Mathematics;
@@ -27,6 +27,11 @@ namespace ForesTycoon
         internal float[] SpringTints = Enumerable.Repeat(1f, 18 * 3).ToArray();
         internal Vector3 Wind;
         internal float FallYears = .004f;
+        /// <summary>One byte per tile, row by row: where the canopy thins so that what it hides shows through. Null switches it off.</summary>
+        internal byte[] Reveal;
+        internal int RevealColumns, RevealRows, RevealRevision;
+        /// <summary>World XY (and 1) to the mask's texture coordinates; the direction from the scene toward the camera.</summary>
+        internal Vector3 RevealU, RevealV, View;
     }
 
     /// <summary>A triangle mesh of trees: ordinary vertices plus the growth of the tree each one belongs to.</summary>

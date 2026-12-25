@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using OpenTK.Graphics.OpenGL;
@@ -370,6 +370,7 @@ void main() {
 #if !defined(SURFACE_KIND) || SURFACE_KIND == 0
     forestLeafMask();
 #endif
+    forestReveal();
 
     if(kind == 0) { output_color = tint; return; }
     if(outline_width > 0 && (kind == 4 || kind == 9 || kind == 10)) { output_color = vec4(0.07,0.085,0.09,1); return; }

@@ -1,4 +1,4 @@
-namespace ForesTycoon.OpenGl
+﻿namespace ForesTycoon.OpenGl
 {
     internal static class OpenGlForestGrowthShader
     {
@@ -24,6 +24,9 @@ uniform int forest_dynamic;
 // Spring colour of each species' crown relative to its summer colour, by crown code (vertex alpha - 224).
 uniform vec3 forest_spring[18];
 out float forest_foliage;
+// The mask coordinate of the ground this vertex hides from the camera; z is 0 off a tree.
+uniform vec3 forest_view, forest_reveal_u, forest_reveal_v;
+out vec3 forest_under;
 bool forestCrown(vec4 c){
     if(forest_coverage != 0) return forest_coverage != 2;
     int code=int(c.a*255.0+0.5);
@@ -153,6 +156,7 @@ vec3 coveragePoint(){
     return coverage_root_radius.xyz + vec3(coverageRadial() * (reach * ringRadius), z);
 }
 vec3 forestPoint(vec3 p){
+    forest_under = vec3(0);
     if(forestFallen() && forest_coverage == 0) {
         float a = forestFallAngle();
         return forest_origin + (p-forest_origin) * forestScale() * cos(a) + forestDeadVector(p-forest_origin) * sin(a)
@@ -162,6 +166,10 @@ vec3 forestPoint(vec3 p){
     if(forest_coverage != 0 || (forest_dynamic != 0 && forest_tree >= 0 && forest_rate.x > -1.5)) {
         vec3 root = forest_coverage != 0 ? coverage_root_radius.xyz : forest_origin;
         float height = max(0.0, point.z - root.z);
+        if(forest_view.z > 0.05) {
+            vec3 hidden = vec3(point.xy - forest_view.xy * (height / forest_view.z), 1.0);
+            forest_under = vec3(dot(forest_reveal_u, hidden), dot(forest_reveal_v, hidden), 1.0);
+        }
         // Trees lean downwind and sway about that lean; a gust front rolls across the stand along the wind,
         // and the crown tips flutter. Whole-number multiples of the 2pi-wrapped phase keep the loop seamless. The drop keeps the stem length, so a bent tree does not stretch.
         float phase = forest_wind.z - dot(root.xy, forest_wind.xy) * 0.35 + dot(root.xy, vec2(.047,.023));
@@ -189,10 +197,18 @@ vec3 forestNormal(vec3 n){
         // Shared by textured, plain, outline and shadow passes: bare crowns cast no leaf shadow.
         internal const string FragmentShader = @"
 in float forest_foliage;
+in vec3 forest_under;
+uniform sampler2D forest_reveal;
 void forestLeafMask(){
     // Seasonal crowns keep their complete silhouette until leaf fall is finished.
     // Partial coverage must never perforate healthy spring or autumn foliage.
     if(forest_foliage<=0.0) discard;
+}
+// A screen-door thinning where a tree stands between the camera and a road, a track or a working machine.
+void forestReveal(){
+    if(forest_under.z <= 0.5) return;
+    float busy = texture(forest_reveal, forest_under.xy).r;
+    if(busy > 0.02 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) < busy * 0.85) discard;
 }
 ";
 
