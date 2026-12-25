@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Drawing;
@@ -14,7 +14,7 @@ internal sealed class RailwayRenderer : IDisposable
     private readonly List<(int[] Tiles, RailwayTrack Track, VertexBuffer Stations)> tracks = new();
     private VertexBuffer network;
     private (ulong Surface, ulong Navigation, bool Curved, bool Shed) revision;
-    private RailCar engine, wagon, ownEngine, ownWagon;
+    private RailCar engine, wagon, gondola, tank, ownEngine, ownWagon;
     private (ForesTycoon.Rules.SceneModelBinding From, RailCar Car) boundEngine, boundWagon;
     private ImportedSceneAsset shed;
     private readonly HashSet<int> crossings = new();
@@ -30,6 +30,8 @@ internal sealed class RailwayRenderer : IDisposable
         {
             engine = Bought("Assets/Licensed/locomotive_002.glb");
             wagon = Bought("Assets/Licensed/train_platform_003.glb");
+            gondola = Bought("Assets/Licensed/gondola_car_001.glb");
+            tank = Bought("Assets/Licensed/tank_001.glb");
             shed = WorldContentRenderer.LoadLocal("building_004.glb", .61f);
             tried = true;
         }
@@ -64,7 +66,10 @@ internal sealed class RailwayRenderer : IDisposable
                 (front.Body.Row3.Xyz + rear.Body.Row3.Xyz) * .5f, terrain.TileWidth * 1.15f)) continue;
 
             (Bound(ref boundEngine, profile, ForesTycoon.Rules.SceneModels.RailEngine) ?? (textured ? engine : null) ?? (ownEngine ??= Own("rail-engine"))).Draw(front, settings);
-            (Bound(ref boundWagon, profile, ForesTycoon.Rules.SceneModels.RailWagon) ?? (textured ? wagon : null) ?? (ownWagon ??= Own("rail-wagon"))).Draw(rear, settings);
+            // Bulk rides in an open car and chemicals in a tank car; timber and packed goods need the flat car.
+            var bulk = !textured || line.Timber > .001 || Bound(ref boundWagon, profile, ForesTycoon.Rules.SceneModels.RailWagon) != null ? null
+                : line.Supply switch { IndustrySupply.Coal or IndustrySupply.Kaolin => gondola, IndustrySupply.Chemicals => tank, _ => null };
+            (bulk ?? Bound(ref boundWagon, profile, ForesTycoon.Rules.SceneModels.RailWagon) ?? (textured ? wagon : null) ?? (ownWagon ??= Own("rail-wagon"))).Draw(rear, settings);
             // The load moves with the wagon.
             ForestMachineRenderer.SetKind(SurfaceKind.Vehicle);
             float capacity = logistics.TrainCapacity(line);
@@ -72,7 +77,7 @@ internal sealed class RailwayRenderer : IDisposable
             {
                 Couple(front.Body, rear.Body);
                 Timber(rear.Body, Math.Min(1, line.Timber / capacity), line.Grades.Total.MeanDiameter);
-                if (line.Supply is { } goods) Pallets(rear.Body, -.33f, .33f, .125f, .148f, .16f, line.Cargo / capacity, Tint(goods));
+                if (bulk == null && line.Supply is { } goods) Pallets(rear.Body, -.33f, .33f, .125f, .148f, .16f, line.Cargo / capacity, Tint(goods));
             });
             ForestMachineRenderer.SetKind(SurfaceKind.Structure);
         }
@@ -226,7 +231,7 @@ internal sealed class RailwayRenderer : IDisposable
     {
         ClearTracks();
         engine?.Dispose(); boundEngine.Car?.Dispose(); boundWagon.Car?.Dispose(); boundEngine = boundWagon = default;
-        wagon?.Dispose();
+        wagon?.Dispose(); gondola?.Dispose(); tank?.Dispose();
         ownEngine?.Dispose();
         ownWagon?.Dispose();
         shed?.Dispose();
