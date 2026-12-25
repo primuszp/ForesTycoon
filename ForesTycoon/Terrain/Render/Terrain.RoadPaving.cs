@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using ForesTycoon.Map;
 using OpenTK.Mathematics;
@@ -34,7 +34,7 @@ namespace ForesTycoon
                     var lift = Vector3.UnitZ * .04f;
                     Vector3 W = w + lift, S = s + lift, E = e + lift, N = n + lift;
                     float side = Math.Min(DistXY(W, S), DistXY(W, N));
-                    float half = RoadLaneWidth * .5f / side;   // half road width in tile units
+                    float half = Math.Min(tileSizeH, tileSizeV) * SurfaceWidthFactor(tile.Id) * .5f / side;   // half road width in tile units
                     switch (paving)
                     {
                         case RoadPaving.Asphalt:

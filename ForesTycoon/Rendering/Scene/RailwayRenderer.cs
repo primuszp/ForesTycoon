@@ -61,11 +61,14 @@ internal sealed class RailwayRenderer : IDisposable
             stations?.DrawArray();
             if (showShed && line.From >= 0) shed.Draw(Matrix4.CreateScale(1, 1, 1.65f) * track.Shed, settings);
             if (!line.Complete) continue;
-            var (front, rear) = track.Train(line.Motion.At(alpha));
+            var boughtEngine = Bound(ref boundEngine, profile, ForesTycoon.Rules.SceneModels.RailEngine) ?? (textured ? engine : null);
+            // shortcut: a bound model that names its bogies is already in tiles and would stand too far apart, give RailCar its own length if one is ever bound.
+            float stretch = boughtEngine != null ? BoughtStretch : 1;
+            var (front, rear) = track.Train(line.Motion.At(alpha), stretch);
             if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(
-                (front.Body.Row3.Xyz + rear.Body.Row3.Xyz) * .5f, terrain.TileWidth * 1.15f)) continue;
+                (front.Body.Row3.Xyz + rear.Body.Row3.Xyz) * .5f, terrain.TileWidth * 1.15f * stretch)) continue;
 
-            (Bound(ref boundEngine, profile, ForesTycoon.Rules.SceneModels.RailEngine) ?? (textured ? engine : null) ?? (ownEngine ??= Own("rail-engine"))).Draw(front, settings);
+            (boughtEngine ?? (ownEngine ??= Own("rail-engine"))).Draw(front, settings);
             // Bulk rides in an open car and chemicals in a tank car; timber and packed goods need the flat car.
             var bulk = !textured || line.Timber > .001 || Bound(ref boundWagon, profile, ForesTycoon.Rules.SceneModels.RailWagon) != null ? null
                 : line.Supply switch { IndustrySupply.Coal or IndustrySupply.Kaolin => gondola, IndustrySupply.Chemicals => tank, _ => null };
@@ -75,9 +78,12 @@ internal sealed class RailwayRenderer : IDisposable
             float capacity = logistics.TrainCapacity(line);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
-                Couple(front.Body, rear.Body);
-                Timber(rear.Body, Math.Min(1, line.Timber / capacity), line.Grades.Total.MeanDiameter);
-                if (bulk == null && line.Supply is { } goods) Pallets(rear.Body, -.33f, .33f, .125f, .148f, .16f, line.Cargo / capacity, Tint(goods));
+                // The coupling and the load were laid out on the game's own cars: they grow with the bought ones.
+                var grown = stretch == 1 ? Matrix4.Identity : Matrix4.CreateScale(stretch, 1, stretch / 1.45f);
+                Matrix4 deck = grown * rear.Body;
+                Couple(grown * front.Body, deck);
+                Timber(deck, Math.Min(1, line.Timber / capacity), line.Grades.Total.MeanDiameter);
+                if (bulk == null && line.Supply is { } goods) Pallets(deck, -.33f, .33f, .125f, .148f, .16f, line.Cargo / capacity, Tint(goods));
             });
             ForestMachineRenderer.SetKind(SurfaceKind.Structure);
         }
@@ -86,7 +92,9 @@ internal sealed class RailwayRenderer : IDisposable
     private static readonly Matrix4 Axis = Matrix4.CreateRotationX(MathF.PI / 2);
     private static RailCar Own(string model) => new(ModelParts.PathOf(model), Axis);
 
-    // The bought cars are 5.17 hundredths of a tile to the metre, widened so that their wheels stand on the game's rails.
+    // The bought cars keep their own proportions: one scale in every direction, the one that puts their wheels on the
+    // game's rails. That makes them 1.98 times longer than the game's own cars, for which the train was first spaced.
+    private const float BoughtStretch = 1.98f;
     private static RailCar Bought(string file, float scale = 1)
     {
         string path = ContentFiles.Find(file);
@@ -95,7 +103,7 @@ internal sealed class RailwayRenderer : IDisposable
         {
             // The game's own cars name their bogies and are already in tiles.
             bool own = Array.Exists(MachineModelFile.Bones(file), n => n?.StartsWith("bogie") == true);
-            return new(path, Axis * (own ? Matrix4.CreateScale(scale) : Matrix4.CreateScale(.0517f * scale, .0517f * 1.98f * scale, .0517f * 1.45f * scale)));
+            return new(path, Axis * (own ? Matrix4.CreateScale(scale) : Matrix4.CreateScale(.0517f * BoughtStretch * scale)));
         }
         catch (Exception e) when (e is System.IO.IOException or System.IO.InvalidDataException or NotSupportedException or System.Text.Json.JsonException)
         {

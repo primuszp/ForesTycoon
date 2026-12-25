@@ -14,6 +14,8 @@ namespace ForesTycoon
         public float TileLength { get; }
         /// <summary>Forest roads are gravel until road building offers surface types.</summary>
         internal RoadSurface Surface { get; init; } = RoadSurface.Gravel;
+        /// <summary>Tiles with a single lane, where a truck drives in the middle; null where every tile has two.</summary>
+        internal bool[] SingleLane { get; init; }
 
         /// <summary>Captures the frozen road geometry of <paramref name="route"/> from the map.</summary>
         internal static VehicleRoadRoute Create(TerrainMap map, int[] route)
@@ -35,7 +37,8 @@ namespace ForesTycoon
                 if (!map.TryGetNetworkSurface(route[i], out centers[i], out gradients[i]))
                     throw new ArgumentException("Vehicle route contains a missing road tile.", nameof(route));
             }
-            result.Value = new VehicleRoadRoute(centers, gradients);
+            result.Value = new VehicleRoadRoute(centers, gradients) {
+                SingleLane = Array.ConvertAll(route, tile => !map.IsRoadTile(tile) || map.GetRoadPaving(tile) != RoadPaving.Asphalt) };
         }
 
         public VehicleRoadRoute(Vector3[] centers, Vector2[] gradients)
@@ -87,7 +90,7 @@ namespace ForesTycoon
             return sign > 0 ? i - start : bendEnd[start] - i;
         }
 
-        internal Vector3 LaneSample(double d, long leg, double passing = 0)
+        internal Vector3 LaneSample(double d, long leg, double passing = 0, double meeting = 0)
         {
             var p = Sample(d);
             if (Last == 0) return p;
@@ -100,7 +103,16 @@ namespace ForesTycoon
             var tangent = Sample(d + .01) - Sample(d - .01);
             tangent *= TileLength / Math.Max(1e-6f, tangent.Xy.Length);
             // The displayed truck is 0.41 tiles wide: two just pass, each using its shoulder.
-            float right = (float)(.235 * blend * blend * (3 - 2 * blend) * (1 - 2 * passing)) * ((leg & 1) == 0 ? 1 : -1);
+            // On a single lane the truck keeps to the middle. It takes its own side where it meets other traffic,
+            // using the shoulder, and at both ends of its way, where the bay decides where it stands.
+            double own = 1;
+            if (SingleLane != null) {
+                int i = Math.Clamp((int)Math.Floor(d), 0, Last), j = Math.Min(i + 1, Last);
+                double a = SingleLane[i] ? 1 : 0, b = SingleLane[j] ? 1 : 0, t = Math.Clamp(d - i, 0, 1);
+                double open = Math.Clamp((Math.Min(d, Last - d) - 2.5) / 2, 0, 1);
+                own = 1 - (a + (b - a) * t * t * (3 - 2 * t)) * open * open * (3 - 2 * open) * (1 - Math.Clamp(meeting, 0, 1));
+            }
+            float right = (float)(.235 * blend * blend * (3 - 2 * blend) * (own * (1 - passing) - passing)) * ((leg & 1) == 0 ? 1 : -1);
             p.X += tangent.Y * right;
             p.Y -= tangent.X * right;
             return p;
@@ -114,10 +126,10 @@ namespace ForesTycoon
         }
 
         /// <summary>The lane point <paramref name="behind"/> tiles behind a truck; before the start of its leg the road is extended.</summary>
-        internal Vector3 LaneBehind(double position, double behind, double passing = 0)
+        internal Vector3 LaneBehind(double position, double behind, double passing = 0, double meeting = 0)
         {
             double d = Directed(position, Last, out int sign);
-            return LaneSample(d - sign * behind, sign > 0 ? 0 : 1, passing);
+            return LaneSample(d - sign * behind, sign > 0 ? 0 : 1, passing, meeting);
         }
 
         public bool IsCorner(int i) => i > 0 && i < Last &&

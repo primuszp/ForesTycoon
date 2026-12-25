@@ -1,4 +1,5 @@
-using System;
+﻿using System;
+using System.Linq;
 using ForesTycoon;
 using Xunit;
 
@@ -170,5 +171,21 @@ public class VehicleKinematicsTests
             if (tick % 30 == 0) VehicleKinematics.Restore(driver.Rig.Capture());
         }
         Assert.Equal(road.Length, position, 3);
+    }
+
+    [Fact]
+    public void SingleLaneRoadKeepsTheTruckInTheMiddleAndTwoLaneRoadOnItsOwnSide()
+    {
+        var centres = new OpenTK.Mathematics.Vector3[13];
+        for (int i = 0; i < centres.Length; i++) centres[i] = new(5 * i, 0, 0);
+        var wide = new VehicleRoadRoute(centres, new OpenTK.Mathematics.Vector2[13]);
+        var narrow = new VehicleRoadRoute(centres, new OpenTK.Mathematics.Vector2[13]) { SingleLane = Enumerable.Repeat(true, 13).ToArray() };
+        Assert.Equal(-.235f * 5, wide.LaneSample(6, 0).Y, 3);
+        Assert.Equal(0, narrow.LaneSample(6, 0).Y, 3);
+        // Other traffic sends it to its own side, and so does the bay at the end of its way.
+        Assert.Equal(-.235f * 5, narrow.LaneSample(6, 0, meeting: 1).Y, 3);
+        Assert.Equal(-.235f * 5, narrow.LaneSample(1, 0).Y, 3);
+        // Going round a standing machine takes it to the other side.
+        Assert.Equal(.235f * 5, narrow.LaneSample(6, 0, 1).Y, 3);
     }
 }

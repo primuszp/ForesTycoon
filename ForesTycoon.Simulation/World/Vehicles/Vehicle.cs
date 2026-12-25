@@ -170,25 +170,27 @@ namespace ForesTycoon
         private PlanPoint GuidePoint(double position)
         {
             double directed = VehicleRoadRoute.Directed(position, RoadRoute.Last, out _);
-            var p = LocalCargo || Transit ? RoadRoute.LaneSample(directed, (long)(RoutePosition / RoadRoute.Last), AsideAt(position))
+            var p = LocalCargo || Transit ? RoadRoute.LaneSample(directed, (long)(RoutePosition / RoadRoute.Last), AsideAt(position), Meeting)
                 : RoadRoute.Sample(directed);
             return new(p.X / Engine.WorldScale.MetresToWorld, p.Y / Engine.WorldScale.MetresToWorld);
         }
         /// <summary>The way round a forest machine standing in the lane. Decided anew in every tick, so it is not saved.</summary>
         internal PassingMove Aside;
+        /// <summary>How far other traffic nearby has moved the truck from the middle of a single lane to its own side, 0..1. Decided anew in every tick, so it is not saved.</summary>
+        internal double Meeting;
         private double AsideAt(double position) => Math.Max(Passing?.Offset(position) ?? 0, Aside?.Offset(position) ?? 0);
 
         /// <summary>The middle of the truck's body <paramref name="behind"/> tiles behind its reference axle, metres.</summary>
         internal PlanPoint BodyPoint(double behind)
         {
-            var p = RoadRoute.LaneBehind(RoutePosition, behind, AsideAt(RoutePosition - behind));
+            var p = RoadRoute.LaneBehind(RoutePosition, behind, AsideAt(RoutePosition - behind), Meeting);
             return new(p.X / Engine.WorldScale.MetresToWorld, p.Y / Engine.WorldScale.MetresToWorld);
         }
 
         /// <summary>The same on its plain lane, without any swing.</summary>
         internal PlanPoint LanePoint(double behind)
         {
-            var p = RoadRoute.LaneBehind(RoutePosition, behind);
+            var p = RoadRoute.LaneBehind(RoutePosition, behind, meeting: Meeting);
             return new(p.X / Engine.WorldScale.MetresToWorld, p.Y / Engine.WorldScale.MetresToWorld);
         }
 
@@ -199,7 +201,7 @@ namespace ForesTycoon
             double behind = length / RoadRoute.TileLength;
             PlanPoint way = default;
             for (int i = 0; i < 6; i++) {
-                var p = RoadRoute.LaneBehind(position, behind, AsideAt(position - behind));
+                var p = RoadRoute.LaneBehind(position, behind, AsideAt(position - behind), Meeting);
                 way = hitch - new PlanPoint(p.X, p.Y);
                 behind = Math.Max(.1, behind + (length - way.Length) / RoadRoute.TileLength);
             }

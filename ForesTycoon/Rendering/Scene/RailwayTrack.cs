@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Drawing;
@@ -122,17 +122,20 @@ internal sealed class RailwayTrack
     /// <summary>A car on the rails: its body, its front and rear bogie at their pivots, and how far along the line its middle is.</summary>
     internal readonly record struct CarPose(Matrix4 Body, Matrix4 Front, Matrix4 Rear, float Distance);
 
-    internal (CarPose Engine, CarPose Wagon) Train(double position)
+    /// <param name="stretch">How many times longer the cars are than the game's own, which the spacing below was made for.</param>
+    internal (CarPose Engine, CarPose Wagon) Train(double position, float stretch = 1)
     {
         // The wagon loads beside the platform in the middle of the first tile; the far end keeps room for the overhang. The locomotive pulls
         // towards the mill and pushes the wagon back without flipping at either end.
         float progress = (float)Math.Clamp(position / lastTile, 0, 1);
-        float start = (.46f + .5f / DioramaScale.Railway) * tile;
-        float centre = start + progress * (distances[^1] - start - .92f * tile);
+        // Longer cars keep their rear on the first tile and their nose short of the end; on a line too short for that they stand.
+        float start = (.46f * stretch + .5f / DioramaScale.Railway + .42f * (stretch - 1)) * tile;
+        float centre = start + progress * Math.Max(0, distances[^1] - start - .92f * stretch * tile);
         // The body spans its two pivots; each bogie follows the rail between its own two axles.
         CarPose Car(float offset, float halfBase)
         {
-            float middle = centre + offset * tile, axle = .054f * tile;
+            float middle = centre + offset * stretch * tile, axle = .054f * tile;
+            halfBase *= stretch;
             Matrix4 Bogie(float at) => Frame(Contact(at - axle), Contact(at + axle));
             return new(Frame(Contact(middle - halfBase * tile), Contact(middle + halfBase * tile)),
                 Bogie(middle + halfBase * tile), Bogie(middle - halfBase * tile), middle);

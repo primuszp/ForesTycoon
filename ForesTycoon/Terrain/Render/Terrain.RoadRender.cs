@@ -9,6 +9,14 @@ namespace ForesTycoon
         private const float RoadShoulderWidthFactor = 1f;
         private const float RoadSurfaceWidthFactor = 0.86f;
         internal float RoadLaneWidth => Math.Min(tileSizeH,tileSizeV)*RoadSurfaceWidthFactor;
+        /// <summary>
+        /// The running surface as a share of the tile. A tile is 6.25 m at the scale of road vehicles: asphalt is the
+        /// first-class road where two timber trucks just pass, macadam and earth are single lanes of about 3.5 and 3 m
+        /// on a crown of about 5 m (the 2015 design guide for Hungarian forest roads: 3.0 or 3.5 m on a 5 m crown).
+        /// </summary>
+        private float SurfaceWidthFactor(int tileId) => roads.GetPaving(tileId) switch {
+            RoadPaving.Asphalt => RoadSurfaceWidthFactor, RoadPaving.Macadam => .56f, _ => .48f };
+        private float ShoulderWidthFactor(int tileId) => Math.Min(RoadShoulderWidthFactor, SurfaceWidthFactor(tileId) + .24f);
 
         internal void DrawRoads()
         {
@@ -25,16 +33,18 @@ namespace ForesTycoon
                 {
                     foreach (Tile tile in VisibleNetwork.Roads)
                     {
-                        RoadSurface(tile, map.GetNetworkEdges(tile.Id), RoadShoulderWidthFactor, RoadShoulder);
-                        DrawRoadTrailAprons(tile, RoadShoulderWidthFactor, RoadShoulder);
+                        RoadSurface(tile, map.GetNetworkEdges(tile.Id), ShoulderWidthFactor(tile.Id), RoadShoulder);
+                        RoadTapers(tile, ShoulderWidthFactor, RoadShoulder);
+                        DrawRoadTrailAprons(tile, ShoulderWidthFactor(tile.Id), RoadShoulder);
                     }
                 });
 
                 // A continuous border follows bends and junctions without tile seams.
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
                     foreach(Tile tile in VisibleNetwork.Roads) {
-                        RoadSurface(tile,map.GetNetworkEdges(tile.Id),RoadSurfaceWidthFactor*1.04f,Color.FromArgb(91,87,76));
-                        DrawRoadTrailAprons(tile, RoadSurfaceWidthFactor * 1.04f, Color.FromArgb(91,87,76));
+                        RoadSurface(tile,map.GetNetworkEdges(tile.Id),SurfaceWidthFactor(tile.Id)*1.04f,Color.FromArgb(91,87,76));
+                        RoadTapers(tile, id => SurfaceWidthFactor(id) * 1.04f, Color.FromArgb(91,87,76));
+                        DrawRoadTrailAprons(tile, SurfaceWidthFactor(tile.Id) * 1.04f, Color.FromArgb(91,87,76));
                     }
                 });
 
@@ -46,8 +56,9 @@ namespace ForesTycoon
                         foreach (Tile tile in VisibleNetwork.Roads)
                         {
                             if (roads.GetPaving(tile.Id) != paving) continue;
-                            RoadSurface(tile, map.GetNetworkEdges(tile.Id), RoadSurfaceWidthFactor, RoadColor(tile.Id));
-                            DrawRoadTrailAprons(tile, RoadSurfaceWidthFactor, RoadColor(tile.Id));
+                            RoadSurface(tile, map.GetNetworkEdges(tile.Id), SurfaceWidthFactor(tile.Id), RoadColor(tile.Id));
+                            RoadTapers(tile, SurfaceWidthFactor, RoadColor(tile.Id));
+                            DrawRoadTrailAprons(tile, SurfaceWidthFactor(tile.Id), RoadColor(tile.Id));
                         }
                     });
                 }
@@ -369,6 +380,39 @@ namespace ForesTycoon
                 DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, cu + rOuter * c0, cv + rOuter * s0));
                 DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, cu + rOuter * c1, cv + rOuter * s1));
                 DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, cu + rInner * c1, cv + rInner * s1));
+            }
+        }
+
+        /// <summary>
+        /// Where a narrower road meets a wider one its end flares out to the neighbour's width: the mouth of a side road
+        /// at a junction, and the taper at both ends of a passing place.
+        /// </summary>
+        private void RoadTapers(Tile t, Func<int, float> factor, Color color)
+        {
+            float own = factor(t.Id), unit = Math.Min(tileSizeH, tileSizeV);
+            Span<int> neighbours = stackalloc int[4];
+            int count = map.GetNetworkNeighbours(t.Id, neighbours);
+            bool placed = false;
+            Vector3 W = default, S = default, E = default, N = default;
+            for (int i = 0; i < count; i++)
+            {
+                if (!map.IsRoadTile(neighbours[i]) || factor(neighbours[i]) <= own + .001f) continue;
+                if (!placed) { map.GetSurfaceCorners(t, out W, out S, out E, out N); DynamicPrimitiveBatch.Color4(color); placed = true; }
+                Tile other = tiles[neighbours[i]];
+                var towards = new Vector3((other.W.xPos + other.S.xPos + other.E.xPos + other.N.xPos) * .25f,
+                    (other.W.yPos + other.S.yPos + other.E.yPos + other.N.yPos) * .25f, 0);
+                Vector3 mid = (W + S) * .5f;
+                foreach (var edge in new[] { (S + E) * .5f, (E + N) * .5f, (N + W) * .5f })
+                    if (DistXY(edge, towards) < DistXY(mid, towards)) mid = edge;
+                // The flare takes the last 0.3 tile before the shared edge, where a bend already runs square to it.
+                Vector3 start = Vector3.Lerp(mid, (W + S + E + N) * .25f, .6f);
+                float dx = mid.X - start.X, dy = mid.Y - start.Y, length = MathF.Sqrt(dx * dx + dy * dy);
+                if (length < 1e-4f) continue;
+                float px = -dy / length * unit * .5f, py = dx / length * unit * .5f, wide = factor(neighbours[i]);
+                DynamicPrimitiveBatch.Vertex3(start.X + px * own, start.Y + py * own, start.Z);
+                DynamicPrimitiveBatch.Vertex3(start.X - px * own, start.Y - py * own, start.Z);
+                DynamicPrimitiveBatch.Vertex3(mid.X - px * wide, mid.Y - py * wide, mid.Z);
+                DynamicPrimitiveBatch.Vertex3(mid.X + px * wide, mid.Y + py * wide, mid.Z);
             }
         }
 

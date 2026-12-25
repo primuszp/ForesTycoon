@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -17,6 +17,26 @@ sealed partial class VehicleSystem
     /// <summary>A truck stops this far from the point where it would touch a machine.</summary>
     private const double MachineGap = .7;
     private const double MachineStep = .1;
+
+    /// <summary>A truck alone on a single lane drives in its middle; whatever else comes near on the road sends it to its own side.</summary>
+    private IEnumerable<int> KeepSideWhenMeeting()
+    {
+        var cars = ServiceCars?.Invoke().ToArray() ?? [];
+        foreach (var truck in vehicles) {
+            yield return 1;
+            if (truck.RoadRoute?.SingleLane == null || truck.Route.Length < 2) { truck.Meeting = 0; continue; }
+            var here = truck.BodyPoint(0);
+            double nearest = double.PositiveInfinity;
+            foreach (var other in vehicles)
+                if (other != truck && other.RoadRoute != null && other.Route.Length >= 2 && !other.TransitArrived && !other.DockQueued)
+                    nearest = Math.Min(nearest, (other.BodyPoint(0) - here).Length);
+            foreach (var car in cars) nearest = Math.Min(nearest, (car - here).Length);
+            if (Machines != null) foreach (var machine in Machines)
+                if (machine.Kinematics != null) nearest = Math.Min(nearest, (machine.Kinematics.Units[0].Axle - here).Length);
+            // Fully aside before the six tiles within which a machine is looked for on the truck's lane.
+            truck.Meeting = Math.Clamp((8.5 - nearest / truck.MetresPerTile) / 2, 0, 1);
+        }
+    }
 
     private IEnumerable<int> MeetMachines()
     {

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace ForesTycoon;
@@ -72,6 +72,7 @@ sealed partial class VehicleSystem
             yield return 1;
         }
 
+        foreach (int unit in KeepSideWhenMeeting()) yield return unit;
         foreach (int unit in MeetMachines()) yield return unit;
         foreach (int unit in ProtectPassingLane()) yield return unit;
         // Calculate headway first so a queue at the exit also blocks entry.
