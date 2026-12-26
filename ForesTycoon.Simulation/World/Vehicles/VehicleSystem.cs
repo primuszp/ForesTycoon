@@ -142,7 +142,7 @@ namespace ForesTycoon
                 if (vehicle.AtDepotGate && vehicle.TrafficLimit > 0 && vehicle.FleetOwner.Home is {} depot) {
                     bool align = vehicle.RoadRoute != null && TruckBay?.Invoke(vehicle.FleetOwner) is {} bay &&
                         Depot.RequiresReverse(vehicle, bay.Centre, bay.Yaw, bay.Tile);
-                    if (!depot.Manoeuvre(deltaSeconds, false, truck: vehicle.FleetOwner.Id, align: align)) {
+                    if (!depot.Manoeuvre(deltaSeconds, false, truck: vehicle.FleetOwner, align: align)) {
                         vehicle.Hold();
                         return;
                     }

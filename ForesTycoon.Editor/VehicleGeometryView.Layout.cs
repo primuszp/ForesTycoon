@@ -14,7 +14,7 @@ internal sealed partial class VehicleGeometryView
         new GeometryPreset[] {
             new("Szóló tehergépkocsi, 4×2", "Két tengely, pótkocsi nélkül.", new[] { ("TruckTrailerLayout", 0d), ("TruckRearAxles", 1d), ("TruckWheelbase", 4d) }),
             new("Szóló tehergépkocsi, 6×4", "Tandem hátsó tengelycsoport, pótkocsi nélkül.", new[] { ("TruckTrailerLayout", 0d), ("TruckRearAxles", 2d), ("TruckAxleSpacing", 1.3), ("TruckWheelbase", 4.2) }),
-            new("Nyerges 6×4 + kéttengelyes pótkocsi", "A játék alapszerelvénye.", new[] { ("TruckTrailerLayout", 1d), ("TruckRearAxles", 2d), ("TruckAxleSpacing", 1.3), ("TruckWheelbase", 4d), ("TruckHitchOffset", -1.5), ("TruckTrailerLength", 6d), ("TruckTrailerAxles", 2d), ("TruckTrailerAxleSpacing", 1.3) }),
+            new("Nyerges 6×4 + kéttengelyes félpótkocsi", "A félpótkocsi mindkét tengelye kormányzott.", new[] { ("TruckTrailerLayout", 1d), ("TruckRearAxles", 2d), ("TruckAxleSpacing", 1.3), ("TruckWheelbase", 4d), ("TruckHitchOffset", -1.5), ("TruckTrailerLength", 6d), ("TruckTrailerAxles", 2d), ("TruckTrailerAxleSpacing", 1.3) }),
             new("Nyerges 4×2 + háromtengelyes félpótkocsi", "Rövid vontató, a királycsap a hátsó tengely fölött.", new[] { ("TruckTrailerLayout", 1d), ("TruckRearAxles", 1d), ("TruckWheelbase", 3.8), ("TruckHitchOffset", .3), ("TruckTrailerLength", 7.7), ("TruckTrailerAxles", 3d), ("TruckTrailerAxleSpacing", 1.3) }),
             new("6×4 + vonórudas, forgózsámolyos pótkocsi", "A vonórúd és a pótkocsi két külön passzív csukló.", new[] { ("TruckTrailerLayout", 2d), ("TruckRearAxles", 2d), ("TruckAxleSpacing", 1.3), ("TruckWheelbase", 4.2), ("TruckHitchOffset", -2d), ("TruckDrawbarLength", 3d), ("TruckTrailerLength", 4.5), ("TruckTrailerAxles", 2d), ("TruckTrailerAxleSpacing", 1.3) }),
         },
@@ -98,7 +98,7 @@ internal sealed partial class VehicleGeometryView
     private void TruckFields()
     {
         EditorStyle.Section("Felépítés");
-        GeometryChoice("TruckTrailerLayout", "Hány passzív csukló követi a vontatót.", "Szóló tehergépkocsi", "Nyerges / középtengelyes pótkocsi", "Vonórudas, forgózsámolyos pótkocsi");
+        GeometryChoice("TruckTrailerLayout", "Hány passzív csukló követi a vontatót.", "Szóló tehergépkocsi", "Nyerges, kormányzott félpótkocsi", "Vonórudas, forgózsámolyos pótkocsi");
         int layout = (int)Math.Round(GetGeometry("TruckTrailerLayout"));
         EditorStyle.Section("Vontató");
         GeometryNumber("TruckWheelbase", "Tengelytáv", "Az első tengely és a hátsó tengelycsoport közepe közti távolság.");
@@ -116,7 +116,7 @@ internal sealed partial class VehicleGeometryView
         GeometryNumber("TruckTrailerMaxAngle", "Csukló szöghatára", "Ennél a szögnél a szerelvény becsuklottnak számít és megáll.", .2f);
         EditorStyle.Section("Pótkocsi");
         GeometryNumber("TruckTrailerLength", layout == 2 ? "Pótkocsi tengelytávja" : "Királycsap–tengelycsoport", "A kapcsolópont és a pótkocsi tengelycsoportjának közepe közti távolság.");
-        GeometryCount("TruckTrailerAxles", "Tengelyek", "A pótkocsi hátsó tengelycsoportja.");
+        GeometryCount("TruckTrailerAxles", "Tengelyek", layout == 1 ? "A kormányzott tengelyek a királycsap mozgását követik." : "A pótkocsi hátsó tengelycsoportja.");
         if (GetGeometry("TruckTrailerAxles") > 1) GeometryNumber("TruckTrailerAxleSpacing", "Tengelyosztás", "A pótkocsi tengelycsoportján belüli távolság.");
     }
 

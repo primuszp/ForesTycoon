@@ -147,6 +147,38 @@ public partial class FleetTests
     }
 
     [Fact]
+    public void SkidderCarriesTheButtsAndDragsTheTailsWithoutInvisibleBunkStakes()
+    {
+        var scene = Build();
+        var map = scene.Map;
+        map.TryGetTileCenter(ForestStack, out var centre);
+        var front = OpenTK.Mathematics.Matrix4.CreateTranslation(centre);
+        float k = TimberHandlingPose.Scale;
+        var load = TimberFrames.Dragged(map, front, 0, 2.2f);
+        var seat = ForwarderLoading.Slot(2, true);
+        OpenTK.Mathematics.Vector3 End(float dx) => OpenTK.Mathematics.Vector3.TransformPosition(
+            (seat + new OpenTK.Mathematics.Vector3(dx, 0, -.2f)) * k, load);
+        var tail = End(-2.5f);
+        var butt = End(2.5f);
+        Assert.True(map.TryGetDrivingSurfaceZ(tail.X, tail.Y, out var ground));
+        Assert.InRange(tail.Z - ground, -.02f, .02f);
+        Assert.True(map.TryGetDrivingSurfaceZ(butt.X, butt.Y, out ground));
+        Assert.True(butt.Z - ground > .5f * k);
+        var contact = TimberHandlingPose.DragGrip(load, 3 * ForwarderLoading.LogVolume, []);
+        var local = OpenTK.Mathematics.Vector3.TransformPosition(contact.Contact, load.Inverted()) / k;
+        Assert.Equal(ForwarderLoading.Slot(1, true).Y, local.Y, 3);
+        Assert.InRange(local.X - seat.X, 2, 2.45f);
+        var obstacles = new TimberObstacles();
+        obstacles.Machine(ForestMachineKind.Forwarder, front, front, skidder: true);
+        var log = TimberBody.Piece(End(0), load.Row0.Xyz, 1);
+        Assert.False(obstacles.Blocks(log));
+        obstacles.Add(log);
+        Assert.True(obstacles.Blocks(log));
+        Assert.Equal(0, VehicleDynamics.SkiddingForce(0, .8));
+        Assert.True(VehicleDynamics.SkiddingForce(900, .8) > VehicleDynamics.SkiddingForce(900, 0));
+    }
+
+    [Fact]
     public void ASkidderHaulsLikeAForwarderInThreeLogTurnsAndSurvivesASave()
     {
         var s = Build();

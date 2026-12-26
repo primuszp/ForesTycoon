@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using ForesTycoon.Models;
 using OpenTK.Mathematics;
 
 namespace ForesTycoon;
@@ -9,6 +10,32 @@ internal sealed record RigModelFrames(Matrix4 Tractor, Matrix4 Trailer, bool Has
 /// <summary>Presentation of the simulation's configured axles. Wheels never infer steering from a road polyline.</summary>
 internal static class RigRenderer
 {
+    // Both the skinned tipper and the rigid library cars name their hubs in axle order.
+    // Keep the model's wheel arches and the editor's fit. Suspension, roll and steering
+    // are read from the same contacts as the built-in vehicles, including in the shadow pass.
+    private static readonly string[] Hubs = ["Wheel_front.L", "Wheel_front.R", "Wheel_back_001.L",
+        "Wheel_back_001.R", "Wheel_back_002.L", "Wheel_back_002.R"];
+
+    internal static void ImportedWheels(ImportedSceneAsset asset, RigVisualPose pose, Matrix4 fit, Matrix4 body)
+    {
+        asset.Pose.Evaluate(null, 0);
+        var local = asset.Normalization * fit;
+        var inverse = (local * body).Inverted();
+        for (int node = 0; node < asset.Model.Nodes.Length; node++) {
+            int i = Array.IndexOf(Hubs, asset.Model.Nodes[node].Name);
+            if (i < 0 || i >= pose.Wheels.Length) continue;
+            var rest = asset.Pose.World[node] * local;
+            var hub = Vector3.TransformPosition(rest.Row3.Xyz, body);
+            var wheel = pose.WheelFrames[i];
+            // The authored tyre can be smaller than the standard physics tyre.
+            float radius = rest.Row3.Z;
+            hub.Z = wheel.Row3.Z + (radius - (float)pose.Profile.Axles[i / 2].Radius * pose.Appearance.RadiusScale);
+            wheel.Row3 = new(hub, 1);
+            rest.Row3 = Vector4.UnitW;
+            asset.Pose.World[node] = rest * Matrix4.CreateRotationY((float)pose.Wheels[i].Roll) * wheel * inverse;
+        }
+    }
+
     internal static void ServiceWheels(string model, Matrix4 scale, ServiceCar car, RigVisualPose pose, double remainingMetres)
     {
         // Old content packs have the fire engine tyres welded into the body.
@@ -24,18 +51,45 @@ internal static class RigRenderer
         }
     }
 
-    internal static RigModelFrames TruckFrames(VehicleKinematics rig, ITruckModel model, TerrainMap map, float legacyScale, RigModelBinding binding = null,
-        Func<PlanPoint, double, double, double> trailerYaw = null)
-        => TruckFrames(rig, model, legacyScale, (x, y) => { map.TryGetDrivingSurfaceZ(x, y, out float z); return z; }, binding, trailerYaw);
+    // A yard manoeuvre can be sampled out of order (paused, reloaded or
+    // interpolated). Integrate from its start on a fixed grid including both
+    // gear changes, never from the previous rendered frame.
+    internal static VehicleKinematics YardRig(RigProfile profile, RigAppearance fit,
+        Func<float, Depot.YardPose> path, float progress)
+    {
+        static PlanPoint Axle(Depot.YardPose pose) => new(pose.Position.X / (double)WorldScale.MetresToWorld,
+            pose.Position.Y / (double)WorldScale.MetresToWorld);
+        var start = path(0);
+        var rig = new VehicleKinematics(profile, Axle(start), start.Yaw) { WheelFit = fit };
+        const int steps = 125;
+        for (int i = 0; i <= steps; i++) {
+            float at = Math.Min(progress, (float)i / steps);
+            var p = i == 0 ? start : path(at);
+            rig.MoveOnTrack(Axle(p), p.Yaw, p.Articulation);
+            if (at >= progress) break;
+        }
+        // Use the tangent at the displayed time. A tiny final fractional step
+        // alone loses precision near a stop and makes the steering flutter.
+        const float h = 1f / steps;
+        var a = path(Math.Max(0, progress - h));
+        var b = path(Math.Min(1, progress + h));
+        double turn = VehicleKinematics.Wrap(b.Yaw - a.Yaw);
+        double distance = (Axle(b) - Axle(a)).Dot(PlanPoint.Forward(a.Yaw + turn * .5));
+        if (Math.Abs(distance) > .0001) {
+            float weight = TimberHandlingPose.Ease(Math.Min(progress, 1 - progress) / (3 * h));
+            rig.AimOnTrack(distance, turn * weight, (turn + b.Articulation - a.Articulation) * weight);
+        }
+        return rig;
+    }
 
-    internal static RigModelFrames TruckFrames(VehicleKinematics rig, ITruckModel model, float legacyScale, Func<float, float, float> height, RigModelBinding binding = null,
-        Func<PlanPoint, double, double, double> trailerYaw = null)
+    internal static RigModelFrames TruckFrames(VehicleKinematics rig, ITruckModel model, TerrainMap map, float legacyScale, RigModelBinding binding = null)
+        => TruckFrames(rig, model, legacyScale, (x, y) => { map.TryGetDrivingSurfaceZ(x, y, out float z); return z; }, binding);
+
+    internal static RigModelFrames TruckFrames(VehicleKinematics rig, ITruckModel model, float legacyScale, Func<float, float, float> height, RigModelBinding binding = null)
     {
         binding ??= VehicleGeometryProfiles.TruckBinding(GameTuning.Default);
-        var scales = model.Geometry.Scales(binding, legacyScale);
-        var appearance = new RigAppearance(legacyScale, scales.Long, model.WheelTrack * legacyScale / (float)binding.Track,
-            model.WheelRadius * legacyScale / (float)binding.WheelRadius, scales.Trailer, scales.HitchBias);
-        var visual = new RigVisualPose(rig, appearance, trailerYaw);
+        var appearance = model.Geometry.Fit(binding, legacyScale, model.WheelTrack, model.WheelRadius);
+        var visual = new RigVisualPose(rig, appearance);
         return TruckGroundAlignment.Align(rig, model, appearance, visual, height, binding);
     }
 

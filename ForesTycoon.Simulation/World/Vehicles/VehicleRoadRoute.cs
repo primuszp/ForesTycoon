@@ -9,6 +9,8 @@ namespace ForesTycoon
         private readonly Vector3[] centers;
         private readonly Vector2[] gradients;
         private readonly int[] bendStart, bendEnd;
+        private readonly Func<int, PlanPoint> centreAt;
+        private readonly Func<int, bool> cornerAt;
         public int Last => centers.Length - 1;
         public float TileLength { get; }
         /// <summary>Forest roads are gravel until road building offers surface types.</summary>
@@ -59,9 +61,12 @@ namespace ForesTycoon
             if (TileLength < 0.001f) throw new ArgumentException("Road centers must be distinct.");
             bendStart = new int[centers.Length];
             bendEnd = new int[centers.Length];
+            centreAt = Centre;
+            cornerAt = IsCorner;
             int previous = -1;
             for (int i = 1; i < Last; i++) {
-                if (!IsCorner(i)) continue;
+                if (Vector2.Dot((centers[i] - centers[i - 1]).Xy.Normalized(),
+                    (centers[i + 1] - centers[i]).Xy.Normalized()) >= .5f) continue;
                 // Two bends without room to pass in between have one entrance per direction.
                 bendStart[i] = previous > 0 && i - previous < 2 * VehicleSystem.BendClearance ? bendStart[previous] : i;
                 bendEnd[bendStart[i]] = i;
@@ -98,23 +103,37 @@ namespace ForesTycoon
             return sign > 0 ? i - start : bendEnd[start] - i;
         }
 
-        internal Vector3 LaneSample(double d, long leg, double passing = 0, double meeting = 0)
+        private PlanPoint Centre(int i) => new(centers[i].X, centers[i].Y);
+
+        internal Vector3 LaneSample(double d, long leg, double passing = 0, double meeting = 0, double turnRadius = 0, double swing = 0)
         {
             var p = Sample(d);
             if (Last == 0) return p;
             // Keep the approach lane until the final straight tile before a right turn.
             // Swinging out sooner puts the cab mirrors into traffic leaving the previous dock.
             int nearest = (int)Math.Round(d);
-            double blend = 1;
+            double blend = 1, outer = 0;
             for (int i = nearest - 2; i <= nearest + 2; i++)
                 if (IsCorner(i)) {
                     // A short single-lane bend needs the full crown in either direction, even next to a dock.
                     bool narrow = SingleLane != null && (SingleLane[i] || SingleLane[i-1] || SingleLane[i+1]);
-                    if (narrow || TurnsLeft(i) != ((leg & 1) == 0))
-                        blend = Math.Min(blend, Math.Clamp(Math.Abs(d - i) - .5, 0, 1));
+                    bool left = TurnsLeft(i);
+                    if (narrow || left != ((leg & 1) == 0)) {
+                        double lane = MachineGuide.LaneBlend(d - i, turnRadius / TileLength);
+                        blend = Math.Min(blend, lane);
+                        // The single-lane bend is reserved for the whole rig. Take
+                        // its outside edge so the trailing bogie can cut inside.
+                        if (narrow) outer += (left ? 1 : -1) * (1 - lane) * swing;
+                    }
                 }
-            if (blend == 0) return p;
-            var tangent = Sample(d + .01) - Sample(d - .01);
+            Vector3 tangent;
+            if (turnRadius > TileLength * .5 && (IsCorner(nearest) || IsCorner(nearest - 1) || IsCorner(nearest + 1))) {
+                var (point, yaw) = MachineGuide.Sample(centreAt, centers.Length, d, turnRadius, cornerAt);
+                p.X = (float)point.X;
+                p.Y = (float)point.Y;
+                tangent = new((float)Math.Cos(yaw), (float)Math.Sin(yaw), 0);
+            } else tangent = Sample(d + .01) - Sample(d - .01);
+            if (blend == 0 && outer == 0) return p;
             tangent *= WorldScale.LaneOffset / Math.Max(1e-6f, tangent.Xy.Length);
             // On a single lane the truck keeps to the middle. It takes its own side where it meets other traffic,
             // using the shoulder, and at both ends of its way, where the bay decides where it stands.
@@ -125,7 +144,10 @@ namespace ForesTycoon
                 double open = Math.Clamp((Math.Min(d, Last - d) - 2.5) / 2, 0, 1);
                 own = 1 - (a + (b - a) * t * t * (3 - 2 * t)) * open * open * (3 - 2 * open) * (1 - Math.Clamp(meeting, 0, 1));
             }
-            float right = (float)(blend * blend * (3 - 2 * blend) * (own * (1 - passing) - passing)) * ((leg & 1) == 0 ? 1 : -1);
+            float right = (float)(blend * (own * (1 - passing) - passing)) * ((leg & 1) == 0 ? 1 : -1);
+            // The bay fixes both end poses even with a corner one tile away.
+            double apron = Math.Clamp(Math.Min(d, Last - d), 0, 1);
+            right += (float)(Math.Clamp(outer, -swing, swing) * apron * apron * (3 - 2 * apron) / WorldScale.LaneOffset);
             p.X += tangent.Y * right;
             p.Y -= tangent.X * right;
             return p;
@@ -145,9 +167,7 @@ namespace ForesTycoon
             return LaneSample(d - sign * behind, sign > 0 ? 0 : 1, passing, meeting);
         }
 
-        public bool IsCorner(int i) => i > 0 && i < Last &&
-            Vector2.Dot((centers[i] - centers[i - 1]).Xy.Normalized(),
-                (centers[i + 1] - centers[i]).Xy.Normalized()) < 0.5f;
+        public bool IsCorner(int i) => i > 0 && i < Last && bendStart[i] != 0;
 
         public static double Directed(double position, int last, out int sign)
         {

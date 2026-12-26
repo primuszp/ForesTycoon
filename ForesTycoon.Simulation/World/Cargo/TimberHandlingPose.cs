@@ -8,6 +8,28 @@ internal readonly record struct TimberHandlingPose(Vector3 Contact, Vector3 Axis
 {
     internal const float Scale = WorldScale.MetresToWorld, CarryLift = .48f, Shoulder = 1.856f, SwingRadius = 4.5f;
     internal const float CarryCentre = Shoulder + SwingRadius;
+    // Grip the lifted ends of the same bundle that the load renderer and contacts use.
+    internal static TimberHandlingPose DragGrip(Matrix4 trailer, float volume, ReadOnlySpan<CutLog> pieces)
+    {
+        float legacy = CutLog.Legacy(volume, pieces);
+        var rack = new LogRack(true, false, legacy);
+        float left = float.MaxValue, right = float.MinValue;
+        Vector3 seat = default;
+        void Include(Vector3 slot, float length, float diameter)
+        {
+            left = Math.Min(left, slot.Y - diameter * .5f);
+            right = Math.Max(right, slot.Y + diameter * .5f);
+            if (seat == default || slot.X + .5f * length > seat.X)
+                seat = slot + Vector3.UnitX * (.5f * length);
+        }
+        for (int i = 0; i < ForwarderLoading.Count(legacy); i++)
+            Include(ForwarderLoading.Slot(i, true), CutLog.Metres * ForwarderLoading.LogFraction(legacy, i), .4f);
+        foreach (var piece in pieces) Include(rack.Place(piece), piece.Length, piece.Diameter);
+        seat.X -= .35f;
+        seat.Y = (left + right) * .5f;
+        return new(Vector3.TransformPosition(seat * Scale, trailer), trailer.Row0.Xyz, Math.Clamp(.07f + (right - left - .4f) * .4f, .07f, .6f));
+    }
+
     internal static Vector3 ProcessorSlot(int index)
     {
         int row = index % 5;

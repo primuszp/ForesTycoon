@@ -570,8 +570,8 @@ partial class SimulationWorld
             var leg = position - back;
             heading = leg / leg.Xy.Length;
         }
-        double seconds = Math.Min(WorldEffectSystem.RoadWorksSeconds, 1.15 + .28 * stroke.Count);
-        effects.Spawn(WorldEffectKind.RoadWorks, position, seconds, heading, new(stroke.ToArray(), fresh.ToArray()));
+        var work = new RoadWork(stroke.ToArray(), fresh.ToArray());
+        effects.Spawn(WorldEffectKind.RoadWorks, position, work.Duration, heading, work);
     }
 
     internal int ContinueCommands(int budget = 16)

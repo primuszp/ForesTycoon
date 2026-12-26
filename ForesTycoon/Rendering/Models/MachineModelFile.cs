@@ -12,7 +12,13 @@ internal static class MachineModelFile
 {
     internal static string Key(ForestMachineKind kind) => kind == ForestMachineKind.Forwarder ? "forwarder" : "harvester";
     internal const string Skidder = "skidder";
-    internal static string FullPath(string file) => ContentFiles.Find(file);
+    internal static string FullPath(string file)
+    {
+        string path = ContentFiles.Find(file);
+        // The installer names tractor_001 "skidder". The source library keeps its original name.
+        return file == "Assets/Licensed/skidder.glb" && !File.Exists(path)
+            ? ContentFiles.Find("Assets/Licensed/tractor_001.glb") : path;
+    }
 
     /// <summary>The bone names of a model, read without its meshes and pictures.</summary>
     internal static string[] Bones(string file)

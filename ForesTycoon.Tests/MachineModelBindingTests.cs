@@ -4,6 +4,24 @@ namespace ForesTycoon.Tests;
 public sealed class MachineModelBindingTests
 {
     [Fact]
+    public void TheLibrarySkidderUsesItsTractorAndItsTwoDifferentTyreSizes()
+    {
+        if (!File.Exists(ContentFiles.Find("Assets/Licensed/tractor_001.glb"))) return;
+        var model = MachineModelFile.Load(MachineModelFile.Skidder, PresentationProfile.Default);
+        Assert.NotNull(model);
+        var pose = model.CreatePose();
+        pose.Evaluate(null, 0);
+        var profile = VehicleGeometryProfiles.Machine(GameTuning.Default, ForestMachineKind.Forwarder, true);
+        foreach (var axle in profile.Axles.Where(a => a.Unit == 0)) {
+            var hub = pose.World[Array.FindIndex(model.Nodes, node => node.Name == (axle.X > 0 ? "wheel_front.L" : "wheel_back.L"))].Row3;
+            Assert.InRange(Math.Abs(axle.X - hub.X), 0, .01);
+            Assert.InRange(Math.Abs(axle.Radius - hub.Y), 0, .01);
+            Assert.InRange(Math.Abs(.5 * axle.Track + hub.Z), 0, .01);
+            Assert.Equal(axle.X > 0, axle.Steered);
+        }
+    }
+
+    [Fact]
     public void BonesPairByNameThenByOtherSpellingAndAChosenBoneWins()
     {
         var bones = new[] { "body", "trailer", "knee_1", "knee_2", "knee_3", "knee_4", "rotator", "claw.L", "claw.R" };

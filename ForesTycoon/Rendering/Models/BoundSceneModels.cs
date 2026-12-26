@@ -15,18 +15,23 @@ internal sealed class BoundSceneModels : IDisposable
     /// <param name="at">The middle of the place, on the ground.</param>
     /// <param name="room">The place's sides along X and Y; a vehicle's length and width.</param>
     /// <returns>The drawn height; 0 when the role has no usable model.</returns>
-    internal float Draw(PresentationProfile profile, string role, Vector3 at, Vector2 room, GraphicsSettings settings, float heading = 0, Matrix4? placement = null)
+    internal float Draw(PresentationProfile profile, string role, Vector3 at, Vector2 room, GraphicsSettings settings, float heading = 0, Matrix4? placement = null, RigVisualPose wheels = null)
     {
         var binding = profile?.SceneModels.GetValueOrDefault(role);
         if (!loaded.TryGetValue(role, out var entry) || entry.From != binding) {
             entry.Asset?.Dispose();
-            loaded[role] = entry = (binding, binding == null ? null : Load(binding.File));
+            loaded[role] = entry = (binding, binding == null ? null : Load(binding.File, role));
         }
         if (entry.Asset == null) return 0;
         float turn = MathHelper.DegreesToRadians((float)binding.Turn);
         float fit = Fit(entry.Asset.Size, room, turn) * (float)binding.Scale, height = entry.Asset.Size.Z * fit;
         if (RenderDevice.Visuals?.ShadowPass == true || RenderDevice.Visibility.SphereVisible(at, entry.Asset.Size.Length * fit))
-            entry.Asset.Draw(Matrix4.CreateScale(fit) * Matrix4.CreateRotationZ(turn + heading) * (placement ?? Matrix4.CreateTranslation(at)), settings);
+        {
+            var scale = Matrix4.CreateScale(fit) * Matrix4.CreateRotationZ(turn + heading);
+            var frame = placement ?? Matrix4.CreateTranslation(at);
+            if (wheels != null) RigRenderer.ImportedWheels(entry.Asset, wheels, scale, frame);
+            entry.Asset.Draw(scale * frame, settings);
+        }
         return height;
     }
 
@@ -37,9 +42,13 @@ internal sealed class BoundSceneModels : IDisposable
         return Math.Min(room.X / (cos * size.X + sin * size.Y), room.Y / (sin * size.X + cos * size.Y));
     }
 
-    private static ImportedSceneAsset Load(string file)
+    private static ImportedSceneAsset Load(string file, string role)
     {
-        try { return new ImportedSceneAsset(ContentFiles.Find(file), 1); }
+        try {
+            var model = AnimatedGlbModel.Load(ContentFiles.Find(file));
+            if (role == SceneModels.ForesterCar) VehicleModelSurvey.PrepareCar(model);
+            return new ImportedSceneAsset(model, 1);
+        }
         catch (Exception e) when (e is IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException) {
             System.Diagnostics.Trace.WriteLine($"Skipping bound model {file}: {e.Message}");
             return null;

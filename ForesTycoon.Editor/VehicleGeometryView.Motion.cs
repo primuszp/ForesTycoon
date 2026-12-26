@@ -65,9 +65,14 @@ internal sealed partial class VehicleGeometryView
     /// <summary>The numbers that shape a motion, most telling first; every one is the same tunable its own page edits.</summary>
     internal static Tune[] MotionNumbers(int kind, TrialMotion motion)
     {
-        bool driving = motion is TrialMotion.Curve or TrialMotion.SCurve or TrialMotion.Slope;
+        bool driving = motion is TrialMotion.Curve or TrialMotion.SCurve or TrialMotion.Slope or TrialMotion.Meeting;
         Tune[] sway = { Tune.TimberSway, Tune.TimberSwayDamping };
         return (kind, driving) switch {
+            (MotionTrial.FireEngine, _) => [Tune.FireTruckSpeed, Tune.FireTruckWater],
+            (MotionTrial.Car, _) => [Tune.ForesterSpeed],
+            (MotionTrial.Skidder, _) => [Tune.SkidderCapacity, Tune.ForwarderSpeed, Tune.ForwarderLoadedSpeed, Tune.TimberDensity, Tune.ForwarderMaxSteer],
+            (MotionTrial.Tipper, _) => [Tune.Power, Tune.MaxTractiveForce, Tune.EmptyMass, Tune.Braking],
+            (MotionTrial.Dozer, _) => [],
             (MotionTrial.Truck, true) when motion == TrialMotion.Slope => new[] { Tune.Power, Tune.MaxTractiveForce, Tune.Braking, Tune.EmptyMass, Tune.TimberDensity, Tune.TruckMaxSteer },
             (MotionTrial.Truck, true) => new[] { Tune.TruckMaxSteer, Tune.TruckSteerRate, Tune.TruckWheelbase, Tune.TruckTrailerLength, Tune.TruckTrailerMaxAngle, Tune.Power, Tune.Braking },
             (MotionTrial.Truck, false) => sway,
@@ -106,7 +111,8 @@ internal sealed partial class VehicleGeometryView
             if (i > 0) ImGui.SameLine(0, 4);
             if (ImGui.RadioButton(MotionTrial.Name(motions[i]) + "##motion", motion == motions[i])) motion = motions[i];
         }
-        if (motion is not (TrialMotion.Loading or TrialMotion.Unloading or TrialMotion.Felling)) {
+        if (Kind is not (MotionTrial.Car or MotionTrial.Dozer or MotionTrial.Tipper) &&
+            motion is not (TrialMotion.Loading or TrialMotion.Unloading or TrialMotion.Felling)) {
             ImGui.SameLine(0, 18); ImGui.Checkbox("Rakottan", ref motionLoaded);
         }
         ImGui.SameLine(0, 18); ImGui.Checkbox("Összevetés az érvényes szabályokkal", ref motionCompare);
@@ -196,7 +202,10 @@ internal sealed partial class VehicleGeometryView
         bool steering = trial.Steering.Count > 1;
         if (steering) {
             int now = Math.Clamp((int)Math.Round(trial.Time / MotionTrial.Step), 0, trial.Steering.Count - 1);
-            ImGui.SameLine(0, 14); EditorStyle.Text(HudTheme.Muted, $"{(Kind == MotionTrial.Truck ? "kormányszög" : "csuklószög")}: {trial.Steering[now]:F1}° · legfeljebb {trial.SteeringLimit:F0}°");
+            string angle = trial.Rig?.Profile.Steering switch {
+                SteeringGeometry.Articulated => "csuklószög", SteeringGeometry.Tracked => "fordulás", _ => "kormányszög" };
+            ImGui.SameLine(0, 14);
+            EditorStyle.Text(HudTheme.Muted, $"{angle} {trial.Steering[now]:F1}° · legfeljebb {trial.SteeringLimit:F0}°");
         }
         var at = ImGui.GetCursorScreenPos(); var size = new Vec2(ImGui.GetContentRegionAvail().X, Math.Max(40, height - ImGui.GetFrameHeightWithSpacing() - 6));
         ImGui.InvisibleButton("motion-scrub", size);
@@ -223,7 +232,7 @@ internal sealed partial class VehicleGeometryView
     private void DrawMotionReadout()
     {
         var trial = edited.Trial;
-        EditorStyle.Section("Ami ezt a mozgást alakítja");
+        if (Kind != MotionTrial.Dozer) EditorStyle.Section("Ami ezt a mozgást alakítja");
         foreach (var key in MotionNumbers(Kind, motion)) {
             var spec = GameTuning.Spec(key);
             GeometryNumber(spec.Id, spec.Name, "A módosítás a próbában azonnal látszik, a játékba az Alkalmazás viszi át.", (float)Math.Max(.01, spec.Default / 100));

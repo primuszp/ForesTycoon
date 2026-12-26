@@ -7,6 +7,25 @@ namespace ForesTycoon
     internal readonly record struct DepotMove(int Truck, int Machine, bool Parking, double Progress, bool Align = false)
     {
         internal const double Stop = .28, Reverse = .36;
+        // Retain normalized progress in saves. Each moving leg gets at least
+        // its original time, with more time for long pulls and slow reversing.
+        internal double Advance(double seconds, double forwardMetres, double reverseMetres)
+        {
+            const double forwardSpeed = 4, reverseSpeed = 2.5; // mean m/s before easing
+            if (!Parking && !Align) return Progress + seconds / Math.Max(9, forwardMetres / forwardSpeed);
+            double stop = Parking ? Stop : 1 - Reverse, reverse = Parking ? Reverse : 1 - Stop;
+            double first = Math.Max(16 * stop, forwardMetres / forwardSpeed);
+            double pause = 16 * (reverse - stop);
+            double last = Math.Max(16 * (1 - reverse), reverseMetres / reverseSpeed);
+            double elapsed = Progress < stop ? first * Progress / stop :
+                Progress < reverse ? first + 16 * (Progress - stop) :
+                first + pause + last * (Progress - reverse) / (1 - reverse);
+            elapsed += seconds;
+            return elapsed < first ? stop * elapsed / first :
+                elapsed < first + pause ? stop + (elapsed - first) / 16 :
+                reverse + (elapsed - first - pause) * (1 - reverse) / last;
+        }
+
         // Nominal tiles/s, following the derivative of the same easing as the rendered axle.
         internal double Speed
         {
@@ -37,13 +56,27 @@ namespace ForesTycoon
         internal DepotMove Move, PreviousMove;
 
         // The apron is shared. Keep the vehicle on its current job until all axles are in place.
-        internal bool Manoeuvre(double seconds, bool parking, int truck = 0, int machine = 0, bool align = false)
+        internal bool Manoeuvre(double seconds, bool parking, FleetTruck truck = null, int machine = 0, bool align = false)
         {
             if (Footprint == null) return true;
-            if (Move != default && (Move.Truck != truck || Move.Machine != machine)) return false;
-            double duration = truck != 0 ? (parking || align ? 16 : 9) : (parking ? 8 : 5);
-            double progress = Move.Progress + seconds / duration;
-            Move = progress >= 1 ? default : new(truck, machine, parking, progress, align);
+            int id = truck?.Id ?? 0;
+            if (Move != default && (Move.Truck != id || Move.Machine != machine)) return false;
+            var move = new DepotMove(id, machine, parking, Move.Progress, align);
+            double progress;
+            if (truck == null) progress = Move.Progress + seconds / (parking ? 8 : 5);
+            else {
+                double forward = 0, reverse = 0;
+                var v = truck.Vehicle;
+                if (v?.RoadRoute != null && v.SpecSource?.TruckBay?.Invoke(truck) is { } bay) {
+                    var path = TruckPath(v, v.SpecSource.TruckModel, bay.Centre, bay.Yaw, bay.Tile, parking);
+                    float finish = path(1).Travel;
+                    float stop = parking || align ? path(align ? 1 - (float)DepotMove.Reverse : (float)DepotMove.Stop).Travel : finish;
+                    forward = stop / WorldScale.MetresToWorld;
+                    reverse = (stop - finish) / WorldScale.MetresToWorld;
+                }
+                progress = move.Advance(seconds, forward, reverse);
+            }
+            Move = progress >= 1 ? default : move with { Progress = progress };
             return Move == default;
         }
 
@@ -341,7 +374,7 @@ namespace ForesTycoon
                 var v = truck.Vehicle;
                 if (v == null) continue;
                 if (truck.Parking) {
-                    if (!v.Broken && !v.YardBlocked && truck.Home.Manoeuvre(seconds, true, truck: truck.Id)) Park(truck);
+                    if (!v.Broken && !v.YardBlocked && truck.Home.Manoeuvre(seconds, true, truck)) Park(truck);
                     continue;
                 }
                 if (v.SteeringBlockedReason != null) Status = v.SteeringBlockedReason;
@@ -433,7 +466,7 @@ namespace ForesTycoon
         private void BeginParking(FleetTruck truck)
         {
             if (ParkingBay(truck) < 0) Park(truck);
-            else truck.Home.Manoeuvre(0, true, truck: truck.Id);
+            else truck.Home.Manoeuvre(0, true, truck);
         }
 
         private void Park(FleetTruck truck)

@@ -77,6 +77,9 @@ namespace ForesTycoon
                 Value = Math.Max(0, Value - log.Grades.Total.Value);
                 request -= amount;
             }
+            // The final physical log can exhaust the order before the bulk
+            // withdrawal below. Discard round-off in the now empty inventory.
+            if (StoredVolume == 0) { Grades = default; Value = 0; return (total, price); }
             var eligible = Grades.Select(kind);
             float available = Available(kind);
             float take = Math.Clamp(request, 0, available);

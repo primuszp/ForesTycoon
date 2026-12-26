@@ -143,7 +143,7 @@ public sealed class EditorMaintenanceTests
         var spec = GameTuning.Specs.First(s => s.Rule == "machine.processor");
         Invoke(editor, "OpenNumber", spec.Id); Frames(editor, world, ui);
         Assert.Equal((EditorPage.Vehicles, 2, VehicleGeometryView.GeometryOperatingTab), (state.Page, state.Vehicles.Kind, state.Vehicles.Tab));
-        state.Vehicles.Kind = 3; state.Vehicles.Tab = VehicleGeometryView.GeometryLayoutTab; Frames(editor, world, ui);   // the fire truck has only operating data
+        state.Vehicles.Kind = 3; state.Vehicles.Tab = VehicleGeometryView.GeometryLayoutTab; Frames(editor, world, ui);   // the fire truck has fixed geometry
         Assert.Equal(VehicleGeometryView.GeometryOperatingTab, state.Vehicles.Tab);
     }
 

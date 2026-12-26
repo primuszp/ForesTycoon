@@ -144,6 +144,25 @@ namespace ForesTycoon
             (Kind == ForestMachineKind.Forwarder ? LogCycleDuration > 0 : Cargo != cargoAtTickStart);
         internal HaulLedger Ledger;
         internal const double FollowingGap = 1.1;
+
+        // A skidder's second unit guides the bundle, it is not a permanent trailer.
+        internal IEnumerable<PlanPoint> RoadContacts()
+        {
+            var rig = Kinematics;
+            yield return rig.Units[0].Axle;
+            if (!Skidder) {
+                for (int i = 1; i < rig.Units.Count; i++) yield return rig.Units[i].Axle;
+            } else if (Cargo > 0) {
+                var rear = rig.Units[1];
+                var along = PlanPoint.Forward(rear.Yaw);
+                var centre = rear.Axle + along * (rig.Profile.FrontLength + rig.Profile.RearLength + ForwarderLoading.Slot(2, true).X);
+                double half = CutLog.Metres * .5;
+                if (Pieces.Length > 0 && CutLog.Legacy(Cargo, Pieces) <= 0) half = Pieces.Max(p => p.Length) * .5;
+                yield return centre + along * half;
+                yield return centre;
+                yield return centre - along * half;
+            }
+        }
         internal bool InYard => AtHome || Home != null && State == ForestMachineState.Driving && PathPosition == 0 && Path[0] == Home.TileId;
         internal bool AtHome => Home != null && State == ForestMachineState.Parked && Tile == Home.TileId;
         internal bool Working => Source != null || (Kind == ForestMachineKind.Harvester && (Target != null || Destination >= 0));
@@ -518,6 +537,7 @@ namespace ForesTycoon
                     if (!machine.AtHome && machine.Kinematics is { } rig) {
                         if (!running || machine.Standing || machine.State != ForestMachineState.Driving) machine.SteeringDriver.Stop();
                         double mass = machine.Rule("machine.mass", dt) + machine.LogTransferVolume * Tuning[Tune.TimberDensity];
+                        if (machine.Skidder) mass -= .5 * machine.Cargo * Tuning[Tune.TimberDensity];
                         bool paved = terrain.IsRoadTile(machine.Tile) && PavedSurface(machine.Tile) != RoadSurface.Dirt;
                         rig.UpdateSuspension(terrain, before ?? rig.Units[0], dt,
                             Tuning[machine.Kind == ForestMachineKind.Harvester ? Tune.ProcessorMass : Tune.ForwarderMass], mass,
@@ -653,15 +673,13 @@ namespace ForesTycoon
                 float grade = SegmentGrade(first, last);
                 float aheadRut = machine.EnteredRut ?? terrain.GetSkidTrailWear(to);
                 double segmentSpeed = speed / TravelTimeFactor(to, grade, machine.Kind == ForestMachineKind.Forwarder ? machine.CargoFill : 0, aheadRut);
-                bool Corner(int i) => i > 0 && i < machine.Path.Length - 1 &&
-                    machine.Path[i] - machine.Path[i - 1] != machine.Path[i + 1] - machine.Path[i];
-                bool RoadBend(int i) => Corner(i) && terrain.IsRoadTile(machine.Path[i - 1]) &&
+                bool RoadBend(int i) => terrain.IsRoadTile(machine.Path[i - 1]) &&
                     terrain.IsRoadTile(machine.Path[i]) && terrain.IsRoadTile(machine.Path[i + 1]);
                 if (machine.Kind == ForestMachineKind.Forwarder) {
                     // Trail bends and landing approaches have no regular road radius.
                     double progress = machine.PathPosition - segment;
-                    if (progress < .6 && Corner(segment) && !RoadBend(segment) ||
-                        progress > .35 && Corner(segment + 1) && !RoadBend(segment + 1) ||
+                    if (progress < .6 && MachineGuide.Corner(machine.Path, segment) && !RoadBend(segment) ||
+                        progress > .35 && MachineGuide.Corner(machine.Path, segment + 1) && !RoadBend(segment + 1) ||
                         Math.Abs(machine.Kinematics?.Steer ?? 0) > .3)
                         segmentSpeed = Math.Min(segmentSpeed, 5 / TileMetres);
                 }
@@ -704,6 +722,8 @@ namespace ForesTycoon
                     machine.SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, machine.Kind, machine.Skidder), axle, heading));
                     machine.PreviousRigPose = machine.Kinematics.CapturePresentation();
                 }
+                bool Corner(int i) => MachineGuide.Corner(machine.Path, i);
+                double radius = machine.SteeringDriver.CornerRadius;
                 double link = Math.Max(.01, metresPerTile);
                 double free = Math.Min(clearRoad, link * toBoundary + (machine.Path.Length - segment - 2) * TileMetres);
                 // A custom speed curve scales time along the route. Scale acceleration
@@ -715,17 +735,16 @@ namespace ForesTycoon
                 double acceleration = 2.35 / (1 + .7 * machine.CargoFill);
                 double braking = 2.8 * paceFactor;
                 double targetSpeed = segmentSpeed * TileMetres;
-                if (terrain.IsRoadTile(from) && terrain.IsRoadTile(to)) {
-                    double lookAhead = Engine.RouteMotion.StoppingDistance(targetSpeed, braking) + TileMetres;
-                    for (int i = segment; i < machine.Path.Length - 1; i++) {
-                        double toBend = i == segment ? -link * (machine.PathPosition - segment)
-                            : link * toBoundary + (i - segment - 1) * TileMetres;
-                        if (toBend > lookAhead) break;
-                        if (!RoadBend(i)) continue;
-                        targetSpeed = Math.Min(targetSpeed, MachineGuide.BendSpeed(Guide(i - 1), Guide(i), Guide(i + 1),
-                            toBend - targetSpeed * interval, braking, machine.CargoFill, LaneOffset(machine, i, aside) * TileMetres));
-                    }
+                double drag = machine.Skidder ? VehicleDynamics.SkiddingForce(
+                    machine.Cargo * Tuning[Tune.TimberDensity], SurfaceLoss(to, aheadRut)) : 0;
+                if (drag > 0) {
+                    double deceleration = drag / Math.Max(1, machine.Rule("machine.mass", interval));
+                    targetSpeed *= acceleration / (acceleration + deceleration);
+                    acceleration = Math.Max(.1, acceleration - deceleration);
                 }
+                if (terrain.IsRoadTile(from) && terrain.IsRoadTile(to))
+                    targetSpeed = MachineGuide.ApproachSpeed(machine.Path, Guide, machine.PathPosition, link, TileMetres,
+                        targetSpeed, braking, interval, machine.CargoFill, i => LaneOffset(machine, i, aside) * TileMetres, RoadBend, radius: radius);
                 double travel = machine.SteeringDriver.MachineTravel(targetSpeed, free,
                     acceleration * paceFactor, braking, interval);
                 if (travel <= 0) { machine.Standing = true; yield break; }
@@ -734,7 +753,7 @@ namespace ForesTycoon
                 if (machine.Passing is { } pass && (machine.Arrived || machine.PathPosition >= pass.Centre + PassingMove.HalfLength))
                     machine.Passing = null;
                 double fraction = machine.PathPosition - segment;
-                var (point, direction) = MachineGuide.Sample(Guide, machine.Path.Length, Math.Min(machine.PathPosition, segment + 1 - 1e-9));
+                var (point, direction) = MachineGuide.Sample(Guide, machine.Path.Length, Math.Min(machine.PathPosition, segment + 1 - 1e-9), radius, Corner);
                 // The road is billed by the tile line, whatever arc the axles take through a bend.
                 double metres = metresPerTile * distance, step = interval * (distance * link / travel);
                 double sampled = Math.Min(machine.PathPosition, segment + 1 - 1e-9);
@@ -746,14 +765,23 @@ namespace ForesTycoon
                 }
                 // A machine that starts off its line steers back onto it as it drives instead of jumping there.
                 PlanPoint? preview = null;
-                if (machine.Kinematics.Profile.Steering == SteeringGeometry.Articulated && metresPerTile > .01) {
+                if (metresPerTile > .01) {
                     var rig = machine.Kinematics;
                     bool reverse = Math.Cos(direction - rig.Units[0].Yaw) < -.3;
-                    double ahead = 5 + (reverse ? rig.Profile.FrontLength + rig.Profile.RearLength : 0);
+                    // On the final approach to the pile, aim close enough to line up
+                    // both bogies before the crane needs to reach the first log.
+                    double ahead = 5;
+                    if (reverse && rig.Profile.Steering == SteeringGeometry.Articulated)
+                        ahead += rig.Profile.FrontLength + rig.Profile.RearLength;
+                    else if (!landing.HasValue)
+                        ahead = Math.Max(ahead, Math.Min(rig.Profile.PreviewDistance(segmentSpeed * TileMetres), metresPerTile * .75));
                     double goal = sampled + ahead / metresPerTile, lastIndex = machine.Path.Length - 1;
                     if (goal < lastIndex) {
-                        var (look, tangent) = MachineGuide.Sample(Guide, machine.Path.Length, goal);
-                        preview = look - PlanPoint.Left(tangent) * (LaneOffset(machine, goal, aside) * TileMetres);
+                        var (look, tangent) = MachineGuide.Sample(Guide, machine.Path.Length, goal, radius, Corner);
+                        // Follow the whole lane change. Holding today's offset at the distant
+                        // target delays steering out until the trailer is already alongside.
+                        double swing = machine.Passing?.Offset(goal) ?? aside;
+                        preview = look - PlanPoint.Left(tangent) * (LaneOffset(machine, goal, swing) * TileMetres);
                     } else {
                         preview = Guide(machine.Path.Length - 1) + PlanPoint.Forward(direction) * ((goal - lastIndex) * metresPerTile)
                             - PlanPoint.Left(direction) * (LaneOffset(machine, lastIndex, aside) * TileMetres);
@@ -764,7 +792,7 @@ namespace ForesTycoon
                 machine.SteeringDriver.NewLeg();
                 var (surface, condition) = MachineSurface(to);
                 float mass = (float)machine.Rule("machine.mass", step);
-                double traction = VehicleDynamics.TractionFuel(Tuning.Truck, mass, grade, surface, condition, metres / grip);
+                double traction = VehicleDynamics.TractionFuel(Tuning.Truck, mass, grade, surface, condition, metres / grip, drag);
                 Fuel(machine, machine.Rule("machine.fuel", step) + traction);
                 clearRoad -= distance * link;
                 remainingSeconds -= step;

@@ -14,11 +14,13 @@ namespace ForesTycoon.Editor;
 internal sealed partial class VehicleGeometryView
 {
     internal const int GeometryLayoutTab = 0, GeometryBindingTab = 1, GeometryTrialTab = 2, GeometryMotionTab = 3, GeometryOperatingTab = 4;
-    private static readonly string[] GeometryKinds = { "Tehergépkocsi", "Forwarder", "Harvester / processzor", "Tűzoltóautó", "Kisvasút" };
-    internal const int FireTruckKind = 3, TrainKind = 4;
+    private static readonly string[] GeometryKinds = { "Tehergépkocsi", "Forwarder", "Harvester / processzor", "Tűzoltóautó", "Kisvasút", "Erdészautó", "Vonszoló", "Dózer", "Billencs" };
+    internal const int FireTruckKind = MotionTrial.FireEngine, TrainKind = MotionTrial.Train;
     private static readonly string[] GeometryTabs = { "1 · Tengelyelrendezés", "2 · Modellkötés", "3 · Pályapróba", "4 · Mozgáspróba", "Üzemi adatok" };
-    /// <summary>The fire truck and the train have no axle layout of their own; the train still has motions to watch.</summary>
-    private static bool HasTab(int kind, int tab) => kind < FireTruckKind || tab == GeometryOperatingTab || kind == TrainKind && tab == GeometryMotionTab;
+    // Fixed chassis have no editable axle layout. Their numbers stay on their original pages.
+    private static bool HasTab(int kind, int tab) => kind < FireTruckKind || tab == GeometryMotionTab ||
+        kind <= TrainKind && tab == GeometryOperatingTab;
+    private static int DefaultTab(int kind) => kind > TrainKind ? GeometryMotionTab : GeometryOperatingTab;
     private ref int geometryPreviewKind => ref context.Ui.Kind;
     internal int Kind => context.Ui.Kind;
     private ref int geometryTab => ref context.Ui.Tab;
@@ -26,16 +28,16 @@ internal sealed partial class VehicleGeometryView
         new(.42f,.76f,1,1), new(1,.72f,.28f,1), new(.62f,.88f,.47f,1), new(.85f,.58f,.95f,1),
         new(1,.5f,.44f,1), new(.45f,.9f,.85f,1), new(.91f,.83f,.58f,1), new(.72f,.75f,1,1) };
 
-    internal void SelectGeometryTabForTest(int kind, int tab) { geometryPreviewKind = kind; geometryTab = tab; geometrySurveys[kind] = null; geometrySurveyed[kind] = false; }
+    internal void SelectGeometryTabForTest(int kind, int tab) { geometryPreviewKind = kind; geometryTab = tab; if (kind < geometrySurveys.Length) { geometrySurveys[kind] = null; geometrySurveyed[kind] = false; } }
 
     internal void DrawVehicleGeometryPreview(GameWorld world) => DrawVehicleWorkspace(world, rule => NumberPlaces.ShowsOnVehicle(rule, Kind));
 
     internal void DrawVehicleWorkspace(GameWorld world, Func<string, bool> operatingRules)
     {
         context.EnsureCatalog(world);
-        if (!HasTab(Kind, geometryTab)) geometryTab = GeometryOperatingTab;
+        if (!HasTab(Kind, geometryTab)) geometryTab = DefaultTab(Kind);
         DrawGeometryHeader();
-        if (!HasTab(Kind, geometryTab)) geometryTab = GeometryOperatingTab;   // whatever changed the kind this frame
+        if (!HasTab(Kind, geometryTab)) geometryTab = DefaultTab(Kind);   // whatever changed the kind this frame
         WorkCycleLinks();
         if (geometryTab == GeometryOperatingTab) { context.DrawTuning(world, operatingRules); return; }
         if (geometryTab == GeometryMotionTab) { DrawMotionTrial(world); return; }
@@ -52,7 +54,7 @@ internal sealed partial class VehicleGeometryView
     /// <summary>A kind without the open tab shows its operating data; coming back to a full vehicle reopens the tab you were on.</summary>
     internal void SelectKind(int kind)
     {
-        if (!HasTab(kind, geometryTab)) { context.Ui.TabBeforeFireTruck = geometryTab; geometryTab = GeometryOperatingTab; }
+        if (!HasTab(kind, geometryTab)) { context.Ui.TabBeforeFireTruck ??= geometryTab; geometryTab = DefaultTab(kind); }
         else if (kind < FireTruckKind && Kind >= FireTruckKind && context.Ui.TabBeforeFireTruck is { } before) { geometryTab = before; context.Ui.TabBeforeFireTruck = null; }
         geometryPreviewKind = kind;
     }
@@ -60,7 +62,10 @@ internal sealed partial class VehicleGeometryView
     private void DrawGeometryHeader()
     {
         for (int i = 0; i < GeometryKinds.Length; i++) {
-            if (i > 0) ImGui.SameLine(0, 4);
+            if (i > 0) {
+                ImGui.SameLine(0, 4);
+                if (ImGui.GetContentRegionAvail().X < ImGui.CalcTextSize(GeometryKinds[i]).X + 30) ImGui.NewLine();
+            }
             bool active = i == geometryPreviewKind;
             if (active) ImGui.PushStyleColor(ImGuiCol.Button, EditorStyle.Fade(HudTheme.AmberAccent, .3f));
             if (ImGui.Button(GeometryKinds[i] + "##kind")) SelectKind(i);
@@ -77,7 +82,7 @@ internal sealed partial class VehicleGeometryView
     /// <summary>The vehicle's work cycle and the graphs bound to it, each opening where it is edited.</summary>
     private void WorkCycleLinks()
     {
-        if (NumberPlaces.VehicleAgents[geometryPreviewKind] is not { } agent || context.Usage() is not { } usage) return;
+        if (geometryPreviewKind >= NumberPlaces.VehicleAgents.Length || NumberPlaces.VehicleAgents[geometryPreviewKind] is not { } agent || context.Usage() is not { } usage) return;
         var users = usage.ForObject(agent).Where(u => u.Kind is ForesTycoon.Editor.Core.UserKind.Machine or ForesTycoon.Editor.Core.UserKind.Graph).ToList();
         if (users.Count == 0) return;
         ImGui.AlignTextToFramePadding(); EditorStyle.Text(HudTheme.Muted, "Munkaciklus és szabályok:");

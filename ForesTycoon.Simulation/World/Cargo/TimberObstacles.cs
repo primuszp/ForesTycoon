@@ -41,7 +41,7 @@ internal sealed class TimberObstacles
     internal void Clear() { wood.Clear(); boxes.Clear(); }
     internal void Add(TimberBody body) => wood.Add(body);
 
-    internal void Machine(ForestMachineKind kind, Matrix4 front, Matrix4 trailer)
+    internal void Machine(ForestMachineKind kind, Matrix4 front, Matrix4 trailer, bool skidder = false)
     {
         const float k = TimberHandlingPose.Scale;
         var inverse = front.Inverted();
@@ -53,6 +53,7 @@ internal sealed class TimberObstacles
         }
         Box(new(-2, -1.52f, 0), new(2.75f, 1.52f, 2.2f));
         Box(new(-1.45f, -1.24f, 2.2f), new(1.45f, 1.24f, 3.85f));
+        if (skidder) return; // the dragged pieces themselves are added by GatherMachines
         inverse = trailer.Inverted();
         Box(new(-8.45f, -1.45f, 0), new(-2.2f, 1.45f, 2));
         Box(new(-3.3f, -1.25f, 2), new(-2.8f, 1.25f, 4));

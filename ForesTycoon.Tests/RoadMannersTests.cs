@@ -252,6 +252,30 @@ public sealed class RoadMannersTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public void ServiceCarsUseTheSameNoPassingZoneAsTheTimberFleet(bool rail)
+    {
+        var s = NoPassingRoad(rail);
+        var broken = Breakdown(s.Fleet, Road);
+        ServiceCar car = rail ? new FireTruck() : new Forester();
+        car.Tile = Road[0];
+        car.Follow(Road);
+        for (int i = 0; i < 400; i++) {
+            s.Logistics.DriveCar(car, 1.2, 1d / 30, (_, _) => true);
+            Assert.Equal(0, car.Aside);
+        }
+        Assert.InRange(car.Motion.Position, 5, 7);
+        Assert.Equal(0, car.Motion.Speed, 3);
+        broken.Broken = false;
+        for (int i = 0; i < 900 && !car.AtEnd; i++) {
+            s.Fleet.Update(1d / 30);
+            s.Logistics.DriveCar(car, 1.2, 1d / 30, (_, _) => true);
+        }
+        Assert.True(car.AtEnd);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public void MachineWaitsOnANarrowRoadOrNearARailCrossing(bool rail)
     {
         var s = NoPassingRoad(rail);
@@ -375,14 +399,20 @@ public sealed class RoadMannersTests
         var s = Build();
         foreach (var route in new[] { Road[..11].Concat(Cross[7..]).ToArray(), Road[..11].Concat(Cross[..6].Reverse()).ToArray() }) {
             var v = s.Fleet.SpawnTransit(route);
-            double tile = v.RoadRoute.TileLength, length = 1.5 * tile, off = 0;
-            for (double at = 5; at < route.Length - 2; at += .1) {
-                var h = v.RoadRoute.LaneBehind(at, 0); var hitch = new PlanPoint(h.X, h.Y);
-                var axle = hitch - PlanPoint.Forward(v.TrailerYaw(at, hitch, length, 0)) * length;
-                double nearest = Enumerable.Range(0, 60).Min(i => { var p = v.RoadRoute.LaneBehind(at, i * .05); return (new PlanPoint(p.X, p.Y) - axle).Length; });
-                off = Math.Max(off, nearest / tile);
+            double off = 0;
+            var model = TruckGeometry.Standard;
+            var boxes = new RigBox[5];
+            for (int tick = 0; tick < 2400 && v.RoutePosition < 13; tick++) {
+                v.Update(.1);
+                if (v.RoutePosition < 8) continue;
+                Assert.Equal(2, v.RoadBoxes(boxes));
+                var axle = boxes[1].Centre + boxes[1].Forward *
+                    ((model.TrailerAxle - (model.Trailer.Min.X + model.Trailer.Max.X) / 2) * model.RoadScale);
+                double nearest = Enumerable.Range(0, 121).Min(i => (v.RoadRoute.Sample(7 + .05 * i).Xy - axle.Xy).Length);
+                off = Math.Max(off, nearest + boxes[1].Half.Y);
             }
-            Assert.True(off < .06, $"trailer axle {off:F2} tiles off the lane");
+            Assert.True(v.RoutePosition >= 13, v.SteeringBlockedReason);
+            Assert.InRange(off, .1, Terrain.CrownWidth(RoadPaving.Macadam) / 2);
         }
     }
 

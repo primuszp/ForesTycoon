@@ -4,10 +4,50 @@ namespace ForesTycoon.Tests;
 
 public class VehiclePresentationTests
 {
+    [Theory]
+    [InlineData("car_001")]
+    [InlineData("car_002")]
+    [InlineData("car_003")]
+    [InlineData("car_004")]
+    [InlineData("car_005")]
+    [InlineData("car_006")]
+    [InlineData("dump_truck_001")]
+    public void LibraryWheelsKeepEveryTriangleAndFollowTheSharedAxles(string name)
+    {
+        string file = ContentFiles.Find($"Assets/Licensed/{name}.glb");
+        if (!File.Exists(file)) return;
+        bool car = name.StartsWith("car_");
+        var profile = car ? VehicleGeometryProfiles.Forester : VehicleGeometryProfiles.Tipper;
+        var model = Models.AnimatedGlbModel.Load(file);
+        int indices = model.Meshes.Sum(m => m.Indices.Length);
+        VehicleModelSurvey.PrepareCar(model);
+        Assert.Equal(indices, model.Meshes.Sum(m => m.Indices.Length));
+        if (car) {
+            Assert.Equal(5, model.Meshes.Length);
+            foreach (var mesh in model.Meshes.Skip(1)) Assert.Equal(308 * 3, mesh.Indices.Length);
+        }
+        using var asset = new Models.ImportedSceneAsset(model, (car ? 4.74f : 8) * TimberHandlingPose.Scale);
+        var rig = new VehicleKinematics(profile, new(5, 6), .4);
+        rig.Roll(1, .12, .5);
+        var (body, pose) = RigVisualPose.ChassisFrames(rig, (_, y) => y * .025f);
+        var rest = asset.Pose.World.ToArray();
+        RigRenderer.ImportedWheels(asset, pose, Matrix4.Identity, body);
+        var driven = asset.Pose.World.ToArray();
+        Assert.Equal(2 * profile.Axles.Length, driven.Where((m, i) => m != rest[i]).Count());
+        RigRenderer.ImportedWheels(asset, pose, Matrix4.Identity, body);
+        Assert.Equal(driven, asset.Pose.World);
+        // Hubs remain in their wheel arches on a graded road and roll around their own centres.
+        foreach (int i in Enumerable.Range(0, rest.Length).Where(i => driven[i] != rest[i])) {
+            var hub = (driven[i] * asset.Normalization * body).Row3.Xyz;
+            Assert.InRange((hub - (rest[i] * asset.Normalization * body).Row3.Xyz).Length, 0, .04f);
+        }
+    }
+
     private sealed class Model : ITruckModel
     {
         public TruckGeometry Geometry => new(BodyBounds.Empty, BodyBounds.Empty, BodyBounds.Empty, Width,
-            AxleMidpoint - Wheelbase * .5f, Wheelbase, Kingpin, TrailerAxle, DioramaScale.Truck(Width));
+            AxleMidpoint - Wheelbase * .5f, Wheelbase, Kingpin, TrailerAxle, DioramaScale.Truck(Width))
+            { WheelRadius = WheelRadius, WheelTrack = WheelTrack };
         public float Radius => 3;
         public float Width => .6f;
         public float Wheelbase => .8f;
@@ -19,6 +59,141 @@ public class VehiclePresentationTests
         public void Draw(Matrix4 transform, float cargoFill, float wheelAngle, float curvature = 0, float scale = 1,
             Matrix4? suspension = null, float outlineWidth = 0, float articulation = 0, float trailerPitch = 0, RigModelFrames? rigFrames = null, float logRadius = 0) { }
         public void Dispose() { }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    [InlineData(1, true)]
+    public void TheLoadedTrailerWheelsRollInTheirVisibleDirectionThroughABend(int side, bool useFixture = false)
+    {
+        using var asset = VehicleRenderer.LoadModel(VehicleRenderer.ModelPath());
+        ITruckModel model = asset.Articulated && !useFixture ? asset : new Model();
+        var road = new VehicleRoadRoute([new(0, 0, 0), new(5, 0, 0), new(10, 0, 0), new(10, 5 * side, 0), new(10, 10 * side, 0), new(10, 15 * side, 0)],
+            [default, default, default, default, default, default]);
+        var fleet = new VehicleSystem(null, _ => road) { TruckModel = model.Geometry, Spec = GameTuning.Default.Truck };
+        var truck = fleet.SpawnTransit([1, 2, 3, 4, 5, 6]);
+        truck.Load(truck.CargoCapacity);
+        var wheels = new TrailerTravel();
+        for (int tick = 0; tick < 15000 && truck.RoutePosition < 4; tick++) {
+            fleet.Update(1d / 120);
+            var rig = truck.Kinematics;
+            var pose = RigRenderer.TruckFrames(rig, model, model.Geometry.RoadScale, (_, _) => 0, fleet.Spec.ModelBinding).Visual;
+            wheels.Sample(pose);
+            Assert.Equal(rig.Units[1].Yaw, pose.Units[1].Yaw, 8);
+        }
+        Assert.True(truck.RoutePosition >= 4);
+        wheels.Check(.005, .05);
+    }
+
+    private sealed class TrailerTravel
+    {
+        private RigVisualPose? before;
+        private double travel, slip, peak, steer, rollingError;
+
+        internal void Sample(RigVisualPose pose)
+        {
+            if (before != null) {
+                for (int i = 0; i < pose.Wheels.Length; i++) {
+                    if (pose.Profile.Axles[i / 2].Unit == 0) continue;
+                    var a = before.Wheels[i]; var b = pose.Wheels[i];
+                    var delta = b.Position - a.Position;
+                    if (delta.Length < 1e-6) continue;
+                    double yaw = a.Yaw + VehicleKinematics.Wrap(b.Yaw - a.Yaw) * .5;
+                    double lateral = Math.Abs(delta.Dot(PlanPoint.Left(yaw)));
+                    double rolled = VehicleKinematics.Wrap(b.Roll - a.Roll) * pose.Profile.Axles[i / 2].Radius * pose.Appearance.RadiusScale;
+                    rollingError += Math.Abs(delta.Dot(PlanPoint.Forward(yaw)) - rolled);
+                    slip += lateral;
+                    travel += delta.Length;
+                    peak = Math.Max(peak, lateral / delta.Length);
+                    steer = Math.Max(steer, Math.Abs(VehicleKinematics.Wrap(b.Yaw - pose.Units[1].Yaw)));
+                }
+            }
+            before = pose;
+        }
+
+        internal void Check(double maxSlip, double maxPeak)
+        {
+            Assert.NotNull(before);
+            Assert.True(travel > 10);
+            Console.WriteLine($"Lateral {slip / travel:P3}, peak {peak:P2}, steering {steer * 180 / Math.PI:F1}°, rolling error {rollingError / travel:P3}");
+            Assert.InRange(steer, .05, before.Profile.MaxSteer + 1e-6);
+            Assert.True(rollingError < travel * .005, $"rolling error {rollingError / travel:P3}");
+            Assert.True(slip < travel * maxSlip && peak < maxPeak, $"slip {slip/travel:P3}, peak {peak:P2}");
+        }
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(0, true)]
+    [InlineData(1, true)]
+    public void SteeredTandemTracksTheBayInBothGears(int slot, bool parking)
+    {
+        var spec = GameTuning.Default.Truck;
+        var g = TruckGeometry.Standard;
+        var fit = g.Fit(spec.ModelBinding, g.RoadScale, g.WheelTrack, g.WheelRadius);
+        var bay = Depot.LocalBay(slot) * 5 - Vector3.UnitY * g.Rear * g.RoadScale;
+        bool east = parking && slot == 0;
+        var gate = new Vector3(-5, -10 + (east ? -1 : 1) * WorldScale.LaneOffset, 0);
+        Depot.YardPose At(float t) => Depot.Yard(bay, -MathF.PI / 2, gate, east ? 0 : MathF.PI, 5, t, parking);
+        VehicleKinematics Rig(float t) => RigRenderer.YardRig(spec.Geometry, fit, At, t);
+        if (parking) {
+            var stop = Rig(.28f).Capture();
+            Assert.Equal(stop.Units, Rig(.36f).Capture().Units);
+            Assert.Equal(stop.Rolls, Rig(.36f).Capture().Rolls);
+        }
+        var wheels = new TrailerTravel();
+        for (int i = 0; i <= 250; i++) wheels.Sample(new(Rig(i / 250f), fit));
+        wheels.Check(.005, .04);
+    }
+
+    [Fact]
+    public void YardSweepUsesTheEditorHitchAndWaitsForReverseOnATightExit()
+    {
+        var spec = GameTuning.FromOverrides(new Dictionary<string, double> { ["TruckHitchOffset"] = -.8 }).Truck;
+        var g = TruckGeometry.Standard;
+        var fit = g.Fit(spec.ModelBinding, g.RoadScale, g.WheelTrack, g.WheelRadius);
+        Depot.YardPose At(float t) => Depot.Yard(new(4, -2.5f, 0), -MathF.PI / 2, new(-2.5f, -8.675f, 0), 0, 5, t, false);
+        VehicleKinematics Rig(float t) => RigRenderer.YardRig(spec.Geometry, fit, At, t);
+        var pose = new RigVisualPose(Rig(.4f), fit);
+        Span<RigBox> boxes = stackalloc RigBox[2];
+        g.YardBoxes(At(.4f), boxes, spec);
+        float offset = ((g.Trailer.Min.X + g.Trailer.Max.X) / 2 - g.Kingpin) * g.RoadScale;
+        var pin = boxes[1].Centre - boxes[1].Forward * offset;
+        Assert.Equal(pose.Hitches[0].X, pin.X, 5);
+        Assert.Equal(pose.Hitches[0].Y, pin.Y, 5);
+        Assert.Equal(pose.Units[1].Yaw, Math.Atan2(boxes[1].Forward.Y, boxes[1].Forward.X), 5);
+        Assert.Equal(Rig(.64f).Capture().Rolls, Rig(.72f).Capture().Rolls);
+        var start = Rig(.8f).Wheels();
+        var end = Rig(.802f).Wheels();
+        for (int i = 0; i < start.Length; i++)
+            Assert.True(VehicleKinematics.Wrap(end[i].Roll - start[i].Roll) < 0);
+    }
+
+    [Fact]
+    public void ReversingThroughTheSameBendUnwindsTheTrailerWheelRotations()
+    {
+        var spec = GameTuning.Default.Truck;
+        var model = TruckGeometry.Standard;
+        var straight = new VehicleKinematics(spec.Geometry, default, 0);
+        var rig = VehicleKinematics.Restore(straight.Capture() with { Steer = .32 });
+        rig.WheelFit = model.Fit(spec.ModelBinding, model.RoadScale, model.WheelTrack, model.WheelRadius);
+        var start = rig.Wheels();
+        Assert.True(rig.Advance(2, .32, 3));
+        var forward = rig.Wheels();
+        var reverse = rig.Wheels(-1);
+        for (int i = 0; i < forward.Length; i++) {
+            if (rig.Profile.Axles[i / 2].Unit != 1) continue;
+            Assert.Equal(0, VehicleKinematics.Wrap(forward[i].Yaw - reverse[i].Yaw), 8);
+            Assert.NotEqual(start[i].Roll, forward[i].Roll);
+        }
+        Assert.True(rig.Advance(-2, .32, 3));
+        var finish = rig.Wheels();
+        for (int i = 0; i < finish.Length; i++) {
+            Assert.InRange((finish[i].Position - start[i].Position).Length, 0, .001);
+            Assert.InRange(Math.Abs(VehicleKinematics.Wrap(finish[i].Roll - start[i].Roll)), 0, .001);
+        }
     }
 
     [Fact]
@@ -35,8 +210,7 @@ public class VehiclePresentationTests
         for (int tick = 0; tick < 600 && truck.RoutePosition < 3; tick++) {
             fleet.Update(.1);
             if (truck.RoutePosition < 1.5) continue;
-            var frame = RigRenderer.TruckFrames(truck.Kinematics, model, g.RoadScale, (_, _) => 0, fleet.Spec.ModelBinding,
-                (pin, length, yaw) => truck.TrailerYaw(truck.RoutePosition, pin, length, yaw));
+            var frame = RigRenderer.TruckFrames(truck.Kinematics, model, g.RoadScale, (_, _) => 0, fleet.Spec.ModelBinding);
             Assert.Equal(g.Articulated ? 2 : 1, truck.RoadBoxes(boxes));
             Check(g.Cab, boxes[0], frame.Tractor);
             if (g.Articulated) Check(g.Trailer, boxes[1], frame.Trailer);

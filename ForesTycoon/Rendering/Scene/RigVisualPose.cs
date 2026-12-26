@@ -3,23 +3,18 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon;
 
-/// <summary>Model binding in world units. Changing axle data never stretches a body mesh.</summary>
-internal sealed record RigAppearance(float BodyScale, float LongScale, float TrackScale, float RadiusScale,
-    float TrailerLengthScale = 0, float HitchBias = 0, float FrontLengthBias = 0, float RearLengthBias = 0);
-
 internal sealed class RigVisualPose
 {
     private readonly SuspensionPose suspension;
+    internal RigProfile Profile { get; }
     internal RigAppearance Appearance { get; }
     internal RigUnitPose[] Units { get; }
     internal PlanPoint[] Hitches { get; }
     internal RigWheelPose[] Wheels { get; }
 
-    /// <param name="trailerYaw">Given the hitch, model axle distance and simulated
-    /// heading, the heading that keeps its axle on the road behind.</param>
-    internal RigVisualPose(VehicleKinematics rig, RigAppearance appearance, Func<PlanPoint, double, double, double> trailerYaw = null,
-        RigUnitPose? tractor = null)
+    internal RigVisualPose(VehicleKinematics rig, RigAppearance appearance, RigUnitPose? tractor = null)
     {
+        Profile = rig.Profile;
         Appearance = appearance;
         suspension = rig.SprungBody();
         Units = new RigUnitPose[rig.Units.Count];
@@ -40,10 +35,9 @@ internal sealed class RigVisualPose
                 (trailer.HitchX * appearance.LongScale + (i == 0 ? appearance.HitchBias : 0));
             float scale = i == rig.Profile.Trailers.Length - 1 && appearance.TrailerLengthScale > 0 ? appearance.TrailerLengthScale : appearance.LongScale;
             double yaw = rig.Units[j].Yaw;
-            if (trailerYaw != null) yaw = trailer.Constrain(Units[j - 1].Yaw, trailerYaw(Hitches[j - 1], trailer.Length * scale, yaw));
             Units[j] = new(Hitches[j - 1] - PlanPoint.Forward(yaw) * (trailer.Length * scale), yaw);
         }
-        Wheels = rig.Wheels();
+        Wheels = rig.Wheels(fit: appearance);
         for (int i = 0; i < Wheels.Length; i++) {
             var axle = rig.Profile.Axles[i / 2]; var unit = Units[axle.Unit];
             Wheels[i] = Wheels[i] with { Yaw = Wheels[i].Yaw + unit.Yaw - rig.Units[axle.Unit].Yaw, Position = unit.Axle + PlanPoint.Forward(unit.Yaw) * (axle.X * appearance.LongScale) +
@@ -52,18 +46,24 @@ internal sealed class RigVisualPose
     }
 
     private const float Metre = Engine.WorldScale.MetresToWorld;
-    private static readonly RigAppearance ServiceScale = new(Metre, Metre, Metre, Metre);
+    internal static readonly RigAppearance MetreScale = new(Metre, Metre, Metre, Metre);
 
     internal static (Matrix4 Body, RigVisualPose Pose) ServiceFrames(ServiceCar car, Vector3 at, Vector3 direction,
-        Func<float, float, float> height)
+        Func<float, float, float> height, float alpha = 1)
     {
         var axle = car.RearAxle(at, direction);
-        var rig = car.Ride ?? new VehicleKinematics(car.Profile, axle.Axle, axle.Yaw);
-        var pose = new RigVisualPose(rig, ServiceScale, tractor: axle);
-        var (body, _) = pose.MachineFrames(car.Profile, Vector3.Zero, height);
+        var rig = car.VisualRide(alpha) ?? new VehicleKinematics(car.Profile, axle.Axle, axle.Yaw);
+        var (body, pose) = ChassisFrames(rig, height, axle);
         // Fire engine axles are not symmetric about its model origin.
         float shift = (float)(car.RearAxleOffset - .5 * car.Profile.FrontLength) * Metre;
         return (Matrix4.CreateTranslation(shift, 0, 0) * body, pose);
+    }
+
+    internal static (Matrix4 Body, RigVisualPose Pose) ChassisFrames(VehicleKinematics rig, Func<float, float, float> height, RigUnitPose? axle = null)
+    {
+        var pose = new RigVisualPose(rig, MetreScale, tractor: axle);
+        var (body, _) = pose.MachineFrames(rig.Profile, Vector3.Zero, height);
+        return (body, pose);
     }
 
     internal Matrix4[] WheelFrames { get; private set; }
@@ -93,7 +93,7 @@ internal sealed class RigVisualPose
         for (int i = 0; i < Wheels.Length; i++) {
             var w = Wheels[i];
             var axle = profile.Axles[i / 2];
-            int group = articulated ? axle.Unit : axle.Steered ? 0 : 1;
+            int group = profile.SupportGroup(axle);
             float x = (float)w.Position.X, y = (float)w.Position.Y;
             float z = height(x, y), radius = (float)axle.Radius * Appearance.RadiusScale;
             WheelFrames[i] = WheelContact(w, radius, z, height);
@@ -107,7 +107,8 @@ internal sealed class RigVisualPose
         }
         if (!articulated) {
             float span = (float)profile.FrontLength * Appearance.LongScale;
-            var at = Units[0].Axle + PlanPoint.Forward(Units[0].Yaw) * (.5 * span);
+            var at = Units[0].Axle;
+            if (profile.Steering == SteeringGeometry.Axle) at += PlanPoint.Forward(Units[0].Yaw) * (.5 * span);
             var body = RigUnitPose.Support(Units[0].Yaw, (level[0] - level[1]) / span, (bank[0] + bank[1]) * .5f,
                 new((float)at.X, (float)at.Y, (level[0] + level[1]) * .5f));
             return suspension.Apply(body, body, Vector3.Zero, Appearance.BodyScale);

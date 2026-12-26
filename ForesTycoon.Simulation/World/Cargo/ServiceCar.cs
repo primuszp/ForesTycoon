@@ -24,18 +24,24 @@ internal abstract class ServiceCar
 
     // Axle centres and tyre sizes of the two CAD models, in metres.
     // Effective rolling radius includes the tread blocks above the 420 mm carcass.
-    private static readonly RigProfile Car = Chassis(2.7, 1.64, .431);
-    private static readonly RigProfile Engine = Chassis(5.31, 2.26, .528);
-    private static RigProfile Chassis(double length, double track, double radius) =>
-        new(SteeringGeometry.Axle, length, 0, .61, .8,
-            [new("wheel_f", 0, length, track, radius, true), new("wheel_r", 0, 0, track, radius)], []);
-    internal RigProfile Profile => this is FireTruck ? Engine : Car;
+    internal RigProfile Profile => this is FireTruck ? VehicleGeometryProfiles.FireEngine : VehicleGeometryProfiles.Forester;
     internal double RearAxleOffset => this is FireTruck ? 2.34 : 1.35;
     internal double EmptyMass => this is FireTruck ? 11000 : 2100;
     internal double Mass => EmptyMass + (this is FireTruck truck ? truck.Water * 1000 : 0);
-    // The suspension is visual. Route motion uses the current road and tank
-    // directly so a saved dispatch can resume without a warm-up step.
     internal VehicleKinematics Ride;
+    internal RigState PreviousRide;
+    internal VehicleKinematics VisualRide(float alpha) => Motion.Position == Motion.Previous ? Ride :
+        Ride?.Interpolated(PreviousRide, alpha);
+
+    internal static VehicleKinematics RestoreRide(RigState saved, RigProfile profile)
+    {
+        if (saved == null) return null;
+        var ride = VehicleKinematics.Restore(saved);
+        CheckpointGuard.Require(ride.Profile.Axles.SequenceEqual(profile.Axles) &&
+            (ride.Profile with { Axles = profile.Axles, Trailers = profile.Trailers }) == profile &&
+            ride.Profile.Trailers.Length == 0, "service vehicle geometry");
+        return ride;
+    }
     internal RigUnitPose RearAxle(Vector3 centre, Vector3 heading)
     {
         double yaw = Math.Atan2(heading.Y, heading.X);
@@ -43,12 +49,12 @@ internal abstract class ServiceCar
         return new(point - PlanPoint.Forward(yaw) * RearAxleOffset, yaw);
     }
 
-    internal void Follow(int[] path) { Path = path ?? Array.Empty<int>(); Motion.Place(0); Aside = 0; Ride = null; }
+    internal void Follow(int[] path) { Path = path ?? Array.Empty<int>(); Motion.Place(0); Aside = 0; Ride = null; PreviousRide = null; }
 }
 
 internal sealed partial class ForestryLogistics
 {
-    private const double CarAcceleration = .5, CarBraking = .8, CarGap = .7, CarStep = .25;
+    private const double CarAcceleration = .5, CarBraking = .8, CarGap = .7, CarStep = 1d / 30;
 
     /// <summary>The estate's service cars on the road, with the share of their own step that has passed; the world adds the fire engines.</summary>
     internal Func<System.Collections.Generic.IEnumerable<(ServiceCar Car, float Phase)>> FireEngines;
@@ -65,23 +71,50 @@ internal sealed partial class ForestryLogistics
     /// <summary>Moves a car along its path. False when the next link is closed: the caller plans again from the car's tile.</summary>
     internal bool DriveCar(ServiceCar car, double topSpeed, double seconds, Func<int, int, bool> open)
     {
+        if (car.AtEnd || seconds <= 0) return true;
+        double tile = TileMetres, radius = car.Profile.CornerRadius;
+        bool Corner(int i) => MachineGuide.Corner(car.Path, i);
+        PlanPoint Point(int i) => MachineGuide.Tile(terrain, car.Path[i]);
+        double Offset(int i) => Lane(terrain, car.Path[i]) * (1 - 2 * car.Aside);
+        (PlanPoint Axle, double Yaw) Guide(double position)
+        {
+            double at = position - car.RearAxleOffset / tile;
+            var (point, yaw) = MachineGuide.Sample(Point, car.Path.Length, at, radius, Corner);
+            int i = Math.Clamp((int)at, 0, car.Path.Length - 2);
+            double t = Math.Clamp(at - i, 0, 1), start = Offset(i);
+            double lane = start + (Offset(i + 1) - start) * t * t * (3 - 2 * t);
+            lane = MachineGuide.InsideOffset(car.Path, Point, at, lane, radius, tile);
+            return (point - PlanPoint.Left(yaw) * lane, yaw);
+        }
+        if (car.Ride == null) {
+            var start = Guide(car.Motion.Position);
+            car.Ride = new(car.Profile, start.Axle, start.Yaw);
+        }
+        var rig = car.Ride;
+        car.PreviousRide = rig.CapturePresentation();
         while (!car.AtEnd) {
             int index = car.PathIndex;
-            if (!open(car.Tile, car.Path[index + 1])) return false;
+            if (!open(car.Tile, car.Path[index + 1])) { car.Motion.Speed = 0; return false; }
             if (seconds <= 1e-9) return true;
+            // Do not commit to a bend if the exit beyond the next turn has closed.
+            if (MachineGuide.Corner(car.Path, index) && index + 3 < car.Path.Length &&
+                (!open(car.Path[index + 1], car.Path[index + 2]) || !open(car.Path[index + 2], car.Path[index + 3]))) {
+                car.Motion.Speed = 0;
+                return false;
+            }
             double dt = Math.Min(seconds, CarStep), free = ClearRoad(car);
             seconds -= dt;
-            if (car.Ride == null && CarPose(terrain, car, 1, out var centre, out var heading)) {
-                var axle = car.RearAxle(centre, heading);
-                car.Ride = new(car.Profile, axle.Axle, axle.Yaw);
-            }
             int next = car.Path[index + 1];
             double grade = SegmentGrade(DrivingCentre(car.Tile), DrivingCentre(next));
             // Small changes in bearing on firm ground do not require a speed change.
-            double grip = 1 - .5 * Math.Max(0, SurfaceLoss(car.Tile) - .1);
+            double loss = Math.Max(0, SurfaceLoss(car.Tile) - .1);
+            double grip = (1 - .5 * loss) * (1 - rig.DriveSlip * loss);
             double power = grip * car.EmptyMass / car.Mass;
             double cruise = topSpeed * grip / (1 + uphillDelay * Math.Max(0, grade));
-            double end = car.Motion.Position + car.Motion.Step(cruise, free, CarAcceleration * power, CarBraking * grip, dt);
+            double speed = MachineGuide.ApproachSpeed(car.Path, Point, car.Motion.Position, tile, tile,
+                cruise * tile, CarBraking * grip * tile, dt, 1 - car.EmptyMass / car.Mass, i => MachineGuide.InsideOffset(car.Path, Point, i, Offset(i), radius, tile), arcTravel: true, radius: radius);
+            double travel = car.Motion.Step(speed / tile, free, CarAcceleration * power, CarBraking * grip, dt);
+            double end = car.Motion.Position + travel;
             // Keep the rest of the step across tile edges, checking each new link before entering it.
             while (index + 1 < car.Path.Length && end >= index + 1 - 1e-9) {
                 car.Motion.Position = ++index;
@@ -92,12 +125,11 @@ internal sealed partial class ForestryLogistics
                 }
             }
             car.Motion.Position = Math.Max(index, end);
-            if (car.Ride is { } rig && CarPose(terrain, car, 1, out centre, out heading)) {
-                var axle = car.RearAxle(centre, heading);
-                var before = rig.Units[0];
-                rig.MoveOnTrack(axle.Axle, axle.Yaw);
-                rig.UpdateSuspension(terrain, before, dt, car.EmptyMass, car.Mass, GroundTrafficability, surfaceDelay);
-            }
+            var before = rig.Units[0];
+            var (goal, yaw) = Guide(car.Motion.Position);
+            var look = Guide(car.Motion.Position + rig.Profile.PreviewDistance(car.Motion.Speed * tile) / tile);
+            rig.Follow(goal, yaw, travel * tile * 1.5, dt, look.Axle);
+            rig.UpdateSuspension(terrain, before, dt, car.EmptyMass, car.Mass, GroundTrafficability, surfaceDelay);
         }
         return true;
     }
@@ -109,13 +141,23 @@ internal sealed partial class ForestryLogistics
         for (int i = car.PathIndex + 1; i < car.Path.Length && i - at < 6; i++)
             if (i - at >= CrossingStop - StopMargin && CrossingClosed(car.Path[i])) { free = Math.Min(free, i - at - CrossingStop); break; }
 
-        void Meet(int from, int to, double amount, double behind, bool stands)
+        void Meet(int from, int to, double amount, double behind, bool stands, Vehicle truck = null, ForestMachine machine = null)
         {
             for (int i = car.PathIndex; i < car.Path.Length - 1 && i - at < 6; i++) {
                 if (car.Path[i] != from || car.Path[i + 1] != to) continue;
                 double gap = i + amount - at;
-                if (stands) aside = Math.Max(aside, new PassingMove(0, 0).Offset(gap));
-                else if (gap > 0) free = Math.Min(free, gap - behind - CarGap);
+                if (stands) {
+                    var pass = new PassingMove(truck?.Id ?? 0, i + amount);
+                    var axle = car.Ride.Units[0];
+                    var forward = PlanPoint.Forward(axle.Yaw);
+                    var centre = truck?.BodySample(.5) ?? machine?.Kinematics?.Units[0].Axle ?? axle.Axle + forward * (gap * TileMetres);
+                    if (Vehicles == null || gap <= 0 || CanPass(car.Path, pass) &&
+                        (car.Aside > 0 || LaneFree(axle.Axle, centre, forward, PlanPoint.Left(axle.Yaw), machine, truck, car))) {
+                        aside = Math.Max(aside, pass.Offset(at));
+                        return;
+                    }
+                }
+                if (gap > 0) free = Math.Min(free, gap - behind - CarGap);
                 return;
             }
         }
@@ -124,12 +166,12 @@ internal sealed partial class ForestryLogistics
                 if (truck.RoadRoute == null || truck.Route.Length < 2 || truck.DockQueued || truck.AtDepotGate || truck.TransitArrived) continue;
                 truck.GetSegment(truck.RoutePosition, out int from, out int to, out float amount);
                 // One held up for long does not hold up the car as well, so no circle can close for ever.
-                Meet(from, to, amount, 1.4, Stands(truck) || truck.TrafficWait > 20);
+                Meet(from, to, amount, 1.4, Stands(truck) || truck.TrafficWait > 20, truck);
             }
         foreach (var machine in Machines) {
             if (machine.InYard || machine.Path is not { Length: > 1 } path) continue;
             int i = Math.Clamp((int)machine.PathPosition, 0, path.Length - 2);
-            Meet(path[i], path[i + 1], machine.PathPosition - i, ForestMachine.FollowingGap, machine.State != ForestMachineState.Driving || machine.Standing);
+            Meet(path[i], path[i + 1], machine.PathPosition - i, ForestMachine.FollowingGap, machine.State != ForestMachineState.Driving || machine.Standing, machine: machine);
         }
         foreach (var (other, _) in ServiceCars())
             if (other != car && !other.AtEnd) Meet(other.Path[other.PathIndex], other.Path[other.PathIndex + 1], other.Progress, .3, false);
@@ -137,28 +179,26 @@ internal sealed partial class ForestryLogistics
         return Math.Max(0, free);
     }
 
-    /// <summary>Where the car is and which way it faces, on its own side of the road; rounds the corners of the path.</summary>
+    private static double Lane(TerrainMap map, int id) => map.IsRoadTile(id) && map.GetRoadPaving(id) != RoadPaving.Dirt
+        ? WorldScale.LaneOffset / WorldScale.MetresToWorld : .5;
+
     internal static bool CarPose(TerrainMap map, ServiceCar car, float alpha, out Vector3 at, out Vector3 heading)
     {
         heading = Vector3.UnitX;
         if (!map.TryGetTileCenter(car.Tile, out at)) return false;
-        if (car.Path.Length < 2) return true;
-        double position = Math.Clamp(car.Motion.At(alpha), 0, car.Path.Length - 1);
-        Vector3 Centre(int i) => map.TryGetTileCenter(car.Path[Math.Clamp(i, 0, car.Path.Length - 1)], out var c) ? c : Vector3.Zero;
-        // Between two middles of tile edges the car follows the curve bent round the tile centre.
-        int bend = Math.Min((int)(position + .5), car.Path.Length - 1);
-        float t = (float)(position + .5 - bend);
-        var middle = Centre(bend);
-        var before = bend > 0 ? Centre(bend - 1) : 2 * middle - Centre(bend + 1);
-        var after = bend < car.Path.Length - 1 ? Centre(bend + 1) : 2 * middle - Centre(bend - 1);
-        Vector3 a = (before + middle) * .5f, b = (middle + after) * .5f;
-        at = Vector3.Lerp(Vector3.Lerp(a, middle, t), Vector3.Lerp(middle, b, t), t);
-        var way = Vector3.Lerp(middle - a, b - middle, t);
-        if (way.LengthSquared > 1e-8f) heading = way.Normalized();
-        float Lane(int i) => map.IsRoadTile(car.Path[i]) && map.GetRoadPaving(car.Path[i]) != RoadPaving.Dirt ? WorldScale.LaneOffset : .5f * WorldScale.MetresToWorld;
-        int from = (int)position, to = Math.Min(from + 1, car.Path.Length - 1);
-        float lane = MathHelper.Lerp(Lane(from), Lane(to), (float)(position - from)) * (1 - 2 * (float)car.Aside);
-        at += new Vector3(heading.Y, -heading.X, 0) * lane;
+        PlanPoint centre;
+        double yaw;
+        if (car.VisualRide(alpha) is { } rig) {
+            var axle = rig.Units[0];
+            yaw = axle.Yaw;
+            centre = axle.Axle + PlanPoint.Forward(yaw) * car.RearAxleOffset;
+        } else {
+            if (car.Path.Length < 2) return true;
+            (centre, yaw) = MachineGuide.Sample(i => MachineGuide.Tile(map, car.Path[i]), car.Path.Length, car.Motion.At(alpha));
+            centre -= PlanPoint.Left(yaw) * Lane(map, car.Tile);
+        }
+        heading = new((float)Math.Cos(yaw), (float)Math.Sin(yaw), 0);
+        at.Xy = new Vector2((float)centre.X, (float)centre.Y) * WorldScale.MetresToWorld;
         return true;
     }
 
@@ -166,6 +206,11 @@ internal sealed partial class ForestryLogistics
     internal System.Collections.Generic.IEnumerable<PlanPoint> ServiceCarPoints()
     {
         foreach (var (car, phase) in ServiceCars())
-            if (CarPose(terrain, car, phase, out var at, out _)) yield return new(at.X / WorldScale.MetresToWorld, at.Y / WorldScale.MetresToWorld);
+            if (car.VisualRide(phase) is { } rig) {
+                var axle = rig.Units[0];
+                yield return axle.Axle;
+                yield return axle.Axle + PlanPoint.Forward(axle.Yaw) * rig.Profile.FrontLength;
+            } else if (CarPose(terrain, car, phase, out var at, out _))
+                yield return new(at.X / WorldScale.MetresToWorld, at.Y / WorldScale.MetresToWorld);
     }
 }

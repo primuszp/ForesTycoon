@@ -98,10 +98,15 @@ namespace ForesTycoon
             return .40 * softness * Math.Tanh(pull / Math.Max(1, grip));
         }
 
+        // Roughly half the bundle's weight rests on the tail. On soft ground
+        // the ends also displace soil. Return the additional drawbar pull in N.
+        internal static double SkiddingForce(double timberKg, double softness) =>
+            .5 * timberKg * Gravity * (.32 + .35 * Math.Clamp(softness, 0, 1));
+
         // Diesel for the positive wheel work over the actual distance, additional to machine operating fuel.
-        internal static double TractionFuel(TruckSpec spec, float mass, float grade, RoadSurface surface, float condition, double metres)
+        internal static double TractionFuel(TruckSpec spec, float mass, float grade, RoadSurface surface, float condition, double metres, double drag = 0)
         {
-            double force = Math.Max(0, Resistance(spec, mass, 0, grade, surface, 1 - Math.Clamp(condition, 0, 1)));
+            double force = Math.Max(0, drag + Resistance(spec, mass, 0, grade, surface, 1 - Math.Clamp(condition, 0, 1)));
             return force * metres / (3_600_000 * spec.Drivetrain) * spec.FuelPerKilowattHour;
         }
 

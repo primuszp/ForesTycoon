@@ -427,6 +427,44 @@ public sealed class RoadTrafficTests
         Assert.True(b.RoutePosition >= .1);
     }
 
+    [Theory]
+    [InlineData(6, 0, 75)]
+    [InlineData(6, 0, 45)]
+    [InlineData(7.7, 0, 50)]
+    [InlineData(7.7, 2, 60)]
+    [InlineData(9, 2, 50)]
+    [InlineData(7.7, 1, 50)]
+    [InlineData(9, 1, 50)]
+    public void OncomingTrailersClearTheTurnWithRoomAtBothHitches(double length, int offset, double angle)
+    {
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
+        int[] route = East.Take(7).Concat(North.Skip(7).Take(offset > 0 ? offset : 6))
+            .Concat(offset > 0 ? East.Skip(7).Select(id => id + offset) : []).ToArray();
+        map.BuildRoadTilePath(route[0], route[6], RoadPaving.Asphalt);
+        map.BuildRoadTilePath(route[6], route[offset > 0 ? 6 + offset : route.Length - 1], RoadPaving.Dirt);
+        if (offset > 0) map.BuildRoadTilePath(route[6 + offset], route[^1], RoadPaving.Asphalt);
+        var spec = GameTuning.FromOverrides(new Dictionary<string, double> { ["TruckTrailerLength"] = length, ["TruckTrailerMaxAngle"] = angle }).Truck;
+        var fleet = new VehicleSystem(null, r => VehicleRoadRoute.Create(map, r)) { Terrain = map, Spec = spec };
+        var a = fleet.SpawnTransit(route);
+        var b = fleet.SpawnTransit(route.Reverse().ToArray());
+        a.Load(20);
+        Span<RigBox> left = stackalloc RigBox[5], right = stackalloc RigBox[5];
+        double steer = 0, hitch = 0;
+        for (int i = 0; i < 3000 && !(a.TransitArrived && b.TransitArrived); i++) {
+            fleet.Update(1d / 30);
+            foreach (var v in fleet.Vehicles) {
+                Assert.Null(v.SteeringBlockedReason);
+                if (v.Kinematics is not { } rig) continue;
+                steer = Math.Max(steer, Math.Abs(rig.Steer) / rig.Profile.EquivalentSteerLimit);
+                hitch = Math.Max(hitch, Math.Abs(VehicleKinematics.Wrap(rig.Units[0].Yaw - rig.Units[1].Yaw)) / rig.Profile.Trailers[0].MaxAngle);
+            }
+            if (a.Kinematics == null || b.Kinematics == null || a.TransitArrived || b.TransitArrived) continue;
+            Assert.False(RigBox.Touch(left[..a.RoadBoxes(left)], right[..b.RoadBoxes(right)]), $"Contact at {a.RoutePosition:F2} / {b.RoutePosition:F2}");
+        }
+        Assert.True(a.TransitArrived && b.TransitArrived, $"Stopped at {a.RoutePosition:F2} and {b.RoutePosition:F2}");
+        Assert.True(steer < .95 && hitch < .9, $"peak steer {steer:P2}, hitch {hitch:P2}");
+    }
+
     [Fact]
     public void OpposingTrucksClearTheSameBendWithoutTouching()
     {

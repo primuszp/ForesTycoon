@@ -9,7 +9,7 @@ using OpenTK.Windowing.Desktop;
 
 namespace ForesTycoon.Editor;
 
-/// <summary>Pictures of a motion trial at chosen moments: --motion-trial kind motion output [seconds…] [half-height] [yaw°].</summary>
+/// <summary>Pictures of a motion trial at chosen moments: --motion-trial kind motion output [seconds…] [half-height] [yaw°] [forester-car.glb].</summary>
 internal static class MotionTrialPreview
 {
     internal static void Run(string[] args)
@@ -21,7 +21,10 @@ internal static class MotionTrialPreview
             API = ContextAPI.OpenGL, APIVersion = new(3, 3), Profile = ContextProfile.Core });
         window.Context.MakeCurrent(); RenderDevice.Initialize();
         try {
-            using var rules = new MotionRules(RuleProject.CreateDefault());
+            var project = RuleProject.CreateDefault();
+            if (kind == MotionTrial.Car && args.Length > 6)
+                project.Presentation.SceneModels[SceneModels.ForesterCar] = new() { File = args[6] };
+            using var rules = new MotionRules(project);
             using var trial = new MotionTrial(kind, motion, rules);
             using var renderer = new MotionTrialRenderer();
             Console.WriteLine($"{MotionTrial.Name(motion)}: {trial.Duration:0.0} s; {string.Join(" | ", trial.Warnings)}");

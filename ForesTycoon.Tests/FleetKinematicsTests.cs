@@ -37,6 +37,22 @@ public partial class FleetTests
     }
 
     [Fact]
+    public void ALongApproachAllowsTimeForBothGearsAndKeepsTheStop()
+    {
+        var move = new DepotMove(1, 0, true, 0);
+        const double pull = 52, reverse = 42;
+        double Step(double time) => move.Advance(time, pull, reverse);
+        Assert.InRange(Step(5), 0.01, DepotMove.Stop - .01);
+        double halfway = Step(14);
+        Assert.InRange(halfway, DepotMove.Stop, DepotMove.Reverse);
+        double later = Step(23);
+        Assert.InRange(later, DepotMove.Reverse, .95);
+        move = move with { Progress = halfway };
+        Assert.Equal(later, Step(9), 8);
+        Assert.True(Step(30) >= 1);
+    }
+
+    [Fact]
     public void TruckTakesTimeToLeaveAndReverseIntoItsOwnBay()
     {
         var s = Build();

@@ -21,10 +21,35 @@ public sealed class MotionTrialTests
         var clock = System.Diagnostics.Stopwatch.StartNew();
         using var trial = new MotionTrial(kind, Enum.Parse<TrialMotion>(motion), shipped);
         Assert.True(trial.Duration is > .5 and < MotionTrial.Longest, $"{trial.Duration:0.0} s, {clock.ElapsedMilliseconds} ms");
-        // A tile corner is the tightest bend there is: the forwarder takes it with its joint at the stop, and the trial says so.
-        Assert.True(trial.Warnings.All(w => kind == MotionTrial.Forwarder && w.Text.Contains("végállásán")), string.Join(" | ", trial.Warnings));
+        Assert.Empty(trial.Warnings);
         Assert.True(clock.Elapsed.TotalSeconds < 5, clock.Elapsed.ToString());
         Console.WriteLine($"{kind} {motion}: {trial.Duration:0.0} s, built in {clock.ElapsedMilliseconds} ms, steering {trial.Steering.DefaultIfEmpty().Min():0}..{trial.Steering.DefaultIfEmpty().Max():0}");
+    }
+
+    [Theory]
+    [InlineData(3, 4)]
+    [InlineData(5, 4)]
+    [InlineData(6, 8)]
+    [InlineData(7, 4)]
+    [InlineData(8, 6)]
+    public void ServiceAndWorkVehiclesUseThePlayingWorldOnTheEditorSCurve(int kind, int minimumContacts)
+    {
+        using var rules = new MotionRules(RuleProject.CreateDefault());
+        using var trial = new MotionTrial(kind, TrialMotion.SCurve, rules);
+        Assert.InRange(trial.Duration, .5, MotionTrial.Longest - .1);
+        trial.Seek(.5 * trial.Duration);
+        var rig = trial.Rig;
+        Assert.NotNull(rig);
+        Assert.True(rig.Wheels().Length >= minimumContacts);
+        Assert.Contains(trial.Steering, a => Math.Abs(a) > 2);
+        var pose = rig.Units[0];
+        trial.Seek(0);
+        trial.Seek(.5 * trial.Duration);
+        Assert.Equal(pose, trial.Rig.Units[0]);
+        trial.Seek(trial.Duration);
+        Assert.NotNull(trial.Rig);
+        if (kind is MotionTrial.FireEngine or MotionTrial.Car)
+            Assert.DoesNotContain(trial.Warnings, warning => warning.Text.Contains("lefut"));
     }
 
     [Fact]
@@ -39,6 +64,40 @@ public sealed class MotionTrialTests
         trial.Seek(trial.Duration);
         Assert.Equal(0, line.Position);
         Assert.Equal(0, line.Cargo);
+    }
+
+    [Fact]
+    public void TheMeetingTrialRunsTwoRigsThroughTheSameBends()
+    {
+        using var rules = new MotionRules(RuleProject.CreateDefault());
+        Assert.Contains(TrialMotion.Meeting, MotionTrial.Motions(MotionTrial.Truck));
+        using var trial = new MotionTrial(MotionTrial.Truck, TrialMotion.Meeting, rules);
+        var trucks = trial.World.Logistics.Vehicles.Vehicles;
+        Assert.Equal(2, trucks.Count);
+        Span<RigBox> left = stackalloc RigBox[5], right = stackalloc RigBox[5];
+        while (trial.Time < trial.Duration) {
+            trial.Advance(MotionTrial.Step);
+            Assert.False(RigBox.Touch(left[..trucks[0].RoadBoxes(left)], right[..trucks[1].RoadBoxes(right)]),
+                $"Contact at {trial.Time:F2} s");
+        }
+        Assert.Equal(trucks[0].Route, trucks[1].Route.Reverse());
+        Assert.True(trucks[0].CargoAmount > 0 && trucks[1].CargoAmount == 0);
+        Assert.All(trucks, t => Assert.True(t.TransitArrived));
+        Assert.Empty(trial.Warnings);
+    }
+
+    [Theory]
+    [InlineData(MotionTrial.Harvester)]
+    [InlineData(MotionTrial.FireEngine)]
+    [InlineData(MotionTrial.Forwarder)]
+    [InlineData(MotionTrial.Skidder)]
+    public void StockMachinesLeaveSteeringReserveThroughTheSCurve(int kind)
+    {
+        using var rules = new MotionRules(RuleProject.CreateDefault());
+        using var trial = new MotionTrial(kind, TrialMotion.SCurve, rules);
+        double peak = trial.Steering.Max(x => Math.Abs(x));
+        Assert.True(peak < trial.SteeringLimit * .99, $"peak {peak:F2}°, limit {trial.SteeringLimit:F2}°");
+        Assert.Empty(trial.Warnings);
     }
 
     [Fact]

@@ -47,13 +47,8 @@ namespace ForesTycoon
                         frame.Timber.Trucks.TryGetValue(vehicle.Id, out var load) ? load.Fill : 0;
                     if (vehicle.Kinematics != null) {
                         var pose = vehicle.Presentation.Sample(interpolationAlpha) ?? vehicle.Kinematics.Interpolated(vehicle.PreviousRigPose, interpolationAlpha);
-                        var frames = RigRenderer.TruckFrames(pose, importedModel, terrain.Map, scale, vehicles.Spec.ModelBinding,
-                            (hitch, length, yaw) => vehicle.TrailerYaw(vehicle.InterpolatedRoutePosition(interpolationAlpha), hitch, length, yaw));
-                        frame?.Place(ActorPresentationEvents.TruckId(vehicle), frames.Tractor.Row3.Xyz);
-                        if (Culled(frames.HasTrailer ? (frames.Tractor.Row3.Xyz + frames.Trailer.Row3.Xyz) * .5f : frames.Tractor.Row3.Xyz, scale)) continue;
-                        importedModel.Draw(Matrix4.Identity, vehicle.Freight == null ? cargo : 0, 0, outlineWidth: TakeOutline(scale), rigFrames: frames, logRadius: vehicle.LogDiameter * WorldScale.MetresToWorld * .5f / scale);
-                        VehicleCargoGeometry.Draw(importedModel, vehicle.Freight?.Cargo, cargo, frames.HasTrailer ? frames.Trailer : frames.Tractor);
-                        RigRenderer.Wheels(pose, terrain.Map, frames.Visual, importedModel.Articulated ? int.MaxValue : 1, animationScale: wheelScale);
+                        var frames = RigRenderer.TruckFrames(pose, importedModel, terrain.Map, scale, vehicles.Spec.ModelBinding);
+                        DrawRig(terrain.Map, pose, frames, vehicle, frame, cargo, wheelScale);
                         continue;
                     }
                     double routePosition = vehicle.InterpolatedRoutePosition(interpolationAlpha);
@@ -143,23 +138,44 @@ namespace ForesTycoon
 
         internal static float TruckScale { get => State.TruckScale; set => State.TruckScale = value; }
 
-        internal static void DrawParked(Terrain terrain, Vector3 position, float yaw, FleetTruck truck, float alpha, WorldPresentationFrame frame)
+        private static void DrawRig(TerrainMap map, VehicleKinematics rig, RigModelFrames frames, Vehicle vehicle,
+            WorldPresentationFrame frame, float cargo, double wheelScale)
+        {
+            float scale = importedModel.Geometry.RoadScale;
+            if (vehicle != null) frame?.Place(ActorPresentationEvents.TruckId(vehicle), frames.Tractor.Row3.Xyz);
+            if (Culled(frames.HasTrailer ? (frames.Tractor.Row3.Xyz + frames.Trailer.Row3.Xyz) * .5f : frames.Tractor.Row3.Xyz, scale)) return;
+            importedModel.Draw(Matrix4.Identity, vehicle?.Freight == null ? cargo : 0, 0, outlineWidth: TakeOutline(scale),
+                rigFrames: frames, logRadius: (vehicle?.LogDiameter ?? 0) * WorldScale.MetresToWorld * .5f / scale);
+            VehicleCargoGeometry.Draw(importedModel, vehicle?.Freight?.Cargo, cargo, frames.HasTrailer ? frames.Trailer : frames.Tractor);
+            RigRenderer.Wheels(rig, map, frames.Visual, importedModel.Articulated ? int.MaxValue : 1, animationScale: wheelScale);
+        }
+
+        internal static void DrawParked(Terrain terrain, Vector3 position, float yaw, FleetTruck truck, float alpha,
+            WorldPresentationFrame frame, TruckSpec spec, double wheelScale)
         {
             EnsureModel();
-            var geometry = importedModel.Geometry;
-            float tile = terrain.Map.TileWidth;
-            float scale = geometry.RoadScale;
-            var home = truck.Home;
-            if (!truck.Manoeuvring || truck.Vehicle?.RoadRoute == null) {
+            var model = importedModel.Geometry;
+            var vehicle = truck.Vehicle;
+            float scale = model.RoadScale;
+            bool moving = truck.Manoeuvring && vehicle?.RoadRoute != null;
+            var path = Depot.TruckPath(moving ? vehicle : null, model, position, yaw, terrain.Map.TileWidth, truck.Parking);
+            var profile = vehicle?.Kinematics?.Profile ?? spec.Geometry;
+            if (model.Articulated && profile is { Steering: SteeringGeometry.Axle, Trailers.Length: 1 }) {
+                var binding = spec.ModelBinding ?? GameTuning.Default.Truck.ModelBinding;
+                var fit = model.Fit(binding, scale, importedModel.WheelTrack, importedModel.WheelRadius);
+                float progress = moving ? truck.Home.Sample(alpha) : 0;
+                var rig = RigRenderer.YardRig(profile, fit, path, progress);
+                float ground = path(progress).Position.Z - TruckGroundAlignment.Lift;
+                var frames = RigRenderer.TruckFrames(rig, importedModel, scale, (_, _) => ground, binding);
+                DrawRig(terrain.Map, rig, frames, moving ? vehicle : null, frame, vehicle?.VisualCargoFill ?? 0, wheelScale);
+                return;
+            }
+            if (!moving) {
                 DrawTruck(new VehicleTransform(position, yaw, 0), 0, scale);
                 return;
             }
-            var vehicle = truck.Vehicle;
-            bool parking = home.Move.Parking;
-            float rear = geometry.Rear;
-            var axle = position + new Vector3(MathF.Cos(yaw), MathF.Sin(yaw), 0) * (rear * scale);
-            var pose = Depot.TruckPose(vehicle, axle, yaw, tile, home.Sample(alpha), parking);
-            var centre = pose.Position - new Vector3(MathF.Cos(pose.Yaw), MathF.Sin(pose.Yaw), 0) * (rear * scale);
+            var pose = path(truck.Home.Sample(alpha));
+            var centre = pose.Position - new Vector3(MathF.Cos(pose.Yaw), MathF.Sin(pose.Yaw), 0) * (model.Rear * scale);
             frame?.Place(ActorPresentationEvents.TruckId(vehicle), pose.Position);
             DrawTruck(new VehicleTransform(centre, pose.Yaw, 0), 0, scale, pose.Articulation,
                 wheelAngle: pose.Travel / (importedModel.WheelRadius * scale), curvature: pose.Curvature);

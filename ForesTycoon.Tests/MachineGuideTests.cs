@@ -17,6 +17,20 @@ public sealed class MachineGuideTests
         Assert.Equal(Bend[^1].X, before.Point.X, 1); Assert.Equal(Bend[^1].Y, before.Point.Y, 6);
     }
 
+    [Theory]
+    [InlineData(8, 16)]
+    [InlineData(16, 8)]
+    [InlineData(12.5, 12.5)]
+    public void TheSameArcMeetsOnBothSidesOfAShortenedLandingLink(double approach, double exit)
+    {
+        PlanPoint[] path = [new(-approach, 0), new(0, 0), new(0, exit)];
+        var before = MachineGuide.Sample(i => path[i], path.Length, 1 - 1e-6, 7, i => i == 1);
+        var after = MachineGuide.Sample(i => path[i], path.Length, 1 + 1e-6, 7, i => i == 1);
+        Assert.InRange((after.Point - before.Point).Length, 0, .0001);
+        Assert.Equal(Math.PI / 4, before.Yaw, 4);
+        Assert.Equal(before.Yaw, after.Yaw, 4);
+    }
+
     // Sideways travel of the leading frame in one step, metres: a wheel rolls along its heading and nowhere else.
     [Fact]
     public void BothBogiesMustBeLinedUpToWorkWithoutAnotherParkingPass()

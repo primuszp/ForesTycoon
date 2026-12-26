@@ -3,6 +3,23 @@ namespace ForesTycoon.Tests;
 public class ForwarderLoadingTests
 {
     [Fact]
+    public void TakingTheLastCutLogLeavesASaveableEmptyStack()
+    {
+        var stack = new TimberStack();
+        foreach (double volume in new[] { .1, .4 }) {
+            var log = new CutLog(34, 0, 5, new(new(volume, 100 * volume), default, default));
+            stack.Add(log.Volume, log.Grades.Total.Value, log.Grades, log);
+        }
+        stack.Take(.4f);
+        stack.Take(.1f);
+        Assert.Empty(stack.Pieces);
+        Assert.Equal(0, stack.StoredVolume);
+        Assert.Equal(0, stack.Value);
+        Assert.Equal(default, stack.Grades);
+        stack.Grades.Validate(stack.Volume, stack.Value);
+    }
+
+    [Fact]
     public void TheSameShortLogMovesFromTheStackThroughTheGrappleToTheDeckAndBack()
     {
         var carrier = Machine(0);

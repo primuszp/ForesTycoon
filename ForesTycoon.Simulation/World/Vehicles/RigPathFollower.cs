@@ -6,6 +6,8 @@ namespace ForesTycoon;
 internal sealed class RigPathFollower
 {
     internal VehicleKinematics Rig { get; }
+    internal double CornerRadius { get; }
+    internal double BendSwing { get; }
     internal string BlockedReason { get; private set; }
     internal double AppliedSpeed { get; private set; }
     internal double TravelledDistance { get; private set; }
@@ -14,6 +16,12 @@ internal sealed class RigPathFollower
     internal long Leg { get; private set; }
     internal RigPathFollower(VehicleKinematics rig, int gear = 0, long leg = 0, double speed = 0)
     {
+        CornerRadius = rig.Profile.CornerRadius;
+        double loss = 0;
+        foreach (var t in rig.Profile.Trailers) loss += t.Length * t.Length - t.HitchX * t.HitchX;
+        // Split the steady offtracking between cab and bogie, reserving
+        // space for the front overhang on the outside of the bend.
+        BendSwing = Math.Clamp(loss / (4 * CornerRadius) * WorldScale.MetresToWorld, 0, WorldScale.LaneWidth * .2);
         Rig = rig; this.gear = gear; Leg = leg; AppliedSpeed = speed;
     }
     internal RigState Capture() => Rig.Capture() with { DriveGear = gear, DriveLeg = Leg, AppliedSpeed = AppliedSpeed };

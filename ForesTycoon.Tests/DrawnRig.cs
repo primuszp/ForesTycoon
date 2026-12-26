@@ -16,8 +16,6 @@ internal static class DrawnRig
     {
         var (axle, yaw) = v.Kinematics.Units[0];
         double trailer = v.Kinematics.Units.Count > 1 ? v.Kinematics.Units[1].Yaw : yaw;
-        // A rig in its bay still faces the way it came, as its simulated heading does.
-        trailer = v.TrailerYaw(v.RoutePosition, axle * WorldScale.MetresToWorld, 8.74 * WorldScale.MetresToWorld, trailer);
         yield return Box(yaw, 5.32, -1.33, 3.3);
         yield return Box(trailer, 1.18, -11.1, 2.55);
         RigBox Box(double heading, double front, double rear, double width) =>

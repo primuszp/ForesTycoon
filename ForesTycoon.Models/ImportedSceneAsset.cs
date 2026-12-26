@@ -43,10 +43,13 @@ namespace ForesTycoon.Models
         /// it, and those props are pulled inward so nothing spills onto neighbouring tiles.
         /// </param>
         public ImportedSceneAsset(string path,float width,bool centerHeight=false,float footprint=0, IReadOnlySet<string> omitNodes=null)
+            : this(AnimatedGlbModel.Load(path), width, centerHeight, footprint, omitNodes) { }
+
+        public ImportedSceneAsset(AnimatedGlbModel model, float width, bool centerHeight=false, float footprint=0, IReadOnlySet<string> omitNodes=null)
         {
             if (!float.IsFinite(width) || width <= 0) throw new ArgumentOutOfRangeException(nameof(width));
             if (!float.IsFinite(footprint) || footprint < 0) throw new ArgumentOutOfRangeException(nameof(footprint));
-            Model=AnimatedGlbModel.Load(path);
+            Model=model;
             if (omitNodes != null) {
                 var omitted = new bool[Model.Nodes.Length];
                 foreach (int i in Model.Order) {

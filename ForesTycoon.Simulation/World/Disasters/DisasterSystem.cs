@@ -547,7 +547,7 @@ namespace ForesTycoon
             scorched.Select(s => new ScorchCheckpoint(s.Key, s.Value)).ToArray(),
             Enumerable.Range(0, pests.Length).Where(t => pests[t] != new PestCell((float)Endemic, 0) || defoliation[t] != 0)
                 .Select(t => new PestCheckpoint(t, pests[t].Density, pests[t].Enemies, defoliation[t])).ToArray(),
-            trucks.Select(t => new FireTruckCheckpoint(t.Id, t.Home, t.Tile, t.Target, t.PathIndex, t.Path.ToArray(), t.Progress, t.Water, t.Phase, t.Motion.Speed)).ToArray(),
+            trucks.Select(t => new FireTruckCheckpoint(t.Id, t.Home, t.Tile, t.Target, t.PathIndex, t.Path.ToArray(), t.Progress, t.Water, t.Phase, t.Motion.Speed, t.Ride?.Capture())).ToArray(),
             WindthrownTrees, BurnedTiles, InsectKilledTrees, SnowBrokenTrees, forcedSnowLoad, BurnedVolume, BurnedValue);
 
         internal void Restore(DisasterCheckpoint state)
@@ -568,10 +568,11 @@ namespace ForesTycoon
                 pests[p.Tile] = new(p.Density, p.Enemies); defoliation[p.Tile] = p.Defoliation;
             }
             foreach (var t in state.Trucks) {
-                CheckpointGuard.Require(t.Path != null && t.PathIndex >= 0 && t.PathIndex <= Math.Max(0, t.Path.Length - 1) && Enum.IsDefined(t.Phase)
+                CheckpointGuard.Require(t.Path != null && t.Path.All(world.Map.IsValidTileId) && t.PathIndex >= 0 && t.PathIndex <= Math.Max(0, t.Path.Length - 1) && Enum.IsDefined(t.Phase)
                     && (uint)t.Tile < (uint)TileCount && double.IsFinite(t.Water) && t.Water >= 0 && t.Progress is >= 0 and <= 1 && t.Speed is >= 0 and <= 10, "fire truck");
                 trucks.Add(new FireTruck { Id = t.Id, Home = t.Home, Tile = t.Tile, Target = t.Target, Path = t.Path.ToArray(),
-                    Motion = new() { Position = t.PathIndex + t.Progress, Previous = t.PathIndex + t.Progress, Speed = t.Speed }, Water = t.Water, Phase = t.Phase });
+                    Motion = new() { Position = t.PathIndex + t.Progress, Previous = t.PathIndex + t.Progress, Speed = t.Speed },
+                    Ride = ServiceCar.RestoreRide(t.Ride, VehicleGeometryProfiles.FireEngine), Water = t.Water, Phase = t.Phase });
             }
             WindthrownTrees = state.WindthrownTrees; BurnedTiles = state.BurnedTiles; InsectKilledTrees = state.InsectKilledTrees;
             CheckpointGuard.Require(double.IsFinite(state.ForcedSnowLoad) && state.ForcedSnowLoad >= 0, "snow load");

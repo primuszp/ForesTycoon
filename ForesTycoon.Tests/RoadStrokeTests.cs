@@ -72,6 +72,58 @@ public sealed class RoadStrokeTests
     }
 
     [Fact]
+    public void BothRoadBuildersSteerOnTheSameStrokeAndKeepTheirRunningGearOnTheSurface()
+    {
+        using var world = OpenGround();
+        world.QueueRoadPath(Start, End, false, RoadPaving.Macadam, RoadBend.VFirst);
+        world.ExecutePendingCommands();
+        var road = world.PresentedEffects.Active.Single(e => e.Road != null).Road!;
+        double steering = 0, differential = 0;
+        for (int i = 1; i < 100; i++) {
+            var (lead, follow) = road.Positions(i / 100f);
+            var dozer = road.Rig(true, i / 100f);
+            var tipper = road.Rig(false, i / 100f);
+            if (dozer != null) {
+                Assert.Equal(SteeringGeometry.Tracked, dozer.Profile.Steering);
+                var wheels = dozer.Wheels();
+                differential = Math.Max(differential, Math.Abs(wheels[0].Roll - wheels[1].Roll));
+                Assert.Equal(4, dozer.Capture().Suspension.Length);
+            }
+            if (tipper != null) {
+                steering = Math.Max(steering, Math.Abs(tipper.Steer));
+                Assert.Equal(6, tipper.Capture().Suspension.Length);
+            }
+            if (dozer != null && tipper != null) {
+                Assert.True(lead > follow);
+                Assert.True((dozer.Units[0].Axle - tipper.Units[0].Axle).Length > 8);
+            }
+        }
+        Assert.True(differential > .3 && steering > .15);
+        Assert.Null(road.Rig(false, 0));
+    }
+
+    [Fact]
+    public void OneTileRoadRepairsUseTheSameRunningGearAfterReload()
+    {
+        using var world = OpenGround();
+        var map = world.Map;
+        map.BuildRoadTilePath(Start, Start + 2, RoadPaving.Dirt);
+        var road = new Effects.RoadWork([Start + 1], [0]);
+        world.PresentedEffects.Spawn(Effects.WorldEffectKind.RoadWorks, default, road.Duration, road: road);
+        var copy = new Effects.WorldEffectSystem(map, world.Logistics);
+        var state = world.PresentedEffects.Capture();
+        copy.Restore(System.Text.Json.JsonSerializer.Deserialize<Effects.EffectCheckpoint[]>(System.Text.Json.JsonSerializer.Serialize(state)));
+        var restored = copy.Active.Single(e => e.Road != null).Road;
+        foreach (bool blade in new[] { true, false }) {
+            float at = road.Progress(blade, .5f);
+            var rig = road.Rig(blade, at);
+            Assert.NotNull(rig);
+            Assert.Equal(rig.Units[0], restored.Rig(blade, at).Units[0]);
+            Assert.Contains(rig.Wheels(), w => Math.Abs(w.Roll) > .01);
+        }
+    }
+
+    [Fact]
     public void ConstructionLeavesTheExistingRoadVisibleAndFollowsBothPasses()
     {
         using var world = OpenGround();

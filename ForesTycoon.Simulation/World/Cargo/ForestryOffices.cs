@@ -311,7 +311,7 @@ internal sealed partial class ForestryLogistics
         if (forester.Phase == ForesterPhase.Returning) {
             forester.Phase = ForesterPhase.Parked;
             forester.Tile = forester.Office.TileId;
-            forester.Path = Array.Empty<int>();
+            forester.Follow([]);
         } else {
             forester.Phase = ForesterPhase.Working;
             forester.WorkLeft = Tuning[Tune.ForesterWorkSeconds];
@@ -340,7 +340,7 @@ internal sealed partial class ForestryLogistics
         var docks = terrain.FindNetworkDocks(forester.Office.Footprint).ToHashSet();
         var route = new WorkResult<int[]>();
         if (docks.Contains(forester.Tile) || !terrain.IsNetworkTile(forester.Tile)) {
-            forester.Phase = ForesterPhase.Parked; forester.Tile = forester.Office.TileId; forester.Path = Array.Empty<int>();
+            forester.Phase = ForesterPhase.Parked; forester.Tile = forester.Office.TileId; forester.Follow([]);
             OfficeRevision++;
             yield break;
         }
@@ -372,7 +372,7 @@ internal sealed partial class ForestryLogistics
     private ForestryOfficesCheckpoint CaptureOffices() => Offices.Count == 0 && ForesterJobs.Count == 0 && ReadyOrders.Count == 0 ? null : new(
         Offices.Select(o => new OfficeCheckpoint(o.Id, o.TileId, (int[])o.Footprint.Clone(), new(o.Position),
             o.Foresters.Select(f => new ForesterCheckpoint(f.Id, f.Phase, f.Tile, (int[])f.Path.Clone(), f.PathIndex, f.Progress, f.WorkLeft,
-                Capture(f.Job), f.BlockedAt, f.Motion.Speed)).ToArray())).ToArray(),
+                Capture(f.Job), f.BlockedAt, f.Motion.Speed, f.Ride?.Capture())).ToArray())).ToArray(),
         ForesterJobs.Select(Capture).ToArray(), ReadyOrders.ToArray(), nextOfficeId, nextForesterId, nextForesterJobId);
 
     private void RestoreOffices(ForestryOfficesCheckpoint s)
@@ -388,7 +388,8 @@ internal sealed partial class ForestryLogistics
                 CheckpointGuard.Require(f != null && f.Id > 0 && f.Id < s.NextForester && f.Path != null && f.PathIndex >= 0 &&
                     (f.Path.Length == 0 || f.PathIndex < f.Path.Length) && f.Path.All(terrain.IsValidTileId) && f.Progress is >= 0 and <= 1 && f.Speed is >= 0 and <= 10, "forester");
                 office.Foresters.Add(new Forester { Id = f.Id, Office = office, Phase = f.Phase, Tile = f.Tile, Path = (int[])f.Path.Clone(),
-                    Motion = new() { Position = f.PathIndex + f.Progress, Previous = f.PathIndex + f.Progress, Speed = f.Speed }, WorkLeft = f.WorkLeft, Job = Restore(f.Job), BlockedAt = f.BlockedAt });
+                    Motion = new() { Position = f.PathIndex + f.Progress, Previous = f.PathIndex + f.Progress, Speed = f.Speed },
+                    Ride = ServiceCar.RestoreRide(f.Ride, VehicleGeometryProfiles.Forester), WorkLeft = f.WorkLeft, Job = Restore(f.Job), BlockedAt = f.BlockedAt });
             }
             Offices.Add(office);
         }

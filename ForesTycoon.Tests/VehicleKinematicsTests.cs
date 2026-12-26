@@ -28,6 +28,29 @@ public class VehicleKinematicsTests
         Assert.Throws<ArgumentException>(() => GameTuning.FromOverrides(new System.Collections.Generic.Dictionary<string, double> { ["TruckRearAxles"] = 1.5 }));
     }
 
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public void ExistingTruckCheckpointsKeepTheRightTrailerSteering(int layout, bool steered)
+    {
+        var spec = GameTuning.FromOverrides(new System.Collections.Generic.Dictionary<string, double> { ["TruckTrailerLayout"] = layout }).Truck;
+        var road = new VehicleRoadRoute([new(0, 0, 0), new(5, 0, 0), new(10, 0, 0)], [default, default, default]);
+        var fleet = new VehicleSystem(null, _ => road) { Spec = spec };
+        var truck = fleet.SpawnTransit([0, 1, 2]);
+        fleet.Update(.1);
+        var saved = fleet.Capture();
+        foreach (var profile in new[] { saved.Physics.Geometry, saved.Vehicles[0].Rig.Profile })
+            for (int i = 0; i < profile.Axles.Length; i++)
+                if (profile.Axles[i].Unit > 0) profile.Axles[i] = profile.Axles[i] with { Steered = false };
+        var restored = new VehicleSystem(null, _ => road);
+        restored.Restore(saved, 3);
+        foreach (var profile in new[] { restored.Spec.Geometry, restored.Vehicles[0].Kinematics.Profile }) {
+            Assert.Equal(layout, profile.Trailers.Length);
+            Assert.All(profile.Axles.Where(a => a.Unit > 0), a => Assert.Equal(steered, a.Steered));
+        }
+        Assert.Equal(truck.Kinematics.Units, restored.Vehicles[0].Kinematics.Units);
+    }
+
     [Fact]
     public void PhysicalTruckChangesToReverseWithoutFlippingItsBodyAndRestoresTheSameWheelState()
     {
@@ -42,9 +65,9 @@ public class VehicleKinematicsTests
         for (int i = 0; i < 60; i++) { vehicle.Update(1d / 30); copy.Update(1d / 30); }
         Assert.Equal(vehicle.RoutePosition, copy.RoutePosition);
         var rig = vehicle.Kinematics;
-        var pin = rig.Units[0].Axle * WorldScale.MetresToWorld;
-        double trailer = vehicle.TrailerYaw(vehicle.RoutePosition, pin, 5.4, rig.Units[1].Yaw);
-        Assert.Equal(rig.Units[1].Yaw, trailer, 6);
+        Span<RigBox> boxes = stackalloc RigBox[5];
+        Assert.Equal(2, vehicle.RoadBoxes(boxes));
+        Assert.Equal(rig.Units[1].Yaw, Math.Atan2(boxes[1].Forward.Y, boxes[1].Forward.X), 6);
         Assert.Equal(vehicle.Kinematics.Capture(), copy.Kinematics.Capture(), RigStateComparer.Instance);
     }
 

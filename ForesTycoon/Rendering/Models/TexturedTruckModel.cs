@@ -126,7 +126,8 @@ namespace ForesTycoon
             // The mirrors extend beyond the nominal body width. Keep them in the collision envelope.
             float bedWidth = bed.Max.Y - bed.Min.Y;
             float reference = bedWidth > 0 && float.IsFinite(bedWidth) ? bedWidth : Width;
-            Geometry = new(cab, bed, logs, Width, rear, Wheelbase, Kingpin, TrailerAxle, DioramaScale.Truck(reference));
+            Geometry = new(cab, bed, logs, Width, rear, Wheelbase, Kingpin, TrailerAxle, DioramaScale.Truck(reference))
+                { WheelTrack = WheelTrack, WheelRadius = WheelRadius };
             cargoCentre = new Vector3[cargoCount];
             for (int i = 0; i < cargoCount; i++) {
                 int node = cargoOrder[i];

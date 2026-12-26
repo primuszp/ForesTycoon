@@ -28,6 +28,27 @@ namespace ForesTycoon.Models
             public bool DoubleSided;
             public Vector3 Center;
             public Vector3? FlatColor;
+
+            // Keep the material, skin and UVs when a rigid part is given its own pivot.
+            public Mesh Part(int node, List<uint> indices, Vector3 pivot)
+            {
+                var part = (Mesh)MemberwiseClone();
+                part.Node = node;
+                part.Indices = new uint[indices.Count];
+                var vertices = new List<float>();
+                var local = new Dictionary<uint, uint>();
+                for (int i = 0; i < indices.Count; i++) {
+                    uint source = indices[i];
+                    if (!local.TryGetValue(source, out uint index)) {
+                        local[source] = index = (uint)local.Count;
+                        for (int j = 0; j < 16; j++) vertices.Add(Vertices[16 * source + j] - (j < 3 ? pivot[j] : 0));
+                    }
+                    part.Indices[i] = index;
+                }
+                part.Vertices = vertices.ToArray();
+                part.Center = Vector3.Zero;
+                return part;
+            }
         }
         public sealed class Skin { public int[] Joints; public Matrix4[] InverseBind; }
         public sealed class Clip { public string Name; public float Duration; public Channel[] Channels; }

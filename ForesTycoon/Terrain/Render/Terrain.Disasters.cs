@@ -152,11 +152,11 @@ namespace ForesTycoon
             if (!ForestryLogistics.CarPose(map, truck, phase, out var position, out var heading)) return;
             if (TryGetVisualDrivingSurface(position.X, position.Y, out float ground)) position.Z = ground + .02f;
             var (body, pose) = RigVisualPose.ServiceFrames(truck, position, heading,
-                (x, y) => TryGetVisualDrivingSurface(x, y, out float z) ? z : position.Z);
+                (x, y) => TryGetVisualDrivingSurface(x, y, out float z) ? z : position.Z, phase);
             var scale = Matrix4.CreateScale(TruckLengthMetres * metre * .5f, TruckWidthMetres * metre * .5f, TruckHeightMetres * metre);
             var frame = scale * body;
             ModelParts.Put(frame, "fire-truck", "body");
-            RigRenderer.ServiceWheels("fire-truck", scale, truck, pose, (truck.Motion.Position - truck.Motion.At(phase)) * map.TileWidth / metre);
+            RigRenderer.ServiceWheels("fire-truck", scale, truck, pose, 0);
             // The light on top blinks on the way to a fire.
             bool lit = truck.Phase == FireTruckPhase.Driving && (int)(time * 3) % 2 == 0;
             ModelParts.Put(frame, "fire-truck", "lamp", lit ? Color.FromArgb(70, 140, 255) : Color.FromArgb(48, 72, 112));

@@ -90,7 +90,7 @@ partial class ForestryLogistics
             if (m != actor && m.Kinematics == null && m.State == ForestMachineState.Parked) continue;
             var work = WorkAnimationSample.Capture(m, this);
             var frames = TimberFrames.For(terrain, m, work);
-            if (m != actor || ownBody) contacts.Machine(m.Kind, frames.Front, frames.Trailer);
+            if (m != actor || ownBody) contacts.Machine(m.Kind, frames.Front, frames.Trailer, m.Skidder);
             bool processor = m.Kind == ForestMachineKind.Harvester;
             bool taking = m == actor && work.State == ForestMachineState.Unloading && !work.Held;
             AddPieces(processor ? TimberHandlingPose.ProcessorLoadFrame(frames.Front, work) : frames.Trailer, work.BunkVolume, true, processor, taking, pieces: m.Pieces.AsSpan(0,

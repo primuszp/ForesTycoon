@@ -56,7 +56,7 @@ sealed partial class VehicleSystem
             }
             if (Machines != null) foreach (var machine in Machines) {
                 if (machine.InYard || machine.Kinematics == null || machine.YieldsTo == truck.Id) continue;
-                var (contact, nearest) = Contact(truck, machine.Kinematics.Units.Select(unit => unit.Axle).ToArray());
+                var (contact, nearest) = Contact(truck, machine.RoadContacts().ToArray());
                 yield return 1;
                 if (double.IsNaN(contact)) continue;
                 bool driving = machine.State == ForestMachineState.Driving && !machine.Standing && machine.YieldsTo < 0;

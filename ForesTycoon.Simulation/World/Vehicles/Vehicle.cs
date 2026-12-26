@@ -166,6 +166,10 @@ namespace ForesTycoon
             if (TrafficLimit <= RoutePosition + 1e-5) { Hold(); return; }
             double before = RoutePosition, distanceBefore = Distance;
             EnsureSteeringDriver();
+            var model = SpecSource?.TruckModel ?? TruckGeometry.Standard;
+            Kinematics.WheelFit = model.Articulated
+                ? model.Fit(Spec.ModelBinding ?? GameTuning.Default.Truck.ModelBinding, model.RoadScale, model.WheelTrack, model.WheelRadius)
+                : null;
             PreviousRigPose = Kinematics.CapturePresentation();
             UpdateLongitudinal(deltaSeconds);
             double planned = RoutePosition;
@@ -181,7 +185,10 @@ namespace ForesTycoon
         private PlanPoint GuidePoint(double position)
         {
             double directed = VehicleRoadRoute.Directed(position, RoadRoute.Last, out _);
-            var p = LocalCargo || Transit ? RoadRoute.LaneSample(directed, (long)(RoutePosition / RoadRoute.Last), AsideAt(position), Meeting)
+            var p = LocalCargo || Transit
+                ? RoadRoute.LaneSample(directed, (long)(RoutePosition / RoadRoute.Last), AsideAt(position), Meeting,
+                    (SteeringDriver?.CornerRadius ?? Spec.Geometry?.CornerRadius ?? 0) * Engine.WorldScale.MetresToWorld,
+                    SteeringDriver?.BendSwing ?? 0)
                 : RoadRoute.Sample(directed);
             return new(p.X / Engine.WorldScale.MetresToWorld, p.Y / Engine.WorldScale.MetresToWorld);
         }
@@ -212,24 +219,6 @@ namespace ForesTycoon
         {
             var p = RoadRoute.LaneBehind(RoutePosition, behind, meeting: Meeting);
             return new(p.X / Engine.WorldScale.MetresToWorld, p.Y / Engine.WorldScale.MetresToWorld);
-        }
-
-        /// <summary>Heading of a drawn trailer, world units long, whose axle rolls along the lane behind the truck.</summary>
-        internal double TrailerYaw(double position, PlanPoint hitch, double length, double yaw)
-        {
-            // In reverse the trailer leads. A point behind the route now lies in front of the cab.
-            if (RoadRoute == null || RoadRoute.Last == 0 || SteeringDriver?.Reversing == true) return yaw;
-            double behind = length / RoadRoute.TileLength;
-            PlanPoint way = default;
-            for (int i = 0; i < 6; i++) {
-                var p = RoadRoute.LaneBehind(position, behind, AsideAt(position - behind), Meeting);
-                way = hitch - new PlanPoint(p.X, p.Y);
-                behind = Math.Max(.1, behind + (length - way.Length) / RoadRoute.TileLength);
-            }
-            if (way.Length < 1e-6) return yaw;
-            // The way a rig came to the start of its leg is unknown: there the simulated heading fades into the road's.
-            double known = Math.Clamp(position % RoadRoute.Last / behind, 0, 1);
-            return yaw + VehicleKinematics.Wrap(Math.Atan2(way.Y, way.X) - yaw) * known;
         }
 
         /// <summary>The surface and wear under the truck, for its body motion.</summary>

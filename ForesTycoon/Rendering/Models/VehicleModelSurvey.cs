@@ -26,6 +26,42 @@ internal sealed record VehicleModelSurvey(string File, bool Licensed, bool Joint
     internal double Centre(int unit) { var w = Wheels.Where(a => a.Unit == unit).ToArray(); return w.Length == 0 ? double.NaN : w.Average(a => a.X); }
     internal double Track(int unit) { var w = Wheels.Where(a => a.Unit == unit).ToArray(); return w.Length == 0 ? double.NaN : w.Max(a => Math.Abs(a.Side)) * 2; }
 
+    // The six library cars share one rigid shell with disconnected tyre and rim islands.
+    // Split only that export, in memory. An unfamiliar or already rigged model stays intact.
+    internal static void PrepareCar(AnimatedGlbModel model)
+    {
+        if (model.Nodes.Length != 1 || model.Nodes[0].Name is not ['c','a','r','_','0','0', >= '1' and <= '6']
+            || model.Meshes is not [{ Skin: -1 } mesh] || mesh.Indices.Length != 7092) return;
+        var parts = Enumerable.Range(0, 5).Select(_ => new List<uint>()).ToArray();
+        int Part(uint vertex)
+        {
+            int k = (int)vertex * 16;
+            float x = mesh.Vertices[k], y = mesh.Vertices[k + 1], z = mesh.Vertices[k + 2];
+            float dx = Math.Abs(x) - 1.314f, dy = y - .3568f;
+            if (Math.Abs(z) is < .68f or > .96f || dx * dx + dy * dy > .358f * .358f) return 0;
+            return (x > 0 ? 1 : 3) + (z > 0 ? 1 : 0);
+        }
+        for (int i = 0; i < mesh.Indices.Length; i += 3) {
+            int part = Part(mesh.Indices[i]);
+            for (int j = i; j < i + 3; j++) {
+                if (Part(mesh.Indices[j]) != part) return;
+                parts[part].Add(mesh.Indices[j]);
+            }
+        }
+        if (parts.Skip(1).Any(p => p.Count != 308 * 3)) return;
+        model.Nodes = [model.Nodes[0], new(), new(), new(), new()];
+        model.Order = [0, 1, 2, 3, 4];
+        model.Meshes = new AnimatedGlbModel.Mesh[5];
+        for (int i = 0; i <= 4; i++) {
+            var node = model.Nodes[i];
+            if (i > 0) {
+                node.Name = (i <= 2 ? "Wheel_front." : "Wheel_back_001.") + (i % 2 == 1 ? "L" : "R");
+                node.Translation = new(i <= 2 ? 1.314f : -1.3143f, .3568f, i % 2 == 1 ? -.8137f : .8137f);
+            }
+            model.Meshes[i] = mesh.Part(i, parts[i], node.Translation);
+        }
+    }
+
     internal static VehicleModelSurvey Truck(string modelPath = null)
     {
         string path = modelPath ?? VehicleRenderer.ModelPath();

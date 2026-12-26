@@ -35,9 +35,11 @@ namespace ForesTycoon
             Check(RollingAsphalt, Tune.RollingAsphalt); Check(RollingGravel, Tune.RollingGravel);
             Check(RollingDirt, Tune.RollingDirt); Check(RoughnessRolling, Tune.RoughnessRolling);
             Geometry?.Validate();
+            var geometry = Geometry?.Copy();
+            if (geometry != null) VehicleGeometryProfiles.ConfigureTrailerAxles(geometry.Axles, geometry.Trailers.Length);
             return new(EmptyMass, Power, MaxTractiveForce, DragArea, Drivetrain, TimberDensity, FuelPerKilowattHour, IdleFuelPerHour, Braking) {
                 RollingAsphalt = RollingAsphalt, RollingGravel = RollingGravel, RollingDirt = RollingDirt, RoughnessRolling = RoughnessRolling,
-                Geometry = Geometry?.Copy() };
+                Geometry = geometry };
         }
     }
     internal sealed record AnimalCheckpoint(int Id, int Tile, int TargetTile, CheckpointPosition Position,
@@ -132,7 +134,8 @@ namespace ForesTycoon
     internal sealed record ForesterJobCheckpoint(int Id, ForesterJobKind Kind, int Compartment, int OfficeId, int Tile, int Work, int Option,
         string Payload, double QueuedYear, string Problem, ulong BlockedAt = ulong.MaxValue);
     internal sealed record ForesterCheckpoint(int Id, ForesterPhase Phase, int Tile, int[] Path, int PathIndex, double Progress, double WorkLeft,
-        ForesterJobCheckpoint Job, ulong BlockedAt, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double Speed = 0);
+        ForesterJobCheckpoint Job, ulong BlockedAt, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double Speed = 0,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RigState Ride = null);
     internal sealed record OfficeCheckpoint(int Id, int TileId, int[] Footprint, CheckpointPosition Position, ForesterCheckpoint[] Foresters);
     internal sealed record ForestryOfficesCheckpoint(OfficeCheckpoint[] Offices, ForesterJobCheckpoint[] Jobs, SupervisedOrder[] Ready,
         int NextOffice, int NextForester, int NextJob);

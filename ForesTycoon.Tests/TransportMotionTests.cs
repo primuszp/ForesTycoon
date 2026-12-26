@@ -223,6 +223,74 @@ public sealed class TransportMotionTests
         Assert.True(Run(new FireTruck { Water = 8 }, 1) < Run(new FireTruck(), 1));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ServiceCarsBrakeBeforeTheBendAndTheVisibleBodyFollowsTheSteeredAxle(bool fire)
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        int[] path = Enumerable.Range(2, 12).Select(u => u * 32 + 5)
+            .Concat(Enumerable.Range(6, 12).Select(v => 13 * 32 + v)).ToArray();
+        world.Map.BuildRoadTilePath(path[0], path[11], RoadPaving.Asphalt);
+        world.Map.BuildRoadTilePath(path[11], path[^1], RoadPaving.Asphalt);
+        ServiceCar car = fire ? new FireTruck { Water = 4 } : new Forester();
+        car.Tile = path[0];
+        car.Follow(path);
+        double approach = 0, arc = 0, largestSteer = 0, maxError = 0;
+        for (int i = 0; i < 1800 && !car.AtEnd; i++) {
+            double previous = car.Ride?.Steer ?? 0;
+            Assert.True(l.DriveCar(car, 1.2, 1d / 30, (_, _) => true));
+            var rig = Assert.IsType<VehicleKinematics>(car.Ride);
+            Assert.True(ForestryLogistics.CarPose(world.Map, car, 1, out var centre, out var direction));
+            var axle = car.RearAxle(centre, direction);
+            Assert.InRange((rig.Units[0].Axle - axle.Axle).Length, 0, .001);
+            Assert.InRange(Math.Abs(rig.Steer - previous), 0, rig.Profile.SteerRate / 30 + .00001);
+            largestSteer = Math.Max(largestSteer, Math.Abs(rig.Steer));
+            if (car.Motion.Position < 7) approach = Math.Max(approach, car.Motion.Speed);
+            if (car.Motion.Position is >= 10.5 and <= 11.5) arc = Math.Max(arc, car.Motion.Speed);
+            double distance = double.MaxValue;
+            foreach (var tile in path) {
+                world.Map.TryGetTileCenter(tile, out var p);
+                distance = Math.Min(distance, (centre.Xy - p.Xy).Length);
+            }
+            maxError = Math.Max(distance / world.Map.TileWidth, maxError);
+        }
+        Assert.True(car.AtEnd && largestSteer > .1 && arc > 0 && arc < approach * .6,
+            $"cruise {approach:F3} bend {arc:F3} steer {largestSteer:F3}");
+        Assert.InRange(maxError, 0, .65);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void ServiceCarsStayOnTheRoadAfterSuccessiveOppositeTurns(bool fire, bool rightFirst)
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        int[] path = Enumerable.Range(2, 8).Select(u => u * 32 + 5)
+            .Concat(Enumerable.Range(6, 3).Select(v => 9 * 32 + v))
+            .Concat(Enumerable.Range(10, 10).Select(u => u * 32 + 8)).ToArray();
+        if (!rightFirst) Array.Reverse(path);
+        foreach (var (a,b) in path.Zip(path.Skip(1))) world.Map.BuildRoadTilePath(a, b, RoadPaving.Macadam);
+        ServiceCar car = fire ? new FireTruck { Water = world.Tuning[Tune.FireTruckWater] } : new Forester();
+        car.Tile = path[0];
+        car.Follow(path);
+        double lateral = 0, last = 0;
+        for (int i = 0; i < 1800 && !car.AtEnd; i++) {
+            Assert.True(l.DriveCar(car, world.Tuning[fire ? Tune.FireTruckSpeed : Tune.ForesterSpeed], 1d / 30, (_, _) => true));
+            var guide = MachineGuide.Sample(j => MachineGuide.Tile(world.Map, path[j]), path.Length, car.Motion.Position);
+            var axle = car.Ride.Units[0];
+            var centre = axle.Axle + PlanPoint.Forward(axle.Yaw) * car.RearAxleOffset;
+            last = (centre - guide.Point).Dot(PlanPoint.Left(guide.Yaw));
+            lateral = Math.Max(lateral, Math.Abs(last));
+        }
+        Assert.True(car.AtEnd && lateral < 3.5 && Math.Abs(last + 1.8) < .15,
+            $"peak {lateral:F3}, final {last:F3}, tile {l.TileMetres:F2}");
+    }
+
     [Fact]
     public void WetRailsReduceStartingAcceleration()
     {

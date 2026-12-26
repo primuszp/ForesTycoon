@@ -48,7 +48,7 @@ internal sealed class MotionTrialRenderer : IDisposable
         scene?.Dispose(); terrain?.Dispose(); scene = null;
         shown = world; terrain = new Terrain(world.Map) { SynchronousForestBuilds = true };
         scene = new TerrainRenderer(terrain, world.VehicleState, world.EffectState, world.Forest,
-            new GraphicsSettings { Fog = false, Weather = false, Wildlife = false, GroundDecor = false }, logistics: world.Logistics) { Presentation = () => world.Presentation };
+            new GraphicsSettings { Fog = false, Weather = false, Wildlife = false, GroundDecor = false }, logistics: world.Logistics) { Presentation = () => world.Presentation, Disasters = world.Disasters };
     }
 
     private void Resize(Vector2i pixels)

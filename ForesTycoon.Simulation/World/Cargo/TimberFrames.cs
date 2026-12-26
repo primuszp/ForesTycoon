@@ -64,7 +64,25 @@ internal readonly record struct TimberFrames(Matrix4 Front, Matrix4 Trailer, Mat
         var hitch = at - direction * joint;
         var trailer = Surface(map, hitch + rear * joint, rear, 2.2f);
         if (rig != null) (front, trailer) = rig.SprungBody().Apply(front, trailer, new(-joint, 0, 0), k);
+        if (m.Skidder) trailer = Dragged(map, front, Math.Atan2(rear.Y, rear.X), joint / k);
         return new(front, trailer, pile);
+    }
+
+    // One rigid bundle, attached at the raised end. Its trailing end rides on the
+    // terrain beneath it, independently of tractor pitch and suspension travel.
+    internal static Matrix4 Dragged(TerrainMap map, Matrix4 front, double yaw, float joint)
+    {
+        const float k = TimberHandlingPose.Scale;
+        var slot = ForwarderLoading.Slot(2, true);
+        float tail = slot.X - CutLog.Metres * .5f;
+        float reach = (-tail - joint) * k;
+        var hitch = Vector3.TransformPosition(new(-joint * k, 0, 1.15f * k), front);
+        var along = new Vector2((float)Math.Cos(yaw), (float)Math.Sin(yaw));
+        var end = hitch.Xy - along * reach;
+        var ground = Surface(map, end, along, .5f);
+        float pitch = MathF.Asin(Math.Clamp((hitch.Z - ground.Row3.Z + .02f) / Math.Max(.01f, reach), -.85f, .85f));
+        var axis = RigUnitPose.Support(yaw, MathF.Tan(pitch), ground.Row1.Z, hitch);
+        return Matrix4.CreateTranslation(joint * k, 0, -(slot.Z - .2f) * k) * axis;
     }
 
     internal static Vector2 NetworkHeading(TerrainMap map, int tile, Vector2 preferred)

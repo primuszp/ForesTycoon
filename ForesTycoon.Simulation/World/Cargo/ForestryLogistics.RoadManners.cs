@@ -19,7 +19,10 @@ internal sealed partial class ForestryLogistics
         // Going round takes the other side of the road even where the machine itself has left its lane for the middle,
         // as it does before it turns off the road.
         double own = a + (b - a) * t * t * (3 - 2 * t);
-        return RoadLane * (own * (1 - aside) - aside);
+        double offset = RoadLane * (own * (1 - aside) - aside);
+        if (machine.SteeringDriver == null) return offset;
+        return MachineGuide.InsideOffset(machine.Path, j => MachineGuide.Tile(terrain, machine.Path[j]), position,
+            offset * TileMetres, machine.SteeringDriver.CornerRadius, TileMetres) / TileMetres;
     }
 
     private double LaneWeight(ForestMachine machine, int i)
@@ -32,10 +35,7 @@ internal sealed partial class ForestryLogistics
         if (i == 0 || i == last) return 1;
         var into = (DrivingCentre(machine.Path[i]) - DrivingCentre(machine.Path[i - 1])).Xy;
         var away = (DrivingCentre(machine.Path[i + 1]) - DrivingCentre(machine.Path[i])).Xy;
-        float along = OpenTK.Mathematics.Vector2.Dot(into, away), turn = into.X * away.Y - into.Y * away.X;
-        if (along < -.5f * into.LengthSquared) return 0;
-        // The inside of a right-hand bend is too tight for an articulated frame.
-        return Math.Abs(turn) > .3f * into.LengthSquared && turn < 0 ? .35 : 1;
+        return OpenTK.Mathematics.Vector2.Dot(into, away) < -.5f * into.LengthSquared ? 0 : 1;
     }
 
     private PlanPoint LanePoint(ForestMachine machine, double position, double aside)
@@ -44,7 +44,8 @@ internal sealed partial class ForestryLogistics
             var centre = DrivingCentre(machine.Path[i]);
             return new(centre.X / Engine.WorldScale.MetresToWorld, centre.Y / Engine.WorldScale.MetresToWorld);
         }
-        var (point, yaw) = MachineGuide.Sample(Guide, machine.Path.Length, position);
+        var (point, yaw) = MachineGuide.Sample(Guide, machine.Path.Length, position,
+            machine.SteeringDriver.CornerRadius, i => MachineGuide.Corner(machine.Path, i));
         return point - PlanPoint.Left(yaw) * (LaneOffset(machine, position, aside) * TileMetres);
     }
 
@@ -75,14 +76,14 @@ internal sealed partial class ForestryLogistics
                 double ahead = (centre - here).Dot(forward) / tile;
                 if (ahead < -PassingMove.HalfLength || Math.Abs((centre - lane).Dot(left)) >= touch) continue;
                 var pass = new PassingMove(truck.Id, machine.PathPosition + ahead);
-                if (ahead > 0 && (truck.Broken || truck.RouteBlocked) && !CanPass(machine, pass)) {
+                if (ahead > 0 && (truck.Broken || truck.RouteBlocked) && !CanPass(machine.Path, pass)) {
                     free = Math.Min(free, Math.Min((truck.BodySample(0) - here).Dot(forward),
                         (truck.BodySample(1) - here).Dot(forward)) - ForestMachine.FollowingGap * tile);
                     continue;
                 }
                 // Keep the entire run-up available while waiting. A following machine
                 // can then stop behind us and both have room to steer out on release.
-                if (ahead > 0 && !LaneFree(machine, truck, forward, left)) {
+                if (ahead > 0 && !LaneFree(here, centre, forward, left, machine, truck)) {
                     free = Math.Min(free, (ahead - PassingMove.HalfLength) * tile);
                     continue;
                 }
@@ -136,26 +137,30 @@ internal sealed partial class ForestryLogistics
         }
     }
 
-    private bool CanPass(ForestMachine machine, PassingMove pass)
+    private bool CanPass(int[] path, PassingMove pass)
     {
-        var (first, last) = pass.Section(machine.Path.Length);
+        var (first, last) = pass.Section(path.Length);
         for (int i = first; i <= last; i++) {
-            if (Vehicles.PassingForbidden(machine.Path[i])) return false;
+            if (Vehicles.PassingForbidden(path[i])) return false;
         }
         return true;
     }
 
-    private bool LaneFree(ForestMachine machine, Vehicle standing, PlanPoint forward, PlanPoint left)
+    private bool LaneFree(PlanPoint here, PlanPoint centre, PlanPoint forward, PlanPoint left,
+        ForestMachine machine, Vehicle standing, ServiceCar driver = null)
     {
         double tile = TileMetres;
-        var here = machine.Kinematics.Units[0].Axle;
-        var centre = standing.BodySample(.5);
+        foreach (var (car, _) in ServiceCars()) {
+            if (driver == car || car.Ride == null) continue;
+            var axle = car.Ride.Units[0];
+            if (PlanPoint.Forward(axle.Yaw).Dot(forward) < .5 && OccupiesLane(axle.Axle)) return false;
+        }
         foreach (var other in Machines) {
             if (other == machine || other.Kinematics == null || other.InYard) continue;
             var pose = other.Kinematics.Units[0];
             if (PlanPoint.Forward(pose.Yaw).Dot(forward) > .5 && other.State == ForestMachineState.Driving) continue;
-            foreach (var unit in other.Kinematics.Units)
-                if (OccupiesLane(unit.Axle)) return false;
+            foreach (var point in other.RoadContacts())
+                if (OccupiesLane(point)) return false;
         }
         foreach (var other in Vehicles.Vehicles) {
             if (other == standing || other.RoadRoute == null || other.DockQueued || other.TransitArrived || other.AtDepotGate) continue;

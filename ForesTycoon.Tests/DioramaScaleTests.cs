@@ -119,6 +119,23 @@ public class DioramaScaleTests
     }
 
     [Fact]
+    public void ParkingTakesOverTheIncomingHitchWithoutSnappingStraight()
+    {
+        var road = new VehicleRoadRoute([new(-10, -10, 0), new(-5, -10, 0)], [default, default]);
+        var truck = new Vehicle(1, [1, 2], 1, roadRoute: road) { Spec = GameTuning.Default.Truck };
+        var rig = new VehicleKinematics(truck.Spec.Geometry, new(-16, -32), -.1);
+        Assert.True(rig.Advance(2, .28, 1));
+        truck.SteeringDriver = new(rig);
+        double joint = VehicleKinematics.Wrap(rig.Units[1].Yaw - rig.Units[0].Yaw);
+        Assert.True(Math.Abs(joint) > .05);
+        var At = Depot.TruckPath(truck, TruckGeometry.Standard, Depot.LocalBay(0) * Tile, -MathF.PI / 2, Tile, true);
+        Assert.Equal(joint, At(0).Articulation, 5);
+        Assert.InRange(Math.Abs(At(.1f).Articulation), .001, Math.Abs(joint));
+        Assert.Equal(At(.28f), At(.35f));
+        Assert.Equal(0, At(1).Articulation, 5);
+    }
+
+    [Fact]
     public void ReversingStopsBeforeChangingGearAndFollowsTheDepartureArcBackwards()
     {
         var bay = new Vector3(0, -2, 0);

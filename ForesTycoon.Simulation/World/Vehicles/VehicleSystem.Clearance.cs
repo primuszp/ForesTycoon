@@ -67,6 +67,7 @@ sealed partial class Vehicle
             if (SteeringDriver.Reversing) tangent *= -1;
             yaw += VehicleKinematics.Wrap(Math.Atan2(tangent.Y, tangent.X) - yaw) * Math.Min(1, ahead * 3);
         }
+        var predictedAxle = axle;
         axle *= WorldScale.MetresToWorld;
         var model = SpecSource?.TruckModel ?? TruckGeometry.Standard;
         var map = SpecSource?.Terrain;
@@ -82,8 +83,19 @@ sealed partial class Vehicle
             double hitch = joint.HitchX * scale + (i == 0 ? hitchBias : 0);
             var pin = axle + PlanPoint.Forward(yaw) * hitch;
             double length = joint.Length * (last ? trailerScale : scale);
-            double target = TrailerYaw(at, pin, length, leaving ? yaw : rig.Units[i + 1].Yaw);
-            yaw = joint.Constrain(yaw, target);
+            double target = leaving ? yaw : rig.Units[i + 1].Yaw;
+            if (ahead > 0 && !leaving) {
+                // In a sweep, roll the trailing axle along its mean heading
+                // over the estimated hitch displacement. Never snap to a lane.
+                var old = rig.Units[i];
+                var nextPin = predictedAxle + PlanPoint.Forward(yaw) * joint.HitchX;
+                var travel = nextPin - (old.Axle + PlanPoint.Forward(old.Yaw) * joint.HitchX);
+                target += 2 * Math.Atan2(travel.Dot(PlanPoint.Left(target)),
+                    2 * joint.Length + travel.Dot(PlanPoint.Forward(target)));
+                target = joint.Constrain(yaw, target);
+                predictedAxle = nextPin - PlanPoint.Forward(target) * joint.Length;
+            }
+            yaw = target;
             if (last) {
                 var frame = new RigUnitPose(pin, yaw).GroundFrame(map, z);
                 var body = CargoAmount > 0 ? model.Trailer.Union(model.Cargo) : model.Trailer;
@@ -118,8 +130,6 @@ sealed partial class VehicleSystem
             !(truck.Manoeuvring || v.AtDepotGate && truck.Home.Move == default && v.TrafficLimit > 0) ||
             TruckBay(truck) is not { } bay) return;
         var (centre, yaw, tile) = bay;
-        float rear = TruckModel.Rear * TruckModel.RoadScale;
-        var axle = centre + new Vector3(MathF.Cos(yaw), MathF.Sin(yaw), 0) * rear;
         const int steps = 64;
         Span<RigBox> sweep = stackalloc RigBox[2 * (steps + 1)];
         Span<RigBox> road = stackalloc RigBox[MaxRigBoxes];
@@ -130,9 +140,15 @@ sealed partial class VehicleSystem
             if ((at - new PlanPoint(centre.X, centre.Y)).Length > (5 + other.CurrentSpeed * dt) * tile) continue;
             if (count == 0) {
                 float start = (float)truck.Home.Move.Progress;
+                var path = Depot.TruckPath(v, TruckModel, centre, yaw, tile, truck.Parking);
                 for (int i = 0; i <= steps; i++) {
-                    var pose = Depot.TruckPose(v, axle, yaw, tile, start + (1 - start) * i / steps, truck.Parking);
-                    count += TruckModel.YardBoxes(pose, sweep[count..]);
+                    var pose = path(start + (1 - start) * i / steps);
+                    int bodies = TruckModel.YardBoxes(pose, sweep[count..], v.Spec);
+                    // Reserve a quarter metre for mirrors and the swing between samples.
+                    const float gap = .25f * WorldScale.MetresToWorld;
+                    for (int j = count; j < count + bodies; j++)
+                        sweep[j] = sweep[j] with { Half = sweep[j].Half + new Vector3(gap, gap, 0) };
+                    count += bodies;
                 }
             }
             if (RigBox.Touch(sweep[..count], road[..other.RoadBoxes(road)])) {

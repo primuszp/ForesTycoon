@@ -94,7 +94,7 @@ namespace ForesTycoon
                 ecosystem = preparedEcosystem ?? ForestSpeciesBook.WithContext(worldSpecies,
                     () => new Ecosystem(map, forestYearSeconds, soilModel, climate, initialResponses ?? behaviorPolicy.Responses));
                 transport = new ForestTransport(map, forest, systems);
-                effects = systems.Add(new WorldEffectSystem());
+                effects = systems.Add(new WorldEffectSystem(map, Logistics));
                 disasters = systems.Add(new DisasterSystem(this));
                 BindRoadRules();
                 ApplyTuning(Tuning);

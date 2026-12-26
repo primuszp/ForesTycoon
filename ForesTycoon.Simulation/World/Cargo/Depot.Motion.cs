@@ -68,10 +68,26 @@ namespace ForesTycoon
         private static bool TightExit(Vector3 outward, Vector3 along, float advance, float tile) =>
             Math.Abs(Vector3.Dot(outward, along)) < .1f && advance <= 1.25f * tile;
 
-        internal static YardPose TruckPose(Vehicle vehicle, Vector3 axle, float yaw, float tile, float progress, bool parking)
+        // A sweep and its wheel animation must sample the very same approach, even
+        // when the road driver hands over a tractor that is still in a bend.
+        internal static Func<float, YardPose> TruckPath(Vehicle vehicle, TruckGeometry model, Vector3 centre,
+            float yaw, float tile, bool parking)
         {
+            var axle = centre + new Vector3(MathF.Cos(yaw), MathF.Sin(yaw), 0) * (model.Rear * model.RoadScale);
+            if (vehicle == null) return _ => new(axle, yaw, 0, 0, 0);
             var (road, heading) = RoadEnd(vehicle, parking);
-            return Yard(axle, yaw, road, heading, tile, progress, parking, truck: true);
+            var rig = vehicle.Kinematics;
+            var profile = rig?.Profile ?? vehicle.Spec?.Geometry;
+            float limit = profile?.Trailers is [var joint] ? (float)joint.MaxAngle : MathF.PI;
+            float incoming = parking && rig?.Profile.Trailers.Length == 1
+                ? (float)VehicleKinematics.Wrap(rig.Units[1].Yaw - rig.Units[0].Yaw) : 0;
+            return progress => {
+                var pose = Yard(axle, yaw, road, heading, tile, progress, parking);
+                float bend = parking && progress < (float)DepotMove.Stop
+                    ? incoming * (1 - TimberHandlingPose.Ease(progress / (float)DepotMove.Stop))
+                    : pose.Articulation;
+                return pose with { Articulation = Math.Clamp(bend, -limit, limit) };
+            };
         }
 
         private static (Vector3 Road, float Heading) RoadEnd(Vehicle vehicle, bool parking)
@@ -101,8 +117,9 @@ namespace ForesTycoon
             // Pull clear along the road first, stop, then reverse straight to the gate.
             float advance = Vector3.Dot(road - bay, along);
             bool adjust = truck && !parking && TightExit(outward, along, advance, tile);
-            float pull = parking || adjust ? Math.Max(.25f * tile, (truck ? 1.35f : 1) * tile - advance) : 0;
-            if (parking && progress <= DepotMove.Reverse) {
+            // Leave room for the inside wheels of the steered tandem to follow the return arc.
+            float pull = parking || adjust ? Math.Max(.25f * tile, (truck ? 1.5f : 1) * tile - advance) : 0;
+            if (parking && progress <= (float)DepotMove.Reverse) {
                 float distance = pull * TimberHandlingPose.Ease(progress / (float)DepotMove.Stop);
                 return new(road + along * distance, heading, 0, distance, 0);
             }
