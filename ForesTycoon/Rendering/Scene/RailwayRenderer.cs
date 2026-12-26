@@ -57,22 +57,27 @@ internal sealed class RailwayRenderer : IDisposable
             var (_, track, stations) = tracks[++i];
             for (int t = 0; t < line.Tiles.Length; t++)
                 if (terrain.Map.IsRoadTile(line.Tiles[t]) && crossings.Add(line.Tiles[t]))
-                    Barriers(track.Crossing(t), logistics.BarrierClosure(line.Tiles[t], alpha), seconds, terrain.TileWidth);
+                    Barriers(track.Crossing(t), logistics.BarrierClosure(line.Tiles[t], alpha), logistics.CrossingClosed(line.Tiles[t]),
+                        seconds, terrain.TileWidth, terrain.Map.GetRoadPaving(line.Tiles[t]));
             stations?.DrawArray();
             if (showShed && line.From >= 0) shed.Draw(Matrix4.CreateScale(1, 1, 1.65f) * track.Shed, settings);
             if (!line.Complete) continue;
-            var boughtEngine = Bound(ref boundEngine, profile, ForesTycoon.Rules.SceneModels.RailEngine) ?? (textured ? engine : null);
-            // shortcut: a bound model that names its bogies is already in tiles and would stand too far apart, give RailCar its own length if one is ever bound.
-            float stretch = boughtEngine != null ? BoughtStretch : 1;
-            var (front, rear) = track.Train(line.Motion.At(alpha), stretch);
+            var locomotive = Bound(ref boundEngine, profile, ForesTycoon.Rules.SceneModels.RailEngine) ?? (textured ? engine : null);
+            var car = Bound(ref boundWagon, profile, ForesTycoon.Rules.SceneModels.RailWagon);
+            var bulk = !textured || line.Timber > .001 || car != null ? null
+                : line.Supply switch { IndustrySupply.Coal or IndustrySupply.Kaolin => gondola, IndustrySupply.Chemicals => tank, _ => null };
+            car ??= bulk ?? (textured ? wagon : null);
+            float requested = locomotive != null || car != null ? BoughtStretch : 1;
+            var (front, rear) = track.Train(line.Motion.At(alpha), requested);
+            if (line.WagonSpring is { } spring)
+                rear = rear with { Body = rear.Body * Matrix4.CreateTranslation(0, 0, (float)spring.Offset * WorldScale.MetresToWorld) };
+            float stretch = front.Stretch;
             if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(
                 (front.Body.Row3.Xyz + rear.Body.Row3.Xyz) * .5f, terrain.TileWidth * 1.15f * stretch)) continue;
 
-            (boughtEngine ?? (ownEngine ??= Own("rail-engine"))).Draw(front, settings);
-            // Bulk rides in an open car and chemicals in a tank car; timber and packed goods need the flat car.
-            var bulk = !textured || line.Timber > .001 || Bound(ref boundWagon, profile, ForesTycoon.Rules.SceneModels.RailWagon) != null ? null
-                : line.Supply switch { IndustrySupply.Coal or IndustrySupply.Kaolin => gondola, IndustrySupply.Chemicals => tank, _ => null };
-            (bulk ?? Bound(ref boundWagon, profile, ForesTycoon.Rules.SceneModels.RailWagon) ?? (textured ? wagon : null) ?? (ownWagon ??= Own("rail-wagon"))).Draw(rear, settings);
+            if (stretch != requested) locomotive = car = bulk = null;
+            (locomotive ?? (ownEngine ??= Own("rail-engine"))).Draw(front, settings);
+            (car ?? (ownWagon ??= Own("rail-wagon"))).Draw(rear, settings);
             // The load moves with the wagon.
             ForestMachineRenderer.SetKind(SurfaceKind.Vehicle);
             float capacity = logistics.TrainCapacity(line);
@@ -94,7 +99,7 @@ internal sealed class RailwayRenderer : IDisposable
 
     // The bought cars keep their own proportions: one scale in every direction, the one that puts their wheels on the
     // game's rails. That makes them 1.98 times longer than the game's own cars, for which the train was first spaced.
-    private const float BoughtStretch = 1.98f;
+    internal const float BoughtStretch = 1.98f, BoughtScale = .0517f * BoughtStretch;
     private static RailCar Bought(string file, float scale = 1)
     {
         string path = ContentFiles.Find(file);
@@ -103,7 +108,7 @@ internal sealed class RailwayRenderer : IDisposable
         {
             // The game's own cars name their bogies and are already in tiles.
             bool own = Array.Exists(MachineModelFile.Bones(file), n => n?.StartsWith("bogie") == true);
-            return new(path, Axis * (own ? Matrix4.CreateScale(scale) : Matrix4.CreateScale(.0517f * BoughtStretch * scale)));
+            return new(path, Axis * (own ? Matrix4.CreateScale(scale) : Matrix4.CreateScale(BoughtScale * scale)));
         }
         catch (Exception e) when (e is System.IO.IOException or System.IO.InvalidDataException or NotSupportedException or System.Text.Json.JsonException)
         {
@@ -123,23 +128,36 @@ internal sealed class RailwayRenderer : IDisposable
         return slot.Car;
     }
 
-    private static void Barriers(Matrix4 crossing, float closure, double seconds, float tileWidth)
+    // Looking from the road: two alternating red lamps and one flashing white lamp below.
+    internal static int? LitLamp(bool closed, double seconds) =>
+        closed ? (seconds % 1 < .5 ? -1 : 1) : seconds % 1 < .5 ? 0 : null;
+
+    private static void Barriers(Matrix4 crossing, float closure, bool closed, double seconds, float tileWidth, RoadPaving paving)
     {
         if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(crossing.Row3.Xyz, tileWidth * .8f)) return;
-        bool flash = closure > 0, phase = seconds % 1 < .5;
+        const float metre = WorldScale.MetresToWorld;
+        const float setback = 3.6f;
+        float verge = Terrain.CrownWidth(paving) / (2 * metre) + .36f;
+        float z = (WorldScale.CrossingRise(setback * metre) - WorldScale.RailHeadHeight) / metre;
+        var metric = Matrix4.CreateScale(metre / DioramaScale.RailUnit) * crossing;
+        var lit = LitLamp(closed || closure > 0, seconds);
         DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
         {
-            // The road runs along Y. Each approach gets a post on its right-hand verge, diagonally opposite,
-            // turned so the arm closes across that lane (+X locally) and the lights face the oncoming traffic (+Y).
             for (int s = -1; s <= 1; s += 2)
             {
-                var post = Matrix4.CreateRotationZ(s > 0 ? MathF.PI : 0) * Matrix4.CreateTranslation(s * .47f, -s * .27f, 0) * crossing;
+                var post = Matrix4.CreateRotationZ(s > 0 ? MathF.PI : 0)
+                    * Matrix4.CreateTranslation(s * verge, -s * setback, z) * metric;
                 ModelParts.Put(post, "rail-barrier", "post");
-                for (int lamp = -1; lamp <= 1; lamp += 2)
-                    ModelParts.Put(Matrix4.CreateTranslation(lamp * .045f, .024f, .2f) * post, "rail-barrier", "lamp",
-                        flash && phase == lamp < 0 ? Color.FromArgb(255, 52, 36) : Color.FromArgb(70, 24, 22));
-                // Hinged in front of the post: vertical when open, level across the lane when closed.
-                ModelParts.Put(Matrix4.CreateRotationY(-(1 - closure) * MathF.PI / 2) * Matrix4.CreateTranslation(0, .045f, .11f) * post, "rail-barrier", "arm");
+                for (int lamp = -1; lamp <= 1; lamp++) {
+                    var colour = lamp == 0 ? lit == 0 ? Color.White : Color.FromArgb(56, 63, 64)
+                        : lit == lamp ? Color.FromArgb(255, 40, 25) : Color.FromArgb(73, 21, 21);
+                    ModelParts.Put(Matrix4.CreateTranslation(lamp * .212f, .231f, lamp == 0 ? 1.86f : 2.2f) * post,
+                        "rail-barrier", "lamp", colour);
+                }
+                // Stop short of the centreline so a vehicle already crossing can escape.
+                float angle = (1 - closure) * -MathF.PI * .48f;
+                ModelParts.Put(Matrix4.CreateScale(verge - .08f, 1, 1) * Matrix4.CreateRotationY(angle) *
+                    Matrix4.CreateTranslation(0, -.30f, 1.05f) * post, "rail-barrier", "arm");
             }
         });
     }
@@ -195,7 +213,7 @@ internal sealed class RailwayRenderer : IDisposable
                     // A level crossing fills its tile; the ballast either side ends closed against it.
                     var map = terrain.Map;
                     bool crossing = map.IsRoadTile(tile);
-                    track.Body(crossing || map.IsRoadTile(through[0].From), crossing || map.IsRoadTile(through[0].To), tile, road: crossing ? .5f / DioramaScale.Railway : 0);
+                    track.Body(crossing || map.IsRoadTile(through[0].From), crossing || map.IsRoadTile(through[0].To), tile, road: crossing ? Terrain.CrownWidth(map.GetRoadPaving(tile)) / (2 * DioramaScale.RailUnit) : 0);
                     continue;
                 }
                 var branches = through.Where((_, i) => i != main).Select(m => RailwayTrack.Piece(terrain, tile, m.From, m.To)).ToList();

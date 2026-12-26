@@ -200,6 +200,11 @@ namespace ForesTycoon.Map
             Tile tile = GetTile(u, v);
             if (!IsNetworkTile(tile.Id)) return TryGetSurfaceZ(x, y, out z);
             z = LockedSurfaceZ(tile, (float)localX, (float)localY);
+            if (IsRoadTile(tile.Id) && HasRailBed(tile.Id)) {
+                float distance = (RailEdges(tile.Id) & RoadEdge.WS) != 0
+                    ? ((float)localX - .5f) * TileWidth : ((float)localY - .5f) * TileHeight;
+                z += WorldScale.CrossingRise(distance);
+            }
             return true;
         }
 

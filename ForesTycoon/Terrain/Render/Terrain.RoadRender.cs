@@ -6,17 +6,39 @@ namespace ForesTycoon
 {
     partial class Terrain
     {
-        private const float RoadShoulderWidthFactor = 1f;
-        private const float RoadSurfaceWidthFactor = 0.86f;
-        internal float RoadLaneWidth => Math.Min(tileSizeH,tileSizeV)*RoadSurfaceWidthFactor;
-        /// <summary>
-        /// The running surface as a share of the tile. A tile is 6.25 m at the scale of road vehicles: asphalt is the
-        /// first-class road where two timber trucks just pass, macadam and earth are single lanes of about 3.5 and 3 m
-        /// on a crown of about 5 m (the 2015 design guide for Hungarian forest roads: 3.0 or 3.5 m on a 5 m crown).
-        /// </summary>
-        private float SurfaceWidthFactor(int tileId) => roads.GetPaving(tileId) switch {
-            RoadPaving.Asphalt => RoadSurfaceWidthFactor, RoadPaving.Macadam => .56f, _ => .48f };
-        private float ShoulderWidthFactor(int tileId) => Math.Min(RoadShoulderWidthFactor, SurfaceWidthFactor(tileId) + .24f);
+        internal float RoadLaneWidth => 2 * WorldScale.LaneWidth;
+        internal static float SurfaceWidth(RoadPaving paving) => paving switch {
+            RoadPaving.Asphalt => 2 * WorldScale.LaneWidth,
+            RoadPaving.Macadam => 3.5f * WorldScale.MetresToWorld,
+            _ => 3f * WorldScale.MetresToWorld };
+        // The gravel shoulder supports meetings on single-lane forest roads.
+        internal static float CrownWidth(RoadPaving paving) => paving == RoadPaving.Asphalt
+            ? SurfaceWidth(paving) + 1.5f * WorldScale.MetresToWorld : 6.6f * WorldScale.MetresToWorld;
+        private float WidthFactor(float width) => Math.Min(1, width / Math.Min(tileSizeH, tileSizeV));
+        private float SurfaceWidthFactor(int tileId) => WidthFactor(SurfaceWidth(roads.GetPaving(tileId)));
+        private float ShoulderWidthFactor(int tileId) => WidthFactor(CrownWidth(roads.GetPaving(tileId)));
+
+        private readonly System.Collections.Generic.HashSet<int> ungraded = new(), unpaved = new();
+
+        // The build command owns routing and costs. Only the new surface follows the two machines.
+        internal void PrepareRoadWorks(Effects.WorldEffectSystem effects, float alpha)
+        {
+            ungraded.Clear(); unpaved.Clear();
+            if (effects.Count == 0) return;
+            foreach (var effect in effects.Active) {
+                if (effect.Road is not { } road) continue;
+                var (dozer, truck) = road.Positions(effect.Timeline.SampleProgress(alpha));
+                foreach (int i in road.Fresh) {
+                    int id = road.Tiles[i];
+                    if (i <= truck || !map.IsRoadTile(id) || map.IsRail(id) || map.HasMobileObject(id)) continue;
+                    unpaved.Add(id);
+                    if (i > dozer) ungraded.Add(id);
+                }
+            }
+        }
+
+        internal bool IsGraded(int id) => !ungraded.Contains(id);
+        internal bool IsPaved(int id) => !unpaved.Contains(id);
 
         internal void DrawRoads()
         {
@@ -33,8 +55,8 @@ namespace ForesTycoon
                 {
                     foreach (Tile tile in VisibleNetwork.Roads)
                     {
-                        RoadSurface(tile, map.GetNetworkEdges(tile.Id), ShoulderWidthFactor(tile.Id), RoadShoulder);
-                        RoadTapers(tile, ShoulderWidthFactor, RoadShoulder);
+                        if (!IsGraded(tile.Id)) continue;
+                        RoadSurface(tile, map.GetNetworkEdges(tile.Id), ShoulderWidthFactor(tile.Id), RoadShoulder, RoadEnds(tile.Id, true));
                         DrawRoadTrailAprons(tile, ShoulderWidthFactor(tile.Id), RoadShoulder);
                     }
                 });
@@ -42,8 +64,9 @@ namespace ForesTycoon
                 // A continuous border follows bends and junctions without tile seams.
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
                     foreach(Tile tile in VisibleNetwork.Roads) {
-                        RoadSurface(tile,map.GetNetworkEdges(tile.Id),SurfaceWidthFactor(tile.Id)*1.04f,Color.FromArgb(91,87,76));
-                        RoadTapers(tile, id => SurfaceWidthFactor(id) * 1.04f, Color.FromArgb(91,87,76));
+                        if (!IsPaved(tile.Id)) continue;
+                        RoadSurface(tile, map.GetNetworkEdges(tile.Id), SurfaceWidthFactor(tile.Id)*1.04f,
+                            Color.FromArgb(91,87,76), RoadEnds(tile.Id, false) * 1.04f);
                         DrawRoadTrailAprons(tile, SurfaceWidthFactor(tile.Id) * 1.04f, Color.FromArgb(91,87,76));
                     }
                 });
@@ -55,9 +78,8 @@ namespace ForesTycoon
                     {
                         foreach (Tile tile in VisibleNetwork.Roads)
                         {
-                            if (roads.GetPaving(tile.Id) != paving) continue;
-                            RoadSurface(tile, map.GetNetworkEdges(tile.Id), SurfaceWidthFactor(tile.Id), RoadColor(tile.Id));
-                            RoadTapers(tile, SurfaceWidthFactor, RoadColor(tile.Id));
+                            if (roads.GetPaving(tile.Id) != paving || unpaved.Contains(tile.Id)) continue;
+                            RoadSurface(tile, map.GetNetworkEdges(tile.Id), SurfaceWidthFactor(tile.Id), RoadColor(tile.Id), RoadEnds(tile.Id, false));
                             DrawRoadTrailAprons(tile, SurfaceWidthFactor(tile.Id), RoadColor(tile.Id));
                         }
                     });
@@ -89,7 +111,7 @@ namespace ForesTycoon
                         {
                             if (!roads.Has(step.TileId)) continue;
                             bool worn = roads.GetCondition(step.TileId) < 0.995f;
-                            RoadSurface(tiles[step.TileId], roads.GetEdges(step.TileId), RoadShoulderWidthFactor,
+                            RoadSurface(tiles[step.TileId], roads.GetEdges(step.TileId), ShoulderWidthFactor(step.TileId),
                                 worn ? Color.FromArgb(120, 255, 196, 64) : Color.FromArgb(50, 255, 255, 255));
                         }
                     });
@@ -115,8 +137,8 @@ namespace ForesTycoon
                             bool bad = previewRemove || !placement.IsValid;
                             bool foundation = !bad && placement.Kind == RoadPlacementKind.FoundationSurface;
                             RoadEdge shown = previewRemove ? step.Edges : step.Edges | roads.GetEdges(step.TileId);
-                            if (bad) RoadSurface(tiles[step.TileId], shown, RoadShoulderWidthFactor, badFill);
-                            else RoadSurface(tiles[step.TileId], shown, RoadShoulderWidthFactor, foundation ? foundationFill : okFill, placement);
+                            if (bad) RoadSurface(tiles[step.TileId], shown, WidthFactor(CrownWidth(previewSurface ?? RoadPaving.Asphalt)), badFill);
+                            else RoadSurface(tiles[step.TileId], shown, WidthFactor(CrownWidth(previewSurface ?? RoadPaving.Asphalt)), foundation ? foundationFill : okFill, placement);
                         }
                     });
 
@@ -162,12 +184,19 @@ namespace ForesTycoon
                 float pu = -dv, pv = du;
                 float side = pu != 0 ? DistXY(W, S) : DistXY(W, N);
                 float half = Math.Min(tileSizeH, tileSizeV) * widthFactor * 0.5f / side;
-                const float length = 0.22f, taper = 0.72f;
+                // Ease into the twin ruts without a kink at the edge of the road tile.
+                float target = Math.Min(half, RutGaugeFraction(SkidTrailTrackWidthWorld, side) + .05f);
+                Vector3 Lip(float t, float offset) => TileUV(W, S, E, N,
+                    eu + du * .3f * t + pu * offset, ev + dv * .3f * t + pv * offset);
                 DynamicPrimitiveBatch.Color4(color);
-                Quad(TileUV(W, S, E, N, eu + pu * half, ev + pv * half),
-                    TileUV(W, S, E, N, eu - pu * half, ev - pv * half),
-                    TileUV(W, S, E, N, eu + du * length - pu * half * taper, ev + dv * length - pv * half * taper),
-                    TileUV(W, S, E, N, eu + du * length + pu * half * taper, ev + dv * length + pv * half * taper));
+                var left = Lip(0, half); var right = Lip(0, -half);
+                for (int j = 1; j <= 8; j++) {
+                    float t = j / 8f;
+                    float h = TransitionWidth(half, target, t);
+                    var nextLeft = Lip(t, h); var nextRight = Lip(t, -h);
+                    Quad(left, right, nextRight, nextLeft);
+                    left = nextLeft; right = nextRight;
+                }
             }
         }
 
@@ -200,7 +229,7 @@ namespace ForesTycoon
             {
                 // Rutting: a darker, slightly wider pair of wheel tracks pressed into the gravel or earth.
                 Color rut = Color.FromArgb(138, 124, 100);
-                DrawRuts(edges, Color.FromArgb(rut.A, rut), .05f + .07f * wear, ForestMachineRenderer.MetreScale * 2.2f, W, S, E, N);
+                DrawRuts(edges, Color.FromArgb(rut.A, rut), .025f + .025f * wear, ForestMachineRenderer.MetreScale * 2.2f, W, S, E, N);
             }
             else if (surface == RoadPaving.Asphalt)
             {
@@ -235,8 +264,9 @@ namespace ForesTycoon
             Color hole = surface == RoadPaving.Asphalt ? Color.FromArgb(58, 56, 54) : Color.FromArgb(84, 66, 46);
             for (int i = 0; i < count; i++)
             {
-                float u = 0.36f + 0.28f * Next(), v = 0.36f + 0.28f * Next();
-                float size = (0.022f + 0.03f * damage) * (0.7f + 0.6f * Next());
+                float span = .65f * SurfaceWidthFactor(t.Id);
+                float u = .5f + span * (Next() - .5f), v = .5f + span * (Next() - .5f);
+                float size = span * (0.05f + 0.06f * damage) * (0.7f + 0.6f * Next());
                 float[] radius = potholeRadii;
                 for (int k = 0; k < radius.Length; k++) radius[k] = 0.7f + 0.5f * Next();
                 Pothole(rim, 1.35f, lift * 0.8f);
@@ -258,13 +288,13 @@ namespace ForesTycoon
             }
         }
 
-        private void RoadSurface(Tile t, RoadEdge edges, float widthFactor, Color color)
+        private void RoadSurface(Tile t, RoadEdge edges, float widthFactor, Color color, Vector4 ends = default)
         {
             // A befagyasztott vezetőfelület magasságán renderelünk (foundation), nem a
             // jelenlegi terepen; a nyitott földmű-éleken a lábnyom a rézsű felső éléig
             // húzódik be → az út a lapos platform-tetőn ül, túllógás/rés nélkül.
             map.GetSurfaceCorners(t, out Vector3 W, out Vector3 S, out Vector3 E, out Vector3 N);
-            RoadSurface(t, edges, widthFactor, color, W, S, E, N);
+            RoadSurface(t, edges, widthFactor, color, W, S, E, N, ends);
         }
 
         private void RoadSurface(Tile t, RoadEdge edges, float widthFactor, Color color, RoadPlacement placement)
@@ -276,7 +306,7 @@ namespace ForesTycoon
             RoadSurface(t, edges, widthFactor, color, W, S, E, N);
         }
 
-        private void RoadSurface(Tile t, RoadEdge edges, float widthFactor, Color color, Vector3 W, Vector3 S, Vector3 E, Vector3 N)
+        private void RoadSurface(Tile t, RoadEdge edges, float widthFactor, Color color, Vector3 W, Vector3 S, Vector3 E, Vector3 N, Vector4 ends = default)
         {
             Vector3 C = (W + S + E + N) * 0.25f;
             float width = Math.Min(tileSizeH, tileSizeV) * widthFactor;
@@ -291,7 +321,9 @@ namespace ForesTycoon
             {
                 float side = DistXY(W, S);
                 float hwuv = (width * 0.5f) / side;
-                RoadArcBand(W, S, E, N, startDeg, 0.5f - hwuv, 0.5f + hwuv);
+                int first = (int)(startDeg / 90);
+                RoadArcBand(W, S, E, N, startDeg, .5f - hwuv, .5f + hwuv,
+                    Math.Max(0, ends[first] - width) / (2 * side), Math.Max(0, ends[(first + 3) % 4] - width) / (2 * side));
                 return;
             }
 
@@ -300,41 +332,39 @@ namespace ForesTycoon
             // illeszkedik (nincs hézag). Két szemközti ág egy teljes átmenő sávot ad,
             // így T-nél (3 él) és +-nál (4 él) is tömör, hézagmentes a csomópont; a
             // nyitott él fűként/padkaként marad → ez adja a T/+ formát.
-            if ((edges & RoadEdge.WS) != 0) RoadArm(C, (W + S) * 0.5f, width);
-            if ((edges & RoadEdge.SE) != 0) RoadArm(C, (S + E) * 0.5f, width);
-            if ((edges & RoadEdge.EN) != 0) RoadArm(C, (E + N) * 0.5f, width);
-            if ((edges & RoadEdge.NW) != 0) RoadArm(C, (N + W) * 0.5f, width);
-
-            // Belső lekerekítés MINDEN olyan csempe-saroknál, ahol a két szomszédos él
-            // is út (T-nél 2, +-nál 4 sarok). A fűsarkot a CSEMPE-SAROK köré centrált
-            // negyedkör kerekíti (sugár 0.5−hw); mindkét réteg ugyanaz a középpont →
-            // koncentrikus ívek → a padka vonalai mindenhol párhuzamosak.
-            float jSide = DistXY(W, S);
-            float hw = (width * 0.5f) / jSide;
-            float rf = 0.5f - hw;
-            if ((edges & RoadEdge.SE) != 0 && (edges & RoadEdge.EN) != 0)  // E sarok
-                RoadInnerFillet(W, S, E, N, 0.5f + hw, 0.5f + hw, 1f, 1f, rf, 270f, 180f);
-            if ((edges & RoadEdge.EN) != 0 && (edges & RoadEdge.NW) != 0)  // N sarok
-                RoadInnerFillet(W, S, E, N, 0.5f - hw, 0.5f + hw, 0f, 1f, rf, 360f, 270f);
-            if ((edges & RoadEdge.NW) != 0 && (edges & RoadEdge.WS) != 0)  // W sarok
-                RoadInnerFillet(W, S, E, N, 0.5f - hw, 0.5f - hw, 0f, 0f, rf, 90f, 0f);
-            if ((edges & RoadEdge.WS) != 0 && (edges & RoadEdge.SE) != 0)  // S sarok
-                RoadInnerFillet(W, S, E, N, 0.5f + hw, 0.5f - hw, 1f, 0f, rf, 180f, 90f);
-        }
-
-        private void RoadInnerFillet(Vector3 W, Vector3 S, Vector3 E, Vector3 N,
-            float apexU, float apexV, float cu, float cv, float rf, float degA, float degB)
-        {
-            Vector3 P = TileUV(W, S, E, N, apexU, apexV);
-            const int seg = 3;
-            for (int i = 0; i < seg; i++)
+            void Arm(Vector3 a, Vector3 b, float end)
             {
-                float t0 = (float)((degA + (degB - degA) * i / seg) * Math.PI / 180.0);
-                float t1 = (float)((degA + (degB - degA) * (i + 1) / seg) * Math.PI / 180.0);
-                Vector3 a = TileUV(W, S, E, N, cu + rf * (float)Math.Cos(t0), cv + rf * (float)Math.Sin(t0));
-                Vector3 b = TileUV(W, S, E, N, cu + rf * (float)Math.Cos(t1), cv + rf * (float)Math.Sin(t1));
-                DynamicPrimitiveBatch.Vertex3(P); DynamicPrimitiveBatch.Vertex3(a); DynamicPrimitiveBatch.Vertex3(b); DynamicPrimitiveBatch.Vertex3(P);
+                // A cross slope must meet the bend at the same Z on both sides of the crown.
+                RoadArm(C, (a + b) * .5f, width, end, (b.Z - a.Z) / DistXY(a, b));
             }
+            if ((edges & RoadEdge.WS) != 0) Arm(W, S, ends.X);
+            if ((edges & RoadEdge.SE) != 0) Arm(S, E, ends.Y);
+            if ((edges & RoadEdge.EN) != 0) Arm(E, N, ends.Z);
+            if ((edges & RoadEdge.NW) != 0) Arm(N, W, ends.W);
+            if (n < 3) return;
+
+            // At a junction each side of the fillet meets its own road mouth tangentially.
+            float sideLength = DistXY(W, S);
+            void Fillet(RoadEdge pair, float u, float v, float degrees, float from, float to)
+            {
+                if ((edges & pair) != pair) return;
+                Vector3 previous = default;
+                for (int i = 0; i <= 8; i++) {
+                    float t = i / 8f;
+                    float radius = .5f - .5f * TransitionWidth(Math.Max(width, from), Math.Max(width, to), t) / sideLength;
+                    var (sin, cos) = MathF.SinCos((degrees - 90 * t) * MathF.PI / 180);
+                    var point = TileUV(W, S, E, N, u + radius * cos, v + radius * sin);
+                    if (i > 0) {
+                        DynamicPrimitiveBatch.Vertex3(C); DynamicPrimitiveBatch.Vertex3(previous);
+                        DynamicPrimitiveBatch.Vertex3(point); DynamicPrimitiveBatch.Vertex3(C);
+                    }
+                    previous = point;
+                }
+            }
+            Fillet(RoadEdge.SE | RoadEdge.EN, 1, 1, 270, ends.Y, ends.Z);
+            Fillet(RoadEdge.EN | RoadEdge.NW, 0, 1, 360, ends.Z, ends.W);
+            Fillet(RoadEdge.NW | RoadEdge.WS, 0, 0, 90, ends.W, ends.X);
+            Fillet(RoadEdge.WS | RoadEdge.SE, 1, 0, 180, ends.X, ends.Y);
         }
 
         private static float DistXY(Vector3 a, Vector3 b)
@@ -361,75 +391,64 @@ namespace ForesTycoon
         }
 
 
-        private void RoadArcBand(Vector3 W, Vector3 S, Vector3 E, Vector3 N,
-            float startDeg, float rInner, float rOuter)
+        // Edge order agrees with RoadEdge and the quarter turn start angles (WS, SE, EN, NW).
+        internal Vector4 RoadEnds(int id, bool shoulder)
         {
-            // Az ív-középpont (sarok) uv-koordinátája a kezdőszögből.
-            float cu = startDeg < 90f ? 0f : startDeg < 180f ? 1f : startDeg < 270f ? 1f : 0f;
-            float cv = startDeg < 90f ? 0f : startDeg < 180f ? 0f : startDeg < 270f ? 1f : 1f;
-
-            const int seg = 6;
-            for (int i = 0; i < seg; i++)
-            {
-                float t0 = (float)((startDeg + 90f * i / seg) * Math.PI / 180.0);
-                float t1 = (float)((startDeg + 90f * (i + 1) / seg) * Math.PI / 180.0);
-                float c0 = (float)Math.Cos(t0), s0 = (float)Math.Sin(t0);
-                float c1 = (float)Math.Cos(t1), s1 = (float)Math.Sin(t1);
-
-                DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, cu + rInner * c0, cv + rInner * s0));
-                DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, cu + rOuter * c0, cv + rOuter * s0));
-                DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, cu + rOuter * c1, cv + rOuter * s1));
-                DynamicPrimitiveBatch.Vertex3(TileUV(W, S, E, N, cu + rInner * c1, cv + rInner * s1));
-            }
-        }
-
-        /// <summary>
-        /// Where a narrower road meets a wider one its end flares out to the neighbour's width: the mouth of a side road
-        /// at a junction, and the taper at both ends of a passing place.
-        /// </summary>
-        private void RoadTapers(Tile t, Func<int, float> factor, Color color)
-        {
-            float own = factor(t.Id), unit = Math.Min(tileSizeH, tileSizeV);
+            float Width(int i) => (shoulder ? ShoulderWidthFactor(i) : SurfaceWidthFactor(i)) * Math.Min(tileSizeH, tileSizeV);
+            var ends = new Vector4(Width(id));
             Span<int> neighbours = stackalloc int[4];
-            int count = map.GetNetworkNeighbours(t.Id, neighbours);
-            bool placed = false;
-            Vector3 W = default, S = default, E = default, N = default;
-            for (int i = 0; i < count; i++)
-            {
-                if (!map.IsRoadTile(neighbours[i]) || factor(neighbours[i]) <= own + .001f) continue;
-                if (!placed) { map.GetSurfaceCorners(t, out W, out S, out E, out N); DynamicPrimitiveBatch.Color4(color); placed = true; }
-                Tile other = tiles[neighbours[i]];
-                var towards = new Vector3((other.W.xPos + other.S.xPos + other.E.xPos + other.N.xPos) * .25f,
-                    (other.W.yPos + other.S.yPos + other.E.yPos + other.N.yPos) * .25f, 0);
-                Vector3 mid = (W + S) * .5f;
-                foreach (var edge in new[] { (S + E) * .5f, (E + N) * .5f, (N + W) * .5f })
-                    if (DistXY(edge, towards) < DistXY(mid, towards)) mid = edge;
-                // The flare takes the last 0.3 tile before the shared edge, where a bend already runs square to it.
-                Vector3 start = Vector3.Lerp(mid, (W + S + E + N) * .25f, .6f);
-                float dx = mid.X - start.X, dy = mid.Y - start.Y, length = MathF.Sqrt(dx * dx + dy * dy);
-                if (length < 1e-4f) continue;
-                float px = -dy / length * unit * .5f, py = dx / length * unit * .5f, wide = factor(neighbours[i]);
-                DynamicPrimitiveBatch.Vertex3(start.X + px * own, start.Y + py * own, start.Z);
-                DynamicPrimitiveBatch.Vertex3(start.X - px * own, start.Y - py * own, start.Z);
-                DynamicPrimitiveBatch.Vertex3(mid.X - px * wide, mid.Y - py * wide, mid.Z);
-                DynamicPrimitiveBatch.Vertex3(mid.X + px * wide, mid.Y + py * wide, mid.Z);
+            int count = map.GetNetworkNeighbours(id, neighbours);
+            foreach (int next in neighbours[..count]) {
+                if (!map.IsRoadTile(next)) continue;
+                int delta = next - id;
+                int index = delta == -1 ? 0 : delta == 1 ? 2 : delta > 0 ? 1 : 3;
+                ends[index] = Math.Max(ends[index], Width(next));
+            }
+            return ends;
+        }
+
+        // Cubic Hermite with zero width derivative at both ends.
+        internal static float TransitionWidth(float start, float end, float t) =>
+            start + (end - start) * (t * t * (3 - 2 * t));
+
+        private void RoadArcBand(Vector3 W, Vector3 S, Vector3 E, Vector3 N,
+            float startDeg, float rInner, float rOuter, float entry = 0, float exit = 0)
+        {
+            float cu = startDeg >= 90 && startDeg < 270 ? 1 : 0;
+            float cv = startDeg >= 180 ? 1 : 0;
+            const int segments = 16;
+            Vector3 inner = default, outer = default;
+            for (int i = 0; i <= segments; i++) {
+                float t = (float)i / segments;
+                var (sin, cos) = MathF.SinCos((startDeg + 90 * t) * MathF.PI / 180);
+                float flare = TransitionWidth(0, t < .5f ? entry : exit, Math.Abs(2 * t - 1));
+                var a = TileUV(W, S, E, N, cu + (rInner - flare) * cos, cv + (rInner - flare) * sin);
+                var b = TileUV(W, S, E, N, cu + (rOuter + flare) * cos, cv + (rOuter + flare) * sin);
+                if (i != 0) {
+                    DynamicPrimitiveBatch.Vertex3(inner); DynamicPrimitiveBatch.Vertex3(outer);
+                    DynamicPrimitiveBatch.Vertex3(b); DynamicPrimitiveBatch.Vertex3(a);
+                }
+                inner = a; outer = b;
             }
         }
 
-        private void RoadArm(Vector3 c, Vector3 m, float width)
+        private void RoadArm(Vector3 c, Vector3 m, float width, float mouth = 0, float crossSlope = 0)
         {
-            float dx = m.X - c.X, dy = m.Y - c.Y;
-            float len = (float)Math.Sqrt(dx * dx + dy * dy);
-            if (len < 1e-4f) return;
-            float px = -dy / len * width * 0.5f;
-            float py = dx / len * width * 0.5f;
-
-            DynamicPrimitiveBatch.Vertex3(c.X + px, c.Y + py, c.Z);
-            DynamicPrimitiveBatch.Vertex3(c.X - px, c.Y - py, c.Z);
-            DynamicPrimitiveBatch.Vertex3(m.X - px, m.Y - py, m.Z);
-            DynamicPrimitiveBatch.Vertex3(m.X + px, m.Y + py, m.Z);
+            var tangent = (m - c).Xy;
+            if (tangent.Length < 1e-4f) return;
+            var side = new Vector3(-tangent.Y, tangent.X, 0) * (.5f / tangent.Length);
+            side.Z = crossSlope * .5f;
+            int steps = mouth > width + .0001f ? 8 : 1;
+            var a = c;
+            var half = side * width;
+            for (int i = 1; i <= steps; i++) {
+                float t = (float)i / steps;
+                var b = Vector3.Lerp(c, m, t);
+                var next = side * TransitionWidth(width, Math.Max(width, mouth), t);
+                DynamicPrimitiveBatch.Vertex3(a + half); DynamicPrimitiveBatch.Vertex3(a - half);
+                DynamicPrimitiveBatch.Vertex3(b - next); DynamicPrimitiveBatch.Vertex3(b + next);
+                a = b; half = next;
+            }
         }
-
     }
 }
-

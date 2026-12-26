@@ -18,6 +18,24 @@ namespace ForesTycoon.Models
         private readonly bool opaqueRigid;
         private VertexBuffer shadowMesh;
 
+        public static (Vector3 Min, Vector3 Max) Bounds(AnimatedGlbModel model, AnimatedGlbModel.Pose pose, Matrix4 axis,
+            Dictionary<int, (Vector3 Min, Vector3 Max)> nodes = null)
+        {
+            Vector3 min=new(float.MaxValue),max=new(float.MinValue);
+            foreach(var mesh in model.Meshes){
+                Vector3 meshMin=new(float.MaxValue),meshMax=new(float.MinValue);
+                for(int i=0;i<mesh.Vertices.Length;i+=16){var v=mesh.Vertices;Vector4 p=new(v[i],v[i+1],v[i+2],1),point=Vector4.Zero;
+                    if(mesh.Skin<0)point=Vector4.TransformRow(p,pose.World[mesh.Node]);
+                    else for(int j=0;j<4;j++)point+=Vector4.TransformRow(p,pose.JointMatrix(mesh.Skin,(int)v[i+8+j]))*v[i+12+j];
+                    Vector3 q=Vector4.TransformRow(point,axis).Xyz;meshMin=Vector3.ComponentMin(meshMin,q);meshMax=Vector3.ComponentMax(meshMax,q);
+                }
+                min=Vector3.ComponentMin(min,meshMin);max=Vector3.ComponentMax(max,meshMax);
+                if(nodes!=null&&mesh.Skin<0)nodes[mesh.Node]=nodes.TryGetValue(mesh.Node,out var b)
+                    ?(Vector3.ComponentMin(b.Min,meshMin),Vector3.ComponentMax(b.Max,meshMax)):(meshMin,meshMax);
+            }
+            return (min,max);
+        }
+
         /// <param name="width">Longest horizontal side after normalisation, in world units.</param>
         /// <param name="footprint">
         /// Building mode: the square side the asset must stay inside. The scale is then fitted to
@@ -40,18 +58,7 @@ namespace ForesTycoon.Models
             Pose=Model.CreatePose();Pose.Evaluate(null,0);
             Matrix4 axis=Matrix4.CreateRotationX(MathF.PI/2);
             var nodes=new Dictionary<int,(Vector3 Min,Vector3 Max)>();
-            Vector3 min=new(float.MaxValue),max=new(float.MinValue);
-            foreach(var mesh in Model.Meshes){
-                Vector3 meshMin=new(float.MaxValue),meshMax=new(float.MinValue);
-                for(int i=0;i<mesh.Vertices.Length;i+=16){var v=mesh.Vertices;Vector4 p=new(v[i],v[i+1],v[i+2],1),point=Vector4.Zero;
-                    if(mesh.Skin<0)point=Vector4.TransformRow(p,Pose.World[mesh.Node]);
-                    else for(int j=0;j<4;j++)point+=Vector4.TransformRow(p,Pose.JointMatrix(mesh.Skin,(int)v[i+8+j]))*v[i+12+j];
-                    Vector3 q=Vector4.TransformRow(point,axis).Xyz;meshMin=Vector3.ComponentMin(meshMin,q);meshMax=Vector3.ComponentMax(meshMax,q);
-                }
-                min=Vector3.ComponentMin(min,meshMin);max=Vector3.ComponentMax(max,meshMax);
-                if(mesh.Skin<0)nodes[mesh.Node]=nodes.TryGetValue(mesh.Node,out var b)
-                    ?(Vector3.ComponentMin(b.Min,meshMin),Vector3.ComponentMax(b.Max,meshMax)):(meshMin,meshMax);
-            }
+            var (min,max)=Bounds(Model,Pose,axis,nodes);
             Vector3 fitMin=min,fitMax=max;
             if(footprint>0){
                 // The core is everything that rises above a quarter of the full height.

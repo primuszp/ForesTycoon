@@ -27,7 +27,7 @@ namespace ForesTycoon
         Canal,
         RailTrack,
         RailStation,
-        /// <summary>Placing a forestry office: 2×2 by a road, like the depot.</summary>
+        /// <summary>Placing a forestry office: 2×2 by a road.</summary>
         PlaceForestryOffice,
         /// <summary>Dragging a rectangle to demolish what the filter allows, at once.</summary>
         Bulldoze

@@ -96,7 +96,7 @@ public sealed class DemolitionTests
     // Tiles are u * 16 + v: a depot and a paper mill beside the road, joined by a railway of six tiles.
     [Theory]
     [InlineData(132, 0, 2)] // the middle of the track
-    [InlineData(67, 0, 1)]  // the depot
+    [InlineData(51, 0, 1)]  // the depot
     [InlineData(195, 0, 1)] // the plant
     [InlineData(100, 0, 1)] // the station end
     public void ARunningTrainStopsWhereItsLineIsCut(int cut, int lines, int pieces)
@@ -104,11 +104,11 @@ public sealed class DemolitionTests
         using var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
         world.Forest.Clear();
         world.Map.BuildRoadTilePath(34, 210, RoadPaving.Macadam);
-        world.QueuePlaceDepot(67);
+        world.QueuePlaceDepot(51);
         world.QueuePlaceIndustry(195, ForestIndustry.PaperMill);
         world.ExecutePendingCommands();
         var l = world.Logistics;
-        foreach (var plan in new Func<RailPlan>[] { () => l.PlanTrack(100, 180), () => l.PlanStation(180, 195), () => l.PlanStation(100, 67) }) {
+        foreach (var plan in new Func<RailPlan>[] { () => l.PlanTrack(100, 180), () => l.PlanStation(180, 195), () => l.PlanStation(100, 51) }) {
             world.QueueRailBuild(plan()); world.ExecutePendingCommands();
         }
         Assert.Single(l.Railways).Running = true;

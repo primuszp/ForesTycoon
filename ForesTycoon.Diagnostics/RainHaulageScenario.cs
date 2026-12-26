@@ -9,7 +9,7 @@ internal static class RainHaulageScenario
     private enum Policy { HaulDuringRain, WaitForRainToEnd, RepairBeforeRain }
 
     private const int TickRate = 30, RainSeconds = 90, EndSeconds = 240, SampleSeconds = 5;
-    private const int RoadStart = 34, RoadEnd = 210, Depot = 67, Landing = 99, Mill = 195;
+    private const int RoadStart = 34, RoadEnd = 210, Depot = 51, Landing = 99, Mill = 195;
 
     internal static void Run(TextWriter output)
     {

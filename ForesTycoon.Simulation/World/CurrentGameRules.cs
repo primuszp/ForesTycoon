@@ -257,7 +257,7 @@ namespace ForesTycoon
             var service = Add("upkeep.service", "Telephelyi karbantartás", "Fenntartás", "Parkoló flottajármű", "Járműidő", upkeep, "Service",
                 "vehicle.wear|fleet.state|vehicle.time", "vehicle.wear|economy.runningCosts", "A telephelyen álló, nem meghibásodott gép és teherautó kopása idővel csökken, a javított kopásmennyiségért költséget számol.", execution: GameRuleExecution.EditableGraph);
 
-            Add("fleet.depot", "Telephely és induló flotta", "Faanyag és logisztika", "2×2 cella", "Játékosparancs", fleet, "PlaceDepotWork",
+            Add("fleet.depot", "Telephely és induló flotta", "Faanyag és logisztika", "3×3 cella", "Játékosparancs", fleet, "PlaceDepotWork",
                 "commands|terrain.height|terrain.water|road.network|forest.trees|harvest.sites|buildings.footprint", "buildings.footprint|fleet.state",
                 "Sík, száraz, üres, út melletti telephely. Az első egy processzort, forwardert és rönkszállítót ad. A további gépek vételárát a projekt géptípusonként adja meg. Az engedély és az induló darabszámok közös gráfokból futnak.", execution: GameRuleExecution.EditableGraph);
             Add("forest.office", "Erdészet és erdészek", "Faanyag és logisztika", "2×2 cella / erdőrészlet", "Játékosparancs és jármű-s lépés",

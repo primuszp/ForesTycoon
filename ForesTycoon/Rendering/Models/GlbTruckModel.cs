@@ -42,6 +42,7 @@ namespace ForesTycoon
                 drawParts.Add(new Part { Name = first.Name, Category = first.Category, Pivot = first.Pivot, Vertices = vertices });
             }
         }
+        public TruckGeometry Geometry { get; private set; }
         public float Radius { get; private set; }
         public float Width { get; private set; }
         public float Wheelbase { get; private set; }
@@ -106,7 +107,11 @@ namespace ForesTycoon
                 }
             }
             float minY=float.MaxValue,maxY=float.MinValue;
+            var body = BodyBounds.Empty;
+            var logs = BodyBounds.Empty;
             foreach(var part in model.Parts)foreach(var vertex in part.Vertices){
+                if (part.Category == "cargo") logs = logs.Include(vertex.Position);
+                else body = body.Include(vertex.Position);
                 model.Radius=Math.Max(model.Radius,vertex.Position.Length);
                 minY=Math.Min(minY,vertex.Position.Y);maxY=Math.Max(maxY,vertex.Position.Y);
             }
@@ -122,6 +127,8 @@ namespace ForesTycoon
             model.Wheelbase=front-rear;model.AxleMidpoint=(front+rear)*0.5f;
             model.WheelTrack=frontSide*2/frontCount;
             if(frontHeight>.001f)model.WheelRadius=frontHeight/frontCount;
+            model.Geometry = new(body, BodyBounds.Empty, logs, model.Width, rear, model.Wheelbase, 0, 0,
+                DioramaScale.Truck(model.Width));
             model.BuildDrawGroups();
             return model;
         }

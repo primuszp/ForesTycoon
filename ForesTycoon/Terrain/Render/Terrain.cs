@@ -21,7 +21,6 @@ namespace ForesTycoon
 
         private static readonly Color RoadFoundationColor = Color.FromArgb(154, 120, 72);
         private static readonly Color RoadFoundationSlopeColor = Color.FromArgb(126, 88, 48);
-        private static readonly Color RoadFoundationLineColor = Color.FromArgb(74, 43, 20);
 
         // The map's facts, under the short names the render partials grew up with.
         private TerrainSettings settings => map.Settings;

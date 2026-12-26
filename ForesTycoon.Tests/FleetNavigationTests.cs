@@ -5,7 +5,7 @@ namespace ForesTycoon.Tests;
 public partial class FleetTests
 {
     [Fact]
-    public void ForwarderFlipsOnTheSameEdgeAndBillsActualTravel()
+    public void ForwarderReversesOnTheSameEdgeAndBillsActualTravel()
     {
         (double Litres, double Cost) Trip(float condition, float cargo)
         {
@@ -16,6 +16,11 @@ public partial class FleetTests
             for (int i = 0; i < 600 && m.State == ForestMachineState.Driving; i++)
                 s.Logistics.Update(1d / 30);
             Assert.Equal(2d, m.PathPosition);
+            var (front, rear) = (m.Kinematics.Units[0], m.Kinematics.Units[1]);
+            s.Map.TryGetTileCenter(66, out var a);
+            s.Map.TryGetTileCenter(82, out var b);
+            var outbound = new PlanPoint(b.X - a.X, b.Y - a.Y);
+            Assert.True((front.Axle - rear.Axle).Dot(outbound) > 0);
             Assert.Equal(66, m.Tile); Assert.Equal(cargo, m.Cargo);
             Assert.Equal(new[] { 82, 66 }, s.Passages.Select(p => p.TileId));
             Assert.Null(m.SteeringDriver.BlockedReason);
@@ -62,7 +67,7 @@ public partial class FleetTests
         var source = s.Logistics.StackAt(RoadStack); source.Add(5, 500);
         var truck = s.Logistics.Trucks[0];
         Assert.True(s.Logistics.AssignTruck(truck, source, Mill), s.Logistics.Status);
-        Assert.Equal(82, truck.Vehicle.Route[0]);
+        Assert.Equal(98, truck.Vehicle.Route[0]);
         Run(s, 240);
         Assert.Equal(TruckPhase.Parked, truck.Phase); Assert.Equal(5, s.Logistics.Mills[0].Received, 4);
     }
@@ -304,7 +309,7 @@ public partial class FleetTests
     [Fact]
     public void DepotCanUseSkidTrailDocksAsPartOfTheSharedNetwork()
     {
-        var s = Build(); s.Map.RemoveRoadTilePath(50, 98); s.Map.MarkSkidTrailPath(50, 98);
+        var s = Build(); s.Map.RemoveRoadTilePath(50, 114); s.Map.MarkSkidTrailPath(50, 114);
         Assert.Empty(s.Map.FindRoadDocks(s.Logistics.Depots[0].Footprint));
         Assert.NotEmpty(s.Map.FindNetworkDocks(s.Logistics.Depots[0].Footprint));
         var source = s.Logistics.StackAt(RoadStack); source.Add(2, 200); var truck = s.Logistics.Trucks[0];

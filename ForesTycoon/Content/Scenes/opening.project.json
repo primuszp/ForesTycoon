@@ -1827,7 +1827,14 @@
         "default.world.tuning.TrainEmptySpeed",
         "default.world.tuning.TrainCapacity",
         "default.world.tuning.TrainAcceleration",
-        "default.world.tuning.TrainBraking"
+        "default.world.tuning.TrainBraking",
+        "default.world.tuning.ProcessorHourCost",
+        "default.world.tuning.ForwarderHourCost",
+        "default.world.tuning.TruckHourCost",
+        "default.world.tuning.SkidderCapacity",
+        "default.world.tuning.SkidderHourCost",
+        "default.world.tuning.SkidderPrice",
+        "default.world.tuning.SkidderHandling"
       ]
     }
   },

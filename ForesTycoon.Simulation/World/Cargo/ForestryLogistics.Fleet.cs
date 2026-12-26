@@ -4,12 +4,55 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon
 {
+    internal readonly record struct DepotMove(int Truck, int Machine, bool Parking, double Progress, bool Align = false)
+    {
+        internal const double Stop = .28, Reverse = .36;
+        // Nominal tiles/s, following the derivative of the same easing as the rendered axle.
+        internal double Speed
+        {
+            get
+            {
+                if (Align) {
+                    if (Progress >= 1 - Reverse && Progress <= 1 - Stop) return 0;
+                    double part = Progress < 1 - Reverse ? Progress / (1 - Reverse) : (1 - Progress) / Stop;
+                    return .08 * 6 * part * (1 - part);
+                }
+                if (Parking && Progress is >= Stop and <= Reverse) return 0;
+                bool reversing = Parking && Progress > Reverse;
+                double t = !Parking ? Progress : reversing ? (Progress - Reverse) / (1 - Reverse) : Progress / Stop;
+                return (reversing ? .08 : .13) * 6 * t * (1 - t);
+            }
+        }
+        internal string Status => Align && Progress >= 1 - Reverse ? Progress <= 1 - Stop ? "irányt vált" : "visszatolat" :
+            !Parking ? "kiáll" : Progress < Stop ? "előregurul" :
+            Progress < Reverse ? "irányt vált" : "betolat";
+    }
+
     /// <summary>The forestry depot: the machine yard where the fleet is kept and from where every vehicle sets out.</summary>
-    internal sealed class Depot
+    internal sealed partial class Depot
     {
         internal int TileId;
         internal int[] Footprint;
         internal Vector3 Position;
+        internal DepotMove Move, PreviousMove;
+
+        // The apron is shared. Keep the vehicle on its current job until all axles are in place.
+        internal bool Manoeuvre(double seconds, bool parking, int truck = 0, int machine = 0, bool align = false)
+        {
+            if (Footprint == null) return true;
+            if (Move != default && (Move.Truck != truck || Move.Machine != machine)) return false;
+            double duration = truck != 0 ? (parking || align ? 16 : 9) : (parking ? 8 : 5);
+            double progress = Move.Progress + seconds / duration;
+            Move = progress >= 1 ? default : new(truck, machine, parking, progress, align);
+            return Move == default;
+        }
+
+        internal float Sample(float alpha)
+        {
+            double before = PreviousMove.Truck == Move.Truck && PreviousMove.Machine == Move.Machine &&
+                PreviousMove.Parking == Move.Parking ? PreviousMove.Progress : 0;
+            return (float)(before + (Move.Progress - before) * Math.Clamp(alpha, 0, 1));
+        }
     }
 
     internal enum TruckPhase : byte { Parked, ToWork, Working, ToHome }
@@ -23,6 +66,8 @@ namespace ForesTycoon
     {
         internal int Id;
         internal Depot Home;
+        internal bool Manoeuvring => Id > 0 && Home?.Move.Truck == Id;
+        internal bool Parking => Manoeuvring && Home.Move.Parking;
         internal TruckPhase Phase;
         private Vehicle vehicle;
         internal Vehicle Vehicle {
@@ -58,6 +103,23 @@ namespace ForesTycoon
     {
         internal readonly List<Depot> Depots = new();
         internal readonly List<FleetTruck> Trucks = new();
+        // Fleet order reserves a bay for the whole trip. Further purchases dispatch from the shed.
+        internal int ParkingBay(FleetTruck truck) => Bay(Trucks, truck, static t => t.Home, 0, 2);
+        internal int ParkingBay(ForestMachine machine) => Bay(Machines, machine, static m => m.Home, 2, 4);
+
+        private static int Bay<T>(List<T> fleet, T vehicle, Func<T, Depot> home, int first, int count) where T : class
+        {
+            var depot = home(vehicle);
+            if (depot?.Compact == true) return -1; // Landlocked legacy sites dispatch from the shed.
+            int next = first;
+            foreach (var other in fleet) {
+                if (home(other) != depot) continue;
+                if (other == vehicle) return next;
+                if (++next == first + count) break;
+            }
+            return -1;
+        }
+
         private int nextTruckId = 1;
         /// <summary>The road vehicles the trucks of the fleet run as; set by the world.</summary>
         private VehicleSystem vehicles;
@@ -73,6 +135,10 @@ namespace ForesTycoon
                 value.BehaviorDepart = null; // Departure is entirely evaluated by loading.depart, including controller requests.
                 value.ForwarderAt = ForwarderAt;
                 value.Machines = Machines;
+                value.TruckBay = truck => {
+                    int bay = ParkingBay(truck);
+                    return bay < 0 ? null : (truck.Home.ParkingBay(terrain, bay), truck.Home.YardAngle(terrain) - MathF.PI / 2, terrain.TileWidth);
+                };
                 value.ServiceCars = ServiceCarPoints;
                 value.SourceStock = v => AvailableFor(TruckOf(v));
             }
@@ -89,11 +155,11 @@ namespace ForesTycoon
         {
             var site = new WorkResult<DepotSite>(); SimulationWork.Complete(CheckDepotWork(tile, site)); return site.Value.Problem;
         }
-        private readonly record struct DepotSite(string Problem, bool Trees = false, LogisticsInputs Inputs = default);
+        private readonly record struct DepotSite(string Problem, bool Trees = false, LogisticsInputs Inputs = default, int[] Footprint = null, Vector3 Position = default);
         private IEnumerable<int> CheckDepotWork(int id, WorkResult<DepotSite> site)
         {
-            if (!terrain.TryGetSawmillFootprint(id, out var footprint, out _)) {
-                site.Value = new("A telephelyhez 2×2 sík, száraz, szabad épülethely kell."); yield break;
+            if (!terrain.TryGetBuildingFootprint(id, Depot.Side, out var footprint, out var position)) {
+                site.Value = new("A telephelyhez 3×3 sík, száraz, szabad épülethely kell."); yield break;
             }
             bool trees = false, harvest = false;
             foreach (int tile in footprint) {
@@ -113,7 +179,7 @@ namespace ForesTycoon
             bool allowed = rules.Evaluate(Behaviors, "depot.allow", "depot", (ulong)id, inputs) >= .5;
             site.Value = new(allowed ? null : inputs.SiteRoadAccess < .5 ? "A telephelynek közvetlenül út mellé kell kerülnie."
                 : harvest ? "Kijelölt kitermelési területre nem épülhet telephely." : trees ? "Erdővel borított helyre nem épülhet telephely."
-                : "A telephely építését a pálya szabálya nem engedélyezi.", trees, inputs);
+                : "A telephely építését a pálya szabálya nem engedélyezi.", trees, inputs, footprint, position);
         }
 
         internal IEnumerable<int> PlaceDepotWork(int id, WorkResult<bool> result)
@@ -121,14 +187,14 @@ namespace ForesTycoon
             var site = new WorkResult<DepotSite>();
             foreach (int unit in CheckDepotWork(id, site)) yield return unit;
             if (site.Value.Problem != null) { Status = site.Value.Problem; yield break; }
-            terrain.TryGetSawmillFootprint(id, out var footprint, out var position);
+            var footprint = site.Value.Footprint;
             bool trees = site.Value.Trees;
             double Read(string hook) => rules.Evaluate(Behaviors, hook, "depot", (ulong)id, site.Value.Inputs);
             int Count(string hook) { double value = Read(hook); return double.IsFinite(value) ? (int)Math.Clamp(Math.Floor(value), 0, 1024) : 0; }
             int processors = Count("depot.processors"), forwarders = Count("depot.forwarders"), trucks = Count("depot.trucks");
             yield return 1;
             if (trees) foreach (int unit in forest.ClearTerrainTilesWork(footprint)) yield return unit;
-            var depot = new Depot { TileId = id, Footprint = footprint, Position = position };
+            var depot = new Depot { TileId = id, Footprint = footprint, Position = site.Value.Position };
             Depots.Add(depot); terrain.SetBuildingFootprint(footprint); yield return 1;
             foreach (var (type, count) in new[] { (FleetVehicleType.Processor, processors), (FleetVehicleType.Forwarder, forwarders), (FleetVehicleType.Truck, trucks) })
                 for (int i = 0; i < count; i++) { AddFleetVehicle(depot, type); yield return 1; }
@@ -195,6 +261,8 @@ namespace ForesTycoon
         }
         private IEnumerable<int> StartShuttleWork(FleetTruck truck, int[] route)
         {
+            if (route.Length >= 3 && CabClearsCrossing(route[0], route[1]) &&
+                route[2] - route[1] == route[1] - route[0]) route = route[1..];
             ChargeTruckFuel(truck);
             bool arrived = truck.Vehicle?.TransitArrived == true;
             if (truck.Vehicle != null) Vehicles.Remove(truck.Vehicle);
@@ -272,6 +340,10 @@ namespace ForesTycoon
                 if (wait) continue;
                 var v = truck.Vehicle;
                 if (v == null) continue;
+                if (truck.Parking) {
+                    if (!v.Broken && !v.YardBlocked && truck.Home.Manoeuvre(seconds, true, truck: truck.Id)) Park(truck);
+                    continue;
+                }
                 if (v.SteeringBlockedReason != null) Status = v.SteeringBlockedReason;
                 foreach (int unit in RefreshTruckNavigationWork(truck)) yield return unit;
                 if (!v.Broken && !truck.HomeRequested && truck.Phase == TruckPhase.Working &&
@@ -281,7 +353,9 @@ namespace ForesTycoon
                     continue;
                 }
                 if (truck.YieldingBay && v.TransitArrived) {
-                    if (AvailableFor(truck) > 0 && !v.Broken && !Machines.Exists(m => m.Destination == truck.Source.Tile && m.State == ForestMachineState.Unloading)) {
+                    // Start the return journey as soon as the first log is ready.
+                    // The existing bay reservation stops the truck short of an unloading forwarder.
+                    if (AvailableFor(truck) > 0 && !v.Broken) {
                         var path = new WorkResult<(int[] Path, float Cost)>();
                         foreach (int unit in BestTruckPathWork(truck, v.Route[^1], DestinationDocks(truck.Source.Tile), path)) yield return unit;
                         if (path.Value.Path.Length > 0) {
@@ -316,7 +390,7 @@ namespace ForesTycoon
                         foreach (int unit in ReturnWork(truck, truck.Phase == TruckPhase.Working ? v.Route[0] : v.Route[^1])) yield return unit;
                         break;
                     case 3 when v.TransitArrived && v.CargoAmount <= .0001f && terrain.IsNetworkDock(v.Route[^1], truck.Home.Footprint):
-                        Park(truck); // Releasing a physical vehicle cannot discard timber or teleport it.
+                        BeginParking(truck);
                         break;
                 }
             }
@@ -333,7 +407,7 @@ namespace ForesTycoon
                 truck.Phase == TruckPhase.Working && loaded.TransportState is not (VehicleTransportState.Loading or VehicleTransportState.Waiting))) yield break;
             ChargeTruckFuel(truck);
             var result = new WorkResult<(int[] Path, float Cost)>();
-            foreach (int unit in BestTruckPathWork(truck, from, terrain.FindNetworkDocks(truck.Home.Footprint), result)) yield return unit;
+            foreach (int unit in BestTruckPathWork(truck, from, truck.Home.TruckDocks(terrain), result)) yield return unit;
             int[] path = result.Value.Path;
             if (path.Length == 0) {
                 if (yieldBay) truck.Vehicle.RouteBlocked = true;
@@ -341,7 +415,7 @@ namespace ForesTycoon
                 yield break;
             }
             if (yieldBay) truck.BayPriority = truck.Vehicle.TrafficWait;
-            if (path.Length < 2 && !yieldBay) { Park(truck); yield break; }
+            if (path.Length < 2 && !yieldBay) { BeginParking(truck); yield break; }
             foreach (int unit in TransitWork(truck, path, TruckPhase.ToHome)) yield return unit;
             truck.YieldingBay = yieldBay;
         }
@@ -356,8 +430,15 @@ namespace ForesTycoon
             truck.Phase = phase;
         }
 
+        private void BeginParking(FleetTruck truck)
+        {
+            if (ParkingBay(truck) < 0) Park(truck);
+            else truck.Home.Manoeuvre(0, true, truck: truck.Id);
+        }
+
         private void Park(FleetTruck truck)
         {
+            if (truck.Manoeuvring) truck.Home.Move = default;
             truck.PlannedLoad = 0;
             truck.DeliveredOnOrder = 0;
             ChargeTruckFuel(truck);

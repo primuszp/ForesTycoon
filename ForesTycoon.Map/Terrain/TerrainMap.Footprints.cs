@@ -24,23 +24,30 @@ namespace ForesTycoon.Map
             NavigationVersion++;
         }
 
-        internal bool TryGetSawmillFootprint(int id, out int[] footprint, out Vector3 position)
+        internal bool TryGetSawmillFootprint(int id, out int[] footprint, out Vector3 position) =>
+            TryGetBuildingFootprint(id, 2, out footprint, out position);
+
+        internal bool TryGetBuildingFootprint(int id, int side, out int[] footprint, out Vector3 position, int[] existing = null)
         {
             footprint = Array.Empty<int>(); position = default;
             if (!IsValidTileId(id)) return false;
             int u = id / (nodeRows - 1), v = id % (nodeRows - 1);
-            if (!CheckTile(u + 1, v + 1)) return false;
-            footprint = new[] { id, GetTile(u + 1, v).Id, GetTile(u, v + 1).Id, GetTile(u + 1, v + 1).Id };
+            if (side < 1 || !CheckTile(u + side - 1, v + side - 1)) return false;
+            footprint = new int[side * side];
+            for (int y = 0; y < side; y++)
+                for (int x = 0; x < side; x++)
+                    footprint[y * side + x] = GetTile(u + x, v + y).Id;
             float low = float.MaxValue, high = float.MinValue;
             foreach (int tileId in footprint)
             {
                 Tile tile = tiles[tileId];
-                if (HasTransportDeck(tileId) || HasEarthwork(tile) || HasGroundReservation(tileId) || HasMobileObject(tileId)
-                    || ShouldDrawStandingWater(tile) || CountRiverCorners(tile) > 0 || buildingTiles.Contains(tileId)) return false;
+                bool owned = existing != null && Array.IndexOf(existing, tileId) >= 0;
+                if (HasTransportDeck(tileId) || HasEarthwork(tile) || HasGroundReservation(tileId) || (!owned && HasMobileObject(tileId))
+                    || ShouldDrawStandingWater(tile) || CountRiverCorners(tile) > 0 || (!owned && buildingTiles.Contains(tileId))) return false;
                 foreach (Node node in new[] { tile.W, tile.S, tile.E, tile.N }) { low = Math.Min(low, node.zPos); high = Math.Max(high, node.zPos); }
             }
             if (high - low > 0.05f) return false;
-            TryGetTileCenter(id, out var first); TryGetTileCenter(footprint[3], out var last); position = (first + last) * 0.5f; return true;
+            TryGetTileCenter(id, out var first); TryGetTileCenter(footprint[^1], out var last); position = (first + last) * 0.5f; return true;
         }
 
         internal List<int> FindRoadDocks(int[] ids)

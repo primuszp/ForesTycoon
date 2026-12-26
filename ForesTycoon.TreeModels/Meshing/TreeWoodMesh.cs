@@ -22,7 +22,7 @@ namespace ForesTycoon.TreeModels
         };
 
         /// <param name="leafed">A crown is drawn: only the trunk, the exposed limb roots and dead limbs are needed.</param>
-        internal static void Build(TreeForm form, ForestLod lod, bool leafed, List<Vertex> trunk, List<Vertex> branches)
+        internal static void Build(TreeForm form, ForestLod lod, bool leafed, List<Vertex> trunk, List<Vertex> branches, List<DendroTreeGenerator.Limb> limbs)
         {
             var spec = form.Spec;
             float pineHeight = spec.Species == ForestSpecies.Pine && spec.Phase >= TreeLifePhase.Young
@@ -35,6 +35,8 @@ namespace ForesTycoon.TreeModels
             if (open) budget = lod == ForestLod.Near ? 1000 : lod == ForestLod.Medium ? 320 : 100;
             if (open && spec.Species == ForestSpecies.Pine && spec.Phase == TreeLifePhase.Old)
                 budget = lod == ForestLod.Near ? 910 : lod == ForestLod.Medium ? 230 : 100;
+            // Only the active cutting head needs internal branch structure at every zoom.
+            if (limbs != null) budget = Math.Max(budget, Budget(ForestLod.Near, true));
             if (budget == 0) return;
             var sk = form.Skeleton;
             int n = sk.StemCount;
@@ -44,6 +46,7 @@ namespace ForesTycoon.TreeModels
                     foreach (var point in sk.PointsOf(i)) supportHeight[i] = Math.Max(supportHeight[i], point.Z);
             float refPixels = DendroCrownMesh.ReferencePixels(lod);
             float minRadius = 0.45f / refPixels;
+            if (limbs != null) minRadius = Math.Min(minRadius, .45f / DendroCrownMesh.ReferencePixels(ForestLod.Near));
             // A long exposed pine bole must not become a thick pole merely because it is distant.
             // Keep its simulated width; the existing per-LOD polygon count still applies.
             if (open) minRadius = Math.Min(minRadius, form.BreastRadius * .5f);
@@ -139,7 +142,8 @@ namespace ForesTycoon.TreeModels
             {
                 var stem = sk.Stems[i];
                 bool root = stem.Parent < 0;
-                float limit = full[i] ? float.MaxValue : stem.Level == 0 ? crownLimit : limbLimit;
+                // Once the rollers strip the crown, its internal leader is exposed.
+                float limit = full[i] || limbs != null && stem.Level == 0 ? float.MaxValue : stem.Level == 0 ? crownLimit : limbLimit;
                 if (!Collect(form, i, fraction[i], limit, minRadius, keep, points, radii, pins)) continue;
                 var kept = Simplify(points, radii, pins, (lod == ForestLod.Near ? 0.30f : lod == ForestLod.Medium ? 0.5f : 0.8f) * (stem.Level == 0 ? 3f : 1f), open && stem.Level > 0 ? .6f / refPixels : 0);
                 float maxRadius = 0;
@@ -166,8 +170,17 @@ namespace ForesTycoon.TreeModels
                         radii[vertex] = Math.Max(radii[vertex], Math.Min(radii[vertex] * gain, limitRadius));
                 }
                 // Taper tips to a point on thin stems; trunks keep their open top inside the crown.
+                int first = branches.Count;
                 Tube(points, radii, kept, sides, color, stem.Level == 0 ? trunk : branches, !(root && leafed),
                     form.Dead[i] ? 0 : pineHeight);
+                if (limbs != null && branches.Count > first) {
+                    // Twigs share the detachment point and rotation of their first-order limb.
+                    int parent = i;
+                    while (sk.Stems[parent].Level > 1 && sk.Stems[parent].Parent >= 0) parent = sk.Stems[parent].Parent;
+                    var limb = sk.PointsOf(parent);
+                    limbs.Add(new(first, branches.Count - first,
+                        form.Warp.Apply(form.ToFrame(limb[0])), form.Warp.Apply(form.ToFrame(limb[^1]))));
+                }
             }
             if (lod == ForestLod.Near && !form.Shrub && spec.Phase >= TreeLifePhase.Mature) Roots(form, trunk);
             if (leafed && spec.Species == ForestSpecies.Pine && spec.Phase >= TreeLifePhase.Mature && lod != ForestLod.Far)

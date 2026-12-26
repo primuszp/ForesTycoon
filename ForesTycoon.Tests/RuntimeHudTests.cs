@@ -2,6 +2,24 @@ namespace ForesTycoon.Tests;
 
 public sealed class RuntimeHudTests
 {
+    [Fact]
+    public void LiveTrafficLabelFollowsTheManoeuvreAndClearsOnRelease()
+    {
+        var truck = new Vehicle(1, [1, 2], 1);
+        Assert.Null(RuntimeHud.TrafficStatus(truck));
+        truck.TrafficReason = "Munkagépre vár";
+        truck.TrafficWait = 2;
+        Assert.Equal("Munkagépre vár", RuntimeHud.TrafficStatus(truck));
+        truck.TrafficWait = 0;
+        truck.Aside = new(0, 7);
+        Assert.Equal("Álló járművet kerül", RuntimeHud.TrafficStatus(truck));
+        truck.Aside = null;
+        truck.Passing = new(2, 7);
+        Assert.Equal("Álló járművet kerül", RuntimeHud.TrafficStatus(truck));
+        truck.Passing = null;
+        Assert.Null(RuntimeHud.TrafficStatus(truck));
+    }
+
     [Theory]
     [InlineData(720)]
     [InlineData(1080)]

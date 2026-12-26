@@ -34,19 +34,20 @@ internal sealed class ProcessorHeadRig
         var axis = Vector3.TransformVector(grip.Axis, toModel).Normalized();
         var pivot = Point(shoulder);
         var direction = target - pivot;
-        // The mouth points out from the machine on a standing stem and down on horizontal wood.
-        // The wrist has one transverse hinge. Slew the support at the boom, then
-        // use the same hinge axis for its socket and the cutting head.
+        // A rotator below the last boom pin lets the head follow a sideways fall.
+        // Rotate the approach vector with the stem, keeping the jaws normal to it.
         var radial = new Vector3(direction.X, 0, direction.Z);
         if (radial.LengthSquared < .00001f) radial = Vector3.UnitX;
         var forward = radial.Normalized();
-        // The log supplies the pitch only. All four joint pins share the boom's azimuth.
-        axis = forward * axis.Xz.Length + Vector3.UnitY * axis.Y;
-        var side = Vector3.Cross(forward, Vector3.UnitY);
-        var outward = Vector3.Cross(axis, side).Normalized();
+        if (Math.Abs(axis.Y) < .001f && Vector3.Dot(axis, forward) < 0) axis = -axis;
+        var outward = direction - axis * Vector3.Dot(direction, axis);
+        if (outward.LengthSquared < .00001f) outward = Vector3.Cross(axis, Vector3.UnitZ);
+        if (outward.LengthSquared < .00001f) outward = Vector3.UnitX;
+        outward.Normalize();
+        var across = Vector3.Cross(outward, axis).Normalized();
         var hubCentre = (Point(leftFeed) + Point(rightFeed)) * .5f;
         var centre = hubCentre - Vector3.UnitX * .14f;
-        var orient = new Matrix4(new Vector4(outward, 0), new Vector4(axis, 0), new Vector4(side, 0), Vector4.UnitW);
+        var orient = new Matrix4(new Vector4(outward, 0), new Vector4(axis, 0), new Vector4(across, 0), Vector4.UnitW);
         var place = Matrix4.CreateTranslation(-centre) * orient * Matrix4.CreateTranslation(target);
         pose.World[head] = rest[head] * place;
         float opening = Math.Clamp(grip.Jaw, 0, .7f);
@@ -66,6 +67,9 @@ internal sealed class ProcessorHeadRig
 
         // Orient the existing linkage to the head socket. Neither the body nor any mesh is rescaled.
         var socket = pose.World[head].Row3.Xyz;
+        radial = new(socket.X - pivot.X, 0, socket.Z - pivot.Z);
+        if (radial.LengthSquared > .00001f) forward = radial.Normalized();
+        var side = Vector3.Cross(forward, Vector3.UnitY);
         float upper = (Point(elbow) - pivot).Length;
         float lower = (Point(wrist) - Point(elbow)).Length;
         float link = (Point(head) - Point(wrist)).Length;

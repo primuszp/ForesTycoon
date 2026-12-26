@@ -85,8 +85,15 @@ public sealed class CrewDispatchTests
         Assert.Contains("Brigád kiküldve", l.Status);
 
         int month = (int)Math.Round(world.Environment.ForestYearSeconds * 30 / 12);
-        for (int step = 0; step < 14 * month && world.DeliveredTimber < 60; step++) world.Update(1d / 30);
-        Assert.True(world.DeliveredTimber >= 60, $"delivered {world.DeliveredTimber:F1} m³, {l.Status}");
+        // The processor now accelerates and brakes between individual stems.
+        // Check sustained deliveries as well as the final twenty 3 m³ batches.
+        for (int step = 1; step <= 16 * month && world.DeliveredTimber < 60 - .0001; step++) {
+            world.Update(1d / 30);
+            if (step % (4 * month) == 0)
+                Assert.True(world.DeliveredTimber >= 12 * (step / (4 * month)) - .0001,
+                    $"delivered {world.DeliveredTimber:F1} m³ by month {step / month}, {l.Status}");
+        }
+        Assert.True(world.DeliveredTimber >= 60 - .0001, $"delivered {world.DeliveredTimber:F1} m³, {l.Status}");
     }
 
     [Fact]
@@ -144,8 +151,14 @@ public sealed class CrewDispatchTests
         int month = (int)Math.Round(world.Environment.ForestYearSeconds * 30 / 12);
         for (int step = 0; step < 4 * month; step++) world.Update(1d / 30);
 
-        double moved = world.DeliveredTimber + l.Stacks.Sum(stack => stack.Volume);
-        Assert.True(moved >= 15, $"{moved:F1} m3 reached the landing in four months");
+        // A load at the landing may still be in the grapple at the month boundary.
+        // Count only a batch already being unloaded, then verify the crane really clears it.
+        var processor = l.Machines.Single(m => m.Kind == ForestMachineKind.Harvester);
+        double Stacked() => world.DeliveredTimber + l.Stacks.Sum(stack => stack.Volume);
+        double arrived = Stacked() + (processor.State == ForestMachineState.Unloading ? processor.Cargo : 0);
+        Assert.True(arrived >= 15 - .0001, $"{arrived:F2} m³ reached the landing in four months");
+        for (int step = 0; step < 120 && processor.State == ForestMachineState.Unloading; step++) world.Update(1d / 30);
+        Assert.True(Stacked() >= 15 - .0001, $"Only {Stacked():F2} m³ left the crane");
     }
 
     [Fact]

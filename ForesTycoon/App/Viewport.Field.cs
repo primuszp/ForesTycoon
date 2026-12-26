@@ -148,7 +148,14 @@ sealed partial class Viewport
             if (remove) label = count == 0 ? "Nincs bontható út" : $"Útbontás · {count} csempe";
             else {
                 var estimate = RoadEstimate(from, end);
-                label = $"{SurfaceName(interaction.RoadSurface)} · {StrokeLength(count)} · ~{estimate.Cost:N0} eFt";
+                label = $"{SurfaceName(interaction.RoadSurface)} · {StrokeLength(count)}";
+                if (estimate.NewTiles + estimate.RebuiltTiles == 0 && estimate.InvalidTile < 0)
+                    label += interaction.IsChaining && from == end ? " · Folytasd innen" : " · Már megépült";
+                else {
+                    label += $" · ~{estimate.Cost:N0} eFt";
+                    if (estimate.RebuiltTiles > 0)
+                        label += $"\n{estimate.NewTiles} új és {estimate.RebuiltTiles} átépített útcsempe";
+                }
                 if (estimate.Timber > 0) label += $"\n{HudTheme.Timber(estimate.Timber)} fa kerül sarangra";
                 if (estimate.Opens.Tiles > 0) label += "\n" + OpeningText(estimate.Opens);
                 if (estimate.InvalidTile >= 0) {

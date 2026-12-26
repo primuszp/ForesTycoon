@@ -157,9 +157,9 @@ public sealed class IndustryBuyerTests
         Assert.Null(l.PlanRailway(Plant, Buyer).Problem);
         Assert.NotNull(l.PlanRailway(Buyer, Plant).Problem);
         Assert.NotNull(l.PlanRailway(Depot, Buyer).Problem);
-        Assert.True(l.PlaceStack(99), l.Status);
-        Assert.NotNull(l.PlanRailway(99, Buyer).Problem);
-        Assert.Null(l.PlanRailway(99, Plant).Problem);
+        Assert.True(l.PlaceStack(115), l.Status);
+        Assert.NotNull(l.PlanRailway(115, Buyer).Problem);
+        Assert.Null(l.PlanRailway(115, Plant).Problem);
         using var sawing = Estate(ForestIndustry.Sawmill, ForestIndustry.PrintWorks);
         Assert.NotNull(sawing.Logistics.PlanRailway(Plant, Buyer).Problem);
     }

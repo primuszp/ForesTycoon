@@ -1,6 +1,6 @@
 # Ismert hibák és nem ellenőrzött területek
 
-Állapot: 2026-12-25, `main` = `44901de`. Ide kerül minden feltárt, de még ki nem javított hiba, és külön az, amit nem ellenőriztünk. Javítás után a tételt töröljük innen; a javítás a Git-történetben marad.
+A lista 2026. december 25-én frissült. Ide kerül minden feltárt, de még ki nem javított hiba, és külön az, amit nem ellenőriztünk. Javítás után a tételt töröljük innen; a javítás a Git-történetben marad.
 
 ## Nyitott hibák
 
@@ -28,10 +28,8 @@
 
 - Az útépítő gépek dőlése valódi lejtős úton (csak mesterségesen megdöntött próbaképen láttuk).
 - A tehergépkocsi első kerekeinek kormányzása és a pótkocsi követése éles kanyarban, közelről.
-- Két mozgó tehergépkocsi találkozása makadámúton; az erdei gép kikerülése szembejövő forgalom mellett.
 - A rakodók lejárói (az út és a rakodó csatlakozása) az új, keskeny útosztályokkal.
-- A hosszabb szerelvény rövid vonalon, állomáson és ívben.
-- A teljes, kb. 20 perces tesztkészlet: a fejlesztés közben csak célzott tesztek futnak.
+- A hosszú szerelvény illeszkedése az állomási peronhoz játék közben. A rövid pályán használt alapmodelleket és az ívben forduló forgóvázakat automatizált teszt ellenőrzi.
 
 ## Tároló
 

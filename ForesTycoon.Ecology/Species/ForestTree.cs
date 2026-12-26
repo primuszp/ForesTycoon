@@ -29,7 +29,14 @@ namespace ForesTycoon.Ecology
         float? FallAngle = null,
         // Where the processor carried the cut stem before laying it down: the butt's offset from the stump, world units.
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] float CarryX = 0,
-        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] float CarryY = 0);
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] float CarryY = 0)
+    {
+        // The form factor describes taper, not a shorter tree. Retain the game's
+        // volume ledger but use one length for collision, rollers and graphics.
+        internal float LengthMetres => Math.Max(.01f, Tree.Dimensions.Height - WorldScale.SawHeight / WorldScale.MetresToWorld);
+        internal float VolumePerMetre => Math.Max(1e-8f, ForestTree.Volume(Tree.Dimensions)) / LengthMetres;
+        internal float RemainingMetres => Math.Clamp(Volume / VolumePerMetre, 0, LengthMetres);
+    }
 
     internal readonly record struct ForestTreeStump(ForestTree Felled, double FelledYear)
     {

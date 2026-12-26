@@ -56,10 +56,15 @@ internal readonly record struct TimberFrames(Matrix4 Front, Matrix4 Trailer, Mat
             rear = direction;
         }
         Matrix4 front = Surface(map, at, direction, processor ? 1.4f : 2.2f);
-        if (processor) return new(front, front, pile);
+        if (processor) {
+            if (rig != null) front = rig.SprungBody().Apply(front, front, Vector3.Zero, k).Front;
+            return new(front, front, pile);
+        }
         float joint = (float)(rig?.Profile.FrontLength ?? 2.2) * k;
         var hitch = at - direction * joint;
-        return new(front, Surface(map, hitch + rear * joint, rear, 2.2f), pile);
+        var trailer = Surface(map, hitch + rear * joint, rear, 2.2f);
+        if (rig != null) (front, trailer) = rig.SprungBody().Apply(front, trailer, new(-joint, 0, 0), k);
+        return new(front, trailer, pile);
     }
 
     internal static Vector2 NetworkHeading(TerrainMap map, int tile, Vector2 preferred)

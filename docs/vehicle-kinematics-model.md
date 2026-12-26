@@ -18,11 +18,41 @@ Megvalósított kinematikai alap és továbbfejlesztési követelmények, 2026-1
 
 A modellfájl típusonként rögzített: `Assets/Licensed/log-truck-textured.glb`, `forwarder.glb`, `harvester.glb`, ezek hiányában a repó teherautója, illetve helyettesítő gép. A repó `log-truck.glb` modellje egyetlen merev test: a pótkocsi fizikailag csuklik, de ez a mesh nem követi. Tetszőleges modell típushoz rendelése vagy kerékcsomópontok kézi kijelölése nincs megvalósítva; a csomópontokat a névkonvenció azonosítja.
 
-### Megőrzött játékméretek és útosztályok
+### Útosztályok, csatlakozások és építés
 
-A karosszériákat nem méretezzük át a fizikai tengelyadatokból. Az erdészeti gépek eredeti 0,42-es rajzolási skálája, illetve a teherautó eddigi, a sávszélesség 62%-ából számított egységes modellskálája marad. Tengelytáv vagy nyomtáv szerkesztése nem nyújtja meg a karosszéria meshét. A `RigVisualPose` a dioráma megjelenítési méretezésében, a szimulációból kapott szögekkel zárja a látható csuklókat; a fizikai SI-állapotot nem módosítja.
+Az erdészeti gépek és teherautók a közös, méteralapú skálát használják. A tengelytáv és a nyomtáv szerkesztésekor a karosszéria alakja változatlan marad. A `RigVisualPose` a szimulációból kapott szögekkel zárja a látható csuklókat.
 
-Az aszfaltúton két nyerges szerelvény elfér egymás mellett. A makadám- (3,5 m) és a földút (3 m) egysávos az 5 m-es koronán, a szélesebb úthoz tölcsérrel csatlakozik; a tehergépkocsi egyedül az út közepén megy, forgalomnál a saját oldalára húzódik. Az erdei gép az álló kamiont ott is kikerüli, ahol éppen letérne az útról. A közelítőnyom vályútávolsága a kirajzolt forwarder-nyomtávból készül, beleértve az aktív gép mintázott profilját is. Ez közös referencia-vályúpár, nem minden korábbi jármű külön mentett talajlenyomata.
+Az aszfaltút kétsávos, a makadámút és a földút egysávos. A két szomszédos útszakasz a közös határon a szélesebbik burkolatot és a szélesebbik padkát veszi át. A `Terrain.RoadEnds` csak a közlekedési gráfban összekötött mezőket vizsgálja. A szélességváltás mindkét végén vízszintes érintőt ad a `3t² − 2t³` súlyfüggvény. A harmadfokú szélességi függvény mintáját az [ASAM OpenDRIVE 11.6](https://publications.pages.asam.net/standards/ASAM_OpenDRIVE/ASAM_OpenDRIVE_Specification/1.8.0/specification/11_lanes/11_06_lane_geometry.html) adta.
+
+A telek mellett elérhető úthoz vagy közelítőnyomhoz íves bejáró vezet. Több egymás melletti bejáró közös burkolatot kap. A fehér nyíl befelé, a sárga kifelé mutat. A játékban a kapu szélességéhez a teherautók helyigényét vettük alapul, az ív sugarát a mező mérete korlátozza. A tervezési szempontot a [TxDOT behajtókról szóló útmutatója](https://www.txdot.gov/content/txdotoms/us/en/manuals/des/rdw/chapter-16-driveways/16-2-general-design-guidelines.html) ismerteti.
+
+A jóváhagyott útvonal költsége és útkeresési kapcsolatai azonnal érvényesek. A dózer és a billencs ugyanazt a nyomvonalat követi legfeljebb nyolc szimulációs másodpercig. Az új mezőkön először a földmunka, majd a burkolat jelenik meg. A meglévő burkolat, a vasúti átjárók és a foglalt útszakaszok végig látszanak.
+
+A tehergépkocsi egyedül az út közepén megy, forgalomnál a saját oldalára húzódik. A találkozó sofőrök ugyanazokból a tengelyhelyzetekből számolják a kitérést. Ha egyenes úton álló erdei gépet kell kikerülniük, a szembejövő elhaladásáig annyi helyet hagynak a gép előtt, hogy utána ki tudjanak kanyarodni. Az erdei gép az álló kamiont ott is kikerüli, ahol éppen letérne az útról.
+
+A közös telephelyi kijáratnál a következő rönkszállító a saját állásában vár, amíg az előző szerelvény helyet hagy neki. Ha a közeli rakodó és a kijárat között egy szerelvény sem fér el, a távolabbi rakodóról visszatérő kocsit is elengedi. Az erdei gépek egymás után hagyják el a parkolóhelyüket.
+
+A 3×3 mezős udvar a leghosszabb közúti homlokzat felé nyílik. A szerelvények és az erdei gépek parkolás és manőverezés közben is megtartják a menet közbeni méretüket. A régi 2×2-es udvar betöltéskor akkor bővül, ha a további öt mező sík, száraz és szabad. Akadály esetén a járműveket a gépszín fogadja. Két szerelvény és négy erdei gép állhat egymás mellett, orral a kijárat felé. A távol lévő jármű állása foglalt marad. A további járműveket a gépszín fogadja.
+
+A kapun egyszerre egy jármű manőverezik. A járművek saját órája szerint a közvetlen kiállás teherautóval 9, erdei géppel 5 másodperc. Ha a kapu túl közel vagy az indulás irányához képest hátul van, a teherautó 16 másodperc alatt kihúz az útra, megáll, majd egyenesen visszatolat a kapuhoz. Beálláskor a jármű előregurul, megáll az irányváltáshoz és ívben visszatolat. A teherautó erre 16, az erdei gép 8 másodpercet kap. A mentés megőrzi a manőver résztvevőjét, irányát és előrehaladását.
+
+A forgalomirányítás és a rajzolás ugyanazt az udvari ívet használja. Oldalirányú kikanyarodásnál a vontató előbb kihúz az állásból, így a pótkocsi hátsó sarkának is marad helye a szomszédos jármű mellett. Ha egy teherautó a manőver útjában áll, a sofőr vár. A már megkezdett manőver hátralévő ívét a közeledő szerelvények is figyelembe veszik.
+
+A játék a GLB beolvasásakor a modellpontokból méri meg a vontatót, a pótkocsit és a rönköket. A kerékpontok a hozzájuk tartozó járműrész méretébe számítanak. A rakott jármű befoglaló térfogata a rakomány helyét is lefedi. A merev alvázas modell egyetlen test, a nyerges vontató és a félpótkocsi külön fordul. A rajzolás és az ütközésvizsgálat közösen számolja a méretarányt és a vonópont eltolását. A pótkocsi hátsó túlnyúlása akkor is elfoglalhat egy keresztutcát, ha a két útvonalnak nincs közös mezője. Hátramenetben az úton a szimulált pótkocsiszög érvényesül. Előremenetben a megjelenítés a sávhoz igazított szöget is a kapcsolószerkezet szöghatárán belül tartja.
+
+A rakodónál a kifelé forduló szerelvény helyét is ellenőrizzük. Ha a pótkocsi vége egy már befordult járműbe érne, a teherautó a rakodón vár. A félreállt jármű miatt a többiek nem terveznek kerülőutat.
+
+A járműrészeket térben elforgatott befoglaló dobozokkal ellenőrizzük. A közúton az útfelület helyi lejtése és oldaldőlése adja a dobozok dőlését. A vizsgálat a lapnormálisokat és az élpárok keresztszorzatait használja elválasztó tengelyként. A közúton rövid szakaszonként, a telephelyen a hátralévő manőver 65 helyzetében vizsgáljuk a helyigényt. Szemből érkező járművek a kanyar melletti szomszédos rakodókat is egyeztetik.
+
+A dobozok a karosszéria üres részeit is lefedhetik. A rugózás, a kerék elfordulása és az egyes rönkök rakodási animációja kis eltérést okozhat. Betöltött modell nélkül az önálló szimuláció a névleges járműméreteket használja.
+
+A közúti kereszteződés és a vasúti átjáró akkor szabadul fel, amikor a pótkocsi vége is áthaladt. Egyenes úton a vezető tengely mögött 1,45 csempével számolunk, az átjáró közepétől a széléig további fél csempével. Ha a sarang közvetlenül a vasút mellett van, és az út egyenesen folytatódik, a rakodáshoz a fülke egy csempével előrébb áll. Így a pótkocsi a sarang mellé kerül.
+
+Ha a teherautó közvetlenül az átjáró előtti csempéről indul, a zárt sorompónál az indulási ponton vár. A vonat így áthaladhat. A sorompó teljes felnyílásáig a közúti forgalom várakozik, a mentés megőrzi a kar állását. A szolgálati autó egy időlépésen belül több útszakaszt is érinthet, és mindegyikre csak a kapcsolat ellenőrzése után hajt rá.
+
+A vasúti pályapróbán az üres szerelvény a fogadó állomástól indul vissza. Ha a hosszú mozdony és kocsi együtt már nem hagyna helyet a két megálló közötti mozgásra, a játék a rövidebb alapmodelleket rajzolja ki. A szállítható mennyiség változatlan.
+
+A közelítőnyom vályútávolsága a kirajzolt forwarder-nyomtávból készül, beleértve az aktív gép mintázott profilját is. Ez közös referencia-vályúpár, nem minden korábbi jármű külön mentett talajlenyomata.
 
 ### A jelenlegi határ
 
@@ -74,7 +104,41 @@ Gyártói példák, nem minden gépre érvényes állandók: a John Deere 1910G 
 
 Az első modell kis sebességű, síkbeli kinematika. Nincs oldalcsúszás, rugózott tömegmodell vagy gumierő-szimuláció. A meglévő hosszanti járműdinamika továbbra is a sebességet számítja. A talaj magasságát a kiszámított tengelypontok alatt külön mintavételezzük a bólintás és az oldaldőlés megjelenítéséhez.
 
-A szimuláció métert, másodpercet és radiánt használ. Az editor fokban kér szögeket. A testkoordináta +X előre, +Y balra, +Z felfelé. A GLB méretezése és a dioráma kirajzolási skálája külön transzformáció; az út szélességéhez igazított mesh-skála nem változtathatja meg a fizikai tengelytávot.
+A szimuláció métert, másodpercet és radiánt használ. Az editor fokban kér szögeket. A testkoordináta +X előre, +Y balra, +Z felfelé. A jármű tengelytávját a kinematikai profil adja meg.
+
+### A döntő-gallyazó fej és a kijelölt fa
+
+A játékban processzornak nevezett gép álló fát is dönt, így a [Ponsse rövidfás munkarendszerében](https://www.ponsse.com/en/cut-to-length) a harveszter feladatát látja el. A [behúzógörgők és a gallyazókések](https://news.ponsse.com/en/ponsse-harvester-heads-for-productive-and-efficient-stem-processing/) együtt dolgoznak. Az út mellé közelítést a forwarder végzi.
+
+A gép a kijelölt `ForestTree.Id` helyéhez áll be. A megfogáskor az erdő adott egyedének rajzolását a `HarvestedTree` veszi át. A látható erdőrészletből megőrzi a fa alakját meghatározó paramétereket és a részletességet. Ugyanaz a csúcsháló marad a fejben a fűrészelés alatt és a döntés után. A gép előtti takarás csökkentése a szomszédos fákat érinti. Döntés közben betöltött mentésnél a korábbi erdőrészlet hiányában az egyed mentett magjából, méreteiből és fajából készül a háló, a korona térigénye eltérhet.
+
+A játékbeli vágásmagasság 22 cm, a görgők közepe 70 cm. A markoló helyét a törzs háromszögeinek metszete adja. Az emelés, a behúzás és a döntés során a fej együtt fordul a törzzsel. A görgők útját a ténylegesen átengedett hossz adja. Az 5 m/s-os határ a gép saját órájára értendő, a [John Deere H219](https://www-cm-ue.deere.com/en-gb/products-solutions/forestry-equipment/harvesting-heads/h219-harvester-head-mdu2mfdk) megadott legnagyobb előtolási sebessége 4,5–6 m/s. A játékban a köbméteralapú munkaszabály ennél lassabb előtolást is kérhet.
+
+Az alakszám a térfogathoz tartozik. A fizikai törzshossz a magasság és a vágásmagasság különbsége. Az előtolás a maradék térfogattal arányos, a keresztvágás névleges osztása 5 m. A leválasztott ágak nem önálló fizikai testek. A sarang és a rakodás továbbra is a meglévő térfogatalapú választékokat használja.
+
+### Behajtók és biztosított vasúti átjárók
+
+A közúti kapuválasztás kizárja a vasúti rakodóhelyeket. A telepen a teljes szerelvény helyigénye számít. Egy nyomsávos út bekötésénél a vezetett tengely középvonalra igazodik, hogy a kanyar belsejében maradjon hely a pótkocsinak.
+
+A két váltakozó piros fény, a villogó fehér jelzés és a félsorompó alapja a [KRESZ 19. §](https://net.jogtar.hu/jogszabaly?docid=97500001.kpm). A játék rövidített jelzési időket alkalmaz. A vonat a foglalt átjáró kiürítését és a kar lezárását is megvárja. A sínszintben fekvő átjárólemezekre simán csatlakozó rámpák a [FHWA kézikönyvének](https://highways.dot.gov/media/10351#page=41) elvét követik. A méretek a játék tereprácsához igazodnak.
+
+A helyi OpenCascade generátor a `processor-saw`, `rail-barrier` és `rail-crossing` modellekhez is STEP-testeket és GLB-fájlokat ír. A `rail-crossing` cél a kétsávos, zárt átjáró összeállítását is exportálja `rail-crossing-assembly.step` néven.
+
+### Közös méretarány
+
+A `WorldScale.MetresToWorld` szerint 1 m a játékban 0,32 világegység. Az 5 egység széles mező 15,625 m. A terep, a faegyedek és a rönkök mérete adja a viszonyítási alapot. Az importált modellek saját koordinátáit egyszer alakítjuk át. A parkolás, a rakodás és a közúti haladás ugyanazt a járműméretet használja.
+
+| Elem | Méret a játékban |
+| --- | --- |
+| Rönkszállító pótkocsijának szélessége | 2,55 m, a szerelvény a tükröknél 3,30 m széles |
+| Aszfaltút | 2 × 3,60 m, padkával 8,70 m |
+| Makadámút és földút | 3,50 és 3,00 m, kitéréshez padkával 6,60 m |
+| Vasút | A modell kerékérintkezési vonalainak távolsága 1,435 m |
+| Telephely | 46,875 × 46,875 m, két teherautó és négy munkagép beállója |
+| Csarnok és fűrészüzem | 16 m és legfeljebb 28 m a hosszabbik oldalon |
+
+A `TruckGeometry` a betöltött modell fülkéjének és pótkocsijának határait külön méri. Grafikus modell nélkül a szimuláció a névleges 16,42 m-es szerelvény adatait használja. Az átjáróban a `WorldScale.CrossingRise` adja meg a kerekek által követett magasságot. A sorompó helyzete és a feljáró geometriája ugyanezekre a méretekre épül. A kereszteződés lefoglalásához használt biztonsági távolságok továbbra is útmezőkben értendők.
+
 
 Tandem/tridem vagy bogie több, egymástól eltérő hosszhelyzetű fix tengelyének tökéletes csúszásmentessége kanyarban egyszerre nem teljesíthető. Az első modell egy súlyozott ekvivalens tengelycsoporttal számol; a tényleges keréksorok helye, fordulata és a befoglalt terület külön szerepel. Ez tudatos, kis sebességű közelítés.
 

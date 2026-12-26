@@ -81,21 +81,98 @@ def rail_sleeper():  # laid by the thousand: a bevelled timber and two tie plate
 def rail_distance_post():
     return {'post': [(box(-.8, .8, -.8, .8, -7, 4.6), WHITE), (chamfer(box(-.95, .95, -.95, .95, 4.6, 6.4).edges().group_by(Axis.Z)[-1], .6), BLACK)]}
 
-def rail_barrier():
-    post = [(chamfer(box(-3.4, 3.4, -3.4, 3.4, -2, 3).edges().group_by(Axis.Z)[-1], .8), STONE), (rod(0, 0, 3, 34, 1.25), WHITE),
-            (box(-2.6, 2.6, -1.6, 4.2, 8.2, 13.6, .5), IRON_LIGHT), (chamfer(box(-7.5, 7.5, 1.2, 2.2, 17, 23).edges().filter_by(Axis.Y), 1.4), BLACK)]
-    for s in (-1, 1):  # hoods over the two lamps
-        post.append((Pos(s * 4.5, 3, 20) * Rot(90, 0, 0) * (Cylinder(2.3, 1.8) - Pos(0, 0, -.3) * Cylinder(1.95, 1.8) - Pos(0, 2.2, 0) * Box(5, 2.6, 3)), BLACK))
-        board = Pos(0, 1.6, 28.5) * Rot(0, s * 45, 0) * Box(13, .6, 2.6)
-        post += [(board, RED), (Pos(0, 2, 28.5) * Rot(0, s * 45, 0) * Box(11.8, .5, 1.5), WHITE)]
-    arm = []
-    for k in range(5):
-        a, b = 2 + k * 11, 13 + k * 11
-        h0, h1 = 1.6 - .12 * k, 1.6 - .12 * (k + 1)
-        arm.append((prism([(a, -h0), (b, -h1), (b, h1), (a, h0)], -.8, .8), RED if k % 2 == 0 else WHITE))
-    arm += [(box(-7, 2, -.8, .8, -1, 1), IRON_LIGHT), (box(-9.5, -6, -1.6, 1.6, -2, 2, .4), IRON)]
-    lamp = [(Pos(0, 0, 0) * Rot(-90, 0, 0) * Cone(1.85, 1.3, .9), WHITE)]
+def processor_saw():
+    # Pivot at the drive sprocket. Chain follows the rounded bar in the cutting plane.
+    def bar_plate(r, h):
+        return Box(760, 2*r, h).moved(Pos(380,0,0)) + Cylinder(r, h) + Pos(760,0,0)*Cylinder(r, h)
+    return {'saw': [(bar_plate(80, 14) - bar_plate(69, 24), IRON), (bar_plate(69, 10), STEEL),
+                    (rod(0, 0, 5, 65, 56), IRON_LIGHT), (rod(0, 0, 65, 86, 28), BRASS)]}
+
+def rail_barrier(span=1):
+    # Metric equipment in mm. +Y faces the approaching driver, +X reaches the centreline.
+    post = [(box(-230, 230, -230, 230, -450, 90, 18), STONE),
+            (box(-135, 135, -130, 130, 90, 126, 8), IRON),
+            (rod(0, 0, 126, 3330, 61), WHITE), (box(-185, 185, -170, 170, 620, 1230, 30), IRON_LIGHT),
+            (box(-146, 146, 170, 185, 670, 1180, 5), STEEL), (across(0, -215, 1050, 105, 90), IRON),
+            (prism([(-508, 2390), (0, 1550), (508, 2390)], 65, 138), WHITE),
+            (prism([(-470, 2369), (0, 1594), (470, 2369)], 138, 150), BLACK)]
+    for x, z in [(-212, 2200), (212, 2200), (0, 1860)]:
+        post += [(across(x, 170, z, 133, 40), IRON),
+                 (across(x, 200, z, 118, 20), BLACK)]
+        hood = across(x, 232, z, 130, 84) - across(x, 232, z, 119, 88)
+        post.append((hood - box(x-135, x+135, 186, 370, z-140, z-15), BLACK))
+    for sign in (-1, 1):
+        centre = Pos(0, 85 + 24 * sign, 3010) * Rot(0, sign * 37, 0)
+        post += [(centre * Box(1470, 24, 195), RED), (centre * Pos(0, 16, 0) * Box(1380, 8, 118), WHITE)]
+        for y in (-95, 95): post.append((rod(99 * sign, y, 126, 150, 17), STEEL))
+    # Unit span. Only its length changes to match the road.
+    arm = [(box(-104*span, 0, -55, 55, -65, 65, 5), IRON), (box(-150*span, -104*span, -82, 82, -102, 102, 10), IRON_LIGHT)]
+    for i in range(10):
+        a, b = 100 * i * span, 100 * (i+1) * span
+        h = 75 - 3*i
+        arm.append((prism([(a,-h),(b,3-h),(b,h-3),(a,h)], -42, 42), RED if i%2 else WHITE))
+    lamp = [(across(0, 0, 0, 114, 42), WHITE)]
     return {'post': post, 'arm': arm, 'lamp': lamp}
+
+def rail_crossing(half=500, stop=1000):
+    # One metre wide interlocking deck module. X parallel to the rails. Z=0 at rail head.
+    deck = [(box(-half, half, -1350, 1350, -430, -202), '#474a49')]
+    for start, end in [(-1350,-826),(-540,540),(826,1350)]:
+        deck.append((box(3-half, half-3, start, end, -202, 0, 7), '#64696a'))
+        for x in (102-half,half-102):
+            deck.append((rod(x, (start+end)/2, 0, 3, 29), IRON))
+    # Leave an actual flange channel beside the running face of each rail.
+    for sign in (-1,1):
+        deck.append((box(-half, half, sign*578-37, sign*578+37, -202, -112), BLACK))
+        # The rail head meets the existing rail mesh exactly at the edge of the road.
+        rail = prism([(-104,-202),(104,-202),(104,-182),(26,-151),(26,-63),(101,-45),
+                      (101,0),(-101,0),(-101,-45),(-26,-63),(-26,-151),(-104,-182)], -half, half)
+        deck.append((Pos(0, sign*717.5, 0) * Rot(0,0,90) * rail, STEEL))
+    # Same vertical alignment as WorldScale.CrossingRise, including flat end tangents.
+    for sign in (-1, 1):
+        profile = []
+        for i in range(17):
+            t = i / 16
+            profile.append((1350 + 5050*t, -700*t*t*(3-2*t)))
+        ramp = prism([(1350,-820),(6400,-820)] + profile[::-1], -half, half)
+        deck.append((Rot(0,0,90*sign)*ramp, '#767773'))
+        deck.append((box(-half,half,sign*1330-18,sign*1330+18,0,4), IRON))
+    # Raised painted strip along the asphalt edge on each sloping approach.
+    stripe = prism(profile + [(d,z+9) for d,z in reversed(profile)], -75, 75)
+    return {'deck': deck, 'stop': [(box(0,stop,-140,140,0,10), WHITE)],
+            'edge': [(Rot(0,0,90*sign)*stripe, WHITE) for sign in (-1,1)]}
+
+def crossing_assembly():
+    """Closed two-lane crossing as installed, millimetres, rail head at Z=0."""
+    parts, gate = [], rail_barrier(4.63)
+    def mount(node, shapes, at):
+        for shape, colour in shapes:
+            solid = at * shape
+            assert solid.is_valid, (node, colour)
+            solid.color, solid.label = Color(colour), node
+            parts.append(solid)
+    def height(y):
+        t = (y-1350)/5050
+        return -700*t*t*(3-2*t)
+    pitch = math.degrees(math.atan((height(5260)-height(5540))/280))
+    deck = rail_crossing(4350/9, 3000)
+    for i in range(-4, 5):
+        mount('deck', deck['deck'], Pos(i*8700/9, 0, 0))
+    for yaw in (0, 180):
+        end = Rot(0, 0, yaw)
+        mount('edge', deck['edge'], end*Pos(3096, 0, 0))
+        mount('stop', deck['stop'], end*Pos(0, -5400, height(5400)+8)*Rot(pitch, 0, 0))
+        base = end*Pos(4710, -3600, height(3600))*Rot(0, 0, 180)
+        mount('post', gate['post'], base)
+        mount('arm', gate['arm'], base*Pos(0, -300, 1050))
+        for i in (-1, 0, 1):
+            mount('lamp', [(gate['lamp'][0][0], RED if i == 1 else BLACK)], base*Pos(212*i, 231, 2200 if i else 1860))
+    assembly = Compound(children=parts, label='rail-crossing-assembly')
+    assert assembly.is_valid and all(s.volume > 0 for s in assembly.solids())
+    path = STEP / 'rail-crossing-assembly.step'
+    export_step(assembly, str(path))
+    if library := os.environ.get('FORESTYCOON_CONTENT_DIR'):
+        shutil.copyfile(path, Path(library) / 'own' / 'step' / path.name)
 
 def rail_point_machine():
     case = [(chamfer(box(-3, 3, -4.5, 4.5, -2.1, 3).edges().group_by(Axis.Z)[-1], .8), '#464a46'), (box(-2, 2, -3, 3, 3, 3.5), IRON),
@@ -318,12 +395,16 @@ def fire_truck():  # X forward, metres
     body += [(box(x - .03, x + .03, -.26, .26, roof + .13, roof + .19), '#d8dad4') for x in np.arange(-L + .35, cab + .3, .34)] + [(box(x - .05, x + .05, -.4, .4, roof, roof + .13), IRON) for x in (-L + .7, cab - .6)]
     body += [(box(-L - .025, -L + .02, -W * .72, W * .72, r * 1.35, roof - .2), blind), (rod(-L * .2, W * .62, roof, roof + .3, .12), IRON), (bar((-L * .2, W * .62, roof + .28), (-L * .2 + .75, W * .62, roof + .4), .1), RED)]
     body += [(box(cab + .78, cab + 1.02, -W * .8, W * .8, roof - .01, roof + .07), IRON)]
-    for x in axles:
+    wheels = {}
+    for axle, x in zip(('r', 'f'), axles):
         for s in (-1, 1):
             tyre = across(x, s * (W - .17), r, r, .32) - across(x, s * (W + .02), r, r * .6, .2)
-            body += [(chamfer([e for e in tyre.edges() if abs(e.length - 2 * math.pi * r) < .01], .05), RUBBER), (across(x, s * (W - .1), r, r * .58, .1), STEEL), (across(x, s * (W - .03), r, r * .2, .12), IRON_LIGHT)]
-            body += [(across(x + r * .38 * math.cos(a), s * (W - .04), r + r * .38 * math.sin(a), .03, .06), IRON) for a in np.arange(0, 2 * math.pi, math.pi / 4)]
-    return {'body': body, 'lamp': [(chamfer(box(cab + .72, cab + 1.08, s * W * .5 - .32, s * W * .5 + .32, roof + .06, H).edges().group_by(Axis.Z)[-1], .08), WHITE) for s in (-1, 1)]}
+            parts = [(chamfer([e for e in tyre.edges() if abs(e.length - 2 * math.pi * r) < .01], .05), RUBBER), (across(x, s * (W - .1), r, r * .58, .1), STEEL), (across(x, s * (W - .03), r, r * .2, .12), IRON_LIGHT)]
+            parts += [(across(x + r * .38 * math.cos(a), s * (W - .04), r + r * .38 * math.sin(a), .03, .06), IRON) for a in np.arange(0, 2 * math.pi, math.pi / 4)]
+            pivot = (x, s * (W - .17), r)
+            local = Pos(*(-c for c in pivot))
+            wheels['wheel_' + axle + ('l' if s > 0 else 'r')] = ([(local * shape, colour) for shape, colour in parts], pivot)
+    return {'body': body, **wheels, 'lamp': [(chamfer(box(cab + .72, cab + 1.08, s * W * .5 - .32, s * W * .5 + .32, roof + .06, H).edges().group_by(Axis.Z)[-1], .08), WHITE) for s in (-1, 1)]}
 
 # --- The foresters' car, metres ---------------------------------------------------------------------------------------
 def forester_car():
@@ -394,7 +475,9 @@ def roof_truss():
 MODELS = {  # name: (maker, stored size of one drawing unit, surface tolerance in drawing units, angle tolerance in radians)
     'fence-post': (fence_post, 1, .02, 1), 'fence-panel': (fence_panel, 1, .02, 1), 'fence-fallen': (fence_fallen, 1, .02, 1),
     'stack-stake': (stack_stake, 1, .02, 1), 'harvest-stake': (harvest_stake, 1, .02, 1),
-    'rail-sleeper': (rail_sleeper, .01, .2, 1), 'rail-distance-post': (rail_distance_post, .01, .2, 1), 'rail-barrier': (rail_barrier, .01, .15, .8),
+    'rail-sleeper': (rail_sleeper, .01, .2, 1), 'rail-distance-post': (rail_distance_post, .01, .2, 1), 'rail-barrier': (rail_barrier, .001, 1, .6),
+    'processor-saw': (processor_saw, .001, 1, .6),
+    'rail-crossing': (rail_crossing, .001, 1, .6),
     'rail-point-machine': (rail_point_machine, .01, .15, .8), 'rail-stop': (rail_stop, .01, .2, 1), 'rail-platform': (rail_platform, .01, .2, 1), 'rail-shed': (rail_shed, .01, .2, 1),
     'rail-engine': (rail_engine, .01, .12, .45), 'rail-wagon': (rail_wagon, .01, .12, .45),
     'forestry-office': (forestry_office, .1, .06, .9), 'depot-shed': (depot_shed, .1, .05, .9),
@@ -420,7 +503,7 @@ def write(name, maker, scale, tolerance, angle):
         parts, origin = parts if isinstance(parts, tuple) else (parts, (0, 0, 0))
         groups = {}
         for shape, colour in parts:
-            assert shape.is_valid and shape.volume > 0, (name, node, colour)
+            assert shape.is_valid and shape.solids() and all(s.volume > 0 and s.is_valid for s in shape.solids()), (name, node, colour)
             groups.setdefault(colour, []).append(mesh(shape, scale, tolerance, angle))
             solid = Pos(*origin) * shape; solid.color = Color(colour); solid.label = node; solids.append(solid)
         primitives = []
@@ -443,6 +526,7 @@ def write(name, maker, scale, tolerance, angle):
     if library := os.environ.get('FORESTYCOON_CONTENT_DIR'):  # the game reads this copy first, so it must not fall behind
         for file, folder in ((OUT / f'{name}.glb', 'models'), (STEP / f'{name}.step', 'step')):
             (Path(library) / 'own' / folder).mkdir(parents=True, exist_ok=True); shutil.copyfile(file, Path(library) / 'own' / folder / file.name)
+    if name == 'rail-crossing': crossing_assembly()
     print(f'{name}: {triangles} triangles, {(OUT / f"{name}.glb").stat().st_size // 1024} KB')
 
 if __name__ == '__main__':

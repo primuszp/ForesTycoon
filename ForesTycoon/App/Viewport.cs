@@ -404,23 +404,36 @@ namespace ForesTycoon
             bool restored = false;
             if (worldLoad.TryFinish(world, out var load)) {
                 bool loaded = restored = load.Applied;
-                if (loaded) { ruleProjectLink.ResumeCheckpoint(world); session = EstateSession.Read(loadingFile); }
+                if (loaded) {
+                    ruleProjectLink.ResumeCheckpoint(world);
+                    session = EstateSession.Read(loadingFile);
+                    journal.Clear();
+                }
                 ShowToast(loaded ? "Birtok betöltve." : load.Error ?? "Betöltés megszakítva.",
                     loaded ? HudTheme.Good : HudTheme.Info);
                 frameClock.Reset();
             }
             if (worldLoad.MapChanged(world)) {
                 sceneInput.Reset(interaction);
+                if (!restored) { journal.Clear(); recentToast = null; }
+                stalledSince.Clear();
+                nextStallCheck = nextIssueCheck = 0;
+                firstLoadStep = null;
+                firstLoadTruck = null;
                 pinnedTile = -1;
                 nodeHovered = false;
                 currentMapTiles = world.MapTileColumns;
                 focusedActor = null;
-                FrameCompactEstate();
+                FrameEstate();
                 simulationClock.Reset(world.SimulationTick); frameClock.Reset();
                 quickSaveQueued = false; afterSave = null;   // a world swap or reset drops the queued tick-boundary save with the other actions
                 if (!restored) session = new();   // a generated world is free play; a loaded one brought its own session
                 savedTick = world.SimulationTick; autosaveMonth = -1;
                 yearReview = null; yearStartStock = null; savedByPlayer = false;
+                // The first sample of this estate starts its own season, even when loading an earlier month.
+                lastSeason = -1;
+                showSeasonCard = resumeAfterSeasonCard = false;
+                yearCardShown = default;
                 world.Graphics.ForestQuality.Reset();
                 forestFrameTiming?.Discard();
                 nextForestMemorySample = 0;
@@ -487,9 +500,13 @@ namespace ForesTycoon
                 Math.Max(1, Height) / (world.TileHeight * (float)MaximumVisibleTiles)));
         }
 
-        private void FrameCompactEstate()
+        private void FrameEstate()
         {
-            if (world == null || world.MapTileColumns > 24) return;
+            if (world == null) return;
+            if (world.MapTileColumns > 24) {
+                if (world.Logistics.Depots.Count > 0) FocusOn(world.Logistics.Depots[0].Position, 16);
+                return;
+            }
             world.GetWorldBounds(out var min, out var max);
             min.Z = Math.Min(min.Z, Terrain.PlinthBase);
             max.Z += 6; // Include the canopy and the soil section in the first view.
@@ -517,15 +534,14 @@ namespace ForesTycoon
             interaction.SelectTool(tool);
             world.Graphics.InspectGrid = tool == TerrainEditTool.Inspect;
             world.Graphics.WorkGrid = world.Tuning[Tune.ForestWorkReach] > 0 && !world.Graphics.InspectGrid;
-            world.Graphics.SawmillPreview = tool is TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceForestryOffice;
-            world.Graphics.RoadsidePreview = tool is TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceForestryOffice;
+            world.Graphics.BuildingPreview = tool;
         }
 
         private void ResetCamera()
         {
             focusedActor = null;
             camera.Reset();
-            FrameCompactEstate();
+            FrameEstate();
         }
 
         // Keep the displayed frame's camera, even if input moves the next frame's camera.

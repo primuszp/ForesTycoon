@@ -12,10 +12,11 @@ internal sealed class RailwayTrack
 {
     private const int Steps = 8;
     internal const float HalfGauge = .085f;
-    // The bed fills the tile: rail heads this high over the ground, a ballast crown and shoulders, then an earth bank
-    // down to the tile's edges (all in drawing units, DioramaScale.Railway of a tile, from the centreline and the rail head).
-    private const float Lift = .11f, Crown = .26f, CrownZ = -.045f, Shoulder = .33f, ShoulderZ = -.08f, Toe = .5f / DioramaScale.Railway;
-    private readonly float tile;
+    // Cross section in rail model units. Only the length of the alignment depends on the map grid.
+    private const float Lift = WorldScale.RailHeadHeight / DioramaScale.RailUnit;
+    private const float Crown = .26f, CrownZ = -.045f, Shoulder = .33f, ShoulderZ = -.08f, Toe = .5f;
+    private const float tile = DioramaScale.RailUnit;
+    private readonly float halfCell;
     private readonly int lastTile;
     private readonly Section[] sections;
     private readonly float[] distances;
@@ -59,7 +60,7 @@ internal sealed class RailwayTrack
 
     private RailwayTrack(Terrain terrain, (int Tile, Vector2 Entry, Vector2 Exit)[] pieces, Dictionary<int, int> planned)
     {
-        tile = Math.Min(terrain.TileWidth, terrain.TileHeight) * DioramaScale.Railway;
+        halfCell = Math.Min(terrain.TileWidth, terrain.TileHeight) * .5f;
         lastTile = pieces.Length - 1;
         sections = new Section[pieces.Length * Steps + 1];
         distances = new float[sections.Length];
@@ -120,7 +121,7 @@ internal sealed class RailwayTrack
     internal Matrix4 Crossing(int i) => Frame(sections[i * Steps + Steps / 2 - 1].Head, sections[i * Steps + Steps / 2 + 1].Head);
 
     /// <summary>A car on the rails: its body, its front and rear bogie at their pivots, and how far along the line its middle is.</summary>
-    internal readonly record struct CarPose(Matrix4 Body, Matrix4 Front, Matrix4 Rear, float Distance);
+    internal readonly record struct CarPose(Matrix4 Body, Matrix4 Front, Matrix4 Rear, float Distance, float Stretch);
 
     /// <param name="stretch">How many times longer the cars are than the game's own, which the spacing below was made for.</param>
     internal (CarPose Engine, CarPose Wagon) Train(double position, float stretch = 1)
@@ -128,9 +129,12 @@ internal sealed class RailwayTrack
         // The wagon loads beside the platform in the middle of the first tile; the far end keeps room for the overhang. The locomotive pulls
         // towards the mill and pushes the wagon back without flipping at either end.
         float progress = (float)Math.Clamp(position / lastTile, 0, 1);
-        // Longer cars keep their rear on the first tile and their nose short of the end; on a line too short for that they stand.
-        float start = (.46f * stretch + .5f / DioramaScale.Railway + .42f * (stretch - 1)) * tile;
-        float centre = start + progress * Math.Max(0, distances[^1] - start - .92f * stretch * tile);
+        // On very short lines use the shorter pair: clamping both axles to one rail end gives a bogie no heading.
+        float start = halfCell + (.46f * stretch + .42f * (stretch - 1)) * tile;
+        float finish = Math.Max(halfCell + .41f * stretch * tile, .92f * stretch * tile);
+        float travel = distances[^1] - start - finish;
+        if (stretch > 1 && travel <= 0) return Train(position);
+        float centre = start + progress * travel;
         // The body spans its two pivots; each bogie follows the rail between its own two axles.
         CarPose Car(float offset, float halfBase)
         {
@@ -138,7 +142,7 @@ internal sealed class RailwayTrack
             halfBase *= stretch;
             Matrix4 Bogie(float at) => Frame(Contact(at - axle), Contact(at + axle));
             return new(Frame(Contact(middle - halfBase * tile), Contact(middle + halfBase * tile)),
-                Bogie(middle + halfBase * tile), Bogie(middle - halfBase * tile), middle);
+                Bogie(middle + halfBase * tile), Bogie(middle - halfBase * tile), middle, stretch);
         }
         var engine = Car(.41f, .24f);
         var wagon = Car(-.46f, .22f);
@@ -163,7 +167,7 @@ internal sealed class RailwayTrack
         return Frame(centre - axis, centre + axis);
     }
 
-    /// <summary>Sleeper frames, a tenth of a tile apart along the rails, square to the track on curves and grades.</summary>
+    /// <summary>Sleeper frames, a tenth of a rail model unit apart along the rails, square to the track on curves and grades.</summary>
     internal IEnumerable<Matrix4> Ties()
     {
         int ties = (int)Math.Round(distances[^1] / (.1f * tile));
@@ -214,12 +218,12 @@ internal sealed class RailwayTrack
         // A point clear of the straight's rails and of every timber, with a little gap.
         bool Clear(Vector3 p)
         {
-            if (main.Distance(p) < (HalfGauge + gap) * main.tile) return false;
+            if (main.Distance(p) < (HalfGauge + gap) * tile) return false;
             foreach (var frame in timbers)
             {
                 var d = p - frame.Row3.Xyz;
-                float along = Vector3.Dot(d, frame.Row0.Xyz) / (main.tile * main.tile);
-                float side = Vector3.Dot(d, frame.Row1.Xyz) / (main.tile * main.tile);
+                float along = Vector3.Dot(d, frame.Row0.Xyz) / (tile * tile);
+                float side = Vector3.Dot(d, frame.Row1.Xyz) / (tile * tile);
                 if (Math.Abs(along) < .046f + gap && Math.Abs(side) < half + gap) return false;
             }
             return true;
@@ -279,15 +283,42 @@ internal sealed class RailwayTrack
     /// <paramref name="under"/> is the straight this branch's bed lies a hair below; <paramref name="tieSpan"/> gives each sleeper's ends across the
     /// track, or null to leave it out.
     /// </summary>
-    /// <param name="road">Half the width of a road crossing the middle of a straight piece, in tiles: there the bed gives way
-    /// to a plank deck level with the rails.</param>
+    // The deck modules include the rails, real flange gaps, and both approaches.
+    private void CrossingDeck(float width)
+    {
+        const float metre = WorldScale.MetresToWorld;
+        var frame = Matrix4.CreateScale(metre / tile) * Crossing(0);
+        float metres = width / metre;
+        int count = (int)Math.Ceiling(metres);
+        float span = metres / count;
+        for (int i = 0; i < count; i++)
+            ModelParts.Put(Matrix4.CreateScale(span, 1, 1) * Matrix4.CreateTranslation((i + .5f) * span - metres / 2, 0, 0) * frame,
+                "rail-crossing", "deck");
+        bool asphalt = width >= 2 * WorldScale.LaneWidth;
+        if (asphalt) {
+            float offset = .86f * WorldScale.LaneWidth / metre;
+            foreach (int side in new[]{-1, 1})
+                ModelParts.Put(Matrix4.CreateTranslation(side * offset, 0, .004f) * frame, "rail-crossing", "edge");
+        }
+        const float stop = 5.4f;
+        float Height(float y) => (WorldScale.CrossingRise(y * metre) - WorldScale.RailHeadHeight) / metre;
+        float slope = MathF.Atan((Height(stop + .14f) - Height(stop - .14f)) / .28f);
+        foreach (int side in new[]{-1, 1}) {
+            var marking = Matrix4.CreateScale(asphalt ? 3f : 1.5f, 1, 1) * Matrix4.CreateRotationX(-slope)
+                * Matrix4.CreateTranslation(0, -stop, Height(stop) + .008f) * Matrix4.CreateRotationZ(side > 0 ? 0 : MathF.PI);
+            ModelParts.Put(marking * frame, "rail-crossing", "stop");
+        }
+    }
+
+    /// <param name="road">Half the crossing width in rail model units.</param>
     internal void Body(bool closeStart, bool closeEnd, int seed = 0, RailwayTrack under = null, Func<Matrix4, (float From, float To)?> tieSpan = null,
         float road = 0)
     {
         var middle = sections[sections.Length / 2].Head;
         var along = (sections[^1].Head - sections[0].Head).Xy.Normalized();
-        bool OnRoad(Vector3 p) => road > 0 && MathF.Abs(Vector2.Dot((p - middle).Xy, along)) <= road * tile * 1.001f;
-        var planks = Color.FromArgb(104, 88, 70);
+        float Offset(Vector3 p) => MathF.Abs(Vector2.Dot((p - middle).Xy, along)) - road * tile;
+        bool OnRoad(Vector3 p) => road > 0 && Offset(p) <= 0;
+        if (road > 0) CrossingDeck(2 * road * tile);
         var up = Vector3.UnitZ * tile;
         // An end away from the straight meets the next tile's bed: sunk there, the ground would show through the step.
         Vector3 Drop(int i) => under == null || (i == 0 || i == sections.Length - 1) && under.Distance(sections[i].Head) > Shoulder * tile
@@ -310,16 +341,17 @@ internal sealed class RailwayTrack
                 Quad(a.Head + a.Left * y0 + up * z0 - da, b.Head + b.Left * y0 + up * z0 - db,
                     b.Head + b.Left * y1 + up * z1 - db, a.Head + a.Left * y1 + up * z1 - da, colour);
             }
-            if (OnRoad((a.Head + b.Head) * .5f))
-            {
-                // A solid deck raised to the rail heads, ramped down to the road, with a dark flangeway inside each rail.
-                Strip(-Toe, -Lift, -.3f, -.003f, planks);
-                Strip(-.3f, -.003f, .3f, -.003f, planks);
-                Strip(.3f, -.003f, Toe, -Lift, planks);
-                foreach (float y in new[] { -HalfGauge + .02f, HalfGauge - .035f })
-                    Strip(y, -.002f, y + .015f, -.002f, web);
-                Rails();
-                continue;
+            if (road > 0) {
+                // Clip both ends at the actual panel edge, not the nearest eighth of a tile.
+                float x = Offset(a.Head), y = Offset(b.Head);
+                if (x <= 0 && y <= 0) continue;
+                if (x < 0 || y < 0) {
+                    float t = x / (x - y);
+                    var cut = new Section(Vector3.Lerp(a.Head, b.Head, t), a.Left,
+                        Vector3.Lerp(a.LeftToe, b.LeftToe, t), Vector3.Lerp(a.RightToe, b.RightToe, t));
+                    Close(cut);
+                    if (x < 0) a = cut; else b = cut;
+                }
             }
             // Ballast bed: a flat crown between the sleepers' ends, then sloped shoulders a shade darker,
             // and the earth bank from the shoulder down to the toe.
@@ -352,11 +384,6 @@ internal sealed class RailwayTrack
         void Close(Section end)
         {
             Vector3 Cut(float y, float z) => end.Head + end.Left * y + up * z;
-            if (OnRoad(end.Head))
-            {
-                Quad(Cut(-Toe, -Lift), Cut(-.3f, -.003f), Cut(.3f, -.003f), Cut(Toe, -Lift), planks);
-                return;
-            }
             Quad(end.LeftToe, Cut(Shoulder, ShoulderZ), Cut(-Shoulder, ShoulderZ), end.RightToe, bank);
             Quad(Cut(Shoulder, ShoulderZ), Cut(Crown, CrownZ), Cut(-Crown, CrownZ), Cut(-Shoulder, ShoulderZ), ballastShoulder);
             foreach (float y in new[] { -HalfGauge, HalfGauge })

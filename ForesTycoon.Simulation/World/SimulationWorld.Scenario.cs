@@ -187,7 +187,7 @@ namespace ForesTycoon
                 foreach (var step in map.RoadPlanSteps(map.Tiles[road.From], map.Tiles[road.To])) { reserved.Add(step.TileId); yield return 1; }
             foreach (int tile in scenario.Sawmills.Concat(scenario.Depots)) {
                 yield return 1;
-                if (map.TryGetSawmillFootprint(tile, out var footprint, out _)) reserved.UnionWith(footprint);
+                if (map.TryGetBuildingFootprint(tile, scenario.Depots.Contains(tile) ? Depot.Side : 2, out var footprint, out _)) reserved.UnionWith(footprint);
             }
             foreach (var road in scenario.Roads.Where(r => r.Surface != "SkidTrail")) {
                 var surface = Enum.Parse<RoadPaving>(road.Surface);

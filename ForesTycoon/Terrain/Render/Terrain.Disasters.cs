@@ -59,20 +59,27 @@ namespace ForesTycoon
                         }
                     }
             });
+            int deployed = 0;
             // Solid, unlike the rest: its far side must not show through.
             using (RenderDevice.CreateStateScope().DepthWrite(true))
             {
                 ForestMachineRenderer.SetKind(SurfaceKind.Vehicle);
-                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => { foreach (var truck in disasters.Trucks) Truck(truck, WorldScale.RoadMetre, time, disasters.StepPhase(alpha / 30)); });
+                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
+                    foreach (var truck in disasters.Trucks) {
+                        if (truck.Phase == FireTruckPhase.Parked) continue;
+                        Truck(truck, WorldScale.MetresToWorld, time, disasters.StepPhase(alpha / 30));
+                        deployed++;
+                    }
+                });
                 ForestMachineRenderer.SetKind(SurfaceKind.Plain);
             }
-            DisasterElementsDrawn = disasters.Fires.Count + swarms + disasters.Trucks.Count;
+            DisasterElementsDrawn = disasters.Fires.Count + swarms + deployed;
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Lines, () => {
                 DynamicPrimitiveBatch.Color4(Color.FromArgb(200, 176, 214, 240));
                 foreach (var truck in disasters.Trucks) {
                     if (truck.Phase != FireTruckPhase.Fighting || truck.Water <= 0 || truck.Target < 0) continue;
                     if (!map.TryGetTileCenter(truck.Tile, out var from) || !map.TryGetTileCenter(truck.Target, out var to)) continue;
-                    from.Z += TruckHeightMetres * WorldScale.RoadMetre;
+                    from.Z += TruckHeightMetres * WorldScale.MetresToWorld;
                     // A water jet as an arc: the parabola peaks a third of the span above the line between nozzle and fire.
                     Vector3 last = from;
                     for (int s = 1; s <= 12; s++) {
@@ -143,10 +150,13 @@ namespace ForesTycoon
         private void Truck(FireTruck truck, float metre, float time, float phase)
         {
             if (!ForestryLogistics.CarPose(map, truck, phase, out var position, out var heading)) return;
-            var frame = new Matrix4(new Vector4(heading * (TruckLengthMetres * metre * .5f), 0),
-                new Vector4(new Vector3(-heading.Y, heading.X, 0).Normalized() * (TruckWidthMetres * metre * .5f), 0),
-                new Vector4(0, 0, TruckHeightMetres * metre, 0), new Vector4(position, 1));
+            if (TryGetVisualDrivingSurface(position.X, position.Y, out float ground)) position.Z = ground + .02f;
+            var (body, pose) = RigVisualPose.ServiceFrames(truck, position, heading,
+                (x, y) => TryGetVisualDrivingSurface(x, y, out float z) ? z : position.Z);
+            var scale = Matrix4.CreateScale(TruckLengthMetres * metre * .5f, TruckWidthMetres * metre * .5f, TruckHeightMetres * metre);
+            var frame = scale * body;
             ModelParts.Put(frame, "fire-truck", "body");
+            RigRenderer.ServiceWheels("fire-truck", scale, truck, pose, (truck.Motion.Position - truck.Motion.At(phase)) * map.TileWidth / metre);
             // The light on top blinks on the way to a fire.
             bool lit = truck.Phase == FireTruckPhase.Driving && (int)(time * 3) % 2 == 0;
             ModelParts.Put(frame, "fire-truck", "lamp", lit ? Color.FromArgb(70, 140, 255) : Color.FromArgb(48, 72, 112));

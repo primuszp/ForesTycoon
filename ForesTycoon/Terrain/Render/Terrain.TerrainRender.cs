@@ -41,30 +41,30 @@ namespace ForesTycoon
             DrawCachedGrid(winter, inspect);
         }
 
-        private void DrawTileGrid(Tile tile, Color terrainLine)
+        // A shared translucent stroke must be blended just once. The south and west edges
+        // belong to this tile. Close the map rim and gaps next to separately drawn water.
+        private RoadEdge GridEdges(Tile tile, bool curved = false)
         {
-            // A grid consists of the tile boundaries, independent of material or triangulation. The edges a track runs across
-            // lie under its bed: a line there would show through it as a crack.
-            DrawTileEdgesByMaterial(tile, GetTileSurface(tile), terrainLine, map.RailEdges(tile.Id));
+            bool Wet(Tile t) => HasDynamicWater(t) || CanRenderFallbackRiver(t);
+            if (!curved && Wet(tile)) return RoadEdge.None;
+            RoadEdge edges = RoadEdge.WS | RoadEdge.NW;
+            if (tile.E.U == settings.TileColumns || (!curved && Wet(tiles[tile.Id + settings.TileRows])))
+                edges |= RoadEdge.SE;
+            if (tile.E.V == settings.TileRows || (!curved && Wet(tiles[tile.Id + 1])))
+                edges |= RoadEdge.EN;
+            return edges;
         }
 
-        /// <summary>How many tile edges the cached grid draws for a tile.</summary>
-        private int GridEdges(int id) => 4 - TerrainMap.CountEdges(map.RailEdges(id));
-
-        private static Color EdgeLineColor(TileSurfaceMaterial material, Color terrainLine)
+        private void DrawTileGrid(Tile tile)
         {
-            return material == TileSurfaceMaterial.Foundation ? RoadFoundationLineColor : terrainLine;
-        }
-
-        private void DrawTileEdgesByMaterial(Tile tile, TileSurface visual, Color terrainLine, RoadEdge skip = RoadEdge.None)
-        {
+            RoadEdge edges = GridEdges(tile);
+            if (edges == RoadEdge.None) return;
             map.GetSurfaceCorners(tile, out var w, out var s, out var e, out var n);
-            Edge(w,s,visual.EdgeWS,RoadEdge.WS); Edge(s,e,visual.EdgeSE,RoadEdge.SE);
-            Edge(e,n,visual.EdgeEN,RoadEdge.EN); Edge(n,w,visual.EdgeNW,RoadEdge.NW);
-            void Edge(Vector3 a, Vector3 b, TileSurfaceMaterial material, RoadEdge edge)
+            Edge(w,s,RoadEdge.WS); Edge(s,e,RoadEdge.SE);
+            Edge(e,n,RoadEdge.EN); Edge(n,w,RoadEdge.NW);
+            void Edge(Vector3 a, Vector3 b, RoadEdge edge)
             {
-                if ((skip & edge) != 0) return;
-                DynamicPrimitiveBatch.Color4(EdgeLineColor(material, terrainLine));
+                if ((edges & edge) == 0) return;
                 DynamicPrimitiveBatch.Vertex3(a); DynamicPrimitiveBatch.Vertex3(b);
             }
         }

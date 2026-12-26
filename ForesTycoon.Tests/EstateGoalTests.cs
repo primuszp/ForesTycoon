@@ -125,10 +125,10 @@ public sealed class EstateGoalTests
         w.ExecutePendingCommands();
         Assert.Equal(3, w.MissionValue(Access));
         ulong layout = w.Map.NavigationVersion;
-        Assert.True(w.Map.SetSkidTrailState(52, .99f, 0));
+        Assert.True(w.Map.SetSkidTrailState(54, .99f, 0));
         w.Update(1d / 30);
         Assert.Equal(2, w.MissionValue(Access));
-        Assert.True(w.Map.SetSkidTrailState(52, 0, 0));
+        Assert.True(w.Map.SetSkidTrailState(54, 0, 0));
         w.Update(1d / 30);
         Assert.Equal(layout, w.Map.NavigationVersion);
         Assert.Equal(3, w.MissionValue(Access));

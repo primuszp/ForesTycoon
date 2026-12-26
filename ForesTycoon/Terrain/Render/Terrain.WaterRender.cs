@@ -174,7 +174,7 @@ namespace ForesTycoon
         /// <summary>Ice on standing water, 0..1 (<see cref="WaterIce"/>); set each frame by the renderer.</summary>
         internal float WaterIceLevel;
         private static readonly Color WaterGrid = Color.FromArgb(180, 135, 192, 204);
-        private static readonly (float WidthPixels, float DepthBias) WaterGridStroke = (DioramaScale.TileGridPixels, .0004f);
+        private static (float WidthPixels, float DepthBias) WaterGridStroke => (DioramaScale.TileGridPixels, .0004f);
 
         private static void WaterEdge(Vector3 a, Vector3 b)
         {

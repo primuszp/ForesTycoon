@@ -40,6 +40,37 @@ public sealed class RailBranchTests
     }
 
     [Fact]
+    public void ABarrierKeepsTrafficOutUntilFullyRaisedAndSurvivesLoading()
+    {
+        using var world = WithTrunk();
+        const int crossing = 118;
+        world.QueueRoadPath(116, 120, false, RoadPaving.Macadam);
+        world.ExecutePendingCommands();
+        world.Logistics.StackAt(TrunkLanding).Add(6, 90);
+        world.QueueRailService(TrunkLanding, true);
+        world.ExecutePendingCommands();
+        bool down = false, restored = false;
+        for (int i = 0; i < 3000; i++) {
+            world.Update(1d / 30);
+            float arm = world.Logistics.BarrierClosure(crossing);
+            if (arm == 1) down = true;
+            if (arm > 0) Assert.True(world.Logistics.CrossingClosed(crossing));
+            if (!restored && down && arm is > 0 and < 1) {
+                using var save = new MemoryStream();
+                world.Save(save); save.Position = 0; world.Load(save);
+                Assert.Equal(arm, world.Logistics.BarrierClosure(crossing));
+                Assert.True(world.Logistics.CrossingClosed(crossing));
+                restored = true;
+            }
+            if (restored && arm == 0) {
+                Assert.False(world.Logistics.CrossingClosed(crossing));
+                return;
+            }
+        }
+        Assert.Fail("Barrier did not reopen.");
+    }
+
+    [Fact]
     public void TrackThroughAPlantationChargesTheClearingOnTopOfTheTrack()
     {
         using var world = Estate();
@@ -120,6 +151,17 @@ public sealed class RailBranchTests
         Assert.Empty(l.UnfinishedTracks);
         Assert.Equal(Trunk, l.Railways.Single(r => r.From == TrunkLanding).Tiles);
         Assert.Equal(Branch, l.Railways.Single(r => r.From == BranchLanding).Tiles);
+    }
+
+    [Fact]
+    public void ExtendingATrackCannotCrossItselfAndCreateAnUnloadableSave()
+    {
+        using var world = Estate();
+        var l = world.Logistics;
+        Build(world, l.PlanTrack(84, 152, RoadBend.VFirst));
+        var crossing = l.PlanTrack(84, 121, RoadBend.UFirst);
+        Assert.NotNull(crossing.Problem);
+        Assert.Equal(120, crossing.Obstacle);
     }
 
     [Fact]
@@ -227,6 +269,52 @@ public sealed class RailBranchTests
     }
 
     [Fact]
+    public void TruckLoadsWithTheTrailerBesideThePileAndOffTheRails()
+    {
+        using var world = WithTrunk();
+        world.QueueRoadPath(116, 125, false, RoadPaving.Macadam);
+        world.ExecutePendingCommands();
+        var l = world.Logistics;
+        Assert.True(l.PlaceDepot(137), l.Status);
+        Assert.True(l.PlaceStack(103), l.Status);
+        Assert.True(l.PlaceStack(109), l.Status);
+        var source = l.StackAt(103);
+        source.Add(6, 90);
+        var truck = l.Trucks.First();
+        Assert.True(l.AssignTruck(truck, source, 109), l.Status);
+        for (int i = 0; i < 1200 && truck.Vehicle?.CargoAmount == 0; i++) world.Update(1d / 30);
+        Assert.True(truck.Vehicle?.CargoAmount > 0);
+        Assert.Equal(120, truck.Vehicle.Route[0]); // 118 crossing, 119 trailer at the pile, 120 cab
+        Assert.False(l.Vehicles.Occupies(118));
+        using var save = new MemoryStream();
+        world.Save(save); save.Position = 0; world.Load(save);
+        for (int i = 0; i < 2400 && world.Logistics.StackAt(109).Volume < 5.99; i++) world.Update(1d / 30);
+        Assert.InRange(world.Logistics.StackAt(109).Volume, 5.99f, 6.01f);
+    }
+
+    [Fact]
+    public void TrainWaitsUntilTheForwardersRearHasLeftTheRails()
+    {
+        using var world = WithTrunk();
+        world.QueueRoadPath(116, 120, false, RoadPaving.Macadam);
+        world.ExecutePendingCommands();
+        var l = world.Logistics;
+        var train = l.Railways.Single();
+        var machine = new ForestMachine { Id = 1, Kind = ForestMachineKind.Forwarder, TuningSource = l,
+            Path = [116, 117, 118, 119, 120], PathPosition = 2.8, State = ForestMachineState.Parked };
+        l.Machines.Add(machine);
+        l.StackAt(TrunkLanding).Add(6, 90);
+        world.QueueRailService(TrunkLanding, true);
+        world.ExecutePendingCommands();
+        for (int i = 0; i < 1200 && !train.Waiting; i++) world.Update(1d / 30);
+        Assert.True(train.Waiting);
+        Assert.True(train.Position < 4 - ForestryLogistics.TrainReach - .5);
+        machine.PathPosition = 4;
+        for (int i = 0; i < 2400 && train.Delivered == 0; i++) world.Update(1d / 30);
+        Assert.True(train.Delivered > 0);
+    }
+
+    [Fact]
     public void ATrainWaitsForATruckOnALevelCrossingThatThenStaysClosedForIt()
     {
         using var world = WithTrunk();
@@ -249,6 +337,7 @@ public sealed class RailBranchTests
         }
         Assert.True(train.Cargo > 0 && l.CrossingClosed(crossing), "a loaded train stands closing the crossing");
 
+        Assert.Equal(0, l.BarrierClosure(crossing)); // red warning, arm clear of the stranded trailer
         // Repaired, the truck clears the crossing and the train runs over it; a second truck now stops before it.
         truck.Broken = false;
         Vehicle? second = null;
@@ -257,6 +346,7 @@ public sealed class RailBranchTests
             world.Update(1d / 30);
             if (second == null && truck.TransitArrived) second = l.Vehicles.SpawnTransit([120, 119, 118, 117, 116]);
             bool covered = Math.Abs(at - train.Position) <= reach;
+            if (covered) Assert.Equal(1, l.BarrierClosure(crossing));
             Assert.False(covered && l.Vehicles.Occupies(crossing), $"a truck and the train on the crossing at step {i}");
             stopped |= second != null && covered && second.TrafficReason == "Zárt sorompó" && second.CurrentSpeed == 0;
         }

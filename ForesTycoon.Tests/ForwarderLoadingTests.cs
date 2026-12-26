@@ -2,6 +2,55 @@ using OpenTK.Mathematics;
 namespace ForesTycoon.Tests;
 public class ForwarderLoadingTests
 {
+    [Fact]
+    public void TheSameShortLogMovesFromTheStackThroughTheGrappleToTheDeckAndBack()
+    {
+        var carrier = Machine(0);
+        var landing = new TimberStack();
+        var bottom = new CutLog(34, 0, 5, new(new(.72, 36, .34), default, default));
+        var top = new CutLog(34, 5, 1.7f, new(new(.24, 12, .11), default, default));
+        foreach (var piece in new[] { bottom, top })
+            carrier.Source.Add(piece.Volume, piece.Grades.Total.Value, piece.Grades, piece);
+        var before = WorkAnimationSample.Capture(carrier, null);
+        Assert.Equal(top, before.Piece);
+        Assert.Equal(carrier.Source.Seat(top, 1).Slot, before.StackSeat);
+        ForwarderLoading.Step(carrier, 2.57, (_, _) => throw new Exception());
+        Assert.Equal(top, carrier.GrapplePiece);
+        Assert.Equal(bottom, Assert.Single(carrier.Source.Pieces));
+        var grip = WorkAnimationSample.Capture(carrier, null);
+        Assert.Equal(before.StackSeat, grip.StackSeat);
+        ForwarderLoading.Step(carrier, 3.6, (_, _) => throw new Exception());
+        Assert.Equal(top, Assert.Single(carrier.Pieces));
+        Assert.Equal(grip.BunkSeat, WorkAnimationSample.Capture(carrier, null).BunkSeat);
+        ForwarderLoading.Step(carrier, 2, (_, _) => throw new Exception());
+        carrier.State = ForestMachineState.Unloading;
+        Assert.True(ForwarderLoading.Step(carrier, 8, (amount, value) =>
+            landing.Add(amount, value, carrier.GrappleGrades, carrier.GrapplePiece)));
+        Assert.Equal(top, Assert.Single(landing.Pieces));
+        Assert.Empty(carrier.Pieces);
+        Assert.Equal(12, landing.Value);
+        Assert.Equal(36, carrier.Source.Value);
+        var withdrawal = landing.Take(.06f);
+        Assert.Equal(3, withdrawal.Value, 5);
+        var rest = Assert.Single(landing.Pieces);
+        Assert.Equal(top.TreeId, rest.TreeId);
+        Assert.Equal(top.Start + top.Length, rest.Start + rest.Length, 5);
+        Assert.Equal(.18f, rest.Volume, 5);
+    }
+
+    [Fact]
+    public void MixedSaveFinishesTheNamedLoadBeforePickingBulkWoodFromUnderIt()
+    {
+        var carrier = Machine(2);
+        var piece = new CutLog(34, 5, 1.7f, new(new(.24, 12, .11), default, default));
+        carrier.Source.Add(piece.Volume, 12, piece.Grades, piece);
+        ForwarderLoading.Step(carrier, 8, (_, _) => throw new Exception());
+        Assert.True(ForwarderLoading.Step(carrier, .1, (_, _) => throw new Exception()));
+        Assert.Equal(piece, Assert.Single(carrier.Pieces));
+        Assert.Equal(2 * ForwarderLoading.LogVolume, carrier.Source.Volume, 5);
+        Assert.Equal(0, carrier.LogCycleDuration);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(3)]

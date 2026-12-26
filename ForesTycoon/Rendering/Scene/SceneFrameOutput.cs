@@ -10,7 +10,9 @@ internal readonly record struct SceneFrameOutput(
 {
     internal ISceneDepthSource Begin(GraphicsSettings graphics)
     {
-        RenderDevice.Environment.PixelScale = DpiScale > 0 && float.IsFinite(DpiScale) ? DpiScale : 1;
+        // Windows can report a 1:1 framebuffer at 150% scaling. Retina can report the same scale twice.
+        var environment = RenderDevice.Environment;
+        environment.PixelScale = Math.Max(environment.WindowContentScale, DpiScale > 0 && float.IsFinite(DpiScale) ? DpiScale : 1);
         if (Diorama == null) return null;
         bool active = Diorama.Begin(graphics, Width, Height);
         RenderDevice.Clear(ClearColor);

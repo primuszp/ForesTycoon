@@ -28,6 +28,20 @@ public sealed class MotionTrialTests
     }
 
     [Fact]
+    public void EmptyTrainRunsBackFromTheMillThroughTheSwitch()
+    {
+        using var shipped = new MotionRules(RuleProject.CreateDefault());
+        using var trial = new MotionTrial(MotionTrial.Train, TrialMotion.Switch, shipped, loaded: false);
+        var line = trial.World.Logistics.Railways.Last();
+        Assert.Equal(line.Tiles.Length - 1, line.Position);
+        trial.Seek(trial.Duration / 2);
+        Assert.InRange(line.Position, .1, line.Tiles.Length - 1.1);
+        trial.Seek(trial.Duration);
+        Assert.Equal(0, line.Position);
+        Assert.Equal(0, line.Cargo);
+    }
+
+    [Fact]
     public void GoingBackShowsTheSameMomentAgain()
     {
         using var shipped = new MotionRules(RuleProject.CreateDefault());

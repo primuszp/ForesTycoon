@@ -5,7 +5,7 @@ namespace ForesTycoon.TreeModels
     /// <summary>Conventions shared by tree models and everything that places or draws them.</summary>
     internal static class TreeScale
     {
-        /// <summary>A physical metre is intentionally compressed for the existing diorama proportions.</summary>
+        /// <summary>The same scale applies to trunk diameters, tree height and terrain distances.</summary>
         internal const float MetresToWorld = WorldScale.MetresToWorld;
 
         /// <summary>

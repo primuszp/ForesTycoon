@@ -78,10 +78,16 @@ namespace ForesTycoon
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ulong StemWaitStem = 0,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HaulLedger Ledger = default,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float[] PieceDiameters = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Skidder = false);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Skidder = false,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CutLog[] Pieces = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CutLog? GrapplePiece = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int PickPosition = 0,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GroundBundle? Bundle = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PassingMove Passing = null);
     internal sealed record UpkeepCheckpoint(float Wear, bool Broken, float RepairLeft, uint Seed, int Breakdowns,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ServiceBooked = false);
-    internal sealed record DepotCheckpoint(int TileId, int[] Footprint, CheckpointPosition Position);
+    internal sealed record DepotCheckpoint(int TileId, int[] Footprint, CheckpointPosition Position,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] DepotMove Move = default);
     internal sealed record TruckCheckpoint(int Id, int Home, TruckPhase Phase, int Vehicle, int Source, int Destination, bool HomeRequested,
         int Target = -1, double CargoValue = 0, double FuelCharged = 0, UpkeepCheckpoint Upkeep = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool RepeatHaul = false,
@@ -93,7 +99,8 @@ namespace ForesTycoon
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HaulLedger Ledger = default);
     internal sealed record StackCheckpoint(int Id, int Tile, double Volume, double Value,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Capacity = 0,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] TimberGrades Grades = default);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] TimberGrades Grades = default,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CutLog[] Pieces = null);
     internal sealed record MillCheckpoint(int TileId, int[] Footprint, CheckpointPosition Position, double Received, double Stock, double Processed,
         ForestIndustry Kind = ForestIndustry.EstateSawmill, int Labour = 0, int Kaolin = 0, int Chemicals = 0, int Coal = 0, double Progress = 0, double? Output = null, long Shipped = 0, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IndustryAccounts Accounts = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IndustrialWorks Works = null,
@@ -120,7 +127,8 @@ namespace ForesTycoon
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RailCheckpoint[] Railways = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ForestryOfficesCheckpoint ForestryOffices = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, StandSurvey[]> Surveys = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SurveyedYear = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? SurveyedYear = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<int, float> BarrierArms = null);
     internal sealed record ForesterJobCheckpoint(int Id, ForesterJobKind Kind, int Compartment, int OfficeId, int Tile, int Work, int Option,
         string Payload, double QueuedYear, string Problem, ulong BlockedAt = ulong.MaxValue);
     internal sealed record ForesterCheckpoint(int Id, ForesterPhase Phase, int Tile, int[] Path, int PathIndex, double Progress, double WorkLeft,

@@ -8,6 +8,50 @@ public class ForestStemGeometryTests
 {
     [Theory]
     [InlineData(ForestSpecies.Spruce)]
+    [InlineData(ForestSpecies.Oak)]
+    internal void RollersCarryTheStandingMeshAndStripItOnlyAsItPassesTheHead(ForestSpecies species)
+    {
+        var size = new ForestTreeDimensions(.45f, 23, 3.8f);
+        var original = new ForestTree(7, 42, species, .3f, .4f, 1337, 0, 80.5, size, default, 1);
+        var spec = TreeShapeSpec.From(original, 80.5, TreeSite.Open, .7f);
+        var tree = new HarvestedTree(spec, ForestLod.Near);
+        var slash = new HarvestedTree.Slash();
+        var log = new GroundTimber(original, ForestTree.Volume(size));
+        var standing = DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads,
+            () => tree.Standing(original, Vector3.Zero, 80.5));
+        var top = standing.MaxBy(v => v.Position.Z).Position;
+        var grip = new Vector3(tree.Centre.X, tree.Centre.Y, ProcessorStem.GripHeight);
+        Assert.True(tree.Radius > 0);
+        TimberHandlingPose held = default;
+        var lifted = DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads,
+            () => held = tree.Draw(log, Vector3.UnitZ * WorldScale.SawHeight, Vector3.UnitZ, 80.5, slash));
+        Assert.InRange((held.Contact - grip).Length, 0, .00001f);
+        Assert.Contains(lifted, v => (v.Position - top).Length < .00001f);
+        Assert.All(lifted, v => Assert.True(v.Position.Z >= WorldScale.SawHeight - .00001f));
+        var down = DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads,
+            () => tree.Draw(log, Vector3.Zero, Vector3.UnitX, 80.5, slash));
+        Assert.Equal(top.Z - WorldScale.SawHeight, down.Max(v => v.Position.X), .00001f);
+        // Both models have a merchantable bole here. High in the crown the live
+        // mesh can end in a fork, with just the branch tips left at the knives.
+        var piece = DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads,
+            () => tree.Draw(log with { Volume = log.Volume - 6.25f * log.VolumePerMetre }, Vector3.Zero, Vector3.UnitX, 80.5, slash));
+        Assert.Equal(1.25f, -piece.Min(v => v.Position.X) / WorldScale.MetresToWorld, .0001f);
+        var fed = DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads,
+            () => tree.Draw(log with { Volume = log.Volume * .12f }, Vector3.Zero, Vector3.UnitX, 80.5, slash));
+        Assert.True(fed.Length < down.Length);
+        int fallen = slash.Count;
+        Assert.True(fallen > 0);
+        DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads,
+            () => tree.Draw(log with { Volume = log.Volume * .12f }, Vector3.Zero, Vector3.UnitX, 80.5, slash));
+        Assert.Equal(fallen, slash.Count);
+        slash.Begin(91);
+        Assert.Equal(0, slash.Count);
+        Assert.Equal(down.Max(v => v.Position.X) - tree.Travel, fed.Max(v => v.Position.X), .00001f);
+        Assert.True(fed.Min(v => v.Position.X) >= -5 * WorldScale.MetresToWorld);
+    }
+
+    [Theory]
+    [InlineData(ForestSpecies.Spruce)]
     [InlineData(ForestSpecies.Birch)]
     [InlineData(ForestSpecies.Oak)]
     [InlineData(ForestSpecies.Beech)]

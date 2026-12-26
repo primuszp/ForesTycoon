@@ -15,6 +15,53 @@ public partial class FleetTests
 
     private sealed record Scene(TerrainMap Map, ForestSystem Forest, ForestryLogistics Logistics, VehicleSystem Vehicles, List<TrafficPassage> Passages, TimberCargoSystem Cargo);
 
+    [Fact]
+    public void DepotReservesAllNineTilesForFullSizedVehicles()
+    {
+        var scene = Build();
+        var yard = scene.Logistics.Depots.Single();
+        Assert.Equal(9, yard.Footprint.Length);
+        Assert.All(yard.Footprint, id => Assert.True(scene.Map.IsBuildingTile(id)));
+        Assert.True(scene.Map.TryGetTileCenter(Depot + 17, out var centre));
+        Assert.Equal(centre, yard.Position);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LegacyDepotOnlyExpandsIntoVacantLand(bool blocked)
+    {
+        var scene = Build();
+        var yard = scene.Logistics.Depots.Single();
+        scene.Map.ClearBuildingFootprint(yard.Footprint);
+        yard.Footprint = [67, 83, 68, 84];
+        Assert.True(scene.Map.TryGetTileCenter(67, out var first));
+        Assert.True(scene.Map.TryGetTileCenter(84, out var last));
+        yard.Position = (first + last) * .5f;
+        scene.Map.SetBuildingFootprint(yard.Footprint);
+        if (blocked) Assert.True(scene.Logistics.PlaceStack(99));
+        var snapshot = scene.Logistics.Capture();
+        scene.Logistics.Restore(snapshot);
+        var loaded = scene.Logistics.Depots.Single();
+        Assert.Equal(blocked ? 4 : 9, loaded.Footprint.Length);
+        Assert.Equal(!blocked, scene.Map.IsBuildingTile(99));
+        Assert.Equal(blocked, scene.Logistics.StackAt(99) != null);
+        Assert.Equal(blocked ? -1 : 0, scene.Logistics.ParkingBay(scene.Logistics.Trucks[0]));
+        scene.Logistics.Restore(scene.Logistics.Capture());
+        Assert.Equal(loaded.Footprint, scene.Logistics.Depots.Single().Footprint);
+    }
+
+    [Fact]
+    public void HarvesterReturnsThroughTheRoadInsteadOfTheBackOfTheShed()
+    {
+        var scene = Build();
+        var machine = scene.Logistics.Machines.First(m => m.Kind == ForestMachineKind.Harvester);
+        Assert.True(scene.Logistics.PlaceStack(51));
+        var path = scene.Logistics.PreviewMachinePath(51, Depot, machine);
+        Assert.NotNull(path);
+        Assert.True(scene.Map.IsNetworkTile(path.Last(id => !scene.Map.IsBuildingTile(id))));
+    }
+
     // Road along v = 2, a skid trail (8, 3) → (8, 7) to the stand, a mill at (12, 3), the depot at (4, 3).
     private static Scene Build(bool stacks = true, bool mixedRoads = false, RoadPaving firstSurface = RoadPaving.Asphalt, int thinningPercent = 0)
     {
@@ -333,7 +380,8 @@ public partial class FleetTests
         var s = Build(mixedRoads: true, firstSurface: macadamFirst ? RoadPaving.Macadam : RoadPaving.Asphalt);
         var processor = Processor(s);
         Assert.True(s.Logistics.AssignProcessor(processor, s.Logistics.StackAt(ForestStack)!), s.Logistics.Status);
-        Run(s, 60);
+        // The driver now changes steering lock and lifts the grounded batch before departing.
+        for (int tick = 0; tick < 90 * 30 && s.Logistics.StackAt(ForestStack)!.Volume == 0; tick++) Run(s, 1d / 30);
         Assert.True(s.Logistics.StackAt(ForestStack)!.Volume > 0, $"The processor did not reach the felling and deliver timber. {s.Logistics.Status}; path={string.Join(',', processor.Path)}, position={processor.PathPosition}, rig={processor.Kinematics?.Units[0]}, blocked={processor.SteeringDriver?.BlockedReason}");
         Assert.True(processor.FuelUsed > 0);
         Assert.Equal(0, s.Logistics.StackAt(RoadStack)!.Volume);
@@ -371,18 +419,26 @@ public partial class FleetTests
     [Fact]
     public void FartherStacksCostFuelAndOutput()
     {
-        (float Volume, double Fuel) Fell(int stackTile)
+        (double Rate, double LitresPerCubicMetre) Fell(int stackTile)
         {
             var s = Build(stacks: false);
             s.Logistics.PlaceStack(stackTile);
             Assert.True(s.Logistics.AssignProcessor(Processor(s), s.Logistics.StackAt(stackTile)!), s.Logistics.Status);
-            Run(s, 90);
-            return (s.Logistics.StackAt(stackTile).Volume, Processor(s).FuelUsed);
+            // Compare equal work. A snapshot during parking can show two complete
+            // loads at both stacks even though the next arrivals differ by a minute.
+            var stack = s.Logistics.StackAt(stackTile);
+            int ticks = 0;
+            while (stack.Volume < 12 - .001f && ticks < 450 * 30) {
+                Run(s, 1d / 30);
+                ticks++;
+            }
+            Assert.InRange(stack.Volume, 11.999f, 12.001f);
+            return (stack.Volume * 30 / ticks, Processor(s).FuelUsed / stack.Volume);
         }
         var near = Fell(ForestStack);
         var far = Fell(RoadStack);
-        Assert.True(far.Volume < near.Volume * 0.8f, $"far {far.Volume} vs near {near.Volume}");
-        Assert.True(far.Fuel / far.Volume > near.Fuel / near.Volume * 1.2, "Carrying farther did not cost more fuel per m³.");
+        Assert.True(far.Rate < near.Rate * 0.8f, $"far {far.Rate} vs near {near.Rate}");
+        Assert.True(far.LitresPerCubicMetre > near.LitresPerCubicMetre * 1.2, "Carrying farther did not cost more fuel per m³.");
     }
 
     [Fact]
@@ -489,12 +545,17 @@ public partial class FleetTests
         var l = s.Logistics;
         var machine = Processor(s);
         Assert.True(l.AssignProcessor(machine, l.StackAt(ForestStack)!), l.Status);
-        for (int i = 0; i < 90 * 30 && ForwarderLoading.Count(machine.Cargo) < 2; i++) Run(s, 1d / 30);
-        Assert.Equal(ForwarderLoading.Count(machine.Cargo), machine.PieceDiameters.Length);
-        Assert.All(machine.PieceDiameters, d => Assert.True(d > 0));
+        for (int i = 0; i < 90 * 30 && machine.Pieces.Length < 2; i++) Run(s, 1d / 30);
+        Assert.True(machine.Pieces.Length >= 2);
+        Assert.Equal(machine.Cargo, machine.Pieces.Sum(p => p.Volume), 4);
+        Assert.All(machine.Pieces, piece => {
+            Assert.True(piece.Diameter > 0);
+            Assert.InRange(piece.Length, .0001f, CutLog.Metres);
+            Assert.True(piece.Grades.Total.MeanDiameter >= piece.Diameter);
+        });
 
         var copy = Build();
         copy.Logistics.Restore(l.Capture());
-        Assert.Equal(machine.PieceDiameters, Processor(copy).PieceDiameters);
+        Assert.Equal(machine.Pieces, Processor(copy).Pieces);
     }
 }

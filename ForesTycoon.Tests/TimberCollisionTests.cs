@@ -7,7 +7,7 @@ public sealed class TimberCollisionTests
     [Fact]
     public void NativeProcessorMovesTheJawsAroundTheStemWithoutChangingTheBody()
     {
-        string file = Path.Combine(AppContext.BaseDirectory, "Assets", "Licensed", "harvester.glb");
+        string file = ContentFiles.Find("Assets/Licensed/harvester.glb");
         if (!File.Exists(file)) return;
         var model = AnimatedGlbModel.Load(file);
         var pose = model.CreatePose();
@@ -18,12 +18,13 @@ public sealed class TimberCollisionTests
         var joints = chain.Select(name => pose.World[Node(name)].Row3.Xyz).ToArray();
         void CheckLinkage()
         {
-            var pin = pose.World[Node("knee_4")].Row0.Xyz.Normalized();
+            // The wrist rotates the head independently below the three parallel boom pins.
+            var pin = pose.World[Node("knee_1")].Row2.Xyz.Normalized();
             for (int i = 0; i < chain.Length - 1; i++) {
                 var joint = pose.World[Node(chain[i])];
                 var next = pose.World[Node(chain[i + 1])].Row3.Xyz;
                 Assert.InRange(Math.Abs(Vector3.Dot(pin, joint.Row2.Xyz.Normalized())), .9999f, 1.0001f);
-                Assert.InRange(Math.Abs((next - joint.Row3.Xyz).Length - (joints[i + 1] - joints[i]).Length), 0, .001f);
+                Assert.True(Math.Abs((next - joint.Row3.Xyz).Length - (joints[i + 1] - joints[i]).Length) < .001f, $"link {i} {joint.Row3.Xyz} to {next}");
             }
         }
         var rig = new ProcessorHeadRig(model);
@@ -38,6 +39,8 @@ public sealed class TimberCollisionTests
         var tilted = grip with { Axis = new Vector3(.7f, .4f, .6f).Normalized(), Jaw = 0 };
         rig.Grip(pose, Matrix4.Identity, tilted, .2f, 0);
         CheckLinkage();
+        var hubs = pose.World[Node("disk.R")].Row3.Xyz - pose.World[Node("disk.L")].Row3.Xyz;
+        Assert.InRange(Math.Abs(Vector3.Dot(hubs.Normalized(), new Vector3(tilted.Axis.X, tilted.Axis.Z, -tilted.Axis.Y))), 0, .001f);
         Assert.InRange((rig.Centre(pose) - new Vector3(target.X, target.Z, 0)).Length, 0, .001f);
         var machine = new ForestMachine { Kind = ForestMachineKind.Harvester, State = ForestMachineState.Unloading,
             Target = new TimberStack(), Cargo = 3, WorkTime = 1.2 };
@@ -58,7 +61,7 @@ public sealed class TimberCollisionTests
         var stem = new ProcessorStem(1, 0, 0, ProcessorStem.GripHeight, ForestSpecies.Oak,
             FallRemaining: ProcessorStem.FallSeconds * .84);
         var (butt, tip) = TimberHandlingPose.Falling(stem, new(.3f, 0, .1f), new(3, 0, .1f), .1f);
-        Assert.InRange(butt.Z - .1f, .27f * WorldScale.MetresToWorld, .29f * WorldScale.MetresToWorld);
+        Assert.InRange(butt.Z - WorldScale.SawHeight, .27f * WorldScale.MetresToWorld, .29f * WorldScale.MetresToWorld);
         Assert.InRange((tip - butt).Xy.Length, 0, .0001f);
         var machine = new ForestMachine { Kind = ForestMachineKind.Harvester, State = ForestMachineState.Unloading,
             Target = new TimberStack(), Cargo = 3, WorkTime = 1.2 };

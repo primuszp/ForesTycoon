@@ -27,8 +27,7 @@
         internal bool WildlifeOutlines = true;
         internal bool Lighting = true;
         internal bool Shadows = true;
-        internal bool SawmillPreview;
-        [System.NonSerialized] internal bool RoadsidePreview;
+        [System.NonSerialized] internal TerrainEditTool BuildingPreview;
         // Transient map view of the management lenses: trees hidden (their floor patch stays), so the tinted tiles show.
         internal bool HideTrees;
         [System.NonSerialized] internal bool ProjectCrownContours;
@@ -39,7 +38,7 @@
         /// <summary>Boulders, bank stones and wildflower patches on the terrain.</summary>
         internal bool GroundDecor = true;
         /// <summary>Thin the canopy over roads, rails and working machines.</summary>
-        internal bool CanopyReveal = true;
+        [System.NonSerialized] internal bool CanopyReveal = true;
         [System.NonSerialized] internal bool InspectGrid;
         [System.NonSerialized] internal bool WorkGrid;
         internal bool Weather = true;

@@ -23,7 +23,26 @@ namespace ForesTycoon
         internal double Value;
         internal double UnitValue => Volume > 1e-6f ? Value / Volume : 0;
 
-        internal void Add(float volume, double value, TimberGrades grades = default) { StoredVolume += volume; Value += value; Grades += grades; }
+        internal CutLog[] Pieces = [];
+        internal CutLog? LastPiece => Pieces.Length > 0 ? Pieces[^1] : null;
+        internal int TopIndex(ForestIndustry? kind) => kind == null ? Pieces.Length - 1 :
+            Array.FindLastIndex(Pieces, p => p.Grades.Select(kind).Total.Volume > 0);
+        internal CutLog? Top(ForestIndustry? kind) => TopIndex(kind) is >= 0 and var i ? Pieces[i] : null;
+
+        internal (OpenTK.Mathematics.Vector3 Slot, int Index) Seat(CutLog piece, int index = -1)
+        {
+            var rack = new LogRack(false, legacy: CutLog.Legacy(Volume, Pieces));
+            var slot = rack.Seat(Pieces.AsSpan(0, index < 0 ? Pieces.Length : Math.Min(index, Pieces.Length)), piece);
+            return (slot, rack.Bay * 21);
+        }
+
+        internal void Add(float volume, double value, TimberGrades grades = default, CutLog? piece = null)
+        {
+            StoredVolume += volume;
+            Value += value;
+            Grades += grades;
+            if (piece is { } log) Pieces = [..Pieces, log];
+        }
 
         /// <summary>Takes up to <paramref name="request"/> m³ with its share of the value.</summary>
         internal (float Volume, double Value) Take(float request)
@@ -36,18 +55,41 @@ namespace ForesTycoon
 
         internal (float Volume, double Value) Take(float request, ForestIndustry? kind, out TimberGrades moved)
         {
+            return Take(request, kind, out moved, out _);
+        }
+
+        internal (float Volume, double Value) Take(float request, ForestIndustry? kind, out TimberGrades moved, out CutLog? picked)
+        {
+            picked = null;
+            moved = default;
+            float total = 0;
+            double price = 0;
+            while (request > 0 && TopIndex(kind) is >= 0 and var index) {
+                float amount = Math.Min(request, Pieces[index].Volume);
+                if (amount <= 0) break;
+                var log = CutLog.Take(ref Pieces, index, amount);
+                picked = log;
+                moved += log.Grades;
+                Grades -= log.Grades;
+                total += amount;
+                price += log.Grades.Total.Value;
+                StoredVolume = Math.Max(0, StoredVolume - amount);
+                Value = Math.Max(0, Value - log.Grades.Total.Value);
+                request -= amount;
+            }
             var eligible = Grades.Select(kind);
             float available = Available(kind);
             float take = Math.Clamp(request, 0, available);
-            moved = eligible.Share(take, available);
-            if (take == 0) return (0, 0);
+            if (take == 0) return (total, price);
+            var share = eligible.Share(take, available);
+            moved += share;
             double availableValue = Math.Clamp(Value - Grades.Total.Value + eligible.Total.Value, 0, Value);
             double value = take >= available ? availableValue : availableValue * take / available;
-            Grades -= moved;
+            Grades -= share;
             StoredVolume = take >= Volume ? 0 : StoredVolume - take;
             Value -= value;
             if (Volume <= 0) { Grades = default; Value = 0; }
-            return (take, value);
+            return (total + take, price + value);
         }
     }
 
@@ -124,7 +166,7 @@ namespace ForesTycoon
         /// Wood arriving at a destination tile: at a sawmill it is sold, elsewhere it goes on (or starts) the stack there.
         /// Returns what the delivery is worth to its carrier: the sale, the wood's value at the estate's own plant, nothing at a stack.
         /// </summary>
-        private double Receive(int tile, float volume, double value, TimberGrades grades = default)
+        private double Receive(int tile, float volume, double value, TimberGrades grades = default, CutLog? piece = null)
         {
             if (volume <= 0) return 0;
             foreach (var mill in Mills)
@@ -145,7 +187,7 @@ namespace ForesTycoon
                 }
             var stack = StackAt(tile);
             if (stack == null) { stack = new TimberStack { Id = nextStackId++, Tile = tile }; Stacks.Add(stack); InvalidateOrderPreviews(); }
-            stack.Add(volume, value, grades);
+            stack.Add(volume, value, grades, piece);
             return 0;
         }
 

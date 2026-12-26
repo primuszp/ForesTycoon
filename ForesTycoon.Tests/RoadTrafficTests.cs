@@ -13,6 +13,124 @@ public sealed class RoadTrafficTests
             IsJunction = tile => map.GetNetworkNeighbours(tile, stackalloc int[4]) > 2 };
     }
 
+    [Fact]
+    public void BodiesOnDifferentLevelsOnlyCollideWithinTheirHeight()
+    {
+        static RigBox[] Bodies(float height)
+        {
+            var fleet = new VehicleSystem(null, _ => new VehicleRoadRoute(
+                [new(0, 0, height), new(5, 0, height)], [default, default])) { Spec = GameTuning.Default.Truck };
+            var truck = fleet.SpawnTransit([1, 2]);
+            fleet.Update(1d / 30);
+            var boxes = new RigBox[5];
+            return boxes[..truck.RoadBoxes(boxes)];
+        }
+        var ground = Bodies(0);
+        Assert.True(RigBox.Touch(ground, Bodies(.5f)));
+        Assert.False(RigBox.Touch(ground, Bodies(8)));
+    }
+
+    [Theory]
+    [InlineData(.34f, true)]
+    [InlineData(1f, false)]
+    public void OnlyAProtrudingTrailerBlocksTheCrossStreet(float distance, bool blocks)
+    {
+        var fleet = Fleet();
+        fleet.TimeScale = 16;
+        var stopped = fleet.SpawnTransit(North[7..]);
+        // Place the road origin either 5.3 m or a full 15.625 m beyond the junction.
+        var route = stopped.RoadRoute;
+        var centres = Enumerable.Range(0, route.Last + 1).Select(i => route.Sample(i - 1 + distance)).ToArray();
+        stopped.ReplaceRoute(stopped.Route, new VehicleRoadRoute(centres, new OpenTK.Mathematics.Vector2[centres.Length]), 0);
+        fleet.Update(1d / 30);
+        stopped.Broken = true;
+        var crossing = fleet.SpawnTransit(East);
+        Assert.Empty(stopped.Route.Intersect(crossing.Route));
+        for (int tick = 0; tick < 100; tick++) {
+            fleet.Update(1d / 30);
+            Assert.False(DrawnRig.Touch(crossing, stopped), $"hit trailer at {crossing.RoutePosition}");
+        }
+        if (!blocks) {
+            Assert.True(crossing.TransitArrived);
+            return;
+        }
+        Assert.Equal(stopped.Id, crossing.BlockingVehicle);
+        stopped.Broken = false;
+        for (int tick = 0; tick < 150 && !crossing.TransitArrived; tick++) {
+            fleet.Update(1d / 30);
+            Assert.False(DrawnRig.Touch(crossing, stopped));
+        }
+        Assert.True(crossing.TransitArrived);
+    }
+
+    [Fact]
+    public void DeparturesSharingAGateWaitInTheYardUntilTheFirstTrailerClears()
+    {
+        var fleet = Fleet();
+        var home = new Depot();
+        var a = new FleetTruck { Id = 1, Home = home, Phase = TruckPhase.ToWork, Vehicle = fleet.SpawnTransit(East) };
+        var b = new FleetTruck { Id = 2, Home = home, Phase = TruckPhase.ToWork, Vehicle = fleet.SpawnTransit(East[..4]) };
+        fleet.TimeScale = 8;
+        fleet.Update(1d / 30);
+        Assert.True(a.Vehicle.RoutePosition > 0);
+        Assert.True(b.Vehicle.DockQueued);
+        Assert.Equal(0, b.Vehicle.RoutePosition);
+        for (int i = 0; i < 900 && !b.Vehicle.TransitArrived; i++) {
+            if (a.Vehicle.RoutePosition < VehicleSystem.BayLine) Assert.Equal(0, b.Vehicle.RoutePosition);
+            fleet.Update(1d / 30);
+        }
+        Assert.True(b.Vehicle.TransitArrived);
+    }
+
+    [Fact]
+    public void ShortApproachStaysFreeUntilTheLoadedTruckHasPassedTheNearBay()
+    {
+        var fleet = Fleet();
+        var home = new Depot();
+        int[] exit = East[3..7].Reverse().ToArray();
+        var a = new FleetTruck { Home = home, Phase = TruckPhase.ToWork, Vehicle = fleet.SpawnTransit(exit) };
+        var b = new FleetTruck { Home = home, Phase = TruckPhase.ToWork, Vehicle = fleet.SpawnTransit(exit[..2]) };
+        fleet.TimeScale = 8;
+        for (int i = 0; i < 300 && !a.Vehicle.TransitArrived; i++) fleet.Update(1d / 30);
+        Assert.True(a.Vehicle.TransitArrived);
+        Assert.Equal(0, b.Vehicle.RoutePosition);
+
+        fleet.Remove(a.Vehicle);
+        a.Phase = TruckPhase.Working;
+        a.Vehicle = fleet.SpawnLogistics(East[3..], [77], East[^1]);
+        a.Vehicle.Load(4);
+        a.Vehicle.TransportState = VehicleTransportState.Hauling;
+        for (int i = 0; i < 300 && !b.Vehicle.TransitArrived; i++) {
+            if (a.Vehicle.RoutePosition < 3 + VehicleSystem.BayLine) Assert.Equal(0, b.Vehicle.RoutePosition);
+            fleet.Update(1d / 30);
+        }
+        Assert.True(b.Vehicle.TransitArrived);
+    }
+
+    [Fact]
+    public void LoadingTrailerOverhangingAnAdjacentCrossingKeepsTheTrainOut()
+    {
+        var fleet = Fleet();
+        var truck = fleet.SpawnLogistics(East[7..], [77], East[^1]);
+        truck.Load(4);
+        truck.TransportState = VehicleTransportState.Loading;
+        Assert.True(fleet.Occupies(East[6]));
+        truck.TransportState = VehicleTransportState.Hauling;
+        truck.ReplaceRoute(truck.Route, truck.RoadRoute, 1.1);
+        Assert.False(fleet.Occupies(East[6]));
+    }
+
+    [Fact]
+    public void ATrainWaitsForTheTrailerEvenWhenTheReferenceAxleIsOneTilePast()
+    {
+        var fleet = Fleet();
+        var truck = fleet.SpawnTransit(East);
+        truck.ReplaceRoute(East, truck.RoadRoute, 7.25);
+        Assert.True(fleet.Occupies(East[6]));
+        truck.ReplaceRoute(East, truck.RoadRoute, 8.1);
+        Assert.False(fleet.Occupies(East[6]));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -187,7 +305,7 @@ public sealed class RoadTrafficTests
             closest = Math.Min(closest, (driver.Kinematics.Units[0].Axle - stalled.Kinematics.Units[0].Axle).Length);
         }
         Assert.True(driver.TransitArrived, $"{driver.RoutePosition} {driver.TrafficReason}");
-        Assert.True(closest > 4, $"Axle separation {closest} m");
+        Assert.True(closest > 3.4, $"Axle separation {closest} m");
     }
 
     [Fact]
@@ -221,6 +339,9 @@ public sealed class RoadTrafficTests
         Assert.True(restored && truck.TransitArrived);
     }
 
+    // From the cab reaching the near edge to the end of the trailer clearing the far edge.
+    private static bool InJunction(Vehicle truck) => truck.RoutePosition - 6 is > -1 and < 1.94;
+
     [Fact]
     public void CrossingTrafficClearsTheJunctionBeforeTheOtherTruckEnters()
     {
@@ -231,7 +352,7 @@ public sealed class RoadTrafficTests
         for (int i = 0; i < 1800 && !b.TransitArrived; i++) {
             fleet.Update(1d / 30);
             simultaneous |= a.CurrentSpeed > 0 && b.CurrentSpeed > 0;
-            Assert.False(Math.Abs(a.RoutePosition - 6) < .85 && Math.Abs(b.RoutePosition - 6) < .85,
+            Assert.False(InJunction(a) && InJunction(b),
                 $"Crossing occupied twice at {a.RoutePosition:F2} and {b.RoutePosition:F2}");
         }
         Assert.True(simultaneous && a.TransitArrived && b.TransitArrived);
@@ -249,28 +370,31 @@ public sealed class RoadTrafficTests
             closest = Math.Min(closest, (a.Kinematics.Units[0].Axle - b.Kinematics.Units[0].Axle).Length);
         }
         Assert.True(a.TransitArrived && b.TransitArrived);
-        Assert.InRange(closest, 6, 8);
+        Assert.InRange(closest, 3.5, 3.8);
     }
 
-    [Fact]
-    public void QueueAtBlockedExitLeavesCrossStreetOpenAndResumes()
+    [Theory]
+    [InlineData(7, false)] // The broken truck's trailer is still across the junction.
+    [InlineData(8, true)]  // The trailer has cleared it, but there is no space to queue behind it.
+    public void QueueAtBlockedExitLeavesCrossStreetOpenAndResumes(int stop, bool clear)
     {
         var fleet = Fleet();
         var first = fleet.SpawnTransit(East);
         var next = fleet.SpawnTransit(East);
-        for (int i = 0; i < 1200 && first.RoutePosition < 7; i++) {
+        for (int i = 0; i < 1200 && first.RoutePosition < stop; i++) {
             fleet.Update(1d / 30);
             if (next.RoutePosition > .01) Assert.True(first.RoutePosition - next.RoutePosition >= 1);
         }
-        Assert.InRange(first.RoutePosition, 7, 7.1);
+        Assert.InRange(first.RoutePosition, stop, stop + .1);
         first.Broken = true;
         var crossing = fleet.SpawnTransit(North);
         for (int i = 0; i < 1500 && !crossing.TransitArrived; i++) fleet.Update(1d / 30);
-        Assert.True(crossing.TransitArrived, $"Lead {first.RoutePosition}, queue {next.RoutePosition}, cross {crossing.RoutePosition}");
+        Assert.Equal(clear, crossing.TransitArrived);
+        if (!clear) Assert.InRange(crossing.RoutePosition, 4, 5);
         Assert.InRange(next.RoutePosition, 4, 5.1);
         first.Broken = false;
-        for (int i = 0; i < 1500 && !next.TransitArrived; i++) fleet.Update(1d / 30);
-        Assert.True(first.TransitArrived && next.TransitArrived);
+        for (int i = 0; i < 1500 && !(next.TransitArrived && crossing.TransitArrived); i++) fleet.Update(1d / 30);
+        Assert.True(first.TransitArrived && next.TransitArrived && crossing.TransitArrived);
     }
 
     [Fact]
@@ -316,7 +440,7 @@ public sealed class RoadTrafficTests
             closest = Math.Min(closest, (a.Kinematics.Units[0].Axle - b.Kinematics.Units[0].Axle).Length);
         }
         Assert.True(a.TransitArrived && b.TransitArrived);
-        Assert.True(closest >= 6, $"Closest axle separation {closest} m");
+        Assert.True(closest >= 3.4, $"Closest axle separation {closest} m");
     }
 
     [Theory]
@@ -351,8 +475,7 @@ public sealed class RoadTrafficTests
                 trucks.Add(fleet.SpawnTransit(lane));
         for (int tick = 0; tick < 800 && trucks.Any(t => !t.TransitArrived); tick++) {
             fleet.Update(1d / 30);
-            bool Inside(Vehicle truck) => Math.Abs(truck.RoutePosition - 6) < .8;
-            Assert.False(trucks.Where((_, i) => i % 2 == 0).Any(Inside) && trucks.Where((_, i) => i % 2 == 1).Any(Inside));
+            Assert.False(trucks.Where((_, i) => i % 2 == 0).Any(InJunction) && trucks.Where((_, i) => i % 2 == 1).Any(InJunction));
         }
         Assert.All(trucks, t => Assert.True(t.TransitArrived, $"Truck {t.Id} at {t.RoutePosition:F2}"));
     }

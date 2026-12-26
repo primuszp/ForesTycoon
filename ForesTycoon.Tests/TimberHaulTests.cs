@@ -209,7 +209,7 @@ public sealed class TimberHaulTests
     {
         using var world = Estate();
         // A second designated stand sits right beside the depot road, closer to the processor.
-        const int otherTile = 99;
+        const int otherTile = 51;
         world.Forest.IndividualTrees.Create(otherTile, new ForestStand(ForestSpecies.Oak,75,.7f,1),
             world.Forest.ForestYear,42,authoredCount:12);
         world.QueueHarvestForest(otherTile);

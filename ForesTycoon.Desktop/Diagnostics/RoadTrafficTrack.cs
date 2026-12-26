@@ -31,7 +31,7 @@ internal static class RoadTrafficTrack
             var placed = new WorkResult<bool>();
             SimulationWork.Complete(l.PlaceMillWork(paper, placed, ForestIndustry.PaperMill));
             Require(placed.Value, "Papírgyár");
-            Require(l.PlaceDepot(At(0, 3)), "Nyugati gépudvar");
+            Require(l.PlaceDepot(At(0, 2)), "Nyugati gépudvar");
             l.AddFleetVehicle(l.Depots[0], FleetVehicleType.Truck);
             Require(l.PlaceDepot(At(5, 0)), "Északi gépudvar");
             l.AddFleetVehicle(l.Depots[1], FleetVehicleType.Truck);

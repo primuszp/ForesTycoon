@@ -15,6 +15,32 @@ public sealed class OwnModelTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ServiceTyresStayRoundAndOnTheGroundAsTheLoadedBodySettles(bool fire)
+    {
+        const float metre = WorldScale.MetresToWorld;
+        ServiceCar car = fire ? new FireTruck { Water = 8 } : new Forester();
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
+        Assert.True(map.TryGetTileCenter(100, out var centre));
+        var axle = car.RearAxle(centre, Vector3.UnitX);
+        car.Ride = new(car.Profile, axle.Axle, axle.Yaw);
+        car.Ride.UpdateSuspension(map, axle, 1d / 30, car.EmptyMass, car.Mass, null, 0);
+        var (body, pose) = RigVisualPose.ServiceFrames(car, centre, Vector3.UnitX, (_, _) => 0);
+        Assert.Equal(centre.X, body.Row3.X, 4);
+        if (fire) Assert.True(body.Row3.Z < 0);
+        string name = fire ? "fire-truck" : "forester-car";
+        var scale = fire ? Matrix4.CreateScale(4.5f * metre, 1.3f * metre, 3.2f * metre) : Matrix4.CreateScale(metre);
+        foreach (double travel in new[] { 0, .47, 1.2 }) {
+            var mesh = DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads,
+                () => RigRenderer.ServiceWheels(name, scale, car, pose, travel));
+            Assert.NotEmpty(mesh);
+            Assert.InRange(mesh.Min(p => p.Position.Z), -.002f, .002f);
+            Assert.InRange(Math.Abs(mesh.Max(p => p.Position.Z) - 2 * car.Profile.Axles[0].Radius * metre), 0, .002);
+        }
+    }
+
+    [Theory]
     [MemberData(nameof(Models))]
     public void EveryModelIsClosedSoNoCameraLooksIntoIt(string model)
     {
@@ -36,11 +62,11 @@ public sealed class OwnModelTests
     [Theory]
     [InlineData("Models/rail-engine.glb", 1f)]
     [InlineData("Models/rail-wagon.glb", 1f)]
-    [InlineData("Licensed/locomotive_002.glb", .0517f)]
-    [InlineData("Licensed/train_platform_003.glb", .0517f)]
+    [InlineData("Licensed/locomotive_002.glb", RailwayRenderer.BoughtScale)]
+    [InlineData("Licensed/train_platform_003.glb", RailwayRenderer.BoughtScale)]
     public void WheelsRollOnTheRailUnderBogiesThatFollowTheCurve(string file, float scale)
     {
-        string path = Path.Combine(AppContext.BaseDirectory, "Assets", file);
+        string path = ContentFiles.Find("Assets/" + file);
         if (!File.Exists(path)) return; // the bought models are not in the repository
         var shape = Matrix4.CreateRotationX(MathF.PI / 2) * Matrix4.CreateScale(scale);
         using var car = new RailCar(path, shape);
@@ -49,11 +75,14 @@ public sealed class OwnModelTests
 
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
         using var terrain = new Terrain(map, deferGeometry: true);
-        var track = new RailwayTrack(terrain, [136, 152, 153]);
-        var pose = track.Train(1).Wagon;
+        var track = new RailwayTrack(terrain, [104, 120, 136, 152, 153, 154, 155]);
+        float stretch = scale == 1 ? 1 : RailwayRenderer.BoughtStretch;
+        // Centre the wagon on the bend for each consist length.
+        var pose = track.Train(scale == 1 ? 3.3 : 3.65, stretch).Wagon;
+        Assert.Equal(stretch, pose.Stretch);
         Assert.True(Vector3.Dot(pose.Front.Row0.Xyz.Normalized(), pose.Rear.Row0.Xyz.Normalized()) < .999f, "the bogies turn apart on the curve");
         Assert.True(Vector3.Dot(pose.Front.Row0.Xyz.Normalized(), pose.Body.Row0.Xyz.Normalized()) < .9999f, "a bogie turns under its body");
-        float tile = terrain.TileWidth, step = .006f * tile;
+        float step = .006f * DioramaScale.RailUnit;
         var before = Pose(pose with { Distance = 0 });
         var after = Pose(pose with { Distance = step });
         for (int n = 0; n < car.Gears.Length; n++)

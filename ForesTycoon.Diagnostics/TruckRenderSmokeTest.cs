@@ -72,7 +72,7 @@ namespace ForesTycoon
                     road.GetPose(truck.RoutePosition, out var center, out var forward, out _, out _);
                     road.GetPose(truck.RoutePosition, out _, out _, out var left, out var up);
                     float articulation = VehicleRenderer.Articulation(road, truck.RoutePosition, center, forward, left, up,
-                        DioramaScale.Truck(VehicleRenderer.ModelWidth)).Yaw;
+                        VehicleRenderer.Geometry.RoadScale).Yaw;
                     Console.WriteLine($"loaded-bend: position={truck.RoutePosition:F2}, articulation={articulation * 180 / MathF.PI:F1}°");
                     // Turning left (+Y), the trailer lags behind: it points right of the tractor (negative yaw).
                     if (VehicleRenderer.ModelArticulated && !(articulation < -0.05f))
@@ -87,7 +87,7 @@ namespace ForesTycoon
                 }
                 {
                     // Over a crest and through a dip the trailer must pitch so its wheels stay on the road.
-                    VehicleRenderer.TruckScale = DioramaScale.Truck(VehicleRenderer.ModelWidth);
+                    VehicleRenderer.TruckScale = VehicleRenderer.Geometry.RoadScale;
                     foreach (var (name, z) in new[] { ("crest", -2.5f), ("dip", 2.5f) })
                     {
                         // Level approach, then the crest/dip tile, then level again; the whole trailer stays on built road.
@@ -145,7 +145,7 @@ namespace ForesTycoon
         {
             string path = VehicleRenderer.ModelPath();
             using ITruckModel model = path.EndsWith("-textured.glb", StringComparison.Ordinal) ? new TexturedTruckModel(path) : GlbTruckModel.Load(path);
-            float scale = DioramaScale.Truck(model.Width);
+            float scale = model.Geometry.RoadScale;
             Console.WriteLine($"Physical rig model: {Path.GetFileName(path)}, wheel radius={model.WheelRadius:F3}, fifth-wheel height={model.KingpinHeight:F3}, scale={scale:F3}");
             foreach (bool crest in new[] { true, false }) {
                 float Height(float x, float y) => (crest ? -1 : 1) * Math.Abs(x) * .3f + y * .08f;

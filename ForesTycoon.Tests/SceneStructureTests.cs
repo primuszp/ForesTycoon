@@ -5,7 +5,7 @@ namespace ForesTycoon.Tests;
 [SpeciesBook]
 public sealed class SceneStructureTests
 {
-    /// <summary>A road across a generated map, then a mill and a depot on dry 2×2 spots beside it.</summary>
+    /// <summary>A road across a generated map, then a mill and a depot on dry spots beside it.</summary>
     private static RuleProject Scene(out int depot, out int mill)
     {
         var project = GameWorld.DefaultRuleProject();
@@ -21,11 +21,11 @@ public sealed class SceneStructureTests
             .OrderByDescending(r => r.End - r.Start).First();
         project.World.Roads.Add(new RoadSegment { From = column * rows + start, To = column * rows + end, Surface = "Macadam" });
         using var withRoad = WorldLoader.CreateProject(project);
-        var spots = Enumerable.Range(0, rows * rows).Where(t => withRoad.Map.TryGetSawmillFootprint(t, out var f, out _)
+        var spots = Enumerable.Range(0, rows * rows).Where(t => withRoad.Map.TryGetBuildingFootprint(t, Depot.Side, out var f, out _)
             && f.All(x => !withRoad.Map.IsRoadTile(x)) && withRoad.Map.FindRoadDocks(f).Count > 0).ToList();
         Assert.NotEmpty(spots);
         depot = spots[0];
-        withRoad.Map.TryGetSawmillFootprint(depot, out var taken, out _);
+        withRoad.Map.TryGetBuildingFootprint(depot, Depot.Side, out var taken, out _);
         // A mill needs no road dock to be placed; any free dry spot away from the depot will do.
         mill = Enumerable.Range(0, rows * rows).First(t => withRoad.Map.TryGetSawmillFootprint(t, out var f, out _)
             && f.All(x => !withRoad.Map.IsRoadTile(x)) && !f.Intersect(taken).Any());
@@ -81,7 +81,7 @@ public sealed class SceneStructureTests
         using var world = WorldLoader.CreateProject(project);
         Assert.Empty(world.SceneProblems);
         Assert.Equal(6, world.Logistics.Machines.Count); Assert.Equal(3, world.Logistics.Trucks.Count);
-        int next = Enumerable.Range(0, world.Map.Tiles.Count).First(t => world.Map.TryGetSawmillFootprint(t, out _, out _));
+        int next = Enumerable.Range(0, world.Map.Tiles.Count).First(t => world.Map.TryGetBuildingFootprint(t, Depot.Side, out _, out _));
         world.QueuePlaceDepot(next);
         world.ContinueCommands(1); // Save must finish this begun construction at its command boundary.
         using var save = new MemoryStream(); world.AtTickBoundary(() => world.Save(save));

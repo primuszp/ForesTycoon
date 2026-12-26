@@ -13,7 +13,7 @@ namespace ForesTycoon.OpenGl
             private int texture, revision = -1;
             internal void Use(ForestShaderFrame frame)
             {
-                if (revision == frame.RevealRevision && texture != 0) return;
+                if (texture != 0 && (frame.Reveal == null || revision == frame.RevealRevision)) return;
                 GL.ActiveTexture(TextureUnit.Texture0 + RevealUnit);
                 if (texture == 0) {
                     texture = GL.GenTexture();
@@ -27,10 +27,14 @@ namespace ForesTycoon.OpenGl
                 }
                 GL.BindTexture(TextureTarget.Texture2D, texture);
                 GL.PixelStore(PixelStoreParameter.UnpackAlignment, 1);
-                GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.R8, frame.RevealColumns, frame.RevealRows, 0, PixelFormat.Red, PixelType.UnsignedByte, frame.Reveal);
+                // Even with the canopy effect off, the linked sampler needs a complete texture.
+                if (frame.Reveal == null)
+                    GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.R8, 1, 1, 0, PixelFormat.Red, PixelType.UnsignedByte, new byte[1]);
+                else
+                    GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.R8, frame.RevealColumns, frame.RevealRows, 0, PixelFormat.Red, PixelType.UnsignedByte, frame.Reveal);
                 GL.PixelStore(PixelStoreParameter.UnpackAlignment, 4);
                 GL.ActiveTexture(TextureUnit.Texture0);
-                revision = frame.RevealRevision;
+                revision = frame.Reveal == null ? -1 : frame.RevealRevision;
             }
         }
 
@@ -45,6 +49,7 @@ namespace ForesTycoon.OpenGl
         private int coverage;
         private float[] spring;
         private readonly OpenGlForestStateBinding binding;
+        private readonly RevealTexture revealTexture;
 
         internal OpenGlForestUniforms(int program)
         {
@@ -59,7 +64,10 @@ namespace ForesTycoon.OpenGl
             revealULocation = GlProgram.Uniform(program, "forest_reveal_u");
             revealVLocation = GlProgram.Uniform(program, "forest_reveal_v");
             int reveal = GlProgram.Uniform(program, "forest_reveal");
-            if (reveal >= 0) GL.Uniform1(reveal, RevealUnit);
+            if (reveal >= 0) {
+                GL.Uniform1(reveal, RevealUnit);
+                revealTexture = RevealTexture.Current;
+            }
             // Even inactive samplers must use a unit distinct from sampler2D/Array.
             int sampler = GlProgram.Uniform(program, "forest_state");
             if (sampler >= 0) {
@@ -106,7 +114,7 @@ namespace ForesTycoon.OpenGl
                 GL.Uniform3(viewLocation, toward); GL.Uniform3(revealULocation, frame.RevealU); GL.Uniform3(revealVLocation, frame.RevealV);
                 view = toward; revealU = frame.RevealU; revealV = frame.RevealV;
             }
-            if (thin) RevealTexture.Current.Use(frame);
+            revealTexture?.Use(frame);
             binding?.Use(stateTexture);
         }
     }

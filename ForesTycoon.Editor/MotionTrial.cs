@@ -77,8 +77,11 @@ internal sealed class MotionTrial : IDisposable
             if (Rig is { } rig) {
                 SteeringLimit = rig.Profile.EquivalentSteerLimit * 180 / Math.PI;
                 steering.Add((float)(rig.Steer * 180 / Math.PI));
-                if (Math.Abs(rig.Steer) > rig.Profile.EquivalentSteerLimit * .999) Note("A kormány vagy a csukló a végállásán van: nagyobb szög vagy nagyobb ív kell.");
-                if (Motion is (TrialMotion.Curve or TrialMotion.SCurve or TrialMotion.Slope) && !OnRoad(rig)) Note("Egy kerék lefut a pályáról: rövidebb tengelytáv vagy nagyobb kormányszög kell.");
+                // Full lock while parking at the pile is a normal manoeuvre.
+                if (Motion is TrialMotion.Curve or TrialMotion.SCurve or TrialMotion.Slope) {
+                    if (rig.JointLimited || Math.Abs(rig.Steer) > rig.Profile.EquivalentSteerLimit * .999) Note("A kormány vagy a csukló a végállásán van: nagyobb szög vagy nagyobb ív kell.");
+                    if (!OnRoad(rig)) Note("Egy kerék lefut a pályáról: rövidebb tengelytáv vagy nagyobb kormányszög kell.");
+                }
             }
             if (Machine is { PathBlocked: true } || Vehicle?.SteeringBlockedReason != null) Note("A jármű elakadt, nem fér be a kanyarba.");
             if (Time >= Longest || tick > 0 && Done) break;
@@ -142,7 +145,7 @@ internal sealed class MotionTrial : IDisposable
         TrialMotion.Loading => Machine.State != ForestMachineState.Loading,
         TrialMotion.Unloading => Machine.State != ForestMachineState.Unloading,
         TrialMotion.Felling => Machine.State != ForestMachineState.Felling,
-        _ when Kind == Train => Rails.Returning,
+        _ when Kind == Train => Rails.Returning == loaded,
         _ when Kind == Truck => Vehicle == null || Vehicle.TransportState is VehicleTransportState.Loading or VehicleTransportState.Unloading,
         _ => Machine.State != ForestMachineState.Driving };
 
@@ -161,7 +164,7 @@ internal sealed class MotionTrial : IDisposable
     {
         world?.Dispose(); world = null; tick = 0; Generation++;
         bool slope = Motion == TrialMotion.Slope;
-        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, v) => 4 + (slope ? Math.Clamp(v - 5, 0, 5) : 0));
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, v) => 4 + (slope ? Math.Clamp(v - 6, 0, 5) : 0));
         world = rules.World(map, tuning);
         try {
             world.Forest.Clear();
@@ -256,7 +259,7 @@ internal sealed class MotionTrial : IDisposable
         Rail(logistics.PlanStation(84, landing)); Rail(logistics.PlanStation(197, mill));
         if (Motion == TrialMotion.Switch) { Rail(logistics.PlanTrack(150, 147)); Rail(logistics.PlanStation(147, branch)); }
         if (loaded) fill(logistics.StackAt(Rails.From), logistics.TrainCapacity(Rails));
-        else Rails.Returning = true;
+        else { Rails.Position = Rails.Tiles.Length - 1; Rails.Returning = true; }
         Rails.Running = true;
     }
 

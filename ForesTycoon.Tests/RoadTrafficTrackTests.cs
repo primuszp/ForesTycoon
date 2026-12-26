@@ -49,7 +49,8 @@ public sealed class RoadTrafficTrackTests
         }
 
         double original = Run(12, false), three = Run(3, true), twelve = Run(12, true);
-        Assert.True(twelve >= Math.Max(original, three) + Vehicle.StandardCapacity,
+        // The default loading.depart rule releases a full truck within one litre of capacity.
+        Assert.True(twelve >= Math.Max(original, three) + Vehicle.StandardCapacity - .001,
             $"Single access {original}, expanded with 3 trucks {three}, with 12 trucks {twelve}");
     }
 
@@ -61,9 +62,15 @@ public sealed class RoadTrafficTrackTests
     [InlineData(4, true, 12)]
     [InlineData(16, true, 12)]
     [InlineData(16, false, 20)] // Detours planned in a bay have to turn the rig as well.
-    public void CrowdedTrackKeepsServingBothMillsThroughALongRun(int pace, bool expanded, int count)
+    [InlineData(16, true, 12, true)]
+    [InlineData(16, false, 20, true)]
+    public void CrowdedTrackKeepsServingBothMillsThroughALongRun(int pace, bool expanded, int count, bool measured = false)
     {
         using var world = RoadTrafficTrack.Create();
+        if (measured) {
+            using var model = VehicleRenderer.LoadModel(VehicleRenderer.ModelPath());
+            world.VehicleState.TruckModel = model.Geometry;
+        }
         world.QueueTuning(new Dictionary<string, double> { ["VehicleTimeScale"] = pace });
         world.ExecutePendingCommands();
         var logistics = world.Logistics;
@@ -94,7 +101,7 @@ public sealed class RoadTrafficTrackTests
         Assert.Equal(timber, Timber(), 1);
     }
 
-    // A truck is drawn two tiles long: the next one waits behind its trailer, at the bays as well.
+    // The next truck waits behind the trailer, including at the bays.
     [Theory]
     [InlineData(1000)]
     [InlineData(0)] // the landings run empty and rigs stand there waiting for wood
@@ -125,11 +132,13 @@ public sealed class RoadTrafficTrackTests
 
     private static bool Touch(Vehicle a, Vehicle b)
     {
+        Span<RigBox> first = stackalloc RigBox[5], second = stackalloc RigBox[5];
+        if (RigBox.Touch(first[..a.RoadBoxes(first)], second[..b.RoadBoxes(second)])) return true;
         foreach (var one in Boxes(a))
             foreach (var other in Boxes(b))
-                if (!Apart(one, other) && !Apart(other, one)) return true;
+                if (one.Touches(other)) return true;
         return false;
-        static IEnumerable<(PlanPoint Centre, double Yaw, double Length, double Width)> Boxes(Vehicle v)
+        static IEnumerable<RigBox> Boxes(Vehicle v)
         {
             var profile = v.Kinematics.Profile;
             for (int unit = 0; unit < v.Kinematics.Units.Count; unit++) {
@@ -137,15 +146,8 @@ public sealed class RoadTrafficTrackTests
                 double rear = axles.Min(x => x.X - x.Radius), front = axles.Max(x => x.X + x.Radius);
                 var (axle, yaw) = v.Kinematics.Units[unit];
                 if (unit > 0) front = profile.Trailers[unit - 1].Length;
-                yield return (axle + PlanPoint.Forward(yaw) * ((rear + front) / 2), yaw, front - rear, axles[0].Track);
+                yield return RigBox.At(axle, yaw, front, rear, axles[0].Track);
             }
-        }
-        static bool Apart((PlanPoint Centre, double Yaw, double Length, double Width) a, (PlanPoint Centre, double Yaw, double Length, double Width) b)
-        {
-            PlanPoint f = PlanPoint.Forward(a.Yaw), l = PlanPoint.Left(a.Yaw), d = b.Centre - a.Centre;
-            double c = Math.Abs(Math.Cos(a.Yaw - b.Yaw)), s = Math.Abs(Math.Sin(a.Yaw - b.Yaw));
-            return Math.Abs(d.Dot(f)) >= (a.Length + b.Length * c + b.Width * s) / 2 ||
-                Math.Abs(d.Dot(l)) >= (a.Width + b.Length * s + b.Width * c) / 2;
         }
     }
 

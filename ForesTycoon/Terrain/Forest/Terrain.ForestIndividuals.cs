@@ -30,6 +30,7 @@ namespace ForesTycoon
             internal float ScaleDeviation, MaxRate;
             internal ulong TerrainVersion, Generation, ForestRevision, EditRevision;
             internal double AnchorYear;
+            internal ForestLod Detail;
             internal double NextStageYear;
             internal bool Initialized;
             internal bool UploadSuppressed;
@@ -677,6 +678,7 @@ namespace ForesTycoon
                     if (individualForestChunks.TryGetValue((chunk, level), out var cached) && cached.Coverage == null &&
                         !ReferenceEquals(cached, geometry) && IsFresh(cached, chunk, forest, graphics))
                     { basis = cached; break; }
+            geometry.Detail = lod;
             geometry.AnchorYear = basis?.AnchorYear ?? forest.ForestYear;
             geometry.UploadSuppressed = false;
             // Re-anchor resident dimensions, colour and growth rates periodically. The previous
@@ -1067,7 +1069,7 @@ namespace ForesTycoon
             if (part == 0 && geometry.Cuts.Count > 0)
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
                     foreach (var cut in geometry.Cuts) {
-                        if (geometry.HiddenTiles.Contains(cut.Span.Tile)) continue;
+                        if (cut.Stump.Felled.Id == 0 || geometry.HiddenTiles.Contains(cut.Span.Tile)) continue;
                         var stump = cut.Stump;
                         DrawStump(ForestIndividualGenerator.IndividualStem(tiles[cut.Span.Tile], stump.Felled, stump.FelledYear, ContactPoint), (float)stump.DecayProgress);
                     }

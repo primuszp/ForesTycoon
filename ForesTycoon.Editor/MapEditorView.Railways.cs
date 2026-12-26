@@ -151,7 +151,7 @@ internal sealed partial class MapEditorView
             DrawTrain(draw, line);
             if (!lit) continue;
             FootprintOutline(draw, line.To, EditorStyle.TextBright, 3);
-            if (world.Logistics.SupplyYard(line.From) != null) FootprintOutline(draw, line.From, EditorStyle.TextBright, 3);
+            if (world.Logistics.SupplyYard(line.From) != null) FootprintOutline(draw, line.From, EditorStyle.TextBright, 3, world.Logistics.DepotAt(line.From) == null ? 2 : Depot.Side);
         }
         foreach (var stack in world.Logistics.Stacks) {
             Vec2 p = TileCentre(stack.Tile);

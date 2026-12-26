@@ -1,10 +1,10 @@
 namespace ForesTycoon.Tests;
 
-// Tiles are u * 16 + v. The road runs along v = 2, the depot covers (4..5, 3..4) and the plant (12..13, 3..4).
+// Tiles are u * 16 + v. The road runs along v = 2, the depot covers (3..5, 3..5) and the plant (12..13, 3..4).
 [SpeciesBook]
 public sealed class DepotTrainTests
 {
-    private const int Depot = 67, Plant = 195, Landing = 99;
+    private const int Depot = 51, Plant = 195, Landing = 99;
     private static readonly int[] Track = [100, 116, 132, 148, 164, 180];
 
     private static GameWorld Estate(ForestIndustry kind)

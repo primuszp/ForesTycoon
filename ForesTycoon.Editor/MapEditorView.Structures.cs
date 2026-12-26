@@ -36,10 +36,10 @@ internal sealed partial class MapEditorView
 
     private Vec2 TileCentre(int tile) => mapGeometry.At + new Vec2(tile / mapGeometry.Rows + .5f, tile % mapGeometry.Rows + .5f) * mapGeometry.Cell;
 
-    private void FootprintOutline(ImDrawListPtr draw, int tile, uint colour, float thickness = 2)
+    private void FootprintOutline(ImDrawListPtr draw, int tile, uint colour, float thickness = 2, int side = 2)
     {
         Vec2 min = mapGeometry.At + new Vec2(tile / mapGeometry.Rows, tile % mapGeometry.Rows) * mapGeometry.Cell;
-        draw.AddRect(min, min + new Vec2(2, 2) * mapGeometry.Cell, colour, 2, ImDrawFlags.None, thickness);
+        draw.AddRect(min, min + new Vec2(side, side) * mapGeometry.Cell, colour, 2, ImDrawFlags.None, thickness);
     }
 
     private void DrawNetworkTile(GameWorld world, ImDrawListPtr draw, int tile)
@@ -95,9 +95,10 @@ internal sealed partial class MapEditorView
         foreach (int tile in world.Map.RoadTiles) DrawNetworkTile(world, draw, tile);
         foreach (int tile in world.Map.SkidTrailTiles) DrawNetworkTile(world, draw, tile);
         void Building(int tile, GameIcon icon, uint colour, bool target = false) {
-            FootprintOutline(draw, tile, colour, target ? 4 : 2);
+            int side = icon == GameIcon.Depot ? Depot.Side : 2;
+            FootprintOutline(draw, tile, colour, target ? 4 : 2, side);
             if (cell >= 10)
-                GameIcons.Draw(draw, icon, TileCentre(tile) - new Vec2(cell * .32f), cell * 1.64f, EditorStyle.U(1, 1, 1));
+                GameIcons.Draw(draw, icon, TileCentre(tile) + new Vec2(cell * ((side - 1) * .5f - .82f)), cell * 1.64f, EditorStyle.U(1, 1, 1));
         }
         foreach (var mill in world.Logistics.Mills)
             Building(mill.TileId, GameIcon.Sawmill, EditorStyle.Selection, mill.AcceptsWood && railwayStart >= 0);
@@ -173,7 +174,7 @@ internal sealed partial class MapEditorView
             for (int i = 0; i < scene.World.Sawmills.Count; i++)
                 if (highlighted == "mill:" + i) FootprintOutline(draw, scene.World.Sawmills[i], hot, 3);
             for (int i = 0; i < scene.World.Depots.Count; i++)
-                if (highlighted == "depot:" + i) FootprintOutline(draw, scene.World.Depots[i], hot, 3);
+                if (highlighted == "depot:" + i) FootprintOutline(draw, scene.World.Depots[i], hot, 3, Depot.Side);
         }
         DrawRailways(world, draw);
         if (ImGui.IsKeyPressed(ImGuiKey.Escape) || ImGui.IsMouseClicked(ImGuiMouseButton.Right)) CancelMapGesture();
@@ -193,7 +194,7 @@ internal sealed partial class MapEditorView
         if (building) {
             problem = structureTool == StructureTool.Depot ? world.Logistics.DepotProblem(hovered) : world.Logistics.MillProblem(hovered);
             bool fits = problem == null;
-            FootprintOutline(draw, hovered, EditorStyle.U(fits ? HudTheme.Good : HudTheme.Bad), 3);
+            FootprintOutline(draw, hovered, EditorStyle.U(fits ? HudTheme.Good : HudTheme.Bad), 3, structureTool == StructureTool.Depot ? Depot.Side : 2);
             ImGui.SetTooltip(fits ? (structureTool == StructureTool.Depot ? "Telephely ide: kattints." : $"{industry.Label()} ide: kattints.")
                 : problem);
         }
@@ -274,7 +275,7 @@ internal sealed partial class MapEditorView
             Tool(StructureTool.Dirt, "Földút", "Olcsó épített út. Esőben a talaj korlátozza.");
             Tool(StructureTool.SkidTrail, "Közelítőnyom", "Az úthálózatból az erdőbe vezető nyom.");
             Tool(StructureTool.Sawmill, "Ipari üzem", "2×2 sík, száraz csempére építhető.");
-            Tool(StructureTool.Depot, "Gépudvar", "Az első telephely adja a kezdő járműparkot. 2×2 hely út mellett.");
+            Tool(StructureTool.Depot, "Gépudvar", "Az első telephely adja a kezdő járműparkot. 3×3 hely út mellett.");
             ImGui.EndTable();
         }
         if (ColourSwatch("Erdei kisvasút", RailColour, structureTool == StructureTool.Railway, "rail-tool"))

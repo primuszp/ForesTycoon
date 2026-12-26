@@ -8,6 +8,99 @@ public sealed class TerrainWeatherGameplayTests(ITestOutputHelper output)
 {
     private sealed record Trip(double Drive, double Cycle, double Fuel, double Grade, double Ground, double Wear);
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public void MachinePullsAwayGraduallyAndBrakesBeforeStopping(bool processor, bool skidder)
+    {
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
+        using var world = new SimulationWorld(map);
+        var fleet = world.Logistics;
+        map.BuildRoadTilePath(34, 210, RoadPaving.Dirt);
+        var machine = new ForestMachine { Id = 1, TuningSource = fleet, Skidder = skidder,
+            Kind = processor ? ForestMachineKind.Harvester : ForestMachineKind.Forwarder,
+            Path = Enumerable.Range(2, 8).Select(u => u * 16 + 2).ToArray(),
+            State = ForestMachineState.Driving, Goal = ForestMachineState.Parked };
+        fleet.Machines.Add(machine);
+        var speeds = new List<double>();
+        for (int i = 0; i < 1800 && !machine.Arrived; i++) {
+            double at = machine.PathPosition;
+            fleet.Update(1d / 30);
+            speeds.Add((machine.PathPosition - at) * fleet.TileMetres * 30);
+        }
+        Assert.True(machine.Arrived);
+        Assert.InRange(speeds[0], .001, .1);
+        Assert.True(speeds.Max() > 2);
+        Assert.InRange(speeds[^2], 0, .35);
+    }
+
+    [Fact]
+    public void RoadTruckUsesWheelLoadsAndLosesTractionOnlyOnUnsealedRoads()
+    {
+        (double Spin, double Distance) Run(bool wet, RoadPaving paving) {
+            var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
+            using var world = new SimulationWorld(map);
+            map.BuildRoadTilePath(34, 210, paving);
+            var fleet = world.Logistics.Vehicles;
+            if (wet) for (int i = 0; i < map.Tiles.Count; i++) {
+                world.Environment.SetWater(i, EnvironmentSystem.WaterStore.Soil, 1000);
+                world.Environment.SetWater(i, EnvironmentSystem.WaterStore.Surface, 80);
+            }
+            var truck = fleet.SpawnTransit(Enumerable.Range(2, 12).Select(u => u * 16 + 2).ToArray());
+            for (int i = 0; i < 180; i++) fleet.Update(1d / (30 * fleet.TimeScale));
+            var rig = truck.Kinematics;
+            Assert.Equal(2 * rig.Profile.Axles.Length, rig.Suspension.Length);
+            return (rig.DriveSlip, truck.Distance);
+        }
+        var dry = Run(false, RoadPaving.Dirt);
+        var mud = Run(true, RoadPaving.Dirt);
+        Assert.True(mud.Spin > dry.Spin);
+        Assert.True(mud.Distance < dry.Distance);
+        Assert.Equal(0, Run(true, RoadPaving.Asphalt).Spin);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WetSoilSpinsTheTyresButPavementAndDryGroundDoNot(bool loaded)
+    {
+        (double Spin, double Metres) Run(bool wet, bool paved) {
+            var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
+            using var world = new SimulationWorld(map);
+            var fleet = world.Logistics;
+            map.BuildRoadTilePath(34, 210, paved ? RoadPaving.Asphalt : RoadPaving.Dirt);
+            fleet.GroundTrafficability = _ => wet ? .25f : 1;
+            var machine = new ForestMachine { Id = 1, Kind = ForestMachineKind.Forwarder, TuningSource = fleet,
+                Path = Enumerable.Range(2, 12).Select(u => u * 16 + 2).ToArray(),
+                State = ForestMachineState.Driving, Goal = ForestMachineState.Parked };
+            if (loaded) machine.Cargo = machine.Capacity;
+            fleet.Machines.Add(machine);
+            for (int i = 0; i < 120; i++) fleet.Update(1d / 30);
+            var rig = machine.Kinematics;
+            double roll = 0, distance = 0;
+            double prior = rig.DriveSlip;
+            for (int i = 0; i < 90; i++) {
+                var old = rig.Wheels();
+                fleet.Update(1d / 30);
+                var wheels = rig.Wheels();
+                Assert.InRange(Math.Abs(prior - rig.DriveSlip), 0, .025);
+                prior = rig.DriveSlip;
+                for (int j = 0; j < wheels.Length; j++) {
+                    roll += Math.Abs(VehicleKinematics.Wrap(wheels[j].Roll - old[j].Roll)) * rig.Profile.Axles[j / 2].Radius;
+                    distance += (wheels[j].Position - old[j].Position).Length;
+                }
+            }
+            return (roll / distance, distance);
+        }
+        var dry = Run(false, false);
+        var mud = Run(true, false);
+        Assert.InRange(dry.Spin, .999, 1.001);
+        Assert.InRange(mud.Spin, 1.025, 2);
+        Assert.True(mud.Metres < dry.Metres);
+        Assert.InRange(Run(true, true).Spin, .999, 1.001);
+    }
+
     [Fact]
     public void LoadedTripCountersResumeAcrossSaveAndFreezeAtArrival()
     {
@@ -15,7 +108,7 @@ public sealed class TerrainWeatherGameplayTests(ITestOutputHelper output)
         using var world = FlatWorld();
         world.Forest.Clear();
         world.Map.BuildRoadTilePath(34, 210, RoadPaving.Dirt);
-        world.QueuePlaceDepot(67);
+        world.QueuePlaceDepot(51);
         world.QueueStackSite(99, false);
         world.QueueStackSite(195, false);
         world.ExecutePendingCommands();
@@ -29,12 +122,15 @@ public sealed class TerrainWeatherGameplayTests(ITestOutputHelper output)
         using var restored = FlatWorld(); restored.Load(stream);
         var copy = restored.Logistics.Machines.Single(m => m.Id == machine.Id);
         Assert.Equal(machine.LastHaulActual, copy.LastHaulActual);
+        Assert.NotEmpty(machine.Kinematics.Suspension.ToArray());
+        Assert.Equal(machine.Kinematics.Suspension.ToArray(), copy.Kinematics.Suspension.ToArray());
         for (int tick = 0; tick < 2000 && machine.LastHaulActual is not { Arrived: true }; tick++) {
             world.Update(1d / 30); restored.Update(1d / 30);
         }
         var finished = machine.LastHaulActual;
         Assert.True(finished is { Arrived: true });
         Assert.Equal(finished, copy.LastHaulActual);
+        Assert.Equal(machine.Kinematics.Suspension.ToArray(), copy.Kinematics.Suspension.ToArray());
         for (int tick = 0; tick < 6000 && restored.Logistics.StackAt(195).Volume < 2.999f; tick++) restored.Update(1d / 30);
         Assert.Equal(3, restored.Logistics.StackAt(195).Volume, 4);
         Assert.Equal(finished, copy.LastHaulActual);
@@ -46,7 +142,7 @@ public sealed class TerrainWeatherGameplayTests(ITestOutputHelper output)
             (x, _) => 4 + (hill ? Math.Clamp(x - 7, 0, 4) : 0)));
         world.Forest.Clear();
         world.Map.BuildRoadTilePath(34, 210, asphalt ? RoadPaving.Asphalt : RoadPaving.Dirt);
-        world.QueuePlaceDepot(67);
+        world.QueuePlaceDepot(51);
         world.QueueStackSite(99, false);
         world.QueueStackSite(195, false);
         world.QueueWeather(rain ? WeatherPreset.Rain : WeatherPreset.Sunny, rain ? 20 : 0, 600);
@@ -163,10 +259,10 @@ public sealed class TerrainWeatherGameplayTests(ITestOutputHelper output)
         world.Forest.Clear();
         var map = world.Map;
         map.BuildRoadTilePath(34, 226, RoadPaving.Dirt);
-        // Machines are faster on asphalt, so only a long detour loses to the dry dirt road.
-        map.BuildRoadTilePath(34, 38, RoadPaving.Asphalt);
-        map.BuildRoadTilePath(38, 230, RoadPaving.Asphalt);
-        map.BuildRoadTilePath(230, 226, RoadPaving.Asphalt);
+        // The 16 asphalt links take longer than 12 dry links, but less than the same route soaked.
+        map.BuildRoadTilePath(34, 36, RoadPaving.Asphalt);
+        map.BuildRoadTilePath(36, 228, RoadPaving.Asphalt);
+        map.BuildRoadTilePath(228, 226, RoadPaving.Asphalt);
         var forwarder = new ForestMachine { Id = 10, Kind = ForestMachineKind.Forwarder };
         var dry = world.Logistics.PreviewMachinePath(34, 225, forwarder);
         Assert.Contains(114, dry);
@@ -176,7 +272,7 @@ public sealed class TerrainWeatherGameplayTests(ITestOutputHelper output)
         }
         var wet = world.Logistics.PreviewMachinePath(34, 225, forwarder);
         Assert.DoesNotContain(114, wet);
-        Assert.Contains(118, wet);
+        Assert.Contains(116, wet);
     }
 
     [Fact]

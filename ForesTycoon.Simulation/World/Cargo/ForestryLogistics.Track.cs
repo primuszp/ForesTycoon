@@ -167,7 +167,11 @@ internal sealed partial class ForestryLogistics
             }
             if (!IsRail(tile)) {
                 if (!FreeRailTile(tile, wooded: true)) return Reject(!terrain.IsDryForestFloor(tile) ? "A sínhez száraz terep kell."
-                    : CompartmentAt(tile) != null ? "Bejegyzett erdőrészleten át nem vezethet sín: vidd a határa mentén." : "Szabad terület kell a sínhez.", tile);
+                    : terrain.IsSkidTrail(tile) ? "Itt közelítőnyom fut. Az átjáróhoz építs rá egyenes utat, vagy kerüld meg."
+                    : StackAt(tile) is { } stack ? $"A #{stack.Id} sarang útban van. Kerüld meg, vagy ürítsd ki és bontsd el."
+                    : terrain.IsBuildingTile(tile) ? "Épület áll a nyomvonalon. Vezesd mellette a sínt."
+                    : terrain.HasMobileObject(tile) ? "Jármű van a nyomvonalon. Várd meg, amíg elhalad."
+                    : CompartmentAt(tile) != null ? "A sínt az erdőrészlet határa mentén vezesd." : "Szabad terület kell a sínhez.", tile);
                 if (forest.HasPhysicalObjects(tile)) wooded++;
                 added++;
                 continue;
@@ -204,6 +208,10 @@ internal sealed partial class ForestryLogistics
         if (left is { From: >= 0 } && right is { From: >= 0 } || left is { To: >= 0 } && right is { To: >= 0 })
             return Reject("Két azonos típusú állomás nem köthető össze.");
         if (left is { To: >= 0 } || right is { From: >= 0 }) tiles.Reverse();
+        // A crossing may join two different lines, but a saved line must visit each tile only once.
+        var visited = new HashSet<int>();
+        foreach (int tile in tiles)
+            if (!visited.Add(tile)) return Reject("A pálya nem keresztezheti önmagát.", tile);
         var laid = tiles.ToArray();
         int from = Math.Max(left?.From ?? -1, right?.From ?? -1), to = Math.Max(left?.To ?? -1, right?.To ?? -1);
         if (from >= 0 && to >= 0 && !Serves(from, MillAt(to)))

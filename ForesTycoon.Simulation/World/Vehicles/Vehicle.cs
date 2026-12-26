@@ -32,6 +32,9 @@ namespace ForesTycoon
         private TruckSpec spec = TruckSpec.Default;
         internal VehicleSystem SpecSource { get; set; }
         internal FleetTruck FleetOwner { get; set; }
+        internal double DrivingSpeed => FleetOwner?.Manoeuvring == true
+            ? Broken || DockQueued || RouteBlocked || YardBlocked ? 0 : FleetOwner.Home.Move.Speed
+            : CurrentSpeed;
         internal TruckSpec Spec { get => SpecSource?.Spec ?? spec; set => spec = value; }
         internal Func<int, (RoadSurface Surface, float Condition)> RoadState;
         internal Action<TrafficPassage> Passage;
@@ -77,6 +80,8 @@ namespace ForesTycoon
         internal int TrafficTile = -1, BlockingVehicle = -1;
         internal string TrafficReason;
         internal bool DockQueued;
+        // A departure has a route before it has physically entered the road.
+        internal bool AtDepotGate => FleetOwner?.Phase == TruckPhase.ToWork && Transit && !TransitArrived && RoutePosition == 0;
         internal bool RoadDelay => TrafficWait >= 5 && Passing == null && TrafficTile >= 0 && !DockQueued &&
             (!LocalCargo || TrafficTile != Route[0] && TrafficTile != Route[^1]);
 
@@ -85,7 +90,7 @@ namespace ForesTycoon
             TrafficLimit = double.PositiveInfinity;
             TrafficTile = BlockingVehicle = -1;
             TrafficReason = null;
-            DockQueued = false;
+            DockQueued = YardBlocked = false;
         }
         /// <summary>A one-way drive (depot → landing, back home): no loading stops, it just arrives.</summary>
         internal bool Transit;
@@ -146,7 +151,13 @@ namespace ForesTycoon
             CargoAmount = 0f;
             return amount;
         }
-        internal float TakeCargo(float requested){float amount=Math.Min(CargoAmount,requested);CargoAmount-=amount;return amount;}
+        internal float TakeCargo(float requested)
+        {
+            // Credit the change in the stored load, including the rounding of each partial transfer.
+            float before = CargoAmount;
+            CargoAmount = Math.Max(0, before - requested);
+            return before - CargoAmount;
+        }
 
         public void Update(double deltaSeconds)
         {
@@ -187,6 +198,15 @@ namespace ForesTycoon
             return new(p.X / Engine.WorldScale.MetresToWorld, p.Y / Engine.WorldScale.MetresToWorld);
         }
 
+        // Sample from bumper to tail along the lane for a machine deciding whether to yield.
+        internal PlanPoint BodySample(double fraction)
+        {
+            var model = SpecSource?.TruckModel ?? TruckGeometry.Standard;
+            float tail = model.Articulated ? model.Trailer.Min.X : model.Cab.Min.X;
+            double x = model.Cab.Max.X + fraction * (tail - model.Cab.Max.X);
+            return BodyPoint((model.Rear - x) * model.RoadScale / RoadRoute.TileLength);
+        }
+
         /// <summary>The same on its plain lane, without any swing.</summary>
         internal PlanPoint LanePoint(double behind)
         {
@@ -197,7 +217,8 @@ namespace ForesTycoon
         /// <summary>Heading of a drawn trailer, world units long, whose axle rolls along the lane behind the truck.</summary>
         internal double TrailerYaw(double position, PlanPoint hitch, double length, double yaw)
         {
-            if (RoadRoute == null || RoadRoute.Last == 0) return yaw;
+            // In reverse the trailer leads. A point behind the route now lies in front of the cab.
+            if (RoadRoute == null || RoadRoute.Last == 0 || SteeringDriver?.Reversing == true) return yaw;
             double behind = length / RoadRoute.TileLength;
             PlanPoint way = default;
             for (int i = 0; i < 6; i++) {
@@ -260,9 +281,11 @@ namespace ForesTycoon
                 // A worn road is driven slower and rolls heavier: potholes add to the geometric roughness.
                 double target = Spec.Responses.Evaluate(ForesTycoon.Rules.VehicleResponse.TargetSpeed,
                     [RoadRoute.TargetSpeed(RoutePosition, SpeedTilesPerSecond, CargoFill, Spec.Responses) * VehicleDynamics.SurfacePace(surface), damage, Spec.Braking, metres, remaining]);
+                float grip = surface == RoadSurface.Dirt ? 1 - (float)(Kinematics?.DriveSlip ?? 0) : 1;
+                target *= grip;
                 double before = CurrentSpeed;
                 var (speed, fuel) = VehicleDynamics.Step(Spec, Mass, (float)(CurrentSpeed * metres), (float)(target * metres),
-                    RoadRoute.Grade(RoutePosition), surface, Math.Max(RoadRoute.Roughness(RoutePosition, 1f), damage), (float)dt);
+                    RoadRoute.Grade(RoutePosition), surface, Math.Max(RoadRoute.Roughness(RoutePosition, 1f), damage), (float)dt, grip);
                 CurrentSpeed = speed / metres;
                 FuelUsed += fuel;
                 double travel = (before + CurrentSpeed) * 0.5 * dt;

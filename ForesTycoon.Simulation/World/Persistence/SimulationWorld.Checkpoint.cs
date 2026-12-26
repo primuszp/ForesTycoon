@@ -74,6 +74,8 @@ namespace ForesTycoon
             disasters.Restore(s.Disasters);
             foreach (var v in vehicles.Vehicles)
             {
+                if (v.RoadRoute != null)
+                    foreach (int unit in v.RoadRoute.RefreshLanesWork(map, v.Route)) yield return unit;
                 yield return 1; if (v.LocalCargo) CheckpointGuard.Require(Logistics.Mills.Exists(m => m.TileId == v.SawmillTileId)
                 || Logistics.StackAt(v.SawmillTileId) != null, "truck destination");
             }

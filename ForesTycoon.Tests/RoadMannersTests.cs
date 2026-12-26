@@ -12,7 +12,7 @@ public sealed class RoadMannersTests
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(Side + 1, 42), (_, _) => 4);
         Assert.NotEmpty(map.BuildRoadTilePath(Road[0], Road[^1], surface: paving));
         Assert.NotEmpty(map.BuildRoadTilePath(Cross[0], Cross[^1], surface: paving));
-        var fleet = new VehicleSystem(null, r => VehicleRoadRoute.Create(map, r)) { Spec = GameTuning.Default.Truck, TimeScale = 4,
+        var fleet = new VehicleSystem(null, r => VehicleRoadRoute.Create(map, r)) { Terrain = map, Spec = GameTuning.Default.Truck, TimeScale = 4,
             IsJunction = tile => map.GetNetworkNeighbours(tile, stackalloc int[4]) > 2 };
         return (new ForestryLogistics(map, new ForestSystem(map)) { Vehicles = fleet }, fleet, map);
     }
@@ -22,6 +22,21 @@ public sealed class RoadMannersTests
         var m = new ForestMachine { Id = l.Machines.Count + 1, Kind = kind, Path = path, State = ForestMachineState.Driving, Goal = ForestMachineState.Parked, TuningSource = l };
         l.Machines.Add(m);
         return m;
+    }
+
+    [Fact]
+    public void MachinesLeaveTheirParkingBaysOneAtATime()
+    {
+        var (logistics, _, _) = Build();
+        var home = new Depot { TileId = Road[0] };
+        var first = Machine(logistics, Road);
+        var second = Machine(logistics, Road);
+        first.Home = second.Home = home;
+        for (int i = 0; i < 1500 && !second.Arrived; i++) {
+            logistics.Update(4d / 30);
+            if (first.PathPosition < 1.1) Assert.Equal(0, second.PathPosition);
+        }
+        Assert.True(first.Arrived && second.Arrived);
     }
 
     private static double Gap(Vehicle v, ForestMachine m)
@@ -52,7 +67,52 @@ public sealed class RoadMannersTests
     {
         var s = Build();
         var machine = Machine(s.Logistics, Road.Reverse().ToArray(), processor ? ForestMachineKind.Harvester : ForestMachineKind.Forwarder);
-        Assert.InRange(Drive(s, s.Fleet.SpawnTransit(Road), machine), .4, 1);
+        Assert.InRange(Drive(s, s.Fleet.SpawnTransit(Road), machine) * s.Logistics.TileMetres, 3.3, 4);
+    }
+
+    [Fact]
+    public void OncomingTrucksMoveApartOnMacadamAndReturnToTheMiddle()
+    {
+        var s = Build();
+        var a = s.Fleet.SpawnTransit(Road);
+        var b = s.Fleet.SpawnTransit(Road.Reverse().ToArray());
+        double closest = 9;
+        for (int i = 0; i < 1500 && !(a.TransitArrived || b.TransitArrived); i++) {
+            s.Fleet.Update(1d / 30);
+            Assert.Equal(a.Meeting, b.Meeting, 6);
+            closest = Math.Min(closest, (a.Kinematics.Units[0].Axle - b.Kinematics.Units[0].Axle).Length / a.MetresPerTile);
+        }
+        Assert.True(a.TransitArrived && b.TransitArrived);
+        Assert.InRange(closest * a.MetresPerTile, 3.3, 4);
+        Assert.Equal(0, a.Meeting);
+        Assert.Equal(0, b.Meeting);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TruckWaitsForOncomingTrafficBeforeGoingRoundAnIdleMachine(bool queue)
+    {
+        var s = Build();
+        var idle = Machine(s.Logistics, Road[..8]);
+        for (int i = 0; i < 1500 && !idle.Arrived; i++) s.Logistics.Update(4d / 30);
+        var truck = s.Fleet.SpawnTransit(Road);
+        var oncoming = s.Fleet.SpawnTransit(Road[..15].Reverse().ToArray());
+        for (int i = 0; queue && i < 200 && truck.RoutePosition < 2.5; i++) s.Fleet.Update(1d / 30);
+        var last = queue ? s.Fleet.SpawnTransit(Road) : truck;
+        bool waited = false;
+        for (int i = 0; i < 1500 && !last.TransitArrived; i++) {
+            s.Logistics.Update(4d / 30); s.Fleet.Update(1d / 30);
+            waited |= truck.TrafficReason == "Kikerülésre vár" && truck.CurrentSpeed == 0;
+            foreach (var v in s.Fleet.Vehicles)
+                if (v.Kinematics != null)
+                    foreach (var unit in v.Kinematics.Units)
+                        foreach (var axle in idle.Kinematics.Units)
+                            Assert.True((unit.Axle - axle.Axle).Length >= 3.2);
+        }
+        Assert.True(waited);
+        Assert.True(truck.TransitArrived && last.TransitArrived);
+        Assert.True(oncoming.TransitArrived);
     }
 
     [Fact]
@@ -75,13 +135,187 @@ public sealed class RoadMannersTests
         Assert.True(Drive(s, s.Fleet.SpawnTransit(Road), machine) > .28);
     }
 
+    private static Vehicle Breakdown(VehicleSystem fleet, int[] path)
+    {
+        var truck = fleet.SpawnTransit(path);
+        for (int i = 0; i < 400 && truck.RoutePosition < 8; i++) fleet.Update(1d / 30);
+        Assert.InRange(truck.RoutePosition, 8, 8.5);
+        truck.Broken = true;
+        return truck;
+    }
+
+    [Fact]
+    public void MachinesBrakeAndQueueUntilThePassingLaneClears()
+    {
+        var s = Build(RoadPaving.Asphalt);
+        var broken = s.Fleet.SpawnTransit(Road);
+        var opposite = s.Fleet.SpawnTransit(Road[..17].Reverse().ToArray());
+        for (int i = 0; i < 400 && broken.RoutePosition < 8; i++) s.Fleet.Update(1d / 30);
+        broken.Broken = opposite.Broken = true;
+        var lead = Machine(s.Logistics, Road);
+        var next = Machine(s.Logistics, Road[..^3], ForestMachineKind.Harvester);
+        next.State = ForestMachineState.Parked;
+        double tile = s.Logistics.TileMetres;
+        for (int i = 0; i < 500; i++) {
+            if (i == 45) next.State = ForestMachineState.Driving;
+            s.Logistics.Update(4d / 30);
+            s.Fleet.Update(1d / 30);
+            Assert.True(Gap(broken, lead) * tile >= 3.2);
+            if (next.PathPosition > 0) Assert.True(lead.PathPosition - next.PathPosition > 1);
+        }
+        Assert.InRange(lead.PathPosition, 3, 5);
+        Assert.Equal(0, lead.SteeringDriver.AppliedSpeed);
+        Assert.Equal(0, next.SteeringDriver.AppliedSpeed);
+        s.Fleet.Remove(opposite);
+        for (int i = 0; i < 1500 && !next.Arrived; i++) {
+            s.Logistics.Update(4d / 30);
+            s.Fleet.Update(1d / 30);
+            Assert.True(Math.Min(Gap(broken, lead), Gap(broken, next)) * tile >= 3.2);
+        }
+        Assert.True(lead.Arrived && next.Arrived);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(6)]
+    public void OncomingTrafficAndAPassingForwarderClearTheBreakdownInOrder(int arrival)
+    {
+        var s = Build(RoadPaving.Asphalt);
+        var broken = Breakdown(s.Fleet, Road);
+        var m = Machine(s.Logistics, Road);
+        for (int i = 0; i < 400 && m.PathPosition < arrival; i++) s.Logistics.Update(4d / 30);
+        var opposite = s.Fleet.SpawnTransit(Road[..16].Reverse().ToArray());
+        double closest = Drive(s, opposite, m);
+        Assert.True(closest * s.Logistics.TileMetres >= 3.2, $"oncoming clearance {closest * s.Logistics.TileMetres:F2} m");
+    }
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(8)]
+    [InlineData(9)]
+    public void RepairDuringAPassDoesNotSendTheForwarderBackThroughTheTrailer(int at)
+    {
+        var s = Build(RoadPaving.Asphalt);
+        // Keep the truck exit clear of the forwarder's final parking place.
+        var broken = Breakdown(s.Fleet, Road[..^4]);
+        var m = Machine(s.Logistics, Road);
+        for (int i = 0; i < 400 && m.PathPosition < at; i++) {
+            s.Logistics.Update(4d / 30);
+            s.Fleet.Update(1d / 30);
+        }
+        Assert.NotNull(m.Passing);
+        if (at == 8) {
+            var pass = m.Passing;
+            var saved = s.Logistics.Capture() with { NextMachineId = m.Id + 1 };
+            s.Logistics.Restore(saved);
+            m = Assert.Single(s.Logistics.Machines);
+            Assert.Equal(pass, m.Passing);
+        }
+        broken.Broken = false;
+        double position = broken.RoutePosition;
+        s.Logistics.Update(4d / 30);
+        s.Fleet.Update(1d / 30);
+        Assert.Equal(position, broken.RoutePosition, 6);
+        double closest = Drive(s, broken, m) * s.Logistics.TileMetres;
+        Assert.True(closest >= 3.2, $"repaired truck clearance {closest:F2} m");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(6)]
+    public void MachinesInOppositeDirectionsTakeTurnsAroundABreakdown(int arrival)
+    {
+        var s = Build(RoadPaving.Asphalt);
+        var broken = Breakdown(s.Fleet, Road);
+        var m = Machine(s.Logistics, Road);
+        for (int i = 0; i < 400 && m.PathPosition < arrival; i++) s.Logistics.Update(4d / 30);
+        var opposite = Machine(s.Logistics, Road[..16].Reverse().ToArray(), ForestMachineKind.Harvester);
+        double closest = 99;
+        for (int i = 0; i < 1200 && (!m.Arrived || !opposite.Arrived); i++) {
+            s.Logistics.Update(4d / 30);
+            s.Fleet.Update(1d / 30);
+            foreach (var unit in m.Kinematics.Units)
+                closest = Math.Min(closest, (unit.Axle - opposite.Kinematics.Units[0].Axle).Length);
+        }
+        Assert.True(m.Arrived && opposite.Arrived, $"positions {m.PathPosition:F2} / {opposite.PathPosition:F2}");
+        Assert.True(closest >= 3.2, $"opposing machines {closest:F2} m");
+    }
+
+    private static (ForestryLogistics Logistics, VehicleSystem Fleet, TerrainMap Map) NoPassingRoad(bool rail)
+    {
+        var s = Build(rail ? RoadPaving.Asphalt : RoadPaving.Dirt);
+        if (rail) s.Map.BuildRailBed([Road[9] - 1, Road[9], Road[9] + 1]);
+        else s.Fleet.IsNarrow = _ => true;
+        return s;
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void MachineWaitsOnANarrowRoadOrNearARailCrossing(bool rail)
+    {
+        var s = NoPassingRoad(rail);
+        var broken = Breakdown(s.Fleet, Road);
+        var m = Machine(s.Logistics, Road);
+        for (int i = 0; i < 500; i++) {
+            s.Logistics.Update(4d / 30);
+            s.Fleet.Update(1d / 30);
+        }
+        Assert.InRange(m.PathPosition, 5, 7);
+        Assert.Equal(0, m.SteeringDriver.AppliedSpeed);
+        broken.Broken = false;
+        Assert.True(Drive(s, broken, m) * s.Logistics.TileMetres >= 3.2);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TruckWaitsOnANarrowRoadOrNearARailCrossing(bool rail)
+    {
+        var s = NoPassingRoad(rail);
+        var idle = Machine(s.Logistics, Road[..8]);
+        for (int i = 0; i < 1500 && !idle.Arrived; i++) s.Logistics.Update(4d / 30);
+        var truck = s.Fleet.SpawnTransit(Road);
+        for (int i = 0; i < 500; i++) {
+            s.Fleet.Update(1d / 30);
+            Assert.True(Gap(truck, idle) * s.Logistics.TileMetres >= 3.2);
+        }
+        Assert.InRange(truck.RoutePosition, 4, 6.5);
+        Assert.Equal(0, truck.CurrentSpeed);
+        s.Logistics.Machines.Remove(idle);
+        for (int i = 0; i < 500 && !truck.TransitArrived; i++) s.Fleet.Update(1d / 30);
+        Assert.True(truck.TransitArrived);
+    }
+
+    [Theory]
+    [InlineData(true, true, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(false, false, true)]
+    public void BothMachinesBrakeBeforeEnteringTheArcAndAccelerateOnExit(bool processor, bool left, bool loaded)
+    {
+        var s = Build(RoadPaving.Asphalt);
+        var road = Road[..11].Concat(left ? Cross[7..] : Cross[..6].Reverse()).ToArray();
+        var m = Machine(s.Logistics, road, processor ? ForestMachineKind.Harvester : ForestMachineKind.Forwarder);
+        if (loaded) m.Cargo = m.Capacity;
+        double SpeedAt(double position) {
+            for (int i = 0; i < 2000 && m.PathPosition < position; i++) s.Logistics.Update(1d / 30);
+            Assert.True(m.PathPosition >= position);
+            return m.SteeringDriver.AppliedSpeed;
+        }
+        double straight = SpeedAt(6), entry = SpeedAt(9.5), apex = SpeedAt(10), exit = SpeedAt(13);
+        double limit = loaded ? 3.8 : 5;
+        Assert.True(entry <= limit && entry < straight && apex <= limit && exit > apex,
+            $"straight {straight:F2}, entry {entry:F2}, apex {apex:F2}, exit {exit:F2} m/s");
+    }
+
     [Fact]
     public void AMachineGoesRoundABrokenTruckAndATruckRoundAnIdleMachine()
     {
         var s = Build();
-        var broken = s.Fleet.SpawnTransit(Road);
-        for (int i = 0; i < 200 && broken.RoutePosition < 8; i++) s.Fleet.Update(1d / 30);
-        broken.Broken = true;
+        var broken = Breakdown(s.Fleet, Road);
         var machine = Machine(s.Logistics, Road);
         double closest = 9;
         for (int i = 0; i < 1500 && !machine.Arrived; i++) {
@@ -89,12 +323,12 @@ public sealed class RoadMannersTests
             closest = Math.Min(closest, Gap(broken, machine));
         }
         Assert.True(machine.Arrived);
-        Assert.InRange(closest, .3, 1);
+        Assert.InRange(closest * s.Logistics.TileMetres, 3.2, 4);
 
         s = Build();
         var idle = Machine(s.Logistics, Road[..8]);
         for (int i = 0; i < 1500 && !idle.Arrived; i++) s.Logistics.Update(4d / 30);
-        Assert.InRange(Drive(s, s.Fleet.SpawnTransit(Road), idle), .3, 1);
+        Assert.InRange(Drive(s, s.Fleet.SpawnTransit(Road), idle) * s.Logistics.TileMetres, 3.2, 4);
     }
 
     [Fact]
@@ -111,7 +345,7 @@ public sealed class RoadMannersTests
             closest = Math.Min(closest, Gap(standing, machine));
         }
         Assert.True(machine.Arrived);
-        Assert.True(closest >= .3, $"closest {closest:F2}");
+        Assert.True(closest * s.Logistics.TileMetres >= 3.15, $"closest {closest * s.Logistics.TileMetres:F2} m");
     }
 
     [Fact]
@@ -150,5 +384,33 @@ public sealed class RoadMannersTests
             }
             Assert.True(off < .06, $"trailer axle {off:F2} tiles off the lane");
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void MixedTurnKeepsTheTrailerBogieOnTheNarrowRoad(bool left)
+    {
+        var scene = Build(RoadPaving.Asphalt);
+        scene.Map.BuildRoadTilePath(Cross[0], Cross[^1], RoadPaving.Dirt);
+        var path = Road[7..11].Concat(left ? Cross[7..11] : Cross[2..6].Reverse()).ToArray();
+        var v = scene.Fleet.SpawnTransit(path);
+        var model = TruckGeometry.Standard;
+        scene.Fleet.TruckModel = model;
+        Span<RigBox> boxes = stackalloc RigBox[5];
+        int samples = 0;
+        for (int i = 0; i < 1200 && !v.TransitArrived; i++) {
+            scene.Fleet.Update(1d / 30);
+            if (v.RoutePosition is < 2.5 or > 4.7) continue;
+            Assert.Equal(2, v.RoadBoxes(boxes));
+            var axle = boxes[1].Centre + boxes[1].Forward *
+                ((model.TrailerAxle - (model.Trailer.Min.X + model.Trailer.Max.X) / 2) * model.RoadScale);
+            float offset = float.MaxValue;
+            for (int j = 0; j <= 160; j++)
+                offset = Math.Min(offset, (v.RoadRoute.Sample(1 + .025*j).Xy - axle.Xy).Length);
+            Assert.InRange(offset + boxes[1].Half.Y, 0, Terrain.CrownWidth(RoadPaving.Dirt) / 2);
+            samples++;
+        }
+        Assert.True(samples > 4 && v.TransitArrived);
     }
 }

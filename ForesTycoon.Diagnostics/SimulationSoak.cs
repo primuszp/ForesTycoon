@@ -95,7 +95,7 @@ internal static class SimulationSoak
         var world = WorldLoader.CreateProject(project);
         try {
             foreach (bool depot in new[] { true, false }) {
-                int site = Enumerable.Range(0, side * side).First(t => world.Map.TryGetSawmillFootprint(t, out var footprint, out _)
+                int site = Enumerable.Range(0, side * side).First(t => world.Map.TryGetBuildingFootprint(t, depot ? Depot.Side : 2, out var footprint, out _)
                     && footprint.All(id => !world.Forest.HasPhysicalObjects(id)) && world.Map.FindRoadDocks(footprint).Count > 0);
                 if (depot) world.QueuePlaceDepot(site); else world.QueuePlaceSawmill(site);
                 world.ExecutePendingCommands();

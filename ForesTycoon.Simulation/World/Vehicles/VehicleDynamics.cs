@@ -6,6 +6,9 @@ namespace ForesTycoon
     /// <summary>Running surface of a road: sets the rolling resistance.</summary>
     internal enum RoadSurface : byte { Asphalt, Gravel, Dirt }
 
+    // SI units. Offset is the body height relative to the empty, level ride height.
+    internal readonly record struct WheelSuspension(double Ground, double Offset, double Velocity, double Newtons, double Slip);
+
     /// <summary>A timber truck's physical data (SI units).</summary>
     /// <param name="EmptyMass">Tractor and trailer, kg.</param>
     /// <param name="Power">Engine power at the wheels' disposal, W.</param>
@@ -59,6 +62,42 @@ namespace ForesTycoon
                 [RollingCoefficient(spec, surface, roughness), mass, speed, MathF.Sin(angle), MathF.Cos(angle), spec.DragArea, Gravity, AirDensity]);
         }
 
+        // A preloaded spring and viscous damper per wheel. Solve the forces at the
+        // end of the step so a sharp change of slope cannot excite an unstable bounce.
+        internal static WheelSuspension Spring(WheelSuspension? previous, double ground, double preload, double load, double dt)
+        {
+            double stiffness = preload / .09; // 90 mm of compression at empty weight
+            double mass = load / Gravity;
+            double damping = .7 * Math.Sqrt(stiffness * mass); // 35% of critical damping
+            double equilibrium = (preload - load) / stiffness;
+            if (previous is not { } last) return new(ground, Math.Clamp(equilibrium, -.19, .13), 0, load, 0);
+            double rise = ground - last.Ground;
+            double offset = last.Offset - rise;
+            double velocity = (mass * last.Velocity + dt * (preload - load - stiffness * offset) + damping * rise) /
+                (mass + dt * (damping + dt * stiffness));
+            velocity = Math.Clamp(velocity, -6, 6);
+            offset += velocity * dt;
+            // Bump stops take the remaining load at the limits of suspension travel.
+            double normal = preload - stiffness * offset + damping * (rise / dt - velocity);
+            if (offset is < -.19 or > .13) {
+                offset = Math.Clamp(offset, -.19, .13);
+                velocity = Math.Clamp(rise / dt, -6, 6);
+                normal = offset < 0 ? Math.Max(normal, load) : 0;
+            }
+            return new(ground, offset, velocity, Math.Clamp(normal, 0, 3 * load), 0);
+        }
+
+        // Positive slip is drive spin, negative slip is braking on a descent.
+        // Equal drive torque does not give equal grip on a lightly loaded wheel.
+        internal static double MudSlip(double softness, double normal, double preload, double demand, double weightPerWheel)
+        {
+            if (softness <= 0) return 0;
+            double pressure = Math.Clamp(normal / preload, 0, 3);
+            double grip = normal * (.68 - .5 * softness) / (1 + .35 * softness * pressure);
+            double pull = weightPerWheel * (demand + .05 * softness * pressure);
+            return .40 * softness * Math.Tanh(pull / Math.Max(1, grip));
+        }
+
         // Diesel for the positive wheel work over the actual distance, additional to machine operating fuel.
         internal static double TractionFuel(TruckSpec spec, float mass, float grade, RoadSurface surface, float condition, double metres)
         {
@@ -84,14 +123,14 @@ namespace ForesTycoon
 
         /// <summary>One integration step toward <paramref name="target"/> speed; returns the new speed and the fuel burnt.</summary>
         internal static (float Speed, float Fuel) Step(TruckSpec spec, float mass, float speed, float target, float grade,
-            RoadSurface surface, float roughness, float dt)
+            RoadSurface surface, float roughness, float dt, float grip = 1)
         {
             float resistance = Resistance(spec, mass, speed, grade, surface, roughness);
             float drive, next;
             if (target > speed)
             {
                 // Full throttle: on a steep climb the net force is negative and the truck slows down.
-                drive = AvailableForce(spec, speed);
+                drive = AvailableForce(spec, speed) * grip;
                 next = Math.Max(0, speed + (drive - resistance) / mass * dt);
                 if (next > target) { next = target; drive = Math.Clamp(resistance + mass * (next - speed) / dt, 0, drive); }
             }
@@ -102,7 +141,7 @@ namespace ForesTycoon
                 float needed = resistance + mass * (next - speed) / dt;
                 drive = Math.Clamp(needed, 0, AvailableForce(spec, speed));
             }
-            float power = drive * (speed + next) * 0.5f / spec.Drivetrain;
+            float power = drive * (speed + next) * 0.5f / (spec.Drivetrain * grip);
             float fuel = (float)spec.Responses.Evaluate(VehicleResponse.Fuel, [power, dt, spec.FuelPerKilowattHour, spec.IdleFuelPerHour]);
             return (next, fuel);
         }

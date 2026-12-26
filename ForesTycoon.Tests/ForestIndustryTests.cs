@@ -204,7 +204,12 @@ public partial class FleetTests
         SimulationWork.Complete(closed.Forest.FellForEditorWork(new[] { Stand[0] }));
         int retained = closed.Forest.IndividualTreeCount;
         Assert.True(closed.Logistics.AssignProcessor(Processor(closed), closed.Logistics.StackAt(ForestStack)));
-        Run(closed, 180);
+        // Allow for the grapple to lift and set down each batch between sites.
+        for (int tick = 0; tick < 300 * 30; tick++) {
+            Run(closed, 1d / 30);
+            if (Processor(closed).State == ForestMachineState.Parked &&
+                closed.Logistics.StackAt(ForestStack).Volume > 0 && Processor(closed).Cargo == 0) break;
+        }
         Assert.Equal(retained, closed.Forest.IndividualTreeCount);
         Assert.True(closed.Logistics.StackAt(ForestStack).Volume > 0);
         Assert.Equal(ForestMachineState.Parked, Processor(closed).State);

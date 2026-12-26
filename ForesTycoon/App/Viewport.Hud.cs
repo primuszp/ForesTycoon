@@ -318,7 +318,7 @@ namespace ForesTycoon
                     DrawCompartmentTools();
                     break;
                 case TerrainEditTool.PlaceDepot:
-                    HudTheme.IconText(GameIcon.Depot, "2×2 sík, száraz, út mellett");
+                    HudTheme.IconText(GameIcon.Depot, "3×3 sík, száraz, út mellett");
                     break;
                 case TerrainEditTool.Bulldoze:
                     {
@@ -720,15 +720,18 @@ namespace ForesTycoon
         {
             if (vehicle?.RoadRoute == null) return;
             string fuel = vehicle.FuelPer100Km > 0 ? $"{vehicle.FuelPer100Km:F0} l/100 km" : "–";
-            ImGui.TextDisabled($"{vehicle.CurrentSpeed * vehicle.MetresPerTile * 3.6:F0} km/h · {vehicle.Mass / 1000:F1} t · {fuel}");
+            ImGui.TextDisabled($"{vehicle.DrivingSpeed * vehicle.MetresPerTile * 3.6:F0} km/h · {vehicle.Mass / 1000:F1} t · {fuel}");
         }
+
+        private static string ParkingStatus(int bay) => bay < 0 ? "a gépszínben" : $"udvar · {bay + 1}. állás";
 
         private void FleetMachineRowBody(ForestMachine machine)
         {
             bool processor = machine.Kind == ForestMachineKind.Harvester;
-            bool home = !machine.Working && machine.State == ForestMachineState.Parked;
-            string state = !machine.Working
-                ? (machine.State == ForestMachineState.Driving ? "hazafelé tart" : "a telephelyen áll")
+            bool home = !machine.Working && machine.AtHome;
+            string state = machine.Home?.Move.Machine == machine.Id ? machine.Home.Move.Status :
+                machine.Passing != null ? "álló járművet kerül" : !machine.Working
+                ? (home ? ParkingStatus(world.Logistics.ParkingBay(machine)) : machine.State == ForestMachineState.Driving ? "hazafelé tart" : "vár")
                 : machine.State switch
                 {
                     ForestMachineState.Driving when machine.PathBlocked => MachineWaitReason(machine),
@@ -747,7 +750,7 @@ namespace ForesTycoon
                 ? (machine.Target != null ? $"Kijelölt fák → {world.Logistics.StackName(machine.Target)}" : machine.Destination >= 0 ? $"Kijelölt fák → {DestinationName(machine.Destination)}" : "")
                 : (machine.Source != null ? $"Sarang #{machine.Source.Id} → {DestinationName(machine.Destination)}" : "");
             ImGui.TextDisabled((order.Length > 0 ? order + " · " : "") + $"{machine.FuelUsed:F0} l gázolaj");
-            Vector3? at = world.TryGetTileCenter(machine.Tile, out var c) ? c : null;
+            Vector3? at = machine.AtHome ? machine.Home.Position : world.TryGetTileCenter(machine.Tile, out var c) ? c : null;
             FleetButtons("m", machine.Id, false, !machine.Working, at, !processor);
         }
 
@@ -756,7 +759,9 @@ namespace ForesTycoon
             var vehicle = truck.Vehicle;
             (string state, NVec4 color) = truck.Phase switch
             {
-                TruckPhase.Parked => ("a telephelyen áll", HudTheme.Muted),
+                _ when truck.Manoeuvring || vehicle != null && RuntimeHud.TrafficStatus(vehicle) != null => VehicleStatus(vehicle),
+                TruckPhase.Parked => (ParkingStatus(world.Logistics.ParkingBay(truck)), HudTheme.Muted),
+                TruckPhase.ToWork when vehicle?.AtDepotGate == true => (vehicle.TrafficReason ?? "kiállásra vár", HudTheme.AmberAccent),
                 TruckPhase.ToWork => ("úton a rakodóhoz", HudTheme.Info),
                 TruckPhase.ToHome => ("hazafelé tart", HudTheme.Muted),
                 _ => truck.HomeRequested ? ("hazahívva: leadja a rakományt", HudTheme.AmberAccent) : VehicleStatus(vehicle)
@@ -767,7 +772,7 @@ namespace ForesTycoon
             if (vehicle != null && truck.Phase == TruckPhase.Working) CargoBar(vehicle);
             SpeedLine(vehicle);
             Vector3? at = null;
-            if (vehicle != null) { vehicle.GetSegment(vehicle.RoutePosition, out int from, out _, out _); if (world.TryGetTileCenter(from, out var c)) at = c; }
+            if (vehicle != null && !vehicle.AtDepotGate) { vehicle.GetSegment(vehicle.RoutePosition, out int from, out _, out _); if (world.TryGetTileCenter(from, out var c)) at = c; }
             else at = truck.Home.Position;
             if (truck.Source != null) ImGui.TextDisabled($"Sarang #{truck.Source.Id} → {DestinationName(truck.Destination)}");
             FleetButtons("t", truck.Id, true, truck.Phase is TruckPhase.Parked or TruckPhase.ToHome, at, true);
@@ -811,6 +816,10 @@ namespace ForesTycoon
         private (string, NVec4) VehicleStatus(Vehicle vehicle)
         {
             if (vehicle.RouteBlocked) return ("Útkapcsolatra vár", HudTheme.Bad);
+            if (vehicle.YardBlocked) return (vehicle.TrafficReason, HudTheme.AmberAccent);
+            if (vehicle.FleetOwner is { Manoeuvring: true } truck) return (truck.Home.Move.Status, HudTheme.Info);
+            if (RuntimeHud.TrafficStatus(vehicle) is { } traffic)
+                return (traffic, vehicle.TrafficWait > 0 ? HudTheme.AmberAccent : HudTheme.Info);
             return vehicle.TransportState switch
             {
                 VehicleTransportState.Waiting => (WaitReason(vehicle), HudTheme.AmberAccent),
@@ -827,8 +836,9 @@ namespace ForesTycoon
             var truck = vehicle.FleetOwner;
             if (truck?.Source == null) return "Faanyagra vár";
             if (world.Logistics.TruckHeld(truck)) return "Vár: a szabályprojekt most nem engedi";
-            if (world.Logistics.AvailableFor(truck) <= 0) return $"Vár: nincs elszállítható fa a #{truck.Source.Id} sarangon";
-            return "Faanyagra vár";
+            if (world.Logistics.ForwarderAt(vehicle.Route[0])) return "A forwarderre vár a rakodónál";
+            if (world.Logistics.AvailableFor(truck) <= 0) return $"A #{truck.Source.Id} sarangnál elszállítható fára vár";
+            return "Rakodásra vár";
         }
 
         /// <summary>Why a working processor or forwarder stands still, when the simulation knows it; null while it works.</summary>
@@ -865,10 +875,14 @@ namespace ForesTycoon
             return month == 0 ? "nincs" : WorkSeasons.MonthNames[month - 1];
         }
 
-        // Refreshed with the stall check: a sandbox estate has no forest-year advice, so the first load gets its own.
+        // Survey the estate with the stall check, but read a tracked truck's current
+        // state when drawing. Several transfers can finish between two checks.
         private string firstLoadStep;
-        private string FirstLoadStep()
+        private FleetTruck firstLoadTruck;
+
+        private string FirstLoadStep(out FleetTruck tracking)
         {
+            tracking = null;
             var l = world.Logistics;
             if (world.Tuning[Tune.ForestWorkReach] > 0) return null;
             bool felled = l.Stacks.Exists(s => s.Volume > 1);
@@ -884,8 +898,17 @@ namespace ForesTycoon
                     : "A brigád végzett. Telepítsd újra a tarvágást (Gondoz · Ültetés), és jelöld ki a következő vágást (Termel · Kitermelés).");
             if (l.Sites.Count == 0 && !felled) return "Jelöld ki a kivágandó fákat: Termel · Kitermelés.";
             if (closed != null) return closed;
-            if (!l.Trucks.Exists(t => t.OnHaul)) return "Indíts teherautót a sarangtól a malomhoz: Szállít · A–B járat.";
+            var truck = l.Trucks.Find(t => t.OnHaul);
+            if (truck == null) return "Indíts teherautót a sarangtól a malomhoz: Szállít · A–B járat.";
+            tracking = truck;
             return null;
+        }
+
+        private string CurrentLoadStep()
+        {
+            if (firstLoadTruck is not { OnHaul: true, Vehicle: { } vehicle } || world.DeliveredTimber > 0) return firstLoadStep;
+            var (status, _) = VehicleStatus(vehicle);
+            return $"Rönkszállító #{firstLoadTruck.Id} · {status}. A Járművek (V) ablakban követheted.";
         }
 
         // ── Stalls: a truck waiting or cut off for a minute of game time gets one journal row until it moves again ──
@@ -900,7 +923,7 @@ namespace ForesTycoon
             double now = frameClock.TotalTimeSeconds;
             if (now < nextStallCheck || world.Environment == null || world.Logistics == null) return;
             nextStallCheck = now + 2;
-            firstLoadStep = FirstLoadStep();
+            firstLoadStep = FirstLoadStep(out firstLoadTruck);
             TrackFire();
             double time = world.Environment.Time;
             // True once the row has stood still for a minute; a moving one loses its journal row.

@@ -6,7 +6,7 @@ namespace ForesTycoon;
 /// <summary>World-space contact shared by the grapple, the held piece and the two resting poses.</summary>
 internal readonly record struct TimberHandlingPose(Vector3 Contact, Vector3 Axis, float Jaw)
 {
-    internal const float Scale = WorldScale.ModelMetre, CarryLift = .48f, Shoulder = 1.856f, SwingRadius = 4.5f;
+    internal const float Scale = WorldScale.MetresToWorld, CarryLift = .48f, Shoulder = 1.856f, SwingRadius = 4.5f;
     internal const float CarryCentre = Shoulder + SwingRadius;
     internal static Vector3 ProcessorSlot(int index)
     {
@@ -15,18 +15,27 @@ internal readonly record struct TimberHandlingPose(Vector3 Contact, Vector3 Axis
             .2f + .2f * MathF.Sqrt(3) * (index / 5 * 2 + (row < 3 ? 0 : 1)));
     }
 
-    // Shortwood is set down beside the processor during cutting. No additional vehicle parts.
-    internal static Matrix4 ProcessorLoadFrame(Matrix4 front, ForestMachineState state)
+    // Slots are measured from the carrying position. The ground transform is independent
+    // of the chassis, even if the driver backs up or turns to reach the next tree.
+    internal static Matrix4 ProcessorLoadFrame(Matrix4 front, WorkAnimationSample work)
     {
-        if (state == ForestMachineState.Felling)
-            // Behind the line on which the next pieces leave the head.
-            return Matrix4.CreateTranslation((-1.2f - CarryCentre) * Scale, -2.9f * Scale, 0) * front;
-        if (state == ForestMachineState.Driving) return Matrix4.CreateTranslation(0, 0, CarryLift * Scale) * front;
-        return front;
+        if (work.Rest is not { } rest)
+            return work.ProcessorDrop ? front : Matrix4.CreateTranslation(0, 0, CarryLift * Scale) * front;
+        var offset = Matrix4.CreateTranslation(-CarryCentre * Scale, 0, 0);
+        if (work.Lift <= .28f) return offset * rest;
+        var carry = Matrix4.CreateTranslation(CarryCentre * Scale, 0, CarryLift * Scale) * front;
+        float t = Ease((work.Lift - .28f) / .72f);
+        var rotation = Quaternion.Slerp(rest.ExtractRotation(), carry.ExtractRotation(), t);
+        var centre = Vector3.Lerp(rest.Row3.Xyz, carry.Row3.Xyz, t);
+        // Lift vertically before pivoting clear of the cab.
+        float distance = (rest.Row3.Xy - carry.Row3.Xy).Length;
+        centre.Z += Math.Min(4.5f * Scale, distance) * MathF.Sin(MathF.PI * t);
+        return offset * Matrix4.CreateFromQuaternion(rotation) * Matrix4.CreateTranslation(centre);
     }
 
     internal static int StackIndex(WorkAnimationSample work)
     {
+        if (work.StackSeat.HasValue) return work.BayIndex;
         bool released = work.Phase(work.Time) >= work.Release;
         float volume = work.StackVolume;
         if (work.State == ForestMachineState.Loading) volume += work.HeldVolume;
@@ -42,15 +51,16 @@ internal readonly record struct TimberHandlingPose(Vector3 Contact, Vector3 Axis
         if (unloading) loaded += work.HeldVolume;
         int index = Math.Max(0, ForwarderLoading.Count(loaded) - (unloading || released ? 1 : 0));
         Vector3 slot = work.ProcessorDrop ? ProcessorSlot(index) : ForwarderLoading.Slot(index, true);
-        Matrix4 deck = work.ProcessorDrop ? front : trailer;
+        Matrix4 deck = work.ProcessorDrop ? ProcessorLoadFrame(front, work) : trailer;
         var inverse = front.Inverted();
         Vector3 Local(Vector3 p, Matrix4 frame) => Vector3.TransformPosition(p * Scale, frame * inverse) / Scale;
         Vector3 ground = Local(ForwarderLoading.Slot(StackIndex(work), false, work.MillPosition != null), pile);
-        Vector3 bunk = Local(slot, deck);
+        if (work.StackSeat is { } seat) ground = Local(seat, pile);
+        Vector3 bunk = Local(work.BunkSeat ?? slot, deck);
         float phase = physicalPhase ?? work.TransferPhase(time);
         // Capacity and custom loading rules can split the top piece. Grip the cut end,
         // beyond the remaining section, until the lifted piece clears its neighbour.
-        if (work.Held && !unloading && ForwarderLoading.Count(work.StackVolume) > StackIndex(work)) {
+        if (work.Piece == null && work.Held && !unloading && ForwarderLoading.Count(work.StackVolume) > StackIndex(work)) {
             float remainder = ForwarderLoading.TopPiece(work.StackVolume);
             float halfLengths = Math.Max(.2f, 2.5f * work.HeldVolume / ForwarderLoading.LogVolume)
                 + Math.Max(.2f, 2.5f * remainder / ForwarderLoading.LogVolume);
@@ -60,7 +70,7 @@ internal readonly record struct TimberHandlingPose(Vector3 Contact, Vector3 Axis
         var up = Vector3.TransformVector(pile.Row2.Xyz, inverse);
         var deckUp = Vector3.TransformVector(deck.Row2.Xyz, inverse);
         float jaw;
-        Vector3 target = work.ProcessorDrop ? LowTransfer(bunk, ground, phase, StackIndex(work), out jaw) :
+        Vector3 target = work.ProcessorDrop ? LowTransfer(bunk, ground, phase, StackIndex(work), work.Piece?.Diameter, out jaw) :
             ForwarderLoading.Target(unloading ? bunk : ground, unloading ? ground : bunk, phase, out jaw,
                 unloading ? deckUp : up, unloading ? up : deckUp);
         // A log has no preferred end. Turn through the smaller angle, while clear of the stakes.
@@ -76,12 +86,13 @@ internal readonly record struct TimberHandlingPose(Vector3 Contact, Vector3 Axis
     private static float Swing(float phase) => phase < .85f ? Ease((phase - .41f) / .21f) : 1 - Ease((phase - .85f) / .15f);
 
     // Swing around the front corner at stack height, never over the cab.
-    private static Vector3 LowTransfer(Vector3 pickup, Vector3 drop, float phase, int stackIndex, out float jaw)
+    private static Vector3 LowTransfer(Vector3 pickup, Vector3 drop, float phase, int stackIndex, float? diameter, out float jaw)
     {
         float close = Ease((phase - .23f) / .09f);
         float release = Ease((phase - .71f) / .06f);
         jaw = .62f * (1 - close + release);
-        float z = Math.Max(1.05f, Math.Max(pickup.Z, drop.Z) + .47f);
+        float clearance = diameter is { } d ? Math.Max(.85f, d + .25f) : .47f;
+        float z = Math.Max(1.05f, Math.Max(pickup.Z, drop.Z) + clearance);
         // Only a second or later bay requires passing the crown of a completed six-row pile.
         if (stackIndex >= 21) z = Math.Max(z, ForwarderLoading.Slot(20, false).Z + .47f);
         var lifted = new Vector3(pickup.X, pickup.Y, z);
@@ -105,14 +116,18 @@ internal readonly record struct TimberHandlingPose(Vector3 Contact, Vector3 Axis
         return t * t * (3 - 2 * t);
     }
 
+    // Keep the head housing and the output side of the saw off the soil during feeding.
+    internal static float FeedLift(float radius) => Math.Max(0, 1.05f * Scale - radius);
+
     internal static (Vector3 Butt, Vector3 Tip) Falling(ProcessorStem stem, Vector3 groundButt, Vector3 groundTip, float radius)
     {
         float progress = (float)(1 - stem.FallRemaining / ProcessorStem.FallSeconds);
-        Vector3 origin = stem.Point - Vector3.UnitZ * (ProcessorStem.GripHeight - radius);
+        Vector3 origin = stem.Point - Vector3.UnitZ * (ProcessorStem.GripHeight - WorldScale.SawHeight);
         // Lifted clear of the stump, carried upright to the working place, tipped over only there.
         float lift = Ease(progress / .12f) * (1 - Ease((progress - .78f) / .22f));
         Vector3 butt = Vector3.Lerp(origin, groundButt, Ease((progress - .12f) / .43f))
             + Vector3.UnitZ * (.28f * WorldScale.MetresToWorld * lift);
+        butt.Z += FeedLift(radius) * Ease((progress - .55f) / .45f);
         Vector3 delta = groundTip - groundButt;
         float angle = MathF.Atan2(delta.Xy.Length, delta.Z) * Ease((progress - .55f) / .45f);
         Vector3 axis = new(stem.DirectionX * MathF.Sin(angle), stem.DirectionY * MathF.Sin(angle), MathF.Cos(angle));

@@ -11,6 +11,7 @@ internal sealed class ForestTransport
     {
         Cargo = systems.Add(new TimberCargoSystem());
         Vehicles = systems.Add(new VehicleSystem(Cargo) {
+            Terrain = map,
             TimeScale = SimulationWorld.VehicleTimeScale,
             AreConnected = map.AreNetworkNeighbours,
             // A level crossing is kept clear like a junction: no truck enters it before its exit is free.

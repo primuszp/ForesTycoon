@@ -260,6 +260,7 @@ namespace ForesTycoon
             foreach (var stack in Stacks) {
                 sum += stack.Volume;
                 inventory?.Stacks.Add(stack.Tile, stack.Volume);
+                inventory?.Pieces.Add(stack.Tile, stack.Pieces);
                 yield return 1;
             }
             foreach (var machine in Machines) { sum += machine.Cargo + machine.LogTransferVolume; yield return 1; }
@@ -321,7 +322,7 @@ namespace ForesTycoon
         {
             var truck=TruckOf(vehicle);
             if(truck!=null){
-                if (!AtDock(vehicle, [truck.Source.Tile])) return 0;
+                if (!AtDock(vehicle, [truck.Source.Tile], loading: true)) return 0;
                 float limit = CargoRouting ? truck.PlannedLoad : vehicle.CargoCapacity;
                 float space = Math.Min(limit, IncomingSpace(truck, truck.Target)) - vehicle.CargoAmount;
                 requested = Math.Min(requested, Math.Max(0, space));
@@ -392,6 +393,7 @@ namespace ForesTycoon
                 if (mill.Kind == ForestIndustry.PowerPlant && !mill.Recipe.Exportable && mill.Output > previousOutput) Income += Payout(mill, mill.Output - previousOutput);}
             var supply = new Dictionary<int, List<SupplyEdge>>();
             foreach (int unit in BuildSupplyIndexWork(supply)) yield return unit;
+            foreach (var depot in Depots) depot.PreviousMove = depot.Move;
             foreach(int unit in UpdateMachinesWork(seconds, supply)) yield return unit;
             if(Vehicles!=null) foreach(int unit in UpdateTrucksWork(seconds, supply)) yield return unit;
             MarkSharedTrack();

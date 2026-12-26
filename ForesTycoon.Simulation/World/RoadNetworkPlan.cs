@@ -20,7 +20,7 @@ internal sealed class RoadNetworkPlan
     internal int Junctions { get; }
     internal double Cost { get; }
     internal readonly record struct Estimate(double Cost, double Timber, bool Connected, int InvalidTile, bool HasLanding,
-        ForestryLogistics.Opening Opens = default);
+        int NewTiles, int RebuiltTiles, ForestryLogistics.Opening Opens = default);
 
     internal static List<int> AccessTiles(SimulationWorld world, int site, bool extra)
     {
@@ -82,6 +82,7 @@ internal sealed class RoadNetworkPlan
     {
         var map = world.Map;
         var changes = steps.Where(s => map.ChangesRoad(s, paving)).ToArray();
+        int rebuilt = changes.Count(s => map.IsRoadTile(s.TileId));
         double timber = changes.Sum(s => (double)world.Forest.AvailableTimber(s.TileId));
         bool storage = true;
         if (timber > 0 || changes.Any(s => world.Forest.IndividualTrees.TryGet(s.TileId, out var patch) && patch.DeadTrees?.Count > 0)) {
@@ -90,7 +91,7 @@ internal sealed class RoadNetworkPlan
             storage = landing.Value >= 0;
         }
         return new(StrokeCost(world, changes.Length, paving), timber, steps.Any(s => map.JoinsNetwork(s)), map.FirstInvalidRoadTile(steps), storage,
-            world.Logistics.OpeningBy(changes.Select(s => s.TileId), paving));
+            changes.Length - rebuilt, rebuilt, world.Logistics.OpeningBy(changes.Select(s => s.TileId), paving));
     }
 
     internal const string NoLanding = "Az útépítéshez nincs szabad saranghely a nyomvonal mellett. A faanyag megőrzéséhez hagyj szabad területet.";

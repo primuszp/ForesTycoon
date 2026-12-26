@@ -33,7 +33,8 @@ namespace ForesTycoon
             if (render) Directory.CreateDirectory(captures);
             using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: render);
             var scene = GameWorld.DefaultScenario(42, 16);
-            for (int id = 0; id < 17 * 17; id++) scene.HeightPaint[id] = 4 + id % 17 / 6;
+            // Leave all four rows of nodes supporting the 3×3 yard on the first terrace.
+            for (int id = 0; id < 17 * 17; id++) scene.HeightPaint[id] = 4 + id % 17 / 7;
             world.StartScenario(scene);
             world.Forest.UseEnvironmentTempo(120);
             world.Graphics.Fog = false; world.Graphics.Weather = false; world.Graphics.Wildlife = false;

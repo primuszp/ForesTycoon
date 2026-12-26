@@ -8,7 +8,7 @@ namespace ForesTycoon;
 // very space another one needs, and such a circle never opens. Claims follow from positions alone.
 sealed partial class VehicleSystem
 {
-    // Between the reference axles of two trucks in a queue: a truck is two tiles long.
+    // Queue spacing reserves the rig and enough room to pull away from a dock.
     private const double Spacing = 2.15, ClaimAhead = 3;
     /// <summary>A rig in a bay, or one that has not drawn its trailer out of it yet, keeps the next one this far away.</summary>
     internal const double BayLine = Spacing;
@@ -55,7 +55,7 @@ sealed partial class VehicleSystem
         passages.Clear(); bendSides.Clear(); usedBays.Clear(); emptyBays.Clear(); claimedBays.Clear(); waiting.Clear();
         foreach (var v in vehicles) {
             int last = v.Route.Length - 1;
-            if (v.RoadRoute == null || v.TransitArrived) continue;
+            if (v.RoadRoute == null || v.TransitArrived || v.DockQueued) continue;
             if (Transferring(v)) {
                 if (v.LocalCargo && Working(v)) usedBays.Add(v.Route[v.TransportState == VehicleTransportState.Unloading ? last : 0]);
                 else if (v.LocalCargo && HoldsEmptyBay(v)) emptyBays.Add(v.Route[0]);
@@ -79,7 +79,7 @@ sealed partial class VehicleSystem
             // Two rigs that stopped half out of each other's bays (older saves) must not wait for ever.
             if (LeavesBay(p.Truck) && p.At > .01 && InsideBayLine(p.At) && p.Truck.TrafficWait < 20) usedBays.Add(p.Tile(0));
             // Already past the entrance: it can only be let out.
-            if (p.First >= 0 && p.At > p.Gate + .01) Claim(p);
+            if (p.First >= 0 && p.At > p.Gate + (p.Gate == 0 ? 1e-5 : .01)) Claim(p);
             yield return 1;
         }
         passages.Sort(static (a, b) => (-a.Truck.TrafficWait, a.Gate - a.At, a.Truck.Id)
@@ -116,12 +116,18 @@ sealed partial class VehicleSystem
     private void FindZone(ZonePass p)
     {
         p.Room = NeedsBay(p.Truck) ? p.Last - BayLine : double.PositiveInfinity;
-        for (int k = Math.Max(1, (int)Math.Ceiling(p.At - BendClearance)); k < p.Last; k++) {
+        for (int k = Math.Max(1, (int)Math.Ceiling(p.At - BendClearance)); k <= p.Last; k++) {
             if (p.First < 0 && k > p.At + 9) return;
             int tile = p.Tile(k);
-            bool bend = bendSides.Contains((tile, p.Tile(k - 1))) || bendSides.Contains((tile, p.Tile(k + 1)));
+            // A bay immediately before an oncoming turn shares the space used by the turning cab.
+            if (k == p.Last) {
+                int step = tile - p.Tile(k - 1);
+                if (!NeedsBay(p.Truck) || !(bendSides.Contains((tile + step, tile)) ||
+                    bendSides.Contains((tile + 2 * step, tile + step)))) break;
+            }
+            bool bend = k == p.Last || bendSides.Contains((tile, p.Tile(k - 1))) || bendSides.Contains((tile, p.Tile(k + 1)));
             if (!bend && IsJunction?.Invoke(tile) != true && !Narrow(tile)) continue;
-            double line = k - (bend ? BendClearance : StopLine), clear = k + (bend ? BendClearance : RearClearance);
+            double line = k - (bend ? BendClearance : Narrow(tile) ? StopLine : JunctionLine(p.Truck)), clear = k + (bend ? BendClearance : CrossingRear);
             // A rig stops up to 1e-5 short of its limit; held right where this zone ends, it has left the zone.
             if (clear <= p.At + 1e-4) continue;
             if (p.First < 0) { p.First = k; p.Gate = Math.Max(0, line); }
@@ -169,6 +175,14 @@ sealed partial class VehicleSystem
 
     private bool Conflict(ZonePass a, ZonePass b)
     {
+        // The turning rig's last protected tile can be the corner itself. Its nose is already
+        // in the next tile, which may be the opposing driver's destination.
+        if (TurnsIntoBay(a, b) || TurnsIntoBay(b, a)) return true;
+        // Two adjacent, opposing bays share the inside of a turn. Reserve them before either
+        // vehicle noses across the boundary and the two drivers can no longer back out.
+        if (a.Bay && b.Bay && (a.Corner(a.Last - 1) || b.Corner(b.Last - 1)) &&
+            2 * a.Tile(a.Last) - a.Tile(a.Last - 1) == b.Tile(b.Last) &&
+            2 * b.Tile(b.Last) - b.Tile(b.Last - 1) == a.Tile(a.Last)) return true;
         for (int i = a.First; i <= a.Final; i++)
             for (int j = b.First; j <= b.Final; j++) {
                 if (a.Tile(i) != b.Tile(j)) continue;
@@ -176,8 +190,17 @@ sealed partial class VehicleSystem
                 if (from == otherFrom || to == otherTo) continue;
                 bool facing = from == otherTo || to == otherFrom, bend = facing && (a.Corner(i) || b.Corner(j));
                 if (facing && !bend && !Narrow(a.Tile(i))) continue;
-                if (j + (bend ? BendClearance : RearClearance) > b.At) return true;
+                if (j + (bend ? BendClearance : CrossingRear) > b.At) return true;
             }
         return false;
+
+        static bool TurnsIntoBay(ZonePass turn, ZonePass bay)
+        {
+            if (bay.Final != bay.Last) return false;
+            for (int i = turn.First; i <= turn.Final; i++)
+                if (turn.Corner(i) && turn.Tile(i + 1) == bay.Tile(bay.Last) && turn.Tile(i + 2) == bay.Tile(bay.Last - 1))
+                    return true;
+            return false;
+        }
     }
 }

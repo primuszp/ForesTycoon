@@ -7,9 +7,9 @@ namespace ForesTycoon;
 // Coordinates are map units throughout. A and B are the two end-cap centres.
 internal readonly record struct TimberBody(Vector3 A, Vector3 B, float Radius)
 {
-    internal static TimberBody Piece(Vector3 centre, Vector3 axis, float fraction)
+    internal static TimberBody Piece(Vector3 centre, Vector3 axis, float fraction, float diameter = .4f)
     {
-        float radius = .2f * TimberHandlingPose.Scale;
+        float radius = diameter * .5f * TimberHandlingPose.Scale;
         var half = axis * Math.Max(0, 2.5f * fraction * TimberHandlingPose.Scale - radius);
         return new(centre - half, centre + half, radius);
     }

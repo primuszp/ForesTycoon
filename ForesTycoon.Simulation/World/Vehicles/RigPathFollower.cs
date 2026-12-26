@@ -10,38 +10,82 @@ internal sealed class RigPathFollower
     internal double AppliedSpeed { get; private set; }
     internal double TravelledDistance { get; private set; }
     private int gear;
+    internal bool Reversing => gear < 0;
     internal long Leg { get; private set; }
-    internal RigPathFollower(VehicleKinematics rig, int gear = 0, long leg = 0) { Rig = rig; this.gear = gear; Leg = leg; }
-    internal RigState Capture() => Rig.Capture() with { DriveGear = gear, DriveLeg = Leg };
+    internal RigPathFollower(VehicleKinematics rig, int gear = 0, long leg = 0, double speed = 0)
+    {
+        Rig = rig; this.gear = gear; Leg = leg; AppliedSpeed = speed;
+    }
+    internal RigState Capture() => Rig.Capture() with { DriveGear = gear, DriveLeg = Leg, AppliedSpeed = AppliedSpeed };
+    internal void Stop() => AppliedSpeed = 0;
+
+    // Integrate in metres, including approaches from a loading bay outside the tile centre.
+    internal double MachineTravel(double target, double remaining, double acceleration, double braking, double dt)
+    {
+        var motion = new Engine.RouteMotion { Speed = AppliedSpeed };
+        double travel = motion.Step(target, remaining, acceleration, braking, dt);
+        AppliedSpeed = motion.Speed;
+        return travel;
+    }
     internal void NewLeg(long leg = 0) { gear = 0; Leg = leg; BlockedReason = null; }
 
-    /// <summary>
-    /// Parks a forestry machine on a standing place the way a driver does. It rolls forwards onto the line through the
-    /// place; when it arrives askew it backs off, straightening up, until there is room to come in again; a place
-    /// behind it gets the turn on the spot. Once lined up it creeps straight onto it. The gear counts the
-    /// passes and is saved with the rig: after three tries back and forth the machine is simply put in place.
-    /// </summary>
+    // Gear and parking pass are saved with the rig, including a reverse approach.
     internal const int ParkingPasses = 6;
-    internal bool Park(PlanPoint place, double yaw, double step, double turn, double dt, bool straighten = false)
+    internal bool Park(PlanPoint place, double yaw, double step, double turn, double dt)
     {
+        if (step <= 0 || dt <= 0) return false;
+        if (Rig.Profile.Steering == SteeringGeometry.Articulated) {
+            int steps = Math.Max(1, (int)Math.Ceiling(dt * 30));
+            for (int i = 0; i < steps; i++)
+                if (ParkArticulated(place, yaw, step / steps, dt / steps)) return true;
+            return false;
+        }
         var unit = Rig.Units[0];
         var way = place - unit.Axle;
         double along = way.Dot(PlanPoint.Forward(yaw)), side = way.Dot(PlanPoint.Left(yaw)), error = VehicleKinematics.Wrap(yaw - unit.Yaw);
         // Lined up with the place, the rest is a straight creep to it, forwards or back.
         if (Math.Abs(gear) > ParkingPasses || Math.Abs(side) <= .15 && Math.Abs(error) <= .15) {
-            if (!Rig.Settle(place, yaw, step, turn, straighten)) return false;
+            if (!Rig.Settle(place, yaw, step, turn)) return false;
             gear = 0; return true;
         }
-        if (Math.Cos(error) < -.3) { Rig.TurnRound(); return false; }
         // The run-up an S-bend of this width takes at the machine's turning circle.
-        double room = 2.6 * Math.Sqrt(Math.Abs(side) / VehicleKinematics.TurnPerMetre) + .5;
+        double room = 2.6 * Math.Sqrt(Math.Abs(side) / Rig.TurnPerMetre) + .5;
         if (gear == 0) gear = along > 1 ? 1 : -1;
         else if (gear > 0 && along < .3) gear = -gear - 1;
         else if (gear < 0 && (along >= room && Math.Abs(error) <= .1 || along >= room + 6)) gear = -gear + 1;
-        if (gear < 0) { Rig.Roll(-step, error, dt); return false; }
         const double lookahead = 2.5;
         var aim = place - PlanPoint.Forward(yaw) * Math.Max(0, along - lookahead) - unit.Axle;
-        Rig.Roll(Math.Min(step, Math.Max(along, .05)), aim.Length < 1e-6 ? 0 : VehicleKinematics.Wrap(Math.Atan2(aim.Y, aim.X) - unit.Yaw), dt);
+        double ds = gear < 0 ? -step : Math.Min(step, Math.Max(along, .05));
+        // Creep while changing lock, so the tyres can turn before the short reverse pass runs out of space.
+        double curvature = gear < 0 ? -error / 1.1 : 2 * aim.Dot(PlanPoint.Left(unit.Yaw)) / Math.Max(.25, aim.Dot(aim));
+        double steer = Math.Clamp(Math.Atan(Rig.Profile.FrontLength * curvature), -Rig.Profile.EquivalentSteerLimit, Rig.Profile.EquivalentSteerLimit);
+        ds *= Math.Clamp(Rig.Profile.SteerRate * dt / Math.Max(.001, Math.Abs(steer - Rig.Steer)), .08, 1);
+        Rig.Roll(ds, ds * curvature, dt);
+        return false;
+    }
+
+    private bool ParkArticulated(PlanPoint place, double yaw, double step, double dt)
+    {
+        var line = PlanPoint.Forward(yaw);
+        var left = PlanPoint.Left(yaw);
+        var front = Rig.Units[0];
+        var way = place - front.Axle;
+        double along = way.Dot(line), side = way.Dot(left);
+        double error = VehicleKinematics.Wrap(yaw - front.Yaw);
+        if (Math.Abs(side) <= .015 && Rig.Settle(place, yaw, step, Math.Min(.012, Rig.Profile.SteerRate * dt))) {
+            gear = 0;
+            return true;
+        }
+        // Line up on the approach, then change gear once both bogies face the landing.
+        if (gear == 0) gear = along >= 0 ? 1 : -1;
+        if (gear * along <= -7 && Math.Abs(side) < .25 && Math.Abs(error) < .08 && Math.Abs(Rig.Steer) < .12)
+            gear = -Math.Sign(gear);
+        int direction = Math.Sign(gear);
+        var lead = Rig.Units[direction > 0 ? 0 : 1];
+        double offset = (place - lead.Axle).Dot(left);
+        double target = yaw + direction * Math.Atan2(offset, 3);
+        double bend = VehicleKinematics.Wrap(target - lead.Yaw);
+        Rig.Roll(direction * step, step * bend * .7, dt);
         return false;
     }
 
@@ -79,20 +123,7 @@ internal sealed class RigPathFollower
             // complete turning radius before its steering actuator can reach the requested angle.
             double turnSpeed = Math.Abs(curvature) > 1e-5 ? Math.Sqrt(1.2 / Math.Abs(curvature)) : speed;
             double actualSpeed = Math.Min(speed, turnSpeed) * Math.Clamp(alignment, .1, 1);
-            double command;
-            if (Rig.Profile.Steering == SteeringGeometry.Axle) command = Math.Atan(Rig.Profile.FrontLength * curvature);
-            else {
-                // Frame steering changes yaw even while the vehicle is stationary. Control joint RATE,
-                // accounting for this transient term; a steady-circle angle alone causes hunting at starts.
-                double velocity = sign * actualSpeed;
-                double cosine = Math.Cos(Rig.Steer), sine = Math.Sin(Rig.Steer);
-                double yawRate = gear > 0 ? velocity * curvature :
-                    velocity * curvature / Math.Max(.05, cosine + Rig.Profile.RearLength * curvature * sine);
-                double rate = gear > 0 ?
-                    (yawRate * (Rig.Profile.RearLength + Rig.Profile.FrontLength * cosine) - velocity * sine) / Rig.Profile.RearLength :
-                    (velocity * sine - yawRate * (Rig.Profile.RearLength + Rig.Profile.FrontLength * cosine)) / (Rig.Profile.FrontLength * cosine);
-                command = Rig.Steer + rate * h;
-            }
+            double command = Rig.SteeringCommand(sign * actualSpeed * h, curvature);
             // Construction clears the complete network cell, including its verge. Keep the reference axle
             // within that corridor after reserving half the track width; long rigs still can reject tight turns.
             double maxOffset = Math.Max(manoeuvreRoom, Math.Max(1, metresPerPosition * .5 - Rig.Profile.Axles[0].Track * .5));

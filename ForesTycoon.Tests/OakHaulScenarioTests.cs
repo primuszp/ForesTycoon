@@ -98,7 +98,7 @@ public sealed class OakHaulScenarioTests
             frame.Capture(world, default, view, false);
             delivered = probe.Check(world, frame, 0, 0);
             if (forwarder.LogContacts != contacts) {
-                Assert.True(held > 0);
+                Assert.True(held > 0, $"tick {i} phase {forwarder.WorkTime}/{forwarder.LogCycleDuration} contacts {contacts} -> {forwarder.LogContacts} held {held}->{forwarder.LogTransferVolume} cargo {forwarder.Cargo}");
                 Assert.Equal(0, forwarder.LogTransferVolume);
                 Assert.Equal(contacts + 1, forwarder.LogContacts);
                 Assert.Contains(world.MachineSoundSnapshot, s => s.Id == forwarder.Id && s.Contacts == forwarder.LogContacts);

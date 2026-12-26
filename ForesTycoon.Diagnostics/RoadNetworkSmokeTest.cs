@@ -67,14 +67,61 @@ namespace ForesTycoon
                 graphics.Preset = WeatherPreset.Sunny;
                 for (int i = 0; i < 90; i++) { time++; Frame(); }
                 Frame("thaw");
+                // Actual service, both signal states and a train traversing the solid crossing.
+                using var railTerrain = new Terrain(TerrainSettings.Default.WithNodeSize(33, 42), (_, _) => 4);
+                using var world = new SimulationWorld(railTerrain.Map);
+                world.Forest.Clear();
+                var logistics = world.Logistics;
+                const int from = 5 * 32 + 8, mill = 25 * 32 + 8;
+                world.Map.BuildRoadTilePath(3 * 32 + 7, 6 * 32 + 7);
+                world.Map.BuildRoadTilePath(24 * 32 + 7, 28 * 32 + 7);
+                Require(logistics.PlaceStack(from) && logistics.PlaceMill(mill), logistics.Status);
+                world.QueueRailBuild(logistics.PlanRailway(from, mill)); world.ExecutePendingCommands();
+                world.QueueRoadPath(15 * 32 + 5, 15 * 32 + 12, false, RoadPaving.Asphalt); world.ExecutePendingCommands();
+                var train = logistics.Railways.Single();
+                int crossing = train.Tiles.Single(world.Map.IsRoadTile);
+                world.Map.TryGetTileCenter(crossing, out var centre);
+                using var railScene = new TerrainRenderer(railTerrain, logistics.Vehicles, new WorldEffectSystem(), world.Forest,
+                    new GraphicsSettings { Fog = false, Wildlife = false, ShowGrid = false }, logistics: logistics);
+                view = Matrix4.CreateTranslation(-centre) * Matrix4.CreateRotationZ(-.64f) * Matrix4.CreateRotationX(-.98f)
+                    * Matrix4.CreateOrthographicOffCenter(-4, 4, -2.55f, 3.27f, -100, 100);
+                time = .2;
+                Frame("crossing-open", railScene);
+                logistics.StackAt(from).Add(60, 900);
+                world.QueueRailService(from, true); world.ExecutePendingCommands();
+                bool closed = false, passed = false;
+                for (int tick = 0; tick < 2000; tick++) {
+                    logistics.Update(1d / 15);
+                    time += 1d / 15;
+                    if (!closed && logistics.BarrierClosure(crossing) >= 1) {
+                        closed = true; Frame("crossing-closed", railScene);
+                    }
+                    if (Math.Abs(train.Position - Array.IndexOf(train.Tiles, crossing)) < .1) {
+                        Require(closed && logistics.CrossingClosed(crossing), "Train on an unprotected crossing");
+                        Frame("crossing-train", railScene); passed = true; break;
+                    }
+                }
+                Require(passed, "Train missed the crossing.");
+                // The articulated body follows a width change on the bend itself.
+                const int start = 4 * 32 + 20, bend = 9 * 32 + 20;
+                world.Map.BuildRoadTilePath(start, bend - 32, RoadPaving.Asphalt);
+                world.Map.BuildRoadTilePath(bend, bend + 5, RoadPaving.Dirt);
+                var truck = logistics.Vehicles.SpawnTransit(world.Map.FindNetworkPath(start, bend + 5));
+                world.Map.TryGetTileCenter(bend, out var turn);
+                view = Matrix4.CreateTranslation(-turn) * Matrix4.CreateRotationZ(-.64f) * Matrix4.CreateRotationX(-.76f)
+                    * Matrix4.CreateOrthographicOffCenter(-7, 7, -5, 5, -100, 100);
+                for (int tick = 0; tick < 1200 && truck.RoutePosition < 5.21; tick++)
+                    logistics.Vehicles.Update(1d / 30);
+                Require(truck.RoutePosition >= 5.21, "Truck stopped before the narrow turn.");
+                Frame("narrow-turn", railScene);
                 Console.WriteLine($"Road network smoke passed: reciprocal exits, mixed routes, rain, snow, pause and thaw. Captures: {output}");
 
-                byte[] Frame(string name = null)
+                byte[] Frame(string name = null, TerrainRenderer scene = null)
                 {
                     GL.ClearColor(0.1725f, 0.2078f, 0.251f, 1);
                     GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
                     RenderDevice.SetCamera(view);
-                    renderer.Draw(new RenderContext(time, 1, 0, time, (ulong)(time * 30), 1, false, false, 1,
+                    (scene ?? renderer).Draw(new RenderContext(time, 1, 0, time, (ulong)(time * 30), 1, false, false, 1,
                         -45, -45, -100, -100, 100, 100, 11) { AnimationSeconds = time });
                     GL.Finish(); Require(GL.GetError() == ErrorCode.NoError, "Road material OpenGL error.");
                     byte[] pixels = new byte[1100 * 800 * 4];

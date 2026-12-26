@@ -39,14 +39,122 @@ public sealed class RoadStrokeTests
         Assert.False(map.IsRoadTile(NaturalCorner));
         // The corner joins both legs: one curve, no stubs.
         Assert.Equal(2, System.Numerics.BitOperations.PopCount((uint)map.GetNetworkEdges(CrossCorner)));
-        // The builders stand at the road's end, looking along its last leg; taking a road away brings none.
+        // The crew follows the selected bend. Removing the road cancels the visible pass.
         map.TryGetRoadTileCenter(End, out var end); map.TryGetRoadTileCenter(CrossCorner, out var corner);
         var works = world.PresentedEffects.Active.Single(e => e.Kind == ForesTycoon.Effects.WorldEffectKind.RoadWorks);
         Assert.Equal(end, works.Position);
         Assert.True(OpenTK.Mathematics.Vector2.Dot(works.Heading.Xy, (end.Xy - corner.Xy).Normalized()) > .99f);
+        var path = works.Road;
+        Assert.NotNull(path);
+        Assert.Equal(crossed.Select(x => x.TileId), path.Tiles);
+        var (dozer, truck) = path.Positions(.5f);
+        Assert.True(dozer > truck && truck > 0);
+        Assert.Equal(0, path.Positions(0).Dozer, 4);
+        float cruise = path.Positions(.51f).Dozer - dozer;
+        Assert.True(path.Positions(.01f).Dozer < cruise * .3f);
+        Assert.True(path.Last - path.Positions(.99f).Tipper < cruise * .3f);
+        Assert.Equal(path.Tiles.Length - 1, path.Positions(1).Tipper, 4);
+        Assert.True(ForestMachineRenderer.TryRoadBuilder(map, path, 0, out var first));
+        Assert.True(ForestMachineRenderer.TryRoadBuilder(map, path, 3, out var turn));
+        Assert.True(ForestMachineRenderer.TryRoadBuilder(map, path, 7, out var last));
+        Assert.True(first.Row0.Y > .99f && last.Row0.X > .99f && turn.Row0.X > .5f && turn.Row0.Y > .5f);
+        Assert.Equal(1, turn.Row0.Xyz.Length, 4);
+        Assert.Equal(end.Xy, last.Row3.Xy);
+        var restored = new ForesTycoon.Effects.WorldEffectSystem();
+        restored.Restore(world.PresentedEffects.Capture());
+        Assert.Equal(path.Tiles, restored.Active.Single(e => e.Road != null).Road!.Tiles);
+        world.VehicleState.Spawn(map.FindNetworkPath(End, Start));
+        Assert.False(ForestMachineRenderer.TryRoadBuilder(map, path, 7, out _));
         world.QueueRoadPath(Start, End, true, RoadPaving.Macadam, RoadBend.VFirst);
         world.ExecutePendingCommands();
         Assert.Single(world.PresentedEffects.Active, e => e.Kind == ForesTycoon.Effects.WorldEffectKind.RoadWorks);
+        Assert.False(ForestMachineRenderer.TryRoadBuilder(map, path, 7, out _));
+    }
+
+    [Fact]
+    public void ConstructionLeavesTheExistingRoadVisibleAndFollowsBothPasses()
+    {
+        using var world = OpenGround();
+        var map = world.Map;
+        map.BuildRoadTilePath(Start, Start + 1);
+        world.QueueRoadPath(Start, Start + 4, false, RoadPaving.Asphalt);
+        world.ExecutePendingCommands();
+        var works = world.PresentedEffects.Active.Single(e => e.Road != null);
+        var path = works.Road!;
+        Assert.Equal(new[] { 2, 3, 4 }, path.Fresh);
+        Assert.True(works.LifetimeSeconds < 4);
+        var (dozer, tipper) = path.Positions(.5f);
+        Assert.True(dozer > 2 && tipper < 2);
+        using var terrain = new Terrain(map, deferGeometry: true);
+        world.PresentedEffects.Update(works.LifetimeSeconds * .5);
+        terrain.PrepareRoadWorks(world.PresentedEffects, 1);
+        Assert.True(terrain.IsPaved(Start + 1));
+        Assert.True(terrain.IsGraded(Start + 2));
+        Assert.False(terrain.IsPaved(Start + 2));
+        Assert.False(terrain.IsGraded(Start + 4));
+        world.PresentedEffects.Update(works.LifetimeSeconds);
+        terrain.PrepareRoadWorks(world.PresentedEffects, 1);
+        Assert.True(terrain.IsPaved(Start + 4));
+        Assert.True(ForestMachineRenderer.TryRoadBuilder(map, path, dozer, out var front));
+        Assert.True(ForestMachineRenderer.TryRoadBuilder(map, path, tipper, out var rear));
+        Assert.True((front.Row3.Xyz - rear.Row3.Xyz).Length > 8 * WorldScale.MetresToWorld);
+        Assert.False(ForestMachineRenderer.TryRoadBuilder(map, path, path.Positions(0).Tipper, out _));
+    }
+
+    [Fact]
+    public void DrivewayFollowsAnAdjacentRoadAndDisappearsWhenItIsRemoved()
+    {
+        using var world = OpenGround();
+        var map = world.Map;
+        map.BuildRoadTilePath(34, 98);
+        Assert.True(ForestMachineRenderer.TryDriveway(map, 67, 66, out var entry));
+        Assert.True(entry.Row0.Y > 0);
+        Assert.False(ForestMachineRenderer.TryDriveway(map, 67, 50, out _));
+        map.RemoveRoadTilePath(map.Tiles[34], map.Tiles[98]);
+        Assert.False(ForestMachineRenderer.TryDriveway(map, 67, 66, out _));
+    }
+
+    [Fact]
+    public void MixedJunctionUsesEachConnectedWidthAndIgnoresAParallelRoad()
+    {
+        using var world = OpenGround();
+        var map = world.Map;
+        map.BuildRoadTilePath(34, 98, RoadPaving.Dirt);
+        map.BuildRoadTilePath(67, 69, RoadPaving.Asphalt);
+        map.BuildRoadTilePath(33, 97, RoadPaving.Asphalt);
+        using var terrain = new Terrain(map, deferGeometry: true);
+        Assert.Equal(3, TerrainMap.CountEdges(map.GetNetworkEdges(66)));
+        Assert.False(map.AreNetworkNeighbours(66, 65));
+        var ends = terrain.RoadEnds(66, false);
+        Assert.Equal(Terrain.SurfaceWidth(RoadPaving.Asphalt), ends.Z, 5);
+        Assert.Equal(Terrain.SurfaceWidth(RoadPaving.Dirt), ends.X, 5);
+        Assert.Equal(ends.X, ends.W);
+        Assert.Equal(ends.X, ends.Y);
+    }
+
+    [Theory]
+    [InlineData((int)RoadPaving.Dirt, (int)RoadPaving.Asphalt)]
+    [InlineData((int)RoadPaving.Macadam, (int)RoadPaving.Asphalt)]
+    [InlineData((int)RoadPaving.Dirt, (int)RoadPaving.Macadam)]
+    public void AdjacentSurfacesShareTheSameLipAndHaveFlatEndTangents(int minor, int major)
+    {
+        var narrow = (RoadPaving)minor; var wide = (RoadPaving)major;
+        using var world = OpenGround();
+        var map = world.Map;
+        map.BuildRoadTilePath(34, 66, wide);
+        map.BuildRoadTilePath(82, 99, narrow);
+        using var terrain = new Terrain(map, deferGeometry: true);
+        foreach (bool shoulder in new[] { false, true }) {
+            var a = terrain.RoadEnds(66, shoulder);
+            var b = terrain.RoadEnds(82, shoulder);
+            Assert.Equal(a.Y, b.W, 5);
+            Assert.True(shoulder ? b.W >= b.Y : b.W > b.Y);
+            float Width(float t) => Terrain.TransitionWidth(b.Y, b.W, t);
+            Assert.Equal(b.Y, Width(0), 5);
+            Assert.Equal(b.W, Width(1), 5);
+            Assert.InRange(Math.Abs(Width(.001f) - Width(0)), 0, .0001f);
+            Assert.InRange(Math.Abs(Width(1) - Width(.999f)), 0, .0001f);
+        }
     }
 
     [Fact]

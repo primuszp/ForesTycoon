@@ -14,6 +14,7 @@ internal sealed class DesktopWorldScene(GameWorld world) : IWorldScene
     public void BindQueries()
     {
         if (!Attached) return;
+        world.VehicleState.TruckModel = VehicleRenderer.Geometry;
         Renderer.Presentation = () => world.Presentation;
         Renderer.CalendarSpeed = () => System.Math.Max(1, (int)System.Math.Round(world.MeasuredCalendarSpeed));
         Renderer.FloodDepth = id => world.Environment?.SurfaceDepth(id) ?? 0;

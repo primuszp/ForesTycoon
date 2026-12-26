@@ -239,7 +239,7 @@ namespace ForesTycoon
                 DrawFinanceSummary();
             }
             if (ImGui.GetItemRectMax().X < buttons) ImGui.SameLine(buttons);
-            WindowToggle("vehicles", GameIcon.Vehicles, ref showVehicles, Small, "Járművek", "V", "Teherautók állapota és rakománya.");
+            WindowToggle("vehicles", GameIcon.Vehicles, ref showVehicles, Small, "Járművek", "V", "Gépbeszerzés, parkolóhelyek, megbízások és rakomány.");
             ImGui.SameLine();
             WindowToggle("forestry", GameIcon.Forestry, ref showForestry, Small, "Erdészet", "F", "Erdőállomány, kitermelés, fűrészmalmok és faanyagmérleg.");
             ImGui.SameLine();
@@ -249,7 +249,7 @@ namespace ForesTycoon
             ImGui.SameLine();
             WindowToggle("compartments", GameIcon.Compartments, ref showCompartmentLayer, Small, "Erdőrészletek", "P", "A felvett erdőrészletek határa és neve a terepen.");
             ImGui.SameLine();
-            if (HudTheme.IconButton("camera", GameIcon.Camera, Small, false, "Kamera alaphelyzet", "Home", "Visszaállítja a nézetet a teljes birtokra."))
+            if (HudTheme.IconButton("camera", GameIcon.Camera, Small, false, "Kamera alaphelyzet", "Home", "Nagy pályán az első telephelyet mutatja, kis pályán a teljes birtokot."))
                 ResetCamera();
             ImGui.SameLine();
             bool info = showInfo;
@@ -434,10 +434,10 @@ namespace ForesTycoon
                         ImGui.ProgressBar(EstateGoals.Fraction(current.State, current.Goal.Comparison, current.Value, current.Goal.Target), new(-1, 7), "");
                 }
                 // Free play has no goal, and still needs the next step.
-                if (firstLoadStep != null) {
+                if (CurrentLoadStep() is { } nextStep) {
                     ImGui.PushTextWrapPos(0);
                     ImGui.TextColored(HudTheme.AmberAccent, "Következő lépés");
-                    ImGui.TextUnformatted(firstLoadStep);
+                    ImGui.TextUnformatted(nextStep);
                     ImGui.PopTextWrapPos();
                     ImGui.Spacing();
                 }
@@ -633,7 +633,7 @@ namespace ForesTycoon
                 if (ImGui.Button("Járatok áttekintése")) OpenTransportOverview();
             }
             if (tool == TerrainEditTool.Road) {
-                if (panelWidth > 640) ImGui.SameLine(panelWidth - 330);
+                if (panelWidth > 540) ImGui.SameLine();
                 SurfaceButton(RoadPaving.Dirt, GameIcon.DirtRoad, "Kiszállítóút (földút)",
                     $"Két keréknyom, középen fű. Építés: {RoadCosts.Build(RoadPaving.Dirt, world.Tuning):0} eFt/csempe; esőben a talaj korlátozza.");
                 ImGui.SameLine();
@@ -716,7 +716,7 @@ namespace ForesTycoon
                     if (ActionTile(null, "Vasút", tool is TerrainEditTool.RailTrack or TerrainEditTool.RailStation, "Húzd meg a sínpályát, majd építs állomásokat a két végére.")) OpenRailway(true);
                     ToolIcon(GameIcon.Sawmill, TerrainEditTool.PlaceSawmill, "Ipari üzem", "8", "Válassz üzemtípust, majd kattints 2×2 sík, száraz csempére.");
                     ToolIcon(GameIcon.Depot, TerrainEditTool.PlaceDepot, "Telephely", "",
-                        "Gépudvar 2×2 csempén, út mellett. Innen indulnak a járművek, és ide térnek haza.");
+                        "Gépudvar 3×3 csempén, út mellett. Innen indulnak a járművek, és ide térnek haza.");
                     ToolIcon(GameIcon.Bulldoze, TerrainEditTool.Bulldoze, "Buldózer", "B",
                         "Húzással jelölj ki területet: azonnal lebontja a fákat (sarangra), utakat, nyomokat, üres sarangokat és erdészetet. A szűrővel választhatsz.");
                     ToolIcon(GameIcon.Office, TerrainEditTool.PlaceForestryOffice, "Erdészet", "",

@@ -21,7 +21,7 @@ namespace ForesTycoon.Effects
         public int Count => count;
         internal EffectCheckpoint[] Capture() {
             var result = new EffectCheckpoint[count];
-            for (int i = 0; i < result.Length; i++) { var e = At(i); result[i] = new(e.Kind, new(e.Position), e.LifetimeSeconds, e.AgeSeconds, e.Timeline.PreviousElapsedSeconds, e.Heading.X, e.Heading.Y, e.Heading.Z); }
+            for (int i = 0; i < result.Length; i++) { var e = At(i); result[i] = new(e.Kind, new(e.Position), e.LifetimeSeconds, e.AgeSeconds, e.Timeline.PreviousElapsedSeconds, e.Heading.X, e.Heading.Y, e.Heading.Z, e.Road); }
             return result;
         }
         internal void Restore(EffectCheckpoint[] state) {
@@ -31,22 +31,25 @@ namespace ForesTycoon.Effects
             for (int i = 0; i < state.Length; i++) { var e = state[i];
                 CheckpointGuard.Require(e != null && Enum.IsDefined(e.Kind) && double.IsFinite(e.Lifetime) && e.Lifetime > 0 &&
                     double.IsFinite(e.Age) && e.Age >= 0 && e.Age < e.Lifetime && float.IsFinite(e.HeadingX) && float.IsFinite(e.HeadingY) && float.IsFinite(e.HeadingZ), "effect timeline");
+                if (e.Road is { } road) CheckpointGuard.Require(e.Kind == WorldEffectKind.RoadWorks &&
+                    road.Tiles is { Length: > 0 } && road.Fresh != null &&
+                    Array.TrueForAll(road.Fresh, index => (uint)index < road.Tiles.Length), "road work stroke");
                 e.Position.Validate(); var timeline = AnimationTimeline.Restore(e.Lifetime, e.PreviousAge, e.Age);
-                if (i >= first) replacement[i - first] = new WorldEffect(e.Kind, e.Position.Vector, timeline) { Heading = new(e.HeadingX, e.HeadingY, e.HeadingZ) };
+                if (i >= first) replacement[i - first] = new WorldEffect(e.Kind, e.Position.Vector, timeline) { Heading = new(e.HeadingX, e.HeadingY, e.HeadingZ), Road = e.Road };
             }
             Array.Clear(active); replacement.CopyTo(active, 0); start = 0; count = replacement.Length;
             DroppedEffects = first; // Historical overflows retain their newest visual feedback.
         }
 
-        /// <summary>How long the road builders stay at a fresh road.</summary>
+        /// <summary>Upper bound on a construction pass, even across a large map.</summary>
         internal const double RoadWorksSeconds = 8;
 
-        public void Spawn(WorldEffectKind kind, Vector3 position, double lifetimeSeconds = 0.65, Vector3 heading = default)
+        public void Spawn(WorldEffectKind kind, Vector3 position, double lifetimeSeconds = 0.65, Vector3 heading = default, RoadWork road = null)
         {
             if (!Enum.IsDefined(kind)) throw new ArgumentOutOfRangeException(nameof(kind));
             if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z)) throw new ArgumentOutOfRangeException(nameof(position));
             if (!float.IsFinite(heading.X) || !float.IsFinite(heading.Y) || !float.IsFinite(heading.Z)) throw new ArgumentOutOfRangeException(nameof(heading));
-            var effect = new WorldEffect(kind, position, lifetimeSeconds) { Heading = heading }; Spawned++;
+            var effect = new WorldEffect(kind, position, lifetimeSeconds) { Heading = heading, Road = road }; Spawned++;
             if (count == MaxActiveEffects) { active[start] = effect; start = (start + 1) % MaxActiveEffects; DroppedEffects++; }
             else { active[(start + count) % MaxActiveEffects] = effect; count++; }
         }

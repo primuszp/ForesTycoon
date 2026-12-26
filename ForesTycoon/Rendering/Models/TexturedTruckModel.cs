@@ -6,6 +6,7 @@ namespace ForesTycoon
     /// <summary>What the vehicle renderer needs from a log truck model, whichever format it comes in.</summary>
     internal interface ITruckModel : IDisposable
     {
+        TruckGeometry Geometry { get; }
         float Radius { get; }
         float Width { get; }
         float Wheelbase { get; }
@@ -46,6 +47,7 @@ namespace ForesTycoon
         private readonly float cargoRadius;
         private readonly int[][] cargoBays;
 
+        public TruckGeometry Geometry { get; }
         public float Radius { get; }
         public float Width { get; }
         public float Wheelbase { get; }
@@ -102,19 +104,29 @@ namespace ForesTycoon
             var cargoMax = new Vector3[kinds.Length];
             Array.Fill(cargoMin, Vector3.PositiveInfinity);
             Array.Fill(cargoMax, Vector3.NegativeInfinity);
+            var cab = BodyBounds.Empty;
+            var bed = BodyBounds.Empty;
+            var logs = BodyBounds.Empty;
             foreach (var mesh in model.Meshes)
                 for (int v = 0; v < mesh.Vertices.Length; v += 16)
                 {
                     var p = Vector3.TransformPosition(new Vector3(mesh.Vertices[v], mesh.Vertices[v + 1], mesh.Vertices[v + 2]), rest[mesh.Node]);
                     minY = Math.Min(minY, p.Y); maxY = Math.Max(maxY, p.Y); radius = Math.Max(radius, p.Length);
                     if (kinds[mesh.Node] == Kind.Cargo) {
+                        logs = logs.Include(p);
                         cargoMin[mesh.Node] = Vector3.ComponentMin(cargoMin[mesh.Node], p);
                         cargoMax[mesh.Node] = Vector3.ComponentMax(cargoMax[mesh.Node], p);
                     }
+                    else if (Kingpin > TrailerAxle && kinds[mesh.Node] is Kind.Trailer or Kind.TrailerWheel) bed = bed.Include(p);
+                    else cab = cab.Include(p);
                     if (kinds[mesh.Node] == Kind.Body && Math.Abs(p.X - Kingpin) < Wheelbase * .12f && Math.Abs(p.Y) < WheelTrack * .4f)
                         couplingHeight = Math.Max(couplingHeight, p.Z);
                 }
             Width = maxY - minY; Radius = radius;
+            // The mirrors extend beyond the nominal body width. Keep them in the collision envelope.
+            float bedWidth = bed.Max.Y - bed.Min.Y;
+            float reference = bedWidth > 0 && float.IsFinite(bedWidth) ? bedWidth : Width;
+            Geometry = new(cab, bed, logs, Width, rear, Wheelbase, Kingpin, TrailerAxle, DioramaScale.Truck(reference));
             cargoCentre = new Vector3[cargoCount];
             for (int i = 0; i < cargoCount; i++) {
                 int node = cargoOrder[i];

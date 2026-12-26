@@ -32,7 +32,7 @@ namespace ForesTycoon
                     simulationClock.Reset(world.SimulationTick);
                     if (FenceProbe != null || WildlifeProbe != null) simulationClock.IsPaused = true;
                     currentMapTiles = world.MapTileColumns;
-                    FrameCompactEstate();
+                    FrameEstate();
                     if (profileHaulPan) {
                         var sites = world.Logistics.Sites;
                         if (sites.Count == 0 || !world.Map.TryGetTileCenter(sites[0].Tiles[0], out var focus))

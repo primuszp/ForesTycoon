@@ -11,17 +11,54 @@ internal readonly record struct ProcessorStem(ulong Id, float X, float Y, float 
     /// <summary>Preferred felling direction, turned left from straight ahead (radians).</summary>
     internal const float SideFall = 1.2f;
     internal const float GripHeight = .7f * WorldScale.MetresToWorld;
+    internal bool HeldAfterCut => !Standing && GripTime >= CutSeconds;
     internal Vector3 Point => new(X, Y, Z);
     internal PlanPoint Metres => new(X / WorldScale.MetresToWorld, Y / WorldScale.MetresToWorld);
 }
 
+// Position of a batch on the forest floor. Only the grapple changes its lift.
+internal readonly record struct GroundBundle(float X, float Y, float Yaw, float Lift = 0)
+{
+    internal const float Seconds = 1.8f;
+    internal Matrix4 Rest(TerrainMap map) =>
+        TimberFrames.Surface(map, new(X, Y), new(MathF.Cos(Yaw), MathF.Sin(Yaw)), 2.5f * WorldScale.MetresToWorld);
+}
+
 partial class ForestryLogistics
 {
+    internal Matrix4? RestingBundle(ForestMachine machine) => machine.Bundle?.Rest(terrain);
+
+    private GroundBundle SetDown(ForestMachine machine, bool beside, float lift)
+    {
+        var front = TimberFrames.For(terrain, machine, default).Front;
+        var centre = Vector3.TransformPosition((beside ? new Vector3(-1.2f, -2.9f, 0) :
+            new Vector3(TimberHandlingPose.CarryCentre, 0, 0)) * WorldScale.MetresToWorld, front);
+        return new(centre.X, centre.Y, MathF.Atan2(front.Row0.Y, front.Row0.X), lift);
+    }
+
+    private bool LowerBundle(ForestMachine machine, bool beside, double dt)
+    {
+        if (machine.Cargo <= .0001f) return false;
+        var rest = machine.Bundle ?? SetDown(machine, beside, 1);
+        if (rest.Lift <= 0) return false;
+        machine.Bundle = rest with { Lift = Math.Max(0, rest.Lift - (float)dt / GroundBundle.Seconds) };
+        return true;
+    }
+
+    internal const float ProcessorFeedSpeed = 5; // metres per machine second
     // Horizontal working reach from the processor's reference axle, in physical metres.
     internal const double ProcessorReach = 8, ProcessorStandOff = 7;
     // The cut stem is carried upright to this distance ahead of the machine and laid down there (metres).
     // shortcut: straight in along the boom and no nearer, closer the stem meets the machine's own body; swing it sideways to the trail side if the carry has to read longer
     internal const double ProcessorWorkPlace = 6;
+
+    private const double BoomHalfAngle = .85;
+
+    internal static bool WithinBoomReach(PlanPoint offset, double yaw)
+    {
+        double angle = VehicleKinematics.Wrap(Math.Atan2(offset.Y, offset.X) - yaw);
+        return offset.Length is >= ProcessorStandOff and <= ProcessorReach && Math.Abs(angle) <= BoomHalfAngle;
+    }
 
     private IEnumerable<int> FindProcessorStemWork(ForestMachine machine, HarvestSite site, WorkResult<ProcessorStem?> result)
     {
@@ -48,7 +85,11 @@ partial class ForestryLogistics
                 return true;
             }
             var delta = new PlanPoint(point.X / WorldScale.MetresToWorld, point.Y / WorldScale.MetresToWorld) - origin;
+            // Work from the current stance before driving on. Keep nearest-first
+            // ordering within each set, including when a reposition is unavoidable.
             double distance = delta.Dot(delta);
+            if (machine.Kinematics is { } rig && WithinBoomReach(delta, rig.Units[0].Yaw))
+                distance -= ProcessorReach * ProcessorReach + 1;
             if (distance < best || distance == best && id < result.Value?.Id) {
                 result.Value = target;
                 best = distance;
@@ -110,7 +151,8 @@ partial class ForestryLogistics
         var normal = new Vector2(-along.Y, along.X);
         if (Vector2.Dot(normal, site.Xy - centre) < 0) normal = -normal;
         int index = Math.Min(125, ForwarderLoading.Count(StackAt(tile)?.Volume ?? 0));
-        var slot = ForwarderLoading.Slot(index, false);
+        var slot = machine.LastPiece is { } piece && StackAt(tile) is { } target
+            ? target.Seat(piece).Slot : ForwarderLoading.Slot(index, false);
         // Leave the expansion end free for the forwarder and for new bays.
         // Once the first bay is full, approach subsequent bays from their far end.
         float end = slot.X == 0 ? -1 : 1;
@@ -128,26 +170,32 @@ partial class ForestryLogistics
         var stack = work == ForestMachineState.Loading ? machine.Source : StackAt(machine.Destination);
         if (stack == null) return null;
         int index = ForwarderLoading.Count(stack.Volume) - (work == ForestMachineState.Loading ? 1 : 0);
+        bool loading = work == ForestMachineState.Loading;
+        if ((loading ? stack.Top(machine.DestinationGrade) : machine.LastPiece) is { } log)
+            index = stack.Seat(log, loading ? stack.TopIndex(machine.DestinationGrade) : -1).Index;
         var (at, heading) = TimberFrames.Dock(terrain, stack.Tile, Math.Clamp(index, 0, 125), new((float)Math.Cos(travel), (float)Math.Sin(travel)));
         return (new PlanPoint(at.X / WorldScale.MetresToWorld, at.Y / WorldScale.MetresToWorld), Math.Atan2(heading.Y, heading.X));
     }
 
-    /// <summary>Half the way over to the landing on the tile before it, when the road runs straight up to it.</summary>
+    /// <summary>Line up beside the landing one tile early, leaving a straight approach for both bogies.</summary>
     private PlanPoint PullOver(ForestMachine machine)
     {
         int n = machine.Path.Length;
         if (n < 3 || machine.Kind != ForestMachineKind.Forwarder || machine.Goal is not (ForestMachineState.Loading or ForestMachineState.Unloading) ||
-            machine.Path[n - 1] - machine.Path[n - 2] != machine.Path[n - 2] - machine.Path[n - 3] || !terrain.IsRoadTile(machine.Path[n - 2])) return default;
+            machine.Path[n - 1] - machine.Path[n - 2] != machine.Path[n - 2] - machine.Path[n - 3]) return default;
         Vector2 last = DrivingCentre(machine.Path[n - 1]).Xy, along = (last - DrivingCentre(machine.Path[n - 2]).Xy).Normalized();
         if (ForwarderLanding(machine, machine.Goal, Math.Atan2(along.Y, along.X)) is not { } dock) return default;
         var aside = new Vector2((float)dock.Axle.X, (float)dock.Axle.Y) * WorldScale.MetresToWorld - last;
         aside -= along * Vector2.Dot(aside, along);
-        return new PlanPoint(aside.X, aside.Y) * (.5 / WorldScale.MetresToWorld);
+        return new PlanPoint(aside.X, aside.Y) * (1d / WorldScale.MetresToWorld);
     }
 
     private bool ReachProcessorStem(ForestMachine machine, ProcessorStem target, double dt)
     {
         const double scale = WorldScale.MetresToWorld;
+        // The boom has already brought this tree to the processing position. Do not
+        // reverse the carrier and drop the head to start a second pickup of the same tree.
+        if (target.HeldAfterCut) return true;
         var at = target.Metres;
         if (machine.SteeringDriver == null) {
             terrain.TryGetTileCenter(machine.Tile, out var centre);
@@ -162,11 +210,13 @@ partial class ForestryLogistics
         double length = offset.Length;
         // A tree behind the cab or inside the wheelbase cannot be gripped safely.
         double facing = length > 1e-5 ? Math.Atan2(offset.Y, offset.X) : Math.Atan2(target.DirectionY, target.DirectionX);
+        // A slewing boom reaches a tree in the forward sector without moving the base.
+        if (WithinBoomReach(offset, machine.Kinematics.Units[0].Yaw)) return true;
         if (machine.ProcessorStem?.Id != target.Id || machine.SteeringDriver.Leg != (long)target.Id)
             machine.SteeringDriver.NewLeg((long)target.Id);
         double speed = machine.Rule("machine.speed", dt) * terrain.TileWidth / scale;
         // The standing place is the nearest point of the reach band on the line to the tree, facing it.
-        return machine.SteeringDriver.Park(at - PlanPoint.Forward(facing) * Math.Clamp(length, target.Standing ? ProcessorStandOff : ProcessorWorkPlace, ProcessorReach),
+        return machine.SteeringDriver.Park(at - PlanPoint.Forward(facing) * Math.Clamp(length, ProcessorStandOff, ProcessorReach),
             facing, speed * dt, SettleTurn * dt, dt);
     }
 }

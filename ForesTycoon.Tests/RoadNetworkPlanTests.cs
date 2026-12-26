@@ -65,10 +65,13 @@ public sealed class RoadNetworkPlanTests
         map.BuildRoadTilePath(34, 210, RoadPaving.Macadam);
         var same = RoadNetworkPlan.Inspect(world, 34, 210, RoadPaving.Macadam);
         Assert.Equal(0, same.Cost);
+        Assert.Equal(0, same.NewTiles + same.RebuiltTiles);
         Assert.True(same.Connected);
         Assert.Equal(-1, same.InvalidTile);
         var upgrade = RoadNetworkPlan.Inspect(world, 34, 210, RoadPaving.Asphalt);
         Assert.True(upgrade.Cost > 0);
+        Assert.Equal(0, upgrade.NewTiles);
+        Assert.Equal(map.RoadCount, upgrade.RebuiltTiles);
         Assert.Equal(RoadPaving.Macadam, map.GetRoadPaving(34));
         double before = world.Expenses;
         world.QueueRoadPath(34, 210, false, RoadPaving.Asphalt);

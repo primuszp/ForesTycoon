@@ -61,7 +61,16 @@ namespace ForesTycoon.Platform
                 }
             });
         }
-        protected sealed override void OnRenderFrame(FrameEventArgs e) { if (loaded && !released) Dispatch(() => { base.OnRenderFrame(e); RenderScene(e); }); }
+        protected sealed override unsafe void OnRenderFrame(FrameEventArgs e)
+        {
+            if (!loaded || released) return;
+            Dispatch(() => {
+                // Moving between monitors can change DPI without resizing the framebuffer.
+                GLFW.GetWindowContentScale(WindowPtr, out float scale, out _);
+                environment.WindowContentScale = float.IsFinite(scale) && scale > 0 ? scale : 1;
+                base.OnRenderFrame(e); RenderScene(e);
+            });
+        }
         protected sealed override void OnUnload()
         {
             if (released || environment == null) return;

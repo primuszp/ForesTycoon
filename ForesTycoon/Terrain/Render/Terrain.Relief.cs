@@ -30,7 +30,12 @@ partial class Terrain
 
     internal void SetCurvedEstate(bool enabled)
     {
-        if (CurvedEstate == enabled) return;
+        if (CurvedEstate != enabled) SimulationWork.Complete(SetCurvedEstateWork(enabled));
+    }
+
+    internal IEnumerable<int> SetCurvedEstateWork(bool enabled)
+    {
+        if (CurvedEstate == enabled) yield break;
         CurvedEstate = enabled;
         ReleaseRelief();
         contactPatches.Clear();
@@ -40,7 +45,7 @@ partial class Terrain
         foreach (var g in individualForestChunks.Values) g.TerrainVersion = ulong.MaxValue;
         fogSources.Clear();
         fogSourceOrder.Clear();
-        SimulationWork.Complete(DisposePlantationsWork());
+        foreach (int unit in DisposePlantationsWork()) yield return unit;
         foreach (var g in staticTerrain.Values) g.DecorVersion = ulong.MaxValue;
         skirtDirty = true;
     }
@@ -66,17 +71,18 @@ partial class Terrain
         return patch;
     }
 
-    internal bool TryGetVisualGround(double x, double y, out float z)
+    internal bool TryGetVisualGround(double x, double y, out float z, bool driving = false)
     {
         if (!CurvedEstate) return map.TryGetSurfaceZ(x, y, out z);
         if (!map.TryGetTileCoordinates(x, y, out int u, out int v, out double fx, out double fy)) { z = 0; return false; }
         var tile = map.GetTile(u, v);
+        if (driving && map.IsRoadTile(tile.Id) && map.HasRailBed(tile.Id)) return map.TryGetDrivingSurfaceZ(x, y, out z);
         z = TerrainStudyMesh.HeightAt(ContactPatch(tile), tile.W.xPos + (float)fx*tileSizeH, tile.W.yPos + (float)fy*tileSizeV);
         return true;
     }
 
     internal bool TryGetVisualDrivingSurface(double x, double y, out float z) =>
-        CurvedEstate ? TryGetVisualGround(x,y,out z) : map.TryGetDrivingSurfaceZ(x,y,out z);
+        CurvedEstate ? TryGetVisualGround(x, y, out z, driving: true) : map.TryGetDrivingSurfaceZ(x, y, out z);
 
     private void ContactPoint(Tile tile, float u, float v, out float x, out float y, out float z)
     {
@@ -208,18 +214,21 @@ partial class Terrain
                 }
             }
 
-            bool line = !road && !HasDynamicWater(tile) && !CanRenderFallbackRiver(tile);
-            if (curved && !road && target.Water.TryGetValue(tile.Id,out var water)) {
+            var edges = GridEdges(tile, curved);
+            if (curved && target.Water.TryGetValue(tile.Id,out var water)) {
                 foreach (var dry in water.DryEdges) {
+                    if ((edges & (RoadEdge)(1 << dry.Side)) == 0) continue;
                     var a = water.Points[dry.A]; var b = water.Points[dry.B];
                     grid.Add(new(a.Position-Vector3.UnitZ*a.Depth,Vector3.UnitZ,edgeInk));
                     grid.Add(new(b.Position-Vector3.UnitZ*b.Depth,Vector3.UnitZ,edgeInk));
                 }
+                edges = RoadEdge.None;
             }
             for (int side = 0; side < 4; side++)
             {
                 bool rim = side switch { 0 => tile.W.V == 0, 1 => tile.E.U == settings.TileColumns,
                     2 => tile.E.V == settings.TileRows, _ => tile.W.U == 0 };
+                bool line = (edges & (RoadEdge)(1 << side)) != 0;
                 var edge = patch.Edges[side];
                 for (int j = 1; j < edge.Length; j++)
                 {

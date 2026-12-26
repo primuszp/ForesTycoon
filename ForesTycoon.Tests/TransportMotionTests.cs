@@ -30,6 +30,29 @@ public sealed class TransportMotionTests
         return world;
     }
 
+    [Fact]
+    public void TruckKeepsTheMiddleOfMacadamAfterLoadingAndMovesRightAfterPaving()
+    {
+        using var world = Flat();
+        int[] path = Enumerable.Range(3, 18).Select(u => u * 32 + 8).ToArray();
+        world.QueueRoadPath(path[0], path[^1], false, RoadPaving.Macadam);
+        world.ExecutePendingCommands();
+        var truck = world.Logistics.Vehicles.SpawnTransit(path);
+        var middle = truck.RoadRoute.Sample(8);
+        Assert.Equal(middle, truck.RoadRoute.LaneSample(8, 0));
+        using var save = new MemoryStream();
+        world.Save(save);
+        save.Position = 0;
+        world.Load(save);
+        world.ExecutePendingCommands();
+        truck = Assert.Single(world.Logistics.Vehicles.Vehicles);
+        Assert.Equal(middle, truck.RoadRoute.LaneSample(8, 0));
+        world.QueueRoadPath(path[6], path[10], false, RoadPaving.Asphalt);
+        world.ExecutePendingCommands();
+        Assert.True(truck.RoadRoute.LaneSample(8, 0).Y < middle.Y);
+        Assert.Equal(truck.RoadRoute.Sample(12), truck.RoadRoute.LaneSample(12, 0));
+    }
+
     // Tiles are u * 32 + v. The router's price of a road and the time a truck needs on it must tell the same story.
     [Fact]
     public void RoutePriceFollowsTheTimeATruckNeeds()
@@ -88,7 +111,7 @@ public sealed class TransportMotionTests
             l.StackAt(station).Take(60);
             Assert.True(l.PlaceStack(landing), l.Status);
             l.StackAt(landing).Add(20, 300);
-            world.QueuePlaceDepot(3 * 32 + 5);
+            world.QueuePlaceDepot(3 * 32 + 4);
             world.ExecutePendingCommands();
             if (l.Trucks.Count == 0) l.AddFleetVehicle(Assert.Single(l.Depots), FleetVehicleType.Truck);
             var truck = l.Trucks[0];
@@ -143,6 +166,102 @@ public sealed class TransportMotionTests
     }
 
     private sealed class Car : ServiceCar;
+
+    [Fact]
+    public void ATruckStartingBesideTheBarrierLetsTheTrainThrough()
+    {
+        var (world, line) = Railway(true);
+        using (world) {
+            var l = world.Logistics;
+            int crossing = line.Tiles.Single(world.Map.IsRoadTile);
+            for (int i = 0; i < 900 && !l.CrossingClosed(crossing); i++) world.Update(1d / 30);
+            Assert.True(l.CrossingClosed(crossing));
+            var truck = l.Vehicles.SpawnTransit([crossing - 1, crossing, crossing + 1, crossing + 2]);
+            world.Update(1d / 30);
+            Assert.Equal(0, truck.RoutePosition);
+            Assert.False(l.Vehicles.Occupies(crossing));
+            for (int i = 0; i < 1500 && (!truck.TransitArrived || line.Delivered == 0); i++) world.Update(1d / 30);
+            Assert.True(truck.TransitArrived && line.Delivered > 0);
+        }
+    }
+
+    [Fact]
+    public void AServiceCarStaysAtTheStopLineUntilTheBarrierOpens()
+    {
+        var (world, line) = Railway(true);
+        using (world) {
+            var l = world.Logistics;
+            int crossing = line.Tiles.Single(world.Map.IsRoadTile);
+            for (int i = 0; i < 900 && !l.CrossingClosed(crossing); i++) world.Update(1d / 30);
+            Assert.True(l.CrossingClosed(crossing));
+            var car = new Car { Tile = crossing - 3 };
+            car.Follow(Enumerable.Range(car.Tile, 7).ToArray());
+            l.DriveCar(car, 1.6, 10, world.Map.AreNetworkNeighbours);
+            Assert.Equal(2.2, car.Motion.Position, 6);
+            Assert.Equal(0, car.Motion.Speed, 6);
+            for (int i = 0; i < 900 && l.CrossingClosed(crossing); i++) world.Update(1d / 30);
+            l.DriveCar(car, 1.6, 10, world.Map.AreNetworkNeighbours);
+            Assert.True(car.AtEnd);
+        }
+    }
+
+    [Fact]
+    public void ServiceCarsLoseTractionInMudAndWaterSlowsTheFireEngine()
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        int[] path = Enumerable.Range(3, 21).Select(u => u * 32 + 8).ToArray();
+        world.Map.BuildRoadTilePath(path[0], path[^1], RoadPaving.Dirt);
+        double Run(ServiceCar car, float bearing) {
+            l.GroundTrafficability = _ => bearing;
+            car.Tile = path[0];
+            car.Follow(path);
+            l.DriveCar(car, 1.2, 2, (_, _) => true);
+            return car.Motion.Position;
+        }
+        Assert.True(Run(new Forester(), .2f) < Run(new Forester(), 1));
+        Assert.True(Run(new FireTruck { Water = 8 }, 1) < Run(new FireTruck(), 1));
+    }
+
+    [Fact]
+    public void WetRailsReduceStartingAcceleration()
+    {
+        double Start(double rain) {
+            var (world, line) = Railway(false);
+            using (world) {
+                world.Logistics.RainIntensity = _ => rain;
+                for (int i = 0; i < 100 && line.Motion.Speed == 0; i++) world.Logistics.Update(1d / 30);
+                Assert.True(line.Motion.Speed > 0);
+                return line.Motion.Speed;
+            }
+        }
+        Assert.True(Start(20) < Start(0));
+    }
+
+    [Fact]
+    public void AServiceCarKeepsItsCruisingSpeedAcrossTileEdges()
+    {
+        using var world = Flat();
+        var car = new Car { Tile = 10 };
+        car.Follow(Enumerable.Range(car.Tile, 20).ToArray());
+        car.Motion.Speed = 1.6;
+        world.Logistics.DriveCar(car, 1.6, 5, (_, _) => true);
+        Assert.Equal(8, car.Motion.Position, 8);
+        Assert.Equal(18, car.Tile);
+    }
+
+    [Fact]
+    public void AServiceCarChecksTheNextLinkEvenWhenItCrossesTwoTilesInOneStep()
+    {
+        using var world = Flat();
+        var car = new Car { Tile = 10 };
+        car.Follow(Enumerable.Range(car.Tile, 80).ToArray());
+        car.Motion.Speed = 8;
+        Assert.False(world.Logistics.DriveCar(car, 8, .25, (_, to) => to != 12));
+        Assert.Equal(11, car.Tile);
+        Assert.Equal(1, car.Motion.Position);
+        Assert.Equal(0, car.Motion.Speed);
+    }
 
     [Fact]
     public void AServiceCarFollowsAMovingTruckAndPassesABrokenOne()

@@ -61,6 +61,7 @@ namespace ForesTycoon
             float width = DioramaScale.SawmillWidth(terrain.TileWidth, terrain.TileHeight);
             bool sawmills = false;
             foreach (var building in logistics.Mills) {
+                ForestMachineRenderer.DrawAccess(terrain, building.Footprint);
                 if (building.Works is { Operational: false } works) {
                     ForestMachineRenderer.DrawWorks(building.Position, terrain.TileWidth, works.MaterialNeeded == 0, BuildProgress(logistics, works));
                     if (works.Condition >= 1) continue;
@@ -104,17 +105,21 @@ namespace ForesTycoon
             double total = logistics.Gameplay.Evaluate("industry.buildSeconds");
             return total > 0 ? (float)Math.Clamp(1 - works.WorkRemaining / total, 0, 1) : 1;
         }
-        /// <summary>Green or red 2×2 outline under the cursor while placing a sawmill or a depot.</summary>
-        internal void DrawBuildingPreview(Terrain terrain,ForestSystem forest,ForestryLogistics logistics,bool enabled,bool roadside)
+        /// <summary>Outline the actual area reserved by the building command.</summary>
+        internal void DrawBuildingPreview(Terrain terrain,ForestSystem forest,ForestryLogistics logistics,TerrainEditTool tool)
         {
-            if(!enabled||terrain.Map.HoveredTile==null)return;
-            bool valid=terrain.Map.TryGetSawmillFootprint(terrain.Map.HoveredTile.Id,out int[] footprint,out var pad);
+            if (tool is not (TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceForestryOffice)
+                || terrain.Map.HoveredTile == null) return;
+            int side = tool == TerrainEditTool.PlaceDepot ? Depot.Side : 2;
+            bool valid = terrain.Map.TryGetBuildingFootprint(terrain.Map.HoveredTile.Id, side, out int[] footprint, out var pad);
             foreach(int id in footprint)if(forest.HasPhysicalObjects(id)||logistics?.StackAt(id)!=null)valid=false;
-            if(valid&&roadside&&terrain.Map.FindNetworkDocks(footprint).Count==0)valid=false;
+            if (valid && tool == TerrainEditTool.PlaceDepot && terrain.Map.FindRoadDocks(footprint).Count == 0) valid = false;
+            if (valid && tool == TerrainEditTool.PlaceForestryOffice && terrain.Map.FindNetworkDocks(footprint).Count == 0) valid = false;
             using var state=RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false).StrokeWidthPoints(DioramaScale.ToolOutlinePoints);
+            if (valid) ForestMachineRenderer.DrawAccess(terrain, footprint, preview: true);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.LineLoop,()=>{
                 DynamicPrimitiveBatch.Color4(SelectionStyle.Line(SelectionStyle.Plan(valid)));
-                var tile=terrain.Map.HoveredTile;float width=terrain.TileWidth*2,height=terrain.TileHeight*2;
+                var tile=terrain.Map.HoveredTile;float width=terrain.TileWidth*side,height=terrain.TileHeight*side;
                 if (!valid && terrain.CurvedEstate) {
                     for (int i=0;i<8;i++) Edge(i/8f,0);
                     for (int i=0;i<8;i++) Edge(1,i/8f);

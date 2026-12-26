@@ -933,21 +933,21 @@ namespace ForesTycoon
                 GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
                 using (RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false))
                 {
-                    RenderDevice.UseScreenLineShader(1.6f);
+                    RenderDevice.UseScreenLineShader(DioramaScale.TileGridPixels);
                     line.DrawArray(false);
                 }
                 var pixels = new byte[256 * 4];
                 GL.ReadPixels(0, 128, 256, 1, PixelFormat.Rgba, PixelType.UnsignedByte, pixels);
                 double width = 0;
                 for (int x = 0; x < 256; x++) width += 1 - pixels[x * 4] / 255.0;
-                Require(width > 1.4 && width < 2.3, "Grid line coverage is too thin or thick.");
+                Require(Math.Abs(width - DioramaScale.TileGridPixels) < .02, "Grid line coverage is too thin or thick.");
                 widths[i++] = width;
             }
             Require(Math.Abs(widths[0] - widths[2]) < .02, "Grid line width changed with zoom.");
             RenderDevice.Clear(new Vector4(1, 1, 1, 1));
             using (RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false))
             {
-                RenderDevice.UseScreenLineShader(1.6f, new Vector4(.27f, .30f, .33f, 115f / 255));
+                RenderDevice.UseScreenLineShader(DioramaScale.TileGridPixels, new Vector4(.27f, .30f, .33f, 115f / 255));
                 line.DrawArray(false);
             }
             var winterPixels = new byte[256 * 4];
@@ -957,9 +957,10 @@ namespace ForesTycoon
             RenderDevice.SetCamera(Matrix4.Identity);
             using (var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false))
             {
-                foreach (float dpi in new[] { 1f, 2f })
+                foreach (var (frameScale, contentScale, dpi) in new[] { (1f, 1f, 1f), (1f, 1.5f, 1.5f), (2f, 2f, 2f) })
                 {
-                    new SceneFrameOutput(null, 256, 256, dpi, default).Begin(null);
+                    RenderDevice.Environment.WindowContentScale = contentScale;
+                    new SceneFrameOutput(null, 256, 256, frameScale, default).Begin(null);
                     foreach (float points in new[] { .5f, 1f, 1.5f, 3f })
                     {
                         using (RenderDevice.CreateStateScope().StrokeWidthPoints(points))
@@ -991,7 +992,7 @@ namespace ForesTycoon
                 Require(RowCoverage(115) == 0 && Math.Abs(RowCoverage(143) - 1) < .02,
                     "The visible end of a stroke crossing the eye plane disappeared.");
             }
-            RenderDevice.Environment.PixelScale = 1;
+            RenderDevice.Environment.WindowContentScale = RenderDevice.Environment.PixelScale = 1;
             using (var terrain = new Terrain(TerrainSettings.Default.WithNodeSize(5, 42), (_, _) => 4))
             {
                 Tile tile = terrain.Map.Tiles[5];
@@ -1010,6 +1011,8 @@ namespace ForesTycoon
                 CheckRemovalOutline(terrain.DrawRoads, roadCalls);
             }
 
+            Require(CheckTransportGrid(rail: false) == CheckTransportGrid(rail: true),
+                "Level roads and railways should leave the same ground visible beyond their shoulders.");
             Require(GL.GetError() == ErrorCode.NoError, "Screen line GL error.");
             Console.WriteLine($"Grid pixel coverage: {widths[0]:F2}/{widths[1]:F2}/{widths[2]:F2} at 0.5/1/4 zoom; stable antialiased width passed.");
 
@@ -1039,6 +1042,75 @@ namespace ForesTycoon
                 double sum = 0;
                 for (int x = 0; x < 256; x++) sum += 1 - row[4 * x] / 255.0;
                 return sum;
+            }
+        }
+
+        private static int CheckTransportGrid(bool rail)
+        {
+            using var terrain = new Terrain(TerrainSettings.Default.WithNodeSize(5, 42), (_, _) => 4);
+            var forest = new ForestSystem(terrain.Map, new ForestStand[16]);
+            var logistics = new ForestryLogistics(terrain.Map, forest) { Vehicles = new VehicleSystem() };
+            if (rail) {
+                int[] tiles = [5, 6];
+                terrain.Map.BuildRailBed(tiles);
+                logistics.UnfinishedTracks.Add(new RailLine { From = -1, To = -1, Tiles = tiles });
+            }
+            else terrain.Map.BuildRoadTilePath(5, 6);
+            string kind = rail ? "railway" : "road";
+            var settings = new GraphicsSettings { GroundDecor = false, Wildlife = false, Weather = false,
+                Fog = false, Textures = false, Shadows = false, Lighting = false };
+            using var scene = new TerrainRenderer(terrain, logistics.Vehicles, new WorldEffectSystem(),
+                forest, settings, logistics: logistics);
+            foreach (float _ in scene.PrepareMapGeometry()) { }
+            var context = new RenderContext(0,0,0,0,0,0,false,false,1,0,0,-100,-100,100,100,256f / terrain.TileWidth);
+            var tile = terrain.Map.Tiles[5];
+            int vergeColor = 0;
+            // Look straight down on the shared edge of two tiles. The road or track crosses its middle.
+            foreach (var (curved, view) in new[] { (false,0), (true,0), (false,1), (false,2) })
+            {
+                settings.CurvedEstate = curved;
+                settings.TerrainReliefView = view;
+                int baseline = Contrast(1, 0);
+                Require(baseline > 30, $"No grid beside the {kind} (curved={curved}, view={view}).");
+                int panned = Contrast(1, .5f), retina = Contrast(2, 0);
+                Console.WriteLine($"Grid beside {kind} (curved={curved}, view={view}): {baseline} stationary, {panned} panned, {retina} at 2x.");
+                Require(Math.Abs(panned - baseline) < 6, "Grid weight changed after a half-pixel pan.");
+                Require(Math.Abs(retina - 2 * baseline) < 8, "Grid width did not follow display scale.");
+            }
+            RenderDevice.Environment.PixelScale = 1;
+            return vergeColor;
+
+            int Contrast(float dpi, float offset)
+            {
+                float y = tile.N.yPos + offset / context.PixelsPerWorldUnit;
+                RenderDevice.SetCamera(Matrix4.CreateOrthographicOffCenter(tile.W.xPos, tile.S.xPos,
+                    y - terrain.TileHeight / 2f, y + terrain.TileHeight / 2f, -1000, 1000));
+                byte[] off = Frame(false), on = Frame(true);
+                if (!settings.CurvedEstate && settings.TerrainReliefView == 0) vergeColor = BitConverter.ToInt32(off, 32 * 4);
+                int left = Difference(32), right = Difference(224);
+                // Relief inspection omits the railway models. In the estate check both rails and the bed.
+                if (!rail || settings.TerrainReliefView == 0)
+                    for (int x = 112; x < 144; x++)
+                        Require(Difference(x) == 0, $"Grid painted over the {kind} at x={x}.");
+                return Math.Min(left, right);
+
+                int Difference(int x)
+                {
+                    int sum = 0;
+                    for (int i = x * 4 + 1; i < on.Length; i += 256 * 4) sum += Math.Abs(off[i] - on[i]);
+                    return sum;
+                }
+
+                byte[] Frame(bool grid)
+                {
+                    settings.ShowGrid = grid;
+                    RenderDevice.InitializeFrameState();
+                    RenderDevice.Clear(Vector4.One);
+                    scene.Draw(context, new SceneFrameOutput(null, 256, 256, dpi, default));
+                    var pixels = new byte[256 * 8 * 4];
+                    GL.ReadPixels(0, 124, 256, 8, PixelFormat.Rgba, PixelType.UnsignedByte, pixels);
+                    return pixels;
+                }
             }
         }
 

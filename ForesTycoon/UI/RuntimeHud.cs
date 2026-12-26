@@ -24,6 +24,12 @@ internal readonly record struct RuntimeHud(float DockCentre, float DockWidth, fl
         return new(centre, Math.Min(860, right - left), Math.Min(centre, right - tools / 2), tools);
     }
 
+    internal static string TrafficStatus(Vehicle vehicle)
+    {
+        if (vehicle.TrafficWait > 0 && vehicle.TrafficReason != null) return vehicle.TrafficReason;
+        return (vehicle.Passing ?? vehicle.Aside) != null ? "Álló járművet kerül" : null;
+    }
+
     internal static MissionProgress? Objective(List<MissionProgress> annual, List<MissionProgress> missions)
     {
         foreach (var m in annual) if (m.State == MissionState.Active) return m;

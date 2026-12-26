@@ -1,3 +1,5 @@
+using System;
+
 namespace ForesTycoon;
 
 internal sealed record RigPresentationSample(RigState State, bool Moving);
@@ -8,6 +10,13 @@ internal readonly record struct WorkAnimationSample(double Time, ForestMachineSt
     /// <summary>Mean trunk diameter of the wood carried and held, metres; 0 when unknown.</summary>
     internal float LogDiameter { get; private init; }
     internal ProcessorStem? ProcessorStem { get; private init; }
+    internal OpenTK.Mathematics.Matrix4? Rest { get; private init; }
+    internal float Lift { get; private init; }
+    internal bool HandlingBundle => Rest.HasValue && Lift > 0 || !Rest.HasValue && Cargo > 0 && CycleDuration == 0;
+    internal CutLog? Piece { get; private init; }
+    internal OpenTK.Mathematics.Vector3? BunkSeat { get; private init; }
+    internal OpenTK.Mathematics.Vector3? StackSeat { get; private init; }
+    internal int BayIndex { get; private init; }
     internal float HeldVolume { get; private init; }
     internal bool Held => HeldVolume > 0;
     internal bool ProcessorDrop { get; private init; }
@@ -19,29 +28,49 @@ internal readonly record struct WorkAnimationSample(double Time, ForestMachineSt
     internal double Grip { get; private init; }
     internal double Release { get; private init; }
 
+    private WorkAnimationSample Locate(ForestMachine machine, TimberStack stack)
+    {
+        bool loading = State == ForestMachineState.Loading;
+        bool released = Phase(Time) >= Release;
+        int index = loading ? Held ? machine.PickIndex : stack.TopIndex(machine.DestinationGrade)
+            : released && stack != null ? stack.Pieces.Length - 1 : -1;
+        var piece = machine.GrapplePiece ?? (loading == released ? machine.LastPiece :
+            loading ? stack.Top(machine.DestinationGrade) : stack?.LastPiece);
+        if (piece is not { } log) return this;
+        bool onDeck = loading ? released : !released && (ProcessorDrop || !Held);
+        var rack = new LogRack(true, ProcessorDrop, CutLog.Legacy(Cargo, machine.Pieces));
+        var ground = stack?.Seat(log, index);
+        return this with {
+            Piece = log, StackSeat = ground?.Slot, BayIndex = ground?.Index ?? 0,
+            BunkSeat = rack.Seat(machine.Pieces.AsSpan(0, machine.Pieces.Length - (onDeck ? 1 : 0)), log)
+        };
+    }
+
     internal static WorkAnimationSample Capture(ForestMachine machine, ForestryLogistics logistics)
     {
-        var sample = new WorkAnimationSample(machine.WorkTime, machine.State) { Cargo = machine.Cargo, LogDiameter = (machine.Grades.Total + machine.GrappleGrades.Total).MeanDiameter, ProcessorStem = machine.ApproachingStem ? null : machine.ProcessorStem };
+        var sample = new WorkAnimationSample(machine.WorkTime, machine.State) {
+            Rest = logistics?.RestingBundle(machine), Lift = machine.Bundle?.Lift ?? 0, Cargo = machine.Cargo, LogDiameter = (machine.Grades.Total + machine.GrappleGrades.Total).MeanDiameter, ProcessorStem = machine.ApproachingStem ? null : machine.ProcessorStem };
         if (machine.Kind == ForestMachineKind.Harvester && machine.State == ForestMachineState.Unloading && machine.Target != null) {
+            if (machine.Cargo > 0 && machine.WorkTime == 0 && machine.LogCycleDuration <= 0 && machine.Bundle is not { Lift: 0 }) return sample;
             double duration = machine.LogCycleDuration > 0 ? machine.LogCycleDuration : ForestryLogistics.ProcessorDropSeconds;
             bool held = machine.WorkTime >= duration * ForwarderLoading.Grip && machine.WorkTime < duration * ForwarderLoading.Release;
-            return sample with {
+            return (sample with {
                 ProcessorDrop = true, StackTile = machine.Target.Tile, StackVolume = machine.Target.Volume,
-                HeldVolume = held ? ForwarderLoading.TopPiece(machine.Cargo) : 0, CycleDuration = duration,
+                HeldVolume = held ? machine.TopVolume : 0, CycleDuration = duration,
                 Grip = ForwarderLoading.Grip, Release = ForwarderLoading.Release
-            };
+            }).Locate(machine, machine.Target);
         }
         if (machine.Kind != ForestMachineKind.Forwarder || machine.State is not (ForestMachineState.Loading or ForestMachineState.Unloading))
             return sample;
         bool unloading = machine.State == ForestMachineState.Unloading;
         var mill = unloading ? logistics?.MillAt(machine.Destination) : null;
-        return sample with {
+        return (sample with {
             StackTile = unloading ? machine.Destination : machine.Source.Tile,
             MillPosition = mill?.Position,
             StackVolume = !unloading ? machine.Source.Volume : mill != null ? (float)mill.Stock : logistics?.StackAt(machine.Destination)?.Volume ?? 0,
             HeldVolume = machine.LogTransferVolume, CycleDuration = ForwarderLoading.Duration(machine),
             Grip = machine.LogGripPhase, Release = machine.LogReleasePhase
-        };
+        }).Locate(machine, unloading ? logistics?.StackAt(machine.Destination) : machine.Source);
     }
 
     internal double Phase(double time) => System.Math.Clamp(time / CycleDuration, 0, 1);
@@ -60,7 +89,8 @@ internal sealed class WorkAnimationPresentation
 {
     private WorkAnimationSample? previous, current;
     internal WorkAnimationSample? Current => current;
-    internal void Publish(WorkAnimationSample next) { previous = current ?? next; current = next; }
+    internal CutLog[] Pieces { get; private set; } = [];
+    internal void Publish(WorkAnimationSample next, CutLog[] pieces = null) { Pieces = pieces ?? []; previous = current ?? next; current = next; }
     internal double Sample(double fallback, float alpha)
     {
         if (current is not { } now) return fallback;

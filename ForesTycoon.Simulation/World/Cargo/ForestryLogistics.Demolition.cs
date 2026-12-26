@@ -115,7 +115,9 @@ internal sealed partial class ForestryLogistics
                 if (!machine.HomeRequested) continue;
                 stranded = true; // No way home is left.
             }
+            if (machine.Home?.Move.Machine == machine.Id) machine.Home.Move = default;
             Release(machine);
+            machine.Passing = null;
             machine.Path = new[] { home.TileId }; machine.PathPosition = machine.PreviousPathPosition = 0;
             machine.State = machine.Goal = ForestMachineState.Parked; machine.WorkTime = 0; machine.WorkDeparture = null;
             machine.SteeringDriver = null; machine.PreviousRigPose = null; machine.Presentation.Reset();

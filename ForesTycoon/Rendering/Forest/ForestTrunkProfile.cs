@@ -15,6 +15,6 @@ namespace ForesTycoon
         }
 
         // No minimum radius: even the smallest sapling leaves a proportionate stump.
-        internal float CutHeight => MathF.Min(Height * 0.45f, RadiusAt(0) * 1.15f);
+        internal float CutHeight => MathF.Min(Height * 0.45f, WorldScale.SawHeight);
     }
 }

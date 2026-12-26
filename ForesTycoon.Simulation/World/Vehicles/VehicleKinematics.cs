@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
+using OpenTK.Mathematics;
 
 namespace ForesTycoon;
 
@@ -19,7 +21,11 @@ internal readonly record struct PlanPoint(double X, double Y)
 /// <summary>Axle coordinates are metres relative to its unit's equivalent axle; +X forward, +Y left.</summary>
 internal sealed record RigAxle(string Id, int Unit, double X, double Track, double Radius, bool Steered = false);
 /// <summary>A passive unit. HitchX is measured on the preceding unit, Length from hitch to its axle group.</summary>
-internal sealed record RigTrailer(double HitchX, double Length, double MaxAngle);
+internal sealed record RigTrailer(double HitchX, double Length, double MaxAngle)
+{
+    internal double Constrain(double parent, double yaw) =>
+        VehicleKinematics.Wrap(parent + Math.Clamp(VehicleKinematics.Wrap(yaw - parent), -MaxAngle, MaxAngle));
+}
 internal sealed record RigProfile(SteeringGeometry Steering, double FrontLength, double RearLength,
     double MaxSteer, double SteerRate, RigAxle[] Axles, RigTrailer[] Trailers)
 {
@@ -89,9 +95,51 @@ internal sealed record RigProfile(SteeringGeometry Steering, double FrontLength,
     internal double EquivalentSteerLimit => Steering == SteeringGeometry.Axle ? Math.Atan(FrontLength / MinimumRadius) : MaxSteer;
 }
 
-internal readonly record struct RigUnitPose(PlanPoint Axle, double Yaw);
+internal readonly record struct RigUnitPose(PlanPoint Axle, double Yaw)
+{
+    internal Matrix4 GroundFrame(TerrainMap map, float elevation = 0)
+    {
+        float x = (float)Axle.X, y = (float)Axle.Y;
+        if (map == null) return Matrix4.CreateRotationZ((float)Yaw) * Matrix4.CreateTranslation(x, y, elevation + .025f);
+        map.TryGetDrivingSurfaceZ(x, y, out float z);
+        Vector3 forward = new((float)Math.Cos(Yaw), (float)Math.Sin(Yaw), 0);
+        Vector3 left = new(-forward.Y, forward.X, 0);
+        const float span = .5f;
+        if (map.TryGetDrivingSurfaceZ(x + forward.X * span, y + forward.Y * span, out float front) &&
+            map.TryGetDrivingSurfaceZ(x - forward.X * span, y - forward.Y * span, out float rear)) forward.Z = (front - rear) / (2 * span);
+        if (map.TryGetDrivingSurfaceZ(x + left.X * span, y + left.Y * span, out float side) &&
+            map.TryGetDrivingSurfaceZ(x - left.X * span, y - left.Y * span, out float other)) left.Z = (side - other) / (2 * span);
+        return Support(Yaw, forward.Z, left.Z, new(x, y, z + .025f));
+    }
+
+    internal static Matrix4 Support(double yaw, float grade, float bank, Vector3 at)
+    {
+        var forward = new Vector3((float)Math.Cos(yaw), (float)Math.Sin(yaw), grade);
+        var up = Vector3.Cross(forward, new(-forward.Y, forward.X, bank)).Normalized();
+        forward.Normalize();
+        return new(new Vector4(forward, 0), new Vector4(Vector3.Cross(up, forward), 0), new Vector4(up, 0), new Vector4(at, 1));
+    }
+}
 internal readonly record struct RigWheelPose(string AxleId, bool Left, PlanPoint Position, double Yaw, double Roll);
-internal sealed record RigState(RigProfile Profile, RigUnitPose[] Units, double Steer, double[] Rolls, int DriveGear = 0, long DriveLeg = 0);
+// Both frames pitch around the same physical joint. Body roll is independent
+// on each side of the joint, leaving all wheel hubs on the sampled terrain.
+internal readonly record struct SuspensionPose(float Heave, float Pitch, float FrontRoll, float RearRoll)
+{
+    internal (Matrix4 Front, Matrix4 Rear) Apply(Matrix4 front, Matrix4 rear, Vector3 pivot, float scale)
+    {
+        if (this == default) return (front, rear);
+        var origin = Matrix4.CreateTranslation(-pivot);
+        var tilt = Matrix4.CreateRotationY(-Pitch) * Matrix4.CreateTranslation(pivot);
+        var lift = Matrix4.CreateTranslation(0, 0, Heave * scale);
+        return (origin * Matrix4.CreateRotationX(FrontRoll) * tilt * front * lift,
+            origin * Matrix4.CreateRotationX(RearRoll) * tilt * rear * lift);
+    }
+}
+
+internal sealed record RigState(RigProfile Profile, RigUnitPose[] Units, double Steer, double[] Rolls, int DriveGear = 0, long DriveLeg = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WheelSuspension[] Suspension = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double RideSpeed = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double AppliedSpeed = 0);
 
 /// <summary>Low-speed planar no-slip model. No renderer, tile scale or road sampling participates in these constraints.</summary>
 internal sealed class VehicleKinematics
@@ -99,15 +147,35 @@ internal sealed class VehicleKinematics
     internal RigProfile Profile { get; }
     private RigUnitPose[] units;
     private double[] rolls;
+    private WheelSuspension[] suspension;
+    private double rideSpeed;
+    internal ReadOnlySpan<WheelSuspension> Suspension => suspension;
+    internal double DriveSlip {
+        get {
+            if (suspension == null) return 0;
+            double sum = 0;
+            int driven = 0;
+            for (int i = 0; i < suspension.Length; i++) {
+                if (Group(Profile.Axles[i / 2]) >= 2) continue;
+                sum += Math.Max(0, suspension[i].Slip);
+                driven++;
+            }
+            return sum / driven;
+        }
+    }
     internal double Steer { get; private set; }
+    // The joint may reach its stop and start straightening again within the same simulation step.
+    internal bool JointLimited { get; private set; }
     internal IReadOnlyList<RigUnitPose> Units => units;
     internal bool Jackknifed { get; private set; }
     private VehicleKinematics(RigState state)
     {
         Profile = state.Profile; units = state.Units; rolls = state.Rolls; Steer = state.Steer;
+        suspension = state.Suspension; rideSpeed = state.RideSpeed;
     }
     internal static VehicleKinematics FromPresentation(RigState state) => new(state);
-    internal RigState CapturePresentation() => new(Profile, (RigUnitPose[])units.Clone(), Steer, (double[])rolls.Clone());
+    internal RigState CapturePresentation() => new(Profile, (RigUnitPose[])units.Clone(), Steer, (double[])rolls.Clone(),
+        Suspension: (WheelSuspension[])suspension?.Clone(), RideSpeed: rideSpeed);
 
     internal VehicleKinematics(RigProfile profile, PlanPoint axle, double yaw)
     {
@@ -124,7 +192,14 @@ internal sealed class VehicleKinematics
         var delta = next - units[0].Axle;
         double distance = delta.Length;
         if (distance <= 0 && facing == null) return 0;
-        AlignUnits(next, facing ?? Math.Atan2(delta.Y, delta.X));
+        double yaw = facing ?? Math.Atan2(delta.Y, delta.X);
+        if (Profile.Steering == SteeringGeometry.Axle && units.Length == 1) {
+            double turn = Wrap(yaw - units[0].Yaw);
+            if (distance > 1e-6) Steer = Math.Clamp(Math.Atan(Profile.FrontLength * turn / distance), -Profile.MaxSteer, Profile.MaxSteer);
+            Publish([new(next, Wrap(yaw))]);
+            return distance;
+        }
+        AlignUnits(next, yaw);
         Steer = 0; Jackknifed = false;
         for (int i = 0; i < Profile.Axles.Length; i++) {
             double angle = distance / Profile.Axles[i].Radius;
@@ -135,117 +210,191 @@ internal sealed class VehicleKinematics
         return distance;
     }
 
-    /// <summary>The sharpest turn of the leading frame, radians per metre: a machine leaving at an angle swings onto its line.</summary>
-    internal const double TurnPerMetre = .35;
+    internal double TurnPerMetre => Math.Min(.35, 1 / Profile.MinimumRadius);
 
-    /// <summary>How far ahead of its guide point the leading frame aims, and how far off it may fall before it is put back, metres.</summary>
-    private const double Lookahead = 2.5, Lost = 20;
-
-    /// <summary>
-    /// Drives the rig after a guide point on its line. The leading frame rolls only along its own heading and steers
-    /// for a point ahead on the line; the following frame is pulled at the joint. A rig facing away from the line turns
-    /// round on the spot, the game's one licence, and then drives forwards: it never backs along a road.
-    /// </summary>
-    internal void Follow(PlanPoint next, double heading, double maxStep, double dt)
+    // Guide positions refer to the front axle even in reverse. Look beyond the leading
+    // bogie when backing out so that its tyres, rather than the cab, lead through the bend.
+    internal void Follow(PlanPoint next, double heading, double maxStep, double dt, PlanPoint? preview = null)
     {
-        if ((next - units[0].Axle).Length > Lost) { MoveOnTrack(next, heading); return; }
-        if (Math.Cos(heading - units[0].Yaw) < -.3) TurnRound();
-        var pose = (RigUnitPose[])units.Clone();
-        var aim = next + PlanPoint.Forward(heading) * Lookahead;
-        // It drives only as far as its guide point has got ahead of it: one behind it is waited for, not circled back to.
-        double distance = Math.Clamp((next - pose[0].Axle).Dot(PlanPoint.Forward(heading)), 0, maxStep), bend = 0;
-        if (distance > 1e-12) {
-            int steps = Math.Max(1, (int)Math.Ceiling(distance / .1));
-            double ds = distance / steps;
-            for (int i = 0; i < steps; i++) {
-                var to = aim - pose[0].Axle;
-                double turn = Math.Clamp(Wrap(Math.Atan2(to.Y, to.X) - pose[0].Yaw), -TurnPerMetre * ds, TurnPerMetre * ds);
-                bend += turn;
-                pose[0] = Rolled(pose[0], ds, turn);
-                if (Profile.Steering == SteeringGeometry.Articulated) Trail(pose, 0);
-            }
-        }
-        Publish(pose);
-        Steered(bend, distance, dt);
+        if (maxStep <= 0 || dt <= 0) return;
+        var forward = PlanPoint.Forward(heading);
+        bool reverse = Math.Cos(heading - units[0].Yaw) < -.3;
+        bool rear = reverse && Profile.Steering == SteeringGeometry.Articulated;
+        var lead = units[rear ? 1 : 0];
+        double distance = Math.Clamp((next - units[0].Axle).Dot(forward), 0, maxStep);
+        double ds = reverse ? -distance : distance;
+        double lookahead = Math.Clamp(maxStep / dt * .55, 2.5, 7);
+        var to = (preview ?? next + forward * (lookahead + (rear ? Profile.FrontLength + Profile.RearLength : 0))) - lead.Axle;
+        double curvature = 2 * to.Dot(PlanPoint.Left(lead.Yaw)) / Math.Max(.01, to.Dot(to));
+        Roll(ds, ds * curvature, dt);
     }
 
-    // One step along an arc: the axle moves along the mean heading of the step, never across it.
-    private static RigUnitPose Rolled(RigUnitPose unit, double ds, double turn) =>
-        new(unit.Axle + PlanPoint.Forward(unit.Yaw + turn * .5) * ds, Wrap(unit.Yaw + turn));
-
-    private void Steered(double bend, double distance, double dt)
+    // Invert the articulated yaw equation for the leading frame. Limit joint travel
+    // by distance as well as by time so changing lock never pivots a stopped machine.
+    internal double SteeringCommand(double ds, double curvature)
     {
-        if (Profile.Steering == SteeringGeometry.Articulated) Steer = Wrap(units[0].Yaw - units[1].Yaw);
-        else if (Math.Abs(distance) > 1e-9) {
-            double wanted = Math.Clamp(Math.Atan(Profile.FrontLength * bend / distance), -Profile.EquivalentSteerLimit, Profile.EquivalentSteerLimit);
-            Steer += Math.Clamp(wanted - Steer, -Profile.SteerRate * dt, Profile.SteerRate * dt);
-        }
+        if (Profile.Steering == SteeringGeometry.Axle) return Math.Atan(Profile.FrontLength * curvature);
+        double c = Math.Cos(Steer), s = Math.Sin(Steer);
+        double f = Profile.FrontLength, r = Profile.RearLength;
+        double yaw = ds * curvature;
+        double bend = ds > 0 ? (yaw * (r + f * c) - ds * s) / r :
+            (ds * s - yaw * (r + f * c)) / (f * c);
+        double limit = .32 * Math.Abs(ds);
+        return Steer + Math.Clamp(bend, -limit, limit);
     }
 
-    /// <summary>The rig swaps ends where it stands: the game's one licence, in place of a turn in a tight spot.</summary>
-    internal void TurnRound()
-    {
-        var front = units[0];
-        // The far end of the body becomes the leading axle, so the machine covers the same ground afterwards.
-        if (Profile.Steering == SteeringGeometry.Articulated) AlignUnits(units[1].Axle, units[1].Yaw + Math.PI);
-        else AlignUnits(front.Axle + PlanPoint.Forward(front.Yaw) * Profile.FrontLength, front.Yaw + Math.PI);
-        Steer = 0;
-    }
-
-    /// <summary>Rolls the leading axle <paramref name="ds"/> metres along its heading, backwards when negative, while the
-    /// heading turns by <paramref name="turn"/>; the turn is held to what the steering can do over that distance.</summary>
     internal void Roll(double ds, double turn, double dt)
     {
-        var pose = (RigUnitPose[])units.Clone();
-        int steps = Math.Max(1, (int)Math.Ceiling(Math.Abs(ds) / .1));
-        turn = Math.Clamp(turn, -TurnPerMetre * Math.Abs(ds), TurnPerMetre * Math.Abs(ds));
-        for (int i = 0; i < steps; i++) {
-            pose[0] = Rolled(pose[0], ds / steps, turn / steps);
-            if (Profile.Steering == SteeringGeometry.Articulated) Trail(pose, 0);
-        }
-        Publish(pose);
-        Steered(ds < 0 ? -turn : turn, Math.Abs(ds), dt);
+        if (dt <= 0 || Math.Abs(ds) <= 1e-10) return;
+        double command = SteeringCommand(ds, turn / ds);
+        JointLimited = Profile.Steering == SteeringGeometry.Articulated && Math.Abs(command) >= Profile.MaxSteer;
+        Advance(ds / dt, command, dt);
+    }
+
+    // A crane can work with 10 cm of positioning tolerance. Keep the actual pose
+    // instead of making another full forward/reverse pass to gain a centimetre.
+    internal bool BesideLanding(PlanPoint front, double yaw)
+    {
+        if (Profile.Steering != SteeringGeometry.Articulated || (units[0].Axle - front).Length > .1) return false;
+        var rear = front - PlanPoint.Forward(yaw) * (Profile.FrontLength + Profile.RearLength);
+        return (units[1].Axle - rear).Length <= .1 && Math.Abs(Steer) < .04;
     }
 
     /// <summary>Puts the rig on its standing place over the last step or two: a rolling wheel never ends exactly on a
-    /// mark. Getting near is <see cref="RigPathFollower.Park"/>'s work. True once there, and with
-    /// <paramref name="straighten"/> once the trailer stands in line as well.</summary>
-    internal bool Settle(PlanPoint axle, double yaw, double maxStep, double maxTurn, bool straighten = false)
+    /// mark. Getting near is <see cref="RigPathFollower.Park"/>'s work.</summary>
+    internal bool Settle(PlanPoint axle, double yaw, double maxStep, double maxTurn)
     {
         var way = axle - units[0].Axle;
         double turn = Wrap(yaw - units[0].Yaw);
         bool there = way.Length <= maxStep + 1e-9 && Math.Abs(turn) <= maxTurn + 1e-9;
+        if (Profile.Steering == SteeringGeometry.Articulated) {
+            // Only close a rolling approach. Never slide or yaw a frame into place while stopped.
+            if (!there || Math.Abs(Steer) > maxTurn || Math.Abs(turn) + Math.Abs(Steer) > .4 * way.Length + 1e-9) return false;
+            Publish([new(axle, Wrap(yaw)), new(axle - PlanPoint.Forward(yaw) * (Profile.FrontLength + Profile.RearLength), Wrap(yaw))]);
+            Steer = 0;
+            return true;
+        }
         var pose = (RigUnitPose[])units.Clone();
         pose[0] = there ? new(axle, Wrap(yaw)) :
             new(way.Length <= maxStep ? axle : pose[0].Axle + way * (maxStep / way.Length), Wrap(pose[0].Yaw + Math.Clamp(turn, -maxTurn, maxTurn)));
-        if (Profile.Steering == SteeringGeometry.Articulated) {
-            Trail(pose, 0);
-            if (straighten) {
-                double bend = Wrap(pose[0].Yaw - pose[1].Yaw);
-                there &= Math.Abs(bend) <= maxTurn + 1e-9;
-                double rear = Wrap(pose[1].Yaw + Math.Clamp(bend, -maxTurn, maxTurn));
-                pose[1] = new(pose[0].Axle - PlanPoint.Forward(pose[0].Yaw) * Profile.FrontLength - PlanPoint.Forward(rear) * Profile.RearLength, rear);
-            }
-            Publish(pose); Steer = Wrap(units[0].Yaw - units[1].Yaw);
-        }
-        else { Publish(pose); Steer = 0; }
+        Publish(pose); Steer = 0;
         return there;
     }
 
-    // The other frame is pulled at the joint: its axle rolls only along its own heading, up to the joint's stop.
-    private void Trail(RigUnitPose[] pose, int lead)
+    // Two supports for the powered vehicle, one more for each passive axle group.
+    private int Group(RigAxle axle) => Profile.Steering == SteeringGeometry.Articulated ? axle.Unit :
+        axle.Unit > 0 ? 1 + axle.Unit : axle.Steered ? 0 : 1;
+
+    // Resolve each contact in metres, then transfer weight between bogies and across
+    // the track. Only the sprung frames move relative to the terrain, not the tyres.
+    internal void UpdateSuspension(TerrainMap map, RigUnitPose before, double dt, double emptyMass, double mass,
+        Func<int, float> trafficability, double response)
     {
-        if (lead == 0) {
-            var joint = pose[0].Axle - PlanPoint.Forward(pose[0].Yaw) * Profile.FrontLength;
-            var pull = joint - pose[1].Axle;
-            double yaw = Wrap(pose[0].Yaw - Math.Clamp(Wrap(pose[0].Yaw - Math.Atan2(pull.Y, pull.X)), -Profile.MaxSteer, Profile.MaxSteer));
-            pose[1] = new(joint - PlanPoint.Forward(yaw) * Profile.RearLength, yaw);
-        } else {
-            var joint = pose[1].Axle + PlanPoint.Forward(pose[1].Yaw) * Profile.RearLength;
-            var pull = pose[0].Axle - joint;
-            double yaw = Wrap(pose[1].Yaw + Math.Clamp(Wrap(Math.Atan2(pull.Y, pull.X) - pose[1].Yaw), -Profile.MaxSteer, Profile.MaxSteer));
-            pose[0] = new(joint + PlanPoint.Forward(yaw) * Profile.FrontLength, yaw);
+        if (dt <= 0 || emptyMass <= 0 || mass <= 0) return;
+        const double scale = WorldScale.MetresToWorld, g = VehicleDynamics.Gravity;
+        var front = units[0];
+        double speed = (front.Axle - before.Axle).Dot(PlanPoint.Forward(front.Yaw)) / dt;
+        // Filter acceleration over the tyre response time. Differencing successive
+        // slip-limited speeds directly caused alternating spin and braking on mud.
+        double acceleration = Math.Clamp((speed - rideSpeed) / (.22 + dt), -3, 3);
+        rideSpeed = Math.Clamp(rideSpeed + acceleration * dt, -100, 100);
+        double lateral = Math.Clamp(speed * Wrap(front.Yaw - before.Yaw) / dt, -4, 4);
+        Span<double> heights = stackalloc double[rolls.Length];
+        Span<double> soft = stackalloc double[rolls.Length];
+        Span<int> count = stackalloc int[2 + Profile.Trailers.Length];
+        Span<double> level = stackalloc double[count.Length];
+        count.Clear(); level.Clear();
+        int lastTile = -1;
+        double mud = 0;
+        for (int i = 0; i < rolls.Length; i++) {
+            var a = Profile.Axles[i / 2];
+            var at = Hub(units[a.Unit], a, i) * scale;
+            heights[i] = map.TryGetDrivingSurfaceZ(at.X, at.Y, out var z) ? z / scale : suspension?[i].Ground ?? 0;
+            int group = Group(a);
+            count[group]++;
+            level[group] += heights[i];
+            soft[i] = 0;
+            if (trafficability == null || response <= 0 || Math.Abs(speed) < .001 ||
+                !map.TryGetTileCoordinates(at.X, at.Y, out int u, out int v, out _, out _)) continue;
+            int tile = u * map.TilesPerSide + v;
+            if (lastTile != tile) {
+                lastTile = tile;
+                mud = map.IsRoadTile(tile) && map.GetRoadPaving(tile) != RoadPaving.Dirt ? 0 :
+                    Math.Clamp(1 - trafficability(tile), 0, 1) * Math.Min(1, response / .65);
+            }
+            soft[i] = mud;
         }
+        if (count[0] == 0 || count[1] == 0) return;
+        bool articulated = Profile.Steering == SteeringGeometry.Articulated;
+        double length = Profile.FrontLength + (articulated ? Profile.RearLength : 0);
+        double grade = (level[0] / count[0] - level[1] / count[1]) / length;
+        double weight = mass * g / Math.Sqrt(1 + grade * grade);
+        double payload = Math.Clamp(1 - emptyMass / mass, 0, 1);
+        // Fixed centres of mass for the empty chassis and payload. A semi carries
+        // part of its cargo at the kingpin, a drawbar trailer on its own axles.
+        double trailerTare = Profile.Trailers.Length == 0 ? 0 : .36;
+        double trailerLoad = Profile.Trailers.Length switch { 0 => 0, 1 => .72, _ => 1 };
+        double towed = trailerTare * (1 - payload) + trailerLoad * payload;
+        double frontTare = articulated ? .56 : .46;
+        double cg = 1.25 + .8 * payload;
+        double frontShare = ((1 - trailerTare) * frontTare * (1 - payload) + (1 - trailerLoad) * .14 * payload) / (1 - towed);
+        frontShare = Math.Clamp(frontShare - cg * (grade + acceleration / g) / length, .12, .88);
+        double demand = VehicleDynamics.DefaultRollingDirt + Math.Sign(speed) * (grade + acceleration / g);
+        bool initial = suspension == null;
+        suspension ??= new WheelSuspension[rolls.Length];
+        for (int i = 0; i < rolls.Length; i++) {
+            var a = Profile.Axles[i / 2];
+            double cross = (heights[i & ~1] - heights[i | 1]) / a.Track;
+            double transfer = Math.Clamp(cg * (cross + lateral / g) / a.Track, -.42, .42);
+            double split = 1 + ((i & 1) == 0 ? -2 : 2) * transfer;
+            int group = Group(a);
+            double share = group < 2 ? (1 - towed) * (group == 0 ? frontShare : 1 - frontShare) : towed / Profile.Trailers.Length;
+            double tare = group < 2 ? (1 - trailerTare) * (group == 0 ? frontTare : 1 - frontTare) : trailerTare / Profile.Trailers.Length;
+            double load = weight * share * split / count[group];
+            double preload = emptyMass * g * tare / count[group];
+            var wheel = VehicleDynamics.Spring(initial ? null : suspension[i], heights[i], preload, load, dt);
+            double slip = VehicleDynamics.MudSlip(soft[i], wheel.Newtons, preload, demand, weight / rolls.Length);
+            if (group >= 2) slip = Math.Min(0, slip);
+            double prior = initial ? 0 : suspension[i].Slip;
+            suspension[i] = wheel with { Slip = soft[i] == 0 ? 0 : prior + (slip - prior) * dt / (.12 + dt) };
+        }
+    }
+
+    internal (float Rise, float Roll) AxleRide(int group)
+    {
+        if (suspension == null) return default;
+        double rise = 0, bank = 0;
+        int count = 0;
+        for (int i = 0; i < Profile.Axles.Length; i++) {
+            var a = Profile.Axles[i];
+            if (Group(a) != group) continue;
+            double left = suspension[2 * i].Offset, right = suspension[2 * i + 1].Offset;
+            rise += .5 * (left + right);
+            bank += (left - right) / a.Track;
+            count++;
+        }
+        return count == 0 ? default : ((float)(rise / count), (float)Math.Atan(bank / count));
+    }
+
+    internal SuspensionPose SprungBody()
+    {
+        if (suspension == null) return default;
+        var front = AxleRide(0);
+        var rear = AxleRide(1);
+        bool hinged = Profile.Steering == SteeringGeometry.Articulated;
+        double grade = (front.Rise - rear.Rise) / (Profile.FrontLength + (hinged ? Profile.RearLength : 0));
+        double height = hinged ? front.Rise - grade * Profile.FrontLength : .5 * (front.Rise + rear.Rise);
+        float bank = .5f * (front.Roll + rear.Roll);
+        return new((float)height, (float)Math.Atan(grade), hinged ? front.Roll : bank, hinged ? rear.Roll : bank);
+    }
+
+    private static PlanPoint Hub(RigUnitPose unit, RigAxle axle, int index) =>
+        unit.Axle + PlanPoint.Forward(unit.Yaw) * axle.X + PlanPoint.Left(unit.Yaw) * ((index & 1) == 0 ? .5 * axle.Track : -.5 * axle.Track);
+
+    private void Spin(int index, double angle)
+    {
+        double slip = suspension?[index].Slip ?? 0;
+        rolls[index] = Wrap(rolls[index] + angle * (slip < 0 ? 1 + slip : 1 / (1 - slip)));
     }
 
     private void Publish(RigUnitPose[] pose)
@@ -253,10 +402,8 @@ internal sealed class VehicleKinematics
         for (int i = 0; i < Profile.Axles.Length; i++) {
             var a = Profile.Axles[i]; var from = units[a.Unit]; var to = pose[a.Unit];
             for (int side = 0; side < 2; side++) {
-                double y = (side == 0 ? 1 : -1) * a.Track * .5;
-                PlanPoint Hub(RigUnitPose u) => u.Axle + PlanPoint.Forward(u.Yaw) * a.X + PlanPoint.Left(u.Yaw) * y;
-                double rolled = (Hub(to) - Hub(from)).Dot(PlanPoint.Forward(from.Yaw + Wrap(to.Yaw - from.Yaw) * .5));
-                rolls[i * 2 + side] = Wrap(rolls[i * 2 + side] + rolled / a.Radius);
+                double rolled = (Hub(to, a, side) - Hub(from, a, side)).Dot(PlanPoint.Forward(from.Yaw + Wrap(to.Yaw - from.Yaw) * .5));
+                Spin(i * 2 + side, rolled / a.Radius);
             }
         }
         units = pose; Jackknifed = false;
@@ -281,6 +428,7 @@ internal sealed class VehicleKinematics
     {
         if (!double.IsFinite(speed) || !double.IsFinite(command) || !double.IsFinite(dt) || dt < 0 || dt > 60)
             throw new ArgumentOutOfRangeException(nameof(dt));
+        if (speed == 0 && Profile.Steering == SteeringGeometry.Articulated) return true;
         command = Math.Clamp(command, -Profile.EquivalentSteerLimit, Profile.EquivalentSteerLimit);
         // Profiles have at most six units. All RK2 substeps share bounded stack workspace.
         Span<RigUnitPose> pose = stackalloc RigUnitPose[units.Length]; units.AsSpan().CopyTo(pose);
@@ -320,7 +468,7 @@ internal sealed class VehicleKinematics
                         double u = velocity.Dot(f), lateral = velocity.Dot(n);
                         double angle = a.Steered ? HalfTurn(Math.Atan2(lateral, u)) : 0;
                         double rolling = u * Math.Cos(angle) + lateral * Math.Sin(angle);
-                        rolls[i * 2 + side] = Wrap(rolls[i * 2 + side] + rolling * h / a.Radius);
+                        Spin(i * 2 + side, rolling * h / a.Radius);
                     }
                 }
                 next.CopyTo(pose); changed = true; Steer = nextSteer; dt -= h; Jackknifed = false;
@@ -364,21 +512,19 @@ internal sealed class VehicleKinematics
                 double y = (side == 0 ? 1 : -1) * a.Track * .5;
                 var velocity = v[a.Unit] + (n * a.X - f * y) * w[a.Unit];
                 double angle = a.Steered ? HalfTurn(Math.Atan2(velocity.Dot(n), velocity.Dot(f))) : 0;
-                result[i * 2 + side] = new(a.Id, side == 0, unit.Axle + f * a.X + n * y, Wrap(unit.Yaw + angle), rolls[i * 2 + side]);
+                result[i * 2 + side] = new(a.Id, side == 0, Hub(unit, a, side), Wrap(unit.Yaw + angle), rolls[i * 2 + side]);
             }
         }
         return result;
     }
 
-    internal RigState Capture() => new(Profile.Copy(), (RigUnitPose[])units.Clone(), Steer, (double[])rolls.Clone());
+    internal RigState Capture() => CapturePresentation() with { Profile = Profile.Copy() };
     internal VehicleKinematics Interpolated(RigState previous, double alpha, double maximumAlpha = 1)
     {
         if (previous == null || previous.Units.Length != units.Length || previous.Rolls.Length != rolls.Length) return this;
         alpha = Math.Clamp(alpha, 0, maximumAlpha);
         // The published state is exact: re-closing its joints would only add rounding to a vehicle at rest.
         if (alpha == 1) return this;
-        // A turn on the spot is one cut, not a spin through the frames between.
-        if (Math.Abs(Wrap(units[0].Yaw - previous.Units[0].Yaw)) > 2) return this;
         double Angle(double a, double b) => Wrap(a + Wrap(b - a) * alpha);
         var result = new VehicleKinematics(new RigState(Profile, new RigUnitPose[units.Length], 0, new double[rolls.Length]));
         result.Steer = Math.Clamp(previous.Steer + (Steer - previous.Steer) * alpha, -Profile.EquivalentSteerLimit, Profile.EquivalentSteerLimit);
@@ -397,21 +543,42 @@ internal sealed class VehicleKinematics
         for (int i = 0; i < Profile.Trailers.Length; i++) {
             int j = start + i; var t = Profile.Trailers[i];
             double yaw = Angle(previous.Units[j].Yaw, units[j].Yaw);
-            yaw = Wrap(result.units[j - 1].Yaw + Math.Clamp(Wrap(yaw - result.units[j - 1].Yaw), -t.MaxAngle, t.MaxAngle));
+            yaw = t.Constrain(result.units[j - 1].Yaw, yaw);
             var hitch = result.units[j - 1].Axle + PlanPoint.Forward(result.units[j - 1].Yaw) * t.HitchX;
             result.units[j] = new(hitch - PlanPoint.Forward(yaw) * t.Length, yaw);
         }
         for (int i = 0; i < rolls.Length; i++) result.rolls[i] = Angle(previous.Rolls[i], rolls[i]);
+        if (suspension != null) {
+            result.suspension = (WheelSuspension[])suspension.Clone();
+            result.rideSpeed = rideSpeed;
+            if (previous.Suspension?.Length == suspension.Length)
+                for (int i = 0; i < suspension.Length; i++) {
+                    var before = previous.Suspension[i];
+                    result.suspension[i] = suspension[i] with {
+                        Offset = before.Offset + (suspension[i].Offset - before.Offset) * Math.Min(1, alpha)
+                    };
+                }
+        }
         return result;
     }
     internal static VehicleKinematics Restore(RigState state)
     {
         if (state == null || state.Profile == null || state.Units == null || state.Rolls == null || state.DriveGear is < -RigPathFollower.ParkingPasses - 1 or > RigPathFollower.ParkingPasses + 1 || state.DriveLeg < 0) throw new ArgumentException("Missing vehicle geometry state.");
+        if (!double.IsFinite(state.AppliedSpeed) || state.AppliedSpeed < 0) throw new ArgumentException("Invalid route speed.");
         state.Profile.Validate();
         var rig = new VehicleKinematics(state.Profile, default, 0);
         if (state.Units.Length != rig.units.Length || state.Rolls.Length != rig.rolls.Length || !double.IsFinite(state.Steer) || Math.Abs(state.Steer) > state.Profile.EquivalentSteerLimit + 1e-12 ||
             state.Units.Any(p => !double.IsFinite(p.Axle.X) || !double.IsFinite(p.Axle.Y) || !double.IsFinite(p.Yaw)) || state.Rolls.Any(r => !double.IsFinite(r)))
             throw new ArgumentException("Invalid vehicle geometry state.");
+        if (state.Suspension is { } springs) {
+            if (springs.Length != rig.rolls.Length ||
+                !double.IsFinite(state.RideSpeed) || Math.Abs(state.RideSpeed) > 100 ||
+                springs.Any(w => !double.IsFinite(w.Ground) || !(w.Offset is >= -.19 and <= .13) ||
+                    !(w.Velocity is >= -6 and <= 6) || !(w.Newtons >= 0 && double.IsFinite(w.Newtons)) || !(w.Slip is >= -.4 and <= .4)))
+                throw new ArgumentException("Invalid wheel suspension.");
+            rig.suspension = (WheelSuspension[])springs.Clone();
+            rig.rideSpeed = state.RideSpeed;
+        }
         rig.units = (RigUnitPose[])state.Units.Clone(); rig.rolls = (double[])state.Rolls.Clone(); rig.Steer = state.Steer;
         // Reject disconnected saved joints rather than projecting corrupt data to a different physical position.
         int start = state.Profile.Steering == SteeringGeometry.Articulated ? 2 : 1;

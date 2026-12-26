@@ -45,7 +45,7 @@ namespace ForesTycoon
             MachineWorking: truck.Phase is TruckPhase.ToWork or TruckPhase.Working ? 1 : 0,
             MachineBroken: truck.Upkeep.Broken ? 1 : 0, MachineHasVehicle: truck.Vehicle == null ? 0 : 1,
             MachineTransit: truck.Vehicle?.Transit == true ? 1 : 0, MachineTransportState: (int)(truck.Vehicle?.TransportState ?? VehicleTransportState.Waiting),
-            MachineSpeed: truck.Vehicle?.CurrentSpeed ?? 0);
+            MachineSpeed: truck.Vehicle?.DrivingSpeed ?? 0);
         /// <summary>True while the active rule project holds this truck (its control.allow says no).</summary>
         internal bool TruckHeld(FleetTruck truck) => TruckWait(truck);
         private bool TruckWait(FleetTruck truck) => rules.Evaluate(Behaviors, "control.allow", "truck", (ulong)truck.Id, TruckInputs(truck)) < .5;

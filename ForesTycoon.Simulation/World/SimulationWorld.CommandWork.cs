@@ -518,11 +518,13 @@ partial class SimulationWorld
         if (!map.IsValidTileId(start) || !map.IsValidTileId(end)) yield break;
         var landing = new WorkResult<int> { Value = -1 };
         bool needsLanding = false;
+        var stroke = new List<int>();
+        var fresh = new List<int>();
         if (!remove) {
-            var stroke = new List<int>();
             int changes = 0;
             foreach (var step in map.RoadPlanSteps(map.Tiles[start], map.Tiles[end], bend)) {
                 int tile = step.TileId;
+                if (!startingEstate && !map.IsRoadTile(tile)) fresh.Add(stroke.Count);
                 stroke.Add(tile);
                 if (map.ChangesRoad(step, surface)) changes++;
                 needsLanding |= forest.AvailableTimber(tile) > 0 || forest.IndividualTrees.TryGet(tile, out var p) && p.DeadTrees?.Count > 0;
@@ -557,19 +559,19 @@ partial class SimulationWorld
             if (recovered > 0) Logistics.Status = $"Útépítés: {recovered:F1} m³ faanyag a #{landing.Value} sarangon.";
         } else foreach (int unit in forest.ClearTerrainTilesWork(unavailable.ToArray())) yield return unit;
         foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile)) yield return unit;
+        foreach (var v in vehicles.Vehicles)
+            if (v.RoadRoute != null)
+                foreach (int unit in v.RoadRoute.RefreshLanesWork(map, v.Route)) yield return unit;
         if (!map.TryGetRoadTileCenter(end, out var position)) yield break;
         effects.Spawn(WorldEffectKind.RoadChanged, position);
         if (remove || startingEstate) yield break;
-        // The builders need room: they come when the new road ends in three fresh tiles in a line, and stand along them.
-        foreach (int id in changed.Value) {
-            if (id == end || !map.TryGetRoadTileCenter(id, out var back)) continue;
+        var heading = Vector3.UnitX;
+        if (stroke.Count > 1 && map.TryGetRoadTileCenter(stroke[^2], out var back)) {
             var leg = position - back;
-            if (Math.Abs(leg.Xy.Length - 2 * map.TileWidth) > .1f * map.TileWidth) continue;
-            var middle = position - leg * .5f;
-            if (!changed.Value.Any(other => map.TryGetRoadTileCenter(other, out var c) && (c.Xy - middle.Xy).Length < .1f * map.TileWidth)) continue;
-            effects.Spawn(WorldEffectKind.RoadWorks, position, WorldEffectSystem.RoadWorksSeconds, leg / leg.Xy.Length);
-            break;
+            heading = leg / leg.Xy.Length;
         }
+        double seconds = Math.Min(WorldEffectSystem.RoadWorksSeconds, 1.15 + .28 * stroke.Count);
+        effects.Spawn(WorldEffectKind.RoadWorks, position, seconds, heading, new(stroke.ToArray(), fresh.ToArray()));
     }
 
     internal int ContinueCommands(int budget = 16)

@@ -1,15 +1,23 @@
 namespace ForesTycoon.Engine
 {
-    /// <summary>Unit conventions of the world: simulation and models speak metres, the scene speaks world units.</summary>
+    /// <summary>Simulation distances and model dimensions are in metres. Convert once at the world boundary.</summary>
     internal static class WorldScale
     {
-        /// <summary>A physical metre is intentionally compressed for the existing diorama proportions.</summary>
-        internal const float MetresToWorld = 0.32f;
+        internal const float MetresToWorld = .32f;
+        internal const float SawHeight = .22f * MetresToWorld;
+        internal const float TruckWidth = 2.55f * MetresToWorld;
+        internal const float LaneWidth = 3.6f * MetresToWorld;
+        internal const float LaneOffset = LaneWidth / 2;
+        internal const float RailGauge = 1.435f * MetresToWorld;
+        internal const float RailHeadHeight = .7f * MetresToWorld;
+        internal const float CrossingHalfDeck = 1.35f * MetresToWorld;
+        internal const float CrossingHalfRamp = 6.4f * MetresToWorld;
 
-        /// <summary>A metre of a forest machine or log pile. Bigger machines cannot work between the trees.</summary>
-        internal const float ModelMetre = 0.45f;
-
-        /// <summary>A metre of a road vehicle: a road fills its 5-unit tile and two 2.55 m wide trucks just pass on it.</summary>
-        internal const float RoadMetre = 0.8f;
+        // Match the flat tangents on the OpenCascade approach panels at the rail and road.
+        internal static float CrossingRise(float distance)
+        {
+            float t = System.Math.Clamp((CrossingHalfRamp - System.Math.Abs(distance)) / (CrossingHalfRamp - CrossingHalfDeck), 0, 1);
+            return RailHeadHeight * t * t * (3 - 2 * t);
+        }
     }
 }

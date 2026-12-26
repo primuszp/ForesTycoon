@@ -1,6 +1,6 @@
 namespace ForesTycoon.Tests;
 
-// Tiles are u * 16 + v. The road runs along v = 2; the depot covers (4..5, 3..4), the source (8..9, 3..4) and the plant (12..13, 3..4).
+// Tiles are u * 16 + v. The road runs along v = 2; the depot covers (4..6, 3..5), the source (8..9, 3..4) and the plant (12..13, 3..4).
 [SpeciesBook]
 public sealed class IndustrySourceTests
 {
@@ -139,8 +139,8 @@ public sealed class IndustrySourceTests
         using var world = Estate(ForestIndustry.PowerPlant, ForestIndustry.CoalMine);
         var l = world.Logistics;
         Assert.NotNull(l.PlanRailway(Depot, Source).Problem);
-        Assert.True(l.PlaceStack(99), l.Status);
-        Assert.NotNull(l.PlanRailway(99, Source).Problem);
+        Assert.True(l.PlaceStack(51), l.Status);
+        Assert.NotNull(l.PlanRailway(51, Source).Problem);
         Assert.Null(l.PlanRailway(Source, Plant).Problem);
         using var sawing = Estate(ForestIndustry.Sawmill, ForestIndustry.CoalMine);
         Assert.NotNull(sawing.Logistics.PlanRailway(Source, Plant).Problem);

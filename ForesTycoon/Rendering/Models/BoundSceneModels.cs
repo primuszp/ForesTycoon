@@ -15,7 +15,7 @@ internal sealed class BoundSceneModels : IDisposable
     /// <param name="at">The middle of the place, on the ground.</param>
     /// <param name="room">The place's sides along X and Y; a vehicle's length and width.</param>
     /// <returns>The drawn height; 0 when the role has no usable model.</returns>
-    internal float Draw(PresentationProfile profile, string role, Vector3 at, Vector2 room, GraphicsSettings settings, float heading = 0)
+    internal float Draw(PresentationProfile profile, string role, Vector3 at, Vector2 room, GraphicsSettings settings, float heading = 0, Matrix4? placement = null)
     {
         var binding = profile?.SceneModels.GetValueOrDefault(role);
         if (!loaded.TryGetValue(role, out var entry) || entry.From != binding) {
@@ -26,7 +26,7 @@ internal sealed class BoundSceneModels : IDisposable
         float turn = MathHelper.DegreesToRadians((float)binding.Turn);
         float fit = Fit(entry.Asset.Size, room, turn) * (float)binding.Scale, height = entry.Asset.Size.Z * fit;
         if (RenderDevice.Visuals?.ShadowPass == true || RenderDevice.Visibility.SphereVisible(at, entry.Asset.Size.Length * fit))
-            entry.Asset.Draw(Matrix4.CreateScale(fit) * Matrix4.CreateRotationZ(turn + heading) * Matrix4.CreateTranslation(at), settings);
+            entry.Asset.Draw(Matrix4.CreateScale(fit) * Matrix4.CreateRotationZ(turn + heading) * (placement ?? Matrix4.CreateTranslation(at)), settings);
         return height;
     }
 

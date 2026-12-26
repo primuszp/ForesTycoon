@@ -409,9 +409,7 @@ namespace ForesTycoon.Map
         internal (Vector3 Butt, Vector3 Tip, float Radius) GroundLogPlacement(Tile tile, in GroundTimber log)
         {
             var butt = GroundLogButt(tile, log, out var direction, out float radius);
-            float diameter = log.Tree.Dimensions.Diameter;
-            float section = MathF.PI * diameter * diameter * .25f;
-            var tip = butt.Xy + direction * (log.Volume / section * WorldScale.MetresToWorld);
+            var tip = butt.Xy + direction * (log.RemainingMetres * WorldScale.MetresToWorld);
             float z = TryGetSurfaceZ(tip.X, tip.Y, out float ground) ? ground + radius : butt.Z;
             return (butt, new(tip.X, tip.Y, z), radius);
         }

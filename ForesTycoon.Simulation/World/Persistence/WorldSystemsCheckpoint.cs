@@ -57,7 +57,7 @@ namespace ForesTycoon
                 result.RouteChanges = traffic.RouteChanges;
                 result.Passing = traffic.Passing;
             }
-            if (s.Rig != null) result.SteeringDriver = new(VehicleKinematics.Restore(s.Rig), s.Rig.DriveGear, s.Rig.DriveLeg);
+            if (s.Rig != null) result.SteeringDriver = new(VehicleKinematics.Restore(s.Rig), s.Rig.DriveGear, s.Rig.DriveLeg, s.Rig.AppliedSpeed);
             return result;
         }
     }

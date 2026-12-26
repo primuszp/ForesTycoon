@@ -3449,7 +3449,7 @@
       "id": "fleet.depot",
       "name": "Telephely \u00E9s indul\u00F3 flotta",
       "module": "Faanyag \u00E9s logisztika",
-      "scope": "2\u00D72 cella",
+      "scope": "3\u00D73 cella",
       "schedule": "J\u00E1t\u00E9kosparancs",
       "execution": "EditableGraph",
       "description": "S\u00EDk, sz\u00E1raz, \u00FCres, \u00FAt melletti telephely. Az els\u0151 egy processzort, forwardert \u00E9s r\u00F6nksz\u00E1ll\u00EDt\u00F3t ad. A tov\u00E1bbi g\u00E9pek v\u00E9tel\u00E1r\u00E1t a projekt g\u00E9pt\u00EDpusonk\u00E9nt adja meg. Az enged\u00E9ly \u00E9s az indul\u00F3 darabsz\u00E1mok k\u00F6z\u00F6s gr\u00E1fokb\u00F3l futnak.",

@@ -48,6 +48,7 @@ namespace ForesTycoon
         private void BindRoadRules()
         {
             vehicles.RoadState = DrivingSurface;
+            vehicles.GroundTrafficability = Trafficability;
             vehicles.Passage = RecordPassage;
             Logistics.Passage = RecordPassage;
             Logistics.CanAfford = CanAfford;

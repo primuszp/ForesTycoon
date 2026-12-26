@@ -185,7 +185,9 @@ namespace ForesTycoon.OpenGl
                 }
                 GL.Uniform1(GlProgram.Uniform(shader, "shadow_map"), 1);
             }
-            GL.ActiveTexture(TextureUnit.Texture5); GL.BindTexture(TextureTarget.Texture2D, environmentTexture);
+            // Keep the inactive sampler complete while the environment is absent or still uploading.
+            GL.ActiveTexture(TextureUnit.Texture5);
+            GL.BindTexture(TextureTarget.Texture2D, environmentRevision == ulong.MaxValue ? groundTexture : environmentTexture);
             GL.ActiveTexture(TextureUnit.Texture6); GL.BindTexture(TextureTarget.Texture2D, groundTexture);
             GL.ActiveTexture(TextureUnit.Texture0); GL.BindTexture(TextureTarget.Texture2DArray, textures);
             GL.ActiveTexture(TextureUnit.Texture1); GL.BindTexture(TextureTarget.Texture2D, shadowTexture);
@@ -268,7 +270,7 @@ flat out vec3 eye;
 void main() {
 #if SURFACE_KIND == 1 || SURFACE_KIND == 2 || SURFACE_KIND == 8
     vec4 p = model * vec4(position, 1);
-    smooth_normal = mat3(model) * normal; forest_foliage = 1.0; tint = color;
+    smooth_normal = mat3(model) * normal; forest_foliage = 1.0; forest_under = vec3(0); tint = color;
 #else
     vec3 n = forestNormal(normal);
     vec4 p = model * vec4(forestPoint(position) + n * outline_width, 1);

@@ -8,7 +8,7 @@ namespace ForesTycoon;
 /// Body scales never change. Horizontal wheel positions are projected by the rigid frame before ground contact.</summary>
 internal static class TruckGroundAlignment
 {
-    private const float Lift = .025f;
+    internal const float Lift = .025f;
     private readonly record struct Basis(Vector3 Forward, Vector3 Left, Vector3 Up)
     {
         internal Matrix4 At(Vector3 point) => new(new Vector4(Forward, 0), new Vector4(Left, 0), new Vector4(Up, 0), new Vector4(point, 1));
@@ -50,18 +50,21 @@ internal static class TruckGroundAlignment
         RigVisualPose visual, Func<float, float, float> height, RigModelBinding binding)
     {
         float scale = appearance.BodyScale;
+        const float metre = Engine.WorldScale.MetresToWorld;
+        var frontRide = rig.AxleRide(0);
+        var rearRide = rig.AxleRide(1);
         float sourceRear = model.AxleMidpoint - model.Wheelbase * .5f;
         float track = (float)rig.Profile.Axles.First(a => a.Unit == 0).Track * appearance.TrackScale;
         float radius = (float)rig.Profile.Axles.First(a => a.Unit == 0).Radius * appearance.RadiusScale;
         Vector3 rear = XY(visual.Units[0].Axle);
         double yaw = visual.Units[0].Yaw;
-        rear.Z = Contact(rear, yaw, track, height) + radius + Lift;
+        rear.Z = Contact(rear, yaw, track, height) + radius + Lift + rearRide.Rise * metre;
         float wheelbase = (float)rig.Profile.FrontLength * appearance.LongScale;
         float pitch = SolvePitch(p => {
             var front = rear + Orientation(yaw, p, 0).Forward * wheelbase;
-            return front.Z - Contact(front, yaw, track, height) - radius - Lift;
+            return front.Z - Contact(front, yaw, track, height) - radius - Lift - frontRide.Rise * metre;
         });
-        var tractorBasis = Orientation(yaw, pitch, Roll(rear, yaw, track, height, pitch));
+        var tractorBasis = Orientation(yaw, pitch, Roll(rear, yaw, track, height, pitch) + .5f * (frontRide.Roll + rearRide.Roll));
         Matrix4 tractor = Matrix4.CreateTranslation(-sourceRear, 0, -model.WheelRadius) * Matrix4.CreateScale(scale) * tractorBasis.At(rear);
         PositionWheels(0, rear, tractorBasis);
         bool hasTrailer = rig.Profile.Trailers.Length > 0;
@@ -75,15 +78,16 @@ internal static class TruckGroundAlignment
             var axle = rig.Profile.Axles.First(a => a.Unit == unit);
             track = (float)axle.Track * appearance.TrackScale; radius = (float)axle.Radius * appearance.RadiusScale;
             double rearYaw = visual.Units[unit].Yaw;
+            var ride = rig.AxleRide(unit + 1);
             var localAxle = new Vector3(-length, 0, (model.WheelRadius - model.KingpinHeight) * scale);
             float roll = 0; Basis basis = default; Vector3 at = default;
             for (int iteration = 0; iteration < 5; iteration++) {
                 float rearPitch = SolvePitch(p => {
                     var point = hitch + Orientation(rearYaw, p, roll).Apply(localAxle);
-                    return point.Z - Contact(point, rearYaw, track, height) - radius - Lift;
+                    return point.Z - Contact(point, rearYaw, track, height) - radius - Lift - ride.Rise * metre;
                 });
                 basis = Orientation(rearYaw, rearPitch, roll); at = hitch + basis.Apply(localAxle);
-                roll = Roll(at, rearYaw, track, height, rearPitch);
+                roll = Roll(at, rearYaw, track, height, rearPitch) + ride.Roll;
             }
             visual.Hitches[i] = new(hitch.X, hitch.Y); visual.Units[unit] = new(new(at.X, at.Y), rearYaw);
             PositionWheels(unit, at, basis);

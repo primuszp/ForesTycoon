@@ -268,3 +268,5 @@ Három új tiszta `orders.allow` gráf; az alapértelmezett döntések változat
 A friss rögzítésben kizárólag a `Behaviors` lenyomat változott. A külső
 jelenetszerkesztéseket megtartottuk. Az új alapgráfok az eddigi döntést adják,
 a futtató verziója változatlan. [Hatókör](../../logistics-rules.md).
+
+A 2026. december 25-i ellenőrzéskor csak a `Graphics` lenyomata változott. A régi `SawmillPreview` mezőt az átmeneti `BuildingPreview` váltotta fel. A korábbi `SawmillPreview = false` értéket visszaillesztve a mezőlistába pontosan az eredeti grafikai lenyomatot kaptuk. A terep és az ökológia referenciája változatlan.

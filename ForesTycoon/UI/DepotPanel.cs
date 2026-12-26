@@ -22,8 +22,7 @@ internal static class DepotPanel
                     if (t.Vehicle is not {} v) continue;
                     string state = t.HomeRequested ? "Hazahívva" : v.Broken ? "Javításra vár" :
                         v.RouteBlocked ? "Nincs járható út" : l.TruckHeld(t) ? "Vezérlő tartja" :
-                        v.Passing != null ? "Álló járművet kerül" :
-                        v.TrafficReason != null && v.TrafficWait > 0 ? $"{v.TrafficReason} · {v.TrafficWait:0} s" :
+                        RuntimeHud.TrafficStatus(v) is { } traffic ? (v.TrafficWait > 0 ? $"{traffic} · {v.TrafficWait:0} s" : traffic) :
                         t.YieldingBay ? "Helyet ad az utánpótlásnak" : t.Phase == TruckPhase.ToWork ? "A rakodóhoz tart" : v.TransportState switch {
                             VehicleTransportState.Returning => "Visszaút", VehicleTransportState.Unloading => "Lerakodik",
                             VehicleTransportState.Hauling => "Szállít", VehicleTransportState.Loading => "Rakodik",
@@ -83,6 +82,7 @@ internal static class DepotPanel
         }
         foreach (var depot in world.Logistics.Depots) {
             if (!ImGui.TreeNode($"Gépbeszerzés és szerviz · telephely #{depot.TileId}")) continue;
+            ImGui.TextWrapped("Az udvaron 2 rönkszállítónak és 4 erdei gépnek van saját állása. A többi jármű és a tűzoltók a gépszínből indulnak.");
             foreach (var (type, name) in new[] { (FleetVehicleType.Processor, "Processzor"), (FleetVehicleType.Forwarder, "Kihordó"), (FleetVehicleType.Skidder, "Vonszoló traktor"), (FleetVehicleType.Truck, "Rönkszállító"), (FleetVehicleType.FireTruck, "Tűzoltóautó") })
                 if (ImGui.SmallButton($"{name} vásárlása · {world.Logistics.PurchasePrice(type):N0} eFt"))
                     world.QueuePurchase(depot.TileId, type);
@@ -119,7 +119,7 @@ internal static class DepotPanel
                 if (fire.Home == depot.TileId) {
                     string phase = fire.Phase switch {
                         FireTruckPhase.Driving => "úton a tűzhöz", FireTruckPhase.Fighting => "olt",
-                        FireTruckPhase.Returning => "visszatér", _ => "a telephelyen" };
+                        FireTruckPhase.Returning => "visszatér", _ => "a gépszínben" };
                     ImGui.TextUnformatted($"Tűzoltóautó #{fire.Id} · {phase} · víz {fire.Water:F1} m³");
                     if (fire.Phase == FireTruckPhase.Parked && disasters.Fires.Count > 0) {
                         ImGui.SameLine();

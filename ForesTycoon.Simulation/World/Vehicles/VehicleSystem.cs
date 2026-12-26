@@ -32,6 +32,7 @@ namespace ForesTycoon
                 new(StepSeconds: dt, MachineKind: 2, MachineCargo: v.CargoAmount, MachineCapacity: v.CargoCapacity,
                     SourceStock: SourceStock?.Invoke(v) ?? 0, TransferRequested: requested, TransferLoaded: loaded));
         /// <summary>Surface and condition (1 new … 0 ruined) of a road tile.</summary>
+        internal Func<int,float> GroundTrafficability;
         internal Func<int,(RoadSurface Surface,float Condition)> RoadState;
         /// <summary>Reports raw passage data; only the world rule book changes roads and tracks.</summary>
         internal Action<TrafficPassage> Passage;
@@ -107,7 +108,7 @@ namespace ForesTycoon
             if (!double.IsFinite(deltaSeconds) || deltaSeconds < 0) throw new ArgumentOutOfRangeException(nameof(deltaSeconds));
             deltaSeconds *= TimeScale;
             if (UseRoadPhysics && (vehicles.Count > 1 || vehicles.Count == 1 && (vehicles[0].FleetOwner?.Target?.Capacity > 0 || ForwarderAt != null || Machines != null || CrossingClosed != null))) {
-                foreach (int unit in PlanTraffic()) yield return unit;
+                foreach (int unit in PlanTraffic(deltaSeconds)) yield return unit;
             } else foreach (var vehicle in vehicles) vehicle.BeginTrafficStep();
             for (int i = 0; i < vehicles.Count; i++)
             {
@@ -118,6 +119,10 @@ namespace ForesTycoon
                 var previousRig = vehicle.Kinematics;
                 var rigBefore = previousRig?.CapturePresentation();
                 UpdateVehicle(vehicle, deltaSeconds);
+                if (Terrain != null && vehicle.Kinematics is { } rig) {
+                    var start = rig == previousRig ? rigBefore.Units[0] : rig.Units[0];
+                    rig.UpdateSuspension(Terrain, start, deltaSeconds, vehicle.Spec.EmptyMass, vehicle.Mass, GroundTrafficability, .65);
+                }
                 vehicle.DetourCooldown = Math.Max(0, vehicle.DetourCooldown - deltaSeconds);
                 if (vehicle.Passing is {} pass && vehicle.RoutePosition >= pass.Centre + PassingMove.HalfLength)
                     vehicle.Passing = null;
@@ -132,7 +137,16 @@ namespace ForesTycoon
         {
             {
                 vehicle.RoadState = RoadState; vehicle.Passage = Passage;
+                if (vehicle.FleetOwner?.Parking == true) { vehicle.Hold(); return; }
                 if(vehicle.RouteBlocked || vehicle.DockQueued || vehicle.Broken || BehaviorPause?.Invoke(vehicle)==true){vehicle.Hold();return;}
+                if (vehicle.AtDepotGate && vehicle.TrafficLimit > 0 && vehicle.FleetOwner.Home is {} depot) {
+                    bool align = vehicle.RoadRoute != null && TruckBay?.Invoke(vehicle.FleetOwner) is {} bay &&
+                        Depot.RequiresReverse(vehicle, bay.Centre, bay.Yaw, bay.Tile);
+                    if (!depot.Manoeuvre(deltaSeconds, false, truck: vehicle.FleetOwner.Id, align: align)) {
+                        vehicle.Hold();
+                        return;
+                    }
+                }
                 if (vehicle.Freight != null && vehicle.RoutePosition == 0 && !vehicle.TransitArrived &&
                     vehicles.Exists(other => other.Id < vehicle.Id && other.Freight != null && other.Route[0] == vehicle.Route[0]
                         && other.RoutePosition < 1 && !other.TransitArrived)) {

@@ -23,16 +23,19 @@ internal static class ModelParts
     /// <summary>The next drawing reads the files again.</summary>
     internal static void Reload() => models.Clear();
 
+    internal static bool HasPart(string model, string name) =>
+        Array.Exists(models.GetOrAdd(model, Read), p => p.Name == name);
+
     /// <summary>Puts a model, or one named part of it, into the open quad batch.</summary>
     /// <param name="roll">Turns the part about its own cross axle, forwards.</param>
-    internal static void Put(Matrix4 frame, string model, string part = null, Color? tint = null, float roll = 0)
+    internal static void Put(Matrix4 frame, string model, string part = null, Color? tint = null, float roll = 0, bool atHub = false)
     {
         bool found = false;
         foreach (var piece in models.GetOrAdd(model, Read))
         {
             if (part != null && piece.Name != part) continue;
             found = true;
-            var at = Matrix4.CreateTranslation(piece.Origin) * frame;
+            var at = atHub ? frame : Matrix4.CreateTranslation(piece.Origin) * frame;
             if (roll != 0) at = Matrix4.CreateRotationY(roll) * at;
             foreach (var face in piece.Faces)
             {

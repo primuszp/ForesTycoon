@@ -29,7 +29,7 @@ namespace ForesTycoon.Rendering
         }
         public OpenTK.Mathematics.Vector2 LodRange = new(0, 1);
         // Ambient linework defaults to a one-device-pixel hairline.
-        public float PixelScale = 1, StrokeWidthPixels = 1;
+        public float WindowContentScale = 1, PixelScale = 1, StrokeWidthPixels = 1;
         // Round segment ends join the short pieces of a curved ground line without notches. Opaque strokes only: overlaps double alpha.
         public bool RoundStrokeCaps;
         public ISurfaceVisuals Visuals;

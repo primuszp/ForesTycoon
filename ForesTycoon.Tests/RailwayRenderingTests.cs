@@ -5,6 +5,33 @@ namespace ForesTycoon.Tests;
 [Collection("Graphics backend")]
 public class RailwayRenderingTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CrossingDeckMatchesWheelHeightInBothDirections(bool east)
+    {
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
+        int[] rail = east ? [135, 136, 137] : [120, 136, 152];
+        map.BuildRoadTilePath(east ? 120 : 135, east ? 152 : 137);
+        map.BuildRailBed(rail);
+        using var terrain = new Terrain(map, deferGeometry: true);
+        var centre = new RailwayTrack(terrain, rail).Crossing(1).Row3.Xyz;
+        float Surface(float distance)
+        {
+            var point = centre + (east ? Vector3.UnitX : Vector3.UnitY) * distance * WorldScale.MetresToWorld;
+            Assert.True(map.TryGetDrivingSurfaceZ(point.X, point.Y, out var z));
+            return z;
+        }
+        Assert.Equal(centre.Z, Surface(0), 4);
+        Assert.Equal(centre.Z, Surface(.72f), 4);
+        Assert.Equal(Surface(3), Surface(-3), 4);
+        Assert.True(Surface(0) > Surface(3) && Surface(3) > Surface(5));
+        Assert.Equal(Surface(7), Surface(9), 4);
+        terrain.SetCurvedEstate(true);
+        Assert.True(terrain.TryGetVisualDrivingSurface(centre.X, centre.Y, out var curved));
+        Assert.Equal(centre.Z, curved, 4);
+    }
+
     [Fact]
     public void LiveSceneRedrawsTheTimberLoadWithoutRebuildingTheTrack()
     {
@@ -101,8 +128,8 @@ public class RailwayRenderingTests
         var straight = RailwayTrack.Piece(terrain, 136, 152, -1).Ties().ToArray();
         var curve = RailwayTrack.Piece(terrain, 152, 136, 153).Ties().ToArray();
         var end = RailwayTrack.Piece(terrain, 153, 152, -1).Ties().ToArray();
-        Assert.Equal((int)Math.Round(10 / DioramaScale.Railway), straight.Length);
-        Assert.Equal((int)Math.Round(7.85f / DioramaScale.Railway), curve.Length); // a quarter circle is π/4 of the straight
+        Assert.Equal((int)Math.Round(50 / DioramaScale.RailUnit), straight.Length);
+        Assert.Equal((int)Math.Round(39.27f / DioramaScale.RailUnit), curve.Length); // a quarter circle is π/4 of the straight
         var pieces = straight.Concat(curve).Concat(end).Select(t => t.Row3.Xyz).ToArray();
         // Each piece rounds its own number of sleepers, so the two layouts may drift by part of a sleeper's spacing.
         Assert.InRange(pieces.Length, line.Length - 1, line.Length + 1);
@@ -117,7 +144,7 @@ public class RailwayRenderingTests
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
         using var terrain = new Terrain(map, deferGeometry: true);
         int[][] network = [[120, 136, 152, 168], [120, 136, 137, 138]];
-        float tile = terrain.TileWidth * DioramaScale.Railway;
+        float tile = DioramaScale.RailUnit;
         map.TryGetTileCenter(136, out var from);
         map.TryGetTileCenter(137, out var to);
         var edge = (from + to) * .5f;
@@ -157,19 +184,23 @@ public class RailwayRenderingTests
             Assert.True((built[i].Row3.Xyz - preview[i].Row3.Xyz).Length < 1e-4f, $"sleeper {i}");
     }
 
-    [Fact]
-    public void ShortestLineKeepsBothCarsOnItsRailsAndMovesBetweenStops()
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(RailwayRenderer.BoughtStretch)]
+    public void ShortestLineKeepsBothCarsOnItsRailsAndMovesBetweenStops(float requested)
     {
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
         using var terrain = new Terrain(map, deferGeometry: true);
         var track = new RailwayTrack(terrain, [136, 137]);
-        var start = track.Train(0);
-        var finish = track.Train(1);
+        var start = track.Train(0, requested);
+        var finish = track.Train(1, requested);
+        Assert.Equal(1f, start.Engine.Stretch);
+        Assert.True(float.IsFinite(start.Engine.Front.Row0.LengthSquared));
         Assert.True(start.Wagon.Body.Row3.Y < finish.Wagon.Body.Row3.Y);
         Assert.True(start.Engine.Body.Row3.Y < finish.Engine.Body.Row3.Y);
         Assert.InRange(start.Wagon.Body.Row3.Y, 0, 1);
         Assert.InRange(finish.Engine.Body.Row3.Y, 5, 6);
-        Assert.InRange(start.Engine.Body.Row3.Y - start.Wagon.Body.Row3.Y, 3.9f * DioramaScale.Railway, 5 * DioramaScale.Railway);
+        Assert.InRange(start.Engine.Body.Row3.Y - start.Wagon.Body.Row3.Y, .78f * DioramaScale.RailUnit, DioramaScale.RailUnit);
         Assert.Equal(start.Engine.Body.Row3.Y - start.Wagon.Body.Row3.Y, finish.Engine.Body.Row3.Y - finish.Wagon.Body.Row3.Y, 4);
     }
 
@@ -178,5 +209,21 @@ public class RailwayRenderingTests
         public Models.IModelRenderBatch BeginBatch() => null!;
         public void Draw(Models.AnimatedGlbModel.Pose pose, Matrix4 transform, in Models.ModelRenderFrame frame, ReadOnlySpan<int> order, Models.IModelRenderBatch batch) { }
         public void Dispose() { }
+    }
+
+    [Fact]
+    public void CrossingRampMeetsBothFlatSurfacesTangentially()
+    {
+        foreach (float end in new[]{WorldScale.CrossingHalfDeck, WorldScale.CrossingHalfRamp})
+            Assert.InRange(Math.Abs(WorldScale.CrossingRise(end - .01f) - WorldScale.CrossingRise(end + .01f)), 0, .0001f);
+    }
+
+    [Fact]
+    public void SignalHasAWhiteAspectAndAlternatingRedLights()
+    {
+        Assert.Equal(0, RailwayRenderer.LitLamp(false, .1));
+        Assert.Null(RailwayRenderer.LitLamp(false, .6));
+        Assert.Equal(-1, RailwayRenderer.LitLamp(true, .1));
+        Assert.Equal(1, RailwayRenderer.LitLamp(true, .6));
     }
 }

@@ -17,7 +17,7 @@ namespace ForesTycoon
         internal System.Collections.Generic.IEnumerable<float> PrepareMapGeometry(RenderContext? initialView = null, bool completeForestCache = false)
         {
             VerifyAccess();
-            terrain.SetCurvedEstate(graphics.CurvedEstate && graphics.TerrainReliefView == 0);
+            foreach (int unit in terrain.SetCurvedEstateWork(graphics.CurvedEstate && graphics.TerrainReliefView == 0)) yield return 0;
             if (!MapGeometryPrepared || completeForestCache) {
                 terrain.SkidTrailTrackWidthWorld = machines.ForwarderTrackWidthWorld(logistics);
                 foreach (int unit in surfaces.PrepareWork()) yield return 0;
@@ -142,6 +142,7 @@ namespace ForesTycoon
                 double gustPhase = animation * 1.7 % Math.Tau;
                 var bend = graphics.Weather ? ForestWindBend.Lean(weather.Wind) : default;
                 ForestShaderFrame.Current.Wind = new(bend.X, bend.Y, (float)gustPhase);
+                terrain.TrackProcessorTrees(logistics);
                 UpdateCanopyReveal(context);
                 ForestShaderFrame.Current.FallYears = ForestFall.Years(CalendarSpeed?.Invoke() ?? 1, environment?.ForestYearSeconds ?? ForesTycoon.Ecology.EcologyTime.DefaultGameSecondsPerYear);
                 terrain.GroundDecor = graphics.GroundDecor;
@@ -168,6 +169,7 @@ namespace ForesTycoon
                 else Daylight.Current = Daylight.Neutral with { Azimuth = graphics.SunAzimuth, Elevation = graphics.SunElevation };
                 surfaces.BeginFrame(Terrain.WaterAnimationTime(context));
                 VehicleRenderer.BeginFrame(context, graphics);
+                terrain.PrepareRoadWorks(effects, context.MotionInterpolationAlpha);
             }
             finally { RenderPipeline.PassProbe?.Invoke("frame-preparation", false); }
             var previous = RenderDevice.Visuals;
@@ -219,7 +221,7 @@ namespace ForesTycoon
                     content.DrawMills(terrain, logistics, graphics, profile: activeFrame?.Profile ?? Presentation?.Invoke(), alpha: context.MotionInterpolationAlpha);
                     wildlife.Draw(terrain, forest, graphics, context);
                     VehicleRenderer.Draw(vehicles, terrain, context.MotionInterpolationAlpha, Presentation?.Invoke(), frame);
-                    machines.Draw(terrain, logistics, graphics, context.MotionInterpolationAlpha, activeFrame?.Profile ?? Presentation?.Invoke(), frame, effects);
+                    machines.Draw(terrain, logistics, graphics, context.MotionInterpolationAlpha, activeFrame?.Profile ?? Presentation?.Invoke(), frame, effects, context.SimulationTimeSeconds);
                 });
             }
             finally { RenderPipeline.PassProbe?.Invoke("shadow-map", false); }
@@ -272,7 +274,7 @@ namespace ForesTycoon
                 surfaces.Kind = SurfaceKind.Plain;
                 terrain.DrawForestryPreview();
                 terrain.DrawParcelGround();
-                content.DrawBuildingPreview(terrain, forest, logistics, graphics.SawmillPreview, graphics.RoadsidePreview);
+                content.DrawBuildingPreview(terrain, forest, logistics, graphics.BuildingPreview);
             }));
             pipeline.Add(RenderLayer.DecalEnd, "decal-state-end", _ => EndDecals());
             pipeline.Add(RenderLayer.Props, "ground-decor", _ => terrain.DrawGroundDecor());
@@ -287,7 +289,7 @@ namespace ForesTycoon
             pipeline.Add(RenderLayer.Vehicles, "vehicles", context =>
                 DrawSurface(SurfaceKind.Vehicle, () => VehicleRenderer.Draw(vehicles, terrain, context.MotionInterpolationAlpha, activeFrame?.Profile ?? Presentation?.Invoke(), activeFrame)));
             pipeline.Add(RenderLayer.Vehicles, "forest-machines", context =>
-                DrawSurface(SurfaceKind.Vehicle, () => machines.Draw(terrain, logistics, graphics, context.MotionInterpolationAlpha, activeFrame?.Profile ?? Presentation?.Invoke(), activeFrame, effects)));
+                DrawSurface(SurfaceKind.Vehicle, () => machines.Draw(terrain, logistics, graphics, context.MotionInterpolationAlpha, activeFrame?.Profile ?? Presentation?.Invoke(), activeFrame, effects, context.SimulationTimeSeconds)));
             pipeline.Add(RenderLayer.Effects, "order-overlay", context =>
                 DrawSurface(SurfaceKind.Plain, () => terrain.DrawOrderOverlay(context.SimulationTimeSeconds)));
             pipeline.Add(RenderLayer.Effects, "world-effects", context =>

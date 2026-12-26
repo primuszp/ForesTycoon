@@ -7,6 +7,16 @@ namespace ForesTycoon.Tests;
 public class SavedWorldTransitionTests
 {
     [Fact]
+    public void CurvedEstateCanBePreparedDuringSlicedSaveLoading()
+    {
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(9, 77), (_, _) => 4);
+        using var terrain = new Terrain(map, deferGeometry: true);
+        using var work = terrain.SetCurvedEstateWork(true).GetEnumerator();
+        while (SimulationWork.MoveNext(work)) { }
+        Assert.True(terrain.CurvedEstate);
+    }
+
+    [Fact]
     public void CancellingASessionBeforeTheTickBoundaryLeavesOtherRequestsIntact()
     {
         using var world = new SimulationWorld(TerrainSettings.Default.WithNodeSize(9, 17));

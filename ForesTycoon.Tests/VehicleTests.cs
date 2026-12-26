@@ -3,6 +3,17 @@ namespace ForesTycoon.Tests;
 public class VehicleTests
 {
     [Fact]
+    public void GradualUnloadingAccountsForTheWholeLoad()
+    {
+        var truck = new Vehicle(1, [10, 11], 1);
+        truck.Load(Vehicle.StandardCapacity);
+        double delivered = 0;
+        for (int tick = 0; tick < 800 && truck.CargoAmount > 0; tick++)
+            delivered += truck.TakeCargo(1f / 30);
+        Assert.Equal(Vehicle.StandardCapacity, delivered, 6);
+    }
+
+    [Fact]
     public void Update_MovesAtFixedSimulationSpeed()
     {
         Vehicle vehicle = new Vehicle(1, new[] { 10, 11, 12 }, speedTilesPerSecond: 2.0);

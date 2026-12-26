@@ -32,6 +32,8 @@ public sealed class EconomyFeedbackTests
         Assert.Equal(-2 * price, world.Balance);
         var junction = RoadNetworkPlan.Inspect(world, 50, 51, RoadPaving.Asphalt);
         Assert.Equal(2 * price, junction.Cost);
+        Assert.Equal(1, junction.NewTiles);
+        Assert.Equal(1, junction.RebuiltTiles);
         world.QueueRoadPath(50, 51, false);
         world.ExecutePendingCommands();
         Assert.Equal(Economy.NoFunds, world.Logistics.Status);

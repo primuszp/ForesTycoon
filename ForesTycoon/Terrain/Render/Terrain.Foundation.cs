@@ -15,8 +15,13 @@ namespace ForesTycoon
             if (curved || !map.HasTransportSurfaces) return;
             using var state = RenderDevice.CreateStateScope().PolygonOffset(-1.0f, -1.0f);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
-                DynamicPrimitiveBatch.Color4(RoadFoundationColor);
                 foreach (Tile tile in VisibleNetwork.Beds) {
+                    // Keep the original ground beyond the road shoulder or ballast unless grading changed it.
+                    if (!map.HasEarthwork(tile)) {
+                        DrawTerrainTileQuad(tile);
+                        continue;
+                    }
+                    DynamicPrimitiveBatch.Color4(IsGraded(tile.Id) ? RoadFoundationColor : GroundColor(tile));
                     map.GetSurfaceCorners(tile, out var w, out var s, out var e, out var n);
                     DynamicPrimitiveBatch.Vertex3(w); DynamicPrimitiveBatch.Vertex3(s);
                     DynamicPrimitiveBatch.Vertex3(e); DynamicPrimitiveBatch.Vertex3(n);

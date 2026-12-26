@@ -5,6 +5,22 @@ public class ForestRailTests
 {
     private const int Landing = 99, Mill = 195;
 
+    [Fact]
+    public void TrackPreviewNamesTheSkidTrailOrTimberStackThatBlocksTheLine()
+    {
+        using var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        world.Forest.Clear();
+        world.Map.BuildRoadTilePath(34, 210, RoadPaving.Asphalt);
+        world.Map.MarkSkidTrailPath(130, 135);
+        Assert.True(world.Logistics.PlaceStack(147));
+        var trail = world.Logistics.PlanTrack(116, 148);
+        Assert.Equal(132, trail.Obstacle);
+        Assert.Contains("közelítőnyom", trail.Problem);
+        var stack = world.Logistics.PlanTrack(147, 149);
+        Assert.Equal(147, stack.Obstacle);
+        Assert.Contains("sarang", stack.Problem);
+    }
+
     // Across a ramp the two differ on purpose: the road follows the ground, the track gets a level foundation
     // (TerrainMapTests.RailOverOneRaisedCornerRampsUpOnAnInclinedFoundationAndIsCharged).
     [Theory]
@@ -119,7 +135,7 @@ public class ForestRailTests
         var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
         world.Forest.Clear();
         world.Map.BuildRoadTilePath(34, 210, RoadPaving.Macadam);
-        Assert.True(world.Logistics.PlaceDepot(67));
+        Assert.True(world.Logistics.PlaceDepot(51));
         Assert.True(world.Logistics.PlaceMill(Mill), world.Logistics.Status);
         Assert.True(world.Logistics.PlaceStack(Landing));
         return world;

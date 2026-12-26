@@ -6,7 +6,7 @@ using OpenTK.Mathematics;
 namespace ForesTycoon
 {
     // Surface detail that tells the three road types apart at a glance, on every tile shape:
-    // every road is a single lane, so asphalt carries only white edge lines (also through bends),
+    // asphalt has two lanes with white edge lines (also through bends),
     // macadam a speckle of light and dark gravel, the earth road a full gravelly earth whose wheel ruts appear with the
     // first loads and deepen and multiply as the traffic wears it.
     partial class Terrain
@@ -27,6 +27,7 @@ namespace ForesTycoon
             {
                 foreach (Tile tile in VisibleNetwork.Roads)
                 {
+                    if (!IsPaved(tile.Id)) continue;
                     var paving = roads.GetPaving(tile.Id);
                     var edges = map.GetNetworkEdges(tile.Id);
                     if (edges == RoadEdge.None) continue;
@@ -46,7 +47,7 @@ namespace ForesTycoon
                             break;
                         default:
                             // Earth patches, then pebbles over them, then the wheel tracks pressed into both.
-                            Speckle(tile.Id, edges, W, S, E, N, half * .72f, 12, .05f, EarthClods, 17u, diamond: true, jitter: true);
+                            Speckle(tile.Id, edges, W, S, E, N, half * .72f, 12, .018f, EarthClods, 17u, diamond: true, jitter: true);
                             var layer = Vector3.UnitZ * .01f;
                             Speckle(tile.Id, edges, W + layer, S + layer, E + layer, N + layer, half, 34, .011f, EarthPebbles, 91u, jitter: true);
                             TrafficRuts(tile.Id, edges, W + layer * 2, S + layer * 2, E + layer * 2, N + layer * 2);
@@ -102,9 +103,9 @@ namespace ForesTycoon
                     (int)(DirtSurface.G + (EarthRut.G - DirtSurface.G) * t), (int)(DirtSurface.B + (EarthRut.B - DirtSurface.B) * t));
             }
             float metre = ForestMachineRenderer.MetreScale;
-            DrawRuts(edges, Rut(traffic), .03f + .06f * traffic, metre * 2.2f, W, S, E, N);
-            if (damage > .18f) DrawRuts(edges, Rut(traffic * .8f), .025f + .04f * traffic, metre * 1.8f, W, S, E, N);
-            if (damage > .34f) DrawRuts(edges, Rut(traffic * .7f), .025f + .04f * traffic, metre * 2.6f, W, S, E, N);
+            DrawRuts(edges, Rut(traffic), .02f + .02f * traffic, metre * 2.2f, W, S, E, N);
+            if (damage > .18f) DrawRuts(edges, Rut(traffic * .8f), .015f + .02f * traffic, metre * 1.8f, W, S, E, N);
+            if (damage > .34f) DrawRuts(edges, Rut(traffic * .7f), .015f + .02f * traffic, metre * 2.6f, W, S, E, N);
         }
 
         internal const float RutsAppear = .02f;

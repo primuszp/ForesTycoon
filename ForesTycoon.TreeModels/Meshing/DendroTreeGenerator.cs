@@ -13,7 +13,8 @@ namespace ForesTycoon.TreeModels
     // Species parameters follow docs/tree-generation-literature.md.
     internal static class DendroTreeGenerator
     {
-        internal sealed record Mesh(Vertex[] Trunk, Vertex[] Branches, Vertex[] Crown, long StemCount, int LeafCount);
+        internal readonly record struct Limb(int First, int Count, Vector3 Collar, Vector3 Tip);
+        internal sealed record Mesh(Vertex[] Trunk, Vertex[] Branches, Vertex[] Crown, long StemCount, int LeafCount, Limb[] Limbs = null);
 
         // One synchronous mesher owns these lists until its output arrays are detached.
         // Parallel tree workers keep independent workspaces. Exceptional large meshes
@@ -43,13 +44,13 @@ namespace ForesTycoon.TreeModels
 
         // Cached runtime trees keep both their leafy envelope and their winter branch structure.
         // Leaf coverage/colour follows the live GPU calendar, independently of background meshing.
-        internal static Mesh GenerateSeasonal(in TreeShapeSpec spec, ForestLod lod)
+        internal static Mesh GenerateSeasonal(in TreeShapeSpec spec, ForestLod lod, bool processing = false)
         {
             var form = new TreeForm(spec with { Leaves = LeafState.Full });
-            return Build(form, lod, winterBranches: !TreePhenology.Evergreen(spec.Species));
+            return Build(form, lod, winterBranches: processing || !TreePhenology.Evergreen(spec.Species), processing: processing);
         }
 
-        internal static Mesh Build(TreeForm form, ForestLod lod, bool winterBranches = false)
+        internal static Mesh Build(TreeForm form, ForestLod lod, bool winterBranches = false, bool processing = false)
         {
             if (form.Spec.Phase is TreeLifePhase.Seedling or TreeLifePhase.Sapling)
                 return JuvenileTreeMesh.Build(form, lod);
@@ -57,7 +58,8 @@ namespace ForesTycoon.TreeModels
             bool crowned = form.Foliage > 0 && !spec.Dead;
             var wood = idleWood ?? new WoodWorkspace();
             idleWood = null;
-            TreeWoodMesh.Build(form, lod, crowned && !winterBranches, wood.Trunk, wood.Branches);
+            List<Limb> limbs = processing ? new() : null;
+            TreeWoodMesh.Build(form, lod, crowned && !winterBranches, wood.Trunk, wood.Branches, limbs);
             var trunk = wood.Trunk.ToArray();
             var branches = wood.Branches.ToArray();
             wood.Trunk.Clear();
@@ -80,7 +82,7 @@ namespace ForesTycoon.TreeModels
                         form.Dieback > 0.45f && spec.Phase >= TreeLifePhase.Old ? Math.Min(0.25f, (form.Dieback - 0.3f) * 0.5f) : 0,
                         form.Warp), senescent: spec.Phase == TreeLifePhase.Senescent);
             }
-            return new(trunk, branches, crown, sk.StemCount, sk.LeafTotal);
+            return new(trunk, branches, crown, sk.StemCount, sk.LeafTotal, limbs?.ToArray());
         }
     }
 }

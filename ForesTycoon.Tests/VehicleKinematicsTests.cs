@@ -41,6 +41,10 @@ public class VehicleKinematicsTests
         var checkpoint = vehicle.Capture(); var copy = Vehicle.Restore(checkpoint, 3); copy.Spec = GameTuning.Default.Truck;
         for (int i = 0; i < 60; i++) { vehicle.Update(1d / 30); copy.Update(1d / 30); }
         Assert.Equal(vehicle.RoutePosition, copy.RoutePosition);
+        var rig = vehicle.Kinematics;
+        var pin = rig.Units[0].Axle * WorldScale.MetresToWorld;
+        double trailer = vehicle.TrailerYaw(vehicle.RoutePosition, pin, 5.4, rig.Units[1].Yaw);
+        Assert.Equal(rig.Units[1].Yaw, trailer, 6);
         Assert.Equal(vehicle.Kinematics.Capture(), copy.Kinematics.Capture(), RigStateComparer.Instance);
     }
 
@@ -174,18 +178,42 @@ public class VehicleKinematicsTests
     }
 
     [Fact]
+    public void RightTurnKeepsClearOfTheOpposingLaneAtThePreviousDock()
+    {
+        var road = new VehicleRoadRoute([new(0, 0, 0), new(5, 0, 0), new(10, 0, 0), new(10, -5, 0)],
+            [default, default, default, default]);
+        Assert.Equal(-WorldScale.LaneOffset, road.LaneSample(.5, 0).Y, 4);
+        Assert.InRange(road.LaneSample(1, 0).Y, -WorldScale.LaneOffset, 0);
+        Assert.Equal(road.Sample(1.5), road.LaneSample(1.5, 0));
+    }
+
+    [Fact]
     public void SingleLaneRoadKeepsTheTruckInTheMiddleAndTwoLaneRoadOnItsOwnSide()
     {
         var centres = new OpenTK.Mathematics.Vector3[13];
         for (int i = 0; i < centres.Length; i++) centres[i] = new(5 * i, 0, 0);
         var wide = new VehicleRoadRoute(centres, new OpenTK.Mathematics.Vector2[13]);
         var narrow = new VehicleRoadRoute(centres, new OpenTK.Mathematics.Vector2[13]) { SingleLane = Enumerable.Repeat(true, 13).ToArray() };
-        Assert.Equal(-.235f * 5, wide.LaneSample(6, 0).Y, 3);
+        Assert.Equal(-1.8f * WorldScale.MetresToWorld, wide.LaneSample(6, 0).Y, 3);
         Assert.Equal(0, narrow.LaneSample(6, 0).Y, 3);
         // Other traffic sends it to its own side, and so does the bay at the end of its way.
-        Assert.Equal(-.235f * 5, narrow.LaneSample(6, 0, meeting: 1).Y, 3);
-        Assert.Equal(-.235f * 5, narrow.LaneSample(1, 0).Y, 3);
+        Assert.Equal(-1.8f * WorldScale.MetresToWorld, narrow.LaneSample(6, 0, meeting: 1).Y, 3);
+        Assert.Equal(-1.8f * WorldScale.MetresToWorld, narrow.LaneSample(1, 0).Y, 3);
         // Going round a standing machine takes it to the other side.
-        Assert.Equal(.235f * 5, narrow.LaneSample(6, 0, 1).Y, 3);
+        Assert.Equal(1.8f * WorldScale.MetresToWorld, narrow.LaneSample(6, 0, 1).Y, 3);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public void ShortTurnIntoSingleLaneCentresTheRigBeforeTheTrailerEnters(int side)
+    {
+        var route = new VehicleRoadRoute([new(0,0,0),new(5,0,0),new(10,0,0),new(10,5*side,0),new(10,10*side,0)],
+            new OpenTK.Mathematics.Vector2[5]) { SingleLane = [false,false,true,true,true] };
+        foreach (var t in new[]{1.5, 2, 2.5}) {
+            Assert.Equal(route.Sample(t), route.LaneSample(t, 0));
+            Assert.Equal(route.Sample(t), route.LaneSample(t, 1));
+            Assert.InRange((route.Sample(t) - route.LaneBehind(t + .55, .55)).Length, 0, .00001f);
+        }
     }
 }

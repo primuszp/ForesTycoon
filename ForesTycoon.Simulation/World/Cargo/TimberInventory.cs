@@ -6,13 +6,14 @@ namespace ForesTycoon;
 internal sealed class TimberInventory
 {
     internal readonly Dictionary<HarvestSite, float> Sites = new();
+    internal readonly Dictionary<int, CutLog[]> Pieces = new();
     internal readonly Dictionary<int, float> Stacks = new();
     internal readonly Dictionary<int, TruckLoad> Trucks = new();
     internal readonly Dictionary<int, MillTimber> Mills = new();
     internal float Remaining;
     internal void Clear()
     {
-        Sites.Clear(); Stacks.Clear(); Trucks.Clear(); Mills.Clear();
+        Sites.Clear(); Stacks.Clear(); Pieces.Clear(); Trucks.Clear(); Mills.Clear();
         Remaining = 0;
     }
 }

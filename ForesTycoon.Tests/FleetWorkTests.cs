@@ -86,7 +86,8 @@ public partial class FleetTests
             Assert.True(scene.Logistics.AssignTruck(scene.Logistics.Trucks[0], roadside, Mill));
         }
         int units = 0;
-        for (int tick = 0; tick < 1200; tick++) {
+        // Allow the three vehicles to file out through the shared gate before measuring the first harvest.
+        for (int tick = 0; tick < 1800; tick++) {
             expected.Logistics.Update(1d / 30); expected.Vehicles.Update(1d / 30);
             using (var work = actual.Logistics.UpdateWork(1d / 30).GetEnumerator())
                 while (work.MoveNext()) units++;

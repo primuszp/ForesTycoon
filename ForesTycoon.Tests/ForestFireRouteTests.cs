@@ -47,7 +47,7 @@ public class ForestFireRouteTests
     [Fact]
     public void ABlockedTruckDoesNotHideASecondDispatch()
     {
-        using var world = FireEstate(195, 99);
+        using var world = FireEstate(195, 115);
         var first = Assert.Single(world.Disasters.Trucks);
         var spare = world.Disasters.AddTruck(world.Logistics.Depots[0]);
         world.QueueDispatchFireTruck(first.Id, 195);
@@ -55,8 +55,8 @@ public class ForestFireRouteTests
         world.Map.SetRoadCondition(130, .01f);
         NaturalDisasterTests.Run(world, 7);
         Assert.Empty(first.Path);
-        Assert.Equal(new ForestTask(ForestJob.Dispatch, 99, spare.Id), ForestYearTests.Read(world).Next);
-        world.QueueDispatchFireTruck(spare.Id, 99);
+        Assert.Equal(new ForestTask(ForestJob.Dispatch, 115, spare.Id), ForestYearTests.Read(world).Next);
+        world.QueueDispatchFireTruck(spare.Id, 115);
         world.ExecutePendingCommands();
         world.Disasters.AddTruck(world.Logistics.Depots[0]);
         Assert.NotEqual(ForestJob.Dispatch, ForestYearTests.Read(world).Next.Job);

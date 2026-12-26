@@ -28,9 +28,10 @@ internal sealed class RailLine
     internal bool Complete => From >= 0 && To >= 0;
     internal bool OpenEnd(int tile) => From < 0 && Tiles[0] == tile || To < 0 && Tiles[^1] == tile;
     internal bool Running, Returning;
-    /// <summary>Held before shared track another train is on. Not saved.</summary>
+    /// <summary>Held before occupied track or a level crossing. Not saved.</summary>
     internal bool Waiting;
     internal RouteMotion Motion;
+    internal WheelSuspension? WagonSpring;
     /// <summary>Along the tiles, in tiles from the landing or depot. Setting it puts the train there at a standstill.</summary>
     internal double Position { get => Motion.Position; set => Motion.Place(value); }
     /// <summary>How far ahead of itself the train closes level crossings. Not saved.</summary>
@@ -311,25 +312,34 @@ internal sealed partial class ForestryLogistics
     private readonly HashSet<int> closedCrossings = new();
 
     /// <summary>Whether road traffic must stop before a level crossing: a train is on it, or will be within moments.</summary>
-    internal bool CrossingClosed(int tile) => closedCrossings.Contains(tile);
+    internal bool CrossingClosed(int tile) => closedCrossings.Contains(tile) || BarrierClosure(tile) > 0;
 
     /// <summary>Road traffic stops this far from the middle of a closed level crossing.</summary>
     private const double CrossingStop = .8;
     /// <summary>The barrier goes down so many seconds before a train under way reaches the crossing.</summary>
     private const double CrossingWarning = 5;
 
-    // How far each barrier has swung down, now and a step ago; only for the eye, so it is not saved.
+    // The arm keeps road traffic stopped until it is fully raised. Only the previous angle is visual.
     private readonly Dictionary<int, (float Now, float Before)> barriers = new();
 
-    /// <summary>0 open … 1 closed.</summary>
-    internal float BarrierClosure(int tile, float alpha = 1) =>
-        barriers.TryGetValue(tile, out var arm) ? arm.Before + (arm.Now - arm.Before) * Math.Clamp(alpha, 0, 1) : 0;
+    // The first quarter of the saved cycle is red warning only. Hold the arm up for a committed rig.
+    private const float WarningOnly = .25f;
+    internal float BarrierClosure(int tile, float alpha = 1)
+    {
+        if (!barriers.TryGetValue(tile, out var arm)) return 0;
+        float phase = arm.Before + (arm.Now - arm.Before) * Math.Clamp(alpha, 0, 1);
+        float t = Math.Clamp((phase - WarningOnly) / (1 - WarningOnly), 0, 1);
+        return t * t * (3 - 2 * t);
+    }
 
     private void SwingBarriers(double seconds)
     {
         foreach (int tile in closedCrossings) barriers.TryAdd(tile, default);
         foreach (int tile in barriers.Keys.ToArray()) {
-            float now = barriers[tile].Now, next = Math.Clamp(now + (float)(closedCrossings.Contains(tile) ? seconds : -seconds), 0, 1);
+            float now = barriers[tile].Now;
+            bool closing = closedCrossings.Contains(tile);
+            float limit = closing && now <= WarningOnly && CrossingTaken(tile) ? WarningOnly : 1;
+            float next = Math.Clamp(now + (float)(closing ? seconds : -seconds) / 2, 0, limit);
             if (now == 0 && next == 0) barriers.Remove(tile); else barriers[tile] = (next, now);
         }
     }
@@ -347,16 +357,33 @@ internal sealed partial class ForestryLogistics
 
     /// <summary>A truck past the stop line of a crossing, or a machine or service car on it, holds a train back.</summary>
     private bool CrossingTaken(int tile) => terrain.IsRoadTile(tile) && (Vehicles?.Occupies(tile) == true ||
-        Machines.Exists(m => m.Path is { Length: > 0 } && (m.Tile == tile ||
-            m.PathPosition % 1 > 1e-9 && m.Path[Math.Min((int)m.PathPosition + 1, m.Path.Length - 1)] == tile)) ||
+        Machines.Exists(m => MachineOnCrossing(m, tile)) ||
         ServiceCars().Any(s => Enumerable.Range(s.Car.PathIndex, 2).Any(i => i < s.Car.Path.Length && s.Car.Path[i] == tile &&
             Math.Abs(i - s.Car.Motion.Position) < CrossingStop - StopMargin)));
+
+    private static bool MachineOnCrossing(ForestMachine machine, int tile)
+    {
+        if (machine.Path is not { Length: > 0 } || machine.InYard) return false;
+        // A machine waiting at the previous tile has not entered. Once moving it needs to clear the whole rig.
+        double rear = machine.Kind == ForestMachineKind.Forwarder ? ForestMachine.FollowingGap + .5 : 1;
+        int first = Math.Max(0, (int)Math.Floor(machine.PathPosition - rear) + 1);
+        int last = Math.Min(machine.Path.Length - 1, (int)Math.Ceiling(machine.PathPosition));
+        for (int i = first; i <= last; i++)
+            if (machine.Path[i] == tile) return true;
+        return false;
+    }
 
     /// <summary>What a train can carry: cubic metres of timber, or units of supplies.</summary>
     internal float TrainCapacity(RailLine line) => SupplyYard(line.From) != null ? RailLine.SupplyCapacity : (float)Tuning[Tune.TrainCapacity];
     private double TrainFill(RailLine line) => Math.Clamp(line.Cargo / TrainCapacity(line), 0, 1);
     // The locomotive weighs about as much as a full wagon carries; the wagon brakes along with it.
-    private double TrainBraking(RailLine line) => Tuning[Tune.TrainBraking] / (1 + .5 * TrainFill(line));
+    private double RailGrip(RailLine line)
+    {
+        int tile = line.Tiles[Math.Clamp((int)Math.Round(line.Position), 0, line.Tiles.Length - 1)];
+        double rain = Math.Clamp((RainIntensity?.Invoke(tile) ?? 0) / 20, 0, 1);
+        return Math.Max(.45, WithSnow(tile, 1) * (1 - .22 * rain));
+    }
+    private double TrainBraking(RailLine line) => Tuning[Tune.TrainBraking] * RailGrip(line) / (1 + .5 * TrainFill(line));
 
     /// <summary>The speed the track allows here: less uphill, less in a bend, and already less on the way to one.</summary>
     private double TrackSpeed(RailLine line, double target, double braking)
@@ -377,6 +404,9 @@ internal sealed partial class ForestryLogistics
 
     private void AdvanceTrain(RailLine line, double dt)
     {
+        // The wagon body rides on its springs while the two bogies stay on the rails.
+        const double tare = 18000 * VehicleDynamics.Gravity;
+        if (dt > 0) line.WagonSpring = VehicleDynamics.Spring(line.WagonSpring, 0, tare, tare * (1 + TrainFill(line)), dt);
         line.Motion.Begin();
         line.Waiting = false;
         line.Warning = 0;
@@ -402,11 +432,14 @@ internal sealed partial class ForestryLogistics
         double cruise = Tuning[Tune.TrainEmptySpeed] + (Tuning[Tune.TrainLoadedSpeed] - Tuning[Tune.TrainEmptySpeed]) * fill;
         double target = line.Running ? TrackSpeed(line, cruise, braking) : 0;
         double way = line.Returning ? old : end - old, track = FreeTrack(line);
-        double crossing = DistanceToFirst(line, k => CrossingTaken(line.Tiles[k]));
-        double covered = line.Motion.Step(target, Math.Min(way, Math.Min(track, crossing)), Tuning[Tune.TrainAcceleration] / (1 + fill), braking, dt);
+        // Even after a stranded vehicle clears the rails, wait for both arms to finish closing.
+        double crossing = DistanceToFirst(line, k => terrain.IsRoadTile(line.Tiles[k]) &&
+            (BarrierClosure(line.Tiles[k]) < 1 || CrossingTaken(line.Tiles[k])));
+        double covered = line.Motion.Step(target, Math.Min(way, Math.Min(track, crossing)), Tuning[Tune.TrainAcceleration] * RailGrip(line) / (1 + fill), braking, dt);
         line.Motion.Position = covered >= way - 1e-9 ? line.Returning ? 0 : end : old + (line.Returning ? -covered : covered);
-        line.Waiting = line.Running && line.Motion.Speed == 0 && track - covered <= StopMargin && covered < way;
-        if (line.Running || line.Motion.Speed > 0)
+        line.Waiting = line.Running && line.Motion.Speed == 0 && Math.Min(track, crossing) - covered <= StopMargin && covered < way;
+        // At a terminus the previous approach must not close the crossing in the new direction.
+        if (covered < way && (line.Running || line.Motion.Speed > 0))
             line.Warning = Math.Min(track, RouteMotion.StoppingDistance(line.Motion.Speed, braking) + CrossingWarning * cruise);
         double fuel = Gameplay.Evaluate("economy.fuelCost", covered * .35, Tuning[Tune.DieselPrice]);
         RunningCosts += fuel;

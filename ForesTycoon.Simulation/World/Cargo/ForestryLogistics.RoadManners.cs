@@ -3,10 +3,11 @@
 namespace ForesTycoon;
 
 // A forest machine on a road keeps to the right, lets trucks through and goes round one that stands.
-// Every decision follows from present positions alone, so none is saved.
+// Yielding is decided from current positions. Only a committed pass outlives a traffic step.
 internal sealed partial class ForestryLogistics
 {
-    private const double RoadLane = .235, MachineLookAhead = .9;
+    private const double MachineLookAhead = .9;
+    private double RoadLane => WorldScale.LaneOffset / terrain.TileWidth;
     internal double TileMetres => terrain.TileWidth / Engine.WorldScale.MetresToWorld;
 
     /// <summary>How far right of the middle of the road the machine drives, in tiles; <paramref name="aside"/> 1 takes the other lane.</summary>
@@ -51,68 +52,123 @@ internal sealed partial class ForestryLogistics
     private static bool Stands(Vehicle v) => v.Broken || v.RouteBlocked || v.TransitArrived ||
         !v.Transit && v.TransportState is not (VehicleTransportState.Hauling or VehicleTransportState.Returning);
 
-    /// <summary>Whether the machine waits for a vehicle on the road ahead; otherwise how far it swings out round a standing one.</summary>
-    private bool MustYield(ForestMachine machine, out double aside)
+    /// <summary>Metres available for braking, and how far to steer out around a stopped truck.</summary>
+    private double ClearRoad(ForestMachine machine, out double aside)
     {
-        aside = 0;
+        aside = machine.Passing?.Offset(machine.PathPosition) ?? 0;
+        double free = double.PositiveInfinity;
         int last = machine.Path.Length - 1, segment = Math.Clamp((int)Math.Floor(machine.PathPosition), 0, last - 1);
-        if (machine.Kinematics == null || !terrain.IsRoadTile(machine.Path[segment + 1])) return false;
-        double swingNow = 0, tile = TileMetres, touch = VehicleSystem.MachineWidth * tile;
+        if (machine.Kinematics == null || !terrain.IsRoadTile(machine.Path[segment + 1])) return free;
+        double swingNow = 0, tile = TileMetres, touch = VehicleSystem.MachineWidth;
         var here = machine.Kinematics.Units[0].Axle;
         var forward = LanePoint(machine, Math.Min(last, machine.PathPosition + .05), 0) - LanePoint(machine, Math.Max(0, machine.PathPosition - .05), 0);
-        if (forward.Length < 1e-9) return false;
+        if (forward.Length < 1e-9) return free;
         forward *= 1 / forward.Length;
+        var left = new PlanPoint(-forward.Y, forward.X);
+        var lane = LanePoint(machine, machine.PathPosition, 0);
 
         if (Vehicles != null) {
             foreach (var truck in Vehicles.Vehicles) {
-                if (truck.RoadRoute == null || truck.DockQueued || !Stands(truck) || !Near(truck)) continue;
-                var way = truck.BodyPoint(.45) - here;
-                double ahead = way.Dot(forward) / tile, right = -way.Dot(PlanPoint.Left(Math.Atan2(forward.Y, forward.X))) / tile;
-                double offset = new PassingMove(0, 0).Offset(ahead);
-                // Only for one in this lane, and only while the other lane is free.
-                if (offset > aside && right + LaneOffset(machine, machine.PathPosition, 0) > 0 && LaneFree(machine, truck, forward)) aside = offset;
+                if (machine.Passing != null) break;
+                if (truck.RoadRoute == null || truck.AtDepotGate || truck.DockQueued || !Stands(truck) || !Near(truck)) continue;
+                var centre = truck.BodySample(.5);
+                double ahead = (centre - here).Dot(forward) / tile;
+                if (ahead < -PassingMove.HalfLength || Math.Abs((centre - lane).Dot(left)) >= touch) continue;
+                var pass = new PassingMove(truck.Id, machine.PathPosition + ahead);
+                if (ahead > 0 && (truck.Broken || truck.RouteBlocked) && !CanPass(machine, pass)) {
+                    free = Math.Min(free, Math.Min((truck.BodySample(0) - here).Dot(forward),
+                        (truck.BodySample(1) - here).Dot(forward)) - ForestMachine.FollowingGap * tile);
+                    continue;
+                }
+                // Keep the entire run-up available while waiting. A following machine
+                // can then stop behind us and both have room to steer out on release.
+                if (ahead > 0 && !LaneFree(machine, truck, forward, left)) {
+                    free = Math.Min(free, (ahead - PassingMove.HalfLength) * tile);
+                    continue;
+                }
+                double offset = pass.Offset(machine.PathPosition);
+                if (offset > aside) {
+                    aside = offset;
+                    if (truck.Broken || truck.RouteBlocked) machine.Passing = pass;
+                }
             }
             swingNow = aside;
             foreach (var truck in Vehicles.Vehicles) {
-                // A rig held up for long does not hold up the machine as well, so no circle can close for ever.
-                if (truck.RoadRoute == null || truck.DockQueued || Stands(truck) || truck.TrafficWait > 20 || !Near(truck)) continue;
+                if (truck.RoadRoute == null || truck.AtDepotGate || truck.DockQueued || Stands(truck) ||
+                    machine.Passing?.Obstacle == truck.Id || !Near(truck)) continue;
+                // Follow the tail of a moving trailer, including just after a repair.
+                var tail = truck.BodySample(1);
+                var heading = truck.BodySample(0) - tail;
+                double gap = (tail - here).Dot(forward);
+                if (gap > 0 && Math.Abs((tail - here).Dot(left)) < touch && heading.Dot(forward) > .8 * heading.Length) {
+                    free = Math.Min(free, gap - ForestMachine.FollowingGap * tile);
+                    continue;
+                }
                 if (Touches(truck, machine.PathPosition) || !Touches(truck, machine.PathPosition + .3) &&
                     !Touches(truck, machine.PathPosition + .6) && !Touches(truck, machine.PathPosition + MachineLookAhead)) continue;
                 machine.YieldsTo = truck.Id;
-                return true;
+                return 0;
             }
         }
-        // A machine behind another one keeps its distance; the one in front never waits for it.
-        return Machines.Exists(other => {
-            if (other == machine || other.Kinematics == null || other.State != ForestMachineState.Driving || other.Standing || other.YieldsTo >= 0) return false;
-            var pose = other.Kinematics.Units[0]; var way = pose.Axle - here;
-            return way.Length < 1.1 * tile && way.Length > .2 * tile && way.Dot(forward) > .8 * way.Length &&
-                PlanPoint.Forward(pose.Yaw).Dot(forward) > .5 && swingNow == 0;
-        });
+        // The queue still occupies the lane when its leader is waiting for traffic.
+        foreach (var other in Machines) {
+            if (other == machine || other.Kinematics == null || other.State != ForestMachineState.Driving || other.InYard) continue;
+            var pose = other.Kinematics.Units[0];
+            var way = pose.Axle - here;
+            double along = way.Dot(forward);
+            if (along <= .8 * way.Length) continue;
+            double alignment = PlanPoint.Forward(pose.Yaw).Dot(forward);
+            if (alignment > .5)
+                free = Math.Min(free, along - ForestMachine.FollowingGap * tile);
+            else if (alignment < -.5 && other.Passing is { } pass && Math.Abs(way.Dot(left)) < .6 * tile)
+                free = Math.Min(free, along - (pass.Centre - other.PathPosition + PassingMove.ReserveTiles + VehicleSystem.StopLine) * tile);
+        }
+        return free;
 
-        bool Near(Vehicle truck) => (truck.BodyPoint(.45) - here).Length < 5 * tile;
+        bool Near(Vehicle truck) => (truck.BodySample(.5) - here).Length < 5 * tile;
         bool Touches(Vehicle truck, double position)
         {
             if (position > last) return false;
             var at = position == machine.PathPosition ? here : LanePoint(machine, position, swingNow);
-            for (double behind = -.5; behind <= 1.45; behind += .15)
-                if ((truck.BodyPoint(behind) - at).Length < touch) return true;
+            for (int i = 0; i <= 8; i++)
+                if ((truck.BodySample(i / 8d) - at).Length < touch) return true;
             return false;
         }
     }
 
-    private bool LaneFree(ForestMachine machine, Vehicle standing, PlanPoint forward)
+    private bool CanPass(ForestMachine machine, PassingMove pass)
+    {
+        var (first, last) = pass.Section(machine.Path.Length);
+        for (int i = first; i <= last; i++) {
+            if (Vehicles.PassingForbidden(machine.Path[i])) return false;
+        }
+        return true;
+    }
+
+    private bool LaneFree(ForestMachine machine, Vehicle standing, PlanPoint forward, PlanPoint left)
     {
         double tile = TileMetres;
         var here = machine.Kinematics.Units[0].Axle;
+        var centre = standing.BodySample(.5);
+        foreach (var other in Machines) {
+            if (other == machine || other.Kinematics == null || other.InYard) continue;
+            var pose = other.Kinematics.Units[0];
+            if (PlanPoint.Forward(pose.Yaw).Dot(forward) > .5 && other.State == ForestMachineState.Driving) continue;
+            foreach (var unit in other.Kinematics.Units)
+                if (OccupiesLane(unit.Axle)) return false;
+        }
         foreach (var other in Vehicles.Vehicles) {
-            if (other == standing || other.RoadRoute == null || other.DockQueued || other.TransitArrived) continue;
-            for (double behind = -.5; behind <= 1.45; behind += .4) {
-                var way = other.BodyPoint(behind) - here;
-                double ahead = way.Dot(forward) / tile;
-                if (ahead is > -.5 and < 5 && Math.Abs(way.Dot(PlanPoint.Left(Math.Atan2(forward.Y, forward.X)))) < .6 * tile) return false;
-            }
+            if (other == standing || other.RoadRoute == null || other.DockQueued || other.TransitArrived || other.AtDepotGate) continue;
+            for (int i = 0; i <= 4; i++)
+                if (OccupiesLane(other.BodySample(i / 4d))) return false;
         }
         return true;
+
+        bool OccupiesLane(PlanPoint point)
+        {
+            var way = point - centre;
+            return (point - here).Dot(forward) > -.5 * tile && way.Dot(forward) < PassingMove.ReserveTiles * tile &&
+                Math.Abs(way.Dot(left)) < .6 * tile;
+        }
     }
 }
