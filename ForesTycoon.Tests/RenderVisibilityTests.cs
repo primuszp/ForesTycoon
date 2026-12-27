@@ -3,6 +3,21 @@ namespace ForesTycoon.Tests;
 public class RenderVisibilityTests
 {
     [Fact]
+    public void OffscreenCastersAreKeptWhenTheirShadowCanReachTheView()
+    {
+        var view = new RenderVisibility(Matrix4.CreateTranslation(0, 0, -50) * Matrix4.CreateOrthographic(20, 20, 1, 100));
+        var caster = new Vector3(20, 0, 10);
+        Assert.False(view.SphereVisible(caster, 1));
+        Assert.False(view.ShadowCasterVisible(caster, 1, Vector3.UnitZ, 0, 0));
+        Assert.False(view.ShadowCasterVisible(caster, 1, new(-1, 0, 1), 0, 0));
+        Assert.True(view.ShadowCasterVisible(caster, 1, new(1, 0, 1), 0, 0));
+        // A low sun can project past the opposite edge. Both endpoints are outside.
+        Assert.True(view.ShadowCasterVisible(caster, 1, new(4, 0, 1), 0, 0));
+        Assert.True(view.ShadowCasterVisible(new(12, 0, 0), 1, Vector3.UnitZ, 0, 1.1f));
+        Assert.True(view.ShadowCasterVisible(caster, 1, Vector3.UnitX, 0, 0));
+    }
+
+    [Fact]
     public void SphereCullingRetainsOverlappingEdgesAndUsesCameraTransform()
     {
         var camera = Matrix4.CreateTranslation(-10, 0, 0) * Matrix4.CreateOrthographic(20, 20, 1, 100);

@@ -3,6 +3,17 @@ namespace ForesTycoon.Tests;
 public sealed class GroundMaterialTests
 {
     [Fact]
+    public void RepeatedTerrainSamplingDoesNotAllocatePerCorner()
+    {
+        var scene = new WorldScenario();
+        _ = scene.Ground(0, .6, 1);
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1024; i++) _ = scene.Ground(0, .6, i % 3);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+        Assert.True(bytes < 1024, $"Ground sampling allocated {bytes} bytes");
+    }
+
+    [Fact]
     public void ABiomesGroundTurnsWetOnMoistTilesAndRockyOnSlopes()
     {
         var scene = new WorldScenario();

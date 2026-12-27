@@ -7,16 +7,11 @@ namespace ForesTycoon
     partial class Terrain
     {
         internal float RoadLaneWidth => 2 * WorldScale.LaneWidth;
-        internal static float SurfaceWidth(RoadPaving paving) => paving switch {
-            RoadPaving.Asphalt => 2 * WorldScale.LaneWidth,
-            RoadPaving.Macadam => 3.5f * WorldScale.MetresToWorld,
-            _ => 3f * WorldScale.MetresToWorld };
-        // The gravel shoulder supports meetings on single-lane forest roads.
-        internal static float CrownWidth(RoadPaving paving) => paving == RoadPaving.Asphalt
-            ? SurfaceWidth(paving) + 1.5f * WorldScale.MetresToWorld : 6.6f * WorldScale.MetresToWorld;
+        internal static float SurfaceWidth(RoadPaving paving) => TerrainMap.SurfaceWidth(paving);
+        internal static float CrownWidth(RoadPaving paving) => TerrainMap.CrownWidth(paving);
         private float WidthFactor(float width) => Math.Min(1, width / Math.Min(tileSizeH, tileSizeV));
-        private float SurfaceWidthFactor(int tileId) => WidthFactor(SurfaceWidth(roads.GetPaving(tileId)));
-        private float ShoulderWidthFactor(int tileId) => WidthFactor(CrownWidth(roads.GetPaving(tileId)));
+        private float SurfaceWidthFactor(int tileId) => WidthFactor(map.RoadWidth(tileId));
+        private float ShoulderWidthFactor(int tileId) => WidthFactor(map.RoadWidth(tileId, shoulder: true));
 
         private readonly System.Collections.Generic.HashSet<int> ungraded = new(), unpaved = new();
 
@@ -40,6 +35,19 @@ namespace ForesTycoon
         internal bool IsGraded(int id) => !ungraded.Contains(id);
         internal bool IsPaved(int id) => !unpaved.Contains(id);
 
+        private readonly System.Collections.Generic.List<Tile> roadsInView = new();
+
+        // VisibleNetwork works in whole chunks. Refine once per frame for the
+        // shoulder, pavement, ruts and markings, including aprons on adjoining trails.
+        private bool RoadTileVisible(Tile tile)
+        {
+            map.GetSurfaceCorners(tile, out var w, out var s, out var e, out var n);
+            var min = Vector3.ComponentMin(Vector3.ComponentMin(w, s), Vector3.ComponentMin(e, n));
+            var max = Vector3.ComponentMax(Vector3.ComponentMax(w, s), Vector3.ComponentMax(e, n));
+            return RenderDevice.Visibility.SphereVisible((min + max) * .5f,
+                (max - min).Length * .5f + Math.Max(tileSizeH, tileSizeV));
+        }
+
         internal void DrawRoads()
         {
             if (roads.Count == 0 && previewTiles.Count == 0) return;
@@ -50,10 +58,14 @@ namespace ForesTycoon
 
             if (roads.Count > 0)
             {
+                roadsInView.Clear();
+                foreach (var tile in VisibleNetwork.Roads)
+                    if (RoadTileVisible(tile)) roadsInView.Add(tile);
+
                 if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = SurfaceKind.RoadShoulder;
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
                 {
-                    foreach (Tile tile in VisibleNetwork.Roads)
+                    foreach (Tile tile in roadsInView)
                     {
                         if (!IsGraded(tile.Id)) continue;
                         RoadSurface(tile, map.GetNetworkEdges(tile.Id), ShoulderWidthFactor(tile.Id), RoadShoulder, RoadEnds(tile.Id, true));
@@ -63,7 +75,7 @@ namespace ForesTycoon
 
                 // A continuous border follows bends and junctions without tile seams.
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
-                    foreach(Tile tile in VisibleNetwork.Roads) {
+                    foreach(Tile tile in roadsInView) {
                         if (!IsPaved(tile.Id)) continue;
                         RoadSurface(tile, map.GetNetworkEdges(tile.Id), SurfaceWidthFactor(tile.Id)*1.04f,
                             Color.FromArgb(91,87,76), RoadEnds(tile.Id, false) * 1.04f);
@@ -76,7 +88,7 @@ namespace ForesTycoon
                     if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = paving == RoadPaving.Asphalt ? SurfaceKind.Road : paving == RoadPaving.Macadam ? SurfaceKind.Macadam : SurfaceKind.Track;
                     DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
                     {
-                        foreach (Tile tile in VisibleNetwork.Roads)
+                        foreach (Tile tile in roadsInView)
                         {
                             if (roads.GetPaving(tile.Id) != paving || unpaved.Contains(tile.Id)) continue;
                             RoadSurface(tile, map.GetNetworkEdges(tile.Id), SurfaceWidthFactor(tile.Id), RoadColor(tile.Id), RoadEnds(tile.Id, false));
@@ -89,7 +101,7 @@ namespace ForesTycoon
                 if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = SurfaceKind.Track;
                 DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
                 {
-                    foreach (Tile tile in VisibleNetwork.Roads)
+                    foreach (Tile tile in roadsInView)
                     {
                         float damage = 1 - roads.GetCondition(tile.Id);
                         if (damage > 0.2f) DrawRoadPotholes(tile, damage, roads.GetPaving(tile.Id));
@@ -137,7 +149,16 @@ namespace ForesTycoon
                             bool bad = previewRemove || !placement.IsValid;
                             bool foundation = !bad && placement.Kind == RoadPlacementKind.FoundationSurface;
                             RoadEdge shown = previewRemove ? step.Edges : step.Edges | roads.GetEdges(step.TileId);
-                            if (bad) RoadSurface(tiles[step.TileId], shown, WidthFactor(CrownWidth(previewSurface ?? RoadPaving.Asphalt)), badFill);
+                            if (passingPreview is { Problem: null } passing) {
+                                int id = step.TileId;
+                                float wide = SurfaceWidth(RoadPaving.Asphalt), narrow = SurfaceWidth(roads.GetPaving(id));
+                                bool taper = id == passing.From || id == passing.To;
+                                Vector4 ends = new(taper ? narrow : wide);
+                                if (taper && id == passing.From) ends[passing.Step == 1 ? 2 : 1] = wide;
+                                if (taper && id == passing.To) ends[passing.Step == 1 ? 0 : 3] = wide;
+                                RoadSurface(tiles[id], map.GetNetworkEdges(id), WidthFactor(taper ? (narrow + wide) / 2 : wide), bad ? badFill : okFill, ends);
+                            }
+                            else if (bad) RoadSurface(tiles[step.TileId], shown, WidthFactor(CrownWidth(previewSurface ?? RoadPaving.Asphalt)), badFill);
                             else RoadSurface(tiles[step.TileId], shown, WidthFactor(CrownWidth(previewSurface ?? RoadPaving.Asphalt)), foundation ? foundationFill : okFill, placement);
                         }
                     });
@@ -394,7 +415,7 @@ namespace ForesTycoon
         // Edge order agrees with RoadEdge and the quarter turn start angles (WS, SE, EN, NW).
         internal Vector4 RoadEnds(int id, bool shoulder)
         {
-            float Width(int i) => (shoulder ? ShoulderWidthFactor(i) : SurfaceWidthFactor(i)) * Math.Min(tileSizeH, tileSizeV);
+            float Width(int i) => map.RoadWidth(i, shoulder, centre: false);
             var ends = new Vector4(Width(id));
             Span<int> neighbours = stackalloc int[4];
             int count = map.GetNetworkNeighbours(id, neighbours);
@@ -438,13 +459,14 @@ namespace ForesTycoon
             if (tangent.Length < 1e-4f) return;
             var side = new Vector3(-tangent.Y, tangent.X, 0) * (.5f / tangent.Length);
             side.Z = crossSlope * .5f;
-            int steps = mouth > width + .0001f ? 8 : 1;
+            if (mouth == 0) mouth = width;
+            int steps = Math.Abs(mouth - width) > .0001f ? 8 : 1;
             var a = c;
             var half = side * width;
             for (int i = 1; i <= steps; i++) {
                 float t = (float)i / steps;
                 var b = Vector3.Lerp(c, m, t);
-                var next = side * TransitionWidth(width, Math.Max(width, mouth), t);
+                var next = side * TransitionWidth(width, mouth, t);
                 DynamicPrimitiveBatch.Vertex3(a + half); DynamicPrimitiveBatch.Vertex3(a - half);
                 DynamicPrimitiveBatch.Vertex3(b - next); DynamicPrimitiveBatch.Vertex3(b + next);
                 a = b; half = next;

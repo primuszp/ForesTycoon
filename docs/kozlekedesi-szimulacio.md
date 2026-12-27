@@ -1,0 +1,69 @@
+# Forgalmi szimuláció és szállítás
+
+A viszonyítási alap az [Eclipse SUMO](https://github.com/eclipse-sumo/sumo). Az összevetés a modellekre és a mérési módszerekre terjed ki. A Fenyves pályát a saját motor futtatja, a két programon azonos hálózattal végzett kalibráció még hiányzik. A szimulátorok kódja itt olvasási segédlet, a játék saját járműrendszerét használja.
+
+## Mit kell mérni A és B között?
+
+| Terület | SUMO és szakirodalom | ForesTycoon | Következő ellenőrzés |
+| --- | --- | --- | --- |
+| Hosszanti mozgás | A [követési modellek](https://eclipse.dev/sumo/docs/Car-Following-Models/index.html) megkülönböztetik a minimális rést és a követési időt. | A kamion a tényleges szerelvény kiterjedésével számol. A szolgálati személyautók és furgonok egyenes sorban az állóhelyzeti rést, a vezető jármű sebességét és a saját fékezési korlátjukat használják. A szerkesztőben az Állóhelyzeti rés és a Követési idő már állítható. | Az álló sor hossza, elindulási késedelem, sebességkülönbség és vészfékezések terhelten és üresen. |
+| Csomópont | A [SUMO belső útjai](https://eclipse.dev/sumo/docs/Simulation/Intersections.html) az egyes manőverek útját írják le. | A játék közös csempékből, belépési vonalakból és a pótkocsi helyigényéből számít. Az egyenrangú helyzeteket a [négyirányú döntés](keresztezodesek.md) tárgyalja. | Üres kereszteződés foglalási ideje, kanyarodó szerelvény által lefedett terület, kijárat megtelése. |
+| Rakodás és fuvar | A SUMO külön kezeli a [konténer útjának szakaszait](https://github.com/eclipse-sumo/sumo/blob/main/docs/web/docs/Specification/Containers.md). | A készlet és fogadóhely, a rakodó, az üres visszaút és a forduló helyigénye a játék része. A kiinduló készlet, a felrakott fa és az átvett köbméter külön mérőszám. | Rendelésenként indulás, sorban állás, kiszolgálás, átvétel és üres futás. A már úton lévő rakományt a mérési ablak elején külön kell venni. |
+| Személyforgalom | A [közösségi közlekedés](https://eclipse.dev/sumo/docs/Simulation/Public_Transport.html) modelljében külön utasok, járatok és megállók vannak. | Az irodák között ingázó autó célba érését számoljuk, a terepi munkát külön kezeljük. Egy járműérkezésből az utasok száma nem állapítható meg. | Üléskapacitás, felszállás, várakozási idő és teljesített utazások személyenként. |
+| Útválasztás | A [SUMO útvonaltervezése](https://eclipse.dev/sumo/docs/Simulation/Routing.html) időfüggő élköltséget és újratervezést is kínál. | Az elérhetőség és az út állapota része a döntéseknek. A torlódás körüli kerülő hasznát nem mérjük hálózati szinten. | Menetidőbecslés útszakaszonként, kerülő csak tartós előny esetén. Miközben a kamion a csomópontban van, a foglalása maradjon érvényes. |
+| Biztonság | A [SUMO SSM](https://eclipse.dev/sumo/docs/Simulation/Output/SSM_Device.html) az ütközésig hátralévő időt (TTC) és az azonos konfliktuspont egymás utáni használata közti időt (PET) is méri. | A Fenyves-próba a kamionok, pótkocsik és szolgálati autók ütközőtesteit ellenőrzi lépésenként. | Külön mérni a kis híján bekövetkezett ütközéseket és kiterjeszteni a páronkénti ellenőrzést a munkagépekre is. |
+
+## Forráskód és tanulmányok
+
+- [SUMO, MSVehicle.cpp](https://github.com/eclipse-sumo/sumo/blob/82ccecb8bcffde1c7af523a77c9fd25f7834f5db/src/microsim/MSVehicle.cpp#L3021-L3044) és [MSLink.cpp](https://github.com/eclipse-sumo/sumo/blob/82ccecb8bcffde1c7af523a77c9fd25f7834f5db/src/microsim/MSLink.cpp#L1185-L1206) a körkörös várakozást és a belépési szándékokat kezeli. Az [A/B Street döntési kódja](https://github.com/a-b-street/abstreet/blob/0964f29315820c91b171b585eb51e300164e9197/sim/src/mechanics/intersection.rs#L845-L880) a kérések újraértékeléséhez hasznos. [Dresner és Stone](https://www.cs.utexas.edu/~aim/papers/JAIR08-dresner.pdf) időben és térben foglalja le a kereszteződést.
+- A [Godot Traffic Simulator C# követési kódja](https://github.com/AndreasBurbach/godot-traffic-simulator/blob/72555ef4018e87874180026c424c6e7c1f8d2994/simulation/DrivingModel/IdmCalculator.cs), a [megállási logika](https://github.com/AndreasBurbach/godot-traffic-simulator/blob/72555ef4018e87874180026c424c6e7c1f8d2994/simulation/Engine/SimulationEngine.cs#L102-L160), az [IDM képletei](https://traffic-simulation.de/info/info_IDM.html) és a [követésről szóló tanulmány](https://www.mtreiber.de/publications/ACC_TRC_final.pdf) segítenek a fékezés értelmezésében. A [MOBIL](https://mtreiber.de/publications/MOBIL.pdf) sávváltásnál a többi vezetőre kényszerített fékezést is értékeli. A játékban a szembejövők szabad úthossza további feltétel.
+- [Coulter pályakövetése](https://publications.ri.cmu.edu/implementation-of-the-pure-pursuit-path-tracking-algorithm) a célpont és a kormányzás, a [Hybrid A* pótkocsis példája](https://github.com/ompugao/HybridAStarTrailer) a kis helyen végzett manőver tervezésének háttere. Az erdei utak sebességbecsléséhez lásd [Jackson és Sessions](https://trid.trb.org/View/288169), valamint [Simwanda és munkatársai](https://doi.org/10.5849/forsci.14-059) közleményét.
+- A [korábbi járműterv](superpowers/specs/2026-12-27-jarmumozgas-es-forgalom-design.md) mellett a megvalósítás fő belépési pontjai a [közös elsőbbség](../ForesTycoon.Simulation/World/Vehicles/VehicleSystem.SharedRoad.cs), a [zónafoglalás](../ForesTycoon.Simulation/World/Vehicles/VehicleSystem.Claims.cs), a [rakodó](../ForesTycoon.Simulation/World/Vehicles/VehicleSystem.RightOfWay.cs), a [forduló](../ForesTycoon.Simulation/World/Vehicles/VehicleSystem.Clearance.cs) és a [szolgálati autó](../ForesTycoon.Simulation/World/Cargo/ServiceCar.cs).
+
+## Megismételhető mérés
+
+A projekt gyökeréből, a játékban használt modellkönyvtárral, új kimeneti mappában futtassuk.
+
+```sh
+dotnet run --project ForesTycoon.Diagnostics -c Release -- --mixed-traffic-estate artifacts/forgalom-proba
+```
+
+A [pályateszt](../ForesTycoon.Diagnostics/TrafficEstate.cs) az 1650. lépésnél ment és visszatölt. A `traffic.tsv` 150 lépésenként összesít, a `contacts.log` páronként és lépésenként rögzít. Azonos érintkezés több sor is lehet. A [várakozásmérés](../ForesTycoon.Diagnostics/TrafficMetrics.cs) a [SUMO TripInfo](https://eclipse.dev/sumo/docs/Simulation/Output/TripInfo.html) 0,1 m/s-os határát követi. A [SUMO QueueOutput](https://eclipse.dev/sumo/docs/Simulation/Output/QueueOutput.html) lassan guruló sort is mérhet, ezért az ottani sorhossz ettől eltér.
+
+A `waits.tsv` egy sorban egy folyamatos megállást mutat. A hely és az akadály a megállás kezdetére vonatkozik. A kamionnál az érintett csempe, ennek hiányában az útszakasz kezdete szerepel, az autónál a jelenlegi csempe. A −1 ismeretlen vagy hiányzó adat. A folyamatban lévő megállás megfigyelt része is beleszámít. A rakodási, ürítési, munkavégzési és megfordulási fázis kimarad. A telephelyi összeg a fuvar közben félreállított kamionokra vonatkozik. A konzolon a p95 legalább egy másodperces megállásokból készül, a teljes várakozás járműmásodpercben értendő. A `shuttleArrivals` mindkét irány érkezéseit számolja.
+
+### Mentett forgalom visszamérése
+
+Az alábbi próba a 12 malmos Fenyves pálya 1650. lépésben készített mentéséből indul. A bemeneti mentést változatlanul hagyja. A második útvonal egy új kimeneti mappa legyen.
+
+```sh
+dotnet run --project ForesTycoon.Diagnostics -c Release -- --replay-mixed-traffic-estate artifacts/forgalom-proba/fenyves.json artifacts/forgalom-visszameres
+```
+
+A 18 000. lépésig tartó visszajátszás négyszeres járműidővel 36 perc 20 másodperc a közlekedésben. A `traffic.tsv` utolsó oszlopa a világ létrehozása óta átvett fa mennyisége. A konzolon a `deliveredDuringRun` csak a mérési időszakban beérkezett fát jelenti. A két adat különbsége a mentésben már leszállított mennyiség. A példa az első parancs által készített mentést használja. Eltérő rakodási szabályok mellett az eredmények külön mérési sort alkotnak.
+
+### A rakodási idők hatása a teljesítménypróbára
+
+A régi Fenyves mentés saját szabályokat hordoz. A két mérési sor összevetésekor ugyanazt a mentést, modellkészletet és időablakot kell használni. A [kis próbapálya tesztjeiben](../ForesTycoon.Tests/RoadTrafficTrackTests.cs) a mennyiséghez kötött két eredeti próbához a felrakás 32, a lerakás 12 másodperc. A korábbi küszöbök és mérési idők változatlanok. Az új alapbeállítással egy tele szerelvény két kiszolgálása összesen 100 másodperc. Ezzel külön is lefutnak a próbák kétszeres mérési idővel és ugyanazokkal a köbmétercélokkal. Az eredmény így a fuvarok folytonosságát igazolja, az azonos idő alatti teljesítmény összevetésére a kétféle küszöbteszt önmagában nem alkalmas. A 12 és 20 kamionos tartós tesztek az aktuális darusebességgel, az eredeti időablakokkal ellenőrzik mindkét üzem ellátását, a famérleget és a szerelvények érintkezését.
+
+## Fenyves mérési eredményei
+
+A pálya 64 × 64 csempén 792 útcsempét, 12 üzemet és 48 kamiont tartalmaz. A próbában 26 szolgálati autó és furgon mozgott, 9 munkagép dolgozott. A fő összehasonlításhoz ugyanazt a mentést töltöttük be ugyanazokkal a járműméretekkel. Az első 313,1 m³ már a mentésben szerepel. A korábbi várakozási adatok lépésenként naplózott, három tizedesre kerekített sebességből származnak, ezért közelítő értékek. Az új mérés a motor teljes pontosságú értékét használja.
+
+| A 1651–18 000. lépésben | Korábbi | Javított |
+|---|---:|---:|
+| A mérés alatt átvett fa | 5411,9 m³ | 5886,4 m³ |
+| Legalább 1 másodperces megállások 95. percentilise | 54,4 s | 42,5 s |
+| Legalább egyperces megállások | 91 | 51 |
+| Leghosszabb megállás | 345 s | 154,9 s |
+| Telephelyi sorban várakozó kamionok összesen | 8363 s | 7495 s |
+| Úton várakozó kamionok összesen | 19 639 s | 15 421 s |
+| Várakozó személyautók és furgonok összesen | 9925 s | 8648 s |
+| Megkezdett előzések az autóforgalomban | 62 | 40 |
+| Érintkező közúti járműpárok lépésenként összegezve | 0 | 0 |
+
+A javított próbában 361 irodaközi járműérkezés történt. Az előzések száma csökkent. Ebből önmagában nem következik, hogy az előzési lehetőségek vagy az utazási idők hogyan változtak. Az érintkezésvizsgálat a közúti járműtestekre terjed ki. A munkagépek és az épületek teljes geometriai ellenőrzése külön feladat.
+
+Két további mentésnél a 10 800. lépésben a kumulált átvétel 3555,8-ról 3571,6 m³-re, illetve 3550,0-ról 3672,2 m³-re nőtt. Mindkét javított visszajátszásban nulla érintkezést mértünk. A harmadik mentésben a 4847. lépésnél külön ellenőriztük az 5-ös kamion visszafordulását a 36-os pótkocsija mellett.
+
+Az új alapbeállításokkal frissen indított 24 perces próbában 2875,4 m³ érkezett meg, mind a 12 malom kapott fát, és 221 irodaközi járműérkezést mértünk. A 95. percentilis 79,6 másodperc volt. A 38-as kamion a 812-es csomópontnál a 42-es miatt kezdett várni, a megállás 326,7 másodperc után ért véget. Ez a szakasz további vizsgálatot igényel. A napló a megállás kezdeti akadályát tárolja, így a teljes várakozás nem írható egyetlen jármű terhére.

@@ -160,8 +160,12 @@ internal sealed class ContentLibraryView(PresentationSession session, EditorPage
         var bound = session.Read().SceneModels;
         ImGui.SetNextItemWidth(Math.Min(420, ImGui.GetContentRegionAvail().X));
         if (ImGui.BeginCombo("##library-role", "Válassz épületet vagy járművet")) {
-            foreach (var (key, name) in SceneModels.Roles)
+            foreach (var (key, name) in SceneModels.Roles) {
+                string file = Path.GetFileName(selected);
+                if (key == SceneModels.TruckCab && file is not ("truck_001.glb" or "truck_002.glb" or "truck_003.glb" or "truck_004.glb")) continue;
+                if (key == SceneModels.TruckTrailer && file is not ("truck_trailer_001.glb" or "truck_trailer_004.glb")) continue;
                 if (ImGui.Selectable($"{name}  ({(bound.TryGetValue(key, out var now) ? Path.GetFileName(now.File) : "alap")})", now?.File == selected)) Bind(key, name, new() { File = selected });
+            }
             ImGui.EndCombo();
         }
         foreach (var (key, name) in SceneModels.Roles) {
@@ -173,8 +177,10 @@ internal sealed class ContentLibraryView(PresentationSession session, EditorPage
                 ImGui.SetNextItemWidth(200);
                 if (ImGui.SliderFloat("Elfordítás", ref turn, -180, 180, "%.0f°", ImGuiSliderFlags.AlwaysClamp)) Bind(key, name, binding with { Turn = Math.Round(turn) });
             }
-            ImGui.SetNextItemWidth(200);
-            if (ImGui.SliderFloat("Méretszorzó", ref scale, (float)SceneModels.SmallestScale, (float)SceneModels.LargestScale, "%.2f", ImGuiSliderFlags.AlwaysClamp)) Bind(key, name, binding with { Scale = Math.Round(scale, 2) });
+            if (!SceneModels.TruckPart(key)) {
+                ImGui.SetNextItemWidth(200);
+                if (ImGui.SliderFloat("Méretszorzó", ref scale, (float)SceneModels.SmallestScale, (float)SceneModels.LargestScale, "%.2f", ImGuiSliderFlags.AlwaysClamp)) Bind(key, name, binding with { Scale = Math.Round(scale, 2) });
+            }
             if (ImGui.Button("Vissza az alapmodellre")) Bind(key, name, null);
             ImGui.PopID();
         }

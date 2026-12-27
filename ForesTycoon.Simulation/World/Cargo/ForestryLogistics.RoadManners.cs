@@ -57,7 +57,7 @@ internal sealed partial class ForestryLogistics
     private double ClearRoad(ForestMachine machine, out double aside)
     {
         aside = machine.Passing?.Offset(machine.PathPosition) ?? 0;
-        double free = double.PositiveInfinity;
+        double free = (Vehicles?.SharedRoadSpace(machine, machine.Path, machine.PathPosition) ?? double.PositiveInfinity) * TileMetres;
         int last = machine.Path.Length - 1, segment = Math.Clamp((int)Math.Floor(machine.PathPosition), 0, last - 1);
         if (machine.Kinematics == null || !terrain.IsRoadTile(machine.Path[segment + 1])) return free;
         double swingNow = 0, tile = TileMetres, touch = VehicleSystem.MachineWidth;

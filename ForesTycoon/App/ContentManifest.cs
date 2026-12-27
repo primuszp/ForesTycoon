@@ -19,6 +19,8 @@ internal static class ContentManifest
     internal static IReadOnlyList<string> NamedInCode { get; } = new[] {
             "depot.glb", "log-001.glb", "locomotive_002.glb", "train_platform_003.glb", "log-truck-textured.glb", "building_004.glb", "building_009.glb",
             "factory_007.glb", "liquid_storage_001.glb", "factory_010.glb", "hangar_001.glb", "building_010.glb", "cabin_002.glb", "gondola_car_001.glb", "tank_001.glb", "skidder.glb", "tractor_001.glb",
+            "truck_001.glb", "truck_002.glb", "truck_003.glb", "truck_004.glb",
+            "truck_trailer_001.glb", "truck_trailer_004.glb", "log_002.glb", "cart_001.glb",
             "wheeldozer_002.glb", "forklift_001.glb", "bulldozer_001.glb", "dump_truck_001.glb", "road_cone_001.glb" }
         .Concat(ForestMachineRenderer.PileShapes.Select(shape => shape.File)).Select(file => Licensed + file)
         // The ambient sound pack: the package script also takes the clips this manifest names.

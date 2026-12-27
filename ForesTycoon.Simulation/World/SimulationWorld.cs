@@ -426,14 +426,17 @@ namespace ForesTycoon
             };
         }
 
-        public void Load(Stream source)
+        public void Load(Stream source) => Load(source, importLegacyJournal: false);
+
+        internal double Load(Stream source, bool importLegacyJournal)
         {
             EnsureAvailable(allowFaulted: true);
             VerifyPresentationAccess();
-            var save = WorldSaveSerializer.Read(source);
+            var save = WorldSaveSerializer.Read(source, importLegacyJournal);
             using var candidate = RestoreCandidate(save, default);
             if (HasPresentation) candidate.SceneResources.Attach();
             AdoptRestored(candidate, preserveBoundaryActions: false);
+            return save.TickRate;
         }
 
         private SimulationWorld RestoreCandidate(WorldSaveData save, System.Threading.CancellationToken cancellation)

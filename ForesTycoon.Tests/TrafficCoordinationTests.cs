@@ -1,0 +1,440 @@
+using System.Text;
+using System.Text.Json.Nodes;
+
+namespace ForesTycoon.Tests;
+
+public sealed class TrafficCoordinationTests
+{
+    private static readonly int[] Path = Enumerable.Range(1, 21).Select(x => x * 24 + 6).ToArray();
+    private static (TerrainMap Map, VehicleSystem Fleet) Build()
+    {
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(25, 42), (_, _) => 4);
+        map.BuildRoadTilePath(Path[0], Path[^1], RoadPaving.Macadam);
+        var fleet = new VehicleSystem(null, r => VehicleRoadRoute.Create(map, r)) {
+            Terrain = map, Spec = GameTuning.Default.Truck, TimeScale = 4
+        };
+        return (map, fleet);
+    }
+
+    [Fact]
+    public void AStandardWidthBodyFitsWithinTheMacadamCrown()
+    {
+        var (map, fleet) = Build();
+        fleet.TruckModel = TruckGeometry.Standard with { Width = 2.55f };
+        var east = fleet.SpawnTransit(Path);
+        var west = fleet.SpawnTransit(Path.Reverse().ToArray());
+        east.ReplaceRoute(east.Route, east.RoadRoute, 8);
+        west.ReplaceRoute(west.Route, west.RoadRoute, 8);
+        fleet.Update(1d / 30);
+        double offset = east.Meeting * WorldScale.LaneOffset / WorldScale.MetresToWorld;
+        Assert.InRange(offset, 1.77, 1.78);
+        Assert.True(offset + 2.55 / 2 + .249 < map.RoadWidth(Path[8], true) / (2 * WorldScale.MetresToWorld));
+    }
+
+    [Fact]
+    public void SeparateParallelRoadsDoNotRequestAMeeting()
+    {
+        var (map, fleet) = Build();
+        var parallel = Path.Select(t => t + 2).Reverse().ToArray();
+        map.BuildRoadTilePath(parallel[0], parallel[^1], RoadPaving.Macadam);
+        var truck = fleet.SpawnTransit(Path);
+        fleet.SpawnTransit(parallel);
+        for (int i = 0; i < 250; i++) {
+            fleet.Update(1d / 30);
+            Assert.Equal(0, truck.Meeting);
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    [InlineData(16)]
+    [InlineData(48)]
+    public void LoadedTruckWinsEqualWaitAtOppositeEndsOfLongNarrowSection(int pace)
+    {
+        var (_, fleet) = Build();
+        fleet.TimeScale = pace;
+        fleet.IsNarrow = t => Array.IndexOf(Path, t) is >= 3 and <= 17;
+        var empty = fleet.SpawnTransit(Path);
+        var loaded = fleet.SpawnTransit(Path.Reverse().ToArray());
+        loaded.Load(10);
+        fleet.Update(1d / 30);
+        Assert.True(empty.TrafficLimit < 3);
+        Assert.True(loaded.TrafficLimit > 17);
+        for (int i = 1; i < 3984 / pace; i++) {
+            fleet.Update(1d / 30);
+            Assert.False(empty.RoutePosition is >= 3 and < 18 && loaded.RoutePosition is >= 3 and < 18);
+            Assert.False(DrawnRig.Touch(empty, loaded));
+            Assert.False(empty.TransitArrived && !loaded.TransitArrived);
+        }
+        Assert.True(loaded.TransitArrived && empty.TransitArrived);
+        Assert.Equal(10, loaded.CargoAmount);
+        Assert.Equal(0, empty.CargoAmount);
+        Assert.Equal(Path.Length - 1, loaded.RoutePosition, 5);
+        Assert.Equal(Path.Length - 1, empty.RoutePosition, 5);
+    }
+
+    [Fact]
+    public void OpposingMachineAndTruckWaitBeforeEnteringTheSameSingleTrack()
+    {
+        var (map, fleet) = Build();
+        var logistics = new ForestryLogistics(map, new ForestSystem(map)) { Vehicles = fleet };
+        fleet.IsNarrow = t => Array.IndexOf(Path, t) is >= 3 and <= 17;
+        var truck = fleet.SpawnTransit(Path);
+        var machine = new ForestMachine { Id = 1, Kind = ForestMachineKind.Forwarder, Path = Path.Reverse().ToArray(),
+            State = ForestMachineState.Driving, Goal = ForestMachineState.Parked, TuningSource = logistics };
+        logistics.Machines.Add(machine);
+        for (int i = 0; i < 1800 && !(truck.TransitArrived && machine.Arrived); i++) {
+            logistics.Update(4d / 30);
+            fleet.Update(1d / 30);
+            Assert.False(truck.RoutePosition is >= 3 and < 18 && machine.PathPosition is >= 3 and < 18);
+        }
+        Assert.True(truck.TransitArrived && machine.Arrived, $"{truck.RoutePosition} | {machine.PathPosition}");
+    }
+
+    [Fact]
+    public void QueuedTruckRemainsOffTheRoadOnTheFirstFrameAfterLoad()
+    {
+        var (_, fleet) = Build();
+        var truck = fleet.SpawnTransit(Path);
+        truck.DockQueued = true;
+        truck.TrafficReason = "Rakodóra vár";
+        var restored = Vehicle.Restore(truck.Capture(), 24 * 24);
+        Assert.True(restored.DockQueued);
+        Assert.Equal(truck.TrafficReason, restored.TrafficReason);
+        restored.BeginTrafficStep();
+        Assert.False(restored.DockQueued);
+        Assert.Null(restored.TrafficReason);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TurningTruckWaitsAtTheIntersectionUntilCrossTrafficClears(bool nearbyJunction)
+    {
+        var (map, fleet) = Build();
+        int centre = Path[10];
+        map.BuildRoadTilePath(Path[0], Path[^1], RoadPaving.Asphalt);
+        map.BuildRoadTilePath(centre - 5, centre + 10, RoadPaving.Asphalt);
+        if (nearbyJunction)
+            map.BuildRoadTilePath(centre + 3 - 24, centre + 3 + 24, RoadPaving.Asphalt);
+        fleet.IsJunction = tile => tile == centre || nearbyJunction && tile == centre + 3;
+        var blocker = fleet.SpawnTransit([.. Enumerable.Range(0, 6).Select(i => centre - 5 + i), .. Path[11..]]);
+        for (int i = 0; i < 600 && blocker.RoutePosition < 5; i++) fleet.Update(1d / 30);
+        blocker.Broken = true;
+        var truck = fleet.SpawnTransit([.. Path[..11], .. Enumerable.Range(1, 10).Select(i => centre + i)]);
+        for (int i = 0; i < 600; i++) fleet.Update(1d / 30);
+        Assert.Equal(0, truck.CurrentSpeed);
+        Assert.InRange(10 - truck.RoutePosition, 1, 1.15);
+        blocker.Broken = false;
+        for (int i = 0; i < 1200 && !truck.TransitArrived; i++) {
+            fleet.Update(1d / 30);
+            Assert.False(DrawnRig.Touch(truck, blocker));
+        }
+        Assert.True(truck.TransitArrived);
+    }
+
+    [Fact]
+    public void StoppedTruckAlreadyEnteringABendKeepsItsClearanceUntilItLeaves()
+    {
+        var (map, fleet) = Build();
+        int centre = Path[10];
+        map.BuildRoadTilePath(centre, centre + 6, RoadPaving.Asphalt);
+        fleet.IsJunction = tile => tile == centre;
+        var truck = fleet.SpawnTransit([.. Path[..11], .. Enumerable.Range(1, 6).Select(i => centre + i)]);
+        truck.ReplaceRoute(truck.Route, truck.RoadRoute, 8.85);
+        Assert.Equal(0, truck.CurrentSpeed);
+        var car = new Forester { Id = 1, Tile = Path[14] };
+        car.Follow(Path[..15].Reverse().ToArray());
+        fleet.CarsOnRoad = () => [(car, 1)];
+        fleet.PrepareSharedRoad();
+        Assert.Equal(4 - VehicleSystem.CarLine(map.TileWidth / WorldScale.MetresToWorld), fleet.SharedRoadSpace(car, car.Path, 0), 6);
+        truck.ReplaceRoute(truck.Route, truck.RoadRoute, 14);
+        fleet.PrepareSharedRoad();
+        Assert.True(double.IsPositiveInfinity(fleet.SharedRoadSpace(car, car.Path, 0)));
+    }
+
+    [Fact]
+    public void QueuedCarKeepsTrailerSpaceEvenWhenAnotherTruckHasPriority()
+    {
+        var (map, fleet) = Build();
+        int centre = Path[10];
+        map.BuildRoadTilePath(centre - 5, centre + 5, RoadPaving.Asphalt);
+        fleet.IsJunction = tile => tile == centre;
+        var crossing = fleet.SpawnTransit(Enumerable.Range(centre - 5, 11).ToArray());
+        crossing.ReplaceRoute(crossing.Route, crossing.RoadRoute, 5);
+        var turning = fleet.SpawnTransit([.. Enumerable.Range(centre - 5, 6), .. Path[11..]]);
+        turning.ReplaceRoute(turning.Route, turning.RoadRoute, 2.3);
+        var car = new Forester { Id = 1, Tile = Path[14] };
+        car.Follow(Path[..15].Reverse().ToArray());
+        fleet.CarsOnRoad = () => [(car, 1)];
+        fleet.PrepareSharedRoad();
+        Assert.Equal(4 - 1.75, fleet.SharedRoadSpace(car, car.Path, 0), 6);
+
+        // A late arriving truck cannot claim the bend over a car already queued inside its sweep.
+        crossing.ReplaceRoute(crossing.Route, crossing.RoadRoute, 9);
+        car.Motion.Place(3.3);
+        car.Tile = car.Path[3];
+        turning.TrafficWait = 5;
+        fleet.PrepareSharedRoad();
+        Assert.True(double.IsPositiveInfinity(fleet.SharedRoadSpace(car, car.Path, car.Motion.Position)));
+    }
+
+    [Fact]
+    public void TruckWaitingForAQueuedCarReleasesItsApproachForCrossTraffic()
+    {
+        var (map, fleet) = Build();
+        int centre = Path[10];
+        map.BuildRoadTilePath(centre - 5, centre + 8, RoadPaving.Asphalt);
+        fleet.IsJunction = tile => tile == centre;
+        var turning = fleet.SpawnTransit([.. Enumerable.Range(centre - 5, 6), .. Path[11..]]);
+        turning.ReplaceRoute(turning.Route, turning.RoadRoute, 5 - 1.75);
+        turning.Update(0);
+        turning.TrafficWait = 30;
+        var cross = fleet.SpawnTransit([.. Path[..11], .. Enumerable.Range(1, 8).Select(i => centre + i)]);
+        cross.ReplaceRoute(cross.Route, cross.RoadRoute, 10 - VehicleSystem.BendClearance);
+        cross.Update(0);
+        Forester Car(int id, double position) {
+            var car = new Forester { Id = id, Tile = Path[14] };
+            car.Follow(Path[..15].Reverse().ToArray());
+            car.Motion.Place(position);
+            car.Tile = car.Path[car.PathIndex];
+            return car;
+        }
+        var car = Car(1, 4 - VehicleSystem.CarLine(map.TileWidth / WorldScale.MetresToWorld));
+        var queue = Car(2, 5.2);
+        fleet.CarsOnRoad = () => [(car, 1), (queue, 1)];
+        for (int i = 0; i < 30; i++) {
+            fleet.PrepareSharedRoad();
+            fleet.Update(1d / 30);
+            Assert.Equal(5 - 1.75, turning.RoutePosition, 5);
+        }
+        Assert.True(cross.RoutePosition > 10 - VehicleSystem.BendClearance + .2, cross.TrafficReason);
+    }
+
+    [Fact]
+    public void ANewFireRouteCannotUseThePreviousEntryDecision()
+    {
+        var (map, fleet) = Build();
+        fleet.IsNarrow = tile => Array.IndexOf(Path, tile) is >= 3 and <= 17;
+        var truck = fleet.SpawnTransit(Path);
+        truck.Load(3);
+        var car = new FireTruck { Id = 3, Tile = Path[^1] };
+        car.Follow(Path.Reverse().ToArray());
+        fleet.CarsOnRoad = () => [(car, 1)];
+        fleet.PrepareSharedRoad();
+        Assert.InRange(fleet.SharedRoadSpace(car, car.Path, 0), 1.94, 1.96);
+        car.Follow(car.Path[2..]);
+        Assert.Equal(0, fleet.SharedRoadSpace(car, car.Path, 0));
+        car.Follow(Path.Reverse().ToArray());
+        fleet.PrepareSharedRoad();
+        fleet.Update(1d / 30);
+        var dispatched = new FireTruck { Id = 4, Tile = Path[2] };
+        dispatched.Follow(Path[2..]);
+        Assert.Equal(0, fleet.SharedRoadSpace(dispatched, dispatched.Path, 0));
+        map.SetPassingPlace(Path[10], true);
+        Assert.Equal(0, fleet.SharedRoadSpace(car, car.Path, 0));
+    }
+
+    [Fact]
+    public void SeparateExitSpacesLetTwoTrucksUseTheSameDirection()
+    {
+        var (_, fleet) = Build();
+        fleet.IsNarrow = t => Array.IndexOf(Path, t) is >= 3 and <= 14;
+        var lead = fleet.SpawnTransit(Path);
+        lead.Load(lead.CargoCapacity);
+        fleet.RoadState = _ => (RoadSurface.Dirt, 1);
+        var tail = fleet.SpawnTransit(Path);
+        bool paired = false;
+        for (int i = 0; i < 1600 && !tail.TransitArrived; i++) {
+            fleet.Update(1d / 30);
+            if (tail.RoutePosition >= 3 && lead.RoutePosition < 15) {
+                paired = true;
+                Assert.False(DrawnRig.Touch(lead, tail));
+            }
+        }
+        Assert.True(paired);
+        Assert.True(lead.TransitArrived && tail.TransitArrived);
+    }
+
+    [Fact]
+    public void WaitingAtAnAdjacentGateDoesNotPreemptATruckReadyToLoad()
+    {
+        var (_, fleet) = Build();
+        fleet.SourceLoader = (_, amount) => amount;
+        var home = new Depot();
+        var gate = new FleetTruck { Home = home, Id = 1, Phase = TruckPhase.ToWork, Vehicle = fleet.SpawnTransit(Path[..2]) };
+        var dock = new FleetTruck { Home = home, Id = 2, Phase = TruckPhase.Working,
+            Vehicle = fleet.SpawnLogistics(Path[1..], [77], Path[^1]) };
+        gate.Vehicle.TrafficWait = 30;
+        fleet.Update(1d / 30);
+        Assert.True(dock.Vehicle.CargoAmount > 0);
+        Assert.True(gate.Vehicle.DockQueued);
+        for (int i = 0; i < 900 && !gate.Vehicle.TransitArrived; i++) fleet.Update(1d / 30);
+        Assert.True(gate.Vehicle.TransitArrived);
+    }
+
+    [Fact]
+    public void TheThirdConvoyMemberNeedsItsOwnExitSpace()
+    {
+        var (_, fleet) = Build();
+        fleet.IsNarrow = tile => Array.IndexOf(Path, tile) is >= 3 and <= 16;
+        foreach (var position in new[] { 12, 7 }) {
+            var member = fleet.SpawnTransit(Path);
+            member.ReplaceRoute(member.Route, member.RoadRoute, position);
+            member.Update(0);
+        }
+        var third = fleet.SpawnTransit(Path);
+        third.ReplaceRoute(third.Route, third.RoadRoute, 1.94);
+        third.Update(0);
+        fleet.Update(1d / 30);
+        Assert.True(third.TrafficLimit < 2, third.TrafficReason);
+        for (int i = 0; i < 1400 && !third.TransitArrived; i++) fleet.Update(1d / 30);
+        Assert.True(third.TransitArrived);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    [InlineData(16)]
+    [InlineData(48)]
+    public void MarkedPassingPlaceSplitsTheRouteAndKeepsTheMaterial(int pace)
+    {
+        var (map, _) = Build();
+        map.BuildRoadTilePath(Path[2], Path[^3], RoadPaving.Dirt);
+        for (int i = 7; i <= 13; i++) map.SetPassingPlace(Path[i], true);
+        var fleet = new VehicleSystem(null, r => VehicleRoadRoute.Create(map, r)) {
+            Terrain = map, Spec = GameTuning.Default.Truck, TimeScale = pace,
+            IsNarrow = t => map.GetRoadPaving(t) == RoadPaving.Dirt && !map.HasPassingWidth(t)
+        };
+        var east = fleet.SpawnTransit(Path);
+        var west = fleet.SpawnTransit(Path.Reverse().ToArray());
+        Assert.False(east.RoadRoute.SingleLane[10]);
+        Assert.Equal(RoadPaving.Dirt, map.GetRoadPaving(Path[10]));
+        bool met = false;
+        for (int i = 0; i < 4800 / pace && !(east.TransitArrived && west.TransitArrived); i++) {
+            fleet.Update(1d / 30);
+            met |= east.RoutePosition is >= 8 and <= 12 && west.RoutePosition is >= 8 and <= 12;
+            Assert.False(DrawnRig.Touch(east, west));
+        }
+        Assert.True(met && east.TransitArrived && west.TransitArrived, $"{east.RoutePosition} | {west.RoutePosition}");
+    }
+
+    [Fact]
+    public void ALongerTrailerKeepsTheBarrierOccupiedUntilItsTailHasPassed()
+    {
+        var (_, fleet) = Build();
+        var body = TruckGeometry.Standard;
+        fleet.TruckModel = body with { Trailer = body.Trailer with { Min = body.Trailer.Min with { X = -38 } } };
+        var truck = fleet.SpawnTransit(Path);
+        truck.ReplaceRoute(truck.Route, truck.RoadRoute, 10.1);
+        truck.Update(0);
+        Assert.True(fleet.Occupies(Path[8]));
+        Assert.False(fleet.Occupies(Path[4]));
+    }
+
+    [Fact]
+    public void ReplacementTruckFitsTheRecordedWidthAndLengthWithoutStretching()
+    {
+        var saved = TruckGeometry.Standard;
+        var wider = saved with { Width = 2 * saved.Width };
+        Assert.Equal(saved.RoadScale, saved.DisplayScale(saved));
+        Assert.Equal(saved.RoadScale / 2, wider.DisplayScale(saved));
+        var longer = saved with { Trailer = saved.Trailer with { Min = saved.Trailer.Min with { X = -20 } } };
+        Assert.True(longer.DisplayScale(saved) < saved.RoadScale);
+    }
+
+    [Fact]
+    public void TimingNeverAssumesAStoppedVehicleWillVacateTheCrossing()
+    {
+        var (_, fleet) = Build();
+        var truck = fleet.SpawnTransit(Path);
+        var stopped = VehicleSystem.CrossingWindow(truck, 3, 5);
+        Assert.True(stopped.Enter > 0 && double.IsPositiveInfinity(stopped.Leave));
+        for (int i = 0; i < 10; i++) fleet.Update(1d / 30);
+        var moving = VehicleSystem.CrossingWindow(truck, 3, 5);
+        Assert.True(moving.Enter < stopped.Enter && moving.Leave > moving.Enter && double.IsFinite(moving.Leave));
+    }
+
+    [Fact]
+    public void TrafficKeepsTheOriginalBodyDimensionsAcrossAnAssetChange()
+    {
+        var (_, fleet) = Build();
+        var original = TruckGeometry.Standard with { Width = 3.45f, Rear = 3.1f };
+        fleet.TruckModel = original;
+        var truck = fleet.SpawnTransit(Path);
+        fleet.Update(.1);
+        var boxes = new RigBox[5];
+        int count = truck.RoadBoxes(boxes);
+        var (_, copy) = Build();
+        copy.Restore(fleet.Capture(), 576);
+        var restored = new RigBox[5];
+        Assert.Equal(count, copy.Find(truck.Id).RoadBoxes(restored));
+        Assert.Equal(boxes, restored);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RigCanReverseToRejoinItsGuideOnlyInsideClearedRoadSpace(bool road)
+    {
+        var (map, fleet) = Build();
+        var v = fleet.SpawnTransit(Path);
+        v.ReplaceRoute(v.Route, v.RoadRoute, 8);
+        v.Update(0);
+        var axle = v.Kinematics.Units[0];
+        int[] parallel = Path.Select(tile => tile + 2).ToArray();
+        map.BuildRoadTilePath(parallel[0], parallel[^1], RoadPaving.Macadam);
+        var parked = fleet.SpawnTransit(parallel);
+        parked.ReplaceRoute(parked.Route, parked.RoadRoute, 8);
+        parked.Update(0);
+        parked.Broken = true;
+        // An older route edit put the reference point half a tile behind the physical axle.
+        double shift = road ? 8 : 24;
+        var moved = axle.Axle + PlanPoint.Forward(axle.Yaw) * 8 + PlanPoint.Left(axle.Yaw) * (shift - 8);
+        v.SteeringDriver = new(new VehicleKinematics(v.Spec.Geometry, moved, axle.Yaw), 1);
+        fleet.Update(1d / 30);
+        Assert.NotNull(v.SteeringBlockedReason);
+        for (int i = 0; i < 15; i++) fleet.Update(1d / 30);
+        if (!road) {
+            Assert.Equal(moved, v.Kinematics.Units[0].Axle);
+            Assert.NotNull(v.SteeringBlockedReason);
+            return;
+        }
+        Assert.True(v.Kinematics.Units[0].Axle.X < moved.X - 1);
+        var (_, copy) = Build();
+        copy.Restore(fleet.Capture(), map.Tiles.Count);
+        var restored = copy.Find(v.Id);
+        SimulationWork.Complete(restored.RoadRoute.RefreshLanesWork(map, restored.Route));
+        for (int i = 0; i < 160 && v.RoutePosition < 9; i++) {
+            fleet.Update(1d / 30); copy.Update(1d / 30);
+            Assert.Equal(v.Kinematics.Units[0], restored.Kinematics.Units[0]);
+        }
+        Assert.True(v.RoutePosition >= 9);
+        Assert.Null(v.SteeringBlockedReason);
+    }
+
+    [Fact]
+    public void KnownVersion20CheckpointCanContinueButJournalOnlyNeedsExplicitImport()
+    {
+        using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
+        using var original = new MemoryStream();
+        world.Save(original);
+        var json = JsonNode.Parse(original.ToArray())!;
+        json["version"] = 20;
+        json["runtimeRulesVersion"] = "forestycoon-simulation/2026-12-19.1";
+        MemoryStream Read() => new(Encoding.UTF8.GetBytes(json.ToJsonString()));
+        using var snapshot = Read();
+        var save = WorldSaveSerializer.Read(snapshot);
+        Assert.Equal(21, save.Version);
+        Assert.Equal(WorldSaveData.CurrentRuntimeRulesVersion, save.RuntimeRulesVersion);
+        json["checkpoint"] = null;
+        using var journal = Read();
+        Assert.Throws<NotSupportedException>(() => WorldSaveSerializer.Read(journal));
+        using var import = Read();
+        Assert.Equal(21, WorldSaveSerializer.Read(import, importLegacyJournal: true).Version);
+        json["runtimeRulesVersion"] = "unknown";
+        using var unknown = Read();
+        Assert.Throws<NotSupportedException>(() => WorldSaveSerializer.Read(unknown, importLegacyJournal: true));
+    }
+}

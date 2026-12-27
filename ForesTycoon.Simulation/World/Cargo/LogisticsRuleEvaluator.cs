@@ -44,7 +44,7 @@ internal readonly record struct LogisticsInputs(
     double WorkflowStage = 0, double DecisionContinue = 0, double DecisionDeliver = 0, double DecisionFetch = 0, double DecisionReturn = 0,
     double WorkflowArrived = 0, double WorkflowAtSource = 0,
     double MachineControl = 0, double MachineWorking = 0, double MachineBroken = 0, double MachineHasVehicle = 0,
-    double MachineTransit = 0, double MachineTransportState = 0, double MachineSpeed = 0, double DecisionAllow = 0, double TransferHeld = 0)
+    double MachineTransit = 0, double MachineTransportState = 0, double MachineSpeed = 0, double DecisionAllow = 0, double TransferHeld = 0, double RouteTravelTime = 0)
 {
     internal void Write(double[] buffer, string[] keys)
     {
@@ -85,6 +85,7 @@ internal readonly record struct LogisticsInputs(
             "transfer.unloading" => TransferUnloading,
             "transfer.requested" => TransferRequested,
             "transfer.loaded" => TransferLoaded,
+            "route.travelTime" => RouteTravelTime,
             "route.damage" => RouteDamage,
             "route.surface" => RouteSurface,
             "route.from" => RouteFrom,

@@ -4,6 +4,8 @@ namespace ForesTycoon
 {
     enum VehicleTransportState { Waiting, Loading, Hauling, Unloading, Returning }
 
+    internal readonly record struct LeaderSample(int Id, double Gap, double Speed, double DesiredGap);
+
     sealed partial class Vehicle
     {
         internal const int StandardCapacity = 25;
@@ -79,6 +81,9 @@ namespace ForesTycoon
         internal PassingMove Passing;
         internal int TrafficTile = -1, BlockingVehicle = -1;
         internal string TrafficReason;
+        internal LeaderSample? Leader;
+        internal (double Front, double Rear)? TrafficExtents;
+        private double followingSeconds, followingStart;
         internal bool DockQueued;
         // A departure has a route before it has physically entered the road.
         internal bool AtDepotGate => FleetOwner?.Phase == TruckPhase.ToWork && Transit && !TransitArrived && RoutePosition == 0;
@@ -90,6 +95,11 @@ namespace ForesTycoon
             TrafficLimit = double.PositiveInfinity;
             TrafficTile = BlockingVehicle = -1;
             TrafficReason = null;
+            Leader = null;
+            TrafficExtents = null;
+            reachRadius = null;
+            followingStart = RoutePosition;
+            followingSeconds = 0;
             DockQueued = YardBlocked = false;
         }
         /// <summary>A one-way drive (depot → landing, back home): no loading stops, it just arrives.</summary>
@@ -97,7 +107,15 @@ namespace ForesTycoon
         internal bool TransitArrived;
         /// <summary>Broken down: it stands still until repaired.</summary>
         internal bool Broken;
-        public VehicleTransportState TransportState { get; internal set; } = VehicleTransportState.Hauling;
+        private VehicleTransportState transportState = VehicleTransportState.Hauling;
+        internal float UnloadFill { get; private set; }
+        public VehicleTransportState TransportState {
+            get => transportState;
+            internal set {
+                if (value == VehicleTransportState.Unloading && transportState != value) UnloadFill = CargoFill;
+                transportState = value;
+            }
+        }
         public float TransferProgress { get; private set; }
         public float VisualCargoFill => LocalCargo?CargoFill:TransportState == VehicleTransportState.Loading ? CargoFill * TransferProgress :
             TransportState == VehicleTransportState.Unloading ? CargoFill * (1 - TransferProgress) : CargoFill;
@@ -113,7 +131,7 @@ namespace ForesTycoon
                 throw new ArgumentException("Replacement route geometry does not match.");
             bool inBay = LocalCargo && RoutePosition % Math.Max(1, Route.Length - 1) == 0;
             Route = route; RoadRoute = geometry;
-            Passing = null;
+            Passing = null; Correction = null; failedOn = null;
             // Another leg number makes a rig in its bay turn to the new way out before it departs.
             SteeringDriver?.NewLeg((long)Math.Floor(position / Math.Max(1, route.Length - 1)) + (inBay ? 1 : 0));
             RoutePosition = PreviousRoutePosition = position;
@@ -166,23 +184,40 @@ namespace ForesTycoon
             if (TrafficLimit <= RoutePosition + 1e-5) { Hold(); return; }
             double before = RoutePosition, distanceBefore = Distance;
             EnsureSteeringDriver();
-            var model = SpecSource?.TruckModel ?? TruckGeometry.Standard;
+            var model = BodyGeometry;
             Kinematics.WheelFit = model.Articulated
                 ? model.Fit(Spec.ModelBinding ?? GameTuning.Default.Truck.ModelBinding, model.RoadScale, model.WheelTrack, model.WheelRadius)
                 : null;
             PreviousRigPose = Kinematics.CapturePresentation();
+            if (Correction != null && SpecSource?.Terrain is { } map) { CorrectPose(map, deltaSeconds); return; }
             UpdateLongitudinal(deltaSeconds);
             double planned = RoutePosition;
             RoutePosition = before; // Guide samples must use the current leg even at its final point.
             double end = (Math.Floor(before / (Route.Length - 1)) + 1) * (Route.Length - 1);
             RoutePosition = SteeringDriver.Advance(GuidePoint, before, end, MetresPerTile,
-                (planned - before) * MetresPerTile, deltaSeconds, TrafficLimit);
+                (planned - before) * MetresPerTile, deltaSeconds, TrafficLimit, apron: TurnApron(before));
             PreviousRoutePosition = before;
             Distance = distanceBefore + SteeringDriver.TravelledDistance;
-            CurrentSpeed = SteeringBlockedReason != null || RoutePosition == end || RoutePosition >= TrafficLimit - 1e-5 ? 0 : SteeringDriver.AppliedSpeed / MetresPerTile;
+            // The steering solver receives the mean speed for the distance travelled.
+            // Carrying it into the next braking step would halve the deceleration.
+            double applied = SteeringDriver.AppliedSpeed / MetresPerTile;
+            if (SteeringBlockedReason != null || RoutePosition == end || RoutePosition >= TrafficLimit - 1e-5)
+                CurrentSpeed = 0;
+            else if (TrafficLimit < end)
+                CurrentSpeed = Math.Min(CurrentSpeed, applied);
+            else CurrentSpeed = applied;
         }
 
-        private PlanPoint GuidePoint(double position)
+        // A dead-end uses its own turning head. Only a through bay
+        // has two alternative roadside loops, as in ProtectTurn.
+        private TerrainMap TurnApron(double position)
+        {
+            if (!LocalCargo || SpecSource == null || position % (Route.Length - 1) != 0) return null;
+            int dock = (int)VehicleRoadRoute.Directed(position, Route.Length - 1, out _);
+            return SpecSource.ThroughBay(Route[dock]) ? SpecSource.Terrain : null;
+        }
+
+        internal PlanPoint GuidePoint(double position)
         {
             double directed = VehicleRoadRoute.Directed(position, RoadRoute.Last, out _);
             var p = LocalCargo || Transit
@@ -208,7 +243,7 @@ namespace ForesTycoon
         // Sample from bumper to tail along the lane for a machine deciding whether to yield.
         internal PlanPoint BodySample(double fraction)
         {
-            var model = SpecSource?.TruckModel ?? TruckGeometry.Standard;
+            var model = BodyGeometry;
             float tail = model.Articulated ? model.Trailer.Min.X : model.Cab.Min.X;
             double x = model.Cab.Max.X + fraction * (tail - model.Cab.Max.X);
             return BodyPoint((model.Rear - x) * model.RoadScale / RoadRoute.TileLength);
@@ -270,7 +305,18 @@ namespace ForesTycoon
                 float grip = surface == RoadSurface.Dirt ? 1 - (float)(Kinematics?.DriveSlip ?? 0) : 1;
                 target *= grip;
                 double before = CurrentSpeed;
-                var (speed, fuel) = VehicleDynamics.Step(Spec, Mass, (float)(CurrentSpeed * metres), (float)(target * metres),
+                double speedMetres = before * metres, targetMetres = RoadRoute.BendLimit(RoutePosition, target * metres, Spec);
+                if (TrafficLimit < boundary) {
+                    // Evaluate the traffic stop at the end of this substep.
+                    targetMetres = Math.Min(targetMetres, Engine.RouteMotion.SpeedFor(0, remaining * metres - speedMetres * dt,
+                        Math.Min(Spec.Braking, Spec.ComfortableBraking)));
+                }
+                if (Leader is { } lead && lead.Id == BlockingVehicle) {
+                    double gap = lead.Gap + lead.Speed * followingSeconds - (RoutePosition - followingStart) * metres;
+                    targetMetres = VehicleDynamics.FollowingTarget(Spec, speedMetres, targetMetres, gap, lead.Speed, dt);
+                    followingSeconds += dt;
+                }
+                var (speed, fuel) = VehicleDynamics.Step(Spec, Mass, (float)speedMetres, (float)targetMetres,
                     RoadRoute.Grade(RoutePosition), surface, Math.Max(RoadRoute.Roughness(RoutePosition, 1f), damage), (float)dt, grip);
                 CurrentSpeed = speed / metres;
                 FuelUsed += fuel;

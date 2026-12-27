@@ -26,6 +26,12 @@ files = [('harvester_vehicle_001.glb', 'harvester.glb'), ('forestry_vehicle_001.
          # Scenery: the sawmill yard's loader and forklift, and the road builders.
          ('wheeldozer_002.glb', 'wheeldozer_002.glb'), ('forklift_001.glb', 'forklift_001.glb'), ('bulldozer_001.glb', 'bulldozer_001.glb'),
          ('dump_truck_001.glb', 'dump_truck_001.glb'), ('road_cone_001.glb', 'road_cone_001.glb')]
+# The editor reads these directly from the purchased library when available.
+if not library:
+    for name in ('truck_001', 'truck_002', 'truck_003', 'truck_004', 'truck_trailer_001', 'truck_trailer_004', 'log_002', 'cart_001'):
+        file = name + '.glb'
+        if (source / file).is_file():
+            files.append((file, file))
 for original, name in files:
     shutil.copyfile(source / original, dest / name)
     print(f'{original} -> {dest / name}')

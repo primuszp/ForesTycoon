@@ -42,6 +42,24 @@ internal sealed record TruckGeometry(BodyBounds Cab, BodyBounds Trailer, BodyBou
         3.3f, 2.89f, 3.875f, 2.89f, -5.85f, WorldScale.MetresToWorld) { WheelTrack = 2, WheelRadius = .5f };
 
     internal bool Articulated => Kingpin > TrailerAxle;
+
+    // Keep the installed mesh proportional, including wheels and cargo. A
+    // different asset must fit the footprint of the saved vehicle.
+    internal float DisplayScale(TruckGeometry saved)
+    {
+        if (saved == null || saved == this) return RoadScale;
+        var source = Cab.Union(Trailer).Union(Cargo);
+        var target = saved.Cab.Union(saved.Trailer).Union(saved.Cargo);
+        float scale = Math.Min(RoadScale, saved.Width * saved.RoadScale / Width);
+        Fit(source.Max.X - Rear, target.Max.X - saved.Rear);
+        Fit(Rear - source.Min.X, saved.Rear - target.Min.X);
+        return scale;
+
+        void Fit(float extent, float room)
+        {
+            if (extent > 0 && room > 0) scale = Math.Min(scale, saved.RoadScale * room / extent);
+        }
+    }
     // Both the wheel animation and the clearance forecast must use the same hitch bias.
     internal (float Long, float Trailer, float HitchBias) Scales(RigModelBinding binding, float scale)
     {

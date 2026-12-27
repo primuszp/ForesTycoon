@@ -10,8 +10,9 @@ namespace ForesTycoon
             RoadRoute?.Capture(), CurrentSpeed, RoutePosition, PreviousRoutePosition, CargoAmount, CargoStopsEnabled,
             SourceTiles == null ? null : (int[])SourceTiles.Clone(), SawmillTileId, RouteBlocked, TransportState, TransferProgress,
             FuelUsed, Distance, Transit, TransitArrived, Broken, wornTile, SteeringDriver?.Capture(), Freight,
-            TrafficWait == 0 && Passing == null && DetourCooldown == 0 && RouteChanges == 0 ? null
-                : new(TrafficWait, BlockingVehicle, DetourCooldown, RouteChanges, Passing));
+            TrafficWait == 0 && Passing == null && DetourCooldown == 0 && RouteChanges == 0 && !(DockQueued && TrafficReason != null) ? null
+                : new(TrafficWait, BlockingVehicle, DetourCooldown, RouteChanges, Passing, DockQueued ? TrafficReason : null),
+            TruckBodyCheckpoint.From(BodyGeometry), Correction);
         internal static Vehicle Restore(VehicleCheckpoint s, int tileCount)
         {
             CheckpointGuard.Require(s != null && s.Id > 0 && s.Route != null && s.Route.Length >= (s.SourceTiles != null || s.Transit ? 1 : 2) && Enum.IsDefined(s.State), "vehicle identity");
@@ -26,6 +27,11 @@ namespace ForesTycoon
             CheckpointGuard.Require(!s.Physics || s.RoadGeometry != null, "vehicle physics geometry");
             var result = new Vehicle(s.Id, s.Route, s.Speed, s.Capacity,
                 s.RoadGeometry == null ? null : VehicleRoadRoute.Restore(s.RoadGeometry), s.Physics, stationary: s.SourceTiles != null || s.Transit);
+            if (s.Correction != null) {
+                s.Correction.Validate(s.Rig);
+                result.Correction = s.Correction;
+            }
+            result.SavedBody = s.Body?.Restore() ?? TruckGeometry.Standard;
             result.CurrentSpeed = s.CurrentSpeed; result.RoutePosition = s.Position; result.PreviousRoutePosition = s.PreviousPosition;
             CheckpointGuard.Require(s.LastPassageTile == -1 || Array.IndexOf(s.Route, s.LastPassageTile) >= 0, "vehicle passage tile");
             result.wornTile = s.LastPassageTile;
@@ -51,6 +57,10 @@ namespace ForesTycoon
                     CheckpointGuard.Require(pass.Obstacle > 0 && pass.Obstacle != s.Id && Math.Abs(pass.Centre - s.Position) <= PassingMove.HalfLength + .01 &&
                         centre >= 4 && centre <= last - 4, "passing corridor");
                 }
+                // Until the first arbitration after load, keep the same truck
+                // in the yard. Drawing it on the road would overlap the lead rig.
+                result.DockQueued = traffic.DockWait != null;
+                result.TrafficReason = traffic.DockWait;
                 result.TrafficWait = traffic.Wait;
                 result.BlockingVehicle = traffic.Blocker;
                 result.DetourCooldown = traffic.Cooldown;

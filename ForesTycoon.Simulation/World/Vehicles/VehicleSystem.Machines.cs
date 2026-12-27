@@ -18,7 +18,6 @@ sealed partial class VehicleSystem
     private const double MachineGap = .7;
     private const double MachineStep = .1;
 
-    /// <summary>A truck alone on a single lane drives in its middle; whatever else comes near on the road sends it to its own side.</summary>
     private IEnumerable<int> KeepSideWhenMeeting()
     {
         // Both drivers see the same axles, before either starts steering towards the new lane.
@@ -29,15 +28,56 @@ sealed partial class VehicleSystem
             if (truck.RoadRoute?.SingleLane == null || truck.Route.Length < 2) { truck.Meeting = 0; continue; }
             var here = Axle(truck);
             double nearest = double.PositiveInfinity;
-            foreach (var other in vehicles)
-                if (other != truck && other.RoadRoute != null && other.Route.Length >= 2 && !other.TransitArrived && !other.DockQueued)
-                    nearest = Math.Min(nearest, (Axle(other) - here).Length);
+            // The approaches have already been indexed. Parallel roads share
+            // no tile and cannot cause an unnecessary lateral manoeuvre.
+            double at = VehicleRoadRoute.Directed(truck.RoutePosition, truck.Route.Length - 1, out _);
+            for (int i = Math.Max(0, (int)at - 5); i <= Math.Min(truck.Route.Length - 1, (int)at + 5); i++) {
+                if (!trafficIndex.TryGetValue(truck.Route[i], out int group)) continue;
+                foreach (var approach in traffic[group])
+                    if (approach.Truck != truck && Math.Abs(approach.Distance) < 6)
+                        nearest = Math.Min(nearest, (Axle(approach.Truck) - here).Length);
+            }
             foreach (var car in cars) nearest = Math.Min(nearest, (car - here).Length);
             if (Machines != null) foreach (var machine in Machines)
                 if (!machine.InYard && machine.Kinematics != null) nearest = Math.Min(nearest, (machine.Kinematics.Units[0].Axle - here).Length);
+            int current = Math.Clamp((int)Math.Round(at), 0, truck.Route.Length - 1);
+            // Turning and unloading rigs are absent from the approach index.
+            // Stay on the shoulder near a through bay or an occupied terminal.
+            // Drifting back to the middle while the other rig turns leaves
+            // both cabs facing each other with no room to finish steering.
+            if (truck.RoadRoute.SingleLane[current] && !Narrow(truck.Route[current])) {
+                for (int i = Math.Max(0, current - 8); i <= Math.Min(current + 8, truck.Route.Length - 1); i++) {
+                    int tile = truck.Route[i];
+                    if (cargoDocks.Contains(tile) && (ThroughBay(tile) ||
+                        claimedBays.TryGetValue(tile, out var owner) && owner != truck))
+                        nearest = Math.Min(nearest, Math.Abs(i - at) * truck.MetresPerTile);
+                }
+            }
+            // A 2.55 m body on the 6.6 m crown has slightly less lateral
+            // room than on asphalt. Preserve the mirror gap for wide cabs.
+            double maximum = 1;
+            if (Terrain != null && double.IsFinite(nearest) && truck.RoadRoute.SingleLane[current] &&
+                Terrain.IsRoadTile(truck.Route[current]) && StraightVerge(truck, current)) {
+                double width = truck.BodyGeometry.Width * truck.BodyGeometry.RoadScale;
+                double available = Terrain.RoadWidth(truck.Route[current], shoulder: true) - width - .5 * WorldScale.MetresToWorld;
+                if (available >= width + .5 * WorldScale.MetresToWorld)
+                    maximum = Math.Min(1, available / WorldScale.LaneWidth);
+            }
             // Fully aside before the six tiles within which a machine is looked for on the truck's lane.
-            truck.Meeting = Math.Clamp((8.5 - nearest / truck.MetresPerTile) / 2, 0, 1);
+            truck.Meeting = maximum * Math.Clamp((8.5 - nearest / truck.MetresPerTile) / 2, 0, 1);
         }
+    }
+
+    // A bend or junction already has an approach curve. Preserve its full
+    // lane offset until the complete rig is on a straight stretch of verge.
+    private bool StraightVerge(Vehicle truck, int current)
+    {
+        const int room = 3;
+        if (current < room || current + room >= truck.Route.Length) return false;
+        for (int i = current - room; i <= current + room; i++)
+            if (!truck.RoadRoute.SingleLane[i] || truck.RoadRoute.IsCorner(i) ||
+                IsJunction?.Invoke(truck.Route[i]) == true) return false;
+        return true;
     }
 
     private IEnumerable<int> MeetMachines()
@@ -45,18 +85,24 @@ sealed partial class VehicleSystem
         foreach (var truck in vehicles) truck.Aside = null;
         var cars = ServiceCars?.Invoke().ToArray() ?? [];
         if (cars.Length == 0 && (Machines == null || Machines.Count == 0)) yield break;
+        var contacts = Machines?.Where(m => !m.InYard && m.Kinematics != null)
+            .Select(m => (Machine: m, Points: m.RoadContacts().ToArray())).ToArray() ?? [];
         foreach (var truck in vehicles) {
             yield return 1;
             if (truck.RoadRoute == null || truck.Route.Length < 2 || truck.TransitArrived || truck.Broken || truck.RouteBlocked ||
                 truck.DockQueued || !(truck.LocalCargo || truck.Transit) || Transferring(truck)) continue;
+            var here = truck.BodyPoint(0);
+            double range = 6 * truck.MetresPerTile;
             foreach (var car in cars) {
-                double contact = Contact(truck, [car]).First;
+                if ((car - here).Length > range) continue;
+                // A passenger car is narrower than a working forestry machine.
+                double contact = Contact(truck, [car], 2.65).First;
                 yield return 1;
-                if (contact > 0) Limit(truck, contact - MachineGap, "Szolgálati autóra vár", -1);
+                if (contact > 0) Limit(truck, contact - MachineGap, ServiceCarWait, -1);
             }
-            if (Machines != null) foreach (var machine in Machines) {
-                if (machine.InYard || machine.Kinematics == null || machine.YieldsTo == truck.Id) continue;
-                var (contact, nearest) = Contact(truck, machine.RoadContacts().ToArray());
+            foreach (var (machine, points) in contacts) {
+                if (machine.YieldsTo == truck.Id || (points[0] - here).Length > range) continue;
+                var (contact, nearest) = Contact(truck, points);
                 yield return 1;
                 if (double.IsNaN(contact)) continue;
                 bool driving = machine.State == ForestMachineState.Driving && !machine.Standing && machine.YieldsTo < 0;
@@ -71,10 +117,9 @@ sealed partial class VehicleSystem
     }
 
     /// <summary>Tiles to the first point of the truck's lane where it would touch one of the points, NaN when it does not, and to the nearest one.</summary>
-    private static (double First, double Nearest) Contact(Vehicle truck, PlanPoint[] points)
+    private static (double First, double Nearest) Contact(Vehicle truck, ReadOnlySpan<PlanPoint> points, double reach = MachineWidth)
     {
-        double tile = truck.MetresPerTile, reach = MachineWidth;
-        if ((points[0] - truck.BodyPoint(0)).Length > 6 * tile) return (double.NaN, 0);
+        double tile = truck.MetresPerTile;
         double end = (Math.Floor(truck.RoutePosition / truck.RoadRoute.Last) + 1) * truck.RoadRoute.Last;
         // A fixed grid along the road keeps the contact with a standing machine where it is while the truck draws near.
         double first = Math.Floor((truck.RoutePosition - PassingMove.HalfLength) / MachineStep);

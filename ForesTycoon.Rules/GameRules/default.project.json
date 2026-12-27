@@ -288,6 +288,11 @@
     "MaxTractiveForce": 170000,
     "Drivetrain": 0.8999999761581421,
     "Braking": 2.5,
+    "StandstillGap": 2,
+    "FollowingTime": 1.7,
+    "FollowingAcceleration": 0.3,
+    "ComfortableBraking": 2,
+    "LateralAcceleration": 2,
     "FuelPerKilowattHour": 0.23499999940395355,
     "IdleFuelPerHour": 2.5,
     "WearPerSecond": 0.0002500000118743628,
@@ -16607,7 +16612,7 @@
         "hook": "route.cost",
         "kind": "logisticsTruck",
         "objectId": null,
-        "output": "f13",
+        "output": "f21",
         "nodes": [
           {
             "id": "f0",
@@ -16824,6 +16829,54 @@
             "c": "f15",
             "x": 530,
             "y": 990
+          },
+          {
+            "id": "f18",
+            "name": "route.travelTime",
+            "operation": "Input",
+            "value": 0,
+            "key": "route.travelTime",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 1230
+          },
+          {
+            "id": "f19",
+            "name": "0",
+            "operation": "Constant",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 1350
+          },
+          {
+            "id": "f20",
+            "name": "nagyobb",
+            "operation": "Greater",
+            "value": 0,
+            "key": "",
+            "a": "f18",
+            "b": "f19",
+            "c": "",
+            "x": 280,
+            "y": 1230
+          },
+          {
+            "id": "f21",
+            "name": "ha",
+            "operation": "Select",
+            "value": 0,
+            "key": "",
+            "a": "f20",
+            "b": "f18",
+            "c": "f13",
+            "x": 1530,
+            "y": 1230
           }
         ]
       },
@@ -16895,9 +16948,9 @@
           },
           {
             "id": "f3",
-            "name": "12",
+            "name": "50",
             "operation": "Constant",
-            "value": 12,
+            "value": 50,
             "key": "",
             "a": "",
             "b": "",
@@ -19043,6 +19096,116 @@
         "id": "default.world.tuning.Braking",
         "name": "F\u00E9kez\u0151 lassul\u00E1s",
         "hook": "tuning.Braking",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.StandstillGap",
+        "name": "\u00c1ll\u00f3helyzeti r\u00e9s",
+        "hook": "tuning.StandstillGap",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FollowingTime",
+        "name": "K\u00f6vet\u00e9si id\u0151",
+        "hook": "tuning.FollowingTime",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.FollowingAcceleration",
+        "name": "K\u00edv\u00e1nt gyorsul\u00e1s k\u00f6vet\u00e9skor",
+        "hook": "tuning.FollowingAcceleration",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ComfortableBraking",
+        "name": "K\u00e9nyelmes lassul\u00e1s",
+        "hook": "tuning.ComfortableBraking",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.LateralAcceleration",
+        "name": "Megengedett oldalgyorsul\u00e1s",
+        "hook": "tuning.LateralAcceleration",
         "kind": "world",
         "objectId": null,
         "output": "native",
@@ -32373,9 +32536,9 @@
           },
           {
             "id": "f7",
-            "name": "32",
+            "name": "50",
             "operation": "Constant",
-            "value": 32,
+            "value": 50,
             "key": "",
             "a": "",
             "b": "",

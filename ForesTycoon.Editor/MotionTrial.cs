@@ -7,13 +7,22 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon.Editor;
 
-internal enum TrialMotion { Curve, SCurve, Slope, Loading, Unloading, Felling, Switch, Meeting }
+internal enum TrialMotion { Curve, SCurve, Slope, Loading, Unloading, Felling, Switch, Meeting,
+    Following, Braking, SingleTrack, PassingPlace, BlockedExit, MixedConvoy, Crossing, Breakdown, Parking, Bulk, Tank }
 
 /// <summary>Rules compiled once for any number of trials: compiling takes far longer than running a trial.</summary>
 internal sealed class MotionRules : IDisposable
 {
     private readonly SimulationWorld compiled;
     internal GameTuning Tuning => compiled.Tuning;
+    private TruckGeometry truck;
+    internal TruckGeometry TruckModel {
+        get {
+            if (truck != null) return truck;
+            using var model = VehicleRenderer.LoadModel(TruckParts.From(compiled.Presentation));
+            return truck = model.Geometry;
+        }
+    }
 
     internal MotionRules(RuleProject project)
     {
@@ -48,15 +57,24 @@ internal sealed class MotionTrial : IDisposable
     private RoadWork road;
     private VehicleKinematics builder;
     private double workTime;
+    private Vehicle driver, other;
+    internal Vehicle Driver => driver;
+    internal Vehicle Other => other;
 
     internal static string Name(TrialMotion motion) => motion switch {
         TrialMotion.Curve => "Kanyar", TrialMotion.SCurve => "S-kanyar", TrialMotion.Slope => "Emelkedő", TrialMotion.Loading => "Felrakodás",
+        TrialMotion.Following => "Követés", TrialMotion.Braking => "Hirtelen fékezés", TrialMotion.SingleTrack => "Találkozás kitérő nélkül",
+        TrialMotion.PassingPlace => "Találkozás kitérővel", TrialMotion.BlockedExit => "Foglalt kijárat", TrialMotion.MixedConvoy => "Vegyes géposzlop",
+        TrialMotion.Crossing => "Vasúti átjáró", TrialMotion.Breakdown => "Lerobbanás", TrialMotion.Parking => "Telephelyi tolatás",
+        TrialMotion.Bulk => "Ömlesztett áru", TrialMotion.Tank => "Tartálykocsi",
         TrialMotion.Meeting => "Szembeforgalom", TrialMotion.Unloading => "Lerakodás", TrialMotion.Felling => "Döntés és feldolgozás", _ => "Váltó" };
     internal static TrialMotion[] Motions(int kind) => kind switch {
-        Truck => [TrialMotion.Curve, TrialMotion.SCurve, TrialMotion.Meeting, TrialMotion.Slope, TrialMotion.Loading, TrialMotion.Unloading],
+        Truck => [TrialMotion.Curve, TrialMotion.SCurve, TrialMotion.Meeting, TrialMotion.Slope, TrialMotion.Loading, TrialMotion.Unloading,
+            TrialMotion.Following, TrialMotion.Braking, TrialMotion.SingleTrack, TrialMotion.PassingPlace, TrialMotion.BlockedExit,
+            TrialMotion.MixedConvoy, TrialMotion.Crossing, TrialMotion.Breakdown, TrialMotion.Parking],
         Forwarder or Skidder => [TrialMotion.Curve, TrialMotion.SCurve, TrialMotion.Slope, TrialMotion.Loading, TrialMotion.Unloading],
         Harvester => [TrialMotion.Curve, TrialMotion.SCurve, TrialMotion.Slope, TrialMotion.Felling, TrialMotion.Unloading],
-        Train => [TrialMotion.Curve, TrialMotion.Switch],
+        Train => [TrialMotion.Curve, TrialMotion.Switch, TrialMotion.Bulk, TrialMotion.Tank],
         FireEngine or Car or Dozer or Tipper => [TrialMotion.Curve, TrialMotion.SCurve, TrialMotion.Slope],
         _ => [] };
 
@@ -88,10 +106,10 @@ internal sealed class MotionTrial : IDisposable
                 SteeringLimit = rig.Profile.EquivalentSteerLimit * 180 / Math.PI;
                 steering.Add((float)(rig.Steer * 180 / Math.PI));
                 // Full lock while parking at the pile is a normal manoeuvre.
-                if (Motion is TrialMotion.Curve or TrialMotion.SCurve or TrialMotion.Slope or TrialMotion.Meeting) CheckTurn(rig);
-                if (Oncoming?.Kinematics is { } other) CheckTurn(other);
+                if (driver != null || Motion is TrialMotion.Curve or TrialMotion.SCurve or TrialMotion.Slope) CheckTurn(rig);
+                if (other?.Kinematics is { } second) CheckTurn(second);
             }
-            if (Machine is { PathBlocked: true } || Vehicle?.SteeringBlockedReason != null || Oncoming?.SteeringBlockedReason != null) Note("A jármű elakadt, nem fér be a kanyarba.");
+            if (Machine is { PathBlocked: true } || Vehicle?.SteeringBlockedReason != null || other?.SteeringBlockedReason != null) Note("A jármű elakadt, nem fér be a kanyarba.");
             if (Time >= Longest || tick > 0 && Done) break;
             Run();
         }
@@ -102,29 +120,39 @@ internal sealed class MotionTrial : IDisposable
     private ForestMachine Machine => Kind == Skidder ? world.Logistics.Machines.Find(m => m.Skidder) :
         Kind is Forwarder or Harvester
         ? world.Logistics.Machines.Find(m => m.Kind == (Kind == Forwarder ? ForestMachineKind.Forwarder : ForestMachineKind.Harvester)) : null;
-    private Vehicle Vehicle => Motion == TrialMotion.Meeting ? world.VehicleState.Vehicles[0] :
-        Kind == Truck ? world.Logistics.Trucks[0].Vehicle : null;
-    private Vehicle Oncoming => Motion == TrialMotion.Meeting ? world.VehicleState.Vehicles[1] : null;
-    private RailLine Rails => Kind == Train ? world.Logistics.Railways.LastOrDefault() : null;
+    private Vehicle Vehicle => driver ?? (Kind == Truck ? world.Logistics.Trucks[0].Vehicle : null);
+    private RailLine Rails => world.Logistics.Railways.LastOrDefault();
     internal VehicleKinematics Rig => builder ?? car?.Ride ?? Machine?.Kinematics ?? Vehicle?.Kinematics;
 
     internal Vector3 Focus
     {
         get {
             Vector2 at;
-            if (Rig is { } rig) {
+            if (Motion == TrialMotion.Parking) {
+                var truck = world.Logistics.Trucks[0];
+                at = truck.Home.ParkingBay(world.Map, world.Logistics.ParkingBay(truck)).Xy;
+                if (truck.Vehicle is { } vehicle && world.VehicleState.TruckBay(truck) is { } bay)
+                    at = Depot.TruckPath(vehicle, world.VehicleState.TruckModel, bay.Centre, bay.Yaw, bay.Tile, true)((float)truck.Home.Move.Progress).Position.Xy;
+            } else if (Rig is { } rig) {
                 var middle = rig.Units.Aggregate(default(PlanPoint), (sum, unit) => sum + unit.Axle) * (1d / rig.Units.Count);
+                if (Motion is TrialMotion.Following or TrialMotion.Braking && other?.Kinematics is { } leader)
+                    middle = (middle + leader.Units[0].Axle) * .5;
                 at = new((float)(middle.X * WorldScale.MetresToWorld), (float)(middle.Y * WorldScale.MetresToWorld));
                 // The work happens between the machine and its pile or tree.
                 if (Machine?.ProcessorStem is { } stem) at = (at + stem.Point.Xy) * .5f;
-                else if (Machine is { State: ForestMachineState.Loading or ForestMachineState.Unloading } m && WorkAnimationSample.Capture(m, world.Logistics).StackTile is >= 0 and var pile) {
-                    world.Map.TryGetTileCenter(pile, out var centre); at = (at + centre.Xy) * .5f;
+                else if (Machine is { State: ForestMachineState.Loading or ForestMachineState.Unloading } m) {
+                    // The bundle can be lowered before the first log cycle has a StackTile. Tile zero is a valid site.
+                    int? pile = m.Kind == ForestMachineKind.Harvester ? m.Target?.Tile :
+                        m.State == ForestMachineState.Loading ? m.Source?.Tile : m.Destination;
+                    if (pile is int tile && world.Map.TryGetTileCenter(tile, out var centre)) at = (at + centre.Xy) * .5f;
                 }
             } else if (Rails is { } line) {
                 int from = Math.Min((int)line.Position, line.Tiles.Length - 2);
                 world.Map.TryGetTileCenter(line.Tiles[from], out var a); world.Map.TryGetTileCenter(line.Tiles[from + 1], out var b);
                 at = Vector2.Lerp(a.Xy, b.Xy, (float)(line.Position - from));
             } else { world.Map.TryGetTileCenter(Kind != Truck ? DepotTile : Vehicle is { } v ? v.Route[(int)v.RoutePosition] : NearStack, out var centre); at = centre.Xy; }
+            if (Kind == Truck && Motion == TrialMotion.Loading && !rules.TruckModel.Articulated)
+                at = Vector2.Lerp(at, TimberFrames.Stack(world.Map, world.Logistics.Trucks[0].Source.Tile).Row3.Xy, .39f);
             world.Map.TryGetSurfaceZ(at.X, at.Y, out float z);
             return new(at.X, at.Y, z + .5f);
         }
@@ -159,13 +187,16 @@ internal sealed class MotionTrial : IDisposable
             world.PresentedEffects.Update(Step);
             builder = road.Rig(Kind == Dozer, (float)(workTime / road.Duration));
         } else {
+            if (Motion == TrialMotion.Breakdown) other.Broken = !driver.TransitArrived;
+            if (Motion == TrialMotion.BlockedExit) other.Broken = Time < 7;
             world.Logistics.Update(Step);
             world.Logistics.Vehicles.Update(Step);
         }
     }
 
     private bool Done => Motion switch {
-        TrialMotion.Meeting => Vehicle.TransitArrived && Oncoming.TransitArrived,
+        _ when driver != null => driver.TransitArrived && other?.TransitArrived != false,
+        TrialMotion.Parking => world.Logistics.Trucks[0].Phase == TruckPhase.Parked,
         TrialMotion.Loading when Kind == Truck => Vehicle is { CargoAmount: > 0 } v && v.TransportState != VehicleTransportState.Loading,
         TrialMotion.Unloading when Kind == Truck => Vehicle is { CargoAmount: <= 0 },
         TrialMotion.Loading => Machine.State != ForestMachineState.Loading,
@@ -196,8 +227,10 @@ internal sealed class MotionTrial : IDisposable
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, v) => 4 + (slope ? Math.Clamp(v - 6, 0, 5) : 0));
         world = rules.World(map, tuning);
         try {
+            if (Kind == Truck) world.VehicleState.TruckModel = rules.TruckModel;
             world.Forest.Clear();
             Arrange(map, world.Logistics);
+            driver?.Update(0); other?.Update(0); // A stationary obstacle needs its axles before its first driving tick.
             Publish(); Publish();
         } catch { Dispose(); throw; }
     }
@@ -211,6 +244,51 @@ internal sealed class MotionTrial : IDisposable
         }
         void Fill(TimberStack stack, float volume) => stack.Add(volume, volume * 80, new(new(volume, volume * 80, volume * .36), default, default));
         if (Kind == Train) { ArrangeTrain(map, logistics, Need, Fill); return; }
+        if (Motion is TrialMotion.Crossing or TrialMotion.Braking) {
+            ArrangeTrain(map, logistics, Need, Fill);
+            map.BuildRoadTilePath(114, 127, RoadPaving.Asphalt);
+            int[] path = Line([126, 114]);
+            if (Motion == TrialMotion.Crossing) Until(() => logistics.CrossingClosed(118));
+            else Until(() => Rails.Position > .3);
+            driver = logistics.Vehicles.SpawnTransit(Motion == TrialMotion.Braking ? path[3..^2] : path[5..]);
+            if (loaded) driver.Load(driver.CargoCapacity);
+            if (Motion == TrialMotion.Braking) other = logistics.Vehicles.SpawnTransit(path[5..]);
+            return;
+        }
+        if (Motion is TrialMotion.SingleTrack or TrialMotion.PassingPlace or TrialMotion.BlockedExit or
+            TrialMotion.Following or TrialMotion.MixedConvoy or TrialMotion.Breakdown) {
+            int[] roadTiles = Line([2, 242]);
+            map.BuildRoadTilePath(2, 242, RoadPaving.Asphalt);
+            if (Motion is TrialMotion.SingleTrack or TrialMotion.PassingPlace or TrialMotion.BlockedExit)
+                map.BuildRoadTilePath(roadTiles[3], roadTiles[Motion == TrialMotion.BlockedExit ? 8 : 12], RoadPaving.Dirt);
+            if (Motion == TrialMotion.PassingPlace)
+                foreach (int tile in roadTiles[4..12]) Need(map.SetPassingPlace(tile, true));
+            var path = roadTiles[1..^1];
+            driver = logistics.Vehicles.SpawnTransit(Motion switch {
+                TrialMotion.Following => path[..^2],
+                TrialMotion.MixedConvoy or TrialMotion.BlockedExit => path[..^3],
+                _ => path
+            });
+            if (loaded) driver.Load(driver.CargoCapacity);
+            if (Motion == TrialMotion.MixedConvoy) {
+                Need(logistics.PlaceDepot(DepotTile));
+                var machine = logistics.Machines.First(m => m.Kind == ForestMachineKind.Forwarder);
+                machine.Path = path[3..]; machine.State = ForestMachineState.Driving; machine.Goal = ForestMachineState.Parked;
+                Load(machine);
+            } else {
+                // Approach the departing leader at road speed. The broken truck stops short of the through truck's destination.
+                if (Motion == TrialMotion.Following) Until(() => driver.RoutePosition >= 4);
+                other = logistics.Vehicles.SpawnTransit(Motion switch {
+                    TrialMotion.Following => path[7..],
+                    TrialMotion.Breakdown => path[5..^3],
+                    TrialMotion.BlockedExit => path[8..],
+                    _ => path.Reverse().ToArray()
+                });
+                if (Motion == TrialMotion.Following) other.Load(other.CargoCapacity);
+                if (Motion is TrialMotion.Breakdown or TrialMotion.BlockedExit) other.Broken = true;
+            }
+            return;
+        }
 
         int[] corners = Motion switch {
             TrialMotion.SCurve => [18, 130, 134, 182, 189],
@@ -224,9 +302,9 @@ internal sealed class MotionTrial : IDisposable
         if (Motion == TrialMotion.Meeting) {
             // Leave a paved tile behind each cab for the trailer at departure.
             var route = Line(corners)[1..^1];
-            var truck = logistics.Vehicles.SpawnTransit(route);
-            if (loaded) truck.Load(truck.CargoCapacity);
-            logistics.Vehicles.SpawnTransit(route.Reverse().ToArray());
+            driver = logistics.Vehicles.SpawnTransit(route);
+            if (loaded) driver.Load(driver.CargoCapacity);
+            other = logistics.Vehicles.SpawnTransit(route.Reverse().ToArray());
             return;
         }
         if (Kind is Dozer or Tipper) {
@@ -268,11 +346,12 @@ internal sealed class MotionTrial : IDisposable
         var near = logistics.StackAt(NearStack);
         if (Kind == Truck) {
             Need(logistics.PlaceMill(MillTile)); Need(logistics.PlaceStack(FarStack));
-            bool full = loaded || Motion is TrialMotion.Loading or TrialMotion.Unloading;
+            bool full = loaded || Motion is TrialMotion.Loading or TrialMotion.Unloading or TrialMotion.Parking;
             var source = full ? near : logistics.StackAt(FarStack);
-            Fill(source, 45);
+            Fill(source, Motion == TrialMotion.Parking ? 3 : 45);
             Need(logistics.AssignTruck(logistics.Trucks[0], source, MillTile));
-            if (Motion == TrialMotion.Loading) Until(() => Vehicle?.TransportState == VehicleTransportState.Loading);
+            if (Motion == TrialMotion.Parking) Until(() => logistics.Trucks[0].Parking);
+            else if (Motion == TrialMotion.Loading) Until(() => Vehicle?.TransportState == VehicleTransportState.Loading);
             else if (Motion == TrialMotion.Unloading) Until(() => Vehicle?.TransportState == VehicleTransportState.Unloading);
             else if (full) Until(() => Vehicle is { CargoAmount: > 0 } v && v.TransportState != VehicleTransportState.Loading);
             else Until(() => Vehicle?.Kinematics != null);
@@ -319,16 +398,29 @@ internal sealed class MotionTrial : IDisposable
     {
         const int landing = 83, branch = 131, mill = 195;
         map.BuildRoadTilePath(34, 210, RoadPaving.Macadam);
-        need(logistics.PlaceMill(mill)); need(logistics.PlaceStack(landing)); need(logistics.PlaceStack(branch));
+
         void Rail(RailPlan plan) {
             if (plan.Problem != null) throw new InvalidOperationException("Mozgáspróba: " + plan.Problem);
             logistics.AddRailway(plan);
         }
-        Rail(logistics.PlanTrack(84, 198, RoadBend.VFirst)); Rail(logistics.PlanTrack(198, 197));
-        Rail(logistics.PlanStation(84, landing)); Rail(logistics.PlanStation(197, mill));
-        if (Motion == TrialMotion.Switch) { Rail(logistics.PlanTrack(150, 147)); Rail(logistics.PlanStation(147, branch)); }
-        if (loaded) fill(logistics.StackAt(Rails.From), logistics.TrainCapacity(Rails));
-        else { Rails.Position = Rails.Tiles.Length - 1; Rails.Returning = true; }
+        if (Motion is TrialMotion.Bulk or TrialMotion.Tank) {
+            need(logistics.PlaceDepot(51));
+            var placed = new WorkResult<bool>();
+            SimulationWork.Complete(logistics.PlaceMillWork(mill, placed, ForestIndustry.PaperMill));
+            need(placed.Value);
+            Rail(logistics.PlanTrack(100, 180)); Rail(logistics.PlanStation(180, mill)); Rail(logistics.PlanStation(100, 84));
+            var plant = logistics.Mills[0];
+            plant.Labour = 50;
+            plant.Kaolin = Motion == TrialMotion.Bulk ? 5 : 40;
+            plant.Chemicals = Motion == TrialMotion.Tank ? 5 : 40;
+        } else {
+            need(logistics.PlaceMill(mill)); need(logistics.PlaceStack(landing)); need(logistics.PlaceStack(branch));
+            Rail(logistics.PlanTrack(84, 198, RoadBend.VFirst)); Rail(logistics.PlanTrack(198, 197));
+            Rail(logistics.PlanStation(84, landing)); Rail(logistics.PlanStation(197, mill));
+            if (Motion == TrialMotion.Switch) { Rail(logistics.PlanTrack(150, 147)); Rail(logistics.PlanStation(147, branch)); }
+            if (loaded || Kind == Truck) fill(logistics.StackAt(Rails.From), logistics.TrainCapacity(Rails));
+        }
+        if (!loaded && Kind == Train) { Rails.Position = Rails.Tiles.Length - 1; Rails.Returning = true; }
         Rails.Running = true;
     }
 

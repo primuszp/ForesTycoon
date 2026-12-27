@@ -5,6 +5,33 @@ namespace ForesTycoon.Tests;
 public sealed class TimberCollisionTests
 {
     [Fact]
+    public void RepeatedSweepsMatchFullObstacleChecksAcrossTheYard()
+    {
+        var space = new TimberObstacles();
+        var random = new Random(531);
+        float Offset() => random.NextSingle() * 6 - 3;
+        Vector3 Point() => new(Offset(), Offset(), Offset() + 1);
+        for (int i = 0; i < 80; i++)
+            space.Add(TimberBody.Piece(Point(), Vector3.UnitX, random.NextSingle()));
+        space.Machine(ForestMachineKind.Forwarder, Matrix4.CreateRotationZ(.5f), Matrix4.Identity);
+
+        bool Original(TimberBody from, TimberBody to)
+        {
+            float travel = Math.Max((from.A - to.A).Length, (from.B - to.B).Length) * .5f;
+            var mid = new TimberBody((from.A + to.A) * .5f, (from.B + to.B) * .5f, Math.Max(from.Radius, to.Radius));
+            if (!space.Blocks(mid with { Radius = mid.Radius + travel })) return false;
+            return travel <= .00035f * .5f || space.Blocks(mid) || Original(from, mid) || Original(mid, to);
+        }
+
+        for (int i = 0; i < 400; i++) {
+            var a = Point();
+            var from = TimberBody.Piece(a, Vector3.UnitX, i % 2, .3f);
+            var to = TimberBody.Piece(a + Point() * .25f, Vector3.UnitY, 1);
+            Assert.Equal(Original(from, to), space.BlocksSweep(from, to));
+        }
+    }
+
+    [Fact]
     public void NativeProcessorMovesTheJawsAroundTheStemWithoutChangingTheBody()
     {
         string file = ContentFiles.Find("Assets/Licensed/harvester.glb");

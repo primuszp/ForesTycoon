@@ -69,7 +69,7 @@ namespace ForesTycoon
             staging.Remaining = result.Value;
             if (Vehicles != null)
                 foreach (var truck in Vehicles.Vehicles) {
-                    staging.Trucks.Add(truck.Id, new(truck.CargoAmount, truck.VisualCargoFill, truck.Freight, truck.RouteBlocked));
+                    staging.Trucks.Add(truck.Id, TruckLoad.Capture(truck, this));
                     yield return 1;
                 }
             foreach (var mill in Mills) {
@@ -394,6 +394,7 @@ namespace ForesTycoon
             var supply = new Dictionary<int, List<SupplyEdge>>();
             foreach (int unit in BuildSupplyIndexWork(supply)) yield return unit;
             foreach (var depot in Depots) depot.PreviousMove = depot.Move;
+            Vehicles?.PrepareSharedRoad();
             foreach(int unit in UpdateMachinesWork(seconds, supply)) yield return unit;
             if(Vehicles!=null) foreach(int unit in UpdateTrucksWork(seconds, supply)) yield return unit;
             MarkSharedTrack();

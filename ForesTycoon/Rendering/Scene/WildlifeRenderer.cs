@@ -49,7 +49,7 @@ namespace ForesTycoon
                 float yaw=animal.PreviousYaw+turn*alpha;
                 Vector3 position=Vector3.Lerp(animal.PreviousPosition,animal.Position,alpha);
                 if(!terrain.TryGetVisualGround(position.X,position.Y,out float z))continue;position.Z=z+0.02f;
-                if(RenderDevice.Visuals?.ShadowPass!=true&&!RenderDevice.Visibility.SphereVisible(position+new Vector3(0,0,1.5f),3.5f))continue;
+                if(!RenderDevice.ObjectVisible(position+new Vector3(0,0,1.5f),3.5f))continue;
                 if(!poses.TryGetValue(animal.Id,out var pose))poses.Add(animal.Id,pose=model.CreatePose());
                 // Cross-fade per-node TRS; rigid antlers follow their animated parent too.
                 // Idle follows the real animation clock: late ticks under fast-forward must not freeze the herd.

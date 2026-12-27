@@ -25,7 +25,7 @@ internal sealed class BoundSceneModels : IDisposable
         if (entry.Asset == null) return 0;
         float turn = MathHelper.DegreesToRadians((float)binding.Turn);
         float fit = Fit(entry.Asset.Size, room, turn) * (float)binding.Scale, height = entry.Asset.Size.Z * fit;
-        if (RenderDevice.Visuals?.ShadowPass == true || RenderDevice.Visibility.SphereVisible(at, entry.Asset.Size.Length * fit))
+        if (RenderDevice.ObjectVisible(at, entry.Asset.Size.Length * fit))
         {
             var scale = Matrix4.CreateScale(fit) * Matrix4.CreateRotationZ(turn + heading);
             var frame = placement ?? Matrix4.CreateTranslation(at);
@@ -46,7 +46,7 @@ internal sealed class BoundSceneModels : IDisposable
     {
         try {
             var model = AnimatedGlbModel.Load(ContentFiles.Find(file));
-            if (role == SceneModels.ForesterCar) VehicleModelSurvey.PrepareCar(model);
+            if (role is SceneModels.ForesterCar or SceneModels.ForesterVan) VehicleModelSurvey.PrepareCar(model);
             return new ImportedSceneAsset(model, 1);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException) {

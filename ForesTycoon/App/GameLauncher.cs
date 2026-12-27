@@ -88,6 +88,8 @@ namespace ForesTycoon
                     forestDetailMode: forestDetail, captureOakTour: oakTour);
                 if (plain) game.StartPlain(scenePath, menu, menuSmoke);
                 menu = false;   // a scenario started from the menu goes straight into play
+                int focus = Array.IndexOf(args, "--focus-tile");
+                if (focus >= 0 && focus + 1 < args.Length && int.TryParse(args[focus + 1], out int tile)) game.StartupFocusTile = tile;
                 game.HaulCycle = haulCycle;
                 game.PickupProbe = pickup;
                 game.PaperProbe = paper;

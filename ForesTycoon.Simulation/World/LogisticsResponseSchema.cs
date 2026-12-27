@@ -129,6 +129,7 @@ internal interface ILogisticsTransfer
 [RuleEntity("logisticsRouteInput", Abstract = true, Display = "Útvonal")]
 internal interface ILogisticsRoute
 {
+    [RuleField("A tehergépkocsi becsült menetideje a szomszédos csempéig.", Display = "Becsült menetidő", Unit = "s")] double TravelTime { get; }
     [RuleField("Célcsempe sérültsége: a szabály futásakor rögzített bemenet.", Display = "Célcsempe sérültsége", Unit = "")] double Damage { get; }
     [RuleField("Felszín (0 terep, 1 aszfalt, 2 makadám, 3 nyom): a szabály futásakor rögzített bemenet.", Display = "Felszín (0 terep, 1 aszfalt, 2 makadám, 3 nyom)", Unit = "")] double Surface { get; }
     [RuleField("Kiinduló csempe azonosítója: a szabály futásakor rögzített bemenet.", Display = "Kiinduló csempe azonosítója", Unit = "")] double From { get; }

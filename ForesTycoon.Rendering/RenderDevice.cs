@@ -19,6 +19,9 @@ namespace ForesTycoon.Rendering
         public static bool Ready => initialized;
         public static Matrix4 ViewProjection => transforms.ViewProjection;
         public static ref readonly RenderVisibility Visibility => ref Environment.Visibility;
+        public static bool ObjectVisible(Vector3 center, float radius) =>
+            Visuals is { ShadowPass: true } shadows ? shadows.ShadowCasterVisible(center, radius)
+                : Visibility.SphereVisible(center, radius);
         public static Matrix4 Model => transforms.Model;
         public static Vector2 LodRange { get => Environment.LodRange; set => Environment.LodRange = value; }
         public static ISurfaceVisuals Visuals { get => Environment.Visuals; set => Environment.Visuals = value; }

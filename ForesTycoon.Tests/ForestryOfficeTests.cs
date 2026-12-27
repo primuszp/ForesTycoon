@@ -172,6 +172,41 @@ public class ForestryOfficeTests
     }
 
     [Fact]
+    public void InterofficeDriverReturnsAfterReloadAndResumesNormalWorkIfDestinationIsRemoved()
+    {
+        using var world = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(33, 42), (_, _) => 4));
+        world.Forest.Clear();
+        world.Map.BuildRoadTilePath(2 * 32 + 5, 28 * 32 + 5, RoadPaving.Asphalt);
+        var l = world.Logistics;
+        foreach (int x in new[] { 4, 22 }) {
+            var placed = new WorkResult<bool>();
+            SimulationWork.Complete(l.PlaceOfficeWork(x * 32 + 6, placed));
+            Assert.True(placed.Value, l.Status);
+        }
+        var car = l.Foresters.First();
+        car.ShuttleOffice = l.Offices[1].Id;
+        car.CruiseLimit = .55;
+        for (int i = 0; i < 10; i++) world.Update(1d / 30);
+        Assert.Equal(ForesterPhase.Driving, car.Phase);
+        using var save = new MemoryStream();
+        world.Save(save);
+        save.Position = 0;
+        using var copy = new SimulationWorld(TerrainSettings.Default.WithNodeSize(17, 42));
+        copy.Load(save);
+        l = copy.Logistics;
+        car = l.Foresters.First();
+        Assert.Equal(l.Offices[1].Id, car.ShuttleOffice);
+        Assert.Equal(.55, car.CruiseLimit);
+        for (int i = 0; i < 3000 && car.Phase != ForesterPhase.Returning; i++) copy.Update(1d / 30);
+        Assert.Equal(ForesterPhase.Returning, car.Phase);
+        l.RemoveOffice(l.Offices[1]);
+        Assert.Equal(0, car.ShuttleOffice);
+        Assert.Equal(0, car.CruiseLimit);
+        for (int i = 0; i < 3000 && car.Phase != ForesterPhase.Parked; i++) copy.Update(1d / 30);
+        Assert.Equal(ForesterPhase.Parked, car.Phase);
+    }
+
+    [Fact]
     public void SurveyIsRecordedWhenTheCompartmentIsRegisteredAndOnRequest()
     {
         using var world = Estate(office: false);

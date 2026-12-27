@@ -9,9 +9,30 @@ public sealed class MotionTrialTests
     public static TheoryData<int, string> Every()
     {
         var all = new TheoryData<int, string>();
-        foreach (int kind in new[] { MotionTrial.Truck, MotionTrial.Forwarder, MotionTrial.Harvester, MotionTrial.Train })
+        for (int kind = MotionTrial.Truck; kind <= MotionTrial.Tipper; kind++)
             foreach (var motion in MotionTrial.Motions(kind)) all.Add(kind, motion.ToString());
         return all;
+    }
+
+    [Theory]
+    [InlineData(.25)]
+    [InlineData(.50)]
+    public void HarvesterAndWorkSiteStayInFrameDuringBundleDropAndRewind(double share)
+    {
+        using var rules = new MotionRules(RuleProject.CreateDefault());
+        using var trial = new MotionTrial(MotionTrial.Harvester, TrialMotion.Unloading, rules);
+        trial.Seek(share * trial.Duration);
+        var focus = trial.Focus;
+        var machine = trial.World.Logistics.Machines.Single(m => m.Kind == ForestMachineKind.Harvester);
+        Assert.True(trial.World.Map.TryGetTileCenter(machine.Target.Tile, out var stack));
+        Assert.True((stack.Xy - focus.Xy).Length < 4.5);
+        foreach (var unit in trial.Rig.Units) {
+            var axle = new OpenTK.Mathematics.Vector2((float)unit.Axle.X, (float)unit.Axle.Y) * WorldScale.MetresToWorld;
+            Assert.True((axle - focus.Xy).Length < 4.5);
+        }
+        trial.Seek(trial.Duration);
+        trial.Seek(share * trial.Duration);
+        Assert.Equal(focus, trial.Focus);
     }
 
     [Theory, MemberData(nameof(Every))]
@@ -50,6 +71,105 @@ public sealed class MotionTrialTests
         Assert.NotNull(trial.Rig);
         if (kind is MotionTrial.FireEngine or MotionTrial.Car)
             Assert.DoesNotContain(trial.Warnings, warning => warning.Text.Contains("lefut"));
+    }
+
+    [Theory]
+    [InlineData("Following")]
+    [InlineData("Braking")]
+    [InlineData("Breakdown")]
+    [InlineData("BlockedExit")]
+    [InlineData("SingleTrack")]
+    [InlineData("PassingPlace")]
+    [InlineData("Crossing")]
+    [InlineData("MixedConvoy")]
+    public void TrafficTrialsShowARealEncounterAndClearTheRoad(string name)
+    {
+        Assert.Contains(name, MotionTrial.Motions(MotionTrial.Truck).Select(m => m.ToString()));
+        using var rules = new MotionRules(RuleProject.CreateDefault());
+        using var trial = new MotionTrial(MotionTrial.Truck, Enum.Parse<TrialMotion>(name), rules);
+        var trucks = trial.World.VehicleState.Vehicles;
+        var driver = trucks[0];
+        bool stopped = false, moving = false, broken = false, closed = false, slowed = false, queue = false;
+        double? meeting = null;
+        Span<RigBox> left = stackalloc RigBox[5], right = stackalloc RigBox[5];
+        while (trial.Time < trial.Duration) {
+            double before = driver.CurrentSpeed;
+            trial.Advance(MotionTrial.Step);
+            moving |= driver.CurrentSpeed > .05;
+            slowed |= moving && driver.CurrentSpeed < before && driver.RoutePosition < driver.Route.Length - 3;
+            stopped |= driver.TrafficWait > 0;
+            closed |= trial.World.Logistics.CrossingClosed(118);
+            if (trucks.Count < 2) continue;
+            var other = trucks[1];
+            broken |= other.Broken;
+            queue |= other.TrafficWait > 0 && driver.Leader?.Id == other.Id;
+            Assert.False(RigBox.Touch(left[..driver.RoadBoxes(left)], right[..other.RoadBoxes(right)]),
+                $"Contact at {trial.Time:F2} s");
+            if (driver.RoutePosition + other.RoutePosition >= driver.Route.Length - 1) meeting ??= driver.RoutePosition;
+        }
+        Assert.All(trucks, t => Assert.True(t.TransitArrived, $"{t.Id} at {t.RoutePosition:F2} / {t.Route.Length - 1} {t.TrafficReason}"));
+        if (name == "PassingPlace") Assert.InRange(meeting ?? -1, 3.5, 9.5);
+        if (name == "SingleTrack") Assert.False(meeting is > 3.5 and < 9.5);
+        if (name == "Crossing") Assert.True(closed && stopped);
+        if (name is "Breakdown" or "BlockedExit") Assert.True(broken);
+        if (name == "Braking") Assert.True(slowed && stopped && queue, $"slow={slowed}, stop={stopped}, queue={queue}");
+        if (name == "MixedConvoy") Assert.Contains(trial.World.Logistics.Machines, m => m.PathPosition > 0);
+        trial.Seek(1);
+        var position = trial.World.VehicleState.Vehicles[0].RoutePosition;
+        trial.Seek(0);
+        trial.Seek(1);
+        Assert.Equal(position, trial.World.VehicleState.Vehicles[0].RoutePosition);
+    }
+
+    [Fact]
+    public void FollowingKeepsBothTrucksInViewAndMeasuresTheGap()
+    {
+        using var rules = new MotionRules(RuleProject.CreateDefault());
+        using var trial = new MotionTrial(MotionTrial.Truck, TrialMotion.Following, rules);
+        trial.Seek(.5 * trial.Duration);
+        Assert.True(trial.Driver.Leader is { Gap: > 0, DesiredGap: > 0 }, $"{trial.Driver.RoutePosition} {trial.Driver.TrafficReason} {trial.Other.RoutePosition} {trial.Driver.Leader}");
+        foreach (var truck in trial.World.VehicleState.Vehicles) {
+            var axle = truck.Kinematics.Units[0].Axle;
+            var at = new OpenTK.Mathematics.Vector2((float)axle.X, (float)axle.Y) * WorldScale.MetresToWorld;
+            Assert.InRange((trial.Focus.Xy - at).Length, 0, 9);
+        }
+    }
+
+    [Fact]
+    public void FollowingControlsUseTheSameTuningAsTheDriver()
+    {
+        var controls = VehicleGeometryView.MotionNumbers(MotionTrial.Truck, TrialMotion.Following);
+        Assert.Contains(Tune.StandstillGap, controls);
+        Assert.Contains(Tune.FollowingTime, controls);
+        Assert.Contains(Tune.ComfortableBraking, controls);
+    }
+
+    [Fact]
+    public void DepotTrialFollowsTheTruckIntoItsBay()
+    {
+        Assert.Contains("Parking", MotionTrial.Motions(MotionTrial.Truck).Select(m => m.ToString()));
+        using var rules = new MotionRules(RuleProject.CreateDefault());
+        using var trial = new MotionTrial(MotionTrial.Truck, Enum.Parse<TrialMotion>("Parking"), rules);
+        trial.Seek(trial.Duration / 2);
+        Assert.True(trial.World.Logistics.Trucks[0].Parking);
+        trial.Seek(trial.Duration);
+        Assert.Equal(TruckPhase.Parked, trial.World.Logistics.Trucks[0].Phase);
+    }
+
+    [Theory]
+    [InlineData("Bulk", "Kaolin")]
+    [InlineData("Tank", "Chemicals")]
+    public void ATrainCarriesTheRightFreightForItsWagon(string motion, string goods)
+    {
+        Assert.Contains(motion, MotionTrial.Motions(MotionTrial.Train).Select(m => m.ToString()));
+        using var rules = new MotionRules(RuleProject.CreateDefault());
+        using var trial = new MotionTrial(MotionTrial.Train, Enum.Parse<TrialMotion>(motion), rules);
+        trial.Seek(trial.Duration / 2);
+        var line = Assert.Single(trial.World.Logistics.Railways);
+        Assert.Equal(Enum.Parse<IndustrySupply>(goods), line.Supply);
+        Assert.True(line.Cargo > 0 && line.Position > 0);
+        trial.Seek(trial.Duration);
+        Assert.True(line.Returning);
     }
 
     [Fact]

@@ -11,6 +11,7 @@ namespace ForesTycoon
             => this.backend = backend ?? SceneRenderBackends.Current.CreateSurface(settings, weather, environment, terrain);
         public SurfaceKind Kind { get => backend.Kind; set => backend.Kind = value; }
         public bool ShadowPass => backend.ShadowPass;
+        public bool ShadowCasterVisible(Vector3 center, float radius) => backend.ShadowCasterVisible(center, radius);
         public Matrix4 ShadowCamera => backend.ShadowCamera;
         public Vector4 Atmosphere => backend.Atmosphere;
         public Vector4 WeatherMotion => backend.WeatherMotion;

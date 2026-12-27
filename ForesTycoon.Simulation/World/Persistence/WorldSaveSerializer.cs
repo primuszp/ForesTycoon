@@ -21,11 +21,22 @@ namespace ForesTycoon
             JsonSerializer.Serialize(destination, save, Options);
         }
 
-        public static WorldSaveData Read(Stream source)
+        public static WorldSaveData Read(Stream source, bool importLegacyJournal = false)
         {
             if (source == null) throw new ArgumentNullException(nameof(source));
             WorldSaveData save = JsonSerializer.Deserialize<WorldSaveData>(source, Options)
                 ?? throw new InvalidDataException("The save file is empty or invalid.");
+            if (save.Version == 20 && save.RuntimeRulesVersion == "forestycoon-simulation/2026-12-19.1") {
+                if (!importLegacyJournal && (save.Checkpoint == null || save.Checkpoint.Tick != save.Tick))
+                    throw new NotSupportedException("A régi parancsnapló külön importálható a --import-legacy-save paranccsal. Az új szabályok miatt az eredmény eltérhet.");
+                save = new WorldSaveData {
+                    Checkpoint = save.Checkpoint, Tick = save.Tick, Commands = save.Commands,
+                    Terrain = save.Terrain, Climate = save.Climate, SoilModel = save.SoilModel,
+                    ForestYearSeconds = save.ForestYearSeconds, TickRate = save.TickRate
+                };
+            }
+            else if (importLegacyJournal)
+                throw new NotSupportedException("Csak az ismert 20-as mentés importálható.");
             save.Validate();
             return save;
         }

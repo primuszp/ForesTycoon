@@ -9,6 +9,7 @@ namespace ForesTycoon
 {
     sealed partial class Viewport
     {
+        internal int StartupFocusTile = -1;
         private StartupWorldLoad startup;
         private bool loadingPresented;
         private readonly string sceneProject;
@@ -33,6 +34,10 @@ namespace ForesTycoon
                     if (FenceProbe != null || WildlifeProbe != null) simulationClock.IsPaused = true;
                     currentMapTiles = world.MapTileColumns;
                     FrameEstate();
+                    if (StartupFocusTile >= 0 && world.Map.TryGetTileCenter(StartupFocusTile, out var initialFocus)) {
+                        FocusOn(initialFocus, 38);
+                        world.Graphics.ShowGrid = false;
+                    }
                     if (profileHaulPan) {
                         var sites = world.Logistics.Sites;
                         if (sites.Count == 0 || !world.Map.TryGetTileCenter(sites[0].Tiles[0], out var focus))

@@ -112,6 +112,8 @@ sealed partial class GameWorld : SimulationWorld, IWorldInteractionTarget
 
     /// <summary>Order-tool marks drawn on the ground (targets, cursor tile, routes).</summary>
     internal OrderOverlay Orders => terrain?.Orders ?? throw new InvalidOperationException("Attach rendering before using visual overlays.");
+    public void SetPassingPlacePreview(int start, int end, bool remove) =>
+        terrain?.SetPassingPlacePreview(RoadNetworkPlan.PassingPlace(this, start, end, remove), remove);
     public void SetMaintenancePreview(int start, int end) => terrain?.SetMaintenancePreview(start, end);
     public void SetRoadRepairPreview(int startTileId, int endTileId) => terrain?.SetRoadRepairPreview(startTileId, endTileId);
 

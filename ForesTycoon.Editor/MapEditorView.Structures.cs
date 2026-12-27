@@ -55,7 +55,7 @@ internal sealed partial class MapEditorView
             draw.AddRectFilled(p - new Vec2(cell / 2), p + new Vec2(cell / 2), colour);
             return;
         }
-        float width = cell * (trail ? .40f : .65f);
+        float width = cell * (trail ? .40f : world.Map.HasPassingWidth(tile) ? .95f : .65f);
         Span<int> neighbours = stackalloc int[4];
         int n = world.Map.GetNetworkNeighbours(tile, neighbours);
         draw.AddCircleFilled(p, width / 2, colour);
@@ -170,6 +170,10 @@ internal sealed partial class MapEditorView
             draw.AddCircleFilled(TileCentre(r.To), radius, lit ? hot : end);
             if (lit) DrawStructureRoute(world, r.From, r.To);
         }
+        for (int i = 0; i < scene.World.PassingPlaces.Count; i++) {
+            var p = scene.World.PassingPlaces[i];
+            draw.AddLine(TileCentre(p.From), TileCentre(p.To), highlighted == "passing:" + i ? hot : EditorStyle.Selection, 2);
+        }
         if (highlighted != null) {
             for (int i = 0; i < scene.World.Sawmills.Count; i++)
                 if (highlighted == "mill:" + i) FootprintOutline(draw, scene.World.Sawmills[i], hot, 3);
@@ -179,15 +183,22 @@ internal sealed partial class MapEditorView
         DrawRailways(world, draw);
         if (ImGui.IsKeyPressed(ImGuiKey.Escape) || ImGui.IsMouseClicked(ImGuiMouseButton.Right)) CancelMapGesture();
         if (structureTool == StructureTool.Railway) { RailwayCanvas(world, hovered, draw); return; }
-        bool road = structureTool is StructureTool.Macadam or StructureTool.Asphalt or StructureTool.Dirt or StructureTool.SkidTrail;
+        bool road = structureTool is StructureTool.Macadam or StructureTool.Asphalt or StructureTool.Dirt or StructureTool.SkidTrail or StructureTool.PassingPlace;
         bool building = structureTool is StructureTool.Sawmill or StructureTool.Depot;
-        string problem = null;
+        string problem = null, estimate = null;
         if (road && world.Map.IsValidTileId(roadStart)) {
             draw.AddCircleFilled(TileCentre(roadStart), Math.Max(3, mapGeometry.Cell * .4f), EditorStyle.Selection);
             if (hovered >= 0 && hovered != roadStart) {
-                var found = RouteProblem(world, roadStart, hovered);
-                DrawStructureRoute(world, roadStart, hovered, found);
-                problem = found?.Message;
+                if (structureTool == StructureTool.PassingPlace) {
+                    var plan = RoadNetworkPlan.PassingPlace(world, roadStart, hovered, startingEstate: true);
+                    DrawStructureRoute(world, plan.From, plan.To, plan.Problem);
+                    problem = plan.Problem?.Message;
+                    estimate = plan.Summary;
+                } else {
+                    var found = RouteProblem(world, roadStart, hovered);
+                    DrawStructureRoute(world, roadStart, hovered, found);
+                    problem = found?.Message;
+                }
             }
         }
         if (hovered < 0) return;
@@ -198,6 +209,7 @@ internal sealed partial class MapEditorView
             ImGui.SetTooltip(fits ? (structureTool == StructureTool.Depot ? "Telephely ide: kattints." : $"{industry.Label()} ide: kattints.")
                 : problem);
         }
+        else if (estimate != null) ImGui.SetTooltip(estimate + "\n" + (problem ?? "Kattints a kitérő végpontjára."));
         else if (road) ImGui.SetTooltip(roadStart < 0 ? "Kattints az út kezdőcsempéjére."
             : problem ?? "Kattints a végcsempére · jobb gomb / Esc: befejezés");
         if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) StructureClick(world, hovered, problem);
@@ -207,11 +219,23 @@ internal sealed partial class MapEditorView
     internal void StructureClick(GameWorld world, int hovered, string problem)
     {
         if (structureTool == StructureTool.Select) { selectedTile = hovered; return; }
-        bool road = structureTool is StructureTool.Macadam or StructureTool.Asphalt or StructureTool.Dirt or StructureTool.SkidTrail;
+        bool road = structureTool is StructureTool.Macadam or StructureTool.Asphalt or StructureTool.Dirt or StructureTool.SkidTrail or StructureTool.PassingPlace;
         if (road) {
             if (roadStart < 0) { roadStart = hovered; return; }
             if (hovered == roadStart) return;
             if (problem != null) { message = problem; return; }
+            if (structureTool == StructureTool.PassingPlace) {
+                var plan = RoadNetworkPlan.PassingPlace(world, roadStart, hovered, startingEstate: true);
+                if (plan.Problem is { } blocked) { message = blocked.Message; return; }
+                scene.EditWorld(scene => {
+                    scene.PassingPlaces.RemoveAll(p => Math.Min(p.From, p.To) >= plan.From && Math.Max(p.From, p.To) <= plan.To
+                        && (p.From - plan.From) % plan.Step == 0 && (p.To - plan.From) % plan.Step == 0);
+                    scene.PassingPlaces.Add(new() { From = plan.From, To = plan.To });
+                });
+                roadStart = -1;
+                ApplyScenario(world, $"Kitérő #{plan.From} → #{plan.To} · {plan.Summary}");
+                return;
+            }
             scene.EditWorld(scene => scene.Roads.Add(new RoadSegment { From = roadStart, To = hovered, Surface = structureTool.ToString() }));
             int from = roadStart; roadStart = hovered; // the next click continues the road from here
             ApplyScenario(world, $"Út: #{from} → #{hovered}. Kattints tovább a folytatáshoz; jobb gomb vagy Esc: befejezés.");
@@ -273,6 +297,7 @@ internal sealed partial class MapEditorView
             Tool(StructureTool.Macadam, "Makadámút", "Olcsóbb, gyorsabban kopik.");
             Tool(StructureTool.Asphalt, "Aszfaltút", "Drágább, tartósabb.");
             Tool(StructureTool.Dirt, "Földút", "Olcsó épített út. Esőben a talaj korlátozza.");
+            Tool(StructureTool.PassingPlace, "Kitérő", "Egyenes földút vagy makadám szélesítése. Kattints a két végpontjára.");
             Tool(StructureTool.SkidTrail, "Közelítőnyom", "Az úthálózatból az erdőbe vezető nyom.");
             Tool(StructureTool.Sawmill, "Ipari üzem", "2×2 sík, száraz csempére építhető.");
             Tool(StructureTool.Depot, "Gépudvar", "Az első telephely adja a kezdő járműparkot. 3×3 hely út mellett.");
@@ -286,6 +311,8 @@ internal sealed partial class MapEditorView
         if (!current) EditorStyle.Text(HudTheme.AmberAccent, world.GenerationPending ? "A tesztvilág épül…" : "Az építéshez frissítsd a tesztvilágot.");
         else if (structureTool == StructureTool.Select)
             EditorStyle.Text(HudTheme.Muted, "Kattints egy csempére: lent látod a rétegeit. Építéshez válassz eszközt.");
+        else if (structureTool == StructureTool.PassingPlace)
+            EditorStyle.Text(HudTheme.Muted, "Válaszd ki a kitérő két végpontját a meglévő egyenes földúton vagy makadámon.");
         else if (structureTool != StructureTool.Railway)
             EditorStyle.Text(HudTheme.Muted, structureTool is StructureTool.Sawmill or StructureTool.Depot
                 ? "A zöld keret szabad helyet jelez. Kattints az építéshez."
@@ -294,7 +321,7 @@ internal sealed partial class MapEditorView
         ImGui.PopTextWrapPos();
 
         RailwayPanel(world, current);
-        int additions = scene.World.Roads.Count + scene.World.Sawmills.Count + scene.World.Depots.Count;
+        int additions = scene.World.Roads.Count + scene.World.PassingPlaces.Count + scene.World.Sawmills.Count + scene.World.Depots.Count;
         EditorStyle.Section($"Kezdőpályába mentve · utak és épületek ({additions})");
         int remove = -1; string removeKind = null;
         void Row(string kind, int i, string text)
@@ -309,6 +336,8 @@ internal sealed partial class MapEditorView
         for (int i = 0; i < scene.World.Sawmills.Count; i++) Row("mill", i, $"{scene.World.IndustryKinds.GetValueOrDefault(scene.World.Sawmills[i]).Label()} #{scene.World.Sawmills[i]}");
         for (int i = 0; i < scene.World.Roads.Count; i++)
             Row("road", i, $"{PavingName(scene.World.Roads[i].Surface)} #{scene.World.Roads[i].From} → #{scene.World.Roads[i].To}");
+        for (int i = 0; i < scene.World.PassingPlaces.Count; i++)
+            Row("passing", i, $"Kitérő #{scene.World.PassingPlaces[i].From} → #{scene.World.PassingPlaces[i].To}");
         if (additions == 0) {
             ImGui.PushTextWrapPos(0);
             EditorStyle.Text(HudTheme.Muted, scene.World.InitialState != null ? "A rögzített utak és épületek megmaradnak. Itt vehetsz fel újakat." : "Még nincs út vagy épület.");
@@ -327,6 +356,7 @@ internal sealed partial class MapEditorView
             }
             scene.EditWorld(scene => {
                 if (removeKind == "road") scene.Roads.RemoveAt(remove);
+                else if (removeKind == "passing") scene.PassingPlaces.RemoveAt(remove);
                 else if (removeKind == "mill") { scene.IndustryKinds.Remove(scene.Sawmills[remove]); scene.Sawmills.RemoveAt(remove); }
                 else scene.Depots.RemoveAt(remove);
             });

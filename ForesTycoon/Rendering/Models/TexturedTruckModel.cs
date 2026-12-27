@@ -44,7 +44,7 @@ namespace ForesTycoon
         private readonly int cargoCount;
         private readonly int[] cargoOrder;
         private readonly Vector3[] cargoCentre;
-        private readonly float cargoRadius;
+        private readonly float cargoRadius, cargoLength;
         private readonly int[][] cargoBays;
 
         public TruckGeometry Geometry { get; }
@@ -65,9 +65,11 @@ namespace ForesTycoon
             set => RenderDevice.GetState(static () => new SettingsState()).Settings = value;
         }
 
-        internal TexturedTruckModel(string path)
+        internal TexturedTruckModel(string path) : this(AnimatedGlbModel.Load(path)) { }
+
+        internal TexturedTruckModel(AnimatedGlbModel model)
         {
-            model = AnimatedGlbModel.Load(path);
+            this.model = model;
             renderer = new AnimatedModelRenderer(model) { Crafted = true };
             pose = model.CreatePose();
             pose.Evaluate(null, 0);
@@ -133,6 +135,7 @@ namespace ForesTycoon
                 int node = cargoOrder[i];
                 bool drawn = float.IsFinite(cargoMin[node].X);
                 cargoCentre[i] = drawn ? (cargoMin[node] + cargoMax[node]) * .5f : rest[node].Row3.Xyz;
+                if (drawn) cargoLength = Math.Max(cargoLength, cargoMax[node].X - cargoMin[node].X);
                 if (drawn) cargoRadius = Math.Max(cargoRadius, (cargoMax[node].Y - cargoMin[node].Y) * .5f);
             }
             cargoBays = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(System.Linq.Enumerable.GroupBy(
@@ -233,6 +236,27 @@ namespace ForesTycoon
                 Logs(pass);
                 renderer.Draw(pose, transform, settings, outlineWidth * scale, sourceMaterial: true);
             }
+        }
+
+        // Reuse the truck's textured log meshes for both the deck and the moving grapple.
+        internal bool DrawTimber(TruckCranePose lift)
+        {
+            if (cargoLength <= 0 || cargoRadius <= 0) return false;
+            int total = lift.Visible;
+            if (total == 0) return true;
+            var hidden = Matrix4.CreateScale(0);
+            Array.Fill(pose.World, hidden);
+            float thickness = lift.Diameter / (2 * cargoRadius);
+            var size = Matrix4.CreateScale(lift.Length / cargoLength, thickness, thickness);
+            for (int start = 0; start < total; start += cargoCount) {
+                for (int k = 0; k < cargoCount; k++) {
+                    int node = cargoOrder[k];
+                    pose.World[node] = start + k >= total ? hidden :
+                        rest[node] * Matrix4.CreateTranslation(-cargoCentre[k]) * size * lift.Log(start + k);
+                }
+                renderer.Draw(pose, Matrix4.Identity, Settings ?? new GraphicsSettings(), sourceMaterial: true);
+            }
+            return true;
         }
 
         public void Dispose() => renderer.Dispose();

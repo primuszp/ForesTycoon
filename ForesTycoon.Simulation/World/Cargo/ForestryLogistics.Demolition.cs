@@ -133,6 +133,10 @@ internal sealed partial class ForestryLogistics
     internal int RemoveOffice(ForestryOffice office)
     {
         if (!Offices.Remove(office)) return 0;
+        foreach (var car in Foresters.Where(f => f.ShuttleOffice == office.Id)) {
+            car.ShuttleOffice = 0;
+            car.CruiseLimit = 0;
+        }
         int dropped = ForesterJobs.RemoveAll(j => j.OfficeId == office.Id) + office.Foresters.Count(f => f.Job != null);
         terrain.ClearBuildingFootprint(office.Footprint);
         OfficeRevision++;

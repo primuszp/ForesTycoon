@@ -21,6 +21,35 @@ internal sealed class TimberInventory
 internal readonly record struct TruckLoad(float Amount, float Fill, IndustryFreight Freight = null, bool Blocked = false)
 {
     internal float Volume => Freight == null ? Amount : 0;
+    internal VehicleTransportState State { get; init; }
+    internal float BatchFill { get; init; }
+    internal float Diameter { get; init; }
+    internal float Capacity { get; init; }
+    internal float SiteVolume { get; init; }
+    internal int Site { get; init; }
+    internal bool Yard { get; init; }
+
+    // Freeze the crane's endpoints and its clock with the cargo, including partial loads.
+    internal static TruckLoad Capture(Vehicle v, ForestryLogistics logistics = null)
+    {
+        var truck = v.FleetOwner;
+        bool loading = v.TransportState == VehicleTransportState.Loading;
+        float batch = loading && v.LocalCargo ? 1 : v.CargoFill;
+        if (v.LocalCargo && loading && truck?.Source != null) {
+            float available = logistics?.AvailableFor(truck) ?? truck.Source.Volume;
+            float limit = truck.PlannedLoad > 0 ? truck.PlannedLoad : v.CargoCapacity;
+            batch = System.Math.Min(limit, v.CargoAmount + available) / v.CargoCapacity;
+        }
+        if (v.TransportState == VehicleTransportState.Unloading) batch = System.Math.Max(batch, v.UnloadFill);
+        return new(v.CargoAmount, v.VisualCargoFill, v.Freight, v.RouteBlocked) {
+            State = v.TransportState, BatchFill = batch, Diameter = v.LogDiameter,
+            Capacity = v.CargoCapacity, SiteVolume = (loading ? truck?.Source : truck?.Target)?.Volume ?? 0,
+            Site = loading
+                ? truck?.Source?.Tile ?? (v.SourceTiles is { Length: > 0 } ? v.SourceTiles[0] : v.Route[0])
+                : truck?.Destination ?? (v.SawmillTileId >= 0 ? v.SawmillTileId : v.Route[^1]),
+            Yard = !v.BodyGeometry.Articulated && !loading && truck?.Target == null
+        };
+    }
 }
 internal readonly record struct MillTimber(double Received, double Stock, double Processed, double Output = 0, long Shipped = 0,
     int Labour = 0, int Kaolin = 0, int Chemicals = 0, int Coal = 0, IndustryAccounts Accounts = null, double YearReceived = 0)

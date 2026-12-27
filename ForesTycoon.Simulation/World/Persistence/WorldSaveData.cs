@@ -48,7 +48,8 @@ namespace ForesTycoon
         HireForester,
         RequestSurvey,
         Bulldoze,
-        DispatchCrew
+        DispatchCrew,
+        PassingPlace
     }
 
     readonly record struct WorldCommandRecord(
@@ -99,10 +100,10 @@ namespace ForesTycoon
 
     sealed class WorldSaveData
     {
-        public const int CurrentVersion = 20;
+        public const int CurrentVersion = 21;
         // Bump whenever native simulation semantics change. Editable graphs and tuning
         // are stored separately in the checkpoint/journal; this identifies their runtime.
-        public const string CurrentRuntimeRulesVersion = "forestycoon-simulation/2026-12-19.1";
+        public const string CurrentRuntimeRulesVersion = "forestycoon-simulation/2026-12-27.1";
         public string RuntimeRulesVersion { get; init; } = CurrentRuntimeRulesVersion;
         public WorldSaveData() { }
         // Missing JSON must not silently inherit today's runtime identifier.

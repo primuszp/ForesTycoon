@@ -62,10 +62,18 @@ internal sealed record VehicleModelSurvey(string File, bool Licensed, bool Joint
         }
     }
 
+    internal static VehicleModelSurvey Truck(TruckParts parts)
+    {
+        var model = parts.Load(out string label);
+        if (model != null) return TexturedTruck(model, label);
+        var fallback = Truck();
+        return parts == default ? fallback : fallback with { File = fallback.File + " (helyettesítés) · " + label };
+    }
+
     internal static VehicleModelSurvey Truck(string modelPath = null)
     {
         string path = modelPath ?? VehicleRenderer.ModelPath();
-        return path.EndsWith("-textured.glb", StringComparison.Ordinal) ? TexturedTruck(path) : FlatTruck(path);
+        return path.EndsWith("-textured.glb", StringComparison.Ordinal) ? TexturedTruck(AnimatedGlbModel.Load(path), Path.GetFileName(path)) : FlatTruck(path);
     }
 
     internal static VehicleModelSurvey Machine(ForestMachineKind kind, ForesTycoon.Rules.PresentationProfile profile = null)
@@ -104,9 +112,9 @@ internal sealed record VehicleModelSurvey(string File, bool Licensed, bool Joint
         return new(Path.GetFileName(path), false, false, wheels.Values.ToArray(), null);
     }
 
-    private static VehicleModelSurvey TexturedTruck(string path)
+    private static VehicleModelSurvey TexturedTruck(AnimatedGlbModel model, string nameOfRig)
     {
-        var model = AnimatedGlbModel.Load(path); var pose = model.CreatePose(); pose.Evaluate(null, 0);
+        var pose = model.CreatePose(); pose.Evaluate(null, 0);
         var wheels = new List<SurveyedWheel>(); double? kingpin = null;
         for (int i = 0; i < model.Nodes.Length; i++) {
             string name = model.Nodes[i].Name ?? ""; var at = pose.World[i].Row3.Xyz;
@@ -114,6 +122,6 @@ internal sealed record VehicleModelSurvey(string File, bool Licensed, bool Joint
             else if (name.StartsWith("trailer_wheel_", StringComparison.Ordinal)) wheels.Add(new(name, at.X, at.Y, at.Z, 1));
             else if (name.StartsWith("wheel_", StringComparison.Ordinal)) wheels.Add(new(name, at.X, at.Y, at.Z, 0));
         }
-        return new(Path.GetFileName(path), true, kingpin != null, wheels.ToArray(), kingpin);
+        return new(nameOfRig, true, kingpin != null, wheels.ToArray(), kingpin);
     }
 }

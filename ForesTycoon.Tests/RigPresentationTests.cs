@@ -72,6 +72,28 @@ public class RigPresentationTests
     }
 
     [Fact]
+    public void RoadVehiclesNeverRollBackAfterALateStopAndResetDropsTheOldLeg()
+    {
+        var rig = new VehicleKinematics(VehicleGeometryProfiles.Forester, default, 0);
+        var history = new RigPresentation();
+        history.Publish(new(rig.CapturePresentation(), false));
+        rig.Advance(10, 0, .1);
+        history.Publish(new(rig.CapturePresentation(), true));
+        // The last moving tick is followed by a stop, published partway through a frame.
+        history.Publish(new(rig.CapturePresentation(), false));
+        double At(float alpha) => history.Sample(RigPresentation.RoadAlpha(alpha)).Units[0].Axle.X;
+        Assert.Equal(.5, At(.5f), 5);
+        Assert.Equal(1, At(1.6f), 5);
+        history.Publish(new(rig.CapturePresentation(), false));
+        Assert.Equal(1, At(.7f), 5);
+        Assert.Equal(1, At(1.5f), 5);
+        history.Reset();
+        rig.Advance(10, 0, .1);
+        history.Publish(new(rig.CapturePresentation(), true));
+        Assert.Equal(2, At(.2f), 5);
+    }
+
+    [Fact]
     public void PredictionIsBoundedStopsAtRestAndKeepsTrailerJointsClosed()
     {
         var rig = new VehicleKinematics(VehicleGeometryProfiles.Truck(GameTuning.Default), default, 0);

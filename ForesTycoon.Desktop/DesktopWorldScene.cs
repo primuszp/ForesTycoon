@@ -9,12 +9,11 @@ internal sealed class DesktopWorldScene(GameWorld world) : IWorldScene
     internal TerrainRenderer Renderer { get; private set; }
     public bool Attached => Renderer != null;
     public void VerifyAccess() => Renderer?.VerifyAccess();
-    public void InvalidateGround() => Terrain?.InvalidateGround();
 
     public void BindQueries()
     {
         if (!Attached) return;
-        world.VehicleState.TruckModel = VehicleRenderer.Geometry;
+        world.VehicleState.TruckModel = VehicleRenderer.UseModel(world.Presentation);
         Renderer.Presentation = () => world.Presentation;
         Renderer.CalendarSpeed = () => System.Math.Max(1, (int)System.Math.Round(world.MeasuredCalendarSpeed));
         Renderer.FloodDepth = id => world.Environment?.SurfaceDepth(id) ?? 0;

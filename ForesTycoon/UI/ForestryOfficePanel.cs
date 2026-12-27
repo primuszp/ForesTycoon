@@ -9,7 +9,7 @@ internal static class ForestryOfficePanel
 {
     private static readonly System.Numerics.Vector4 Unreachable = new(.95f, .45f, .38f, 1);
 
-    internal static void Draw(SimulationWorld world, Action<int> focus = null)
+    internal static void Draw(SimulationWorld world, Action<Forester> focus = null)
     {
         var l = world.Logistics;
         if (l == null) return;
@@ -29,6 +29,9 @@ internal static class ForestryOfficePanel
                 foreach (var forester in office.Foresters) {
                     string where = forester.Job == null ? "" : " · " + forester.Job.Describe(l);
                     string state = forester.Phase switch {
+                        ForesterPhase.Driving when forester.ShuttleOffice > 0 && forester.Job == null => forester.Passing is { Obstacle: < 0 }
+                            ? "Előzés" : $"Úti cél · {forester.ShuttleOffice}. erdészet",
+                        ForesterPhase.Working when forester.ShuttleOffice > 0 && forester.Job == null => "Pihenő a másik erdészetnél",
                         ForesterPhase.Driving => "Úton a részlethez",
                         ForesterPhase.Working => $"Dolgozik a helyszínen · {Math.Max(0, forester.WorkLeft):0} s",
                         ForesterPhase.Returning => forester.Path.Length == 0 ? "Nem talál hazautat" : "Hazafelé",
@@ -38,7 +41,7 @@ internal static class ForestryOfficePanel
                     ImGui.TextUnformatted($"Erdész #{forester.Id} · {state}{where}");
                     if (focus != null && forester.Phase != ForesterPhase.Parked) {
                         ImGui.SameLine();
-                        if (ImGui.SmallButton("Térképen")) focus(forester.Tile);
+                        if (ImGui.SmallButton("Követés")) focus(forester);
                     }
                     ImGui.PopID();
                 }

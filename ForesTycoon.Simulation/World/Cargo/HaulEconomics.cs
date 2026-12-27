@@ -45,7 +45,7 @@ namespace ForesTycoon
         }
 
         // shortcut: the truck's crane times and cruise speed are repeated here, read them from the vehicle model once it names them
-        private const double TruckLoadSeconds = 32, TruckUnloadSeconds = 12, TruckCruise = 1.5;
+        private const double TruckLoadSeconds = 50, TruckUnloadSeconds = 50, TruckCruise = 1.5;
 
         private static double ProcessorPerTile(GameTuning t) =>
             2 / t[Tune.HarvesterSpeed] * (t[Tune.ProcessorHourCost] + (t[Tune.FuelDriving] + t[Tune.FuelDrivingLoaded]) / 2 * t[Tune.DieselPrice]) / t[Tune.ProcessorCapacity];

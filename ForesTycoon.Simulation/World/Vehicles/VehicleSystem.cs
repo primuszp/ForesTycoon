@@ -107,9 +107,11 @@ namespace ForesTycoon
         {
             if (!double.IsFinite(deltaSeconds) || deltaSeconds < 0) throw new ArgumentOutOfRangeException(nameof(deltaSeconds));
             deltaSeconds *= TimeScale;
+            if (!sharedPrepared || sharedVersion != Terrain?.NavigationVersion) PrepareSharedRoad();
             if (UseRoadPhysics && (vehicles.Count > 1 || vehicles.Count == 1 && (vehicles[0].FleetOwner?.Target?.Capacity > 0 || ForwarderAt != null || Machines != null || CrossingClosed != null))) {
                 foreach (int unit in PlanTraffic(deltaSeconds)) yield return unit;
             } else foreach (var vehicle in vehicles) vehicle.BeginTrafficStep();
+            sharedPrepared = false;
             for (int i = 0; i < vehicles.Count; i++)
             {
                 yield return 1;
@@ -119,6 +121,8 @@ namespace ForesTycoon
                 var previousRig = vehicle.Kinematics;
                 var rigBefore = previousRig?.CapturePresentation();
                 UpdateVehicle(vehicle, deltaSeconds);
+                if (vehicle.SteeringBlockedReason != null && Terrain != null && !vehicle.Broken && !vehicle.RouteBlocked)
+                    foreach (int unit in vehicle.PlanCorrection(Terrain)) yield return unit;
                 if (Terrain != null && vehicle.Kinematics is { } rig) {
                     var start = rig == previousRig ? rigBefore.Units[0] : rig.Units[0];
                     rig.UpdateSuspension(Terrain, start, deltaSeconds, vehicle.Spec.EmptyMass, vehicle.Mass, GroundTrafficability, .65);

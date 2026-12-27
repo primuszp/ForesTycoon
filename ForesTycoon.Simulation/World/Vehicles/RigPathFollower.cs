@@ -3,7 +3,7 @@ using System;
 namespace ForesTycoon;
 
 /// <summary>Pure-pursuit steering of the physical reference axle; progress is projected from its actual position.</summary>
-internal sealed class RigPathFollower
+internal sealed partial class RigPathFollower
 {
     internal VehicleKinematics Rig { get; }
     internal double CornerRadius { get; }
@@ -98,7 +98,7 @@ internal sealed class RigPathFollower
     }
 
     internal double Advance(Func<double, PlanPoint> sample, double position, double end, double metresPerPosition,
-        double distance, double dt, double maxPosition = double.PositiveInfinity, double manoeuvreRoom = 0)
+        double distance, double dt, double maxPosition = double.PositiveInfinity, double manoeuvreRoom = 0, TerrainMap apron = null)
     {
         TravelledDistance = 0;
         if (distance <= 0 || dt <= 0 || position >= end) return position;
@@ -115,7 +115,7 @@ internal sealed class RigPathFollower
                 var departure = sample(Math.Min(end, position + .01)) - origin;
                 gear = 1;
                 bool turning = Rig.Turning;
-                if (Rig.TurnOut(origin, Math.Atan2(departure.Y, departure.X), speed * h, h)) {
+                if (Rig.TurnOut(origin, Math.Atan2(departure.Y, departure.X), speed * h, h, apron: apron)) {
                     double step = (Rig.Units[0].Axle - unit.Axle).Length;
                     TravelledDistance += step;
                     AppliedSpeed = step / h;

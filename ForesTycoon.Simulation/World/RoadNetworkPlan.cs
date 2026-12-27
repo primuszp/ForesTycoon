@@ -122,6 +122,70 @@ internal sealed class RoadNetworkPlan
         return new(blocked, $"A nyomvonal nem építhető a #{blocked} csempén. Válassz másik végpontot.");
     }
 
+    internal readonly record struct PassingEstimate(int From, int To, int Step, double Cost, double UsableMetres,
+        double RequiredMetres, RouteProblem? Problem)
+    {
+        internal string Summary => $"Hasznos {UsableMetres:0.#} m · szükséges {RequiredMetres:0.#} m · {Cost:0.#} eFt";
+    }
+
+    internal static PassingEstimate PassingPlace(SimulationWorld world, int from, int to, bool remove = false, bool startingEstate = false)
+    {
+        var map = world.Map;
+        var truck = TruckGeometry.Standard;
+        double required = (truck.Cab.Max.X - truck.Trailer.Min.X) * truck.RoadScale / WorldScale.MetresToWorld
+            + 2 * world.Tuning[Tune.StandstillGap];
+        double cost = 0, usable = 0;
+        int rows = map.Settings.TileRows, step = from / rows == to / rows ? 1 : rows;
+        if (from > to) (from, to) = (to, from);
+        PassingEstimate Reject(int tile, string error) => new(from, to, step, cost, usable, required, new(tile, error));
+        if (!map.IsValidTileId(from) || !map.IsValidTileId(to) || map.StrokeBends(from, to))
+            return Reject(-1, "A kitérőt egyenes szakaszon jelöld ki.");
+        if (from == to) {
+            if (!remove) return Reject(from, "Egyetlen csempén nem fér el kitérő.");
+            step = Math.Max(1, map.PassingAxis(from));
+        }
+
+        // Adjacent strokes form one run. A former taper turned into a full lane costs just the missing half.
+        bool Continues(int a, int b) => map.IsPassingPlace(b) && map.PassingAxis(b) == step && map.AreNetworkNeighbours(a, b);
+        if (!remove) {
+            while (Continues(from, from - step)) from -= step;
+            while (Continues(to, to + step)) to += step;
+        }
+        double length = (step == 1 ? map.TileHeight : map.TileWidth) / WorldScale.MetresToWorld;
+        usable = Math.Max(0, (to - from) / step - 1) * length;
+        if (!remove && usable < required)
+            return Reject(-1, $"A két átmenettel legalább {2 + Math.Ceiling(required / length)} csempe kell.");
+        int limit = Math.Min(map.TileWidth, map.TileHeight);
+        float wide = TerrainMap.SurfaceWidth(RoadPaving.Asphalt);
+        if (!remove && limit < wide) return Reject(-1, "A csempe túl keskeny két sávhoz.");
+        for (int tile = from; tile <= to; tile += step) {
+            bool marked = map.IsPassingPlace(tile);
+            if (remove && !marked) return Reject(tile, $"A #{tile} csempén nincs kitérő.");
+            if (remove && tile != from && !map.AreNetworkNeighbours(tile - step, tile))
+                return Reject(tile, "Bontáshoz egyetlen összefüggő kitérőt jelölj ki.");
+            var paving = map.GetRoadPaving(tile);
+            if (!remove && (paving == RoadPaving.Asphalt || map.PassingAxis(tile) != step ||
+                tile != from && !map.AreNetworkNeighbours(tile - step, tile)))
+                return Reject(tile, $"A #{tile} csempén összefüggő, egyenes földút vagy makadám kell, átjáró nélkül.");
+            if (!remove && (map.HasGroundReservation(tile) || map.IsBuildingTile(tile)))
+                return Reject(tile, $"A #{tile} csempét más építmény foglalja.");
+            if (Occupied(world, tile)) return Reject(tile, $"A #{tile} csempén jármű áll vagy halad.");
+            if (remove || startingEstate) continue;
+            double added = (tile == from || tile == to ? .5 : 1) - (!marked ? 0 : map.HasPassingWidth(tile) ? 1 : .5);
+            if (added <= 0) continue;
+            double width = TerrainMap.SurfaceWidth(paving);
+            cost += added * StrokeCost(world, 1, paving) * (wide - width) / width;
+        }
+        if (remove && (Continues(from, from - step) && Occupied(world, from - step)
+            || Continues(to, to + step) && Occupied(world, to + step)))
+            return Reject(-1, "Az új átmenet helye foglalt.");
+        if (cost > 0 && !world.CanAfford(cost)) return Reject(-1, Economy.NoFunds);
+        return new(from, to, step, cost, usable, required, null);
+    }
+
+    internal static bool Occupied(SimulationWorld world, int tile) =>
+        world.Map.HasMobileObject(tile) || world.Logistics.CrossingTaken(tile);
+
     internal static double StrokeCost(SimulationWorld world, int changes, RoadPaving paving) => changes == 0 ? 0
         : world.Logistics.Gameplay.Evaluate("road.buildCost", changes, RoadCosts.Build(paving, world.Tuning), (int)paving);
 

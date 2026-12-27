@@ -8,6 +8,9 @@ namespace ForesTycoon
         private readonly AnimatedGlbModel model;
         private readonly Matrix4[] rest;
         private readonly int[] joints = new int[7];
+        internal Vector3 Base => rest[joints[0]].Row3.Xyz;
+        internal Vector3 SleeveStart { get; private set; }
+        internal Vector3 SleeveEnd { get; private set; }
         internal float Error { get; private set; }
         internal bool Available => Array.TrueForAll(joints, i => i >= 0);
         internal ForwarderCraneRig(AnimatedGlbModel model)
@@ -33,7 +36,7 @@ namespace ForesTycoon
             return Vector3.TransformVector((actual - target) * MetreScale, Matrix4.CreateRotationX(MathF.PI / 2) * front);
         }
 
-        private Vector3 Apply(AnimatedGlbModel.Pose p, Vector3 angles, float jaw, Matrix4 orientation)
+        private Vector3 Apply(AnimatedGlbModel.Pose p, Vector3 angles, float jaw, Matrix4 orientation, float extension)
         {
             foreach(int i in model.Order) {
                 var n=model.Nodes[i];Matrix4 local=n.Matrix??Matrix4.CreateScale(n.Scale)*Matrix4.CreateFromQuaternion(n.Rotation)*Matrix4.CreateTranslation(n.Translation);
@@ -45,6 +48,12 @@ namespace ForesTycoon
                 Matrix4 world=n.Parent<0?local:local*p.World[n.Parent];
                 if(i==joints[3]||i==joints[4]) {
                     var at=world.Row3;
+                    if (i == joints[3] && extension > 0) {
+                        SleeveStart = at.Xyz;
+                        var direction = (SleeveStart - p.World[joints[2]].Row3.Xyz).Normalized();
+                        SleeveEnd = SleeveStart + direction * extension;
+                        at = new(SleeveEnd, 1);
+                    }
                     world=rest[i];world.Row3=new Vector4(0,0,0,1);
                     world *= i == joints[3] ? Matrix4.CreateRotationY(angles.X) : orientation;
                     world.Row3=at;
@@ -54,7 +63,7 @@ namespace ForesTycoon
             return p.World[joints[4]].Row3.Xyz;
         }
         // Both models have two rigid links. At the reach limit keep the two pins connected.
-        private Vector3 ElbowUp(Vector3 target)
+        private Vector3 ElbowUp(Vector3 target, bool telescopic, out float extension)
         {
             Vector3 Joint(int i) => rest[joints[i]].Row3.Xyz;
             static float Bearing(Vector2 v) => MathF.Atan2(v.Y, v.X);
@@ -67,6 +76,10 @@ namespace ForesTycoon
             var upper = (Joint(2) - Joint(1)).Xy;
             var lower = (Joint(3) - Joint(2)).Xy;
             float a = upper.Length, b = lower.Length, d = Math.Max(.0001f, reach.Length);
+            // The truck's outer boom telescopes along its own axis. Leave some elbow
+            // bend at full outreach so the grapple can still lift vertically.
+            extension = telescopic ? Math.Max(0, d - (a + b) * .83f) : 0;
+            b += extension;
             float shoulder = Bearing(reach) - Acos((a * a + d * d - b * b) / (2 * a * d));
             float elbow = Acos((d * d - a * a - b * b) / (2 * a * b));
             return new(yaw, shoulder - Bearing(upper), elbow - (Bearing(lower) - Bearing(upper)));
@@ -75,11 +88,13 @@ namespace ForesTycoon
         internal Vector3 Solve(AnimatedGlbModel.Pose pose, Vector3 logCenter, float jaw, float twist = 0) =>
             Solve(pose, logCenter, jaw, Matrix4.CreateRotationY(twist));
 
-        internal Vector3 Solve(AnimatedGlbModel.Pose pose, Vector3 logCenter, float jaw, Matrix4 orientation)
+        internal Vector3 Solve(AnimatedGlbModel.Pose pose, Vector3 logCenter, float jaw, Matrix4 orientation, bool telescopic = false)
         {
             if (!Available) { Error = float.PositiveInfinity; return logCenter; }
             var hanger = orientation.Row1.Xyz * TimberSway.Hanger;
-            var pivot = Apply(pose, ElbowUp(logCenter + hanger), jaw, orientation);
+            SleeveStart = SleeveEnd = default;
+            var angles = ElbowUp(logCenter + hanger, telescopic, out float extension);
+            var pivot = Apply(pose, angles, jaw, orientation, extension);
             var result = pivot - hanger;
             Error = (result - logCenter).Length;
             return result;

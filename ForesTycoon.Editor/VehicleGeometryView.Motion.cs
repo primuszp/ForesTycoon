@@ -23,13 +23,14 @@ internal sealed partial class VehicleGeometryView
         internal MotionTrial Trial { get; private set; }
         internal string Key { get; private set; }
         internal string Error { get; private set; }
+        internal string Model { get; private set; }
         internal bool OutOfReach => renderer.CraneOutOfReach;
         internal IntPtr Texture => renderer.Texture;
 
         internal void Build(string key, int kind, TrialMotion motion, bool loaded, RuleProject project)
         {
             Key = key; Error = null;
-            double share = Trial == null ? 0 : Trial.Time / Trial.Duration;
+            double time = Trial?.Kind == kind && Trial.Motion == motion ? Trial.Time : 0;
             Trial?.Dispose(); Trial = null;
             try {
                 var tuning = GameTuning.FromOverrides(project.Tuning);
@@ -37,7 +38,8 @@ internal sealed partial class VehicleGeometryView
                 string next = bare.ToJson();
                 if (rules == null || next != rulesKey) { rules?.Dispose(); rules = null; rules = new(bare); rulesKey = next; }
                 Trial = new(kind, motion, rules, loaded, tuning);
-                Trial.Seek(share * Trial.Duration);
+                Model = MotionModel(kind, motion, Trial.World.Presentation);
+                Trial.Seek(time);
             } catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.IO.InvalidDataException) { Error = ex.Message; }
         }
 
@@ -65,7 +67,10 @@ internal sealed partial class VehicleGeometryView
     /// <summary>The numbers that shape a motion, most telling first; every one is the same tunable its own page edits.</summary>
     internal static Tune[] MotionNumbers(int kind, TrialMotion motion)
     {
-        bool driving = motion is TrialMotion.Curve or TrialMotion.SCurve or TrialMotion.Slope or TrialMotion.Meeting;
+        if (motion is TrialMotion.Following or TrialMotion.Braking or TrialMotion.SingleTrack or TrialMotion.PassingPlace
+            or TrialMotion.BlockedExit or TrialMotion.MixedConvoy or TrialMotion.Breakdown or TrialMotion.Crossing)
+            return [Tune.StandstillGap, Tune.FollowingTime, Tune.FollowingAcceleration, Tune.ComfortableBraking, Tune.Braking, Tune.Power];
+        bool driving = motion is TrialMotion.Curve or TrialMotion.SCurve or TrialMotion.Slope or TrialMotion.Meeting or TrialMotion.Parking;
         Tune[] sway = { Tune.TimberSway, Tune.TimberSwayDamping };
         return (kind, driving) switch {
             (MotionTrial.FireEngine, _) => [Tune.FireTruckSpeed, Tune.FireTruckWater],
@@ -74,7 +79,7 @@ internal sealed partial class VehicleGeometryView
             (MotionTrial.Tipper, _) => [Tune.Power, Tune.MaxTractiveForce, Tune.EmptyMass, Tune.Braking],
             (MotionTrial.Dozer, _) => [],
             (MotionTrial.Truck, true) when motion == TrialMotion.Slope => new[] { Tune.Power, Tune.MaxTractiveForce, Tune.Braking, Tune.EmptyMass, Tune.TimberDensity, Tune.TruckMaxSteer },
-            (MotionTrial.Truck, true) => new[] { Tune.TruckMaxSteer, Tune.TruckSteerRate, Tune.TruckWheelbase, Tune.TruckTrailerLength, Tune.TruckTrailerMaxAngle, Tune.Power, Tune.Braking },
+            (MotionTrial.Truck, true) => new[] { Tune.LateralAcceleration, Tune.TruckMaxSteer, Tune.TruckSteerRate, Tune.TruckWheelbase, Tune.TruckTrailerLength, Tune.TruckTrailerMaxAngle, Tune.Power, Tune.Braking },
             (MotionTrial.Truck, false) => sway,
             (MotionTrial.Forwarder, true) => new[] { Tune.ForwarderMaxSteer, Tune.ForwarderSteerRate, Tune.ForwarderFrontLength, Tune.ForwarderRearLength, Tune.ForwarderSpeed, Tune.ForwarderLoadedSpeed },
             (MotionTrial.Forwarder, false) => sway.Prepend(motion == TrialMotion.Loading ? Tune.ForwarderLoadRate : Tune.ForwarderUnloadRate).ToArray(),
@@ -107,12 +112,19 @@ internal sealed partial class VehicleGeometryView
 
     private void DrawMotionChoices(TrialMotion[] motions)
     {
-        for (int i = 0; i < motions.Length; i++) {
+        if (motions.Length > 6) {
+            ImGui.SetNextItemWidth(250);
+            if (ImGui.BeginCombo("##motion", MotionTrial.Name(motion))) {
+                foreach (var choice in motions)
+                    if (ImGui.Selectable(MotionTrial.Name(choice), motion == choice)) motion = choice;
+                ImGui.EndCombo();
+            }
+        } else for (int i = 0; i < motions.Length; i++) {
             if (i > 0) ImGui.SameLine(0, 4);
             if (ImGui.RadioButton(MotionTrial.Name(motions[i]) + "##motion", motion == motions[i])) motion = motions[i];
         }
         if (Kind is not (MotionTrial.Car or MotionTrial.Dozer or MotionTrial.Tipper) &&
-            motion is not (TrialMotion.Loading or TrialMotion.Unloading or TrialMotion.Felling)) {
+            motion is not (TrialMotion.Loading or TrialMotion.Unloading or TrialMotion.Felling or TrialMotion.Parking or TrialMotion.Bulk or TrialMotion.Tank)) {
             ImGui.SameLine(0, 18); ImGui.Checkbox("Rakottan", ref motionLoaded);
         }
         ImGui.SameLine(0, 18); ImGui.Checkbox("Összevetés az érvényes szabályokkal", ref motionCompare);
@@ -123,7 +135,8 @@ internal sealed partial class VehicleGeometryView
     private void RefreshMotion(GameWorld world)
     {
         edited ??= new();
-        string situation = $"{Kind}|{motion}|{motionLoaded}|";
+        bool loaded = motion is TrialMotion.Bulk or TrialMotion.Tank || motionLoaded;
+        string situation = $"{Kind}|{motion}|{loaded}|";
         string revision = context.Revision() ?? string.Join(';', context.Tuning.Capture().OrderBy(p => p.Key).Select(p => p.Key + "=" + p.Value));
         bool other = edited.Key?.StartsWith(situation, StringComparison.Ordinal) != true;
         if (motionWanted != situation + revision) { motionWanted = situation + revision; motionPending = other ? 0 : .3; }
@@ -132,16 +145,16 @@ internal sealed partial class VehicleGeometryView
         if (edited.Key != motionWanted && motionPending <= 0) {
             var project = context.Draft();
             if (project == null) { project = world.RuleProjectDocument; project.Tuning = context.Tuning.Capture(); }
-            edited.Build(motionWanted, Kind, motion, motionLoaded, project);
+            edited.Build(motionWanted, Kind, motion, loaded, project);
             if (other) motionFocus = null;
         }
         if (!motionCompare) return;
         applied ??= new();
         if (applied.Key != situation || motionInForce != world.Tuning) {
             motionInForce = world.Tuning;
-            applied.Build(situation, Kind, motion, motionLoaded, world.RuleProjectDocument);
-            if (applied.Trial != null && edited.Trial != null) applied.Trial.Seek(edited.Trial.Time);
+            applied.Build(situation, Kind, motion, loaded, world.RuleProjectDocument);
         }
+        if (edited.Trial != null && applied.Trial != null) applied.Trial.Seek(edited.Trial.Time);
     }
 
     private void AdvanceMotion(MotionTrial trial)
@@ -229,9 +242,41 @@ internal sealed partial class VehicleGeometryView
         draw.AddLine(new Vec2(X(trial.Time), at.Y), new Vec2(X(trial.Time), at.Y + size.Y), EditorStyle.TextBright, 1.5f);
     }
 
+    private static void TrafficReadout(MotionTrial trial, string title)
+    {
+        EditorStyle.Section(title);
+        ImGui.PushTextWrapPos();
+        void Truck(Vehicle truck) {
+            string speed = truck.TransitArrived ? "megérkezett" : truck.Broken ? "lerobbant" :
+                $"{truck.CurrentSpeed * truck.MetresPerTile * 3.6:F1} km/h";
+            EditorStyle.Text(HudTheme.Parchment, $"{truck.Id}. jármű · {speed}");
+            if (truck.Leader is { } lead)
+                EditorStyle.Text(HudTheme.Muted, $"Szabad rés {lead.Gap:F1} m · kívánt {lead.DesiredGap:F1} m");
+            if (!truck.TransitArrived && truck.TrafficReason != null) {
+                string obstacle = truck.BlockingVehicle >= 0 ? $" · {truck.BlockingVehicle}. jármű" : "";
+                EditorStyle.Text(HudTheme.AmberAccent, $"{truck.TrafficReason}{obstacle} · várakozás {truck.TrafficWait:F1} s");
+            }
+        }
+        Truck(trial.Driver);
+        if (trial.Other != null) Truck(trial.Other);
+        ImGui.PopTextWrapPos();
+    }
+
     private void DrawMotionReadout()
     {
         var trial = edited.Trial;
+        if (trial != null) {
+            EditorStyle.Section("A próba modellje");
+            ImGui.PushTextWrapPos();
+            EditorStyle.Text(HudTheme.Muted, edited.Model);
+            if (motionCompare && applied?.Trial != null && applied.Model != edited.Model)
+                EditorStyle.Text(HudTheme.Muted, "Érvényes modell: " + applied.Model);
+            ImGui.PopTextWrapPos();
+            if (trial.Driver != null) {
+                TrafficReadout(trial, motionCompare ? "Szerkesztett szabályok" : "Forgalom");
+                if (motionCompare && applied?.Trial != null) TrafficReadout(applied.Trial, "Érvényes szabályok");
+            }
+        }
         if (Kind != MotionTrial.Dozer) EditorStyle.Section("Ami ezt a mozgást alakítja");
         foreach (var key in MotionNumbers(Kind, motion)) {
             var spec = GameTuning.Spec(key);

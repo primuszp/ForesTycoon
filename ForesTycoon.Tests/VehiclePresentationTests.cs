@@ -5,6 +5,23 @@ namespace ForesTycoon.Tests;
 public class VehiclePresentationTests
 {
     [Fact]
+    public void RestoringARigidTruckWithATrailerLibraryKeepsTheOriginalBodyAndScale()
+    {
+        using var original = GlbTruckModel.Load(ContentFiles.Find("Assets/Vehicles/log-truck.glb"));
+        var saved = TruckBodyCheckpoint.From(original.Geometry).Restore();
+        using var articulated = new Model();
+        ITruckModel? rigid = null;
+        try {
+            var truck = VehicleRenderer.ModelFor(saved, articulated, ref rigid);
+            Assert.Equal(saved, truck.Geometry);
+            Assert.Equal(saved.RoadScale, truck.Geometry.DisplayScale(saved));
+            Assert.Same(articulated, VehicleRenderer.ModelFor(null, articulated, ref rigid));
+            Assert.Same(articulated, VehicleRenderer.ModelFor(TruckGeometry.Standard, articulated, ref rigid));
+            Assert.Same(truck, VehicleRenderer.ModelFor(saved, articulated, ref rigid));
+        } finally { rigid?.Dispose(); }
+    }
+
+    [Fact]
     public void OriginalWheelPivotsStayUnderTheirArchesAndRollWithTheAxle()
     {
         var rig = new VehicleKinematics(GameTuning.Default.Truck.Geometry, default, 0);

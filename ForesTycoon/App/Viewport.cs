@@ -489,6 +489,17 @@ namespace ForesTycoon
             camera.Update(frameClock.DeltaTimeSeconds, mouseX, mouseY);
             ApplyRotationPivotCompensation();
             EndRotationPivotIfSettled();
+            if (followCar is { } car) {
+                if (!world.Logistics.Offices.Contains(car.Office) || car.Phase == ForesterPhase.Parked ||
+                    !ForestryLogistics.CarPose(world.Map, car, RigPresentation.RoadAlpha(simulationClock.MotionInterpolationAlpha), out cameraFocus, out _)) {
+                    followCar = null;
+                    return;
+                }
+                var view = WorldToView(cameraFocus, rotx, roty);
+                screenX = view.X - Width / (2.0 * zoom);
+                screenY = view.Y - Height / (2.0 * zoom);
+                pickMatricesReady = false;
+            }
         }
 
         private void ClampZoomToTerrainWindow()
@@ -526,6 +537,7 @@ namespace ForesTycoon
                 management.Selection.EndBoundary();
                 management.Selection.ClearPreview();
             }
+            followCar = null;
             focusedActor = null;
             accessSite = -1;
             interaction.PreviewAccess = null;
@@ -782,6 +794,7 @@ namespace ForesTycoon
                 TryEditTerrainStem(new(MousePosition.X, MousePosition.Y), (e.Modifiers & KeyModifiers.Shift) != 0)) {
                 stemPointerDown = true; return;
             }
+            if (!UiCapturesPointer) followCar = null;
             if (e.Button == MouseButton.Left) inspectDown = MousePosition;
             sceneInput.Down(interaction, e.Button, (int)Math.Round(MousePosition.X), (int)Math.Round(MousePosition.Y), Height, UiCapturesPointer);
         }
@@ -835,6 +848,7 @@ namespace ForesTycoon
                 return;
             }
             if (!SceneInputEnabled || imgui != null && ImGui.GetIO().WantTextInput) return;
+            if (e.Key == Keys.Escape && followCar != null) { followCar = null; return; }
             if (interaction.Pending != null && !management.Selection.Drawing && !management.Selection.EditingStems &&
                 e.Key is Keys.Enter or Keys.KeyPadEnter or Keys.Escape) {
                 if (!e.IsRepeat) {

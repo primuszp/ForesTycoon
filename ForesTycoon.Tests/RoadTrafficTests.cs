@@ -64,6 +64,47 @@ public sealed class RoadTrafficTests
     }
 
     [Fact]
+    public void AReturningTruckInsideTheLastJunctionCannotTakeOverAnActiveLoadingBay()
+    {
+        var fleet = Fleet();
+        int[] path = East[3..];
+        var loading = fleet.SpawnLogistics(path, [77], path[^1]);
+        loading.BeginLoading(12);
+        var incoming = fleet.SpawnLogistics(path, [77], path[^1]);
+        incoming.TransportState = VehicleTransportState.Returning;
+        // The last junction is three tiles from the bay. A change of approach can
+        // put the returning truck past the stop line without freeing the bay.
+        incoming.ReplaceRoute(path, incoming.RoadRoute, 2 * (path.Length - 1) - 3.5);
+        fleet.Update(1d / 30);
+        Assert.False(loading.DockQueued);
+        Assert.True(incoming.TrafficLimit <= 2 * (path.Length - 1) - VehicleSystem.BayLine);
+    }
+
+    [Theory]
+    [InlineData(true, 4.05)]
+    [InlineData(false, 4.05)]
+    [InlineData(true, .275)]
+    [InlineData(false, .275)]
+    public void TwoReturningTrucksInsideTheSameApproachUseTheBayInRoadOrder(bool rearCreatedFirst, double distanceToBay)
+    {
+        var fleet = Fleet();
+        int[] path = East[3..];
+        var first = fleet.SpawnLogistics(path, [77], path[^1]);
+        var second = fleet.SpawnLogistics(path, [77], path[^1]);
+        var (lead, rear) = rearCreatedFirst ? (second, first) : (first, second);
+        // A newly planned turn extends the protected approach around both rigs.
+        int[] turn = [.. North[..7], .. East[7..]];
+        fleet.SpawnLogistics(turn, [88], turn[^1]);
+        lead.TransportState = rear.TransportState = VehicleTransportState.Returning;
+        double end = 2 * (path.Length - 1);
+        rear.ReplaceRoute(path, rear.RoadRoute, end - 5.4);
+        lead.ReplaceRoute(path, lead.RoadRoute, end - distanceToBay);
+        fleet.Update(1d / 30);
+        Assert.True(lead.TrafficLimit >= end, lead.TrafficReason);
+        Assert.True(rear.TrafficLimit <= end - VehicleSystem.BayLine);
+    }
+
+    [Fact]
     public void DeparturesSharingAGateWaitInTheYardUntilTheFirstTrailerClears()
     {
         var fleet = Fleet();
@@ -254,7 +295,7 @@ public sealed class RoadTrafficTests
         Assert.True(a.CargoAmount > 0);
         Assert.Equal(0, b.CargoAmount);
         for (int i = 0; i < 1800 && b.CargoAmount == 0; i++) fleet.Update(1d / 30);
-        Assert.True(a.RoutePosition >= .95 && b.CargoAmount > 0);
+        Assert.True(a.RoutePosition >= .95 && b.CargoAmount > 0, $"First {a.RoutePosition} {a.TrafficReason}, second {b.CargoAmount} {b.TrafficReason}");
     }
 
     [Theory]
@@ -306,6 +347,27 @@ public sealed class RoadTrafficTests
         }
         Assert.True(driver.TransitArrived, $"{driver.RoutePosition} {driver.TrafficReason}");
         Assert.True(closest > 3.4, $"Axle separation {closest} m");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FinishReentryBeforeTheJunctionQueue(bool reverse)
+    {
+        var fleet = Fleet();
+        var route = reverse ? East.Reverse().ToArray() : East;
+        fleet.IsJunction = tile => tile == route[11];
+        var stalled = fleet.SpawnTransit(route);
+        for (int i = 0; i < 900 && stalled.RoutePosition < 6; i++) fleet.Update(1d / 30);
+        stalled.Broken = true;
+        var driver = fleet.SpawnTransit(route);
+        for (int i = 0; i < 1500; i++) {
+            fleet.Update(1d / 30);
+            Assert.Null(driver.Passing);
+        }
+        stalled.Broken = false;
+        for (int i = 0; i < 1800 && !driver.TransitArrived; i++) fleet.Update(1d / 30);
+        Assert.True(driver.TransitArrived);
     }
 
     [Fact]

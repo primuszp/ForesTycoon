@@ -328,6 +328,9 @@ partial class SimulationWorld
                     if (changed.Value.Length > 0 && map.TryGetTileCenter(record.B, out var position)) effects.Spawn(WorldEffectKind.TerrainChanged, position);
                     break;
                 }
+            case WorldCommandKind.PassingPlace:
+                foreach (int unit in PassingPlaceWork(record.A, record.B, record.Flag)) yield return unit;
+                break;
             case WorldCommandKind.RoadPath:
                 {
                     ulong revision = map.NavigationVersion;
@@ -373,7 +376,13 @@ partial class SimulationWorld
                     if (!record.Flag && map.IsValidTileId(record.A) && map.IsValidTileId(record.B)) {
                         int fresh = 0;
                         foreach (var step in map.RoadPlanSteps(map.Tiles[record.A], map.Tiles[record.B])) {
-                            if (map.CanCarrySkidTrail(step.TileId) && !map.IsSkidTrail(step.TileId)) fresh++;
+                            if (map.CanCarrySkidTrail(step.TileId)) {
+                                if (map.JoinsOccupiedPassingPlace(step, false, BlocksPassingPlaceEdit)) {
+                                    Logistics.Status = "A kitérő foglalt.";
+                                    yield break;
+                                }
+                                if (!map.IsSkidTrail(step.TileId)) fresh++;
+                            }
                             yield return 1;
                         }
                         if (!Fundable(fresh == 0 ? 0 : behaviorPolicy.Gameplay.Evaluate("trail.buildCost", fresh, Tuning[Tune.TrailCost]))) break;
@@ -384,6 +393,8 @@ partial class SimulationWorld
                     if (changed.Value.Length == 0) break;
                     if (!record.Flag) Expenses += behaviorPolicy.Gameplay.Evaluate("trail.buildCost", changed.Value.Length, Tuning[Tune.TrailCost]);
                     foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile)) yield return unit;
+                    if (map.Roads.HasPassingPlaces)
+                        foreach (int unit in RefreshRoadLanesWork()) yield return unit;
                     if (map.TryGetTileCenter(record.B, out var position)) effects.Spawn(WorldEffectKind.RoadChanged, position);
                     break;
                 }
@@ -517,6 +528,35 @@ partial class SimulationWorld
         Array.Resize(ref ids, count); return ids;
     }
 
+    public void QueuePassingPlace(int start, int end, bool remove) => Enqueue(new PassingPlaceCommand(start, end, remove));
+
+    private IEnumerable<int> PassingPlaceWork(int start, int end, bool remove, bool startingEstate = false)
+    {
+        var plan = RoadNetworkPlan.PassingPlace(this, start, end, remove, startingEstate);
+        if (plan.Problem is { } problem) {
+            if (startingEstate) SceneProblems.Add($"Kitérő #{start} → #{end} · {problem.Message}");
+            else Logistics.Status = problem.Message;
+            yield break;
+        }
+        bool changed = false;
+        for (int tile = plan.From; tile <= plan.To; tile += plan.Step) changed |= map.SetPassingPlace(tile, !remove);
+        if (!changed) yield break;
+        Expenses += plan.Cost;
+        if (startingEstate) yield break;
+        foreach (int unit in RefreshRoadLanesWork()) yield return unit;
+        Logistics.Traffic.RoadBuilt(map.NavigationVersion);
+        Logistics.Status = remove ? "A kitérő megszűnt, az út megmaradt." : $"Kitérő épült · {plan.Summary}";
+        if (map.TryGetRoadTileCenter(end, out var position)) effects.Spawn(WorldEffectKind.RoadChanged, position);
+    }
+
+    private bool BlocksPassingPlaceEdit(int tile)
+    {
+        if (!map.IsPassingPlace(tile)) return false;
+        int step = map.PassingAxis(tile);
+        bool Busy(int id) => map.IsPassingPlace(id) && RoadNetworkPlan.Occupied(this, id);
+        return Busy(tile) || step != 0 && (Busy(tile - step) || Busy(tile + step));
+    }
+
     private IEnumerable<int> RoadCommandWork(int start, int end, bool remove, RoadPaving surface, bool startingEstate = false, RoadBend bend = RoadBend.Natural,
         HashSet<int> reserved = null)
     {
@@ -525,12 +565,23 @@ partial class SimulationWorld
         var landing = new WorkResult<int> { Value = -1 };
         bool needsLanding = false;
         var stroke = new List<int>();
-        if (!remove) {
+        if (remove) {
+            foreach (var step in map.RoadPlanSteps(map.Tiles[start], map.Tiles[end], bend)) {
+                if (BlocksPassingPlaceEdit(step.TileId)) { Logistics.Status = "A kitérő foglalt."; yield break; }
+                yield return 1;
+            }
+        } else {
             int changes = 0;
             foreach (var step in map.RoadPlanSteps(map.Tiles[start], map.Tiles[end], bend)) {
                 int tile = step.TileId;
                 stroke.Add(tile);
-                if (map.ChangesRoad(step, surface)) changes++;
+                if (map.ChangesRoad(step, surface)) {
+                    if (BlocksPassingPlaceEdit(tile) || map.JoinsOccupiedPassingPlace(step, true, BlocksPassingPlaceEdit)) {
+                        Logistics.Status = "A kitérő foglalt.";
+                        yield break;
+                    }
+                    changes++;
+                }
                 needsLanding |= forest.AvailableTimber(tile) > 0 || forest.IndividualTrees.TryGet(tile, out var p) && p.DeadTrees?.Count > 0;
                 yield return 1;
             }
@@ -563,11 +614,16 @@ partial class SimulationWorld
             if (recovered > 0) Logistics.Status = $"Útépítés: {recovered:F1} m³ faanyag a #{landing.Value} sarangon.";
         } else foreach (int unit in forest.ClearTerrainTilesWork(unavailable.ToArray())) yield return unit;
         foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile)) yield return unit;
+        foreach (int unit in RefreshRoadLanesWork()) yield return unit;
+        if (!map.TryGetRoadTileCenter(end, out var position)) yield break;
+        effects.Spawn(WorldEffectKind.RoadChanged, position);
+    }
+
+    private IEnumerable<int> RefreshRoadLanesWork()
+    {
         foreach (var v in vehicles.Vehicles)
             if (v.RoadRoute != null)
                 foreach (int unit in v.RoadRoute.RefreshLanesWork(map, v.Route)) yield return unit;
-        if (!map.TryGetRoadTileCenter(end, out var position)) yield break;
-        effects.Spawn(WorldEffectKind.RoadChanged, position);
     }
 
     internal int ContinueCommands(int budget = 16)

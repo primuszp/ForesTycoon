@@ -38,6 +38,9 @@ internal static class SceneDifferences
         var scene = new JsonObject { ["schema"] = project.Schema, ["version"] = project.Version, [Base] = DefaultBase, ["name"] = project.Name };
         foreach (var (key, value) in (JsonObject)Patch(Shipped.Value, JsonNode.Parse(project.ToJson())))
             if (!scene.ContainsKey(key)) scene[key] = value?.DeepClone();
+        // Older scenes omit the optional widening layer. Keep untouched maps byte-for-byte stable.
+        if (scene["world"] is JsonObject world && world["passingPlaces"] is JsonArray { Count: 0 })
+            world.Remove("passingPlaces");
         return scene.ToJsonString(RuleProject.JsonOptions);
     }
 

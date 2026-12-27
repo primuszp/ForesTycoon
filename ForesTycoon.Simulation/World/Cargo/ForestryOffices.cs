@@ -27,10 +27,13 @@ internal sealed class Forester : ServiceCar
 {
     internal int Id;
     internal ForestryOffice Office;
+    internal readonly RigPresentation Presentation = new();
+    internal int ShuttleOffice;
     internal ForesterPhase Phase;
     internal double WorkLeft;
     internal ulong BlockedAt = ulong.MaxValue;
     internal ForesterJob Job;
+    internal bool WorkingOnSite => Phase == ForesterPhase.Working && (ShuttleOffice == 0 || Job != null);
 }
 
 internal enum ForesterJobKind : byte { Order, Survey }
@@ -240,11 +243,16 @@ internal sealed partial class ForestryLogistics
                 yield return 1;
                 switch (forester.Phase) {
                     case ForesterPhase.Parked:
+                        if (forester.ShuttleOffice != 0 && forester.WorkLeft > 0) {
+                            forester.WorkLeft = Math.Max(0, forester.WorkLeft - seconds);
+                            if (forester.WorkLeft > 0) break;
+                        }
                         foreach (int unit in DispatchWork(forester)) yield return unit;
                         break;
                     case ForesterPhase.Working:
                         forester.WorkLeft -= seconds;
                         if (forester.WorkLeft > 0) break;
+                        if (forester.ShuttleOffice != 0 && forester.Job == null && !ClearGate(forester.Tile)) break;
                         FinishJob(forester);
                         foreach (int unit in ReturnHomeWork(forester)) yield return unit;
                         break;
@@ -256,9 +264,49 @@ internal sealed partial class ForestryLogistics
         }
     }
 
+    private bool ClearGate(int tile)
+    {
+        var gate = MachineGuide.Tile(terrain, tile);
+        foreach (var (car, _) in ServiceCars())
+            if (car.Tile == tile || car.Ride != null && (car.Ride.Units[0].Axle - gate).Length < TileMetres) return false;
+        if (Vehicles != null) foreach (var truck in Vehicles.Vehicles) {
+            if (truck.DockQueued || truck.AtDepotGate || truck.TransitArrived || truck.Kinematics == null) continue;
+            if ((truck.Kinematics.Units[0].Axle - gate).Length < 1.8 * TileMetres) return false;
+        }
+        return true;
+    }
+
     private IEnumerable<int> DispatchWork(Forester forester)
     {
         ulong version = terrain.NavigationVersion;
+        // Keep at least one driver available to carry out player orders at every office.
+        bool coverFieldWork = forester.ShuttleOffice != 0 && forester.Office.Foresters.TrueForAll(f => f.ShuttleOffice != 0) &&
+            ForesterJobs.Exists(j => j.OfficeId == forester.Office.Id && j.BlockedAt != version);
+        if (forester.ShuttleOffice != 0 && !coverFieldWork) {
+            if (forester.BlockedAt == version) yield break;
+            var destination = Offices.Find(o => o.Id == forester.ShuttleOffice);
+            if (destination != null) {
+                var entrances = terrain.FindNetworkDocks(destination.Footprint).Where(ServiceOpen).ToHashSet();
+                var route = new WorkResult<int[]>();
+                foreach (int dock in terrain.FindNetworkDocks(forester.Office.Footprint)) {
+                    if (!ServiceOpen(dock)) continue;
+                    foreach (int unit in FireRouteWork(dock, entrances.Contains, route)) yield return unit;
+                    if (route.Value is not { Length: > 1 } path) continue;
+                    // Let the preceding car leave the gate before joining its lane.
+                    if (!ClearGate(dock) || ServiceCars().Any(a => a.Car.Tile == path[1])) {
+                        forester.WorkLeft = 1;
+                        yield break;
+                    }
+                    forester.BlockedAt = ulong.MaxValue;
+                    SetForesterRoute(forester, ForesterPhase.Driving, path);
+                    yield break;
+                }
+                forester.BlockedAt = version;
+                yield break;
+            }
+            forester.ShuttleOffice = 0;
+            forester.CruiseLimit = 0;
+        }
         foreach (var job in ForesterJobs.ToArray()) {
             if (job.OfficeId != forester.Office.Id || job.BlockedAt == version) continue;
             var parcel = job.Compartment >= 1 && job.Compartment <= Compartments.Count ? Compartments[job.Compartment - 1] : null;
@@ -275,6 +323,7 @@ internal sealed partial class ForestryLogistics
                 job.Problem = "Nincs járható út a részlet bejáratáig.";
                 continue;
             }
+            if (!ClearGate(route.Value[0])) yield break;
             job.Problem = null;
             ForesterJobs.Remove(job);
             forester.Job = job;
@@ -312,9 +361,12 @@ internal sealed partial class ForestryLogistics
             forester.Phase = ForesterPhase.Parked;
             forester.Tile = forester.Office.TileId;
             forester.Follow([]);
+            if (forester.ShuttleOffice != 0) forester.WorkLeft = 6;
         } else {
             forester.Phase = ForesterPhase.Working;
-            forester.WorkLeft = Tuning[Tune.ForesterWorkSeconds];
+            // An interoffice trip turns around inside the destination yard.
+            if (forester.ShuttleOffice != 0 && forester.Job == null) forester.Follow([]);
+            forester.WorkLeft = forester.Job != null || forester.ShuttleOffice == 0 ? Tuning[Tune.ForesterWorkSeconds] : 4;
         }
         OfficeRevision++;
     }
@@ -372,7 +424,7 @@ internal sealed partial class ForestryLogistics
     private ForestryOfficesCheckpoint CaptureOffices() => Offices.Count == 0 && ForesterJobs.Count == 0 && ReadyOrders.Count == 0 ? null : new(
         Offices.Select(o => new OfficeCheckpoint(o.Id, o.TileId, (int[])o.Footprint.Clone(), new(o.Position),
             o.Foresters.Select(f => new ForesterCheckpoint(f.Id, f.Phase, f.Tile, (int[])f.Path.Clone(), f.PathIndex, f.Progress, f.WorkLeft,
-                Capture(f.Job), f.BlockedAt, f.Motion.Speed, f.Ride?.Capture())).ToArray())).ToArray(),
+                Capture(f.Job), f.BlockedAt, f.Motion.Speed, f.Ride?.Capture(), f.ShuttleOffice, f.CruiseLimit, f.Passing)).ToArray())).ToArray(),
         ForesterJobs.Select(Capture).ToArray(), ReadyOrders.ToArray(), nextOfficeId, nextForesterId, nextForesterJobId);
 
     private void RestoreOffices(ForestryOfficesCheckpoint s)
@@ -387,8 +439,11 @@ internal sealed partial class ForestryLogistics
             foreach (var f in o.Foresters ?? Array.Empty<ForesterCheckpoint>()) {
                 CheckpointGuard.Require(f != null && f.Id > 0 && f.Id < s.NextForester && f.Path != null && f.PathIndex >= 0 &&
                     (f.Path.Length == 0 || f.PathIndex < f.Path.Length) && f.Path.All(terrain.IsValidTileId) && f.Progress is >= 0 and <= 1 && f.Speed is >= 0 and <= 10, "forester");
+                CheckpointGuard.Require(f.ShuttleOffice >= 0 && f.CruiseLimit is >= 0 and <= 10 &&
+                    (f.Passing == null || f.Passing.Centre >= 0 && f.Passing.Centre < f.Path.Length), "service route");
                 office.Foresters.Add(new Forester { Id = f.Id, Office = office, Phase = f.Phase, Tile = f.Tile, Path = (int[])f.Path.Clone(),
                     Motion = new() { Position = f.PathIndex + f.Progress, Previous = f.PathIndex + f.Progress, Speed = f.Speed },
+                    ShuttleOffice = f.ShuttleOffice, CruiseLimit = f.CruiseLimit, Passing = f.Passing, Aside = f.Passing?.Offset(f.PathIndex + f.Progress) ?? 0,
                     Ride = ServiceCar.RestoreRide(f.Ride, VehicleGeometryProfiles.Forester), WorkLeft = f.WorkLeft, Job = Restore(f.Job), BlockedAt = f.BlockedAt });
             }
             Offices.Add(office);

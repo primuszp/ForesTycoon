@@ -16,6 +16,7 @@ namespace ForesTycoon
             using var state = RenderDevice.CreateStateScope().PolygonOffset(-1.0f, -1.0f);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
                 foreach (Tile tile in VisibleNetwork.Beds) {
+                    if (!RoadTileVisible(tile)) continue;
                     // Keep the original ground beyond the road shoulder or ballast unless grading changed it.
                     if (!map.HasEarthwork(tile)) {
                         DrawTerrainTileQuad(tile);

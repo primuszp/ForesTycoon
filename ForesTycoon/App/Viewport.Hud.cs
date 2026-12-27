@@ -271,6 +271,18 @@ namespace ForesTycoon
                     }
                     if (accessSite >= 0) DrawAccess(); else DrawNetworkPlanner();
                     break;
+                case TerrainEditTool.PassingPlace:
+                    bool removePassing = interaction.RemovePassingPlace;
+                    if (ImGui.Checkbox("Kitérő bontása", ref removePassing)) interaction.RemovePassingPlace = removePassing;
+                    ImGui.SameLine();
+                    if (interaction.IsRoadDragging && world.Map.IsValidTileId(world.HoveredTileId)) {
+                        var passing = RoadNetworkPlan.PassingPlace(world, interaction.RoadDragStartTileId, world.HoveredTileId, removePassing);
+                        HudTheme.IconText(GameIcon.Macadam, passing.Summary, passing.Problem == null ? HudTheme.Good : HudTheme.Bad);
+                        if (passing.Problem is { } problem) ImGui.TextWrapped(problem.Message);
+                    } else HudTheme.IconText(GameIcon.Macadam, removePassing
+                        ? "Húzd végig a bontandó kitérőn. Az út megmarad."
+                        : "Húzd végig egyenes földúton vagy makadámon. A két végén egy-egy csempe az átmenet.");
+                    break;
                 case TerrainEditTool.RoadRemove:
                     HudTheme.IconText(GameIcon.RoadRemove, interaction.IsRoadDragging ? $"{world.RoadPreviewCount} csempe bontás" : $"{world.RoadCount} csempe út");
                     break;
@@ -338,7 +350,7 @@ namespace ForesTycoon
                     }
                 case TerrainEditTool.PlaceForestryOffice:
                     HudTheme.IconText(GameIcon.Office, $"2×2 sík, száraz, út mellett · {world.Tuning[Tune.ForestryOfficePrice]:N0} eFt");
-                    ForestryOfficePanel.Draw(world);
+                    ForestryOfficePanel.Draw(world, FollowCar);
                     break;
                 case TerrainEditTool.SendVehicle:
                     ImGui.TextDisabled(SendHint + " Esc: mégse.");
@@ -537,7 +549,7 @@ namespace ForesTycoon
             {
                 bool asphalt = world.GetRoadPaving(tile) == RoadPaving.Asphalt;
                 float condition = world.GetRoadCondition(tile);
-                HudTheme.IconText(asphalt ? GameIcon.Road : GameIcon.Macadam, RoadCosts.Name(world.GetRoadPaving(tile)), HudTheme.AmberAccent);
+                HudTheme.IconText(asphalt ? GameIcon.Road : GameIcon.Macadam, RoadCosts.Name(world.GetRoadPaving(tile)) + (world.Map.IsPassingPlace(tile) ? " · kitérő" : ""), HudTheme.AmberAccent);
                 HudTheme.KeyValue("Állapot", $"{condition:P0}" + (condition < 0.5f ? " · javítandó" : ""));
             }
             if (groundTimber > 0) HudTheme.KeyValue("Kivágott faanyag", $"{HudTheme.Timber(groundTimber)} · elszállításra vár");
@@ -1436,6 +1448,7 @@ namespace ForesTycoon
             HudTheme.KeyValue("Görgő", "nagyítás");
             HudTheme.KeyValue("← / →", "90°-os forgatás");
             HudTheme.KeyValue("↑ / ↓", "dőlésszög");
+            HudTheme.KeyValue("C / Esc", "következő úton lévő autó / követés vége");
             HudTheme.KeyValue("Home", "alaphelyzet");
 
             ImGui.SeparatorText("Gyorsbillentyűk");
@@ -1476,6 +1489,12 @@ namespace ForesTycoon
                 case GameShortcut.RepairRoad: SelectTool(TerrainEditTool.RoadRepair); return true;
                 case GameShortcut.SkidTrail: SelectTool(TerrainEditTool.SkidTrail); return true;
                 case GameShortcut.Transport: ChooseVerb(Verb.Transport); return true;
+                case GameShortcut.FollowCar:
+                    var cars = world.Logistics.Foresters.Where(f => f.Phase is ForesterPhase.Driving or ForesterPhase.Returning &&
+                        !f.AtEnd && f.Ride != null).OrderBy(f => f.Id).ToArray();
+                    var next = cars.FirstOrDefault(f => f.Id > (followCar?.Id ?? 0)) ?? cars.FirstOrDefault();
+                    if (next != null) FollowCar(next);
+                    return true;
                 case GameShortcut.Vehicles: showVehicles = !showVehicles; return true;
                 case GameShortcut.Forestry: showForestry = !showForestry; return true;
                 case GameShortcut.Produce: ChooseVerb(Verb.Produce); return true;
@@ -1506,6 +1525,15 @@ namespace ForesTycoon
         private (int id, bool isTruck)? focusedActor;
         private Vector2 focusUv = new(.5f, .46f);
 
+        private Forester followCar;
+
+        private void FollowCar(Forester car)
+        {
+            if (!ForestryLogistics.CarPose(world.Map, car, RigPresentation.RoadAlpha(simulationClock.MotionInterpolationAlpha), out var point, out _)) return;
+            FocusOn(point, Math.Max(zoom, 60));
+            followCar = car;
+        }
+
         private void UpdateDioramaFocus()
         {
             var target = new Vector2(.5f, .46f);
@@ -1529,6 +1557,7 @@ namespace ForesTycoon
         /// <summary>Centres the view on a world point at the given zoom.</summary>
         private void FocusOn(Vector3 point, float newZoom)
         {
+            followCar = null;
             focusedActor = null;
             cameraFocus = point;
             rotationPivotActive = false;

@@ -41,6 +41,11 @@ partial class SimulationWorld
                 if (m.Kinematics != null) motion.Add((m.Presentation, new(m.Kinematics.CapturePresentation(), (m.State == ForestMachineState.Driving || m.ApproachingStem) && !m.Upkeep.Broken)));
                 yield return 1;
             }
+            foreach (var car in Logistics.Foresters) {
+                if (car.Ride != null)
+                    motion.Add((car.Presentation, new(car.Ride.CapturePresentation(), car.Motion.Speed > .0001)));
+                yield return 1;
+            }
             // The entire set is committed without a yield, before the host advances its logical tick.
             Logistics.CommitInventory();
             publishedCoverage = coverage;

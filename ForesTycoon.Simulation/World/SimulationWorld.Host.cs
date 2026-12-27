@@ -8,7 +8,6 @@ internal interface IWorldScene
     bool Attached { get; }
     void VerifyAccess();
     void BindQueries();
-    void InvalidateGround();
     void Attach();
     IEnumerable<int> PrepareWork();
     void ExchangeResources(IWorldScene candidate);

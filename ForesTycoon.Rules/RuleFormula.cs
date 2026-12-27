@@ -670,6 +670,7 @@ public sealed class WorldScenario
     public List<SpeciesDefinition> Species { get; set; } = new();
     /// <summary>Roads built with the scene, in order, at no cost: each runs from one tile to another along the game's road path.</summary>
     public List<RoadSegment> Roads { get; set; } = new();
+    public List<PassingPlaceSegment> PassingPlaces { get; set; } = new();
     public List<RailwayConnection> Railways { get; set; } = new();
     /// <summary>Ordered tile-centre polygons of permanent forest compartments.</summary>
     public List<int[]> Compartments { get; set; } = new();
@@ -734,7 +735,13 @@ public sealed class WorldScenario
     public GroundSurface Ground(int biome, double moisture, int slope)
     {
         var b = biome >= 0 && biome < Biomes.Count ? Biomes[biome] : null;
-        GroundMaterialDefinition Find(string id) => GroundMaterials.Find(m => m.Id == id) ?? GroundMaterials.FirstOrDefault() ?? Fallback;
+        GroundMaterialDefinition Find(string id)
+        {
+            // Called three times per terrain sample. Read live editor data without allocating a predicate.
+            foreach (var material in GroundMaterials)
+                if (material.Id == id) return material;
+            return GroundMaterials.FirstOrDefault() ?? Fallback;
+        }
         var dry = Find(b?.DryGround ?? "meadow"); var wet = Find(b?.WetGround ?? "wet-meadow"); var steep = Find(b?.SteepGround ?? "gravel");
         double t = Math.Clamp((moisture - .45) / .35, 0, 1); t = t * t * (3 - 2 * t);
         float s = slope >= 2 ? 1f : slope == 1 ? .35f : 0f;
@@ -755,7 +762,7 @@ public sealed class WorldScenario
         ElevationZones ??= ElevationZoneDefinition.Defaults();
         GroundMaterials ??= GroundMaterialDefinition.Defaults();
         Biomes ??= BiomeDefinition.Defaults();
-        Roads ??= new(); Railways ??= new(); Sawmills ??= new(); Depots ??= new(); Compartments ??= new(); IndustryKinds ??= new();
+        Roads ??= new(); PassingPlaces ??= new(); Railways ??= new(); Sawmills ??= new(); Depots ??= new(); Compartments ??= new(); IndustryKinds ??= new();
         if (SoilTypes == null || SoilTypes.Count is 0 or > MaximumSoilTypes)
             throw new InvalidDataException($"A pályán 1–{MaximumSoilTypes} talajtípus lehet.");
         if (ElevationZones.Count is 0 or > 8) throw new InvalidDataException("A pályán 1–8 magassági öv lehet.");
@@ -840,6 +847,9 @@ public sealed class WorldScenario
         if (Railways.Count > 32 || Railways.Any(r => r == null || r.From == r.To ||
             (uint)r.From >= Size * Size || (uint)r.To >= Size * Size) || Railways.Select(r => r.From).Distinct().Count() != Railways.Count)
             throw new InvalidDataException("Érvénytelen kisvasúti kapcsolat vagy ismételt rakodó. Legfeljebb 32 vonal építhető.");
+        if (PassingPlaces.Count > 512 || PassingPlaces.Any(p => p == null || p.From == p.To ||
+            (uint)p.From >= Size * Size || (uint)p.To >= Size * Size || p.From / Size != p.To / Size && p.From % Size != p.To % Size))
+            throw new InvalidDataException("A kitérőhöz két különböző végpont kell egy sorban vagy oszlopban. Legfeljebb 512 szakasz adható meg.");
         if (Roads.Count > 512 || Sawmills.Count > 32 || Depots.Count > 32) throw new InvalidDataException("Túl sok út, malom vagy telephely a pályán.");
         foreach (var r in Roads)
             if (r == null || r.From < 0 || r.To < 0 || r.From >= Size * Size || r.To >= Size * Size || Array.IndexOf(RoadSegment.Surfaces, r.Surface) < 0)
@@ -904,6 +914,12 @@ public sealed class MissionGoal
         if (!ValidTarget(Metric, Target))
             throw new InvalidDataException($"{Title} ({Metric}): érvénytelen célérték ({Target}). A birtokcél nem lehet negatív, a részletek száma egész legyen.");
     }
+}
+
+public sealed class PassingPlaceSegment
+{
+    public int From { get; set; }
+    public int To { get; set; }
 }
 
 /// <summary>Source landing or depot and destination plant. The engine routes the track when building the scene.</summary>

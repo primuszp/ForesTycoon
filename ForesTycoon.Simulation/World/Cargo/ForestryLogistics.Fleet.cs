@@ -68,7 +68,7 @@ namespace ForesTycoon
                 double forward = 0, reverse = 0;
                 var v = truck.Vehicle;
                 if (v?.RoadRoute != null && v.SpecSource?.TruckBay?.Invoke(truck) is { } bay) {
-                    var path = TruckPath(v, v.SpecSource.TruckModel, bay.Centre, bay.Yaw, bay.Tile, parking);
+                    var path = TruckPath(v, v.BodyGeometry, bay.Centre, bay.Yaw, bay.Tile, parking);
                     float finish = path(1).Travel;
                     float stop = parking || align ? path(align ? 1 - (float)DepotMove.Reverse : (float)DepotMove.Stop).Travel : finish;
                     forward = stop / WorldScale.MetresToWorld;
@@ -173,6 +173,7 @@ namespace ForesTycoon
                     return bay < 0 ? null : (truck.Home.ParkingBay(terrain, bay), truck.Home.YardAngle(terrain) - MathF.PI / 2, terrain.TileWidth);
                 };
                 value.ServiceCars = ServiceCarPoints;
+                value.CarsOnRoad = ServiceCars;
                 value.SourceStock = v => AvailableFor(TruckOf(v));
             }
         }

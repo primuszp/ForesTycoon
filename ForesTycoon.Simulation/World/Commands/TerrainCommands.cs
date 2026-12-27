@@ -25,6 +25,11 @@ namespace ForesTycoon
             new(tick, WorldCommandKind.RoadRepair, startTileId, endTileId, 0, 0, false);
     }
 
+    sealed record PassingPlaceCommand(int Start, int End, bool Remove) : IWorldCommand
+    {
+        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.PassingPlace, Start, End, 0, 0, Remove);
+    }
+
     sealed record RoadMaintenanceCommand(int Start, int End, bool Enabled) : IWorldCommand
     {
         public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.RoadMaintenance, Start, End, 0, 0, Enabled);

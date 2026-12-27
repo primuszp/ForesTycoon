@@ -113,7 +113,7 @@ public class SoilLandscapeTests
         Assert.Equal(definition.Catalog.Hash, loaded.SoilModel.ToDefinition().Catalog.Hash);
         Assert.Equal("clay", loaded.SoilModel.ToDefinition().Catalog[0].Id);
         Assert.Throws<InvalidOperationException>(() => new WorldSaveData().Validate());
-        using var missing = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{\"version\":20,\"runtimeRulesVersion\":\"" + WorldSaveData.CurrentRuntimeRulesVersion + "\"}"));
+        using var missing = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{\"version\":" + WorldSaveData.CurrentVersion + ",\"runtimeRulesVersion\":\"" + WorldSaveData.CurrentRuntimeRulesVersion + "\"}"));
         Assert.Throws<InvalidOperationException>(() => WorldSaveSerializer.Read(missing));
         var corrupted = new SoilModelData { GeneratorVersion = 1, CatalogJson = definition.Catalog.Json, CatalogHash = "wrong" };
         Assert.Throws<InvalidDataException>(() => corrupted.ToDefinition());

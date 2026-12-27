@@ -122,6 +122,7 @@ namespace ForesTycoon.Models
             =>renderer.Draw(Pose,Normalization*placement,settings,sharedState:sharedState);
         public void DrawStatic(Vector3 position, IShadingSettings settings, IModelRenderBatch batch)
         {
+            if (!RenderDevice.ObjectVisible(position + restCentre, restRadius)) return;
             if (RenderDevice.Visuals?.ShadowPass == true && opaqueRigid) {
                 shadowMesh ??= BuildStaticShadow();
                 RenderDevice.PushModel();
@@ -131,8 +132,6 @@ namespace ForesTycoon.Models
                 } finally { RenderDevice.PopModel(); }
                 return;
             }
-            // A building outside the colour view can still cast a shadow into it.
-            if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(position + restCentre, restRadius)) return;
             Draw(Matrix4.CreateTranslation(position), settings, batch);
         }
 

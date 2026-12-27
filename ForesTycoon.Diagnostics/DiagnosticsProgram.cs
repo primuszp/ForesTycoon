@@ -14,6 +14,19 @@ namespace ForesTycoon
 
         private static void Run(string[] args)
         {
+            if (args.FirstOrDefault() == "--import-legacy-save") {
+                if (args.Length != 3) throw new ArgumentException("--import-legacy-save <régi mentés> <új fájl>");
+                Console.WriteLine("A pillanatkép utáni lépések az új szabályokkal futnak, az eredmény eltérhet.");
+                using var input = System.IO.File.OpenRead(args[1]);
+                using var world = new SimulationWorld(TerrainSettings.Default.WithNodeSize(17, 42));
+                double rate = world.Load(input, importLegacyJournal: true);
+                using var snapshot = new System.IO.MemoryStream();
+                world.Save(snapshot, rate);
+                using var output = new System.IO.FileStream(args[2], System.IO.FileMode.CreateNew);
+                snapshot.WriteTo(output);
+                Console.WriteLine($"Új mentés elkészült. Újrajátszott lépések száma {world.LastLoadReplayedTicks}.");
+                return;
+            }
             if (args.Length > 0 && args[0] == "--editor") { Editor.EditorDiagnostics.Run(args[1..]); return; }
             if (args.Length is 2 or 3 && args[0] == "--memory-performance-probe") { MemoryPerformanceProbe.Run(args[1], args.Length == 3 ? int.Parse(args[2]) : 40); return; }
             if (args.Length == 2 && args[0] == "--background-wait-stress") { BackgroundWaitStress.Run(int.Parse(args[1])); return; }
@@ -99,6 +112,10 @@ namespace ForesTycoon
             if (args.Length == 1 && args[0] == "--tree-generation-benchmark") { VegetationBenchmark.RunGeneration(); return; }
             if (args.Length == 1 && args[0] == "--tree-vitality-benchmark") { TreeVitalityBenchmark.Run(); return; }
             if (args.Length == 1 && args[0] == "--traffic-benchmark") { TrafficRuleBenchmark.Run(); return; }
+            if (args.Length == 2 && args[0] == "--film-traffic") { TrafficFilm.Run(args[1]); return; }
+            if (args.Length == 3 && args[0] == "--replay-mixed-traffic-estate") { TrafficEstate.Run(args[2], mixed: true, checkpoint: args[1]); return; }
+            if (args.Length == 2 && args[0] == "--mixed-traffic-estate") { TrafficEstate.Run(args[1], mixed: true); return; }
+            if (args.Length == 2 && args[0] == "--traffic-estate") { TrafficEstate.Run(args[1]); return; }
             if (args.Length == 2 && args[0] == "--capture-traffic") {
                 RenderBackendSelection.UseOpenGl();
                 System.IO.Directory.CreateDirectory(args[1]);

@@ -78,6 +78,7 @@ partial class SimulationWorld
     {
         var plan = PlanBulldoze(start, end, filter);
         if (plan.Empty) { Logistics.Status = "A kijelölésen nincs mit lebontani."; yield break; }
+        if (plan.Roads.Any(BlocksPassingPlaceEdit)) { Logistics.Status = "A kitérő foglalt."; yield break; }
         if (!CanAfford(plan.Cost)) { Logistics.Status = Economy.NoFunds; yield break; }
         if (Logistics.CutTracks(plan.Rails.ToHashSet(), plan.FacilityGone) == null) {
             Logistics.Status = "Ez a bontás túl sok darabra vágná a sínhálózatot. Bontsd kisebb részletekben."; yield break;
@@ -132,6 +133,8 @@ partial class SimulationWorld
             yield return 1;
         }
         foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile)) yield return unit;
+        if (plan.Roads.Length > 0 || plan.SkidTrails.Length > 0 && map.Roads.HasPassingPlaces)
+            foreach (int unit in RefreshRoadLanesWork()) yield return unit;
         Expenses += plan.Cost;
         Logistics.Status = $"Bontás · {string.Join(", ", notes)} · {plan.Cost:N0} eFt.";
         if (map.TryGetTileCenter(plan.Area[plan.Area.Length / 2], out var position)) effects.Spawn(WorldEffectKind.TerrainChanged, position);

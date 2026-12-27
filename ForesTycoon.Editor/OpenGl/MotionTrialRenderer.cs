@@ -17,8 +17,14 @@ internal sealed class MotionTrialRenderer : IDisposable
 
     internal void Render(MotionTrial trial, Vector2i pixels, Vector3 focus, float yaw, float tilt, float halfHeight)
     {
+        if (shown != trial.World) Show(trial.World, grid: true);
+        Render(trial.World, trial.Time, pixels, focus, yaw, tilt, halfHeight);
+    }
+
+    internal void Render(SimulationWorld world, double time, Vector2i pixels, Vector3 focus, float yaw, float tilt, float halfHeight, float alpha = 1)
+    {
         if (pixels.X < 4 || pixels.Y < 4) return;
-        if (shown != trial.World) Show(trial.World);
+        if (shown != world) Show(world);
         GL.GetInteger(GetPName.DrawFramebufferBinding, out int draw); GL.GetInteger(GetPName.ReadFramebufferBinding, out int read);
         var viewport = new int[4]; GL.GetInteger(GetPName.Viewport, viewport);
         bool scissor = GL.IsEnabled(EnableCap.ScissorTest);
@@ -33,8 +39,8 @@ internal sealed class MotionTrialRenderer : IDisposable
                 * Matrix4.CreateOrthographic(halfHeight * 2 * aspect, halfHeight * 2, -400, 400));
             GL.ClearColor(.16f, .2f, .26f, 1); GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
             float degrees = 180 / MathF.PI;
-            scene.Draw(new RenderContext(trial.Time, (float)MotionTrial.Step, ++frames, trial.Time, (ulong)Math.Round(trial.Time / MotionTrial.Step), 1,
-                false, false, 1, -tilt * degrees, yaw * degrees, -1000, -1000, 1000, 1000, height / (halfHeight * 2)));
+            scene.Draw(new RenderContext(time, (float)MotionTrial.Step, ++frames, time, (ulong)Math.Round(time / MotionTrial.Step), 1,
+                false, false, 1, -tilt * degrees, yaw * degrees, -1000, -1000, 1000, 1000, height / (halfHeight * 2), alpha) { AnimationSeconds = time });
         } finally {
             GL.BindFramebuffer(FramebufferTarget.DrawFramebuffer, draw); GL.BindFramebuffer(FramebufferTarget.ReadFramebuffer, read);
             RenderDevice.InitializeFrameState();
@@ -43,12 +49,12 @@ internal sealed class MotionTrialRenderer : IDisposable
         }
     }
 
-    private void Show(SimulationWorld world)
+    private void Show(SimulationWorld world, bool grid = false)
     {
         scene?.Dispose(); terrain?.Dispose(); scene = null;
         shown = world; terrain = new Terrain(world.Map) { SynchronousForestBuilds = true };
         scene = new TerrainRenderer(terrain, world.VehicleState, world.EffectState, world.Forest,
-            new GraphicsSettings { Fog = false, Weather = false, Wildlife = false, GroundDecor = false }, logistics: world.Logistics) { Presentation = () => world.Presentation, Disasters = world.Disasters };
+            new GraphicsSettings { ShowGrid = grid, Fog = false, Weather = false, Wildlife = false, GroundDecor = false }, logistics: world.Logistics) { Presentation = () => world.Presentation, Disasters = world.Disasters };
     }
 
     private void Resize(Vector2i pixels)

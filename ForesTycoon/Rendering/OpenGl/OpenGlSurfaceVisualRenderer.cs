@@ -35,6 +35,9 @@ namespace ForesTycoon.OpenGl
         public bool Active => settings.Enhanced && initialized || ShadowPass;
         private Matrix4 lightMatrix;
         private Vector3 sun;
+        private float shadowFloor, shadowFilterMargin;
+        public bool ShadowCasterVisible(Vector3 center, float radius) =>
+            RenderDevice.Visibility.ShadowCasterVisible(center, radius, sun, shadowFloor, shadowFilterMargin);
         private bool shadowsReady;
         private int shadowSize;
 
@@ -108,6 +111,8 @@ namespace ForesTycoon.OpenGl
             terrain.GetWeatherBounds(out Vector3 min, out Vector3 max);
             Vector3 center = (min + max) * 0.5f;
             float radius = Math.Max(24, (max - min).Length * 0.6f + 12);
+            shadowFloor = min.Z - 2;
+            shadowFilterMargin = 6 * radius / shadowSize; // two texels per axis, including the diagonal
             lightMatrix = Matrix4.LookAt(center + sun * radius * 2, center, Vector3.UnitZ) *
                 Matrix4.CreateOrthographic(radius * 2, radius * 2, 1, radius * 4);
             int[] viewport = new int[4]; GL.GetInteger(GetPName.Viewport, viewport);

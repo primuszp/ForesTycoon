@@ -66,11 +66,21 @@ internal sealed class TimberObstacles
         }
     }
 
-    internal bool Blocks(TimberBody log)
+    private TimberObstacles sweepCandidates;
+
+    internal bool Blocks(TimberBody log) => Blocks(log, null);
+
+    // Collect all possible contacts once at the root. Subdivision then tests only
+    // those bodies, even when a grapple is sliding very close to a neighbouring log.
+    private bool Blocks(TimberBody log, TimberObstacles collect)
     {
+        collect?.Clear();
         foreach (var other in wood) {
             float distance = log.Radius + other.Radius - Skin;
-            if (log.DistanceSquared(other) < distance * distance) return true;
+            if (log.DistanceSquared(other) < distance * distance) {
+                if (collect == null) return true;
+                collect.wood.Add(other);
+            }
         }
         // Clip the centre line against each oriented box expanded by the log radius.
         foreach (var box in boxes) {
@@ -89,18 +99,25 @@ internal sealed class TimberObstacles
                     if (lo > hi) break;
                 }
             }
-            if (lo <= hi) return true;
+            if (lo <= hi) {
+                if (collect == null) return true;
+                collect.boxes.Add(box);
+            }
         }
-        return false;
+        return collect != null && (collect.wood.Count != 0 || collect.boxes.Count != 0);
     }
 
     // The inflated midpoint encloses both halves of a linear sweep. Subdivide only near contact.
-    internal bool BlocksSweep(TimberBody from, TimberBody to)
+    internal bool BlocksSweep(TimberBody from, TimberBody to) =>
+        Sweep(from, to, sweepCandidates ??= new TimberObstacles());
+
+    private bool Sweep(TimberBody from, TimberBody to, TimberObstacles collect = null)
     {
         float travel = Math.Max((from.A - to.A).Length, (from.B - to.B).Length) * .5f;
         var mid = new TimberBody((from.A + to.A) * .5f, (from.B + to.B) * .5f, Math.Max(from.Radius, to.Radius));
-        if (!Blocks(mid with { Radius = mid.Radius + travel })) return false;
+        if (!Blocks(mid with { Radius = mid.Radius + travel }, collect)) return false;
         if (travel <= Skin * .5f) return true;
-        return Blocks(mid) || BlocksSweep(from, mid) || BlocksSweep(mid, to);
+        var candidates = collect ?? this;
+        return candidates.Blocks(mid) || candidates.Sweep(from, mid) || candidates.Sweep(mid, to);
     }
 }

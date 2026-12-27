@@ -17,6 +17,7 @@ namespace ForesTycoon
                     : throw new InvalidOperationException($"Unknown road surface: {record.C}."),
                 record.D is >= 0 and <= (int)RoadBend.VFirst ? (RoadBend)record.D
                     : throw new InvalidOperationException($"Unknown road bend: {record.D}.")),
+            WorldCommandKind.PassingPlace => new PassingPlaceCommand(record.A, record.B, record.Flag),
             WorldCommandKind.RoadMaintenance => new RoadMaintenanceCommand(record.A, record.B, record.Flag),
             WorldCommandKind.RailBuild => new RailBuildCommand(System.Text.Json.JsonSerializer.Deserialize<RailPlan>(record.RuleJson)
                 ?? throw new InvalidOperationException("Missing railway plan.")),

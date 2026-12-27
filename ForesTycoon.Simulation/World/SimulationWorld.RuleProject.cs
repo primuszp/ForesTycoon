@@ -50,7 +50,10 @@ partial class SimulationWorld
         var graphs = project.Behaviors.Graphs;
         foreach (var hook in WorldBehaviorPolicy.Hooks)
             if (!graphs.Any(g => g != null && g.Hook == hook.Id && g.Kind == hook.Kind && !g.ObjectId.HasValue))
-                graphs.Add(WorldBehaviorPolicy.InactiveGraph(hook));
+                // Projects written before following was introduced have neither a value nor a hook.
+                graphs.Add(hook.Id is "tuning.StandstillGap" or "tuning.FollowingTime" or "tuning.FollowingAcceleration"
+                    or "tuning.ComfortableBraking" or "tuning.LateralAcceleration" && project.Tuning?.ContainsKey(hook.Id[7..]) != true
+                    ? RuleProject.DefaultGraph(hook) : WorldBehaviorPolicy.InactiveGraph(hook));
     }
     internal static RuleProject NormalizeRuleProject(RuleProject project)
     {
@@ -105,8 +108,8 @@ partial class SimulationWorld
         // A rules-only project keeps the running scene (its map and missions); a project with a world replaces it.
         ruleProjectWorld = next.Document.World ?? ruleProjectWorld;
         if (next.Document.World != null) worldSpeciesDefinitions = next.Document.World.Species?.ToArray();
-        // Biomes and ground materials may have changed: the terrain recolours (the scene geometry is unchanged).
-        SceneResources?.InvalidateGround();
+        // Refresh terrain colours and the truck binding together on a live project change.
+        SceneResources?.BindQueries();
         // Species numbers are world content the rules read; a project change installs them for the whole process.
         var previousSpecies = ForestSpeciesBook.CaptureContext();
         worldSpecies = ForestSpeciesBook.Apply(SpeciesEdits(ruleProjectWorld ?? (worldSpeciesDefinitions == null ? null : new WorldScenario { Species = worldSpeciesDefinitions.ToList() })));

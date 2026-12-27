@@ -10,6 +10,8 @@ namespace ForesTycoon.Rendering
     {
         /// <summary>True while the shadow depth pass is being drawn.</summary>
         bool ShadowPass { get; }
+        // Backends without light and receiver bounds retain all casters.
+        bool ShadowCasterVisible(Vector3 center, float radius) => true;
         SurfaceKind Kind { get; set; }
         /// <summary>Light-space view-projection of the shadow map.</summary>
         Matrix4 ShadowCamera { get; }

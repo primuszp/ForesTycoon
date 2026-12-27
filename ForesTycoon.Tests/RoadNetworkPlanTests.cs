@@ -1,8 +1,245 @@
+using ForesTycoon.Editor;
+
 namespace ForesTycoon.Tests;
 
 [SpeciesBook]
 public sealed class RoadNetworkPlanTests
 {
+    [Fact]
+    public void RemovalCannotCutAcrossTwoSeparateParallelPassingPlaces()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        foreach (int offset in new[] { 0, 1 }) {
+            world.Map.BuildRoadTilePath(34 + offset, 210 + offset, RoadPaving.Dirt);
+            world.QueuePassingPlace(50 + offset, 146 + offset, false);
+        }
+        world.ExecutePendingCommands();
+        Assert.True(world.Map.HasPassingWidth(82) && world.Map.HasPassingWidth(83));
+        world.QueuePassingPlace(82, 83, true);
+        world.ExecutePendingCommands();
+        Assert.True(world.Map.HasPassingWidth(82) && world.Map.HasPassingWidth(83));
+    }
+
+    [Theory]
+    [InlineData("rail")]
+    [InlineData("trail")]
+    [InlineData("road")]
+    public void ANewBranchCannotNarrowAnOccupiedPassingPlace(string type)
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        world.Forest.Clear();
+        var map = world.Map;
+        map.BuildRoadTilePath(34, 210, RoadPaving.Dirt);
+        var track = world.Logistics.PlanTrack(80, 85);
+        Assert.Null(track.Problem);
+        world.QueuePassingPlace(50, 146, false);
+        world.ExecutePendingCommands();
+        Assert.True(map.HasPassingWidth(98));
+        map.MobileOccupied = tile => tile == 98;
+        double expenses = world.Expenses;
+        if (type == "rail") world.QueueRailBuild(track);
+        if (type == "trail") world.QueueSkidTrailPath(83, 86, false);
+        if (type == "road") world.QueueRoadPath(83, 86, false, RoadPaving.Dirt);
+        world.ExecutePendingCommands();
+        Assert.True(map.HasPassingWidth(98));
+        Assert.False(map.IsNetworkTile(83) || map.IsRail(83));
+        Assert.Equal(expenses, world.Expenses);
+    }
+
+    [Fact]
+    public void OpeningAndClosingATrailRefreshesPassingLanesBeyondAnApproachingTruck()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        world.Forest.Clear();
+        var map = world.Map;
+        map.BuildRoadTilePath(34, 210, RoadPaving.Dirt);
+        world.QueuePassingPlace(50, 162, false);
+        world.ExecutePendingCommands();
+        var vehicle = world.VehicleState.SpawnTransit(map.FindNetworkPath(34, 210));
+        Assert.False(vehicle.RoadRoute.SingleLane[5]); // tile 114
+        world.QueueSkidTrailPath(115, 117, false);
+        world.ExecutePendingCommands();
+        Assert.False(map.HasPassingWidth(114));
+        Assert.True(vehicle.RoadRoute.SingleLane[5]);
+        world.QueueSkidTrailPath(115, 117, true);
+        world.ExecutePendingCommands();
+        Assert.True(map.HasPassingWidth(114));
+        Assert.False(vehicle.RoadRoute.SingleLane[5]);
+    }
+
+    [Fact]
+    public void PassingPlaceEditorStoresOneStrokeAndUndoPreservesRoad()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        world.Map.BuildRoadTilePath(34, 210, RoadPaving.Dirt);
+        var document = new EditorDocument { World = SimulationWorld.DefaultScenario(42, 16) };
+        document.World.Roads.Add(new() { From = 34, To = 210, Surface = "Dirt" });
+        var ui = new EditorUiState();
+        ui.Map.StructureTool = StructureTool.PassingPlace;
+        var view = new MapEditorView(new(document.Scene, ui, (_, _) => { }, (_, _) => { }, action => { action(); return true; },
+            _ => { }, _ => { }, () => true, () => null, () => ""));
+        view.StructureClick(world, 50, null);
+        view.StructureClick(world, 146, null);
+        var segment = Assert.Single(document.World.PassingPlaces);
+        Assert.Equal((50, 146), (segment.From, segment.To));
+        document.History.Undo();
+        Assert.Empty(document.World!.PassingPlaces);
+        Assert.Single(document.World.Roads);
+    }
+
+    [Fact]
+    public void PassingPlaceFromScenarioWidensExistingRoadAfterConstruction()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        var scene = GameWorld.DefaultScenario(42, 16);
+        for (int id = 0; id < 17 * 17; id++) scene.HeightPaint[id] = 4;
+        scene.Roads.Add(new() { From = 34, To = 210, Surface = "Dirt" });
+        scene.PassingPlaces.Add(new() { From = 50, To = 146 });
+        world.StartScenario(scene);
+        Assert.True(world.Map.HasPassingWidth(66));
+        Assert.False(world.Map.HasPassingWidth(50));
+        Assert.Equal(0, world.Expenses);
+    }
+
+    [Fact]
+    public void PassingPlaceChargesOnlyAddedWidthAndPreservesRoadAndWearAcrossReloadAndRemoval()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        var map = world.Map;
+        map.BuildRoadTilePath(34, 210, RoadPaving.Dirt);
+        map.SetRoadCondition(82, .65f);
+        var before = map.Capture();
+        var quote = RoadNetworkPlan.PassingPlace(world, 50, 98);
+        Assert.Null(quote.Problem);
+        Assert.Equal(31.25, quote.UsableMetres, 4);
+        Assert.Equal(20.42, quote.RequiredMetres, 4);
+        Assert.Equal(3 * 1.4 * RoadNetworkPlan.StrokeCost(world, 1, RoadPaving.Dirt), quote.Cost, 3);
+        var record = new PassingPlaceCommand(98, 50, false).ToRecord(7);
+        Assert.Equal(record, WorldCommandFactory.Create(record).ToRecord(7));
+        world.ExecuteCommandSynchronously(WorldCommandFactory.Create(record));
+        Assert.Equal(quote.Cost, world.Expenses, 6);
+        Assert.Equal(.65f, map.GetRoadCondition(82));
+        Assert.Equal(RoadPaving.Dirt, map.GetRoadPaving(82));
+        Assert.True(map.IsPassingPlace(50));
+        Assert.True(map.HasPassingWidth(66));
+        Assert.Equal(5.1f * WorldScale.MetresToWorld, map.RoadWidth(50), 5);
+        using (var terrain = new Terrain(map, deferGeometry: true)) {
+            Assert.Equal(Terrain.SurfaceWidth(RoadPaving.Dirt), terrain.RoadEnds(50, false).W, 5);
+            Assert.Equal(Terrain.SurfaceWidth(RoadPaving.Asphalt), terrain.RoadEnds(50, false).Y, 5);
+        }
+        ulong revision = map.NavigationVersion;
+        world.QueuePassingPlace(50, 98, false);
+        world.ExecutePendingCommands();
+        Assert.Equal(revision, map.NavigationVersion);
+        Assert.Equal(quote.Cost, world.Expenses, 6);
+        var saved = map.Capture();
+        map.Restore(before);
+        Assert.False(map.IsPassingPlace(66));
+        map.Restore(saved);
+        Assert.True(map.HasPassingWidth(66));
+        world.QueuePassingPlace(50, 98, true);
+        world.ExecutePendingCommands();
+        Assert.Equal(before.Roads, map.Capture().Roads);
+    }
+
+    [Fact]
+    public void PassingPlaceAndPendingRemovalSurviveWorldSave()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        world.Forest.Clear();
+        world.Map.BuildRoadTilePath(64, 78, RoadPaving.Macadam);
+        world.QueuePassingPlace(66, 75, false);
+        world.ExecutePendingCommands();
+        Assert.True(world.Map.HasPassingWidth(68));
+        world.QueuePassingPlace(72, 75, true);
+        using var saved = new MemoryStream();
+        world.Save(saved);
+        saved.Position = 0;
+        using var restored = FoundationPersistenceTests.FlatWorld();
+        restored.Load(saved);
+        while (restored.ForegroundPending) restored.ContinueCommands(7);
+        world.ExecutePendingCommands();
+        Assert.Equal(world.Map.Capture().Roads, restored.Map.Capture().Roads);
+        Assert.True(restored.Map.HasPassingWidth(68));
+        Assert.False(restored.Map.IsPassingPlace(72));
+        Assert.Equal(world.Expenses, restored.Expenses);
+    }
+
+    [Theory]
+    [InlineData("short")]
+    [InlineData("bend")]
+    [InlineData("rail")]
+    [InlineData("occupied")]
+    [InlineData("credit")]
+    public void InvalidPassingPlaceNeverChargesOrWidensPartOfTheRoad(string reason)
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        var map = world.Map;
+        map.BuildRoadTilePath(34, 210, RoadPaving.Macadam);
+        if (reason == "rail") map.BuildRailBed([81, 82, 83]);
+        if (reason == "occupied") map.MobileOccupied = id => id == 82;
+        if (reason == "credit") {
+            world.QueueTuning(new Dictionary<string, double> { ["CreditLimit"] = 1 });
+            world.ExecutePendingCommands();
+        }
+        int end = reason switch { "short" => 50, "bend" => 147, _ => 146 };
+        Assert.NotNull(RoadNetworkPlan.PassingPlace(world, 50, end).Problem);
+        world.QueuePassingPlace(50, end, false);
+        world.ExecutePendingCommands();
+        Assert.Equal(0, world.Expenses);
+        Assert.DoesNotContain(map.RoadTiles, map.IsPassingPlace);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DemolitionCannotRemoveAnOccupiedPassingPlace(bool bulldoze)
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        var map = world.Map;
+        map.BuildRoadTilePath(34, 210, RoadPaving.Dirt);
+        world.QueuePassingPlace(50, 146, false);
+        world.ExecutePendingCommands();
+        map.MobileOccupied = id => id == 82;
+        var before = map.Capture();
+        double expenses = world.Expenses;
+        if (bulldoze) world.QueueBulldoze(50, 98, BulldozeFilter.Roads);
+        else world.QueueRoadPath(50, 98, true);
+        world.ExecutePendingCommands();
+        Assert.Equal(before.Roads, map.Capture().Roads);
+        Assert.Equal(expenses, world.Expenses);
+    }
+
+    [Fact]
+    public void PassingPlacesMergeAndShortFragmentsLoseTheirFullWidth()
+    {
+        using var world = FoundationPersistenceTests.FlatWorld();
+        var map = world.Map;
+        map.BuildRoadTilePath(34, 210, RoadPaving.Macadam);
+        world.QueuePassingPlace(50, 98, false);
+        world.QueuePassingPlace(114, 162, false);
+        world.ExecutePendingCommands();
+        Assert.True(map.HasPassingWidth(98));
+        Assert.True(map.HasPassingWidth(114));
+        map.MobileOccupied = id => id == 98;
+        // A single-tile cut turns both neighbours into tapers, including the occupied one.
+        world.QueuePassingPlace(82, 82, true);
+        world.ExecutePendingCommands();
+        Assert.True(map.HasPassingWidth(98));
+        world.QueuePassingPlace(82, 98, true);
+        world.ExecutePendingCommands();
+        Assert.True(map.HasPassingWidth(98));
+        map.MobileOccupied = null;
+        world.QueuePassingPlace(82, 98, true);
+        world.ExecutePendingCommands();
+        Assert.False(map.HasPassingWidth(66));
+        Assert.False(map.IsPassingPlace(82));
+        map.BuildRoadTilePath(130, 146, RoadPaving.Asphalt);
+        Assert.False(map.IsPassingPlace(130));
+        map.RemoveRoadTilePath(50, 66);
+        Assert.False(map.IsPassingPlace(50));
+    }
+
     [Fact]
     public void RemovalPreviewOnlyCountsMatchingArmsAcrossACrossing()
     {

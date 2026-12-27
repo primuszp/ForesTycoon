@@ -3143,6 +3143,51 @@
           "min": 0.3,
           "max": 10,
           "default": 2.5
+        },
+        {
+          "name": "\u00C1ll\u00F3helyzeti r\u00E9s",
+          "value": 2,
+          "unit": "m",
+          "key": "StandstillGap",
+          "min": 0.1,
+          "max": 15,
+          "default": 2
+        },
+        {
+          "name": "K\u00F6vet\u00E9si id\u0151",
+          "value": 1.7,
+          "unit": "s",
+          "key": "FollowingTime",
+          "min": 0.1,
+          "max": 10,
+          "default": 1.7
+        },
+        {
+          "name": "K\u00EDv\u00E1nt gyorsul\u00E1s k\u00F6vet\u00E9skor",
+          "value": 0.3,
+          "unit": "m/s\u00B2",
+          "key": "FollowingAcceleration",
+          "min": 0.05,
+          "max": 5,
+          "default": 0.3
+        },
+        {
+          "name": "K\u00E9nyelmes lassul\u00E1s",
+          "value": 2,
+          "unit": "m/s\u00B2",
+          "key": "ComfortableBraking",
+          "min": 0.1,
+          "max": 10,
+          "default": 2
+        },
+        {
+          "name": "Megengedett oldalgyorsul\u00E1s",
+          "value": 2,
+          "unit": "m/s\u00B2",
+          "key": "LateralAcceleration",
+          "min": 0.1,
+          "max": 6,
+          "default": 2
         }
       ],
       "x": 270,
@@ -4975,7 +5020,7 @@
         },
         {
           "name": "Teheraut\u00F3 30 csemp\u00E9n makad\u00E1mon",
-          "value": 0.6,
+          "value": 0.9,
           "unit": "eFt/m\u00B3",
           "key": null,
           "min": 0,

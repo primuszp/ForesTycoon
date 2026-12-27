@@ -12,17 +12,23 @@ namespace ForesTycoon
         double FuelUsed = 0, double Distance = 0, bool Transit = false, bool TransitArrived = false, bool Broken = false, int LastPassageTile = -1,
         [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         RigState Rig = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IndustryFreight Freight = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TrafficCheckpoint Traffic = null);
-    internal sealed record TrafficCheckpoint(double Wait, int Blocker, double Cooldown, int RouteChanges, PassingMove Passing);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TrafficCheckpoint Traffic = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TruckBodyCheckpoint Body = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PoseCorrection Correction = null);
+    internal sealed record TrafficCheckpoint(double Wait, int Blocker, double Cooldown, int RouteChanges, PassingMove Passing,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string DockWait = null);
     internal sealed record VehiclesCheckpoint(int NextId, bool RoadPhysics, bool CargoStops, VehicleCheckpoint[] Vehicles,
         TruckPhysicsCheckpoint Physics = null);
     internal sealed record TruckPhysicsCheckpoint(float EmptyMass, float Power, float MaxTractiveForce, float DragArea,
         float Drivetrain, float TimberDensity, float FuelPerKilowattHour, float IdleFuelPerHour, float Braking,
-        float RollingAsphalt, float RollingGravel, float RollingDirt, float RoughnessRolling, RigProfile Geometry = null)
+        float RollingAsphalt, float RollingGravel, float RollingDirt, float RoughnessRolling, RigProfile Geometry = null,
+        float StandstillGap = 2, float FollowingTime = 1.7f, float FollowingAcceleration = .3f,
+        float ComfortableBraking = 2, float LateralAcceleration = 2)
     {
         internal static TruckPhysicsCheckpoint From(TruckSpec s) => new(s.EmptyMass, s.Power, s.MaxTractiveForce, s.DragArea,
             s.Drivetrain, s.TimberDensity, s.FuelPerKilowattHour, s.IdleFuelPerHour, s.Braking,
-            s.RollingAsphalt, s.RollingGravel, s.RollingDirt, s.RoughnessRolling, s.Geometry);
+            s.RollingAsphalt, s.RollingGravel, s.RollingDirt, s.RoughnessRolling, s.Geometry,
+            s.StandstillGap, s.FollowingTime, s.FollowingAcceleration, s.ComfortableBraking, s.LateralAcceleration);
         internal TruckSpec Restore()
         {
             void Check(float value, Tune key) {
@@ -32,6 +38,8 @@ namespace ForesTycoon
             Check(EmptyMass, Tune.EmptyMass); Check(Power, Tune.Power); Check(MaxTractiveForce, Tune.MaxTractiveForce);
             Check(DragArea, Tune.DragArea); Check(Drivetrain, Tune.Drivetrain); Check(TimberDensity, Tune.TimberDensity);
             Check(FuelPerKilowattHour, Tune.FuelPerKilowattHour); Check(IdleFuelPerHour, Tune.IdleFuelPerHour); Check(Braking, Tune.Braking);
+            Check(StandstillGap, Tune.StandstillGap); Check(FollowingTime, Tune.FollowingTime); Check(FollowingAcceleration, Tune.FollowingAcceleration);
+            Check(ComfortableBraking, Tune.ComfortableBraking); Check(LateralAcceleration, Tune.LateralAcceleration);
             Check(RollingAsphalt, Tune.RollingAsphalt); Check(RollingGravel, Tune.RollingGravel);
             Check(RollingDirt, Tune.RollingDirt); Check(RoughnessRolling, Tune.RoughnessRolling);
             Geometry?.Validate();
@@ -39,7 +47,8 @@ namespace ForesTycoon
             if (geometry != null) VehicleGeometryProfiles.ConfigureTrailerAxles(geometry.Axles, geometry.Trailers.Length);
             return new(EmptyMass, Power, MaxTractiveForce, DragArea, Drivetrain, TimberDensity, FuelPerKilowattHour, IdleFuelPerHour, Braking) {
                 RollingAsphalt = RollingAsphalt, RollingGravel = RollingGravel, RollingDirt = RollingDirt, RoughnessRolling = RoughnessRolling,
-                Geometry = geometry };
+                StandstillGap = StandstillGap, FollowingTime = FollowingTime, FollowingAcceleration = FollowingAcceleration,
+                ComfortableBraking = Math.Min(Braking, ComfortableBraking), LateralAcceleration = LateralAcceleration, Geometry = geometry };
         }
     }
     internal sealed record AnimalCheckpoint(int Id, int Tile, int TargetTile, CheckpointPosition Position,
@@ -136,7 +145,10 @@ namespace ForesTycoon
         string Payload, double QueuedYear, string Problem, ulong BlockedAt = ulong.MaxValue);
     internal sealed record ForesterCheckpoint(int Id, ForesterPhase Phase, int Tile, int[] Path, int PathIndex, double Progress, double WorkLeft,
         ForesterJobCheckpoint Job, ulong BlockedAt, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double Speed = 0,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RigState Ride = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RigState Ride = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ShuttleOffice = 0,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double CruiseLimit = 0,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PassingMove Passing = null);
     internal sealed record OfficeCheckpoint(int Id, int TileId, int[] Footprint, CheckpointPosition Position, ForesterCheckpoint[] Foresters);
     internal sealed record ForestryOfficesCheckpoint(OfficeCheckpoint[] Offices, ForesterJobCheckpoint[] Jobs, SupervisedOrder[] Ready,
         int NextOffice, int NextForester, int NextJob);

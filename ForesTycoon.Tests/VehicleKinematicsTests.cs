@@ -32,6 +32,27 @@ public class VehicleKinematicsTests
         Assert.True(Math.Cos(rig.Units[0].Yaw) > .95);
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public void TruckTurnsIntoTheOpenSideOfTheMillApron(int buildingSide)
+    {
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
+        const int dock = 8 * 16 + 8;
+        map.SetBuildingFootprint([dock + buildingSide, dock - 16 + buildingSide]);
+        var origin = MachineGuide.Tile(map, dock);
+        var rig = new VehicleKinematics(GameTuning.Default.Truck.Geometry, origin, Math.PI);
+        int tick = 0;
+        while (rig.TurnOut(origin, 0, .1, 1d / 30, apron: map)) {
+            foreach (var unit in rig.Units)
+                Assert.True((unit.Axle.Y - origin.Y) * buildingSide < map.TileWidth / (2 * WorldScale.MetresToWorld));
+            if (++tick == 60) rig = VehicleKinematics.Restore(rig.Capture());
+            Assert.True(tick < 1800);
+        }
+        Assert.True(tick > 60);
+        Assert.True(Math.Cos(rig.Units[0].Yaw) > .95);
+    }
+
     [Fact]
     public void EditorGeometrySelectsAxleOrFrameSteeringAndKeepsThePhysicalAxleCounts()
     {

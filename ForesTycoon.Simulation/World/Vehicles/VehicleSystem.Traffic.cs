@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using OpenTK.Mathematics;
 
 namespace ForesTycoon;
 
@@ -13,19 +14,55 @@ sealed partial class VehicleSystem
     }
     private readonly Dictionary<int, int> trafficIndex = new();
     private readonly List<List<Approach>> traffic = new();
-    internal const double StopLine = 1.05;
-    // Front overhang + opposing lane offset + half a cab width, with clearance.
+    internal const double StopLine = 1.05, LookAhead = 9;
+    // Route position tracks the rear axle. Stop the nose just outside the intersection
+    // tile, with more room only where the turning cab needs to swing out.
+    internal static double CarLine(double tileMetres) => .5 + (ServiceCar.BodyHalfLength + .75) / tileMetres;
+    // Reference points are the car centre and the truck rear axle. Braking
+    // distance is already accounted for by RouteMotion.Step.
+    internal double CarSpacing(double metres, Vehicle lead, double speed)
+    {
+        double rear = lead == null ? ServiceCar.BodyHalfLength :
+            lead.Kinematics == null || lead.RoadRoute == null ? ServiceCar.TruckLength * metres :
+            (lead.TrafficExtents ??= Extents(lead)).Rear;
+        double gap = Math.Max(Spec.StandstillGap / metres, Math.Min(ServiceCar.FollowingGap, speed * Spec.FollowingTime));
+        return (ServiceCar.BodyHalfLength + rear) / metres + gap;
+    }
+
+    private static double TurnLine(Vehicle truck) => Math.Max(1.75, JunctionLine(truck));
     private static double JunctionLine(Vehicle truck)
     {
-        var m = truck.SpecSource?.TruckModel ?? TruckGeometry.Standard;
-        double room = (m.Cab.Max.X - m.Rear + m.Width / 2) * m.RoadScale + WorldScale.LaneOffset;
-        return Math.Max(StopLine, room / truck.RoadRoute.TileLength + .02);
+        var m = truck.BodyGeometry;
+        double nose = (m.Cab.Max.X - m.Rear) * m.RoadScale;
+        return Math.Max(StopLine, .5 + (nose + .75 * WorldScale.MetresToWorld) / truck.RoadRoute.TileLength);
     }
 
     private static double StopDistance(Vehicle truck, int fromStart) => Math.Min(fromStart, JunctionLine(truck));
     private const double RearClearance = 2 - StopLine;
     // Reserve the whole crossing and its exit until the rig has cleared the junction.
     private const double CrossingRear = 1.45 + .5;
+
+    // The historic stop lines are lower bounds. A long load or a second
+    // drawbar can leave the last body over the rails well beyond those lines.
+    private static double Tail(Vehicle truck)
+    {
+        if (truck.RoadRoute == null) return RearClearance;
+        var body = truck.BodyGeometry;
+        var end = body.Articulated ? body.Trailer : body.Cab;
+        if (truck.CargoAmount > 0) end = end.Union(body.Cargo);
+        double length = (body.Rear - end.Min.X) * body.RoadScale;
+        var joints = truck.Kinematics?.Profile.Trailers ?? truck.Spec.Geometry?.Trailers;
+        if (body.Articulated && joints is { Length: > 0 }) {
+            var fit = body.Scales(truck.Spec.ModelBinding ?? GameTuning.Default.Truck.ModelBinding, body.RoadScale);
+            length = (body.Kingpin - end.Min.X) * body.RoadScale - fit.HitchBias;
+            for (int i = 0; i < joints.Length; i++)
+                length += ((i + 1 == joints.Length ? 0 : joints[i].Length) - joints[i].HitchX) * fit.Long;
+        }
+        return Math.Max(RearClearance, length / truck.RoadRoute.TileLength);
+    }
+
+    private static double ExitLine(Vehicle truck, bool bend = false) =>
+        Math.Max(bend ? BendClearance : CrossingRear, Tail(truck) + .5);
     internal const double BendClearance = 2.7;
     internal Func<int, bool> IsJunction;
     /// <summary>Level crossings a train has closed: trucks stop at their stop line, those already past it drive on.</summary>
@@ -40,10 +77,10 @@ sealed partial class VehicleSystem
             double at = VehicleRoadRoute.Directed(truck.RoutePosition, last, out int sign);
             // At a loading bay the trailer can project one tile beyond the start of this leg.
             int start = sign > 0 ? 0 : last;
-            if (truck.LocalCargo && Math.Abs(at - start) < CrossingRear - 1 &&
+            if (truck.LocalCargo && Math.Abs(at - start) < ExitLine(truck) - 1 &&
                 tile + truck.Route[start + sign] == 2 * truck.Route[start]) return true;
             for (int i = 0; i <= last; i++)
-                if (truck.Route[i] == tile && (i - at) * sign is var d && d > -CrossingRear &&
+                if (truck.Route[i] == tile && (i - at) * sign is var d && d > -ExitLine(truck) &&
                     d < StopDistance(truck, sign > 0 ? i : last - i) - .01) return true;
         }
         return false;
@@ -63,12 +100,18 @@ sealed partial class VehicleSystem
         }
         if (!shortApproach || !lead.LocalCargo || lead.TransportState is not
             (VehicleTransportState.Loading or VehicleTransportState.Hauling)) return false;
+        // On a one- or two-tile approach, a driver still at the gate is
+        // inside BayLine by distance alone. Let the truck already on the apron
+        // load and clear the bay before sending another one to the same spot.
+        if (lead.Route[0] == truck.Route[^1] && !lead.Transit && lead.RoutePosition == 0 &&
+            lead.TransportState == VehicleTransportState.Loading && lead.FleetOwner != null) return true;
         int exit = Array.IndexOf(lead.Route, gate, 0, Math.Min(lead.Route.Length, 1 + (int)(2 * BayLine)));
         return exit >= 0 && InsideBayLine(lead.RoutePosition - exit);
     }
 
     private IEnumerable<int> PlanTraffic(double dt)
     {
+        SnapshotCarBodies();
         trafficIndex.Clear();
         cargoDocks.Clear();
         crossings.Clear();
@@ -103,8 +146,9 @@ sealed partial class VehicleSystem
                 continue;
             }
             double at = VehicleRoadRoute.Directed(truck.RoutePosition, last, out int sign);
-            int first = Math.Max(0, (int)Math.Ceiling(at - (sign > 0 ? BendClearance : 9)));
-            int final = Math.Min(last, (int)Math.Floor(at + (sign > 0 ? 9 : BendClearance)));
+            double behind = ExitLine(truck, true);
+            int first = Math.Max(0, (int)Math.Ceiling(at - (sign > 0 ? behind : LookAhead)));
+            int final = Math.Min(last, (int)Math.Floor(at + (sign > 0 ? LookAhead : behind)));
             for (int i = first; i <= final; i++) {
                 int tile = truck.Route[i];
                 if (!trafficIndex.TryGetValue(tile, out int index)) {
@@ -130,8 +174,11 @@ sealed partial class VehicleSystem
             if (group.Count < 2) continue;
             foreach (var a in group) {
                 foreach (var b in group) {
-                    // A leader that cleared a fork cannot block the other branch via its old approach.
-                    if (a.Truck == b.Truck || b.Distance < -RearClearance || !SameLane(a, b) || !Ahead(b, a)) continue;
+                    if (a.Truck == b.Truck || !SameLane(a, b) || !Ahead(b, a)) continue;
+                    bool merge = a.From != b.From && b.Distance > 0;
+                    bool fork = a.To != b.To;
+                    if (!merge && (b.Distance > 0 || b.Distance < -(fork ? BendClearance : 1))) continue;
+                    if (a.Truck.Leader?.Id == b.Truck.Id || !SameLevel(a, b)) continue;
                     if (a.Truck.Passing?.Obstacle == b.Truck.Id) continue;
                     // A driver still waiting on the apron is not a leader on the through lane.
                     if (LeavesBay(b.Truck) && b.Truck.RoutePosition % (b.Truck.Route.Length - 1) == 0 &&
@@ -139,8 +186,13 @@ sealed partial class VehicleSystem
                     // A rig waiting on the side road does not hold up the one let through before it.
                     if (!waiting.ContainsKey(a.Truck) && waiting.TryGetValue(b.Truck, out double zone) && b.Distance > zone - 1e-6) continue;
                     double gap = a.Distance - b.Distance;
+                    // Approaching from a different branch: reserve the merge without following a side-road truck.
+                    if (merge) {
+                        Limit(a.Truck, Math.Max(a.Distance - a.StopAt(a.Corner || b.Corner), gap - Spacing), "Elsőbbséget ad", tile, b.Truck);
+                        continue;
+                    }
                     if (b.Truck.Broken && TryPassing(a.Truck, b.Truck, gap)) continue;
-                    Limit(a.Truck, gap - Spacing, "Követési távolság", tile, b.Truck);
+                    Follow(a.Truck, b.Truck, tile, gap, fork ? -b.Distance : 0);
                 }
                 yield return group.Count;
             }
@@ -152,6 +204,7 @@ sealed partial class VehicleSystem
                     if (a.Distance >= a.StopAt(false) - .01) Limit(a.Truck, a.Distance - a.StopAt(false), "Zárt sorompó", tile);
                 yield return traffic[index].Count;
             }
+        if (entries.Count > 0) foreach (int unit in ProtectSharedRoad()) yield return unit;
         foreach (int unit in ReserveRoadSpace()) yield return unit;
         foreach (var (tile, index) in trafficIndex) {
             var group = traffic[index];
@@ -165,12 +218,16 @@ sealed partial class VehicleSystem
                     if (a.Truck == b.Truck || b.From < 0 || b.To < 0 || SameLane(a, b)) continue;
                     if (a.From == b.To && a.To == b.From && !a.Corner) continue;
                     junction = true;
+                    // A driver still outside its reserved group cannot also
+                    // block the winner at a later bend in that same group.
+                    if (!waiting.ContainsKey(a.Truck) && waiting.TryGetValue(b.Truck, out double gate) &&
+                        b.Distance > gate + .01) continue;
                     // Oncoming rigs share the centre arc until they reach the straight verge.
                     bool bend = (a.Corner || b.Corner) && (a.From == b.To || a.To == b.From);
-                    if (b.Distance < -(bend ? BendClearance : CrossingRear)) continue;
+                    if (b.Distance < -ExitLine(b.Truck, bend)) continue;
                     if (a.Distance < a.StopAt(bend) - .01) continue;
                     bool first = bend ? Ahead(b with { Distance = b.Distance - b.BendDepth },
-                        a with { Distance = a.Distance - a.BendDepth }) : Ahead(b, a);
+                        a with { Distance = a.Distance - a.BendDepth }) : CrossesFirst(b, a);
                     if (b.Distance < b.StopAt(bend) - .01 || !blocked && ExitFree(b) && first) {
                         Limit(a.Truck, a.Distance - a.StopAt(bend), bend ? "Kitér a kanyarban" : "Elsőbbséget ad", tile, b.Truck);
                         break;
@@ -198,19 +255,109 @@ sealed partial class VehicleSystem
 
     private readonly List<(int Tile, int Index)> crossings = new();
 
+    private static bool SameLevel(Approach a, Approach b)
+    {
+        static float Height(Approach p)
+        {
+            var route = p.Truck.RoadRoute;
+            double at = VehicleRoadRoute.Directed(p.Truck.RoutePosition, route.Last, out int sign);
+            return route.Sample(at + sign * p.Distance).Z;
+        }
+        return Math.Abs(Height(a) - Height(b)) < WorldScale.MetresToWorld * 4;
+    }
+
+    private const string FollowingReason = "Követési távolság";
+    private static void Follow(Vehicle truck, Vehicle lead, int tile, double distance, double beyondFork)
+    {
+        double metres = truck.MetresPerTile;
+        double standstill = truck.Spec.StandstillGap;
+        double gap = (distance - Spacing) * metres + standstill;
+        double rear = RearClearance;
+        if (truck.Kinematics != null && lead.Kinematics != null) {
+            var a = truck.TrafficExtents ??= Extents(truck);
+            var b = lead.TrafficExtents ??= Extents(lead);
+            rear = b.Rear / metres;
+            gap = distance * metres - a.Front - b.Rear;
+        }
+        if (beyondFork > rear) return;
+        gap = Math.Max(0, gap);
+        if (truck.Leader is { } current && (current.Gap < gap || current.Gap == gap && current.Id < lead.Id)) return;
+        double speed = lead.Broken || lead.RouteBlocked ? 0 : lead.CurrentSpeed * lead.MetresPerTile;
+        truck.Leader = new(lead.Id, gap, speed, VehicleDynamics.DesiredGap(truck.Spec, truck.CurrentSpeed * metres, speed));
+        Limit(truck, (gap - standstill) / metres, FollowingReason, tile, lead);
+    }
+
+    // Project every body on the route tangent at its own centre, including the inside of a bend.
+    private static (double Front, double Rear) Extents(Vehicle truck)
+    {
+        Span<RigBox> boxes = stackalloc RigBox[MaxRigBoxes];
+        int count = truck.RoadBoxes(boxes);
+        var road = truck.RoadRoute;
+        double at = VehicleRoadRoute.Directed(truck.RoutePosition, road.Last, out int sign);
+        var origin = road.Sample(at);
+        var tangent = (road.Sample(at + sign * .05) - road.Sample(at - sign * .05)).Xy.Normalized();
+        double front = 0, rear = 0;
+        foreach (ref readonly var box in boxes[..count]) {
+            double along = Vector2.Dot((box.Centre - origin).Xy, tangent) / road.TileLength;
+            double d = at + sign * along;
+            var axis = (road.Sample(d + sign * .05) - road.Sample(d - sign * .05)).Xy.Normalized();
+            double centre = along * road.TileLength + Vector2.Dot((box.Centre - road.Sample(d)).Xy, axis);
+            double radius = Math.Abs(Vector2.Dot(axis, box.Forward.Xy)) * box.Half.X +
+                Math.Abs(Vector2.Dot(axis, box.Left.Xy)) * box.Half.Y + Math.Abs(Vector2.Dot(axis, box.Up.Xy)) * box.Half.Z;
+            front = Math.Max(front, centre + radius);
+            rear = Math.Max(rear, radius - centre);
+        }
+        // A rigid replacement mesh can be shorter than the simulated
+        // running gear. Keep following traffic behind the last wheel too.
+        var rig = truck.Kinematics;
+        if (!truck.BodyGeometry.Articulated && rig.Units.Count > 1) {
+            var tail = rig.Units[^1];
+            double offset = (rig.Units[0].Axle - tail.Axle).Length;
+            foreach (var axle in rig.Profile.Axles)
+                if (axle.Unit == rig.Units.Count - 1)
+                    rear = Math.Max(rear, (offset - axle.X + axle.Radius) * WorldScale.MetresToWorld);
+        }
+        return (front / WorldScale.MetresToWorld, rear / WorldScale.MetresToWorld);
+    }
+
     private static bool SameLane(Approach a, Approach b) =>
         a.From >= 0 && a.From == b.From || a.To >= 0 && a.To == b.To;
     private static bool Ahead(Approach b, Approach a) =>
         b.Distance < a.Distance || b.Distance == a.Distance && b.Truck.Id < a.Truck.Id;
+    // Estimate arrival under full traction and clearance at the present
+    // speed. Neither prediction grants entry or releases a physical claim.
+    internal static (double Enter, double Leave) CrossingWindow(Vehicle truck, double toLine, double toExit)
+    {
+        double speed = truck.Broken || truck.RouteBlocked ? 0 : truck.CurrentSpeed * truck.MetresPerTile;
+        double distance = Math.Max(0, toLine) * truck.MetresPerTile;
+        double acceleration = truck.Spec.MaxTractiveForce / truck.Mass;
+        double enter = distance == 0 ? 0 : 2 * distance / (speed + Math.Sqrt(speed * speed + 2 * acceleration * distance));
+        return (enter, speed > 0 && truck.TrafficLimit >= truck.RoutePosition + toExit
+            ? Math.Max(0, toExit) * truck.MetresPerTile / speed : double.PositiveInfinity);
+    }
+
+    private static bool CrossesFirst(Approach b, Approach a)
+    {
+        if (b.Distance < b.StopAt(false) || a.Distance < a.StopAt(false)) return Ahead(b, a);
+        var left = CrossingWindow(b.Truck, b.Distance - b.StopAt(false), b.Distance + ExitLine(b.Truck));
+        var right = CrossingWindow(a.Truck, a.Distance - a.StopAt(false), a.Distance + ExitLine(a.Truck));
+        if (left.Leave < right.Enter) return true;
+        if (right.Leave < left.Enter) return false;
+        return Ahead(b, a);
+    }
+
     private static bool ExitFree(Approach a) => !a.Truck.Broken && !a.Truck.RouteBlocked &&
-        a.Truck.TrafficLimit >= a.Truck.RoutePosition + a.Distance + CrossingRear;
+        a.Truck.TrafficLimit >= a.Truck.RoutePosition + a.Distance + ExitLine(a.Truck);
     private static void Limit(Vehicle truck, double gap, string reason, int tile, Vehicle blocker = null)
     {
         double stop = truck.RoutePosition + Math.Max(0, gap);
-        if (stop > truck.TrafficLimit || stop == truck.TrafficLimit && truck.TrafficReason != null) return;
+        if (stop > truck.TrafficLimit) return;
+        // Follow already chose the nearer leader (or the lower ID). Two gaps can give the same hard stop.
+        if (stop == truck.TrafficLimit && truck.TrafficReason != null &&
+            !(reason == FollowingReason && truck.TrafficReason == FollowingReason)) return;
         truck.TrafficLimit = stop;
         truck.TrafficReason = reason;
         truck.TrafficTile = tile;
-        if (blocker != null) truck.BlockingVehicle = blocker.Id;
+        truck.BlockingVehicle = blocker?.Id ?? -1;
     }
 }

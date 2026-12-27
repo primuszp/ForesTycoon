@@ -23,11 +23,26 @@ namespace ForesTycoon.Rendering
                 && near.Contains(point, radius) && far.Contains(point, radius);
         }
 
+        // Reject only if the caster and its entire projection down to the lowest
+        // receiver lie outside the same plane. A long shadow can cross both edges.
+        public bool ShadowCasterVisible(Vector3 center, float radius, Vector3 sun, float floor, float filterMargin)
+        {
+            if (sun.Z <= 0.0001f) return true;
+            radius += filterMargin;
+            Vector4 start = new(center, 1);
+            Vector4 end = new(center - sun * (System.MathF.Max(0, center.Z + radius - floor) / sun.Z), 1);
+            return left.Intersects(start, end, radius) && right.Intersects(start, end, radius)
+                && bottom.Intersects(start, end, radius) && top.Intersects(start, end, radius)
+                && near.Intersects(start, end, radius) && far.Intersects(start, end, radius);
+        }
+
         private readonly struct ClipPlane
         {
             private readonly Vector4 equation;
             private readonly float normalLength;
             public ClipPlane(Vector4 equation) { this.equation = equation; normalLength = equation.Xyz.Length; }
+            public bool Intersects(Vector4 start, Vector4 end, float radius) =>
+                Contains(start, radius) || Contains(end, radius);
             public bool Contains(Vector4 point, float radius) => Vector4.Dot(point, equation) >= -radius * normalLength;
         }
     }

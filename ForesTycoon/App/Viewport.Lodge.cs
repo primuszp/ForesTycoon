@@ -161,7 +161,7 @@ namespace ForesTycoon
             if (Math.Abs(change) < threshold) return;
             last = value;
             double now = ImGui.GetTime();
-            var open = ledgerFloaters.Find(f => f.Key == key && now - f.Started < FloaterSeconds && Math.Sign(f.Value) == Math.Sign(change));
+            var open = ledgerFloaters.Find(f => f.Key == key && now - f.Started < FloaterSeconds);
             if (open != null) { open.Value += change; open.Started = now; open.Anchor = anchor; return; }
             ledgerFloaters.Add(new LedgerFloater { Key = key, Value = change, Started = now, Anchor = anchor, Text = text });
         }
@@ -173,6 +173,7 @@ namespace ForesTycoon
             var dl = ImGui.GetForegroundDrawList();
             foreach (var f in ledgerFloaters)
             {
+                if (Math.Abs(f.Value) < (f.Key == "balance" ? .5 : .05)) continue;
                 float t = (float)((now - f.Started) / FloaterSeconds);
                 float rise = 1 - (1 - t) * (1 - t);
                 var colour = (f.Value >= 0 ? HudTheme.Good : HudTheme.Bad) with { W = 1 - t * t };
@@ -533,7 +534,7 @@ namespace ForesTycoon
                 TerrainEditTool.PlantForest or TerrainEditTool.ThinForest or TerrainEditTool.TendPlantation => Verb.Tend,
                 TerrainEditTool.HarvestForest or TerrainEditTool.SkidTrail or TerrainEditTool.SkidTrailRemove
                     or TerrainEditTool.PlaceStack or TerrainEditTool.RemoveStack => Verb.Produce,
-                TerrainEditTool.RailTrack or TerrainEditTool.RailStation or TerrainEditTool.Road or TerrainEditTool.RoadRemove or TerrainEditTool.RoadRepair or TerrainEditTool.RoadMaintenance or TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceForestryOffice or TerrainEditTool.Bulldoze
+                TerrainEditTool.RailTrack or TerrainEditTool.RailStation or TerrainEditTool.Road or TerrainEditTool.RoadRemove or TerrainEditTool.RoadRepair or TerrainEditTool.RoadMaintenance or TerrainEditTool.PassingPlace or TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceForestryOffice or TerrainEditTool.Bulldoze
                     or TerrainEditTool.Raise or TerrainEditTool.Lower or TerrainEditTool.Canal => Verb.Build,
                 // Observe and Transport work with the inspect tool and keep their own state.
                 _ => verb == Verb.Transport ? Verb.Transport : verb == Verb.Observe || showManagement ? Verb.Observe : Verb.None
@@ -709,6 +710,7 @@ namespace ForesTycoon
                 case Verb.Build:
                     ToolIcon(GameIcon.Road, TerrainEditTool.Road, "Útépítés", "4",
                         "Az erdei út minden munkát szolgál: ültetést, ápolást, kitermelést és szállítást.");
+                    ToolIcon(GameIcon.Macadam, TerrainEditTool.PassingPlace, "Kitérő", "", "Húzd végig egyenes földúton vagy makadámon. A szélesítés külön bontható.");
                     ToolIcon(GameIcon.RoadRemove, TerrainEditTool.RoadRemove, "Útbontás", "5", "Húzd végig a bontandó szakaszon, majd hagyd jóvá a bontást.");
                     ToolIcon(GameIcon.RoadRepair, TerrainEditTool.RoadRepair, "Útjavítás", "9",
                         "Húzással jelöld ki a kopott szakaszt: a hibás csempék újjá válnak. A makadám gyorsabban romlik.");

@@ -356,7 +356,7 @@ internal sealed partial class ForestryLogistics
     }
 
     /// <summary>A truck past the stop line of a crossing, or a machine or service car on it, holds a train back.</summary>
-    private bool CrossingTaken(int tile) => terrain.IsRoadTile(tile) && (Vehicles?.Occupies(tile) == true ||
+    internal bool CrossingTaken(int tile) => terrain.IsRoadTile(tile) && (Vehicles?.Occupies(tile) == true ||
         Machines.Exists(m => MachineOnCrossing(m, tile)) ||
         ServiceCars().Any(s => Enumerable.Range(s.Car.PathIndex, 2).Any(i => i < s.Car.Path.Length && s.Car.Path[i] == tile &&
             Math.Abs(i - s.Car.Motion.Position) < CrossingStop - StopMargin)));

@@ -64,8 +64,14 @@ sealed partial class VehicleSystem
         if (v.Passing != null || v.Broken || v.RouteBlocked || gap < PassingMove.HalfLength - .01 ||
             gap > PassingMove.HalfLength + 1 || !(v.LocalCargo || v.Transit)) return false;
         double centre = v.RoutePosition + gap;
-        int index = (int)Math.Round(VehicleRoadRoute.Directed(centre, v.Route.Length - 1, out _));
+        double at = VehicleRoadRoute.Directed(centre, v.Route.Length - 1, out int sign);
+        int index = (int)Math.Round(at);
         if (index < 5 || index + 5 >= v.Route.Length) return false;
+        // A queue can stop the truck before it returns to its own lane.
+        // Leave the entire merge clear of the next junction's longest stop line.
+        for (int i = index + sign * (PassingMove.ReserveTiles + 1);
+            (uint)i < v.Route.Length && (i - at) * sign < PassingMove.HalfLength + BendClearance; i += sign)
+            if (IsJunction?.Invoke(v.Route[i]) == true || v.RoadRoute.IsCorner(i)) return false;
         bool clear = true;
         // The extra tile on each side protects the entrances, including other routes' bays.
         for (int i = index - 5; i <= index + 5; i++)
@@ -75,8 +81,18 @@ sealed partial class VehicleSystem
             if (PassingForbidden(tile) || IsJunction?.Invoke(tile) == true || v.RoadRoute.IsCorner(i)) return false;
             if (passingLane.ContainsKey(tile)) clear = false;
             if (!trafficIndex.TryGetValue(tile, out int group)) continue;
-            foreach (var a in traffic[group])
-                if (a.Truck != v && a.Truck != broken && Math.Abs(a.Distance) < Spacing) clear = false;
+            foreach (var a in traffic[group]) {
+                var other = a.Truck;
+                if (other == v || other == broken) continue;
+                if (Math.Abs(a.Distance) < Spacing) { clear = false; continue; }
+                if (a.Distance <= 0 || other.Broken || other.RouteBlocked) continue;
+                // A late arrival must still be able to brake comfortably before
+                // the swept area, allowing one second for the change of lane.
+                double speed = other.CurrentSpeed * other.MetresPerTile;
+                double brake = Math.Min(other.Spec.Braking, other.Spec.ComfortableBraking);
+                double available = (a.Distance - a.StopAt(false)) * other.MetresPerTile;
+                if (available < speed + speed * speed / (2 * brake)) clear = false;
+            }
         }
         if (clear && v.TrafficWait >= 5 && gap <= PassingMove.HalfLength + .01) {
             v.Passing = new(broken.Id, centre);

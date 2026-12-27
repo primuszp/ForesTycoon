@@ -25,7 +25,7 @@ namespace ForesTycoon
         {
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
-                foreach (Tile tile in VisibleNetwork.Roads)
+                foreach (Tile tile in roadsInView)
                 {
                     if (!IsPaved(tile.Id)) continue;
                     var paving = roads.GetPaving(tile.Id);

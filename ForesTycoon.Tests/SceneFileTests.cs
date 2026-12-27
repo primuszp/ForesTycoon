@@ -33,6 +33,20 @@ public sealed class SceneFileTests
     }
 
     [Fact]
+    public void ASceneStoresItsPassingPlaceAndCanRemoveItAgain()
+    {
+        var project = RuleProject.CreateDefault();
+        project.World = new();
+        string original = project.ToSceneJson();
+        project.World.PassingPlaces.Add(new() { From = 50, To = 146 });
+        var copy = RuleProject.FromProjectJson(project.ToSceneJson());
+        var section = Assert.Single(copy.World.PassingPlaces);
+        Assert.Equal((50, 146), (section.From, section.To));
+        copy.World.PassingPlaces.Clear();
+        Assert.Equal(original, copy.ToSceneJson());
+    }
+
+    [Fact]
     public void UnknownBaseIsRejected() =>
         Assert.Throws<InvalidDataException>(() => RuleProject.FromJson("""{"schema":"forest-rule-project","version":23,"base":"other"}"""));
 

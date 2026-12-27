@@ -118,11 +118,19 @@ internal sealed class RigPresentation
 {
     internal RigState Previous { get; private set; }
     internal RigPresentationSample Current { get; private set; }
-    internal void Reset() { Previous = null; Current = null; }
+    private RigState older;
+    internal void Reset() { older = Previous = null; Current = null; }
     internal void Publish(RigPresentationSample next)
     {
+        older = Previous;
         Previous = Current?.State ?? next.State; Current = next;
     }
+    // The interactive road view trails by one tick, including the follow camera.
+    // Negative alpha is the preceding interval. A late stop can then never pull a
+    // vehicle back from an extrapolated position beyond its stop line.
+    internal static float RoadAlpha(float alpha) => Math.Clamp(alpha - 1, -1, 1);
+
     internal VehicleKinematics Sample(float alpha) => Current == null ? null :
+        alpha < 0 ? VehicleKinematics.FromPresentation(Previous).Interpolated(older, alpha + 1) :
         VehicleKinematics.FromPresentation(Current.State).Interpolated(Previous, alpha, Current.Moving ? 2 : 1);
 }

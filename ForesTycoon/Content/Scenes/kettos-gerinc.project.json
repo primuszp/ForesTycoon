@@ -1519,7 +1519,12 @@
         "default.world.tuning.SkidderCapacity",
         "default.world.tuning.SkidderHourCost",
         "default.world.tuning.SkidderPrice",
-        "default.world.tuning.SkidderHandling"
+        "default.world.tuning.SkidderHandling",
+        "default.world.tuning.StandstillGap",
+        "default.world.tuning.FollowingTime",
+        "default.world.tuning.FollowingAcceleration",
+        "default.world.tuning.ComfortableBraking",
+        "default.world.tuning.LateralAcceleration"
       ]
     }
   },

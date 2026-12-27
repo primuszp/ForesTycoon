@@ -180,6 +180,7 @@ internal sealed class VehicleKinematics
     private double rideSpeed;
     private int turnPhase;
     internal bool Turning => turnPhase != 0;
+    internal bool NeedsTurn(double heading) => Turning || Math.Abs(Wrap(heading - units[0].Yaw)) > 1.86;
     internal void CancelTurn() => turnPhase = 0;
     internal ReadOnlySpan<WheelSuspension> Suspension => suspension;
     internal double DriveSlip {
@@ -275,13 +276,32 @@ internal sealed class VehicleKinematics
 
     // Turn back onto the outbound tangent before advancing the route clock.
     // The sign selects the turning side. The axle and hitch geometry decide when to change lock.
-    internal bool TurnOut(PlanPoint start, double heading, double travel, double dt)
+    internal bool TurnOut(PlanPoint start, double heading, double travel, double dt, bool fromShoulder = false, TerrainMap apron = null)
     {
         var front = units[0];
         double error = Wrap(heading - front.Yaw);
         if (!Turning) {
-            if (Math.Abs(error) <= 1.86 || travel <= 0) return false;
-            turnPhase = Math.Sign(error);
+            if (travel <= 0 || !NeedsTurn(heading)) return false;
+            // From the roadside, the shorter swing is on the side of the
+            // parked car. A slight angle to the verge must not reverse the lock.
+            double sideOffset = (front.Axle - start).Dot(PlanPoint.Left(heading));
+            turnPhase = fromShoulder && Math.Abs(error) > 2.7 && Math.Abs(sideOffset) > Profile.CornerRadius
+                ? Math.Sign(sideOffset) : Math.Sign(error);
+            if (apron != null && Math.Abs(error) > 2.7) {
+                // In the outbound frame the main loop lies to the left for
+                // positive lock. Pick its side once, before the first roll.
+                bool Blocked(int side) {
+                    var offset = PlanPoint.Left(heading) * (side * apron.TileWidth / WorldScale.MetresToWorld);
+                    var back = PlanPoint.Forward(heading) * (apron.TileWidth / WorldScale.MetresToWorld);
+                    for (int i = 0; i <= 1; i++) {
+                        var at = (start + offset - back * i) * WorldScale.MetresToWorld;
+                        if (!apron.TryGetTileCoordinates(at.X, at.Y, out int x, out int y, out _, out _) ||
+                            apron.IsBuildingTile(x * apron.TilesPerSide + y)) return true;
+                    }
+                    return false;
+                }
+                if (Blocked(turnPhase) && !Blocked(-turnPhase)) turnPhase = -turnPhase;
+            }
         }
         if (travel <= 0) return true;
         int side = Math.Sign(turnPhase);

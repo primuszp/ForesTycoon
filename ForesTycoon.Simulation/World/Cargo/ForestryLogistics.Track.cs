@@ -159,6 +159,7 @@ internal sealed partial class ForestryLogistics
             bool first = i == 0, last = i == stroke.Length - 1;
             if (first && left != null || last && right != null) continue;
             if (terrain.IsRoadTile(tile)) {
+                if (terrain.IsPassingPlace(tile)) return Reject("A kitérőn nem épülhet átjáró. Előbb bontsd el a szélesítést.", tile);
                 // A straight across a straight road on level ground: a level crossing.
                 if (first || last || !terrain.LevelCrossingFits(tile, terrain.GetNetworkEdges(tile), terrain.PassEdges(stroke[i - 1], tile, stroke[i + 1])))
                     return Reject("Utat csak merőlegesen, egyenes és vízszintes útszakaszon keresztezhet a sín.", tile);

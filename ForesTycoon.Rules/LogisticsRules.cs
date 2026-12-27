@@ -6,7 +6,7 @@ namespace ForesTycoon.Rules;
 /// <summary>Editable logistics decisions; stock conservation and path topology are host invariants.</summary>
 public static class LogisticsRules
 {
-    public static readonly string[] InputKeys = ["step.seconds", "machine.kind", "machine.state", "machine.cargo", "machine.capacity", "machine.wear", "machine.pace", "machine.homeRequested", "source.stock", "source.fed", "source.availableTimber", "source.reachable", "spec.fellingRate", "spec.unloadRate", "spec.speed", "spec.loadedSpeed", "spec.fuelDriving", "spec.fuelLoaded", "spec.fuelCrane", "spec.fuelFelling", "spec.emptyMass", "spec.timberDensity", "spec.loadRate", "log.volume", "log.lastVolume", "transfer.unloading", "transfer.requested", "transfer.loaded", "route.damage", "route.surface", "route.from", "route.to", "mill.stock", "mill.processed", "site.forest", "site.harvest", "site.roadAccess", "depot.count", "order.hasTimber", "order.destinationIsMill", "workflow.stage", "workflow.arrived", "workflow.atSource", "decision.continue", "decision.deliver", "decision.fetch", "decision.return", "decision.allow", "machine.control", "machine.working", "machine.broken", "machine.hasVehicle", "machine.transit", "machine.transportState", "machine.speed", "transfer.held"];
+    public static readonly string[] InputKeys = ["step.seconds", "machine.kind", "machine.state", "machine.cargo", "machine.capacity", "machine.wear", "machine.pace", "machine.homeRequested", "source.stock", "source.fed", "source.availableTimber", "source.reachable", "spec.fellingRate", "spec.unloadRate", "spec.speed", "spec.loadedSpeed", "spec.fuelDriving", "spec.fuelLoaded", "spec.fuelCrane", "spec.fuelFelling", "spec.emptyMass", "spec.timberDensity", "spec.loadRate", "log.volume", "log.lastVolume", "transfer.unloading", "transfer.requested", "transfer.loaded", "route.damage", "route.surface", "route.from", "route.to", "mill.stock", "mill.processed", "site.forest", "site.harvest", "site.roadAccess", "depot.count", "order.hasTimber", "order.destinationIsMill", "workflow.stage", "workflow.arrived", "workflow.atSource", "decision.continue", "decision.deliver", "decision.fetch", "decision.return", "decision.allow", "machine.control", "machine.working", "machine.broken", "machine.hasVehicle", "machine.transit", "machine.transportState", "machine.speed", "transfer.held", "route.travelTime"];
     public static string Kind(string agent) => agent switch {
         "processor" => "logisticsProcessor", "forwarder" => "logisticsForwarder", "truck" => "logisticsTruck",
         "mill" => "logisticsMill", "depot" => "logisticsDepot",
@@ -19,6 +19,7 @@ public static class LogisticsRules
         new(id, name, kind, unit, min, max, state, amount, schedule, true, InputKeys.Where(key => Available(id, kind, key)).ToArray());
     private static bool Available(string id, string kind, string key)
     {
+        if (key == "route.travelTime") return kind == "logisticsTruck" && id == "route.cost";
         if (id == "supply.active") return key.StartsWith("machine.") || key is "source.stock" or "source.reachable" or "transfer.held";
         if (key == "transfer.held") return false;
         if (id is "control.allow" or "control.home") return key.StartsWith("machine.");

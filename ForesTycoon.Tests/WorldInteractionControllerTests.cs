@@ -76,6 +76,22 @@ public class WorldInteractionControllerTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void PassingPlaceGestureUsesPreviewEndpointsForBuildingAndRemoval(bool remove)
+    {
+        var target = new RecordingWorld { HoveredTileId = 0 };
+        var input = new WorldInteractionController(target) { RemovePassingPlace = remove };
+        input.SelectTool(TerrainEditTool.PassingPlace);
+        input.BeginPrimaryGesture();
+        target.HoveredTileId = 6;
+        input.UpdateGesture();
+        Assert.True(input.EndPrimaryGesture(false));
+        Assert.Contains($"passing-preview:0:6:{remove}", target.Events);
+        Assert.Contains($"passing:0:6:{remove}", target.Events);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void MaintenanceGestureSelectsOrReleasesThePreviewedEndpoints(bool remove)
     {
         var target = new RecordingWorld { HoveredTileId = 18 };
@@ -464,6 +480,8 @@ public class WorldInteractionControllerTests
 
         public void QueueElevationEdit(int nodeId, int delta, int radius, int strength) =>
             Events.Add($"elevation:{nodeId}:{delta}:{radius}:{strength}");
+        public void SetPassingPlacePreview(int start, int end, bool remove) => Events.Add($"passing-preview:{start}:{end}:{remove}");
+        public void QueuePassingPlace(int start, int end, bool remove) => Events.Add($"passing:{start}:{end}:{remove}");
         public void SetMaintenancePreview(int start, int end) => Events.Add($"managed-preview:{start}:{end}");
         public void QueueRoadMaintenance(int start, int end, bool enabled) => Events.Add($"manage:{start}:{end}:{enabled}");
         public void QueuePlaceDepot(int tileId) => Events.Add($"depot:{tileId}");

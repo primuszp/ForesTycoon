@@ -23,7 +23,7 @@ namespace ForesTycoon
             SingleLane ??= new bool[route.Length];
             for (int i = 0; i < route.Length; i++) {
                 yield return 1;
-                SingleLane[i] = !map.IsRoadTile(route[i]) || map.GetRoadPaving(route[i]) != RoadPaving.Asphalt;
+                SingleLane[i] = !map.IsRoadTile(route[i]) || map.GetRoadPaving(route[i]) != RoadPaving.Asphalt && !map.HasPassingWidth(route[i]);
             }
         }
 
@@ -262,6 +262,24 @@ namespace ForesTycoon
             double d = Directed(position, Last, out int sign);
             Vector3 tangent = Sample(Math.Clamp(d + sign * 0.02, 0, Last)) - Sample(Math.Clamp(d - sign * 0.02, 0, Last));
             return tangent.Z / Math.Max(0.001f, tangent.Xy.Length) * (tangent.Xy.Length > 0 ? 1 : 0);
+        }
+
+        // Back-propagate the next arc's speed to the current position using the available braking distance.
+        internal double BendLimit(double position, double targetMetres, TruckSpec spec)
+        {
+            double at = Directed(position, Last, out int sign);
+            double scale = TileLength / WorldScale.MetresToWorld;
+            double braking = Math.Min(spec.Braking, spec.ComfortableBraking);
+            int i = (int)Math.Floor(at + .5);
+            for (; (uint)i <= (uint)Last; i += sign) {
+                double remaining = Math.Max(0, sign * (i - at) - .5) * scale;
+                double approach = 2 * braking * remaining;
+                if (approach >= targetMetres * targetMetres) break;
+                if (!IsCorner(i)) continue;
+                double curvature = Math.Abs(Curvature(i)) * WorldScale.MetresToWorld;
+                if (curvature > 0) targetMetres = Math.Min(targetMetres, Math.Sqrt(spec.LateralAcceleration / curvature + approach));
+            }
+            return targetMetres;
         }
 
         /// <summary>

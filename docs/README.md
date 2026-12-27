@@ -7,6 +7,7 @@
 | Topic / Téma | Document / Dokumentum |
 | --- | --- |
 | Project structure / Projektfelépítés | [Architecture](architecture.md) |
+| Közúti forgalom és fuvarozás | [Szimulátorok, cikkek, mérés és fejlesztési hiányok](kozlekedesi-szimulacio.md) |
 | Erdőgazdasági motor és mentett birtokok | [Képességek, üzemi ellenőrzés és nyitott kiadási feltételek](motor-allapot-2026-11-28.hu.md) |
 | Műszaki motorfelülvizsgálat | [Réteghatárok, tick, világcsere és ellenőrzés](motor-keretrendszer.hu.md) |
 | Engine systems / Motorrendszerek | [Engine architecture](engine-architecture.md) |

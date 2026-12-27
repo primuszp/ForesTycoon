@@ -32,6 +32,14 @@ namespace ForesTycoon.Map
         // Surface condition per road tile: 1 = new, 0 = ruined. Missing means new.
         private readonly Dictionary<int, float> condition = new Dictionary<int, float>();
 
+        private readonly HashSet<int> passingPlaces = new();
+
+        public bool HasPassingPlaces => passingPlaces.Count > 0;
+        public bool IsPassingPlace(int tileId) => passingPlaces.Contains(tileId);
+        public bool SetPassingPlace(int tileId, bool enabled) => enabled
+            ? GetPaving(tileId) != RoadPaving.Asphalt && passingPlaces.Add(tileId)
+            : passingPlaces.Remove(tileId);
+
         public bool Add(int tileId, RoadEdge edges) => Add(tileId, edges, RoadPaving.Asphalt);
 
         public bool Add(int tileId, RoadEdge edges, RoadPaving surface)
@@ -48,6 +56,7 @@ namespace ForesTycoon.Map
         public bool Resurface(int tileId, RoadPaving surface)
         {
             if (!tiles.ContainsKey(tileId) || GetPaving(tileId) == surface) return false;
+            if (surface == RoadPaving.Asphalt) passingPlaces.Remove(tileId);
             paving[tileId] = surface; condition.Remove(tileId);
             return true;
         }
@@ -56,6 +65,7 @@ namespace ForesTycoon.Map
         {
             if (!tiles.TryGetValue(tileId, out RoadEdge existing)) return false;
             RoadEdge updated = existing & ~edges;
+            if (updated != existing) passingPlaces.Remove(tileId);
             if (updated == RoadEdge.None) { tiles.Remove(tileId); paving.Remove(tileId); condition.Remove(tileId); }
             else tiles[tileId] = updated;
             return updated != existing;

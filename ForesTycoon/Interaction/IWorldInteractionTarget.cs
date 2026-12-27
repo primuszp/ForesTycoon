@@ -23,6 +23,8 @@ namespace ForesTycoon
         RoadBend BendToward(int start, int next) => RoadBend.Natural;
         /// <summary>The explicit bend <paramref name="bend"/> takes between the two tiles (Natural resolved).</summary>
         RoadBend ResolveBend(int start, int end, RoadBend bend) => bend == RoadBend.Natural ? RoadBend.UFirst : bend;
+        void QueuePassingPlace(int start, int end, bool remove) => throw new System.NotSupportedException();
+        void SetPassingPlacePreview(int start, int end, bool remove) { }
         void QueueRoadMaintenance(int start, int end, bool enabled) => throw new System.NotSupportedException();
         void SetMaintenancePreview(int start, int end) { }
         void QueueRoadRepair(int startTileId, int endTileId) => throw new System.NotSupportedException();

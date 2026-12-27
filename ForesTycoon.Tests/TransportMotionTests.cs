@@ -186,6 +186,131 @@ public sealed class TransportMotionTests
     }
 
     [Fact]
+    public void ReturningCarAcceleratesFromItsActualTurnaroundSpeed()
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        int[] path = Enumerable.Range(4, 20).Select(x => x * 32 + 8).ToArray();
+        world.Map.BuildRoadTilePath(path[0], path[^1], RoadPaving.Asphalt);
+        var car = new Forester { Tile = path[0] };
+        car.Follow(path);
+        var start = MachineGuide.Tile(world.Map, path[0]);
+        car.Ride = new(car.Profile, start, Math.PI);
+        double previous = 0;
+        for (int i = 0; i < 900; i++) {
+            var before = car.Ride.Units[0].Axle;
+            l.DriveCar(car, 1.6, 1d / 30, (_, _) => true);
+            double speed = (car.Ride.Units[0].Axle - before).Length * 30;
+            Assert.True(speed <= previous + .6, $"Speed changed from {previous} to {speed} m/s");
+            previous = speed;
+            if (car.Motion.Position > 2) return;
+        }
+        Assert.Fail("Car never completed the turn");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TruckRespectsWorkingVanAndCanContinueAfterItClears(bool pullOver)
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        int[] path = Enumerable.Range(3, 25).Select(x => x * 32 + 8).ToArray();
+        world.Map.BuildRoadTilePath(path[0], path[^1], RoadPaving.Asphalt);
+        var office = new ForestryOffice();
+        l.Offices.Add(office);
+        var van = l.AddForester(office);
+        van.Phase = ForesterPhase.Driving;
+        van.Tile = path[0];
+        van.Follow(path[..12]);
+        // Earlier saves can have a working van stopped in the travel lane.
+        if (pullOver) van.Job = new ForesterJob();
+        l.DriveCar(van, 1.6, 25, (_, _) => true);
+        Assert.True(van.AtEnd);
+        van.Job ??= new ForesterJob();
+        van.Phase = ForesterPhase.Working;
+        var pose = van.Ride.Units[0];
+        var obstacle = van.BodyAt(world.Map, pose.Axle, pose.Yaw);
+        var truck = l.Vehicles.SpawnTransit(path);
+        Span<RigBox> boxes = stackalloc RigBox[5];
+        for (int i = 0; i < 1800 && !truck.TransitArrived; i++) {
+            l.Vehicles.Update(1d / 30);
+            int n = truck.RoadBoxes(boxes);
+            for (int j = 0; j < n; j++) Assert.False(boxes[j].Touches(obstacle));
+        }
+        Assert.Equal(pullOver, truck.TransitArrived);
+        van.Phase = ForesterPhase.Parked;
+        van.Follow([]);
+        for (int i = 0; i < 1800 && !truck.TransitArrived; i++) l.Vehicles.Update(1d / 30);
+        Assert.True(truck.TransitArrived);
+    }
+
+    [Fact]
+    public void CarWaitsForItsTurnaroundArcToClearThenFinishes()
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        int[] path = Enumerable.Range(10, 15).Select(x => x * 32 + 8).ToArray();
+        world.Map.BuildRoadTilePath(path[0], path[^1], RoadPaving.Asphalt);
+        var start = MachineGuide.Tile(world.Map, path[0]);
+        Forester Returning() {
+            var car = new Forester { Tile = path[0] };
+            car.Follow(path);
+            car.Ride = new(car.Profile, start, Math.PI);
+            return car;
+        }
+
+        // Place another car halfway round the physical swing, behind the outbound route.
+        var reference = Returning();
+        l.DriveCar(reference, 1.6, 5, (_, _) => true);
+        Assert.True(reference.Ride.Turning);
+        var office = new ForestryOffice();
+        l.Offices.Add(office);
+        var parked = l.AddForester(office);
+        parked.Phase = ForesterPhase.Driving;
+        parked.Tile = path[^1];
+        parked.Follow(path.Reverse().ToArray());
+        parked.Ride = reference.Ride;
+        var pose = parked.Ride.Units[0];
+        var obstacle = parked.BodyAt(world.Map, pose.Axle, pose.Yaw);
+        var returning = Returning();
+        for (int i = 0; i < 80; i++) {
+            l.DriveCar(returning, 1.6, 4d / 30, (_, _) => true);
+            var here = returning.Ride.Units[0];
+            Assert.False(obstacle.Touches(returning.BodyAt(world.Map, here.Axle, here.Yaw)));
+        }
+        Assert.Equal(0, returning.Motion.Speed);
+        // The entire manoeuvre now starts after the obstruction clears.
+        Assert.False(returning.Ride.Turning);
+        l.Offices.Clear();
+        l.DriveCar(returning, 1.6, 30, (_, _) => true);
+        Assert.True(returning.Motion.Position > 2);
+    }
+
+    [Fact]
+    public void TruckBrakesProgressivelyForAKnownStopLine()
+    {
+        using var world = Flat();
+        int[] path = Enumerable.Range(2, 28).Select(x => x * 32 + 8).ToArray();
+        world.Map.BuildRoadTilePath(path[0], path[^1], RoadPaving.Asphalt);
+        var truck = world.Logistics.Vehicles.SpawnTransit(path);
+        truck.TrafficLimit = 19.3;
+        const double dt = 4d / 30;
+        double peak = 0;
+        for (int i = 0; i < 800; i++) {
+            double before = truck.CurrentSpeed * truck.MetresPerTile;
+            truck.Update(dt);
+            double speed = truck.CurrentSpeed * truck.MetresPerTile;
+            peak = Math.Max(peak, speed);
+            Assert.True(before - speed <= truck.Spec.Braking * dt + .12,
+                $"At {truck.RoutePosition} speed fell from {before} to {speed} m/s");
+            if (speed == 0 && truck.RoutePosition > 19) break;
+        }
+        Assert.True(peak > 6);
+        Assert.Equal(19.3, truck.RoutePosition, 4);
+    }
+
+    [Fact]
     public void AServiceCarStaysAtTheStopLineUntilTheBarrierOpens()
     {
         var (world, line) = Railway(true);
@@ -329,6 +454,274 @@ public sealed class TransportMotionTests
         Assert.Equal(11, car.Tile);
         Assert.Equal(1, car.Motion.Position);
         Assert.Equal(0, car.Motion.Speed);
+    }
+
+    [Fact]
+    public void TurningCarPublishesOnlyFinishedTicksEvenWhenRouteDistanceStaysZero()
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        var office = new ForestryOffice();
+        l.Offices.Add(office);
+        var car = l.AddForester(office);
+        car.Phase = ForesterPhase.Driving;
+        car.Tile = 8 * 32 + 5;
+        car.Follow([car.Tile, car.Tile + 32, car.Tile + 64]);
+        l.DriveCar(car, 1, 5, (_, _) => true);
+        car.Follow(car.Path.Reverse().ToArray());
+        SimulationWork.Complete(world.PublishPresentationWork());
+        var first = car.Ride.Units[0];
+        l.DriveCar(car, 1, .6, (_, _) => true);
+        Assert.Equal(0, car.Motion.Position);
+        Assert.NotEqual(first, car.Ride.Units[0]);
+        Assert.Equal(first, car.VisualRide(1).Units[0]);
+        SimulationWork.Complete(world.PublishPresentationWork());
+        var mid = car.VisualRide(.5f).Units[0];
+        Assert.NotEqual(first, mid);
+        Assert.NotEqual(car.Ride.Units[0], mid);
+    }
+
+    [Fact]
+    public void CarStopsWithNoseJustOutsideIntersectionAndTurnsOnlyAfterRelease()
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        int tile = 16 * 32 + 16;
+        int[] across = Enumerable.Range(6, 21).Select(y => 16 * 32 + y).ToArray();
+        world.Map.BuildRoadTilePath(across[0], across[^1], RoadPaving.Asphalt);
+        world.Map.BuildRoadTilePath(tile - 10 * 32, tile, RoadPaving.Asphalt);
+        var truck = l.Vehicles.SpawnTransit(across);
+        truck.ReplaceRoute(across, truck.RoadRoute, 10);
+        var office = new ForestryOffice();
+        l.Offices.Add(office);
+        var car = l.AddForester(office);
+        car.Tile = tile - 10 * 32;
+        car.Phase = ForesterPhase.Driving;
+        car.Follow([.. Enumerable.Range(6, 11).Select(x => x * 32 + 16), .. across[11..15]]);
+        void Drive() {
+            for (int i = 0; i < 160 && !car.AtEnd; i++) {
+                l.Vehicles.PrepareSharedRoad();
+                l.DriveCar(car, 1.6, 4d / 30, (_, _) => true);
+            }
+        }
+        Drive();
+        Assert.Equal(0, car.Motion.Speed, 6);
+        var (axle, yaw) = car.Ride.Units[0];
+        var nose = axle.X + car.RearAxleOffset + 2.37;
+        var edge = MachineGuide.Tile(world.Map, tile).X - l.TileMetres / 2;
+        Assert.InRange(edge - nose, .65, .85);
+        Assert.InRange(Math.Abs(yaw), 0, .01);
+        Assert.InRange(Math.Abs(car.Ride.Steer), 0, .01);
+        truck.ReplaceRoute(across, truck.RoadRoute, 17);
+        Drive();
+        Assert.True(car.AtEnd);
+    }
+
+    [Fact]
+    public void QueuedCarsLeaveTheConfiguredBumperGapAndRestart()
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        int[] path = Enumerable.Range(3, 25).Select(x => x * 32 + 8).ToArray();
+        world.Map.BuildRoadTilePath(path[0], path[^1], RoadPaving.Asphalt);
+        var office = new ForestryOffice();
+        l.Offices.Add(office);
+        Forester Arrive(double at)
+        {
+            var car = l.AddForester(office);
+            car.Phase = ForesterPhase.Driving;
+            car.Tile = path[(int)at];
+            car.Follow(path);
+            car.Motion.Place(at);
+            l.DriveCar(car, 1.6, 0, (_, _) => true);
+            return car;
+        }
+        var leader = Arrive(10);
+        var follower = Arrive(0);
+        for (int i = 0; i < 180; i++) l.DriveCar(follower, 1.6, 4d / 30, (_, _) => true);
+        double metres = world.Map.TileWidth / WorldScale.MetresToWorld;
+        double gap = (leader.Motion.Position - follower.Motion.Position) * metres - 2 * ServiceCar.BodyHalfLength;
+        Assert.InRange(gap, world.Tuning[Tune.StandstillGap] - .05, world.Tuning[Tune.StandstillGap] + .1);
+        Assert.Equal(0, follower.Motion.Speed);
+        leader.Follow([]);
+        l.DriveCar(follower, 1.6, 4, (_, _) => true);
+        Assert.True(follower.Motion.Position > 10);
+    }
+
+    [Fact]
+    public void FourWayQueueYieldsWhenTheFirstCarsExitIsBlocked()
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        var fleet = l.Vehicles;
+        int centre = 16 * 32 + 16;
+        var office = new ForestryOffice();
+        l.Offices.Add(office);
+        foreach (int d in new[] { 1, 32 }) world.Map.BuildRoadTilePath(centre - d * 8, centre + d * 8, RoadPaving.Asphalt);
+        fleet.IsJunction = tile => tile == centre;
+        double line = VehicleSystem.CarLine(world.Map.TileWidth / WorldScale.MetresToWorld);
+        Forester Arrive(int step, double at) {
+            var car = l.AddForester(office);
+            car.Phase = ForesterPhase.Driving;
+            int[] path = Enumerable.Range(-8, 17).Select(k => centre + k * step).ToArray();
+            car.Tile = path[0];
+            car.Follow(path);
+            car.Motion.Place(at);
+            car.Tile = path[car.PathIndex];
+            return car;
+        }
+        var first = Arrive(32, 8 - line);
+        var cross = Arrive(1, 8 - line);
+        var other = Arrive(-32, 8 - line);
+        var last = Arrive(-1, 8 - line);
+        var eastQueue = Arrive(32, 9.2);
+        var westQueue = Arrive(-32, 9.2);
+        for (int i = 0; i < 100; i++) {
+            fleet.PrepareSharedRoad();
+            foreach (var car in new[] { first, cross, other, last }) l.DriveCar(car, 1.6, 4d / 30, (_, _) => true);
+        }
+        Assert.True(cross.AtEnd && last.AtEnd);
+        Assert.True(first.Motion.Position < 8 && other.Motion.Position < 8);
+        eastQueue.Follow([]);
+        westQueue.Follow([]);
+        for (int i = 0; i < 100; i++) {
+            fleet.PrepareSharedRoad();
+            l.DriveCar(first, 1.6, 4d / 30, (_, _) => true);
+            l.DriveCar(other, 1.6, 4d / 30, (_, _) => true);
+        }
+        Assert.True(first.AtEnd && other.AtEnd);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(0, 2)]
+    [InlineData(0, 3)]
+    [InlineData(2, 1)]
+    [InlineData(2, 2)]
+    [InlineData(2, 3)]
+    [InlineData(4, 1)]
+    [InlineData(4, 2)]
+    [InlineData(4, 3)]
+    public void FourSimultaneousApproachesAllClearTheJunction(int trucks, int exit)
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        var fleet = l.Vehicles;
+        fleet.TimeScale = 4;
+        var office = new ForestryOffice();
+        l.Offices.Add(office);
+        int centre = 16 * 32 + 16;
+        int[] arms = [32, 1, -32, -1];
+        foreach (int d in arms) world.Map.BuildRoadTilePath(centre, centre + d * 10, RoadPaving.Asphalt);
+        fleet.IsJunction = tile => tile == centre;
+        var cars = new List<Forester>();
+        var rigs = new List<Vehicle>();
+        for (int i = 0; i < 4; i++) {
+            int[] path = Enumerable.Range(-10, 21).Select(k => centre + (k <= 0 ? -k * arms[i] : k * arms[(i + exit) % 4])).ToArray();
+            if (i < trucks) {
+                var rig = fleet.SpawnTransit(path);
+                rig.ReplaceRoute(path, rig.RoadRoute, 10 - (exit == 2 ? VehicleSystem.StopLine : VehicleSystem.BendClearance));
+                rig.Update(0);
+                rigs.Add(rig);
+            } else {
+                var car = l.AddForester(office);
+                car.Phase = ForesterPhase.Driving;
+                car.Tile = path[0];
+                car.Follow(path);
+                car.Motion.Place(10 - (trucks > 0 && exit != 2 ? 1.75 : VehicleSystem.CarLine(world.Map.TileWidth / WorldScale.MetresToWorld)));
+                car.Tile = path[car.PathIndex];
+                cars.Add(car);
+            }
+        }
+        Span<RigBox> boxes = stackalloc RigBox[20];
+        for (int i = 0; i < 1600; i++) {
+            fleet.PrepareSharedRoad();
+            fleet.Update(1d / 30);
+            int n = 0;
+            foreach (var rig in rigs.Where(v => !v.TransitArrived)) {
+                int count = rig.RoadBoxes(boxes[n..]);
+                Assert.False(RigBox.Touch(boxes[..n], boxes.Slice(n, count)));
+                n += count;
+            }
+            foreach (var car in cars.Where(c => !c.AtEnd)) {
+                l.DriveCar(car, 1.6, 4d / 30, (_, _) => true);
+                var pose = car.Ride.Units[0];
+                boxes[n] = car.BodyAt(world.Map, pose.Axle, pose.Yaw);
+                Assert.False(RigBox.Touch(boxes[..n], boxes.Slice(n, 1)));
+                n++;
+            }
+            if (cars.All(c => c.AtEnd) && rigs.All(v => v.TransitArrived)) return;
+        }
+        Assert.Fail(string.Join(", ", rigs.Select(v => $"{v.Id} {v.RoutePosition:F2} {v.TrafficReason} {v.BlockingVehicle}").Concat(cars.Select(c => $"car {c.Motion.Position:F2}"))));
+    }
+
+    [Fact]
+    public void CarsFromTwoApproachesCrossOneAtATimeAndBothFinish()
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        var office = new ForestryOffice();
+        l.Offices.Add(office);
+        Forester Start(int[] path) {
+            world.Map.BuildRoadTilePath(path[0], path[^1], RoadPaving.Asphalt);
+            var car = l.AddForester(office);
+            car.Tile = path[0];
+            car.Phase = ForesterPhase.Driving;
+            car.Follow(path);
+            return car;
+        }
+        var a = Start(Enumerable.Range(6, 21).Select(x => x * 32 + 16).ToArray());
+        var b = Start(Enumerable.Range(6, 21).Select(y => 16 * 32 + y).ToArray());
+        for (int i = 0; i < 500 && !(a.AtEnd && b.AtEnd); i++) {
+            l.Vehicles.PrepareSharedRoad();
+            l.DriveCar(a, 1.6, 4d / 30, (_, _) => true);
+            l.DriveCar(b, 1.6, 4d / 30, (_, _) => true);
+            Assert.False(Math.Abs(a.Motion.Position - 10) < .5 && Math.Abs(b.Motion.Position - 10) < .5);
+        }
+        Assert.True(a.AtEnd && b.AtEnd);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PassengerCarCompletesPassOnlyWithClearSight(bool oncoming)
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        int[] route = Enumerable.Range(2, 28).Select(u => u * 32 + 8).ToArray();
+        world.Map.BuildRoadTilePath(route[0], route[^1], RoadPaving.Asphalt);
+        var office = new ForestryOffice();
+        l.Offices.Add(office);
+        Forester Start(int[] path) {
+            var car = l.AddForester(office);
+            car.Tile = path[0];
+            car.Phase = ForesterPhase.Driving;
+            car.Follow(path);
+            return car;
+        }
+        var slow = Start(route);
+        slow.CruiseLimit = .55;
+        var fast = Start(route);
+        var opposite = oncoming ? Start(route.Take(16).Reverse().ToArray()) : null;
+        double max = 0;
+        for (int i = 0; i < 390; i++) {
+            l.DriveCar(slow, .55, 1d / 30, (_, _) => true);
+            if (i < 155) continue;
+            if (opposite != null) l.DriveCar(opposite, 1.6, 1d / 30, (_, _) => true);
+            l.DriveCar(fast, 1.6, 1d / 30, (_, _) => true);
+            if (!oncoming) Assert.InRange(slow.Motion.Speed, .54, .56);
+            max = Math.Max(max, fast.Aside);
+            if (Math.Abs(fast.Motion.Position - slow.Motion.Position) < .24)
+                Assert.True((fast.Ride.Units[0].Axle - slow.Ride.Units[0].Axle).Length > 2.3);
+        }
+        if (oncoming) {
+            Assert.Equal(0, max);
+            Assert.True(fast.Motion.Position < slow.Motion.Position);
+        } else {
+            Assert.True(max > .95);
+            Assert.True(fast.Motion.Position > slow.Motion.Position);
+            Assert.Equal(0, fast.Aside, 2);
+        }
     }
 
     [Fact]

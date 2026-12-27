@@ -16,7 +16,7 @@ internal sealed class ForestTransport
             AreConnected = map.AreNetworkNeighbours,
             // A level crossing is kept clear like a junction: no truck enters it before its exit is free.
             IsJunction = tile => map.GetNetworkNeighbours(tile, stackalloc int[4]) > 2 || map.RailEdges(tile) != RoadEdge.None,
-            IsNarrow = tile => map.IsSkidTrail(tile) || map.IsRoadTile(tile) && map.GetRoadPaving(tile) == RoadPaving.Dirt,
+            IsNarrow = tile => map.IsSkidTrail(tile) || map.IsRoadTile(tile) && map.GetRoadPaving(tile) == RoadPaving.Dirt && !map.HasPassingWidth(tile),
             RoadRouteFactory = route => VehicleRoadRoute.Create(map, route),
             RoadRouteWorkFactory = (route, result) => VehicleRoadRoute.CreateWork(map, route, result)
         });

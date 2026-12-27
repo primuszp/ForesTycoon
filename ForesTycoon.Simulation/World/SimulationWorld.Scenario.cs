@@ -179,7 +179,7 @@ namespace ForesTycoon
                     if (Logistics.TreatmentAt(anchor) != plan) SceneProblems.Add(Logistics.Status);
                 }
             }
-            if (scenario.Roads.Count + scenario.Sawmills.Count + scenario.Depots.Count + scenario.Railways.Count == 0) yield break;
+            if (scenario.Roads.Count + scenario.PassingPlaces.Count + scenario.Sawmills.Count + scenario.Depots.Count + scenario.Railways.Count == 0) yield break;
             string status = Logistics?.Status;
             // Timber felled for a road is stacked beside it: not where a later road, trail or building of the scene goes.
             var reserved = new HashSet<int>();
@@ -223,6 +223,8 @@ namespace ForesTycoon
                 }
                 foreach (int unit in Logistics.AddRailwayWork(plan.Value)) yield return unit;
             }
+            foreach (var passing in scenario.PassingPlaces)
+                foreach (int unit in PassingPlaceWork(passing.From, passing.To, false, startingEstate: true)) yield return unit;
             if (Logistics != null) Logistics.Status = status;
         }
 

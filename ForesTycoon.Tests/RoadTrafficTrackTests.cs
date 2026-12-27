@@ -3,6 +3,22 @@ namespace ForesTycoon.Tests;
 [SpeciesBook]
 public sealed class RoadTrafficTrackTests
 {
+    // Keep the original cubic-metre benchmarks comparable across crane speeds.
+    // Only the two cycle times are fixed, all routing and motion use live code.
+    private static SimulationWorld ReferenceTrack()
+    {
+        var world = RoadTrafficTrack.Create();
+        var project = world.RuleProjectDocument;
+        foreach (var (hook, seconds) in new[] { ("loading.amount", 32), ("unloading.amount", 12) }) {
+            var graph = project.Behaviors.Graphs.Single(g => g.Kind == "logisticsTruck" && g.Hook == hook && !g.ObjectId.HasValue);
+            var divisor = graph.Nodes.Single(n => n.Operation == ForesTycoon.Rules.BehaviorOperation.Divide).B;
+            graph.Nodes.Single(n => n.Id == divisor).Value = seconds;
+        }
+        world.QueueRuleProject(project);
+        world.ExecutePendingCommands();
+        return world;
+    }
+
     [Trait("Category", "Slow")]
     [Theory]
     [InlineData(3)]
@@ -22,6 +38,30 @@ public sealed class RoadTrafficTrackTests
             world.Update(1d / 30);
         }
         Assert.All(world.Logistics.Mills, (m, i) => Assert.True(m.Received > halfway[i], $"Mill {i} stalled at {m.Received}"));
+    }
+
+    [Trait("Category", "Slow")]
+    [Theory]
+    [InlineData(12, true)]
+    [InlineData(40, true)]
+    [InlineData(12, false)]
+    [InlineData(40, false)]
+    public void RemoteReturnsLeaveRoomForOlderLoadsOnTheExpandedTrack(int count, bool reference)
+    {
+        using var world = reference ? ReferenceTrack() : RoadTrafficTrack.Create();
+        foreach (var stack in world.Logistics.Stacks) stack.Add(1000, 100000);
+        RoadTrafficTrack.Expand(world);
+        RoadTrafficTrack.AddTraffic(world, count);
+        var mills = world.Logistics.Mills;
+        // The current crane takes 100 seconds per round trip in service alone
+        // (formerly 44). Retain the original time window for the reference run.
+        int half = reference ? 900 : 1800;
+        for (int i = 0; i < half; i++) world.Update(1d / 30);
+        var halfway = mills.Select(m => m.Received).ToArray();
+        for (int i = 0; i < half; i++) world.Update(1d / 30);
+        Assert.All(mills, (m, i) => Assert.True(m.Received > halfway[i]));
+        // Keep at least the original 12-truck throughput as the queue grows.
+        Assert.True(world.DeliveredTimber >= 215 - .001, $"Delivered {world.DeliveredTimber} m³");
     }
 
     [Trait("Category", "Slow")]
@@ -103,16 +143,18 @@ public sealed class RoadTrafficTrackTests
 
     // The next truck waits behind the trailer, including at the bays.
     [Theory]
-    [InlineData(1000)]
-    [InlineData(0)] // the landings run empty and rigs stand there waiting for wood
-    public void DrawnTrucksDoNotOverlapWhileTheyQueueForTheBays(int stock)
+    [InlineData(1000, true)]
+    [InlineData(0, true)] // the landings run empty and rigs stand there waiting for wood
+    [InlineData(1000, false)]
+    [InlineData(0, false)]
+    public void DrawnTrucksDoNotOverlapWhileTheyQueueForTheBays(int stock, bool reference)
     {
-        using var world = RoadTrafficTrack.Create();
+        using var world = reference ? ReferenceTrack() : RoadTrafficTrack.Create();
         world.QueueTuning(new Dictionary<string, double> { ["VehicleTimeScale"] = 4 });
         world.ExecutePendingCommands();
         if (stock > 0) foreach (var stack in world.Logistics.Stacks) stack.Add(stock, 100000);
         RoadTrafficTrack.AddTraffic(world, 6);
-        for (int tick = 1; tick <= 4500; tick++) {
+        for (int tick = 1; tick <= (reference ? 4500 : 9000); tick++) {
             world.Update(1d / 30);
             var drawn = world.Vehicles.Where(v => v.Kinematics != null && !v.TransitArrived && !(v.DockQueued && v.TrafficReason != null)).ToArray();
             for (int i = 0; i < drawn.Length; i++)

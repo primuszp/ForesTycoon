@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace ForesTycoon.Map
 {
-    internal sealed record RoadCheckpoint(int TileId, RoadEdge Edges, RoadPaving Paving = RoadPaving.Asphalt, float Condition = 1);
+    internal sealed record RoadCheckpoint(int TileId, RoadEdge Edges, RoadPaving Paving = RoadPaving.Asphalt, float Condition = 1, bool PassingPlace = false);
     internal sealed record LockedNodeCheckpoint(int NodeId, int Height);
     internal sealed record TerrainCheckpoint(int[] Heights, RoadCheckpoint[] Roads, LockedNodeCheckpoint[] RoadHeights,
         int[] Buildings, ulong SurfaceVersion, float[] Moisture, float[] WaterDepth, int[] StandingWater, int[] RiverNodes,
@@ -16,7 +16,7 @@ namespace ForesTycoon.Map
         {
             var rivers = hydro.RiverNodeIds.OrderBy(id => id).ToArray();
             return new(nodes.Select(n => n.W).ToArray(),
-                roads.Tiles.OrderBy(id => id).Select(id => new RoadCheckpoint(id, roads.GetEdges(id), roads.GetPaving(id), roads.GetCondition(id))).ToArray(),
+                roads.Tiles.OrderBy(id => id).Select(id => new RoadCheckpoint(id, roads.GetEdges(id), roads.GetPaving(id), roads.GetCondition(id), roads.IsPassingPlace(id))).ToArray(),
                 roadSurfaceW.OrderBy(p => p.Key).Select(p => new LockedNodeCheckpoint(p.Key, p.Value)).ToArray(),
                 buildingTiles.OrderBy(id => id).ToArray(), SurfaceVersion, (float[])hydro.TileMoisture.Clone(),
                 (float[])hydro.NodeWaterDepth.Clone(), hydro.StandingWaterTileIds.OrderBy(id => id).ToArray(), rivers,
@@ -53,7 +53,8 @@ namespace ForesTycoon.Map
             foreach (var r in s.Roads)
             {
                 yield return 1; CheckpointGuard.Require(r != null && IsValidTileId(r.TileId) && roadIds.Add(r.TileId) &&
-                r.Edges != RoadEdge.None && (r.Edges & ~(RoadEdge)15) == 0 && Enum.IsDefined(r.Paving), "road edges");
+                r.Edges != RoadEdge.None && (r.Edges & ~(RoadEdge)15) == 0 && Enum.IsDefined(r.Paving) &&
+                (!r.PassingPlace || r.Paving != RoadPaving.Asphalt), "road edges");
             }
             foreach (var r in s.Roads) { yield return 1; CheckpointGuard.Unit(r.Condition, "road condition"); }
             foreach (var n in s.RoadHeights)
@@ -72,7 +73,12 @@ namespace ForesTycoon.Map
             ValidateSkidTrails(s.SkidTrails);
             for (int id = 0; id < nodes.Length; id++) { yield return 1; nodes[id].W = s.Heights[id]; }
             foreach (int id in roads.Tiles.ToArray()) { yield return 1; roads.Remove(id, (RoadEdge)15); }
-            foreach (var r in s.Roads) { yield return 1; roads.Add(r.TileId, r.Edges, r.Paving); roads.SetCondition(r.TileId, r.Condition); }
+            foreach (var r in s.Roads) {
+                yield return 1;
+                roads.Add(r.TileId, r.Edges, r.Paving);
+                roads.SetCondition(r.TileId, r.Condition);
+                if (r.PassingPlace) roads.SetPassingPlace(r.TileId, true);
+            }
             railEdges.Clear();
             roadSurfaceW.Clear(); foreach (var n in locks) { yield return 1; roadSurfaceW.Add(n.Key, n.Value); }
             buildingTiles.Clear(); buildingTiles.UnionWith(buildings);

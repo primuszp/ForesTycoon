@@ -72,7 +72,7 @@ internal sealed class RailwayRenderer : IDisposable
             if (line.WagonSpring is { } spring)
                 rear = rear with { Body = rear.Body * Matrix4.CreateTranslation(0, 0, (float)spring.Offset * WorldScale.MetresToWorld) };
             float stretch = front.Stretch;
-            if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(
+            if (!RenderDevice.ObjectVisible(
                 (front.Body.Row3.Xyz + rear.Body.Row3.Xyz) * .5f, terrain.TileWidth * 1.15f * stretch)) continue;
 
             if (stretch != requested) locomotive = car = bulk = null;
@@ -134,7 +134,7 @@ internal sealed class RailwayRenderer : IDisposable
 
     private static void Barriers(Matrix4 crossing, float closure, bool closed, double seconds, float tileWidth, RoadPaving paving)
     {
-        if (RenderDevice.Visuals?.ShadowPass != true && !RenderDevice.Visibility.SphereVisible(crossing.Row3.Xyz, tileWidth * .8f)) return;
+        if (!RenderDevice.ObjectVisible(crossing.Row3.Xyz, tileWidth * .8f)) return;
         const float metre = WorldScale.MetresToWorld;
         const float setback = 3.6f;
         float verge = Terrain.CrownWidth(paving) / (2 * metre) + .36f;

@@ -69,6 +69,14 @@ namespace ForesTycoon
             }
         }
 
+        private RoadNetworkPlan.PassingEstimate? passingPreview;
+        public void SetPassingPlacePreview(RoadNetworkPlan.PassingEstimate plan, bool remove)
+        {
+            SetRoadPreview(plan.From, plan.To, false);
+            previewRemove = remove || plan.Problem != null;
+            passingPreview = plan;
+        }
+
         public void SetRoadRepairPreview(int startTileId, int endTileId)
         {
             SetRoadPreview(startTileId, endTileId, false);
@@ -89,6 +97,7 @@ namespace ForesTycoon
         public void SetRoadPreview(Tile a, Tile b, bool remove, RoadBend bend = RoadBend.Natural)
         {
             previewTiles.Clear();
+            passingPreview = null;
             previewSurface = null;
             previewRemove = remove; previewRepair = false; previewSkidTrail = false; previewCanal = false; canalEndpoints = null;
             previewTiles.AddRange(map.BuildRoadPlan(a, b, remove, bend));
@@ -99,6 +108,7 @@ namespace ForesTycoon
             maintenanceSearch = null;
             maintenanceEndpoints = null;
             previewTiles.Clear();
+            passingPreview = null;
             canalEndpoints = null;
         }
         public int RoadPreviewCount => previewTiles.Count;

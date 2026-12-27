@@ -18,9 +18,43 @@ sealed partial class VehicleSystem
 
     private bool Narrow(int tile) => IsNarrow?.Invoke(tile) ?? RoadState?.Invoke(tile).Surface == RoadSurface.Dirt;
 
+    // Queue space already committed beyond the last narrow tile, keyed by
+    // the outgoing edge (shared across routes). Rebuilt with the claims.
+    private readonly Dictionary<(int Exit, int Previous), double> exitQueue = new();
+    private static double QueueLength(Vehicle truck) => Math.Max(Spacing, Tail(truck) +
+        ((truck.BodyGeometry.Cab.Max.X - truck.BodyGeometry.Rear) * truck.BodyGeometry.RoadScale /
+        WorldScale.MetresToWorld + truck.Spec.StandstillGap) / truck.MetresPerTile);
+
+    private bool CanJoinConvoy(Request next, Vehicle lead)
+    {
+        if (next.First == next.Last || lead.Broken || lead.RouteBlocked || waiting.ContainsKey(next.Truck)) return false;
+        int sign = Math.Sign(next.Last - next.First);
+        int exit = next.Truck.Route[next.Last], previous = next.Truck.Route[next.Last - sign];
+        int remaining = sign > 0 ? next.Truck.Route.Length - 1 - next.Last : next.Last;
+        double committed = exitQueue.GetValueOrDefault((exit, previous));
+        double room = committed + Tail(next.Truck);
+        if (remaining < room || next.Truck.TrafficLimit < next.Truck.RoutePosition + next.Gap +
+            Math.Abs(next.Last - next.First) + Tail(next.Truck) && next.Truck.Leader?.Id != next.Truck.BlockingVehicle) return false;
+        double at = VehicleRoadRoute.Directed(lead.RoutePosition, lead.Route.Length - 1, out int ahead);
+        int index = Array.IndexOf(lead.Route, exit);
+        if (index < 0 || (uint)(index - ahead) >= lead.Route.Length || lead.Route[index - ahead] != previous) return false;
+        // The leader must have room to take the follower's place beyond the exit.
+        if (lead.TrafficLimit < lead.RoutePosition + (index - at) * ahead + room) return false;
+        foreach (var other in requests) {
+            if (other.Dock || other.Inside || other.Truck == next.Truck || other.Truck == lead) continue;
+            if (other.Truck.Route[other.First] == exit) return false;
+        }
+        // Never bypass another owner (a loading bay, for example).
+        for (int i = next.First; i != next.Last + sign; i += sign)
+            if (reservations.TryGetValue(next.Truck.Route[i], out var owner) && owner != lead) return false;
+        exitQueue[(exit, previous)] = committed + QueueLength(next.Truck);
+        return true;
+    }
+
     private IEnumerable<int> ReserveRoadSpace()
     {
         requests.Clear();
+        exitQueue.Clear();
         reservations.Clear();
         loadingApproach.Clear();
         foreach (var (tile, owner) in claimedBays) reservations[tile] = owner;
@@ -59,20 +93,20 @@ sealed partial class VehicleSystem
                 continue;
             }
             if (v.LocalCargo || v.FleetOwner != null) {
-                if ((v.LocalCargo || v.FleetOwner?.Phase == TruckPhase.ToHome) && InsideBayLine(Math.Abs(at - start)))
+                // A departure held off-road by ClaimZones cannot also reserve
+                // the apron against the very truck that must clear its route.
+                bool queued = Math.Abs(at - start) <= .01 && waiting.ContainsKey(v) && v.TrafficLimit <= v.RoutePosition && !v.Broken && !v.RouteBlocked;
+                if (!queued && LeavesBay(v) && InsideBayLine(Math.Abs(at - start)))
                     requests.Add(new(v, start, start, 0, true, true));
                 double gap = Math.Abs(end - at);
                 if (gap <= 9 && v.FleetOwner?.Phase != TruckPhase.ToHome) requests.Add(new(v, end, end, gap, InsideBayLine(gap), true));
             }
             // A short wide island or junction cannot hold a full articulated truck.
-            int first = Math.Clamp((int)Math.Ceiling(sign * at - RearClearance) * sign, 0, last);
+            int first = Math.Clamp((int)Math.Ceiling(sign * at - Tail(v)) * sign, 0, last);
             while (first >= 0 && first <= last && (first - at) * sign < 4) {
                 if (Narrow(v.Route[first])) {
-                    int tail = first;
-                    for (int i = first + sign; i >= 0 && i <= last && Math.Abs(i - tail) <= 2; i += sign) {
-                        if (Narrow(v.Route[i]) || IsJunction?.Invoke(v.Route[i]) == true) tail = i;
-                        yield return 1;
-                    }
+                    int tail = SectionEnd(v.Route, first, sign, Tail(v));
+                    yield return 1 + Math.Abs(tail - first);
                     double gap = (first - at) * sign;
                     // A fresh departure one tile before the line has not entered the section.
                     bool inside = gap <= 0 || at != start && gap < StopLine - .01;
@@ -82,13 +116,11 @@ sealed partial class VehicleSystem
                 first += sign;
             }
         }
-        requests.Sort(static (a, b) => {
-            int priority = b.Inside.CompareTo(a.Inside);
-            if (priority == 0 && !a.Inside)
-                return BayOrder(a.Truck, a.Gap).CompareTo(BayOrder(b.Truck, b.Gap));
-            if (priority == 0) priority = a.Gap.CompareTo(b.Gap);
-            return priority == 0 ? a.Truck.Id.CompareTo(b.Truck.Id) : priority;
-        });
+        // A single ordering covers both docks and the road in front of them.
+        requests.Sort(static (a, b) => Priority(a).CompareTo(Priority(b)));
+        static (bool, double, bool, double, int, int) Priority(Request r) =>
+            (!r.Inside, r.Inside ? 0 : BayOrder(r.Truck, r.Gap).Wait,
+                !r.Inside && !r.Dock && r.Truck.CargoAmount <= 0, r.Gap, r.Truck.FleetOwner?.Id ?? r.Truck.Id, r.Truck.Id);
         foreach (var request in requests) {
             var (v, first, last, gap, inside, dock) = request;
             int low = Math.Min(first, last), high = Math.Max(first, last);
@@ -99,9 +131,30 @@ sealed partial class VehicleSystem
                 if (reservations.TryGetValue(v.Route[i], out var owner) && owner != v) { blocker = owner; break; }
                 yield return 1;
             }
-            if (!dock && !inside && v.TrafficLimit < v.RoutePosition + gap + Math.Abs(last - first) + RearClearance) {
+            // Adjacent doors on the same road frontage share a turning apron.
+            // A second rig may use a different road, but not the next door
+            // while a trailer is still swinging across it.
+            if (dock && !inside && first > 0 && v.FleetOwner is { Destination: >= 0 } order && ThroughBay(tile)) {
+                foreach (var (neighbour, owner) in reservations) {
+                    if (owner == v || owner.FleetOwner?.Destination != order.Destination ||
+                        owner.Route[^1] != neighbour || !Terrain.AreNetworkNeighbours(tile, neighbour)) continue;
+                    // Two approach zones may both have booked a door. The nearer
+                    // driver clears the apron first, with a stable tie break.
+                    double remaining = owner.Route.Length - 1 - VehicleRoadRoute.Directed(owner.RoutePosition, owner.Route.Length - 1, out _);
+                    if (remaining > gap || remaining == gap && owner.Id > v.Id) continue;
+                    blocker = owner;
+                    break;
+                }
+            }
+            bool convoy = blocker != null && !dock && !inside && CanJoinConvoy(request, blocker);
+            if (convoy) continue; // Keep the leader's claim. Following and clearance still cap this truck.
+            if (!dock && !inside && v.TrafficLimit < v.RoutePosition + gap + Math.Abs(last - first) + Tail(v)) {
                 Limit(v, gap - StopLine, "A szűkület kijárata foglalt", tile);
                 continue;
+            }
+            if (!dock && first != last && (inside || blocker == null)) {
+                var key = (v.Route[last], v.Route[last - Math.Sign(last - first)]);
+                exitQueue[key] = exitQueue.GetValueOrDefault(key) + QueueLength(v);
             }
             bool noSpace = dock && gap > 0 && NoSpace(v);
             bool machine = dock && !inside && ForwarderAt?.Invoke(tile) == true;

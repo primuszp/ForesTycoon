@@ -15,7 +15,8 @@ namespace ForesTycoon
         RepairSeconds, FieldRepairRelief, RepairBaseCost, RepairWearCost, ServicePerSecond, ServiceCostPerWear,
         AsphaltBuild, MacadamBuild, RoadRepairShare, TrailCost,
         SkidTrailOvergrowYears,
-        EmptyMass, TimberDensity, Power, MaxTractiveForce, Drivetrain, Braking, DragArea,
+        EmptyMass, TimberDensity, Power, MaxTractiveForce, Drivetrain, Braking,
+        StandstillGap, FollowingTime, FollowingAcceleration, ComfortableBraking, LateralAcceleration, DragArea,
         RollingAsphalt, RollingGravel, RollingDirt, RoughnessRolling, FuelPerKilowattHour, IdleFuelPerHour,
         TimberPriceFactor, CreditLimit,
         AsphaltWeather, AsphaltRainWeather, MacadamWeather, MacadamRainWeather,
@@ -152,6 +153,11 @@ namespace ForesTycoon
             new(Tune.MaxTractiveForce, "vehicle.motion", "Legnagyobb vonóerő", "N", TruckSpec.Default.MaxTractiveForce, 10000, 600000),
             new(Tune.Drivetrain, "vehicle.motion", "Hajtáslánc hatásfoka", "1", TruckSpec.Default.Drivetrain, 0.3, 1),
             new(Tune.Braking, "vehicle.motion", "Fékező lassulás", "m/s²", TruckSpec.Default.Braking, 0.3, 10),
+            new(Tune.StandstillGap, "vehicle.motion", "Állóhelyzeti rés", "m", TruckSpec.Default.StandstillGap, .1, 15),
+            new(Tune.FollowingTime, "vehicle.motion", "Követési idő", "s", 1.7, .1, 10),
+            new(Tune.FollowingAcceleration, "vehicle.motion", "Kívánt gyorsulás követéskor", "m/s²", .3, .05, 5),
+            new(Tune.ComfortableBraking, "vehicle.motion", "Kényelmes lassulás", "m/s²", TruckSpec.Default.ComfortableBraking, .1, 10),
+            new(Tune.LateralAcceleration, "vehicle.motion", "Megengedett oldalgyorsulás", "m/s²", TruckSpec.Default.LateralAcceleration, .1, 6),
             new(Tune.DragArea, "vehicle.resistance", "Légellenállási felület", "m²", TruckSpec.Default.DragArea, 0, 30),
             new(Tune.RollingAsphalt, "vehicle.resistance", "Aszfalt Crr", "1", VehicleDynamics.DefaultRollingAsphalt, 0, 0.3),
             new(Tune.RollingGravel, "vehicle.resistance", "Makadám Crr", "1", VehicleDynamics.DefaultRollingGravel, 0, 0.3),
@@ -357,6 +363,8 @@ namespace ForesTycoon
         private TruckSpec BuildTruck() => new(F(Tune.EmptyMass), F(Tune.Power), F(Tune.MaxTractiveForce), F(Tune.DragArea), F(Tune.Drivetrain),
             F(Tune.TimberDensity), F(Tune.FuelPerKilowattHour), F(Tune.IdleFuelPerHour), F(Tune.Braking))
         {
+            StandstillGap = F(Tune.StandstillGap), FollowingTime = F(Tune.FollowingTime), FollowingAcceleration = F(Tune.FollowingAcceleration),
+            ComfortableBraking = Math.Min(F(Tune.ComfortableBraking), F(Tune.Braking)), LateralAcceleration = F(Tune.LateralAcceleration),
             RollingAsphalt = F(Tune.RollingAsphalt), RollingGravel = F(Tune.RollingGravel), RollingDirt = F(Tune.RollingDirt),
             RoughnessRolling = F(Tune.RoughnessRolling), Rules = vehicleRules, Geometry = VehicleGeometryProfiles.Truck(this),
             ModelBinding = VehicleGeometryProfiles.TruckBinding(this)

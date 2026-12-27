@@ -24,6 +24,11 @@ namespace ForesTycoon
         internal static TruckSpec Default { get; } = new();
         internal VehicleRuleProgram Rules { get; init; }
         internal VehicleRuleProgram Responses => Rules ?? VehicleRuleProgram.Default;
+        internal float StandstillGap { get; init; } = 2;
+        internal float FollowingTime { get; init; } = 1.7f;
+        internal float FollowingAcceleration { get; init; } = .3f;
+        internal float ComfortableBraking { get; init; } = 2;
+        internal float LateralAcceleration { get; init; } = 2;
         internal float RollingAsphalt { get; init; } = VehicleDynamics.DefaultRollingAsphalt;
         internal float RollingGravel { get; init; } = VehicleDynamics.DefaultRollingGravel;
         internal float RollingDirt { get; init; } = VehicleDynamics.DefaultRollingDirt;
@@ -124,6 +129,38 @@ namespace ForesTycoon
                 if (AvailableForce(spec, mid) > Resistance(spec, mass, mid, grade, surface, roughness)) lo = mid; else hi = mid;
             }
             return lo;
+        }
+
+        // A Dijkstra edge has no entry speed or incoming heading. Estimate its steady straight-line time.
+        internal static double SegmentTime(TruckSpec spec, double metres, float grade, RoadSurface surface,
+            float damage, float cargo, float capacity, double remaining)
+        {
+            double fill = capacity > 0 ? Math.Clamp(cargo / capacity, 0, 1) : 0;
+            double cruise = spec.Responses.Evaluate(VehicleResponse.RouteSpeed, [1.5, grade, fill, 0]);
+            double target = spec.Responses.Evaluate(VehicleResponse.TargetSpeed,
+                [cruise * SurfacePace(surface), damage, spec.Braking, metres, remaining]);
+            float speed = (float)(target * metres);
+            float mass = Mass(spec, cargo);
+            if (AvailableForce(spec, speed) < Resistance(spec, mass, speed, grade, surface, damage))
+                speed = BalanceSpeed(spec, mass, grade, surface, damage);
+            return speed > 0 ? Math.Min(1e6, metres / speed) : 1e6;
+        }
+
+        internal static double DesiredGap(TruckSpec spec, double speed, double leaderSpeed)
+        {
+            double divisor = 2 * Math.Sqrt(spec.FollowingAcceleration * Math.Min(spec.Braking, spec.ComfortableBraking));
+            if (!(divisor > 0) || !double.IsFinite(divisor)) return double.PositiveInfinity;
+            return spec.StandstillGap + Math.Max(0, speed * spec.FollowingTime + speed * (speed - leaderSpeed) / divisor);
+        }
+
+        // IDM supplies a speed request only. Step still owns the brakes, traction and fuel.
+        internal static double FollowingTarget(TruckSpec spec, double speed, double target, double gap, double leaderSpeed, double dt)
+        {
+            if (!(gap > 0 && target > 0) || !double.IsFinite(gap) || !double.IsFinite(target)) return 0;
+            double ratio = speed / target;
+            double need = DesiredGap(spec, speed, leaderSpeed) / gap;
+            double acceleration = spec.FollowingAcceleration * (1 - ratio * ratio * ratio * ratio - need * need);
+            return double.IsFinite(acceleration) ? Math.Clamp(speed + dt * acceleration, 0, target) : 0;
         }
 
         /// <summary>One integration step toward <paramref name="target"/> speed; returns the new speed and the fuel burnt.</summary>
