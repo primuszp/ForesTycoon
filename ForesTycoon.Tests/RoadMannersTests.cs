@@ -90,6 +90,23 @@ public sealed class RoadMannersTests
     }
 
     [Fact]
+    public void ATruckKeepsToTheSideForARigStillTurningAtItsDoor()
+    {
+        var s = Build();
+        // The door is on the side road, five tiles beyond the junction, and not on the other truck's route.
+        int[] haul = Cross[1..12];
+        var turning = s.Fleet.SpawnLogistics(haul, [haul[0]], haul[^1]);
+        turning.Load(1);
+        turning.TransportState = VehicleTransportState.Hauling;
+        for (int i = 0; i < 1500 && turning.Kinematics?.Turning != true; i++) s.Fleet.Update(1d / 30);
+        Assert.Equal(VehicleTransportState.Returning, turning.TransportState);
+        var approaching = s.Fleet.SpawnTransit(Road[6..]);
+        s.Fleet.Update(1d / 30);
+        Assert.True(turning.Kinematics.Turning);
+        Assert.True(approaching.Meeting > .5, $"meeting {approaching.Meeting}");
+    }
+
+    [Fact]
     public void OncomingTrucksMoveApartOnMacadamAndReturnToTheMiddle()
     {
         var s = Build();

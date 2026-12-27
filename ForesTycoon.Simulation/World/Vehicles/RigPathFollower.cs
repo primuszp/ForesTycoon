@@ -131,7 +131,8 @@ internal sealed partial class RigPathFollower
             // Short departures and sharp bends need time to steer. Without this, a fast machine travels a
             // complete turning radius before its steering actuator can reach the requested angle.
             double turnSpeed = Math.Abs(curvature) > 1e-5 ? Math.Sqrt(1.2 / Math.Abs(curvature)) : speed;
-            double actualSpeed = Math.Min(speed, turnSpeed) * Math.Clamp(alignment, .1, 1);
+            // Limit the speed, never scale it: the caller starts the next step from the applied speed.
+            double actualSpeed = Math.Min(speed, turnSpeed * Math.Clamp(alignment, .1, 1));
             double command = Rig.SteeringCommand(actualSpeed * h, curvature);
             // Construction clears the complete network cell, including its verge. Keep the reference axle
             // within that corridor after reserving half the track width; long rigs still can reject tight turns.

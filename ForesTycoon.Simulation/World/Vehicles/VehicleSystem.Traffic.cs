@@ -206,6 +206,11 @@ sealed partial class VehicleSystem
             }
         if (entries.Count > 0) foreach (int unit in ProtectSharedRoad()) yield return unit;
         foreach (int unit in ReserveRoadSpace()) yield return unit;
+        // Nobody gives way to a driver who has to stop at the line anyway.
+        if (IsJunction != null)
+            foreach (var (tile, index) in trafficIndex) if (IsJunction(tile)) crossings.Add((tile, index));
+        foreach (int unit in StopAtBlockedExits()) yield return unit;
+        crossings.Clear();
         foreach (var (tile, index) in trafficIndex) {
             var group = traffic[index];
             bool junction = false;
@@ -219,9 +224,10 @@ sealed partial class VehicleSystem
                     if (a.From == b.To && a.To == b.From && !a.Corner) continue;
                     junction = true;
                     // A driver still outside its reserved group cannot also
-                    // block the winner at a later bend in that same group.
+                    // block the winner at a later bend in that same group, nor
+                    // from its curb when the winner leaves by another road.
                     if (!waiting.ContainsKey(a.Truck) && waiting.TryGetValue(b.Truck, out double gate) &&
-                        b.Distance > gate + .01) continue;
+                        (b.Distance > gate + .01 || a.To != b.From && b.Distance >= JunctionLine(b.Truck) - .01)) continue;
                     // Oncoming rigs share the centre arc until they reach the straight verge.
                     bool bend = (a.Corner || b.Corner) && (a.From == b.To || a.To == b.From);
                     if (b.Distance < -ExitLine(b.Truck, bend)) continue;
@@ -237,14 +243,7 @@ sealed partial class VehicleSystem
             }
             if (junction) crossings.Add((tile, index));
         }
-        // A later bend can stop a rig before it clears an earlier junction.
-        foreach (var (tile, index) in crossings) {
-            foreach (var a in traffic[index]) {
-                if (a.From >= 0 && a.To >= 0 && a.Distance >= a.StopAt(false) - .01 && !ExitFree(a))
-                    Limit(a.Truck, a.Distance - a.StopAt(false), "A kijárat foglalt", tile);
-                yield return 1;
-            }
-        }
+        foreach (int unit in StopAtBlockedExits()) yield return unit;
         // A rig held on its apron still has the incoming pose until the outgoing leg begins.
         foreach (var v in vehicles)
             if (v.LocalCargo && v.Route.Length > 1 && v.RoutePosition % (v.Route.Length - 1) == 0 &&
@@ -254,6 +253,22 @@ sealed partial class VehicleSystem
     }
 
     private readonly List<(int Tile, int Index)> crossings = new();
+
+    // A later bend can stop a rig before it clears an earlier junction, whatever order the tiles come in.
+    private IEnumerable<int> StopAtBlockedExits()
+    {
+        for (bool changed = true; changed;) {
+            changed = false;
+            foreach (var (tile, index) in crossings)
+                foreach (var a in traffic[index]) {
+                    double before = a.Truck.TrafficLimit;
+                    if (a.From >= 0 && a.To >= 0 && a.Distance >= a.StopAt(false) - .01 && !ExitFree(a))
+                        Limit(a.Truck, a.Distance - a.StopAt(false), "A kijárat foglalt", tile);
+                    changed |= a.Truck.TrafficLimit < before;
+                    yield return 1;
+                }
+        }
+    }
 
     private static bool SameLevel(Approach a, Approach b)
     {

@@ -51,6 +51,24 @@ sealed partial class VehicleSystem
         return true;
     }
 
+    // Adjacent doors on the same road frontage share a turning apron.
+    // A second rig may use a different road, but not the next door
+    // while a trailer is still swinging across it.
+    private Vehicle NextDoorOwner(Vehicle v, int door, Dictionary<int, Vehicle> owners, double gap = double.PositiveInfinity, bool inboundOnly = false)
+    {
+        if (v.FleetOwner is not { Destination: >= 0 } order || !ThroughBay(door)) return null;
+        foreach (var (neighbour, owner) in owners) {
+            if (owner == v || owner.FleetOwner?.Destination != order.Destination || owner.Route[^1] != neighbour ||
+                inboundOnly && owner.TransportState != VehicleTransportState.Hauling || !Terrain.AreNetworkNeighbours(door, neighbour)) continue;
+            // Two approach zones may both have booked a door. The nearer
+            // driver clears the apron first, with a stable tie break.
+            double remaining = owner.Route.Length - 1 - VehicleRoadRoute.Directed(owner.RoutePosition, owner.Route.Length - 1, out _);
+            if (remaining > gap || remaining == gap && owner.Id > v.Id) continue;
+            return owner;
+        }
+        return null;
+    }
+
     private IEnumerable<int> ReserveRoadSpace()
     {
         requests.Clear();
@@ -131,21 +149,7 @@ sealed partial class VehicleSystem
                 if (reservations.TryGetValue(v.Route[i], out var owner) && owner != v) { blocker = owner; break; }
                 yield return 1;
             }
-            // Adjacent doors on the same road frontage share a turning apron.
-            // A second rig may use a different road, but not the next door
-            // while a trailer is still swinging across it.
-            if (dock && !inside && first > 0 && v.FleetOwner is { Destination: >= 0 } order && ThroughBay(tile)) {
-                foreach (var (neighbour, owner) in reservations) {
-                    if (owner == v || owner.FleetOwner?.Destination != order.Destination ||
-                        owner.Route[^1] != neighbour || !Terrain.AreNetworkNeighbours(tile, neighbour)) continue;
-                    // Two approach zones may both have booked a door. The nearer
-                    // driver clears the apron first, with a stable tie break.
-                    double remaining = owner.Route.Length - 1 - VehicleRoadRoute.Directed(owner.RoutePosition, owner.Route.Length - 1, out _);
-                    if (remaining > gap || remaining == gap && owner.Id > v.Id) continue;
-                    blocker = owner;
-                    break;
-                }
-            }
+            if (dock && !inside && first > 0) blocker = NextDoorOwner(v, tile, reservations, gap) ?? blocker;
             bool convoy = blocker != null && !dock && !inside && CanJoinConvoy(request, blocker);
             if (convoy) continue; // Keep the leader's claim. Following and clearance still cap this truck.
             if (!dock && !inside && v.TrafficLimit < v.RoutePosition + gap + Math.Abs(last - first) + Tail(v)) {

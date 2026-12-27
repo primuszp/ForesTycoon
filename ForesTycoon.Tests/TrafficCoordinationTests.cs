@@ -154,6 +154,55 @@ public sealed class TrafficCoordinationTests
         Assert.True(double.IsPositiveInfinity(fleet.SharedRoadSpace(car, car.Path, 0)));
     }
 
+    // Both turn at the same junction. The one arriving from the full exit never touches the leg where the other stands.
+    [Fact]
+    public void ATruckHeldAtTheCurbLetsTheOneFromItsExitTurnFirst()
+    {
+        var (map, fleet) = Build();
+        int centre = Path[10];
+        map.BuildRoadTilePath(Path[0], Path[^1], RoadPaving.Asphalt);
+        map.BuildRoadTilePath(centre, centre + 8, RoadPaving.Asphalt);
+        fleet.IsJunction = tile => tile == centre;
+        int[] exit = Enumerable.Range(1, 8).Select(i => centre + i).ToArray();
+        var held = fleet.SpawnTransit([.. Path[..11], .. exit]);
+        held.ReplaceRoute(held.Route, held.RoadRoute, 8.95);
+        held.TrafficWait = 100;
+        var queue = fleet.SpawnTransit([.. Path[..11], .. exit]);
+        queue.ReplaceRoute(queue.Route, queue.RoadRoute, 13);
+        queue.Broken = true;
+        var turning = fleet.SpawnTransit([.. exit.Reverse(), .. Path[10..]]);
+        turning.ReplaceRoute(turning.Route, turning.RoadRoute, 5);
+        for (int i = 0; i < 900; i++) fleet.Update(1d / 30);
+        Assert.True(held.RoutePosition < 9.1, $"held {held.RoutePosition:F2}");
+        Assert.True(turning.RoutePosition > 10, $"turning {turning.RoutePosition:F2} '{turning.TrafficReason}'");
+    }
+
+    // The truck stands at the curb because a queue fills its exit. The queue may in turn depend on the oncoming cars.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OncomingCarPassesATruckHeldAtTheCurbByAQueueBeyondTheBend(bool queued)
+    {
+        var (map, fleet) = Build();
+        int centre = Path[10];
+        map.BuildRoadTilePath(centre, centre + 6, RoadPaving.Asphalt);
+        fleet.IsJunction = tile => tile == centre;
+        int[] exit = Enumerable.Range(1, 6).Select(i => centre + i).ToArray();
+        var truck = fleet.SpawnTransit([.. Path[..11], .. exit]);
+        truck.ReplaceRoute(truck.Route, truck.RoadRoute, 8.95);
+        truck.TrafficWait = 100;
+        var car = new Forester { Id = 1, Tile = Path[14] };
+        car.Follow(Path[..15].Reverse().ToArray());
+        car.Motion.Place(4 - VehicleSystem.CarLine(map.TileWidth / WorldScale.MetresToWorld));
+        car.Tile = car.Path[car.PathIndex];
+        var queue = new Forester { Id = 2, Tile = exit[1] };
+        queue.Follow([centre, .. exit]);
+        queue.Motion.Place(2.3);
+        fleet.CarsOnRoad = () => queued ? [(car, 1), (queue, 1)] : [(car, 1)];
+        fleet.PrepareSharedRoad();
+        Assert.Equal(queued, double.IsPositiveInfinity(fleet.SharedRoadSpace(car, car.Path, car.Motion.Position)));
+    }
+
     [Fact]
     public void QueuedCarKeepsTrailerSpaceEvenWhenAnotherTruckHasPriority()
     {
@@ -255,6 +304,75 @@ public sealed class TrafficCoordinationTests
         }
         Assert.True(paired);
         Assert.True(lead.TransitArrived && tail.TransitArrived);
+    }
+
+    // Doors 14 and 15 share an apron. A rig must not stop in the bend for the next door:
+    // the truck passing that door needs the same bend before the door can clear.
+    [Theory]
+    [InlineData(2.0, false)]
+    [InlineData(3.0, true)]
+    public void AdjacentDoorIsPartOfTheBendReservation(double position, bool insideBend)
+    {
+        var (map, fleet) = Build();
+        int centre = Path[10];
+        map.BuildRoadTilePath(centre - 5, centre, RoadPaving.Asphalt);
+        fleet.IsJunction = tile => tile == centre;
+        var side = Enumerable.Range(centre - 5, 6).ToArray();
+        Vehicle Haul(int[] route) {
+            var v = fleet.SpawnLogistics(route, [77], route[^1]);
+            v.FleetOwner = new FleetTruck { Id = v.Id, Vehicle = v, Destination = 500, Phase = TruckPhase.Working };
+            v.TransportState = VehicleTransportState.Hauling;
+            return v;
+        }
+        var neighbour = Haul(Path[15..].Reverse().ToArray());
+        neighbour.ReplaceRoute(neighbour.Route, neighbour.RoadRoute, neighbour.Route.Length - 1);
+        neighbour.Update(0);
+        if (insideBend) neighbour.TransportState = VehicleTransportState.Returning;
+        else {
+            neighbour.Load(10);
+            neighbour.BeginUnloading();
+        }
+        var inbound = Haul([.. side, .. Path[11..15]]);
+        inbound.Load(10);
+        inbound.ReplaceRoute(inbound.Route, inbound.RoadRoute, position);
+        inbound.Update(0);
+        // Already past both doors, on its way out through the same bend.
+        var passing = fleet.SpawnTransit([.. Path[10..19].Reverse(), .. side[..^1].Reverse()]);
+        passing.ReplaceRoute(passing.Route, passing.RoadRoute, 5);
+        passing.Update(0);
+        Assert.True(fleet.ThroughBay(Path[14]));
+        fleet.Update(1d / 30);
+        if (insideBend) {
+            Assert.True(neighbour.DockQueued);
+            Assert.True(inbound.TrafficLimit > 5 + VehicleSystem.BendClearance, inbound.TrafficReason);
+        } else {
+            Assert.True(inbound.TrafficLimit <= 5 - VehicleSystem.BendClearance + .01, $"{inbound.TrafficLimit} {inbound.TrafficReason}");
+            Assert.True(passing.TrafficLimit > 8, passing.TrafficReason);
+        }
+    }
+
+    // The bend slowdown must not feed back into the next step: a driver who stopped
+    // half way round behind a queue crept on at walking pace and held the junction for minutes.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    public void ATruckStoppedInABendPullsAwayBehindAQueue(int pace)
+    {
+        var (map, fleet) = Build();
+        fleet.TimeScale = pace;
+        int centre = Path[10];
+        map.BuildRoadTilePath(centre - 5, centre, RoadPaving.Asphalt);
+        int[] route = [.. Enumerable.Range(centre - 5, 6), .. Path[11..]];
+        var truck = fleet.SpawnTransit(route);
+        for (int i = 0; i < 3000 && truck.RoutePosition < 5; i++) fleet.Update(1d / 30);
+        truck.Hold();
+        var queue = fleet.SpawnTransit(route);
+        queue.ReplaceRoute(queue.Route, queue.RoadRoute, 11);
+        queue.Broken = true;
+        int seconds = 0;
+        for (; seconds < 60 && truck.RoutePosition < 7; seconds++)
+            for (int i = 0; i < 30 / pace; i++) fleet.Update(1d / 30);
+        Assert.True(truck.RoutePosition >= 7, $"{truck.RoutePosition} {truck.CurrentSpeed} {truck.TrafficReason}");
     }
 
     [Fact]

@@ -83,6 +83,12 @@ sealed partial class VehicleSystem
             double at = VehicleRoadRoute.Directed(truck.RoutePosition, truck.Route.Length - 1, out int sign);
             Add(truck, truck.Route, at, sign, truck.TrafficWait, truck.CargoAmount > 0, 0, truck.Id);
         }
+        // A truck held at the curb by a queue beyond its bend is not in the junction yet:
+        // that queue may itself be waiting for the drivers it would hold up.
+        for (int i = 0; i < entries.Count; i++)
+            if (entries[i] is { Wide: true, Inside: true, Driver: Vehicle { RoadRoute: not null, CurrentSpeed: < .001 } held } entry &&
+                entry.Gap >= JunctionLine(held) - .01 && QueueAcrossExit(entry))
+                entries[i] = entry with { Inside = false, Wait = -1 };
         // A queue can outlast the first right-of-way decision. Protect the swing
         // of every approaching turn into that queue, even behind another winner.
         for (int i = 0; i < entries.Count; i++) {
@@ -167,10 +173,10 @@ sealed partial class VehicleSystem
                 progress = fraction;
                 length = ServiceCar.TruckLength;
             } else continue;
-            double room = ServiceCar.ExitRoom + (Terrain == null ? length + ServiceCar.FollowingGap :
+            double room = (entry.Driver is Vehicle rig ? ExitLine(rig) : ServiceCar.ExitRoom) + (Terrain == null ? length + ServiceCar.FollowingGap :
                 CarSpacing(Terrain.TileWidth / WorldScale.MetresToWorld, driver as Vehicle, 0));
-            for (int i = entry.First; i + 1 < entry.Path.Length && i + progress - entry.First < room; i++)
-                if (from == entry.Path[i] && to == entry.Path[i + 1]) return true;
+            for (int i = entry.First; (uint)(i + entry.Sign) < entry.Path.Length && Math.Abs(i - entry.First) + progress < room; i += entry.Sign)
+                if (from == entry.Path[i] && to == entry.Path[i + entry.Sign]) return true;
         }
         return false;
     }

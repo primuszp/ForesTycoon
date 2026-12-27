@@ -255,10 +255,11 @@ sealed partial class VehicleSystem
             if (Terrain.PassingAxis(tile - i * step) != step || Terrain.PassingAxis(tile + i * step) != step) return false;
         return true;
     }
-    private void ProtectTurn(Vehicle v, double dt)
+    /// <summary>Whether this rig has to turn round first; its swept arc is then checked here.</summary>
+    private bool ProtectTurn(Vehicle v, double dt)
     {
         if (!v.LocalCargo || !OnRoad(v) || v.Transit || Transferring(v) || v.Broken ||
-            v.Route.Length < 2 || v.RoutePosition % (v.Route.Length - 1) != 0 || v.TrafficLimit <= v.RoutePosition) return;
+            v.Route.Length < 2 || v.RoutePosition % (v.Route.Length - 1) != 0 || v.TrafficLimit <= v.RoutePosition) return false;
         int dock = (int)VehicleRoadRoute.Directed(v.RoutePosition, v.Route.Length - 1, out _);
         bool through = ThroughBay(v.Route[dock]);
         var origin = v.GuidePoint(v.RoutePosition);
@@ -266,7 +267,7 @@ sealed partial class VehicleSystem
         double yaw = Math.Atan2(delta.Y, delta.X);
         var front = v.Kinematics.Units[0];
         bool turning = v.Kinematics.Turning;
-        if (!v.Kinematics.NeedsTurn(yaw)) return;
+        if (!v.Kinematics.NeedsTurn(yaw)) return false;
         int count = 0, boxesPerPose = 0;
         Span<RigBox> road = stackalloc RigBox[MaxRigBoxes];
         foreach (var other in vehicles) {
@@ -281,7 +282,7 @@ sealed partial class VehicleSystem
                     (other.Kinematics.Units[0].Axle - other.LanePoint(0)).Length < 1))) {
                 Limit(v, 0, RigWait, -1, other);
                 v.DockQueued = true;
-                return;
+                return true;
             }
             // A bay claim can change for one step even after departure.
             // A rig already on the road still occupies the turning arc.
@@ -303,7 +304,7 @@ sealed partial class VehicleSystem
             if (!turning && RigBox.Touch(sweep, road[..other.RoadBoxes(road)])) {
                 Limit(v, 0, RigWait, -1, other);
                 v.DockQueued = true;
-                return;
+                return true;
             }
             if (turning && !Transferring(other) && !other.Kinematics.Turning) {
                 // A neighbouring bay can reopen while the first rig is still
@@ -327,22 +328,25 @@ sealed partial class VehicleSystem
                     int next = Math.Min(count, 3 * boxesPerPose);
                     if (other.CurrentSpeed > .01 && RigBox.Touch(sweep[..next], road[..other.RoadBoxes(road)])) {
                         Limit(v, 0, RigWait, -1, other);
-                        return;
+                        return true;
                     }
                     CheckPair(other, v, sweep, dt);
                 }
             }
         }
+        return true;
     }
 
     private IEnumerable<int> CheckClearance(double dt)
     {
         foreach (var v in vehicles) {
             ProtectManoeuvre(v, dt);
-            ProtectTurn(v, dt);
+            bool turnsFirst = ProtectTurn(v, dt);
             if (v.Correction != null && OnRoad(v)) { ProtectCorrection(v, dt); continue; }
             if (v.Kinematics?.Turning == true || !OnRoad(v) || v.Broken || v.RouteBlocked || Transferring(v) || v.TrafficLimit <= v.RoutePosition) continue;
             CheckCarClearance(v, dt);
+            // Sliding the unturned rig along its route would hit traffic that the real arc misses.
+            if (turnsFirst) continue;
             foreach (var other in vehicles) {
                 if (other == v || !OnRoad(other)) continue;
                 if ((other.Kinematics.Units[0].Axle - v.Kinematics.Units[0].Axle).Length > (4 + v.CurrentSpeed * dt) * v.MetresPerTile) continue;

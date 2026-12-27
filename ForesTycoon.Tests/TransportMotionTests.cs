@@ -288,6 +288,43 @@ public sealed class TransportMotionTests
     }
 
     [Fact]
+    public void CarBehindOneWaitingToTurnBackDrivesPastAndFreesTheTurn()
+    {
+        using var world = Flat();
+        var l = world.Logistics;
+        int[] path = Enumerable.Range(4, 22).Select(x => x * 32 + 8).ToArray();
+        world.Map.BuildRoadTilePath(path[0], path[^1], RoadPaving.Asphalt);
+        var office = new ForestryOffice();
+        l.Offices.Add(office);
+        var follower = l.AddForester(office);
+        follower.Phase = ForesterPhase.Returning;
+        follower.Tile = path[0];
+        follower.Follow(path);
+        while (follower.Motion.Position < 5.6) l.DriveCar(follower, 1.6, 1d / 30, (_, _) => true);
+
+        // The other car finishes a job on the opposite shoulder and has to turn round to go home.
+        var turning = l.AddForester(office);
+        turning.Phase = ForesterPhase.Driving;
+        turning.Job = new ForesterJob();
+        turning.Tile = path[^1];
+        turning.Follow(path[6..].Reverse().ToArray());
+        l.DriveCar(turning, 1.6, 60, (_, _) => true);
+        Assert.True(turning.AtEnd);
+        turning.Job = null;
+        turning.Phase = ForesterPhase.Returning;
+        turning.Follow(path[6..]);
+
+        for (int i = 0; i < 1800 && turning.Motion.Position < 2; i++) {
+            l.DriveCar(turning, 1.6, 1d / 30, (_, _) => true);
+            l.DriveCar(follower, 1.6, 1d / 30, (_, _) => true);
+            var a = turning.Ride.Units[0];
+            var b = follower.Ride.Units[0];
+            Assert.False(turning.BodyAt(world.Map, a.Axle, a.Yaw).Touches(follower.BodyAt(world.Map, b.Axle, b.Yaw)));
+        }
+        Assert.True(turning.Motion.Position >= 2, $"turning {turning.Motion.Position}, follower {follower.Motion.Position}");
+    }
+
+    [Fact]
     public void TruckBrakesProgressivelyForAKnownStopLine()
     {
         using var world = Flat();

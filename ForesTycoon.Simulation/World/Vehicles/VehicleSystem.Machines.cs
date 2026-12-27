@@ -37,6 +37,12 @@ sealed partial class VehicleSystem
                     if (approach.Truck != truck && Math.Abs(approach.Distance) < 6)
                         nearest = Math.Min(nearest, (Axle(approach.Truck) - here).Length);
             }
+            // A rig turning at its door is missing from that index, but it will be on this road next.
+            foreach (var other in vehicles) {
+                if (other == truck || !other.LocalCargo || other.Kinematics?.Turning != true) continue;
+                for (int i = Math.Max(0, (int)at - 5); i <= Math.Min(truck.Route.Length - 1, (int)at + 5); i++)
+                    if (Array.IndexOf(other.Route, truck.Route[i]) >= 0) { nearest = Math.Min(nearest, (Axle(other) - here).Length); break; }
+            }
             foreach (var car in cars) nearest = Math.Min(nearest, (car - here).Length);
             if (Machines != null) foreach (var machine in Machines)
                 if (!machine.InYard && machine.Kinematics != null) nearest = Math.Min(nearest, (machine.Kinematics.Units[0].Axle - here).Length);

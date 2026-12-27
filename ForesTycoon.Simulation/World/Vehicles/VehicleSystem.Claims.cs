@@ -103,8 +103,9 @@ sealed partial class VehicleSystem
                 hold.Blocker.Driver is Forester car && holds.TryGetValue(car, out var queue) &&
                 queue.Blocker.Driver == car && p.First - p.At >= TurnLine(p.Truck) - .01)
                 p.Yielding = true;
-            // Already past the entrance: it can only be let out.
-            if (p.First >= 0 && !p.Yielding && p.At > p.Gate + (p.Gate == 0 ? 1e-5 : .01)) Claim(p);
+            // Already past the entrance: it can only be let out. One standing at the curb is not in yet:
+            // its exit may stay full until the truck it would hold up has gone.
+            if (p.First >= 0 && !p.Yielding && !HeldAtCurb(p) && p.At > p.Gate + (p.Gate == 0 ? 1e-5 : .01)) Claim(p);
             yield return 1;
         }
         // A queue of empty trucks still parked at the mill must not reserve the
@@ -132,8 +133,8 @@ sealed partial class VehicleSystem
         }
         // A rig still standing in its bay makes room for the one working there or leaving the road.
         foreach (var p in passages)
-            if (waiting.ContainsKey(p.Truck) && p.At <= .01 && LeavesBay(p.Truck) &&
-                (claimedBays.TryGetValue(p.Tile(0), out var owner) | usedBays.Contains(p.Tile(0)))) {
+            if (p.At <= .01 && LeavesBay(p.Truck) && (InboundNextDoor(p) is {} owner ||
+                waiting.ContainsKey(p.Truck) && (claimedBays.TryGetValue(p.Tile(0), out owner) | usedBays.Contains(p.Tile(0))))) {
                 Limit(p.Truck, 0, "Rakodóra vár", p.Tile(0), owner);
                 p.Truck.DockQueued = true;
             }
@@ -191,26 +192,36 @@ sealed partial class VehicleSystem
         if (p.First >= 0 && NeedsBay(p.Truck) && p.Room >= p.Last - BayLine - 1e-6 && p.Clear > p.Room + 1e-6) p.Bay = true;
     }
 
-    private bool OpposingTurn(ZonePass p)
+    private bool HeldAtCurb(ZonePass p) => p.Truck.CurrentSpeed < .001 && p.First == p.Final && p.First < p.Last &&
+        p.First - p.At >= JunctionLine(p.Truck) - .01 && IsJunction?.Invoke(p.Tile(p.First)) == true && !OpposingTurn(p, intoItsLeg: true);
+
+    private bool OpposingTurn(ZonePass p, bool intoItsLeg = false)
     {
         int i = p.First;
         foreach (var other in passages) {
             if (other == p) continue;
             for (int j = Math.Max(1, (int)other.At - 3); j < other.Last && j < other.At + LookAhead; j++) {
                 if (other.Tile(j) != p.Tile(i) || !(p.Corner(i) || other.Corner(j))) continue;
-                if (other.Tile(j + 1) == p.Tile(i - 1) || other.Tile(j - 1) == p.Tile(i + 1)) return true;
+                if (other.Tile(j + 1) == p.Tile(i - 1) || !intoItsLeg && other.Tile(j - 1) == p.Tile(i + 1)) return true;
             }
         }
         return false;
     }
 
+    // A rig let into the bend for the next door cannot back out, so the one still at its own door lets it in first.
+    private Vehicle InboundNextDoor(ZonePass p) => p.Truck.TransportState == VehicleTransportState.Returning
+        ? NextDoorOwner(p.Truck, p.Tile(0), claimedBays, inboundOnly: true) : null;
+
     private bool CanPass(ZonePass p, out Vehicle blocker)
     {
         blocker = null;
+        if (p.At <= .01 && LeavesBay(p.Truck) && (blocker = InboundNextDoor(p)) != null) return false;
         if (p.At <= .01 && LeavesBay(p.Truck) && (usedBays.Contains(p.Tile(0)) || claimedBays.ContainsKey(p.Tile(0)))) return false;
         int bay = p.Tile(p.Last);
         if (p.Bay && (usedBays.Contains(bay) || p.Truck.CargoAmount == 0 && emptyBays.Contains(bay) || claimedBays.TryGetValue(bay, out blocker) ||
             ForwarderAt?.Invoke(bay) == true || NoSpace(p.Truck))) return false;
+        if (p.Bay && p.Truck.TransportState == VehicleTransportState.Hauling &&
+            (blocker = NextDoorOwner(p.Truck, bay, claimedBays)) != null) return false;
         // A remote empty rig still on its unloading apron must not book
         // the entire return corridor ahead of an older, unstarted load.
         // Once either truck is on the road, physical claims take precedence.

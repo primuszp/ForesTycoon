@@ -67,3 +67,65 @@ A javított próbában 361 irodaközi járműérkezés történt. Az előzések 
 Két további mentésnél a 10 800. lépésben a kumulált átvétel 3555,8-ról 3571,6 m³-re, illetve 3550,0-ról 3672,2 m³-re nőtt. Mindkét javított visszajátszásban nulla érintkezést mértünk. A harmadik mentésben a 4847. lépésnél külön ellenőriztük az 5-ös kamion visszafordulását a 36-os pótkocsija mellett.
 
 Az új alapbeállításokkal frissen indított 24 perces próbában 2875,4 m³ érkezett meg, mind a 12 malom kapott fát, és 221 irodaközi járműérkezést mértünk. A 95. percentilis 79,6 másodperc volt. A 38-as kamion a 812-es csomópontnál a 42-es miatt kezdett várni, a megállás 326,7 másodperc után ért véget. Ez a szakasz további vizsgálatot igényel. A napló a megállás kezdeti akadályát tárolja, így a teljes várakozás nem írható egyetlen jármű terhére.
+
+## Szomszédos kapuk és a kanyarzóna
+
+A vegyes próbában körkörös várakozás alakult ki. Az 1-es kamion belépett egy kanyarzónába, bár a célkapuja melletti kapu foglalt volt. A 33-as az ő zónájára várt, a 23-as pedig a 33-as miatt nem hagyhatta el a szomszédos kaput. A zónafoglalás nem ismerte a szomszédos kapuk szabályát, ezt csak a későbbi helyfoglalás alkalmazta.
+
+A két döntés most ugyanazt a szabályt használja (`NextDoorOwner`). A kamion csak akkor lép be a kanyarzónába, ha a szomszédos kaputól is beállhat. A kapuban álló, induló kamion megvárja a zónába már beengedett érkezőt.
+
+Öt, kissé eltérő indítás átlaga az 1650. és a 9000. lépés között:
+
+| Mutató | Előtte | Utána |
+| --- | ---: | ---: |
+| Futások legalább 10 s-os körkörös várakozással | 3 / 5 | 1 / 5 |
+| Úton várakozó kamionok összesen | 8608 s | 7838 s |
+| Udvarban várakozó kamionok összesen | 3643 s | 4468 s |
+| Leszállított fa | 2478 m³ | 2502 m³ |
+
+Az utána mért egyetlen kör a következő mintavételre (150 lépésen belül) feloldódott. A várakozás egy része az útról az udvarba került. A leszállított mennyiség különbsége a futások szórásán belül van.
+
+## A 2–3 perces megállások okai
+
+A hosszú megállások mögött hét külön ok volt. A legtöbb ugyanarra az elvre vezethető vissza (Dresner–Stone):
+csomópontba csak az hajthat be, aki el is tudja hagyni, és annak nem kell elsőbbséget adni, aki úgysem tud elindulni.
+
+| Ok | Javítás | Teszt |
+|---|---|---|
+| A kanyarban megállt szerelvény 0,08 m/s-mal araszolt. A kormányzási szorzó minden lépésben újra csökkentette az előző, már csökkentett sebességet. | `RigPathFollower`: a kanyar korlátozza a sebességet, nem szorozza. | `ATruckStoppedInABendPullsAwayBehindAQueue` |
+| A padkáról visszaforduló erdészautó és a mögé érkező autó egymásra várt. | `ServiceCar`: a még meg nem fordult autó nem követendő jármű, a karosszériáját továbbra is ellenőrizzük. | `CarBehindOneWaitingToTurnBackDrivesPastAndFreesTheTurn` |
+| A kapuban megforduló szerelvényt egy egyenes vonalú becslés is megállította, pedig a valódi fordulóíve szabad volt. | `CheckClearance`: fordulás előtt csak a valódi ív számít. | `RemoteReturnsLeaveRoomForOlderLoadsOnTheExpandedTrack` |
+| Elsőbbséget kapott az a szerelvény is, amelyet a következő csomópont úgyis megállított. | `StopAtBlockedExits` az elsőbbség előtt is lefut. | `CrowdedTrackKeepsServingBothMillsThroughALongRun` (20 autó) |
+| Az út közepén járó szerelvény nem látta a rakodónál éppen megfordulót, későn húzódott félre, és ferdén elállta az utat. | `KeepSideWhenMeeting` a megforduló szerelvényt is figyeli. | `ATruckKeepsToTheSideForARigStillTurningAtItsDoor` |
+| A foglalt kijárat miatt a szegélynél álló szerelvény a szolgálati autók számára már a csomópontban lévőnek számított. | `PrepareSharedRoad`: amíg a kijáratát sor foglalja, nincs bent. | `OncomingCarPassesATruckHeldAtTheCurbByAQueueBeyondTheBend` |
+| Ugyanez a kamionok zónafoglalásában: a szegélynél álló szerelvény megtartotta a csomópontot, amelybe nem tudott behajtani. Az emiatt álló harmadik szerelvény mögött a kapuból sem lehetett kijönni. | `HeldAtCurb`: a szegélynél álló nem kap automatikus foglalást, és az engedélyt kapott, más úton távozó szerelvény nem ad neki elsőbbséget. | `ATruckHeldAtTheCurbLetsTheOneFromItsExitTurnFirst` |
+
+Mérések a szomszédos kapuk javítása előtti kódhoz képest:
+
+| Próba | Előtte | Utána |
+|---|---:|---:|
+| Vegyes birtok, 10 800 lépés, leszállított fa | 2910,8 m³ | 3143,1 m³ |
+| Vegyes birtok, leghosszabb megállás | 348,8 s | 273,3 s |
+| Vegyes birtok, járművek érintkezése | 0 | 0 |
+| Zsúfolt pálya, 12–21 autó hat hosszú futása, összesen | 8795 m³ | 10 340 m³ |
+| Ugyanitt: 240 s-os szakasz, amelyben egy üzem nem kapott fát | 12 | 1 |
+
+Öt, kissé eltérő indítás átlaga az 1650. és a 9000. lépés között:
+
+| Mutató | Előtte | Utána |
+|---|---:|---:|
+| Leszállított fa | 2478 m³ | 2609 m³ |
+| Futások legalább 10 s-os körkörös várakozással | 3 / 5 | 0 / 5 |
+| Leghosszabb megállás (a futások szélső értékei) | 155–419 s | 177–191 s |
+| Úton várakozó kamionok összesen | 8608 s | 8387 s |
+| Udvarban várakozó kamionok összesen | 3643 s | 4810 s |
+| 60 másodpercnél hosszabb megállások száma | 56 | 59 |
+
+A végleges elakadások tehát megszűntek és több fa ér célba, de a hosszú megállások száma nem csökkent.
+
+A megmaradt leghosszabb várakozások az udvaron vannak:
+
+- Több autó áll sorban egyetlen kapunál, és egymás után várják ki egymás 60–85 másodperces kiszolgálását.
+- Az 1850-es és az 1914-es kapu szomszédos, ezért egyszerre csak az egyiknél lehet be- vagy kiállni. Az ott végzett szerelvény akár 165 másodpercig is várhat, amíg két-három másik sorra kerül.
+
+Két szélesebb változatot is kipróbáltunk az utolsó javításhoz, amely minden érkező megállóvonalát a szegélyhez tette. Mindkettő végleges elakadást okozott a 800-as csomópontnál, ezért csak a már álló szerelvényre vonatkozik a szabály.

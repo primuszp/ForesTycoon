@@ -206,6 +206,13 @@ internal sealed partial class ForestryLogistics
         return true;
     }
 
+    private bool WaitsToTurnBack(ServiceCar car)
+    {
+        if (car.Motion.Position > 0 || car.Ride is not { Turning: false } rig) return false;
+        var way = MachineGuide.Tile(terrain, car.Path[1]) - MachineGuide.Tile(terrain, car.Path[0]);
+        return rig.NeedsTurn(Math.Atan2(way.Y, way.X));
+    }
+
     // During a U-turn the route cursor stays at zero. Probe the actual steering
     // arc behind it, including the front overhang, without changing the live rig.
     private double TurnaroundSpace(ServiceCar car, PlanPoint start, double yaw, System.Collections.Generic.List<RigBox> obstacles)
@@ -293,6 +300,8 @@ internal sealed partial class ForestryLogistics
             for (int i = car.PathIndex; i < car.Path.Length - 1 && i - at < 6; i++) {
                 if (car.Path[i] != from || car.Path[i + 1] != to) continue;
                 double gap = i + amount - at;
+                // Still on the opposite shoulder: it turns only after we have passed. NearbyBodies guards its body.
+                if (leader != null && car is Forester && WaitsToTurnBack(leader)) return;
                 if (leader != null && car.Passing?.Obstacle == -leader.Id) return;
                 // While alongside in the passing lane, neither car is following the other.
                 if (leader is { Aside: > .5 } && car is Forester self && leader.Passing?.Obstacle == -self.Id) return;
