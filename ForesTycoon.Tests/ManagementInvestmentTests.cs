@@ -126,7 +126,10 @@ public sealed class ManagementInvestmentTests
         Assert.Equal(VehicleTransportState.Waiting, truck.Vehicle!.TransportState);
         SetTruckAccess(world, "ha(machine.cargo > 23; 0; 1)");
         world.Logistics.StackAt(147).Add(22, 100);
-        for (int i = 0; i < 300 && truck.Vehicle!.TransportState != VehicleTransportState.Hauling; i++) world.Update(1d / 30);
+        // Allow one full 50-second crane cycle at the default 4x vehicle pace.
+        const int cycleTicks = 50 * 30 / 4;
+        for (int i = 0; i < cycleTicks && truck.Vehicle!.TransportState != VehicleTransportState.Hauling; i++) world.Update(1d / 30);
+        Assert.Equal(VehicleTransportState.Hauling, truck.Vehicle!.TransportState);
         Assert.Equal(22, truck.Vehicle!.CargoAmount, 3);
     }
 
