@@ -54,10 +54,10 @@ internal sealed class MotionTrial : IDisposable
         TrialMotion.Meeting => "Szembeforgalom", TrialMotion.Unloading => "Lerakodás", TrialMotion.Felling => "Döntés és feldolgozás", _ => "Váltó" };
     internal static TrialMotion[] Motions(int kind) => kind switch {
         Truck => [TrialMotion.Curve, TrialMotion.SCurve, TrialMotion.Meeting, TrialMotion.Slope, TrialMotion.Loading, TrialMotion.Unloading],
-        Forwarder => [TrialMotion.Curve, TrialMotion.SCurve, TrialMotion.Slope, TrialMotion.Loading, TrialMotion.Unloading],
+        Forwarder or Skidder => [TrialMotion.Curve, TrialMotion.SCurve, TrialMotion.Slope, TrialMotion.Loading, TrialMotion.Unloading],
         Harvester => [TrialMotion.Curve, TrialMotion.SCurve, TrialMotion.Slope, TrialMotion.Felling, TrialMotion.Unloading],
         Train => [TrialMotion.Curve, TrialMotion.Switch],
-        FireEngine or Car or Skidder or Dozer or Tipper => [TrialMotion.Curve, TrialMotion.SCurve, TrialMotion.Slope],
+        FireEngine or Car or Dozer or Tipper => [TrialMotion.Curve, TrialMotion.SCurve, TrialMotion.Slope],
         _ => [] };
 
     internal int Kind { get; }
@@ -258,8 +258,8 @@ internal sealed class MotionTrial : IDisposable
             world.Logistics.DriveCar(car, 0, Step, map.AreNetworkNeighbours);
             return;
         }
+        if (Kind == Skidder) logistics.AddFleetVehicle(logistics.Depots[0], FleetVehicleType.Skidder);
         if (trail) {
-            if (Kind == Skidder) logistics.AddFleetVehicle(logistics.Depots[0], FleetVehicleType.Skidder);
             var m = Machine; m.Path = Line(corners)[5..^3]; m.State = ForestMachineState.Driving; m.Goal = ForestMachineState.Parked;
             if (loaded) Load(m);
             return;
@@ -276,7 +276,7 @@ internal sealed class MotionTrial : IDisposable
             else if (Motion == TrialMotion.Unloading) Until(() => Vehicle?.TransportState == VehicleTransportState.Unloading);
             else if (full) Until(() => Vehicle is { CargoAmount: > 0 } v && v.TransportState != VehicleTransportState.Loading);
             else Until(() => Vehicle?.Kinematics != null);
-        } else if (Kind == Forwarder) {
+        } else if (Kind is Forwarder or Skidder) {
             Need(logistics.PlaceStack(FarStack));
             Fill(near, 3 * ForwarderLoading.LogVolume);
             if (Motion == TrialMotion.Loading) Fill(logistics.StackAt(FarStack), ForwarderLoading.LogVolume);

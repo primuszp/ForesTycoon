@@ -20,6 +20,13 @@ internal readonly record struct WorkAnimationSample(double Time, ForestMachineSt
     internal float HeldVolume { get; private init; }
     internal bool Held => HeldVolume > 0;
     internal bool ProcessorDrop { get; private init; }
+    internal bool Skidder { get; private init; }
+    internal bool WorkingCrane { get; private init; }
+    internal bool CollectBundle { get; private init; }
+    internal bool LowerBundle { get; private init; }
+    internal float DragLift => !WorkingCrane ? 1 :
+        LowerBundle ? 1 - TimberHandlingPose.Ease(TransferPhase(Time) / .08f) :
+        CollectBundle ? TimberHandlingPose.Ease((TransferPhase(Time) - .88f) / .12f) : 0;
     internal float BunkVolume => ProcessorDrop ? Cargo - HeldVolume : Cargo;
     internal int StackTile { get; private init; }
     internal float StackVolume { get; private init; }
@@ -49,7 +56,7 @@ internal readonly record struct WorkAnimationSample(double Time, ForestMachineSt
     internal static WorkAnimationSample Capture(ForestMachine machine, ForestryLogistics logistics)
     {
         var sample = new WorkAnimationSample(machine.WorkTime, machine.State) {
-            Rest = logistics?.RestingBundle(machine), Lift = machine.Bundle?.Lift ?? 0, Cargo = machine.Cargo, LogDiameter = (machine.Grades.Total + machine.GrappleGrades.Total).MeanDiameter, ProcessorStem = machine.ApproachingStem ? null : machine.ProcessorStem };
+            Skidder = machine.Skidder, Rest = logistics?.RestingBundle(machine), Lift = machine.Bundle?.Lift ?? 0, Cargo = machine.Cargo, LogDiameter = (machine.Grades.Total + machine.GrappleGrades.Total).MeanDiameter, ProcessorStem = machine.ApproachingStem ? null : machine.ProcessorStem };
         if (machine.Kind == ForestMachineKind.Harvester && machine.State == ForestMachineState.Unloading && machine.Target != null) {
             if (machine.Cargo > 0 && machine.WorkTime == 0 && machine.LogCycleDuration <= 0 && machine.Bundle is not { Lift: 0 }) return sample;
             double duration = machine.LogCycleDuration > 0 ? machine.LogCycleDuration : ForestryLogistics.ProcessorDropSeconds;
@@ -65,6 +72,12 @@ internal readonly record struct WorkAnimationSample(double Time, ForestMachineSt
         bool unloading = machine.State == ForestMachineState.Unloading;
         var mill = unloading ? logistics?.MillAt(machine.Destination) : null;
         return (sample with {
+            WorkingCrane = machine.LogCycleDuration > 0 || machine.WorkTime > 0 || machine.LogTransferVolume > 0 ||
+                machine.Skidder && (unloading ? machine.BundleOnGround : machine.Cargo > 0),
+            LowerBundle = machine.Skidder && unloading && !machine.BundleOnGround && machine.Cargo > 0 && machine.LogTransferVolume == 0,
+            CollectBundle = machine.Skidder && !unloading && machine.Cargo > 0 &&
+                machine.LogCycleDuration > 0 && machine.WorkTime >= machine.LogCycleDuration * machine.LogReleasePhase &&
+                (machine.Cargo >= machine.Capacity - .0001f || machine.Source.Available(machine.DestinationGrade) <= .0001f),
             StackTile = unloading ? machine.Destination : machine.Source.Tile,
             MillPosition = mill?.Position,
             StackVolume = !unloading ? machine.Source.Volume : mill != null ? (float)mill.Stock : logistics?.StackAt(machine.Destination)?.Volume ?? 0,

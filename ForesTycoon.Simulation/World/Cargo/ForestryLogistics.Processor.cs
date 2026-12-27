@@ -173,7 +173,7 @@ partial class ForestryLogistics
         bool loading = work == ForestMachineState.Loading;
         if ((loading ? stack.Top(machine.DestinationGrade) : machine.LastPiece) is { } log)
             index = stack.Seat(log, loading ? stack.TopIndex(machine.DestinationGrade) : -1).Index;
-        var (at, heading) = TimberFrames.Dock(terrain, stack.Tile, Math.Clamp(index, 0, 125), new((float)Math.Cos(travel), (float)Math.Sin(travel)));
+        var (at, heading) = TimberFrames.Dock(terrain, stack.Tile, Math.Clamp(index, 0, 125), new((float)Math.Cos(travel), (float)Math.Sin(travel)), machine.Skidder);
         return (new PlanPoint(at.X / WorldScale.MetresToWorld, at.Y / WorldScale.MetresToWorld), Math.Atan2(heading.Y, heading.X));
     }
 

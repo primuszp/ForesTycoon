@@ -72,6 +72,8 @@ namespace ForesTycoon
         internal double WorkTime;
         // Presentation-only counter. A restored machine begins a new sound history.
         internal long LogContacts;
+        // Keep the remaining stems grounded between successive picks at a landing.
+        internal bool BundleOnGround;
         internal float LogTransferVolume;
         internal double LogTransferValue, LogCycleDuration;
         internal double LogGripPhase = ForwarderLoading.Grip, LogReleasePhase = ForwarderLoading.Release;
@@ -176,7 +178,7 @@ namespace ForesTycoon
     internal sealed partial class ForestryLogistics
     {
         internal ulong FollowedTreeId;
-        internal const float FellingRate = 4.8f, ForwarderLoadRate = ForwarderLoading.LogVolume / 2, ForwarderUnloadRate = ForwarderLoading.LogVolume / 2, ProcessorUnloadRate = 8f;
+        internal const float FellingRate = 4.8f, ForwarderLoadRate = ForwarderLoading.LogVolume / 4, ForwarderUnloadRate = ForwarderLoading.LogVolume / 4, ProcessorUnloadRate = 8f;
         internal const float HarvesterSpeed = 0.45f, ForwarderSpeed = 0.6f, ForwarderLoadedSpeed = 0.4f;
         /// <summary>Diesel use by activity, litres per second of game time.</summary>
         internal const double FuelFelling = 0.5, FuelDriving = 0.25, FuelDrivingLoaded = 0.4, FuelCrane = 0.18;
@@ -402,6 +404,7 @@ namespace ForesTycoon
             machine.GrapplePiece = null;
             machine.Grades += machine.GrappleGrades; machine.GrappleGrades = default;
             machine.Cargo += machine.LogTransferVolume; machine.CargoValue += machine.LogTransferValue;
+            machine.BundleOnGround = false;
             machine.LogTransferVolume = 0; machine.LogTransferValue = 0; machine.LogCycleDuration = 0; machine.WorkTime = 0;
         }
 

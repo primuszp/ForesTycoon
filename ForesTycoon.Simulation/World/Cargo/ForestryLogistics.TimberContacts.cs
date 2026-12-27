@@ -93,7 +93,7 @@ partial class ForestryLogistics
             if (m != actor || ownBody) contacts.Machine(m.Kind, frames.Front, frames.Trailer, m.Skidder);
             bool processor = m.Kind == ForestMachineKind.Harvester;
             bool taking = m == actor && work.State == ForestMachineState.Unloading && !work.Held;
-            AddPieces(processor ? TimberHandlingPose.ProcessorLoadFrame(frames.Front, work) : frames.Trailer, work.BunkVolume, true, processor, taking, pieces: m.Pieces.AsSpan(0,
+            AddPieces(processor ? TimberHandlingPose.ProcessorLoadFrame(frames.Front, work) : frames.Trailer, work.BunkVolume, true, processor, taking, dragged: m.Skidder, pieces: m.Pieces.AsSpan(0,
                 m.Pieces.Length - (work.ProcessorDrop && work.Held && work.Piece.HasValue ? 1 : 0)));
             if (m == actor || !work.Held) continue;
             var grip = TimberHandlingPose.Transfer(work, work.Time, frames.Front, frames.Trailer, frames.Pile);
@@ -101,7 +101,7 @@ partial class ForestryLogistics
         }
     }
 
-    private void AddPieces(Matrix4 frame, float volume, bool deck, bool processor, bool skipTop, bool yard = false,
+    private void AddPieces(Matrix4 frame, float volume, bool deck, bool processor, bool skipTop, bool yard = false, bool dragged = false,
         ReadOnlySpan<CutLog> pieces = default, int skipIndex = -1)
     {
         if (!pieces.IsEmpty) {
@@ -111,6 +111,7 @@ partial class ForestryLogistics
             for (int i = 0; i < pieces.Length; i++) {
                 var log = pieces[i];
                 var slot = rack.Place(log);
+                if (dragged) slot = TimberHandlingPose.DragSeat(slot, log.Length);
                 if (skipTop && i == skipIndex) continue;
                 contacts.Add(TimberBody.Piece(Vector3.TransformPosition(slot * ToolScale, frame), frame.Row0.Xyz, log.Fraction, log.Diameter));
             }
@@ -120,6 +121,7 @@ partial class ForestryLogistics
         if (!deck) count = Math.Min(126, count);
         for (int i = 0; i < count; i++) {
             var slot = processor ? TimberHandlingPose.ProcessorSlot(i) : ForwarderLoading.Slot(i, deck, yard);
+            if (dragged) slot = TimberHandlingPose.DragSeat(slot, CutLog.Metres * ForwarderLoading.LogFraction(volume, i));
             contacts.Add(TimberBody.Piece(Vector3.TransformPosition(slot * ToolScale, frame),
                 frame.Row0.Xyz, ForwarderLoading.LogFraction(volume, i)));
         }
@@ -227,7 +229,7 @@ partial class ForestryLogistics
         var frames = TimberFrames.For(terrain, m, work);
         TimberBody At(float phase) {
             var grip = TimberHandlingPose.Transfer(work, work.Time, frames.Front, frames.Trailer, frames.Pile, phase);
-            return phase < (float)ForwarderLoading.Grip ? new(grip.Contact, grip.Contact, Math.Min(.178f, (work.Piece?.Diameter ?? .4f) / 2) * ToolScale) :
+            return phase < (float)ForwarderLoading.Grip ? new(grip.Grasp, grip.Grasp, Math.Min(.178f, (work.Piece?.Diameter ?? .4f) / 2) * ToolScale) :
                 TimberBody.Piece(grip.Contact, grip.Axis, work.Piece?.Fraction ?? ForwarderLoading.LogFraction(volume, 0), work.Piece?.Diameter ?? .4f);
         }
         float phase = Math.Max(.15f, from);

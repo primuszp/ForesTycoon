@@ -206,6 +206,7 @@ namespace ForesTycoon
                     if (m.GrapplePiece is { } picked) m.Pieces = [..m.Pieces, picked];
                     m.Grades += m.GrappleGrades; m.Cargo += m.LogTransferVolume; m.CargoValue += m.LogTransferValue;
                 }
+                m.BundleOnGround = m.Skidder && unloading && m.Cargo > .0001f;
                 m.GrapplePiece = null; m.GrappleGrades = default; m.LogTransferVolume = 0; m.LogTransferValue = 0;
             }
             if (after < 1) return false;
@@ -214,21 +215,35 @@ namespace ForesTycoon
             // Capacity and source exhaustion complete the bounded transfer primitive; discretionary departure is authored.
             return m.Cargo >= m.Capacity - .0001f || m.Source.Available(m.DestinationGrade) <= .0001f || m.Rule("loading.depart", dt) >= .5;
         }
-        internal static Vector3 Target(Vector3 pick, Vector3 drop, float phase, out float jaw, Vector3 pickUp = default, Vector3 dropUp = default)
+        // Fit to the inner edges of the original claws, 0.60 m below their common pin.
+        // At rest the two tines cradle a log about 40 cm across.
+        internal static float ClosedJaw(float diameter) => Math.Clamp(diameter < .4f
+            ? (diameter - .4f) * 2.1f : (diameter - .4f) * .97f, -.5f, .57f);
+
+        internal static Vector3 Target(Vector3 pick, Vector3 drop, float phase, out float jaw,
+            Vector3 pickUp = default, Vector3 dropUp = default, bool skidder = false, float diameter = .4f)
         {
-            Vector3 home = new(-4, 0, 4.45f);
-            static Vector3 High(Vector3 at, Vector3 up) {
+            float Ease(float start, float end) => TimberHandlingPose.Ease((phase - start) / (end - start));
+            const float open = .69f;
+            float close = Ease(.25f, .32f) - Ease(.71f, .77f);
+            jaw = open + (ClosedJaw(diameter) - open) * close;
+            // Keep the butt low on the tractor. Only the forwarder has stakes to clear.
+            float high = skidder ? Math.Max(1.35f, Math.Max(pick.Z, drop.Z) + .75f) : 4.45f;
+            Vector3 Above(Vector3 at, Vector3 up) {
                 if (up.Z < .5f) up = Vector3.UnitZ;
-                return at + up * (Math.Max(4.45f - at.Z, 1) / up.Z);
+                return at + up * (Math.Max(high - at.Z, .6f) / up.Z);
             }
-            Vector3 highPick = High(pick, pickUp), highDrop = High(drop, dropUp);
-            float[] times = { 0, .15f, .27f, .32f, .44f, .58f, .71f, .77f, .89f, 1 };
-            Vector3[] points = { home, highPick, pick, pick, highPick, highDrop, drop, drop, highDrop, home };
-            float[] jaws = { 35, 35, 35, 4, 4, 4, 4, 35, 35, 35 };
-            int i = 0; while (i < times.Length-2 && phase > times[i+1]) i++;
-            float t = Math.Clamp((phase-times[i])/(times[i+1]-times[i]),0,1); t=t*t*(3-2*t);
-            jaw = MathHelper.DegreesToRadians(jaws[i]+(jaws[i+1]-jaws[i])*t);
-            return Vector3.Lerp(points[i], points[i+1], t);
+            Vector3 a = Above(pick, pickUp), b = Above(drop, dropUp);
+            var home = skidder ? new Vector3(-5.9f, 0, 1.4f) : new Vector3(-4, 0, 4.45f);
+            if (phase < .15f) return Vector3.Lerp(home, a, Ease(0, .15f));
+            if (phase < .25f) return Vector3.Lerp(a, pick, Ease(.15f, .25f));
+            if (phase <= .32f) return pick;
+            if (phase < .44f) return Vector3.Lerp(pick, a, Ease(.32f, .44f));
+            if (phase < .58f) return Vector3.Lerp(a, b, Ease(.44f, .58f));
+            if (phase < .71f) return Vector3.Lerp(b, drop, Ease(.58f, .71f));
+            if (phase <= .77f) return drop;
+            if (phase < .89f) return Vector3.Lerp(drop, b, Ease(.77f, .89f));
+            return Vector3.Lerp(b, home, Ease(.89f, 1));
         }
     }
 }

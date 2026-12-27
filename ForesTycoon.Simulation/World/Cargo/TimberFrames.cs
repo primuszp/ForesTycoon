@@ -52,7 +52,7 @@ internal readonly record struct TimberFrames(Matrix4 Front, Matrix4 Trailer, Mat
                 var across = pile.Row3.Xy - at;
                 if (across.LengthSquared > .01f) across.Normalize();
                 at += direction * ((2.86f + ForwarderLoading.Slot(TimberHandlingPose.StackIndex(work), false, true).X) * k) + across * .35f;
-            } else (at, direction) = Dock(map, work.StackTile, TimberHandlingPose.StackIndex(work), direction);
+            } else (at, direction) = Dock(map, work.StackTile, TimberHandlingPose.StackIndex(work), direction, m.Skidder);
             rear = direction;
         }
         Matrix4 front = Surface(map, at, direction, processor ? 1.4f : 2.2f);
@@ -64,13 +64,13 @@ internal readonly record struct TimberFrames(Matrix4 Front, Matrix4 Trailer, Mat
         var hitch = at - direction * joint;
         var trailer = Surface(map, hitch + rear * joint, rear, 2.2f);
         if (rig != null) (front, trailer) = rig.SprungBody().Apply(front, trailer, new(-joint, 0, 0), k);
-        if (m.Skidder) trailer = Dragged(map, front, Math.Atan2(rear.Y, rear.X), joint / k);
+        if (m.Skidder) trailer = Dragged(map, front, Math.Atan2(rear.Y, rear.X), joint / k, work.DragLift);
         return new(front, trailer, pile);
     }
 
     // One rigid bundle, attached at the raised end. Its trailing end rides on the
     // terrain beneath it, independently of tractor pitch and suspension travel.
-    internal static Matrix4 Dragged(TerrainMap map, Matrix4 front, double yaw, float joint)
+    internal static Matrix4 Dragged(TerrainMap map, Matrix4 front, double yaw, float joint, float lift = 1)
     {
         const float k = TimberHandlingPose.Scale;
         var slot = ForwarderLoading.Slot(2, true);
@@ -80,6 +80,8 @@ internal readonly record struct TimberFrames(Matrix4 Front, Matrix4 Trailer, Mat
         var along = new Vector2((float)Math.Cos(yaw), (float)Math.Sin(yaw));
         var end = hitch.Xy - along * reach;
         var ground = Surface(map, end, along, .5f);
+        map.TryGetDrivingSurfaceZ(hitch.X, hitch.Y, out var surface);
+        hitch.Z = MathHelper.Lerp(surface + .02f, hitch.Z, lift);
         float pitch = MathF.Asin(Math.Clamp((hitch.Z - ground.Row3.Z + .02f) / Math.Max(.01f, reach), -.85f, .85f));
         var axis = RigUnitPose.Support(yaw, MathF.Tan(pitch), ground.Row1.Z, hitch);
         return Matrix4.CreateTranslation(joint * k, 0, -(slot.Z - .2f) * k) * axis;
@@ -101,13 +103,16 @@ internal readonly record struct TimberFrames(Matrix4 Front, Matrix4 Trailer, Mat
 
     /// <summary>Where a forwarder's front axle stands to work a stack: on the landing, between the road and the pile, with the
     /// crane beside the bay in hand. The lifted log stays over the landing.</summary>
-    internal static (Vector2 At, Vector2 Heading) Dock(TerrainMap map, int tile, int index, Vector2 travel)
+    internal static (Vector2 At, Vector2 Heading) Dock(TerrainMap map, int tile, int index, Vector2 travel, bool skidder = false)
     {
         StackPlace(map, tile, out var at, out var heading);
         var away = new Vector2(-heading.Y, heading.X);
-        at += heading * (ForwarderLoading.Slot(index, false).X * TimberHandlingPose.Scale) - away * (3.57f * TimberHandlingPose.Scale);
+        // The tractor works alongside the butt ends. The forwarder centres its longer boom over the pile.
+        var slot = ForwarderLoading.Slot(index, false);
+        float offset = (skidder ? 2.85f : 3.57f) - index / 42 * ForwarderLoading.RowPitch;
+        at += (heading * slot.X - away * offset) * TimberHandlingPose.Scale;
         if (Vector2.Dot(travel, heading) < 0) heading = -heading;
-        return (at + heading * (2.86f * TimberHandlingPose.Scale), heading);
+        return (at + heading * ((skidder ? 4.65f : 2.86f) * TimberHandlingPose.Scale), heading);
     }
 
     /// <summary>The middle of the first bay and the direction of its logs; the left of the heading points away from the road.</summary>

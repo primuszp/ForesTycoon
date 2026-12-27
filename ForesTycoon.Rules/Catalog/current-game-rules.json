@@ -3798,21 +3798,21 @@
         },
         {
           "name": "Rakod\u00E1si r\u00E1ta",
-          "value": 0.3141592741012573,
+          "value": 0.15707963705062866,
           "unit": "m\u00B3/j\u00E1rm\u0171-s",
           "key": "ForwarderLoadRate",
           "min": 0.05,
           "max": 30,
-          "default": 0.3141592741012573
+          "default": 0.15707963705062866
         },
         {
           "name": "Lerakod\u00E1si r\u00E1ta",
-          "value": 0.3141592741012573,
+          "value": 0.15707963705062866,
           "unit": "m\u00B3/j\u00E1rm\u0171-s",
           "key": "ForwarderUnloadRate",
           "min": 0.05,
           "max": 30,
-          "default": 0.3141592741012573
+          "default": 0.15707963705062866
         },
         {
           "name": "\u00DCres sebess\u00E9g",
@@ -3843,12 +3843,12 @@
         },
         {
           "name": "Vonszol\u00F3: a rakod\u00E1s gyorsas\u00E1ga a forwarder\u00E9hez k\u00E9pest",
-          "value": 2,
+          "value": 1.3333333333333333,
           "unit": "szorz\u00F3",
           "key": "SkidderHandling",
           "min": 0.2,
           "max": 10,
-          "default": 2
+          "default": 1.3333333333333333
         }
       ],
       "x": 25,
@@ -4912,7 +4912,7 @@
       "parameters": [
         {
           "name": "Forwarder meg\u00E9ri a rak\u00E1st\u00F3l ekkora t\u00E1von t\u00FAl",
-          "value": 3.2,
+          "value": 6.4,
           "unit": "csempe",
           "key": null,
           "min": 0,
@@ -4930,7 +4930,7 @@
         },
         {
           "name": "Forwarder kihord\u00E1sa 10 csemp\u00E9n",
-          "value": 3.2,
+          "value": 5.2,
           "unit": "eFt/m\u00B3",
           "key": null,
           "min": 0,
@@ -4939,7 +4939,7 @@
         },
         {
           "name": "Forwarder kihord\u00E1sa 30 csemp\u00E9n",
-          "value": 5.7,
+          "value": 7.6,
           "unit": "eFt/m\u00B3",
           "key": null,
           "min": 0,
@@ -4948,7 +4948,7 @@
         },
         {
           "name": "Vonszol\u00F3 olcs\u00F3bb a forwardern\u00E9l eddig a t\u00E1vig",
-          "value": 2.5,
+          "value": 3.7,
           "unit": "csempe",
           "key": null,
           "min": 0,
@@ -4957,7 +4957,7 @@
         },
         {
           "name": "Vonszol\u00F3 k\u00F6zel\u00EDt\u00E9se 5 csemp\u00E9n",
-          "value": 3.9,
+          "value": 5.3,
           "unit": "eFt/m\u00B3",
           "key": null,
           "min": 0,
@@ -4966,7 +4966,7 @@
         },
         {
           "name": "Vonszol\u00F3 k\u00F6zel\u00EDt\u00E9se 30 csemp\u00E9n",
-          "value": 20.1,
+          "value": 21.4,
           "unit": "eFt/m\u00B3",
           "key": null,
           "min": 0,
