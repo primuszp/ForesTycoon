@@ -926,8 +926,7 @@ namespace ForesTycoon
                     if (patch.Trees[i].Id != stem.Id) continue;
                     var original = patch.Trees[i];
                     if (!heldTrees.TryGetValue(stem.Id, out var tree)) {
-                        var (spec, lod) = terrain.HarvestModel(terrain.Map.Tiles[m.Tile], original, forest.ForestYear);
-                        heldTrees.Add(stem.Id, tree = new(spec, lod));
+                        heldTrees.Add(stem.Id, tree = terrain.HarvestTree(terrain.Map.Tiles[m.Tile], original, forest.ForestYear));
                     }
                     var root = stem.Point - Vector3.UnitZ * ProcessorStem.GripHeight;
                     if (terrain.CurvedEstate && terrain.TryGetVisualGround(root.X, root.Y, out var z)) root.Z = z;
@@ -979,8 +978,7 @@ namespace ForesTycoon
                             }
                             var along = (tip - butt).Normalized();
                             if (!heldTrees.TryGetValue(stem.Id, out var tree)) {
-                                var (spec, lod) = terrain.HarvestModel(tile, log.Tree, log.Tree.AnchorYear);
-                                heldTrees.Add(stem.Id, tree = new(spec, lod));
+                                heldTrees.Add(stem.Id, tree = terrain.HarvestTree(tile, log.Tree, log.Tree.AnchorYear));
                             }
                             groundGrips[stem.Id] = tree.Draw(log, butt, along, year, slash);
                             if (stem.HeldAfterCut && stem.FallRemaining <= 0)

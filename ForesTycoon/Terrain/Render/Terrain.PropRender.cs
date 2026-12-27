@@ -1,7 +1,5 @@
 using System;
 using System.Drawing;
-using OpenTK.Mathematics;
-using ForesTycoon.Rules;
 
 namespace ForesTycoon
 {
@@ -9,10 +7,6 @@ namespace ForesTycoon
     // Living tree geometry is owned by TreeModels/DendroTreeGenerator.
     partial class Terrain
     {
-        // Same sun the terrain is lit by, so trees and ground agree on where the light is.
-        private static readonly Vector3 TreeLight = Vector3.Normalize(new Vector3(0.45f, 0.65f, 1.05f));
-        private const float TreeAmbient = 0.42f;
-
         /// <summary>
         /// Species code carried in the vertex alpha of bark and crown geometry. The surface
         /// shader decodes it (alpha − 246) to pick the species' bark and foliage pattern;
@@ -20,25 +14,6 @@ namespace ForesTycoon
         /// </summary>
         internal static int SurfaceSpeciesCode(ForestSpecies species) => TreeScale.SurfaceSpeciesCode(species);
         internal const int CutWoodCode = 247;
-
-        private static float Diffuse(Vector3 normal) =>
-            TreeAmbient + (1f - TreeAmbient) * Math.Max(0f, Vector3.Dot(normal, TreeLight));
-
-        /// <summary>Fades a healthy colour toward dry autumn brown as the stand declines.</summary>
-        private static Color Weather(Color color, float health)
-        {
-            float t = Math.Clamp(1f - health, 0f, 1f) * 0.55f;
-            return Color.FromArgb(
-                Mix(color.R, 146, t),
-                Mix(color.G, 118, t),
-                Mix(color.B, 58, t));
-        }
-
-        /// <summary>Nudges a species colour per tree so a closed stand keeps some variety.</summary>
-        private static Color Tinted(Color color, float amount) => Color.FromArgb(
-            Channel(color.R * (1f + amount * 0.14f)),
-            Channel(color.G * (1f + amount * 0.10f)),
-            Channel(color.B * (1f - amount * 0.12f)));
 
         private static Color Shade(Color color, float factor) => Color.FromArgb(
             Channel(color.R * factor), Channel(color.G * factor), Channel(color.B * factor));

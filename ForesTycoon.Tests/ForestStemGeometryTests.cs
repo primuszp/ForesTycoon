@@ -55,37 +55,37 @@ public class ForestStemGeometryTests
     [InlineData(ForestSpecies.Birch)]
     [InlineData(ForestSpecies.Oak)]
     [InlineData(ForestSpecies.Beech)]
-    internal void CutRimMatchesBoleTaperAndSharesEdgesWithTheBark(ForestSpecies species)
+    internal void StumpKeepsTheOriginalBarkAndSharesTheSawnRimWithTheLiftedTree(ForestSpecies species)
     {
-        foreach (float scale in new[] { 0.03f, 0.2f, 1f, 1.8f })
-        {
-            var stand = new ForestStand(species, 20, 0.5f, 1);
-            var tree = new TreeInstance(stand, 42, 2, 3, 4, scale, 0.7f, 0, 1, 1, 2);
-            var model = TreeModel.For(species);
-            var profile = new ForestTrunkProfile(model.TrunkHeight * scale, model.TrunkRadius * scale);
-            var vertices = DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () => Terrain.DrawStump(tree, 0));
-            var barkRim = new HashSet<Vector3>();
-            var cutRim = new HashSet<Vector3>();
-            for (int i = 0; i < vertices.Length; i += 3)
-            {
-                Vector3 face = Vector3.Cross(vertices[i + 1].Position - vertices[i].Position,
-                    vertices[i + 2].Position - vertices[i].Position);
-                Assert.True(float.IsFinite(face.LengthSquared));
-                Assert.True(face.LengthSquared > 0);
-            }
-            foreach (var vertex in vertices)
-            {
-                Vector3 p = vertex.Position;
-                if (p.Z < tree.BaseZ) continue;
-                float radius = new Vector2(p.X - tree.X, p.Y - tree.Y).Length;
-                if (radius < 0.000001f) continue; // Fan center.
-                Assert.Equal(profile.RadiusAt(p.Z - tree.BaseZ), radius, 5);
-                if ((vertex.Color >> 24) == Terrain.CutWoodCode) cutRim.Add(p);
-                else barkRim.Add(p);
-            }
-            Assert.Equal(6, cutRim.Count);
-            Assert.True(barkRim.SetEquals(cutRim));
-            Assert.True(profile.RadiusAt(profile.CutHeight) < profile.BottomRadius);
+        var original = new ForestTree(7, 42, species, .3f, .4f, 1337, 0, 80, new(.48f, 23, 3.8f), new(.01f, .3f, .1f), 1);
+        var spec = TreeShapeSpec.From(original, 80, new TreeSite(GapAngle: .6f, GapStrength: .9f), .7f);
+        var tree = new HarvestedTree(spec, ForestLod.Near);
+        var felled = original.Settle(81);
+        var log = new GroundTimber(felled, ForestTree.Volume(felled.Dimensions));
+        const float saw = WorldScale.SawHeight;
+        var standing = DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads,
+            () => tree.Standing(original, Vector3.Zero, 81));
+        var lifted = DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads,
+            () => tree.Draw(log, Vector3.UnitZ * saw, Vector3.UnitZ, 81, new HarvestedTree.Slash()));
+        // The reconstruction path must reproduce the processor's wood without building the crown.
+        var rebuilt = DendroTreeGenerator.TrunkForCut(spec, ForestLod.Near);
+        Assert.Equal(DendroTreeGenerator.GenerateSeasonal(spec, ForestLod.Near, processing: true).Trunk, rebuilt);
+        var stump = tree.Stump(felled, 81);
+        var bark = stump.Where(v => (v.Color >> 24) != Terrain.CutWoodCode).ToArray();
+        var cap = stump.Where(v => (v.Color >> 24) == Terrain.CutWoodCode).ToArray();
+        Assert.NotEmpty(cap);
+        Assert.All(stump, v => Assert.True(v.Position.Z <= saw + 1e-6f));
+        Assert.All(cap, v => Assert.Equal(saw, v.Position.Z, 5));
+        foreach (var vertex in standing.Where(v => v.Position.Z < saw - .00001f))
+            Assert.Contains(bark, b => (b.Position - vertex.Position).Length < .00001f && (b.Color | 0xff000000u) == vertex.Color);
+        foreach (var vertex in lifted.Where(v => Math.Abs(v.Position.Z - saw) < .000001f && v.Position.Xy.Length > .00001f)) {
+            Assert.Contains(cap, c => (c.Position - vertex.Position).Length < .00001f);
+            Assert.Contains(bark, b => (b.Position - vertex.Position).Length < .00001f);
+        }
+        for (int i = 0; i < stump.Length; i += 3) {
+            var normal = Vector3.Cross(stump[i + 1].Position - stump[i].Position, stump[i + 2].Position - stump[i].Position);
+            Assert.True(normal.LengthSquared > 0);
+            if ((stump[i].Color >> 24) == Terrain.CutWoodCode) Assert.True(normal.Z > 0);
         }
     }
 }

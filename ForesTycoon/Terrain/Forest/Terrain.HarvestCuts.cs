@@ -34,7 +34,7 @@ partial class Terrain
 
     // Recover the exact input of the visible GPU span before the patch loses this tree.
     // The chunk owns the frozen neighbours, age and light used to shape its crown.
-    internal (TreeShapeSpec Spec, ForestLod Lod) HarvestModel(Tile tile, ForestTree tree, double year)
+    private (TreeShapeSpec Spec, ForestLod Lod) HarvestModel(Tile tile, ForestTree tree, double year)
     {
         foreach (var draw in drawnForestChunks) {
             var chunk = draw.Geometry;
@@ -75,7 +75,7 @@ partial class Terrain
                 foreach (var stump in patch.Stumps) harvestedStumps[stump.Felled.Id] = stump;
         if (harvestedStumps.Count == 0 && seized.Count == 0) return;
         foreach (var span in geometry.LivingSpans)
-            if (harvestedStumps.TryGetValue(span.Id, out var stump)) geometry.Cuts.Add((span, stump));
+            if (harvestedStumps.TryGetValue(span.Id, out var stump)) geometry.Cuts.Add((span, StumpGeometry(tiles[span.Tile], stump)));
             else if (seized.Contains(span.Id)) geometry.Cuts.Add((span, default));
         harvestedStumps.Clear();
     }

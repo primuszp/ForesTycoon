@@ -36,7 +36,7 @@ namespace ForesTycoon
             internal bool UploadSuppressed;
             internal readonly HashSet<int> HiddenTiles = new();
             internal readonly List<TreeDrawSpan> LivingSpans = new();
-            internal readonly List<(TreeDrawSpan Span, ForestTreeStump Stump)> Cuts = new();
+            internal readonly List<(TreeDrawSpan Span, Vertex[] Stump)> Cuts = new();
             internal ulong CutRevision = ulong.MaxValue;
             internal readonly List<ForestTileRange> TileRanges = new();
             internal ulong VisibilityVersion = ulong.MaxValue;
@@ -47,7 +47,7 @@ namespace ForesTycoon
             internal long GpuBytes => Wood.GpuPayloadBytes + Crowns.GpuPayloadBytes + Floor.GpuPayloadBytes + State.LongLength * 16
                 + (long)(Coverage?.Count ?? 0) * ForestCoverageInstance.Stride;
             internal long CpuBytes => TileRevisions.LongLength * sizeof(ulong) + (long)Trees.Capacity * Unsafe.SizeOf<ForestGpuTree>()
-                + (long)LivingSpans.Capacity * Unsafe.SizeOf<TreeDrawSpan>() + (long)Cuts.Capacity * Unsafe.SizeOf<(TreeDrawSpan, ForestTreeStump)>()
+                + (long)LivingSpans.Capacity * Unsafe.SizeOf<TreeDrawSpan>() + (long)Cuts.Capacity * Unsafe.SizeOf<(TreeDrawSpan, Vertex[])>()
                 + (long)TileRanges.Capacity * Unsafe.SizeOf<ForestTileRange>() + HiddenTiles.Count * sizeof(int)
                 + State.LongLength * 16 + Wood.CpuPayloadBytes + Crowns.CpuPayloadBytes + Floor.CpuPayloadBytes;
             internal Dictionary<int, ForestTreeStore.Patch> Snapshot;
@@ -793,8 +793,7 @@ namespace ForesTycoon
                     for (int s = 0; s < (patch.Stumps?.Count ?? 0); s++) {
                         var stump = patch.Stumps[s];
                         geometry.NextStageYear = Math.Min(geometry.NextStageYear, geometry.AnchorYear + 1.0 / 12);
-                        TreeInstance stem = ForestIndividualGenerator.IndividualStem(tile, stump.Felled, stump.FelledYear, ContactPoint);
-                        var wood = DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () => DrawStump(stem, (float)stump.DecayProgress));
+                        var wood = StumpGeometry(tile, stump);
                         individualWood.AddRange(wood);
                         individualWoodGrowth.Repeat(new(Vector3.Zero, Vector3.Zero), wood.Length);
                         yield return true;
@@ -1067,11 +1066,13 @@ namespace ForesTycoon
                 geometry.VisibilityVersion = map.SurfaceVersion;
             }
             if (part == 0 && geometry.Cuts.Count > 0)
-                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
+                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Triangles, () => {
                     foreach (var cut in geometry.Cuts) {
-                        if (cut.Stump.Felled.Id == 0 || geometry.HiddenTiles.Contains(cut.Span.Tile)) continue;
-                        var stump = cut.Stump;
-                        DrawStump(ForestIndividualGenerator.IndividualStem(tiles[cut.Span.Tile], stump.Felled, stump.FelledYear, ContactPoint), (float)stump.DecayProgress);
+                        if (cut.Stump == null || geometry.HiddenTiles.Contains(cut.Span.Tile)) continue;
+                        foreach (var v in cut.Stump) {
+                            DynamicPrimitiveBatch.ColorPacked(v.Color);
+                            DynamicPrimitiveBatch.Vertex3(v.Position);
+                        }
                     }
                 });
             var bounds = visibleRegion.View;
@@ -1188,6 +1189,7 @@ namespace ForesTycoon
             CancelForestBuild();
             foreach (var chunk in individualForestChunks.Values) { chunk.Dispose(); yield return 1; }
             individualForestChunks.Clear();
+            stumpBases.Clear(); stumpOrder.Clear();
             forestLodSnapshots.Clear();
             displayedForestLods.Clear();
             measuredNearMeshes.Clear();

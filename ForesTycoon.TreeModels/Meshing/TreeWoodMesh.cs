@@ -22,7 +22,7 @@ namespace ForesTycoon.TreeModels
         };
 
         /// <param name="leafed">A crown is drawn: only the trunk, the exposed limb roots and dead limbs are needed.</param>
-        internal static void Build(TreeForm form, ForestLod lod, bool leafed, List<Vertex> trunk, List<Vertex> branches, List<DendroTreeGenerator.Limb> limbs)
+        internal static void Build(TreeForm form, ForestLod lod, bool leafed, List<Vertex> trunk, List<Vertex> branches, List<DendroTreeGenerator.Limb> limbs, bool trunkOnly = false)
         {
             var spec = form.Spec;
             float pineHeight = spec.Species == ForestSpecies.Pine && spec.Phase >= TreeLifePhase.Young
@@ -141,6 +141,7 @@ namespace ForesTycoon.TreeModels
             foreach (int i in order)
             {
                 var stem = sk.Stems[i];
+                if (trunkOnly && stem.Level != 0) continue;
                 bool root = stem.Parent < 0;
                 // Once the rollers strip the crown, its internal leader is exposed.
                 float limit = full[i] || limbs != null && stem.Level == 0 ? float.MaxValue : stem.Level == 0 ? crownLimit : limbLimit;

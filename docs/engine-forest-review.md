@@ -5,7 +5,7 @@ A vizsgálat a fix lépéses szimulációra, a rendszerek futtatására, a rende
 ## Megvalósított javítások
 
 - A `Terrain.ForestPlacement.cs` külön kezeli a determinisztikus törzselhelyezést. A fa és a tönk ugyanabból a törzslistából készül, a ritka állományok egyetlen tartalék törzsét is beleértve. Az elhelyezés OpenGL nélkül tesztelhető.
-- A `ForestTrunkProfile` az álló törzs és a kivágott tönk közös kúpos profilja. A tönk vágási magasságában a törzs tényleges sugara érvényesül, minimumsugár nélkül. A faj, méret, hely és elfordulás a kivágott fa látványállapotából származik.
+- A `HarvestedTree` a fűrész síkjában metszi a törzs háromszögeit. A tuskón megmarad a kéreg és a gyökérterpesz. Ha a fa már nincs a memóriában, a játék a mentett fa adataiból újragenerálja a törzset.
 - A `Terrain.ForestStumps.cs` a vágási laphoz és a kéreghez közös peremcsúcsokat használ. Megszűnik a ferde vágási lap és a vízszintes oldalfal közötti rés. Az elkorhadás süllyeszti a geometriát.
 - Az újratelepített kis csemeték mellett az öreg tönkök megmaradhatnak; a nagyobb élő törzsek tényleges helyzete és mérete dönti el az eltakarásukat. Eltérő fafaj esetén nem feltételezünk azonos elhelyezési rácsot.
 - A tölgy tagoltabb lombtömegeket, a nyír keskenyedő koronát kapott. A koronák továbbra is egyetlen zárt felületek; az új formák nem növelik a csúcsszámot.

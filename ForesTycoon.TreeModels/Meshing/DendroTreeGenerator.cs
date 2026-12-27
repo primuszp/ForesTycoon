@@ -50,6 +50,17 @@ namespace ForesTycoon.TreeModels
             return Build(form, lod, winterBranches: processing || !TreePhenology.Evergreen(spec.Species), processing: processing);
         }
 
+        // Recreate a felled stem without building the crown or meshing branches.
+        internal static Vertex[] TrunkForCut(in TreeShapeSpec spec, ForestLod lod)
+        {
+            var form = new TreeForm(spec with { Leaves = LeafState.Full });
+            if (spec.Phase is TreeLifePhase.Seedling or TreeLifePhase.Sapling)
+                return JuvenileTreeMesh.Build(form, lod).Trunk;
+            var trunk = new List<Vertex>();
+            TreeWoodMesh.Build(form, lod, false, trunk, new(), new(), trunkOnly: true);
+            return trunk.ToArray();
+        }
+
         internal static Mesh Build(TreeForm form, ForestLod lod, bool winterBranches = false, bool processing = false)
         {
             if (form.Spec.Phase is TreeLifePhase.Seedling or TreeLifePhase.Sapling)

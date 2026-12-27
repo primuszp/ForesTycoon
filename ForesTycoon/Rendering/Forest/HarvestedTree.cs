@@ -57,6 +57,52 @@ internal sealed class HarvestedTree(TreeShapeSpec spec, ForestLod lod)
 
     private static Vector3 Intersect(Vector3 a, Vector3 b, float z) => Vector3.Lerp(a, b, (z - a.Z) / (b.Z - a.Z));
 
+    // Retain the lower half of the same triangles that Draw cuts off the moving bole.
+    internal Vertex[] Stump(ForestTree tree, double year)
+    {
+        var growth = ForestTreeRenderState.Create(tree, spec.Size, year).Scale;
+        return SliceStump(Mesh.Trunk, new(growth.X, growth.X, growth.Z), tree.At(year).Height);
+    }
+
+    internal static Vertex[] SliceStump(ReadOnlySpan<Vertex> trunk, Vector3 scale, float metres)
+    {
+        float height = Math.Min(WorldScale.SawHeight, metres * WorldScale.MetresToWorld * .45f);
+        float z = height / scale.Z;
+        var result = new List<Vertex>();
+        Span<Vertex> polygon = stackalloc Vertex[4];
+        Span<Vector3> rim = stackalloc Vector3[2];
+        const uint wood = ((uint)Terrain.CutWoodCode << 24) | 0x80b8de;
+        var centre = new Vertex(new(0, 0, height), Vector3.UnitZ, wood);
+        for (int i = 0; i < trunk.Length; i += 3) {
+            var a = trunk[i + 2];
+            int count = 0, edges = 0;
+            for (int j = 0; j < 3; j++) {
+                var b = trunk[i + j];
+                if ((a.Position.Z < z) != (b.Position.Z < z)) {
+                    var p = Intersect(a.Position, b.Position, z) * scale;
+                    p.Z = height;
+                    float t = (z - a.Position.Z) / (b.Position.Z - a.Position.Z);
+                    polygon[count++] = new(p, Vector3.Lerp(a.Normal, b.Normal, t).Normalized(), a.Color);
+                    rim[edges++] = p;
+                }
+                if (b.Position.Z < z) polygon[count++] = new(b.Position * scale, b.Normal, b.Color);
+                a = b;
+            }
+            for (int j = 2; j < count; j++) Add(polygon[0], polygon[j - 1], polygon[j]);
+            if (edges != 2) continue;
+            var first = new Vertex(rim[0], Vector3.UnitZ, wood);
+            var second = new Vertex(rim[1], Vector3.UnitZ, wood);
+            if (Vector3.Cross(rim[0], rim[1]).Z < 0) (first, second) = (second, first);
+            Add(centre, first, second);
+        }
+        return result.ToArray();
+
+        void Add(Vertex a, Vertex b, Vertex c) {
+            if (Vector3.Cross(b.Position - a.Position, c.Position - a.Position).LengthSquared < 1e-20f) return;
+            result.Add(a); result.Add(b); result.Add(c);
+        }
+    }
+
     // The saw stays at the butt station. Feed moves vertices through it, never rescales the crown.
     internal TimberHandlingPose Draw(GroundTimber log, Vector3 butt, Vector3 axis, double year, Slash slash)
     {
