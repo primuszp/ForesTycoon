@@ -85,7 +85,8 @@ namespace ForesTycoon
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CutLog? GrapplePiece = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int PickPosition = 0,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GroundBundle? Bundle = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PassingMove Passing = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PassingMove Passing = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool WaitWhenEmpty = false);
     internal sealed record UpkeepCheckpoint(float Wear, bool Broken, float RepairLeft, uint Seed, int Breakdowns,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ServiceBooked = false);
     internal sealed record DepotCheckpoint(int TileId, int[] Footprint, CheckpointPosition Position,

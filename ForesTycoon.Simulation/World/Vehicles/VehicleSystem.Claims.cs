@@ -56,6 +56,11 @@ sealed partial class VehicleSystem
         foreach (var v in vehicles) {
             int last = v.Route.Length - 1;
             if (v.RoadRoute == null || v.TransitArrived || v.DockQueued) continue;
+            if (v.Kinematics?.Turning == true && v.LocalCargo) {
+                int bay = v.Route[(int)VehicleRoadRoute.Directed(v.RoutePosition, last, out _)];
+                claimedBays.TryAdd(bay, v);
+                continue;
+            }
             if (Transferring(v)) {
                 if (v.LocalCargo && Working(v)) usedBays.Add(v.Route[v.TransportState == VehicleTransportState.Unloading ? last : 0]);
                 else if (v.LocalCargo && HoldsEmptyBay(v)) emptyBays.Add(v.Route[0]);

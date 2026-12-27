@@ -49,6 +49,7 @@ internal static class TruckGroundAlignment
     internal static RigModelFrames Align(VehicleKinematics rig, ITruckModel model, RigAppearance appearance,
         RigVisualPose visual, Func<float, float, float> height, RigModelBinding binding)
     {
+        visual.Surface = (x, y) => height(x, y) + Lift;
         float scale = appearance.BodyScale;
         const float metre = Engine.WorldScale.MetresToWorld;
         var frontRide = rig.AxleRide(0);

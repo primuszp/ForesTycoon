@@ -12,7 +12,7 @@ namespace ForesTycoon
                 m.Works is { } works ? works with { } : null, m.LogDiameter, m.YearReceived)).ToArray(), Status,
             Machines.Select(m => new ForestMachineCheckpoint(m.Id, m.Kind, m.Site == null ? -1 : Sites.IndexOf(m.Site), (int[])m.Path.Clone(), m.PathPosition,
                 m.PreviousPathPosition, m.State, m.Goal, m.Cargo, m.WorkTime, m.Home == null ? -1 : Depots.IndexOf(m.Home), m.HomeRequested,
-                m.Source?.Id ?? -1, m.Target?.Id ?? -1, m.Destination, m.CargoValue, m.FuelUsed, m.UnitPrice, Capture(m.Upkeep), m.HasWork, m.LogTransferVolume, m.LogTransferValue, m.LogCycleDuration, m.LogGripPhase, m.LogReleasePhase, m.SteeringDriver?.Capture(), m.ProcessorStem, m.WorkDeparture, m.Grades, m.GrappleGrades, m.EnteredRut, m.LastLoadedRoute, m.LastHaulActual, m.Haul, m.FollowedTreeInLoad, m.StemWait, m.StemWaitStem, m.Ledger, m.LegacyDiameters.Length > 0 ? (float[])m.LegacyDiameters.Clone() : null, m.Skidder, m.Pieces.Length == 0 ? null : m.Pieces, m.GrapplePiece, m.GrapplePiece == null ? 0 : m.PickIndex + 1, m.Bundle, m.Passing)).ToArray(), nextMachineId,
+                m.Source?.Id ?? -1, m.Target?.Id ?? -1, m.Destination, m.CargoValue, m.FuelUsed, m.UnitPrice, Capture(m.Upkeep), m.HasWork, m.LogTransferVolume, m.LogTransferValue, m.LogCycleDuration, m.LogGripPhase, m.LogReleasePhase, m.SteeringDriver?.Capture(), m.ProcessorStem, m.WorkDeparture, m.Grades, m.GrappleGrades, m.EnteredRut, m.LastLoadedRoute, m.LastHaulActual, m.Haul, m.FollowedTreeInLoad, m.StemWait, m.StemWaitStem, m.Ledger, m.LegacyDiameters.Length > 0 ? (float[])m.LegacyDiameters.Clone() : null, m.Skidder, m.Pieces.Length == 0 ? null : m.Pieces, m.GrapplePiece, m.GrapplePiece == null ? 0 : m.PickIndex + 1, m.Bundle, m.Passing, m.WaitWhenEmpty)).ToArray(), nextMachineId,
             Depots.Select(d => new DepotCheckpoint(d.TileId, (int[])d.Footprint.Clone(), new(d.Position), d.Move)).ToArray(),
             Trucks.Select(t => new TruckCheckpoint(t.Id, Depots.IndexOf(t.Home), t.Phase, t.Vehicle?.Id ?? -1, t.Source?.Id ?? -1, t.Destination,
                 t.HomeRequested, t.Target?.Id ?? -1, t.CargoValue, t.FuelCharged, Capture(t.Upkeep), t.RepeatHaul, t.Grades,
@@ -161,7 +161,7 @@ namespace ForesTycoon
                 CheckpointGuard.Require(double.IsFinite(m.LogGripPhase) && double.IsFinite(m.LogReleasePhase) && m.LogGripPhase >= .01 &&
                     m.LogReleasePhase > m.LogGripPhase && m.LogReleasePhase <= .99, "grapple timing");
                 if (m.Passing is { } pass)
-                    CheckpointGuard.Require(m.State == ForestMachineState.Driving && pass.Obstacle > 0 &&
+                    CheckpointGuard.Require(m.State == ForestMachineState.Driving && pass.Obstacle != 0 &&
                         Math.Abs(pass.Centre - m.Position) <= PassingMove.HalfLength, "machine pass");
                 if (m.Bundle is { } bundle)
                     CheckpointGuard.Require(m.Kind == ForestMachineKind.Harvester && float.IsFinite(bundle.X) &&
@@ -203,7 +203,7 @@ namespace ForesTycoon
                     haul.Compartment > 0 && haul.Compartment <= (s.Compartments?.Length ?? 0) && haul.StackId > 0 &&
                     terrain.IsValidTileId(haul.MillTile) && haul.Carrier is FleetVehicleType.Forwarder or FleetVehicleType.Truck or FleetVehicleType.Train &&
                     haul.CarrierId > 0 && (m.Target < 0 || m.Target == haul.StackId), "processor timber haul");
-                machines.Add(new ForestMachine { Id = m.Id, Kind = m.Kind, Skidder = m.Skidder && m.Kind == ForestMachineKind.Forwarder, TuningSource = this, Haul = m.Haul, Site = m.Site < 0 ? null : sites[m.Site], Path = (int[])m.Path.Clone(),
+                machines.Add(new ForestMachine { Id = m.Id, Kind = m.Kind, Skidder = m.Skidder && m.Kind == ForestMachineKind.Forwarder, TuningSource = this, Haul = m.Haul, WaitWhenEmpty = m.WaitWhenEmpty, Site = m.Site < 0 ? null : sites[m.Site], Path = (int[])m.Path.Clone(),
                     Home = m.Home < 0 ? null : depots[m.Home], HomeRequested = m.HomeRequested, Source = Stack(m.Source), Target = Stack(m.Target),
                     Destination = m.Destination, PathPosition = m.Position, PreviousPathPosition = m.PreviousPosition, State = m.State, Goal = m.Goal,
                     Pieces = CutLog.Restore(m.Pieces, m.Cargo, m.CargoValue), GrapplePiece = m.GrapplePiece, PickIndex = m.PickPosition - 1, Bundle = m.Bundle, Passing = m.Passing,

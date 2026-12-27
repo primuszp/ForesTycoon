@@ -117,11 +117,11 @@ namespace ForesTycoon
                         return;
                     }
                     Capture(scene, terrain, "depot", time);
-                    // The order tool's ground marks: target stacks glowing, the cursor tile, a forwarder and a truck route.
+                    // The order tool's ground marks: target stacks glowing, the cursor tile, the selected forwarder route.
                     var orders = terrain.Orders;
+                    orders.VehicleSelected = true;
                     orders.Candidates.Add(120); orders.Candidates.Add(99); orders.Hover = 99; orders.HoverState = OrderTargetState.Valid;
                     orders.Routes.Add((logistics.PreviewMachinePath(120, 99), System.Drawing.Color.FromArgb(120, 200, 96), true));
-                    orders.Routes.Add((logistics.PreviewTruckRoute(99, 195), System.Drawing.Color.FromArgb(110, 176, 236), false));
                     Require(orders.Routes.TrueForAll(r => r.Tiles != null), "Order route preview failed.");
                     Capture(scene, terrain, "orders", time);
                     orders.Routes.Clear();
@@ -287,13 +287,8 @@ namespace ForesTycoon
                     // Join the macadam road, follow the depot frontage and turn into the forest.
                     simulation.QueueRoadPath(34, 73, false, RoadPaving.Asphalt, RoadBend.VFirst);
                     simulation.ExecutePendingCommands();
-                    var effects = simulation.PresentedEffects;
-                    var duration = effects.Active.Single(e => e.Road != null).LifetimeSeconds;
-                    foreach (var (phase, delta) in new[] { ("first", .4), ("bend", .35), ("finished", .26) }) {
-                        effects.Update(duration * delta);
-                        effects.Update(0); // capture the current simulation tick without interpolation lag
-                        Capture(scene, terrain, "roadworks-" + phase, time, 38);
-                    }
+                    Require(!simulation.PresentedEffects.Active.Any(e => e.Road != null), "Road hidden by a work crew.");
+                    Capture(scene, terrain, "roadworks-finished", time, 38);
                 }
                 finally { terrain.Dispose(); }
                 Console.WriteLine($"Forest machine smoke passed. Captures: {output}");

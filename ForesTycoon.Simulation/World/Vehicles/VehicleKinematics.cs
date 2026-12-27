@@ -165,7 +165,8 @@ internal readonly record struct SuspensionPose(float Heave, float Pitch, float F
 internal sealed record RigState(RigProfile Profile, RigUnitPose[] Units, double Steer, double[] Rolls, int DriveGear = 0, long DriveLeg = 0,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WheelSuspension[] Suspension = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double RideSpeed = 0,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double AppliedSpeed = 0);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double AppliedSpeed = 0,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int TurnPhase = 0);
 
 /// <summary>Low-speed planar no-slip model. No renderer, tile scale or road sampling participates in these constraints.</summary>
 internal sealed class VehicleKinematics
@@ -177,6 +178,9 @@ internal sealed class VehicleKinematics
     private double[] rolls;
     private WheelSuspension[] suspension;
     private double rideSpeed;
+    private int turnPhase;
+    internal bool Turning => turnPhase != 0;
+    internal void CancelTurn() => turnPhase = 0;
     internal ReadOnlySpan<WheelSuspension> Suspension => suspension;
     internal double DriveSlip {
         get {
@@ -199,11 +203,11 @@ internal sealed class VehicleKinematics
     private VehicleKinematics(RigState state)
     {
         Profile = state.Profile; units = state.Units; rolls = state.Rolls; Steer = state.Steer;
-        suspension = state.Suspension; rideSpeed = state.RideSpeed;
+        suspension = state.Suspension; rideSpeed = state.RideSpeed; turnPhase = state.TurnPhase;
     }
     internal static VehicleKinematics FromPresentation(RigState state) => new(state);
     internal RigState CapturePresentation() => new(Profile, (RigUnitPose[])units.Clone(), Steer, (double[])rolls.Clone(),
-        Suspension: (WheelSuspension[])suspension?.Clone(), RideSpeed: rideSpeed);
+        Suspension: (WheelSuspension[])suspension?.Clone(), RideSpeed: rideSpeed, TurnPhase: turnPhase);
 
     internal VehicleKinematics(RigProfile profile, PlanPoint axle, double yaw)
     {
@@ -268,6 +272,40 @@ internal sealed class VehicleKinematics
     }
 
     internal double TurnPerMetre => Math.Min(.35, 1 / Profile.MinimumRadius);
+
+    // Turn back onto the outbound tangent before advancing the route clock.
+    // The sign selects the turning side. The axle and hitch geometry decide when to change lock.
+    internal bool TurnOut(PlanPoint start, double heading, double travel, double dt)
+    {
+        var front = units[0];
+        double error = Wrap(heading - front.Yaw);
+        if (!Turning) {
+            if (Math.Abs(error) <= 1.86 || travel <= 0) return false;
+            turnPhase = Math.Sign(error);
+        }
+        if (travel <= 0) return true;
+        int side = Math.Sign(turnPhase);
+        double radius = Profile.CornerRadius;
+        double ds = Math.Min(travel, dt * Math.Min(3, Math.Sqrt(1.2 * radius)));
+        var offset = front.Axle - start;
+        double cross = offset.Dot(PlanPoint.Left(heading));
+        double along = offset.Dot(PlanPoint.Forward(heading));
+        // Swing out until the return circle will touch the exit lane. Allow for the
+        // distance the vehicle rolls while the steering changes from lock to lock.
+        double lead = Math.Min(.5 * radius, ds / dt * Math.Abs(Steer) / Profile.SteerRate);
+        if (Math.Abs(turnPhase) == 1 && side * cross + radius * Math.Cos(error) >= radius - lead)
+            turnPhase = 2 * side;
+        if (Math.Abs(turnPhase) == 2 && Math.Abs(error) < .35) turnPhase = 3 * side;
+        double curvature = (Math.Abs(turnPhase) == 1 ? -side : side) / radius;
+        if (Math.Abs(turnPhase) == 3) {
+            if (along >= -.1) { turnPhase = 0; return false; }
+            double ahead = Math.Max(2, radius * .75);
+            var target = PlanPoint.Forward(heading) * ahead - PlanPoint.Left(heading) * cross;
+            curvature = Math.Clamp(2 * target.Dot(PlanPoint.Left(front.Yaw)) / target.Dot(target), -1 / radius, 1 / radius);
+        }
+        Roll(ds, ds * curvature, dt);
+        return true;
+    }
 
     // Guide positions refer to the front axle even in reverse. Look beyond the leading
     // bogie when backing out so that its tyres, rather than the cab, lead through the bend.
@@ -649,7 +687,7 @@ internal sealed class VehicleKinematics
     internal static VehicleKinematics Restore(RigState state)
     {
         if (state == null || state.Profile == null || state.Units == null || state.Rolls == null || state.DriveGear is < -RigPathFollower.ParkingPasses - 1 or > RigPathFollower.ParkingPasses + 1 || state.DriveLeg < 0) throw new ArgumentException("Missing vehicle geometry state.");
-        if (!double.IsFinite(state.AppliedSpeed) || state.AppliedSpeed < 0) throw new ArgumentException("Invalid route speed.");
+        if (state.TurnPhase is < -3 or > 3 || !double.IsFinite(state.AppliedSpeed) || state.AppliedSpeed < 0) throw new ArgumentException("Invalid route speed.");
         state.Profile.Validate();
         var rig = new VehicleKinematics(state.Profile, default, 0);
         if (state.Units.Length != rig.units.Length || state.Rolls.Length != rig.rolls.Length || !double.IsFinite(state.Steer) || Math.Abs(state.Steer) > state.Profile.EquivalentSteerLimit + 1e-12 ||
@@ -664,6 +702,7 @@ internal sealed class VehicleKinematics
             rig.suspension = (WheelSuspension[])springs.Clone();
             rig.rideSpeed = state.RideSpeed;
         }
+        rig.turnPhase = state.TurnPhase;
         rig.units = (RigUnitPose[])state.Units.Clone(); rig.rolls = (double[])state.Rolls.Clone(); rig.Steer = state.Steer;
         // Reject disconnected saved joints rather than projecting corrupt data to a different physical position.
         int start = state.Profile.Steering == SteeringGeometry.Articulated ? 2 : 1;

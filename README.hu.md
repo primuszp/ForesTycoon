@@ -114,7 +114,7 @@ A telepítő a Git által figyelmen kívül hagyott `ForesTycoon/Assets/Licensed
 
 ### Úthálózat tervezése és háromkamionos próba
 
-Az **Épít → Útépítés** eszközben húzással építhetsz szakaszt. A kanyar arra fordul, amerre a húzást kezdted, és a Tab megfordítja. A tervezett út a választott burkolat színében látszik. A címke a hosszt, az árat és a kivágandó fát mutatja, és jelzi, ha nincs rá fedezet. A következő szakasz az előző végéről indul. Az Esc vagy a jobb kattintás lezárja a láncot. A **Folyamatos építés** jelölővel ez kikapcsolható.
+Az **Épít → Útépítés** eszközben húzással építhetsz szakaszt. A kanyar arra fordul, amerre a húzást kezdted, és a Tab megfordítja. A tervezett út a választott burkolat színében látszik. A címke a hosszt, az árat és a kivágandó fát mutatja, és jelzi, ha nincs rá fedezet. Az egérgomb felengedésekor az elfogadott út azonnal használható. A következő szakasz az előző végéről indul. Az Esc vagy a jobb kattintás lezárja a láncot. A **Folyamatos építés** jelölővel ez kikapcsolható.
 
 Egész hálózathoz válassz burkolatot, majd kattints a **Hálózatterv** gombra. A térképen a kék sávok az útvonalakat, a sárga csempék a kereszteződéseket jelölik. A **Mégse** elveti a tervet. A **Hálózat építése** gombbal indíthatod a munkát. A kijelzett ár becslés. Az útépítés szakaszonként terheli a birtokot, a kivágott fa sarangra kerül. Ha elfogy a pénz vagy nem marad hely a sarangnak, a már elkészült utak megmaradnak.
 
@@ -126,6 +126,14 @@ A következő két parancs külön próbabirtokot készít és indít. Két rako
 dotnet run --project ForesTycoon.Diagnostics -c Release -- --export-traffic-track artifacts/traffic-track.project.json
 dotnet run --project ForesTycoon -c Release -- --scene-project artifacts/traffic-track.project.json
 ```
+
+### Járművek irányítása
+
+A **Járművek → Utasítás** gomb után két helyet jelölj ki. A processzornál először a kitermelésre kijelölt területre, majd a fogadó sarangra vagy üzemre kattints. A forwardernél és a teherautónál először a rakodót válaszd ki, ahonnan felveszi a fát, utána a lerakás helyét.
+
+A **Ha elfogy a fa** beállításban minden géphez külön választhatsz. A **Hazatér** az utolsó rakomány leadása után visszaküldi a gépet a telephelyre. A **Várakozik** megtartja a feladatot, így a fuvarozó új készlet érkezésekor folytathatja a munkát.
+
+A térképen kattints egy járműre, vagy használd az **Útvonal** gombot. Csak a kiválasztott jármű iránynyila látszik. Az **Esc**, az **Elrejtés** vagy egy üres területre kattintás törli a kijelölést.
 
 ### Az első tölgyfuvar
 
@@ -147,7 +155,7 @@ dotnet run --project ForesTycoon.Diagnostics -c Release -- --inspect-machine-cyc
 
 A **Tölgyes – telepítéstől a malomig** ugyanennek a birtoknak a telepítési kezdőállása. A négy munkacsempe egy üres, pirossal határolt részlet, a két sarang, a géptelep és a malom a helyén van. Az **M → Állomány** térképen kattints a határon belülre, válaszd a tölgyet és a **Telepítés** gombot. Ugyanitt adhatsz ápolási utasítást, később pedig a **Gyérítés kijelölése** gombbal jelölhetsz fákat az egész részleten. Egy erdőév ezen a pályán 120 szimulációs másodperc.
 
-A gyérítés előtt ellenőrizd a közelítőnyomot. Ha az évek alatt benőtte az erdő, a **Közelítőnyom** eszközzel húzd újra az út (8, 2) csempéjétől a (8, 7) csempéig. A **Járművek → Utasítás** gombbal küldd a processzort az erdei saranghoz (9, 7), a kihordót az erdei sarangtól a rakodóhoz (9, 3), a rönkszállítót pedig a rakodótól a malomhoz (12, 3). Az átvételkor a birtok megkapja a fa ellenértékét. A malom paneljén külön látható az átvett, a még készleten lévő és a feldolgozott mennyiség. A teljes telepítési és fuvarpróba megismételhető a játékos parancsaival, 30 szimulációs lépéssel másodpercenként:
+A gyérítés előtt ellenőrizd a közelítőnyomot. Ha az évek alatt benőtte az erdő, a **Közelítőnyom** eszközzel húzd újra az út (8, 2) csempéjétől a (8, 7) csempéig. A **Járművek → Utasítás** gombbal küldd a processzort a kijelölt tölgyektől az erdei saranghoz (9, 7), a kihordót az erdei sarangtól a rakodóhoz (9, 3), a rönkszállítót pedig a rakodótól a malomhoz (12, 3). Az átvételkor a birtok megkapja a fa ellenértékét. A malom paneljén külön látható az átvett, a még készleten lévő és a feldolgozott mennyiség. A teljes telepítési és fuvarpróba megismételhető a játékos parancsaival, 30 szimulációs lépéssel másodpercenként:
 
 ```sh
 dotnet run --project ForesTycoon.Diagnostics -c Release -- --play-oak-rotation artifacts/oak-player-rotation

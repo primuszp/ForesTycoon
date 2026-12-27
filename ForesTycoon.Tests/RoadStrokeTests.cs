@@ -15,6 +15,15 @@ public sealed class RoadStrokeTests
     }
 
     [Fact]
+    public void RibbonEndsAtArrowBaseOnASlope()
+    {
+        OpenTK.Mathematics.Vector3[] points = [new(0,0,0), new(1,0,1), new(2,0,2), new(2.5f,0,2.5f)];
+        int last = Terrain.TrimArrow(points, 1);
+        Assert.Equal(2, last);
+        Assert.Equal(new OpenTK.Mathematics.Vector3(1.5f,0,1.5f), points[last]);
+    }
+
+    [Fact]
     public void BendChoosesWhichLegComesFirstAndNaturalKeepsTheOldRoute()
     {
         using var world = OpenGround();
@@ -39,14 +48,33 @@ public sealed class RoadStrokeTests
         Assert.False(map.IsRoadTile(NaturalCorner));
         // The corner joins both legs: one curve, no stubs.
         Assert.Equal(2, System.Numerics.BitOperations.PopCount((uint)map.GetNetworkEdges(CrossCorner)));
-        // The crew follows the selected bend. Removing the road cancels the visible pass.
-        map.TryGetRoadTileCenter(End, out var end); map.TryGetRoadTileCenter(CrossCorner, out var corner);
-        var works = world.PresentedEffects.Active.Single(e => e.Kind == ForesTycoon.Effects.WorldEffectKind.RoadWorks);
-        Assert.Equal(end, works.Position);
-        Assert.True(OpenTK.Mathematics.Vector2.Dot(works.Heading.Xy, (end.Xy - corner.Xy).Normalized()) > .99f);
-        var path = works.Road;
-        Assert.NotNull(path);
-        Assert.Equal(crossed.Select(x => x.TileId), path.Tiles);
+        Assert.DoesNotContain(world.PresentedEffects.Active, e => e.Kind == Effects.WorldEffectKind.RoadWorks);
+        using var terrain = new Terrain(map, deferGeometry: true);
+        terrain.PrepareRoadWorks(world.PresentedEffects, 1);
+        Assert.All(crossed, s => Assert.True(terrain.IsPaved(s.TileId)));
+        world.QueueRoadPath(Start, End, true, RoadPaving.Macadam, RoadBend.VFirst);
+        world.ExecutePendingCommands();
+        Assert.False(map.IsRoadTile(CrossCorner));
+    }
+
+    private static Effects.RoadWork Preview(SimulationWorld world, int end, int[] fresh)
+    {
+        var map = world.Map;
+        var path = new Effects.RoadWork(map.BuildRoadPlan(map.Tiles[Start], map.Tiles[end], bend: RoadBend.VFirst)
+            .Select(s => s.TileId).ToArray(), fresh);
+        world.PresentedEffects.Spawn(Effects.WorldEffectKind.RoadWorks, default, path.Duration, road: path);
+        return path;
+    }
+
+    [Fact]
+    public void EditorPreviewFollowsTheChosenBend()
+    {
+        using var world = OpenGround();
+        var map = world.Map;
+        world.QueueRoadPath(Start, End, false, RoadPaving.Macadam, RoadBend.VFirst);
+        world.ExecutePendingCommands();
+        map.TryGetRoadTileCenter(End, out var end);
+        var path = Preview(world, End, Enumerable.Range(0, 8).ToArray());
         var (dozer, truck) = path.Positions(.5f);
         Assert.True(dozer > truck && truck > 0);
         Assert.Equal(0, path.Positions(0).Dozer, 4);
@@ -77,7 +105,7 @@ public sealed class RoadStrokeTests
         using var world = OpenGround();
         world.QueueRoadPath(Start, End, false, RoadPaving.Macadam, RoadBend.VFirst);
         world.ExecutePendingCommands();
-        var road = world.PresentedEffects.Active.Single(e => e.Road != null).Road!;
+        var road = Preview(world, End, Enumerable.Range(0, 8).ToArray());
         double steering = 0, differential = 0;
         for (int i = 1; i < 100; i++) {
             var (lead, follow) = road.Positions(i / 100f);
@@ -131,6 +159,7 @@ public sealed class RoadStrokeTests
         map.BuildRoadTilePath(Start, Start + 1);
         world.QueueRoadPath(Start, Start + 4, false, RoadPaving.Asphalt);
         world.ExecutePendingCommands();
+        Preview(world, Start + 4, [2, 3, 4]);
         var works = world.PresentedEffects.Active.Single(e => e.Road != null);
         var path = works.Road!;
         Assert.Equal(new[] { 2, 3, 4 }, path.Fresh);

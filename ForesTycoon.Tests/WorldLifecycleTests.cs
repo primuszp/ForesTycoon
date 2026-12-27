@@ -6,6 +6,13 @@ namespace ForesTycoon.Tests;
 public class WorldLifecycleTests
 {
     [Fact]
+    public void DefaultFleetMovesInRealTimeAtOneX()
+    {
+        using var world = new SimulationWorld(Settings);
+        Assert.Equal(1, Viewport.GamePace * world.Tuning[Tune.VehicleTimeScale], 8);
+    }
+
+    [Fact]
     public void NewWorldYearLastsFifteenRealMinutesAtOneX() =>
         Assert.Equal(900, EcologyTime.DefaultGameSecondsPerYear / ForestCalendar.OperationalPace, 8);
 

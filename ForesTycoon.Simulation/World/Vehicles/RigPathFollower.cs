@@ -35,7 +35,7 @@ internal sealed class RigPathFollower
         AppliedSpeed = motion.Speed;
         return travel;
     }
-    internal void NewLeg(long leg = 0) { gear = 0; Leg = leg; BlockedReason = null; }
+    internal void NewLeg(long leg = 0) { gear = 0; Rig.CancelTurn(); Leg = leg; BlockedReason = null; }
 
     // Gear and parking pass are saved with the rig, including a reverse approach.
     internal const int ParkingPasses = 6;
@@ -110,35 +110,36 @@ internal sealed class RigPathFollower
             double lookahead = Math.Max(2, Rig.Profile.MinimumRadius * 1.2);
             double targetAt = Math.Min(end, position + lookahead / metresPerPosition);
             PlanPoint target = sample(targetAt), local = target - unit.Axle;
-            var f = PlanPoint.Forward(unit.Yaw);
-            if (gear == 0) {
-                var departure = sample(Math.Min(end, position + .01)) - sample(position);
-                gear = departure.Dot(f) >= (manoeuvreRoom > 0 ? -.866 : -.2) * departure.Length ? 1 : -1;
-            }
-            double sign = gear;
-            if (gear < 0 && Rig.Profile.Steering == SteeringGeometry.Articulated) {
-                // In reverse the rear frame is the leading unit. Aim its axle ahead of the front axle's
-                // target, preserving the same logical reference point and avoiding a position jump.
-                var tangent = sample(Math.Min(end, targetAt + .01)) - sample(Math.Max(0, targetAt - .01));
-                if (tangent.Length > 1e-8) target += tangent * ((Rig.Profile.FrontLength + Rig.Profile.RearLength) / tangent.Length);
-                unit = Rig.Units[1]; local = target - unit.Axle;
+            if (gear <= 0 || Rig.Turning) {
+                var origin = sample(position);
+                var departure = sample(Math.Min(end, position + .01)) - origin;
+                gear = 1;
+                bool turning = Rig.Turning;
+                if (Rig.TurnOut(origin, Math.Atan2(departure.Y, departure.X), speed * h, h)) {
+                    double step = (Rig.Units[0].Axle - unit.Axle).Length;
+                    TravelledDistance += step;
+                    AppliedSpeed = step / h;
+                    remaining -= h;
+                    continue;
+                }
+                if (turning) { AppliedSpeed = 0; return position; }
             }
             double curvature = 2 * local.Dot(PlanPoint.Left(unit.Yaw)) / Math.Max(.01, local.Dot(local));
-            double alignment = sign * local.Dot(PlanPoint.Forward(unit.Yaw)) / Math.Max(.01, local.Length);
+            double alignment = local.Dot(PlanPoint.Forward(unit.Yaw)) / Math.Max(.01, local.Length);
             if (alignment < 0 && Math.Abs(curvature) < .01)
                 curvature = Math.CopySign(1 / Rig.Profile.MinimumRadius, local.Dot(PlanPoint.Left(unit.Yaw)) + 1e-12);
             // Short departures and sharp bends need time to steer. Without this, a fast machine travels a
             // complete turning radius before its steering actuator can reach the requested angle.
             double turnSpeed = Math.Abs(curvature) > 1e-5 ? Math.Sqrt(1.2 / Math.Abs(curvature)) : speed;
             double actualSpeed = Math.Min(speed, turnSpeed) * Math.Clamp(alignment, .1, 1);
-            double command = Rig.SteeringCommand(sign * actualSpeed * h, curvature);
+            double command = Rig.SteeringCommand(actualSpeed * h, curvature);
             // Construction clears the complete network cell, including its verge. Keep the reference axle
             // within that corridor after reserving half the track width; long rigs still can reject tight turns.
             double maxOffset = Math.Max(manoeuvreRoom, Math.Max(1, metresPerPosition * .5 - Rig.Profile.Axles[0].Track * .5));
             if ((sample(position) - Rig.Units[0].Axle).Length > maxOffset) {
                 AppliedSpeed = 0; BlockedReason = "A jármű kanyarodási geometriájához az út túl szűk; fordulóhely vagy másik út szükséges."; return position;
             }
-            if (!Rig.Advance(sign * actualSpeed, command, h)) {
+            if (!Rig.Advance(actualSpeed, command, h)) {
                 AppliedSpeed = 0; BlockedReason = "A szerelvény elérte a csukló szöghatárát; fordulóhely vagy másik út szükséges."; return position;
             }
             TravelledDistance += actualSpeed * h;

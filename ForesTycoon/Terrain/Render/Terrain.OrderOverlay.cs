@@ -18,7 +18,7 @@ namespace ForesTycoon
         internal OrderTargetState HoverState;
         internal readonly List<(int[] Tiles, Color Colour, bool Strong)> Routes = new();
         internal RailPlan RailPreview;
-        internal bool Network;
+        internal bool Network, VehicleSelected;
         internal uint[] RoadPlan;
         internal readonly Dictionary<(int From, int To), bool> Flow = new();
         internal readonly HashSet<int> Bays = new(), Blocked = new();
@@ -26,7 +26,7 @@ namespace ForesTycoon
         internal void Clear()
         {
             Candidates.Clear(); Hover = -1; Routes.Clear();
-            RailPreview = null; Network = false; RoadPlan = null; Flow.Clear(); Bays.Clear(); Queue.Clear(); Blocked.Clear();
+            RailPreview = null; Network = VehicleSelected = false; RoadPlan = null; Flow.Clear(); Bays.Clear(); Queue.Clear(); Blocked.Clear();
         }
     }
 
@@ -86,7 +86,7 @@ namespace ForesTycoon
                 });
             foreach (var (route, colour, strong) in o.Routes) {
                 if (o.RailPreview != null && route == o.RailPreview.Tiles) DrawGhostTrack(route, o.RailPreview.Problem == null);
-                else DrawRoute(route, colour, strong, time);
+                else DrawRoute(route, colour, strong, time, o.VehicleSelected);
             }
         }
 
@@ -133,12 +133,8 @@ namespace ForesTycoon
                     var d = Centre(edge.To) - p;
                     var side = new Vector3(-d.Y, d.X, 0);
                     var a = p + side * .14f;
-                    var tip = a + d * .72f;
                     DynamicPrimitiveBatch.Color4(selected ? Color.FromArgb(206, 22, 204, 172) : Color.FromArgb(154, 87, 181, 200));
                     RoadArm(a, a + d, size * (selected ? .16f : .105f));
-                    DynamicPrimitiveBatch.Color4(Color.FromArgb(240, 239, 255, 222));
-                    RoadArm(tip, tip - d * .11f + side * .066f, size * .036f);
-                    RoadArm(tip, tip - d * .11f - side * .066f, size * .036f);
                 }
                 DynamicPrimitiveBatch.Color4(Color.FromArgb(246, 255, 220, 127));
                 foreach (int id in o.Bays) {
@@ -189,31 +185,49 @@ namespace ForesTycoon
             return points.ToArray();
         }
 
+        // The last half tile is straight in plan. Cut the ribbon at the base, retaining the slope.
+        internal static int TrimArrow(Vector3[] points, float length)
+        {
+            for (int i = points.Length - 1; i > 0; i--) {
+                float segment = (points[i] - points[i - 1]).Xy.Length;
+                if (segment >= length && segment > 0) {
+                    points[i] = Vector3.Lerp(points[i], points[i - 1], length / segment);
+                    return i;
+                }
+                length -= segment;
+            }
+            return 0;
+        }
+
         // A rounded ribbon with dashes drifting toward the destination, and an arrowhead at its end.
-        private void DrawRoute(int[] route, Color colour, bool strong, double time)
+        private void DrawRoute(int[] route, Color colour, bool strong, double time, bool arrow)
         {
             if (route == null || route.Length < 2) return;
             float width = Math.Min(tileSizeH, tileSizeV) * (strong ? 0.11f : 0.07f);
             var points = SmoothRoute(route);
+            float size = width * 2.2f;
+            Vector3 tip = points[^1];
+            int last = arrow ? TrimArrow(points, size) : points.Length - 1;
+            if (last == 0) return;
             float alpha = strong ? 1f : 0.55f;
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
                 // Joined segments: each quad uses the averaged side direction at its ends, so bends have no gaps or notches.
                 Vector3 Side(int i)
                 {
-                    Vector3 d = points[Math.Min(i + 1, points.Length - 1)] - points[Math.Max(i - 1, 0)];
+                    Vector3 d = points[Math.Min(i + 1, last)] - points[Math.Max(i - 1, 0)];
                     float l = d.Xy.Length;
                     return l < 1e-5f ? Vector3.Zero : new Vector3(-d.Y, d.X, 0) / l * width * 0.5f;
                 }
                 float travelled = 0, tile = Math.Min(tileSizeH, tileSizeV);
-                for (int i = 1; i < points.Length; i++)
+                for (int i = 1; i <= last; i++)
                 {
                     Vector3 a = points[i - 1], b = points[i];
                     float length = (b - a).Xy.Length;
                     // Dashes drift toward the destination: the route reads as a direction, not only a line.
                     float phase = (float)(((travelled + length * 0.5f) / tile * 2 - time * 0.8) % 1.0);
                     if (phase < 0) phase += 1;
-                    float shade = phase < 0.5f ? 1f : 0.62f;
+                    float shade = !arrow || phase < 0.5f ? 1f : 0.62f;
                     DynamicPrimitiveBatch.Color4(Color.FromArgb((int)(220 * alpha), (int)(colour.R * shade), (int)(colour.G * shade), (int)(colour.B * shade)));
                     Vector3 sa = Side(i - 1), sb = Side(i);
                     DynamicPrimitiveBatch.Vertex3(a - sa); DynamicPrimitiveBatch.Vertex3(b - sb);
@@ -221,18 +235,15 @@ namespace ForesTycoon
                     travelled += length;
                 }
             });
-            // Arrowhead into the destination tile.
-            Vector3 end = points[^1], from = points[^2];
-            Vector3 dir = end - from; if (dir.Xy.LengthSquared < 1e-8f) return;
-            dir = new Vector3(dir.X, dir.Y, 0).Normalized();
-            Vector3 normal = new(-dir.Y, dir.X, 0);
-            float size = width * 2.2f;
+            if (!arrow) return;
+            Vector3 arrowBase = points[last], dir = tip - arrowBase;
+            Vector3 normal = new Vector3(-dir.Y, dir.X, 0).Normalized();
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Triangles, () =>
             {
                 DynamicPrimitiveBatch.Color4(Color.FromArgb((int)(240 * alpha), colour));
-                Vector3 tip = end - dir * width * 0.5f;
-                DynamicPrimitiveBatch.Vertex3(tip); DynamicPrimitiveBatch.Vertex3(tip - dir * size + normal * size * 0.6f);
-                DynamicPrimitiveBatch.Vertex3(tip - dir * size - normal * size * 0.6f);
+                DynamicPrimitiveBatch.Vertex3(tip);
+                DynamicPrimitiveBatch.Vertex3(arrowBase + normal * size * 0.6f);
+                DynamicPrimitiveBatch.Vertex3(arrowBase - normal * size * 0.6f);
             });
         }
 

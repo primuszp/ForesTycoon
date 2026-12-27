@@ -49,7 +49,12 @@ internal abstract class ServiceCar
         return new(point - PlanPoint.Forward(yaw) * RearAxleOffset, yaw);
     }
 
-    internal void Follow(int[] path) { Path = path ?? Array.Empty<int>(); Motion.Place(0); Aside = 0; Ride = null; PreviousRide = null; }
+    internal void Follow(int[] path)
+    {
+        if (path == null || path.Length < 2 || path[0] != Tile) Ride = null;
+        Ride?.CancelTurn();
+        Path = path ?? Array.Empty<int>(); Motion.Place(0); Aside = 0; PreviousRide = null;
+    }
 }
 
 internal sealed partial class ForestryLogistics
@@ -114,6 +119,14 @@ internal sealed partial class ForestryLogistics
             double speed = MachineGuide.ApproachSpeed(car.Path, Point, car.Motion.Position, tile, tile,
                 cruise * tile, CarBraking * grip * tile, dt, 1 - car.EmptyMass / car.Mass, i => MachineGuide.InsideOffset(car.Path, Point, i, Offset(i), radius, tile), arcTravel: true, radius: radius);
             double travel = car.Motion.Step(speed / tile, free, CarAcceleration * power, CarBraking * grip, dt);
+            if (car.Motion.Position == 0) {
+                var start = Guide(0);
+                var prior = rig.Units[0];
+                if (rig.TurnOut(start.Axle, start.Yaw, travel * tile, dt)) {
+                    rig.UpdateSuspension(terrain, prior, dt, car.EmptyMass, car.Mass, GroundTrafficability, surfaceDelay);
+                    continue;
+                }
+            }
             double end = car.Motion.Position + travel;
             // Keep the rest of the step across tile edges, checking each new link before entering it.
             while (index + 1 < car.Path.Length && end >= index + 1 - 1e-9) {

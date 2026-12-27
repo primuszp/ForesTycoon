@@ -5,7 +5,19 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon;
 
-internal sealed record RigModelFrames(Matrix4 Tractor, Matrix4 Trailer, bool HasTrailer, RigVisualPose Visual);
+internal sealed record RigModelFrames(Matrix4 Tractor, Matrix4 Trailer, bool HasTrailer, RigVisualPose Visual)
+{
+    internal double WheelAnimation = 1;
+
+    internal Matrix4 Wheel(Vector3 pivot, bool trailer)
+    {
+        if (trailer && !HasTrailer) return Matrix4.CreateScale(0);
+        var hub = Vector3.TransformPosition(pivot, trailer ? Trailer : Tractor);
+        float scale = Visual.Appearance.BodyScale;
+        return Matrix4.CreateScale(scale) * Visual.ModelWheel(hub, trailer ? Visual.Units.Length - 1 : 0,
+            pivot.Z * scale, WheelAnimation);
+    }
+}
 
 /// <summary>Presentation of the simulation's configured axles. Wheels never infer steering from a road polyline.</summary>
 internal static class RigRenderer

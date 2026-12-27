@@ -3,8 +3,17 @@ namespace ForesTycoon.Tests;
 [SpeciesBook]
 public sealed class CrewDispatchTests
 {
-    private static GameWorld Mountain() => WorldLoader.CreateStart(
-        Path.Combine(AppContext.BaseDirectory, "Content/Scenes", "kettos-gerinc.project.json"), enableRendering: false);
+    private static GameWorld Mountain()
+    {
+        // Keep the original fleet budget for the month-bounded dispatch scenarios.
+        var world = WorldLoader.CreateStart(
+            Path.Combine(AppContext.BaseDirectory, "Content/Scenes", "kettos-gerinc.project.json"), enableRendering: false);
+        var tuning = world.Tuning.ToOverrides();
+        tuning["VehicleTimeScale"] = 16;
+        world.QueueTuning(tuning);
+        world.ExecutePendingCommands();
+        return world;
+    }
 
     // A felling marked beside the estate's road, where a truck can reach a landing.
     private static int MarkFelling(GameWorld world)
@@ -87,10 +96,10 @@ public sealed class CrewDispatchTests
         int month = (int)Math.Round(world.Environment.ForestYearSeconds * 30 / 12);
         // The processor now accelerates and brakes between individual stems.
         // Check sustained deliveries as well as the final twenty 3 m³ batches.
-        for (int step = 1; step <= 16 * month && world.DeliveredTimber < 60 - .0001; step++) {
+        for (int step = 1; step <= 24 * month && world.DeliveredTimber < 60 - .0001; step++) {
             world.Update(1d / 30);
-            if (step % (4 * month) == 0)
-                Assert.True(world.DeliveredTimber >= 12 * (step / (4 * month)) - .0001,
+            if (step % (6 * month) == 0)
+                Assert.True(world.DeliveredTimber >= 12 * (step / (6 * month)) - .0001,
                     $"delivered {world.DeliveredTimber:F1} m³ by month {step / month}, {l.Status}");
         }
         Assert.True(world.DeliveredTimber >= 60 - .0001, $"delivered {world.DeliveredTimber:F1} m³, {l.Status}");
@@ -149,14 +158,15 @@ public sealed class CrewDispatchTests
         Assert.Contains("Brigád kiküldve", l.Status);
 
         int month = (int)Math.Round(world.Environment.ForestYearSeconds * 30 / 12);
-        for (int step = 0; step < 4 * month; step++) world.Update(1d / 30);
+        // Turning between stems and the sloped landing now takes travel time.
+        for (int step = 0; step < 8 * month; step++) world.Update(1d / 30);
 
         // A load at the landing may still be in the grapple at the month boundary.
         // Count only a batch already being unloaded, then verify the crane really clears it.
         var processor = l.Machines.Single(m => m.Kind == ForestMachineKind.Harvester);
         double Stacked() => world.DeliveredTimber + l.Stacks.Sum(stack => stack.Volume);
         double arrived = Stacked() + (processor.State == ForestMachineState.Unloading ? processor.Cargo : 0);
-        Assert.True(arrived >= 15 - .0001, $"{arrived:F2} m³ reached the landing in four months");
+        Assert.True(arrived >= 15 - .0001, $"{arrived:F2} m³ reached the landing in eight months");
         for (int step = 0; step < 120 && processor.State == ForestMachineState.Unloading; step++) world.Update(1d / 30);
         Assert.True(Stacked() >= 15 - .0001, $"Only {Stacked():F2} m³ left the crane");
     }
@@ -252,7 +262,7 @@ public sealed class CrewDispatchTests
         Assert.True(l.Trucks.Single().OnHaul && l.Trucks.Single().Source == landing, l.Status);
 
         int month = (int)Math.Round(world.Environment.ForestYearSeconds * 30 / 12);
-        for (int step = 0; step < 4 * month && world.DeliveredTimber == 0; step++) world.Update(1d / 30);
+        for (int step = 0; step < 8 * month && world.DeliveredTimber == 0; step++) world.Update(1d / 30);
         Assert.True(world.DeliveredTimber > 0, $"pile {pile.Volume:F1}, landing {landing.Volume:F1}, forwarder {forwarder.State} {forwarder.Cargo:F1}, {l.Status}");
     }
 

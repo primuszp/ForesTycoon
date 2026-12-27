@@ -526,6 +526,7 @@ namespace ForesTycoon
                 management.Selection.EndBoundary();
                 management.Selection.ClearPreview();
             }
+            focusedActor = null;
             accessSite = -1;
             interaction.PreviewAccess = null;
             accessOffer = null;
@@ -797,6 +798,20 @@ namespace ForesTycoon
                 !sceneInput.Captured && !UiCapturesPointer;
             if (terrainClick && world.HoveredTileId >= 0 && interaction.ActiveTool is TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot
                 or TerrainEditTool.PlaceForestryOffice or TerrainEditTool.PlaceStack) placed = (world.HoveredTileId, PlacedCount());
+            if (terrainClick && interaction.ActiveTool == TerrainEditTool.Inspect && (MousePosition - inspectDown).LengthSquared < 16) {
+                focusedActor = null;
+                float best = 18 * 18;
+                foreach (var actor in presenter.Frame.Emitters) {
+                    if (!WorldToScreen(actor.Position, out var screen)) continue;
+                    float distance = (screen - new System.Numerics.Vector2(MousePosition.X, MousePosition.Y)).LengthSquared();
+                    if (distance >= best) continue;
+                    if (world.Logistics.Trucks.Find(t => t.Vehicle != null && ActorPresentationEvents.TruckId(t.Vehicle) == actor.Id) is {} truck)
+                        focusedActor = (truck.Id, true);
+                    else if (world.Logistics.Machines.Exists(m => m.Id == actor.Id)) focusedActor = ((int)actor.Id, false);
+                    else continue;
+                    best = distance;
+                }
+            }
             sceneInput.Up(interaction, e.Button, (int)Math.Round(MousePosition.X), (int)Math.Round(MousePosition.Y), nodeHovered, UiCapturesPointer);
             if (terrainClick && interaction.ActiveTool == TerrainEditTool.Inspect && (MousePosition - inspectDown).LengthSquared < 16) {
                 if (showInfo) pinnedTile = world.HoveredTileId;
@@ -830,6 +845,10 @@ namespace ForesTycoon
             }
             // An open road or rail stroke takes Tab (turn the corner) and Esc (end the chain) before the tool shortcuts.
             if (e.Key == Keys.Tab && interaction.FlipBend() || e.Key == Keys.Escape && interaction.EndChain()) {
+                return;
+            }
+            if (e.Key == Keys.Escape && focusedActor != null && interaction.ActiveTool == TerrainEditTool.Inspect) {
+                focusedActor = null;
                 return;
             }
             if (pinnedTile >= 0 && e.Key == Keys.Escape) {

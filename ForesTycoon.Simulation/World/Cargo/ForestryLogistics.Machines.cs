@@ -35,7 +35,7 @@ namespace ForesTycoon
         /// <summary>Forwarder: where it takes the wood — any tile (a stack is started there) or a sawmill.</summary>
         internal int Destination = -1;
         internal Depot Home;
-        internal bool HomeRequested;
+        internal bool HomeRequested, WaitWhenEmpty;
         internal int[] Path;
         internal double PathPosition, PreviousPathPosition;
         // Depth ahead of the wheels immediately before this vehicle's own passage event.
@@ -294,27 +294,37 @@ namespace ForesTycoon
         internal bool AssignProcessor(ForestMachine machine, TimberStack stack) { var result = new WorkResult<bool>(); SimulationWork.Complete(AssignProcessorWork(machine, stack, result)); return result.Value; }
 
         /// <summary>Without a stack the processor carries every load to <paramref name="mill"/> itself: allowed, and the dearest way.</summary>
-        internal IEnumerable<int> AssignProcessorWork(ForestMachine machine, TimberStack stack, WorkResult<bool> result, int mill = -1)
+        internal IEnumerable<int> AssignProcessorWork(ForestMachine machine, TimberStack stack, WorkResult<bool> result, int mill = -1, int? source = null)
         {
             var check = new WorkResult<(string Problem, bool HasTimber)>();
-            foreach (int unit in CheckProcessorOrderWork(machine, stack, mill, check)) yield return unit;
+            foreach (int unit in CheckProcessorOrderWork(machine, stack, mill, check, source)) yield return unit;
             yield return 1;
             if (check.Value.Problem != null) { Status = check.Value.Problem; yield break; }
-            StartProcessorOrder(machine, stack, check.Value.HasTimber, null, stack == null ? mill : -1);
-            Status = stack != null ? $"A processzor a #{stack.Id} saranghoz indult, onnan termel."
+            StartProcessorOrder(machine, stack, check.Value.HasTimber, null, stack == null ? MillAt(mill).TileId : -1);
+            machine.Site = source.HasValue ? SiteAt(source.Value) : null;
+            Status = machine.Site != null ? $"A processzor a kiválasztott vágásterületre indul. Lerakás: #{stack?.Tile ?? machine.Destination}."
+                : stack != null ? $"A processzor a #{stack.Id} saranghoz indult, onnan termel."
                 : "A processzor maga hordja a fát az üzembe. Kis rakománnyal ez a legdrágább út: rakás, forwarder és teherautó olcsóbb.";
             result.Value = true;
         }
 
         // The one test of a processor order, for the preview under the cursor and for the order itself.
-        private IEnumerable<int> CheckProcessorOrderWork(ForestMachine machine, TimberStack stack, int mill, WorkResult<(string Problem, bool HasTimber)> result)
+        private IEnumerable<int> CheckProcessorOrderWork(ForestMachine machine, TimberStack stack, int mill, WorkResult<(string Problem, bool HasTimber)> result, int? source = null)
         {
             if (stack == null && MillAt(mill) is not { AcceptsWood: true }) {
                 result.Value = (MillAt(mill) == null ? "Ez nem sarang. A processzort egy sarang helyére vagy egy üzemre küldd: oda hordja a fát." : WoodRejected, false);
                 yield break;
             }
-            var drop = ProcessorDrop(stack, mill);
+            var drop = ProcessorDrop(stack, stack == null ? MillAt(mill).TileId : mill);
             var path = new WorkResult<int[]>();
+            if (source is int tile) {
+                var reason = new WorkResult<string>();
+                foreach (int unit in CheckSourceWork(tile, false, OrderOrigin(machine), machine, reason)) yield return unit;
+                if (reason.Value != null) { result.Value = (reason.Value, false); yield break; }
+                foreach (int unit in FindPathWork(null, tile, drop.Contains, path, agent: machine)) yield return unit;
+                result.Value = (path.Value == null ? ProcessorAccessHint : MachineOrderRejection(machine, stack, stack == null, true), true);
+                yield break;
+            }
             foreach (int unit in FindPathWork(null, OrderOrigin(machine), drop.Contains, path, agent: machine)) yield return unit;
             if (path.Value == null) { result.Value = (ProcessorAccessHint, false); yield break; }
             foreach (int unit in FindPathWork(null, path.Value[^1], t => DesignatedTimber(t) > 0, path, agent: machine)) yield return unit;
@@ -582,6 +592,7 @@ namespace ForesTycoon
                     machine.Kind == ForestMachineKind.Forwarder && machine.State == ForestMachineState.Parked && !machine.InYard) && machine.Kinematics != null
                 ? machine.Kinematics.Units[0].Axle : null;
             machine.SteeringDriver?.Stop();
+            machine.SteeringDriver?.NewLeg();
             machine.EnteredRut = null;
             machine.Passing = null;
             machine.Path = path; machine.PathPosition = machine.PreviousPathPosition = 0;
@@ -748,6 +759,11 @@ namespace ForesTycoon
                 double travel = machine.SteeringDriver.MachineTravel(targetSpeed, free,
                     acceleration * paceFactor, braking, interval);
                 if (travel <= 0) { machine.Standing = true; yield break; }
+                if (machine.PathPosition == 0 && machine.Kinematics.TurnOut(start, Math.Atan2(end.Y - start.Y, end.X - start.X), travel, interval)) {
+                    Fuel(machine, machine.Rule("machine.fuel", interval));
+                    remainingSeconds -= interval;
+                    continue;
+                }
                 double distance = travel >= link * toBoundary ? toBoundary : travel / link;
                 machine.PathPosition = distance == toBoundary ? segment + 1 : machine.PathPosition + distance;
                 if (machine.Passing is { } pass && (machine.Arrived || machine.PathPosition >= pass.Centre + PassingMove.HalfLength))
@@ -946,7 +962,7 @@ namespace ForesTycoon
             bool deferred = false;
             float CollectibleTimber(int tile)
             {
-                if (!InTimberSource(tile, machine.SourceCompartment) || SiteAt(tile) is not { } site) return 0;
+                if (!InTimberSource(tile, machine.SourceCompartment) || SiteAt(tile) is not { } site || machine.Site != null && machine.Site != site) return 0;
                 float volume = forest.AvailableTimber(tile, site.MarkedTrees);
                 if (volume <= 0) return 0;
                 if (access != null && !access.Serves(tile)) { deferred = true; return 0; }
@@ -1033,7 +1049,7 @@ namespace ForesTycoon
             int[] timber = timberResult.Value;
             machine.HasWork = timber != null || deferred;
             if (operation == MachineWorkflowOperation.SearchForWork) operation = machine.Workflow(MachineWorkflowStage.AfterWorkSearch, dt, reachable: timber != null);
-            if (operation == MachineWorkflowOperation.ReturnHome && deferred && timber == null && !machine.HomeRequested)
+            if (operation == MachineWorkflowOperation.ReturnHome && (deferred || machine.WaitWhenEmpty) && timber == null && !machine.HomeRequested)
                 operation = MachineWorkflowOperation.Wait;
             if (operation == MachineWorkflowOperation.Deliver)
             {
@@ -1101,6 +1117,8 @@ namespace ForesTycoon
             // No more wood can arrive until collection frees space. Accept the partial batch now.
             machine.SourceFed = fedResult.Value && source.FreeSpace > 0;
             var operation = machine.Workflow(MachineWorkflowStage.AfterWorkSearch, dt);
+            if (operation == MachineWorkflowOperation.ReturnHome && machine.WaitWhenEmpty && !machine.HomeRequested)
+                operation = MachineWorkflowOperation.Wait;
             if (operation is MachineWorkflowOperation.Deliver or MachineWorkflowOperation.GoToWork)
             {
                 bool delivering = operation == MachineWorkflowOperation.Deliver;

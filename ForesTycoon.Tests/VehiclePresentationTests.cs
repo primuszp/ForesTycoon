@@ -4,6 +4,22 @@ namespace ForesTycoon.Tests;
 
 public class VehiclePresentationTests
 {
+    [Fact]
+    public void OriginalWheelPivotsStayUnderTheirArchesAndRollWithTheAxle()
+    {
+        var rig = new VehicleKinematics(GameTuning.Default.Truck.Geometry, default, 0);
+        rig.Advance(2, .4, .6);
+        var frames = RigRenderer.TruckFrames(rig, new Model(), 2, (_, _) => 0);
+        var hub = Vector3.TransformPosition(new Vector3(1.4f, .2f, .12f), frames.Tractor);
+        var moving = frames.Visual.ModelWheel(hub, 0, .24f, 1);
+        var parked = frames.Visual.ModelWheel(hub, 0, .24f, 0);
+        Assert.Equal(parked.Row3, moving.Row3);
+        Assert.Equal(hub.Xy, moving.Row3.Xy);
+        Assert.Equal(.24f + TruckGroundAlignment.Lift, moving.Row3.Z, 5);
+        Assert.True((moving.Row0 - parked.Row0).Length > .1);
+        Assert.True(Math.Abs(moving.Determinant - 1) < .001);
+    }
+
     [Theory]
     [InlineData("car_001")]
     [InlineData("car_002")]

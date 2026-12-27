@@ -140,7 +140,6 @@ namespace ForesTycoon
             float loaded = Math.Clamp(cargoFill, 0, 1) * cargoCount;
             int cargoIndex = 0;
             foreach(var part in drawParts){
-                if (rigFrames != null && part.Category == "wheel") continue;
                 float length = part.Category == "cargo" ? Math.Clamp(loaded - cargoIndex++, 0, 1) : 1;
                 if (length == 0) continue;
                 if(part.Buffer==null){
@@ -157,7 +156,9 @@ namespace ForesTycoon
                         suspension ?? Matrix4.Identity;
                     if (length < 1)
                         local = Matrix4.CreateTranslation(-part.Pivot) * Matrix4.CreateScale(length, 1, 1) * Matrix4.CreateTranslation(part.Pivot) * local;
-                    RenderDevice.SetModel(local*(rigFrames?.Tractor ?? transform));
+                    RenderDevice.SetModel(rigFrames != null && part.Category == "wheel"
+                        ? Matrix4.CreateTranslation(-part.Pivot) * rigFrames.Wheel(part.Pivot, false)
+                        : local * (rigFrames?.Tractor ?? transform));
                     var visuals = RenderDevice.Visuals;
                     SurfaceKind previousKind = visuals?.Kind ?? SurfaceKind.Vehicle;
                     if (visuals != null) visuals.Kind = part.Category == "cargo" ? SurfaceKind.Cargo : part.Category == "wheel" ? SurfaceKind.Rubber : SurfaceKind.Vehicle;

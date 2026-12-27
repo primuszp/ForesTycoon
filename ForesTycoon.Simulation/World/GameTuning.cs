@@ -161,7 +161,7 @@ namespace ForesTycoon
             new(Tune.IdleFuelPerHour, "vehicle.fuel", "Alapjárat", "l/h", TruckSpec.Default.IdleFuelPerHour, 0, 30),
 
             // Economic feedback. Both are formula hooks, so the market price and the credit line can follow the balance or project stocks.
-            new(Tune.TimberPriceFactor, "timber.deliver", "Faanyag piaci árszorzó", "×", 1, 0, 10),
+            new(Tune.TimberPriceFactor, "timber.deliver", "Faanyag piaci árszorzó", "×", 4, 0, 10),
             new(Tune.CreditLimit, "economy.balance", "Hitelkeret", "eFt", Economy.StartingCredit, 0, Economy.UnlimitedCredit),
 
             new(Tune.AsphaltWeather, "road.weather", "Aszfalt romlása szárazon", "állapot/erdőév", RoadWeatherRule.AsphaltBaseRate, 0, 5),

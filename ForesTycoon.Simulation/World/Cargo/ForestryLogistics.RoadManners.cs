@@ -113,11 +113,23 @@ internal sealed partial class ForestryLogistics
         }
         // The queue still occupies the lane when its leader is waiting for traffic.
         foreach (var other in Machines) {
-            if (other == machine || other.Kinematics == null || other.State != ForestMachineState.Driving || other.InYard) continue;
+            if (other == machine || other.Kinematics == null || other.InYard) continue;
             var pose = other.Kinematics.Units[0];
             var way = pose.Axle - here;
             double along = way.Dot(forward);
-            if (along <= .8 * way.Length) continue;
+            if (other.State == ForestMachineState.Parked || other.Upkeep.Broken) {
+                double ahead = along / tile;
+                if (Vehicles == null || machine.Passing != null || ahead <= 0 || ahead > PassingMove.HalfLength ||
+                    machine.PathPosition + ahead > last || Math.Abs((pose.Axle - lane).Dot(left)) >= touch) continue;
+                // Truck ids are positive. Keep a machine pass distinct even after a reload.
+                var detour = new PassingMove(-other.Id, machine.PathPosition + ahead);
+                if (CanPass(machine.Path, detour) && LaneFree(here, pose.Axle, forward, left, machine, null, obstacle: other)) {
+                    machine.Passing = detour;
+                    aside = detour.Offset(machine.PathPosition);
+                } else free = Math.Min(free, along - PassingMove.HalfLength * tile);
+                continue;
+            }
+            if (other.State != ForestMachineState.Driving || along <= .8 * way.Length) continue;
             double alignment = PlanPoint.Forward(pose.Yaw).Dot(forward);
             if (alignment > .5)
                 free = Math.Min(free, along - ForestMachine.FollowingGap * tile);
@@ -147,7 +159,7 @@ internal sealed partial class ForestryLogistics
     }
 
     private bool LaneFree(PlanPoint here, PlanPoint centre, PlanPoint forward, PlanPoint left,
-        ForestMachine machine, Vehicle standing, ServiceCar driver = null)
+        ForestMachine machine, Vehicle standing, ServiceCar driver = null, ForestMachine obstacle = null)
     {
         double tile = TileMetres;
         foreach (var (car, _) in ServiceCars()) {
@@ -156,7 +168,7 @@ internal sealed partial class ForestryLogistics
             if (PlanPoint.Forward(axle.Yaw).Dot(forward) < .5 && OccupiesLane(axle.Axle)) return false;
         }
         foreach (var other in Machines) {
-            if (other == machine || other.Kinematics == null || other.InYard) continue;
+            if (other == machine || other == obstacle || other.Kinematics == null || other.InYard) continue;
             var pose = other.Kinematics.Units[0];
             if (PlanPoint.Forward(pose.Yaw).Dot(forward) > .5 && other.State == ForestMachineState.Driving) continue;
             foreach (var point in other.RoadContacts())

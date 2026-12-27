@@ -86,7 +86,7 @@ public sealed class RoadTrafficTrackTests
             logistics.Trucks.Sum(t => (double)(t.Vehicle?.CargoAmount ?? 0)) + logistics.Machines.Sum(m => (double)m.Cargo) -
             logistics.Sites.Sum(s => (double)s.ExtractedVolume);
         double timber = Timber();
-        int ticks = 28800 / pace, part = ticks / 6;
+        int ticks = 43200 / pace, part = ticks / 6;
         var received = logistics.Mills.Select(m => m.Received).ToArray();
         for (int tick = 1; tick <= ticks; tick++) {
             world.Update(1d / 30);
@@ -112,7 +112,7 @@ public sealed class RoadTrafficTrackTests
         world.ExecutePendingCommands();
         if (stock > 0) foreach (var stack in world.Logistics.Stacks) stack.Add(stock, 100000);
         RoadTrafficTrack.AddTraffic(world, 6);
-        for (int tick = 1; tick <= 3600; tick++) {
+        for (int tick = 1; tick <= 4500; tick++) {
             world.Update(1d / 30);
             var drawn = world.Vehicles.Where(v => v.Kinematics != null && !v.TransitArrived && !(v.DockQueued && v.TrafficReason != null)).ToArray();
             for (int i = 0; i < drawn.Length; i++)

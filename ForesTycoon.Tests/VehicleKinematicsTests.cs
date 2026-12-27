@@ -9,6 +9,29 @@ public class VehicleKinematicsTests
         [new("rear", 0, 0, 2, .5), new("front", 0, 4, 2, .5, true), new("trailer", 1, 0, 2, .5)],
         [new(hitch, trailer, 1.3)]);
 
+    [Theory]
+    [InlineData(true, 180)]
+    [InlineData(false, 180)]
+    [InlineData(true, -135)]
+    [InlineData(false, -135)]
+    public void ForestMachinesTurnForwardAndRejoinTheExitAfterReload(bool articulated, double degrees)
+    {
+        var rig = new VehicleKinematics(VehicleGeometryProfiles.Machine(GameTuning.Default,
+            articulated ? ForestMachineKind.Forwarder : ForestMachineKind.Harvester), default, degrees * Math.PI / 180);
+        int tick = 0;
+        var previous = rig.Units[0];
+        while (rig.TurnOut(default, 0, .1, 1d / 30)) {
+            var next = rig.Units[0];
+            Assert.True((next.Axle - previous.Axle).Dot(PlanPoint.Forward(previous.Yaw)) > 0);
+            previous = next;
+            if (++tick == 60) rig = VehicleKinematics.Restore(rig.Capture());
+            Assert.True(tick < 1800);
+        }
+        Assert.True(tick > 60);
+        Assert.InRange(rig.Units[0].Axle.Length, 0, .7);
+        Assert.True(Math.Cos(rig.Units[0].Yaw) > .95);
+    }
+
     [Fact]
     public void EditorGeometrySelectsAxleOrFrameSteeringAndKeepsThePhysicalAxleCounts()
     {
@@ -52,7 +75,7 @@ public class VehicleKinematicsTests
     }
 
     [Fact]
-    public void PhysicalTruckChangesToReverseWithoutFlippingItsBodyAndRestoresTheSameWheelState()
+    public void PhysicalTruckTurnsAroundWithoutFlippingItsBodyAndRestoresTheSameWheelState()
     {
         var road = new VehicleRoadRoute([new(0, 0, 0), new(5, 0, 0), new(10, 0, 0)], [default, default, default]);
         var vehicle = new Vehicle(1, [0, 1, 2], .4, roadRoute: road, roadPhysics: false) { Spec = GameTuning.Default.Truck, CargoStopsEnabled = true };
@@ -60,9 +83,17 @@ public class VehicleKinematicsTests
         Assert.Equal(2, vehicle.RoutePosition); double yaw = vehicle.Kinematics.Units[0].Yaw;
         vehicle.Update(1d / 30);
         Assert.InRange(Math.Abs(VehicleKinematics.Wrap(vehicle.Kinematics.Units[0].Yaw - yaw)), 0, .01);
-        Assert.Equal(-1, vehicle.SteeringDriver.Capture().DriveGear);
+        Assert.False(vehicle.SteeringDriver.Reversing);
         var checkpoint = vehicle.Capture(); var copy = Vehicle.Restore(checkpoint, 3); copy.Spec = GameTuning.Default.Truck;
-        for (int i = 0; i < 60; i++) { vehicle.Update(1d / 30); copy.Update(1d / 30); }
+        for (int i = 0; i < 2400 && vehicle.RoutePosition < 4; i++) {
+            var before = vehicle.Kinematics.Units[0];
+            vehicle.Update(1d / 30); copy.Update(1d / 30);
+            var after = vehicle.Kinematics.Units[0];
+            Assert.True((after.Axle - before.Axle).Dot(PlanPoint.Forward(before.Yaw)) >= -1e-6);
+            Assert.InRange(Math.Abs(VehicleKinematics.Wrap(after.Yaw - before.Yaw)), 0, .1);
+        }
+        Assert.Equal(4, vehicle.RoutePosition);
+        Assert.True(Math.Cos(vehicle.Kinematics.Units[0].Yaw) < -.95);
         Assert.Equal(vehicle.RoutePosition, copy.RoutePosition);
         var rig = vehicle.Kinematics;
         Span<RigBox> boxes = stackalloc RigBox[5];

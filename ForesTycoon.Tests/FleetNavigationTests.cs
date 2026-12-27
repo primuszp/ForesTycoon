@@ -38,7 +38,7 @@ public partial class FleetTests
         source.Add(2, 200);
         Assert.True(s.Logistics.AssignForwarder(machine, source, RoadStack));
         Assert.False(s.Logistics.RemoveStack(RoadStack));
-        Run(s, 120);
+        Run(s, 180);
         Assert.Equal(2, s.Logistics.StackAt(RoadStack).Volume, 4);
         Assert.Equal(200, s.Logistics.StackAt(RoadStack).Value, 3);
     }

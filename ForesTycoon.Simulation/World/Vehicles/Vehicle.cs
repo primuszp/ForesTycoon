@@ -230,10 +230,7 @@ namespace ForesTycoon
         {
             long leg = (long)Math.Floor(RoutePosition / (Route.Length - 1));
             if (SteeringDriver != null && SteeringDriver.Leg == leg) return;
-            if (SteeringDriver != null && !LocalCargo) { SteeringDriver.NewLeg(leg); return; }
-            // A loading bay is a leg boundary. Start facing the outgoing road rather
-            // than backing an articulated trailer through the entire return route.
-            if (SteeringDriver != null) Presentation.Reset();
+            if (SteeringDriver != null) { SteeringDriver.NewLeg(leg); return; }
             double d = VehicleRoadRoute.Directed(RoutePosition, RoadRoute.Last, out int sign);
             var a = RoadRoute.Sample(d - sign * .001); var b = RoadRoute.Sample(d + sign * .001);
             SteeringDriver = new(new VehicleKinematics(Spec.Geometry, GuidePoint(RoutePosition), Math.Atan2(b.Y - a.Y, b.X - a.X)));

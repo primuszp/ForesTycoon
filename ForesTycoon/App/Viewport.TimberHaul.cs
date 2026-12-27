@@ -400,13 +400,15 @@ sealed partial class Viewport
     private bool PlaceWorldLabel(int tile, string text, Color colour, out RectangleF bounds) {
         bounds = default;
         var point = world.SelectionPoint(tile,.5f,.5f);
-        return WorldToScreen(point,out var at) && PlaceScreenLabel(at, text, colour, out bounds);
+        // Do not cover the route tip with a second line and a dot.
+        bool atTip = world.Orders.VehicleSelected && world.Orders.Routes.Exists(r => r.Tiles is { Length: > 1 } && r.Tiles[^1] == tile);
+        return WorldToScreen(point,out var at) && PlaceScreenLabel(at, text, colour, out bounds, leader: !atTip);
     }
 
     /// <summary>The one terrain label style: dark plate, coloured ink, a leader line to the anchor, kept clear of the HUD.</summary>
-    private bool PlaceScreenLabel(Vec2 at, string text, Color colour, out RectangleF bounds) {
+    private bool PlaceScreenLabel(Vec2 at, string text, Color colour, out RectangleF bounds, bool leader = true) {
         uint ink = ImGui.GetColorU32(HaulInk(colour));
-        if (!PlaceScreenBox(at, ImGui.CalcTextSize(text) + new Vec2(12,6), ink, out bounds)) return false;
+        if (!PlaceScreenBox(at, ImGui.CalcTextSize(text) + new Vec2(12,6), ink, out bounds, leader)) return false;
         var dl = ImGui.GetBackgroundDrawList();
         var pos = new Vec2(bounds.X, bounds.Y);
         dl.AddRectFilled(pos,pos+new Vec2(bounds.Width,bounds.Height),0xea202820,4);
@@ -415,7 +417,7 @@ sealed partial class Viewport
     }
 
     /// <summary>Finds room for a box above an anchor, clear of the HUD and other labels, and draws its leader line.</summary>
-    private bool PlaceScreenBox(Vec2 at, Vec2 size, uint ink, out RectangleF bounds) {
+    private bool PlaceScreenBox(Vec2 at, Vec2 size, uint ink, out RectangleF bounds, bool leader = true) {
         bounds = default;
         if (at.X < 0 || at.Y < 0 || at.X > Width || at.Y > Height) return false;
         var dl = ImGui.GetBackgroundDrawList();
@@ -433,15 +435,19 @@ sealed partial class Viewport
             TryPosition(new(at.X+18, middle));
         }
         foreach (var obstacle in haulLabelObstacles) {
+            // Prefer a short leader below the stack to crossing a selected route above it.
+            if (world.Orders.VehicleSelected && float.IsFinite(best)) break;
             if (!obstacle.IntersectsWith(rect)) continue;
             TryPosition(new(wanted.X,obstacle.Top-size.Y-2)); TryPosition(new(wanted.X,obstacle.Bottom+2));
             TryPosition(new(obstacle.Left-size.X-2,wanted.Y)); TryPosition(new(obstacle.Right+2,wanted.Y));
         }
         if (!float.IsFinite(best)) return false;
         bounds = new RectangleF(pos.X,pos.Y,size.X,size.Y);
-        var attach = Vec2.Clamp(at,pos,pos+size);
-        dl.AddLine(at,attach,ink,1.5f);
-        dl.AddCircleFilled(at,2.5f,ink);
+        if (leader) {
+            var attach = Vec2.Clamp(at,pos,pos+size);
+            dl.AddLine(at,attach,ink,1.5f);
+            dl.AddCircleFilled(at,2.5f,ink);
+        }
         haulLabelObstacles.Add(RectangleF.Inflate(bounds,3,3));
         return true;
 

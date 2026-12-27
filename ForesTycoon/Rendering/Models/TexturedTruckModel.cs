@@ -183,7 +183,8 @@ namespace ForesTycoon
                     bool wheel = kinds[i] is Kind.FrontWheel or Kind.RearWheel or Kind.TrailerWheel;
                     if (kinds[i] == Kind.Cargo) continue;
                     bool trailer = kinds[i] == Kind.Trailer;
-                    pose.World[i] = wheel || trailer && !rigFrames.HasTrailer ? Matrix4.CreateScale(0) :
+                    pose.World[i] = wheel ? rigFrames.Wheel(rest[i].Row3.Xyz, kinds[i] == Kind.TrailerWheel) :
+                        trailer && !rigFrames.HasTrailer ? Matrix4.CreateScale(0) :
                         rest[i] * (trailer ? rigFrames.Trailer : rigFrames.Tractor);
                 }
             }

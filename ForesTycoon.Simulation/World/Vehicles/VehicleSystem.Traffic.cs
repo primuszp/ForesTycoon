@@ -91,6 +91,7 @@ sealed partial class VehicleSystem
                 cargoDocks.Add(truck.Route[last]);
             }
             if (last == 0 || truck.RoadRoute == null || truck.TransitArrived || truck.DockQueued) continue;
+            if (truck.LocalCargo && truck.Kinematics?.Turning == true) continue;
             if (!CanLeaveApron(truck)) {
                 truck.DockQueued = true;
                 continue;

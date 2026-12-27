@@ -7,7 +7,7 @@ namespace ForesTycoon.Tests;
 internal static class ClassicPace
 {
     internal static readonly Dictionary<string, double> Overrides = new() {
-        ["VehicleTimeScale"] = 4, ["FellingRate"] = 1.2f, ["ProcessorUnloadRate"] = 2, ["SeasonalForestry"] = 0,
+        ["VehicleTimeScale"] = 4, ["TimberPriceFactor"] = 1, ["FellingRate"] = 1.2f, ["ProcessorUnloadRate"] = 2, ["SeasonalForestry"] = 0,
         ["ForwarderLoadRate"] = ForwarderLoading.LogVolume / 8, ["ForwarderUnloadRate"] = ForwarderLoading.LogVolume / 8,
     };
     internal static GameTuning Tuning => GameTuning.FromOverrides(Overrides);

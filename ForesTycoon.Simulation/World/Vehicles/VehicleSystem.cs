@@ -227,7 +227,9 @@ namespace ForesTycoon
                                 ? VehicleTransportState.Unloading : VehicleTransportState.Loading;
                             break;
                         }
+                        bool turning = vehicle.Kinematics?.Turning == true;
                         vehicle.Update(dt);
+                        if (turning && vehicle.Kinematics?.Turning != true) return;
                         int last=vehicle.Route.Length-1;
                         long before=(long)Math.Floor(vehicle.PreviousRoutePosition/last),after=(long)Math.Floor(vehicle.RoutePosition/last);
                         if (after > before) {

@@ -464,6 +464,12 @@ partial class SimulationWorld
                         var machine = Logistics.Machines.Find(m => m.Id == record.A);
                         if (machine == null) break;
                         bool harvester = machine.Kind == ForestMachineKind.Harvester;
+                        if (harvester && record.C > 0) {
+                            int destination = record.C - 1;
+                            foreach (int unit in Logistics.AssignProcessorWork(machine, Logistics.StackAt(destination), result,
+                                destination, record.B)) yield return unit;
+                            break;
+                        }
                         int mill = harvester && source == null ? Logistics.MillAt(record.B)?.TileId ?? -1 : -1;
                         if (source == null && mill < 0) { Logistics.Status = harvester ? "A processzort egy sarangra küldd: oda hordja a fát." : "A forwarder forrása egy sarang legyen."; break; }
                         var work = harvester ? Logistics.AssignProcessorWork(machine, source, result, mill)
@@ -481,7 +487,7 @@ partial class SimulationWorld
                     Logistics.Status = status.Value;
                     break;
                 }
-            case WorldCommandKind.RepeatHaul: ExecuteRepeatHaul(record.A, record.Flag); yield return 1; break;
+            case WorldCommandKind.RepeatHaul: ExecuteRepeatHaul(record.A, record.Flag, record.B == 1); yield return 1; break;
             case WorldCommandKind.DispatchCrew: foreach (int unit in Logistics.DispatchCrewWork(record.A)) yield return unit; break;
             case WorldCommandKind.SetLandingCapacity: ExecuteLandingCapacity(record.A, record.B); yield return 1; break;
             case WorldCommandKind.BuyFleetVehicle: ExecuteBuyFleetVehicle(record.A, (FleetVehicleType)record.B); yield return 1; break;
@@ -519,12 +525,10 @@ partial class SimulationWorld
         var landing = new WorkResult<int> { Value = -1 };
         bool needsLanding = false;
         var stroke = new List<int>();
-        var fresh = new List<int>();
         if (!remove) {
             int changes = 0;
             foreach (var step in map.RoadPlanSteps(map.Tiles[start], map.Tiles[end], bend)) {
                 int tile = step.TileId;
-                if (!startingEstate && !map.IsRoadTile(tile)) fresh.Add(stroke.Count);
                 stroke.Add(tile);
                 if (map.ChangesRoad(step, surface)) changes++;
                 needsLanding |= forest.AvailableTimber(tile) > 0 || forest.IndividualTrees.TryGet(tile, out var p) && p.DeadTrees?.Count > 0;
@@ -564,14 +568,6 @@ partial class SimulationWorld
                 foreach (int unit in v.RoadRoute.RefreshLanesWork(map, v.Route)) yield return unit;
         if (!map.TryGetRoadTileCenter(end, out var position)) yield break;
         effects.Spawn(WorldEffectKind.RoadChanged, position);
-        if (remove || startingEstate) yield break;
-        var heading = Vector3.UnitX;
-        if (stroke.Count > 1 && map.TryGetRoadTileCenter(stroke[^2], out var back)) {
-            var leg = position - back;
-            heading = leg / leg.Xy.Length;
-        }
-        var work = new RoadWork(stroke.ToArray(), fresh.ToArray());
-        effects.Spawn(WorldEffectKind.RoadWorks, position, work.Duration, heading, work);
     }
 
     internal int ContinueCommands(int budget = 16)

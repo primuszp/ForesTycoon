@@ -66,6 +66,24 @@ internal sealed class RigVisualPose
         return (body, pose);
     }
 
+    internal Func<float, float, float> Surface;
+    // Keep each authored hub, including the third trailer axle on a two-axle physics bogie.
+    internal Matrix4 ModelWheel(Vector3 hub, int unit, float radius, double animation)
+    {
+        var point = new PlanPoint(hub.X, hub.Y);
+        int nearest = 0;
+        double best = double.PositiveInfinity;
+        for (int i = 0; i < Wheels.Length; i++) {
+            if (Profile.Axles[i / 2].Unit != unit) continue;
+            var delta = point - Wheels[i].Position;
+            double distance = delta.Dot(delta);
+            if (distance < best) { best = distance; nearest = i; }
+        }
+        var wheel = Wheels[nearest] with { Position = point };
+        float ground = Surface(hub.X, hub.Y);
+        return Matrix4.CreateRotationY((float)(wheel.Roll * animation)) * WheelContact(wheel, radius, ground, Surface);
+    }
+
     internal Matrix4[] WheelFrames { get; private set; }
 
     internal static Matrix4 WheelContact(RigWheelPose w, float radius, float ground, Func<float, float, float> height)
@@ -85,6 +103,7 @@ internal sealed class RigVisualPose
     // support the frame at their mean height but never average the individual hubs.
     internal (Matrix4 Front, Matrix4 Rear) MachineFrames(RigProfile profile, Vector3 pivot, Func<float, float, float> height)
     {
+        Surface = height;
         WheelFrames = new Matrix4[Wheels.Length];
         bool articulated = profile.Steering == SteeringGeometry.Articulated;
         Span<float> level = stackalloc float[2], bank = stackalloc float[2];

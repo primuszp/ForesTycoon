@@ -62,6 +62,13 @@ namespace ForesTycoon
         }
         internal IEnumerable<int> CheckSourceWork(int tile, bool truck, int vehicleTile, ForestMachine machine, WorkResult<string> result, FleetTruck unit = null)
         {
+            if (!truck && machine?.Kind == ForestMachineKind.Harvester) {
+                if (DesignatedTimber(tile) <= 0) { result.Value = "Válassz kitermelésre kijelölt, még fás területet."; yield break; }
+                var path = new WorkResult<int[]>();
+                foreach (int step in FindPathWork(null, OrderOrigin(machine), t => t == tile, path, agent: machine)) yield return step;
+                if (path.Value == null) result.Value = "A processzor nem jut el erre a vágásterületre.";
+                yield break;
+            }
             var stack = StackAt(tile);
             if (stack == null) { result.Value = "A forrás egy sarang legyen."; yield break; }
             if (truck && !terrain.HasNetworkDock(tile)) { result.Value = "A teherautó csak úthoz vagy nyomhoz közeli sarangnál rakodhat."; yield break; }
@@ -119,6 +126,12 @@ namespace ForesTycoon
         }
         internal IEnumerable<int> CheckDestinationWork(int source, int tile, bool truck, ForestMachine machine, FleetTruck unit, WorkResult<string> result)
         {
+            if (!truck && machine?.Kind == ForestMachineKind.Harvester) {
+                var check = new WorkResult<(string Problem, bool HasTimber)>();
+                foreach (int work in CheckProcessorOrderWork(machine, StackAt(tile), tile, check, source)) yield return work;
+                result.Value = check.Value.Problem;
+                yield break;
+            }
             if (truck) {
                 var plan = new TimberHaulPreview();
                 foreach (int work in PreviewTruckOrderWork(unit, source, tile, plan)) yield return work;

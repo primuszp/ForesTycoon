@@ -41,12 +41,8 @@ namespace ForesTycoon
         private ref double roadWeatherSeconds => ref state.RoadWeatherSeconds;
         /// <summary>Audio events and positions published together at the last completed tick boundary.</summary>
         internal IReadOnlyList<ActorSoundSample> MachineSoundSnapshot { get => state.MachineSounds; private set => state.MachineSounds = value; }
-        /// <summary>
-        /// Vehicle time per calendar time. As in Transport Tycoon, vehicles outrun the calendar: a year lasts an hour at the
-        /// viewport's slow 1× (a quarter simulated second per real second), and at 16 one fleet still clears an ordinary
-        /// compartment in three winters. Vehicles then move at four times real speed on the screen.
-        /// </summary>
-        internal const double VehicleTimeScale = 16;
+        // One second of vehicle motion per real second at 1×.
+        internal const double VehicleTimeScale = 1 / ForestCalendar.OperationalPace;
         private ref ForestryAreaSummary lastForestryArea => ref state.LastForestryArea;
         internal TerrainMap Map => map;
         internal bool HasPresentation => SceneResources?.Attached == true;
@@ -217,12 +213,17 @@ namespace ForesTycoon
         internal void QueueIndustrySupply(int tile, IndustrySupply cargo) => Enqueue(new SupplyIndustryCommand(tile, cargo));
         public void QueueTendPlantation(int from, int to) => Enqueue(new TendPlantationCommand(from, to));
         public void QueuePlaceSawmill(int tileId) => Enqueue(new PlaceSawmillCommand(tileId));
-        internal void QueueRepeatHaul(int truck, bool repeat) => Enqueue(new RepeatHaulCommand(truck, repeat));
+        internal void QueueRepeatHaul(int truck, bool repeat, bool machine = false) => Enqueue(new RepeatHaulCommand(truck, repeat, machine));
         internal void QueueLandingCapacity(int tile, int capacity) => Enqueue(new LandingCapacityCommand(tile, capacity));
-        private void ExecuteRepeatHaul(int id, bool repeat)
+        private void ExecuteRepeatHaul(int id, bool repeat, bool machine)
         {
+            if (machine) {
+                var m = Logistics.Machines.Find(m => m.Id == id);
+                if (m != null && !m.HomeRequested) m.WaitWhenEmpty = repeat;
+                return;
+            }
             var truck = Logistics.Trucks.Find(t => t.Id == id);
-            if (truck == null || repeat && (truck.Source == null || truck.HomeRequested || truck.Phase == TruckPhase.ToHome)) return;
+            if (truck == null || repeat && (truck.HomeRequested || truck.Phase == TruckPhase.ToHome)) return;
             truck.RepeatHaul = repeat;
         }
         private void ExecuteLandingCapacity(int tile, int capacity)

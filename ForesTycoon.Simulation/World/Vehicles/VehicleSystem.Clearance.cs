@@ -52,8 +52,7 @@ sealed partial class Vehicle
         if (RoadRoute == null || RoadRoute.Last == 0) return 0;
         double at = RoutePosition + ahead;
         var (axle, yaw) = rig.Units[0];
-        bool leaving = LocalCargo && RoutePosition % RoadRoute.Last == 0 &&
-            (departing || TransportState is VehicleTransportState.Returning or VehicleTransportState.Hauling);
+        bool leaving = LocalCargo && departing && RoutePosition % RoadRoute.Last == 0 && !rig.Turning;
         if (leaving) {
             axle = GuidePoint(RoutePosition);
             var start = GuidePoint(RoutePosition + .01) - axle;
@@ -185,7 +184,7 @@ sealed partial class VehicleSystem
     {
         foreach (var v in vehicles) {
             ProtectManoeuvre(v, dt);
-            if (!OnRoad(v) || v.Broken || v.RouteBlocked || Transferring(v) || v.TrafficLimit <= v.RoutePosition) continue;
+            if (v.Kinematics?.Turning == true || !OnRoad(v) || v.Broken || v.RouteBlocked || Transferring(v) || v.TrafficLimit <= v.RoutePosition) continue;
             foreach (var other in vehicles) {
                 if (other == v || !OnRoad(other)) continue;
                 if ((other.Kinematics.Units[0].Axle - v.Kinematics.Units[0].Axle).Length > (4 + v.CurrentSpeed * dt) * v.MetresPerTile) continue;

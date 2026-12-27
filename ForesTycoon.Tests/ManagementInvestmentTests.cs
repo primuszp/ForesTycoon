@@ -24,6 +24,42 @@ public sealed class ManagementInvestmentTests
         return world;
     }
 
+    [Fact]
+    public void MapOrdersAndIndependentEmptyPoliciesSurviveSavingWithCommandsPending()
+    {
+        using var world = Build(false);
+        world.Forest.PaintInitialForest(new Dictionary<int, ForestSpecies> { [136] = ForestSpecies.Oak });
+        world.QueueSkidTrailPath(130, 135, false);
+        world.QueueStackSite(151, false);
+        world.QueueStackSite(147, false);
+        world.QueuePlaceSawmill(195);
+        world.QueueCompartment([136, 152, 153, 137]);
+        world.QueueCompartmentOrder(136, CompartmentWork.Harvest);
+        world.ExecutePendingCommands();
+        var processor = world.Logistics.Machines.Single(m => m.Kind == ForestMachineKind.Harvester);
+        var forwarder = world.Logistics.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder);
+        var truck = world.Logistics.Trucks.Single();
+        world.QueueRepeatHaul(processor.Id, true, machine: true);
+        world.QueueSendVehicle(processor.Id, 136, 151, false);
+        world.QueueSendVehicle(forwarder.Id, 151, 147, false);
+        world.QueueSendVehicle(truck.Id, 147, 195, true);
+        using var copy = Reload(world);
+        copy.ExecutePendingCommands();
+        var l = copy.Logistics;
+        processor = l.Machines.Single(m => m.Kind == ForestMachineKind.Harvester);
+        forwarder = l.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder);
+        truck = l.Trucks.Single();
+        Assert.NotNull(processor.Site);
+        Assert.Contains(136, processor.Site.Tiles);
+        Assert.True(processor.WaitWhenEmpty);
+        Assert.False(truck.RepeatHaul);
+        Assert.Same(l.StackAt(151), processor.Target);
+        Assert.Same(processor.Target, forwarder.Source);
+        Assert.Equal(147, forwarder.Destination);
+        Assert.Same(l.StackAt(147), truck.Source);
+        Assert.Equal(195, truck.Destination);
+    }
+
     private static void SetTruckAccess(SimulationWorld world, string formula)
     {
         var project = world.RuleProjectDocument;
@@ -318,7 +354,7 @@ public sealed class ManagementInvestmentTests
         for (int i = 0; i < 240000 && marked - mill.Received > .001; i++) Step(restored);
         var endTruck = restored.Logistics.Trucks.Single();
         Assert.True(Math.Abs(marked - mill.Received) < .001, $"marked {marked}, received {mill.Received}, stacks {string.Join(",", restored.Logistics.Stacks.Select(s => s.Volume))}, machines {string.Join(",", restored.Logistics.Machines.Select(m => $"{m.Tile}/{m.State}/{m.Cargo}"))}, truck {endTruck.Phase}/{endTruck.Vehicle?.TransportState}/{endTruck.Vehicle?.CargoAmount}/{endTruck.Vehicle?.RouteBlocked}, road {restored.Map.IsRoadTile(162)}, remaining {restored.Logistics.Sites.Sum(s => restored.Logistics.Volume(s))}, {restored.Logistics.Status}");
-        Assert.Equal(mill.Received * ForestryLogistics.TimberPrice(ForestSpecies.Oak), restored.Income, 2);
+        Assert.Equal(mill.Received * ForestryLogistics.TimberPrice(ForestSpecies.Oak) * restored.Tuning[Tune.TimberPriceFactor], restored.Income, tolerance: .001);
     }
 
     [Trait("Category", "Slow")]

@@ -170,7 +170,6 @@ namespace ForesTycoon
                         }
                     });
                     model.Draw(Matrix4.Identity, 1, 0, rigFrames: frames);
-                    RigRenderer.Wheels(rig, terrain.Map, frames.Visual, model.Articulated ? int.MaxValue : 1, Height);
                     GL.Finish();
                     FramebufferCapture.SavePng(Path.Combine(output, crest ? "physical-crest.png" : "physical-sag.png"), 960, 640);
                 }

@@ -222,7 +222,8 @@ internal sealed class MotionTrial : IDisposable
         for (int i = 1; i < corners.Length; i++)
             if (trail) map.MarkSkidTrailPath(i == 1 ? 50 : corners[i - 1], corners[i]); else map.BuildRoadTilePath(corners[i - 1], corners[i], RoadPaving.Macadam);
         if (Motion == TrialMotion.Meeting) {
-            var route = Line(corners);
+            // Leave a paved tile behind each cab for the trailer at departure.
+            var route = Line(corners)[1..^1];
             var truck = logistics.Vehicles.SpawnTransit(route);
             if (loaded) truck.Load(truck.CargoCapacity);
             logistics.Vehicles.SpawnTransit(route.Reverse().ToArray());

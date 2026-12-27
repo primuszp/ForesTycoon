@@ -73,7 +73,6 @@ namespace ForesTycoon
             // After the HUD panels, so the compartment label is placed clear of them.
             DrawFieldWork();
             DrawCompartmentTerrain();
-            hoveredFleetRow = null;
             DrawVehiclesWindow();
             UpdateOrderOverlay();
             DrawOrderTooltip();
@@ -627,8 +626,8 @@ namespace ForesTycoon
             {
                 DepotPanel.Draw(world, select: ShowTraffic);
                 ImGui.SeparatorText("Járműpark");
-                foreach (var machine in logistics.Machines) FleetRow("m" + machine.Id, () => FleetMachineRowBody(machine));
-                foreach (var truck in logistics.Trucks) FleetRow("t" + truck.Id, () => FleetTruckRowBody(truck));
+                foreach (var machine in logistics.Machines) FleetMachineRowBody(machine);
+                foreach (var truck in logistics.Trucks) FleetTruckRowBody(truck);
                 if (logistics.Stacks.Count > 0)
                 {
                     ImGui.SeparatorText("Sarangok");
@@ -641,16 +640,18 @@ namespace ForesTycoon
         }
 
         // ── Fleet: every vehicle with its work, Send / Home / Show ───────────
-        // The order being given: the vehicle, whether it needs a destination after the source, and the source picked.
         private int sendVehicleId = -1, sendSource = -1;
-        private bool sendTruck, sendNeedsDestination;
-        internal string SendHint => sendVehicleId < 0 ? "" : !sendNeedsDestination ? "Kattints a fogadó sarangra: oda hordja a fát, és a legközelebbi kijelölt fákat termeli."
-            : sendSource < 0 ? "Kattints a forrás sarangra." : "Kattints a célra: sarang helyére vagy a fűrészmalomra.";
+        private bool sendTruck;
+        private bool SendingProcessor => SendMachine?.Kind == ForestMachineKind.Harvester;
+        internal string SendHint => sendVehicleId < 0 ? "" : sendSource < 0
+            ? SendingProcessor ? "1/2 · Válaszd ki a kijelölt vágásterületet." : "1/2 · Válaszd ki a rakodót, ahonnan felveszi a fát."
+            : SendingProcessor ? "2/2 · Válaszd ki a fogadó sarangot vagy üzemet." : "2/2 · Válaszd ki a lerakás helyét vagy az üzemet.";
 
-        private void BeginSend(int id, bool truck, bool needsDestination)
+        private void BeginSend(int id, bool truck)
         {
-            sendVehicleId = id; sendTruck = truck; sendNeedsDestination = needsDestination; sendSource = -1;
+            sendVehicleId = id; sendTruck = truck; sendSource = -1;
             SelectTool(TerrainEditTool.SendVehicle);
+            focusedActor = (id, truck);
             ShowToast(SendHint, HudTheme.Info);
         }
 
@@ -662,21 +663,21 @@ namespace ForesTycoon
             if (state == OrderTargetState.Pending) return;
             if (state == OrderTargetState.Invalid) { ShowToast(string.IsNullOrEmpty(reason) ? "Ide nem küldhető." : reason, HudTheme.Bad, tile); return; }
             hoverCheck = (-1, OrderTargetState.Pending, null);
-            if (sendNeedsDestination && sendSource < 0) { sendSource = tile; ShowToast(SendHint, HudTheme.Info); return; }
-            world.QueueSendVehicle(sendVehicleId, sendNeedsDestination ? sendSource : tile, sendNeedsDestination ? tile : -1, sendTruck);
+            if (sendSource < 0) { sendSource = tile; ShowToast(SendHint, HudTheme.Info); return; }
+            world.QueueSendVehicle(sendVehicleId, sendSource, tile, sendTruck);
             ShowToast("Megbízás kiadva.", HudTheme.Good, tile);
             Confirm(tile);
-            sendVehicleId = -1; sendSource = -1;
             SelectTool(TerrainEditTool.Inspect);
+            focusedActor = (sendVehicleId, sendTruck);
+            sendVehicleId = sendSource = -1;
         }
 
-        private void FleetButtons(string key, int id, bool truck, bool atHome, Vector3? position, bool needsDestination)
+        private void FleetButtons(string key, int id, bool truck, bool atHome, Vector3? position, bool wait)
         {
             ImGui.PushID(key + id);
-            if (ImGui.SmallButton("Utasítás")) BeginSend(id, truck, needsDestination);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip(needsDestination
-                ? "A térképen: 1. forrás sarang, 2. cél (sarang helye vagy fűrészmalom)."
-                : "A térképen: a fogadó sarang. Onnan a legközelebbi kijelölt fákat termeli.");
+            if (ImGui.SmallButton("Utasítás")) BeginSend(id, truck);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(truck || world.Logistics.Machines.Find(m => m.Id == id)?.Kind != ForestMachineKind.Harvester
+                ? "1. Rakodó · 2. Lerakóhely vagy üzem" : "1. Vágásterület · 2. Fogadó sarang vagy üzem");
             ImGui.SameLine();
             ImGui.BeginDisabled(atHome);
             if (ImGui.SmallButton("Haza")) world.QueueSendHome(id, truck);
@@ -684,19 +685,22 @@ namespace ForesTycoon
             ImGui.SameLine();
             ImGui.BeginDisabled(position == null);
             if (ImGui.SmallButton("Mutasd") && position != null) {
+                SelectTool(TerrainEditTool.Inspect);
                 FocusOn(position.Value, Math.Max(zoom, 35));
                 focusedActor = (id, truck);
             }
             ImGui.EndDisabled();
+            ImGui.SameLine();
+            bool selected = focusedActor == (id, truck);
+            if (ImGui.SmallButton(selected ? "Elrejtés" : "Útvonal")) {
+                SelectTool(TerrainEditTool.Inspect);
+                focusedActor = selected ? null : (id, truck);
+            }
+            int choice = wait ? 1 : 0;
+            ImGui.SetNextItemWidth(125);
+            if (ImGui.Combo("Ha elfogy a fa", ref choice, "Hazatér\0Várakozik\0"))
+                world.QueueRepeatHaul(id, choice == 1, machine: !truck);
             ImGui.PopID();
-        }
-
-        private void FleetRow(string key, Action body)
-        {
-            ImGui.BeginGroup();
-            body();
-            ImGui.EndGroup();
-            if (ImGui.IsItemHovered()) hoveredFleetRow = key;
         }
 
         // One status line: broken machines say when the mechanic finishes, parked worn ones that they are serviced.
@@ -746,12 +750,13 @@ namespace ForesTycoon
             StatusLine(machine.Upkeep, home, state, home ? HudTheme.Muted : MachineWaitReason(machine) != null ? HudTheme.AmberAccent : HudTheme.Good);
             if (machine.Cargo > 0.01f)
                 ImGui.ProgressBar(machine.CargoFill, new NVec2(-1, ImGui.GetTextLineHeight()), $"{HudTheme.Timber(machine.Cargo)} / {machine.Capacity:F0} m³");
+            string origin = machine.Site is { } site ? $"Vágás #{site.Tiles[0]}" : "Kijelölt fák";
             string order = processor
-                ? (machine.Target != null ? $"Kijelölt fák → {world.Logistics.StackName(machine.Target)}" : machine.Destination >= 0 ? $"Kijelölt fák → {DestinationName(machine.Destination)}" : "")
+                ? (machine.Target != null ? $"{origin} → {world.Logistics.StackName(machine.Target)}" : machine.Destination >= 0 ? $"{origin} → {DestinationName(machine.Destination)}" : "")
                 : (machine.Source != null ? $"Sarang #{machine.Source.Id} → {DestinationName(machine.Destination)}" : "");
             ImGui.TextDisabled((order.Length > 0 ? order + " · " : "") + $"{machine.FuelUsed:F0} l gázolaj");
             Vector3? at = machine.AtHome ? machine.Home.Position : world.TryGetTileCenter(machine.Tile, out var c) ? c : null;
-            FleetButtons("m", machine.Id, false, !machine.Working, at, !processor);
+            FleetButtons("m", machine.Id, false, !machine.Working, at, machine.WaitWhenEmpty);
         }
 
         private void FleetTruckRowBody(FleetTruck truck)
@@ -775,7 +780,7 @@ namespace ForesTycoon
             if (vehicle != null && !vehicle.AtDepotGate) { vehicle.GetSegment(vehicle.RoutePosition, out int from, out _, out _); if (world.TryGetTileCenter(from, out var c)) at = c; }
             else at = truck.Home.Position;
             if (truck.Source != null) ImGui.TextDisabled($"Sarang #{truck.Source.Id} → {DestinationName(truck.Destination)}");
-            FleetButtons("t", truck.Id, true, truck.Phase is TruckPhase.Parked or TruckPhase.ToHome, at, true);
+            FleetButtons("t", truck.Id, true, truck.Phase is TruckPhase.Parked or TruckPhase.ToHome, at, truck.RepeatHaul);
         }
 
         // Wear as a bar that turns amber then red; breakdowns so far.

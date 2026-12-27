@@ -44,12 +44,12 @@
         },
         {
           "name": "J\u00E1rm\u0171id\u0151 szorz\u00F3",
-          "value": 16,
+          "value": 4,
           "unit": "\u00D7",
           "key": "VehicleTimeScale",
           "min": 1,
           "max": 20,
-          "default": 16
+          "default": 4
         }
       ],
       "x": 25,
@@ -4060,12 +4060,12 @@
       "parameters": [
         {
           "name": "Faanyag piaci \u00E1rszorz\u00F3",
-          "value": 1,
+          "value": 4,
           "unit": "\u00D7",
           "key": "TimberPriceFactor",
           "min": 0,
           "max": 10,
-          "default": 1
+          "default": 4
         }
       ],
       "x": 270,

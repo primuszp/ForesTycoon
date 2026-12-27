@@ -148,17 +148,16 @@ internal static class DepotPanel
             if (working) {
                 if (ImGui.SmallButton("Vissza a telephelyre")) world.QueueSendHome(id, truck);
             } else if (ImGui.TreeNode("Munkára küldés")) {
-                foreach (var source in world.Logistics.Stacks) {
-                    if (processor) {
-                        if (ImGui.SmallButton($"Kitermelés a #{source.Tile} saranghoz"))
-                            world.QueueSendVehicle(id, source.Tile, -1, false);
-                    } else if (ImGui.TreeNode($"Berakás · #{source.Tile} ({source.Volume:F1} m³)")) {
+                var sources = processor ? world.Logistics.Sites.Select(s => s.Tiles.FirstOrDefault(t => world.Logistics.DesignatedTimber(t) > 0, -1)).Where(t => t >= 0)
+                    : world.Logistics.Stacks.Select(s => s.Tile);
+                foreach (int tile in sources) {
+                    if (ImGui.TreeNode(processor ? $"Vágásterület · #{tile}" : $"Berakás · #{tile} ({world.Logistics.StackAt(tile).Volume:F1} m³)")) {
                         foreach (var target in world.Logistics.Stacks)
-                            if (target != source && ImGui.SmallButton($"Lerakás · #{target.Tile}" + (world.Logistics.Railways.Exists(r => r.From == target.Tile) ? " · kisvasút → üzem" : "")))
-                                world.QueueSendVehicle(id, source.Tile, target.Tile, truck);
+                            if (target.Tile != tile && ImGui.SmallButton($"Lerakás · #{target.Tile}" + (world.Logistics.Railways.Exists(r => r.From == target.Tile) ? " · kisvasút → üzem" : "")))
+                                world.QueueSendVehicle(id, tile, target.Tile, truck);
                         foreach (var mill in world.Logistics.Mills)
                             if (mill.AcceptsWood && ImGui.SmallButton($"{mill.Kind.Label()} · #{mill.TileId}"))
-                                world.QueueSendVehicle(id, source.Tile, mill.TileId, truck);
+                                world.QueueSendVehicle(id, tile, mill.TileId, truck);
                         ImGui.TreePop();
                     }
                 }

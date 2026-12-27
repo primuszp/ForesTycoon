@@ -5,7 +5,7 @@
   "name": "K\u0151ris-patak \u00E9s a Kett\u0151s-gerinc",
   "tuning": {
     "SeasonalForestry": 0,
-    "TimberPriceFactor": 2
+    "TimberPriceFactor": 8
   },
   "behaviors": {
     "graphs": {

@@ -18,9 +18,9 @@ namespace ForesTycoon
         public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.ScheduleFleetService, Id, 0, 0, 0, Truck);
     }
 
-    sealed record RepeatHaulCommand(int Truck, bool Repeat) : IWorldCommand
+    sealed record RepeatHaulCommand(int Truck, bool Repeat, bool Machine = false) : IWorldCommand
     {
-        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.RepeatHaul, Truck, 0, 0, 0, Repeat);
+        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.RepeatHaul, Truck, Machine ? 1 : 0, 0, 0, Repeat);
     }
 
     sealed record LandingCapacityCommand(int Tile, int Capacity) : IWorldCommand

@@ -351,7 +351,7 @@ public sealed class TransportMotionTests
         }
         truck.Broken = true;
         double aside = 0;
-        for (int i = 0; i < 200 && !car.AtEnd; i++) { l.DriveCar(car, 1.5, dt / 8, (_, _) => true); aside = Math.Max(aside, car.Aside); }
+        for (int i = 0; i * dt / 8 < 25 && !car.AtEnd; i++) { l.DriveCar(car, 1.5, dt / 8, (_, _) => true); aside = Math.Max(aside, car.Aside); }
         Assert.True(car.AtEnd && aside > .9);
     }
 }

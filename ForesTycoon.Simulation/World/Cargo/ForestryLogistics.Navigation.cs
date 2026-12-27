@@ -302,7 +302,7 @@ partial class ForestryLogistics
         if (cached.Connected && endpoints && (vehicle.TransportState == VehicleTransportState.Unloading
             || RoutePermitted(truck, vehicle.CargoAmount, vehicle.TransportState == VehicleTransportState.Returning))) {
             vehicle.RouteBlocked = false;
-            if (vehicle.Passing == null && !vehicle.TransitArrived && vehicle.TransportState != VehicleTransportState.Unloading &&
+            if (vehicle.Passing == null && vehicle.Kinematics?.Turning != true && !vehicle.TransitArrived && vehicle.TransportState != VehicleTransportState.Unloading &&
                 vehicle.TrafficWait >= 5 && vehicle.DetourCooldown <= 0) {
                 int delayedTile = -1;
                 if (Vehicles.Find(vehicle.BlockingVehicle) is {} blocked && !blocked.DockQueued && (blocked.Broken || blocked.RouteBlocked || blocked.TrafficWait >= 5)) {

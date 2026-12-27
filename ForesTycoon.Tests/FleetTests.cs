@@ -16,6 +16,66 @@ public partial class FleetTests
     private sealed record Scene(TerrainMap Map, ForestSystem Forest, ForestryLogistics Logistics, VehicleSystem Vehicles, List<TrafficPassage> Passages, TimberCargoSystem Cargo);
 
     [Fact]
+    public void SelectedSiteAndEmptyPolicySurviveReloadAndLeaveTheOtherStandAlone()
+    {
+        var scene = Build();
+        var l = scene.Logistics;
+        l.Sites.Clear();
+        SimulationWork.Complete(l.DesignateWork([Stand[0]], new WorkResult<int>()));
+        SimulationWork.Complete(l.DesignateWork([Stand[1]], new WorkResult<int>()));
+        var m = Processor(scene);
+        var result = new WorkResult<bool>();
+        SimulationWork.Complete(l.AssignProcessorWork(m, l.StackAt(ForestStack), result, source: Stand[1]));
+        Assert.True(result.Value, l.Status);
+        m.WaitWhenEmpty = true;
+        l.Restore(l.Capture());
+        m = Processor(scene);
+        Assert.Same(l.SiteAt(Stand[1]), m.Site);
+        Assert.True(m.WaitWhenEmpty);
+        double original = l.DesignatedTimber(Stand[0]);
+        Run(scene, 800);
+        Assert.Equal(original, l.DesignatedTimber(Stand[0]));
+        Assert.Equal(0, l.DesignatedTimber(Stand[1]));
+        Assert.True(m.Working);
+        Assert.Equal(0, m.Cargo);
+        l.SendHome(m);
+        Run(scene, 200);
+        Assert.True(m.AtHome);
+    }
+
+    [Fact]
+    public void WaitingForwarderResumesAfterARefillAndDeliversTheLastPartialLoad()
+    {
+        var scene = Build();
+        var l = scene.Logistics;
+        var machine = Forwarder(scene);
+        var source = l.StackAt(ForestStack);
+        machine.WaitWhenEmpty = true;
+        Assert.True(l.AssignForwarder(machine, source, RoadStack), l.Status);
+        Run(scene, 120);
+        Assert.True(machine.Working);
+        source.Add(2, 200);
+        Run(scene, 300);
+        Assert.Equal(2, l.StackAt(RoadStack).Volume, 4);
+        Assert.True(machine.Working);
+        machine.WaitWhenEmpty = false;
+        Run(scene, 200);
+        Assert.True(machine.AtHome);
+    }
+
+    [Fact]
+    public void ProcessorChecksTheDesignatedSiteBeforeTheReceivingStack()
+    {
+        var scene = Build();
+        var l = scene.Logistics;
+        var m = Processor(scene);
+        Assert.Null(l.CheckSource(Stand[0], false, m.Tile, m));
+        Assert.NotNull(l.CheckSource(ForestStack, false, m.Tile, m));
+        Assert.Null(l.CheckDestination(Stand[0], ForestStack, false, m));
+        Assert.NotNull(l.CheckDestination(RoadStack, ForestStack, false, m));
+    }
+
+    [Fact]
     public void DepotReservesAllNineTilesForFullSizedVehicles()
     {
         var scene = Build();
@@ -460,7 +520,7 @@ public partial class FleetTests
             // loads at both stacks even though the next arrivals differ by a minute.
             var stack = s.Logistics.StackAt(stackTile);
             int ticks = 0;
-            while (stack.Volume < 12 - .001f && ticks < 450 * 30) {
+            while (stack.Volume < 12 - .001f && ticks < 600 * 30) {
                 Run(s, 1d / 30);
                 ticks++;
             }

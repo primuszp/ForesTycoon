@@ -48,7 +48,7 @@ namespace ForesTycoon
                     if (vehicle.Kinematics != null) {
                         var pose = vehicle.Presentation.Sample(interpolationAlpha) ?? vehicle.Kinematics.Interpolated(vehicle.PreviousRigPose, interpolationAlpha);
                         var frames = RigRenderer.TruckFrames(pose, importedModel, terrain.Map, scale, vehicles.Spec.ModelBinding);
-                        DrawRig(terrain.Map, pose, frames, vehicle, frame, cargo, wheelScale);
+                        DrawRig(frames, vehicle, frame, cargo, wheelScale);
                         continue;
                     }
                     double routePosition = vehicle.InterpolatedRoutePosition(interpolationAlpha);
@@ -138,16 +138,16 @@ namespace ForesTycoon
 
         internal static float TruckScale { get => State.TruckScale; set => State.TruckScale = value; }
 
-        private static void DrawRig(TerrainMap map, VehicleKinematics rig, RigModelFrames frames, Vehicle vehicle,
+        private static void DrawRig(RigModelFrames frames, Vehicle vehicle,
             WorldPresentationFrame frame, float cargo, double wheelScale)
         {
             float scale = importedModel.Geometry.RoadScale;
             if (vehicle != null) frame?.Place(ActorPresentationEvents.TruckId(vehicle), frames.Tractor.Row3.Xyz);
             if (Culled(frames.HasTrailer ? (frames.Tractor.Row3.Xyz + frames.Trailer.Row3.Xyz) * .5f : frames.Tractor.Row3.Xyz, scale)) return;
+            frames.WheelAnimation = wheelScale;
             importedModel.Draw(Matrix4.Identity, vehicle?.Freight == null ? cargo : 0, 0, outlineWidth: TakeOutline(scale),
                 rigFrames: frames, logRadius: (vehicle?.LogDiameter ?? 0) * WorldScale.MetresToWorld * .5f / scale);
             VehicleCargoGeometry.Draw(importedModel, vehicle?.Freight?.Cargo, cargo, frames.HasTrailer ? frames.Trailer : frames.Tractor);
-            RigRenderer.Wheels(rig, map, frames.Visual, importedModel.Articulated ? int.MaxValue : 1, animationScale: wheelScale);
         }
 
         internal static void DrawParked(Terrain terrain, Vector3 position, float yaw, FleetTruck truck, float alpha,
@@ -167,7 +167,7 @@ namespace ForesTycoon
                 var rig = RigRenderer.YardRig(profile, fit, path, progress);
                 float ground = path(progress).Position.Z - TruckGroundAlignment.Lift;
                 var frames = RigRenderer.TruckFrames(rig, importedModel, scale, (_, _) => ground, binding);
-                DrawRig(terrain.Map, rig, frames, moving ? vehicle : null, frame, vehicle?.VisualCargoFill ?? 0, wheelScale);
+                DrawRig(frames, moving ? vehicle : null, frame, vehicle?.VisualCargoFill ?? 0, wheelScale);
                 return;
             }
             if (!moving) {

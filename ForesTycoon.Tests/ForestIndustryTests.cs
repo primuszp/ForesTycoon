@@ -205,7 +205,7 @@ public partial class FleetTests
         int retained = closed.Forest.IndividualTreeCount;
         Assert.True(closed.Logistics.AssignProcessor(Processor(closed), closed.Logistics.StackAt(ForestStack)));
         // Allow for the grapple to lift and set down each batch between sites.
-        for (int tick = 0; tick < 300 * 30; tick++) {
+        for (int tick = 0; tick < 600 * 30; tick++) {
             Run(closed, 1d / 30);
             if (Processor(closed).State == ForestMachineState.Parked &&
                 closed.Logistics.StackAt(ForestStack).Volume > 0 && Processor(closed).Cargo == 0) break;

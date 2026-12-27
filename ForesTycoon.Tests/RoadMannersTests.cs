@@ -25,6 +25,25 @@ public sealed class RoadMannersTests
     }
 
     [Fact]
+    public void AForwarderSteersAroundAStationaryProcessorAndReturnsToItsLane()
+    {
+        var (logistics, _, _) = Build();
+        var parked = Machine(logistics, Road[..6], ForestMachineKind.Harvester);
+        for (int i = 0; i < 1500 && !parked.Arrived; i++) logistics.Update(4d / 30);
+        Assert.True(parked.Arrived);
+        var moving = Machine(logistics, Road);
+        double closest = double.PositiveInfinity;
+        for (int i = 0; i < 1500 && !moving.Arrived; i++) {
+            logistics.Update(4d / 30);
+            if (moving.Kinematics != null)
+                closest = Math.Min(closest, (moving.Kinematics.Units[0].Axle - parked.Kinematics.Units[0].Axle).Length);
+        }
+        Assert.InRange(closest, 3, 4.5);
+        Assert.True(moving.Arrived);
+        Assert.Null(moving.Passing);
+    }
+
+    [Fact]
     public void MachinesLeaveTheirParkingBaysOneAtATime()
     {
         var (logistics, _, _) = Build();
