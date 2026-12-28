@@ -329,7 +329,10 @@ namespace ForesTycoon
                     DrawCompartmentTools();
                     break;
                 case TerrainEditTool.PlaceDepot:
-                    HudTheme.IconText(GameIcon.Depot, "3×3 sík, száraz, út mellett");
+                    HudTheme.IconText(GameIcon.Depot, $"3×3 sík, száraz, út mellett · 4 férőhely · {(world.DepotPrice > 0 ? $"{world.DepotPrice:N0} eFt" : "az első ingyenes")} · Tab: másik út felé fordítás");
+                    break;
+                case TerrainEditTool.PlaceParking:
+                    HudTheme.IconText(GameIcon.Depot, $"2×2 sík, száraz, a csarnok és út mellett · +4 férőhely · {world.Tuning[Tune.ParkingPrice]:N0} eFt · Tab: másik út felé fordítás");
                     break;
                 case TerrainEditTool.Bulldoze:
                     {
@@ -739,7 +742,7 @@ namespace ForesTycoon
             ImGui.TextDisabled($"{vehicle.DrivingSpeed * vehicle.MetresPerTile * 3.6:F0} km/h · {vehicle.Mass / 1000:F1} t · {fuel}");
         }
 
-        private static string ParkingStatus(int bay) => bay < 0 ? "a gépszínben" : $"udvar · {bay + 1}. állás";
+        private static string ParkingStatus(Depot home, int bay) => bay < 0 ? "a gépszínben" : $"{(home.Hall == null ? "udvar" : "parkoló")} · {bay + 1}. állás";
 
         private void FleetMachineRowBody(ForestMachine machine)
         {
@@ -747,7 +750,7 @@ namespace ForesTycoon
             bool home = !machine.Working && machine.AtHome;
             string state = machine.Home?.Move.Machine == machine.Id ? machine.Home.Move.Status :
                 machine.Passing != null ? "álló járművet kerül" : !machine.Working
-                ? (home ? ParkingStatus(world.Logistics.ParkingBay(machine)) : machine.State == ForestMachineState.Driving ? "hazafelé tart" : "vár")
+                ? (home ? ParkingStatus(machine.Home, world.Logistics.ParkingBay(machine)) : machine.State == ForestMachineState.Driving ? "hazafelé tart" : "vár")
                 : machine.State switch
                 {
                     ForestMachineState.Driving when machine.PathBlocked => MachineWaitReason(machine),
@@ -777,7 +780,7 @@ namespace ForesTycoon
             (string state, NVec4 color) = truck.Phase switch
             {
                 _ when truck.Manoeuvring || vehicle != null && RuntimeHud.TrafficStatus(vehicle) != null => VehicleStatus(vehicle),
-                TruckPhase.Parked => (ParkingStatus(world.Logistics.ParkingBay(truck)), HudTheme.Muted),
+                TruckPhase.Parked => (ParkingStatus(truck.Home, world.Logistics.ParkingBay(truck)), HudTheme.Muted),
                 TruckPhase.ToWork when vehicle?.AtDepotGate == true => (vehicle.Traffic.Reason ?? "kiállásra vár", HudTheme.AmberAccent),
                 TruckPhase.ToWork => ("úton a rakodóhoz", HudTheme.Info),
                 TruckPhase.ToHome => ("hazafelé tart", HudTheme.Muted),
@@ -1455,7 +1458,7 @@ namespace ForesTycoon
             HudTheme.KeyValue("Q / W / E / R / T", "Megfigyel / Gondoz / Termel / Épít / Szállít");
             HudTheme.KeyValue("1 – 8", "eszközök közvetlenül");
             HudTheme.KeyValue("Esc", "mégse, útlánc vége, vagy vissza a vizsgálathoz");
-            HudTheme.KeyValue("Tab", "út- vagy sínszakasz kanyarjának fordítása");
+            HudTheme.KeyValue("Tab", "út- vagy sínszakasz kanyarjának fordítása, telephely forgatása");
             HudTheme.KeyValue("B", "buldózer");
             HudTheme.KeyValue("I", "infó: a kurzor alatti csempe adatai");
             HudTheme.KeyValue("P", "erdőrészletek a terepen: be / ki");

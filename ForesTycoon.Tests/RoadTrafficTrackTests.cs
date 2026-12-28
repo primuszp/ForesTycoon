@@ -98,8 +98,9 @@ public sealed class RoadTrafficTrackTests
             RoadTrafficTrack.AddTraffic(world, count);
             bool parallel = false;
             double[] first = [];
-            for (int i = 0; i < 1800; i++) {
-                if (i == 900) first = world.Logistics.Mills.Select(m => m.Received).ToArray();
+            // Two minutes: the first one is spent leaving the halls through their two gates.
+            for (int i = 0; i < 3600; i++) {
+                if (i == 1800) first = world.Logistics.Mills.Select(m => m.Received).ToArray();
                 world.Update(1d / 30);
                 parallel |= world.Logistics.Trucks.Where(t => t.Source == world.Logistics.Stacks[0] &&
                     t.Vehicle is { TransportState: VehicleTransportState.Loading, CargoAmount: > 0, Transit: false })

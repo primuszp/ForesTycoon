@@ -20,7 +20,7 @@ namespace ForesTycoon.Map
         internal void ClearBuildingFootprint(int[] ids)
         {
             foreach (int id in ids)
-                if (buildingTiles.Remove(id)) chunkIndex.MarkTileAndNeighboursDirty(id, ChunkDirtyFlags.Props);
+                if (buildingTiles.Remove(id) | buildingGates.Remove(id)) chunkIndex.MarkTileAndNeighboursDirty(id, ChunkDirtyFlags.Props);
             NavigationVersion++;
         }
 
@@ -53,6 +53,11 @@ namespace ForesTycoon.Map
         internal List<int> FindRoadDocks(int[] ids)
         {
             var result = new List<int>();
+            if (GatesOf(ids) is { Count: > 0 } gates) {
+                foreach (var gate in gates) if (roads.Has(gate.Road) && !result.Contains(gate.Road)) result.Add(gate.Road);
+                result.Sort();
+                return result;
+            }
             foreach (int id in ids)
                 foreach (Tile tile in data.GetAdjacentTiles(tiles[id]))
                     if (roads.Has(tile.Id) && !result.Contains(tile.Id)) result.Add(tile.Id);

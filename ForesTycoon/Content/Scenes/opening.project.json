@@ -1839,7 +1839,9 @@
         "default.world.tuning.FollowingTime",
         "default.world.tuning.FollowingAcceleration",
         "default.world.tuning.ComfortableBraking",
-        "default.world.tuning.LateralAcceleration"
+        "default.world.tuning.LateralAcceleration",
+        "default.world.tuning.DepotPrice",
+        "default.world.tuning.ParkingPrice"
       ]
     }
   },

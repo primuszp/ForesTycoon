@@ -300,10 +300,15 @@ partial class SimulationWorld
                     break;
                 }
             case WorldCommandKind.PlaceDepot:
+            case WorldCommandKind.PlaceParking:
                 if (Logistics != null)
                 {
+                    bool lot = record.Kind == WorldCommandKind.PlaceParking;
+                    double cost = lot ? Tuning[Tune.ParkingPrice] : DepotPrice;
+                    if (cost > 0 && !CanAfford(cost)) { Logistics.Status = Economy.NoFunds; break; }
                     var placedDepot = new WorkResult<bool>();
-                    foreach (int unit in Logistics.PlaceDepotWork(record.A, placedDepot)) yield return unit;
+                    foreach (int unit in Logistics.PlaceDepotWork(record.A, placedDepot, lot, record.B)) yield return unit;
+                    if (placedDepot.Value) Expenses += cost;
                     if (placedDepot.Value) effects.Spawn(WorldEffectKind.StructurePlaced, Logistics.Depots[^1].Position, 0.9);
                 }
                 break;

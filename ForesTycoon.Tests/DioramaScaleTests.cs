@@ -171,11 +171,11 @@ public class DioramaScaleTests
         int[] path = returning ? [34, 50, 66, 67] : [67, 66, 50, 34];
         double gate = home.MachineGate(path, returning);
         Assert.True(ForestMachineRenderer.TrySample(map, path, gate, out var entry, out var tangent));
-        var bay = home.ParkingBay(map, 3);
+        var bay = home.ParkingBay(map, 1);
         var body = new BodyBounds(new(-6.1f, -1.8f, 0), new(6.1f, 1.8f, 4));
         RigBox At(Vector3 point, float yaw) => body.Place(Matrix4.CreateRotationZ(yaw) * Matrix4.CreateTranslation(point), 0, WorldScale.MetresToWorld);
-        var left = At(home.ParkingBay(map, 2), -MathF.PI / 2);
-        var right = At(home.ParkingBay(map, 4), -MathF.PI / 2);
+        var left = At(home.ParkingBay(map, 0), -MathF.PI / 2);
+        var right = At(home.ParkingBay(map, 2), -MathF.PI / 2);
         for (int step = 0; step <= 500; step++) {
             var move = Depot.Yard(bay, -MathF.PI / 2, new(entry.X, entry.Y, bay.Z),
                 MathF.Atan2(tangent.Y, tangent.X), Tile, step / 500f, returning, truck: false);
@@ -189,11 +189,11 @@ public class DioramaScaleTests
     {
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
         var depot = new Depot { Position = Vector3.Zero };
-        var places = Enumerable.Range(0, 6).Select(i => depot.ParkingBay(map, i)).ToArray();
+        var places = Enumerable.Range(0, Depot.Places).Select(i => depot.ParkingBay(map, i)).ToArray();
         for (int i = 0; i < places.Length; i++) {
-            float halfLength = (i < 2 ? 8.3f : 6.1f) * WorldScale.MetresToWorld;
+            float halfLength = 8.3f * WorldScale.MetresToWorld;
             Assert.True(Math.Abs(places[i].X) + Depot.BayWidth * Tile / 2 <= 1.5f * Tile);
-            Assert.InRange(places[i].Y + halfLength, -1.5f * Tile, .94f * Tile);
+            Assert.InRange(places[i].Y + halfLength, -1.5f * Tile, .64f * Tile);
             Assert.True(places[i].Y - halfLength >= -1.5f * Tile);
             for (int j = 0; j < i; j++)
                 Assert.True(Math.Abs(places[i].X - places[j].X) >= 5 * WorldScale.MetresToWorld, $"Bays {i} and {j} overlap");
@@ -277,6 +277,10 @@ public class DioramaScaleTests
     [InlineData(true, 0)]
     [InlineData(false, 1)]
     [InlineData(true, 1)]
+    [InlineData(false, 2)]
+    [InlineData(true, 2)]
+    [InlineData(false, 3)]
+    [InlineData(true, 3)]
     public void WholeRigFitsAnOffsetDriveway(bool parking, int slot)
     {
         var g = TruckGeometry.Standard;
@@ -284,7 +288,7 @@ public class DioramaScaleTests
         var road = new Vector3(WorldScale.LaneOffset, -2*Tile, 0);
         const float facing = -MathF.PI / 2;
         Span<RigBox> parked = stackalloc RigBox[2], moving = stackalloc RigBox[2];
-        g.YardBoxes(new(Bay(1 - slot), facing, 0, 0, 0), parked);
+        g.YardBoxes(new(Bay(slot ^ 1), facing, 0, 0, 0), parked);
         int samples = 0;
         for (int i = 0; i <= 500; i++) {
             var pose = Depot.Yard(Bay(slot), facing, road, facing, Tile, i / 500f, parking);
@@ -296,7 +300,7 @@ public class DioramaScaleTests
                         var point = b.Centre + b.Left * (side * b.Half.Y) + b.Forward * (j / 20f * b.Half.X);
                         if (Math.Abs(point.Y + 1.5f * Tile) > .025f) continue;
                         samples++;
-                        Assert.InRange(Math.Abs(point.X), 0, Depot.GateHalfWidth);
+                        Assert.InRange(Math.Abs(point.X), 0, Tile / 2); // Inside the connection cell.
                     }
         }
         Assert.True(samples > 5);

@@ -92,6 +92,7 @@ namespace ForesTycoon
         TrainBraking,
         ProcessorHourCost, ForwarderHourCost, TruckHourCost,
         SkidderCapacity, SkidderHourCost, SkidderPrice, SkidderHandling,
+        DepotPrice, ParkingPrice,
     }
 
     /// <summary>One tunable: which rule it belongs to, how it is shown and the range the game accepts.</summary>
@@ -322,6 +323,8 @@ namespace ForesTycoon
             new(Tune.SkidderHourCost, "economy.machineTime", "Vonszoló gépideje", "eFt/jármű-s", 0.1, 0, 5),
             new(Tune.SkidderPrice, "fleet.depot", "Vonszoló traktor ára", "eFt", 3000, 0, 10000000),
             new(Tune.SkidderHandling, "machine.forwarder", "Vonszoló: a rakodás gyorsasága a forwarderéhez képest", "szorzó", 4d / 3, 0.2, 10),
+            new(Tune.DepotPrice, "fleet.depot", "További telephely építési ára", "eFt", 4000, 0, 10000000),
+            new(Tune.ParkingPrice, "fleet.depot", "Parkoló építési ára", "eFt", 1500, 0, 10000000),
         };
 
         private static readonly Dictionary<string, TuningSpec> byId = Specs.ToDictionary(s => s.Id, StringComparer.Ordinal);

@@ -265,6 +265,24 @@ public class WorldInteractionControllerTests
     }
 
     [Fact]
+    public void TabTurnsADepotPlanUntilAnotherToolIsChosen()
+    {
+        var world = new RecordingWorld { HoveredTileId = 22 };
+        var controller = new WorldInteractionController(world);
+        Assert.False(controller.RotateBuilding());
+        controller.SelectTool(TerrainEditTool.PlaceDepot);
+        Assert.Equal(0, controller.Front);
+        foreach (int front in new[] { 1, 2, 3, 4, 1, 2 }) {
+            Assert.True(controller.RotateBuilding());
+            Assert.Equal(front, controller.Front);
+        }
+        controller.EndPrimaryGesture(hasHoveredNode: false);
+        Assert.Contains("depot:22:2", world.Events);
+        controller.SelectTool(TerrainEditTool.PlaceParking);
+        Assert.Equal(0, controller.Front);
+    }
+
+    [Fact]
     public void RemovalConfirmsTheBendItPreviewed()
     {
         var world = new RecordingWorld { HoveredTileId = 22 };
@@ -484,7 +502,8 @@ public class WorldInteractionControllerTests
         public void QueuePassingPlace(int start, int end, bool remove) => Events.Add($"passing:{start}:{end}:{remove}");
         public void SetMaintenancePreview(int start, int end) => Events.Add($"managed-preview:{start}:{end}");
         public void QueueRoadMaintenance(int start, int end, bool enabled) => Events.Add($"manage:{start}:{end}:{enabled}");
-        public void QueuePlaceDepot(int tileId) => Events.Add($"depot:{tileId}");
+        public int NextFront(int tile, int side, int front) => front % 4 + 1;
+        public void QueuePlaceDepot(int tileId, int front) => Events.Add(front == 0 ? $"depot:{tileId}" : $"depot:{tileId}:{front}");
         public void QueuePlantForest(int tileId, ForestSpecies species) =>
             Events.Add($"plant:{tileId}:{species}");
         public void QueueHarvestForest(int tileId) => Events.Add($"harvest:{tileId}");

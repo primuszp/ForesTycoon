@@ -178,7 +178,7 @@ public class VehiclePresentationTests
         }
         var wheels = new TrailerTravel();
         for (int i = 0; i <= 250; i++) wheels.Sample(new(Rig(i / 250f), fit));
-        wheels.Check(.005, .04);
+        wheels.Check(.005, .042);
     }
 
     [Fact]

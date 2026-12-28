@@ -39,6 +39,7 @@ namespace ForesTycoon
         private readonly SurfaceVisualRenderer surfaces;
         private readonly ForestryLogistics logistics;
         private readonly WorldContentRenderer content = new WorldContentRenderer();
+        private readonly EstateYards yards = new();
         private readonly ForestMachineRenderer machines = new ForestMachineRenderer();
         internal int FishCount => content.FishCount;
         internal int WeatherParticleCount => precipitation.Metrics.Particles;
@@ -218,6 +219,7 @@ namespace ForesTycoon
                     terrain.DrawTerrainBase();
                     terrain.DrawGroundDecor();
                     terrain.DrawTrees(forest, shadowContext, graphics);
+                    yards.DrawProps();
                     content.DrawMills(terrain, logistics, graphics, profile: activeFrame?.Profile ?? Presentation?.Invoke(), alpha: context.MotionInterpolationAlpha);
                     wildlife.Draw(terrain, forest, graphics, context);
                     VehicleRenderer.Draw(vehicles, terrain, context.MotionInterpolationAlpha, Presentation?.Invoke(), frame);
@@ -257,6 +259,7 @@ namespace ForesTycoon
                     DrawSurface(SurfaceKind.Plain, () => terrain.DrawTerrainDecals(context, winter || weather.SnowCover > .05f, graphics.InspectGrid));
             });
             pipeline.Add(RenderLayer.Roads, "roads", _ => DrawSurface(SurfaceKind.Road, terrain.DrawRoads));
+            pipeline.Add(RenderLayer.Roads, "yards", _ => yards.DrawGround(terrain, logistics));
             pipeline.Add(RenderLayer.Roads, "skid-trails", _ => DrawSurface(SurfaceKind.Track, terrain.DrawSkidTrails));
             pipeline.Add(RenderLayer.HoverOverlay, "hover-overlay", context =>
             {
@@ -274,7 +277,7 @@ namespace ForesTycoon
                 surfaces.Kind = SurfaceKind.Plain;
                 terrain.DrawForestryPreview();
                 terrain.DrawParcelGround();
-                content.DrawBuildingPreview(terrain, forest, logistics, graphics.BuildingPreview);
+                content.DrawBuildingPreview(terrain, forest, logistics, graphics.BuildingPreview, graphics.BuildingFront);
             }));
             pipeline.Add(RenderLayer.DecalEnd, "decal-state-end", _ => EndDecals());
             pipeline.Add(RenderLayer.Props, "ground-decor", _ => terrain.DrawGroundDecor());
@@ -284,6 +287,7 @@ namespace ForesTycoon
                 terrain.DrawTrees(forest, context, graphics, deferMaintenance: true);
                 timing?.MarkForest(false);
             });
+            pipeline.Add(RenderLayer.Buildings, "yard-props", _ => yards.DrawProps());
             pipeline.Add(RenderLayer.Buildings, "buildings", context => content.DrawMills(terrain, logistics, graphics, context.AnimationSeconds, activeFrame?.Profile ?? Presentation?.Invoke(), context.MotionInterpolationAlpha));
             pipeline.Add(RenderLayer.Animals, "wildlife", context => wildlife.Draw(terrain, forest, graphics, context));
             pipeline.Add(RenderLayer.Vehicles, "vehicles", context =>
@@ -339,7 +343,7 @@ namespace ForesTycoon
         public void Dispose()
         {
             if (disposed) return; VerifyAccess();
-            EndDecals(); content.Dispose(); machines.Dispose(); wildlife?.Dispose(); forestWeather.Dispose(); particles?.Dispose(); clouds.Dispose(); precipitation.Dispose(); surfaces?.Dispose();
+            EndDecals(); content.Dispose(); yards.Dispose(); machines.Dispose(); wildlife?.Dispose(); forestWeather.Dispose(); particles?.Dispose(); clouds.Dispose(); precipitation.Dispose(); surfaces?.Dispose();
             disposed = true;
         }
     }

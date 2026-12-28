@@ -106,7 +106,7 @@ public partial class FleetTests
         Assert.Equal(blocked ? 4 : 9, loaded.Footprint.Length);
         Assert.Equal(!blocked, scene.Map.IsBuildingTile(99));
         Assert.Equal(blocked, scene.Logistics.StackAt(99) != null);
-        Assert.Equal(blocked ? -1 : 0, scene.Logistics.ParkingBay(scene.Logistics.Trucks[0]));
+        Assert.Equal(blocked ? -1 : 3, scene.Logistics.ParkingBay(scene.Logistics.Trucks[0]));
         scene.Logistics.Restore(scene.Logistics.Capture());
         Assert.Equal(loaded.Footprint, scene.Logistics.Depots.Single().Footprint);
     }

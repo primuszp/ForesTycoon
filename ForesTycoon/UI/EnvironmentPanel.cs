@@ -91,12 +91,13 @@ internal sealed class EnvironmentPanel
     private void FireEngine(GameWorld world)
     {
         var trucks = world.Disasters.Trucks;
-        var depot = world.Logistics.Depots.FirstOrDefault();
+        var halls = world.Logistics.Depots.Where(d => d.Hall == null).ToArray();
+        var depot = halls.FirstOrDefault(d => world.Logistics.FreePlaces(d) > 0);
         if (trucks.Count == 0) {
             ImGui.BeginDisabled(depot == null);
             if (ImGui.Button("Tűzoltóautó vásárlása")) { world.QueuePurchase(depot.TileId, FleetVehicleType.FireTruck); status = "Tűzoltóautó a gépudvaron."; }
             ImGui.EndDisabled();
-            if (depot == null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip("Előbb gépudvar kell, úttal az erdőig.");
+            if (depot == null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(halls.Length == 0 ? "Előbb gépudvar kell, úttal az erdőig." : world.Logistics.FullSite(halls[0]));
             return;
         }
         var parked = trucks.FirstOrDefault(t => t.Phase == FireTruckPhase.Parked);

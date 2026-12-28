@@ -14,9 +14,12 @@ namespace ForesTycoon
             // The rounded mesh already contains both the deck and the sloped banks.
             if (curved || !map.HasTransportSurfaces) return;
             using var state = RenderDevice.CreateStateScope().PolygonOffset(-1.0f, -1.0f);
-            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
+            // The untouched ground beside a road is the same grass as everywhere else.
+            ForestMachineRenderer.SetKind(SurfaceKind.Ground); Beds(false);
+            ForestMachineRenderer.SetKind(SurfaceKind.Road); Beds(true);
+            void Beds(bool earthwork) => DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
                 foreach (Tile tile in VisibleNetwork.Beds) {
-                    if (!RoadTileVisible(tile)) continue;
+                    if (map.HasEarthwork(tile) != earthwork || !RoadTileVisible(tile)) continue;
                     // Keep the original ground beyond the road shoulder or ballast unless grading changed it.
                     if (!map.HasEarthwork(tile)) {
                         DrawTerrainTileQuad(tile);

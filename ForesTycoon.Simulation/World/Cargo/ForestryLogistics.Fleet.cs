@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using OpenTK.Mathematics;
 
 namespace ForesTycoon
@@ -138,21 +139,60 @@ namespace ForesTycoon
     {
         internal readonly List<Depot> Depots = new();
         internal readonly List<FleetTruck> Trucks = new();
-        // Fleet order reserves a bay for the whole trip. Further purchases dispatch from the shed.
-        internal int ParkingBay(FleetTruck truck) => Bay(Trucks, truck, static t => t.Home, 0, 2);
-        internal int ParkingBay(ForestMachine machine) => Bay(Machines, machine, static m => m.Home, 2, 4);
-
-        private static int Bay<T>(List<T> fleet, T vehicle, Func<T, Depot> home, int first, int count) where T : class
+        // Fleet order reserves a bay for the whole trip. Machines fill the row from the left and trucks from the right,
+        // so a purchase never moves a parked vehicle. What an older save has beyond the places dispatches from the hall.
+        internal int ParkingBay(FleetTruck truck)
         {
-            var depot = home(vehicle);
-            if (depot?.Compact == true) return -1; // Landlocked legacy sites dispatch from the shed.
-            int next = first;
+            int bay = Depot.Places - 1 - Order(Trucks, truck, static t => t.Home);
+            return truck.Home?.Compact == true || bay < MachinesAt(truck.Home) ? -1 : bay;
+        }
+        internal int ParkingBay(ForestMachine machine)
+        {
+            int bay = Order(Machines, machine, static m => m.Home);
+            return machine.Home?.Compact == true || bay >= Depot.Places ? -1 : bay; // Landlocked legacy sites have no bays.
+        }
+
+        private static int Order<T>(List<T> fleet, T vehicle, Func<T, Depot> home) where T : class
+        {
+            int before = 0;
             foreach (var other in fleet) {
-                if (home(other) != depot) continue;
-                if (other == vehicle) return next;
-                if (++next == first + count) break;
+                if (other == vehicle) return before;
+                if (home(other) == home(vehicle)) before++;
             }
-            return -1;
+            return Depot.Places;
+        }
+
+        private int MachinesAt(Depot yard)
+        {
+            int count = 0;
+            foreach (var machine in Machines) if (machine.Home == yard) count++;
+            return count;
+        }
+
+        /// <summary>Fire engines kept in the hall on a tile; the world owning them sets it. Each takes a place of its site.</summary>
+        internal Func<int, int> EnginesAt = _ => 0;
+        internal int Lots(Depot hall) => Depots.Count(d => d.Hall == hall);
+        internal int Places(Depot hall) => Depot.Places * (1 + Lots(hall));
+        internal int Occupied(Depot hall) => Depots.Where(d => d.Site == hall).Sum(Kept) + EnginesAt(hall.TileId);
+        internal int FreePlaces(Depot hall) => Math.Max(0, Places(hall) - Occupied(hall));
+        private int Kept(Depot yard) => MachinesAt(yard) + Trucks.Count(t => t.Home == yard);
+        /// <summary>The hall or lot of a site where the next vehicle parks, or null when the site is full.</summary>
+        internal Depot FreeYard(Depot hall) => FreePlaces(hall) == 0 ? null : Depots.Find(d => d.Site == hall && Kept(d) < Depot.Places);
+
+        /// <summary>What to build when a site has no place left.</summary>
+        internal string FullSite(Depot hall) => $"Nincs szabad férőhely ({Occupied(hall)} / {Places(hall)}). " +
+            (Lots(hall) < Depot.MaxLots ? "Építs parkolót a csarnok mellé, vagy új telephelyet." : "Építs új telephelyet.");
+
+        /// <summary>The hall beside this lot that can still take one, or null.</summary>
+        internal Depot HallBeside(int[] lot) => Depots.Find(d => d.Hall == null && Lots(d) < Depot.MaxLots && Beside(d, lot));
+        private bool Beside(Depot hall, int[] lot)
+        {
+            Span<int> next = stackalloc int[4];
+            foreach (int id in lot) {
+                int count = terrain.GetTileNeighbours(id, next);
+                foreach (int tile in next[..count]) if (Array.IndexOf(hall.Footprint, tile) >= 0) return true;
+            }
+            return false;
         }
 
         private int nextTruckId = 1;
@@ -181,9 +221,9 @@ namespace ForesTycoon
         }
 
         /// <summary>Synchronous adapter for fixtures; interactive commands and scene generation consume the iterator.</summary>
-        internal bool PlaceDepot(int id)
+        internal bool PlaceDepot(int id, bool lot = false)
         {
-            var result = new WorkResult<bool>(); SimulationWork.Complete(PlaceDepotWork(id, result)); return result.Value;
+            var result = new WorkResult<bool>(); SimulationWork.Complete(PlaceDepotWork(id, result, lot)); return result.Value;
         }
 
         /// <summary>Why a depot cannot stand here, or null. The editor and the build command ask the same question.</summary>
@@ -191,11 +231,16 @@ namespace ForesTycoon
         {
             var site = new WorkResult<DepotSite>(); SimulationWork.Complete(CheckDepotWork(tile, site)); return site.Value.Problem;
         }
-        private readonly record struct DepotSite(string Problem, bool Trees = false, LogisticsInputs Inputs = default, int[] Footprint = null, Vector3 Position = default);
-        private IEnumerable<int> CheckDepotWork(int id, WorkResult<DepotSite> site)
+        private readonly record struct DepotSite(string Problem, bool Trees = false, LogisticsInputs Inputs = default, int[] Footprint = null, Vector3 Position = default, Depot Hall = null);
+        private IEnumerable<int> CheckDepotWork(int id, WorkResult<DepotSite> site, bool lot = false)
         {
-            if (!terrain.TryGetBuildingFootprint(id, Depot.Side, out var footprint, out var position)) {
-                site.Value = new("A telephelyhez 3×3 sík, száraz, szabad épülethely kell."); yield break;
+            if (!terrain.TryGetBuildingFootprint(id, lot ? Depot.LotSide : Depot.Side, out var footprint, out var position)) {
+                site.Value = new(lot ? "A parkolóhoz 2×2 sík, száraz, szabad hely kell." : "A telephelyhez 3×3 sík, száraz, szabad épülethely kell."); yield break;
+            }
+            var hall = lot ? HallBeside(footprint) : null;
+            if (lot && hall == null) {
+                site.Value = new(Depots.Exists(d => d.Hall == null && Beside(d, footprint))
+                    ? $"Ennek a csarnoknak már {Depot.MaxLots} parkolója van. Több járműhöz építs új telephelyet." : "A parkolónak közvetlenül egy csarnok mellé kell kerülnie."); yield break;
             }
             bool trees = false, harvest = false;
             foreach (int tile in footprint) {
@@ -211,32 +256,34 @@ namespace ForesTycoon
                 if (harvest) break;
             }
             var inputs = new LogisticsInputs(SiteForest: trees ? 1 : 0, SiteHarvest: harvest ? 1 : 0,
-                SiteRoadAccess: terrain.FindRoadDocks(footprint).Count > 0 ? 1 : 0, DepotCount: Depots.Count);
+                SiteRoadAccess: terrain.FindRoadDocks(footprint).Count > 0 ? 1 : 0, DepotCount: Depots.Count(d => d.Hall == null));
             bool allowed = rules.Evaluate(Behaviors, "depot.allow", "depot", (ulong)id, inputs) >= .5;
-            site.Value = new(allowed ? null : inputs.SiteRoadAccess < .5 ? "A telephelynek közvetlenül út mellé kell kerülnie."
+            site.Value = new(allowed ? null : inputs.SiteRoadAccess < .5 ? lot ? "A parkolónak közvetlenül út mellé is kell kerülnie." : "A telephelynek közvetlenül út mellé kell kerülnie."
                 : harvest ? "Kijelölt kitermelési területre nem épülhet telephely." : trees ? "Erdővel borított helyre nem épülhet telephely."
-                : "A telephely építését a pálya szabálya nem engedélyezi.", trees, inputs, footprint, position);
+                : "A telephely építését a pálya szabálya nem engedélyezi.", trees, inputs, footprint, position, hall);
         }
 
-        internal IEnumerable<int> PlaceDepotWork(int id, WorkResult<bool> result)
+        internal IEnumerable<int> PlaceDepotWork(int id, WorkResult<bool> result, bool lot = false, int front = 0)
         {
             var site = new WorkResult<DepotSite>();
-            foreach (int unit in CheckDepotWork(id, site)) yield return unit;
+            foreach (int unit in CheckDepotWork(id, site, lot)) yield return unit;
             if (site.Value.Problem != null) { Status = site.Value.Problem; yield break; }
             var footprint = site.Value.Footprint;
             bool trees = site.Value.Trees;
             double Read(string hook) => rules.Evaluate(Behaviors, hook, "depot", (ulong)id, site.Value.Inputs);
             int Count(string hook) { double value = Read(hook); return double.IsFinite(value) ? (int)Math.Clamp(Math.Floor(value), 0, 1024) : 0; }
-            int processors = Count("depot.processors"), forwarders = Count("depot.forwarders"), trucks = Count("depot.trucks");
+            int processors = lot ? 0 : Count("depot.processors"), forwarders = lot ? 0 : Count("depot.forwarders"), trucks = lot ? 0 : Count("depot.trucks");
             yield return 1;
             if (trees) foreach (int unit in forest.ClearTerrainTilesWork(footprint)) yield return unit;
-            var depot = new Depot { TileId = id, Footprint = footprint, Position = site.Value.Position };
-            Depots.Add(depot); terrain.SetBuildingFootprint(footprint); yield return 1;
+            var depot = new Depot { TileId = id, Footprint = footprint, Position = site.Value.Position, Hall = site.Value.Hall, Front = terrain.FrontSide(footprint, front is >= 1 and <= 4 ? front : 0) + 1 };
+            Depots.Add(depot); SetGates(depot); terrain.SetBuildingFootprint(footprint); yield return 1;
             foreach (var (type, count) in new[] { (FleetVehicleType.Processor, processors), (FleetVehicleType.Forwarder, forwarders), (FleetVehicleType.Truck, trucks) })
                 for (int i = 0; i < count; i++) { AddFleetVehicle(depot, type); yield return 1; }
-            Status = $"Telephely kész: {processors} processzor, {forwarders} forwarder, {trucks} rönkszállító.";
+            Status = lot ? $"Parkoló kész: {Places(depot.Hall)} férőhely a telephelyen." : $"Telephely kész: {processors} processzor, {forwarders} forwarder, {trucks} rönkszállító.";
             result.Value = true;
         }
+
+        private void SetGates(Depot depot) => terrain.SetBuildingGates(depot.Footprint, depot.Front, depot.Hall?.Footprint);
 
         internal void AddFleetVehicle(Depot depot, FleetVehicleType type)
         {
@@ -324,7 +371,9 @@ namespace ForesTycoon
         }
 
         private bool WorkshopAvailable(Depot home, VehicleUpkeep upkeep) => upkeep.ServiceBooked ||
-            !Machines.Exists(m => m.Home == home && m.Upkeep.ServiceBooked) && !Trucks.Exists(t => t.Home == home && t.Upkeep.ServiceBooked);
+            !ServiceBooked(home);
+        /// <summary>One workshop serves the hall and its lots.</summary>
+        internal bool ServiceBooked(Depot home) => Machines.Exists(m => m.Home?.Site == home?.Site && m.Upkeep.ServiceBooked) || Trucks.Exists(t => t.Home?.Site == home?.Site && t.Upkeep.ServiceBooked);
 
         private static FleetTruck TruckOf(Vehicle vehicle) => vehicle?.FleetOwner;
 

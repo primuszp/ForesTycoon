@@ -38,6 +38,20 @@ internal sealed partial class ForestryLogistics
         }
     }
 
+    /// <summary>Why the plan's depots must stay, or null: a hall goes with its lots, and a lot only while its vehicles find another place.</summary>
+    internal string DepotsInUse(IReadOnlyCollection<Depot> gone)
+    {
+        if (gone.Any(hall => Depots.Exists(d => d.Hall == hall && !gone.Contains(d)))) return "Előbb a csarnok parkolóit bontsd le, vagy jelöld ki azokat is.";
+        var lots = gone.Where(d => d.Hall != null && !gone.Contains(d.Hall)).ToArray();
+        int moving = lots.Sum(Kept);
+        if (moving == 0) return null;
+        int room = Depots.Where(d => d.Hall == null && !gone.Contains(d)).Sum(hall => {
+            var left = lots.Where(d => d.Hall == hall).ToArray();
+            return Math.Max(0, Places(hall) - left.Length * Depot.Places - (Occupied(hall) - left.Sum(Kept)));
+        });
+        return moving <= room ? null : $"A parkoló {moving} járműve máshol nem fér el. Előbb építs férőhelyet.";
+    }
+
     /// <summary>Removes the plan's buildings, stacks and track. <paramref name="landing"/> takes the wood that has no other place, or is -1.</summary>
     internal IEnumerable<int> DemolishWork(BulldozePlan plan, int landing)
     {
@@ -124,7 +138,7 @@ internal sealed partial class ForestryLogistics
         }
         InvalidateOrderPreviews();
 
-        Depot Nearest(Depot old) => Depots.OrderBy(d => (d.Position - old.Position).LengthSquared).FirstOrDefault();
+        Depot Nearest(Depot old) => Depots.OrderBy(d => FreePlaces(d.Site) == 0 || Kept(d) >= Depot.Places).ThenBy(d => (d.Position - old.Position).LengthSquared).FirstOrDefault();
         bool Stranded(Vehicle v) => v.Route.Any(t => !terrain.IsNetworkTile(t)) &&
             v.Route[Math.Clamp((int)Math.Round(VehicleRoadRoute.Directed(v.RoutePosition, v.Route.Length - 1, out _)), 0, v.Route.Length - 1)] is var tile && !terrain.IsNetworkTile(tile);
     }

@@ -32,6 +32,33 @@ namespace ForesTycoon.Map
             return edges;
         }
 
+        /// <summary>
+        /// The arms to draw: a road also runs up to the gate cells of a building beside it, but not towards a skid
+        /// trail, which is no built road. A level crossing keeps its own two arms.
+        /// </summary>
+        internal RoadEdge GetVisibleArms(int tileId)
+        {
+            var edges = GetBuiltEdges(tileId);
+            if (edges == RoadEdge.None || IsRail(tileId)) return edges;
+            Span<int> neighbours = stackalloc int[4];
+            int count = GetTileNeighbours(tileId, neighbours), size = nodeRows - 1;
+            foreach (int next in neighbours[..count])
+                if (IsGate(next, tileId)) edges |= EdgeToNeighbor(tileId / size, tileId % size, next / size, next % size);
+            return edges;
+        }
+
+        /// <summary>The connections of a trail, or those of a road without the trails that reach it.</summary>
+        internal RoadEdge GetBuiltEdges(int tileId)
+        {
+            var edges = GetNetworkEdges(tileId);
+            if (!IsRoadTile(tileId)) return edges;
+            Span<int> neighbours = stackalloc int[4];
+            int count = GetNetworkNeighbours(tileId, neighbours), size = nodeRows - 1;
+            foreach (int next in neighbours[..count])
+                if (!IsRoadTile(next)) edges &= ~EdgeToNeighbor(tileId / size, tileId % size, next / size, next % size);
+            return edges;
+        }
+
         /// <summary>The network tiles a vehicle can drive to from <paramref name="tileId"/>.</summary>
         public int GetNetworkNeighbours(int tileId, Span<int> result)
         {
@@ -240,6 +267,11 @@ namespace ForesTycoon.Map
         public List<int> FindNetworkDocks(ReadOnlySpan<int> ids)
         {
             var result = new List<int>();
+            if (GatesOf(ids) is { Count: > 0 } gates) {
+                foreach (var gate in gates) if (!result.Contains(gate.Road)) result.Add(gate.Road);
+                result.Sort();
+                return result;
+            }
             Span<int> docks = stackalloc int[5];
             foreach (int id in ids)
                 foreach (int dock in docks[..NetworkDocks(id, docks)])

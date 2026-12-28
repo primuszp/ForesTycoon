@@ -100,7 +100,11 @@ namespace ForesTycoon
     internal sealed record UpkeepCheckpoint(float Wear, bool Broken, float RepairLeft, uint Seed, int Breakdowns,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ServiceBooked = false);
     internal sealed record DepotCheckpoint(int TileId, int[] Footprint, CheckpointPosition Position,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] DepotMove Move = default);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] DepotMove Move = default,
+        // One more than the index of a parking lot's hall; 0 for a hall.
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Hall = 0,
+        // The side of the gates, 1 to 4; 0 follows the longest road.
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Front = 0);
     internal sealed record TruckCheckpoint(int Id, int Home, TruckPhase Phase, int Vehicle, int Source, int Destination, bool HomeRequested,
         int Target = -1, double CargoValue = 0, double FuelCharged = 0, UpkeepCheckpoint Upkeep = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool RepeatHaul = false,

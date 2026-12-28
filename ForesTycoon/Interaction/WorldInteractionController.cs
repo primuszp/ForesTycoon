@@ -89,6 +89,16 @@ namespace ForesTycoon
             return true;
         }
 
+        /// <summary>The side the next depot or parking lot faces, 1 to 4; 0 lets it face the longest road.</summary>
+        public int Front { get; private set; }
+        public bool RotateBuilding()
+        {
+            if (ActiveTool is not (TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceParking)) return false;
+            int side = ActiveTool == TerrainEditTool.PlaceDepot ? Depot.Side : Depot.LotSide;
+            Front = world.NextFront(world.HoveredTileId, side, Front);
+            return true;
+        }
+
         /// <summary>Ends a chain of road strokes without touching anything else. False when none was open.</summary>
         public bool EndChain()
         {
@@ -126,6 +136,7 @@ namespace ForesTycoon
         {
             CancelGesture();
             ActiveTool = tool;
+            Front = 0;
         }
 
         public void BeginPrimaryGesture()
@@ -224,7 +235,8 @@ namespace ForesTycoon
                 }
                 return true;
             }
-            if(ActiveTool==TerrainEditTool.PlaceDepot){if(world.HoveredTileId>=0)world.QueuePlaceDepot(world.HoveredTileId);return true;}
+            if(ActiveTool==TerrainEditTool.PlaceDepot){if(world.HoveredTileId>=0)world.QueuePlaceDepot(world.HoveredTileId, Front);return true;}
+            if (ActiveTool == TerrainEditTool.PlaceParking) { if (world.HoveredTileId >= 0) world.QueuePlaceParking(world.HoveredTileId, Front); return true; }
             if (ActiveTool == TerrainEditTool.PlaceForestryOffice) { if (world.HoveredTileId >= 0) world.QueuePlaceForestryOffice(world.HoveredTileId); return true; }
             if(ActiveTool==TerrainEditTool.SendVehicle){if(world.HoveredTileId>=0)TargetPicked?.Invoke(world.HoveredTileId);return true;}
             if (ActiveTool == TerrainEditTool.TimberHaul) {

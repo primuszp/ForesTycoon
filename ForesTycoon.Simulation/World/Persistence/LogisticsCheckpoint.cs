@@ -13,7 +13,7 @@ namespace ForesTycoon
             Machines.Select(m => new ForestMachineCheckpoint(m.Id, m.Kind, m.Site == null ? -1 : Sites.IndexOf(m.Site), (int[])m.Path.Clone(), m.PathPosition,
                 m.PreviousPathPosition, m.State, m.Goal, m.Cargo, m.WorkTime, m.Home == null ? -1 : Depots.IndexOf(m.Home), m.HomeRequested,
                 m.Source?.Id ?? -1, m.Target?.Id ?? -1, m.Destination, m.CargoValue, m.FuelUsed, m.UnitPrice, Capture(m.Upkeep), m.HasWork, m.LogTransferVolume, m.LogTransferValue, m.LogCycleDuration, m.LogGripPhase, m.LogReleasePhase, m.SteeringDriver?.Capture(), m.ProcessorStem, m.WorkDeparture, m.Grades, m.GrappleGrades, m.EnteredRut, m.LastLoadedRoute, m.LastHaulActual, m.Haul, m.FollowedTreeInLoad, m.StemWait, m.StemWaitStem, m.Ledger, m.LegacyDiameters.Length > 0 ? (float[])m.LegacyDiameters.Clone() : null, m.Skidder, m.Pieces.Length == 0 ? null : m.Pieces, m.GrapplePiece, m.GrapplePiece == null ? 0 : m.PickIndex + 1, m.Bundle, m.Passing, m.WaitWhenEmpty)).ToArray(), nextMachineId,
-            Depots.Select(d => new DepotCheckpoint(d.TileId, (int[])d.Footprint.Clone(), new(d.Position), d.Move)).ToArray(),
+            Depots.Select(d => new DepotCheckpoint(d.TileId, (int[])d.Footprint.Clone(), new(d.Position), d.Move, Depots.IndexOf(d.Hall) + 1, d.Front)).ToArray(),
             Trucks.Select(t => new TruckCheckpoint(t.Id, Depots.IndexOf(t.Home), t.Phase, t.Vehicle?.Id ?? -1, t.Source?.Id ?? -1, t.Destination,
                 t.HomeRequested, t.Target?.Id ?? -1, t.CargoValue, t.FuelCharged, Capture(t.Upkeep), t.RepeatHaul, t.Grades,
                 t.PlannedLoad, t.DeliveredOnOrder, t.YieldingBay, t.BayPriority, t.Ledger)).ToArray(), nextTruckId,
@@ -121,9 +121,13 @@ namespace ForesTycoon
                     Array.IndexOf(d.Footprint, d.TileId) >= 0, "depot footprint");
                 foreach (int id in d.Footprint) { yield return 1; CheckpointGuard.Require(terrain.IsValidTileId(id) && terrain.IsBuildingTile(id) &&
                     footprints.Add(id) && !used.Contains(id), "depot tile"); }
+                var hall = d.Hall == 0 ? null : (uint)(d.Hall - 1) < (uint)depots.Count ? depots[d.Hall - 1] : throw new System.IO.InvalidDataException("Invalid world checkpoint: parking lot hall.");
+                CheckpointGuard.Require(hall == null || hall.Hall == null && d.Footprint.Length == Depot.LotSide * Depot.LotSide &&
+                    depots.Count(x => x.Hall == hall) < Depot.MaxLots, "parking lot");
+                CheckpointGuard.Require(d.Front is >= 0 and <= 4, "depot front");
                 d.Position.Validate();
                 CheckpointGuard.Unit(d.Move.Progress, "depot manoeuvre");
-                depots.Add(new Depot { TileId = d.TileId, Footprint = (int[])d.Footprint.Clone(), Position = d.Position.Vector,
+                depots.Add(new Depot { TileId = d.TileId, Footprint = (int[])d.Footprint.Clone(), Position = d.Position.Vector, Hall = hall, Front = d.Front,
                     PreviousMove = d.Move, Move = d.Move });
             }
             TimberStack Stack(int id) => id < 0 ? null : stackIds.TryGetValue(id, out var st) ? st : throw new System.IO.InvalidDataException("Invalid world checkpoint: stack reference.");
@@ -305,6 +309,8 @@ namespace ForesTycoon
                 depot.Position = centre;
                 yield return 1;
             }
+            foreach (var mill in Mills) terrain.SetBuildingGates(mill.Footprint, TerrainMap.EverySide);
+            foreach (var depot in Depots) SetGates(depot);
             pendingTruckVehicles.Clear(); pendingTruckVehicles.AddRange(pending);
         }
 

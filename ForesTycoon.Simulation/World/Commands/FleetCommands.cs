@@ -37,9 +37,16 @@ namespace ForesTycoon
         public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.RenovateIndustrialPlant, Tile, 0, 0, 0, false);
     }
 
-    sealed class PlaceDepotCommand(int tile) : IWorldCommand
+    /// <summary><c>front</c>: the side of the gates, 1 to 4; 0 faces the longest road.</summary>
+    sealed class PlaceDepotCommand(int tile, int front = 0) : IWorldCommand
     {
-        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.PlaceDepot, tile, 0, 0, 0, false);
+        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.PlaceDepot, tile, front, 0, 0, false);
+    }
+
+    /// <summary>Adds four places beside a hall.</summary>
+    sealed class PlaceParkingCommand(int tile, int front = 0) : IWorldCommand
+    {
+        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.PlaceParking, tile, front, 0, 0, false);
     }
 
     /// <summary>

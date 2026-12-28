@@ -239,15 +239,21 @@ namespace ForesTycoon
         {
             var depot = Logistics.Depots.Find(d => d.TileId == tile);
             if (depot == null || !Enum.IsDefined(type) || type == FleetVehicleType.Train) { Logistics.Status = "Érvénytelen telephely vagy géptípus."; return; }
+            var hall = depot.Site;
+            var yard = Logistics.FreeYard(hall);
+            if (yard == null) {
+                Logistics.Status = Logistics.FullSite(hall);
+                return;
+            }
             double price = Logistics.PurchasePrice(type);
             if (!CanAfford(price)) {
                 Logistics.Status = Economy.NoFunds;
                 return;
             }
-            if (type == FleetVehicleType.FireTruck) disasters.AddTruck(depot);
-            else Logistics.AddFleetVehicle(depot, type);
+            if (type == FleetVehicleType.FireTruck) disasters.AddTruck(hall);
+            else Logistics.AddFleetVehicle(yard, type);
             Expenses += price;
-            Logistics.Status = $"Gép átvéve a #{tile} telephelyen · {price:N0} eFt.";
+            Logistics.Status = $"Gép átvéve a #{hall.TileId} telephelyen · {price:N0} eFt.";
         }
 
         private void ExecuteFleetService(int id, bool truck)
@@ -257,8 +263,7 @@ namespace ForesTycoon
             var home = unit?.Home ?? machine?.Home;
             var upkeep = unit?.Upkeep ?? machine?.Upkeep;
             if (home == null || upkeep == null || upkeep.ServiceBooked) return;
-            if (Logistics.Machines.Exists(m => m.Home == home && m.Upkeep.ServiceBooked) ||
-                Logistics.Trucks.Exists(t => t.Home == home && t.Upkeep.ServiceBooked)) {
+            if (Logistics.ServiceBooked(home)) {
                 Logistics.Status = "A telephely műhelyhelye már foglalt."; return;
             }
             if (unit?.Phase == TruckPhase.Parked || machine is { Working: false } && machine.Tile == home.TileId) {
@@ -281,7 +286,11 @@ namespace ForesTycoon
             works.WorkRemaining = Logistics.Gameplay.Evaluate("industry.buildSeconds") * (1 - works.Condition);
             if (works.WorkRemaining == 0) works.Condition = 1;
         }
-        public void QueuePlaceDepot(int tileId) => Enqueue(new PlaceDepotCommand(tileId));
+        public void QueuePlaceDepot(int tileId, int front = 0) => Enqueue(new PlaceDepotCommand(tileId, front));
+        public void QueuePlaceParking(int tileId, int front = 0) => Enqueue(new PlaceParkingCommand(tileId, front));
+        public int NextFront(int tile, int side, int front) => map.TryGetBuildingFootprint(tile, side, out var area, out _) ? map.NextFront(area, front) : front;
+        /// <summary>The first hall is free and brings the starting fleet.</summary>
+        internal double DepotPrice => Logistics.Depots.Count == 0 ? 0 : Tuning[Tune.DepotPrice];
         internal void QueueSendVehicle(int vehicleId, int tileId, int destination, bool truck) =>
             Enqueue(new SendVehicleCommand(vehicleId, tileId, destination, truck));
         public void QueueStackSite(int tileId, bool remove) => Enqueue(new StackSiteCommand(tileId, remove));

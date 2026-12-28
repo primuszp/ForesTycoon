@@ -27,8 +27,9 @@ internal static class ModelParts
         Array.Exists(models.GetOrAdd(model, Read), p => p.Name == name);
 
     /// <summary>Puts a model, or one named part of it, into the open quad batch.</summary>
+    /// <param name="above">Leaves out what lies wholly below this height: a yard that comes with the building.</param>
     /// <param name="roll">Turns the part about its own cross axle, forwards.</param>
-    internal static void Put(Matrix4 frame, string model, string part = null, Color? tint = null, float roll = 0, bool atHub = false)
+    internal static void Put(Matrix4 frame, string model, string part = null, Color? tint = null, float roll = 0, bool atHub = false, float above = float.NegativeInfinity)
     {
         bool found = false;
         foreach (var piece in models.GetOrAdd(model, Read))
@@ -39,6 +40,7 @@ internal static class ModelParts
             if (roll != 0) at = Matrix4.CreateRotationY(roll) * at;
             foreach (var face in piece.Faces)
             {
+                if (piece.Origin.Z + Math.Max(face.A.Z, Math.Max(face.B.Z, face.C.Z)) < above) continue;
                 var a = Vector3.TransformPosition(face.A, at);
                 var b = Vector3.TransformPosition(face.B, at);
                 var c = Vector3.TransformPosition(face.C, at);

@@ -6,30 +6,19 @@ namespace ForesTycoon
     internal sealed partial class Depot
     {
         internal const int Side = 3;
-        internal const float GateHalfWidth = 4.5f * WorldScale.MetresToWorld;
-        // Six 5.3 × 18.75 m spaces with a clear passage between the truck and machine rows.
-        internal const float BayWidth = .34f, BayDepth = 1.2f;
-        internal static Vector3 LocalBay(int bay) => new((bay < 2 ? bay + 2.5f : bay - 5.5f) * BayWidth, .16f, 0);
-        internal bool Compact => Footprint?.Length == 4;
-        // Put the apron on the side with road access. Prefer the longest frontage.
-        internal float YardAngle(TerrainMap map)
-        {
-            if (Footprint == null) return 0;
-            Span<int> sides = stackalloc int[4];
-            sides.Clear();
-            Span<int> neighbours = stackalloc int[4];
-            foreach (int id in Footprint) {
-                int count = map.GetTileNeighbours(id, neighbours);
-                foreach (int next in neighbours[..count]) {
-                    if (!map.IsRoadTile(next) || map.IsRail(next) || !map.TryGetTileCenter(next, out var centre)) continue;
-                    var d = centre - Position;
-                    sides[Math.Abs(d.X) > Math.Abs(d.Y) ? d.X > 0 ? 1 : 3 : d.Y > 0 ? 2 : 0]++;
-                }
-            }
-            int best = 0;
-            for (int i = 1; i < 4; i++) if (sides[i] > sides[best]) best = i;
-            return best * MathF.PI / 2;
-        }
+        internal const int LotSide = 2, Places = 4, MaxLots = 2;
+        // Four 7.5 × 17 m spaces: a rig swings in from either side without touching its neighbour.
+        internal const float BayWidth = .48f, BayDepth = 1.1f;
+        // The hall stands behind its bays; a parking lot keeps the whole depth of its apron in front.
+        internal static Vector3 LocalBay(int bay, bool lot = false) => new((bay - (Places - 1) / 2f) * BayWidth, lot ? .42f : .07f, 0);
+        /// <summary>The hall this parking lot belongs to, or null for a hall.</summary>
+        internal Depot Hall;
+        internal Depot Site => Hall ?? this;
+        internal bool Compact => Hall == null && Footprint?.Length == 4;
+        /// <summary>The side of the gates: 1 + quarter turns, or 0 for the longest road.</summary>
+        internal int Front;
+        internal float YardAngle(TerrainMap map) =>
+            Footprint == null ? 0 : map.FrontSide(Footprint, Front) * MathF.PI / 2;
 
         // A crossing can be traversed but can never be the start of a driveway.
         internal System.Collections.Generic.List<int> TruckDocks(TerrainMap map)
@@ -42,7 +31,7 @@ namespace ForesTycoon
         internal Vector3 ParkingBay(TerrainMap map, int bay)
         {
             // Each bay opens directly onto the apron. The shed stays behind the trailers.
-            var local = LocalBay(bay) * map.TileWidth;
+            var local = LocalBay(bay, Hall != null) * map.TileWidth;
             return Position + Vector3.TransformVector(local, Matrix4.CreateRotationZ(YardAngle(map))) + Vector3.UnitZ * .03f;
         }
 

@@ -81,7 +81,7 @@ namespace ForesTycoon.Map
             }
             railEdges.Clear();
             roadSurfaceW.Clear(); foreach (var n in locks) { yield return 1; roadSurfaceW.Add(n.Key, n.Value); }
-            buildingTiles.Clear(); buildingTiles.UnionWith(buildings);
+            buildingGates.Clear(); buildingTiles.Clear(); buildingTiles.UnionWith(buildings);
             RestoreSkidTrails(s.SkidTrails);
             hydro.RiverNodeIds.Clear(); hydro.RiverNodeIds.UnionWith(s.RiverNodes);
             var retainedDepths = s.WaterDepth;

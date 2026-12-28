@@ -472,9 +472,38 @@ def roof_truss():
         parts.append((box(-.015, .015, s * .5 - .025, s * .5 + .025, .004, .03), STEEL))  # nail plates over the joints
     return {'truss': parts + [(box(-.015, .015, -.022, .022, rise - .03, rise + .012), STEEL)]}
 
+# --- Yards round the buildings, metres --------------------------------------------------------------------------------
+def dome(r, h, x=0, y=0, turn=0):
+    """A clipped shrub: eight-sided storeys, so it matches the low-poly trees."""
+    rings = [(.78, 0), (1, .38), (.72, .78), (.3, 1)]
+    face = lambda k, z: Pos(x, y, z * h) * Rot(0, 0, turn) * RegularPolygon(r * k, 8)
+    return [loft([face(*a), face(*b)], ruled=True) for a, b in zip(rings, rings[1:])]
+HEDGE, HEDGE_TOP, SOIL = '#4c7636', '#5e8a40', '#5a4632'
+def yard_post(): return {'post': [(box(-.09, .09, -.09, .09, -.2, 1.25, .02), LARCH)]}
+def yard_rail():  # one metre long, stretched from post to post
+    return {'rail': [(box(0, 1, -.035, .035, z, z + .14), LARCH) for z in (.45, .92)]}
+def yard_hedge():  # one metre long, stretched along the kerb
+    return {'hedge': [(loft_box((0, 1, -.42, .42, 0), (0, 1, -.46, .46, .9)), HEDGE), (loft_box((0, 1, -.46, .46, .9), (0, 1, -.3, .3, 1.15)), HEDGE_TOP)]}
+def yard_shrub():
+    low, middle, top = dome(1.6, 2.1)
+    return {'shrub': [(low, HEDGE), (middle, '#557f3b'), (top, HEDGE_TOP)]}
+def yard_gatepost():
+    return {'post': [(box(-.4, .4, -.4, .4, -.2, 1.35), '#d4cbb6'), (loft_box((-.5, .5, -.5, .5, 1.35), (-.12, .12, -.12, .12, 1.7)), '#a84e36')]}
+def yard_lamp():  # the arm reaches along X, over the drive
+    return {'lamp': [(box(-.2, .2, -.2, .2, 0, .3), IRON), (rod(0, 0, .3, 5.6, .07), IRON), (box(-.07, 1.3, -.05, .05, 5.5, 5.62), IRON), (box(.7, 1.45, -.14, .14, 5.38, 5.5), IRON), (box(.8, 1.35, -.1, .1, 5.32, 5.38), '#ffeeb4')]}
+def yard_flowers():  # a bed four metres long, centred
+    parts = [(box(-2, 2, -.45, .45, 0, .12), SOIL)]
+    for i in range(9):
+        parts.append((Pos(-1.7 + i * .425, .16 * (-1) ** i, .3) * Rot(0, 0, 20 * i) * chamfer(Box(.42, .42, .4).edges().group_by(Axis.Z)[-1], .13), ('#d2543c', '#efc75a', '#e9e2d0')[i % 3]))
+    return {'bed': parts}
+def yard_log():  # a stop or divider one metre long, stretched to size
+    return {'log': [(Pos(0, 0, .16) * Rot(0, 90, 0) * extrude(RegularPolygon(.17, 8), 1), '#6c5034')]}
+
 MODELS = {  # name: (maker, stored size of one drawing unit, surface tolerance in drawing units, angle tolerance in radians)
     'fence-post': (fence_post, 1, .02, 1), 'fence-panel': (fence_panel, 1, .02, 1), 'fence-fallen': (fence_fallen, 1, .02, 1),
     'stack-stake': (stack_stake, 1, .02, 1), 'harvest-stake': (harvest_stake, 1, .02, 1),
+    'yard-post': (yard_post, 1, .02, 1), 'yard-rail': (yard_rail, 1, .02, 1), 'yard-hedge': (yard_hedge, 1, .02, 1), 'yard-shrub': (yard_shrub, 1, .02, 1),
+    'yard-gatepost': (yard_gatepost, 1, .02, 1), 'yard-lamp': (yard_lamp, 1, .02, 1), 'yard-flowers': (yard_flowers, 1, .02, 1), 'yard-log': (yard_log, 1, .02, 1),
     'rail-sleeper': (rail_sleeper, .01, .2, 1), 'rail-distance-post': (rail_distance_post, .01, .2, 1), 'rail-barrier': (rail_barrier, .001, 1, .6),
     'processor-saw': (processor_saw, .001, 1, .6),
     'rail-crossing': (rail_crossing, .001, 1, .6),

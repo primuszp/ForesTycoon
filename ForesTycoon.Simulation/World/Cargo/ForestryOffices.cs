@@ -107,7 +107,7 @@ internal sealed partial class ForestryLogistics
         if (terrain.FindNetworkDocks(footprint).Count == 0) { Status = "Az erdészetnek út mellé kell kerülnie."; yield break; }
         if (trees) foreach (int unit in forest.ClearTerrainTilesWork(footprint)) yield return unit;
         var office = new ForestryOffice { Id = nextOfficeId++, TileId = id, Footprint = footprint, Position = position };
-        Offices.Add(office); terrain.SetBuildingFootprint(footprint); yield return 1;
+        Offices.Add(office); terrain.SetBuildingGates(footprint, TerrainMap.OneGate); terrain.SetBuildingFootprint(footprint); yield return 1;
         int count = (int)Math.Clamp(Math.Round(Tuning[Tune.ForestryOfficeForesters]), 0, Tuning[Tune.ForestryOfficeMaxForesters]);
         for (int i = 0; i < count; i++) AddForester(office);
         OfficeRevision++;
@@ -436,6 +436,7 @@ internal sealed partial class ForestryLogistics
         foreach (var o in s.Offices ?? Array.Empty<OfficeCheckpoint>()) {
             CheckpointGuard.Require(o != null && o.Footprint is { Length: > 0 } && o.Footprint.All(terrain.IsValidTileId) && o.Id > 0 && o.Id < s.NextOffice, "forestry office");
             var office = new ForestryOffice { Id = o.Id, TileId = o.TileId, Footprint = (int[])o.Footprint.Clone(), Position = o.Position.Vector };
+            terrain.SetBuildingGates(office.Footprint, TerrainMap.OneGate);
             foreach (var f in o.Foresters ?? Array.Empty<ForesterCheckpoint>()) {
                 CheckpointGuard.Require(f != null && f.Id > 0 && f.Id < s.NextForester && f.Path != null && f.PathIndex >= 0 &&
                     (f.Path.Length == 0 || f.PathIndex < f.Path.Length) && f.Path.All(terrain.IsValidTileId) && f.Progress is >= 0 and <= 1 && f.Speed is >= 0 and <= 10, "forester");

@@ -84,11 +84,14 @@ public partial class FleetTests
         var home = fleet.Depots.Single();
         foreach (var type in new[] { FleetVehicleType.Processor, FleetVehicleType.Forwarder, FleetVehicleType.Skidder,
             FleetVehicleType.Truck, FleetVehicleType.Truck }) fleet.AddFleetVehicle(home, type);
+        // An older save can hold more vehicles than places: the rest dispatch from the hall.
+        Assert.Equal(new[] { 0, 1, 2, 3, -1 }, fleet.Machines.Select(m => fleet.ParkingBay(m)));
+        Assert.All(fleet.Trucks, t => Assert.Equal(-1, fleet.ParkingBay(t)));
+        fleet.Machines.RemoveRange(2, 3);
         fleet.Trucks[0].Phase = TruckPhase.ToWork;
-        Assert.Equal(new[] { 0, 1, -1 }, fleet.Trucks.Select(t => fleet.ParkingBay(t)));
-        Assert.Equal(new[] { 2, 3, 4, 5, -1 }, fleet.Machines.Select(m => fleet.ParkingBay(m)));
+        Assert.Equal(new[] { 3, 2, -1 }, fleet.Trucks.Select(t => fleet.ParkingBay(t)));
         fleet.Trucks[2].Home = new();
-        Assert.Equal(0, fleet.ParkingBay(fleet.Trucks[2]));
+        Assert.Equal(3, fleet.ParkingBay(fleet.Trucks[2]));
     }
 
     [Fact]

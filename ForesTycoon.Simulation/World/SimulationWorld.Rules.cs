@@ -52,6 +52,7 @@ namespace ForesTycoon
             vehicles.Passage = RecordPassage;
             Logistics.Passage = RecordPassage;
             Logistics.CanAfford = CanAfford;
+            Logistics.EnginesAt = hall => System.Linq.Enumerable.Count(Disasters.Trucks, t => t.Home == hall);
             Logistics.GroundTrafficability = Trafficability;
             Logistics.FireEngines = () => Disasters.EnginesUnderWay();
             Logistics.SnowCover = tile => Environment?.SnowCoverAt(tile) ?? 0;

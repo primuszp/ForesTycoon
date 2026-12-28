@@ -548,6 +548,7 @@ namespace ForesTycoon
             world.Graphics.InspectGrid = tool == TerrainEditTool.Inspect;
             world.Graphics.WorkGrid = world.Tuning[Tune.ForestWorkReach] > 0 && !world.Graphics.InspectGrid;
             world.Graphics.BuildingPreview = tool;
+            world.Graphics.BuildingFront = interaction.Front;
         }
 
         private void ResetCamera()
@@ -809,7 +810,7 @@ namespace ForesTycoon
             if (!SceneInputEnabled) return;
             bool terrainClick = e.Button == MouseButton.Left && sceneInput.Button == e.Button &&
                 !sceneInput.Captured && !UiCapturesPointer;
-            if (terrainClick && world.HoveredTileId >= 0 && interaction.ActiveTool is TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot
+            if (terrainClick && world.HoveredTileId >= 0 && interaction.ActiveTool is TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceParking
                 or TerrainEditTool.PlaceForestryOffice or TerrainEditTool.PlaceStack) placed = (world.HoveredTileId, PlacedCount());
             if (terrainClick && interaction.ActiveTool == TerrainEditTool.Inspect && (MousePosition - inspectDown).LengthSquared < 16) {
                 focusedActor = null;
@@ -855,6 +856,10 @@ namespace ForesTycoon
                     if (e.Key == Keys.Escape) interaction.CancelGesture();
                     else ConfirmFieldWork();
                 }
+                return;
+            }
+            if (e.Key == Keys.Tab && interaction.RotateBuilding()) {
+                world.Graphics.BuildingFront = interaction.Front;
                 return;
             }
             // An open road or rail stroke takes Tab (turn the corner) and Esc (end the chain) before the tool shortcuts.

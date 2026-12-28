@@ -327,11 +327,12 @@ namespace ForesTycoon
         }
 
         /// <summary>The yard is gone: its engines move to the nearest one left, or are given up.</summary>
-        internal void LoseHome(Depot gone, List<Depot> left)
+        internal void LoseHome(Depot gone, ForestryLogistics logistics)
         {
-            var home = left.OrderBy(d => (d.Position - gone.Position).LengthSquared).FirstOrDefault();
-            if (home == null) trucks.RemoveAll(t => t.Home == gone.TileId);
-            foreach (var truck in trucks.Where(t => t.Home == gone.TileId)) {
+            foreach (var truck in trucks.Where(t => t.Home == gone.TileId).ToArray()) {
+                var home = logistics.Depots.Where(d => d.Hall == null).OrderBy(d => logistics.FreePlaces(d) == 0)
+                    .ThenBy(d => (d.Position - gone.Position).LengthSquared).FirstOrDefault();
+                if (home == null) { trucks.Remove(truck); continue; }
                 truck.Home = home.TileId;
                 if (truck.Phase == FireTruckPhase.Parked) truck.Tile = home.TileId;
                 else if (truck.Phase == FireTruckPhase.Returning) truck.Path = Array.Empty<int>();

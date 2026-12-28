@@ -182,17 +182,97 @@ public sealed class RoadStrokeTests
         Assert.False(ForestMachineRenderer.TryRoadBuilder(map, path, path.Positions(0).Tipper, out _));
     }
 
+    private static int[] Area(TerrainMap map, int tile, int side)
+    {
+        Assert.True(map.TryGetBuildingFootprint(tile, side, out var area, out _));
+        return area;
+    }
+
     [Fact]
-    public void DrivewayFollowsAnAdjacentRoadAndDisappearsWhenItIsRemoved()
+    public void ARoadReachesOnlyTheGateCellsOfABuilding()
     {
         using var world = OpenGround();
         var map = world.Map;
-        map.BuildRoadTilePath(34, 98);
-        Assert.True(ForestMachineRenderer.TryDriveway(map, 67, 66, out var entry));
-        Assert.True(entry.Row0.Y > 0);
-        Assert.False(ForestMachineRenderer.TryDriveway(map, 67, 50, out _));
-        map.RemoveRoadTilePath(map.Tiles[34], map.Tiles[98]);
-        Assert.False(ForestMachineRenderer.TryDriveway(map, 67, 66, out _));
+        map.BuildRoadTilePath(2, 162);
+        int[] hall = Area(map, 51, 3), left = Area(map, 19, 2), right = Area(map, 99, 2), mill = Area(map, 131, 2);
+        foreach (var (area, front, of) in new[] { (hall, 0, null), (left, 0, hall), (right, 0, hall), (mill, TerrainMap.EverySide, null) }) {
+            map.SetBuildingGates(area, front, of);
+            map.SetBuildingFootprint(area);
+        }
+        // Hall and lots in a row: every other cell is a gate. A plant opens every cell beside its road.
+        int[] gates = [18, 50, 82, 114, 130, 146];
+        for (int road = 18; road <= 146; road += 16) {
+            Assert.Equal(gates.Contains(road) ? RoadEdge.EN : RoadEdge.None, map.GetVisibleArms(road) & RoadEdge.EN);
+            Assert.Equal(RoadEdge.None, map.GetNetworkEdges(road) & RoadEdge.EN); // Drawn only: routes do not enter the yard.
+        }
+        Assert.Equal([50, 82], map.FindNetworkDocks(hall));
+        Assert.Equal([18], map.FindNetworkDocks(left));
+        map.ClearBuildingFootprint(hall);
+        Assert.Equal(map.GetNetworkEdges(50), map.GetVisibleArms(50));
+    }
+
+    [Fact]
+    public void AYardFollowsTheBestRoadAtItsGatesAndKeepsThemOpen()
+    {
+        using var world = OpenGround();
+        var map = world.Map;
+        int[] hall = Area(map, 51, 3), office = Area(map, 131, 2);
+        foreach (var (area, front) in new[] { (hall, 0), (office, TerrainMap.OneGate) }) {
+            map.SetBuildingGates(area, front);
+            map.SetBuildingFootprint(area);
+        }
+        Assert.Equal(RoadPaving.Dirt, map.YardPaving(hall)); // No road yet.
+        foreach (var paving in new[] { RoadPaving.Dirt, RoadPaving.Macadam, RoadPaving.Asphalt }) {
+            map.BuildRoadTilePath(2, 162, paving);
+            Assert.Equal(paving, map.YardPaving(hall)); Assert.Equal(paving, map.YardPaving(office));
+            Assert.Single(map.GatesOf(office));
+            var yard = new EstateYards.Shape(map, hall, EstateYards.Plot.Hall, paving);
+            Assert.Equal(2, yard.Gates);
+            foreach (int along in new[] { 0, 2 }) Assert.True(yard.Distance(along + .5f, 0) < 0); // The drive reaches the road tile.
+            Assert.True(yard.Distance(1.5f, 0) > 0); // The verge stays green between them.
+            var front = yard.Borders().Where(border => border.Side == 0).ToArray();
+            Assert.Equal(paving == RoadPaving.Dirt, front.Length == 0);
+            Assert.All(front, border => { foreach (float gate in new[] { .5f, 2.5f }) Assert.False(border.From < gate && gate < border.To); });
+            Assert.NotEmpty(yard.Ground());
+        }
+        var plant = new EstateYards.Shape(map, office, EstateYards.Plot.Plant, RoadPaving.Asphalt);
+        Assert.Equal(0, plant.Aprons);
+        map.SetBuildingGates(office, TerrainMap.EverySide);
+        Assert.Equal(1, new EstateYards.Shape(map, office, EstateYards.Plot.Plant, RoadPaving.Asphalt).Aprons);
+    }
+
+    [Fact]
+    public void ASkidTrailIsNoArmOfTheRoadAndItsTracksRunOnAcrossTiles()
+    {
+        using var world = OpenGround();
+        var map = world.Map;
+        map.BuildRoadTilePath(2, 162);
+        map.MarkSkidTrailPath(82, 86);
+        Assert.Equal(RoadEdge.EN, map.GetNetworkEdges(82) & RoadEdge.EN); // Machines still turn off here.
+        Assert.Equal(RoadEdge.NW | RoadEdge.SE, map.GetVisibleArms(82));
+        Assert.Equal(RoadEdge.WS, map.GetVisibleArms(83) & RoadEdge.WS);
+        using var terrain = new Terrain(map, deferGeometry: true);
+        for (int track = 0; track < 5; track++) {
+            Assert.Equal(terrain.Wander(83, 2, track), terrain.Wander(84, 0, track));
+            Assert.Equal(terrain.Wander(83, 1, track), terrain.Wander(99, 3, track));
+        }
+        int Tracks(float wear) => Enumerable.Range(0, 5).Count(track => Terrain.TrackStrength(track, wear) > 0);
+        Assert.Equal([0, 1, 3, 5], new[] { 0, .02f, .3f, .9f }.Select(Tracks));
+    }
+
+    [Fact]
+    public void ABuildingNeverLosesARoadItsGatesCannotReach()
+    {
+        using var world = OpenGround();
+        var map = world.Map;
+        int[] hall = Area(map, 51, 3);
+        map.BuildRoadTilePath(64, 66); // Ends at the middle cell.
+        Assert.Equal([(67, 66)], map.FindGates(hall, 0));
+        map.BuildRoadTilePath(101, 103); // A separate road touches one cell of another side.
+        Assert.Equal([(67, 66), (85, 101)], map.FindGates(hall, 0).OrderBy(gate => gate.Cell));
+        map.BuildRoadTilePath(66, 98); map.BuildRoadTilePath(98, 101); // Joined, the front alone is enough.
+        Assert.Equal([(83, 82)], map.FindGates(hall, 1));
+        Assert.Equal([(83, 99), (85, 101)], map.FindGates(hall, 2).OrderBy(gate => gate.Cell));
     }
 
     [Fact]

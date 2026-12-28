@@ -137,7 +137,7 @@ namespace ForesTycoon
             {
                 depotTried = true;
                 if (File.Exists(ContentFiles.Find("Assets/Licensed/depot.glb")))
-                    depotModel = new ImportedSceneAsset(ContentFiles.Find("Assets/Licensed/depot.glb"), DioramaScale.HallWidth);
+                    depotModel = new ImportedSceneAsset(ContentFiles.Find("Assets/Licensed/depot.glb"), DioramaScale.DepotHallWidth);
                 cabinModel = WorldContentRenderer.LoadLocal("cabin_002.glb", DioramaScale.CabinWidth);
             }
             foreach (var depot in logistics.Depots)
@@ -146,20 +146,18 @@ namespace ForesTycoon
                 if (RenderDevice.ObjectVisible(depot.Position, tile * 3))
                 {
                     var rotation = Matrix4.CreateRotationZ(angle);
-                    float back = depot.Compact ? .71f : 1.2f;
-                    Vector3 hall = depot.Position + Vector3.TransformVector(new Vector3(depot.Compact ? 0 : -tile * .2f, tile * back, .02f), rotation);
-                    if (bound.Draw(profile, ForesTycoon.Rules.SceneModels.Depot, hall, new Vector2(DioramaScale.HallWidth, 7.5f * MetreScale), settings, angle) > 0) { }
+                    float back = depot.Compact ? .56f : 1.06f;
+                    Vector3 hall = depot.Position + Vector3.TransformVector(new Vector3(depot.Compact ? 0 : tile * .5f, tile * back, .02f), rotation);
+                    if (depot.Hall != null) { }
+                    else if (bound.Draw(profile, ForesTycoon.Rules.SceneModels.Depot, hall, new Vector2(DioramaScale.DepotHallWidth, 7.5f * MetreScale), settings, angle) > 0) { }
                     else if (depotModel != null) { using var state = depotModel.BeginBatch(); depotModel.Draw(rotation * Matrix4.CreateTranslation(hall), settings, state); }
                     else
                     {
-                        Matrix4 shed = Matrix4.CreateScale(DioramaScale.HallWidth * .5f) * rotation * Matrix4.CreateTranslation(hall);
+                        Matrix4 shed = Matrix4.CreateScale(DioramaScale.DepotHallWidth * .5f) * rotation * Matrix4.CreateTranslation(hall);
                         DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => ModelParts.Put(shed, "depot-shed"));
                     }
-                    // The yard: a gravel apron in front of the hall.
-                    Yard(depot.Position, tile, rotation, !depot.Compact);
-                    DrawAccess(terrain, depot.Footprint);
                     // The crew's cabin in the yard's corner, clear of the parking bays.
-                    if (cabinModel != null) { using var state = cabinModel.BeginBatch(); cabinModel.Draw(Matrix4.CreateTranslation(-tile * (depot.Compact ? .78f : 1.08f), tile * back, .02f) * rotation * Matrix4.CreateTranslation(depot.Position), settings, state); }
+                    if (cabinModel != null && depot.Hall == null && !depot.Compact) { using var state = cabinModel.BeginBatch(); cabinModel.Draw(Matrix4.CreateTranslation(-tile * 1.08f, tile * back, .02f) * rotation * Matrix4.CreateTranslation(depot.Position), settings, state); }
                 }
                 foreach (var truck in logistics.Trucks)
                 {
@@ -263,93 +261,7 @@ namespace ForesTycoon
 
         internal static void SetKind(SurfaceKind kind) { if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = kind; }
 
-        // X runs from the road lip into the lot. Y is the distance left of the gate centre.
-        internal static bool TryDriveway(TerrainMap map, int lot, int road, out Matrix4 frame)
-        {
-            frame = default;
-            if (!map.IsNetworkDock(road, [lot]) || map.IsRail(road) ||
-                !map.TryGetTileCenter(lot, out var pad) || !map.TryGetTileCenter(road, out var centre)) return false;
-            var inward = (pad.Xy - centre.Xy).Normalized();
-            var across = new Vector3(-inward.Y, inward.X, 0);
-            var gate = Vector3.Lerp(centre, pad, .53f);
-            gate.Z = pad.Z + .023f;
-            var edges = map.GetNetworkEdges(road);
-            bool parallel = inward.X == 0 ? edges == (RoadEdge.NW | RoadEdge.SE) : edges == (RoadEdge.WS | RoadEdge.EN);
-            if (map.IsRoadTile(road) && parallel)
-                centre.Xy += inward * (Terrain.SurfaceWidth(map.GetRoadPaving(road)) * .5f - .015f);
-            else if (TerrainMap.CountEdges(edges) == 2 && !parallel) {
-                // Reach the middle of a quarter-circle even on the outside of a narrow bend.
-                int dx = (edges.HasFlag(RoadEdge.SE) ? 1 : 0) - (edges.HasFlag(RoadEdge.NW) ? 1 : 0);
-                int dy = (edges.HasFlag(RoadEdge.EN) ? 1 : 0) - (edges.HasFlag(RoadEdge.WS) ? 1 : 0);
-                centre.Xy += new Vector2(dx * map.TileWidth, dy * map.TileHeight) * (.5f - MathF.Sqrt(.125f));
-            }
-            if (!map.TryGetDrivingSurfaceZ(centre.X, centre.Y, out var z)) return false;
-            centre.Z = z + .018f;
-            frame = new(new Vector4(gate - centre, 0), new Vector4(across, 0), Vector4.UnitZ, new Vector4(centre, 1));
-            return true;
-        }
-
-        internal static void DrawAccess(Terrain terrain, int[] footprint, bool preview = false)
-        {
-            if (footprint == null) return;
-            var map = terrain.Map;
-            using var state = RenderDevice.CreateStateScope().PolygonOffset(-2, -2);
-            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
-                Span<int> neighbours = stackalloc int[4];
-                foreach (int lot in footprint) {
-                    int count = map.GetTileNeighbours(lot, neighbours);
-                    foreach (int road in neighbours[..count]) {
-                        if (!terrain.IsGraded(road) || !TryDriveway(map, lot, road, out var frame)) continue;
-                        int step = Math.Abs(lot - road) == 1 ? map.TilesPerSide : 1;
-                        bool Joins(int offset) => Array.IndexOf(footprint, lot + offset) >= 0 &&
-                            terrain.IsGraded(road + offset) && map.IsNetworkTile(road + offset) && !map.IsRail(road + offset);
-                        int left = frame.Row1.X + frame.Row1.Y > 0 ? step : -step;
-                        bool joinL = Joins(left), joinR = Joins(-left);
-                        float half = (step == 1 ? map.TileHeight : map.TileWidth) * .5f;
-                        float length = frame.Row0.Xyz.Length;
-                        float radius = Math.Min(half - Depot.GateHalfWidth, length * .82f);
-                        Vector3 Point(float x, float y, float z = 0) => Vector3.TransformPosition(new Vector3(x, y, z), frame);
-                        void Strip(Vector3 a, Vector3 b, Vector3 c, Vector3 d) {
-                            DynamicPrimitiveBatch.Vertex3(a); DynamicPrimitiveBatch.Vertex3(b);
-                            DynamicPrimitiveBatch.Vertex3(c); DynamicPrimitiveBatch.Vertex3(d);
-                        }
-                        DynamicPrimitiveBatch.Color4(preview ? Color.FromArgb(195, 160, 207, 135) : Color.FromArgb(150, 141, 122));
-                        var l = Point(0, half); var right = Point(0, -half);
-                        for (int i = 1; i <= 9; i++) {
-                            var (sin, cos) = MathF.SinCos(Math.Min(i, 8) * MathF.PI / 16);
-                            float x = i == 9 ? 1 : radius * (1 - cos) / length;
-                            var nl = Point(x, half - (joinL ? 0 : radius * sin));
-                            var nr = Point(x, -half + (joinR ? 0 : radius * sin));
-                            Strip(l, right, nr, nl);
-                            l = nl; right = nr;
-                        }
-                    }
-                }
-            });
-        }
-
-        private static void Yard(Vector3 position, float tile, Matrix4 rotation, bool depot = false)
-        {
-            Matrix4 yard = Matrix4.CreateScale(tile, tile, 1) * rotation * Matrix4.CreateTranslation(position);
-            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
-                float edge = (depot ? Depot.Side * .5f : 1) - .02f;
-                var gravel = Color.FromArgb(150, 141, 122);
-                Box(yard, new(-edge, -edge, .01f), new(edge, edge, .02f), gravel);
-                var paint = Color.FromArgb(241, 220, 159);
-                float width = depot ? Depot.BayWidth : .32f;
-                for (int i = 0; i < 6; i++) {
-                    var bay = depot ? Depot.LocalBay(i) : new Vector3((i - 2.5f) * width, 0, 0);
-                    float front = depot ? bay.Y - Depot.BayDepth / 2 : -.96f;
-                    float back = depot ? bay.Y + Depot.BayDepth / 2 : i < 4 ? .03f : .415f;
-                    void Stripe(float x) => Box(yard, new(x - .005f, front, .02f), new(x + .005f, back, .026f), paint);
-                    Stripe(bay.X - width / 2);
-                    if (i == 5 || depot && i == 1) Stripe(bay.X + width / 2);
-                    Box(yard, new(bay.X - .11f, back - .012f, .02f), new(bay.X + .11f, back + .012f, .03f), paint);
-                }
-            });
-        }
-
-        // The forestry office: a timber lodge with a green roof, a gravel yard and the foresters' cars.
+        // The forestry office: a timber lodge with a green roof and the foresters' cars.
         private void DrawOffices(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings, ForesTycoon.Rules.PresentationProfile profile, float alpha)
         {
             if (logistics.Offices.Count == 0) return;
@@ -358,13 +270,10 @@ namespace ForesTycoon
             {
                 if (RenderDevice.ObjectVisible(office.Position, tile * 2.5f))
                 {
-                    DrawAccess(terrain, office.Footprint);
                     Matrix4 lodge = Matrix4.CreateScale(tile) * Matrix4.CreateTranslation(office.Position + new Vector3(0, tile * 0.4f, 0));
-                    // The game's own lodge brings its yard with it.
-                    if (bound.Draw(profile, ForesTycoon.Rules.SceneModels.Office, office.Position + new Vector3(0, tile * .45f, 0), new Vector2(DioramaScale.HallWidth, 7.5f * MetreScale), settings) > 0)
-                        Yard(office.Position, tile, Matrix4.Identity);
-                    else
-                        DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => ModelParts.Put(lodge, "forestry-office"));
+                    if (bound.Draw(profile, ForesTycoon.Rules.SceneModels.Office, office.Position + new Vector3(0, tile * .45f, 0), new Vector2(DioramaScale.HallWidth, 7.5f * MetreScale), settings) <= 0)
+                        // Its own slab stays out: the ground of every yard follows the road (EstateYards).
+                        DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => ModelParts.Put(lodge, "forestry-office", above: .0215f));
                 }
                 int bay = -1;
                 foreach (var forester in office.Foresters)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using OpenTK.Mathematics;
 
@@ -9,26 +10,163 @@ namespace ForesTycoon
         internal float SkidTrailTrackWidthWorld { get; set; } = 2.5f * ForestMachineRenderer.MetreScale;
         internal static float RutGaugeFraction(float wheelTrackWorld, float tileSpanWorld) =>
             Math.Clamp(wheelTrackWorld / (2 * Math.Max(.01f, tileSpanWorld)), .01f, .4f);
+        /// <summary>The wear at which each further pair of wheel tracks appears beside the first.</summary>
+        private static readonly float[] TrackWear = [0, .12f, .26f, .42f, .6f];
+        internal static float TrackStrength(int track, float wear) =>
+            wear <= TrackWear[track] ? 0 : Math.Min(1, (track == 0 ? .3f : 0) + (wear - TrackWear[track]) / .16f); // The very first pass already shows.
+
+        private sealed class TrailGeometry : IDisposable
+        {
+            internal readonly VertexBuffer Tracks = new(PrimitiveTopology.Triangles);
+            internal (ulong Navigation, ulong Wear) Version;
+            internal int Look;
+            internal bool Ready;
+            public void Dispose() => Tracks.Dispose();
+        }
+        private readonly Dictionary<TerrainChunk, TrailGeometry> trailGeometry = new();
+
         /// <summary>
-        /// Skid trails are only wheel ruts in the soil: two dark strips along the trail whose depth (opacity and width)
-        /// follows the wear. A freshly marked, still unused trail shows as a faint pair of lines.
+        /// Skid trails are a route over the forest floor, not a road. A marked one is a dashed line; every pass presses its
+        /// wheels a little beside the last ones, so use adds tracks until the ground between them is churned up.
+        /// At a road the tracks swing out over the verge and leave fading mud on it.
         /// </summary>
         internal void DrawSkidTrails()
         {
             if (map.SkidTrailCount == 0) return;
             using var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false);
-            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
-            {
-                foreach (Tile tile in VisibleNetwork.Trails)
-                {
-                    float wear = map.GetSkidTrailWear(tile.Id);
-                    var edges = map.GetNetworkEdges(tile.Id);
-                    float width = .055f + .065f * wear;
-                    DrawRuts(tile, edges, Color.FromArgb((int)(44 + 45 * wear), 135, 112, 75), width * 1.45f);
-                    var colour = Color.FromArgb((int)(86 + 131 * wear), 104 - (int)(27 * wear), 83 - (int)(21 * wear), 57 - (int)(14 * wear));
-                    DrawRuts(tile, edges, colour, width);
+            var version = (map.NavigationVersion, map.NetworkWearVersion);
+            foreach (var chunk in visibleChunks) {
+                if (!trailGeometry.TryGetValue(chunk, out var mesh)) trailGeometry.Add(chunk, mesh = new());
+                if (!mesh.Ready || mesh.Version != version) {
+                    // Traffic anywhere changes the wear version; only a visible change here is worth new geometry.
+                    var look = new HashCode();
+                    foreach (int id in chunk.TileIds) if (map.IsSkidTrail(id)) look.Add((int)(map.GetSkidTrailWear(id) * 64));
+                    bool same = mesh.Ready && mesh.Version.Navigation == version.NavigationVersion && mesh.Look == look.ToHashCode();
+                    mesh.Version = version; mesh.Look = look.ToHashCode();
+                    if (!same) mesh.Tracks.SetData(DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () => {
+                        foreach (int id in chunk.TileIds) if (map.IsSkidTrail(id)) TrailTile(id);
+                    }), false);
+                    mesh.Ready = true;
                 }
-            });
+                if (mesh.Tracks.VertexCount > 0) mesh.Tracks.DrawArray();
+            }
+        }
+
+        private static readonly RoadEdge[] Sides = [RoadEdge.WS, RoadEdge.SE, RoadEdge.EN, RoadEdge.NW];
+        private int Beyond(int id, int side) => id + side switch { 0 => -1, 1 => settings.TileRows, 2 => 1, _ => -settings.TileRows };
+
+        private void TrailTile(int id)
+        {
+            var arms = map.GetVisibleArms(id);
+            if (arms == RoadEdge.None) arms = RoadEdge.WS | RoadEdge.EN;
+            float own = map.GetSkidTrailWear(id);
+            int count = TerrainMap.CountEdges(arms);
+            TrailCorners(tiles[id], out var W, out var S, out var E, out var N);
+            for (int a = 0; a < 4; a++) {
+                if ((arms & Sides[a]) == 0) continue;
+                if (count == 1) TrackPair(id, a, -1, own, own, 1, true, W, S, E, N);
+                for (int b = a + 1; b < 4; b++)
+                    if ((arms & Sides[b]) != 0) TrackPair(id, a, b, WearAt(a), WearAt(b), count - 1, false, W, S, E, N);
+                int road = Beyond(id, a);
+                if ((map.GetNetworkEdges(id) & Sides[a]) != 0 && map.IsRoadTile(road)) Mouth(road, (a + 2) % 4, own);
+            }
+            // Neighbours share the wear of their common edge, so no tile border shows.
+            float WearAt(int side) => (map.GetNetworkEdges(id) & Sides[side]) != 0 && map.IsSkidTrail(Beyond(id, side))
+                ? (own + map.GetSkidTrailWear(Beyond(id, side))) * .5f : own;
+        }
+
+        // On the road tile: a turn into each way the road goes, or straight across to a trail on the other side.
+        private void Mouth(int road, int from, float wear)
+        {
+            TrailCorners(tiles[road], out var W, out var S, out var E, out var N);
+            var arms = map.GetNetworkEdges(road);
+            int count = TerrainMap.CountEdges(arms);
+            for (int to = 0; to < 4; to++) {
+                if (to == from || (arms & Sides[to]) == 0) continue;
+                int next = Beyond(road, to);
+                bool fade = map.IsRoadTile(next);
+                if (!fade && to < from) continue; // Two trails that meet here share one set of tracks.
+                TrackPair(road, from, to, wear, fade ? wear : map.GetSkidTrailWear(next), count - 1, fade, W, S, E, N);
+            }
+        }
+
+        /// <summary>
+        /// All tracks from the middle of side <paramref name="a"/> to side <paramref name="b"/> (-1: they end in the tile).
+        /// Where a track crosses a side depends on that side alone, so it runs on in the next tile.
+        /// </summary>
+        private void TrackPair(int id, int a, int b, float wearA, float wearB, int overlap, bool fade, Vector3 W, Vector3 S, Vector3 E, Vector3 N)
+        {
+            const int Steps = 12;
+            float gauge = RutGaugeFraction(SkidTrailTrackWidthWorld, Math.Min(DistXY(W, S), DistXY(W, N)));
+            bool route = !map.IsRoadTile(id);
+            float worn = Math.Max(wearA, wearB);
+            if (worn > .3f) Ribbon(0, 0, .3f, Color.FromArgb(116, 90, 58), wear => 120 * Math.Clamp((wear - .3f) / .6f, 0, 1), false);
+            for (int track = 0; track < TrackWear.Length; track++) {
+                int k = track;
+                if (worn <= TrackWear[k]) break;
+                var soil = Color.FromArgb(98 - 5 * k, 76 - 4 * k, 48 - 2 * k);
+                foreach (float side in new[] { -gauge, gauge })
+                    Ribbon(k, side, .034f, soil, wear => 215 * TrackStrength(k, wear), true);
+            }
+            if (route && worn < .16f)
+                for (int i = 0; i < 3; i++) Dash((i + .3f) / 3, (i + .7f) / 3, 150 * (1 - worn / .16f));
+
+            Vector3 At(float t, int track, float across)
+            {
+                float offA = Wander(id, a, track), offB = b < 0 ? 0 : Wander(id, b, track), s = t * t * (3 - 2 * t);
+                if (b < 0 || (a + 2) % 4 == b) {
+                    float lateral = offA + (offB - offA) * s + across, depth = b < 0 ? t * .7f : t;
+                    var (u, v) = a switch { 0 => (.5f + lateral, depth), 1 => (1 - depth, .5f + lateral), 2 => (.5f + lateral, 1 - depth), _ => (depth, .5f + lateral) };
+                    return TileUV(W, S, E, N, u, v);
+                }
+                // A quarter turn about the corner between the two sides.
+                float cu = a == 1 || b == 1 ? 1 : 0, cv = a == 2 || b == 2 ? 1 : 0;
+                float Radius(int edge, float off) => .5f + (edge % 2 == 0 ? cu : cv) switch { 0 => off, _ => -off };
+                float radius = Radius(a, offA) + (Radius(b, offB) - Radius(a, offA)) * s + across;
+                var (sin, cos) = MathF.SinCos(t * MathF.PI / 2);
+                var (alongU, alongV) = a % 2 == 0 ? (cos, sin) : (sin, cos);
+                return TileUV(W, S, E, N, cu + (cu == 0 ? 1 : -1) * radius * alongU, cv + (cv == 0 ? 1 : -1) * radius * alongV);
+            }
+            void Ribbon(int track, float side, float width, Color colour, Func<float, float> strength, bool tread)
+            {
+                for (int i = 0; i < Steps; i++) {
+                    float t0 = (float)i / Steps, t1 = (i + 1f) / Steps, lug = tread && i % 2 == 1 ? .8f : 1;
+                    var c0 = Tone(t0); var c1 = Tone(t1); var clear = Color.FromArgb(0, colour);
+                    Vector3 m0 = At(t0, track, side), m1 = At(t1, track, side);
+                    foreach (float edge in new[] { -width, width }) {
+                        Vector3 e0 = At(t0, track, side + edge), e1 = At(t1, track, side + edge), lift = new(0, 0, .02f);
+                        DynamicPrimitiveBatch.Color4(clear); DynamicPrimitiveBatch.Vertex3(e0 + lift);
+                        DynamicPrimitiveBatch.Color4(c0); DynamicPrimitiveBatch.Vertex3(m0 + lift);
+                        DynamicPrimitiveBatch.Color4(c1); DynamicPrimitiveBatch.Vertex3(m1 + lift);
+                        DynamicPrimitiveBatch.Color4(clear); DynamicPrimitiveBatch.Vertex3(e1 + lift);
+                    }
+                    Color Tone(float t)
+                    {
+                        float alpha = strength(wearA + (wearB - wearA) * t) / 255 * lug;
+                        if (fade) alpha *= 1 - t * t;
+                        // Branches lie on each other at a side: together they are as dark there as the single track beyond.
+                        float share = 1f / overlap;
+                        alpha = 1 - MathF.Pow(1 - alpha, share + (1 - share) * MathF.Sin(t * MathF.PI));
+                        return Color.FromArgb((int)(255 * alpha), colour);
+                    }
+                }
+            }
+            void Dash(float from, float to, float alpha)
+            {
+                DynamicPrimitiveBatch.Color4(Color.FromArgb((int)alpha, 232, 220, 160));
+                float middle = (from + to) / 2;
+                Quad(At(from, 0, -.012f), At(from, 0, .012f), At(middle, 0, .012f), At(middle, 0, -.012f));
+                Quad(At(middle, 0, -.012f), At(middle, 0, .012f), At(to, 0, .012f), At(to, 0, -.012f));
+            }
+        }
+
+        /// <summary>How far a track passes from the middle of a tile's side, the same seen from both tiles.</summary>
+        internal float Wander(int id, int side, int track)
+        {
+            if (side is 1 or 2) { id = Beyond(id, side); side = (side + 2) % 4; }
+            uint hash = (uint)(id * 73856093) ^ (uint)((side + 1) * 19349663) ^ (uint)((track + 1) * 83492791);
+            hash = (hash ^ hash >> 13) * 1274126177; hash ^= hash >> 16;
+            return ((hash & 1023) / 511.5f - 1) * (track == 0 ? .02f : .06f + .025f * track);
         }
 
         private void DrawSkidTrailPreview()

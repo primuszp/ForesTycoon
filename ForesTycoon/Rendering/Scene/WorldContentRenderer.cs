@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using OpenTK.Mathematics;
 namespace ForesTycoon
 {
@@ -61,7 +62,6 @@ namespace ForesTycoon
             float width = DioramaScale.SawmillWidth(terrain.TileWidth, terrain.TileHeight);
             bool sawmills = false;
             foreach (var building in logistics.Mills) {
-                ForestMachineRenderer.DrawAccess(terrain, building.Footprint);
                 if (building.Works is { Operational: false } works) {
                     ForestMachineRenderer.DrawWorks(building.Position, terrain.TileWidth, works.MaterialNeeded == 0, BuildProgress(logistics, works));
                     if (works.Condition >= 1) continue;
@@ -106,17 +106,17 @@ namespace ForesTycoon
             return total > 0 ? (float)Math.Clamp(1 - works.WorkRemaining / total, 0, 1) : 1;
         }
         /// <summary>Outline the actual area reserved by the building command.</summary>
-        internal void DrawBuildingPreview(Terrain terrain,ForestSystem forest,ForestryLogistics logistics,TerrainEditTool tool)
+        internal void DrawBuildingPreview(Terrain terrain,ForestSystem forest,ForestryLogistics logistics,TerrainEditTool tool,int front=0)
         {
-            if (tool is not (TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceForestryOffice)
+            if (tool is not (TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceParking or TerrainEditTool.PlaceForestryOffice)
                 || terrain.Map.HoveredTile == null) return;
             int side = tool == TerrainEditTool.PlaceDepot ? Depot.Side : 2;
             bool valid = terrain.Map.TryGetBuildingFootprint(terrain.Map.HoveredTile.Id, side, out int[] footprint, out var pad);
             foreach(int id in footprint)if(forest.HasPhysicalObjects(id)||logistics?.StackAt(id)!=null)valid=false;
-            if (valid && tool == TerrainEditTool.PlaceDepot && terrain.Map.FindRoadDocks(footprint).Count == 0) valid = false;
+            if (valid && tool is TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceParking && terrain.Map.FindRoadDocks(footprint).Count == 0) valid = false;
+            if (valid && tool == TerrainEditTool.PlaceParking && logistics?.HallBeside(footprint) == null) valid = false;
             if (valid && tool == TerrainEditTool.PlaceForestryOffice && terrain.Map.FindNetworkDocks(footprint).Count == 0) valid = false;
             using var state=RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false).StrokeWidthPoints(DioramaScale.ToolOutlinePoints);
-            if (valid) ForestMachineRenderer.DrawAccess(terrain, footprint, preview: true);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.LineLoop,()=>{
                 DynamicPrimitiveBatch.Color4(SelectionStyle.Line(SelectionStyle.Plan(valid)));
                 var tile=terrain.Map.HoveredTile;float width=terrain.TileWidth*side,height=terrain.TileHeight*side;
@@ -131,6 +131,26 @@ namespace ForesTycoon
                     float x=tile.W.xPos+u*width, y=tile.W.yPos+v*height, z=valid ? pad.Z : tile.W.zPos;
                     if (!valid && terrain.CurvedEstate && terrain.TryGetVisualGround(x,y,out var ground)) z=ground;
                     DynamicPrimitiveBatch.Vertex3(x,y,z);
+                }
+            });
+            if (!valid) return;
+            bool depot = tool is TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceParking;
+            var gates = terrain.Map.FindGates(footprint, depot ? front : tool == TerrainEditTool.PlaceForestryOffice ? TerrainMap.OneGate : TerrainMap.EverySide, tool == TerrainEditTool.PlaceParking ? logistics?.HallBeside(footprint)?.Footprint : null);
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Triangles, () => {
+                DynamicPrimitiveBatch.Color4(SelectionStyle.Line(SelectionStyle.Plan(true)));
+                float half = terrain.TileWidth * .36f, z = pad.Z + .03f;
+                foreach (int cell in gates.Select(gate => gate.Cell).Distinct()) {
+                    if (!terrain.Map.TryGetTileCenter(cell, out var at)) continue;
+                    foreach (var (x, y) in new[] { (-1, -1), (1, -1), (1, 1), (-1, -1), (1, 1), (-1, 1) })
+                        DynamicPrimitiveBatch.Vertex3(at.X + x * half, at.Y + y * half, z);
+                }
+                if (!depot) return;
+                // The bays open to this side.
+                float angle = terrain.Map.FrontSide(footprint, front) * MathF.PI / 2 - MathF.PI / 2;
+                Vector2 ahead = new(MathF.Cos(angle), MathF.Sin(angle)), across = new(-ahead.Y, ahead.X);
+                foreach (var (forward, sideways) in new[] { (side / 2f - .15f, 0f), (side / 2f - .85f, .2f), (side / 2f - .85f, -.2f) }) {
+                    var point = pad.Xy + (ahead * forward + across * sideways) * terrain.TileWidth;
+                    DynamicPrimitiveBatch.Vertex3(point.X, point.Y, z);
                 }
             });
         }

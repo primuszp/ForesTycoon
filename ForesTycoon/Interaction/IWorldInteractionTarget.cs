@@ -8,7 +8,10 @@ namespace ForesTycoon
         void QueuePlantInvestment(int tile, ForestIndustry type) => throw new System.NotSupportedException();
         void QueuePlaceIndustry(int tile, ForestIndustry kind) => throw new System.NotSupportedException();
         void QueueTendPlantation(int from, int to) => throw new System.NotSupportedException();
-        void QueuePlaceDepot(int tileId) => throw new System.NotSupportedException();
+        void QueuePlaceDepot(int tileId, int front = 0) => throw new System.NotSupportedException();
+        void QueuePlaceParking(int tileId, int front = 0) => throw new System.NotSupportedException();
+        /// <summary>The next side with a road, 1 to 4, that a building here can face.</summary>
+        int NextFront(int tile, int side, int front) => front;
         void QueuePlaceForestryOffice(int tileId) => throw new System.NotSupportedException();
         void QueueBulldoze(int start, int end, BulldozeFilter filter) => throw new System.NotSupportedException();
         BulldozePlan PlanBulldoze(int start, int end, BulldozeFilter filter) => null;

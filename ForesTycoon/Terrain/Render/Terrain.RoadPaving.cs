@@ -6,20 +6,20 @@ using OpenTK.Mathematics;
 namespace ForesTycoon
 {
     // Surface detail that tells the three road types apart at a glance, on every tile shape:
-    // asphalt has two lanes with white edge lines (also through bends),
+    // asphalt has a dashed centre line between its two lanes (also through bends),
     // macadam a speckle of light and dark gravel, the earth road a full gravelly earth whose wheel ruts appear with the
     // first loads and deepen and multiply as the traffic wears it.
     partial class Terrain
     {
         private static readonly Color EdgeLine = Color.FromArgb(222, 218, 206);
         private static readonly Color EarthRut = Color.FromArgb(104, 78, 50);
-        private static readonly Color GravelLight = Color.FromArgb(196, 186, 162);
-        private static readonly Color GravelDark = Color.FromArgb(118, 108, 92);
-        private static readonly Color DirtSurface = Color.FromArgb(145, 108, 70);
+        private static readonly Color GravelLight = Color.FromArgb(202, 189, 160);
+        private static readonly Color GravelDark = Color.FromArgb(158, 143, 114);
+        private static readonly Color DirtSurface = Color.FromArgb(166, 128, 86);
         private static readonly Color[] MacadamGrains = { GravelLight, GravelDark };
-        private static readonly Color[] EarthClods = { Color.FromArgb(154, 115, 75), Color.FromArgb(132, 98, 63), Color.FromArgb(148, 112, 78) };
+        private static readonly Color[] EarthClods = { Color.FromArgb(173, 134, 91), Color.FromArgb(155, 118, 78), Color.FromArgb(168, 131, 93) };
         private static readonly Color[] EarthPebbles =
-            { Color.FromArgb(190, 178, 154), Color.FromArgb(150, 140, 122), Color.FromArgb(104, 80, 54), Color.FromArgb(208, 198, 174) };
+            { Color.FromArgb(184, 152, 112), Color.FromArgb(150, 122, 88), Color.FromArgb(132, 100, 66), Color.FromArgb(192, 164, 126) };
 
         private void DrawPavingDetails()
         {
@@ -29,7 +29,7 @@ namespace ForesTycoon
                 {
                     if (!IsPaved(tile.Id)) continue;
                     var paving = roads.GetPaving(tile.Id);
-                    var edges = map.GetNetworkEdges(tile.Id);
+                    var edges = map.GetVisibleArms(tile.Id);
                     if (edges == RoadEdge.None) continue;
                     map.GetSurfaceCorners(tile, out var w, out var s, out var e, out var n);
                     var lift = Vector3.UnitZ * .04f;
@@ -39,11 +39,10 @@ namespace ForesTycoon
                     switch (paving)
                     {
                         case RoadPaving.Asphalt:
-                            Band(edges, W, S, E, N, half * .86f, RoadLaneWidth * .022f, EdgeLine);
-                            Band(edges, W, S, E, N, -half * .86f, RoadLaneWidth * .022f, EdgeLine);
+                            CentreDashes(tile.Id, edges, W, S, E, N);
                             break;
                         case RoadPaving.Macadam:
-                            Speckle(tile.Id, edges, W, S, E, N, half, 18, .018f, MacadamGrains);
+                            Speckle(tile.Id, edges, W, S, E, N, half, 18, .013f, MacadamGrains);
                             break;
                         default:
                             // Earth patches, then pebbles over them, then the wheel tracks pressed into both.
@@ -57,33 +56,25 @@ namespace ForesTycoon
             });
         }
 
-        /// <summary>A line parallel to the road axis at <paramref name="offset"/> (tile units, signed) on any tile shape.</summary>
-        private void Band(RoadEdge edges, Vector3 W, Vector3 S, Vector3 E, Vector3 N, float offset, float width, Color colour)
+        /// <summary>Three dashes a tile along the axis; none across a junction, where the lanes part.</summary>
+        private void CentreDashes(int tileId, RoadEdge visible, Vector3 W, Vector3 S, Vector3 E, Vector3 N)
         {
-            DynamicPrimitiveBatch.Color4(colour);
-            float side = Math.Min(DistXY(W, S), DistXY(W, N));
-            float w = width * .5f / side;
-            if (TerrainMap.CountEdges(edges) == 2 && TryCornerArc(edges, out float start))
-            {
-                // A bend: concentric with the road arc round the shared tile corner.
-                RoadArcBand(W, S, E, N, start, .5f + offset - w, .5f + offset + w);
-                return;
-            }
-            // Straight, end, T and cross: arms from the centre to each connected edge midpoint.
-            bool straight = edges is (RoadEdge.WS | RoadEdge.EN) or (RoadEdge.SE | RoadEdge.NW);
-            // Edge lines stop at a junction: they would cross the other road.
-            if (offset != 0 && !straight && TerrainMap.CountEdges(edges) > 1) return;
-            foreach (var (edge, eu, ev) in new[] { (RoadEdge.WS, .5f, 0f), (RoadEdge.SE, 1f, .5f), (RoadEdge.EN, .5f, 1f), (RoadEdge.NW, 0f, .5f) })
-            {
-                if ((edges & edge) == 0) continue;
-                float du = eu - .5f, dv = ev - .5f;
-                float pu = -dv * 2 * offset, pv = du * 2 * offset;
-                // On a straight tile an edge line is one strip from edge to edge (drawn from the WS or SE arm).
-                float from = straight && offset != 0 ? -1 : 0;
-                if (straight && offset != 0 && (edge == RoadEdge.EN || edge == RoadEdge.NW)) continue;
-                var a = TileUV(W, S, E, N, .5f + du * from + pu, .5f + dv * from + pv);
-                var b = TileUV(W, S, E, N, .5f + du + pu, .5f + dv + pv);
-                RoadArm(a, b, w * side * 2);
+            const float half = .011f, dash = .17f;
+            DynamicPrimitiveBatch.Color4(EdgeLine);
+            // A driveway does not interrupt the line of a straight road.
+            var edges = map.GetBuiltEdges(tileId);
+            int count = TerrainMap.CountEdges(edges);
+            bool bend = count == 2 && TryCornerArc(edges, out float _);
+            if (count > 2 || edges != visible && (count == 1 || bend)) return;
+            TryCornerArc(edges, out float start);
+            for (int i = 0; i < 3; i++) {
+                float from = (i + .5f) / 3 - dash / 2;
+                if (bend) { RoadArcBand(W, S, E, N, start + 90 * from, .5f - half, .5f + half, sweep: 90 * dash); continue; }
+                // An end keeps the dash of its only arm.
+                bool alongV = (edges & (RoadEdge.WS | RoadEdge.EN)) != 0;
+                if (count == 1 && i != ((edges & (RoadEdge.WS | RoadEdge.NW)) != 0 ? 0 : 2)) continue;
+                Vector3 At(float along, float across) => alongV ? TileUV(W, S, E, N, .5f + across, along) : TileUV(W, S, E, N, along, .5f - across);
+                Quad(At(from, -half), At(from, half), At(from + dash, half), At(from + dash, -half));
             }
         }
 

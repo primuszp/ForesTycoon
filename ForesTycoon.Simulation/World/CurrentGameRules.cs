@@ -259,7 +259,7 @@ namespace ForesTycoon
 
             Add("fleet.depot", "Telephely és induló flotta", "Faanyag és logisztika", "3×3 cella", "Játékosparancs", fleet, "PlaceDepotWork",
                 "commands|terrain.height|terrain.water|road.network|forest.trees|harvest.sites|buildings.footprint", "buildings.footprint|fleet.state",
-                "Sík, száraz, üres, út melletti telephely. Az első egy processzort, forwardert és rönkszállítót ad. A további gépek vételárát a projekt géptípusonként adja meg. Az engedély és az induló darabszámok közös gráfokból futnak.", execution: GameRuleExecution.EditableGraph);
+                "Sík, száraz, üres, út melletti telephely. Az első ingyenes, és egy processzort, forwardert és rönkszállítót ad. A csarnoknak négy férőhelye van, egy jármű egy helyet foglal; mellé legfeljebb két, egyenként négy helyes parkoló építhető. A további gépek vételárát a projekt géptípusonként adja meg. Az engedély és az induló darabszámok közös gráfokból futnak.", execution: GameRuleExecution.EditableGraph);
             Add("forest.office", "Erdészet és erdészek", "Faanyag és logisztika", "2×2 cella / erdőrészlet", "Játékosparancs és jármű-s lépés",
                 "ForesTycoon.Simulation/World/Cargo/ForestryOffices.cs", "UpdateForestersWork",
                 "commands|road.network|trail.network|forest.compartments|buildings.footprint", "buildings.footprint|forest.office|economy.runningCosts|commands",

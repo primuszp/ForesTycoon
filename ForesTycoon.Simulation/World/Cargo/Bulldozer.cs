@@ -79,6 +79,7 @@ partial class SimulationWorld
         var plan = PlanBulldoze(start, end, filter);
         if (plan.Empty) { Logistics.Status = "A kijelölésen nincs mit lebontani."; yield break; }
         if (plan.Roads.Any(BlocksPassingPlaceEdit)) { Logistics.Status = "A kitérő foglalt."; yield break; }
+        if (Logistics.DepotsInUse(plan.Depots) is { } inUse) { Logistics.Status = inUse; yield break; }
         if (!CanAfford(plan.Cost)) { Logistics.Status = Economy.NoFunds; yield break; }
         if (Logistics.CutTracks(plan.Rails.ToHashSet(), plan.FacilityGone) == null) {
             Logistics.Status = "Ez a bontás túl sok darabra vágná a sínhálózatot. Bontsd kisebb részletekben."; yield break;
@@ -122,11 +123,13 @@ partial class SimulationWorld
             foreach (int unit in forest.ClearForConstructionWork([landing.Value], cleared)) yield return unit;
             foreach (var item in cleared.Value) { Logistics.StoreConstructionTimber(landing.Value, item); yield return 1; }
         }
-        foreach (var depot in plan.Depots) disasters.LoseHome(depot, Logistics.Depots);
+        foreach (var depot in plan.Depots.Where(d => d.Hall == null)) disasters.LoseHome(depot, Logistics);
         if (plan.Rails.Length > 0) notes.Add($"{plan.Rails.Length} síncsempe");
         if (plan.Stacks.Length > 0) notes.Add($"{plan.Stacks.Length} sarang" + (plan.Stored > 0 ? $" ({plan.Stored:F1} m³ átrakva)" : ""));
         if (plan.Mills.Length > 0) notes.Add($"{plan.Mills.Length} üzem");
-        if (plan.Depots.Length > 0) notes.Add($"{plan.Depots.Length} telephely");
+        int halls = plan.Depots.Count(d => d.Hall == null);
+        if (halls > 0) notes.Add($"{halls} telephely");
+        if (plan.Depots.Length > halls) notes.Add($"{plan.Depots.Length - halls} parkoló");
         foreach (var office in plan.Offices) {
             int dropped = Logistics.RemoveOffice(office);
             notes.Add(dropped > 0 ? $"{office.Name} ({dropped} várakozó munka törölve)" : office.Name);

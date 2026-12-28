@@ -67,21 +67,23 @@ namespace ForesTycoon
                 {
                     foreach (Tile tile in roadsInView)
                     {
-                        if (!IsGraded(tile.Id)) continue;
-                        RoadSurface(tile, map.GetNetworkEdges(tile.Id), ShoulderWidthFactor(tile.Id), RoadShoulder, RoadEnds(tile.Id, true));
-                        DrawRoadTrailAprons(tile, ShoulderWidthFactor(tile.Id), RoadShoulder);
+                        if (!IsGraded(tile.Id) || IsPaved(tile.Id)) continue; // The dozer's bed; a finished road has a narrow edge.
+                        RoadSurface(tile, map.GetVisibleArms(tile.Id), ShoulderWidthFactor(tile.Id), RoadShoulder, RoadEnds(tile.Id, true));
                     }
                 });
 
                 // A continuous border follows bends and junctions without tile seams.
-                DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
-                    foreach(Tile tile in roadsInView) {
-                        if (!IsPaved(tile.Id)) continue;
-                        RoadSurface(tile, map.GetNetworkEdges(tile.Id), SurfaceWidthFactor(tile.Id)*1.04f,
-                            Color.FromArgb(91,87,76), RoadEnds(tile.Id, false) * 1.04f);
-                        DrawRoadTrailAprons(tile, SurfaceWidthFactor(tile.Id) * 1.04f, Color.FromArgb(91,87,76));
-                    }
-                });
+                // The same kerb and outline run round the yards (EstateYards).
+                foreach (float edge in new[] { EstateYards.Outline, EstateYards.Kerb })
+                    DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
+                        foreach (Tile tile in roadsInView) {
+                            if (!IsPaved(tile.Id)) continue;
+                            var colour = edge == EstateYards.Outline ? EstateYards.OutlineColor : EstateYards.KerbColor(roads.GetPaving(tile.Id));
+                            float width = SurfaceWidthFactor(tile.Id) + 2 * edge;
+                            RoadSurface(tile, map.GetVisibleArms(tile.Id), width, colour,
+                                RoadEnds(tile.Id, false) + new Vector4(2 * edge * Math.Min(tileSizeH, tileSizeV)));
+                        }
+                    });
 
                 foreach (RoadPaving paving in new[] { RoadPaving.Asphalt, RoadPaving.Macadam, RoadPaving.Dirt })
                 {
@@ -91,8 +93,7 @@ namespace ForesTycoon
                         foreach (Tile tile in roadsInView)
                         {
                             if (roads.GetPaving(tile.Id) != paving || unpaved.Contains(tile.Id)) continue;
-                            RoadSurface(tile, map.GetNetworkEdges(tile.Id), SurfaceWidthFactor(tile.Id), RoadColor(tile.Id), RoadEnds(tile.Id, false));
-                            DrawRoadTrailAprons(tile, SurfaceWidthFactor(tile.Id), RoadColor(tile.Id));
+                            RoadSurface(tile, map.GetVisibleArms(tile.Id), SurfaceWidthFactor(tile.Id), RoadColor(tile.Id), RoadEnds(tile.Id, false));
                         }
                     });
                 }
@@ -133,7 +134,7 @@ namespace ForesTycoon
                 // The shared selection palette: moss builds, sand needs earthwork, clay removes or cannot be built.
                 // A new road shows as a ghost of its own surface, as city builders do: moss alone vanishes on grass.
                 Color okFill = previewSurface is { } surface && !previewRemove
-                    ? Color.FromArgb(190, surface == RoadPaving.Asphalt ? RoadSurfaceColor : surface == RoadPaving.Dirt ? Color.FromArgb(145, 108, 70) : MacadamColor)
+                    ? Color.FromArgb(190, surface == RoadPaving.Asphalt ? RoadSurfaceColor : surface == RoadPaving.Dirt ? DirtSurface : MacadamColor)
                     : SelectionStyle.Fill(SelectionStyle.Moss, 70);
                 Color okLine = SelectionStyle.Line(SelectionStyle.Moss);
                 Color foundationFill = SelectionStyle.Fill(SelectionStyle.Sand, previewSurface == null ? 80 : 150), foundationLine = SelectionStyle.Line(SelectionStyle.Sand);
@@ -156,7 +157,7 @@ namespace ForesTycoon
                                 Vector4 ends = new(taper ? narrow : wide);
                                 if (taper && id == passing.From) ends[passing.Step == 1 ? 2 : 1] = wide;
                                 if (taper && id == passing.To) ends[passing.Step == 1 ? 0 : 3] = wide;
-                                RoadSurface(tiles[id], map.GetNetworkEdges(id), WidthFactor(taper ? (narrow + wide) / 2 : wide), bad ? badFill : okFill, ends);
+                                RoadSurface(tiles[id], map.GetVisibleArms(id), WidthFactor(taper ? (narrow + wide) / 2 : wide), bad ? badFill : okFill, ends);
                             }
                             else if (bad) RoadSurface(tiles[step.TileId], shown, WidthFactor(CrownWidth(previewSurface ?? RoadPaving.Asphalt)), badFill);
                             else RoadSurface(tiles[step.TileId], shown, WidthFactor(CrownWidth(previewSurface ?? RoadPaving.Asphalt)), foundation ? foundationFill : okFill, placement);
@@ -181,50 +182,16 @@ namespace ForesTycoon
                 }
             }
         }
-        private static readonly Color MacadamColor = Color.FromArgb(166, 153, 126);
+        private static readonly Color MacadamColor = Color.FromArgb(186, 171, 140);
         private readonly float[] potholeRadii = new float[7];
 
-        /// <summary>A short paved exit narrows from the road junction into the trail's two wheel ruts.</summary>
-        private void DrawRoadTrailAprons(Tile road, float widthFactor, Color color)
-        {
-            Span<int> neighbours = stackalloc int[4];
-            int count = map.GetNetworkNeighbours(road.Id, neighbours);
-            int size = settings.TileRows;
-            for (int i = 0; i < count; i++)
-            {
-                int id = neighbours[i];
-                if (roads.Has(id) || !map.IsSkidTrail(id)) continue;
-                TrailCorners(tiles[id], out Vector3 W, out Vector3 S, out Vector3 E, out Vector3 N);
-                // The midpoint of the trail edge shared with this road, in the trail's UV coordinates.
-                float eu = 0.5f, ev = 0.5f;
-                if (road.Id / size < id / size) eu = 0;
-                else if (road.Id / size > id / size) eu = 1;
-                else if (road.Id % size < id % size) ev = 0;
-                else ev = 1;
-                float du = 1 - 2 * eu, dv = 1 - 2 * ev;
-                float pu = -dv, pv = du;
-                float side = pu != 0 ? DistXY(W, S) : DistXY(W, N);
-                float half = Math.Min(tileSizeH, tileSizeV) * widthFactor * 0.5f / side;
-                // Ease into the twin ruts without a kink at the edge of the road tile.
-                float target = Math.Min(half, RutGaugeFraction(SkidTrailTrackWidthWorld, side) + .05f);
-                Vector3 Lip(float t, float offset) => TileUV(W, S, E, N,
-                    eu + du * .3f * t + pu * offset, ev + dv * .3f * t + pv * offset);
-                DynamicPrimitiveBatch.Color4(color);
-                var left = Lip(0, half); var right = Lip(0, -half);
-                for (int j = 1; j <= 8; j++) {
-                    float t = j / 8f;
-                    float h = TransitionWidth(half, target, t);
-                    var nextLeft = Lip(t, h); var nextRight = Lip(t, -h);
-                    Quad(left, right, nextRight, nextLeft);
-                    left = nextLeft; right = nextRight;
-                }
-            }
-        }
+        internal static Color RoadBaseColor(RoadPaving paving) =>
+            paving == RoadPaving.Asphalt ? RoadSurfaceColor : paving == RoadPaving.Dirt ? DirtSurface : MacadamColor;
 
         /// <summary>Asphalt is grey, macadam a light gravel; both fade toward dusty earth as they wear.</summary>
         private Color RoadColor(int tileId)
         {
-            Color baseColor = roads.GetPaving(tileId) == RoadPaving.Asphalt ? RoadSurfaceColor : roads.GetPaving(tileId) == RoadPaving.Dirt ? Color.FromArgb(145, 108, 70) : MacadamColor;
+            Color baseColor = RoadBaseColor(roads.GetPaving(tileId));
             float damage = 1 - roads.GetCondition(tileId);
             if (damage <= 0) return baseColor;
             Color worn = roads.GetPaving(tileId) == RoadPaving.Asphalt ? Color.FromArgb(132, 128, 118) : Color.FromArgb(128, 108, 82);
@@ -240,7 +207,7 @@ namespace ForesTycoon
         private void DrawRoadPotholes(Tile t, float damage, RoadPaving surface)
         {
             map.GetSurfaceCorners(t, out Vector3 W, out Vector3 S, out Vector3 E, out Vector3 N);
-            var edges = map.GetNetworkEdges(t.Id);
+            var edges = map.GetVisibleArms(t.Id);
             float wear = Math.Clamp((damage - 0.2f) / 0.8f, 0, 1);
             uint seed = (uint)t.Id * 2654435761u;
             float Next() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216f; }
@@ -362,6 +329,17 @@ namespace ForesTycoon
             if ((edges & RoadEdge.SE) != 0) Arm(S, E, ends.Y);
             if ((edges & RoadEdge.EN) != 0) Arm(E, N, ends.Z);
             if ((edges & RoadEdge.NW) != 0) Arm(N, W, ends.W);
+            if (n == 1) {
+                // A dead end is rounded off beyond the middle of its last tile.
+                var arm = ((edges & RoadEdge.WS) != 0 ? W + S : (edges & RoadEdge.SE) != 0 ? S + E : (edges & RoadEdge.EN) != 0 ? E + N : N + W) * .5f;
+                var back = (C - arm) * (width * .5f / DistXY(C, arm));
+                var across = new Vector3(-back.Y, back.X, 0);
+                for (int i = 0; i < 8; i++) {
+                    var (s0, c0) = MathF.SinCos(i * MathF.PI / 8); var (s1, c1) = MathF.SinCos((i + 1) * MathF.PI / 8);
+                    DynamicPrimitiveBatch.Vertex3(C); DynamicPrimitiveBatch.Vertex3(C + across * c0 + back * s0);
+                    DynamicPrimitiveBatch.Vertex3(C + across * c1 + back * s1); DynamicPrimitiveBatch.Vertex3(C);
+                }
+            }
             if (n < 3) return;
 
             // At a junction each side of the fillet meets its own road mouth tangentially.
@@ -433,7 +411,7 @@ namespace ForesTycoon
             start + (end - start) * (t * t * (3 - 2 * t));
 
         private void RoadArcBand(Vector3 W, Vector3 S, Vector3 E, Vector3 N,
-            float startDeg, float rInner, float rOuter, float entry = 0, float exit = 0)
+            float startDeg, float rInner, float rOuter, float entry = 0, float exit = 0, float sweep = 90)
         {
             float cu = startDeg >= 90 && startDeg < 270 ? 1 : 0;
             float cv = startDeg >= 180 ? 1 : 0;
@@ -441,7 +419,7 @@ namespace ForesTycoon
             Vector3 inner = default, outer = default;
             for (int i = 0; i <= segments; i++) {
                 float t = (float)i / segments;
-                var (sin, cos) = MathF.SinCos((startDeg + 90 * t) * MathF.PI / 180);
+                var (sin, cos) = MathF.SinCos((startDeg + sweep * t) * MathF.PI / 180);
                 float flare = TransitionWidth(0, t < .5f ? entry : exit, Math.Abs(2 * t - 1));
                 var a = TileUV(W, S, E, N, cu + (rInner - flare) * cos, cv + (rInner - flare) * sin);
                 var b = TileUV(W, S, E, N, cu + (rOuter + flare) * cos, cv + (rOuter + flare) * sin);

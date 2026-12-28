@@ -31,6 +31,8 @@ namespace ForesTycoon
         PlaceForestryOffice,
         /// <summary>Dragging a rectangle to demolish what the filter allows, at once.</summary>
         Bulldoze,
-        PassingPlace
+        PassingPlace,
+        /// <summary>Placing a parking lot: 2×2 beside a hall and a road.</summary>
+        PlaceParking
     }
 }

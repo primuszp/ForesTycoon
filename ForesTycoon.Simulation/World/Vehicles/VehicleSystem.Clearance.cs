@@ -205,6 +205,13 @@ sealed partial class VehicleSystem
         }
     }
 
+    private bool Adjoining(Vehicle a, Vehicle b)
+    {
+        static int Bay(Vehicle v) => v.Route[(int)Math.Round(VehicleRoadRoute.Directed(v.RoutePosition, v.Route.Length - 1, out _))];
+        int one = Bay(a), two = Bay(b), size = Terrain?.Settings.TileRows ?? 0;
+        return size > 0 && Math.Abs(one / size - two / size) + Math.Abs(one % size - two % size) == 1;
+    }
+
     // The loading apron is off-road. Turning the rig for the outgoing leg puts its tail
     // behind the dock, where the incoming pose gave following traffic a clear lane.
     private bool CanLeaveApron(Vehicle v)
@@ -229,6 +236,11 @@ sealed partial class VehicleSystem
         }
         foreach (var other in vehicles) {
             if (other == v || !OnRoad(other)) continue;
+            // Two rigs that turn round on adjoining bays sweep the same ground, though their end poses clear each other.
+            if (other.LocalCargo && other.Kinematics.Turning && Adjoining(v, other)) {
+                Limit(v, 0, RigWait, -1, other);
+                return false;
+            }
             // An empty truck waiting to load has no claim on the bay.
             if (Transferring(other) && !Working(other)) continue;
             if (other.LocalCargo && !other.Kinematics.Turning && !Transferring(other) &&

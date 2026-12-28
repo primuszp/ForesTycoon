@@ -259,6 +259,8 @@
     "ForwarderHourCost": 0.2,
     "TruckHourCost": 0.15,
     "SkidderCapacity": 2,
+    "DepotPrice": 4000,
+    "ParkingPrice": 1500,
     "SkidderHandling": 1.3333333333333333,
     "SkidderHourCost": 0.1,
     "SkidderPrice": 3000,
@@ -35296,6 +35298,50 @@
         "id": "default.world.tuning.SkidderHandling",
         "name": "SkidderHandling",
         "hook": "tuning.SkidderHandling",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.DepotPrice",
+        "name": "DepotPrice",
+        "hook": "tuning.DepotPrice",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.ParkingPrice",
+        "name": "ParkingPrice",
+        "hook": "tuning.ParkingPrice",
         "kind": "world",
         "objectId": null,
         "output": "native",

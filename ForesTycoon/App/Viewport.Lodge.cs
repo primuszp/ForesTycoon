@@ -534,7 +534,7 @@ namespace ForesTycoon
                 TerrainEditTool.PlantForest or TerrainEditTool.ThinForest or TerrainEditTool.TendPlantation => Verb.Tend,
                 TerrainEditTool.HarvestForest or TerrainEditTool.SkidTrail or TerrainEditTool.SkidTrailRemove
                     or TerrainEditTool.PlaceStack or TerrainEditTool.RemoveStack => Verb.Produce,
-                TerrainEditTool.RailTrack or TerrainEditTool.RailStation or TerrainEditTool.Road or TerrainEditTool.RoadRemove or TerrainEditTool.RoadRepair or TerrainEditTool.RoadMaintenance or TerrainEditTool.PassingPlace or TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceForestryOffice or TerrainEditTool.Bulldoze
+                TerrainEditTool.RailTrack or TerrainEditTool.RailStation or TerrainEditTool.Road or TerrainEditTool.RoadRemove or TerrainEditTool.RoadRepair or TerrainEditTool.RoadMaintenance or TerrainEditTool.PassingPlace or TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceParking or TerrainEditTool.PlaceForestryOffice or TerrainEditTool.Bulldoze
                     or TerrainEditTool.Raise or TerrainEditTool.Lower or TerrainEditTool.Canal => Verb.Build,
                 // Observe and Transport work with the inspect tool and keep their own state.
                 _ => verb == Verb.Transport ? Verb.Transport : verb == Verb.Observe || showManagement ? Verb.Observe : Verb.None
@@ -718,7 +718,9 @@ namespace ForesTycoon
                     if (ActionTile(null, "Vasút", tool is TerrainEditTool.RailTrack or TerrainEditTool.RailStation, "Húzd meg a sínpályát, majd építs állomásokat a két végére.")) OpenRailway(true);
                     ToolIcon(GameIcon.Sawmill, TerrainEditTool.PlaceSawmill, "Ipari üzem", "8", "Válassz üzemtípust, majd kattints 2×2 sík, száraz csempére.");
                     ToolIcon(GameIcon.Depot, TerrainEditTool.PlaceDepot, "Telephely", "",
-                        "Gépudvar 3×3 csempén, út mellett. Innen indulnak a járművek, és ide térnek haza.");
+                        "Csarnok négy férőhellyel, 3×3 csempén, út mellett. Innen indulnak a járművek, és ide térnek haza.");
+                    ToolIcon(GameIcon.Depot, TerrainEditTool.PlaceParking, "Parkoló", "",
+                        "Négy újabb férőhely 2×2 csempén, a csarnok és egy út mellett. Egy csarnokhoz legfeljebb két parkoló építhető.");
                     ToolIcon(GameIcon.Bulldoze, TerrainEditTool.Bulldoze, "Buldózer", "B",
                         "Húzással jelölj ki területet: azonnal lebontja a fákat (sarangra), utakat, nyomokat, üres sarangokat és erdészetet. A szűrővel választhatsz.");
                     ToolIcon(GameIcon.Office, TerrainEditTool.PlaceForestryOffice, "Erdészet", "",

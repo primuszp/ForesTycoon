@@ -81,13 +81,19 @@ internal static class DepotPanel
             ImGui.TreePop();
         }
         foreach (var depot in world.Logistics.Depots) {
-            if (!ImGui.TreeNode($"Gépbeszerzés és szerviz · telephely #{depot.TileId}")) continue;
-            ImGui.TextWrapped("Az udvaron 2 rönkszállítónak és 4 erdei gépnek van saját állása. A többi jármű és a tűzoltók a gépszínből indulnak.");
+            if (depot.Hall != null) continue;
+            int used = fleet.Occupied(depot), places = fleet.Places(depot);
+            if (!ImGui.TreeNode($"Gépbeszerzés és szerviz · telephely #{depot.TileId} · {used} / {places} hely###depot{depot.TileId}")) continue;
+            ImGui.TextWrapped("Minden jármű egy férőhelyet foglal, munka közben is. A tűzoltóautó a csarnokban áll.");
+            bool full = fleet.FreeYard(depot) == null;
+            if (full) ImGui.TextWrapped(fleet.FullSite(depot));
+            ImGui.BeginDisabled(full);
             foreach (var (type, name) in new[] { (FleetVehicleType.Processor, "Processzor"), (FleetVehicleType.Forwarder, "Kihordó"), (FleetVehicleType.Skidder, "Vonszoló traktor"), (FleetVehicleType.Truck, "Rönkszállító"), (FleetVehicleType.FireTruck, "Tűzoltóautó") })
                 if (ImGui.SmallButton($"{name} vásárlása · {world.Logistics.PurchasePrice(type):N0} eFt"))
                     world.QueuePurchase(depot.TileId, type);
+            ImGui.EndDisabled();
             foreach (var m in world.Logistics.Machines)
-                if (m.Home == depot) {
+                if (m.Home?.Site == depot) {
                     Service(m.Id, false, m.Kind == ForestMachineKind.Harvester ? "Processzor" : m.Skidder ? "Vonszoló" : "Kihordó", m.Upkeep);
                     if (m.LastLoadedRoute is { } route && ImGui.TreeNode($"Legutóbbi rakott út · #{m.Id}")) {
                         ImGui.TextWrapped($"Indulás #{route.From}, érkezés #{route.To} · {route.Cargo:F1} m³");
@@ -106,7 +112,7 @@ internal static class DepotPanel
                     if (editOrders) Order(m.Id, false, m.Kind == ForestMachineKind.Harvester, m.Working);
                 }
             foreach (var t in world.Logistics.Trucks)
-                if (t.Home == depot) {
+                if (t.Home?.Site == depot) {
                     Service(t.Id, true, "Rönkszállító", t.Upkeep);
                     if (editOrders) Order(t.Id, true, false, t.Phase != TruckPhase.Parked);
                     if (t.Source != null) {

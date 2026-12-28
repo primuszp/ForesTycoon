@@ -281,6 +281,7 @@ namespace ForesTycoon
             if (problem.Value != null) { Status = problem.Value; yield break; }
             terrain.TryGetSawmillFootprint(id, out var footprint, out var position);
             Mills.Add(new Sawmill { Kind = kind, Recipe = recipes[(int)kind], TileId = id, Footprint = footprint, Position = position });
+            terrain.SetBuildingGates(footprint, TerrainMap.EverySide);
             terrain.SetBuildingFootprint(footprint);
             Status = $"{kind.Label()} elhelyezve. Kösd az úthálózathoz.";
             result.Value = true;

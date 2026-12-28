@@ -645,6 +645,7 @@ public sealed class TrafficCoordinationTests
     [Theory]
     [InlineData(20, "forestycoon-simulation/2026-12-19.1")]
     [InlineData(21, "forestycoon-simulation/2026-12-27.1")]
+    [InlineData(21, "forestycoon-simulation/2026-12-28.1")]
     public void KnownOlderCheckpointCanContinueButJournalOnlyNeedsExplicitImport(int version, string rules)
     {
         using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
