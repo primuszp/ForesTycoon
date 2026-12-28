@@ -264,6 +264,12 @@ internal sealed partial class ForestryLogistics
             var pose = other.Ride.Units[0];
             if ((pose.Axle - axle).Length >= 3 * TileMetres) continue;
             Add(other.BodyAt(terrain, pose.Axle, pose.Yaw));
+            // A driver about to turn back also waits for whoever can no longer stop short of the swing.
+            if (car.Motion.Position == 0 && !car.Ride.Turning) {
+                double speed = other.Motion.Speed, stop = speed * speed / (2 * CarBraking) + speed * .25;
+                for (double d = .1; d < stop + .1; d += .1)
+                    Add(other.BodyAt(terrain, pose.Axle + PlanPoint.Forward(pose.Yaw) * (Math.Min(d, stop) * TileMetres), pose.Yaw));
+            }
             // An approaching queue must leave room for a car turning back
             // from a field job, including the part in the opposite lane.
             if (!other.Ride.Turning || other.Path.Length < 2 || car.Ride.Turning) continue;
@@ -272,8 +278,9 @@ internal sealed partial class ForestryLogistics
         return bodies;
     }
 
-    // The same outbound tangent and steering model as Guide(0).
-    internal static void TurnaroundArc(TerrainMap map, ServiceCar car, Action<RigBox> add)
+    // The same outbound tangent and steering model as Guide(0). The turning driver stops 60 cm short
+    // of anything in the way (TurnaroundSpace), so the others have to leave that room as well.
+    internal static void TurnaroundArc(TerrainMap map, ServiceCar car, Action<RigBox> add, float margin = .7f)
     {
         double tile = map.TileWidth / WorldScale.MetresToWorld;
         var (point, heading) = MachineGuide.Sample(i => MachineGuide.Tile(map, car.Path[i]),
@@ -282,7 +289,9 @@ internal sealed partial class ForestryLogistics
         var preview = VehicleKinematics.FromPresentation(car.Ride.CapturePresentation());
         for (int i = 0; i < 80 && preview.TurnOut(start, heading, .6, .2, fromShoulder: true); i++) {
             var next = preview.Units[0];
-            add(car.BodyAt(map, next.Axle, next.Yaw));
+            var body = car.BodyAt(map, next.Axle, next.Yaw);
+            add(body);
+            add(body with { Half = body.Half + new Vector3(margin, margin, 0) * WorldScale.MetresToWorld });
         }
     }
 
@@ -320,7 +329,8 @@ internal sealed partial class ForestryLogistics
                     var forward = PlanPoint.Forward(axle.Yaw);
                     var centre = truck?.BodySample(.5) ?? machine?.Kinematics?.Units[0].Axle ?? axle.Axle + forward * (gap * TileMetres);
                     if (Vehicles == null || gap <= 0 || ClearPassingSection(car, pass) &&
-                        (car.Aside > 0 || LaneFree(axle.Axle, centre, forward, PlanPoint.Left(axle.Yaw), machine, truck, car))) {
+                        // Two and a half tiles more: an oncoming car needs them to stop before the section.
+                        (car.Aside > 0 || LaneFree(axle.Axle, centre + forward * (2.5 * TileMetres), forward, PlanPoint.Left(axle.Yaw), machine, truck, car))) {
                         if (gap > 0 && car.Passing == null && gap <= PassingMove.HalfLength) car.Passing = pass;
                         return;
                     }
@@ -364,6 +374,17 @@ internal sealed partial class ForestryLogistics
         }
         foreach (var (other, _) in ServiceCars())
             if (other != car && !other.AtEnd) Meet(other.Path[other.PathIndex], other.Path[other.PathIndex + 1], other.Progress, ServiceCar.CarLength, false, leader: other as Forester);
+        // Whoever is already passing keeps the lane: an oncoming car waits before that section, not nose to nose in it.
+        if (car is Forester)
+            foreach (var (other, _) in ServiceCars()) {
+                if (other == car || other is not Forester { Passing: { } pass }) continue;
+                for (int i = car.PathIndex + 1; i < car.Path.Length && i - at < 6; i++) {
+                    int j = Array.IndexOf(other.Path, car.Path[i], other.PathIndex + 1);
+                    if (j < 0 || j > pass.Centre + PassingMove.ReserveTiles || other.Path[j - 1] == car.Path[i - 1]) continue;
+                    if (i - at >= VehicleSystem.StopLine - .01) free = Math.Min(free, i - at - VehicleSystem.StopLine);
+                    break;
+                }
+            }
         // A queue beyond a junction must not leave the car sitting across the cross street.
         if (Vehicles?.IsJunction != null && free < car.Path.Length - 1 - at) {
             double stop = car is Forester ? VehicleSystem.CarLine(TileMetres) : VehicleSystem.StopLine;
@@ -391,6 +412,10 @@ internal sealed partial class ForestryLogistics
     private bool CanOvertake(ServiceCar car, Forester leader, PassingMove pass)
     {
         if (pass.Centre + PassingMove.ReserveTiles >= car.Path.Length - 1 || !ClearPassingSection(car, pass)) return false;
+        // Be straight in the own lane again before the line where a car waits for a turning truck (1.75),
+        // or the tail blocks the very truck it waits for.
+        for (int i = (int)pass.Centre; i < pass.Centre + PassingMove.HalfLength + 2.75 && i < car.Path.Length; i++)
+            if (MachineGuide.Corner(car.Path, i) || Vehicles.PassingForbidden(car.Path[i]) || Vehicles.IsJunction?.Invoke(car.Path[i]) == true) return false;
         var axle = car.Ride.Units[0];
         var forward = PlanPoint.Forward(axle.Yaw);
         var left = PlanPoint.Left(axle.Yaw);

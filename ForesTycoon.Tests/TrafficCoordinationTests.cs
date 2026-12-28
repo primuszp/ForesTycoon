@@ -134,6 +134,31 @@ public sealed class TrafficCoordinationTests
         Assert.True(truck.TransitArrived);
     }
 
+    // The one waiting for its exit has to leave the shared arc to the rig that turns into its road.
+    [Fact]
+    public void ATruckWaitingForItsExitStaysClearOfARigTurningIntoItsRoad()
+    {
+        var (map, fleet) = Build();
+        int centre = Path[10];
+        map.BuildRoadTilePath(Path[0], Path[^1], RoadPaving.Asphalt);
+        map.BuildRoadTilePath(centre - 5, centre + 10, RoadPaving.Asphalt);
+        fleet.IsJunction = tile => tile == centre;
+        bool closed = true;
+        fleet.CrossingClosed = tile => closed && tile == Path[12];
+        var held = fleet.SpawnTransit(Path);
+        var turning = fleet.SpawnTransit([.. Enumerable.Range(0, 11).Select(i => centre + 10 - i), .. Path[..10].Reverse()]);
+        for (int i = 0; i < 400; i++) fleet.Update(1d / 30);
+        Assert.Equal(0, held.CurrentSpeed);
+        double line = 10 - held.RoutePosition;
+        closed = false;
+        for (int i = 0; i < 1800 && !(turning.TransitArrived && held.TransitArrived); i++) {
+            fleet.Update(1d / 30);
+            Assert.False(DrawnRig.Touch(held, turning));
+        }
+        Assert.True(turning.TransitArrived && held.TransitArrived);
+        Assert.True(line > VehicleSystem.BendClearance - .05, $"stopped {line} tiles before the junction");
+    }
+
     [Fact]
     public void StoppedTruckAlreadyEnteringABendKeepsItsClearanceUntilItLeaves()
     {
@@ -617,15 +642,17 @@ public sealed class TrafficCoordinationTests
         Assert.Null(v.SteeringBlockedReason);
     }
 
-    [Fact]
-    public void KnownVersion20CheckpointCanContinueButJournalOnlyNeedsExplicitImport()
+    [Theory]
+    [InlineData(20, "forestycoon-simulation/2026-12-19.1")]
+    [InlineData(21, "forestycoon-simulation/2026-12-27.1")]
+    public void KnownOlderCheckpointCanContinueButJournalOnlyNeedsExplicitImport(int version, string rules)
     {
         using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);
         using var original = new MemoryStream();
         world.Save(original);
         var json = JsonNode.Parse(original.ToArray())!;
-        json["version"] = 20;
-        json["runtimeRulesVersion"] = "forestycoon-simulation/2026-12-19.1";
+        json["version"] = version;
+        json["runtimeRulesVersion"] = rules;
         MemoryStream Read() => new(Encoding.UTF8.GetBytes(json.ToJsonString()));
         using var snapshot = Read();
         var save = WorldSaveSerializer.Read(snapshot);

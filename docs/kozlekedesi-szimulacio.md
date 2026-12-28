@@ -10,7 +10,7 @@ A viszonyítási alap az [Eclipse SUMO](https://github.com/eclipse-sumo/sumo). A
 | Csomópont | A [SUMO belső útjai](https://eclipse.dev/sumo/docs/Simulation/Intersections.html) az egyes manőverek útját írják le. | A játék közös csempékből, belépési vonalakból és a pótkocsi helyigényéből számít. Az egyenrangú helyzeteket a [négyirányú döntés](keresztezodesek.md) tárgyalja. | Üres kereszteződés foglalási ideje, kanyarodó szerelvény által lefedett terület, kijárat megtelése. |
 | Rakodás és fuvar | A SUMO külön kezeli a [konténer útjának szakaszait](https://github.com/eclipse-sumo/sumo/blob/main/docs/web/docs/Specification/Containers.md). | A készlet és fogadóhely, a rakodó, az üres visszaút és a forduló helyigénye a játék része. A kiinduló készlet, a felrakott fa és az átvett köbméter külön mérőszám. | Rendelésenként indulás, sorban állás, kiszolgálás, átvétel és üres futás. A már úton lévő rakományt a mérési ablak elején külön kell venni. |
 | Személyforgalom | A [közösségi közlekedés](https://eclipse.dev/sumo/docs/Simulation/Public_Transport.html) modelljében külön utasok, járatok és megállók vannak. | Az irodák között ingázó autó célba érését számoljuk, a terepi munkát külön kezeljük. Egy járműérkezésből az utasok száma nem állapítható meg. | Üléskapacitás, felszállás, várakozási idő és teljesített utazások személyenként. |
-| Útválasztás | A [SUMO útvonaltervezése](https://eclipse.dev/sumo/docs/Simulation/Routing.html) időfüggő élköltséget és újratervezést is kínál. | Az elérhetőség és az út állapota része a döntéseknek. A torlódás körüli kerülő hasznát nem mérjük hálózati szinten. | Menetidőbecslés útszakaszonként, kerülő csak tartós előny esetén. Miközben a kamion a csomópontban van, a foglalása maradjon érvényes. |
+| Útválasztás | A [SUMO útvonaltervezése](https://eclipse.dev/sumo/docs/Simulation/Routing.html) időfüggő élköltséget és újratervezést is kínál. | Az elérhetőség, az út állapota és a szakaszonként [tanult késés](#tanult-útvonalválasztás) része a döntéseknek. | Menetidőbecslés útszakaszonként, kerülő csak tartós előny esetén. Miközben a kamion a csomópontban van, a foglalása maradjon érvényes. |
 | Biztonság | A [SUMO SSM](https://eclipse.dev/sumo/docs/Simulation/Output/SSM_Device.html) az ütközésig hátralévő időt (TTC) és az azonos konfliktuspont egymás utáni használata közti időt (PET) is méri. | A Fenyves-próba a kamionok, pótkocsik és szolgálati autók ütközőtesteit ellenőrzi lépésenként. | Külön mérni a kis híján bekövetkezett ütközéseket és kiterjeszteni a páronkénti ellenőrzést a munkagépekre is. |
 
 ## Forráskód és tanulmányok
@@ -207,3 +207,40 @@ Egy szimulációs lépés több képkocka alatt készül el. A rajz és a felira
 
 Mérés a játék tempójában, 40 másodpercen át, 60 képkockával: a lépésen belüli eltűnések és feliratváltások száma nulla.
 3000 lépés alatt az egy másodpercnél rövidebb feliratok száma 60-ról 2-re csökkent.
+
+## Tanult útvonalválasztás
+
+A SUMO újratervező eszközének mintájára minden irányított útszakasz megjegyzi, mennyi időt veszítenek rajta a kamionok
+([RoadDelays](../ForesTycoon.Simulation/World/Vehicles/VehicleSystem.RoadDelays.cs)). A veszteséget 60 másodpercenként
+átlagoljuk, 0,2-es súllyal simítjuk, és az útköltséghez adjuk. A kiállásban várakozó kamion 10 másodpercenként újra
+választ útvonalat. A tanult késések a mentésbe is bekerülnek; a korábbi mentések betölthetők maradnak.
+
+A hosszú mérések közben talált és javított elakadások:
+
+| Ok | Javítás |
+|---|---|
+| Rövid, kétkanyaros úton a rakodó az előző kamion teljes fordulója alatt foglalt maradt. | Csak addig foglalt, amíg a kamion el nem hagyja a kiállás utáni kanyart. |
+| Az érkező kamion elvette a kiállást attól, amelyik még kifelé tartott belőle. | A kiálló szerelvény visszakapja a foglalását. |
+| A foglalt kijárat miatt váró kamion kifordult fülkével, a másik útjában állt meg. | Szembejövő autónál a fordulóvonalnál, közös ívnél a kanyarvonalnál áll meg. |
+| A kamion túl közel állt meg a megforduló autóhoz. | A megfordulás íve körül 70 cm szabad marad. |
+| Az autó olyan jármű elé fordult vissza, amely már nem tudott megállni. | Indulás előtt a közeledő autó fékútja is számít. |
+| Az autó közvetlenül kanyar vagy kereszteződés előtt fejezte be az előzést, és ferdén állt meg. | Az előzés után 2,75 csempe egyenes út kell. |
+| A lerobbant kamiont kerülő autó orr-orr ellen találkozott a szembejövővel. | A szembejövő autó a kikerülési szakasz előtt megáll. |
+
+| Mérés | Előtte | Utána |
+|---|---:|---:|
+| Bővített pálya, 16 terhelés összesen | 29 575 m³ | 35 530 m³ |
+| – elmaradt célérték / 600 s feletti megállás (futás) | 7 / 5 | 4 / 5 |
+| – leghosszabb megállás | 970 s | 855 s |
+| Birtok, tíz indítás 16 200 lépésig: leszállított fa | 4675 m³ | 4694 m³ |
+| – kamionok várakozása az úton | 11 405 s | 10 618 s |
+| – kamionok várakozása az udvarban | 18 034 s | 15 465 s |
+| – autók várakozása | 5543 s | 6850 s |
+| – ingázó autók érkezése | 370 | 315 |
+| – leghosszabb megállás | 382 s | 369 s |
+
+A birtokon tehát a szállítás gyakorlatilag változatlan, a kamionok kevesebbet, az autók viszont többet várnak. A bővített
+pályán 600 másodpercnél hosszabb megállás továbbra is előfordul.
+
+Elvetett változatok: a késés figyelembevétele csak az út elején (két indítás 587 másodpercre elakadt), illetve a fél súllyal
+számított késés. A kiállásból való újratervezés tanulás nélkül nem hozott javulást.

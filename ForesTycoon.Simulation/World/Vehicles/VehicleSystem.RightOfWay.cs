@@ -85,12 +85,12 @@ sealed partial class VehicleSystem
             // A departure held off-road by ClaimZones cannot reserve the far approach or
             // the apron against the very truck that must clear its route.
             bool queued = Math.Abs(at - start) <= .01 && waiting.ContainsKey(v) && v.TrafficLimit <= v.RoutePosition && !v.Broken && !v.RouteBlocked;
-            // A short approach between two bends has no place for a queue.
-            // Keep the next load off the road until the first rig has cleared it.
+            // A short approach has no place for a queue. The next rig starts loading once this one has
+            // passed the bend or junction behind the bay; ClaimZones then decides when it may leave.
             if (!queued && v.LocalCargo && !v.Transit && v.TransportState is VehicleTransportState.Hauling or VehicleTransportState.Returning or VehicleTransportState.Unloading) {
                 for (int i = 1; i < last && i < 2 * BendClearance; i++) {
                     if (!v.RoadRoute.IsCorner(i) && IsJunction?.Invoke(v.Route[i]) != true) continue;
-                    if (at < i + BendClearance || v.RoadRoute.IsCorner(i) && last - i < 2 * BendClearance) {
+                    if (at < i + BendClearance) {
                         loadingApproach.TryAdd(v.Route[0], v);
                         break;
                     }

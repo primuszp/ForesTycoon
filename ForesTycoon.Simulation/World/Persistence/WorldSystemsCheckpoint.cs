@@ -77,7 +77,8 @@ namespace ForesTycoon
     }
     sealed partial class VehicleSystem
     {
-        internal VehiclesCheckpoint Capture() => new(nextId, UseRoadPhysics, UseCargoStops, vehicles.Select(v => v.Capture()).ToArray(), TruckPhysicsCheckpoint.From(Spec));
+        internal VehiclesCheckpoint Capture() => new(nextId, UseRoadPhysics, UseCargoStops, vehicles.Select(v => v.Capture()).ToArray(), TruckPhysicsCheckpoint.From(Spec),
+            roadDelays.Count == 0 ? null : roadDelays.Values.OrderBy(d => (d.From, d.To)).ToArray(), delayClock);
         internal void Restore(VehiclesCheckpoint s, int tileCount) => SimulationWork.Complete(RestoreWork(s, tileCount));
 
         internal IEnumerable<int> RestoreWork(VehiclesCheckpoint s, int tileCount)
@@ -89,6 +90,14 @@ namespace ForesTycoon
                 CheckpointGuard.Require(v != null && v.Id < s.NextId && ids.Add(v.Id), "vehicle IDs");
                 var vehicle = Vehicle.Restore(v, tileCount); vehicle.SpecSource = this; restored.Add(vehicle);
             }
+            var delays = new Dictionary<(int, int), RoadDelay>();
+            foreach (var d in s.RoadDelays ?? []) { yield return 1;
+                CheckpointGuard.Require((uint)d.From < tileCount && (uint)d.To < tileCount && d.Passed >= 0 && delays.TryAdd((d.From, d.To), d), "road delay");
+                CheckpointGuard.NonNegative(d.Seconds, "road delay"); CheckpointGuard.NonNegative(d.Lost, "road delay");
+            }
+            CheckpointGuard.NonNegative(s.DelayClock, "road delay");
+            roadDelays.Clear(); foreach (var (key, d) in delays) roadDelays.Add(key, d);
+            delayClock = s.DelayClock;
             vehicles.Clear(); vehicles.AddRange(restored); nextId = s.NextId;
             membership.Clear(); foreach (var vehicle in restored) { membership.Add(vehicle.Id, vehicle); yield return 1; } MembershipVersion++;
             UseRoadPhysics = s.RoadPhysics; UseCargoStops = s.CargoStops;

@@ -18,7 +18,8 @@ namespace ForesTycoon
     internal sealed record TrafficCheckpoint(double Wait, int Blocker, double Cooldown, int RouteChanges, PassingMove Passing,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string DockWait = null);
     internal sealed record VehiclesCheckpoint(int NextId, bool RoadPhysics, bool CargoStops, VehicleCheckpoint[] Vehicles,
-        TruckPhysicsCheckpoint Physics = null);
+        TruckPhysicsCheckpoint Physics = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VehicleSystem.RoadDelay[] RoadDelays = null, double DelayClock = 0);
     internal sealed record TruckPhysicsCheckpoint(float EmptyMass, float Power, float MaxTractiveForce, float DragArea,
         float Drivetrain, float TimberDensity, float FuelPerKilowattHour, float IdleFuelPerHour, float Braking,
         float RollingAsphalt, float RollingGravel, float RollingDirt, float RoughnessRolling, RigProfile Geometry = null,

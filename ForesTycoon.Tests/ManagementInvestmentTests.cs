@@ -98,7 +98,7 @@ public sealed class ManagementInvestmentTests
         Assert.NotEqual(TruckPhase.Parked, truck.Phase);
         var loads = new List<float>();
         bool moving = false;
-        for (int i = 0; i < 1800 && world.Logistics.MillAt(195).Received < 21.999; i++) {
+        for (int i = 0; i < 2400 && world.Logistics.MillAt(195).Received < 21.999; i++) {
             if (startEmpty && i == 150) stack.Add(22, 100);
             world.Update(1d / 30);
             bool hauling = truck.Vehicle is { Transit: false, TransportState: VehicleTransportState.Hauling };

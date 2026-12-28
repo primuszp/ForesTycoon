@@ -146,7 +146,17 @@ sealed partial class VehicleSystem
     {
         p.Claimed = true;
         if (p.Bay) ClaimDestination(p);
-        if (InsideBayLine(p.At) && LeavesBay(p.Truck)) claimedBays.TryAdd(p.Tile(0), p.Truck);
+        // A rig pulling out still stands in the bay: one on its way there cannot take it over, or both wait for ever.
+        if (InsideBayLine(p.At) && LeavesBay(p.Truck) && !claimedBays.TryAdd(p.Tile(0), p.Truck) &&
+            p.At > .01 && !InsideBayLine(Inbound(claimedBays[p.Tile(0)], p.Tile(0)))) claimedBays[p.Tile(0)] = p.Truck;
+    }
+
+    /// <summary>Tiles a truck still has to drive to the bay it is heading for, 0 when it is not on its way there.</summary>
+    private static double Inbound(Vehicle v, int bay)
+    {
+        int last = v.Route.Length - 1;
+        double at = VehicleRoadRoute.Directed(v.RoutePosition, last, out int sign);
+        return !Transferring(v) && v.Kinematics?.Turning != true && v.Route[sign > 0 ? last : 0] == bay ? sign > 0 ? last - at : at : 0;
     }
 
     private void ClaimDestination(ZonePass p)
@@ -154,14 +164,7 @@ sealed partial class VehicleSystem
         int bay = p.Tile(p.Last);
         // A changing turn group can include two rigs already past the gate.
         // Resolve duplicate inbound claims in road order, not fleet order.
-        if (!claimedBays.TryAdd(bay, p.Truck)) {
-            var owner = claimedBays[bay];
-            int last = owner.Route.Length - 1;
-            double at = VehicleRoadRoute.Directed(owner.RoutePosition, last, out int sign);
-            if (!Transferring(owner) && owner.Kinematics?.Turning != true &&
-                owner.Route[sign > 0 ? last : 0] == bay && p.Last - p.At < (sign > 0 ? last - at : at))
-                claimedBays[bay] = p.Truck;
-        }
+        if (!claimedBays.TryAdd(bay, p.Truck) && p.Last - p.At < Inbound(claimedBays[bay], bay)) claimedBays[bay] = p.Truck;
     }
 
     private void FindZone(ZonePass p)

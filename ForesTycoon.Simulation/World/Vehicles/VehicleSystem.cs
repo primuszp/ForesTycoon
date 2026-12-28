@@ -132,9 +132,11 @@ namespace ForesTycoon
                     vehicle.Passing = null;
                 vehicle.TrafficWait = vehicle.TrafficReason != null && vehicle.RoutePosition <= before + 1e-5
                     ? vehicle.TrafficWait + deltaSeconds : 0;
+                ObserveRoadDelay(vehicle, before, deltaSeconds);
                 if (rigBefore != null && previousRig == vehicle.Kinematics) vehicle.PreviousRigPose = rigBefore;
                 vehicle.PreviousRoutePosition = Math.Min(before, vehicle.RoutePosition);
             }
+            SmoothRoadDelays(deltaSeconds);
         }
 
         private void UpdateVehicle(Vehicle vehicle, double deltaSeconds)

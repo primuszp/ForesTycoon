@@ -155,6 +155,13 @@ sealed partial class VehicleSystem
         }
     }
 
+    private bool CarComing(int tile)
+    {
+        foreach (var (driver, path) in sharedPaths)
+            if (driver is Forester car && Array.IndexOf(path, tile, car.PathIndex) >= 0) return true;
+        return false;
+    }
+
     // A stopped queue on the outgoing lane must not win the junction on
     // behalf of a driver who cannot enter it. Keep the other approaches open.
     private bool QueueAcrossExit(Entry entry)

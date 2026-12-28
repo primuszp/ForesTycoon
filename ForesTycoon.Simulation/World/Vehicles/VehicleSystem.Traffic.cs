@@ -240,8 +240,7 @@ sealed partial class VehicleSystem
                     // from its curb when the winner leaves by another road.
                     if (!waiting.ContainsKey(a.Truck) && waiting.TryGetValue(b.Truck, out double gate) &&
                         (b.Distance > gate + .01 || a.To != b.From && b.Distance >= JunctionLine(b.Truck) - .01)) continue;
-                    // Oncoming rigs share the centre arc until they reach the straight verge.
-                    bool bend = (a.Corner || b.Corner) && (a.From == b.To || a.To == b.From);
+                    bool bend = SharesBend(a, b);
                     if (b.Distance < -ExitLine(b.Truck, bend)) continue;
                     if (a.Distance < a.StopAt(bend) - .01) continue;
                     bool first = bend ? Ahead(b with { Distance = b.Distance - b.BendDepth },
@@ -275,12 +274,25 @@ sealed partial class VehicleSystem
                 foreach (var a in traffic[index]) {
                     double before = a.Truck.TrafficLimit;
                     if (a.From >= 0 && a.To >= 0 && a.Distance >= a.StopAt(false) - .01 && !ExitFree(a))
-                        Limit(a.Truck, a.Distance - a.StopAt(false), "A kijárat foglalt", tile);
+                        Limit(a.Truck, a.Distance - BlockedLine(a, traffic[index], tile), "A kijárat foglalt", tile);
                     changed |= a.Truck.TrafficLimit < before;
                     yield return 1;
                 }
         }
     }
+
+    // Whoever waits for its exit leaves the junction to the others, so it has to stay clear of their way through.
+    private double BlockedLine(Approach a, List<Approach> group, int tile)
+    {
+        foreach (var b in group)
+            if (a.Truck != b.Truck && b.From >= 0 && b.To >= 0 && !SameLane(a, b) && SharesBend(a, b) &&
+                b.Distance >= -ExitLine(b.Truck, true) && a.Distance >= a.StopAt(true) - .01) return a.StopAt(true);
+        // Beyond the turn line the cab has swung out of its lane, into the way of a car that is let through.
+        return a.Corner && a.Distance >= TurnLine(a.Truck) - .01 && CarComing(tile) ? TurnLine(a.Truck) : a.StopAt(false);
+    }
+
+    // Oncoming rigs share the centre arc until they reach the straight verge.
+    private static bool SharesBend(Approach a, Approach b) => (a.Corner || b.Corner) && (a.From == b.To || a.To == b.From);
 
     private static bool SameLevel(Approach a, Approach b)
     {

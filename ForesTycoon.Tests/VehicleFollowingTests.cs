@@ -157,6 +157,52 @@ public sealed class VehicleFollowingTests
     }
 
     [Fact]
+    public void ALearnedDelaySendsTrucksRoundUntilTheRoadIsFreeAgain()
+    {
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
+        foreach (var (a, b) in new[] { (34, 114), (34, 36), (36, 116), (116, 114) }) map.BuildRoadTilePath(a, b, RoadPaving.Asphalt);
+        VehicleSystem Fleet() => new(null, r => VehicleRoadRoute.Create(map, r)) { Terrain = map, Spec = GameTuning.Default.Truck };
+        var fleet = Fleet();
+        var logistics = new ForestryLogistics(map, new ForestSystem(map, new ForestStand[256])) { Vehicles = fleet };
+        bool Direct()
+        {
+            var way = new WorkResult<(int[] Path, float Cost)>();
+            SimulationWork.Complete(logistics.TruckPathWork(null, 34, 114, way));
+            return way.Value.Path.Contains(66);
+        }
+        Assert.True(Direct());
+        fleet.Restore(fleet.Capture() with { RoadDelays = [new(66, 82, 0, 300, 2)], DelayClock = 59 }, 256);
+        for (int i = 0; i < 2; i++) fleet.Update(1);
+        Assert.Equal(30, fleet.RoadDelaySeconds(66, 82));
+        Assert.Equal(0, fleet.RoadDelaySeconds(82, 66));
+        Assert.False(Direct());
+        var copy = Fleet();
+        copy.Restore(fleet.Capture(), 256);
+        for (int i = 0; i < 60 * 40; i++) { fleet.Update(1); copy.Update(1); }
+        Assert.Equal(fleet.RoadDelaySeconds(66, 82), copy.RoadDelaySeconds(66, 82));
+        Assert.True(Direct());
+        Assert.Throws<InvalidDataException>(() => copy.Restore(fleet.Capture() with { RoadDelays = [new(66, 82, double.NaN, 0, 0)] }, 256));
+    }
+
+    [Fact]
+    public void ATruckStandingInTrafficTeachesTheDelayOfItsSegment()
+    {
+        var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4);
+        int[] road = Enumerable.Range(1, 13).Select(x => x * 16 + 7).ToArray();
+        map.BuildRoadTilePath(road[0], road[^1]);
+        var fleet = new VehicleSystem(null, r => VehicleRoadRoute.Create(map, r)) { Spec = GameTuning.Default.Truck, IsJunction = _ => false };
+        var stalled = fleet.SpawnTransit(road);
+        for (int i = 0; i < 900 && stalled.RoutePosition < 6; i++) fleet.Update(1d / 30);
+        stalled.Broken = true;
+        var truck = fleet.SpawnTransit(road);
+        for (int i = 0; i < 900 && truck.TrafficWait < 2; i++) fleet.Update(1d / 30);
+        int at = (int)truck.RoutePosition;
+        var delay = Assert.Single(fleet.Capture().RoadDelays, d => d.From == road[at] && d.To == road[at + 1]);
+        Assert.True(delay.Lost >= 2, $"{delay}");
+        Assert.DoesNotContain(fleet.Capture().RoadDelays, d => d.From == road[(int)stalled.RoutePosition]);
+    }
+
+    [Fact]
     public void ANewWorldAndAProjectPredatingFollowingUseTheSameDefaultGap()
     {
         using var world = FoundationPersistenceTests.FlatWorld();

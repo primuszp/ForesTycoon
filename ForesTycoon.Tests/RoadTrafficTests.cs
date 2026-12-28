@@ -81,6 +81,58 @@ public sealed class RoadTrafficTests
     }
 
     [Theory]
+    [InlineData(true, 4, 4.26)]
+    [InlineData(false, 4.8, 5)]
+    public void ATurningTruckWaitsForItsExitBeforeItsCabSwingsOutWhenACarIsComing(bool car, double from, double to)
+    {
+        var fleet = Fleet();
+        int[] path = [.. North[..7], .. East[7..]];
+        var visitor = new Forester { Id = 1, Tile = East[0] };
+        visitor.Follow(East);
+        if (car) fleet.CarsOnRoad = () => [(visitor, 1)];
+        var queue = fleet.SpawnTransit(path);
+        queue.ReplaceRoute(path, queue.RoadRoute, 7.5);
+        queue.RouteBlocked = true;
+        var truck = fleet.SpawnTransit(path);
+        for (int i = 0; i < 900; i++) { fleet.PrepareSharedRoad(); fleet.Update(1d / 30); }
+        // The corner is the seventh tile; cars turning into this road need the room up to 1.75 tiles.
+        Assert.InRange(truck.RoutePosition, from, to);
+    }
+
+    [Fact]
+    public void AReturningTruckCannotTakeTheBayFromTheOneStillPullingOut()
+    {
+        var fleet = Fleet();
+        int[] path = [.. East[6..9].Reverse(), .. North[..6].Reverse()];
+        var returning = fleet.SpawnLogistics(path, [120], path[^1]);
+        returning.TransportState = VehicleTransportState.Returning;
+        returning.ReplaceRoute(path, returning.RoadRoute, 2 * (path.Length - 1) - 3.2);
+        var leaving = fleet.SpawnLogistics(path, [120], path[^1]);
+        leaving.Load(10);
+        leaving.TransportState = VehicleTransportState.Hauling;
+        leaving.ReplaceRoute(path, leaving.RoadRoute, 1.4);
+        fleet.Update(1d / 30);
+        Assert.False(leaving.DockQueued, leaving.TrafficReason);
+    }
+
+    [Theory]
+    [InlineData(3, true)]
+    [InlineData(7.5, false)]
+    public void TheBayStaysClosedOnlyUntilTheLastTruckHasPassedTheBendBehindIt(double position, bool closed)
+    {
+        var fleet = Fleet();
+        // The bend is four tiles from the bay and five from the mill.
+        int[] path = [.. North[2..7], .. East[7..12]];
+        var ahead = fleet.SpawnLogistics(path, [88], path[^1]);
+        ahead.Load(10);
+        ahead.TransportState = VehicleTransportState.Hauling;
+        ahead.ReplaceRoute(path, ahead.RoadRoute, position);
+        var next = fleet.SpawnLogistics(path, [88], path[^1]);
+        fleet.Update(1d / 30);
+        Assert.Equal(closed, next.DockQueued);
+    }
+
+    [Theory]
     [InlineData(true, 4.05)]
     [InlineData(false, 4.05)]
     [InlineData(true, .275)]

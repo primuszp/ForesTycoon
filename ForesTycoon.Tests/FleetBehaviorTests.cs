@@ -118,8 +118,11 @@ public partial class FleetTests
         s.Map.BuildRoadTilePath(162, 161, RoadPaving.Macadam);
         s.Map.BuildRoadTilePath(161, 193, RoadPaving.Macadam);
         s.Map.BuildRoadTilePath(193, 194, RoadPaving.Macadam);
-        Run(s, 40);
+        double left = 40;
+        // The way back may use the short road again: the stopped truck stands in the other lane.
+        for (; left > 0 && v.TransportState == VehicleTransportState.Hauling; left -= 1d / 30) Run(s, 1d / 30);
         Assert.Contains(177, v.Route);
+        Run(s, left);
         Assert.True(s.Logistics.Mills[0].Received > 0, $"{v.RoutePosition} {v.TrafficReason} at {v.TrafficTile} {v.SteeringBlockedReason} {v.TransportState} {string.Join("/", v.Route)}");
         Assert.Equal(4, s.Logistics.Mills[0].Received, 3);
         Assert.Equal(100, s.Logistics.Income, 3);

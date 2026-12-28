@@ -160,8 +160,10 @@ partial class ForestryLogistics
         return delayed;
     }
 
-    private static float ApproachCost(float cost, HashSet<int> delayed, int tile) =>
-        delayed?.Contains(tile) == true ? cost * (1 + 2 * (float)VehicleSystem.BendClearance) : cost;
+    // Lost seconds count as so many more nominal segments, whatever unit the authored cost has.
+    private float ApproachCost(float cost, HashSet<int> delayed, int from, int tile) =>
+        cost * (1 + (delayed?.Contains(tile) == true ? 2 * (float)VehicleSystem.BendClearance : 0)
+            + (float)((Vehicles?.RoadDelaySeconds(from, tile) ?? 0) * VehicleSystem.NominalPace));
 
     private bool CargoRouting => Behaviors is WorldBehaviorPolicy p ? p.TruckCargoRouting : Behaviors != null;
     private bool CheckAccess => Behaviors is WorldBehaviorPolicy p ? p.TruckAccessRules : Behaviors != null;
@@ -314,6 +316,13 @@ partial class ForestryLogistics
                     foreach (int unit in RerouteTruckWork(truck, delayedTile)) yield return unit;
                 }
             }
+            // Before leaving the bay any way out is still open, so the learned delays may choose another one.
+            if (!vehicle.Transit && vehicle.DetourCooldown <= 0 && vehicle.Route.Length > 1 &&
+                vehicle.RoutePosition % (vehicle.Route.Length - 1) == 0 &&
+                vehicle.Kinematics?.Turning != true && vehicle.TransportState is VehicleTransportState.Hauling or VehicleTransportState.Returning) {
+                vehicle.DetourCooldown = 10;
+                foreach (int unit in RerouteTruckWork(truck)) yield return unit;
+            }
             yield break;
         }
         vehicle.RouteBlocked = true; vehicle.Hold();
@@ -347,7 +356,7 @@ partial class ForestryLogistics
                 return float.PositiveInfinity;
             float cost = RouteCost("truck", truck.Id, vehicle.CargoAmount, vehicle.CargoCapacity, a, b, unused);
             if (!float.IsFinite(cost)) return cost;
-            return (b == delayedTile ? cost * delay : ApproachCost(cost, delayed, b))
+            return (b == delayedTile ? cost * delay : ApproachCost(cost, delayed, a, b))
                 + (targets.Count > 1 && targets.Contains(b) ? AccessCost(truck, b, cost) : 0);
         }
         foreach (int unit in terrain.FindNetworkPathWork(new HashSet<int> { next }, new HashSet<int>(targets), ahead, Score))
