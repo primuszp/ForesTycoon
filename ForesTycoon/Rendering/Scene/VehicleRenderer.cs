@@ -49,7 +49,7 @@ namespace ForesTycoon
                 foreach (Vehicle vehicle in vehicles.Vehicles)
                 {
                     // A dispatch queue at a bay is represented by its count, not stacked truck meshes.
-                    if (vehicle.AtDepotGate || vehicle.FleetOwner?.Parking == true || vehicle.DockQueued && vehicle.TrafficReason != null) continue;
+                    if (vehicle.AtDepotGate || vehicle.FleetOwner?.Parking == true || vehicle.Traffic is { DockQueued: true, Reason: not null }) continue;
                     var mesh = ModelFor(vehicle.SavedBody, state.Model, ref state.Rigid);
                     float scale = mesh.Geometry.DisplayScale(vehicle.SavedBody);
                     var cargo = frame == null ? TruckLoad.Capture(vehicle) :

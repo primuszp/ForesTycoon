@@ -22,7 +22,7 @@ internal static class DepotPanel
                     if (t.Vehicle is not {} v) continue;
                     string state = t.HomeRequested ? "Hazahívva" : v.Broken ? "Javításra vár" :
                         v.RouteBlocked ? "Nincs járható út" : l.TruckHeld(t) ? "Vezérlő tartja" :
-                        RuntimeHud.TrafficStatus(v) is { } traffic ? (v.TrafficWait > 0 ? $"{traffic} · {v.TrafficWait:0} s" : traffic) :
+                        RuntimeHud.TrafficStatus(v) is { } traffic ? (v.Traffic.Wait > 0 ? $"{traffic} · {v.Traffic.Wait:0} s" : traffic) :
                         t.YieldingBay ? "Helyet ad az utánpótlásnak" : t.Phase == TruckPhase.ToWork ? "A rakodóhoz tart" : v.TransportState switch {
                             VehicleTransportState.Returning => "Visszaút", VehicleTransportState.Unloading => "Lerakodik",
                             VehicleTransportState.Hauling => "Szállít", VehicleTransportState.Loading => "Rakodik",
@@ -31,11 +31,11 @@ internal static class DepotPanel
                     ImGui.PushID(t.Id);
                     ImGui.TextWrapped($"#{t.Id} · {state} · {v.CargoAmount:0.##} m³");
                     if (v.RouteChanges > 0) ImGui.TextDisabled($"Útvonalváltások · {v.RouteChanges}");
-                    if (v.RoadDelay)
-                        ImGui.TextWrapped($"Fennakadás a(z) #{v.TrafficTile} csempén. Ellenőrizd a kerülőutat vagy a burkolatot.");
+                    if (v.Traffic.RoadDelay)
+                        ImGui.TextWrapped($"Fennakadás a(z) #{v.Traffic.Tile} csempén. Ellenőrizd a kerülőutat vagy a burkolatot.");
                     if (focus != null && ImGui.SmallButton("Térképen")) {
                         v.GetSegment(v.RoutePosition, out int from, out int to, out float fraction);
-                        focus(v.TrafficWait > 0 && v.TrafficTile >= 0 ? v.TrafficTile : fraction < .5f ? from : to);
+                        focus(v.Traffic.Wait > 0 && v.Traffic.Tile >= 0 ? v.Traffic.Tile : fraction < .5f ? from : to);
                     }
                     if (!t.HomeRequested) {
                         if (focus != null) ImGui.SameLine();

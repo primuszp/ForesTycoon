@@ -26,7 +26,7 @@ internal readonly record struct RuntimeHud(float DockCentre, float DockWidth, fl
 
     internal static string TrafficStatus(Vehicle vehicle)
     {
-        if (vehicle.TrafficWait > 0 && vehicle.TrafficReason != null) return vehicle.TrafficReason;
+        if (vehicle.Traffic is { Wait: > 0, Reason: { } reason }) return reason;
         if (vehicle.Correction != null) return vehicle.CurrentSpeed > 0 ? "Visszatér a nyomvonalra" : "Szabad helyre vár a manőverhez";
         if (vehicle.SteeringBlockedReason != null) return "Nem fér el a kanyarban";
         return (vehicle.Passing ?? vehicle.Aside) != null ? "Álló járművet kerül" : null;

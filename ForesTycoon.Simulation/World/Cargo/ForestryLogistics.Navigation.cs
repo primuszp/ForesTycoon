@@ -365,9 +365,12 @@ partial class ForestryLogistics
         // Replanning from the bay and compulsory detours around a closure remain possible.
         if (delayedTile >= 0 && !vehicle.RouteBlocked && last > 0 && vehicle.RoutePosition % last > .01) {
             double distance = Math.Abs(index - at);
-            for (int i = 1; i < ahead.Value.Path.Length && distance < VehicleSystem.BendClearance; i++, distance++) {
+            for (int i = 1; distance < VehicleSystem.BendClearance; i++, distance++) {
                 int old = index + sign * i;
-                if (old < 0 || old > last || vehicle.Route[old] != ahead.Value.Path[i]) yield break;
+                bool ends = old < 0 || old > last;
+                // Stopping at a nearer bay changes the exit as well.
+                if (ends != i >= ahead.Value.Path.Length || !ends && vehicle.Route[old] != ahead.Value.Path[i]) yield break;
+                if (ends) break;
             }
         }
         var active = new List<int>(); if (between) active.Add(from);

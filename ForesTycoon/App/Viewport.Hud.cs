@@ -87,8 +87,8 @@ namespace ForesTycoon
             // A held-up truck shows where and why on the ground itself; one label a tile.
             var delays = new System.Collections.Generic.HashSet<int>();
             foreach (var truck in world.Logistics.Trucks)
-                if (truck.Vehicle is { RoadDelay: true } held && delays.Add(held.TrafficTile))
-                    PlaceWorldLabel(held.TrafficTile, $"Fennakadás · {held.TrafficReason ?? "áll a forgalom"} · {held.TrafficWait:0} s", SelectionStyle.Amber, out _);
+                if (truck.Vehicle?.Traffic is { RoadDelay: true } held && delays.Add(held.Tile))
+                    PlaceWorldLabel(held.Tile, $"Fennakadás · {held.Reason ?? "áll a forgalom"} · {held.Wait:0} s", SelectionStyle.Amber, out _);
             DrawStackLabels();
             DrawConfirmations();
             DrawForestryWindow();
@@ -778,7 +778,7 @@ namespace ForesTycoon
             {
                 _ when truck.Manoeuvring || vehicle != null && RuntimeHud.TrafficStatus(vehicle) != null => VehicleStatus(vehicle),
                 TruckPhase.Parked => (ParkingStatus(world.Logistics.ParkingBay(truck)), HudTheme.Muted),
-                TruckPhase.ToWork when vehicle?.AtDepotGate == true => (vehicle.TrafficReason ?? "kiállásra vár", HudTheme.AmberAccent),
+                TruckPhase.ToWork when vehicle?.AtDepotGate == true => (vehicle.Traffic.Reason ?? "kiállásra vár", HudTheme.AmberAccent),
                 TruckPhase.ToWork => ("úton a rakodóhoz", HudTheme.Info),
                 TruckPhase.ToHome => ("hazafelé tart", HudTheme.Muted),
                 _ => truck.HomeRequested ? ("hazahívva: leadja a rakományt", HudTheme.AmberAccent) : VehicleStatus(vehicle)
@@ -833,10 +833,10 @@ namespace ForesTycoon
         private (string, NVec4) VehicleStatus(Vehicle vehicle)
         {
             if (vehicle.RouteBlocked) return ("Útkapcsolatra vár", HudTheme.Bad);
-            if (vehicle.YardBlocked) return (vehicle.TrafficReason, HudTheme.AmberAccent);
+            if (vehicle.Traffic.YardBlocked) return (vehicle.Traffic.Reason, HudTheme.AmberAccent);
             if (vehicle.FleetOwner is { Manoeuvring: true } truck) return (truck.Home.Move.Status, HudTheme.Info);
             if (RuntimeHud.TrafficStatus(vehicle) is { } traffic)
-                return (traffic, vehicle.TrafficWait > 0 ? HudTheme.AmberAccent : HudTheme.Info);
+                return (traffic, vehicle.Traffic.Wait > 0 ? HudTheme.AmberAccent : HudTheme.Info);
             return vehicle.TransportState switch
             {
                 VehicleTransportState.Waiting => (WaitReason(vehicle), HudTheme.AmberAccent),

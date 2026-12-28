@@ -34,8 +34,8 @@ namespace ForesTycoon
         {
             Dictionary<int, float> active = null;
             foreach (var (tile, arm) in barriers)
-                if (arm.Now > 0 && terrain.IsRoadTile(tile) && terrain.IsRail(tile))
-                    (active ??= new())[tile] = arm.Now;
+                if (arm > 0 && terrain.IsRoadTile(tile) && terrain.IsRail(tile))
+                    (active ??= new())[tile] = arm;
             return active;
         }
 
@@ -281,7 +281,7 @@ namespace ForesTycoon
             if (s.BarrierArms != null) foreach (var (tile, arm) in s.BarrierArms) {
                 CheckpointGuard.Require(terrain.IsValidTileId(tile) && terrain.IsRoadTile(tile) && terrain.IsRail(tile), "level crossing");
                 CheckpointGuard.Unit(arm, "barrier arm");
-                barriers[tile] = (arm, arm);
+                barriers[tile] = arm;
             }
             CloseCrossings();
             RestoreOffices(s.ForestryOffices);

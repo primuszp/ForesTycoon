@@ -121,7 +121,8 @@ Mérések a szomszédos kapuk javítása előtti kódhoz képest:
 | Udvarban várakozó kamionok összesen | 3643 s | 4810 s |
 | 60 másodpercnél hosszabb megállások száma | 56 | 59 |
 
-A végleges elakadások tehát megszűntek és több fa ér célba, de a hosszú megállások száma nem csökkent.
+Ezeken a pályákon a végleges elakadások megszűntek és több fa ér célba, de a hosszú megállások száma nem csökkent.
+A bővített pályán maradtak elakadások, ezeket a következő fejezet tárgyalja.
 
 A megmaradt leghosszabb várakozások az udvaron vannak:
 
@@ -129,3 +130,80 @@ A megmaradt leghosszabb várakozások az udvaron vannak:
 - Az 1850-es és az 1914-es kapu szomszédos, ezért egyszerre csak az egyiknél lehet be- vagy kiállni. Az ott végzett szerelvény akár 165 másodpercig is várhat, amíg két-három másik sorra kerül.
 
 Két szélesebb változatot is kipróbáltunk az utolsó javításhoz, amely minden érkező megállóvonalát a szegélyhez tette. Mindkettő végleges elakadást okozott a 800-as csomópontnál, ezért csak a már álló szerelvényre vonatkozik a szabály.
+
+## Elakadások a bővített pályán, hirtelen fékezés és mentés
+
+A bővített pálya hosszú futásai (6–28 autó, 108 000 lépés) megmutatták, hogy az előző javítások után is maradtak
+percekig vagy végleg tartó elakadások. A javítások mintája az A/B Street („csak az hajthat be, aki ki is tud jönni”) és a SUMO
+(`keepClear`, illetve aki már nem tud megállni, annak az engedélye nem vonható vissza).
+
+| Ok | Javítás | Teszt |
+|---|---|---|
+| A kapuban álló, el sem indult szerelvény lefoglalta a túlsó rakodó megközelítését, és ezzel azt tartotta fel, akire várt. | `ReserveRoadSpace`: az udvarban várakozó nem foglal megközelítést. | `NoMillWaitsLongForTimberOnTheCrowdedExpandedTrack` |
+| A kiállásában akadályozott szerelvény megtartotta a csomópontot, amelyre az útjában álló kamion várt. | `DepartureHeld`: akit az előző lépésben a kapuban tartottak, az úton lévők után kap engedélyt. | ugyanaz |
+| Két szerelvény kölcsönösen megállította egymást, mert a kapuba visszaküldött a kisebb azonosítójú számára még úton lévőnek számított. | `CheckClearance`: előbb minden kiállás eldől, utána jönnek a térközök. | ugyanaz |
+| A kapuban parkoló, engedély nélküli kamion foglalta a csomópont mögötti szabad helyet. | `CanPass`: amíg nincs engedélye, nem számít az úton állónak. | ugyanaz |
+| A torlódás miatti áttervezés egy közelebbi kapuhoz irányította a már kanyarodó kamiont. | `RerouteTruckWork`: a közelebbi megállás is a kijárat megváltoztatása. | ugyanaz |
+| A telephelyről kihajtó a kapu előtt már elhaladó elé állt. | `Passing`: a kihajtó megvárja, aki a kapu mezőjét elérte. | `ATruckLeavesTheDepotOnlyBehindTrafficAlreadyPassingTheGate` |
+| A csomópont engedélyét fékúton belül is vissza lehetett vonni, ezért a kamion egyetlen lépés alatt megállt. | `CannotStop`: aki teljes fékezéssel sem áll meg a vonalnál, megtartja az engedélyét. | `ATruckTooFastToStopKeepsItsWayThroughTheJunction` |
+| A szolgálati autó a kamion mozgás előtti méreteivel számolt, betöltés után viszont a frissekkel, ezért a mentett játék lassan eltért. | `Vehicle.Update`: mozgáskor a tárolt méret érvényét veszti. | `ServiceCarsMeasureTheRigWhereItStandsAfterItsMove` |
+
+| Mérés | Két javítási kör előtt | Az első kör után | Most |
+|---|---:|---:|---:|
+| Bővített pálya, 16 futás, leszállított fa | 24 505 m³ | 24 866 m³ | 29 575 m³ |
+| Ugyanitt: szakasz, amelyben egy üzem nem kapott fát | 16 | 35 | 7 |
+| Ugyanitt: futás 600 s-nál hosszabb állással | 10 / 16 | 14 / 16 | 5 / 16 |
+| Ugyanitt: leghosszabb állás | 3274 s | 3338 s | 970 s |
+| Zsúfolt pálya, 12–21 autó hat futása, leszállított fa | 8795 m³ | 10 340 m³ | 11 283 m³ |
+| Vegyes birtok, 10 800 lépés, leszállított fa | 2910,8 m³ | 3143,1 m³ | 3115,0 m³ |
+| Vegyes birtok, leghosszabb megállás | 348,8 s | 273,3 s | 294,5 s |
+| Vegyes birtok, járművek érintkezése | 0 | 0 | 0 |
+| 3 m/s-nál gyorsabbról egy lépés alatt nullára álló kamion (7350 lépés) | – | 46 | 15 |
+
+Az állások mindhárom oszlopban a telephely kapujában várakozók nélkül értendők.
+
+Négy különböző lépésnél mentve a betöltött és a megszakítás nélküli futás 1700 lépésen át minden vizsgált járműadatban azonos.
+
+Ami nem javult:
+
+- A birtokon öt indítás átlagában az úton várakozás 8387-ről 5197 másodpercre csökkent, az udvari viszont 4810-ről
+  10 130-ra nőtt (ezt a következő szakasz részben javítja). A kamionok a kapuban várnak, nem az úton; a leszállított fa gyakorlatilag azonos (2626 m³).
+- A járművek számítási ideje 48 kamionnal és 26 autóval lépésenként 6,1-ről 7,6–8,6 ms-ra nőtt.
+- A maradék 15 hirtelen megállás többféle: késői elsőbbségadás, foglalttá váló kijárat, szolgálati autó és a kapuban
+  megforduló vagy rakodó szerelvény. A térközfigyelés fékútig nyújtása ezek egy részét megszüntette, de a zsúfolt
+  pályán újra elakadásokat okozott, ezért kimaradt.
+
+Kipróbált és elvetett: a kiállásra két percnél tovább várók visszasorolása a rendes sorrendbe (26 467 m³ a bővített pályán).
+A `RemoteReturnsLeaveRoomForOlderLoadsOnTheExpandedTrack` referenciapróbája 1800 helyett 14 400 lépést mér, 1200 m³-es
+küszöbbel: négy perc alatt egy félig lerakott rakomány is eldöntötte az eredményt.
+
+## Szomszédos üzemkapuk és körbevárás
+
+- A szomszédos kapuban legalább 60 másodperce visszatartott üres szerelvény a következő rakomány előtt megy
+  (`OverdueNextDoor`), ha legalább annyit várt, mint a rakomány.
+- A csomópontot megkapó kamion visszaadja az engedélyt, ha olyan autóra vár, amely maga is másra vár (`Yielding`).
+  E nélkül az első szabály egy indításban 472 másodperces körbevárást okozott.
+
+| Birtok, tíz indítás átlaga (9000 lépés) | Előtte | Utána |
+|---|---:|---:|
+| Leszállított fa | 2643 m³ | 2680 m³ |
+| Várakozás az udvarban | 10 145 s | 8649 s |
+| Várakozás az úton | 5138 s | 5738 s |
+| A megállások 95%-a ennél rövidebb | 113,7 s | 92,8 s |
+| Leghosszabb megállás, indításonként | 259–272 s | 225–383 s |
+
+Az úton várakozás és a legrosszabb indítás leghosszabb megállása tehát romlott. A bővített pálya eredménye változatlan.
+Elvetett változat: a szegélynél visszatartott szerelvény ne számítson bent állónak; két indítást 336 és 780 másodpercre rontott.
+
+## Villogás és akadozó mozgás a képernyőn
+
+Egy szimulációs lépés több képkocka alatt készül el. A rajz és a feliratok csak kész lépés állapotát olvashatják.
+
+| Ok | Javítás |
+|---|---|
+| A forgalmi állapot a lépés elején törlődik, ezért a kamion és a felirat több képkockára eltűnt vagy megjelent. | `Vehicle.Traffic`: a lépés végén közzétett állapot. |
+| A daru, a vonat, a sorompó, az állatok és a telephelyi mozgás a késő lépésnél megállt, majd ugrott. | `Presented<T>`: egy lépéssel késleltetett, folyamatos mozgás; a darunál a mozgás a késő lépés alatt is folytatódik. |
+| Az udvarból induló kamion az udvari várakozása miatt egy pillanatra „Fennakadás” feliratot kapott. | A felirathoz csak az úton töltött várakozás számít. |
+
+Mérés a játék tempójában, 40 másodpercen át, 60 képkockával: a lépésen belüli eltűnések és feliratváltások száma nulla.
+3000 lépés alatt az egy másodpercnél rövidebb feliratok száma 60-ról 2-re csökkent.

@@ -85,13 +85,29 @@ namespace ForesTycoon
         internal (double Front, double Rear)? TrafficExtents;
         private double followingSeconds, followingStart;
         internal bool DockQueued;
+        /// <summary>Whether it was kept in its bay in the last step. Whoever is on the road goes first: it may be what is in the way.</summary>
+        internal bool DepartureHeld;
         // A departure has a route before it has physically entered the road.
         internal bool AtDepotGate => FleetOwner?.Phase == TruckPhase.ToWork && Transit && !TransitArrived && RoutePosition == 0;
         internal bool RoadDelay => TrafficWait >= 5 && Passing == null && TrafficTile >= 0 && !DockQueued &&
             (!LocalCargo || TrafficTile != Route[0] && TrafficTile != Route[^1]);
 
+        private TrafficView? shownTraffic;
+        private TrafficView LiveTraffic => new(TrafficReason, TrafficTile, TrafficWait, DockQueued, YardBlocked, RoadDelay);
+        /// <summary>The traffic state of the last complete tick: the only one drawing and the panels may read.</summary>
+        internal TrafficView Traffic => shownTraffic ?? LiveTraffic;
+        // Time already waited in the yard is no road delay: the label flashed up just as the truck pulled out.
+        private double yardWait;
+        internal void PublishTraffic()
+        {
+            if (DockQueued) yardWait = TrafficWait;
+            else if (TrafficWait < yardWait) yardWait = 0;
+            shownTraffic = LiveTraffic with { RoadDelay = RoadDelay && TrafficWait - yardWait >= 5 };
+        }
+
         internal void BeginTrafficStep()
         {
+            DepartureHeld = DockQueued && TrafficReason != null;
             TrafficLimit = double.PositiveInfinity;
             TrafficTile = BlockingVehicle = -1;
             TrafficReason = null;
@@ -182,6 +198,7 @@ namespace ForesTycoon
             if (RoadRoute == null || Spec.Geometry == null || Route.Length < 2) { UpdateLongitudinal(deltaSeconds); return; }
             if (!double.IsFinite(deltaSeconds) || deltaSeconds < 0) throw new ArgumentOutOfRangeException(nameof(deltaSeconds));
             if (TrafficLimit <= RoutePosition + 1e-5) { Hold(); return; }
+            TrafficExtents = null; // The rig bends as it moves, and service cars measure it before the next traffic step.
             double before = RoutePosition, distanceBefore = Distance;
             EnsureSteeringDriver();
             var model = BodyGeometry;

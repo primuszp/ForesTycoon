@@ -476,7 +476,7 @@ namespace ForesTycoon
                 }
             }
             float tile = terrain.Map.TileWidth;
-            float poseAlpha = alpha; alpha = Math.Clamp(alpha, 0, 1);
+            float workAlpha = alpha; alpha = Math.Clamp(alpha, 0, 1);
             foreach (var machine in logistics.Machines)
             {
                 var work = machine.WorkPresentation.Current ?? WorkAnimationSample.Capture(machine, logistics);
@@ -492,7 +492,7 @@ namespace ForesTycoon
                 if (machine.InYard && bay < 0) continue;
                 bool inBay = bay >= 0;
                 var visualRig = inBay || machine.Kinematics == null ? null :
-                    machine.Presentation.Sample(poseAlpha) ?? machine.Kinematics.Interpolated(machine.PreviousRigPose, alpha);
+                    machine.Presentation.Sample(workAlpha) ?? machine.Kinematics.Interpolated(machine.PreviousRigPose, alpha);
                 var model = models[machine.Skidder ? SkidderModel : (int)machine.Kind];
                 var displayPose = visualRig == null ? null : new RigVisualPose(visualRig, machine.Skidder
                     ? RigVisualPose.MetreScale : Appearance(visualRig, VehicleGeometryProfiles.MachineBinding(machine.Tuning, machine.Kind), model));
@@ -525,7 +525,7 @@ namespace ForesTycoon
                     if (leaving || returning) {
                         // The end segment already leads into the yard. Join it to the low-speed turn at the gate.
                         TrySample(terrain.Map, machine.Path, gate, out var entry, out var tangent);
-                        float clock = home.Move.Machine == machine.Id ? home.Sample(alpha) : 0;
+                        float clock = home.Move.Machine == machine.Id ? home.Sample(workAlpha) : 0;
                         float leg = (float)(returning ? (position - gate) / (machine.Path.Length - 1 - gate) : position / gate);
                         float progress = returning ? (float)DepotMove.Stop * leg + (1 - (float)DepotMove.Stop) * clock
                             : position > 0 ? .55f + .45f * leg : .55f * clock;
@@ -575,7 +575,7 @@ namespace ForesTycoon
                 bool useModel = model != null;
                 if (useModel)
                     DrawModel(model, machine, position, placement, trailer, articulation, settings, terrain, work, displayPose,
-                        machine.WorkPresentation.Sample(machine.WorkTime, alpha), profile);
+                        machine.WorkPresentation.Sample(machine.WorkTime, workAlpha), profile);
                 else {
                     DrawStandIn(machine, placement, trailer);
                     if (work.State == ForestMachineState.Felling && work.ProcessorStem is { } stem)
@@ -584,7 +584,7 @@ namespace ForesTycoon
                     if ((work.ProcessorDrop || work.WorkingCrane)
                         && (profile.ActorAnimations[cue].Enabled || work.Held))
                         DrawCraneTransfer(null, machine, placement, trailer, terrain, work,
-                            ActorAnimationEvents.Time(profile, cue, machine.WorkPresentation.Sample(machine.WorkTime, alpha)));
+                            ActorAnimationEvents.Time(profile, cue, machine.WorkPresentation.Sample(machine.WorkTime, workAlpha)));
                 }
                 if (visualRig != null && (!useModel || model.Wheels.Length == 0)) RigRenderer.Wheels(visualRig, terrain.Map, displayPose, machine.Skidder ? 1 : int.MaxValue, animationScale: ActorAnimationEvents.Time(profile, ActorAnimationEvents.Wheels(machine.Kind), 1));
                 if (machine.Upkeep.Broken) BreakdownSign(placement.Row3.Xyz, (float)machine.Upkeep.RepairLeft);

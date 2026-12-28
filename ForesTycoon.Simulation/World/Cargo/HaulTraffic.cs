@@ -33,7 +33,7 @@ internal sealed class HaulTraffic
     private ulong? upgradeRevision;
 
     internal bool Includes(FleetTruck t) => Source != null && t?.Source == Source && t.OnHaul && t.Destination == Target;
-    internal static bool Queued(Vehicle v) => v is { TrafficWait: > 0, TrafficReason: not null, Broken: false, RouteBlocked: false };
+    internal static bool Queued(Vehicle v) => v is { Traffic: { Wait: > 0, Reason: not null }, Broken: false, RouteBlocked: false };
 
     internal void Select(ForestryLogistics logistics, FleetTruck truck)
     {

@@ -337,16 +337,22 @@ sealed partial class VehicleSystem
         return true;
     }
 
+    private readonly HashSet<Vehicle> turningFirst = new();
+
     private IEnumerable<int> CheckClearance(double dt)
     {
+        // Settle every departure first. A rig sent back to its bay must not hold up the one it waits for.
+        turningFirst.Clear();
         foreach (var v in vehicles) {
             ProtectManoeuvre(v, dt);
-            bool turnsFirst = ProtectTurn(v, dt);
+            if (ProtectTurn(v, dt)) turningFirst.Add(v);
+        }
+        foreach (var v in vehicles) {
             if (v.Correction != null && OnRoad(v)) { ProtectCorrection(v, dt); continue; }
             if (v.Kinematics?.Turning == true || !OnRoad(v) || v.Broken || v.RouteBlocked || Transferring(v) || v.TrafficLimit <= v.RoutePosition) continue;
             CheckCarClearance(v, dt);
             // Sliding the unturned rig along its route would hit traffic that the real arc misses.
-            if (turnsFirst) continue;
+            if (turningFirst.Contains(v)) continue;
             foreach (var other in vehicles) {
                 if (other == v || !OnRoad(other)) continue;
                 if ((other.Kinematics.Units[0].Axle - v.Kinematics.Units[0].Axle).Length > (4 + v.CurrentSpeed * dt) * v.MetresPerTile) continue;

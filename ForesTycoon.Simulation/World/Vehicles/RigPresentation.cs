@@ -109,9 +109,32 @@ internal sealed class WorkAnimationPresentation
         if (current is not { } now) return fallback;
         var before = previous.Value;
         double start = before.State == now.State && before.Time <= now.Time ? before.Time : 0;
-        return start + (now.Time - start) * System.Math.Clamp(alpha, 0, 1);
+        // A tick is finished frames after it is due. Work goes on meanwhile; TransferPhase holds it at an inventory boundary.
+        return start + (now.Time - start) * System.Math.Clamp(alpha, 0, 2);
     }
 }
+
+/// <summary>Values of the last complete ticks, for everything that moves without a rig. Drawn one tick behind, like the road.</summary>
+internal sealed class Presented<T>
+{
+    private T older, previous, current;
+    internal bool Published { get; private set; }
+    internal void Publish(T next)
+    {
+        older = Published ? previous : next;
+        previous = Published ? current : next;
+        current = next;
+        Published = true;
+    }
+    internal (T From, T To, float Amount) At(float alpha)
+    {
+        alpha = RigPresentation.RoadAlpha(alpha);
+        return alpha < 0 ? (older, previous, alpha + 1) : (previous, current, alpha);
+    }
+}
+
+/// <summary>What the player is told about a truck in traffic. The planner clears and rebuilds the live fields inside every tick.</summary>
+internal readonly record struct TrafficView(string Reason, int Tile, double Wait, bool DockQueued, bool YardBlocked, bool RoadDelay);
 
 /// <summary>Only complete world ticks become visible. Cooperative, unfinished motion never leaks into interpolation.</summary>
 internal sealed class RigPresentation

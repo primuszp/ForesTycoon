@@ -86,6 +86,18 @@ sealed partial class VehicleSystem
         return false;
     }
 
+    // A gate can open straight onto a bend or junction. Whoever has entered it clears it first.
+    private static bool Passing(Vehicle lead, int gate)
+    {
+        int last = lead.Route.Length - 1;
+        if (last == 0 || lead.RoadRoute == null || lead.TransitArrived || lead.AtDepotGate || lead.DockQueued || Transferring(lead)) return false;
+        double at = VehicleRoadRoute.Directed(lead.RoutePosition, last, out int sign);
+        for (int i = 0; i <= last; i++)
+            if (lead.Route[i] == gate && (i - at) * sign is var d && d > -ExitLine(lead) &&
+                d < (lead.CurrentSpeed < .001 ? JunctionLine(lead) : BendClearance) - .01) return true;
+        return false;
+    }
+
     private static bool BlocksDeparture(Vehicle truck, Vehicle lead)
     {
         if (truck == lead || lead.FleetOwner?.Home != truck.FleetOwner.Home) return false;
@@ -119,7 +131,7 @@ sealed partial class VehicleSystem
         foreach (var v in vehicles) {
             if (!v.AtDepotGate) continue;
             foreach (var lead in vehicles) {
-                if (!BlocksDeparture(v, lead)) continue;
+                if (!BlocksDeparture(v, lead) && !Passing(lead, v.Route[0])) continue;
                 v.DockQueued = true;
                 Limit(v, 0, "A telephely kijáratára vár", v.Route[0], lead);
                 break;
@@ -182,7 +194,7 @@ sealed partial class VehicleSystem
                     if (a.Truck.Passing?.Obstacle == b.Truck.Id) continue;
                     // A driver still waiting on the apron is not a leader on the through lane.
                     if (LeavesBay(b.Truck) && b.Truck.RoutePosition % (b.Truck.Route.Length - 1) == 0 &&
-                        waiting.ContainsKey(b.Truck) && b.Truck.TrafficLimit <= b.Truck.RoutePosition && !b.Truck.Broken && !b.Truck.RouteBlocked) continue;
+                        (b.Truck.DepartureHeld || waiting.ContainsKey(b.Truck) && b.Truck.TrafficLimit <= b.Truck.RoutePosition) && !b.Truck.Broken && !b.Truck.RouteBlocked) continue;
                     // A rig waiting on the side road does not hold up the one let through before it.
                     if (!waiting.ContainsKey(a.Truck) && waiting.TryGetValue(b.Truck, out double zone) && b.Distance > zone - 1e-6) continue;
                     double gap = a.Distance - b.Distance;

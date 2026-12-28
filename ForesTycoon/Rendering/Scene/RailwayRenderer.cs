@@ -57,7 +57,7 @@ internal sealed class RailwayRenderer : IDisposable
             var (_, track, stations) = tracks[++i];
             for (int t = 0; t < line.Tiles.Length; t++)
                 if (terrain.Map.IsRoadTile(line.Tiles[t]) && crossings.Add(line.Tiles[t]))
-                    Barriers(track.Crossing(t), logistics.BarrierClosure(line.Tiles[t], alpha), logistics.CrossingClosed(line.Tiles[t]),
+                    Barriers(track.Crossing(t), logistics.ShownBarrier(line.Tiles[t], alpha), logistics.CrossingClosed(line.Tiles[t]),
                         seconds, terrain.TileWidth, terrain.Map.GetRoadPaving(line.Tiles[t]));
             stations?.DrawArray();
             if (showShed && line.From >= 0) shed.Draw(Matrix4.CreateScale(1, 1, 1.65f) * track.Shed, settings);
@@ -68,7 +68,8 @@ internal sealed class RailwayRenderer : IDisposable
                 : line.Supply switch { IndustrySupply.Coal or IndustrySupply.Kaolin => gondola, IndustrySupply.Chemicals => tank, _ => null };
             car ??= bulk ?? (textured ? wagon : null);
             float requested = locomotive != null || car != null ? BoughtStretch : 1;
-            var (front, rear) = track.Train(line.Motion.At(alpha), requested);
+            var (from, to, amount) = line.ShownPosition.At(alpha);
+            var (front, rear) = track.Train(line.ShownPosition.Published ? from + (to - from) * amount : line.Motion.At(alpha), requested);
             if (line.WagonSpring is { } spring)
                 rear = rear with { Body = rear.Body * Matrix4.CreateTranslation(0, 0, (float)spring.Offset * WorldScale.MetresToWorld) };
             float stretch = front.Stretch;

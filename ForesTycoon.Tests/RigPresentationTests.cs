@@ -8,7 +8,8 @@ public class RigPresentationTests
         var work = new WorkAnimationPresentation();
         work.Publish(new(1, ForestMachineState.Loading)); work.Publish(new(2, ForestMachineState.Loading));
         Assert.Equal(1.5, work.Sample(2.8, .5f));
-        Assert.Equal(2, work.Sample(2.8, 2));
+        Assert.Equal(2.5, work.Sample(2.8, 1.5f)); // the next tick is late: the arm does not stop for it
+        Assert.Equal(3, work.Sample(2.8, 5));
         work.Publish(new(.2, ForestMachineState.Loading));
         Assert.Equal(.1, work.Sample(5, .5f));
         work.Publish(new(.4, ForestMachineState.Unloading));
@@ -45,6 +46,68 @@ public class RigPresentationTests
         Assert.Equal(EnvironmentSample.From(world.Environment), world.PresentationEnvironment);
         Assert.NotSame(published, vehicle.Presentation.Current);
         Assert.NotSame(publishedSounds, world.MachineSoundSnapshot);
+    }
+
+    // Trucks vanished and labels blinked while a tick was spread over several frames.
+    [Fact]
+    public void ATruckHeldInTrafficKeepsItsPublishedStateWhileATickIsPlanned()
+    {
+        using var world = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        world.Forest.Clear();
+        world.Map.BuildRoadTilePath(34, 210, RoadPaving.Macadam);
+        int[] road = Enumerable.Range(0, 12).Select(i => 34 + 16 * i).ToArray();
+        var queue = world.Logistics.Vehicles.SpawnTransit(road);
+        queue.ReplaceRoute(queue.Route, queue.RoadRoute, 6);
+        queue.Broken = true;
+        var held = world.Logistics.Vehicles.SpawnTransit(road);
+        held.ReplaceRoute(held.Route, held.RoadRoute, 2);
+        for (int i = 0; i < 600 && held.Traffic.Reason == null; i++) world.Update(1d / 30);
+        var shown = held.Traffic;
+        Assert.NotNull(shown.Reason);
+        bool cleared = false;
+        while (!world.ContinueUpdate(1d / 30, 1)) {
+            Assert.Equal(shown, held.Traffic);
+            cleared |= held.TrafficReason == null;
+        }
+        Assert.True(cleared);
+    }
+
+    [Fact]
+    public void ATruckPullingOutOfTheYardShowsNoRoadDelayForItsTimeInTheYard()
+    {
+        using var world = new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(17, 42), (_, _) => 4));
+        world.Map.BuildRoadTilePath(34, 210, RoadPaving.Macadam);
+        var truck = world.Logistics.Vehicles.SpawnTransit(Enumerable.Range(0, 12).Select(i => 34 + 16 * i).ToArray());
+        bool Shown(double wait, bool queued) {
+            (truck.TrafficTile, truck.TrafficReason, truck.TrafficWait, truck.DockQueued) = (66, "Szabad útra vár", wait, queued);
+            truck.PublishTraffic();
+            return truck.Traffic.RoadDelay;
+        }
+        Assert.False(Shown(100, true));
+        Assert.False(Shown(100.2, false));
+        Assert.True(Shown(105.1, false));
+        Assert.False(Shown(0, false));
+        Assert.True(Shown(6, false));
+    }
+
+    [Fact]
+    public void PublishedValuesMoveEvenlyWhileTicksFinishLate()
+    {
+        var clock = new FixedStepClock(30) { Speed = .25 };
+        var shown = new Presented<double>();
+        double live = 0, previous = 0;
+        int slices = 0;
+        for (int frame = 0; frame < 240; frame++) {
+            clock.AdvanceWork(1d / 60, _ => {
+                if (slices++ == 0) live++;
+                if (slices < 3) return false;
+                shown.Publish(live); slices = 0; return true;
+            }, () => false);
+            var (from, to, amount) = shown.At(clock.MotionInterpolationAlpha);
+            double x = from + (to - from) * amount;
+            if (frame > 40) Assert.InRange(x - previous, .1249, .1251);
+            previous = x;
+        }
     }
 
     [Fact]

@@ -54,6 +54,7 @@ namespace ForesTycoon
         internal int[] Footprint;
         internal Vector3 Position;
         internal DepotMove Move, PreviousMove;
+        internal readonly Presented<DepotMove> ShownMove = new();
 
         // The apron is shared. Keep the vehicle on its current job until all axles are in place.
         internal bool Manoeuvre(double seconds, bool parking, FleetTruck truck = null, int machine = 0, bool align = false)
@@ -82,9 +83,10 @@ namespace ForesTycoon
 
         internal float Sample(float alpha)
         {
-            double before = PreviousMove.Truck == Move.Truck && PreviousMove.Machine == Move.Machine &&
-                PreviousMove.Parking == Move.Parking ? PreviousMove.Progress : 0;
-            return (float)(before + (Move.Progress - before) * Math.Clamp(alpha, 0, 1));
+            var (from, to, amount) = ShownMove.Published ? ShownMove.At(alpha) : (PreviousMove, Move, Math.Clamp(alpha, 0, 1));
+            double Progress(DepotMove move) => move.Truck == Move.Truck && move.Machine == Move.Machine && move.Parking == Move.Parking ? move.Progress : 0;
+            double before = Progress(from);
+            return (float)(before + (Progress(to) - before) * amount);
         }
     }
 

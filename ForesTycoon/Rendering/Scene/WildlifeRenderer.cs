@@ -42,20 +42,21 @@ namespace ForesTycoon
             int outlineBudget=settings.Enhanced&&settings.WildlifeOutlines&&context.PixelsPerWorldUnit>=7&&RenderDevice.Visuals?.ShadowPass!=true
                 ? settings.Quality==GraphicsQuality.High?8:settings.Quality==GraphicsQuality.Medium?4:0 :0;
             using var state=renderer.BeginBatch();
-            float alpha=(float)Math.Clamp(context.InterpolationAlpha,0,1);
             foreach(var animal in simulation.Animals)
             {
-                float turn=MathF.Atan2(MathF.Sin(animal.Yaw-animal.PreviousYaw),MathF.Cos(animal.Yaw-animal.PreviousYaw));
-                float yaw=animal.PreviousYaw+turn*alpha;
-                Vector3 position=Vector3.Lerp(animal.PreviousPosition,animal.Position,alpha);
+                if(!animal.Presentation.Published)continue;
+                var (from,to,alpha)=animal.Presentation.At(context.MotionInterpolationAlpha);
+                float turn=MathF.Atan2(MathF.Sin(to.Yaw-from.Yaw),MathF.Cos(to.Yaw-from.Yaw));
+                float yaw=from.Yaw+turn*alpha;
+                Vector3 position=Vector3.Lerp(from.Position,to.Position,alpha);
                 if(!terrain.TryGetVisualGround(position.X,position.Y,out float z))continue;position.Z=z+0.02f;
                 if(!RenderDevice.ObjectVisible(position+new Vector3(0,0,1.5f),3.5f))continue;
                 if(!poses.TryGetValue(animal.Id,out var pose))poses.Add(animal.Id,pose=model.CreatePose());
                 // Cross-fade per-node TRS; rigid antlers follow their animated parent too.
                 // Idle follows the real animation clock: late ticks under fast-forward must not freeze the herd.
                 double age = context.AnimationSeconds;
-                double walkTime = animal.PreviousWalkTime + (animal.WalkTime - animal.PreviousWalkTime) * alpha;
-                animation.Sample(pose, age + animal.Seed % 100, walkTime, animal.Blend);
+                double walkTime = from.WalkTime + (to.WalkTime - from.WalkTime) * alpha;
+                animation.Sample(pose, age + animal.Seed % 100, walkTime, from.Blend + (to.Blend - from.Blend) * alpha);
                 Vector3 forward=new(MathF.Cos(yaw),MathF.Sin(yaw),0),left=new(-MathF.Sin(yaw),MathF.Cos(yaw),0);
                 if(terrain.TryGetVisualGround(position.X+forward.X*0.8f,position.Y+forward.Y*0.8f,out float front)&&
                     terrain.TryGetVisualGround(position.X-forward.X*0.8f,position.Y-forward.Y*0.8f,out float back))forward.Z=(front-back)/1.6f;

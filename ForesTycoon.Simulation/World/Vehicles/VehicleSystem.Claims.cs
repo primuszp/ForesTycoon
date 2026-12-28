@@ -96,16 +96,18 @@ sealed partial class VehicleSystem
             if (LeavesBay(p.Truck) && p.At > .01 && InsideBayLine(p.At) && p.Truck.TrafficWait < 20) usedBays.Add(p.Tile(0));
             // The bend reservation can start well before the physical stop line.
             // A truck still waiting there for a car must not own the crossing
-            // indefinitely while the car needs another approach to drain first.
+            // indefinitely while the car needs another approach to drain first,
+            // or waits for a truck that this very claim keeps out.
             if (p.First >= 0 && p.Truck.TrafficWait >= 5 && p.Truck.CurrentSpeed < .001 &&
                 holds.TryGetValue(p.Truck, out var hold) && hold.Request.Wide && !hold.Request.Inside &&
                 hold.Request.Path == p.Truck.Route && hold.Request.Tile == p.Tile(p.First) &&
                 hold.Blocker.Driver is Forester car && holds.TryGetValue(car, out var queue) &&
-                queue.Blocker.Driver == car && p.First - p.At >= TurnLine(p.Truck) - .01)
+                queue.Blocker.Driver != p.Truck && p.First - p.At >= TurnLine(p.Truck) - .01)
                 p.Yielding = true;
-            // Already past the entrance: it can only be let out. One standing at the curb is not in yet:
+            // Already past the entrance, or unable to stop at it: it can only be let out. One standing at the curb is not in yet:
             // its exit may stay full until the truck it would hold up has gone.
-            if (p.First >= 0 && !p.Yielding && !HeldAtCurb(p) && p.At > p.Gate + (p.Gate == 0 ? 1e-5 : .01)) Claim(p);
+            if (p.First >= 0 && !p.Yielding && !HeldAtCurb(p) && !(p.At <= .01 && p.Truck.DepartureHeld) &&
+                (p.At > p.Gate + (p.Gate == 0 ? 1e-5 : .01) || CannotStop(p))) Claim(p);
             yield return 1;
         }
         // A queue of empty trucks still parked at the mill must not reserve the
@@ -113,8 +115,8 @@ sealed partial class VehicleSystem
         // restore normal age order so a busy mill can discharge its empties.
         // CanPass still protects occupied bays and older waiting loads.
         // Round away millimetres of axle projection noise on opposite approaches.
-        static (bool, double, bool, double, int) Priority(ZonePass p) =>
-            (p.Bay && p.At <= .01 && p.Truck.TransportState == VehicleTransportState.Returning &&
+        static (bool, bool, double, bool, double, int) Priority(ZonePass p) =>
+            (p.At <= .01 && p.Truck.DepartureHeld, p.Bay && p.At <= .01 && p.Truck.TransportState == VehicleTransportState.Returning &&
                 LeavesBay(p.Truck) && p.Truck.TrafficWait < 60,
                 -p.Truck.TrafficWait, p.Truck.CargoAmount <= 0, Math.Round(p.Gate - p.At, 3), p.Truck.Id);
         passages.Sort(static (a, b) => Priority(a).CompareTo(Priority(b)));
@@ -192,6 +194,13 @@ sealed partial class VehicleSystem
         if (p.First >= 0 && NeedsBay(p.Truck) && p.Room >= p.Last - BayLine - 1e-6 && p.Clear > p.Room + 1e-6) p.Bay = true;
     }
 
+    // The way it was given cannot be taken back once full braking no longer stops the rig at the line.
+    private static bool CannotStop(ZonePass p)
+    {
+        double metres = p.Truck.MetresPerTile, speed = p.Truck.CurrentSpeed * metres;
+        return speed * speed > 2 * p.Truck.Spec.Braking * ((p.Gate - p.At) * metres + .1);
+    }
+
     private bool HeldAtCurb(ZonePass p) => p.Truck.CurrentSpeed < .001 && p.First == p.Final && p.First < p.Last &&
         p.First - p.At >= JunctionLine(p.Truck) - .01 && IsJunction?.Invoke(p.Tile(p.First)) == true && !OpposingTurn(p, intoItsLeg: true);
 
@@ -212,6 +221,17 @@ sealed partial class VehicleSystem
     private Vehicle InboundNextDoor(ZonePass p) => p.Truck.TransportState == VehicleTransportState.Returning
         ? NextDoorOwner(p.Truck, p.Tile(0), claimedBays, inboundOnly: true) : null;
 
+    // Every load let in next door stands in the turning arc of the emptied rig until it is unloaded.
+    // After a minute that rig goes first, or a busy mill would keep it at its door for good.
+    private Vehicle OverdueNextDoor(Vehicle load, int bay)
+    {
+        if (load.FleetOwner is not { Destination: >= 0 } order || !ThroughBay(bay)) return null;
+        foreach (var other in vehicles)
+            if (other.DepartureHeld && other.TransportState == VehicleTransportState.Returning && other.TrafficWait >= Math.Max(60, load.TrafficWait) &&
+                other.FleetOwner?.Destination == order.Destination && Terrain.AreNetworkNeighbours(bay, other.Route[^1])) return other;
+        return null;
+    }
+
     private bool CanPass(ZonePass p, out Vehicle blocker)
     {
         blocker = null;
@@ -221,7 +241,7 @@ sealed partial class VehicleSystem
         if (p.Bay && (usedBays.Contains(bay) || p.Truck.CargoAmount == 0 && emptyBays.Contains(bay) || claimedBays.TryGetValue(bay, out blocker) ||
             ForwarderAt?.Invoke(bay) == true || NoSpace(p.Truck))) return false;
         if (p.Bay && p.Truck.TransportState == VehicleTransportState.Hauling &&
-            (blocker = NextDoorOwner(p.Truck, bay, claimedBays)) != null) return false;
+            (blocker = NextDoorOwner(p.Truck, bay, claimedBays) ?? OverdueNextDoor(p.Truck, bay)) != null) return false;
         // A remote empty rig still on its unloading apron must not book
         // the entire return corridor ahead of an older, unstarted load.
         // Once either truck is on the road, physical claims take precedence.
@@ -241,13 +261,15 @@ sealed partial class VehicleSystem
             if (other == p) continue;
             blocker = other.Truck;
             if (other.Claimed && Conflict(p, other)) return false;
+            // One parked at its bay is off the road until it claims its way out.
+            if (!other.Claimed && other.At <= .01 && LeavesBay(other.Truck)) continue;
             double at = PositionOn(p, other);
             if (at > p.At + 1e-6 && at < p.Room) {
                 // A following truck cannot reserve the leader's destination.
                 if (p.Bay && other.At > .01 && other.Tile(other.Last) == bay && NeedsBay(other.Truck)) return false;
                 if (!other.Claimed && at < p.First) return false;
                 ahead++;
-                if (other.Stopped || !other.Claimed && other.At <= .01) stopped = Math.Min(stopped, at); else moving++;
+                if (other.Stopped) stopped = Math.Min(stopped, at); else moving++;
             } else if (other.Claimed && other.Tile(other.Final) == p.Tile(p.Final) && other.Tile(other.Final + 1) == p.Tile(p.Final + 1)) {
                 ahead++; moving++;
             }

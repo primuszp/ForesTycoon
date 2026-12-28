@@ -65,8 +65,8 @@ sealed partial class Viewport
         ImGui.TextWrapped($"{trucks.Length} kamion · {trucks.Sum(t => t.Vehicle?.CargoAmount ?? 0):0.#} m³ úton");
         int waiting = trucks.Count(t => HaulTraffic.Queued(t.Vehicle));
         if (ImGui.Button($"Sor · {waiting} kamion") && trucks.FirstOrDefault(t => HaulTraffic.Queued(t.Vehicle)) is {} first)
-            FocusTraffic(first.Vehicle.TrafficTile);
-        foreach (var group in trucks.Where(t => HaulTraffic.Queued(t.Vehicle)).GroupBy(t => t.Vehicle.TrafficReason))
+            FocusTraffic(first.Vehicle.Traffic.Tile);
+        foreach (var group in trucks.Where(t => HaulTraffic.Queued(t.Vehicle)).GroupBy(t => t.Vehicle.Traffic.Reason))
             ImGui.TextColored(HaulInk(QueueInk), $"{group.Count()} × {group.Key}");
         if (view.Source.Volume <= 0) ImGui.TextWrapped("Üres a sarang. Utánpótlásra vár.");
         else if (l.StackAt(view.Target)?.FreeSpace <= 0) ImGui.TextWrapped("A cél megtelt. Szállíts el fát a fogadó sarangról.");
@@ -95,7 +95,7 @@ sealed partial class Viewport
             var docks = l.DestinationDocks(site);
             int busy = 0, other = 0;
             foreach (int dock in docks) {
-                var owner = l.Vehicles.Vehicles.FirstOrDefault(v => !v.Transit && !v.DockQueued &&
+                var owner = l.Vehicles.Vehicles.FirstOrDefault(v => !v.Transit && !v.Traffic.DockQueued &&
                     (v.TransportState == VehicleTransportState.Loading && v.Route[0] == dock ||
                      v.TransportState == VehicleTransportState.Unloading && v.Route[^1] == dock));
                 if (owner == null && !l.ForwarderAt(dock)) continue;
@@ -129,8 +129,8 @@ sealed partial class Viewport
                 v.GetSegment(v.RoutePosition, out int a, out int b, out float fraction);
                 o.Blocked.Add(fraction < .5f ? a : b);
             }
-            if (HaulTraffic.Queued(v) && v.TrafficTile >= 0)
-                o.Queue[v.TrafficTile] = o.Queue.GetValueOrDefault(v.TrafficTile) + 1;
+            if (HaulTraffic.Queued(v) && v.Traffic.Tile is >= 0 and var held)
+                o.Queue[held] = o.Queue.GetValueOrDefault(held) + 1;
             if (view.Network && v.LocalCargo && !v.Transit) {
                 o.Bays.Add(v.Route[0]);
                 o.Bays.Add(v.Route[^1]);

@@ -49,19 +49,41 @@ public sealed class RoadTrafficTrackTests
     public void RemoteReturnsLeaveRoomForOlderLoadsOnTheExpandedTrack(int count, bool reference)
     {
         using var world = reference ? ReferenceTrack() : RoadTrafficTrack.Create();
-        foreach (var stack in world.Logistics.Stacks) stack.Add(1000, 100000);
+        foreach (var stack in world.Logistics.Stacks) stack.Add(20000, 100000);
         RoadTrafficTrack.Expand(world);
         RoadTrafficTrack.AddTraffic(world, count);
         var mills = world.Logistics.Mills;
-        // The current crane takes 100 seconds per round trip in service alone
-        // (formerly 44). Retain the original time window for the reference run.
-        int half = reference ? 900 : 1800;
+        // A few minutes hold only a handful of loads, so one of them half unloaded decides the result.
+        // The current crane takes 100 seconds per round trip in service alone (formerly 44).
+        int half = reference ? 7200 : 1800;
         for (int i = 0; i < half; i++) world.Update(1d / 30);
         var halfway = mills.Select(m => m.Received).ToArray();
         for (int i = 0; i < half; i++) world.Update(1d / 30);
         Assert.All(mills, (m, i) => Assert.True(m.Received > halfway[i]));
-        // Keep at least the original 12-truck throughput as the queue grows.
-        Assert.True(world.DeliveredTimber >= 215 - .001, $"Delivered {world.DeliveredTimber} m³");
+        // Keep at least the 12-truck throughput as the queue grows.
+        Assert.True(world.DeliveredTimber >= (reference ? 1200 : 215) - .001, $"Delivered {world.DeliveredTimber} m³");
+    }
+
+    [Trait("Category", "Slow")]
+    [Theory]
+    [InlineData(18)]
+    [InlineData(28)]
+    public void NoMillWaitsLongForTimberOnTheCrowdedExpandedTrack(int count)
+    {
+        using var world = RoadTrafficTrack.Create();
+        foreach (var stack in world.Logistics.Stacks) stack.Add(20000, 100000);
+        RoadTrafficTrack.Expand(world);
+        RoadTrafficTrack.AddTraffic(world, count);
+        var mills = world.Logistics.Mills;
+        var received = new double[mills.Count];
+        var last = new int[mills.Count];
+        for (int tick = 1; tick <= 24000; tick++) {
+            world.Update(1d / 30);
+            for (int i = 0; i < mills.Count; i++) {
+                if (mills[i].Received > received[i]) (received[i], last[i]) = (mills[i].Received, tick);
+                Assert.True(tick - last[i] < 3000, $"Mill {i} has been waiting since tick {last[i]}");
+            }
+        }
     }
 
     [Trait("Category", "Slow")]

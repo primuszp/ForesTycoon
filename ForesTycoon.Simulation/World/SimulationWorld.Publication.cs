@@ -51,6 +51,9 @@ partial class SimulationWorld
             publishedCoverage = coverage;
             connectedCompartments = connected;
             foreach (var item in motion) item.Target.Publish(item.Sample);
+            foreach (var v in vehicles.Vehicles) v.PublishTraffic();
+            foreach (var animal in wildlife.Animals) animal.Presentation.Publish(new(animal.Position, animal.Yaw, animal.WalkTime, animal.Blend));
+            Logistics.PublishMotion();
             foreach (var item in workAnimations) item.Target.Publish(item.Sample, item.Pieces);
             MachineSoundSnapshot = machineSounds ?? (IReadOnlyList<ActorSoundSample>)Array.Empty<ActorSoundSample>();
         }

@@ -82,9 +82,12 @@ sealed partial class VehicleSystem
             int last = v.Route.Length - 1;
             double at = VehicleRoadRoute.Directed(v.RoutePosition, last, out int sign);
             int start = sign > 0 ? 0 : last, end = last - start;
+            // A departure held off-road by ClaimZones cannot reserve the far approach or
+            // the apron against the very truck that must clear its route.
+            bool queued = Math.Abs(at - start) <= .01 && waiting.ContainsKey(v) && v.TrafficLimit <= v.RoutePosition && !v.Broken && !v.RouteBlocked;
             // A short approach between two bends has no place for a queue.
             // Keep the next load off the road until the first rig has cleared it.
-            if (v.LocalCargo && !v.Transit && v.TransportState is VehicleTransportState.Hauling or VehicleTransportState.Returning or VehicleTransportState.Unloading) {
+            if (!queued && v.LocalCargo && !v.Transit && v.TransportState is VehicleTransportState.Hauling or VehicleTransportState.Returning or VehicleTransportState.Unloading) {
                 for (int i = 1; i < last && i < 2 * BendClearance; i++) {
                     if (!v.RoadRoute.IsCorner(i) && IsJunction?.Invoke(v.Route[i]) != true) continue;
                     if (at < i + BendClearance || v.RoadRoute.IsCorner(i) && last - i < 2 * BendClearance) {
@@ -111,9 +114,6 @@ sealed partial class VehicleSystem
                 continue;
             }
             if (v.LocalCargo || v.FleetOwner != null) {
-                // A departure held off-road by ClaimZones cannot also reserve
-                // the apron against the very truck that must clear its route.
-                bool queued = Math.Abs(at - start) <= .01 && waiting.ContainsKey(v) && v.TrafficLimit <= v.RoutePosition && !v.Broken && !v.RouteBlocked;
                 if (!queued && LeavesBay(v) && InsideBayLine(Math.Abs(at - start)))
                     requests.Add(new(v, start, start, 0, true, true));
                 double gap = Math.Abs(end - at);

@@ -296,6 +296,8 @@ sealed partial class Viewport
         var next = haulDraft.Next;
         int hover = HaulHoverTile();
         var hoveredStack = haulOwner.StackAt(hover);
+        // The cursor still rests on the stack just picked as the source: that is no choice of a destination yet.
+        if (next == HaulStop.Mill && hoveredStack?.Id == order.StackId) hoveredStack = null;
         var hoveredMill = haulOwner.MillAt(hover);
         haulSources.Clear();
         if (next == HaulStop.Compartment)

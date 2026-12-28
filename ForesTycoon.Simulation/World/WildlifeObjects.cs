@@ -8,6 +8,8 @@ namespace ForesTycoon;
 
 internal sealed partial class WildlifeSystem
 {
+    internal readonly record struct AnimalPose(Vector3 Position, float Yaw, double WalkTime, float Blend);
+
     [RuleEntity("animal", Display = "Állat", Element = "állat", Abstract = true, DiscoverDerived = true,
         Help = "Élő állat. Állapotváltozásait és a motoralgoritmusok meghívását a projekt szabályai adják.")]
     internal abstract class Animal : IWorldObject, IRuleInstance
@@ -19,6 +21,7 @@ internal sealed partial class WildlifeSystem
         internal Vector3 Position, PreviousPosition, Target;
         internal float Yaw, PreviousYaw, Blend;
         internal double WalkTime, PreviousWalkTime, PreviousAge;
+        internal readonly Presented<AnimalPose> Presentation = new();
         internal uint Seed;
         internal bool Removed;
         [DisplayName("Állat azonosítója")] public int Id { get; internal set; }

@@ -229,8 +229,11 @@ public sealed class TrafficCoordinationTests
         Assert.True(double.IsPositiveInfinity(fleet.SharedRoadSpace(car, car.Path, car.Motion.Position)));
     }
 
-    [Fact]
-    public void TruckWaitingForAQueuedCarReleasesItsApproachForCrossTraffic()
+    // The car waits for the queue behind the crossing, or for the very truck that the unusable claim keeps out.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TruckWaitingForAHeldCarReleasesItsApproachForCrossTraffic(bool queued)
     {
         var (map, fleet) = Build();
         int centre = Path[10];
@@ -241,7 +244,8 @@ public sealed class TrafficCoordinationTests
         turning.Update(0);
         turning.TrafficWait = 30;
         var cross = fleet.SpawnTransit([.. Path[..11], .. Enumerable.Range(1, 8).Select(i => centre + i)]);
-        cross.ReplaceRoute(cross.Route, cross.RoadRoute, 10 - VehicleSystem.BendClearance);
+        double start = queued ? 10 - VehicleSystem.BendClearance : 8.95;
+        cross.ReplaceRoute(cross.Route, cross.RoadRoute, start);
         cross.Update(0);
         Forester Car(int id, double position) {
             var car = new Forester { Id = id, Tile = Path[14] };
@@ -252,13 +256,13 @@ public sealed class TrafficCoordinationTests
         }
         var car = Car(1, 4 - VehicleSystem.CarLine(map.TileWidth / WorldScale.MetresToWorld));
         var queue = Car(2, 5.2);
-        fleet.CarsOnRoad = () => [(car, 1), (queue, 1)];
+        fleet.CarsOnRoad = () => queued ? [(car, 1), (queue, 1)] : [(car, 1)];
         for (int i = 0; i < 30; i++) {
             fleet.PrepareSharedRoad();
             fleet.Update(1d / 30);
             Assert.Equal(5 - 1.75, turning.RoutePosition, 5);
         }
-        Assert.True(cross.RoutePosition > 10 - VehicleSystem.BendClearance + .2, cross.TrafficReason);
+        Assert.True(cross.RoutePosition > start + .2, cross.TrafficReason);
     }
 
     [Fact]
@@ -283,6 +287,39 @@ public sealed class TrafficCoordinationTests
         Assert.Equal(0, fleet.SharedRoadSpace(dispatched, dispatched.Path, 0));
         map.SetPassingPlace(Path[10], true);
         Assert.Equal(0, fleet.SharedRoadSpace(car, car.Path, 0));
+    }
+
+    [Fact]
+    public void ServiceCarsMeasureTheRigWhereItStandsAfterItsMove()
+    {
+        var (map, fleet) = Build();
+        var route = Path[..8].Concat(Enumerable.Range(1, 6).Select(i => Path[7] + i)).ToArray();
+        map.BuildRoadTilePath(route[7], route[^1], RoadPaving.Macadam);
+        var truck = fleet.SpawnTransit(route);
+        fleet.SpawnTransit(route); // Following it needs its measures in the traffic step.
+        for (int i = 0; i < 900 && truck.RoutePosition < 7.5; i++) fleet.Update(1d / 30);
+        double kept = fleet.CarSpacing(truck.MetresPerTile, truck, 0);
+        truck.TrafficExtents = null; // As after loading a save.
+        Assert.Equal(fleet.CarSpacing(truck.MetresPerTile, truck, 0), kept);
+    }
+
+    [Fact]
+    public void ATruckTooFastToStopKeepsItsWayThroughTheJunction()
+    {
+        var (_, fleet) = Build();
+        fleet.IsJunction = t => t == Path[10];
+        var lead = fleet.SpawnTransit(Path);
+        lead.ReplaceRoute(lead.Route, lead.RoadRoute, 5);
+        var truck = fleet.SpawnTransit(Path);
+        double Stopping() => truck.CurrentSpeed * truck.CurrentSpeed * truck.MetresPerTile / (2 * truck.Spec.Braking);
+        for (int i = 0; i < 900 && truck.RoutePosition + Stopping() < 9.1; i++) fleet.Update(1d / 30);
+        Assert.InRange(truck.RoutePosition, 5, 9);
+        // The exit fills up only now, when the truck behind can no longer stop at the line.
+        lead.ReplaceRoute(lead.Route, lead.RoadRoute, 12.5);
+        lead.Update(0);
+        lead.RouteBlocked = true;
+        fleet.Update(1d / 30);
+        Assert.True(truck.TrafficLimit > 9.1, $"{truck.RoutePosition} {lead.RoutePosition} {truck.TrafficLimit} {truck.TrafficReason}");
     }
 
     [Fact]
@@ -351,6 +388,39 @@ public sealed class TrafficCoordinationTests
         }
     }
 
+    // Doors 14 and 15 share an apron. An emptied rig lets the loads in first, but not for ever.
+    [Theory]
+    [InlineData(30, 0, true)]
+    [InlineData(70, 0, false)]
+    [InlineData(70, 90, true)]
+    public void AnEmptiedRigGoesBeforeTheNextLoadForTheNeighbouringDoorAfterAMinute(double heldFor, double loadWaited, bool enters)
+    {
+        var (map, fleet) = Build();
+        int centre = Path[10];
+        map.BuildRoadTilePath(centre - 5, centre, RoadPaving.Asphalt);
+        fleet.IsJunction = tile => tile == centre;
+        Vehicle Haul(int[] route) {
+            var v = fleet.SpawnLogistics(route, [77], route[^1]);
+            v.FleetOwner = new FleetTruck { Id = v.Id, Vehicle = v, Destination = 500, Phase = TruckPhase.Working };
+            return v;
+        }
+        var emptied = Haul(Path[15..].Reverse().ToArray());
+        emptied.ReplaceRoute(emptied.Route, emptied.RoadRoute, emptied.Route.Length - 1);
+        emptied.Update(0);
+        emptied.TransportState = VehicleTransportState.Returning;
+        emptied.DockQueued = true;
+        emptied.TrafficReason = "Rakodóra vár";
+        emptied.TrafficWait = heldFor;
+        var load = Haul([.. Enumerable.Range(centre - 5, 6), .. Path[11..15]]);
+        load.TransportState = VehicleTransportState.Hauling;
+        load.Load(10);
+        load.ReplaceRoute(load.Route, load.RoadRoute, 2);
+        load.Update(0);
+        load.TrafficWait = loadWaited;
+        fleet.Update(1d / 30);
+        Assert.Equal(enters, load.TrafficLimit > 5 + VehicleSystem.BendClearance);
+    }
+
     // The bend slowdown must not feed back into the next step: a driver who stopped
     // half way round behind a queue crept on at walking pace and held the junction for minutes.
     [Theory]
@@ -388,6 +458,21 @@ public sealed class TrafficCoordinationTests
         fleet.Update(1d / 30);
         Assert.True(dock.Vehicle.CargoAmount > 0);
         Assert.True(gate.Vehicle.DockQueued);
+        for (int i = 0; i < 900 && !gate.Vehicle.TransitArrived; i++) fleet.Update(1d / 30);
+        Assert.True(gate.Vehicle.TransitArrived);
+    }
+
+    [Theory]
+    [InlineData(9.6, true)]
+    [InlineData(4, false)]
+    public void ATruckLeavesTheDepotOnlyBehindTrafficAlreadyPassingTheGate(double position, bool waits)
+    {
+        var (_, fleet) = Build();
+        var gate = new FleetTruck { Home = new Depot(), Id = 1, Phase = TruckPhase.ToWork, Vehicle = fleet.SpawnTransit(Path[10..14]) };
+        var passing = fleet.SpawnTransit(Path);
+        passing.ReplaceRoute(passing.Route, passing.RoadRoute, position);
+        fleet.Update(1d / 30);
+        Assert.Equal(waits, gate.Vehicle.DockQueued);
         for (int i = 0; i < 900 && !gate.Vehicle.TransitArrived; i++) fleet.Update(1d / 30);
         Assert.True(gate.Vehicle.TransitArrived);
     }

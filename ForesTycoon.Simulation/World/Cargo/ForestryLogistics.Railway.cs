@@ -31,6 +31,7 @@ internal sealed class RailLine
     /// <summary>Held before occupied track or a level crossing. Not saved.</summary>
     internal bool Waiting;
     internal RouteMotion Motion;
+    internal readonly Presented<double> ShownPosition = new();
     internal WheelSuspension? WagonSpring;
     /// <summary>Along the tiles, in tiles from the landing or depot. Setting it puts the train there at a standstill.</summary>
     internal double Position { get => Motion.Position; set => Motion.Place(value); }
@@ -319,15 +320,30 @@ internal sealed partial class ForestryLogistics
     /// <summary>The barrier goes down so many seconds before a train under way reaches the crossing.</summary>
     private const double CrossingWarning = 5;
 
-    // The arm keeps road traffic stopped until it is fully raised. Only the previous angle is visual.
-    private readonly Dictionary<int, (float Now, float Before)> barriers = new();
+    // The arm keeps road traffic stopped until it is fully raised.
+    private readonly Dictionary<int, float> barriers = new();
 
     // The first quarter of the saved cycle is red warning only. Hold the arm up for a committed rig.
     private const float WarningOnly = .25f;
-    internal float BarrierClosure(int tile, float alpha = 1)
+    internal float BarrierClosure(int tile) => Closure(barriers.GetValueOrDefault(tile));
+    private readonly Presented<Dictionary<int, float>> shownBarriers = new();
+    private static readonly Dictionary<int, float> NoBarriers = new();
+    /// <summary>The arm as drawn: between complete ticks.</summary>
+    internal float ShownBarrier(int tile, float alpha)
     {
-        if (!barriers.TryGetValue(tile, out var arm)) return 0;
-        float phase = arm.Before + (arm.Now - arm.Before) * Math.Clamp(alpha, 0, 1);
+        if (!shownBarriers.Published) return BarrierClosure(tile);
+        var (from, to, amount) = shownBarriers.At(alpha);
+        return Closure(float.Lerp(from.GetValueOrDefault(tile), to.GetValueOrDefault(tile), amount));
+    }
+    internal void PublishMotion()
+    {
+        shownBarriers.Publish(barriers.Count == 0 ? NoBarriers : new(barriers));
+        foreach (var line in Railways) line.ShownPosition.Publish(line.Motion.Position);
+        foreach (var depot in Depots) depot.ShownMove.Publish(depot.Move);
+    }
+
+    private static float Closure(float phase)
+    {
         float t = Math.Clamp((phase - WarningOnly) / (1 - WarningOnly), 0, 1);
         return t * t * (3 - 2 * t);
     }
@@ -336,11 +352,11 @@ internal sealed partial class ForestryLogistics
     {
         foreach (int tile in closedCrossings) barriers.TryAdd(tile, default);
         foreach (int tile in barriers.Keys.ToArray()) {
-            float now = barriers[tile].Now;
+            float now = barriers[tile];
             bool closing = closedCrossings.Contains(tile);
             float limit = closing && now <= WarningOnly && CrossingTaken(tile) ? WarningOnly : 1;
             float next = Math.Clamp(now + (float)(closing ? seconds : -seconds) / 2, 0, limit);
-            if (now == 0 && next == 0) barriers.Remove(tile); else barriers[tile] = (next, now);
+            if (now == 0 && next == 0) barriers.Remove(tile); else barriers[tile] = next;
         }
     }
 
