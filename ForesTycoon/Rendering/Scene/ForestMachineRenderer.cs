@@ -146,8 +146,8 @@ namespace ForesTycoon
                 if (RenderDevice.ObjectVisible(depot.Position, tile * 3))
                 {
                     var rotation = Matrix4.CreateRotationZ(angle);
-                    float back = depot.Compact ? .56f : 1.06f;
-                    Vector3 hall = depot.Position + Vector3.TransformVector(new Vector3(depot.Compact ? 0 : tile * .5f, tile * back, .02f), rotation);
+                    float back = depot.Compact ? .53f : 1.02f;
+                    Vector3 hall = depot.Position + Vector3.TransformVector(new Vector3(depot.Compact ? 0 : tile * .02f, tile * back, .02f), rotation);
                     if (depot.Hall != null) { }
                     else if (bound.Draw(profile, ForesTycoon.Rules.SceneModels.Depot, hall, new Vector2(DioramaScale.DepotHallWidth, 7.5f * MetreScale), settings, angle) > 0) { }
                     else if (depotModel != null) { using var state = depotModel.BeginBatch(); depotModel.Draw(rotation * Matrix4.CreateTranslation(hall), settings, state); }

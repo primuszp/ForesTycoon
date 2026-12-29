@@ -328,7 +328,8 @@ namespace ForesTycoon
                 float hwuv = (width * 0.5f) / side;
                 int first = (int)(startDeg / 90);
                 RoadArcBand(W, S, E, N, startDeg, .5f - hwuv, .5f + hwuv,
-                    Math.Max(0, ends[first] - width) / (2 * side), Math.Max(0, ends[(first + 3) % 4] - width) / (2 * side));
+                    Flare(ends[first]), Flare(ends[(first + 3) % 4]));
+                float Flare(float end) => end == 0 ? 0 : (end - width) / (2 * side);
                 return;
             }
 
@@ -352,8 +353,8 @@ namespace ForesTycoon
                 var arm = (a + b) * .5f;
                 var back = (C - arm) * (width * .5f / DistXY(C, arm));
                 var across = new Vector3(-back.Y, back.X, (a.Z - b.Z) / DistXY(a, b) * width * .5f);
-                for (int i = 0; i < 8; i++) {
-                    var (s0, c0) = MathF.SinCos(i * MathF.PI / 8); var (s1, c1) = MathF.SinCos((i + 1) * MathF.PI / 8);
+                for (int i = 0; i < 16; i++) {
+                    var (s0, c0) = MathF.SinCos(i * MathF.PI / 16); var (s1, c1) = MathF.SinCos((i + 1) * MathF.PI / 16);
                     DynamicPrimitiveBatch.Vertex3(C); DynamicPrimitiveBatch.Vertex3(C + across * c0 + back * s0);
                     DynamicPrimitiveBatch.Vertex3(C + across * c1 + back * s1); DynamicPrimitiveBatch.Vertex3(C);
                 }
@@ -366,9 +367,9 @@ namespace ForesTycoon
             {
                 if ((edges & pair) != pair) return;
                 Vector3 previous = default;
-                for (int i = 0; i <= 8; i++) {
-                    float t = i / 8f;
-                    float radius = .5f - .5f * TransitionWidth(Math.Max(width, from), Math.Max(width, to), t) / sideLength;
+                for (int i = 0; i <= 16; i++) {
+                    float t = i / 16f;
+                    float radius = .5f - .5f * TransitionWidth(from == 0 ? width : from, to == 0 ? width : to, t) / sideLength;
                     var (sin, cos) = MathF.SinCos((degrees - 90 * t) * MathF.PI / 180);
                     var point = TileUV(W, S, E, N, u + radius * cos, v + radius * sin);
                     if (i > 0) {
@@ -421,6 +422,11 @@ namespace ForesTycoon
                 int index = delta == -1 ? 0 : delta == 1 ? 2 : delta > 0 ? 1 : 3;
                 ends[index] = Math.Max(ends[index], Width(next));
             }
+            if (!shoulder) return ends;
+            // A yard has a kerb but no shoulder: the road's own runs out to nothing at the gate.
+            int size = map.Settings.TileRows;
+            for (int side = 0; side < 4; side++)
+                if (map.IsGate(id + side switch { 0 => -1, 1 => size, 2 => 1, _ => -size }, id)) ends[side] = map.PavedWidth(id, centre: false);
             return ends;
         }
 

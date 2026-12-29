@@ -15,7 +15,7 @@ namespace ForesTycoon.Rendering
 
         /// <summary>Widths beyond the running surface, in tiles; roads and yards share them so one edge runs round both.</summary>
         internal const float Kerb = .032f, Outline = .046f;
-        private const float Inset = .1f, FenceInset = .045f;
+        private const float Inset = .1f, FenceInset = .045f, Gatepost = .075f, Reach = FenceInset + .03f;
 
         private sealed class Yard : IDisposable
         {
@@ -269,9 +269,16 @@ namespace ForesTycoon.Rendering
                 const float metre = WorldScale.MetresToWorld;
                 bool rich = paving == RoadPaving.Asphalt;
                 Color? white = paving == RoadPaving.Macadam ? Color.FromArgb(232, 227, 212) : null;
-                foreach (var (side, from, to) in Borders()) {
+                var borders = Borders();
+                foreach (var (side, from, to) in borders) {
                     Vector2 a = On(side, from, FenceInset), b = On(side, to, FenceInset);
-                    if (rich) { Stretch("yard-hedge", a, b); continue; }
+                    if (rich) {
+                        // A corner piece turns the hedge in one body; the straight run starts where its metre long leg ends.
+                        var leg = Vector2.Normalize(b - a) * (metre / Tile);
+                        bool first = Corner(a, leg), last = Corner(b, -leg);
+                        Stretch("yard-hedge", first ? a + leg : a, last ? b - leg : b);
+                        continue;
+                    }
                     int bays = Math.Max(1, (int)Math.Round((to - from) / .3f));
                     for (int i = 0; i <= bays; i++) Stand("yard-post", Vector2.Lerp(a, b, (float)i / bays), tint: white);
                     Stretch("yard-rail", a, b, white);
@@ -291,7 +298,7 @@ namespace ForesTycoon.Rendering
                 }
                 if (!rich || plot == Plot.Plant) return;
                 foreach (var gate in gates)
-                    foreach (float x in new[] { gate.Along + .5f - gate.Half - .075f, gate.Along + .5f + gate.Half + .075f })
+                    foreach (float x in new[] { gate.Along + .5f - gate.Half - Gatepost, gate.Along + .5f + gate.Half + Gatepost })
                         if (x > .02f && x < N - .02f) Stand("yard-gatepost", On(gate.Side, x, FenceInset));
                 bool lamp = false;
                 foreach (int side in GateSides())
@@ -304,6 +311,19 @@ namespace ForesTycoon.Rendering
                         lamp = true;
                     }
 
+                // Each corner is met by two runs; the one whose left hand holds the other places the piece.
+                bool Corner(Vector2 at, Vector2 leg)
+                {
+                    foreach (var (side, from, to) in borders)
+                        foreach (var (end, other) in new[] { (from, to), (to, from) }) {
+                            if ((On(side, end, FenceInset) - at).Length > .001f) continue;
+                            float turn = Vector2.PerpDot(leg, On(side, other, FenceInset) - at);
+                            if (Math.Abs(turn) < .001f) continue;
+                            if (turn > 0) Stand("yard-hedge-corner", at, MathF.Atan2(leg.Y, leg.X));
+                            return true;
+                        }
+                    return false;
+                }
                 Matrix4 Place(Vector2 at) => Matrix4.CreateTranslation(At(at.X, at.Y, .01f));
                 void Stand(string model, Vector2 at, float turn = 0, Color? tint = null) =>
                     ModelParts.Put(Matrix4.CreateScale(metre) * Matrix4.CreateRotationZ(turn) * Place(at), model, tint: tint);
@@ -316,26 +336,33 @@ namespace ForesTycoon.Rendering
 
             /// <summary>
             /// The fenced stretches: never across a gate, towards another building or along a railway. Bare yards and plants
-            /// stay open along the whole side of their gates.
+            /// stay open along the whole side of their gates. Beside another building a fence runs on until it meets that one's.
             /// </summary>
             internal List<(int Side, float From, float To)> Borders()
             {
                 var result = new List<(int Side, float From, float To)>();
                 for (int side = 0; side < 4; side++) {
                     if ((paving == RoadPaving.Dirt || plot == Plot.Plant) && gates.Exists(gate => gate.Side == side)) continue;
-                    float from = FenceInset;
+                    int corner = side is 0 or 3 ? 0 : N - 1;
+                    float from = Built(Outer(side % 2 == 0 ? 3 : 0, corner)) ? -Reach : FenceInset;
                     for (int along = 0; along < N; along++) {
                         int outer = Outer(side, along);
-                        if (outer >= 0 && (map.IsBuildingTile(outer) || map.IsRail(outer))) { Close(along); from = along + 1; continue; }
+                        if (Blocked(outer)) {
+                            float reach = Built(outer) ? Reach : 0;
+                            if (along > 0 && !Blocked(Outer(side, along - 1))) Close(along + reach);
+                            from = along + 1 - reach; continue;
+                        }
                         int gate = gates.FindIndex(g => g.Side == side && g.Along == along);
                         if (gate < 0) continue;
-                        float half = gates[gate].Half + .11f;
+                        float half = gates[gate].Half + (paving == RoadPaving.Asphalt && plot != Plot.Plant ? Gatepost : .11f);
                         Close(along + .5f - half); from = along + .5f + half;
                     }
-                    Close(N - FenceInset);
+                    if (!Blocked(Outer(side, N - 1))) Close(Built(Outer(side % 2 == 0 ? 1 : 2, corner)) ? N + Reach : N - FenceInset);
                     void Close(float to) { if (to - from > .08f) result.Add((side, from, to)); }
                 }
                 return result;
+                bool Built(int outer) => outer >= 0 && map.IsBuildingTile(outer);
+                bool Blocked(int outer) => Built(outer) || outer >= 0 && map.IsRail(outer);
             }
         }
     }

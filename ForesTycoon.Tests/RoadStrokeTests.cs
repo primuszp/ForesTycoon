@@ -241,7 +241,21 @@ public sealed class RoadStrokeTests
             Assert.Equal(paving == RoadPaving.Dirt, front.Length == 0);
             Assert.All(front, border => { foreach (float gate in new[] { .5f, 2.5f }) Assert.False(border.From < gate && gate < border.To); });
             Assert.NotEmpty(yard.Edge());
+            // The road's shoulder runs out to nothing where it meets the yard, which has none.
+            using var terrain = new Terrain(map, deferGeometry: true);
+            foreach (var (cell, road) in map.GatesOf(hall)) {
+                int size = map.Settings.TileRows, side = cell - road == -1 ? 0 : cell - road == size ? 1 : cell - road == 1 ? 2 : 3;
+                Assert.Equal(TerrainMap.SurfaceWidth(paving), terrain.RoadEnds(road, true)[side], 4);
+                Assert.Equal(TerrainMap.CrownWidth(paving), terrain.RoadEnds(road, true)[(side + 1) % 4], 4);
+            }
         }
+        // Beside another building the fences run on past the shared edge until they meet; nothing stands between the two.
+        int[] lot = Area(map, hall[^1] + 1, 2);
+        map.SetBuildingFootprint(lot);
+        var joined = new EstateYards.Shape(map, hall, EstateYards.Plot.Hall, RoadPaving.Asphalt).Borders();
+        Assert.Contains(joined, border => border.Side == 1 && border.To > 3);
+        var shared = Assert.Single(joined, border => border.Side == 2);
+        Assert.InRange(shared.To, 2.01f, 2.1f);
         var plant = new EstateYards.Shape(map, office, EstateYards.Plot.Plant, RoadPaving.Asphalt);
         Assert.Equal(0, plant.Aprons);
         map.SetBuildingGates(office, TerrainMap.EverySide);

@@ -13,8 +13,8 @@ namespace ForesTycoon.Rendering
         // The rail models use the distance between the two wheel contact lines as their reference.
         internal const float RailUnit = WorldScale.RailGauge / (2 * RailwayTrack.HalfGauge);
         internal const float HallWidth = 16f * WorldScale.MetresToWorld;
-        // The depot's arched hall at the size it was modelled: 29 × 13.4 m.
-        internal const float DepotHallWidth = 29f * WorldScale.MetresToWorld;
+        // The depot's arched hall, 26.7 × 12.3 m: it fits between its bays and the fence with a drive to the door in its end.
+        internal const float DepotHallWidth = 26.7f * WorldScale.MetresToWorld;
         internal const float CabinWidth = 5f * WorldScale.MetresToWorld;
 
         /// <summary>

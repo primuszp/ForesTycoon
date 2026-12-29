@@ -484,6 +484,13 @@ def yard_rail():  # one metre long, stretched from post to post
     return {'rail': [(box(0, 1, -.035, .035, z, z + .14), LARCH) for z in (.45, .92)]}
 def yard_hedge():  # one metre long, stretched along the kerb
     return {'hedge': [(loft_box((0, 1, -.42, .42, 0), (0, 1, -.46, .46, .9)), HEDGE), (loft_box((0, 1, -.46, .46, .9), (0, 1, -.3, .3, 1.15)), HEDGE_TOP)]}
+def yard_hedge_corner():  # legs one metre long along X and Y, mitred: the hedge turns without a notch
+    half, across = extrude(Plane((0, 0, -1)) * Polygon((-1, -1), (1, -1), (1, 1), align=None), 3), Plane((0, 0, 0), z_dir=(1, -1, 0))
+    parts = []
+    for part, colour in yard_hedge()['hedge']:
+        leg = (Pos(-1, 0, 0) * part + part) & half
+        parts += [(leg, colour), (leg.mirror(across), colour)]
+    return {'hedge': parts}
 def yard_shrub():
     low, middle, top = dome(1.6, 2.1)
     return {'shrub': [(low, HEDGE), (middle, '#557f3b'), (top, HEDGE_TOP)]}
@@ -502,7 +509,7 @@ def yard_log():  # a stop or divider one metre long, stretched to size
 MODELS = {  # name: (maker, stored size of one drawing unit, surface tolerance in drawing units, angle tolerance in radians)
     'fence-post': (fence_post, 1, .02, 1), 'fence-panel': (fence_panel, 1, .02, 1), 'fence-fallen': (fence_fallen, 1, .02, 1),
     'stack-stake': (stack_stake, 1, .02, 1), 'harvest-stake': (harvest_stake, 1, .02, 1),
-    'yard-post': (yard_post, 1, .02, 1), 'yard-rail': (yard_rail, 1, .02, 1), 'yard-hedge': (yard_hedge, 1, .02, 1), 'yard-shrub': (yard_shrub, 1, .02, 1),
+    'yard-post': (yard_post, 1, .02, 1), 'yard-rail': (yard_rail, 1, .02, 1), 'yard-hedge': (yard_hedge, 1, .02, 1), 'yard-hedge-corner': (yard_hedge_corner, 1, .02, 1), 'yard-shrub': (yard_shrub, 1, .02, 1),
     'yard-gatepost': (yard_gatepost, 1, .02, 1), 'yard-lamp': (yard_lamp, 1, .02, 1), 'yard-flowers': (yard_flowers, 1, .02, 1), 'yard-log': (yard_log, 1, .02, 1),
     'rail-sleeper': (rail_sleeper, .01, .2, 1), 'rail-distance-post': (rail_distance_post, .01, .2, 1), 'rail-barrier': (rail_barrier, .001, 1, .6),
     'processor-saw': (processor_saw, .001, 1, .6),
