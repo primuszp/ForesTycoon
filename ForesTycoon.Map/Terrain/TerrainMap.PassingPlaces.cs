@@ -45,24 +45,28 @@ partial class TerrainMap
             && AreNetworkNeighbours(tile - step, tile) && AreNetworkNeighbours(tile, tile + step);
     }
 
-    internal static float SurfaceWidth(RoadPaving paving) => paving switch {
-        RoadPaving.Asphalt => 2 * WorldScale.LaneWidth,
-        RoadPaving.Macadam => 3.5f * WorldScale.MetresToWorld,
-        _ => 3f * WorldScale.MetresToWorld };
+    /// <summary>The paved width. Two lanes keep a passing truck on the paving; a second class road is narrow, with a wide shoulder.</summary>
+    internal static float SurfaceWidth(RoadPaving paving) => WorldScale.MetresToWorld * (paving switch {
+        RoadPaving.Public => 7.6f, RoadPaving.Asphalt => 6.6f, _ => 4f });
 
-    internal static float CrownWidth(RoadPaving paving) => paving == RoadPaving.Asphalt
-        ? SurfaceWidth(paving) + 1.5f * WorldScale.MetresToWorld : 6.6f * WorldScale.MetresToWorld;
+    /// <summary>Paving and both shoulders: the ground a rig may use, and exactly what is drawn. Wide enough for a rig in a bend.</summary>
+    internal static float CrownWidth(RoadPaving paving) => WorldScale.MetresToWorld * (paving switch {
+        RoadPaving.Public => 10.6f, RoadPaving.Asphalt => 9.6f, _ => 7.6f });
+
+    /// <summary>A passing place is as wide as a first class road.</summary>
+    internal float PavedWidth(int tile, bool centre = true) =>
+        Widened(tile, SurfaceWidth(GetRoadPaving(tile)), SurfaceWidth(RoadPaving.Asphalt), centre);
+    internal float RoadWidth(int tile, bool centre = true) =>
+        Widened(tile, CrownWidth(GetRoadPaving(tile)), CrownWidth(RoadPaving.Asphalt), centre);
 
     // The centre of a taper has half the added width. Its outer lip keeps the original width.
-    internal float RoadWidth(int tile, bool shoulder = false, bool centre = true)
+    private float Widened(int tile, float narrow, float wide, bool centre)
     {
-        float Width(RoadPaving paving) => Math.Min(Math.Min(TileWidth, TileHeight),
-            shoulder ? CrownWidth(paving) : SurfaceWidth(paving));
-        if (HasPassingWidth(tile)) return Width(RoadPaving.Asphalt);
-        float narrow = Width(GetRoadPaving(tile));
+        float tileSize = Math.Min(TileWidth, TileHeight);
+        narrow = Math.Min(tileSize, narrow); wide = Math.Min(tileSize, wide);
+        if (HasPassingWidth(tile)) return wide;
         if (!centre || !IsPassingPlace(tile)) return narrow;
         int step = PassingAxis(tile);
-        return step != 0 && (HasPassingWidth(tile - step) || HasPassingWidth(tile + step))
-            ? (narrow + Width(RoadPaving.Asphalt)) / 2 : narrow;
+        return step != 0 && (HasPassingWidth(tile - step) || HasPassingWidth(tile + step)) ? (narrow + wide) / 2 : narrow;
     }
 }

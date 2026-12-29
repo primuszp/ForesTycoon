@@ -92,8 +92,9 @@ internal static class RuleEntityTexts
             ["trafficVehicle.mass"] = new("Össztömeg", "A jármű tömege a rakománnyal együtt."), ["trafficVehicle.fill"] = new("Rakomány aránya", "A rakomány a kapacitás arányában."),
             ["road"] = new("Út", "Burkolt útcsempe; az időjárási szabályok az állapotát változtatják.") { Element = "út" },
             ["road.condition"] = new("Állapot", "Az út állapota: 1 = új, 0 = teljesen elkopott."),
-            ["road.surface"] = new("Burkolat", "Az út burkolata: aszfalt vagy makadám."),
-            ["road.surface.asphalt"] = new("aszfalt"), ["road.surface.macadam"] = new("makadám"),
+            ["road.surface"] = new("Burkolat", "Az út fajtája: I. osztályú aszfalt, közút, vagy II. osztályú aszfalt, makadám, földút."),
+            ["road.surface.asphalt"] = new("I. osztályú aszfalt"), ["road.surface.macadam"] = new("makadám"), ["road.surface.dirt"] = new("földút"),
+            ["road.surface.public"] = new("közút"), ["road.surface.narrowAsphalt"] = new("II. osztályú aszfalt"),
             ["road.rainIntensity"] = new("Eső erőssége", "A helyi folyékony csapadék 20 mm/órához viszonyítva, legfeljebb 1. Havazáskor 0."),
             ["road.tile"] = new("Csempe", "Az út csempéje: talaj, nedvesség."),
 

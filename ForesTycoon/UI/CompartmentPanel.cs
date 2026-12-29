@@ -110,7 +110,7 @@ internal sealed class CompartmentPanel
         ImGui.BeginDisabled(blocked != null);
         bool clicked = ImGui.SmallButton(label);
         ImGui.EndDisabled();
-        if (blocked != null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(blocked);
+        if (blocked != null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PlainText.Tooltip(blocked);
         return clicked;
     }
 
@@ -167,9 +167,9 @@ internal sealed class CompartmentPanel
         }
         int total = 0;
         foreach (int n in phases) total += n;
-        ImGui.TextWrapped($"{world.Logistics.CompartmentName(parcel.Number)} · {hectares:F2} ha · {total} élő egyed · {total / hectares:F0} db/ha");
-        ImGui.TextWrapped($"Csemete {phases[0]} · suháng {phases[1]} · fiatal {phases[2]} · érett {phases[3]} · idős {phases[4]} · hanyatló {phases[5]}");
-        ImGui.TextWrapped($"Vadkár · {browsedTrees} érintett élő fa · összesen {browsedMetres:F2} m lerágott vezérhajtás");
+        PlainText.Wrapped($"{world.Logistics.CompartmentName(parcel.Number)} · {hectares:F2} ha · {total} élő egyed · {total / hectares:F0} db/ha");
+        PlainText.Wrapped($"Csemete {phases[0]} · suháng {phases[1]} · fiatal {phases[2]} · érett {phases[3]} · idős {phases[4]} · hanyatló {phases[5]}");
+        PlainText.Wrapped($"Vadkár · {browsedTrees} érintett élő fa · összesen {browsedMetres:F2} m lerágott vezérhajtás");
         ForestryOfficePanel.DrawAccess(world, parcel);
         var access = world.Logistics.AccessOf(parcel);
         bool unreachable = access.Entrance < 0 || world.Logistics.SupervisionActive && !access.Connected;
@@ -205,7 +205,7 @@ internal sealed class CompartmentPanel
                 if (ImGui.Selectable(ForestSpeciesTraits.For(s).Name, s == species)) species = s;
             ImGui.EndCombo();
         }
-        ImGui.TextWrapped($"Telepítés {world.Tuning[Tune.PlantingCostPerHa]:N0} eFt/ha · ápolás {world.Tuning[Tune.TendingCostPerHa]:N0} eFt/ha");
+        PlainText.Wrapped($"Telepítés {world.Tuning[Tune.PlantingCostPerHa]:N0} eFt/ha · ápolás {world.Tuning[Tune.TendingCostPerHa]:N0} eFt/ha");
         if (OrderButton("Telepítés", Blocked(world, parcel, CompartmentWork.Plant))) world.QueueCompartmentOrder(selected, CompartmentWork.Plant, (int)species);
         ImGui.SameLine();
         if (OrderButton("Ápolás", Blocked(world, parcel, CompartmentWork.Tend))) world.QueueCompartmentOrder(selected, CompartmentWork.Tend);
@@ -245,7 +245,7 @@ internal sealed class CompartmentPanel
             else world.QueueCompartmentOrder(selected, CompartmentWork.Harvest);
         }
         ImGui.EndDisabled();
-        ImGui.TextWrapped(world.Logistics.Status);
+        PlainText.Wrapped(world.Logistics.Status);
     }
 
     internal static void ConfirmBoundary(GameWorld world, CompartmentSelection selection, Action<int> select, Action<int[]> define = null)
@@ -257,7 +257,7 @@ internal sealed class CompartmentPanel
     internal static void DrawBoundaryTools(GameWorld world, CompartmentSelection selection, Action<int> select, Action<int[]> define = null)
     {
         int count = selection.DraftTiles.Count;
-        ImGui.TextWrapped(count == 0 ? "Húzd az egeret a csempéken. Ha körberajzolsz egy területet, a belseje is bekerül."
+        PlainText.Wrapped(count == 0 ? "Húzd az egeret a csempéken. Ha körberajzolsz egy területet, a belseje is bekerül."
             : $"{count} csempe · {count * world.TileArea / 10000:0.##} ha. Kívülről húzva hozzáadsz, belülről húzva elveszel.");
         ImGui.BeginDisabled(!selection.CanSave);
         if (ImGui.SmallButton("Részlet mentése · Enter")) ConfirmBoundary(world, selection, select, define);
@@ -265,7 +265,7 @@ internal sealed class CompartmentPanel
         if (ImGui.SmallButton("Visszavonás · Backspace")) selection.UndoStroke(world);
         ImGui.SameLine();
         if (ImGui.SmallButton("Mégse · Esc")) selection.EndBoundary();
-        if (selection.Error != null) ImGui.TextWrapped(selection.Error);
+        if (selection.Error != null) PlainText.Wrapped(selection.Error);
     }
 
     internal static void StemMark(ImDrawListPtr draw, Vec2 centre, float radius)
@@ -303,7 +303,7 @@ internal sealed class CompartmentPanel
     internal static void DrawEditStatus(CompartmentSelection selection)
     {
         var preview = selection.Preview;
-        if (preview.Problem != null) ImGui.TextWrapped(preview.Problem);
+        if (preview.Problem != null) PlainText.Wrapped(preview.Problem);
         if (preview.HasUnavailableCuts && ImGui.SmallButton("Már nem vágható jelölések elengedése")) selection.DropUnavailableCuts();
         ImGui.BeginDisabled(!preview.CanUndo);
         if (ImGui.SmallButton("Utolsó fajelölés visszavonása")) selection.UndoStem();
@@ -367,7 +367,7 @@ internal sealed class CompartmentPanel
             ImGui.TextUnformatted($"Fa #{picked} · {action}");
         } else ImGui.TextUnformatted($"#{parcel.Number} · {parcel.Tiles.Length} csempe · {preview.Marks.Count} jelölt fa");
         ImGui.TextUnformatted($"Tervezett körlapkivétel · {preview.Survey.MarkedPercent:F1}%");
-        if (preview.OccupiedTiles > 0) ImGui.TextWrapped($"Már foglalt munkaterület · {preview.OccupiedTiles} csempe kimaradt.");
+        if (preview.OccupiedTiles > 0) PlainText.Wrapped($"Már foglalt munkaterület · {preview.OccupiedTiles} csempe kimaradt.");
         ImGui.TextWrapped("Áthúzott kör · kivétel. Zöld négyzet · kézzel megtartott fa. Pont · állva marad.");
         ImGui.TextWrapped("Kattintás · jelölés váltása. Jobb kattintás · fa követése. Shift + kattintás · egyedi jelölés törlése. Görgő · nagyítás. Középső gomb · mozgatás.");
         DrawEditStatus(Selection);
@@ -396,7 +396,7 @@ internal sealed class CompartmentPanel
         if (FollowedTree(world) is {} follow) {
             var size = follow.Tree.At(follow.Year);
             if (follow.Outcome != null) ImGui.TextUnformatted(follow.Outcome);
-            ImGui.TextWrapped($"{follow.Tree.Age(follow.Year):0.0} éves · {size.Height:0.0} m · Ø {size.Diameter * 100:0.0} cm");
+            PlainText.Wrapped($"{follow.Tree.Age(follow.Year):0.0} éves · {size.Height:0.0} m · Ø {size.Diameter * 100:0.0} cm");
             if (follow.Outcome == null) ImGui.TextUnformatted($"Vitalitás {follow.Tree.Health:P0}");
         } else ImGui.TextDisabled("A törzs maradványai már nem láthatók.");
         if (ImGui.SmallButton("Követés befejezése")) world.QueueFollowTree(-1, 0);
@@ -448,10 +448,10 @@ internal sealed class CompartmentPanel
         draw.PopClipRect();
         draw.AddRect(origin, origin + size, 0xff798774);
         if (nearest is {} hit && ImGui.IsItemHovered()) {
-            ImGui.SetTooltip($"Fa #{hit.Id} · kattints a követéshez");
+            PlainText.Tooltip($"Fa #{hit.Id} · kattints a követéshez");
             if (ImGui.IsItemClicked()) world.QueueFollowTree(hit.TileId, hit.Id);
         }
-        ImGui.TextDisabled($"Csempe · {cell.Width:0.#} × {cell.Height:0.#} m · {trees.Length} fa");
+        PlainText.Disabled($"Csempe · {cell.Width:0.#} × {cell.Height:0.#} m · {trees.Length} fa");
         ImGui.TextWrapped("Zöld kör · koronavetület. Kattints egy törzsre az egyed követéséhez.");
     }
 }

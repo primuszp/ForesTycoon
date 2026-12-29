@@ -20,7 +20,7 @@ namespace ForesTycoon
         private const float Edge = 16f;
         // Inner edges of the bottom corners, so the verb dock centres in the space between them.
         private float tempoRight = 340f, minimapLeft = float.MaxValue, minimapTop = float.MaxValue;
-        private const int JournalLimit = 40;
+        private const int JournalLimit = 40, CollapsedEntry = 170;
 
         private readonly record struct JournalEntry(string Text, NVec4 Color, double Born, string When, int Tile, string Key = null, string Hint = null, Action Act = null);
         private readonly List<JournalEntry> journal = new();
@@ -230,7 +230,7 @@ namespace ForesTycoon
             var balanceAt = ImGui.GetCursorScreenPos();
             Chip(GameIcon.Timber, session.Warned ? "Egyenleg · felszólítás" : "Egyenleg", $"{world.Balance:N0} eFt", 2);
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip($"Bevétel a malmokból: {world.Income:N3} eFt\nÉpítés és beszerzés: {world.Expenses:N0} eFt\nÜzemanyag, javítás, szerződéses fuvardíj: {world.Logistics?.RunningCosts ?? 0:N0} eFt");
+                PlainText.Tooltip($"Bevétel a malmokból: {world.Income:N3} eFt\nÉpítés és beszerzés: {world.Expenses:N0} eFt\nÜzemanyag, javítás, szerződéses fuvardíj: {world.Logistics?.RunningCosts ?? 0:N0} eFt");
             ImGui.SameLine(0, gap);
             HealthRing(forest.StandCount > 0 ? forest.AverageHealth : 0);
             const float Small = 30f;
@@ -270,13 +270,13 @@ namespace ForesTycoon
                 ImGui.Dummy(new NVec2(30, 34));
                 ImGui.SameLine(0, 6);
                 ImGui.BeginGroup();
-                ImGui.TextColored(HudTheme.Muted, label);
+                PlainText.Colored(HudTheme.Muted, label);
                 ImGui.TextUnformatted(value);
                 Sparkline(series);   // from the first month on: a line appearing later would move the whole bar
                 ImGui.EndGroup();
                 ImGui.EndGroup();
                 if (ImGui.IsItemHovered() && trend.Count > 1 && series != 2)
-                    ImGui.SetTooltip($"{label}: az utolsó {trend.Count - 1} erdőhónap alakulása");
+                    PlainText.Tooltip($"{label}: az utolsó {trend.Count - 1} erdőhónap alakulása");
             }
 
             static void HealthRing(float health)
@@ -378,12 +378,12 @@ namespace ForesTycoon
             ImGui.SeparatorText("Küldetések");
             foreach (var m in missionProgress) {
                 var colour = m.State switch { MissionState.Reached => HudTheme.Good, MissionState.Failed => HudTheme.Bad, _ => HudTheme.Parchment };
-                ImGui.TextColored(colour, "• " + m.Goal.Title + m.State switch { MissionState.Reached => " – kész", MissionState.Failed => " – lejárt", _ => "" });
-                if (ImGui.IsItemHovered() && m.Goal.Description.Length > 0) ImGui.SetTooltip(m.Goal.Description);
+                PlainText.Colored(colour, "• " + m.Goal.Title + m.State switch { MissionState.Reached => " – kész", MissionState.Failed => " – lejárt", _ => "" });
+                if (ImGui.IsItemHovered() && m.Goal.Description.Length > 0) PlainText.Tooltip(m.Goal.Description);
                 string deadline = m.Goal.DeadlineYear > 0 ? $" · határidő: {m.Goal.DeadlineYear:0.#}. erdőév" : "";
                 ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 16);
                 string Display(double value) => m.Goal.Metric == "world.deliveredTimber" ? HudTheme.Timber(value) : value.ToString("N0");
-                ImGui.TextColored(HudTheme.Muted, m.Error ?? $"{Display(m.Value)} / {(m.Goal.Comparison == "<=" ? "legfeljebb " : "")}{Display(m.Goal.Target)}{deadline}");
+                PlainText.Colored(HudTheme.Muted, m.Error ?? $"{Display(m.Value)} / {(m.Goal.Comparison == "<=" ? "legfeljebb " : "")}{Display(m.Goal.Target)}{deadline}");
             }
             ImGui.Separator();
         }
@@ -412,7 +412,7 @@ namespace ForesTycoon
                 if (recentToast is {} toast && frameClock.TotalTimeSeconds - toast.Born < ToastSeconds) {
                     BeginPanel("##toast", new NVec2(Width * .5f, toolbarBottom + 10), new NVec2(.5f, 0), 420);
                     ImGui.PushTextWrapPos(0);
-                    ImGui.TextColored(toast.Color, toast.Text);
+                    PlainText.Colored(toast.Color, toast.Text);
                     ImGui.PopTextWrapPos();
                     EndPanel();
                 }
@@ -421,7 +421,7 @@ namespace ForesTycoon
             var goal = RuntimeHud.Objective(annualProgress, missionProgress);
             BeginPanel("##journal", new NVec2(Width - Edge, toolbarBottom + 10), new NVec2(1, 0), 348);
             ImGui.AlignTextToFramePadding();
-            ImGui.TextColored(HudTheme.Muted, !journalOpen && goal.HasValue ? "AKTÍV CÉL" : "ERDŐNAPLÓ");
+            PlainText.Colored(HudTheme.Muted, !journalOpen && goal.HasValue ? "AKTÍV CÉL" : "ERDŐNAPLÓ");
             ImGui.SameLine(ImGui.GetWindowWidth() - 153);
             if (ImGui.Button(journalOpen ? "Összecsukás" : $"Erdőnapló  ·  {journal.Count}", new NVec2(139, 0))) journalOpen = !journalOpen;
             if (!journalOpen) {
@@ -430,7 +430,7 @@ namespace ForesTycoon
                     ImGui.PushTextWrapPos(0);
                     TitleText(current.Goal.Title);
                     ImGui.PopTextWrapPos();
-                    ImGui.TextColored(current.Error == null ? HudTheme.Parchment : HudTheme.Bad, current.Error ?? GoalNumbers(current));
+                    PlainText.Colored(current.Error == null ? HudTheme.Parchment : HudTheme.Bad, current.Error ?? GoalNumbers(current));
                     if (current.Error == null && current.Goal.Comparison == ">=")
                         ImGui.ProgressBar(EstateGoals.Fraction(current.State, current.Goal.Comparison, current.Value, current.Goal.Target), new(-1, 7), "");
                 }
@@ -465,19 +465,19 @@ namespace ForesTycoon
                 ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 16);
                 ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + 290);
                 ImGui.BeginGroup();
-                ImGui.TextUnformatted(entry.Text);
+                ImGui.TextUnformatted(journalOpen || entry.Text.Length <= CollapsedEntry ? entry.Text : entry.Text[..CollapsedEntry] + "… (Erdőnapló)");
                 ImGui.PopTextWrapPos();
                 if (journalOpen && (entry.When.Length > 0 || entry.Tile >= 0))
                 {
                     ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 16);
-                    ImGui.TextColored(entry.Tile >= 0 ? HudTheme.AmberAccent : HudTheme.Muted,
+                    PlainText.Colored(entry.Tile >= 0 ? HudTheme.AmberAccent : HudTheme.Muted,
                         entry.When + (entry.Tile < 0 ? "" : (entry.When.Length > 0 ? " · " : "") + (entry.Act == null ? "megnézem" : entry.Key == "fire" ? "riasztom" : "kijelölöm")));
                 }
                 ImGui.EndGroup();
                 if (entry.Tile >= 0 && ImGui.IsItemHovered())
                 {
                     ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                    ImGui.SetTooltip((entry.Hint == null ? "" : entry.Hint + "\n") + (entry.Act != null ? entry.Key == "fire" ? "Kattintás: a tűzoltó riasztása." : "Kattintás: kijelölöm." : "Kattintás: a kamera a helyszínre repül."));
+                    PlainText.Tooltip((entry.Hint == null ? "" : entry.Hint + "\n") + (entry.Act != null ? entry.Key == "fire" ? "Kattintás: a tűzoltó riasztása." : "Kattintás: kijelölöm." : "Kattintás: a kamera a helyszínre repül."));
                     if (ImGui.IsMouseClicked(ImGuiMouseButton.Left) && entry.Act != null) {
                         entry.Act();
                         journal.RemoveAt(i);
@@ -511,7 +511,7 @@ namespace ForesTycoon
             ImGui.BeginGroup();
             var tempo = world.EffectiveCalendarSpeed != GameSpeed ? $"1× · követett fa ({GameSpeed}×)"
                 : ForestTempoMeter.Lagging(world.MeasuredCalendarSpeed, GameSpeed) ? $"{GameSpeed}× · tényleges ~{world.MeasuredCalendarSpeed:0}×" : $"{GameSpeed}×";
-            ImGui.TextColored(HudTheme.Muted, (simulationClock.IsPaused ? "Szünet" : tempo) + $" · {DateText()}");
+            PlainText.Colored(HudTheme.Muted, (simulationClock.IsPaused ? "Szünet" : tempo) + $" · {DateText()}");
             var p = ImGui.GetCursorScreenPos();
             var dl = ImGui.GetWindowDrawList();
             dl.AddRectFilled(p + new NVec2(0, 4), p + new NVec2(110, 9), ImGui.ColorConvertFloat4ToU32(new NVec4(0.17f, 0.21f, 0.18f, 1)), 3f);
@@ -623,26 +623,47 @@ namespace ForesTycoon
             ImGui.SetNextWindowSizeConstraints(new NVec2(panelWidth, 0), new NVec2(panelWidth, RuntimeHud.ToolsHeight(dockTop, toolbarBottom)));
             BeginPanel("##verb-tools", new NVec2(centre, dockTop - 8 + 10 * (1 - shown)), new NVec2(.5f, 1), panelWidth, scroll: true);
             toolsTop = ImGui.GetWindowPos().Y;
+            // With a tool in hand and the pointer on the map, the panel shrinks to that tool's own line and frees the ground behind it.
+            bool overPanel = ImGui.IsMouseHoveringRect(ImGui.GetWindowPos(), new NVec2(ImGui.GetWindowPos().X + panelWidth, Height), false);
+            if (overPanel || interaction.ActiveTool == TerrainEditTool.Inspect || interaction.ActiveTool != panelTool) { panelTool = interaction.ActiveTool; panelLeftAt = ImGui.GetTime(); }
+            bool compact = captureDirectory == null && verb is Verb.Tend or Verb.Produce or Verb.Build &&
+                ImGui.GetTime() - panelLeftAt > .8;
             ImGui.PushTextWrapPos(0);
-            TitleText(verb switch {
+            TitleText(compact && activeToolName != null ? activeToolName : verb switch {
                 Verb.Build => "Építés", Verb.Observe => "Megfigyelés", Verb.Tend => "Gondozás",
                 Verb.Produce => "Kitermelés", _ => "Szállítás"
             });
             var tool = interaction.ActiveTool;
+            if (compact) {
+                ImGui.SameLine(0, 24);
+                PlainText.Disabled("Vidd ide az egeret a többi eszközhöz.");
+                DrawActiveToolOptions();
+                ImGui.PopTextWrapPos();
+                EndPanel();
+                ImGui.PopStyleVar();
+                return;
+            }
+            activeToolName = null;   // the active button below names it
+            ImGui.SameLine(0, 24);
+            ImGui.Checkbox("Fák elrejtése (H)", ref hideTrees);
             if (tool == TerrainEditTool.TimberHaul) {
                 ImGui.SameLine(panelWidth - 160);
                 if (ImGui.Button("Járatok áttekintése")) OpenTransportOverview();
             }
             if (tool == TerrainEditTool.Road) {
                 if (panelWidth > 540) ImGui.SameLine();
-                SurfaceButton(RoadPaving.Dirt, GameIcon.DirtRoad, "Kiszállítóút (földút)",
-                    $"Két keréknyom, középen fű. Építés: {RoadCosts.Build(RoadPaving.Dirt, world.Tuning):0} eFt/csempe; esőben a talaj korlátozza.");
+                void Button(RoadPaving paving, GameIcon icon, string label, string text) =>
+                    SurfaceButton(paving, icon, label, $"{RoadCosts.Name(paving)} · {RoadCosts.Build(paving, world.Tuning):0} eFt/csempe\n{text}");
+                const string narrow = "Egy sáv, széles padkával: a szembejövők a padkára húzódva, lassan férnek el. ";
+                Button(RoadPaving.Dirt, GameIcon.DirtRoad, "II. földút", "Egy sáv, egyszerre egy irányból járható; szembejövőnek kitérő kell. Esőben a talaj korlátozza.");
                 ImGui.SameLine();
-                SurfaceButton(RoadPaving.Macadam, GameIcon.Macadam, "Makadám",
-                    $"Zúzottköves burkolat. Olcsó ({RoadCosts.Build(RoadPaving.Macadam, world.Tuning):0} eFt/csempe), de gyorsan romlik, főleg esőben és vizes talajon.");
+                Button(RoadPaving.Macadam, GameIcon.Macadam, "II. makadám", narrow + "Gyorsan romlik, főleg esőben és vizes talajon.");
+                if (panelWidth > 540) ImGui.SameLine();
+                Button(RoadPaving.NarrowAsphalt, GameIcon.Road, "II. aszfalt", narrow + "Sokáig bírja.");
                 ImGui.SameLine();
-                SurfaceButton(RoadPaving.Asphalt, GameIcon.Road, "Aszfalt",
-                    $"Felfestett középvonal és szegély. Drága ({RoadCosts.Build(RoadPaving.Asphalt, world.Tuning):0} eFt/csempe), de sokáig bírja.");
+                Button(RoadPaving.Asphalt, GameIcon.Road, "I. osztályú", "Két sáv középvonallal. Nagy forgalomra, sokáig bírja.");
+                ImGui.SameLine();
+                Button(RoadPaving.Public, GameIcon.Road, "Közút", "Két széles sáv közép- és szélvonallal, a legszélesebb padkával.");
             }
 
             int count = verb switch { Verb.Build => 12, Verb.Produce => 5, Verb.Observe => 3, _ => 4 };
@@ -671,6 +692,7 @@ namespace ForesTycoon
 
             void ToolIcon(GameIcon icon, TerrainEditTool which, string title, string key, string tip)
             {
+                if (tool == which) activeToolName = title;
                 if (ActionTile(icon, title, tool == which, tip, key)) SelectTool(which);
             }
 
@@ -743,6 +765,19 @@ namespace ForesTycoon
                     else if (world.Logistics != null) DrawTransportOverview();
                     break;
             }
+            DrawActiveToolOptions();
+            ImGui.PopTextWrapPos();
+            EndPanel();
+            ImGui.PopStyleVar();
+        }
+
+        private bool hideTrees;
+        private TerrainEditTool panelTool;
+        private string activeToolName;
+        private double panelLeftAt;
+
+        private void DrawActiveToolOptions()
+        {
             if (interaction.ActiveTool == TerrainEditTool.Compartment || verb is Verb.Tend or Verb.Produce or Verb.Build && interaction.ActiveTool != TerrainEditTool.Inspect)
             {
                 ImGui.Separator();
@@ -750,12 +785,9 @@ namespace ForesTycoon
                 else {
                     DrawToolOptions(interaction.ActiveTool);
                     if (WorldInteractionController.IsForestryTool(interaction.ActiveTool) && !management.Selection.EditingStems)
-                        ImGui.TextColored(HudTheme.AmberAccent, ForestryScope());
+                        PlainText.Colored(HudTheme.AmberAccent, ForestryScope());
                 }
             }
-            ImGui.PopTextWrapPos();
-            EndPanel();
-            ImGui.PopStyleVar();
         }
 
         // ── Estate minimap ───────────────────────────────────────────────────
@@ -796,8 +828,10 @@ namespace ForesTycoon
                 int row = Math.Clamp((int)(local.Y / mapSize * grid.Rows), 0, grid.Rows - 1);
                 if (ImGui.IsMouseClicked(ImGuiMouseButton.Left) && world.TryGetTileCenter(grid.TileId(column, row), out var centre))
                 {
-                    FocusOn(centre, Math.Max(zoom, 30));
+                    FocusOn(centre, zoom);
                 }
+                // Beside the map: the hint must not cover what it explains.
+                ImGui.SetNextWindowPos(new NVec2(minimapLeft - 8, minimapTop), ImGuiCond.Always, new NVec2(1, 0));
                 ImGui.SetTooltip("Kattintással a helyszínre ugorhatsz.\nVilágos út · sárga nyom · piros sérült szakasz\nTürkiz kisvasút · arany pont a rakott vonat");
             }
             EndPanel();
@@ -887,6 +921,16 @@ namespace ForesTycoon
             if (season == 3) AddFellingPlan();
             // Scripted captures and smoke tests must never stop on a card.
             if (!seasonCards || captureDirectory != null || smokeTestFrameLimit.HasValue || GameSpeed > 16) return;
+            seasonCardDue = true;
+        }
+
+        // The card stops the game, so it waits until the player has put the tool down.
+        private bool seasonCardDue;
+        private bool ToolInHand => interaction.ActiveTool != TerrainEditTool.Inspect || management.Selection.Drawing || popupOpen;
+        private void ShowDueSeasonCard()
+        {
+            if (!seasonCardDue || yearReview != null || ToolInHand) return;
+            seasonCardDue = false;
             showSeasonCard = true;
             resumeAfterSeasonCard = !simulationClock.IsPaused;
             simulationClock.IsPaused = true;
@@ -928,6 +972,7 @@ namespace ForesTycoon
 
         private void DrawSeasonCard()
         {
+            ShowDueSeasonCard();
             if (!showSeasonCard) return;
             var (stock, delivered, health, season, year) = seasonReport;
             ImGui.SetNextWindowPos(new NVec2(Width * 0.5f, Height * 0.45f), ImGuiCond.Always, new NVec2(0.5f, 0.5f));
@@ -936,7 +981,7 @@ namespace ForesTycoon
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new NVec2(28, 24));
             ImGui.PushStyleColor(ImGuiCol.WindowBg, HudTheme.Panel with { W = 0.97f });
             ImGui.Begin("##season-card", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings);
-            ImGui.TextColored(SeasonColours[season], $"{year}. ERDŐÉV");
+            PlainText.Colored(SeasonColours[season], $"{year}. ERDŐÉV");
             TitleText($"Beköszöntött {SeasonArrived[season]}", large: true);
             ImGui.Spacing();
             ImGui.TextColored(HudTheme.Muted, "Az elmúlt évszak");
@@ -944,7 +989,7 @@ namespace ForesTycoon
             Stat("Leszállított faanyag", HudTheme.Timber(delivered), HudTheme.Parchment);
             Stat("Erdőállapot", $"{health:P0}", health > 0.6f ? HudTheme.Good : HudTheme.AmberAccent);
             ImGui.Spacing();
-            ImGui.TextColored(HudTheme.Muted, $"{SeasonAdverb[season]} érdemes");
+            PlainText.Colored(HudTheme.Muted, $"{SeasonAdverb[season]} érdemes");
             ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + 460);
             ImGui.TextUnformatted(season switch
             {
@@ -971,7 +1016,7 @@ namespace ForesTycoon
             {
                 ImGui.TextUnformatted(label);
                 ImGui.SameLine(240);
-                ImGui.TextColored(colour, value);
+                PlainText.Colored(colour, value);
             }
         }
     }

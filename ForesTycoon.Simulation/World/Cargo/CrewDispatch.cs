@@ -87,7 +87,7 @@ partial class ForestryLogistics
         if (!sent.Value) {
             if (landingPlaced) RemoveStack(landing.Tile);
             if (placed) RemoveStack(stack.Tile);
-            if (reach.Value == null) Status = "A kijelölt vágás nem ér ki az úthoz. Húzz közelítőnyomot az úttól a vágásig (Épít · Közelítőnyom), aztán indítsd újra a brigádot.";
+            if (reach.Value == null) Status = "A kijelölt vágás nem ér ki az úthoz. Húzz közelítőnyomot az úttól a vágásig (Termel · Közelítő nyom, 0), aztán indítsd újra a brigádot.";
             yield break;   // otherwise the status says what keeps the processor from the landing
         }
         if (landing == stack) foreach (int unit in SendCrewTruckWork(stack, carrier)) yield return unit;

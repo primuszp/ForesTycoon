@@ -59,7 +59,7 @@ namespace ForesTycoon
             Logistics.RainIntensity = tile => Environment?.LiquidRainAt(tile) ?? 0;
         }
         internal (RoadSurface Surface, float Condition) DrivingSurface(int id) => map.IsRoadTile(id)
-            ? (map.GetRoadPaving(id) switch { RoadPaving.Asphalt => RoadSurface.Asphalt, RoadPaving.Macadam => RoadSurface.Gravel, _ => RoadSurface.Dirt },
+            ? (map.GetRoadPaving(id).Surface() switch { RoadPaving.Asphalt => RoadSurface.Asphalt, RoadPaving.Macadam => RoadSurface.Gravel, _ => RoadSurface.Dirt },
                 Logistics.WithSnow(id, map.GetRoadPaving(id) == RoadPaving.Dirt ? System.Math.Min(map.GetRoadCondition(id), Trafficability(id)) : map.GetRoadCondition(id)))
             : (RoadSurface.Dirt, Logistics.WithSnow(id, (float)behaviorPolicy.Gameplay.Evaluate("trail.drivingCondition", map.GetSkidTrailWear(id), Trafficability(id))));
         /// <summary>Soaked soil with low bearing capacity makes dirt tracks rough: lower condition, more rolling resistance.</summary>

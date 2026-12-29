@@ -47,7 +47,7 @@ internal sealed partial class MapEditorView
         float cell = mapGeometry.Cell;
         bool trail = world.Map.IsSkidTrail(tile);
         bool broken = !trail && world.Map.GetRoadCondition(tile) < world.Tuning[Tune.MinimumServiceCondition];
-        uint colour = EditorStyle.U(broken ? HudTheme.Bad : trail ? Trail : world.Map.GetRoadPaving(tile) switch {
+        uint colour = EditorStyle.U(broken ? HudTheme.Bad : trail ? Trail : world.Map.GetRoadPaving(tile).Surface() switch {
             RoadPaving.Asphalt => Asphalt, RoadPaving.Macadam => Macadam, _ => Dirt
         });
         Vec2 p = TileCentre(tile);

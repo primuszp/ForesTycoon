@@ -166,15 +166,15 @@ namespace ForesTycoon
             ImGui.BeginTooltip();
             string who = sendTruck ? $"Rönkszállító #{sendVehicleId}" : $"{SendMachine?.Name ?? "Forwarder"} #{sendVehicleId}";
             string step = SendHint;
-            ImGui.TextColored(HudTheme.AmberAccent, $"{who} — {step}");
+            PlainText.Colored(HudTheme.AmberAccent, $"{who} — {step}");
             if (hover >= 0)
             {
                 var stack = logistics.StackAt(hover);
-                if (stack != null) ImGui.Text($"Sarang #{stack.Id}: {HudTheme.Timber(stack.Volume)}, {stack.Value:N0} eFt");
+                if (stack != null) ImGui.TextUnformatted($"Sarang #{stack.Id}: {HudTheme.Timber(stack.Volume)}, {stack.Value:N0} eFt");
                 else if (logistics.MillAt(hover) != null) ImGui.Text("Fűrészmalom: itt eladja a fát.");
-                if (hoverCheck.Tile != hover || hoverCheck.State == OrderTargetState.Pending) ImGui.TextColored(HudTheme.Muted, CheckingRoute);
-                else if (hoverCheck.State == OrderTargetState.Invalid) ImGui.TextColored(HudTheme.Bad, string.IsNullOrEmpty(hoverCheck.Reason) ? "Ide nem küldhető." : hoverCheck.Reason);
-                else ImGui.TextColored(HudTheme.Good, !SendingProcessor && sendSource >= 0 && stack == null && logistics.MillAt(hover) == null
+                if (hoverCheck.Tile != hover || hoverCheck.State == OrderTargetState.Pending) PlainText.Colored(HudTheme.Muted, CheckingRoute);
+                else if (hoverCheck.State == OrderTargetState.Invalid) PlainText.Colored(HudTheme.Bad, string.IsNullOrEmpty(hoverCheck.Reason) ? "Ide nem küldhető." : hoverCheck.Reason);
+                else PlainText.Colored(HudTheme.Good, !SendingProcessor && sendSource >= 0 && stack == null && logistics.MillAt(hover) == null
                     ? "Kattints: itt új sarang kezdődik." : "Kattints a kiválasztáshoz.");
             }
             ImGui.TextDisabled("Esc · mégse");

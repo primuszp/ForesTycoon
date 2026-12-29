@@ -15,17 +15,17 @@ namespace ForesTycoon.Rendering
 
         /// <summary>Widths beyond the running surface, in tiles; roads and yards share them so one edge runs round both.</summary>
         internal const float Kerb = .032f, Outline = .046f;
-        private const float Inset = .1f, FenceInset = .045f, SmallestCell = .0125f;
+        private const float Inset = .1f, FenceInset = .045f;
 
         private sealed class Yard : IDisposable
         {
-            internal readonly VertexBuffer Ground = new(PrimitiveTopology.Triangles), Apron = new(PrimitiveTopology.Triangles), Marks = new(PrimitiveTopology.Triangles), Props = new(PrimitiveTopology.Triangles);
+            internal readonly VertexBuffer Edge = new(PrimitiveTopology.Triangles), Ground = new(PrimitiveTopology.Triangles), Apron = new(PrimitiveTopology.Triangles), Marks = new(PrimitiveTopology.Triangles), Props = new(PrimitiveTopology.Triangles);
             internal (RoadPaving Paving, ulong Version, bool Working) State;
             internal Vector3 Centre;
             internal float Radius;
             internal bool Ready;
             internal int Seen;
-            public void Dispose() { Ground.Dispose(); Apron.Dispose(); Marks.Dispose(); Props.Dispose(); }
+            public void Dispose() { Edge.Dispose(); Ground.Dispose(); Apron.Dispose(); Marks.Dispose(); Props.Dispose(); }
         }
 
         private readonly Dictionary<int, Yard> yards = new();
@@ -35,7 +35,7 @@ namespace ForesTycoon.Rendering
 
         internal static Color KerbColor(RoadPaving paving) => paving switch
         {
-            RoadPaving.Asphalt => Color.FromArgb(214, 206, 187), RoadPaving.Macadam => Color.FromArgb(134, 122, 99), _ => Color.FromArgb(101, 76, 47)
+            RoadPaving.Asphalt or RoadPaving.Public => Color.FromArgb(214, 206, 187), RoadPaving.Macadam or RoadPaving.NarrowAsphalt => Color.FromArgb(134, 122, 99), _ => Color.FromArgb(101, 76, 47)
         };
         internal static readonly Color OutlineColor = Color.FromArgb(74, 82, 42);
         private static readonly Color Slab = Color.FromArgb(166, 158, 142);
@@ -46,6 +46,8 @@ namespace ForesTycoon.Rendering
             using var blend = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false);
             foreach (var yard in yards.Values) {
                 if (!RenderDevice.ObjectVisible(yard.Centre, yard.Radius)) continue;
+                ForestMachineRenderer.SetKind(SurfaceKind.RoadShoulder);
+                yard.Edge.DrawArray();
                 ForestMachineRenderer.SetKind(yard.State.Paving switch {
                     RoadPaving.Asphalt => SurfaceKind.Structure, RoadPaving.Macadam => SurfaceKind.Macadam, _ => SurfaceKind.Track });
                 yard.Ground.DrawArray();
@@ -84,6 +86,7 @@ namespace ForesTycoon.Rendering
                 var state = (working ? terrain.Map.YardPaving(cells) : RoadPaving.Dirt, terrain.Map.NavigationVersion, working);
                 if (yard.Ready && yard.State == state) return;
                 var shape = new Shape(terrain.Map, cells, plot, state.Item1);
+                yard.Edge.SetData(shape.Edge(), false);
                 yard.Ground.SetData(shape.Ground(), false);
                 yard.Apron.SetData(shape.Apron(), false);
                 yard.Marks.SetData(shape.Marks(depot), false);
@@ -120,7 +123,7 @@ namespace ForesTycoon.Rendering
                 for (int side = 0; side < 4; side++)
                     for (int along = 0; along < N; along++)
                         if (Outer(side, along) is var road && road >= 0 && map.IsGate(Cell(side, along), road))
-                            gates.Add((side, along, road, (map.IsRoadTile(road) ? map.RoadWidth(road, centre: false) : TerrainMap.SurfaceWidth(RoadPaving.Dirt)) / Tile * .5f));
+                            gates.Add((side, along, road, (map.IsRoadTile(road) ? map.PavedWidth(road, centre: false) : TerrainMap.SurfaceWidth(RoadPaving.Dirt)) / Tile * .5f));
                 // Two gates side by side leave no room for a verge: the plot opens to the road along both.
                 for (int i = 1; i < gates.Count; i++) {
                     var (a, b) = (gates[i - 1], gates[i]);
@@ -152,58 +155,60 @@ namespace ForesTycoon.Rendering
             /// <summary>A place along a side, <paramref name="depth"/> tiles into the plot.</summary>
             private Vector2 On(int side, float along, float depth) => side switch
             { 0 => new(along, depth), 1 => new(N - depth, along), 2 => new(along, N - depth), _ => new(depth, along) };
-            private (float Along, float Depth) From(int side, float x, float y) => side switch { 0 => (x, y), 1 => (y, N - x), 2 => (x, N - y), _ => (y, x) };
             internal Vector3 At(float x, float y, float z) => new(origin.X + x * Tile, origin.Y + y * Tile, origin.Z + z);
 
-            /// <summary>Signed distance to the edge of the paved ground, in tiles.</summary>
-            internal float Distance(float x, float y)
-            {
-                float radius = paving == RoadPaving.Asphalt ? .1f : .24f, d = Box(x - N * .5f, y - N * .5f, N * .5f - Inset, N * .5f - Inset, radius);
-                foreach (var gate in gates) {
-                    var (along, depth) = From(gate.Side, x, y);
-                    d = Join(d, Box(along - gate.Along - .5f, depth, gate.Half, .4f, 0));
-                }
-                foreach (var apron in aprons) {
-                    var (along, depth) = From(apron.Side, x, y);
-                    float middle = (apron.From + apron.To) * .5f;
-                    d = Math.Min(d, Box(along - middle, depth, (apron.To - apron.From) * .5f + apron.Half, .5f, 0));
-                }
-                return d;
-            }
-            private static float Join(float a, float b) { const float k = .16f; float h = Math.Max(k - Math.Abs(a - b), 0) / k; return Math.Min(a, b) - h * h * k * .25f; }
-            private static float Box(float x, float y, float halfX, float halfY, float radius)
-            {
-                float qx = Math.Abs(x) - halfX + radius, qy = Math.Abs(y) - halfY + radius;
-                return new Vector2(Math.Max(qx, 0), Math.Max(qy, 0)).Length + Math.Min(Math.Max(qx, qy), 0) - radius;
-            }
-
-            private Color Shade(float distance)
-            {
-                var ground = paving == RoadPaving.Asphalt ? Slab : Terrain.RoadBaseColor(paving);
-                var colour = Mix(Mix(ground, KerbColor(paving), Smooth(-.004f, .008f, distance)), OutlineColor, Smooth(Kerb - .004f, Kerb + .008f, distance));
-                return Color.FromArgb((int)(255 * (1 - Smooth(Outline - .004f, Outline + .012f, distance))), colour);
-            }
-            private static float Smooth(float from, float to, float x) { x = Math.Clamp((x - from) / (to - from), 0, 1); return x * x * (3 - 2 * x); }
-            private static Color Mix(Color a, Color b, float t) => Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
-
-            internal Vertex[] Ground() => DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () => {
-                const float start = .2f;
-                int cells = (int)Math.Round(N / start);
-                for (int i = 0; i < cells; i++) for (int j = 0; j < cells; j++) Split(i * start, j * start, start);
-                // Fine cells only along the edge, where the kerb is a few centimetres wide.
-                void Split(float x, float y, float size)
-                {
-                    float d = Distance(x + size * .5f, y + size * .5f), reach = size * .75f;
-                    if (d - reach > Outline + .012f) return;
-                    if (d + reach > -.004f && size > SmallestCell * 1.01f) {
-                        float half = size * .5f;
-                        Split(x, y, half); Split(x + half, y, half); Split(x, y + half, half); Split(x + half, y + half, half);
-                        return;
-                    }
-                    Corner(x, y); Corner(x + size, y); Corner(x + size, y + size); Corner(x, y + size);
-                    void Corner(float cx, float cy) { DynamicPrimitiveBatch.Color4(Shade(Distance(cx, cy))); DynamicPrimitiveBatch.Vertex3(At(cx, cy, .012f)); }
-                }
+            /// <summary>The kerb and its outline, below the paved ground: the same bands as along a road.</summary>
+            internal Vertex[] Edge() => DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () => {
+                Layer(Outline, OutlineColor); Layer(Kerb, KerbColor(paving));
             });
+            internal Vertex[] Ground() => DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () =>
+                Layer(0, paving == RoadPaving.Asphalt ? Slab : Terrain.RoadBaseColor(paving)));
+
+            // The plot grown by a band: a rounded square and a mouth at each gate that leaves the border as wide as the road.
+            private void Layer(float band, Color colour)
+            {
+                const int steps = 12;
+                const float overlap = .02f, seam = .004f;
+                DynamicPrimitiveBatch.Color4(colour);
+                float far = N - Inset;
+                Vector2 middle = new(N * .5f), first = default, last = default;
+                for (int corner = 0; corner < 4; corner++) {
+                    float radius = CornerRadius(corner);
+                    var centre = new Vector2(corner is 1 or 2 ? far - radius : Inset + radius, corner >= 2 ? far - radius : Inset + radius);
+                    for (int i = 0; i <= steps; i++) {
+                        var (sin, cos) = MathF.SinCos((corner + 2 + (float)i / steps) * MathF.PI / 2);
+                        var point = centre + new Vector2(cos, sin) * (radius + band);
+                        if (corner == 0 && i == 0) first = point; else Quad(middle, last, point, middle);
+                        last = point;
+                    }
+                }
+                Quad(middle, last, first, middle);
+                foreach (var gate in gates) {
+                    float x = gate.Along + .5f, reach = Flare(gate.Half), wide = gate.Half + band, depth = -seam;
+                    for (int i = 0; i <= steps + 1; i++) {
+                        var (sin, cos) = MathF.SinCos(Math.Min(i, steps) * MathF.PI / 2 / steps);
+                        float nextWide = gate.Half + reach - Math.Max(0, reach - band) * cos, nextDepth = i > steps ? Inset + overlap : (Inset - band) * sin;
+                        Quad(On(gate.Side, x - wide, depth), On(gate.Side, x + wide, depth), On(gate.Side, x + nextWide, nextDepth), On(gate.Side, x - nextWide, nextDepth));
+                        wide = nextWide; depth = nextDepth;
+                    }
+                }
+                foreach (var apron in aprons)
+                    Quad(On(apron.Side, apron.From, -seam), On(apron.Side, apron.To, -seam), On(apron.Side, apron.To, Inset + overlap), On(apron.Side, apron.From, Inset + overlap));
+            }
+            private static float Flare(float half) => Math.Clamp(.5f - half - Inset, 0, Inset);
+            // Corners run from the first cell towards side 0's far end. One beside a gate is tighter, so that the mouth starts on a straight edge.
+            private float CornerRadius(int corner)
+            {
+                float radius = paving == RoadPaving.Asphalt ? .1f : .24f;
+                foreach (var gate in gates) {
+                    bool near = gate.Along == 0 && corner == (gate.Side switch { 0 => 0, 1 => 1, 2 => 3, _ => 0 });
+                    bool end = gate.Along == N - 1 && corner == (gate.Side switch { 0 => 1, 1 => 2, 2 => 2, _ => 3 });
+                    if (near || end) radius = Math.Min(radius, Math.Max(0, .5f - gate.Half - Flare(gate.Half) - Inset));
+                }
+                return radius;
+            }
+
+            private static float Smooth(float from, float to, float x) { x = Math.Clamp((x - from) / (to - from), 0, 1); return x * x * (3 - 2 * x); }
             // Over the verge between two gates, up to the near edge of the road, whose own surface stays on view.
             internal Vertex[] Apron() => DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () => {
                 DynamicPrimitiveBatch.Color4(Terrain.RoadBaseColor(paving));
@@ -247,7 +252,12 @@ namespace ForesTycoon.Rendering
                 }
                 Vector2 Local(float x, float y) => Turned(depot, x, y);
             });
-            private static IEnumerable<float> Dividers() { for (int i = 0; i <= Depot.Places; i++) yield return (i - Depot.Places / 2f) * Depot.BayWidth; }
+            // The edge of a small lot already bounds its outer bays.
+            private IEnumerable<float> Dividers()
+            {
+                for (int i = 0; i <= Depot.Places; i++)
+                    if ((i - Depot.Places / 2f) * Depot.BayWidth is var x && Math.Abs(x) < N * .5f - Inset) yield return x;
+            }
             // The parking bays' own frame: x along the front, y away from it.
             private Vector2 Turned(Depot depot, float x, float y)
             {

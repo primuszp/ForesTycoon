@@ -187,6 +187,62 @@ public partial class FleetTests
         Assert.True(t.YieldingBay);
     }
 
+    [Theory]
+    [InlineData(45)]    // two rows of logs
+    [InlineData(79)]    // three
+    public void AForwarderClearsAPileOfSeveralRowsFromInFrontOfIt(float volume)
+    {
+        var s = Build();
+        var l = s.Logistics;
+        var pile = l.StackAt(ForestStack);
+        pile.Add(volume, volume * 100);
+        Assert.True(l.AssignForwarder(Forwarder(s), pile, RoadStack), l.Status);
+        for (int i = 0; i < 80 && l.StackAt(RoadStack).Volume < volume - .01f; i++) Run(s, 50);
+        Assert.Equal(volume, l.StackAt(RoadStack).Volume, 2);
+    }
+
+    [Fact]
+    public void PullingOutOfTheDepotIsNotShownAsARoadDelay()
+    {
+        var s = Build();
+        var l = s.Logistics;
+        var source = l.StackAt(RoadStack);
+        source.Add(20, 2000);
+        var truck = l.Trucks.Single();
+        Assert.True(l.AssignTruck(truck, source, Mill), l.Status);
+        for (int i = 0; i < 300 && truck.Vehicle?.AtDepotGate != true; i++) Run(s, 1);
+        var v = truck.Vehicle;
+        Assert.True(v.AtDepotGate);
+        (v.TrafficTile, v.TrafficReason, v.TrafficWait, v.DockQueued) = (66, "Szabad útra vár", 16, false);
+        v.PublishTraffic();
+        Assert.False(v.Traffic.RoadDelay);
+    }
+
+    [Fact]
+    public void AnEmptyTruckWaitsForAWorthwhileLoadWhileItsSourceIsFedAndThenTakesTheRest()
+    {
+        var s = Build();
+        var l = s.Logistics;
+        Assert.True(l.PlaceStack(163));
+        var source = l.StackAt(163);
+        var pile = l.StackAt(ForestStack);
+        source.Add(3, 300);
+        pile.Add(30, 3000);
+        var truck = l.Trucks.Single();
+        Assert.True(l.AssignForwarder(Forwarder(s), pile, source.Tile), l.Status);
+        Assert.True(l.AssignTruck(truck, source, Mill), l.Status);
+        var loads = new List<float>();
+        bool hauling = false;
+        for (int i = 0; i < 3000 && loads.Sum() < 32.9f; i++) {
+            Run(s, 1);
+            bool now = truck.Phase == TruckPhase.Working && truck.Vehicle.TransportState == VehicleTransportState.Hauling;
+            if (now && !hauling) loads.Add(truck.Vehicle.CargoAmount);
+            hauling = now;
+        }
+        Assert.All(loads.SkipLast(1), load => Assert.True(load >= 9.9f, string.Join(" ", loads)));
+        Assert.Equal(33, loads.Sum(), 2);
+    }
+
     [Fact]
     public void ForwardersExchangeAtAFullSingleBay()
     {

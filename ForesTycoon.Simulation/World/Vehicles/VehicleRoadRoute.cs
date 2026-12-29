@@ -23,7 +23,7 @@ namespace ForesTycoon
             SingleLane ??= new bool[route.Length];
             for (int i = 0; i < route.Length; i++) {
                 yield return 1;
-                SingleLane[i] = !map.IsRoadTile(route[i]) || map.GetRoadPaving(route[i]) != RoadPaving.Asphalt && !map.HasPassingWidth(route[i]);
+                SingleLane[i] = !map.IsRoadTile(route[i]) || !map.GetRoadPaving(route[i]).TwoLanes() && !map.HasPassingWidth(route[i]);
             }
         }
 

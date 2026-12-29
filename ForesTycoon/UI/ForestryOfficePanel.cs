@@ -14,13 +14,13 @@ internal static class ForestryOfficePanel
         var l = world.Logistics;
         if (l == null) return;
         if (l.Offices.Count == 0) {
-            ImGui.TextWrapped(l.SupervisionActive
+            PlainText.Wrapped(l.SupervisionActive
                 ? "A birtokon nincs erdészet. Részletmunkát csak erdészi kiszállással lehet kiadni: építs erdészetet út mellé."
                 : "Erdészet nélkül a részletmunka azonnal indul. Az első erdészettől kezdve minden munkát erdész készít elő a helyszínen.");
             return;
         }
         double year = world.Forest.ForestYear;
-        ImGui.TextDisabled($"Bér {world.Tuning[Tune.ForesterWagePerHour]:0.#} eFt/óra/fő · hatótáv {world.Tuning[Tune.ForesterReachTiles]:0} csempe úton");
+        PlainText.Disabled($"Bér {world.Tuning[Tune.ForesterWagePerHour]:0.#} eFt/óra/fő · hatótáv {world.Tuning[Tune.ForesterReachTiles]:0} csempe úton");
         foreach (var office in l.Offices) {
             ImGui.PushID(office.Id);
             var queue = l.QueueOf(office).ToArray();
@@ -47,12 +47,12 @@ internal static class ForestryOfficePanel
                 }
                 if (queue.Length > 0) {
                     double wait = l.AverageWait(office, year) * 12;
-                    ImGui.TextColored(wait >= 2 ? HudTheme.AmberAccent : HudTheme.Muted, $"Sorban {queue.Length} munka · átlagosan {wait:0.#} hónapja vár");
+                    PlainText.Colored(wait >= 2 ? HudTheme.AmberAccent : HudTheme.Muted, $"Sorban {queue.Length} munka · átlagosan {wait:0.#} hónapja vár");
                     foreach (var job in queue.Take(6)) {
-                        ImGui.BulletText(job.Describe(l));
-                        if (job.Problem != null) { ImGui.SameLine(); ImGui.TextColored(HudTheme.AmberAccent, job.Problem); }
+                        PlainText.Bullet(job.Describe(l));
+                        if (job.Problem != null) { ImGui.SameLine(); PlainText.Colored(HudTheme.AmberAccent, job.Problem); }
                     }
-                    if (queue.Length > 6) ImGui.TextDisabled($"… és még {queue.Length - 6}");
+                    if (queue.Length > 6) PlainText.Disabled($"… és még {queue.Length - 6}");
                 }
                 bool full = !l.CanHire(office);
                 ImGui.BeginDisabled(full);
@@ -82,6 +82,6 @@ internal static class ForestryOfficePanel
         HudTheme.IconText(GameIcon.Office, ForestryLogistics.AccessText(access, l), colour);
         int waiting = l.ForesterJobs.Count(j => j.Compartment == parcel.Number) +
             l.Foresters.Count(f => f.Job?.Compartment == parcel.Number);
-        if (waiting > 0) ImGui.TextDisabled($"{waiting} erdészi munka vár vagy folyik ezen a részleten.");
+        if (waiting > 0) PlainText.Disabled($"{waiting} erdészi munka vár vagy folyik ezen a részleten.");
     }
 }

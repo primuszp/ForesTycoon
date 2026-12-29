@@ -65,7 +65,7 @@ sealed partial class VehicleSystem
             if (Terrain != null && double.IsFinite(nearest) && truck.RoadRoute.SingleLane[current] &&
                 Terrain.IsRoadTile(truck.Route[current]) && StraightVerge(truck, current)) {
                 double width = truck.BodyGeometry.Width * truck.BodyGeometry.RoadScale;
-                double available = Terrain.RoadWidth(truck.Route[current], shoulder: true) - width - .5 * WorldScale.MetresToWorld;
+                double available = Terrain.RoadWidth(truck.Route[current]) - width - .5 * WorldScale.MetresToWorld;
                 if (available >= width + .5 * WorldScale.MetresToWorld)
                     maximum = Math.Min(1, available / WorldScale.LaneWidth);
             }

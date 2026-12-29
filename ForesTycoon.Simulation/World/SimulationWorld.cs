@@ -191,6 +191,8 @@ namespace ForesTycoon
         public void QueueDigCanal(int startTileId, int endTileId) => Enqueue(new DigCanalCommand(startTileId, endTileId));
         internal bool IsSkidTrail(int tileId) => map.IsSkidTrail(tileId);
         internal float GetSkidTrailWear(int tileId) => map.GetSkidTrailWear(tileId);
+        /// <summary>Why the last skid trail stroke built nothing, or null.</summary>
+        internal string TrailRefusal { get; private set; }
         internal int SkidTrailCount => map.SkidTrailCount;
         internal RoadPaving GetRoadPaving(int tileId) => map.GetRoadPaving(tileId);
         internal float GetRoadCondition(int tileId) => map.GetRoadCondition(tileId);
@@ -207,7 +209,7 @@ namespace ForesTycoon
         {
             var surface = map.GetRoadPaving(tile);
             return behaviorPolicy.Gameplay.Evaluate("road.repairCost", RoadCosts.Build(surface, Tuning),
-                damage, Tuning[Tune.RoadRepairShare], (int)surface);
+                damage, Tuning[Tune.RoadRepairShare], (int)surface.Surface());
         }
         public void QueuePlaceIndustry(int tile, ForestIndustry kind) => Enqueue(new PlaceSawmillCommand(tile, kind));
         internal void QueueIndustrySupply(int tile, IndustrySupply cargo) => Enqueue(new SupplyIndustryCommand(tile, cargo));

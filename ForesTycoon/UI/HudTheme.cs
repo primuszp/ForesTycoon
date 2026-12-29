@@ -163,11 +163,11 @@ namespace ForesTycoon
         {
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new NVec2(10, 8));
             ImGui.BeginTooltip();
-            ImGui.TextColored(AmberAccent, title);
+            PlainText.Colored(AmberAccent, title);
             if (!string.IsNullOrEmpty(shortcut))
             {
                 ImGui.SameLine();
-                ImGui.TextDisabled($"[{shortcut}]");
+                PlainText.Disabled($"[{shortcut}]");
             }
             if (!string.IsNullOrEmpty(description))
             {
@@ -200,7 +200,7 @@ namespace ForesTycoon
             GameIcons.Draw(ImGui.GetWindowDrawList(), icon, p + new NVec2(0, -1), size, GameIcons.Color(Parchment));
             ImGui.Dummy(new NVec2(size, ImGui.GetTextLineHeight()));
             ImGui.SameLine(0, 6);
-            if (color.HasValue) ImGui.TextColored(color.Value, text);
+            if (color.HasValue) PlainText.Colored(color.Value, text);
             else ImGui.TextUnformatted(text);
         }
 
@@ -222,7 +222,7 @@ namespace ForesTycoon
 
         internal static void KeyValue(string key, string value)
         {
-            ImGui.TextDisabled(key);
+            PlainText.Disabled(key);
             ImGui.SameLine(ImGui.GetFontSize() * 11f);
             ImGui.TextUnformatted(value);
         }

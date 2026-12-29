@@ -261,6 +261,7 @@ namespace ForesTycoon
             pipeline.Add(RenderLayer.Roads, "roads", _ => DrawSurface(SurfaceKind.Road, terrain.DrawRoads));
             pipeline.Add(RenderLayer.Roads, "yards", _ => yards.DrawGround(terrain, logistics));
             pipeline.Add(RenderLayer.Roads, "skid-trails", _ => DrawSurface(SurfaceKind.Track, terrain.DrawSkidTrails));
+            pipeline.Add(RenderLayer.PlacementPreview, "skid-trail-highlight", _ => { if (terrain.HighlightSkidTrails) DrawSurface(SurfaceKind.Plain, terrain.DrawSkidTrailHighlight); });
             pipeline.Add(RenderLayer.HoverOverlay, "hover-overlay", context =>
             {
                 surfaces.Kind = SurfaceKind.Plain;

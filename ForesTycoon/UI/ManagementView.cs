@@ -177,7 +177,7 @@ namespace ForesTycoon
                 if (counts[i] == 0) continue;
                 if (any) ImGui.SameLine();
                 any = true;
-                ImGui.TextColored(IssueColor((ManagementIssue)i), $"{IssueShort((ManagementIssue)i)}: {counts[i]}");
+                PlainText.Colored(IssueColor((ManagementIssue)i), $"{IssueShort((ManagementIssue)i)}: {counts[i]}");
             }
             if (!any) ImGui.TextColored(HudTheme.Good, "Nincs sürgős teendő.");
         }
@@ -356,7 +356,7 @@ namespace ForesTycoon
                 },
                 _ => "Az ikon a csempe legsürgősebb teendőjét mutatja"
             };
-            if (text != null) { ImGui.TextDisabled(text); return; }
+            if (text != null) { PlainText.Disabled(text); return; }
             if (lens == Lens.Reach)
                 foreach (var c in ReachClasses) Swatch(c.Colour, c.Name);
             else if (lens == Lens.Soil)
@@ -382,12 +382,12 @@ namespace ForesTycoon
         {
             var s = survey[id];
             ImGui.BeginTooltip();
-            ImGui.Text($"Csempe {column}/{row} · {world.Soils.Profile(id).Name}");
+            ImGui.TextUnformatted($"Csempe {column}/{row} · {world.Soils.Profile(id).Name}");
             if (s.IsForest)
-                ImGui.Text($"{ForestSpeciesTraits.For(s.Species).Name} · {s.AgeYears:0} év · {s.Trees} fa · {s.VolumeCubicMetres:0} m³");
-            ImGui.Text($"Elérhető víz: {s.WaterAvailability:P0} · aszály: {s.Drought:P0}");
-            if (s.IsForest) ImGui.Text($"Egészség: {s.Health:P0} · korlát: {LimitName(s.Limit)}");
-            if (s.Issue != ManagementIssue.None) ImGui.TextColored(IssueColor(s.Issue), IssueText(s.Issue));
+                ImGui.TextUnformatted($"{ForestSpeciesTraits.For(s.Species).Name} · {s.AgeYears:0} év · {s.Trees} fa · {s.VolumeCubicMetres:0} m³");
+            ImGui.TextUnformatted($"Elérhető víz: {s.WaterAvailability:P0} · aszály: {s.Drought:P0}");
+            if (s.IsForest) ImGui.TextUnformatted($"Egészség: {s.Health:P0} · korlát: {LimitName(s.Limit)}");
+            if (s.Issue != ManagementIssue.None) PlainText.Colored(IssueColor(s.Issue), IssueText(s.Issue));
             ImGui.TextDisabled("Kattintás: kijelölés · dupla kattintás: odaugrás");
             ImGui.EndTooltip();
         }
@@ -404,10 +404,10 @@ namespace ForesTycoon
             ImGui.SeparatorText($"Csempe {column}/{row}");
             if (s.IsForest)
             {
-                ImGui.TextColored(HudTheme.AmberAccent, $"{ForestSpeciesTraits.For(s.Species).Name} · {s.AgeYears:0} év");
+                PlainText.Colored(HudTheme.AmberAccent, $"{ForestSpeciesTraits.For(s.Species).Name} · {s.AgeYears:0} év");
                 HudTheme.Meter("Egészség", s.Health, $"{s.Health:P0}", s.Health > 0.6f ? null : HudTheme.Bad);
             }
-            else ImGui.TextDisabled(s.Forestable ? "Erdősíthető, jelenleg üres" : "Nem erdősíthető (víz, út, épület)");
+            else PlainText.Disabled(s.Forestable ? "Erdősíthető, jelenleg üres" : "Nem erdősíthető (víz, út, épület)");
             HudTheme.Meter("Elérhető víz", s.WaterAvailability, $"{s.WaterAvailability:P0}", new NVec4(0.36f, 0.62f, 0.86f, 1f));
             if (s.IsForest)
             {
@@ -423,8 +423,8 @@ namespace ForesTycoon
             if (s.Issue == ManagementIssue.None) ImGui.TextColored(HudTheme.Good, "Nincs teendő.");
             else
             {
-                ImGui.TextColored(IssueColor(s.Issue), $"{IssueText(s.Issue)} ({new string('!', s.Severity)})");
-                ImGui.TextWrapped(IssueAdvice(s.Issue));
+                PlainText.Colored(IssueColor(s.Issue), $"{IssueText(s.Issue)} ({new string('!', s.Severity)})");
+                PlainText.Wrapped(IssueAdvice(s.Issue));
             }
 
             var recommended = world.RecommendSpecies(selected);

@@ -294,8 +294,8 @@ internal sealed class RailwayTrack
         for (int i = 0; i < count; i++)
             ModelParts.Put(Matrix4.CreateScale(span, 1, 1) * Matrix4.CreateTranslation((i + .5f) * span - metres / 2, 0, 0) * frame,
                 "rail-crossing", "deck");
-        bool asphalt = width >= 2 * WorldScale.LaneWidth;
-        if (asphalt) {
+        bool twoLanes = width > TerrainMap.CrownWidth(RoadPaving.Macadam) * 1.01f;
+        if (twoLanes) {
             float offset = .86f * WorldScale.LaneWidth / metre;
             foreach (int side in new[]{-1, 1})
                 ModelParts.Put(Matrix4.CreateTranslation(side * offset, 0, .004f) * frame, "rail-crossing", "edge");
@@ -304,7 +304,7 @@ internal sealed class RailwayTrack
         float Height(float y) => (WorldScale.CrossingRise(y * metre) - WorldScale.RailHeadHeight) / metre;
         float slope = MathF.Atan((Height(stop + .14f) - Height(stop - .14f)) / .28f);
         foreach (int side in new[]{-1, 1}) {
-            var marking = Matrix4.CreateScale(asphalt ? 3f : 1.5f, 1, 1) * Matrix4.CreateRotationX(-slope)
+            var marking = Matrix4.CreateScale(twoLanes ? 3f : 1.5f, 1, 1) * Matrix4.CreateRotationX(-slope)
                 * Matrix4.CreateTranslation(0, -stop, Height(stop) + .008f) * Matrix4.CreateRotationZ(side > 0 ? 0 : MathF.PI);
             ModelParts.Put(marking * frame, "rail-crossing", "stop");
         }

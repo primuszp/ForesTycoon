@@ -110,16 +110,21 @@ internal sealed class RoadNetworkPlan
         } else {
             var check = new WorkResult<(int Blocked, bool Connected)>();
             SimulationWork.Complete(world.Map.CheckSkidTrailPathWork(from, to, check));
-            blocked = check.Value.Blocked;
-            if (blocked < 0) {
-                var map = world.Map;
-                if (!check.Value.Connected) return new(-1, "A közelítőnyom nem ér el utat. Úthoz vagy úthoz kötött nyomhoz csatlakoztasd.");
-                return map.BuildRoadPlan(map.Tiles[from], map.Tiles[to]).Any(step => map.CanCarrySkidTrail(step.TileId)
-                    && (map.GetNetworkEdges(step.TileId) | step.Edges) != map.GetSkidTrailEdges(step.TileId))
-                    ? null : new(-1, "Itt már végig út vagy közelítőnyom van.");
-            }
+            return TrailProblem(world.Map, from, to, check.Value);
         }
-        return new(blocked, $"A nyomvonal nem építhető a #{blocked} csempén. Válassz másik végpontot.");
+        return Blocked(blocked);
+    }
+
+    private static RouteProblem Blocked(int tile) => new(tile, $"A nyomvonal nem építhető a #{tile} csempén. Válassz másik végpontot.");
+
+    /// <summary>The trail answer from a finished path check; a command runs that check in slices.</summary>
+    internal static RouteProblem? TrailProblem(TerrainMap map, int from, int to, (int Blocked, bool Connected) check)
+    {
+        if (check.Blocked >= 0) return Blocked(check.Blocked);
+        if (!check.Connected) return new(-1, "A közelítőnyom nem ér el utat. Úthoz vagy úthoz kötött nyomhoz csatlakoztasd.");
+        return map.BuildRoadPlan(map.Tiles[from], map.Tiles[to]).Any(step => map.CanCarrySkidTrail(step.TileId)
+            && (map.GetNetworkEdges(step.TileId) | step.Edges) != map.GetSkidTrailEdges(step.TileId))
+            ? null : new(-1, "Itt már végig út vagy közelítőnyom van.");
     }
 
     internal readonly record struct PassingEstimate(int From, int To, int Step, double Cost, double UsableMetres,
@@ -164,9 +169,9 @@ internal sealed class RoadNetworkPlan
             if (remove && tile != from && !map.AreNetworkNeighbours(tile - step, tile))
                 return Reject(tile, "Bontáshoz egyetlen összefüggő kitérőt jelölj ki.");
             var paving = map.GetRoadPaving(tile);
-            if (!remove && (paving == RoadPaving.Asphalt || map.PassingAxis(tile) != step ||
+            if (!remove && (paving.TwoLanes() || map.PassingAxis(tile) != step ||
                 tile != from && !map.AreNetworkNeighbours(tile - step, tile)))
-                return Reject(tile, $"A #{tile} csempén összefüggő, egyenes földút vagy makadám kell, átjáró nélkül.");
+                return Reject(tile, $"A #{tile} csempén összefüggő, egyenes II. osztályú út kell, átjáró nélkül.");
             if (!remove && (map.HasGroundReservation(tile) || map.IsBuildingTile(tile)))
                 return Reject(tile, $"A #{tile} csempét más építmény foglalja.");
             if (Occupied(world, tile)) return Reject(tile, $"A #{tile} csempén jármű áll vagy halad.");
@@ -187,7 +192,7 @@ internal sealed class RoadNetworkPlan
         world.Map.HasMobileObject(tile) || world.Logistics.CrossingTaken(tile);
 
     internal static double StrokeCost(SimulationWorld world, int changes, RoadPaving paving) => changes == 0 ? 0
-        : world.Logistics.Gameplay.Evaluate("road.buildCost", changes, RoadCosts.Build(paving, world.Tuning), (int)paving);
+        : world.Logistics.Gameplay.Evaluate("road.buildCost", changes, RoadCosts.Build(paving, world.Tuning), (int)paving.Surface());
 
     private RoadNetworkPlan(SimulationWorld world, RoadPaving paving, Stroke[] roads)
     {

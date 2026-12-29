@@ -124,9 +124,9 @@ sealed partial class Viewport
         string status = !line.Running ? "Szünetel" : line.Waiting ? "Vár a szabad pályára" : line.Returning ? (source != null ? "Vissza az üzemhez" : stack == null ? "Vissza a telephelyre" : "Vissza a rakodóra") :
             line.Cargo == 0 && line.Position > 0 ? "Üresen a késztermékért" : line.Cargo == 0 ? "Rakományra vár" : line.Position == 0 ? "Rakodás" :
             line.Position == line.Tiles.Length - 1 ? "Átvételre vár" : "Szállítás";
-        ImGui.TextColored(line.Running ? HudTheme.Good : HudTheme.AmberAccent, status);
+        PlainText.Colored(line.Running ? HudTheme.Good : HudTheme.AmberAccent, status);
         ImGui.SameLine();
-        ImGui.TextDisabled($"·  {line.Tiles.Length} csempe");
+        PlainText.Disabled($"·  {line.Tiles.Length} csempe");
         var p = ImGui.GetCursorScreenPos();
         var draw = ImGui.GetWindowDrawList();
         float w = ImGui.GetContentRegionAvail().X - 24;
@@ -199,7 +199,7 @@ sealed partial class Viewport
                 ImGui.SameLine();
             }
             if (ImGui.Button("Mégse")) stationChoice = -1;
-        } else ImGui.TextWrapped(stations
+        } else PlainText.Wrapped(stations
             ? "Kattints egy szabad pályavégre a sarang, az erdőrészlet, a telephely vagy az üzem mellett."
             : "Húzd a sínt: az útjába eső fát az építés kivágja és sarangra rakja. A következő szakasz az előző végéből indul. Tab: másik kanyar · Esc vagy jobb klikk: lánc vége.");
     }

@@ -6,7 +6,7 @@ using OpenTK.Mathematics;
 namespace ForesTycoon
 {
     // Surface detail that tells the three road types apart at a glance, on every tile shape:
-    // asphalt has a dashed centre line between its two lanes (also through bends),
+    // a two-lane road has a dashed centre line (also through bends), the public one edge lines as well,
     // macadam a speckle of light and dark gravel, the earth road a full gravelly earth whose wheel ruts appear with the
     // first loads and deepen and multiply as the traffic wears it.
     partial class Terrain
@@ -21,14 +21,24 @@ namespace ForesTycoon
         private static readonly Color[] EarthPebbles =
             { Color.FromArgb(184, 152, 112), Color.FromArgb(150, 122, 88), Color.FromArgb(132, 100, 66), Color.FromArgb(192, 164, 126) };
 
+        // In the material of their road, so that light, rain and snow reach grains and lines as well.
         private void DrawPavingDetails()
         {
+            foreach (var paving in Enum.GetValues<RoadPaving>()) DrawPavingDetails(paving);
+            if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = SurfaceKind.Plain;
+        }
+
+        private static SurfaceKind PavingKind(RoadPaving paving) =>
+            paving.Surface() == RoadPaving.Asphalt ? SurfaceKind.Road : paving == RoadPaving.Macadam ? SurfaceKind.Macadam : SurfaceKind.Track;
+
+        private void DrawPavingDetails(RoadPaving paving)
+        {
+            if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = PavingKind(paving);
             DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
             {
                 foreach (Tile tile in roadsInView)
                 {
-                    if (!IsPaved(tile.Id)) continue;
-                    var paving = roads.GetPaving(tile.Id);
+                    if (!IsPaved(tile.Id) || roads.GetPaving(tile.Id) != paving) continue;
                     var edges = map.GetVisibleArms(tile.Id);
                     if (edges == RoadEdge.None) continue;
                     map.GetSurfaceCorners(tile, out var w, out var s, out var e, out var n);
@@ -38,17 +48,24 @@ namespace ForesTycoon
                     float half = Math.Min(tileSizeH, tileSizeV) * SurfaceWidthFactor(tile.Id) * .5f / side;   // half road width in tile units
                     switch (paving)
                     {
+                        case RoadPaving.Public:
+                            float line = half - .55f * WorldScale.MetresToWorld / side;
+                            LaneLine(tile.Id, edges, W, S, E, N, line, solid: true);
+                            LaneLine(tile.Id, edges, W, S, E, N, -line, solid: true);
+                            goto case RoadPaving.Asphalt;
                         case RoadPaving.Asphalt:
-                            CentreDashes(tile.Id, edges, W, S, E, N);
+                            LaneLine(tile.Id, edges, W, S, E, N);
+                            break;
+                        case RoadPaving.NarrowAsphalt:
                             break;
                         case RoadPaving.Macadam:
-                            Speckle(tile.Id, edges, W, S, E, N, half, 18, .013f, MacadamGrains);
+                            Speckle(tile.Id, edges, W, S, E, N, half, 32, .013f, MacadamGrains);
                             break;
                         default:
                             // Earth patches, then pebbles over them, then the wheel tracks pressed into both.
-                            Speckle(tile.Id, edges, W, S, E, N, half * .72f, 12, .018f, EarthClods, 17u, diamond: true, jitter: true);
+                            Speckle(tile.Id, edges, W, S, E, N, half * .72f, 24, .018f, EarthClods, 17u, diamond: true, jitter: true);
                             var layer = Vector3.UnitZ * .01f;
-                            Speckle(tile.Id, edges, W + layer, S + layer, E + layer, N + layer, half, 34, .011f, EarthPebbles, 91u, jitter: true);
+                            Speckle(tile.Id, edges, W + layer, S + layer, E + layer, N + layer, half, 60, .011f, EarthPebbles, 91u, jitter: true);
                             TrafficRuts(tile.Id, edges, W + layer * 2, S + layer * 2, E + layer * 2, N + layer * 2);
                             break;
                     }
@@ -56,10 +73,11 @@ namespace ForesTycoon
             });
         }
 
-        /// <summary>Three dashes a tile along the axis; none across a junction, where the lanes part.</summary>
-        private void CentreDashes(int tileId, RoadEdge visible, Vector3 W, Vector3 S, Vector3 E, Vector3 N)
+        /// <summary>Three dashes a tile along the axis, or a solid line beside it; none across a junction, where the lanes part.</summary>
+        private void LaneLine(int tileId, RoadEdge visible, Vector3 W, Vector3 S, Vector3 E, Vector3 N, float offset = 0, bool solid = false)
         {
-            const float half = .011f, dash = .17f;
+            const float half = .011f;
+            float dash = solid ? 1f / 3 : .17f;
             DynamicPrimitiveBatch.Color4(EdgeLine);
             // A driveway does not interrupt the line of a straight road.
             var edges = map.GetBuiltEdges(tileId);
@@ -69,12 +87,12 @@ namespace ForesTycoon
             TryCornerArc(edges, out float start);
             for (int i = 0; i < 3; i++) {
                 float from = (i + .5f) / 3 - dash / 2;
-                if (bend) { RoadArcBand(W, S, E, N, start + 90 * from, .5f - half, .5f + half, sweep: 90 * dash); continue; }
+                if (bend) { RoadArcBand(W, S, E, N, start + 90 * from, .5f + offset - half, .5f + offset + half, sweep: 90 * dash); continue; }
                 // An end keeps the dash of its only arm.
                 bool alongV = (edges & (RoadEdge.WS | RoadEdge.EN)) != 0;
                 if (count == 1 && i != ((edges & (RoadEdge.WS | RoadEdge.NW)) != 0 ? 0 : 2)) continue;
                 Vector3 At(float along, float across) => alongV ? TileUV(W, S, E, N, .5f + across, along) : TileUV(W, S, E, N, along, .5f - across);
-                Quad(At(from, -half), At(from, half), At(from + dash, half), At(from + dash, -half));
+                Quad(At(from, offset - half), At(from, offset + half), At(from + dash, offset + half), At(from + dash, offset - half));
             }
         }
 

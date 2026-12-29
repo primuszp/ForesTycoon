@@ -228,12 +228,19 @@ public sealed class RoadStrokeTests
             Assert.Single(map.GatesOf(office));
             var yard = new EstateYards.Shape(map, hall, EstateYards.Plot.Hall, paving);
             Assert.Equal(2, yard.Gates);
-            foreach (int along in new[] { 0, 2 }) Assert.True(yard.Distance(along + .5f, 0) < 0); // The drive reaches the road tile.
-            Assert.True(yard.Distance(1.5f, 0) > 0); // The verge stays green between them.
+            // Each mouth leaves the plot exactly as wide as the road; the verge between them stays green.
+            var origin = yard.At(0, 0, 0);
+            var border = yard.Ground().Where(v => v.Position.Y - origin.Y < 0).Select(v => (v.Position.X - origin.X) / yard.Tile).ToArray();
+            float half = TerrainMap.SurfaceWidth(paving) / yard.Tile / 2;
+            foreach (float gate in new[] { .5f, 2.5f }) {
+                var mouth = border.Where(x => Math.Abs(x - gate) < .5f).ToArray();
+                Assert.Equal(gate - half, mouth.Min(), 3); Assert.Equal(gate + half, mouth.Max(), 3);
+            }
+            Assert.DoesNotContain(border, x => x > 1 && x < 2);
             var front = yard.Borders().Where(border => border.Side == 0).ToArray();
             Assert.Equal(paving == RoadPaving.Dirt, front.Length == 0);
             Assert.All(front, border => { foreach (float gate in new[] { .5f, 2.5f }) Assert.False(border.From < gate && gate < border.To); });
-            Assert.NotEmpty(yard.Ground());
+            Assert.NotEmpty(yard.Edge());
         }
         var plant = new EstateYards.Shape(map, office, EstateYards.Plot.Plant, RoadPaving.Asphalt);
         Assert.Equal(0, plant.Aprons);
@@ -276,46 +283,25 @@ public sealed class RoadStrokeTests
     }
 
     [Fact]
-    public void MixedJunctionUsesEachConnectedWidthAndIgnoresAParallelRoad()
+    public void OnlyTheClassAndAPassingPlaceChangeTheDrawnWidth()
     {
         using var world = OpenGround();
         var map = world.Map;
-        map.BuildRoadTilePath(34, 98, RoadPaving.Dirt);
+        map.BuildRoadTilePath(34, 210, RoadPaving.Dirt);
         map.BuildRoadTilePath(67, 69, RoadPaving.Asphalt);
-        map.BuildRoadTilePath(33, 97, RoadPaving.Asphalt);
+        map.BuildRoadTilePath(178, 182, RoadPaving.Macadam);
         using var terrain = new Terrain(map, deferGeometry: true);
         Assert.Equal(3, TerrainMap.CountEdges(map.GetNetworkEdges(66)));
-        Assert.False(map.AreNetworkNeighbours(66, 65));
-        var ends = terrain.RoadEnds(66, false);
-        Assert.Equal(Terrain.SurfaceWidth(RoadPaving.Asphalt), ends.Z, 5);
-        Assert.Equal(Terrain.SurfaceWidth(RoadPaving.Dirt), ends.X, 5);
-        Assert.Equal(ends.X, ends.W);
-        Assert.Equal(ends.X, ends.Y);
-    }
-
-    [Theory]
-    [InlineData((int)RoadPaving.Dirt, (int)RoadPaving.Asphalt)]
-    [InlineData((int)RoadPaving.Macadam, (int)RoadPaving.Asphalt)]
-    [InlineData((int)RoadPaving.Dirt, (int)RoadPaving.Macadam)]
-    public void AdjacentSurfacesShareTheSameLipAndHaveFlatEndTangents(int minor, int major)
-    {
-        var narrow = (RoadPaving)minor; var wide = (RoadPaving)major;
-        using var world = OpenGround();
-        var map = world.Map;
-        map.BuildRoadTilePath(34, 66, wide);
-        map.BuildRoadTilePath(82, 99, narrow);
-        using var terrain = new Terrain(map, deferGeometry: true);
-        foreach (bool shoulder in new[] { false, true }) {
-            var a = terrain.RoadEnds(66, shoulder);
-            var b = terrain.RoadEnds(82, shoulder);
-            Assert.Equal(a.Y, b.W, 5);
-            Assert.True(shoulder ? b.W >= b.Y : b.W > b.Y);
-            float Width(float t) => Terrain.TransitionWidth(b.Y, b.W, t);
-            Assert.Equal(b.Y, Width(0), 5);
-            Assert.Equal(b.W, Width(1), 5);
-            Assert.InRange(Math.Abs(Width(.001f) - Width(0)), 0, .0001f);
-            Assert.InRange(Math.Abs(Width(1) - Width(.999f)), 0, .0001f);
-        }
+        foreach (int tile in map.RoadTiles)
+            if (map.GetRoadPaving(tile).TwoLanes() || !map.RoadTiles.Any(next => map.GetRoadPaving(next).TwoLanes() && map.AreNetworkNeighbours(tile, next)))
+                Assert.Equal(new OpenTK.Mathematics.Vector4(TerrainMap.SurfaceWidth(map.GetRoadPaving(tile))), terrain.RoadEnds(tile, false));
+        for (int tile = 98; tile <= 146; tile += 16) map.SetPassingPlace(tile, true);
+        OpenTK.Mathematics.Vector4 taper = terrain.RoadEnds(98, false), bay = terrain.RoadEnds(114, false);
+        Assert.True(taper.Y > taper.W);
+        Assert.Equal(taper.Y, bay.W, 5);
+        float Width(float t) => Terrain.TransitionWidth(taper.W, taper.Y, t);
+        Assert.InRange(Math.Abs(Width(.001f) - Width(0)), 0, .0001f);
+        Assert.InRange(Math.Abs(Width(1) - Width(.999f)), 0, .0001f);
     }
 
     [Fact]

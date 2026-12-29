@@ -14,10 +14,18 @@ namespace ForesTycoon.Map
     }
 
     /// <summary>
-    /// Running surface of a single-lane road. Asphalt costs more to build but lasts; water-bound macadam is cheap and
-    /// wears quickly, above all when wet.
+    /// The road types on offer. Asphalt is the two-lane first class forest road; macadam, dirt and narrow asphalt are
+    /// second class roads with one lane and a wide shoulder; the public road is the widest. Saves store the number.
     /// </summary>
-    enum RoadPaving : byte { Asphalt, Macadam, Dirt }
+    enum RoadPaving : byte { Asphalt, Macadam, Dirt, Public, NarrowAsphalt }
+
+    static class RoadPavings
+    {
+        /// <summary>What the wheels run on: asphalt, macadam or dirt, whatever the class of the road.</summary>
+        internal static RoadPaving Surface(this RoadPaving paving) =>
+            paving is RoadPaving.Public or RoadPaving.NarrowAsphalt ? RoadPaving.Asphalt : paving;
+        internal static bool TwoLanes(this RoadPaving paving) => paving is RoadPaving.Asphalt or RoadPaving.Public;
+    }
 
     /// <summary>
     /// Which leg of an L-shaped stroke comes first. Natural runs the longer axis first, as every stroke did before the
@@ -37,7 +45,7 @@ namespace ForesTycoon.Map
         public bool HasPassingPlaces => passingPlaces.Count > 0;
         public bool IsPassingPlace(int tileId) => passingPlaces.Contains(tileId);
         public bool SetPassingPlace(int tileId, bool enabled) => enabled
-            ? GetPaving(tileId) != RoadPaving.Asphalt && passingPlaces.Add(tileId)
+            ? !GetPaving(tileId).TwoLanes() && passingPlaces.Add(tileId)
             : passingPlaces.Remove(tileId);
 
         public bool Add(int tileId, RoadEdge edges) => Add(tileId, edges, RoadPaving.Asphalt);
@@ -56,7 +64,7 @@ namespace ForesTycoon.Map
         public bool Resurface(int tileId, RoadPaving surface)
         {
             if (!tiles.ContainsKey(tileId) || GetPaving(tileId) == surface) return false;
-            if (surface == RoadPaving.Asphalt) passingPlaces.Remove(tileId);
+            if (surface.TwoLanes()) passingPlaces.Remove(tileId);
             paving[tileId] = surface; condition.Remove(tileId);
             return true;
         }

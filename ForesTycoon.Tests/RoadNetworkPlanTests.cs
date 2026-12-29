@@ -113,7 +113,7 @@ public sealed class RoadNetworkPlanTests
         Assert.Null(quote.Problem);
         Assert.Equal(31.25, quote.UsableMetres, 4);
         Assert.Equal(20.42, quote.RequiredMetres, 4);
-        Assert.Equal(3 * 1.4 * RoadNetworkPlan.StrokeCost(world, 1, RoadPaving.Dirt), quote.Cost, 3);
+        Assert.Equal(3 * .65 * RoadNetworkPlan.StrokeCost(world, 1, RoadPaving.Dirt), quote.Cost, 3);
         var record = new PassingPlaceCommand(98, 50, false).ToRecord(7);
         Assert.Equal(record, WorldCommandFactory.Create(record).ToRecord(7));
         world.ExecuteCommandSynchronously(WorldCommandFactory.Create(record));
@@ -122,10 +122,10 @@ public sealed class RoadNetworkPlanTests
         Assert.Equal(RoadPaving.Dirt, map.GetRoadPaving(82));
         Assert.True(map.IsPassingPlace(50));
         Assert.True(map.HasPassingWidth(66));
-        Assert.Equal(5.1f * WorldScale.MetresToWorld, map.RoadWidth(50), 5);
+        Assert.Equal(5.3f * WorldScale.MetresToWorld, map.PavedWidth(50), 5);
         using (var terrain = new Terrain(map, deferGeometry: true)) {
-            Assert.Equal(Terrain.SurfaceWidth(RoadPaving.Dirt), terrain.RoadEnds(50, false).W, 5);
-            Assert.Equal(Terrain.SurfaceWidth(RoadPaving.Asphalt), terrain.RoadEnds(50, false).Y, 5);
+            Assert.Equal(TerrainMap.SurfaceWidth(RoadPaving.Macadam), terrain.RoadEnds(50, false).W, 5);
+            Assert.Equal(TerrainMap.SurfaceWidth(RoadPaving.Asphalt), terrain.RoadEnds(50, false).Y, 5);
         }
         ulong revision = map.NavigationVersion;
         world.QueuePassingPlace(50, 98, false);

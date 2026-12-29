@@ -11,7 +11,7 @@ namespace ForesTycoon;
 sealed partial class Viewport
 {
     private YearReview yearReview;
-    private bool resumeAfterReview;
+    private bool resumeAfterReview, yearReviewShown;
     private double? yearStartStock;
 
     /// <summary>March 1 in a menu-started game. The missions are last frame's: the annual counters have already turned.</summary>
@@ -33,7 +33,7 @@ sealed partial class Viewport
             closed.PlantedTiles * world.TileArea / 10000, stockChange, reached, missions.Length, outcome, completed,
             EstateStakes.Verdict(reached, missions.Length, change, outcome), creditLimit,
             world.Logistics.OpeningDensity(), world.Logistics.LastHaulProfit, world.Logistics.LastExtractionMetres);
-        resumeAfterReview = !simulationClock.IsPaused;
+        yearReviewShown = false;
     }
 
     private void CloseYearReview()
@@ -45,6 +45,12 @@ sealed partial class Viewport
     private void DrawYearReview()
     {
         if (yearReview is not { } review) return;
+        if (!yearReviewShown) {
+            // Like the season card: an ordinary year waits until the tool is down. A warning or the end does not.
+            if (review.Outcome == YearOutcome.Fine && ToolInHand) return;
+            yearReviewShown = true;
+            resumeAfterReview = !simulationClock.IsPaused;
+        }
         simulationClock.IsPaused = true;   // the card holds the year: the tempo buttons cannot play past it
         bool bankrupt = review.Outcome == YearOutcome.Bankrupt;
         ImGui.SetNextWindowPos(new NVec2(Width * 0.5f, Height * 0.45f), ImGuiCond.Always, new NVec2(0.5f, 0.5f));
@@ -53,7 +59,7 @@ sealed partial class Viewport
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new NVec2(28, 24));
         ImGui.PushStyleColor(ImGuiCol.WindowBg, HudTheme.Panel with { W = 0.97f });
         ImGui.Begin("##year-review", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings);
-        ImGui.TextColored(bankrupt ? HudTheme.Bad : HudTheme.AmberAccent, $"{review.Year}. ERDŐÉV MÉRLEGE");
+        PlainText.Colored(bankrupt ? HudTheme.Bad : HudTheme.AmberAccent, $"{review.Year}. ERDŐÉV MÉRLEGE");
         TitleText(bankrupt ? "Csőd" : review.Completed ? "Birtok teljesítve" : "Évzárás", large: true);
         ImGui.Spacing();
         Row("Bevétel", $"{review.Income:N0} eFt", HudTheme.Parchment);
@@ -69,8 +75,8 @@ sealed partial class Viewport
         ImGui.Spacing();
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + 480);
         if (review.Completed && !bankrupt) ImGui.TextColored(HudTheme.Good, "A birtok minden kitűzött célja teljesült. A játék folytatható.");
-        ImGui.TextColored(review.Outcome == YearOutcome.Fine ? HudTheme.Parchment : bankrupt ? HudTheme.Bad : HudTheme.AmberAccent, review.Verdict);
-        if (review.Outcome != YearOutcome.Fine) ImGui.TextColored(HudTheme.Muted, $"Hitelkeret: {review.CreditLimit:N0} eFt.");
+        PlainText.Colored(review.Outcome == YearOutcome.Fine ? HudTheme.Parchment : bankrupt ? HudTheme.Bad : HudTheme.AmberAccent, review.Verdict);
+        if (review.Outcome != YearOutcome.Fine) PlainText.Colored(HudTheme.Muted, $"Hitelkeret: {review.CreditLimit:N0} eFt.");
         ImGui.PopTextWrapPos();
         ImGui.Spacing(); ImGui.Spacing();
         if (bankrupt) {
@@ -97,7 +103,7 @@ sealed partial class Viewport
         {
             ImGui.TextUnformatted(label);
             ImGui.SameLine(240);
-            ImGui.TextColored(colour, value);
+            PlainText.Colored(colour, value);
         }
     }
 }

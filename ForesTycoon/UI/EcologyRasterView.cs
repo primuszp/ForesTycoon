@@ -50,11 +50,11 @@ namespace ForesTycoon
                 int id = grid.TileId(x, y);
                 if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) selected = id;
                 ImGui.BeginTooltip();
-                ImGui.Text($"Csempe {id} ({x}, {y}) · {soils.Profile(id).Name}");
-                ImGui.Text($"Elérhető víz: {soils.Profile(id).Properties.Availability(water.Cell(id).Soil):P0}");
+                ImGui.TextUnformatted($"Csempe {id} ({x}, {y}) · {soils.Profile(id).Name}");
+                ImGui.TextUnformatted($"Elérhető víz: {soils.Profile(id).Properties.Availability(water.Cell(id).Soil):P0}");
                 var local = water.ClimateAt(id);
-                ImGui.Text($"Hőmérséklet: {HudTheme.Celsius(local.Forcing.Temperature)} · páratartalom: {local.Forcing.Humidity:P0}");
-                ImGui.Text($"Csapadékszorzó: {local.RainMultiplier:0.00}× · eső: {water.RainRate * local.RainMultiplier:0.0} mm/óra");
+                ImGui.TextUnformatted($"Hőmérséklet: {HudTheme.Celsius(local.Forcing.Temperature)} · páratartalom: {local.Forcing.Humidity:P0}");
+                ImGui.TextUnformatted($"Csapadékszorzó: {local.RainMultiplier:0.00}× · eső: {water.RainRate * local.RainMultiplier:0.0} mm/óra");
                 ImGui.EndTooltip();
             }
             if ((uint)selected < (uint)grid.Count)
@@ -75,7 +75,7 @@ namespace ForesTycoon
                 3 => "Kék: 0,65× · piros: 1,35× csapadék (az egér pontos értéket mutat)",
                 _ => "Kék: 0% · piros: 100% páratartalom"
             });
-            ImGui.TextDisabled($"{grid.Columns} × {grid.Rows} csempe · idő: {water.Time:0.0} s");
+            PlainText.Disabled($"{grid.Columns} × {grid.Rows} csempe · idő: {water.Time:0.0} s");
             if (grid.Columns > columns || grid.Rows > rows) ImGui.TextDisabled("Áttekintő mintavétel; az egér pontos csempeadatot mutat.");
             if ((uint)selected < (uint)grid.Count)
             {

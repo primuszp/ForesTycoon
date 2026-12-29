@@ -173,7 +173,7 @@ sealed partial class Viewport
                     var step = plan.Steps[plan.Issued];
                     double due = plan.StartYear + step.Year;
                     var colour = world.Forest.ForestYear >= due ? HudTheme.Good : HudTheme.Muted;
-                    ImGui.TextColored(colour, $"{WorkName(step.Work)} · {due:F0}.");
+                    PlainText.Colored(colour, $"{WorkName(step.Work)} · {due:F0}.");
                 } else ImGui.TextDisabled("—");
             }
             ImGui.EndTable();

@@ -80,6 +80,23 @@ public sealed class EditorConstructionTests
     }
 
     [Fact]
+    public void ATrailThatCannotBeBuiltSaysWhyInTheSlicedCommandsOfTheGame()
+    {
+        using var world = EmptyWorld();
+        string Trail(int from, int to) {
+            world.QueueSkidTrailPath(from, to, false);
+            do world.ContinueCommands(1); while (world.CommandPending);
+            return world.TrailRefusal;
+        }
+        world.QueueRoadPath(34, 42, false, RoadPaving.Macadam);
+        do world.ContinueCommands(1); while (world.CommandPending);
+        Assert.Contains("nem ér el utat", Trail(100, 104));
+        Assert.Contains("Itt már", Trail(36, 40));
+        Assert.Null(Trail(34, 98));
+        Assert.NotEmpty(world.Map.SkidTrailTiles);
+    }
+
+    [Fact]
     public void ATrailIsOfferedOnlyWhereItReachesARoad()
     {
         using var world = EmptyWorld();

@@ -39,29 +39,29 @@ internal static class IndustryPanel
         else if (mill.Buys != null) {
             int open = (int)Math.Floor(stock.Output - stock.Shipped);
             ImGui.TextUnformatted($"{product} · még {open} / {storage} egységet vesz át{(open == 0 ? " · most nem vásárol" : "")}");
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Az eladási bérfuvar és az üzemtől ide vezetett kisvasút hozza a terméket, amíg van rá kereslet. A kisvasútnál előbb a vevő állomását jelöld ki, utána az üzemét. A vevő {ForestryLogistics.BuyerPremium - 1:P0} felárat fizet a telephelyi árhoz képest.");
+            if (ImGui.IsItemHovered()) PlainText.Tooltip($"Az eladási bérfuvar és az üzemtől ide vezetett kisvasút hozza a terméket, amíg van rá kereslet. A kisvasútnál előbb a vevő állomását jelöld ki, utána az üzemét. A vevő {ForestryLogistics.BuyerPremium - 1:P0} felárat fizet a telephelyi árhoz képest.");
         }
         else ImGui.TextUnformatted($"{product} · {stock.Output:F1} egység");
         foreach (var cargo in Enum.GetValues<IndustrySupply>()) {
             if (!mill.Accepts(cargo)) continue;
             if (cargo == IndustrySupply.Export) {
                 if (ImGui.SmallButton($"Eladás · {world.Logistics.ContractSize} egység (szabad {stock.Output - stock.Shipped - world.Logistics.InTransit(mill.TileId, IndustrySupply.Export):F0})")) world.QueueIndustrySupply(mill.TileId, cargo);
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip(world.Logistics.Mills.Exists(m => m.Buys == mill.Kind && m.SourceStock >= world.Logistics.ContractSize)
+                if (ImGui.IsItemHovered()) PlainText.Tooltip(world.Logistics.Mills.Exists(m => m.Buys == mill.Kind && m.SourceStock >= world.Logistics.ContractSize)
                     ? "A térképi vevőhöz megy felárral, ha út vezet oda." : "A telephelyen kel el, alapáron.");
                 continue;
             }
             if (ImGui.SmallButton($"{CargoName(cargo)} +{world.Logistics.ContractSize} ({(cargo == IndustrySupply.ConstructionMaterials ? mill.Works.MaterialNeeded : stock.SupplyLevel(cargo))})")) world.QueueIndustrySupply(mill.TileId, cargo);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip(world.Logistics.Mills.Exists(m => m.Product == cargo && m.SourceStock >= world.Logistics.ContractSize)
+            if (ImGui.IsItemHovered()) PlainText.Tooltip(world.Logistics.Mills.Exists(m => m.Product == cargo && m.SourceStock >= world.Logistics.ContractSize)
                 ? "A térképi forrásüzemből jön, ha út vezet onnan: beszerzési ára nincs, csak a fuvardíj."
                 : "Szerződéses közúti ellátás a telephelyről. A beszerzési árat és a fuvardíjat a szabályprojekt számolja.");
         }
         if (mill.Kind == ForestIndustry.PaperMill || mill.Works != null) {
             ImGui.TextUnformatted($"Átadott késztermék {stock.Shipped} · egyenleg {world.Balance:F1} eFt");
-            ImGui.TextWrapped($"Beszerzés {stock.Accounts.Purchases:F1} · kifizetett fuvardíj {stock.Accounts.Freight:F1} · értékesítés {stock.Accounts.Sales:F1} eFt");
+            PlainText.Wrapped($"Beszerzés {stock.Accounts.Purchases:F1} · kifizetett fuvardíj {stock.Accounts.Freight:F1} · értékesítés {stock.Accounts.Sales:F1} eFt");
             foreach (var (id, load) in inventory.Trucks) {
                 if (load.Freight is not { } order || order.Mill != mill.TileId) continue;
                 string name = order.Cargo == IndustrySupply.Export ? product : CargoName(order.Cargo);
-                ImGui.TextWrapped($"#{id} · {name} {load.Amount:F0} · {(load.Blocked ? "útra vár" : "úton")} · fuvardíj {order.Fee:F1} eFt" +
+                PlainText.Wrapped($"#{id} · {name} {load.Amount:F0} · {(load.Blocked ? "útra vár" : "úton")} · fuvardíj {order.Fee:F1} eFt" +
                     (order.Cargo == IndustrySupply.Export ? $" · átvételkor {order.Sale:F1} eFt" : ""));
             }
         }

@@ -54,29 +54,29 @@ sealed partial class Viewport
             if (ImGui.RadioButton("Kijelölt járat", !view.Network)) { view.Network = false; trafficTile = -1; }
             ImGui.SameLine();
             if (ImGui.RadioButton("Teljes úthálózat", view.Network)) view.Network = true;
-            ImGui.TextColored(HaulInk(Flow), "→ Szabad út");
+            PlainText.Colored(HaulInk(Flow), "→ Szabad út");
             ImGui.SameLine();
-            ImGui.TextColored(HaulInk(QueueInk), "/// Sor    O Rakodó");
+            PlainText.Colored(HaulInk(QueueInk), "/// Sor    O Rakodó");
         }
         var trucks = l.Trucks.Where(view.Includes).ToArray();
         var target = l.MillAt(view.Target);
         string name = target == null ? $"Sarang #{l.StackAt(view.Target)?.Id}" : target.Kind.Label();
         ImGui.SeparatorText($"Sarang #{view.Source.Id} → {name}");
-        ImGui.TextWrapped($"{trucks.Length} kamion · {trucks.Sum(t => t.Vehicle?.CargoAmount ?? 0):0.#} m³ úton");
+        PlainText.Wrapped($"{trucks.Length} kamion · {trucks.Sum(t => t.Vehicle?.CargoAmount ?? 0):0.#} m³ úton");
         int waiting = trucks.Count(t => HaulTraffic.Queued(t.Vehicle));
         if (ImGui.Button($"Sor · {waiting} kamion") && trucks.FirstOrDefault(t => HaulTraffic.Queued(t.Vehicle)) is {} first)
             FocusTraffic(first.Vehicle.Traffic.Tile);
         foreach (var group in trucks.Where(t => HaulTraffic.Queued(t.Vehicle)).GroupBy(t => t.Vehicle.Traffic.Reason))
-            ImGui.TextColored(HaulInk(QueueInk), $"{group.Count()} × {group.Key}");
+            PlainText.Colored(HaulInk(QueueInk), $"{group.Count()} × {group.Key}");
         if (view.Source.Volume <= 0) ImGui.TextWrapped("Üres a sarang. Utánpótlásra vár.");
         else if (l.StackAt(view.Target)?.FreeSpace <= 0) ImGui.TextWrapped("A cél megtelt. Szállíts el fát a fogadó sarangról.");
         else if (trucks.Any(t => t.Vehicle?.RouteBlocked == true)) ImGui.TextWrapped("Nincs járható út. Ellenőrizd a burkolatot és a terhelést.");
-        if (view.Samples == 0) ImGui.TextWrapped($"A járaton átadva · {trucks.Sum(t => t.DeliveredOnOrder):0.#} m³");
+        if (view.Samples == 0) PlainText.Wrapped($"A járaton átadva · {trucks.Sum(t => t.DeliveredOnOrder):0.#} m³");
         else if (view.Before is {} before && view.After is {} after) {
-            ImGui.TextWrapped($"Átvétel · {before.Volume:0.#} → {after.Volume:0.#} m³");
-            ImGui.TextWrapped($"Átlagos sor · {before.MeanQueue:0.0} → {after.MeanQueue:0.0} kamion");
+            PlainText.Wrapped($"Átvétel · {before.Volume:0.#} → {after.Volume:0.#} m³");
+            PlainText.Wrapped($"Átlagos sor · {before.MeanQueue:0.0} → {after.MeanQueue:0.0} kamion");
         } else {
-            ImGui.TextWrapped($"Átvétel · {view.Volume:0.#} m³ / {view.Samples} lépés");
+            PlainText.Wrapped($"Átvétel · {view.Volume:0.#} m³ / {view.Samples} lépés");
             if (view.Samples < HaulTraffic.Window) ImGui.ProgressBar((float)view.Samples / HaulTraffic.Window, new(-1, ImGui.GetFrameHeight()),
                 view.Before.HasValue ? "Mérés építés után" : "Mérés folyamatban");
         }
@@ -105,7 +105,7 @@ sealed partial class Viewport
             ImGui.PushID(letter);
             ImGui.Separator();
             if (ImGui.SmallButton($"{letter} · {busy}/{docks.Count} foglalt")) FocusTraffic(site);
-            if (other > 0) { ImGui.SameLine(); ImGui.TextDisabled($"Másik fuvar · {other}"); }
+            if (other > 0) { ImGui.SameLine(); PlainText.Disabled($"Másik fuvar · {other}"); }
             if (ImGui.SmallButton("Második bekötés")) BeginAccess(site, false);
             ImGui.SameLine();
             if (ImGui.SmallButton("Külön rakodóhely")) BeginAccess(site, true);

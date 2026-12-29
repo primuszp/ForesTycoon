@@ -78,7 +78,7 @@ sealed partial class Viewport
     }
 
     private static string HaulCarrierName(FleetVehicleType kind) => kind switch {
-        FleetVehicleType.Truck => "Rönkszállító", FleetVehicleType.Train => "Kisvasút", _ => "Kihordó"
+        FleetVehicleType.Truck => "Rönkszállító", FleetVehicleType.Train => "Kisvasút", _ => "Forwarder"
     };
 
     private void OpenTransportOverview()
@@ -99,8 +99,8 @@ sealed partial class Viewport
             ImGui.TextWrapped("A járat indulásához jelölj ki sarangot egy út vagy közelítő nyom mellett.");
             if (ImGui.Button("Sarang kijelölése")) SelectTool(TerrainEditTool.PlaceStack);
         } else {
-            ImGui.TextWrapped($"{logistics.Stacks.Count} sarang  ·  {logistics.Trucks.Count} rönkszállító  ·  {logistics.Mills.Count} üzem");
-            ImGui.TextWrapped(logistics.Status);
+            PlainText.Wrapped($"{logistics.Stacks.Count} sarang  ·  {logistics.Trucks.Count} rönkszállító  ·  {logistics.Mills.Count} üzem");
+            PlainText.Wrapped(logistics.Status);
         }
         if (!showVehicles) {
             DrawActiveHauls();
@@ -129,9 +129,9 @@ sealed partial class Viewport
         if (order.Direct && haulOwner.StackAt(order.MillTile) is {} b) mill = $"#{b.Id} sarang";
         var (step, total) = haulDraft.Step;
         string phase = haulIssued ? "Fuvar kiadva" : haulQueued ? "Ellenőrzés" : $"{step}. lépés / {total}";
-        ImGui.TextColored(HudTheme.AmberAccent, phase);
+        PlainText.Colored(HudTheme.AmberAccent, phase);
         ImGui.SameLine(0, 20);
-        ImGui.TextWrapped(order.Direct ? $"A · {landing} → B · {(order.MillTile < 0 ? "Cél" : mill)}" : $"{source} → {landing} → {mill}");
+        PlainText.Wrapped(order.Direct ? $"A · {landing} → B · {(order.MillTile < 0 ? "Cél" : mill)}" : $"{source} → {landing} → {mill}");
         string hint = haulDraft.Next switch {
             HaulStop.Compartment when haulOwner.Compartments.Count == 0 => "Előbb jelölj ki egy erdőrészletet a Gondoz menüben.",
             HaulStop.Compartment when haulSources.Count == 0 => "A részlet kezelési tervében adj ki gyérítést vagy kitermelést.",
@@ -144,7 +144,7 @@ sealed partial class Viewport
             HaulStop.Mill => "Kattints arra az üzemre, amely átveszi a sarang faanyagát.",
             _ => null
         };
-        if (hint != null) ImGui.TextWrapped(hint);
+        if (hint != null) PlainText.Wrapped(hint);
 
         if (!haulQueued && !haulIssued && !haulDraft.FromRailway && haulDraft.Next == HaulStop.Compartment && haulSources.Count > 0 &&
             ImGui.BeginCombo("##haul-parcel", "Erdőrészlet kiválasztása")) {
@@ -193,18 +193,18 @@ sealed partial class Viewport
             string processor = crew.ProcessorId < 0 ? "Nincs processzor" : $"Processzor #{crew.ProcessorId}";
             string carrier = crew.CarrierId < 0 ? "Nincs szállítójármű" : $"{HaulCarrierName(crew.Carrier)} #{crew.CarrierId}";
             ImGui.AlignTextToFramePadding();
-            if (!crew.Direct) { ImGui.TextColored(HaulInk(ProcessorColour),processor); ImGui.SameLine(); }
-            ImGui.TextColored(HaulInk(crew.Carrier == FleetVehicleType.Truck ? TruckColour : ForwarderColour),carrier);
+            if (!crew.Direct) { PlainText.Colored(HaulInk(ProcessorColour),processor); ImGui.SameLine(); }
+            PlainText.Colored(HaulInk(crew.Carrier == FleetVehicleType.Truck ? TruckColour : ForwarderColour),carrier);
             if (crew.Carrier == FleetVehicleType.Truck && !haulIssued && !haulQueued) {
                 bool repeat = crew.Repeat ?? haulOwner.Trucks.Find(t => t.Id == crew.CarrierId)?.RepeatHaul == true;
                 ImGui.SameLine(0, 20);
                 if (ImGui.Checkbox("Állandó járat", ref repeat)) { haulDraft.SetRepeat(repeat); return; }
-                if (crew.AdditionalTrucks != null) ImGui.TextWrapped("További járművek · #" + string.Join(", #", crew.AdditionalTrucks));
+                if (crew.AdditionalTrucks != null) PlainText.Wrapped("További járművek · #" + string.Join(", #", crew.AdditionalTrucks));
                 if (haulView is { PlannedLoad: > 0 } leg) {
-                    ImGui.TextWrapped(leg.Available > 0
+                    PlainText.Wrapped(leg.Available > 0
                         ? $"#{crew.CarrierId} · {leg.PlannedLoad:0.##} m³/fuvar · kb. {Math.Ceiling(leg.Available / leg.PlannedLoad)} forduló egy autóval"
                         : "A rakodó utánpótlásra vár.");
-                    if (leg.LimitTile >= 0) ImGui.TextWrapped($"Korlátozó útszakasz · #{leg.LimitTile}");
+                    if (leg.LimitTile >= 0) PlainText.Wrapped($"Korlátozó útszakasz · #{leg.LimitTile}");
                 }
             }
             if (haulIssued) {
@@ -224,7 +224,7 @@ sealed partial class Viewport
                 ImGui.SameLine(0, 18);
                 ImGui.AlignTextToFramePadding();
             }
-            ImGui.TextWrapped(message);
+            PlainText.Wrapped(message);
         }
     }
 

@@ -32,12 +32,12 @@ sealed partial class Viewport
 
     private void DrawAccess()
     {
-        ImGui.TextWrapped(extraBay ? "Külön rakodóhely · Kösd a jelölt helyet az úthálózatba." :
+        PlainText.Wrapped(extraBay ? "Külön rakodóhely · Kösd a jelölt helyet az úthálózatba." :
             "Második bekötés · Vezess új ágat a meglévő rakodóhoz.");
         if (world.Orders.Candidates.Count == 0) ImGui.TextWrapped("Nincs alkalmas hely ezen a végponton.");
         if (accessOffer is {} offer) {
-            ImGui.TextWrapped($"#{offer.From} → #{offer.To} · {offer.Quote.Cost:N0} eFt · {offer.Quote.Timber:0.#} m³ fa");
-            ImGui.TextWrapped(offer.Shared ? "Közös bejárat vagy szűkület marad." : "Új állóhely. A kihajtást a forgalom szabályozza.");
+            PlainText.Wrapped($"#{offer.From} → #{offer.To} · {offer.Quote.Cost:N0} eFt · {offer.Quote.Timber:0.#} m³ fa");
+            PlainText.Wrapped(offer.Shared ? "Közös bejárat vagy szűkület marad." : "Új állóhely. A kihajtást a forgalom szabályozza.");
             if (HudTheme.PrimaryButton("Építés jóváhagyása")) {
                 if (offer.Surface == interaction.RoadSurface && offer.TryQueue(world)) {
                     BeginTimberHaul(resumeTraffic: true);
@@ -47,7 +47,7 @@ sealed partial class Viewport
                 accessMessage = "A terv megváltozott. Jelöld ki újra a bekötést.";
             }
         }
-        if (accessMessage != null) ImGui.TextWrapped(accessMessage);
+        if (accessMessage != null) PlainText.Wrapped(accessMessage);
         if (ImGui.Button("Mégse · vissza a járathoz")) BeginTimberHaul(resumeTraffic: true);
     }
 
@@ -66,8 +66,8 @@ sealed partial class Viewport
     private void DrawRoadEstimate(int from, int to)
     {
         var e = RoadEstimate(from, to);
-        if (e.InvalidTile >= 0 && world.Map.IsRail(e.InvalidTile) && world.Logistics.NearStation(e.InvalidTile)) ImGui.TextWrapped(ForestryLogistics.CrossingNearStation);
-        else if (e.InvalidTile >= 0) ImGui.TextWrapped($"Akadály a(z) #{e.InvalidTile} csempén. Fordítsd meg a kanyart (Tab), vagy módosítsd a nyomvonalat.");
+        if (e.InvalidTile >= 0 && world.Map.IsRail(e.InvalidTile) && world.Logistics.NearStation(e.InvalidTile)) PlainText.Wrapped(ForestryLogistics.CrossingNearStation);
+        else if (e.InvalidTile >= 0) PlainText.Wrapped($"Akadály a(z) #{e.InvalidTile} csempén. Fordítsd meg a kanyart (Tab), vagy módosítsd a nyomvonalat.");
         else if (!e.HasLanding) ImGui.TextWrapped("Nincs szabad saranghely a kitermelt fához.");
         else if (!world.CanAfford(e.Cost)) ImGui.TextWrapped("Nincs rá fedezet, a hitelkeret sem elég.");
         else { ImGui.TextUnformatted(e.Connected ? "Csatlakozik az úthálózathoz" : "Különálló útszakasz"); ImGui.SameLine(0, 24); }
@@ -77,9 +77,7 @@ sealed partial class Viewport
     private string OpeningText(ForestryLogistics.Opening o) =>
         $"Feltár: +{o.Tiles * world.TileArea / 10000:0.#} ha · {HudTheme.Timber(o.Timber)} élőfa" + (o.Compartments > 0 ? $" · +{o.Compartments} részlet" : "");
 
-    private static string SurfaceName(RoadPaving surface) => surface switch {
-        RoadPaving.Asphalt => "Aszfaltút", RoadPaving.Dirt => "Kiszállítóút", _ => "Makadámút"
-    };
+    private static string SurfaceName(RoadPaving surface) => RoadCosts.Name(surface);
 
     /// <summary>Tiles as the player thinks of them: metres along the stroke.</summary>
     private string StrokeLength(int tiles) => $"{tiles * System.Math.Sqrt(world.TileArea):N0} m";
@@ -88,7 +86,7 @@ sealed partial class Viewport
     private void DrawStrokeHints(bool chains)
     {
         string bend = world.Map.StrokeBends(interaction.StrokeAnchor, world.HoveredTileId) ? "Tab: kanyar fordítása" : "Tab: kanyar (sarkos nyomvonalnál)";
-        ImGui.TextDisabled(chains ? $"{bend}  ·  Esc vagy jobb klikk: lánc vége" : bend);
+        PlainText.Disabled(chains ? $"{bend}  ·  Esc vagy jobb klikk: lánc vége" : bend);
     }
 
     private void DrawNetworkPlanner()
@@ -99,12 +97,12 @@ sealed partial class Viewport
         }
         if (networkPlan == null) {
             if (HudTheme.PrimaryButton("Hálózatterv")) PreviewNetwork();
-            if (networkMessage != null) ImGui.TextWrapped(networkMessage);
+            if (networkMessage != null) PlainText.Wrapped(networkMessage);
             return;
         }
 
         ImGui.BeginGroup();
-        ImGui.TextColored(HudTheme.AmberAccent, $"Hálózatterv  ·  ~{networkPlan.Cost:N0} eFt");
+        PlainText.Colored(HudTheme.AmberAccent, $"Hálózatterv  ·  ~{networkPlan.Cost:N0} eFt");
         ImGui.TextUnformatted($"{networkPlan.TileCount} csempe  ·  {networkPlan.Junctions} csomópont");
         ImGui.EndGroup();
         if (ImGui.GetContentRegionAvail().X > 820) ImGui.SameLine(0, 28);

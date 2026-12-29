@@ -51,7 +51,7 @@ namespace ForesTycoon.Map
         {
             var best = RoadPaving.Dirt;
             if (GatesOf(ids) is { } gates)
-                foreach (var (_, road) in gates) if (IsRoadTile(road) && GetRoadPaving(road) < best) best = GetRoadPaving(road);
+                foreach (var (_, road) in gates) if (IsRoadTile(road) && GetRoadPaving(road).Surface() < best) best = GetRoadPaving(road).Surface();
             return best;
         }
 

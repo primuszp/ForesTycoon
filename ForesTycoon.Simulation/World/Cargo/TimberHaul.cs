@@ -72,13 +72,13 @@ partial class ForestryLogistics
             else plan.Delivery = railway.Tiles;
         } else if (order.Carrier == FleetVehicleType.Forwarder) {
             var carrier = Machines.Find(m => m.Id == order.CarrierId && m.Kind == ForestMachineKind.Forwarder);
-            if (carrier == null) { plan.Problem = "Válassz kihordót a gépparkból."; yield break; }
+            if (carrier == null) { plan.Problem = "Válassz forwardert a gépparkból."; yield break; }
             var path = new WorkResult<int[]>();
             foreach (int unit in ForwarderOrderPathWork(carrier, stack.Tile, mill.TileId, path)) yield return unit;
             plan.Delivery = path.Value;
-            plan.Problem = plan.Delivery == null ? "A kihordó nem jut el a saranghoz és az üzemhez. Ellenőrizd a közelítőnyomot és az utat."
+            plan.Problem = plan.Delivery == null ? "A forwarder nem jut el a saranghoz és az üzemhez. Ellenőrizd a közelítőnyomot és az utat."
                 : MachineOrderRejection(carrier, stack, true);
-        } else plan.Problem = "A sarangtól rönkszállító vagy kihordó viheti a fát.";
+        } else plan.Problem = "A sarangtól rönkszállító vagy forwarder viheti a fát.";
     }
 
     internal int TruckDestination(FleetTruck truck) => MillAt(truck.Destination)?.TileId ?? truck.Destination;

@@ -313,7 +313,9 @@ namespace ForesTycoon.Map
                 RoadEdge edges = step.Edges | GetNetworkEdges(step.TileId);
                 RoadPlacement placement = AnalyzeRoadPlacement(tile, edges);
                 if (!placement.IsValid) continue;
-                bool resurfaced = roads.Resurface(step.TileId, surface);
+                // A lesser road that only joins or crosses a two-lane one leaves its junction as it is.
+                bool resurfaced = !(GetRoadPaving(step.TileId).TwoLanes() && !surface.TwoLanes() && !HasRoadStep(step))
+                    && roads.Resurface(step.TileId, surface);
                 bool added = roads.Add(step.TileId, edges, surface);
                 if (!resurfaced && !added) continue;
                 yield return 1;

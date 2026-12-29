@@ -54,7 +54,7 @@ namespace ForesTycoon.Map
             {
                 yield return 1; CheckpointGuard.Require(r != null && IsValidTileId(r.TileId) && roadIds.Add(r.TileId) &&
                 r.Edges != RoadEdge.None && (r.Edges & ~(RoadEdge)15) == 0 && Enum.IsDefined(r.Paving) &&
-                (!r.PassingPlace || r.Paving != RoadPaving.Asphalt), "road edges");
+                (!r.PassingPlace || !r.Paving.TwoLanes()), "road edges");
             }
             foreach (var r in s.Roads) { yield return 1; CheckpointGuard.Unit(r.Condition, "road condition"); }
             foreach (var n in s.RoadHeights)

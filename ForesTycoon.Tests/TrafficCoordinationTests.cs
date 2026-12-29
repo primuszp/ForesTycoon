@@ -27,8 +27,8 @@ public sealed class TrafficCoordinationTests
         west.ReplaceRoute(west.Route, west.RoadRoute, 8);
         fleet.Update(1d / 30);
         double offset = east.Meeting * WorldScale.LaneOffset / WorldScale.MetresToWorld;
-        Assert.InRange(offset, 1.77, 1.78);
-        Assert.True(offset + 2.55 / 2 + .249 < map.RoadWidth(Path[8], true) / (2 * WorldScale.MetresToWorld));
+        Assert.InRange(offset, 1.77, 1.801);
+        Assert.True(offset + 2.55 / 2 + .249 < map.RoadWidth(Path[8]) / (2 * WorldScale.MetresToWorld));
     }
 
     [Fact]

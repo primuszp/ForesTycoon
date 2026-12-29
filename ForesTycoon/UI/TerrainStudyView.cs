@@ -109,7 +109,7 @@ internal sealed class TerrainStudyView
         ImGui.Checkbox("Háromszögháló", ref wire);
         ImGui.SameLine();
         ImGui.Checkbox("Vasúti hossz-szelvény", ref railStudy);
-        ImGui.TextWrapped(railStudy ? "Kattints a kezdő-, majd a végcsempére. A következő kattintás új nyomvonalat kezd." :
+        PlainText.Wrapped(railStudy ? "Kattints a kezdő-, majd a végcsempére. A következő kattintás új nyomvonalat kezd." :
             "Kattints egy rácspontra bármelyik nézetben. A körök a következő lépés magasságát jelzik.");
 
         float gutter = ImGui.GetStyle().ItemSpacing.X;
@@ -144,7 +144,7 @@ internal sealed class TerrainStudyView
         DrawPanel(draw, refined, right, area, size, $"Íves · {refined.TriangleCount} háromszög", hover);
         if (railStudy) {
             if (railStart < 0 || railEnd < 0) {
-                ImGui.TextDisabled(railStart < 0 ? "Kezdőcsempe kiválasztása" : "Végcsempe kiválasztása");
+                PlainText.Disabled(railStart < 0 ? "Kezdőcsempe kiválasztása" : "Végcsempe kiválasztása");
                 return;
             }
             ImGui.SliderFloat("Pályaszint eltolása", ref railOffset, -5, 5, "%.1f m");
@@ -157,8 +157,8 @@ internal sealed class TerrainStudyView
             DrawAlignment(classicRail, left);
             DrawAlignment(curvedRail, right);
             ImGui.TextUnformatted($"Hosszesés {curvedRail.GradePermille:+0.0;-0.0;0} ‰ · Mérés a tengelyben és a két padkaszélen");
-            ImGui.TextWrapped($"Klasszikus · bevágás {classicRail.MaxCut:0.00} m · töltés {classicRail.MaxFill:0.00} m");
-            ImGui.TextWrapped($"Íves · bevágás {curvedRail.MaxCut:0.00} m · töltés {curvedRail.MaxFill:0.00} m");
+            PlainText.Wrapped($"Klasszikus · bevágás {classicRail.MaxCut:0.00} m · töltés {classicRail.MaxFill:0.00} m");
+            PlainText.Wrapped($"Íves · bevágás {curvedRail.MaxCut:0.00} m · töltés {curvedRail.MaxFill:0.00} m");
             DrawProfile(curvedRail);
             if (curvedRail.CrossesInfrastructure) ImGui.TextWrapped("A nyomvonal meglévő közlekedési felületet vagy épületet érint.");
             if (curvedRail.CrossesWater) ImGui.TextWrapped("A nyomvonal vizet érint.");
@@ -210,14 +210,14 @@ internal sealed class TerrainStudyView
         if (wire)
         {
             int k = (selected / rows - startU) * size + selected % rows - startV;
-            ImGui.TextWrapped($"Kiemelt csempe: 2 → {refined.Tiles[k].Faces.Length} háromszög.");
+            PlainText.Wrapped($"Kiemelt csempe: 2 → {refined.Tiles[k].Faces.Length} háromszög.");
         }
         var node = map.Nodes[nodeId];
         string step = plan.Count == 0 ? (node.W + direction < 0 || node.W + direction > map.Settings.MaxHeight ?
             "Magassági határ." : "Foglalt vagy védett terep.") :
             $"{node.W} → {node.W + direction} szint · {plan.Count - 1} követő sarokpont";
-        ImGui.TextWrapped($"Kijelölt pont ({node.U}, {node.V}) · {step}");
-        if (result.Length > 0) ImGui.TextWrapped(result);
+        PlainText.Wrapped($"Kijelölt pont ({node.U}, {node.V}) · {step}");
+        if (result.Length > 0) PlainText.Wrapped(result);
 
         void RefreshPlan()
         {

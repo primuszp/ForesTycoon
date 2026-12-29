@@ -30,7 +30,7 @@ sealed partial class Viewport
         int done = session.FirstStepsDone;
 
         BeginPanel("##first-steps", new NVec2(Edge, Height - Edge - 76), new NVec2(0, 1), 330);
-        ImGui.TextColored(HudTheme.AmberAccent, $"ELSŐ LÉPÉSEK   {done}/{FirstSteps.Count}");
+        PlainText.Colored(HudTheme.AmberAccent, $"ELSŐ LÉPÉSEK   {done}/{FirstSteps.Count}");
         ImGui.SameLine(ImGui.GetContentRegionAvail().X - 8);
         if (ImGui.SmallButton("×##close-first-steps")) session = session with { FirstStepsClosed = true };
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Bezárás. A szünetmenüből (Esc) újra megnyitható.");
@@ -47,10 +47,10 @@ sealed partial class Viewport
                 var at = ImGui.GetCursorScreenPos() + new NVec2(6, line * .5f);
                 if (i <= done) draw.AddCircleFilled(at, 4, GameIcons.Color(colour)); else draw.AddCircle(at, 4, GameIcons.Color(colour));
                 ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 18);
-                ImGui.TextColored(i == done ? HudTheme.Parchment : colour, FirstSteps.Steps[i].Title);
+                PlainText.Colored(i == done ? HudTheme.Parchment : colour, FirstSteps.Steps[i].Title);
                 if (i != done) continue;
                 ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 18);
-                ImGui.TextColored(HudTheme.Muted, FirstSteps.Steps[i].Hint);
+                PlainText.Colored(HudTheme.Muted, FirstSteps.Steps[i].Hint);
                 ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 18);
                 if (ImGui.SmallButton(FirstSteps.Steps[i].Action + "##first-step")) ShowFirstStep(i);
             }

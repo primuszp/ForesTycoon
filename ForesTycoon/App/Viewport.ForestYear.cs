@@ -57,7 +57,7 @@ sealed partial class Viewport
             draw.AddText(p + new Vec2(Math.Max(26, right), 4), GameIcons.Color(accent), value);
             if (hover) {
                 if (task != null) ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                ImGui.SetTooltip($"{goal.Title} · {value}\n{m.Error ?? goal.Description}" +
+                PlainText.Tooltip($"{goal.Title} · {value}\n{m.Error ?? goal.Description}" +
                     (task == null ? "" : "\nKattintással megnyitod a kapcsolódó feladatot."));
             }
             if (clicked && task is { } action) OpenForestTask(action);
@@ -71,13 +71,13 @@ sealed partial class Viewport
             void Show(MissionProgress m)
             {
                 ImGui.Spacing();
-                ImGui.TextColored(m.State == MissionState.Reached ? HudTheme.Good :
+                PlainText.Colored(m.State == MissionState.Reached ? HudTheme.Good :
                     m.State == MissionState.Failed ? HudTheme.Bad : HudTheme.AmberAccent,
                     m.State == MissionState.Reached ? "Teljesítve" : m.State == MissionState.Failed ? "Lejárt" : "Folyamatban");
                 ImGui.SameLine();
-                ImGui.TextWrapped(m.Goal.Title);
-                ImGui.TextWrapped(m.Error ?? GoalNumbers(m) + (m.Goal.DeadlineYear > 0 ? $" · határidő {m.Goal.DeadlineYear:0.##}. év" : ""));
-                if (m.Goal.Description.Length > 0) ImGui.TextWrapped(m.Goal.Description);
+                PlainText.Wrapped(m.Goal.Title);
+                PlainText.Wrapped(m.Error ?? GoalNumbers(m) + (m.Goal.DeadlineYear > 0 ? $" · határidő {m.Goal.DeadlineYear:0.##}. év" : ""));
+                if (m.Goal.Description.Length > 0) PlainText.Wrapped(m.Goal.Description);
             }
             foreach (var m in annualProgress) Show(m);
             if (missionProgress.Count > 0) ImGui.SeparatorText("Küldetések");
@@ -150,7 +150,7 @@ sealed partial class Viewport
         if (ImGui.SmallButton(state + "##road-health"))
             OpenForestTask(new(repair ? ForestJob.Repair : yearView.Roads == 0 ? ForestJob.Connect : ForestJob.Maintain, yearView.WorstRoad));
         ImGui.PopStyleColor();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip($"A leggyengébb útszakasz állapota. Fenntartás alatt {yearView.Maintained}/{yearView.Roads} csempe.\nA gépudvartól elérhető út vagy nyom {world.Tuning[Tune.ForestWorkReach]:0.#} csempés körzete művelhető.");
+        if (ImGui.IsItemHovered()) PlainText.Tooltip($"A leggyengébb útszakasz állapota. Fenntartás alatt {yearView.Maintained}/{yearView.Roads} csempe.\nA gépudvartól elérhető út vagy nyom {world.Tuning[Tune.ForestWorkReach]:0.#} csempés körzete művelhető.");
         ImGui.SameLine();
         if (yearView.Disconnected == 0) ImGui.TextColored(HudTheme.Good, "Nincs elzárt részlet");
         else {
@@ -211,7 +211,7 @@ sealed partial class Viewport
         draw.AddText(new Vec2(right, p.Y + (size.Y - ImGui.GetTextLineHeight()) / 2), GameIcons.Color(accent), action);
         if (hover) {
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-            ImGui.SetTooltip($"{label} · {place}\n" + (task.Job == ForestJob.Dispatch ? "Riasztás a járható úton elérhető tűzhöz." :
+            PlainText.Tooltip($"{label} · {place}\n" + (task.Job == ForestJob.Dispatch ? "Riasztás a járható úton elérhető tűzhöz." :
                 task.Job == ForestJob.Connect ? "Építs utat vagy húzz közelítőnyomot a hálózattól a helyszínig." :
                 task.Job == ForestJob.Haul ? "Válaszd ki a sarangot és a fogadóüzemet, majd ellenőrizd a fuvartervet." :
                 "Kattints a helyszín és a művelet megnyitásához."));

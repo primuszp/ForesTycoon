@@ -138,7 +138,7 @@ internal sealed class RailwayRenderer : IDisposable
         if (!RenderDevice.ObjectVisible(crossing.Row3.Xyz, tileWidth * .8f)) return;
         const float metre = WorldScale.MetresToWorld;
         const float setback = 3.6f;
-        float verge = Terrain.CrownWidth(paving) / (2 * metre) + .36f;
+        float verge = TerrainMap.CrownWidth(paving) / (2 * metre) + .36f;
         float z = (WorldScale.CrossingRise(setback * metre) - WorldScale.RailHeadHeight) / metre;
         var metric = Matrix4.CreateScale(metre / DioramaScale.RailUnit) * crossing;
         var lit = LitLamp(closed || closure > 0, seconds);
@@ -214,7 +214,7 @@ internal sealed class RailwayRenderer : IDisposable
                     // A level crossing fills its tile; the ballast either side ends closed against it.
                     var map = terrain.Map;
                     bool crossing = map.IsRoadTile(tile);
-                    track.Body(crossing || map.IsRoadTile(through[0].From), crossing || map.IsRoadTile(through[0].To), tile, road: crossing ? Terrain.CrownWidth(map.GetRoadPaving(tile)) / (2 * DioramaScale.RailUnit) : 0);
+                    track.Body(crossing || map.IsRoadTile(through[0].From), crossing || map.IsRoadTile(through[0].To), tile, road: crossing ? TerrainMap.CrownWidth(map.GetRoadPaving(tile)) / (2 * DioramaScale.RailUnit) : 0);
                     continue;
                 }
                 var branches = through.Where((_, i) => i != main).Select(m => RailwayTrack.Piece(terrain, tile, m.From, m.To)).ToList();

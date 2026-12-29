@@ -29,7 +29,7 @@ sealed partial class Viewport
         Level("Környezet és gépek", ref audio.Ambience);
         Level("Vadállatok", ref audio.Wildlife);
         if (audio.NowPlaying is { } now)
-            ImGui.TextDisabled($"{MusicMoods.All.First(m => m.Key == now.Mood).Name}: {Path.GetFileNameWithoutExtension(now.Track).Replace('_', ' ')}");
+            PlainText.Disabled($"{MusicMoods.All.First(m => m.Key == now.Mood).Name}: {Path.GetFileNameWithoutExtension(now.Track).Replace('_', ' ')}");
         if (changed && RememberDisplayPreferences) SaveAudioLevels();
 
         void Level(string label, ref float value)

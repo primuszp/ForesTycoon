@@ -308,7 +308,9 @@ namespace ForesTycoon
             }
         }
         private ForestIndustry? DestinationGrade(int tile) => MillAt(tile) is { Works: not null } mill ? mill.Kind : null;
-        internal float AvailableFor(FleetTruck truck) => truck?.Source?.Available(DestinationGrade(truck.Destination)) ?? 0;
+        private float StockFor(FleetTruck truck) => truck?.Source?.Available(DestinationGrade(truck.Destination)) ?? 0;
+        /// <summary>Wood the truck may load now: none while it waits for its source to gather a worthwhile load.</summary>
+        internal float AvailableFor(FleetTruck truck) => truck?.AwaitsLoad == true ? 0 : StockFor(truck);
 
         private float IncomingSpace(FleetTruck truck, TimberStack target)
         {
@@ -323,7 +325,7 @@ namespace ForesTycoon
         {
             var truck=TruckOf(vehicle);
             if(truck!=null){
-                if (!AtDock(vehicle, [truck.Source.Tile], loading: true)) return 0;
+                if (truck.AwaitsLoad || !AtDock(vehicle, [truck.Source.Tile], loading: true)) return 0;
                 float limit = CargoRouting ? truck.PlannedLoad : vehicle.CargoCapacity;
                 float space = Math.Min(limit, IncomingSpace(truck, truck.Target)) - vehicle.CargoAmount;
                 requested = Math.Min(requested, Math.Max(0, space));

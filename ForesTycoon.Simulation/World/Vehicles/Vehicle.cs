@@ -100,7 +100,7 @@ namespace ForesTycoon
         private double yardWait;
         internal void PublishTraffic()
         {
-            if (DockQueued) yardWait = TrafficWait;
+            if (DockQueued || AtDepotGate) yardWait = TrafficWait;
             else if (TrafficWait < yardWait) yardWait = 0;
             shownTraffic = LiveTraffic with { RoadDelay = RoadDelay && TrafficWait - yardWait >= 5 };
         }

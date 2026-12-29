@@ -14,7 +14,7 @@ internal static class DepotPanel
             string name = l.MillAt(target) is {} mill ? $"{mill.Kind.Label()} #{target}" : $"Sarang #{l.StackAt(target)?.Id}";
             ImGui.PushID($"haul-{source}-{target}");
             if (ImGui.TreeNode($"Sarang #{source} → {name} · {group.Count()} autó###line")) {
-                ImGui.TextWrapped($"Úton {group.Sum(t => t.Vehicle?.CargoAmount ?? 0):0.##} m³ · aktív autók átadása {group.Sum(t => t.DeliveredOnOrder):0.##} m³");
+                PlainText.Wrapped($"Úton {group.Sum(t => t.Vehicle?.CargoAmount ?? 0):0.##} m³ · aktív autók átadása {group.Sum(t => t.DeliveredOnOrder):0.##} m³");
                 if (select != null && ImGui.Button("Forgalom és fejlesztés")) select(group.First());
                 if (ImGui.SmallButton("Mind haza"))
                     foreach (var t in group.Where(t => !t.HomeRequested)) world.QueueSendHome(t.Id, true);
@@ -29,10 +29,10 @@ internal static class DepotPanel
                             _ => l.AvailableFor(t) > 0 ? "Indulásra vár" : "Utánpótlásra vár"
                         };
                     ImGui.PushID(t.Id);
-                    ImGui.TextWrapped($"#{t.Id} · {state} · {v.CargoAmount:0.##} m³");
-                    if (v.RouteChanges > 0) ImGui.TextDisabled($"Útvonalváltások · {v.RouteChanges}");
+                    PlainText.Wrapped($"#{t.Id} · {state} · {v.CargoAmount:0.##} m³");
+                    if (v.RouteChanges > 0) PlainText.Disabled($"Útvonalváltások · {v.RouteChanges}");
                     if (v.Traffic.RoadDelay)
-                        ImGui.TextWrapped($"Fennakadás a(z) #{v.Traffic.Tile} csempén. Ellenőrizd a kerülőutat vagy a burkolatot.");
+                        PlainText.Wrapped($"Fennakadás a(z) #{v.Traffic.Tile} csempén. Ellenőrizd a kerülőutat vagy a burkolatot.");
                     if (focus != null && ImGui.SmallButton("Térképen")) {
                         v.GetSegment(v.RoutePosition, out int from, out int to, out float fraction);
                         focus(v.Traffic.Wait > 0 && v.Traffic.Tile >= 0 ? v.Traffic.Tile : fraction < .5f ? from : to);
@@ -60,7 +60,7 @@ internal static class DepotPanel
                 .Concat(fleet.TimberLines.Select(r => (Name: $"Kisvasút · sarang #{fleet.StackAt(r.From).Id}", Account: r.Ledger)));
             foreach (var (name, a) in rows.OrderByDescending(r => r.Account.Profit)) {
                 bool feeder = a.Earned == 0 && a.Moved > 0;
-                ImGui.TextColored(feeder ? HudTheme.Muted : a.Profit < 0 ? HudTheme.Bad : HudTheme.Parchment, feeder
+                PlainText.Colored(feeder ? HudTheme.Muted : a.Profit < 0 ? HudTheme.Bad : HudTheme.Parchment, feeder
                     ? $"{name} · gyűjtőjárat · {a.Moved:0.#} m³ · költség {a.Cost:N0} eFt"
                     : $"{name} · idén {a.Profit:N0} eFt · {a.Moved:0.#} m³ · tavaly {a.LastProfit:N0} eFt");
             }
@@ -68,14 +68,14 @@ internal static class DepotPanel
             foreach (var m in fleet.Machines) {
                 var a = m.Ledger;
                 string name = $"{m.Name} #{m.Id} · közelítés";
-                ImGui.TextColored(HudTheme.Muted, a.Moved > 0
+                PlainText.Colored(HudTheme.Muted, a.Moved > 0
                     ? $"{name} · {a.Moved:0.#} m³ · átlag {a.MeanCarry * fleet.TileMetres:0} m · {a.Cost / a.Moved:0.#} eFt/m³"
                     : $"{name} · idén még nem hordott · költség {a.Cost:N0} eFt");
             }
             ImGui.TreePop();
         }
         if (disasters.Fires.Count > 0)
-            ImGui.TextColored(new System.Numerics.Vector4(1f, .55f, .2f, 1f), $"Erdőtűz · {disasters.Fires.Count} csempe ég, {disasters.BurnedTiles} leégett");
+            PlainText.Colored(new System.Numerics.Vector4(1f, .55f, .2f, 1f), $"Erdőtűz · {disasters.Fires.Count} csempe ég, {disasters.BurnedTiles} leégett");
         if (world.Logistics.Offices.Count > 0 && ImGui.TreeNode("Erdészetek és erdészek")) {
             ForestryOfficePanel.Draw(world);
             ImGui.TreePop();
@@ -86,25 +86,25 @@ internal static class DepotPanel
             if (!ImGui.TreeNode($"Gépbeszerzés és szerviz · telephely #{depot.TileId} · {used} / {places} hely###depot{depot.TileId}")) continue;
             ImGui.TextWrapped("Minden jármű egy férőhelyet foglal, munka közben is. A tűzoltóautó a csarnokban áll.");
             bool full = fleet.FreeYard(depot) == null;
-            if (full) ImGui.TextWrapped(fleet.FullSite(depot));
+            if (full) PlainText.Wrapped(fleet.FullSite(depot));
             ImGui.BeginDisabled(full);
-            foreach (var (type, name) in new[] { (FleetVehicleType.Processor, "Processzor"), (FleetVehicleType.Forwarder, "Kihordó"), (FleetVehicleType.Skidder, "Vonszoló traktor"), (FleetVehicleType.Truck, "Rönkszállító"), (FleetVehicleType.FireTruck, "Tűzoltóautó") })
+            foreach (var (type, name) in new[] { (FleetVehicleType.Processor, "Processzor"), (FleetVehicleType.Forwarder, "Forwarder"), (FleetVehicleType.Skidder, "Vonszoló traktor"), (FleetVehicleType.Truck, "Rönkszállító"), (FleetVehicleType.FireTruck, "Tűzoltóautó") })
                 if (ImGui.SmallButton($"{name} vásárlása · {world.Logistics.PurchasePrice(type):N0} eFt"))
                     world.QueuePurchase(depot.TileId, type);
             ImGui.EndDisabled();
             foreach (var m in world.Logistics.Machines)
                 if (m.Home?.Site == depot) {
-                    Service(m.Id, false, m.Kind == ForestMachineKind.Harvester ? "Processzor" : m.Skidder ? "Vonszoló" : "Kihordó", m.Upkeep);
+                    Service(m.Id, false, m.Kind == ForestMachineKind.Harvester ? "Processzor" : m.Skidder ? "Vonszoló" : "Forwarder", m.Upkeep);
                     if (m.LastLoadedRoute is { } route && ImGui.TreeNode($"Legutóbbi rakott út · #{m.Id}")) {
-                        ImGui.TextWrapped($"Indulás #{route.From}, érkezés #{route.To} · {route.Cargo:F1} m³");
-                        ImGui.TextWrapped($"Választott ág · köztes csempe #{route.Via} · {Estimate(route.Selected)}");
+                        PlainText.Wrapped($"Indulás #{route.From}, érkezés #{route.To} · {route.Cargo:F1} m³");
+                        PlainText.Wrapped($"Választott ág · köztes csempe #{route.Via} · {Estimate(route.Selected)}");
                         if (m.LastHaulActual is { } actual) {
                             string phase = actual.Arrived ? "Megérkezett" :
                                 m.State == ForestMachineState.Driving && m.Goal == ForestMachineState.Unloading ? "Úton" : "Megszakítva";
-                            ImGui.TextWrapped($"{phase} · tényleges menetidő {actual.Seconds:F2} s · fogyasztás {actual.Litres:F2} l");
+                            PlainText.Wrapped($"{phase} · tényleges menetidő {actual.Seconds:F2} s · fogyasztás {actual.Litres:F2} l");
                         } else ImGui.TextDisabled("Ehhez a fuvarhoz nincs mért adat.");
                         if (route.Shorter is { } shorter) {
-                            ImGui.TextWrapped($"Rövidebb ág · {Estimate(shorter)}");
+                            PlainText.Wrapped($"Rövidebb ág · {Estimate(shorter)}");
                             ImGui.TextWrapped("A gép a kisebb összesített útválasztási költségű ágat követi.");
                         }
                         ImGui.TreePop();
@@ -132,7 +132,7 @@ internal static class DepotPanel
                         if (ImGui.SmallButton($"Kiküldés a legközelebbi tűzhöz##fire{fire.Id}")) world.QueueDispatchFireTruck(fire.Id);
                     }
                 }
-            ImGui.TextWrapped(world.Logistics.Status);
+            PlainText.Wrapped(world.Logistics.Status);
             ImGui.TreePop();
         }
 

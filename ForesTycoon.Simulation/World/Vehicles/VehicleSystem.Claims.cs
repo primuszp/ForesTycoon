@@ -123,14 +123,15 @@ sealed partial class VehicleSystem
         foreach (var p in passages) {
             if (p.First < 0) continue;
             Vehicle blocker = null;
-            if (!p.Claimed && !p.Yielding && !p.Stopped && p.Gate - p.At <= ClaimAhead && CanPass(p, out blocker)) Claim(p);
+            string reason = FreeWay;
+            if (!p.Claimed && !p.Yielding && !p.Stopped && p.Gate - p.At <= ClaimAhead && CanPass(p, out blocker, out reason)) Claim(p);
             if (!p.Claimed) {
                 waiting.Add(p.Truck, p.First - p.At);
                 // A rig leaves its bay only when it can draw its trailer out as well.
                 double gate = p.At <= .01 && LeavesBay(p.Truck) && InsideBayLine(p.Gate) ? 0 : p.Gate;
-                Limit(p.Truck, gate - p.At, "Szabad útra vár", p.Tile(p.First), blocker);
+                Limit(p.Truck, gate - p.At, reason, p.Tile(p.First), blocker);
             }
-            else if (!p.Bay && p.Room < p.Last - BayLine) Limit(p.Truck, p.Room - p.At, "Szabad útra vár", p.Tile(p.Final));
+            else if (!p.Bay && p.Room < p.Last - BayLine) Limit(p.Truck, p.Room - p.At, FreeWay, p.Tile(p.Final));
             yield return passages.Count;
         }
         // A rig still standing in its bay makes room for the one working there or leaving the road.
@@ -235,14 +236,18 @@ sealed partial class VehicleSystem
         return null;
     }
 
-    private bool CanPass(ZonePass p, out Vehicle blocker)
+    private const string FreeWay = "Szabad útra vár", BayWait = "Rakodóra vár";
+    private Vehicle AtBay(int bay) => claimedBays.GetValueOrDefault(bay) ?? vehicles.Find(v => !v.TransitArrived && v.Route[(int)VehicleRoadRoute.Directed(v.RoutePosition, v.Route.Length - 1, out _)] == bay);
+
+    private bool CanPass(ZonePass p, out Vehicle blocker, out string reason)
     {
-        blocker = null;
+        blocker = null; reason = BayWait;
         if (p.At <= .01 && LeavesBay(p.Truck) && (blocker = InboundNextDoor(p)) != null) return false;
-        if (p.At <= .01 && LeavesBay(p.Truck) && (usedBays.Contains(p.Tile(0)) || claimedBays.ContainsKey(p.Tile(0)))) return false;
+        if (p.At <= .01 && LeavesBay(p.Truck) && (usedBays.Contains(p.Tile(0)) || claimedBays.ContainsKey(p.Tile(0)))) { blocker = AtBay(p.Tile(0)); return false; }
         int bay = p.Tile(p.Last);
-        if (p.Bay && (usedBays.Contains(bay) || p.Truck.CargoAmount == 0 && emptyBays.Contains(bay) || claimedBays.TryGetValue(bay, out blocker) ||
-            ForwarderAt?.Invoke(bay) == true || NoSpace(p.Truck))) return false;
+        if (p.Bay && NoSpace(p.Truck)) { reason = "Tele rakodóra vár"; return false; }
+        if (p.Bay && ForwarderAt?.Invoke(bay) == true) { reason = "Forwarder rakodik"; return false; }
+        if (p.Bay && (usedBays.Contains(bay) || p.Truck.CargoAmount == 0 && emptyBays.Contains(bay) || claimedBays.ContainsKey(bay))) { blocker = AtBay(bay); return false; }
         if (p.Bay && p.Truck.TransportState == VehicleTransportState.Hauling &&
             (blocker = NextDoorOwner(p.Truck, bay, claimedBays) ?? OverdueNextDoor(p.Truck, bay)) != null) return false;
         // A remote empty rig still on its unloading apron must not book
@@ -258,6 +263,7 @@ sealed partial class VehicleSystem
                 }
             }
         }
+        reason = FreeWay;
         int ahead = 0, moving = 0;
         double stopped = double.PositiveInfinity;
         foreach (var other in passages) {
@@ -278,6 +284,7 @@ sealed partial class VehicleSystem
             }
         }
         blocker = null;
+        reason = "Nincs hely a kereszteződés után";
         // Everyone ahead may have to queue between this zone and the next one.
         return p.Bay || p.Clear <= Math.Min(p.Room - Spacing * ahead, stopped - Spacing * (1 + moving)) + 1e-6;
     }

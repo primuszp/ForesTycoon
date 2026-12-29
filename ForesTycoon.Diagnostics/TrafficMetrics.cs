@@ -9,8 +9,10 @@ namespace ForesTycoon;
 // because the estate test replaces the world objects at the checkpoint.
 internal sealed class TrafficMetrics
 {
-    private sealed record Stop(int First, int Tile, string Reason, int Blocker)
+    private sealed record Stop(int First, int Tile)
     {
+        // The first tick of a stop often has no reason yet: report the one that held it longest.
+        internal readonly Dictionary<(string Reason, int Blocker), double> Causes = new();
         internal double Seconds;
         internal int Last;
     }
@@ -25,7 +27,7 @@ internal sealed class TrafficMetrics
     internal TrafficMetrics(TextWriter log)
     {
         this.log = log;
-        log.WriteLine("Jármű\tElső lépés\tUtolsó lépés\tMásodperc\tKezdő csempe\tKezdő ok\tAkadály\tFolyamatban");
+        log.WriteLine("Jármű\tElső lépés\tUtolsó lépés\tMásodperc\tKezdő csempe\tFő ok\tAkadály\tFolyamatban");
     }
 
     internal void Observe(SimulationWorld world, int tick, double dt)
@@ -57,9 +59,10 @@ internal sealed class TrafficMetrics
 
         void Wait((bool, int) key, int tile, string reason, int blocker)
         {
-            if (!stops.TryGetValue(key, out var stop)) stops[key] = stop = new(tick, tile, reason, blocker);
+            if (!stops.TryGetValue(key, out var stop)) stops[key] = stop = new(tick, tile);
             stop.Last = tick;
             stop.Seconds += dt;
+            stop.Causes[(reason, blocker)] = stop.Causes.GetValueOrDefault((reason, blocker)) + dt;
         }
     }
 
@@ -67,8 +70,9 @@ internal sealed class TrafficMetrics
     {
         stops.Remove(key);
         if (stop.Seconds >= 1) durations.Add(stop.Seconds);
+        var (reason, blocker) = stop.Causes.MaxBy(c => c.Value).Key;
         string name = key.Truck ? "truck" : "car";
-        log.WriteLine(FormattableString.Invariant($"{name}-{key.Id}\t{stop.First}\t{stop.Last}\t{stop.Seconds:F3}\t{stop.Tile}\t{stop.Reason}\t{stop.Blocker}\t{open}"));
+        log.WriteLine(FormattableString.Invariant($"{name}-{key.Id}\t{stop.First}\t{stop.Last}\t{stop.Seconds:F3}\t{stop.Tile}\t{reason}\t{blocker}\t{open}"));
     }
 
     internal void Finish()

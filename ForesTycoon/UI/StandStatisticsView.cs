@@ -38,9 +38,9 @@ internal static class StandStatisticsView
         if (last != null) {
             string species = last.MainSpecies == Ecology.ForestSpecies.None ? "–" : ForestSpeciesTraits.For(last.MainSpecies).Name;
             double age = world.Forest.ForestYear - last.Year;
-            ImGui.TextWrapped($"Felmérés {(age < 1 ? "idei" : $"{age:0} éves")} · fő fafaj {species} · kor {last.MeanAge:0} év");
-            ImGui.TextWrapped($"Magasság {last.MeanHeight:0.0} m · átmérő {last.MeanDiameterCm:0.0} cm · fatömeg {last.VolumePerHa:0} m³/ha · körlap {last.BasalAreaPerHa:0.0} m²/ha");
-            ImGui.TextWrapped($"Tőszám {last.StemsPerHa:0} db/ha · egészség {last.Health:P0} · sérült {last.DamagedShare:P0} · sűrűség {StandForecast.RelativeDensity(last):P0}");
+            PlainText.Wrapped($"Felmérés {(age < 1 ? "idei" : $"{age:0} éves")} · fő fafaj {species} · kor {last.MeanAge:0} év");
+            PlainText.Wrapped($"Magasság {last.MeanHeight:0.0} m · átmérő {last.MeanDiameterCm:0.0} cm · fatömeg {last.VolumePerHa:0} m³/ha · körlap {last.BasalAreaPerHa:0.0} m²/ha");
+            PlainText.Wrapped($"Tőszám {last.StemsPerHa:0} db/ha · egészség {last.Health:P0} · sérült {last.DamagedShare:P0} · sűrűség {StandForecast.RelativeDensity(last):P0}");
         } else ImGui.TextDisabled("Még nincs felmérés.");
         bool pending = l.HasPendingSurvey(parcel.Number);
         ImGui.BeginDisabled(pending || unreachable);
@@ -61,8 +61,8 @@ internal static class StandStatisticsView
         var advice = world.DueWork(parcel);
         var colour = advice.Urgency switch { >= 3 => new Vec4(.95f, .45f, .38f, 1), 2 => HudTheme.AmberAccent, 1 => HudTheme.Muted, _ => new Vec4(.55f, .85f, .5f, 1) };
         ImGui.SeparatorText("Az erdész javaslata");
-        ImGui.TextColored(colour, advice.Title);
-        ImGui.TextWrapped(advice.Reason);
+        PlainText.Colored(colour, advice.Title);
+        PlainText.Wrapped(advice.Reason);
         if (advice.Work is { } work) {
             ImGui.BeginDisabled(unreachable);
             if (HudTheme.PrimaryButton($"{advice.Title} megrendelése###advice")) {
@@ -117,11 +117,11 @@ internal static class StandStatisticsView
         }
         ImGui.Dummy(new Vec2(width, height));
         if (forecastable) {
-            ImGui.TextColored(new Vec4(.55f, .85f, .5f, 1), "● felmérések"); ImGui.SameLine();
+            PlainText.Colored(new Vec4(.55f, .85f, .5f, 1), "● felmérések"); ImGui.SameLine();
             ImGui.TextColored(HudTheme.AmberAccent, "– – előrejelzés"); ImGui.SameLine();
-            ImGui.TextColored(new Vec4(.45f, .75f, 1, 1), "··· gyérítéssel");
+            PlainText.Colored(new Vec4(.45f, .75f, 1, 1), "··· gyérítéssel");
             if (forecast.Count > 0 && thinned.Count > 0)
-                ImGui.TextDisabled($"{forecast[^1].Year:0}-ban {Labels[(int)m].ToLowerInvariant()}: {Value(forecast[^1], m):0.#} · gyérítéssel {Value(thinned[^1], m):0.#} {Units[(int)m]}");
+                PlainText.Disabled($"{forecast[^1].Year:0}-ban {Labels[(int)m].ToLowerInvariant()}: {Value(forecast[^1], m):0.#} · gyérítéssel {Value(thinned[^1], m):0.#} {Units[(int)m]}");
         }
     }
 

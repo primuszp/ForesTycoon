@@ -378,12 +378,13 @@ partial class SimulationWorld
                 }
             case WorldCommandKind.SkidTrailPath:
                 {
+                    TrailRefusal = "A közelítő nyomra nincs fedezet.";
                     if (!record.Flag && map.IsValidTileId(record.A) && map.IsValidTileId(record.B)) {
                         int fresh = 0;
                         foreach (var step in map.RoadPlanSteps(map.Tiles[record.A], map.Tiles[record.B])) {
                             if (map.CanCarrySkidTrail(step.TileId)) {
                                 if (map.JoinsOccupiedPassingPlace(step, false, BlocksPassingPlaceEdit)) {
-                                    Logistics.Status = "A kitérő foglalt.";
+                                    TrailRefusal = Logistics.Status = "A kitérő foglalt.";
                                     yield break;
                                 }
                                 if (!map.IsSkidTrail(step.TileId)) fresh++;
@@ -395,6 +396,14 @@ partial class SimulationWorld
                     var changed = new WorkResult<int[]>();
                     var work = record.Flag ? map.RemoveSkidTrailPathWork(record.A, record.B, changed) : map.MarkConnectedSkidTrailPathWork(record.A, record.B, changed);
                     foreach (int unit in work) yield return unit;
+                    if (!record.Flag) {
+                        TrailRefusal = null;
+                        if (changed.Value.Length == 0) {
+                            var check = new WorkResult<(int Blocked, bool Connected)>();
+                            foreach (int unit in map.CheckSkidTrailPathWork(record.A, record.B, check)) yield return unit;
+                            TrailRefusal = RoadNetworkPlan.TrailProblem(map, record.A, record.B, check.Value)?.Message;
+                        }
+                    }
                     if (changed.Value.Length == 0) break;
                     if (!record.Flag) Expenses += behaviorPolicy.Gameplay.Evaluate("trail.buildCost", changed.Value.Length, Tuning[Tune.TrailCost]);
                     foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile)) yield return unit;

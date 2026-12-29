@@ -47,8 +47,8 @@ sealed partial class Viewport
                 var linkColour = s.Link == CompartmentLink.Connected ? HudTheme.Good : s.Link == CompartmentLink.TooFar ? HudTheme.AmberAccent : HudTheme.Bad;
                 ImGui.TextUnformatted($"{i + 1}. {s.StandText} · {ha:0.##} ha");
                 if (ImGui.IsItemHovered()) hoveredSuggestion = i;
-                ImGui.TextDisabled(s.SiteText); ImGui.SameLine();
-                ImGui.TextColored(linkColour, s.Link switch {
+                PlainText.Disabled(s.SiteText); ImGui.SameLine();
+                PlainText.Colored(linkColour, s.Link switch {
                     CompartmentLink.Connected => "bekötve", CompartmentLink.TooFar => "messze az erdészettől", _ => "nincs út mellett" });
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Felvétel")) world.QueueCompartment(s.Corners);

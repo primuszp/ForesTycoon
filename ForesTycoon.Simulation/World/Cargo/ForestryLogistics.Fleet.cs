@@ -123,6 +123,8 @@ namespace ForesTycoon
         internal TimberGrades Grades;
         internal bool HomeRequested;
         internal bool YieldingBay;
+        /// <summary>The source holds less than a worthwhile load and is still being fed: an empty truck does not start on it.</summary>
+        internal bool AwaitsLoad;
         internal double BayPriority;
         internal bool OnHaul => Phase is TruckPhase.ToWork or TruckPhase.Working || YieldingBay;
         internal bool RepeatHaul;
@@ -364,7 +366,7 @@ namespace ForesTycoon
         {
             if (truck.Phase == TruckPhase.Parked || truck.Phase == TruckPhase.ToHome && !truck.YieldingBay) return;
             truck.BayPriority = 0;
-            truck.YieldingBay = false;
+            truck.YieldingBay = truck.AwaitsLoad = false;
             truck.RepeatHaul = false;
             truck.HomeRequested = true;
             Status = "A rönkszállító leadja a rakományt, és visszamegy a telephelyre.";
@@ -430,6 +432,13 @@ namespace ForesTycoon
                     continue;
                 }
                 if (v.SteeringBlockedReason != null) Status = v.SteeringBlockedReason;
+                truck.AwaitsLoad = false;
+                float stock = StockFor(truck);
+                // Less room than a log pile needs stops the feeder, so what is there has to go.
+                if (truck.OnHaul && !truck.HomeRequested && v.CargoAmount <= .0001f && truck.Source.FreeSpace > FeederRoom) {
+                    float worthwhile = v.CargoCapacity * WorthwhileLoad;
+                    truck.AwaitsLoad = stock > 0 && stock < worthwhile && stock + CutWoodComing(truck) >= worthwhile;
+                }
                 foreach (int unit in RefreshTruckNavigationWork(truck)) yield return unit;
                 if (!v.Broken && !truck.HomeRequested && truck.Phase == TruckPhase.Working &&
                     v.TransportState is VehicleTransportState.Waiting or VehicleTransportState.Loading &&
@@ -438,7 +447,7 @@ namespace ForesTycoon
                     continue;
                 }
                 if (truck.YieldingBay && v.TransitArrived) {
-                    // Start the return journey as soon as the first log is ready.
+                    // Start the return journey as soon as a worthwhile load is ready.
                     // The existing bay reservation stops the truck short of an unloading forwarder.
                     if (AvailableFor(truck) > 0 && !v.Broken) {
                         var path = new WorkResult<(int[] Path, float Cost)>();
@@ -451,7 +460,7 @@ namespace ForesTycoon
                     continue;
                 }
                 var fed = new WorkResult<bool>();
-                if (truck.Phase == TruckPhase.Working) foreach (int unit in BeingFedWork(truck.Source, fed, supply)) yield return unit;
+                if (truck.Phase == TruckPhase.Working) foreach (int unit in BeingFedWork(truck.Source, fed, supply, v.CargoAmount > .0001f || AvailableFor(truck) > 0)) yield return unit;
                 var input = new LogisticsInputs(StepSeconds: seconds, MachineKind: 2, MachineState: (int)truck.Phase,
                     MachineCargo: v.CargoAmount, MachineCapacity: v.CargoCapacity, MachineWear: truck.Upkeep.Wear,
                     MachineHomeRequested: truck.HomeRequested ? 1 : 0, SourceStock: AvailableFor(truck), SourceFed: fed.Value || truck.RepeatHaul ? 1 : 0,
@@ -480,6 +489,16 @@ namespace ForesTycoon
                 }
             }
         }
+
+        // 10 m³ of the standard 25.
+        internal const float WorthwhileLoad = .4f;
+        private const float FeederRoom = 2;
+
+        // Only cut wood a forwarder is working on counts. A processor may take months over its next batch,
+        // and so may a parked forwarder that waits for its own pile: the truck must not wait for those.
+        private float CutWoodComing(FleetTruck truck) => Machines
+            .Where(m => m.Kind == ForestMachineKind.Forwarder && m.Source != null && m.Destination == truck.Source.Tile && !m.HomeRequested && m.State != ForestMachineState.Parked)
+            .Sum(m => m.Cargo + m.Source.Available(DestinationGrade(truck.Destination)));
 
         private bool SupplyApproaching(TimberStack source, int bay) =>
             Trucks.Exists(t => t.Target == source && t.Vehicle is { CargoAmount: > 0 } v && v.Route[^1] == bay) ||
@@ -530,7 +549,7 @@ namespace ForesTycoon
             if (truck.Vehicle != null && Vehicles.Contains(truck.Vehicle)) Vehicles.Remove(truck.Vehicle);
             truck.Vehicle = null; truck.FuelCharged = 0; truck.Phase = TruckPhase.Parked;
             truck.BayPriority = 0;
-            truck.YieldingBay = false;
+            truck.YieldingBay = truck.AwaitsLoad = false;
             truck.RepeatHaul = false; truck.Source = null; truck.Target = null; truck.Destination = -1; truck.HomeRequested = false;
         }
 

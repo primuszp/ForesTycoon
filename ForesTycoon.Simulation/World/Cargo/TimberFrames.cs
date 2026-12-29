@@ -107,9 +107,9 @@ internal readonly record struct TimberFrames(Matrix4 Front, Matrix4 Trailer, Mat
     {
         StackPlace(map, tile, out var at, out var heading);
         var away = new Vector2(-heading.Y, heading.X);
-        // The tractor works alongside the butt ends. The forwarder centres its longer boom over the pile.
+        // Always in front of the first row: the rows behind it are within reach of the boom, and moving in would mean standing in the wood.
         var slot = ForwarderLoading.Slot(index, false);
-        float offset = (skidder ? 2.85f : 3.57f) - index / 42 * ForwarderLoading.RowPitch;
+        float offset = skidder ? 2.85f : 3.57f;
         at += (heading * slot.X - away * offset) * TimberHandlingPose.Scale;
         if (Vector2.Dot(travel, heading) < 0) heading = -heading;
         return (at + heading * ((skidder ? 4.65f : 2.86f) * TimberHandlingPose.Scale), heading);

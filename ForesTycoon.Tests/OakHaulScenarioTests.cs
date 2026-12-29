@@ -67,6 +67,25 @@ public sealed class OakHaulScenarioTests
         Assert.Equal(mills, world.Logistics.Inventory.Mills);
     }
 
+    [Fact]
+    public void WoodCutBeforeTheSeasonClosesReachesTheMillAndTheCarriersKeepTheirOrder()
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, OakHaulScenario.ScenePath);
+        using var world = WorldLoader.CreateStart(path, enableRendering: false);
+        var l = world.Logistics;
+        var forwarder = l.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder);
+        for (int tick = 0; tick < 6000 && forwarder.Source.Volume == 0; tick++) world.Update(1d / 30);
+        Assert.True(forwarder.Source.Volume > 0, l.Status);
+        var project = world.RuleProjectDocument;
+        foreach (var season in project.Behaviors.Graphs.Where(g => g.Hook is "forest.careSeason" or "forest.fellSeason")) { season.Disabled = true; season.DisabledValue = 0; }
+        world.QueueRuleProject(project); world.ExecutePendingCommands();
+        var mill = Assert.Single(l.Mills);
+        for (int tick = 0; tick < 9000 && mill.Received == 0; tick++) world.Update(1d / 30);
+        Assert.True(mill.Received > 0, $"{l.Status} forwarder={forwarder.State} cargo={forwarder.Cargo} stacks={string.Join(", ", l.Stacks.Select(stack => stack.Volume))} truck={l.Trucks[0].Phase}");
+        for (int tick = 0; tick < 600; tick++) world.Update(1d / 30);
+        Assert.True(forwarder.Working && forwarder.Source != null); // Work goes on when the season reopens.
+    }
+
     [Trait("Category", "Slow")]
     [Fact]
     public void ShippedOakThinningMovesRealTimberViaBothLandingsAndPaysAtTheMill()

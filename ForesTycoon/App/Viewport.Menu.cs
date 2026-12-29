@@ -117,6 +117,8 @@ sealed partial class Viewport
                 case MenuPage.About: DrawAboutPage(); break;
                 case MenuPage.Unsaved: DrawUnsavedPage(); break;
             }
+            menuPopupOpen = ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopup);
+            if (closePopup) { closePopup = false; ImGui.SetWindowFocus(); }   // focus on the menu itself closes the list over it
             if (menuPage == MenuPage.Closed) ImGui.CloseCurrentPopup();   // closed by a button here or by Esc since the last frame
             ImGui.EndPopup();
         }
@@ -149,7 +151,7 @@ sealed partial class Viewport
     private void DrawMainPage()
     {
         PageHeader("ForesTycoon");
-        ImGui.TextColored(HudTheme.Muted, startMenu ? "Erdőgazdálkodási szimulátor" : "A játék áll" + (session.Scene == null ? "" : " · " + session.Scene));
+        PlainText.Colored(HudTheme.Muted, startMenu ? "Erdőgazdálkodási szimulátor" : "A játék áll" + (session.Scene == null ? "" : " · " + session.Scene));
         ImGui.Spacing(); ImGui.Spacing();
         var latest = menuSaves.Count > 0 ? menuSaves[0] : null;
         if (!startMenu) {
@@ -167,7 +169,7 @@ sealed partial class Viewport
         }
         if (MenuButton("Kilépés")) { menuPendingLoad = null; Guarded(Close); }
         ImGui.Spacing();
-        ImGui.TextDisabled("v" + GameVersion.Text);
+        PlainText.Disabled("v" + GameVersion.Text);
     }
 
     private static string SaveLine(SaveEntry entry) =>
@@ -182,11 +184,11 @@ sealed partial class Viewport
         foreach (var scenario in Scenarios.All) {
             ImGui.PushID(scenario.SceneFile);
             ImGui.BeginGroup();
-            ImGui.TextColored(HudTheme.Parchment, scenario.Title);
+            PlainText.Colored(HudTheme.Parchment, scenario.Title);
             if (scenario.Recommended) { ImGui.SameLine(); ImGui.TextColored(HudTheme.AmberAccent, "ajánlott kezdéshez"); }
             ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + wrap);
             ImGui.TextUnformatted(scenario.Description);
-            ImGui.TextColored(HudTheme.Muted, scenario.StartsWith);
+            PlainText.Colored(HudTheme.Muted, scenario.StartsWith);
             ImGui.PopTextWrapPos();
             ImGui.EndGroup();
             ImGui.SameLine(ImGui.GetContentRegionAvail().X - 104);
@@ -218,9 +220,9 @@ sealed partial class Viewport
     private void SaveDetails(SaveEntry entry)
     {
         var s = entry.Session;
-        ImGui.TextColored(HudTheme.Parchment, SaveSlots.Title(entry.Kind) + " · " + (s.Name ?? s.Scene ?? "ismeretlen birtok"));
+        PlainText.Colored(HudTheme.Parchment, SaveSlots.Title(entry.Kind) + " · " + (s.Name ?? s.Scene ?? "ismeretlen birtok"));
         string when = entry.WrittenUtc.ToLocalTime().ToString("yyyy. MM. dd. HH:mm");
-        ImGui.TextColored(HudTheme.Muted, s.Year > 0
+        PlainText.Colored(HudTheme.Muted, s.Year > 0
             ? $"{s.Scene ?? "szabad játék"} · {s.Year}. erdőév, {MonthNames[Math.Clamp(s.Month, 1, 12) - 1]} · {s.Balance:N0} eFt · {when}"
             : when);
     }
@@ -248,7 +250,7 @@ sealed partial class Viewport
             var entry = menuSaves.FirstOrDefault(saved => saved.Kind == kind);
             ImGui.PushID(i);
             if (entry != null) SaveDetails(entry);
-            else ImGui.TextColored(HudTheme.Muted, SaveSlots.Title(kind) + " · üres");
+            else PlainText.Colored(HudTheme.Muted, SaveSlots.Title(kind) + " · üres");
             ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - 130);
             ImGui.InputText("##name", ref slotNames[i], 40);
             ImGui.SameLine();

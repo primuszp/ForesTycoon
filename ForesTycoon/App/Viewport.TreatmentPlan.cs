@@ -128,7 +128,7 @@ sealed partial class Viewport
             ImGui.TreePop();
         }
         ImGui.EndDisabled();
-        if (!string.IsNullOrEmpty(world.Logistics.Status)) ImGui.TextWrapped(world.Logistics.Status.Replace("%","%%"));
+        if (!string.IsNullOrEmpty(world.Logistics.Status)) PlainText.Wrapped(world.Logistics.Status);
         ImGui.End();
     }
 
@@ -154,7 +154,7 @@ sealed partial class Viewport
             }
             ImGui.EndDisabled();
             if (!draft.Dirty && !draft.Saving) {
-                if (draft.Selected != draft.Issued) ImGui.TextWrapped($"Következő kiadható beavatkozás: {draft.Issued+1}. lépés.");
+                if (draft.Selected != draft.Issued) PlainText.Wrapped($"Következő kiadható beavatkozás: {draft.Issued+1}. lépés.");
                 else if (world.Forest.ForestYear < start+next.Year) ImGui.TextUnformatted($"Esedékes a {new ForestWorkCalendar(start+next.Year).YearNumber}. erdőévben.");
                 else if (thin && !selection.PlanningPreview) ImGui.TextWrapped("Kiadás előtt nézd át a fák jelölését.");
             }
@@ -189,7 +189,7 @@ sealed partial class Viewport
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Törzstérkép##plan")) showParcelStems = !showParcelStems;
                 ImGui.TextUnformatted($"{preview.Marks.Count} kivételre jelölt fa · {preview.Survey.MarkedPercent:0.#}% körlapkivétel");
-                if (preview.Problem != null) ImGui.TextWrapped(preview.Problem);
+                if (preview.Problem != null) PlainText.Wrapped(preview.Problem);
                 if (preview.Marks.Count == 0) ImGui.TextWrapped("Nincs kivételre jelölt fa.");
             }
         } else if (step.Work == CompartmentWork.Plant && ImGui.BeginCombo("Fafaj", ForestSpeciesTraits.For((ForestSpecies)step.Option).Name)) {

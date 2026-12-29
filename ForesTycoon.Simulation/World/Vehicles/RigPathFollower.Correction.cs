@@ -107,7 +107,7 @@ sealed partial class Vehicle
                             !map.TryGetRoadTileCenter(Route[j], out var centre)) continue;
                         var d = point - centre;
                         if (Math.Abs(d.X) > half || Math.Abs(d.Y) > half) continue;
-                        float verge = .5f * map.RoadWidth(Route[j], shoulder: true);
+                        float verge = .5f * map.RoadWidth(Route[j]);
                         // Only the road crown is available, even on a cleared tile.
                         if (j > 0 && Fits(Route[j - 1]) || j < RoadRoute.Last && Fits(Route[j + 1])) {
                             onRoad = true;

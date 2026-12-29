@@ -30,7 +30,7 @@ sealed partial class Viewport
         var (start, end) = interaction.Pending.Value;
         if (interaction.ActiveTool == TerrainEditTool.Bulldoze) {
             var plan = world.PlanBulldoze(start, end, interaction.BulldozeFilter);
-            ImGui.TextColored(HudTheme.Bad, BulldozeSummary(plan) + " · nem vonható vissza");
+            PlainText.Colored(HudTheme.Bad, BulldozeSummary(plan) + " · nem vonható vissza");
             if (HudTheme.PrimaryButton("Bontás · Enter")) ConfirmFieldWork();
             ImGui.SameLine();
             if (ImGui.Button("Mégse · Esc")) interaction.CancelGesture();
@@ -38,7 +38,7 @@ sealed partial class Viewport
         }
         bool road = interaction.ActiveTool == TerrainEditTool.RoadRemove;
         string summary = road ? $"{world.RoadPreviewCount} útcsempe" : ForestSummary(start, end);
-        ImGui.TextColored(HudTheme.AmberAccent, summary);
+        PlainText.Colored(HudTheme.AmberAccent, summary);
         if (ImGui.GetContentRegionAvail().X > ImGui.CalcTextSize(summary).X + 330) ImGui.SameLine(0, 24);
         if (HudTheme.PrimaryButton(road ? "Út bontása · Enter" : "Teljes kitermelés · Enter")) ConfirmFieldWork();
         ImGui.SameLine();
@@ -128,6 +128,10 @@ sealed partial class Viewport
     private bool fieldShown;
     private System.Drawing.Color fieldTint;
 
+    // Whether the dragged trail can be built, asked once per tile and network change.
+    private (TerrainMap Map, int From, int To, ulong Version) trailStroke;
+    private RoadNetworkPlan.RouteProblem? trailProblem;
+
     private void DrawFieldWork()
     {
         fieldShown = false;
@@ -165,6 +169,17 @@ sealed partial class Viewport
                 else if (!world.CanAfford(estimate.Cost)) { label += "\nnincs fedezet"; colour = SelectionStyle.Clay; }
             }
             PlaceWorldLabel(end, label, colour, out _);
+            return;
+        }
+        if (tool == TerrainEditTool.SkidTrail) {
+            int from = interaction.RoadDragStartTileId;
+            if (from < 0) return;
+            FieldMarker(FieldPoint(from), ImGui.GetColorU32(HaulInk(SelectionStyle.Sand)), true);
+            var key = (world.Map, from, end, world.Map.NavigationVersion);
+            if (trailStroke != key) { trailStroke = key; trailProblem = RoadNetworkPlan.Problem(world, from, end, null); }
+            if (trailProblem?.Tile is >= 0 and var blocked) FieldMarker(FieldPoint(blocked), ImGui.GetColorU32(HudTheme.Bad), true);
+            PlaceWorldLabel(end, trailProblem?.Message ?? $"Közelítő nyom · {StrokeLength(world.RoadPreviewCount)}",
+                trailProblem == null ? SelectionStyle.Sand : SelectionStyle.Clay, out _);
             return;
         }
         if (!WorldInteractionController.IsForestryTool(tool) || management.Selection.EditingStems) return;

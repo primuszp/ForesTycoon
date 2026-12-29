@@ -432,7 +432,7 @@ namespace ForesTycoon
                 yearReview = null; yearStartStock = null; savedByPlayer = false;
                 // The first sample of this estate starts its own season, even when loading an earlier month.
                 lastSeason = -1;
-                showSeasonCard = resumeAfterSeasonCard = false;
+                showSeasonCard = resumeAfterSeasonCard = seasonCardDue = false;
                 yearCardShown = default;
                 world.Graphics.ForestQuality.Reset();
                 forestFrameTiming?.Discard();
@@ -812,6 +812,8 @@ namespace ForesTycoon
                 !sceneInput.Captured && !UiCapturesPointer;
             if (terrainClick && world.HoveredTileId >= 0 && interaction.ActiveTool is TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceParking
                 or TerrainEditTool.PlaceForestryOffice or TerrainEditTool.PlaceStack) placed = (world.HoveredTileId, PlacedCount());
+            if (terrainClick && world.HoveredTileId >= 0 && interaction.IsRoadDragging && interaction.ActiveTool == TerrainEditTool.SkidTrail)
+                trailAsked = (world.HoveredTileId, world.SkidTrailCount);
             if (terrainClick && interaction.ActiveTool == TerrainEditTool.Inspect && (MousePosition - inspectDown).LengthSquared < 16) {
                 focusedActor = null;
                 float best = 18 * 18;
@@ -844,6 +846,7 @@ namespace ForesTycoon
         protected override void KeyDownScene(KeyboardKeyEventArgs e)
         {
             if (e.Key == Keys.Escape && worldLoad.Pending) { worldLoad.Cancel(); return; }
+            if (e.Key == Keys.Escape && popupOpen) { closePopup = true; return; }
             if (menuPage != MenuPage.Closed) {
                 if (e.Key == Keys.Escape && !e.IsRepeat && !ImGui.GetIO().WantTextInput) MenuBack();
                 return;

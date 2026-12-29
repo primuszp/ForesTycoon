@@ -40,7 +40,7 @@ namespace ForesTycoon
         /// <summary>The timber, in m³, that has to pass a tile before a road there costs less than forwarding over it on a trail.</summary>
         internal static double RoadPaysFromVolume(GameTuning t, RoadPaving paving)
         {
-            double saved = ForwarderPerTile(t) - TruckPerTile(t, paving == RoadPaving.Asphalt ? RoadSurface.Asphalt : paving == RoadPaving.Dirt ? RoadSurface.Dirt : RoadSurface.Gravel);
+            double saved = ForwarderPerTile(t) - TruckPerTile(t, paving.Surface() == RoadPaving.Asphalt ? RoadSurface.Asphalt : paving == RoadPaving.Dirt ? RoadSurface.Dirt : RoadSurface.Gravel);
             return saved > 0 ? (RoadCosts.Build(paving, t) - t[Tune.TrailCost]) / saved : double.PositiveInfinity;
         }
 

@@ -85,7 +85,7 @@ internal sealed class EnvironmentPanel
         if (ImGui.Button("Törlés")) {
             world.QueueDisturbance(DisturbanceTrigger.ClearEffects, -1); Weather(WeatherPreset.Sunny, 0, 20, "Tüzek eloltva, derült idő.");
         }
-        if (status.Length > 0) ImGui.TextDisabled(status);
+        if (status.Length > 0) PlainText.Disabled(status);
     }
 
     private void FireEngine(GameWorld world)
@@ -97,7 +97,7 @@ internal sealed class EnvironmentPanel
             ImGui.BeginDisabled(depot == null);
             if (ImGui.Button("Tűzoltóautó vásárlása")) { world.QueuePurchase(depot.TileId, FleetVehicleType.FireTruck); status = "Tűzoltóautó a gépudvaron."; }
             ImGui.EndDisabled();
-            if (depot == null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(halls.Length == 0 ? "Előbb gépudvar kell, úttal az erdőig." : world.Logistics.FullSite(halls[0]));
+            if (depot == null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PlainText.Tooltip(halls.Length == 0 ? "Előbb gépudvar kell, úttal az erdőig." : world.Logistics.FullSite(halls[0]));
             return;
         }
         var parked = trucks.FirstOrDefault(t => t.Phase == FireTruckPhase.Parked);

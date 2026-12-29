@@ -109,7 +109,7 @@ namespace ForesTycoon
                     Ribbon(k, side, .034f, soil, wear => 215 * TrackStrength(k, wear), true);
             }
             if (route && worn < .16f)
-                for (int i = 0; i < 3; i++) Dash((i + .3f) / 3, (i + .7f) / 3, 150 * (1 - worn / .16f));
+                for (int i = 0; i < 3; i++) Dash((i + .3f) / 3, (i + .7f) / 3, 220 * (1 - worn / .16f));
 
             Vector3 At(float t, int track, float across)
             {
@@ -155,8 +155,8 @@ namespace ForesTycoon
             {
                 DynamicPrimitiveBatch.Color4(Color.FromArgb((int)alpha, 232, 220, 160));
                 float middle = (from + to) / 2;
-                Quad(At(from, 0, -.012f), At(from, 0, .012f), At(middle, 0, .012f), At(middle, 0, -.012f));
-                Quad(At(middle, 0, -.012f), At(middle, 0, .012f), At(to, 0, .012f), At(to, 0, -.012f));
+                Quad(At(from, 0, -.03f), At(from, 0, .03f), At(middle, 0, .03f), At(middle, 0, -.03f));
+                Quad(At(middle, 0, -.03f), At(middle, 0, .03f), At(to, 0, .03f), At(to, 0, -.03f));
             }
         }
 
@@ -167,6 +167,18 @@ namespace ForesTycoon
             uint hash = (uint)(id * 73856093) ^ (uint)((side + 1) * 19349663) ^ (uint)((track + 1) * 83492791);
             hash = (hash ^ hash >> 13) * 1274126177; hash ^= hash >> 16;
             return ((hash & 1023) / 511.5f - 1) * (track == 0 ? .02f : .06f + .025f * track);
+        }
+
+        /// <summary>While a felling tool is in hand the marked trails show in the plan colour, like the stroke that made them.</summary>
+        internal bool HighlightSkidTrails;
+
+        internal void DrawSkidTrailHighlight()
+        {
+            using var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false);
+            var colour = Color.FromArgb(170, SelectionStyle.Sand);
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
+                foreach (int id in map.SkidTrailTiles) DrawRuts(tiles[id], map.GetNetworkEdges(id), colour, .05f);
+            });
         }
 
         private void DrawSkidTrailPreview()

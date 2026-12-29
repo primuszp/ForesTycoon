@@ -455,7 +455,13 @@ namespace ForesTycoon
             var index = new Dictionary<int, List<SupplyEdge>>(); SimulationWork.Complete(BuildSupplyIndexWork(index));
             var result = new WorkResult<bool>(); SimulationWork.Complete(BeingFedWork(stack, result, index)); return result.Value;
         }
-        private IEnumerable<int> BeingFedWork(TimberStack stack, WorkResult<bool> result, Dictionary<int, List<SupplyEdge>> index)
+        // A processor resting until the season reopens keeps its order, but wood already cut must not wait months for it.
+        private bool OutOfSeason(ForestMachine machine) =>
+            Tuning[Tune.SeasonalForestry] >= .5 && machine.State == ForestMachineState.Parked && machine.Cargo <= .0001f &&
+            Sites.TrueForAll(site => machine.Site != null && machine.Site != site ||
+                !new ForestWorkCalendar(forest.ForestYear).Allows(Gameplay, FellingSeason(site.Thinning)));
+        /// <param name="holdsWood">The carrier has wood to take now; with none it keeps waiting through a closed season.</param>
+        private IEnumerable<int> BeingFedWork(TimberStack stack, WorkResult<bool> result, Dictionary<int, List<SupplyEdge>> index, bool holdsWood = false)
         {
             result.Value = false;
             if (stack == null) yield break;
@@ -469,7 +475,7 @@ namespace ForesTycoon
                     TimberStack source;
                     if (edge.Machine is { } machine) {
                         if (machine.Kind == ForestMachineKind.Harvester) {
-                            if (machine.Target == current && machine.Rule("supply.active", reachable: machine.HasWork) >= .5) { result.Value = true; yield break; }
+                            if (machine.Target == current && !(holdsWood && OutOfSeason(machine)) && machine.Rule("supply.active", reachable: machine.HasWork) >= .5) { result.Value = true; yield break; }
                             continue;
                         }
                         if (machine.Destination != current.Tile || machine.Source == null) continue;
@@ -846,7 +852,7 @@ namespace ForesTycoon
             return Vehicle.Shake(surface, 1 - condition);
         }
 
-        private RoadSurface PavedSurface(int tile) => terrain.GetRoadPaving(tile) switch {
+        private RoadSurface PavedSurface(int tile) => terrain.GetRoadPaving(tile).Surface() switch {
             RoadPaving.Asphalt => RoadSurface.Asphalt, RoadPaving.Macadam => RoadSurface.Gravel, _ => RoadSurface.Dirt };
 
         private double uphillDelay, surfaceDelay, loadedRutDelay, rainDelay, snowGripLoss;
@@ -1061,7 +1067,7 @@ namespace ForesTycoon
                 if (machine.Target is { Volume: > .0001f } && Machines.Exists(other => other.Source == machine.Target &&
                     (other.State == ForestMachineState.Loading ||
                      other.State == ForestMachineState.Driving && other.Goal == ForestMachineState.Loading && NearPathEnd(other)))) {
-                    Status = "A processzor megvárja, amíg a kihordó befejezi a rakodást.";
+                    Status = "A processzor megvárja, amíg a forwarder befejezi a rakodást.";
                     yield break;
                 }
                 var stackResult = new WorkResult<int[]>();
@@ -1100,7 +1106,7 @@ namespace ForesTycoon
                             ? [machine.Tile, rear, machine.Path[^3]] : [machine.Tile, rear];
                         Drive(machine, retreat, ForestMachineState.Parked);
                     }
-                    Status = "A kihordó a megtelt rakodó ürítésére vár.";
+                    Status = "A forwarder a megtelt rakodó ürítésére vár.";
                     yield break;
                 }
                 // Creep along to the next bay as the stack grows or empties.
@@ -1116,7 +1122,7 @@ namespace ForesTycoon
                 if (!done) yield break;
             }
             var fedResult = new WorkResult<bool>();
-            foreach (int unit in BeingFedWork(source, fedResult, supply)) yield return unit;
+            foreach (int unit in BeingFedWork(source, fedResult, supply, machine.Cargo > .0001f || source.Available(machine.DestinationGrade) > 0)) yield return unit;
             // No more wood can arrive until collection frees space. Accept the partial batch now.
             machine.SourceFed = fedResult.Value && source.FreeSpace > 0;
             var operation = machine.Workflow(MachineWorkflowStage.AfterWorkSearch, dt);

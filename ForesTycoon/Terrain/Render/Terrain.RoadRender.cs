@@ -10,8 +10,8 @@ namespace ForesTycoon
         internal static float SurfaceWidth(RoadPaving paving) => TerrainMap.SurfaceWidth(paving);
         internal static float CrownWidth(RoadPaving paving) => TerrainMap.CrownWidth(paving);
         private float WidthFactor(float width) => Math.Min(1, width / Math.Min(tileSizeH, tileSizeV));
-        private float SurfaceWidthFactor(int tileId) => WidthFactor(map.RoadWidth(tileId));
-        private float ShoulderWidthFactor(int tileId) => WidthFactor(map.RoadWidth(tileId, shoulder: true));
+        private float SurfaceWidthFactor(int tileId) => WidthFactor(map.PavedWidth(tileId));
+        private float ShoulderWidthFactor(int tileId) => WidthFactor(map.RoadWidth(tileId));
 
         private readonly System.Collections.Generic.HashSet<int> ungraded = new(), unpaved = new();
 
@@ -67,8 +67,9 @@ namespace ForesTycoon
                 {
                     foreach (Tile tile in roadsInView)
                     {
-                        if (!IsGraded(tile.Id) || IsPaved(tile.Id)) continue; // The dozer's bed; a finished road has a narrow edge.
-                        RoadSurface(tile, map.GetVisibleArms(tile.Id), ShoulderWidthFactor(tile.Id), RoadShoulder, RoadEnds(tile.Id, true));
+                        if (!IsGraded(tile.Id)) continue;
+                        RoadSurface(tile, map.GetVisibleArms(tile.Id), ShoulderWidthFactor(tile.Id),
+                            IsPaved(tile.Id) ? ShoulderColor(roads.GetPaving(tile.Id)) : RoadShoulder, RoadEnds(tile.Id, true));
                     }
                 });
 
@@ -85,9 +86,9 @@ namespace ForesTycoon
                         }
                     });
 
-                foreach (RoadPaving paving in new[] { RoadPaving.Asphalt, RoadPaving.Macadam, RoadPaving.Dirt })
+                foreach (RoadPaving paving in Enum.GetValues<RoadPaving>())
                 {
-                    if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = paving == RoadPaving.Asphalt ? SurfaceKind.Road : paving == RoadPaving.Macadam ? SurfaceKind.Macadam : SurfaceKind.Track;
+                    if (RenderDevice.Visuals != null) RenderDevice.Visuals.Kind = PavingKind(paving);
                     DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () =>
                     {
                         foreach (Tile tile in roadsInView)
@@ -105,7 +106,7 @@ namespace ForesTycoon
                     foreach (Tile tile in roadsInView)
                     {
                         float damage = 1 - roads.GetCondition(tile.Id);
-                        if (damage > 0.2f) DrawRoadPotholes(tile, damage, roads.GetPaving(tile.Id));
+                        if (damage > 0.2f) DrawRoadPotholes(tile, damage, roads.GetPaving(tile.Id).Surface());
                     }
                 });
             }
@@ -134,7 +135,7 @@ namespace ForesTycoon
                 // The shared selection palette: moss builds, sand needs earthwork, clay removes or cannot be built.
                 // A new road shows as a ghost of its own surface, as city builders do: moss alone vanishes on grass.
                 Color okFill = previewSurface is { } surface && !previewRemove
-                    ? Color.FromArgb(190, surface == RoadPaving.Asphalt ? RoadSurfaceColor : surface == RoadPaving.Dirt ? DirtSurface : MacadamColor)
+                    ? Color.FromArgb(190, RoadBaseColor(surface))
                     : SelectionStyle.Fill(SelectionStyle.Moss, 70);
                 Color okLine = SelectionStyle.Line(SelectionStyle.Moss);
                 Color foundationFill = SelectionStyle.Fill(SelectionStyle.Sand, previewSurface == null ? 80 : 150), foundationLine = SelectionStyle.Line(SelectionStyle.Sand);
@@ -152,15 +153,15 @@ namespace ForesTycoon
                             RoadEdge shown = previewRemove ? step.Edges : step.Edges | roads.GetEdges(step.TileId);
                             if (passingPreview is { Problem: null } passing) {
                                 int id = step.TileId;
-                                float wide = SurfaceWidth(RoadPaving.Asphalt), narrow = SurfaceWidth(roads.GetPaving(id));
+                                float wide = TerrainMap.SurfaceWidth(RoadPaving.Asphalt), narrow = TerrainMap.SurfaceWidth(roads.GetPaving(id));
                                 bool taper = id == passing.From || id == passing.To;
                                 Vector4 ends = new(taper ? narrow : wide);
                                 if (taper && id == passing.From) ends[passing.Step == 1 ? 2 : 1] = wide;
                                 if (taper && id == passing.To) ends[passing.Step == 1 ? 0 : 3] = wide;
                                 RoadSurface(tiles[id], map.GetVisibleArms(id), WidthFactor(taper ? (narrow + wide) / 2 : wide), bad ? badFill : okFill, ends);
                             }
-                            else if (bad) RoadSurface(tiles[step.TileId], shown, WidthFactor(CrownWidth(previewSurface ?? RoadPaving.Asphalt)), badFill);
-                            else RoadSurface(tiles[step.TileId], shown, WidthFactor(CrownWidth(previewSurface ?? RoadPaving.Asphalt)), foundation ? foundationFill : okFill, placement);
+                            else if (bad) RoadSurface(tiles[step.TileId], shown, PreviewWidth(step.TileId), badFill);
+                            else RoadSurface(tiles[step.TileId], shown, PreviewWidth(step.TileId), foundation ? foundationFill : okFill, placement);
                         }
                     });
 
@@ -186,7 +187,15 @@ namespace ForesTycoon
         private readonly float[] potholeRadii = new float[7];
 
         internal static Color RoadBaseColor(RoadPaving paving) =>
-            paving == RoadPaving.Asphalt ? RoadSurfaceColor : paving == RoadPaving.Dirt ? DirtSurface : MacadamColor;
+            paving.Surface() == RoadPaving.Asphalt ? RoadSurfaceColor : paving == RoadPaving.Dirt ? DirtSurface : MacadamColor;
+
+        private float PreviewWidth(int tile) =>
+            WidthFactor(SurfaceWidth(!previewRemove && previewSurface is { } planned ? planned : roads.GetPaving(tile)));
+
+        /// <summary>Crushed stone beside a main road, trodden gravel and earth beside a second class one.</summary>
+        private static Color ShoulderColor(RoadPaving paving) => paving switch {
+            RoadPaving.Macadam => Color.FromArgb(158, 148, 108), RoadPaving.Dirt => Color.FromArgb(140, 126, 76),
+            _ => Color.FromArgb(172, 160, 130) };
 
         /// <summary>Asphalt is grey, macadam a light gravel; both fade toward dusty earth as they wear.</summary>
         private Color RoadColor(int tileId)
@@ -194,7 +203,7 @@ namespace ForesTycoon
             Color baseColor = RoadBaseColor(roads.GetPaving(tileId));
             float damage = 1 - roads.GetCondition(tileId);
             if (damage <= 0) return baseColor;
-            Color worn = roads.GetPaving(tileId) == RoadPaving.Asphalt ? Color.FromArgb(132, 128, 118) : Color.FromArgb(128, 108, 82);
+            Color worn = roads.GetPaving(tileId).Surface() == RoadPaving.Asphalt ? Color.FromArgb(132, 128, 118) : Color.FromArgb(128, 108, 82);
             float t = Math.Clamp(damage, 0, 1) * 0.85f;
             return Color.FromArgb((int)(baseColor.R + (worn.R - baseColor.R) * t), (int)(baseColor.G + (worn.G - baseColor.G) * t),
                 (int)(baseColor.B + (worn.B - baseColor.B) * t));
@@ -393,7 +402,7 @@ namespace ForesTycoon
         // Edge order agrees with RoadEdge and the quarter turn start angles (WS, SE, EN, NW).
         internal Vector4 RoadEnds(int id, bool shoulder)
         {
-            float Width(int i) => map.RoadWidth(i, shoulder, centre: false);
+            float Width(int i) => shoulder ? map.RoadWidth(i, centre: false) : map.PavedWidth(i, centre: false);
             var ends = new Vector4(Width(id));
             Span<int> neighbours = stackalloc int[4];
             int count = map.GetNetworkNeighbours(id, neighbours);
