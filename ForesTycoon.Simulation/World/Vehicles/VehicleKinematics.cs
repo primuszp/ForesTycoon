@@ -276,7 +276,7 @@ internal sealed class VehicleKinematics
 
     // Turn back onto the outbound tangent before advancing the route clock.
     // The sign selects the turning side. The axle and hitch geometry decide when to change lock.
-    internal bool TurnOut(PlanPoint start, double heading, double travel, double dt, bool fromShoulder = false, TerrainMap apron = null)
+    internal bool TurnOut(PlanPoint start, double heading, double travel, double dt, bool fromShoulder = false, TerrainMap apron = null, int side = 0)
     {
         var front = units[0];
         double error = Wrap(heading - front.Yaw);
@@ -287,11 +287,12 @@ internal sealed class VehicleKinematics
             double sideOffset = (front.Axle - start).Dot(PlanPoint.Left(heading));
             turnPhase = fromShoulder && Math.Abs(error) > 2.7 && Math.Abs(sideOffset) > Profile.CornerRadius
                 ? Math.Sign(sideOffset) : Math.Sign(error);
-            if (apron != null && Math.Abs(error) > 2.7) {
+            if (side != 0) turnPhase = side;
+            else if (apron != null && Math.Abs(error) > 2.7) {
                 // In the outbound frame the main loop lies to the left for
                 // positive lock. Pick its side once, before the first roll.
-                bool Blocked(int side) {
-                    var offset = PlanPoint.Left(heading) * (side * apron.TileWidth / WorldScale.MetresToWorld);
+                bool Blocked(int way) {
+                    var offset = PlanPoint.Left(heading) * (way * apron.TileWidth / WorldScale.MetresToWorld);
                     var back = PlanPoint.Forward(heading) * (apron.TileWidth / WorldScale.MetresToWorld);
                     for (int i = 0; i <= 1; i++) {
                         var at = (start + offset - back * i) * WorldScale.MetresToWorld;
@@ -304,7 +305,7 @@ internal sealed class VehicleKinematics
             }
         }
         if (travel <= 0) return true;
-        int side = Math.Sign(turnPhase);
+        side = Math.Sign(turnPhase);
         double radius = Profile.CornerRadius;
         double ds = Math.Min(travel, dt * Math.Min(3, Math.Sqrt(1.2 * radius)));
         var offset = front.Axle - start;

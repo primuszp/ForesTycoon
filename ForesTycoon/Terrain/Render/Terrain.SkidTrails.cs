@@ -94,7 +94,10 @@ namespace ForesTycoon
         /// All tracks from the middle of side <paramref name="a"/> to side <paramref name="b"/> (-1: they end in the tile).
         /// Where a track crosses a side depends on that side alone, so it runs on in the next tile.
         /// </summary>
-        private void TrackPair(int id, int a, int b, float wearA, float wearB, int overlap, bool fade, Vector3 W, Vector3 S, Vector3 E, Vector3 N)
+        private void TrackPair(int id, int a, int b, float wearA, float wearB, int overlap, bool fade, Vector3 W, Vector3 S, Vector3 E, Vector3 N) =>
+            Draped(tiles[id], W, S, E, N, () => FlatTrackPair(id, a, b, wearA, wearB, overlap, fade, W, S, E, N));
+
+        private void FlatTrackPair(int id, int a, int b, float wearA, float wearB, int overlap, bool fade, Vector3 W, Vector3 S, Vector3 E, Vector3 N)
         {
             const int Steps = 12;
             float gauge = RutGaugeFraction(SkidTrailTrackWidthWorld, Math.Min(DistXY(W, S), DistXY(W, N)));
@@ -206,7 +209,7 @@ namespace ForesTycoon
         private void DrawRuts(Tile tile, RoadEdge edges, Color colour, float widthFraction)
         {
             TrailCorners(tile, out Vector3 W, out Vector3 S, out Vector3 E, out Vector3 N);
-            DrawRuts(edges, colour, widthFraction, SkidTrailTrackWidthWorld, W, S, E, N);
+            Draped(tile, W, S, E, N, () => DrawRuts(edges, colour, widthFraction, SkidTrailTrackWidthWorld, W, S, E, N));
         }
 
         /// <summary>Wheel ruts over any surface quad: skid trails on the ground, worn unbound roads on their footprint.</summary>

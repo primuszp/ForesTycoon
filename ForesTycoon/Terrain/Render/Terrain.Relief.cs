@@ -45,6 +45,7 @@ partial class Terrain
         foreach (var g in individualForestChunks.Values) g.TerrainVersion = ulong.MaxValue;
         fogSources.Clear();
         fogSourceOrder.Clear();
+        foreach (var g in trailGeometry.Values) g.Ready = false;
         foreach (int unit in DisposePlantationsWork()) yield return unit;
         foreach (var g in staticTerrain.Values) g.DecorVersion = ulong.MaxValue;
         skirtDirty = true;
@@ -78,6 +79,7 @@ partial class Terrain
         var tile = map.GetTile(u, v);
         if (driving && map.IsRoadTile(tile.Id) && map.HasRailBed(tile.Id)) return map.TryGetDrivingSurfaceZ(x, y, out z);
         z = TerrainStudyMesh.HeightAt(ContactPatch(tile), tile.W.xPos + (float)fx*tileSizeH, tile.W.yPos + (float)fy*tileSizeV);
+        if (driving && map.IsRoadTile(tile.Id)) z += DrapeLift;
         return true;
     }
 
@@ -96,6 +98,21 @@ partial class Terrain
         if (u >= 0 && u <= 1 && v >= 0 && v <= 1)
             z = TerrainStudyMesh.HeightAt(ContactPatch(tile), x, y);
         else if (!TryGetVisualGround(x, y, out z)) SurfacePoint(tile,u,v,out x,out y,out z);
+    }
+
+    // Between two samples a rounded crest rises above the chord of the pieces laid on it.
+    private float DrapeLift => tileSizeM * .02f;
+
+    /// <summary>Lays what <paramref name="emit"/> draws on the flat tile W S E N over the rounded ground, its lifts
+    /// included unless it is the carriageway itself (<paramref name="surface"/>).</summary>
+    private void Draped(Tile tile, Vector3 W, Vector3 S, Vector3 E, Vector3 N, Action emit, bool surface = false)
+    {
+        if (!CurvedEstate || map.IsRail(tile.Id)) { emit(); return; }
+        var patch = ContactPatch(tile);
+        DynamicPrimitiveBatch.Warped(emit, p => {
+            float u = (p.X - W.X) / tileSizeH, v = (p.Y - W.Y) / tileSizeV;
+            return new(p.X, p.Y, TerrainStudyMesh.LatticeHeight(patch, u, v) + DrapeLift + (surface ? 0 : p.Z - TileUV(W, S, E, N, u, v).Z));
+        }, patch.Normals.Length == 0 ? float.PositiveInfinity : Math.Min(tileSizeH, tileSizeV) / 8f);
     }
 
     internal void ReleaseRelief()
@@ -179,7 +196,7 @@ partial class Terrain
         {
             var tile = tiles[patch.TileId];
             var p = patch.Points;
-            bool road = map.HasTransportSurface(tile.Id);
+            bool road = Graded(tile.Id);
             var material = !map.HasTransportSurfaces ? TileSurfaceMaterial.Grass : GetTileSurfaceMaterial(tile);
             if (curved || (!road && !IsBank(tile)))
             {
@@ -247,7 +264,9 @@ partial class Terrain
         target.Land.SetData(ground.ToArray(), retainCpuCopy:false);
         target.Grid.SetData(grid.ToArray(), retainCpuCopy:false);
         target.Sides.SetData(sides.ToArray(), retainCpuCopy:false);
-        float RoadAt(int u,int v) => checkTile(u,v) && map.HasTransportSurface(getTileByCoords(u,v).Id) ? 1f : 0f;
+        float RoadAt(int u,int v) => checkTile(u,v) && Graded(getTileByCoords(u,v).Id) ? 1f : 0f;
+        // The rounded relief has earthworks only along the railway.
+        bool Graded(int id) => curved ? map.IsRail(id) : map.HasTransportSurface(id);
     }
 
     // Hollows gather water and read darker and lusher; crests dry out and catch the light. It gives the

@@ -73,7 +73,7 @@ sealed partial class ForestSystem
             if (occupied && patch.Count >= 128) continue;
             bool hasGap = occupied && TryFindGap(tile, patch, year, out gapU, out gapV);
             if (!occupied && !stands[tile].IsEmpty) continue;
-            if (!habitat.CanSupportForest(tile)) continue;
+            if (!habitat.CanPlantForest(tile)) continue; // nor in the lane of a trail
             int count = habitat.GetAdjacentTileIds(tile, neighbors.AsSpan(0, MaximumNeighbours));
             float biomass = 0;
             for (int n = 0; n < count; n++) { biomass += sources[neighbors[n]].Stand.Biomass; yield return 1; }

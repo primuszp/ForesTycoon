@@ -19,7 +19,9 @@ internal sealed partial class ForestryLogistics
         // Going round takes the other side of the road even where the machine itself has left its lane for the middle,
         // as it does before it turns off the road.
         double own = a + (b - a) * t * t * (3 - 2 * t);
-        double offset = RoadLane * (own * (1 - aside) - aside);
+        // A trail has no lanes: going round there clears a rig standing on the very same line.
+        double reach = terrain.IsSkidTrail(machine.Path[i]) ? 2 : 1, next = terrain.IsSkidTrail(machine.Path[i + 1]) ? 2 : 1;
+        double offset = RoadLane * (own * (1 - aside) - aside * (reach + (next - reach) * t));
         if (machine.SteeringDriver == null) return offset;
         return MachineGuide.InsideOffset(machine.Path, j => MachineGuide.Tile(terrain, machine.Path[j]), position,
             offset * TileMetres, machine.SteeringDriver.CornerRadius, TileMetres) / TileMetres;
@@ -28,7 +30,10 @@ internal sealed partial class ForestryLogistics
     private double LaneWeight(ForestMachine machine, int i)
     {
         int last = machine.Path.Length - 1;
-        if (!terrain.IsRoadTile(machine.Path[i]) || i == 0 && machine.WorkDeparture != null) return 0;
+        // In the mouth of a trail the machine still keeps right: a truck may be loading at the end of the road.
+        if (!terrain.IsRoadTile(machine.Path[i]) && !(terrain.IsSkidTrail(machine.Path[i]) &&
+            (i > 0 && terrain.IsRoadTile(machine.Path[i - 1]) || i < last && terrain.IsRoadTile(machine.Path[i + 1]))) ||
+            i == 0 && machine.WorkDeparture != null) return 0;
         // The work place decides where the machine stands at the end.
         if (machine.Goal is ForestMachineState.Loading or ForestMachineState.Unloading && i >= last - 1 ||
             machine.Goal == ForestMachineState.Felling && i == last) return 0;
@@ -59,7 +64,8 @@ internal sealed partial class ForestryLogistics
         aside = machine.Passing?.Offset(machine.PathPosition) ?? 0;
         double free = (Vehicles?.SharedRoadSpace(machine, machine.Path, machine.PathPosition) ?? double.PositiveInfinity) * TileMetres;
         int last = machine.Path.Length - 1, segment = Math.Clamp((int)Math.Floor(machine.PathPosition), 0, last - 1);
-        if (machine.Kinematics == null || !terrain.IsRoadTile(machine.Path[segment + 1])) return free;
+        if (machine.Kinematics == null) return free;
+        if (!terrain.IsRoadTile(machine.Path[segment]) && !terrain.IsRoadTile(machine.Path[segment + 1])) return machine.InYard ? free : ClearTrail(machine, free, ref aside);
         double swingNow = 0, tile = TileMetres, touch = VehicleSystem.MachineWidth;
         var here = machine.Kinematics.Units[0].Axle;
         var forward = LanePoint(machine, Math.Min(last, machine.PathPosition + .05), 0) - LanePoint(machine, Math.Max(0, machine.PathPosition - .05), 0);
@@ -117,8 +123,11 @@ internal sealed partial class ForestryLogistics
             var pose = other.Kinematics.Units[0];
             var way = pose.Axle - here;
             double along = way.Dot(forward);
-            if (other.State == ForestMachineState.Parked || other.Upkeep.Broken) {
+            bool works = other.State is not (ForestMachineState.Parked or ForestMachineState.Driving);
+            if (works || other.State == ForestMachineState.Parked || other.Upkeep.Broken) {
                 double ahead = along / tile;
+                // BayUnavailable shares out the work place itself.
+                if (works && machine.PathPosition + ahead > last - .6) continue;
                 if (Vehicles == null || machine.Passing != null || ahead <= 0 || ahead > PassingMove.HalfLength ||
                     machine.PathPosition + ahead > last || Math.Abs((pose.Axle - lane).Dot(left)) >= touch) continue;
                 // Truck ids are positive. Keep a machine pass distinct even after a reload.

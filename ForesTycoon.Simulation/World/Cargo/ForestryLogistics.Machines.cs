@@ -277,7 +277,7 @@ namespace ForesTycoon
                 if (maxSegments.HasValue && priority.Cost >= maxSegments.Value) continue;
                 int count = terrain.GetTileNeighbours(tile, next);
                 for (int i = 0; i < count; i++)
-                    if ((!networkOnly || terrain.IsNetworkTile(next[i]) || IsDepotTile(next[i])) && (next[i] == extra || Passable(site, next[i])) && CanDriveBetween(tile, next[i]) ) {
+                    if ((!networkOnly || terrain.IsNetworkTile(next[i]) || IsDepotTile(next[i])) && (next[i] == extra || Passable(site, next[i])) && !Wet(next[i]) && CanDriveBetween(tile, next[i])) {
                         if (service && !FireLinkOpen(tile, next[i])) continue;
                         float step = agent == null ? 1 : RouteCost(agent.Kind == ForestMachineKind.Harvester ? "processor" : "forwarder", agent.Id, agent.Cargo, agent.Capacity, tile, next[i], 1);
                         if (float.IsPositiveInfinity(step)) continue;
@@ -625,7 +625,15 @@ namespace ForesTycoon
             if (machine.Goal == ForestMachineState.Unloading && IncomingSpace(null, StackAt(machine.Destination)) <= 0) return true;
             if (Machines.Exists(other => other != machine && UsesBay(other, tile))) return true;
             // The processor's delivery comes first: the forwarder waits one tile short until the pile is its own.
-            if (machine.Goal == ForestMachineState.Loading && Machines.Exists(DeliversTo(machine.Source))) return true;
+            // Not for one that a full pile, or this very queue on the trail, keeps from getting there.
+            if (machine.Goal == ForestMachineState.Loading && machine.Source.FreeSpace > .0001f) {
+                var delivers = DeliversTo(machine.Source);
+                if (Machines.Exists(m => delivers(m) && (m.State != ForestMachineState.Driving || m.WorkTime < StemPatienceSeconds))) return true;
+            }
+            // Nor does it draw up beside a processor that is only just leaving the pile.
+            if (machine.Goal == ForestMachineState.Loading && Machines.Exists(m => m.Kind == ForestMachineKind.Harvester &&
+                m.State == ForestMachineState.Driving && m.WorkTime < StemPatienceSeconds && !m.Upkeep.Broken &&
+                (m.Tile == machine.Source.Tile || m.Tile == tile))) return true;
             foreach (var t in Trucks) {
                 if (t.Vehicle is not {} v || v.TransitArrived || v.AtDepotGate) continue;
                 double at = VehicleRoadRoute.Directed(v.RoutePosition, v.Route.Length - 1, out _);
@@ -659,11 +667,18 @@ namespace ForesTycoon
             }
             double aside = 0;
             double clearRoad = !machine.Arrived && speed > 0 ? ClearRoad(machine, out aside) : double.PositiveInfinity;
-            if (clearRoad <= 1e-6) { machine.Standing = true; yield break; }
+            if (clearRoad <= 1e-6) {
+                machine.Standing = true; machine.WorkTime += dt;
+                if (machine.WorkTime > 30 && machine.YieldsTo < 0 && !terrain.IsRoadTile(machine.Tile))
+                    Status = $"{MachineName(machine)} vár: a nyomot egy álló jármű vagy gép foglalja el.";
+                yield break;
+            }
             do {
                 yield return 1;
                 int segment = Math.Min((int)Math.Floor(machine.PathPosition), machine.Path.Length - 2);
-                if (segment >= 0 && !CanMachineTraverse(machine, machine.Path[segment], machine.Path[segment + 1])) {
+                // Water that rose over the trail closes it, but a machine already between two tiles drives out of it.
+                if (segment >= 0 && (!CanMachineTraverse(machine, machine.Path[segment], machine.Path[segment + 1]) ||
+                    machine.PathPosition == segment && Wet(machine.Path[segment + 1]))) {
                     // Never move across a missing edge or snap a machine out of a broken segment.
                     if (Math.Abs(machine.PathPosition - Math.Round(machine.PathPosition)) < 1e-8) {
                         var replacement = new WorkResult<int[]>();
@@ -768,7 +783,14 @@ namespace ForesTycoon
                 double travel = machine.SteeringDriver.MachineTravel(targetSpeed, free,
                     acceleration * paceFactor, braking, interval);
                 if (travel <= 0) { machine.Standing = true; yield break; }
-                if (machine.PathPosition == 0 && machine.Kinematics.TurnOut(start, Math.Atan2(end.Y - start.Y, end.X - start.X), travel, interval)) {
+                // Turn round where the whole swing is free of water, trees and other rigs; until then back out, as the driver would.
+                double outbound = Math.Atan2(end.Y - start.Y, end.X - start.X);
+                bool turns = machine.PathPosition == segment && (segment == 0 ||
+                    segment < machine.Path.Length - 4 && !terrain.IsRoadTile(machine.Path[segment]));
+                int side = 0;
+                if (turns && !machine.InYard && !machine.Kinematics.Turning && machine.Kinematics.NeedsTurn(outbound))
+                    turns = (side = TurnSide(machine, start, outbound)) != 0;
+                if (turns && machine.Kinematics.TurnOut(start, outbound, travel, interval, side: side)) {
                     Fuel(machine, machine.Rule("machine.fuel", interval));
                     remainingSeconds -= interval;
                     continue;

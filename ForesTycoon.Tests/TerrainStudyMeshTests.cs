@@ -153,7 +153,7 @@ public class TerrainStudyMeshTests
     }
 
     [Fact]
-    public void SavedRaisedCarriagewayHasASlopingBankToTheNextEdge()
+    public void SavedRaisedCarriagewayHasABankInTheFacetedReliefAndLiesOnTheRoundedLand()
     {
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(8, 24), (_,_) => 3);
         Assert.NotEmpty(map.BuildRoadTilePath(map.GetTile(2,3),map.GetTile(4,3)));
@@ -165,8 +165,9 @@ public class TerrainStudyMeshTests
         foreach (float curvature in new[] { 0f,1f }) {
             var mesh = new TerrainStudyMesh(map,0,0,7,curvature,.04f);
             float x = (road.W.xPos+road.S.xPos)*.5f, y = road.W.yPos;
-            Assert.Equal(8f,TerrainStudyMesh.HeightAt(mesh.At(road),x,y));
-            Assert.Equal(8f,TerrainStudyMesh.HeightAt(mesh.At(foot),x,y));
+            float deck = curvature == 0 ? 8f : 6f;
+            Assert.Equal(deck,TerrainStudyMesh.HeightAt(mesh.At(road),x,y));
+            Assert.Equal(deck,TerrainStudyMesh.HeightAt(mesh.At(foot),x,y));
             Assert.Equal(6f,TerrainStudyMesh.HeightAt(mesh.At(foot),x,foot.W.yPos));
         }
     }

@@ -216,6 +216,11 @@ namespace ForesTycoon
         private void DrawRoadPotholes(Tile t, float damage, RoadPaving surface)
         {
             map.GetSurfaceCorners(t, out Vector3 W, out Vector3 S, out Vector3 E, out Vector3 N);
+            Draped(t, W, S, E, N, () => FlatRoadPotholes(t, damage, surface, W, S, E, N));
+        }
+
+        private void FlatRoadPotholes(Tile t, float damage, RoadPaving surface, Vector3 W, Vector3 S, Vector3 E, Vector3 N)
+        {
             var edges = map.GetVisibleArms(t.Id);
             float wear = Math.Clamp((damage - 0.2f) / 0.8f, 0, 1);
             uint seed = (uint)t.Id * 2654435761u;
@@ -285,7 +290,7 @@ namespace ForesTycoon
             }
         }
 
-        private void RoadSurface(Tile t, RoadEdge edges, float widthFactor, Color color, Vector4 ends = default)
+        internal void RoadSurface(Tile t, RoadEdge edges, float widthFactor, Color color, Vector4 ends = default)
         {
             // A befagyasztott vezetőfelület magasságán renderelünk (foundation), nem a
             // jelenlegi terepen; a nyitott földmű-éleken a lábnyom a rézsű felső éléig
@@ -303,7 +308,10 @@ namespace ForesTycoon
             RoadSurface(t, edges, widthFactor, color, W, S, E, N);
         }
 
-        private void RoadSurface(Tile t, RoadEdge edges, float widthFactor, Color color, Vector3 W, Vector3 S, Vector3 E, Vector3 N, Vector4 ends = default)
+        private void RoadSurface(Tile t, RoadEdge edges, float widthFactor, Color color, Vector3 W, Vector3 S, Vector3 E, Vector3 N, Vector4 ends = default) =>
+            Draped(t, W, S, E, N, () => FlatRoadSurface(edges, widthFactor, color, W, S, E, N, ends), surface: true);
+
+        private void FlatRoadSurface(RoadEdge edges, float widthFactor, Color color, Vector3 W, Vector3 S, Vector3 E, Vector3 N, Vector4 ends)
         {
             Vector3 C = (W + S + E + N) * 0.25f;
             float width = Math.Min(tileSizeH, tileSizeV) * widthFactor;
@@ -340,9 +348,10 @@ namespace ForesTycoon
             if ((edges & RoadEdge.NW) != 0) Arm(N, W, ends.W);
             if (n == 1) {
                 // A dead end is rounded off beyond the middle of its last tile.
-                var arm = ((edges & RoadEdge.WS) != 0 ? W + S : (edges & RoadEdge.SE) != 0 ? S + E : (edges & RoadEdge.EN) != 0 ? E + N : N + W) * .5f;
+                var (a, b) = (edges & RoadEdge.WS) != 0 ? (W, S) : (edges & RoadEdge.SE) != 0 ? (S, E) : (edges & RoadEdge.EN) != 0 ? (E, N) : (N, W);
+                var arm = (a + b) * .5f;
                 var back = (C - arm) * (width * .5f / DistXY(C, arm));
-                var across = new Vector3(-back.Y, back.X, 0);
+                var across = new Vector3(-back.Y, back.X, (a.Z - b.Z) / DistXY(a, b) * width * .5f);
                 for (int i = 0; i < 8; i++) {
                     var (s0, c0) = MathF.SinCos(i * MathF.PI / 8); var (s1, c1) = MathF.SinCos((i + 1) * MathF.PI / 8);
                     DynamicPrimitiveBatch.Vertex3(C); DynamicPrimitiveBatch.Vertex3(C + across * c0 + back * s0);

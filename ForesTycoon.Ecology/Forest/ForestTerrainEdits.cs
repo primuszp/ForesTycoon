@@ -51,6 +51,43 @@ namespace ForesTycoon.Ecology
             foreach (int unit in ClearTerrainTilesWork(ids)) yield return unit;
             result.Value = wood.ToArray();
         }
+        /// <summary>Cuts only the trees, standing dead ones too, that are in the way on their tile. With <paramref name="wood"/>
+        /// null their logs stay where they fell.</summary>
+        internal IEnumerable<int> ClearStemsWork(int[] ids, Func<int, float, float, bool> inTheWay, List<ForestClearance> wood)
+        {
+            bool changed = false;
+            foreach (int id in ids) {
+                yield return 1;
+                if (!IndividualTrees.TryGet(id, out var patch)) continue;
+                bool cut = false;
+                for (int i = patch.Count - 1; i >= 0; i--) {
+                    var tree = patch.Trees[i];
+                    if (!inTheWay(id, tree.U, tree.V)) continue;
+                    var size = tree.At(ForestYear);
+                    if (wood == null) FellIndividual(patch, i);
+                    else {
+                        wood.Add(new(id, tree.Species, ForestTree.Volume(size), size.Diameter));
+                        IndividualTrees.RemoveLiving(patch, i);
+                    }
+                    cut = true; yield return 1;
+                }
+                for (int i = (patch.DeadTrees?.Count ?? 0) - 1; i >= 0; i--) {
+                    var dead = patch.DeadTrees[i].Tree;
+                    if (!inTheWay(id, dead.U, dead.V)) continue;
+                    if (wood == null) patch.AddLog(dead);
+                    else wood.Add(new(id, dead.Species, ForestTree.Volume(dead.Dimensions), dead.Dimensions.Diameter));
+                    patch.DeadTrees.RemoveAt(i); cut = true; yield return 1;
+                }
+                if (!cut) continue;
+                changed = true;
+                stands[id] = patch.Count == 0 ? default : IndividualStand(id, ForestYear);
+                MarkResourceArea(id);
+            }
+            if (!changed) yield break;
+            foreach (int unit in RefreshChangedResourceRatesWork(ForestYear, currentConditions: true)) yield return unit;
+            CompleteLocalEditRevision();
+        }
+
         /// <summary>Road edits only remove forest on cells that actually became unavailable.</summary>
         internal void RefreshHabitat(ReadOnlySpan<int> changedTiles)
         {

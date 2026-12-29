@@ -499,6 +499,18 @@ namespace ForesTycoon.Map
         internal int RoadSurfaceZ(Node n) =>
             (roadSurfaceW.TryGetValue(n.Id, out int w) ? w : n.W) * tileSizeM;
 
+        /// <summary>The corner's height in the rounded relief: a road lies on the land there. Only a railway, or a road
+        /// that has to stay above water, keeps the graded level.</summary>
+        internal int LandSurfaceZ(Node n)
+        {
+            if (!roadSurfaceW.TryGetValue(n.Id, out int w) || w == n.W) return n.zPos;
+            for (int u = n.U - 1; u <= n.U; u++)
+                for (int v = n.V - 1; v <= n.V; v++)
+                    if (CheckTile(u, v) && GetTile(u, v) is var tile && HasTransportSurface(tile.Id) &&
+                        (IsRail(tile.Id) || !IsDryForestFloor(tile.Id))) return w * tileSizeM;
+            return n.zPos;
+        }
+
         // The deck and every adjoining bank use one height per node. The original ground
         // stays intact, so removing the last surface releases the entire slope.
         internal bool HasEarthwork(Tile t) => roadSurfaceW.Count > 0 &&

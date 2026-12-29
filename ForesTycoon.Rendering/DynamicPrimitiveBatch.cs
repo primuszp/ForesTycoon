@@ -85,6 +85,47 @@ namespace ForesTycoon.Rendering
             source.Add(new ColoredVertex(position, currentColor));
         }
 
+        /// <summary>Emits quads through a deformation of space, cut into pieces no longer than <paramref name="step"/>.</summary>
+        public static void Warped(Action emit, Func<Vector3, Vector3> warp, float step)
+        {
+            var target = source;
+            int first = target.Count;
+            emit();
+            var quads = target.GetRange(first, target.Count - first);
+            if (quads.Count % 4 != 0) throw new InvalidOperationException("Only quads can be warped.");
+            target.RemoveRange(first, quads.Count);
+            for (int q = 0; q < quads.Count; q += 4)
+            {
+                ColoredVertex a = quads[q], b = quads[q + 1], c = quads[q + 2], d = quads[q + 3];
+                int along = Pieces(a, b, d, c), across = Pieces(b, c, a, d);
+                for (int i = 0; i < along; i++)
+                    for (int j = 0; j < across; j++)
+                    {
+                        Add(i, j); Add(i + 1, j); Add(i + 1, j + 1); Add(i, j + 1);
+                    }
+                void Add(int i, int j)
+                {
+                    float u = (float)i / along, v = (float)j / across;
+                    var position = Vector3.Lerp(Vector3.Lerp(a.Position, b.Position, u), Vector3.Lerp(d.Position, c.Position, u), v);
+                    uint colour = a.Color == b.Color && a.Color == c.Color && a.Color == d.Color ? a.Color
+                        : Blend(Blend(a.Color, b.Color, u), Blend(d.Color, c.Color, u), v);
+                    target.Add(new ColoredVertex(warp(position), colour));
+                }
+            }
+            int Pieces(ColoredVertex p, ColoredVertex q, ColoredVertex r, ColoredVertex s) => Math.Max(1, (int)MathF.Ceiling(
+                MathF.Max((q.Position - p.Position).Length, (s.Position - r.Position).Length) / step - .001f));
+            static uint Blend(uint x, uint y, float t)
+            {
+                uint result = 0;
+                for (int shift = 0; shift < 32; shift += 8)
+                {
+                    float from = x >> shift & 255, to = y >> shift & 255;
+                    result |= (uint)MathF.Round(from + (to - from) * t) << shift;
+                }
+                return result;
+            }
+        }
+
         private static void Expand(PrimitiveTopology primitiveType)
         {
             if (primitiveType == PrimitiveTopology.Quads)

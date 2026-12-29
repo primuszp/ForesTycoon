@@ -214,7 +214,7 @@ public sealed class CrewDispatchTests
     }
 
     // The richest stand lies eighteen tiles up a slope from the road: the player draws a skid trail to it.
-    private static int MarkFellingOnATrail(GameWorld world)
+    internal static int MarkFellingOnATrail(GameWorld world)
     {
         var l = world.Logistics;
         int rows = world.TileGrid.Rows, n = world.Map.Tiles.Count;

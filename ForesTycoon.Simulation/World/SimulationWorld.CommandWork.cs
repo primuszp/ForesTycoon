@@ -404,6 +404,11 @@ partial class SimulationWorld
                             TrailRefusal = RoadNetworkPlan.TrailProblem(map, record.A, record.B, check.Value)?.Message;
                         }
                     }
+                    if (!record.Flag && map.IsValidTileId(record.A) && map.IsValidTileId(record.B)) {
+                        var cleared = new WorkResult<bool>();
+                        foreach (int unit in ClearTrailLaneWork(record.A, record.B, cleared)) yield return unit;
+                        if (cleared.Value) TrailRefusal = null;
+                    }
                     if (changed.Value.Length == 0) break;
                     if (!record.Flag) Expenses += behaviorPolicy.Gameplay.Evaluate("trail.buildCost", changed.Value.Length, Tuning[Tune.TrailCost]);
                     foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile)) yield return unit;
@@ -631,6 +636,36 @@ partial class SimulationWorld
         foreach (int unit in RefreshRoadLanesWork()) yield return unit;
         if (!map.TryGetRoadTileCenter(end, out var position)) yield break;
         effects.Spawn(WorldEffectKind.RoadChanged, position);
+    }
+
+    // The machines' lane through the wood. As with a road, the timber goes to the nearest landing.
+    // Drawing over an older trail clears what has stayed or grown in it.
+    private IEnumerable<int> ClearTrailLaneWork(int start, int end, WorkResult<bool> result)
+    {
+        var lane = new List<int>(); var stroke = new List<int>(); bool timber = false;
+        foreach (var step in map.RoadPlanSteps(map.Tiles[start], map.Tiles[end])) {
+            yield return 1;
+            stroke.Add(step.TileId);
+            if (!map.IsSkidTrail(step.TileId) || !forest.IndividualTrees.TryGet(step.TileId, out var patch)) continue;
+            lane.Add(step.TileId);
+            for (int i = 0; i < patch.Count && !timber; i++) timber = Logistics.InTrailLane(step.TileId, patch.Trees[i].U, patch.Trees[i].V);
+            timber |= patch.DeadTrees?.Exists(d => Logistics.InTrailLane(step.TileId, d.Tree.U, d.Tree.V)) == true;
+        }
+        if (!timber) yield break;
+        result.Value = true;
+        var landing = new WorkResult<int>();
+        foreach (int unit in Logistics.ConstructionLandingWork(stroke.ToArray(), landing)) yield return unit;
+        var wood = landing.Value < 0 ? null : new List<ForestClearance>();
+        foreach (int unit in forest.ClearStemsWork(lane.ToArray(), Logistics.InTrailLane, wood)) yield return unit;
+        if (wood == null) yield break;
+        if (Logistics.StackAt(landing.Value) == null && wood.Exists(w => w.Volume > 0)) {
+            var cleared = new WorkResult<ForestClearance[]>();
+            foreach (int unit in forest.ClearForConstructionWork([landing.Value], cleared)) yield return unit;
+            wood.AddRange(cleared.Value);
+        }
+        float recovered = 0;
+        foreach (var piece in wood) { Logistics.StoreConstructionTimber(landing.Value, piece); recovered += piece.Volume; yield return 1; }
+        if (recovered > 0) Logistics.Status = $"Közelítő nyom: {recovered:F1} m³ faanyag a #{landing.Value} sarangon.";
     }
 
     private IEnumerable<int> RefreshRoadLanesWork()

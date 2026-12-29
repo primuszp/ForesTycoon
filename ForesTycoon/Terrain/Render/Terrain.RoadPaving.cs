@@ -46,6 +46,7 @@ namespace ForesTycoon
                     Vector3 W = w + lift, S = s + lift, E = e + lift, N = n + lift;
                     float side = Math.Min(DistXY(W, S), DistXY(W, N));
                     float half = Math.Min(tileSizeH, tileSizeV) * SurfaceWidthFactor(tile.Id) * .5f / side;   // half road width in tile units
+                    Draped(tile, w, s, e, n, () => {
                     switch (paving)
                     {
                         case RoadPaving.Public:
@@ -69,6 +70,7 @@ namespace ForesTycoon
                             TrafficRuts(tile.Id, edges, W + layer * 2, S + layer * 2, E + layer * 2, N + layer * 2);
                             break;
                     }
+                    });
                 }
             });
         }

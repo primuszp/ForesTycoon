@@ -194,7 +194,8 @@ namespace ForesTycoon
                 foreach (int unit in RoadCommandWork(road.From, road.To, false, surface, startingEstate: true, reserved: reserved)) yield return unit;
                 foreach (var step in map.BuildRoadPlan(map.Tiles[road.From], map.Tiles[road.To])) {
                     yield return 1;
-                    if (!map.ChangesRoad(step, surface)) continue;
+                    // A lesser road leaves the two-lane road it joins as it is.
+                    if (!map.ChangesRoad(step, surface) || (map.HasRoadStep(step) && map.GetRoadPaving(step.TileId).TwoLanes())) continue;
                     SceneProblems.Add($"Az út #{road.From} → #{road.To} nem teljes. Első hiányzó csempe: #{step.TileId}.");
                     break;
                 }

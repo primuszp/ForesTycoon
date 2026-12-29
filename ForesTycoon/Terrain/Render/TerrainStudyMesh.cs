@@ -8,7 +8,10 @@ namespace ForesTycoon;
 internal sealed class TerrainStudyMesh
 {
     internal readonly record struct Face(int A, int B, int C);
-    internal sealed record Patch(int TileId, Vector3[] Points, Face[] Faces, int[][] Edges, float[] Light, Vector3[] Normals);
+    internal sealed record Patch(int TileId, Vector3[] Points, Face[] Faces, int[][] Edges, float[] Light, Vector3[] Normals)
+    {
+        internal readonly float[][] Lattice = new float[1][];
+    }
     private static readonly Face[] SquareWE = { new(0, 2, 3), new(0, 3, 1) };
     private static readonly Face[] SquareNS = { new(0, 2, 1), new(1, 2, 3) };
     private static readonly float[] FlatLight = new float[6];
@@ -37,6 +40,22 @@ internal sealed class TerrainStudyMesh
         }
         throw new ArgumentOutOfRangeException(nameof(x), "Point outside terrain patch.");
     }
+    // The same surface on the lattice, for what is laid over it anew in every frame.
+    internal static float LatticeHeight(Patch patch, float u, float v)
+    {
+        var z = patch.Lattice[0];
+        if (z == null) {
+            var corner = patch.Points[patch.Edges[0][0]]; var far = patch.Points[patch.Edges[2][^1]];
+            z = new float[Count];
+            for (int k = 0; k < Count; k++)
+                z[k] = HeightAt(patch, corner.X + (far.X - corner.X) * (k / Side) / Steps, corner.Y + (far.Y - corner.Y) * (k % Side) / Steps);
+            patch.Lattice[0] = z;
+        }
+        float x = Math.Clamp(u, 0, 1) * Steps, y = Math.Clamp(v, 0, 1) * Steps;
+        int i = Math.Min((int)x, Steps - 1), j = Math.Min((int)y, Steps - 1), at = i * Side + j;
+        x -= i; y -= j;
+        return (1 - x) * ((1 - y) * z[at] + y * z[at + 1]) + x * ((1 - y) * z[at + Side] + y * z[at + Side + 1]);
+    }
     private readonly int[,] heights;
     private readonly bool[] diagonals;
     // Resting water levels at W, S, E, N per tile, or null when dry.
@@ -57,14 +76,14 @@ internal sealed class TerrainStudyMesh
         int first = key.Rounding == 0 ? 1 : 0;
         for (int i = first; i < heights.GetLength(0)-first; i++)
         for (int j = first; j < heights.GetLength(1)-first; j++)
-            if (heights[i, j] != ExtendedHeight(key.Map, key.U + i - 1, key.V + j - 1)) return false;
+            if (heights[i, j] != ExtendedHeight(key.Map, key.U + i - 1, key.V + j - 1, key.Rounding > 0)) return false;
         for (int i = 0; i < key.Columns; i++)
         for (int j = 0; j < key.Size; j++)
         {
             var tile = key.Map.GetTile(key.U + i, key.V + j);
             int k = i * key.Size + j;
             if (diagonals[k] != UsesWestEastDiagonal(key.Map, tile)
-                || networks[k] != NetworkMask(key.Map, tile) || shores[k] != water?.Invoke(tile)) return false;
+                || networks[k] != NetworkMask(key.Map, tile, key.Rounding > 0) || shores[k] != water?.Invoke(tile)) return false;
         }
         return true;
     }
@@ -80,7 +99,7 @@ internal sealed class TerrainStudyMesh
         shores = new Vector4?[width * size];
         for (int i = 0; i < width + 3; i++)
         for (int j = 0; j < size + 3; j++)
-            heights[i, j] = ExtendedHeight(map, startU + i - 1, startV + j - 1);
+            heights[i, j] = ExtendedHeight(map, startU + i - 1, startV + j - 1, rounding > 0);
 
         networks = new int[width * size];
         for (int i = 0; i < width; i++)
@@ -89,7 +108,7 @@ internal sealed class TerrainStudyMesh
             var tile = map.GetTile(startU + i, startV + j);
             int k = Tiles.Count;
             diagonals[k] = UsesWestEastDiagonal(map, tile);
-            networks[k] = NetworkMask(map,tile);
+            networks[k] = NetworkMask(map, tile, rounding > 0);
             shores[k] = water?.Invoke(tile);
             Patch patch;
             if (previous != null && previous.networks[k] == networks[k] && previous.shores[k] == shores[k]
@@ -111,14 +130,15 @@ internal sealed class TerrainStudyMesh
     private static bool UsesWestEastDiagonal(TerrainMap map, Tile tile) =>
         !map.HasTransportSurfaces ? map.UseTileDiagonalWE(tile) : map.UseTileDiagonalWE(tile, map.GetTileSurface(tile));
 
-    // Road, rail and trail tiles in the 3×3 block around the tile: they fix the tangents at the patch corners.
-    private static int NetworkMask(TerrainMap map, Tile tile)
+    // Transport tiles in the 3×3 block around the tile that fix the tangents at the patch corners. On the rounded
+    // relief only a railway does; roads and trails lie on the hill as it is.
+    private static int NetworkMask(TerrainMap map, Tile tile, bool curved)
     {
         if (!map.HasTransportSurfaces && map.SkidTrailCount == 0) return 0;
         int u = tile.W.U, v = tile.W.V, mask = 0;
         for (int dx = -1; dx <= 1; dx++)
         for (int dy = -1; dy <= 1; dy++)
-            if (map.CheckTile(u + dx, v + dy) && map.HasTransportDeck(map.GetTile(u + dx, v + dy).Id)) mask |= 1 << ((dx + 1) * 3 + dy + 1);
+            if (map.CheckTile(u + dx, v + dy) && map.GetTile(u + dx, v + dy).Id is var id && (curved ? map.IsRail(id) : map.HasTransportDeck(id))) mask |= 1 << ((dx + 1) * 3 + dy + 1);
         return mask;
     }
 
@@ -132,14 +152,15 @@ internal sealed class TerrainStudyMesh
     }
 
     // Continue the last grade at a map boundary so even the end of a straight ramp stays planar.
-    private static int ExtendedHeight(TerrainMap map, int u, int v)
+    private static int ExtendedHeight(TerrainMap map, int u, int v, bool curved)
     {
         int x = Math.Clamp(u, 0, map.Settings.TileColumns), y = Math.Clamp(v, 0, map.Settings.TileRows);
         int Row(int row)
         {
-            int z = map.RoadSurfaceZ(map.GetNode(x, row));
-            return u == x ? z : 2 * z - map.RoadSurfaceZ(map.GetNode(2 * x - u, row));
+            int z = Height(map.GetNode(x, row));
+            return u == x ? z : 2 * z - Height(map.GetNode(2 * x - u, row));
         }
+        int Height(Node node) => curved ? map.LandSurfaceZ(node) : map.RoadSurfaceZ(node);
         return v == y ? Row(y) : 2 * Row(y) - Row(2 * y - v);
     }
 
