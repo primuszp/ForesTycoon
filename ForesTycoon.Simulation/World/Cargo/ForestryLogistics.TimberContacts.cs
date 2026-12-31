@@ -37,14 +37,15 @@ partial class ForestryLogistics
     // Include neighbouring tiles: a stem can reach across a stand boundary.
     // ownBody false: the stem in the processor's own head. On a slope a thick standing stem already touches the
     // pitched chassis box, and no direction would ever be free; the half circle ahead keeps the fall off the machine.
-    private void GatherTimber(ForestMachine actor, ulong exclude = 0, bool standing = false, bool lying = true, bool ownBody = true, int ownPile = -1)
+    private void GatherTimber(ForestMachine actor, ulong exclude = 0, bool standing = false, bool lying = true, bool ownBody = true, int ownPile = -1, int around = -1)
     {
         contacts.Clear();
+        if (around < 0) around = actor.Tile;
         if (exclude != 0 && DenseStand(actor, exclude)) {
             GatherMachines(actor, ownBody: false, otherMachinesOnly: true);
             return;
         }
-        int n = terrain.TilesPerSide, x = actor.Tile % n, y = actor.Tile / n;
+        int n = terrain.TilesPerSide, x = around % n, y = around / n;
         for (int u = Math.Max(0, y - 3); u <= Math.Min(y + 3, n - 1); u++)
             for (int v = Math.Max(0, x - 3); v <= Math.Min(x + 3, n - 1); v++) {
                 int id = u * n + v;
@@ -171,12 +172,16 @@ partial class ForestryLogistics
         return WaitForStem(m, target.Id);
     }
 
-    private bool LiesOnRoad(Vector3 butt, Vector3 tip)
+    private bool LiesOnRoad(Vector3 butt, Vector3 tip) => LiesOn(butt, tip, (_, _, _) => false);
+
+    // On a road, or where the caller says a stem must not lie either.
+    private bool LiesOn(Vector3 butt, Vector3 tip, Func<int, float, float, bool> closed)
     {
         int steps = Math.Max(1, (int)Math.Ceiling((tip - butt).Length / terrain.TileWidth * 4));
         for (int i = 0; i <= steps; i++) {
             var at = Vector3.Lerp(butt, tip, (float)i / steps);
-            if (terrain.TryGetTileCoordinates(at.X, at.Y, out int u, out int v, out _, out _) && terrain.IsRoadTile(u * terrain.TilesPerSide + v)) return true;
+            if (terrain.TryGetTileCoordinates(at.X, at.Y, out int u, out int v, out double a, out double b) &&
+                (terrain.IsRoadTile(u * terrain.TilesPerSide + v) || closed(u * terrain.TilesPerSide + v, (float)a, (float)b))) return true;
         }
         return false;
     }

@@ -137,6 +137,16 @@ namespace ForesTycoon
                     world.QueueTendPlantation(from, to); world.ExecutePendingCommands();
                     Console.WriteLine($"{string.Join(' ', w)}: {world.LastForestryAction}");
                 }
+                foreach (var w in lines.Where(w => w[0] == "fell")) { world.QueueHarvestForestArea(Tile(w[1], w[2]), Tile(w[3], w[4])); world.ExecutePendingCommands(); Console.WriteLine($"{string.Join(' ', w)}: {world.Logistics.Status}"); }
+                foreach (var w in lines.Where(w => w[0] == "send"))
+                {
+                    var l = world.Logistics; int yard = Tile(w[1], w[2]);
+                    if (l.DepotAt(yard) == null) { var depot = new WorkResult<bool>(); SimulationWork.Complete(l.PlaceDepotWork(yard, depot)); }
+                    l.AddFleetVehicle(l.DepotAt(yard) ?? throw new InvalidDataException(l.Status), FleetVehicleType.Skidder);
+                    world.QueueSendVehicle(l.Machines[^1].Id, Tile(w[3], w[4]), -1, false); world.ExecutePendingCommands();
+                    if (!l.Machines[^1].Working) throw new InvalidDataException($"{string.Join(' ', w)}: {l.Status}");
+                    Console.WriteLine($"{string.Join(' ', w)}: {l.Status}");
+                }
                 world.Map.TryGetTileCenter(0, out Vector3 origin);
                 foreach (var w in lines.Where(w => w[0].EndsWith(".glb", StringComparison.Ordinal)))
                 {
@@ -197,7 +207,7 @@ namespace ForesTycoon
                     RenderDevice.CheckErrors(name);
                 }
                 Vector3 seen = origin;
-                foreach (var w in lines.Where(w => w[0] is "shot" or "time" or "plan" or "run" or "watch" or "stops" or "film" or "order" or "skidder"))
+                foreach (var w in lines.Where(w => w[0] is "shot" or "time" or "plan" or "run" or "watch" or "stops" or "film" or "order" or "skidder" or "until" or "follow"))
                 {
                     float Angle(int i, float usual) => w.Length > i ? Number(w[i]) : usual;
                     if (w[0] == "film") for (int i = 0; i < Number(w[2]) * 15; i++) { for (int s = 0; s < Angle(6, 2); s++) Step(); Shoot($"{w[1]}_{i:0000}", seen, Number(w[3]) * Metre, Angle(4, -45), Angle(5, -60), single: true); }
@@ -233,6 +243,24 @@ namespace ForesTycoon
                         plant.Coal = plant.Kaolin = plant.Chemicals = 0;
                         world.QueueIndustrySupply(plant.TileId, Enum.Parse<IndustrySupply>(w[3])); world.ExecutePendingCommands();
                         Console.WriteLine($"{string.Join(' ', w)}: {l.Status}");
+                    }
+                    else if (w[0] is "until" or "follow") {
+                        var machine = world.Logistics.Machines.First(m => m.Skidder); var crew = machine.Crew;
+                        void Look(string who) {
+                            var at = who switch { "faller" => crew.Faller.At, "choker" => crew.Choker.At, "bucker" => crew.Bucker.At, _ => machine.Kinematics?.Units[^1].Axle ?? default };
+                            if (at != default) seen = new Vector3((float)at.X * Metre, (float)at.Y * Metre, origin.Z);
+                        }
+                        if (w[0] == "until") {
+                            // A phase of the round, or what somebody does: Fell, Limb, Choke, Buck
+                            bool Now() => Enum.TryParse<SkidderPhase>(w[1], out var phase) && crew.Phase == phase && w.Length < 4 || w.Length > 3 && Array.Exists(crew.Members, m => m.Task == Enum.Parse<CrewTask>(w[3]));
+                            int waited = 0; while (!Now() && waited++ < 40000) Step();
+                            for (int i = 0; i < Angle(2, 0) * 30; i++) Step();
+                            Console.WriteLine($"{string.Join(' ', w)}: {time:0} s, {crew.Phase}, {string.Join(", ", crew.Members.Select(m => $"{m.Role} {m.Task} {m.Time:0.0}"))}, {machine.Cargo:0.0} m3; {world.Logistics.Status}");
+                        } else for (int i = 0; i < Number(w[3]) * 15; i++) {
+                            for (int s = 0; s < Angle(7, 2); s++) Step();
+                            var before = seen; Look(w[2]); if (i > 0) seen = Vector3.Lerp(before, seen, .06f);
+                            Shoot($"{w[1]}_{i:0000}", seen, Number(w[4]) * Metre, Angle(5, -45), Angle(6, -60), single: true);
+                        }
                     }
                     else if (w[0] == "skidder") {
                         var machine = world.Logistics.Machines.First(m => m.Skidder); var state = Enum.Parse<ForestMachineState>(w[2]);

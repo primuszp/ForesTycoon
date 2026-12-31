@@ -12,7 +12,7 @@ namespace ForesTycoon
                 m.Works is { } works ? works with { } : null, m.LogDiameter, m.YearReceived, (int[])m.Lane?.Clone(), m.Front)).ToArray(), Status,
             Machines.Select(m => new ForestMachineCheckpoint(m.Id, m.Kind, m.Site == null ? -1 : Sites.IndexOf(m.Site), (int[])m.Path.Clone(), m.PathPosition,
                 m.PreviousPathPosition, m.State, m.Goal, m.Cargo, m.WorkTime, m.Home == null ? -1 : Depots.IndexOf(m.Home), m.HomeRequested,
-                m.Source?.Id ?? -1, m.Target?.Id ?? -1, m.Destination, m.CargoValue, m.FuelUsed, m.UnitPrice, Capture(m.Upkeep), m.HasWork, m.LogTransferVolume, m.LogTransferValue, m.LogCycleDuration, m.LogGripPhase, m.LogReleasePhase, m.SteeringDriver?.Capture(), m.ProcessorStem, m.WorkDeparture, m.Grades, m.GrappleGrades, m.EnteredRut, m.LastLoadedRoute, m.LastHaulActual, m.Haul, m.FollowedTreeInLoad, m.StemWait, m.StemWaitStem, m.Ledger, m.LegacyDiameters.Length > 0 ? (float[])m.LegacyDiameters.Clone() : null, m.Skidder, m.Pieces.Length == 0 ? null : m.Pieces, m.GrapplePiece, m.GrapplePiece == null ? 0 : m.PickIndex + 1, m.Bundle, m.Passing, m.WaitWhenEmpty)).ToArray(), nextMachineId,
+                m.Source?.Id ?? -1, m.Target?.Id ?? -1, m.Destination, m.CargoValue, m.FuelUsed, m.UnitPrice, Capture(m.Upkeep), m.HasWork, m.LogTransferVolume, m.LogTransferValue, m.LogCycleDuration, m.LogGripPhase, m.LogReleasePhase, m.SteeringDriver?.Capture(), m.ProcessorStem, m.WorkDeparture, m.Grades, m.GrappleGrades, m.EnteredRut, m.LastLoadedRoute, m.LastHaulActual, m.Haul, m.FollowedTreeInLoad, m.StemWait, m.StemWaitStem, m.Ledger, m.LegacyDiameters.Length > 0 ? (float[])m.LegacyDiameters.Clone() : null, m.Skidder, m.Pieces.Length == 0 ? null : m.Pieces, m.GrapplePiece, m.GrapplePiece == null ? 0 : m.PickIndex + 1, m.Bundle, m.Passing, m.WaitWhenEmpty, m.Crew?.Capture())).ToArray(), nextMachineId,
             Depots.Select(d => new DepotCheckpoint(d.TileId, (int[])d.Footprint.Clone(), new(d.Position), d.Move, Depots.IndexOf(d.Hall) + 1, d.Front)).ToArray(),
             Trucks.Select(t => new TruckCheckpoint(t.Id, Depots.IndexOf(t.Home), t.Phase, t.Vehicle?.Id ?? -1, t.Source?.Id ?? -1, t.Destination,
                 t.HomeRequested, t.Target?.Id ?? -1, t.CargoValue, t.FuelCharged, Capture(t.Upkeep), t.RepeatHaul, t.Grades,
@@ -216,7 +216,7 @@ namespace ForesTycoon
                     haul.Compartment > 0 && haul.Compartment <= (s.Compartments?.Length ?? 0) && haul.StackId > 0 &&
                     terrain.IsValidTileId(haul.MillTile) && haul.Carrier is FleetVehicleType.Forwarder or FleetVehicleType.Truck or FleetVehicleType.Train &&
                     haul.CarrierId > 0 && (m.Target < 0 || m.Target == haul.StackId), "processor timber haul");
-                machines.Add(new ForestMachine { Id = m.Id, Kind = m.Kind, Skidder = m.Skidder && m.Kind == ForestMachineKind.Forwarder, TuningSource = this, Haul = m.Haul, WaitWhenEmpty = m.WaitWhenEmpty, Site = m.Site < 0 ? null : sites[m.Site], Path = (int[])m.Path.Clone(),
+                machines.Add(new ForestMachine { Id = m.Id, Kind = m.Kind, Skidder = m.Skidder && m.Kind == ForestMachineKind.Forwarder, Crew = m.Skidder ? SkidderCrew.Restore(m.Crew, terrain.IsValidTileId) : null, TuningSource = this, Haul = m.Haul, WaitWhenEmpty = m.WaitWhenEmpty, Site = m.Site < 0 ? null : sites[m.Site], Path = (int[])m.Path.Clone(),
                     Home = m.Home < 0 ? null : depots[m.Home], HomeRequested = m.HomeRequested, Source = Stack(m.Source), Target = Stack(m.Target),
                     Destination = m.Destination, PathPosition = m.Position, PreviousPathPosition = m.PreviousPosition, State = m.State, Goal = m.Goal,
                     Pieces = CutLog.Restore(m.Pieces, m.Cargo, m.CargoValue), GrapplePiece = m.GrapplePiece, PickIndex = m.PickPosition - 1, Bundle = m.Bundle, Passing = m.Passing,
@@ -225,6 +225,11 @@ namespace ForesTycoon
                     LogGripPhase = m.LogGripPhase, LogReleasePhase = m.LogReleasePhase,
                     SteeringDriver = m.Rig == null ? null : new RigPathFollower(VehicleKinematics.Restore(m.Rig), m.Rig.DriveGear, m.Rig.DriveLeg, m.Rig.AppliedSpeed) });
             }
+            // Before the crews a skidder carried from stack to stack. It puts down what it holds and goes home.
+            var outdated = new List<ForestMachine>();
+            foreach (var m in s.Machines ?? [])
+                if (m.Skidder && m.Crew == null && m.Source >= 0) outdated.Add(machines.Find(machine => machine.Id == m.Id));
+            foreach (var machine in outdated) machine.HomeRequested = true;
             foreach (var depot in depots) {
                 var move = depot.Move;
                 if (move == default) continue;
@@ -287,6 +292,7 @@ namespace ForesTycoon
                 CheckpointGuard.Require(site.CompartmentNumber == 0 || site.Tiles.All(id => CompartmentAt(id)?.Number == site.CompartmentNumber), "harvest compartment");
             Sites.Clear(); Sites.AddRange(sites); Mills.Clear(); Mills.AddRange(mills); Status = s.Status;
             Machines.Clear(); Machines.AddRange(machines); nextMachineId = s.NextMachineId;
+            if (outdated.Count > 0) Status = $"{MachineName(outdated[0])} új munkarendet kapott: leteszi, ami nála van, és hazamegy. Ezután jelölt vágásba küldhető.";
             Depots.Clear(); Depots.AddRange(depots); Trucks.Clear(); Trucks.AddRange(trucks); nextTruckId = s.NextTruckId;
             Stacks.Clear(); Stacks.AddRange(stacks); nextStackId = nextStack; Income = s.Income; RunningCosts = s.RunningCosts;
             RestoreGameFixtures(s.GameFixtures);

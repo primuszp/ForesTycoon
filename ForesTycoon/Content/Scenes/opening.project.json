@@ -1835,6 +1835,7 @@
         "default.world.tuning.SkidderHourCost",
         "default.world.tuning.SkidderPrice",
         "default.world.tuning.SkidderHandling",
+        "default.world.tuning.SkidderRope",
         "default.world.tuning.StandstillGap",
         "default.world.tuning.FollowingTime",
         "default.world.tuning.FollowingAcceleration",

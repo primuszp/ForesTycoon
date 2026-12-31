@@ -3897,21 +3897,30 @@
         },
         {
           "name": "Vonszol\u00F3: egy vonszolt rakom\u00E1ny",
-          "value": 2.5,
+          "value": 7,
           "unit": "m\u00B3",
           "key": "SkidderCapacity",
           "min": 1,
           "max": 60,
-          "default": 2.5
+          "default": 7
         },
         {
-          "name": "Vonszol\u00F3: a rakod\u00E1s gyorsas\u00E1ga a forwarder\u00E9hez k\u00E9pest",
+          "name": "Vonszol\u00F3: a brig\u00E1d munk\u00E1j\u00E1nak gyorsas\u00E1ga",
           "value": 1,
           "unit": "szorz\u00F3",
           "key": "SkidderHandling",
           "min": 0.2,
           "max": 10,
           "default": 1
+        },
+        {
+          "name": "Vonszol\u00F3: a k\u00F6t\u00E9l hat\u00F3k\u00F6re",
+          "value": 45,
+          "unit": "m",
+          "key": "SkidderRope",
+          "min": 10,
+          "max": 120,
+          "default": 45
         }
       ],
       "x": 25,
@@ -5011,7 +5020,7 @@
         },
         {
           "name": "Vonszol\u00F3 olcs\u00F3bb a forwardern\u00E9l eddig a t\u00E1vig",
-          "value": 3.2,
+          "value": 6.9,
           "unit": "csempe",
           "key": null,
           "min": 0,
@@ -5020,7 +5029,7 @@
         },
         {
           "name": "Vonszol\u00F3 k\u00F6zel\u00EDt\u00E9se 5 csemp\u00E9n",
-          "value": 5.3,
+          "value": 4.4,
           "unit": "eFt/m\u00B3",
           "key": null,
           "min": 0,
@@ -5029,7 +5038,7 @@
         },
         {
           "name": "Vonszol\u00F3 k\u00F6zel\u00EDt\u00E9se 30 csemp\u00E9n",
-          "value": 18.2,
+          "value": 9.8,
           "unit": "eFt/m\u00B3",
           "key": null,
           "min": 0,
@@ -5091,13 +5100,13 @@
           "default": 0.15
         },
         {
-          "name": "Vonszol\u00F3 g\u00E9pideje",
-          "value": 0.1,
+          "name": "Vonszol\u00F3 \u00E9s brig\u00E1dja ideje",
+          "value": 0.15,
           "unit": "eFt/j\u00E1rm\u0171-s",
           "key": "SkidderHourCost",
           "min": 0,
           "max": 5,
-          "default": 0.1
+          "default": 0.15
         }
       ],
       "x": 270,

@@ -71,7 +71,7 @@ partial class ForestryLogistics
             if (railway == null || order.CarrierId != stack.Id) plan.Problem = "Ehhez a rakodóhoz és üzemhez nincs kisvasúti kapcsolat.";
             else plan.Delivery = railway.Tiles;
         } else if (order.Carrier == FleetVehicleType.Forwarder) {
-            var carrier = Machines.Find(m => m.Id == order.CarrierId && m.Kind == ForestMachineKind.Forwarder);
+            var carrier = Machines.Find(m => m.Id == order.CarrierId && m is { Kind: ForestMachineKind.Forwarder, Skidder: false });
             if (carrier == null) { plan.Problem = "Válassz forwardert a gépparkból."; yield break; }
             var path = new WorkResult<int[]>();
             foreach (int unit in ForwarderOrderPathWork(carrier, stack.Tile, mill.TileId, path)) yield return unit;
@@ -97,7 +97,7 @@ partial class ForestryLogistics
             return Railways.Exists(r => StackAt(r.From)?.Id == order.StackId && r.To == order.MillTile && r.Running);
         return order.Carrier == FleetVehicleType.Truck
             ? TruckForHaul(order) != null
-            : Machines.Exists(m => m.Kind == ForestMachineKind.Forwarder && m.Id == order.CarrierId &&
+            : Machines.Exists(m => m is { Kind: ForestMachineKind.Forwarder, Skidder: false } && m.Id == order.CarrierId &&
                 m.Source?.Id == order.StackId && m.Destination == order.MillTile);
     }
 

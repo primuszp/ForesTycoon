@@ -57,6 +57,11 @@ namespace ForesTycoon
 
         private OrderTargetState CheckPick(int tile, out string reason)
         {
+            if (SendingSkidder) {
+                var plan = SkidderPreview(tile);
+                reason = plan?.Problem;
+                return tile < 0 || plan == null ? OrderTargetState.Pending : reason == null ? OrderTargetState.Valid : OrderTargetState.Invalid;
+            }
             int source = sendSource, vehicleTile = SendVehicleTile(); bool truck = sendTruck;
             var machine = SendMachine; var unit = SendTruckUnit;
             var key = new OrderPreviewKey(source < 0 ? 2 : 3, source < 0 ? vehicleTile : source, tile,
@@ -66,6 +71,13 @@ namespace ForesTycoon
             reason = (string)value;
             if (!ready) return OrderTargetState.Pending;
             return reason == null ? OrderTargetState.Valid : OrderTargetState.Invalid;
+        }
+
+        private SkidderPlan SkidderPreview(int tile)
+        {
+            if (tile < 0 || SendMachine is not { } machine) return null;
+            return orderPreviews.Request(new(4, machine.Tile, tile, false, machine.Id, (int)machine.Kind),
+                result => BoxPreview<SkidderPlan>(r => world.Logistics.PlanSkidderWork(machine, tile, r), result), out var plan) ? (SkidderPlan)plan : null;
         }
 
         private IEnumerable<int> CheckPickWork(int tile, int source, bool truck, int vehicleTile,
@@ -110,7 +122,7 @@ namespace ForesTycoon
             if (interaction.ActiveTool == TerrainEditTool.SendVehicle && selected == (sendVehicleId, sendTruck))
             {
                 // Valid kinds of target glow: stacks always; mills and other stacks as destinations.
-                if (SendingProcessor && sendSource < 0) {
+                if ((SendingProcessor || SendingSkidder) && sendSource < 0) {
                     foreach (var site in logistics.Sites) o.Candidates.AddRange(site.Tiles);
                 } else {
                     foreach (var stack in logistics.Stacks) if (stack.Tile != sendSource) o.Candidates.Add(stack.Tile);
@@ -120,6 +132,13 @@ namespace ForesTycoon
                 o.Hover = hover;
                 o.HoverState = CheckPick(hover, out var reason);
                 hoverCheck = (hover, o.HoverState, reason);
+                if (SendingSkidder) {
+                    if (o.HoverState != OrderTargetState.Valid || SkidderPreview(hover) is not { } plan) return;
+                    o.Routes.Add((plan.Approach, ForwarderColour, true));
+                    if (plan.NewTrail.Length > 0) o.Routes.Add((plan.NewTrail, SelectionStyle.Sand, true));   // the way it will break in
+                    o.Candidates.Clear(); o.Candidates.Add(plan.Landing); o.Candidates.Add(plan.Stand);
+                    return;
+                }
                 Color colour = sendTruck ? TruckColour : SendMachine?.Kind == ForestMachineKind.Harvester ? ProcessorColour : ForwarderColour;
                 if (sendSource >= 0)
                 {
@@ -151,6 +170,9 @@ namespace ForesTycoon
                 o.Candidates.Add(drop);
                 var route = m.Site != null ? CachedRoute(m.Site.Tiles[0], drop, false, m) : m.Path;
                 if (route != null) o.Routes.Add((route, ProcessorColour, true));
+            } else if (m.Skidder && m.Site != null) {
+                o.Candidates.Add(m.Destination);
+                if (m.Crew.Stand >= 0 && CachedRoute(m.Crew.Stand, m.Destination, false, m) is { } haul) o.Routes.Add((haul, ForwarderColour, true));
             } else if (m.Source != null) {
                 var route = CachedRoute(m.Source.Tile, m.Destination, false, m);
                 if (route != null) o.Routes.Add((route, ForwarderColour, true));

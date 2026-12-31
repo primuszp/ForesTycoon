@@ -493,6 +493,10 @@ partial class SimulationWorld
                     {
                         var machine = Logistics.Machines.Find(m => m.Id == record.A);
                         if (machine == null) break;
+                        if (machine.Skidder) {
+                            foreach (int unit in Logistics.AssignSkidderWork(machine, record.B, result)) yield return unit;
+                            break;
+                        }
                         bool harvester = machine.Kind == ForestMachineKind.Harvester;
                         if (harvester && record.C > 0) {
                             int destination = record.C - 1;

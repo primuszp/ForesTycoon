@@ -25,8 +25,8 @@ internal sealed class TimberHaulDraft
             return;
         }
         var truck = logistics.Trucks.Find(t => t.Phase == TruckPhase.Parked && !t.Upkeep.ServiceBooked);
-        var forwarder = logistics.Machines.Find(m => m.Kind == ForestMachineKind.Forwarder && !m.Working && !m.Upkeep.ServiceBooked)
-            ?? logistics.Machines.Find(m => m.Kind == ForestMachineKind.Forwarder);
+        var forwarder = logistics.Machines.Find(m => m is { Kind: ForestMachineKind.Forwarder, Skidder: false } && !m.Working && !m.Upkeep.ServiceBooked)
+            ?? logistics.Machines.Find(m => m is { Kind: ForestMachineKind.Forwarder, Skidder: false });
         if (truck == null && forwarder == null && logistics.Trucks.Count > 0) truck = logistics.Trucks[0];
         // Zero is reserved for an explicitly selected direct order.
         Order = new(-1,0,-1,processor?.Id ?? -1, truck != null ? FleetVehicleType.Truck : FleetVehicleType.Forwarder,

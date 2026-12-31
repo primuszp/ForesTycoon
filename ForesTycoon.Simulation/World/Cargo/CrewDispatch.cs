@@ -17,7 +17,7 @@ partial class ForestryLogistics
 
     // A processor carrying straight to a mill has no stack and needs no crew behind it.
     private ForestMachine WorkingProcessor => Machines.Find(m => m.Kind == ForestMachineKind.Harvester && m.Target != null && !m.HomeRequested);
-    private ForestMachine FreeMachine(ForestMachineKind kind) => Machines.Find(m => m.Kind == kind && !m.Working && !m.HomeRequested && !m.Upkeep.Broken);
+    private ForestMachine FreeMachine(ForestMachineKind kind) => Machines.Find(m => m.Kind == kind && !m.Skidder && !m.Working && !m.HomeRequested && !m.Upkeep.Broken);
     private FleetTruck FreeTruck(TimberStack landing) => Trucks.Find(t => t.Phase == TruckPhase.Parked && t.Source == null && !t.Upkeep.Broken && (!t.Craneless || landing.Loader));
 
     /// <summary>A marked felling no processor works for: the estate offers it a crew. Further crews are sent from the fleet list.</summary>

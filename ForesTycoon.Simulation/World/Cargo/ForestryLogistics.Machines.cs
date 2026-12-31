@@ -14,17 +14,19 @@ namespace ForesTycoon
     /// </summary>
     internal sealed class ForestMachine
     {
-        internal const float ForwarderCapacity = 14f, SkidderCapacity = 2.5f; // four logs
+        internal const float ForwarderCapacity = 14f, SkidderCapacity = 7f;
         /// <summary>What the processor carries in its grapple and bunk between felling and the stack, m³.</summary>
         internal const float ProcessorCapacity = 3f;
         internal int Id;
         internal ForestMachineKind Kind;
-        /// <summary>A skidding tractor: works as a forwarder, with a small dragged load and a cheap hour.</summary>
+        /// <summary>A cable skidder: its crew fells in a marked stand, and it winches whole stems in and drags them to the landing.</summary>
         internal bool Skidder;
         private double HandlingPace => Skidder ? Tuning[Tune.SkidderHandling] : 1;
         internal string Name => Kind == ForestMachineKind.Harvester ? "Processzor" : Skidder ? "Vonszoló" : "Forwarder";
         /// <summary>Processor: the site it fells. Null while at (or on the way to) its depot.</summary>
         internal HarvestSite Site;
+        /// <summary>The people of a skidder; null on the other machines.</summary>
+        internal SkidderCrew Crew;
         // Zero retains the original stack-only order, which can use any designated timber.
         internal TimberHaulOrder Haul;
         internal int SourceCompartment => Target != null && Target.Id == Haul?.StackId ? Haul.Compartment : 0;
@@ -167,7 +169,7 @@ namespace ForesTycoon
         }
         internal bool InYard => AtHome || Home != null && State == ForestMachineState.Driving && PathPosition == 0 && Path[0] == Home.TileId;
         internal bool AtHome => Home != null && State == ForestMachineState.Parked && Tile == Home.TileId;
-        internal bool Working => Source != null || (Kind == ForestMachineKind.Harvester && (Target != null || Destination >= 0));
+        internal bool Working => Source != null || Skidder && Site != null || (Kind == ForestMachineKind.Harvester && (Target != null || Destination >= 0));
     }
 
     /// <summary>
@@ -413,6 +415,7 @@ namespace ForesTycoon
             StowGrapple(machine);
             machine.ProcessorStem = null;
             machine.Site = null; machine.Source = null; machine.Target = null; machine.Destination = -1; machine.HomeRequested = false;
+            machine.Crew?.Clear();
         }
 
         private static int OrderOrigin(ForestMachine machine) => machine.Path[Math.Clamp((int)Math.Ceiling(machine.PathPosition), 0, machine.Path.Length - 1)];
@@ -442,7 +445,7 @@ namespace ForesTycoon
             }
             foreach (var machine in Machines) {
                 yield return 1;
-                int tile = machine.Kind == ForestMachineKind.Harvester ? machine.Target?.Tile ?? -1 : machine.Source != null ? machine.Destination : -1;
+                int tile = machine.Kind == ForestMachineKind.Harvester ? machine.Target?.Tile ?? -1 : machine.Source != null || machine.Skidder ? machine.Destination : -1;
                 if (tile >= 0) Add(tile, new(Machine: machine));
             }
             foreach (var truck in Trucks) {
@@ -478,6 +481,7 @@ namespace ForesTycoon
                             if (machine.Target == current && !(holdsWood && OutOfSeason(machine)) && machine.Rule("supply.active", reachable: machine.HasWork) >= .5) { result.Value = true; yield break; }
                             continue;
                         }
+                        if (machine.Skidder && machine.Site != null && machine.Destination == current.Tile) { result.Value = true; yield break; }
                         if (machine.Destination != current.Tile || machine.Source == null) continue;
                         source = machine.Source;
                         if (machine.Rule("supply.active", reachable: machine.HasWork) >= .5) { result.Value = true; yield break; }
@@ -550,9 +554,14 @@ namespace ForesTycoon
                         }
                         foreach (int unit in UpdateProcessorWork(machine, pace, access)) yield return unit;
                     }
+                    else if (running && machine.Skidder && machine.Site != null) {
+                        foreach (int unit in UpdateSkidderWork(machine, pace)) yield return unit;
+                    }
                     else if (running && machine.Working) {
                         foreach (int unit in UpdateForwarderWork(machine, pace, supply)) yield return unit;
                     }
+                    if (machine.Crew != null && machine.Site != null && (running || machine.Upkeep.Broken))
+                        foreach (int unit in UpdateCrewWork(machine, dt)) yield return unit;
                     if (!machine.AtHome && machine.Kinematics is { } rig) {
                         if (!running || machine.Standing || machine.State != ForestMachineState.Driving) machine.SteeringDriver.Stop();
                         double mass = machine.Rule("machine.mass", dt) + machine.LogTransferVolume * Tuning[Tune.TimberDensity];
@@ -574,7 +583,7 @@ namespace ForesTycoon
                 (ulong)machine.Id, new(dt, machine.Cargo, (int)machine.State, machine.Working, machine.Upkeep.Broken)) ?? BehaviorAction.Autonomous;
             machine.Control = control;
             // Time costs while the machine moves or handles timber; waiting for the rest of the crew is free.
-            if (machine.State != ForestMachineState.Parked && !machine.Upkeep.Broken)
+            if ((machine.State != ForestMachineState.Parked || machine.Crew?.Busy == true) && !machine.Upkeep.Broken)
                 MachineCost(machine, dt * Tuning[machine.Skidder ? Tune.SkidderHourCost : machine.Kind == ForestMachineKind.Harvester ? Tune.ProcessorHourCost : Tune.ForwarderHourCost]);
             if (machine.Rule("control.home", dt) >= .5) SendHome(machine);
             bool wait = machine.Rule("control.allow", dt) < .5;
@@ -718,6 +727,7 @@ namespace ForesTycoon
                         Math.Abs(machine.Kinematics?.Steer ?? 0) > .3)
                         segmentSpeed = Math.Min(segmentSpeed, 5 / TileMetres);
                 }
+                if (machine.Crew is { Backing: true } people && machine.Path[^1] == people.Stand) segmentSpeed = Math.Min(segmentSpeed, BackingSpeed / TileMetres);
                 double grip = 1 - (machine.Kinematics?.DriveSlip ?? 0);
                 segmentSpeed *= grip;
                 if (machine.InYard && ParkingBay(machine) >= 0 && !machine.Home.Manoeuvre(dt, false, machine: machine.Id)) {
@@ -785,7 +795,8 @@ namespace ForesTycoon
                 if (travel <= 0) { machine.Standing = true; yield break; }
                 // Turn round where the whole swing is free of water, trees and other rigs; until then back out, as the driver would.
                 double outbound = Math.Atan2(end.Y - start.Y, end.X - start.X);
-                bool turns = machine.PathPosition == segment && (segment == 0 ||
+                bool backing = machine.Crew is { Backing: true } crew && machine.Path[^1] == crew.Stand;
+                bool turns = !backing && machine.PathPosition == segment && (segment == 0 ||
                     segment < machine.Path.Length - 4 && !terrain.IsRoadTile(machine.Path[segment]));
                 int side = 0;
                 if (turns && !machine.InYard && !machine.Kinematics.Turning && machine.Kinematics.NeedsTurn(outbound))

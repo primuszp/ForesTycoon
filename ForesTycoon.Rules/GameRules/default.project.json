@@ -258,11 +258,12 @@
     "ProcessorHourCost": 0.3,
     "ForwarderHourCost": 0.2,
     "TruckHourCost": 0.15,
-    "SkidderCapacity": 2.5,
+    "SkidderCapacity": 7,
     "DepotPrice": 4000,
     "ParkingPrice": 1500,
     "SkidderHandling": 1,
-    "SkidderHourCost": 0.1,
+    "SkidderRope": 45,
+    "SkidderHourCost": 0.15,
     "SkidderPrice": 3000,
     "TimberSway": 1,
     "TimberSwayDamping": 0.8,
@@ -35298,6 +35299,28 @@
         "id": "default.world.tuning.SkidderHandling",
         "name": "SkidderHandling",
         "hook": "tuning.SkidderHandling",
+        "kind": "world",
+        "objectId": null,
+        "output": "native",
+        "nodes": [
+          {
+            "id": "native",
+            "name": "Be\u00E9p\u00EDtett eredm\u00E9ny",
+            "operation": "Native",
+            "value": 0,
+            "key": "",
+            "a": "",
+            "b": "",
+            "c": "",
+            "x": 30,
+            "y": 60
+          }
+        ]
+      },
+      {
+        "id": "default.world.tuning.SkidderRope",
+        "name": "SkidderRope",
+        "hook": "tuning.SkidderRope",
         "kind": "world",
         "objectId": null,
         "output": "native",

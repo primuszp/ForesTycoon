@@ -677,7 +677,8 @@ namespace ForesTycoon
         private int sendVehicleId = -1, sendSource = -1;
         private bool sendTruck;
         private bool SendingProcessor => SendMachine?.Kind == ForestMachineKind.Harvester;
-        internal string SendHint => sendVehicleId < 0 ? "" : sendSource < 0
+        private bool SendingSkidder => SendMachine?.Skidder == true;
+        internal string SendHint => sendVehicleId < 0 ? "" : SendingSkidder ? "Válaszd ki a jelölt vágást: a brigád kitermeli, és a rakodóra hordja." : sendSource < 0
             ? SendingProcessor ? "1/2 · Válaszd ki a kijelölt vágásterületet." : "1/2 · Válaszd ki a rakodót, ahonnan felveszi a fát."
             : SendingProcessor ? "2/2 · Válaszd ki a fogadó sarangot vagy üzemet." : "2/2 · Válaszd ki a lerakás helyét vagy az üzemet.";
 
@@ -697,8 +698,9 @@ namespace ForesTycoon
             if (state == OrderTargetState.Pending) return;
             if (state == OrderTargetState.Invalid) { ShowToast(string.IsNullOrEmpty(reason) ? "Ide nem küldhető." : reason, HudTheme.Bad, tile); return; }
             hoverCheck = (-1, OrderTargetState.Pending, null);
-            if (sendSource < 0) { sendSource = tile; ShowToast(SendHint, HudTheme.Info); return; }
-            world.QueueSendVehicle(sendVehicleId, sendSource, tile, sendTruck);
+            if (SendingSkidder) sendSource = tile;   // the game chooses its landing
+            else if (sendSource < 0) { sendSource = tile; ShowToast(SendHint, HudTheme.Info); return; }
+            world.QueueSendVehicle(sendVehicleId, sendSource, SendingSkidder ? -1 : tile, sendTruck);
             ShowToast("Megbízás kiadva.", HudTheme.Good, tile);
             Confirm(tile);
             SelectTool(TerrainEditTool.Inspect);
@@ -772,6 +774,7 @@ namespace ForesTycoon
                 ? (home ? ParkingStatus(machine.Home, world.Logistics.ParkingBay(machine)) : machine.State == ForestMachineState.Driving ? "hazafelé tart" : "vár")
                 : machine.State switch
                 {
+                    _ when machine.Site != null && machine.Skidder => MachineWaitReason(machine) ?? (machine.HomeRequested ? "hazahívva" : ForestryLogistics.SkidderStatus(machine)),
                     ForestMachineState.Driving when machine.PathBlocked => MachineWaitReason(machine),
                     ForestMachineState.Driving => machine.HomeRequested ? "hazahívva" : machine.Cargo > 0.01f ? "visz a célhoz" : processor ? "úton a fához" : "úton a saranghoz",
                     ForestMachineState.Felling => "dönt és darabol",
@@ -785,7 +788,7 @@ namespace ForesTycoon
             if (machine.Cargo > 0.01f)
                 ImGui.ProgressBar(machine.CargoFill, new NVec2(-1, ImGui.GetTextLineHeight()), $"{HudTheme.Timber(machine.Cargo)} / {machine.Capacity:F0} m³");
             string origin = machine.Site is { } site ? $"Vágás #{site.Tiles[0]}" : "Kijelölt fák";
-            string order = processor
+            string order = machine.Skidder && machine.Site != null ? $"{origin} → {DestinationName(machine.Destination)}" : processor
                 ? (machine.Target != null ? $"{origin} → {world.Logistics.StackName(machine.Target)}" : machine.Destination >= 0 ? $"{origin} → {DestinationName(machine.Destination)}" : "")
                 : (machine.Source != null ? $"Sarang #{machine.Source.Id} → {DestinationName(machine.Destination)}" : "");
             PlainText.Disabled((order.Length > 0 ? order + " · " : "") + $"{machine.FuelUsed:F0} l gázolaj");
@@ -887,6 +890,7 @@ namespace ForesTycoon
         {
             if (!machine.Working) return null;
             var logistics = world.Logistics;
+            if (machine.Skidder && machine.Site != null) return SkidderWaitReason(machine);
             if (machine.PathBlocked)
                 return machine.State == ForestMachineState.Driving ? "vár: megszakadt előtte a nyom vagy az út"
                     : machine.Kind == ForestMachineKind.Harvester ? (machine.Target != null ? $"vár: nem jut vissza a #{machine.Target.Id} sarangjához" : "vár: nem jut el az üzemhez")
@@ -905,6 +909,13 @@ namespace ForesTycoon
             if (machine.Source.Available(machine.DestinationGrade) > 0) return "vár";
             return machine.SourceFed ? $"vár, amíg gyűlik a fa a #{machine.Source.Id} sarangon"
                 : $"vár: a #{machine.Source.Id} sarangra nem hord fát senki";
+        }
+
+        private string SkidderWaitReason(ForestMachine machine)
+        {
+            if (machine.PathBlocked) return machine.State == ForestMachineState.Driving ? "vár: megszakadt előtte a nyom vagy az út"
+                : machine.Cargo > .01f ? $"vár: nincs járható út ide: {DestinationName(machine.Destination)}" : "vár: nincs járható nyom a vágásig";
+            return world.Logistics.SkidderWait(machine);
         }
 
         /// <summary>The month the marked trees may next be cut, while no marked site is in season; null when felling is open.</summary>

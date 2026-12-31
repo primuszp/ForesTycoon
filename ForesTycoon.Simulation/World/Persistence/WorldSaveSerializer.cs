@@ -26,7 +26,7 @@ namespace ForesTycoon
             if (source == null) throw new ArgumentNullException(nameof(source));
             WorldSaveData save = JsonSerializer.Deserialize<WorldSaveData>(source, Options)
                 ?? throw new InvalidDataException("The save file is empty or invalid.");
-            if ((save.Version, save.RuntimeRulesVersion) is (20, "forestycoon-simulation/2026-12-19.1") or (21, "forestycoon-simulation/2026-12-27.1") or (21, "forestycoon-simulation/2026-12-28.1")) {
+            if ((save.Version, save.RuntimeRulesVersion) is (20, "forestycoon-simulation/2026-12-19.1") or (21, "forestycoon-simulation/2026-12-27.1") or (21, "forestycoon-simulation/2026-12-28.1") or (21, "forestycoon-simulation/2026-12-28.2")) {
                 if (!importLegacyJournal && (save.Checkpoint == null || save.Checkpoint.Tick != save.Tick))
                     throw new NotSupportedException("A régi parancsnapló külön importálható a --import-legacy-save paranccsal. Az új szabályok miatt az eredmény eltérhet.");
                 save = new WorldSaveData {

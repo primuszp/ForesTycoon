@@ -297,7 +297,7 @@ namespace ForesTycoon
                 Trucks.Add(new FleetTruck { Id = id, Craneless = type == FleetVehicleType.Semi, Home = depot, Upkeep = new VehicleUpkeep((uint)id * 2246822519u + 1) });
             } else {
                 int id = nextMachineId++;
-                Machines.Add(new ForestMachine { Id = id, Kind = type == FleetVehicleType.Processor ? ForestMachineKind.Harvester : ForestMachineKind.Forwarder, Skidder = type == FleetVehicleType.Skidder,
+                Machines.Add(new ForestMachine { Id = id, Kind = type == FleetVehicleType.Processor ? ForestMachineKind.Harvester : ForestMachineKind.Forwarder, Skidder = type == FleetVehicleType.Skidder, Crew = type == FleetVehicleType.Skidder ? new() : null,
                     Home = depot, Path = new[] { depot.TileId }, Upkeep = new VehicleUpkeep((uint)id * 2654435761u), TuningSource = this });
             }
         }
