@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace ForesTycoon;
 
-/// <summary>One order for a marked felling: the game picks a free processor, a landing, a free truck and the nearest mill.</summary>
+/// <summary>One order for a marked felling: the game picks a free processor or skidder, a landing, a free truck and the nearest mill.</summary>
 internal sealed record DispatchCrewCommand(int Tile) : IWorldCommand
 {
     public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.DispatchCrew, Tile, 0, 0, 0, false);
@@ -21,10 +21,13 @@ partial class ForestryLogistics
     private FleetTruck FreeTruck(TimberStack landing) => Trucks.Find(t => t.Phase == TruckPhase.Parked && t.Source == null && !t.Upkeep.Broken && (!t.Craneless || landing.Loader));
 
     /// <summary>A marked felling no processor works for: the estate offers it a crew. Further crews are sent from the fleet list.</summary>
-    internal bool AwaitsCrew(HarvestSite site) => WorkingProcessor == null && site.Tiles.Any(t => DesignatedTimber(t) > 0);
+    internal bool AwaitsCrew(HarvestSite site) => WorkingProcessor == null && !Machines.Exists(m => m.Skidder && m.Site == site) && site.Tiles.Any(t => DesignatedTimber(t) > 0);
 
     /// <summary>The crew went out while every truck was busy, and one stands free now: the same order sends it.</summary>
-    internal bool LandingAwaitsTruck => CrewLanding is { } landing && FreeTruck(landing) != null && !Carried(landing) && Mills.Exists(TakesTimber);
+    internal bool LandingAwaitsTruck => WaitingLanding != null && Mills.Exists(TakesTimber);
+    private TimberStack WaitingLanding => Machines.Where(m => m.Skidder && m.Site != null).Select(m => StackAt(m.Destination)).Prepend(CrewLanding)
+        .FirstOrDefault(landing => landing != null && FreeTruck(landing) != null && !Carried(landing));
+    private ForestMachine FreeSkidder => Machines.Find(m => m.Skidder && !m.Working && !m.HomeRequested && !m.Upkeep.Broken);
     private ForestMachine FreeForwarder => FreeMachine(ForestMachineKind.Forwarder);
     /// <summary>The processor piles beside a trail, nothing clears the pile, and a forwarder stands free: the same order sends it.</summary>
     internal bool PileAwaitsForwarder => WorkingProcessor?.Target is { } pile && IsForestPile(pile) && !Carried(pile) && FreeForwarder != null;
@@ -49,7 +52,7 @@ partial class ForestryLogistics
             yield break;
         }
         if (LandingAwaitsTruck) {
-            var waitingLanding = CrewLanding;
+            var waitingLanding = WaitingLanding;
             foreach (int unit in SendCrewTruckWork(waitingLanding, carrier)) yield return unit;
             Status = $"#{waitingLanding.Id} sarang · {carrier.Value}.";
             yield break;
@@ -58,7 +61,17 @@ partial class ForestryLogistics
         if (site == null && CompartmentAt(tile) is { } parcel) site = Sites.Find(s => s.CompartmentNumber == parcel.Number);
         if (site == null) { Status = "Itt nincs kijelölt kitermelés."; yield break; }
         var processor = FreeMachine(ForestMachineKind.Harvester);
-        if (processor == null) { Status = "Nincs szabad processzor a gépudvaron: vegyél egyet a telephelyen, vagy várd meg, amíg a másik munka véget ér."; yield break; }
+        if (processor == null) {
+            var skidder = FreeSkidder;
+            if (skidder == null) { Status = "Nincs szabad processzor vagy vonszoló a gépudvaron: vegyél egyet a telephelyen, vagy várd meg, amíg a másik munka véget ér."; yield break; }
+            var away = new WorkResult<bool>();
+            foreach (int unit in AssignSkidderWork(skidder, site.Tiles[0], away)) yield return unit;
+            if (!away.Value) yield break;
+            var upper = StackAt(skidder.Destination);
+            foreach (int unit in SendCrewTruckWork(upper, carrier)) yield return unit;
+            Status = $"Brigád kiküldve · #{skidder.Id} vonszoló → {StackName(upper)} · {carrier.Value}.";
+            yield break;
+        }
         int centre = site.Tiles[site.Tiles.Length / 2];
         double Distance(int other) => terrain.TryGetTileCenter(centre, out var a) && terrain.TryGetTileCenter(other, out var b) ? (b - a).Length : double.MaxValue;
         var stack = Stacks.Where(s => Distance(s.Tile) <= CrewLandingReach * terrain.TileWidth).MinBy(s => Distance(s.Tile));

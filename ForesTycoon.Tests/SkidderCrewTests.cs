@@ -132,7 +132,7 @@ public sealed class SkidderCrewTests
         Assert.Empty(plan.NewTrail);
         Assert.True(s.Map.IsSkidTrail(plan.Stand));
         Assert.True(plan.NewLanding && s.Logistics.IsRoadLanding(plan.Landing));
-        Assert.InRange(plan.Landing / Side, 9, 13);   // where the trail meets the road
+        Assert.InRange(plan.Landing / Side, 7, 15);   // near where the trail meets the road
         Assert.Equal(plan.Stand, plan.Approach[^1]);
     }
 
@@ -493,5 +493,114 @@ public sealed class SkidderCrewTests
         }
         Assert.True(saves > 15, $"{saves} different moments");
         Assert.Contains(seen, x => x.Item1 == SkidderPhase.Unhook);
+    }
+
+    [Fact]
+    public void EveryTaskOfEveryRoleHasAClip()
+    {
+        var tasks = new Dictionary<CrewRole, CrewTask[]> {
+            [CrewRole.Faller] = [CrewTask.Idle, CrewTask.Walk, CrewTask.Fell, CrewTask.StandClear, CrewTask.Limb],
+            [CrewRole.Choker] = [CrewTask.Idle, CrewTask.Walk, CrewTask.HaulRope, CrewTask.Choke],
+            [CrewRole.Bucker] = [CrewTask.Idle, CrewTask.Walk, CrewTask.Unhook, CrewTask.Buck] };
+        foreach (var (role, all) in tasks) {
+            var model = AnimatedGlbModel.Load(ContentFiles.Find("Assets/Models/" + CrewRenderer.FileOf(role)));
+            Assert.Contains(model.Nodes, n => n.Name == "handR");
+            foreach (var task in all) foreach (bool moving in new[] { true, false })
+                Assert.True(model.Clips.ContainsKey(CrewRenderer.ClipOf(role, task, moving).Clip), $"{role} {task}");
+        }
+    }
+
+    private static Scene Second(Scene s)
+    {
+        s.Logistics.AddFleetVehicle(s.Logistics.Depots[0], FleetVehicleType.Skidder);
+        return s with { Skidder = s.Logistics.Machines[^1] };
+    }
+
+    private static bool InTrail(Scene s) => s.Map.IsSkidTrail(s.Skidder.Tile);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TwoSkiddersShareAStand(bool trail)
+    {
+        int[] large = [.. from u in Enumerable.Range(9, 5) from v in Enumerable.Range(10, 5) select Tile(u, v)];
+        var s = Build(trail, stand: large);
+        double wood = AllWood(s);
+        Assert.True(Send(s, Tile(11, 12)), s.Logistics.Status);
+        var other = Second(s);
+        Assert.True(Send(other, Tile(11, 12)), s.Logistics.Status);
+        double lane = AllWood(s) - wood;
+        bool first = false, second = false; int waited = 0;
+        for (int i = 0; i < 20000 * 30 && (s.Skidder.Working || other.Skidder.Working || !s.Skidder.AtHome || !other.Skidder.AtHome); i++) {
+            Step(s);
+            first |= s.Skidder.Cargo > 1; second |= other.Skidder.Cargo > 1;
+            if (i % 30 != 0) continue;
+            if (s.Logistics.SkidderWait(other.Skidder)?.Contains("másik vonszoló") == true && waited++ == 0) {
+                var copy = Build(trail, stand: large);
+                copy.Logistics.Restore(JsonSerializer.Deserialize<LogisticsCheckpoint>(Saved(s)));
+                Assert.Equal(Saved(s), Saved(copy));
+            }
+            Assert.False(InTrail(s) && InTrail(other), Where(s) + " || " + Where(other));
+            Assert.Empty(s.Crew.Choked.Select(c => c.Id).Intersect(other.Crew.Choked.Select(c => c.Id)));
+            Assert.True(s.Crew.Faller.Stem == 0 || s.Crew.Faller.Stem != other.Crew.Faller.Stem);
+        }
+        Assert.True(s.Skidder.AtHome && other.Skidder.AtHome, Where(s) + " || " + Where(other));
+        Assert.True(first && second && waited > 0);
+        Assert.Equal(0, s.Logistics.Sites.Sum(x => (double)s.Logistics.Volume(x)), 1);
+        Assert.InRange(s.Logistics.Stacks.Sum(x => x.StoredVolume) - wood - lane, -.1, .1);
+    }
+
+    [Fact]
+    public void ABrokenSkidderLeavesTwoLoadsAtMost()
+    {
+        int[] large = [.. from u in Enumerable.Range(9, 5) from v in Enumerable.Range(10, 5) select Tile(u, v)];
+        var s = Build(trail: true, stand: large);
+        Assert.True(Send(s, Tile(11, 12)), s.Logistics.Status);
+        Assert.True(RunUntil(s, 200, () => s.Crew.Phase == SkidderPhase.AwaitStems), Where(s));
+        (s.Skidder.Upkeep.Broken, s.Skidder.Upkeep.RepairLeft) = (true, 1e6f);
+        Run(s, 2500);
+        Assert.True(s.Skidder.Upkeep.Broken);
+        double ready = s.Logistics.ReadyStems(s.Skidder, Timber(s)).Sum(t => (double)t.Volume);
+        Assert.InRange(ready, 7, 14 + 6);
+        Assert.Equal(CrewTask.Idle, s.Crew.Faller.Task);
+    }
+
+    [Fact]
+    public void AnotherMachineTakingTheStemsDoesNotStopIt()
+    {
+        var s = Build(trail: true);
+        Assert.True(Send(s, Stand[4]), s.Logistics.Status);
+        Assert.True(RunUntil(s, 900, () => s.Crew.Phase == SkidderPhase.Choke), Where(s));
+        foreach (var stem in s.Crew.Choked)
+            SimulationWork.Complete(s.Forest.ExtractTimberWork(stem.Tile, 1000, new WorkResult<float>(), target: stem.Id));
+        Assert.True(RunUntil(s, 900, () => s.Skidder.Cargo > 1), Where(s));
+    }
+
+    [Fact]
+    public void ANewLandingLeavesAStraightRunAndKeepsOffTheYards()
+    {
+        var s = Build(trail: true);
+        var plan = Plan(s, Stand[4]);
+        Assert.True(plan.NewLanding);
+        Assert.InRange(Math.Abs(plan.Landing / Side - 11), 3, 5);
+        Span<int> beside = stackalloc int[4];
+        foreach (int next in beside[..s.Map.GetTileNeighbours(plan.Landing, beside)]) Assert.False(s.Map.IsBuildingTile(next));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(10)]
+    public void TheEstimateMatchesWhatTheCrewReallyCosts(int tiles)
+    {
+        int[] stand = [.. from u in Enumerable.Range(10, 3) from v in Enumerable.Range(Road + tiles - 1, 3) select Tile(u, v)];
+        // Repairs come on top of the estimate, as with the other machines.
+        var s = Build(trail: false, stand: stand, tuning: new() { ["WearPerSecond"] = 0 });
+        s.Map.MarkSkidTrailPath(Tile(11, Road), Tile(11, Road + tiles));
+        double cost = 0;
+        s.Logistics.FleetCostBooked += (kind, booked) => { if (kind != null) cost += booked; };
+        Assert.True(Send(s, Tile(11, Road + tiles)), s.Logistics.Status);
+        double wood = s.Logistics.Volume(s.Site);
+        Assert.True(RunUntil(s, 9000, () => !s.Skidder.Working), Where(s));
+        Assert.InRange(HaulEconomics.Skidder(s.Logistics.Tuning, tiles) / (cost / wood), .75, 1.25);
     }
 }

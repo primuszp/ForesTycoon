@@ -75,7 +75,8 @@ internal sealed partial class VehicleGeometryView
         return (kind, driving) switch {
             (MotionTrial.FireEngine, _) => [Tune.FireTruckSpeed, Tune.FireTruckWater],
             (MotionTrial.Car, _) => [Tune.ForesterSpeed],
-            (MotionTrial.Skidder, _) => [Tune.SkidderCapacity, Tune.ForwarderSpeed, Tune.ForwarderLoadedSpeed, Tune.TimberDensity, Tune.ForwarderMaxSteer],
+            (MotionTrial.Skidder, false) => [Tune.SkidderHandling, Tune.SkidderCapacity, Tune.SkidderRope],
+            (MotionTrial.Skidder, true) => [Tune.SkidderCapacity, Tune.ForwarderSpeed, Tune.ForwarderLoadedSpeed, Tune.TimberDensity, Tune.ForwarderMaxSteer],
             (MotionTrial.Tipper, _) => [Tune.Power, Tune.MaxTractiveForce, Tune.EmptyMass, Tune.Braking],
             (MotionTrial.Dozer, _) => [],
             (MotionTrial.Truck, true) when motion == TrialMotion.Slope => new[] { Tune.Power, Tune.MaxTractiveForce, Tune.Braking, Tune.EmptyMass, Tune.TimberDensity, Tune.TruckMaxSteer },

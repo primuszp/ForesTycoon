@@ -124,4 +124,25 @@ public class WinchLoadTests
         load.Advance(time + 60.1, new(40, 0, High), new(39.6f, 0, 0), Vector3.UnitX, [], null, 0, (_, _) => 0, NoPile, Matrix4.Identity);
         Assert.Empty(load.Stems); Assert.Null(load.Free);
     }
+
+    [Fact]
+    public void ALongStemReachesThePlateAndAStandingTrunkLetsItPass()
+    {
+        var load = new WinchLoad(); var ahead = Vector3.UnitX; Vector3 plate = default, anchor = new(.4f, 0, High);
+        // 22 m of oak, 40 m behind the winch, and a tree close to its way.
+        var trunks = new List<(Vector2 At, float Radius)> { (new(-20, .1f), .2f) };
+        float deepest = 0;
+        double time = 0;
+        for (; time < 45; time += 1d / 30) {
+            float reel = (float)Math.Clamp((time - 1) / 38, 0, 1);
+            load.Advance(time, anchor, plate, ahead, [new(7, 0, .5f, new(-40, 0, .25f), new(-62, 0, .1f), WinchLoad.Carry, reel) { Taper = .4f }], null, 0, (_, _) => 0, NoPile, Matrix4.Identity, trunks);
+            var s = Assert.Single(load.Stems);
+            for (int i = 0; i <= 40; i++) deepest = Math.Max(deepest, .2f + s.Thick(i / 40f) - (s.At(i / 40f).Xy - trunks[0].At).Length);
+        }
+        var stem = load.Stems[0];
+        Assert.InRange((stem.A - stem.B).Length, 21.5f, 22.5f);
+        Assert.True((stem.At(stem.Tied) - anchor).Length < WinchLoad.Carry + .15f, $"still {(stem.At(stem.Tied) - anchor).Length:0.0} m out");
+        Assert.True(stem.A.X < .3f && stem.B.X < -18);
+        Assert.True(deepest < .05f, $"{deepest * 100:0} cm into the trunk");
+    }
 }

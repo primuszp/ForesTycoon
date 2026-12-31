@@ -20,8 +20,16 @@ internal static class ActorPresentationEvents
         VehicleTransportState.Loading => "truck.loading", VehicleTransportState.Unloading => "truck.unloading",
         _ => v.CurrentSpeed > .001 ? "truck.driving" : null
     };
+    /// <summary>The chain saw of a skidder's faller or bucker, heard where he works.</summary>
+    internal static ActorSoundSample? Sample(ForestMachine m, CrewMember man, TerrainMap map)
+    {
+        if (man.Task is not (CrewTask.Fell or CrewTask.Limb or CrewTask.Buck) || !map.TryGetTileCenter(m.Tile, out var point)) return null;
+        const float k = Engine.WorldScale.MetresToWorld;
+        return new((2L << 32) + m.Id * 4L + (int)man.Role, "harvester.felling", new((float)man.At.X * k, (float)man.At.Y * k, point.Z));
+    }
     internal static ActorSoundSample? Sample(ForestMachine m, TerrainMap map)
     {
+        if (m.Crew?.Phase == SkidderPhase.Winch && !m.Upkeep.Broken) return m.Kinematics == null || !map.TryGetTileCenter(m.Tile, out var there) ? null : new(m.Id, "forwarder.loading", there, m.LogContacts);
         string key = Machine(m.Kind, m.ApproachingStem ? ForestMachineState.Driving : m.State, m.Upkeep.Broken);
         if (key == null || !map.TryGetTileCenter(m.Tile, out var point)) return null;
         if (m.Kinematics != null) { var axle = m.Kinematics.Units[0].Axle; point.X = (float)axle.X * Engine.WorldScale.MetresToWorld; point.Y = (float)axle.Y * Engine.WorldScale.MetresToWorld; }

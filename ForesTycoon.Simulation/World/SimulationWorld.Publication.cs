@@ -7,6 +7,7 @@ partial class SimulationWorld
 {
     private readonly List<(RigPresentation Target, RigPresentationSample Sample)> motion = new();
     private readonly List<(WorkAnimationPresentation Target, WorkAnimationSample Sample, CutLog[] Pieces)> workAnimations = new();
+    private readonly List<(Presented<SkidderView> Target, SkidderView View)> crews = new();
     private readonly record struct CoverageVersion(ulong Network, ulong Wear, int Depots, int Parcels, int Boundaries, double Reach, double Minimum);
     private ref CoverageVersion? publishedCoverage => ref state.PublishedCoverage;
 
@@ -38,6 +39,10 @@ partial class SimulationWorld
             foreach (var m in Logistics.Machines) {
                 if (ActorPresentationEvents.Sample(m, map) is { } sound) (machineSounds ??= new()).Add(sound);
                 workAnimations.Add((m.WorkPresentation, WorkAnimationSample.Capture(m, Logistics), m.Pieces));
+                if (m.Crew != null) {
+                    crews.Add((m.Crew.Presentation, Logistics.CaptureCrew(m)));
+                    foreach (var man in m.Crew.Members) if (ActorPresentationEvents.Sample(m, man, map) is { } saw) (machineSounds ??= new()).Add(saw);
+                }
                 if (m.Kinematics != null) motion.Add((m.Presentation, new(m.Kinematics.CapturePresentation(), (m.State == ForestMachineState.Driving || m.ApproachingStem) && !m.Upkeep.Broken)));
                 yield return 1;
             }
@@ -54,12 +59,14 @@ partial class SimulationWorld
             foreach (var v in vehicles.Vehicles) v.PublishTraffic();
             foreach (var animal in wildlife.Animals) animal.Presentation.Publish(new(animal.Position, animal.Yaw, animal.WalkTime, animal.Blend));
             Logistics.PublishMotion();
+            foreach (var item in crews) item.Target.Publish(item.View);
             foreach (var item in workAnimations) item.Target.Publish(item.Sample, item.Pieces);
             MachineSoundSnapshot = machineSounds ?? (IReadOnlyList<ActorSoundSample>)Array.Empty<ActorSoundSample>();
         }
         finally {
             motion.Clear();
             workAnimations.Clear();
+            crews.Clear();
         }
     }
 }

@@ -327,9 +327,8 @@ namespace ForesTycoon
             Param(hours, "Processzor hordása 10 csempén", Math.Round(HaulEconomics.Processor(tuning, 10), 1), "eFt/m³");
             Param(hours, "Forwarder kihordása 10 csempén", Math.Round(HaulEconomics.Forwarder(tuning, 10), 1), "eFt/m³");
             Param(hours, "Forwarder kihordása 30 csempén", Math.Round(HaulEconomics.Forwarder(tuning, 30), 1), "eFt/m³");
-            Param(hours, "Vonszoló olcsóbb a forwardernél eddig a távig", Math.Round(HaulEconomics.SkidderPaysUpToTiles(tuning), 1), "csempe");
-            Param(hours, "Vonszoló közelítése 5 csempén", Math.Round(HaulEconomics.Skidder(tuning, 5), 1), "eFt/m³");
-            Param(hours, "Vonszoló közelítése 30 csempén", Math.Round(HaulEconomics.Skidder(tuning, 30), 1), "eFt/m³");
+            Param(hours, "Vonszoló és brigádja 5 csempén, döntéssel és darabolással", Math.Round(HaulEconomics.Skidder(tuning, 5), 1), "eFt/m³");
+            Param(hours, "Vonszoló és brigádja 10 csempén, döntéssel és darabolással", Math.Round(HaulEconomics.Skidder(tuning, 10), 1), "eFt/m³");
             Param(hours, "Teherautó 30 csempén makadámon", Math.Round(HaulEconomics.Truck(tuning, 30, RoadSurface.Gravel), 1), "eFt/m³");
             Param(hours, "Kiszállítóút megtérül ennyi fa után", Math.Round(HaulEconomics.RoadPaysFromVolume(tuning, RoadPaving.Dirt)), "m³/csempe");
             Param(hours, "Makadámút megtérül ennyi fa után", Math.Round(HaulEconomics.RoadPaysFromVolume(tuning, RoadPaving.Macadam)), "m³/csempe");

@@ -36,14 +36,23 @@ internal sealed class CrewMember(CrewRole role)
 internal readonly record struct LyingStem(int Tile, ulong Id);
 
 /// <summary>Where a stem of the load lay when the winch took it, and which end the rope is round.</summary>
-internal readonly record struct RopedStem(ulong Id, PlanPoint Butt, PlanPoint Tip, bool TipFirst);
+internal readonly record struct RopedStem(ulong Id, PlanPoint Butt, PlanPoint Tip, bool TipFirst, float Diameter = .4f);
 
 /// <summary>A whole stem put down at the landing, sawn from its butt.</summary>
 internal readonly record struct LandedStem(CutLog[] Pieces, PlanPoint Butt, PlanPoint Tip);
 
+/// <summary>What a picture shows of one of the people.</summary>
+internal readonly record struct CrewPose(CrewTask Task, PlanPoint At, double Yaw, double Time, ulong Stem, int Tile, int Round);
+
+/// <summary>What a picture shows of a crew: published whole at the end of a tick, never changed afterwards.</summary>
+/// <param name="OnRopes">Stems the choker has hooked that still lie where they fell.</param>
+/// <param name="Laying">While the bucker lets go: where the stems still on the machine come to rest, in their order.</param>
+internal sealed record SkidderView(SkidderPhase Phase, double Winched, CrewPose[] People, RopedStem[] OnRopes, RopedStem[] Roped, LandedStem[] Laying, LandedStem[] Landed);
+
 /// <summary>The people and the present turn of a skidder. The machine drives; everything else is done by hand and winch.</summary>
 internal sealed class SkidderCrew
 {
+    internal readonly Presented<SkidderView> Presentation = new();
     internal SkidderPhase Phase;
     /// <summary>The trail tile the machine works from. The rope is measured from its middle, -1 without a job.</summary>
     internal int Stand = -1;

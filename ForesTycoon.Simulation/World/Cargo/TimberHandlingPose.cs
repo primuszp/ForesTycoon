@@ -175,6 +175,19 @@ internal readonly record struct TimberHandlingPose(Vector3 Contact, Vector3 Axis
     // Keep the head housing and the output side of the saw off the soil during feeding.
     internal static float FeedLift(float radius) => Math.Max(0, 1.05f * Scale - radius);
 
+    /// <summary>A tree felled by hand: it tips over its stump, faster and faster, and slides off it as it comes down.</summary>
+    internal static (Vector3 Butt, Vector3 Tip) Toppling(Vector3 stump, Vector3 groundButt, Vector3 groundTip, float progress)
+    {
+        progress = Math.Clamp(progress, 0, 1);
+        var delta = groundTip - groundButt;
+        float lying = MathF.Atan2(delta.Xy.Length, delta.Z), angle = lying * MathF.Pow(Math.Min(1, progress / .86f), 2.7f);
+        // It touches down, rocks once and lies still.
+        if (progress > .86f) angle -= .035f * MathF.Sin((progress - .86f) / .14f * MathF.PI) * (1 - progress) / .14f;
+        var butt = Vector3.Lerp(stump, groundButt, Ease((progress - .62f) / .24f));
+        var flat = delta.Xy.Normalized();
+        return (butt, butt + new Vector3(flat.X * MathF.Sin(angle), flat.Y * MathF.Sin(angle), MathF.Cos(angle)) * delta.Length);
+    }
+
     internal static (Vector3 Butt, Vector3 Tip) Falling(ProcessorStem stem, Vector3 groundButt, Vector3 groundTip, float radius)
     {
         float progress = (float)(1 - stem.FallRemaining / ProcessorStem.FallSeconds);

@@ -19,7 +19,7 @@ partial class ForestryLogistics
         switch (crew.Phase) {
             case SkidderPhase.ToStand:
                 if (machine.Tile != crew.Stand) {
-                    foreach (int unit in GoToStandWork(machine)) yield return unit;
+                    foreach (int unit in GoToStandWork(machine, dt)) yield return unit;
                     yield break;
                 }
                 machine.State = ForestMachineState.Parked;
@@ -91,7 +91,7 @@ partial class ForestryLogistics
             } else Status = $"{MachineName(machine)}: {timber.Sum(t => t.Volume):0} m³ bent marad, mert oda nem lehet nyomot nyitni.";
         }
         machine.State = ForestMachineState.Parked;
-        crew.NoTree = false; crew.Backing = false;
+        crew.NoTree = false; crew.Backing = false; machine.WorkTime = 0;
         if (stand.Value < 0) { crew.Exhausted = true; yield break; }
         crew.Stand = stand.Value; crew.Phase = SkidderPhase.ToStand;
     }
@@ -208,7 +208,7 @@ partial class ForestryLogistics
     {
         var crew = machine.Crew; var man = crew.Choker;
         // Another machine may have taken one before the rope was round it.
-        if (crew.Hooked < crew.Choked.Count && Find(crew.Choked[crew.Hooked]) == null) { crew.Choked.RemoveAt(crew.Hooked); man.Begin(CrewTask.Idle); }
+        while (crew.Hooked < crew.Choked.Count && Find(crew.Choked[crew.Hooked]) == null) { crew.Choked.RemoveAt(crew.Hooked); man.Begin(CrewTask.Idle); }
         if (crew.Choked.Count == 0) { man.Begin(CrewTask.Idle); crew.Phase = SkidderPhase.AwaitStems; yield break; }
         if (crew.Hooked < crew.Choked.Count) {
             var target = crew.Choked[crew.Hooked]; var stem = Find(target).Value;
@@ -287,7 +287,7 @@ partial class ForestryLogistics
         if (log is { } whole) CutLog.Feed(ref machine.Pieces, whole, grades);
         if (FollowedTreeId != 0 && stem.Id == FollowedTreeId) machine.FollowedTreeInLoad = stem.Id;
         var from = Fairlead(machine);
-        crew.Roped.Add(new(stem.Id, stem.At, stem.Tip, (stem.Tip - from).Length < (stem.At - from).Length));
+        crew.Roped.Add(new(stem.Id, stem.At, stem.Tip, (stem.Tip - from).Length < (stem.At - from).Length, log?.Tree.Dimensions.Diameter ?? .4f));
         crew.Choked.RemoveAt(0);
     }
 
@@ -311,15 +311,23 @@ partial class ForestryLogistics
     }
 
     /// <summary>Metres per second with the winch end first.</summary>
-    private const double BackingSpeed = 2.5;
+    internal const double BackingSpeed = 2.5;
 
     // It passes the mouth of the trail by one tile and reverses in from there. Where the road goes no further it drives in nose first.
-    private IEnumerable<int> GoToStandWork(ForestMachine machine)
+    private IEnumerable<int> GoToStandWork(ForestMachine machine, double dt)
     {
         var crew = machine.Crew; var path = new WorkResult<int[]>();
+        if (AwaitsTrail(machine) && (machine.WorkTime -= dt) > 0) yield break;
         foreach (int unit in FindPathWork(null, machine.Tile, t => t == crew.Stand, path, networkOnly: true, agent: machine)) yield return unit;
         if (path.Value is not { } way) { machine.State = ForestMachineState.Parked; machine.PathBlocked = true; yield break; }
         int mouth = Array.FindLastIndex(way, terrain.IsRoadTile);
+        // From its yard or from past the trail mouth it sets out only when no other skidder is in there: a loaded one has nowhere to give way.
+        if (mouth >= 0 && (crew.Backing || machine.AtHome || Beyond(way, mouth) < 0) && TrailTaken(machine, way.AsSpan(mouth + 1))) {
+            machine.State = ForestMachineState.Parked;
+            if ((machine.HomeRequested || crew.Next >= 0) && crew.Faller.Task == CrewTask.Aboard && crew.Choker.Task == CrewTask.Aboard) crew.Phase = SkidderPhase.Finished;
+            else machine.WorkTime = LookAgainSeconds;
+            yield break;
+        }
         if (!crew.Backing && mouth >= 0 && Beyond(way, mouth) is >= 0 and var past) {
             crew.Backing = true;
             Drive(machine, [.. way.AsSpan(0, mouth + 1), past], ForestMachineState.Parked);
@@ -327,6 +335,18 @@ partial class ForestryLogistics
         }
         crew.Backing |= mouth < 0 && machine.Kinematics != null;
         Drive(machine, way, ForestMachineState.Parked);
+    }
+
+    private static bool AwaitsTrail(ForestMachine machine) => machine.Crew.Phase == SkidderPhase.ToStand && machine.State == ForestMachineState.Parked && machine.WorkTime > 0;
+
+    private bool TrailTaken(ForestMachine machine, ReadOnlySpan<int> trail)
+    {
+        foreach (var other in Machines) {
+            if (other == machine || !other.Skidder || other.InYard || other.Path is not { Length: > 0 } path) continue;
+            bool bound = other.State == ForestMachineState.Driving && !terrain.IsRoadTile(path[^1]) && other.Crew?.Backing == true;
+            if ((bound || terrain.IsSkidTrail(other.Tile)) && trail.IndexOfAny(path) >= 0) return true;
+        }
+        return false;
     }
 
     private int Beyond(int[] way, int mouth)

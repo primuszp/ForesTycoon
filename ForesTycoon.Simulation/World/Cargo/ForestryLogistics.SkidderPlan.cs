@@ -137,18 +137,20 @@ partial class ForestryLogistics
         double reach = CrewLandingReach * TileMetres;
         var from = Middle(junction);
         double Distance(int tile) => (Middle(tile) - from).Length;
+        // Stems trail behind in line only after a straight run along the road: right at the trail mouth they would lie across it.
+        double Reached(int tile) => Distance(tile) + (stems ? Math.Max(0, 3.2 * TileMetres - Distance(tile)) * 4 : 0);
         var path = new WorkResult<int[]>();
-        foreach (var stack in Stacks.Where(s => !closed(s.Tile) && Distance(s.Tile) <= reach && IsRoadLanding(s.Tile)).OrderBy(s => Distance(s.Tile))) {
+        foreach (var stack in Stacks.Where(s => !closed(s.Tile) && Distance(s.Tile) <= reach && IsRoadLanding(s.Tile)).OrderBy(s => Reached(s.Tile))) {
             foreach (int unit in FindPathWork(null, junction, DestinationDocks(stack.Tile).Contains, path, networkOnly: true)) yield return unit;
             if (path.Value != null) { result.Value = (stack.Tile, false); yield break; }
         }
         double Cost(int tile) {
-            double cost = Distance(tile);
+            double cost = Reached(tile);
             if (!stems) return cost;
-            int wooded = 0;
+            int cramped = 0;
             Span<int> beside = stackalloc int[4];
-            foreach (int next in beside[..terrain.GetTileNeighbours(tile, beside)]) if (!terrain.IsNetworkTile(next) && forest.HasPhysicalObjects(next)) wooded++;
-            return cost + wooded * 2 * TileMetres;
+            foreach (int next in beside[..terrain.GetTileNeighbours(tile, beside)]) if (terrain.IsBuildingTile(next) || !terrain.IsNetworkTile(next) && forest.HasPhysicalObjects(next)) cramped++;
+            return cost + cramped * 2 * TileMetres;
         }
         foreach (bool clearing in stems ? new[] { false, true } : [false]) {
             var places = new List<(double Cost, int Tile)>();
@@ -232,7 +234,7 @@ partial class ForestryLogistics
         foreach (int unit in OpenTrailWork(plan.NewTrail, plan.Landing)) yield return unit;
         Release(machine);
         machine.Site = plan.Site; machine.Destination = plan.Landing;
-        machine.Crew.Stand = plan.Stand;
+        machine.Crew.Stand = plan.Stand; machine.WorkTime = 0;
         Restart(machine);
     }
 
@@ -255,6 +257,7 @@ partial class ForestryLogistics
     {
         if (LandingFull(machine) && (machine.State == ForestMachineState.Unloading || machine.Crew.Phase == SkidderPhase.ToLanding || machine.Crew.Landed.Count > 0))
             return "A rakodó megtelt, ürítésre vár";
+        if (AwaitsTrail(machine)) return "Vár: másik vonszoló jár a nyomon";
         if (machine.Crew is { Phase: SkidderPhase.AwaitStems, NoTree: true } && Tuning[Tune.SeasonalForestry] >= .5 && !CampOpen(machine.Site)) return "Idényen kívül szünetel";
         return null;
     }

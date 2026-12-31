@@ -41,7 +41,7 @@ public sealed class MotionTrialTests
         using var shipped = new MotionRules(RuleProject.CreateDefault());
         var clock = System.Diagnostics.Stopwatch.StartNew();
         using var trial = new MotionTrial(kind, Enum.Parse<TrialMotion>(motion), shipped);
-        Assert.True(trial.Duration is > .5 and < MotionTrial.Longest, $"{trial.Duration:0.0} s, {clock.ElapsedMilliseconds} ms");
+        Assert.True(trial.Duration > .5 && trial.Duration < MotionTrial.LongestOf(kind), $"{trial.Duration:0.0} s, {clock.ElapsedMilliseconds} ms");
         Assert.Empty(trial.Warnings);
         Assert.True(clock.Elapsed.TotalSeconds < 5, clock.Elapsed.ToString());
         Console.WriteLine($"{kind} {motion}: {trial.Duration:0.0} s, built in {clock.ElapsedMilliseconds} ms, steering {trial.Steering.DefaultIfEmpty().Min():0}..{trial.Steering.DefaultIfEmpty().Max():0}");
@@ -218,6 +218,25 @@ public sealed class MotionTrialTests
         double peak = trial.Steering.Max(x => Math.Abs(x));
         Assert.True(peak < trial.SteeringLimit * .99, $"peak {peak:F2}°, limit {trial.SteeringLimit:F2}°");
         Assert.Empty(trial.Warnings);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheSkidderTrialShowsTheCrewAtWork(bool loading)
+    {
+        var motion = loading ? TrialMotion.Loading : TrialMotion.Unloading;
+        using var rules = new MotionRules(RuleProject.CreateDefault());
+        using var trial = new MotionTrial(MotionTrial.Skidder, motion, rules);
+        var logistics = trial.World.Logistics; var machine = logistics.Machines.Single(m => m.Skidder);
+        Assert.Equal(motion == TrialMotion.Loading ? SkidderPhase.Choke : SkidderPhase.Unhook, machine.Crew.Phase);
+        bool full = machine.Cargo > 0; float stacked = logistics.Stacks.Sum(s => s.Volume);
+        var tasks = new HashSet<CrewTask>();
+        while (trial.Time < trial.Duration) { trial.Advance(MotionTrial.Step); foreach (var man in machine.Crew.Members) tasks.Add(man.Task); }
+        Assert.True(trial.Duration < MotionTrial.LongestOf(MotionTrial.Skidder), $"{trial.Duration:0} s");
+        Assert.Equal(motion == TrialMotion.Unloading, full);
+        if (motion == TrialMotion.Loading) { Assert.True(machine.Cargo > 0); Assert.Contains(CrewTask.Choke, tasks); }
+        else { Assert.Contains(CrewTask.Buck, tasks); Assert.True(logistics.Stacks.Sum(s => s.Volume) > stacked); }
     }
 
     [Fact]

@@ -21,15 +21,15 @@ internal sealed class WinchLoad
     /// <summary>How fast the drum takes up slack, metres a second, and the sharpest bend between two pieces of wire rope, radians.</summary>
     private const float TakeUp = 4, Bend = .25f;
     private const float Give = .03f; // the most a contact moves a body in one step, so an overlap opens instead of bursting
-    private const int Nodes = 14, MostSteps = 64, Rounds = 2, Feet = 5;
+    private const int Nodes = 14, MostSteps = 64, Rounds = 2, Feet = 7;
 
     /// <summary>A stem the machine has now. <paramref name="Butt"/> and <paramref name="Tail"/> say where it lies if it was not here before.</summary>
     /// <param name="Reel">How much of the rope paid out to it has been wound in down to <paramref name="Rope"/>, 0 to 1.</param>
     internal readonly record struct Piece(ulong Tree, float Start, float Diameter, Vector3 Butt, Vector3 Tail, float Rope, float Reel = 1)
     {
-        /// <summary>The block behind the pile: the rope runs over it and holds the stem by its middle.</summary>
-        internal Vector3? Block { get; init; }
-        /// <summary>How far the stem has come to rest in its place in the pile, Butt to Tail, 0 to 1.</summary>
+        /// <summary>How thick the stem is at <paramref name="Tail"/>, as a part of its butt.</summary>
+        internal float Taper { get; init; } = 1;
+        /// <summary>How far the stem has come to rest where it is put down, Butt to Tail, 0 to 1.</summary>
         internal float Settled { get; init; }
     }
 
@@ -52,19 +52,23 @@ internal sealed class WinchLoad
     {
         internal ulong Tree;
         internal float Start, Length, Radius, Rope, Paid;
+        /// <summary>The radius at B; <see cref="Radius"/> is the one at A.</summary>
+        internal float RadiusB;
+        internal float Thick(float t) => Radius + (RadiusB - Radius) * t;
         /// <summary>The two ends as they are drawn, between the last two steps.</summary>
         internal Vector3 A, B;
         internal Vector3 SpeedA, SpeedB, WasA, WasB, NowA, NowB;
-        internal Vector3? Block;
         internal readonly float[] Ground = new float[Feet];
         internal Line Line;
-        internal float Tied => Block == null ? Math.Min(.5f, Choke / Length) : .5f;
+        internal float Tied => Math.Min(.5f, Choke / Length);
         internal Vector3 At(float t) => Vector3.Lerp(A, B, t);
         internal bool Seen, Winched, Stepped;
+        /// <summary>Where it lay when it was let down.</summary>
+        internal (Vector3 A, Vector3 B)? LetDown;
     }
 
     internal readonly List<Stem> Stems = new();
-    /// <summary>The rope that holds no stem: on its way to the next one, over the block of the pile, or hanging from the fairlead.</summary>
+    /// <summary>The rope that holds no stem: on its way to the next one, or hanging from the fairlead.</summary>
     internal Line Free { get; private set; }
     /// <summary>All rope off the drum, metres.</summary>
     internal float PaidOut { get; private set; }
@@ -73,20 +77,21 @@ internal sealed class WinchLoad
     private Vector3 fairlead, rear, facing;
     private Vector3? end;
     private List<Lying> pile;
+    private List<(Vector2 At, float Radius)> trunks;
     private Matrix4 pileFrame, pileInverse;
 
     /// <param name="seconds">The machine's own clock.</param>
     /// <param name="plate">The middle of the machine's rear plate and <paramref name="ahead"/> the way it faces: no stem passes it.</param>
     /// <param name="hook">Where the free rope ends; null lets it hang. <paramref name="free"/> is the least rope it needs: more is pulled off the drum at once, slack is wound in at the drum's pace; 0 means there is none.</param>
     internal void Advance(double seconds, Vector3 anchor, Vector3 plate, Vector3 ahead, List<Piece> pieces, Vector3? hook, float free,
-        Func<float, float, float> ground, List<Lying> pile, Matrix4 pileFrame)
+        Func<float, float, float> ground, List<Lying> pile, Matrix4 pileFrame, List<(Vector2 At, float Radius)> trunks = null)
     {
         double elapsed = seconds - last;
         // Out of sight for a while, another world, or set down elsewhere: start again from where the simulation has the load.
         if (!(elapsed >= 0 && elapsed < 2) || (anchor - fairlead).Length > 10) { Stems.Clear(); Free = null; elapsed = left = 0; fairlead = anchor; rear = plate; facing = ahead; end = hook; }
         last = seconds;
         foreach (var s in Stems) { s.A = s.NowA; s.B = s.NowB; }
-        this.pile = pile; this.pileFrame = pileFrame; pileInverse = pileFrame.Inverted();
+        this.pile = pile; this.trunks = trunks; this.pileFrame = pileFrame; pileInverse = pileFrame.Inverted();
 
         foreach (var s in Stems) s.Seen = false;
         foreach (var piece in pieces) Take(piece, anchor);
@@ -114,7 +119,7 @@ internal sealed class WinchLoad
             float part = elapsed > 0 ? (float)Math.Clamp(1 - left / elapsed, 0, 1) : 1;
             var at = Vector3.Lerp(fairlead, anchor, part);
             Move(h, at, Vector3.Lerp(rear, plate, part), Vector3.Lerp(facing, ahead, part));
-            foreach (var s in Stems) Move(s.Line, h, s.Block ?? at, s.At(s.Tied));
+            foreach (var s in Stems) Move(s.Line, h, at, s.At(s.Tied));
             if (Free != null) Move(Free, h, at, hook is { } to ? Vector3.Lerp(end ?? to, to, part) : default);
         }
         fairlead = anchor; rear = plate; facing = ahead; end = hook;
@@ -128,15 +133,21 @@ internal sealed class WinchLoad
         if (Free != null) Between(Free);
         void Between(Line line) { for (int i = 0; i < Nodes; i++) line.At[i] = Vector3.Lerp(line.Was[i], line.Now[i], seen); }
         foreach (var piece in pieces) {
-            if (piece.Settled <= 0) continue;
             var s = Find(piece);
+            if (piece.Settled <= 0) { s.LetDown = null; continue; }
             bool turned = Vector3.Dot(s.A - s.B, piece.Butt - piece.Tail) < 0;
-            s.A = Vector3.Lerp(s.A, turned ? piece.Tail : piece.Butt, piece.Settled);
-            s.B = Vector3.Lerp(s.B, turned ? piece.Butt : piece.Tail, piece.Settled);
-            (s.NowA, s.NowB) = (s.A, s.B);
+            var (a, b) = s.LetDown ??= (s.A, s.B);
+            var (toA, toB) = turned ? (piece.Tail, piece.Butt) : (piece.Butt, piece.Tail);
+            // Swung round its near end, as long as it is, not drawn through the air on the shortest way.
+            float yaw = MathF.Atan2(b.Y - a.Y, b.X - a.X), turn = MathF.IEEERemainder(MathF.Atan2(toB.Y - toA.Y, toB.X - toA.X) - yaw, MathF.Tau);
+            float flat = MathHelper.Lerp((b - a).Xy.Length, (toB - toA).Xy.Length, piece.Settled);
+            yaw += turn * piece.Settled;
+            s.A = Vector3.Lerp(a, toA, piece.Settled);
+            s.B = new(s.A.X + MathF.Cos(yaw) * flat, s.A.Y + MathF.Sin(yaw) * flat, MathHelper.Lerp(b.Z, toB.Z, piece.Settled));
+            (s.NowA, s.NowB) = (s.A, s.B); s.SpeedA = s.SpeedB = default;
         }
         // What is drawn ends exactly at the fairlead and at the wood.
-        foreach (var s in Stems) { s.Line.At[0] = s.Block ?? anchor; s.Line.At[^1] = s.At(s.Tied); }
+        foreach (var s in Stems) { s.Line.At[0] = anchor; s.Line.At[^1] = s.At(s.Tied); }
         if (Free != null) { Free.At[0] = anchor; if (hook is { } end) Free.At[^1] = end; }
     }
 
@@ -155,12 +166,9 @@ internal sealed class WinchLoad
             s.Line = piece.Reel < 1 && Free != null ? Free : new(anchor, s.At(s.Tied));
             if (s.Line == Free) Free = null;
         }
-        if (piece.Block is { } block && s.Block == null) {
-            s.Block = block;
-            s.Paid = (s.At(.5f) - block).Length;
-            s.Line = new(block, s.At(.5f));
-        }
-        s.Seen = true; s.Winched = piece.Reel < 1 || s.Block != null; s.Radius = piece.Diameter / 2;
+        s.Seen = true; s.Winched = piece.Reel < 1;
+        bool tail = Vector3.Dot(s.A - s.B, piece.Butt - piece.Tail) < 0;
+        s.Radius = piece.Diameter / 2 * (tail ? piece.Taper : 1); s.RadiusB = piece.Diameter / 2 * (tail ? 1 : piece.Taper);
         s.Rope = MathHelper.Lerp(Math.Max(s.Paid, piece.Rope), piece.Rope, piece.Reel);
         s.Line.Length = s.Rope; s.Line.Loose = false;
     }
@@ -188,26 +196,27 @@ internal sealed class WinchLoad
                     // Pushed back only: a stem that comes in from the side slides round the wheel to the back of the plate.
                     // Under way the wheels keep the whole stem behind them, however sharply the machine turns.
                     float past = Vector3.Dot(p - plate, ahead);
-                    if (s.Block == null && past > 0 && (s.Rope < Drawn || Math.Abs(Vector3.Dot(p - plate, left)) < 1.6f)) Shift(s, t, -ahead * Math.Min(past, Give), 0);
+                    if (past > 0 && (s.Rope < Drawn || Math.Abs(Vector3.Dot(p - plate, left)) < 1.6f)) Shift(s, t, -ahead * Math.Min(past, Give), 0);
                 }
-                var rope = s.At(s.Tied) - (s.Block ?? anchor);
+                var rope = s.At(s.Tied) - anchor;
                 float over = rope.Length - s.Rope;
                 if (over > 0) Shift(s, s.Tied, -rope.Normalized() * over, 0);
                 var axis = s.B - s.A;
                 var stretch = axis * (.5f * (axis.Length - s.Length) / axis.Length);
                 s.A += stretch; s.B -= stretch;
                 for (int i = 0; i < Feet; i++) {
-                    float t = i / (Feet - 1f), deep = s.Ground[i] + s.Radius - s.At(t).Z;
+                    float t = i / (Feet - 1f), deep = s.Ground[i] + s.Thick(t) - s.At(t).Z;
                     if (deep > 0) Shift(s, t, Vector3.UnitZ * Math.Min(deep, Give), WoodFriction);
-                    if (pile != null) Shift(s, t, Pile(s.At(t), s.Radius), WoodFriction);
+                    if (pile != null) Shift(s, t, Pile(s.At(t), s.Thick(t)), WoodFriction);
                 }
+                if (trunks != null) foreach (var trunk in trunks) Clear(s, trunk.At, trunk.Radius);
             }
         }
         foreach (var s in Stems) {
             s.SpeedA = Speed(s.A - s.WasA, h); s.SpeedB = Speed(s.B - s.WasB, h);
             // A winch creeps: what it pulls gathers no swing that would carry it past the machine once the drum stops.
             // Otherwise the ploughed soil slows it, and half a ton of wood does not hop.
-            float brake = s.Block != null ? 4 * Brake : s.Winched ? Brake : Plough; // it must stop short of the post
+            float brake = s.Winched ? Brake : Plough;
             s.SpeedA = Braked(s.SpeedA, brake, h); s.SpeedB = Braked(s.SpeedB, brake, h);
         }
     }
@@ -241,6 +250,20 @@ internal sealed class WinchLoad
         s.A -= slip * (a * share); s.B -= slip * (t * share);
     }
 
+    // A standing tree does not give way: the stem slides round it.
+    private static void Clear(Stem s, Vector2 trunk, float radius)
+    {
+        Vector2 a = s.A.Xy, along = s.B.Xy - a;
+        float length = along.LengthSquared, t = length < 1e-6f ? 0 : Math.Clamp(Vector2.Dot(trunk - a, along) / length, 0, 1);
+        var away = a + along * t - trunk;
+        float gap = away.Length, deep = radius + s.Thick(t) - gap;
+        if (deep <= 0) return;
+        // Met head on it goes to one side, always the same.
+        away = gap > .001f ? away / gap : new Vector2(-along.Y, along.X).Normalized();
+        if (t <= 0 || t >= 1) away = (away + .35f * new Vector2(-away.Y, away.X)).Normalized();
+        Shift(s, t, new Vector3(away * Math.Min(deep, Give)), 0);
+    }
+
     // Out of the log of the pile it is deepest in.
     private Vector3 Pile(Vector3 p, float radius)
     {
@@ -261,14 +284,13 @@ internal sealed class WinchLoad
     // The nearest points of two stems, pushed apart to their radii.
     private static void Part(Stem p, Stem q)
     {
-        if (p.Block != null || q.Block != null) return; // one is on its way over the others to the pile
         Vector3 u = p.B - p.A, v = q.B - q.A, w = p.A - q.A;
         float a = u.LengthSquared, b = Vector3.Dot(u, v), c = v.LengthSquared, d = Vector3.Dot(u, w), e = Vector3.Dot(v, w), det = a * c - b * b;
         float s = det > 1e-5f * a * c ? Math.Clamp((b * e - c * d) / det, 0, 1) : .5f;
         float t = Math.Clamp((b * s + e) / c, 0, 1);
         s = Math.Clamp((b * t - d) / a, 0, 1);
         var gap = w + u * s - v * t;
-        float distance = gap.Length, deep = p.Radius + q.Radius - distance;
+        float distance = gap.Length, deep = p.Thick(s) + q.Thick(t) - distance;
         if (deep <= 0 || distance < .001f) return;
         gap *= .5f * Math.Min(deep, Give) / distance;
         Shift(p, s, gap, 0); Shift(q, t, -gap, 0);

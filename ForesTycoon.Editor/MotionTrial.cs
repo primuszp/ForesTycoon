@@ -45,6 +45,8 @@ internal sealed class MotionTrial : IDisposable
 {
     internal const int Truck = 0, Forwarder = 1, Harvester = 2, FireEngine = 3, Train = 4, Car = 5, Skidder = 6, Dozer = 7, Tipper = 8;
     internal const double Step = 1d / 30, Longest = 60;
+    /// <summary>A crew saws up a stem in more than a minute.</summary>
+    internal static double LongestOf(int kind) => kind == Skidder ? 2 * Longest : Longest;
     // Tiles are u * 16 + v. The road runs along v = 2 from the yard, then turns up towards the mill.
     private const int DepotTile = 35, NearStack = 99, FarStack = 172, MillTile = 203;
     private static readonly int[] Stand = [131, 132, 147, 148];
@@ -110,7 +112,7 @@ internal sealed class MotionTrial : IDisposable
                 if (other?.Kinematics is { } second) CheckTurn(second);
             }
             if (Machine is { PathBlocked: true } || Vehicle?.SteeringBlockedReason != null || other?.SteeringBlockedReason != null) Note("A jármű elakadt, nem fér be a kanyarba.");
-            if (Time >= Longest || tick > 0 && Done) break;
+            if (Time >= LongestOf(Kind) || tick > 0 && Done) break;
             Run();
         }
         Duration = Math.Max(Step, Time); Steering = steering; Warnings = warnings;
@@ -199,6 +201,9 @@ internal sealed class MotionTrial : IDisposable
         TrialMotion.Parking => world.Logistics.Trucks[0].Phase == TruckPhase.Parked,
         TrialMotion.Loading when Kind == Truck => Vehicle is { CargoAmount: > 0 } v && v.TransportState != VehicleTransportState.Loading,
         TrialMotion.Unloading when Kind == Truck => Vehicle is { CargoAmount: <= 0 },
+        // Hooking and winching in; letting go and sawing up.
+        TrialMotion.Loading when Kind == Skidder => Machine.Crew.Phase == SkidderPhase.ToLanding,
+        TrialMotion.Unloading when Kind == Skidder => Machine.Crew.Phase != SkidderPhase.Unhook && Machine.Crew.Landed.Count == 0,
         TrialMotion.Loading => Machine.State != ForestMachineState.Loading,
         TrialMotion.Unloading => Machine.State != ForestMachineState.Unloading,
         TrialMotion.Felling => Machine.State != ForestMachineState.Felling,
@@ -355,7 +360,7 @@ internal sealed class MotionTrial : IDisposable
             else if (Motion == TrialMotion.Unloading) Until(() => Vehicle?.TransportState == VehicleTransportState.Unloading);
             else if (full) Until(() => Vehicle is { CargoAmount: > 0 } v && v.TransportState != VehicleTransportState.Loading);
             else Until(() => Vehicle?.Kinematics != null);
-        } else if (Kind is Forwarder or Skidder) {
+        } else if (Kind == Forwarder) {
             Need(logistics.PlaceStack(FarStack));
             Fill(near, 3 * ForwarderLoading.LogVolume);
             if (Motion == TrialMotion.Loading) Fill(logistics.StackAt(FarStack), ForwarderLoading.LogVolume);
@@ -363,14 +368,21 @@ internal sealed class MotionTrial : IDisposable
             Until(() => Machine.State == (Motion == TrialMotion.Loading ? ForestMachineState.Loading : ForestMachineState.Unloading));
         } else {
             world.Forest.PaintInitialForest(Stand.ToDictionary(id => id, _ => ForestSpecies.Spruce));
-            // One grown tree is enough to show the work; more crowns would hide the machine.
+            // One grown tree is enough to show the work; more crowns would hide the machine. A skidder hooks three.
             foreach (int id in Stand)
                 if (world.Forest.IndividualTrees.TryGet(id, out var patch)) {
                     Array.Sort(patch.Trees, 0, patch.Count, Comparer<ForestTree>.Create((a, b) => b.Dimensions.Diameter.CompareTo(a.Dimensions.Diameter)));
-                    patch.Count = id == Stand[0] ? Math.Min(patch.Count, 1) : 0; patch.Revision++;
+                    patch.Count = id == Stand[0] ? Math.Min(patch.Count, Kind == Skidder && Motion == TrialMotion.Loading ? 3 : 1) : 0; patch.Revision++;
                 }
             world.Forest.NotifyIndividualVisualEdit();
             logistics.Designate(Stand);
+            if (Kind == Skidder) {
+                var sent = new WorkResult<bool>();
+                SimulationWork.Complete(logistics.AssignSkidderWork(Machine, Stand[0], sent));
+                Need(sent.Value);
+                Until(() => Machine.Crew.Phase == (Motion == TrialMotion.Loading ? SkidderPhase.Choke : SkidderPhase.Unhook));
+                return;
+            }
             Need(logistics.AssignProcessor(Machine, near));
             Until(() => Machine.State == ForestMachineState.Felling);
             if (Motion == TrialMotion.Unloading) { Load(Machine); Until(() => Machine.State == ForestMachineState.Unloading); }

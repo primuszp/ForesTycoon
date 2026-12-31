@@ -5019,17 +5019,8 @@
           "default": 0
         },
         {
-          "name": "Vonszol\u00F3 olcs\u00F3bb a forwardern\u00E9l eddig a t\u00E1vig",
-          "value": 6.9,
-          "unit": "csempe",
-          "key": null,
-          "min": 0,
-          "max": 0,
-          "default": 0
-        },
-        {
-          "name": "Vonszol\u00F3 k\u00F6zel\u00EDt\u00E9se 5 csemp\u00E9n",
-          "value": 4.4,
+          "name": "Vonszol\u00F3 \u00E9s brig\u00E1dja 5 csemp\u00E9n, d\u00F6nt\u00E9ssel \u00E9s darabol\u00E1ssal",
+          "value": 9.9,
           "unit": "eFt/m\u00B3",
           "key": null,
           "min": 0,
@@ -5037,8 +5028,8 @@
           "default": 0
         },
         {
-          "name": "Vonszol\u00F3 k\u00F6zel\u00EDt\u00E9se 30 csemp\u00E9n",
-          "value": 9.8,
+          "name": "Vonszol\u00F3 \u00E9s brig\u00E1dja 10 csemp\u00E9n, d\u00F6nt\u00E9ssel \u00E9s darabol\u00E1ssal",
+          "value": 12,
           "unit": "eFt/m\u00B3",
           "key": null,
           "min": 0,

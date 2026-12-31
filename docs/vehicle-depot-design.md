@@ -68,9 +68,19 @@ indítása”) helyébe lép.
    Most tervezzük meg, vagy előbb a telephely és az utasítások készüljenek el pénz nélkül?
 3. **Kiürült vágás:** a gép automatikusan hazamenjen, vagy álljon meg a helyszínen új utasításra várva?
 
-## Vonszoló traktor (2026-12-25)
+## Csörlős vonszoló és brigádja (2026-12-31)
 
-A telephelyen negyedik gépként **vonszoló traktor** vehető (3 000 eFt; a kihordó 7 000). A kihordó változata, ugyanúgy küldhető sarangról sarangra. Egy fordulóban 2,5 m³-t, azaz négy rönköt húz a földön drótkötélen, és olyan gyorsan rakodik, mint a kihordó. Az alapértékekkel kb. 3,2 csempéig olcsóbb a kihordónál, utána drágább; a játék nem tiltja, csak tereli. A rakomány, az óradíj, a rakodási tempó és az ár a szabályszerkesztő Számok oldalán állítható (`SkidderCapacity`, `SkidderHourCost`, `SkidderHandling`, `SkidderPrice`). Forrás: mért vonszolt rakomány 1,9–3,4 m³ fordulónként (balkáni és lengyel időtanulmányok).
+A telephelyen negyedik gépként **csörlős vonszoló** vehető (3 000 eFt; a kihordó 7 000), három emberrel. Nem sarangról sarangra jár: a kijelölt vágásba küldve a brigádja dönt, gallyaz, bekötöz, és a gép egész szálfákat vonszol a rakodóra, ahol a rönkök elkészülnek. A teljes munkarend: [Erdei gépek](erdei-daruk.hu.md). Egy fordulóban legfeljebb 7 m³-t húz, így egy átlagos tölgy belefér.
+
+Mérés azonos tölgyesben, javítással együtt (eFt/m³ · m³/óra):
+
+| A vágás távolsága | Vonszoló és brigádja | Processzor, ha kell, forwarderrel |
+|---|---|---|
+| 2 csempe | 11,9 · 85 | 14,9 · 125 |
+| 5 csempe | 13,8 · 77 | 39,4 · 81 |
+| 10 csempe | 18,9 · 65 | 40,3 · 82 |
+
+A vonszoló tehát olcsó, de lassabb. A számok a szabályszerkesztőben állíthatók (`SkidderCapacity`, `SkidderHourCost`, `SkidderHandling`, `SkidderRope`, `SkidderPrice`).
 
 ## Megvalósítva (2026-10-09)
 

@@ -1,14 +1,18 @@
 # Ismert hibák és nem ellenőrzött területek
 
-A lista 2026. december 25-én frissült. Ide kerül minden feltárt, de még ki nem javított hiba, és külön az, amit nem ellenőriztünk. Javítás után a tételt töröljük innen; a javítás a Git-történetben marad.
+A lista 2027. január 1-jén frissült. Ide kerül minden feltárt, de még ki nem javított hiba, és külön az, amit nem ellenőriztünk. Javítás után a tételt töröljük innen; a javítás a Git-történetben marad.
 
 ## Nyitott hibák
 
 ### Vonszoló traktor
 
-- **Sematikus gém.** Ha a rönk a teleszkópos kinyúlással sem érhető el, a daru a modell helyett a sematikus (narancs-szürke) gémre vált (`ForestMachineRenderer.DrawCraneTransfer`, `ForwarderCraneRig.Telescope`). A kihordónál ugyanez a tartalék él, ott ritkább.
 - **Átfedés a sarangnál.** A vonszoló és a processzor egymásba lóghat, amikor ugyanannál a sarangnál dolgoznak.
-- **Egyszerű köteg.** A húzott rönkök egyenes hengerek a traktor mögött; nincs csörlőkötél vagy lánc, és a köteg nem követi a terep egyenetlenségét (`SkidFrame`).
+- **Egyenes szálfa.** A vonszolt szálfa merev, nem hajlik a domborulatokon. A gallyazás és a darabolás mozdulata minden törzsvastagságnál ugyanaz.
+- **Ágak a favágó útjában.** A favágó a saját fájának ágait menet közben levágja, a szomszéd fák lelógó ágain viszont átsétál.
+
+### Kihordó
+
+- **Sematikus gém.** Ha a rönk a teleszkópos kinyúlással sem érhető el, a daru a modell helyett a sematikus (narancs-szürke) gémre vált (`ForestMachineRenderer.DrawCraneTransfer`, `ForwarderCraneRig.Telescope`).
 
 ### Látványgépek
 
@@ -17,8 +21,6 @@ A lista 2026. december 25-én frissült. Ide kerül minden feltárt, de még ki 
 
 ## Hiányzó játékszabály (nem hiba, de eltér a szakirodalomtól)
 
-- A vonszolás nem okoz több talajkárt, mint a kihordás.
-- A vonszoló ugyanazt az 5 m-es rönköt húzza, amit a kihordó visz; hosszúfás (darabolatlan törzs) vonszolás nincs.
 - A vonszolónak nincs külön lejtőszabálya.
 - A vonszoló a kihordó tengelygeometriáját használja 2,5 m-es rögzített tengelytávval; az editor Járművek oldalán nincs külön profilja.
 - A csomagban nincs kanalas kotró, ezért kotró nem került a játékba.

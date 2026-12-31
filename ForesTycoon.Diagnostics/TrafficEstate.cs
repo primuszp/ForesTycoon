@@ -82,7 +82,8 @@ internal static class TrafficEstate
                 var depot = l.Depots[^1];
                 var type = x == 14 ? FleetVehicleType.Forwarder : FleetVehicleType.Skidder;
                 l.AddFleetVehicle(depot, type);
-                int start = Tile(x == 14 ? 15 : x + 3, 11, q), end = Tile(x == 14 ? 23 : 37, 11, q);
+                if (type == FleetVehicleType.Skidder) continue;   // it goes into a felling once the forest stands
+                int start = Tile(15, 11, q), end = Tile(23, 11, q);
                 Require(l.PlaceStack(start) && l.PlaceStack(end), "Közelítő rakodó");
                 l.StackAt(start).Add(24, 2400);
                 Require(l.AssignForwarder(l.Machines[^1], l.StackAt(start), end), "Közelítés");
@@ -147,6 +148,15 @@ internal static class TrafficEstate
                 compartmentNumber: parcel.Number));
             Require(l.Sites.Count > 0, "Fakijelölés");
             world.Map.MarkSkidTrailPath(Tile(25, 32), Tile(25, 35));
+            foreach (var skidder in l.Machines.Where(m => m.Skidder)) {
+                world.Map.TryGetTileCenter(skidder.Home.TileId, out var yard);
+                var felling = l.Compartments.Where(c => !l.Sites.Exists(s => s.CompartmentNumber == c.Number))
+                    .MinBy(c => { world.Map.TryGetTileCenter(c.Tiles.First(), out var at); return (at - yard).Length; });
+                SimulationWork.Complete(l.DesignateWork(felling.Tiles.ToArray(), new WorkResult<int>(), compartmentNumber: felling.Number));
+                var sent = new WorkResult<bool>();
+                SimulationWork.Complete(l.AssignSkidderWork(skidder, felling.Tiles.First(), sent));
+                Require(sent.Value, "Vonszoló: " + l.Status);
+            }
         }
         Console.WriteLine($"roads={world.Map.Tiles.Count(t => world.Map.IsRoadTile(t.Id))} fleet={l.Trucks.Count}");
     }

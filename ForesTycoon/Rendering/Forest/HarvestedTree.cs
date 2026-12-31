@@ -8,6 +8,7 @@ namespace ForesTycoon;
 internal sealed class HarvestedTree(TreeShapeSpec spec, ForestLod lod)
 {
     private readonly DendroTreeGenerator.Mesh Mesh = DendroTreeGenerator.GenerateSeasonal(spec, lod, processing: true);
+    internal ForestLod Detail => lod;
     internal float Travel { get; private set; }
     internal float SawStroke { get; private set; }
     internal float Radius { get; private set; }
@@ -104,7 +105,9 @@ internal sealed class HarvestedTree(TreeShapeSpec spec, ForestLod lod)
     }
 
     // The saw stays at the butt station. Feed moves vertices through it, never rescales the crown.
-    internal TimberHandlingPose Draw(GroundTimber log, Vector3 butt, Vector3 axis, double year, Slash slash)
+    /// <param name="limbed">Metres from the butt cleared of limbs by hand; the stem itself lies still.</param>
+    /// <param name="lies">How far the tree has come to lie along its own stem, 0 to 1: a leaning or bent bole would else rest beside the log it becomes.</param>
+    internal TimberHandlingPose Draw(GroundTimber log, Vector3 butt, Vector3 axis, double year, Slash slash, float limbed = 0, float lies = 0)
     {
         float length = log.LengthMetres * WorldScale.MetresToWorld;
         float fed = Math.Max(0, log.LengthMetres - log.RemainingMetres);
@@ -116,9 +119,15 @@ internal sealed class HarvestedTree(TreeShapeSpec spec, ForestLod lod)
         float cut = WorldScale.SawHeight + Travel;
         float grip = Math.Min(cut + GripOffset, cut + (length - Travel) * .5f);
         var scale = ForestTreeRenderState.Create(log.Tree, spec.Size, log.Tree.AnchorYear).Scale;
-        var hinge = Vector3.Cross(Vector3.UnitZ, axis);
+        var bole = Vector3.UnitZ;
+        if (lies > 0) {
+            float far = WorldScale.SawHeight + length * .75f;
+            var run = (Section(far / scale.Z).Centre - Section(cut / scale.Z).Centre) * scale.X;
+            bole = new Vector3(run.X * lies, run.Y * lies, far - cut).Normalized();
+        }
+        var hinge = Vector3.Cross(bole, axis);
         var turn = hinge.LengthSquared < 1e-10f ? Matrix4.Identity :
-            Matrix4.CreateFromAxisAngle(hinge.Normalized(), MathF.Atan2(hinge.Length, axis.Z));
+            Matrix4.CreateFromAxisAngle(hinge.Normalized(), MathF.Atan2(hinge.Length, Vector3.Dot(bole, axis)));
         var section = Section(grip / scale.Z);
         // Keep the cross-section centred as the rollers pull a curved stem through the head.
         Radius = section.Radius * scale.X;
@@ -128,16 +137,18 @@ internal sealed class HarvestedTree(TreeShapeSpec spec, ForestLod lod)
         var wood = Matrix4.CreateScale(scale.X, scale.X, scale.Z) * place;
         var crown = Matrix4.CreateScale(scale.Y, scale.Y, scale.Z) * place;
         Emit(Mesh.Trunk, wood, (cut - piece * WorldScale.MetresToWorld) / scale.Z, true);
-        float knives = (Travel > 0 ? grip : cut) / scale.Z;
+        bool working = Travel > 0 || limbed > 0;
+        float knives = (limbed > 0 ? WorldScale.SawHeight + limbed * WorldScale.MetresToWorld : Travel > 0 ? grip : cut) / scale.Z;
+        if (limbed > 0) knives = Math.Max(knives, lastKnife);   // he may step back; what is cut stays cut
         if (Mesh.Limbs is not { Length: > 0 } limbs) Emit(Mesh.Branches, crown, knives, false);
         else {
             foreach (var limb in limbs) {
                 var vertices = Mesh.Branches.AsSpan(limb.First, limb.Count);
-                if (Travel <= 0 || limb.Collar.Z >= knives) Emit(vertices, crown, knives, false);
+                if (!working || limb.Collar.Z >= knives) Emit(vertices, crown, knives, false);
                 else if (limb.Collar.Z >= lastKnife && lastKnife >= 0)
                     slash.Drop(vertices, limb, crown);
             }
-            lastKnife = Travel > 0 ? knives : 0;
+            lastKnife = working ? knives : 0;
         }
         if (TreePhenology.At(log.Tree.Species, log.Tree.Seed, year) != LeafState.Bare)
             Emit(Mesh.Crown, crown, knives, false);

@@ -488,6 +488,9 @@ namespace ForesTycoon
                 }
             probe?.Invoke("forest-machines.timber", true);
             slash.Begin(seconds);
+            ReadCrews(terrain, logistics, alpha, seconds);
+            DrawLanded(terrain, logistics);
+            pileClock = seconds;
             DrawPiles(terrain, logistics, frame?.Timber);
             slash.Draw(terrain);
             probe?.Invoke("forest-machines.timber", false);
@@ -589,7 +592,10 @@ namespace ForesTycoon
                     trailer = TrailerFrame(placement, articulation);
                 }
                 if (!inBay) frame?.Place(machine.Id, placement.Row3.Xyz);
-                if (!RenderDevice.ObjectVisible(placement.Row3.Xyz, RenderDevice.Visuals?.ShadowPass == true ? 14f : 4f)) continue;
+                // Its ropes and people reach far beyond the machine.
+                Vector3? hand = machine.Crew != null && !inBay ? people.Draw(terrain, machine, settings, workAlpha, seconds) : null;
+                bool longLoad = machine.Skidder && (machine.Cargo > 0 || hand != null || machine.Crew.Hooked > 0);
+                if (!RenderDevice.ObjectVisible(placement.Row3.Xyz, longLoad ? 60 * MetreScale : RenderDevice.Visuals?.ShadowPass == true ? 14f : 4f)) continue;
                 // The skidder has no bunk: its stems lie where the bunk would be, on the ground, butts lifted towards the tractor.
                 if (machine.Skidder) trailer = TimberFrames.Dragged(terrain.Map, placement,
                     displayPose?.Units[1].Yaw ?? Math.Atan2(trailer.Row0.Y, trailer.Row0.X),
@@ -602,7 +608,7 @@ namespace ForesTycoon
                 }
                 bool useModel = model != null;
                 if (machine.Skidder && ownSkidder != null)
-                    DrawOwnSkidder(machine, position, placement, trailer, articulation, settings, terrain, logistics, work, displayPose, machine.WorkPresentation.Sample(machine.WorkTime, workAlpha), seconds, inBay);
+                    DrawOwnSkidder(machine, position, placement, articulation, settings, terrain, logistics, work, displayPose, workAlpha, seconds, inBay, hand);
                 else if (useModel)
                     DrawModel(model, machine, position, placement, trailer, articulation, settings, terrain, work, displayPose,
                         machine.WorkPresentation.Sample(machine.WorkTime, workAlpha), profile);
@@ -625,7 +631,7 @@ namespace ForesTycoon
                 DrawLoad(work, processor ? TimberHandlingPose.ProcessorLoadFrame(placement, work) : trailer,
                     processor, pieces.AsSpan(0, pieces.Length - held), machine.LegacyDiameters);
             }
-            ownSkidder?.Keep(logistics.Machines);
+            ownSkidder?.Keep(logistics.Machines); people.Keep(logistics.Machines);
             probe?.Invoke("forest-machines.vehicles", false);
         }
 
@@ -667,11 +673,10 @@ namespace ForesTycoon
         }
 
         private readonly List<WinchLoad.Piece> winched = new();
-        private readonly List<WinchLoad.Lying> lying = new();
 
-        // The simulation says which stem lies where and how far its transfer has come; ropes, weight and friction bring it there.
-        private void DrawOwnSkidder(ForestMachine machine, double position, Matrix4 placement, Matrix4 trailer, float articulation, GraphicsSettings settings,
-            Terrain terrain, ForestryLogistics logistics, WorkAnimationSample work, RigVisualPose rig, double workTime, double seconds, bool parked)
+        // The simulation says which stems are hooked and how far they have come in; ropes, weight and friction bring them there.
+        private void DrawOwnSkidder(ForestMachine machine, double position, Matrix4 placement, float articulation, GraphicsSettings settings,
+            Terrain terrain, ForestryLogistics logistics, WorkAnimationSample work, RigVisualPose rig, float alpha, double seconds, bool parked, Vector3? hand)
         {
             // The kinematic tractor is rigid; the bend towards its load is shared between the joint and the bundle.
             float fold = Math.Clamp(articulation * .6f, -.7f, .7f);
@@ -680,80 +685,163 @@ namespace ForesTycoon
             var (fairlead, plate, ahead) = ownSkidder.Pose(Matrix4.CreateScale(MetreScale) * placement, fold, rolled);
             if (parked) { ownSkidder.Draw(null, settings); return; }
 
-            winched.Clear(); lying.Clear();
-            float rope = MathHelper.Lerp(work.State == ForestMachineState.Loading ? WinchLoad.Drawn : WinchLoad.Slack, WinchLoad.Carry, work.DragLift);
-            (Vector3, Vector3) Ends(Vector3 slot, float length, Matrix4 frame) {
-                Vector3 At(float x) => Vector3.TransformPosition((slot + new Vector3(x, 0, 0)) * MetreScale, frame) / MetreScale;
-                return (At(length / 2), At(-length / 2));
-            }
-            void Carried(ulong tree, float start, Vector3 slot, float length, float diameter) {
-                var (butt, tail) = Ends(TimberHandlingPose.DragSeat(slot, length), length, trailer);
-                winched.Add(new(tree, start, diameter, butt, tail, rope));
-            }
+            winched.Clear();
+            if (!machine.Crew.Presentation.Published) machine.Crew.Presentation.Publish(logistics.CaptureCrew(machine));
+            var (before, view, amount) = machine.Crew.Presentation.At(alpha);
             var pieces = machine.WorkPresentation.Current.HasValue ? machine.WorkPresentation.Pieces : machine.Pieces;
-            float legacy = CutLog.Legacy(work.BunkVolume, pieces);
-            int bulk = ForwarderLoading.Count(legacy);
-            for (int i = 0; i < bulk; i++)
-                Carried(0, i, ForwarderLoading.Slot(i, true), CutLog.Metres * ForwarderLoading.LogFraction(legacy, i), .4f);
-            var rack = new LogRack(true, legacy: legacy);
-            foreach (var log in pieces) Carried(log.TreeId, log.Start, rack.Place(log), log.Length, log.Diameter);
+            Vector3 On(PlanPoint p, float radius) {
+                float x = (float)p.X * MetreScale, y = (float)p.Y * MetreScale;
+                return new((float)p.X, (float)p.Y, (terrain.TryGetVisualDrivingSurface(x, y, out float z) ? z / MetreScale : plate.Z) + radius);
+            }
+            // Hooked stems lie where they fell until the drum turns; then all come in together.
+            foreach (var stem in view.OnRopes)
+                winched.Add(new(stem.Id, 0, stem.Diameter, On(stem.Butt, stem.Diameter / 2), On(stem.Tip, stem.Diameter / 2 * StemTaper), WinchLoad.Carry, 0) { Taper = StemTaper });
+            float reel = view.Phase == SkidderPhase.Winch ? (float)(before.Phase == SkidderPhase.Winch ? before.Winched + (view.Winched - before.Winched) * amount : view.Winched) : 1;
+            float down = 0;
+            if (view.Phase == SkidderPhase.Unhook) {
+                unhooking.TryAdd(machine.Id, seconds);
+                down = TimberHandlingPose.Ease((float)((seconds - unhooking[machine.Id]) * machine.Tuning[Tune.VehicleTimeScale] / 4.5));
+            } else unhooking.Remove(machine.Id);
+            int index = 0;
+            foreach (var stem in ForestryLogistics.Stems(pieces)) {
+                float length = 0, thick = StemDiameter(stem);
+                foreach (var part in stem) length += part.Length;
+                Vector3 butt, tip;
+                if (Array.Find(view.Roped, r => r.Id == stem[0].TreeId) is { Id: > 0 } from && reel < 1) (butt, tip) = (On(from.Butt, thick / 2), On(from.Tip, thick / 2 * StemTaper));
+                else {
+                    // Out of sight until now: it hangs behind the machine.
+                    bool turned = Array.Find(view.Roped, r => r.Id == stem[0].TreeId).TipFirst;
+                    var side = new Vector3(-ahead.Y, ahead.X, 0) * ((index % 2 == 0 ? 1 : -1) * (index + 1) / 2 * .45f);
+                    var near = plate - ahead * .4f + side; var far = near - ahead * length;
+                    (butt, tip) = turned ? (On(new(far.X, far.Y), thick / 2), near) : (near, On(new(far.X, far.Y), thick / 2 * StemTaper));
+                }
+                var piece = new WinchLoad.Piece(stem[0].TreeId, 0, thick, butt, tip, MathHelper.Lerp(WinchLoad.Carry, WinchLoad.Slack, down), reel) { Taper = StemTaper };
+                if (down > 0 && index < view.Laying.Length) {
+                    var rest = view.Laying[index];
+                    winched.Add(piece with { Butt = On(rest.Butt, thick / 2), Tail = On(rest.Tip, thick / 2 * StemTaper), Settled = down });
+                } else winched.Add(piece);
+                index++;
+            }
+            float loose = CutLog.Legacy(work.Cargo, pieces);
+            for (int i = 0; i < ForwarderLoading.Count(loose); i++) {
+                var at = plate - ahead * .4f + new Vector3(-ahead.Y, ahead.X, 0) * ((i - 2) * .42f);
+                float part = CutLog.Metres * ForwarderLoading.LogFraction(loose, i);
+                winched.Add(new(0, i, .4f, at, at - ahead * part, WinchLoad.Carry));
+            }
+            // The free end is in the choker's hand, or hangs from the arch.
+            float free = hand is { } held ? (held - fairlead).Length * 1.04f + .15f : winched.Count == 0 ? .75f : 0;
+            trunks.Clear();
+            if (winched.Count > 0 && view.Phase is SkidderPhase.Winch or SkidderPhase.ToLanding) NearTrunks(terrain.Map, logistics.Forest, machine, fairlead.Xy);
+            var ropes = ownSkidder.Load(machine.Id);
+            ropes.Advance(seconds * machine.Tuning[Tune.VehicleTimeScale], fairlead, plate, ahead, winched, hand, free, (x, y) =>
+                terrain.TryGetVisualDrivingSurface(x * MetreScale, y * MetreScale, out float z) ? z / MetreScale : plate.Z, null, Matrix4.Identity, trunks.Count > 0 ? trunks : null);
+            DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
+                foreach (var stem in ropes.Stems) {
+                    bool butt = stem.Radius >= stem.RadiusB;
+                    var (a, b, thick) = butt ? (stem.A, stem.B, stem.Radius) : (stem.B, stem.A, stem.RadiusB);
+                    RoundLog(Matrix4.Identity, a * MetreScale, b * MetreScale, thick * MetreScale, StemSeed(stem.Tree), Math.Min(stem.Radius, stem.RadiusB) / thick);
+                }
+            });
+            ownSkidder.Draw(ropes, settings);
+        }
 
-            var pile = Matrix4.Identity;
-            Vector3? hook = null;
-            float free = winched.Count == 0 ? .75f : 0; // its hook hangs from the arch
-            if (work.WorkingCrane && work.CycleDuration > 0) {
-                float phase = work.TransferPhase(workTime);
-                float At(float from, float to) => TimberHandlingPose.Ease((phase - from) / (to - from));
-                pile = work.MillPosition is { } yard ? MillPile(terrain, yard) : StackFrame(terrain, work.StackTile);
-                bool mill = work.MillPosition != null;
-                var stack = mill ? null : logistics.StackAt(work.StackTile);
-                CutLog[] stored = stack?.Pieces ?? [];
-                float loose = mill ? work.StackVolume : CutLog.Legacy(stack?.Volume ?? 0, stored);
-                for (int i = Math.Min(ForwarderLoading.Count(loose), 126) - 1; i >= 0; i--)
-                    lying.Add(new(ForwarderLoading.Slot(i, false, mill), 2.5f * ForwarderLoading.LogFraction(loose, i), .2f));
-                var rows = new LogRack(false, legacy: loose);
-                foreach (var log in stored) lying.Add(new(rows.Place(log), log.Length / 2, log.Diameter / 2));
+        /// <summary>A whole stem at its thin end, as a part of its butt.</summary>
+        private const float StemTaper = .4f;
+        private readonly List<(Vector2 At, float Radius)> trunks = new();
+        private readonly Dictionary<int, double> unhooking = new();
+        private readonly CrewRenderer people = new();
+        /// <summary>Stems the skidders' ropes hold: they are drawn with the machine, not with the ground.</summary>
+        private readonly HashSet<ulong> onRopes = new();
+        /// <summary>Trees a faller has in hand: how far they have come down and how many metres are clear of limbs.</summary>
+        private readonly Dictionary<ulong, (float Fall, PlanPoint Man, float Last)> byHand = new();
+        /// <summary>Logs on their way from the cut to the pile.</summary>
+        private readonly List<(ulong Tree, float Start, Vector3 Centre, Vector3 Axis, double Since)> rolling = new();
+        private readonly Dictionary<int, LandedStem> sawn = new();
 
-                var seat = work.StackSeat ?? ForwarderLoading.Slot(TimberHandlingPose.StackIndex(work), false, mill);
-                float length = work.Piece?.Length ?? CutLog.Metres * ForwarderLoading.LogFraction(work.Held ? work.HeldVolume : ForwarderLoading.TopPiece(work.StackVolume), 0);
-                var (butt, tail) = Ends(seat, length, pile);
-                if ((tail - fairlead).LengthSquared < (butt - fairlead).LengthSquared) (butt, tail) = (tail, butt);
-                var held = new WinchLoad.Piece(work.Piece?.TreeId ?? 0, work.Piece?.Start ?? bulk, work.Piece?.Diameter ?? .4f, butt, tail, WinchLoad.Drawn);
-                if (work.State == ForestMachineState.Loading) {
-                    if (work.Held) winched.Add(held with { Reel = At(.34f, .75f) });
-                    else if (phase < (float)ForwarderLoading.Grip) {
-                        // The hook is drawn out to the end of the next stem, low over what lies between.
-                        var choke = Vector3.Lerp(butt, tail, WinchLoad.Choke / length);
-                        float way = At(0, .28f);
-                        var rest = fairlead - Vector3.UnitZ * .75f;
-                        hook = Vector3.Lerp(rest, choke, way) + Vector3.UnitZ * (.8f * MathF.Sin(MathF.PI * way));
-                        free = (hook.Value - fairlead).Length * 1.06f + .1f;
+        private static int StemSeed(ulong tree) => unchecked((int)(tree * 2654435761u >> 8) & 0xffff);
+
+        // A crosscut knows the volume it holds; the whole stem is as thick as the tree was measured.
+        private static float StemDiameter(ArraySegment<CutLog> stem) => (float)Math.Clamp(stem[0].Grades.Total.Girth / Math.Max(1e-6, stem[0].Grades.Total.Volume), .05, 1.5);
+
+        // The standing trees nearest to the ropes, a dozen at most.
+        private void NearTrunks(TerrainMap map, ForestSystem forest, ForestMachine machine, Vector2 from)
+        {
+            int n = map.TilesPerSide, reach = 3, row = machine.Tile / n, column = machine.Tile % n;
+            for (int u = Math.Max(0, row - reach); u <= Math.Min(row + reach, n - 1); u++)
+                for (int v = Math.Max(0, column - reach); v <= Math.Min(column + reach, n - 1); v++) {
+                    if (!forest.TryGetPresentedPatch(u * n + v, out var patch)) continue;
+                    for (int i = 0; i < patch.Count; i++) {
+                        TerrainMap.SurfacePoint(map.Tiles[u * n + v], patch.Trees[i].U, patch.Trees[i].V, out float x, out float y, out _);
+                        var at = new Vector2(x, y) / MetreScale;
+                        float radius = patch.Trees[i].At(forest.ForestYear).Diameter * .5f, room = radius + 1.5f;
+                        foreach (var piece in winched)
+                            if (OffLine(at, from, piece.Butt.Xy) < room || OffLine(at, piece.Butt.Xy, piece.Tail.Xy) < room) { trunks.Add((at, radius)); break; }
                     }
-                } else {
-                    // Over a block on a post behind the row the winch draws the stem up onto the pile.
-                    float row = MathF.Floor((seat.Y + 1.3f) / ForwarderLoading.RowPitch) * ForwarderLoading.RowPitch;
-                    var foot = Vector3.TransformPosition(new Vector3(seat.X, row + 1.7f, -.1f) * MetreScale, pile);
-                    var block = foot / MetreScale + Vector3.UnitZ * (seat.Z + 1.1f);
-                    DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
-                        RoundLog(Matrix4.Identity, foot, foot + Vector3.UnitZ * (3.2f * MetreScale), .11f * MetreScale, 1);
-                        Link((block + Vector3.UnitZ * .16f) * MetreScale, (block - Vector3.UnitZ * .16f) * MetreScale, .13f, Color.FromArgb(66, 68, 72));
-                    });
-                    hook = block;
-                    free = (block - fairlead).Length * 1.02f;
-                    if (work.Held) winched.Add(held with { Block = block, Rope = 1.3f, Reel = At(.34f, .64f), Settled = At(.6f, .77f) });
+                }
+            trunks.Sort((a, b) => (a.At - from).LengthSquared.CompareTo((b.At - from).LengthSquared));
+            if (trunks.Count > 12) trunks.RemoveRange(12, trunks.Count - 12);
+
+            static float OffLine(Vector2 p, Vector2 a, Vector2 b)
+            {
+                var line = b - a; float length = line.LengthSquared;
+                return (p - (a + line * (length < 1e-6f ? 0 : Math.Clamp(Vector2.Dot(p - a, line) / length, 0, 1)))).Length;
+            }
+        }
+
+        // Before the ground is drawn: whose stems lie where now.
+        private void ReadCrews(Terrain terrain, ForestryLogistics logistics, float alpha, double seconds)
+        {
+            onRopes.Clear(); byHand.Clear();
+            foreach (var m in logistics.Machines) {
+                if (m.Crew?.Presentation.Published != true) continue;
+                var (before, now, amount) = m.Crew.Presentation.At(alpha);
+                if (ownSkidder != null) foreach (var stem in now.OnRopes) onRopes.Add(stem.Id);
+                var man = now.People[(int)CrewRole.Faller]; var was = before.People[(int)CrewRole.Faller];
+                double time = was.Task == man.Task && was.Time <= man.Time ? was.Time + (man.Time - was.Time) * amount : man.Time;
+                if (man.Stem == 0 || man.Task is CrewTask.Fell) continue;
+                float fall = man.Task == CrewTask.StandClear ? (float)(time / ProcessorStem.FallSeconds) : 1;
+                float last = man.Task == CrewTask.Limb && man.Round == ForestryLogistics.LimbPlaces - 1 ? (float)(time / ForestryLogistics.LimbSeconds) : 0;
+                byHand[man.Stem] = (fall, was.At + (man.At - was.At) * amount, last);
+            }
+            // The log just cut leaves the stem and rolls to the pile.
+            foreach (var m in logistics.Machines) if (m.Crew?.Presentation.Published == true) Track(m, m.Crew.Presentation.At(alpha).To);
+            rolling.RemoveAll(r => seconds < r.Since || seconds - r.Since > 6);
+
+            void Track(ForestMachine m, SkidderView now)
+            {
+                bool had = sawn.TryGetValue(m.Id, out var last);
+                if (now.Landed.Length > 0) sawn[m.Id] = now.Landed[0]; else sawn.Remove(m.Id);
+                if (!had || now.Landed.Length > 0 && now.Landed[0].Pieces[0] == last.Pieces[0]) return;
+                foreach (var piece in last.Pieces) {
+                    if (now.Landed.Length > 0 && now.Landed[0].Pieces[0].TreeId == piece.TreeId && now.Landed[0].Pieces[0].Start <= piece.Start) break;
+                    var along = last.Tip - last.Butt; along *= 1 / along.Length;
+                    var middle = last.Butt + along * (piece.Start - last.Pieces[0].Start + piece.Length / 2);
+                    float x = (float)middle.X * MetreScale, y = (float)middle.Y * MetreScale;
+                    terrain.TryGetVisualDrivingSurface(x, y, out float z);
+                    rolling.Add((piece.TreeId, piece.Start, new(x, y, z + piece.Diameter / 2 * MetreScale), new((float)along.X, (float)along.Y, 0), seconds));
                 }
             }
-            var ropes = ownSkidder.Load(machine.Id);
-            ropes.Advance(seconds * machine.Tuning[Tune.VehicleTimeScale], fairlead, plate, ahead, winched, hook, free, (x, y) =>
-                terrain.TryGetVisualDrivingSurface(x * MetreScale, y * MetreScale, out float z) ? z / MetreScale : plate.Z, lying.Count > 0 ? lying : null,
-                pile * Matrix4.CreateTranslation(pile.Row3.Xyz * (1 / MetreScale - 1)));
-            foreach (var stem in ropes.Stems) {
-                var axis = (stem.A - stem.B).Normalized();
-                var side = Vector3.Cross(Vector3.UnitZ, axis).Normalized();
-                var frame = new Matrix4(new Vector4(axis, 0), new Vector4(side, 0), new Vector4(Vector3.Cross(axis, side), 0), new Vector4(stem.At(.5f) * MetreScale, 1));
-                DrawLog(frame, Vector3.Zero, stem.Length / CutLog.Metres, stem.Radius * 2, single: true);
+        }
+
+        private void DrawLanded(Terrain terrain, ForestryLogistics logistics)
+        {
+            foreach (var m in logistics.Machines) {
+                if (m.Crew?.Presentation.Published != true) continue;
+                var landed = m.Crew.Presentation.At(1).To.Landed;
+                if (landed.Length > 0) DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => {
+                    foreach (var stem in landed) {
+                        var parts = new ArraySegment<CutLog>(stem.Pieces);
+                        float left = 0, whole = stem.Pieces[0].Start; foreach (var p in stem.Pieces) left += p.Length;
+                        whole += left;
+                        // What is left of a sawn stem is as thin at its new end as it was there before.
+                        float thick = StemDiameter(parts) / 2;
+                        float Radius(float at) => thick * (1 - (1 - StemTaper) * at / whole);
+                        float a = Radius(stem.Pieces[0].Start), b = Radius(whole);
+                        Vector3 At(PlanPoint p, float radius) { float x = (float)p.X * MetreScale, y = (float)p.Y * MetreScale; terrain.TryGetVisualDrivingSurface(x, y, out float z); return new(x, y, z + radius * MetreScale); }
+                        RoundLog(Matrix4.Identity, At(stem.Butt, a), At(stem.Tip, b), a * MetreScale, StemSeed(stem.Pieces[0].TreeId), b / a);
+                    }
+                });
             }
-            ownSkidder.Draw(ropes, settings);
         }
 
         private static Matrix4 StackFrame(Terrain terrain, int tile)
@@ -1077,7 +1165,7 @@ namespace ForesTycoon
             }
             releasedTrees.Clear();
             foreach (ulong id in heldTrees.Keys)
-                if (!movingStems.ContainsKey(id)) releasedTrees.Add(id);
+                if (!movingStems.ContainsKey(id) && !byHand.ContainsKey(id)) releasedTrees.Add(id);
             foreach (ulong id in releasedTrees) heldTrees.Remove(id);
             terrain.VisitGroundTimber(logistics.Forest, (tile, patch) => DrawGroundTimber(terrain, tile, patch, logistics.Forest.ForestYear));
             if (inventory == null) {
@@ -1131,7 +1219,19 @@ namespace ForesTycoon
                                 cutPieces[stem.Id] = (butt - along * (.5f * HarvestedTree.PieceLength * MetreScale), along, log);
                             continue;
                         }
-                        if (tip != butt) RoundLog(Matrix4.Identity, butt, tip, radius, unchecked((int)log.Tree.Seed), .4f);
+                        if (tip == butt || onRopes.Contains(log.Tree.Id)) continue;
+                        tip.Z -= radius * (1 - StemTaper);   // the thin end lies on the ground as well
+                        if (byHand.TryGetValue(log.Tree.Id, out var work)) {
+                            if (work.Fall < 1) {
+                                TerrainMap.SurfacePoint(tile, log.Tree.U, log.Tree.V, out float x, out float y, out float z);
+                                (butt, tip) = TimberHandlingPose.Toppling(new(x, y, z + WorldScale.SawHeight), butt, tip, work.Fall);
+                            }
+                            if (!heldTrees.TryGetValue(log.Tree.Id, out var tree) || tree.Detail < terrain.CurrentForestLod)
+                                heldTrees[log.Tree.Id] = tree = terrain.HarvestTree(tile, log.Tree, log.Tree.AnchorYear);
+                            tree.Draw(log, butt, (tip - butt).Normalized(), year, slash, work.Fall < 1 ? 0 : Limbed(log, butt.Xy, tip.Xy, work.Man, work.Last), Math.Min(1, work.Fall));
+                            continue;
+                        }
+                        RoundLog(Matrix4.Identity, butt, tip, radius, StemSeed(log.Tree.Id), StemTaper);
                     }
                 });
             if (patch.UnattributedTimber > 0) {
@@ -1139,6 +1239,14 @@ namespace ForesTycoon
                 if (terrain.CurvedEstate && terrain.TryGetVisualGround(centre.X,centre.Y,out float z)) centre.Z = z;
                 DrawPile(Matrix4.CreateTranslation(centre), patch.UnattributedTimber, 0, tile.Id);
             }
+        }
+
+        // He clears the stem as he goes along it, a step ahead of himself, and the top with the last cuts.
+        private static float Limbed(in GroundTimber log, Vector2 butt, Vector2 tip, PlanPoint man, float last)
+        {
+            var along = tip - butt;
+            float way = Vector2.Dot(new Vector2((float)man.X, (float)man.Y) * MetreScale - butt, along) / along.LengthSquared * log.LengthMetres + .8f;
+            return Math.Max(.01f, MathHelper.Lerp(Math.Clamp(way, 0, log.LengthMetres), log.LengthMetres, last));
         }
 
         // Four orange-topped stakes mark where the stack will rise.
@@ -1170,8 +1278,22 @@ namespace ForesTycoon
             float legacy = CutLog.Legacy(volume, pieces);
             DrawPile(placement, legacy, diameter, tile);
             var rack = new LogRack(false, legacy: legacy);
-            foreach (var log in pieces) DrawPiece(placement, rack.Place(log), log);
+            foreach (var log in pieces) {
+                var slot = rack.Place(log);
+                int i = rolling.FindIndex(r => r.Tree == log.TreeId && r.Start == log.Start);
+                if (i < 0) { DrawPiece(placement, slot, log); continue; }
+                // It rolls up from where it was cut: over the ground first, then onto the others.
+                var from = rolling[i]; var seat = Vector3.TransformPosition(slot * MetreScale, placement);
+                float way = (seat - from.Centre).Length, t = TimberHandlingPose.Ease((float)(pileClock - from.Since) / Math.Clamp(way / (5 * MetreScale), 1.5f, 4));
+                var axis = Vector3.Dot(from.Axis, placement.Row0.Xyz) < 0 ? -from.Axis : from.Axis;
+                axis = Vector3.Lerp(axis, placement.Row0.Xyz, t).Normalized();
+                var side = Vector3.Cross(Vector3.UnitZ, axis).Normalized();
+                var now = Vector3.Lerp(from.Centre, seat, t); now.Z = MathHelper.Lerp(from.Centre.Z, seat.Z, TimberHandlingPose.Ease((t - .5f) * 2));
+                float turn = Vector3.Dot(now - from.Centre, side) / (log.Diameter / 2 * MetreScale);
+                DrawPiece(Matrix4.CreateRotationX(turn) * new Matrix4(new Vector4(axis, 0), new Vector4(side, 0), new Vector4(Vector3.Cross(axis, side), 0), new Vector4(now, 1)), Vector3.Zero, log);
+            }
         }
+        private double pileClock;
 
         // Whole piles of the model library: size in metres (length, width, height), trunk diameter and the middle of the base.
         internal static readonly (string File, float Length, float Width, float Height, float Diameter)[] PileShapes = {
@@ -1373,7 +1495,7 @@ namespace ForesTycoon
             foreach (var m in models) m?.Dispose();
             foreach (var pile in pileModels) pile?.Renderer.Dispose();
             logRenderer?.Dispose(); logRenderer=null;logModel=null;logPose=null;logTried=false;
-            ownSkidder?.Dispose(); ownSkidder = null;
+            ownSkidder?.Dispose(); ownSkidder = null; people.Dispose();
             landingLoader?.Dispose(); landingLoader = null; landingLoaderTried = false; loaders.Clear();
             standMachines.Dispose(); pedestalCrane?.Dispose(); pedestalCrane = null; weighbridgeRenderer?.Dispose(); weighbridgeRenderer = null; weighbridge = null; standsTried = false;
             bound.Dispose(); depotModel?.Dispose(); depotModel = null; cabinModel?.Dispose(); cabinModel = null; depotTried = false;

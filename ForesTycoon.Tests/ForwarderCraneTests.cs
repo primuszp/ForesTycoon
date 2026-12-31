@@ -22,25 +22,22 @@ public class ForwarderCraneTests
     }
 
     [Theory]
-    [InlineData(true, true)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(false, false)]
-    public void OriginalGrappleReachesTheTimberThroughoutTheTrial(bool skidder, bool loading)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OriginalGrappleReachesTheTimberThroughoutTheTrial(bool loading)
     {
-        var model = MachineModelFile.Load(skidder ? "skidder" : "forwarder", MachineModelBindingTests.Tractor);
+        var model = MachineModelFile.Load("forwarder", MachineModelBindingTests.Tractor);
         if (model == null) return;
         var rig = new ForwarderCraneRig(model);
         var pose = model.CreatePose();
         using var rules = new MotionRules(RuleProject.CreateDefault());
-        using var trial = new MotionTrial(skidder ? MotionTrial.Skidder : MotionTrial.Forwarder,
+        using var trial = new MotionTrial(MotionTrial.Forwarder,
             loading ? TrialMotion.Loading : TrialMotion.Unloading, rules);
         var logistics = trial.World.Logistics;
-        var machine = logistics.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder && m.Skidder == skidder);
+        var machine = logistics.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder);
         float worst = 0;
         string detail = "";
         int held = 0;
-        bool grounded = false, lifted = false;
         while (trial.Time < trial.Duration) {
             trial.Advance(MotionTrial.Step);
             if (machine.LogCycleDuration <= 0) continue;
@@ -48,12 +45,6 @@ public class ForwarderCraneTests
             if (work.CycleDuration <= 0) continue;
             var frames = TimberFrames.For(trial.World.Map, machine, work);
             var grip = TimberHandlingPose.Transfer(work, work.Time, frames.Front, frames.Trailer, frames.Pile);
-            if (skidder) {
-                if (work.Held) Assert.Equal(2.15f, grip.GripOffset, 3);
-                grounded |= work.Cargo > 0 && work.DragLift == 0;
-                lifted |= work.Cargo > 0 && work.DragLift > .8f;
-                grip = grip.Gather(work, work.Time, frames.Trailer, machine.Pieces);
-            }
             rig.Grip(pose, frames.Front, grip, default);
             if (work.Held) held++;
             if (rig.Error > worst) {
@@ -62,7 +53,6 @@ public class ForwarderCraneTests
             }
         }
         Assert.True(held > 0);
-        if (skidder) Assert.True(grounded && lifted);
         Assert.True(worst < .025f, detail);
     }
 

@@ -43,7 +43,8 @@ partial class Terrain
                 if (slot.Id != tree.Id) continue;
                 var original = patch.Trees[slot.Index];
                 var stem = ForestIndividualGenerator.IndividualStem(tile, original, chunk.AnchorYear);
-                return (TreeShapeSpec.From(original, chunk.AnchorYear, slot.Site, stem.Yaw), chunk.Detail);
+                // The shadow pass comes first and holds coarser chunks than the picture.
+                return (TreeShapeSpec.From(original, chunk.AnchorYear, slot.Site, stem.Yaw), chunk.Detail > CurrentForestLod ? chunk.Detail : CurrentForestLod);
             }
         }
         // Reloaded in mid-fall or previously outside the camera, with no resident living span.

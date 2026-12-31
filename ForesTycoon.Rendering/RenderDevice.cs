@@ -65,7 +65,9 @@ namespace ForesTycoon.Rendering
         public static void Translate(float x, float y, float z) => transforms.Translate(x, y, z);
         public static RenderStateScope CreateStateScope() => Backend.CreateStateScope();
         public static void InitializeFrameState() => Backend.InitializeFrameState();
-        public static void SetViewport(int width, int height) => Backend.SetViewport(width, height);
+        /// <summary>Height of the picture being drawn, in pixels.</summary>
+        public static int ViewportHeight { get; private set; } = 1080;
+        public static void SetViewport(int width, int height) { ViewportHeight = height; Backend.SetViewport(width, height); }
         public static void Clear(Vector4 color) => Backend.Clear(color);
         public static void ReadPixels(int x, int y, int width, int height, byte[] rgba) => Backend.ReadPixels(x, y, width, height, rgba);
         public static void CheckErrors(string operation) => Backend.CheckErrors(operation);

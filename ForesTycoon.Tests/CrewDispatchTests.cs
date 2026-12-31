@@ -333,4 +333,28 @@ public sealed class CrewDispatchTests
         Assert.True(world.DeliveredTimber >= 4, $"{world.DeliveredTimber:F1} m3 delivered, processor {processor.State} with {processor.Cargo:F1} m3, {l.Status}");
         Assert.Empty(l.Stacks);
     }
+
+    [Fact]
+    public void WithoutAProcessorTheOrderSendsTheSkidderAndATruckToItsLanding()
+    {
+        using var world = Mountain();
+        var l = world.Logistics;
+        int site = MarkFelling(world);
+        l.Machines.RemoveAll(m => m.Kind == ForestMachineKind.Harvester);
+        world.QueueDispatchCrew(site); world.ExecutePendingCommands();
+        Assert.Contains("Nincs szabad processzor vagy vonszoló", l.Status);
+
+        l.AddFleetVehicle(l.Depots[0], FleetVehicleType.Skidder);
+        Assert.True(l.AwaitsCrew(l.Sites[0]));
+        world.QueueDispatchCrew(site); world.ExecutePendingCommands();
+        var skidder = l.Machines.Single(m => m.Skidder);
+        Assert.True(skidder.Working && skidder.Site == l.Sites[0], l.Status);
+        Assert.Contains("vonszoló", l.Status);
+        Assert.False(l.AwaitsCrew(l.Sites[0]));
+        Assert.True(l.Trucks.Single().OnHaul && l.Trucks.Single().Source.Tile == skidder.Destination, l.Status);
+
+        int month = (int)Math.Round(world.Environment.ForestYearSeconds * 30 / 12);
+        for (int step = 0; step < 3 * month && world.DeliveredTimber == 0; step++) world.Update(1d / 30);
+        Assert.True(world.DeliveredTimber > 0, $"{skidder.Crew.Phase} {skidder.State} {skidder.Tile}/{skidder.Crew.Stand} {skidder.Crew.Faller.Task}: {l.Status}");
+    }
 }

@@ -111,7 +111,7 @@ internal sealed class OwnSkidder : IDisposable
                 var along = (stem.B - stem.A).Normalized();
                 var up = Vector3.Cross(along, Vector3.Cross(Vector3.UnitZ, along).Normalized());
                 var ring = new Matrix4(new Vector4(Vector3.Cross(along, up), 0), new Vector4(along, 0), new Vector4(up, 0), new Vector4(at * metre, 1));
-                ForestMachineRenderer.RoundLogLike(ring, new(0, -.035f * metre, 0), new(0, .035f * metre, 0), (stem.Radius + .025f) * metre, steel);
+                ForestMachineRenderer.RoundLogLike(ring, new(0, -.035f * metre, 0), new(0, .035f * metre, 0), (stem.Thick(stem.Tied) + .025f) * metre, steel);
             }
             if (load.Free != null) Rope(load.Free);
             void Rope(WinchLoad.Line line)

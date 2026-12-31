@@ -58,12 +58,14 @@ namespace ForesTycoon
                 int traffic = lines.FirstOrDefault(w => w[0] == "track") is { } track ? int.Parse(track[1]) : 0;
                 int side = traffic > 0 ? 16 : int.Parse(lines.First(w => w[0] == "estate")[1]);
                 int Tile(string column, string row) => int.Parse(column) * side + int.Parse(row);
-                using var world = traffic > 0 ? RoadTrafficTrack.Create() : new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(side + 1, 42), (_, _) => 4));
+                using var world = traffic > 0 ? RoadTrafficTrack.Create() : new SimulationWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(side + 1, 42), (_, _) => 4), lines.FirstOrDefault(w => w[0] == "year") is { } year ? Number(year[1]) : ForesTycoon.Ecology.EcologyTime.DefaultGameSecondsPerYear);
                 if (traffic == 0) world.Forest.Clear();
                 var project = world.RuleProjectDocument;
                 foreach (var w in lines.Where(w => w[0] == "bind"))
                     project.Presentation.SceneModels[w[1]] = new() { File = "Assets/Models/" + w[2], Scale = w.Length > 3 ? Number(w[3]) : 1, Turn = w.Length > 4 ? Number(w[4]) : 0 };
                 world.QueueRuleProject(project); world.ExecutePendingCommands();
+                var tuned = lines.Where(w => w[0] == "tune").ToDictionary(w => w[1], w => (double)Number(w[2]));
+                if (tuned.Count > 0) { world.QueueTuning(tuned); world.ExecutePendingCommands(); }
                 if (traffic > 0) {
                     using (var truck = VehicleRenderer.LoadModel(TruckParts.From(world.Presentation))) world.VehicleState.TruckModel = truck.Geometry;
                     foreach (var stack in world.Logistics.Stacks) stack.Add(1000, 100000);

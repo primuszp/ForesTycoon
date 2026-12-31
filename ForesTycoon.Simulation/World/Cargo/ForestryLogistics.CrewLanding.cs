@@ -74,6 +74,23 @@ partial class ForestryLogistics
     private bool LandingFull(ForestMachine machine) => StackAt(machine.Destination) is { Capacity: > 0 } stack &&
         stack.FreeSpace < (machine.Crew.Landed.Count > 0 ? Math.Min(machine.Crew.Landed[0].Pieces[0].Volume, stack.Capacity) : .0001f);
 
+    /// <summary>What there is to see of a skidder's crew now.</summary>
+    internal SkidderView CaptureCrew(ForestMachine machine)
+    {
+        var crew = machine.Crew; bool there = machine.Kinematics != null;
+        var from = there ? Fairlead(machine) : default;
+        var hooked = new List<RopedStem>();
+        for (int i = 0; i < crew.Hooked && i < crew.Choked.Count && there; i++)
+            if (Find(crew.Choked[i]) is { Id: > 0 } stem) hooked.Add(new(stem.Id, stem.At, stem.Tip, (stem.Tip - from).Length < (stem.At - from).Length, Lying(stem.Tile, stem.Id)?.Tree.Dimensions.Diameter ?? .4f));
+        LandedStem[] laying = [];
+        if (crew.Phase == SkidderPhase.Unhook && machine.Pieces.Length > 0 && there) {
+            var stems = Stems(machine.Pieces).ToArray();
+            laying = [.. stems.Select((s, i) => LaidDown(machine, s, crew.Landed.Count + i, crew.Landed.Count + stems.Length))];
+        }
+        return new(crew.Phase, crew.Winched, Array.ConvertAll(crew.Members, m => new CrewPose(m.Task, m.At, m.Yaw, m.Time, m.Stem, m.Tile, m.Round)),
+            [.. hooked], [.. crew.Roped], laying, [.. crew.Landed]);
+    }
+
     // He goes on by himself while the machine fetches the next load.
     private void UpdateBucker(ForestMachine machine, double dt, double hands)
     {

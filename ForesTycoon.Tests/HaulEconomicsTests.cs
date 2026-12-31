@@ -20,13 +20,6 @@ public sealed class HaulEconomicsTests
     }
 
     [Fact]
-    public void TheSkidderIsCheapNearThePile()
-    {
-        Assert.True(HaulEconomics.SkidderPaysUpToTiles(T) > 1);
-        Assert.True(HaulEconomics.Skidder(T, 1) < HaulEconomics.Forwarder(T, 1));
-    }
-
-    [Fact]
     public void ARoadPaysOnlyAfterEnoughTimberAndADearerRoadNeedsMore()
     {
         double dirt = HaulEconomics.RoadPaysFromVolume(T, RoadPaving.Dirt), macadam = HaulEconomics.RoadPaysFromVolume(T, RoadPaving.Macadam);

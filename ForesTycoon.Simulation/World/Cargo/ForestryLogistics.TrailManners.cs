@@ -12,6 +12,7 @@ internal sealed partial class ForestryLogistics
     private const double RigHalfWidth = 1.45, TrailStop = 5, StemPatienceSeconds = 10;
     private readonly List<(PlanPoint At, double Radius)> stems = new();
     private readonly List<PlanPoint> rigPoints = new();
+    private bool throughYard;
 
     /// <summary>Open water or a stream where no road carries the machine over.</summary>
     private bool Wet(int tile) => !terrain.IsRoadTile(tile) && !terrain.IsBuildingTile(tile) && !terrain.IsDryForestFloor(tile);
@@ -108,6 +109,8 @@ internal sealed partial class ForestryLogistics
     private void GatherObstacles(ForestMachine machine, bool withStems)
     {
         stems.Clear(); rigPoints.Clear();
+        // A yard is open to those who come from it or go home; for others its fence stands in the way.
+        throughYard = IsDepotTile(machine.Tile) || machine.Path is { Length: > 0 } way && IsDepotTile(way[^1]);
         foreach (var other in Machines)
             if (other != machine && other.Kinematics != null && !other.InYard) rigPoints.AddRange(other.RoadContacts());
         var here = machine.Kinematics.Units[0].Axle;
@@ -139,7 +142,7 @@ internal sealed partial class ForestryLogistics
                 var p = (at + left * (side * RigHalfWidth)) * WorldScale.MetresToWorld;
                 if (!terrain.TryGetTileCoordinates(p.X, p.Y, out int u, out int v, out _, out _)) return true;
                 int tile = u * terrain.TilesPerSide + v;
-                if (Wet(tile) || terrain.IsBuildingTile(tile) && !IsDepotTile(tile)) return true;
+                if (Wet(tile) || terrain.IsBuildingTile(tile) && !(throughYard && IsDepotTile(tile))) return true;
             }
             foreach (var point in rigPoints)
                 if ((point - at).Length < VehicleSystem.MachineWidth) return true;
